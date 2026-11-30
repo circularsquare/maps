@@ -2469,6 +2469,10 @@ html.ui-hidden .ui-hint.on { display: block; }
 /* T-2962: the new-version notice, as the demand-stopped one without the alarm colour */
 .new-version-note { border-color: var(--accent); }
 .new-version-note .dsn-row .btn { border-color: var(--accent); color: var(--text); }
+/* T-4929: a rail line's waypoint, a dot in the line's colour on its track (--vd is the diameter, set by zoom) */
+.via-mark { position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--vd); height: var(--vd);
+  margin: calc(var(--vd) / -2) 0 0 calc(var(--vd) / -2); border-radius: 50%; background: var(--c);
+  border: 2px solid var(--map-land, #fff); box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
 .stop-mark.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c), 0 0 12px 6px var(--c); z-index: 4; }
 /* T-3715: every search box shows a light grey clear button while it holds text */
 .find-box { position: relative; display: block; min-width: 0; }

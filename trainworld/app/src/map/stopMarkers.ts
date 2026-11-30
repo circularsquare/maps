@@ -17,12 +17,14 @@
 import { t } from "../i18n";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
-import { planStopsOf, type LineInput, type WorldView } from "../game/types";
+import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
 import { lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { world } from "../game/world";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { headingChevron } from "./trackTagRows";
+import { slotLines } from "./network";
+import { pointAlong } from "./stationSnap";
 import { queryClock } from "../workers/clockClient";
 import { GapFlash } from "./gapFlash";
 import { hoverStop } from "./lineToolAhead";
@@ -147,6 +149,9 @@ function stopTiers(w: WorldView, line: LineInput): Map<string, StopTier> {
   return out;
 }
 
+/** T-4929: a waypoint's dot, with the drawn line it was last placed on (a track of a piece of several is found by its slot) */
+interface ViaMark extends Mark { src?: unknown; edge?: unknown; at?: number; pos?: [number, number] }
+
 interface Mark {
   el: HTMLDivElement;
   cls: string;
@@ -237,12 +242,17 @@ export class StopMarkers {
   private platGuess = new Map<string, { on: boolean; n: number; asked: number }>();
   private platAsked = 0;
 
+  /** T-4929: the line's waypoints (`LineStats.vias`), each drawn as a dot on its track, and the piece rows they lie on */
+  private vias: LineVia[] = [];
+  private viaMarks: ViaMark[] = [];
+  private edgesOf: { w: WorldView; by: Map<number, TrackEdge> } | null = null;
+
   /** T-3109: a finger down on a marker, until it is held long enough, moves or lifts */
   private press: { id: string; x: number; y: number; timer: number } | null = null;
   /** the tap a long press leaves behind is not a click on the marker */
   private swallow = false;
 
-  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void) {
+  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void, private dropVia: (index: number) => void) {
     this.gap = new GapFlash(map, overlay);
     this.box = document.createElement("div");
     this.box.className = "stop-marks";
@@ -286,6 +296,7 @@ export class StopMarkers {
       this.box.style.display = on ? "" : "none";
       if (!on || id === null || !w) {
         this.line = null;
+        this.vias = [];
         this.seenLine = null;
         this.fromWorker = null;
         this.workerStops = null;
@@ -308,6 +319,7 @@ export class StopMarkers {
       // T-3123: with no line here, the last line's markers would stay up, unmoved by the camera
       this.box.style.display = this.line ? "" : "none";
       if (!this.line) {
+        this.vias = [];
         this.loopWait = null;
         this.plats = new Map();
         this.hideTag();
@@ -319,6 +331,7 @@ export class StopMarkers {
       this.tram = !!w.lineStats[this.line.id]?.tram;
       this.oneWay = new Map(Object.entries(w.lineStats[this.line.id]?.oneWayAt ?? {}));
       this.oneStops = new Set(w.lineStats[this.line.id]?.oneStops ?? []);
+      this.vias = w.lineStats[this.line.id]?.vias ?? [];
       this.box.style.setProperty("--c", this.colour);
       this.names = new Map(w.save.stations.map((s) => [s.id, s.name]));
       // After an edit to the same line the worker's last tiers stand until its new answer, with only
@@ -587,6 +600,82 @@ export class StopMarkers {
         m.el.remove();
         this.platMarks.delete(k);
       }
+    this.placeVias(n, size);
+  }
+
+  /** T-4929: a dot per waypoint, at its share along its track as that track is drawn (the one of its slot in a piece of
+   * several), in the line's colour; one whose piece is not on the map is hidden. */
+  private placeVias(n: NonNullable<Overlay["renderer"]["net"]>, size: number) {
+    const w = world.peek();
+    if (w && this.edgesOf?.w !== w) this.edgesOf = { w, by: new Map(w.edges.map((e) => [e.id, e])) };
+    const d = Math.max(8, Math.round(size * 0.6)), pad = size;
+    this.vias.forEach((v, k) => {
+      let m = this.viaMarks[k];
+      if (!m) {
+        const el = document.createElement("div");
+        el.className = "via-mark";
+        el.setAttribute("aria-hidden", "true");
+        this.box.appendChild((m = this.viaMarks[k] = { el, cls: "", x: 0, y: 0, d: 0, shown: false }).el);
+      }
+      const e = this.edgesOf?.by.get(v.edge), pts = n.edgePts.get(v.edge);
+      let on = false;
+      if (e && pts && pts.length >= 6) {
+        if (m.src !== pts || m.edge !== e || m.at !== v.at) {
+          const line = e.tracks >= 2 ? slotLines(pts, e)[v.slot] ?? pts : pts;
+          [m.src, m.edge, m.at, m.pos] = [pts, e, v.at, pointAlong(line, v.at)];
+        }
+        [m.x, m.y] = this.overlay.toScreen(m.pos![0], m.pos![1]);
+        on = m.x > -pad && m.y > -pad && m.x < this.overlay.cssW + pad && m.y < this.overlay.cssH + pad;
+      }
+      if (!on) {
+        if (m.shown) m.el.style.display = "none";
+        m.shown = false;
+        return;
+      }
+      m.d = d;
+      if (!m.shown) {
+        m.el.style.display = "";
+        m.shown = true;
+      }
+      m.el.style.setProperty("--vd", d + "px");
+      m.el.style.transform = `translate(${Math.round(m.x)}px, ${Math.round(m.y)}px)`;
+    });
+    for (const m of this.viaMarks.splice(this.vias.length)) m.el.remove();
+  }
+
+  /** T-4929: the waypoint whose dot is under a map point (CSS px), or null */
+  private viaAt(px: number, py: number): LineVia | null {
+    let best: LineVia | null = null, bestD = Infinity;
+    this.vias.forEach((v, k) => {
+      const m = this.viaMarks[k];
+      if (!m?.shown) return;
+      const d = Math.hypot(m.x - px, m.y - py);
+      if (d <= m.d / 2 + 3 && d < bestD) [best, bestD] = [v, d];
+    });
+    return best;
+  }
+
+  /** T-4929: a rail line is being edited (a waypoint can go on track) */
+  hasLine(): boolean {
+    return this.line !== null;
+  }
+
+  /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
+  resetVias() {
+    this.vias = (this.line && world.peek()?.lineStats[this.line.id]?.vias) || [];
+    this.place();
+  }
+
+  /** T-4929: a click on a waypoint's dot takes the waypoint out; the dot goes at once, and the indices of those after it
+   * move up, so a second click before the edit is answered names the right one. True when a dot was there. */
+  clickVia(px: number, py: number): boolean {
+    const v = this.viaAt(px, py);
+    if (!v) return false;
+    this.hideTag();
+    this.vias = this.vias.filter((x) => x !== v).map((x) => (x.index > v.index ? { ...x, index: x.index - 1 } : x));
+    this.place();
+    this.dropVia(v.index);
+    return true;
   }
 
   /** The station whose marker is under a map point (CSS px), preferring stops, then the ones that
@@ -680,11 +769,16 @@ export class StopMarkers {
   }
 
   /** The pointer moved over the map: the hover tag, and the pointer cursor over a marker. */
-  hover(px: number, py: number) {
+  hover(px: number, py: number, shift = false, onTrack: () => boolean = () => false) {
     const h = this.hit(px, py), id = h?.id ?? null;
-    this.map.getCanvas().style.cursor = id ? "pointer" : "crosshair";
+    // T-4929: over a waypoint's dot, its click; Shift held over track, the click that adds one (not on touch)
+    const via = id === null && this.line ? this.viaAt(px, py) : null;
+    const add = id === null && !via && shift && this.line && !touchInput.peek() && onTrack();
+    this.map.getCanvas().style.cursor = id || via ? "pointer" : "crosshair";
     if (id === null) {
-      if (this.reasonFor === null) this.hideTag();
+      if (this.reasonFor !== null) return;
+      if (via || add) this.showTag([t(via ? "stopMarkers.removeWaypoint" : "ferryDraw.addWay")], px, py);
+      else this.hideTag();
       return;
     }
     // (a click there adds or takes out a stop: its path is read ahead, T-4147, T-4097)

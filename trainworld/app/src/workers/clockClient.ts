@@ -34,7 +34,7 @@ import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, wi
 import { money } from "../game/format";
 import { ascendingBy, checkPatches, freshNow, noteSide, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
-import type { LineInput, LineStats, RowFigs, StationInput, StopOnly, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
+import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopOnly, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState, EditOp, FromClock, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { anchorVersion } from "../map/anchorVersion";
@@ -65,6 +65,11 @@ import { clickNetClear, setClickWorld } from "../map/clickMap";
 function rowFigsOf(r: NonNullable<ClockLine["rows"]>): RowFigs {
   const n = r.set.length, f = (k: number) => Array.from({ length: n }, (_, i) => r.figs[i * 5 + k] ?? 0);
   return { roundTrip: f(0), trains: f(1), delay: f(2), tph: f(3), restTph: f(4), auto: r.auto ?? null, weekend: r.weekend };
+}
+
+/** T-4929: `TrackApi.line_vias`, four numbers a waypoint */
+function viasOf(v: number[]): LineVia[] {
+  return Array.from({ length: v.length >> 2 }, (_, k) => ({ edge: v[4 * k], slot: v[4 * k + 1], at: v[4 * k + 2], index: v[4 * k + 3] }));
 }
 
 /** T-3962: `TrackApi.line_stop_picks` by stop index */
@@ -735,6 +740,7 @@ function toWorld(s: ClockState, keep = true, step?: RowStep | null): WorldView {
       oneWayAt: Object.fromEntries(Array.from({ length: l.ways.length >> 1 }, (_, k) => [String(l.ways[2 * k]), l.ways[2 * k + 1]])),
       ...(l.backStops?.length ? { backStops: l.backStops.map(String) } : {}),
       ...(l.oneStops?.length ? { oneStops: l.oneStops.map(String) } : {}),
+      ...(l.vias?.length ? { vias: viasOf(l.vias) } : {}),
       ...(l.stopOnly?.length ? { stopOnly: Object.fromEntries(Array.from({ length: l.stopOnly.length >> 1 }, (_, k) => [String(l.stopOnly![2 * k]), l.stopOnly![2 * k + 1] as StopOnly])) } : {}),
       ...(l.stopPicks?.length ? { stopPicks: stopPicksOf(l.stopPicks) } : {}),
       hand: l.hand,

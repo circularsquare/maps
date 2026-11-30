@@ -175,6 +175,8 @@ interface Heavy {
   endTurns: number[];
   ways: number[];
   oneStops: number[];
+  /** T-4929: `TrackApi.line_vias` */
+  vias: number[];
   /** T-4013: `[station, kind]` pairs (`TrackApi.line_stop_only`) */
   stopOnly: number[];
   /** T-3962: the stops the track chip shows (`TrackApi.line_stop_picks`) */
@@ -1388,6 +1390,7 @@ export class StateRows {
         endTurns: heavy.endTurns,
         ways: heavy.ways,
         oneStops: heavy.oneStops,
+        ...(heavy.vias.length ? { vias: heavy.vias } : {}),
         ...(heavy.stopOnly.length ? { stopOnly: heavy.stopOnly } : {}),
         ...(heavy.stopPicks.length ? { stopPicks: heavy.stopPicks } : {}),
         hand: heavy.hand,
@@ -1666,6 +1669,7 @@ export class StateRows {
       endTurns: [...a.line_end_turns(id)],
       ways: [...a.line_stop_ways(id)],
       oneStops: [...a.line_one_stops(id)],
+      vias: [...a.line_vias(id)],
       stopOnly: [...a.line_stop_only(id)],
       stopPicks: [...a.line_stop_picks(id)],
       hand: a.line_hand(id),

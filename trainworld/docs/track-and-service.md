@@ -1590,8 +1590,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   one no train reaches, or whose track is gone, is passed over. A stop put in or taken out of its hop moves it to the hop
   after its first stop or before its second, or between the two to the hop it adds least straight distance to; after every
   edit each takes the hop its stored path passes it in, and one the path no longer passes goes. Free; no dwell, riders or
-  departures. No bus, ferry or hidden twin line has any. Saved in `LRW1` (save level 53). The line tool's clicks for them
-  are not built yet (T-4929).
+  departures. No bus, ferry or hidden twin line has any. Saved in `LRW1` (save level 53). The line tool puts one with a Shift click on
+  track and takes it out with a click on its dot (ui-building.md "Making and editing lines").
 - **Boarding-only and disembarking-only stops** (T-4013, a player's request; `LineData::only`, `TrackApi::set_stop_only`,
   notes/T-4013.md): a stop of a rail line (train or tram) can be kept to boarding only (riders get on, never off) or
   disembarking only (off, never on), on both runs; trains still stop and stand the dwell there. Kept per station of

@@ -52,13 +52,13 @@ import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
-import { ghostChevrons, joinedGhost, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
+import { ghostChevrons, joinedGhost, slotLines, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
 import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
 import { type StopMarkers, type StopTier } from "./stopMarkers";
 import { type BusStopMarkers } from "./busStops";
-import { fractionAlong, orderOverlapping, type Layout } from "./stationSnap";
+import { fractionAlong, nearestOn, orderOverlapping, type Layout } from "./stationSnap";
 import { RealSnap, type RealClick, type RealRoute } from "./realSnap";
 import { StreetSnap, type StreetClick, type StreetRoute } from "./streetSnap";
 import { SAME_TAP_PX, touchActions, touchInput } from "./touch";
@@ -850,7 +850,7 @@ export class Tools {
     if (t === "ferry") return this.ferry.move(e);
     if (t === "building") return this.building.move(e);
     if (e.originalEvent) this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
-    if (t === "line") (this.busStops?.active ? this.busStops.hover(e.point.x, e.point.y, this.noSnap) : this.stops?.hover(e.point.x, e.point.y)); // T-233: the toggle markers' tag
+    if (t === "line") (this.busStops?.active ? this.busStops.hover(e.point.x, e.point.y, this.noSnap) : this.stops?.hover(e.point.x, e.point.y, !!e.originalEvent?.shiftKey, () => !!this.viaTrack(e.point.x, e.point.y))); // T-233: the toggle markers' tag
     this.streetSwitch();
     this.ghostSpent = false;
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };
@@ -1757,13 +1757,70 @@ export class Tools {
       this.stops!.activate(marker, e.point.x, e.point.y, e.originalEvent.shiftKey);
       return;
     }
+    // T-4929: a waypoint's dot takes it out
+    if (this.stops?.clickVia(e.point.x, e.point.y)) return;
     const station=this.overlay.renderer.stationAt(e.point.x,e.point.y,(x,y)=>this.screen(x,y),7);
     const hit=station>=0?Number(n.stationIds[station]):-1;
     if (hit < 0) {
+      // T-4929: Shift on track puts a waypoint there, as on water with a ferry line
+      const via = e.originalEvent.shiftKey && !touchInput.peek() ? this.viaTrack(e.point.x, e.point.y) : null;
+      if (via) return this.addVia(via);
       say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
       return;
     }
     this.toggleStop(hit, e.originalEvent.shiftKey);
+  }
+
+  /** T-4929: the track under the pointer a waypoint could go on: its piece, the track of it in `slot` (0 on single track) and
+   * the share of the way along the piece */
+  viaTrack(px: number, py: number): { edge: number; slot: number; at: number } | null {
+    const w = clickWorld(), n = this.pickNet, at = pointerLocal(this.overlay, px, py);
+    if (!this.stops?.hasLine() || !w || !n || !at) return null;
+    // each track as drawn, within the pointer's usual reach of it (`snap` measures from a piece's centre line, which an
+    // outer track of 3 or 4 is further than that from)
+    const unit = at[2] / 1.25, reach = TRACK_EDGE_PX + this.outerTracks(w).max * this.pxPerMetre(at[0], at[1]);
+    let best = TRACK_EDGE_PX * unit, hit: { edge: number; slot: number; at: number } | null = null;
+    for (const { edge } of edgesNear(n, at[0], at[1], reach * at[2]) ?? [...n.edgePts.keys()].map((edge) => ({ edge }))) {
+      const e = w.edges.find((x) => x.id === edge), pts = n.edgePts.get(edge);
+      if (!e || !pts || pts.length < 6) continue;
+      const lines = e.tracks >= 2 ? slotLines(pts, e) : [pts];
+      lines.forEach((l, slot) => {
+        const [frac, d] = nearestOn(l, at[0], at[1]);
+        if (d < best) [best, hit] = [d, { edge, slot, at: frac }];
+      });
+    }
+    return hit;
+  }
+
+  /** T-4929: the waypoint put on the line being edited; it waits its turn among the stop edits, as the route it makes
+   * depends on the stops before it */
+  addVia(at: { edge: number; slot: number; at: number }) {
+    const id = lineDraft.peek().line, game = gameStamp.peek();
+    if (id === null) return;
+    const go = async () => {
+      if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
+      const a = await edit({ op: "lineVia", line: id, ...at }, false, false, "rows", game);
+      if (a.ok && game === gameStamp.peek()) this.stopEdited(id);
+    };
+    void queueStopEdit(go).catch(() => {
+      if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
+    });
+  }
+
+  /** T-4929: waypoint `index` of the line being edited taken out */
+  dropVia(index: number) {
+    const id = lineDraft.peek().line, game = gameStamp.peek();
+    if (id === null) return;
+    const go = async () => {
+      if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
+      const a = await edit({ op: "dropVia", line: id, index }, false, false, "rows", game);
+      if (game !== gameStamp.peek()) return;
+      if (a.ok) this.stopEdited(id);
+      else this.stops?.resetVias();
+    };
+    void queueStopEdit(go).catch(() => {
+      if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
+    });
   }
 
   /** Add the station as a stop, or take it out if the line stops there (T-233), every visit of it (T-3109: a click

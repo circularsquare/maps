@@ -257,6 +257,8 @@ export type StopOnly = typeof BOARD_ONLY | typeof ALIGHT_ONLY;
 /** T-3962: a stop the track chip shows: run 0's heading through it (radians, world frame; run 1 the other way), and per
  * run the station it stops at (null: it passes) and the stations it could stop at (`TrackApi::line_stop_picks`) */
 export type StopPicks = { heading: number; at: [string | null, string | null]; choices: [string[], string[]] };
+/** T-4929: a waypoint of a rail line, as `TrackApi::line_vias` lists it */
+export interface LineVia { edge: number; slot: number; at: number; index: number }
 
 export interface LineStats {
   status: LineStatus;
@@ -311,6 +313,9 @@ export interface LineStats {
   backStops?: string[];
   /** T-3711: the stops the player made one way with a shift-click; absent for none */
   oneStops?: string[];
+  /** T-4929: the waypoints a rail line passes without stopping, in running order; absent for none. `edge` the piece,
+   * `slot` its track (0 for single track), `at` the share along the piece from its first end, `index` for `dropVia` */
+  vias?: LineVia[];
   /** T-4013: the stops where riders only board (1) or only get off (2), by station id (`TrackApi::line_stop_only`);
    * absent for none */
   stopOnly?: Record<string, StopOnly>;

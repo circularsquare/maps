@@ -465,6 +465,14 @@ function applyInner(op: EditOp): Applied {
       return { r: a.sort_stops(op.line) };
     case "lineExact":
       return { r: a.set_line_exact(op.line, op.on) };
+    case "lineVia": {
+      const r = a.add_line_via(op.line, op.edge, op.slot, op.at);
+      return { r: r === 0 ? 0 : VIA_REFUSED };
+    }
+    case "dropVia": {
+      const r = a.drop_line_via(op.line, op.index);
+      return { r: r === 0 ? 0 : VIA_REFUSED };
+    }
     case "turnEnd":
       return { r: a.turn_end(op.line, op.station) };
     case "openLoop":
@@ -691,6 +699,15 @@ export const DROP_REFUSED = -2;
 export const ORDER_REFUSED = -3;
 /** the same for a moveTrain at a limit (T-4597), its `why` the refusal */
 export const MOVE_REFUSED = -4;
+/** the same for a lineVia no route passes, or a dropVia of a waypoint that is not there (T-4929) */
+export const VIA_REFUSED = -5;
+
+/** T-4929: why a lineVia or dropVia was refused: "ViaRoute" where the line has no route through the waypoint, else the track
+ * model's own reason (a one-track stop the new route would pass, `OneTrackStop`) */
+export function viaWhy(): string[] {
+  const own = issues().filter((i) => !i.startsWith("LinePath"));
+  return own.length ? own : ["ViaRoute"];
+}
 
 export function issues(): string[] {
   return api!.issue_kinds().split("\n").filter(Boolean);

@@ -416,6 +416,8 @@ tag over a point states what these do there. Loops are described under each tool
 | Left click, empty ground | Add a point at the active end | Hint only | Add a stop on the route |
 | Left click, a station not in the line | Ferry: add that port | Add a stop | none |
 | Shift click, water | Ferry: place a waypoint (below) | none | none |
+| Shift click, track | none | Rail line: put a waypoint on that track (below) | none |
+| Left click, a waypoint's dot | none | Take the waypoint out | none |
 | Left click, a middle or the first point or stop | Delete it | Remove it | Remove it |
 | Left click, the last point | Save the route (the tag says so) | Remove it | none |
 | Left click, a lone point | Nothing | Remove it | none |
@@ -1233,6 +1235,15 @@ running line's trains stop at then wins over one they do; then the nearest.
   the click's row: "Shift click to add a one way stop" on a station that can be added (not on a loop), "Shift click
   to stop one way only" on a stop between the ends of an open line served both ways, "Shift click to stop both
   ways" on one made one way.
+  **Waypoints** (T-4929, mouse only; `lineVia`, `dropVia`, `TrackApi::add_line_via`, `drop_line_via`, `line_vias`; the rules in
+  track-and-service.md "Waypoints"): Shift held over a track (a station's marker and a waypoint's dot come first, and a
+  station drawn under the pointer is still a stop click) the tag says "Add waypoint", and a click puts a waypoint on the one track
+  under the pointer (`trackUnder`'s slot, its share along the piece), a point the line passes without stopping. It waits its
+  turn among the stop edits. The worker keeps the route through the stops that passes it at least cost; a refusal says "No route
+  passes this track." (no route passes it, or the stretch holds 4 already). Each waypoint is a dot in the line's colour on its track,
+  at its share along the track as drawn (`map/stopMarkers.ts` `placeVias`); over it the tag says "Click to remove the waypoint",
+  and the click takes it out (the dot goes at once, the route is made again through the rest). Bus lines have none. No drag and no
+  touch add yet; a tap on a dot takes it out.
   **Pick platforms** (T-4749, Anita 2026-11-29; a toggle in the bar at the bottom left for train and tram lines,
   remembered in the browser, mouse and touch alike; `platformStop`, `TrackApi::platform_stop`, `line_platforms`): on an
   open line each station that can serve one way gets a round button per platform in place of its marker, an arrow

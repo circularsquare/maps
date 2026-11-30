@@ -57,6 +57,7 @@ const TEXT: Record<string, () => string> = {
   LinePath: () => t("issues.linePath"),
   InsertStop: () => t("issues.insertStop"),
   DropStop: () => t("issues.dropStop"),
+  ViaRoute: () => t("issues.viaRoute"),
   LineSchedule: () => t("issues.lineSchedule"),
   StationCurveTight: () => t("issues.stationCurveTight"),
   SplitPoint: () => t("issues.splitPoint"),
