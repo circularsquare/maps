@@ -11,10 +11,11 @@ Her messenger: maps-a2 (remote control, no Code Mode). Answer its "From Anita:" 
    - station-copy (T-3982): finish was running 11:23 (log scratch land-station-copy.log); strings in asks.
    - ghost-match (T-4870): ghost-rebase settling protocol.ts, then finish --task T-4870 (notes/T-4870.md).
    - spread-draw (T-4828): spread-rebase settling tools.ts/clockClient.ts/stateRows.ts; then finish --task T-4828; then add its DECISIONS entry from notes/T-4828.md "Call made"; bandPoints scratch-slot bug for the code health review.
-   - bundle-double (T-4674): double-rebase settling the wiki Tracks page; then finish --task T-4674 (T-4993, T-4994 filed). Then T-4727 can start (it waits on T-4674).
+   - bundle-double (T-4674): rebased clean 11:24, ready: finish --task T-4674 --notes notes/T-4674.md (T-4993, T-4994 filed). Then T-4727 can start (it waits on T-4674).
+   - platform-sides (T-3977, done 11:24): writes save level 57 (edge uses in the face byte): Gemini saves review first, then land (its loops.rs `set: false` duplicates build-fix's line); DECISIONS from notes/T-3977.md; strings "Boarding and disembarking", "Boarding only", "Disembarking only" to her; its NYC diff drifted (13,734,955.8585 vs 13,734,956.0139 stored): run one master figure diff after this round to settle whether tonight's landings moved NYC.
    After these: rebuild 8800 (now ed3fe8993) and smoke on master; add T-3971's DECISIONS text from notes/T-3971.md if not in.
 1. Saves now: purpose 52, waypoints 53, levels 54, faces 55, bundle set flag 56 / body 11; next free 57 (platform-sides told 57).
-2. Building: platform-sides (T-3977, Sonnet; told about the Single-on-3+ platform bug from T-3982); shares-plan (T-4986 staged plan, Opus, notes only; its design calls go to her before any build).
+2. Building: shares-plan (T-4986 staged plan, Opus, notes only; its design calls go to her before any build).
 3. Up next: T-3968, T-4865, T-3979, T-4988, T-4989 (T-4988/9 after ghost-match lands). T-4991 (station ghost shows the spread) after spread-draw lands.
 4. Disk: ~39 GB free; trees are ~7 GB each, so land and remove trees promptly. disk-clear found nothing more allowed; pre-T3661 and pre-T4710 backups (7.3 GB) can go once their jobs' results are confirmed; hiberfil.sys 27.5 GB needs her yes. The rebuild queue waits for 60 GB.
 5. Ask her (daytime) for ONE server deploy: the save check is at 49/body 7 (bundle-fix found); master needs 56/body 11 with every walker change in notes T-3973, T-4754, T-4929, T-3976, T-4775, T-4826.
