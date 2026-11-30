@@ -11,7 +11,7 @@ import { complexes } from "./complexView";
 import { continentLabel, continentOf } from "./continents";
 import { AVERAGE_DAY, WEEKDAY_LONG } from "./days";
 import { mainDemandByDay, demandUpdating, lineFiguresIn, marketIn, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
-import { bigDistance, clockTime, dayOf, figure, millions, money, shorten, speed } from "./format";
+import { bigDistance, clockTime, dayOf, millions, money, shorten, speed } from "./format";
 import { t, tCountry, tList, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
 
@@ -34,8 +34,8 @@ import type { Achieved } from "../workers/saveFile";
 
 export type Detail = Omit<Achieved, "at">;
 
-/** Three significant figures, trailing zeros dropped down to two digits: 17.2M, 669k, 1.0B, 300M. */
-export const short = (n: number): string => shorten(n, (v) => figure(v, 3));
+/** Three significant figures, trailing zeros dropped, for a goal (exact, so no ".0"): 17.2M, 669k, 1B, 300M; 100万 in Japanese. */
+export const short = (n: number): string => shorten(n, (v) => String(Number(v.toPrecision(3))));
 
 export type TieredId = "cities" | "trips" | "station" | "line";
 export interface Tiered { id: TieredId; name: string; tiers: number[] }

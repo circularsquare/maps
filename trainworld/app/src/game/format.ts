@@ -3,7 +3,7 @@
 import { CURRENCY, isCurrency, roundTo, type CurrencySpec } from "./currency";
 import type { Level } from "./types";
 import { display } from "./ui";
-import { language, t, tCompact, tDuration, tList, tNumber } from "../i18n";
+import { language, t, tCompact, tDuration, tList, tMyriad, tNumber } from "../i18n";
 
 // one formatter each: `toLocaleString` makes a new one per call, 5-10 µs, which a panel of a few
 // thousand rows felt (T-1165)
@@ -33,21 +33,33 @@ export function compactOf(digits: string, scale: number, unit: string): string {
 
 const UNITS: [scale: number, unit: string][] = [[1e15, "Q"], [1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "k"]];
 
-/** `v` to `sig` significant digits, two at least, whole from 10^sig up: 1.049 -> "1.0", 1.149 -> "1.1", 12.4 -> "12", 125 -> "125". */
+/** `v` to `sig` significant digits, two at least, whole from 10^sig up to 999: 1.049 -> "1.0", 1.149 -> "1.1", 12.4 -> "12",
+ * 125 -> "125"; 1243.7 (in 万) -> "1240". */
 export function figure(v: number, sig = 2): string {
-  const r = v >= 10 ** sig ? Math.round(v) : Number(v.toPrecision(sig));
+  const r = v >= 10 ** sig && v < 1000 ? Math.round(v) : Number(v.toPrecision(sig));
   return r < 10 && Number.isInteger(r) ? r.toFixed(1) : String(r);
 }
 
-/** The one place a number is written in k, M, B, T or Q (T-4911): `n` in the largest unit it reaches, its figure from
- * `fig` (given the unit's scale); a figure that would round up to 1000 is written in the next unit. Under 1,000 whole. */
+/** How many significant digits a count of `n` keeps: two to 99,999, then three (12k, 125k, 1.25M, 12.4M). */
+export const sigOf = (n: number): number => (n < 1e5 ? 2 : 3);
+
+/** The one place a number is written in k, M, B, T and Q (T-4911), or in 万/億 (萬, 만, 억, ...) in a language that
+ * groups by ten thousand (T-4917): `n` in the largest unit it reaches, its figure from `fig` (given the unit's
+ * scale); a figure that would round up to the next unit is written in it. Under 1,000 whole; below 10,000 in those
+ * languages, `fig` of the thousands (5,200). */
 export function shorten(n: number, fig: (v: number, scale: number) => string): string {
-  for (const [scale, unit] of UNITS) if (n >= scale * 0.9995) return compactOf(fig(n / scale, scale), scale, unit);
+  const myriad = tMyriad();
+  for (const [scale, unit] of myriad ?? UNITS) {
+    if (n < scale * 0.9995) continue;
+    const s = fig(n / scale, scale);
+    return myriad ? s + unit : compactOf(s, scale, unit);
+  }
+  if (myriad && n >= 999.5) return String(Math.round(Number(fig(n / 1e3, 1e3)) * 1e3));
   return String(Math.round(n));
 }
 
-/** 1049 -> "1.0k", 1149 -> "1.1k", 312000 -> "312k", 1.25e6 -> "1.3M"; "31.2万", "184万" in Japanese */
-export const count = (n: number): string => shorten(n, (v) => figure(v));
+/** 1049 -> "1.0k", 12400 -> "12k", 312000 -> "312k", 1.25e6 -> "1.25M", 12.4e6 -> "12.4M"; "1.2万", "31.2万", "184万" in Japanese */
+export const count = (n: number): string => shorten(n, (v) => figure(v, sigOf(n)));
 
 // Money (T-2798). Every amount the game holds is US$; these turn one into the player's currency
 // (`display.currency`, game/currency.ts) at a fixed rate, and the two `typed` helpers turn what the
@@ -161,7 +173,7 @@ export const sig3 = (v: number): string => {
 /** Three significant figures, for the drawing tag (T-085): "$25.5M", "$133M", "$1.33B". */
 export function moneyShort(n: number): string {
   const a = Math.abs(n) * cu().rate, s = (n < 0 ? "−" : "") + cu().symbol;
-  return s + shorten(a, (v, scale) => (scale === 1e3 ? figure(v) : sig3(v)));
+  return s + shorten(a, a < 999.5e3 ? (v) => figure(v, sigOf(a)) : sig3);
 }
 
 // Distances, lengths and speeds shown to the player (T-381). Every figure in the game is metric;

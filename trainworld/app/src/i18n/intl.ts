@@ -85,6 +85,17 @@ export const formatNumber = (lang: Lang, n: number, opts?: Intl.NumberFormatOpti
 export const formatCompact = (lang: Lang, v: number, sig: number): string =>
   formatNumber(lang, v, { notation: "compact", maximumSignificantDigits: Math.min(21, Math.max(1, sig)) });
 
+/** The short-number words of the languages that group digits by ten thousand (T-4917), largest first, each
+ * 10^4 above the last: 12,400 -> "1.2万", 125,000,000 -> "1.25億". `game/format.ts` `shorten` builds the figure;
+ * every other language keeps k and M through `formatCompact`. Korean's own 천 (thousand) is left out on purpose. */
+const MYRIAD_UNITS: Partial<Record<Lang, [scale: number, unit: string][]>> = {
+  ja: [[1e12, "兆"], [1e8, "億"], [1e4, "万"]],
+  "zh-Hans": [[1e12, "万亿"], [1e8, "亿"], [1e4, "万"]],
+  "zh-TW": [[1e12, "兆"], [1e8, "億"], [1e4, "萬"]],
+  ko: [[1e12, "조"], [1e8, "억"], [1e4, "만"]],
+};
+export const myriadUnits = (lang: Lang) => MYRIAD_UNITS[lang];
+
 /** The hour, minute and second words of a short duration where a language has its own (T-2672), then the
  * minute word standing alone ("2分钟", against "4分8秒"). */
 const DURATION_UNITS: Partial<Record<Lang, [string, string, string, string]>> = {

@@ -7,7 +7,7 @@ import type { ComponentChild, ComponentChildren } from "preact";
 import IntlMessageFormat from "intl-messageformat";
 import en from "./messages/en.json";
 import { setDefaultNameMessage } from "../game/lineLetter";
-import { countryName, formatCompact, formatDate, formatDuration, formatList, formatNumber, formatSeries, formatSpaced, isLang, langOfBrowser, OFFERED, PICKER, type Lang } from "./intl";
+import { countryName, formatCompact, formatDate, formatDuration, formatList, formatNumber, myriadUnits, formatSeries, formatSpaced, isLang, langOfBrowser, OFFERED, PICKER, type Lang } from "./intl";
 
 export { LANGS, LANG_NAMES, isLang, type Lang } from "./intl";
 
@@ -97,6 +97,7 @@ export const tSpaced = (phrase: string) => formatSpaced(language.value, phrase);
 export const tDate = (d: Date | number, opts?: Intl.DateTimeFormatOptions) => formatDate(language.value, d, opts);
 export const tCountry = (code: string) => countryName(language.value, code);
 export const tCompact = (v: number, sig: number) => formatCompact(language.value, v, sig);
+export const tMyriad = () => myriadUnits(language.value);
 export const tDuration = (s: number) => formatDuration(language.value, s);
 
 const STORE = "trainworld-lang";

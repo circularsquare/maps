@@ -62,10 +62,14 @@ is plain text.
 Chinese take theirs, as Intl (ICU) writes them for the locale.
 
 - **Short counts and money** (`count`, `money`, `moneyShort`, `moneyCash`, `millions`, `pointsShort`): English
-  "763k", "1.17M", "$74.0M", "$6B", "$10-55M". Any other language gets the value English shows (after English's
+  "763k", "1.17M", "$74.0M", "$6B", "$10-55M". `count` and `moneyShort` keep two significant digits to 99,999 ("1.0k", "12k")
+  and three above ("125k", "1.25M", "12.4M"); `shorten` is the one place that writes k, M, B, T and Q (T-4911, T-4917).
+  Japanese, Chinese and Korean count by ten thousand, with the same figures: 1.2万, 12.5万, 125万, 1.23億 (`MYRIAD_UNITS`
+  in `i18n/intl.ts`: 万 億 兆 in Japanese, 万 亿 万亿 in zh-Hans, 萬 億 兆 in zh-TW, 만 억 조 in Korean, which has no 천);
+  below 10,000 they write 5,200. Any other language gets the value English shows (after English's
   rounding) to as many significant digits, in `Intl.NumberFormat(lang, { notation: "compact" })`
-  (`i18n/intl.ts` `formatCompact`, through `compactOf`): 76.3万, 117万, $7400万, $60億 in Japanese; 万 and 亿 in
-  zh-Hans (1.2万亿 above 1万亿); 萬 and 億 in zh-TW. Money is "$" before the figure in every language, a minus
+  (`i18n/intl.ts` `formatCompact`, through `compactOf`), and so do `millions`, `moneyCash` and `millionsRange` in every
+  language: $7400万, $60億 in Japanese. Money is "$" before the figure in every language, a minus
   "−" before that. Exact sums (`moneyExact`, `exact`) keep en-US's commas in every language. T-2798: the symbol is
   the player's currency's ("£", "€", "¥", "₩"; `game/currency.ts` has the rates), and a T (trillion, 兆) follows B
   for yen and won. T-2860: 44 currencies in all (`CURRENCIES` is the picker's order: USD EUR GBP JPY CNY KRW CAD AUD
