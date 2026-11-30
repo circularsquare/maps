@@ -1788,6 +1788,11 @@ export class Tools {
     if (this.busStops?.active) return this.busStops.click(e.point.x, e.point.y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
     const n = this.pickNet;
     if (!n) return;
+    // T-3981: in exact mode, Shift+click on a circle or track adds a waypoint there
+    if (e.originalEvent.shiftKey && this.stops?.isExact() && !touchInput.peek()) {
+      const via = this.viaTrack(e.point.x, e.point.y);
+      if (via) return this.addVia(via);
+    }
     // a toggle marker (T-233, map/stopMarkers.ts) is on top of the station
     const marker = this.stops?.pick(e.point.x, e.point.y);
     if (marker) {

@@ -166,7 +166,7 @@ function Notice() {
           <span>{sq}{t("toolNotes.editing", { name: editing.name, stops: editing.stops.length })}</span>
           <span class="bus-acts">
             {loopButton(editing.stops.length >= 2 && !world.value?.lineStats[editing.id]?.bus)}
-            {!world.value?.lineStats[editing.id]?.bus && (
+            {!world.value?.lineStats[editing.id]?.bus && !world.value?.lineStats[editing.id]?.exact && (
               <button class={"btn text" + (platformButtons.value ? " on" : "")} aria-pressed={platformButtons.value} onClick={() => (platformButtons.value = !platformButtons.value)}>{t("toolNotes.platforms")}</button>
             )}
             <button class="btn text" onClick={() => live.tools?.exit()}>{t("toolNotes.done")}</button>

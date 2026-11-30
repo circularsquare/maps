@@ -1966,16 +1966,28 @@ html.no-blueprints .stn-label.plan { display: none; }
 .tag-lines { display: flex; flex-wrap: wrap; gap: 2px; }
 .bullet-heading { display: inline-flex; align-items: center; gap: 1px; }
 .heading-chevron { display: inline-flex; width: 16px; height: 16px; flex: none; transform-origin: 50% 50%; }
-/* T-4749: a platform button (map/stopMarkers.ts), one each way of a through station on its platform's side of the
-   track; the line's colour where it stops there; --pd is the diameter */
+/* T-4749, T-3981: a platform circle (map/stopMarkers.ts), pushed apart along its platform and tinted by track level;
+   unchosen is a level-tinted white disc with grey ring, chosen is the line's colour with a level-tinted white ring,
+   dark rim, and (in exact mode) the stop's visit number; --pd is the diameter, --lv the level colour */
 .plat-btn { position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--pd); height: var(--pd);
-  margin: calc(var(--pd) / -2) 0 0 calc(var(--pd) / -2); border-radius: 50%; background: #fff;
-  border: 2px solid var(--mk-route-ring); z-index: 2; }
-.plat-btn.on { background: var(--c); border-color: #fff; box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
-.plat-btn.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c); z-index: 4; }
+  margin: calc(var(--pd) / -2) 0 0 calc(var(--pd) / -2); border-radius: 50%;
+  background: color-mix(in srgb, var(--lv, #fff) 25%, #fff);
+  border: 2px solid var(--mk-route-ring); z-index: 2; display: flex; align-items: center; justify-content: center; }
+.plat-btn.reroute { border-color: var(--mk-reroute-ring); opacity: 0.8; }
+.plat-btn.reverse { border: 2px dashed var(--mk-reroute-ring); opacity: 0.85; }
+.plat-btn.on { background: var(--c); border-color: color-mix(in srgb, var(--lv, #fff) 30%, #fff);
+  box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
+.plat-btn.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c); z-index: 999; }
 .plat-btn > .heading-chevron { position: absolute; left: 50%; top: 50%; margin: -8px 0 0 -8px; pointer-events: none;
   color: var(--mk-route-ring); }
-.plat-btn.on > .heading-chevron { color: #fff; }
+.plat-btn.on > .heading-chevron { color: var(--ct, #fff); }
+.plat-btn.on.numbered > .heading-chevron { color: var(--map-chev); filter: drop-shadow(0 0 1px var(--map-chev-halo)); }
+.plat-btn > .visit-num, .stop-mark > .visit-num { font-size: calc(var(--pd, var(--ms)) * 0.52); font-weight: 700;
+  line-height: 1; color: var(--ct, #fff); letter-spacing: -0.03em; pointer-events: none; white-space: nowrap; }
+.plat-btn > .visit-num.tight, .stop-mark > .visit-num.tight { font-size: calc(var(--pd, var(--ms)) * 0.38); }
+.stop-mark.tinted { background: color-mix(in srgb, var(--lv, #fff) 25%, #fff); }
+.stop-mark.on.tinted { background: var(--c); border-color: color-mix(in srgb, var(--lv, #fff) 30%, #fff); }
+.stop-mark.on.numbered { display: flex; align-items: center; justify-content: center; }
 .stop-mark > .heading-chevron { position: absolute; left: 50%; top: 50%; margin: -8px 0 0 -8px; pointer-events: none;
   color: var(--map-chev) !important; filter: drop-shadow(0 0 1px var(--map-chev-halo)); }
 /* T-3124: on the map the chevron lies on the line's own colour, so it is white (light) or near-black (dark); the hover's stays the line's colour */

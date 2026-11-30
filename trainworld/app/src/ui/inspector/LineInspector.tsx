@@ -1061,7 +1061,7 @@ function RailLineInspector({ id }: { id: string }) {
             <Icon.rename />
           </button>
         )}
-        {(editingStops || st.exact) && l.stops.length >= 2 && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
+        {(editingStops || st.exact) && (l.stops.length >= 2 || !!st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
         {editingStops && st.hand && (
           <button class="btn text mini sort-stops" data-tip={tr("lineInspector.sortStopsTip")} onClick={sortStops}>{tr("lineInspector.sortStops")}</button>
         )}

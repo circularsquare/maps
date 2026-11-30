@@ -17,9 +17,13 @@
 import { t } from "../i18n";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
+import { levelLabel } from "../game/format";
+import { compass } from "../game/oneTrack";
+import { inkOn, levelColour } from "../game/palette";
 import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
 import { lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { world } from "../game/world";
+import { exactRows } from "../ui/inspector/ExactStops";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { headingChevron } from "./trackTagRows";
@@ -30,7 +34,8 @@ import { GapFlash } from "./gapFlash";
 import { hoverStop } from "./lineToolAhead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
-import { hot, onHot } from "./hovered";
+import { hot, onHot, setToolHot } from "./hovered";
+import { buildVisitLabels, platsFit, resolveOverlaps, runHeadingAt, stationCircles, type CircleItem, type CirclePlat } from "./stopCircleLayout";
 import { touchInput } from "./touch";
 
 /** How a station stands to the line being edited. */
@@ -162,12 +167,16 @@ interface Mark {
   shown: boolean;
   /** T-3111: the chevron beside a one-way stop, made when first needed */
   chev?: HTMLElement;
+  /** T-3981: visit number(s) inside a chosen circle on an exact line */
+  num?: HTMLSpanElement;
+  /** T-3981: level-ordered draw priority for hit testing overlapping circles */
+  z?: number;
 }
 
 /** T-4749: one platform of a station as the worker lists it for the line (`TrackApi::line_platforms`): `side` 0 or 1 a
  * through station's two, 2 a one-way or one-track station's one; the way its trains run (radians, world frame); whether
  * the line stops there */
-interface Plat { side: number; heading: number; on: boolean; place: number; across: number }
+type Plat = CirclePlat;
 
 /** T-4773: `place` the platform's key (255: it names no track), `across` where it lies across the station in tracks,
  * growing to the right of the way side 0 runs; a side with several platforms has a button each, one on at most */
@@ -180,14 +189,6 @@ function platsFrom(d: Float64Array, w: WorldView): Map<string, Plat[]> {
     (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on: d[i + 3] === 1, place: d[i + 4], across: d[i + 5] });
   }
   return out;
-}
-
-/** T-4773: platform buttons across 3 or 4 tracks fit from about zoom 15 and 5 or more from 16: a row of n fits when
- * n x (d + 2) is at most the platform's length on screen plus d + 2 (notes/T-3444-design/04-stops.md); two always fit */
-function platsFit(plats: Plat[], lengthM: number, mPerPx: number, d: number): boolean {
-  const across = plats.map((p) => p.across);
-  const n = Math.round(Math.max(...across) - Math.min(...across)) + 1;
-  return n <= 2 || n * (d + 2) <= lengthM / mPerPx + d + 2;
 }
 
 /** In the order a click prefers when markers overlap: the stops, then the ones that can be added. */
@@ -246,6 +247,12 @@ export class StopMarkers {
   private vias: LineVia[] = [];
   private viaMarks: ViaMark[] = [];
   private edgesOf: { w: WorldView; by: Map<number, TrackEdge> } | null = null;
+  /** T-3981: exact stops mode on the line being edited, its visits in running order, station levels, and hovered circle */
+  private exact = false;
+  private visits: number[] = [];
+  private levels = new Map<string, number>();
+  private hotPlat: string | null = null;
+  private hotStation: string | null = null;
 
   /** T-3109: a finger down on a marker, until it is held long enough, moves or lifts */
   private press: { id: string; x: number; y: number; timer: number } | null = null;
@@ -296,6 +303,8 @@ export class StopMarkers {
       this.box.style.display = on ? "" : "none";
       if (!on || id === null || !w) {
         this.line = null;
+        this.exact = false;
+        this.visits = [];
         this.vias = [];
         this.seenLine = null;
         this.fromWorker = null;
@@ -303,6 +312,7 @@ export class StopMarkers {
         this.loopWait = null;
         this.tiers = new Map();
         this.plats = new Map();
+        this.clearHot();
         this.hideTag();
         this.gapAsked++;
         this.gap.clear();
@@ -319,21 +329,30 @@ export class StopMarkers {
       // T-3123: with no line here, the last line's markers would stay up, unmoved by the camera
       this.box.style.display = this.line ? "" : "none";
       if (!this.line) {
+        this.exact = false;
+        this.visits = [];
         this.vias = [];
         this.loopWait = null;
         this.plats = new Map();
+        this.clearHot();
         this.hideTag();
         return;
       }
       if (!sameLine) this.plats = new Map();
       this.askPlats();
+      const st = w.lineStats[this.line.id];
       this.colour = this.line.colour;
-      this.tram = !!w.lineStats[this.line.id]?.tram;
-      this.oneWay = new Map(Object.entries(w.lineStats[this.line.id]?.oneWayAt ?? {}));
-      this.oneStops = new Set(w.lineStats[this.line.id]?.oneStops ?? []);
-      this.vias = w.lineStats[this.line.id]?.vias ?? [];
+      this.tram = !!st?.tram;
+      this.exact = !!st?.exact;
+      this.visits = st?.exact?.visits ?? [];
+      this.oneWay = new Map(Object.entries(st?.oneWayAt ?? {}));
+      this.oneStops = new Set(st?.oneStops ?? []);
+      this.vias = st?.vias ?? [];
       this.box.style.setProperty("--c", this.colour);
+      this.box.style.setProperty("--ct", inkOn(this.colour));
+      this.box.classList.toggle("exact", this.exact);
       this.names = new Map(w.save.stations.map((s) => [s.id, s.name]));
+      this.levels = new Map(w.save.stations.map((s) => [s.id, s.level]));
       // After an edit to the same line the worker's last tiers stand until its new answer, with only
       // the stops changed; the estimate disagrees with them past the line's ends, and showing it in
       // between made markers change and change back (T-648). With the stops as they were (another
@@ -384,10 +403,10 @@ export class StopMarkers {
     });
   }
 
-  /** T-4749: the platform buttons station `id` takes instead of its marker: with Pick platforms on, on an open line,
-   * where a click may stop there */
+  /** T-4749, T-3981: the platform circles station `id` takes instead of its marker: on an exact line or with Pick
+   * platforms on, on an open line, where a click may stop there */
   private buttonsFor(id: string, tier: StopTier): Plat[] | null {
-    if (!platformButtons.peek() || this.closedLine() || NO_CLICK_TIERS.has(tier)) return null;
+    if ((!this.exact && !platformButtons.peek()) || this.closedLine() || NO_CLICK_TIERS.has(tier)) return null;
     return this.plats.get(id) ?? null;
   }
 
@@ -395,58 +414,42 @@ export class StopMarkers {
     return this.line ? this.platGuess.get(`${this.line.num}:${id}/${p.side}/${p.place}`)?.on ?? p.on : p.on;
   }
 
-  /** T-4749: station `id`'s platform buttons placed by its marker's middle (x, y), in a row across the tracks in the order
-   * they lie, each with the way its trains run (T-4773: two on one track, one a way, side by side along it); hidden where
-   * `plats` is null. */
-  private placePlats(id: string, plats: Plat[] | null, x: number, y: number, size: number, hot: boolean) {
-    const n = this.overlay.renderer.net;
-    const used: string[] = [];
-    if (plats && n) {
-      const d = Math.max(9, size * NEAR_SCALE);
-      const lo = Math.min(...plats.map((p) => p.across)), hi = Math.max(...plats.map((p) => p.across));
-      for (const p of plats) {
-        const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
-        if (heading === null) continue;
-        const key = `${id}/${p.side}/${p.place}`;
-        used.push(key);
-        let pm = this.platMarks.get(key);
-        if (!pm) {
-          const el = document.createElement("div");
-          el.setAttribute("aria-hidden", "true");
-          pm = { el, cls: "", x: 0, y: 0, d: 0, shown: false, id, side: p.side, place: p.place, chev: headingChevron("", 0) };
-          el.append(pm.chev!);
-          this.platMarks.set(key, pm);
-          this.box.appendChild(el);
-        }
-        // across to the right of side 0's way (side 1's own way is the other way round); two platforms of one track
-        // (one a way) side by side along it
-        const r0 = ((p.side === 1 ? heading - 180 : heading) * Math.PI) / 180;
-        const across = (p.across - (lo + hi) / 2) * (d + 2);
-        const pair = plats.some((q) => q !== p && q.across === p.across);
-        const along = pair ? (p.side === 0 ? -1 : 1) * (d / 2 + 1) : 0;
-        pm.x = x - Math.sin(r0) * across + Math.cos(r0) * along;
-        pm.y = y + Math.cos(r0) * across + Math.sin(r0) * along;
-        pm.d = d;
-        const cls = "plat-btn" + (this.platOn(id, p) ? " on" : "") + (hot ? " hot" : "");
-        if (pm.cls !== cls) pm.el.className = pm.cls = cls;
-        if (!pm.shown) {
-          pm.el.style.display = "";
-          pm.shown = true;
-        }
-        pm.el.style.setProperty("--pd", d.toFixed(1) + "px");
-        pm.el.style.transform = `translate(${Math.round(pm.x)}px, ${Math.round(pm.y)}px)`;
-        pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) scale(${(d / 20).toFixed(2)})`;
-      }
+  private clearHot() {
+    if (this.hotPlat !== null || this.hotStation !== null) {
+      this.hotPlat = null;
+      this.hotStation = null;
+      setToolHot(null);
     }
-    for (const key of this.platKeys.get(id) ?? []) {
+  }
+
+  /** T-3981: hide any platform circles of station `id` that are no longer drawn (zoomed out or switched off) */
+  private hidePlats(id: string, keep?: Set<string>) {
+    const keys = this.platKeys.get(id);
+    if (!keys) return;
+    for (const key of keys) {
+      if (keep?.has(key)) continue;
       const pm = this.platMarks.get(key);
-      if (pm?.shown && !used.includes(key)) {
+      if (pm?.shown) {
         pm.el.style.display = "none";
         pm.shown = false;
       }
     }
-    if (used.length) this.platKeys.set(id, used);
-    else this.platKeys.delete(id);
+    if (!keep?.size) this.platKeys.delete(id);
+  }
+
+  /** T-3981: set or hide the visit number inside a circle */
+  private setNum(m: Mark, label: string | undefined) {
+    if (!label) {
+      if (m.num) m.num.style.display = "none";
+      return;
+    }
+    if (!m.num) {
+      m.num = document.createElement("span");
+      m.el.append(m.num);
+    }
+    m.num.className = "visit-num num" + (label.length >= 3 ? " tight" : "");
+    if (m.num.textContent !== label) m.num.textContent = label;
+    m.num.style.display = "";
   }
 
   /** T-4749: a click on platform `place` of side `side` of station `id`, drawn turned at once; T-4773: where it comes on,
@@ -527,6 +530,8 @@ export class StopMarkers {
       this.netSeen = n;
       this.index = new Map(n.stationIds.map((id, i) => [id, i]));
     }
+    const w = world.peek();
+    if (w && this.edgesOf?.w !== w) this.edgesOf = { w, by: new Map(w.edges.map((e) => [e.id, e])) };
     const size = Math.round(sizeAt(this.map.getZoom()));
     if (size !== this.size) {
       this.size = size;
@@ -536,6 +541,30 @@ export class StopMarkers {
     // metres a pixel here, as stationGeometry.ts reckons (3.6 at zoom 14 in New York)
     const mPerPx = (78271.517 * Math.cos((this.map.getCenter().lat * Math.PI) / 180)) / 2 ** this.map.getZoom();
     const lit = new Set(hot().stations);
+    const platD = this.exact ? Math.max(12, size) : Math.max(9, size * NEAR_SCALE);
+
+    // T-3981: visit numbers in running order for an exact line
+    const st = w?.lineStats[this.line.id];
+    const labels = this.exact
+      ? buildVisitLabels(
+          exactRows(this.visits),
+          planStopsOf(this.line),
+          this.plats,
+          (id, p) => this.platOn(id, p),
+          (run, nodeId) => {
+            if (!w || !st || !this.edgesOf) return null;
+            const si = this.index.get(String(nodeId));
+            if (si === undefined) return null;
+            return runHeadingAt(n, st, run, nodeId, n.stations[si * 3], n.stations[si * 3 + 1], this.edgesOf.by);
+          },
+        )
+      : null;
+
+    // First pass: collect platform circles for stations where they fit, and draw plain/merged station markers for the rest
+    const circleItems: CircleItem[] = [];
+    const circleMeta = new Map<string, { id: string; p: Plat; heading: number; tier: StopTier }>();
+    const usedByStation = new Map<string, Set<string>>();
+
     for (const [id, tier] of this.tiers) {
       const i = this.index.get(id);
       let m = this.marks.get(id);
@@ -547,9 +576,40 @@ export class StopMarkers {
         on = x > -pad && y > -pad && x < this.overlay.cssW + pad && y < this.overlay.cssH + pad;
       }
       const all = on ? this.buttonsFor(id, tier) : null;
-      const plats = all && i !== undefined && platsFit(all, n.stationLength?.[i] ?? 200, mPerPx, Math.max(9, size * NEAR_SCALE)) ? all : null;
-      this.placePlats(id, plats, x, y, size, lit.has(id));
-      if (!on || plats) {
+      const lengthM = i !== undefined ? n.stationLength?.[i] ?? 200 : 200;
+      const plats = all && i !== undefined && platsFit(all.length, lengthM, mPerPx, platD, this.exact) ? all : null;
+
+      if (plats && plats.length) {
+        // Station axis from side 0's heading (or the first platform's)
+        const ref = plats.find((p) => p.side === 0) ?? plats[0];
+        const refDeg = headingOnScreen(this.overlay, n, id, ref.heading, this.index);
+        if (refDeg !== null) {
+          const axisRad = (((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180);
+          const lv = this.levels.get(id) ?? 0;
+          const items = stationCircles(id, lv, plats, x, y, axisRad, lengthM, mPerPx, platD);
+          const used = new Set<string>();
+          for (let k = 0; k < items.length; k++) {
+            const item = items[k];
+            const p = plats.find((q) => q.side === item.side && q.place === item.place)!;
+            const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
+            if (heading === null) continue;
+            used.add(item.key);
+            circleItems.push(item);
+            circleMeta.set(item.key, { id, p, heading, tier });
+          }
+          usedByStation.set(id, used);
+          this.hidePlats(id, used);
+          this.platKeys.set(id, [...used]);
+          if (m?.shown) {
+            m.el.style.display = "none";
+            m.shown = false;
+          }
+          continue;
+        }
+      }
+
+      this.hidePlats(id);
+      if (!on) {
         if (m?.shown) {
           m.el.style.display = "none";
           m.shown = false;
@@ -565,7 +625,9 @@ export class StopMarkers {
       }
       // a stop that closes, opens or turns a loop is drawn as the stop it is
       const stop = tier === "on" || tier === "close" || tier === "open" || tier === "turn" || tier === "unturn";
-      const cls = "stop-mark " + (stop ? "on" : tier === "tram" || tier === "port" ? "cut" : tier) + (lit.has(id) ? " hot" : "");
+      const label = stop && this.exact ? labels?.station.get(id) : undefined;
+      const cls = "stop-mark " + (stop ? "on" : tier === "tram" || tier === "port" ? "cut" : tier)
+        + (this.exact ? " tinted" : "") + (label ? " numbered" : "") + (lit.has(id) ? " hot" : "");
       if (m.cls !== cls) {
         m.cls = cls;
         m.el.className = cls;
@@ -574,13 +636,15 @@ export class StopMarkers {
         m.el.style.display = "";
         m.shown = true;
       }
+      if (this.exact) m.el.style.setProperty("--lv", levelColour(this.levels.get(id) ?? 0));
       m.x = x;
       m.y = y;
       m.d = stop ? size : tier === "route" ? size * NEAR_SCALE : size * FAR_SCALE;
       m.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      this.setNum(m, label);
       const way = stop ? this.oneWay.get(id) : undefined;
       const heading = way === undefined ? null : headingOnScreen(this.overlay, n, id, way, this.index);
-      m.el.style.background = halfFill(heading);
+      m.el.style.background = label ? "" : halfFill(heading);
       if (heading === null) {
         if (m.chev) m.chev.style.display = "none";
       } else {
@@ -589,6 +653,49 @@ export class StopMarkers {
         m.chev.style.transform = `rotate(${heading.toFixed(1)}deg) translateX(${(size / 2 + CHEV_GAP).toFixed(1)}px) scale(${CHEV_SCALE})`;
       }
     }
+
+    // Second pass: push overlapping circles from different stations apart along their platforms, then place DOM
+    resolveOverlaps(circleItems);
+    for (const item of circleItems) {
+      const meta = circleMeta.get(item.key)!;
+      const { id, p, heading, tier } = meta;
+      let pm = this.platMarks.get(item.key);
+      if (!pm) {
+        const el = document.createElement("div");
+        el.setAttribute("aria-hidden", "true");
+        pm = { el, cls: "", x: 0, y: 0, d: 0, shown: false, id, side: p.side, place: p.place, chev: headingChevron("", 0) };
+        el.append(pm.chev!);
+        this.platMarks.set(item.key, pm);
+        this.box.appendChild(el);
+      }
+      const isOn = this.platOn(id, p);
+      const label = isOn && this.exact ? labels?.plat.get(item.key) : undefined;
+      // Highlight only the hovered circle when hovering on the map, or all circles of a station hovered from the list
+      const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
+      const tierCls = !isOn && (tier === "reroute" || tier === "reverse") ? " " + tier : "";
+      const cls = "plat-btn" + (isOn ? " on" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
+      if (pm.cls !== cls) pm.el.className = pm.cls = cls;
+      if (!pm.shown) {
+        pm.el.style.display = "";
+        pm.shown = true;
+      }
+      const z = isHot ? 999 : 10 + Math.round((item.level + 30) * 2) + (isOn ? 1 : 0);
+      pm.x = item.x;
+      pm.y = item.y;
+      pm.d = item.d;
+      pm.z = z;
+      pm.el.style.zIndex = String(z);
+      pm.el.style.setProperty("--pd", item.d.toFixed(1) + "px");
+      pm.el.style.setProperty("--lv", levelColour(item.level));
+      pm.el.style.transform = `translate(${Math.round(item.x)}px, ${Math.round(item.y)}px)`;
+      this.setNum(pm, label);
+      if (label) {
+        pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) translateX(${(item.d / 2 + 5).toFixed(1)}px) scale(${(item.d / 24).toFixed(2)})`;
+      } else {
+        pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) scale(${(item.d / 20).toFixed(2)})`;
+      }
+    }
+
     // stations that left the list (an undo): their markers go
     for (const [id, m] of this.marks)
       if (!this.tiers.has(id)) {
@@ -660,6 +767,11 @@ export class StopMarkers {
     return this.line !== null;
   }
 
+  /** T-3981: the rail line being edited is on exact stops */
+  isExact(): boolean {
+    return this.line !== null && this.exact;
+  }
+
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
   resetVias() {
     this.vias = (this.line && world.peek()?.lineStats[this.line.id]?.vias) || [];
@@ -688,21 +800,24 @@ export class StopMarkers {
   private hit(px: number, py: number): { id: string; side: number | null; place: number } | null {
     if (!this.line) return null;
     const served = newLine.peek()?.line === this.line.num ? this.served() : null;
-    // rank, then 1 for a station no trains stop at on a new line, then nearness
-    let best: string | null = null, bestRank = -1, bestD = Infinity, side: number | null = null, place = 0;
+    const slop = touchInput.peek() ? 5 : 2;
+    // rank, then higher draw z (higher level / chosen on top), then nearness
+    let best: string | null = null, bestRank = -1, bestZ = -Infinity, bestD = Infinity, side: number | null = null, place = 0;
     for (const [id, m] of this.marks) {
       if (!m.shown) continue;
       const d = Math.hypot(m.x - px, m.y - py);
-      if (d > m.d / 2 + 2) continue;
+      if (d > m.d / 2 + slop) continue;
       const rank = RANK[this.tierOf(id)] * 2 + (served && !served.has(id) ? 1 : 0);
-      if (rank > bestRank || (rank === bestRank && d < bestD)) [best, bestRank, bestD, side, place] = [id, rank, d, null, 0];
+      const z = m.z ?? 0;
+      if (rank > bestRank || (rank === bestRank && (z > bestZ || (z === bestZ && d < bestD)))) [best, bestRank, bestZ, bestD, side, place] = [id, rank, z, d, null, 0];
     }
     for (const m of this.platMarks.values()) {
       if (!m.shown) continue;
       const d = Math.hypot(m.x - px, m.y - py);
-      if (d > m.d / 2 + 2) continue;
+      if (d > m.d / 2 + slop) continue;
       const rank = RANK[this.tierOf(m.id)] * 2 + (served && !served.has(m.id) ? 1 : 0);
-      if (rank > bestRank || (rank === bestRank && d < bestD)) [best, bestRank, bestD, side, place] = [m.id, rank, d, m.side, m.place];
+      const z = m.z ?? 0;
+      if (rank > bestRank || (rank === bestRank && (z > bestZ || (z === bestZ && d < bestD)))) [best, bestRank, bestZ, bestD, side, place] = [m.id, rank, z, d, m.side, m.place];
     }
     return best === null ? null : { id: best, side, place };
   }
@@ -725,12 +840,17 @@ export class StopMarkers {
 
   /** What hovering a marker says: a stop's click, then its right click where that does something (T-3109). */
   private words(id: string, side: number | null = null, place = 0): string[] {
-    const name = this.names.get(id) ?? t("stopMarkers.station");
-    // T-4749: a platform button's click, in place of the station's
+    const name = this.names.get(id) || t("stopMarkers.station");
+    // T-4749, T-3981: a platform circle's track + level and click, in place of the station's
     const p = side === null ? undefined : this.plats.get(id)?.find((q) => q.side === side && q.place === place);
     if (p) {
+      const lv = this.levels.get(id) ?? 0;
+      const track = t("blueprint.withLevel", {
+        what: t("trackInspector.oneTrack", { bound: compass(p.heading) }),
+        level: t("widgets.level", { level: levelLabel(lv) }),
+      });
       const loop = this.tierOf(id) === "turn" ? [t("stopMarkers.rightLoopBack")] : this.tierOf(id) === "unturn" ? [t("stopMarkers.rightStopLooping")] : this.tierOf(id) === "close" ? [t("stopMarkers.rightClose")] : [];
-      return [name, t(this.platOn(id, p) ? "stopMarkers.platformOff" : "stopMarkers.platformOn"), ...loop];
+      return [name, track, t(this.platOn(id, p) ? "stopMarkers.platformOff" : "stopMarkers.platformOn"), ...loop];
     }
     // T-3711: the shift-click, a stop between the ends of an open line served one way or both ways again
     const ends = this.line ? planStopsOf(this.line) : [];
@@ -771,14 +891,28 @@ export class StopMarkers {
   /** The pointer moved over the map: the hover tag, and the pointer cursor over a marker. */
   hover(px: number, py: number, shift = false, onTrack: () => boolean = () => false) {
     const h = this.hit(px, py), id = h?.id ?? null;
-    // T-4929: over a waypoint's dot, its click; Shift held over track, the click that adds one (not on touch)
+    // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
+    const nextPlat = h && h.side !== null ? `${h.id}/${h.side}/${h.place}` : null;
+    const nextSt = nextPlat ? id : null;
+    if (nextPlat !== this.hotPlat || nextSt !== this.hotStation) {
+      this.hotPlat = nextPlat;
+      this.hotStation = nextSt;
+      setToolHot(nextSt ? { stations: [nextSt], buses: [] } : null);
+      this.place();
+    }
+    // T-4929: over a waypoint's dot, its click; Shift held over track (or a circle in exact mode), the click that adds one (not on touch)
     const via = id === null && this.line ? this.viaAt(px, py) : null;
-    const add = id === null && !via && shift && this.line && !touchInput.peek() && onTrack();
+    const shiftVia = shift && !touchInput.peek() && this.line !== null && ((id === null && !via && onTrack()) || (id !== null && this.exact));
     this.map.getCanvas().style.cursor = id || via ? "pointer" : "crosshair";
     if (id === null) {
       if (this.reasonFor !== null) return;
-      if (via || add) this.showTag([t(via ? "stopMarkers.removeWaypoint" : "ferryDraw.addWay")], px, py);
+      if (via || shiftVia) this.showTag([t(via ? "stopMarkers.removeWaypoint" : "ferryDraw.addWay")], px, py);
       else this.hideTag();
+      return;
+    }
+    if (shiftVia) {
+      if (this.reasonFor !== null) this.hideTag();
+      this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")], px, py);
       return;
     }
     // (a click there adds or takes out a stop: its path is read ahead, T-4147, T-4097)
