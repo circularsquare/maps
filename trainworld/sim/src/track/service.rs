@@ -1043,9 +1043,9 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
         let (w0, w1, whole) = net.d_window(p.edge());
         run.seg_off.push(s);
         // T-817: the lowest of the curve's speed, the track's cap and the trains' top speed; T-3027:
-        // and a ramp's
+        // and a ramp's; T-4940: and its track's S at a station that spreads it
         let cap = net.v_cap(e).min(top);
-        let lims = net.edge_limits(e, cap);
+        let lims = net.track_limits(e, net.track(net.d_track(p.edge())).key, cap);
         let mut add = |a: f64, v: f64| match raw.last() {
             Some(l) if l[1] == v => {}
             _ => raw.push([a, v]),

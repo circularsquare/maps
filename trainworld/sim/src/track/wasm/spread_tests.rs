@@ -20,6 +20,11 @@ fn place(a: &mut TrackApi, e: u32, x: f64, template: u8, count: u8, left: f64) -
     let k = a.w.net.k_at(0.0);
     a.add_station_as(3, e, x, 0.0, 200, "S".into(), template, count, x, left * k)
 }
+/// The anchor on piece `e`.
+fn station_on(a: &TrackApi, e: u32) -> u32 {
+    let n = &a.w.net;
+    (0..n.node_count() as u32).find(|&m| n.node_ok(m) && n.anchor_of(m).is_some_and(|x| x.0 == e)).expect("a station on the piece")
+}
 fn station(a: &TrackApi) -> u32 {
     let n = &a.w.net;
     (0..n.node_count() as u32).find(|&m| n.node_ok(m) && n.anchor_of(m).is_some()).expect("a station")
@@ -27,7 +32,7 @@ fn station(a: &TrackApi) -> u32 {
 /// Each moved track as (its slot on its piece, how far it moves, its S's length), left to right.
 fn moves(a: &TrackApi) -> Vec<(usize, f64, f64)> {
     let net = &a.w.net;
-    let mut v: Vec<(usize, f64, f64)> = net.station_spread(station(a)).unwrap().iter().map(|p| (net.edge_recs[p.piece as usize].slot_of(p.key).unwrap() as usize, p.d, p.l)).collect();
+    let mut v: Vec<(usize, f64, f64)> = net.station_spread(station(a)).unwrap().iter().map(|p| (net.edge_recs[p.piece as usize].slot_of(p.key).unwrap() as usize, p.d, p.l[0])).collect();
     v.sort_by(|a, b| b.1.total_cmp(&a.1));
     v
 }
@@ -94,17 +99,100 @@ fn t3976_island_on_a_pair_of_an_old_quad_moves_the_pair_beside() {
     assert!(d.len() == 4 && d.iter().zip(&want).all(|(x, y)| near(*x, *y)), "{d:?} against {want:?}");
 }
 
+/// T-4940: short of room, an S is shorter and laid for the speed its length allows, down to the 40 km/h length; Side
+/// platforms move nothing, so they need no room.
 #[test]
-fn t3976_a_spread_is_refused_near_a_node() {
+fn t4940_short_of_room_the_s_is_shorter_and_slower() {
     let mut a = api();
     let e = route(&mut a, 2);
-    // the S and its 20 m would pass the piece's end at x = 0
-    assert_ne!(place(&mut a, e, 250.0, TEMPLATE_ISLAND, 2, 0.0), 0);
-    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
-    assert_eq!(place(&mut a, e, 250.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    // the platforms from 150 to 350: 150 m to the piece's end at x = 0, 130 of it for the S
+    assert_eq!(place(&mut a, e, 250.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let pushes = a.w.net.station_spread(station(&a)).unwrap();
+    assert_eq!(pushes.len(), 2, "{pushes:?}");
+    for p in &pushes {
+        assert!(near(p.l[0], 130.0) && near(p.l[1], s160(3.0)), "{p:?}");
+        assert!(near(p.v[0], geom::s_speed(130.0, 3.0)) && (139.0..143.0).contains(&(p.v[0] * 3.6)) && near(p.v[1], 160.0 / 3.6), "{p:?}");
+    }
+    // on that track only: the piece's limits there, held to the S's speed from 20 to 150
+    let net = &a.w.net;
+    let lims = net.track_limits(e, pushes[0].key, net.v_cap(e));
+    let at = |s: f64| lims.iter().find(|l| l.s0 <= s && s < l.s1).unwrap().v;
+    assert!(near(at(100.0), pushes[0].v[0]) && near(at(10.0), 160.0 / 3.6) && near(at(200.0), 160.0 / 3.6), "{lims:?}");
+    // 50 m of room leaves 30 for the S, under the 37 m a 3 m S needs at 40 km/h
     let mut b = api();
     let e = route(&mut b, 2);
-    assert_eq!(place(&mut b, e, 300.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+    assert_ne!(place(&mut b, e, 150.0, TEMPLATE_ISLAND, 2, 0.0), 0);
+    assert!(b.issues().contains("NoRoomToSpread"), "{}", b.issues());
+    assert_eq!(place(&mut b, e, 150.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    let mut c = api();
+    let e = route(&mut c, 2);
+    assert_eq!(place(&mut c, e, 170.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
+}
+
+/// T-4940: a drawn route is a piece per segment; an S runs on past a plain joint into the next piece where its track carries
+/// on, at full length, the part on that piece priced with it.
+#[test]
+fn t4940_an_s_runs_on_past_a_plain_joint() {
+    let mut a = api();
+    let free = |x: f64| [0.0, 0.0, x, 0.0, 0.0];
+    let ends = |p: [f64; 5], q: [f64; 5]| -> Vec<f64> { p.iter().chain(q.iter()).copied().collect() };
+    assert_eq!(a.add_route(&ends(free(0.0), free(2000.0)), &[], 2, false), 0, "{}", a.issues());
+    let first = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let j = a.w.net.edge_b[first as usize];
+    assert_eq!(a.add_route(&ends([1.0, j as f64, 2000.0, 0.0, 0.0], free(4000.0)), &[], 2, false), 0, "{}", a.issues());
+    let second = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != first).unwrap();
+    assert!(a.w.net.plain_joint_other(j, second).is_some(), "a plain joint at x = 2000");
+    // the platforms from 2050 to 2250: the S toward x = 0 runs 96.8 m into the first piece
+    assert_eq!(a.add_station_as(3, second, 2150.0, 0.0, 200, "S".into(), TEMPLATE_ISLAND, 2, 2150.0, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    assert_eq!(a.w.net.anchor_of(m).unwrap().0, second, "the pieces stay apart");
+    let pushes = a.w.net.station_spread(m).unwrap();
+    assert!(pushes.iter().all(|p| near(p.l[0], s160(3.0)) && near(p.l[1], s160(3.0)) && near(p.v[0], 160.0 / 3.6)), "{pushes:?}");
+    let on_first: Vec<&crate::track::net::Push> = pushes.iter().filter(|p| p.piece == first).collect();
+    assert_eq!(on_first.len(), 2, "both tracks run on: {pushes:?}");
+    assert!(on_first.iter().all(|p| near(p.s[0], 2050.0) && near(p.s[1], 2250.0)), "{on_first:?}");
+    let net = &a.w.net;
+    let per_m = |e: u32| net.edge_cost[e as usize] / net.edge_len[e as usize] / 2.0;
+    let into = s160(3.0) - 50.0;
+    let want = 2.0 * (200.0 + s160(3.0) + 50.0) * per_m(second) + 2.0 * into * per_m(first);
+    assert!(near(net.spread_price(m), want), "{} against {want}", net.spread_price(m));
+}
+
+/// T-4940: an S slows only trains on its track, and a line on a moved track the edit did not touch (the pair beside an old
+/// quad's) is timed again when the S comes and when it goes.
+#[test]
+fn t4940_a_line_on_the_pair_beside_is_timed_again() {
+    let mut a = api();
+    a.old_quads = true;
+    a.set_route_tangent(true);
+    let _ = route(&mut a, 4);
+    let net = &a.w.net;
+    let live: Vec<u32> = (0..net.edge_count() as u32).filter(|&p| net.edge_ok(p)).collect();
+    let d = |p: u32| net.project(p, 2000.0, 0.0).1;
+    let local = *live.iter().min_by(|&&p, &&q| d(p).total_cmp(&d(q))).unwrap();
+    let express = *live.iter().find(|&&p| p != local).unwrap();
+    let (w, e) = (net.edge_a[express as usize], net.edge_b[express as usize]);
+    for n in [w, e] {
+        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+        assert_eq!(a.add_station(1, n, x, y, 200, "E".into()), 0, "{}", a.issues());
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    // (the services an edit owes, worked out)
+    let limits = |a: &mut TrackApi| {
+        a.settle_owed();
+        a.w.svc.lines[l as usize].runs.iter().map(|r| r.limits.clone()).collect::<Vec<_>>()
+    };
+    let before = limits(&mut a);
+    assert!(before.iter().flatten().all(|x| x[1] > 160.0 / 3.6 - 0.01), "{before:?}");
+    // an island on the local pair 430 m from its end: the express end station's platform leaves the express S 110 m
+    assert_eq!(place(&mut a, local, 430.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let slow = a.w.net.station_spread(station_on(&a, local)).unwrap().iter().filter(|p| p.piece == express).map(|p| p.v[0].min(p.v[1])).fold(f64::INFINITY, f64::min);
+    assert!(slow < 160.0 / 3.6 - 1.0, "a short S on the express pair: {slow}");
+    let after = limits(&mut a);
+    assert!(after.iter().flatten().any(|x| near(x[1], slow)), "the express line held to {slow}: {after:?}");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(limits(&mut a), before, "the undo takes the S away");
 }
 
 /// On constructed track the spread waits for Construct with the station, priced as the moved tracks rebuilt over it,
@@ -134,7 +222,7 @@ fn t3976_spread_on_built_track_is_priced_and_saved() {
     let before = moves(&a);
     let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
-    let mut after: Vec<(usize, f64, f64)> = back.station_spread(n).unwrap().iter().map(|p| (back.edge_recs[p.piece as usize].slot_of(p.key).unwrap() as usize, p.d, p.l)).collect();
+    let mut after: Vec<(usize, f64, f64)> = back.station_spread(n).unwrap().iter().map(|p| (back.edge_recs[p.piece as usize].slot_of(p.key).unwrap() as usize, p.d, p.l[0])).collect();
     after.sort_by(|a, b| b.1.total_cmp(&a.1));
     assert_eq!(before, after);
 }
@@ -269,7 +357,7 @@ fn t3976_a_spread_across_pieces_straddling_due_north_reads_each_pieces_faces() {
         let m = station(&a);
         let th = |p: u32| geom::pos_at(a.w.net.edge_pieces(p), a.w.net.anchor_of(m).map_or(1500.0, |x| x.1).min(a.w.net.edge_len[p as usize])).2;
         let axes = (crate::track::net::one_for_travel(th(e)), crate::track::net::one_for_travel(th(f)));
-        let mut d: Vec<(f64, f64)> = a.w.net.station_spread(m).unwrap().iter().map(|p| (p.d, p.l)).collect();
+        let mut d: Vec<(f64, f64)> = a.w.net.station_spread(m).unwrap().iter().map(|p| (p.d, p.l[0])).collect();
         d.sort_by(|x, y| y.0.total_cmp(&x.0));
         (axes, d)
     };

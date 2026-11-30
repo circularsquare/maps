@@ -564,15 +564,7 @@ impl TrackApi {
     /// ends is at the joint, and its data.
     pub(super) fn plain_joint(&self, node: u32, e: u32) -> Option<(u32, u32, EdgeData)> {
         let net = &self.w.net;
-        let i = node as usize;
-        let p = &net.node_ports[i];
-        if p.n != 2 || net.platform_len(i as u32) > 0 || p.side[0] == p.side[1] {
-            return None;
-        }
-        let (o, which) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != e)?;
-        if net.end_node(o, 1 - which) == node {
-            return None;
-        }
+        let (o, which) = net.plain_joint_other(node, e)?;
         Some((o, which, net.edge_data(o)?))
     }
 
@@ -682,21 +674,9 @@ impl TrackApi {
                 let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
                 // T-4031: a track that ends loose at the joint keeps its joint; T-4067: so does one linked there by hand
                 let loose = net.edge_recs[cur as usize].apart_at(end) || od.tracks.apart_at(which as usize);
-                // T-4826: and one whose tracks do not carry on slot to slot there, by the node's pairs
-                let loose = loose || {
-                    // (`cur` and the next piece face each other where both meet at the same end: slot i meets the i-th from the
-                    // other side; `flip` is against `e`, which says nothing of two pieces past the first joint)
-                    let (mine, theirs) = (net.edge_recs[cur as usize].recs(), od.tracks.recs());
-                    let m = mine.len();
-                    let pairs = net.conns_at(node);
-                    mine.iter().enumerate().any(|(s, t)| {
-                        let beside = if end == which as usize { m - 1 - s } else { s };
-                        theirs.iter().enumerate().any(|(i, o)| {
-                            let (x, y) = (t.end[end], o.end[which as usize]);
-                            x != 0 && y != 0 && pairs.contains(&(x.min(y), x.max(y))) != (i == beside)
-                        })
-                    })
-                };
+                // T-4826: and one whose tracks do not carry on slot to slot there, by the node's pairs (`flip` is against `e`,
+                // which says nothing of two pieces past the first joint)
+                let loose = loose || (0..net.edge_recs[cur as usize].recs().len()).any(|s| net.joint_slot(cur, end, o, which as usize, s).is_none());
                 // T-4033: a bundle joins only one whose tracks run the same ways slot by slot along the joined edge
                 let bundle_ways = |t: &crate::track::net::Tracks| t.ways(net.right_hand);
                 let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };

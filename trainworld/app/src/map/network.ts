@@ -1032,10 +1032,11 @@ const sameEntryRows = (a: LineRows | null, ka: number, b: LineRows | null, kb: n
 
 const smoothUnit = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
-/** T-4828: a piece's tracks pushed apart at its stations (`ClockEdge.spread`), 5 numbers per push (`SPREAD_N`): the
+/** T-4828: a piece's tracks pushed apart at its stations (`ClockEdge.spread`), 6 numbers per push (`SPREAD_N`): the
  * track's index in `offsets`' order, from and to (shares of the piece from a: the platforms, where it is moved all the
- * way), how far it moves (m, left looking a to b) and each S's length (a share of the piece). */
-const SPREAD_N = 5;
+ * way; T-4940: beyond the piece's ends where an S runs on into it past a joint), how far it moves (m, left looking a to
+ * b) and the length of the S before `from` and of the S after `to` (shares of the piece). */
+const SPREAD_N = 6;
 
 /** T-4828: how far track `t` is pushed aside (m, left looking a to b) `s` m from a along a piece `len` m long by its
  * stations' platforms (`spread`, `ClockEdge.spread`): all the way along the platforms, and along each S beyond them
@@ -1044,7 +1045,7 @@ function spreadAt(spread: readonly number[], t: number, s: number, len: number):
   let o = 0;
   for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) {
     if (spread[k] !== t) continue;
-    const a = spread[k + 1] * len, b = spread[k + 2] * len, d = spread[k + 3], l = spread[k + 4] * len;
+    const a = spread[k + 1] * len, b = spread[k + 2] * len, d = spread[k + 3], l = (s < a ? spread[k + 4] : spread[k + 5]) * len;
     // m into the S, from where it leaves the track's own line
     const x = s < a ? s - (a - l) : s > b ? b + l - s : l;
     if (x <= 0) continue;
@@ -1060,8 +1061,8 @@ function spreadAt(spread: readonly number[], t: number, s: number, len: number):
 function spreadZones(spread: readonly number[], len: number): number[] {
   const out: number[] = [];
   for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) {
-    const a = spread[k + 1] * len, b = spread[k + 2] * len, l = spread[k + 4] * len;
-    out.push(a - l, a, b, b + l);
+    const a = spread[k + 1] * len, b = spread[k + 2] * len;
+    out.push(a - spread[k + 4] * len, a, b, b + spread[k + 5] * len);
   }
   return out;
 }
@@ -1076,7 +1077,7 @@ export const spreadMost = (e: { spread?: readonly number[] }): number => {
 /** T-4828: the pushes of `spread` on track `t`, as the pushes of a piece of that one track */
 const spreadOne = (spread: readonly number[], t: number): number[] => {
   const out: number[] = [];
-  for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) if (spread[k] === t) out.push(0, spread[k + 1], spread[k + 2], spread[k + 3], spread[k + 4]);
+  for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) if (spread[k] === t) out.push(0, spread[k + 1], spread[k + 2], spread[k + 3], spread[k + 4], spread[k + 5]);
   return out;
 };
 

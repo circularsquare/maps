@@ -219,9 +219,11 @@ mod spread_tests;
 impl TrackApi {
     /// T-3976: every track pushed sideways to give platforms room (`Network::station_spread`), for the map to draw
     /// (T-4828): per track the station (its first stop node), piece, the track's index in id order (`track_rows`' order),
-    /// the platforms' span on the piece and each S's length, as shares of the piece's length (from a; so the map lays them
-    /// on its drawn line whatever that measures), how far it moves (ground m, left of the piece looking a to b) and 1 where
-    /// the station is constructed (0 while it is a blueprint). Stations whose spread has no room are left out.
+    /// the platforms' span on the piece as shares of the piece's length (from a; so the map lays them on its drawn line
+    /// whatever that measures), how far it moves (ground m, left of the piece looking a to b), the S before the span and the
+    /// S after it as shares of the piece's length, and 1 where the station is constructed (0 while it is a blueprint).
+    /// T-4940: a piece an S runs on into past a plain joint has the same row, its span beyond its end. Stations whose
+    /// spread has no room are left out.
     pub fn spreads(&self) -> Vec<f64> {
         let net = &self.w.net;
         let mut out = vec![];
@@ -231,7 +233,7 @@ impl TrackApi {
             if len <= 0.0 {
                 continue;
             }
-            out.extend([n as f64, p.piece as f64, t as f64, p.s[0] / len, p.s[1] / len, p.d, p.l / len, net.station_built(n) as u8 as f64]);
+            out.extend([n as f64, p.piece as f64, t as f64, p.s[0] / len, p.s[1] / len, p.d, p.l[0] / len, p.l[1] / len, net.station_built(n) as u8 as f64]);
         }
         out
     }

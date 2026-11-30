@@ -44,7 +44,7 @@ impl Network {
     pub fn derive(&mut self, t: &Touch) -> Derived {
         let mut d = Derived::default();
         // (T-4828: any edit can move a station's spread: its platforms, its pieces or those beside them)
-        *self.spread_cache.get_mut() = None;
+        let spread_was = self.spread_cache.get_mut().take();
         let mut edges = t.edges.clone();
         for &n in &t.nodes {
             if (n as usize) < self.node_count() {
@@ -258,6 +258,14 @@ impl Network {
             }
         }
         self.maybe_compact();
+        // T-4940: a line on a track whose S moved runs other times. The spread is worked out now wherever one may have
+        // changed, so the next edit has the one before it (none was ever asked for: every spread counts as new).
+        if spread_was.as_ref().map_or(true, |s| !s.pushes.is_empty()) || t.stations.iter().any(|&n| self.node_ok(n) && self.station_faced(n)) {
+            let now = self.spread_all();
+            d.moved.extend(spread::changed_pieces(&spread_was.unwrap_or_default(), &now));
+            d.moved.sort_unstable();
+            d.moved.dedup();
+        }
         d.edges = edges;
         d.nodes = nodes;
         d

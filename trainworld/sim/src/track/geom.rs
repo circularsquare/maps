@@ -207,6 +207,12 @@ pub fn s_len(d: f64, v: f64) -> f64 {
     (4.0 * d * r - d * d).max(0.0).sqrt()
 }
 
+/// T-4940: the speed an S `l` m long moving a track `d` m sideways allows, m/s: `s_len` the other way round (not capped
+/// at the top speed, as `curve_speed` is).
+pub fn s_speed(l: f64, d: f64) -> f64 {
+    (A_LAT * s_radius(l, d)).sqrt()
+}
+
 /// Wrap an angle to (-pi, pi].
 pub fn wrap(a: f64) -> f64 {
     let mut a = a % (2.0 * PI);
@@ -608,6 +614,37 @@ pub fn limits(pieces: &[Piece], vert: &[[f64; 2]], old: bool, cap: f64) -> Vec<L
         }
         if s1 > s + 1e-9 || s == s0 {
             out.push(Limit { s0: s, s1, v, ramp: false, piece: j });
+        }
+    }
+    out
+}
+
+/// T-4940: `lims` held to the speed of each stretch `(from, to, m/s)` of `slow` where it is lower: the limits of one
+/// track of a piece whose station's S run on it (`Network::track_limits`). A limit no stretch lowers is kept as it is.
+pub fn cap_limits(lims: &[Limit], slow: &[(f64, f64, f64)]) -> Vec<Limit> {
+    let mut out = Vec::with_capacity(lims.len() + 2 * slow.len());
+    for l in lims {
+        let mut cuts = vec![l.s0, l.s1];
+        for &(a, b, v) in slow {
+            if v < l.v && b > l.s0 && a < l.s1 {
+                cuts.extend([a.max(l.s0), b.min(l.s1)]);
+            }
+        }
+        if cuts.len() == 2 {
+            out.push(*l);
+            continue;
+        }
+        cuts.sort_by(f64::total_cmp);
+        let first = out.len();
+        for w in cuts.windows(2).filter(|w| w[1] - w[0] > 1e-9) {
+            let m = (w[0] + w[1]) / 2.0;
+            let v = slow.iter().filter(|x| x.0 <= m && m < x.1).map(|x| x.2).fold(l.v, f64::min);
+            let ramp = l.ramp && v >= l.v;
+            if out.len() > first && out.last().is_some_and(|p| p.v == v && p.ramp == ramp) {
+                out.last_mut().unwrap().s1 = w[1];
+            } else {
+                out.push(Limit { s0: w[0], s1: w[1], v, ramp, piece: l.piece });
+            }
         }
     }
     out

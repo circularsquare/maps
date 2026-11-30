@@ -875,14 +875,20 @@ Full design, numbers and sources: `notes/T-008.md`.
   strip; a strip at the middle pushes half each way, and a gap already that wide moves nothing. So an island on a double
   moves both tracks 3 m and side platforms on a quad's middle two move the outer two 6 m. A moved track is moved along the
   platforms, with an S at each end laid for its track's speed there (two equal curves, `geom::s_len`: about 147 m for
-  3 m at 160 km/h). Refused (`NoRoomToSpread`) where a moved track would come within 4 m of a track past the station's,
-  or an S and 20 m beyond it would pass its piece's end, another station's platform or a ramp, or part from the track it
-  ran beside. Platforms from before faces, and those `add_station` places, have none and take no room. The spread is
+  3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:
+  a drawn route is a piece per segment, so a curve is several pieces), and keeps 20 m from what it cannot pass: a junction,
+  a station or a loose end at a node, another station's platform on that track, a ramp, or where a piece beside parts
+  from the track it ran beside. Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
+  up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
+  own. Refused (`NoRoomToSpread`) where a moved track would come within 4 m of a track past the station's, or an S has
+  less room than that. Platforms from before faces, and those `add_station` places, have none and take no room. The spread is
   worked out when asked (`LFC1` saves the faces and what each edge is for, nothing else). It adds each moved track's share of its piece's price per
   metre over the platforms and both S to the station's price (`spread_split`), on blueprint track as on constructed
   track; a track's share is paid with the station where it is constructed, and on Construct where it is not yet (a
-  piece in the blueprint, a switched-off one not counted, or a planned track), so the quote is what Construct charges. Trains run moved tracks at the piece's
-  length. The map draws it from `TrackApi::spreads` (T-4828).
+  piece in the blueprint, a switched-off one not counted, or a planned track), so the quote is what Construct charges; the part of an S
+  on the piece past a joint is priced with that piece. Trains run moved tracks at the piece's length, held to each S's
+  speed over it (`Network::track_limits`), so only trains on the moved tracks slow, and a line on one is timed again
+  when its S changes. The map draws it from `TrackApi::spreads` (T-4828).
   **What an edge is for** (T-3977, notes/T-3977.md; `face_use`, `TrackApi::set_platform_edges`): each edge of a platform that has a
   face is for boarding and disembarking, boarding only or disembarking only (bits 2 to 5 of the face, save level 57). A
   track with an edge on each side is the Spanish solution (one platform record, one stop point), usually one side to board

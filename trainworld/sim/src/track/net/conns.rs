@@ -321,6 +321,48 @@ impl Network {
         // (across the node: a pair between ends of one side, which no move runs through, is no partner)
         self.node_ends(n).into_iter().filter(|x| others.contains(&x.at.id) && p.side[x.at.port as usize] != p.side[mine]).map(|x| (x.edge << 1 | x.w as u32, x.slot)).collect()
     }
+
+    /// The piece across plain joint `node` from piece `e` (T-244, T-1964): only `e` and one other piece end there, one on
+    /// each side, with no station, the other not a loop. That piece and which of its ends is at `node`.
+    pub fn plain_joint_other(&self, node: u32, e: u32) -> Option<(u32, u32)> {
+        let p = &self.node_ports[node as usize];
+        if p.n != 2 || self.platform_len(node) > 0 || p.side[0] == p.side[1] {
+            return None;
+        }
+        let (o, which) = p.ends().iter().map(|&c| (c >> 1, c & 1)).find(|&(o, _)| o != e)?;
+        (self.end_node(o, 1 - which) != node).then_some((o, which))
+    }
+
+    /// T-4826: the slot of piece `o` (its end `which` at a plain joint) that track `slot` of piece `e` (its end `end` there)
+    /// carries on onto, slot to slot: the pieces have as many tracks and the node pairs it with that one and no other
+    /// (ends with no id, from before track ends had them, are taken to). None where it does not.
+    pub fn joint_slot(&self, e: u32, end: usize, o: u32, which: usize, slot: usize) -> Option<usize> {
+        let (mine, theirs) = (self.edge_recs[e as usize].recs(), self.edge_recs[o as usize].recs());
+        let m = mine.len();
+        if theirs.len() != m || slot >= m {
+            return None;
+        }
+        // (`e` and `o` face each other where both meet at the same end: slot i meets the i-th from the other side)
+        let beside = if end == which { m - 1 - slot } else { slot };
+        let pairs = self.conns_at(self.end_node(e, end as u32));
+        let x = mine[slot].end[end];
+        let wrong = theirs.iter().enumerate().any(|(i, t)| {
+            let y = t.end[which];
+            x != 0 && y != 0 && pairs.contains(&(x.min(y), x.max(y))) != (i == beside)
+        });
+        (!wrong).then_some(beside)
+    }
+
+    /// T-4940: where track `slot` of piece `e` runs on past its end `end`: the piece across the plain joint there, which of
+    /// its ends is at the joint and the track's slot on it (`joint_slot`). None where the track stops: a node of more
+    /// pieces or with a station, a loose end on either side, or a joint it does not carry on through slot to slot.
+    pub fn track_on(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
+        let (o, which) = self.plain_joint_other(self.end_node(e, end as u32), e)?;
+        let which = which as usize;
+        let s = self.joint_slot(e, end, o, which, slot)?;
+        let loose = |p: u32, w: usize, s: usize| self.edge_recs[p as usize].recs()[s].join[w] == crate::track::tracks::Join::Loose;
+        (!loose(e, end, slot) && !loose(o, which, s)).then_some((o, which, s))
+    }
 }
 
 /// T-4913 (03-tools: a branch joins the same-way track nearest it): the pairs from each drawn track end at a node to the

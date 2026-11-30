@@ -742,10 +742,10 @@ export class StateRows {
     for (const [e, v] of offsets) if (!ways.has(e) && v.length === 6 && v[0] === -2 && v[3] === 2 && v[1] === v[0] && v[2] === v[0] && v[4] === v[3] && v[5] === v[3]) offsets.delete(e);
     // T-4828: tracks pushed apart at stations (`TrackApi::spreads`), per piece each push as `ClockEdge.spread` has it
     const sp = a.spreads(), spread = new Map<number, number[]>();
-    for (let k = 0; k + 7 < sp.length; k += 8) {
+    for (let k = 0; k + 8 < sp.length; k += 9) {
       let v = spread.get(sp[k + 1]);
       if (!v) spread.set(sp[k + 1], (v = []));
-      v.push(sp[k + 2], sp[k + 3], sp[k + 4], sp[k + 5], sp[k + 6]);
+      v.push(sp[k + 2], sp[k + 3], sp[k + 4], sp[k + 5], sp[k + 6], sp[k + 7]);
     }
     // T-4067: track ends connected to nothing across their node, per piece each track's bits in id order (1 a, 2 b)
     const lt = a.loose_track_ends(), loose = new Map<number, number[]>();

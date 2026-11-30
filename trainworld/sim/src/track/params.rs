@@ -64,6 +64,9 @@ pub const END_GAP_M: f64 = 4.0;
 pub const PLATFORM_STRIP_M: f64 = 6.0;
 /// T-3976: the least a spread's S keeps from a node, another station's platform or a ramp, m.
 pub const SPREAD_CLEAR_M: f64 = 20.0;
+/// T-4940: the least speed a spread's S is laid for where its room is short, m/s; less room refuses the spread. A drawn
+/// crossover and a parted double shorten theirs to the same 40 km/h (draw.rs `crossover_span`, `part_route`).
+pub const S_LEAST_V: f64 = 40.0 / 3.6;
 
 // ---- levels (SPEC 6.1) ----
 

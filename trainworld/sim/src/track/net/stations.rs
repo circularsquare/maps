@@ -768,16 +768,9 @@ impl Network {
         if let Err(i) = self.station_spread(n) {
             out.push(i);
         }
-        // and not so as to take it from a station beside it: a platform in another station's S zone leaves that spread no room
-        if !self.edge_vert(e).is_empty() && self.edge_ok(e) {
-            let (lanes, _) = self.lanes_around(e, mid, self.platform_len(n) as f64);
-            let mates = self.station_of(n);
-            let blocked = std::iter::once(e).chain(lanes.iter().map(|l| l.piece)).any(|p| {
-                self.anchors_on(p).any(|m| m != n && (mates.is_none() || self.station_of(m) != mates) && self.station_faced(m) && self.station_spread(m).is_err())
-            });
-            if blocked {
-                out.push(Issue::NoRoomToSpread { node: n });
-            }
+        // and not so as to take it from a station near it: a platform in another station's S zone leaves that spread no room
+        if !self.edge_vert(e).is_empty() && self.edge_ok(e) && self.spread_blocked(n, e, mid) {
+            out.push(Issue::NoRoomToSpread { node: n });
         }
         let half = self.platform_len(n) as f64 / 2.0;
         let (a, b) = (mid - half, mid + half);
