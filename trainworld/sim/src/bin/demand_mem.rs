@@ -58,6 +58,9 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    // T-5046: `agent_cargo.py figures` points this at master's committed game json, so a tree's figures are master's (a tree's own copies
+    // are the main tree's uncommitted world-run json, which moves the market's rows)
+    let game = std::env::var("TW_GAME_JSON").unwrap_or(format!("{root}/app/src/game"));
     let zones: Vec<String> = get("--zones").unwrap_or("nyc,nhv,hfd,lck".into()).split(',').map(String::from).collect();
     let markets: Vec<String> = get("--market").unwrap_or("nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck".into()).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
     let rounds: usize = get("--rounds").map_or(2, |v| v.parse().unwrap());
@@ -65,12 +68,12 @@ fn main() {
     let mut st = Stage { last: alloc::current(), t: now_ms() };
     st.mark("start");
 
-    let reg: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/registry.json")).unwrap()).unwrap();
+    let reg: Value = serde_json::from_str(&std::fs::read_to_string(format!("{game}/registry.json")).unwrap()).unwrap();
     let origin = |id: &str| {
         let c = reg["cities"].as_array().unwrap().iter().find(|c| c["id"] == id).unwrap();
         (c["origin"]["lon"].as_f64().unwrap(), c["origin"]["lat"].as_f64().unwrap())
     };
-    let att: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/attractions.json")).unwrap()).unwrap();
+    let att: Value = serde_json::from_str(&std::fs::read_to_string(format!("{game}/attractions.json")).unwrap()).unwrap();
     let att_rows: Vec<[f64; 3]> = att["rows"].as_array().unwrap().iter().map(|r| [r[2].as_f64().unwrap(), r[3].as_f64().unwrap(), r[4].as_f64().unwrap()]).collect();
     st.mark("registry, attractions read");
 
@@ -98,7 +101,7 @@ fn main() {
     // the market: the world's rows, then the market packs, then the composition
     let mut ic: Option<IntercityApi> = None;
     if !markets.is_empty() {
-        let by_id: Value = serde_json::from_str(&std::fs::read_to_string(format!("{root}/app/src/game/market-rows.json")).unwrap()).unwrap();
+        let by_id: Value = serde_json::from_str(&std::fs::read_to_string(format!("{game}/market-rows.json")).unwrap()).unwrap();
         let m = &reg["market"];
         let rows: Vec<Value> = reg["cities"].as_array().unwrap().iter().filter_map(|c| by_id.get(c["id"].as_str()?).cloned()).collect();
         let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)}).to_string();

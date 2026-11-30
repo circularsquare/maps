@@ -6,7 +6,10 @@ cores claimed in the ledger for the run and released after.
                                                    with the sim/ they came from, so agent-tree.mjs knows when they are stale
     python trainworld/tools/agent_cargo.py check   cargo check of everything the two suites and the two WASM modules compile (T-4996):
                                                    no code generation, so seconds after the first run; landing runs it when sim/ changed
-    python trainworld/tools/agent_cargo.py cargo <args>    any other cargo command, run from trainworld/sim
+    python trainworld/tools/agent_cargo.py figures <args>  the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
+                                                   figures --zones nyc --save <save_net.py output> --rounds 3 --lines (T-5046)
+    python trainworld/tools/agent_cargo.py tested  whether the last full `test` passed on the sim/ as it is now; landing asks this (T-5045)
+    python trainworld/tools/agent_cargo.py cargo <args>    any other cargo command, run from trainworld/sim; TW_GAME_JSON is master's committed game json
 
 Run from anywhere; it works on the tree this file is in. Never ships: landing, 8800 and deploy use release/wasm.
 
@@ -67,6 +70,55 @@ def sim_tree():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def git_dir():
+    return subprocess.run(["git", "-C", TREE, "rev-parse", "--absolute-git-dir"], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def tested_stamp():
+    """In the tree's git dir (never copied to another tree, never committed): the sim/ hash the last full `test` passed on."""
+    return os.path.join(git_dir(), "tw-sim-tested")
+
+
+def tested():
+    """T-5045: exit 0 when the full test last passed on the sim/ as it is now; else says what to run."""
+    now = sim_tree()
+    try:
+        with open(tested_stamp()) as f:
+            ok = f.read().strip() == now
+    except OSError:
+        ok = False
+    if now and ok:
+        print("the full Rust tests passed on this sim/")
+        return 0
+    print("the full Rust tests have not passed on this sim/ as it is now (never run, failed, or sim/ changed since). Run\n"
+          "  python trainworld/tools/agent_cargo.py test\nin this tree, then land again (--skip-checks only for a test already failing on master).")
+    return 1
+
+
+def master_game_json():
+    """T-5046: master's committed app/src/game/*.json in the tree's target folder (re-written only when master's changed); returns the folder.
+    A tree's own copies are the main tree's uncommitted world-run json, so figures run on them drift from master's stored ones."""
+    rel = "trainworld/app/src/game"
+    ref = subprocess.run(["git", "-C", TREE, "rev-parse", f"master:{rel}"], check=True, capture_output=True, text=True).stdout.strip()
+    out = os.path.join(SIM, "target", "master-game-json")
+    stamp = os.path.join(out, ".tree")
+    try:
+        with open(stamp) as f:
+            if f.read().strip() == ref:
+                return out
+    except OSError:
+        pass
+    os.makedirs(out, exist_ok=True)
+    names = subprocess.run(["git", "-C", TREE, "ls-tree", "--name-only", f"master:{rel}"], check=True, capture_output=True, text=True).stdout.split()
+    for n in (n for n in names if n.endswith(".json")):
+        data = subprocess.run(["git", "-C", TREE, "show", f"master:{rel}/{n}"], check=True, capture_output=True).stdout
+        with open(os.path.join(out, n), "wb") as f:
+            f.write(data)
+    with open(stamp, "w") as f:
+        f.write(ref + "\n")
+    return out
+
+
 def claim(name):
     r = subprocess.run([sys.executable, MAPS_CORES, "claim", str(WANT), name, "--pid", str(os.getpid()),
                         "--min", "2", "Rust build"], stdout=subprocess.PIPE, text=True)   # stderr: the waiting line
@@ -80,8 +132,10 @@ def claim(name):
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("test", "check", "wasm", "cargo"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("test", "check", "wasm", "cargo", "figures", "tested"):
         sys.exit(__doc__)
+    if sys.argv[1] == "tested":
+        sys.exit(tested())
     name = "rust-" + os.path.basename(TREE)
     seed_target()
     jobs = claim(name)
@@ -93,10 +147,14 @@ def main():
     rc = 0
     try:
         if sys.argv[1] == "test":
+            tested_on = sim_tree()   # before the run: sim/ edited while it runs leaves a stamp that no longer matches
             for extra in ([], ["--features", "demand", "--lib"]):
                 rc = subprocess.call(["cargo", "test", "--profile", "agent"] + extra, cwd=SIM, env=env, shell=sh)
                 if rc:
                     break
+            if rc == 0 and tested_on:
+                with open(tested_stamp(), "w") as f:
+                    f.write(tested_on + "\n")
         elif sys.argv[1] == "check":
             for extra in CHECKS:
                 rc = subprocess.call(["cargo", "check", "--profile", "agent"] + extra + sys.argv[2:], cwd=SIM, env=env, shell=sh)
@@ -108,7 +166,15 @@ def main():
             if rc == 0 and built_from:
                 with open(os.path.join(APP, "src", "wasm", ".sim-tree"), "w") as f:
                     f.write(built_from + "\n")
+        elif sys.argv[1] == "figures":
+            env["TW_GAME_JSON"] = master_game_json()
+            rc = subprocess.call(["cargo", "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"] + sys.argv[2:],
+                                 cwd=SIM, env=env, shell=sh)
         else:
+            try:
+                env["TW_GAME_JSON"] = master_game_json()
+            except (OSError, subprocess.CalledProcessError):
+                pass   # no master branch to read: the bins use the tree's own json
             rc = subprocess.call(["cargo"] + sys.argv[2:], cwd=SIM, env=env, shell=sh)
     finally:
         subprocess.run([sys.executable, MAPS_CORES, "release", name], capture_output=True)

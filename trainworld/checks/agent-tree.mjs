@@ -12,6 +12,8 @@
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
 //   node trainworld/checks/agent-tree.mjs remove <name> [--force]
 //
+// T-5045: before anything changes, a tree with sim/ work must have passed agent_cargo.py test on that sim/ (the stamp is in the tree's git dir;
+// agent_cargo.py tested says whether); --skip-checks skips it.
 // finish = land + archive, one line per step: 1 the tree's changelog items parked, 2 land, 3 WASM when sim/ changed, 4 remove the tree,
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
@@ -410,13 +412,22 @@ function copiedUnedited(dir) {
   return Object.entries(record).filter(([rel, hash]) => fs.existsSync(path.join(dir, rel)) && sha(path.join(dir, rel)) === hash).map(([rel]) => rel);
 }
 // What a landing would take, or why it would refuse; changes nothing (the dry runs call it as is, landTree after restoreGameJson).
-function preflight(dir, skip = []) {
+// T-5045: a tree with sim/ work lands only after agent_cargo.py test passed on that sim/ (the quick check below is a compile; twice on
+// 2026-11-30 an agent's last full run predated its last change). The stamp is the hash of sim/ the passing run started from.
+function preflight(dir, skip = [], skipChecks = false) {
   const p = inProgress(dir);
   if (p) return { error: p };
   const drop = new Set([...copiedUnedited(dir), ...skip]);
   const { tw, other } = changes(dir);
   if (other.length) return { error: `changes outside trainworld/, land them by hand:\n  ${other.join('\n  ')}` };
   const own = tw.filter((f) => !drop.has(f));
+  const cargoPy = path.join(dir, 'trainworld', 'tools', 'agent_cargo.py');
+  // a tree made before this check has an agent_cargo.py that writes no stamp: it lands as before, and the check starts once it is rebased
+  const stamps = fs.existsSync(cargoPy) && fs.readFileSync(cargoPy, 'utf8').includes('tw-sim-tested');
+  if (!skipChecks && stamps && own.some((f) => f.startsWith('trainworld/sim/'))) {
+    const t = spawnSync(pythonExe(), [cargoPy, 'tested'], { cwd: dir, encoding: 'utf8', windowsHide: true });
+    if (t.status !== 0) return { error: `nothing was landed or changed: ${(t.stdout || t.stderr || 'agent_cargo.py tested failed').trim()}` };
+  }
   if (own.length) return { tw: own };
   const ahead = Number(git(dir, 'rev-list', '--count', 'master..HEAD'));
   if (ahead) return { error: `nothing to land: the branch's ${ahead} commit(s) change nothing against master (their work is on master already)` };
@@ -478,7 +489,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
   { const p = inProgress(dir); if (p) fail(p); }
   restoreGameJson(dir);
-  const pre = preflight(dir, skip);
+  const pre = preflight(dir, skip, skipChecks);
   if (pre.error) fail(pre.error);
   const tw = pre.tw;
   const mainWasm = wantsMainWasm(tw, skipChecks);
@@ -894,7 +905,7 @@ function finishRound(specs) {
         line(s, 1, fresh || parked ? `changelog: ${fresh + parked} item(s) parked, moved to the main tree once master has the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}` : 'changelog: tree untouched');
       }
       step = 2;
-      const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : []);
+      const pre = preflight(s.dir, cl.exists && cl.differs ? [CHANGELOG] : [], s.skipChecks);
       if (pre.error) throw new Error(pre.error);
       for (const w of overlaps(s.name, pre.tw)) { console.log(`      WARNING overlap: ${w}; that tree meets these files when it lands`); warn(`overlap: ${w}`); }
       if (dry) {
@@ -1048,7 +1059,7 @@ if (cmd === 'new') {
   }
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
   if (dry) {
-    const pre = preflight(dir);
+    const pre = preflight(dir, [], skipChecks);
     if (pre.error) fail(pre.error);
     if (!skipChecks) { try { console.log(`${quickChecks(dir)} (on the tree as it is; the landing runs them again after the rebase)`); } catch (e) { fail(e.message); } }
     const nm = mergesOnBranch(dir);
@@ -1057,7 +1068,7 @@ if (cmd === 'new') {
     console.log(`(dry run) land ${branch} onto master: ${pre.tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work`);
     process.exit(0);
   }
-  const pre = preflight(dir);
+  const pre = preflight(dir, [], skipChecks);
   if (!pre.error && wantsMainWasm(pre.tw, skipChecks)) waitWasm(name);
   holdLanding([name]);
   const { checks } = landTree(dir, branch, words.join(' ').trim(), { skipChecks, mine: [name] });
