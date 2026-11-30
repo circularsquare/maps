@@ -337,7 +337,7 @@ impl TrackApi {
         let quad = tracks == 4 && (self.two_pair_quads() || [ra.node, rb.node].into_iter().any(|n| bundle_end_beside(&self.w.net, n).is_some()));
         // T-3121: a target speed under the kind's smallest curve's lays out that curve; T-4776: on a piece of 3 or more
         // tracks, its inner track's (`tight_for`'s rule)
-        let r_min = route_min_radius(self.route_kind_of(tracks), if quad { 2 } else { tracks });
+        let r_min = route_min_radius(self.route_kind_of(tracks), if quad { 2 } else { tracks }, self.route_pitch);
         let cap = self.route_cap.max(r_min);
         let through = self.route_tangent && pis.is_empty();
         // T-423: quad drawn through points carries both pairs on from a loose quad end, the other
@@ -510,8 +510,8 @@ impl TrackApi {
         let (shape, clicks) = (bridged.as_deref().unwrap_or(&verts), cut(&bridged, verts.len(), pis.len()));
         // T-3027: a route whose ramps a shorter length might fit (`route_op`)
         self.route_levels |= self.bridge_refused || shape.iter().any(|p| p.level != shape[0].level);
-        // T-4776: no curve of a piece of 3 or more tracks puts its inner track under the kind's least radius
-        if tracks > 2 {
+        // T-4776, T-4865: no curve of a piece wider than a standard double puts its inner track under the kind's least radius
+        if outer_offset_at(tracks as usize, self.route_pitch) > TRACK_PITCH_M / 2.0 + 1e-6 {
             if let Some(j) = geom::fit_min(shape, scaled, R_CAP, r_min).issues.iter().find_map(|g| if let GeomIssue::RadiusTooSmall(j) = g { Some(*j) } else { None }) {
                 self.release(&new_nodes, &new_edges);
                 return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::RadiusTooSmall(j) });
@@ -1094,7 +1094,7 @@ impl TrackApi {
         let slot = |i: usize, n: usize| if w == 0 { i } else { n - 1 - i };
         let refuse = || Issue::NoRoomToSpread { node };
         // each run's S: from the drawn tracks' places to the picked tracks', at the route's speed
-        let drawn_at = |i: usize| ((k as f64 - 1.0) / 2.0 - i as f64) * TRACK_PITCH_M;
+        let drawn_at = |i: usize| ((k as f64 - 1.0) / 2.0 - i as f64) * self.route_pitch;
         let shift = |&(i0, i1): &(usize, usize)| ((i0..i1).map(|i| places[i].1 - drawn_at(i)).sum::<f64>() / (i1 - i0) as f64).abs();
         let v = self.route_kind_of(k as u8).v_cap().min(geom::curve_speed(self.route_cap));
         let want = runs.iter().map(|r| geom::s_len(shift(r), v)).fold(0.0, f64::max);
@@ -1875,6 +1875,16 @@ impl TrackApi {
         self.flyover_r = design_radius(kmh);
     }
 
+    /// T-4865: centre-to-centre spacing between parallel tracks of routes laid after this, m (`TRACK_PITCH_M`..=`TRACK_PITCH_MAX_M`).
+    pub fn set_track_spacing(&mut self, m: f64) {
+        self.route_pitch = if m.is_finite() { m.clamp(TRACK_PITCH_M, TRACK_PITCH_MAX_M) } else { TRACK_PITCH_M };
+    }
+
+    /// T-4865: the track spacing currently set for routes, m (`set_track_spacing`).
+    pub fn route_pitch(&self) -> f64 {
+        self.route_pitch
+    }
+
     /// T-817: whether double track drawn after this (routes and stations on open ground) is
     /// high-speed track. Quad is two high-speed doubles; single track never is.
     pub fn set_route_hsr(&mut self, on: bool) {
@@ -1956,7 +1966,8 @@ impl TrackApi {
     pub fn trace_start(&self, lonlat: &[f64], tol: f64, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
-        let r_min = TRACE_MIN_RADIUS + if tracks > 2 { outer_offset_m(tracks as usize) } else { 0.0 };
+        let out = outer_offset_at(tracks as usize, self.route_pitch);
+        let r_min = TRACE_MIN_RADIUS + if out > TRACK_PITCH_M / 2.0 + 1e-6 { out } else { 0.0 };
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap, Lv::of_levels(level)) }
     }
 
@@ -1967,7 +1978,7 @@ impl TrackApi {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
         let k = TrackKind::from_u8(kind).unwrap_or_default();
-        let r_min = route_min_radius(k, tracks);
+        let r_min = route_min_radius(k, tracks, self.route_pitch);
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, design_radius(k.spec().v_cap_kmh).max(r_min), Lv::of_levels(level)).tight() }
     }
 
@@ -1978,7 +1989,7 @@ impl TrackApi {
     pub fn trace_road(&self, lonlat: &[f64], tol: f64, hsr: bool, tracks: u8, level: f64) -> RouteTrace {
         let f = self.w.net.frame();
         let line: Vec<(f64, f64)> = lonlat.chunks_exact(2).map(|p| f.from_lonlat(p[0], p[1])).collect();
-        let r_min = route_min_radius(TrackKind::from_hsr(hsr), tracks);
+        let r_min = route_min_radius(TrackKind::from_hsr(hsr), tracks, self.route_pitch);
         RouteTrace { t: crate::track::trace::Tracer::new(&line, f.scaled(), tol, r_min, self.route_cap.max(r_min), Lv::of_levels(level)).tight_within(tol) }
     }
 
@@ -1987,11 +1998,25 @@ impl TrackApi {
         self.route_end
     }
 
+    /// T-4865: `n` tracks spaced `self.route_pitch` m apart about the centre line (`TrackRec::off` left `None` at `TRACK_PITCH_M`).
+    fn tracks_spaced(&self, n: u8) -> Tracks {
+        let mut t = Tracks::new(n);
+        if n >= 2 && (self.route_pitch - TRACK_PITCH_M).abs() > 1e-3 {
+            let half = (n as f64 - 1.0) / 2.0;
+            for (slot, r) in t.recs_mut().iter_mut().enumerate() {
+                let cm = ((half - slot as f64) * self.route_pitch * 100.0).round() as i16;
+                r.off = (cm != 0).then_some(cm);
+            }
+        }
+        t
+    }
+
     /// Edges for the pieces of a stroke (`stroke_pieces`) from node `a` to node `b`, with new
     /// joints between them.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn push_pieces(&mut self, pieces: &[(Vec<Pi>, TrackKind)], a: u32, b: u32, tracks: u8, ops: &mut Vec<Op>, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) {
         let mut from = a;
+        let laid = self.tracks_spaced(tracks);
         for (k, (p, kind)) in pieces.iter().enumerate() {
             let kind = *kind;
             let to = if k + 1 == pieces.len() {
@@ -2005,7 +2030,7 @@ impl TrackApi {
             };
             let edge = self.w.net.alloc_edge();
             edges.push(edge);
-            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: Tracks::new(tracks), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
+            ops.push(Op::Edge { id: edge, data: Some(EdgeData { a: from, b: to, tracks: laid.clone(), pis: p[1..p.len() - 1].to_vec(), built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: stored_ramp(self.route_ramp_m, kind), bundle: Default::default() }) });
             from = to;
         }
     }
@@ -2096,8 +2121,8 @@ impl TrackApi {
         let pushes = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &new);
         let k = net.k_at(a.1);
         for (i, r) in recs.iter().enumerate() {
-            // the slot's offset to the left, 4 m apart about the centre line (compile.rs `layout`)
-            let base = ((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * crate::track::params::TRACK_PITCH_M;
+            // the slot's offset to the left (its own or 4 m apart about the centre line), and where it is pushed
+            let base = net.edge_recs[edge as usize].slot_off_m(i);
             let cur = (base + self.pushed_at(edge, r.key, mid)) * k;
             let pushed: f64 = pushes.iter().filter(|p| p.piece == edge && p.key == r.key).map(|p| p.d).sum();
             let w = ways.get(i).copied().unwrap_or(0);
@@ -2126,7 +2151,8 @@ impl TrackApi {
         // apart is drawn over them, as wide as they are)
         let across = net.station_of(node).is_some_and(|s| net.station_nodes(s).len() > 1);
         let spread = || net.station_faced(node) && net.station_spread(node).is_ok_and(|p| !p.is_empty());
-        if recs.n() < 3 && !(across && out.len() < recs.n() as usize) && !spread() {
+        let wide = recs.recs().iter().any(|r| r.off.is_some());
+        if recs.n() < 3 && !(across && out.len() < recs.n() as usize) && !spread() && !wide {
             return vec![];
         }
         out
@@ -2685,8 +2711,7 @@ impl TrackApi {
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s);
         let left = (crate::track::frame::wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / net.k_at(y);
         let recs = net.edge_recs[e as usize].recs();
-        let n = recs.len();
-        let offs: Vec<f64> = recs.iter().enumerate().map(|(i, r)| ((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * crate::track::params::TRACK_PITCH_M + self.pushed_at(e, r.key, s)).collect();
+        let offs: Vec<f64> = recs.iter().enumerate().map(|(i, r)| net.edge_recs[e as usize].slot_off_m(i) + self.pushed_at(e, r.key, s)).collect();
         across::slot_at(&offs, left, crate::track::params::TRACK_PITCH_M)
     }
 
@@ -3191,7 +3216,8 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         }
         let cap = kind.v_cap_on(vert).min(net.s_cap(e).unwrap_or(f64::INFINITY));
         let lims = geom::limits(pcs, vert, old, cap);
-        let tracks_out: Vec<Option<usize>> = if n <= 2 { vec![None] } else { (0..trs.len()).map(Some).collect() };
+        let apart = n == 2 && trs.len() >= 2 && (trs[0].0 - trs[1].0).abs() > TRACK_PITCH_M + 1e-3;
+        let tracks_out: Vec<Option<usize>> = if n == 1 || (n == 2 && !apart) { vec![None] } else { (0..trs.len()).map(Some).collect() };
         for only in tracks_out {
             if !pts.is_empty() {
                 speeds.push(-1.0);
@@ -3576,10 +3602,11 @@ pub(super) fn stored_ramp(m: u16, kind: TrackKind) -> u16 {
 }
 
 /// T-3963: the station tool's templates (03-tools.md "The station tool"), `add_station_as`'s `template`.
-/// T-4776: the smallest radius on the centre line of a route of `tracks` of `kind`: the kind's least, and on a piece of 3
-/// or more its inner track's, so that track is no tighter (`tight_for`'s rule for Add a track).
-fn route_min_radius(kind: TrackKind, tracks: u8) -> f64 {
-    kind.spec().min_radius + if tracks > 2 { outer_offset_m(tracks as usize) } else { 0.0 }
+/// T-4776, T-4865: the smallest radius on the centre line of a route of `tracks` of `kind` at `pitch`: the kind's least,
+/// and where the outer tracks lie beyond a standard double's half-pitch, its inner track's (`tight_for`'s rule).
+fn route_min_radius(kind: TrackKind, tracks: u8, pitch: f64) -> f64 {
+    let out = outer_offset_at(tracks as usize, pitch);
+    kind.spec().min_radius + if out > TRACK_PITCH_M / 2.0 + 1e-6 { out } else { 0.0 }
 }
 
 pub const TEMPLATE_SIDE: u8 = 0;

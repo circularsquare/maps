@@ -177,3 +177,54 @@ fn t4727_no_join_point_and_a_bare_node() {
     let s2 = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && (net.edge_a[e as usize] == bare || net.edge_b[e as usize] == bare)).unwrap();
     assert_eq!(net.edge_recs[s2 as usize].recs()[0].off, None, "on its centre line");
 }
+
+/// T-4865: a quad or double drawn with 6 m track spacing stores each track's offset (`TrackRec::off`),
+/// round-trips through save/load, preserves its spacing on Add a track, and eases smoothly into a 4 m quad.
+#[test]
+fn t4865_track_spacing() {
+    let mut a = api();
+    a.set_track_spacing(6.0);
+    assert_eq!(a.route_pitch(), 6.0);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let q6 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let offs: Vec<Option<i16>> = a.w.net.edge_recs[q6 as usize].recs().iter().map(|r| r.off).collect();
+    assert_eq!(offs, vec![Some(900), Some(300), Some(-300), Some(-900)], "6 m quad offsets in cm");
+    // save / load round-trip
+    let bytes = a.save();
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&bytes));
+    assert_eq!(b.save(), bytes, "6 m quad saved again the same");
+    let offs_b: Vec<Option<i16>> = b.w.net.edge_recs[q6 as usize].recs().iter().map(|r| r.off).collect();
+    assert_eq!(offs_b, offs, "loaded with 6 m offsets");
+    // 4 m quad continuing from the 6 m quad's end: tracks ease smoothly to the midpoint at the node
+    let j = node_near(&a, 1000.0, 0.0);
+    a.set_track_spacing(4.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let (drawn, _) = a.w.net.drawn_tracks();
+    let q6_end: Vec<f32> = a.w.net.piece_tracks(q6).map(|t| drawn[t.0 as usize][1]).collect();
+    let mut sorted = q6_end.clone();
+    sorted.sort_by(|x, y| y.total_cmp(x));
+    assert_eq!(sorted, vec![7.5, 2.5, -2.5, -7.5], "6 m quad eases to midpoint with 4 m quad");
+    // 6 m double + Add a track preserves 6 m spacing
+    a.set_track_spacing(6.0);
+    assert_eq!(a.add_route(&ends(free(0.0, 200.0), free(1000.0, 200.0)), &[], 2, false), 0, "{}", a.issues());
+    let d6 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+    let offs_d: Vec<Option<i16>> = a.w.net.edge_recs[d6 as usize].recs().iter().map(|r| r.off).collect();
+    assert_eq!(offs_d, vec![Some(300), Some(-300)], "6 m double offsets");
+    assert_eq!(a.add_track(&[d6], 0), 0, "{}", a.issues());
+    let offs_3: Vec<Option<i16>> = a.w.net.edge_recs[d6 as usize].recs().iter().map(|r| r.off).collect();
+    assert_eq!(offs_3, vec![Some(600), None, Some(-600)], "Add a track keeps 6 m spacing");
+    // Station passing loop on a shifted single (T-4727, off = +200) clears off so both tracks don't overlap
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let jb = node_near(&b, 1000.0, 0.0);
+    b.set_route_join(&[1000.0, 2.0, f64::NAN, f64::NAN]);
+    assert_eq!(b.add_route(&ends(at_node(&b, jb), free(1800.0, 2.0)), &[], 1, false), 0, "{}", b.issues());
+    let s = single_near(&b, 1800.0, 0.0);
+    assert_eq!(b.w.net.edge_recs[s as usize].recs()[0].off, Some(200));
+    assert_eq!(b.set_edge_oneway(s, 3), 0, "{}", b.issues());
+    assert_eq!(b.add_station(2, s, 1400.0, 0.0, 120, "Loop".into()), 0, "{}", b.issues());
+    let lp = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 2 && b.w.net.project(e, 1400.0, 0.0).1 < 1.0).unwrap();
+    let lp_offs: Vec<Option<i16>> = b.w.net.edge_recs[lp as usize].recs().iter().map(|r| r.off).collect();
+    assert_eq!(lp_offs, vec![None, None], "station loop on shifted single clears off");
+}

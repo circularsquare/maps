@@ -65,9 +65,34 @@ impl Network {
         let k = p.n as usize;
         let piece = |j: usize| p.end[j] >> 1;
         let single = |j: usize| self.edge_tracks[piece(j) as usize] == 1;
-        // every rule starts from single track, or a track linked onto one of a wider piece (T-4674)
+        // every rule starts from single track, a track linked onto one of a wider piece (T-4674), or two pieces of the
+        // same count with different track spacing meeting end to end (T-4865)
         let linked = |j: usize| self.piece_tracks(piece(j)).any(|t| self.track(t).linked[(p.end[j] & 1) as usize]);
+        let spaced = k == 2
+            && p.side[0] != p.side[1]
+            && self.edge_tracks[piece(0) as usize] >= 2
+            && self.edge_tracks[piece(0) as usize] == self.edge_tracks[piece(1) as usize]
+            && (self.edge_recs[piece(0) as usize].recs().iter().any(|r| r.off.is_some())
+                || self.edge_recs[piece(1) as usize].recs().iter().any(|r| r.off.is_some()));
         if !(0..k).any(|j| single(j) || linked(j)) {
+            if spaced {
+                let end = |j: usize| (p.end[j] & 1) as usize;
+                let sign = |j: usize| if (p.end[j] & 1 == 0) == (p.side[j] == 1) { 1.0f32 } else { -1.0 };
+                let side_tracks = |j: usize| {
+                    let s = sign(j);
+                    let mut v: Vec<(TrackId, f32)> = self.piece_tracks(piece(j)).map(|t| (t, s * self.track(t).off)).collect();
+                    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+                    v
+                };
+                let (v0, v1) = (side_tracks(0), side_tracks(1));
+                for ((t0, o0), (t1, o1)) in v0.iter().zip(&v1) {
+                    if (o0 - o1).abs() > 1e-3 {
+                        let mid = (o0 + o1) / 2.0;
+                        at[t0.0 as usize][end(0)] = sign(0) * mid;
+                        at[t1.0 as usize][end(1)] = sign(1) * mid;
+                    }
+                }
+            }
             return;
         }
         let nt = self.node_compiled(n);

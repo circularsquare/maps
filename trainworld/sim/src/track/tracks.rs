@@ -129,10 +129,9 @@ pub struct TrackRec {
     /// never takes its way from what it connects to (`bundle_ways.rs`); unset, it does, and `way` is only the way it was
     /// laid. Read on 3+ tracks alone (a double keeps the running side's ways unless set, `way`).
     pub set: bool,
-    /// T-4727 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b, where it is not its
-    /// slot's (`compile::layout`): a single drawn off one track of a wider piece runs on that track's line, its centre line
-    /// kept on the node's heading (`TrackApi::route_shift`). Only single track holds one for now: `repair` lays a piece of
-    /// two or more by slot.
+    /// T-4727, T-4865 (01-model "offset"): its base offset, cm left of the piece's centre line looking a to b, where it is not its
+    /// slot's default (`compile::layout`): a single drawn off one track of a wider piece (`TrackApi::route_shift`), or a piece drawn
+    /// with custom track spacing (`TrackApi::set_track_spacing`).
     pub off: Option<i16>,
 }
 
@@ -179,12 +178,6 @@ impl Tracks {
         if n < 3 {
             for t in &mut self.0 {
                 t.set = false;
-            }
-        }
-        // (T-4727: a base offset is single track's alone)
-        if n >= 2 {
-            for t in &mut self.0 {
-                t.off = None;
             }
         }
         if n < 2 {
@@ -327,6 +320,21 @@ impl Tracks {
 
     pub fn recs_mut(&mut self) -> &mut [TrackRec] {
         &mut self.0
+    }
+
+    /// Slot `slot`'s base offset from the piece's centre line, m left looking a to b: its record's own (`TrackRec::off`)
+    /// where set, else `TRACK_PITCH_M` apart about the centre line (`compile::layout`).
+    pub fn slot_off_m(&self, slot: usize) -> f64 {
+        let n = self.0.len();
+        self.0
+            .get(slot)
+            .and_then(|r| r.off)
+            .map_or(((n.saturating_sub(1) as f64) / 2.0 - slot as f64) * super::params::TRACK_PITCH_M, |c| c as f64 / 100.0)
+    }
+
+    /// How far the piece's outermost track lies from its centre line, m.
+    pub fn outer_off_m(&self) -> f64 {
+        (0..self.0.len()).map(|s| self.slot_off_m(s).abs()).fold(0.0, f64::max)
     }
 
     /// The slot of the track keyed `key`.

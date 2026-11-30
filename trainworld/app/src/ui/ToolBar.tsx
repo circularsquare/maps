@@ -5,7 +5,7 @@
 import { batch, computed, type Signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import type { JSX } from "preact";
-import { distUnit, kmhFromShown, kmhToShown, levelLabel, levelName, millions, speed } from "../game/format";
+import { distUnit, kmhFromShown, kmhToShown, levelLabel, levelName, millions, shortFromShown, shortLength, shortToShown, speed } from "../game/format";
 import { linking } from "../game/links";
 import { moneyState } from "../game/money";
 import { CLICK_MODE_COLOURS, inkOn, levelColour, legibleOn, MODE_ICON_COLOURS, TRACK_TYPE_COLOURS } from "../game/palette";
@@ -13,7 +13,7 @@ import { buildMode } from "../game/buildMode";
 import { linesByNum, wideTrack, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -75,7 +75,18 @@ function TrackCountStepper() {
   }} />;
 }
 
-/** T-3169: the track bar's Advanced settings, one label and stepper each; T-3968: then the track count. */
+/** T-4865: centre-to-centre spacing between parallel tracks, stepped through `TRACK_SPACINGS` or typed. */
+function SpacingStepper() {
+  const v = trackSpacing.value;
+  return <Stepper value={shortLength(v)} wide label={t("toolBar.trackSpacingLabel")} onStep={(s) => {
+    const to = s > 0 ? TRACK_SPACINGS.find((x) => x > v + 1e-6) : [...TRACK_SPACINGS].reverse().find((x) => x < v - 1e-6);
+    if (to === undefined) return false;
+    trackSpacing.value = to;
+    return undefined;
+  }} type={{ text: String(Math.round(shortToShown(v) * 10) / 10), set: (n) => { trackSpacing.value = clampSpacing(shortFromShown(n)); } }} />;
+}
+
+/** T-3169: the track bar's Advanced settings, one label and stepper each; T-3968: track count; T-4865: track spacing. */
 function AdvancedSettings() {
   return (
     <>
@@ -90,6 +101,10 @@ function AdvancedSettings() {
       <span class="tb-speed">
         <span>{t("toolBar.trackCount")}</span>
         <TrackCountStepper />
+      </span>
+      <span class="tb-speed">
+        <span data-tip={t("toolBar.trackSpacingTip")}>{t("toolBar.trackSpacing")}</span>
+        <SpacingStepper />
       </span>
     </>
   );

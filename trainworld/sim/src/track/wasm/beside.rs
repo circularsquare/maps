@@ -6,16 +6,10 @@ use super::*;
 /// Pieces walked from the start's piece, all told, looking for the end's.
 const BESIDE_WALK: usize = 400;
 /// Centre line to centre line between track and a route drawn beside it, m (T-1685; T-1895), the least: wider pieces
-/// keep `BESIDE_CLEAR_M` between their nearest tracks (`beside_spacing`).
+/// keep `BESIDE_CLEAR_M` between their nearest tracks (`beside_gap`).
 pub const BESIDE_SPACING: f64 = 12.0;
 /// T-4776: between the nearest tracks of track and a route drawn beside it, m: `BESIDE_SPACING` between two doubles.
 const BESIDE_CLEAR_M: f64 = 8.0;
-
-/// T-4776: centre line to centre line between track whose widest piece has `near` tracks and a route of `tracks` drawn
-/// beside it, m: 12 for two doubles (and anything narrower), 16 for a quad beside a double, 20 for two quads.
-pub fn beside_spacing(near: usize, tracks: usize) -> f64 {
-    BESIDE_SPACING.max(BESIDE_CLEAR_M + outer_offset_m(near) + outer_offset_m(tracks))
-}
 
 impl TrackApi {
     /// `route_op`'s ends and PIs for a route beside the run of track through piece `eb` (the one
@@ -165,12 +159,17 @@ impl TrackApi {
         Some((v, run.iter().map(|r| r.0).collect()))
     }
 
-    /// T-4776: how far from the run of track through piece `eb` a route of `tracks` is drawn beside it, m
-    /// (`beside_spacing` for the run's widest piece).
+    /// T-4776, T-4865: how far from the run of track through piece `eb` a route of `tracks` is drawn beside it, m
+    /// (at least `BESIDE_SPACING`, keeping `BESIDE_CLEAR_M` or `route_pitch` between their nearest tracks).
     pub(super) fn beside_gap(&self, eb: u32, tracks: u8) -> f64 {
         let net = &self.w.net;
-        let near = if net.edge_ok(eb) { self.run_through(eb).iter().map(|r| net.edge_tracks[r.0 as usize] as usize).max().unwrap_or(1) } else { 1 };
-        beside_spacing(near, tracks as usize)
+        let near_outer = if net.edge_ok(eb) {
+            self.run_through(eb).iter().map(|r| net.edge_recs[r.0 as usize].outer_off_m()).fold(0.0, f64::max)
+        } else {
+            0.0
+        };
+        let new_outer = outer_offset_at(tracks as usize, self.route_pitch);
+        BESIDE_SPACING.max(BESIDE_CLEAR_M.max(self.route_pitch) + near_outer + new_outer)
     }
 
     /// The run of track through piece `ea`, through plain joints and stations (at most `BESIDE_WALK` pieces): its pieces in

@@ -772,12 +772,12 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
   return strokes;
 }
 
-/** T-4776: a route preview of one piece of 3 or more tracks (`PreviewAnswer.tracks`): each track at its offset
+/** T-4776, T-4865: a route preview of one piece of 3 or more tracks (or a wide double) (`PreviewAnswer.tracks`): each track at its offset
  * (`offsetsOf`), drawn as a built piece of that many is (F_MEMBER, T-4704); `speed` per segment of `pts` */
-export function strokesFromPreviewTracks(pts: Float32Array, tracks: number, bad: boolean, speed?: Float32Array, simMarks?: ArrayLike<number>, hsr = false, tram = false): Strokes {
+export function strokesFromPreviewTracks(pts: Float32Array, tracks: number, bad: boolean, speed?: Float32Array, simMarks?: ArrayLike<number>, hsr = false, tram = false, spacing?: number): Strokes {
   const b = new StrokeBuilder();
   const flags = F_BLUEPRINT | F_PLACEMENT | F_MEMBER | (bad ? F_BAD : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
-  const tp = trackPoints(pts, offsetsOf({ tracks }), undefined, true);
+  const tp = trackPoints(pts, offsetsOf({ tracks, spacing }), undefined, true);
   const sp: number[] = [];
   for (const t of [{ pts: tp.lpts, src: tp.src }, ...(tp.more ?? [])]) {
     const from: number[] = [];
@@ -920,10 +920,9 @@ interface LanePoints { lpts: Float32Array; lane: number | Uint8Array; src: numbe
 /** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
  * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side (more
  * tracks as far apart about it). */
-const offsetsOf = (e: { offsets?: number[]; tracks: number }): number[] =>
+const offsetsOf = (e: { offsets?: number[]; tracks: number; spacing?: number }): number[] =>
   e.offsets?.length ? e.offsets
-    : e.tracks === 2 ? [-HALF_GAP_M, -HALF_GAP_M, -HALF_GAP_M, HALF_GAP_M, HALF_GAP_M, HALF_GAP_M]
-    : e.tracks > 2 ? Array.from({ length: e.tracks * 3 }, (_, k) => (Math.floor(k / 3) - (e.tracks - 1) / 2) * 2 * HALF_GAP_M)
+    : e.tracks >= 2 ? Array.from({ length: e.tracks * 3 }, (_, k) => (Math.floor(k / 3) - (e.tracks - 1) / 2) * (e.spacing ?? 2 * HALF_GAP_M))
     : [0, 0, 0];
 
 /** Whether a track's drawn offset changes along its piece (`offsetsOf`'s triples). */
@@ -2981,9 +2980,10 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const given = parts[i];
     const sg: ArrayLike<number> | undefined = speedParts?.[i];
     const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
-    // T-4828: tracks pushed apart at a station draw a double track by track
+    // T-4828, T-4865: tracks pushed apart at a station or laid wider than 4 m draw a double track by track
     const spread = e.kind === 4 ? NO_TRACKS : e.spread ?? NO_TRACKS;
-    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0 || spread.length > 0) && e.kind !== 4;
+    const wide = e.tracks === 2 && e.offsets?.length === 6 && Math.abs(Math.abs(e.offsets[0] - e.offsets[3]) - 2 * HALF_GAP_M) > 1e-3;
+    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0 || spread.length > 0 || wide) && e.kind !== 4;
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0) | ((e.tracks > 2 || apart) && e.kind !== 4 ? F_MEMBER : 0);
     // each track at its own offset (T-3955); a busway is one road, never two tracks parting
     const split = e.tracks === 1 ? splits.ends.get(e.id) ?? null : null;

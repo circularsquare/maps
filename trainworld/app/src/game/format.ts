@@ -265,6 +265,10 @@ export const metresFromShown = (v: number): number => (us() ? v * M_PER_MILE : v
 /** T-3121: a speed as the number typed for it in the shown unit, and back, km/h. */
 export const kmhToShown = (kmh: number): number => (us() ? kmh / M_PER_MILE * 1000 : kmh);
 export const kmhFromShown = (v: number): number => (us() ? v * M_PER_MILE / 1000 : v);
+/** T-4865: a short length (track spacing) as the number typed for it in the shown unit (m or ft), and back, m. */
+export const shortToShown = (m: number): number => (us() ? m * FT_PER_M : m);
+export const shortFromShown = (v: number): number => (us() ? v / FT_PER_M : v);
+export const shortLength = (m: number): string => (us() ? `${tNumber(Math.round(m * FT_PER_M))} ft` : `${tNumber(Math.round(m * 10) / 10)} m`);
 
 export function distUnit(): string {
   return t("format.distUnit", { us: us() });

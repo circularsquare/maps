@@ -122,8 +122,8 @@ export class StreetSnap {
     private redraw: () => void,
     /** the elevation a route is laid at */
     private level: () => Level,
-    /** what rail track on roads is laid for: the target speed (km/h), high speed, the tracks side by side (T-3968) */
-    private railOpts: () => { design: number; hsr: boolean; tracks: number },
+    /** what rail track on roads is laid for: the target speed (km/h), high speed, the tracks side by side, spacing (m) (T-3968, T-4865) */
+    private railOpts: () => { design: number; hsr: boolean; tracks: number; spacing: number },
   ) {
     this.tramRoads = new BusRoads(map, () => this.landed());
     this.railRoads = new BusRoads(map, () => this.landed(), railRoad);

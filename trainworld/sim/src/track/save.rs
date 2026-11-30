@@ -2917,10 +2917,9 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
                 tracks.recs_mut()[s].held = false;
             }
         }
-        // (a base offset is single track's, `TrackRec::off`)
+        // T-4727, T-4865: each track's base offset (`TrackRec::off`), if stored
         for (t, &o) in tracks.recs_mut().iter_mut().zip(&offs) {
-            *unknown += (o.is_some() && n > 1) as usize;
-            t.off = o.filter(|_| n == 1);
+            t.off = o;
         }
         if !tracks.valid() {
             // a join this build cannot hold (left or right on a bundle): kept as the old rule's

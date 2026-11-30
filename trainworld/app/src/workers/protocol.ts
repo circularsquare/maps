@@ -89,7 +89,9 @@ export interface RouteAsk {
    * track, start x, y, end x, y (`TrackApi::set_route_join`); null for the track beside the route there */
   join?: [number | null, number | null, number | null, number | null];
   /** T-3169: the flyover target max speed, km/h (`TrackApi::set_flyover_speed`); 80 when absent */
-  flyover?: number }
+  flyover?: number;
+  /** T-4865: centre-to-centre spacing between parallel tracks, m (`TrackApi::set_track_spacing`); 4 when absent */
+  spacing?: number }
 
 /** One edit. Blueprint edits are undoable; construct and removing constructed things are final
  * (SPEC 6.4). Line ids are the track model's numbers. */
@@ -1331,8 +1333,10 @@ export type FromClock =
       speeds?: Float32Array;
       /** T-3134: its track per segment, as `speeds`: 0 single, 255 double */
       lanes?: Uint8Array;
-      /** T-4776: the tracks of the one piece a route lays, where 3 or more (`TrackApi::route_tracks`) */
+      /** T-4776, T-4865: the tracks of the one piece a route lays, where 3 or more or a double with custom spacing (`TrackApi::route_tracks`) */
       tracks?: number;
+      /** T-4865: the track spacing of the route where not 4 m (`TrackApi::route_pitch`) */
+      spacing?: number;
       /** T-3134: a node drag's track per part: 0 single, 255 double */
       partLanes?: Uint8Array;
       /** T-3137: a route's `TrackApi::route_joins`: the track of double track its start and end join (0 none, 1

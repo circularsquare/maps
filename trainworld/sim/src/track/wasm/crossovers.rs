@@ -261,7 +261,8 @@ impl TrackApi {
         if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
             return Err(no_room);
         }
-        let d = slots[0].abs_diff(slots[1]) as f64 * TRACK_PITCH_M;
+        let recs = &net.edge_recs[e as usize];
+        let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
         let least = geom::s_len(d, S_LEAST_V);
         let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
         let len = net.edge_len[e as usize];
@@ -285,12 +286,12 @@ impl TrackApi {
     /// T-3974: the S of a crossover whose nodes `ends` (x, y, level) are the first click's then the second's, on piece `e`
     /// of `n` tracks, the ghost's vertices: from the track of slot `slots[0]` at the first node to that of `slots[1]` at the
     /// second, two equal curves (`geom::s_radius`) whose tangent points lie on those two tracks' lines.
-    pub(super) fn crossover_s(&self, e: u32, ends: [(f64, f64, Lv); 2], slots: [usize; 2], n: usize) -> Vec<Pi> {
+    pub(super) fn crossover_s(&self, e: u32, ends: [(f64, f64, Lv); 2], slots: [usize; 2], _n: usize) -> Vec<Pi> {
         let net = &self.w.net;
         let pcs = net.edge_pieces(e);
         let s = ends.map(|(x, y, _)| net.project(e, x, y).0);
         let dir = if s[1] >= s[0] { 1.0 } else { -1.0 };
-        let off = |slot: usize| ((n as f64 - 1.0) / 2.0 - slot as f64) * TRACK_PITCH_M;
+        let off = |slot: usize| net.edge_recs[e as usize].slot_off_m(slot);
         let at = |s: f64, off: f64, level: Lv| {
             let (x, y, th) = geom::pos_at(pcs, s);
             let o = off * net.k_at(y);
@@ -403,7 +404,8 @@ impl TrackApi {
         if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
             return None;
         }
-        let d = slots[0].abs_diff(slots[1]) as f64 * TRACK_PITCH_M;
+        let recs = &net.edge_recs[e as usize];
+        let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
         let v_cap = net.v_cap(e);
         let want = geom::s_len(d, v_cap);
         let least = geom::s_len(d, S_LEAST_V.min(v_cap));

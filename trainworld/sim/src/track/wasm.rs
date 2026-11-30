@@ -75,6 +75,8 @@ pub struct TrackApi {
     route_express: Vec<Pi>,
     /// T-4776: how many tracks each piece of the last route asked about has (`route_tracks`).
     route_tracks: u8,
+    /// T-4865: centre-to-centre spacing between parallel tracks of routes laid by the drawing tool, m (`set_track_spacing`).
+    route_pitch: f64,
     /// T-4776: the 4 button lays two pairs, as it did before, for the tests of old saves' quads.
     #[cfg(test)]
     pub(super) old_quads: bool,
@@ -495,6 +497,7 @@ impl TrackApi {
             route_vertices: vec![],
             route_express: vec![],
             route_tracks: 2,
+            route_pitch: TRACK_PITCH_M,
             #[cfg(test)]
             old_quads: false,
             #[cfg(test)]

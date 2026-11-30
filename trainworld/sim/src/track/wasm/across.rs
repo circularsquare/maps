@@ -225,10 +225,9 @@ impl TrackApi {
             let (mid, have, want) = plan.iter().find(|q| q.0 == l.piece).map_or((l.chain, &[][..], &[][..]), |q| (q.1, q.2.as_slice(), q.3.as_slice()));
             let len = net.edge_len[l.piece as usize];
             let at = |c: f64| geom::pos_at(net.edge_pieces(l.piece), c.clamp(0.0, len));
-            let n = net.edge_recs[l.piece as usize].recs().len();
             let k = net.k_at(at(mid).1);
             // T-5090: arrow ends stay at each track's current (pre-spread) drawn position; the 7th value keeps the post-spread offset (T-4991) for the ghost box
-            let own = (((n - 1 - l.slot) as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M + self.pushed_at(l.piece, l.key, mid)) * k;
+            let own = (net.edge_recs[l.piece as usize].slot_off_m(l.slot) + self.pushed_at(l.piece, l.key, mid)) * k;
             let pushed: f64 = pushes.iter().filter(|p| p.piece == l.piece && p.key == l.key).map(|p| p.d).sum();
             let (mut a, mut b) = (at(mid - half), at(mid + half));
             if l.turned {
