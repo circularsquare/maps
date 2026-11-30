@@ -19,7 +19,7 @@
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
 // agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
-// files, the pipeline's unit tests for pipeline/, cargo check for sim/ (T-4996: agent_cargo.py check, in the tree's own target folder); --skip-checks only for a check already failing on master), squashes it into one
+// files, the pipeline's unit tests for pipeline/, cargo check for sim/ (T-4996: agent_cargo.py check, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
@@ -242,6 +242,12 @@ function continueRebase(dir, last = null) {
     const stuck = [];
     for (const [st, rel] of unmerged) {
       const file = path.join(dir, rel);
+      if ((st === 'AA' || st === 'UU') && /^trainworld\/wiki\/read\//.test(rel)) {
+        gitLoud(dir, 'checkout', '--ours', '--', rel);
+        gitLoud(dir, 'add', '--', rel);
+        say(`rebase conflict in ${rel}: took master's copy (wiki_build.py rebuilds wiki/read/ before the commit)`);
+        continue;
+      }
       const ok = (st === 'AA' || st === 'UU') && (APPEND_ONLY.test(rel) || SETTLED_IF_HELD.test(rel)) && fs.existsSync(file);
       const out = ok ? settle(fs.readFileSync(file, 'utf8'), rel) : null;
       if (out === null || MARKERS.test(out)) { stuck.push(rel); continue; }
@@ -394,6 +400,69 @@ function quickChecks(dir, into = 'master') {
   return `quick checks: ${done.join(', ')}`;
 }
 
+// T-4985: source files wiki_build.py reads from wiki/*.md (markers {{path:...}} and Exact rule:/In the code: paths), plus itself.
+const WIKI_MARK = /\{\{([^{}:]+):[^{}|]+?(?:\|\d+)?\}\}/g;
+const WIKI_CODE_SPAN = /`([^`]+)`/g;
+function wikiInputs(dir) {
+  const wikiDir = path.join(dir, 'trainworld', 'wiki');
+  const files = new Set(['trainworld/tools/wiki_build.py']);
+  if (!fs.existsSync(wikiDir)) return files;
+  for (const name of fs.readdirSync(wikiDir)) {
+    if (!name.endsWith('.md') || name === 'RULES.md') continue;
+    const text = fs.readFileSync(path.join(wikiDir, name), 'utf8');
+    for (const m of text.matchAll(WIKI_MARK)) files.add(`trainworld/${m[1].trim()}`);
+    for (const line of text.split('\n')) {
+      if (!line.startsWith('Exact rule:') && !line.startsWith('In the code:')) continue;
+      for (const m of line.matchAll(WIKI_CODE_SPAN)) {
+        if (m[1].includes('/')) files.add(`trainworld/${m[1].trim()}`);
+      }
+    }
+  }
+  return files;
+}
+function wikiTriggers(dir, tw) {
+  const inputs = wikiInputs(dir);
+  return tw.filter((f) => f.startsWith('trainworld/wiki/') || inputs.has(f));
+}
+function formatWikiTriggers(triggers) {
+  return triggers.slice(0, 4).join(', ') + (triggers.length > 4 ? ` and ${triggers.length - 4} more` : '');
+}
+// Rebuilds trainworld/wiki/read/ in the rebased tree when the landing touched wiki/ or any source file wiki_build.py reads.
+function rebuildWiki(dir, base, skipChecks = false) {
+  const { tw } = changes(dir, base);
+  const triggers = wikiTriggers(dir, tw);
+  if (!triggers.length) return { changed: [], note: '' };
+  const script = path.join(dir, 'trainworld', 'tools', 'wiki_build.py');
+  if (!fs.existsSync(script)) return { changed: [], note: '' };
+  const t0 = Date.now();
+  const r = spawnSync(pythonExe(), [script], {
+    cwd: dir,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    windowsHide: true,
+    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
+  });
+  const secs = ((Date.now() - t0) / 1000).toFixed(1);
+  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim();
+  if (LOG) fs.appendFileSync(LOG, `wiki_build (${secs} s, exit ${r.status})\n${out}\n`);
+  if (r.error || r.status !== 0) {
+    const errText = r.error ? String(r.error.message) : out.split('\n').slice(-40).join('\n');
+    if (skipChecks) {
+      warn(`wiki_build.py failed (--skip-checks, continuing without rebuilding wiki/read/): ${errText.split('\n')[0]}`);
+      return { changed: [], note: 'wiki rebuild failed (--skip-checks)' };
+    }
+    throw new Error(`wiki_build.py failed, so nothing was landed or changed:\n${errText}\nFix it in the tree and land again (--skip-checks lands anyway, for a check already failing on master).`);
+  }
+  const changed = [
+    ...git(dir, 'diff', '--name-only', '--', 'trainworld/wiki/read').split('\n'),
+    ...git(dir, 'ls-files', '--others', '--exclude-standard', '--', 'trainworld/wiki/read').split('\n'),
+  ].filter(Boolean);
+  if (!changed.length) return { changed, note: `wiki ok ${secs} s` };
+  const names = changed.map((f) => path.basename(f));
+  const shown = names.slice(0, 5).join(', ') + (names.length > 5 ? ` and ${names.length - 5} more` : '');
+  return { changed, note: `wiki rebuilt ${changed.length} page(s) (${shown}) ${secs} s` };
+}
+
 // T-4180: a tree mid-merge, mid-rebase or mid-cherry-pick must not be landed: committing it would make a merge commit
 // that the rebase below drops (lost work, 2026-11-24). Returns the problem as a sentence, or '' when the tree is clean.
 function inProgress(dir) {
@@ -510,6 +579,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
   // sit under a commit holding the older copies of the files it changed, and the fast-forward would pass. Now the fast-forward
   // refuses, and the landing rebases onto the new master and goes again.
   let checks;
+  let landedTw = tw;
   for (let attempt = 1; ;) {
     const base = git(maps, 'rev-parse', 'master');
     rebaseOnto(dir, base);
@@ -523,20 +593,26 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
     const wasmNote = refreshWasm(dir, base);
     say(`wasm before the checks: ${wasmNote}`);
     checks = 'quick checks skipped (--skip-checks)';
-    if (!skipChecks) {
-      try {
+    let wiki = { changed: [], note: '' };
+    try {
+      if (!skipChecks) {
         if (tw.some((f) => f.startsWith('trainworld/app/')) && !treeWasmFresh(dir)) rebuildTreeWasm(dir);
         checks = quickChecks(dir, base);
-      } catch (e) {
-        gitLoud(dir, 'reset', '-q', base);
-        fail(`${e.message}\nThe tree is rebased onto master now, its work uncommitted again (wasm: ${wasmNote}).`);
       }
+      wiki = rebuildWiki(dir, base, skipChecks);
+    } catch (e) {
+      gitLoud(dir, 'reset', '-q', base);
+      fail(`${e.message}\nThe tree is rebased onto master now, its work uncommitted again (wasm: ${wasmNote}).`);
     }
+    if (wiki.note) checks = `${checks}; ${wiki.note}`;
     say(checks);
     gitLoud(dir, 'reset', '-q', '--soft', base);
+    if (wiki.changed.length) gitLoud(dir, 'add', '--all', '--', 'trainworld/wiki/read');
+    if (!git(dir, 'diff', '--cached', '--name-only')) fail('nothing to commit after rebuilding wiki/read/ (the tree only had stale wiki/read/ changes)');
     // one trailer paragraph, so GitHub credits a contributor (--coauthor) beside the agent
     const trailers = [...coauthors.map((c) => `Co-Authored-By: ${c}`), 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'];
     gitLoud(dir, 'commit', '-q', '-m', message, '-m', trailers.join('\n'));
+    landedTw = git(dir, 'diff', '--name-only', base, 'HEAD').split('\n').filter((f) => f.startsWith('trainworld/'));
     try { gitLoud(maps, 'merge', '-q', '--ff-only', branch); } catch (e) {
       const now = git(maps, 'rev-parse', 'master');
       if (now !== base && attempt < LAND_ATTEMPTS) {
@@ -562,7 +638,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
   // before the caller lets landing.lock go, so a reader of the main tree's WASM never finds both free
   if (tw.some((f) => f.startsWith('trainworld/sim/'))) oweWasm();
   say(`master is now ${git(maps, 'log', '-1', '--format=%h %s')}`);
-  return { tw, checks };
+  return { tw: landedTw, checks };
 }
 
 // T-4571, T-4881: a landing holds this file ({pid, since}) from before its rebase until its commit is on master and its changelog
@@ -911,7 +987,9 @@ function finishRound(specs) {
       if (pre.error) throw new Error(pre.error);
       for (const w of overlaps(s.name, pre.tw)) { console.log(`      WARNING overlap: ${w}; that tree meets these files when it lands`); warn(`overlap: ${w}`); }
       if (dry) {
-        line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"`);
+        const wikiTrig = wikiTriggers(s.dir, pre.tw);
+        const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
+        line(s, 2, `land ${s.branch}: ${pre.tw.length} trainworld file(s), ${git(s.dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work, rebased onto master and squashed into one commit "${s.message}"${wikiDry}`);
         continue;
       }
       if (wantsMainWasm(pre.tw, s.skipChecks)) waitWasm(s.name);
@@ -1067,7 +1145,9 @@ if (cmd === 'new') {
     const nm = mergesOnBranch(dir);
     if (nm) console.log(`${nm} merge commit(s) on the branch: the real land squashes its net diff first`);
     for (const w of overlaps(name, pre.tw)) console.log(`WARNING overlap: ${w}`);
-    console.log(`(dry run) land ${branch} onto master: ${pre.tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work`);
+    const wikiTrig = wikiTriggers(dir, pre.tw);
+    const wikiDry = wikiTrig.length ? `; wiki_build.py would rebuild wiki/read/ (touched ${formatWikiTriggers(wikiTrig)})` : '';
+    console.log(`(dry run) land ${branch} onto master: ${pre.tw.length} trainworld file(s), ${git(dir, 'rev-list', '--count', 'master..HEAD')} branch commit(s) plus any uncommitted work${wikiDry}`);
     process.exit(0);
   }
   const pre = preflight(dir, [], skipChecks);

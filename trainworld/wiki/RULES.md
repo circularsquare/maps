@@ -1,7 +1,8 @@
 # How to edit the wiki
 
 **To read a page, open `wiki/read/<page>.md`**: the same page with its figures filled in. Edit `wiki/<page>.md`,
-then run `python trainworld/tools/wiki_build.py` from the maps root and commit `read/` with it.
+then run `python trainworld/tools/wiki_build.py` from the maps root and commit `read/` with it (`agent-tree.mjs` also
+rebuilds `read/` automatically at landing when `wiki/` or any file `wiki_build.py` reads changed).
 `--check` writes nothing; smoke runs it, so a changed constant with no rebuild fails there. Any problem stops the build.
 
 - **One idea a page.** Written for a curious player: short sentences, plain words, a little cute, present
