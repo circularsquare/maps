@@ -1,0 +1,400 @@
+{
+ "task": "T-4823",
+ "iso": "VNM",
+ "set": {
+  "hoc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hao": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "can": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4823: the 2019 census by district, 0.55x the plan's GHSL people (GHS-POP holds Can Tho at 1.6x the census)"
+   }
+  },
+  "ann": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ple": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "rah": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hiu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thn": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thg": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "qun": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cma": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "din": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cup": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "btr": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "buo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "nha": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "pha": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "dox": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tcu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "dax": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hux": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hot": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hia": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "vun": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cmo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "log": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kim": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lao": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "ung": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lyh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bcl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "dau": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4823: the 2019 census by district, 0.74x the plan's GHSL people"
+   }
+  },
+  "quy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "nah": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tuy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cmk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bot": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lea": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hox": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "vih": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "qux": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bua": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4823: the 2019 census by district, 0.68x the plan's GHSL people (GHS-POP holds Binh Phuoc at 1.3x the census)"
+   }
+  },
+  "diq": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4823: the 2019 census by district, 0.66x the plan's GHSL people (GHS-POP holds Dong Nai's east over the census)"
+   }
+  },
+  "tho": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4823: the 2019 census by district, 0.62x the plan's GHSL people (GHS-POP holds Can Tho's Thoi Lai at 2.2x)"
+   }
+  },
+  "vac": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "huy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "xua": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4823: the 2019 census by district, 0.75x the plan's GHSL people"
+   }
+  },
+  "kea": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "sog": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "baq": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "dai": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "huu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "phu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "myx": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "quo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bvi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kou": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kya": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hlo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cib": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tht": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thx": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "trp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "eah": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cnl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cmg": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "phr": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cog": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tox": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kro": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hug": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "trg": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4823: the 2019 census by district, 0.76x the plan's GHSL people"
+   }
+  },
+  "cil": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "boc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "laa": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cut": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lng": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cba": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "duc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lax": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "dib": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "cuu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hip": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "lpt": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tah": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "goc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "phc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "yen": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP held Can Tho at 1.6x the 2019 census and Phu Tho at 0.70x; the rows take admin_totals VN (the 2019 census by district) on rebuild"
+}

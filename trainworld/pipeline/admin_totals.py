@@ -318,6 +318,53 @@ CONFIGS = {
         "national_total": (3_218_036, 0.0001),  # the commune of Casablanca's, the page's arrondissements and Mechouar
         "mode": "factor",
     },
+    # T-4823: GHS-POP holds Samut Sakhon's Ban Phaeo at 2.6x its province's ratio to the 2010 census (300,582 people
+    # in the packs against 86,663) and Ayutthaya's Wang Noi at 0.37x, Pathum Thani's Khlong Luang at 0.51x, so the 2010
+    # census by amphoe and khet as citypopulation.de lists it, on OSM's amphoe relations where their area is the page's;
+    # each province's other amphoe share its remainder (tools/country/citypop_units.py TH). An old count: shares within
+    # each province of GHSL's people, as IN
+    "TH": {
+        "source": "National Statistical Office of Thailand, 2010 census (2010-09-01) by amphoe and khet, from "
+                  "citypopulation.de, on OpenStreetMap's amphoe boundaries (ODbL)",
+        "polygons": {"file": "TH/th_units.gpkg", "made_by": "tools/country/citypop_units.py TH",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "TH/th_units.gpkg", "made_by": "tools/country/citypop_units.py TH",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (65_981_666, 0.0001),  # the page's 77 provinces
+        "mode": "shares",
+        "hold": r"^(\d\d)",
+    },
+    # T-4823: GHS-POP holds Issyk-Kul's Ak-Suu at 0.37 of the 2022 census and Tup at 2.06 (round Karakol), Chuy Region at
+    # 0.70 and Bishkek at 1.14, so the census by district and city as citypopulation.de lists it, on OSM's district and
+    # city relations where their area is the page's (tools/country/citypop_units.py KG; OSM has no Talas Region, whose
+    # units are its districts' union)
+    "KG": {
+        "source": "National Statistical Committee of the Kyrgyz Republic, 2022 census (2022-03-25) by district and city, "
+                  "from citypopulation.de, on OpenStreetMap's district and city boundaries (ODbL)",
+        "polygons": {"file": "KG/kg_units.gpkg", "made_by": "tools/country/citypop_units.py KG",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "KG/kg_units.gpkg", "made_by": "tools/country/citypop_units.py KG",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (6_936_156, 0.0001),  # the page's seven regions with Bishkek and Osh
+        "mode": "factor",
+    },
+    # T-4823: GHS-POP holds Can Tho at 1.6 of the 2019 census (Thoi Lai 2.2, O Mon 2.0), Phu Tho at 0.70 and Bac Ninh's
+    # Yen Phong and Que Vo at 0.56-0.58, so the census by district as citypopulation.de lists it, on geoBoundaries'
+    # pre-2025 districts where their area is the page's (OSM's extract has the 2025 communes only;
+    # tools/country/citypop_units.py VN). Hai Duong's Binh Giang (119,229) has no polygon and keeps GHSL's people
+    "VN": {
+        "source": "General Statistics Office of Vietnam, 2019 census (2019-04-01) by district, from citypopulation.de, on "
+                  "geoBoundaries' VNM ADM2 districts (CC BY 4.0)",
+        "polygons": {"file": "VN/vn_units.gpkg", "made_by": "tools/country/citypop_units.py VN",
+                     "layer": "units", "code": "code", "name": "name"},
+        "totals": {"file": "VN/vn_units.gpkg", "made_by": "tools/country/citypop_units.py VN",
+                   "layer": "units", "code": "code", "pop": "pop"},
+        "parent": None,
+        "national_total": (96_208_984, 0.01),  # the page's 63 provinces; Binh Giang and two islands short of it
+        "mode": "factor",
+    },
     # T-3764: GHS-POP holds 0.41-0.59 of every Balochistan district's 2023 count (Quetta 1.11M against 2.27M; the
     # province 8.24M against 14.56M), the rest of Pakistan 0.82-1.06 of it by province, so Balochistan only. The census
     # districts as religiondots drew them (COD-AB PAK districts, Lehri's tehsils returned to Sibi and Kachhi;

@@ -1,0 +1,278 @@
+{
+ "task": "T-4823",
+ "iso": "THA",
+ "set": {
+  "ban": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mug": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "muh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mut": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mup": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "muu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "muw": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "hty": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mub": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "meg": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mno": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mep": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "meb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kln": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "phx": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mna": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "wan": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bng": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mne": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnx": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mni": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "caj": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgs": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mga": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "knt": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kbi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "muy": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tug": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "swa": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgc": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgr": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgt": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mge": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "phi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgu": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mew": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgo": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "thl": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgi": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgx": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "phk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mgb": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mkh": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mtr": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mlm": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mso": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "msn": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mud": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "bnp": {
+   "module": "admin_totals",
+   "archetype": "C",
+   "gate_relax": {
+    "pop_vs_plan": "T-4823: the 2010 census shares by amphoe, 0.43x the plan's GHSL people (GHS-POP holds Ban Phaeo at 2.6x Samut Sakhon's ratio)"
+   }
+  },
+  "mph": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mnd": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "snp": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mpe": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "nog": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "mpr": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP put Samut Sakhon's people on Ban Phaeo and took Ayutthaya's Wang Noi and Pathum Thani's Khlong Luang below their share; the rows take admin_totals TH (the 2010 census's shares by amphoe within each province) on rebuild"
+}

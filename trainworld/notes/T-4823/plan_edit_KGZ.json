@@ -1,0 +1,31 @@
+{
+ "task": "T-4823",
+ "iso": "KGZ",
+ "set": {
+  "bis": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "kcd": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "szk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "tpx": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "aky": {
+   "module": "admin_totals",
+   "archetype": "C"
+  },
+  "llk": {
+   "module": "admin_totals",
+   "archetype": "C"
+  }
+ },
+ "why": "GHS-POP put Karakol's people on Tup and Ak-Suu's below its count, Chuy Region at 0.70x; the rows take admin_totals KG (the 2022 census by district and city) on rebuild"
+}

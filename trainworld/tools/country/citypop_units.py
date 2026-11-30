@@ -3,7 +3,7 @@ relations, for admin_totals (one CONFIGS entry per country here, one there). Gen
 
 The page lists every first-level unit and its districts, a district's code starting with its parent's (IQ2306
 Al-Kadhimiyah in IQ23 Baghdad), or (`parent_by` "order") listed after it. OSM's relations at `parent_level` (default 4)
-are joined to the page's parents by name (or the config's `parents`, for a page of one parent's districts), then each
+(or `files`, a parent and a unit polygon file) are joined to the page's parents by name (or the config's `parents`, for a page of one parent's districts), then each
 parent's districts to the OSM relations of the given levels inside it, by name likeness plus area likeness (the page's
 areas are mostly OSM's), greedily one to one; or, with `by_code`, to a polygon file's features of the same code. A unit
 keeps its own polygon where the areas agree; the rest of a parent's units share its remainder.
@@ -41,6 +41,24 @@ CONFIGS = {
            "osm": ["africa_morocco.admin.fgb"], "levels": ["8", "10"], "status": r"Arrondissement|Urban Commune",
            "col": "C 2024-09-01", "parent_level": "5", "latin": True,
            "parents": [{"code": "141", "names": ["Casablanca"], "area": None}]},
+    # 2010 census (NSO, 2010-09-01) by amphoe and khet, for shares within each province. GHS-POP holds Samut Sakhon's Ban
+    # Phaeo at 2.6x its province's rate and Ayutthaya's Wang Noi at 0.37x (notes/T-4823.md). Thai names all begin with
+    # changwat or amphoe, which makes any two alike: Latin names only
+    "TH": {"url": "https://www.citypopulation.de/en/thailand/admin/", "osm": ["asia_thailand.admin.fgb"], "levels": ["6"],
+           "status": r"District|City District", "parent_status": r"Province|Province-level City", "col": "C 2010-09-01",
+           "latin": True},
+    # 2022 census (NSC, 2022-03-25) by district and city. GHS-POP holds Ak-Suu at 0.37 of it and Tup at 2.1 (round
+    # Karakol), Chuy Region at 0.70 and Bishkek at 1.14
+    "KG": {"url": "https://www.citypopulation.de/en/kyrgyzstan/admin/", "osm": ["asia_kyrgyzstan.admin.fgb"], "levels": ["6"],
+           "status": r"District|District-level City|City District|Settlement|Village|City", "parent_status": r"Region|City",
+           "col": "C 2022-03-25", "latin": True},
+    # 2019 census (GSO, 2019-04-01) by district. GHS-POP holds Can Tho at 1.6 of it (Thoi Lai 2.2, O Mon 2.0) and Phu Tho
+    # at 0.70. OSM's extract has the 2025 communes only, so geoBoundaries' pre-2025 districts; district codes don't
+    # start with their province's
+    "VN": {"url": "https://www.citypopulation.de/en/vietnam/admin/", "levels": ["6"],
+           "files": [("worldplan/geoboundaries/VNM_ADM1.geojson", "shapeName"), ("worldplan/geoboundaries/VNM_ADM2.geojson", "shapeName")],
+           "status": r"District|District-level City|District-level Town|Urban District", "parent_status": r"Province|Municipality",
+           "col": "C 2019-04-01", "parent_by": "order"},
 }
 
 MAPS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(RAW))))  # data is a junction in agent trees
@@ -50,13 +68,30 @@ FRENCH = r"arrondissements?|prefecture|province|pachalik|commune|cercle|caidat|d
 def plain(s, latin=False):
     """A name folded for likeness. latin: Latin letters only (OSM's Moroccan names carry Tifinagh and Arabic beside the
     French), French admin words dropped"""
-    s = unicodedata.normalize("NFKD", (s or "").lower())
+    s = unicodedata.normalize("NFKD", (s or "").lower().replace("đ", "d"))  # Vietnamese đ has no decomposition
     s = "".join(c for c in s if not unicodedata.combining(c))
     if latin:
         s = re.sub(r"[^a-z0-9'’\s-]", " ", s)
         s = re.sub(rf"\b({FRENCH})\b", " ", s)
     s = re.sub(r"\b(district|qadha|qada|county|city|gun|gu|si|metropolitan|province|governorate|special|self-governing|autonomous|of|al|el|ar|as|ad|az|an)\b", " ", s)
     return re.sub(r"[\W_]+", "", s)
+
+
+def polygon_frame(cfg):
+    """name, name_en, admin_level, geometry: OSM's admin relations in the config's extracts, or (`files`) a parent and a
+    unit polygon file under data/raw with their name fields, as levels parent_level and levels[0]"""
+    import geopandas as gpd
+    import pandas as pd
+    import pyogrio
+    if "files" not in cfg:
+        osm = pd.concat([pyogrio.read_dataframe(os.path.join(RAW, "osm", f)) for f in cfg["osm"]], ignore_index=True)
+        osm["admin_level"] = osm["admin_level"].astype(str)
+        return osm
+    parts = []
+    for level, (f, field) in zip((cfg.get("parent_level", "4"), cfg["levels"][0]), cfg["files"]):
+        df = pyogrio.read_dataframe(os.path.join(RAW, f)).to_crs(4326)
+        parts.append(gpd.GeoDataFrame({"name": df[field].str.strip(), "admin_level": level}, geometry=df.geometry.values, crs=4326))
+    return pd.concat(parts, ignore_index=True)
 
 
 def page_rows(cfg, path):
@@ -109,7 +144,6 @@ def code_key(c):
 
 def main(iso2, dst=None):
     import geopandas as gpd
-    import pandas as pd
     import pyogrio
     import shapely
     from pyproj import Geod
@@ -120,7 +154,9 @@ def main(iso2, dst=None):
     os.makedirs(d, exist_ok=True)
     rows = page_rows(cfg, os.path.join(d, f"citypopulation_{iso2.lower()}_admin.html"))
     parents = cfg.get("parents") or [r for r in rows if re.fullmatch(cfg["parent_status"], r["status"])]
-    units = [r for r in rows if re.fullmatch(cfg["status"], r["status"])]
+    if cfg.get("parent_by") != "order":  # a parent row under another (Osh city's 21000 under 21) is that one's unit
+        parents = [p for p in parents if not any(p["code"].startswith(q["code"]) and q is not p for q in parents)]
+    units = [r for r in rows if re.fullmatch(cfg["status"], r["status"]) and r not in parents]
     pcode = {p["code"] for p in parents}
     cur = None
     for r in rows:
@@ -155,23 +191,48 @@ def main(iso2, dst=None):
             out.append({"code": r["code"], "parent": r["parent"], "name": r["names"][0], "pop": r["pop"], "geometry": g, "clean": clean})
         ppoly = {pc: shapely.union_all(gs) for pc, gs in pgeo.items()}
     else:
-        osm = pd.concat([pyogrio.read_dataframe(os.path.join(RAW, "osm", f)) for f in cfg["osm"]], ignore_index=True)
-        osm["admin_level"] = osm["admin_level"].astype(str)
+        osm = polygon_frame(cfg)
         km2 = [abs(geod.geometry_area_perimeter(g)[0]) / 1e6 for g in osm.geometry]
         names = [[plain(x, latin) for x in (a, b) if isinstance(x, str) and x] for a, b in zip(osm["name"], osm.get("name_en", osm["name"]))]
         top = [i for i in range(len(osm)) if osm.admin_level[i] == cfg.get("parent_level", "4")]
         ppoly = {parents[k]["code"]: osm.geometry[i] for k, i, _ in match(parents, top, names, km2, latin)}
         kids = [i for i in range(len(osm)) if osm.admin_level[i] in cfg["levels"]]
         rep = [osm.geometry[i].representative_point() for i in range(len(osm))]
-        for pc, pg in ppoly.items():
+        nest = "files" not in cfg  # geoBoundaries' Vietnam ADM1 and ADM2 don't nest (Hiep Hoa's point lies in ADM1 Hanoi)
+        if nest:
+            home = {i: next((pc for pc, pg in ppoly.items() if pg.contains(rep[i])), None) for i in kids}
+        else:  # the parent polygon overlapping most of the unit's
+            pcs = list(ppoly)
+            ptree = shapely.STRtree([ppoly[pc] for pc in pcs])
+            home = {i: max((pcs[t] for t in ptree.query(osm.geometry[i], predicate="intersects")),
+                           key=lambda pc: shapely.intersection(ppoly[pc], osm.geometry[i]).area, default=None) for i in kids}
+        taken, got = set(), {}
+
+        def add(r, i, sim):
+            taken.add(i)
+            got.setdefault(r["parent"], []).append(osm.geometry[i])
+            if sim < 0.8 or (r["area"] and abs(km2[i] / r["area"] - 1) > 0.15):
+                print(f"  joined {r['code']} {r['names'][0]} ({r['area']} km2) to {osm['name'][i]} / {osm.get('name_en', osm['name'])[i]} ({km2[i]:.1f} km2), names {sim:.2f}")
+            clean = bool(r["area"]) and abs(math.log(km2[i] / r["area"])) < math.log(1.15)
+            out.append({"code": r["code"], "parent": r["parent"], "name": r["names"][0], "pop": r["pop"], "geometry": osm.geometry[i], "clean": clean})
+
+        for p in parents:
+            pc = p["code"]
             mine = [r for r in units if r["parent"] == pc]
-            cand = [i for i in kids if pg.contains(rep[i])]
+            # a parent with no polygon of its own (OSM's Kyrgyz extract has no Talas Region) takes the units lying in
+            # no matched parent, and their union as its polygon
+            cand = [i for i in kids if home[i] == (pc if pc in ppoly else None) and i not in taken]
             for k, i, sim in match(mine, cand, names, km2, latin):
-                r = mine[k]
-                if sim < 0.8 or (r["area"] and abs(km2[i] / r["area"] - 1) > 0.15):
-                    print(f"  joined {r['code']} {r['names'][0]} ({r['area']} km2) to {osm['name'][i]} / {osm.get('name_en', osm['name'])[i]} ({km2[i]:.1f} km2), names {sim:.2f}")
-                clean = bool(r["area"]) and abs(math.log(km2[i] / r["area"])) < math.log(1.15)
-                out.append({"code": r["code"], "parent": r["parent"], "name": r["names"][0], "pop": r["pop"], "geometry": osm.geometry[i], "clean": clean})
+                add(mine[k], i, sim)
+            if pc not in ppoly and got.get(pc):
+                ppoly[pc] = shapely.make_valid(shapely.union_all(got[pc]))
+        if not nest:  # a unit left unjoined takes a polygon left over anywhere by its name; a parent is its units' union
+            done = {u["code"] for u in out}
+            left = [r for r in units if r["code"] not in done]
+            for k, i, sim in match(left, [i for i in kids if i not in taken], names, km2, latin):
+                if sim >= 0.9:
+                    add(left[k], i, sim)
+            ppoly = {pc: shapely.make_valid(shapely.union_all(gs)) for pc, gs in got.items()}
     for p in parents:
         if p["code"] not in ppoly:
             print(f"  parent with no polygon: {p['code']} {p['names'][0]}")
@@ -179,12 +240,23 @@ def main(iso2, dst=None):
     # split off, Sama al-Kadhimiya from Kadhimiya in Iraq's 2024 census) leave the joined polygon holding more or less
     # than its figure. Every other unit of the parent goes into its remainder: the parent's polygon less its kept units,
     # with the rest of its people, spread there by GHSL
+    # a kept unit loses any other joined unit's polygon lying inside it (OSM's Kadamjay district holds the town of
+    # Kyzyl-Kyya), which then falls to that unit or to the remainder
+    for u in out:
+        inner = [v["geometry"] for v in out if u["clean"] and v is not u and v.get("parent") == u.get("parent")
+                 and u["geometry"].contains(v["geometry"].representative_point())]
+        if inner:
+            u["geometry"] = shapely.make_valid(u["geometry"].difference(shapely.union_all(inner)))
     keep = [u for u in out if u["clean"]]
+    ktree = shapely.STRtree([u["geometry"] for u in keep])
     for pc, pg in ppoly.items():
         rs = [r for r in units if r["parent"] == pc and r["code"] not in {u["code"] for u in keep}]
         if not rs:
             continue
         mine = [u["geometry"] for u in keep if u.get("parent") == pc]
+        # and a neighbour's kept unit it overlaps (OSM's Krabi province takes in sea over Trang's Kantang district)
+        mine += [keep[j]["geometry"] for j in ktree.query(pg) if keep[j].get("parent") != pc
+                 and shapely.intersection(keep[j]["geometry"], pg).area > 0.01 * keep[j]["geometry"].area]
         g = pg.difference(shapely.union_all(mine)) if mine else pg
         g = shapely.make_valid(g)
         pop = sum(r["pop"] or 0 for r in rs)

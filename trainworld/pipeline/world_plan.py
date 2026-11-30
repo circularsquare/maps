@@ -259,6 +259,12 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
               # the default rule; people scaled to the statistics agency's 2025 estimates by district and city: GHS-POP put
               # Tashkent's people on Sergeli and Yangihayot (4.7-4.9x) and Nukus city's on Nukus district (T-4647)
               "UZB": {"module": "admin_totals", "task": "T-4647"},
+              # the default rule; people as the 2010 census's shares by amphoe within each province: GHS-POP put 2.6x
+              # Samut Sakhon's ratio on Ban Phaeo and 0.37x Ayutthaya's on Wang Noi (T-4823)
+              "THA": {"module": "admin_totals", "task": "T-4823"},
+              # the default rule; people scaled to the 2019 census by district: GHS-POP held Can Tho at 1.6x it, Phu Tho
+              # at 0.70x (T-4823)
+              "VNM": {"module": "admin_totals", "task": "T-4823"},
               # Kazakhstan's towns and the corridors between on Canada's rule: steppe and desert districts with next to
               # no one between the towns (country plan 2026-11-28)
               "KAZ": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True,
@@ -271,9 +277,10 @@ ZONE_RULES = {"CHN": {"floor": 1_000_000, "cap": 2_500_000, "min_density": 0.0, 
                       "task": "T-3764"},
               # Tajikistan's and Kyrgyzstan's districts with no density floor, as the Caucasus: at the default 20 a km2 the
               # mountain districts were dead space (Tajikistan 11 of them, the Pamirs with Khorog; Kyrgyzstan 16 of 33:
-              # Naryn, Batken, Toktogul, Karakol's Ak-Suu) (T-3764)
+              # Naryn, Batken, Toktogul, Karakol's Ak-Suu) (T-3764). Kyrgyzstan's people scaled to the 2022 census by district
+              # and city: GHS-POP held Ak-Suu at 0.37x it and Tup at 2.1x, Chuy Region at 0.70x (T-4823)
               "TJK": {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": "T-3764"},
-              "KGZ": {"min_density": 0.0, "contiguous": True, "plan_units": True, "task": "T-3764"},
+              "KGZ": {"min_density": 0.0, "contiguous": True, "plan_units": True, "module": "admin_totals", "task": "T-3764"},
               # Turkmenistan on Iraq's desert rule: at the default 20 a km2, 40 of 59 etraps were dead space (Bayramaly,
               # Tejen, Turkmenbasy, Kerki, Serakhs) (T-3764)
               "TKM": {"floor": 500_000, "cap": 1_500_000, "min_density": 0.0, "contiguous": True, "reach": (150.0, 100_000),
@@ -491,7 +498,8 @@ ARCHETYPE = {"GBR": ("A", "england"), "FRA": ("A", "france"), "DEU": ("A", "germ
              "EGY": ("C", "admin_totals"), "ISR": ("C", "admin_totals"), "PSE": ("C", "admin_totals"),
              "PAK": ("C", "admin_totals"), "AZE": ("C", "admin_totals"), "UZB": ("C", "admin_totals"),
              "IRQ": ("C", "admin_totals"), "KWT": ("C", "admin_totals"), "QAT": ("C", "admin_totals"),
-             "MAR": ("C", "admin_totals"),
+             "MAR": ("C", "admin_totals"), "THA": ("C", "admin_totals"), "VNM": ("C", "admin_totals"),
+             "KGZ": ("C", "admin_totals"),
              "RUS": ("C", "admin_totals")}
 NE_FIX = {"KOS": "XKX", "SOL": "SOM", "CYN": "CYP", "SAH": "ESH"}
 # T-3762: territories geoBoundaries lists apart that Natural Earth's countries file folds into another (France's
