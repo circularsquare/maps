@@ -164,6 +164,8 @@ export interface TrackEdge {
   setSlots?: number[];
   /** its tracks' offsets as drawn (`ClockEdge.offsets`), absent where drawn as by default; by slot: `slotOffsets` (T-4847) */
   offsets?: number[];
+  /** T-4828: its tracks pushed apart at stations (`ClockEdge.spread`); absent none */
+  spread?: number[];
   /** T-3949: the bundle it is in (quad's two pairs), absent none; its slot there */
   bundle?: number;
   slot?: number;

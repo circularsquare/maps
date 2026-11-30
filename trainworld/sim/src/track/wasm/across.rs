@@ -193,19 +193,20 @@ mod spread_tests;
 #[wasm_bindgen]
 impl TrackApi {
     /// T-3976: every track pushed sideways to give platforms room (`Network::station_spread`), for the map to draw
-    /// (T-4828): per track the station (its first stop node), piece, track key, the platforms' span on the piece (two
-    /// chainages, m), how far it moves (ground m, left of the piece looking a to b), each S's length (m) and 1 where the
-    /// station is constructed (0 while it is a blueprint). Stations whose spread has no room are left out.
+    /// (T-4828): per track the station (its first stop node), piece, the track's index in id order (`track_rows`' order),
+    /// the platforms' span on the piece and each S's length, as shares of the piece's length (from a; so the map lays them
+    /// on its drawn line whatever that measures), how far it moves (ground m, left of the piece looking a to b) and 1 where
+    /// the station is constructed (0 while it is a blueprint). Stations whose spread has no room are left out.
     pub fn spreads(&self) -> Vec<f64> {
         let net = &self.w.net;
         let mut out = vec![];
-        for n in 0..net.node_count() as u32 {
-            if !net.node_ok(n) || net.anchor_of(n).is_none() || net.station_of(n).is_some_and(|s| net.station_nodes(s).first() != Some(&n)) {
+        for &(n, p) in &net.spread_all().pushes {
+            let len = net.edge_len[p.piece as usize];
+            let Some(t) = net.piece_tracks(p.piece).position(|t| net.track(t).key == p.key) else { continue };
+            if len <= 0.0 {
                 continue;
             }
-            for p in net.station_spread(n).unwrap_or_default() {
-                out.extend([n as f64, p.piece as f64, p.key as f64, p.s[0], p.s[1], p.d, p.l, net.station_built(n) as u8 as f64]);
-            }
+            out.extend([n as f64, p.piece as f64, t as f64, p.s[0] / len, p.s[1] / len, p.d, p.l / len, net.station_built(n) as u8 as f64]);
         }
         out
     }

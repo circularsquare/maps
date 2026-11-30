@@ -43,6 +43,8 @@ impl Network {
     /// edge-to-lines index and broken flags. `t` is the touch record (from `take_touch`).
     pub fn derive(&mut self, t: &Touch) -> Derived {
         let mut d = Derived::default();
+        // (T-4828: any edit can move a station's spread: its platforms, its pieces or those beside them)
+        *self.spread_cache.get_mut() = None;
         let mut edges = t.edges.clone();
         for &n in &t.nodes {
             if (n as usize) < self.node_count() {

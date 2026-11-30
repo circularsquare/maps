@@ -52,7 +52,7 @@ import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
-import { ghostChevrons, joinedGhost, slotLines, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
+import { ghostChevrons, joinedGhost, slotLines, spreadMost, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
 import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
@@ -661,6 +661,8 @@ export class Tools {
         const offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [LANE_HALF_M] : [];
         let m = 0;
         for (const o of offs) m = Math.max(m, Math.abs(o));
+        // (T-4828: and at a station whose platforms push them apart, as far again as the furthest push)
+        m += spreadMost(e);
         if (m > 0) byEdge.set(e.id, m), max = Math.max(max, m);
       }
       this.outerTracks_ = { edges: w.edges, byEdge, max };

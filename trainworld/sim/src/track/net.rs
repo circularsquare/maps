@@ -1261,6 +1261,8 @@ pub struct Network {
     busways: std::cell::RefCell<Option<(u64, std::sync::Arc<super::bus::busway::Busways>)>>,
     /// T-3378: set while the blueprint is priced, so the busways still to be built count as built (`built_busways`).
     busways_planned: std::cell::Cell<bool>,
+    /// T-4828: every station's spread (`spread_all`), worked out when first asked after a derive, which drops it.
+    spread_cache: std::cell::RefCell<Option<std::sync::Arc<spread::Spreads>>>,
 }
 
 /// T-798: a line whose last stop is its first is a loop. A circle carries straight on through

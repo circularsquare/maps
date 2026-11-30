@@ -48,6 +48,14 @@ pub struct Push {
     pub l: f64,
 }
 
+/// T-4828: every station's spread (`Network::spread_all`): each moved track with its station's first stop node, and the
+/// pieces they are on, which the map draws track by track (`Network::drawn_by_track`).
+#[derive(Default, Debug)]
+pub struct Spreads {
+    pub pushes: Vec<(u32, Push)>,
+    pub pieces: std::collections::HashSet<u32>,
+}
+
 /// A face's left and right swapped (the other way along its track).
 pub fn swap_face(f: u8) -> u8 {
     (f & FACE_LEFT) << 1 | (f & FACE_RIGHT) >> 1
@@ -242,6 +250,28 @@ impl Network {
     fn spread_speed(&self, e: u32, s0: f64, s1: f64) -> f64 {
         let cap = self.v_cap(e);
         self.edge_limits(e, cap).iter().filter(|l| l.s1 > s0 && l.s0 < s1).map(|l| l.v).fold(cap, f64::min)
+    }
+
+    /// T-4828: every station's spread (`station_spread`, at its first stop node; a station with no room has none), worked
+    /// out once after each derive, when first asked: the map draws it each state read, and every line's tracks ask which
+    /// pieces it moves.
+    pub fn spread_all(&self) -> std::sync::Arc<Spreads> {
+        if let Some(s) = self.spread_cache.borrow().as_ref() {
+            return s.clone();
+        }
+        let mut out = Spreads::default();
+        for n in 0..self.node_count() as u32 {
+            if !self.node_ok(n) || self.anchor_of(n).is_none() || self.station_of(n).is_some_and(|s| self.station_nodes(s).first() != Some(&n)) || !self.station_faced(n) {
+                continue;
+            }
+            for p in self.station_spread(n).unwrap_or_default() {
+                out.pieces.insert(p.piece);
+                out.pushes.push((n, p));
+            }
+        }
+        let s = std::sync::Arc::new(out);
+        *self.spread_cache.borrow_mut() = Some(s.clone());
+        s
     }
 
     /// T-3976: whether any platform of station `n` (any of its stop nodes) has a face: no other station has a spread.

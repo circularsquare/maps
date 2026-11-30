@@ -28,7 +28,7 @@ import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
-import { previewStrokes, slotLines, strokesFromEdges } from "./network";
+import { drawnEach, previewStrokes, slotLines, strokesFromEdges } from "./network";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
@@ -266,7 +266,7 @@ export class BlueprintBox {
         const a = n.edgePts.get(e), s = side.get(e), part = parts.get(e), row = wv && edgeOf(wv, e);
         if (!a) continue;
         const cut = (l: Float32Array) => (part ? spanOf(l, part.s0, part.s1, part.len) : l);
-        const each = row && (s !== undefined || row.tracks > 2) ? slotLines(a, row) : null;
+        const each = row && (s !== undefined || drawnEach(row)) ? slotLines(a, row) : null;
         if (each && s !== undefined) ones.push(cut(each[s] ?? a));
         else if (each) for (const l of each) ones.push(cut(l));
         else pts.push(cut(a));

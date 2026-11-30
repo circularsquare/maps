@@ -678,6 +678,10 @@ export interface ClockEdge {
    * drawn at where it meets the node at a and at b; metres, left looking from a to b. Absent: on the centre line,
    * or 2 m either side for double track */
   offsets?: number[];
+  /** T-4828: its tracks pushed apart at stations, for their platforms (`TrackApi::spreads`), 5 numbers per moved track:
+   * its index in `offsets`' order, from and to (shares of the piece from a: the platforms, where it is moved all the
+   * way), how far it moves (m, left looking a to b) and each S's length (a share of the piece). Absent: none */
+  spread?: number[];
   /** T-4038: on a piece of two or more tracks running ways of their own (`TrackApi::own_way_pieces`), each slot's way
    * from the left looking a to b: 1 a to b, 2 b to a, 3 both. Such a piece is drawn track by track. Absent: by the
    * running side */

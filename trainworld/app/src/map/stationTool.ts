@@ -18,7 +18,7 @@ import { clickWorld } from "./clickMap";
 import { type ClockEdge, type ClockNode, type StationBox } from "../workers/protocol";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
-import { anchorSpan, oneSideAlong } from "./network";
+import { anchorAt, anchorSpan, oneSideAlong } from "./network";
 import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
@@ -497,7 +497,8 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const sh=platformShape(b.ways,0,node.platform/2*b.perM);
   const st=w.save.stations.find((s)=>s.num===node!.id);
   // (T-4857: one over its own tracks of a piece of 3 or more is drawn whole there, as network.ts has it)
-  const span=anchorSpan(node.anchor!==undefined?w.edges.find((e)=>e.id===node!.anchor):undefined,node.slots);
+  const ae=node.anchor!==undefined?w.edges.find((e)=>e.id===node!.anchor):undefined;
+  const span=anchorSpan(ae,node.slots,anchorAt(ae,node.anchor!==undefined?tk.pickNet?.edgePts.get(node.anchor):undefined,lx,ly));
   const one=!span && st?.one===1 && st.oneHeading!==undefined ? oneSideAlong(st.oneHeading,rightHand.peek()===false,sh.ax,sh.ay) : 0;
   const side=one||b.outside?.(sh)||0;
   return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side,tram:!!node.kind||!!node.brtStation,mid:!one&&side!==0,...(span?{span}:{})};

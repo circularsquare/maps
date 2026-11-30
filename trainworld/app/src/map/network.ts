@@ -28,6 +28,7 @@ import { planStrokes, strokesOfPieces, type StrokeKind, type StrokeMode, type St
 import { oneWayTrackChevrons, oneWayTrackRuns, trainChevrons, type OneWayEdge } from "./oneWayMarks";
 import { stationOutside } from "./stationSide";
 import { F_MEMBER } from "./strokeSlots";
+import { fractionAlong } from "./stationSnap";
 import { META_PER_LINE, ROW_SLOT, profileLine, profileOf, profileRun } from "./profiles";
 import { rowsLeft } from "./runRows";
 import { lineRows as rowsOfLine, entryCover, strokesAlong, type Cover, type EntryRow, type LineRows } from "./lineRows";
@@ -1031,10 +1032,64 @@ const sameEntryRows = (a: LineRows | null, ka: number, b: LineRows | null, kb: n
 
 const smoothUnit = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
+/** T-4828: a piece's tracks pushed apart at its stations (`ClockEdge.spread`), 5 numbers per push (`SPREAD_N`): the
+ * track's index in `offsets`' order, from and to (shares of the piece from a: the platforms, where it is moved all the
+ * way), how far it moves (m, left looking a to b) and each S's length (a share of the piece). */
+const SPREAD_N = 5;
+
+/** T-4828: how far track `t` is pushed aside (m, left looking a to b) `s` m from a along a piece `len` m long by its
+ * stations' platforms (`spread`, `ClockEdge.spread`): all the way along the platforms, and along each S beyond them
+ * over two equal curves, as the sim lays it (`geom::s_radius`). */
+function spreadAt(spread: readonly number[], t: number, s: number, len: number): number {
+  let o = 0;
+  for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) {
+    if (spread[k] !== t) continue;
+    const a = spread[k + 1] * len, b = spread[k + 2] * len, d = spread[k + 3], l = spread[k + 4] * len;
+    // m into the S, from where it leaves the track's own line
+    const x = s < a ? s - (a - l) : s > b ? b + l - s : l;
+    if (x <= 0) continue;
+    if (x >= l) { o += d; continue; }
+    const m = Math.abs(d), r = (l * l + m * m) / (4 * m), half = (u: number) => r - Math.sqrt(Math.max(0, r * r - u * u));
+    o += Math.sign(d) * (x <= l / 2 ? half(x) : m - half(l - x));
+  }
+  return o;
+}
+
+/** T-4828: where each push of `spread` changes along a piece `len` m long (`spreadAt`), m from a: four places a push,
+ * where its first S starts, its platforms start and end, and where its second S ends; empty for none */
+function spreadZones(spread: readonly number[], len: number): number[] {
+  const out: number[] = [];
+  for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) {
+    const a = spread[k + 1] * len, b = spread[k + 2] * len, l = spread[k + 4] * len;
+    out.push(a - l, a, b, b + l);
+  }
+  return out;
+}
+
+/** T-4828: the furthest piece `e`'s stations push any of its tracks aside, m; 0 for none */
+export const spreadMost = (e: { spread?: readonly number[] }): number => {
+  let m = 0;
+  for (let k = 0; e.spread && k + SPREAD_N - 1 < e.spread.length; k += SPREAD_N) m = Math.max(m, Math.abs(e.spread[k + 3]));
+  return m;
+};
+
+/** T-4828: the pushes of `spread` on track `t`, as the pushes of a piece of that one track */
+const spreadOne = (spread: readonly number[], t: number): number[] => {
+  const out: number[] = [];
+  for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) if (spread[k] === t) out.push(0, spread[k + 1], spread[k + 2], spread[k + 3], spread[k + 4]);
+  return out;
+};
+
 /** Track t's offset as drawn (m, left looking from a to b), `s` m from a along a piece `len` m long drawn with
  * `offs` (`offsetsOf`): eased from where it meets the node at each end, single track over EASE_M, the tracks of a piece
- * of more over TAPER_M (`trackPoints`). */
-function offsetAlong(offs: readonly number[], t: number, s: number, len: number): number {
+ * of more over TAPER_M (`trackPoints`); T-4828: pushed aside at stations by `spread` (`spreadAt`). Every reader of where a
+ * track is drawn along its piece comes here. */
+function offsetAlong(offs: readonly number[], t: number, s: number, len: number, spread: readonly number[] = NO_TRACKS): number {
+  return easedAlong(offs, t, s, len) + (spread.length ? spreadAt(spread, t, s, len) : 0);
+}
+
+/** `offsetAlong` without the stations' push */
+function easedAlong(offs: readonly number[], t: number, s: number, len: number): number {
   const own = offs[t * 3], ea = offs[t * 3 + 1] - own, eb = offs[t * 3 + 2] - own;
   if (!ea && !eb) return own;
   if (offs.length === 3) {
@@ -1063,7 +1118,7 @@ function trackLane(dr: LanePoints, t: number | undefined): LanePoints | null {
 function sideLane(ec: EdgeEntry, t: number): LanePoints {
   const got = (ec.sides ??= [])[t];
   if (got) return got;
-  return (ec.sides[t] = { lpts: trackPoints(ec.pts, ec.offs.slice(t * 3, t * 3 + 3)).lpts, lane: 0, src: null });
+  return (ec.sides[t] = { lpts: trackPoints(ec.pts, ec.offs.slice(t * 3, t * 3 + 3), undefined, false, ec.spread.length ? spreadOne(ec.spread, t) : NO_TRACKS).lpts, lane: 0, src: null });
 }
 
 /** T-4750: a piece's tracks as a line's ribbon is drawn along them where its trains take a single-lead crossover at an end
@@ -1071,8 +1126,9 @@ function sideLane(ec: EdgeEntry, t: number): LanePoints {
  * or -1 both tracks of a double as one stroke; the ends eased as a piece of more than one track's are (`offsetAlong`), so
  * the track crosses over along the crossover `leadStrokes` draws. */
 function leadLane(ec: EdgeEntry, offs: readonly number[], t: number): LanePoints {
-  if (t < 0) return trackPoints(ec.pts, offs);
-  const lp = trackPoints(ec.pts, offs, undefined, true);
+  if (t < 0 && !ec.spread.length) return trackPoints(ec.pts, offs);
+  const lp = trackPoints(ec.pts, offs, undefined, true, ec.spread);
+  if (t < 0) return { lpts: lp.lpts, lane: 0, src: null };
   return { lpts: t === 0 ? lp.lpts : lp.more?.[t - 1]?.pts ?? lp.lpts, lane: 0, src: null };
 }
 
@@ -1082,10 +1138,12 @@ function leadLane(ec: EdgeEntry, offs: readonly number[], t: number): LanePoints
  * (smoothly; on a piece shorter than that, from one end's to the other's over its length), the tracks of a piece of
  * more over TAPER_M (evenly, half the piece at most each end). One track is drawn shifted off the centre line, two as
  * one stroke at their middle with their gap as its `Strokes.lane`, more each on its own (`LanePoints.more`). Points
- * are added every OFFSET_STEP_M where any offset changes.
+ * are added every OFFSET_STEP_M where any offset changes. T-4828: pushed aside at stations by `spread` (`spreadAt`), a
+ * double then drawn track by track, as its gap there is wider than a stroke's lanes reach.
  */
-function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, apart = false): LanePoints {
+function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, apart = false, spread: readonly number[] = NO_TRACKS): LanePoints {
   const n = pts.length / 3, tracks = offs.length / 3;
+  apart ||= spread.length > 0;
   // on the centre line, or double track 2 m either side all along: the points as given (T-4038: unless its tracks are
   // drawn `apart`, a double running ways of its own, whose lines and trains each keep to their own track)
   const plain = !apart && !offsetsMove(offs) && (tracks === 1 ? offs[0] === 0 : tracks === 2 && Math.abs(offs[0] + offs[3]) < 1e-6 && Math.abs(Math.abs(offs[0] - offs[3]) - 2 * HALF_GAP_M) < 1e-6);
@@ -1096,7 +1154,7 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
   const smooth = smoothUnit;
   const Ls = Math.min(EASE_M, len), Lt = Math.min(TAPER_M, len / 2) || 1;
   /** track t's offset s m from a */
-  const offAt = (t: number, s: number) => offsetAlong(offs, t, s, len);
+  const offAt = (t: number, s: number) => offsetAlong(offs, t, s, len, spread);
   /** T-3120: how far a single track's end shifted off its line is held off it at (x, y), `s` m from a: as far from
    * each track beside it on its other side as double track's two tracks are drawn apart (`Held`), fading out by
    * LEG_REACH_M, and over the far half of a piece shorter than that */
@@ -1114,9 +1172,17 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
     }
     return o;
   };
-  // where the offsets change, m from a
+  // where the offsets change, m from a (T-4828: and each S of a station's push, `zones` with the platforms' ends after
+  // them, which get a point of their own so the track runs straight along the platforms)
   const reach = tracks === 1 ? (held ? Math.min(LEG_REACH_M, len) : Ls) : Lt;
-  const varies = (s: number) => s < reach || s > len - reach;
+  const zones = spread.length ? spreadZones(spread, len) : NO_TRACKS;
+  const inS = (s: number) => {
+    for (let z = 0; z + 3 < zones.length; z += 4) if ((s > zones[z] && s < zones[z + 1]) || (s > zones[z + 2] && s < zones[z + 3])) return true;
+    return false;
+  };
+  const varies = (s: number) => s < reach || s > len - reach || (zones.length > 0 && inS(s));
+  /** whether an S starts or ends strictly between s0 and s1 m from a */
+  const zoneIn = (s0: number, s1: number) => zones.some((z) => z > s0 + 1e-6 && z < s1 - 1e-6);
   /** one stroke's points: `place(s, x, y)` its shift left of a to b (m) at s m from a, the centre line's point (x, y),
    * and its lane value at s m */
   const stroke = (place: (s: number, x: number, y: number) => number, laneOf: ((s: number) => number) | null, cutsOnly = false) => {
@@ -1137,8 +1203,13 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
       // keeps its width zoomed out up to the node)
       if (cutsOnly) {
         for (const c of [Lt, len - Lt]) if (c > at[k] / kk + 1e-6 && c < at[k + 1] / kk - 1e-6) put(k, (c - at[k] / kk) / seg);
-      } else if (seg > OFFSET_STEP_M && (varies(at[k] / kk) || varies(at[k + 1] / kk)))
-        for (let d = OFFSET_STEP_M; d < seg - 1e-6; d += OFFSET_STEP_M) if (varies(at[k] / kk + d)) put(k, d / seg);
+      } else if (seg > OFFSET_STEP_M && (varies(at[k] / kk) || varies(at[k + 1] / kk) || zoneIn(at[k] / kk, at[k + 1] / kk))) {
+        const s0 = at[k] / kk, ds: number[] = [];
+        for (let d = OFFSET_STEP_M; d < seg - 1e-6; d += OFFSET_STEP_M) if (varies(s0 + d)) ds.push(d);
+        for (const z of zones) if (z > s0 + 1e-6 && z < s0 + seg - 1e-6) ds.push(z - s0);
+        if (zones.length) ds.sort((x, y) => x - y);
+        for (const d of ds) put(k, d / seg);
+      }
     }
     put(n - 2, 1);
     src.pop();
@@ -1164,21 +1235,34 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
  * as `OneTrack.slot` and `TrackEdge.ways` count them): the left one has the largest offset. */
 const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
 
-/** T-4847: each track's offset from piece `e`'s centre line, m left looking a to b, by slot from the left. */
-export function slotOffsets(e: { offsets?: number[]; tracks: number }): number[] {
-  const offs = offsetsOf(e);
-  return slotOrder(offs).map((t) => offs[t * 3]);
+/** T-4847: each track's offset from piece `e`'s centre line, m left looking a to b, by slot from the left; T-4828: `at`
+ * (a share of the piece from a) where its stations push them aside (`ClockEdge.spread`), else their own. */
+export function slotOffsets(e: { offsets?: number[]; tracks: number; spread?: number[]; lengthM?: number }, at?: number): number[] {
+  const offs = offsetsOf(e), sp = at !== undefined && e.spread?.length ? e.spread : null, len = e.lengthM || 1;
+  return slotOrder(offs).map((t) => offs[t * 3] + (sp ? spreadAt(sp, t, at! * len, len) : 0));
 }
 
 /** T-4857: where an anchor's box lies across its piece `e` (`platformSpan`), over the slots its row names
- * (`ClockNode.slots`); null for none */
-export const anchorSpan = (e: Pick<ClockEdge, "offsets" | "tracks"> | undefined, slots: readonly number[] | undefined): PlatformSpan | null =>
-  e && slots?.length ? platformSpan(slotOffsets(e), slots) : null;
+ * (`ClockNode.slots`); null for none. T-4828: `at`, the anchor's share of the way along the piece from a, where its
+ * tracks are pushed apart for its platforms (`anchorAt`). */
+export const anchorSpan = (e: Pick<ClockEdge, "offsets" | "tracks" | "spread" | "lengthM"> | undefined, slots: readonly number[] | undefined, at?: number): PlatformSpan | null =>
+  e && slots?.length ? platformSpan(slotOffsets(e, at), slots) : null;
+
+/** T-4828: an anchor at local point (x, y)'s share of the way along its piece `e` from a (`anchorSpan`), where the piece
+ * is pushed apart at stations; undefined where it is not (the share would change nothing). */
+export const anchorAt = (e: Pick<ClockEdge, "spread"> | undefined, pts: ArrayLike<number> | undefined, x: number, y: number): number | undefined =>
+  e?.spread?.length && pts && pts.length >= 6 ? fractionAlong(pts, x, y) : undefined;
+
+/** T-4828: whether piece `e` is drawn track by track where a single track or the tracks of a double would be one stroke:
+ * 3 tracks or more, or its tracks pushed apart at a station (`ClockEdge.spread`). A tool outlining its tracks
+ * (`slotLines`) draws each then. */
+export const drawnEach = (e: Pick<ClockEdge, "tracks" | "spread">): boolean => e.tracks > 2 || !!e.spread?.length;
 
 /** T-3956, T-4847: each track of piece `e` alone as it is drawn along its centre line `pts` (x, y, z triples), by slot
- * from the left: one track picked is outlined, and found under the pointer, on its own track whatever the count. */
-export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "offsets" | "tracks">): Float32Array[] {
-  const offs = offsetsOf(e), lp = trackPoints(pts, offs, undefined, true);
+ * from the left: one track picked is outlined, and found under the pointer, on its own track whatever the count
+ * (T-4828: pushed aside at stations as drawn). */
+export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "offsets" | "tracks" | "spread">): Float32Array[] {
+  const offs = offsetsOf(e), lp = trackPoints(pts, offs, undefined, true, e.spread ?? NO_TRACKS);
   return slotOrder(offs).map((t) => (t === 0 ? lp.lpts : lp.more?.[t - 1]?.pts ?? lp.lpts));
 }
 
@@ -1795,7 +1879,7 @@ const bpScratch = { at: new Float64Array(64), pts: new Float32Array(192), lane: 
  * ribbon's middle, which the profile measures from the piece's centre line, are taken from the track. (T-4153: views of
  * `bpScratch`, read before the next call.)
  */
-function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: { offs: readonly number[]; t: number; len: number }): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array } {
+function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: { offs: readonly number[]; t: number; len: number; spread: readonly number[] }): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array } {
   const p = dr.lpts, n = p.length / 3, S = bpScratch;
   if (S.at.length < n) S.at = new Float64Array(n * 2);
   const at = S.at;
@@ -1864,7 +1948,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
       }
     }
     // (left of travel)
-    if (track) band[band.length - 1] -= (reverse ? -1 : 1) * offsetAlong(track.offs, track.t, len > 0 ? (m / len) * track.len : 0, track.len);
+    if (track) band[band.length - 1] -= (reverse ? -1 : 1) * offsetAlong(track.offs, track.t, len > 0 ? (m / len) * track.len : 0, track.len, track.spread);
   };
   push(p[0], p[1], p[2], 0, laneAt(0));
   let ci = 0;
@@ -1967,6 +2051,8 @@ interface EdgeEntry extends LanePoints {
   offs: number[];
   /** T-4038: a double drawn track by track (`ClockEdge.ways`) */
   apart: boolean;
+  /** T-4828: its tracks pushed apart at stations (`ClockEdge.spread`); NO_TRACKS for none */
+  spread: readonly number[];
   /** T-4085: its tracks drawn as blueprint on constructed track (`ClockEdge.planned`) as a key, "" for none */
   planned: string;
   /** T-3120: `heldKey` of what holds its shifted ends off its line */
@@ -2235,8 +2321,8 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
       for (let k = ks[j]; k < ks[j + 1]; k++) {
         const along = w0 + ww * (len > 0 ? Math.max(0, Math.min(1, 1 - (endT - k * step) / len)) : 0), s = (rev ? 1 - along : along) * dl;
         track ??= new Float32Array(count * 4);
-        track[k * 4] = sgn * offsetAlong(ec.offs, t0, s, dl);
-        track[k * 4 + 1] = t1 <= ec.more.length ? sgn * offsetAlong(ec.offs, t1, s, dl) : track[k * 4];
+        track[k * 4] = sgn * offsetAlong(ec.offs, t0, s, dl, ec.spread);
+        track[k * 4 + 1] = t1 <= ec.more.length ? sgn * offsetAlong(ec.offs, t1, s, dl, ec.spread) : track[k * 4];
         // (its line's band, where it has one, takes it over as the ribbons fold together zoomed out)
         track[k * 4 + 2] = banded ? 1 : 0;
         lane[k] = 0;
@@ -2894,7 +2980,9 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const given = parts[i];
     const sg: ArrayLike<number> | undefined = speedParts?.[i];
     const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
-    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0) && e.kind !== 4;
+    // T-4828: tracks pushed apart at a station draw a double track by track
+    const spread = e.kind === 4 ? NO_TRACKS : e.spread ?? NO_TRACKS;
+    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0 || spread.length > 0) && e.kind !== 4;
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0) | ((e.tracks > 2 || apart) && e.kind !== 4 ? F_MEMBER : 0);
     // each track at its own offset (T-3955); a busway is one road, never two tracks parting
     const split = e.tracks === 1 ? splits.ends.get(e.id) ?? null : null;
@@ -2905,7 +2993,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     // T-4085: a track still in the blueprint on constructed track is drawn on its own, as blueprint
     const flagsOf = (t: number) => (planned.includes(t) ? flags | F_BLUEPRINT : flags);
     let c = cache.edges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && c.planned === plannedKey && sameArray(c.offs, offs) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && c.planned === plannedKey && sameArray(c.offs, offs) && sameArray(c.spread, spread) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
       if (c.given !== given) c = { ...c, given };
     } else {
       netWork.edges++;
@@ -2914,7 +3002,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       // made again (as when each piece copied them), so what reads them by identity (the bands, the facilities) sees the
       // piece changed, and never an array it saw before (review23: one a dropped build had)
       const own = c ? given.slice() : given;
-      const tp = trackPoints(own, offs, held ?? undefined, apart);
+      const tp = trackPoints(own, offs, held ?? undefined, apart, spread);
       const sp = split ? splitPoints(tp.lpts, split, e.lengthM) : null;
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
@@ -2933,7 +3021,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       const ramps: number[] = [];
       rampMarks(own, e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
-      c = { given, pts: own, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags, offs, apart, planned: plannedKey, held: hk, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
+      c = { given, pts: own, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags, offs, apart, spread, planned: plannedKey, held: hk, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const speed = speedsOf(c.src, new Float32Array(c.strokes.count));
@@ -3270,7 +3358,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         if (band && served && dr.lpts.length >= 6) {
           // (T-4034: its ribbon's middle measured from its own track, not the piece's centre line)
           const ec = own ? edgesSeen.get(e) : undefined;
-          const bp = bandPoints(dr, (p & 1) === 1, band, k - runStart, ec && t !== undefined ? { offs: ec.offs, t, len: drawnLen(e, ec.pts) } : undefined);
+          const bp = bandPoints(dr, (p & 1) === 1, band, k - runStart, ec && t !== undefined ? { offs: ec.offs, t, len: drawnLen(e, ec.pts), spread: ec.spread } : undefined);
           // T-3158: a line alone on single track keeps a line's width; a ribbon beside it (a flyover's leg by
           // its main) only moves it sideways, as its return leg, which has no band, is drawn; T-4034: and alone
           // on a piece drawn track by track
@@ -3887,7 +3975,8 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const prevC = cache.stations.get(n.id);
     let c = prevC;
     // T-4857: on a piece of 3 tracks or more, over the tracks it has platforms on
-    const span = piece !== undefined ? anchorSpan(edgeEnds.get(piece), n.slots) : null;
+    const pe0 = piece !== undefined ? edgeEnds.get(piece) : undefined;
+    const span = piece !== undefined ? anchorSpan(pe0, n.slots, anchorAt(pe0, edgePts.get(piece), p[0], p[1])) : null;
     if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameArray(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1])) || c.span?.off !== span?.off || c.span?.half !== span?.half) {
       netWork.stations++;
       // the platform along its track, curved as it is (T-189); local units are metres / cos(lat)

@@ -14,7 +14,7 @@ import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { clickWorld } from "./clickMap";
 import { toLocal } from "./geo";
-import { slotLines, strokesFromParts } from "./network";
+import { drawnEach, slotLines, strokesFromParts } from "./network";
 import { fractionAlong } from "./stationSnap";
 import { touchInput } from "./touch";
 import { buildingAtPack } from "../game/buildingView";
@@ -257,7 +257,7 @@ function drawGone(tk: Tools, rm: Removal | null, key: string, gone: Gone | null,
     // T-1161, T-4037: past a station, only what goes
     const len = row.lengthM, cut = (l: Float32Array) => (len > 0 && (s0 > 0 || s1 < len) ? trimPolyline(l, Math.max(0, s0 / len), Math.max(0, 1 - s1 / len)) : l);
     if (rm?.kind === "track") ones.push(slotLines(pts, row)[rm.slot]);
-    else if (row.tracks > 2) for (const l of slotLines(pts, row)) ones.push(cut(l));
+    else if (drawnEach(row)) for (const l of slotLines(pts, row)) ones.push(cut(l));
     else parts.push(cut(pts));
   }
   timed("hover.preview", () => tk.overlay.renderer.setPreview(ones.length || parts.length ? strokesFromParts([...ones, ...parts], true, false, single ? 0 : 255, ones.length) : null));

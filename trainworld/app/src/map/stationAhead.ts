@@ -8,7 +8,7 @@ import { planStopsOf, type StationInput } from "../game/types";
 import type { EditOp } from "../workers/protocol";
 import { live } from "./live";
 import { edgesWithoutEnd } from "./lineAhead";
-import { anchorSpan, stationIndexOf, type NetworkBuffers } from "./network";
+import { anchorAt, anchorSpan, stationIndexOf, type NetworkBuffers } from "./network";
 import { reversed, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 
 /** the network's station flag for a blueprint station */
@@ -52,7 +52,8 @@ function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: number; sid
   const f = Math.round(n.stations[i * 3 + 2]);
   const side = (f & ST_ONE) === 0 ? 0 : (f & ST_ONE_NEG) !== 0 ? -1 : 1;
   // (T-4857: over its own tracks on a piece of 3 or more)
-  const span = piece ? anchorSpan(w.edges.find((e) => e.id === nd.anchor), nd.slots) : null;
+  const ae = piece ? w.edges.find((e) => e.id === nd.anchor) : undefined;
+  const span = piece ? anchorSpan(ae, nd.slots, anchorAt(ae, piece, n.stations[i * 3], n.stations[i * 3 + 1])) : null;
   return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat: changes.plat ?? nd.platform, side: changes.side ?? side, tram: (f & ST_TRAM) !== 0, mid: (f & ST_ONE_MID) !== 0, built: (f & ST_BLUEPRINT) === 0, ...(span ? { span } : {}) };
 }
 

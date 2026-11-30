@@ -738,6 +738,13 @@ export class StateRows {
     // (track 0 on the right looking a to b); left-hand running lays them the other way round, and what is told per track
     // (loose ends, planned tracks) names them by that order
     for (const [e, v] of offsets) if (!ways.has(e) && v.length === 6 && v[0] === -2 && v[3] === 2 && v[1] === v[0] && v[2] === v[0] && v[4] === v[3] && v[5] === v[3]) offsets.delete(e);
+    // T-4828: tracks pushed apart at stations (`TrackApi::spreads`), per piece each push as `ClockEdge.spread` has it
+    const sp = a.spreads(), spread = new Map<number, number[]>();
+    for (let k = 0; k + 7 < sp.length; k += 8) {
+      let v = spread.get(sp[k + 1]);
+      if (!v) spread.set(sp[k + 1], (v = []));
+      v.push(sp[k + 2], sp[k + 3], sp[k + 4], sp[k + 5], sp[k + 6]);
+    }
     // T-4067: track ends connected to nothing across their node, per piece each track's bits in id order (1 a, 2 b)
     const lt = a.loose_track_ends(), loose = new Map<number, number[]>();
     for (let k = 0; k + 2 < lt.length; k += 3) {
@@ -760,7 +767,7 @@ export class StateRows {
       if (!v) setSlots.set(st[k], (v = []));
       v.push(st[k + 1]);
     }
-    return { bundles, offsets, ways, planned, leads, loose, purpose, setSlots };
+    return { bundles, offsets, ways, planned, leads, loose, purpose, setSlots, spread };
   }
   /** the pieces whose `trackSets` records differ between two reads */
   private static tracksMoved(was: TrackSets, now: TrackSets, into: Set<number>) {
@@ -771,6 +778,7 @@ export class StateRows {
     };
     cmp(was.bundles, now.bundles, (m, k) => m.get(k) ?? NO_OFFSETS);
     cmp(was.offsets, now.offsets, (m, k) => m.get(k) ?? NO_OFFSETS);
+    cmp(was.spread, now.spread, (m, k) => m.get(k) ?? NO_OFFSETS);
     cmp(was.ways, now.ways, (m, k) => m.get(k) ?? NO_OFFSETS);
     cmp(was.planned, now.planned, pairs);
     cmp(was.loose, now.loose, (m, k) => m.get(k) ?? NO_OFFSETS);
@@ -780,10 +788,10 @@ export class StateRows {
 
   /** an edge's row from its `edges_info` numbers at `ei[i]`, the sets and its own calls (T-4214: the one place a row is made) */
   private static edgeRow(id: number, ei: ArrayLike<number>, i: number, s: ReturnType<typeof StateRows.edgeSets>, tk: TrackSets, kind: number, setWay: 0 | 1 | 2 | 3, autoWay: 0 | 1 | 2): ClockEdge {
-    const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), pu = tk.purpose.get(id), ss = tk.setSlots.get(id);
+    const bs = tk.bundles.get(id), ways = tk.ways.get(id), pt = tk.planned.get(id), lo = tk.loose.get(id), pu = tk.purpose.get(id), ss = tk.setSlots.get(id), sp = tk.spread.get(id);
     return { id, a: ei[i + 1], b: ei[i + 2], tracks: ei[i + 3] as 1 | 2, built: ei[i + 4] === 1, off: s.offEdges.has(id), hsr: s.hsrEdges.has(id), kind, oneWay: s.oneWays.get(id) ?? 0, join: s.joins.get(id) ?? 0, setWay, autoWay,
       lengthM: ei[i + 5], cost: ei[i + 6], vminKmh: ei[i + 7], limit: s.limits.get(id) ?? 0, ramp: s.ramps.get(id) ?? 0,
-      bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), ...(pu ? { purpose: pu } : {}), ...(ss ? { setSlots: ss } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
+      bundle: bs?.[0] ?? 0, slot: bs?.[1] ?? 0, offsets: tk.offsets.get(id) ?? NO_OFFSETS, ...(sp ? { spread: sp } : {}), ...(ways ? { ways } : {}), ...(pt ? { planned: pt[0], plannedSlots: pt[1] } : {}), ...(lo ? { loose: lo } : {}), ...(pu ? { purpose: pu } : {}), ...(ss ? { setSlots: ss } : {}), levelMin: ei[i + 8], levelMax: ei[i + 9] };
   }
   /** an edge's own calls: its kind, and on single track its way as set and as worked out */
   private static edgeOwn(a: TrackApi, id: number, tracks: number): { kind: number; setWay: 0 | 1 | 2 | 3; autoWay: 0 | 1 | 2 } {
@@ -854,7 +862,7 @@ export class StateRows {
     const id = ei[i], bs = tk.bundles.get(id), pt = tk.planned.get(id);
     return r.a === ei[i + 1] && r.b === ei[i + 2] && r.tracks === ei[i + 3] && r.built === (ei[i + 4] === 1) && r.off === s.offEdges.has(id) && r.hsr === s.hsrEdges.has(id) && r.kind === kind && r.oneWay === (s.oneWays.get(id) ?? 0)
       && r.join === (s.joins.get(id) ?? 0) && r.limit === (s.limits.get(id) ?? 0) && r.ramp === (s.ramps.get(id) ?? 0) && r.setWay === setWay && r.autoWay === autoWay
-      && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
+      && r.bundle === (bs?.[0] ?? 0) && r.slot === (bs?.[1] ?? 0) && sameNumbers(r.offsets ?? NO_OFFSETS, tk.offsets.get(id) ?? NO_OFFSETS) && sameNumbers(r.spread ?? NO_OFFSETS, tk.spread.get(id) ?? NO_OFFSETS) && sameNumbers(r.ways ?? NO_OFFSETS, tk.ways.get(id) ?? NO_OFFSETS)
       && sameNumbers(r.planned ?? NO_OFFSETS, pt?.[0] ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, pt?.[1] ?? NO_OFFSETS)
       && sameNumbers(r.loose ?? NO_OFFSETS, tk.loose.get(id) ?? NO_OFFSETS) && sameNumbers(r.purpose ?? NO_OFFSETS, tk.purpose.get(id) ?? NO_OFFSETS)
       && sameNumbers(r.setSlots ?? NO_OFFSETS, tk.setSlots.get(id) ?? NO_OFFSETS)
