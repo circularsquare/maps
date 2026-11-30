@@ -887,8 +887,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   a station or a loose end at a node, another station's platform on that track, a ramp, or where a piece beside parts
   from the track it ran beside. Short of that room an S is shorter, laid for the speed its length allows (the highest that fits,
   up to the track's own, as a crossover's), down to the 40 km/h length (`S_LEAST_V`: 37 m for 3 m); each end has its
-  own. Refused (`NoRoomToSpread`) where a moved track would come within 4 m of a track past the station's, or an S has
-  less room than that. Platforms from before faces, and those `add_station` places, have none and take no room until a side is moved or added. The spread is
+  own, and inner tracks pushed the same way as an outer neighbour shorten their S to match so they never cross it (T-5088).
+  Refused (`NoRoomToSpread`) where a moved track would come within 4 m of or cross a neighbouring track at the same level
+  along the platforms or either S (including another track family, a piece split inside the platform span, or a track moved
+  by another nearby station's spread), or an S has less room than that. Platforms from before faces, and those `add_station` places, have none and take no room until a side is moved or added. The spread is
   worked out when asked (`LFC1` saves the faces and what each edge is for, nothing else). It adds each moved track's share of its piece's price per
   metre over the platforms and both S to the station's price (`spread_split`), on blueprint track as on constructed
   track; a track's share is paid with the station where it is constructed, and on Construct where it is not yet (a

@@ -23,6 +23,12 @@ const LANE_SAME_M: f64 = 1.0;
 const WAY_LEGS: usize = 16;
 /// T-4940: how often a piece beside is measured against the station's along an S, m.
 const BESIDE_STEP_M: f64 = 10.0;
+/// T-5088: how often a moved track is checked for clearance against neighbouring tracks along its spread, m.
+const CLEAR_STEP_M: f64 = 5.0;
+/// T-5088: least centre-to-centre clearance a moved track keeps from an unmoved or oppositely-moved neighbour, ground m.
+const CLEAR_OTHER_M: f64 = TRACK_PITCH_M - 0.1;
+/// T-5088: least clearance between two tracks moved the same way by one station (allows small arc-length phase shift on curves), ground m.
+const CLEAR_SAME_M: f64 = TRACK_PITCH_M - 0.5;
 /// T-4940: how far from a new platform another station's spread is read again for room (`Network::spread_blocked`), m:
 /// past any platform half, S and clearance (6 m moved at 320 km/h is an S of 415 m).
 const SPREAD_LOOK_M: f64 = 1000.0;
@@ -57,6 +63,23 @@ pub struct Push {
     pub l: [f64; 2],
     /// T-4940: the speed each S is laid for, m/s: the track's over the platforms, lower where the S was shortened to fit.
     pub v: [f64; 2],
+}
+
+/// T-5088: how far `p` pushes its track aside (ground m, left looking a to b) at chainage `s`, matching `network.ts::spreadAt`.
+pub fn push_at(p: &Push, s: f64) -> f64 {
+    let (a, b, d) = (p.s[0], p.s[1], p.d);
+    let l = if s < a { p.l[0] } else { p.l[1] };
+    let x = if s < a { s - (a - l) } else if s > b { b + l - s } else { l };
+    if x <= 0.0 {
+        return 0.0;
+    }
+    if x >= l {
+        return d;
+    }
+    let m = d.abs();
+    let r = (l * l + m * m) / (4.0 * m);
+    let half = |u: f64| r - (r * r - u * u).max(0.0).sqrt();
+    d.signum() * if x <= l / 2.0 { half(x) } else { m - half(l - x) }
 }
 
 /// T-4940: one piece along a moved track's way out from its platforms, through plain joints where the track carries on
@@ -297,20 +320,30 @@ impl Network {
         }
         let half = plen / 2.0;
         // each moved lane: its move, the speed over its platforms and the full S that speed asks for
-        let moved: Vec<(&Lane, f64, f64, f64)> = lanes
-            .iter()
-            .zip(&shift)
-            .filter(|x| x.1.abs() >= 1e-6)
-            .map(|(l, &d)| {
+        struct Moved {
+            d: f64,
+            vt: f64,
+            least: f64,
+            ls: [f64; 2],
+            vs: [f64; 2],
+            ways: [Vec<Leg>; 2],
+        }
+        let mut max_full = 0.0f64;
+        let mut specs: Vec<Option<(f64, f64, f64)>> = vec![None; lanes.len()];
+        for (i, (l, &d)) in lanes.iter().zip(&shift).enumerate() {
+            if d.abs() >= 1e-6 {
                 let vt = self.spread_speed(l.piece, l.chain - half, l.chain + half);
-                (l, d, vt, geom::s_len(d.abs(), vt))
-            })
-            .collect();
+                let full = geom::s_len(d.abs(), vt);
+                max_full = max_full.max(full);
+                specs[i] = Some((d, vt, full));
+            }
+        }
         // the station's own track and the pieces it runs on into, for a piece beside to stay beside (`room_out`)
-        let reach = half + moved.iter().map(|m| m.3).fold(0.0, f64::max) + SPREAD_CLEAR_M;
+        let reach = half + max_full + SPREAD_CLEAR_M;
         let mut own_way: Option<Vec<u32>> = None;
-        let mut out = vec![];
-        for &(l, d, vt, full) in &moved {
+        let mut moved: Vec<Option<Moved>> = (0..lanes.len()).map(|_| None).collect();
+        for (i, (l, spec)) in lanes.iter().zip(&specs).enumerate() {
+            let Some(&(d, vt, full)) = spec.as_ref() else { continue };
             let (p, c) = (l.piece, l.chain);
             if !full.is_finite() || geom::on_ramp(self.edge_vert(p), c - half, c + half) {
                 return Err(none);
@@ -346,10 +379,50 @@ impl Network {
                 }
                 ways[side] = way;
             }
-            let dp = if l.turned { -d } else { d };
+            moved[i] = Some(Moved { d, vt, least, ls, vs, ways });
+        }
+        // T-5088: an inner track pushed the same way as an outer neighbour must return at least as soon as the outer
+        // track, so a shortened S on the outer track (e.g. for another station ahead) never lets the inner track cross it
+        for dir in 0..2 {
+            let mut cap = f64::INFINITY;
+            for i in 0..lanes.len() {
+                if shift[i] > 1e-6 {
+                    let m = moved[i].as_mut().unwrap();
+                    let side = if lanes[i].turned { 1 - dir } else { dir };
+                    if m.ls[side] > cap {
+                        if !(cap >= m.least - 1e-9) {
+                            return Err(none);
+                        }
+                        m.ls[side] = cap;
+                        m.vs[side] = geom::s_speed(cap, m.d.abs()).min(m.vt);
+                    }
+                    cap = m.ls[side];
+                }
+            }
+            let mut cap = f64::INFINITY;
+            for i in (0..lanes.len()).rev() {
+                if shift[i] < -1e-6 {
+                    let m = moved[i].as_mut().unwrap();
+                    let side = if lanes[i].turned { 1 - dir } else { dir };
+                    if m.ls[side] > cap {
+                        if !(cap >= m.least - 1e-9) {
+                            return Err(none);
+                        }
+                        m.ls[side] = cap;
+                        m.vs[side] = geom::s_speed(cap, m.d.abs()).min(m.vt);
+                    }
+                    cap = m.ls[side];
+                }
+            }
+        }
+        let mut out = vec![];
+        for (l, m) in lanes.iter().zip(&moved) {
+            let Some(m) = m.as_ref() else { continue };
+            let (p, c, ls, vs) = (l.piece, l.chain, m.ls, m.vs);
+            let dp = if l.turned { -m.d } else { m.d };
             out.push(Push { piece: p, key: l.key, s: [c - half, c + half], d: dp, l: ls, v: vs });
             // and the pieces its S runs on into past a plain joint, the same push in each one's chainage
-            for (side, way) in ways.iter().enumerate() {
+            for (side, way) in m.ways.iter().enumerate() {
                 let end = if side == 1 { c + half } else { c - half };
                 for g in way.iter().skip(1).filter(|g| g.at < ls[side]) {
                     let same = g.fwd == (side == 1);
@@ -364,7 +437,117 @@ impl Network {
                 }
             }
         }
+        if !self.spread_clear(&out, &[]) {
+            return Err(none);
+        }
         Ok(out)
+    }
+
+    /// T-5088: whether every moved track of `pushes` keeps clearance from every other track in the network (at the same
+    /// level, with `others` applied as existing spreads), never moving closer into or crossing a neighbour along the
+    /// platforms or either S.
+    fn spread_clear(&self, pushes: &[Push], others: &[Push]) -> bool {
+        if pushes.is_empty() {
+            return true;
+        }
+        let place_m = |r: &TrackRec, i: usize, n: usize| r.off.map_or(((n - 1 - i) as f64 - (n as f64 - 1.0) / 2.0) * TRACK_PITCH_M, |c| c as f64 / 100.0);
+        for p in pushes {
+            let ep = p.piece;
+            let len = self.edge_len[ep as usize];
+            let (s_lo, s_hi) = ((p.s[0] - p.l[0]).max(0.0), (p.s[1] + p.l[1]).min(len));
+            if s_hi <= s_lo {
+                continue;
+            }
+            let recs_p = self.edge_recs[ep as usize].recs();
+            let Some(slot_p) = recs_p.iter().position(|r| r.key == p.key) else { continue };
+            let n_p = recs_p.len();
+            let base_p = place_m(&recs_p[slot_p], slot_p, n_p);
+            let steps = ((s_hi - s_lo) / CLEAR_STEP_M).ceil().max(1.0) as usize;
+            let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+            let mut k_max = 1.0f64;
+            for i in 0..=steps {
+                let s = s_lo + (s_hi - s_lo) * i as f64 / steps as f64;
+                let (x, y, _) = geom::pos_at(self.edge_pieces(ep), s);
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x);
+                y1 = y1.max(y);
+                k_max = k_max.max(self.k_at(y));
+            }
+            let pad = (p.d.abs() + outer_offset_m(n_p) + outer_offset_m(MAX_TRACKS) + TRACK_PITCH_M + 10.0) * k_max;
+            let bbox = [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+            let cand = self.grid.in_box(bbox).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
+            let near: Vec<(u32, f64)> = cand
+                .into_iter()
+                .filter(|&f| self.edge_ok(f) && (f != ep || others.iter().any(|q| q.piece == f)))
+                .map(|f| {
+                    let nf = self.edge_recs[f as usize].recs().len();
+                    let push_f = pushes.iter().chain(others).filter(|q| q.piece == f).map(|q| q.d.abs()).fold(0.0, f64::max);
+                    (f, outer_offset_m(nf) + push_f + TRACK_PITCH_M)
+                })
+                .collect();
+            if near.is_empty() {
+                continue;
+            }
+            let (ea, eb) = (self.edge_a[ep as usize], self.edge_b[ep as usize]);
+            for i in 0..=steps {
+                let s = s_lo + (s_hi - s_lo) * i as f64 / steps as f64;
+                let dp = push_at(p, s);
+                if dp.abs() < 1e-3 {
+                    continue;
+                }
+                let dp_other: f64 = others.iter().filter(|q| q.piece == ep && q.key == p.key).map(|q| push_at(q, s)).sum();
+                let (px, py, th0) = geom::pos_at(self.edge_pieces(ep), s);
+                let k = self.k_at(py);
+                let z0 = geom::height_at(self.edge_vert(ep), s);
+                let (nx, ny) = (-th0.sin(), th0.cos());
+                let pb = (px + (base_p + dp_other) * k * nx, py + (base_p + dp_other) * k * ny);
+                let pa = (px + (base_p + dp_other + dp) * k * nx, py + (base_p + dp_other + dp) * k * ny);
+                let (mx, my) = ((pb.0 + pa.0) * 0.5, (pb.1 + pa.1) * 0.5);
+                for &(f, max_f) in &near {
+                    let (sf, dist_mid) = self.project(f, mx, my);
+                    if dist_mid > (dp.abs() * 0.5 + max_f + 2.0) * k {
+                        continue;
+                    }
+                    let lf = self.edge_len[f as usize];
+                    let (fa, fb) = (self.edge_a[f as usize], self.edge_b[f as usize]);
+                    if f != ep && ((sf <= 1e-6 && (fa == ea || fa == eb)) || (sf >= lf - 1e-6 && (fb == ea || fb == eb))) {
+                        continue;
+                    }
+                    let zf = geom::height_at(self.edge_vert(f), sf);
+                    if (zf - z0).abs() >= LEVEL_H - 1e-6 {
+                        continue;
+                    }
+                    let (fx, fy, fth) = geom::pos_at(self.edge_pieces(f), sf);
+                    let (fnx, fny) = (-fth.sin(), fth.cos());
+                    let recs_f = self.edge_recs[f as usize].recs();
+                    let nf = recs_f.len();
+                    for (j, rf) in recs_f.iter().enumerate() {
+                        if f == ep && rf.key == p.key {
+                            continue;
+                        }
+                        let base_f = place_m(rf, j, nf);
+                        let dq_own: f64 = pushes.iter().filter(|q| q.piece == f && q.key == rf.key).map(|q| push_at(q, sf)).sum();
+                        let dq_other: f64 = others.iter().filter(|q| q.piece == f && q.key == rf.key).map(|q| push_at(q, sf)).sum();
+                        let qb = (fx + (base_f + dq_other) * k * fnx, fy + (base_f + dq_other) * k * fny);
+                        let qa = (fx + (base_f + dq_other + dq_own) * k * fnx, fy + (base_f + dq_other + dq_own) * k * fny);
+                        let d0 = (super::frame::wrap_dx(pb.0 - qb.0), pb.1 - qb.1);
+                        let d1 = (super::frame::wrap_dx(pa.0 - qa.0), pa.1 - qa.1);
+                        let dist0 = d0.0.hypot(d0.1) / k;
+                        let v = (d1.0 - d0.0, d1.1 - d0.1);
+                        let vv = v.0 * v.0 + v.1 * v.1;
+                        let t = if vv > 1e-12 { (-(d0.0 * v.0 + d0.1 * v.1) / vv).clamp(0.0, 1.0) } else { 0.0 };
+                        let dist_min = (d0.0 + t * v.0).hypot(d0.1 + t * v.1) / k;
+                        let same_way = dq_own.abs() > 1e-6 && ((th0 - fth).cos() * dp * dq_own > 0.0);
+                        let clear = if same_way { CLEAR_SAME_M } else { CLEAR_OTHER_M };
+                        if dist_min < clear && dist_min < dist0 - 0.05 {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        true
     }
 
     /// T-4940: the way out along track `slot` of piece `e` from chainage `s`, toward its b end (`fwd`) or its a end,
@@ -445,10 +628,10 @@ impl Network {
         room
     }
 
-    /// T-3976, T-4940: whether station `n` (its first platform on piece `e` at `mid`) leaves a station near it with a
-    /// face no room for its spread: one on `e`, a piece beside it or a piece their tracks run on into, since an S runs
-    /// past a plain joint (`station_spread`, read again as it would be with `n` there; T-4829: and as Construct will lay
-    /// its sides held until then, `station_spread_as`).
+    /// T-3976, T-4940, T-5088: whether station `n` (its first platform on piece `e` at `mid`) leaves a station near it
+    /// with a face no room for its spread, or pushes a track into/across a track moved by another nearby station's spread
+    /// (`station_spread`, read again as it would be with `n` there; T-4829: and as Construct will lay its sides held
+    /// until then, `station_spread_as`).
     pub fn spread_blocked(&self, n: u32, e: u32, mid: f64) -> bool {
         let (lanes, _) = self.lanes_around(e, mid, self.platform_len(n) as f64);
         let mut pieces = vec![e];
@@ -462,7 +645,53 @@ impl Network {
         pieces.sort_unstable();
         pieces.dedup();
         let mates = self.station_of(n);
-        pieces.iter().any(|&p| self.anchors_on(p).any(|m| m != n && (mates.is_none() || self.station_of(m) != mates) && self.station_faced(m) && (self.station_spread(m).is_err() || self.station_planned(m) && self.station_spread_as(m, true).is_err())))
+        if pieces.iter().any(|&p| self.anchors_on(p).any(|m| m != n && (mates.is_none() || self.station_of(m) != mates) && self.station_faced(m) && (self.station_spread(m).is_err() || self.station_planned(m) && self.station_spread_as(m, true).is_err()))) {
+            return true;
+        }
+        // T-5088: check clearance against any nearby faced station's spread (including pieces outside `LANE_GAP_M`)
+        let mut own_pushes: Vec<Vec<Push>> = vec![];
+        if self.station_faced(n) {
+            if let Ok(p) = self.station_spread(n) {
+                if !p.is_empty() {
+                    own_pushes.push(p);
+                }
+            }
+            if self.station_planned(n) {
+                if let Ok(p) = self.station_spread_as(n, true) {
+                    if !p.is_empty() {
+                        own_pushes.push(p);
+                    }
+                }
+            }
+        }
+        if own_pushes.is_empty() {
+            return false;
+        }
+        let (x, y, _) = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize]));
+        let look = SPREAD_LOOK_M * self.k_at(y);
+        for m in 0..self.node_count() as u32 {
+            if m == n || !self.node_ok(m) || self.anchor_of(m).is_none() || self.spread_node(m) != m || !self.station_faced(m) {
+                continue;
+            }
+            if mates.is_some() && self.station_of(m) == mates {
+                continue;
+            }
+            if super::frame::wrap_dx(self.node_x[m as usize] - x).hypot(self.node_y[m as usize] - y) > look {
+                continue;
+            }
+            let Ok(pm) = self.station_spread(m) else { continue };
+            if !pm.is_empty() && own_pushes.iter().any(|pn| !self.spread_clear(pn, &pm)) {
+                return true;
+            }
+            if self.station_planned(m) {
+                if let Ok(pmp) = self.station_spread_as(m, true) {
+                    if !pmp.is_empty() && own_pushes.iter().any(|pn| !self.spread_clear(pn, &pmp)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
     }
 
     /// T-3976: the speed an S of piece `e` is laid for beside platforms over chainage `s0` to `s1`, m/s: the least of

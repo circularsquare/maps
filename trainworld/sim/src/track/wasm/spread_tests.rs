@@ -1060,3 +1060,95 @@ fn t5024_older_use_only_beside_other_track_is_free_and_unspread() {
     assert!(c.w.net.station_spread(mc).unwrap().is_empty());
     assert!((c.blueprint_cost() - cost_before).abs() < 1e-9, "blueprint cost moved: {cost_before} -> {}", c.blueprint_cost());
 }
+
+/// T-5088: a station ahead on an outer pushed track shortens that track's S; inner tracks pushed the same way shorten
+/// theirs to match so they never cross the outer track (and are refused where the shortened S falls below 40 km/h).
+#[test]
+fn t5088_shortened_outer_s_pulls_inner_s_in_so_tracks_never_cross() {
+    let line_at = |a: &mut TrackApi, y_m: f64| -> u32 {
+        let k = a.w.net.k_at(0.0);
+        let before: std::collections::HashSet<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+        let e = [0.0, 0.0, 0.0, y_m * k, 0.0, 0.0, 0.0, 4000.0, y_m * k, 0.0];
+        assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issues());
+        (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && !before.contains(&e)).unwrap()
+    };
+    let mut a = api();
+    let _top = line_at(&mut a, 8.0);
+    let mid = line_at(&mut a, 0.0);
+    let bot = line_at(&mut a, -8.0);
+    // Silde on the bottom pair at x = 2280 (platforms 2180..2380); Sõjamäe on the middle pair at x = 2000 (1900..2100)
+    // leaves 60 m for the right S on the bottom pair (2180 - 2100 - 20)
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(a.add_station_as(3, bot, 2280.0, -8.0 * k, 200, "Silde".into(), TEMPLATE_SIDE, 2, 2280.0, -8.0 * k), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, mid, 2000.0, 0.0, 200, "S".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    let pushes = a.w.net.station_spread(station_on(&a, mid)).unwrap();
+    let mid_south = pushes.iter().find(|p| p.piece == mid && p.d < 0.0).expect("middle south track pushed");
+    let bot_north = pushes.iter().find(|p| p.piece == bot && p.d < 0.0).expect("bottom north track pushed");
+    assert!(near(bot_north.l[1], 60.0), "bottom right S shortened to 60 m: {bot_north:?}");
+    assert!(mid_south.l[1] <= bot_north.l[1] + 1e-6, "inner S shortened to match outer S: {mid_south:?} vs {bot_north:?}");
+    // even closer (20 m left < 40 km/h S): refused in both placement orders
+    let mut b = api();
+    let _top = line_at(&mut b, 8.0);
+    let mid = line_at(&mut b, 0.0);
+    let bot = line_at(&mut b, -8.0);
+    assert_eq!(b.add_station_as(3, bot, 2240.0, -8.0 * k, 200, "Silde".into(), TEMPLATE_SIDE, 2, 2240.0, -8.0 * k), 0, "{}", b.issues());
+    assert_ne!(b.add_station_as(3, mid, 2000.0, 0.0, 200, "S".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0);
+    assert!(b.issues().contains("NoRoomToSpread"), "{}", b.issues());
+    let mut c = api();
+    let _top = line_at(&mut c, 8.0);
+    let mid = line_at(&mut c, 0.0);
+    let bot = line_at(&mut c, -8.0);
+    assert_eq!(c.add_station_as(3, mid, 2000.0, 0.0, 200, "S".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", c.issues());
+    assert_ne!(c.add_station_as(3, bot, 2240.0, -8.0 * k, 200, "Silde".into(), TEMPLATE_SIDE, 2, 2240.0, -8.0 * k), 0);
+    assert!(c.issues().contains("NoRoomToSpread"), "{}", c.issues());
+}
+
+/// T-5088: a spread cannot push a track into a neighbour excluded from `lanes_around` (a piece split by a joint inside
+/// the platform span, or another track family such as tram beside heavy rail), while a viaduct at another level clears.
+#[test]
+fn t5088_spread_refused_against_unjoined_or_other_family_neighbour() {
+    // 1. Parallel heavy rail double with a plain joint at x = 2000 (not in lanes_around)
+    let mut a = api();
+    let k = a.w.net.k_at(0.0);
+    let e = route(&mut a, 2);
+    let y = -8.0 * k;
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 2000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let j = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 2000.0).abs() < 1.0).unwrap();
+    assert_eq!(a.add_route(&[1.0, j as f64, 2000.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_ne!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0);
+    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+
+    // 2. Parallel tram double at y = -8 m (different track family)
+    let mut b = api();
+    let e = route(&mut b, 2);
+    b.set_route_kind(3);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", b.issues());
+    b.set_route_kind(0);
+    assert_ne!(place(&mut b, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0);
+    assert!(b.issues().contains("NoRoomToSpread"), "{}", b.issues());
+
+    // 3. Parallel heavy rail double at level +1 (overpass, 8 m higher): clears vertically
+    let mut c = api();
+    let e = route(&mut c, 2);
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, y, 1.0, 0.0, 0.0, 4000.0, y, 1.0], &[], 2, false), 0, "{}", c.issues());
+    assert_eq!(place(&mut c, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
+}
+
+/// T-5088: two stations on parallel pieces past `LANE_GAP_M` (9 m inner gap) cannot both push toward each other and
+/// squeeze the gap below `TRACK_PITCH_M`.
+#[test]
+fn t5088_two_spreads_past_lane_gap_cannot_squeeze_gap_below_pitch() {
+    let mut a = api();
+    let k = a.w.net.k_at(0.0);
+    let e1 = route(&mut a, 2);
+    let y = -13.0 * k; // inner tracks 9 m apart (> LANE_GAP_M = 8.5 m)
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 4000.0, y, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e1).unwrap();
+    assert_eq!(a.add_station_as(3, e1, 2000.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    // B opposite A pushes +3 m toward A's -3 m -> 3 m gap < 4 m: refused
+    assert_ne!(a.add_station_as(3, e2, 2000.0, y, 200, "B".into(), TEMPLATE_ISLAND, 2, 2000.0, y), 0);
+    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+    // B clear of A's S-curve: succeeds
+    assert_eq!(a.add_station_as(3, e2, 2600.0, y, 200, "B".into(), TEMPLATE_ISLAND, 2, 2600.0, y), 0, "{}", a.issues());
+}
