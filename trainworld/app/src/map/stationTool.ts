@@ -18,12 +18,12 @@ import { clickWorld } from "./clickMap";
 import { type ClockEdge, type ClockNode, type StationBox } from "../workers/protocol";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
-import { oneSideAlong } from "./network";
+import { anchorSpan, oneSideAlong } from "./network";
 import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { PLATFORM_HALF_M, platformShape, reversed, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type StationShape } from "./stationGeometry";
+import { platformShape, reversed, spanBox, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -375,7 +375,7 @@ export function svgMark(tk: Tools, kids: string[], back: boolean): SVGSVGElement
 
 export function placePending(tk: Tools) {
   for (const { b, el } of tk.pendingSt) {
-    const shape = ghostShape(tk, b.lx, b.ly, b.ways, b.perM, b.plat, b.side, b.tram, b.mid);
+    const shape = ghostShape(tk, b.lx, b.ly, b.ways, b.perM, b.plat, b.side, b.tram, b.mid, b.span);
     placeAt(el, shape.x, shape.y, 0, 0, false);
     ghostPath(tk, el.firstElementChild as SVGPathElement, shape);
   }
@@ -383,10 +383,12 @@ export function placePending(tk: Tools) {
 
 /** The box of a station to place, from the same `stationShape` call as a built one (renderer.ts's
  * stationShapeAt), so the ghost, the pending mark and the station keep one width: always the full
- * box at its true length, whatever the zoom (T-311), the map's own style drawing dots below STATION_BOX_ZOOM */
-export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, tram: boolean, mid = false) {
+ * box at its true length, whatever the zoom (T-311), the map's own style drawing dots below STATION_BOX_ZOOM; `span`: over
+ * which tracks of a piece of 3 or more (T-4857) */
+export function ghostShape(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, plat: number, side: number, tram: boolean, mid = false, span: PlatformSpan | null = null) {
   const style = { ...tk.overlay.renderer.stationStyle, boxes: true };
-  return stationShape(lx, ly, platformShape(ways, 0, plat / 2 * perM), PLATFORM_HALF_M * perM, (x, y) => tk.screen(x, y), style, false, false, side, { tram, mid });
+  const { sh, half } = spanBox(platformShape(ways, 0, plat / 2 * perM), perM, span);
+  return stationShape(lx, ly, sh, half, (x, y) => tk.screen(x, y), style, false, false, side, { tram, mid });
 }
 
 /** A ghost's outline, as wide as a built station's rim and inside the box's edge as that is (a stroke is
@@ -401,9 +403,18 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   const b=boxParts(tk, h);
   tk.lastBoxAt=b?h:null;
   if (!b) return;
-  const v=tk.verdict();
-  const shape=boxGhost(tk, h.lx,h.ly,b.ways,b.perM,v?.ok===false,null,undefined,b.double,b.outside);
-  pickPreview(tk, v?.ok && v.spot===h ? v.pick : undefined, shape);
+  const v=tk.verdict(), pick=v?.ok && v.spot===h ? v.pick : undefined;
+  const shape=boxGhost(tk, h.lx,h.ly,b.ways,b.perM,v?.ok===false,null,undefined,b.double,b.outside,false,pickSpan(h,pick));
+  pickPreview(tk, pick, shape);
+}
+
+/** T-4857: where a ghost's box lies across a piece of 3 tracks or more: over the tracks its pick gives a platform (states 1
+ * and 2, `TrackApi::station_pick`); null without a pick, as a refusal has none */
+function pickSpan(h: Exclude<Snap,{kind:"free"}>, pick: number[] | undefined): PlatformSpan | null {
+  if (!pick || h.kind!=="edge") return null;
+  const slots:number[]=[];
+  for (let i=0,k=2;k+5<pick.length;i++,k+=6) if (pick[k+5]>0) slots.push(i);
+  return anchorSpan(clickWorld()?.edges.find((e)=>e.id===h.edge),slots);
 }
 
 /** T-3963: the station's preview under its ghost: each track of the piece along the platform, the ones it gets a
@@ -484,9 +495,11 @@ export function placedBox(tk: Tools, p: Exclude<Snap,{kind:"free"}>): StationBox
   const at=b.ways[0], x=at.length>=2?at[0]:lx, y=at.length>=2?at[1]:ly;
   const sh=platformShape(b.ways,0,node.platform/2*b.perM);
   const st=w.save.stations.find((s)=>s.num===node!.id);
-  const one=st?.one===1 && st.oneHeading!==undefined ? oneSideAlong(st.oneHeading,rightHand.peek()===false,sh.ax,sh.ay) : 0;
+  // (T-4857: one over its own tracks of a piece of 3 or more is drawn whole there, as network.ts has it)
+  const span=anchorSpan(node.anchor!==undefined?w.edges.find((e)=>e.id===node!.anchor):undefined,node.slots);
+  const one=!span && st?.one===1 && st.oneHeading!==undefined ? oneSideAlong(st.oneHeading,rightHand.peek()===false,sh.ax,sh.ay) : 0;
   const side=one||b.outside?.(sh)||0;
-  return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side,tram:!!node.kind||!!node.brtStation,mid:!one&&side!==0};
+  return {lx:x,ly:y,ways:b.ways,perM:b.perM,plat:node.platform,side,tram:!!node.kind||!!node.brtStation,mid:!one&&side!==0,...(span?{span}:{})};
 }
 
 /** How far from its spot a station placed on an edge may be found on the tools' map, m */
@@ -563,16 +576,16 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
 }
 
 /** The platform box at (lx, ly) along `ways` (the track from the spot each way), and the twin's
- * on quad. */
-export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, twinAt: { x: number; y: number; ways: ArrayLike<number>[] } | null, plat = tk.platFor(tk.stationSpot()), double = false, outside: ((sh: PlatformShape) => number) | null = null, tramLook = false) {
+ * on quad; `span`: over which tracks of a piece of 3 or more (T-4857). */
+export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, twinAt: { x: number; y: number; ways: ArrayLike<number>[] } | null, plat = tk.platFor(tk.stationSpot()), double = false, outside: ((sh: PlatformShape) => number) | null = null, tramLook = false, span: PlatformSpan | null = null) {
   const sh=platformShape(ways,0,plat/2*perM);
   // T-3332: a platform on one track of double track: its half of the box, on the pointer's side
-  const one=tk.oneSideAt(lx,ly,sh,double);
+  const one=span?0:tk.oneSideAt(lx,ly,sh,double);
   // a station on single track is one bar on its outside, as network.ts draws it (T-3540)
-  const side=one||outside?.(sh)||0, mid=!one&&side!==0;
+  const side=one||(span?0:outside?.(sh))||0, mid=!one&&side!==0;
   const tram=tramLook||stationOnTram.peek();
-  tk.lastBox={lx,ly,ways,perM,plat,side,tram,mid};
-  const shape=ghostShape(tk, lx,ly,ways,perM,plat,side,tram,mid);
+  tk.lastBox={lx,ly,ways,perM,plat,side,tram,mid,span};
+  const shape=ghostShape(tk, lx,ly,ways,perM,plat,side,tram,mid,span);
   tk.ghost ??= svgMark(tk, ["path"], false);
   tk.ring.style.display="none";
   tk.ghost.style.display="";
@@ -623,23 +636,27 @@ export function checkGhost(tk: Tools) {
   const spots=tk.alts.length?tk.alts:[h];
   const platform=tk.platFor(h), lay=layout(tk, w);
   const id=(s:Spot)=>s.kind==="node"?`n${s.node}`:`e${s.edge}`;
-  const scope=`${platform}:${w.version}:${tk.noSnap}`;
+  const scope=`${platform}:${w.version}:${tk.noSnap}:${tk.pickScope()}`;
   if (tk.tried.scope!==scope) tk.tried={scope,at:new Map()};
   const tried=tk.tried.at;
   // the worker's answer for tk track from a spot within KNOWN_PX of tk one: a refusal the
   // layout cannot explain stands for tk spot; a spot taken there still has the layout checked
-  const known=(s:Spot)=>{
+  const answerAt=(s:Spot)=>{
     const r=tried.get(id(s));
-    // (T-3963: a spot taken is known for the pointer's pick it was asked with, which follows the pointer across the tracks)
-    if (!r || (r.issues===null && r.pk!==tk.pickKey())) return undefined;
+    if (!r) return undefined;
     const [ax,ay]=tk.screen(r.lx,r.ly), [bx,by]=tk.screen(s.lx,s.ly);
-    return Math.hypot(ax-bx,ay-by)<=KNOWN_PX ? r.issues : undefined;
+    return Math.hypot(ax-bx,ay-by)<=KNOWN_PX ? r : undefined;
   };
+  // (T-3963, T-4849: an answer stands for the pointer's pick it was asked with, which follows the pointer across the tracks,
+  // a refusal as much as a spot taken; one asked with another pick is the guess until the worker answers, so the ghost and
+  // its tracks keep their look while the pointer moves)
+  const known=(s:Spot)=>{ const r=answerAt(s); return r && r.pk===tk.pickKey() ? r.issues : undefined; };
+  const likely=(s:Spot)=>answerAt(s)?.issues;
   const cand=(s:Spot):Candidate=>s.kind==="node"?{kind:"node",node:s.node}:{kind:"edge",edge:s.edge,frac:fractionAlong(n.edgePts.get(s.edge)??[],s.lx,s.ly)};
   const roomOf=(s:Spot)=>roomSnap(tk, s);
-  const g=likelyFirst(spots,(s)=>known(s)||layoutIssues(cand(s),platform,lay),roomOf);
-  let guess:Verdict={key,spot:g.spot??spots[0],ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace")};
-  if (spots.length>=HOLD_AT && !(g.spot?known(g.spot)===null:spots.every((s)=>known(s)))) {
+  const g=likelyFirst(spots,(s)=>likely(s)||layoutIssues(cand(s),platform,lay),roomOf);
+  let guess:Verdict={key,spot:g.spot??spots[0],ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:g.spot&&likely(g.spot)===null?answerAt(g.spot)?.pick:undefined};
+  if (spots.length>=HOLD_AT && !(g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) {
     // a bundle of tracks where the worker has not yet confirmed the guess: there it is often
     // refused for what the page cannot see, so the ghost stays as it was until the answer (if it
     // was by the pointer; else none)
@@ -654,8 +671,8 @@ export function checkGhost(tk: Tools) {
   tk.guess=guess;
   const one=tk.pickAt();
   const atOf=(s:Spot)=>s.kind==="node"?{kind:"node" as const,node:s.node,...one}:{kind:"edge" as const,edge:s.edge,...tk.pack(s.lx,s.ly),...one};
-  // a track the worker refused a few px away is not asked again, so while the pointer moves each
-  // new spot's answer gets further down the list
+  // a track the worker refused a few px away, for the same pick, is not asked again, so while the
+  // pointer moves each new spot's answer gets further down the list
   const trial=(s:Spot)=>{
     const k=known(s);
     return k ? Promise.resolve(k) : new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues,_cost,pick)=>{

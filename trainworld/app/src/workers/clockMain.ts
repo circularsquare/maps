@@ -603,6 +603,7 @@ function buildState(rowsOnly = false): ClockState {
     conflicts,
     singles,
     leads: stateRows.leads,
+    wide: stateRows.wide,
     rightHand: a.right_hand(),
     cash: a.cash(),
     builtCost,

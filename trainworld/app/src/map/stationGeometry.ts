@@ -172,6 +172,49 @@ export function platformPoints(sh: PlatformShape): ArrayLike<number> {
   return out;
 }
 
+/** T-4857: where a station's box lies across a piece of 3 tracks or more (`platformSpan`): its middle's offset from the
+ * piece's centre line and its true half width, m, left looking a to b as the tracks' offsets are */
+export interface PlatformSpan { off: number; half: number }
+
+/** How far a box reaches past the centre of its outermost track, m: a double's tracks lie 2 m either side of its
+ * middle, inside PLATFORM_HALF_M. */
+const SPAN_RIM_M = PLATFORM_HALF_M - 2;
+
+/** T-4857: the box over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m left of
+ * its centre line (network.ts `slotOffsets`); null for none. */
+export function platformSpan(bySlot: readonly number[], slots: readonly number[] | undefined): PlatformSpan | null {
+  let lo = Infinity, hi = -Infinity;
+  for (const s of slots ?? []) {
+    const o = bySlot[s];
+    if (o === undefined) continue;
+    lo = Math.min(lo, o);
+    hi = Math.max(hi, o);
+  }
+  return lo > hi ? null : { off: (lo + hi) / 2, half: Math.max(PLATFORM_HALF_M, (hi - lo) / 2 + SPAN_RIM_M) };
+}
+
+/** T-4857: platform `sh` moved `by` local units to the left of its axis (local y runs south, so left of (ux, uy) is
+ * (uy, -ux)), each centre-line point along the line's own normal there, as network.ts draws a track off its piece's line. */
+export function shiftedPlatform(sh: PlatformShape, by: number): PlatformShape {
+  if (!by) return sh;
+  const hl = Math.hypot(sh.ax, sh.ay), ux = hl > 1e-9 ? sh.ax / hl : 1, uy = hl > 1e-9 ? sh.ay / hl : 0;
+  const q = platformPoints(sh), n = PLATFORM_POINTS, pts: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    const dx = q[b * 2] - q[a * 2], dy = q[b * 2 + 1] - q[a * 2 + 1], l = Math.hypot(dx, dy);
+    const tx = l > 1e-9 ? dx / l : ux, ty = l > 1e-9 ? dy / l : uy;
+    pts.push(q[i * 2] + ty * by, q[i * 2 + 1] - tx * by);
+  }
+  return { mx: sh.mx + uy * by, my: sh.my - ux * by, ax: sh.ax, ay: sh.ay, phi: sh.phi, pts };
+}
+
+/** T-4857: a station's platform `sh` and its box's true half width, local units (`perM` a metre): over the tracks of
+ * `span` where it has one, else on the line `sh` follows. Every box drawn (network.ts, the ghost, a box drawn ahead)
+ * comes from here. */
+export function spanBox(sh: PlatformShape, perM: number, span?: PlatformSpan | null): { sh: PlatformShape; half: number } {
+  return span ? { sh: shiftedPlatform(sh, span.off * perM), half: span.half * perM } : { sh, half: PLATFORM_HALF_M * perM };
+}
+
 /** The track either way from a point on a polyline (x, y, z triples): the stretch towards its end
  * and the stretch back to its start, each starting at the nearest point (the placement ghost's
  * `ways` for a station placed part way along an edge). */

@@ -550,7 +550,10 @@ number) and shows n as its symbol.
 - **Platforms, from zoom 14** [T-204, T-254, T-239, T-553]: a band along its track as long as the
   platform, following the track's centre line sampled at 13 points (`platformShape`,
   `PLATFORM_POINTS`; straight on past an edge that stops short), flat-ended, centred on the station
-  node, or at a dead end running from the node along the track. Its width is fixed on the ground
+  node, or at a dead end running from the node along the track. A station inside a piece of 3 tracks or more, and its
+  ghost, lie over the tracks it has platforms on (would have, for the ghost): shifted off the centre line to the middle of
+  their offsets, 4 m past the outer two's centres when that is wider than the box below (`station_slots`, `platformSpan`,
+  T-4857). Its width is fixed on the ground
   like its length from zoom 15 (`BOX_WIDTH_ZOOM`): 1.125 times a plain line and its rim
   there (11.25 px, about 24 m at New York's latitude; `BOX_NARROW`, T-652), so its shape never changes with zoom and it is
   never shorter than it is wide. Further out, to zoom 14, it keeps that 11.25 px on screen (white 7.25 px

@@ -1,4 +1,5 @@
-//! T-3963: the station tool's templates (`add_station_as`), and T-4675: a station on one-way single track.
+//! T-3963: the station tool's templates (`add_station_as`), T-4675: a station on one-way single track, and T-4774: the
+//! track count.
 
 use super::*;
 use crate::track::net::PlatformAt;
@@ -102,7 +103,7 @@ fn t4691_station_on_own_way_piece_takes_the_track_under_it() {
                     assert_eq!(b.set_tracks_way(&[e], &[1], &[orig[0]]), 0, "{}", b.issues());
                 }
                 let (x, y, px, py) = beside(&b, e, left);
-                assert_eq!(b.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SINGLE, px, py), 0, "{}", b.issues());
+                assert_eq!(b.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SINGLE, 2, px, py), 0, "{}", b.issues());
                 let m = anchors(&b)[0];
                 // slot 0 is the left track
                 assert_eq!(slots(&b, m, e), vec![if left > 0.0 { 0 } else { 1 }], "rh {rh}, swapped {swapped}, pointer {left} m left");
@@ -119,16 +120,16 @@ fn t3963_templates_on_one_and_two_tracks() {
     let mut a = api();
     let e = route(&mut a, 1);
     let (x, y, px, py) = beside(&a, e, 3.0);
-    assert_ne!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_ISLAND, px, py), 0);
+    assert_ne!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_ISLAND, 2, px, py), 0);
     assert!(a.issues().contains("IslandHere"), "{}", a.issues());
-    assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SINGLE, px, py), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SINGLE, 2, px, py), 0, "{}", a.issues());
     assert_eq!(a.w.net.node_platforms(anchors(&a)[0]).count(), 1, "single platform: no passing loop");
 
     let mut a = api();
     let e = route(&mut a, 2);
     let (x, y, px, py) = beside(&a, e, 2.0);
     for (t, n) in [(TEMPLATE_SIDE, 2), (TEMPLATE_ISLAND, 2), (TEMPLATE_SINGLE, 1)] {
-        assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), t, px, py), 0, "{}", a.issues());
+        assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), t, 2, px, py), 0, "{}", a.issues());
         let m = anchors(&a)[0];
         assert_eq!(a.w.net.node_platforms(m).count(), n, "template {t}");
         if t == TEMPLATE_SINGLE {
@@ -150,12 +151,12 @@ fn t3963_four_tracks_pick_join_and_keep() {
     assert_eq!(a.w.net.edge_recs[e as usize].recs().len(), 4, "4 tracks");
     // slots sit at +6, +2, -2, -6 m from the centre line: just left of it, nearer slot 2
     let (x, y, px, py) = beside(&a, e, 0.5);
-    let pick = a.station_pick(e, x, y, 200, TEMPLATE_SIDE, px, py);
+    let pick = a.station_pick(e, x, y, 200, TEMPLATE_SIDE, 2, px, py);
     assert_eq!(pick[0], -1.0);
     assert_eq!(pick[1], 4.0);
     let state: Vec<f64> = (0..4).map(|i| pick[2 + i * 6 + 5]).collect();
     assert_eq!(state, [0.0, 1.0, 1.0, 0.0], "{pick:?}");
-    assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SIDE, px, py), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", a.issues());
     let m = anchors(&a)[0];
     assert_eq!(slots(&a, m, e), [1, 2], "side platforms: the track under the pointer and the one nearer it");
     let one = bytes(&a);
@@ -169,20 +170,135 @@ fn t3963_four_tracks_pick_join_and_keep() {
 
     // a single platform on the outer left track joins it
     let (_, _, qx, qy) = beside(&a, e, 6.0);
-    let pick = a.station_pick(e, x, y, 200, TEMPLATE_SINGLE, qx, qy);
+    let pick = a.station_pick(e, x, y, 200, TEMPLATE_SINGLE, 2, qx, qy);
     assert_eq!(pick[0], m as f64);
-    assert_eq!(a.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_SINGLE, qx, qy), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_SINGLE, 2, qx, qy), 0, "{}", a.issues());
     assert_eq!(anchors(&a), [m], "no second station");
     assert_eq!(slots(&a, m, e), [0, 1, 2]);
-    assert_ne!(a.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_SINGLE, qx, qy), 0);
+    assert_ne!(a.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_SINGLE, 2, qx, qy), 0);
     assert!(a.issues().contains("PlatformsThere"), "{}", a.issues());
     // an island between the right two adds the last
     let (_, _, rx, ry) = beside(&a, e, -4.0);
-    assert_eq!(a.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_ISLAND, rx, ry), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_ISLAND, 2, rx, ry), 0, "{}", a.issues());
     assert_eq!(slots(&a, m, e), [0, 1, 2, 3]);
     assert_eq!(a.w.net.platform_tracks(m), 4);
     assert_eq!(a.undo(), 0);
     assert_eq!(a.undo(), 0);
     assert_eq!(slots(&a, m, e), [1, 2], "undone to the pair");
     let _ = one;
+}
+
+/// The slots of the piece's tracks `station_pick` gives a new platform (state 1), from the left.
+fn picked(pick: &[f64]) -> Vec<usize> {
+    (0..pick[1] as usize).filter(|&s| pick[2 + s * 6 + 5] == 1.0).collect()
+}
+
+/// T-4774: on 6 tracks the count covers that many side by side, centred on the pointer and kept inside the piece; count 2
+/// is T-3963's Side platforms and island exactly; the window skips a track in the blueprint (b7); the station's axis two
+/// serve their ways and the rest are extras, kept through Construct; a placement over a one-track station adds the
+/// window's other tracks and makes it two-way (b6).
+#[test]
+fn t4774_track_count() {
+    use crate::track::params::TRACK_PITCH_M;
+    let mut a = api();
+    let e = route(&mut a, 2);
+    for side in [1, -1, 1, -1] {
+        assert_eq!(a.add_track(&[e], side), 0, "{}", a.issues());
+    }
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let n = a.w.net.edge_recs[e as usize].recs().len();
+    assert_eq!(n, 6);
+    // count 2 against T-3963's rule, the pointer swept across the piece (off the slot and gap boundaries)
+    for i in 0..60 {
+        let left = 15.13 - i as f64 * 0.5;
+        let f = (n as f64 - 1.0) / 2.0 - left / TRACK_PITCH_M;
+        let (x, y, px, py) = beside(&a, e, left);
+        let under = (f.round().max(0.0) as usize).min(n - 1);
+        let j = if under == 0 { 1 } else if under == n - 1 || f < under as f64 { under - 1 } else { under + 1 };
+        let g = (f.floor().max(0.0) as usize).min(n - 2);
+        for (t, want) in [(TEMPLATE_SIDE, vec![under.min(j), under.max(j)]), (TEMPLATE_ISLAND, vec![g, g + 1])] {
+            assert_eq!(picked(&a.station_pick(e, x, y, 200, t, 2, px, py)), want, "template {t}, pointer {left} m left");
+        }
+    }
+    // just right of slot 2's middle: 4 is slots 1-4, 3 is 1-3, 16 every track; a pointer off the piece keeps the window on it
+    let (x, y, px, py) = beside(&a, e, 2.0 - 0.8);
+    assert_eq!(picked(&a.station_pick(e, x, y, 200, TEMPLATE_SIDE, 4, px, py)), [1, 2, 3, 4]);
+    assert_eq!(picked(&a.station_pick(e, x, y, 200, TEMPLATE_ISLAND, 3, px, py)), [1, 2, 3]);
+    assert_eq!(picked(&a.station_pick(e, x, y, 200, TEMPLATE_SIDE, 16, px, py)), [0, 1, 2, 3, 4, 5]);
+    assert_eq!(picked(&a.station_pick(e, x, y, 200, TEMPLATE_SINGLE, 4, px, py)), [2], "Single platform takes no count");
+    let (_, _, ox, oy) = beside(&a, e, 30.0);
+    assert_eq!(picked(&a.station_pick(e, x, y, 200, TEMPLATE_SIDE, 4, ox, oy)), [0, 1, 2, 3]);
+
+    // a station on 4: the axis two serve their ways, the other two are extras, all kept through Construct
+    let mut b = api();
+    assert!(b.load(&bytes(&a)));
+    assert_eq!(b.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SIDE, 4, px, py), 0, "{}", b.issues());
+    let m = anchors(&b)[0];
+    assert_eq!(slots(&b, m, e), [1, 2, 3, 4]);
+    let d = b.w.net.station_data(m).unwrap();
+    assert_eq!((d.one, d.at.extra.len()), (0, 2));
+    let (ways, recs) = (b.w.net.slot_ways(e), b.w.net.edge_recs[e as usize].recs().to_vec());
+    let along = crate::track::net::one_for_travel(geom::pos_at(b.w.net.edge_pieces(e), b.w.net.anchor_of(m).unwrap().1).2);
+    for k in 0..2 {
+        let Some(PlatformAt::On { key, .. }) = d.at.axis[k] else { panic!("no platform {k}") };
+        let s = recs.iter().position(|r| r.key == key).unwrap();
+        assert!(ways[s] & Network::platform_way(along, k) != 0, "platform {k} on slot {s} of {ways:?}");
+    }
+    let (_, mid) = b.w.net.anchor_of(m).unwrap();
+    assert!(b.w.net.anchor_followed(e, mid, 0, &d.at, true).is_none(), "settled");
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert_eq!(slots(&b, m, e), [1, 2, 3, 4], "kept at Construct");
+
+    // a seventh track in the blueprint: with the pointer over it the window takes the built ones beside it, and a single
+    // platform the nearest built one (not the outer two, b7)
+    let mut c = api();
+    assert!(c.load(&bytes(&a)));
+    assert_eq!(c.add_track(&[e], 1), 0, "{}", c.issues());
+    let recs = c.w.net.edge_recs[e as usize].recs();
+    let planned: Vec<usize> = (0..recs.len()).filter(|&s| recs[s].planned).collect();
+    assert!(planned == [0] || planned == [6], "an outer track in the blueprint: {planned:?}");
+    // the built tracks from the one beside it inward
+    let p = planned[0];
+    let inward = |k: usize| if p == 0 { k + 1 } else { p - 1 - k };
+    let sorted = |mut v: Vec<usize>| {
+        v.sort();
+        v
+    };
+    let (x, y, px, py) = beside(&c, e, (3.0 - p as f64) * TRACK_PITCH_M);
+    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SIDE, 2, px, py)), sorted((0..2).map(inward).collect()));
+    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SIDE, 3, px, py)), sorted((0..3).map(inward).collect()));
+    assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SINGLE, 2, px, py)), [inward(0)]);
+
+    // a one-track station on a double, the piece then made 4 tracks: Side platforms over it with count 3 add the two
+    // beside it, its platform staying in its place, and the station is two-way
+    let mut s = api();
+    let e = route(&mut s, 2);
+    let (x, y, px, py) = beside(&s, e, 2.0);
+    assert_eq!(s.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SINGLE, 2, px, py), 0, "{}", s.issues());
+    let m = anchors(&s)[0];
+    let one = s.w.net.station_data(m).unwrap();
+    assert_ne!(one.one, 0, "a one-track station");
+    for side in [1, -1] {
+        assert_eq!(s.add_track(&[e], side), 0, "{}", s.issues());
+    }
+    assert_eq!(s.construct_all(), 0, "{}", s.issues());
+    let one = s.w.net.station_data(m).unwrap();
+    assert_ne!(one.one, 0, "still one-track on 4");
+    let kept = one.at.axis[one.one as usize - 1];
+    let had = slots(&s, m, e);
+    assert_eq!(had.len(), 1);
+    let (x, y, _, _) = beside(&s, e, 0.0);
+    let (_, _, px, py) = beside(&s, e, (1.5 - had[0] as f64) * TRACK_PITCH_M + 0.3);
+    let pick = s.station_pick(e, x, y, 200, TEMPLATE_SIDE, 3, px, py);
+    assert_eq!(pick[0], m as f64, "joins the station");
+    assert_eq!(pick[2 + had[0] * 6 + 5], 2.0, "the track it has");
+    assert_eq!(picked(&pick).len(), 2, "{pick:?}");
+    assert_eq!(s.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_SIDE, 3, px, py), 0, "{}", s.issues());
+    let d = s.w.net.station_data(m).unwrap();
+    assert_eq!(anchors(&s), [m], "no second station");
+    assert_eq!(d.one, 0, "two-way now");
+    assert_eq!(d.at.axis[one.one as usize - 1], kept, "its platform in its place");
+    assert_eq!(slots(&s, m, e).len(), 3);
+    assert_eq!(s.undo(), 0);
+    assert_eq!(s.w.net.station_data(m).unwrap().one, one.one, "undone");
 }

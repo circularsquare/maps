@@ -15,6 +15,7 @@ import type { Loan } from "../game/loan";
 import type { FareArea } from "../game/fareCurve";
 import type { Achieved, DayLedger, GameMode, GuideSave, HourLedger, NewGameSpec, PendingLoad, SaveSlot, SlotBackup } from "./saveFile";
 import type { NetworkBuffers } from "../map/network";
+import type { PlatformSpan } from "../map/stationGeometry";
 import type { CloudContext } from "./cloud";
 import type { DiagramGraph } from "../diagram/graph";
 import type { PackedOutlines } from "../map/coarseOutlines";
@@ -52,8 +53,9 @@ export type StationAt = (
   /** T-3332: a one-track station, its platform on the track nearer this point (sim x, y) */
   one?: { x: number; y: number };
   /** T-3963: the station tool's template (`StationTemplate`: 0 Side platforms, 1 Island, 2 Single platform) and the
-   * pointer (sim x, y) that picks its tracks (`TrackApi::add_station_as`); `one` is not read with it */
-  pick?: { template: 0 | 1 | 2; x: number; y: number };
+   * pointer (sim x, y) that picks its tracks (`TrackApi::add_station_as`); `one` is not read with it. T-4774: `count`, the
+   * tracks Side platforms and an island cover on 3 or more */
+  pick?: { template: 0 | 1 | 2; count: number; x: number; y: number };
 };
 
 /** A route turning at the clicked points `pis`; a junction it makes is flat (T-080). `through`
@@ -719,6 +721,9 @@ export interface ClockNode {
   onePlatform?: true;
   /** T-4037: a station inside a piece of track (no track end at it): the piece, which its platform is drawn along */
   anchor?: number;
+  /** T-4857: an anchor on a piece of 3 tracks or more: the slots its platforms are on, from the left looking a to b
+   * (`TrackApi.station_slots`), which its box is drawn over (map/network.ts `anchorSpan`) */
+  slots?: number[];
   /** T-3922: the upkeep a game day of its upgrades, its share of its passages and building, US$; only where some */
   upgradeUpkeep?: number;
   /** the name it shows (T-3759, `StateRows.foldNames`): its own while unbound, else its complex's */
@@ -1063,6 +1068,8 @@ export interface ClockState {
   leads?: Float32Array;
   /** T-3297: the running side, false where trains keep left (`TrackApi.right_hand`); absent: right */
   rightHand?: boolean;
+  /** T-4774: the game has a piece of 3 or more tracks, so the station bar shows its track count; absent: as last posted */
+  wide?: boolean;
   /** absent as posted when `moneyPatch` carries it: the client puts it back before anything reads the state */
   money?: MoneyState;
   /** T-3803: the money record's serial (`money` posted whole), or its changes from the last one posted */
@@ -1102,8 +1109,9 @@ export type PaidFor = { line?: number; nodes?: number[]; edges?: number[] };
 
 /** T-4145: a station's box drawn ahead of the network: the station tool's ghost (`tk.lastBox`): its node in local units,
  * the track leaving it each way (local polylines from the node), local units a metre, platform metres, which side of
- * single track (0 both), tram, a one-track station's box centred; built: drawn as built, else as blueprint */
-export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid?: boolean; built?: boolean }
+ * single track (0 both), tram, a one-track station's box centred; built: drawn as built, else as blueprint; span: over which
+ * tracks of a piece of 3 or more (T-4857) */
+export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid?: boolean; built?: boolean; span?: PlatformSpan | null }
 /** T-4145: how an edge is drawn ahead: built (blueprint no more), switched off or on, its level at each end, its track count */
 export interface EdgeLook {
   built?: boolean; off?: boolean; level?: [number, number]; tracks?: 1 | 2;

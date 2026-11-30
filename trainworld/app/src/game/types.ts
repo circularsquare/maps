@@ -195,6 +195,8 @@ export interface TrackNode {
   kind?: number;
   /** T-4037, T-4671: a station inside a piece of track (no track end at it): the piece it stands in */
   anchor?: number;
+  /** T-4857: on a piece of 3 tracks or more, the slots its platforms are on (`ClockNode.slots`) */
+  slots?: number[];
 }
 
 export interface Save {

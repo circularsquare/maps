@@ -194,7 +194,7 @@ interface LineKept {
 type LineOwn = Omit<LineRead, "i" | "id" | "ok" | "running" | "bus" | "prev" | "fresh" | "heavy" | "upkeep">;
 
 /** a node's own calls (`nodeOwnOf`); `anchor`: the piece a station stands inside (T-4037) */
-type NodeOwn = { port: boolean; brtStation: boolean; kind: number; oneHeading: number | undefined; anchor: number | undefined; line: Float32Array | undefined };
+type NodeOwn = { port: boolean; brtStation: boolean; kind: number; oneHeading: number | undefined; anchor: number | undefined; slots: number[] | undefined; line: Float32Array | undefined };
 /** what a node row is made of beyond its `nodes_info` numbers and its own calls */
 type NodeFields = { stationOff: boolean; upgrades: number; name: string; named: boolean; own: string; one: 0 | 1 | 2; onePlatform: boolean; fare: number; upgradeUpkeep: number };
 
@@ -355,6 +355,8 @@ export class StateRows {
   private edgeRows = new Map<number, ClockEdge>();
   /** T-3955: the single-lead links `edges` read last (`ClockState.leads`) */
   leads = new Float32Array(0);
+  /** T-4774: whether that read had a piece of 3 or more tracks (`ClockState.wide`) */
+  wide = false;
   private nodeRows = new Map<number, ClockNode>();
   /** T-3288: the rows shown with a complex's name, by station (`foldNames`) */
   private folded = new Map<number, { from: ClockNode; name: string; hub: string | undefined; row: ClockNode }>();
@@ -793,6 +795,8 @@ export class StateRows {
     // join the scope, as the sets' do; the model does not yet name them
     const tk = StateRows.trackSets(a);
     this.leads = tk.leads;
+    // (a piece of 3 or more has its offsets, 3 numbers a track)
+    this.wide = [...tk.offsets.values()].some((v) => v.length >= 9);
     if (patch && this.lastTracks) StateRows.tracksMoved(this.lastTracks, tk, setMoved);
     this.lastTracks = tk;
     for (const id of setMoved) {
@@ -887,19 +891,20 @@ export class StateRows {
     const oneHeading = one === 1 ? a.station_one_heading(id) : undefined;
     // a station with no track end at it stands inside a piece
     const anchor = platform > 0 && !port && !brtStation && ni[i + 4] === 0 ? a.station_anchor(id)[0] : undefined;
+    const sl = anchor !== undefined ? a.station_slots(id) : undefined, slots = sl?.length ? Array.from(sl) : undefined;
     const line = platform > 0 && !port ? (changed ? env.platformLineNow?.(a, id, ni[i + 1], ni[i + 2], platform, changed, anchor) : env.platformLine?.(a, id, ni[i + 1], ni[i + 2], platform, anchor)) : undefined;
-    return { port, brtStation, kind, oneHeading, anchor, line };
+    return { port, brtStation, kind, oneHeading, anchor, slots, line };
   }
 
   /** a node's row from its `nodes_info` numbers at `ni[i]`, before names are folded (T-4214: the one place a row is made) */
   private static nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<number>, i: number, f: { stationOff: boolean; upgrades: number; name: string; named: boolean; own: string; one: 0 | 1 | 2; onePlatform: boolean; fare: number; upgradeUpkeep: number },
     o: NodeOwn): ClockNode {
     const flying = (ni[i + 6] & 1) === 1, crosses = (ni[i + 6] & 2) === 2, unusable = ((ni[i + 6] >> 2) & 3) as 0 | 1 | 2 | 3;
-    const { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep } = f, { port, brtStation, kind, oneHeading, anchor, line } = o;
+    const { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep } = f, { port, brtStation, kind, oneHeading, anchor, slots, line } = o;
     const [lng, lat] = env.lngLat(ni[i + 1], ni[i + 2]);
     const berth = port ? a.port_berth(id) : null;
     return { id, x: ni[i + 1], y: ni[i + 2], lng, lat, level: ni[i + 3], ports: ni[i + 4], builtPorts: ni[i + 5], flying, ...(crosses ? { crosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + 7], stationBuilt: ni[i + 8] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + 9], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(kind ? { kind } : {}),
-      ...(one ? { one } : {}), ...(oneHeading !== undefined ? { oneHeading } : {}), ...(onePlatform ? { onePlatform: true as const } : {}), ...(anchor !== undefined ? { anchor } : {}), ...(upgradeUpkeep ? { upgradeUpkeep } : {}),
+      ...(one ? { one } : {}), ...(oneHeading !== undefined ? { oneHeading } : {}), ...(onePlatform ? { onePlatform: true as const } : {}), ...(anchor !== undefined ? { anchor } : {}), ...(slots ? { slots } : {}), ...(upgradeUpkeep ? { upgradeUpkeep } : {}),
       ...(berth && berth.length === 2 ? { port: env.lngLat(berth[0], berth[1]) } : {}), ...(brtStation ? { brtStation: true as const } : {}) };
   }
 
@@ -1015,7 +1020,7 @@ export class StateRows {
     return r.x === ni[i + 1] && r.y === ni[i + 2] && r.level === ni[i + 3] && r.ports === ni[i + 4] && r.builtPorts === ni[i + 5] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2)
       && (r.unusable ?? 0) === ((flags >> 2) & 3) && r.platform === ni[i + 7] && r.stationBuilt === (ni[i + 8] === 1) && r.stationOff === f.stationOff && r.upgrades === f.upgrades && r.name === f.name && !!r.named === f.named
       && (r.own ?? "") === f.own && Object.is(r.heading, ni[i + 9]) && r.line === o.line && !!r.port === o.port && !!r.brtStation === o.brtStation && (r.kind ?? 0) === o.kind && (r.one ?? 0) === f.one
-      && r.oneHeading === o.oneHeading && r.anchor === o.anchor && !!r.onePlatform === f.onePlatform && (r.fare ?? 0) === f.fare && (r.upgradeUpkeep ?? 0) === f.upgradeUpkeep;
+      && r.oneHeading === o.oneHeading && r.anchor === o.anchor && sameNumbers(r.slots ?? NO_OFFSETS, o.slots ?? NO_OFFSETS) && !!r.onePlatform === f.onePlatform && (r.fare ?? 0) === f.fare && (r.upgradeUpkeep ?? 0) === f.upgradeUpkeep;
   }
 
   /** every node visited (its bulk numbers compared), as before T-4291: a load, `?patch=walk`, repricing */

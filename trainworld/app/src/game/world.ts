@@ -28,6 +28,8 @@ export const world = signal<WorldView | null>(null);
 export const worldIsRows = { value: false };
 /** T-3297: the game's running side, false where trains, trams and buses keep left (`ClockState.rightHand`) */
 export const rightHand = signal(true);
+/** T-4774: the game has a piece of 3 or more tracks (`ClockState.wide`): the station bar shows its track count */
+export const wideTrack = signal(false);
 /** T-3297: the last side switch (ui/SideSwitch.tsx): the side it went to, and its sites as the sim gives them (`kind`
  * as `FLIP_*`, `id` the edge, line or node); null in a game not switched since it opened */
 export const flipSites = signal<{ right: boolean; sites: { kind: number; id: number }[] } | null>(null);

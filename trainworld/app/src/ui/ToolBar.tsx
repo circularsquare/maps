@@ -10,10 +10,10 @@ import { linking } from "../game/links";
 import { moneyState } from "../game/money";
 import { CLICK_MODE_COLOURS, inkOn, levelColour, legibleOn, MODE_ICON_COLOURS, TRACK_TYPE_COLOURS } from "../game/palette";
 import { buildMode } from "../game/buildMode";
-import { linesByNum, world } from "../game/world";
+import { linesByNum, wideTrack, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, quadTrack, setDoubleTrack, setQuadTrack, setSingleTrack, setTrackType, singleTrack, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, quadTrack, setDoubleTrack, setQuadTrack, setSingleTrack, setTrackType, singleTrack, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, STATION_TRACKS_MAX, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -217,16 +217,26 @@ function StationBar() {
   );
 }
 
-/** T-3963: the station bar's templates (03-tools.md "The station tool"); T-3332's one-track station is Single platform. */
+/** T-3963: the station bar's templates (03-tools.md "The station tool"); T-3332's one-track station is Single platform.
+ * T-4774: then the tracks Side platforms and an island cover, once the game has a piece of 3 or more tracks. */
 function StationTemplates() {
   const on = stationTemplate.value;
   const all: [StationTemplate, string, () => JSX.Element][] = [["side", t("toolBar.sidePlatforms"), Icon.sidePlatforms], ["island", t("toolBar.islandPlatform"), Icon.islandPlatform], ["single", t("toolBar.singlePlatform"), Icon.singlePlatform]];
+  const n = stationTracks.value;
   return (
-    <div class="group tb-count" role="group" aria-label={t("toolBar.platformTracks")}>
-      {all.map(([k, label, I]) => (
-        <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} onClick={() => (stationTemplate.value = k)}><I /></button>
-      ))}
-    </div>
+    <>
+      <div class="group tb-count" role="group" aria-label={t("toolBar.platformTracks")}>
+        {all.map(([k, label, I]) => (
+          <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} onClick={() => (stationTemplate.value = k)}><I /></button>
+        ))}
+      </div>
+      {on !== "single" && wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide label={t("toolBar.stationTracksLabel")} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
+        const to = Math.max(2, Math.min(STATION_TRACKS_MAX, n + s));
+        if (to === n) return false;
+        stationTracks.value = to;
+        return undefined;
+      }} />}
+    </>
   );
 }
 

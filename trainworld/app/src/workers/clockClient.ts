@@ -30,7 +30,7 @@ import { linesPending } from "../game/lineFigures";
 import { accountVersion, packArrivals, packRiders } from "../game/boarding";
 import { ask, designSpeed, guideFinished, levelReach, lineDraft, marketOff, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
-import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, world, worldIsRows } from "../game/world";
+import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { money } from "../game/format";
 import { ascendingBy, checkPatches, freshNow, noteSide, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
@@ -619,7 +619,7 @@ const stationOf = (n: NodeRow): StationInput => {
 };
 const nodeOf = (n: NodeRow): TrackNode => {
   let v = nodeViews.get(n);
-  if (!v) nodeViews.set(n, v = { id: n.id, x: n.x, y: n.y, lng: n.lng, lat: n.lat, level: n.level as any, ports: n.ports, builtPorts: n.builtPorts, flying: n.flying, platform: n.platform, ...(n.bus ? { bus: true as const } : {}), ...(n.port ? { port: true as const } : {}), ...(n.brtStation ? { brtStation: true as const } : {}), ...(n.kind ? { kind: n.kind } : {}), ...(n.anchor !== undefined ? { anchor: n.anchor } : {}) });
+  if (!v) nodeViews.set(n, v = { id: n.id, x: n.x, y: n.y, lng: n.lng, lat: n.lat, level: n.level as any, ports: n.ports, builtPorts: n.builtPorts, flying: n.flying, platform: n.platform, ...(n.bus ? { bus: true as const } : {}), ...(n.port ? { port: true as const } : {}), ...(n.brtStation ? { brtStation: true as const } : {}), ...(n.kind ? { kind: n.kind } : {}), ...(n.anchor !== undefined ? { anchor: n.anchor } : {}), ...(n.slots ? { slots: n.slots } : {}) });
   return v;
 };
 /** whether `lastStations` ascend by number (a laid list does when the one it was laid on did) */
@@ -1893,6 +1893,7 @@ export class ClockClient {
       this.worldBefore = world.value;
       worldIsRows.value = !!msg.state.rows;
       if (msg.state.rightHand !== undefined) rightHand.value = msg.state.rightHand;
+      if (msg.state.wide !== undefined) wideTrack.value = msg.state.wide;
       const order = this.orderOf(msg);
       if (import.meta.env.DEV) timed("dev.checkPatched", () => this.checkPatched(msg.state, order));
       // T-4150 stage 2: the world says which of its records may differ from the last, for the readers' diffs

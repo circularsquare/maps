@@ -31,7 +31,7 @@ import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { settleNewLineColour } from "../game/lineColour";
 import { metresBetween } from "../game/walks";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, TEMPLATE_CODE, tool, tramTrack } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, tramTrack } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -53,7 +53,7 @@ import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
 import { ghostChevrons, joinedGhost, strokesFromPreview, TAPER_M, type Strokes } from "./network";
-import { type PlatformShape } from "./stationGeometry";
+import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
 import { type StopMarkers, type StopTier } from "./stopMarkers";
@@ -788,10 +788,15 @@ export class Tools {
   }
 
   /** T-3963: the station bar's template and the pointer (sim x, y), which picks the tracks (T-3332: a single
-   * platform goes on the track nearer it) */
-  pickAt(): { pick?: { template: 0 | 1 | 2; x: number; y: number } } {
+   * platform goes on the track nearer it); T-4774: the bar's track count */
+  pickAt(): { pick?: { template: 0 | 1 | 2; count: number; x: number; y: number } } {
     const p = this.pointer;
-    return p ? { pick: { template: TEMPLATE_CODE[stationTemplate.peek()], ...lngLatToPack(p.lng, p.lat) } } : {};
+    return p ? { pick: { template: TEMPLATE_CODE[stationTemplate.peek()], count: stationTracks.peek(), ...lngLatToPack(p.lng, p.lat) } } : {};
+  }
+
+  /** T-4774: what of the station bar changes the worker's answer at a spot besides its length: the template and the count */
+  pickScope(): string {
+    return `${stationTemplate.peek()}:${stationTracks.peek()}`;
   }
 
   /** T-3963: the pointer to 2 m, for the station verdict's key: on 3 or more tracks it picks the tracks */
@@ -1875,7 +1880,7 @@ export class Tools {
   // ---------------------------------------------------------------- markers
 
   /** T-2763: the box of the ghost last drawn, kept for a click to stand in for the station it places */
-  lastBox: { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid: boolean } | null = null;
+  lastBox: { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid: boolean; span: PlatformSpan | null } | null = null;
   /** T-4214 stage E: the spot `lastBox` was laid at (a station clicked before its ghost's verdict is drawn from it) */
   lastBoxAt: Snap | null = null;
   /** T-2763: stations clicked and not yet in the world (the worker takes 0.3 to 3 s on a big network),
@@ -1907,7 +1912,7 @@ export class Tools {
   /** the spots the pointer's candidates (`alts`) are tried at, and the world and platform they were tried in */
   altsKey(h: Spot | null = this.hover as Spot | null) {
     const spots=this.alts.length?this.alts:h?[h]:[];
-    return spots.map((h)=>`${h.kind==="node"?`n${h.node}`:`e${h.edge}`}:${h.lx.toFixed(1)}:${h.ly.toFixed(1)}`).join("|")+`:${buildPlatform.peek()}:${buildTramPlatform.peek()}:${stationTemplate.peek()}:${this.pickKey()}:${clickWorld()?.version}:${this.noSnap}`;
+    return spots.map((h)=>`${h.kind==="node"?`n${h.node}`:`e${h.edge}`}:${h.lx.toFixed(1)}:${h.ly.toFixed(1)}`).join("|")+`:${buildPlatform.peek()}:${buildTramPlatform.peek()}:${this.pickScope()}:${this.pickKey()}:${clickWorld()?.version}:${this.noSnap}`;
   }
 
   /** the worker's answer for the pointer's candidates, else the layout's guess */
