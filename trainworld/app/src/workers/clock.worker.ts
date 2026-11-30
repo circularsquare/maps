@@ -1358,7 +1358,7 @@ async function handleMessage(msg: ToClock) {
       : q.what === "linePeriods" ? api.line_periods(q.line, q.day)
       : q.what === "linesPeriods" ? linesPeriods(api, q.lines, q.day)
       : q.what === "today" ? today()
-      : q.what === "lineHeld" ? (q.rows && api.line_period_count(q.line) > 3 ? api.line_row_held(q.line) : api.line_held(q.line))
+      : q.what === "lineHeld" ? (q.weekend ? api.line_row_limits_rest(q.line) : q.rows && api.line_period_count(q.line) > 3 ? api.line_row_held(q.line) : api.line_held(q.line))
       : q.what === "lineNudges" ? api.line_nudges(q.line, !!q.weekend)
       : q.what === "lineMoveCount" ? Float64Array.of(api.line_move_count(q.line))
       : q.what === "lineAutospace" ? Float64Array.of(api.line_autospace(q.line) ? 1 : 0)

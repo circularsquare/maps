@@ -177,7 +177,7 @@ impl Capacity {
             }
             let mut own = vec![];
             for &r in &rs {
-                self.each_limit_at(net, true, r as usize, &mut own, |l, lev, most, r| {
+                self.each_limit_at(net, &net.line_tph, true, r as usize, &mut own, |l, lev, most, r| {
                     if ix.dirty[l as usize] {
                         let b = &mut ix.most[l as usize][lev];
                         if most < b.0 {
@@ -204,7 +204,7 @@ impl Capacity {
         rs.dedup();
         let mut own = vec![];
         for &r in &rs {
-            self.each_limit_at(net, lone, r as usize, &mut own, &mut at);
+            self.each_limit_at(net, &net.line_tph, lone, r as usize, &mut own, &mut at);
         }
     }
 }

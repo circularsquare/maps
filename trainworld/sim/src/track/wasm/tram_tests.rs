@@ -337,6 +337,27 @@ fn train_over_train(vertical: bool) -> (TrackApi, u32, u32) {
     (a, ids[0], ids[1])
 }
 
+/// T-4728: the track limit on weekends counts the other lines' weekend trains: a line crossing a line that runs a fifth
+/// as many on weekends is capped higher then than on weekdays, and the same where both run alike.
+#[test]
+fn a_weekend_limit_counts_the_other_lines_weekend_trains() {
+    let (mut a, east, north) = train_over_train(true);
+    let week = a.w.svc.cap.line_limits(&a.w.net)[east as usize][0];
+    assert_eq!(a.w.weekend_limits(true)[east as usize][0], week, "no line other on weekends: the weekdays' limit");
+    assert_eq!(a.set_line_weekend_share(north, 20), 0, "{}", a.issues());
+    assert!(a.w.net.rest_solved, "the weekends settled on their own");
+    let rest = a.w.weekend_limits(true)[east as usize][0];
+    let own = a.w.svc.cap.line_limits(&a.w.net)[east as usize][0];
+    assert_eq!(own, week, "the weekdays' limit is where it was");
+    assert!(rest.0 > week.0 + 0.5, "the crossing's weekend limit {rest:?} is over its weekday limit {week:?}");
+    // what the panel reads: the weekend row's headway is shorter than the weekday row's
+    let (held, lim) = (a.line_row_held(east), a.line_row_limits_rest(east));
+    let n = held.len() / 13;
+    assert_eq!(lim.len(), held.len());
+    assert!(lim[7 * n] < held[7 * n], "weekend headway limit {} s, weekday {} s", lim[7 * n], held[7 * n]);
+    assert!(lim[..7 * n].iter().all(|&x| x == 0.0), "no held numbers");
+}
+
 /// T-3894: a line with no trains in a period holds no share of a flat crossing in it: it neither fills the crossing
 /// nor caps the line across it, as a line that is not there. The line itself is still held back by the other's trains.
 #[test]

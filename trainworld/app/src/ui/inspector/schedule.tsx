@@ -219,7 +219,7 @@ function WeekendCells({ l, st, lev, auto, limits }: { l: LineInput; st: LineStat
   const counts = rowWeekendShown(l.id)?.counts ?? week;
   const n = counts[lev];
   const trip = f.trip[lev], limit = limits[lev] ?? null;
-  // the track holds as many on a weekend as on a weekday: the weekdays' cap (T-3165)
+  // the weekends' own cap (T-3165, T-4728): `limits` here are the track's with every other line's weekend trains
   const most = trainCap(st, trip, limit?.s ?? null);
   const tph = restRowTphShown(l.id, st, lev, n);
   const loop = loopHalves(st), k = loop ? 2 : 1;
@@ -339,8 +339,8 @@ function LevelName({ v, n, r, stops, flip, pending, ends, vehicle, hours }: { v:
  * schedule window, T-3542); `weekends`: a Weekdays and a Weekends
  * section (the schedule panel's, T-3521; T-3542: the row now by the line's own hours, `period` unread); `above`: rows the schedule panel puts under the heading
  * (T-3542: the periods); `nudge`: with `weekends`, the Offset column (a rail line's, T-3742). */
-export function Schedule({ l, st, limits = NO_LIMITS, crowd = null, canAuto = true, copy, label, weekends = false, hours = false, above, nudge = false }: {
-  l: LineInput; st: LineStats; period: number; limits?: (Limit | null)[]; crowd?: Float64Array | null; canAuto?: boolean; copy?: ComponentChildren; label?: string; weekends?: boolean; hours?: boolean; above?: ComponentChildren; nudge?: boolean;
+export function Schedule({ l, st, limits = NO_LIMITS, restLimits = limits, crowd = null, canAuto = true, copy, label, weekends = false, hours = false, above, nudge = false }: {
+  l: LineInput; st: LineStats; period: number; limits?: (Limit | null)[]; restLimits?: (Limit | null)[]; crowd?: Float64Array | null; canAuto?: boolean; copy?: ComponentChildren; label?: string; weekends?: boolean; hours?: boolean; above?: ComponentChildren; nudge?: boolean;
 }) {
   const v = vehicleOf(st);
   const auto = rowHeadwayShown(l.id);
@@ -387,7 +387,7 @@ export function Schedule({ l, st, limits = NO_LIMITS, crowd = null, canAuto = tr
             </tr>
           );
         })}
-        {weekends && <DaySections l={l} st={st} now={now} limits={limits} crowd={crowd} auto={auto} flip={flip} hours={hours} nudge={nudge} />}
+        {weekends && <DaySections l={l} st={st} now={now} limits={limits} restLimits={restLimits} crowd={crowd} auto={auto} flip={flip} hours={hours} nudge={nudge} />}
       </table>
       {weekends && <DefaultHeadways id={l.id} n={f.n} auto={rowHeadwayShown(l.id)} />}
     </>
@@ -418,7 +418,7 @@ const KIND_TITLE = { rail: "schedule.defaultTitle", tram: "schedule.defaultTitle
 /** T-3521: the schedule panel's table body: a Weekdays section and a Weekends section, each a row a
  * row of the line's (T-3542). Today's kind of day bolds its row now (`now`), as the line panel does, and has `crowd`'s dots;
  * the other section's dots are a weekday's or a Saturday's (the boarding account's kinds 0 and 1). */
-function DaySections({ l, st, now, limits, crowd, auto, flip, hours, nudge }: { l: LineInput; st: LineStats; now: number; limits: (Limit | null)[]; crowd: Float64Array | null; auto: readonly number[] | null; flip: boolean; hours: boolean; nudge: boolean }) {
+function DaySections({ l, st, now, limits, restLimits, crowd, auto, flip, hours, nudge }: { l: LineInput; st: LineStats; now: number; limits: (Limit | null)[]; restLimits: (Limit | null)[]; crowd: Float64Array | null; auto: readonly number[] | null; flip: boolean; hours: boolean; nudge: boolean }) {
   const showOffsets = nudge && display.value.scheduleOffsets;
   const cols = (hours ? 4 : 3) + (showOffsets ? 1 : 0);
   const w = world.value, stops = l.stops.length;
@@ -456,7 +456,7 @@ function DaySections({ l, st, now, limits, crowd, auto, flip, hours, nudge }: { 
               <tr class={lev === now && today === row ? "now" : ""}>
                 <td><LevelName v={p} n={f.n} r={lev} stops={stops} flip={flip} ends={endNames(l)} vehicle={vehicleOf(st)} pending={dot && !p && demandPending.value} hours={hoursOf(st)} /></td>
                 {hours && <td>{row === 0 && <HoursBox l={l} st={st} n={f.n} r={lev} onShort={(need) => setShort(need ? { r: lev, need } : null)} />}</td>}
-                {row === 0 ? <LevelCells l={l} st={st} lev={lev} auto={auto} limits={limits} /> : <WeekendCells l={l} st={st} lev={lev} auto={auto !== null} limits={limits} />}
+                {row === 0 ? <LevelCells l={l} st={st} lev={lev} auto={auto} limits={limits} /> : <WeekendCells l={l} st={st} lev={lev} auto={auto !== null} limits={restLimits} />}
                 {showOffsets && <OffsetCell l={l} lev={lev} n={(row === 1 ? restNudges : nudges)?.rows[lev]} weekend={row === 1} />}
               </tr>
               {row === 0 && short?.r === lev && <tr class="sched-short"><td colSpan={cols} class="bad">{t(short.need > 2 ? "schedule.hoursShortHigh" : "schedule.hoursShort", { count: short.need })}</td></tr>}

@@ -1676,7 +1676,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   following each edit's rebuild; not saved, worked out again at the first edit after a load); the
   weekdays' figures and service are left to the bit. With no line's weekends other than 100% there
   is no weekend settle and every day runs the weekday pattern. A weekend-only edit settles only the
-  weekends (no weekday settle, no demand solve). The fleet a line needs is its most trains on
+  weekends (no weekday settle, no demand solve). The track limit a line's weekend count is capped by and the panel shows on
+  weekends (`TrackWorld::weekend_limits`, T-4728) is the shortest headway with every other line's weekend rate
+  (`line_tph_rest`), over the weekdays' service's occupancies (`Capacity::line_limits_at`); the weekdays' limit where no line
+  runs other trains on weekends. The fleet a line needs is its most trains on
   either kind of day (`cars_needed`); running cost is per kind of day (`running_cost` 3-5). Saved
   in a trailing `LWE1` block (save level 21) with the weekend rates to the bit; a save without it
   runs every line's weekends at 100%. New rail lines start at 0 / 0 / 0 and each level is

@@ -509,7 +509,38 @@ impl TrackApi {
         let most = cap.line_limits(net)[line as usize];
         let lone = net.line_trains[line as usize].map_or(true, |t| t.iter().any(|&n| n <= 1));
         let paired = if lone { cap.line_limits_lone(net, false)[line as usize] } else { most };
+        self.row_limits(&rows, &most, &paired, &mut out);
         let worst = cap.bottlenecks(net.line_count())[line as usize];
+        for (row, (_, slots)) in rows.iter().enumerate() {
+            let held = slots.iter().copied().map(|s| (s, self.waiting(line, s))).filter(|&(s, w)| worst[s].0 >= FULL_RHO && worst[s].1 != u32::MAX && w > 0.0).max_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((lev, wait)) = held {
+                let (rho, r) = worst[lev];
+                let res = &cap.res[r as usize];
+                let tph = cap.trains(net, r as usize, lev);
+                out[7 * row..7 * row + 7].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho]);
+            }
+        }
+        out
+    }
+
+    /// T-4728: `line_row_held`'s limit numbers and capped headways on weekends, with every other line's weekend rate
+    /// (`TrackWorld::weekend_limits`), in its layout with the held numbers 0. What a weekend count is capped by.
+    pub fn line_row_limits_rest(&self, line: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        if !net.line_ok(line) { return vec![] }
+        let rows = net.row_slots(line as usize);
+        let mut out = vec![0.0; 13 * rows.len()];
+        let most = self.w.weekend_limits(true)[line as usize];
+        let lone = net.line_trains[line as usize].map_or(true, |t| t.iter().any(|&n| n <= 1));
+        let paired = if lone { self.w.weekend_limits(false)[line as usize] } else { most };
+        self.row_limits(&rows, &most, &paired, &mut out);
+        out
+    }
+
+    /// The limit numbers of `line_row_held`'s layout for `rows` (`Network::row_slots`) into `out`: per row the tightest limit's
+    /// headway and place, then the shortest headway a train count is capped by. A row over several slots takes the tightest.
+    fn row_limits(&self, rows: &[(usize, Vec<usize>)], most: &[(f64, u32); SLOTS], paired: &[(f64, u32); SLOTS], out: &mut [f64]) {
+        let n = rows.len();
         // a limit's shortest headway, longest first: infinite for a full stretch
         let limit_s = |tph: f64| if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY };
         for (row, (_, slots)) in rows.iter().enumerate() {
@@ -520,15 +551,7 @@ impl TrackApi {
                 let (kind, node, x, y) = self.limit_place(r);
                 out[7 * n + 5 * row..7 * n + 5 * row + 5].copy_from_slice(&[limit_s(tph), kind, node, x, y]);
             }
-            let held = slots.iter().copied().map(|s| (s, self.waiting(line, s))).filter(|&(s, w)| worst[s].0 >= FULL_RHO && worst[s].1 != u32::MAX && w > 0.0).max_by(|a, b| a.1.total_cmp(&b.1));
-            if let Some((lev, wait)) = held {
-                let (rho, r) = worst[lev];
-                let res = &cap.res[r as usize];
-                let tph = cap.trains(net, r as usize, lev);
-                out[7 * row..7 * row + 7].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho]);
-            }
         }
-        out
     }
 
     /// T-3542: `markers` in demand period `period` (0-4): at the slot serving it.

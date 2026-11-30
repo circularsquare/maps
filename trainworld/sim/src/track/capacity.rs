@@ -216,8 +216,15 @@ impl Capacity {
     /// `line_limits`, with `lone` false counting single track's margin for a lone train too
     /// (T-3526): the limit a second train would meet, which a line's train count is capped by.
     pub fn line_limits_lone(&self, net: &Network, lone: bool) -> Vec<[(f64, u32); SLOTS]> {
+        self.line_limits_at(net, &net.line_tph, lone)
+    }
+
+    /// T-4728: `line_limits_lone` with every line's trains an hour read from `tph` instead of `net.line_tph` (the weekends'
+    /// rates, `line_tph_rest`), over this service's occupancies. A whole pass: the kept limits (`line_limits`) are the
+    /// weekdays' only.
+    pub fn line_limits_at(&self, net: &Network, tph: &[[f32; SLOTS]], lone: bool) -> Vec<[(f64, u32); SLOTS]> {
         let mut out = vec![[(f64::INFINITY, u32::MAX); SLOTS]; net.line_count()];
-        self.each_limit(net, lone, |l, lev, most, r| {
+        self.each_limit(net, tph, lone, |l, lev, most, r| {
             let b = &mut out[l as usize][lev];
             if most < b.0 {
                 *b = (most, r as u32);
@@ -228,19 +235,19 @@ impl Capacity {
 
     /// Each limiting resource `r`, for each line it can hold back and each level: `at(line, level, the most
     /// trains an hour it lets the line run with every other rate as it stands, r)`.
-    fn each_limit(&self, net: &Network, lone: bool, mut at: impl FnMut(u32, usize, f64, usize)) {
+    fn each_limit(&self, net: &Network, tph: &[[f32; SLOTS]], lone: bool, mut at: impl FnMut(u32, usize, f64, usize)) {
         let mut own: Vec<(u32, f64, bool)> = vec![];
         for r in (0..self.res.len()).filter(|&r| self.limits(r)) {
-            self.each_limit_at(net, lone, r, &mut own, &mut at);
+            self.each_limit_at(net, tph, lone, r, &mut own, &mut at);
         }
     }
 
     /// `each_limit` for the limiting resource `r`; `own` is scratch.
-    fn each_limit_at(&self, net: &Network, lone: bool, r: usize, own: &mut Vec<(u32, f64, bool)>, mut at: impl FnMut(u32, usize, f64, usize)) {
+    fn each_limit_at(&self, net: &Network, tph: &[[f32; SLOTS]], lone: bool, r: usize, own: &mut Vec<(u32, f64, bool)>, mut at: impl FnMut(u32, usize, f64, usize)) {
         let single = self.res[r].kind == ResKind::SingleTrack;
         for lev in net.slots() {
             own.clear();
-            let on = sides(self.users_of(r), self.res[r].kind, |l| net.line_tph[l as usize][lev] as f64);
+            let on = sides(self.users_of(r), self.res[r].kind, |l| tph[l as usize][lev] as f64);
             for u in self.users_of(r) {
                 let occ = if lone { occ_at(net, self.users_of(r), single, u, lev) } else { u.occ } / 3600.0;
                 // held back only by a train on the other side (T-3894)
@@ -253,9 +260,9 @@ impl Capacity {
                     None => own.push((u.line, occ, caps)),
                 }
             }
-            let load: f64 = own.iter().map(|&(l, a, _)| net.line_tph[l as usize][lev] as f64 * a).sum();
+            let load: f64 = own.iter().map(|&(l, a, _)| tph[l as usize][lev] as f64 * a).sum();
             for &(l, a, _) in own.iter().filter(|o| o.1 > 0.0 && o.2) {
-                at(l, lev, (net.line_tph[l as usize][lev] as f64 + (1.0 - load) / a).max(0.0), r);
+                at(l, lev, (tph[l as usize][lev] as f64 + (1.0 - load) / a).max(0.0), r);
             }
         }
     }

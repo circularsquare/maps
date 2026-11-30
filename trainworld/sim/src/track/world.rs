@@ -1440,7 +1440,19 @@ impl TrackWorld {
         self.weekend_counts_in(l, &mut most)
     }
 
-    /// `weekend_places` with the track's limits per line (`line_limits`) worked out once into `most`
+    /// T-4728: the track limits per line on weekends (`Capacity::line_limits`): the most trains an hour each line can run with every
+    /// other line's weekend rate as it stands (`line_tph_rest`), over the weekdays' service's occupancies. The kept weekday limits
+    /// where no line runs other trains on weekends (its rates are the weekdays').
+    pub(crate) fn weekend_limits(&self, lone: bool) -> Vec<[(f64, u32); SLOTS]> {
+        let cap = &self.svc.cap;
+        match (self.net.rest_solved && self.net.line_tph_rest.len() == self.net.line_count(), lone) {
+            (true, _) => cap.line_limits_at(&self.net, &self.net.line_tph_rest, lone),
+            (false, true) => cap.line_limits(&self.net),
+            (false, false) => cap.line_limits_lone(&self.net, false),
+        }
+    }
+
+    /// `weekend_places` with the track's weekend limits per line (`weekend_limits`) worked out once into `most`
     /// for every line after it.
     pub(crate) fn weekend_counts_in(&self, l: usize, most: &mut Option<Vec<[(f64, u32); SLOTS]>>) -> Option<[u32; 5]> {
         let t = self.net.trains_of(l)?;
@@ -1457,7 +1469,7 @@ impl TrackWorld {
             // slots the most any of them needs (T-3542)
             let ls = ls?;
             let each = if ls.paired() { 2 } else { 1 };
-            let most = most.get_or_insert_with(|| self.svc.cap.line_limits(&self.net));
+            let most = most.get_or_insert_with(|| self.weekend_limits(true));
             Some(slots.iter().map(|&lev| {
                 let rt = ls.round_trip[lev] / each as f64;
                 each * clamp_auto(auto_trains(rt, h), rt, h, most.get(l).map_or(f64::INFINITY, |m| m[lev].0))

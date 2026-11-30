@@ -530,7 +530,7 @@ fn reversing_partway_turns_like_a_line_end() {
     let most = |n: u32| {
         let r = cap.res.iter().position(|x| x.node == n && x.kind == ResKind::Terminus).unwrap();
         let mut at = f64::INFINITY;
-        cap.each_limit(&w.net, true, |ll, lev, most, rr| if ll == l && rr == r && lev == HIGH { at = most });
+        cap.each_limit(&w.net, &w.net.line_tph, true, |ll, lev, most, rr| if ll == l && rr == r && lev == HIGH { at = most });
         at
     };
     for n in [t, m, br] {
