@@ -850,20 +850,23 @@ Full design, numbers and sources: `notes/T-008.md`.
   never laid onto a blueprint track by an edit, and is charged then): side platforms and an island cover the bar's track count of tracks side by side (2 to
   16, T-4774), centred on the pointer and kept inside the piece, every track where the count is more (count 2 is the
   track under the pointer and its neighbour nearer it, the two either side of the gap under it); a single platform the
-  track under it. The two the axis names are those `anchor_laid_on` would lay inside
+  track under it. The pointer is read where it is, against the tracks as drawn there, pushed aside at stations (T-5034). The two the axis names are those `anchor_laid_on` would lay inside
   the window, the rest extras (T-4517). The platforms keep those tracks through Construct, a longer platform and saves.
-  A placement there overlapping a station adds platforms on the tracks it lacks, an empty axis place first (a
-  one-track station so becomes a two-way one), refused where it has them all (`PlatformsThere`). The ghost previews
+  A placement overlapping a station on its piece, on any track count (T-5034), adds platforms to it on the tracks it
+  lacks, at its middle, an empty axis place first (a one-track station so becomes a two-way one), refused where it has
+  them all (`PlatformsThere`). The ghost previews
   the piece's tracks along the platform, those getting one highlighted, each with a chevron its way (`station_pick`).
   **Across pieces** (T-4827, `wasm/across.rs`): the window runs over every track side by side at the click, not the piece's alone:
   the live pieces parallel there (within 0.1 in sine, level, of the same kind, long enough for the platform), chained outward
   while the gap between neighbouring tracks is at most 8.5 m (an old two-pair quad's pairs, a double drawn beside a double),
-  left to right in the clicked piece's direction, the window's start read between the tracks' own offsets. A window not wholly
+  left to right in the clicked piece's direction, the window's start read between the tracks' offsets as drawn. A window not wholly
   on the piece clicked puts one anchor on each covered piece (each with its part of the window, one platform where it is on one
   track, on the axis place of the way that track runs), all stop nodes of one station, one edit. A covered piece with a
   station there takes its platforms on the tracks it lacks and the new anchors join that station while it is a blueprint with
   no upgrades, else they are a station of their own named alike; a window whose every track has a platform is refused
-  (`PlatformsThere`). A window inside one piece is placed as above.
+  (`PlatformsThere`). A window inside one piece is placed as above; T-5034: one overlapping a station on another piece
+  of the tracks side by side, and none on its own, is placed level with that station's middle, a stop of it on the same
+  rule (`beside_level`, `joining`), so a second click on any free tracks of a bundle joins the station there.
   **Copy layout** (T-3982, `wasm/layout.rs`; the station panel's button): a station's template and track count read back, so the bar can place another like it: one platform is Single, else Island where the leftmost covered track's platform has its edge toward the tracks beside it (across pieces too, through `lanes_around`), else Side platforms (stations from before faces included), the count the tracks with a platform. A station by its node's axis reads as Single for one platform, else Side platforms on 2.
 - **Platforms take room** (T-3976, notes/T-3976.md; `Network::station_spread`, `net/spread.rs`): a platform the station tool
   places has a face, the side of its track its edge is on (`PlatformAt::On`'s `face`, kept against the fixed eastward axis

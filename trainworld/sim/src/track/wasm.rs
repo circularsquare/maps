@@ -2850,6 +2850,8 @@ mod flip_tests;
 #[cfg(test)]
 mod across_tests;
 #[cfg(test)]
+mod station_join_tests;
+#[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod conns_tests;

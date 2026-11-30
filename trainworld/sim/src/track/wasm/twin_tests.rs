@@ -194,6 +194,8 @@ fn t3356_stations_beside_are_the_complex_on_the_other_pair() {
 #[test]
 fn t4048_separated_stations_stay_apart() {
     let (mut a, _, stops) = quad_line();
+    // (T-5034: a blueprint station beside would take it as a stop of its own; a built one leaves it a station named alike)
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let mid = station(&mut a, 2000.0, QUAD_SPACING, "x");
     let pair = vec![mid.min(stops[1]), mid.max(stops[1])];
     assert!(a.w.net.complex_of(mid).contains(&stops[1]));

@@ -21,9 +21,10 @@ fn platform_room_refusals_name_what_is_reached() {
     assert_eq!(a.issue_kinds(), "StationJunction");
     let e = edge_under(&a, 1500.0, 0.0);
     assert_eq!(a.add_station(2, e, 1500.0, 0.0, 200, "First".into()), 0, "{}", a.issues());
+    // (T-5034: one overlapping a station on its track joins it, here with no track left to take)
     let e = edge_under(&a, 1650.0, 0.0);
     assert_ne!(a.add_station(2, e, 1650.0, 0.0, 200, "Second".into()), 0);
-    assert_eq!(a.issue_kinds(), "PlatformStation");
+    assert_eq!(a.issue_kinds(), "PlatformsThere");
 }
 
 /// T-2978: a point added halfway round a 320 km/h curve and nudged takes the heading that bisects

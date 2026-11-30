@@ -18,6 +18,17 @@ fn key_of(p: &PlatformAt) -> Option<u8> {
     }
 }
 
+/// T-5034: the fractional index, among tracks side by side at offsets `offs` (left first, falling), of the place `lp`:
+/// between two it reads across their own gap, past the outer ones `pitch` a track.
+pub(super) fn slot_at(offs: &[f64], lp: f64, pitch: f64) -> f64 {
+    let m = offs.len();
+    match offs.iter().position(|&o| o < lp) {
+        Some(0) => (offs[0] - lp) / pitch,
+        Some(j) => j as f64 - 1.0 + (offs[j - 1] - lp) / (offs[j - 1] - offs[j]),
+        None => m as f64 - 1.0 + (offs[m.saturating_sub(1)] - lp) / pitch,
+    }
+}
+
 /// The slots of `mask`, ascending.
 pub(super) fn slots_of(mask: u32) -> Vec<usize> {
     (0..MAX_TRACKS).filter(|&i| mask >> i & 1 != 0).collect()
@@ -50,18 +61,15 @@ impl TrackApi {
 
     /// The window of `count` lanes the pointer `pt` picks among `lanes` (T-4774's rule over the lanes: its start is the lane
     /// under the pointer less half the count, rounded down, kept inside), as its first lane's index and its size. The
-    /// pointer's place between lanes reads across their own offsets.
+    /// pointer's place between lanes reads across their offsets as drawn (T-5034: pushed aside at stations, `pushed_at`).
     pub(super) fn lane_window(&self, e: u32, s: f64, lanes: &[Lane], count: usize, pt: [f64; 2]) -> (usize, usize) {
         let net = &self.w.net;
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize]));
-        let pitch = TRACK_PITCH_M * net.k_at(y);
+        let k = net.k_at(y);
         let lp = crate::track::frame::wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos();
+        let offs: Vec<f64> = lanes.iter().map(|l| l.off + k * if l.turned { -1.0 } else { 1.0 } * self.pushed_at(l.piece, l.key, l.chain)).collect();
+        let u = slot_at(&offs, lp, TRACK_PITCH_M * k);
         let m = lanes.len();
-        let u = match lanes.iter().position(|l| l.off < lp) {
-            Some(0) => (lanes[0].off - lp) / pitch,
-            Some(j) => j as f64 - 1.0 + (lanes[j - 1].off - lp) / (lanes[j - 1].off - lanes[j].off),
-            None => m as f64 - 1.0 + (lanes[m - 1].off - lp) / pitch,
-        };
         let c = count.clamp(2, MAX_TRACKS).min(m);
         (((u + 1.0 - c as f64 / 2.0).floor().max(0.0) as usize).min(m - c), c)
     }
@@ -132,7 +140,7 @@ impl TrackApi {
         let (mut joined, mut full) = (None, None);
         for &(p, s, mask, faces) in parts {
             let pk = Pick { mask, faces, ..pick };
-            if let Some(m) = self.anchor_joined(p, s, st.platform, pk) {
+            if let Some(m) = self.anchor_joined(p, s, st.platform) {
                 joined = joined.or(Some(m));
                 let (Some(d), Some((_, mid))) = (net.station_data(m), net.anchor_of(m)) else { continue };
                 let have: Vec<u8> = d.at.all().filter_map(key_of).collect();
@@ -147,14 +155,30 @@ impl TrackApi {
         if parts.is_empty() {
             return self.refuse(Issue::PlatformsThere { node: full.unwrap_or(u32::MAX) });
         }
-        let shared = joined.and_then(|m| net.station_of(m).zip(net.station_data(m))).filter(|(_, d)| !d.built && d.upgrades == 0);
-        let st = match shared {
-            Some((id, d)) => StationData { platform: st.platform, one: 0, at: Default::default(), id: Some(id), ..d },
-            None => StationData { id: Some(net.next_station_id()), ..st.clone() },
+        let st = StationData { id: Some(net.next_station_id()), ..st.clone() };
+        let st = match joined {
+            Some(m) => self.joining(m, &st),
+            None => st,
         };
         let at: Vec<(u32, f64)> = parts.iter().map(|p| (p.0, p.1)).collect();
         let masks: Vec<(u32, u32)> = parts.iter().map(|p| (p.2, p.3)).collect();
         self.station_ops(None, &at, &masks, &st, dry, true, pick)
+    }
+
+    /// T-4827, T-5034: whether new platforms joining station `m`'s go in that station: while it is a blueprint with no
+    /// upgrades (they share its built flag and upgrades).
+    pub(super) fn joins_into(&self, m: u32) -> bool {
+        self.w.net.station_data(m).is_some_and(|d| !d.built && d.upgrades == 0)
+    }
+
+    /// T-4827, T-5034: `st` for new platforms joining station `m`'s: in that station where it can take them (`joins_into`),
+    /// else a station of their own named alike.
+    pub(super) fn joining(&self, m: u32, st: &StationData) -> StationData {
+        let net = &self.w.net;
+        match net.station_of(m).zip(net.station_data(m)).filter(|_| self.joins_into(m)) {
+            Some((id, d)) => StationData { platform: st.platform, one: st.one, at: Default::default(), id: Some(id), ..d },
+            None => StationData { name: net.station_name(m).to_string(), named: net.station_named(m), own: net.station_own(m).to_string(), ..st.clone() },
+        }
     }
 
     /// T-4827: `station_pick`'s rows where the window covers pieces beside: every track side by side, left to right, each
@@ -168,7 +192,7 @@ impl TrackApi {
         let mut added: Vec<PlatformAt> = vec![];
         for &(p, sp, mask, faces) in parts {
             let pk = Pick { mask, faces, ..pick };
-            let (mid, have) = match self.anchor_joined(p, sp, platform, pk) {
+            let (mid, have) = match self.anchor_joined(p, sp, platform) {
                 Some(m) => {
                     let Some((d, mid)) = net.station_data(m).zip(net.anchor_of(m).map(|x| x.1)) else { return vec![] };
                     if joined < 0.0 {
@@ -176,7 +200,16 @@ impl TrackApi {
                     }
                     (mid, d.at.all().filter_map(key_of).collect())
                 }
-                None => (sp, vec![]),
+                // T-5034: level with a station on the tracks beside (`station_ops` places it there)
+                None => match self.beside_level(p, sp, platform) {
+                    Some((m, level)) => {
+                        if joined < 0.0 && self.joins_into(m) {
+                            joined = m as f64;
+                        }
+                        (level, vec![])
+                    }
+                    None => (sp, vec![]),
+                },
             };
             let at = self.template_at(p, mid, 0, pk);
             added.extend(at.all().copied());

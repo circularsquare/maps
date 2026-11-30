@@ -168,8 +168,9 @@ fn t3963_four_tracks_pick_join_and_keep() {
     assert!(b.load(&bytes(&a)));
     assert_eq!(slots(&b, anchors(&b)[0], e), [1, 2], "kept through save and load");
 
-    // a single platform on the outer left track joins it
-    let (_, _, qx, qy) = beside(&a, e, 6.0);
+    // a single platform on the outer left track joins it (T-5034: the pointer on that track as drawn, 6 m further out for
+    // the station's platform beside it)
+    let (_, _, qx, qy) = beside(&a, e, 12.0);
     let pick = a.station_pick(e, x, y, 200, TEMPLATE_SINGLE, 2, qx, qy);
     assert_eq!(pick[0], m as f64);
     assert_eq!(a.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_SINGLE, 2, qx, qy), 0, "{}", a.issues());
