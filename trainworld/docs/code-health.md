@@ -6,8 +6,11 @@ change after each run: note what to do differently at the end of that run's find
 
 ## Running it
 
-- First run the metrics script (T-4653: sizes, longest functions, churn without data files, fix commits, perfOff uses)
-  and give each agent its area's table; review the areas that changed most since the last run, not all of them.
+- First run the metrics script, `venv\Scripts\python.exe trainworld/tools/code_health.py --since <days or date of the
+  last run>` (about 20 s; `--area demand` for one area's section, `--json` for the numbers): per area, the biggest and
+  most changed files, longest functions, churn without data files, fix commits and perfOff uses. Give each agent its
+  area's section; review the areas that changed most since the last run, not all of them. The area paths are the AREAS
+  table at the top of the script: change them there when a folder moves.
 - One Opus agent per area, read-only: no edits outside its findings file, no game runs, no benchmarks. Counting,
   history and fast checks are fine (`wc -l`, `git log --stat`, `rg`, lint, unit tests under 10 s).
 - The brief lists switches and paused work that are meant to stay (TASKS.md), so they aren't reported as dead.
