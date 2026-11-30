@@ -3270,4 +3270,11 @@ fn commutes_and_outings_across_a_zone_line_take_the_local_car() {
     }
     // the ends differ, so each is weighed its own way
     assert!(car(work) - car(visit) > 0.05, "{} {}", car(work), car(visit));
+    // the commute walks as a local one does (T-4721): the walk's weight against its car, the walk tier
+    // on past 800 m, and no walk past the reach
+    assert!(km > 0.8 && km < WALK_REACH_KM, "{km}");
+    let c = &a.cpairs[0];
+    let uw = p.mode_beta(c.car) * (c.car - km * p.walk_detour * 1000. / p.walk_mps / 60. * p.walk_trip_w) + p.asc_walk();
+    assert!((c.walk_e - uw.exp()).abs() < 1e-3 * uw.exp() && c.tiered, "walk weight {} against {}", c.walk_e, uw.exp());
+    assert_eq!(walk_odds(&p, WALK_REACH_KM + 0.1, c.car), (0., false));
 }

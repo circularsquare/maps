@@ -569,7 +569,20 @@ impl IntercityApi {
                     // T-918: rail against the car on the cost ratio, as the local commutes; T-2216:
                     // between two landmasses against the drive over a bridge that is not there, as
                     // the local layer between land parts
-                    let share_at = |rail_c: f32| (if cp.apart { pc.bound_share(rail_c, cp.car, 0., 1.) } else { pc.ratio_share(rail_c, cp.car) }) as f64;
+                    // T-4721: the walkers take their share of the three-way logit as the outings' do
+                    let tier_k = if cp.tiered { 1. - pc.walk_tier as f64 } else { 1. };
+                    let share_at = |rail_c: f32| {
+                        if cp.apart {
+                            return pc.bound_share(rail_c, cp.car, 0., 1.) as f64;
+                        }
+                        let ratio = pc.ratio_share(rail_c, cp.car) as f64;
+                        if cp.walk_e <= 0. {
+                            return ratio;
+                        }
+                        let util = (pc.mode_beta(cp.car) * (cp.car - rail_c) + pc.asc_rail).clamp(-80., 80.) as f64;
+                        let walk = cp.walk_e as f64;
+                        (1. - tier_k * walk / (util.exp() + 1. + walk)) * ratio
+                    };
                     let frac = share_at(rail_c);
                     c_frac[ci] = frac as f32;
                     add(&mut rail_d, (out + ret) * (share_at(rail_c + step(h, 1.)) - frac), (out + ret) * frac, zkm(h, w));

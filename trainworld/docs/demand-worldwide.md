@@ -1334,7 +1334,11 @@ notes/T-420.md has the tables.
   water, one simple price everywhere. Check: a fuel price and toll regime per country; a few routed
   drives between its biggest places against OSRM's.
 - **Commutes between zones** (T-276, docs/zones.md 4). Their car, and the outings', is the local car from each
-  end's density (T-4721), so it carries over as the local car does. One gravity over every zone pack, each
+  end's density (T-4721), so it carries over as the local car does. They walk under the local walk reach (T-4721): where the
+  zones' centres are within 10 km, walking takes its part of the logit with the local walk cost, weight and walk tier, at
+  the centre distance (a local commute walks between six home and six job cells; the walking rule is not applied to
+  them). Why that may not carry over: a straight line over water or a barrier between the zones walks more than it should,
+  as the outings' does. Check: the walking share of the commutes into a zone from across its line, against its census. One gravity over every zone pack, each
   pack's own curve and border factor inside it, region pairs across packs from the pack holding
   both, else the country's admin-1 default (US 0.23, Japan 0.5), else the pack-line default 0.5
   (`pack_line_default`; Japan's census fit was 0.4, raised by Anita in T-1163), national borders

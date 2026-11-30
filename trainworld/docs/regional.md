@@ -271,8 +271,11 @@ trips) for the trip explorer, held to the sim's by `checks/t1148-market-rule.mjs
 OurAirports' large and medium airports with scheduled service within 150 km of its centre carrying
 at least 1M passengers a year, the biggest eight; a route of 50,000 passengers a year is a direct
 flight (both from the flights project's FR24 file, read offline only). Commutes between zones
-choose rail or car as local commutes do, on the ratio curve of their costs (demand-mode.md 4.3,
-T-918; no walking between zones), the drive weighted 1.33 plus the work end's parking; their loads are the work purpose's [T-158].
+choose walking, rail or the car as local commutes do: walking takes its part of the three-way logit (the walk's
+weight against the car, the walk tier and the 10 km walk reach as locally, at the zones' centre distance; `costs::walk_odds`,
+T-4721), rail and the car split the rest on the ratio curve of their costs (demand-mode.md 4.3, T-918), the drive weighted
+1.33 plus the work end's parking; their loads are the work purpose's [T-158]. The walking rule (a station pair slower than
+walking is no option) is not applied to them, nor to the outings.
 Their drive, and the everyday outings', is the local car's (demand-mode.md 4.3 "Driving", `local_drive`) [T-4721]:
 no 15 minutes to start, each end's first 2 km on local streets and up to 8 km more on main roads at that end's
 speeds, the road 1.25 times the straight line times the zone pair's routed road km ratio (its minutes ratio stays the

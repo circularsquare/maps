@@ -115,6 +115,17 @@ pub(super) fn local_drive(p: &Params, km: f32, rk: f32, a: (f32, f32), b: (f32, 
     let f = ROAD_DETOUR * rk;
     (p.drive_min_f(km * 1000., f, a, b), km * f)
 }
+/// T-4721: a commute's walk across a zone line, as the local layer's (`Params::walk_no_rail_all`): the weight
+/// `exp(uw)` of walking the whole way against the car costing `car` perceived minutes, `km` between the zones'
+/// centres, and whether the walk is past `Params::tier_cost`. (0, false) past `WALK_REACH_KM`.
+pub(super) fn walk_odds(p: &Params, km: f32, car: f32) -> (f32, bool) {
+    let cw = p.walk_trip_cost(km);
+    if cw >= NO_WALK {
+        return (0., false);
+    }
+    let uw = p.mode_beta(car) * (car - cw) + p.asc_walk();
+    ((uw.clamp(-80., 80.) as f64).exp() as f32, p.tier_at(cw) > 0.)
+}
 /// A car carried over water by a shuttle or ferry where the landmass's fixed link takes no cars
 /// at its own price (T-712): the fare per car in dollars and the minutes beyond the straight drive.
 pub(super) struct Crossing {

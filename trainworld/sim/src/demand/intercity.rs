@@ -1150,6 +1150,11 @@ struct CPair {
     band: u8,
     /// T-2216: its zones on two lands (`Market::zone_rule`): no car, rail by `Params::bound_share`
     apart: bool,
+    /// T-4721: the walk's weight against the car, `exp(uw)` of the local layer's logit (`walk_odds`);
+    /// 0 where no walk is offered
+    walk_e: f32,
+    /// the walk is past `Params::tier_cost`: a `walk_tier` of its people never walk it
+    tiered: bool,
 }
 /// T-1175: everyday outings between two zones across a zone line: home zone, activity zone (global
 /// id), purpose (`everyday` kind), outings a day, and their share walking with no rail.
@@ -1218,6 +1223,5 @@ mod t2216;
 #[cfg(test)]
 mod t4199;
 #[cfg(test)]
-mod t4632;
-#[cfg(test)]
+mod t4632;#[cfg(test)]
 mod t4720;

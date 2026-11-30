@@ -201,7 +201,9 @@ impl IntercityApi {
             let car = pc.car_drive(drive, road) + zw.park + pc.car_own_min() + r.cross.at(FARE_MIN_PER_USD);
             let corridor = m.open_corridor(zh.place, zw.place);
             let band = pc.band_of_d2(km * km * 1e6) as u8;
-            self.cpairs.push(CPair { c: c as u32, car, corridor, ride: km >= pc.ride_min_km, band, apart: islands() && !r.car });
+            let apart = islands() && !r.car;
+            let (walk_e, tiered) = if apart { (0., false) } else { walk_odds(&pc, km, car) };
+            self.cpairs.push(CPair { c: c as u32, car, corridor, ride: km >= pc.ride_min_km, band, apart, walk_e, tiered });
         }
         self.cpairs.shrink_to_fit();
         // T-1175: the everyday pairs, as the commutes
