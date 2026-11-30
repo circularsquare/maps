@@ -18,7 +18,7 @@
 // files, the pipeline's unit tests for pipeline/; --skip-checks only for a check already failing on master), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees under one landing.lock, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later
-// tree fails. A rebase conflict in ARCHIVE.md keeps both sides (master's first) and one in notes/ is settled where one side already
+// tree fails. Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first) and one in notes/ is settled where one side already
 // holds the other; any other conflict stops: decide it in the tree, git add, continue <name>, finish again. Merge commits on the
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
 // app/src/game/*.json into the tree (the packs were built for them); a landing puts back the copies the agent did not edit.
@@ -224,8 +224,8 @@ function settle(text, rel) {
 }
 const rebasing = (dir) => ['rebase-merge', 'rebase-apply'].some((n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n))));
 const unmergedIn = (dir) => git(dir, 'status', '--porcelain').split('\n').filter((l) => UNMERGED.test(l)).map((l) => [l.slice(0, 2), l.slice(3).trim().replace(/^"|"$/g, '')]);
-function rebaseOnto(dir) {
-  try { gitLoud(dir, 'rebase', '-q', 'master'); } catch (e) { continueRebase(dir, e); }
+function rebaseOnto(dir, onto = 'master') {
+  try { gitLoud(dir, 'rebase', '-q', onto); } catch (e) { continueRebase(dir, e); }
 }
 // Settles what settle() can in a stopped rebase and goes on, round by round; fails naming what a person must decide.
 function continueRebase(dir, last = null) {
@@ -424,9 +424,9 @@ function mainWasmFresh() {
   try { walk(path.join(maps, 'trainworld', 'app', 'src', 'wasm')); } catch { return false; }
   return newest > Number(git(maps, 'log', '-1', '--format=%ct', 'master', '--', 'trainworld/sim')) * 1000;
 }
-function refreshWasm(dir, stale) {
+function refreshWasm(dir, stale, onto = 'master') {
   const simOf = (ref) => { try { return git(dir, 'rev-parse', `${ref}:trainworld/sim`); } catch { return null; } };
-  if (simOf('HEAD') !== simOf('master')) return 'the tree has sim/ work: its own WASM build is checked';
+  if (simOf('HEAD') !== simOf(onto)) return 'the tree has sim/ work: its own WASM build is checked';
   if (stale || !mainWasmFresh()) return "the main tree's WASM is older than master's sim/ (rebuilt at the end of this round): the tree keeps its own";
   const src = path.join(maps, 'trainworld', 'app', 'src', 'wasm'), dst = path.join(dir, 'trainworld', 'app', 'src', 'wasm');
   fs.rmSync(dst, { recursive: true, force: true });
@@ -436,6 +436,7 @@ function refreshWasm(dir, stale) {
 
 // Puts the tree's work on master as one commit: rebase, bindings, quick checks, squash, fast-forward. Returns the trainworld/ files
 // it changed and the checks' summary. A check that fails leaves the tree rebased, its work uncommitted again.
+const LAND_ATTEMPTS = 4;
 function landTree(dir, branch, message, { coauthors = [], skipChecks = false, wasmStale = false, skip = [] } = {}) {
   if (!message) fail('land needs a commit message');
   if (!fs.existsSync(dir)) fail(`no tree ${dir}`);
@@ -454,33 +455,48 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, wa
     gitLoud(dir, 'commit', '-q', '-m', 'agent-tree: work in progress');
     say(`${merges} merge commit(s) on the branch: squashed its net diff against master before the rebase`);
   }
-  rebaseOnto(dir);
-  const wasmNote = refreshWasm(dir, wasmStale);
-  say(`wasm before the checks: ${wasmNote}`);
-  let checks = 'quick checks skipped (--skip-checks)';
-  if (!skipChecks) {
-    try { checks = quickChecks(dir); } catch (e) {
-      gitLoud(dir, 'reset', '-q', 'master');
-      fail(`${e.message}\nThe tree is rebased onto master now, its work uncommitted again (wasm: ${wasmNote}).`);
+  // T-4880: the commit is built on the master it was rebased onto and checked against (base), never on whatever master is by
+  // then. A commit landing on master in between (the orchestrator's, while the checks ran: 2026-11-30, 214f80b0b) would otherwise
+  // sit under a commit holding the older copies of the files it changed, and the fast-forward would pass. Now the fast-forward
+  // refuses, and the landing rebases onto the new master and goes again.
+  let checks;
+  for (let attempt = 1; ; attempt++) {
+    const base = git(maps, 'rev-parse', 'master');
+    rebaseOnto(dir, base);
+    const wasmNote = refreshWasm(dir, wasmStale, base);
+    say(`wasm before the checks: ${wasmNote}`);
+    checks = 'quick checks skipped (--skip-checks)';
+    if (!skipChecks) {
+      try { checks = quickChecks(dir, base); } catch (e) {
+        gitLoud(dir, 'reset', '-q', base);
+        fail(`${e.message}\nThe tree is rebased onto master now, its work uncommitted again (wasm: ${wasmNote}).`);
+      }
     }
-  }
-  say(checks);
-  gitLoud(dir, 'reset', '-q', '--soft', 'master');
-  // one trailer paragraph, so GitHub credits a contributor (--coauthor) beside the agent
-  const trailers = [...coauthors.map((c) => `Co-Authored-By: ${c}`), 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'];
-  gitLoud(dir, 'commit', '-q', '-m', message, '-m', trailers.join('\n'));
-  try { gitLoud(maps, 'merge', '-q', '--ff-only', branch); } catch (e) {
-    const name = path.basename(dir);
-    const touched = new Set(git(maps, 'diff', '--name-only', `master..${branch}`).split('\n').filter(Boolean));
-    // not git(): its trim would eat the first line's leading space
-    const dirty = execFileSync('git', ['-C', maps, 'status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, ''));
-    const blockers = dirty.filter((f) => touched.has(f));
-    if (blockers.length) {
-      fail(`master did not fast-forward to ${branch}: the main tree has uncommitted edits in ${blockers.join(', ')}, which the landing commit also changes. The commit waits on the branch; nothing of the main tree was touched.\n` +
-        `Commit them first (they are the orchestrator's): git -C ${maps} commit -m "<one sentence>" -- ${blockers.join(' ')}\n` +
-        `then land again: node trainworld/checks/agent-tree.mjs ${LOG ? 'finish' : 'land'} ${name} <the same arguments as before>`);
+    say(checks);
+    gitLoud(dir, 'reset', '-q', '--soft', base);
+    // one trailer paragraph, so GitHub credits a contributor (--coauthor) beside the agent
+    const trailers = [...coauthors.map((c) => `Co-Authored-By: ${c}`), 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'];
+    gitLoud(dir, 'commit', '-q', '-m', message, '-m', trailers.join('\n'));
+    try { gitLoud(maps, 'merge', '-q', '--ff-only', branch); } catch (e) {
+      const now = git(maps, 'rev-parse', 'master');
+      if (now !== base && attempt < LAND_ATTEMPTS) {
+        say(`master moved from ${base.slice(0, 9)} to ${now.slice(0, 9)} while the checks ran (${git(maps, 'log', '-1', '--format=%h %s', now).slice(0, 100)}): rebasing onto it and going again (attempt ${attempt + 1} of ${LAND_ATTEMPTS})`);
+        continue;
+      }
+      const name = path.basename(dir);
+      if (now !== base) fail(`master kept moving for ${LAND_ATTEMPTS} attempts (now ${now.slice(0, 9)}): the commit waits on the branch, nothing of master was changed; land again`);
+      const touched = new Set(git(maps, 'diff', '--name-only', `master..${branch}`).split('\n').filter(Boolean));
+      // not git(): its trim would eat the first line's leading space
+      const dirty = execFileSync('git', ['-C', maps, 'status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, ''));
+      const blockers = dirty.filter((f) => touched.has(f));
+      if (blockers.length) {
+        fail(`master did not fast-forward to ${branch}: the main tree has uncommitted edits in ${blockers.join(', ')}, which the landing commit also changes. The commit waits on the branch; nothing of the main tree was touched.\n` +
+          `Commit them first (they are the orchestrator's): git -C ${maps} commit -m "<one sentence>" -- ${blockers.join(' ')}\n` +
+          `then land again: node trainworld/checks/agent-tree.mjs ${LOG ? 'finish' : 'land'} ${name} <the same arguments as before>`);
+      }
+      fail(`master did not fast-forward to ${branch} (git refused for another reason; see the log): the commit waits on the branch; land again`);
     }
-    fail(`master did not fast-forward to ${branch} (master moved while landing, or git refused for another reason; see the log): the commit waits on the branch; land again`);
+    break;
   }
   say(`master is now ${git(maps, 'log', '-1', '--format=%h %s')}`);
   return { tw, checks };

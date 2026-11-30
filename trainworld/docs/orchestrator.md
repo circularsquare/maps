@@ -231,7 +231,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
 
 ## Traps
 
-- Never commit on master while `data/work/landing.lock` exists: a landing then commits its tree's copies over your commit's files (11-30: 214f80b0b undid a bookkeeping commit; T-4880). Check the lock right before each commit.
+- A commit on master while a landing runs is safe (T-4880): the landing builds its commit on the master it checked, so the fast-forward refuses, and it rebases onto your commit and goes again (up to 4 times). Before that fix, 214f80b0b undid a bookkeeping commit (11-30).
 
 - `git stash` is one stack for all worktrees: agents use `git stash push -m <name>` and pop their own entry by index,
   never a bare pop.
