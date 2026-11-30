@@ -81,26 +81,46 @@ impl TrackApi {
     /// Remove an edge, and nodes left with no track and no station. Lines using it reroute or
     /// break. Constructed: no refund, and undoable, the undo free (T-1649).
     pub fn delete_edge(&mut self, id: u32) -> u32 {
+        match self.edge_plan(id) {
+            Err(i) => self.refuse(i),
+            Ok(EdgePlan::Parts) => self.delete_pieces(&[id], &[]),
+            // where the trimmed removal is refused, the whole edge goes as before
+            Ok(EdgePlan::Trim(ops, nodes, edges)) => {
+                let r = self.run_answered(Op::Batch(ops));
+                if r == 0 {
+                    return 0;
+                }
+                self.release(&nodes, &edges);
+                let (ops, plain, nn, ne) = self.whole_edge_ops(id);
+                self.run_whole(ops, plain, &nn, &ne)
+            }
+            Ok(EdgePlan::Whole(ops, plain, nn, ne)) => self.run_whole(ops, plain, &nn, &ne),
+        }
+    }
+
+    /// T-4870: what `delete_edge` runs first, which `removal_spans` shows: refused; a piece holding anchors goes as
+    /// `delete_parts` cuts it past their platforms (T-4037); a station the removal would leave at a bare end keeps its
+    /// place, the piece trimmed past its platform (T-1161), with the ids the trim claims; else the whole piece.
+    fn edge_plan(&mut self, id: u32) -> Result<EdgePlan, Issue> {
         if !self.w.net.edge_ok(id) {
-            return self.refuse(Issue::NoSuchEdge { edge: id });
+            return Err(Issue::NoSuchEdge { edge: id });
         }
         if self.holds_station(id) {
-            return self.refuse(Issue::StationTrack { edge: id });
+            return Err(Issue::StationTrack { edge: id });
         }
-        // T-4037: a piece holding anchors is cut past their platforms first
         if !self.w.net.anchors_by_record(id).is_empty() {
-            return self.delete_pieces(&[id], &[]);
+            return Ok(EdgePlan::Parts);
         }
-        // a station the removal would leave at a bare end keeps its place (T-1161); where the
-        // trimmed removal is refused, the whole edge goes as before
         if let Some((ops, nodes, edges)) = self.station_trim_ops(id) {
-            let r = self.run_answered(Op::Batch(ops));
-            if r == 0 {
-                return 0;
-            }
-            nodes.into_iter().for_each(|n| self.w.net.release_node(n));
-            edges.into_iter().for_each(|e| self.w.net.release_edge(e));
+            return Ok(EdgePlan::Trim(ops, nodes, edges));
         }
+        let (ops, plain, nn, ne) = self.whole_edge_ops(id);
+        Ok(EdgePlan::Whole(ops, plain, nn, ne))
+    }
+
+    /// `delete_edge` taking the whole piece: the ops, the same without the track kept under stations (T-1699), and
+    /// the node and edge ids that track claims.
+    fn whole_edge_ops(&mut self, id: u32) -> (Vec<Op>, Vec<Op>, Vec<u32>, Vec<u32>) {
         let net = &self.w.net;
         let mut ops = vec![Op::DeleteEdge { id }];
         let (a, b) = (net.edge_a[id as usize], net.edge_b[id as usize]);
@@ -112,18 +132,53 @@ impl TrackApi {
         let gone = [id];
         ops.extend(self.unlink_ops(&gone));
         let (keep, nn, ne) = self.keep_under_stations(&gone, &[]);
-        let kept = !keep.is_empty();
         let plain = ops.clone();
         ops.extend(keep);
+        (ops, plain, nn, ne)
+    }
+
+    /// A whole piece's removal (`whole_edge_ops`) run; T-1895: never refused for the track kept under a station, it
+    /// goes without.
+    fn run_whole(&mut self, ops: Vec<Op>, plain: Vec<Op>, nn: &[u32], ne: &[u32]) -> u32 {
+        let kept = ops.len() > plain.len();
         let r = self.run_answered(Op::Batch(ops));
         if r != 0 {
-            self.release(&nn, &ne);
-            // T-1895: never refused for the track kept under a station; it goes without
+            self.release(nn, ne);
             if kept {
                 return self.run_answered(Op::Batch(plain));
             }
         }
         r
+    }
+
+    /// T-4870: the track the delete tool's click would remove, for its ghost: the plan `delete_edge` (`one`, one
+    /// piece) or `delete_parts` runs first, as flat (piece, from, to) triples, the stretches that go in metres along
+    /// each piece named from its a end; empty when refused (`issue_kinds` says why). What a station keeps is left
+    /// out: the track past its platform a trim leaves (T-1161, T-4037) and the piece laid back under it (T-1699). Only
+    /// where that plan is itself refused does the removal fall back to taking the pieces whole (T-1895), which the
+    /// ghost does not show.
+    pub fn removal_spans(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], one: bool) -> Vec<f64> {
+        self.issues.clear();
+        self.under_kept.clear();
+        let plan = match (one, edges) {
+            (true, &[id]) => match self.edge_plan(id) {
+                Ok(EdgePlan::Parts) => self.parts_plan(&[id], &[], &[]),
+                Ok(EdgePlan::Trim(ops, nn, ne)) => Ok((ops, nn, ne)),
+                Ok(EdgePlan::Whole(ops, _, nn, ne)) => Ok((ops, nn, ne)),
+                Err(i) => Err(i),
+            },
+            _ => self.parts_plan(edges, parts, stations),
+        };
+        let (ops, nn, ne) = match plan {
+            Ok(p) => p,
+            Err(i) => {
+                self.refuse(i);
+                return vec![];
+            }
+        };
+        let out = gone_spans(&self.w.net, &ops, edges, &self.under_kept);
+        self.release(&nn, &ne);
+        out
     }
 
     /// T-3974: removing `gone` (a drawn crossover, `crossover_ops`) leaves a node where one of them was linked
@@ -186,6 +241,7 @@ impl TrackApi {
     /// `removed`: stations going too (sorted).
     fn keep_under_stations(&mut self, gone: &[u32], removed: &[u32]) -> (Vec<Op>, Vec<u32>, Vec<u32>) {
         let (mut ops, mut nn, mut ne) = (vec![], vec![], vec![]);
+        self.under_kept.clear();
         let mut nodes: Vec<u32> = gone.iter().flat_map(|&e| [self.w.net.edge_a[e as usize], self.w.net.edge_b[e as usize]]).collect();
         nodes.sort_unstable();
         nodes.dedup();
@@ -213,6 +269,7 @@ impl TrackApi {
                     net.edge_len[ei]
                 };
                 let len = (reach + STATION_TRIM_MARGIN_M).min(room).max(reach + 1.0);
+                self.under_kept.push((e, net.edge_a[ei] == n, len));
                 let d = EdgeData { a: n, b: 0, tracks: net.edge_recs[ei].cleared_at(0).cleared_at(1), pis: vec![], built: net.edge_built[ei], off: net.edge_off[ei], thru: vec![], kind: net.edge_kind[ei], sep: net.edge_sep[ei], day: net.edge_day[ei], limit: net.edge_limit[ei], ramp: net.edge_ramp[ei], bundle: net.edge_bundle[ei] };
                 let k = len * kk(net.frame().scaled(), y);
                 let (m, id) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
@@ -490,13 +547,10 @@ impl TrackApi {
     /// of parts is never done as whole pieces: where the trimmed removal cannot be made it is refused.
     pub fn delete_parts(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> u32 {
         let partial = (0..edges.len()).any(|k| self.is_partial(edges, parts, k));
-        if stations.is_empty() && !edges.is_empty() && edges.iter().enumerate().all(|(k, &e)| self.w.net.edge_ok(e) && !self.is_partial(edges, parts, k) && self.holds_station(e)) {
-            return self.refuse(Issue::StationTrack { edge: edges[0] });
+        if let Some(i) = self.parts_refusal(edges, parts, stations) {
+            return self.refuse(i);
         }
-        // T-1895: a removal is never refused for what the track it keeps or joins would be (a
-        // curve, a crossing): refused that way, it goes without them; T-4037: last, without the cuts past anchors
-        let passes: &[(bool, bool)] = if partial { &[(true, false), (true, true)] } else { &[(true, false), (true, true), (false, true)] };
-        for &(trim, plain) in passes {
+        for &(trim, plain) in removal_passes(partial) {
             let Some((ops, (nn, ne), st)) = self.removal_ops(edges, parts, stations, plain, trim) else {
                 return self.refuse(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(u32::MAX) });
             };
@@ -514,6 +568,23 @@ impl TrackApi {
             }
         }
         unreachable!()
+    }
+
+    /// `delete_parts` refused: every piece named is whole and only track a station needs (T-2797).
+    fn parts_refusal(&self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Option<Issue> {
+        let needed = stations.is_empty() && !edges.is_empty() && edges.iter().enumerate().all(|(k, &e)| self.w.net.edge_ok(e) && !self.is_partial(edges, parts, k) && self.holds_station(e));
+        needed.then(|| Issue::StationTrack { edge: edges[0] })
+    }
+
+    /// T-4870: what `delete_parts` runs first (its first pass), with the node and edge ids it claims, or its refusal.
+    fn parts_plan(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Result<(Vec<Op>, Vec<u32>, Vec<u32>), Issue> {
+        if let Some(i) = self.parts_refusal(edges, parts, stations) {
+            return Err(i);
+        }
+        let partial = (0..edges.len()).any(|k| self.is_partial(edges, parts, k));
+        let (trim, plain) = removal_passes(partial)[0];
+        let none = Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(u32::MAX) };
+        self.removal_ops(edges, parts, stations, plain, trim).map(|(ops, (nn, ne), _)| (ops, nn, ne)).ok_or(none)
     }
 
     /// T-4627: whether `edges[k]` is picked as some of its parts rather than whole (`parts_picked`).
@@ -888,4 +959,55 @@ impl TrackApi {
             (None, None) => unreachable!(),
         })
     }
+}
+
+/// T-4870: `delete_edge`'s first plan (`TrackApi::edge_plan`): the piece handed to `delete_parts`, trimmed past a
+/// station (the ops and the node and edge ids they claim), or taken whole (the ops, the same without the track kept
+/// under stations, and the ids that track claims).
+enum EdgePlan {
+    Parts,
+    Trim(Vec<Op>, Vec<u32>, Vec<u32>),
+    Whole(Vec<Op>, Vec<Op>, Vec<u32>, Vec<u32>),
+}
+
+/// T-1895: a removal is never refused for what the track it keeps or joins would be (a curve, a crossing): refused that
+/// way, it goes without them; T-4037: last, without the cuts past anchors. `delete_parts`' passes, (trim, plain), in
+/// order; a pick of parts never goes whole.
+fn removal_passes(partial: bool) -> &'static [(bool, bool)] {
+    if partial { &[(true, false), (true, true)] } else { &[(true, false), (true, true), (false, true)] }
+}
+
+/// T-4870: the stretches of the pieces `named` that `ops` delete, flat (piece, from, to), metres along the piece as
+/// it is now: a split's two halves are followed back to the piece they were cut from, and the end a station keeps laid
+/// back under it (`kept`: the deleted piece, whether at its a end, how long) stays out.
+fn gone_spans(net: &Network, ops: &[Op], named: &[u32], kept: &[(u32, bool, f64)]) -> Vec<f64> {
+    fn walk(ops: &[Op], at: &mut HashMap<u32, (u32, f64, f64)>, gone: &mut Vec<u32>) {
+        for op in ops {
+            match op {
+                Op::Batch(v) => walk(v, at, gone),
+                Op::Split { edge, s, new_edge, .. } => {
+                    if let Some(&(e, a, b)) = at.get(edge) {
+                        at.insert(*edge, (e, a, a + s));
+                        at.insert(*new_edge, (e, a + s, b));
+                    }
+                }
+                Op::DeleteEdge { id } => gone.push(*id),
+                _ => {}
+            }
+        }
+    }
+    let mut at: HashMap<u32, (u32, f64, f64)> = named.iter().filter(|&&e| net.edge_ok(e)).map(|&e| (e, (e, 0.0, net.edge_len[e as usize]))).collect();
+    let mut gone = vec![];
+    walk(ops, &mut at, &mut gone);
+    let mut out = vec![];
+    for id in gone {
+        let Some(&(e, mut a, mut b)) = at.get(&id) else { continue };
+        for &(_, at_a, len) in kept.iter().filter(|k| k.0 == id) {
+            if at_a { a += len } else { b -= len }
+        }
+        if b > a {
+            out.extend([e as f64, a, b]);
+        }
+    }
+    out
 }

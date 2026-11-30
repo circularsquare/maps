@@ -6,7 +6,7 @@ import { Icon } from "../ui/widgets";
 import { distance } from "../game/format";
 import { metresBetween } from "../game/walks";
 import { buildLevel, besideOn, buswayTrack, stationKind, tool, tramTrack } from "../game/ui";
-import { describeRemovable } from "../game/remove";
+import { deleteTag } from "./toolDelete";
 import { realStationUnder } from "./realStations";
 import { world } from "../game/world";
 import { type PreviewAnswer } from "../workers/clockClient";
@@ -141,13 +141,13 @@ export function placeMarks(tk: Tools) {
   }
   // the delete tool: a ring on the station or flyover, and what a click removes by the cursor
   if (t === "delete") {
-    const d = tk.delHover, what = d && describeRemovable(d);
+    const d = tk.delHover, tag = deleteTag(tk);
     if (d && d.kind !== "track" && d.kind !== "bus" && d.kind !== "building") {
       tk.ring.className = "snap-ring";
       tk.ring.style.display = "";
       put(tk.ring, d.lx, d.ly);
     } else tk.ring.style.display = "none";
-    if (what) showTag(tk, tr("tools.removeWhat", { what: what.what }), false, ...tk.delAt);
+    if (tag) showTag(tk, tag.text, tag.bad, ...tk.delAt);
     else tk.tag.style.display = "none";
     return;
   }

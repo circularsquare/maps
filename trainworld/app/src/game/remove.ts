@@ -68,14 +68,15 @@ export function removeQuestion(what: string, built: boolean, big: boolean): { te
 }
 
 /** What would go, in words ("1.2 km of track", "W 42nd St station", "the flyover"), and whether
- * it is constructed; null if it is not there any more. */
-export function describeRemovable(r: Removable): { what: string; built: boolean } | null {
+ * it is constructed; null if it is not there any more. `goneM`: the track's length that goes, as the track model plans
+ * the removal (T-4870), else the piece less `stationTrim`. */
+export function describeRemovable(r: Removable, goneM?: number): { what: string; built: boolean } | null {
   const w = clickWorld();
   if (!w) return null;
   if (r.kind === "track") {
     const e = edgeOf(w, r.edge);
     const [ka, kb] = stationTrim(r.edge);
-    return e ? { what: t("remove.track", { length: distance(e.lengthM - ka - kb), built: e.built }), built: e.built } : null;
+    return e ? { what: t("remove.track", { length: distance(goneM ?? e.lengthM - ka - kb), built: e.built }), built: e.built } : null;
   }
   if (r.kind === "bus") {
     const l = linesByNum(w).get(r.line), b = l ? w.lineStats[l.id]?.bus : undefined;
@@ -141,10 +142,11 @@ export function setTrackHider(h: typeof hider) {
 }
 
 /** Remove it: at once if blueprint and no line changes, else after a modal confirmation (`now`, a
- * Shift+click, skips the question: T-4068). Track and stations go from the screen at the click (or the confirmation)
+ * Shift+click, skips the question: T-4068). `goneM`: the track's length that goes as the delete tool's hover showed it
+ * (T-4870), for the question and the notice. Track and stations go from the screen at the click (or the confirmation)
  * and from the model when the worker answers (T-2763, T-4146: 0.7-1.5 s on a big save); a refusal brings them back. */
-export async function removeThing(r: Removable, now = false) {
-  const d = describeRemovable(r);
+export async function removeThing(r: Removable, now = false, goneM?: number) {
+  const d = describeRemovable(r, goneM);
   if (!d) return;
   const go = async () => {
     ask.value = null;
@@ -164,10 +166,11 @@ export async function removeThing(r: Removable, now = false) {
   const e = r.kind === "track" ? clickWorld()?.edges.find((x) => x.id === r.edge) : undefined;
   const [ka, kb] = r.kind === "track" ? stationTrim(r.edge) : [0, 0];
   if (now) return go();
-  const big = !!e && isBigDelete(e.lengthM - ka - kb);
+  const goes = goneM ?? (e ? e.lengthM - ka - kb : 0);
+  const big = !!e && isBigDelete(goes);
   // nothing a line or a station hangs on: no side effects to ask the worker about
   if (r.kind === "track" && e && !d.built && !big && !ka && !kb && hider && !hider.onLine(r.edge)) return go();
   const lines = r.kind === "flyover" || r.kind === "bus" || r.kind === "building" ? [] : await lineEffects(r.kind === "track" ? [r.edge] : [], r.kind === "station" ? [r.node] : []);
   if (!d.built && !lines.length && !big) return go();
-  ask.value = { ...removeQuestion(big ? t("remove.track", { length: bigDistance(e!.lengthM - ka - kb), built: d.built }) : d.what, d.built, big), run: () => void go(), lines };
+  ask.value = { ...removeQuestion(big ? t("remove.track", { length: bigDistance(goes), built: d.built }) : d.what, d.built, big), run: () => void go(), lines };
 }

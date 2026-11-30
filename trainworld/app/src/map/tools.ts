@@ -777,6 +777,23 @@ export class Tools {
     return hit;
   }
 
+  /** T-4870: the track a segment's end at `s` (the pointer at px, py) is drawn beside, for the ghost and the click alike:
+   * open ground beside track with the snap on; at a run's start not where a real line's `ring` or a street takes the
+   * start (T-727d, T-2927), after it not on a snapped route nor straight on with Ctrl (T-3260) */
+  besideFor(s: Snap, px: number, py: number, ring: [number, number] | null): { edge: number; lx: number; ly: number } | null {
+    if (s.kind !== "free" || (this.start ? this.snapped || this.straightOn() : !!ring || this.street.isOn)) return null;
+    return this.besideAt(px, py);
+  }
+
+  /** T-707, T-4870: the pointer at (px, py), snapped to `s`, is on the run's start: a click there ends the run (a segment
+   * never ends where it starts), so no ghost is drawn to it */
+  onStart(px: number, py: number, s: Snap): boolean {
+    const from = this.start;
+    if (!from) return false;
+    const [sx, sy] = this.screen(...toLocal(from.lng, from.lat)), se = this.endOf(s);
+    return Math.hypot(sx - px, sy - py) < 6 || (se.kind === "node" && se.node === endNode(from.end));
+  }
+
   /** what the station tool would try at the pointer, in order (T-671) */
   alts: Spot[] = [];
   stationTrack: { at: [number, number]; version: number; edges: Set<number> } | null = null;
@@ -879,9 +896,9 @@ export class Tools {
     this.hover = t === "line" ? null : this.snap(e.point.x, e.point.y, e.lngLat);
     if (t === "track" && this.hover) this.hover = this.straight(this.hover);
     if (t === "track") this.streetMove(e.point.x, e.point.y);
-    // T-1721: from any start, and before the first click for the ring
-    this.hoverBeside = t === "track" && this.hover?.kind === "free" && !this.snapped && !this.straightOn() ? this.besideAt(e.point.x, e.point.y) : null;
     if (t === "track") this.real.move(e.point.x, e.point.y);
+    // T-1721: from any start, and before the first click for the ring
+    this.hoverBeside = t === "track" && this.hover ? this.besideFor(this.hover, e.point.x, e.point.y, this.real.ringAt) : null;
     if (t === "track" && this.held.length) this.releaseNear(e.point.x, e.point.y);
     if (t === "track" && this.clicked) this.drawOnward();
     else if (t === "track" && this.start) {
@@ -1071,7 +1088,7 @@ export class Tools {
         s = { kind: "free", lx, ly };
       }
       // T-1685: open ground beside track starts on the line beside it
-      const by = !ring && s.kind === "free" && !this.street.isOn ? this.besideAt(e.point.x, e.point.y) : null;
+      const by = this.besideFor(s, e.point.x, e.point.y, ring);
       if (by) s = { kind: "free", lx: by.lx, ly: by.ly };
       this.start = placedAt(this.endOf(s), s.lx, s.ly, ring);
       this.run++;
@@ -1094,8 +1111,7 @@ export class Tools {
     if (!from || this.placing) return;
     // T-707: a click on the start ends the run, as a double click does, or drops a start with no
     // segment yet; a segment can never end where it starts, so a loop's end is never this point
-    const [sx, sy] = this.screen(...toLocal(from.lng, from.lat)), se = this.endOf(s);
-    if (Math.hypot(sx - e.point.x, sy - e.point.y) < 6 || (se.kind === "node" && se.node === endNode(from.end))) {
+    if (this.onStart(e.point.x, e.point.y, s)) {
       this.reset();
       return;
     }
@@ -1139,7 +1155,7 @@ export class Tools {
         say(tooFarText(), true);
         return;
       }
-      by = !rc && !sc && s.kind === "free" ? this.besideAt(e.point.x, e.point.y) : null;
+      by = !rc && !sc ? this.besideFor(s, e.point.x, e.point.y, null) : null;
       const req = rc ? this.realReq(rc.route, s) : sc ? this.streetReq(sc.route, s) : this.routeReq(this.endOf(s), by, s);
       // T-830: the quote of this very request; an answer for an earlier pointer position (a slow
       // preview landing late) would give another segment's length and cost
@@ -1369,13 +1385,10 @@ export class Tools {
     if (this.earlyNode >= 0 && nodes?.has(this.earlyNode)) this.earlyNode = -1;
     // undone meanwhile; a segment's end answered ahead of its state (T-1407) is not in yet, nor one not yet answered (stage D)
     if (sn !== undefined && sn !== this.earlyNode && !nodes?.has(sn)) return this.reset(), false;
-    const h = this.hover;
+    const h = this.hover, p = this.pointer;
     if (!h) return false;
-    // Nothing to show while the pointer is on the start.
-    const [ax, ay] = this.screen(...toLocal(this.start.lng, this.start.lat)), [bx, by] = this.screen(h.lx, h.ly);
-    if (Math.hypot(ax - bx, ay - by) < 3) return false;
-    // too far for one piece: not asked for, the tag says why (T-1020)
-    if (this.tooFar(h)) {
+    // too far for one piece: not asked for, the tag says why (T-1020); T-4870: none on the start, where a click ends the run
+    if (this.tooFar(h) || (p && this.onStart(p.px, p.py, h))) {
       this.wantKey = "";
       this.lastPreview = null;
       this.previewKey = "";

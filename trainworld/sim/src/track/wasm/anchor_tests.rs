@@ -487,3 +487,37 @@ fn t4517_a_platform_place_that_does_not_resolve_is_unread() {
     assert_eq!(unread, 1);
     assert_eq!(net.station_data(m).unwrap().at.extra.len(), 1);
 }
+
+/// T-4870: the delete tool's ghost (`removal_spans`) is what its click removes. On the anchor's piece (whole, or picked
+/// among several) the track left is the piece less the spans: the anchor's platform and the end stations' pieces laid
+/// back are kept; the stub left is refused and shows nothing. Beside a through station split into the track (kind 4),
+/// the trim past its platform.
+#[test]
+fn t4870_removal_spans_are_what_goes() {
+    let total = |a: &TrackApi| pieces(a).iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>();
+    let Placed { mut a, piece, m, .. } = placed();
+    let len = a.w.net.edge_len[piece as usize];
+    for one in [true, false] {
+        let s = a.removal_spans(&[piece], &[], &[], one);
+        assert!(s.len() == 6 && s.chunks(3).all(|c| c[0] == piece as f64), "two stretches, either side of the anchor: {s:?}");
+        assert!(s[1] > 150.0 && s[5] < len - 150.0, "the end stations keep their platforms: {s:?}");
+        assert!(s[2] < len / 2.0 - 100.0 && s[4] > len / 2.0 + 100.0, "the anchor keeps its platform: {s:?}");
+        let gone: f64 = s.chunks(3).map(|c| c[2] - c[1]).sum();
+        let before = total(&a);
+        assert_eq!(if one { a.delete_edge(piece) } else { a.delete_pieces(&[piece], &[]) }, 0, "{}", a.issues());
+        assert!((before - total(&a) - gone).abs() < 10.0, "what went, {} m, is what the ghost showed, {gone} m", before - total(&a));
+        let (on, _) = a.w.net.anchor_of(m).unwrap();
+        assert!(a.removal_spans(&[on], &[], &[], true).is_empty() && a.issue_kinds() == "StationTrack", "the stub alone is refused");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(4, pieces(&a)[0], 2000.0, 30.0, 200, "M".into()), 0, "{}", a.issues());
+    let p = *pieces(&a).iter().find(|&&e| a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < 1.0 || a.w.net.node_x[a.w.net.edge_b[e as usize] as usize] < 1.0).unwrap();
+    let s = a.removal_spans(&[p], &[], &[], true);
+    let plen = a.w.net.edge_len[p as usize];
+    assert!(s.len() == 3 && (plen - (s[2] - s[1]) - 104.0).abs() < 2.5, "the piece less the platform's half and 4 m: {s:?} of {plen}");
+    let before = total(&a);
+    assert_eq!(a.delete_edge(p), 0, "{}", a.issues());
+    assert!((before - total(&a) - (s[2] - s[1])).abs() < 2.5, "what went: {}", before - total(&a));
+}

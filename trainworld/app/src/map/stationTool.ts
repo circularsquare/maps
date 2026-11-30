@@ -629,19 +629,17 @@ export function stationRings(tk: Tools, h: Snap) {
   }
 }
 
-export function checkGhost(tk: Tools) {
-  const h=tk.hover, w=clickWorld(), n=tk.pickNet;
-  if (!h || h.kind==="free" || !w || !n) return;
-  const key=tk.altsKey(h);
-  if (key===tk.guess?.key) return;
+/** What the ghost reads for the pointer's spots: the worker's answers kept by track (`tried`, per scope) and the
+ * layout. */
+function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWorld>>, n: NonNullable<Tools["pickNet"]>) {
   const spots=tk.alts.length?tk.alts:[h];
   const platform=tk.platFor(h), lay=layout(tk, w);
   const id=(s:Spot)=>s.kind==="node"?`n${s.node}`:`e${s.edge}`;
   const scope=`${platform}:${w.version}:${tk.noSnap}:${tk.pickScope()}`;
   if (tk.tried.scope!==scope) tk.tried={scope,at:new Map()};
   const tried=tk.tried.at;
-  // the worker's answer for tk track from a spot within KNOWN_PX of tk one: a refusal the
-  // layout cannot explain stands for tk spot; a spot taken there still has the layout checked
+  // the worker's answer for this track from a spot within KNOWN_PX of this one: a refusal the
+  // layout cannot explain stands for this spot; a spot taken there still has the layout checked
   const answerAt=(s:Spot)=>{
     const r=tried.get(id(s));
     if (!r) return undefined;
@@ -655,20 +653,34 @@ export function checkGhost(tk: Tools) {
   const likely=(s:Spot)=>answerAt(s)?.issues;
   const cand=(s:Spot):Candidate=>s.kind==="node"?{kind:"node",node:s.node}:{kind:"edge",edge:s.edge,frac:fractionAlong(n.edgePts.get(s.edge)??[],s.lx,s.ly)};
   const roomOf=(s:Spot)=>roomSnap(tk, s);
+  return {spots,platform,lay,id,tried,answerAt,known,likely,cand,roomOf};
+}
+
+/** The ghost's guess for the pointer's spots under `key`, from the answers kept and the layout. */
+function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Verdict {
+  const {spots,platform,lay,answerAt,likely,cand,roomOf}=r;
   const g=likelyFirst(spots,(s)=>likely(s)||layoutIssues(cand(s),platform,lay),roomOf);
-  let guess:Verdict={key,spot:g.spot??spots[0],ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:g.spot&&likely(g.spot)===null?answerAt(g.spot)?.pick:undefined};
-  if (spots.length>=HOLD_AT && !(g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) {
-    // a bundle of tracks where the worker has not yet confirmed the guess: there it is often
-    // refused for what the page cannot see, so the ghost stays as it was until the answer (if it
-    // was by the pointer; else none)
-    const was=tk.shown, at=was?.spot;
-    let near=false;
-    if (at) {
-      const [ax,ay]=tk.screen(at.lx,at.ly), [bx,by]=tk.screen(h.lx,h.ly);
-      near=Math.hypot(ax-bx,ay-by)<=SNAP_EDGE_PX;
-    }
-    guess=near&&was ? {...was,key,held:true} : {key,spot:null,ok:true,why:"",held:true};
+  const guess:Verdict={key,spot:g.spot??spots[0],ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:g.spot&&likely(g.spot)===null?answerAt(g.spot)?.pick:undefined};
+  if (spots.length<HOLD_AT || (g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) return guess;
+  // a bundle of tracks where the worker has not yet confirmed the guess: there it is often
+  // refused for what the page cannot see, so the ghost stays as it was until the answer (if it
+  // was by the pointer; else none)
+  const was=tk.shown, at=was?.spot, h=tk.hover;
+  let near=false;
+  if (at && h) {
+    const [ax,ay]=tk.screen(at.lx,at.ly), [bx,by]=tk.screen(h.lx,h.ly);
+    near=Math.hypot(ax-bx,ay-by)<=SNAP_EDGE_PX;
   }
+  return near&&was ? {...was,key,held:true} : {key,spot:null,ok:true,why:"",held:true};
+}
+
+export function checkGhost(tk: Tools) {
+  const h=tk.hover, w=clickWorld(), n=tk.pickNet;
+  if (!h || h.kind==="free" || !w || !n) return;
+  const key=tk.altsKey(h);
+  if (key===tk.guess?.key) return;
+  const r=ghostReads(tk, h, w, n), {spots,platform,id,tried,known,cand,roomOf,lay}=r;
+  const guess=guessFor(tk, key, r);
   tk.guess=guess;
   const one=tk.pickAt();
   const atOf=(s:Spot)=>s.kind==="node"?{kind:"node" as const,node:s.node,...one}:{kind:"edge" as const,edge:s.edge,...tk.pack(s.lx,s.ly),...one};
@@ -686,11 +698,25 @@ export function checkGhost(tk: Tools) {
     }));
   };
   void firstAccepted(spots,trial,roomOf,()=>key!==tk.guess?.key).then(({spot,issues})=>{
-    if (key!==tk.guess?.key) return; // a newer spot is already asked
+    // a newer spot is already asked; T-4870: this answer, for a spot the pointer has just left, may stand for the newer
+    // one's held ghost (on a bundle moved along fast, else none until the pointer rests)
+    if (key!==tk.guess?.key) return void heldAgain(tk);
     const why=spot?"":describeIssues(issues,undefined,undefined,true)||tr("tools.cannotPlace");
     tk.answer={key,spot:spot??(guess.held?spots[0]:guess.spot),ok:!!spot,why,pick:spot?tried.get(id(spot))?.pick:undefined};
     if (tool.peek()==="station" && (tk.answer.ok!==guess.ok || tk.answer.why!==guess.why || tk.answer.spot!==guess.spot || tk.answer.pick)) tk.place();
   });
+}
+
+/** T-4870: a held guess (a bundle's, waiting for its answer) taken again once an answer lands for an earlier spot, which
+ * stands for the pointer's spots within KNOWN_PX of it, so the ghost follows the pointer along a bundle instead of
+ * going until it rests. */
+function heldAgain(tk: Tools) {
+  const g=tk.guess, h=tk.hover, w=clickWorld(), n=tk.pickNet;
+  if (!g?.held || tk.answer?.key===g.key || !h || h.kind==="free" || !w || !n || tk.altsKey(h)!==g.key) return;
+  const next=guessFor(tk, g.key, ghostReads(tk, h, w, n));
+  if (next.held && next.spot===g.spot) return;
+  tk.guess=next;
+  if (tool.peek()==="station") tk.place();
 }
 
 export function layout(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>) {

@@ -568,10 +568,11 @@ export async function removePicked(now = false) {
 /** Remove these pieces and stations in one edit (the pick's Remove, and the Delete tool on more than one piece,
  * T-3956): blueprint at once, constructed or changing a line after a yes; `now` skips the yes (T-4068). T-4627: of a
  * piece in `parts`, only that part's track goes, and the piece leaves the pick. */
-export async function removePieces(edges: number[], stations: number[], built: boolean, now = false, parts?: PickPart[]) {
+export async function removePieces(edges: number[], stations: number[], built: boolean, now = false, parts?: PickPart[], goneM?: number) {
   const w = world.peek();
   const part = new Map(parts?.map((x) => [x.edge, x.s1 - x.s0]));
-  const lengthM = (w?.edges ?? []).reduce((m, e) => m + (edges.includes(e.id) ? part.get(e.id) ?? e.lengthM : 0), 0);
+  // (T-4870: the delete tool's hover's length, as the track model plans the removal)
+  const lengthM = goneM ?? (w?.edges ?? []).reduce((m, e) => m + (edges.includes(e.id) ? part.get(e.id) ?? e.lengthM : 0), 0);
   const big = isBigDelete(lengthM);
   const what = tList([edges.length ? t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }) : "", stations.length ? t("blueprintPick.stationsPicked", { n: stations.length, built }) : ""].filter(Boolean));
   const go = async () => {

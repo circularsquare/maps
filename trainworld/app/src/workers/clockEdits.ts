@@ -194,18 +194,15 @@ function applyInner(op: EditOp): Applied {
       return { r, node: r === 0 ? a.route_end() : undefined };
     }
     case "edgePis":
-      a.set_design_speed(designOf(op));
-      a.set_route_hsr(!!op.hsr); // T-4701: with the design speed, which kind of track it is for
+      reshapeFor(a, op);
       return { r: a.set_edge_pis(op.edge, pisArr(op.pis)) };
     case "moveNode":
-      a.set_design_speed(designOf(op));
-      a.set_route_hsr(!!op.hsr);
+      reshapeFor(a, op);
       return { r: a.move_node(op.node, op.x, op.y) };
     case "addPoint":
       return { r: op.x === undefined || op.y === undefined ? a.add_point_middle(op.edge) : a.add_point(op.edge, op.x, op.y) };
     case "moveNodes":
-      a.set_design_speed(designOf(op));
-      a.set_route_hsr(!!op.hsr);
+      reshapeFor(a, op);
       return { r: a.move_nodes(new Uint32Array(op.nodes), op.dx, op.dy) };
     case "edgeLevel":
       return { r: a.set_edge_level(op.edge, op.level) };
@@ -761,10 +758,23 @@ export function addTrackAnswer(edges: number[], side: number): Float64Array {
   return new Float64Array([...head, ...Array.from(kinds, (c) => c.charCodeAt(0))]);
 }
 
+/** T-4870: what the delete tool's click would remove, for its ghost (`removal_spans`): (piece, from m, to m) triples of
+ * the track that goes, or `[-1, ...]` and the refusal's kinds as character codes, joined by newlines */
+export function removalSpansAnswer(edges: number[], parts: number[], stations: number[], one: boolean): Float64Array {
+  const s = api!.removal_spans(new Uint32Array(edges), new Uint32Array(parts), new Uint32Array(stations), one);
+  return s.length ? Float64Array.from(s) : new Float64Array([-1, ...Array.from(api!.issue_kinds(), (c) => c.charCodeAt(0))]);
+}
+
 /** T-1685: the pieces a route beside track runs along, for `set_route_beside` (none: u32::MAX) */
 const besideOf = (r: { beside?: [number, number] }): [number, number] => r.beside ?? [0xffffffff, 0xffffffff];
 /** The design speed new track is laid for, km/h, where the request names none */
 export const designOf = (r: { design?: number }) => r.design ?? 160;
+/** T-4701, T-4870: the target speed and the kind of track a reshape (a corner or node dragged) lays its corners for,
+ * set alike for its preview while dragging and its edit at the drop */
+export function reshapeFor(a: TrackApi, r: { design?: number; hsr?: boolean }) {
+  a.set_design_speed(designOf(r));
+  a.set_route_hsr(!!r.hsr);
+}
 /** `r`'s settings set on the track model, and its ends, points and tracks as `TrackApi.add_route`
  * and `preview_route` take them. */
 export function routeArgs(a: TrackApi, r: RouteAsk): [Float64Array, Float64Array, number, boolean] {

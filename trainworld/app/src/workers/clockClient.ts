@@ -28,7 +28,7 @@ import { AVERAGE_DAY, AWAY_DAY, awaySoon, BACK_DAY, DAY_KINDS, OUT_DAY, rushSoon
 import { mainDemandByDay, demandView, marketIn, platformTransfers, zoneViews } from "../game/demand";
 import { linesPending } from "../game/lineFigures";
 import { accountVersion, packArrivals, packRiders } from "../game/boarding";
-import { ask, designSpeed, guideFinished, levelReach, lineDraft, marketOff, selection, tool } from "../game/ui";
+import { ask, designSpeed, guideFinished, highSpeed, levelReach, lineDraft, marketOff, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { money } from "../game/format";
@@ -2389,16 +2389,16 @@ export class ClockClient {
 
   /** What giving blueprint track new PIs would do (T-064); shares the one-in-flight queue. */
   previewEdge(edge: number, pis: PiInput[], cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewEdge", seq, edge, pis, design: designSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewEdge", seq, edge, pis, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
   }
 
   /** What moving a blueprint node to pack metres (x, y) would do (T-093); the same queue. */
   previewNode(node: number, x: number, y: number, cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewNode", seq, node, x, y, design: designSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewNode", seq, node, x, y, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
   }
 
   previewNodes(nodes: number[], dx: number, dy: number, cb: (a: PreviewAnswer) => void) {
-    this.ask((seq) => ({ kind: "previewNodes", seq, nodes, dx, dy, design: designSpeed.peek() }), cb);
+    this.ask((seq) => ({ kind: "previewNodes", seq, nodes, dx, dy, design: designSpeed.peek(), hsr: highSpeed.peek() }), cb);
   }
 
   /** Whether a station could be placed here (T-311): the worker tries `addStation` and rolls it

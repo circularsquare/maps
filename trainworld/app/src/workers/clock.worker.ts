@@ -34,7 +34,7 @@ import { autosave, bindSlots, CLOUD_RETRY_MS, newClipBox, notePasted, stay, clou
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, busQuoteLL, complexOfNodes, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
-import { apply, buildingQuoteAnswer, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, addTrackAnswer, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, partsAtAnswer, pisArr, rebuildQuoteAnswer, routeArgs, savedLineRecords, STATION_KIND } from "./clockEdits";
+import { apply, buildingQuoteAnswer, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, addTrackAnswer, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, partsAtAnswer, pisArr, rebuildQuoteAnswer, removalSpansAnswer, reshapeFor, routeArgs, savedLineRecords, STATION_KIND } from "./clockEdits";
 import { goneLineFares, loadFares, newLineFare, pinFareRef, startFares, tidyLineFares, tidyStationFares } from "./clockFares";
 import { EARLY_WAIT_MS, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { masksForClip, putLoadMaskWait } from "./clockGround";
@@ -1374,6 +1374,8 @@ async function handleMessage(msg: ToClock) {
       // T-4515: the wait at a stop on a shared stretch, for the board (`TrackApi.station_wait`)
       : q.what === "stationWait" ? api.station_wait(q.line, q.node, q.q)
       : q.what === "removal" ? new Float64Array(api.removal_parts_lines(new Uint32Array(q.edges), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations)))
+      // T-4870: what the delete tool's click would remove, for its ghost (`TrackApi.removal_spans`)
+      : q.what === "removalSpans" ? removalSpansAnswer(q.edges, q.parts ?? [], q.stations, q.one)
       : q.what === "partsAt" ? partsAtAnswer(q.edges, q.x, q.y)
       : q.what === "busQuote" ? busQuoteLL(api, q.line, q.route)
       : q.what === "rebuildQuote" ? rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks, q.parts)
@@ -1399,7 +1401,7 @@ async function handleMessage(msg: ToClock) {
     send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? api.station_cost() : 0, ...(pick ? { pick } : {}) });
   } else if (msg.kind === "previewNode" || msg.kind === "previewNodes") {
     const a = api;
-    const out = await parkedOn(withMasks(() => (a.set_design_speed(designOf(msg)), msg.kind === "previewNode" ? a.preview_move_node(msg.node, msg.x, msg.y) : a.preview_move_nodes(new Uint32Array(msg.nodes), msg.dx, msg.dy)), nodePoints, msg.seq));
+    const out = await parkedOn(withMasks(() => (reshapeFor(a, msg), msg.kind === "previewNode" ? a.preview_move_node(msg.node, msg.x, msg.y) : a.preview_move_nodes(new Uint32Array(msg.nodes), msg.dx, msg.dy)), nodePoints, msg.seq));
     if (out) sendNodePreview(msg.seq, out);
     else sendStale(msg.seq);
   } else if (msg.kind === "preview" || msg.kind === "previewEdge") {
@@ -1409,7 +1411,7 @@ async function handleMessage(msg: ToClock) {
     if (!m) return sendStale(msg.seq);
     const out = await parkedOn(withMasks(() => m.kind === "preview"
       ? a.preview_route(...routeArgs(a, m))
-      : (a.set_design_speed(designOf(m)), a.preview_edge(m.edge, pisArr(m.pis))), routePoints, msg.seq));
+      : (reshapeFor(a, m), a.preview_edge(m.edge, pisArr(m.pis))), routePoints, msg.seq));
     if (!out) return sendStale(msg.seq);
     void roadsUnder(routePoints(out));
     if (m.kind === "preview") maskedRoute = masksComplete ? routeKey(m) : "";

@@ -32,7 +32,7 @@ export function sendStale(seq: number) {
 
 /** messages answered ahead of an edit's follow-up: they read the model and change nothing (T-4214: and the delete
  * question's trial of a removal, which a delete clicked right after an edit waited a whole state for) */
-export const jumpsAhead = (m: ToClock) => isPreview(m) || m.kind === "previewStation" || (m.kind === "query" && m.q.what === "removal");
+export const jumpsAhead = (m: ToClock) => isPreview(m) || m.kind === "previewStation" || (m.kind === "query" && (m.q.what === "removal" || m.q.what === "removalSpans"));
 /** how long an `early` edit's state waits for the ghost the track tool asks on its answer, ms */
 export const EARLY_WAIT_MS = 30;
 /** T-2404: an early edit's follow-up is held while the track tool keeps asking ghosts (the pointer

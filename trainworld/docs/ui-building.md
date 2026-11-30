@@ -756,7 +756,9 @@ switch on, the track tool follows the real network the layer draws.
   not flat, a curve, cash) stands for spots on that track within 16 px of where it was tried, and
   that track is not asked again there, so while the pointer moves each answer gets further down
   the list. Where 7 or more candidates are under the pointer (a bundle of overlapping tracks) and
-  the worker has not yet confirmed the guess, the ghost stays as it was if it was within 10 px, else shows nothing, until the answer. The click
+  the worker has not yet confirmed the guess, the ghost stays as it was if it was within 15 px, else shows nothing, until the answer;
+  an answer landing for a spot the pointer has just left counts for the spots within 16 px of it at once, so moving along
+  the bundle the ghost follows the pointer instead of waiting for it to rest [T-4870]. The click
   tries the ghost's spot first, so the ghost and the click cannot disagree.
 - **What is under the pointer** [T-469, T-671, T-1870]: the ghost and the click take the first spot the
   track model would accept (the same trial edit as above), each at the point on its track nearest
@@ -845,9 +847,12 @@ zoomed out where stations are hidden; track under the station's box that does no
 model], from the station to a bare end and at most 11 m past the platform, also takes the station under the delete tool, bare end included, since
 removing that piece would only lay it back; zoomed out, or from the selection bar's Remove with only such pieces picked, it is refused
 ("A station needs this track. Remove the station first."). **Keys** [T-2797]: with the Select tool's pick, Delete or Backspace removes it; with track or a station selected and no tool on,
-Delete or Backspace is its Remove button; with nothing selected, Delete picks the delete tool; while drawing, Delete takes the last segment back like Backspace. A piece beside a through station is drawn red, and named by its
-length, only past the platform's end, which is all that goes ([track-and-service.md](track-and-service.md)
-6.1, T-1161; `stationTrim` in `game/remove.ts`). Blueprint is
+Delete or Backspace is its Remove button; with nothing selected, Delete picks the delete tool; while drawing, Delete takes the last segment back like Backspace. The red, and the length by the cursor, are what the click removes as the
+track model plans it [T-4870; `TrackApi.removal_spans`, the plan `delete_edge` or `delete_parts` runs first]: beside a
+through station only the track past its platform's end ([track-and-service.md](track-and-service.md) 6.1, T-1161), on a
+piece holding an anchor not its platform and 4 m either side (T-4037), and not the piece a station at the end keeps laid
+under its platform (T-1699). A pick no station touches goes whole and is drawn at once; one a station touches is asked
+once and drawn when the answer lands; a removal the track model refuses shows no red, the tag saying why. Blueprint is
 removed at once (undoable; [T-2763] a piece no line runs over and no station touches skips the line-effects question to the clock worker); anything constructed only after a yes in the confirmation dialog
 ("Remove 1.2 km of built track? Nothing is refunded." with Remove and Keep; Esc is Keep). The
 inspectors' Remove buttons and the Select tool's Remove ask the same way. Track and stations leave the screen at the click (or
