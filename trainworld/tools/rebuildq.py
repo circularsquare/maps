@@ -64,10 +64,10 @@ import sys
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(os.path.abspath(__file__)).parent
 _maps = HERE.parents[1]
 MAPS = _maps.parent.parent if _maps.parent.name == ".tw-trees" else _maps   # the main tree, from a worktree too
-TW = Path(os.environ["REBUILDQ_ROOT"]).resolve() if os.environ.get("REBUILDQ_ROOT") else MAPS / "trainworld"
+TW = Path(os.path.abspath(os.environ["REBUILDQ_ROOT"])) if os.environ.get("REBUILDQ_ROOT") else MAPS / "trainworld"
 QUEUE = TW / "notes" / "rebuildq.json"
 WORK = TW / "data" / "work"
 STATE_DIR = WORK / "rebuildq"
@@ -234,7 +234,7 @@ def tick():
     why = why_not(job, rows)
     if why:
         return f"{job['id']} waits: {why}"
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "exec", job["id"]], cwd=str(MAPS),
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "exec", job["id"]], cwd=str(MAPS),
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      creationflags=NO_WINDOW if os.name == "nt" else 0)
     return f"started {job['id']}"
@@ -313,7 +313,8 @@ def exec_job(jid):
     name = f"rq-{jid}"
     r = subprocess.run([sys.executable, str(CORES), "claim", str(job["cores"]), name, "--pid", str(os.getpid()),
                         "--min", str(job.get("min", job["cores"])), "--timeout", "0", f"rebuildq {jid}: {job['what']}"[:120]],
-                       capture_output=True, text=True, creationflags=NO_WINDOW if os.name == "nt" else 0)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       creationflags=NO_WINDOW if os.name == "nt" else 0)
     if r.returncode != 0:
         change_state(unstart)
         return f"{jid}: no cores ({r.stderr.strip()})"
@@ -511,6 +512,10 @@ def check():
 
 
 def main(argv):
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     cmd = argv[0] if argv else ""
     if cmd == "status":
         return status("--json" in argv)

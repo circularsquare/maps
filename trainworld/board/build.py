@@ -204,7 +204,7 @@ def rebuild_queue():
     """The rebuild queue as `rebuildq.py status --json` gives it (running, queued, waits, last), or None."""
     try:
         out = subprocess.run([sys.executable, str(TW / "tools" / "rebuildq.py"), "status", "--json"], cwd=MAPS,
-                             capture_output=True, text=True, timeout=20).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20).stdout
         return json.loads(out)
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
