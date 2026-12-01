@@ -49,6 +49,8 @@ import { scheduleShown } from "./SchedulePanel";
 import { DeparturesToday, timetableNodes } from "./StationTimetable";
 import { FareZoneRow } from "../FareZoneParts";
 import { fareAreas } from "../../game/fareZonePaint";
+import { movePlanRootForNodes } from "../../map/movePlan";
+import { MovePlanActions } from "./MovePlanActions";
 
 /** Open station `m` on its own, in station view, from its complex (T-246, T-249). */
 function openStation(m: string) {
@@ -256,6 +258,11 @@ export function StationInspector({ id }: { id: string }) {
   const scopeIds = new Set((asComplex ? members : [id]).flatMap((m) => stationNodes(m)));
   const hasRunning = w.save.lines.some((l) => l.stops.some((stId) => scopeIds.has(stId)) && w.lineStats[l.id]?.status === "running");
   const shift = shiftAt(s.lng, s.lat);
+  // T-4864: pending geometry move touching this station (or any of its stop nodes)
+  const byId = stationsById(w);
+  const nodeNums = nodes.map((m) => byId.get(m)?.num).filter((n): n is number => n !== undefined);
+  const movePlan = !asComplex && s.built ? movePlanRootForNodes(w.movePlan, nodeNums) : null;
+  const hasFacePlan = !!(pic && pictureHeld(pic, nodes));
   // constructed: asks first above the bottom bar (T-096)
   const remove = (e: MouseEvent) => void removeThing({ kind: "station", node: s.num }, e.shiftKey);
   return (
@@ -301,8 +308,10 @@ export function StationInspector({ id }: { id: string }) {
       )}
       {asComplex && <div class="sub muted">{tr("stationInspector.complexOfN", { count: members.length })}</div>}
       {linking.value === id && <p class="muted">{tr(mobileDevice() ? "stationInspector.linkingTouch" : "stationInspector.linking", { distance: roughDistance(LINK_MAX_M) })}</p>}
-      {/* T-4829: and a constructed one with platform edges that change only when it is constructed */}
-      {!asComplex && (!s.built || (pic && pictureHeld(pic, nodes))) && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
+      {/* T-4829, T-4864: blueprint station, held platform edges, or pending geometry move */}
+      {!asComplex && !s.built && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
+      {!asComplex && s.built && movePlan && <MovePlanActions root={movePlan.root} />}
+      {!asComplex && s.built && !movePlan && hasFacePlan && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
       {/* T-3419: a port takes the waiting room only; in a complex view its upgrades are the complex's */}
       {(!s.port || !asComplex) && <div class="h">{tr("stationUpgrades.group")}</div>}
       {(!s.port || !asComplex) && <StationUpgrades s={s} members={asComplex ? members : undefined} />}

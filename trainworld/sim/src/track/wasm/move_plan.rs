@@ -1,7 +1,7 @@
 //! WASM API for pending built-track and station moves (`MovePlan`, T-4864).
 
 use super::*;
-use crate::track::net::{MovePlan, PlatformAt};
+use crate::track::net::{face_plan, face_planned, MovePlan, PlatformAt};
 use std::collections::{BTreeMap, BTreeSet};
 
 impl TrackApi {
@@ -321,8 +321,11 @@ impl TrackApi {
     }
 
     /// Build the `Op`s to construct the specified `MovePlan` groups (or all active groups when
-    /// `only_roots` is `None`), returning `(ops, remaining_plan)`.
-    pub(super) fn move_plan_construct_ops(&self, only_roots: Option<&[u32]>, include_off: bool) -> (Vec<Op>, MovePlan) {
+    /// `only_roots` is `None`), returning `(ops, remaining_plan)`. When `include_group_faces` is
+    /// true, also lays any held `face_plan` sides (T-4829) on built stations touched by those
+    /// groups (and their joined stop nodes), so `construct_move_group` and `move_plan_group_cost`
+    /// build and price the exact same batch.
+    pub(super) fn move_plan_construct_ops(&self, only_roots: Option<&[u32]>, include_off: bool, include_group_faces: bool) -> (Vec<Op>, MovePlan) {
         let net = &self.w.net;
         if net.move_plan.is_empty() {
             return (vec![], MovePlan::default());
@@ -334,6 +337,53 @@ impl TrackApi {
         let roots: Vec<u32> = applying.groups(net).into_iter().map(|g| g.root).collect();
         let remaining = net.move_plan.without_roots(net, &roots);
         let mut ops = net.move_plan_ops(&applying, false);
+        if include_group_faces {
+            let mut touched: Vec<u32> = Vec::new();
+            for &n in applying.nodes.keys().chain(applying.anchors.keys()) {
+                if net.station_built(n) {
+                    touched.push(n);
+                }
+            }
+            for &e in applying.edges.keys() {
+                for m in net.anchors_on(e) {
+                    if net.station_built(m) {
+                        touched.push(m);
+                    }
+                }
+            }
+            for n in self.stop_nodes(&touched) {
+                if !net.station_built(n) {
+                    continue;
+                }
+                let mut updated = false;
+                for op in &mut ops {
+                    if let Op::Station { node, data: Some(sd) } = op {
+                        if *node == n {
+                            for p in sd.at.all_mut() {
+                                if let PlatformAt::On { face, .. } = p {
+                                    *face = face_planned(*face);
+                                }
+                            }
+                            updated = true;
+                            break;
+                        }
+                    }
+                }
+                if !updated {
+                    if let Some(mut sd) = net.station_data(n) {
+                        let has_plan = sd.at.all().any(|p| matches!(p, PlatformAt::On { face, .. } if face_plan(*face) != 0));
+                        if has_plan {
+                            for p in sd.at.all_mut() {
+                                if let PlatformAt::On { face, .. } = p {
+                                    *face = face_planned(*face);
+                                }
+                            }
+                            ops.push(Op::Station { node: n, data: Some(sd) });
+                        }
+                    }
+                }
+            }
+        }
         ops.push(Op::MovePlan(remaining.clone()));
         (ops, remaining)
     }
@@ -378,27 +428,29 @@ impl TrackApi {
         self.run(Op::MovePlan(next))
     }
 
-    /// Construct one connected move group by its `root` id (even if switched off).
+    /// Construct one connected move group by its `root` id (even if switched off), together with
+    /// any held platform-face changes (`face_plan`) on built stations touched by the group.
     pub fn construct_move_group(&mut self, root: u32) -> u32 {
-        let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true);
+        let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true, true);
         if ops.is_empty() {
             return self.refuse(Issue::NothingToConstruct);
         }
         self.run_charged(Op::Batch(ops))
     }
 
-    /// Construct cost (US$M) of all active (non-`off`) pending move groups.
+    /// Construct cost (US$M) of all active (non-`off`) pending move groups (excluding held
+    /// `face_plan` spreads, which `blueprint_cost_items` already prices separately).
     pub fn move_plan_cost(&mut self) -> f64 {
-        let (ops, _) = self.move_plan_construct_ops(None, false);
+        let (ops, _) = self.move_plan_construct_ops(None, false, false);
         if ops.is_empty() {
             return 0.0;
         }
         self.w.trial(Op::Batch(ops)).map_or(0.0, |r| r.charge)
     }
 
-    /// Construct cost (US$M) of a single pending move group `root`.
+    /// Construct cost (US$M) of a single pending move group `root`, matching `construct_move_group`.
     pub fn move_plan_group_cost(&mut self, root: u32) -> f64 {
-        let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true);
+        let (ops, _) = self.move_plan_construct_ops(Some(&[root]), true, true);
         if ops.is_empty() {
             return 0.0;
         }
@@ -415,7 +467,8 @@ impl TrackApi {
         }
         let mut out = vec![groups.len() as f64];
         for g in groups {
-            let cost = self.move_plan_group_cost(g.root);
+            let (ops, _) = self.move_plan_construct_ops(Some(&[g.root]), true, false);
+            let cost = if ops.is_empty() { 0.0 } else { self.w.trial(Op::Batch(ops)).map_or(0.0, |r| r.charge) };
             out.extend([
                 g.root as f64,
                 g.off as u8 as f64,

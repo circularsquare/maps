@@ -9,6 +9,8 @@ import { edit, linesByNum, say, world } from "../../game/world";
 import { Actions, Built, Chip, Row } from "../widgets";
 import { useClockQuery } from "../useClockQuery";
 import { pctWhole } from "./tripText";
+import { movePlanRootForNodes } from "../../map/movePlan";
+import { MovePlanActions } from "./MovePlanActions";
 
 interface JPort {
   edge: number;
@@ -100,6 +102,7 @@ export function JunctionInspector({ node }: { node: number }) {
   const n = w?.nodes.get(node);
   if (!w || !n) return null;
   const built = n.builtPorts >= 3;
+  const movePlan = movePlanRootForNodes(w.movePlan, [node]);
   const setFlying = async (flying: boolean) => {
     const a = await edit({ op: "flying", node, flying });
     if (a.ok && flying) say(a.charge > 0 ? t("junctionInspector.built", { price: money(a.charge * 1e6) }) : t("junctionInspector.planned"));
@@ -140,6 +143,7 @@ export function JunctionInspector({ node }: { node: number }) {
         </Actions>
       )}
       <Built built={built} />
+      {movePlan && <MovePlanActions root={movePlan.root} />}
       {!n.flying && (
         <>
           <p class="note muted">{crossing ? t("junctionInspector.wait") : t("junctionInspector.noCross")}</p>

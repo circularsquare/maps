@@ -41,7 +41,7 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub fn station_pick(&self, edge: u32, x: f64, y: f64, platform: u16, template: u8, count: u8, px: f64, py: f64) -> Vec<f64> {
         let net = &self.w.net;
-        if !net.edge_ok(edge) {
+        if !net.edge_ok(edge) || net.move_plan.touches_edge(net, edge) {
             return vec![];
         }
         let pick = Pick { template, count, pt: Some([px, py]), mask: 0, faces: 0, room: true };
@@ -207,6 +207,9 @@ impl TrackApi {
             if !self.w.net.node_ok(id) {
                 return self.refuse(Issue::NoSuchNode { node: id });
             }
+            if self.w.net.move_plan.touches_node(&self.w.net, id) {
+                return self.refuse(Issue::PendingMove);
+            }
             if self.w.net.platform_len(id) > 0 {
                 return self.refuse(Issue::StationPorts { node: id });
             }
@@ -224,6 +227,9 @@ impl TrackApi {
         if !self.w.net.edge_ok(id) {
             return self.refuse(Issue::NoSuchEdge { edge: id });
         }
+        if self.w.net.move_plan.touches_edge(&self.w.net, id) {
+            return self.refuse(Issue::PendingMove);
+        }
         let s = self.w.net.project(id, x, y).0;
         if let Some(n) = self.station_beside(id, s) {
             st.name = self.w.net.station_name(n).to_string();
@@ -232,11 +238,19 @@ impl TrackApi {
         }
         if kind != 4 {
             if let Some(parts) = self.across_parts(id, s, platform, pick) {
+                if parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
+                    return self.refuse(Issue::PendingMove);
+                }
                 return self.station_across(&parts, &st, dry, pick);
             }
             if let Some(w) = self.wedge_parts(id, s, platform, pick) {
                 return match w {
-                    across::wedge::WedgePick::Parts(parts) => self.station_across(&parts, &st, dry, pick),
+                    across::wedge::WedgePick::Parts(parts) => {
+                        if parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
+                            return self.refuse(Issue::PendingMove);
+                        }
+                        self.station_across(&parts, &st, dry, pick)
+                    }
                     across::wedge::WedgePick::TooNarrow => self.refuse(Issue::NoRoomToSpread { node: u32::MAX }),
                 };
             }

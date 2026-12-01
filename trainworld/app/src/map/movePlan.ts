@@ -54,6 +54,33 @@ export function isNodeInMovePlan(plan: MovePlanView | undefined, id: number): bo
   return !!plan && (plan.nodes.has(id) || plan.anchors.has(id));
 }
 
+/** Pending MovePlan group root touching edge `e`, or null if none. */
+export function movePlanRootForEdge(plan: MovePlanView | undefined, e: Pick<TrackEdge, "id" | "a" | "b">): { root: number; off: boolean } | null {
+  if (!plan) return null;
+  const pe = plan.edges.get(e.id);
+  if (pe) return { root: pe.root, off: pe.off };
+  const na = plan.nodes.get(e.a);
+  if (na) return { root: na.root, off: na.off };
+  const nb = plan.nodes.get(e.b);
+  if (nb) return { root: nb.root, off: nb.off };
+  for (const a of plan.anchors.values()) {
+    if (a.piece === e.id) return { root: a.root, off: a.off };
+  }
+  return null;
+}
+
+/** Pending MovePlan group root touching any of `nodeIds` (station stop nodes or junction), or null if none. */
+export function movePlanRootForNodes(plan: MovePlanView | undefined, nodeIds: readonly number[]): { root: number; off: boolean } | null {
+  if (!plan) return null;
+  for (const id of nodeIds) {
+    const a = plan.anchors.get(id);
+    if (a) return { root: a.root, off: a.off };
+    const n = plan.nodes.get(id);
+    if (n) return { root: n.root, off: n.off };
+  }
+  return null;
+}
+
 /** Pack metres `(x, y)` of node `id`: its planned position when in `plan`, else its laid position. */
 export function plannedNodePack(plan: MovePlanView | undefined, id: number, laid: Pick<TrackNode, "x" | "y">): { x: number; y: number } {
   const a = plan?.anchors.get(id);

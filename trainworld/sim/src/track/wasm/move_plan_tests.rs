@@ -149,12 +149,14 @@ fn t4864_add_point_on_built_track_unmoved_and_planned() {
     let (mut a, e, _w, _ea, l) = built_straight_line();
     let edge_count_before = (0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).count();
 
-    // 1. Unmoved built edge: refused until M3 ships built-track Add point UI (no silent split on double-click)
-    assert_ne!(a.add_point(e, 2000.0, 0.0), 0);
-    assert!(a.issue_kinds().contains("NodeInUse"), "got {}", a.issue_kinds());
-    assert_ne!(a.add_point_middle(e), 0);
-    assert!(a.issue_kinds().contains("NodeInUse"), "got {}", a.issue_kinds());
+    // 1. Unmoved built edge: splits cleanly via Op::Split (zero cost, line stays running, undoable)
+    let cash0 = a.cash();
+    assert_eq!(a.add_point(e, 2000.0, 0.0), 0, "{}", a.issues());
     assert!(!a.has_move_plan());
+    assert_eq!((0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).count(), edge_count_before + 1);
+    assert!((a.cash() - cash0).abs() < 1e-9, "splitting unmoved built track is free");
+    assert!(a.w.svc.lines[l as usize].running, "line stays running after split");
+    assert_eq!(a.undo(), 0);
     assert_eq!((0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).count(), edge_count_before);
 
     // Stage a reshape on the built edge so it enters MovePlan (PI off-center so midpoint lies on a straight leg)
@@ -173,6 +175,36 @@ fn t4864_add_point_on_built_track_unmoved_and_planned() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(!a.has_move_plan());
     assert!(a.w.svc.lines[l as usize].running);
+}
+
+#[test]
+fn t4864_refuses_branching_and_placing_station_on_pending_move() {
+    let (mut a, e, _w, _ea, _l) = built_straight_line();
+    let na = a.w.net.edge_a[e as usize];
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 250.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+
+    // Branching from the pending-move edge or its endpoint is refused with PendingMove
+    let from_edge: Vec<f64> = [2.0, e as f64, 2000.0, 0.0, 0.0].iter().chain(free(2000.0, 1500.0).iter()).copied().collect();
+    assert_eq!(a.preview_route(&from_edge, &[], 2, false)[0], 0.0);
+    assert!(a.issue_kinds().contains("PendingMove"), "got {}", a.issue_kinds());
+    assert_ne!(a.add_route(&from_edge, &[], 2, false), 0);
+    assert!(a.issue_kinds().contains("PendingMove"), "got {}", a.issue_kinds());
+
+    let from_node: Vec<f64> = [1.0, na as f64, 0.0, 0.0, 0.0].iter().chain(free(-1500.0, 0.0).iter()).copied().collect();
+    assert_ne!(a.add_route(&from_node, &[], 2, false), 0);
+    assert!(a.issue_kinds().contains("PendingMove"), "got {}", a.issue_kinds());
+
+    // Placing a station on the pending-move edge or endpoint is refused with PendingMove
+    assert_ne!(a.preview_station(2, e, 2000.0, 0.0, 200), 0);
+    assert!(a.issue_kinds().contains("PendingMove"), "got {}", a.issue_kinds());
+    assert_ne!(a.add_station(2, e, 2000.0, 0.0, 200, "Blocked".into()), 0);
+    assert!(a.issue_kinds().contains("PendingMove"), "got {}", a.issue_kinds());
+    assert!(a.station_pick(e, 2000.0, 0.0, 200, super::draw::TEMPLATE_SIDE, 2, 2000.0, 0.0).is_empty());
+
+    // Once discarded, branching and placing work again
+    assert_eq!(a.discard_move_plan(), 0);
+    assert_eq!(a.preview_station(2, e, 2000.0, 0.0, 200), 0, "{}", a.issues());
 }
 
 #[test]
@@ -432,4 +464,65 @@ fn t4864_off_group_root_remapped_when_lower_id_added() {
     assert!(groups[0].off, "group stays OFF under its new root");
     assert!(!a.w.net.move_plan.off.contains(&old_root), "stale old root removed from MovePlan.off");
 }
+
+#[test]
+fn t4864_construct_move_group_includes_held_faces_and_matches_quote() {
+    let mut a = api();
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(4000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let e = a.edges_info()[0] as u32;
+    assert_eq!(a.add_station(2, e, 2000.0, 0.0, 200, "S1".into()), 0, "{}", a.issues());
+    let st = a.w.net.anchors_on(e).next().unwrap();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+    // Drag one platform of built station `st` into the gap -> held face_plan (T-4829).
+    let pic = a.station_picture(st);
+    let plat = pic[10] as u32;
+    assert_eq!(a.set_platform_edges(st, plat, 0.0, 0, 1), 0, "{}", a.issues());
+    assert!(a.w.net.station_planned(st), "face change is held");
+    let face_cost = a.blueprint_cost();
+    assert!(face_cost > 0.0, "held island spread has positive cost");
+
+    // Case 1: shift the edge `e` rigidly via its endpoints (`st` stands on `e` and is NOT in `MovePlan.anchors`).
+    let (na, nb) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
+    assert_eq!(a.move_nodes(&[na, nb], 0.0, 200.0), 0, "{}", a.issues());
+    assert!(a.w.net.move_plan.edges.contains_key(&e));
+    assert!(!a.w.net.move_plan.anchors.contains_key(&st));
+    let root = a.w.net.move_plan.groups(&a.w.net)[0].root;
+    let move_only = a.move_plan_cost();
+    let group_quote = a.move_plan_group_cost(root);
+    assert!(
+        group_quote > move_only + 1e-4,
+        "group quote ({group_quote}) must include held faces beyond move-only ({move_only})"
+    );
+
+    // Construct move group -> builds BOTH the reshaped edge AND the held faces at the exact quoted price.
+    assert_eq!(a.construct_move_group(root), 0, "{}", a.issues());
+    assert!(
+        (a.last_charge() - group_quote).abs() < 1e-4,
+        "charged {} vs quoted {}",
+        a.last_charge(),
+        group_quote
+    );
+    assert!(!a.has_move_plan(), "move group was constructed, not left pending");
+    assert!(!a.w.net.station_planned(st), "held faces were laid too");
+
+    // Case 2: hold another face change on `st`, slide `st` itself, switch group OFF, and construct via group.
+    assert_eq!(a.set_platform_edges(st, plat, 0.0, 1, 0), 0, "{}", a.issues());
+    assert!(a.w.net.station_planned(st) && !a.has_move_plan());
+    assert_eq!(a.move_node(st, 2200.0, 200.0), 0, "{}", a.issues());
+    let root2 = a.w.net.move_plan.groups(&a.w.net)[0].root;
+    assert_eq!(a.set_move_plan_off(root2, true), 0);
+    let group_quote2 = a.move_plan_group_cost(root2);
+    assert_eq!(a.construct_move_group(root2), 0, "{}", a.issues());
+    assert!(
+        (a.last_charge() - group_quote2).abs() < 1e-4,
+        "off group charged {} vs quoted {}",
+        a.last_charge(),
+        group_quote2
+    );
+    assert!(!a.has_move_plan());
+    assert!(!a.w.net.station_planned(st));
+}
+
 

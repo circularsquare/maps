@@ -302,6 +302,12 @@ function applyInner(op: EditOp): Applied {
       return { r: a.construct_with_buses(new Uint32Array(op.edges), new Uint32Array(op.stations), new Uint32Array(op.buses ?? [])) };
     case "constructAll":
       return { r: a.construct_all() };
+    case "constructMoveGroup":
+      return { r: a.construct_move_group(op.root) };
+    case "discardMoveGroup":
+      return { r: a.discard_move_group(op.root) };
+    case "movePlanOff":
+      return { r: a.set_move_plan_off(op.root, op.off) };
     case "blueprintOff":
       return { r: a.set_blueprint_off(new Uint32Array(op.edges), new Uint32Array(op.stations), op.off) };
     case "constructLine":

@@ -248,10 +248,11 @@ fn add_point_to_blueprint() {
     assert!(a.issue_kinds().contains("PlatformJoint"));
     assert_eq!((count(&a), nodes(&a)), (e1, n1));
 
-    // constructed: refused (until M3 built-track Add point UI ships)
+    // constructed: splits cleanly in place (free, undoable, T-4864 M3)
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_ne!(a.add_point(e, 1000.0, 0.0), 0);
-    assert!(a.issue_kinds().contains("NodeInUse"));
+    assert_eq!(a.add_point(e, 1000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!((count(&a), nodes(&a)), (e1 + 1, n1 + 1));
+    assert_eq!(a.undo(), 0);
     assert_eq!((count(&a), nodes(&a)), (e1, n1));
 }
 

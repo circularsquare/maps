@@ -14,6 +14,8 @@ import { purposeOf } from "../../game/trackPurpose";
 import { boundOf, placeTracks, trackDir } from "../../game/oneTrack";
 import type { Level, TrackEdge } from "../../game/types";
 import { pairedIn, type OneTrack } from "../../map/trackPick";
+import { movePlanRootForEdge } from "../../map/movePlan";
+import { MovePlanActions } from "./MovePlanActions";
 import { Built, Chip, Icon, Row } from "../widgets";
 // Shift+click has no visible control, so its instruction is a tag (T-3746)
 import { touchInput } from "../../map/touch";
@@ -37,6 +39,7 @@ export function TrackInspector({ edge }: { edge: number }) {
   const cost = whole.reduce((s, x) => s + x.cost, 0);
   const m = moneyState.value;
   const kind = e.kind ? (e.kind === 2 ? "streetTram" : "tram") : e.hsr ? "hsr" : e.tracks >= 2 ? "double" : "single";
+  const movePlan = whole.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
   return (
     <>
       <div class="title">
@@ -47,6 +50,7 @@ export function TrackInspector({ edge }: { edge: number }) {
       </div>
       <OnlyFor rows={whole} />
       <Built built={e.built} />
+      {movePlan && <MovePlanActions root={movePlan.root} />}
       {!e.built && e.off && <p class="muted" data-tip={t("trackInspector.disabledTip")}>{t("trackInspector.disabled")}</p>}
       <ul class="rows top-speed">
         {e.kind !== 4 && <PieceLimit e={e} />}
@@ -105,6 +109,7 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
   const lo = Math.min(...rows.map((x) => x.levelMin)) as Level, hi = Math.max(...rows.map((x) => x.levelMax)) as Level;
   const lv = lo === hi ? t("trackInspector.level", { level: levelLabel(lo) }) : t("trackInspector.levels", { from: levelLabel(lo), to: levelLabel(hi) });
   const dir = trackDir(e, slot);
+  const movePlan = rows.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
   return (
     <>
       <div class="title">
@@ -114,6 +119,7 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
       <OnlyFor rows={rows} tracks={tracks} />
       {/* T-4847: a track added to constructed track is blueprint until Construct (`plannedSlots`) */}
       <Built built={rows.every((x) => x.built && !x.plannedSlots?.includes(tracks.find((o) => o.edge === x.id)?.slot ?? -1))} />
+      {movePlan && <MovePlanActions root={movePlan.root} />}
       <ul class="rows top-speed">
         <Row label={t("trackInspector.slowest")}>{speed(Math.min(...rows.map((x) => x.vminKmh)))}</Row>
       </ul>

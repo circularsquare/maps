@@ -102,6 +102,9 @@ export const TRAITS: Record<OpName, Traits> = {
   ferryRoute: {},
   ferryBoat: { snapshot: true },
   constructAll: { ...BUILD, snapshot: "paid" },
+  constructMoveGroup: { ...BUILD, snapshot: "paid" },
+  discardMoveGroup: { replayable: true },
+  movePlanOff: {},
   blueprintOff: {},
   constructLine: { ...BUILD, snapshot: "paid" },
   // lines

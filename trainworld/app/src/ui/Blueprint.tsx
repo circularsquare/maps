@@ -16,7 +16,7 @@ import { setOneWays } from "../game/oneWay";
 import { purposeLines, purposeTracks, setTrackPurpose, sharedPurpose } from "../game/trackPurpose";
 import { mapBearing } from "../map/live";
 import { tipGrid, tipMuted } from "./tip";
-import { useBlueprintPieces, useBlueprintQuote } from "../game/quotes";
+import { useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
 import { blueprintParts, bpHover, switchRow, type BpPart } from "../game/blueprintStretches";
 import { locateNodes } from "./locate";
 import { copying } from "../game/clips";
@@ -45,8 +45,8 @@ const STREET_TRAM_ROW = 5;
 const BUSWAY_ROW = 9;
 /** the quote row of tram cars (sim `blueprint_cost_items`; 14 is a ferry route) */
 const TRAM_CARS = 15;
-/** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count */
-const BRT = 16, BRT_STATIONS = 17;
+/** T-3907: and of bus routes' BRT, road metres; T-3378: and of BRT stations, a count; T-4864: pending built moves */
+const BRT = 16, BRT_STATIONS = 17, TRACK_MOVES = 18;
 
 const NOUN = ["track", "station", "junction", "flyover", "flatCrossing", "car", "ground", "roadCrossing", "stationUpgrade", "passage", "route", "bus", "port", "boat", "ferryRoute", "tram car"]; // i18n-ignore: noun id
 /** "3 stations", "2 new cars": a counted noun by its id, the plural chosen in the message */
@@ -64,6 +64,7 @@ function rowName(r: BlueprintItem) {
   if (r.kind === 13) return counted("newBoat", r.quantity);
   if (r.kind === 14) return t("blueprint.ferryRoute", { distance: distance(r.quantity) });
   if (r.kind === TRAM_CARS) return t("blueprint.newTramCars", { count: r.quantity });
+  if (r.kind === TRACK_MOVES) return t("blueprint.trackMoves", { count: r.quantity });
   if (r.kind === 9) return counted("passage", r.quantity);
   if (r.kind === 7) return counted("roadCrossing", r.quantity);
   if (r.kind === 0 && (r.tracks === TRAM_ROW || r.tracks === TRAM_ROW + SINGLE_ROW_OFFSET)) return t("blueprint.lengthLevelTram", { distance: distance(r.quantity), level: levelWords(r) });
@@ -136,6 +137,8 @@ function rowTip(r: BlueprintItem) {
     if (n !== 1) factors.push([t("blueprint.stationsFactor"), String(n), 1]);
   } else if (r.kind === 14) {
     base = t("blueprint.ferryFree");
+  } else if (r.kind === TRACK_MOVES) {
+    base = t("blueprint.trackMovesTip");
   } else {
     // cars, buses, upgrades and passages: the average price of one, times how many
     base = t("blueprint.baseCostPer", { price: money(r.cost / Math.max(1, n)), noun: NOUN[r.kind] || "item" });
@@ -193,7 +196,7 @@ const pieces = (e: number, st: number) => tSeries([e ? t("blueprint.trackPieces"
 function OffCost({ items }: { items: BlueprintItem[] }) {
   const w = world.value, off = offTotals.value;
   if (!w || !(off.edges + off.stations)) return null;
-  const on = items.reduce((sum, r) => sum + (r.kind === 5 || r.kind === 11 || r.kind === 13 || r.kind === TRAM_CARS ? 0 : r.cost), 0);
+  const on = items.reduce((sum, r) => sum + (r.kind === 5 || r.kind === 11 || r.kind === 13 || r.kind === TRAM_CARS || r.kind === TRACK_MOVES ? 0 : r.cost), 0);
   const cost = w.money.blueprintCost - on;
   if (!(cost >= 0.5e6)) return null;
   return <span class="small muted num off-cost" onDblClick={() => void enableAll()} data-tip={t("blueprint.offTip", { pieces: pieces(off.edges, off.stations), cost: moneyCash(cost) })}>{t("blueprint.offCost", { money: money(cost) })}</span>;
@@ -296,11 +299,11 @@ function PickPurpose() {
   );
 }
 
-/** T-3746: Construct and Add point for a pick of one blueprint piece, as its track panel had them. */
+/** T-3746, T-4864: Add point for a pick of one piece (blueprint or built), plus Construct for a blueprint piece. */
 function PickOnePiece() {
   const p = bpPicked.value, w = world.value;
-  const e = !p.built && p.edges.length === 1 && !p.stations.length ? w?.edges.find((x) => x.id === p.edges[0]) : undefined;
-  if (!w || !e || e.built) return null;
+  const e = p.edges.length === 1 && !p.stations.length ? w?.edges.find((x) => x.id === p.edges[0]) : undefined;
+  if (!w || !e) return null;
   const cost = e.cost;
   const construct = async () => {
     const a = await edit({ op: "construct", edges: [e.id], stations: [] });
@@ -308,12 +311,10 @@ function PickOnePiece() {
   };
   return (
     <>
-      {(
-        <button class="btn icon" data-tip={t("trackInspector.addPointTip")} aria-label={t("trackInspector.addPoint")} onClick={() => void edit({ op: "addPoint", edge: e.id })}>
-          <Icon.addPoint />
-        </button>
-      )}
-      <button class="btn text" onClick={() => void construct()}>{t("trackInspector.construct", { price: money(cost) })}</button>
+      <button class="btn icon" data-tip={t("trackInspector.addPointTip")} aria-label={t("trackInspector.addPoint")} onClick={() => void edit({ op: "addPoint", edge: e.id })}>
+        <Icon.addPoint />
+      </button>
+      {!e.built && <button class="btn text" onClick={() => void construct()}>{t("trackInspector.construct", { price: money(cost) })}</button>}
     </>
   );
 }
@@ -436,7 +437,7 @@ export function BlueprintBar() {
 function KindRows({ items, only }: { items: BlueprintItem[]; only?: Set<number> }) {
   return (
     <>
-      {[...KINDS.map((kind, k): [MessageKey, number] => [kind, k]), ["blueprint.kindTramCars", TRAM_CARS] as [MessageKey, number], ["blueprint.kindBrt", BRT] as [MessageKey, number]].map(([kind, k]) => {
+      {[...KINDS.map((kind, k): [MessageKey, number] => [kind, k]), ["blueprint.kindTramCars", TRAM_CARS] as [MessageKey, number], ["blueprint.kindBrt", BRT] as [MessageKey, number], ["blueprint.kindTrackMoves", TRACK_MOVES] as [MessageKey, number]].map(([kind, k]) => {
         const rows = items.filter((r) => r.kind === k && (!only || only.has(k)));
         if (!rows.length) return null;
         return (
@@ -464,7 +465,7 @@ const levelsText = (r: { levelMin: Level; levelMax: Level }) =>
   r.levelMin === r.levelMax ? `${levelName(r.levelMin)} (${levelLabel(r.levelMin)})` : t("blueprint.levels", { from: levelLabel(r.levelMin), to: levelLabel(r.levelMax) });
 
 /** A row's or a part's off switch, a checkbox ticked while any of its pieces is on. */
-function OffSwitch({ on, what, flip }: { on: boolean; what: "joined" | "stretch" | "station"; flip: () => void }) {
+function OffSwitch({ on, what, flip }: { on: boolean; what: "joined" | "stretch" | "station" | "move"; flip: () => void }) {
   const tip = t("blueprint.switchTip", { on, what });
   return (
     <span class="check bp-switch" onClick={(e) => e.stopPropagation()}>
@@ -475,12 +476,28 @@ function OffSwitch({ on, what, flip }: { on: boolean; what: "joined" | "stretch"
 
 const hover = (edges: number[]) => ({ onPointerEnter: () => (bpHover.value = edges), onPointerLeave: () => (bpHover.value = []) });
 
+/** Label for one pending MovePlan group in the Cost breakdown (T-4864). */
+function moveGroupLabel(g: MovePlanGroupInfo): string {
+  const w = world.peek();
+  const stByNum = new Map<number, string>();
+  if (w) for (const s of w.save.stations) stByNum.set(s.num, s.name);
+  const stNums = new Set<number>(g.anchors);
+  for (const n of g.nodes) if (stByNum.has(n)) stNums.add(n);
+  if (g.edges.length === 0 && stNums.size === 1) {
+    const name = stByNum.get([...stNums][0]);
+    if (name) return t("blueprint.moveStation", { name });
+  }
+  const summary = pieces(g.edges.length, stNums.size);
+  return summary ? t("blueprint.movePieces", { pieces: summary }) : t("blueprint.moveGroup");
+}
+
 /** T-2269: the blueprint by part joined by track, each part's stations and stretches in track order;
- * a click puts the camera on it, the pointer over it highlights it on the map. Then trains, buses
- * and ferries, and the whole quote by kind. Collapsed until opened. */
+ * a click puts the camera on it, the pointer over it highlights it on the map. Then pending moves
+ * (T-4864), trains, buses and ferries, and the whole quote by kind. Collapsed until opened. */
 function BlueprintBreakdown({ items }: { items: BlueprintItem[] }) {
   const [open, setOpen] = useState(false);
   const pieces = useBlueprintPieces(open);
+  const moveGroups = useMovePlanGroups(open);
   const w = world.value;
   const parts = useMemo(() => (open && w && pieces ? blueprintParts(w, pieces) : []), [open, w, pieces]);
   // T-2339: each part one line until its chevron opens it, kept by its first piece across edits
@@ -488,8 +505,8 @@ function BlueprintBreakdown({ items }: { items: BlueprintItem[] }) {
   const partKey = (p: BpPart) => (p.edges.length ? `e${Math.min(...p.edges)}` : `s${p.stations[0]}`);
   const fold = (k: string) => setUnfolded((was) => { const s = new Set(was); s.has(k) ? s.delete(k) : s.add(k); return s; });
   useEffect(() => () => { bpHover.value = []; }, []);
-  // the switched-off blueprint counts, so a blueprint all switched off can be switched back on here
-  if (!items.length && !(w && w.money.blueprintCost > 0)) return null;
+  // the switched-off blueprint and pending moves count, so an all-off plan can be switched back on here
+  if (!items.length && !(w && w.money.blueprintCost > 0) && !w?.movePlan) return null;
   return (
     <details class="blueprint-breakdown" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>{t("blueprint.breakdown")}</summary>
@@ -526,6 +543,27 @@ function BlueprintBreakdown({ items }: { items: BlueprintItem[] }) {
               )}
             </ul>
           </div>
+          );
+        })}
+        {moveGroups.map((g) => {
+          const plan = w?.movePlan;
+          const hoverEdges = g.edges.length ? g.edges : g.anchors.map((m) => plan?.anchors.get(m)?.piece).filter((e): e is number => e !== undefined);
+          const locNodes = g.nodes.length || g.anchors.length
+            ? [...g.nodes, ...g.anchors]
+            : g.edges.flatMap((id) => { const e = w?.edges.find((x) => x.id === id); return e ? [e.a, e.b] : []; });
+          return (
+            <div class="bp-part" key={`mp-${g.root}`}>
+              <ul class="rows pick blueprint-items">
+                <li class={"bp-part-head" + (g.off ? " bp-off" : "")} {...hover(hoverEdges)} onClick={() => locateNodes(locNodes)}>
+                  <span class="bp-fold-gap" />
+                  <OffSwitch on={!g.off} what="move" flip={() => void edit({ op: "movePlanOff", root: g.root, off: !g.off })} />
+                  <span class="grow">{moveGroupLabel(g)}</span>
+                  <span class="val">{money(g.cost)}</span>
+                  <button class="btn icon mini" data-tip={t("movePlan.discard")} aria-label={t("movePlan.discard")}
+                    onClick={(e) => { e.stopPropagation(); void edit({ op: "discardMoveGroup", root: g.root }); }}><Icon.cross /></button>
+                </li>
+              </ul>
+            </div>
           );
         })}
         <KindRows items={items} only={NOT_TRACK} />

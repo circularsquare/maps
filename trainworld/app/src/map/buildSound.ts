@@ -32,7 +32,7 @@ function soundOf(i: Intent): BuildSound | null {
     case "setTrainCount": case "setHeadway": case "lineCars": case "lineFast": case "lineOneWay": case "lineExact": case "linePairs": case "lineLimit":
     case "setStops": case "insertStop": case "toggleStop": case "oneWayStop": case "lineVia": case "dropVia": case "platformStop": case "dropStop": case "endLineAt": case "stopPassed": case "orderStops": case "sortStops": case "turnEnd": case "openLoop": case "removeLine": case "copyLine": case "lineGroup": case "groupMembers":
     case "busSpacing": case "busHand": case "busHandStop": case "busBrt": // T-2940: a bus line's stops, as a train line's
-    case "addTrack": case "addPoint": case "edgeLevel": case "edgesLevel": case "edgesKind": case "edgesTracks": case "flying":
+    case "addTrack": case "addPoint": case "edgeLevel": case "edgesLevel": case "edgesKind": case "edgesTracks": case "flying": case "discardMoveGroup":
       return "pop";
     case "rebuild": return null; // sounds once the worker has accepted it (afterEditSound)
     default:
@@ -44,7 +44,7 @@ function soundOf(i: Intent): BuildSound | null {
  * them; one added only to the blueprint (no charge) gets the quiet pop. */
 function afterEditSound(op: EditOp, a: EditAnswer) {
   switch (op.op) {
-    case "construct": case "constructAll": case "constructLine": case "rebuild":
+    case "construct": case "constructAll": case "constructLine": case "constructMoveGroup": case "rebuild":
       playBuild("construct");
       break;
     case "stationUpgrade": case "link":

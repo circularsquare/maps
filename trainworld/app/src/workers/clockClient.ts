@@ -84,7 +84,7 @@ type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
  * answered (a panel just opened) goes at once. */
 const POLL_READS = new Set<ClockQ["what"]>(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
   "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "linePairs", "passingSpots", "upgradeCosts", "upgradeCost", "platformCost", "junction",
-  "flyover", "blueprintQuote", "blueprintPieces", "lineCost"]);
+  "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "movePlanGroupCost", "lineCost"]);
 const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
 /** a read unanswered this long, ms, no longer counts as queued (a worker that never answers holds no read for ever) */

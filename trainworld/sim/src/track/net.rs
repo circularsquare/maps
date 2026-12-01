@@ -950,6 +950,8 @@ pub enum Issue {
     NoRoomToSpread { node: u32 },
     /// T-4864: moving a station would stretch an existing passage past `PASSAGE_MAX_M`.
     PassageTooLong { a: u32, b: u32 },
+    /// T-4864: drawing a branch from or placing a station on a node/edge with a pending `MovePlan`.
+    PendingMove,
 }
 
 /// What the raw setters touched since the last `take_touch`.

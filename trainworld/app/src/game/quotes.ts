@@ -89,3 +89,59 @@ export function useLineQuote(num: number | null): { build: number; trains: numbe
   const a = useLatestAnswer(num === null ? null : () => lineQuote(num, v).then((q) => q && { num, ...q }), [num, v]);
   return a && a.num === num ? a : null;
 }
+
+/** T-4864: one connected pending MovePlan group for the Build tab Cost breakdown (`TrackApi.move_plan_groups`). */
+export interface MovePlanGroupInfo {
+  root: number;
+  off: boolean;
+  cost: number;
+  nodes: number[];
+  edges: number[];
+  anchors: number[];
+}
+
+function parseMovePlanGroups(d: Float64Array | null): MovePlanGroupInfo[] {
+  if (!d || d.length < 1) return [];
+  const count = d[0];
+  const out: MovePlanGroupInfo[] = [];
+  let k = 1;
+  for (let i = 0; i < count && k + 5 < d.length; i++) {
+    const root = d[k], off = d[k + 1] !== 0, cost = d[k + 2] * 1e6;
+    const nn = d[k + 3], ne = d[k + 4], na = d[k + 5];
+    k += 6;
+    const nodes: number[] = [], edges: number[] = [], anchors: number[] = [];
+    for (let j = 0; j < nn && k < d.length; j++) nodes.push(d[k++]);
+    for (let j = 0; j < ne && k < d.length; j++) edges.push(d[k++]);
+    for (let j = 0; j < na && k < d.length; j++) anchors.push(d[k++]);
+    out.push({ root, off, cost, nodes, edges, anchors });
+  }
+  return out;
+}
+
+let mpGroups: { v: number; p: Promise<MovePlanGroupInfo[] | null> } | null = null;
+/** T-4864: pending MovePlan groups and their construct costs (US$) at world version `v`. */
+export function useMovePlanGroups(shown: boolean): MovePlanGroupInfo[] {
+  const w = world.value;
+  const v = w?.version ?? -1;
+  const active = shown && !!w?.movePlan;
+  const res = useLatestAnswer(
+    active
+      ? () => {
+          if (mpGroups?.v !== v) mpGroups = { v, p: settled(v, () => queryClock({ what: "movePlanGroups" })).then(parseMovePlanGroups) };
+          return mpGroups.p;
+        }
+      : null,
+    [v, active],
+  );
+  return active ? (res ?? []) : [];
+}
+
+/** T-4864: construct cost (US$) of one connected MovePlan group `root`; null while loading or when `root` is null. */
+export function useMovePlanGroupCost(root: number | null): number | null {
+  const v = world.value?.version ?? -1;
+  const a = useLatestAnswer(
+    root === null ? null : () => settled(v, () => queryClock({ what: "movePlanGroupCost", root })).then((d) => (d ? { root, cost: d[0] * 1e6 } : null)),
+    [root, v],
+  );
+  return a && a.root === root ? a.cost : null;
+}

@@ -377,10 +377,10 @@ impl TrackApi {
         }
     }
 
-    /// Add a point to a blueprint edge (T-2951): a plain node where (x, y) projects onto it, the
-    /// shape unchanged, as a station's split leaves it; the node then drags like any other. On an
-    /// edge already in `MovePlan` (T-4864), inserts a PI into the planned alignment instead.
-    /// Unmoved constructed track stays refused until M3 ships the built-track Add point UI.
+    /// Add a point to a track edge (T-2951, T-4864): a plain node where (x, y) projects onto it,
+    /// the shape unchanged, as a station's split leaves it; the node then drags like any other
+    /// (on unmoved constructed track, splits cleanly at zero cost without disrupting running lines).
+    /// On an edge already in `MovePlan`, inserts a PI into the planned alignment instead.
     /// One undoable edit.
     pub fn add_point(&mut self, id: u32, x: f64, y: f64) -> u32 {
         if !self.w.net.edge_ok(id) {
@@ -406,9 +406,6 @@ impl TrackApi {
 
     fn add_point_at(&mut self, id: u32, s: f64) -> u32 {
         let net = &self.w.net;
-        if net.edge_built[id as usize] {
-            return self.refuse(Issue::NodeInUse { node: net.edge_a[id as usize] });
-        }
         if let Err(i) = net.split_plan(id, s) {
             return self.refuse(i);
         }

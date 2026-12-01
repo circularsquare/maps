@@ -390,7 +390,8 @@ impl TrackApi {
                                 stops.contains(n)
                                     || edges.iter().any(|&e| net.edge_ok(e) && (net.edge_a[e as usize] == *n || net.edge_b[e as usize] == *n))
                             })
-                            || g.anchors.iter().any(|m| stops.contains(m)))
+                            || g.anchors.iter().any(|m| stops.contains(m))
+                            || stops.iter().any(|&m| net.anchor_of(m).is_some_and(|(e, _)| g.edges.contains(&e))))
                 })
                 .map(|g| g.root)
                 .collect();

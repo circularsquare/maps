@@ -195,6 +195,10 @@ export type EditOp =
   /** T-3892: a ferry line's boat size (0 Small, 1 Medium, 2 Large), with that size's dwell and turnaround */
   | { op: "ferryBoat"; line: number; boat: 0 | 1 | 2 }
   | { op: "constructAll" }
+  /** T-4864: construct, discard or toggle one connected MovePlan group by its root id */
+  | { op: "constructMoveGroup"; root: number }
+  | { op: "discardMoveGroup"; root: number }
+  | { op: "movePlanOff"; root: number; off: boolean }
   /** switch blueprint track and stations off or on (T-333): Construct and the quote skip what is off; one undoable edit */
   | { op: "blueprintOff"; edges: EdgeId[]; stations: NodeId[]; off: boolean }
   | { op: "constructLine"; line: number }
@@ -586,6 +590,8 @@ export type ToClock =
         | { what: "rebuildQuote"; edges: number[]; stations: number[]; level: number | null; kind: number; tracks: number; parts?: number[] }
         | { what: "blueprintQuote" }
         | { what: "blueprintPieces" }
+        | { what: "movePlanGroups" }
+        | { what: "movePlanGroupCost"; root: number }
         | { what: "lineCost"; line: number }
         | { what: "buildingQuote"; id: number | null; corners: number[] }
         | { what: "linePairs"; line: number };
