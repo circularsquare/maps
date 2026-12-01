@@ -26,6 +26,11 @@ import { pickAt, trackUnder } from "./trackPick";
 import { removePieces, removeTracks } from "../game/blueprintPick";
 import { edgeOff, nodeOff, stationOff } from "./visibility";
 
+/** A drawn station's rendered middle, local units: its node plus its platform shape's offset (matching STATION_VS). */
+function stationMiddle(n: NonNullable<Tools["pickNet"]>, i: number): [number, number] {
+  return [n.stations[i * 3] + (n.stationShape?.[i * 4] ?? 0), n.stations[i * 3 + 1] + (n.stationShape?.[i * 4 + 1] ?? 0)];
+}
+
 /** What a click with the delete tool would remove: a station, a flyover, else a stretch of
  * track, else a bus line (train lines are removed from the Lines tab). */
 export function deletePick(tk: Tools, px: number, py: number): (Removable & { lx: number; ly: number }) | null {
@@ -47,7 +52,8 @@ export function deletePick(tk: Tools, px: number, py: number): (Removable & { lx
     const s = tk.snap(px, py, tk.map.unproject([px, py]));
     const e = s.kind === "edge" ? edgeOf(w, s.edge) : undefined;
     if (s.kind === "edge" && !(e && (e.a === node || e.b === node)) && !onPlatform(w.nodes.get(node), s.edge, s.lx, s.ly)) return { kind: "track", edge: s.edge, lx: s.lx, ly: s.ly };
-    return {kind:"station",node,lx:n.stations[station*3],ly:n.stations[station*3+1]};
+    const [lx, ly] = stationMiddle(n, station);
+    return { kind: "station", node, lx, ly };
   }
   // T-4284: only the nodes near the pointer (12 px and more), in the world's order; every node with the map pitched
   const at = pointerLocal(tk.overlay, px, py);
@@ -125,6 +131,11 @@ export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly:
     return node && node.platform > 0 && !node.bus && !node.port && !stationOff(String(id)) ? node : null;
   };
   const hit = (id: number) => {
+    const i = n.stationIds.indexOf(String(id));
+    if (i >= 0) {
+      const [lx, ly] = stationMiddle(n, i);
+      return { kind: "station" as const, node: id, lx, ly };
+    }
     const node = w.nodes.get(id)!, [lx, ly] = toLocal(node.lng, node.lat);
     return { kind: "station" as const, node: id, lx, ly };
   };
