@@ -3,20 +3,21 @@
 import { toMerc01 } from "../map/geo";
 import { TRAITS } from "./editTraits";
 import type { ClockState, EditOp, ToClock } from "./protocol";
+import { goesAheadRule, isPreview, jumpsAhead, passesFollowUp, passesHeld, waitsFollowUp, type Held } from "./clockFollowUpOrder";
 import { forget, game, localOf, sendRows, sendState, shiftFrom, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, modelDown, recover } from "./clockPanic";
 import { diagramOn, postDiagram, posted } from "./clockPost";
-import { api, lapped, messages, packLngLat, piece, putMessages, putPiece, putTiming, send, timing } from "./clockState";
+import { api, gameNow, lapped, messages, packLngLat, piece, putMessages, putPiece, putTiming, send, timing } from "./clockState";
 import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
-import { bookTrains, gameNow } from "./clockMoney";
+import { bookTrains } from "./clockMoney";
+
+export { isPreview, jumpsAhead, passesFollowUp, passesHeld, waitsFollowUp, type Held };
 
 // T-1039: previews the main thread no longer wants (`previewStale`, sent outside the queue) are
 // answered `stale` without being worked out, or while they wait for masks
 export let previewStaleSeq = 0;
 
 export const stale = (seq: number) => seq <= previewStaleSeq;
-type PreviewMsg = Extract<ToClock, { kind: "preview" | "previewEdge" | "previewNode" | "previewNodes" }>;
-export const isPreview = (m: ToClock): m is PreviewMsg => m.kind === "preview" || m.kind === "previewEdge" || m.kind === "previewNode" || m.kind === "previewNodes";
 export function sendStale(seq: number) {
   send({ kind: "preview", seq, stale: true, ok: false, cost: 0, lengthM: 0, mult: 0, issues: [], verts: new Float64Array(0), pts: new Float32Array(0) });
 }
@@ -30,9 +31,6 @@ export function sendStale(seq: number) {
 // T-3803: its state is built a piece a task, and an edit that comes between the pieces goes ahead
 // (`goesAhead`), the two edits sharing one state.
 
-/** messages answered ahead of an edit's follow-up: they read the model and change nothing (T-4214: and the delete
- * question's trial of a removal, which a delete clicked right after an edit waited a whole state for) */
-export const jumpsAhead = (m: ToClock) => isPreview(m) || m.kind === "previewStation" || (m.kind === "query" && (m.q.what === "removal" || m.q.what === "removalSpans"));
 /** how long an `early` edit's state waits for the ghost the track tool asks on its answer, ms */
 export const EARLY_WAIT_MS = 30;
 /** T-2404: an early edit's follow-up is held while the track tool keeps asking ghosts (the pointer
@@ -44,8 +42,6 @@ export const HOLD_MS = 5000;
 /** T-2766: a stop click's follow-up (network, trips, boarding, demand's snapshot) is held until no stop click has
  * come for this long, ms, so quick clicks share one (players click stops 0.2 to 0.6 s apart); its rows went at once */
 const STOP_REST_MS = 500;
-/** an early edit's follow-up held: until when, and whether it is stop clicks' (T-2766), which only stop clicks join */
-interface Held { until: number; stops: boolean }
 /** What a follow-up's state is, so two edits' can be one: `net`, the renderer's network built again (not for a train
  * count or a name, T-229, T-3803); `name`, a name edit's (the schematic's graph sent again; a full state after all if
  * the drawn pieces are to move to a new anchor); `service`, a train count's (its lead is timed from `at`, when the edit
@@ -196,11 +192,7 @@ function pump(f: FollowUp) {
  * service (a train count's lead is sized to a train count's state, T-1071) when `f` builds the network and its rows can
  * go as a rows state (a network posted, no anchor move pending) */
 export function goesAhead(m: ToClock, f: FollowUp): boolean {
-  // T-4214: a station's name after its edit joins that edit's state, as a rename's rows would
-  if (m.kind === "stationName") return f.ask.net && !!posted.net && !shiftFrom && m.game === game;
-  if (m.kind !== "edit" || !f.ask.net || !posted.net || shiftFrom) return false;
-  if (m.game !== undefined && m.game !== game) return false;
-  return !TRAITS[m.op.op].ownState && !isServiceOp(m.op);
+  return goesAheadRule(m, { net: f.ask.net, hasPostedNet: !!posted.net, hasShift: !!shiftFrom, game, isService: isServiceOp });
 }
 /** T-1071, T-1073: an edit that changes only the service (a train count takes effect a moment ahead); an undo or redo
  * does when the step it takes back was one */
@@ -240,19 +232,6 @@ export function holdOn() {
   const rest = f.held.stops ? STOP_REST_MS : REST_MS;
   followTimer = setTimeout(() => stepThenRun(f), Math.max(1, Math.min(rest, f.held.until - performance.now()))) as unknown as number;
 }
-/** T-4272: messages that go at once, a follow-up waiting or not: the page's money figures from the world it holds, a paid
- * edit's split it read off it, and the clock. None reads what a follow-up changes or sends (T-2766's stop clicks and
- * T-2404's holds passed them already), and each ran a waiting follow-up whole in one block, which the next click waited
- * behind (0.4-2.5 s on her Asia save, notes/T-4267-measure.md) */
-export const passesFollowUp = (m: ToClock) => STOP_KINDS.has(m.kind);
-/** T-4272: demand's results, which may not reach the model ahead of its state (T-1407) and which nothing waits on: kept,
- * in order, until no follow-up waits (`keepUntilState`), instead of running it whole. T-4281: and every question but those
- * answered ahead (`jumpsAhead`): the page reads a panel's figures or a quote against the world it holds (a line's counts
- * by its stops, a quote by the world's version), so each is answered after the state holding the model it reads, and
- * none runs that state in one block, which a click sent after it waited behind (`today`, the Build tab's quote: a whole
- * follow-up, 0.4-1 s on her Asia save). T-4272: and the page's new hour (`epoch`), whose trips follow that state. A held
- * follow-up keeps its own passes (`passesHeld`); anything else still ends it. */
-export const waitsFollowUp = (m: ToClock, f: FollowUp) => m.kind === "riders" || m.kind === "transfers" || (m.kind === "epoch" && !f.held) || (m.kind === "query" && !f.held && !jumpsAhead(m));
 /** each with the game it came in, as a game opened or rebuilt since (queued ahead of them) clears what they set */
 type Kept = { m: ToClock; game: number };
 let keptMsgs: Kept[] = [];
@@ -286,18 +265,6 @@ function stateWent() {
   keptMsgs = [];
   onStateWent?.(msgs);
 }
-/** T-2404: messages a held follow-up stays held for: they read nothing it would change (blueprint
- * track changes no line's run), and a later early edit joins it. T-2766: a stop click's, the next stop click and the
- * line tool's reads of the track model's lines, which the click changed already */
-export const passesHeld = (m: ToClock, h: Held) => h.stops
-  ? (m.kind === "edit" && !!m.rows) || (m.kind === "query" && STOP_QUERIES.has(m.q.what)) || STOP_KINDS.has(m.kind)
-  : (m.kind === "edit" && !!m.early) || (m.kind === "query" && HELD_QUERIES.has(m.q.what)) || HELD_KINDS.has(m.kind);
-const STOP_QUERIES = new Set(["stopTiers", "linePlatforms", "stopGap", "insertStop", "clickPath", "passedStations", "orderGaps"]);
-/** the page's money figures from the world each click's rows gave it, and the clock: none reads what the follow-up sends */
-const STOP_KINDS = new Set<ToClock["kind"]>(["income", "points", "regionShares", "chargeShares", "clock"]);
-/** demand's results and the clock: money, riders and trips, none of which a blueprint changes */
-const HELD_KINDS = new Set<ToClock["kind"]>(["income", "points", "regionShares", "riders", "transfers", "epoch", "clock"]);
-const HELD_QUERIES = new Set(["today", "lineAccount", "linePeriods", "linesPeriods", "lineWaits", "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineHeld"]);
 /** T-2404: the blueprint edges the last edit made or changed, local x, y, z each, for the client's
  * stand-ins while their state is held (read from the track model, not kept: one may be gone) */
 export function heldEdges(): Float32Array[] {

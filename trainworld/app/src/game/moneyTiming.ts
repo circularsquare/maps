@@ -11,7 +11,8 @@
 import { PERIODS } from "./periods";
 import { dayKindOf, type DayKind } from "./days";
 
-const enum Shape { Tent, Falling, Valley }
+const Shape = { Tent: 0, Falling: 1, Valley: 2 } as const;
+type Shape = (typeof Shape)[keyof typeof Shape];
 /** boarding.rs `SHAPE`, in PERIODS order */
 const SHAPE: Shape[] = [Shape.Tent, Shape.Tent, Shape.Tent, Shape.Falling, Shape.Valley];
 

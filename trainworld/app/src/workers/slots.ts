@@ -149,6 +149,11 @@ export function heldNew() {
   saves.editAt = Date.now();
   saves.seenEdit = 0;
 }
+/** Mark the active game dirty/edited now, so autosave and cloud sync pick up the change. */
+export function markEdited() {
+  saves.dirty = saves.edited = true;
+  saves.editAt = Date.now();
+}
 
 /** T-3734: why the game in hand may not be written to its slot now, first match in the order the saves panel names
  * it; null if it may. `attempting`: for a write about to be tried, which is itself the retry of a failed write or

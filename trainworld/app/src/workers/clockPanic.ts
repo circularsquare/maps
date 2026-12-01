@@ -7,7 +7,7 @@ import { frameKindNumber } from "../game/frame";
 import { timeZoneTable } from "../game/localTime";
 import { START_CASH } from "./saveFile";
 import { isMemoryFailure, loadFailKey } from "../game/loadText";
-import { saves } from "./slots";
+import { letGoSlot, saves } from "./slots";
 import { TRAITS } from "./editTraits";
 import { PROFILE_VARS, SLOTS } from "../map/profiles";
 import { putXferSet } from "./clockDemand";
@@ -15,8 +15,7 @@ import { dropFollowUp, followUp, settleOwedNow } from "./clockFollowUp";
 import { blocksIn, masksIn, openNetwork, putTerrainIndexIn, putWorldWaterIn, roadFeed, streetsIn } from "./clockGround";
 import { restart } from "./clockMain";
 import { renumberLineRecords } from "./clockEdits";
-import { gameNow } from "./clockMoney";
-import { api, messages, mode, putApi, putHolidaysSent, putMessages, putRowsSent, rowsSent, send, setMode, syncFrame } from "./clockState";
+import { api, bindCashSync, gameNow, messages, mode, putApi, putHolidaysSent, putMessages, putRowsSent, rowsSent, send, setMode, syncFrame } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
 import type { EditOp } from "./protocol";
 
@@ -41,6 +40,7 @@ type Counts = { cash: number; fleet: number; fleetFast: number; fleetBus: number
 /** the network as of the last whole copy (`journal` holds the edits after it), and cash and fleet as of the last edit */
 type Kept = Counts & { net: Uint8Array; lineIds: Map<string, string> | null };
 export let kept: Kept | null = null;
+bindCashSync((cash) => { if (kept) kept.cash = cash; });
 function countsNow(a: TrackApi): Counts {
   return { cash: a.cash(), fleet: a.fleet(), fleetFast: a.fleet_fast(), fleetBus: a.fleet_bus(), fleetFerry: a.fleet_ferry(), fleetFerrySmall: a.fleet_ferry_small(), fleetFerryLarge: a.fleet_ferry_large(), fleetTram: a.fleet_tram() };
 }
@@ -305,6 +305,14 @@ export async function recover(err: unknown, what: string, notice: string, at: nu
 export function panicLater(err: unknown, what: string) {
   const at = performance.now();
   putMessages(messages.then(() => recover(err, what, MODEL_RESTORED, at)));
+}
+/** T-3788: a load into the running game failed (the slot is untouched): the same ending as an open that failed */
+export function failInPlace(err: unknown, name: string) {
+  const panicked = isPanic(err) ? afterLoadPanic(err) : null;
+  const slot = saves.activeSlot;
+  letGoSlot();
+  send({ kind: "openFailed", from: "slot", slot, name, ...openFailReason(err, panicked, loadFailKey(String(err))) });
+  if (panicked === null) console.error("account copy did not load:", err);
 }
 export function putModelDown(v: typeof modelDown) { modelDown = v; }
 export function putPanicAfterEdit(v: typeof panicAfterEdit) { panicAfterEdit = v; }

@@ -11,10 +11,12 @@ import { newDay, newHour, addEntry, type DayLedger, type HourLedger, type SaveHe
 import type { MoneyState, RegionNow } from "./protocol";
 import { saves } from "./slots";
 import { serviceEditMs } from "./clockFollowUp";
-import { game, moneyLag } from "./clockMain";
+import { game } from "./clockMain";
 import { kept } from "./clockPanic";
 import { moneyPost, patchMode } from "./clockPost";
-import { achievements, api, borders, clk, copyOf, costHour, dayShift, fareHour, fares, goals, guide, heldCharges, holidayData, hourLedger, hourShape, incomePerHour, kindOfLine, ledger, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, lineIncome, lineNotes, linePoints, lineRides, lineShares, loan, modded, mode, moneyFrozen, NP, partCost, partFare, partHour, peakC, prices, putHourLedger, putLedger, putLoan, putPartCost, putPartFare, putPartHour, putSettledT, rideHour, ridesPerHour, rowOfLine, runTail, send, settledT, stars, syncHolidays, TEN, upkeepRegions, wallNow } from "./clockState";
+import { achievements, api, borders, copyOf, costHour, dayShift, fareHour, fares, gameNow, goals, guide, heldCharges, holidayData, hourLedger, hourShape, incomePerHour, kindOfLine, ledger, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, lineIncome, lineNotes, linePoints, lineRides, lineShares, loan, modded, mode, moneyFrozen, moneyLag, moneyNow, NP, partCost, partFare, partHour, peakC, prices, putHourLedger, putLedger, putLoan, putPartCost, putPartFare, putPartHour, putSettledT, rideHour, ridesPerHour, rowOfLine, runTail, send, settledT, stars, syncHolidays, TEN, upkeepRegions } from "./clockState";
+
+export { gameNow, moneyNow };
 
 /** T-531: each region's ledgers, kept as the network's (a zone id; "" outside every zone or not yet
  * placed, so the regions add up to the network) */
@@ -25,21 +27,11 @@ let sentCash = NaN, sentFares = NaN;
 
 // ---------------------------------------------------------------- money (T-028)
 
-export function gameNow(): number {
-  return clk.t + Math.max(0, (wallNow() - clk.at) / 1000) * clk.rate;
-}
-
 /** T-1071: wall seconds after the clock a train count or headway edit takes effect: room for this
  * worker's own time on it, twice over, and the main thread's frame, so its new trips are on screen
  * before anything they change is drawn. */
 export function serviceLeadS(): number {
   return Math.min(2, 0.25 + (2 * serviceEditMs) / 1000);
-}
-
-/** Money's now: the clock, or the time settled up to if the clock has been set back behind it, so
- * a charge or the day shown never lands on a day already closed (T-488). */
-export function moneyNow(): number {
-  return Math.max(gameNow(), settledT);
 }
 
 /** The entry for `key` in a ledger kept in order of `at`, made if missing (in its place, so a day or

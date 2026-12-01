@@ -1,28 +1,22 @@
 // The clock worker's shared state and its small helpers: the model, the frame, the ledgers, the clock, the mode (T-2374). Other clock worker modules read these bindings and write them through the `put` functions.
 
-import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
+import type { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, toLocal } from "../map/geo";
 import { CITIES, cityById, cityWithin, HOME_CITY, NEW_GAME_FRAME, zoneCountry } from "../game/cities";
 import { frameKindName, makeFrame, type Frame, type FrameSpec } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { LOAN_AMOUNTS, loanAllowed, loanBalance, loanProfit, newLoan, type Loan } from "../game/loan";
 import { type LineShape } from "../game/lineShape";
-import { type Fares } from "../game/fareCurve";
-import { runFactorOf } from "../game/income";
+import { faresOf, START_FARE, type Fares } from "../game/fareCurve";
+import { startNodes } from "../game/fareDefault";
+import { FARE_BASELINE, FARE_E, incomeScale, runFactorOf, START } from "../game/income";
 import { DAY_KINDS, dayKindOf } from "../game/days";
 import { kindOfIn, rowOfDay, rowOfIn, type DayRow, type HolidayData } from "../game/holidayCalendar";
 import { shiftAt } from "../game/localTime";
 import { between, lagged, table, type KindOf, type PerHour } from "../game/moneyTiming";
 import { type PlaceOutlines } from "../map/coarseOutlines";
-import { NEW_LINE_CARS, START_CLOCK, type GameMode, type DayLedger, type HourLedger, type NewHeadways, type GuideSave, type Achieved } from "./saveFile";
+import { NEW_LINE_CARS, START_CLOCK, type GameMode, type DayLedger, type HourLedger, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved } from "./saveFile";
 import type { FromClock } from "./protocol";
-import { loadFailKey } from "../game/loadText";
-import { letGoSlot, saves } from "./slots";
-import { sendTrips } from "./clockDemand";
-import { startFares } from "./clockFares";
-import { firstBuiltAt, lineFirstStops, moneyLag } from "./clockMain";
-import { gameNow, moneyNow } from "./clockMoney";
-import { afterLoadPanic, isPanic, kept, openFailReason } from "./clockPanic";
 
 /** Run 0 of each line is resampled this often (m) for the renderer's line texture. */
 export const SAMPLE_STEP = 50;
@@ -62,7 +56,18 @@ export let timing: Record<string, number> = {};
 // Money and the clock (T-028). The main thread's clock is the game's; it tells this worker each
 // time it is set, paused or changes speed, and the worker settles fares and running costs one game
 // hour at a time from that.
+/** T-1906: a new game's fares, round ones where it starts (`spec.start`, else the home city); every
+ * other country charges them by its income over that country's until the player sets a scale. */
+export function startFares(spec?: NewGameSpec): Fares {
+  const country = (spec?.start ? CITIES.find((x) => x.id === spec.start)?.country : undefined) ?? cityById(HOME_CITY).country;
+  return { ...faresOf({ nodes: startNodes(country) }, START_FARE), scales: { [START]: incomeScale(country) }, baseline: FARE_BASELINE, basis: "usd", income: FARE_E };
+}
 export let fares: Fares = startFares();
+/** T-2679: the first built station's lng and lat (lowest node id), as the last state was built. */
+export let firstBuiltAt: [number, number] | null = null;
+export let moneyLag = 0;
+/** each line's first stop, lng and lat (null with none), as the last state was built */
+export let lineFirstStops = new Map<number, [number, number] | null>();
 export let ledger: DayLedger[] = [];
 export let hourLedger: HourLedger[] = [];
 /** fare income per game hour in each period, US$M (from the main thread's demand results), per
@@ -99,10 +104,10 @@ export const outlinesGot = new Promise<PlaceOutlines | null>((got) => { outlines
 export let outlinesRead: Promise<void> = Promise.resolve();
 export let holidaysSent = "", rowsSent = "";
 export const kindOfLine = (id: number): KindOf => kindOfIn(holidayData, lineCountries.get(id));
-export function loadHolidays() {
+export function loadHolidays(onChange?: () => void) {
   void import("../game/holidays.json").then((m) => {
     holidayData = m.default as unknown as HolidayData;
-    if (syncHolidays()) sendTrips();
+    if (syncHolidays()) onChange?.();
   }, () => {});
 }
 /** Send the track model each line's days whose kind is not the day number's, with their kind
@@ -245,6 +250,16 @@ export const heldCharges = new Map<number, { day: number; hour: number; build: n
 export const wallNow = () => performance.timeOrigin + performance.now();
 export let clk = { t: START_CLOCK, rate: 0, at: wallNow() };
 
+export function gameNow(): number {
+  return clk.t + Math.max(0, (wallNow() - clk.at) / 1000) * clk.rate;
+}
+
+/** Money's now: the clock, or the time settled up to if the clock has been set back behind it, so
+ * a charge or the day shown never lands on a day already closed (T-488). */
+export function moneyNow(): number {
+  return Math.max(gameNow(), settledT);
+}
+
 /** T-4281: this worker's tasks of the last few seconds, each [name, wall start, wall end], so an edit's answer can say what
  * it waited behind between the page sending it and its apply (`waitedFor`): a message takes its turn only between tasks */
 const laps: [string, number, number][] = [];
@@ -296,14 +311,6 @@ export let partFare = (START_CLOCK % 3600) / 3600, partCost = partFare;
  * without one pays evenly (T-284) */
 export const hourShape = new Map<number, Float32Array>();
 
-/** T-3788: a load into the running game failed (the slot is untouched): the same ending as an open that failed */
-export function failInPlace(err: unknown, name: string) {
-  const panicked = isPanic(err) ? afterLoadPanic(err) : null;
-  const slot = saves.activeSlot;
-  letGoSlot();
-  send({ kind: "openFailed", from: "slot", slot, name, ...openFailReason(err, panicked, loadFailKey(String(err))) });
-  if (panicked === null) console.error("account copy did not load:", err);
-}
 /** T-728: the game's mode, start zone and opened zones, kept in the save's header (`opened` absent
  * in a save from before it) */
 export let mode: GameMode = "normal";
@@ -339,6 +346,9 @@ export function setMode(m: GameMode) {
 }
 /** T-1661, T-2022: the loan out, null for none */
 export let loan: Loan | null = null;
+let onCashChange: ((cash: number) => void) | null = null;
+/** Hook for panic recovery's crash copy (`clockPanic.ts`) to stay in sync when cash changes here. */
+export function bindCashSync(fn: (cash: number) => void) { onCashChange = fn; }
 /** A loan, or paying off what is left of it (r 0 done, else refused: a sandbox, a loan already out, a size that is not offered, payments past the profits (T-1906), no loan, too little cash). */
 export function loanOp(op: { op: "borrow"; amount: number } | { op: "repay" }): number {
   const a = api!;
@@ -355,7 +365,7 @@ export function loanOp(op: { op: "borrow"; amount: number } | { op: "repay" }): 
     a.set_cash(a.cash() - left);
     loan = null;
   }
-  if (kept) kept.cash = a.cash();
+  onCashChange?.(a.cash());
   return 0;
 }
 /** T-3478: the first load is opening a file or backup picked before the reload, which is in no slot until it opens */
@@ -425,6 +435,7 @@ export function putDiagramInside(v: typeof diagramInside) { diagramInside = v; }
 export function putEmptyTrack(v: typeof emptyTrack) { emptyTrack = v; }
 export function putEpoch(v: typeof epoch) { epoch = v; }
 export function putFares(v: typeof fares) { fares = v; }
+export function putFirstBuiltAt(v: typeof firstBuiltAt) { firstBuiltAt = v; }
 export function putFrame(v: typeof frame) { frame = v; }
 export function putFreezeMemory(v: typeof freezeMemory) { freezeMemory = v; }
 export function putFreezePort(v: typeof freezePort) { freezePort = v; }
@@ -439,6 +450,7 @@ export function putHourLedger(v: typeof hourLedger) { hourLedger = v; }
 export function putIncomePerHour(v: typeof incomePerHour) { incomePerHour = v; }
 export function putInitIncoming(v: typeof initIncoming) { initIncoming = v; }
 export function putLedger(v: typeof ledger) { ledger = v; }
+export function putLineFirstStops(v: typeof lineFirstStops) { lineFirstStops = v; }
 export function putLineIncome(v: typeof lineIncome) { lineIncome = v; }
 export function putLineNotes(v: typeof lineNotes) { lineNotes = v; }
 export function putLinePoints(v: typeof linePoints) { linePoints = v; }
@@ -457,6 +469,7 @@ export function putOpened(v: typeof opened) { opened = v; }
 export function putOutlinesRead(v: typeof outlinesRead) { outlinesRead = v; }
 export function putPageModded(v: typeof pageModded) { pageModded = v; }
 export function putMoneyFrozen(v: typeof moneyFrozen) { moneyFrozen = v; }
+export function putMoneyLag(v: typeof moneyLag) { moneyLag = v; }
 export function putPartCost(v: typeof partCost) { partCost = v; }
 export function putPartFare(v: typeof partFare) { partFare = v; }
 export function putPartHour(v: typeof partHour) { partHour = v; }

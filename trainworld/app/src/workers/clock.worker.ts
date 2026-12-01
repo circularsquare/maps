@@ -21,7 +21,7 @@ import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageR
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { loadFailKey } from "../game/loadText";
-import { autosave, bindSlots, CLOUD_RETRY_MS, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
+import { autosave, bindSlots, CLOUD_RETRY_MS, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
@@ -32,13 +32,13 @@ import { masksForClip, putLoadMaskWait } from "./clockGround";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksIn, nodePoints, pumpBlocks, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { anchorMoves, edgeDrawn, forget, forgetDrawn, game, previewMarkRows, putAnchorMoves, putShiftFrom, putShiftWas, putView, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, shiftFrom, SHIFTS_EXACT } from "./clockMain";
 import { bookTrains, gameNow, putTodayGen, regionEntries, sendCash, sendMoney, serviceLeadS, settle, todayGen } from "./clockMoney";
-import { afterLoadPanic, downTold, EDIT_UNDONE, kept, keepIfDue, noteApplied, noteUnjournalled, putDownTold, putReplay, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
+import { afterLoadPanic, downTold, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, putDownTold, putReplay, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
 import { wordAfter, wordBefore } from "./clockWord";
 import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatch";
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { diagramOn, patchMode, postDiagram, posted, postWhole, putDiagramOn, putDiagramWhole, putPatchMode, sender } from "./clockPost";
-import { achievements, api, applyRunFactors, AUTOSAVE_MS, borders, clk, lapped, lappedAsync, waitedFor, wallNow, diagramCities, epoch, failInPlace, frameSpec, freezeCheckpoint, freezePort, freezeTimer, goals, heldCharges, initIncoming, lineIncome, lineNotes, linePoints, lineRides, lineShapes, loadHolidays, loanOp, messages, modded, mode, outlinesGot, outlinesIn, packLocal, pageModded, peakC, placeLineCountries, pricesOf, putAchievements, putClk, putDemandBuilt, putDemandCosts, putDemandFine, putDiagramCities, putDiagramInside, putEmptyTrack, putEpoch, putFreezeMemory, putFreezePort, putFreezeTimer, putGuide, putGuideWanted, putHiddenLines, putHome, putIncomePerHour, putInitIncoming, putLineIncome, putLinePoints, putLineRides, putLineShares, putMessages, putModded, putBorders, putMoneyFrozen, putNewLineHeadway, putOpened, putOutlinesRead, putPageModded, putPrices, putRidesPerHour, putTiming, putTrackVersion, putUpkeepRegions, send, setMode, stars, syncHolidays, timing, trackVersion, withModded } from "./clockState";
+import { achievements, api, applyRunFactors, AUTOSAVE_MS, borders, clk, lapped, lappedAsync, waitedFor, wallNow, diagramCities, epoch, frameSpec, freezeCheckpoint, freezePort, freezeTimer, goals, heldCharges, initIncoming, lineIncome, lineNotes, linePoints, lineRides, lineShapes, loadHolidays, loanOp, messages, modded, mode, outlinesGot, outlinesIn, packLocal, pageModded, peakC, placeLineCountries, pricesOf, putAchievements, putClk, putDemandBuilt, putDemandCosts, putDemandFine, putDiagramCities, putDiagramInside, putEmptyTrack, putEpoch, putFreezeMemory, putFreezePort, putFreezeTimer, putGuide, putGuideWanted, putHiddenLines, putHome, putIncomePerHour, putInitIncoming, putLineIncome, putLinePoints, putLineRides, putLineShares, putMessages, putModded, putBorders, putMoneyFrozen, putNewLineHeadway, putOpened, putOutlinesRead, putPageModded, putPrices, putRidesPerHour, putTiming, putTrackVersion, putUpkeepRegions, send, setMode, stars, syncHolidays, timing, trackVersion, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 
@@ -216,7 +216,7 @@ async function processMessage(msg: ToClock) {
       setNetworkCheck((track) => !/^TWT[4-7]$/.test(new TextDecoder().decode(track.subarray(0, 4))) ? "intact"
         : TrackApi.save_stations(track).length < 3 ? "damaged" : TrackApi.save_unread(track) > 0 ? "other" : "intact");
       const model = newModel();
-      loadHolidays();
+      loadHolidays(sendTrips);
       putEmptyTrack(model.save());
       putPrices(pricesOf(model.money_params()));
       void viewMasks(); // the view sent before the track model was up
@@ -555,7 +555,7 @@ function settingEdit(seq: number, op: EditOp) {
   const t = TRAITS[op.op], s = runSetting(op);
   if (s.ok) {
     plainWord(seq, !s.drawn);
-    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    markEdited();
     if (s.charge > 0) bookCharge(seq, s.charge, 0);
     if (s.tidied) forget();
     if (s.drawn) sendState();
@@ -650,7 +650,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   if (!patch) timing.noPatch = 1;
   if (import.meta.env.DEV && !patch && !service && !named && !msg.rows) console.debug(`T-4214: no patch for ${op.op}: ${patchMiss}`);
   send({ kind: "applied", seq, word, ...(noNet ? { noNet: true as const } : {}), ...(patch ? { patch } : {}) });
-  saves.dirty = saves.edited = true; saves.editAt = Date.now();
+  markEdited();
   if (line !== undefined) { newLineShape(op, line); newLineFare(op, line); }
   // T-3581: a line deleted or brought back by an undo or redo has its fare multiple dropped or given back in the
   // state this edit sends, not only at the next network for demand
@@ -810,11 +810,11 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   lineShape: (msg) => {
     if (msg.shape) lineShapes.set(msg.line, msg.shape);
     else lineShapes.delete(msg.line);
-    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    markEdited();
   },
   newHeadway: (msg) => {
     putNewLineHeadway(msg.seconds);
-    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    markEdited();
   },
   bindNew: (msg) => {
     api!.set_bind_new(msg.on);
@@ -824,17 +824,17 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   hideLines: (msg) => {
     putHiddenLines(new Set(msg.lines));
-    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    markEdited();
   },
   listOrder: (msg) => {
     api!.set_list_order(msg.list, new Uint32Array(msg.ids));
-    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    markEdited();
   },
   modded: () => {
     const was = modded?.length ?? 0;
     putModded(withModded(modded));
     if ((modded?.length ?? 0) === was) return;
-    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    markEdited();
     sendMoney();
     void autosave(); // the mark is in the slot at once
   },
@@ -842,7 +842,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (mode === "sandbox") return;
     setMode("sandbox");
     putGuide(undefined);
-    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    markEdited();
     sendMoney();
     void autosave(); // the slot's card shows the mark at once
   },
@@ -859,7 +859,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     // of that state, `goesAhead`), or in a rows state of its own once that state went; the tools' map a task later
     // (`namePatchSoon`)
     if (msg.game !== game || !nameOwedStations(api!, msg.ticket, msg.name, game)) return;
-    saves.dirty = saves.edited = true; saves.editAt = Date.now();
+    markEdited();
     namePatchSoon();
     later({ net: false, name: true, service: false, trips: false, early: false, at: performance.now() }, keep, () => {}, null, 0);
   },
@@ -1030,7 +1030,7 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   diagramCut: (msg) => {
     const cities = msg.cities.filter((c) => c === NO_CITIES || isCity(c));
-    if (cities.join() !== diagramCities.join()) (putDiagramCities(cities)), (saves.dirty = saves.edited = true), (saves.editAt = Date.now());
+    if (cities.join() !== diagramCities.join()) { putDiagramCities(cities); markEdited(); }
     putDiagramInside({ stations: new Set(msg.stations), stops: new Set(msg.stops) });
     if (diagramOn && api) postDiagram();
   },

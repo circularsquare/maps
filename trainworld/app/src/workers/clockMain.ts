@@ -20,10 +20,7 @@ import { moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
 import { checkRows, checkShift, DiagramIn, diagramOn, keepPosted, netForPost, NO_PHASES, patchMode, postDiagram, posted, postState, postWhole, SAME_FIELDS, sameBytes } from "./clockPost";
-import { anchorSpec, api, applyRunFactors, clk, diagramCities, frame, frameSpec, freezeCheckpoint, hiddenLines, home, hourShape, lineShapes, midLoad, newLineHeadway, opened, packLngLat, packLocal, partCost, partHour, pinDayShift, placeLineCountries, putClk, putIncomePerHour, putLineIncome, putLinePoints, putLineRides, putMidLoad, putPartCost, putPartFare, putPartHour, putPiece, putRidesPerHour, putSettledT, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, timing, wallNow } from "./clockState";
-
-/** T-2679: the first built station's lng and lat (lowest node id), as the last state was built. */
-export let firstBuiltAt: [number, number] | null = null;
+import { anchorSpec, api, applyRunFactors, clk, diagramCities, frame, frameSpec, freezeCheckpoint, hiddenLines, home, hourShape, lineShapes, midLoad, newLineHeadway, opened, packLngLat, packLocal, partCost, partHour, pinDayShift, placeLineCountries, putClk, putFirstBuiltAt, putIncomePerHour, putLineFirstStops, putLineIncome, putLinePoints, putLineRides, putMidLoad, putMoneyLag, putPartCost, putPartFare, putPartHour, putPiece, putRidesPerHour, putSettledT, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, timing, wallNow } from "./clockState";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
  * (T-3542: `TrackApi.line_upkeep_periods`) */
@@ -31,10 +28,6 @@ const PERIOD_HOURS = new Float64Array(PERIODS.map((p) => p.to - p.from));
 
 export let version = 0;
 
-export let moneyLag = 0;
-
-/** each line's first stop, lng and lat (null with none), as the last state was built */
-export let lineFirstStops = new Map<number, [number, number] | null>();
 /** T-2980: the places at each line's ends, as the last state was built */
 export let termEnds: ReturnType<typeof terminalEnds> = new Map();
 
@@ -512,10 +505,10 @@ function buildState(rowsOnly = false): ClockState {
   if (patchMode === "check") checkRows({ edges, nodes, lines }, a, upgradesOf(a));
   // a bus line's stops that are no station were added to the nodes by its row
   const busNodes = new Map(nodes.slice(stationCount).map((n) => [n.id, n]));
-  lineFirstStops = new Map(lines.map((l) => {
+  putLineFirstStops(new Map(lines.map((l) => {
     const n = stateRows.nodeRow(l.stops[0]) ?? busNodes.get(l.stops[0]);
     return [l.id, n ? [n.lng, n.lat] : null];
-  }));
+  })));
   const tq3a = performance.now();
   placeLineCountries();
   // T-4291: from the rows by id, not a pass over every edge and node
@@ -525,7 +518,7 @@ function buildState(rowsOnly = false): ClockState {
   const tq3b = performance.now();
   let first: ClockNode | null = null;
   for (let k = 0; k < stationCount; k++) if (nodes[k].stationBuilt && (!first || nodes[k].id < first.id)) first = nodes[k];
-  firstBuiltAt = first ? [first.lng, first.lat] : null;
+  putFirstBuiltAt(first ? [first.lng, first.lat] : null);
   pinFareRef();
   pinDayShift();
   syncHolidays();
@@ -758,7 +751,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   if (effectiveAt !== undefined) s.effectiveAt = effectiveAt;
   if (!trips) s.noTrips = true;
   if (ghostFirst) s.ghostFirst = true;
-  moneyLag = runLag(s.lines.filter((l) => l.ok && l.running && l.twinOf === undefined).map((l) => ({ tph: l.tph[1], lengthM: l.lengthM, cars: l.cars, oneWayS: l.roundTrip[1] / 2 - l.turnaround })));
+  putMoneyLag(runLag(s.lines.filter((l) => l.ok && l.running && l.twinOf === undefined).map((l) => ({ tph: l.tph[1], lengthM: l.lengthM, cars: l.cars, oneWayS: l.roundTrip[1] / 2 - l.turnaround }))));
   // a line gaining its first train or losing its last changes the draw order (T-533)
   const running = s.lines.filter((l) => l.ok && runsTrains(l)).map((l) => l.id).join();
   const r = s.render;
