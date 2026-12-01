@@ -1,0 +1,25 @@
+{
+ "task": "T-5059",
+ "iso": "EGY",
+ "moves": [
+  [
+   "37247803B30384422366927",
+   "Al-Hammam",
+   "mif",
+   "msr"
+  ],
+  [
+   "37247803B80470796626605",
+   "Al Waqf",
+   "ghy",
+   "ngh"
+  ],
+  [
+   "37247803B98610862498628",
+   "Badr",
+   "rmd",
+   "cai"
+  ]
+ ],
+ "why": "T-5059 land exclaves >= 10k in Egypt with verified unit IDs: Al-Hammam (104k, 50.9 km from Minuf mif) joins Marsa Matruh (msr, same Matruh Governorate, bordering Alamn); Al Waqf (46k, 2.3 km from Juhayna ghy) joins Nag Hammadi (ngh, same Qena Governorate, bordering Dishna; dry-run confirms vs Qena qia); Badr (20k, 2.8 km from 10th of Ramadan rmd) joins Cairo (cai, Cairo Governorate new city)."
+}

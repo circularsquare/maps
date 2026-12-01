@@ -1,0 +1,13 @@
+{
+ "task": "T-5059",
+ "iso": "IDN",
+ "moves": [
+  [
+   "22746128B22343651246279",
+   "Tana Tidung",
+   null,
+   "ktt"
+  ]
+ ],
+ "why": "T-5059: Nunukan (198k) in Tarakan (ktt) sits 7.0 km apart across dead low-density unit Tana Tidung (17.5k, 5.7/km2). Adding free unit Tana Tidung bridges Bulungan and Nunukan into one piece."
+}

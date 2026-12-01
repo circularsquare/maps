@@ -1,0 +1,13 @@
+{
+ "task": "T-5059",
+ "iso": "RUS",
+ "moves": [
+  [
+   "50074027B6686274683844",
+   "Primorsky District",
+   null,
+   "pls"
+  ]
+ ],
+ "why": "T-5059: Arkhangelsk (pls) is in 3 pieces (Arkhangelsk+Novodvinsk, Severodvinsk 164k at 7.6 km, and 7 southern districts 190k at 4.1 km) because Primorsky District (29.6k, within_reach 0) was excluded as dead space. Adding free unit Primorsky District bridges all three pieces into one. Dry-run checks bbox in case Primorsky District's polygon includes Arctic islands."
+}

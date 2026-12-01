@@ -1,0 +1,87 @@
+{
+ "task": "T-5059",
+ "iso": "BLR",
+ "new": {
+  "slq": {
+   "like": "bys",
+   "name": "Salihorsk",
+   "origin": [
+    27.5415,
+    52.7876
+   ]
+  }
+ },
+ "moves": [
+  [
+   "67162791B12460087089540",
+   "Salihorsk",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B93573624741448",
+   "Slutsk",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B58974730621112",
+   "Puchavičy",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B19818766020383",
+   "Stowbtsy",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B10653728732828",
+   "Nyasvizh",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B60458568388386",
+   "Lyuban",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B49789732024983",
+   "Kapyl",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B94687657655016",
+   "Kletsk",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B57084664446232",
+   "Uzda",
+   "bys",
+   "slq"
+  ],
+  [
+   "67162791B98065545782790",
+   "Staryya Darohi",
+   "bys",
+   "slq"
+  ]
+ ],
+ "names": {
+  "set": {
+   "slq": {
+    "name": "Salihorsk",
+    "aliases": [
+     "Slutsk"
+    ]
+   }
+  }
+ },
+ "why": "Barysaw (bys, 823k) wraps Minsk in two pieces separated by 6.8 km after the old planner joined Slutsk (431k, 10 units S/SW of Minsk) to Barysaw (391k, 5 units NE of Minsk) 'across water, 6 km' and ring-cut failed 3x. Split into bys (Barysaw, 5 NE units, 391k) and slq (Salihorsk, 10 S/SW units, 431k) (T-5059)."
+}

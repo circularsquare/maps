@@ -1,0 +1,25 @@
+{
+ "task": "T-5059",
+ "iso": "COL",
+ "moves": [
+  [
+   "7082276B83850714200687",
+   "San Sebastian",
+   "pop",
+   "lve"
+  ],
+  [
+   "7082276B2298083414171",
+   "Piamonte",
+   "pop",
+   "lve"
+  ],
+  [
+   "7082276B65287171655445",
+   "Santa Rosa",
+   "pop",
+   "lve"
+  ]
+ ],
+ "why": "T-5059: San Sebastian, Piamonte, and Santa Rosa (37k, southern Cauca) lie 6.1 km apart from Popayan (pop) after ring cut 1 left 'Popayan wraps Garzon'. Moving all three to La Vega (lve, 498k, same Cauca department, bordering Almaguer/Bolivar/La Vega) makes pop one piece and removes the wrap."
+}
