@@ -9,6 +9,8 @@ cores claimed in the ledger for the run and released after.
     python trainworld/tools/agent_cargo.py figures <args>  the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --zones nyc --save <save_net.py output> --rounds 3 --lines (T-5046)
     python trainworld/tools/agent_cargo.py tested  whether the last full `test` passed on the sim/ as it is now; landing asks this (T-5045)
+    python trainworld/tools/agent_cargo.py warm-seed [--force] [--bg] [--dry-run]
+                                                   refresh .tw-trees/_seed/target for master's sim/ when stale (60 GB free-disk guard)
     python trainworld/tools/agent_cargo.py cargo <args>    any other cargo command, run from trainworld/sim; TW_GAME_JSON is master's committed game json
 
 Run from anywhere; it works on the tree this file is in. Never ships: landing, 8800 and deploy use release/wasm.
@@ -18,6 +20,8 @@ tree (.tw-trees/_seed/target) into the tree's trainworld/sim/target, so the firs
 builds in its own folder; they are never shared (see agent-tree.mjs for why). TW_NO_SEED=1 skips the copy.
 """
 
+from datetime import datetime, timezone
+import json
 import os
 import shutil
 import subprocess
@@ -30,28 +34,278 @@ MAPS_CORES = os.path.join(TREE, "cores.py")   # finds the shared ledger itself f
 SIM = os.path.join(TREE, "trainworld", "sim")
 APP = os.path.join(TREE, "trainworld", "app")
 WANT = 3
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+SEED_MIN_FREE_GB = float(os.environ.get("TW_SEED_MIN_FREE_GB", "60"))
+SEED_EMERGENCY_FREE_GB = 15.0
+LOCK_STALE_SEC = 45 * 60
+READER_STALE_SEC = 30 * 60
 # What `check` compiles: the track module's features with every target (lib, tests, bins), then the demand module's, then the
 # demand features with every target (the suites' second run, and the pipeline's bins).
 CHECKS = (["--all-targets"], ["--all-targets", "--features", "demand"], ["--lib", "--no-default-features", "--features", "demand"])
 
 
+def _iso_now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _pid_alive(pid):
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if TREE not in sys.path:
+        sys.path.insert(0, TREE)
+    try:
+        import cores
+        return bool(cores.alive(pid))
+    except Exception:
+        return False
+
+
+def maps_root():
+    """The main maps checkout (also when this file runs from inside a worktree)."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", TREE, "rev-parse", "--git-common-dir"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        )
+        common = r.stdout.strip()
+        if common:
+            return os.path.dirname(os.path.abspath(os.path.join(TREE, common)))
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    parent = os.path.dirname(TREE)
+    return os.path.dirname(parent) if os.path.basename(parent) == ".tw-trees" else TREE
+
+
+def seed_paths(maps=None):
+    maps = maps or maps_root()
+    trees = os.path.join(maps, ".tw-trees")
+    root = os.path.join(trees, "_seed")
+    return (
+        trees,
+        root,
+        os.path.join(root, "target"),
+        os.path.join(root, "stamp"),
+        os.path.join(root, "seed.lock"),
+        os.path.join(root, "warm.lock"),
+        os.path.join(root, "readers"),
+    )
+
+
+def free_disk_gb(path):
+    probe = path if os.path.exists(path) else os.path.dirname(path)
+    return shutil.disk_usage(probe).free / (1024 ** 3)
+
+
+def read_seed_stamp(stamp_file):
+    try:
+        with open(stamp_file, encoding="utf-8") as f:
+            raw = f.read().strip()
+    except OSError:
+        return None
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            return data
+    except json.JSONDecodeError:
+        pass
+    return {"sim": None, "from": raw}
+
+
+def master_sim_info(maps):
+    """Return (sim_tree_hash, short_commit) for master, or (None, None)."""
+    try:
+        sim_hash = subprocess.run(
+            ["git", "-C", maps, "rev-parse", "master:trainworld/sim"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout.strip()
+        commit = subprocess.run(
+            ["git", "-C", maps, "rev-parse", "--short", "master"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout.strip()
+        return (sim_hash or None, commit or None)
+    except (OSError, subprocess.CalledProcessError):
+        return (None, None)
+
+
+def _lock_live(lock_path, stale_sec):
+    try:
+        st = os.stat(lock_path)
+    except OSError:
+        return False
+    age = time.time() - st.st_mtime
+    try:
+        with open(lock_path, encoding="utf-8") as f:
+            data = json.loads(f.read())
+    except (OSError, json.JSONDecodeError):
+        return age < 10.0
+    pid = data.get("pid") if isinstance(data, dict) else None
+    if pid and age < stale_sec and _pid_alive(pid):
+        return True
+    try:
+        os.remove(lock_path)
+    except OSError:
+        pass
+    return False
+
+
+def _acquire_lock(lock_path, action, wait_sec=0.0, stale_sec=LOCK_STALE_SEC):
+    os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+    deadline = time.time() + wait_sec
+    payload = json.dumps({"pid": os.getpid(), "since": _iso_now(), "action": action}).encode("utf-8")
+    while True:
+        try:
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            try:
+                os.write(fd, payload)
+            finally:
+                os.close(fd)
+            return True
+        except FileExistsError:
+            if not _lock_live(lock_path, stale_sec):
+                continue
+            if time.time() >= deadline:
+                return False
+            time.sleep(0.5)
+
+
+def _release_lock(lock_path):
+    try:
+        with open(lock_path, encoding="utf-8") as f:
+            data = json.loads(f.read())
+        if isinstance(data, dict) and data.get("pid") == os.getpid():
+            os.remove(lock_path)
+    except (OSError, json.JSONDecodeError):
+        pass
+
+
+def _live_readers(readers_dir, exclude_pid=None):
+    if not os.path.isdir(readers_dir):
+        return []
+    live = []
+    now = time.time()
+    for name in os.listdir(readers_dir):
+        if not name.endswith(".json"):
+            continue
+        p = os.path.join(readers_dir, name)
+        try:
+            age = now - os.stat(p).st_mtime
+        except OSError:
+            continue
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = json.loads(f.read())
+        except (OSError, json.JSONDecodeError):
+            if age < 10.0:
+                live.append(-1)
+            continue
+        pid = data.get("pid") if isinstance(data, dict) else None
+        if pid == exclude_pid:
+            continue
+        if pid and age < READER_STALE_SEC and _pid_alive(pid):
+            live.append(pid)
+        else:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    return live
+
+
+def _register_reader(readers_dir, seed_lock, wait_sec=60.0):
+    """Register this process as an active _seed/target reader; waits if a swap holds seed.lock."""
+    os.makedirs(readers_dir, exist_ok=True)
+    marker = os.path.join(readers_dir, f"{os.getpid()}.json")
+    deadline = time.time() + wait_sec
+    while True:
+        if _lock_live(seed_lock, LOCK_STALE_SEC):
+            if time.time() >= deadline:
+                return None
+            time.sleep(0.5)
+            continue
+        with open(marker, "w", encoding="utf-8") as f:
+            json.dump({"pid": os.getpid(), "since": _iso_now()}, f)
+        if not _lock_live(seed_lock, LOCK_STALE_SEC):
+            return marker
+        # A writer grabbed seed.lock in the window before our marker landed: back off and retry.
+        try:
+            os.remove(marker)
+        except OSError:
+            pass
+        if time.time() >= deadline:
+            return None
+        time.sleep(0.5)
+
+
+def _unregister_reader(marker):
+    if not marker:
+        return
+    try:
+        os.remove(marker)
+    except OSError:
+        pass
+
+
+def _cleanup_old_dirs(seed_root, prefix):
+    if not os.path.isdir(seed_root):
+        return
+    for name in os.listdir(seed_root):
+        if not name.startswith(prefix):
+            continue
+        # For staging-<pid>, skip if the owning PID is still alive.
+        if prefix == "staging-":
+            try:
+                owner = int(name[len(prefix):].split("-")[0])
+                if _pid_alive(owner):
+                    continue
+            except ValueError:
+                pass
+        shutil.rmtree(os.path.join(seed_root, name), ignore_errors=True)
+
+
 def seed_target():
     """Copies the warm Rust target into a tree that has built nothing yet (a main-tree run, or a tree with its own, is left alone)."""
     trees = os.path.dirname(TREE)
-    seed = os.path.join(trees, "_seed", "target")
+    if os.path.basename(trees) != ".tw-trees" or os.environ.get("TW_NO_SEED"):
+        return
+    maps = maps_root()
+    _, _, seed, stamp_file, seed_lock, _, readers_dir = seed_paths(maps)
     tgt = os.path.join(SIM, "target")
-    if os.path.basename(trees) != ".tw-trees" or os.environ.get("TW_NO_SEED") or not os.path.isdir(seed):
+    if not os.path.isdir(seed):
         return
     if any(os.path.exists(os.path.join(tgt, *p)) for p in (("agent",), ("wasm32-unknown-unknown", "agent"))):
         return
     if not shutil.which("robocopy"):
         return
-    t0 = time.time()
-    rc = subprocess.call(["robocopy", seed, tgt, "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/NC", "/NS"])
-    if rc >= 8:
-        print("the warm Rust cache could not be copied; building from nothing (several minutes)", file=sys.stderr)
-    else:
-        print(f"warm Rust cache copied in {round(time.time() - t0)} s")
+    free_gb = free_disk_gb(trees)
+    if free_gb < SEED_EMERGENCY_FREE_GB:
+        print(f"skipping warm Rust cache copy: only {free_gb:.1f} GB free (< {SEED_EMERGENCY_FREE_GB:.0f} GB)", file=sys.stderr)
+        return
+    if free_gb < SEED_MIN_FREE_GB:
+        print(f"note: only {free_gb:.1f} GB free (< {SEED_MIN_FREE_GB:.0f} GB guard)", file=sys.stderr)
+    marker = _register_reader(readers_dir, seed_lock, wait_sec=60.0)
+    if marker is None:
+        print("warm Rust cache is busy being swapped; building without it", file=sys.stderr)
+        return
+    try:
+        if not os.path.isdir(seed):
+            return
+        t0 = time.time()
+        rc = subprocess.call(
+            ["robocopy", seed, tgt, "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/NC", "/NS"],
+            creationflags=CREATE_NO_WINDOW,
+        )
+        if rc >= 8:
+            print("the warm Rust cache could not be copied; building from nothing (several minutes)", file=sys.stderr)
+        else:
+            print(f"warm Rust cache copied in {round(time.time() - t0)} s")
+            master_sim, _ = master_sim_info(maps)
+            st = read_seed_stamp(stamp_file)
+            if master_sim and (not st or st.get("sim") != master_sim):
+                print("note: warm Rust cache is behind master's sim/ (refresh: python trainworld/tools/agent_cargo.py warm-seed)")
+    finally:
+        _unregister_reader(marker)
 
 
 def sim_tree():
@@ -131,18 +385,218 @@ def claim(name):
         return 1
 
 
-def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("test", "check", "wasm", "cargo", "figures", "tested"):
-        sys.exit(__doc__)
-    if sys.argv[1] == "tested":
-        sys.exit(tested())
-    name = "rust-" + os.path.basename(TREE)
-    seed_target()
-    jobs = claim(name)
+def _cargo_env(jobs, target_dir=None):
     # wasm-pack's wasm-opt otherwise takes every core, outside the claim (7 cores seen 11-21).
     env = dict(os.environ, CARGO_BUILD_JOBS=str(jobs), BINARYEN_CORES=str(jobs))
     cargo_bin = os.path.join(os.environ.get("USERPROFILE", ""), ".cargo", "bin")
     env["PATH"] = cargo_bin + os.pathsep + env.get("PATH", "")
+    if target_dir:
+        env["CARGO_TARGET_DIR"] = target_dir
+    return env
+
+
+def warm_seed(argv):
+    """Refresh .tw-trees/_seed/target to match master's sim/ safely (concurrency-safe, 60 GB disk guard)."""
+    force = False
+    bg = False
+    dry = False
+    for a in argv:
+        if a == "--force":
+            force = True
+        elif a == "--bg":
+            bg = True
+        elif a == "--dry-run":
+            dry = True
+        else:
+            print(f"unknown warm-seed option: {a}", file=sys.stderr)
+            return 2
+
+    maps = maps_root()
+    main_sim = os.path.join(maps, "trainworld", "sim")
+    if not os.path.isdir(main_sim):
+        print(f"skipping _seed refresh: no {main_sim}", file=sys.stderr)
+        return 0
+    _, seed_root, seed_dir, stamp_file, seed_lock, warm_lock, readers_dir = seed_paths(maps)
+    master_sim, master_commit = master_sim_info(maps)
+    if not master_sim:
+        print("skipping _seed refresh: could not read master:trainworld/sim", file=sys.stderr)
+        return 0
+    st = read_seed_stamp(stamp_file)
+    has_agent = os.path.isdir(os.path.join(seed_dir, "agent"))
+    has_wasm = os.path.isdir(os.path.join(seed_dir, "wasm32-unknown-unknown", "agent"))
+    fresh = bool(has_agent and has_wasm and st and st.get("sim") == master_sim)
+    sim_dirty = bool(subprocess.run(
+        ["git", "-C", maps, "status", "--porcelain", "--", "trainworld/sim"],
+        capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+    ).stdout.strip())
+    free_gb = free_disk_gb(maps)
+    warm_busy = _lock_live(warm_lock, LOCK_STALE_SEC)
+
+    if dry:
+        stamp_sim = (st or {}).get("sim") or "(none)"
+        print(f"master sim:  {master_sim[:12]} ({master_commit})")
+        print(f"_seed stamp: {stamp_sim[:12] if stamp_sim != '(none)' else stamp_sim} (agent={has_agent}, wasm={has_wasm}, fresh={fresh})")
+        print(f"free disk:   {free_gb:.1f} GB (guard >= {SEED_MIN_FREE_GB:.0f} GB)")
+        print(f"main sim/:   {'dirty' if sim_dirty else 'clean'}")
+        print(f"warm.lock:   {'busy' if warm_busy else 'free'}")
+        if not force and fresh:
+            print("action:      skip (already fresh for master's sim/)")
+        elif sim_dirty:
+            print("action:      skip (main tree has uncommitted edits in trainworld/sim/)")
+        elif free_gb < SEED_MIN_FREE_GB:
+            print(f"action:      skip (free disk {free_gb:.1f} GB < {SEED_MIN_FREE_GB:.0f} GB guard)")
+        elif warm_busy:
+            print("action:      skip (another warm-seed refresh is already running)")
+        else:
+            print(f"action:      would refresh _seed/target for master {master_commit}" + (" (background)" if bg else ""))
+        return 0
+
+    if not force and fresh:
+        print(f"_seed is already fresh for master's sim/ ({master_commit})")
+        return 0
+    if sim_dirty:
+        print("skipping _seed refresh: main tree has uncommitted edits in trainworld/sim/")
+        return 0
+    if free_gb < SEED_MIN_FREE_GB:
+        print(f"skipping _seed refresh: only {free_gb:.1f} GB free (< {SEED_MIN_FREE_GB:.0f} GB guard)")
+        return 0
+    if warm_busy:
+        print("_seed refresh already running")
+        return 0
+
+    if bg:
+        art_dir = os.path.join(maps, "artifacts", "trainworld")
+        log_dir = art_dir if os.path.isdir(art_dir) else seed_root
+        os.makedirs(log_dir, exist_ok=True)
+        log_path = os.path.join(log_dir, "warm-seed.log")
+        cmd = [sys.executable, os.path.abspath(__file__), "warm-seed"] + (["--force"] if force else [])
+        out = open(log_path, "w", encoding="utf-8")
+        # CREATE_NO_WINDOW, not DETACHED_PROCESS: avoids visible console windows on Windows (her 11-25).
+        flags = (CREATE_NO_WINDOW | 0x200 | 0x01000000) if os.name == "nt" else 0
+        kw = dict(cwd=maps, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, close_fds=True)
+        try:
+            if os.name == "nt":
+                subprocess.Popen(cmd, creationflags=flags, **kw)
+            else:
+                subprocess.Popen(cmd, start_new_session=True, **kw)
+        except OSError:
+            if os.name == "nt":
+                subprocess.Popen(cmd, creationflags=flags & ~0x01000000, **kw)
+            else:
+                raise
+        finally:
+            out.close()
+        print(f"started background _seed warm-cache refresh for master {master_commit} (log: {log_path})")
+        return 0
+
+    if not _acquire_lock(warm_lock, "warm-seed", wait_sec=0.0):
+        print("_seed refresh already running")
+        return 0
+
+    t0 = time.time()
+    staging = os.path.join(seed_root, f"staging-{os.getpid()}")
+    try:
+        os.makedirs(seed_root, exist_ok=True)
+        _cleanup_old_dirs(seed_root, "target.old-")
+        _cleanup_old_dirs(seed_root, "staging-")
+
+        if os.path.isdir(seed_dir) and shutil.which("robocopy"):
+            marker = _register_reader(readers_dir, seed_lock, wait_sec=60.0)
+            if marker is None:
+                print("_seed is busy being swapped; skipping refresh", file=sys.stderr)
+                return 1
+            try:
+                if os.path.isdir(seed_dir):
+                    rc = subprocess.call(
+                        ["robocopy", seed_dir, staging, "/E", "/MT:8", "/NFL", "/NDL", "/NJH", "/NJS", "/NP", "/NC", "/NS"],
+                        creationflags=CREATE_NO_WINDOW,
+                    )
+                    if rc >= 8:
+                        shutil.rmtree(staging, ignore_errors=True)
+                        os.makedirs(staging, exist_ok=True)
+                else:
+                    os.makedirs(staging, exist_ok=True)
+            finally:
+                _unregister_reader(marker)
+        else:
+            os.makedirs(staging, exist_ok=True)
+
+        built_sim, built_commit = master_sim_info(maps)
+        jobs = claim("rust-warm-seed")
+        env = _cargo_env(jobs, target_dir=staging)
+        sh = os.name == "nt"
+        rc = 0
+        try:
+            warm_cmds = (
+                ["cargo", "test", "--profile", "agent", "--no-run"],
+                ["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--no-run"],
+                ["cargo", "build", "--profile", "agent", "--target", "wasm32-unknown-unknown", "--lib"],
+                ["cargo", "build", "--profile", "agent", "--target", "wasm32-unknown-unknown", "--lib",
+                 "--no-default-features", "--features", "demand"],
+            )
+            for cmd in warm_cmds:
+                rc = subprocess.call(cmd, cwd=main_sim, env=env, shell=sh, creationflags=CREATE_NO_WINDOW)
+                if rc != 0:
+                    print(f"warm-seed failed ({' '.join(cmd)}, exit {rc})", file=sys.stderr)
+                    return rc
+        finally:
+            subprocess.run([sys.executable, MAPS_CORES, "release", "rust-warm-seed"],
+                           capture_output=True, creationflags=CREATE_NO_WINDOW)
+
+        if not _acquire_lock(seed_lock, "warm-seed-swap", wait_sec=60.0):
+            print("could not acquire seed.lock to swap _seed/target", file=sys.stderr)
+            return 1
+        old_dir = os.path.join(seed_root, f"target.old-{os.getpid()}-{int(time.time())}")
+        moved_old = False
+        try:
+            wait_end = time.time() + 120.0
+            while _live_readers(readers_dir, exclude_pid=os.getpid()):
+                if time.time() >= wait_end:
+                    print("_seed readers still active after 120 s; skipping swap", file=sys.stderr)
+                    return 1
+                time.sleep(0.5)
+            if os.path.isdir(seed_dir):
+                os.rename(seed_dir, old_dir)
+                moved_old = True
+            try:
+                os.rename(staging, seed_dir)
+            except OSError:
+                if moved_old:
+                    try:
+                        os.rename(old_dir, seed_dir)
+                    except OSError:
+                        pass
+                raise
+            meta = {"sim": built_sim, "commit": built_commit, "at": _iso_now(), "from": "warm-seed"}
+            part = stamp_file + ".part"
+            with open(part, "w", encoding="utf-8") as f:
+                json.dump(meta, f, indent=2)
+                f.write("\n")
+            os.replace(part, stamp_file)
+        finally:
+            _release_lock(seed_lock)
+
+        if moved_old:
+            shutil.rmtree(old_dir, ignore_errors=True)
+        print(f"warmed _seed Rust cache for master {built_commit} in {round(time.time() - t0)} s")
+        return 0
+    finally:
+        if os.path.exists(staging):
+            shutil.rmtree(staging, ignore_errors=True)
+        _release_lock(warm_lock)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] not in ("test", "check", "wasm", "cargo", "figures", "tested", "warm-seed"):
+        sys.exit(__doc__)
+    if sys.argv[1] == "tested":
+        sys.exit(tested())
+    if sys.argv[1] == "warm-seed":
+        sys.exit(warm_seed(sys.argv[2:]))
+    name = "rust-" + os.path.basename(TREE)
+    seed_target()
+    jobs = claim(name)
+    env = _cargo_env(jobs)
     sh = os.name == "nt"
     rc = 0
     try:
