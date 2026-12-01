@@ -1,4 +1,4 @@
-"""Task bookkeeping by command (T-3451 rec 3). Run from the maps root:
+"""Task bookkeeping by command (T-3451 rec 3). Resolves the main tree's trainworld/ from anywhere (worktrees included):
   venv\Scripts\python.exe trainworld/tools/tasks.py start <ids...> --agent <name> [--model m] [--tree t] [--what "..."]
   venv\Scripts\python.exe trainworld/tools/tasks.py done <id> --outcome "..." [--notes notes/T-x.md]
   venv\Scripts\python.exe trainworld/tools/tasks.py close <id> --reason "..." [--notes notes/T-x.md]
@@ -442,8 +442,12 @@ TAG_RUN = re.compile(r"^(?:\{(?:L|waits|after):[^}]*\}\s*)+")
 def main_root():
     """The main tree's trainworld/ from any copy of this script, an agent's worktree included (agent-tree.mjs finds
     the main tree the same way)."""
-    out = subprocess.run(["git", "-C", HERE, "rev-parse", "--git-common-dir"], capture_output=True, text=True,
-                         encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
+    try:
+        p = subprocess.run(["git", "-C", HERE, "rev-parse", "--git-common-dir"], capture_output=True, text=True,
+                           encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return os.path.dirname(HERE)
+    out = p.stdout.strip() if p.returncode == 0 else ""
     return os.path.join(os.path.dirname(os.path.abspath(os.path.join(HERE, out))), "trainworld") if out else os.path.dirname(HERE)
 
 
@@ -1031,7 +1035,7 @@ def cmd_check(r, a):
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--root", help="another copy of trainworld/ (default: this one; the main tree's for left)")
+    ap.add_argument("--root", help="another copy of trainworld/ (default: the main tree's)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("start")
     s.add_argument("ids", nargs="+")
@@ -1082,7 +1086,7 @@ def main():
     ad.add_argument("--dry-run", action="store_true", help="check and print; change nothing")
     sub.add_parser("check")
     a = ap.parse_args()
-    r = Root(a.root or (main_root() if a.cmd in ("left", "add") else os.path.dirname(HERE)))
+    r = Root(a.root or main_root())
     cmds = {"start": lambda: cmd_start(r, a), "done": lambda: finish(r, a, "done"),
             "close": lambda: finish(r, a, "close"), "check": lambda: cmd_check(r, a), "upnext": lambda: cmd_upnext(r, a),
             "set": lambda: cmd_set(r, a), "launch": lambda: cmd_launch(r, a),
