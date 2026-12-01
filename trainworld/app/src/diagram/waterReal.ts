@@ -194,8 +194,14 @@ export function maskPixel(masks: WaterMask[], f: MercFrame): (x: number, y: numb
   };
 }
 
+export type ChamferSolver = (src: Uint8Array, w: number, h: number, from1: boolean, cap: number) => Uint16Array;
+let chamferSolver: ChamferSolver | null = null;
+/** use the WASM chamfer (sim/src/diagram.rs, T-2589) when set, or JavaScript when null */
+export const setChamferSolver = (s: ChamferSolver | null) => void (chamferSolver = s);
+
 /** chamfer distances (3 a side step, 4 a diagonal) from cells where `src` is 0 (or 1 with `from1`), w by h */
 export function chamfer(src: Uint8Array, w: number, h: number, from1: boolean, cap: number): Uint16Array {
+  if (chamferSolver && w * h >= 4096) return chamferSolver(src, w, h, from1, cap);
   const n = w * h, d = new Uint16Array(n);
   if (from1) {
     for (let c = 0; c < n; c++) d[c] = src[c] !== 0 ? 0 : cap;

@@ -7,6 +7,15 @@
 import { fitOcti } from "./borders";
 import { chamfer } from "./waterReal";
 
+export interface ThinWasm {
+  smoothEdgesU8: (d: Uint8Array, pill: Uint8Array, band: Uint8Array, w: number, h: number, outVal: number, nozVal: number) => void;
+  smoothEdgesU16: (d: Uint16Array, pill: Uint8Array, band: Uint8Array, w: number, h: number, outVal: number, nozVal: number) => void;
+  skeleton: (img: Uint8Array, bw: number, bh: number) => void;
+}
+let thinWasm: ThinWasm | null = null;
+/** use the WASM smoothEdges/skeleton (sim/src/diagram.rs, T-2589) when set, or JavaScript when null */
+export const setThinWasm = (w: ThinWasm | null) => void (thinWasm = w);
+
 /** the drawn grid: per cell its label (0 water, OUT off the carried map, NOZ land in no zone, else a zone), `cell`
  * pitches a side from (x0, y0); `pill` cells are a station's own land, `band` cells drawn as a band */
 export interface MapGrid {
@@ -237,6 +246,11 @@ export function thinPass(G: MapGrid, water: boolean, o: ThinOptions, stats: Thin
  * band's cells, and only a cell whose eight neighbours hold one run of each kind, so no shape is cut in two or joined to
  * another. A straight edge at 0, 45 or 90 degrees is kept as it is. */
 export function smoothEdges(G: MapGrid) {
+  if (thinWasm && G.w * G.h >= 4096) {
+    if (G.D instanceof Uint8Array) thinWasm.smoothEdgesU8(G.D, G.pill, G.band, G.w, G.h, G.OUT, G.NOZ);
+    else thinWasm.smoothEdgesU16(G.D, G.pill, G.band, G.w, G.h, G.OUT, G.NOZ);
+    return;
+  }
   const { w: W, h: H } = G, N = W * H;
   const R = new Uint8Array(N), O = new Uint8Array(N);
   // a 3 by 3 square's min (or max) as a row pass then a column pass
@@ -306,6 +320,10 @@ export function fillZones(G: MapGrid, fresh: Uint8Array) {
 
 /** Zhang and Suen's thinning (1984) of a 0/1 image with a blank border, in place */
 function skeleton(img: Uint8Array, bw: number, bh: number) {
+  if (thinWasm && bw * bh >= 1024) {
+    thinWasm.skeleton(img, bw, bh);
+    return;
+  }
   const del: number[] = [];
   for (let changed = true; changed; ) {
     changed = false;

@@ -17,11 +17,12 @@ import { drawing, type Drawing } from "../diagram/draw";
 import { placeNames, type NamePlan } from "../diagram/names";
 import type { DiagramBorders, ZoneShape } from "../diagram/borders";
 import { placeCityNames, type CityNames, type ZoneLabel } from "../diagram/cityNames";
-import { groundSea, realWater, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
+import { groundSea, realWater, setChamferSolver, type ChamferSolver, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
 import type { DiagramWater } from "../diagram/water";
 import { rubberSheet, sheetWarp, type Sheet } from "../diagram/sheet";
-import { carryMap, riverCellM, setCarrySolver, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type CarrySolverMaker, type SheetLines } from "../diagram/sheetLines";
-import { wasmCarrySolver, wasmLsqrSolver, wasmSepSolver } from "../diagram/carryWasm";
+import { carryMap, riverCellM, setCarrySolver, setGridWasm, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type CarrySolverMaker, type GridWasm, type SheetLines } from "../diagram/sheetLines";
+import { setThinWasm, type ThinWasm } from "../diagram/sheetThin";
+import { wasmCarrySolver, wasmChamferSolver, wasmGridWasm, wasmLsqrSolver, wasmSepSolver, wasmThinWasm } from "../diagram/carryWasm";
 import { thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
 import { fetchRange } from "./rangeFetch";
 
@@ -146,6 +147,9 @@ async function onSheet(m: Extract<ToDiagram, { kind: "graph" }>, at: { packs: st
   setCarrySolver(wasm?.carry ?? null);
   setLsqrSolver(wasm?.lsqr ?? null);
   setSepSolver(wasm?.sep ?? null);
+  setChamferSolver(wasm?.chamfer ?? null);
+  setGridWasm(wasm?.grid ?? null);
+  setThinWasm(wasm?.thin ?? null);
   let sent = -1;
   const progress = (share: number) => {
     if (share - sent < 0.01) return;
@@ -200,7 +204,14 @@ function liteLayout(m: Extract<ToDiagram, { kind: "graph" }>, sheet: Sheet, prog
 
 /** the diagram's solvers in WASM (T-2589), from the track module, loaded with the first sheet; null if it did not load
  * (the JavaScript ones give the same, slower) */
-type DiagramWasm = { carry: CarrySolverMaker | null; lsqr: LsqrSolver | null; sep: SepSolverMaker | null };
+type DiagramWasm = {
+  carry: CarrySolverMaker | null;
+  lsqr: LsqrSolver | null;
+  sep: SepSolverMaker | null;
+  chamfer: ChamferSolver | null;
+  grid: GridWasm | null;
+  thin: ThinWasm | null;
+};
 let wasmBundle: Promise<DiagramWasm | null> | null = null;
 const diagramWasm = () =>
   (wasmBundle ??= import("../wasm/track/sim")
@@ -210,6 +221,9 @@ const diagramWasm = () =>
         carry: w.CarrySolver ? wasmCarrySolver(w.CarrySolver) : null,
         lsqr: w.lsqr_solve ? wasmLsqrSolver(w.lsqr_solve) : null,
         sep: w.SepSolver ? wasmSepSolver(w.SepSolver) : null,
+        chamfer: wasmChamferSolver(w),
+        grid: wasmGridWasm(w),
+        thin: wasmThinWasm(w),
       };
     })
     .catch((e) => {

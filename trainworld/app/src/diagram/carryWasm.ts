@@ -1,10 +1,13 @@
-// The carry, LSQR and separation solvers in WASM (sim/src/diagram.rs, T-2589) for sheetLines.ts, lsqr.ts and
-// layout.ts: the same bits as the JavaScript ones.
+// The carry, LSQR, separation and sheet-map grid solvers in WASM (sim/src/diagram.rs, T-2589) for sheetLines.ts,
+// lsqr.ts, layout.ts, waterReal.ts and sheetThin.ts: the same bits as the JavaScript ones.
 
+import type * as TrackSim from "../wasm/track/sim";
 import type { CarrySolver as WasmSolver, SepSolver as WasmSepSolver, lsqr_solve as WasmLsqr } from "../wasm/track/sim";
-import type { CarrySolverMaker } from "./sheetLines";
+import type { CarrySolverMaker, GridWasm } from "./sheetLines";
 import type { LsqrSolver } from "./lsqr";
 import type { SepSolverMaker } from "./layout";
+import type { ChamferSolver } from "./waterReal";
+import type { ThinWasm } from "./sheetThin";
 
 type SolverClass = new (nx: number, ny: number, a: Float64Array) => WasmSolver;
 type SepClass = new (
@@ -49,3 +52,29 @@ export const wasmSepSolver = (Sep: SepClass): SepSolverMaker => (fixed, hildCap,
     free: () => s.free(),
   };
 };
+
+export const wasmChamferSolver = (w: typeof TrackSim): ChamferSolver | null =>
+  typeof w.chamfer_wasm === "function" ? (src, width, height, from1, cap) => w.chamfer_wasm(src, width, height, from1, cap) : null;
+
+export const wasmGridWasm = (w: typeof TrackSim): GridWasm | null =>
+  typeof w.rasterize_grid_u8 === "function"
+    ? {
+        rasterizeU8: w.rasterize_grid_u8,
+        rasterizeU16: w.rasterize_grid_u16,
+        pastEdgeFillU8: w.past_edge_fill_u8,
+        pastEdgeFillU16: w.past_edge_fill_u16,
+        majorityCleanU8: w.majority_clean_u8,
+        majorityCleanU16: w.majority_clean_u16,
+        dropSmallU8: w.drop_small_u8,
+        dropSmallU16: w.drop_small_u16,
+      }
+    : null;
+
+export const wasmThinWasm = (w: typeof TrackSim): ThinWasm | null =>
+  typeof w.smooth_edges_u8 === "function"
+    ? {
+        smoothEdgesU8: w.smooth_edges_u8,
+        smoothEdgesU16: w.smooth_edges_u16,
+        skeleton: w.skeleton_wasm,
+      }
+    : null;
