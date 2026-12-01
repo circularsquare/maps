@@ -14,7 +14,7 @@ import { t } from "../../i18n";
 import { live } from "../../map/live";
 import { cancelLink, linking, linksAmong, oneEach, startLink } from "../../game/links";
 import type { StationInput } from "../../game/types";
-import { hasDoubleTrack, inBuilding, oneTrackAny, upgradeCellState } from "../../game/upgradeEligibility";
+import { inBuilding, oneTrackAny, upgradeCellState } from "../../game/upgradeEligibility";
 import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { moneyState } from "../../game/money";
 import { edit, say, stationsById, world } from "../../game/world";
@@ -56,7 +56,6 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
     </div>
   );
   const w = world.value;
-  const doubleTrack = hasDoubleTrack(s, w);
   // T-2308: a station building is its members' waiting room (T-2276), so one bought there adds nothing
   const housed = inBuilding([s.id]);
   const oneTrack = oneTrackAny(s, w);
@@ -64,7 +63,7 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
   const priceOf = (bit: number) => prices?.[UPGRADE_BITS.indexOf(bit)] ?? 0;
   const passingState = prices?.[UPGRADE_BITS.length] ?? 0;
   const passingBarred = passingState === 0 && Number.isNaN(priceOf(UPGRADE.passing));
-  const ctx = { doubleTrack, oneTrack, housed, passingBarred, passingState };
+  const ctx = { oneTrack, housed, passingBarred, passingState };
   return (
     <div class="upgrades" role="group" aria-label={t("stationUpgrades.group")}>
       {UPGRADE_TEXT.filter((u) => upgradeCellState(s, u.bit, ctx) !== "ineligible").map((u) => (
@@ -125,7 +124,7 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
 export function TerminalButton({ s }: { s: StationInput }) {
   const u = UPGRADE_TEXT.find((x) => x.bit === UPGRADE.terminal)!;
   const prices = useClockQuery({ what: "upgradeCosts", nodes: [s.num], bit: UPGRADE.terminal }, [s.num, world.value?.version], (d) => Array.from(d));
-  if (upgradeCellState(s, UPGRADE.terminal, { doubleTrack: false, oneTrack: oneTrackAny(s, world.value), housed: false, passingBarred: false }) === "ineligible") return null;
+  if (upgradeCellState(s, UPGRADE.terminal, { oneTrack: oneTrackAny(s, world.value), housed: false, passingBarred: false }) === "ineligible") return null;
   return <UpgradeButton s={s} u={u} price={prices?.[0] ?? 0} />;
 }
 

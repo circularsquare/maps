@@ -15,7 +15,6 @@ export type UpgradeCellState =
   | "on";
 
 export interface UpgradeEligibilityContext {
-  doubleTrack: boolean;
   oneTrack: boolean;
   housed: boolean;
   passingBarred: boolean;
@@ -41,15 +40,10 @@ export function oneTrackAny(s: StationInput, w: WorldView | null | undefined): b
   return nodes.some((id) => byId.get(id)?.one);
 }
 
-/** T-2231: passing tracks work on double track only. */
-export function hasDoubleTrack(s: StationInput, w: WorldView | null | undefined): boolean {
-  return !!w?.edges.some((e) => (e.a === s.num || e.b === s.num) && e.tracks === 2);
-}
-
 /** Classify one `(station, bit)` upgrade toggle.
  *  - BRT station (T-4012): waiting room is built-in (shown filled/disabled); legacy park & ride from an older save is removable (`"on"`).
  *  - Ferry port (T-3419): waiting room only.
- *  - Rail / tram (T-3332, T-3574, T-4247, T-4770): all 4 upgrades subject to one-track, double-track, two-platforms-a-way (`passingBarred`), and building housing. */
+ *  - Rail / tram (T-3332, T-3574, T-4247, T-3972, T-4796): all 4 upgrades subject to one-track, sim passing eligibility (`passingBarred` / `passingState`), and building housing. */
 export function upgradeCellState(s: StationInput, bit: number, ctx: UpgradeEligibilityContext): UpgradeCellState {
   const on = hasUpgrade(s.upgrades, bit);
   if (s.brt) {

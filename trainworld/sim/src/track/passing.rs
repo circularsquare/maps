@@ -372,7 +372,8 @@ impl TrackWorld {
                     let slot = recs.slot_of(net.track(t).key)? as i32;
                     let left = if dir == 0 { slot } else { cnt - 1 - slot };
                     let rank = if net.right_hand { cnt - 1 - left } else { left };
-                    Some((rank, place))
+                    // outermost edge of the piece first (matching `sides`), tie-breaking to the running side
+                    Some(((slot.min(cnt - 1 - slot), rank), place))
                 })
                 .min_by_key(|x| x.0)
                 .map(|x| x.1)

@@ -554,3 +554,81 @@ fn joint_station_with_uneven_layouts_refused_passing_tracks() {
     assert_eq!(w.lay_old_passing(), 0, "lay_old_passing refuses uneven joint layouts");
     assert_eq!(w.net.station_upgrades(n[1]) & PASSING, 0, "PASSING bit cleared");
 }
+
+/// T-4796: a built 4-track A A B B anchor station (either way on the left) takes passing tracks, becoming 6 tracks
+/// with a platform on each new track; while planned its state is 1 (not 2 despite the 4-to-6 Auto cuts), and after
+/// Construct the stopping local moves onto the new outer passing platform while the through express stays inside.
+#[test]
+fn t4796_four_track_aabb_anchor_becomes_six_tracks() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::net::{NodeData, PlatformAt, PlatformsAt, StationData};
+    use crate::track::tracks::{Join, TrackRec};
+    for ways in [[WAY_AB, WAY_AB, WAY_BA, WAY_BA], [WAY_BA, WAY_BA, WAY_AB, WAY_AB]] {
+        let mut w = world();
+        let n0 = node(&mut w, 0.0, 0.0, 0);
+        let n1 = node(&mut w, 6000.0, 0.0, 0);
+        let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None };
+        let e = w.net.alloc_edge();
+        let tracks = Tracks::from_recs(vec![rec(0, ways[0], Some(3)), rec(1, ways[1], Some(2)), rec(2, ways[2], Some(1)), rec(3, ways[3], Some(0))]);
+        w.apply(Op::Edge { id: e, data: Some(EdgeData { a: n0, b: n1, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        let end_at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![PlatformAt::Slot(1), PlatformAt::Slot(2)] };
+        for (i, &n) in [n0, n1].iter().enumerate() {
+            w.apply(Op::Station { node: n, data: Some(StationData { platform: 200, name: format!("E{i}"), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: end_at.clone(), id: None }) }).unwrap();
+        }
+        let mid = w.net.alloc_node();
+        let at = PlatformsAt {
+            axis: [Some(PlatformAt::On { piece: e, key: 0, mid: 3000.0, face: 0 }), Some(PlatformAt::On { piece: e, key: 3, mid: 3000.0, face: 0 })],
+            extra: vec![PlatformAt::On { piece: e, key: 1, mid: 3000.0, face: 0 }, PlatformAt::On { piece: e, key: 2, mid: 3000.0, face: 0 }],
+        };
+        w.apply(Op::Node { id: mid, data: Some(NodeData { x: 3000.0, y: 0.0, level: Lv::of(0), flying: false }) }).unwrap();
+        w.apply(Op::Station { node: mid, data: Some(StationData { platform: 200, name: "M".into(), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None }) }).unwrap();
+        let local = line(&mut w, &[n0, mid, n1], [6.0, 4.0, 0.0]);
+        let express = line(&mut w, &[n0, n1], [6.0, 4.0, 0.0]);
+        let mut a = crate::track::wasm::TrackApi::of_world(w);
+        assert_eq!(a.station_passing_state(mid), 0, "no passing tracks before ({ways:?})");
+        assert!(a.passing_cost(&[mid]) > 0.0, "passing tracks offered on 4-track AABB ({ways:?})");
+        assert_eq!(a.add_passing_tracks(&[mid]), 0, "{}", a.issue_text());
+        let me = a.w.net.anchor_of(mid).unwrap().0;
+        assert_eq!(a.w.net.edge_recs[me as usize].n(), 6, "6 tracks after adding passing tracks ({ways:?})");
+        assert_eq!(a.w.net.node_platforms(mid).count(), 6, "a platform on each of the 6 tracks ({ways:?})");
+        assert_eq!(a.station_passing_state(mid), 1, "planned in blueprint before Construct ({ways:?})");
+        assert!(a.passing_cost(&[mid]).is_nan(), "not re-offered while planned ({ways:?})");
+        assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+        assert_eq!(a.station_passing_state(mid), 2, "built after Construct ({ways:?})");
+        let slot_at = |l: u32| {
+            let p = a.w.net.line_path(l).iter().copied().find(|&p| a.w.net.path_nodes(p).1 == mid).unwrap();
+            let t = a.w.net.track_of(p).unwrap();
+            a.w.net.edge_recs[me as usize].slot_of(a.w.net.track(t).key).unwrap()
+        };
+        let (sl, se) = (slot_at(local), slot_at(express));
+        assert!(sl == 0 || sl == 5, "local moved onto new outermost passing track (slot {sl}, ways {ways:?})");
+        assert_ne!(sl, se, "local and express use different tracks at mid ({sl} vs {se}, ways {ways:?})");
+    }
+}
+
+/// T-4796: a built 4-track A A B B joint node station becomes 6 tracks with 6 platforms, state 0 -> 1 -> 2.
+#[test]
+fn t4796_four_track_aabb_joint_station_becomes_six_tracks() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::net::{PlatformAt, PlatformsAt, StationData};
+    use crate::track::tracks::{Join, TrackRec};
+    let mut w = world();
+    let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 3000.0, 0.0, 0)).collect();
+    let rec = |key: u8, way: u8, partner: Option<u8>| TrackRec { key, way, partner, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None };
+    for (u, v) in [(n[0], n[1]), (n[1], n[2])] {
+        let e = w.net.alloc_edge();
+        let tracks = Tracks::from_recs(vec![rec(0, WAY_AB, Some(3)), rec(1, WAY_AB, Some(2)), rec(2, WAY_BA, Some(1)), rec(3, WAY_BA, Some(0))]);
+        w.apply(Op::Edge { id: e, data: Some(EdgeData { a: u, b: v, tracks, pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    }
+    let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![PlatformAt::Slot(1), PlatformAt::Slot(2)] };
+    w.apply(Op::Station { node: n[1], data: Some(StationData { platform: 200, name: "J".into(), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None }) }).unwrap();
+    let mut a = crate::track::wasm::TrackApi::of_world(w);
+    assert_eq!(a.station_passing_state(n[1]), 0);
+    assert!(a.passing_cost(&[n[1]]) > 0.0);
+    assert_eq!(a.add_passing_tracks(&[n[1]]), 0, "{}", a.issue_text());
+    assert_eq!(a.w.net.node_tracks(n[1]), 6, "6 tracks at joint station");
+    assert_eq!(a.w.net.node_platforms(n[1]).count(), 6, "6 platforms at joint station");
+    assert_eq!(a.station_passing_state(n[1]), 1, "planned before Construct");
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_eq!(a.station_passing_state(n[1]), 2, "built after Construct");
+}

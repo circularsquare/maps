@@ -851,7 +851,24 @@ impl Network {
                 (!ab || ok_way(WAY_AB, 0)) && (!ba || ok_way(WAY_BA, 1))
             })
         };
-        if has(false) {
+        // T-4796: on a built 4+ track piece, adding passing tracks cuts it into a 4-to-6 Auto joint where the inner
+        // built tracks immediately meet across the cut (`has(false)` is true), while the new outer tracks are still
+        // planned; report 1 (planned) until those tracks are constructed so Construct runs `outer_plat_ops`.
+        let has_planned_pass = pieces.iter().any(|&e| {
+            if !self.edge_built[e as usize] {
+                return false;
+            }
+            let recs = self.edge_recs[e as usize].recs();
+            self.piece_tracks(e).any(|t| {
+                let tr = self.track(t);
+                recs.iter().any(|r| r.key == tr.key && r.planned)
+                    && ((tr.way & WAY_AB != 0 && self.passes_beside_track(e, t, 0, true))
+                        || (tr.way & WAY_BA != 0 && self.passes_beside_track(e, t, 1, true)))
+            })
+        });
+        if has_planned_pass {
+            1
+        } else if has(false) {
             if pieces.iter().all(|&e| self.edge_built[e as usize]) { 2 } else { 1 }
         } else if has(true) {
             1

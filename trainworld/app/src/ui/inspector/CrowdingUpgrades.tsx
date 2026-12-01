@@ -8,7 +8,7 @@ import { moneyState } from "../../game/money";
 import { ahead } from "../../game/pending";
 import type { StationInput, WorldView } from "../../game/types";
 import { ask } from "../../game/ui";
-import { hasDoubleTrack, housedStationIds, oneTrackAny, upgradeCellState, type UpgradeCellState } from "../../game/upgradeEligibility";
+import { housedStationIds, oneTrackAny, upgradeCellState, type UpgradeCellState } from "../../game/upgradeEligibility";
 import { UPGRADE, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { edit, say } from "../../game/world";
 import { t } from "../../i18n";
@@ -181,17 +181,15 @@ export function CrowdingUpgrades({ w, columns }: { w: WorldView; columns: Upgrad
   const housedSet = housedStationIds();
 
   // Base geometry eligibility (before passingBarred from sim price query) to skip unneeded queries on ferry/BRT/bus lines.
-  const geoById = new Map<string, { doubleTrack: boolean; oneTrack: boolean; housed: boolean }>();
+  const geoById = new Map<string, { oneTrack: boolean; housed: boolean }>();
   for (const s of uniqueStations) {
     geoById.set(stationNodes(s.id)[0], {
-      doubleTrack: hasDoubleTrack(s, w),
       oneTrack: oneTrackAny(s, w),
       housed: housedSet.has(s.id),
     });
   }
   const geoOf = (s: StationInput) =>
     geoById.get(stationNodes(s.id)[0]) ?? {
-      doubleTrack: hasDoubleTrack(s, w),
       oneTrack: oneTrackAny(s, w),
       housed: housedSet.has(s.id),
     };
