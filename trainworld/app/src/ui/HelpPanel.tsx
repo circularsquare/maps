@@ -51,6 +51,7 @@ function questions(): [string, string][] {
   const list: [string, string][] = [
     [t("help.qBranch"), t("help.aBranch", { copy })],
     [t("help.qExpress"), t("help.aExpress", { copy })],
+    [t("help.qLimitedExpress"), t("help.aLimitedExpress", { copy, fare: m(t("lineMoney.fare")) })],
     [t("help.qLoop"), t("help.aLoop", { touch })],
     [t("help.qGroup"), t("help.aGroup")],
   ];

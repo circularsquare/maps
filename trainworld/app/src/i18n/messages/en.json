@@ -1101,6 +1101,8 @@
   "help.aRebuild": "{touch, select, true {Pick the track with the {tool} tool (the dashed box), choose what to change, then tap the wrench.} other {Pick the track with the {tool} tool ({key}), choose what to change, then click {rebuild}.}}",
   "help.qExpress": "How to make an express line",
   "help.aExpress": "Use {copy} in the line's panel, then take out the stations the new line skips.",
+  "help.qLimitedExpress": "How to make a limited express line",
+  "help.aLimitedExpress": "Use {copy} in the line's panel, take out the stations it skips, add passing tracks or four tracks so it can pass slower trains, and raise {fare} at the bottom of its panel for the surcharge.",
   "help.qGroup": "How to group lines",
   "help.aGroup": "In the Lines list, drag one line over another.",
   "help.qEditTrack": "How to edit or delete built track",
