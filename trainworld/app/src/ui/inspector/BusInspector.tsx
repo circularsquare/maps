@@ -33,6 +33,7 @@ import { placesNear, hoodsNear, townsNear } from "../../game/placeList";
 import { endsInStation, placeName } from "../../map/stationNames";
 import type { ClockBus } from "../../workers/protocol";
 import { RoundTrip, ScheduleButtons, StopToday, StopTransfers, StretchHalf, stretchLooks } from "./LineInspector";
+import { SplitStopDot } from "./stopOnly";
 import { LineFare, LineMoney } from "./LineMoney";
 import { PurposeSplit } from "./PurposeSplit";
 import { drawnReversed } from "../../game/northUp";
@@ -114,10 +115,10 @@ async function nameEnd(lng: number, lat: number, taken: Set<string>): Promise<st
   return placeName(hoodsNear(near), taken) ?? placeName(near, taken) ?? placeName(towns.filter((n) => !endsInStation(n.place.name, n.place.kind)), taken) ?? t("busInspector.end");
 }
 
-/** The names of a route's two ends, by stop index; empty until the places list has answered. */
+/** The names of a route's two ends (and manual stops, T-4333), by stop index; empty until the places list has answered. */
 export function useEndNames(bus: ClockBus | undefined, stationsTaken: Set<string>): Map<number, string> {
   const [, bump] = useState(0);
-  const ends = (bus?.stops ?? []).map((s, i) => ({ s, i })).filter((a) => a.s.kind === 0);
+  const ends = (bus?.stops ?? []).map((s, i) => ({ s, i })).filter((a) => a.s.kind === 0 || (bus?.hand && a.s.station < 0));
   const key = ends.map((a) => endKey(a.s.lng, a.s.lat)).join("|");
   useEffect(() => {
     let live = true;
@@ -431,6 +432,15 @@ export function BusInspector({ id }: { id: string }) {
   const shown = title.shown;
   // T-4378: an end the player named shows that name, else its place's
   const stopName = (r: StopRow & { kind: "end" | "station" }) => (r.kind === "end" ? named.get(String(bus.stops[r.i].id)) ?? endName.get(r.i) ?? t("busInspector.end") : names.get(r.station) ?? t("busInspector.station"));
+  const labelOf = (i: number) => {
+    const s = bus.stops[i];
+    if (!s) return "";
+    if (s.station >= 0) return names.get(String(s.station)) ?? t("busInspector.station");
+    return named.get(String(s.id)) ?? endName.get(i) ?? (s.kind === 0 ? t("busInspector.end") : t("world.busStop"));
+  };
+  const dirLabels: [string, string] = st.loop
+    ? [t("schedulePanel.via", { station: labelOf(1) }), t("schedulePanel.via", { station: labelOf(bus.stops.length - 2) })]
+    : [t("schedulePanel.to", { station: labelOf(bus.stops.length - 1) }), t("schedulePanel.to", { station: labelOf(0) })];
   // T-2919: the rail panel's order and stop times: the north (or west) end on top, each stop's time
   // from the one on top after its name
   const first = bus.stops[0], last = bus.stops[bus.stops.length - 1];
@@ -440,6 +450,9 @@ export function BusInspector({ id }: { id: string }) {
     const top = flip ? i === bus.stops.length - 1 : i === 0;
     return !top && times[i] !== undefined && <span class="t muted num">{duration(flip ? total - times[i] : times[i])}</span>;
   };
+  const loopOnce = !!st.loop && !editingStops && bus.stops.length > 2;
+  const handIdx = bus.stops.map((_, i) => i).filter((i) => !(loopOnce && i === bus.stops.length - 1));
+  const handShown = flip ? handIdx.slice().reverse() : handIdx;
   // a bus stands the line's dwell at train stations and a short stand at its other stops; a boat the dwell at each port
   const mid = bus.stops.slice(1, -1);
   const lap = mid.filter((s) => s.station >= 0).length * st.dwellS + (mid.filter((s) => s.station < 0).length + (bus.street.length >> 1)) * STREET_STAND_S;
@@ -488,32 +501,69 @@ export function BusInspector({ id }: { id: string }) {
           <span class="right muted small">{t("cityDetails.boardingsToday")}</span>
         </div>
       ) : <StopsHead l={l} bus={bus} />}
-      {ferry ? <FerryPorts l={l} st={st} bus={bus} colour={shown} editable={!drawing} flip={flip} time={stopTime} /> : <ul class="bus-stops" style={{ "--c": shown }}>
-        {(flip ? rows.slice().reverse() : rows).map((r) => r.kind === "street" ? (
-          <li class="street" data-tip={between(r)}>
-            <i class="bs-mk" />
-            <span class="grow muted">{t("busInspector.streetStops", { count: r.n })}</span>
-          </li>
-        ) : r.kind === "named" ? (
-          <li class="named">
-            <i class="bs-mk" />
-            <span class="grow">
-              <span class="stop-name" onClick={() => { const s = bus.stops[r.i]; selection.value = { kind: "busStop", stop: String(s.id), at: [s.lng, s.lat] }; }}>{names.get(String(bus.stops[r.i].id))}</span>
-              {stopTime(r.i)}
-            </span>
-          </li>
-        ) : (
-          <li class={r.kind}>
-            <i class={"bs-mk " + r.kind} />
-            <span class="grow">
-              {r.kind === "station"
-                ? <span class="stop-name" onClick={() => (selection.value = { kind: "station", station: r.station })}>{stopName(r)}</span>
-                : <span data-tip={t("busInspector.endTip")}>{stopName(r)}</span>}
-              {stopTime(r.i)}
-            </span>
-            {r.kind === "station" && <StopTransfers l={l} i={r.i} />}
-          </li>
-        ))}
+      {ferry ? <FerryPorts l={l} st={st} bus={bus} colour={shown} editable={!drawing} flip={flip} time={stopTime} /> : bus.hand ? (
+        <ul class={"stops bus-hand" + (loopOnce ? " loop" : "")} style={{ "--c": shown }}>
+          {loopOnce && <li class="loop-end top" aria-hidden="true" />}
+          {handShown.map((i) => {
+            const s = bus.stops[i], sid = String(s.id), isStation = s.station >= 0;
+            const only = st.stopOnly?.[sid] ?? 0, split = editingStops || only !== 0;
+            const canRemove = editingStops && bus.stops.length >= 3 && i !== bus.stops.length - 1 && !(st.loop && i === 0);
+            const nm = labelOf(i);
+            return (
+              <li key={i} class={(isStation ? "xfer" : "") + " has-split" + (split ? " is-split" : "")}>
+                <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable dirLabels={dirLabels}
+                  onSet={(kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, kind })} />
+                <span class="grow">
+                  <span class="stop-name" onClick={() => (selection.value = isStation ? { kind: "station", station: String(s.station) } : { kind: "busStop", stop: sid, at: [s.lng, s.lat] })}>{nm}</span>
+                  {stopTime(i)}
+                </span>
+                {isStation && <StopTransfers l={l} i={i} />}
+                <StopToday line={l.id} i={i} />
+                {canRemove && (
+                  <button class="btn icon mini danger" data-tip={t("lineInspector.takeOut")} aria-label={t("lineInspector.removeStop", { name: nm })}
+                    onClick={() => void edit({ op: "busHandStop", line: l.num, x: s.x, y: s.y, on: false })}>
+                    <Icon.cross />
+                  </button>
+                )}
+              </li>
+            );
+          })}
+          {loopOnce && <li class="loop-end bottom" aria-hidden="true" />}
+        </ul>
+      ) : <ul class="bus-stops" style={{ "--c": shown }}>
+        {(flip ? rows.slice().reverse() : rows).map((r) => {
+          if (r.kind === "street") return (
+            <li class="street" data-tip={between(r)}>
+              <i class="bs-mk" />
+              <span class="grow muted">{t("busInspector.streetStops", { count: r.n })}</span>
+            </li>
+          );
+          const s = bus.stops[r.i], sid = String(s.id), only = st.stopOnly?.[sid] ?? 0;
+          const dot = <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable dirLabels={dirLabels}
+            onSet={(kind) => void edit({ op: "stopOnly", line: l.num, station: s.id, kind })} />;
+          return r.kind === "named" ? (
+            <li class={"named has-split" + (only ? " is-split" : "")}>
+              <i class="bs-mk" />
+              {dot}
+              <span class="grow">
+                <span class="stop-name" onClick={() => { selection.value = { kind: "busStop", stop: sid, at: [s.lng, s.lat] }; }}>{names.get(sid)}</span>
+                {stopTime(r.i)}
+              </span>
+            </li>
+          ) : (
+            <li class={r.kind + " has-split" + (only ? " is-split" : "")}>
+              <i class={"bs-mk " + r.kind} />
+              {dot}
+              <span class="grow">
+                {r.kind === "station"
+                  ? <span class="stop-name" onClick={() => (selection.value = { kind: "station", station: r.station })}>{stopName(r)}</span>
+                  : <span data-tip={t("busInspector.endTip")}>{stopName(r)}</span>}
+                {stopTime(r.i)}
+              </span>
+              {r.kind === "station" && <StopTransfers l={l} i={r.i} />}
+            </li>
+          );
+        })}
       </ul>}
 
       {l.stops.length >= 2 && <RoundTrip num={l.num} st={st} lev={lev} stops={l.stops.length} standing={standing} />}

@@ -475,13 +475,13 @@ The stops (above Schedule while being edited [T-670]),
   leaves the selection alone (every line's list, T-3089); a click on a stop's dot (a 20 px target, ringed red on hover) takes it out keeping the path
   and Shift-click between the ends ends the line there, as in the group view (hover "Click to remove
   the stop at 225 St", "Shift-click to end the line here"; none on a stop the line needs: a line of
-  two, a loop's ends, where trains turn back), beside the remove button [T-1894]; **boarding only and getting off
-  only** (T-4013, `ui/inspector/stopOnly.tsx`): while stops are edited every row has a small switch before the
-  remove button, its icon the stop's setting (the train's side with an arrow in and out, in, or out; dim while
-  both), a click going both -> boarding only -> disembarking only -> both (hovers "Set to boarding only", "Set to
-  disembarking only", "Allow boarding and disembarking"); otherwise a stop with a setting carries the icon after its
-  name and time, muted, hover "Boarding only" or "Disembarking only". The schedule panel's timetable marks the
-  station's row the same way, and the departures board names it beside the station picker; **the track chip**
+  two, a loop's ends, where trains turn back), beside the remove button [T-1894]; **boarding only and disembarking only** (T-4013, T-4333, `ui/inspector/stopOnly.tsx`): on hover over a stop row (outside Edit stops on rail, so the dot-click remove and Shift-click end-line gestures stay intact while editing) and
+  whenever a stop has a restriction set, the stop circle splits into two half-size semicircles with a gap over the
+  side padding, right half for one direction and left for the other following the driving side (`rightHand`); clicking
+  a half cycles that direction through both (semicircle) -> boarding only (arrow pointing in toward the line) ->
+  disembarking only (arrow pointing out from the line) -> both. Manual-stop buses list every stop on the same bar
+  like trains with the same split control (on hover and while editing); auto/spaced buses show it on hover (or when set) on their
+  listed stops. The schedule panel's timetable, departures board, and station timetable mark each stop per direction; **the track chip**
   (T-3962, `StopChip.tsx`, `TrackApi::line_stop_picks`, 04-stops in notes/T-3444-design): on a stop between the ends
   whose two ways stop at different stations (a split's two legs, a one-track station and the platform beside it) or
   where a way could stop at another station, a small picture right after the name, 14 px tall, a stroke per

@@ -297,7 +297,8 @@ impl TrackApi {
             d.path = d.path.iter().map(|&p| with_piece(p, ids.edge[&path_edge(p)])).collect();
             // T-4929: a waypoint's piece and the stops of its hop; one whose piece is not in the copy is left out
             d.vias = d.vias.iter().filter_map(|v| Some(crate::track::vias::Via { piece: *ids.edge.get(&v.piece)?, hop: (*ids.node.get(&v.hop.0)?, *ids.node.get(&v.hop.1)?), ..*v })).collect();
-            for (n, _) in d.ones.iter_mut().chain(d.only.iter_mut()) { *n = ids.node[n]; }
+            for (n, _) in &mut d.ones { *n = ids.node[n]; }
+            d.only = d.only.into_iter().filter_map(|(n, k)| ids.node.get(&n).map(|&m| (m, k))).collect();
             // the Lines tab's groups are the source game's; a quad line's twin is not copied
             (d.group, d.group_look, d.twin, d.day) = (0, Default::default(), Twin::None, 0);
             d.group_name.clear();

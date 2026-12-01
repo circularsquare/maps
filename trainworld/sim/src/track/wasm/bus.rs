@@ -48,7 +48,7 @@ impl TrackApi {
         if !bus::route_ok(&self.w.net, &pts, &kinds) {
             return self.refuse(Issue::LinePath { line: id });
         }
-        let (built, spacing, brt, brt_bp, hand, kept, exact) = (r.built, r.spacing, r.brt, r.brt_bp, r.hand.take(), std::mem::take(&mut r.hand_kept), std::mem::take(&mut r.exact));
+        let (built, spacing, brt, brt_bp, hand, kept, exact, only) = (r.built, r.spacing, r.brt, r.brt_bp, r.hand.take(), std::mem::take(&mut r.hand_kept), std::mem::take(&mut r.exact), std::mem::take(&mut r.only));
         // T-4380: a start taken out stays out while the route still starts where it did
         let first_off = r.first_off && r.points.first() == pts.first();
         *r = BusRoute::new(pts, kinds, built);
@@ -66,6 +66,8 @@ impl TrackApi {
         r.hand_kept = kept.iter().filter_map(onto).collect();
         // T-4069: a pinned stop stays pinned if the stop it was moves onto the new route
         r.exact = exact.iter().filter_map(onto).collect();
+        // T-4333: street-stop boarding/disembarking restrictions follow their stop onto the new route
+        r.only = only.into_iter().filter_map(|(p, k)| onto(&p).map(|q| (q, k))).collect();
         if built { self.run_charged(Op::Line { id, data: Some(d) }) } else { self.run(Op::Line { id, data: Some(d) }) }
     }
     /// Set how far apart a bus line's stops are, m (T-2885); 0 leaves them to place themselves. Free,
@@ -215,6 +217,13 @@ impl TrackApi {
             }
             if take_start {
                 r.first_off = true;
+            }
+            // T-4333: drop any boarding/disembarking mark on the removed stop so re-adding a stop here starts clean
+            let gone = &plan.stops[k];
+            if let Some(n) = gone.station {
+                d.only.retain(|x| x.0 != n);
+            } else {
+                r.only.retain(|&(pt, _)| !bus::matches_street_stop(net, pt, gone));
             }
         }
         r.exact.retain(|p| hand.contains(p));

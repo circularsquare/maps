@@ -1,18 +1,81 @@
-// T-4013: a stop where riders only board or only get off, as the line panel and the schedule show it
-import { ALIGHT_ONLY, BOARD_ONLY, type StopOnly } from "../../game/types";
-import type { MessageKey } from "../../i18n";
+// T-4013, T-4333: per-direction boarding-only / disembarking-only stops on rail and bus lines:
+// the stop circle splits into two half-size semicircles with a gap (right half one way, left the other,
+// following the driving side); clicking a half cycles both -> arrow in (board) -> arrow out (disembark) -> both.
+import { ALIGHT_ONLY, BOARD_ONLY, onlyFor, withOnlyFor, type StopOnly } from "../../game/types";
+import { rightHand } from "../../game/world";
+import { t, type MessageKey } from "../../i18n";
+import { tipMutedLine } from "../tip";
 import { Icon } from "../widgets";
 
 /** the stop's mark's hover, by kind */
 export const ONLY_TIP: Record<StopOnly, MessageKey> = { [BOARD_ONLY]: "lineInspector.boardOnly", [ALIGHT_ONLY]: "lineInspector.alightOnly" };
-/** the line panel's switch's hover while stops are edited: what a click makes the stop, from its kind now (0 both) */
+/** what a click makes the stop in that direction, from its kind now (0 both) */
 export const ONLY_NEXT: Record<0 | StopOnly, MessageKey> = { 0: "lineInspector.setBoardOnly", [BOARD_ONLY]: "lineInspector.setAlightOnly", [ALIGHT_ONLY]: "lineInspector.setBoardBoth" };
-
-/** the line diagram's mark after a stop's name: an arrow toward the station dot on the left (boarding only) or away from it (getting off only) */
-export function OnlyArrow({ kind }: { kind: StopOnly }) {
-  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d={kind === BOARD_ONLY ? "M13 8H3M6.5 4.5L3 8l3.5 3.5" : "M3 8h10M9.5 4.5L13 8l-3.5 3.5"} /></svg>;
-}
 
 export function OnlyIcon({ kind }: { kind: 0 | StopOnly }) {
   return kind === BOARD_ONLY ? <Icon.boardOnly /> : kind === ALIGHT_ONLY ? <Icon.alightOnly /> : <Icon.boardBoth />;
+}
+
+/** One half (left or right of the line bar): semicircle when both, arrow pointing in when boarding only,
+ * arrow pointing out when disembarking only. */
+function HalfSvg({ side, kind }: { side: "left" | "right"; kind: 0 | StopOnly }) {
+  if (kind === 0) {
+    const d = side === "left" ? "M 9.5 6 A 5 5 0 0 0 9.5 16 Z" : "M 1.5 6 A 5 5 0 0 1 1.5 16 Z";
+    return <svg viewBox="0 0 11 22" aria-hidden="true"><path class="so-semi" d={d} /></svg>;
+  }
+  const pointingRight = (side === "left") === (kind === BOARD_ONLY);
+  const d = pointingRight
+    ? (side === "left" ? "M 1.5 11 H 9.2 M 6.4 8.2 L 9.2 11 L 6.4 13.8" : "M 1.8 11 H 9.5 M 6.7 8.2 L 9.5 11 L 6.7 13.8")
+    : (side === "left" ? "M 9.2 11 H 1.5 M 4.3 8.2 L 1.5 11 L 4.3 13.8" : "M 9.5 11 H 1.8 M 4.6 8.2 L 1.8 11 L 4.6 13.8");
+  return (
+    <svg viewBox="0 0 11 22" aria-hidden="true">
+      <path class="so-halo" d={d} />
+      <path class="so-arrow" d={d} />
+    </svg>
+  );
+}
+
+/** T-4333: split stop circle with left and right halves following the driving side (`rightHand`).
+ * In right-hand driving, going up the list is on the right and going down is on the left; left-hand flips them. */
+export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, onSet }: {
+  packed: number;
+  flip: boolean;
+  oneWay?: boolean;
+  editable: boolean;
+  dirLabels: [string, string];
+  onSet: (packed: number) => void;
+}) {
+  const rh = rightHand.value;
+  const downRun: 0 | 1 = flip ? 1 : 0;
+  const upRun: 0 | 1 = (1 - downRun) as 0 | 1;
+  const leftRun: 0 | 1 = rh ? downRun : upRun;
+  const rightRun: 0 | 1 = rh ? upRun : downRun;
+
+  const renderHalf = (side: "left" | "right", run: 0 | 1) => {
+    const active = !oneWay || run === 0;
+    if (!active) return <span class={"split-half " + side + " off"} aria-hidden="true" />;
+    const cur = onlyFor(packed, run);
+    const dir = dirLabels[run];
+    const next = ((cur + 1) % 3) as 0 | StopOnly;
+    const tip = editable
+      ? (cur ? `${t(ONLY_TIP[cur])} · ${dir}\n${tipMutedLine(t(ONLY_NEXT[cur]))}` : `${dir}\n${tipMutedLine(t(ONLY_NEXT[0]))}`)
+      : (cur ? `${t(ONLY_TIP[cur])}\n${tipMutedLine(dir)}` : dir);
+    const cls = `split-half ${side}${cur === BOARD_ONLY ? " board" : cur === ALIGHT_ONLY ? " alight" : ""}`;
+    if (!editable) {
+      return <span class={cls} data-tip={tip}><HalfSvg side={side} kind={cur} /></span>;
+    }
+    return (
+      <button type="button" class={cls} data-tip={tip} aria-label={`${dir}: ${t(ONLY_NEXT[cur])}`}
+        onClick={(e) => { e.stopPropagation(); onSet(withOnlyFor(packed, run, next)); }}>
+        <HalfSvg side={side} kind={cur} />
+      </button>
+    );
+  };
+
+  return (
+    <span class={"split-dot" + (editable ? " edit" : "")}>
+      {renderHalf("left", leftRun)}
+      {renderHalf("right", rightRun)}
+    </span>
+  );
 }

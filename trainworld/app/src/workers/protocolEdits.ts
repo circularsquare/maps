@@ -221,8 +221,8 @@ export type EditOp =
    * its first stop closes again on its new first stop, T-3050), when it is a stop then, else put in as `insertStop`. The
    * worker reads the stops it holds, so a click is sent without waiting for the one before it. */
   | { op: "toggleStop"; line: number; station: NodeId; autoFast?: boolean }
-  /** T-4013: riders at the line's stop `station` only board (kind 1), only get off (2), or both (0) */
-  | { op: "stopOnly"; line: number; station: NodeId; kind: 0 | 1 | 2 }
+  /** T-4013, T-4333: riders at the line's stop `station` per-direction packed `packOnly(run0, run1)` (0 clears both) */
+  | { op: "stopOnly"; line: number; station: NodeId; kind: number }
   /** T-3962, the track chip: the line's stop `station`, for its run heading `heading` (radians, world frame), stops at
    * station `at` (its own platform or one beside serving that way) */
   | { op: "stopPick"; line: number; station: NodeId; heading: number; at: NodeId }

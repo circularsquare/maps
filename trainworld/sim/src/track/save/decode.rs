@@ -597,7 +597,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 }
                 if let Some(&s) = net.line_stops(i as u32).get(j) {
                     if !net.line_only[i].iter().any(|x| x.0 == s) {
-                        net.line_only[i].push((s, k as u8));
+                        net.line_only[i].push((s, crate::track::net::pack_only(k as u8, k as u8)));
                     }
                 }
             }
@@ -887,6 +887,39 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         let mut mp = std::mem::take(&mut net.move_plan);
         mp.prune(&net);
         net.move_plan = mp;
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LBO2") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            let m = r.u()?;
+            let bus_stops: Option<Vec<(Option<u32>, [f64; 2])>> = (i < n_lines)
+                .then(|| net.line_bus[i].as_ref().map(|route| crate::track::bus::plan_route(&net, i as u32, route, route.built).stops.iter().map(|s| (s.station, [quant(s.x), quant(s.y)])).collect()))
+                .flatten();
+            for _ in 0..m {
+                let (j, k) = (r.ux()?, r.u()?);
+                if i >= n_lines || net.line_ferry[i].is_some() || !u8::try_from(k).is_ok_and(crate::track::net::only_valid) {
+                    continue;
+                }
+                if let Some(stops) = bus_stops.as_ref() {
+                    if let Some(&(station, pt)) = stops.get(j) {
+                        if let Some(s) = station {
+                            if !net.line_only[i].iter().any(|x| x.0 == s) {
+                                net.line_only[i].push((s, k as u8));
+                            }
+                        } else if let Some(b) = net.line_bus[i].as_mut() {
+                            if !b.only.iter().any(|x| x.0 == pt) {
+                                b.only.push((pt, k as u8));
+                            }
+                        }
+                    }
+                } else if let Some(&s) = net.line_stops(i as u32).get(j) {
+                    if !net.line_only[i].iter().any(|x| x.0 == s) {
+                        net.line_only[i].push((s, k as u8));
+                    }
+                }
+            }
+        }
     }
     for l in manual {
         fold_manual(&mut net, l);

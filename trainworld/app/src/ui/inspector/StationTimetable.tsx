@@ -14,7 +14,7 @@ import { shiftAt } from "../../game/localTime";
 import { compass } from "../../game/oneTrack";
 import { inkOn, legibleOn } from "../../game/palette";
 import { transitName, type TransitMode } from "../../game/transitModes";
-import type { LineInput, LineStats, WorldView } from "../../game/types";
+import { onlyFor, type LineInput, type LineStats, type WorldView } from "../../game/types";
 import { shade as uiShade } from "../../game/ui";
 import { modeOf } from "../../game/vehicle";
 import { linesByNum, stationNames, stationsById, stopLabel, world } from "../../game/world";
@@ -391,7 +391,7 @@ export function StationTimetableBody({
                         direction: dirText,
                       });
                       const stObj = byNodeNum.get(d.node);
-                      const only = stObj ? d.st.stopOnly?.[stObj.id] : undefined;
+                      const only = stObj ? onlyFor(d.st.stopOnly?.[stObj.id], d.run as 0 | 1) : 0;
                       const metaParts = [d.hhmm];
                       if (distinctComplexNames && stObj?.name) metaParts.push(stObj.name);
                       if (only) metaParts.push(t(ONLY_TIP[only]));

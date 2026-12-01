@@ -218,10 +218,26 @@ pub fn one_for_travel(th: f64) -> u8 {
 /// built before recording began (an older save), else the game day + 2 (`Network::today`).
 pub const DAY_UNKNOWN: u32 = 1;
 
-/// T-4013: a stop where riders only board (`LineData::only`): nobody gets off there.
+/// T-4013, T-4333: a stop where riders only board (`LineData::only`): nobody disembarks there.
 pub const BOARD_ONLY: u8 = 1;
-/// T-4013: a stop where riders only get off: nobody boards there.
+/// T-4013, T-4333: a stop where riders only disembark: nobody boards there.
 pub const ALIGHT_ONLY: u8 = 2;
+
+/// T-4333: pack run 0 (`k0`) and run 1 (`k1`) stop-only kinds (each 0, `BOARD_ONLY`, or `ALIGHT_ONLY`) into one byte.
+#[inline]
+pub const fn pack_only(k0: u8, k1: u8) -> u8 {
+    (k0 & 3) | ((k1 & 3) << 2)
+}
+/// T-4333: unpack a stop-only byte into `(run0, run1)` kinds.
+#[inline]
+pub const fn unpack_only(packed: u8) -> (u8, u8) {
+    (packed & 3, (packed >> 2) & 3)
+}
+/// T-4333: whether a packed stop-only byte is non-zero and each direction holds 0, `BOARD_ONLY`, or `ALIGHT_ONLY`.
+#[inline]
+pub const fn only_valid(packed: u8) -> bool {
+    packed != 0 && (packed & !0b1111) == 0 && (packed & 3) <= ALIGHT_ONLY && ((packed >> 2) & 3) <= ALIGHT_ONLY
+}
 
 /// The earlier of two build days, a day still unset (0) losing to any other.
 pub fn earliest_day(a: u32, b: u32) -> u32 {
@@ -509,9 +525,11 @@ pub struct LineData {
     /// (`PlatformAt::place`). Renamed with its platform (`PlatformsAt::slots_moved`, `plats_moved`); one per station and
     /// side, only stations among `stops`, a rail line's alone (`tidy_plats`). Nothing sets one yet. Saved in `LPF1`.
     pub plats: Vec<(u32, u8, u8)>,
-    /// T-4013: the stops where riders may only board (`BOARD_ONLY`) or only get off
-    /// (`ALIGHT_ONLY`), on both runs; trains stop and dwell there as anywhere. Station and kind, only
-    /// stations among `stops` (every visit of a station alike); a rail line's alone. Saved in `LBO1`.
+    /// T-4013, T-4333: the stops where riders may only board (`BOARD_ONLY`) or only disembark
+    /// (`ALIGHT_ONLY`), packed per direction (`pack_only(run0, run1)`); trains and buses still stop
+    /// and dwell there. Keyed by station node (rail and bus station stops; non-station bus stops
+    /// live on `BusRoute::only` by route point); ferries have none. Saved in `LBO2` (legacy
+    /// both-ways rail in `LBO1`).
     pub only: Vec<(u32, u8)>,
     /// T-2981: a loop runs one way, round in the direction its stops or route were drawn (run 0
     /// alone); otherwise both ways. Kept on an open line, which ignores it, so it carries over a
@@ -552,7 +570,13 @@ impl LineData {
     /// leaves the rates as they are.
     pub fn same_service(&self, o: &LineData) -> bool {
         // (T-3960: a stop's way picks follow its stops, as a station placed on running track moves them)
-        let bare = |d: &LineData| LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, vias: vec![], ..d.clone() };
+        let bare = |d: &LineData| {
+            let mut b = LineData { stops: vec![], path: vec![], ones: vec![], picks: vec![], plats: vec![], only: vec![], day: 0, exact: false, vias: vec![], ..d.clone() };
+            if let Some(r) = b.bus.as_mut() {
+                r.only.clear();
+            }
+            b
+        };
         bare(self) == bare(o)
     }
 

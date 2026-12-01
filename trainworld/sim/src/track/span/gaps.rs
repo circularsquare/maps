@@ -80,8 +80,7 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
             let p = &run.prof[lat.period_slot[q]];
             let m = p.dep.len().min(p.arr.len()).min(n);
             for k in 0..m.saturating_sub(1) {
-                // run 1 lists its stops in its travel order, the line's backwards
-                let only = ls.only.get(if r == 0 { k } else { n - 1 - k }).copied().unwrap_or(0);
+                let only = ls.stop_only_at(r, k);
                 if run.passes(k) || only == ALIGHT_ONLY {
                     continue;
                 }

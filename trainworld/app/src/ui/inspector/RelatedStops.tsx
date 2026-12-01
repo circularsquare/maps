@@ -112,7 +112,7 @@ export function RelatedStops({ l, stopS, colour, loop, flip, lRow, after, adder,
     if (!same) setGeo({ ys, width, pad });
   }));
   const pick = (n: number) => { const o = byNum.get(n); if (o) selection.value = { kind: "line", line: o.id }; };
-  const oneWay = w.lineStats[l.id]?.oneWayAt ?? {}, halfId = `rs-half-${l.num}`;
+  const oneWay = w.lineStats[l.id]?.oneWayAt ?? {}, stopOnly = w.lineStats[l.id]?.stopOnly ?? {}, halfId = `rs-half-${l.num}`;
 
   // crossing bars: the bullets after a row's name (all of them, up to TALL_MAX, where more than two
   // stretch the row's mark, T-1786), or the first two lines crossing a side line's row
@@ -163,8 +163,11 @@ export function RelatedStops({ l, stopS, colour, loop, flip, lRow, after, adder,
         {lay.loopEnds.map((d) => <path d={d} fill="none" stroke={colour} stroke-width={BAR} />)}
         {lay.pills.map((p) => {
           const r = lay.rows[p.row], n = bars[p.row].length, h = pillHeight(n, p.big), w = Math.min(h, 10);
+          const stopId = r.lStop >= 0 ? l.stops[turnRows ? turnRows[r.lStop]?.i ?? -1 : r.lStop] ?? "" : "";
+          // T-4333: single-column spine dot yields to the split semicircle/arrow control when restricted
+          if (r.lStop >= 0 && !p.passed && p.x0 === p.x1 && !!stopOnly[stopId]) return null;
           // a stop the line serves one way (T-3041, T-3122, T-3332): half filled, as the plain list's dot
-          const one = r.lStop >= 0 && !p.passed && oneWay[l.stops[turnRows ? turnRows[r.lStop]?.i ?? -1 : r.lStop] ?? ""] !== undefined;
+          const one = r.lStop >= 0 && !p.passed && oneWay[stopId] !== undefined;
           return <rect class={p.passed ? "pill passed" : "pill"} style={one ? { fill: `url(#${halfId})` } : undefined} x={p.x0 - w / 2 - 1} y={r.y - h / 2 - 1} width={p.x1 - p.x0 + w + 2} height={h + 2} rx={w / 2 + 1} data-tip={p.tip} />;
         })}
         </g>

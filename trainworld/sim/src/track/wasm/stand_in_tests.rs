@@ -125,9 +125,10 @@ fn t4909_tap_on_the_return_node_sets_its_pick() {
 fn t4909_what_a_stop_keeps_follows_it() {
     let (mut a, _, east, west, term) = rig();
     let l = line(&mut a, &[term[0], west, term[1]]);
-    assert_eq!(a.set_stop_only(l, west, crate::track::net::BOARD_ONLY), 0, "{}", a.issues());
+    let k = crate::track::net::pack_only(crate::track::net::BOARD_ONLY, crate::track::net::ALIGHT_ONLY);
+    assert_eq!(a.set_stop_only(l, west, k), 0, "{}", a.issues());
     assert_eq!(a.add_stop(l, east), 0, "{}", a.issues());
-    assert_eq!(a.line_stop_only(l), vec![east, crate::track::net::BOARD_ONLY as u32]);
+    assert_eq!(a.line_stop_only(l), vec![east, k as u32]);
 }
 
 /// A station that is no stand-in of the line's stops is added as a stop as ever, and the hover's path for the tap is the stops'.

@@ -58,6 +58,8 @@ const SPACED_MAX_STOPS: f64 = 1000.0;
 pub const HAND_MAX_STOPS: usize = 1000;
 /// No two stops placed by hand come closer than this along the road, m.
 pub const HAND_GAP_M: f64 = 50.0;
+/// Ground metres within which a street stop's stored boarding/disembarking restriction matches a plan stop (T-4333).
+pub const ONLY_MATCH_M: f64 = HAND_GAP_M * 0.5;
 /// A bus's length, m.
 pub const BUS_LEN_M: f64 = 12.0;
 /// The shortest route, ground m.
@@ -72,6 +74,38 @@ pub fn stop_id(line: u32, k: usize) -> u32 {
 }
 pub fn is_stop_id(id: u32) -> bool {
     id >= STOP_ID_BASE
+}
+
+/// T-4333: whether a stored street-stop point `pt` is within `ONLY_MATCH_M` ground metres of non-station `stop`.
+pub fn matches_street_stop(net: &Network, pt: [f64; 2], stop: &BusStop) -> bool {
+    if stop.station.is_some() {
+        return false;
+    }
+    let k = net.k_at(pt[1]);
+    crate::track::frame::wrap_dx(stop.x - pt[0]).hypot(stop.y - pt[1]) / k <= ONLY_MATCH_M
+}
+
+/// T-4333: match a bus line's station restrictions (`station_only`, by node id) and street-stop restrictions
+/// (`street_only`, by route point `[x, y]`) onto `plan`'s current stop ids, one `(stop_id, packed_kind)` per stop.
+/// Applies a street-stop mark to every matching street stop so circles and looping-back routes restrict all visits alike.
+pub fn resolve_only(net: &Network, plan: &Plan, station_only: &[(u32, u8)], street_only: &[([f64; 2], u8)]) -> Vec<(u32, u8)> {
+    let mut out: Vec<(u32, u8)> = Vec::with_capacity(station_only.len() + street_only.len());
+    for &(node, k) in station_only {
+        if crate::track::net::only_valid(k) && !is_stop_id(node) && plan.stops.iter().any(|s| s.station == Some(node)) && !out.iter().any(|x| x.0 == node) {
+            out.push((node, k));
+        }
+    }
+    for &(pt, k) in street_only {
+        if !crate::track::net::only_valid(k) {
+            continue;
+        }
+        for s in &plan.stops {
+            if matches_street_stop(net, pt, s) && !out.iter().any(|x| x.0 == s.id) {
+                out.push((s.id, k));
+            }
+        }
+    }
+    out
 }
 
 /// A bus line's route: plane points in the network's frame, each with its `K_*` bits (`kinds`, as
@@ -100,13 +134,17 @@ pub struct BusRoute {
     /// T-3944: on a constructed route only, its BRT lanes are in the blueprint (`brt` stays false until
     /// Construct builds them): priced as blueprint (kind 16), drawn as blueprint, no speed or charge yet.
     pub brt_bp: bool,
+    /// T-4333: per-direction boarding-only / disembarking-only marks on non-station stops, keyed by the
+    /// stop's route point `[x, y]` so they survive stop-list shifts (station edits, BRT toggles, route redraws,
+    /// line copies). Station stops live in `LineData::only` by node id.
+    pub only: Vec<([f64; 2], u8)>,
 }
 
 impl BusRoute {
     /// A route with `kinds` cut or padded (with plain corners) to its points.
     pub fn new(points: Vec<[f64; 2]>, mut kinds: Vec<u8>, built: bool) -> BusRoute {
         kinds.resize(points.len(), K_CORNER);
-        BusRoute { points, kinds, built, spacing: 0, hand: None, hand_kept: vec![], exact: vec![], first_off: false, brt: false, brt_bp: false }
+        BusRoute { points, kinds, built, spacing: 0, hand: None, hand_kept: vec![], exact: vec![], first_off: false, brt: false, brt_bp: false, only: vec![] }
     }
     /// T-3944: BRT asked for, built or in the blueprint: the lanes `Network::brt_order(false)` counts.
     pub fn brt_any(&self) -> bool {

@@ -33,7 +33,7 @@ import { live } from "../../map/live";
 import { setListHot } from "../../map/hovered";
 import { Alert, Check, Chip, Icon, Row, Segmented, shakeEl, Stepper, SwapLabel } from "../widgets";
 import { PurposeSplit } from "./PurposeSplit";
-import { ONLY_NEXT, ONLY_TIP, OnlyArrow, OnlyIcon } from "./stopOnly";
+import { SplitStopDot } from "./stopOnly";
 import { RelatedStops, useTightTimes } from "./RelatedStops";
 import { RenameStops } from "./RenameStops";
 import { ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
@@ -995,18 +995,27 @@ function RailLineInspector({ id }: { id: string }) {
       }
     }
     const dot = dotClick(i, row);
-    const only = st.stopOnly?.[s];
+    const only = st.stopOnly?.[s] ?? 0;
+    const canSplit = !editingStops && !partly;
+    const split = only !== 0;
+    const dirLabels: [string, string] = st.loop
+      ? [tr("schedulePanel.via", { station: name.get(l.stops[1] ?? "") ?? "" }), tr("schedulePanel.via", { station: name.get(l.stops[nStops - 2] ?? "") ?? "" })]
+      : [tr("schedulePanel.to", { station: name.get(l.stops[nStops - 1] ?? "") ?? "" }), tr("schedulePanel.to", { station: name.get(l.stops[0] ?? "") ?? "" })];
     const picks = !partly ? st.stopPicks?.[i] : undefined;
     const chipName = (m: string) => name.get(m) ?? "";
     const edge = dropEdge(i);
     return (
-      <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + (drag?.from === i ? " dragged" : "") + (!row && loopEnds && (i === 0 || i === nStops - 1) ? " pinned" : "") + (st.oneWayAt?.[s] !== undefined ? " oneway" : "") + (edge ? " drop-" + edge : "")} data-r={drawn ? true : undefined}
+      <li class={(xfer ? "xfer" : "") + (tall ? " tall" : "") + (canSplit ? " has-split" : "") + (split ? " is-split" : "") + (drag?.from === i ? " dragged" : "") + (!row && loopEnds && (i === 0 || i === nStops - 1) ? " pinned" : "") + (st.oneWayAt?.[s] !== undefined ? " oneway" : "") + (edge ? " drop-" + edge : "")} data-r={drawn ? true : undefined}
         data-stop={i} data-station={s} onPointerDown={(e) => rowDown(e, i)} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
         {edge && gapState === 2 && <span class={"drop-rev " + edge} aria-hidden="true"><Icon.uturn /></span>}
         {row?.arc && <i class={"arc " + row.arc} aria-hidden="true" />}
         {row?.arc === "end" && <i class="dir" aria-hidden="true" />}
         {looks && !drawn && above >= 0 && looks[above] && <StretchHalf s={looks[above]} down={false} />}
         {looks && !drawn && below >= 0 && looks[below] && <StretchHalf s={looks[below]} down />}
+        {(canSplit || split) && (
+          <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable={canSplit} dirLabels={dirLabels}
+            onSet={(kind) => void stopEdit({ op: "stopOnly", line: l.num, station: Number(s), kind })} />
+        )}
         {dot && <span class="stop-hit" data-tip={dot.tip} onClick={dot.click} />}
         <span class="grow">
           <span class="stop-name" onClick={() => { if (!draggedRow.current) selection.value = { kind: "station", station: s }; }}>
@@ -1019,7 +1028,6 @@ function RailLineInspector({ id }: { id: string }) {
               <Icon.uturn />
             </span>
           )}
-          {only && !editingStops && <span class="stop-only" data-tip={tr(ONLY_TIP[only])}><OnlyArrow kind={only} /></span>}
         </span>
         {picks && chipAt === i && (
           <StopChipPop p={picks} stop={s} colour={shown} name={chipName} byId={(m) => byId.get(m)} onClose={() => setChipAt(null)}
@@ -1031,12 +1039,6 @@ function RailLineInspector({ id }: { id: string }) {
         {editingStops && !partly && row?.turn && (
           <button class="btn icon mini" data-tip={tr("lineInspector.openLoop")} aria-label={tr("lineInspector.openLoop")} onClick={() => void stopEdit({ op: "openLoop", line: l.num })}>
             <Icon.uturn />
-          </button>
-        )}
-        {editingStops && (
-          <button class={"btn icon mini stop-only" + (only ? " on" : "")} data-tip={tr(ONLY_NEXT[only ?? 0])} aria-label={tr(ONLY_NEXT[only ?? 0])}
-            onClick={() => void stopEdit({ op: "stopOnly", line: l.num, station: Number(s), kind: ((only ?? 0) + 1) % 3 as 0 | 1 | 2 })}>
-            <OnlyIcon kind={only ?? 0} />
           </button>
         )}
         {editingStops && !partly && (

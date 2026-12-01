@@ -16,7 +16,7 @@ import { drawnReversed } from "../../game/northUp";
 import { inkOn, legibleOn } from "../../game/palette";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import { display, shade as uiShade } from "../../game/ui";
-import type { LineInput, LineStats } from "../../game/types";
+import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { linesByNum, stationNames, stationsById, world } from "../../game/world";
 import { t } from "../../i18n";
 import { profileLine, profileRun } from "../../map/profiles";
@@ -754,8 +754,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const rowNames = rowsNow.map((r) => {
     const l = r.lane >= 0 ? ls[r.lane] : axis;
     if (r.station === null) return <span class="ln band"><Lane l={l} />{l.name !== l.letter && <span class="nm">{l.name}</span>}</span>;
-    const only = w.lineStats[l.id]?.stopOnly?.[r.station];
-    const mark = only && <span class="stop-only" data-tip={t(ONLY_TIP[only])}><OnlyIcon kind={only} /></span>;
+    const flipped = r.lane >= 0 ? !!lay.flipped[r.lane] : false;
+    const only = onlyFor(w.lineStats[l.id]?.stopOnly?.[r.station], ((dir === 1) !== flipped ? 1 : 0) as 0 | 1);
+    const mark = only ? <span class="stop-only" data-tip={t(ONLY_TIP[only])}><OnlyIcon kind={only} /></span> : null;
     if (!lanes || look !== "c") return <span>{names.get(r.station) ?? ""}{mark}</span>;
     return <span class="ln"><span class="nm">{r.first ? names.get(r.station) ?? "" : ""}</span>{mark}<Lane l={l} /></span>;
   });

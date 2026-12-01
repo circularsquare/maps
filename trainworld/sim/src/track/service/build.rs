@@ -382,6 +382,12 @@ fn build_bus(net: &Network, l: u32, r: &crate::track::bus::BusRoute) -> LineSvc 
         }
     };
     ls.stops = plan.stops.iter().map(|s| s.id).collect();
+    if !net.line_only(l).is_empty() || !r.only.is_empty() {
+        let resolved = crate::track::bus::resolve_only(net, &plan, net.line_only(l), &r.only);
+        if !resolved.is_empty() {
+            ls.only = plan.stops.iter().map(|s| resolved.iter().find(|x| x.0 == s.id).map_or(0, |x| x.1)).collect();
+        }
+    }
     // T-2899: a route that ends where it starts is a circle
     if crate::track::bus::is_closed(&r.points) {
         ls.kind = LoopKind::Circle;

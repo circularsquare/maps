@@ -1126,7 +1126,7 @@ rect.now { fill-opacity: .45; }
 .stops li.guess-out { display: none; }
 .stops li.adding::after { opacity: 0.45; }
 /* T-1894: while stops are edited, a stop's dot (or a passed station's row in related lines) is a click target */
-.stops .stop-hit { position: absolute; left: 0; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; cursor: pointer; z-index: 3; }
+.stops .stop-hit { position: absolute; left: 0; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; cursor: pointer; z-index: 4; }
 .stops .stop-hit:hover { box-shadow: inset 0 0 0 2px var(--bad); }
 .stops .stop-hit.add:hover { box-shadow: inset 0 0 0 2px var(--text); }
 .stops.related-rows .stop-hit { left: calc(var(--spine) - 10px); }
@@ -1163,14 +1163,17 @@ rect.now { fill-opacity: .45; }
 .rename-stops .line-stop-actions { margin: 8px 0 12px; }
 /* T-1464: a bus line's stops: a square at each end, a ring at a station, small rings for the street stops */
 .bus-stops { list-style: none; margin: 0; padding: 0; }
-.bus-stops li { display: flex; align-items: center; gap: 8px; min-height: 25px; }
+.bus-stops li { position: relative; display: flex; align-items: center; gap: 6px; min-height: 25px; padding-left: 24px; }
 .bus-stops li.street { min-height: 22px; font-size: 12px; }
 .bus-stops .grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bus-stops .n { width: 40px; text-align: right; flex: none; }
 .bus-stops .t { margin-left: 8px; }
-.bus-stops .bs-mk { flex: none; box-sizing: border-box; width: 12px; height: 12px; margin: 0; border: 2px solid var(--net-ink); border-radius: 50%; background: #fff; }
+.bus-stops .bs-mk { position: absolute; left: 4px; top: 50%; margin-top: -6px; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--net-ink); border-radius: 50%; background: #fff; }
 .bus-stops .bs-mk.end { border: 2px solid var(--c); border-radius: 2px; }
-.bus-stops li.street .bs-mk { width: 7px; height: 7px; margin: 0 2.5px; border-width: 1.5px; border-color: var(--c); }
+.bus-stops li.street .bs-mk { left: 6.5px; margin-top: -3.5px; width: 7px; height: 7px; border-width: 1.5px; border-color: var(--c); }
+.bus-stops li.has-split:not(.is-split) .split-dot { opacity: 0; pointer-events: none; }
+.bus-stops li.has-split:not(.is-split):hover .split-dot, .bus-stops li.has-split:not(.is-split):focus-within .split-dot { opacity: 1; pointer-events: auto; }
+.bus-stops li.has-split:hover .bs-mk, .bus-stops li.has-split:focus-within .bs-mk, .bus-stops li.is-split .bs-mk { opacity: 0; }
 .bus-stops .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
 /* T-1293: the schedule's copy and paste, small and muted beside the heading */
 .h .sched-copy { display: inline-flex; align-items: center; align-self: center; margin: -2px 0 -2px 6px; font-weight: 400; }
@@ -1188,9 +1191,20 @@ rect.now { fill-opacity: .45; }
 .stops .rev-stop { display: inline-flex; vertical-align: -3px; margin-left: 6px; width: 16px; height: 16px; border-radius: 50%;
                    background: #f2b705; color: #1a1a1a; }
 .stops .rev-stop svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* T-4013: a stop riders only board or only get off at; while stops are edited, its switch (dim while both) */
-.stops .stop-only:not(.btn) { display: inline-flex; vertical-align: -3px; margin-left: 6px; width: 16px; height: 16px; color: var(--muted); }
-.stops .stop-only:not(.btn) svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+/* T-4333: split stop circle (two half-size semicircles with a gap; click cycles arrow in / arrow out per direction) */
+.stops li.is-split::after, .stops li.has-split:hover::after, .stops li.has-split:focus-within::after { display: none; }
+.stops li.has-split:not(.is-split) .split-dot { opacity: 0; pointer-events: none; }
+.stops li.has-split:not(.is-split):hover .split-dot, .stops li.has-split:not(.is-split):focus-within .split-dot { opacity: 1; pointer-events: auto; }
+.stops .split-dot, .bus-stops .split-dot { position: absolute; left: calc(-1px + var(--soft, 0px)); top: 50%; width: 22px; height: 22px; margin-top: -11px; display: flex; align-items: center; z-index: 3; }
+.stops.related-rows .split-dot { left: calc(var(--spine) - 11px); }
+.split-half { width: 11px; height: 22px; padding: 0; margin: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; flex: none; }
+button.split-half { cursor: pointer; }
+.split-half svg { width: 11px; height: 22px; display: block; overflow: visible; }
+.split-half .so-semi { fill: #fff; stroke: var(--net-ink); stroke-width: 1.6; stroke-linejoin: round; }
+.split-half .so-halo { fill: none; stroke: var(--bg); stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.split-half .so-arrow { fill: none; stroke: var(--net-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: var(--accent); }
+.split-half.off { pointer-events: none; }
 /* T-3964: the station view's platform picture: a track per row with its lines at the right, a platform's place
    above or below it (a grey block, or a dashed box where one could go) */
 .platform-picture { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; margin: 4px 0 8px; }
@@ -1238,11 +1252,7 @@ rect.now { fill-opacity: .45; }
 .stops .stop-chip-pop .btn.icon.mini { width: 28px; min-width: 28px; height: 24px; border: 1px solid transparent; }
 .stops .stop-chip-pop .btn.icon.mini.on { border-color: var(--text); }
 .stops .stop-chip-pop .btn.icon.mini:not(.on) { opacity: 0.55; }
-.stops .btn.icon.mini.stop-only { width: 24px; min-width: 24px; height: 24px; }
-.stops .btn.icon.mini.stop-only svg { width: 14.4px; height: 14.4px; }
 .stops .btn.icon.mini.danger { width: 14px; min-width: 14px; margin: 0 -2px 0 -3px; }
-.stops .btn.stop-only:not(.on) { opacity: 0.3; }
-.stops .btn.stop-only:not(.on):hover { opacity: 1; }
 .stops .stop-more { flex: none; width: 10px; font-size: 12px; text-align: center; color: var(--muted); }
 .stops .n { width: 40px; text-align: right; }
 /* flat junctions and crossings on the route (T-629): between the dot above and the next one */

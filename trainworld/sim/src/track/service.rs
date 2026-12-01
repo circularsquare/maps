@@ -152,8 +152,8 @@ pub struct LineSvc {
     /// T-3346 stage 2: the pattern the runs' variants were worked out for (`timing::retime`, as
     /// `Lattice::timing_key`); a trip takes one only while the line still runs it.
     pub timed: Option<TimingKey>,
-    /// T-4013: per stop (parallel to `stops`), `LineData::only`'s kind there (0 both ways on and
-    /// off); empty for a line with none. Demand reads it through `span::line_span`.
+    /// T-4013, T-4333: per stop (parallel to `stops`), `LineData::only`'s packed per-direction kind
+    /// (`pack_only(run0, run1)`, 0 both ways on and off); empty for a line with none. Demand reads it through `span::line_span`.
     pub only: Vec<u8>,
 }
 
@@ -178,6 +178,14 @@ impl LineSvc {
     /// A line with no track: a bus or a ferry line.
     pub fn is_bus(&self) -> bool {
         self.bus.is_some()
+    }
+    /// T-4013, T-4333: what riders may do at run `r`'s `k`-th stop (in run `r`'s travel order):
+    /// 0 both, `BOARD_ONLY` (1), or `ALIGHT_ONLY` (2).
+    #[inline]
+    pub fn stop_only_at(&self, r: usize, k: usize) -> u8 {
+        let idx = if r == 0 { k } else { self.stops.len().saturating_sub(1).saturating_sub(k) };
+        let packed = self.only.get(idx).copied().unwrap_or(0);
+        if r == 0 { packed & 3 } else { (packed >> 2) & 3 }
     }
     /// Riders a train, bus or boat takes at crush.
     pub fn crush(&self) -> f64 {

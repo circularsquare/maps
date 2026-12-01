@@ -310,8 +310,7 @@ pub fn line_span(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<f32> {
     let mut out = vec![0.0f32; PERIODS * 2 * n];
     for r in 0..2 {
         for (k, deps) in stop_deps(ls, lat, mv, r).iter().enumerate() {
-            // run 1 lists its stops in its travel order, the line's backwards
-            let only = ls.only.get(if r == 0 { k } else { n - 1 - k }).copied().unwrap_or(0);
+            let only = ls.stop_only_at(r, k);
             for (q, phi) in stop_phi(deps).into_iter().enumerate() {
                 out[(q * 2 + r) * n + k] = match only {
                     _ if ls.runs[r].passes(k) => SPAN_PASS,

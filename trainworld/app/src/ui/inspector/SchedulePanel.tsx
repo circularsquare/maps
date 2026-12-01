@@ -14,7 +14,7 @@ import { complexOf } from "../../game/complexView";
 import { stationNodes } from "../../game/links";
 import { periodAt, rowsOf } from "../../game/periods";
 import { groupName, lineGroups } from "../../game/lineGroups";
-import type { LineInput, LineStats } from "../../game/types";
+import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
 import { linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationNames, stationsById, world } from "../../game/world";
 import { t, tList, tNumber, tRich } from "../../i18n";
@@ -108,8 +108,8 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const stops = [...new Set(l.stops)];
   const [station, setStation] = useState(stops[0]);
   const at = stops.includes(station) ? station : stops[0];
-  // T-4013: trains still leave a getting-off-only stop, so its departures stay, under its mark
-  const only = st.stopOnly?.[at];
+  // T-4013, T-4333: trains still leave a disembarking-only stop, so its departures stay, marked per direction
+  const onlyPacked = st.stopOnly?.[at] ?? 0;
   const shift = st.shift ?? 0;
   const now = clock.minute.value * 60;
   const other = dayViewStart(l, st);
@@ -156,7 +156,6 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
         <select aria-label={t("schedulePanel.station")} value={at} onChange={(e) => setStation(e.currentTarget.value)}>
           {stops.map((s) => <option value={s}>{names.get(s) ?? ""}</option>)}
         </select>
-        {only && <span class="muted sp-only"><OnlyIcon kind={only} />{t(ONLY_TIP[only])}</span>}
       </div>
       {waitRows.map((r) => <div class="sp-wait muted" key={r.key} data-tip={r.even}>{r.text}</div>)}
       <div class="sp-board" ref={body} style={{ "--runs": Math.max(1, runs.length) }}>
@@ -165,7 +164,10 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
           <div class="sp-grid">
             <div class="sp-row sp-heads">
               <span class="sp-hour" />
-              {heads.map((h) => <span class="sp-dir">{h}</span>)}
+              {runs.map((r, idx) => {
+                const o = onlyFor(onlyPacked, r as 0 | 1);
+                return <span class="sp-dir">{heads[idx]}{o ? <span class="muted sp-only" data-tip={t(ONLY_TIP[o])}><OnlyIcon kind={o} /></span> : null}</span>;
+              })}
             </div>
             {rows.map((r) => (
               <div class={"sp-row" + (r.hour === hourNow ? " now" : "")}>

@@ -676,35 +676,37 @@ fn distance_lines_round_trip_and_undo() {
     assert!(back.line_data(l).unwrap().fare_dist && back.station_own(1) == "Own");
 }
 
-/// T-4013: a line's boarding-only and getting-off-only stops come back so after a network with
-/// none ends as it did; setting them wakes demand and marks the line's span on both runs (riders
-/// on and not off at the first stop, off and not on at the last), and undo takes them away again.
+/// T-4013, T-4333: a line's per-direction boarding-only and disembarking-only stops round-trip in `LBO2`,
+/// wake demand, mark each run's span independently, and undo cleanly; bus stops (station and street) too.
 #[test]
 fn boarding_only_stops_round_trip_and_undo() {
+    use crate::track::net::pack_only;
     use crate::track::span::{line_span, stop_span};
     use crate::track::world::{Op, TrackWorld};
     let mut w = TrackWorld::new(decode(&sample()).unwrap());
     let bytes = encode(&w.net);
-    assert!(!bytes.windows(4).any(|x| x == b"LBO1"), "none: no block");
+    assert!(!bytes.windows(4).any(|x| x == b"LBO2"), "none: no block");
     let l = (0..w.net.line_count() as u32).find(|&l| w.net.line_ok(l)).unwrap();
     let d = w.net.line_data(l).unwrap();
     let (a, b) = (d.stops[0], d.stops[1]);
-    let r = w.apply(Op::Line { id: l, data: Some(LineData { only: vec![(a, BOARD_ONLY), (b, ALIGHT_ONLY), (a + b + 7, BOARD_ONLY)], ..d }) }).unwrap();
+    let k_a = pack_only(BOARD_ONLY, ALIGHT_ONLY);
+    let k_b = pack_only(ALIGHT_ONLY, 0);
+    let r = w.apply(Op::Line { id: l, data: Some(LineData { only: vec![(a, k_a), (b, k_b), (a + b + 7, k_a)], ..d }) }).unwrap();
     assert!(r.dirty.service.demand.contains(&l), "demand is told");
-    assert_eq!(w.net.line_only(l), &[(a, BOARD_ONLY), (b, ALIGHT_ONLY)], "a station no stop of the line is dropped");
+    assert_eq!(w.net.line_only(l), &[(a, k_a), (b, k_b)], "a station no stop of the line is dropped");
     let ls = &w.svc.lines[l as usize];
-    assert_eq!(ls.only, vec![BOARD_ONLY, ALIGHT_ONLY]);
+    assert_eq!(ls.only, vec![k_a, k_b]);
     let span = line_span(ls, &w.svc.lattice(&w.net, l as usize).unwrap(), &w.svc.moves_of(l as usize));
     // run 0 lists stop a then b, run 1 b then a
     for q in 0..PERIOD_HOURS.len() {
         let at = |run: usize, k: usize| stop_span(span[(q * 2 + run) * 2 + k]);
-        assert!([at(0, 0), at(1, 1)].iter().all(|x| x.1 && !x.2), "a: on, not off ({q})");
-        assert!([at(0, 1), at(1, 0)].iter().all(|x| !x.1 && x.2), "b: off, not on ({q})");
+        assert!(at(0, 0).1 && !at(0, 0).2, "a run 0: board only ({q})");
+        assert!(!at(1, 1).1 && at(1, 1).2, "a run 1: disembark only ({q})");
+        assert!(!at(0, 1).1 && at(0, 1).2, "b run 0: disembark only ({q})");
+        assert!(at(1, 0).1 && at(1, 0).2, "b run 1: both ({q})");
     }
     let with = encode(&w.net);
-    let cut = bare_end(&bytes);
-    assert_eq!(&with[..cut], &bytes[..cut]);
-    assert_eq!(&with[cut..cut + 4], b"LBO1");
+    assert!(with.windows(4).any(|x| x == b"LBO2"));
     let (back, unread) = decode_read(&with).unwrap();
     assert_eq!(unread, 0);
     assert_eq!(back.line_only(l), w.net.line_only(l));
@@ -715,11 +717,11 @@ fn boarding_only_stops_round_trip_and_undo() {
     assert_eq!(encode(&w.net), bytes);
 }
 
-/// T-4013 (level 38): saves written at levels 36 and 37 (ending in `LBT1`, as master's BRT and busway
-/// builds write them, with no `LBO1`) and old ones still load whole, with no stop kept to boarding or
-/// getting off; a level 38 save with both blocks reads them in order at any level.
+/// T-4013, T-4333: saves from before `LBO2` load cleanly with no stop restricted, and a save with both
+/// `LBT1` and `LBO2` round-trips cleanly.
 #[test]
 fn saves_from_before_the_boarding_only_block_load() {
+    use crate::track::net::pack_only;
     use crate::track::world::{Op, TrackWorld};
     let old = sample();
     for level in [0, 20, 35, 36, 37, LEVEL] {
@@ -732,7 +734,7 @@ fn saves_from_before_the_boarding_only_block_load() {
     let d = super::super::net::StationData { road: Some(0.5), ..w.net.station_data(st).unwrap() };
     w.net.set_station(st, Some(d)).unwrap();
     let brt = encode(&w.net);
-    assert!(brt.windows(4).any(|x| x == b"LBT1") && !brt.windows(4).any(|x| x == b"LBO1"));
+    assert!(brt.windows(4).any(|x| x == b"LBT1") && !brt.windows(4).any(|x| x == b"LBO2"));
     for level in [35, 36, 37, LEVEL] {
         let (net, unread) = decode_read_at(&brt, level).unwrap();
         assert_eq!(unread, 0, "level {level}");
@@ -742,12 +744,12 @@ fn saves_from_before_the_boarding_only_block_load() {
     let l = (0..w.net.line_count() as u32).find(|&l| w.net.line_ok(l)).unwrap();
     let d = w.net.line_data(l).unwrap();
     let a = d.stops[0];
-    w.apply(Op::Line { id: l, data: Some(LineData { only: vec![(a, BOARD_ONLY)], ..d }) }).unwrap();
+    let k = pack_only(BOARD_ONLY, BOARD_ONLY);
+    w.apply(Op::Line { id: l, data: Some(LineData { only: vec![(a, k)], ..d }) }).unwrap();
     let both = encode(&w.net);
-    let cut = bare_end(&brt);
-    assert_eq!(&both[..cut], &brt[..cut], "LBO1 follows LBT1");
+    assert!(both.windows(4).any(|x| x == b"LBO2"));
     let (net, unread) = decode_read(&both).unwrap();
     assert_eq!(unread, 0);
-    assert_eq!(net.line_only(l), &[(a, BOARD_ONLY)]);
+    assert_eq!(net.line_only(l), &[(a, k)]);
     assert_eq!(net.station_data(st).unwrap().road, Some(0.5f32 as f64));
 }

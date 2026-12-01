@@ -209,7 +209,7 @@ fn an_edit_works_out_only_the_components_it_touches() {
         ("a player's move", moved(&w, b2), true),
         ("a dwell", data(&w, a1, &|d| d.dwell_s = 55.0), true),
         ("a speed limit", data(&w, b1, &|d| d.limit = 50), true),
-        ("a stop that takes no one on", data(&w, a2, &|d| d.only = vec![(na[2], ALIGHT_ONLY)]), true),
+        ("a stop that takes no one on", data(&w, a2, &|d| d.only = vec![(na[2], crate::track::net::pack_only(ALIGHT_ONLY, ALIGHT_ONLY))]), true),
         ("a shorter route", data(&w, b2, &|d| (d.stops, d.path) = (nb[..4].to_vec(), w.net.route(&nb[..4], crate::track::net::StopRules::NONE).unwrap())), true),
     ];
     for (what, op, _) in ops {

@@ -383,13 +383,22 @@ impl Network {
                 self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| d.stops.contains(&x.0)).collect() };
                 self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &d.ones) };
                 self.line_plats[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { super::tidy_plats(&d.plats, &d.stops) };
-                self.line_only[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.only.iter().copied().filter(|x| matches!(x.1, BOARD_ONLY | ALIGHT_ONLY) && d.stops.contains(&x.0)).collect() };
+                self.line_only[i] = if d.ferry.is_some() {
+                    vec![]
+                } else if d.bus.is_some() {
+                    d.only.iter().copied().filter(|x| super::only_valid(x.1) && !crate::track::bus::is_stop_id(x.0)).collect()
+                } else {
+                    d.only.iter().copied().filter(|x| super::only_valid(x.1) && d.stops.contains(&x.0)).collect()
+                };
                 self.line_one_way[i] = d.one_way;
                 self.line_limit[i] = d.limit;
                 self.line_fare_dist[i] = d.fare_dist;
                 self.line_weekend[i] = d.weekend;
                 self.line_twin[i] = if d.bus.is_some() || d.ferry.is_some() { Default::default() } else { d.twin };
                 self.line_bus[i] = d.bus;
+                if let Some(r) = self.line_bus[i].as_mut() {
+                    r.only.retain(|x| super::only_valid(x.1));
+                }
                 if self.line_bus[i].as_ref().is_some_and(|r| r.first_off && !crate::track::bus::first_off_ok(self, id, r)) {
                     self.line_bus[i].as_mut().unwrap().first_off = false;
                 }

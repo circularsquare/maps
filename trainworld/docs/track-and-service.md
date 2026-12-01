@@ -1702,17 +1702,20 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   edit each takes the hop its stored path passes it in, and one the path no longer passes goes. Free; no dwell, riders or
   departures. No bus, ferry or hidden twin line has any. Saved in `LRW1` (save level 53). The line tool puts one with a Shift click on
   track and takes it out with a click on its dot (ui-building.md "Making and editing lines").
-- **Boarding-only and disembarking-only stops** (T-4013, a player's request; `LineData::only`, `TrackApi::set_stop_only`,
-  notes/T-4013.md): a stop of a rail line (train or tram) can be kept to boarding only (riders get on, never off) or
-  disembarking only (off, never on), on both runs; trains still stop and stand the dwell there. Kept per station of
-  the line's stops (every visit of a station alike), one undoable edit, free; a stop edit keeps it on the stations
-  still stops, a stop taken out loses it, a copy keeps it, and a hidden twin (T-3333) carries it to its stop beside
-  each. Demand reads it through the service span (`LineSvc::only`, `span::line_span`; docs/demand-kernel.md step 4),
-  and a change wakes demand as a stop edit does; the boarding account follows demand's boardings and alightings. So
-  a boarding-only end means the run arriving there carries nobody to it. The real "pick up only on the way out"
-  case is per direction and is not built. The line panel's stop list sets it (ui-inspectors.md). Saved in `LBO1`
-  (count, then per line its index, its count and per stop its place in the stops and its kind, 1 or 2), save
-  level 38; old saves load with none.
+- **Boarding-only and disembarking-only stops** (T-4013, T-4333; `LineData::only`, `BusRoute::only`,
+  `TrackApi::set_stop_only`, notes/T-4013.md, notes/T-4333.md): a stop of a rail line (train or tram) or a bus line can
+  be kept to boarding only (riders board, never disembark) or disembarking only (disembark, never board), independently
+  per direction (`pack_only(run0, run1)`, 2 bits per run); vehicles still stop and stand the dwell there. Keyed by
+  station node in `LineData::only` (rail and bus station stops) and by route point `[x, y]` in `BusRoute::only`
+  (non-station bus stops, matched within `ONLY_MATCH_M` ground metres onto every matching plan stop so circles and
+  looping-back routes restrict all visits alike), one undoable edit, free; stop edits, station builds, BRT toggles and
+  route redraws keep it on stops that remain (projecting bus points onto a redrawn route), removed stops lose it,
+  copies keep it, and a hidden twin (T-3333) carries it to its stop beside each. Demand reads each run's bits through
+  the service span (`LineSvc::only`, `LineSvc::stop_only_at`, `span::line_span`; docs/demand-kernel.md step 4), and a
+  change wakes demand as a stop edit does; `busmerge::places_ok` leaves restricted bus stops unmerged. The line panel's
+  split stop circle sets it (ui-inspectors.md). Saved in `LBO2` (after `LFC1`, save-levels/T-4333.level: count, then per
+  rail or bus line its index, count, and per stop its index in `line_stops` or `plan_route` and packed kind); legacy
+  `LBO1` (level 38) decodes as both directions.
 
 #### Line groups
 

@@ -1563,7 +1563,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   run's leaving times count (a run's last stop is no departure), and a line on both pairs of quad track shows its
   hidden twin's trains too. Times come from the sim, each trip's own (`station_departures`: its `draw` plus its
   profile's `dep` at the stop), the trips the chart and map draw. A station the line keeps to boarding only or
-  disembarking only (T-4013) has that named after the picker, muted with its icon ("Boarding only"); its departures
+  disembarking only in a direction (T-4013, T-4333) shows its icon on that direction's column heading; its departures
   stay, since trains still leave it. Where other lines run the same stretch from the station (the track side's shared
   stretches, `span::gaps`, in the period the line is in now), a muted line under the picker gives the average wait for
   any of them (their bullets, each with a hover naming the line: "Average wait with 5: 3.1 min", the line's hover the wait if their trains were evenly spaced, left out

@@ -3,7 +3,7 @@
 
 import { ascendingBy, checkPatches, freshNow, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
-import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopOnly, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
+import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState } from "./protocol";
 import { backPathOf } from "../map/runRows";
 import { parseMovePlan } from "../map/movePlan";
@@ -565,7 +565,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       ...(l.backStops?.length ? { backStops: l.backStops.map(String) } : {}),
       ...(l.oneStops?.length ? { oneStops: l.oneStops.map(String) } : {}),
       ...(l.vias?.length ? { vias: viasOf(l.vias) } : {}),
-      ...(l.stopOnly?.length ? { stopOnly: Object.fromEntries(Array.from({ length: l.stopOnly.length >> 1 }, (_, k) => [String(l.stopOnly![2 * k]), l.stopOnly![2 * k + 1] as StopOnly])) } : {}),
+      ...(l.stopOnly?.length ? { stopOnly: Object.fromEntries(Array.from({ length: l.stopOnly.length >> 1 }, (_, k) => [String(l.stopOnly![2 * k]), l.stopOnly![2 * k + 1]])) } : {}),
       ...(l.stopPicks?.length ? { stopPicks: stopPicksOf(l.stopPicks) } : {}),
       hand: l.hand,
       ...(l.exact ? { exact: l.exact } : {}),

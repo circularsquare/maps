@@ -658,25 +658,7 @@ fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
         w.u(bp.len() as u64);
         for i in bp { w.u(i as u64); }
     }
-    // T-4013: after LBQ1, only where some line has boarding-only or getting-off-only stops: count, then
-    // per line its index, its count and per stop its place in the line's stops and its kind
-    let only: Vec<(usize, Vec<(usize, u8)>)> = lines.iter().enumerate().filter_map(|(i, &l)| {
-        let st = net.line_stops(l);
-        let v: Vec<(usize, u8)> = net.line_only(l).iter().filter_map(|&(s, k)| st.iter().position(|&x| x == s).map(|j| (j, k))).collect();
-        (!v.is_empty()).then_some((i, v))
-    }).collect();
-    if !only.is_empty() {
-        w.0.extend_from_slice(b"LBO1");
-        w.u(only.len() as u64);
-        for (i, v) in only {
-            w.u(i as u64);
-            w.u(v.len() as u64);
-            for (j, k) in v {
-                w.u(j as u64);
-                w.u(k as u64);
-            }
-        }
-    }
+    // T-4013's LBO1 is superseded by LBO2 (T-4333) after LMP1 (per-direction, rail and bus).
     // T-4069: after LBO1, before LBN1, only where a by-hand bus line has stops placed exactly: the by-hand stops placed exactly (Ctrl+click), which no station takes
     let pinned: Vec<(usize, &[[f64; 2]])> = lines.iter().enumerate().filter_map(|(i, &l)| net.line_bus[l as usize].as_ref().filter(|r| r.hand.is_some() && !r.exact.is_empty()).map(|r| (i, r.exact.as_slice()))).collect();
     if !pinned.is_empty() {
@@ -1002,6 +984,41 @@ fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
             w.u(mp_off.len() as u64);
             for root in mp_off {
                 w.u(root as u64);
+            }
+        }
+    }
+    // T-4333: after LMP1, only where some rail or bus line has per-direction boarding-only or disembarking-only stops:
+    // count, then per line its index, its count and per stop its place in the line's stops (or bus plan) and packed kind
+    let only2: Vec<(usize, Vec<(usize, u8)>)> = lines.iter().enumerate().filter_map(|(i, &l)| {
+        let lo = net.line_only(l);
+        if net.line_ferry[l as usize].is_some() {
+            return None;
+        }
+        let v: Vec<(usize, u8)> = if let Some(r) = net.line_bus[l as usize].as_ref() {
+            if lo.is_empty() && r.only.is_empty() {
+                return None;
+            }
+            let plan = crate::track::bus::plan_route(net, l, r, r.built);
+            let resolved = crate::track::bus::resolve_only(net, &plan, lo, &r.only);
+            resolved.into_iter().filter_map(|(s, k)| plan.stops.iter().position(|p| p.id == s).map(|j| (j, k))).collect()
+        } else {
+            if lo.is_empty() {
+                return None;
+            }
+            let st = net.line_stops(l);
+            lo.iter().filter_map(|&(s, k)| st.iter().position(|&x| x == s).map(|j| (j, k))).collect()
+        };
+        (!v.is_empty()).then_some((i, v))
+    }).collect();
+    if !only2.is_empty() {
+        w.0.extend_from_slice(b"LBO2");
+        w.u(only2.len() as u64);
+        for (i, v) in only2 {
+            w.u(i as u64);
+            w.u(v.len() as u64);
+            for (j, k) in v {
+                w.u(j as u64);
+                w.u(k as u64);
             }
         }
     }

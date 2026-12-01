@@ -566,7 +566,7 @@ impl TrackWorld {
             for k in 0..n.saturating_sub(1) {
                 let (a, b) = (ls.stop_node(r, k), ls.stop_node(r, k + 1));
                 let shared = matches!((a, b), (Some(a), Some(b)) if hops.get(&(a, b)) == Some(&SHARED));
-                let only = ls.only.get(if r == 0 { k } else { n - 1 - k }).copied().unwrap_or(0);
+                let only = ls.stop_only_at(r, k);
                 out.extend([a.map_or(u64::MAX, |x| x as u64), b.map_or(u64::MAX, |x| x as u64), shared as u64, run.passes(k) as u64, only as u64]);
             }
         }
@@ -685,7 +685,7 @@ impl TrackWorld {
             // the stops each run leaves for a shared stretch, as (stop, hop)
             let ks: [Vec<(usize, u32)>; 2] = std::array::from_fn(|r| {
                 (0..n.saturating_sub(1))
-                    .filter(|&k| !ls.runs[r].passes(k) && ls.only.get(if r == 0 { k } else { n - 1 - k }).copied().unwrap_or(0) != ALIGHT_ONLY)
+                    .filter(|&k| !ls.runs[r].passes(k) && ls.stop_only_at(r, k) != ALIGHT_ONLY)
                     .filter_map(|k| {
                         let h = shared(r, k)?;
                         let next = hop_id.len() as u32;
@@ -699,7 +699,7 @@ impl TrackWorld {
             let spaced = net.autospace(l);
             let alone: [f64; 2] = std::array::from_fn(|r| {
                 (0..n.saturating_sub(1))
-                    .filter(|&k| !ls.runs[r].passes(k) && ls.only.get(if r == 0 { k } else { n - 1 - k }).copied().unwrap_or(0) != ALIGHT_ONLY && shared(r, k).is_none())
+                    .filter(|&k| !ls.runs[r].passes(k) && ls.stop_only_at(r, k) != ALIGHT_ONLY && shared(r, k).is_none())
                     .count() as f64
             });
             let ofs = lat.shift + lat.lead;
