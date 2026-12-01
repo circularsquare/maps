@@ -123,6 +123,9 @@ import { binGzOf, isGzip, unpackBin } from "./packZip";
 
 /** T-2136: one-place corridor rows kept with a cached result, the zone in view's first (about 80 kB each) */
 const CACHED_ROWS = 16;
+/** T-3373 B: each zone's place in the registry, the order a worker adds zones in (`addParts`) */
+let cityOrder: Map<CityId, number> | null = null;
+const cityAt = () => (cityOrder ??= new Map(CITIES.map((c, i) => [c.id, i])));
 
 /**
  * T-1607: the periods whose market each of `n` solving workers solves in a solve with the barrier
@@ -1496,6 +1499,12 @@ class DemandClient {
     for (const s of this.log) {
       s.cities = s.cities.filter((id) => !ids.includes(id));
       s.markets = s.markets.filter((id) => !markets.includes(id));
+      if (s.plan) {
+        const cities = s.plan.cities.filter((c) => !ids.includes(c.id));
+        const market = s.markets.length ? s.plan.market : null;
+        const active = [...new Set([...cities.map((c) => c.by), ...(market === null ? [] : [market])])].sort((a, b) => a - b);
+        s.plan = { cities, market, active: active.length ? active : [0] };
+      }
     }
     const alsoBare = ids.filter((id) => this.bareOpen.has(id));
     if (alsoBare.length) this.closeBare(alsoBare);
@@ -3341,7 +3350,7 @@ class DemandClient {
   /** T-4220: a whole solve sends what is on screen where an edit could be solved aside: a focus pool could run here
    * and memory is not short (`?perfOff=editAside`: never) */
   private snapOn(): boolean {
-    return !perfOff("editAside") && !perfOff("focus") && !smallDevice() && !addressLimited() && !this.memShort();
+    return !this.holding && !perfOff("editAside") && !perfOff("focus") && !smallDevice() && !addressLimited() && !this.memShort();
   }
 
   private receive(i: number, msg: FromDemand) {
@@ -3374,6 +3383,11 @@ class DemandClient {
     }
     if (msg.kind === "zones") {
       for (let j = 0; j < this.computeN; j++) if (j !== i) this.workers[j].postMessage(msg);
+      return;
+    }
+    if (msg.kind === "facts") {
+      // T-3373 B stage 6: on to the cluster's other holders, or every other solving worker
+      for (const j of msg.to ?? Array.from({ length: this.computeN }, (_, k) => k)) if (j !== i && j < this.computeN) this.workers[j].postMessage(msg);
       return;
     }
     if (msg.kind === "loads") {
@@ -3541,7 +3555,9 @@ class DemandClient {
       // T-1543: a part of a period's origins: the period goes on once every part is in, added up,
       // unless its worker's own result came first
       s.memBytes[i] = msg.memBytes;
-      const key = `${msg.cluster?.cities.join(",") ?? ""}:${msg.summary[0]}:${msg.period}`;
+      // (T-3373 B stage 6: a local result's parts and an edit's step's apart from the cluster's whole ones)
+      const ckey = msg.cluster ? (msg.cluster.local ? "local:" : "") + msg.cluster.cities.join(",") : "";
+      const key = `${ckey}${msg.cluster?.step ? ":step" : ""}:${msg.summary[0]}:${msg.period}`;
       const m = (s.partsIn ??= new Map());
       const list = m.get(key) ?? [];
       m.set(key, list);
@@ -3549,8 +3565,8 @@ class DemandClient {
       if (list.filter(Boolean).length < msg.part[1]) return;
       m.delete(key);
       const round = msg.summary[0];
-      const had = msg.cluster ? s.clusterRes?.get(msg.cluster.cities.join(","))?.byRound[round]?.[msg.period] : s.byRound[round]?.[msg.period];
-      if (!had) this.receive(i, addParts(list));
+      const had = msg.cluster ? s.clusterRes?.get(ckey)?.byRound[round]?.[msg.period] : s.byRound[round]?.[msg.period];
+      if (!had) this.receive(i, addParts(list, cityAt()));
       return;
     }
     if (msg.cluster) {
@@ -3816,8 +3832,7 @@ class DemandClient {
     const showEstimates = !demandView.peek()?.final || (!!this.hold && !this.cacheShown());
     const newZones = !showEstimates && unshown;
     // (T-2560: a cached result's network solved again after its card went, as under the card)
-    // (T-3373 B: under `?split=1` every solve is whole, round by round with every holder: stage 6 adds the edits' own)
-    const barrier = showEstimates || newZones || !!this.hold || svc === this.cacheSolve || !!this.holding;
+    const barrier = showEstimates || newZones || !!this.hold || svc === this.cacheSolve;
     const markets = [...this.opened].filter(isMarket).map(marketZone);
     // T-3616: an edit's solve sent before the one in hand started its whole solve follows on from it
     const prev = this.cur;

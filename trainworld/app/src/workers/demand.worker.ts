@@ -33,7 +33,7 @@ import { countryFareScales, faresIn, marketFareFactors, roundedDefault } from ".
 import { demandZones } from "../game/fareZones";
 import { fareFactors, fareScale, fareWeight, marketFareWeight } from "../game/income";
 import type { CorridorBook, CorridorRows } from "../game/demand";
-import { ALL_PERIODS, arriveOf, comeMax, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOUT, type QueryKind, type BareFigures, type ExactParts, type SelSquares, type DemandNetwork, type FromDemand, type Heap, type MarketPack, type MarketRows, type OpenRejected, type ToDemand } from "./demandProtocol";
+import { ALL_PERIODS, arriveOf, comeMax, MARKET_POP, MARKET_QUERIES, MARKET_TRIP_LAYOUT, TRIP_LAYOUT, type QueryKind, type BareFigures, type ClusterFacts, type ExactParts, type SelSquares, type DemandNetwork, type FromDemand, type Heap, type MarketPack, type MarketRows, type OpenRejected, type ToDemand } from "./demandProtocol";
 import { addIntercity } from "./demandSums";
 import { CRUSH_SCALE, FARE_SCALE, LOAD_SCALE, addInto, stepOf, toF32 } from "./exactSum";
 import { VIEW_TOLERANCE, sameView } from "./demandView";
@@ -89,6 +89,8 @@ type PartSum = Float32Array | Float64Array;
 const inbox = new Map<string, PartSum>();
 /** T-3373 B: the market's zones its holder composed for a version (`zones`), for a worker holding no market */
 const zonesIn = new Map<number, Float64Array>();
+/** T-3373 B stage 6: other holders' `facts`, by `version:key:from` */
+const factsIn = new Map<string, (ClusterFacts | null)[] | number>();
 /** T-3373 B: each zone's everyday purposes in the solve in hand's plan (`SplitPlan.cities`), empty without one */
 let planKinds = new Map<CityId, number>();
 /** T-1607: market parts last solved sharing (their shared periods held by two workers) */
@@ -159,7 +161,7 @@ let stageRound = -1;
 /** T-327: questions marked `wait` about a round (or version) this worker has not reached yet,
  * answered the moment it has, before it starts the next round */
 let waiting: Query[] = [];
-type Query = Exclude<ToDemand, { kind: "init" | "open" | "solve" | "go" | "whole" | "endLocal" | "close" | "corridorsAgain" | "rows" | "debugPanic" | "attractions" | "periods" | "first" | "view" | "loads" | "zones" | "aside" }>;
+type Query = Exclude<ToDemand, { kind: "init" | "open" | "solve" | "go" | "whole" | "endLocal" | "close" | "corridorsAgain" | "rows" | "debugPanic" | "attractions" | "periods" | "first" | "view" | "loads" | "zones" | "facts" | "aside" }>;
 /** T-327: the round every worker may start, by version and group (a solve marked `barrier` waits
  * for it) */
 let go = { version: -1, group: 0, round: 0 };
@@ -200,6 +202,21 @@ const onSide = (side: Side, a: Reader) => side === "all" || side === "held" || (
  * market's the cluster's) and its maps to the whole network's stations and route nodes */
 /** (T-4220 `P` Reader: a cluster some of whose populations are stand-ins, for the readers alone: `figures`, `localSolve`) */
 type JobCluster<P extends Reader = Population> = Cluster & { pops: P[]; solveOrder: P[]; reuse: number; part: IntercityApi | Extract<P, ShownPop> | null; views: Map<P, PopView> };
+/** T-3373 B stage 6: a local solve's or refine's part in the exchange: the cluster's index, this worker's index, the
+ * market's holder, the workers solving it locally, every holder, whether the market's window opens, and the loads' tag */
+interface HeldLocal { idx: number; me: number; market: number | null; locals: number[]; holders: number[]; window: boolean; tag: "local" | "refine" }
+/** T-3373 B stage 6: what a cluster's holders agreed for a solve under the split: solved (`dirty`) or kept, kept by
+ * noise (T-1862), the periods every holder keeps for a local solve (T-3512), the workers holding some of it (`holders`),
+ * and the zones solved locally after an edit (T-1733, T-2188) or refined (T-1609) with the workers solving them (`locals`;
+ * the other holders send their frozen loads) and whether the market's window opens (T-1735) */
+interface Agreed { dirty: boolean; noise: boolean; kept: number; holders: number[]; edit?: { zones: CityId[]; window: boolean; locals: number[]; touchedLocals: number[]; intercity: boolean; whole: boolean; en: number }; refine?: { zones: CityId[]; locals: number[] } }
+/** T-3373 B: this worker's sum and the other holders', each whole steps (exact sums), so in any order */
+const heldSum = (own: PartSum, others: PartSum[]): Float32Array => {
+  if (!(own instanceof Float64Array)) { const t = own.slice(); for (const o of others) for (let k = 0; k < t.length; k++) t[k] += o[k]; return asF32(t); }
+  const t = own.slice();
+  for (const o of others) addInto(t, o);
+  return toF32(t);
+};
 const viewOf = (c: JobCluster<Reader>, p: Reader) => c.views.get(p)!;
 /** T-1255: a population's boardings per period, on its own route nodes, from its last solve: the
  * free-flow pass's, and the last crowding round's before the cap. */
@@ -1466,7 +1483,11 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     dealt = msg;
     if (!busy) deal();
   } else if (msg.kind === "loads") {
-    inbox.set(`${msg.version}:${msg.cluster}:${msg.period}:${msg.round}${msg.from === undefined ? "" : `:${msg.from}`}`, msg.loads);
+    inbox.set(`${msg.version}:${msg.cluster}:${msg.period}:${msg.round}${msg.from === undefined ? "" : `:${msg.from}`}${msg.tag ? `:${msg.tag}` : ""}`, msg.loads);
+    wake?.();
+  } else if (msg.kind === "facts") {
+    factsIn.set(`${msg.version}:${msg.key}:${msg.from}`, msg.data);
+    for (const k of [...factsIn.keys()]) if (Number(k.slice(0, k.indexOf(":"))) < msg.version) factsIn.delete(k);
     wake?.();
   } else if (msg.kind === "aside") {
     // T-4220 stage 3: planned at once, between a solve's populations if one runs here (it reads none of its state)
@@ -2357,6 +2378,7 @@ type LocalOpts = {
   stage?: 0 | 1;
   done?: (q: number, last: boolean) => void;
   periods?: readonly number[];
+  hl?: HeldLocal;
 } & ({ books: LocalBooks; keep?: undefined } | { books?: undefined; keep: number });
 
 /**
@@ -2608,8 +2630,11 @@ function jobTools(ctx: JobCtx) {
   // (`stage`: the T-2729 work stage its periods count in)
   // (T-2624 `done`: called as each period solved ends, `last` for the last of them; `periods`: the periods'
   // order, `mine` by default: periods share no rider, so the order changes no figure)
+  // (T-3373 B `hl`: under the split, the cluster's other holders' loads added in: those solving locally too
+  // (`locals`) send theirs each round as they solve, the frozen ones theirs at once (`sendFrozen`); and the
+  // market's holder sends the window's final, whose loads it alone holds)
   const localSolve = async (c: JobCluster<Reader>, fresh: Population[], o: LocalOpts): Promise<boolean | null> => {
-    const { ratioSig = c.sig, shared, win, stage = 1, done, periods = mine } = o;
+    const { ratioSig = c.sig, shared, win, stage = 1, done, periods = mine, hl } = o;
     const N = jobNodes, isFresh = (a: Reader): a is Population => (fresh as readonly Reader[]).includes(a), order = c.solveOrder.filter(isFresh);
     const trails = new Map(order.map((p) => [p, trail.get(p)]));
     setUpPops(c, setUpOrder(win ? [...order, win.sub] : order), win && c.part instanceof IntercityApi ? { sub: win.sub, part: c.part } : undefined);
@@ -2623,13 +2648,38 @@ function jobTools(ctx: JobCtx) {
     c.reuse = 0;
     if (o.books) ready.add(c);
     const lastQ = periods.filter((q) => !(keep & (1 << q))).pop();
+    // (the other holders solving locally, and every other holder, by index)
+    const peers = hl ? hl.locals.filter((w) => w !== hl.me) : [], from = hl ? hl.holders.filter((w) => w !== hl.me) : [];
+    const tell = (q: number, round: number, t: PartSum, tag: "local" | "refine" | "come" | "window") => {
+      if (peers.length) sendMessage({ kind: "loads", version: ctx.version, cluster: hl!.idx, period: q, round, side: "held", loads: t, from: hl!.me, to: peers, tag }, [t.buffer]);
+    };
+    const stopped = () => !!pending || (stage === 0 && wholeGo >= ctx.version);
+    // every other holder's (null: stopped)
+    const heard = async (q: number, round: number, tag: "local" | "refine" | "come" | "window", ws = from): Promise<PartSum[] | null> => {
+      const out: PartSum[] = [];
+      for (const j of ws) {
+        const key = `${ctx.version}:${hl!.idx}:${q}:${round}:${j}:${tag}`;
+        while (!inbox.has(key) && !stopped()) {
+          await new Promise<void>((res) => (wake = res));
+          wake = null;
+        }
+        if (stopped()) return null;
+        out.push(inbox.get(key)!);
+      }
+      return out;
+    };
+    const halt = () => {
+      if (pending) return false;
+      if (o.books) work?.dropLocal();
+      return null;
+    };
     for (const q of periods) {
       if (keep & (1 << q)) continue;
       if (stage === 0 && wholeGo >= ctx.version) {
         if (o.books) work?.dropLocal();
         return null;
       }
-      if (o.books) work?.begin(stage, o.books.localExp(c, fresh, q), o.books.inView(c, stage), q, fresh.length);
+      if (o.books) work?.begin(stage, o.books.localExp(c, fresh, q), o.books.inView(c, stage), q, fresh.length || 1);
       const sh = sharedOf(c, q, shared), shTrail = sh && c.part instanceof IntercityApi ? sharedTrail.get(c.part)?.[q] : undefined;
       // the others' loads as each round was priced on (`trail`), when every one holds them;
       // else as they ended, before the cap (`capRatio`)
@@ -2641,6 +2691,8 @@ function jobTools(ctx: JobCtx) {
         return true;
       });
       if (import.meta.env.DEV) console.info(`T3512 v${ctx.version} local period ${q}: ${onTrail ? "on the trail" : "no full trail, the ended loads"}`); // i18n-ignore
+      // (T-3373 B: under the split the holders agreed only where every one is on the trail, `trailMask`)
+      if (hl && !onTrail) throw new Error("split local solve off the trail");
       let ended: PartSum | null = null;
       if (!onTrail) {
         const frozen = newSum(3 * N), notFresh = (a: Reader) => !isFresh(a);
@@ -2653,22 +2705,34 @@ function jobTools(ctx: JobCtx) {
         const out = ended ? ended.slice() : newSum(3 * N);
         if (!ended) inOrder(others.map((a, i) => [a, i] as const)).forEach(([a, i]) => {
           const v = trails[i]![round]!, map = viewOf(c, a).nodeGlobal, nr = map.length;
-          for (let b = 0; b < 3; b++) for (let k = 0; k < nr; k++) out[b * N + map[k]] += termOf(v[b * nr + k]);
+          for (let b = 0; b < 3; b++) for (let k = 0; k < nr; k++) if (map[k] !== NONE) out[b * N + map[k]] += termOf(v[b * nr + k]);
         });
         const m = sh && (shTrail?.[round] ?? sh);
         if (m) for (let k = 0; k < out.length; k++) out[k] += m[k];
         return out;
       };
-      const total = (round: number) => {
+      // this worker's own populations' loads after `round`
+      const ownAt = (round: number) => {
         const t = frozenAt(round);
         sumAll([c], (a) => a.seg(q), t, 0, isFresh); sumAll([c], (a) => a.board(q), t, N, isFresh); sumAll([c], (a) => a.alight(q), t, 2 * N, isFresh);
+        return t;
+      };
+      // the cluster's (T-3373 B: every holder's, exact steps added in any order); null: stopped
+      const total = async (round: number): Promise<PartSum | null> => {
+        const t = ownAt(round);
+        if (!hl) return t;
+        const o = await heard(q, round, hl.tag);
+        if (!o) return null;
+        for (const v of o) addInto(t as Float64Array, v as Float64Array);
         return t;
       };
       for (let round = 0; round <= ctx.rounds; round++) {
         // T-4433: each crowding round prices a new graph, so the round before's skims serve nobody now (each about 40 MB
         // on the real New York save; the other paths free them after every round too)
         if (round > 0) release_skims();
-        const t = round > 0 ? asF32(total(round - 1)) : null;
+        const tt = round > 0 ? await total(round - 1) : null;
+        if (round > 0 && !tt) return halt();
+        const t = tt && asF32(tt);
         if (t) for (const a of fresh) keepTrail(a, q, round - 1);
         for (const a of order) {
           if (t === null) a.solve(q);
@@ -2683,13 +2747,16 @@ function jobTools(ctx: JobCtx) {
           }
         }
         if (t === null) for (const a of fresh) { const b = boardsOf(a); b.free[q] = a.board(q); b.rounds[q] = undefined; }
+        if (hl) tell(q, round, ownAt(round), hl.tag);
       }
-      let final = ctx.rounds > 0 ? total(ctx.rounds) : null;
+      let final = ctx.rounds > 0 ? await total(ctx.rounds) : null;
+      if (ctx.rounds > 0 && !final) return halt();
       // T-1735: the window's pairs at the crowding the cities ended on (their old loads standing
       // in for their own), then swapped for their old loads in the totals the cap takes
       const less = win?.less(q) ?? null, sub = less ? win!.sub : null;
       if (sub) {
-        const at = final ?? total(0);
+        const at = final ?? (await total(0));
+        if (!at) return halt();
         if (!sub.solve_crowded(q, ownOfIn(c, sub, at))) throw new Error("window crowding layout disagrees");
         await yieldNow();
         if (pending) return false;
@@ -2702,9 +2769,28 @@ function jobTools(ctx: JobCtx) {
           for (let k = 0; k < final.length; k++) if (final[k] < 0) final[k] = 0;
         }
       }
+      // (T-3373 B: the market's holder sends the window's final to the others solving, or none for this period)
+      if (hl?.window && final) {
+        if (c.part) tell(q, ctx.rounds, sub ? final.slice() : newSum(0), "window");
+        else {
+          const m = hl.holders.includes(hl.market ?? -1) ? await heard(q, ctx.rounds, "window", [hl.market!]) : [];
+          if (!m) return halt();
+          if (m[0]?.length) final = m[0];
+        }
+      }
       if (final) {
         for (const a of fresh) { boardsOf(a).rounds[q] = a.board(q); keepTrail(a, q, ctx.rounds); }
-        const come = comeOf([c], q);
+        let come: Float32Array;
+        if (!hl) come = comeOf([c], q);
+        else {
+          // (every holder's riders coming, free flow then the last round, as `step`'s held side adds them)
+          const [f, r] = comeRaw([c], q), both = newSum(2 * N);
+          both.set(f); both.set(r, N);
+          tell(q, ctx.rounds, both, "come");
+          const o = await heard(q, ctx.rounds, "come");
+          if (!o) return halt();
+          come = comeMax(heldSum(f, o.map((v) => v.subarray(0, N))), heldSum(r, o.map((v) => v.subarray(N, 2 * N))));
+        }
         for (const a of sub ? [...order, sub] : order) {
           const own = ownOfIn(c, a, final), { nodeGlobal: map, pads } = viewOf(c, a), nr = map.length, four = new Float32Array(4 * nr);
           four.set(own);
@@ -2821,8 +2907,9 @@ async function run() {
         await sideJob({ ...job, aside: side });
         continue;
       }
-      // T-3373 B stage 3: under the split every solve is whole (no kept period or cluster, no local stage, no parts)
-      if (job.split) job = { ...job, barrier: true, fresh: true, part: undefined };
+      // T-3373 B: under the split no T-1543 parts or free-flow previews; a rough solve is whole (stage 4). Stage 6:
+      // what is kept, and an edit's local solve, the holders decide together (`agree`)
+      if (job.split) job = { ...job, part: undefined, noPreview: true, ...(job.only ? { barrier: true, fresh: true } : {}) };
       const sp = job.split ?? null;
       planKinds = new Map((sp?.cities ?? []).map((c) => [c.id, c.kinds]));
       // (a worker's fresh market parts are for the next whole solve, not a rough one)
@@ -2870,7 +2957,7 @@ async function run() {
       // T-1607: in a solve with the barrier the pool may set a period's market apart from its
       // cities (`mkt`, `mine`): each side solves its populations from the same summed loads, the
       // two trading their loads every round through the page, so the figures are one worker's
-      const sharing = shareMarkets && !!job.barrier && !only && !!regional;
+      const sharing = !sp && shareMarkets && !!job.barrier && !only && !!regional;
       const marketQs = sharing ? mkt : mine;
       units = [...new Set([...mine, ...marketQs])].sort((a, b) => a - b);
       for (const k of [...inbox.keys()]) if (Number(k.slice(0, k.indexOf(":"))) < job.version) inbox.delete(k);
@@ -2922,25 +3009,140 @@ async function run() {
         }
         if (c.part) c.views.set(c.part, whole);
       }
+      // T-3373 B: under the split, the workers holding each cluster's populations (its zones' and the market's)
+      const byCity = sp ? new Map(sp.cities.map((c) => [c.id, c.by])) : null;
+      const othersOf = (c: JobCluster): number[] => {
+        if (!sp) return [];
+        const hs = new Set<number>(c.cities.map((id) => byCity!.get(id)!));
+        if (c.market && sp.market !== null) hs.add(sp.market);
+        hs.delete(sp.me);
+        return [...hs].sort((a, b) => a - b);
+      };
+      // (T-2188: the idle refresh's, every cluster holding a period from a local solve; this network's fare settings, made once)
+      const localHeld = (c: JobCluster) => c.pops.some((p) => units.some((q) => heldQ.get(p)?.[q]?.endsWith(LOCAL)));
+      let fareNow: FareOf | undefined;
+      const holdNet = (p: Population) => { const net = lastNet as NetIds | null; if (net) { marketNet.set(p, net); marketFare.set(p, fareNow ??= fareOf(n, net)); } };
       // T-1862: a cluster whose populations hold it whole-solved on the same shape, its run times and
       // trains an hour within noise of those it was solved on, is re-keyed to this network unsolved
       // (one last solved sharing stays dirty below, kept apart by T-1733's path with nothing fresh)
+      const noisy = !job.exactKeep && !job.fresh && !job.freshParts && !sharing && !only && mine.length > 0;
+      const near = new Map<DemandNetwork, boolean>();
+      const noiseOk = (c: JobCluster) => {
+        const was = c.pops.length ? held.get(c.pops[0]) : undefined;
+        if (was === undefined || was === c.sig) return false;
+        const all = maskOf(mine), sh = c.part ? sharedMkt.get(c.part) : undefined;
+        return c.pops.every((p) => {
+          const on = heldOn.get(p), h = heldQ.get(p), m = p.solved_mask();
+          if (!on || held.get(p) !== was || on.sig !== was || on.shape !== c.shape) return false;
+          if (!mine.every((q) => h?.[q] === on.psig[q])) return false;
+          if (p === c.part ? !mine.every((q) => m & (1 << q) || sh?.[q]) : (m & all) !== all) return false;
+          if (!near.has(on.net)) near.set(on.net, withinNoise(on.net, c.net));
+          return near.get(on.net)!;
+        });
+      };
+      // T-3512: this worker's periods every population of c holds from c's last solve on these inputs: a local solve
+      // keeps them as they are, and the whole solve after it keeps those held from a whole solve (setUp's test; T-2188:
+      // one held from a local solve, `LOCAL`, it solves; T-3373 B: under the split, those every holder keeps)
+      let agreed: Map<JobCluster, Agreed> | null = null;
+      const keptOf = (c: JobCluster<Reader>) => (job.fresh ? 0 : agreed?.get(c as JobCluster)?.kept ?? keptIn(c, mine));
+      const citiesOf = (c: JobCluster, f: Population[]) => c.cities.filter((id) => f.includes(cities.get(id)!) || (everyday.has(id) && f.includes(everyday.get(id)!)));
+      // T-1733: a city population holding every period solved on the view it has now
+      const intact = (c: JobCluster, p: Population) => cityOn.has(p) && (p.solved_mask() & maskOf(mine)) === maskOf(mine) && sameView(cityOn.get(p)!, viewOf(c, p));
+      const localable = !job.barrier && !job.fresh && !only && mine.length > 0;
+      // T-3373 B stage 6: under the split no holder decides alone what a cluster keeps or solves locally, since one
+      // holder solving a period the others keep would wait on loads never sent. Each says what it holds (`factsOf`),
+      // every holder hears every other, and all decide alike from the same list (`decide`)
+      let agreedEnds = false;
+      if (sp && !only) {
+        // (the periods whose populations each hold a full trail, the frozen loads a local solve crowds on; the
+        // market part's on its old route nodes, as the local solve reads it)
+        const trailMask = (c: JobCluster, pops: Population[]) => mine.reduce((m, q) => (pops.every((p) => {
+          const t = trail.get(p)?.[q], nr = (p === c.part ? marketOn.get(c.part) : undefined)?.length ?? viewOf(c, p).nodeGlobal.length;
+          for (let r = 0; r <= job.rounds; r++) if (t?.[r]?.length !== 3 * nr) return false;
+          return true;
+        }) ? m | (1 << q) : m), 0);
+        const msOf = (pops: Population[]) => PERIODS.map((_, q) => { let s = 0; for (const p of pops) { const v = passMs.get(p)?.[q]; if (v === undefined) return -1; s += v; } return s; });
+        const factsOf = (c: JobCluster): ClusterFacts | null => {
+          if (!c.pops.length) return null;
+          const f: ClusterFacts = { pops: c.pops.length, part: !!c.part, same: c.pops.every((p) => held.get(p) === c.sig) && !(job.refresh && localHeld(c)), noise: noisy && !job.refresh && noiseOk(c), kept: keptOf(c) };
+          if (!localable) return f;
+          const all = maskOf(mine);
+          const rf = c.pops.filter((p) => held.get(p) !== c.sig);
+          const frozen = c.pops.every((p) => rf.includes(p) || ((p.solved_mask() & all) === all && mine.every((q) => { const h = heldQ.get(p)?.[q]; return h === c.psig[q] || h === c.psig[q] + LOCAL; })));
+          f.refine = { zones: citiesOf(c, rf), n: rf.length, market: rf.some((p) => p instanceof IntercityApi), frozen, trail: trailMask(c, c.pops.filter((p) => !rf.includes(p))) };
+          if (!job.refresh) {
+            const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(c, p));
+            const g = c.part ? marketOn.get(c.part) : undefined, ok = !c.part || (!!g && (c.part.solved_mask() & all) === all);
+            const kept = c.part ?? c.pops.find((p) => !fresh.includes(p));
+            const base = kept && lastNet ? marketNet.get(kept) : undefined;
+            const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
+            const fares = kept ? (!marketFare.has(kept) || faresMoved(marketFare.get(kept)!, fareNow ??= fareOf(n, lastNet!))) : undefined;
+            const intercity = kept ? (fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN))) : undefined;
+            f.edit = { zones: citiesOf(c, fresh), n: fresh.length, ok, ms: msOf(fresh), all: msOf(c.pops), trail: trailMask(c, c.pops.filter((p) => !fresh.includes(p))), window: !!c.part && ok && !!ed && (ed.minutes >= WINDOW_EDIT_MIN || ed.switched), ...(intercity !== undefined ? { intercity } : {}) };
+          }
+          return f;
+        };
+        const shareMax = job.localShare?.[0] ?? LOCAL_SHARE_MAX;
+        const decide = (c: JobCluster, list: [number, ClusterFacts][]): Agreed => {
+          const all = maskOf(mine);
+          if (!list.length) return { dirty: false, noise: false, kept: 0, holders: [] };
+          const holders = list.map(([w]) => w), same = list.every(([, f]) => f.same), noise = !same && list.every(([, f]) => f.noise);
+          const kept = list.reduce((m, [, f]) => m & f.kept, all), need = all & ~kept;
+          const out: Agreed = { dirty: !same && !noise, noise, kept, holders };
+          if (!out.dirty || !list.every(([, f]) => f.refine)) return out;
+          const zones = (get: (f: ClusterFacts) => CityId[]) => { const s = new Set(list.flatMap(([, f]) => get(f))); return c.cities.filter((id) => s.has(id)); };
+          const pops = list.reduce((s, [, f]) => s + f.pops, 0);
+          // T-1609: only zones opened again at another level, the rest frozen: those refined alone
+          const rn = list.reduce((s, [, f]) => s + f.refine!.n, 0);
+          if (rn > 0 && rn < pops && list.every(([, f]) => !f.refine!.market && f.refine!.frozen && (f.refine!.trail & need) === need)) {
+            out.refine = { zones: zones((f) => f.refine!.zones), locals: list.filter(([, f]) => f.refine!.n > 0).map(([w]) => w) };
+            return out;
+          }
+          if (!list.every(([, f]) => f.edit)) return out;
+          // T-1733: the touched zones solved locally first, unless they took 35% or more of the cluster's changed
+          // periods' passes in its last whole solve (T-3512; T-2188: a city edit keeps its local solve regardless)
+          const en = list.reduce((s, [, f]) => s + f.edit!.n, 0), hasPart = list.some(([, f]) => f.part);
+          if ((!hasPart && en >= pops) || !list.every(([, f]) => f.edit!.ok && (f.edit!.trail & need) === need)) return out;
+          let fr = 0, al = 0, known = true;
+          for (const q of mine) if (need & (1 << q)) for (const [, f] of list) { const a = f.edit!.ms[q], b = f.edit!.all[q]; if (a < 0 || b < 0) known = false; fr += a; al += b; }
+          const share = !known ? -1 : al > 0 ? fr / al : 0;
+          const mHolder = hasPart ? list.find(([, f]) => f.part) : list.find(([, f]) => f.edit!.intercity !== undefined);
+          const intercity = mHolder?.[1].edit?.intercity ?? true;
+          const whole = share >= shareMax;
+          if (import.meta.env.DEV) console.info(`T3373 v${job.version} split: ${en} of ${pops} populations touched, ${Math.round(100 * share)}% of the cluster's passes${whole ? ", solved whole at once unless a city edit" : ""}`); // i18n-ignore
+          const touchedLocals = list.filter(([, f]) => f.edit!.n > 0).map(([w]) => w);
+          out.edit = { zones: zones((f) => f.edit!.zones), window: list.some(([, f]) => f.edit!.window), locals: list.filter(([, f]) => f.edit!.n > 0 || f.edit!.window).map(([w]) => w), touchedLocals, intercity, whole, en };
+          return out;
+        };
+        const own = jobClusters.map(factsOf);
+        if (sp.active.includes(sp.me)) sendMessage({ kind: "facts", version: job.version, key: "pre", from: sp.me, data: own });
+        const got = new Map<number, (ClusterFacts | null)[]>(sp.active.includes(sp.me) ? [[sp.me, own]] : []);
+        for (const j of sp.active) {
+          if (j === sp.me) continue;
+          const k = `${job.version}:pre:${j}`;
+          while (!factsIn.has(k) && !pending) {
+            await new Promise<void>((res) => (wake = res));
+            wake = null;
+          }
+          if (pending) break;
+          got.set(j, factsIn.get(k) as (ClusterFacts | null)[]);
+        }
+        if (pending) continue;
+        const ws = [...got.keys()].sort((a, b) => a - b);
+        agreed = new Map(jobClusters.map((c, i) => [c, decide(c, ws.flatMap((w) => { const f = got.get(w)![i]; return f ? [[w, f] as [number, ClusterFacts]] : []; }))]));
+        const editAgreed = [...agreed.values()].filter((a) => a.edit);
+        agreedEnds = editAgreed.length > 0 && editAgreed.every((a) => !a.edit!.intercity);
+        if (agreedEnds) {
+          for (const a of editAgreed) { a.edit!.window = false; a.edit!.locals = a.edit!.touchedLocals; }
+        } else {
+          for (const a of editAgreed) if (!a.edit!.en || a.edit!.whole) delete a.edit;
+        }
+      }
       let noiseKept = 0;
-      if (!job.exactKeep && !job.fresh && !job.freshParts && !sharing && !only && mine.length) {
-        const all = maskOf(mine), near = new Map<DemandNetwork, boolean>();
+      if (noisy) {
         for (const c of jobClusters) {
-          const was = c.pops.length ? held.get(c.pops[0]) : undefined;
-          if (was === undefined || was === c.sig) continue;
-          const sh = c.part ? sharedMkt.get(c.part) : undefined;
-          const keep = c.pops.every((p) => {
-            const on = heldOn.get(p), h = heldQ.get(p), m = p.solved_mask();
-            if (!on || held.get(p) !== was || on.sig !== was || on.shape !== c.shape) return false;
-            if (!mine.every((q) => h?.[q] === on.psig[q])) return false;
-            if (p === c.part ? !mine.every((q) => m & (1 << q) || sh?.[q]) : (m & all) !== all) return false;
-            if (!near.has(on.net)) near.set(on.net, withinNoise(on.net, c.net));
-            return near.get(on.net)!;
-          });
-          if (!keep) continue;
+          if (!(agreed ? agreed.get(c)!.noise && c.pops.length > 0 : noiseOk(c))) continue;
+          const was = held.get(c.pops[0])!;
           for (const p of c.pops) {
             held.set(p, c.sig);
             const h = heldQ.get(p)!, on = heldOn.get(p)!;
@@ -2957,18 +3159,8 @@ async function run() {
       // (sharing, every market cluster is solved, since both sides of a period must step it; and
       // not sharing, every one last solved sharing, whose shared periods are held apart)
       // (T-2188: the idle refresh's, every cluster holding a period from a local solve)
-      const localHeld = (c: JobCluster) => c.pops.some((p) => units.some((q) => heldQ.get(p)?.[q]?.endsWith(LOCAL)));
-      const dirty = sp ? jobClusters.slice() : jobClusters.filter((c) => (!!c.part && (sharing || sharedParts.has(c.part))) || c.pops.some((p) => held.get(p) !== c.sig) || (!!job.refresh && localHeld(c)));
+      const dirty = agreed ? jobClusters.filter((c) => agreed!.get(c)!.dirty) : sp ? jobClusters.slice() : jobClusters.filter((c) => (!!c.part && (sharing || sharedParts.has(c.part))) || c.pops.some((p) => held.get(p) !== c.sig) || (!!job.refresh && localHeld(c)));
       // which of a cluster's populations this worker solves period q of
-      // T-3373 B: under the split, the workers holding each cluster's populations (its zones' and the market's)
-      const byCity = sp ? new Map(sp.cities.map((c) => [c.id, c.by])) : null;
-      const othersOf = (c: JobCluster): number[] => {
-        if (!sp) return [];
-        const hs = new Set<number>(c.cities.map((id) => byCity!.get(id)!));
-        if (c.market && sp.market !== null) hs.add(sp.market);
-        hs.delete(sp.me);
-        return [...hs].sort((a, b) => a - b);
-      };
       const sideOf = (c: JobCluster, q: number): Side | null => {
         if (sp) return !c.pops.length || !mine.includes(q) ? null : othersOf(c).length ? "held" : "all";
         const ci = mine.includes(q), mk = marketQs.includes(q);
@@ -3005,10 +3197,6 @@ async function run() {
       const firsts = job.barrier && job.focused ? [...(job.next ?? []), ...own] : [...own, ...(job.next ?? [])];
       const rank = (c: JobCluster) => { const k = firsts.findIndex((id) => c.cities.includes(id)); return k < 0 ? firsts.length : k; };
       if (firsts.length) dirty.sort((a, b) => rank(a) - rank(b));
-      // T-3512: this worker's periods every population of c holds from c's last solve on these inputs: a local solve
-      // keeps them as they are, and the whole solve after it keeps those held from a whole solve (setUp's test; T-2188:
-      // one held from a local solve, `LOCAL`, it solves)
-      const keptOf = (c: JobCluster<Reader>) => (job.fresh ? 0 : keptIn(c, mine));
       // T-3512: the share of c's changed periods' passes that `fresh` took in c's last whole solve here (-1: not known)
       const freshShare = (c: JobCluster, fresh: Population[]) => {
         const kept = keptOf(c);
@@ -3032,8 +3220,11 @@ async function run() {
       // T-1609: a cluster whose network is the one its populations hold solved, and whose only new
       // populations are zones opened again at another level (`fresh`), solves those alone against
       // the others' loads frozen from the last solve (`localSolve`)
+      // (T-3373 B: under the split, as the holders agreed; a holder with none of its own refines nothing, `fresh` empty)
       const localOf = new Map<JobCluster, Population[]>();
-      if (!job.barrier && !job.fresh &&!only && mine.length) {
+      if (agreed) {
+        for (const c of dirty) if (c.pops.length && agreed.get(c)!.refine) localOf.set(c, c.pops.filter((p) => held.get(p) !== c.sig));
+      } else if (localable) {
         const all = maskOf(mine);
         for (const c of dirty) {
           // T-1733: a cluster last solved with its market set apart (T-1607) is kept that way: its
@@ -3062,12 +3253,23 @@ async function run() {
       // (T-1735 `ed`: the stations changed since what stays frozen last solved; `window`: the market part the local solve
       // opens a window beside, its route nodes here and the window's reach, or none; T-2188 `intercity`: `RUN_SHIFT_MIN`;
       // `whole`: T-3512's share)
+      // (T-3373 B: under the split, as the holders agreed; a holder none of whose own the edit touched sends its frozen
+      // loads to those solving and its part of the result, `fresh` empty)
       const editOf = new Map<JobCluster, { fresh: Population[]; market: Uint32Array | null; sig: string | undefined; ed: ReturnType<typeof editedStations> | null; window: { part: IntercityApi; market: Uint32Array; ed: ReturnType<typeof editedStations>; reach: number } | null; intercity: boolean; fares: boolean; whole: boolean }>();
-      // (T-2188: this network's fare settings, made once)
-      let fareNow: FareOf | undefined;
-      const holdNet = (p: Population) => { const net = lastNet as NetIds | null; if (net) { marketNet.set(p, net); marketFare.set(p, fareNow ??= fareOf(n, net)); } };
-      if (!job.barrier && !job.fresh && !job.refresh && !only && mine.length) {
-        const all = maskOf(mine);
+      if (agreed) {
+        for (const c of dirty) {
+          const ae = agreed.get(c)!.edit;
+          if (!c.pops.length || !ae) continue;
+          const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(c, p));
+          const market = c.part ? marketOn.get(c.part)! : null;
+          const kept = c.part ?? c.pops.find((p) => !fresh.includes(p)) ?? c.pops[0];
+          const base = lastNet ? marketNet.get(kept) : undefined;
+          const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
+          const reach = ed && ed.minutes >= WINDOW_EDIT_MIN ? ed.minutes : 0;
+          const win = ae.window && c.part && market && ed && (reach > 0 || ed.switched) ? { part: c.part, market, ed, reach } : null;
+          editOf.set(c, { fresh, market, sig: held.get(kept), ed, window: win, intercity: ae.intercity, fares: false, whole: ae.whole });
+        }
+      } else if (localable && !job.refresh) {
         for (const c of dirty) {
           if (localOf.has(c)) continue;
           let market: Uint32Array | null = null;
@@ -3076,8 +3278,7 @@ async function run() {
             if (!g || !mine.every((q) => m & (1 << q) || sh?.[q])) continue;
             market = g;
           }
-          const intact = (p: Population) => cityOn.has(p) && (p.solved_mask() & all) === all && sameView(cityOn.get(p)!, viewOf(c, p));
-          const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(p));
+          const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(c, p));
           // (something must stay frozen: the market part, or a city; on all of Japan the cities are a fifth of a solve)
           // (T-2188: none touched past `sameView`'s tolerance, as more trains on a line at its most trains an hour: kept
           // here only for a city edit, below, which then ends with nothing solved)
@@ -3104,8 +3305,10 @@ async function run() {
       // worker says so (`plan.final`), its clusters then holding it, with no whole solve; an intercity edit, or one
       // whose cluster was last solved with its market set apart (T-1607, which its whole solve joins back), goes on to
       // the whole solve as before
-      const ends = editOf.size > 0 && [...editOf].every(([c, e]) => !e.intercity && !(c.part && sharedParts.has(c.part)));
-      if (!ends) for (const [c, e] of editOf) if (!e.fresh.length || e.whole) editOf.delete(c);
+      const ends = agreed ? agreedEnds : editOf.size > 0 && [...editOf].every(([c, e]) => !e.intercity && !(c.part && sharedParts.has(c.part)));
+      if (!agreed && !ends) for (const [c, e] of editOf) if (!e.fresh.length || e.whole) editOf.delete(c);
+      // (T-3373 B: the clusters solved locally first, every holder's alike, this worker holding some of them or not)
+      const editN = agreed ? dirty.filter((c) => agreed!.get(c)!.edit).length : editOf.size;
       // i18n-ignore
       if (import.meta.env.DEV && editOf.size) console.info(`T2188 v${job.version} ${ends ? "a city edit" : "an intercity edit"}: ${[...editOf].map(([c, e]) => `fares ${e.fares}, switched ${!!e.ed?.switched}, stops ${Math.round(e.ed?.stopMinutes ?? 0)} min, shift ${(e.ed?.shift ?? 0).toFixed(2)} min${c.part && sharedParts.has(c.part) ? ", market set apart" : ""}`).join("; ")}`);
       const early = job.barrier ? [] : dirty;
@@ -3154,6 +3357,31 @@ async function run() {
         ready.add(c);
         for (const q of units) if (reuse & (1 << q)) periodsKept++; else ctx.periodsSolved++;
       };
+      // T-3373 B stage 6: a period set-up kept (`reuse`, T-124) stays kept only where every holder of the cluster kept
+      // it, since its crowding is all of theirs: one holder kept and another not, both solve it again
+      const agreeKeep = async (cs: JobCluster[]): Promise<boolean> => {
+        if (!sp) return true;
+        const ours = cs.filter((c) => c.pops.length && othersOf(c).length);
+        for (const c of ours) sendMessage({ kind: "facts", version: job.version, key: `keep:${jobClusters.indexOf(c)}`, from: sp.me, to: othersOf(c), data: c.reuse });
+        for (const c of ours) {
+          let m = c.reuse;
+          for (const j of othersOf(c)) {
+            const k = `${job.version}:keep:${jobClusters.indexOf(c)}:${j}`;
+            while (!factsIn.has(k) && !pending) {
+              await new Promise<void>((res) => (wake = res));
+              wake = null;
+            }
+            if (pending) return false;
+            m &= factsIn.get(k) as number;
+          }
+          const lost = c.reuse & ~m;
+          if (!lost) continue;
+          for (const p of c.pops) { const h = heldQ.get(p)!; for (const q of units) if (lost & (1 << q)) h[q] = ""; }
+          c.reuse = m;
+          for (const q of units) if (lost & (1 << q)) { periodsKept--; ctx.periodsSolved++; }
+        }
+        return true;
+      };
       // T-4220: the cluster a population's figures on screen were solved in, one object per cluster
       const shownOf = new Map<JobCluster, ShownIn>();
       const inOf = (c: JobCluster) => { let s = shownOf.get(c); if (!s) shownOf.set(c, (s = { zones: c.cities, marketKey: c.marketKey })); return s; };
@@ -3174,9 +3402,11 @@ async function run() {
       jobNodes = 2 * n.stops.length;
       versions.set(job.version, { clusters: jobClusters, stations: n.stXY.length / 2, railed: n.stXY.length > 0 && n.lineN.length > 0, nodes: jobNodes, rounds: job.rounds, markets: marketQs, ...(sp ? { split: { market: !!regional } } : {}) });
       for (const v of versions.keys()) if (versions.size > KEEP_VERSIONS && v !== job.version) versions.delete(v);
-      const citiesOf = (c: JobCluster, f: Population[]) => c.cities.filter((id) => f.includes(cities.get(id)!) || (everyday.has(id) && f.includes(everyday.get(id)!)));
-      const freshCities = (c: JobCluster) => citiesOf(c, localOf.get(c)!);
-      sendMessage({ kind: "plan", version: job.version, solving: dirty.map((c) => (localOf.has(c) ? freshCities(c) : c.cities)), kept: jobClusters.filter((c) => !dirty.includes(c)).flatMap((c) => c.cities), ...(ahead ? { ahead: dirty[0].cities } : {}), local: editOf.size, ...(ends ? { final: true } : {}) });
+      // (T-3373 B: under the split, every holder's, as agreed)
+      const freshCities = (c: JobCluster) => agreed?.get(c)?.refine?.zones ?? citiesOf(c, localOf.get(c)!);
+      const refined = (c: JobCluster) => (agreed ? !!agreed.get(c)!.refine : localOf.has(c));
+      const edited = (c: JobCluster) => (agreed ? !!agreed.get(c)!.edit : editOf.has(c));
+      sendMessage({ kind: "plan", version: job.version, solving: dirty.map((c) => (refined(c) ? freshCities(c) : c.cities)), kept: jobClusters.filter((c) => !dirty.includes(c)).flatMap((c) => c.cities), ...(ahead ? { ahead: dirty[0].cities } : {}), local: editN, ...(ends ? { final: true } : {}) });
       // T-2729: an edit's solve's units, as the loops below make them; a cluster's kept periods come
       // off as it is set up
       // T-3876: a barrier solve (a load's) is timed too: its units are a cluster's round of a period, and
@@ -3214,7 +3444,7 @@ async function run() {
       // touched it (the local stage up to that cluster), else that cluster's whole result after the local stage
       const firstAt = job.first ? early.findIndex((c) => c.cities.includes(job.first!)) : -1;
       const firstEdit = firstAt >= 0 ? editOf.get(early[firstAt]) : undefined;
-      const viewLocal = !!firstEdit && citiesOf(early[firstAt], firstEdit.fresh).includes(job.first!);
+      const viewLocal = firstAt >= 0 && (agreed ? !!agreed.get(early[firstAt])?.edit?.zones.includes(job.first!) : !!firstEdit && citiesOf(early[firstAt], firstEdit.fresh).includes(job.first!));
       const inView = (c: JobCluster<Reader>, stage: 0 | 1) => firstAt >= 0 && (stage === 0 ? !viewLocal || early.findIndex((x) => x === c) <= firstAt : !viewLocal && early.findIndex((x) => x === c) <= firstAt);
       // (T-4220: what the local solve books of this solve, which a side job's keeps none of)
       const books: LocalBooks = { keptOf, localExp, inView };
@@ -3230,8 +3460,11 @@ async function run() {
       }
       if (work && !job.barrier) {
         for (const c of early) {
+          // (T-3373 B: under the split, the clusters this worker holds some of; a local solve only where it solves locally)
+          if (sp && !c.pops.length) continue;
           const e = editOf.get(c), fresh = localOf.get(c), v0 = inView(c, 0), v1 = inView(c, 1);
-          if (e?.fresh.length) { const k = keptOf(c); for (const q of mine) if (!(k & (1 << q))) work.plan(0, 1, localExp(c, e.fresh, q), v0, -1, e.fresh.length); }
+          const solves = (l?: { locals: number[] }) => !sp || !!l?.locals.includes(sp.me);
+          if (e && (sp ? solves(agreed?.get(c)?.edit) : e.fresh.length > 0)) { const k = keptOf(c); for (const q of mine) if (!(k & (1 << q))) work.plan(0, 1, localExp(c, e.fresh, q), v0, -1, e.fresh.length || 1); }
           if (fresh) { const k = keptOf(c); if (fresh.length) for (const q of mine) if (!(k & (1 << q))) work.plan(1, 1, localExp(c, fresh, q), v1, q, fresh.length); }
           else if (!(e && ends)) {
             if (previews(c)) work.plan(1, 1, splitExp(c), v1, -1, splitSize(c));
@@ -3247,8 +3480,8 @@ async function run() {
       // keeps the last solve's bubbles' sums (working out all of China's took 5-6 s)
       const keptSums = new Map<CityId, Map<number, Sums>>();
       // (T-2188: so does an edit's that ends at its local result, its touched zones solved)
-      if (dirty.length && dirty.every((c) => localOf.has(c) || (ends && editOf.has(c)))) {
-        const fresh = new Set([...[...localOf.keys()].flatMap(freshCities), ...(ends ? [...editOf].flatMap(([c, e]) => citiesOf(c, e.fresh)) : [])]);
+      if (dirty.length && dirty.every((c) => refined(c) || (ends && edited(c)))) {
+        const fresh = new Set([...dirty.filter(refined).flatMap(freshCities), ...(ends ? dirty.filter(edited).flatMap((c) => agreed ? agreed.get(c)!.edit!.zones : citiesOf(c, editOf.get(c)!.fresh)) : [])]);
         for (const [id] of jobLocal) {
           if (fresh.has(id)) continue;
           const k = new Map<number, Sums>();
@@ -3263,13 +3496,6 @@ async function run() {
       // T-1607: a shared period's sums as one worker adds them: the cities' (every population
       // before the market), then the market's, which is one population, so the bits are the same
       // (under `exactSums` both are whole steps, added in either order)
-      // T-3373 B: this worker's sum and the other holders', each whole steps (exact sums), so in any order
-      const heldSum = (own: PartSum, others: PartSum[]): Float32Array => {
-        if (!(own instanceof Float64Array)) { const t = own.slice(); for (const o of others) for (let k = 0; k < t.length; k++) t[k] += o[k]; return asF32(t); }
-        const t = own.slice();
-        for (const o of others) addInto(t, o);
-        return toF32(t);
-      };
       const bothSides = (side: Side, own: PartSum, other: PartSum): Float32Array => {
         if (own instanceof Float64Array) return toF32(addInto(own.slice(), other));
         const [t, m] = side === "cities" ? [own, other] : [other.slice(), own];
@@ -3445,6 +3671,37 @@ async function run() {
         addOwn(c, a, q, all);
         return [all, toWhole(a.commute_loads(q), map)[0] ?? new Float32Array(3 * jobNodes), ...toWhole(a.everyday_loads(q), map)];
       };
+      // T-3373 B stage 6: a holder none of whose populations an edit (or refine) touched: its loads of each round of
+      // every period solved, as they stood, and its riders coming, to the holders solving, at once
+      const sendFrozen = (c: JobCluster, hl: HeldLocal) => {
+        const N = jobNodes, keep = keptOf(c), to = hl.locals.filter((w) => w !== sp!.me);
+        if (!to.length) return;
+        for (const q of mine) {
+          if (keep & (1 << q)) continue;
+          for (let r = 0; r <= job.rounds; r++) {
+            const out = newSum(3 * N);
+            for (const a of c.pops) {
+              const v = trail.get(a)![q]![r]!, map = viewOf(c, a).nodeGlobal, nr = map.length;
+              for (let b = 0; b < 3; b++) for (let k = 0; k < nr; k++) if (map[k] !== NONE) out[b * N + map[k]] += termOf(v[b * nr + k]);
+            }
+            sendMessage({ kind: "loads", version: job.version, cluster: hl.idx, period: q, round: r, side: "held", loads: out, from: sp!.me, to, tag: hl.tag }, [out.buffer]);
+          }
+          const [f, r] = comeRaw([c], q), both = newSum(2 * N);
+          both.set(f); both.set(r, N);
+          sendMessage({ kind: "loads", version: job.version, cluster: hl.idx, period: q, round: job.rounds, side: "held", loads: both, from: sp!.me, to, tag: "come" }, [both.buffer]);
+        }
+      };
+      // T-3373 B stage 6: cluster c's holders and those solving it locally, as agreed (`agreed`), for `localSolve`
+      const heldLocal = (c: JobCluster, tag: "local" | "refine"): HeldLocal | undefined => {
+        const a = agreed?.get(c), l = tag === "local" ? a?.edit : a?.refine;
+        return a && l ? { idx: jobClusters.indexOf(c), me: sp!.me, market: sp!.market, locals: l.locals, holders: a.holders, window: tag === "local" && !!a.edit?.window, tag } : undefined;
+      };
+      // T-3373 B: a holder's part of cluster c's result, which the page adds to the other holders' (none where it
+      // holds the cluster alone)
+      const heldPart = (c: JobCluster) => {
+        const hs = agreed?.get(c)?.holders ?? (sp ? [sp.me, ...othersOf(c)].sort((a, b) => a - b) : []);
+        return sp && hs.length > 1 ? { at: [hs.indexOf(sp.me), hs.length] as [number, number], noMarket: !regional, side: "held" as Side } : undefined;
+      };
       // (T-4220 stage 8: each local stage's touched populations as they held the figures on screen, below)
       const befores: { fresh: Population[]; part: JobCluster["part"]; win: ReturnType<typeof windowShown.get>; snap: ReturnType<typeof snapPops>; ms: number; shown?: boolean }[] = [];
       // T-1733: every edited cluster's touched cities first, the zone in view's cluster first
@@ -3453,7 +3710,9 @@ async function run() {
       for (const c of early) {
         const e = editOf.get(c);
         if (!e) continue;
-        if (!e.fresh.length) { localKeep.set(c, keptOf(c)); continue; }
+        // (T-3373 B: under the split, every holder's touched zones, and this holder's part)
+        const hl = heldLocal(c, "local"), hp = heldPart(c);
+        if (hl ? !hl.locals.length : !e.fresh.length) { localKeep.set(c, keptOf(c)); continue; }
         const t0 = performance.now(), whole = c.part ? viewOf(c, c.part) : null, shared = c.part ? sharedMkt.get(c.part) : undefined;
         // T-4220 stage 8: with several solving workers this local result may never be shown (`whole` sent as the plans came
         // in, `wholeEarly`), and the set-up below puts the touched populations on this network: what they hold of the
@@ -3483,21 +3742,27 @@ async function run() {
             return blocks[0];
           },
         } : undefined;
-        const touched = citiesOf(c, e.fresh), sent = new Set<number>(), deltas: (Float32Array[] | undefined)[] = [];
+        const own = citiesOf(c, e.fresh), touched = hl ? agreed!.get(c)!.edit!.zones : own, sent = new Set<number>(), deltas: (Float32Array[] | undefined)[] = [];
         const send = (q: number) => {
           sent.add(q);
           const less = lessOf.get(q);
           const delta = sub && less ? marketBlocks(c, sub, q).map((v, i) => { const t = v.slice(), l = less[i]; if (l) for (let k = 0; k < t.length; k++) t[k] -= l[k]; return t; }) : undefined;
           deltas[q] = delta;
           if (import.meta.env.DEV && delta) { let a = 0, b = 0; for (let k = jobNodes; k < 2 * jobNodes; k++) { a += less![0][k]; b += delta[0][k] + less![0][k]; } console.info(`T1735 v${job.version} period ${q}: the window's pairs board ${Math.round(b)} on the new network, ${Math.round(a)} on the old`); }
-          const { msg, transfer } = figures(q, job.rounds, 0, [c], undefined, sharedOf(c, q, shared), delta);
+          const { msg, transfer } = figures(q, job.rounds, 0, [c], hp, sharedOf(c, q, shared), delta);
           sendMessage({ kind: "result", ...msg, cluster: { cities: touched, market: false, lines: c.lines.slice(), local: true } }, transfer);
         };
         try {
+          localKeep.set(c, keptOf(c));
+          // (T-3373 B: a holder with nothing of its own to solve sends its frozen loads and its part, and is free)
+          if (hl && !hl.locals.includes(sp!.me)) {
+            sendFrozen(c, hl);
+            for (const q of mine) send(q);
+            continue;
+          }
           // T-2624: each period's result as it ends, but the last, which goes after the zones' bubbles below
           const lo = job.oneSend ? null : localOrder(c.lines, netBefore, lastNet);
-          localKeep.set(c, keptOf(c));
-          const ok = lo ? await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, done: (q, last) => { if (!last && !lo.quiet.has(q)) send(q); }, periods: lo.periods, books }) : await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, books });
+          const ok = lo ? await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, done: (q, last) => { if (!last && !lo.quiet.has(q)) send(q); }, periods: lo.periods, books, hl }) : await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, books, hl });
           if (ok === null) {
             if (import.meta.env.DEV) console.info(`T3512 v${job.version} local solve stopped for the whole solve after ${Math.round(performance.now() - t0)} ms`); // i18n-ignore
             break;
@@ -3506,7 +3771,7 @@ async function run() {
           for (const p of e.fresh) { cityOn.set(p, viewOf(c, p)); if (c.part) holdNet(p); } // (T-4237: with no market part the baseline stays at the last whole solve)
           // T-2532: the touched zones' bubbles from this result, ahead of it, as a round's go ahead of
           // its last result; the whole solve's of the same round replace them
-          for (const id of touched) keepSums(job.version, [job.rounds], id, cities.get(id)!, undefined, true);
+          for (const id of own) keepSums(job.version, [job.rounds], id, cities.get(id)!, undefined, true);
           for (const q of mine) if (!sent.has(q)) send(q);
           // T-4220: the touched populations' figures are the ones on screen now, the market's with this window or none
           // (unless `whole` came first: another worker went straight to the whole solve, so this result is never shown)
@@ -3525,7 +3790,7 @@ async function run() {
       // T-1733: the whole solve sets every population on the new network, after which no later edit
       // can be solved locally until it ends. So it waits for the page's `whole`: every worker's local
       // result is in, and a moment has passed for the next edit (stations built, then the line)
-      if (editOf.size && !stale) {
+      if (editN && !stale) {
         const until = performance.now() + WHOLE_WAIT_MS;
         while (!pending && wholeGo < job.version && !(ends && endLocalGo >= job.version) && performance.now() < until) await new Promise<void>((r) => { wake = r; setTimeout(r, until - performance.now()); });
         wake = null;
@@ -3591,10 +3856,13 @@ async function run() {
         if (stale) break;
         // (T-2188: its local results went as they landed; the last one's figures go with the solve's, below)
         if (endHere && editOf.has(c)) { if (c === early[early.length - 1]) break; continue; }
-        const fresh = localOf.get(c);
+        // (T-3373 B: a cluster this worker holds none of is its holders' alone)
+        if (sp && !c.pops.length) continue;
+        const fresh = localOf.get(c), hp = heldPart(c);
         if (fresh) {
-          const t0 = performance.now(), shared = c.part ? sharedMkt.get(c.part) : undefined;
-          if (fresh.length && !(await localSolve(c, fresh, { ratioSig: c.sig, shared, books }))) { stale = true; break; }
+          const t0 = performance.now(), shared = c.part ? sharedMkt.get(c.part) : undefined, hl = heldLocal(c, "refine");
+          if (hl && !hl.locals.includes(sp!.me)) sendFrozen(c, hl);
+          else if (fresh.length && !(await localSolve(c, fresh, { ratioSig: c.sig, shared, books, hl }))) { stale = true; break; }
           if (c.part) windowShown.delete(c.part); // (T-4220: its result shown with no window)
           for (const p of c.pops) {
             held.set(p, c.sig);
@@ -3611,13 +3879,14 @@ async function run() {
           // left as shown)
           for (const q of mine) {
             const extra = sharedOf(c, q, shared);
-            const { msg, transfer } = figures(q, job.rounds, 0, [c], undefined, extra);
+            const { msg, transfer } = figures(q, job.rounds, 0, [c], hp, extra);
             sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market && !(c.part && sharedParts.has(c.part)), lines: c.lines.slice() } }, transfer);
           }
           if (snapping) sendShown([c], true);
           continue;
         }
         setUp(c);
+        if (!(await agreeKeep([c]))) { stale = true; break; }
         if (work) for (const q of mine) if (c.reuse & (1 << q)) for (let r = 0; r <= job.rounds; r++) { const x = roundExp(c, q, r); work.plan(1, -1, x === null ? null : -x, inView(c, 1), q, roundSize(c, r)); }
         // T-1533: the zone in view's cluster's free-flow figures at once, for the lines new since
         // the shown result (T-324), rather than at the cluster's last round
@@ -3672,7 +3941,7 @@ async function run() {
             if (stale) break;
             // (the last goes with the cluster's other figures below, or with the solve's)
             if (i === ahead.length - 1) continue;
-            const { msg, transfer } = figures(q, job.rounds, 0, [c]);
+            const { msg, transfer } = figures(q, job.rounds, 0, [c], hp);
             sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice(), step: true } }, transfer);
             sentQ.add(q);
           }
@@ -3712,7 +3981,7 @@ async function run() {
         if (c === early[early.length - 1]) break;
         for (const q of mine) {
           if (sentQ.has(q)) continue;
-          const { msg, transfer } = figures(q, job.rounds, 0, [c]);
+          const { msg, transfer } = figures(q, job.rounds, 0, [c], hp);
           sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice() } }, transfer);
         }
         if (snapping) sendShown([c], true);
@@ -3732,10 +4001,12 @@ async function run() {
           for (const [id, a] of jobLocal) if (viewZones.has(id)) keepSums(job.version, rounds, id, a, keptSums.get(id));
         }
         answerWaiting();
-        for (const q of [...mine, ...mq]) {
+        // (T-3373 B: under the split each worker holding anything sends its part of every period, the page adds them)
+        const spPart = sp && sp.active.length > 1 ? { at: [sp.active.indexOf(sp.me), sp.active.length] as [number, number], noMarket: !regional, side: "held" as Side } : undefined;
+        for (const q of sp && !sp.active.includes(sp.me) ? [] : [...mine, ...mq]) {
           const t0 = performance.now();
           // (T-1733: a period kept split, as the barrier's solve sent it, T-1607)
-          const split = cq.includes(q) || mq.includes(q) ? { at: (mine.includes(q) ? [0, 2] : [1, 2]) as [number, number], noMarket: mine.includes(q), side: (mine.includes(q) ? "cities" : "market") as Side } : undefined;
+          const split = spPart ?? (cq.includes(q) || mq.includes(q) ? { at: (mine.includes(q) ? [0, 2] : [1, 2]) as [number, number], noMarket: mine.includes(q), side: (mine.includes(q) ? "cities" : "market") as Side } : undefined);
           const { msg } = figures(q, job.rounds, 0, jobClusters, split);
           msg.ms = msg.summary[4] = performance.now() - t0;
           for (let r = 0; r <= job.rounds; r++) {
@@ -3758,6 +4029,7 @@ async function run() {
         stageRound = -1;
         roundsHeld.fill(-1);
         for (const c of late) setUp(c);
+        if (!(await agreeKeep(late))) { stale = true; break; }
         if (work) for (const c of late) for (const q of units) if (c.reuse & (1 << q) || !sideOf(c, q)) for (let r = 0; r <= job.rounds; r++) { const x = roundExp(c, q, r); work.plan(1, -1, x === null ? null : -x, groupView(g), q, sizeB(c, r), r > 0); }
         for (let round = 0; round <= job.rounds && !stale; round++) {
           // T-327: a worker ahead holds its last round until every worker has finished it
@@ -3854,7 +4126,7 @@ async function run() {
         });
         if (work && import.meta.env.DEV) console.info(`T2729 v${job.version} units ${work.done.join("+")} of ${work.of.join("+")}, ${unitMsLast.map((v) => Math.round(v)).join(" and ")} ms each`); // i18n-ignore
         work = null;
-        sendMessage({ kind: "done", version: job.version, memBytes: wasm_memory_bytes(), heap: heap(), clusters: [jobClusters.length - dirty.length, dirty.length], periods: [periodsKept, ctx.periodsSolved], ...(localOf.size ? { local: [...localOf.keys()].flatMap(freshCities) } : {}), ...(jobClusters.some(localHeld) ? { localHeld: true } : {}) });
+        sendMessage({ kind: "done", version: job.version, memBytes: wasm_memory_bytes(), heap: heap(), clusters: [jobClusters.length - dirty.length, dirty.length], periods: [periodsKept, ctx.periodsSolved], ...(dirty.some(refined) ? { local: dirty.filter(refined).flatMap(freshCities) } : {}), ...(jobClusters.some(localHeld) ? { localHeld: true } : {}) });
       }
     }
   } catch (err) {

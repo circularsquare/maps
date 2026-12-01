@@ -321,7 +321,9 @@ function alignParts(list: readonly PeriodResult[]): readonly PeriodResult[] {
   });
 }
 
-export function addParts(parts: readonly PeriodResult[]): PeriodResult {
+/** (`order`, T-3373 B: the zones' order a solving worker adds them in, the registry's, so a kind of day's totals, which
+ * add the zones in their keys' order, come out the same as from one worker's result) */
+export function addParts(parts: readonly PeriodResult[], order?: ReadonlyMap<CityId, number>): PeriodResult {
   const list = alignParts(parts);
   const [first] = list;
   const market = list.find((r) => r.intercitySummary.length) ?? first;
@@ -352,7 +354,9 @@ export function addParts(parts: readonly PeriodResult[]): PeriodResult {
         const o = (out[id] ??= []);
         for (let k = 0; k < v.length; k++) o[k] = !times ? (o[k] ?? 0) + v[k] : k === 0 ? v[k] : k === 4 ? Math.max(o[k] ?? 0, v[k]) : (o[k] ?? 0) + v[k];
       }
-    return out;
+    if (!order) return out;
+    const at = (id: CityId) => order.get(id) ?? Infinity;
+    return Object.fromEntries(Object.entries(out).sort((a, b) => at(a[0]) - at(b[0]))) as Record<CityId, number[]>;
   };
   const most = (get: (r: PeriodResult) => number) => Math.max(...list.map(get));
   const summary = first.summary.slice();

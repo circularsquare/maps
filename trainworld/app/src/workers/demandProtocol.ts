@@ -151,7 +151,31 @@ export function arriveOf(come: Float32Array, rounds: Float32Array, board: Float3
  */
 export type Loads = { kind: "loads"; version: number; cluster: number; period: number; round: number; side: "cities" | "market" | "held"; loads: Float32Array | Float64Array;
   /** T-3373 B (`solve.split`, side "held"): the sending worker, and the workers holding the cluster's other populations */
-  from?: number; to?: number[] };
+  from?: number; to?: number[];
+  /** T-3373 B stage 6: loads of an edit's local solve or a refine's, not the whole solve's (`local`, `refine`); the
+   * riders coming to the platforms, free flow then the last round, 2 x nodes (`come`); a window's final (`window`) */
+  tag?: "local" | "refine" | "come" | "window" };
+/** T-3373 B stage 6 (`solve.split`): what a holder knows of each cluster of a solve before setting it up (`pre`, by
+ * cluster index, null where it holds none of it), or the periods it keeps of cluster k after (`keep:<k>`), so every
+ * holder decides alike. To `to`, else every other solving worker; the page passes it on */
+export type Facts = { kind: "facts"; version: number; key: string; from: number; to?: number[]; data: (ClusterFacts | null)[] | number };
+/** T-3373 B stage 6: one holder's part of a cluster's keep and local-solve tests (demand.worker.ts `agree`) */
+export interface ClusterFacts {
+  /** its populations of the cluster; whether it holds the cluster's market part */
+  pops: number; part: boolean;
+  /** every one holds the cluster's `sig` (T-326) and (under `refresh`) no local period (T-2188); every one is kept within noise of it (T-1862) */
+  same: boolean; noise: boolean;
+  /** the periods every one holds from the last whole solve on these inputs (T-3512 `keptOf`) */
+  kept: number;
+  /** T-1733: its zones the edit touched, their populations, whether the rest may stay frozen, the touched and all
+   * populations' pass ms per period in the last whole solve (-1 where one has none), the periods its frozen
+   * populations hold a full trail of, (the market's holder) whether the market's window opens, and (a holder with
+   * the market or a frozen city) whether this is an intercity edit (T-2188) */
+  edit?: { zones: CityId[]; n: number; ok: boolean; ms: number[]; all: number[]; trail: number; window: boolean; intercity?: boolean };
+  /** T-1609: its zones opened again at another level, their populations, whether one is the market, whether the
+   * others hold their periods frozen, and the periods those hold a full trail of */
+  refine?: { zones: CityId[]; n: number; market: boolean; frozen: boolean; trail: number };
+}
 /** T-3373 B (`solve.split`): the market's 6 km zones as its holder composed them for `version` (`IntercityApi.zone_boxes`,
  * empty: no market), which the workers holding no market split their clusters by. The page passes it on. */
 export type Zones = { kind: "zones"; version: number; zones: Float64Array };
@@ -353,6 +377,7 @@ export type ToDemand =
    * the snapshot's (`shown`, sent when the worker does not hold that generation); `fresh` as `solve.fresh` */
   | { kind: "aside"; version: number; net: DemandNetwork; ids: { lines: string[]; stations: string[] }; rounds: number; cities: CityId[]; gen: number; shown?: AsideShown; fresh?: boolean }
   | Zones
+  | Facts
   // Queries for the demand views (T-078, notes/T-078.md, `QUERY_KINDS`), answered between periods.
   // `id` matches the reply; `version` is the solve they ask about: a worker that has moved on to a
   // newer network answers with nulls. Every query also carries `day` (T-260, game/ui.ts `shownDay`,
@@ -578,6 +603,7 @@ export type FromDemand =
     }
   | Loads
   | Zones
+  | Facts
   /** T-392: at a solve's start, the cities of each cluster it solves (in order) and of those it
    * keeps. `ahead` (T-402, a solve with the barrier): the cities of the cluster in view, stepped
    * through its rounds alone (group 0) before the other clusters together (group 1) */

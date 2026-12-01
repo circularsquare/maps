@@ -639,6 +639,39 @@ bare or bareFlows, which only a zone open bare asks, of the aux worker as before
 - The aux worker's commute copies of reached zones could answer subSums, trips and the rest instead of the holders
   (the plan's later idea); not needed for this stage.
 
+## Stage 6 results (agent split-zones-stage6, 2026-11-30)
+
+**Built, under `?split=1`.** Ported and completed Stage 6 onto current master (including T-2188 `endLocal`/idle `refresh`, T-4220 `snapOn` guard, T-3493 on-screen bubble sums, and `closeFull` plan sync). Edits and view changes no longer re-solve everything whole: holders agree on kept clusters, noise-kept clusters, kept periods, local solves, market windows, T-2188 city-edit local endings, and T-1609 refines. Flag off, nothing changed except `addParts` sorting `citySummary`/`cityParts` keys in registry order (`cityAt`) so non-weekday totals do not depend on worker part order.
+
+**Changes:**
+- `app/src/workers/demandProtocol.ts`: `Loads.tag` (`local`, `refine`, `come`, `window`), `Facts` message, `ClusterFacts` (including `edit.intercity` for T-2188 and `refresh`/`localHeld` in `same`).
+- `app/src/workers/demand.worker.ts`:
+  - `factsIn` map, `HeldLocal`, `Agreed`, module-level `heldSum`.
+  - Under `solve.split` (non-rough): `facts` (`pre`) exchange across `sp.active`, pure `decide` across all holders (kept, noise, T-1609 refine, T-1733 local edit + T-3512 share + T-2188 `agreedEnds` city edit vs intercity edit), and `agreeKeep` (`keep:<k>`) after `setUp` in both `early` (edits) and `late` (barrier/view changes).
+  - `localSolve` in `jobTools` supports `hl?: HeldLocal` (exchanging `local`/`refine`, `window`, and `come` loads across holders; `NONE` guard for removed route nodes).
+  - `sendFrozen`, `heldLocal`, `heldPart` for frozen holders (send frozen trails + riders coming + frozen result part once, record `localKeep` before skipping so T-2188 `endHere` agrees across holders).
+  - `early` loop skips clusters with no local populations, uses `heldPart` for cluster/step results and `spPart` for final results; `keptSums` and `done.local` use agreed `refined`/`edited`.
+- `app/src/workers/demandClient.ts`:
+  - `barrier` no longer forced by `this.holding`.
+  - `closeFull` trims `s.plan` (`cities`, `market`, `active`) in sync with `s.cities` and `s.markets`.
+  - `snapOn()` returns `false` under `this.holding` (T-4220 snapshots assume full-zone per-worker periods).
+  - `receive` relays `facts`, keys `s.partsIn` separately for `local:` and `:step`, and passes `cityAt()` to `addParts`.
+- `app/src/workers/demandSums.ts`: `addParts(parts, order?)` sorts `citySummary`/`cityParts` keys by registry order when provided.
+- `checks/t3373-split-edits.mjs`: standing Node worker check comparing 2 split workers (`bos` on w0, `phl` + market on w1) against 1 unsplit `exactSum=1` worker across load, view-change keep, T-2188 city edit (`endLocal`) + idle `refresh`, T-1735 market window, T-1609 refine, and T-3925 restart; also supports `--nyc <url>` for a 1-run NYC `?split=1` browser check.
+
+**Checks:**
+- `npm run check --prefix trainworld/app`: clean.
+- `node trainworld/checks/t3373-plan.mjs`: 26/26 pass.
+- `node trainworld/checks/t3373-sums.mjs`: 6/6 pass.
+- `node trainworld/checks/t3925-restart-solve.mjs` (flag off): all pass.
+- `node trainworld/checks/t3373-split-edits.mjs` (2 split vs 1 unsplit `exactSum=1`): 8/8 pass to the bit (26 facts, 3 window exchanges).
+- 1 NYC `?split=1&demandWorkers=2` browser run on Vite 6121 (`T-007-real-nyc.save`, 3 claimed cores): load 143.3 s (v3, 12,662,756 rail trips, WASM 270/270/65 MB); +1 train edit 2.2 s (v4, `barrier=false`, `endLocal=true`, WASM 161/270/65 MB, 0 errors).
+
+**Left for stages 7-9:**
+- Stage 7: pool size and memory rules (`workersFor`, `capAhead`, `capPool`, `growTo`, 3.5 GB per-worker refusal).
+- Stage 8: copies of dominant cities / market and re-dealing between solves, per-population costs in save header.
+- Stage 9: on by default (`?perfOff=split` fallback), exact sums on, docs (`demand-runtime.md`), DECISIONS, changelog.
+
 ## Risks
 
 - **Checks that can't be read.** T-1354 (open: the market's corridor figures depend on the order its packs
