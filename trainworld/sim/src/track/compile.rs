@@ -20,6 +20,10 @@ use super::net::conns::EndAt;
 use super::net::{entry, entry_part, path_dir, path_edge, path_key, path_part, with_part, Join, Network, PathEntry, Ports, MAX_PORTS};
 use super::params::{END_GAP_M, TRACK_PITCH_M};
 
+/// T-3972: how many nodes `Network::passes_beside` carries two tracks through plain joints each way looking for where they
+/// part and meet: a station on a joint (2) and a piece or two more.
+const PASS_REACH: usize = 4;
+
 /// Directions a track carries: a to b, b to a.
 pub const WAY_AB: u8 = 1;
 pub const WAY_BA: u8 = 2;
@@ -746,6 +750,113 @@ impl Network {
     /// node's moves from its track end), with the index of the piece end each leaves by.
     pub fn moves_from(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize)> + '_ {
         self.entry_d(p).into_iter().flat_map(move |d| self.table_from(p, d, false).chain(self.cut_from(p, d, false))).map(|(q, k, _)| (q, k))
+    }
+
+    /// T-3972: the tracks a train on track `t` of piece `e`, running a to b (`dir` 0) or back, runs on to at the node
+    /// ahead (`ahead`) or comes from at the node behind (the node's moves), each with its piece and the way it runs there.
+    fn track_moves(&self, e: u32, t: TrackId, dir: u32, ahead: bool) -> Vec<(TrackId, u32, u32)> {
+        let which = if ahead { 1 - dir } else { dir };
+        let n = self.end_node(e, which);
+        let p = &self.node_ports[n as usize];
+        let Some(k) = (0..p.n as usize).find(|&k| p.end[k] == e << 1 | which) else { return vec![] };
+        let nt = self.node_compiled(n);
+        let Some(i) = nt.ends.iter().position(|x| x.track == t && x.port as usize == k) else { return vec![] };
+        nt.moves
+            .iter()
+            .filter_map(|&(a, b)| {
+                let j = if ahead { (a as usize == i).then_some(b) } else { (b as usize == i).then_some(a) }? as usize;
+                let x = &nt.ends[j];
+                let c = p.end[x.port as usize];
+                // leaving through its end a a train runs a to b; arriving at its end b it ran a to b
+                Some((x.track, c >> 1, if ahead { c & 1 } else { 1 - (c & 1) }))
+            })
+            .collect()
+    }
+
+    /// T-3972 (T-4758 "Passing tracks as real track"): a train on path entry `x` can be passed where it stops at the end
+    /// of `x`: another constructed track of its piece runs its way, parting from its own track at a node behind and
+    /// meeting it again at a node ahead (carried through plain joints, at most `PASS_REACH` nodes each way), so a train
+    /// that does not stop takes that track past one that does (her 11-21: "non-stopping trains can just avoid stopped
+    /// trains if they have the option"). Passing tracks and a quad fed by doubles at both ends pass; two tracks side by side
+    /// with no turnout between them do not.
+    pub fn passes_beside(&self, x: crate::track::derived::DEntry) -> bool {
+        let (e, t0, dir) = (self.d_piece(x.edge()), self.d_track(x.edge()), x.dir());
+        self.passes_beside_track(e, t0, dir, false)
+    }
+
+    /// Whether track `t0` on piece `e` running `dir` (0 = a->b, 1 = b->a) has another track of `e` running the same way
+    /// that parts behind and meets ahead within `PASS_REACH` plain joints; `include_planned` counts tracks still in the
+    /// blueprint on a constructed piece.
+    pub fn passes_beside_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool) -> bool {
+        if !self.edge_ok(e) {
+            return false;
+        }
+        let want = if dir == 0 { WAY_AB } else { WAY_BA };
+        let laid = |t: TrackId| {
+            let tr = self.track(t);
+            tr.piece != u32::MAX && (include_planned || !(self.edge_built[tr.piece as usize] && self.edge_recs[tr.piece as usize].recs().iter().any(|r| r.key == tr.key && r.planned)))
+        };
+        if !laid(t0) {
+            return false;
+        }
+        let meet = |ahead: bool, t1: TrackId| {
+            let (mut a, mut b) = ((t0, e, dir), (t1, e, dir));
+            for _ in 0..PASS_REACH {
+                let na: Vec<_> = self.track_moves(a.1, a.0, a.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
+                let nb: Vec<_> = self.track_moves(b.1, b.0, b.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
+                if na.iter().any(|x| nb.iter().any(|y| y.0 == x.0)) {
+                    return true;
+                }
+                match (&na[..], &nb[..]) {
+                    ([x], [y]) if x.1 == y.1 && x.2 == y.2 && x.0 != y.0 => (a, b) = (*x, *y),
+                    _ => return false,
+                }
+            }
+            false
+        };
+        self.piece_tracks(e).any(|t1| t1 != t0 && self.track(t1).way & want != 0 && laid(t1) && meet(false, t1) && meet(true, t1))
+    }
+
+    /// T-3972: whether station `n` already has passing tracks (every way run at the station has a track that
+    /// `passes_beside_track`): 0 = none, 1 = planned in the blueprint, 2 = built.
+    pub fn station_passing_state(&self, n: u32) -> u8 {
+        if !self.is_station(n) || self.platform_len(n) == 0 {
+            return 0;
+        }
+        let pieces: Vec<u32> = match self.anchor_of(n) {
+            Some((e, _)) => vec![e],
+            None => {
+                let p = &self.node_ports[n as usize];
+                if p.n != 2 || p.side[0] == p.side[1] {
+                    return 0;
+                }
+                p.ends().iter().map(|&c| c >> 1).collect()
+            }
+        };
+        if pieces.is_empty() || !pieces.iter().all(|&e| self.edge_ok(e)) {
+            return 0;
+        }
+        let has = |include_planned: bool| {
+            pieces.iter().all(|&e| {
+                let ways = self.run_ways_of(e, &self.edge_recs[e as usize]);
+                let ab = ways.iter().any(|&w| w & WAY_AB != 0);
+                let ba = ways.iter().any(|&w| w & WAY_BA != 0);
+                if !ab && !ba {
+                    return false;
+                }
+                let ok_way = |w: u8, dir: u32| {
+                    self.piece_tracks(e).any(|t| self.track(t).way & w != 0 && self.passes_beside_track(e, t, dir, include_planned))
+                };
+                (!ab || ok_way(WAY_AB, 0)) && (!ba || ok_way(WAY_BA, 1))
+            })
+        };
+        if has(false) {
+            if pieces.iter().all(|&e| self.edge_built[e as usize]) { 2 } else { 1 }
+        } else if has(true) {
+            1
+        } else {
+            0
+        }
     }
 
     /// The entries a train arriving on path entry `p` may turn back onto at its node (the node's turn moves).

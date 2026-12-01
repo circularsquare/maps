@@ -56,19 +56,19 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
     </div>
   );
   const w = world.value;
-  // T-2231: passing tracks work on double track only
   const doubleTrack = hasDoubleTrack(s, w);
   // T-2308: a station building is its members' waiting room (T-2276), so one bought there adds nothing
   const housed = inBuilding([s.id]);
   const oneTrack = oneTrackAny(s, w);
-  // T-4770: no passing tracks where a way already stops at two platforms (the sim prices them NaN)
+  // T-3972: passing tracks only where the sim can lay them (it prices the rest NaN), or where already laid (1 = planned, 2 = built)
   const priceOf = (bit: number) => prices?.[UPGRADE_BITS.indexOf(bit)] ?? 0;
-  const passingBarred = Number.isNaN(priceOf(UPGRADE.passing));
-  const ctx = { doubleTrack, oneTrack, housed, passingBarred };
+  const passingState = prices?.[UPGRADE_BITS.length] ?? 0;
+  const passingBarred = passingState === 0 && Number.isNaN(priceOf(UPGRADE.passing));
+  const ctx = { doubleTrack, oneTrack, housed, passingBarred, passingState };
   return (
     <div class="upgrades" role="group" aria-label={t("stationUpgrades.group")}>
       {UPGRADE_TEXT.filter((u) => upgradeCellState(s, u.bit, ctx) !== "ineligible").map((u) => (
-        <UpgradeButton s={s} u={u} price={Number.isNaN(priceOf(u.bit)) ? 0 : priceOf(u.bit)} housed={housed} />
+        <UpgradeButton s={s} u={u} price={Number.isNaN(priceOf(u.bit)) ? 0 : priceOf(u.bit)} housed={housed} passingState={u.bit === UPGRADE.passing ? passingState : 0} />
       ))}
       {!s.port && <PassageButton s={s} />}
       {!s.tram && !s.port && !s.brt && <BuildingButton s={s} />}
@@ -77,13 +77,20 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
 }
 
 /** One station's own upgrade as a toggle: build or add it, or take it away. */
-export function UpgradeButton({ s, u, price, housed = false }: { s: StationInput; u: UpgradeText; price: number; housed?: boolean }) {
-  const on = hasUpgrade(s.upgrades, u.bit);
-  const state = !on ? "" : s.built ? " on" : " planned";
+export function UpgradeButton({ s, u, price, housed = false, passingState = 0 }: { s: StationInput; u: UpgradeText; price: number; housed?: boolean; passingState?: number }) {
+  const track = u.bit === UPGRADE.passing;
+  const on = track ? passingState > 0 : hasUpgrade(s.upgrades, u.bit);
+  const state = !on ? "" : (track ? passingState === 2 : s.built) ? " on" : " planned";
   const act = on
     ? t(s.built ? "stationUpgrades.actBuilt" : "stationUpgrades.actPlanned")
-    : t(s.built ? "stationUpgrades.actBuild" : "stationUpgrades.actAdd");
+    : t(!track && s.built ? "stationUpgrades.actBuild" : "stationUpgrades.actAdd");
   const Ic = UPGRADE_ICONS[u.bit];
+  if (track && passingState > 0) return (
+    <button class={"btn icon upgrade" + state} aria-label={u.name} aria-pressed disabled
+      data-tip={`${u.name}\n${u.does(s.tram, !!s.port)}`}>
+      <Ic />
+    </button>
+  );
   if (s.brt && u.bit === UPGRADE.waitingRoom) return (
     <button class={"btn icon upgrade" + " on"} aria-label={u.name} aria-pressed disabled data-tip={`${u.name}
 ${u.does(s.tram, !!s.port)}
@@ -92,10 +99,11 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
     </button>
   );
   const toggle = async () => {
-    // T-4146: the button and the cash at the click, from the price shown
-    const a = await ahead({ cost: !on && s.built ? price : 0 }).send(() => edit({ op: "stationUpgrade", nodes: [s.num], bit: u.bit, on: !on }));
+    // T-4146: the button and the cash at the click, from the price shown; T-3972: passing tracks are track, laid in the
+    // blueprint and paid at Construct
+    const a = await ahead({ cost: !on && s.built && !track ? price : 0 }).send(() => edit({ op: "stationUpgrade", nodes: [s.num], bit: u.bit, on: !on }));
     if (!a.ok) return;
-    if (!on) say(a.charge > 0 ? t("stationUpgrades.built", { name: u.name, station: s.name, price: money(a.charge * 1e6) }) : t("stationUpgrades.added", { name: u.name }));
+    if (!on) say(a.charge > 0 && !track ? t("stationUpgrades.built", { name: u.name, station: s.name, price: money(a.charge * 1e6) }) : t("stationUpgrades.added", { name: u.name }));
     else if (s.built) say(t("stationUpgrades.removed", { name: u.name, station: s.name }));
   };
   if (u.bit === UPGRADE.waitingRoom && housed && !on) return (
@@ -116,9 +124,9 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
  * or a port has none). */
 export function TerminalButton({ s }: { s: StationInput }) {
   const u = UPGRADE_TEXT.find((x) => x.bit === UPGRADE.terminal)!;
-  const prices = useClockQuery({ what: "upgradeCost", node: s.num }, [s.num, world.value?.version], (d) => Array.from(d));
+  const prices = useClockQuery({ what: "upgradeCosts", nodes: [s.num], bit: UPGRADE.terminal }, [s.num, world.value?.version], (d) => Array.from(d));
   if (upgradeCellState(s, UPGRADE.terminal, { doubleTrack: false, oneTrack: oneTrackAny(s, world.value), housed: false, passingBarred: false }) === "ineligible") return null;
-  return <UpgradeButton s={s} u={u} price={prices?.[UPGRADE_BITS.indexOf(u.bit)] ?? 0} />;
+  return <UpgradeButton s={s} u={u} price={prices?.[0] ?? 0} />;
 }
 
 /** T-2218: the station building tool, started on the complex's building, or on the smallest rectangle

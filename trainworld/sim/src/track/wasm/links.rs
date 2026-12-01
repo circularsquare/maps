@@ -307,7 +307,7 @@ impl TrackApi {
         self.construct_run_ops(ops)
     }
 
-    fn construct_run_ops(&mut self, ops: Vec<Op>) -> u32 {
+    fn construct_run_ops(&mut self, mut ops: Vec<Op>) -> u32 {
         if ops.is_empty() {
             return self.refuse(Issue::NothingToConstruct);
         }
@@ -315,13 +315,34 @@ impl TrackApi {
         // way change moves them, or Construct is refused naming one left with no way
         let net = &self.w.net;
         let held: Vec<u32> = ops.iter().filter_map(|o| match o { Op::Edge { id, .. } if net.edge_recs[*id as usize].any_held() => Some(*id), _ => None }).collect();
-        if held.is_empty() {
-            return self.run_charged(Op::Batch(ops));
+        // T-3972: stations whose planned passing tracks are being built now move unpicked stopping lines onto their
+        // outer platforms when a through line passes them (respecting T-4772 platform picks and leaving Add-a-track
+        // stations without through lines untouched)
+        let mut pass_st: Vec<u32> = vec![];
+        for o in &ops {
+            if let Op::Edge { id, .. } = *o {
+                if net.edge_recs[id as usize].any_planned() {
+                    pass_st.extend(net.anchors_on(id).filter(|&n| net.station_passing_state(n) == 1));
+                    pass_st.extend([net.edge_a[id as usize], net.edge_b[id as usize]].into_iter().filter(|&n| net.is_station(n) && net.station_passing_state(n) == 1));
+                }
+            }
         }
-        match self.way_lines(ops, held, false, false).and_then(|p| self.plan_ops(p)) {
-            Ok((ops, _)) => self.run_charged(Op::Batch(ops)),
-            Err(i) => self.refuse(i),
+        pass_st.sort_unstable();
+        pass_st.dedup();
+        if !held.is_empty() {
+            match self.way_lines(ops, held, false, false).and_then(|p| self.plan_ops(p)) {
+                Ok((o, _)) => ops = o,
+                Err(i) => return self.refuse(i),
+            }
         }
+        if !pass_st.is_empty() {
+            if let Ok((inv, _, _)) = self.w.apply_and_derive(Op::Batch(ops.clone())) {
+                let moved = self.w.outer_plat_ops(&pass_st, true);
+                let _ = self.w.apply_and_derive(inv);
+                ops.extend(moved);
+            }
+        }
+        self.run_charged(Op::Batch(ops))
     }
 
     /// What a line still needs constructed costs, US$M.

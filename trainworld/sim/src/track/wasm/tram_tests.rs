@@ -563,8 +563,8 @@ fn single_tram_and_high_speed_track_are_drawn_priced_and_saved() {
     }
 }
 
-/// T-3574: a tram stop's terminal is 1 km of its own track kind and its passing tracks the rail formula at that
-/// kind's table; with the terminal a line turning there turns 30 an hour where it turned 15.
+/// T-3574: a tram stop's terminal is 1 km of its own track kind, and (T-3972) its passing tracks are tram track, quoted
+/// as what they add to the blueprint; with the terminal a line turning there turns 30 an hour where it turned 15.
 #[test]
 fn a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track() {
     use crate::track::capacity::ResKind;
@@ -572,7 +572,8 @@ fn a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track() {
     let (mut a, stops) = tram_line();
     let t = stops[1];
     assert!((a.station_upgrade_cost(t, upgrades::TERMINAL) - 37.5).abs() < 1e-9, "{}", a.station_upgrade_cost(t, upgrades::TERMINAL));
-    assert!((a.station_upgrade_cost(t, upgrades::PASSING) - 75.0 * 0.5 * 0.44).abs() < 1e-9);
+    let passing = a.station_upgrade_cost(t, upgrades::PASSING);
+    assert!(passing > 0.0 && passing.is_finite(), "{passing}");
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let id = a.new_line_id();
     assert_eq!(a.set_line_with_trains(id, &stops, 4, 2, 0, DEFAULT_DWELL_S, 120.0, 2, 0, "L".into()), 0, "{}", a.issue_kinds());
@@ -588,14 +589,14 @@ fn a_tram_stop_takes_a_terminal_and_passing_tracks_priced_as_tram_track() {
     assert!((turns(&a) - 30.0).abs() < 1e-9, "{}", turns(&a));
     let cash = a.cash();
     assert_eq!(a.set_station_upgrade(&[t], upgrades::PASSING, true), 0, "{}", a.issues());
-    assert!((cash - a.cash() - 16.5).abs() < 1e-6);
+    assert_eq!(a.cash(), cash, "in the blueprint");
     // rail's price is unchanged
     let mut rail = api();
     assert_eq!(route(&mut rail, (0.0, 0.0), (3000.0, 0.0), 2), 0);
     assert_eq!(rail.add_station(2, edge_at(&rail, 1000.0, 0.0), 1000.0, 0.0, 200, "R".into()), 0);
     let r = (0..rail.w.net.node_count() as u32).find(|&n| rail.w.net.platform_len(n) > 0).unwrap();
     assert!((rail.station_upgrade_cost(r, upgrades::TERMINAL) - 37.5).abs() < 1e-9);
-    assert!((rail.station_upgrade_cost(r, upgrades::PASSING) - 22.5).abs() < 1e-9);
+    assert!(rail.station_upgrade_cost(r, upgrades::PASSING) > passing, "rail track costs more than tram track");
 }
 
 /// T-4438: street tram track is capped at 60 km/h at ground; raised it is priced as tram track and runs at 75.

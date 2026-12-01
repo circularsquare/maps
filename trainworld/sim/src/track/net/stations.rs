@@ -504,6 +504,42 @@ impl Network {
         }
         out
     }
+    /// T-4024: the slot (across node `m`, looking along its axis) of the track each of the station's two platforms
+    /// serves by the axis today (`stop_point`), None for a platform it does not have.
+    pub(crate) fn axis_platform_slots(&self, m: u32) -> [Option<u8>; 2] {
+        let net = self;
+        let p = &net.node_ports[m as usize];
+        let mut out = [None; 2];
+        for k in 0..p.n as usize {
+            let c = p.end[k];
+            // trains arrive at the node there on tracks running toward its end `c & 1`
+            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
+            for t in net.piece_tracks(c >> 1) {
+                if net.track(t).way & inn == 0 {
+                    continue;
+                }
+                let Some(sp) = net.stop_point(m, p.side[k], t) else { continue };
+                let i = match net.platform(sp.platform).map(|p| p.way) {
+                    Some(PlatformWay::Along) => 0,
+                    Some(PlatformWay::Against) => 1,
+                    _ => continue,
+                };
+                if out[i].is_none() {
+                    out[i] = net.axis_slot(m, t);
+                }
+            }
+        }
+        // a platform no arriving track stops at (a terminus's second, where trains arrive one way only) takes a
+        // track the other does not
+        let have = net.station_data(m).map_or(0, |d| d.one);
+        for i in 0..2 {
+            if out[i].is_none() && (have == 0 || have as usize == i + 1) && p.n > 0 {
+                let c = p.end[0];
+                out[i] = net.piece_tracks(c >> 1).filter_map(|t| net.axis_slot(m, t)).find(|s| out[1 - i] != Some(*s));
+            }
+        }
+        out
+    }
     /// T-4765: the ways stop node `n` serves (`platform_ways`), 0 for none.
     pub fn served_ways(&self, n: u32) -> u8 {
         self.platform_ways(n).iter().fold(0, |a, x| a | x.1)
@@ -525,8 +561,7 @@ impl Network {
     pub fn one_platform(&self, n: u32) -> bool {
         self.node_ok(n)
             && self.platform_len(n) > 0
-            && (self.station_one_built(n) != 0
-                || (self.station_upgrades(n) & crate::track::upgrades::PASSING == 0 && (self.node_tracks(n) == 1 || crate::track::loops::on_loop(self, n, self.station_built(n)))))
+            && (self.station_one_built(n) != 0 || self.node_tracks(n) == 1 || crate::track::loops::on_loop(self, n, self.station_built(n)))
     }
     /// T-3332: a one-track station where trains cannot pass: on single track. A tram stop is the
     /// same (T-3563): one placed as a passing station is a loop its trams meet at.
@@ -603,7 +638,7 @@ impl Network {
     /// A station's upgrades, US$M (`upgrades::cost` at its level, water, platform and track).
     pub fn station_upgrades_price(&self, n: u32, bits: u8, wet: bool) -> f64 {
         let i = n as usize;
-        super::upgrades::cost(bits, self.node_level[i], wet, self.platform_len(i as u32), self.node_price_kind(n))
+        super::upgrades::cost(bits, self.node_level[i], wet, self.node_price_kind(n))
     }
     /// Gives stop node `n` exactly `want` as its platforms, all `len` m long: its own ids reused in order, more taken
     /// from the free list, any left over freed so the next ones come back in the same order.

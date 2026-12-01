@@ -31,7 +31,10 @@ const QUERY_HANDLERS: QueryHandlers = {
   stationPicture: (a, q) => new Float64Array(a.station_picture(q.node)),
   // T-3982: Copy layout (`TrackApi.station_layout`)
   stationLayout: (a, q) => new Float64Array(a.station_layout(q.node)),
-  upgradeCost: (a, q) => new Float64Array(UPGRADE_BITS.map((b) => a.station_upgrade_cost(q.node, b))),
+  upgradeCost: (a, q) => {
+    const ps = a.station_passing_state(q.node);
+    return new Float64Array([...UPGRADE_BITS.map((b) => (b === UPGRADE.passing && ps > 0 ? 0 : a.station_upgrade_cost(q.node, b))), ps]);
+  },
   platformCost: (a, q) => new Float64Array([a.platform_cost(new Uint32Array(q.nodes), q.platform)]),
   addTrack: (_a, q) => addTrackAnswer(q.edges, q.side),
   oneWays: (a, q) => new Float64Array(a.oneway_effects_many(new Uint32Array(q.edges), new Uint8Array(q.dirs))),

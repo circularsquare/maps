@@ -500,9 +500,9 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
 }
 
 /** T-2232: under the round trip, one button that adds passing tracks at every station where the
- * line's trains get passed or pass a slower line's (`TrackApi.passing_spots`), in one edit; built
- * stations pay at once, blueprint ones join the blueprint. Gone once none is missing. */
-function PassingTracks({ l, version, vehicle }: { l: LineInput; version: number; vehicle: Vehicle }) {
+ * line's trains get passed or pass a slower line's (`TrackApi.passing_spots`) and they can be laid (T-3972: priced, not
+ * NaN), in one edit; the track joins the blueprint, paid at Construct. Gone once none is missing. */
+function PassingTracks({ l, version }: { l: LineInput; version: number }) {
   const spots = useClockQuery({ what: "passingSpots", line: l.num }, [l.num, version], (d) => {
     const out: { num: number; price: number }[] = [];
     for (let i = 0; i + 1 < d.length; i += 2) out.push({ num: d[i], price: d[i + 1] });
@@ -511,10 +511,9 @@ function PassingTracks({ l, version, vehicle }: { l: LineInput; version: number;
   const btn = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
   const byNum = stationsNow();
-  const at = (spots ?? []).map((x) => ({ ...x, s: byNum.get(x.num) })).filter((x): x is { num: number; price: number; s: StationInput } => !!x.s);
+  const at = (spots ?? []).map((x) => ({ ...x, s: byNum.get(x.num) })).filter((x): x is { num: number; price: number; s: StationInput } => !!x.s && !Number.isNaN(x.price));
   if (!at.length) return null;
-  const built = at.filter((x) => x.s.built);
-  const price = built.reduce((a, x) => a + x.price, 0);
+  const price = at.reduce((a, x) => a + x.price, 0);
   const n = tr("inspector.stations", { count: at.length });
   const names = at.length > 8 ? tr("lineInspector.andMore", { list: tSeries(at.slice(0, 7).map((x) => x.s.name)), count: at.length - 7 }) : tList(at.map((x) => x.s.name));
   const go = async () => {
@@ -523,17 +522,13 @@ function PassingTracks({ l, version, vehicle }: { l: LineInput; version: number;
     try {
       const a = await edit({ op: "stationUpgrade", nodes: at.map((x) => x.num), bit: UPGRADE.passing, on: true });
       if (!a.ok) { shakeEl(btn.current); return; }
-      // the edit also buys the trains a slower line now needs for its headway
-      const trains = a.charge - price;
-      say(price > 1e-9
-        ? tr("lineInspector.passingBuilt", { stations: tr("inspector.stations", { count: built.length }), price: money(price * 1e6), extra: trains > 0.05, trains: money(trains * 1e6), vehicle })
-        : tr("lineInspector.passingAdded", { stations: n }));
+      say(tr("lineInspector.passingAdded", { stations: n }));
     } finally {
       busy.current = false;
     }
   };
   return (
-    <button ref={btn} class="btn text improve" data-tip={withUpkeep(tr("lineInspector.passingTip", { names }), at.reduce((a, x) => a + x.price, 0))} onClick={() => void go()} onAnimationEnd={() => btn.current?.classList.remove("shake")}>
+    <button ref={btn} class="btn text improve" data-tip={withUpkeep(tr("lineInspector.passingTip", { names }), price)} onClick={() => void go()} onAnimationEnd={() => btn.current?.classList.remove("shake")}>
       {tr("lineInspector.passingButton")}
       {price > 1e-9 && <small class="improve-price">{money(price * 1e6)}</small>}
     </button>
@@ -602,12 +597,12 @@ function ParkingButtons({ l, version }: { l: LineInput; version: number }) {
 }
 
 /** T-2692: the foot of the line view, under one heading. */
-function LineImprovements({ l, version, vehicle }: { l: LineInput; version: number; vehicle: Vehicle }) {
+function LineImprovements({ l, version }: { l: LineInput; version: number }) {
   return (
     <>
       <div class="h">{tr("lineInspector.improvements")}</div>
       <div class="improvements">
-        <PassingTracks l={l} version={version} vehicle={vehicle} />
+        <PassingTracks l={l} version={version} />
         <ParkingButtons l={l} version={version} />
       </div>
     </>
@@ -1213,7 +1208,7 @@ function RailLineInspector({ id }: { id: string }) {
       {!editingStops && stopsBlock}
       {st.status !== "broken" && l.stops.length >= 2 && <RoundTrip num={l.num} st={st} lev={lev} stops={l.stops.length} spots={spots} waitSpots={waitSpots} />}
       {st.status !== "broken" && l.stops.length >= 2 && <LineTopSpeed l={l} st={st} />}
-      {st.status !== "broken" && l.stops.length >= 2 && <LineImprovements l={l} version={w.version} vehicle={vehicleOf(st)} />}
+      {st.status !== "broken" && l.stops.length >= 2 && <LineImprovements l={l} version={w.version} />}
       {st.status !== "broken" && l.stops.length >= 2 && <LineProfile l={l} version={w.version} />}
       {st.status !== "broken" && <LineFare l={l} />}
       {st.status === "running" && <LineMoney num={l.num} vehicle={vehicleOf(st)} />}

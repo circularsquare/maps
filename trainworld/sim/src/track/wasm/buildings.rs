@@ -212,7 +212,7 @@ mod tests {
         let passage = a.passage_cost(st[0], st[3]);
         assert_eq!(a.link_stations(st[0], st[3]), 0, "{}", a.issue_kinds());
         assert_eq!(a.add_building(&rect(-100.0, -25.0, 100.0, 25.0), "Hall".into()), 0, "{}", a.issue_kinds());
-        let terminal = upgrades::price(upgrades::TERMINAL, Lv::of(0), false, 200, crate::track::params::TrackKind::Regular);
+        let terminal = upgrades::price(upgrades::TERMINAL, Lv::of(0), false, crate::track::params::TrackKind::Regular);
         let price = upgrades::WAITING_ROOM_COST + upgrades::PARK_RIDE_COST + terminal + passage + 20.0;
         const SHARE: f64 = upgrades::UPKEEP_SHARE;
         let up = a.upkeep();

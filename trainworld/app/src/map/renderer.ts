@@ -13,7 +13,7 @@
 import { levelColour, rgbf } from "../game/palette";
 import { LEVELS } from "../game/types";
 import { levelOfCode } from "./levelCode";
-import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_TRAM, ST_ROOM, ST_SPAN, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, pointInPoly, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM, ST_ROOM, ST_SPAN, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, pointInPoly, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
 import { readBoardHour, trainStands, type BoardHour, type CrowdedStretch } from "../game/boarding";
 import { UPGRADE } from "../game/upgrades";
@@ -46,7 +46,7 @@ import { codeHidden, hidden as vis, levelShown, lotOff, modesHidden, pickSkip, s
 import { edgesNear } from "./snapIndex";
 import { MARK_STRIDE } from "./markData";
 import { EPOCH_S, STAGE_WAIT_MS, TripArgs, LINE_PX, noBays, BAYS, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type StrokeBand } from "./rendererParts";
-export { EPOCH_S, laneState, passingState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
+export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
 import { texture, buffer, attrib, rewrite, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
 import { drawFrame, bindTrainTextures } from "./rendererDraw";
@@ -245,13 +245,12 @@ export class NetworkRenderer {
     }
     return out;
   }
-  /** Station `i` on screen as a platform or its own dot (stationGeometry.ts); `plain`: as wide as one
-   * without passing tracks. */
+  /** Station `i` on screen as a platform or its own dot (stationGeometry.ts). */
   stationShapeOf(i: number, project: Project, plain = false): StationShape {
     const n = this.net!;
     const flag = Math.round(n.stations[i * 3 + 2]);
     const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
-    return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, this.stationStyle, (flag & 1) !== 0, !plain && (flag & ST_PASSING) !== 0, plain ? 0 : one, { tram: (flag & ST_TRAM) !== 0, mid: (flag & ST_ONE_MID) !== 0, span: (flag & ST_SPAN) !== 0 });
+    return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, this.stationStyle, (flag & 1) !== 0, plain ? 0 : one, { tram: (flag & ST_TRAM) !== 0, mid: (flag & ST_ONE_MID) !== 0, span: (flag & ST_SPAN) !== 0 });
   }
   hotList = new Int32Array(HOT_STATIONS);
   /** The bridge program's hovered instances (T-730): the pairs in `pairs` (station indices, two
@@ -450,12 +449,6 @@ export class NetworkRenderer {
   /** Metres a train on double track is drawn to the right of its line's centre line at the last
    * draw (T-658): 2 m once the two tracks have parted, 0 further out (picking) */
   laneShiftM = 0;
-  /** T-2233: metres from the centre line to a passing station's outer track as drawn at the last draw,
-   * where trains stopping there stand (`passingState`); 0 zoomed out (picking). `passing`: the network
-   * has passing tracks; `hadSamplePass`: its trains move out to them. */
-  passShiftM = 0;
-  passing = false;
-  hadSamplePass = false;
   /** T-1799: CSS px a band's shift of one line width (`Strokes.band`) is drawn at the last draw, 0
    * where lines sharing track are drawn as one stroke (picking); the same in metres for trains */
   bandPx = 0;
@@ -678,15 +671,15 @@ export class NetworkRenderer {
     this.hasStencil = (gl.getParameter(gl.STENCIL_BITS) ?? 0) > 0;
     // (Firefox with fingerprinting resistance says 2048 for both, under many a window's canvas)
     this.cacheMax = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) ?? 0, gl.getParameter(gl.MAX_TEXTURE_SIZE) ?? 0);
-    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_casing_rgb", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edge", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_mode", "u_pass_off","u_dim", "u_by_level", "u_by_speed", "u_by_profit", "u_profit", "u_profit_n", "u_level_colours", "u_track", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_bp_off_rail", "u_bp_off_fade", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_gap", "u_band_m", "u_mute", "u_level_hide", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
-    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass_half", "u_pass_in", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_one", "u_one_mid", "u_no_bp"]);
+    this.strokeU = uniforms(gl, this.strokeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_width", "u_casing", "u_casing_rgb", "u_cap", "u_kind", "u_sel_line", "u_sel_n", "u_sel_set", "u_sel_edge", "u_hot", "u_only_sel", "u_bp_part", "u_lanes", "u_lane_mode", "u_dim", "u_by_level", "u_by_speed", "u_by_profit", "u_profit", "u_profit_n", "u_level_colours", "u_track", "u_bad", "u_sel", "u_bp", "u_bp_mid", "u_bp_rail", "u_bp_off_mid", "u_bp_off_rail", "u_bp_off_fade", "u_line_colours", "u_full_pass", "u_full_px", "u_full_out", "u_full_dash", "u_full_rgb", "u_full_inside", "u_ghost", "u_ghost_layer", "u_ghost_rgb", "u_ghost_min", "u_hsr", "u_wire", "u_band", "u_band_traffic", "u_band_gap", "u_band_m", "u_mute", "u_level_hide", "u_mode_hide", "u_ahead_lines", "u_ahead_edges", "u_ahead_n", "u_ahead"]);
+    this.stationU = uniforms(gl, this.stationProg, [...PROJECT_UNIFORMS, "u_viewport", "u_radius", "u_ring", "u_ink", "u_line", "u_boxes", "u_fixed", "u_pass", "u_layer", "u_pixel", "u_bad", "u_crowd_rgb", "u_tint", "u_mask", "u_stline", "u_lanes", "u_hot_st", "u_hot_n", "u_room", "u_bld", "u_one", "u_one_mid", "u_no_bp"]);
     this.bridgeProg = compile(gl, BRIDGE_VS, STATION_FS);
     this.bridgeU = uniforms(gl, this.bridgeProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_bridge", "u_pass", "u_layer", "u_ink", "u_bad", "u_crowd_rgb", "u_mask", "u_hot_st", "u_hot_n", "u_no_bp"]);
     // T-3192: the stations' u_stline, which a bridge never reads, on the stations' unit rather than one an integer texture may hold
     gl.useProgram(this.bridgeProg);
     gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), 11);
     this.platProg = compile(gl, PLATFORM_VS, PLATFORM_FS);
-    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_pass_half", "u_pass_in", "u_one", "u_one_mid", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_rgb", "u_alpha"]);
+    this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_one", "u_one_mid", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_rgb", "u_alpha"]);
     this.wedgeFillProg = compile(gl, WEDGE_FILL_VS, WEDGE_FILL_FS);
     this.wedgeFillU = uniforms(gl, this.wedgeFillProg, [...PROJECT_UNIFORMS, "u_rgb", "u_alpha"]);
     this.wedgeRimProg = compile(gl, WEDGE_RIM_VS, WEDGE_RIM_FS);
@@ -694,7 +687,7 @@ export class NetworkRenderer {
     this.selProg = compile(gl, SEL_VS, SEL_FS);
     this.selU = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_shapes", "u_count", "u_dpr", "u_height", "u_ink", "u_outline", "u_glow"]);
     this.selTex = texture(this, this.selData, "rgba32f", SEL_MAX * SEL_STRIDE, []);
-    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_passing", "u_keep", "u_tracks", "u_track_tex", "u_level_hide", "u_slevel"]);
+    this.trainU = uniforms(gl, this.trainProg, [...PROJECT_UNIFORMS, "u_viewport", "u_time", "u_px_per_unit", "u_min_px", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base", "u_line_colours", "u_fill", "u_bad", "u_detail", "u_dpr", "u_cars", "u_loads", "u_stretch", "u_sel_line", "u_sel_n", "u_sel_set", "u_dim", "u_sel_trip", "u_pass", "u_ink", "u_band", "u_psi0", "u_lane_tex", "u_lane", "u_hollow", "u_bands", "u_bands_m", "u_keep", "u_tracks", "u_track_tex", "u_level_hide", "u_slevel"]);
     this.timer = new GpuTimer(gl);
     this.tripBuf = gl.createBuffer();
     this.endBuf = gl.createBuffer();
@@ -980,9 +973,6 @@ export class NetworkRenderer {
     if (!(this.phaseSlots === phasesWere && same.has("meta") && this.tex.meta)) this.putTexture("meta", slottedMeta(n.meta.length ? n.meta : new Float32Array(4), this.phaseSlots!), "rgba32f", TEX_W);
     // the Traffic view's bands were the last network's
     this.trafficBands = null;
-    this.hadSamplePass = !!n.samplePass;
-    this.passing = false;
-    for (let i = 0; i < n.stationCount && !this.passing; i++) this.passing = (n.stations[i * 3 + 2] & ST_PASSING) !== 0;
     this.putLane(n, names?.lane);
     // T-4034: where trains run on pieces drawn track by track, in the same slots as the lane table
     this.putTrain("track", n);
@@ -1315,8 +1305,8 @@ export class NetworkRenderer {
       case "phases": return ["rgba32f", P, { srcs: [n.phases], per: [4] }];
       case "stretch": return ["r32f", S, { srcs: [this.stretchOf(n)], per: [1] }];
       case "lane": {
-        const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = this.trafficBands?.sample ?? n.sampleBand, pass = n.samplePass;
-        return ["rgba32f", S, { srcs: [lane, band, pass], per: [1, 2, 1], pack: (out, f, c) => packLane(out, f, c, lane, band, pass) }];
+        const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = this.trafficBands?.sample ?? n.sampleBand;
+        return ["rgba32f", S, { srcs: [lane, band], per: [1, 2], pack: (out, f, c) => packLane(out, f, c, lane, band) }];
       }
       case "fill": return ["rg32f", S, { srcs: [], per: [2], rowMap: this.fillSrc ?? EMPTY_FILL_ROWS, fillVal: -1 }];
       case "slevel": return ["r32f", S, { srcs: [this.sampleLv ?? undefined], per: [1] }];
@@ -1916,13 +1906,13 @@ export class NetworkRenderer {
 }
 
 /** the lane texture's four numbers of `count` samples from `first` into `v` from 0 (`putLane`) */
-function packLane(v: Float32Array, first: number, count: number, lane?: Float32Array, band?: Float32Array, pass?: Float32Array) {
+function packLane(v: Float32Array, first: number, count: number, lane?: Float32Array, band?: Float32Array) {
   for (let i = 0; i < count; i++) {
     const k = first + i;
     v[i * 4] = lane ? lane[k] ?? 1 : 1;
     v[i * 4 + 1] = band?.[k * 2] ?? 0;
     v[i * 4 + 2] = band?.[k * 2 + 1] ?? 0;
-    v[i * 4 + 3] = pass?.[k] ?? 1e9;
+    v[i * 4 + 3] = 0;
   }
 }
 
@@ -1949,7 +1939,7 @@ function trainNames(was: NetworkBuffers, n: NetworkBuffers, touched: EditTouched
     ...(cut ? {} : { bendAt: { keys: bendAt, from: [was.sampleBend] }, bends: { keys: paths, from: [was.bends] } }),
     phases: { keys: namedKeys(touched.phases, false), from: [was.phases] },
     stretch: { keys: namedKeys(patch.stretches, true), from: [was.sampleStretch] },
-    lane: { keys: lane, from: [was.sampleLane?.length ? was.sampleLane : undefined, was.sampleBand, was.samplePass] },
+    lane: { keys: lane, from: [was.sampleLane?.length ? was.sampleLane : undefined, was.sampleBand] },
   };
 }
 

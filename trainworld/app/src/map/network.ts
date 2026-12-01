@@ -33,7 +33,7 @@ import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, bandKnots, bandWork, KNOT, lineB
 export { bandWork };
 import { BOX_TOUCH_M, DEMAND_MERGE_M, offsetsReach, polylineGap } from "../game/complexes";
 import { acrossAt, endClear, patchSplits, singleSplitEnds, splitsWhole, splitValue, TURNBACK_M, type SplitEnd, type SplitState } from "./terminalBays";
-import { bridgeEnds, PASS_LEAD_M, passBow, PLATFORM_POINTS, platformPoints, platformShape, platformSpan, reversed, spanBox, waysThrough, ST_BUFFER, ST_BUILDING, ST_PARK, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_SINGLE, ST_SPAN, ST_ROOM, ST_TERMINAL, ST_TRAM, type PlatformShape, type PlatformSpan } from "./stationGeometry";
+import { bridgeEnds, PLATFORM_POINTS, platformPoints, platformShape, platformSpan, reversed, spanBox, waysThrough, ST_BUFFER, ST_BUILDING, ST_PARK, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SINGLE, ST_SPAN, ST_ROOM, ST_TERMINAL, ST_TRAM, type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { planStrokes, strokesOfPieces, type StrokeKind, type StrokeMode, type StrokePiece } from "./strokePost";
 import { oneWayTrackChevrons, oneWayTrackRuns, trainChevrons, type OneWayEdge } from "./oneWayMarks";
 import { stationOutside } from "./stationSide";
@@ -67,10 +67,6 @@ export const F_HSR = 256;
 /** A line segment where its band's shift eases (T-1799, between two knots that differ): strokeLod
  * never merges it with segments either side, whose Traffic view shift may differ. */
 export const F_EASE = 512;
-/** A passing station's outer track (T-2233, `passingTracks`), in `turnbacks`: its lane value is how far
- * out it is, 0 on the running track to 255 on the outer track; F_PASS_LEFT on the left of its way. */
-export const F_PASSING = 1024;
-export const F_PASS_LEFT = 2048;
 /** Tram track (T-2926), both kinds alike, and lines over it: thinner than rail, with two wires along it (T-2927). */
 export const F_TRAM = 4096;
 /** Single track splitting through a station (T-3212), and lines over it: its lanes widen the stroke
@@ -229,23 +225,12 @@ export interface NetworkBuffers {
   sampleTrack?: Float32Array;
   /** the edges that run side by side as one ribbon (T-1799 stage 3): `CORRIDOR_STRIDE` numbers each (`LineBands.corridor`) */
   corridor?: Float32Array;
-  /** the crossovers where lines turn back, drawn close in only (T-658d, `turnbackStrokes`), and
-   * passing stations' outer tracks (T-2233, `F_PASSING`) */
+  /** the crossovers where lines turn back, drawn close in only (T-658d, `turnbackStrokes`) */
   turnbacks?: Strokes;
   /** T-2991: one-way loops' chevrons, `CHEVRON_STRIDE` numbers each (map/oneWayMarks.ts) */
   oneWay?: Float32Array;
   /** T-3094: chevrons along one-way single track, the same layout */
   oneWayTrack?: Float32Array;
-  /** T-2233: per train sample, m past the nearest end of a platform with passing tracks where its line
-   * stops on the outer track (below 0 along the platform), where its trains move out to it (`passBow`
-   * over PASS_LEAD_M; past the end scaled by PASS_LEAD_M over that side's lead, T-2248); absent or
-   * large: none near */
-  samplePass?: Float32Array;
-  /** T-2233, for the train guard: every passing station on each line's path, PASS_STRIDE numbers
-   * each, by line then along run 0: line, offset along run 0 (m), half the platform (m), node, where
-   * its trains are there (PASS_THROUGH, PASS_OUTER, PASS_INNER), and the outer track's lead before
-   * and after the platform along run 0 (m, `passLead`) */
-  passing?: Float32Array;
   /** per edge id: local polyline (x, y, z triples), for snapping and picking */
   edgePts: Map<number, Float32Array>;
   /** T-5146: per edge id whose rendered track polylines differ from plain `edgePts` (shifted, split, tapered, or drawn
@@ -317,11 +302,6 @@ export interface NetPatch {
    * `base`; `changed` is the station indices whose platform was worked out again (absent when every station was rebuilt). */
   stations?: { runs: Int32Array | null; changed: number[] };
 }
-
-/** a run with no passing places (`linePassing`) */
-const NO_PASS: number[] = [];
-/** a run's passing places that read no way out (`PassRec`), never added to */
-const NO_READS: Set<number> = new Set();
 
 /** T-4280: whether two runs' samples give other per-sample stretches (1: `sampleStretch`) or lanes or bands (2:
  * `sampleLane`, `sampleBand`) */
@@ -1799,181 +1779,11 @@ function speedPhases(id: number, r: ClockState["render"]): Float32Array {
 }
 
 
-/**
- * Passing tracks' outer pair (T-2233): at each station in `at`, each of its ways from the node, a
- * track either side along the platform that bows back onto the running track over PASS_LEAD_M past
- * its end. The renderer sets how far out the outer track is (`passingState`); lane values say how
- * far along the bow (`passBow`) a point is.
- */
-function passingTracks(b: StrokeBuilder, at: readonly ClockState["nodes"][number][], ways: (node: number) => [number, Float32Array][], leadOf: (node: number, edge: number) => number) {
-  const LEAD_CUTS = 8;
-  for (const n of at) {
-    const ws = ways(n.id);
-    if (ws.length < 2) continue;
-    const perM = 1 / Math.cos(n.lat * Math.PI / 180);
-    const flags = F_PASSING | (n.stationBuilt ? 0 : F_FADED);
-    const d0 = n.platform / 2 * perM;
-    for (const [edge, p] of ws) {
-      const d1 = d0 + leadOf(n.id, edge) * perM;
-      const cuts = Array.from({ length: LEAD_CUTS + 1 }, (_, j) => d0 + (d1 - d0) * j / LEAD_CUTS);
-      const pts: number[] = [p[0], p[1], p[2]], lane: number[] = [255];
-      let d = 0;
-      for (let k = 0; k + 1 < p.length / 3 && d < d1; k++) {
-        const len = Math.hypot(p[k * 3 + 3] - p[k * 3], p[k * 3 + 4] - p[k * 3 + 1]);
-        const end = Math.min(d + len, d1);
-        for (const c of cuts) if (len > 0 && c > d && c < end) {
-          const t = (c - d) / len;
-          for (let j = 0; j < 3; j++) pts.push(p[k * 3 + j] + (p[k * 3 + 3 + j] - p[k * 3 + j]) * t);
-          lane.push(Math.round(255 * passBow((c - d0) / (d1 - d0))));
-        }
-        const t = len > 0 ? (end - d) / len : 1;
-        for (let j = 0; j < 3; j++) pts.push(p[k * 3 + j] + (p[k * 3 + 3 + j] - p[k * 3 + j]) * t);
-        lane.push(Math.round(255 * passBow((end - d0) / (d1 - d0))));
-        d += len;
-      }
-      if (pts.length < 6) continue;
-      for (const left of [false, true]) b.add(pts, TRACK, edge, flags | (left ? F_PASS_LEFT : 0), false, 0, undefined, lane);
-    }
-  }
-}
 
-/** Where each line's trains are at passing stations (T-2233), from the stations in `at`: per line, for
- * every one on its path, `PASS_STRIDE` numbers (`NetworkBuffers.passing`); and per station where its
- * trains stand on the outer track: offset, half the platform, the leads before and after (`mine`,
- * for `NetworkBuffers.samplePass`). `inner`: the stations where the line stops on the running track
- * (`innerStops`). `wayOf`: a passing station's way out along an edge and the lead it has room for (`passWay`); the edges
- * those ways take go on `reads` (T-4153 stage 10: what a line's kept passing places read besides its own path). */
-export const PASS_STRIDE = 7;
-export const PASS_THROUGH = 0, PASS_OUTER = 1, PASS_INNER = 2;
-function linePassing(l: ClockState["lines"][number], at: ReadonlyMap<number, ClockState["nodes"][number]>, edgeEnds: ReadonlyMap<number, { a: number; b: number }>, lens: readonly number[], inner: ReadonlySet<number> | undefined, wayOf: (node: number, edge: number) => { edges: readonly number[]; lead: number }, out: number[], reads: number[]): number[] {
-  const stops = new Set(l.stops.slice(1, -1));
-  const mine: number[] = [];
-  let d = 0;
-  // (a run's ends are where its trains turn, on the running track)
-  l.path.forEach((p, k) => {
-    const e = edgeEnds.get(p >> 1);
-    d += lens[k] ?? 0;
-    if (!e || k + 1 >= l.path.length) return;
-    const node = (p & 1) ? e.a : e.b, n = at.get(node);
-    if (!n || !n.stationBuilt) return;
-    const where = !stops.has(node) ? PASS_THROUGH : inner?.has(node) ? PASS_INNER : PASS_OUTER;
-    const wb = wayOf(node, p >> 1), wa = wayOf(node, l.path[k + 1] >> 1), before = wb.lead, after = wa.lead;
-    for (const x of wb.edges) reads.push(x);
-    for (const x of wa.edges) reads.push(x);
-    out.push(l.id, d, n.platform / 2, node, where, before, after);
-    if (where === PASS_OUTER) mine.push(d, n.platform / 2, before, after);
-  });
-  return mine;
-}
 
-/** T-2248: how far past a passing station's platform end (`half`, m) its outer track joins the running
- * track along an edge of `lenM`: PASS_LEAD_M, or what the edge has room for past the platform, shared
- * with the far end's outer track where that is a passing station too (`otherHalf`, else below 0). */
-export const PASS_LEAD_MIN_M = 10;
-export function passLead(lenM: number, half: number, otherHalf: number): number {
-  const room = otherHalf >= 0 ? (lenM - half - otherHalf) / 2 : lenM - half;
-  return Math.max(PASS_LEAD_MIN_M, Math.min(PASS_LEAD_M, room));
-}
 
-/** T-4153 stage 10: what `innerStops` read of a rail line (its row, the nodes along its path, its stops and the middle ones
- * among them), kept with the result while the row and the edges along its path are */
-interface InnerLine { row: LineRow; nodes: number[]; stops: Set<number>; mids: Set<number> }
-/** T-4153 stage 10: `innerStops`' kept work, of the last finished build: per rail line what it read, the passing stations
- * it was worked out at, and per line the stations where it stops on the running track (`InnerStops.out`) */
-interface InnerState { side: EdgeSide; lines: Map<number, InnerLine>; at: ReadonlyMap<number, unknown>; out: Map<number, Set<number>> }
-/** `innerStops`' answer: `out` per line; `changed` the lines whose set differs from the kept state's (null: worked out whole) */
-interface InnerStops { state: InnerState; out: Map<number, Set<number>>; changed: Set<number> | null }
-const innerLine = (l: LineRow, edgeEnds: ReadonlyMap<number, { a: number; b: number }>): InnerLine => {
-  const nodes: number[] = [];
-  for (let k = 0; k < l.path.length; k++) {
-    const p = l.path[k], e = edgeEnds.get(p >> 1);
-    if (!e) break;
-    if (k === 0) nodes.push((p & 1) ? e.b : e.a);
-    nodes.push((p & 1) ? e.a : e.b);
-  }
-  return { row: l, nodes, stops: new Set(l.stops), mids: new Set(l.stops.slice(1, -1)) };
-};
-const sameSet = (a: ReadonlySet<number>, b: ReadonlySet<number>) => {
-  if (a.size !== b.size) return false;
-  for (const v of a) if (!b.has(v)) return false;
-  return true;
-};
-/** of the lines `ls` stopping at passing station `st`, those that stop on its running track (`innerStops`) */
-function innerAtStation(st: number, ls: readonly number[], L: ReadonlyMap<number, InnerLine>): Set<number> {
-  const out = new Set<number>();
-  for (const a of ls) for (const b of ls) {
-    if (a === b) continue;
-    const la = L.get(a)!, lb = L.get(b)!, A = la.nodes, B = lb.nodes, i = A.indexOf(st), j = B.indexOf(st);
-    if (i < 0 || j < 0) continue;
-    const meets = (x: number | undefined, y: number | undefined) => x !== undefined && x === y;
-    const dir = meets(A[i + 1], B[j + 1]) || meets(A[i - 1], B[j - 1]) ? 1 : meets(A[i + 1], B[j - 1]) || meets(A[i - 1], B[j + 1]) ? -1 : 0;
-    if (!dir) continue;
-    const sa = la.stops, sb = lb.stops;
-    let na = 0, nb = 0;
-    for (const step of [1, -1]) for (let d = step === 1 ? 0 : -1; meets(A[i + d], B[j + d * dir]); d += step) {
-      if (sa.has(A[i + d])) na++;
-      if (sb.has(A[i + d])) nb++;
-    }
-    if (na < nb) out.add(a);
-  }
-  return out;
-}
-/** T-2248: per line, the passing stations in `at` where its trains stop on the running track: beside a
- * slower line's train standing on the outer track (passing-tracks design, notes/T-2228.md 5). Of two
- * lines stopping at a station and sharing the track through it, the slower is the one that stops at
- * more of the stations on the stretch they run together; equal, both stand on the outer track.
- * T-4153 stage 10: from `kept` (the last finished build's, made at `side`), only the stations where a line whose row,
- * nodes or stops changed stops, now or then, and those that became or stopped being passing stations, are worked out
- * again; `same`: a line whose path's edges are as at `kept`'s build (its nodes then are as kept with its row). */
-function innerStops(lines: ClockState["lines"], at: ReadonlyMap<number, unknown>, edgeEnds: ReadonlyMap<number, { a: number; b: number }>, side: EdgeSide, kept: InnerState | null, same: (id: number) => boolean): InnerStops {
-  const L = new Map<number, InnerLine>();
-  /** lines whose row, nodes or stops differ from the kept state's, or that came or went */
-  const moved = new Set<number>();
-  for (const l of lines) {
-    if (!l.ok || l.bus || !l.path.length) continue;
-    const k = kept?.lines.get(l.id);
-    if (k && k.row === l && same(l.id)) { L.set(l.id, k); continue; }
-    const e = innerLine(l, edgeEnds);
-    L.set(l.id, e);
-    if (!k || !sameArray(k.nodes, e.nodes) || !sameSet(k.stops, e.stops) || !sameSet(k.mids, e.mids)) moved.add(l.id);
-  }
-  if (!kept) {
-    const by = new Map<number, number[]>(), out = new Map<number, Set<number>>();
-    for (const [id, e] of L) for (const n of e.mids) if (at.has(n)) { const v = by.get(n); if (v) v.push(id); else by.set(n, [id]); }
-    for (const [st, ls] of by) for (const a of innerAtStation(st, ls, L)) { const v = out.get(a); if (v) v.add(st); else out.set(a, new Set([st])); }
-    return { state: { side, lines: L, at, out }, out, changed: null };
-  }
-  for (const id of kept.lines.keys()) if (!L.has(id)) moved.add(id);
-  const redo = new Set<number>();
-  for (const id of moved) {
-    if (fault !== "inner") for (const n of kept.lines.get(id)?.mids ?? []) redo.add(n);
-    for (const n of L.get(id)?.mids ?? []) redo.add(n);
-  }
-  for (const n of at.keys()) if (!kept.at.has(n)) redo.add(n);
-  for (const n of kept.at.keys()) if (!at.has(n)) redo.add(n);
-  // (each line's set copied once it changes; the kept sets are the last build's, read only)
-  const out = new Map(kept.out), own = new Set<number>(), changed = new Set<number>();
-  const put = (a: number, st: number, on: boolean) => {
-    let v = out.get(a);
-    if (!own.has(a)) { v = new Set(v); own.add(a); }
-    else v ??= new Set();
-    if (on) v.add(st); else v.delete(st);
-    if (v.size) out.set(a, v); else out.delete(a);
-    changed.add(a);
-  };
-  for (const id of moved) if (!L.has(id) && out.has(id)) { out.delete(id); changed.add(id); }
-  for (const st of redo) {
-    const now = at.has(st), was = kept.at.has(st);
-    if (!now && !was) continue;
-    const ls: number[] = [];
-    if (now) for (const [id, e] of L) if (e.mids.has(st)) ls.push(id);
-    const inner = ls.length > 1 ? innerAtStation(st, ls, L) : new Set<number>();
-    const look = new Set(ls);
-    if (was) for (const [id, e] of kept.lines) if (L.has(id) && e.mids.has(st)) look.add(id);
-    for (const a of look) if (inner.has(a) !== (out.get(a)?.has(st) ?? false)) put(a, st, inner.has(a));
-  }
-  return { state: { side, lines: L, at, out }, out, changed };
-}
+
+
 
 /** T-4153: `bandPoints`' working arrays, grown as needed; what it returns lies in them until its next call */
 const bpScratch = { at: new Float64Array(64), pts: new Float32Array(192), lane: new Uint8Array(64), band: new Float32Array(192), ease: new Uint8Array(64), cuts: [] as number[], ms: [] as number[] };
@@ -2513,34 +2323,10 @@ function sameLayout(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
   for (let k = 0; k + 1 < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1]) return false;
   return true;
 }
-/** whether set `a` and `b` share a member, by the smaller */
-function meets(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
-  const [s, t] = a.size <= b.size ? [a, b] : [b, a];
-  for (const v of s) if (t.has(v)) return true;
-  return false;
-}
-/** T-4153 stage 10: a sampled run's passing places (`linePassing`: `out` its numbers in `NetworkBuffers.passing`, `mine` its
- * stops on outer track) and what they were worked out from besides its path's own edges: its row and path, its inner stops,
- * the edges its stations' ways out take and those edges' ends */
-interface PassRec { row: LineRow; path: readonly number[]; inner: ReadonlySet<number> | undefined; out: number[]; mine: number[]; edges: Set<number>; nodes: Set<number> }
 /** T-4153 stage 10: the train samples' tables of the last finished build (`NetworkBuffers.sampleStroke` and the rest, posted
  * by reference: workers/clockPost.ts `BY_REFERENCE`), a copy of the line table they are laid out by, and per slot what its
- * range was written from (its samples, its line's first stroke and stretches, its passing values) */
-interface SampleTables { table: Float32Array; stroke: Int32Array; lane: Float32Array; band: Float32Array; stretch: Float32Array; pass: Float32Array; base: Int32Array; slots: Map<number, { first: number; count: number; base: number; sm: LineSamples; stretchOf: ArrayLike<number>; pv: Float32Array | null; stale?: boolean }> }
-
-/** T-2233: per sample of a run `step` m apart, how far it is past the nearest passing place's platform (`linePassing`) */
-function passValues(mine: readonly number[], count: number, step: number): Float32Array {
-  const out = new Float32Array(count);
-  for (let k = 0; k < count; k++) {
-    let v = 1e9;
-    for (let j = 0; j < mine.length; j += 4) {
-      const x = k * step - mine[j], past = Math.abs(x) - mine[j + 1];
-      v = Math.min(v, past > 0 ? past * PASS_LEAD_M / mine[x < 0 ? j + 2 : j + 3] : past);
-    }
-    out[k] = v;
-  }
-  return out;
-}
+ * range was written from (its samples, its line's first stroke and stretches) */
+interface SampleTables { table: Float32Array; stroke: Int32Array; lane: Float32Array; band: Float32Array; stretch: Float32Array; base: Int32Array; slots: Map<number, { first: number; count: number; base: number; sm: LineSamples; stretchOf: ArrayLike<number>; stale?: boolean }> }
 
 /**
  * What the last build made, per edge, line and station, so an edit rebuilds only the pieces whose
@@ -2583,17 +2369,6 @@ export interface NetCache {
   /** T-4153: the stations' arrays as the last finished build's loop left them (before the buildings and facilities mark
    * them), its stations, each id's index in them, and the running side they are of */
   stArr: { st: readonly ClockState["nodes"][number][]; index: Map<number, number>; rh: boolean | undefined; stations: Float32Array; axis: Float32Array; shape: Float32Array; line: Float32Array } | null;
-  /** the passing tracks' strokes (`passingTracks`) and what they were made from */
-  passTracks: Map<number, { key: unknown[]; calls: StrokeAdd[] }>;
-  /** T-4280: per sampled run (by its row key, as `samples`), where along it its trains pass at passing stations (`linePassing`), when anywhere */
-  passOf: Map<number, number[]>;
-  /** T-4153: per sampled run (by its row key), its samples' passing values (`passValues`) and what they are of */
-  passVals: Map<number, { count: number; step: number; mine: number[]; v: Float32Array }>;
-  /** T-4153 stage 10: `innerStops`' kept work, the passing stations as found (`passingAt`), and per sampled run (by its row
-   * key) its passing places (`linePassing`) with what they read */
-  inner: InnerState | null;
-  passAt: ReadonlyMap<number, ClockState["nodes"][number]> | null;
-  passRecs: Map<number, PassRec>;
   /** T-4153 stage 10: the train samples' tables as the last finished build left them */
   tables: SampleTables | null;
   /** T-4153: per edge the lines whose rows (`edgeRows`, those of the last build) use it, plan, run or way back */
@@ -2612,7 +2387,7 @@ export interface NetCache {
   last: { serial: number; track: EdgeEntry[]; lines: LineEntry[]; trackCount: number; lineCount: number; pts: Map<number, Float32Array> } | null;
 }
 
-export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, turnbacks: new Map(), nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, passTracks: new Map(), passOf: new Map(), passVals: new Map(), inner: null, passAt: null, passRecs: new Map(), tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
+export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, turnbacks: new Map(), nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
 
 /**
  * T-1170: the cache's pieces moved to a new draw anchor, so the next build reuses them rather than
@@ -3016,8 +2791,7 @@ let stationTrust = false;
 export function stationSelfTest(on: boolean) { stationTrust = on; }
 /** `?patch=check` (T-4153 stage 10): the network's kept work that nothing drawn shows yet (`innerStops`' and the passing
  * places along the lines) also worked out whole and compared */
-let netCheck = false;
-export function setNetCheck(on: boolean) { netCheck = on; }
+export function setNetCheck(_on: boolean) {}
 /** T-4153: per part of the last build, ms (for measuring the parts an edit's build still pays for) */
 export const netLaps: Record<string, number> = {};
 /** T-4153: per build, the pieces of track, lines, line samples, stations and line speeds worked out again (counts) */
@@ -3055,7 +2829,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const hsrEdge = { has: (id: number) => !!edgeEnds.get(id)?.hsr };
   const tramEdge = { has: (id: number) => !!edgeEnds.get(id)?.kind };
   const endCount = { get: (node: number) => nodeEnds.get(node)?.ids.length };
-  const edgesAt = { get: (node: number) => nodeEnds.get(node)?.ids };
   // (T-4153: the nodes whose rows changed, came or went since the last finished build; null with none)
   const nodesNow = nodeChanges(cache.nodes?.rows, cache.nodes?.idx, s.nodes, cache.nodeSlots), nodeDiff = nodesNow.changed;
   const nodesSame = !!nodeDiff && !nodeDiff.size;
@@ -3314,11 +3087,9 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   let lineCount = 0;
   const linesSeen: NetCache["lines"] = new Map();
   const samplesSeen: NetCache["samples"] = new Map();
-  /** T-4280: `NetPatch.stretches` and `lanes`, and each run's passing places (`NetCache.passOf`) */
+  /** T-4280: `NetPatch.stretches` and `lanes` */
   const stretchesNew = new Set<number>(), lanesNew = new Set<number>();
-  const passOf: NetCache["passOf"] = new Map();
   const lineIds: string[] = [];
-  const passValsSeen: NetCache["passVals"] = new Map();
   // T-4153: the lines (by the last finished build's rows) on an edge whose row or piece of track changed: only those and
   // lines whose rows changed look along their paths for what changed
   const touched = new Set<number>();
@@ -3335,64 +3106,14 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const countsWas = cache.counts?.counts;
   const counted = countsOf(cache.counts, allLines);
   const onEdge = counted.counts;
-  // stations whose passing tracks work: on double track (T-2233, sim `overtake::passing_at`)
-  const passingAt = new Map<number, ClockState["nodes"][number]>();
-  for (const n of s.nodes) if (n.platform > 0 && hasUpgrade(n.upgrades, UPGRADE.passing) && (nodeEnds.get(n.id)?.double ?? 0) > 0) passingAt.set(n.id, n);
-  // (T-4153 stage 10: worked out again from the last finished build's where a line or station changed)
-  const innerAt = passingAt.size ? innerStops(allLines, passingAt, edgeEnds, side, diff && cache.inner?.side === prevSide ? cache.inner : null, (id) => !touched.has(id)) : null;
-  if (netCheck && innerAt?.changed) {
-    const w = innerStops(allLines, passingAt, edgeEnds, side, null, () => false).out, bad: number[] = [];
-    for (const id of new Set([...w.keys(), ...innerAt.out.keys()])) if (!sameSet(w.get(id) ?? new Set(), innerAt.out.get(id) ?? new Set())) bad.push(id);
-    if (bad.length) console.error(`T-4153 check: the inner stops kept for lines ${bad.slice(0, 8).join(", ")} differ from a whole pass's`);
-  }
-  // T-4153 stage 10: the passing stations that came, went or whose rows changed since the last finished build, and the
-  // lines on their edges (by its rows): a run's kept passing places (`PassRec`) are its own while its row, its path's edges,
-  // its inner stops and what its stations' ways out read are as then, and none of these is on its path
-  const passWas = diff ? cache.passAt : null;
-  const passMoved = new Set<number>(), passHit = new Set<number>();
-  if (passWas) {
-    for (const [id, n] of passingAt) if (passWas.get(id) !== n) passMoved.add(id);
-    for (const id of passWas.keys()) if (!passingAt.has(id)) passMoved.add(id);
-    if (fault !== "pass-moved") for (const n of passMoved) for (const e of edgesAt.get(n) ?? []) for (const id of cache.edgeLines.get(e) ?? []) passHit.add(id);
-  }
-  /** nodes whose passing station or edges changed (a way out reads both at each node it reaches), and edges whose rows did */
-  const nodeHit = side !== prevSide && side.touched ? new Set([...passMoved, ...side.touched]) : passMoved;
-  const edgeHit = gone.size ? new Set([...rowsNew, ...gone]) : rowsNew;
-  const passRecsSeen: NetCache["passRecs"] = new Map(), passBad: number[] = [];
   lap("lines.setup");
-  // T-2248: a passing station's way out along an edge, carried on through plain nodes (two edges) until
-  // its outer track's lead fits, and the lead it has room for
-  const passWays = new Map<number, { edges: number[]; lead: number }>();
-  const passWay = (node: number, edge: number) => {
-    const key = node * 2 ** 26 + edge;
-    let w = passWays.get(key);
-    if (w) return w;
-    const half = (passingAt.get(node)?.platform ?? 0) / 2, want = half + PASS_LEAD_M, edges = [edge];
-    let e = edgeEnds.get(edge), len = e?.lengthM ?? 0, far = e ? (e.a === node ? e.b : e.a) : -1;
-    while (e && len < want && !passingAt.has(far)) {
-      const from: number = e.id, next = (edgesAt.get(far) ?? []).filter((id) => id !== from);
-      const ne = next.length === 1 ? edgeEnds.get(next[0]) : undefined;
-      if (!ne) break;
-      edges.push(ne.id);
-      len += ne.lengthM;
-      far = ne.a === far ? ne.b : ne.a;
-      e = ne;
-    }
-    const o = far !== node ? passingAt.get(far) : undefined;
-    w = { edges, lead: passLead(len, half, o ? o.platform / 2 : -1) };
-    passWays.set(key, w);
-    return w;
-  };
-  const leadOf = (node: number, edge: number) => (passingAt.has(node) ? passWay(node, edge).lead : PASS_LEAD_M);
-  const passing: number[] = [];
   const nSamples = r.samples.length / 2;
   // T-4153 stage 10: laid out as the last finished build's (each slot's first sample and count as then), the samples' tables
   // are that build's, written in place where a slot's values differ (stage 12), and the slots written then and not now put
   // back to the fill values after the lines
   const tk = cache.tables;
-  const laid = !!tk && tk.stroke.length === nSamples && tk.pass.length === (passingAt.size ? nSamples : 0) && sameLayout(tk.table, r.lineTable);
+  const laid = !!tk && tk.stroke.length === nSamples && sameLayout(tk.table, r.lineTable);
   const tab = <A extends Int32Array | Float32Array>(kept: A | undefined, make: () => A): SampleTab<A> => (laid ? { t: kept!, kept: true, wrote: false } : { t: make(), kept: false, wrote: false });
-  const samplePass = tab(tk?.pass, () => new Float32Array(passingAt.size ? nSamples : 0).fill(1e9));
   const sampleStroke = tab(tk?.stroke, () => new Int32Array(nSamples).fill(-1));
   const sampleLane = tab(tk?.lane, () => new Float32Array(nSamples).fill(1));
   const sampleBand = tab(tk?.band, () => new Float32Array(nSamples * 2));
@@ -3541,7 +3262,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     return null;
   };
   const continuingEdge = (node: number, fromEdge: number): number => {
-    const ids = edgesAt.get(node);
+    const ids = nodeEnds.get(node)?.ids;
     if (!ids || ids.length < 2) return -1;
     const ha = edgeHeadingOut(fromEdge, node);
     if (!ha) return -1;
@@ -3937,7 +3658,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         if (marked) return;
         marked = true;
         if (w) w.stale = true;
-        else tk!.slots.set(slot, { first, count, base, sm: sm!, stretchOf, pv: null, stale: true });
+        else tk!.slots.set(slot, { first, count, base, sm: sm!, stretchOf, stale: true });
       };
       if (!(at && w!.sm === sm)) {
         touch();
@@ -3950,45 +3671,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         touch();
         putEntries(sampleStretch, first, sm!, (f) => stretchOf[f], laid);
       }
-      let mine = NO_PASS, pvs: Float32Array | null = null;
-      if (passingAt.size && !l.bus) {
-        const inner = innerAt?.out.get(l.id), pr = cache.passRecs.get(key);
-        let rec = pr && passWas && untouched && pr.row === l && pr.path === path && pr.inner === inner && !passHit.has(l.id) && (fault === "pass-reads" || (!meets(nodeHit, pr.nodes) && !meets(edgeHit, pr.edges))) ? pr : undefined;
-        // (a return run's own stops go on a scratch list: the outer tracks are drawn from its path's)
-        // (T-3348: the return run stops at its own platforms where they differ)
-        const row = () => (back ? { ...l, path: path as number[], stops: (l.backStops ?? l.stops).slice().reverse() } : l);
-        if (!rec) {
-          netWork.passMade++;
-          const out: number[] = [], reads: number[] = [];
-          const m = linePassing(row(), passingAt, edgeEnds, lens, inner, passWay, out, reads), nodes = new Set<number>();
-          for (const e of reads) { const x = edgeEnds.get(e); if (x) nodes.add(x.a).add(x.b); }
-          rec = { row: l, path, inner, out, mine: m, edges: reads.length ? new Set(reads) : NO_READS, nodes: nodes.size ? nodes : NO_READS };
-        } else {
-          netWork.passKept++;
-          if (netCheck) {
-            const out: number[] = [], m = linePassing(row(), passingAt, edgeEnds, lens, inner, passWay, out, []);
-            if (!sameArray(out, rec.out) || !sameArray(m, rec.mine)) passBad.push(l.id);
-          }
-        }
-        passRecsSeen.set(key, rec);
-        if (!back) for (const v of rec.out) passing.push(v);
-        mine = rec.mine;
-        if (mine.length) {
-          // (T-4153: the same passing places along as many samples as far apart give the same values)
-          const kp = cache.passVals.get(key);
-          const pv = kp && kp.count === count && kp.step === step && sameArray(kp.mine, mine) ? kp : { count, step, mine, v: passValues(mine, count, step) };
-          passValsSeen.set(key, pv);
-          pvs = pv.v;
-        }
-      }
-      if (samplePass.t.length && !(at && w!.pv === pvs)) {
-        touch();
-        putRange(samplePass, first, count, pvs, 1e9, laid);
-      }
-      slotsSeen.set(slot, { first, count, base, sm: sm!, stretchOf, pv: pvs });
-      // (T-4280: the same passing places along the same samples give the same values)
-      if (mine.length) passOf.set(key, mine);
-      if (!sameArray(cache.passOf.get(key) ?? NO_PASS, mine)) lanesNew.add(l.id);
+      slotsSeen.set(slot, { first, count, base, sm: sm!, stretchOf });
     };
     const rowTracks = (path: readonly number[], entries: readonly EntryRow[], at: number): number[] | null => {
       if (!entries.length) return null;
@@ -4011,9 +3694,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     putRange(sampleStretch, w.first, w.count, null, -1, true);
     putRange(sampleLane, w.first, w.count, null, 1, true);
     putRange(sampleBand, w.first * 2, w.count * 2, null, 0, true);
-    if (samplePass.t.length) putRange(samplePass, w.first, w.count, null, 1e9, true);
   }
-  if (passBad.length) console.error(`T-4153 check: the passing places kept for lines ${passBad.slice(0, 8).join(", ")} differ from a whole pass's`);
   lap("lines.loop");
   yield;
   lapT = performance.now();
@@ -4225,35 +3906,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const nodeById = new Map<number, ClockState["nodes"][number]>();
   for (const n of s.nodes) if (ends.has(n.id)) nodeById.set(n.id, n);
   const turnbacksSeen: NetCache["turnbacks"] = new Map();
-  const passSeen: NetCache["passTracks"] = new Map();
   const turnStrokes = turnbackStrokes(s, allLines, linesSeen, endCount, (push) => {
-    // a passing station's ways, carried on as far as `passWay` goes
-    const waysOut = (n: number) => (waysAt.get(n) ?? []).map((id): [number, Float32Array] => {
-      const parts: Float32Array[] = [];
-      let at = n;
-      for (const e of passWay(n, id).edges) {
-        const p = way(at, e), ends = edgeEnds.get(e);
-        parts.push(parts.length ? p.subarray(3) : p);
-        if (ends) at = ends.a === at ? ends.b : ends.a;
-      }
-      const out = new Float32Array(parts.reduce((m, p) => m + p.length, 0));
-      parts.reduce((o, p) => (out.set(p, o), o + p.length), 0);
-      return [id, out];
-    });
-    // (T-4153: each station's kept while its row, its ways, their pieces' points and its leads are)
-    for (const n of passingAt.values()) {
-      const ways = waysAt.get(n.id) ?? [], key: unknown[] = [n, ways];
-      for (const id of ways) { const w = passWay(n.id, id); key.push(w.lead); for (const e of w.edges) key.push(edgePts.get(e), edgeEnds.get(e)); }
-      const k = cache.passTracks.get(n.id);
-      let calls = k && sameRefs(k.key, key) ? k.calls : null;
-      if (!calls) {
-        const log = new StrokeLog();
-        passingTracks(log as unknown as StrokeBuilder, [n], waysOut, leadOf);
-        calls = log.calls;
-      }
-      passSeen.set(n.id, { key, calls });
-      push(calls);
-    }
     // T-3955: the sim's single-lead links (`ClockState.leads`), drawn again each build (they are few), the last side's own
     // list where alike, so the turn-backs' strokes are known kept
     const log = new StrokeLog();
@@ -4369,7 +4022,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     stationAxis[i * 2 + 1] = c.ay;
     stationShape.set(c.shape, i * 4);
     stationLine.set(c.line, i * 2 * PLATFORM_POINTS);
-    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !oneSide) || split ? 16 : 0) | (sideOf ? ST_ONE | (sideOf < 0 ? ST_ONE_NEG : 0) : 0) | (single ? ST_SINGLE | ST_ONE_MID : 0) | (c.span ? ST_SPAN : 0) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0) | (passingAt.has(n.id) ? ST_PASSING : 0)], i * 3);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !oneSide) || split ? 16 : 0) | (sideOf ? ST_ONE | (sideOf < 0 ? ST_ONE_NEG : 0) : 0) | (single ? ST_SINGLE | ST_ONE_MID : 0) | (c.span ? ST_SPAN : 0) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
     return c !== prevC;
   };
   let stPatch: NetPatch["stations"];
@@ -4450,7 +4103,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
         continue;
       }
     }
-    if ((flags & ST_PASSING) !== 0 || (flags & 16) !== 0) {
+    if ((flags & 16) !== 0) {
       platOut.push(i, 4, 0, -1, i, 4, 0, 1);
     } else if ((flags & ST_ONE) !== 0) {
       platOut.push(i, 4, (flags & ST_SINGLE) !== 0 ? 1 : 0, (flags & ST_ONE_NEG) !== 0 ? -1 : 1);
@@ -4712,13 +4365,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.oneWay = oneWaySeen;
   cache.repeats = repeatsSeen;
   cache.outside = outsideSeen;
-  cache.passTracks = passSeen;
-  cache.passOf = passOf;
-  cache.passVals = passValsSeen;
-  cache.inner = innerAt?.state ?? null;
-  cache.passAt = passingAt;
-  cache.passRecs = passRecsSeen;
-  cache.tables = { table: r.lineTable.slice(), stroke: sampleStroke.t, lane: sampleLane.t, band: sampleBand.t, stretch: sampleStretch.t, pass: samplePass.t, base: sampleStrokeBase, slots: slotsSeen };
+  cache.tables = { table: r.lineTable.slice(), stroke: sampleStroke.t, lane: sampleLane.t, band: sampleBand.t, stretch: sampleStretch.t, base: sampleStrokeBase, slots: slotsSeen };
   // (over the builds from a kept cache alone, not `?patch=check`'s from scratch)
   if (diff) {
     netWork.passMadeAll += netWork.passMade;
@@ -4808,7 +4455,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     turnbacks,
     ...(oneWay.length ? { oneWay: new Float32Array(oneWay) } : {}),
     ...(oneWayTrack.length ? { oneWayTrack: new Float32Array(oneWayTrack) } : {}),
-    ...(passingAt.size ? { samplePass: samplePass.t, passing: new Float32Array(passing) } : {}),
     edgePts,
     ...(edgeDraw.size ? { edgeDraw } : {}),
     anchor: anchor(),
@@ -5011,7 +4657,7 @@ function trainLengthM(n: NetworkBuffers, line: number): number {
 }
 
 /** Position and direction used by both train and car picking, `shiftM` to the side trains keep to (`keep`). */
-function pointAt(n: NetworkBuffers, line: number, d: number, run = 0, shiftM = 0, bandM = 0, band = n.sampleBand, bandOn = 0, passM = 0) {
+function pointAt(n: NetworkBuffers, line: number, d: number, run = 0, shiftM = 0, bandM = 0, band = n.sampleBand, bandOn = 0, _passM = 0) {
   const [x, y] = lineAtX(n, line, d);
   const [bx, by] = lineAtX(n, line, d - 5), [fx, fy] = lineAtX(n, line, d + 5);
   const dx = fx - bx, dy = fy - by;
@@ -5029,13 +4675,6 @@ function pointAt(n: NetworkBuffers, line: number, d: number, run = 0, shiftM = 0
     const t = sampleTrackAt(n, n.sampleTrack, line, d), k = (run === 0 ? t[0] : t[1]) * (1 - t[2] * bandOn) * kAtY(y, n.anchor ?? anchor()) / len;
     ox += dy * k;
     oy -= dx * k;
-  }
-  const bow = passM && n.samplePass && len > 1e-9 ? passBow(sampleValue(n, n.samplePass, line, d) / PASS_LEAD_M) : 0;
-  if (bow > 0) {
-    // the outer track on the side it keeps to, as the train shader's `shiftAt`
-    const k = passM * kAtY(y, n.anchor ?? anchor()) * (run === 0 ? 1 : -1) * (n.keep ?? 1) / len;
-    ox += (-dy * k - ox) * bow;
-    oy += (dx * k - oy) * bow;
   }
   return { x: x + ox, y: y + oy, dx, dy };
 }

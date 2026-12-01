@@ -2,9 +2,8 @@
 
 import type { SlotLayout } from "./strokeSlots";
 import { BAD_RED, rgbf } from "../game/palette";
-import { PASS_GAP_PX, PASS_TRACK_M, STATION_BOX_ZOOM } from "./stationGeometry";
+import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { kAtY, pxPerUnitAt } from "./geo";
-import { interp } from "./gl";
 import { type ChunkBoxes } from "./strokeLod";
 import { perfOff } from "../perfFlags";
 import { type Strokes } from "./network";
@@ -99,15 +98,6 @@ export function laneState(zoom: number) {
   const t = Math.max(0, Math.min(1, (gap - LANE_PART_PX) / (LANE_APART_PX - LANE_PART_PX)));
   const narrow = 1 - LANE_NARROW * Math.max(0, Math.min(1, (gap - LANE_APART_PX) / (LANE_NARROW_PX - LANE_APART_PX)));
   return { gap, grow, t, narrow, share: LANE_SHARE * narrow, reach: grow > 0 ? 0.5 * (1 + LANE_SHARE * narrow) * gap : 0 };
-}
-/** Passing stations close in (T-2233), CSS px: how far out the outer tracks are (PASS_TRACK_M on the
- * ground, or a train's drawn width and PASS_GAP_PX if wider, so one passing never touches one standing)
- * and the least half width of their box (that, half a train, the rim and a pixel). */
-export function passingState(zoom: number, ringPx: number) {
-  const lanes = laneState(zoom), mPx = lanes.gap / LANE_M;
-  const train = interp(zoom, TRAIN_PX) * (1 - lanes.t) + 3 * mPx * lanes.t;
-  const off = Math.max(PASS_TRACK_M * mPx, train + PASS_GAP_PX);
-  return { off, half: off + train / 2 + ringPx + 1, mPx };
 }
 /** Platform crowds (T-164, T-219): drawn from this zoom, where platforms are (T-204), as each side's
  * half of the box filling from its middle outwards in `CROWD_RGB`, red (BAD_RGB) once that side is

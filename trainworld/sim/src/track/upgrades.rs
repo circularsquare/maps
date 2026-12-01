@@ -3,7 +3,7 @@
 //! constructed one; removing a constructed one refunds nothing. Each pays `UPKEEP_SHARE` of its price a day.
 
 use super::lv::Lv;
-use super::params::{at_level, level_mult, TrackKind, BASE_COST_PER_KM, HSR_COST, WATER_COST};
+use super::params::{at_level, level_mult, TrackKind, BASE_COST_PER_KM, WATER_COST};
 
 /// Turnback sidings past the platform: a line turning here holds its platforms only for the dwell.
 pub const TERMINAL: u8 = 1;
@@ -11,9 +11,9 @@ pub const TERMINAL: u8 = 1;
 pub const PARK_RIDE: u8 = 2;
 /// Waits at the station count at `WAITING_ROOM_WAIT` of their minutes in mode choice.
 pub const WAITING_ROOM: u8 = 4;
-/// Passing tracks (T-2231, notes/T-2228.md 5): a second platform track each way, so a train that
-/// does not stop runs past one that does, and slower lines wait here for faster ones (`overtake`).
-/// Saved as bit 7 of the node flags, which older readers mask off.
+/// Passing tracks (T-2231): the station panel's button for them. T-3972: they are real track now (`track::passing`), so no
+/// station carries the bit: it is read only from saves before, as bit 7 of the node flags, and laid as track on load
+/// (`TrackWorld::lay_old_passing`).
 pub const PASSING: u8 = 8;
 pub const ALL: u8 = TERMINAL | PARK_RIDE | WAITING_ROOM | PASSING;
 /// In a station building (T-2220): set in demand's snapshot on a building's members (the clock
@@ -28,9 +28,6 @@ pub const BRT_STATION: u8 = 32;
 
 /// The terminal's price: this much double track at the station's level.
 pub const TERMINAL_KM: f64 = 1.0;
-/// Passing tracks' price: the platform plus this much double track at the station's level (the
-/// turnouts and run-out either side).
-pub const PASSING_EXTRA_KM: f64 = 0.4;
 pub const PARK_RIDE_COST: f64 = 20.0;
 /// A tram stop's park and ride is a smaller lot (about 300 spaces; Anita 2026-11-25, to stop spamming them), so US$10k a game day of upkeep.
 pub const TRAM_PARK_RIDE_COST: f64 = 5.0;
@@ -83,15 +80,14 @@ pub fn pooled_turn_s(turnaround_s: f64, margin_s: f64, tracks: f64) -> f64 {
     (turnaround_s + margin_s).max(POOLED_TURN_MIN_S) / tracks.max(1.0)
 }
 
-/// One upgrade's price, US$M, at a station of `platform` m on track of `kind`: tram track's km is at
-/// the tram kind's level table (T-3574), high-speed track's passing tracks cost `HSR_COST` times.
-pub fn price(bit: u8, level: Lv, wet: bool, platform: u16, kind: TrackKind) -> f64 {
+/// One upgrade's price, US$M, at a station on track of `kind`: tram track's km is at the tram kind's level table
+/// (T-3574). Passing tracks are priced as the track they lay (T-3972), 0 here.
+pub fn price(bit: u8, level: Lv, wet: bool, kind: TrackKind) -> f64 {
     let tram = kind.spec().family != 0;
     let mult = if tram { level.blend(|l| at_level(&kind.spec().level_mult, l)) } else { level.blend(level_mult) };
     let km = |km: f64| km * BASE_COST_PER_KM * mult * if wet { WATER_COST } else { 1.0 };
     match bit {
         TERMINAL => km(TERMINAL_KM),
-        PASSING => km(platform as f64 / 1000.0 + PASSING_EXTRA_KM) * if kind.is_hsr() { HSR_COST } else { 1.0 },
         PARK_RIDE => if kind.is_tram() { TRAM_PARK_RIDE_COST } else { PARK_RIDE_COST },
         WAITING_ROOM => WAITING_ROOM_COST,
         _ => 0.0,
@@ -99,6 +95,6 @@ pub fn price(bit: u8, level: Lv, wet: bool, platform: u16, kind: TrackKind) -> f
 }
 
 /// All of a station's upgrades, US$M.
-pub fn cost(bits: u8, level: Lv, wet: bool, platform: u16, kind: TrackKind) -> f64 {
-    [TERMINAL, PARK_RIDE, WAITING_ROOM, PASSING].iter().filter(|&&b| bits & b != 0).map(|&b| price(b, level, wet, platform, kind)).sum()
+pub fn cost(bits: u8, level: Lv, wet: bool, kind: TrackKind) -> f64 {
+    [TERMINAL, PARK_RIDE, WAITING_ROOM].iter().filter(|&&b| bits & b != 0).map(|&b| price(b, level, wet, kind)).sum()
 }

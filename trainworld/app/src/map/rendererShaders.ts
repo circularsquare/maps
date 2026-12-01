@@ -12,7 +12,7 @@ import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
 import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
-import { ONE_BULGE_K, ONE_BUMP, ONE_END, PASS_LEAD_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_ROOM, ST_SINGLE, ST_SPAN, ST_TERMINAL, ST_TRAM, SPAN_MIN_EXTRA_PX, TRAM_BOX, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
+import { ONE_BULGE_K, ONE_BUMP, ONE_END, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_ROOM, ST_SINGLE, ST_SPAN, ST_TERMINAL, ST_TRAM, SPAN_MIN_EXTRA_PX, TRAM_BOX, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
 
 /** T-2926: tram track and the lines over it as a share of a rail line's width; a tram stop's dot as a share of a station's */
@@ -119,7 +119,6 @@ uniform int u_bp_part;       // T-695: 0 every stroke, 1 all but blueprint, 2 bl
 uniform vec4 u_lanes;        // T-658: 4 m in px, how far the tracks have parted (0-1), how far the
                              // stroke has grown to their width (0-1), a blueprint track's width apart
 uniform int u_lane_mode;     // 0 one stroke, 1 the band under both tracks, 2 the right track, 3 the left
-uniform float u_pass_off;    // T-2233: px from the centre line to a passing station's outer track, 0 not drawn
 uniform float u_dim;        // line strokes other than the selected line's: share of full strength (T-233)
 uniform vec2 u_mute;        // T-2058 prototype: those strokes' width share (0 as built) and colour mixed to the casing's
 uniform int u_by_level;
@@ -234,10 +233,7 @@ void main() {
   // a turn-back crossover (T-658d) goes from one track to the other: drawn once, as a track
   bool turnback = (flags & 128) != 0;
   if (turnback && (u_lane_mode != 2 || u_casing > 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  // a passing station's outer track (T-2233): one track, its lane how far out along its bow
-  bool passing = (flags & 1024) != 0;
-  if (passing && (u_pass_off <= 0.0 || u_casing > 0.0 || u_lane_mode == 1 || u_lane_mode == 3)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float lfm = turnback || (passing && u_lane_mode == 2 && u_lanes.y > 0.0) ? 1.0 : passing ? 0.0 : max(a_lane.x, a_lane.y), G = u_lanes.x, t = u_lanes.y;
+  float lfm = turnback ? 1.0 : max(a_lane.x, a_lane.y), G = u_lanes.x, t = u_lanes.y;
   // a station's split on single track (T-3212) widens only once double track's two tracks part
   // (Anita: no thickening before the tracks show); further out it is single track's width
   bool split = (flags & 8192) != 0;
@@ -252,7 +248,7 @@ void main() {
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
   bool trafficLine = u_kind == 1 && u_band_traffic == 1;
-  float tk = tram || turnback || passing || trafficLine ? 1.0 : mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z);
+  float tk = tram || turnback || trafficLine ? 1.0 : mix(mix(${SINGLE_WIDTH.toFixed(2)}, ${DOUBLE_WIDTH.toFixed(2)}, lfd), 1.0, u_lanes.z);
   float core = bpShape ? u_bp.x * tw * tk + 2.0 * u_bp.y : u_width.x * tw * tk;
   int id = gl_VertexID;
   float along = float(id & 1);
@@ -285,7 +281,7 @@ void main() {
   float w, lane_off = 0.0;
   // T-5130: built track draws double and multi-track pieces identically (individual tracks at ±0.5 G
   // down to G = 4 px, then merging smoothly); non-bareOpen strokes stay one stroke while t == 0
-  bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !passing && !split && !busway;
+  bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !split && !busway;
   bool byOverlay = u_by_level == 1 || u_by_speed == 1 || u_by_profit == 1;
   if (u_lane_mode != 0 && t <= 0.0 && !bareOpen && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int lm = u_lane_mode != 0 && t <= 0.0 && !bareOpen ? 0 : u_lane_mode;
@@ -349,7 +345,7 @@ void main() {
   // thinner than a pixel (zoomed far out, T-205): a pixel wide and fainter, rather than broken up
   float faint = clamp(w, 0.05, 1.0);
   float floorPx = 1.0;
-  if (u_kind == 0 && !(tram || turnback || passing)) {
+  if (u_kind == 0 && !(tram || turnback)) {
     floorPx = mix(1.0, ${DOUBLE_FLOOR_PX.toFixed(1)}, lfd * (1.0 - u_lanes.z));
     // a blueprint's middle and a ghost's inner layer sit between rails of their own
     if ((bpShape && u_casing <= 0.0 && !ghost) || (ghost && u_ghost_layer == 2)) floorPx = max(1.0, floorPx - 2.0 * u_bp.y);
@@ -380,8 +376,7 @@ void main() {
   // colour, so the stroke is the same whichever side trains keep to (the train shader's u_keep)
   float lv = along < 0.5 ? a_lane.x : a_lane.y;
   if (turnback) lv = 2.0 * lv - 1.0;
-  if (passing) off += nrm * ((flags & 2048) != 0 ? 1.0 : -1.0) * mix(lm == 2 ? lane_off : 0.0, u_pass_off, lv);
-  else if (lm > 1) off -= nrm * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
+  if (lm > 1) off -= nrm * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
   // the slot in line widths from the ribbon's middle, and the middle in metres from the track, each
   // at the zoom in view (T-2132); through a station's box (u_cap) the bands close up as they narrow to fit
   if (bandOn > 0.0) {
@@ -545,7 +540,6 @@ uniform float u_boxes;   // 1: platforms along the track; 0: dots (zoomed out)
 uniform highp int u_no_bp; // 1: blueprint stations are not drawn (Settings' Show blueprints)
 uniform vec2 u_fixed;   // a box's half width (T-204, T-239): px at BOX_WIDTH_ZOOM, and local
                          // units per px there; the width on the ground, and the least on screen (T-553)
-uniform float u_pass_half; // a box with passing tracks is at least this wide either side, px (T-2233)
 uniform highp int u_pass; // stations: 0 every one but the selected, 1 the selected only
 uniform highp int u_layer; // 0 the dark shape, 1 the white inside the rim, 2 riders waiting (T-219)
 uniform highp int u_room; // 1: the waiting rooms joined to the boxes instead (T-1416)
@@ -602,8 +596,7 @@ void main() {
   v_scr = vec4(1.0, 0.0, 0.0, 1.0);
   v_crowd = a_crowd;
   int flags = int(a_st.z + 0.5);
-  // 2: double track with passing tracks (T-2249)
-  v_lane = (flags & 16) != 0 ? ((flags & ${ST_PASSING}) != 0 ? 2.0 : 1.0) : 0.0;
+  v_lane = (flags & 16) != 0 ? 1.0 : 0.0;
   v_alpha = (flags & 8) != 0 ? 0.3 : (flags & 2) != 0 ? 0.6 : 1.0; // 8: a blueprint switched off (T-333)
   vec2 half_vp = u_viewport * 0.5;
   vec2 corner = vec2(float(gl_VertexID & 1) * 2.0 - 1.0, gl_VertexID < 2 ? -1.0 : 1.0);
@@ -640,8 +633,6 @@ void main() {
   // T-3540: a tram stop's box narrower
   bool tramBox = (flags & ${ST_TRAM}) != 0;
   if (tramBox && !spanBox) hw *= ${TRAM_BOX.toFixed(2)};
-  // wide enough for its outer tracks' trains (T-2233)
-  if (boxes && (flags & ${ST_PASSING}) != 0) hw = max(hw, u_pass_half);
   // a dot covers a plain line through it as drawn now
   float cover = 0.3 * u_line + u_ring + u_pixel;
   float hl = max(len, hw);
@@ -800,7 +791,6 @@ uniform highp int u_layer;
 uniform float u_tint;    // 1: dots show their crowds as pies (T-228, T-553)
 uniform float u_mask;    // 1: the white only marks the stencil (the track drawn through it, T-236)
 uniform vec3 u_lanes;    // T-658: 4 m in px, how far double track's two tracks have parted (0-1), their narrowing close in (T-713)
-uniform float u_pass_in; // T-2249: px from the centre line to a passing station's outer track's inner edge, 0 none drawn
 uniform vec2 u_viewport;
 uniform highp sampler2D u_stline;
 ${PROJECT_GLSL}
@@ -890,11 +880,8 @@ void main() {
     vec4 cr = !one ? v_crowd : v_lane < 0.0 ? v_crowd.yyww : v_crowd.xxzz;
     float tl = one ? 0.0 : u_lanes.y * min(v_lane, 1.0);
     float yin = tl * (0.5 + 0.5 * ${LANE_SHARE.toFixed(1)} * u_lanes.z) * u_lanes.x;
-    // at a passing station (T-2249) on the island between the running track and the outer one,
-    // where trains on both stop
-    float yout = v_lane > 1.5 && v_lane < 2.5 && u_pass_in > 0.0 ? max(u_pass_in, yin + 1.0) : 1e9;
-    float ap = inner * clamp(p.y - yin + 0.5, 0.0, 1.0) * clamp(yout - p.y + 0.5, 0.0, 1.0) * clamp(cr.x * reach - abs(p.x) + 0.5, 0.0, 1.0);
-    float am = inner * clamp(0.5 - p.y - yin, 0.0, 1.0) * clamp(yout + p.y + 0.5, 0.0, 1.0) * clamp(cr.y * reach - abs(p.x) + 0.5, 0.0, 1.0);
+    float ap = inner * clamp(p.y - yin + 0.5, 0.0, 1.0) * clamp(cr.x * reach - abs(p.x) + 0.5, 0.0, 1.0);
+    float am = inner * clamp(0.5 - p.y - yin, 0.0, 1.0) * clamp(cr.y * reach - abs(p.x) + 0.5, 0.0, 1.0);
     o = vec4((cr.z > 0.5 ? u_bad : u_crowd_rgb) * ap + (cr.w > 0.5 ? u_bad : u_crowd_rgb) * am, ap + am);
   }
 }`;
@@ -908,8 +895,6 @@ ${PROJECT_GLSL}
 uniform vec2 u_viewport;
 uniform float u_ring;
 uniform vec2 u_fixed;
-uniform float u_pass_half;
-uniform float u_pass_in;
 uniform vec4 u_one;
 uniform vec4 u_one_mid;
 uniform highp int u_pass;
@@ -953,7 +938,6 @@ void main() {
     : max(max(a_shape.w, u_fixed.x * u_fixed.y) * perLoc, u_fixed.x);
   bool tramBox = (flags & ${ST_TRAM}) != 0;
   if (tramBox && !spanBox) hw *= ${TRAM_BOX.toFixed(2)};
-  if ((flags & ${ST_PASSING}) != 0) hw = max(hw, u_pass_half);
   float gap = 0.75 * u_pixel;
   float rimGap = u_ring + 2.0 * u_pixel;
   float singleH = u_track_w.x, dblOut = u_track_w.y;
@@ -978,8 +962,7 @@ void main() {
     float dir = a_plat.w;
     float trackEdge = a_plat.z > 0.5 ? singleH : dblOut;
     float outerEdge = hw - rimGap;
-    if ((flags & ${ST_PASSING}) != 0 && u_pass_in > 0.0) outerEdge = u_pass_in - gap;
-    else if ((flags & ${ST_ONE}) != 0) {
+    if ((flags & ${ST_ONE}) != 0) {
       vec4 cov4 = (flags & ${ST_ONE_MID}) != 0 ? u_one_mid : u_one;
       vec2 cov = tramBox ? cov4.zw : cov4.xy;
       float span = cov.x + cov.y, ends = max(${(2 * ONE_END).toFixed(2)} * hw, span), bump = max(${(2 * ONE_BUMP).toFixed(2)} * hw + span, ends);
@@ -1231,7 +1214,6 @@ uniform highp sampler2D u_lane_tex; // RGBA32F per sample: how far apart its tra
 uniform vec2 u_lane;               // px from the centre line to a track's once parted, how far parted (0-1)
 uniform float u_bands;             // px a band's shift of one line width is drawn, 0 none (T-1799)
 uniform float u_bands_m;           // and of a metre to its ribbon's middle (T-2132)
-uniform vec2 u_passing;            // T-2233: px from the centre line to a passing station's outer track, 1 drawn there
 uniform float u_keep;              // T-3297: 1 where trains keep right of their travel, -1 left
 uniform bool u_tracks;             // T-4034: whether u_track_tex holds anything
 uniform highp sampler2D u_track_tex; // RGBA32F per sample (network.ts sampleTrack): run 0's and run 1's track, m left of run 0, and the band's share
@@ -1266,12 +1248,10 @@ vec4 laneAt(vec4 L, float d) {
   int si = int(L.x + i0);
   return mix(texelFetch(u_lane_tex, tc(si, ${TEX_W}), 0), texelFetch(u_lane_tex, tc(si + (L.y > 1.5 ? 1 : 0), ${TEX_W}), 0), f);
 }
-/** A train's shift across, px: on its own track (T-658), or \`across\` of the way to it (-1 the other
- * track, T-2980), its band (T-1799, T-2132), and onto a passing station's outer track where it stops
- * (T-2233, network.ts \`passingTracks\`). */
+/** A train's shift across, px: on its own track (T-658), or across of the way to it (-1 the other
+ * track, T-2980), and its band (T-1799, T-2132). */
 float shiftAt(vec4 lb, float side, float across) {
-  float base = side * across * u_lane.y * lb.x * u_lane.x + lb.y * u_bands + lb.z * u_bands_m;
-  return mix(base, side * u_passing.x, u_passing.y * (1.0 - smoothstep(0.0, ${PASS_LEAD_M.toFixed(1)}, lb.w)));
+  return side * across * u_lane.y * lb.x * u_lane.x + lb.y * u_bands + lb.z * u_bands_m;
 }
 
 // T-2980, set in main: its run and that run's length, m

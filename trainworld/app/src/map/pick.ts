@@ -401,7 +401,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
     const first = current?.kind === "train" ? r.tripIndex(current.profile, current.dep - r.tripsEpoch) : -1;
     const at = pointerLocal(ov, px, py);
     // T-724: only trips on a stretch of line near the pointer are placed (same answers)
-    const marked = at ? markNearBlocks(n, at[0], at[1], (Math.sqrt(best) + 1) * at[2] + 3 * r.laneShiftM + r.passShiftM + r.bandReach * r.bandShiftM + (BAND_M_RANGE / 2) * r.bandOn + 1) : null;
+    const marked = at ? markNearBlocks(n, at[0], at[1], (Math.sqrt(best) + 1) * at[2] + 3 * r.laneShiftM + r.bandReach * r.bandShiftM + (BAND_M_RANGE / 2) * r.bandOn + 1) : null;
     for (let k = r.tripCount - (first >= 0 ? 0 : 1); k >= 0; k--) {
       const i = k === r.tripCount ? first : k;
       if (k < r.tripCount && i === first) continue;
@@ -411,7 +411,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
       if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
       const slot = profileLine(prof), owner = n.shareParent?.[slot] ?? slot;
       if (hidden.lines.has(owner)) continue; // T-3420
-      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, r.passShiftM, r.tripBays ?? undefined, i * BAY_STRIDE);
+      const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, 0, r.tripBays ?? undefined, i * BAY_STRIDE);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560
       if (r.detailedTrains) {
         const cars = Math.max(1, carsOf(n.lineCars?.[at.line] ?? 8));

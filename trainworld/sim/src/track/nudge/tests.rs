@@ -206,7 +206,7 @@ fn a_weekend_row_shows_what_runs() {
 #[test]
 fn a_nudge_moves_a_timed_pair_together() {
     let (mut w, n, local, express) = super::super::overtake::tests::shinkansen();
-    for id in [local, express] { set_headway(&mut w, id, [6.0, 6.0, 0.0]); }
+    for id in [local, express] { set_headway(&mut w, id, [6.0, 0.0, 0.0]); }
     super::super::overtake::tests::set_passing(&mut w, &n[1..6], true);
     let pairs = w.svc.cap.follow_pairs(&w.net, HIGH);
     assert!(pairs.contains(&(express, local)), "{pairs:?}");
@@ -227,9 +227,10 @@ fn a_nudge_moves_a_timed_pair_together() {
     let again: Vec<_> = w.svc.lines[local as usize].runs[0].vars[HIGH].iter().map(|v| v.stop_holds.clone()).collect();
     assert_eq!(again, after_week, "the pair is still timed train by train");
     w.undo().unwrap().unwrap();
+    let half_l = 1800.0 / w.net.line_tph[local as usize][HIGH] as f64;
     for (l, other) in [(express, local), (local, express)] {
         let (o, half, held, others) = w.row_nudge(l, 0, false).unwrap();
-        assert!(o == 60.0 && (half - 300.0).abs() < 0.1 && held && others == vec![other], "{l}: {o} {half} {held} {others:?}");
+        assert!(o == 60.0 && (half - half_l).abs() < 0.1 && (half - 300.0).abs() < 2.0 && held && others == vec![other], "{l}: {o} {half} {held} {others:?}");
     }
     let after: Vec<_> = w.svc.lines[local as usize].runs[0].vars[HIGH].iter().map(|v| v.stop_holds.clone()).collect();
     assert_eq!(after.len(), holds.len(), "as many timetables");

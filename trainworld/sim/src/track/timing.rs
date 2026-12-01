@@ -49,7 +49,7 @@ const END_TOL_S: f64 = 0.5;
 /// rests instead of flipping round after round, while a real headway change still moves it.
 const OWN_END_KEEP: f64 = 0.05;
 /// Waits and losses are rounded up to whole steps of this (s) before variants are told apart.
-const STEP_S: f64 = 2.0;
+pub(crate) const STEP_S: f64 = 2.0;
 const DAY: f64 = 86400.0;
 /// The weekday the variants are worked out on (local day number; any day, every day around it
 /// taken as a weekday).
@@ -452,7 +452,12 @@ fn end_waits(net: &Network, svc: &Service, l: usize) -> [[f64; 2]; SLOTS] {
             let mean = ls.trip_len(net, l as u32, r, lev);
             for &(d, hw, place) in &deps[lev] {
                 let v = ls.runs[r].var_at(lev, place);
-                let ready = d + mean.max(ls.prof_of(r, lev, v).duration + stand);
+                let own = ls.prof_of(r, lev, v).duration + stand;
+                // a train whose own timetable runs no longer than the slot's mean never misses on its own waits
+                if own <= mean + END_TOL_S {
+                    continue;
+                }
+                let ready = d + mean.max(own);
                 let i = next.partition_point(|x| x.0 < d + mean - HANDOVER_TOL_S);
                 let Some(&(nd, nlev, _, nplace)) = next.get(i) else { continue };
                 if nlev as usize != lev || nplace == NO_PLACE || nplace >> 16 != place >> 16 || day(nd) != day(d) {
@@ -928,10 +933,12 @@ fn lead_in(net: &Network, svc: &Service, lats: &[Option<Lattice>], built: &mut B
         }
         let (frun, srun) = (&fl.runs[fr as usize], &sl.runs[su.run as usize]);
         let Some(p1) = plan.points.iter().find(|p| p.passing).copied() else { continue };
-        // the offsets along the slower run where the faster run's are `x`: the same track
+        // the offsets along the slower run where the faster run's are `x`: the same track; only stops
+        // before the first passing station (plain nodes such as its own turnout cut would enforce full
+        // spacing right before it and defeat `LEAD_IN_CLEAR_S`, T-3972)
         let (a, delta) = (o.at, p1.at - p1.fat);
         let mut xs: Vec<f64> = vec![a];
-        xs.extend(frun.node_s.iter().copied().filter(|&x| x > a + 1.0 && x < p1.fat - 1.0));
+        xs.extend(plan.points.iter().take_while(|p| !p.passing).map(|p| p.fat).filter(|&x| x > a + 1.0 && x < p1.fat - 1.0));
         xs.push(p1.fat);
         let slow_deps = built.around(slat, su.line, su.run as usize);
         let days = built.days(flat, f, fr as usize);

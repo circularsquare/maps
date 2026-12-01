@@ -30,7 +30,7 @@
 // only draws where it is spent. The two meet at a station, drawn there as on two tracks
 // (terminalBays.ts `singleSplitEnds`, its track split there, T-3212, and `terminalEnds` for a line's ends). `?perfOff=singleWait` turns it off.
 
-import { PASS_OUTER, PASS_STRIDE, TRAM_MARK, arriveS, carsOf, profileS, trainFrame, trainFrameInto, type NetworkBuffers } from "./network";
+import { TRAM_MARK, arriveS, carsOf, profileS, trainFrame, trainFrameInto, type NetworkBuffers } from "./network";
 import { BAY_STRIDE, TURNBACK_M, bayP } from "./terminalBays";
 
 /** T-2980: the place a trip leaving a dead end starts from, as arriving trains number them (its own
@@ -68,10 +68,6 @@ export const CONFLICT_WAIT_MAX = 240;
 const HOLD_TOL_M = 1;
 /** path entries of one move in one key: in * MOVE_KEY + out */
 const MOVE_KEY = 2 ** 26;
-/** A train stopping at a passing station is on its outer track, out of the way, once its back is
- * this share of the outer track's lead short of the platform (drawn 90% of the way out), until its
- * front is past the lead. */
-const PASS_IN = 0.2;
 /** T-3202: a stop this near either end of a single-track stretch, m, is where a train waits for it and
  * where it is clear of it (a dead end's train stands mid-platform, a hold short of the stretch) */
 const SINGLE_STOP_M = 300;
@@ -198,15 +194,6 @@ export class TrainGuard {
   placeLog: unknown[] | null = null;
   /** checks: when an array, each train let over at CONFLICT_WAIT_MAX is noted in it */
   log: unknown[] | null = null;
-  /** T-2233, per line: the passing stations where it stands on the outer track (offset along run 0,
-   * half the platform, node, the leads before and after, as `NetworkBuffers.passing`), and those it is
-   * on the running track at, running through or stopping beside a slower line (T-2248), each with its
-   * offset along run 0 */
-  private passStops = new Map<number, number[]>();
-  private passThrough = new Map<number, Map<number, number>>();
-  /** since the last `resetCounts`: train pairs found beside each other at a passing station, summed
-   * over frames (checks) */
-  passedBy = 0;
   /** trains also wait for each other at flat crossings and crossing junction moves (T-1966) */
   crossings = !perfOff("crossWait");
   /** trains of opposite directions take two-way single track in turn (T-3202); set before the network
@@ -220,7 +207,6 @@ export class TrainGuard {
     this.conflictWaits = 0;
     this.conflictWaitSum = 0;
     this.conflictLetThrough = 0;
-    this.passedBy = 0;
     this.singleLetOn = 0;
     this.droppedCount = 0;
   }
@@ -252,24 +238,6 @@ export class TrainGuard {
     const patch = !!(kept && was && touched && !touched.all && n.patch && was.serial !== undefined && n.patch.base === was.serial && T && E && was.pathTable && was.pathEntry &&
       was.pathTable.length === T.length && kept.lines === lines && kept.base === base && this.boxes && this.boxes.length === lines * 4 && (base <= 0 || lines <= 2 * base) &&
       this.trackBase.length === lines && this.allBase.length === lines);
-    if (!(patch && sameNums(n.passing, was!.passing))) {
-      this.passStops.clear();
-      this.passThrough.clear();
-      const P = n.passing;
-      if (P) for (let k = 0; k + PASS_STRIDE <= P.length; k += PASS_STRIDE) {
-        const line = P[k];
-        if (P[k + 4] === PASS_OUTER) {
-          const at = [P[k + 1], P[k + 2], P[k + 3], P[k + 5], P[k + 6]];
-          const v = this.passStops.get(line);
-          if (v) v.push(...at);
-          else this.passStops.set(line, at);
-        } else {
-          const v = this.passThrough.get(line);
-          if (v) v.set(P[k + 3], P[k + 1]);
-          else this.passThrough.set(line, new Map([[P[k + 3], P[k + 1]]]));
-        }
-      }
-    }
     this.moveRes = [];
     this.movePairs.clear();
     this.baysFor = null;
@@ -445,7 +413,6 @@ export class TrainGuard {
     if (!same(this.boxes ?? [], g.boxes ?? [])) bad.push("boxes");
     const sameMap = <V,>(a: Map<number, V>, b: Map<number, V>) => a.size === b.size && [...a].every(([k, v]) => JSON.stringify(v instanceof Map ? [...v] : v) === JSON.stringify(b.get(k) instanceof Map ? [...(b.get(k) as unknown as Map<number, number>)] : b.get(k)));
     if (!sameMap(this.singleOn, g.singleOn)) bad.push("single-track stretches");
-    if (!sameMap(this.passStops, g.passStops) || !sameMap(this.passThrough, g.passThrough)) bad.push("passing stations");
     const sorted = (m: Map<number, number[]>) => JSON.stringify([...m].map(([k, v]) => [k, v.slice().sort((x, y) => x - y)]).sort((x, y) => (x[0] as number) - (y[0] as number)));
     if (sorted(this.kept.edgeLines) !== sorted(g.kept!.edgeLines)) bad.push("lines on edges");
     if (this.crossOn.size !== g.crossOn.size || this.moveIdx.size !== g.moveIdx.size) bad.push("conflicts");
@@ -753,35 +720,14 @@ export class TrainGuard {
       const back = sNew[c] + off - half[c];
       return back < zone && back + 2 * half[c] > 0 ? Math.max(back, 0) : Infinity;
     };
-    // T-2233: the passing station each candidate stands at on its outer track (-1 none), and a pair
-    // where one is there and the other runs through it, so is beside it
-    const outer = this.passStops.size ? this.outerAt(f, cand, cs, half) : null;
-    const beside = (a: number, b: number) => {
-      const p = f.trips[cand[a] * 2], q = f.trips[cand[b] * 2];
-      return (outer![a] >= 0 && !!this.passThrough.get(profileLine(q))?.has(outer![a])) || (outer![b] >= 0 && !!this.passThrough.get(profileLine(p))?.has(outer![b]));
-    };
-    if (outer && this.waitForPassing(f, cand, cs, outer, tauOf, uTime)) changed = true;
-    const besideIn = outer ? lists.map((v) => {
-      for (let j = 0; j < v.length; j += REG) if (outer[v[j]] >= 0) return true;
-      return false;
-    }) : null;
     for (let pass = 0; pass < 6; pass++) {
       let moved = false;
-      lists.forEach((v, li) => {
+      lists.forEach((v) => {
         let m = Infinity;
         for (let j = 0; j < v.length; j += REG) {
           const c = v[j], off = v[j + 1], zone = v[j + 2];
-          let mc = m;
-          if (besideIn?.[li]) {
-            // each train ahead holds it unless the two are beside each other
-            mc = Infinity;
-            for (let q = 0; q < j; q += REG) {
-              if (beside(c, v[q])) { if (pass === 0) this.passedBy++; continue; }
-              mc = Math.min(mc, holds(v[q], v[q + 1], v[q + 2]));
-            }
-          }
-          if (mc < Infinity) {
-            const cap = mc - gapM - off - half[c];
+          if (m < Infinity) {
+            const cap = m - gapM - off - half[c];
             if (sNew[c] > cap + 1e-6) {
               sNew[c] = cap;
               moved = true;
@@ -802,7 +748,7 @@ export class TrainGuard {
         if (l > lag[i]) { lag[i] = l; changed = true; }
         this.gapped[i] = 1;
         this.heldCount++;
-      } else if (this.gapped[i] && lag[i] > 0 && this.waitRes[i] < 0 && !this.singleWait.has(i) && !(outer && outer[c] >= 0)) {
+      } else if (this.gapped[i] && lag[i] > 0 && this.waitRes[i] < 0 && !this.singleWait.has(i)) {
         // free again, and standing in a stop its own timetable has (a hold at a merge, charged to it
         // already): the wait it stood behind the train ahead was this one, so it leaves when its
         // timetable says, the stand shortened by the lag. Where it stands is the same.
@@ -1272,76 +1218,6 @@ export class TrainGuard {
     this.singleCache.set(key * 2, x);
     this.singleCache.set(key * 2 + 1, y);
     return [x, y];
-  }
-
-  /** Per candidate, the passing station whose outer track it is on (`PASS_IN`), -1 none (T-2233). */
-  private outerAt(f: GuardFrame, cand: number[], cs: number[], half: number[]): Int32Array {
-    const meta = this.net!.meta, out = new Int32Array(cand.length).fill(-1);
-    for (let c = 0; c < cand.length; c++) {
-      const p = f.trips[cand[c] * 2], st = this.passStops.get(profileLine(p));
-      // (the stops are along its path: a return run on its own way back is not looked for on them, T-3250)
-      if (!st || trainFrame(this.net!, p, 0).geo !== profileLine(p)) continue;
-      const run0 = profileRun(p) === 0, L = meta[p * 4 + 3], s = cs[c], h = half[c];
-      for (let k = 0; k < st.length; k += 5) {
-        // the outer track's leads in its travel direction: in before the platform, out after it
-        const at = run0 ? st[k] : L - st[k], ph = st[k + 1], [lin, lout] = run0 ? [st[k + 3], st[k + 4]] : [st[k + 4], st[k + 3]];
-        if (s - h >= at - ph - PASS_IN * lin && s + h <= at + ph + lout) { out[c] = st[k + 2]; break; }
-      }
-    }
-    return out;
-  }
-
-  /**
-   * T-3346: a train standing on a passing station's outer track waits there on screen for a faster
-   * train its timetable has pass it first. While that train is drawn short of it but due past it, it
-   * takes that train's lag, as far as its stand allows (never drawn back along its run), so the two
-   * keep their timetable's order and the time between them. True when a lag changed.
-   */
-  private waitForPassing(f: GuardFrame, cand: number[], cs: number[], outer: Int32Array, tauOf: number[], uTime: number): boolean {
-    const n = this.net!, meta = n.meta, lag = this.lag;
-    let changed = false;
-    for (let c = 0; c < cand.length; c++) {
-      const o = outer[c];
-      if (o < 0) continue;
-      const i = cand[c], p = f.trips[i * 2], st = this.passStops.get(profileLine(p))!;
-      const L = meta[p * 4 + 3], run0 = profileRun(p) === 0;
-      let at = NaN;
-      for (let k = 0; k < st.length; k += 5) if (st[k + 2] === o) { at = run0 ? st[k] : L - st[k]; break; }
-      const key = this.keyAt(p, at - 1), past = cs[c] - at;
-      if (key < 0) continue;
-      let want = lag[i];
-      for (let e = 0; e < cand.length; e++) {
-        const j = cand[e];
-        if (lag[j] <= want) continue;
-        const q = f.trips[j * 2], d = this.passThrough.get(profileLine(q))?.get(o);
-        if (d === undefined) continue;
-        const atq = profileRun(q) === 0 ? d : meta[q * 4 + 3] - d;
-        if (cs[e] >= atq + past || profileS(n, q, uTime - f.trips[j * 2 + 1]) < atq + past) continue;
-        if (this.keyAt(q, atq - 1) !== key) continue;
-        want = lag[j];
-      }
-      if (want <= lag[i]) continue;
-      const dep = f.trips[i * 2 + 1];
-      const stays = (l: number) => Math.abs(profileS(n, p, uTime - dep - l) - cs[c]) < 0.5;
-      let lo = lag[i], hi = Math.min(want, LAG_MAX);
-      if (!stays(hi)) {
-        for (let it = 0; it < 12; it++) { const mid = (lo + hi) / 2; if (stays(mid)) lo = mid; else hi = mid; }
-        hi = lo;
-      }
-      if (hi > lag[i]) { lag[i] = hi; tauOf[c] = uTime - dep - hi; changed = true; }
-    }
-    return changed;
-  }
-
-  /** The track (an edge in the direction of travel, as the guard's lists key them) trip profile `p`
-   * is on at `s` along its run, -1 none. */
-  private keyAt(p: number, s: number): number {
-    const n = this.net!, T = n.pathTable!, E = n.pathEntry!, PF = n.pathFrom!, PL = n.pathLen!;
-    const { geo, gr: run } = trainFrame(n, p, 0);
-    const first = T[geo * 2], count = T[geo * 2 + 1], d = run === 0 ? s : n.meta[p * 4 + 3] - s;
-    const k = upper(PF, first, first + count, d) - 1;
-    if (k < first || d > PF[k] + PL[k]) return -1;
-    return run === 0 ? E[k] : E[k] ^ 1;
   }
 
   /** Trip `i`'s wait ends: it goes over at `at` (game s - epoch). */

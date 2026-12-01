@@ -694,33 +694,13 @@ works out in the clock worker, the inside's geometry `game/buildingLayout.ts`; t
   find it where it is drawn (`laneShiftM`). A train's two ends are each shifted by the lane and
   band there, and it faces along the line between them, so a train easing sideways with its band
   (lines side by side) or onto its own track turns with it (T-2182).
-- **On the outer track at a passing station** [T-2233]: from zoom 14 a train of a line that stops
-  at a station with passing tracks (not at its run's ends) moves out to the outer track on its right
-  as it comes through the lead, stands there, and comes back over the far lead, following
-  the drawn track (`samplePass`: per 50 m sample, metres past the nearest such platform's end).
-  Trains of lines running through stay on the running track, and so do those of a faster line
-  stopping there beside a slower one [T-2248, `innerStops`]: of two lines that stop at the station
-  and share the track through it, the one stopping at fewer of the stations on the stretch they run
-  together stops on the running track, so an express calling where a local stands stops beside it.
-  Lines stopping at as many stations share the outer track.
 - **Never through the train ahead** [T-1965, `map/trainGuard.ts`]: each train is drawn from its
   own line's timetable, which can put a faster train inside a slower one on the same track (an
   edge in one direction). Each frame, for trains in or within 150 px of the view on lines that
   share track with another line, a train's front stays 30 m behind the back of the train ahead on
   its track (their true lengths; zoomed out, lines sharing track are drawn side by side), and a
-  train does not move onto a merge while another is on it. Order on a track never changes from one
-  frame to the next, but at a station with passing tracks [T-2233]: a train standing on its outer
-  track (its back no more than 20% of the lead short of the platform, its front no further than
-  past the lead) and a train of a line on the running track there (running through, or stopping
-  beside it, T-2248) hold neither of each other, at
-  every zoom, so the faster one is drawn passing. Each direction of a line has one phase while the
-  timetable's holds assume each direction's own (track-and-service.md 6.2), so in one direction a
-  drawn express can catch a local between stations; it is then held behind it to the next station
-  where the local stops on passing tracks, and passes there. A train standing on an outer track waits
-  there for a faster train its timetable has pass it first while that one is drawn late [T-3346,
-  `waitForPassing`]: it takes that train's lag, as far as its stand allows, so the two keep their
-  timetable's order and most of the time between them (a local due out 93 s after its express leaves
-  about 72 s after the drawn one, both making the lag up). A held train is drawn late in its own run (`lag` per trip, an attribute on the
+  train does not move onto a merge while another is on it. Passing tracks are real track [T-3972],
+  drawn like any other tracks of the piece. A held train is drawn late in its own run (`lag` per trip, an attribute on the
   GPU), so it keeps its stops and speeds and waits outside a station where the train ahead stands;
   once clear it makes the lag up at 0.3 s a game second, drawn up to 30% faster than its timetable.
   Once clear, a train that reaches a stand its own timetable has (a hold at a merge, which the timetable

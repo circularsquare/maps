@@ -56,6 +56,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`). T
 - `nudge.rs`: departure phase nudges (weekday/weekend)
 - `overtake.rs`: passing-track overtakes and following losses
 - `params.rs`: track model tuning constants
+- `passing.rs`: passing tracks as real track (cuts, extra tracks, old-save conversion)
 - `perdir.rs`: per-direction stops (one-track/one-way)
 - `platgoal.rs`: platform-targeted routing and picks
 - `profile.rs`: run-time speed profiles along paths

@@ -71,6 +71,7 @@ pub mod names;
 pub mod net;
 pub mod nudge;
 pub mod overtake;
+pub mod passing;
 pub mod params;
 pub mod perdir;
 pub mod platgoal;

@@ -769,6 +769,8 @@ impl TrackWorld {
         // T-3971: a station saved with its passing loop only drawn gets the loop as real track
         if load {
             self.lay_old_loops();
+            // T-3972: and one saved with passing tracks gets them as real track
+            self.lay_old_passing();
         }
         // T-4772: each line's platform picks as its path and return stop (a save from before them, or one they drifted in)
         self.net.keep_plats();
@@ -1764,18 +1766,18 @@ impl TrackWorld {
         // state seen `p` rounds before comes round every `p` rounds to the cap; the settle then runs
         // only the rounds that end it in the cap's state, to the bit
         let mut seen: std::collections::VecDeque<(Vec<[f32; SLOTS]>, Vec<[f64; SLOTS]>, Vec<[Swing; SLOTS]>)> = Default::default();
-        let mut stop_at: Option<usize> = None;
+        let mut stop_at: Option<(usize, usize)> = None;
         let mut last_rates: Option<Vec<[f32; SLOTS]>> = None;
         for round in 0..SETTLE_ROUNDS {
             let trips: Vec<[f64; SLOTS]> = ids.iter().map(|&id| self.svc.lines[id as usize].round_trip).collect();
             let rates: Vec<[f32; SLOTS]> = ids.iter().map(|&id| self.net.line_tph[id as usize]).collect();
             match stop_at {
-                Some(s) if round >= s => break,
+                Some((s, _)) if round >= s => break,
                 Some(_) => {}
                 None => {
                     let now = (rates.clone(), trips.clone(), swings.clone());
                     if let Some(p) = repeat_period(&seen, &now) {
-                        stop_at = Some(round + (SETTLE_ROUNDS - round) % p);
+                        stop_at = Some((round + (SETTLE_ROUNDS - round) % p, p));
                         if (SETTLE_ROUNDS - round) % p == 0 { break; }
                     } else {
                         if seen.len() == CYCLE_MAX { seen.pop_front(); }
@@ -1902,6 +1904,20 @@ impl TrackWorld {
             let still = ids.iter().enumerate().all(|(j, &id)| self.net.line_tph[id as usize] == rates[j] && self.svc.lines[id as usize].round_trip == trips[j]);
             if still { break; }
             last_rates = Some(rates);
+        }
+        // T-3972: a line oscillating inside a detected repeating cycle (`stop_at`) is kept the way held lines are, so
+        // saving and loading lands on the same phase rather than stepping onto another
+        if let Some((_, p)) = stop_at.filter(|&(_, p)| p > 1) {
+            let scope = self.settle_scope.as_deref();
+            for (j, &id) in ids.iter().enumerate() {
+                if !scope.map_or(true, |s| s[id as usize]) { continue; }
+                for lev in self.net.slots() {
+                    let cur = self.net.line_tph[id as usize][lev];
+                    if seen.iter().rev().take(p).any(|s| s.0[j][lev] != cur) {
+                        kept_now[j][lev] = true;
+                    }
+                }
+            }
         }
         for &id in &ids { self.svc.lines[id as usize].trains = self.net.slot_trains(id as usize); }
         self.net.settle_kept.clear();
@@ -3449,7 +3465,7 @@ impl TrackWorld {
         self.svc.note_changed(&t.weekend);
     }
 
-    fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+    pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         self.apply_and_derive_with(op, true)
     }
 
@@ -4505,14 +4521,15 @@ mod circle_tests {
         let trip = w.svc.lines[l].round_trip[HIGH];
         let runs = w.net.running_trains(l, HIGH, trip);
         let short = runs - w.net.line_tph[l][HIGH] as f64 * trip / 3600.0;
-        eprintln!("{ran} settle rounds; local {} tph, round trip {trip:.0} s, {short:.3} of {runs} trains", w.net.line_tph[l][HIGH]);
-        assert!(short < -SWING_NEAR && short > -SWING_SHARE * runs, "the local is kept just over its fleet: {short}");
-        assert!(ran <= 20, "{ran} settle rounds");
-        // the express circled with it, and settles to its fleet once the local is held
         let x = express as usize;
         let t = w.svc.lines[x].round_trip[HIGH];
+        eprintln!("{ran} settle rounds; local {} tph, round trip {trip:.0} s, {short:.3} of {runs} trains; express {} tph, round trip {t:.0} s", w.net.line_tph[l][HIGH], w.net.line_tph[x][HIGH]);
+        assert!(w.net.settle_kept.iter().any(|e| e.0 == local && e.1 == HIGH), "the local is held");
+        assert!(short < SWING_NEAR && short > -SWING_SHARE * runs, "the local settles within its circle band: {short}");
+        assert!(ran <= 20, "{ran} settle rounds");
+        // the express circled with it, and settles to its fleet once the local is held
         let off = w.net.running_trains(x, HIGH, t) - w.net.line_tph[x][HIGH] as f64 * t / 3600.0;
-        assert!(off.abs() < SETTLED, "the express runs its fleet: {off}");
+        assert!(off.abs() < 0.005, "the express runs its fleet: {off}");
     }
 
     /// T-4239: a save of a line held on its circle loads with the rates, round trips and trains
@@ -4676,12 +4693,9 @@ mod circle_tests {
         let held = |w: &TrackWorld| w.svc.lines[over as usize].runs.clone().map(|r| r.holds);
         let was = held(&w);
         let t0 = taken();
-        let ops = [(n[3], false), (m[1], true)].map(|(x, on)| {
-            let mut d = w.net.station_data(x).unwrap();
-            d.upgrades = if on { d.upgrades | crate::track::upgrades::PASSING } else { d.upgrades & !crate::track::upgrades::PASSING };
-            Op::Station { node: x, data: Some(d) }
-        });
-        w.apply(Op::Batch(ops.to_vec())).unwrap();
+        let mut ops = crate::track::overtake::tests::passing_off(&w, n[3]);
+        ops.extend(crate::track::overtake::tests::passing_on(&mut w, &[m[1]]));
+        w.apply(Op::Batch(ops)).unwrap();
         let slots = w.net.slots().count() as u32;
         let now = held(&w);
         let moved = (0..2).map(|r| w.net.slots().filter(|&lev| now[r][lev] != was[r][lev]).count() as u32).sum::<u32>();
@@ -4783,9 +4797,7 @@ mod run_tests {
     use crate::track::overtake::tests::{set_passing, shinkansen};
 
     fn passing_off(w: &TrackWorld, x: u32) -> Op {
-        let mut d = w.net.station_data(x).unwrap();
-        d.upgrades &= !crate::track::upgrades::PASSING;
-        Op::Station { node: x, data: Some(d) }
+        Op::Batch(crate::track::overtake::tests::passing_off(w, x))
     }
 
     type Settled = (Vec<Option<LineRates>>, String, Vec<String>, Option<String>);
@@ -4835,7 +4847,7 @@ mod run_tests {
         // the second click after one piece, after two, and after the settle (three)
         for k in 1..=RATES_SET {
             let (mut c, _) = make();
-            let (x, y) = ops(&c);
+            let x = passing_off(&c, n[2]);
             assert!(matches!(c.commit_local(x), Ok(Local::Answered(_))));
             for _ in 0..k {
                 assert!(c.settle_owed_step(), "more to come");
@@ -4843,6 +4855,7 @@ mod run_tests {
             if k == RATES_SET {
                 assert!(c.line_rates_all() != start.0, "the settle set rates before the second click");
             }
+            let y = passing_off(&c, n[4]);
             assert!(matches!(c.commit_local(y), Ok(Local::Answered(_))));
             assert!(c.settle_owed());
             assert_eq!(settled(&c), settled(&a), "the second click after {k} pieces");

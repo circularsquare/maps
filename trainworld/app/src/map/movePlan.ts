@@ -6,7 +6,7 @@ import type { MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdg
 import { toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { anchorAt, anchorSpan, platformShapeAt, strokesFromRows, type NetworkBuffers, type Strokes } from "./network";
-import { insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
 const ST_OFF = 8;
@@ -225,7 +225,7 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
     // Carry tram / one-track / passing style bits from the laid station if present
     const idx = existingIdx.get(id);
     const oldFlag = idx !== undefined && net ? Math.round(net.stations[idx * 3 + 2]) : 0;
-    const carry = oldFlag & (ST_TRAM | ST_ONE | ST_ONE_NEG | ST_ONE_MID | ST_PASSING);
+    const carry = oldFlag & (ST_TRAM | ST_ONE | ST_ONE_NEG | ST_ONE_MID);
     const flag = 2 | 4 | (off ? ST_OFF : 0) | carry | (span ? ST_SPAN : 0);
     stEntries.push({ id, lx, ly, flag, sh, half });
   };
@@ -265,7 +265,7 @@ export function movePlanStationShapeOf(raw: RawStations, i: number, project: Pro
   const flag = Math.round(raw.st[i * 3 + 2]);
   const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
   const buf = { stationShape: raw.shape, stationAxis: raw.axis, stationLine: raw.line };
-  return stationShape(raw.st[i * 3], raw.st[i * 3 + 1], platformShapeAt(buf, i), raw.shape[i * 4 + 3] ?? 0, project, style, (flag & 1) !== 0, (flag & ST_PASSING) !== 0, one, {
+  return stationShape(raw.st[i * 3], raw.st[i * 3 + 1], platformShapeAt(buf, i), raw.shape[i * 4 + 3] ?? 0, project, style, (flag & 1) !== 0, one, {
     tram: (flag & ST_TRAM) !== 0,
     mid: (flag & ST_ONE_MID) !== 0,
     span: (flag & ST_SPAN) !== 0,

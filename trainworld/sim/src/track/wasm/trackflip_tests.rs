@@ -325,11 +325,12 @@ fn anchor(a: &mut TrackApi, e: u32, mid: f64, one: u8, at: [Option<crate::track:
     s
 }
 
-/// T-4765: X - M made A A, an anchor on it with a platform on each track: trains running east stop at two platforms,
-/// so passing tracks are refused there and ignored where bought anyway; and the double running one way has return
-/// runs watched (`any_one_way`), which plain doubles do not.
+/// T-4765, T-4796: X - M made A A, an anchor on it with a platform on each track: trains running east stop at two
+/// platforms, and passing tracks still go there (her 11-29: "if someone wants to add passing tracks they should be able
+/// to"), one more track east outside the outermost east track; and the double running one way has return runs watched
+/// (`any_one_way`), which plain doubles do not.
 #[test]
-fn t4765_an_aa_anchor_takes_no_passing_tracks() {
+fn t4765_an_aa_anchor_takes_passing_tracks() {
     use crate::track::net::PlatformAt;
     use crate::track::upgrades::PASSING;
     let Scene { mut a, xm, .. } = scene(true);
@@ -340,13 +341,11 @@ fn t4765_an_aa_anchor_takes_no_passing_tracks() {
     let s = anchor(&mut a, xm, 1000.0, 0, [0, 1].map(|k| Some(PlatformAt::On { piece: xm, key: keys[k], mid: 1000.0, face: 0 })));
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!((a.w.net.served_ways(s), a.w.net.two_platforms_a_way(s)), (1, true), "east only, at both platforms");
-    assert_ne!(a.set_station_upgrade(&[s], PASSING, true), 0);
-    assert!(a.issues().contains(&format!("PassingHere {{ node: {s} }}")), "{}", a.issues());
-    let mut d = a.w.net.station_data(s).unwrap();
-    d.upgrades |= PASSING;
-    assert_eq!(a.run(Op::Station { node: s, data: Some(d) }), 0, "{}", a.issues());
-    assert!(crate::track::capacity::active_node_tracks(&a.w.net, s) > 1);
-    assert!(!crate::track::overtake::passing_at(&a.w.net, s), "bought anyway: no passing tracks to pool");
+    assert!(a.station_upgrade_cost(s, PASSING) > 0.0, "offered");
+    assert_eq!(a.set_station_upgrade(&[s], PASSING, true), 0, "{}", a.issues());
+    let e = a.w.net.anchor_of(s).unwrap().0;
+    assert_eq!(a.w.net.slot_ways(e), vec![WAY_AB; 3], "one more east");
+    assert_eq!(a.w.net.node_platforms(s).count(), 3, "a platform on it");
 }
 
 /// T-4765: a one-track anchor on the A A double near M, its platform on the track `anchor_at` would not pick, its
@@ -393,7 +392,8 @@ fn t4770_a_way_change_pins_a_node_station_and_undo_gives_it_back() {
         assert_eq!(ids, served.iter().map(|x| x.0).collect::<Vec<_>>(), "the same two platforms");
         assert_eq!((a.w.net.served_ways(m), a.w.net.two_platforms_a_way(m)), (1, true), "east only, at both");
         assert!(a.w.net.leg_stop(m) && a.w.net.way_limited(m), "a one-way station");
-        assert_eq!(a.station_upgrade_cost(m, crate::track::upgrades::PASSING).is_nan(), true, "no passing tracks offered");
+        // (T-4796: passing tracks are offered where a way stops at two platforms too; the quote leaves nothing behind)
+        assert!(a.station_upgrade_cost(m, crate::track::upgrades::PASSING) > 0.0, "passing tracks offered");
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(a.save(), before, "rh {rh}");
     }

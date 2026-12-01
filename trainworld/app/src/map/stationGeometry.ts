@@ -289,8 +289,6 @@ export interface StationStyle {
   boxRingPx: number;
   /** zoomed out below STATIONS_ZOOM: only selected stations are drawn and picked (T-205) */
   hidden?: boolean;
-  /** the least half width of a box with passing tracks (ST_PASSING, T-2233) */
-  passHalfPx?: number;
   /** T-3332, T-3615: a one-track station on double track is a bar over its track with a bulge at the middle
    * on the platform's side (`oneBar`); this is the track it covers, rim included: how far it reaches from the
    * centre line away from the platform's side (inner) and towards it (outer), CSS px, rail and tram */
@@ -416,7 +414,7 @@ export function polyFrame(q: ArrayLike<number>, a: number, b: number): [number, 
  * length and width are both fixed on the ground, so it has one shape at every zoom (T-204), and
  * the same width for every station (T-239).
  */
-export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth: number, project: Project, st: StationStyle, transfer: boolean, passing = false, one = 0, kind: { tram?: boolean; mid?: boolean; span?: boolean } = {}): StationShape {
+export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth: number, project: Project, st: StationStyle, transfer: boolean, one = 0, kind: { tram?: boolean; mid?: boolean; span?: boolean } = {}): StationShape {
   const mx = x + sh.mx, my = y + sh.my;
   const [cx, cy] = project(mx, my), [ex, ey] = project(mx + sh.ax, my + sh.ay), [qx, qy] = project(mx - sh.ay, my + sh.ax);
   const len = Math.hypot(ex - cx, ey - cy), nl = Math.hypot(qx - cx, qy - cy);
@@ -430,7 +428,7 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
   // T-4874: over its own tracks a box is the span's width, however narrow
   const floor = kind.span ? st.ringPx + SPAN_MIN_EXTRA_PX : boxHalfPxAtBoxZoom(st);
   const wide = kind.span ? halfWidth * perLoc : boxHalfLoc(st, halfWidth) * perLoc;
-  const full = Math.max(tk * Math.max(wide, st.boxes ? floor : 0), st.boxes && passing ? st.passHalfPx ?? 0 : 0);
+  const full = tk * Math.max(wide, st.boxes ? floor : 0);
   // T-3332: a one-track station (`one` the side, 1 or -1): a bar with a bulge on that side, as STATION_VS
   // draws it, sized by its box (T-3615); T-3540: on track drawn as one (`kind.mid`)
   const cov = st.boxes && one ? (kind.mid ? st.oneMid : st.one) : undefined;
@@ -462,7 +460,7 @@ export function stationShape(x: number, y: number, sh: PlatformShape, halfWidth:
  * width or dot, with `halfWidth` its true half width (local units) and `perLoc` CSS px per local
  * unit. A pick skips a station whose node is further than this plus its line's reach (T-724). */
 export function stationReachPx(st: StationStyle, halfWidth: number, perLoc: number): number {
-  const hw = Math.max(boxHalfLoc(st, halfWidth) * perLoc, boxHalfPxAtBoxZoom(st), st.passHalfPx ?? 0);
+  const hw = Math.max(boxHalfLoc(st, halfWidth) * perLoc, boxHalfPxAtBoxZoom(st));
   return 2 * Math.max(hw, st.radius[0], st.radius[1], 0.5 * PLAIN_COVER * st.linePx + st.ringPx + 1);
 }
 
@@ -472,7 +470,7 @@ export function stationMarginPx(st: StationStyle, padding = 0): number {
     const dotMax = Math.max(st.radius[0], st.radius[1], 0.5 * PLAIN_COVER * st.linePx + st.ringPx + 1);
     return Math.ceil(dotMax + padding + 16);
   }
-  const minHw = Math.max(boxHalfPxAtBoxZoom(st), st.passHalfPx ?? 0, st.ringPx + 4);
+  const minHw = Math.max(boxHalfPxAtBoxZoom(st), st.ringPx + 4);
   const oneSpan = Math.max((st.one?.inner ?? 0) + (st.one?.outer ?? 0), (st.oneMid?.inner ?? 0) + (st.oneMid?.outer ?? 0));
   return Math.ceil(4 * minHw + 2 * oneSpan + 3 * st.ringPx + padding + 16);
 }
@@ -526,9 +524,6 @@ export function pointInPoly(poly: ArrayLike<number>, px: number, py: number, pro
  * (drawn as the complex's lot, parkingLots.ts), a terminal. ST_BUFFER (T-1527): a terminal where
  * the track ends, so its platform's -axis end has a buffer stop. */
 export const ST_ROOM = 32, ST_FLIP = 64, ST_PARK = 128, ST_TERMINAL = 256, ST_BUFFER = 512;
-/** Passing tracks (T-2233), working: built on double track. The box is wide enough for a train on
- * each outer track beside one passing (`passingState`). */
-export const ST_PASSING = 1024;
 /** In a station building (T-2219): its box's rim is not drawn on the building's floor. */
 export const ST_BUILDING = 2048;
 /** a tram stop (T-2926): its dot is smaller */
@@ -542,18 +537,6 @@ export const ST_SINGLE = 32768, ST_ONE_MID = 65536;
 /** T-4874: a box over its own tracks on a piece of 3 tracks or more (`platformSpan`): its width is the span's, with
  * no fixed width floor and no tram share. */
 export const ST_SPAN = 131072;
-/** Passing tracks' outer pair (T-2233): this far from the centre line on the ground, m (the
- * running tracks are 2 m out), and joining the running track over this much past the platform's end. */
-export const PASS_TRACK_M = 6, PASS_LEAD_M = 100;
-/** Close in, an outer track and the train on it are at least this far out on screen, CSS px, beyond a
- * train's width: two trains side by side never touch while drawn wider than they are. */
-export const PASS_GAP_PX = 1.5;
-/** How far along its lead (0 the platform's end, 1 where it meets the running track) a passing
- * station's outer track is, as drawn: eased both ends. */
-export const passBow = (x: number) => {
-  const t = Math.max(0, Math.min(1, x));
-  return 1 - t * t * (3 - 2 * t);
-};
 /** The annex joined to a box (T-1416): the waiting room. */
 export const ANNEX_ROOM = 1;
 /** A terminal's box end where the track ends is a dark bar this many rims thick (T-1416, T-1527), a

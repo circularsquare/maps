@@ -10,10 +10,10 @@
 use std::sync::{Arc, Mutex};
 
 use super::capacity::{self, active_node_tracks, leave_at, reach_at};
+use super::derived::DEntry;
 use super::net::Network;
 use super::params::SLOTS;
 use super::service::{LineSvc, Run};
-use super::upgrades;
 use super::world::AUTO_SLACK;
 
 /// A slower train standing at a passing station leaves this long after a faster one has passed (s):
@@ -37,10 +37,11 @@ const CROWDED: f64 = 0.9;
 /// the weekend service sharing the weekdays' plans (T-4431).
 const MEMO: usize = 16;
 
-/// Station `n` has passing tracks that work: on double track (constructed), with a platform, and no way there stopping
-/// at two platforms already (T-4765, `Network::two_platforms_a_way`).
-pub fn passing_at(net: &Network, n: u32) -> bool {
-    net.station_upgrades(n) & upgrades::PASSING != 0 && net.platform_len(n) > 0 && active_node_tracks(net, n) > 1 && !net.two_platforms_a_way(n)
+/// T-3972: a train arriving at station `n` on path entry `x` and stopping there can be passed (`Network::passes_beside`:
+/// another track its way parts from its own before the station and meets it after, so a train that does not stop takes
+/// it). Overtakes read the tracks; nothing is marked.
+pub fn passing_at(net: &Network, n: u32, x: DEntry) -> bool {
+    net.platform_len(n) > 0 && active_node_tracks(net, n) > 1 && net.passes_beside(x)
 }
 
 /// A place along a stretch where either run stops, or its end.
@@ -138,7 +139,8 @@ pub fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr: &Run,
     let stops = |run: &Run, k: usize| run.stop_idx.iter().position(|&x| x as usize == k).filter(|&j| !run.passes(j));
     let mut any = false;
     for k in i0 + 1..=i1 {
-        any |= stops(sr, j0 + k - i0).is_some() && passing_at(net, fr.nodes[k]);
+        let j = j0 + k - i0;
+        any |= stops(sr, j).is_some() && passing_at(net, fr.nodes[k], sr.segs[j - 1]);
     }
     if !any {
         return None;
@@ -161,7 +163,7 @@ pub fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr: &Run,
         points.push(Point {
             slow: times(sr, sr.node_s[j], s0, ss.is_some()),
             fast: times(fr, fr.node_s[k], f0, fs.is_some()),
-            passing: ss.is_some() && passing_at(net, node),
+            passing: ss.is_some() && passing_at(net, node, sr.segs[j - 1]),
             stop: ss.map_or(-1, |x| x as i32),
             node,
             at: sr.node_s[j],
@@ -216,8 +218,9 @@ pub fn passing_timed(net: &Network, cap: &capacity::Capacity) -> Vec<[bool; SLOT
 }
 
 /// The cycle the two headways repeat over: the shortest whole number of slower headways that is a
-/// whole number of faster ones, or as many slower headways as fit `CYCLE_MAX_S`.
-fn cycle(hs: f64, hf: f64) -> f64 {
+/// whole number of faster ones (`true`), or as many slower headways as fit `CYCLE_MAX_S` (`false`,
+/// when the two lines drift through every relative phase over the day).
+fn cycle(hs: f64, hf: f64) -> (f64, bool) {
     for k in 1..=CYCLE_MAX_K {
         let c = k as f64 * hs;
         if c > CYCLE_MAX_S {
@@ -225,10 +228,10 @@ fn cycle(hs: f64, hf: f64) -> f64 {
         }
         let m = (c / hf).round();
         if m >= 1.0 && (c - m * hf).abs() < 0.5 {
-            return c;
+            return (c, true);
         }
     }
-    (CYCLE_MAX_S / hs).floor().max(1.0) * hs
+    ((CYCLE_MAX_S / hs).floor().max(1.0) * hs, false)
 }
 
 impl Plan {
@@ -301,9 +304,10 @@ impl Plan {
             return Outcome { loss: 0.0, waits: vec![0.0; n], behind: 0.0, offset: 0.0, costs: vec![], slow: vec![], hf: 0.0 };
         }
         let (hf, hs) = ((3600.0 / tf).min(cap), (3600.0 / ts).min(cap));
-        let c = cycle(hs, hf);
+        let (c, exact) = cycle(hs, hf);
         let (mut best, mut wide): (Option<(f64, Outcome)>, f64) = (None, 0.0);
         let (mut costs, mut slow) = (Vec::with_capacity(PHASES), Vec::with_capacity(PHASES));
+        let mut outs = Vec::with_capacity(if exact { 0 } else { PHASES });
         let mut tr = Trains::default();
         for k in 0..PHASES {
             let (o, most) = self.sweep_held(&mut tr, hs, hf, hf * k as f64 / PHASES as f64, c, &mut wide);
@@ -312,11 +316,42 @@ impl Plan {
             costs.push(cost);
             // the slower train that waits longest, held as the mean is
             slow.push(most + o.behind);
-            if best.as_ref().map_or(true, |b| cost < b.0 - 1e-9) {
-                best = Some((cost, o));
+            if exact {
+                if best.as_ref().map_or(true, |b| cost < b.0 - 1e-9) {
+                    best = Some((cost, o));
+                }
+            } else {
+                outs.push(o);
             }
         }
-        Outcome { costs, slow, hf, ..best.unwrap().1 }
+        if exact {
+            return Outcome { costs, slow, hf, ..best.unwrap().1 };
+        }
+        // T-3972: when the headways do not repeat within `CYCLE_MAX_S`, average only over the phases the day's drift
+        // actually covers (`n_win` consecutive windows of length `c` across the day), picking the starting phase with
+        // the lowest day-average cost: lines that drift through a whole beat get the beat average, while lines whose
+        // headways nearly repeat only average over the narrow arc of phases they visit.
+        let n_win = (86400.0 / c).round().max(1.0) as usize;
+        let step = (c / hf) * PHASES as f64;
+        let idx = |k: usize, m: usize| ((k as f64 - m as f64 * step).round() as isize).rem_euclid(PHASES as isize) as usize;
+        let (mut best_k, mut best_cost) = (0, f64::INFINITY);
+        for k in 0..PHASES {
+            let day_cost = (0..n_win).map(|m| costs[idx(k, m)]).sum::<f64>() / n_win as f64;
+            if day_cost < best_cost - 1e-9 {
+                (best_k, best_cost) = (k, day_cost);
+            }
+        }
+        let (mut loss, mut behind, mut waits) = (0.0, 0.0, vec![0.0; n]);
+        for m in 0..n_win {
+            let o = &outs[idx(best_k, m)];
+            loss += o.loss;
+            behind += o.behind;
+            for (a, &b) in waits.iter_mut().zip(&o.waits) {
+                *a += b;
+            }
+        }
+        let w = n_win as f64;
+        Outcome { loss: loss / w, waits: waits.into_iter().map(|x| x / w).collect(), behind: behind / w, offset: outs[best_k].offset, costs, slow, hf }
     }
 
     /// The best relative phase at these headways (s) and, per slower train of an hour or more of
@@ -324,7 +359,7 @@ impl Plan {
     pub fn trains_at(&self, hs: f64, hf: f64) -> (Outcome, Vec<Vec<f64>>) {
         let (hs, hf) = (hs.min(HEADWAY_MAX_S), hf.min(HEADWAY_MAX_S));
         let o = self.best(3600.0 / hf, 3600.0 / hs, HEADWAY_MAX_S);
-        let c = cycle(hs, hf);
+        let (c, _) = cycle(hs, hf);
         let mut tr = Trains::default();
         let (o, _) = self.sweep_held(&mut tr, hs, hf, o.offset, (3600.0 / c).ceil().max(1.0) * c, &mut 0.0);
         let n = self.points.len();
@@ -396,19 +431,21 @@ impl Plan {
             fast.clear();
             slows.clear();
             let mut sorted = true;
-            let mut ahead: Option<(f64, bool)> = None;
+            let mut ahead: Option<(f64, f64, bool)> = None;
             for &i in &tr.order {
                 let i = i as usize;
                 let slow = i < ns;
                 let free = if slow { dep[i] + pt.slow[0] - prev_s } else { dep[i] + pt.fast[0] - prev_f };
                 let a = match ahead {
-                    Some((a, s)) => free.max(a + if s && !slow && pt.passing { PASS_CLEAR_S } else { self.spacing }),
+                    // at a passing station a faster train clears the slower one's arrival; at a non-passing stop
+                    // it cannot pass while the slower train is standing there, matching `timing::lead_in` (T-3972)
+                    Some((a, d, s)) => free.max(if s && !slow && pt.passing { a + PASS_CLEAR_S } else { d + self.spacing }),
                     None => free,
                 };
                 arr[i] = a;
                 let d = a + if slow { stand_s } else { stand_f };
                 dep[i] = d;
-                ahead = Some((a, slow));
+                ahead = Some((a, d, slow));
                 if pt.passing {
                     if slow {
                         slows.push(i as u32);
@@ -541,11 +578,10 @@ impl Trains {
 }
 
 /// T-2231: where line `l`'s trains get passed or would pass: the slower line's stops strictly inside
-/// each stretch `l` shares with a slower line, or a faster line shares with it, on double track and
-/// without passing tracks yet, in `l`'s order (the line panel's button, T-2232). Lines that are
-/// planned count as well as running ones. A station is named once, by the first of its stop nodes met (T-3964: its
-/// upgrades are shared, so its price asked through one stop node is every stop node's), and none with a one-track stop
-/// node, or one where a way stops at two platforms (T-4765), is named, as buying passing tracks there is refused.
+/// each stretch `l` shares with a slower line, or a faster line shares with it, on double track or more where the
+/// slower one cannot be passed yet (`passing_at`), in `l`'s order (the line panel's button, T-2232). Lines that are
+/// planned count as well as running ones. A station is named once, by the first of its stop nodes met, and none with a
+/// one-track stop node or on a passing loop is named, as passing tracks there are refused.
 pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     let Some(ls) = lines.get(l as usize).filter(|x| x.ok && !x.is_bus()) else { return vec![] };
     // the stretches look up the piece under each shared entry, which a line still owed its services may have lost
@@ -554,14 +590,15 @@ pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     }
     let live = |x: &LineSvc| x.ok;
     let mut out: Vec<u32> = vec![];
-    let barred = |m: u32| net.one_track(m) || net.two_platforms_a_way(m);
+    // (single track has no passing tracks: a loop station's are T-4796's middle track, not built yet)
+    let barred = |m: u32| net.one_track(m) || crate::track::loops::on_loop(net, m, false);
     let barred = |n: u32| net.station_of(n).map_or_else(|| barred(n), |s| net.station_nodes(s).iter().any(|&m| barred(m)));
     let same = |a: u32, b: u32| a == b || net.station_of(a).is_some_and(|s| net.station_of(b) == Some(s));
     let mut add = |fr: &Run, s: &capacity::Stretch| {
         let sr = &lines[s.line as usize].runs[s.run as usize];
         for k in s.i0 + 1..=s.i1 {
             let n = fr.nodes[k];
-            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.iter().any(|&m| same(m, n)) && net.is_station(n) && net.station_upgrades(n) & upgrades::PASSING == 0 && net.node_tracks(n) > 1 && !barred(n) {
+            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.iter().any(|&m| same(m, n)) && net.is_station(n) && net.node_tracks(n) > 1 && !barred(n) && !passing_at(net, n, sr.segs[s.j0 + k - s.i0 - 1]) && net.station_passing_state(n) == 0 {
                 out.push(n);
             }
         }

@@ -19,6 +19,7 @@ export interface UpgradeEligibilityContext {
   oneTrack: boolean;
   housed: boolean;
   passingBarred: boolean;
+  passingState?: number;
 }
 
 /** Whether any of `ids` (`every`: each of them) is a station building's member. */
@@ -74,8 +75,8 @@ export function upgradeCellState(s: StationInput, bit: number, ctx: UpgradeEligi
     return ctx.housed ? "housedDisabled" : "available";
   }
   if (bit === UPGRADE.passing) {
-    if (on) return "on";
-    return !ctx.doubleTrack || ctx.oneTrack || ctx.passingBarred ? "ineligible" : "available";
+    if (on || (ctx.passingState ?? 0) > 0) return "on";
+    return ctx.oneTrack || ctx.passingBarred ? "ineligible" : "available";
   }
   return "ineligible";
 }

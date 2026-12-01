@@ -148,6 +148,13 @@ pub struct LoopPlan {
     wins: Vec<(f64, f64)>,
 }
 
+impl LoopPlan {
+    /// T-3972: piece `edge` cut at the ends of `wins` (`TrackWorld::loop_splits`), for passing tracks.
+    pub(crate) fn new(edge: u32, wins: Vec<(f64, f64)>) -> LoopPlan {
+        LoopPlan { edge, wins }
+    }
+}
+
 /// The loops stations `stations` (each `wants_loop`) call for, one plan per piece: an anchor's piece, a node's
 /// two-way single pieces. Worked out before any is laid, so a node station's pieces each keep their stretch from it.
 pub fn loop_plans(net: &Network, stations: &[u32]) -> Vec<LoopPlan> {

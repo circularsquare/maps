@@ -36,13 +36,59 @@ pub(crate) fn shinkansen() -> (TrackWorld, Vec<u32>, u32, u32) {
     (w, n, local, express)
 }
 
+/// T-3972: passing tracks at `nodes` laid as real track, built (`TrackWorld::passing_ops`, as an old save's are), in one
+/// edit; `on` false takes them off again (`passing_off`).
 pub(crate) fn set_passing(w: &mut TrackWorld, nodes: &[u32], on: bool) {
-    let ops = nodes.iter().map(|&x| {
-        let mut d = w.net.station_data(x).unwrap();
-        d.upgrades = if on { d.upgrades | PASSING } else { d.upgrades & !PASSING };
-        Op::Station { node: x, data: Some(d) }
-    }).collect();
+    let ops = if on { passing_on(w, nodes) } else { nodes.iter().flat_map(|&x| passing_off(w, x)).collect() };
     w.apply(Op::Batch(ops)).unwrap();
+}
+
+/// The ops laying passing tracks at `nodes`, each station's on the track the ones before leave.
+pub(crate) fn passing_on(w: &mut TrackWorld, nodes: &[u32]) -> Vec<Op> {
+    let (mut ops, mut invs) = (vec![], vec![]);
+    for &x in nodes {
+        let (o, _) = w.passing_ops(x, true).unwrap();
+        invs.push(w.apply_and_derive(Op::Batch(o.clone())).unwrap().0);
+        ops.extend(o);
+    }
+    for inv in invs.into_iter().rev() {
+        w.apply_and_derive(inv).unwrap();
+    }
+    ops
+}
+
+/// The ops taking station `x`'s passing tracks off (the outermost track each side of the pieces it stands on, laid by
+/// `passing_on`) with their platforms, its other platforms and the picks naming them by slot moved back.
+pub(crate) fn passing_off(w: &TrackWorld, x: u32) -> Vec<Op> {
+    use crate::track::net::PlatformAt;
+    let net = &w.net;
+    let pieces: Vec<u32> = match net.anchor_of(x) {
+        Some((e, _)) => vec![e],
+        None => net.node_ports[x as usize].ends().iter().map(|&c| c >> 1).collect(),
+    };
+    let (mut ops, mut gone) = (vec![], vec![]);
+    for e in pieces {
+        let mut d = net.edge_data(e).unwrap();
+        let mut recs = d.tracks.recs().to_vec();
+        let (first, last) = (recs[0].key, recs[recs.len() - 1].key);
+        gone.extend([(e, first), (e, last)]);
+        recs.retain(|r| r.key != first && r.key != last);
+        d.tracks = Tracks::from_recs(recs);
+        ops.push(Op::Edge { id: e, data: Some(d) });
+    }
+    let mut sd = net.station_data(x).unwrap();
+    sd.at.extra.clear();
+    for p in sd.at.axis.iter_mut().flatten() {
+        if let PlatformAt::Slot(s) = p {
+            *s -= 1;
+        }
+    }
+    let _ = gone;
+    ops.push(Op::Station { node: x, data: Some(sd) });
+    if net.anchor_of(x).is_none() {
+        crate::track::world::plats_renamed(net, &mut ops, |m, side, s| (side, if m == x { s.saturating_sub(1) } else { s }));
+    }
+    ops
 }
 
 /// The incremental capacity pass and the lines' figures against everything worked out afresh.
@@ -53,6 +99,14 @@ fn same_as_global(w: &TrackWorld, what: &str) {
     for (l, (x, y)) in w.svc.lines.iter().zip(&g.lines).enumerate() {
         for r in 0..2 {
             assert_eq!((&x.runs[r].holds, &x.runs[r].stop_holds), (&y.runs[r].holds, &y.runs[r].stop_holds), "{what}: line {l} run {r}");
+        }
+        // (a headway line's stand at its ends for its trains' own timetables, `timing::own_ends`, is worked out after the
+        // trains are timed, which `update_all` does not do)
+        let mut y = y.clone();
+        y.end_wait = x.end_wait;
+        let stand = y.close_stand(&w.net, l as u32);
+        for lev in w.net.slots() {
+            y.round_trip[lev] = y.round_trip_at(lev, y.runs[0].prof[lev].duration, y.runs[1].prof[lev].duration, stand);
         }
         assert_eq!((x.round_trip, x.delay), (y.round_trip, y.delay), "{what}: line {l}");
     }
@@ -184,8 +238,8 @@ fn cap_waits(w: &TrackWorld, l: u32) -> f64 {
 }
 
 
-/// T-2231: a station with passing tracks gives each direction two platform tracks: a stop is pooled
-/// over them, and a train that does not stop holds none.
+/// T-3972: a station with passing tracks gives each direction a platform track of its own and one more beside it: a
+/// stopping train holds its own platform track for its whole stop, and a train that does not stop holds none.
 #[test]
 fn passing_tracks_free_the_platform() {
     let (mut w, n, local, express) = shinkansen();
@@ -195,43 +249,53 @@ fn passing_tracks_free_the_platform() {
     assert_eq!(plats.len(), 2, "one a direction");
     for r in plats {
         let us = cap.users_of(r);
-        assert!(us.iter().all(|u| u.line == local), "the express passes on its own track: {us:?}");
-        assert_eq!(us[0].occ, (30.0 + PLATFORM_MARGIN_S) / 2.0);
+        assert!(us.iter().all(|u| u.line == local), "the express passes on another track: {us:?}");
+        assert_eq!(us[0].occ, 30.0 + PLATFORM_MARGIN_S);
     }
     let _ = express;
 }
 
-/// T-2231: the bit is saved and loaded, and the loaded game runs the same.
+/// T-3972: passing tracks are saved as track, with no mark on the station, and the loaded game runs the same.
 #[test]
 fn passing_tracks_save_and_load() {
     let (mut w, n, local, express) = shinkansen();
     set_passing(&mut w, &n[1..6], true);
     let back = TrackWorld::new(super::super::save::decode(&super::super::save::encode(&w.net)).unwrap());
     for &x in &n[1..6] {
-        assert_eq!(back.net.station_data(x).unwrap().upgrades, PASSING);
+        assert_eq!(back.net.station_data(x).unwrap().upgrades, 0);
+        assert_eq!(back.net.node_tracks(x), 4, "two tracks each way");
     }
     for l in [local, express] {
         assert_eq!(back.svc.lines[l as usize].round_trip, w.svc.lines[l as usize].round_trip);
     }
 }
 
-/// T-2231: the price is the platform plus 400 m of the station's track at its level: US$22.5M for a
-/// 200 m ground station, US$45M for a 400 m one on high-speed track, twice over water.
+/// T-3972: the passing tracks button quotes what laying them adds to the blueprint, which Construct then charges, and
+/// offers none at a line's end; the other upgrades keep their prices (T-3574: a tram stop's terminal is 1 km of tram
+/// track, the same 0.5x as rail at ground off street, 0.1x on a street).
 #[test]
 fn passing_tracks_price() {
-    use crate::track::params::TrackKind::{HighSpeed, Regular, Tram};
-    assert!((upgrades::price(PASSING, Lv::of(0), false, 200, Regular) - 22.5).abs() < 1e-9);
-    assert!((upgrades::price(PASSING, Lv::of(0), false, 400, HighSpeed) - 45.0).abs() < 1e-9);
-    assert!((upgrades::price(PASSING, Lv::of(0), true, 200, Regular) - 45.0).abs() < 1e-9);
-    // T-3574: a tram stop's terminal is 1 km of tram track (the same 0.5x as rail at ground, off street; 0.1x on a street), its passing tracks as rail's at that table
-    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, 200, Tram) - 37.5).abs() < 1e-9);
-    assert!((upgrades::price(PASSING, Lv::of(0), false, 200, Tram) - 22.5).abs() < 1e-9);
-    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, 200, crate::track::params::TrackKind::StreetTram) - 7.5).abs() < 1e-9);
-    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(2), false, 200, Tram) - 82.5).abs() < 1e-9);
+    use crate::track::params::TrackKind::{HighSpeed, Tram};
     let (w, n, _, _) = shinkansen();
-    assert!((w.net.station_upgrades_price(n[2], PASSING, false) - 45.0).abs() < 1e-9);
-    // the other upgrades keep their prices
-    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, 400, HighSpeed) - 37.5).abs() < 1e-9);
+    let mut a = crate::track::wasm::TrackApi::of_world(w);
+    assert_eq!(a.station_passing_state(n[2]), 0, "none before");
+    let quote = a.station_upgrade_cost(n[2], PASSING);
+    assert!(quote > 0.0 && quote.is_finite(), "{quote}");
+    assert!(a.station_upgrade_cost(n[0], PASSING).is_nan(), "none at a line's end");
+    let bp0 = a.costs()[0] - a.costs()[1];
+    assert_eq!(a.set_station_upgrade(&[n[2]], PASSING, true), 0, "{}", a.issue_text());
+    let bp1 = a.costs()[0] - a.costs()[1];
+    assert!((bp1 - bp0 - quote).abs() < 1e-6, "hover quote {quote} matches blueprint delta {}", bp1 - bp0);
+    assert_eq!(a.station_passing_state(n[2]), 1, "planned in the blueprint");
+    // (the click pays for the trains the lines need; Construct pays for the track, and any trains)
+    let cash = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert!(cash - a.cash() >= quote - 1e-6, "Construct charges the quote: {} against {quote}", cash - a.cash());
+    assert_eq!(a.station_passing_state(n[2]), 2, "built after Construct");
+    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, Tram) - 37.5).abs() < 1e-9);
+    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, crate::track::params::TrackKind::StreetTram) - 7.5).abs() < 1e-9);
+    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(2), false, Tram) - 82.5).abs() < 1e-9);
+    assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, HighSpeed) - 37.5).abs() < 1e-9);
 }
 
 /// T-2231: the line button's stations: the local's stops strictly inside the shared stretch, from
@@ -295,4 +359,198 @@ fn a_rare_local_behind_a_frequent_express_settles() {
         assert!(holds < 5.0 * (hf + 600.0), "level {lev}: no wait past an express headway and its lead: {holds} s");
     }
     assert!(took < 5.0, "the settle took {took:.1} s");
+}
+
+/// T-3972: `Plan::best` averages only over the phases the day's drift actually covers:
+/// - when headways nearly repeat (e.g. 600.5 s vs 600 s, drifting ~12% of a beat over 24 h), waits stay near the
+///   best phase rather than being inflated to the 24-phase full-beat average;
+/// - when headways drift across a whole beat (e.g. 792.1 s vs 846.5 s), the average matches the full-beat mean.
+#[test]
+fn plan_best_averages_only_the_days_drift() {
+    let (mut w, n, _, _) = shinkansen();
+    set_passing(&mut w, &n[1..6], true);
+    let cap = &w.svc.cap;
+    let plan = (0..cap.res.len()).find_map(|r| cap.plans_of(r).first().cloned()).expect("overtake plan");
+    // Case 1: nearly repeating (600.5 s vs 600.0 s) — day covers ~3 of 24 phases
+    let near = plan.best(3600.0 / 600.0, 3600.0 / 600.5, HEADWAY_MAX_S);
+    let exact = plan.best(3600.0 / 600.0, 3600.0 / 600.0, HEADWAY_MAX_S);
+    let mean_all_near = {
+        let mut tr = Trains::default();
+        let (c, ex) = cycle(600.5, 600.0);
+        assert!(!ex);
+        let mut sum = 0.0;
+        let mut wide = 0.0;
+        for k in 0..PHASES {
+            let (o, _) = plan.sweep_held(&mut tr, 600.5, 600.0, 600.0 * k as f64 / PHASES as f64, c, &mut wide);
+            sum += o.waits.iter().sum::<f64>() + o.behind;
+        }
+        sum / PHASES as f64
+    };
+    let near_held = near.waits.iter().sum::<f64>() + near.behind;
+    let exact_held = exact.waits.iter().sum::<f64>() + exact.behind;
+    assert!(near_held < mean_all_near - 20.0, "near-repeat {near_held:.1} s should be well below 24-phase mean {mean_all_near:.1} s (exact {exact_held:.1} s)");
+    // Case 2: full-beat drift (792.1 s vs 846.5 s) — day covers ~7 beats
+    let drift = plan.best(3600.0 / 846.5, 3600.0 / 792.1, HEADWAY_MAX_S);
+    let mean_all_drift = {
+        let mut tr = Trains::default();
+        let (c, ex) = cycle(792.1, 846.5);
+        assert!(!ex);
+        let mut sum = 0.0;
+        let mut wide = 0.0;
+        for k in 0..PHASES {
+            let (o, _) = plan.sweep_held(&mut tr, 792.1, 846.5, 846.5 * k as f64 / PHASES as f64, c, &mut wide);
+            sum += o.waits.iter().sum::<f64>() + o.behind;
+        }
+        sum / PHASES as f64
+    };
+    let drift_held = drift.waits.iter().sum::<f64>() + drift.behind;
+    assert!((drift_held - mean_all_drift).abs() < 25.0, "full-beat drift {drift_held:.1} s should match 24-phase mean {mean_all_drift:.1} s");
+}
+
+/// T-3972: a single-track station standing on its passing loop at a joint of two pieces is refused passing tracks.
+#[test]
+fn passing_tracks_refused_on_joint_loop_station() {
+    let mut w = world();
+    let n = [node(&mut w, 0.0, 0.0, 0), node(&mut w, 4000.0, 0.0, 0), node(&mut w, 8000.0, 0.0, 0)];
+    for k in 0..2 {
+        let id = w.net.alloc_edge();
+        w.apply(Op::Edge { id, data: Some(EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(1), pis: vec![], built: true, off: false, thru: vec![], kind: crate::track::params::TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    }
+    for &x in &n {
+        station(&mut w, x, 200);
+    }
+    w.lay_old_loops();
+    let mut a = crate::track::wasm::TrackApi::of_world(w);
+    assert!(crate::track::loops::on_loop(&a.w.net, n[1], false), "joint station is on its loop");
+    assert!(a.station_upgrade_cost(n[1], PASSING).is_nan(), "joint loop station refused passing tracks");
+    assert_ne!(a.add_passing_tracks(&[n[1]]), 0, "click refused on joint loop station");
+}
+
+/// T-3972: 5-station double line, local and express both every 10 min where express never catches local;
+/// adding passing tracks at the middle station should not lengthen the local's round trip.
+#[test]
+fn passing_tracks_where_express_never_catches_local_change_nothing() {
+    for (step_m, terms, fast, hws) in [
+        (4500.0, true, false, [6.0, 6.0, 6.0]),
+        (9500.0, false, false, [6.0, 6.0, 6.0]),
+        (10500.0, true, false, [6.0, 6.0, 6.0]),
+        (10500.0, true, false, [6.0, 4.0, 3.0]),
+        (9500.0, false, false, [6.0, 4.0, 3.0]),
+    ] {
+        let mut w = world();
+        let kind = if fast { crate::track::params::TrackKind::HighSpeed } else { crate::track::params::TrackKind::Regular };
+        let n: Vec<u32> = (0..5).map(|k| node(&mut w, k as f64 * step_m, 0.0, 0)).collect();
+        for k in 0..4 {
+            let id = w.net.alloc_edge();
+            w.apply(Op::Edge { id, data: Some(EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        }
+        for &x in &n {
+            station(&mut w, x, 200);
+        }
+        if terms {
+            crate::track::tests::terminals_at_dead_ends(&mut w);
+        }
+        let local = headway_line(&mut w, &n, hws);
+        let express = headway_line(&mut w, &[n[0], n[4]], hws);
+        if fast {
+            for l in [local, express] {
+                let mut d = w.net.line_data(l).unwrap();
+                d.fast = true;
+                w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+            }
+        }
+        let rt0 = w.svc.lines[local as usize].round_trip[HIGH];
+        let ew0 = w.svc.lines[local as usize].end_wait[HIGH];
+        let ert0 = w.svc.lines[express as usize].round_trip[HIGH];
+        set_passing(&mut w, &[n[2]], true);
+        let rt1 = w.svc.lines[local as usize].round_trip[HIGH];
+        let ew1 = w.svc.lines[local as usize].end_wait[HIGH];
+        let vars: Vec<Vec<f64>> = (0..2).map(|r| w.svc.lines[local as usize].runs[r].vars[HIGH].iter().map(|v| v.prof.duration).collect()).collect();
+        let durs = [w.svc.lines[local as usize].runs[0].prof[HIGH].duration, w.svc.lines[local as usize].runs[1].prof[HIGH].duration];
+        let ph = (w.net.line_phase_of(local)[HIGH], w.net.line_phase_of(express)[HIGH]);
+        let sp = (w.net.line_split_of(local)[HIGH], w.net.line_split_of(express)[HIGH]);
+        let lat_l = w.svc.lattice(&w.net, local as usize).unwrap();
+        let lat_e = w.svc.lattice(&w.net, express as usize).unwrap();
+        let x0 = (lat_e.phase[HIGH] - lat_e.lead - (lat_l.phase[HIGH] - lat_l.lead)).rem_euclid(600.0);
+        let x1 = (lat_e.phase[HIGH] + lat_e.off[HIGH] - lat_e.lead - (lat_l.phase[HIGH] + lat_l.off[HIGH] - lat_l.lead)).rem_euclid(600.0);
+        let cap_waits: Vec<f64> = (0..w.svc.cap.res.len()).filter(|&r| w.svc.cap.wait_for(r).is_some()).map(|r| w.svc.cap.delay[r][HIGH]).collect();
+        let plans_slow: Vec<Vec<f64>> = (0..w.svc.cap.res.len()).flat_map(|r| w.svc.cap.plans_of(r)).map(|p| p.outcome(&w.net, HIGH).slow.clone()).collect();
+        assert!((rt1 - rt0).abs() < 30.0, "step={step_m} terms={terms} fast={fast} hws={hws:?}: local rt {rt0:.1} -> {rt1:.1} (exp {ert0:.1}), ew {ew0:?} -> {ew1:?}, durs={durs:.1?}, vars={vars:.1?}, x=({x0:.1},{x1:.1}), ph={ph:?}, sp={sp:?}, cap_waits={cap_waits:?}, slow0={:?}", plans_slow.first().map(|v| v.iter().map(|x| x.round() as i32).collect::<Vec<_>>()));
+    }
+}
+
+/// T-3972: on constructed track, adding passing tracks puts them in the blueprint and immediately stops re-offering
+/// them in the line panel, `passing_cost`, and `add_passing_tracks`; after Construct, the local stops on the outer
+/// platform track while the express stays on the inner through track.
+#[test]
+fn passing_tracks_not_reoffered_and_local_moves_to_outer() {
+    let (w, n, local, express) = shinkansen();
+    let mut a = crate::track::wasm::TrackApi::of_world(w);
+    let mid = n[2];
+    assert!(a.passing_spots(express).contains(&mid), "offered before");
+    assert!(a.passing_cost(&[mid]).is_finite());
+    assert_eq!(a.add_passing_tracks(&[mid]), 0, "{}", a.issue_text());
+    assert_eq!(a.station_passing_state(mid), 1, "planned in blueprint");
+    assert!(!a.passing_spots(express).contains(&mid), "not re-offered in line panel while planned");
+    assert!(a.passing_cost(&[mid]).is_nan(), "passing_cost NaN while planned");
+    assert_ne!(a.add_passing_tracks(&[mid]), 0, "second click refused while planned");
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    assert_eq!(a.station_passing_state(mid), 2, "built after Construct");
+    assert!(!a.passing_spots(express).contains(&mid), "not re-offered after Construct");
+    assert!(a.passing_cost(&[mid]).is_nan(), "passing_cost NaN after Construct");
+    // local and express arrive at mid on different tracks (local on outer, express on inner)
+    let track_at = |l: u32| a.w.net.line_path(l).iter().find(|&&p| a.w.net.path_nodes(p).1 == mid).and_then(|&p| a.w.net.track_of(p));
+    let (tl, te) = (track_at(local), track_at(express));
+    assert!(tl.is_some() && te.is_some() && tl != te, "local and express use different tracks at mid: local={tl:?} express={te:?}");
+}
+
+/// T-3972 (Finding 2): Construct does not move a lone stopping line (no through line) onto the outer track when
+/// building planned tracks, and does not override an explicit platform pick on already-built passing tracks when
+/// another station is constructed later.
+#[test]
+fn construct_preserves_lone_stopping_line_and_existing_picks() {
+    let (w, n, local, express) = shinkansen();
+    let mut a = crate::track::wasm::TrackApi::of_world(w);
+    let mid = n[2];
+    // Build passing tracks at mid (express passes through, so local moves to outer)
+    assert_eq!(a.add_passing_tracks(&[mid]), 0, "{}", a.issue_text());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    // Player explicitly moves local back to the inner platform at mid (T-4772)
+    let outer_place = a.w.net.line_places(local).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
+    let inner_place = a.w.net.side_places(mid, 0).into_iter().find(|&p| p != outer_place).unwrap();
+    assert_eq!(a.platform_stop(local, mid, 0, inner_place as u32), 0, "{}", a.issue_text());
+    // Without a through line (remove express), Construct at n[4] leaves the lone stopping line on its inner platform
+    assert_eq!(a.remove_line(express), 0, "{}", a.issue_text());
+    let other = n[4];
+    assert_eq!(a.add_passing_tracks(&[other]), 0, "{}", a.issue_text());
+    let inner_other = a.w.net.line_places(local).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let place_other = a.w.net.line_places(local).iter().find(|x| x.0 == other && x.1 == 0).unwrap().2;
+    assert_eq!(place_other, inner_other, "lone stopping line without through line stays on its inner platform");
+    let place_mid = a.w.net.line_places(local).iter().find(|x| x.0 == mid && x.1 == 0).unwrap().2;
+    assert_eq!(place_mid, inner_place, "existing explicit platform pick at mid kept across later Construct");
+}
+
+/// T-3972 (Finding 4): a joint station between two equal-count pieces whose layouts place passing tracks differently
+/// (e.g. A A B vs A A A) is refused by `passing_quote` and `lay_old_passing`.
+#[test]
+fn joint_station_with_uneven_layouts_refused_passing_tracks() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::net::{PlatformAt, PlatformsAt, StationData};
+    use crate::track::tracks::{Join, TrackRec};
+    let mut w = world();
+    let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 2000.0, 0.0, 0)).collect();
+    let rec = |key: u8, way: u8| TrackRec { key, way, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None };
+    let e0 = w.net.alloc_edge();
+    w.apply(Op::Edge { id: e0, data: Some(EdgeData { a: n[0], b: n[1], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_BA)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    let e1 = w.net.alloc_edge();
+    w.apply(Op::Edge { id: e1, data: Some(EdgeData { a: n[1], b: n[2], tracks: Tracks::from_recs(vec![rec(0, WAY_AB), rec(1, WAY_AB), rec(2, WAY_AB)]), pis: vec![], built: true, off: false, thru: vec![], kind: Default::default(), sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+    let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(2))], extra: vec![PlatformAt::Slot(1)] };
+    w.apply(Op::Station { node: n[1], data: Some(StationData { platform: 200, name: "J".into(), named: true, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None }) }).unwrap();
+    assert!(w.net.passing_quote(n[1]).is_nan(), "quote refused on uneven joint layouts");
+    let mut sd = w.net.station_data(n[1]).unwrap();
+    sd.upgrades |= PASSING;
+    w.apply(Op::Station { node: n[1], data: Some(sd) }).unwrap();
+    assert_eq!(w.lay_old_passing(), 0, "lay_old_passing refuses uneven joint layouts");
+    assert_eq!(w.net.station_upgrades(n[1]) & PASSING, 0, "PASSING bit cleared");
 }

@@ -686,6 +686,13 @@ pub fn track_cost_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[
     c
 }
 
+/// `track_cost_s` over the sub-span `[a, b]` of a piece of length `len`, US$M.
+pub fn track_cost_span(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], a: f64, b: f64, share: f64, kind: TrackKind) -> f64 {
+    let mut c = 0.0;
+    track_cost_parts_span(len, vert, water, terrain, a, b, share, kind, |_, _, _, _, _, cost| c += cost);
+    c
+}
+
 /// What the preview's multiplier is measured against: single track's 0.6, and the kind's own price scale
 /// (high speed's 1.5), so the multiplier is the level's figure from the kind's table.
 pub fn price_scale(tracks: u8, kind: TrackKind) -> f64 {
@@ -705,10 +712,18 @@ pub fn track_cost_parts_t(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terra
 }
 
 /// `track_cost_parts_t` for a piece whose tracks cost `share` of double track (`tracks_share`).
-pub fn track_cost_parts_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], share: f64, kind: TrackKind, mut part: impl FnMut(Lv, bool, bool, u8, f64, f64)) {
+pub fn track_cost_parts_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], share: f64, kind: TrackKind, part: impl FnMut(Lv, bool, bool, u8, f64, f64)) {
+    track_cost_parts_span(len, vert, water, terrain, 0.0, len, share, kind, part);
+}
+
+fn track_cost_parts_span(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terrain: &[[f64; 3]], a: f64, b: f64, share: f64, kind: TrackKind, mut part: impl FnMut(Lv, bool, bool, u8, f64, f64)) {
+    let (lo, hi) = (a.max(0.0), b.min(len));
+    if hi <= lo {
+        return;
+    }
     let mut cuts: Vec<f64> = Vec::with_capacity(vert.len() + 2 * water.len() + 2 * terrain.len() + 2);
-    cuts.push(0.0);
-    cuts.push(len);
+    cuts.push(lo);
+    cuts.push(hi);
     cuts.extend(vert.iter().map(|p| p[0]));
     for w in water {
         cuts.push(w[0]);
@@ -723,7 +738,7 @@ pub fn track_cost_parts_s(len: f64, vert: &[[f64; 2]], water: &[[f64; 2]], terra
     let spec = kind.spec();
     let track_f = share;
     for w in cuts.windows(2) {
-        let (u, v) = (w[0].max(0.0), w[1].min(len));
+        let (u, v) = (w[0].max(lo), w[1].min(hi));
         if v <= u {
             continue;
         }

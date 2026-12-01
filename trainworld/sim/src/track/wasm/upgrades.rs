@@ -18,16 +18,16 @@ impl TrackApi {
         if bit.count_ones() != 1 || bit & upgrades::ALL == 0 {
             return self.refuse(Issue::NoSuchNode { node: nodes.first().copied().unwrap_or(u32::MAX) });
         }
+        // T-3972: passing tracks are track, laid by `add_passing_tracks`; taken away as track is
+        if bit == upgrades::PASSING {
+            return if on { self.add_passing_tracks(nodes) } else { self.refuse(Issue::PassingHere { node: nodes.first().copied().unwrap_or(u32::MAX) }) };
+        }
         let (mut ops, mut built) = (vec![], false);
         for node in self.stop_nodes(nodes) {
             let Some(mut d) = self.w.net.station_data(node) else { return self.refuse(Issue::NoSuchNode { node }) };
-            // T-3332: a one-track station has no terminal and no passing tracks
-            if on && d.one != 0 && bit & (upgrades::TERMINAL | upgrades::PASSING) != 0 {
+            // T-3332: a one-track station has no terminal
+            if on && d.one != 0 && bit == upgrades::TERMINAL {
                 return self.refuse(Issue::OneTrackHere { node });
-            }
-            // T-4765: nor passing tracks where a way already stops at two platforms
-            if on && bit == upgrades::PASSING && self.w.net.two_platforms_a_way(node) {
-                return self.refuse(Issue::PassingHere { node });
             }
             // T-3419: a port takes the waiting room and nothing else
             if on && d.berth.is_some() && bit != upgrades::WAITING_ROOM {
@@ -55,23 +55,58 @@ impl TrackApi {
     }
 
     /// One upgrade's price at a station, US$M (0 for no station): at each of its stop nodes, as `set_station_upgrade`
-    /// through `node` charges it. T-4770: NaN for passing tracks where `set_station_upgrade` refuses them (a way stops
-    /// at two platforms already), so the station panel offers none.
-    pub fn station_upgrade_cost(&self, node: u32, bit: u8) -> f64 {
+    /// through `node` charges it. T-3972: for passing tracks what laying them adds to the blueprint (`add_passing_tracks`),
+    /// NaN where they are refused, so the station panel offers none.
+    pub fn station_upgrade_cost(&mut self, node: u32, bit: u8) -> f64 {
+        if bit == upgrades::PASSING {
+            return self.passing_cost(&[node]);
+        }
         let net = &self.w.net;
         if !net.is_station(node) {
             return 0.0;
-        }
-        if bit == upgrades::PASSING && self.stop_nodes(&[node]).into_iter().any(|n| net.two_platforms_a_way(n)) {
-            return f64::NAN;
         }
         self.stop_nodes(&[node])
             .into_iter()
             .map(|n| {
                 let i = n as usize;
-                upgrades::price(bit, net.node_level[i], net.water_mask.is_water(net.node_x[i], net.node_y[i]), net.platform_len(n), net.node_price_kind(n))
+                upgrades::price(bit, net.node_level[i], net.water_mask.is_water(net.node_x[i], net.node_y[i]), net.node_price_kind(n))
             })
             .sum()
+    }
+
+    /// T-3972 (notes/T-4758.md "Passing tracks as real track"; `track::passing`): passing tracks at each station of
+    /// `nodes` as real track, one more track each way outside its tracks with a platform, in one undoable edit; on
+    /// constructed track the new tracks wait in the blueprint for Construct. A station they can't go at is skipped, and
+    /// with none left the edit is refused with the first one's reason.
+    pub fn add_passing_tracks(&mut self, nodes: &[u32]) -> u32 {
+        match self.passing_plan(nodes) {
+            Ok((ops, fresh)) => {
+                let r = self.run(Op::Batch(ops));
+                if r != 0 {
+                    self.release(&fresh.0, &fresh.1);
+                }
+                r
+            }
+            Err(i) => self.refuse(i),
+        }
+    }
+
+    /// T-3972: read-only quote of what `add_passing_tracks` at `nodes` adds to the blueprint, US$M; NaN where refused.
+    pub fn passing_cost(&self, nodes: &[u32]) -> f64 {
+        let (mut sum, mut any) = (0.0, false);
+        for node in self.stop_nodes(nodes) {
+            let c = self.w.net.passing_quote(node);
+            if c.is_finite() {
+                sum += c;
+                any = true;
+            }
+        }
+        if any { sum } else { f64::NAN }
+    }
+
+    /// T-3972: whether station `node` already has passing tracks: 0 = none, 1 = planned in the blueprint, 2 = built.
+    pub fn station_passing_state(&self, node: u32) -> u8 {
+        self.w.net.station_passing_state(node)
     }
 
     /// T-2231: the stations where `line`'s trains (all shares, T-3335) get passed or would pass a slower line's,
@@ -209,5 +244,41 @@ impl TrackApi {
     pub fn named_stations(&self) -> Vec<u32> {
         let net = &self.w.net;
         (0..net.node_count() as u32).filter(|&n| net.is_station(n) && net.station_named(n)).collect()
+    }
+}
+
+impl TrackApi {
+    /// T-3972: `add_passing_tracks`' ops and the node and edge ids they take: each station's laid on the network as the
+    /// ones before it leave it (sketched, so stations on one piece each cut it as it then is), refused stations skipped.
+    fn passing_plan(&mut self, nodes: &[u32]) -> Result<(Vec<Op>, (Vec<u32>, Vec<u32>)), Issue> {
+        let (mut ops, mut fresh, mut invs, mut why) = (vec![], (vec![], vec![]), vec![], None);
+        for node in self.stop_nodes(nodes) {
+            let r = self.w.passing_ops(node, false).and_then(|(o, f)| match self.w.sketch(Op::Batch(o.clone()), false) {
+                Ok(inv) => Ok((o, f, inv)),
+                Err(v) => {
+                    self.release(&f.0, &f.1);
+                    Err(v.into_iter().next().unwrap_or(Issue::PassingHere { node }))
+                }
+            });
+            match r {
+                Ok((o, f, inv)) => {
+                    ops.extend(o);
+                    fresh.0.extend(f.0);
+                    fresh.1.extend(f.1);
+                    invs.push(inv);
+                }
+                Err(i) => {
+                    why.get_or_insert(i);
+                }
+            }
+        }
+        for inv in invs.into_iter().rev() {
+            self.w.unsketch(inv);
+        }
+        match (ops.is_empty(), why) {
+            (true, Some(i)) => Err(i),
+            (true, None) => Err(Issue::NoSuchNode { node: nodes.first().copied().unwrap_or(u32::MAX) }),
+            _ => Ok((ops, fresh)),
+        }
     }
 }

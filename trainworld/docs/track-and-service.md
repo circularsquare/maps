@@ -1001,14 +1001,22 @@ Full design, numbers and sources: `notes/T-008.md`.
     through station turn alike, and "terminal = 30 trains an hour" is all a player needs). The
     map draws no sidings and no train past the platform (T-3053); it draws the box's two ends as thick dark bars
     reaching a little past its sides, like buffer stops (T-1416).
-  - **Passing tracks** (T-2231, notes/T-2228.md; bit 8): a second platform track each way, the
-    outer one for trains that stop, the inner one for trains that pass and a second train stopping.
-    Slower lines that stop there wait for faster ones to pass (6.2, "Behind slower trains"). Priced
-    as the platform plus 0.4 km of double track at the station's level, 1.5 times on high-speed
-    track, twice over water (`upgrades::price`): US$22.5M for a 200 m ground station, US$45M for a
-    400 m high-speed one. A tram stop has the terminal and passing tracks too (T-3574, Anita 2026-11-17), at the tram
-    kind's level table instead of rail's (the terminal US$37.5M off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344). Works on double track only, and not where trains one way already stop at two platforms (two tracks running the same way: refused, `PassingHere`, and ignored where bought; T-4765). `TrackApi::passing_spots(line)`: the
-    stations where a line's trains get passed or would pass a slower line's, without them yet.
+  - **Passing tracks** (T-2231, T-3972, T-4796; `track/passing.rs`, notes/T-3972.md): real track, not a
+    saved bit. At any station on two or more tracks (rail or off-street tram, up to 16 tracks; refused on single track,
+    a passing loop, a port, a BRT stop, a busway, street tram, a station joined across pieces, a junction or end, or
+    where another station's platforms sit inside the cut, `PassingHere`), the button cuts the station's piece past its
+    platforms (`RUN_OUT_M`, 20 m, or its spread's S plus `SPREAD_CLEAR_M` + 1 m where its platforms have faces) and
+    lays one more track each way outside the outermost track running that way, with a platform on each (facing the old
+    one where that faces out, else away; none where the station has no faces), meeting the tracks beyond by `Auto`'s
+    rule. On constructed track the new tracks wait in the blueprint for Construct, priced as track and platforms
+    (`TrackApi::passing_cost`). Nothing is marked: overtakes read the tracks (`Network::passes_beside`, `overtake::passing_at`:
+    another constructed track of the station's piece runs the stopping train's way, parting from its own before the
+    station and meeting it again after, through plain joints up to 4 nodes each way). Old saves' `PASSING` bit is
+    cleared on load and laid free as real track where it fits (`TrackWorld::lay_old_passing`). A tram stop has the
+    terminal too (T-3574, Anita 2026-11-17), at the tram kind's level table instead of rail's (the terminal US$37.5M
+    off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and
+    ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344). `TrackApi::passing_spots(line)`: the
+    stations where a line's trains get passed or would pass a slower line's, where the slower one cannot be passed yet.
   - **Park and ride**: a ride to or from the station costs 10 perceived minutes less ([demand-mode.md](demand-mode.md),
     `kernel::ride_fixed`); a P after the station's name. Drawn as a car park beside the complex (below).
   - **Waiting room**: a wait for a train there counts at 0.8 of its minutes in route and mode
@@ -1133,8 +1141,8 @@ they share, lets go any pair of them the player separated (T-4048), and is free.
 (`separate_station`) gives one stop node a station of its own, named as before; nothing is refused, as lines keep
 their stops. Upkeep and prices stay per stop node, each with its own platforms. An edit of a shared field through
 one stop node goes to every stop node and is priced at each (quote and charge alike): Construct, switching a blueprint
-off, an upgrade (refused if any stop node is one-track and it is a terminal or passing tracks); one stop node going to
-one track is refused while the station has a terminal or passing tracks (`OneTrackJoined`), and separating two stop
+off, an upgrade (refused if any stop node is one-track and it is a terminal); one stop node going to
+one track is refused while the station has a terminal (`OneTrackJoined`), and separating two stop
 nodes of one station keeps nothing apart; the app's complexes take a station's
 stop nodes as linked (`station_stop_joins`). The save lists the stop nodes after a station's first in `LSJ1`. A stop node holds any number of platform edges, each on one
 track with an id of its own (`PlatformId`, T-4517, not saved): the two its axis names (`one` says which exist) and, only
@@ -1239,9 +1247,9 @@ lines is plain track for capacity: a branch no train uses yet does not cut the s
 - platform track: dwell + 60 s per stopping train, 40 s per passing one, turnaround + 60 s
   for a short-turn ending at a through station (15 an hour at the default 3 minutes). A
   single-track platform shares both directions. A one-track station on double track (T-3332) has the
-  platform on its one track; trains on the other track hold nothing there. With **passing tracks** (T-2231) a stopping train
-  holds one of two platform tracks, (dwell + 60 s) / 2 pooled, and a train that does not stop
-  holds none.
+  platform on its one track; trains on the other track hold nothing there. Where another constructed track runs the
+  same way beside a station, parting before it and meeting after (`overtake::passing_at`, T-3972), a stopping train
+  holds its own platform track for dwell + 60 s and a train that does not stop takes the free track and holds none.
 - turning at a station (T-3107, Anita 2026-11-10: a dead end and a through station are the same to
   the game; no player text mentions a dead end): a train ending its line there or reversing partway
   holds one place for max(turnaround + 60 s, 240 s), pooled over the places the station has
@@ -1289,8 +1297,10 @@ right and ride times a little short. Different lines on one stretch still queue.
 
 **Behind slower trains** (T-1924, notes/T-1900.md N1; Anita 2026-11-02). A faster line on a stretch
 of track it shares with a slower one in the same direction catches it up and follows it, unless the
-slower one stops at a station with passing tracks inside the stretch (below). A shared stretch is a run of path entries both
-lines take one after the other (same edge, same direction), cut where either turns back or they part.
+slower one stops at a station where it can be passed inside the stretch (below). A shared stretch is a run of path entries both
+lines take one after the other (same edge, same direction), cut where either turns back or they part (a parting onto
+another track of the same piece, part and way carries the stretch on only where the slower run stops there and comes
+back onto the faster run's track, T-3972).
 Quad track is two edges, so lines on its two pairs share nothing and an express on its own pair keeps
 its speed. Over the stretch the slower line takes `D` longer than the faster one from their free
 profiles (leaving the entry; the faster one reaching the exit, the slower one leaving it, or reaching

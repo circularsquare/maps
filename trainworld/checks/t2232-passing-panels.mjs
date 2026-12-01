@@ -98,10 +98,9 @@ try {
   }
   await shade(page, 'light');
 
-  // one click: one edit, all five, the station value up by the price shown (the charge also buys
-  // the trains the local now needs for its headway)
+  // one click: one edit, all five added to the blueprint at the price shown, button gone, then Construct builds them
   const priceShown = Number(btn?.text.match(/\$([\d.]+)M$/)?.[1] ?? NaN);
-  const value0 = await page.evaluate(() => window.tw.world.value.money.builtValue);
+  const bp0 = await page.evaluate(() => window.tw.world.value.money.blueprintCost);
   await page.evaluate(() => {
     const c = window.tw.client;
     window.__edits = [];
@@ -114,13 +113,21 @@ try {
   const edits = await page.evaluate(() => window.__edits);
   console.log('edits', JSON.stringify(edits));
   check(edits.length === 1 && edits[0].op === 'stationUpgrade' && edits[0].bit === 8 && edits[0].nodes?.length === 5, `one stationUpgrade edit with five stations (${edits.length} edits)`);
-  const value1 = await page.evaluate(() => window.tw.world.value.money.builtValue);
-  const tracks = (value1 - value0) / 1e6;
-  check(Math.abs(tracks - priceShown) < 0.05, `passing tracks cost $${tracks.toFixed(1)}M against $${priceShown}M shown (charged $${edits[0]?.charge?.toFixed(1)}M with trains)`);
-  const bits = await page.evaluate((stops) => { const st = window.tw.world.value.save.stations; return stops.map((n) => (st.find((s) => s.num === n)?.upgrades ?? 0) & 8); }, built.stops);
-  check(bits.join(',') === '0,8,8,8,8,8,0', `passing tracks at the five middle stations (${bits.join(',')})`);
-  const notice = await page.evaluate(() => [...document.querySelectorAll('body *')].map((e) => e.childElementCount === 0 ? e.textContent : '').find((t) => t.startsWith('Passing tracks built')) ?? '');
-  check(notice.startsWith(`Passing tracks built at 5 stations for $${btn?.text.match(/\$([\d.]+M)$/)?.[1]}.`), `the notice reads "${notice}"`);
+  const bp1 = await page.evaluate(() => window.tw.world.value.money.blueprintCost);
+  const tracks = (bp1 - bp0) / 1e6;
+  check(Math.abs(tracks - priceShown) < 0.05, `passing tracks blueprint delta $${tracks.toFixed(1)}M against $${priceShown}M shown`);
+  const notice = await page.evaluate(() => [...document.querySelectorAll('body *')].map((e) => e.childElementCount === 0 ? e.textContent : '').find((t) => t.startsWith('Passing tracks added')) ?? '');
+  check(notice === 'Passing tracks added to the blueprint at 5 stations.', `the notice reads "${notice}"`);
+  const plannedAfter = await readPanel(page);
+  check(!plannedAfter.buttons.some((b) => b.text.startsWith('Add passing tracks')), 'the button is gone once passing tracks are in the blueprint');
+  const builtRes = await page.evaluate(() => window.tw.client.edit({ op: 'constructAll' }));
+  check(!!builtRes?.ok, 'constructAll built the passing tracks');
+  await page.waitForTimeout(2500);
+  const trackCounts = await page.evaluate((stops) => {
+    const w = window.tw.world.value;
+    return stops.map((n) => Math.max(0, ...w.edges.filter((e) => e.a === n || e.b === n).map((e) => e.tracks ?? 2)));
+  }, built.stops);
+  check(trackCounts.join(',') === '2,4,4,4,4,4,2', `four tracks at the five middle stations (${trackCounts.join(',')})`);
 
   // the express after: no following, no button
   await page.waitForTimeout(1500);
@@ -156,9 +163,9 @@ try {
   // the station panel's fourth upgrade
   await select(page, { kind: 'station', station: String(built.stops[2]) });
   await page.waitForTimeout(800);
-  const up = await page.evaluate(() => { const b = document.querySelector('#inspector button[aria-label="Passing tracks"]'); return b && { tip: b.dataset.tip, pressed: b.getAttribute('aria-pressed') }; });
+  const up = await page.evaluate(() => { const b = document.querySelector('#inspector button[aria-label="Passing tracks"]'); return b && { tip: b.dataset.tip, pressed: b.getAttribute('aria-pressed'), disabled: b.disabled }; });
   console.log('station upgrade', JSON.stringify(up));
-  check(!!up && up.pressed === 'true' && up.tip.startsWith('Passing tracks\nAllow faster trains to pass slower trains that are stopped here.\nCosts $'), 'the station panel shows passing tracks built, with its hover');
+  check(!!up && up.pressed === 'true' && up.disabled && up.tip === 'Passing tracks\nAllow faster trains to pass slower trains that are stopped here.', 'the station panel shows passing tracks built, disabled, with its hover');
   await page.evaluate(() => { let s = document.querySelector('#inspector'); while (s && s.scrollHeight <= s.clientHeight + 1) s = s.parentElement; if (s) s.scrollTop = 0; });
   await page.locator('#inspector button[aria-label="Passing tracks"]').hover();
   await page.waitForTimeout(700);

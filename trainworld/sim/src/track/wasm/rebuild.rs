@@ -536,9 +536,9 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
 }
 
 /// T-3339: the stretches of double piece `e` that its stations keep double going single (`loops::station_windows`):
-/// T-3971: a station with passing tracks, or with a platform each way, which on single track stands on a passing loop.
+/// T-3971: a station with a platform each way, which on single track stands on a passing loop.
 fn passing_keep(net: &Network, e: u32) -> Vec<(f64, f64)> {
-    let keeps = |m: u32| net.station_upgrades(m) & crate::track::upgrades::PASSING != 0 || (!net.one_track(m) && net.axis_platform_ids(m).iter().all(|p| p.is_some()));
+    let keeps = |m: u32| !net.one_track(m) && net.axis_platform_ids(m).iter().all(|p| p.is_some());
     crate::track::loops::station_windows(net, e, &keeps)
 }
 

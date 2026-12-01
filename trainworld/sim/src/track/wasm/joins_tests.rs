@@ -83,7 +83,7 @@ fn two_stations() -> (TrackApi, u32, u32) {
 /// them for another; separating two stop nodes of one station keeps nothing apart.
 #[test]
 fn shared_fields_go_to_every_stop_node() {
-    use crate::track::upgrades::{PASSING, WAITING_ROOM};
+    use crate::track::upgrades::{PASSING, TERMINAL, WAITING_ROOM};
     let (mut a, sa, sb) = two_stations();
     assert_eq!(a.join_station(sb, sa), 0, "{:?}", a.issue_kinds());
     assert_eq!(a.separate(sa, sb, &[sa, sb]), 1, "one station: nothing to keep apart");
@@ -98,7 +98,10 @@ fn shared_fields_go_to_every_stop_node() {
     assert!(a.w.net.station_built(sa) && a.w.net.station_built(sb));
     assert!((a.last_charge() - quote).abs() < 1e-9 && quote > 0.0, "quote {quote}, charge {}", a.last_charge());
 
-    for bit in [WAITING_ROOM, PASSING] {
+    // T-3972: no passing tracks at a station across pieces
+    assert!(a.station_upgrade_cost(sa, PASSING).is_nan() && a.station_upgrade_cost(sb, PASSING).is_nan());
+    assert_eq!(a.set_station_upgrade(&[sa], PASSING, true), 1);
+    for bit in [WAITING_ROOM, TERMINAL] {
         let quote = a.station_upgrade_cost(sa, bit);
         assert_eq!(quote, a.station_upgrade_cost(sb, bit));
         assert_eq!(a.set_station_upgrade(&[sa], bit, true), 0, "{:?}", a.issue_kinds());

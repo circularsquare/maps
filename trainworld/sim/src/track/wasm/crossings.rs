@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
-use crate::track::net::{PlatformAt, PlatformWay, PlatformsAt};
+use crate::track::net::{PlatformAt, PlatformsAt};
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, stations pinned to slots, lines moved),
@@ -353,43 +353,6 @@ impl TrackApi {
         Ok((ops, shifted))
     }
 
-    /// T-4024: the slot (across node `m`, looking along its axis) of the track each of the station's two platforms
-    /// serves by the axis today (`stop_point`), None for a platform it does not have.
-    fn axis_platform_slots(&self, m: u32) -> [Option<u8>; 2] {
-        let net = &self.w.net;
-        let p = &net.node_ports[m as usize];
-        let mut out = [None; 2];
-        for k in 0..p.n as usize {
-            let c = p.end[k];
-            // trains arrive at the node there on tracks running toward its end `c & 1`
-            let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
-            for t in net.piece_tracks(c >> 1) {
-                if net.track(t).way & inn == 0 {
-                    continue;
-                }
-                let Some(sp) = net.stop_point(m, p.side[k], t) else { continue };
-                let i = match net.platform(sp.platform).map(|p| p.way) {
-                    Some(PlatformWay::Along) => 0,
-                    Some(PlatformWay::Against) => 1,
-                    _ => continue,
-                };
-                if out[i].is_none() {
-                    out[i] = net.axis_slot(m, t);
-                }
-            }
-        }
-        // a platform no arriving track stops at (a terminus's second, where trains arrive one way only) takes a
-        // track the other does not
-        let have = net.station_data(m).map_or(0, |d| d.one);
-        for i in 0..2 {
-            if out[i].is_none() && (have == 0 || have as usize == i + 1) && p.n > 0 {
-                let c = p.end[0];
-                out[i] = net.piece_tracks(c >> 1).filter_map(|t| net.axis_slot(m, t)).find(|s| out[1 - i] != Some(*s));
-            }
-        }
-        out
-    }
-
     /// T-4770 (T-4758 stage 1): station `m`, its platforms by the node's axis today, with each on the track it serves now
     /// by slot (`axis_platform_slots`, through `moved`), as `check_node` takes them where the pieces there will have
     /// `counts` tracks. None where it cannot be: track ends of more than two pieces at `m`, pieces of different counts,
@@ -400,7 +363,7 @@ impl TrackApi {
             return None;
         }
         let one = net.station_data(m)?.one;
-        let slots = self.axis_platform_slots(m).map(|s| s.map(&moved));
+        let slots = net.axis_platform_slots(m).map(|s| s.map(&moved));
         let fits = |k: usize| match slots[k] {
             Some(s) => (s as usize) < counts.first().copied().unwrap_or(0) && slots[1 - k] != Some(s),
             None => false,

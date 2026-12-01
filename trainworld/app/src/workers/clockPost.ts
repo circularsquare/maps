@@ -159,7 +159,7 @@ const runKey = (l: { id: number; from?: number }): number | string => (l.from ==
  * from scratch and compares (the client compares the merged state too); otherwise changes only */
 export let patchMode = "1";
 /** the network's typed arrays that, when as last posted, are left out of the message (`NetPatch.same`) */
-export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineColours", "sampleLane", "sampleBand", "sampleTrack", "samplePass", "passing", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationPlatforms", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks"] as const;
+export const SAME_FIELDS = ["phases", "meta", "samples", "lineTable", "sampleBend", "bends", "lineCars", "lineColours", "sampleLane", "sampleBand", "sampleTrack", "corridor", "sampleStretch", "sampleStroke", "sampleStrokeBase", "stations", "stationAxis", "stationShape", "stationLine", "stationPlatforms", "stationLength", "stationLinkIdx", "stationLinks", "lots", "junctions", "marks"] as const;
 type SameField = (typeof SAME_FIELDS)[number];
 /** What the client holds: the last network posted (its serial, draw anchor, a copy of each
  * `SAME_FIELDS` array and its edges' points) and the rows of the last state, by id. Cleared to post
@@ -236,9 +236,9 @@ export function keepPosted(k: string, v: ArrayBufferView) {
  * tables (`StateRows.phases`) and the bands' Traffic table (T-4187, `LineBands.corridor`, which the bands read again), never
  * changed in place, and the train samples' tables (T-4153, `NetCache.tables`), which the next build writes in place where
  * they differ, counting it (`writesOf`) */
-const BY_REFERENCE: ReadonlySet<SameField> = new Set(["phases", "corridor", "sampleStroke", "sampleLane", "sampleBand", "sampleStretch", "samplePass"]);
+const BY_REFERENCE: ReadonlySet<SameField> = new Set(["phases", "corridor", "sampleStroke", "sampleLane", "sampleBand", "sampleStretch"]);
 /** the train samples' tables, which `?patch=check` follows as the page holds them (`checkPosted`) */
-const SAMPLE_TABLES = ["sampleStroke", "sampleLane", "sampleBand", "sampleStretch", "samplePass"] as const;
+const SAMPLE_TABLES = ["sampleStroke", "sampleLane", "sampleBand", "sampleStretch"] as const;
 function keepPostedField(out: NetworkBuffers, k: SameField, v: ArrayBufferView) {
   if (!BY_REFERENCE.has(k)) return keepPosted(k, v);
   keepReference(k, v);
