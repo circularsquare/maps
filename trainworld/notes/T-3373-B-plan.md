@@ -750,7 +750,7 @@ bare or bareFlows, which only a zone open bare asks, of the aux worker as before
   - Note: `perf_bench.mjs` under `bench_hold.ps1` was outside this unattended run's command allowlist (and runs flag-off until Stage 9); orchestrator can run it on landing if desired.
 
 **Left for stage 9:**
-- Stage 9: on by default (`?perfOff=split` fallback), exact sums on, smoke expected figures updated once for rounding, docs (`demand-runtime.md`), DECISIONS, changelog.
+- Done (agent `split-zones-stage9`, 2026-11-30; details in `notes/T-3373.md`): flipped `SPLIT` (`"plan"`) and `SUM_FLAGS` (`exactSum: true`) ON by default with `?perfOff=split` fallback (renamed T-409's `perfOff("split")` to `perfOff("oneMarket")`), preserved phone `auxShared` on 1-worker `phoneLoad()`, enabled `coresEstimate(n)` under `Holding`, updated `docs/demand-runtime.md` and `checks/t3373-split-edits.mjs`, added changelog `split-zones-stage9-1`. Typecheck + `t3373-plan` (39/39) + `t3373-sums` (6/6) + `t3373-split-edits` (12/12) pass; browser & `perf_bench` runs await master `T-5130` shader fix and orchestrator `bench_hold.ps1`.
 
 ## Risks
 

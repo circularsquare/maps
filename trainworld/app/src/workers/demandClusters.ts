@@ -93,7 +93,7 @@ function hashOf(parts: (ArrayBufferView | string)[]): string {
 
 /**
  * The network's clusters, each holding at least one population. `whole` (`?perfOff=clusters`)
- * gives one cluster of everything, the network as it came; `oneMarket` (`?perfOff=split`) joins the
+ * gives one cluster of everything, the network as it came; `oneMarket` (`?perfOff=oneMarket`) joins the
  * market's zones into one node. Lines and stations no population can
  * reach belong to no cluster: nobody rides them, so their figures are zero.
  */
@@ -174,7 +174,7 @@ export function splitClusters(n: DemandNetwork, cities: { id: CityId; box: Box }
         }
       }
     }
-    // `?perfOff=split`: the market's zones as one node
+    // `?perfOff=oneMarket`: the market's zones as one node
     if (oneMarket) for (let k = 1; k < M; k++) join(MARKET, MARKET + k);
   }
   // the clusters, in the order of their first population

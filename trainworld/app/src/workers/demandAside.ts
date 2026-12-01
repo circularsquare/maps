@@ -162,7 +162,7 @@ export class DemandAside {
   private asideOff(): string | null {
     if (perfOff("editAside") || perfOff("focus")) return "off";
     if (smallDevice() || addressLimited()) return "device";
-    // (`?split=1`: T-3373 B's solves are all whole, round by round, with no snapshot)
+    // (T-3373 B split pool: no per-worker full-zone snapshot)
     if (this.h.holding) return "split";
     if (this.h.failed || this.asideBroken || this.asideFails >= ASIDE_FAILS) return "pool";
     return null;
@@ -217,7 +217,7 @@ export class DemandAside {
     const no = (refused: string, why: string) => { this.asideEnd(ent, { refused, why }); this.asideNothing(svc); };
     const off = this.asideOff(), cities = this.asideCities(svc);
     // i18n-ignore (the dev log's)
-    if (off) return no(off, off === "off" ? "?perfOff=editAside or focus" : off === "device" ? "a small or address-limited device" : off === "split" ? "?split=1" : this.asideFails >= ASIDE_FAILS ? `the side pool failed ${this.asideFails} times; none until another game` : "the side pool failed; none until the next snapshot");
+    if (off) return no(off, off === "off" ? "?perfOff=editAside or focus" : off === "device" ? "a small or address-limited device" : off === "split" ? "split pool" : this.asideFails >= ASIDE_FAILS ? `the side pool failed ${this.asideFails} times; none until another game` : "the side pool failed; none until the next snapshot");
     if (!shown) return no("snapshot", "no whole snapshot held"); // i18n-ignore
     if (!cities) return no("zones", "the network's reach is not known yet"); // i18n-ignore
     // (the fare test the plan makes, on the page: a fare edit never starts the pool to be refused there)

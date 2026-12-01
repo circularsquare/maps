@@ -7,17 +7,21 @@
  * check loads it in Node (`checks/t3373-sums.mjs`).
  */
 
-/** T-3373 B stage 3, off by default: `?split=1` gives each zone and the market one solving worker (`Holding`,
- * demandPlan.ts), `?split=all` holds everything in every worker through the same code (today's pool) */
+/** T-3373 B (on by default from stage 9): each zone and the market go to their solving holders (`Holding`,
+ * demandPlan.ts). `?perfOff=split` (or `?split=0`) keeps the old unsplit pool; `?split=all` holds everything in
+ * every worker through the same code. */
 export const SPLIT: "off" | "all" | "plan" = (() => {
   if (typeof location === "undefined") return "off";
-  const v = new URLSearchParams(location.search).get("split");
-  return v === "1" ? "plan" : v === "all" ? "all" : "off";
+  const q = new URLSearchParams(location.search);
+  const off = new Set((q.get("perfOff") ?? "").split(",").filter(Boolean));
+  const v = q.get("split");
+  if (v === "0" || off.has("split")) return "off";
+  if (v === "all") return "all";
+  return "plan";
 })();
 
-/** What a solving worker's `init` carries, off by default until stage 4: `?exactSum=1` sums this way (and
- * `?split=1`, whose figures must not depend on which worker holds what); dev `?sumOrder=reverse` takes every such
- * sum's populations in reverse order */
+/** What a solving worker's `init` carries: exact whole-step sums on by default with the split pool (and with
+ * `?exactSum=1` when `?perfOff=split`); dev `?sumOrder=reverse` takes every such sum's populations in reverse order */
 export const SUM_FLAGS: { exactSum?: true; reverseSums?: true } = (() => {
   if (typeof location === "undefined") return {};
   const q = new URLSearchParams(location.search), dev = !!(import.meta as { env?: { DEV?: boolean } }).env?.DEV;

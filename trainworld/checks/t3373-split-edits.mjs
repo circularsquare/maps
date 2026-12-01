@@ -18,7 +18,7 @@ if (nycIdx >= 0) {
   try {
     const page = await ctx.newPage();
     collectErrors(page, errors);
-    await page.goto(`${base}?debug=1&new=1&paused=1&split=1&demandWorkers=2`);
+    await page.goto(`${base}?debug=1&new=1&paused=1&demandWorkers=2`);
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 60000 });
     await page.waitForTimeout(500);
     const t0 = Date.now();
@@ -30,10 +30,13 @@ if (nycIdx >= 0) {
       const v = window.twDemand.view();
       const log = window.twDemand.client.log;
       const cur = log[log.length - 1];
-      return { version: v.version, rail: Math.round(v.railTripsPerDay), memMB: cur.memBytes.map((b) => Math.round((b ?? 0) / 2 ** 20)), barrier: cur.barrier };
+      const est = window.twDemand.cores.estimate(2);
+      return { version: v.version, rail: Math.round(v.railTripsPerDay), memMB: cur.memBytes.map((b) => Math.round((b ?? 0) / 2 ** 20)), barrier: cur.barrier, hasPlan: !!cur.plan, coresEstGB: est ? +(est.bytes / 2 ** 30).toFixed(2) : null };
     });
+    assert.ok(s1.hasPlan, 'default URL runs split pool');
+    assert.ok(s1.coresEstGB !== null && s1.coresEstGB > 0, `coresEstimate available under split (${s1.coresEstGB})`);
     assert.ok(s1.rail > 10_000_000, `NYC real save rail trips (${s1.rail})`);
-    console.log(`PASS  NYC ?split=1 load: ${loadS} s, v${s1.version}, rail ${s1.rail}, WASM MB [${s1.memMB.join(', ')}]`);
+    console.log(`PASS  NYC default-split load: ${loadS} s, v${s1.version}, rail ${s1.rail}, WASM MB [${s1.memMB.join(', ')}], coresEst ${s1.coresEstGB} GB`);
     // 1 edit: +1 train at peak on the busiest non-auto line
     const t1 = Date.now();
     await page.evaluate(async () => {
@@ -137,7 +140,7 @@ if (s8Idx >= 0) {
   console.log(`RUN  split=1 w=3 (reloaded with demandCosts): ${s3.loadS} s, rail ${s3.rail}, WASM MB [${s3.memMB.join(', ')}], nycSolver=${JSON.stringify(s3.nycSolver)}, market=${s3.market}`);
   assert.ok(s3.nycSolver && new Set(s3.nycSolver).size >= 2, `reloaded w=3 NYC copied from saved costs (${JSON.stringify(s3.nycSolver)})`);
   assert.equal(s3.rail, s2.rail, 'reloaded 3-worker split matches rail trips');
-  const u3 = await runNyc('demandWorkers=3', orig);
+  const u3 = await runNyc('perfOff=split&demandWorkers=3', orig);
   console.log(`RUN  unsplit w=3: ${u3.loadS} s, rail ${u3.rail}, WASM MB [${u3.memMB.join(', ')}]`);
   console.log('PASS  stage 8 NYC 2/3 split vs unsplit + save/reload demandCosts');
   process.exit(0);

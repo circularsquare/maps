@@ -278,7 +278,7 @@ export type ToDemand =
       barrier?: boolean;
       /** T-326 `?perfOff=clusters`: solve the network as one cluster */
       whole?: boolean;
-      /** T-409 `?perfOff=split`: the market's zones as one, so its clusters merge through it */
+      /** T-409 `?perfOff=oneMarket`: the market's zones as one, so its clusters merge through it */
       oneMarket?: boolean;
       /** T-756 `?perfOff=reach`: every population on its whole cluster, not its reach */
       wide?: boolean;

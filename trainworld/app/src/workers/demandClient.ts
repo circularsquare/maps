@@ -911,7 +911,8 @@ class DemandClient {
     setSolveWaves(Math.ceil(PERIODS.length / n));
     // i18n-ignore: a stored name or a developer diagnostic
     if (new URLSearchParams(location.search).has("debug")) console.info(`demand workers: ${n} (threads ${navigator.hardwareConcurrency}, memory ${(navigator as { deviceMemory?: number }).deviceMemory ?? "not reported"})`);
-    if (this.holding) this.holding = new Holding(n);
+    // (phones run 1 solving worker with a shared aux worker, T-4103: no split needed there)
+    this.holding = this.holding && !(n === 1 && phoneLoad()) ? new Holding(n) : null;
     this.dealPeriods(n);
     // (a pool of one stays one: `growTo` grows to `poolN` at most)
     this.auxShared = n === 1 && phoneLoad() && !this.holding;
@@ -3414,15 +3415,14 @@ class DemandClient {
   }
 
   /** The game's memory and waits on `n` solving workers, from its own on the workers it runs (null before they have
-   * said their memory and nothing is remembered; T-3373 B's split, `?split=1`, has none). Memory: the Memory row's
-   * reading (`liveBytes`) with `n` solving workers, the largest standing in for any added, floored at this game's last
-   * full reading (`lastCoresMem`) until the live reading passes it so numbers never start low and creep up after a
-   * reload. A wait: this game's last cold load (`lastWait`, the network no more than a fifth bigger or smaller since)
-   * and this page's last edit, each times r(n) / r(the workers it ran on), r(k) = f + (1 - f) x the busiest of k
-   * workers' share of the work (f: LOAD_SERIAL, EDIT_SERIAL); a wait under PACE_SOLVE_MS as it was, being mostly what
-   * workers do not share. */
+   * said their memory and nothing is remembered). Memory: the Memory row's reading (`liveBytes`) with `n` solving
+   * workers (under the split pool each extra worker adds `SPLIT_EXTRA`; unsplit, the largest stands in for any added),
+   * floored at this game's last full reading (`lastCoresMem`) until the live reading passes it so numbers never start
+   * low and creep up after a reload. A wait: this game's last cold load (`lastWait`, the network no more than a fifth
+   * bigger or smaller since) and this page's last edit, each times r(n) / r(the workers it ran on), r(k) = f + (1 - f)
+   * x the busiest of k workers' share of the work (f: LOAD_SERIAL, EDIT_SERIAL); a wait under PACE_SOLVE_MS as it was,
+   * being mostly what workers do not share. */
   coresEstimate(n: number): CoresEstimate | null {
-    if (this.holding) return null;
     const n0 = this.computeN;
     const solving = this.mem.slice(0, n0).map((m) => m?.wasm ?? 0).sort((a, b) => b - a);
     const hasLive = solving.length >= n0 && solving[n0 - 1] > 0;
@@ -3434,13 +3434,23 @@ class DemandClient {
       ? liveBytes(workers, 0) + (n > 1 ? SHARED_AUX_BYTES : 0)
       : liveBytes(workers, aux);
     const liveAux = this.auxShared ? 0 : (this.mem[n0]?.wasm ?? 0);
-    const live = hasLive ? memFor(Array.from({ length: n }, (_, k) => solving[k < n0 ? k : 0]), liveAux) : 0;
-    const kept = savedValid ? memFor(Array.from({ length: n }, () => savedValid.worker), savedValid.aux) : 0;
+    const sum = solving.reduce((a, b) => a + b, 0);
+    const one = this.holding ? Math.max(solving[0] ?? 0, sum - (n0 - 1) * MEM_BASE) : (solving[0] ?? 0);
+    const live = hasLive
+      ? (this.holding
+        ? Math.max(0, liveBytes(solving, liveAux) + (n - n0) * SPLIT_EXTRA)
+        : memFor(Array.from({ length: n }, (_, k) => solving[k < n0 ? k : 0]), liveAux))
+      : 0;
+    const kept = savedValid
+      ? (this.holding
+        ? liveBytes([savedValid.worker], savedValid.aux) + (n - 1) * SPLIT_EXTRA
+        : memFor(Array.from({ length: n }, () => savedValid.worker), savedValid.aux))
+      : 0;
     if (hasLive && stops !== null) {
-      const liveOne = liveBytes([solving[0]], liveAux);
+      const liveOne = liveBytes([one], liveAux);
       const savedOne = savedValid ? liveBytes([savedValid.worker], savedValid.aux) : 0;
       if (liveOne >= savedOne && (!saved || savedValid || demandView.peek()?.final)) {
-        rememberCoresMem(key, { worker: solving[0], aux: liveAux, stops });
+        rememberCoresMem(key, { worker: one, aux: liveAux, stops });
       }
     }
     const bytes = Math.max(live, kept);
@@ -4050,7 +4060,7 @@ class DemandClient {
     // cluster goes ahead of it
     const focused = barrier && next.length > 0 && !perfOff("focusAhead") && this.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.cur.focused = true;
-    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("clusters") ? { whole: true } : {}), ...(perfOff("split") ? { oneMarket: true } : {}), ...(perfOff("reach") ? { wide: true } : {}), ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("farChunks") ? { nearChunks: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(this.freshParts ? { freshParts: true } : {}), ...(perfOff("noise") ? { exactKeep: true } : {}), ...(perfOff("steps") ? { oneSend: true } : {}), ...(perfOff("wholeSteps") ? { roundFirst: true } : {}), ...(noPreview ? { noPreview } : {}),...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("clusters") ? { whole: true } : {}), ...(perfOff("oneMarket") ? { oneMarket: true } : {}), ...(perfOff("reach") ? { wide: true } : {}), ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("farChunks") ? { nearChunks: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(this.freshParts ? { freshParts: true } : {}), ...(perfOff("noise") ? { exactKeep: true } : {}), ...(perfOff("steps") ? { oneSend: true } : {}), ...(perfOff("wholeSteps") ? { roundFirst: true } : {}), ...(noPreview ? { noPreview } : {}),...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
     if (!barrier && this.snapOn()) msg.snap = this.cur.snap = true;
     this.freshParts = false;
     this.postSolve(msg);
