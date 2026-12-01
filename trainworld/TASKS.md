@@ -737,8 +737,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
   - Other: Reference (you, 2026-11-18): peanutmow (Alice) runs an unofficial wiki, trainsworld.org, and hosts her mod there; look at how that mod is set up when designing this. The mark's entry point exists: `trainsworld.markModded("<name>")` (notes/T-3707.md); a page on another site such as trainsworld.org already marks its games.
-- T-3375 [P2] {L:region-redraws} Kyiv's empty hromadas join its zone (taking, 2026-12-01, agent kyiv-zones-plan)
-  - Context: The rule is built (world_plan metro_fill) and runs at every zones plan: Canada's replan (T-1375) takes Lions Bay, Turkey's (T-2296) takes Tuzlukcu. Left: Ukraine's zones plan and a kyi rebuild for Kyiv's five hromadas (1,524 people, now in Ukraine's dead list). BJ, GM, KE, NP, SL, SO, TZ get it when their zones are planned.
+- T-3375 [P2] {L:region-redraws} Kyiv's empty hromadas join its zone
+  - Context: Staged t3375-ua-plan and t3375-kyi in notes/rebuildq.json (rebuildq STOP untouched). Remaining: run Ukraine world_plan zones and kyi rebuild once rebuildq resumes.
   - Goal: Kyiv's five hromadas (1,524 people) inside kyi's zone after a Ukraine zones plan.
   - Other: notes/T-3375.md
 - T-3836 [P3] {L:real-networks} Real network names in the player's language
