@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c216",
+      "text": "added italian language",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3398",
+      "by": "italian-translation",
+      "at": "2026-12-01T10:06:41Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
       "id": "c215",
       "text": "fixed selected island areas showing car and walking trips to destinations across the water",
       "edited": null,

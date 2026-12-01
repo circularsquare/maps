@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-3865 [P4] {L:stops} Limited express (2026-12-01): Confirmed skip-stop Copy line on regular track with passing/four tracks and Fare multiple covers Japanese limited express, documented in HelpPanel and wiki/fares.md. notes/T-3865.md.
 - T-2256 [P3] {L:islands} Island land-parts rule in local demand (2026-12-01): Applied island land-parts rule to local far-end selection and app bubble/trip-explorer views so Sado and Salamis show no car or walk trips off-island. notes/T-2256.md.
 - T-3837 [P3] {L:buses} Ferry routes found without a waypoint, and waypoints on touch (2026-12-01): Added wider third sea-path search box in route.ts and touch waypoint placement, drag, and deletion in ferryDraw.ts. notes/T-3837.md.
 - T-4915 [P3] {L:timetables} Name the other train in moved-train hovers (2026-12-01): Added the other line name and departure time to moved-train and close-line hover messages across sim, WASM, and inspector UI. notes/T-4915.md.

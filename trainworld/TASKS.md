@@ -652,9 +652,9 @@ Anita's playtest of buses along roads, 2026-10-26 (night), Shenzhen, Bus 13.
 - T-3860 [P4] {L:track-drawing} Building demolition cost
   - Context: Your TODO.md, 11-20, from player suggestions: "building demolition cost". Design for you first.
 Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
-- T-3398 [P3] {L:translations} Italian, Polish and Arabic (taking, 2026-12-01, agent italian-translation)
-  - Context: You asked 2026-11-16 to replace the list: Indonesian first, then Italian, Polish, Arabic (interface mirrors), maybe Malay, Dutch, Thai. It replaces T-2851. Indonesian was added 2026-11-17 (no native read yet; "halte" for bus stops and "Pendapatan tarif" for fare income are open wording calls).
-  - Goal: Italian, Polish, Arabic added in order.
+- T-3398 [P3] {L:translations} Polish and Arabic
+  - Context: Italian (it) added across 3,521 keys and 60 glossary terms (no native read yet). Remaining: Polish and Arabic (with font and place-name check).
+  - Goal: Polish and Arabic added in order.
   - Other: Non-Latin scripts need a font and place-name check. research/localization.md
 - T-3413 [P3] {L:community} Save lineage, original author and copies
   - Context: Your TODO 2026-11-15: on metrodreamin people "steal" maps. You want saves to record the original author and who copied it.
@@ -705,8 +705,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere
   - Context: Stage 1 landed (per-track picking, full-length S easing, curvature-limited manual crossovers, no auto-crossover on single-off-double). Next: Stage 2 single-track branch and merge anywhere, Stage 3 non-adjacent/scissors crossovers, Stage 4 conflicts and X icon.
   - Goal: Design then implement manual crossovers and arbitrary single-track branching and merging on tracks and bundles.
-- T-3865 [P4] {L:stops} Limited express (taking, 2026-12-01, agent limited-express-wiki)
-  - Context: Your TODO.md, 11-20, from player suggestions: "what is limited express ? people occasionally request it. in japanese sense. i think we already support it?" Find out whether a skip-stop pattern with a fare multiple already covers it, and say so in the help or wiki; otherwise design for you first.
 - T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward
   - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
