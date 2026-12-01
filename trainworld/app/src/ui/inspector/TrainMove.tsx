@@ -23,7 +23,10 @@ function limitText(l: MoveLimit, nameOf: (node: number) => string, lineName: (nu
   switch (l.why) {
     case "Leaves": return t("trainMove.leaves", { station, time });
     case "Arrives": return t("trainMove.arrives", { station, time });
-    case "Close": return t("trainMove.close", { time });
+    case "Close": {
+      const line = l.node === null ? "" : lineName(l.node);
+      return line ? t("trainMove.closeLine", { time, line }) : t("trainMove.close", { time });
+    }
     case "Gap": return t("trainMove.closeLine", { time, line: l.node === null ? "" : lineName(l.node) });
     case "Far": return t("trainMove.far");
     case "NoTimetable": return t("trainMove.circle");
@@ -31,11 +34,19 @@ function limitText(l: MoveLimit, nameOf: (node: number) => string, lineName: (nu
   }
 }
 
-/** A train's bullet's hover for its move: "Moved 2 min later", with why where the game moved it ("... to stay 90 s from other
- * lines' trains"); empty for a train not moved. */
-export function movedText(moved: number, by: MovedBy | null): string {
+/** A train's bullet's hover for its move: "Moved 2 min later", with why where the game moved it ("... to stay 90 s from
+ * the 7:38 on Red"); empty for a train not moved. */
+export function movedText(moved: number, by: MovedBy | null, otherLine: number | null, otherAt: number | null, lineName: (num: number) => string, shift: number): string {
   if (Math.abs(moved) < 0.5) return "";
-  return t(moved > 0 ? "trainMove.movedLater" : "trainMove.movedEarlier", { by: offsetSize(moved), why: by === "gap" || by === "auto" ? by : "" });
+  const line = by === "gap" && otherLine !== null ? lineName(otherLine) : "";
+  const hasOther = by === "gap" && !!line && otherAt !== null;
+  const why = hasOther ? "gapLine" : by === "gap" || by === "auto" ? by : "";
+  return t(moved > 0 ? "trainMove.movedLater" : "trainMove.movedEarlier", {
+    by: offsetSize(moved),
+    why,
+    time: hasOther ? hm(otherAt, shift) : "",
+    line,
+  });
 }
 
 /** T-4612: the timetable tool that puts every train the player moved on line `l` back where its row puts it: one edit, one undo.

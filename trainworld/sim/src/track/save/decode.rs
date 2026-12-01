@@ -1348,7 +1348,7 @@ fn read_lmv1(r: &mut R, net: &mut Network, n_lines: usize) -> Result<(), String>
         let (i, run, with, row) = (r.ux()?, r.u()?, r.u()?, r.u()?);
         let at = f64::from_bits(r.u()?);
         let secs = u32::try_from(r.u()?).map_err(|_| "LMV1: seconds past f32 bits")?;
-        let m = Move { run: run.min(2) as u8, at, secs: f32::from_bits(secs), kind: if with == 1 { MoveKind::With } else { MoveKind::Own }, row: row.min(DAY_ROWS as u64) as u8 };
+        let m = Move::new(run.min(2) as u8, at, f32::from_bits(secs), if with == 1 { MoveKind::With } else { MoveKind::Own }, row.min(DAY_ROWS as u64) as u8);
         if i >= n_lines || with > 1 || !moves::saveable(&m) {
             return Err(format!("LMV1: a moved train no build writes ({i} {run} {with} {row} {at} {})", m.secs));
         }

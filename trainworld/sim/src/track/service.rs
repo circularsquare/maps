@@ -591,7 +591,7 @@ impl Service {
     /// in the day.
     pub fn train_at(&self, net: &Network, l: usize, run: u8, key: f64) -> Option<Train> {
         let lat = self.lattice(net, l)?;
-        let (_, lev, _, place) = move_dep(&lat, &Move { run, at: key, secs: 0.0, kind: MoveKind::Own, row: 0 }, self.ref_day(l), &mut vec![])?;
+        let (_, lev, _, place) = move_dep(&lat, &Move::new(run, key, 0.0, MoveKind::Own, 0), self.ref_day(l), &mut vec![])?;
         (place != NO_PLACE).then_some(Train { line: l as u32, run, lev, place })
     }
 

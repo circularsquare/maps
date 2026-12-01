@@ -106,7 +106,7 @@ try {
     for (const station of [l.stops[0], l.stops[Math.floor(n / 2)], l.stops[n - 1]]) {
       const board = await sp.stationDepartures(l, st, station, t0, t1);
       const chart = [];
-      for (let i = 0; i < trips.length; i += 7) {
+      for (let i = 0; i < trips.length; i += 9) {
         const p = trips[i], dep = trips[i + 1], run = runOf(p);
         const first = net.meta[p * 4], count = net.meta[p * 4 + 1], tripS = net.meta[p * 4 + 2];
         for (let j = 0; j < n; j++) {

@@ -27,6 +27,16 @@ pub struct Move {
     pub kind: MoveKind,
     /// T-4549: the kind of day it belongs to (`params::WEEKDAYS`, `WEEKEND`): a move runs on days of its kind only.
     pub row: u8,
+    /// T-4915: for `MoveKind::Gap`, the other line whose train caused this shift (`u32::MAX` for none) and when that train
+    /// leaves their shared stop, as time of day in game seconds (`0.0` for none).
+    pub other_line: u32,
+    pub other_at: f32,
+}
+
+impl Move {
+    pub fn new(run: u8, at: f64, secs: f32, kind: MoveKind, row: u8) -> Self {
+        Self { run, at, secs, kind, row, other_line: u32::MAX, other_at: 0.0 }
+    }
 }
 
 /// A train by its place in its line's day (`Dep`'s level and place: the pattern's own numbering, the table's column), which no

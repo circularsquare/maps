@@ -80,8 +80,17 @@ impl Model {
     /// the gap moved it, otherwise auto-space did.
     pub(super) fn moves(&self) -> impl Iterator<Item = (u32, Move)> + '_ {
         self.trs.iter().filter(|t| !t.fixed && t.s.abs() >= MIN_SHIFT_S).map(|t| {
-            let kind = if (t.s - t.home).abs() >= MIN_SHIFT_S { MoveKind::Gap } else { MoveKind::Auto };
-            (t.line, Move { run: t.run, at: t.key, secs: t.s as f32, kind, row: t.row })
+            let (kind, other_line, other_at) = if (t.s - t.home).abs() >= MIN_SHIFT_S {
+                let (line, at) = t.cause.map_or((u32::MAX, 0.0), |(other, h)| {
+                    let o = &self.trs[other as usize];
+                    let dep = self.leaves(other, h).unwrap_or(o.draw + o.s);
+                    (o.line, dep.rem_euclid(super::DAY) as f32)
+                });
+                (MoveKind::Gap, line, at)
+            } else {
+                (MoveKind::Auto, u32::MAX, 0.0)
+            };
+            (t.line, Move { run: t.run, at: t.key, secs: t.s as f32, kind, row: t.row, other_line, other_at })
         })
     }
 

@@ -53,7 +53,7 @@ fn gap_pass_timing_on_a_real_save() {
             let trips = w.svc.line_trips(&w.net, l as usize, day, day + 86400.0);
             let t = &trips[trips.len() / 2];
             let mut v: Vec<crate::track::moves::Move> = w.svc.moves_of(l as usize).iter().copied().filter(|m| !m.kind.derived()).collect();
-            v.push(crate::track::moves::Move { run: t.run, at: crate::track::moves::key_of(t.dep, lat.shift + lat.lead), secs: 20.0, kind: MoveKind::Own, row: 0 });
+            v.push(crate::track::moves::Move::new(t.run, crate::track::moves::key_of(t.dep, lat.shift + lat.lead), 20.0, MoveKind::Own, 0));
             w.svc.set_eff(l as usize, v);
             for _ in 0..2 {
                 w.retime();
@@ -110,7 +110,7 @@ fn gap_pass_timing_on_a_real_save() {
         let t = &trips[trips.len() / 2];
         let at = crate::track::moves::key_of(t.dep, lat.shift + lat.lead);
         let mut v: Vec<crate::track::moves::Move> = w.svc.moves_of(l as usize).iter().copied().filter(|m| !m.kind.derived()).collect();
-        v.push(crate::track::moves::Move { run: t.run, at, secs: 20.0, kind: MoveKind::Own, row: 0 });
+        v.push(crate::track::moves::Move::new(t.run, at, 20.0, MoveKind::Own, 0));
         w.svc.set_eff(l as usize, v.clone());
         crate::track::gap_pass::parts_take();
         let first = ms(w);

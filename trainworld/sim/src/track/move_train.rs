@@ -34,8 +34,8 @@ pub enum Why {
     Leaves { node: u32, at: f64 },
     /// The train that runs it only gets to `node` at `at` (rule 1, earlier).
     Arrives { node: u32, at: f64 },
-    /// Too close to its line's train leaving at `at` (rule 2).
-    Close { at: f64 },
+    /// Too close to line `line`'s train leaving at `at` (rule 2; another line when a timed partner's neighbour is the limit).
+    Close { line: u32, at: f64 },
     /// T-4553: under the gap from the train of line `line` leaving a stop they share at `at`, which cannot move aside.
     Gap { line: u32, at: f64 },
     /// The furthest any train moves.
@@ -132,13 +132,13 @@ impl TrackWorld {
         if let Some(p) = trips.iter().filter(same).filter(|t| t.dep < me.dep).max_by(|a, b| a.dep.total_cmp(&b.dep)) {
             let room = p.draw + gap - base;
             if room > lo {
-                (lo, lo_why) = (room, Why::Close { at: p.draw });
+                (lo, lo_why) = (room, Why::Close { line, at: p.draw });
             }
         }
         if let Some(n) = trips.iter().filter(same).filter(|t| t.dep > me.dep).min_by(|a, b| a.dep.total_cmp(&b.dep)) {
             let room = n.draw - gap - base;
             if room < hi {
-                (hi, hi_why) = (room, Why::Close { at: n.draw });
+                (hi, hi_why) = (room, Why::Close { line, at: n.draw });
             }
         }
         let (raw_lo, raw_hi) = (lo, hi);
@@ -245,7 +245,7 @@ impl TrackWorld {
             let kind = if i > 0 && !list.iter().any(|m| near(m) && m.kind == MoveKind::Own) { MoveKind::With } else { MoveKind::Own };
             list.retain(|m| !near(m));
             if total != 0.0 {
-                list.push(Move { run, at: key, secs: total as f32, kind, row: row as u8 });
+                list.push(Move::new(run, key, total as f32, kind, row as u8));
             }
         }
         let mut ops: Vec<Op> = lists.into_iter().map(|(line, moves)| Op::MoveTrain { line, moves }).collect();

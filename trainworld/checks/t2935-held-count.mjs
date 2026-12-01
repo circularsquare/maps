@@ -21,8 +21,8 @@ const bought = (a, id) => { const li = a.lines_info(); for (let i = 0; i < li.le
 function drawn(a, id) {
   const most = [0, 0, 0];
   for (let t = DAY; t < DAY + 86400; t += STEP) {
-    const trips = a.line_trips(id, t - 20000, t + 1), c = [0, 0, 0];
-    for (let i = 0; i < trips.length; i += 7) if (trips[i + 1] <= t && t < trips[i + 2]) c[trips[i] % 3]++;
+    const trips = a.line_trips(id, t - 20000, t + 1), c = [0, 0, 0], stride = a.line_trip_stride();
+    for (let i = 0; i < trips.length; i += stride) if (trips[i + 1] <= t && t < trips[i + 2]) c[trips[i] % 3]++;
     const all = c[0] + c[1] + c[2];
     c.forEach((x, lev) => { if (x === all) most[lev] = Math.max(most[lev], x); });
   }

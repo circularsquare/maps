@@ -157,7 +157,7 @@ fn a_moved_train_changes_the_wait_by_its_gaps() {
     let t = v.iter().min_by(|x, y| (x.dep - mid).abs().total_cmp(&(y.dep - mid).abs())).unwrap().dep;
     let lat = w.svc.lattice(&w.net, b as usize).unwrap();
     let key = crate::track::moves::key_of(t, lat.shift + lat.lead);
-    w.set_moves(b as usize, vec![crate::track::moves::Move { run: 0, at: key, secs: 120.0, kind: crate::track::moves::MoveKind::Own, row: 0 }]);
+    w.set_moves(b as usize, vec![crate::track::moves::Move::new(0, key, 120.0, crate::track::moves::MoveKind::Own, 0)]);
     let after = groups(&w.net, &w.svc);
     assert_eq!(before.len(), after.len());
     let mut changed = 0;

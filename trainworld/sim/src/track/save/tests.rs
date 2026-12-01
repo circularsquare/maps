@@ -479,8 +479,8 @@ fn moved_trains_follow_held_rows_and_a_damaged_block_is_refused() {
         assert_eq!(encode(&back), held, "level {level}");
     }
     let moved = vec![
-        Move { run: 0, at: 7.5 * 3600.0, secs: 90.0, kind: MoveKind::Own, row: WEEKDAYS as u8 },
-        Move { run: 1, at: 3.25 * 3600.0, secs: -45.5, kind: MoveKind::With, row: WEEKEND as u8 },
+        Move::new(0, 7.5 * 3600.0, 90.0, MoveKind::Own, WEEKDAYS as u8),
+        Move::new(1, 3.25 * 3600.0, -45.5, MoveKind::With, WEEKEND as u8),
     ];
     net.set_stored_moves(0, moved.clone());
     net.line_autospace = vec![true];

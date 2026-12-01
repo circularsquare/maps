@@ -209,7 +209,8 @@ impl TrackApi {
     /// T-4597: why `move_train` with these arguments is refused at a limit, as `issue_kinds` words a refusal, empty when it is
     /// not: `TrainMove:<why>:<limit>:<node>:<at>`, `limit` the seconds the train may be moved that way in all (from where its
     /// pattern puts it), and why no further: `Leaves` (its train has to leave stop `node` again at game time `at`), `Arrives` (the
-    /// train that runs it gets to `node` only at `at`), `Close` (too close to its line's train leaving at `at`), `Gap` (under 90 s from the train of line `node` leaving a stop they share at `at`, which cannot move aside), `Far` (the furthest
+    /// train that runs it gets to `node` only at `at`), `Close` (too close to its line's train leaving at `at`, or to line `node`'s
+    /// train when a timed partner's neighbour is the limit, T-4915), `Gap` (under 90 s from the train of line `node` leaving a stop they share at `at`, which cannot move aside), `Far` (the furthest
     /// any train moves), `NoTimetable` (its line runs no timetable of its own) or `NoTrain` (no such train); `node` and `at`
     /// empty where the reason has none.
     pub fn move_refusal(&self, id: u32, run: u32, dep: f64, by: f64) -> String {
@@ -218,8 +219,12 @@ impl TrackApi {
         let (why, node, at) = match e.why {
             Why::Leaves { node, at } => ("Leaves", node.to_string(), at.to_string()),
             Why::Arrives { node, at } => ("Arrives", node.to_string(), at.to_string()),
-            Why::Close { at } => ("Close", String::new(), at.to_string()),
-            Why::Gap { line, at } => ("Gap", line.to_string(), at.to_string()),
+            Why::Close { line, at } => {
+                let p = self.w.net.line_parent(line);
+                let node = if p == self.w.net.line_parent(id) { String::new() } else { p.to_string() };
+                ("Close", node, at.to_string())
+            }
+            Why::Gap { line, at } => ("Gap", self.w.net.line_parent(line).to_string(), at.to_string()),
             Why::Far => ("Far", String::new(), String::new()),
             Why::NoTimetable => ("NoTimetable", String::new(), String::new()),
             Why::NoTrain => ("NoTrain", String::new(), String::new()),

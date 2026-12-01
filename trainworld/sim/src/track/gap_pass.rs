@@ -102,6 +102,8 @@ struct Tr {
     partner: Option<u32>,
     /// the index in the player's step being checked that put it here (`gap_clash`)
     mine: Option<usize>,
+    /// T-4915: the other train and shared hop that caused this train's gap shift, for its hover.
+    cause: Option<(u32, u32)>,
 }
 
 /// A train the player's step would move: its line, run, departure in its pattern, where its pattern draws it on the day it
@@ -346,10 +348,13 @@ impl Model {
                 let (a, b) = (&self.trs[x as usize], &self.trs[y as usize]);
                 // the line that runs less often moves, the lower line on a tie; the other when it cannot
                 let a_first = a.hw > b.hw || (a.hw == b.hw && a.line < b.line);
-                let order = if a_first { [x, y] } else { [y, x] };
-                let done = order.iter().any(|&m| match self.clear_shift_seen(m) {
+                let order = if a_first { [(x, y), (y, x)] } else { [(y, x), (x, y)] };
+                let done = order.iter().any(|&(m, other)| match self.clear_shift_seen(m) {
                     Some(s) => {
                         self.shift(m, s);
+                        for u in self.group(m) {
+                            self.trs[u as usize].cause = Some((other, h as u32));
+                        }
                         true
                     }
                     None => false,
@@ -639,8 +644,8 @@ impl TrackWorld {
                 whole[l as usize].push(m);
             }
         }
-        let norm = |v: &[Move]| -> Vec<(u8, u64, u8, u32)> {
-            let mut x: Vec<_> = v.iter().map(|m| (m.row, m.at.to_bits(), m.run, m.secs.to_bits())).collect();
+        let norm = |v: &[Move]| -> Vec<(u8, u64, u8, u32, u32, u32)> {
+            let mut x: Vec<_> = v.iter().map(|m| (m.row, m.at.to_bits(), m.run, m.secs.to_bits(), m.other_line, m.other_at.to_bits())).collect();
             x.sort();
             x
         };
@@ -734,6 +739,7 @@ impl TrackWorld {
                     own_gap: occ[r],
                     partner: None,
                     mine: h,
+                    cause: None,
                 });
             }
             let by_draw: Vec<(f64, usize)> = {

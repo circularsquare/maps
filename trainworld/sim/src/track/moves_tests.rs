@@ -17,7 +17,7 @@ fn trips(w: &TrackWorld, l: usize, r: usize, a: f64, b: f64) -> Vec<Trip> {
 }
 
 fn own(run: u8, at: f64, secs: f32) -> Move {
-    Move { run, at, secs, kind: MoveKind::Own, row: 0 }
+    Move::new(run, at, secs, MoveKind::Own, 0)
 }
 
 /// One departure moves, as far as it is drawn and ends; its neighbours, the other direction and every other field

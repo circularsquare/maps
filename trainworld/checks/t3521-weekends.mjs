@@ -172,7 +172,7 @@ try {
   }, pick.id);
   console.log('days', JSON.stringify(days));
   const at = (d, h) => d * 86400 + h * 3600 - days.shift;
-  const trips = (t0) => S(async ({ cc }, a) => (await cc.queryClock({ what: 'lineTrips', line: a.num, t0: a.t0, t1: a.t0 + 3600 }))?.length / 7, { num: days.num, t0 });
+  const trips = (t0) => S(async ({ cc }, a) => (await cc.queryClock({ what: 'lineTrips', line: a.num, t0: a.t0, t1: a.t0 + 3600 }))?.length / 9, { num: days.num, t0 });
   const goTo = async (t) => { await page.evaluate((t) => window.tw.clock.set(t), t); await page.waitForTimeout(2500); };
   // an hour's running cost (game hour `t`'s): the clock moved past it, which settles the hours on the
   // way (a headless page's clock does not run)

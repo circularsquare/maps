@@ -204,7 +204,7 @@ const trainKey = (line: number, p: number, dep: number) => `${line}@${p}@${dep}`
  * blank, PASS run through) from its first row `lo` to its last `hi`, and its source's rank and lane; its line's
  * number, run and departure name the train for a pick (trainPick.ts). `at`, `moved` and `by`: its departure in its
  * line's pattern, the seconds it is moved off it and who moved it (lineTrips.ts, T-4597). */
-interface Col { bullet: LineInput; t: number; cells: Float64Array; lo: number; hi: number; key: string; rank: number; lane: number; line: number; run: number; dep: number; at: number; moved: number; by: MovedBy | null }
+interface Col { bullet: LineInput; t: number; cells: Float64Array; lo: number; hi: number; key: string; rank: number; lane: number; line: number; run: number; dep: number; at: number; moved: number; by: MovedBy | null; otherLine: number | null; otherAt: number | null }
 
 /** The trips the table and the chart ask for: from two hours before the day, for trains that set off
  * then and reach the axis after it starts. One question for both, so the clock worker answers it once. */
@@ -270,7 +270,7 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
         for (let r = lo + 1; r < hi; r++) if (!Number.isFinite(cells[r]) && (!fill || fill[r])) cells[r] = PASS;
         const t0 = cells[lo];
         if (t0 < day0 || t0 >= day0 + DAY) continue;
-        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: tripLine, run, dep, at: trip.at, moved: trip.moved, by: trip.by });
+        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: tripLine, run, dep, at: trip.at, moved: trip.moved, by: trip.by, otherLine: trip.otherLine, otherAt: trip.otherAt });
       }
     });
     for (const cs of out) cs.sort((a, b) => a.t - b.t);
@@ -680,7 +680,10 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         // another line's bullet names its line where the bullet's letters don't already
         const b = cols[j].bullet;
         if (b.num !== axis.num && b.name !== b.letter) tip = b.name;
-        if (cols[j].by) tip = [tip, movedText(cols[j].moved, cols[j].by)].filter(Boolean).join("\n");
+        if (cols[j].by) {
+          const lineName = (num: number) => w.save.lines.find((x) => x.num === num)?.name ?? "";
+          tip = [tip, movedText(cols[j].moved, cols[j].by, cols[j].otherLine, cols[j].otherAt, lineName, shift)].filter(Boolean).join("\n");
+        }
       }
     }
     return { k, tip };
