@@ -1,0 +1,211 @@
+// T-5149: fast Node unit tests for agent-tree.mjs Windows pidAlive() and changelog/next.json conflict auto-settle.
+// Never touches live data/work/ locks or live branches (git rebase tests run in an isolated os.tmpdir() repo).
+// Run: node trainworld/checks/t5149-locks-settle.mjs
+
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pidAlive, mergeChangelogJson, rebaseOnto } from './agent-tree.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const MAPS = path.dirname(path.resolve(HERE, execFileSync('git', ['-C', HERE, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim()));
+const PYTHON = fs.existsSync(path.join(MAPS, 'venv', 'Scripts', 'python.exe')) ? path.join(MAPS, 'venv', 'Scripts', 'python.exe') : 'python';
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`ok  ${name}`);
+}
+async function testAsync(name, fn) {
+  await fn();
+  passed++;
+  console.log(`ok  ${name}`);
+}
+
+const mkItem = (id, text, extra = {}) => ({
+  id, text, edited: null, hidden: false, task: 'T-999', by: 'test', at: '2026-12-01T00:00:00Z', rev: 1, area: 'other', fix: false, ...extra,
+});
+const mkDoc = (items, extra = {}) => `${JSON.stringify({ release: 'next', line: '', items, ...extra }, null, 2)}\n`;
+
+// --- 1. pidAlive ---
+test('pidAlive rejects invalid PIDs and recognizes self/parent/dead', () => {
+  for (const bad of [0, -1, null, undefined, 'abc', NaN, 1.5]) {
+    assert.equal(pidAlive(bad), false, `expected false for ${String(bad)}`);
+  }
+  assert.equal(pidAlive(process.pid), true, 'self must be alive');
+  assert.equal(pidAlive(String(process.pid)), true, 'numeric string self must be alive');
+  if (process.ppid > 0) assert.equal(pidAlive(process.ppid), true, 'parent must be alive');
+  assert.equal(pidAlive(99999999), false, 'bogus high PID must be dead');
+});
+
+await testAsync('pidAlive returns false for an exited Windows process whose handle is still open', async () => {
+  if (process.platform !== 'win32') return;
+  // Spawn a Python holder that starts a short-lived child, waits for it to exit, keeps its Win32 handle open,
+  // prints the exited child PID, and waits for stdin EOF before closing the handle.
+  const script = [
+    'import subprocess, sys, ctypes',
+    'from ctypes import wintypes',
+    'p = subprocess.Popen([sys.executable, "-c", "pass"], creationflags=subprocess.CREATE_NO_WINDOW)',
+    'h = ctypes.WinDLL("kernel32").OpenProcess(0x1000, False, p.pid)',
+    'p.wait()',
+    'print(p.pid, flush=True)',
+    'sys.stdin.read()',
+    'if h: ctypes.WinDLL("kernel32").CloseHandle(h)',
+  ].join('\n');
+  const holder = spawn(PYTHON, ['-c', script], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  try {
+    const pidText = await new Promise((resolve, reject) => {
+      let buf = '';
+      holder.stdout.on('data', (d) => {
+        buf += d.toString('utf8');
+        if (buf.includes('\n')) resolve(buf.trim());
+      });
+      holder.on('error', reject);
+      holder.on('exit', (code) => reject(new Error(`holder exited early (${code}): ${buf}`)));
+    });
+    const zombiePid = Number(pidText);
+    assert.ok(Number.isInteger(zombiePid) && zombiePid > 0, `bad zombiePid: ${pidText}`);
+    let killThrew = false;
+    try { process.kill(zombiePid, 0); } catch { killThrew = true; }
+    // Even if process.kill(zombiePid, 0) falsely succeeds (the Windows zombie-handle bug), pidAlive must return false.
+    assert.equal(pidAlive(zombiePid), false, `pidAlive(${zombiePid}) must be false (process.kill threw=${killThrew})`);
+  } finally {
+    holder.stdin.end();
+    await new Promise((r) => holder.on('exit', r));
+  }
+});
+
+// --- 2. mergeChangelogJson ---
+test('mergeChangelogJson UU concurrent additions: master order kept, branch addition prepended', () => {
+  const c1 = mkItem('c001', 'base item', { task: 'T-1' });
+  const c2 = mkItem('c002', 'master item', { task: 'T-2' });
+  const b1 = mkItem('my-tree-1', 'branch item', { task: 'T-3' });
+  const res = mergeChangelogJson(mkDoc([c1]), mkDoc([c2, c1], { line: 'update v0.4' }), mkDoc([b1, c1]));
+  assert.ok(res && !res.deleted);
+  assert.equal(res.added, 1);
+  assert.equal(res.dropped, 0);
+  const data = JSON.parse(res.text);
+  assert.equal(data.line, 'update v0.4');
+  assert.deepEqual(data.items.map((i) => i.id), ['my-tree-1', 'c002', 'c001']);
+});
+
+test('mergeChangelogJson parkChangelog 2-commit revert drops untouched branch item', () => {
+  const c1 = mkItem('c001', 'base item', { task: 'T-1' });
+  const c2 = mkItem('c002', 'master item', { task: 'T-2' });
+  const b1 = mkItem('my-tree-1', 'branch item', { task: 'T-3' });
+  // Commit 1 replayed onto master produced [b1, c2, c1]; Commit 2 reverts [b1, c1] -> [c1]
+  const res = mergeChangelogJson(mkDoc([b1, c1]), mkDoc([b1, c2, c1]), mkDoc([c1]));
+  assert.ok(res && !res.deleted);
+  assert.equal(res.added, 0);
+  assert.equal(res.dropped, 1);
+  const data = JSON.parse(res.text);
+  assert.deepEqual(data.items.map((i) => i.id), ['c002', 'c001']);
+});
+
+test('mergeChangelogJson skips semantic duplicate already on master (including reworded)', () => {
+  const c1 = mkItem('c001', 'base item', { task: 'T-1' });
+  const c2 = mkItem('c002', 'branch item reworded', { task: 'T-3' });
+  const b1 = mkItem('my-tree-1', 'branch item', { reworded: 'branch item reworded', task: 'T-3' });
+  const res = mergeChangelogJson(mkDoc([c1]), mkDoc([c2, c1]), mkDoc([b1, c1]));
+  assert.ok(res && !res.deleted);
+  assert.equal(res.added, 0);
+  assert.deepEqual(JSON.parse(res.text).items.map((i) => i.id), ['c002', 'c001']);
+});
+
+test('mergeChangelogJson preserves branch edit when master left item untouched, master wins on both-edited', () => {
+  const c1 = mkItem('c001', 'orig', { task: 'T-1' });
+  const c1Branch = mkItem('c001', 'orig', { reworded: 'branch reword', rev: 2, task: 'T-1' });
+  const c1Master = mkItem('c001', 'orig', { edited: 'anita edit', rev: 2, task: 'T-1' });
+  const r1 = mergeChangelogJson(mkDoc([c1]), mkDoc([c1]), mkDoc([c1Branch]));
+  assert.equal(JSON.parse(r1.text).items[0].reworded, 'branch reword');
+  const r2 = mergeChangelogJson(mkDoc([c1]), mkDoc([c1Master]), mkDoc([c1Branch]));
+  assert.equal(JSON.parse(r2.text).items[0].edited, 'anita edit');
+});
+
+test('mergeChangelogJson AA (no base) merges distinct items and refuses same-id collision', () => {
+  const c1 = mkItem('c001', 'master item', { task: 'T-1' });
+  const b1 = mkItem('my-tree-1', 'branch item', { task: 'T-2' });
+  const r1 = mergeChangelogJson(null, mkDoc([c1]), mkDoc([b1]));
+  assert.ok(r1 && !r1.deleted);
+  assert.deepEqual(JSON.parse(r1.text).items.map((i) => i.id), ['my-tree-1', 'c001']);
+  const c1Diff = mkItem('c001', 'different text', { task: 'T-9' });
+  assert.equal(mergeChangelogJson(null, mkDoc([c1]), mkDoc([c1Diff])), null);
+});
+
+test('mergeChangelogJson DU (master deleted next.json after publish)', () => {
+  const c1 = mkItem('c001', 'old published', { task: 'T-1' });
+  const b1 = mkItem('my-tree-1', 'new branch item', { task: 'T-2' });
+  const rWithNew = mergeChangelogJson(mkDoc([c1]), null, mkDoc([b1, c1]));
+  assert.ok(rWithNew && !rWithNew.deleted);
+  assert.deepEqual(JSON.parse(rWithNew.text).items.map((i) => i.id), ['my-tree-1']);
+  const rNoNew = mergeChangelogJson(mkDoc([c1]), null, mkDoc([c1]));
+  assert.deepEqual(rNoNew, { deleted: true, text: null, added: 0, dropped: 0 });
+});
+
+test('mergeChangelogJson returns null on malformed JSON', () => {
+  assert.equal(mergeChangelogJson('{bad', mkDoc([]), mkDoc([])), null);
+  assert.equal(mergeChangelogJson(mkDoc([]), '[]', mkDoc([])), null);
+});
+
+// --- 3. Real git rebase in an isolated tmpdir ---
+test('rebaseOnto auto-settles next.json UU conflict, parkChangelog revert, and empty duplicate skip', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5149-'));
+  const g = (...args) => execFileSync('git', ['-C', tmp, ...args], { encoding: 'utf8', windowsHide: true }).trim();
+  const writeCl = (items) => {
+    const p = path.join(tmp, 'trainworld', 'changelog', 'next.json');
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, mkDoc(items));
+  };
+  try {
+    g('init', '-b', 'master');
+    g('config', 'user.name', 'Test');
+    g('config', 'user.email', 'test@example.com');
+    const c1 = mkItem('c001', 'base item', { task: 'T-1' });
+    const c2 = mkItem('c002', 'master item', { task: 'T-2' });
+    const b1 = mkItem('feat-1', 'feature item', { task: 'T-3' });
+    writeCl([c1]);
+    fs.writeFileSync(path.join(tmp, 'trainworld', 'a.txt'), 'v1\n');
+    g('add', '-A');
+    g('commit', '-m', 'base');
+
+    // Branch adds feat-1 + code change, then a second commit reverts next.json (like parkChangelog)
+    g('checkout', '-b', 'feat');
+    writeCl([b1, c1]);
+    fs.writeFileSync(path.join(tmp, 'trainworld', 'a.txt'), 'v2\n');
+    g('add', '-A');
+    g('commit', '-m', 'wip with changelog');
+    writeCl([c1]);
+    g('add', '-A');
+    g('commit', '-m', 'parked changelog revert');
+
+    // Master advances with c2 (guaranteed UU conflict on next.json)
+    g('checkout', 'master');
+    writeCl([c2, c1]);
+    g('add', '-A');
+    g('commit', '-m', 'master adds c2');
+
+    // Rebase feat onto master
+    g('checkout', 'feat');
+    rebaseOnto(tmp, 'master');
+    const finalCl = JSON.parse(fs.readFileSync(path.join(tmp, 'trainworld', 'changelog', 'next.json'), 'utf8'));
+    assert.deepEqual(finalCl.items.map((i) => i.id), ['c002', 'c001']);
+    assert.equal(fs.readFileSync(path.join(tmp, 'trainworld', 'a.txt'), 'utf8').trim(), 'v2');
+
+    // Also test a commit that ONLY adds a duplicate of c2 -> settles to empty and skips cleanly
+    g('checkout', '-b', 'dup', 'master~1');
+    writeCl([mkItem('dup-1', 'master item', { task: 'T-2' }), c1]);
+    g('add', '-A');
+    g('commit', '-m', 'dup changelog only');
+    rebaseOnto(tmp, 'master');
+    const dupCl = JSON.parse(fs.readFileSync(path.join(tmp, 'trainworld', 'changelog', 'next.json'), 'utf8'));
+    assert.deepEqual(dupCl.items.map((i) => i.id), ['c002', 'c001']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+console.log(`ALL ${passed} TESTS PASSED`);

@@ -25,7 +25,7 @@
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
 // landing holds landing.lock only until its commit is in; the WASM rebuild after a sim/ change runs under a marker of its own, which
-// only the main tree's WASM readers wait for (T-4881). Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first) and one in notes/ is settled where one side already
+// only the main tree's WASM readers wait for (T-4881). Master moving during a landing (a commit on it while the checks run) makes the fast-forward refuse; the landing then rebases onto the new master and goes again, up to 4 times (T-4880). A rebase conflict in ARCHIVE.md keeps both sides (master's first), one in changelog/next.json merges items 3-way (master's order and edits win, keeping branch additions and removals), and one in notes/ is settled where one side already
 // holds the other; any other conflict stops: decide it in the tree, git add, continue <name>, finish again. Merge commits on the
 // branch are squashed to its net diff first, since the rebase would drop them. new copies the main tree's uncommitted
 // app/src/game/*.json into the tree (the packs were built for them); a landing puts back the copies the agent did not edit.
@@ -344,14 +344,81 @@ function restoreGameJson(dir) {
   fs.rmSync(copiedFile(dir), { force: true });
 }
 
-// A conflict settled without a person: ARCHIVE.md only grows, so both texts are kept (master's first). notes/ are rewritten in place
-// (T-4648), so there only a hunk where one side already holds the other is settled, to the fuller side (a note committed on master
-// early, then grown in the tree, T-4760); settle returns null when any hunk needs a person.
+// A conflict settled without a person: ARCHIVE.md only grows, so both texts are kept (master's first). changelog/next.json is
+// merged 3-way by item id (T-5149): master's order, metadata, deletions and edits win, branch additions (not already on master)
+// are prepended, and untouched items the branch removed (e.g. parkChangelog reverting an earlier WIP commit) are dropped. notes/
+// are rewritten in place (T-4648), so there only a hunk where one side already holds the other is settled, to the fuller side (a
+// note committed on master early, then grown in the tree, T-4760); settle returns null when any hunk needs a person.
 const APPEND_ONLY = /^trainworld\/ARCHIVE\.md$/;
 const SETTLED_IF_HELD = /^trainworld\/notes\//;
+const CHANGELOG = 'trainworld/changelog/next.json';
+const itemText = (i) => i.edited || i.reworded || i.text;
+const sameItem = (a, b) => (a.text === b.text || itemText(a) === itemText(b)) && (a.task ?? null) === (b.task ?? null);
 const CONFLICT = /^<<<<<<< [^\n]*\n([\s\S]*?)(?:^\|\|\|\|\|\|\| [^\n]*\n[\s\S]*?)?^=======\r?\n([\s\S]*?)^>>>>>>> [^\n]*(?:\n|$)/gm;
 const MARKERS = /^(<<<<<<<|=======|>>>>>>>)/m;
 const UNMERGED = /^(AA|UU|DD|AU|UA|DU|UD) /;
+function readStage(dir, stage, rel) {
+  try {
+    return execFileSync('git', ['-C', dir, 'show', `:${stage}:${rel}`], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return null;
+  }
+}
+function parseChangelogObj(text) {
+  if (text === null) return { ok: true, data: null };
+  try {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, data: null };
+    if (data.items !== undefined && !Array.isArray(data.items)) return { ok: false, data: null };
+    return { ok: true, data };
+  } catch {
+    return { ok: false, data: null };
+  }
+}
+function mergeChangelogJson(baseText, oursText, theirsText) {
+  const b = parseChangelogObj(baseText);
+  const o = parseChangelogObj(oursText);
+  const t = parseChangelogObj(theirsText);
+  if (!b.ok || !o.ok || !t.ok) return null;
+  const baseItems = b.data?.items ?? [];
+  const oursItems = o.data?.items ?? [];
+  const theirsItems = t.data?.items ?? [];
+  if ([...baseItems, ...oursItems, ...theirsItems].some((i) => !i || typeof i.id !== 'string')) return null;
+  const canon = (i) => JSON.stringify(i);
+  const baseById = new Map(baseItems.map((i) => [i.id, i]));
+  const oursById = new Map(oursItems.map((i) => [i.id, i]));
+  const theirsById = new Map(theirsItems.map((i) => [i.id, i]));
+  for (const item of theirsItems) {
+    if (!baseById.has(item.id) && oursById.has(item.id) && canon(oursById.get(item.id)) !== canon(item)) return null;
+  }
+  const kept = [];
+  let dropped = 0;
+  for (const item of oursItems) {
+    const baseItem = baseById.get(item.id);
+    const theirItem = theirsById.get(item.id);
+    if (baseItem && !theirItem) {
+      if (canon(item) === canon(baseItem)) { dropped++; continue; }
+      kept.push(item);
+    } else if (baseItem && theirItem && canon(item) === canon(baseItem) && canon(theirItem) !== canon(baseItem)) {
+      kept.push(theirItem);
+    } else {
+      kept.push(item);
+    }
+  }
+  const added = [];
+  for (const item of theirsItems) {
+    if (baseById.has(item.id) || oursById.has(item.id)) continue;
+    if (kept.some((k) => sameItem(k, item)) || added.some((a) => sameItem(a, item))) continue;
+    added.push(item);
+  }
+  const items = [...added, ...kept];
+  if (o.data === null && !items.length) return { deleted: true, text: null, added: 0, dropped };
+  const merged = o.data ? { ...o.data, items } : { release: t.data?.release ?? 'next', line: '', items };
+  return { deleted: false, text: `${JSON.stringify(merged, null, 2)}\n`, added: added.length, dropped };
+}
+function settleChangelog(dir, rel) {
+  return mergeChangelogJson(readStage(dir, 1, rel), readStage(dir, 2, rel), readStage(dir, 3, rel));
+}
 function settle(text, rel) {
   let stuck = false;
   const out = text.replace(CONFLICT, (whole, a, b) => {
@@ -383,6 +450,20 @@ function continueRebase(dir, last = null, { after = 'land again' } = {}) {
         say(`rebase conflict in ${rel}: took master's copy (wiki_build.py rebuilds wiki/read/ before the commit)`);
         continue;
       }
+      if (rel === CHANGELOG) {
+        const res = settleChangelog(dir, rel);
+        if (!res) { stuck.push(rel); continue; }
+        if (res.deleted) {
+          gitLoud(dir, 'rm', '-f', '-q', '--', rel);
+          say(`rebase conflict in ${rel}: kept master's deletion (no new changelog items on the branch)`);
+        } else {
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, res.text);
+          gitLoud(dir, 'add', '--', rel);
+          say(`rebase conflict in ${rel}: merged changelog items (master's copy${res.added ? ` + ${res.added} branch item(s)` : ''}${res.dropped ? `, -${res.dropped} removed` : ''})`);
+        }
+        continue;
+      }
       const ok = (st === 'AA' || st === 'UU') && (APPEND_ONLY.test(rel) || SETTLED_IF_HELD.test(rel)) && fs.existsSync(file);
       const out = ok ? settle(fs.readFileSync(file, 'utf8'), rel) : null;
       if (out === null || MARKERS.test(out)) { stuck.push(rel); continue; }
@@ -391,10 +472,11 @@ function continueRebase(dir, last = null, { after = 'land again' } = {}) {
       say(`rebase conflict in ${rel}: ${APPEND_ONLY.test(rel) ? "kept both sides, master's first" : 'kept the side that already holds the other'}`);
     }
     if (stuck.length) {
-      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Decide the text there and \`git add\` it, then \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\`${after ? ` and ${after}` : ''} (or \`git rebase --abort\`). ARCHIVE.md, and notes where one side already holds the other, are settled by the tool`);
+      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Decide the text there and \`git add\` it, then \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\`${after ? ` and ${after}` : ''} (or \`git rebase --abort\`). ARCHIVE.md, changelog/next.json, and notes where one side already holds the other, are settled by the tool`);
     }
     last = null;
-    try { run('git', ['-C', dir, '-c', 'core.editor=true', 'rebase', '--continue'], { env: noEditorEnv() }); } catch (e) { last = e; }
+    const empty = !git(dir, 'diff', '--cached', '--name-only');
+    try { run('git', ['-C', dir, '-c', 'core.editor=true', 'rebase', empty ? '--skip' : '--continue'], { env: noEditorEnv() }); } catch (e) { last = e; }
   }
   if (rebasing(dir)) fail(`the rebase onto master in ${dir} kept conflicting after 30 rounds; resolve there by hand`);
 }
@@ -722,7 +804,7 @@ function commitWipAndFlattenMerges(dir) {
 }
 
 // T-5137: rebases a tree onto master without touching master or landing anything. Restores unedited game json copies,
-// commits dirty trainworld/ work as WIP, flattens any branch merges, and auto-settles safe conflicts (ARCHIVE.md, notes/, wiki/read/).
+// commits dirty trainworld/ work as WIP, flattens any branch merges, and auto-settles safe conflicts (ARCHIVE.md, changelog/next.json, notes/, wiki/read/).
 function rebaseTree(dir, { dry = false } = {}) {
   if (!fs.existsSync(path.join(dir, '.git'))) fail(`no tree ${dir}`);
   { const p = inProgress(dir, 'rebase'); if (p) fail(p); }
@@ -860,7 +942,33 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
 // trees' landings refuse until that tree lands or the time is up. Gates don't wait for a window: master stands still.
 const landingLock = path.join(maps, 'trainworld', 'data', 'work', 'landing.lock');
 const LOCK_STALE_MIN = 45;
-const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+// T-5149: on Windows, process.kill(pid, 0) uses OpenProcess without checking GetExitCodeProcess, so an exited process
+// whose handle another process still holds reports alive and stalls locks. Fast-path self and ESRCH/EPERM, then ask
+// cores.alive(pid) (OpenProcess + GetExitCodeProcess == STILL_ACTIVE) with windowsHide so no console window flashes.
+function pidAlive(pid) {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  if (n === process.pid) return true;
+  try {
+    process.kill(n, 0);
+  } catch (e) {
+    return e?.code === 'EPERM';
+  }
+  if (process.platform !== 'win32') return true;
+  const r = spawnSync(
+    pythonExe(),
+    ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); import cores; print(1 if cores.alive(int(sys.argv[2])) else 0)', maps, String(n)],
+    { cwd: maps, encoding: 'utf8', windowsHide: true, timeout: 5000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } },
+  );
+  if (!r.error && r.status === 0) {
+    const out = (r.stdout ?? '').trim();
+    if (out === '1') return true;
+    if (out === '0') return false;
+  }
+  const t = spawnSync('tasklist', ['/FI', `PID eq ${n}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+  if (!t.error && t.status === 0) return new RegExp(`,"${n}",`).test(t.stdout ?? '');
+  return true;
+}
 function readLock() {
   let raw, st;
   try { raw = fs.readFileSync(landingLock, 'utf8'); st = fs.statSync(landingLock); } catch { return null; }
@@ -1001,12 +1109,11 @@ function payWasm() {
   } finally { dropMarker(); }
 }
 
-const CHANGELOG = 'trainworld/changelog/next.json';
-const pythonExe = () => {
+function pythonExe() {
   if (process.env.TW_PYTHON) return process.env.TW_PYTHON;
   const v = path.join(maps, 'venv', 'Scripts', 'python.exe');
   return fs.existsSync(v) ? v : 'python';
-};
+}
 // T-4661: the agent leaves the board and its taking marks clear once its tree lands (tasks.py release); a failure only warns.
 function releaseBoard(name) {
   if (process.env.TW_NO_BOARD) return;
@@ -1039,11 +1146,10 @@ function treeChangelog(dir) {
 // that fails leaves them there for the next finish, and the main tree untouched.
 const pendingFile = (dir) => path.join(git(dir, 'rev-parse', '--absolute-git-dir'), 'tw-pending-changelog.json');
 const readPending = (dir) => { try { return JSON.parse(fs.readFileSync(pendingFile(dir), 'utf8')); } catch { return []; } };
-const sameItem = (a, b) => a.text === b.text && (a.task ?? null) === (b.task ?? null);
 function parkChangelog(dir, cl) {
   const parked = readPending(dir);
   // an item reworded inside the tree moves with its new wording
-  const fresh = cl.items.map((i) => ({ text: i.edited || i.text, area: i.area ?? 'other', ...(i.fix ? { fix: true } : {}), ...(i.task ? { task: i.task } : {}), ...(i.by ? { by: i.by } : {}) }))
+  const fresh = cl.items.map((i) => ({ text: itemText(i), area: i.area ?? 'other', ...(i.fix ? { fix: true } : {}), ...(i.task ? { task: i.task } : {}), ...(i.by ? { by: i.by } : {}) }))
     .filter((i) => !parked.some((p) => sameItem(p, i)));
   if (cl.baseText === null) { fs.rmSync(path.join(dir, CHANGELOG), { force: true }); try { git(dir, 'rm', '-q', '--cached', '--', CHANGELOG); } catch { /* untracked */ } }
   else gitLoud(dir, 'checkout', cl.base, '--', CHANGELOG);
@@ -1301,6 +1407,9 @@ function finishRound(specs) {
   process.exit(1);
 }
 
+export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto };
+
+function main() {
 const [cmd, name, ...rest] = process.argv.slice(2);
 
 if (cmd === 'new') {
@@ -1457,3 +1566,6 @@ if (cmd === 'new') {
   console.log(lines.slice(0, lines.findIndex((l) => l.trim() === '//')).join('\n'));
   process.exit(cmd ? 2 : 0);
 }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
