@@ -5,7 +5,7 @@ use super::bridges::{lift_end, ramp_tries, set_node_level, Ramp};
 use super::draw::{
     back_on_bare, bare_end, branch_end, custom_way_double, end_joins, end_pick, end_widen,
     leave_away, leaving, link_pick, moved_left, on_ramp_end, on_track, route_min_radius,
-    set_end_id, set_end_join, split_room, SingleTarget, BRANCH_CLEAR, STRAIGHT_ON_M,
+    set_end_id, set_end_join, shifted_double, split_room, SingleTarget, BRANCH_CLEAR, STRAIGHT_ON_M,
 };
 use super::*;
 use crate::track::net::conns::{nearest_pairs, MeetEnd};
@@ -783,7 +783,7 @@ impl TrackApi {
         if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
             return None;
         }
-        let is_bundle = |e: u32| net.edge_recs[e as usize].n() >= 3 || custom_way_double(net, e);
+        let is_bundle = |e: u32| net.edge_recs[e as usize].n() >= 3 || custom_way_double(net, e) || shifted_double(net, e);
         if let Some(orig_e) = Self::split_orig(net, r, other) {
             if !is_bundle(orig_e) {
                 return None;
@@ -1034,7 +1034,7 @@ impl TrackApi {
     fn pair_route_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], drawn: &[u32], tracks: u8, ids: &mut u32, skip: [bool; 2]) {
         struct Meet {
             node: u32,
-            halves: Option<[u32; 2]>,
+            split: bool,
             base: Vec<(u32, u32)>,
             lean: f64,
         }
@@ -1044,13 +1044,10 @@ impl TrackApi {
             if skip[k] || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
                 continue;
             }
-            let halves = r.ops.iter().find_map(|o| match o {
-                Op::Split { edge, node, new_edge, .. } if *node == r.node => Some([*edge, *new_edge]),
-                _ => None,
-            });
+            let split = r.ops.iter().any(|o| matches!(o, Op::Split { node, .. } if *node == r.node));
             let ports = if net.node_ok(r.node) { net.node_ports[r.node as usize].n } else { 0 };
             let own = if tracks == 1 { self.route_join_out[k] } else { 0 };
-            if halves.is_none() && ports < 2 && !(ports == 1 && matches!(own, 1 | 2)) {
+            if !split && ports < 2 && !(ports == 1 && matches!(own, 1 | 2)) {
                 continue;
             }
             // (looking out along the route: its Left or Right join, else the side it bends to)
@@ -1064,7 +1061,7 @@ impl TrackApi {
             };
             // what the node's own ends connect before the route is there
             let mut base = net.conns_at(r.node).to_vec();
-            if halves.is_none() {
+            if !split {
                 if let Some(cv) = net.convert_node(r.node, ids) {
                     for (p, t) in &cv.edges {
                         for (s, rec) in t.recs().iter().enumerate() {
@@ -1078,7 +1075,7 @@ impl TrackApi {
                     base = cv.conns;
                 }
             }
-            meets.push(Meet { node: r.node, halves, base, lean });
+            meets.push(Meet { node: r.node, split, base, lean });
         }
         if meets.is_empty() {
             return;
@@ -1097,9 +1094,11 @@ impl TrackApi {
                 }
             }
             let mut pairs = m.base;
-            if let Some(h) = m.halves {
-                for (x, _, slot, _) in at.iter().filter(|t| t.1 == h[0]) {
-                    pairs.extend(at.iter().filter(|t| t.1 == h[1] && t.2 == *slot && t.0.side != x.side).map(|t| (x.id.min(t.0.id), x.id.max(t.0.id))));
+            // T-5145: resolve the two split halves from the sketched node (w == 1 and w == 0, non-drawn)
+            // rather than pre-second-split edge ids, so a dual split with s2 < s1 still pairs the halves at n1.
+            if m.split {
+                for (x, _, slot, _) in at.iter().filter(|t| !t.0.drawn && t.3 == 1) {
+                    pairs.extend(at.iter().filter(|t| !t.0.drawn && t.3 == 0 && t.2 == *slot && t.0.side != x.side).map(|t| (x.id.min(t.0.id), x.id.max(t.0.id))));
                 }
             }
             let ends: Vec<MeetEnd> = at.iter().map(|t| t.0).collect();

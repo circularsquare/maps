@@ -399,3 +399,127 @@ fn t5121_splitting_crossover_single_is_refused() {
     );
     assert!(a.issue_kinds().contains("SplitPoint"), "{}", a.issue_kinds());
 }
+
+/// T-5145: single track branching off either track of a shifted curved double track (e.g. +6/+2 m off a 4-track
+/// bundle) links strictly to the picked track at its exact offset and keeps both halves of the double continuous.
+#[test]
+fn t5145_single_branch_off_shifted_curved_double_keeps_double_continuous() {
+    for (slot, off_m, target_y) in [(0usize, 6.0, 900.0), (1, 2.0, -500.0)] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q_end = a.route_end();
+        let k = a.w.net.k_at(0.0);
+        // Extend a shifted curved double (+6 m, +2 m) from the north pair of the 4-track bundle
+        a.set_route_join(&[1000.0, 4.0 * k, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&ends(node(q_end), free(2500.0, 400.0)), &[], 2, false), 0, "{}", a.issues());
+        let dbl = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+            .unwrap();
+        let len = a.w.net.edge_len[dbl as usize];
+        let (mx, my, th) = crate::track::geom::pos_at(a.w.net.edge_pieces(dbl), len / 2.0);
+        let km = a.w.net.k_at(my);
+        let jx = mx - th.sin() * off_m * km;
+        let jy = my + th.cos() * off_m * km;
+        a.set_route_join(&[jx, jy, f64::NAN, f64::NAN]);
+        assert_eq!(
+            a.add_route(&ends([2.0, dbl as f64, mx, my, 0.0], free(mx + 600.0, target_y)), &[], 1, false),
+            0,
+            "slot {slot}: {}",
+            a.issues()
+        );
+        let s = a.route_pieces[0];
+        let net = &a.w.net;
+        assert_eq!(net.edge_recs[s as usize].recs()[0].join[0], Join::Link, "slot {slot}: Join::Link");
+        assert_eq!(
+            net.edge_recs[s as usize].recs()[0].off,
+            Some((off_m * 100.0).round() as i16),
+            "slot {slot}: exact track offset"
+        );
+        let linked = net.linked_ends(s << 1, 0);
+        assert_eq!(linked.len(), 1, "slot {slot}: linked to one track: {linked:?}");
+        assert_eq!(linked[0].1, slot, "slot {slot}: linked to picked slot");
+        // Both halves of the shifted double keep (+6, +2) and carry through slot-to-slot
+        let h0 = linked[0].0 >> 1;
+        let (drawn, _) = net.drawn_tracks();
+        for e in [dbl, (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && e != dbl && net.edge_tracks[e as usize] == 2).unwrap()] {
+            let mut offs: Vec<[f32; 2]> = net.piece_tracks(e).map(|t| drawn[t.0 as usize]).collect();
+            offs.sort_by(|x, y| y[0].total_cmp(&x[0]));
+            assert_eq!(offs, vec![[6.0, 6.0], [2.0, 2.0]], "slot {slot}: double half {e} stays continuous");
+        }
+        for i in 0..2 {
+            let mates = net.linked_ends(h0 << 1 | 1, i);
+            let want = if i == slot { 2 } else { 1 };
+            assert_eq!(mates.len(), want, "slot {slot}, track {i}: {mates:?}");
+        }
+    }
+}
+
+/// T-5145: a single-track siding branching off and rejoining one outer track of a continuous curved double track in
+/// either draw order (s1 < s2 or s2 < s1) keeps both halves of the double track slot-to-slot connected and smooth at
+/// both split nodes.
+#[test]
+fn t5145_dual_split_siding_reverse_order_keeps_double_continuous() {
+    for reverse in [false, true] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let p1 = a.route_end();
+        assert_eq!(a.add_route(&ends(node(p1), free(3500.0, 900.0)), &[], 2, false), 0, "{}", a.issues());
+        let curved = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == p1)
+            .unwrap();
+        let len = a.w.net.edge_len[curved as usize];
+        let pt = |frac: f64| {
+            let (x, y, th) = crate::track::geom::pos_at(a.w.net.edge_pieces(curved), len * frac);
+            let k = a.w.net.k_at(y);
+            // Outer (right, -2 m) track of the left-curving double
+            (x, y, x + th.sin() * 2.0 * k, y - th.cos() * 2.0 * k)
+        };
+        let (x1, y1, jx1, jy1) = pt(0.3);
+        let (x2, y2, jx2, jy2) = pt(0.7);
+        let (xm, ym, _, _) = pt(0.5);
+        let (ea, eb, j) = if reverse {
+            ([2.0, curved as f64, x2, y2, 0.0], [2.0, curved as f64, x1, y1, 0.0], [jx2, jy2, jx1, jy1])
+        } else {
+            ([2.0, curved as f64, x1, y1, 0.0], [2.0, curved as f64, x2, y2, 0.0], [jx1, jy1, jx2, jy2])
+        };
+        a.set_route_join(&j);
+        assert_eq!(
+            a.add_route(&ends(ea, eb), &[xm + 200.0, ym - 200.0, 0.0, 0.0], 1, false),
+            0,
+            "reverse={reverse}: {}",
+            a.issues()
+        );
+        let net = &a.w.net;
+        let (drawn, _) = net.drawn_tracks();
+        // Every double-track piece stays at +-2 m at both ends (no taper/stagger)
+        let doubles: Vec<u32> = (0..net.edge_count() as u32)
+            .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 2)
+            .collect();
+        assert_eq!(doubles.len(), 4, "reverse={reverse}: 1 straight + 3 split double pieces");
+        for &e in &doubles {
+            let mut offs: Vec<[f32; 2]> = net.piece_tracks(e).map(|t| drawn[t.0 as usize]).collect();
+            offs.sort_by(|x, y| y[0].total_cmp(&x[0]));
+            assert_eq!(offs, vec![[2.0, 2.0], [-2.0, -2.0]], "reverse={reverse}: double {e} stays continuous");
+        }
+        // Both split nodes must have both tracks of the double connected through slot-to-slot
+        for n in [net.edge_a[*a.route_pieces.first().unwrap() as usize], net.edge_b[*a.route_pieces.last().unwrap() as usize]] {
+            let p = &net.node_ports[n as usize];
+            let d_ends: Vec<(u32, usize)> = p
+                .ends()
+                .iter()
+                .map(|&c| (c >> 1, (c & 1) as usize))
+                .filter(|&(e, _)| net.edge_tracks[e as usize] == 2)
+                .collect();
+            assert_eq!(d_ends.len(), 2, "reverse={reverse}: two double halves at node {n}");
+            let (e0, w0) = d_ends[0];
+            let (e1, w1) = d_ends[1];
+            for slot in 0..2 {
+                let mates = net.linked_ends(e0 << 1 | w0 as u32, slot);
+                assert!(
+                    mates.contains(&(e1 << 1 | w1 as u32, slot)),
+                    "reverse={reverse}: node {n} slot {slot} disconnected between double halves ({e0}, {e1}): {mates:?}"
+                );
+            }
+        }
+    }
+}

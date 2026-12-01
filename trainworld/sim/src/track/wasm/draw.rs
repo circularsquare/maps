@@ -976,6 +976,13 @@ pub(super) fn custom_way_double(net: &Network, e: u32) -> bool {
     net.edge_recs[e as usize].n() == 2 && net.edge_recs[e as usize].ways(net.right_hand) != Tracks::new(2).ways(net.right_hand)
 }
 
+/// T-5145: whether piece `e` is a double track whose tracks are shifted off the centre line (asymmetric midpoint),
+/// so `Join::Left`/`Join::Right` (`join_reach`) cannot name its individual tracks accurately.
+pub(super) fn shifted_double(net: &Network, e: u32) -> bool {
+    let recs = &net.edge_recs[e as usize];
+    recs.n() == 2 && (recs.slot_off_m(0) + recs.slot_off_m(1)).abs() > 1e-3
+}
+
 /// T-4674: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners from there): aimed at the
 /// pointer's join point `at` (m left of the node looking out along the route; none: `None`), leaning to the side the
 /// route bends to.
