@@ -887,12 +887,15 @@ Full design, numbers and sources: `notes/T-008.md`.
   **Copy layout** (T-3982, `wasm/layout.rs`; the station panel's button): a station's template and track count read back, so the bar can place another like it: one platform is Single, else Island where the leftmost covered track's platform has its edge toward the tracks beside it (across pieces too, through `lanes_around`), else Side platforms (stations from before faces included), the count the tracks with a platform. A station by its node's axis reads as Single for one platform, else Side platforms on 2.
 - **Platforms take room** (T-3976, notes/T-3976.md; `Network::station_spread`, `net/spread.rs`): a platform the station tool
   places has a face, the side of its track its edge is on (`PlatformAt::On`'s `face`, kept against the fixed eastward axis
-  so reversing or joining the piece keeps it). The template sets the faces over its whole window: Side platforms face the
+  so reversing or joining the piece keeps it, and preserved on surviving tracks whenever an anchor's platforms are re-laid
+  by Add a track, Remove track, rebuild or one-track switches: T-4941, `Network::keep_faces`). The template sets the faces over its whole window: Side platforms face the
   window's two outer tracks out and pair the tracks between into islands from the left (an odd one left over facing right);
   Island pairs from the left, an odd last one facing out; Single faces the pointer's side of its track. A face between two
   tracks stands on a 6 m strip (two faces in one gap share it), and the tracks side by side there, whatever piece they are
   on, are pushed apart from the station's middle (between its outer platforms' tracks) until that gap is 4 m plus the
-  strip; a strip at the middle pushes half each way, and a gap already that wide moves nothing. So an island on a double
+  strip; a strip at the middle pushes half each way, and a gap already that wide moves nothing. Side-by-side faced stations
+  on adjacent parallel pieces whose spans overlap and that face into gaps between tracks coordinate as one cluster (T-4941),
+  so shared gaps take one strip and the cluster's spread is emitted and priced once. So an island on a double
   moves both tracks 3 m and side platforms on a quad's middle two move the outer two 6 m. A moved track is moved along the
   platforms, with an S at each end laid for its track's speed there (two equal curves, `geom::s_len`: about 147 m for
   3 m at 160 km/h). An S runs on through a plain joint where its track carries on slot to slot (T-4940, notes/T-4940.md:

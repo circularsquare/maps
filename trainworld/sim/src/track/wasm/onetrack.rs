@@ -125,6 +125,7 @@ impl TrackApi {
     /// A station change from the panel: charged when constructed (going to both tracks costs the
     /// difference; to one, nothing back).
     fn station_one_op(&mut self, node: u32, mut d: StationData) -> u32 {
+        let was = d.at.clone();
         // (one platform is no station with more, T-4517: a node by slots as much as an anchor)
         if d.one != 0 {
             d.at.extra.clear();
@@ -133,6 +134,7 @@ impl TrackApi {
         if let Some((e, mid)) = self.w.net.anchor_of(node) {
             if d.at.extra.is_empty() {
                 d.at.axis = self.w.net.anchor_at(e, mid, d.one);
+                crate::track::net::Network::keep_faces(&was, &mut d.at.axis);
             }
         }
         let op = Op::Station { node, data: Some(d.clone()) };

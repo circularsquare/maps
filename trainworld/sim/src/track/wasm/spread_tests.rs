@@ -1372,3 +1372,154 @@ fn t5127_dead_end_double_track_island_station_spreads_tracks() {
     assert_ne!(d.add_station_as(1, nd, 0.0, 0.0, 200, "Blocked".into(), TEMPLATE_ISLAND, 2, 0.0, 0.0), 0);
     assert!(d.issues().contains("NoRoomToSpread"), "{}", d.issues());
 }
+
+/// T-4941 (g4d): Add a track, Remove track, rebuild and one-track switches preserve surviving tracks' platform faces so
+/// spread stations keep their spread instead of silently dropping faces to 0.
+#[test]
+fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
+    use crate::track::net::{PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+    let faces_of = |a: &TrackApi, m: u32| -> Vec<(u8, u8)> {
+        let mut v: Vec<(u8, u8)> = a.w.net.node_platforms(m).filter_map(|(_, p)| match p.at {
+            Some(PlatformAt::On { piece, key, mid, face }) => Some((key, a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES)),
+            _ => None,
+        }).collect();
+        v.sort_by_key(|x| x.0);
+        v
+    };
+
+    // 1. Add a track beside a built 2-track island station: faces and spread survive through Add a track and Construct
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    let was_faces = faces_of(&a, m);
+    assert_eq!(was_faces.len(), 2);
+    assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issue_kinds());
+    assert_eq!(faces_of(&a, m), was_faces, "add_track keeps faces");
+    assert_eq!(a.w.net.station_spread(m).unwrap().len(), 3, "all 3 tracks spread after add_track");
+    let (quote, charge) = paid(&mut a);
+    assert!((quote - charge).abs() < 1e-6, "quoted {quote}, charged {charge}");
+    assert_eq!(faces_of(&a, m), was_faces, "construct keeps faces");
+    assert_eq!(a.w.net.station_spread(m).unwrap().len(), 3, "all 3 tracks stay spread after construct");
+
+    // 2. Remove track 2 from a 3-track island station (3 -> 2 triggers anchor_followed -> anchor_laid): surviving 2 keep faces & spread
+    let mut b = api();
+    let eb = route(&mut b, 2);
+    assert_eq!(b.add_track(&[eb], 1), 0, "{}", b.issue_kinds());
+    assert_eq!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 3, 0.0), 0, "{}", b.issues());
+    let mb = station(&b);
+    let keys_b: Vec<u8> = b.w.net.edge_recs[eb as usize].recs().iter().map(|r| r.key).collect();
+    assert_eq!(b.delete_tracks(&[eb], &[2]), 0, "{}", b.issues());
+    let fb = faces_of(&b, mb);
+    let mut want_b = vec![(keys_b[0], FACE_RIGHT), (keys_b[1], FACE_LEFT)];
+    want_b.sort_by_key(|x| x.0);
+    assert_eq!(fb, want_b, "surviving island pair keeps faces: {fb:?}");
+    let pb = b.w.net.station_spread(mb).unwrap();
+    assert_eq!(pb.len(), 2, "island spread preserved after 3 -> 2 remove_track: {pb:?}");
+    assert!(pb.iter().all(|p| near(p.d.abs(), 3.0)), "{pb:?}");
+
+    // 3. Remove track 1 from a 2-track island (2 -> 1), then Add a track back on the right (1 -> 2, triggers doubled -> anchor_laid)
+    assert_eq!(b.delete_tracks(&[eb], &[1]), 0, "{}", b.issues());
+    let f1 = faces_of(&b, mb);
+    assert!(f1.iter().all(|&(k, f)| k == keys_b[0] && f == FACE_RIGHT), "surviving single track keeps face: {f1:?}");
+    assert_eq!(b.add_track(&[eb], -1), 0, "{}", b.issue_kinds());
+    let f2 = faces_of(&b, mb);
+    assert!(f2.iter().any(|&(k, f)| k == keys_b[0] && f == FACE_RIGHT), "original track keeps face after 1 -> 2 add_track: {f2:?}");
+    let p2 = b.w.net.station_spread(mb).unwrap();
+    assert_eq!(p2.len(), 2, "spread returns when 2nd track added back: {p2:?}");
+
+    // 4. Switching a 2-track island station to one-track keeps its surviving track's face (and spread)
+    let mut c = api();
+    let ec = route(&mut c, 2);
+    assert_eq!(place(&mut c, ec, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
+    let mc = station(&c);
+    assert_eq!(c.set_station_tracks(mc, true), 0, "{}", c.issues());
+    let fc = faces_of(&c, mc);
+    assert_eq!(fc.len(), 1);
+    assert_ne!(fc[0].1, 0, "one-track switch preserves surviving face: {fc:?}");
+    let pc = c.w.net.station_spread(mc).unwrap();
+    assert_eq!(pc.len(), 1, "inward face on one track pushes the other track 6 m: {pc:?}");
+    assert!(near(pc[0].d.abs(), 6.0), "{pc:?}");
+}
+
+/// T-4941: side-by-side stations on adjacent parallel pieces coordinate their spread together as one cluster instead of
+/// each pushing the other's tracks and double-counting shared strips.
+#[test]
+fn t4941_side_by_side_stations_on_parallel_pieces_share_one_strip() {
+    let place_on = |a: &mut TrackApi, e: u32, x: f64, tpl: u8| {
+        let y0 = a.w.net.node_y[a.w.net.edge_a[e as usize] as usize];
+        let k = a.w.net.k_at(y0);
+        // aim at e's current drawn centre (accounting for any spread already pushing e aside)
+        let recs = a.w.net.edge_recs[e as usize].recs();
+        let shift: f64 = recs.iter().map(|r| a.pushed_at(e, r.key, x)).sum::<f64>() / recs.len() as f64;
+        let y = y0 + shift * k;
+        a.add_station_as(3, e, x, y0, 200, "S".into(), tpl, 2, x, y)
+    };
+    let top_bot = |a: &TrackApi, e1: u32, e2: u32| {
+        let y1 = a.w.net.node_y[a.w.net.edge_a[e1 as usize] as usize];
+        let y2 = a.w.net.node_y[a.w.net.edge_a[e2 as usize] as usize];
+        if y1 >= y2 { (e1, e2) } else { (e2, e1) }
+    };
+
+    // 1. Old two-pair quad (4 m between inner tracks): Side platforms on each pair share ONE 6 m strip (+3 m / -3 m)
+    let mut a = api();
+    let (q1, q2) = quad(&mut a);
+    let (e1, e2) = top_bot(&a, q1, q2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, e1, 2000.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+    let s1 = station_on(&a, e1);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let built_before = a.costs()[1];
+    // Place second Side station in blueprint on the pair beside (offset 30 m so it stays a separate station, not joined)
+    assert_eq!(place_on(&mut a, e2, 2030.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+    let s2 = station_on(&a, e2);
+    assert_ne!(a.w.net.station_of(s1), a.w.net.station_of(s2), "two separate side-by-side stations");
+    assert!((a.costs()[1] - built_before).abs() < 1e-6, "blueprint partner must not change built cost: {} vs {built_before}", a.costs()[1]);
+    let p1 = a.w.net.station_spread(s1).unwrap();
+    let p2 = a.w.net.station_spread(s2).unwrap();
+    assert_eq!(p1, p2, "both stations share one coordinated spread");
+    assert_eq!(p1.len(), 4, "all 4 tracks move: {p1:?}");
+    let d1: Vec<f64> = p1.iter().filter(|p| p.piece == e1).map(|p| p.d).collect();
+    let d2: Vec<f64> = p1.iter().filter(|p| p.piece == e2).map(|p| p.d).collect();
+    assert!(d1.iter().all(|&d| near(d, 3.0)), "e1 moves +3 m left: {d1:?}");
+    assert!(d2.iter().all(|&d| near(d, -3.0)), "e2 moves -3 m right: {d2:?}");
+    assert_eq!(a.w.net.spread_all().pushes.len(), 4, "cluster emitted once in spread_all");
+    kept_same(&mut a, "side-by-side mixed built and blueprint");
+    let (quote, charge) = paid(&mut a);
+    assert!((quote - charge).abs() < 1e-6, "quoted {quote}, charged {charge}");
+    kept_same(&mut a, "side-by-side both built");
+
+    // Deleting the cluster leader updates the surviving partner's spread via spread_update
+    assert_eq!(a.remove_station(s1), 0, "{}", a.issues());
+    let solo = a.w.net.spread_all();
+    assert_eq!(solo.pushes.len(), 2, "surviving station pushes e1 alone: {:?}", solo.pushes);
+    assert!(solo.pushes.iter().all(|(_, p)| p.piece == e1 && near(p.d, 6.0)), "{:?}", solo.pushes);
+
+    // 2. Two doubles drawn 8 m apart (12 m centre-to-centre): Side on each shares ONE strip (+1 m / -1 m -> 10 m gap)
+    let mut b = api();
+    let k = b.w.net.k_at(0.0);
+    let b1 = route(&mut b, 2);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, -12.0 * k, 0.0, 0.0, 0.0, 4000.0, -12.0 * k, 0.0], &[], 2, false), 0, "{}", b.issues());
+    let b2 = (0..b.w.net.edge_count() as u32).find(|&p| b.w.net.edge_ok(p) && p != b1).unwrap();
+    assert_eq!(place_on(&mut b, b1, 2000.0, TEMPLATE_SIDE), 0, "{}", b.issues());
+    assert_eq!(place_on(&mut b, b2, 2030.0, TEMPLATE_SIDE), 0, "{}", b.issues());
+    assert_ne!(b.w.net.station_of(station_on(&b, b1)), b.w.net.station_of(station_on(&b, b2)));
+    let pb = b.w.net.spread_all();
+    assert_eq!(pb.pushes.len(), 4, "8 m apart doubles emitted once: {:?}", pb.pushes);
+    assert!(pb.pushes.iter().filter(|(_, p)| p.piece == b1).all(|(_, p)| near(p.d, 1.0)), "{:?}", pb.pushes);
+    assert!(pb.pushes.iter().filter(|(_, p)| p.piece == b2).all(|(_, p)| near(p.d, -1.0)), "{:?}", pb.pushes);
+
+    // 3. Island on each pair of an old two-pair quad matches Island on a 4-track piece (outer two move +-6 m, inner two 0 m)
+    let mut c = api();
+    let (cq1, cq2) = quad(&mut c);
+    let (c1, c2) = top_bot(&c, cq1, cq2);
+    assert_eq!(place_on(&mut c, c1, 2000.0, TEMPLATE_ISLAND), 0, "{}", c.issues());
+    assert_eq!(place_on(&mut c, c2, 2030.0, TEMPLATE_ISLAND), 0, "{}", c.issues());
+    assert_ne!(c.w.net.station_of(station_on(&c, c1)), c.w.net.station_of(station_on(&c, c2)));
+    let pc = c.w.net.spread_all();
+    assert_eq!(pc.pushes.len(), 2, "only outer two tracks move: {:?}", pc.pushes);
+    assert!(pc.pushes.iter().any(|(_, p)| p.piece == c1 && near(p.d, 6.0)), "{:?}", pc.pushes);
+    assert!(pc.pushes.iter().any(|(_, p)| p.piece == c2 && near(p.d, -6.0)), "{:?}", pc.pushes);
+}

@@ -51,7 +51,10 @@ impl TrackApi {
             }
         }
         let plen = joined.map(|m| net.platform_len(m)).filter(|&l| l > 0).unwrap_or(platform) as f64;
-        (net.spread_of(u32::MAX, &nodes, &plats, plen).unwrap_or_default(), nodes)
+        match net.spread_of_with_nodes(u32::MAX, &nodes, &plats, plen) {
+            (cluster_nodes, Ok(pushes)) => (pushes, cluster_nodes),
+            (_, Err(_)) => (vec![], nodes),
+        }
     }
 
     /// The tracks side by side at chainage `s` of piece `e` for a platform `platform` m long (`Network::lanes_around`).

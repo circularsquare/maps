@@ -7,6 +7,27 @@ use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 
 impl Network {
+    /// T-4941: preserve each surviving track's platform face (laid sides, edge uses, planned sides) when an anchor's
+    /// axis platforms are re-laid (`anchor_followed`, `station_one_op`).
+    pub(crate) fn keep_faces(was: &PlatformsAt, axis: &mut [Option<PlatformAt>; 2]) {
+        for (k, slot) in axis.iter_mut().enumerate() {
+            let Some(PlatformAt::On { piece, key, face, .. }) = slot else { continue };
+            if *face != 0 {
+                continue;
+            }
+            let old = match was.axis[k] {
+                Some(PlatformAt::On { piece: op, key: ok, face: of, .. }) if op == *piece && ok == *key && of != 0 => Some(of),
+                _ => was.all().find_map(|a| match *a {
+                    PlatformAt::On { piece: op, key: ok, face: of, .. } if op == *piece && ok == *key && of != 0 => Some(of),
+                    _ => None,
+                }),
+            };
+            if let Some(of) = old {
+                *face = of;
+            }
+        }
+    }
+
     /// The way (`WAY_*`) of a piece platform `k` serves where `along` is `one_for_travel` of the heading there: platform
     /// 0 carries trains along the node's axis, 1 against it.
     pub(crate) fn platform_way(along: u8, k: usize) -> u8 {
@@ -301,6 +322,7 @@ impl Network {
         let mut at = was.clone();
         if doubled || (off && usable_n <= 2) {
             at.axis = self.anchor_laid(e, mid, one, planned);
+            Self::keep_faces(was, &mut at.axis);
         } else if off {
             // T-4770 (T-4758 b7): on three tracks or more the two are never laid again on the running side's outer
             // tracks: one whose track is gone goes alone, a live extra taking its place, else the other stays as a
@@ -313,6 +335,7 @@ impl Network {
             }
             if at.axis.iter().all(|a| a.is_none()) {
                 at.axis = self.anchor_laid(e, mid, one, planned);
+                Self::keep_faces(was, &mut at.axis);
             }
         }
         // (the two may now stand on a track an extra does, and an extra does not repeat a track)
