@@ -206,3 +206,65 @@ fn pieces_join_only_where_no_ramp_moves() {
     let (a, e) = rising([0.0, 160.0, 1160.0], [0, 0, 0]);
     assert!(a.unjoin_near(e[1], 500.0, 1000.0).is_some());
 }
+
+fn ends_lv(a: &TrackApi, from: (f64, f64), l0: f64, to: (f64, f64), l1: f64) -> [f64; 10] {
+    let (bx, by) = base(a);
+    [0.0, 0.0, bx + from.0, by + from.1, l0, 0.0, 0.0, bx + to.0, by + to.1, l1]
+}
+
+/// T-5118 (18E): "Ramp over track you cross" clears T-4754 fractional-level track within `LEVEL_H`
+/// (both in the preferred direction and when that side is still within `LEVEL_H` and it must take the other).
+#[test]
+fn t5118_18e_ramps_over_fractional_level() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends_lv(&a, (1500.0, -1500.0), -1.6, (1500.0, 1500.0), -1.6), &[], 2, false), 0, "{}", a.issue_kinds());
+    let before = alive(&a);
+    a.set_route_ramp(true);
+    let e = ends_lv(&a, (0.0, 0.0), -2.0, (3000.0, 0.0), -2.0);
+    let pv = a.preview_route(&e, &[], 2, false);
+    assert_eq!(pv[0], 1.0, "{}", a.issue_kinds());
+    assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!((span(&a, &before), flats(&a)), ((-3.0 * LEVEL_H, -2.0 * LEVEL_H), 0));
+
+    // -2.4 is below -2.0: going down to -3.0 leaves only 0.6 levels, so it must go up to -1.0
+    let mut b = api();
+    assert_eq!(b.add_route(&ends_lv(&b, (1500.0, -1500.0), -2.4, (1500.0, 1500.0), -2.4), &[], 2, false), 0, "{}", b.issue_kinds());
+    let before = alive(&b);
+    b.set_route_ramp(true);
+    let e = ends_lv(&b, (0.0, 0.0), -2.0, (3000.0, 0.0), -2.0);
+    assert_eq!(b.add_route(&e, &[], 2, false), 0, "{}", b.issue_kinds());
+    assert_eq!((span(&b, &before), flats(&b)), ((-2.0 * LEVEL_H, -1.0 * LEVEL_H), 0));
+}
+
+/// T-5118 (18F): "Ramp over track you cross" clears a crossed track on a ramp, and a 2-vertex route
+/// whose ends are 1 level apart ramps before a crossing on its flat portion.
+#[test]
+fn t5118_18f_ramps_over_crossed_ramp() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends_lv(&a, (1500.0, -1500.0), -2.0, (1500.0, 1500.0), -1.0), &[], 2, false), 0, "{}", a.issue_kinds());
+    let before = alive(&a);
+    a.set_route_ramp(true);
+    let e = ends_lv(&a, (0.0, 0.0), -2.0, (3000.0, 0.0), -2.0);
+    let pv = a.preview_route(&e, &[], 2, false);
+    assert_eq!(pv[0], 1.0, "{}", a.issue_kinds());
+    assert_eq!(a.add_route(&e, &[], 2, false), 0, "{}", a.issue_kinds());
+    assert_eq!((span(&a, &before), flats(&a)), ((-3.0 * LEVEL_H, -2.0 * LEVEL_H), 0));
+
+    // crossing the same -2 -> -1 ramp (at -1.5) from -1.0: down to -2.0 only gives 0.5 levels, so it goes up to 0
+    let mut b = api();
+    assert_eq!(b.add_route(&ends_lv(&b, (1500.0, -1500.0), -2.0, (1500.0, 1500.0), -1.0), &[], 2, false), 0, "{}", b.issue_kinds());
+    let before = alive(&b);
+    b.set_route_ramp(true);
+    let e = ends_lv(&b, (0.0, 0.0), -1.0, (3000.0, 0.0), -1.0);
+    assert_eq!(b.add_route(&e, &[], 2, false), 0, "{}", b.issue_kinds());
+    assert_eq!((span(&b, &before), flats(&b)), ((-1.0 * LEVEL_H, 0.0), 0));
+
+    // 2-vertex route from level 0 to level 1 crossing a level-0 track on its flat level-0 half
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(&c, (600.0, -1500.0), (600.0, 1500.0), 0), &[], 2, false), 0, "{}", c.issue_kinds());
+    let before = alive(&c);
+    c.set_route_ramp(true);
+    let e = ends_lv(&c, (0.0, 0.0), 0.0, (3000.0, 0.0), 1.0);
+    assert_eq!(c.add_route(&e, &[], 2, false), 0, "{}", c.issue_kinds());
+    assert_eq!((span(&c, &before), flats(&c)), ((0.0, LEVEL_H), 0));
+}

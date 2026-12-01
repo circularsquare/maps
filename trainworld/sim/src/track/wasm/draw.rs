@@ -1675,11 +1675,28 @@ impl TrackApi {
         if self.ramp_try == Ramp::Flat || n < 2 {
             return self.bridged(shape, lift);
         }
-        let base = if n > 2 { shape[n / 2].level } else if shape[0].level == shape[1].level { shape[0].level } else { return self.bridged(shape, lift) };
         let net = &self.w.net;
         let scaled = net.frame().scaled();
         let f = geom::fit_in(shape, scaled);
-        if !f.issues.is_empty() || flat_spans(net, &f, base, base.m()).is_empty() {
+        if !f.issues.is_empty() {
+            return self.bridged(shape, lift);
+        }
+        let base = if n > 2 {
+            shape[n / 2].level
+        } else if shape[0].level == shape[1].level {
+            shape[0].level
+        } else if (shape[0].level - shape[1].level).fifths().abs() == Lv::STEP {
+            if !flat_spans(net, &f, shape[0].level, shape[0].level.m()).is_empty() {
+                shape[0].level
+            } else if !flat_spans(net, &f, shape[1].level, shape[1].level.m()).is_empty() {
+                shape[1].level
+            } else {
+                return self.bridged(shape, lift);
+            }
+        } else {
+            return self.bridged(shape, lift);
+        };
+        if (n > 2 || shape[0].level == shape[1].level) && flat_spans(net, &f, base, base.m()).is_empty() {
             return self.bridged(shape, lift);
         }
         self.ramp_found = true;
@@ -3063,8 +3080,9 @@ pub(super) enum Ramp {
     Second,
 }
 
-/// Where alignment `f`, at height `own` there, crosses other track flat at level `base`, as spans
-/// of no length; none within `SHARED_NODE_CLEAR` of its ends, where it meets the track it leaves.
+/// Where alignment `f`, at height `own` there, crosses other track within `LEVEL_H` of level `base`
+/// (flat, fractional or on a ramp, T-5118), as spans of no length; none within `SHARED_NODE_CLEAR`
+/// of its ends, where it meets the track it leaves.
 pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, own: f64) -> Vec<[f64; 2]> {
     let z = base.m();
     let (mut out, mut hits) = (vec![], vec![]);
@@ -3079,7 +3097,7 @@ pub(super) fn flat_spans(net: &Network, f: &geom::Fit, base: Lv, own: f64) -> Ve
             if overlap || s < SHARED_NODE_CLEAR || s > f.len - SHARED_NODE_CLEAR {
                 continue;
             }
-            if (geom::height_at(&f.vert, s) - own).abs() < 1e-6 && (geom::height_at(v, t) - z).abs() < 1e-6 && !geom::on_ramp(v, t - 1.0, t + 1.0) {
+            if (geom::height_at(&f.vert, s) - own).abs() < 1e-6 && (geom::height_at(v, t) - z).abs() < LEVEL_H - 1e-6 {
                 out.push([s, s]);
             }
         }

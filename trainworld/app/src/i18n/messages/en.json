@@ -457,7 +457,7 @@
   "capacityKinds.reversingName": "Reversing partway",
   "capacityKinds.reversingShort": "{vehicle, select, tram {trams reversing} other {trains reversing}}",
   "capacityKinds.reversingTitle": "Reversing",
-  "capacityKinds.reversingCause": "{vehicle, select, tram {Trams reverse here partway along their line, at most 12 an hour on each side of a stop or at a track end.} other {Trains reverse here partway along their line, at most 12 an hour on each side of a station or at a track end, or 30 at a station with a terminal.}}",
+  "capacityKinds.reversingCause": "{vehicle, select, tram {Trams reverse here partway along their line, at most 15 an hour on each side of a stop or at a track end.} other {Trains reverse here partway along their line, at most 15 an hour on each side of a station or at a track end, or 30 at a station with a terminal.}}",
   "capacityKinds.reversingHelp": "{vehicle, select, tram {Route the line through without reversing, or split it into two lines that end here.} other {Build a terminal at the station, route the line through without reversing, or split it into two lines that end here.}}",
   "capacityKinds.reversingFix": "{vehicle, select, tram {Try: split the line in two} other {Try: build a terminal, or split the line in two}}",
   "capacityKinds.sidingsName": "Terminal sidings",
