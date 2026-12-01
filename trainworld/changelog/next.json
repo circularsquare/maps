@@ -3,6 +3,42 @@
   "line": "",
   "items": [
     {
+      "id": "c206",
+      "text": "lines sharing one-way return legs now sit side by side in ribbons",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4814",
+      "by": "ribbons-every-leg",
+      "at": "2026-12-01T07:17:13Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
+      "id": "c205",
+      "text": "added a line crowding and upgrades panel with segment bars, waiting riders and station upgrades",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3456",
+      "by": "crowding-upgrades-matrix",
+      "at": "2026-12-01T07:13:43Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
+      "id": "c204",
+      "text": "fixed flyover, rebuild and one way losing track connections at junctions",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4914",
+      "by": "keep-track-conns",
+      "at": "2026-12-01T06:44:10Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c203",
       "text": "fixed trains standing at a loop terminal being drawn straight off a curved platform",
       "edited": null,

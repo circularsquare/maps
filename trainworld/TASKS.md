@@ -52,7 +52,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4863 [P1] {L:track-rework} Tail tracks trains turn back on
   - Context: Promoted into 0.5 by Anita 11-30 (4.3): allow tail tracks and allow placing the turnback crossover past the station when the arrival side lacks room (refuse only if no room on either side); folds with T-5049/T-5054 and notes/T-5120.md.
   - Goal: A line set to turn on a drawn tail track runs there and back.
-- T-4864 [P2] {L:track-drawing} Move built track and stations
+- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m1)
   - Context: Design approved by Anita 11-30 (blueprint overlay, full Construct price, slide mid-track stations, selected-only + Ctrl+Z undo, free upgrades and 400 m passage limit). Ready for M1-M3 per notes/T-4864.md.
   - Goal: Dragging a built curve or station moves it as a blueprint; lines keep their stops.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
@@ -148,8 +148,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: the game's new hour waits for a click's follow-up, so clicking nonstop for 3 s or more at the fastest clock holds the hour up to 5 s, over a game hour; trains vanish until its trips come. Still so on master (clockFollowUp.ts waitsFollowUp).
   - Goal: No trains vanish while clicking nonstop at the fastest clock; the hour turns on time.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-12-01, agent edit-click-stand-flip)
-  - Context: Stages 1-4 done. On your Asia trunk a later click waits up to 0.45 s (median 0.14), about 80% of it one rule in a circle: lines 33 and 69 flip their end stand every edit, each flip settling every line. Next: make it rest. If still over: trains noted by scope, weekend work and the stand's settle by line.
+- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms
+  - Context: Stage 5 landed (own_ends rests across edits with 5% hysteresis, stopping lines 33 and 69 stand flips). Left: re-time Asia clickrun via edit_bench and check if C4/T-4785 is still needed under 100 ms.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
 - T-4451 [P2] {L:edit-speed} {after:T-4442} Delete line, New line, Construct and passageways answered at once
@@ -309,10 +309,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
   - Other: notes/T-4373.md
-- T-4852 [P3] {L:small-fixes} Station upgrades on several stations at once
-  - Context: Your 11-29: "yeah we can build out a whole panel for this, but can do it later". Player request row 33 (research/track-requests-2026-11-29.md).
-  - Goal: One upgrade bought for every station picked, in one payment.
-  - Other: research/track-requests-2026-11-29.md row 33
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
   - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
   - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
@@ -523,13 +519,6 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: T-921 deals commute pairs under 1 person a day in chunks (about 7% of New York's calculation); 2 a day gained nothing more. Everyday trips are solved from sampled destinations, so they may lack the same tail of tiny pairs. You, 11-24: file as P3.
   - Goal: Know whether everyday trips have a tail of tiny pairs; if so, chunk them the same tunable way.
   - Other: notes/T-921.md
-- T-2198 [P3] {L:passing-tracks} {after:T-3456} Mark where faster trains lose time
-  - Context: A train can lose minutes behind slower ones, but it shows only in the line panel, never on the map or trouble list. You 2026-11-16: this goes in the detailed crowding panel when it is built.
-  - Goal: The loss shows in the detailed crowding panel.
-- T-3456 [P3] {L:map-look} Line crowding and upgrades popup panel (taking, 2026-12-01, agent crowding-upgrades-ui)
-  - Context: Stage 1 landed (line_crowding_detail and line_follow_segments in sim/WASM/worker queries, 1,510 Rust tests pass). Left: Stage 2 (CrowdingPanel UI, Current/period selector, bars, waiting riders, entry points) and Stage 3 (upgrade matrix and Build/Remove all).
-  - Goal: Line crowding and upgrades popup works for all modes with Current/period crowding, waiting riders, and per-station/bulk eligible upgrades.
-  - Other: notes/T-2198.md
 - T-2200 [P3] {L:achievements} {after:T-2150} Named crossings
   - Context: Your 2026-11-03: "ok we can do named crossings. perhaps have them hidden". A hand-made list of 20-30 straits and tunnels. Comes after T-2150.
   - Goal: Each is marked when a running line uses it, hidden until then.
@@ -729,12 +718,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Removing one track of a double leaves single track on the piece's centre line, 2 m from where that track was, eased back to the double's track at its ends. Since T-4727 single track can keep an offset of its own (TrackRec::off), so it could stay put.
   - Goal: The remaining track stays where it was drawn (Tracks::keep_one keeps its slot's offset).
   - Other: notes/T-4727.md
-- T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere
+- T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere (taking, 2026-12-01, agent manual-crossovers-s1)
   - Context: Design approved by Anita 11-30 in notes/T-5121.md (4 stages, no save bump): no auto-crossover when drawing single off double (Edit stops only), non-adjacent manual crossovers with grade-junction X icon, arbitrarily tight curvature limit.
   - Goal: Design then implement manual crossovers and arbitrary single-track branching and merging on tracks and bundles.
-- T-3694 [P3] {L:stops} One panel for station improvements
-  - Context: Your old TODO: "make line improvements into a general interface for quick adding or removing station improvements at each station". You, 2026-11-18: "yes we should do one interface for station improvement".
-  - Goal: A design to you first, then one place to add or remove improvements at each station of a line.
 - T-3865 [P4] {L:stops} Limited express
   - Context: Your TODO.md, 11-20, from player suggestions: "what is limited express ? people occasionally request it. in japanese sense. i think we already support it?" Find out whether a skip-stop pattern with a fare multiple already covers it, and say so in the help or wiki; otherwise design for you first.
 - T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward
@@ -781,13 +767,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Option B of T-3448, queued by you 2026-11-16 for later: make the sheet's grid finer wherever stations are dense, whatever the map's size; would also help cities squished too much. A redesign of the sheet's land and water grid, a day or more.
   - Goal: In a big rail-joined game (one region over 600 km, like your North America save), each city is drawn at the detail it gets alone, not squashed.
   - Other: notes/T-3448.md
-- T-4814 [P2] {L:track-rework} Ribbons for every run's legs
-  - Context: Stage 4 of T-4809, T-4951 folded in: lineBands takes legs only a return run or a pattern (T-3970) uses, which get no ribbon today; a mirror line's return on pieces drawn track by track takes its track from rows; then back, tracks, backTracks and windows leave the line rows.
-  - Goal: Lines sharing track sit side by side on every leg their trains use, return runs and patterns included; the old line fields are gone.
-  - Other: notes/T-4809.md "Readers of the old fields"
-- T-4914 [P2] {L:track-rework} Flyover, rebuild and One way keep track connections (taking, 2026-12-01, agent keep-track-conns)
-  - Context: After T-4826 a piece laid again by flyover or rebuild loses its track end ids, so its ends fall back to Auto's every-track rule. One way moving a single's join must move its pair too. Notes/T-4826.md.
-  - Goal: Those edits leave a converted junction's pairs as they were.
 - T-4910 [P3] {L:track-rework} Platform picks at stand-ins saved
   - Context: A stand-in a run stops at holds no platform pick, so one with 2+ platforms a side can't keep it. Save picks at stand-ins by node id, one new save level; t3980 and t4754 take 50.
   - Goal: A pick at a stand-in with 2 platforms a side survives save and load.
@@ -796,7 +775,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A stop's pick is read only where its own node cannot serve that way (way_runs), so a tap on a second node serving the same way as the stop's own does nothing useful yet (T-4909). A pick naming a sister node would be read first; old saves' ignored picks would then count.
   - Goal: A tap on a second node serving a run's way picks it, NYC figures unchanged.
   - Other: notes/T-4909.md
-- T-4941 [P2] {L:track-rework} Spread stations keep their faces through edits
+- T-4941 [P2] {L:track-rework} Spread stations keep their faces through edits (taking, 2026-12-01, agent spread-faces-keep)
   - Context: Add a track, Remove track and other edits that lay an anchor's platforms again drop their faces, so an island station loses its spread (g4d in notes/T-4758.md). Two stations side by side on pieces beside each other each work out their spread alone, so each pushes the other's tracks.
   - Goal: Add a track beside an island station keeps it spread; side platforms on two doubles side by side share one strip.
   - Other: notes/T-3976.md
@@ -809,7 +788,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5011 [P3] {L:track-rework} Ferry tool ghost checks a new port with the sim
   - Context: A new port drawn with the Ferry tool is made only when the line is, so a sim refusal of that port shows at finish, not on the ghost. The Station tool's port kind now previews it (T-4989); ferryDraw.ts has no worker client to ask with.
   - Other: notes/T-4989.md
-- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-11-30, agent auto-crossovers-sim)
+- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim3)
   - Context: Folds T-5120 and T-4863 (notes/T-5120.md, notes/T-3975-split.md): real loops only, 1-plat termini (2 + X scissors with Terminal), curvature-proof + gap budgeting, far-side/tail-track fallback, finalize API, old saves free.
   - Goal: NYC figures unchanged; a terminus line keeps its figures; deleting its crossover refuses by name; old saves load with built crossovers.
 - T-5052 [P1] {L:track-rework} {after:T-5049} Drawn turnback marks removed
@@ -909,11 +888,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 11-30 track code survey (approved): tools.ts (2,086L) and renderer.ts (1,747L) regrew past 1,500 lines after T-2374.
   - Goal: Moves-only split of tools.ts (trackSnap, trackDraw, lineTool) and renderer.ts (rendererSelect, rendererHidden, rendererTrains) under 1,500 lines; typecheck and 1 game run pass.
   - Other: research/track-code-organization-2026-11-30.md
-- T-5110 [P1] {L:cleanup} Split sim save.rs and wasm draw.rs under 1,500 lines (taking, 2026-12-01, agent split-draw-rs)
-  - Context: Stage 1 moves-only split of sim/src/track/save.rs (3,897L to 517L into save/{encode,decode,frame,tests}.rs) landed. Left: Stage 2 moves-only split of sim/src/track/wasm/draw.rs (3,599L) under 1,500 lines.
-  - Goal: Moves-only split into save/{encode,decode,frame,tests}.rs and wasm/{route,bridges,stations}.rs (pulling station exports out of crossings.rs); Rust tests and NYC figures match.
-  - Other: research/track-code-organization-2026-11-30.md
-- T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue
+- T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue (taking, 2026-12-01, agent stride-parity-cleanup)
   - Context: 11-30 track code survey items 9-10: centralize lines_info/edges_info/nodes_info/station_pick strides, deduplicate price/offset formulas, and remove dead tracksCost/crossoverTrack/stale ignored tests.
   - Goal: Shared stride/price helpers with Rust asserts, dead residue removed, Rust tests and typecheck pass.
   - Other: research/track-code-organization-2026-11-30.md
