@@ -26,10 +26,27 @@ if HERE not in sys.path:
 from filelock import FileLock
 
 ID_RE = re.compile(r"^m-(\d{4}-\d{2}-\d{2})-(\d+)$")
+READ_TTL_HOURS = 4
+READ_TTL_SECONDS = READ_TTL_HOURS * 3600
 
 
 def now_iso():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_iso(ts):
+    if not ts:
+        return None
+    s = str(ts).strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 def messages_path(root):
@@ -66,8 +83,13 @@ def read_rows(path):
     return rows
 
 
-def state(path):
-    """Return {"messages": [newest-first], "unread": int, "need_unread": int, "total": int}."""
+def state(path, now=None, include_expired=False):
+    """Return {"messages": [...], "unread": int, "need_unread": int, "total": int}.
+
+    Messages are sorted with all unread first (oldest at top), then all read below (oldest at top).
+    Read messages are filtered out once READ_TTL_HOURS (4 h) have passed since read_at, unless
+    include_expired is True.
+    """
     rows = read_rows(path)
     read_by = {}
     msgs = []
@@ -90,19 +112,30 @@ def state(path):
             "text": str(r.get("text") or ""),
             "need": bool(r.get("need")),
         })
-    out = []
-    unread = 0
+    now_dt = now if now is not None else datetime.now(timezone.utc)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+    unread_msgs = []
+    read_msgs = []
     need_unread = 0
-    for m in reversed(msgs):
+    for idx, m in enumerate(msgs):
         rm = read_by.get(m["id"])
         m["read"] = rm is not None
         m["read_at"] = rm["at"] if rm else None
         if not m["read"]:
-            unread += 1
             if m["need"]:
                 need_unread += 1
-        out.append(m)
-    return {"messages": out, "unread": unread, "need_unread": need_unread, "total": len(out)}
+            unread_msgs.append((m["at"], idx, m))
+        else:
+            if not include_expired:
+                rt = _parse_iso(m["read_at"])
+                if rt is not None and (now_dt - rt).total_seconds() >= READ_TTL_SECONDS:
+                    continue
+            read_msgs.append((m["at"], idx, m))
+    unread_msgs.sort(key=lambda item: (item[0], item[1]))
+    read_msgs.sort(key=lambda item: (item[0], item[1]))
+    out = [item[2] for item in unread_msgs] + [item[2] for item in read_msgs]
+    return {"messages": out, "unread": len(unread_msgs), "need_unread": need_unread, "total": len(out)}
 
 
 def _append_lines(path, records):
@@ -158,10 +191,10 @@ def mark_read(path, ids=None, by="anita"):
     """Mark specific message ids (or all unread if ids is None) as read.
     Returns (marked_ids, missing_ids)."""
     with locked(path):
-        st = state(path)
+        st = state(path, include_expired=True)
         by_id = {m["id"]: m for m in st["messages"]}
         if ids is None:
-            targets = [m["id"] for m in reversed(st["messages"]) if not m["read"]]
+            targets = [m["id"] for m in st["messages"] if not m["read"]]
             missing = []
         else:
             targets = []
@@ -261,7 +294,7 @@ def main(argv=None):
     p_send.add_argument("--title", default="", help="short optional heading")
     p_send.add_argument("--from", dest="sender", default=None, help="orchestrator name")
 
-    p_list = sub.add_parser("list", help="list messages newest-first")
+    p_list = sub.add_parser("list", help="list messages (unread oldest-first, then recent read oldest-first)")
     p_list.add_argument("--unread", action="store_true", help="only unread messages")
     p_list.add_argument("--need", action="store_true", help="only messages marked --need")
     p_list.add_argument("--json", action="store_true", help="output JSON")

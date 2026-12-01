@@ -12,16 +12,15 @@ let HIST = null;            // history.json: the open-task counts per hour (hist
 let HIST_BY = 'area';       // the graph stacks by area or by priority
 let HIST_OPEN = true;
 try { HIST_BY = localStorage.getItem('twb-histby') || 'area'; HIST_OPEN = localStorage.getItem('twb-histopen') !== '0'; } catch (e) { /* not remembered */ }
-let SHOWP4 = false;          // P4 (Someday) tasks are left out of every open count unless this is on
-try { SHOWP4 = localStorage.getItem('twb-showp4') === '1'; } catch (e) { /* not remembered */ }
-/** a task the board counts and lists: all but parked P4 ones, unless Show P4 is on or its panel is the one open */
-function counted(t) { return !!t && (SHOWP4 || !t.p4 || (panel && panel.kind === 'line' && panel.task === t.id)); }
+/** every task in data.json is counted and shown, including P4 */
+function counted(t) { return !!t; }
+const MSG_READ_TTL_MS = 4 * 60 * 60 * 1000;
 let VIEW = null;            // the lines as the board shows them: data.json plus her queued moves
 let INBOX = { ok: false, pending: [], pads: [], replies: [], last_at: null, sent_at: null };
 let MSG = { ok: false, messages: [], unread: 0, need_unread: 0, total: 0 }; // orchestrator messages (T-5167)
 let msgNeedOnly = false;
 let msgReplyTo = null;
-let panel = null;           // {kind: 'line', slug} | {kind: 'queue'} | {kind: 'pad'} | {kind: 'ack'}
+let panel = null;           // {kind: 'line', slug} | {kind: 'ask', id} | {kind: 'queue'} | {kind: 'pad'} | {kind: 'messages'} | {kind: 'closed', id} | {kind: 'notes', name}
 const drafts = {};          // text typed in the panel, by field key, so a re-render keeps it
 const opened = new Set();   // task comment boxes that are open
 let confirm = null;         // {key, action}: a select change waiting for Queue change or Cancel
@@ -229,7 +228,6 @@ async function load(failed) {
   if (first) { hashApplied = true; applyHash(); }
   if (panel && panel.kind === 'closed') loadArchive();
   setBuilt(failed ? `Built ${clock(DATA.built)}, ${failed}` : `Built ${clock(DATA.built)}`, !!failed);
-  fillUpdates();
   render();
   if (first && panel && panel.task) {
     const row = $(`#panel [data-task="${panel.task}"]`);
@@ -241,12 +239,6 @@ function setBuilt(text, bad) {
   const b = $('#built');
   b.textContent = text;
   b.classList.toggle('bad', !!bad);
-}
-
-function fillUpdates() {
-  const sel = $('#update');
-  if (sel.options.length > 1) return;
-  for (const u of DATA.updates) sel.append(el('option', { value: u.key }, u.name));
 }
 
 // ---------- the inbox ----------
@@ -297,7 +289,8 @@ async function postMessages(obj) {
     if (!r.ok) throw new Error(r.status);
     MSG = { ok: true, ...(await r.json()) };
     MSG.messages = MSG.messages || [];
-    renderOrchMessages();
+    renderTop();
+    if (panel && panel.kind === 'messages') renderPanel();
     return true;
   } catch (e) {
     setBuilt('Could not update message read state', true);
@@ -314,7 +307,7 @@ async function sendOrchReply() {
   if (ok) {
     delete drafts['orch-reply'];
     msgReplyTo = null;
-    renderOrchMessages();
+    if (panel && panel.kind === 'messages') renderPanel();
   }
 }
 
@@ -367,14 +360,12 @@ function buildView() {
       slots.forEach((i, k) => { order[i] = want[k]; });
     }
   }
-  if (SHOWP4) {
-    for (const l of lines) {
-      const counts = Object.fromEntries(DATA.columns.map((c) => [c.key, 0]));
-      for (const id of l.tasks) counts[DATA.tasks[id].status] += 1;
-      l.counts = counts;
-      l.open = l.tasks.length;
-      l.status = ['you', 'ready', 'after'].find((k) => counts[k]) || (l.done_recent ? 'done' : null);
-    }
+  for (const l of lines) {
+    const counts = Object.fromEntries(DATA.columns.map((c) => [c.key, 0]));
+    for (const id of l.tasks) if (DATA.tasks[id]) counts[DATA.tasks[id].status] += 1;
+    l.counts = counts;
+    l.open = l.tasks.length;
+    l.status = ['you', 'ready', 'after'].find((k) => counts[k]) || (l.done_recent ? 'done' : null);
   }
   VIEW = order.map((s) => bySlug.get(s));
 }
@@ -436,9 +427,8 @@ function taskHits(t, q) {
 }
 
 /** null when the line is hidden; else the number of its tasks that match the search (or -1: no search) */
-function lineMatch(line, q, update) {
+function lineMatch(line, q) {
   if (!line.status) return null;
-  if (update && line.update !== update) return null;
   if (!q) return -1;
   const own = line.name.toLowerCase().includes(q) || line.about.toLowerCase().includes(q) || line.slug.includes(q);
   const n = line.tasks.filter((id) => counted(DATA.tasks[id]) && taskHits(DATA.tasks[id], q)).length;
@@ -452,10 +442,9 @@ function render() {
   if (!DATA) return;
   buildView();
   renderTop();
-  renderOrchMessages();
   const req = view === 'requests';
   const cl = view === 'changelog';
-  for (const id of ['#strip', '#history', '#grid-wrap', '#update']) $(id).hidden = req || cl;
+  for (const id of ['#strip', '#history', '#grid-wrap']) $(id).hidden = req || cl;
   $('#requests').hidden = !req;
   $('#changelog').hidden = !cl;
   $('#search').placeholder = req ? 'Search requests' : cl ? 'Search the changelog' : 'Search lines and tasks';
@@ -475,118 +464,150 @@ function render() {
 
 function renderTop() {
   const n = INBOX.pending.length;
-  for (const id of ['#pad', '#ack', '#queued', '#send']) $(id).hidden = !INBOX.ok;
+  for (const id of ['#pad', '#queued', '#send']) $(id).hidden = !INBOX.ok;
   $('#queued').hidden = !INBOX.ok || !n;
   $('#queued').textContent = `${n} queued`;
   const send = $('#send');
   send.textContent = n && sent() ? 'Sent' : 'Send now';
   send.disabled = !n || !!sent();
   $('#nosave').hidden = INBOX.ok;
+  renderMessagesButton();
 }
 
-function renderOrchMessages() {
-  const box = $('#orch-messages');
-  if (!box) return;
-  const prevList = box.querySelector('.om-list');
-  const prevScroll = prevList ? prevList.scrollTop : 0;
-  keepFocus(box, () => {
-    box.replaceChildren();
-    box.classList.toggle('has-need', MSG.ok && MSG.need_unread > 0);
-    const needCount = (MSG.messages || []).filter((m) => m.need).length;
-    const unreadIds = (MSG.messages || []).filter((m) => !m.read).map((m) => m.id);
+function renderMessagesButton() {
+  const btn = $('#msgs');
+  if (!btn) return;
+  const open = !!(panel && panel.kind === 'messages');
+  const unread = MSG.ok ? MSG.unread : 0;
+  const need = MSG.ok ? MSG.need_unread : 0;
+  btn.setAttribute('aria-pressed', String(open));
+  btn.classList.toggle('has-unread', unread > 0);
+  btn.classList.toggle('has-need', need > 0);
+  btn.title = !MSG.ok
+    ? 'Messages offline until serve.py is restarted'
+    : need > 0
+      ? `${unread} unread (${need} need you)`
+      : unread > 0
+        ? `${unread} unread`
+        : 'Orchestrator messages';
+  if (unread > 0) {
+    btn.replaceChildren('Messages', el('span', { class: `om-badge${need > 0 ? ' need' : ''}` }, String(unread)));
+  } else {
+    btn.replaceChildren('Messages');
+  }
+}
 
-    const head = el('div', { class: 'om-head' },
-      el('span', { class: 'om-title' }, 'Orchestrator messages'),
-      MSG.ok
-        ? el('span', { class: `om-badge${MSG.unread ? '' : ' quiet'}` }, MSG.unread ? `${MSG.unread} unread` : 'All read')
-        : el('span', { class: 'om-badge quiet' }, 'Offline'),
-      MSG.ok && MSG.need_unread > 0
-        ? el('span', { class: 'om-badge need' }, `${MSG.need_unread} need you`)
-        : null,
-      el('span', { class: 'om-controls' },
-        el('button', {
-          class: 'om-btn', type: 'button', 'aria-pressed': String(msgNeedOnly),
-          disabled: !MSG.ok,
-          onclick: () => { msgNeedOnly = !msgNeedOnly; renderOrchMessages(); },
-        }, needCount ? `Needs you (${needCount})` : 'Needs you'),
-        el('button', {
-          class: 'om-btn', type: 'button',
-          disabled: !MSG.ok || !unreadIds.length,
-          onclick: () => postMessages({ op: 'read-all', ids: unreadIds }),
-        }, 'Mark all read')));
-    box.append(head);
-
-    const list = el('div', { class: 'om-list' });
-    if (!MSG.ok) {
-      list.append(el('div', { class: 'om-empty' }, 'Messages can\'t be loaded until serve.py is restarted.'));
-    } else {
-      const shown = msgNeedOnly ? MSG.messages.filter((m) => m.need) : MSG.messages;
-      if (!shown.length) {
-        list.append(el('div', { class: 'om-empty' }, msgNeedOnly ? 'No messages marked Needs you.' : 'No orchestrator messages yet.'));
-      } else {
-        for (const m of shown) {
-          const cls = `om-item ${m.read ? 'read' : 'unread'}${m.need ? ' need' : ''}`;
-          list.append(el('div', { class: cls, 'data-msg': m.id },
-            el('div', { class: 'om-item-head' },
-              !m.read ? el('span', { class: 'om-dot', title: 'Unread' }) : null,
-              m.need ? el('span', { class: 'om-pill' }, 'Needs you') : null,
-              m.title ? el('span', { class: 'om-item-title' }, m.title) : null,
-              el('span', { class: 'om-meta' }, `${m.from} · ${padStamp(m.at)}${ago(m.at) ? ` (${ago(m.at)})` : ''} · `, el('span', { class: 'mono' }, m.id)),
-              el('span', { class: 'om-item-actions' },
-                !m.read ? el('button', {
-                  class: 'link', type: 'button',
-                  onclick: () => postMessages({ op: 'read', id: m.id }),
-                }, 'Mark read') : null,
-                INBOX.ok ? el('button', {
-                  class: 'link', type: 'button',
-                  onclick: () => {
-                    msgReplyTo = m.id;
-                    renderOrchMessages();
-                    const inp = box.querySelector('.om-reply-input');
-                    if (inp) inp.focus();
-                  },
-                }, 'Reply') : null)),
-            el('div', { class: 'om-body' }, md(m.text))));
-        }
-      }
-    }
-    box.append(list);
-    if (prevScroll) list.scrollTop = prevScroll;
-
-    if (INBOX.ok) {
-      const input = el('input', {
-        class: 'om-reply-input', type: 'text', 'data-key': 'orch-reply',
-        placeholder: msgReplyTo ? `Reply to ${msgReplyTo}...` : 'Quick reply to orchestrator...',
-        value: drafts['orch-reply'] || '',
-        oninput: (e) => { drafts['orch-reply'] = e.target.value; },
-        onkeydown: (e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            sendOrchReply();
-          }
-        },
-      });
-      const bar = el('div', { class: 'om-reply-bar' },
-        msgReplyTo ? el('span', { class: 'om-reply-chip' }, `Replying to ${msgReplyTo}`,
-          el('button', { type: 'button', title: 'Clear reply target', onclick: () => { msgReplyTo = null; renderOrchMessages(); } }, '×')) : null,
-        input,
-        el('button', { class: 'om-btn', type: 'button', onclick: sendOrchReply }, 'Send reply'));
-      box.append(bar);
-
-      const replies = (INBOX.replies || []).slice().reverse();
-      const pendingReplies = replies.filter((r) => !r.handled);
-      const handledReplies = replies.filter((r) => r.handled).slice(0, 2);
-      const recentReplies = pendingReplies.concat(handledReplies);
-      if (recentReplies.length) {
-        box.append(el('div', { class: 'om-replies' }, recentReplies.map((r) => el('div', { class: 'om-reply-row' },
-          el('span', { class: 'om-reply-text' }, r.reply_to ? `Re ${r.reply_to}: ${r.text}` : r.text),
-          r.handled
-            ? el('span', {}, `Handled ${clock(r.handled.at)}${r.handled.by ? ` by ${r.handled.by}` : ''}${r.handled.note ? ` — ${r.handled.note}` : ''}`)
-            : el('span', {}, `Sent ${clock(r.at)} · `,
-              el('button', { class: 'link', type: 'button', onclick: () => withdraw(r.id) }, 'Withdraw'))))));
-      }
-    }
+/** unread first (oldest at top), then read within 4 h of read_at (oldest at top) */
+function visibleMessages() {
+  const now = Date.now();
+  const active = (MSG.messages || []).filter((m) => {
+    if (!m.read) return true;
+    const t = Date.parse(m.read_at || '');
+    return !isFinite(t) || now - t < MSG_READ_TTL_MS;
   });
+  const cmp = (a, b) => String(a.at || '').localeCompare(String(b.at || ''))
+    || String(a.id || '').localeCompare(String(b.id || ''), undefined, { numeric: true });
+  return active.filter((m) => !m.read).sort(cmp).concat(active.filter((m) => m.read).sort(cmp));
+}
+
+function messagesPanel() {
+  const msgs = visibleMessages();
+  const needCount = msgs.filter((m) => m.need).length;
+  const unreadIds = msgs.filter((m) => !m.read).map((m) => m.id);
+
+  const subhead = el('div', { class: 'om-head' },
+    MSG.ok
+      ? el('span', { class: `om-badge${MSG.unread ? '' : ' quiet'}` }, MSG.unread ? `${MSG.unread} unread` : 'All read')
+      : el('span', { class: 'om-badge quiet' }, 'Offline'),
+    MSG.ok && MSG.need_unread > 0
+      ? el('span', { class: 'om-badge need' }, `${MSG.need_unread} need you`)
+      : null,
+    el('span', { class: 'om-controls' },
+      el('button', {
+        class: 'om-btn', type: 'button', 'aria-pressed': String(msgNeedOnly),
+        disabled: !MSG.ok,
+        onclick: () => { msgNeedOnly = !msgNeedOnly; renderPanel(); },
+      }, needCount ? `Needs you (${needCount})` : 'Needs you'),
+      el('button', {
+        class: 'om-btn', type: 'button',
+        disabled: !MSG.ok || !unreadIds.length,
+        onclick: () => postMessages({ op: 'read-all', ids: unreadIds }),
+      }, 'Mark all read')));
+
+  const list = el('div', { class: 'om-list' });
+  if (!MSG.ok) {
+    list.append(el('div', { class: 'om-empty' }, 'Messages can\'t be loaded until serve.py is restarted.'));
+  } else {
+    const shown = msgNeedOnly ? msgs.filter((m) => m.need) : msgs;
+    if (!shown.length) {
+      list.append(el('div', { class: 'om-empty' }, msgNeedOnly ? 'No messages marked Needs you.' : 'No orchestrator messages yet.'));
+    } else {
+      for (const m of shown) {
+        const cls = `om-item ${m.read ? 'read' : 'unread'}${m.need ? ' need' : ''}`;
+        list.append(el('div', { class: cls, 'data-msg': m.id },
+          el('div', { class: 'om-item-head' },
+            !m.read ? el('span', { class: 'om-dot', title: 'Unread' }) : null,
+            m.need ? el('span', { class: 'om-pill' }, 'Needs you') : null,
+            m.title ? el('span', { class: 'om-item-title' }, m.title) : null,
+            el('span', { class: 'om-meta' }, `${m.from} · ${padStamp(m.at)}${ago(m.at) ? ` (${ago(m.at)})` : ''} · `, el('span', { class: 'mono' }, m.id)),
+            el('span', { class: 'om-item-actions' },
+              !m.read ? el('button', {
+                class: 'link', type: 'button',
+                onclick: () => postMessages({ op: 'read', id: m.id }),
+              }, 'Mark read') : null,
+              INBOX.ok ? el('button', {
+                class: 'link', type: 'button',
+                onclick: () => {
+                  msgReplyTo = m.id;
+                  renderPanel();
+                  const inp = $('#panel .om-reply-input');
+                  if (inp) inp.focus();
+                },
+              }, 'Reply') : null)),
+          el('div', { class: 'om-body' }, md(m.text))));
+      }
+    }
+  }
+
+  let replyBar = null;
+  let repliesBox = null;
+  if (INBOX.ok) {
+    const input = el('input', {
+      class: 'om-reply-input', type: 'text', 'data-key': 'orch-reply',
+      placeholder: msgReplyTo ? `Reply to ${msgReplyTo}...` : 'Quick reply to orchestrator...',
+      value: drafts['orch-reply'] || '',
+      oninput: (e) => { drafts['orch-reply'] = e.target.value; },
+      onkeydown: (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendOrchReply();
+        }
+      },
+    });
+    replyBar = el('div', { class: 'om-reply-bar' },
+      msgReplyTo ? el('span', { class: 'om-reply-chip' }, `Replying to ${msgReplyTo}`,
+        el('button', { type: 'button', title: 'Clear reply target', onclick: () => { msgReplyTo = null; renderPanel(); } }, '×')) : null,
+      input,
+      el('button', { class: 'om-btn', type: 'button', onclick: sendOrchReply }, 'Send reply'));
+
+    const replies = (INBOX.replies || []).slice().reverse();
+    const pendingReplies = replies.filter((r) => !r.handled);
+    const handledReplies = replies.filter((r) => r.handled).slice(0, 2);
+    const recentReplies = pendingReplies.concat(handledReplies);
+    if (recentReplies.length) {
+      repliesBox = el('div', { class: 'om-replies' }, recentReplies.map((r) => el('div', { class: 'om-reply-row' },
+        el('span', { class: 'om-reply-text' }, r.reply_to ? `Re ${r.reply_to}: ${r.text}` : r.text),
+        r.handled
+          ? el('span', {}, `Handled ${clock(r.handled.at)}${r.handled.by ? ` by ${r.handled.by}` : ''}${r.handled.note ? ` — ${r.handled.note}` : ''}`)
+          : el('span', {}, `Sent ${clock(r.at)} · `,
+            el('button', { class: 'link', type: 'button', onclick: () => withdraw(r.id) }, 'Withdraw')))));
+    }
+  }
+
+  return [
+    head('Orchestrator messages'),
+    el('div', { class: 'om-drawer' + (MSG.ok && MSG.need_unread > 0 ? ' has-need' : '') }, subhead, list, replyBar, repliesBox),
+  ];
 }
 
 function renderStrip() {
@@ -738,21 +759,20 @@ function showTask(id) { goTask(id); }
 
 function renderGrid() {
   const q = query();
-  const update = $('#update').value;
   const grid = $('#grid');
   grid.replaceChildren();
 
   const shown = new Map();
   for (const line of VIEW) {
-    const m = lineMatch(line, q, update);
+    const m = lineMatch(line, q);
     if (m !== null) shown.set(line.slug, m);
   }
   const perCol = {};
-  perCol.upnext = upnextTasks(q, update).length;
-  perCol.progress = progressTasks(q, update).length;
+  perCol.upnext = upnextTasks(q).length;
+  perCol.progress = progressTasks(q).length;
   for (const line of VIEW) if (shown.has(line.slug)) { const k = colId(line); perCol[k] = (perCol[k] || 0) + 1; }
   const asks = (DATA.asks || []).filter((a) => !q || `${a.title || ''} ${a.text}`.toLowerCase().includes(q));
-  if (asks.length && !update) perCol.you = (perCol.you || 0) + asks.length;
+  if (asks.length) perCol.you = (perCol.you || 0) + asks.length;
 
   const cols = gridColumns();
   const last = cols.length;   // columns 0 (the area names) .. last; a drag edge on the right of all but the last
@@ -761,7 +781,7 @@ function renderGrid() {
     grid.append(el('div', { class: 'colhead', style: colour(col.key) },
       col.name, perCol[col.id] ? el('span', { class: 'n' }, ` ${perCol[col.id]}`) : null, i + 1 < last ? colGrip(i + 1) : null));
   });
-  if (asks.length && !update) {
+  if (asks.length) {
     grid.append(el('div', { class: 'rowhead' }, 'Asks, not tasks', colGrip(0)));
     for (const [i, col] of cols.entries()) {
       const cell = el('div', { class: 'cell', 'data-area': 'asks', 'data-status': col.key }, i + 1 < last ? colGrip(i + 1) : null);
@@ -774,7 +794,7 @@ function renderGrid() {
     for (const [i, col] of cols.entries()) {
       const cell = el('div', { class: 'cell', 'data-area': area.slug, 'data-status': col.key }, i + 1 < last ? colGrip(i + 1) : null);
       if (col.key === 'upnext' || col.key === 'progress') {
-        for (const t of col.key === 'upnext' ? upnextTasks(q, update) : progressTasks(q, update)) if (upnextArea(t) === area.slug) cell.append(taskCard(t, col.key));
+        for (const t of col.key === 'upnext' ? upnextTasks(q) : progressTasks(q)) if (upnextArea(t) === area.slug) cell.append(taskCard(t, col.key));
         grid.append(cell);
         continue;
       }
@@ -860,14 +880,12 @@ function askPanel(id) {
 }
 
 // The "Up next" queue (notes/board-live.json, kept by tools/tasks.py upnext): one card per task, in queue order.
-function upnextTasks(q, update) {
-  return (DATA.upnext || []).map((id) => DATA.tasks[id]).filter((t) => t && (!q || taskHits(t, q)) &&
-    (!update || (DATA.lines.find((l) => l.slug === t.line) || {}).update === update));
+function upnextTasks(q) {
+  return (DATA.upnext || []).map((id) => DATA.tasks[id]).filter((t) => t && (!q || taskHits(t, q)));
 }
 // "In progress" lists the tasks agents are on, like Up next, in priority then id order.
-function progressTasks(q, update) {
-  return Object.values(DATA.tasks).filter((t) => t.status === 'progress' && (!q || taskHits(t, q)) &&
-    (!update || (DATA.lines.find((l) => l.slug === t.line) || {}).update === update))
+function progressTasks(q) {
+  return Object.values(DATA.tasks).filter((t) => t.status === 'progress' && (!q || taskHits(t, q)))
     .sort((a, b) => (PRI_RANK[a.pri] || 9) - (PRI_RANK[b.pri] || 9) || num(a.id) - num(b.id));
 }
 function upnextArea(t) { return (DATA.lines.find((l) => l.slug === t.line) || {}).area || 'ops'; }
@@ -930,7 +948,7 @@ function renderPanel() {
   else if (panel && panel.kind === 'ask') kids = askPanel(panel.id);
   else if (panel && panel.kind === 'queue') kids = queuePanel();
   else if (panel && panel.kind === 'pad') kids = padPanel();
-  else if (panel && panel.kind === 'ack') kids = ackPanel();
+  else if (panel && panel.kind === 'messages') kids = messagesPanel();
   else if (panel && panel.kind === 'closed') kids = closedPanel(panel.id);
   else if (panel && panel.kind === 'notes') kids = notesPanel(panel.name);
   if (!kids) { box.hidden = true; box.replaceChildren(); $('#grip').hidden = true; return; }
@@ -1063,8 +1081,7 @@ function linePanel(line) {
   const q = query();
 
   const byStatus = {};
-  let parked = 0;
-  for (const id of line.tasks) { if (counted(DATA.tasks[id])) (byStatus[DATA.tasks[id].status] ||= []).push(DATA.tasks[id]); else parked += 1; }
+  for (const id of line.tasks) if (DATA.tasks[id]) (byStatus[DATA.tasks[id].status] ||= []).push(DATA.tasks[id]);
   const groups = [];
   for (const col of DATA.columns) {
     const ts = byStatus[col.key];
@@ -1084,7 +1101,6 @@ function linePanel(line) {
     el('div', { class: 'meta' }, meta),
     upd ? el('div', { class: 'meta' }, `Part of the ${upd.name.toLowerCase()}`) : null,
     el('p', { class: 'about' }, rich(line.about)),
-    parked ? el('div', { class: 'meta' }, `${parked} P4 ${parked === 1 ? 'task' : 'tasks'} hidden (Show P4 in the top bar)`) : null,
     editable ? el('div', { class: 'controls' },
       el('button', { class: 'btn', type: 'button', disabled: !prev, onclick: () => move(line, 'up') }, 'Move up'),
       el('button', { class: 'btn', type: 'button', disabled: !next, onclick: () => move(line, 'down') }, 'Move down'),
@@ -1407,20 +1423,6 @@ function padPanel() {
   padRenderSent();
   if (!PAD.loaded || (!PAD.timer && !PAD.saving && PAD.status !== 'error')) padLoad();
   return [head('Scratch pad'), PAD.root];
-}
-
-function ackPanel() {
-  const k = 'ack';
-  return [
-    head('Text acknowledged'),
-    el('p', { class: 'about' }, 'For text an agent listed for you to check.'),
-    el('div', { class: 'compose' }, textBox(`${k}:text`, 'Which text (leave empty for all of it)', 3)),
-    el('div', { class: 'controls' },
-      el('button', { class: 'btn', type: 'button', onclick: async () => {
-        await submit(`${k}:text`, { type: 'text-ack' }, true);
-        openPanel({ kind: 'queue' });
-      } }, 'Acknowledge')),
-  ];
 }
 
 function renderWarnings() {
@@ -2744,17 +2746,9 @@ $('#v-board').addEventListener('click', () => showView('board'));
 $('#v-requests').addEventListener('click', () => showView('requests'));
 $('#v-changelog').addEventListener('click', () => showView('changelog'));
 document.addEventListener('click', () => { if (CL.menu) { CL.menu = null; if (view === 'changelog') renderChangelog(); } });
-$('#update').addEventListener('change', () => DATA && renderGrid());
-$('#p4').addEventListener('click', () => {
-  SHOWP4 = !SHOWP4;
-  try { localStorage.setItem('twb-showp4', SHOWP4 ? '1' : '0'); } catch (e) { /* not remembered */ }
-  $('#p4').setAttribute('aria-pressed', String(SHOWP4));
-  render();
-});
-$('#p4').setAttribute('aria-pressed', String(SHOWP4));
 $('#refresh').addEventListener('click', rebuild);
+$('#msgs').addEventListener('click', () => openPanel(panel && panel.kind === 'messages' ? null : { kind: 'messages' }));
 $('#pad').addEventListener('click', () => openPanel(panel && panel.kind === 'pad' ? null : { kind: 'pad' }));
-$('#ack').addEventListener('click', () => openPanel({ kind: 'ack' }));
 $('#queued').addEventListener('click', () => openPanel({ kind: 'queue' }));
 $('#send').addEventListener('click', () => post({ type: 'send-now' }));
 window.addEventListener('pagehide', () => padFlush(true));
@@ -2792,7 +2786,10 @@ setInterval(async () => {
   const repliesWere = new Set((INBOX.replies || []).filter((p) => p.handled).map((p) => p.id));
   const inboxChanged = await fetchInbox();
   if (!inboxChanged) {
-    if (msgChanged) renderOrchMessages();
+    if (msgChanged) {
+      renderTop();
+      if (panel && panel.kind === 'messages') renderPanel();
+    }
     if (Date.now() - lastRebuild >= AUTO_REBUILD_MS && !boardBusy()) rebuild();
     return;
   }

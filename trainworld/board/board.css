@@ -84,8 +84,7 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   border-radius: 4px;
   background: var(--card);
 }
-#update { max-width: 170px; }
-#update, #top button, .btn {
+#top button, .btn {
   padding: 4px 8px;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -98,31 +97,43 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
 #actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #nosave { color: var(--muted); font-size: 12px; }
 #queued { color: var(--accent); border-color: var(--accent); }
+#msgs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#msgs[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#msgs.has-unread { border-color: var(--accent); }
+#msgs.has-need {
+  border-color: var(--s-you);
+  background: color-mix(in srgb, var(--s-you) 12%, var(--card));
+}
+#msgs .om-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  background: var(--accent);
+  color: #fff;
+}
+#msgs .om-badge.need { background: var(--s-you); color: #fff; }
 
-/* agents strip: one row per kind, items packed several to a line */
-/* orchestrator messages feed (T-5167): prominent, sticky, never-collapsed */
-#orch-messages {
-  position: sticky;
-  top: var(--head, 42px);
-  z-index: 4;
-  margin-bottom: 8px;
-  padding: 7px 10px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: 6px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+/* orchestrator messages in the side drawer (T-5167, T-5177) */
+.om-drawer {
+  margin-top: 8px;
   font-size: 13px;
 }
-#orch-messages.has-need { border-left-color: var(--s-you); }
-#orch-messages .om-head {
+.om-drawer .om-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--soft);
 }
-#orch-messages .om-title { font-weight: 700; font-size: 13px; }
-#orch-messages .om-badge {
+.om-drawer .om-badge {
   display: inline-block;
   padding: 1px 7px;
   border-radius: 10px;
@@ -131,16 +142,16 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   background: var(--accent);
   color: #fff;
 }
-#orch-messages .om-badge.quiet { background: var(--soft); color: var(--muted); font-weight: 600; }
-#orch-messages .om-badge.need { background: var(--s-you); color: #fff; }
-#orch-messages .om-controls {
+.om-drawer .om-badge.quiet { background: var(--soft); color: var(--muted); font-weight: 600; }
+.om-drawer .om-badge.need { background: var(--s-you); color: #fff; }
+.om-drawer .om-controls {
   margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-#orch-messages .om-btn {
+.om-drawer .om-btn {
   padding: 2px 8px;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -148,48 +159,46 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   font-size: 12px;
   cursor: pointer;
 }
-#orch-messages .om-btn:hover:not(:disabled) { border-color: var(--accent); }
-#orch-messages .om-btn:disabled { cursor: default; color: var(--muted); }
-#orch-messages .om-btn[aria-pressed="true"] {
+.om-drawer .om-btn:hover:not(:disabled) { border-color: var(--accent); }
+.om-drawer .om-btn:disabled { cursor: default; color: var(--muted); }
+.om-drawer .om-btn[aria-pressed="true"] {
   background: var(--s-you);
   border-color: var(--s-you);
   color: #fff;
   font-weight: 700;
 }
-#orch-messages .om-list {
-  margin-top: 6px;
-  max-height: 220px;
-  overflow-y: auto;
+.om-drawer .om-list {
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
-#orch-messages .om-empty {
+.om-drawer .om-empty {
   color: var(--muted);
   font-size: 12px;
   padding: 2px 0;
 }
-#orch-messages .om-item {
-  padding: 5px 8px;
+.om-drawer .om-item {
+  padding: 6px 8px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--line);
   border-radius: 4px;
   background: var(--bg);
 }
-#orch-messages .om-item.unread {
+.om-drawer .om-item.unread {
   border-left-color: var(--accent);
   background: var(--card);
 }
-#orch-messages .om-item.unread.need { border-left-color: var(--s-you); }
-#orch-messages .om-item.read { opacity: 0.78; }
-#orch-messages .om-item-head {
+.om-drawer .om-item.unread.need { border-left-color: var(--s-you); }
+.om-drawer .om-item.read { opacity: 0.78; }
+.om-drawer .om-item-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 8px;
   font-size: 12px;
 }
-#orch-messages .om-dot {
+.om-drawer .om-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -198,8 +207,8 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   flex: none;
   align-self: center;
 }
-#orch-messages .om-item.need .om-dot { background: var(--s-you); }
-#orch-messages .om-pill {
+.om-drawer .om-item.need .om-dot { background: var(--s-you); }
+.om-drawer .om-pill {
   padding: 0 5px;
   border-radius: 3px;
   font-size: 11px;
@@ -207,35 +216,40 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   background: color-mix(in srgb, var(--s-you) 18%, transparent);
   color: var(--s-you);
 }
-#orch-messages .om-item-title { font-weight: 700; color: var(--text); }
-#orch-messages .om-meta { color: var(--muted); font-size: 11px; }
-#orch-messages .om-item-actions {
+.om-drawer .om-item-title { font-weight: 700; color: var(--text); }
+.om-drawer .om-meta { color: var(--muted); font-size: 11px; }
+.om-drawer .om-item-actions {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 12px;
 }
-#orch-messages .om-body {
+.om-drawer .om-body {
   margin-top: 4px;
   overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 1.45;
 }
-#orch-messages .om-body p { margin: 4px 0; }
-#orch-messages .om-body ul, #orch-messages .om-body ol { margin: 4px 0 6px 18px; padding: 0; }
-#orch-messages .om-body li { margin: 2px 0; }
-#orch-messages .om-body a { color: var(--accent, #2563eb); text-decoration: underline; }
-#orch-messages .om-reply-bar {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--soft);
+.om-drawer .om-body p { margin: 4px 0; }
+.om-drawer .om-body ul, .om-drawer .om-body ol { margin: 4px 0 6px 18px; padding: 0; }
+.om-drawer .om-body li { margin: 2px 0; }
+.om-drawer .om-body a { color: var(--accent, #2563eb); text-decoration: underline; }
+.om-drawer .om-body code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--soft); padding: 0 3px; border-radius: 3px; }
+.om-drawer .om-body pre { background: var(--soft); padding: 6px 8px; border-radius: 4px; overflow-x: auto; margin: 4px 0; }
+.om-drawer .om-body pre code { background: none; padding: 0; white-space: pre; }
+.om-drawer .om-body blockquote { border-left: 3px solid var(--line); padding-left: 8px; color: var(--muted); margin: 4px 0; }
+.om-drawer .om-body .md-h { font-weight: 700; margin: 8px 0 4px; }
+.om-drawer .om-reply-bar {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-#orch-messages .om-reply-chip {
+.om-drawer .om-reply-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -245,7 +259,7 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   font-size: 11px;
   color: var(--muted);
 }
-#orch-messages .om-reply-chip button {
+.om-drawer .om-reply-chip button {
   background: none;
   border: none;
   cursor: pointer;
@@ -253,7 +267,7 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   font-weight: 700;
   padding: 0 2px;
 }
-#orch-messages .om-reply-input {
+.om-drawer .om-reply-input {
   flex: 1 1 220px;
   min-width: 140px;
   padding: 4px 8px;
@@ -262,26 +276,28 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   background: var(--bg);
   font-size: 13px;
 }
-#orch-messages .om-reply-input:focus {
+.om-drawer .om-reply-input:focus {
   outline: none;
   border-color: var(--accent);
   background: var(--card);
 }
-#orch-messages .om-replies {
-  margin-top: 4px;
+.om-drawer .om-replies {
+  margin-top: 6px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   font-size: 12px;
   color: var(--muted);
 }
-#orch-messages .om-reply-row {
+.om-drawer .om-reply-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 8px;
 }
-#orch-messages .om-reply-row .om-reply-text { color: var(--text); }
+.om-drawer .om-reply-row .om-reply-text { color: var(--text); }
+
+/* agents strip: one row per kind, items packed several to a line */
 
 #strip {
   display: flex;
@@ -548,7 +564,6 @@ select.small {
 .notes a { color: var(--accent); }
 
 /* the two views */
-#p4[aria-pressed="true"] { border-color: var(--p4); color: var(--p4); }
 .card.ask .name { font-weight: 600; }
 #views { display: inline-flex; }
 #views button { border-radius: 0; }
