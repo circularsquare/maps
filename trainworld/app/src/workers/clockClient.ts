@@ -22,6 +22,7 @@ import { clockStepNow, fitView, holdForGameLoad, loadCannotFinish, markAlive, ne
 import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
+import { demandUpdating } from "../game/demand";
 import { designSpeed, guideFinished, highSpeed, levelReach, lineDraft, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
@@ -91,6 +92,14 @@ const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
 /** a read unanswered this long, ms, no longer counts as queued (a worker that never answers holds no read for ever) */
 const POLL_LOST_MS = 10000;
+/** T-4142: track preview pacing (as POLL_REST above): idle previews wait at most one frame between starts;
+ * while trips calculate (`demandUpdating`), the worker rests at least PREVIEW_CALC_MIN_MS and
+ * PREVIEW_CALC_REST times the preview's own time (capped at PREVIEW_CALC_MAX_MS), keeping clock.worker
+ * at <= 33% duty while the bent ghost stays at 0 px lag. */
+const PREVIEW_MIN_MS = 16;
+const PREVIEW_CALC_MIN_MS = 50;
+const PREVIEW_CALC_REST = 2;
+const PREVIEW_CALC_MAX_MS = 250;
 
 /** T-988: the account the clock worker syncs the slots with; `settle` settles them all again. */
 export function postAccount(ctx: CloudContext | null, settle = false) {
@@ -1193,6 +1202,13 @@ export class ClockClient {
         break;
       }
       case "preview": {
+        const now = performance.now();
+        if (!msg.stale) {
+          const cost = Math.max(0, now - this.previewSentAt);
+          this.previewRestUntil = demandUpdating.peek()
+            ? now + Math.min(PREVIEW_CALC_MAX_MS, Math.max(PREVIEW_CALC_MIN_MS, cost * PREVIEW_CALC_REST))
+            : this.previewSentAt + PREVIEW_MIN_MS;
+        }
         // T-1001: a callback that throws still lets the preview waiting behind it go
         this.previews.answered((cb) => {
           if (msg.stale) return;
@@ -1393,6 +1409,8 @@ export class ClockClient {
    * drag was cancelled or finished, a run ended). */
   dropPreview() {
     this.previews.waiting = null;
+    clearTimeout(this.previewTimer);
+    this.previewTimer = 0;
     this.staleInFlight();
   }
 
@@ -1404,6 +1422,10 @@ export class ClockClient {
   /** the preview in flight, and whether the worker was told it is no longer wanted (T-1039) */
   private previewSeq = 0;
   private previewStaleSent = false;
+  /** T-4142: when the in-flight preview was posted, when the next may go, and its rest timer */
+  private previewSentAt = 0;
+  private previewRestUntil = 0;
+  private previewTimer = 0;
   private staleInFlight() {
     if (!this.previews.busy || this.previewStaleSent) return;
     this.previewStaleSent = true;
@@ -1411,14 +1433,31 @@ export class ClockClient {
   }
 
   private ask(msg: (seq: number) => ToClock, cb: (a: PreviewAnswer) => void) {
-    this.lastPreviewAt = performance.now();
-    if (!this.previews.ask(msg, cb)) {
+    const now = performance.now();
+    this.lastPreviewAt = now;
+    if (this.previews.busy) {
+      this.previews.waiting = { q: msg, cb };
       // not yet started, or waiting for masks, it is dropped for this one (T-1039)
       this.staleInFlight();
       return;
     }
+    const wait = this.previewRestUntil - now;
+    if (wait > 1) {
+      this.previews.waiting = { q: msg, cb };
+      if (!this.previewTimer) {
+        this.previewTimer = setTimeout(() => {
+          this.previewTimer = 0;
+          const n = this.previews.waiting;
+          this.previews.waiting = null;
+          if (n) this.ask(n.q, n.cb);
+        }, Math.ceil(wait)) as unknown as number;
+      }
+      return;
+    }
+    this.previews.ask(msg, cb);
     this.previewSeq = ++this.seq;
     this.previewStaleSent = false;
+    this.previewSentAt = now;
     this.post(msg(this.previewSeq));
   }
 

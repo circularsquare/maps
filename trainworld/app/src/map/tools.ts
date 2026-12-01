@@ -986,14 +986,15 @@ export class Tools {
     // T-1721: from any start, and before the first click for the ring
     this.hoverBeside = t === "track" && this.hover ? this.besideFor(this.hover, e.point.x, e.point.y, this.real.ringAt) : null;
     if (t === "track" && this.held.length) this.releaseNear(e.point.x, e.point.y);
+    let ghost = false;
     if (t === "track" && this.clicked) this.drawOnward();
     else if (t === "track" && this.start) {
       this.requestPreview();
       // T-4136: the ghost follows the pointer at once, its checked shape after
-      if (this.lastPreview && this.previewKey !== this.wantKey) this.drawGhost();
+      if (this.lastPreview && this.previewKey !== this.wantKey) ghost = true;
     }
     if (t === "station") nameAhead(this, e.point.x, e.point.y);
-    this.place();
+    this.schedulePaint(ghost);
   }
 
   /** A click with a tool: carried out now, or once the map holds every edit sent before it (T-4214). */
@@ -1140,6 +1141,9 @@ export class Tools {
     this.real.reset();
     this.street.reset();
     this.touchAt = null;
+    cancelAnimationFrame(this.paintRaf);
+    this.paintRaf = 0;
+    this.paintGhost = false;
     this.clearPreview();
     this.place();
   }
@@ -1717,11 +1721,13 @@ export class Tools {
   /** since when the ghost has been behind the pointer, and since when a click has waited (ms) */
   askedAt = 0;
   placingAt = 0;
+  private waitSpinTimer = 0;
 
   waitFrom(click: boolean) {
     if (click) this.placingAt = performance.now();
     else this.askedAt = performance.now();
-    setTimeout(() => this.place(), WAIT_MS + 20);
+    clearTimeout(this.waitSpinTimer);
+    this.waitSpinTimer = setTimeout(() => { this.waitSpinTimer = 0; this.place(); }, WAIT_MS + 20) as unknown as number;
   }
 
   /** T-1039: a click or the ghost has waited on the worker more than WAIT_MS; the tag shows a spinner. */
@@ -1737,7 +1743,23 @@ export class Tools {
     return metresBetween(from.lng, from.lat, lng, lat) > MAX_PIECE_KM * 1000;
   }
 
+  /** T-4142: coalesce ghost GL rebuilds and DOM mark updates from move() / showPreview() to once per animation frame */
+  private paintRaf = 0;
+  private paintGhost = false;
+  private schedulePaint(ghost: boolean) {
+    if (ghost) this.paintGhost = true;
+    if (this.paintRaf) return;
+    this.paintRaf = requestAnimationFrame(() => {
+      this.paintRaf = 0;
+      const g = this.paintGhost;
+      this.paintGhost = false;
+      if (g) this.drawGhost();
+      this.place();
+    });
+  }
+
   clearPreview() {
+    this.paintGhost = false;
     this.bent = null;
     this.overlay.renderer.setPreview(null);
     this.overlay.invalidate();
@@ -1754,8 +1776,7 @@ export class Tools {
     // a real route's preview (T-727d) answers what the ghost waits for too
     if (newest) this.wantKey = key;
     else this.waitFrom(false);
-    this.drawGhost();
-    this.place();
+    this.schedulePaint(true);
   }
 
   /** T-4136: the ghost drawn: the answer held, bent to the pointer while the pointer has moved on from its spot */
@@ -2131,6 +2152,10 @@ export class Tools {
   tangent: SVGSVGElement | null = null;
   /** Move the DOM markers to the camera (after each MapLibre frame and each change). */
   place() {
+    if (this.paintRaf && !this.paintGhost) {
+      cancelAnimationFrame(this.paintRaf);
+      this.paintRaf = 0;
+    }
     // on touch the pointer is a tap, a place on the map: its screen point follows the camera
     const p = this.pointer;
     if (p && touchInput.peek()) {
