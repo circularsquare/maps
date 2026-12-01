@@ -1,4 +1,4 @@
-//! New ids, the low-level edits and dragging a blueprint node.
+//! New ids, the low-level edits, undo and dragging a blueprint node.
 
 use crate::track::net::PathEntry;
 use super::*;
@@ -1170,6 +1170,53 @@ impl TrackApi {
     /// label like a curve's.
     pub fn preview_ramp_labels(&self) -> Vec<f64> {
         self.preview_ramps.clone()
+    }
+
+    // ---- undo
+    pub fn can_undo(&self) -> bool {
+        self.w.can_undo()
+    }
+    pub fn can_redo(&self) -> bool {
+        self.w.can_redo()
+    }
+    /// T-1073: the next undo (or redo) only changes train counts or headways, so it takes effect a
+    /// moment ahead like the edit it undoes.
+    pub fn step_is_service(&self, redo: bool) -> bool {
+        self.w.step_is_service(redo)
+    }
+    pub fn undo(&mut self) -> u32 {
+        self.step(false)
+    }
+    pub fn redo(&mut self) -> u32 {
+        self.step(true)
+    }
+    pub(super) fn step(&mut self, redo: bool) -> u32 {
+        self.crossover_offer = None;
+        self.pay_owed();
+        let fleet = self.fleet;
+        let at = self.edit_start();
+        let before = self.w.svc.before_edit(&self.w.net, at);
+        let cash = self.spendable();
+        match self.w.step_paid(redo, cash, &|w| trains_to_buy(w, fleet)) {
+            Some(r) => self.settle(r, Some(&before)),
+            None => {
+                self.money_short = None;
+                self.issues.clear();
+                1
+            }
+        }
+    }
+
+    /// The last refusal's problems as kinds the UI turns into plain words, one per line:
+    /// the `Issue` variant (`GroundOverWater`, `Crossing`, `CrossingOverlap`, ...), or
+    /// `Geom:<GeomIssue variant>`, or `Money:<need>:<have>` (US$M).
+    pub fn issue_kinds(&self) -> String {
+        if let Some((need, have)) = self.money_short {
+            return format!("Money:{need:.1}:{have:.1}");
+        }
+        let mut v: Vec<String> = self.issues.iter().map(issue_kind).collect();
+        v.dedup();
+        v.join("\n")
     }
 
 }

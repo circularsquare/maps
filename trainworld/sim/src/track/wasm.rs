@@ -474,6 +474,8 @@ mod limits;
 mod flip;
 mod rebuild;
 mod lines;
+mod schedule;
+mod groups;
 mod gap;
 mod snapshot;
 mod runrows;
