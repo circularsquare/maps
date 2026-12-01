@@ -237,7 +237,7 @@ void main() {
   // a passing station's outer track (T-2233): one track, its lane how far out along its bow
   bool passing = (flags & 1024) != 0;
   if (passing && (u_pass_off <= 0.0 || u_casing > 0.0 || u_lane_mode == 1 || u_lane_mode == 3)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float lfm = turnback || (passing && u_lane_mode == 2) ? 1.0 : passing ? 0.0 : max(a_lane.x, a_lane.y), G = u_lanes.x, t = u_lanes.y;
+  float lfm = turnback || (passing && u_lane_mode == 2 && u_lanes.y > 0.0) ? 1.0 : passing ? 0.0 : max(a_lane.x, a_lane.y), G = u_lanes.x, t = u_lanes.y;
   // a station's split on single track (T-3212) widens only once double track's two tracks part
   // (Anita: no thickening before the tracks show); further out it is single track's width
   bool split = (flags & 8192) != 0;
@@ -283,16 +283,40 @@ void main() {
   float fs = a_full.x < 0.0 ? 1.0 : a_full.x > 0.0 ? ${FULL_FLOOR.toFixed(3)} + ${(1 - FULL_FLOOR).toFixed(3)} * clamp((a_full.x - ${CROWD_LOAD_FROM.toFixed(3)}) / ${(CROWD_LOAD_STRONG - CROWD_LOAD_FROM).toFixed(3)}, 0.0, 1.0) : 0.0;
   float cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * wmul + (fullOut ? u_full_out : 0.0) : u_casing;
   float w, lane_off = 0.0;
-  if (u_lane_mode == 0) {
-    w = (ghost ? core
-      : bpTrack ? u_bp.x * tw * tk + extra + (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0)
-      : bpLine ? u_bp.x * tw * tk * bandW + extra + cas
-      : u_width.x * wmul * tk * (hsr ? u_hsr.x : 1.0) * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0) * bandW + extra + cas) + grow;
+  // T-5130: built track draws double and multi-track pieces identically (individual tracks at ±0.5 G
+  // down to G = 4 px, then merging smoothly); non-bareOpen strokes stay one stroke while t == 0
+  bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !passing && !split && !busway;
+  bool byOverlay = u_by_level == 1 || u_by_speed == 1 || u_by_profit == 1;
+  if (u_lane_mode != 0 && t <= 0.0 && !bareOpen && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  int lm = u_lane_mode != 0 && t <= 0.0 && !bareOpen ? 0 : u_lane_mode;
+  // T-5130: in Level/Speed/Profit overlays core is line-width (a double-track ribbon), so each
+  // individual track takes half of core (rising to core - G as tracks merge) rather than full core
+  float eachCore = bareOpen && byOverlay ? max(0.5 * core, core - G) : core;
+  if (lm == 0) {
+    if (bareOpen) {
+      float hsrM = hsr ? u_hsr.x : 1.0;
+      float bw = eachCore * hsrM;
+      w = (lfw > 0.0 ? max(core * hsrM, bw + G) : bw) + extra + cas;
+    } else {
+      w = (ghost ? core
+        : bpTrack ? u_bp.x * tw * tk + extra + (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0)
+        : bpLine ? u_bp.x * tw * tk * bandW + extra + cas
+        : u_width.x * wmul * tk * (hsr ? u_hsr.x : 1.0) * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0) * bandW + extra + cas) + grow;
+    }
     // T-2126: a band of shared track a pixel narrower in colour than its slot, the casing showing between
     // (none for a line easing out of the ribbon to its full width)
     if (shared && u_casing <= 0.0 && !full) {
       w = max(1.0, w - u_band_gap * clamp(mix(a_band.z, a_band.w, along) / ${(1 - BAND_SHARE).toFixed(2)}, 0.0, 1.0));
     }
+  } else if (bareOpen) {
+    float wl = mix(eachCore, lt, t);
+    lane_off = 0.5 * G;
+    float band = max(core, lfw * G + wl);
+    bool casing = u_casing > 0.0;
+    bool keep = lm == 1 ? (!casing && striped) : (lm == 2 || lfm > 0.0);
+    if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    w = lm == 1 ? band + extra + cas : wl + (casing ? extra + cas : 0.0);
+    if (u_cap > 0.0 && lm > 1) w = min(w, 0.5 * u_cap);
   } else {
     // the gap opens from the middle while the pair's width stays: each track is half of what is
     // left; the band under both is the pair's width, or the traffic width behind them (Anita,
@@ -305,18 +329,18 @@ void main() {
     lane_off = split ? t * half_ : half_;
     float band = max(core * (bpShape ? 1.0 : wmul), lfw * 2.0 * half_ + wl);
     bool casing = u_casing > 0.0;
-    bool keep = u_lane_mode == 1
+    bool keep = lm == 1
       ? !ghost && (casing ? !bpTrack : (u_kind == 1 && !blueprint) || (striped && u_kind == 0))
-      : (casing ? bpTrack : true) && (u_lane_mode == 2 || lfm > 0.0);
+      : (casing ? bpTrack : true) && (lm == 2 || lfm > 0.0);
     if (!keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-    w = u_lane_mode == 1 ? band + extra + cas
+    w = lm == 1 ? band + extra + cas
       : ghost ? wl
       : bpTrack || bpLine ? (casing ? wl : max(0.0, wl - 2.0 * u_bp.y))
       : wl;
-    if (u_cap > 0.0 && u_lane_mode > 1) w = min(w, 0.5 * u_cap);
+    if (u_cap > 0.0 && lm > 1) w = min(w, 0.5 * u_cap);
   }
   // T-3378: a built busway is one road as wide as double track's two tracks (G + lt) once they would part
-  if (busway && u_kind == 0 && (u_lane_mode == 0 || u_lane_mode == 2) && !bpShape && !ghost) w = max(w, G + lt + extra + cas);
+  if (busway && u_kind == 0 && (lm == 0 || lm == 2) && !bpShape && !ghost) w = max(w, G + lt + extra + cas);
   if (u_cap > 0.0) w = min(w, u_cap);
   if (ghost) {
     w = max(w, u_ghost_min.x);
@@ -335,7 +359,7 @@ void main() {
     float hr = 0.5 * (u_full_px + ${FULL_WIDTH_SHARE} * w), ho = 0.5 * u_full_out;
     v_inner = vec4(0.5 * w, hr, ho, fs);
     w += 2.0 * (hr + ho);
-  } else if (shared && u_casing <= 0.0 && !full && u_lane_mode == 0) {
+  } else if (shared && u_casing <= 0.0 && !full && lm == 0) {
     // (half a pixel more each side, for the smoothed edge)
     v_aa = 0.5 * w;
     w += 1.0;
@@ -356,8 +380,8 @@ void main() {
   // colour, so the stroke is the same whichever side trains keep to (the train shader's u_keep)
   float lv = along < 0.5 ? a_lane.x : a_lane.y;
   if (turnback) lv = 2.0 * lv - 1.0;
-  if (passing) off += nrm * ((flags & 2048) != 0 ? 1.0 : -1.0) * mix(u_lane_mode == 2 ? lane_off : 0.0, u_pass_off, lv);
-  else if (u_lane_mode > 1) off -= nrm * (u_lane_mode == 2 ? 1.0 : -1.0) * lv * lane_off;
+  if (passing) off += nrm * ((flags & 2048) != 0 ? 1.0 : -1.0) * mix(lm == 2 ? lane_off : 0.0, u_pass_off, lv);
+  else if (lm > 1) off -= nrm * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
   // the slot in line widths from the ribbon's middle, and the middle in metres from the track, each
   // at the zoom in view (T-2132); through a station's box (u_cap) the bands close up as they narrow to fit
   if (bandOn > 0.0) {
@@ -412,17 +436,17 @@ void main() {
   // between them
   vec3 rail = bpTrack ? (swOff ? u_bp_off_rail : u_bp_rail) : ghost ? u_bp_rail : placement ? u_sel : u_casing_rgb;
   // T-1097: on a narrow built stroke no centre line, which would leave little of the colour
-  float hs = u_lane_mode == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * w * smoothstep(u_hsr.y, u_hsr.z, w)) : max(0.3, 0.08 * G);
-  if (striped && u_casing <= 0.0 && u_lane_mode < 2 && !full && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
-    v_stripe = vec4(u_lane_mode == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
-    v_stripe_only = u_lane_mode == 1 && u_kind == 0 ? 1.0 : 0.0;
+  float hs = lm == 0 ? (bpShape || placement ? max(0.3, 0.18 * w) : 0.18 * w * smoothstep(u_hsr.y, u_hsr.z, w)) : max(0.3, 0.08 * G);
+  if (striped && u_casing <= 0.0 && lm < 2 && !full && (!ghost || u_ghost_layer == 2) && hs >= 0.1) {
+    v_stripe = vec4(lm == 0 ? rail : (bpTrack || placement ? rail : v_color), hs);
+    v_stripe_only = lm == 1 && u_kind == 0 ? 1.0 : 0.0;
   }
   // T-2927: a tram's two wires, coming in as high-speed track's centre line does; one along each track
   // once they part (blueprint's only then: between its rails there is no room for two more lines)
-  if (tram && u_casing <= 0.0 && u_lane_mode != 1 && !(bpShape && u_lane_mode == 0) && !full && !late && (!ghost || u_ghost_layer == 2)) {
-    float hw = max(${(WIRE_MIN_PX / 2).toFixed(2)}, ${(WIRE_SHARE / 2).toFixed(3)} * w) * (u_lane_mode > 1 ? 1.0 : smoothstep(u_hsr.y, u_hsr.z, w));
+  if (tram && u_casing <= 0.0 && lm != 1 && !(bpShape && lm == 0) && !full && !late && (!ghost || u_ghost_layer == 2)) {
+    float hw = max(${(WIRE_MIN_PX / 2).toFixed(2)}, ${(WIRE_SHARE / 2).toFixed(3)} * w) * (lm > 1 ? 1.0 : smoothstep(u_hsr.y, u_hsr.z, w));
     if (hw >= 0.1) {
-      v_wire = vec4(bpShape || placement ? rail : u_wire, u_lane_mode == 0 ? ${WIRE_OFF.toFixed(3)} * w : 0.0);
+      v_wire = vec4(bpShape || placement ? rail : u_wire, lm == 0 ? ${WIRE_OFF.toFixed(3)} * w : 0.0);
       v_wire_hw = hw;
     }
     if (busway) {
@@ -434,7 +458,7 @@ void main() {
   // T-1125: a line at capacity a little darker under its red edge, as strong as the edge (T-1152)
   if (u_kind == 1 && a_full.x != 0.0 && u_casing <= 0.0 && !full) v_color = mix(v_color, vec3(0.0), ${FULL_DARKEN} * fs);
   // the band behind a line's two tracks, pale so they stand out on it
-  if (u_lane_mode == 1 && u_casing <= 0.0) v_color = mix(v_color, u_casing_rgb, 0.6 * t);
+  if (lm == 1 && u_casing <= 0.0) v_color = mix(v_color, u_casing_rgb, 0.6 * t);
 }`;
 
 // highp: v_cap is device px along the segment, past fp16's 65504 on a long straight zoomed in on a

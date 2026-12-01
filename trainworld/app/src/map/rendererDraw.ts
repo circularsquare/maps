@@ -245,11 +245,13 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // (T-2184's red edges of bands with riders waiting are drawn by the colour pass, in the line's order, T-2347)
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
+    // T-5130: built track draws double track's two tracks apart down to G = 4 px (lanes.grow > 0)
+    const strokeModes = kind === 0 && lanes.grow > 0 ? [1, 2, 3] : modes;
     for (const [cas, only, full] of passes) {
       gl.uniform1f(u.u_casing, cas);
       gl.uniform1i(u.u_only_sel, only);
       gl.uniform1i(u.u_full_pass, full);
-      for (const mode of modes) {
+      for (const mode of strokeModes) {
         if (cap > 0 && mode === 1) continue;
         if (full && mode > 1) continue;
         gl.uniform1i(u.u_lane_mode, mode);

@@ -131,14 +131,13 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   group's lines drawn selected together (`selLines`, at most 16; bus lines take the one line only). A stroke thinner than a device pixel is drawn a pixel wide and that much fainter. Line and
   track ends, and the joints between a stroke's segments, are round, casing included [T-673].
 - **Double track as its two tracks, close in** [T-658, `laneState` in `map/renderer.ts`, design
-  notes/T-658.md]: drawing only; the track stays one piece. Where 4 m on the ground is 4 px on
+  notes/T-658.md]: drawing only; the track stays one piece. For lines and blueprints, where 4 m on the ground is 4 px on
   screen, a double track's stroke starts growing to its two tracks' width (4 m plus a track's
-  2.4 m), which it reaches at 7 px (bare track is never drawn narrower than its tracks' outer edges, 4 m plus its own
-  width, so its stroke follows the ground from about 2.9 px, zoom 15.5 in New York, T-3533; a line's ramp is as above); from there to 10 px a stripe opens down its middle, widening
+  2.4 m), which it reaches at 7 px; from there to 10 px a stripe opens down its middle, widening
   to 1.6 m while the outline stays the same, each track half of what is left, until the tracks'
   centres are 4 m apart and each is 2.4 m wide; from 10 px on everything is to scale, except that
   from 10 to 16 px each track narrows to 1.92 m (80%; `LANE_NARROW`, T-713) so the riders waiting
-  behind show, the pair and its band narrowing with it. A station on double track then has a
+  behind show, the pair and its band narrowing with it. Built bare track (`u_kind == 0`, T-5130) instead draws double track's two tracks apart at ±2 m down to 4 m = 4 px with the same per-track width as 3+ track bundles (`mix(eachCore, lt, t)`), merging smoothly at `core + G` below 4 px; in Level/Speed/Profit overlays, where `core` is line-width, each individual track takes `max(0.5 * core, core - G)` so both double and quad tracks stay thin when parted and match far out. A station on double track then has a
   platform each side ("Stations").
 - **Each track at its own offset** [T-3955, `trackPoints` in `map/network.ts`]: each track is drawn at its own
   offset from its piece's centre line, and at each end at the offset where the sim says it meets the node
