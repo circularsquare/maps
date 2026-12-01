@@ -34,12 +34,17 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
 
+const TRAFFIC = process.argv.includes('--traffic');
+let lastNetMsg = null;
 // (what a post transfers is detached, as in the worker: an array the worker keeps and posts by mistake shows up, T-4187)
-globalThis.postMessage = (m, o) => { for (const b of o?.transfer ?? []) if (b instanceof ArrayBuffer && !b.detached && b.byteLength) b.transfer(); };
+globalThis.postMessage = (m, o) => {
+  if (TRAFFIC && m?.kind === 'state' && m.state?.net) lastNetMsg = structuredClone(m.state.net);
+  for (const b of o?.transfer ?? []) if (b instanceof ArrayBuffer && !b.detached && b.byteLength) b.transfer();
+};
 globalThis.self ??= globalThis;
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
 globalThis.__TW_SAVE_LEVEL__ ??= 0;
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { putApi, putEpoch, syncFrame, frame } from '@app/src/workers/clockState.ts'; export { putPatchMode, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { backPathOf } from '@app/src/map/runRows.ts'; export { setAnchor, makeAnchor, anchor } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, spliceSelfTest, windowSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { netWork, netSelfTest, stationSelfTest, setNetCheck } from '@app/src/map/network.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { putApi, putEpoch, syncFrame, frame } from '@app/src/workers/clockState.ts'; export { putPatchMode, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { backPathOf } from '@app/src/map/runRows.ts'; export { setAnchor, makeAnchor, anchor } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, spliceSelfTest, windowSelfTest, bandWork, trafficBands } from '@app/src/map/lineBands.ts'; export { netWork, netSelfTest, stationSelfTest, setNetCheck, mergeNet, netIn, strokeSpans, backBaseOf } from '@app/src/map/network.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -451,14 +456,83 @@ SCENES['pass-reads'] = (api, o, rnd) => {
 };
 const weights = { building: 2, byBuilding: 4, byStation: 3, aroundStation: 4, nearChange: 3, shortShared: 2, trunkStation: 3, stationAtNode: 3, stationOnLine: 3, removeStation: 3, copyLine: 3, removeLine: 2, setStops: 2, undo: 4, redo: 2, trackStation: 3, routeFromNode: 2, deleteEdge: 2, doubleUp: 2, moveNode: 2, construct: 2, oneWay: 2 };
 
+/** T-4153: check incremental trafficBands against a fresh whole build on every merged client network */
+let trafficPrev = null, trafficCache = null, trafficStep = 0, trafficBumped = new Map();
+let trafficPatched = 0, trafficWhole = 0, trafficPatchedMs = 0, trafficWholeMs = 0;
+const pushSpan = (m, col, a, b) => { const s = m.get(col); if (!s) m.set(col, [a, b]); else if (s[s.length - 1] === a) s[s.length - 1] = b; else s.push(a, b); };
+function checkTraffic(reset) {
+  if (!TRAFFIC) return;
+  if (reset) { trafficPrev = null; trafficCache = null; trafficBumped.clear(); lastNetMsg = null; return; }
+  const net = lastNetMsg;
+  lastNetMsg = null;
+  if (!net) return;
+  const ok = app.mergeNet(trafficPrev, net);
+  if (!ok) { trafficPrev = null; trafficCache = null; trafficBumped.clear(); return; }
+  app.netIn(net);
+  const L = net.lines, n = L.count, st = L.stretch;
+  const T = net.lineTable, base = app.backBaseOf(T, net.meta);
+  const widthMoved = new Set();
+  if (++trafficStep % 3 === 0 && n > 0) {
+    const col = L.colour[(trafficStep * 997) % n];
+    trafficBumped.set(col, (trafficBumped.get(col) ?? 0) + 1);
+    widthMoved.add(col);
+  }
+  const width = new Float32Array(n);
+  const lineSpans = new Map();
+  for (let i = 0; i < n; ) {
+    const col = L.colour[i], e = L.edge[i];
+    let j = i + 1;
+    while (j < n && L.edge[j] === e && L.colour[j] === col) j++;
+    const s = st ? st[i] : 0;
+    const w = 0.5 + (((col * 37 + s * 13 + (trafficBumped.get(col) ?? 0)) % 100) / 100) * 5.5;
+    width.fill(w, i, j);
+    pushSpan(lineSpans, col, i, j);
+    i = j;
+  }
+  const canPatch = !!trafficCache && !!trafficPrev && !!net.patch && trafficPrev.serial === net.patch.base;
+  const out = { cache: null };
+  const t0 = performance.now();
+  const got = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.sampleBand, net.sampleTrack, {
+    was: canPatch ? trafficCache : null,
+    runs: canPatch ? net.patch.lines : null,
+    widthMoved,
+    lanesMoved: canPatch ? new Set(net.patch.lanes) : null,
+    stretchesMoved: canPatch ? new Set(net.patch.stretches) : null,
+    lineTable: T,
+    backBase: base,
+    strokeBase: net.sampleStrokeBase,
+    lineSpans,
+    out,
+  });
+  const dtP = performance.now() - t0;
+  if (canPatch) { trafficPatched++; trafficPatchedMs += dtP; }
+  else trafficWhole++;
+  const t1 = performance.now();
+  const whole = app.trafficBands(L, width, net.samples, net.sampleStroke, app.strokeSpans(net), net.corridor, net.sampleBand, net.sampleTrack);
+  const dtW = performance.now() - t1;
+  if (canPatch) trafficWholeMs += dtW;
+  const eqF = (a, b) => { if (a.length !== b.length) return false; const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
+  const eqI = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  if (!got !== !whole) {
+    errors.push(`T-4153 trafficBands check: nullness differs (canPatch=${canPatch})`);
+  } else if (got && whole) {
+    const diff = [!eqF(got.seg, whole.seg) && 'seg', !eqF(got.sample, whole.sample) && 'sample', !eqI(got.pick, whole.pick) && 'pick'].filter(Boolean);
+    if (diff.length) errors.push(`T-4153 trafficBands check: patched differs in ${diff.join(',')} (canPatch=${canPatch})`);
+  }
+  trafficPrev = net;
+  trafficCache = out.cache;
+}
+
 let builds = 0, dropped = 0, rowsStates = 0, moves = 0, failures = 0;
 const applied = {};
 for (let seed = 1; seed <= SEEDS && !failures; seed++) {
   const api = load(), rnd = rng(seed * 7919), o = ops(api, rnd);
+  checkTraffic(true);
   // (a planted fault is looked for with the edits that reach it)
   const POOLS = { buildings: ['byBuilding', 'byBuilding', 'building'], tables: ['trunkStation', 'stationOnLine', 'trackStation'], posted: ['trunkStation', 'stationOnLine', 'trackStation'] };
   const pool = SELF === 'fault' ? POOLS[faultArg] : Object.keys(o).filter((k) => k !== 'model' && k !== '__around' && k !== 'near' && k !== 'nodeAt').flatMap((k) => Array(weights[k] ?? 1).fill(k));
   state();
+  checkTraffic(false);
   // (two station buildings to begin with, so the patched buildings pass runs on every save)
   const made = [0, 1].map(() => o.building(o.model()));
   if (process.env.VERBOSE) console.log('seed', seed, 'buildings', made.join(), 'listed', api.buildings_info().length);
@@ -466,6 +540,7 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
   if (SELF === 'fault' && SCENES[faultArg] && !plan) { console.log(`FAIL  seed ${seed}: the ${faultArg} scene could not be set up`); process.exit(2); }
   app.forget();
   state();
+  checkTraffic(false);
   if (!SELF) {
     // (its own numbers, so the series after it is each seed's as before)
     const r = plannedStation(api, o, rng(seed * 104729));
@@ -473,6 +548,7 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     if (r === 0) applied[k] = (applied[k] ?? 0) + 1;
     app.forget();
     state();
+    checkTraffic(false);
     if (errors.length) { console.log(`FAIL  seed ${seed}, a station between a planned line's stops: ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; }
   }
   if (SELF === 'strokes' || SELF === 'splice' || SELF === 'window' || SELF === 'speeds') {
@@ -513,13 +589,14 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     const patch = !SELF && app.posted.net ? app.mapPatch(cur) : undefined;
     state();
     checkPatch(patch);
+    checkTraffic(false);
     if (!SELF) app.buildSnapshot();
     builds++;
     if (errors.length) { console.log(`${SELF ? 'detected' : 'FAIL'}  seed ${seed} step ${step} ${kind} (${r === 0 ? 'applied' : 'refused'}): ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; }
     else if (process.env.VERBOSE) console.log('seed', seed, 'step', step, kind, r === 0 ? 'applied' : 'refused ' + r);
   }
 }
-console.log(`${builds} checked builds, ${dropped} dropped part way, ${rowsStates} rows states, ${moves} anchor moves; edits applied: ${Object.entries(applied).map(([k, v]) => k + ' ' + v).join(', ')}; pairs of lines kept on edges where their paths changed: ${app.bandWork.passedAll}; line entries' strokes copied: ${app.netWork.entriesAll}, line samples copied: ${app.netWork.keptAll}; band builds that followed the network's changed edges: ${app.bandWork.followed}; lines worked out again in part: ${app.bandWork.splicedAll} (their entries worked out ${app.bandWork.sweptAll}, copied ${app.bandWork.copiedAll}); lines' bands worked out in a window: ${app.bandWork.windowedAll} (${app.bandWork.winSamplesAll} samples), whole after all: ${app.bandWork.winMiss} (pieces beside the window not as kept), ${app.bandWork.winLinked} (a change kept linked to one that moved); runs' passing places kept ${app.netWork.passKeptAll}, worked out ${app.netWork.passMadeAll}; builds with the samples' tables kept ${app.netWork.laidAll} (tables written in place ${app.netWork.tablesAll}); train speeds' entries taken from the last build ${app.netWork.speedsKept}, worked out ${app.netWork.speedsMade}`);
+console.log(`${builds} checked builds, ${dropped} dropped part way, ${rowsStates} rows states, ${moves} anchor moves; edits applied: ${Object.entries(applied).map(([k, v]) => k + ' ' + v).join(', ')}; pairs of lines kept on edges where their paths changed: ${app.bandWork.passedAll}; line entries' strokes copied: ${app.netWork.entriesAll}, line samples copied: ${app.netWork.keptAll}; band builds that followed the network's changed edges: ${app.bandWork.followed}; lines worked out again in part: ${app.bandWork.splicedAll} (their entries worked out ${app.bandWork.sweptAll}, copied ${app.bandWork.copiedAll}); lines' bands worked out in a window: ${app.bandWork.windowedAll} (${app.bandWork.winSamplesAll} samples), whole after all: ${app.bandWork.winMiss} (pieces beside the window not as kept), ${app.bandWork.winLinked} (a change kept linked to one that moved); runs' passing places kept ${app.netWork.passKeptAll}, worked out ${app.netWork.passMadeAll}; builds with the samples' tables kept ${app.netWork.laidAll} (tables written in place ${app.netWork.tablesAll}); train speeds' entries taken from the last build ${app.netWork.speedsKept}, worked out ${app.netWork.speedsMade}${TRAFFIC ? `; trafficBands patched ${trafficPatched} (${trafficPatchedMs.toFixed(1)} ms vs whole ${trafficWholeMs.toFixed(1)} ms), whole ${trafficWhole}` : ''}`);
 if (SELF) {
   const what = SELF === 'fault' ? `the ${faultArg} pass leaves out one input` : SELF === 'strokes' ? "lines' entries are copied whatever their knots" : SELF === 'splice' ? 'only the entries that changed are worked out again' : SELF === 'window' ? 'a window keeps no hold boxes after it' : SELF === 'speeds' ? "train speeds are taken from the last build whatever lies in the way" : SELF === 'stations' ? "stations' numbers are kept unless their own node changed" : 'the kept orders are trusted';
   console.log(`${failures ? 'PASS' : 'FAIL'}  t4153 net self-test (${SELF === 'fault' ? faultArg : SELF}): ${failures ? `the check fails when ${what}` : `the check did not notice when ${what}`}`);

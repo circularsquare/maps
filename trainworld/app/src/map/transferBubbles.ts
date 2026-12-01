@@ -68,6 +68,11 @@ export class TransferBubbles {
   /** the bubbles as built, STRIDE floats each, for the hover */
   private data = new Float32Array(0);
   private src: { board: BoardHour | null; net: NetworkBuffers | null; hid: Uint8Array | null } = { board: null, net: null, hid: null };
+  /** T-4153: station indices in `src.net` that participate in at least one drawn bubble, and whether `src.board` had any
+   * pulse skipped because its from or to station was missing or hidden (in which case an added or unhidden station could
+   * restore a bubble) */
+  private usedIdx = new Set<number>();
+  private hadMissing = false;
   /** ms the last build took (`?debug=1`) */
   buildMs = 0;
 
@@ -98,13 +103,47 @@ export class TransferBubbles {
    * 1 for one the player hid (T-4400: no walk to or from it; a new array each time what is hidden changes). */
   sync(board: BoardHour | null, net: NetworkBuffers | null, station: Int32Array | null, hid: Uint8Array | null = null) {
     if (board === this.src.board && net === this.src.net && hid === this.src.hid) return;
-    // T-4460: a network whose stations are the last one's, none of their platforms worked out again, puts them where they were
+    // T-4460 / T-4153: a patched network keeps the bubbles when every station that has one is unchanged in position and
+    // hidden state, and no pulse of this hour was missing or hidden before (a station placed or an unrelated one removed)
     const was = this.src.net, sp = net?.patch?.stations;
-    if (board === this.src.board && net && was && (hid === this.src.hid || (!!hid && !!this.src.hid && hid.length === this.src.hid.length && hid.every((v, i) => v === this.src.hid![i]))) && sp && sp.runs === null && !sp.changed.length && was.serial !== undefined && net.patch!.base === was.serial) {
-      this.src = { board, net, hid };
-      return;
+    if (board === this.src.board && net && was && sp && was.serial !== undefined && net.patch!.base === was.serial) {
+      const sameHid = hid === this.src.hid || (!!hid && !!this.src.hid && hid.length === this.src.hid.length && hid.every((v, i) => v === this.src.hid![i]));
+      if (sp.runs === null && !sp.changed.length && sameHid) {
+        this.src = { board, net, hid };
+        return;
+      }
+      if (!this.hadMissing) {
+        if (sp.runs === null) {
+          let ok = true;
+          for (const c of sp.changed) if (this.usedIdx.has(c)) { ok = false; break; }
+          if (ok && hid) for (const u of this.usedIdx) if (hid[u]) { ok = false; break; }
+          if (ok) {
+            this.src = { board, net, hid };
+            return;
+          }
+        } else {
+          const runs = sp.runs, nextUsed = new Set<number>();
+          let ok = true;
+          for (const u of this.usedIdx) {
+            let mapped = -1;
+            for (let k = 0; k < runs.length; k += 3) {
+              const from = runs[k + 1], cnt = runs[k + 2];
+              if (u >= from && u < from + cnt) { mapped = runs[k] + (u - from); break; }
+            }
+            if (mapped < 0 || hid?.[mapped]) { ok = false; break; }
+            nextUsed.add(mapped);
+          }
+          if (ok) {
+            this.usedIdx = nextUsed;
+            this.src = { board, net, hid };
+            return;
+          }
+        }
+      }
     }
     this.src = { board, net, hid };
+    this.usedIdx.clear();
+    this.hadMissing = false;
     const t0 = performance.now();
     // T-1207: written straight into typed arrays, sized by a first pass over the pulses (a growing
     // number array and its copies took 40-47 ms at 4x CPU throttling each game hour)
@@ -119,14 +158,20 @@ export class TransferBubbles {
       const fromOf = new Int32Array(P.length / 2).fill(-1);
       for (let q = 0; q < board.queueCount; q++) {
         const to = station[q];
-        if (to < 0 || hid?.[to]) continue;
         const base = q * QUEUE_STRIDE, first = Q[base + 10], end = first + Q[base + 11];
+        if (to < 0 || hid?.[to]) {
+          if (!this.hadMissing) for (let p = first; p < end; p++) if (F[p * 2 + 1] >= MIN_WALK_S && P[p * 2 + 1] >= 1) { this.hadMissing = true; break; }
+          continue;
+        }
         for (let p = first; p < end; p++) {
           const walk = F[p * 2 + 1];
           if (!(walk >= MIN_WALK_S) || !(P[p * 2 + 1] >= 1)) continue;
           const from = index.get(F[p * 2]);
-          if (from === undefined || from === to || hid?.[from]) continue;
+          if (from === undefined || hid?.[from]) { this.hadMissing = true; continue; }
+          if (from === to) continue;
           fromOf[p] = from;
+          this.usedIdx.add(from);
+          this.usedIdx.add(to);
           count++;
         }
       }
