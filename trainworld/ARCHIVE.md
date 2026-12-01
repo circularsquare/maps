@@ -1,6 +1,17 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5155 [P1] {L:track-rework} Fix T-4214 patched line-path mismatch on 4-track edits (2026-12-01): fixed T-4214 check line-path mismatch on 4-track Exact stops and crossover edits. notes/T-5155.md.
+- T-4045 [P2] {L:small-fixes} Adding stops is slow on lines with one-way stations (2026-12-01): memoized Network::take_legs and back_run_of plus shared HopMemo across stop-edit paths (1,586 Rust tests pass) notes/T-4045.md.
+- T-4334 [P3] {L:other-modes} Choose which modes the construct panel shows (2026-12-01): Settings and Help follow the Build tab mode gear, closing T-4334 mode-gear series. notes/T-4482.md.
+- T-4482 [P3] {L:other-modes} Settings and Help follow the mode gear (2026-12-01): Settings and Help follow the Build tab mode gear, closing T-4334 mode-gear series. notes/T-4482.md.
+- T-2879 [P3] {L:solve-speed} Show two crowding rounds, then three (2026-12-01): cold loads and edits show round 2 early (-12.4% / -13.0% on NYC) before refining to bit-identical round 3. notes/T-2879.md.
+- T-3972 [P1] {L:passing-tracks} Passing tracks as real track (2026-12-01): real passing tracks laid outside outermost tracks with platform cuts and overtake simulation. notes/T-3972.md.
+- T-5154 [P1] {L:checks} Add claude_play.py MCP playtest runner (2026-12-01): added trainworld/tools/claude_play.py invoking sandboxed Claude over trainworld/mcp/server.mjs. notes/T-5154.md.
+- T-4998 [P3] {L:track-rework} Platform edges drawn on the map (2026-12-01): platform edge chevrons in station boxes from zoom 14.5 and extra spread price in built-station edge hover. notes/T-4998.md.
+- T-4481 [P3] {L:other-modes} Build menus follow the mode gear (2026-12-01): Build tab menus, shortcuts, Track/Station/Auto/Select bars follow mode gear with safe fallbacks, unblocking T-4482. notes/T-4481.md.
+- T-5152 [P1] {L:checks} Local MCP server for outside agent play (2026-12-01): local MCP server in trainworld/mcp with 45 safe player-path tools, route/UI guards, and 37/37 live checks. notes/T-5152.md.
+- T-5151 [P1] {L:checks} Agent playtest tools for 0.5 track rework (2026-12-01): upgraded checks/lib/actions.mjs, reads.mjs, play.mjs for 1-16 tracks, edits, crossovers, waypoints, platforms, exact stops, snap aims, and bonks (30/30 live checks) notes/T-5151.md.
 - T-1763 [P3] {L:frame-rate} Cull overlay stations and trains to the view (2026-12-01): all 3 stages done: viewport culling for stations, platforms, trains, bridges, connectors, and spatial stationAt picking. notes/T-1763.md.
 - T-4480 [P3] {L:other-modes} The mode gear on the Build tab (2026-12-01): mode gear button and checkbox popover in BuildTab.tsx (Tram, Bus, Ferry), unblocking T-4481. notes/T-4480.md.
 - T-4984 [P3] {L:stops} More rail waypoint controls (2026-12-01): moveVia atomic drag, touch Waypoint button and long press, lost-waypoint delete prompt, and stop-list rows. notes/T-4984.md.

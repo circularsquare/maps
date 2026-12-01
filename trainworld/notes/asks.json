@@ -26,5 +26,12 @@
     "text": "Stage 5 cut NYC schematic open from 11.7 s to ~5.3 s (msThin 4.6x, msBorders 7.9x, rubberSheet WASM). Remaining 5.3 s is split evenly across setup, carry, layout, and sheetMap, so hitting under 4 s NYC or under 15 s Japan likely needs coarser grid caps or looser solver tolerance. Run Stage 6 with those trade-offs, or close T-2589 here?",
     "since": "2026-12-01",
     "by": "gemini-orch"
+  },
+  {
+    "id": "a-2026-12-01-8",
+    "title": "Allow claude_play.py for MCP playtests",
+    "text": "T-5154 landed trainworld/tools/claude_play.py (mirrors claude_audit.py with --strict-mcp-config over trainworld/mcp/server.mjs), and the pre-tool hook auto-rejected running it unsandboxed because it is not on the orchestrator allowlist yet. May we add claude_play.py (and optional --serve to host Vite on a 6100-6199 port) to the allowlist so we can run automated Claude MCP playtests on --account 2?",
+    "since": "2026-12-01",
+    "by": "gemini-orch"
   }
 ]

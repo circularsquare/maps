@@ -3,6 +3,68 @@
   "line": "",
   "items": [
     {
+      "id": "c247",
+      "text": "adding stops to a line with one-way stations shows up faster",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4045",
+      "by": "oneway-stop-tiers",
+      "at": "2026-12-01T19:22:29Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
+      "id": "c246",
+      "text": "added a gear on the build tab to hide unused transit modes",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4334",
+      "by": "mode-gear-settings",
+      "at": "2026-12-01T19:19:25Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
+      "id": "c245",
+      "text": "games load and calculating trips shows early figures sooner, then refines to full accuracy",
+      "edited": null,
+      "hidden": false,
+      "task": "T-2879",
+      "by": "crowding-two-then-three",
+      "at": "2026-12-01T19:18:22Z",
+      "rev": 2,
+      "area": "performance",
+      "fix": false,
+      "reworded": "games load and trips are calculated sooner, then refine to full accuracy",
+      "changed": "2026-12-01T20:18:22Z"
+    },
+    {
+      "id": "c244",
+      "text": "passing tracks are real track: one more track each way with a platform, at any station",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3972",
+      "by": "passing-real4",
+      "at": "2026-12-01T19:08:28Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c243",
+      "text": "edits with the traffic view on show up faster",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4153",
+      "by": "built-look-edit",
+      "at": "2026-12-01T19:00:06Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
       "id": "c242",
       "text": "zoomed-in views use less GPU by drawing only visible stations and trains",
       "edited": null,

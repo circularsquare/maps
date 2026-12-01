@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-01 (T-3972): Passing tracks are real outer tracks laid with platforms, cut past platforms by 20 m or spread S + 20 m; a train can be passed where another same-way track splits before the station and rejoins after. notes/T-3972.md
 - 2026-11-30 (Anita, T-5120, T-4863, T-5049): Terminal upgrades auto-build an X scissors crossover; unpaid crossovers fall back to blueprint with notice. Tail tracks are in 0.5: termini may place turnback crossovers past the station when the arrival side lacks room. notes/T-5120.md
 - 2026-11-30 (Anita, T-5121): Drawing a single off double track never auto-builds a crossover; auto-crossovers only happen when assigning stops on a line. Non-adjacent manual crossovers are allowed (showing a grade-junction X icon on crossed tracks) and may be arbitrarily tight by curvature. notes/T-5121.md
 - 2026-11-30 (Anita, T-4860, T-4864, T-3979): Switchbacks slide dead-end turnouts clear of platforms. Moving built track uses a blueprint overlay at full Construct price (selected-only, Ctrl+Z undo, free upgrades). Drawn platforms compile to curve-aligned wedges (6 m tip, 20 m steps). notes/T-4860.md, notes/T-4864.md, notes/T-3979.md
@@ -282,6 +283,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-04 (Anita, T-2450): Ferries run 32 km/h in open water (was 25), on Anita's "a little faster lol": harbour ferries a little faster than real slow ones, well under real fast ferries. Old saves' routes move to the new curve.
 
 ## Map and UI
+- 2026-12-01 (T-4334, T-4479..T-4482): Build tab mode gear checkboxes (Tram, Bus, Ferry; all ticked by default) live per browser in `saved.build.modes`; any world holding track, station, or line of an unticked mode keeps that mode visible everywhere so players are never stranded. notes/T-4482.md
 - 2026-12-01 (Anita): Always represent lines with line bullets (never bare line names) wherever UI lists lines for picking or filtering.
 - 2026-12-01 (Anita, T-3398): Add no new game languages after Polish and Arabic unless Anita asks, since every language multiplies ongoing translation work for future features.
 - 2026-12-01 (Anita): Keep reporting quietly implemented across community features — available if reached for, never prominent in the UI, to avoid emphasizing abuse before it is an issue.
