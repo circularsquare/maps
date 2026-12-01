@@ -771,10 +771,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A stop's pick is read only where its own node cannot serve that way (way_runs), so a tap on a second node serving the same way as the stop's own does nothing useful yet (T-4909). A pick naming a sister node would be read first; old saves' ignored picks would then count.
   - Goal: A tap on a second node serving a run's way picks it, NYC figures unchanged.
   - Other: notes/T-4909.md
-- T-4941 [P2] {L:track-rework} Spread stations keep their faces through edits (taking, 2026-12-01, agent spread-faces-keep)
-  - Context: Add a track, Remove track and other edits that lay an anchor's platforms again drop their faces, so an island station loses its spread (g4d in notes/T-4758.md). Two stations side by side on pieces beside each other each work out their spread alone, so each pushes the other's tracks.
-  - Goal: Add a track beside an island station keeps it spread; side platforms on two doubles side by side share one strip.
-  - Other: notes/T-3976.md
 - T-4980 [P3] {L:track-rework} Last readers of ways from connections
   - Context: T-4775 left three: the station tool's one-platform pick by pointer reads the records (draw.rs own_way_pick), a vote sharing a way at an old junction station is refused instead of pinned (way_station_ops), and Use automatic way shows on every set track. notes/T-4775.md Left.
 - T-4998 [P3] {L:track-rework} Platform edges drawn on the map
@@ -839,7 +835,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: t1965-follow now passes at 1+1 and 4+2: a train the guard would hold past 20 minutes is dropped, not drawn through. You declined drawing double track apart (11-17). Left: your single-track reports (g046) checked against the guard, which now drops there too.
   - Goal: No train drawn through another on two-way single track in the g046 reports' layouts.
   - Other: notes/T-3264.md; about 13-19 h
-- T-4333 [P3] {L:stops} Board-only and disembark-only stops by direction, trains and buses
+- T-4333 [P3] {L:stops} Board-only and disembark-only stops by direction, trains and buses (taking, 2026-12-01, agent board-disembark-only)
   - Context: Your pad, 11-25: players want direction on board/disembark stops, buses too. Your design: the circle splits into two half-size semicircles with a gap (use the side padding); a click makes an arrow out (disembark) or in (board), right half one way, left the other, following the driving side. Buses with manual stops list every stop, like trains.
   - Goal: That control on trains' and buses' stops; manual-stop buses list every stop.
 - T-4897 [P3] {L:stops} Exact stops with runs of no common order
@@ -884,7 +880,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 11-30 track code survey (approved): tools.ts (2,086L) and renderer.ts (1,747L) regrew past 1,500 lines after T-2374.
   - Goal: Moves-only split of tools.ts (trackSnap, trackDraw, lineTool) and renderer.ts (rendererSelect, rendererHidden, rendererTrains) under 1,500 lines; typecheck and 1 game run pass.
   - Other: research/track-code-organization-2026-11-30.md
-- T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue (taking, 2026-12-01, agent stride-parity-cleanup)
+- T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue (taking, 2026-12-01, agent stride-parity-rebase)
   - Context: 11-30 track code survey items 9-10: centralize lines_info/edges_info/nodes_info/station_pick strides, deduplicate price/offset formulas, and remove dead tracksCost/crossoverTrack/stale ignored tests.
   - Goal: Shared stride/price helpers with Rust asserts, dead residue removed, Rust tests and typecheck pass.
   - Other: research/track-code-organization-2026-11-30.md
@@ -925,7 +921,7 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
-- T-203 [P3] {L:jobs-places} Hospitals mapped as multipolygons get medical trips
+- T-203 [P3] {L:jobs-places} Hospitals mapped as multipolygons get medical trips (taking, 2026-12-01, agent medical-multipolygons)
   - Context: enrich_medical.py asks Overpass for out geom tags, which leaves out a relation's members, so hospitals mapped as multipolygon relations are skipped in every pack, tier 0 too (overpass.polygon's note). Fixing the query lets each rebuild take them; the bed pool (hospital_beds.py pool) is redone after it (T-548).
   - Goal: Big hospital campuses mapped as relations draw their medical visits in each rebuilt pack; the nine US metro packs re-enriched.
   - Other: notes/someday.md

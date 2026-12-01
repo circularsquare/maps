@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c208",
+      "text": "fixed spread stations losing platform spreads on track edits and side-by-side stations pushing each other",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4941",
+      "by": "spread-faces-keep",
+      "at": "2026-12-01T07:59:26Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c207",
       "text": "fixed headway lines timed at passing stations drifting off their express and needing an extra train",
       "edited": null,

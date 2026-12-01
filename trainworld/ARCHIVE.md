@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4941 [P2] {L:track-rework} Spread stations keep their faces through edits (2026-12-01): Preserved anchor faces on track edits via Network::keep_faces and unified parallel side-by-side station spreads. notes/T-4941.md.
 - T-5039 [P2] {L:passing-tracks} Stretched headway lines drift off their express (2026-12-01): Kept slack = 1.0 for headway lines timed with a partner at passing stations, docs updated. notes/T-5039.md.
 - T-4814 [P2] {L:track-rework} Ribbons for every run's legs (2026-12-01): Expanded lineBands for return-only/pattern legs, kept mirror returns by track in runrows.rs, and removed legacy back/tracks/backTracks/windows line row fields (1,515 Rust tests, 122 worker unit tests, and live NYC check pass). notes/T-4814.md.
 - T-4852 [P3] {L:small-fixes} Station upgrades on several stations at once (2026-12-01): Completed Line crowding and upgrades panel across all 3 stages (sim/WASM queries + T-2198 lost time, CrowdingPanel popup with Current/period bars and waiting riders, shared upgradeEligibility, aligned per-station toggles, and sticky Build all / Remove all with Shift+click, typecheck, i18n, and live NYC check pass). notes/T-3456.md.
