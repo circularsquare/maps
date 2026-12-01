@@ -6,14 +6,15 @@
 import { millionsRange, money, perArea, roughDistance } from "../../game/format";
 import { LINK_MAX_M } from "../../game/complexes";
 import { BUILDING_PER_M2, offeredRectangle } from "../../game/buildings";
-import { buildingDraft, buildingMembersById, buildingOf } from "../../game/buildingView";
+import { buildingDraft, buildingOf } from "../../game/buildingView";
 import { complexOf } from "../../game/complexView";
 import { groundScale } from "../../game/coords";
 import { tool } from "../../game/ui";
 import { t } from "../../i18n";
 import { live } from "../../map/live";
-import { cancelLink, linking, linksAmong, oneEach, startLink, stationNodes } from "../../game/links";
+import { cancelLink, linking, linksAmong, oneEach, startLink } from "../../game/links";
 import type { StationInput } from "../../game/types";
+import { hasDoubleTrack, inBuilding, oneTrackAny, upgradeCellState } from "../../game/upgradeEligibility";
 import { hasUpgrade, PASSAGE_BASE, PASSAGE_PER_KM, UPGRADE, UPGRADE_BITS, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { moneyState } from "../../game/money";
 import { edit, say, stationsById, world } from "../../game/world";
@@ -22,12 +23,12 @@ import { ahead } from "../../game/pending";
 import { shownStation } from "../../map/stationAhead";
 
 /** T-3922: the hover's price line and, once the money has come, its upkeep line under it. */
-function priceLines(price: number): string {
+export function priceLines(price: number): string {
   const m = moneyState.value, costs = t("stationUpgrades.costs", { price: money(price * 1e6) });
   return m ? `${costs}\n${t("common.upkeepDay", { amount: money(upgradeUpkeep(price, m)) })}` : costs;
 }
 
-const ICONS: Record<number, () => preact.JSX.Element> = {
+export const UPGRADE_ICONS: Record<number, () => preact.JSX.Element> = {
   // two sidings running on past a platform's end
   [UPGRADE.terminal]: () => <svg viewBox="0 0 16 16"><path d="M1.5 6h6M1.5 10h6M7.5 6l3 1.5h4M7.5 10l3-1.5h4" /><path class="solid" d="M1.5 7h5v2h-5z" /></svg>,
   [UPGRADE.parkRide]: () => <svg viewBox="0 0 16 16"><path d="M5.5 13V3h3.5a3 3 0 010 6H5.5" /></svg>,
@@ -38,12 +39,7 @@ const ICONS: Record<number, () => preact.JSX.Element> = {
 };
 // two platforms and the walkway between them
 const PassageIcon = () => <svg viewBox="0 0 16 16"><path class="solid" d="M1.5 3.5h3v9h-3zM11.5 3.5h3v9h-3z" /><path d="M4.5 8h7" /></svg>;
-/** Whether any of `ids` (`every`: each of them) is a station building's member. */
 const housedText = () => t("stationUpgrades.housed");
-function inBuilding(ids: readonly string[], every = false): boolean {
-  const housed = new Set([...buildingMembersById.value.values()].flat());
-  return every ? ids.every((id) => housed.has(id)) : ids.some((id) => housed.has(id));
-}
 // a hall round a platform
 const BuildingIcon =() => <svg viewBox="0 0 16 16"><path d="M1.5 3.5h13v9h-13z" /><path class="solid" d="M4 7h8v2H4z" /></svg>;
 
@@ -59,21 +55,19 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
       <BuildingButton s={s} />
     </div>
   );
+  const w = world.value;
   // T-2231: passing tracks work on double track only
-  const double = !!world.value?.edges.some((e) => (e.a === s.num || e.b === s.num) && e.tracks === 2);
+  const doubleTrack = hasDoubleTrack(s, w);
   // T-2308: a station building is its members' waiting room (T-2276), so one bought there adds nothing
   const housed = inBuilding([s.id]);
-  const one = oneTrackAny(s);
+  const oneTrack = oneTrackAny(s, w);
   // T-4770: no passing tracks where a way already stops at two platforms (the sim prices them NaN)
   const priceOf = (bit: number) => prices?.[UPGRADE_BITS.indexOf(bit)] ?? 0;
-  const barred = Number.isNaN(priceOf(UPGRADE.passing));
+  const passingBarred = Number.isNaN(priceOf(UPGRADE.passing));
+  const ctx = { doubleTrack, oneTrack, housed, passingBarred };
   return (
     <div class="upgrades" role="group" aria-label={t("stationUpgrades.group")}>
-      {/* T-3332: a one-track station has no terminal and no passing tracks */}
-      {/* T-3574: a tram stop takes the terminal and passing tracks as a rail station does; T-4247: and park and ride */}
-      {/* T-4012: a BRT station has its waiting room built in, shown bought; a park and ride from an older save shows so it can be removed */}
-      {UPGRADE_TEXT.filter((u) => (s.brt ? u.bit === UPGRADE.waitingRoom || (u.bit === UPGRADE.parkRide && hasUpgrade(s.upgrades, u.bit)) : (!s.tram && !s.port) || u.bit === UPGRADE.waitingRoom || (s.tram && !s.port && (u.bit === UPGRADE.terminal || u.bit === UPGRADE.passing || u.bit === UPGRADE.parkRide))) && (u.bit !== UPGRADE.passing || double || hasUpgrade(s.upgrades, u.bit))
-        && !((one || (barred && u.bit === UPGRADE.passing)) && (u.bit === UPGRADE.terminal || u.bit === UPGRADE.passing) && !hasUpgrade(s.upgrades, u.bit))).map((u) => (
+      {UPGRADE_TEXT.filter((u) => upgradeCellState(s, u.bit, ctx) !== "ineligible").map((u) => (
         <UpgradeButton s={s} u={u} price={Number.isNaN(priceOf(u.bit)) ? 0 : priceOf(u.bit)} housed={housed} />
       ))}
       {!s.port && <PassageButton s={s} />}
@@ -82,22 +76,14 @@ export function StationUpgrades({ s, members }: { s: StationInput; members?: str
   );
 }
 
-/** T-3332, T-3964: a one-track stop node of the station: no terminal and no passing tracks for any (they are shared). */
-function oneTrackAny(s: StationInput): boolean {
-  const nodes = stationNodes(s.id), w = world.value;
-  if (nodes.length < 2 || !w) return !!s.one;
-  const byId = stationsById(w);
-  return nodes.some((id) => byId.get(id)?.one);
-}
-
 /** One station's own upgrade as a toggle: build or add it, or take it away. */
-function UpgradeButton({ s, u, price, housed = false }: { s: StationInput; u: UpgradeText; price: number; housed?: boolean }) {
+export function UpgradeButton({ s, u, price, housed = false }: { s: StationInput; u: UpgradeText; price: number; housed?: boolean }) {
   const on = hasUpgrade(s.upgrades, u.bit);
   const state = !on ? "" : s.built ? " on" : " planned";
   const act = on
     ? t(s.built ? "stationUpgrades.actBuilt" : "stationUpgrades.actPlanned")
     : t(s.built ? "stationUpgrades.actBuild" : "stationUpgrades.actAdd");
-  const Ic = ICONS[u.bit];
+  const Ic = UPGRADE_ICONS[u.bit];
   if (s.brt && u.bit === UPGRADE.waitingRoom) return (
     <button class={"btn icon upgrade" + " on"} aria-label={u.name} aria-pressed disabled data-tip={`${u.name}
 ${u.does(s.tram, !!s.port)}
@@ -131,7 +117,7 @@ ${t("stationUpgrades.brtBuiltIn")}`}>
 export function TerminalButton({ s }: { s: StationInput }) {
   const u = UPGRADE_TEXT.find((x) => x.bit === UPGRADE.terminal)!;
   const prices = useClockQuery({ what: "upgradeCost", node: s.num }, [s.num, world.value?.version], (d) => Array.from(d));
-  if (s.port || s.brt || (oneTrackAny(s) && !hasUpgrade(s.upgrades, UPGRADE.terminal))) return null;
+  if (upgradeCellState(s, UPGRADE.terminal, { doubleTrack: false, oneTrack: oneTrackAny(s, world.value), housed: false, passingBarred: false }) === "ineligible") return null;
   return <UpgradeButton s={s} u={u} price={prices?.[UPGRADE_BITS.indexOf(u.bit)] ?? 0} />;
 }
 
@@ -175,7 +161,7 @@ function ComplexUpgrade({ u, members }: { u: UpgradeText; members: string[] }) {
   const have = st.filter((x) => hasUpgrade(x.upgrades, u.bit)), missing = st.filter((x) => !hasUpgrade(x.upgrades, u.bit));
   const all = missing.length === 0, built = st.some((x) => x.built), name = st[0]?.name ?? "", allTram = st.length > 0 && st.every((x) => x.tram);
   const state = !all ? "" : have.some((x) => x.built) ? " on" : " planned";
-  const Ic = ICONS[u.bit];
+  const Ic = UPGRADE_ICONS[u.bit];
   if (u.bit === UPGRADE.waitingRoom && !all && st.length && inBuilding(st.map((x) => x.id), true)) return (
     <button class="btn icon upgrade" aria-label={u.name} disabled data-tip={`${u.name}\n${u.doesAll!(allTram)}\n${housedText()}`}>
       <Ic />

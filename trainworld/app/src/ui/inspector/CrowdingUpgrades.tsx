@@ -1,0 +1,256 @@
+// T-3456 Stage 3: Per-station eligible upgrade toggles aligned under CrowdingPanel's station columns,
+// plus sticky left-end Build all / Remove all bulk actions with confirmation and Shift+click bypass.
+
+import { useRef } from "preact/hooks";
+import { money } from "../../game/format";
+import { oneEach, stationNodes } from "../../game/links";
+import { ahead } from "../../game/pending";
+import type { StationInput, WorldView } from "../../game/types";
+import { ask } from "../../game/ui";
+import { hasDoubleTrack, housedStationIds, oneTrackAny, upgradeCellState, type UpgradeCellState } from "../../game/upgradeEligibility";
+import { UPGRADE, UPGRADE_TEXT, type UpgradeText } from "../../game/upgrades";
+import { edit, say } from "../../game/world";
+import { t } from "../../i18n";
+import { shownStation } from "../../map/stationAhead";
+import { tipMuted } from "../tip";
+import { useClockQuery } from "../useClockQuery";
+import { shakeEl } from "../widgets";
+import { priceLines, UPGRADE_ICONS, UpgradeButton } from "./StationUpgrades";
+
+export interface UpgradeColumn {
+  /** Closing stop of a loop (same station as stop 0): renders empty cell, deduplicated from bulk actions. */
+  loopClose: boolean;
+  /** Resolved station for rail/tram/port/BRT stops; null for plain bus stops. */
+  station: StationInput | null;
+}
+
+interface RowProps {
+  u: UpgradeText;
+  shownCols: UpgradeColumn[];
+  toBuild: StationInput[];
+  toRemove: StationInput[];
+  stateOf: (s: StationInput) => UpgradeCellState;
+  priceOf: (s: StationInput) => number;
+  housedSet: Set<string>;
+}
+
+function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, housedSet }: RowProps) {
+  const Ic = UPGRADE_ICONS[u.bit];
+  const busy = useRef(false);
+  const buildBtn = useRef<HTMLButtonElement>(null);
+  const removeBtn = useRef<HTMLButtonElement>(null);
+
+  const totalCost = toBuild.reduce((sum, s) => sum + priceOf(s), 0);
+  const builtCost = toBuild.reduce((sum, s) => sum + (s.built ? priceOf(s) : 0), 0);
+  const anyRemoveBuilt = toRemove.some((s) => s.built);
+
+  const runBuild = async () => {
+    if (busy.current || !toBuild.length) return;
+    busy.current = true;
+    try {
+      const a = await ahead({ cost: builtCost > 1e-9 ? builtCost : 0 }).send(() =>
+        edit({ op: "stationUpgrade", nodes: toBuild.map((s) => s.num), bit: u.bit, on: true }),
+      );
+      if (!a.ok) { shakeEl(buildBtn.current); return; }
+      say(a.charge > 1e-9
+        ? t("crowdingPanel.builtAll", { name: u.name, count: toBuild.length, price: money(a.charge * 1e6) })
+        : t("crowdingPanel.addedAll", { name: u.name, count: toBuild.length }));
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const runRemove = async () => {
+    if (busy.current || !toRemove.length) return;
+    busy.current = true;
+    try {
+      const a = await edit({ op: "stationUpgrade", nodes: toRemove.map((s) => s.num), bit: u.bit, on: false });
+      if (!a.ok) { shakeEl(removeBtn.current); return; }
+      say(t("crowdingPanel.removedAll", { name: u.name, count: toRemove.length, built: anyRemoveBuilt }));
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const onBuildClick = (shiftKey: boolean) => {
+    if (!toBuild.length) return;
+    if (shiftKey) { void runBuild(); return; }
+    ask.value = {
+      text: t("crowdingPanel.buildAllAsk", {
+        name: u.name,
+        count: toBuild.length,
+        priced: builtCost > 1e-9,
+        price: money(builtCost * 1e6),
+      }),
+      yes: t("crowdingPanel.buildAll"),
+      no: t("toolNotes.cancel"),
+      run: () => void runBuild(),
+    };
+  };
+
+  const onRemoveClick = (shiftKey: boolean) => {
+    if (!toRemove.length) return;
+    if (shiftKey) { void runRemove(); return; }
+    ask.value = {
+      text: t("crowdingPanel.removeAllAsk", {
+        name: u.name,
+        count: toRemove.length,
+        built: anyRemoveBuilt,
+      }),
+      yes: t("crowdingPanel.removeAll"),
+      no: t("toolNotes.cancel"),
+      run: () => void runRemove(),
+    };
+  };
+
+  const buildTip = toBuild.length
+    ? `${t("crowdingPanel.buildAllTip", { name: u.name, count: toBuild.length })}\n${priceLines(totalCost)}${tipMuted(t("common.shiftSkip"))}`
+    : undefined;
+  const removeTip = toRemove.length
+    ? `${t("crowdingPanel.removeAllTip", { name: u.name, count: toRemove.length })}${anyRemoveBuilt ? `\n${t("crowdingPanel.noRefund")}` : ""}${tipMuted(t("common.shiftSkip"))}`
+    : undefined;
+
+  const n = shownCols.length;
+  return (
+    <>
+      <div class="cp-sticky cp-upg-sticky">
+        <div class="cp-upg-head">
+          <span class="cp-upg-icon" aria-hidden="true"><Ic /></span>
+          <span class="cp-upg-name">{u.name}</span>
+        </div>
+        <div class="cp-upg-bulk">
+          <button
+            ref={buildBtn}
+            type="button"
+            class="btn text mini cp-bulk-btn"
+            disabled={!toBuild.length}
+            data-tip={buildTip}
+            onClick={(e) => onBuildClick(e.shiftKey)}
+            onAnimationEnd={() => buildBtn.current?.classList.remove("shake")}
+          >
+            {t("crowdingPanel.buildAll")}
+            {builtCost > 1e-9 && <small class="cp-bulk-price">{money(builtCost * 1e6)}</small>}
+          </button>
+          <button
+            ref={removeBtn}
+            type="button"
+            class="btn text mini cp-bulk-btn"
+            disabled={!toRemove.length}
+            data-tip={removeTip}
+            onClick={(e) => onRemoveClick(e.shiftKey)}
+            onAnimationEnd={() => removeBtn.current?.classList.remove("shake")}
+          >
+            {t("crowdingPanel.removeAll")}
+          </button>
+        </div>
+      </div>
+      {shownCols.map((col, c) => {
+        const s = col.loopClose ? null : col.station;
+        const show = !!s && stateOf(s) !== "ineligible";
+        return (
+          <>
+            <div key={`upg-${u.bit}-${c}`} class="cp-upg-cell">
+              {show && s && <UpgradeButton s={s} u={u} price={priceOf(s)} housed={housedSet.has(s.id)} />}
+            </div>
+            {c < n - 1 && <div key={`upg-gap-${u.bit}-${c}`} class="cp-gap" />}
+          </>
+        );
+      })}
+    </>
+  );
+}
+
+/** Aligned upgrade matrix rows inside CrowdingPanel's `.cp-grid`. Renders nothing if no station on the line has any eligible upgrade. */
+export function CrowdingUpgrades({ w, columns }: { w: WorldView; columns: UpgradeColumn[] }) {
+  const shownCols: UpgradeColumn[] = columns.map((col) => ({
+    loopClose: col.loopClose,
+    station: col.station ? shownStation(col.station) : null,
+  }));
+  const uniqueStations = oneEach(
+    shownCols.filter((c) => !c.loopClose && c.station).map((c) => c.station!),
+  );
+  const allNums = uniqueStations.map((s) => s.num);
+  const numsKey = allNums.join(",");
+  const housedSet = housedStationIds();
+
+  // Base geometry eligibility (before passingBarred from sim price query) to skip unneeded queries on ferry/BRT/bus lines.
+  const geoById = new Map<string, { doubleTrack: boolean; oneTrack: boolean; housed: boolean }>();
+  for (const s of uniqueStations) {
+    geoById.set(stationNodes(s.id)[0], {
+      doubleTrack: hasDoubleTrack(s, w),
+      oneTrack: oneTrackAny(s, w),
+      housed: housedSet.has(s.id),
+    });
+  }
+  const geoOf = (s: StationInput) =>
+    geoById.get(stationNodes(s.id)[0]) ?? {
+      doubleTrack: hasDoubleTrack(s, w),
+      oneTrack: oneTrackAny(s, w),
+      housed: housedSet.has(s.id),
+    };
+
+  const mayNeed = (bit: number) =>
+    uniqueStations.some((s) => upgradeCellState(s, bit, { ...geoOf(s), passingBarred: false }) !== "ineligible");
+
+  const needTerm = allNums.length > 0 && mayNeed(UPGRADE.terminal);
+  const needPark = allNums.length > 0 && mayNeed(UPGRADE.parkRide);
+  const needWait = allNums.length > 0 && mayNeed(UPGRADE.waitingRoom);
+  const needPass = allNums.length > 0 && mayNeed(UPGRADE.passing);
+
+  const termCosts = useClockQuery(needTerm ? { what: "upgradeCosts", nodes: allNums, bit: UPGRADE.terminal } : null, [numsKey, w.version, needTerm], (d) => Array.from(d));
+  const parkCosts = useClockQuery(needPark ? { what: "upgradeCosts", nodes: allNums, bit: UPGRADE.parkRide } : null, [numsKey, w.version, needPark], (d) => Array.from(d));
+  const waitCosts = useClockQuery(needWait ? { what: "upgradeCosts", nodes: allNums, bit: UPGRADE.waitingRoom } : null, [numsKey, w.version, needWait], (d) => Array.from(d));
+  const passCosts = useClockQuery(needPass ? { what: "upgradeCosts", nodes: allNums, bit: UPGRADE.passing } : null, [numsKey, w.version, needPass], (d) => Array.from(d));
+
+  if (!uniqueStations.length) return null;
+
+  const keyToIdx = new Map<string, number>();
+  uniqueStations.forEach((s, idx) => keyToIdx.set(stationNodes(s.id)[0], idx));
+
+  const costsByBit: Record<number, number[] | null> = {
+    [UPGRADE.terminal]: termCosts,
+    [UPGRADE.parkRide]: parkCosts,
+    [UPGRADE.waitingRoom]: waitCosts,
+    [UPGRADE.passing]: passCosts,
+  };
+
+  const rawPrice = (bit: number, s: StationInput): number | undefined => {
+    const idx = keyToIdx.get(stationNodes(s.id)[0]);
+    return idx === undefined ? undefined : costsByBit[bit]?.[idx];
+  };
+  const priceOf = (bit: number, s: StationInput): number => {
+    const p = rawPrice(bit, s);
+    return p === undefined || Number.isNaN(p) ? 0 : p;
+  };
+  const stateOf = (s: StationInput, bit: number): UpgradeCellState =>
+    upgradeCellState(s, bit, {
+      ...geoOf(s),
+      passingBarred: bit === UPGRADE.passing && Number.isNaN(rawPrice(UPGRADE.passing, s)),
+    });
+
+  const visibleRows = UPGRADE_TEXT.filter((u) => uniqueStations.some((s) => stateOf(s, u.bit) !== "ineligible"));
+  if (!visibleRows.length) return null;
+
+  return (
+    <>
+      <div class="cp-sticky cp-upg-section">{t("crowdingPanel.upgradesHeading")}</div>
+      <div class="cp-upg-rule" style={{ gridColumn: "2 / -1" }} />
+      {visibleRows.map((u) => {
+        const toBuild = uniqueStations.filter((s) => stateOf(s, u.bit) === "available");
+        const toRemove = uniqueStations.filter((s) => stateOf(s, u.bit) === "on");
+        return (
+          <UpgradeMatrixRow
+            key={u.bit}
+            u={u}
+            shownCols={shownCols}
+            toBuild={toBuild}
+            toRemove={toRemove}
+            stateOf={(s) => stateOf(s, u.bit)}
+            priceOf={(s) => priceOf(u.bit, s)}
+            housedSet={housedSet}
+          />
+        );
+      })}
+    </>
+  );
+}

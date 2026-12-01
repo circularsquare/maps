@@ -16,7 +16,7 @@ import { stationNodes } from "../../game/links";
 import { lineReversed } from "../../game/northUp";
 import { crowdColour, inkOn } from "../../game/palette";
 import { hourSpan, periodAt, PERIODS } from "../../game/periods";
-import type { LineInput, LineStats, WorldView } from "../../game/types";
+import type { LineInput, LineStats, StationInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
 import { vehicleCars, vehicleOf } from "../../game/vehicle";
 import { linesByNum, namedBusStops, stationNames, stationsById, world } from "../../game/world";
@@ -28,6 +28,7 @@ import { useClockQuery } from "../useClockQuery";
 import { Chip, Icon, Segmented } from "../widgets";
 import { placeLines } from "./BusConnections";
 import { useEndNames } from "./BusInspector";
+import { CrowdingUpgrades } from "./CrowdingUpgrades";
 import { transferLines } from "./LineInspector";
 import { carsText } from "./schedule";
 import { scheduleShown } from "./SchedulePanel";
@@ -193,6 +194,8 @@ interface StopColumn {
   /** True for the closing stop of a loop (same station as stop 0). */
   loopClose: boolean;
   name: string;
+  /** Resolved station for rail/tram/port/BRT stops; null for plain bus stops. */
+  station: StationInput | null;
   /** Sim node numbers for live waiting lookup. */
   nodes: number[];
   /** Click action to select and pan to this station/stop. */
@@ -299,6 +302,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
             stopIndex: i,
             loopClose,
             name,
+            station: station ?? null,
             nodes: nodes.length ? nodes : [bs.station],
             onPick: () => {
               crowdingShown.value = null;
@@ -316,6 +320,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
           stopIndex: i,
           loopClose,
           name,
+          station: null,
           nodes: bs ? [bs.id] : [],
           onPick: () => {
             crowdingShown.value = null;
@@ -337,6 +342,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
         stopIndex: i,
         loopClose,
         name,
+        station: station ?? null,
         nodes,
         onPick: () => {
           crowdingShown.value = null;
@@ -521,7 +527,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   );
 
   const gridStyle = {
-    "--cols": sCount > 0 ? `172px repeat(${sCount}, 84px 72px) 84px` : "172px 84px",
+    "--cols": sCount > 0 ? `204px repeat(${sCount}, 84px 72px) 84px` : "204px 84px",
     "--c": l.colour,
   };
 
@@ -613,6 +619,8 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
               </>
             );
           })}
+          {/* Row E: Per-station eligible upgrades + left-end Build all / Remove all */}
+          <CrowdingUpgrades w={w} columns={columns} />
         </div>
       </div>
     </div>

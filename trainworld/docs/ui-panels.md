@@ -1635,6 +1635,37 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   longest line, the others at full strength in their colours where they share its track (T-2660's mapping); the
   other lines toggle adds lines outside the group on the longest line's rows, as the line chart does.
 
+## Line crowding and upgrades panel
+
+[T-3456, T-2198; `ui/inspector/CrowdingPanel.tsx`, `CrowdingUpgrades.tsx`, `game/upgradeEligibility.ts`, sim `TrackApi.line_crowding_detail`, `TrackApi.line_follow_segments`; notes/T-3456.md]
+
+- **Opening**: from the crowding icon beside the line panel's Schedule heading (rail, tram, bus, BRT, and ferry lines
+  with at least two stops and not broken), from the **Crowding** button in the schedule panel header (with a
+  **Schedule** button back), from any schedule row's crowding dot (pre-filtered to that row's day and period), or from
+  a crowding alert in the trouble list. A centred modal in the saved games panel's frame (up to 1320 px wide); Esc, the
+  close button, or an outside click closes it, and Ctrl+Z / Ctrl+Y undo inside it.
+- **Day and time**: Day (`Current`, `Weekday`, `Weekend`, `Worst`; default `Current` — today's local day kind) and Time
+  (`Current`, the 5 demand intervals, `Worst`; default `Current` — the line's current local hour). Choosing `Worst` day
+  switches `Current` time to `Worst`. The right side shows what `Current` resolves to and the vehicle rated/maximum
+  capacity.
+- **Horizontally scrollable schematic** (sticky left column for row labels and bulk buttons):
+  - **Segment crowding bars**: two stacked bars for two-way lines (`→` and `←`), one bar for one-way lines and one-way
+    loops, coloured by `crowdColour` with the load `%`. Hover shows direction, riders / rated capacity (`%`), peak hour
+    or day, maximum (crush) capacity, riders left behind, and (T-2198, rail/tram) time lost behind a slower line on that
+    segment (`line_follow_segments`, also marked with an amber bottom accent and pip).
+  - **Stations, waiting riders, and other lines**: clickable station/stop names (select and pan), live currently waiting
+    riders (`platformsAt`, refreshed each minute and second while running, red when riders are left behind), and other
+    lines stopping there (parallel lines underlined and listed first, up to 4 chips plus `+N`; clicking a chip switches
+    the panel to that line).
+  - **Per-station eligible upgrades and bulk actions**: one row per upgrade type (`Terminal`, `Parking lot`, `Waiting
+    room`, `Passing tracks`) with at least one eligible or existing station on the line, sharing `upgradeEligibility.ts`
+    with `StationUpgrades.tsx` (plain bus stops render no button and plain bus lines omit the section; ferry ports show
+    `Waiting room` only; BRT stations show built-in `Waiting room` and legacy removable `Parking lot` only; one-track,
+    non-double-track, and two-platforms-a-way passing restrictions match the station panel; loop closing stops are
+    blank and deduplicated). Each row's sticky left cell holds **Build all** (showing immediate total price when built
+    stations are included) and **Remove all** buttons; both confirm via `ask.value` by default (`Shift+click` skips
+    confirmation) and execute as one `stationUpgrade` edit (one payment or one blueprint undo step).
+
 ## Start menu
 
 [T-677; `ui/StartMenu.tsx`; the startup order in [architecture.md](architecture.md) "Loading and readiness"]

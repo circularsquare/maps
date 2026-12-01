@@ -324,6 +324,18 @@ svg .stroke2 { stroke-width: 2; }
 .cp-par-chip { display: inline-flex; position: relative; }
 .cp-par-chip::after { content: ""; position: absolute; left: 2px; right: 2px; bottom: -2px; height: 2px; border-radius: 1px; background: var(--muted); opacity: 0.6; pointer-events: none; }
 .cp-lines-more { font-size: 11px; font-weight: 700; padding: 0 3px; cursor: default; }
+.cp-upg-section { font-size: 12px; font-weight: 700; color: var(--text); border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 4px; }
+.cp-upg-rule { border-top: 1px solid var(--rule); margin-top: 4px; align-self: stretch; }
+.cp-upg-sticky { display: flex; flex-direction: column; gap: 3px; padding-top: 2px; padding-bottom: 2px; min-width: 0; }
+.cp-upg-head { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text); min-width: 0; }
+.cp-upg-icon { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; flex: none; color: var(--muted); }
+.cp-upg-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cp-upg-icon svg .solid { fill: currentColor; stroke: none; }
+.cp-upg-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-upg-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cp-bulk-btn { height: 22px; padding: 0 6px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+.cp-bulk-price { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cp-upg-cell { display: flex; align-items: center; justify-content: center; min-height: 30px; }
 .sp-body { display: flex; gap: 28px; align-items: flex-start; }
 .sp-left { flex: 0 0 330px; min-width: 0; }
 /* T-3742: a rail line's Offset column */
