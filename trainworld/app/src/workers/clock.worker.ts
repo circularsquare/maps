@@ -167,8 +167,13 @@ onmessage = (e: MessageEvent<ToClock>) => {
     if (msg.ctx?.on && (msg.settle || !before?.on || before.acct !== msg.ctx.acct)) void cloudKick();
     return;
   }
-  // T-2802: at once, not behind init's queue, which a save's summary can wait on
-  if (msg.kind === "outlines") return outlinesIn(msg.packed);
+  // T-2802, T-984: at once, not behind init's queue, which a save's summary can wait on; updated as new realms load
+  if (msg.kind === "outlines") {
+    latestOutlines = msg.packed;
+    outlinesIn(msg.packed);
+    if (outlinesInitialized) applyWorkerOutlines(msg.packed);
+    return;
+  }
   // T-3707: at once, so a game loading now is marked too; the queue below marks the game in hand
   if (msg.kind === "moneyFrozen") return putMoneyFrozen(true); // T-3851
   if (msg.kind === "modded") putPageModded([...new Set([...pageModded, ...msg.why.filter((x) => typeof x === "string")])].slice(0, 16));
@@ -186,6 +191,15 @@ onmessage = (e: MessageEvent<ToClock>) => {
 const msgLap = (m: ToClock) => m.kind === "query" ? "question " + m.q.what : m.kind === "edit" ? "edit " + m.op.op : m.kind;
 /** T-4281: when the message being processed began (wall ms) */
 let msgBegan = 0;
+let outlinesInitialized = false;
+let latestOutlines: Parameters<typeof readOutlinesForPlaces>[0] | null = null;
+function applyWorkerOutlines(p: Parameters<typeof readOutlinesForPlaces>[0] | null) {
+  if (p) readOutlinesForPlaces(p);
+  if (!api) return;
+  placeLineCountries();
+  pinFareRef();
+  if (syncHolidays()) sendTrips();
+}
 async function processMessage(msg: ToClock) {
   msgBegan = wallNow();
   if (msg.kind === "init") {
@@ -195,12 +209,9 @@ async function processMessage(msg: ToClock) {
     if (msg.bandMode !== undefined) setBandMode(msg.bandMode);
     putPackBase(msg.pack);
     putTerrainBase(msg.terrain);
-    putOutlinesRead(outlinesGot.then((p) => {
-      if (p) readOutlinesForPlaces(p);
-      if (!api) return;
-      placeLineCountries();
-      pinFareRef();
-      if (syncHolidays()) sendTrips();
+    putOutlinesRead(outlinesGot.then(() => {
+      outlinesInitialized = true;
+      applyWorkerOutlines(latestOutlines);
     }));
     // T-3722: a leave that comes before the pending game is read must not skip it (a picked file would be lost)
     putInitIncoming(!!msg.pending);

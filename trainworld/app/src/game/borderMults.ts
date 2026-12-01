@@ -11,7 +11,7 @@ import { borderLong, borderShare, borderX, countrySums, longerShare, namedAcross
 import { CITIES, CLOSED_BORDERS, REGISTRY, zoneCountry } from "./cities";
 import { PERIODS } from "./periods";
 import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY } from "./days";
-import { packedOutlines } from "../map/coarseOutlines";
+import { allPackedOutlines } from "../map/coarseOutlines";
 import { nearCountries, type NearAsk, type NearCountries } from "./countryNear";
 import { tNumber } from "../i18n";
 
@@ -94,7 +94,7 @@ const nearOf = new Map<string, Promise<NearCountries>>();
 export function countriesNear(cc: string): Promise<NearCountries> {
   let p = nearOf.get(cc);
   if (!p) {
-    nearOf.set(cc, (p = packedOutlines().then((packed) => (packed ? askNear({ packed, countries: packed.ids.map((id) => zoneCountry(id) ?? ""), cc }) : { touching: [], gaps: {} }))));
+    nearOf.set(cc, (p = allPackedOutlines().then((packed) => (packed ? askNear({ packed, countries: packed.ids.map((id) => zoneCountry(id) ?? ""), cc }) : { touching: [], gaps: {} }))));
     p.catch(() => nearOf.delete(cc));
   }
   return p;

@@ -14,7 +14,7 @@ import { mapBlank } from "../game/loading";
 import { outsidePaint, SHADES, shadeColours } from "../game/shades";
 import { mapShade } from "../game/ui";
 import { cityGeometry, footprintRings, OutlineEdges, outsideCity, outsideOutline, unionOutline } from "./boundaryGeometry";
-import { coarseOutlines, coarseWater, packedOutlines, type PackedOutlines } from "./coarseOutlines";
+import { coarseOutlinesNow, coarseWaterNow, onOutlinesUpdate, packedOutlinesNow, type Outlines, type PackedOutlines } from "./coarseOutlines";
 import { CoarseEdges, coarseTopology, type CoarseTopology } from "./coarseEdges";
 import { smallDevice } from "../workers/deviceMemory";
 import { firstSymbolId } from "./basemap";
@@ -95,9 +95,11 @@ export function startCityBoundaries(map: MlMap): () => void {
     r.outside = outsideOutline(r.city, outline);
     if (activeCity.peek() === id) (map.getSource(SHADE) as GeoJSONSource | undefined)?.setData(r.outside);
   };
+  const seaAsked = new Set<string>();
   const clearSea = (id: string, city: MultiPolygon) => {
     const s = sea.get(id);
-    if (!s) return;
+    if (!s || seaAsked.has(id)) return;
+    seaAsked.add(id);
     if (seaWorker === undefined) {
       try {
         seaWorker = new Worker(new URL("../workers/focusShade.worker.ts", import.meta.url), { type: "module" });
@@ -120,13 +122,12 @@ export function startCityBoundaries(map: MlMap): () => void {
     }
     return r;
   };
-  void coarseWater().then((w) => {
+  const syncSea = () => {
+    const w = coarseWaterNow();
     if (!alive || !w.size) return;
     sea = w;
-    ready.clear();
-    const id = activeCity.peek();
-    void geometries.get(id)?.then((city) => { if (alive && activeCity.peek() === id) show(id, city); }, () => {});
-  });
+    for (const [id, r] of ready) clearSea(id, r.city);
+  };
   const show = (id: string, city: MultiPolygon) => {
     const r = prepared(id, city);
     (map.getSource(SHADE) as GeoJSONSource | undefined)?.setData(r.outside);
@@ -203,7 +204,7 @@ export function startCityBoundaries(map: MlMap): () => void {
   // T-2794: a small device holds only the coarse outlines near the view, and none zoomed out past
   // OUTLINE_MIN_ZOOM: every zone's segment keys took 54 MB of a phone's page (notes/T-2794.md)
   const lean = smallDevice();
-  let coarseZones: Awaited<ReturnType<typeof coarseOutlines>> | null = null;
+  let coarseZones: Outlines | null = null;
   const fillAround = () => {
     if (!coarseZones) return false;
     let changed = false;
@@ -215,21 +216,30 @@ export function startCityBoundaries(map: MlMap): () => void {
     }
     return changed;
   };
-  void coarseOutlines().then(async (zones) => {
+  let topoGen = 0;
+  let lastPacked: PackedOutlines | null = null;
+  const syncOutlines = () => {
+    if (!alive) return;
+    syncSea();
     if (lean) {
-      coarseZones = zones;
-      if (alive) follow();
+      coarseZones = coarseOutlinesNow();
+      if (coarseZones.size && map.getSource(OUTLINES)) follow();
       return;
     }
-    const packed = await packedOutlines();
-    if (!packed || !alive) return;
-    const t = await topologyOf(packed);
-    if (!alive) return;
-    coarseEdges = new CoarseEdges(packed, t);
-    // the zones whose own outline came first
-    for (const id of asked) if (edges.has(id)) coarseEdges.set(id, false);
-    redraw();
-  });
+    const packed = packedOutlinesNow();
+    if (!packed || packed === lastPacked) return;
+    lastPacked = packed;
+    const myGen = ++topoGen;
+    void topologyOf(packed).then((t) => {
+      if (!alive || myGen !== topoGen) return;
+      coarseEdges = new CoarseEdges(packed, t);
+      // the zones whose own outline came first
+      for (const id of asked) if (edges.has(id)) coarseEdges.set(id, false);
+      redraw();
+    });
+  };
+  const stopOutlines = onOutlinesUpdate(syncOutlines);
+  syncOutlines();
   const near = () => {
     const b = map.getBounds();
     return zonesTouching(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()).map((c) => c.id).filter(zoneShown);
@@ -320,6 +330,7 @@ export function startCityBoundaries(map: MlMap): () => void {
     seaWorker?.terminate();
     window.clearTimeout(pending);
     window.clearTimeout(pushing);
+    stopOutlines();
     dispose();
     disposeRealms();
     disposeShade();

@@ -1180,12 +1180,13 @@ pointer.
 
 ## Zone outlines
 
-[T-131, T-139, T-310, T-800; `map/cityBoundaries.ts`, `map/boundaryGeometry.ts`,
+[T-131, T-139, T-310, T-800, T-984; `map/cityBoundaries.ts`, `map/boundaryGeometry.ts`,
 `map/coarseOutlines.ts`] Each registered pack's footprint (its dissolved county boundary) has a thin
 solid outline (0.7 px, 36% opacity) at regional zooms, fading between zoom 8.5 and 10.5. Every
-zone has one from the start: `packs/outlines.json` (pipeline/zone_outlines.py: all registered
-zones, simplified to 300 m, a coastal zone's with the sea off its coast, zones.md "Sea off the
-coast") is read at startup and drawn at once, and a zone's own
+shown zone has one from the start: `packs/outlines/<realm>.json` (pipeline/zone_outlines.py:
+registered zones split by realm, simplified to 300 m, a coastal zone's with the sea off its coast,
+zones.md "Sea off the coast"; `packs/outlines.json` kept as fallback and for world-map starts or
+Country View) is fetched per shown realm as realms open, and a zone's own
 boundary replaces its coarse outline when it loads for a view between zoom 5 and 10.5. A border two
 zones share is drawn once, as a line of the first zone loaded, so every edge has the same weight
 (`OutlineEdges`; the coarse file keeps shared runs identical in both zones). The focused zone keeps

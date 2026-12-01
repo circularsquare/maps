@@ -18,7 +18,7 @@ import type { Map as MlMap } from "maplibre-gl";
 import { CITIES } from "../game/cities";
 import { linking } from "../game/links";
 import { mapBlank } from "../game/loading";
-import { followStations, hiddenRealmAt, inactiveRealms, loadRealms, realmName, shownRealms, showRealm, zoneOutlines, zoneShown, type RealmSpot } from "../game/realms";
+import { followStations, hiddenRealmAt, inactiveRealms, loadRealms, outlinesVersion, realmName, shownRealms, showRealm, zoneOutlines, zoneShown, type RealmSpot } from "../game/realms";
 import { SHADES } from "../game/shadeTable";
 import { selection, mapShade, tool } from "../game/ui";
 import type { ShadeIn, ShadeOut } from "../workers/shade.worker";
@@ -149,12 +149,21 @@ ${t("realmOverlay.tip")}`,
   map.on("moveend", onRest);
 
   const cutter = shadeCutter((tri) => shadeLayer.setTriangles(tri));
+  let lastCutKey: string | null = null;
   const disposeCut = effect(() => {
     const shown = shownRealms.value, outlines = zoneOutlines.value;
+    void outlinesVersion.value;
     if (!shown || !outlines) {
+      lastCutKey = null;
       cutter.cancel();
       shadeLayer.setTriangles(new Float64Array(0));
-    } else cutter.cut(CITIES.filter((c) => outlines.has(c.id) && zoneShown(c.id)).map((c) => c.id), outlines);
+    } else {
+      const ids = CITIES.filter((c) => outlines.has(c.id) && zoneShown(c.id)).map((c) => c.id);
+      const key = ids.join(",");
+      if (key === lastCutKey) return;
+      lastCutKey = key;
+      cutter.cut(ids, outlines);
+    }
   });
   const disposeButtons = effect(() => {
     hidden = inactiveRealms.value;

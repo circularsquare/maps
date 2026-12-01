@@ -16,7 +16,8 @@ import { saveSlotsState } from "../workers/clockClient";
 import type { DiagramGraph } from "./graph";
 import type { DiagramNames, FromDiagram, ToDiagram, ZoneFrame, ZoneOutlines } from "../workers/diagram.worker";
 import type { MultiPolygon } from "geojson";
-import { coarseOutlines } from "../map/coarseOutlines";
+import { coarseOutlinesNow, ensureRealmOutlines, onOutlinesUpdate } from "../map/coarseOutlines";
+import { zoneRealm } from "../game/realms";
 import { zonesTouching } from "../game/cities";
 import { sheetZoneBox } from "./sheet";
 import { cameraOrder, KM_PER_DEG, mergeParts, placeParts, REGION_JOIN_KM, regionSig, type Part, type Placed } from "./regions";
@@ -769,25 +770,31 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     for (const p of parts.values()) if (p.seq === s) return p;
     return undefined;
   };
-  // T-2168: the zones' coarse outlines, each sent to the worker once, for the zones near the network
-  let outlineMap: ReadonlyMap<string, MultiPolygon> | null = null, lastBoxes: [number, number, number, number][] = [];
+  // T-2168, T-984: the zones' coarse outlines, each sent to the worker once, for the zones near the network
+  const outlineMap = coarseOutlinesNow();
+  let lastBoxes: [number, number, number, number][] = [];
   const zonesSent = new Set<string>();
   const newZones = (box: [number, number, number, number]): ZoneOutlines => {
     const out: ZoneOutlines = [];
-    if (!outlineMap) return out;
+    const missing = new Set<string>();
     for (const c of zonesTouching(...box)) {
+      if (zonesSent.has(c.id)) continue;
       const g = outlineMap.get(c.id);
-      if (!g || zonesSent.has(c.id)) continue;
+      if (!g) {
+        const r = zoneRealm(c.id);
+        if (r) missing.add(r);
+        continue;
+      }
       zonesSent.add(c.id);
       const shown = tPlace(c.id, c.name);
       // T-2438: its shown name, for the city names far out
       out.push({ id: c.id, rings: mercRings(g), label: { name: shown, width: widthOf(shown), trips: c.localTrips ?? 0, city: c.kind !== "zone" } });
     }
+    if (missing.size) void ensureRealmOutlines(missing);
     return out;
   };
-  void coarseOutlines().then((m) => {
-    if (!m.size) return;
-    outlineMap = m;
+  onOutlinesUpdate(() => {
+    if (!outlineMap.size) return;
     // outlines in after a layout: that layout's borders alone
     if (worker && lastBoxes.length) {
       const zones = lastBoxes.flatMap((b) => newZones(b));

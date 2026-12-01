@@ -66,7 +66,7 @@ def build_files(root):
     if (packs / "market-drives.bin").is_file():  # T-2054: optional, as the market takes the drive rule without it
         have.append("market-drives.bin")
     missing = [f for f in want if f not in have]
-    for sub, ok in (("real", lambda n: n.endswith(".save")), ("realgraph", lambda n: n.endswith(".rgr") or n == "index.json")):
+    for sub, ok in (("real", lambda n: n.endswith(".save")), ("realgraph", lambda n: n.endswith(".rgr") or n == "index.json"), ("outlines", lambda n: n.endswith(".json"))):
         if (packs / sub).is_dir():
             have += [f"{sub}/{n}" for n in sorted(os.listdir(packs / sub)) if ok(n)]
     index = packs / "place-index"  # T-4004: optional, as search then finds near towns only

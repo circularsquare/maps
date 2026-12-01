@@ -601,7 +601,8 @@ the game has built there. A game started on the map (no start zone) shows every 
 no station or track [T-1133], so the player sees where a game can start; its first station or track
 ends that, leaving the realms the rule above shows (that "all shown" is not the player showing them).
 What is not shown is one shade over the whole world, land and water
-alike, with the shown realms' zones cut out along their coarse outlines (`packs/outlines.json`, the
+alike, with the shown realms' zones cut out along their coarse outlines (`packs/outlines/<realm>.json`,
+fetched per shown realm [T-984], with `packs/outlines.json` as fallback or when many realms open at once; the
 sea off each coast included, "Sea off the coast" above; shared borders cancel and gaps the zones enclose stay in the cut), so its edge follows the zone
 outlines and two hidden realms meeting have no edge (`inactive` in `game/shadeTable.ts`: 11% of the
 outside shade's colour, 22.5% black in the dark theme, drawn over the outside shade: half way from
@@ -609,11 +610,12 @@ the outside shade alone to the double shade it was). The cut is made in a worker
 shown realms change, the circles and cities change at once and the shade keeps its old shape until
 the new one arrives, swapped in one frame. Each hidden
 realm has a circle at the centre of its zone nearest the mean of its zones' centres, and with the
-select tool its land has a hover naming it with "Click to load" [T-1151]. Its zones are
+select tool its land has a hover naming it with "Click to load" [T-1151] (checked against registry zone boxes
+when the hidden realm's outline has not been fetched yet). Its zones are
 dead space for the view: no bubbles, labels, outlines, loading greys or bars, no name in the top
 bar, and no pack, boundary or water mask fetched for viewing. Demand, the market and money never
 read it, so every figure is the same whatever is shown; a selection's far ends still draw over a
-dark realm. Before the first game's stations are read (from its save as it loads, T-1539), and when `outlines.json` is missing, every zone shows; a
+dark realm. Before the first game's stations are read (from its save as it loads, T-1539), and when outlines are missing, every zone shows; a
 zone with no realm always shows.
 
 **Track** [T-1047, `game/trackZones.ts`]: a zone is crossed by track when a point of the track's

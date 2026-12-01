@@ -9,8 +9,27 @@ const here = dirname(fileURLToPath(import.meta.url));
 // TW_PACKS: a frozen copy instead (pipeline/freeze.py build, T-928)
 const PACKS = process.env.TW_PACKS ? resolve(process.env.TW_PACKS) : resolve(here, "../data/packs");
 /** The packs the game opens: the registry's cities (T-125), and its regional market. Pipeline output, gitignored. */
-const REGISTRY = JSON.parse(readFileSync(resolve(here, "src/game/registry.json"), "utf8")) as { cities: { id: string }[]; market: { pack: string } };
+const REGISTRY = JSON.parse(readFileSync(resolve(here, "src/game/registry.json"), "utf8")) as { cities: { id: string; country?: string; realm?: string }[]; market: { pack: string } };
 const CITIES = REGISTRY.cities.map((c) => c.id);
+const REALMS_DEF = JSON.parse(readFileSync(resolve(here, "src/game/realms.json"), "utf8")) as { realms: { id: string; countries?: string[] }[] };
+const REALM_IDS = new Set(REALMS_DEF.realms.map((r) => r.id));
+const REALM_BY_COUNTRY = new Map(REALMS_DEF.realms.flatMap((r) => (r.countries ?? []).map((cc) => [cc, r.id] as const)));
+function splitOutlinesByRealm(src: string): Map<string, string> {
+  const doc = JSON.parse(readFileSync(src, "utf8")) as { tol: number; q: number; zones: Record<string, number[][]>; water?: Record<string, number[][]> };
+  const grouped = new Map<string, { tol: number; q: number; zones: Record<string, number[][]>; water: Record<string, number[][]> }>();
+  for (const c of REGISTRY.cities) {
+    const z = doc.zones[c.id], w = doc.water?.[c.id];
+    if (!z && !w) continue;
+    const rid = (c.realm && REALM_IDS.has(c.realm)) ? c.realm : (REALM_BY_COUNTRY.get(c.country ?? "") ?? "_other");
+    let bucket = grouped.get(rid);
+    if (!bucket) grouped.set(rid, (bucket = { tol: doc.tol, q: doc.q, zones: {}, water: {} }));
+    if (z) bucket.zones[c.id] = z;
+    if (w) bucket.water[c.id] = w;
+  }
+  const out = new Map<string, string>();
+  for (const [rid, rdoc] of grouped) out.set(`${rid}.json`, JSON.stringify(rdoc));
+  return out;
+}
 /** T-2901: the terrain classes of the world's land, one file per degree block (pipeline/world_terrain.py), at
  * `packs/terrain-world/`; TW_TERRAIN_WORLD: another copy. A build holds them as hard links (0.7 GB, 19k files), and
  * tools/deploy.py publishes them on their own, not with each release. */
@@ -82,6 +101,32 @@ function packs(): Plugin {
         res.setHeader("Content-Length", statSync(file).size);
         createReadStream(file).pipe(res);
       });
+      let outlinesCache: { mtime: number; files: Map<string, string> } | null = null;
+      server.middlewares.use("/packs/outlines", (req, res) => {
+        const name = (req.url ?? "").split("?")[0].replace(/^\/+/, "");
+        const dir = join(PACKS, "outlines");
+        const disk = join(dir, name);
+        if (name && disk.startsWith(dir) && existsSync(disk) && statSync(disk).isFile()) {
+          res.setHeader("Content-Type", "application/json");
+          res.setHeader("Content-Length", statSync(disk).size);
+          createReadStream(disk).pipe(res);
+          return;
+        }
+        const whole = join(PACKS, "outlines.json");
+        if (name && existsSync(whole)) {
+          const mtime = statSync(whole).mtimeMs;
+          if (!outlinesCache || outlinesCache.mtime !== mtime) outlinesCache = { mtime, files: splitOutlinesByRealm(whole) };
+          const body = outlinesCache.files.get(name);
+          if (body !== undefined) {
+            res.setHeader("Content-Type", "application/json");
+            res.setHeader("Content-Length", Buffer.byteLength(body));
+            res.end(body);
+            return;
+          }
+        }
+        res.statusCode = 404;
+        res.end();
+      });
       server.middlewares.use("/packs", (req, res, next) => {
         const file = join(PACKS, (req.url ?? "").split("?")[0].replace(/^\/+/, ""));
         if (!file.startsWith(PACKS) || !existsSync(file)) return next();
@@ -136,10 +181,22 @@ function packs(): Plugin {
       else this.warn("world water mask missing: run pipeline/world_water.py build");
       if (existsSync(MARKET_DRIVES)) put(MARKET_DRIVES, join(out, "market-drives.bin"));
       else this.warn("market drives missing: run pipeline/market_drives.py build");
-      // T-800: every zone's coarse outline (pipeline/zone_outlines.py); without it every zone shows (T-1006)
+      // T-800, T-984: coarse zone outlines, whole (fallback / release tools) and per-realm (packs/outlines/<realm>.json)
       const outlines = join(PACKS, "outlines.json");
       if (existsSync(outlines)) put(outlines, join(out, "outlines.json"));
       else this.warn("coarse zone outlines missing: run pipeline/zone_outlines.py");
+      const outlinesDir = join(PACKS, "outlines");
+      const outRealms = join(out, "outlines");
+      if (existsSync(outlinesDir)) {
+        const files = readdirSync(outlinesDir).filter((f) => f.endsWith(".json"));
+        if (files.length) {
+          mkdirSync(outRealms, { recursive: true });
+          for (const f of files) put(join(outlinesDir, f), join(outRealms, f));
+        }
+      } else if (existsSync(outlines)) {
+        mkdirSync(outRealms, { recursive: true });
+        for (const [name, body] of splitOutlinesByRealm(outlines)) writeFileSync(join(outRealms, name), body);
+      }
       // T-731: the real networks a sandbox can start from (pipeline/realnet.py ship)
       const real = join(PACKS, "real");
       if (existsSync(real)) {

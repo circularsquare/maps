@@ -42,7 +42,7 @@ import type { GuideSave, PendingLoad } from "./saveFile";
 import type { CloudContext } from "./cloud";
 import type { FrameSpec } from "../game/frame";
 import { dataUrl, TERRAIN_BASE } from "../game/dataBase";
-import { packedOutlines } from "../map/coarseOutlines";
+import { onOutlinesUpdate, outlinesUnavailable, packedOutlinesNow, type PackedOutlines } from "../map/coarseOutlines";
 import { heapStep } from "./deviceMemory";
 import { askBeforeLeaving, keepStorage } from "../game/saveSafety";
 import { afterPaint, BUSY_MS, expectedMs, hideBusy, learnBusy, showBusy } from "../game/busy";
@@ -410,8 +410,19 @@ export class ClockClient {
     this.patchMode = q.get("patch") ?? "1";
     // (first, before any message posted ahead of the start)
     this.waiting.unshift([{ kind: "init", pack: dataUrl(this.cityId), terrain: TERRAIN_BASE, fresh, testPage: this.testPage, slot, newSlot: choice.newSlot, backupMs, game: choice.game, pending: choice.pending, patch: this.patchMode, guide: !guideFinished.peek(), bandMode: bandTry(), readFails, maskWaitMs, loadPanic, saveRoom, heapStep: heapStep() } satisfies ToClock, choice.game?.real ? [choice.game.real] : []]);
-    // T-2802: the page's parse of the outlines, copied, in place of the worker's own fetch and parse
-    void packedOutlines().then((packed) => this.post({ kind: "outlines", packed }));
+    // T-2802, T-984: send loaded realm outlines to the clock worker as they arrive (and null if unavailable)
+    let sentOutlines: PackedOutlines | null | undefined;
+    const sendOutlines = () => {
+      const packed = packedOutlinesNow();
+      if (packed) {
+        if (packed !== sentOutlines) { sentOutlines = packed; this.post({ kind: "outlines", packed }); }
+      } else if (outlinesUnavailable() && sentOutlines === undefined) {
+        sentOutlines = null;
+        this.post({ kind: "outlines", packed: null });
+      }
+    };
+    onOutlinesUpdate(sendOutlines);
+    sendOutlines();
   }
 
   /** T-2710: the worker's script loaded (its `booted`): until then every message waits here, its

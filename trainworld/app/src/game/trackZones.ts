@@ -10,7 +10,8 @@ import type { MultiPolygon } from "geojson";
 import type { WorldView } from "./types";
 import { cityById, zonesTouching, zoneBox, type CityId } from "./cities";
 import { addOpened } from "./openedZones";
-import { coarseOutlines, inOutline, inOutlineBox } from "../map/coarseOutlines";
+import { zoneRealm } from "./realms";
+import { coarseOutlinesNow, ensureRealmOutlines, inOutline, inOutlineBox, onOutlinesUpdate } from "../map/coarseOutlines";
 import { anchor, toLngLat } from "../map/geo";
 import type { NetworkBuffers } from "../map/network";
 
@@ -27,7 +28,9 @@ export interface TrackZones {
 export const trackZones = signal<TrackZones>({ built: new Set(), planned: new Set() });
 
 let outlines: ReadonlyMap<string, MultiPolygon> | null = null;
-let waiting: { net: NetworkBuffers; w: WorldView } | null = null;
+let lastInput: { net: NetworkBuffers; w: WorldView } | null = null;
+let subscribed = false;
+const missingRealms = new Set<string>();
 /** per edge id: the shape its zones were worked out for (points, length, which counts the same to
  * 0.1 m, end positions), and the zones */
 type EdgeZones = { n: number; lengthM: number; alng: number; alat: number; blng: number; blat: number; zones: CityId[] };
@@ -38,11 +41,18 @@ const NONE: CityId[] = [];
  * past the paint: the zones it opens feed demand's rounds (T-1357). */
 export function followTrack(net: NetworkBuffers | null, w: WorldView | null) {
   if (!net || !w) return;
-  if (!outlines) {
-    if (!waiting) void coarseOutlines().then((m) => { outlines = m; const q = waiting; waiting = null; if (q) followTrack(q.net, q.w); });
-    waiting = { net, w };
-    return;
+  lastInput = { net, w };
+  if (!subscribed) {
+    subscribed = true;
+    onOutlinesUpdate(() => {
+      byEdge.clear();
+      rivalsOf.clear();
+      hint = null;
+      if (lastInput) followTrack(lastInput.net, lastInput.w);
+    });
   }
+  outlines = coarseOutlinesNow();
+  missingRealms.clear();
   const a = net.anchor ?? anchor();
   const next = new Map<number, EdgeZones>(), kept: EdgeZones[] = [], keptBuilt: boolean[] = [], todo: Float32Array[] = [], todoAt: number[] = [];
   for (let i = 0, edges = w.edges; i < edges.length; i++) {
@@ -63,6 +73,7 @@ export function followTrack(net: NetworkBuffers | null, w: WorldView | null) {
   }
   // T-1358: the edges worked out together, so that one pass takes a first network's 100,000 points
   const found = zonesOfLines(todo, a);
+  if (missingRealms.size) void ensureRealmOutlines(missingRealms);
   for (let i = 0; i < todo.length; i++) kept[todoAt[i]].zones = found[i];
   byEdge = next;
   const built = new Set<CityId>(), planned = new Set<CityId>();
@@ -226,7 +237,12 @@ function firstHolding(lon: number, lat: number): CityId | null {
   }
   for (const c of zonesTouching(lon, lat, lon, lat)) {
     const g = outlines!.get(c.id);
-    if (g && inOutline(c.id, g, lon, lat)) return (hint = c.id);
+    if (!g) {
+      const r = zoneRealm(c.id);
+      if (r) missingRealms.add(r);
+      continue;
+    }
+    if (inOutline(c.id, g, lon, lat)) return (hint = c.id);
   }
   return null;
 }

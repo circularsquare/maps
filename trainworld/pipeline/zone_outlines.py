@@ -39,7 +39,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = ROOT / "data/packs"
 REG = ROOT / "app/src/game/registry.json"
+REALMS = ROOT / "app/src/game/realms.json"
 OUT = PACKS / "outlines.json"
+OUT_DIR = PACKS / "outlines"
 CACHE = ROOT / "data/work/zone_outlines_cache"
 TOL_M = 300
 Q = 10000  # the file's grid, 1/Q degree (about 11 m)
@@ -285,15 +287,55 @@ def build(tol=TOL_M, out=OUT, root=None, water=True, within=None, jobs=1, cache=
     wpts = sum(len(e) // 2 for z in doc["water"].values() for e in z)
     print(f"{out.name}: {len(doc['zones'])} of {len(ids)} zones, {pts:,} points, {len(doc['water'])} with sea "
           f"({wpts:,} points), {len(text) / 1e6:.2f} MB, {time.time() - t0:.0f} s", flush=True)
+    if within is None and Path(out).resolve() == OUT.resolve():
+        write_realms(doc, cities)
     return doc
+
+
+def write_realms(doc, cities, out_dir=OUT_DIR):
+    """T-984: split `outlines.json` into one file per realm under `data/packs/outlines/<realm>.json`."""
+    realms = json.loads(REALMS.read_text(encoding="utf-8"))["realms"]
+    realm_ids = {r["id"] for r in realms}
+    by_country = {cc: r["id"] for r in realms for cc in r.get("countries", ())}
+    grouped = {}
+    for c in cities:
+        cid = c["id"]
+        if cid not in doc["zones"] and cid not in doc.get("water", {}):
+            continue
+        r = c.get("realm")
+        rid = r if r in realm_ids else by_country.get(c.get("country") or "", "_other")
+        bucket = grouped.setdefault(rid, {"tol": doc["tol"], "q": doc["q"], "zones": {}, "water": {}})
+        if cid in doc["zones"]:
+            bucket["zones"][cid] = doc["zones"][cid]
+        if cid in doc.get("water", {}):
+            bucket["water"][cid] = doc["water"][cid]
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    total = 0
+    for rid, rdoc in grouped.items():
+        text = json.dumps(rdoc, separators=(",", ":"))
+        total += len(text)
+        dst = out_dir / f"{rid}.json"
+        tmp = Path(str(dst) + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, dst)
+    keep = {f"{rid}.json" for rid in grouped}
+    for old in out_dir.glob("*.json"):
+        if old.name not in keep:
+            old.unlink()
+    print(f"{out_dir.name}/: {len(grouped)} realms, {total / 1e6:.2f} MB", flush=True)
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     a = sys.argv[1:]
-    tol = float(a[a.index("--tol") + 1]) if "--tol" in a else TOL_M
     out = Path(a[a.index("--out") + 1]) if "--out" in a else OUT
-    within = [float(v) for v in a[a.index("--box") + 1].split(",")] if "--box" in a else None
-    jobs = int(a[a.index("--jobs") + 1]) if "--jobs" in a else 1
-    cache = None if "--no-cache" in a else Path(a[a.index("--cache") + 1]) if "--cache" in a else CACHE
-    build(tol, out, water="--no-water" not in a, within=within, jobs=jobs, cache=cache)
+    if "--split" in a:
+        reg = json.loads(REG.read_text(encoding="utf-8"))
+        write_realms(json.loads(out.read_text(encoding="utf-8")), reg["cities"])
+    else:
+        tol = float(a[a.index("--tol") + 1]) if "--tol" in a else TOL_M
+        within = [float(v) for v in a[a.index("--box") + 1].split(",")] if "--box" in a else None
+        jobs = int(a[a.index("--jobs") + 1]) if "--jobs" in a else 1
+        cache = None if "--no-cache" in a else Path(a[a.index("--cache") + 1]) if "--cache" in a else CACHE
+        build(tol, out, water="--no-water" not in a, within=within, jobs=jobs, cache=cache)

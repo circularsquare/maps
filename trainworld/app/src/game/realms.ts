@@ -15,7 +15,7 @@ import realmsJson from "./realms.json";
 import { CITIES, cityById, cityNear, cityWithin, outlinesIn, zoneBox, zonesTouching, type CityId } from "./cities";
 import { busStopsById, world } from "./world";
 import { trackZones } from "./trackZones";
-import { coarseOutlines, inOutline } from "../map/coarseOutlines";
+import { coarseOutlinesNow, ensureRealmOutlines, inOutline, loadAllOutlines, onOutlinesUpdate, outlinesUnavailable } from "../map/coarseOutlines";
 import { makeFrame, type FrameSpec } from "./frame";
 import { countryName } from "../i18n/intl";
 
@@ -86,18 +86,41 @@ export const REALM_SPOTS: ReadonlyMap<string, RealmSpot> = (() => {
   return out;
 })();
 
-/** Every zone's coarse outline (`packs/outlines.json`), the shade's edges; null while it loads. */
+/** Loaded zones' coarse outlines (`packs/outlines/<realm>.json`, T-984), the shade's edges; null before any load. */
 export const zoneOutlines = signal<ReadonlyMap<string, MultiPolygon> | null>(null);
+/** Bumped whenever more realms' coarse outlines arrive, so effects watching `zoneOutlines` re-run. */
+export const outlinesVersion = signal(0);
 /** No outlines to cut the shade from, or the checks' every-zone pages: every zone is shown. */
 export const realmsOff = signal(false);
 
-export async function loadRealms() {
+let realmsStarted = false;
+export function loadRealms() {
+  if (realmsStarted) return;
+  realmsStarted = true;
   // the checks' pages (`opened=all`: city-browser, every-pack-opens) visit zones in every realm,
   // including new rows the join has not given a realm yet
-  if (new URLSearchParams(location.search).get("opened") === "all" || !REALM_SPOTS.size) { realmsOff.value = true; return; }
-  const zones = await coarseOutlines();
-  if (zones.size) zoneOutlines.value = zones;
-  else realmsOff.value = true;
+  if (new URLSearchParams(location.search).get("opened") === "all" || !REALM_SPOTS.size) {
+    realmsOff.value = true;
+    void loadAllOutlines();
+    return;
+  }
+  const sync = () => {
+    if (outlinesUnavailable()) {
+      realmsOff.value = true;
+      return;
+    }
+    const zones = coarseOutlinesNow();
+    if (zones.size) {
+      zoneOutlines.value = zones;
+      outlinesVersion.value++;
+    }
+  };
+  onOutlinesUpdate(sync);
+  sync();
+  effect(() => {
+    const shown = shownRealms.value;
+    if (shown && shown.size) void ensureRealmOutlines(shown);
+  });
 }
 
 /** The realm a station at (lon, lat) builds in: its zone's (`cityWithin`, by the coarse outlines once
@@ -116,16 +139,34 @@ export function zoneHolding(lon: number, lat: number): CityId | null {
   return null;
 }
 
-/** The realm not shown whose zone outline holds (lon, lat), for a click on its shade (T-1049); null
- * elsewhere, in dead space and the sea too. */
+/** The realm not shown whose zone holds (lon, lat), for a click on its shade (T-1049); null
+ * elsewhere, in dead space and the sea too. Uses exact coarse outlines when loaded and falls back to
+ * registry zone boxes for hidden realms whose outlines have not been fetched yet (T-984). */
 export function hiddenRealmAt(lon: number, lat: number): string | null {
-  const outlines = zoneOutlines.peek(), shown = shownRealms.peek();
-  if (!outlines || !shown) return null;
-  for (const c of zonesTouching(lon, lat, lon, lat)) {
-    const r = zoneRealm(c.id), g = outlines.get(c.id);
-    if (r && !shown.has(r) && g && inOutline(c.id, g, lon, lat)) return r;
+  const shown = shownRealms.peek();
+  if (!shown) return null;
+  const outlines = zoneOutlines.peek();
+  const near = zonesTouching(lon, lat, lon, lat);
+  if (outlines) {
+    for (const c of near) {
+      const r = zoneRealm(c.id), g = outlines.get(c.id);
+      if ((!r || shown.has(r)) && g && inOutline(c.id, g, lon, lat)) return null;
+    }
   }
-  return null;
+  let fallback: string | null = null, bd = Infinity;
+  const k = Math.cos((lat * Math.PI) / 180);
+  for (const c of near) {
+    const r = zoneRealm(c.id);
+    if (!r || shown.has(r)) continue;
+    const g = outlines?.get(c.id);
+    if (g) {
+      if (inOutline(c.id, g, lon, lat)) return r;
+    } else {
+      const d = ((c.center[0] - lon) * k) ** 2 + (c.center[1] - lat) ** 2;
+      if (d < bd) { bd = d; fallback = r; }
+    }
+  }
+  return fallback;
 }
 
 // ---------------------------------------------------------------- which realms are shown
@@ -220,18 +261,34 @@ export function followStations(): () => void {
       outlinesSeen = outlines;
       at.clear();
     }
-    const next = new Set<string>();
+    const next = new Set<string>(), missing = new Set<string>();
+    const note = (lng: number, lat: number) => {
+      if (zoneHolding(lng, lat)) return;
+      const loaded = zoneOutlines.peek();
+      for (const c of zonesTouching(lng, lat, lng, lat)) {
+        if (loaded?.has(c.id)) continue;
+        const r = zoneRealm(c.id);
+        if (r) missing.add(r);
+      }
+    };
     for (const s of w?.save.stations ?? []) {
       let e = at.get(s.id);
-      if (!e || e.lng !== s.lng || e.lat !== s.lat) at.set(s.id, (e = { lng: s.lng, lat: s.lat, realm: realmOfPlace(s.lng, s.lat) }));
+      if (!e || e.lng !== s.lng || e.lat !== s.lat) {
+        at.set(s.id, (e = { lng: s.lng, lat: s.lat, realm: realmOfPlace(s.lng, s.lat) }));
+        note(s.lng, s.lat);
+      }
       if (e.realm) next.add(e.realm);
     }
     for (const s of w ? busStopsById(w).values() : []) {
       if (!s.built) continue;
       let e = at.get(s.id);
-      if (!e || e.lng !== s.lng || e.lat !== s.lat) at.set(s.id, (e = { lng: s.lng, lat: s.lat, realm: realmOfPlace(s.lng, s.lat) }));
+      if (!e || e.lng !== s.lng || e.lat !== s.lat) {
+        at.set(s.id, (e = { lng: s.lng, lat: s.lat, realm: realmOfPlace(s.lng, s.lat) }));
+        note(s.lng, s.lat);
+      }
       if (e.realm) next.add(e.realm);
     }
+    if (missing.size) void ensureRealmOutlines(missing);
     const prev = built.peek();
     if (next.size !== prev.size || [...next].some((r) => !prev.has(r))) built.value = next;
   });

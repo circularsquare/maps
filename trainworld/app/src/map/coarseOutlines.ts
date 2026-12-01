@@ -1,7 +1,8 @@
-// T-800: every registered zone's coarse outline, `packs/outlines.json` (pipeline/zone_outlines.py),
-// so the map has an outline everywhere before any zone's own boundary has been fetched. Read once, by the
-// page: the outlines, the realms' shade (T-1006) and the clock worker's place names (T-1265) share it,
-// the workers as `PackedOutlines` (T-2802).
+// T-800, T-984: each registered zone's coarse outline, split by realm in `packs/outlines/<realm>.json`
+// (pipeline/zone_outlines.py, with `packs/outlines.json` as fallback or when every realm is wanted),
+// so the map fetches only the shown realms' outlines on startup and adds more as realms open. The
+// outlines, the realms' shade (T-1006) and the clock worker's place names (T-1265) share the loaded
+// set, the workers as `PackedOutlines` (T-2802).
 import type { MultiPolygon } from "geojson";
 import { dataUrl } from "../game/dataBase";
 import { setOutlineLookup, zonesTouching, ZONE_REACH_M, type CityId } from "../game/cities";
@@ -12,8 +13,7 @@ import { patientFetch } from "../workers/patientFetch";
 /** `water` (T-1145): each coastal zone's sea, a little into its own land, for the focused zone's shade */
 export type OutlineFile = { q: number; zones: Record<string, number[][]>; water?: Record<string, number[][]> };
 
-type Outlines = ReadonlyMap<string, MultiPolygon>;
-let read: Promise<{ zones: Outlines; water: Outlines; packed: PackedOutlines | null }> | null = null;
+export type Outlines = ReadonlyMap<string, MultiPolygon>;
 
 /** T-2802, T-4184, T-3160: the file's zones as zigzag varints (one byte for a third of the deltas, two for nearly all
  * the rest: about 4.7 MB where Int32 took 11.8 MB), shared with the workers as a copy: zone `k` (`ids[k]`) has rings
@@ -56,24 +56,49 @@ function pack(from: Record<string, number[][]> | undefined, q: number): PackedOu
   return { q, ids, zoneRing, ringAt, byteAt, bytes };
 }
 
-/** T-2802: the zones' outlines for a worker (the clock's place names, the realm shade); null when the file is
- * unavailable. Posting it copies its arrays, about 4.8 MB. */
-export function packedOutlines(): Promise<PackedOutlines | null> {
-  return (read ??= load()).then((r) => r.packed);
-}
-
-let packedIn: PackedOutlines | null = null;
-/** `packedOutlines` once the file is in, else null */
-export const packedOutlinesNow = () => packedIn;
-
-/** The coarse footprint of each zone in the file, by zone id; empty when the file is unavailable. */
-export function coarseOutlines(): Promise<Outlines> {
-  return (read ??= load()).then((r) => r.zones);
-}
-
-/** The sea each coastal zone's coarse outline takes (T-1145), by zone id. */
-export function coarseWater(): Promise<Outlines> {
-  return (read ??= load()).then((r) => r.water);
+/** Merge newly fetched realm outlines into the loaded `PackedOutlines`, skipping any zone already present. */
+function mergePacked(base: PackedOutlines | null, add: PackedOutlines): PackedOutlines {
+  if (!base || !base.ids.length) return add;
+  if (!add.ids.length) return base;
+  const have = new Set(base.ids);
+  const keep: number[] = [];
+  let addRings = 0, addBytes = 0;
+  for (let k = 0; k < add.ids.length; k++) {
+    if (have.has(add.ids[k])) continue;
+    keep.push(k);
+    const r0 = add.zoneRing[k], r1 = add.zoneRing[k + 1];
+    addRings += r1 - r0;
+    addBytes += add.byteAt[r1] - add.byteAt[r0];
+  }
+  if (!keep.length) return base;
+  const baseZones = base.ids.length, baseRings = base.zoneRing[baseZones];
+  const ids = [...base.ids, ...keep.map((k) => add.ids[k])];
+  const zoneRing = new Uint32Array(ids.length + 1);
+  zoneRing.set(base.zoneRing);
+  const ringAt = new Uint32Array(baseRings + addRings + 1);
+  ringAt.set(base.ringAt);
+  const byteAt = new Uint32Array(baseRings + addRings + 1);
+  byteAt.set(base.byteAt);
+  const bytes = new Uint8Array(base.bytes.length + addBytes);
+  bytes.set(base.bytes);
+  let ri = baseRings, at = base.ringAt[baseRings], o = base.byteAt[baseRings];
+  for (let i = 0; i < keep.length; i++) {
+    const k = keep[i];
+    zoneRing[baseZones + i] = ri;
+    for (let r = add.zoneRing[k]; r < add.zoneRing[k + 1]; r++) {
+      ringAt[ri] = at;
+      byteAt[ri] = o;
+      const b0 = add.byteAt[r], b1 = add.byteAt[r + 1];
+      bytes.set(add.bytes.subarray(b0, b1), o);
+      at += add.ringAt[r + 1] - add.ringAt[r];
+      o += b1 - b0;
+      ri++;
+    }
+  }
+  zoneRing[ids.length] = ri;
+  ringAt[ri] = at;
+  byteAt[ri] = o;
+  return { q: base.q, ids, zoneRing, ringAt, byteAt, bytes };
 }
 
 /** One zone's rings of `p` as a MultiPolygon, each ring closed. */
@@ -88,13 +113,18 @@ function polygons(p: PackedOutlines, k: number): MultiPolygon {
   return { type: "MultiPolygon", coordinates };
 }
 
-/** T-2794, T-3491, T-3160: the outlines. Every zone's rings stay as zigzag varints (about 4.8 MB in all)
- * and become a MultiPolygon when asked for, the last few kept, where the decoded polygons of the whole world take
- * over 50 MB of a page. */
+/** T-2794, T-3491, T-3160: the outlines. Every zone's rings stay as zigzag varints (about 4.8 MB for the whole world,
+ * much less with per-realm loading) and become a MultiPolygon when asked for, the last few kept. */
 class CompactOutlines implements Outlines {
   private index = new Map<string, number>();
   private recent = new Map<string, MultiPolygon>();
-  constructor(private p: PackedOutlines) { p.ids.forEach((id, k) => this.index.set(id, k)); }
+  constructor(private p: PackedOutlines | null) { this.update(p); }
+  update(p: PackedOutlines | null) {
+    this.p = p;
+    this.index.clear();
+    this.recent.clear();
+    if (p) p.ids.forEach((id, k) => this.index.set(id, k));
+  }
   get size() { return this.index.size; }
   has(id: string) { return this.index.has(id); }
   get(id: string) {
@@ -104,6 +134,7 @@ class CompactOutlines implements Outlines {
       this.recent.set(id, g);
       return g;
     }
+    if (!this.p) return undefined;
     const k = this.index.get(id);
     if (k === undefined) return undefined;
     g = polygons(this.p, k);
@@ -112,13 +143,129 @@ class CompactOutlines implements Outlines {
     return g;
   }
   keys() { return this.index.keys(); }
-  *values(): MapIterator<MultiPolygon> { for (let k = 0; k < this.p.ids.length; k++) yield polygons(this.p, k); }
-  *entries(): MapIterator<[string, MultiPolygon]> { for (let k = 0; k < this.p.ids.length; k++) yield [this.p.ids[k], polygons(this.p, k)]; }
+  *values(): MapIterator<MultiPolygon> { if (this.p) for (let k = 0; k < this.p.ids.length; k++) yield polygons(this.p, k); }
+  *entries(): MapIterator<[string, MultiPolygon]> { if (this.p) for (let k = 0; k < this.p.ids.length; k++) yield [this.p.ids[k], polygons(this.p, k)]; }
   [Symbol.iterator]() { return this.entries(); }
   forEach(f: (g: MultiPolygon, id: string, m: Outlines) => void) { for (const [id, g] of this.entries()) f(g, id, this); }
 }
 
-const compact = (p: PackedOutlines) => new CompactOutlines(p);
+let packedZones: PackedOutlines | null = null;
+let packedWater: PackedOutlines | null = null;
+const zonesView = new CompactOutlines(null);
+const waterView = new CompactOutlines(null);
+const loadedRealms = new Set<string>();
+const inflight = new Map<string, Promise<void>>();
+let allLoaded = false;
+let wholeRead: Promise<void> | null = null;
+let perRealmFailed = false;
+let unavailable = false;
+const listeners = new Set<() => void>();
+
+/** Above this many unloaded realms asked for at once (e.g. a world-map start), fetch `outlines.json` in one request. */
+const WHOLE_FILE_THRESHOLD = 16;
+
+function notify() {
+  for (const fn of [...listeners]) fn();
+}
+
+function applyData(doc: OutlineFile, replace: boolean) {
+  const z = pack(doc.zones, doc.q);
+  const w = pack(doc.water, doc.q);
+  packedZones = replace ? z : mergePacked(packedZones, z);
+  packedWater = replace ? w : mergePacked(packedWater, w);
+  zonesView.update(packedZones);
+  waterView.update(packedWater);
+  placeBy((id) => zonesView.get(id)?.coordinates.flatMap((p) => p.map((r) => Float64Array.from(r.flat()))));
+  notify();
+}
+
+/** Subscribe to outline updates (each realm that arrives, the whole file, or unavailability). */
+export function onOutlinesUpdate(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+/** The zones' outlines loaded so far, or null before any have arrived. */
+export const packedOutlinesNow = (): PackedOutlines | null => packedZones;
+/** Live map of loaded zones' coarse footprints. */
+export const coarseOutlinesNow = (): Outlines => zonesView;
+/** Live map of loaded coastal zones' sea outlines (T-1145). */
+export const coarseWaterNow = (): Outlines => waterView;
+/** True when neither per-realm outlines nor `outlines.json` could be loaded. */
+export const outlinesUnavailable = (): boolean => unavailable;
+
+/** T-984: ensure the coarse outlines for `realms` are loaded, fetching `packs/outlines/<realm>.json` for any missing
+ * realm (or falling back to `packs/outlines.json` when many realms are wanted at once or split files are absent). */
+export function ensureRealmOutlines(realms: Iterable<string>): Promise<void> {
+  if (allLoaded || unavailable) return Promise.resolve();
+  const missing: string[] = [];
+  for (const r of realms) if (r && !loadedRealms.has(r) && !missing.includes(r)) missing.push(r);
+  if (!missing.length) return Promise.resolve();
+  if (perRealmFailed || missing.length > WHOLE_FILE_THRESHOLD) return loadAllOutlines();
+  return Promise.all(missing.map(fetchRealm)).then(() => {});
+}
+
+function fetchRealm(realm: string): Promise<void> {
+  if (allLoaded || unavailable || loadedRealms.has(realm)) return Promise.resolve();
+  let p = inflight.get(realm);
+  if (!p) {
+    p = (async () => {
+      try {
+        const doc = await fetchOutlineJson(dataUrl(`outlines/${realm}.json`), true);
+        if (doc === null) {
+          perRealmFailed = true;
+          await loadAllOutlines();
+          return;
+        }
+        loadedRealms.add(realm);
+        if (!allLoaded) applyData(doc, false);
+      } catch (error) {
+        console.warn(`Coarse outlines for realm ${realm} unavailable`, error);
+      } finally {
+        inflight.delete(realm);
+      }
+    })();
+    inflight.set(realm, p);
+  }
+  return p;
+}
+
+/** Load the whole `packs/outlines.json` (world-map start, Country View, `?opened=all`, or fallback when split files are
+ * missing). Safe to call repeatedly. */
+export function loadAllOutlines(): Promise<void> {
+  if (allLoaded || unavailable) return Promise.resolve();
+  if (!wholeRead) {
+    wholeRead = (async () => {
+      try {
+        const doc = await fetchOutlineJson(dataUrl("outlines.json"), false);
+        if (!doc) throw new Error("Coarse outlines missing");
+        allLoaded = true;
+        applyData(doc, true);
+      } catch (error) {
+        unavailable = true;
+        console.warn("Coarse zone outlines unavailable", error);
+        notify();
+      }
+    })();
+  }
+  return wholeRead;
+}
+
+/** T-2802, T-984: every zone's packed outlines (loads `packs/outlines.json` on demand when not all realms are in). */
+export function allPackedOutlines(): Promise<PackedOutlines | null> {
+  return loadAllOutlines().then(() => packedZones);
+}
+
+/** Backwards-compatible whole-file loaders (prefer `ensureRealmOutlines` + `onOutlinesUpdate` for incremental play). */
+export function packedOutlines(): Promise<PackedOutlines | null> {
+  return allPackedOutlines();
+}
+export function coarseOutlines(): Promise<Outlines> {
+  return loadAllOutlines().then(() => zonesView);
+}
+export function coarseWater(): Promise<Outlines> {
+  return loadAllOutlines().then(() => waterView);
+}
 
 /** Walk ring `r` of `p` as integer coordinates (x, y) before dividing by `p.q`, with each point's global index `pt`. */
 export function forEachRingXY(p: PackedOutlines, r: number, f: (pt: number, x: number, y: number) => void): void {
@@ -156,32 +303,34 @@ export function decodeRing(p: PackedOutlines, r: number): Float64Array {
  * two); after the last the page goes on without it */
 const RETRY_MS = [1_000, 4_000, 10_000, 30_000, 60_000];
 
-async function fetchText(url: string): Promise<string> {
+/** Fetch and parse an outline JSON file. When `allowMissing` is true (per-realm files), a 404 or non-JSON
+ * response (e.g. a dev server's SPA fallback) returns null at once so the caller can fall back to `outlines.json`. */
+async function fetchOutlineJson(url: string, allowMissing: boolean): Promise<OutlineFile | null> {
   for (let k = 0; ; k++) {
     try {
       const r = await patientFetch(url);
-      if (!r.ok) throw new Error(`${r.status} ${r.url}`);
-      return await r.text();
+      if (!r.ok) {
+        if (allowMissing && r.status === 404) return null;
+        throw new Error(`${r.status} ${r.url}`);
+      }
+      const text = await r.text();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch (e) {
+        if (allowMissing) return null;
+        throw e;
+      }
+      if (!parsed || typeof parsed !== "object" || !("zones" in parsed)) {
+        if (allowMissing) return null;
+        throw new Error(`Invalid outline file ${url}`);
+      }
+      return parsed as OutlineFile;
     } catch (error) {
       if (k >= RETRY_MS.length) throw error;
       await new Promise((r) => setTimeout(r, RETRY_MS[k]));
     }
   }
-}
-
-async function load(): Promise<{ zones: Outlines; water: Outlines; packed: PackedOutlines | null }> {
-  const out: { zones: Outlines; water: Outlines; packed: PackedOutlines | null } = { zones: new Map(), water: new Map(), packed: null };
-  try {
-    const { q, zones, water } = JSON.parse(await fetchText(dataUrl("outlines.json"))) as OutlineFile;
-    // T-3491: compact on every device; the decoded world took 61 MB of a desktop page
-    out.packed = packedIn = pack(zones, q);
-    out.zones = compact(out.packed);
-    out.water = compact(pack(water, q));
-    placeBy((id) => out.zones.get(id)?.coordinates.flatMap((p) => p.map((r) => Float64Array.from(r.flat()))));
-  } catch (error) {
-    console.warn("Coarse zone outlines unavailable", error);
-  }
-  return out;
 }
 
 /** T-1265: name places by the outlines (game/cities.ts `cityWithin`): the zone whose outline holds the
