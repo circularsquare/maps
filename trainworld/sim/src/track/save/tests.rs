@@ -1,0 +1,753 @@
+use super::super::bus::keep::{KeepLink, KeptStop};
+use super::super::frame::FrameKind;
+use super::super::geom::{Lv, Pi};
+use super::super::moves::{self, Move, MoveKind};
+use super::super::net::{path_edge, EdgeData, LineData, NodeData, StationData, ALIGHT_ONLY, BOARD_ONLY};
+use super::*;
+
+/// A small network with a station, an edge and a line, in the world frame.
+fn sample() -> Vec<u8> {
+    let mut net = Network::new_in(FrameKind::Merc, -73.985, 40.758, true);
+    for x in [0.0f64, 1000.0] {
+        let n = net.alloc_node();
+        net.set_node(n, Some(NodeData { x, y: 0.0, level: Lv::of(0), flying: false })).unwrap();
+        net.set_station(n, Some(StationData { platform: 2, name: format!("S{x}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None })).unwrap();
+    }
+    let e = net.alloc_edge();
+    net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
+    let l = net.alloc_line();
+    let path = vec![net.entry_for(e, 0)];
+    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] })).unwrap();
+    encode(&net)
+}
+
+/// T-2820: a line whose track was deleted with no way round keeps its path on the dead edge (a
+/// broken line). The save writes that edge as "none", which reads back as an id past the edges.
+#[test]
+fn a_broken_line_saves_and_loads_again_and_again() {
+    let mut net = decode(&sample()).unwrap();
+    net.set_edge(0, None).unwrap();
+    let first = encode(&net);
+    let w = crate::track::world::TrackWorld::new(decode(&first).unwrap());
+    assert!(w.net.line_ok(0), "the line is kept");
+    assert!(w.net.check_line(0).is_err(), "and is broken");
+    assert!(w.net.line_path(0).iter().all(|&p| (path_edge(p) as usize) < w.net.edge_count()), "its path stays in range");
+    let second = encode(&w.net);
+    let w2 = crate::track::world::TrackWorld::new(decode(&second).unwrap());
+    assert!(w2.net.line_ok(0) && w2.net.check_line(0).is_err(), "still there and still broken on the next load");
+    encode(&w2.net);
+}
+
+/// T-4520 (Gemini's branch review, 11-27): a broken line whose track its piece no longer has (a track deleted under
+/// it) saves as one on a deleted edge, and the save reads whole.
+#[test]
+fn a_line_on_a_track_its_piece_lost_saves_readably() {
+    let mut stale = 0;
+    for dir in 0..2 {
+        let mut net = decode(&sample()).unwrap();
+        let mut d = net.line_data(0).unwrap();
+        d.path = vec![net.entry_for(0, dir)];
+        net.set_line(0, Some(d)).unwrap();
+        let e = net.edge_data(0).unwrap();
+        net.set_edge(0, Some(EdgeData { tracks: Tracks::new(1), ..e })).unwrap();
+        if net.span_of(net.line_path(0)[0]).slot.is_some() {
+            continue;
+        }
+        stale += 1;
+        let (back, unread) = decode_read(&encode(&net)).unwrap();
+        assert_eq!(unread, 0, "read whole");
+        let w = crate::track::world::TrackWorld::new(back);
+        assert!(w.net.line_ok(0) && w.net.check_line(0).is_err(), "the line is kept, broken");
+    }
+    assert!(stale > 0, "one way's track went with the second track");
+}
+
+/// T-3109: a line saved in manual mode as a plain out-and-back loads as its open line.
+#[test]
+fn a_manual_out_and_back_folds_on_load() {
+    let mut net = decode(&sample()).unwrap();
+    let mut d = net.line_data(0).unwrap();
+    d.stops = vec![0, 1, 0];
+    d.path = vec![net.entry_for(0, 0), net.entry_for(0, 1)];
+    d.hand = true;
+    d.one_way = true;
+    net.set_line(0, Some(d)).unwrap();
+    fold_manual(&mut net, 0);
+    let d = net.line_data(0).unwrap();
+    assert_eq!((d.stops, d.path, d.hand, d.one_way), (vec![0, 1], vec![net.entry_for(0, 0)], false, false));
+}
+
+/// A network with every kind of piece and station field the bodies hold: double and single track of each way,
+/// joins, drawn-through points, quad's bundle, and stations constructed, switched off, named, with
+/// upgrades and a one-track way, in the frame `kind`.
+fn varied(kind: FrameKind, right_hand: bool) -> Network {
+    let mut net = Network::new_in(kind, 4.9, 52.37, right_hand);
+    for k in 0..8 {
+        let n = net.alloc_node();
+        net.set_node(n, Some(NodeData { x: k as f64 * 1000.0, y: (k % 3) as f64 * 7.0, level: Lv::of((k % 2) as i8), flying: k == 3 })).unwrap();
+    }
+    let st = |name: &str, built, off, named, upgrades, one| StationData { platform: 160, name: name.into(), named, built, off, upgrades, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
+    net.set_station(0, Some(st("A", true, false, true, super::super::upgrades::TERMINAL, 0))).unwrap();
+    net.set_station(2, Some(st("B", false, true, false, 0, 2))).unwrap();
+    net.set_station(7, Some(st("C", true, false, false, super::super::upgrades::ALL, 1))).unwrap();
+    let piece = |a: u32, b: u32, tracks: u8, oneway: u8, join: [u8; 2]| EdgeData { a, b, tracks: if tracks == 1 { Tracks::single(oneway, join.map(|c| Join::of_code(c).unwrap())) } else { Tracks::new(tracks) }, pis: vec![Pi { x: (a + b) as f64 * 500.0, y: 40.0, radius: 800.0, level: Lv::of(0) }], built: a % 2 == 0, off: a == 3, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() };
+    let mut ds = vec![piece(0, 1, 2, 0, [0; 2]), piece(1, 2, 1, 0, [1, 2]), piece(2, 3, 1, 1, [0, 1]), piece(3, 4, 1, 2, [2, 0]), piece(4, 5, 1, 3, [0; 2]), piece(5, 6, 2, 0, [0; 2]), piece(5, 6, 2, 0, [0; 2]), piece(6, 7, 2, 0, [0; 2])];
+    ds[4].thru = vec![Pi { x: 4500.0, y: 30.0, radius: 0.0, level: Lv::of(0) }];
+    ds[5].kind = TrackKind::Tram;
+    ds[6].kind = TrackKind::HighSpeed;
+    ds[7].sep = true;
+    for d in ds {
+        let e = net.alloc_edge();
+        net.set_edge(e, Some(d)).unwrap();
+    }
+    let q = net.new_bundle();
+    net.set_bundle_of(5, super::super::net::Bundle { id: q, slot: 0 });
+    net.set_bundle_of(6, super::super::net::Bundle { id: q, slot: 1 });
+    net.bundles_known = true;
+    net
+}
+
+/// T-4754: from body level 10 a node's and a vertex's level are in fifths. A body level 9 save, its levels whole, loads
+/// to the same network and writes again in fifths; a 0.4 and a 0.6 come back as they were.
+#[test]
+fn levels_in_fifths_from_body_level_10() {
+    let net = varied(FrameKind::Merc, true);
+    assert!(net.node_level.iter().any(|&l| l == 1), "a node a level up");
+    let b8 = encode(&net);
+    assert_eq!(b8[20] as u32, BODY_LEVEL);
+    // the same network at the body level before (T-3973's, 9): its node levels whole (its vertices are at 0, written alike in both)
+    let mut b7 = b8.clone();
+    b7[20] = (FIFTHS_BODY - 1) as u8;
+    let mut r = R(&b8, 20);
+    for _ in 0..3 { r.u().unwrap(); }
+    for _ in 0..r.u().unwrap() {
+        r.mm().unwrap();
+        r.mm().unwrap();
+        let at = r.1;
+        let v = r.i().unwrap();
+        let mut whole = W(vec![]);
+        whole.i(v / 5);
+        assert!(v % 5 == 0 && r.1 == at + 1 && whole.0.len() == 1);
+        b7[at] = whole.0[0];
+        r.u().unwrap();
+    }
+    assert_ne!(b7, b8);
+    let (back, unread) = decode_read(&b7).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.node_level, net.node_level);
+    assert_eq!(encode(&back), b8);
+    // fifths: nodes at 0.4 and 0.6, a vertex at 0.6
+    let mut frac = varied(FrameKind::Merc, true);
+    for (n, f) in [(1u32, 2i16), (2, 3)] {
+        let d = frac.node_data(n).unwrap();
+        frac.set_node(n, Some(NodeData { level: Lv::of_fifths(f), ..d })).unwrap();
+    }
+    let mut d = frac.edge_data(1).unwrap();
+    d.pis[0].level = Lv::of_fifths(3);
+    frac.set_edge(1, Some(d)).unwrap();
+    let bytes = encode(&frac);
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!((back.node_level[1], back.node_level[2], back.edge_data(1).unwrap().pis[0].level), (Lv::of_fifths(2), Lv::of_fifths(3), Lv::of_fifths(3)));
+    assert_eq!(encode(&back), bytes);
+}
+
+/// T-3953: an old save (TWT4 to TWT6) converts to TWT7 holding everything it held, and a TWT7 save reads whole
+/// and writes back to the same bytes, in every frame and on either running side.
+#[test]
+fn old_saves_convert_to_twt7_and_twt7_round_trips() {
+    for kind in [FrameKind::Equirect, FrameKind::Lcc, FrameKind::Merc] {
+        for right_hand in [true, false] {
+            let net = varied(kind, right_hand);
+            let (old, seven) = (encode_old(&net), encode(&net));
+            assert!(is_old_model(&old) && !is_old_model(&seven));
+            assert_eq!(twt7_frame(&seven), Some(kind));
+            let (from_old, unread) = decode_read(&old).unwrap();
+            assert_eq!(unread, 0);
+            assert_eq!(encode(&from_old), seven, "{kind:?} {right_hand}: the old save holds what TWT7 writes");
+            assert_eq!(encode_old(&from_old), old, "and nothing was lost on the way");
+            let (back, unread) = decode_read(&seven).unwrap();
+            assert_eq!(unread, 0);
+            assert_eq!(encode(&back), seven);
+            for e in 0..net.edge_count() as u32 {
+                assert_eq!(back.edge_data(e), net.edge_data(e), "piece {e}");
+            }
+            for n in 0..net.node_count() as u32 {
+                assert_eq!(back.station_data(n), net.station_data(n), "station {n}");
+            }
+        }
+    }
+}
+
+/// T-3974: an old save's crossover diagonals stay out of the bundle search when the save is converted to another
+/// frame first (as the app does): two side by side would otherwise be found as one bundle, the flag having gone.
+#[test]
+fn old_crossovers_stay_out_of_bundles_through_a_frame_conversion() {
+    let mut net = Network::new_in(FrameKind::Equirect, 4.9, 52.37, true);
+    for (x, y) in [(0.0, 0.0), (60.0, 6.0), (0.0, 8.0), (60.0, 14.0)] {
+        let n = net.alloc_node();
+        net.set_node(n, Some(NodeData { x, y, level: Lv::of(0), flying: false })).unwrap();
+    }
+    for (a, b) in [(0, 1), (2, 3)] {
+        let e = net.alloc_edge();
+        net.set_edge(e, Some(EdgeData { a, b, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: OLD_CROSSOVER_KMH, ramp: 0, bundle: Default::default() })).unwrap();
+        net.loaded_crossovers.push(e);
+    }
+    net.bundles_known = false;
+    let old = encode_old(&net);
+    let bundled = |bytes: &[u8]| {
+        let (net, unread) = decode_read(bytes).unwrap();
+        assert_eq!(unread, 0);
+        let w = crate::track::world::TrackWorld::new(net);
+        (0..2).map(|e| (w.net.edge_bundle[e].is_some(), w.net.edge_limit[e])).collect::<Vec<_>>()
+    };
+    let direct = bundled(&old);
+    assert_eq!(direct, [(false, OLD_CROSSOVER_KMH); 2]);
+    for to in [FrameKind::Lcc, FrameKind::Merc] {
+        assert_eq!(bundled(&convert_frame(&old, to).unwrap()), direct, "{to:?}");
+    }
+}
+
+/// T-3960: a line's stored picks read back as written, a stop written with none stored (a 4a1 save) leaves the
+/// line to the old rule, and a later build's code is counted as unread.
+#[test]
+fn stored_picks_read_back_and_a_later_code_is_unread() {
+    let mut net = varied(FrameKind::Merc, true);
+    let l = net.alloc_line();
+    let path = vec![net.entry_for(0, 0), net.entry_for(1, 0)];
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] };
+    net.set_line(l, Some(d)).unwrap();
+    let none = encode(&net);
+    net.line_picks[l as usize] = vec![(2, 7)];
+    let one = encode(&net);
+    let (back, unread) = decode_read(&one).unwrap();
+    assert_eq!((back.line_picks(l), unread), (&[(2, 7)][..], 0));
+    assert!(back.picks_due.is_empty());
+    // the first byte the two differ at is stop 2's count: 1 (none) against 2 (one)
+    let at = (0..none.len()).find(|&i| none[i] != one[i]).unwrap();
+    assert_eq!((none[at], one[at]), (1, 2));
+    let mut zero = none.clone();
+    zero[at - 1] = 0;
+    zero[at] = 0;
+    let (back, unread) = decode_read(&zero).unwrap();
+    assert_eq!((back.line_picks(l), unread), (&[][..], 0));
+    let mut later = none;
+    later[at] = 4;
+    assert_eq!(decode_read(&later).unwrap().1, 1, "a code past this build's");
+}
+
+/// T-3953: what the body has room for and this build has no record of (a node's joins, a line set, a track's
+/// purpose or offset profile, a way or partner other than its piece's, a third track) is counted as unread, so the
+/// game refuses the save as a newer one.
+#[test]
+fn fields_for_later_stages_count_as_unread() {
+    let net = varied(FrameKind::Merc, true);
+    let edit = |f: &dyn Fn(&mut W, &Network, &[u32], &[u32], &[u32])| {
+        let (nodes, edges): (Vec<u32>, Vec<u32>) = ((0..8).collect(), (0..8).collect());
+        let mut w = W(vec![]);
+        f(&mut w, &net, &nodes, &edges, &nodes);
+        let whole = encode(&net);
+        let mut sane = W(vec![]);
+        body(&mut sane, &net, &nodes, &edges, &nodes);
+        // the edited body, then the lines and blocks as written
+        let mut out = w.0;
+        out.extend_from_slice(&whole[sane.0.len()..]);
+        decode_read(&out).map(|x| x.1)
+    };
+    assert_eq!(edit(&|w, n, a, b, c| body(w, n, a, b, c)), Ok(0));
+    // a track's purpose of a later stage: the first double's left track
+    let tweak = |at: fn(&[u8]) -> usize, set: u8| {
+        move |w: &mut W, n: &Network, a: &[u32], b: &[u32], c: &[u32]| {
+            body(w, n, a, b, c);
+            let i = at(&w.0);
+            w.0[i] |= set;
+        }
+    };
+    // the first platform's flags: after the nodes and stations, and its station
+    fn stations_end(r: &mut R) {
+        for _ in 0..3 { r.u().unwrap(); }
+        for _ in 0..r.u().unwrap() { r.mm().unwrap(); r.mm().unwrap(); r.i().unwrap(); r.u().unwrap(); }
+        for _ in 0..r.u().unwrap() { r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); r.s().unwrap(); }
+    }
+    fn first_platform_flags(b: &[u8]) -> usize {
+        let mut r = R(b, 20);
+        stations_end(&mut r);
+        r.u().unwrap();
+        r.u().unwrap();
+        r.1
+    }
+    assert_eq!(edit(&tweak(first_platform_flags, 1 << 4)), Ok(1), "a platform's field of a later stage");
+    // the first bundle's first track byte: after the nodes, stations, platforms and the empty line sets
+    fn first_track(b: &[u8]) -> usize {
+        let mut r = R(b, 20);
+        stations_end(&mut r);
+        for _ in 0..r.u().unwrap() { r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); }
+        r.u().unwrap();
+        r.u().unwrap();
+        r.i().unwrap();
+        r.i().unwrap();
+        r.u().unwrap();
+        r.u().unwrap();
+        r.1
+    }
+    assert_eq!(edit(&tweak(first_track, 2 << 2)), Ok(1), "a purpose no build writes");
+    assert_eq!(edit(&tweak(first_track, 3)), Ok(1), "a double's track made two-way, still paired: partners the rule would change");
+    // T-4031: joins of its own after the first track's varint (bit 5): loose is held, left or right on a double
+    // is not yet
+    fn first_flags(b: &[u8]) -> usize {
+        let mut r = R(b, 20);
+        stations_end(&mut r);
+        for _ in 0..r.u().unwrap() { r.u().unwrap(); r.u().unwrap(); r.u().unwrap(); }
+        r.u().unwrap();
+        r.u().unwrap();
+        r.i().unwrap();
+        r.i().unwrap();
+        r.1
+    }
+    // the first bundle (a double) with its flag bit 8 and these joins after each track's varint
+    let joined = |codes: [u64; 2]| {
+        move |w: &mut W, n: &Network, a: &[u32], b: &[u32], c: &[u32]| {
+            body(w, n, a, b, c);
+            let i = first_flags(&w.0);
+            let mut r = R(&w.0, i);
+            let mut tail = W(vec![]);
+            tail.u(r.u().unwrap() | 1 << 8);
+            let count = r.u().unwrap();
+            tail.u(count);
+            for k in 0..count as usize {
+                tail.u(r.u().unwrap());
+                tail.u(codes[k]);
+            }
+            let end = r.1;
+            let mut out = w.0[..i].to_vec();
+            out.extend(tail.0);
+            out.extend_from_slice(&w.0[end..]);
+            w.0 = out;
+        }
+    };
+    assert_eq!(edit(&joined([0, 3 << 2])), Ok(0), "a double's track loose at its end b");
+    assert_eq!(edit(&joined([1, 0])), Ok(1), "a double's track joined left");
+    assert_eq!(edit(&joined([1 << (SET_BIT + 1), 0])), Ok(1), "a join code past this build's");
+    // T-4520 (body level 6): bit 5, held both ways, only beside a planned track
+    assert_eq!(edit(&joined([1 << 5, 0])), Ok(1), "held with nothing planned beside it");
+    assert_eq!(edit(&joined([1 << 5, 1 << 4])), Ok(0), "held beside a planned track");
+    // T-4085 (body level 5): bit 4, a track still in the blueprint, on this constructed bundle
+    assert_eq!(edit(&joined([1 << 4, 0])), Ok(0), "a track of a built double still planned");
+    // a node with joins of its own: node 0's flags, after its position and level
+    fn first_node_flags(b: &[u8]) -> usize {
+        let mut r = R(b, 20);
+        for _ in 0..4 { r.u().unwrap(); }
+        r.mm().unwrap();
+        r.mm().unwrap();
+        r.i().unwrap();
+        r.1
+    }
+    assert_eq!(edit(&tweak(first_node_flags, 2)), Ok(1), "a node's joins");
+}
+
+#[test]
+fn a_save_this_build_wrote_is_read_whole() {
+    let bytes = sample();
+    let (net, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(encode(&net), bytes);
+}
+
+#[test]
+fn an_unknown_trailing_block_is_reported() {
+    let mut bytes = sample();
+    let known = decode(&bytes).unwrap();
+    bytes.extend_from_slice(b"ZZZ1");
+    bytes.extend_from_slice(&[3, 1, 2, 3]);
+    let (net, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 8, "the unknown block's tag and body are left over");
+    // what it does know loads as before
+    assert_eq!(encode(&net), encode(&known));
+}
+
+#[test]
+fn an_unknown_block_before_known_ones_leaves_them_unread_too() {
+    let bytes = sample();
+    let at = bytes.windows(4).position(|w| w == b"LUI1").unwrap();
+    let mut newer = bytes[..at].to_vec();
+    newer.extend_from_slice(b"ZZZ1\x00");
+    newer.extend_from_slice(&bytes[at..]);
+    assert_eq!(decode_read(&newer).unwrap().1, bytes.len() - at + 5);
+}
+
+#[test]
+fn edge_kind_bits_round_trip_and_old_flags_still_read() {
+    for k in TrackKind::ALL {
+        let mut net = decode(&sample()).unwrap();
+        let mut d = net.edge_data(0).unwrap();
+        d.kind = k;
+        d.tracks = crate::track::tracks::Tracks::new(2);
+        net.set_edge(0, Some(d)).unwrap();
+        let (back, unread) = decode_read(&encode(&net)).unwrap();
+        assert_eq!(unread, 0);
+        assert_eq!(back.edge_kind[0], k);
+    }
+    assert_eq!(edge_kind_bits(TrackKind::Regular), 0);
+    assert_eq!(edge_kind_bits(TrackKind::HighSpeed), 0, "high speed keeps bit 6, as old builds wrote it");
+    assert_eq!(edge_kind_bits(TrackKind::StreetTram), 2 << 8);
+}
+
+/// An old save has high speed in bit 6 and nothing in bits 8-10.
+#[test]
+fn bit_six_alone_still_means_high_speed() {
+    let mut net = decode(&sample()).unwrap();
+    let mut d = net.edge_data(0).unwrap();
+    d.kind = TrackKind::HighSpeed;
+    net.set_edge(0, Some(d)).unwrap();
+    let bytes = encode(&net);
+    assert_eq!(decode(&bytes).unwrap().edge_kind[0], TrackKind::HighSpeed);
+}
+
+#[test]
+fn unknown_flag_bits_are_reported() {
+    // two plain nodes and a single-track edge, written by hand with the flags given
+    let raw = |node: u64, edge: u64| {
+        let mut w = W(MAGIC_TWT6.to_vec());
+        w.0.extend_from_slice(&0f64.to_le_bytes());
+        w.0.extend_from_slice(&0f64.to_le_bytes());
+        w.u(1);
+        w.u(2);
+        for dx in [0.0, 100.0] {
+            w.mm(dx);
+            w.mm(0.0);
+            w.i(0);
+            w.u(node);
+        }
+        w.u(1);
+        w.i(0);
+        w.i(1);
+        w.u(edge);
+        w.u(0);
+        w.u(0);
+        w.0
+    };
+    assert_eq!(decode_read(&raw(0, 1)).unwrap().1, 0);
+    assert_eq!(decode_read(&raw(1 << 12, 1)).unwrap().1, 2, "both nodes");
+    assert_eq!(decode_read(&raw(0, 1 | 1 << 11)).unwrap().1, 0, "one way, a to b");
+    assert_eq!(decode_read(&raw(0, 1 | 1 << 13 | 2 << 15)).unwrap().1, 0, "joins (T-3137)");
+    assert_eq!(decode_read(&raw(0, 1 | 1 << 17)).unwrap().1, 1);
+    assert_eq!(decode_read(&raw(0, 1 | 7 << 8)).unwrap().1, 1, "a kind this build lacks");
+    assert_eq!(decode_read(&raw(0, 2 | 3 << 8)).unwrap().1, 0, "a known kind");
+}
+
+/// Adding a block means listing it in BLOCKS and raising LEVEL; this pin fails until both are done.
+#[test]
+fn every_written_block_is_listed_and_counted_in_the_level() {
+    let src = include_str!("encode.rs");
+    let mut written: Vec<&str> = vec![];
+    for part in src.split("w.0.extend_from_slice(b\"").skip(1) {
+        let tag = &part[..4];
+        if !written.contains(&tag) { written.push(tag); }
+    }
+    assert!(!written.is_empty(), "encode.rs should contain trailing block writes");
+    for tag in &written {
+        assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "block {tag} is written but not in BLOCKS");
+    }
+    // T-5044: a new block comes with a save-levels/<task>.level file that names it
+    let mut named: Vec<String> = vec![];
+    for (file, text) in level_files() {
+        assert!(text.lines().next().is_some_and(|l| !l.trim().is_empty()), "{file}: the first line says what the level adds");
+        for l in text.lines().filter_map(|l| l.strip_prefix("blocks:")) {
+            named.extend(l.split_whitespace().map(String::from));
+        }
+    }
+    for tag in &named {
+        assert!(BLOCKS.iter().any(|b| &b[..] == tag.as_bytes()), "a save-levels file names block {tag}, which is not in BLOCKS");
+    }
+    assert_eq!(BLOCKS.len(), BLOCKS_AT_BASE + named.len(), "a new block raises the save level: add save-levels/<task id>.level (first line what it adds, then a `blocks:` line naming it)");
+}
+
+/// T-4550 (level 44): the moved trains' block follows the held rows' (T-3742, level 43). A level 43 save loads whole at
+/// its level and at this one, with no train moved; moves of both kinds and kinds of day and an auto-space flag come back
+/// and write the same bytes; a block no build writes refuses the save as damaged.
+#[test]
+fn moved_trains_follow_held_rows_and_a_damaged_block_is_refused() {
+    let mut net = decode(&sample()).unwrap();
+    net.line_offset = vec![[None; SLOTS]];
+    net.line_offset[0][HIGH] = Some(30.0);
+    let held = encode(&net);
+    assert!(held.windows(4).any(|w| w == b"LOF1") && !held.windows(4).any(|w| w == b"LMV1"), "nothing moved: no block");
+    for level in [43, LEVEL] {
+        let (back, unread) = decode_read_at(&held, level).unwrap();
+        assert_eq!(unread, 0, "level {level}");
+        assert!(back.stored_moves(0).is_empty() && !back.autospace(0));
+        assert_eq!(encode(&back), held, "level {level}");
+    }
+    let moved = vec![
+        Move { run: 0, at: 7.5 * 3600.0, secs: 90.0, kind: MoveKind::Own, row: WEEKDAYS as u8 },
+        Move { run: 1, at: 3.25 * 3600.0, secs: -45.5, kind: MoveKind::With, row: WEEKEND as u8 },
+    ];
+    net.set_stored_moves(0, moved.clone());
+    net.line_autospace = vec![true];
+    let both = encode(&net);
+    assert_eq!(&both[..held.len()], &held[..], "LMV1 after LOF1");
+    let (back, unread) = decode_read(&both).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(&*back.stored_moves(0), &*moves::sorted(moved));
+    assert!(back.autospace(0));
+    assert_eq!(encode(&back), both, "to the bit");
+
+    // one move and the flagged lines, after the held rows
+    let block = |i: u64, run: u64, with: u64, row: u64, at: f64, secs: u64, spaced: &[u64]| {
+        let mut w = W(held.clone());
+        w.0.extend_from_slice(b"LMV1");
+        for v in [1, i, run, with, row, at.to_bits(), secs, spaced.len() as u64] {
+            w.u(v);
+        }
+        spaced.iter().for_each(|&s| w.u(s));
+        w.0
+    };
+    let s = 90f32.to_bits() as u64;
+    assert!(decode(&block(0, 1, 1, 1, 3600.0, s, &[0])).is_ok());
+    assert!(decode(&block(0, 0, 0, 0, 86400.0, s, &[])).is_ok(), "a key a whole day round, as rem_euclid can give it");
+    for (what, bytes) in [
+        ("a line past the save's", block(1, 0, 0, 0, 3600.0, s, &[])),
+        ("a third run", block(0, 2, 0, 0, 3600.0, s, &[])),
+        ("a kind neither the player's nor moved with a train", block(0, 0, 2, 0, 3600.0, s, &[])),
+        ("a kind of day this build lacks", block(0, 0, 0, DAY_ROWS as u64, 3600.0, s, &[])),
+        ("a key past a day", block(0, 0, 0, 0, 86400.5, s, &[])),
+        ("a key before the day", block(0, 0, 0, 0, -1.0, s, &[])),
+        ("a key that is no number", block(0, 0, 0, 0, f64::NAN, s, &[])),
+        ("seconds that are no number", block(0, 0, 0, 0, 3600.0, f32::NAN.to_bits() as u64, &[])),
+        ("seconds past f32 bits", block(0, 0, 0, 0, 3600.0, 1 << 33, &[])),
+        ("auto-space on a line past the save's", block(0, 0, 0, 0, 3600.0, s, &[1])),
+        ("cut inside a move", block(0, 0, 0, 0, 3600.0, s, &[])[..held.len() + 8].to_vec()),
+    ] {
+        assert!(decode(&bytes).is_err(), "{what}");
+    }
+}
+
+/// T-4048 (level 41): the separated pairs' block follows the kept stops' (T-4080, level 40). A level 40 save
+/// (kept stops, no pairs) loads whole at its level and at this one; one with both reads both and writes them again.
+#[test]
+fn separated_pairs_follow_kept_stops() {
+    let mut net = decode(&sample()).unwrap();
+    net.set_keep(0, Some(KeptStop { x: 10.0, y: 20.0, name: "Elm St".into(), links: vec![KeepLink::Station(0)] })).unwrap();
+    let forty = encode(&net);
+    assert!(forty.windows(4).any(|w| w == b"LBK1") && !forty.windows(4).any(|w| w == b"LAP1"));
+    for level in [40, LEVEL] {
+        let (back, unread) = decode_read_at(&forty, level).unwrap();
+        assert_eq!(unread, 0, "level {level}");
+        assert_eq!(encode(&back), forty, "level {level}");
+    }
+    net.set_pair(true, [1, 0], true);
+    let both = encode(&net);
+    // (LBN1 is written last: the blocks before it)
+    let f = bare_end(&forty);
+    assert_eq!(&both[..f], &forty[..f], "LAP1 after LBK1");
+    let (back, unread) = decode_read(&both).unwrap();
+    assert_eq!(unread, 0);
+    assert!(back.is_apart(0, 1) && back.keep(0).is_some_and(|k| k.name == "Elm St"));
+    assert_eq!(encode(&back), both);
+}
+
+/// The track rework's builds before the 11-28 sync wrote level 42 with `LBN1` straight after `LBE1` (her saves on
+/// 8800 from f382ee54); with none of master's `LBK1`, `LAP1`, `LAF1` or `LOF1` those are this build's bytes, and
+/// they read whole at that level.
+#[test]
+fn a_rework_save_at_level_42_opens() {
+    let net = varied(FrameKind::Merc, true);
+    let bytes = encode(&net);
+    let has = |t: &[u8]| bytes.windows(4).any(|w| w == t);
+    assert!(has(b"LBN1"));
+    assert!(![&b"LBK1"[..], b"LAP1", b"LAF1", b"LOF1"].iter().any(|t| has(t)), "the old branch's layout");
+    let (back, unread) = decode_read_at(&bytes, 42).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(encode(&back), bytes);
+}
+
+/// T-5044: the level files of save-levels/ (name, text), as build.rs counts them.
+fn level_files() -> Vec<(String, String)> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("save-levels");
+    let mut v: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "level")).collect();
+    v.sort();
+    v.into_iter().map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read_to_string(&p).unwrap())).collect()
+}
+
+/// T-5044: the level is the base plus the level files, and the app's copy (vite.config.ts) counts the same way.
+#[test]
+fn the_level_is_the_base_plus_the_level_files() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("save-levels");
+    let base: u32 = std::fs::read_to_string(dir.join("BASE")).unwrap().trim().parse().unwrap();
+    assert_eq!(LEVEL, base + level_files().len() as u32);
+    let vite = include_str!("../../../../app/vite.config.ts");
+    assert!(vite.contains("save-levels") && vite.contains("__TW_SAVE_LEVEL__"), "vite.config.ts defines the app's SAVE_LEVEL from save-levels/");
+    let ts = include_str!("../../../../app/src/workers/saveFile.ts");
+    assert!(ts.contains("export const SAVE_LEVEL = __TW_SAVE_LEVEL__;"), "saveFile.ts takes SAVE_LEVEL from the define, not a number");
+}
+
+/// T-2217: buildings come back as they were, in their order; a network without them encodes as
+/// it did before the block existed (it ends where `sample` always ended).
+#[test]
+fn buildings_round_trip_and_leave_a_network_without_them_as_it_was() {
+    let bytes = sample();
+    let mut net = decode(&bytes).unwrap();
+    assert!(net.buildings.is_empty());
+    assert_eq!(encode(&net), bytes, "no buildings: not a byte more");
+    let hall = |name: &str, x: f64| super::super::building::Building { name: name.into(), corners: vec![[x, -40.0], [x + 300.0, -40.0], [x + 300.0, 40.5], [quant(x + 0.001), 40.0]] };
+    net.buildings = vec![Some(hall("West", -150.0)), None, Some(hall("East ✓", 850.0))];
+    let with = encode(&net);
+    assert_eq!(&with[..bare_end(&bytes)], &bytes[..bare_end(&bytes)], "the block only follows what was there");
+    assert_eq!(&with[bare_end(&bytes)..bare_end(&bytes) + 4], b"BLD1");
+    let (back, unread) = decode_read(&with).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.buildings, vec![Some(hall("West", -150.0)), Some(hall("East ✓", 850.0))], "renumbered densely");
+    assert_eq!(encode(&back), with);
+}
+
+/// T-3740: stations' fare zones come back as they were, after a network that has none ends as it
+/// did; painting one is an edit that undoes, and a deleted station takes its zone with it.
+#[test]
+fn fare_zones_round_trip_and_undo() {
+    let mut w = crate::track::world::TrackWorld::new(decode(&sample()).unwrap());
+    // (the world settles its rates: LRT1)
+    let bytes = encode(&w.net);
+    assert!(!bytes.windows(4).any(|x| x == b"LFZ1"), "no zones: no block");
+    let d = w.net.station_data(1).unwrap();
+    w.apply(crate::track::world::Op::Station { node: 1, data: Some(StationData { fare: 3 << 8 | 2, ..d }) }).unwrap();
+    let with = encode(&w.net);
+    assert_eq!(&with[..bare_end(&bytes)], &bytes[..bare_end(&bytes)]);
+    assert_eq!(&with[bare_end(&bytes)..bare_end(&bytes) + 4], b"LFZ1");
+    let (back, unread) = decode_read(&with).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!((back.station_fare(0), back.station_fare(1)), (0, 3 << 8 | 2));
+    assert_eq!(encode(&back), with);
+    w.undo().unwrap().unwrap();
+    assert_eq!(w.net.station_fare(1), 0);
+    assert_eq!(encode(&w.net), bytes);
+}
+
+/// T-3759: a station's own name (unbound from its complex's) comes back as it was, after a network
+/// where every station is bound ends as it did; unbinding is an edit that undoes.
+#[test]
+fn unbound_station_names_round_trip_and_undo() {
+    let mut w = crate::track::world::TrackWorld::new(decode(&sample()).unwrap());
+    let bytes = encode(&w.net);
+    assert!(!bytes.windows(4).any(|x| x == b"LSN1"), "all bound: no block");
+    let d = w.net.station_data(1).unwrap();
+    w.apply(crate::track::world::Op::Station { node: 1, data: Some(StationData { own: "Own ✓".into(), ..d }) }).unwrap();
+    let with = encode(&w.net);
+    assert_eq!(&with[..bare_end(&bytes)], &bytes[..bare_end(&bytes)]);
+    assert_eq!(&with[bare_end(&bytes)..bare_end(&bytes) + 4], b"LSN1");
+    let (back, unread) = decode_read(&with).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!((back.station_own(0), back.station_own(1)), ("", "Own ✓"));
+    assert_eq!(back.station_name(1), w.net.station_name(1), "its part in the complex's name stays");
+    assert_eq!(encode(&back), with);
+    w.undo().unwrap().unwrap();
+    assert!(w.net.station_own(1).is_empty());
+    assert_eq!(encode(&w.net), bytes);
+}
+
+/// T-3758: a line set to the distance fare comes back so after a network with none ends as it
+/// did; the switch undoes.
+#[test]
+fn distance_lines_round_trip_and_undo() {
+    let mut w = crate::track::world::TrackWorld::new(decode(&sample()).unwrap());
+    let bytes = encode(&w.net);
+    assert!(!bytes.windows(4).any(|x| x == b"LFD1"), "none: no block");
+    let l = (0..w.net.line_count() as u32).find(|&l| w.net.line_ok(l)).unwrap();
+    let d = w.net.line_data(l).unwrap();
+    w.apply(crate::track::world::Op::Line { id: l, data: Some(LineData { fare_dist: true, ..d }) }).unwrap();
+    let with = encode(&w.net);
+    assert_eq!(&with[..bare_end(&bytes)], &bytes[..bare_end(&bytes)]);
+    assert_eq!(&with[bare_end(&bytes)..bare_end(&bytes) + 4], b"LFD1");
+    let (back, unread) = decode_read(&with).unwrap();
+    assert_eq!(unread, 0);
+    assert!(back.line_data(l).unwrap().fare_dist);
+    assert_eq!(encode(&back), with);
+    w.undo().unwrap().unwrap();
+    assert!(!w.net.line_fare_dist[l as usize]);
+    assert_eq!(encode(&w.net), bytes);
+    // with an unbound station too: LSN1 comes first, and both read back
+    let s = w.net.station_data(1).unwrap();
+    w.apply(crate::track::world::Op::Station { node: 1, data: Some(StationData { own: "Own".into(), ..s }) }).unwrap();
+    w.apply(crate::track::world::Op::Line { id: l, data: Some(LineData { fare_dist: true, ..w.net.line_data(l).unwrap() }) }).unwrap();
+    let both = encode(&w.net);
+    let at = |t: &[u8]| both.windows(4).position(|x| x == t).unwrap();
+    assert!(at(b"LSN1") < at(b"LFD1"));
+    let (back, unread) = decode_read(&both).unwrap();
+    assert_eq!(unread, 0);
+    assert!(back.line_data(l).unwrap().fare_dist && back.station_own(1) == "Own");
+}
+
+/// T-4013: a line's boarding-only and getting-off-only stops come back so after a network with
+/// none ends as it did; setting them wakes demand and marks the line's span on both runs (riders
+/// on and not off at the first stop, off and not on at the last), and undo takes them away again.
+#[test]
+fn boarding_only_stops_round_trip_and_undo() {
+    use crate::track::span::{line_span, stop_span};
+    use crate::track::world::{Op, TrackWorld};
+    let mut w = TrackWorld::new(decode(&sample()).unwrap());
+    let bytes = encode(&w.net);
+    assert!(!bytes.windows(4).any(|x| x == b"LBO1"), "none: no block");
+    let l = (0..w.net.line_count() as u32).find(|&l| w.net.line_ok(l)).unwrap();
+    let d = w.net.line_data(l).unwrap();
+    let (a, b) = (d.stops[0], d.stops[1]);
+    let r = w.apply(Op::Line { id: l, data: Some(LineData { only: vec![(a, BOARD_ONLY), (b, ALIGHT_ONLY), (a + b + 7, BOARD_ONLY)], ..d }) }).unwrap();
+    assert!(r.dirty.service.demand.contains(&l), "demand is told");
+    assert_eq!(w.net.line_only(l), &[(a, BOARD_ONLY), (b, ALIGHT_ONLY)], "a station no stop of the line is dropped");
+    let ls = &w.svc.lines[l as usize];
+    assert_eq!(ls.only, vec![BOARD_ONLY, ALIGHT_ONLY]);
+    let span = line_span(ls, &w.svc.lattice(&w.net, l as usize).unwrap(), &w.svc.moves_of(l as usize));
+    // run 0 lists stop a then b, run 1 b then a
+    for q in 0..PERIOD_HOURS.len() {
+        let at = |run: usize, k: usize| stop_span(span[(q * 2 + run) * 2 + k]);
+        assert!([at(0, 0), at(1, 1)].iter().all(|x| x.1 && !x.2), "a: on, not off ({q})");
+        assert!([at(0, 1), at(1, 0)].iter().all(|x| !x.1 && x.2), "b: off, not on ({q})");
+    }
+    let with = encode(&w.net);
+    let cut = bare_end(&bytes);
+    assert_eq!(&with[..cut], &bytes[..cut]);
+    assert_eq!(&with[cut..cut + 4], b"LBO1");
+    let (back, unread) = decode_read(&with).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.line_only(l), w.net.line_only(l));
+    assert_eq!(encode(&back), with);
+    let r = w.undo().unwrap().unwrap();
+    assert!(r.dirty.service.demand.contains(&l), "demand is told of the undo");
+    assert!(w.net.line_only(l).is_empty() && w.svc.lines[l as usize].only.is_empty());
+    assert_eq!(encode(&w.net), bytes);
+}
+
+/// T-4013 (level 38): saves written at levels 36 and 37 (ending in `LBT1`, as master's BRT and busway
+/// builds write them, with no `LBO1`) and old ones still load whole, with no stop kept to boarding or
+/// getting off; a level 38 save with both blocks reads them in order at any level.
+#[test]
+fn saves_from_before_the_boarding_only_block_load() {
+    use crate::track::world::{Op, TrackWorld};
+    let old = sample();
+    for level in [0, 20, 35, 36, 37, LEVEL] {
+        let (net, unread) = decode_read_at(&old, level).unwrap();
+        assert_eq!(unread, 0, "level {level}");
+        assert!((0..net.line_count() as u32).all(|l| net.line_only(l).is_empty()), "level {level}");
+    }
+    let mut w = TrackWorld::new(decode(&old).unwrap());
+    let st = (0..w.net.node_count() as u32).find(|&n| w.net.is_station(n)).unwrap();
+    let d = super::super::net::StationData { road: Some(0.5), ..w.net.station_data(st).unwrap() };
+    w.net.set_station(st, Some(d)).unwrap();
+    let brt = encode(&w.net);
+    assert!(brt.windows(4).any(|x| x == b"LBT1") && !brt.windows(4).any(|x| x == b"LBO1"));
+    for level in [35, 36, 37, LEVEL] {
+        let (net, unread) = decode_read_at(&brt, level).unwrap();
+        assert_eq!(unread, 0, "level {level}");
+        assert_eq!(net.station_data(st).unwrap().road, Some(0.5f32 as f64));
+        assert_eq!(encode(&net), brt);
+    }
+    let l = (0..w.net.line_count() as u32).find(|&l| w.net.line_ok(l)).unwrap();
+    let d = w.net.line_data(l).unwrap();
+    let a = d.stops[0];
+    w.apply(Op::Line { id: l, data: Some(LineData { only: vec![(a, BOARD_ONLY)], ..d }) }).unwrap();
+    let both = encode(&w.net);
+    let cut = bare_end(&brt);
+    assert_eq!(&both[..cut], &brt[..cut], "LBO1 follows LBT1");
+    let (net, unread) = decode_read(&both).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(net.line_only(l), &[(a, BOARD_ONLY)]);
+    assert_eq!(net.station_data(st).unwrap().road, Some(0.5f32 as f64));
+}
