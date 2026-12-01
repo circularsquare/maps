@@ -466,6 +466,17 @@ export function stationReachPx(st: StationStyle, halfWidth: number, perLoc: numb
   return 2 * Math.max(hw, st.radius[0], st.radius[1], 0.5 * PLAIN_COVER * st.linePx + st.ringPx + 1);
 }
 
+/** Screen-space CSS px margin beyond a station's ground AABB (platform + 4x halfWidth) for view culling and picking. */
+export function stationMarginPx(st: StationStyle, padding = 0): number {
+  if (!st.boxes) {
+    const dotMax = Math.max(st.radius[0], st.radius[1], 0.5 * PLAIN_COVER * st.linePx + st.ringPx + 1);
+    return Math.ceil(dotMax + padding + 16);
+  }
+  const minHw = Math.max(boxHalfPxAtBoxZoom(st), st.passHalfPx ?? 0, st.ringPx + 4);
+  const oneSpan = Math.max((st.one?.inner ?? 0) + (st.one?.outer ?? 0), (st.oneMid?.inner ?? 0) + (st.oneMid?.outer ?? 0));
+  return Math.ceil(4 * minHw + 2 * oneSpan + 3 * st.ringPx + padding + 16);
+}
+
 /** A point in a station's frame, CSS px: along its centre line from its middle, and across it
  * (towards +n). As SHAPE_GLSL's `polyFrame` (a platform, T-254); a bridge is straight. */
 export function stationCoords(s: StationShape, px: number, py: number): [number, number] {

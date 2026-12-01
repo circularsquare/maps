@@ -13,7 +13,7 @@
 import { levelColour, rgbf } from "../game/palette";
 import { LEVELS } from "../game/types";
 import { levelOfCode } from "./levelCode";
-import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_TRAM, ST_ROOM, ST_SPAN, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, pointInPoly, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_TRAM, ST_ROOM, ST_SPAN, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, pointInPoly, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
 import { readBoardHour, trainStands, type BoardHour, type CrowdedStretch } from "../game/boarding";
 import { UPGRADE } from "../game/upgrades";
@@ -29,7 +29,7 @@ import { OneWayChevrons } from "./oneWayMarks";
 import { StrokeCache } from "./strokeCache";
 import { StrokeGather } from "./strokeGather";
 import { TrainGather, TrainIndex } from "./trainCull";
-import { PlatGather, StationGather, StationIndex } from "./stationCull";
+import { BridgeGather, PlatGather, StationGather, StationIndex } from "./stationCull";
 import { perfOff } from "../perfFlags";
 import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
@@ -278,11 +278,67 @@ export class NetworkRenderer {
     const n = this.net;
     if (!n || this.stationsOff) return -1;
     const dots = !this.stationStyle.boxes;
-    // T-724: on a flat camera, a station whose node is further from the pointer than its platform
-    // and shape reach is skipped before its shape is worked out (same answers)
+    const hit = (i: number) => {
+      const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
+      const s = this.drawnShapeOf(i, project);
+      return insideStation(s, px, py, padding) || (annexed && this.annexesOf(i, s).some((x) => insideStation(x.shape, px, py, padding))) ? s : null;
+    };
+    const wedgesFor = (sel: boolean): number => {
+      if (!dots && n.stationWedges?.length) {
+        for (const w of n.stationWedges) {
+          if (this.drawnSelected(w.a) !== sel || this.stationHidden(w.a)) continue;
+          if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
+        }
+      }
+      return -1;
+    };
     const [ox, oy] = project(0, 0), [ex, ey] = project(1000, 0), [nx, ny] = project(0, 1000), [fx, fy] = project(1000, 1000);
     const a = (ex - ox) / 1000, c = (ey - oy) / 1000, b = (nx - ox) / 1000, e = (ny - oy) / 1000;
     const flat = Math.abs(fx - (ex + nx - ox)) + Math.abs(fy - (ey + ny - oy)) < 0.01;
+    if (this.stationCull) {
+      // T-1763 Stage 3: test only selectedDrawn() for sel=true and StationIndex spatial candidates
+      // for sel=false (O(log N + K) on both flat and globe cameras, preserving exact descending order).
+      const selList = this.selectedDrawn();
+      if (selList.length > 1) selList.sort((x, y) => y - x);
+      let best = -1, bestD = Infinity;
+      for (let k = 0; k < selList.length; k++) {
+        const i = selList[k];
+        if (this.stationHidden(i)) continue;
+        const s = hit(i);
+        if (!s) continue;
+        if (!dots) return i;
+        const d = Math.hypot(px - s.x, py - s.y);
+        if (d < bestD) [best, bestD] = [i, d];
+      }
+      if (best >= 0) return best;
+      const ws = wedgesFor(true);
+      if (ws >= 0) return ws;
+      if (this.stationStyle.hidden) return -1;
+      const margin = stationMarginPx(this.stationStyle, padding);
+      const { idx, count } = this.stationIndex.queryPoint(n, px, py, project, margin, flat ? [ox, oy, a, b, c, e] : null);
+      const reach = flat ? this.stationReachNow(n) : null;
+      const perLoc = reach ? 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e)) : 0;
+      const extra = reach ? stationReachPx(this.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
+      for (let k = 0; k < count; k++) {
+        const i = idx[k];
+        if (this.drawnSelected(i) || this.stationHidden(i)) continue;
+        if (reach) {
+          const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
+          const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);
+          const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
+          if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
+        }
+        const s = hit(i);
+        if (!s) continue;
+        if (!dots) return i;
+        const d = Math.hypot(px - s.x, py - s.y);
+        if (d < bestD) [best, bestD] = [i, d];
+      }
+      if (best >= 0) return best;
+      return wedgesFor(false);
+    }
+    // T-724: on a flat camera, a station whose node is further from the pointer than its platform
+    // and shape reach is skipped before its shape is worked out (same answers)
     const reach = flat ? this.stationReachNow(n) : null;
     const perLoc = 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e));
     const extra = reach ? stationReachPx(this.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
@@ -297,19 +353,15 @@ export class NetworkRenderer {
           const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
           if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
         }
-        const s = this.drawnShapeOf(i, project);
-        if (!insideStation(s, px, py, padding) && !(annexed && this.annexesOf(i, s).some((x) => insideStation(x.shape, px, py, padding)))) continue;
+        const s = hit(i);
+        if (!s) continue;
         if (!dots) return i;
         const d = Math.hypot(px - s.x, py - s.y);
         if (d < bestD) [best, bestD] = [i, d];
       }
       if (best >= 0) return best;
-      if (!dots && n.stationWedges?.length) {
-        for (const w of n.stationWedges) {
-          if (this.drawnSelected(w.a) !== sel || this.stationHidden(w.a)) continue;
-          if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
-        }
-      }
+      const w = wedgesFor(sel);
+      if (w >= 0) return w;
     }
     return -1;
   }
@@ -516,15 +568,24 @@ export class NetworkRenderer {
   selStationGather: StationGather | null = null;
   platGather: PlatGather | null = null;
   selPlatGather: PlatGather | null = null;
-  /** CPU copy of `stationSelBuf` (`-1` hidden, `0` unselected, `1` selected) and deferred upload flags */
+  bridgeGather: BridgeGather | null = null;
+  selBridgeGather: BridgeGather | null = null;
+  connGather: BridgeGather | null = null;
+  selConnGather: BridgeGather | null = null;
+  /** CPU copies of `stationSelBuf` / `bridgeFlagBuf` / `connFlagBuf` and deferred upload flags */
   stationSelFlags = new Float32Array(0);
+  bridgeFlags = new Float32Array(0);
+  connFlags = new Float32Array(0);
+  /** Connector indices whose span exceeds `stationMarginPx` at z12 (always included when culling connectors). */
+  connLong = new Set<number>();
   selVersion = 0;
   selBufStale = false;
   crowdVersion = 0;
   crowdBufStale = false;
-  /** station instances the last station pass drew (checks read it) */
+  /** station and bridge/connector instances the last station pass drew (checks read them) */
   stationInstances = 0;
-  /** Upload `stationSelFlags` to full `stationSelBuf` / `platSelBuf` if deferred (before full VAO draw). */
+  bridgeInstances = 0;
+  /** Upload `stationSelFlags`, `bridgeFlags` and `connFlags` to full buffers if deferred (before full VAO draw). */
   flushStationSelBuf() {
     if (!this.selBufStale || !this.net) return;
     this.selBufStale = false;
@@ -535,6 +596,9 @@ export class NetworkRenderer {
       for (let k = 0; k < this.platCount; k++) pf[k] = flags[this.platStations[k]];
       rewrite(this, this.platSelBuf, pf);
     }
+    const idx = n.stationLinkIdx;
+    if (idx?.length && this.bridgeFlagBuf) rewrite(this, this.bridgeFlagBuf, this.bridgeFlags.subarray(0, Math.max(2, idx.length)));
+    if (this.connPairs.length && this.connFlagBuf) rewrite(this, this.connFlagBuf, this.connFlags.subarray(0, Math.max(2, this.connPairs.length)));
   }
   /** Upload `crowds` to full `crowdBuf` / `dotCrowdBuf` if deferred (before full VAO draw). */
   flushCrowdBuf() {
@@ -568,6 +632,8 @@ export class NetworkRenderer {
     this.lagBufStale = false;
     this.stationGather = this.selStationGather = null;
     this.platGather = this.selPlatGather = null;
+    this.bridgeGather = this.selBridgeGather = null;
+    this.connGather = this.selConnGather = null;
     this.selBufStale = this.crowdBufStale = false;
     const g = gl as unknown as Record<string, unknown> & { twCounted?: boolean };
     if (!g.twCounted) {
@@ -996,6 +1062,7 @@ export class NetworkRenderer {
     attrib(this, this.bridgeProg, "a_ends", buffer(this, links ? n.stationLinks! : new Float32Array(4)), 4, gl.FLOAT, 1);
     this.bridgeFlagBuf = buffer(this, new Float32Array(Math.max(1, links / 2) * 2));
     attrib(this, this.bridgeProg, "a_bflag", this.bridgeFlagBuf, 2, gl.FLOAT, 1);
+    attrib(this, this.bridgeProg, "a_idx", buffer(this, seqFloats(links / 2)), 1, gl.FLOAT, 1);
     // T-5092: faint platform rectangles inside zoomed-in station boxes
     const plats = n.stationPlatforms, pc = plats ? Math.floor(plats.length / 4) : 0;
     this.platCount = pc;
@@ -1628,6 +1695,8 @@ export class NetworkRenderer {
     this.lagBufStale = false;
     this.stationGather = this.selStationGather = null;
     this.platGather = this.selPlatGather = null;
+    this.bridgeGather = this.selBridgeGather = null;
+    this.connGather = this.selConnGather = null;
     this.selBufStale = this.crowdBufStale = false;
     this.tripEpoch = NaN;
     this.tripVersion = -1;
@@ -2015,8 +2084,8 @@ export function stationReachStep(n: NetworkBuffers, prev: StationReach | null, c
   return out;
 }
 
-/** `[0, 1, ..., n - 1]` (or `[0]` when `n === 0`) for static station VAOs' `a_idx` attribute (T-1763). */
-function seqFloats(n: number): Float32Array {
+/** `[0, 1, ..., n - 1]` (or `[0]` when `n === 0`) for static station/bridge VAOs' `a_idx` attribute (T-1763). */
+export function seqFloats(n: number): Float32Array {
   const out = new Float32Array(Math.max(1, n));
   for (let i = 0; i < n; i++) out[i] = i;
   return out;

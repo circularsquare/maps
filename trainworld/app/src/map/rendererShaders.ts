@@ -748,6 +748,7 @@ uniform highp int u_pass;
 uniform highp int u_no_bp; // 1: links to a blueprint station are not drawn
 in vec4 a_ends;          // its two ends, local units
 in vec2 a_bflag;         // drawn selected (both stations are), faded (either is a blueprint)
+in float a_idx;          // canonical bridge/connector index (for u_hot_st when culled/gathered)
 out vec2 v_p;
 flat out vec3 v_size;
 flat out float v_dot;
@@ -761,8 +762,9 @@ uniform highp int u_hot_n;
 flat out float v_hot;
 ${CENTRE_VARS("out")}
 void main() {
+  int bIdx = int(a_idx + 0.5);
   v_hot = 0.0;
-  for (int k = 0; k < ${HOT_STATIONS}; k++) if (k < u_hot_n && u_hot_st[k] == gl_InstanceID) v_hot = 1.0;
+  for (int k = 0; k < ${HOT_STATIONS}; k++) if (k < u_hot_n && u_hot_st[k] == bIdx) v_hot = 1.0;
   v_dot = 0.0;
   v_lane = 0.0;
   v_bulge = vec2(0.0);

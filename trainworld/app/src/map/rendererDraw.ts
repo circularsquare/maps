@@ -1,7 +1,7 @@
 // The renderer's per-frame draw, one function a pass, moved out of renderer.ts (T-2374).
 
 import { rgbf } from "../game/palette";
-import { ANNEX_ROOM, ST_ROOM, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
+import { ANNEX_ROOM, ST_ROOM, BOX_WIDTH_ZOOM, boxHalfPxAtBoxZoom, BRIDGE_HALF_PX, connectorHalfPx, dotRing, spanningPairs, PLATFORM_HALF_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, shapePoints, STATION_BOX_ZOOM, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationRing, stationShape, type Project, type StationShape } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
 import { world } from "../game/world";
 import { MOVING_PLACE_MS } from "./moving";
@@ -13,11 +13,11 @@ import { backBaseOf, type NetworkBuffers } from "./network";
 import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./lineBands";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
-import { PlatGather, StationGather } from "./stationCull";
+import { BridgeGather, PlatGather, StationGather } from "./stationCull";
 import { DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, LINE_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, passingState, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
-import type { NetworkRenderer } from "./renderer";
+import { seqFloats, type NetworkRenderer } from "./renderer";
 import { buffer, attrib, pickStrokes, bindAt, rewrite } from "./rendererStrokes";
 
 type Ctx1 = NonNullable<ReturnType<typeof frameSetup>>;
@@ -415,6 +415,7 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
 function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
   const { cam, zoom, dpr, opt, view, gl, n, uTime, a, lc, vp, wLine, wTrack, boxes, hidden, ring, boxLinePx, boxRingPx, pass, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, u, lanes, shades, trackStrokes } = c;
   rnd.stationInstances = 0;
+  rnd.bridgeInstances = 0;
   // the station buildings' hall crowds (T-2219), over the track and under the boxes
   if (!stationsOff) rnd.floors.drawHall(lc, vp, dpr, zoom, rnd.board && !hidden ? rnd.crowds.hall : null);
 
@@ -492,13 +493,6 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       useBridges(rnd, lc, vp, ring * dpr, (connectorHalfPx(rnd.stationStyle) - ring) / pxPerLoc);
       rnd.hotPairs(rnd.bridgeU, rnd.connPairs, hotSt);
     }
-    const connDraw = (pass: number, layer: number) => {
-      gl.useProgram(rnd.bridgeProg);
-      gl.uniform1i(rnd.bridgeU.u_pass, pass);
-      gl.uniform1i(rnd.bridgeU.u_layer, layer);
-      gl.bindVertexArray(rnd.connVao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, connectors);
-    };
     // Riders waiting on the platforms (T-164, T-219), where platforms are drawn; zoomed out a pie
     // in each dot (T-228, T-553).
     rnd.crowdsShown = !!rnd.board && !hidden;
@@ -523,15 +517,13 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     const fills = any && boxes;
     // T-5092: faint platform rectangles inside zoomed-in station boxes, matching side/island layout
     const platAlpha = through && ((rnd.platCount > 0 && rnd.platVao && rnd.platProg) || rnd.wedgeCount > 0) ? 0.12 * smoothstep(14.5, 15.5, zoom) : 0;
-    // T-1763 Stage 2: cull Pass 0 stations & platforms to the view (cached while camera is still)
+    // T-1763 Stages 2–3: cull Pass 0 stations, platforms, bridges & connectors to the view (cached while camera is still)
     let p0Vao = rnd.stationVao, p0Count = n.stationCount, p0Annexes = rnd.annexes, p0HasCrowd = any, p0Culled = false;
     let p0PlatVao = rnd.platVao, p0PlatCount = rnd.platCount;
+    let p0BridgeVao = rnd.bridgeVao, p0BridgeCount = bridges, p0ConnVao = rnd.connVao, p0ConnCount = connectors;
     if (!hidden && n.stationCount > 0) {
       if (rnd.stationCull) {
-        const minHw = Math.max(boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }), pass?.half ?? 0, ring + 4);
-        const oneSpan = Math.max((rnd.stationStyle.one?.inner ?? 0) + (rnd.stationStyle.one?.outer ?? 0), (rnd.stationStyle.oneMid?.inner ?? 0) + (rnd.stationStyle.oneMid?.outer ?? 0));
-        const dotMax = Math.max(rnd.stationStyle.radius[0], rnd.stationStyle.radius[1], 0.3 * wLine / dpr + ring + 1);
-        const margin = boxes ? Math.ceil(4 * minHw + 2 * oneSpan + 3 * ring + 16) : Math.ceil(dotMax + 16);
+        const margin = stationMarginPx(rnd.stationStyle);
         const minLevel = zoom < 11 ? 1 : 0;
         const q = rnd.stationIndex.query(n, cam, a, lc, vp[0] / dpr, vp[1] / dpr, margin, minLevel, !!view);
         if (q.count >= 0) {
@@ -548,6 +540,18 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
             p0PlatVao = pg.vao;
             p0PlatCount = pg.count;
           }
+          if (bridges > 0 && n.stationLinks && n.stationLinkIdx) {
+            const bg = (rnd.bridgeGather ??= new BridgeGather(gl, rnd.bridgeProg));
+            bg.sync(n.stationLinks, n.stationLinkIdx, q.seq, rnd.bridgeFlags, rnd.selVersion, (_k, i, j) => rnd.stationIndex.isVisible(i) || rnd.stationIndex.isVisible(j));
+            p0BridgeVao = bg.vao;
+            p0BridgeCount = bg.count;
+          }
+          if (connectors > 0) {
+            const cg = (rnd.connGather ??= new BridgeGather(gl, rnd.bridgeProg));
+            cg.sync(rnd.connEnds, rnd.connPairs, q.seq, rnd.connFlags, rnd.selVersion, (k, i, j) => rnd.stationIndex.isVisible(i) || rnd.stationIndex.isVisible(j) || rnd.connLong.has(k));
+            p0ConnVao = cg.vao;
+            p0ConnCount = cg.count;
+          }
         } else {
           rnd.flushStationSelBuf();
           rnd.flushCrowdBuf();
@@ -559,6 +563,18 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     }
     let p1Vao = rnd.stationVao, p1Count = n.stationCount, p1Annexes = rnd.annexes, p1HasCrowd = any;
     let p1PlatVao = rnd.platVao, p1PlatCount = rnd.platCount;
+    let p1BridgeVao = rnd.bridgeVao, p1BridgeCount = bridges, p1ConnVao = rnd.connVao, p1ConnCount = connectors;
+    const connDraw = (pass: number, layer: number) => {
+      const cVao = pass === 0 ? p0ConnVao : p1ConnVao;
+      const cCount = pass === 0 ? p0ConnCount : p1ConnCount;
+      if (!cCount || !cVao) return;
+      gl.useProgram(rnd.bridgeProg);
+      gl.uniform1i(rnd.bridgeU.u_pass, pass);
+      gl.uniform1i(rnd.bridgeU.u_layer, layer);
+      gl.bindVertexArray(cVao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cCount);
+      rnd.bridgeInstances += cCount;
+    };
     gl.useProgram(rnd.stationProg);
     gl.uniform1f(su.u_tint, any && !boxes ? 1 : 0);
     gl.uniform1f(su.u_mask, 0);
@@ -631,12 +647,15 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         }
         gl.uniform1i(su.u_room, 0);
       }
-      if (bridges && withBridges) {
+      const bVao = pass === 0 ? p0BridgeVao : p1BridgeVao;
+      const bCount = pass === 0 ? p0BridgeCount : p1BridgeCount;
+      if (bCount && bVao && withBridges) {
         gl.useProgram(rnd.bridgeProg);
         gl.uniform1i(rnd.bridgeU.u_pass, pass);
         gl.uniform1i(rnd.bridgeU.u_layer, layer);
-        gl.bindVertexArray(rnd.bridgeVao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bridges);
+        gl.bindVertexArray(bVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bCount);
+        rnd.bridgeInstances += bCount;
       }
       // T-3979: tapering wedge polygons fused with their two anchors' boxes
       if (boxes && rnd.wedgeCount > 0 && n.stationWedges && (layer === 0 || layer === 1)) {
@@ -750,7 +769,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     // shape with one outline (T-217), then the crowds and the track through them (T-236)
     for (const pass of [0, 1]) {
       if (pass === 0 && hidden) continue;
-      if (pass === 0 && p0Culled && p0Count === 0 && !rnd.standCount && !rnd.movePlanStCount && !rnd.planCount && !bridges && !connectors && !rnd.wedgeCount) continue;
+      if (pass === 0 && p0Culled && p0Count === 0 && !rnd.standCount && !rnd.movePlanStCount && !rnd.planCount && !p0BridgeCount && !p0ConnCount && !rnd.wedgeCount) continue;
       if (pass === 1) {
         const shapes = rnd.selectedShapes(project);
         if (!shapes.length) break;
@@ -768,6 +787,18 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
             pg.sync(n, rnd.stationIndex, selList, selList.length, rnd.selVersion, rnd.stationSelFlags, rnd.selVersion);
             p1PlatVao = pg.vao;
             p1PlatCount = pg.count;
+          }
+          if (bridges > 0 && n.stationLinks && n.stationLinkIdx) {
+            const bg = (rnd.selBridgeGather ??= new BridgeGather(gl, rnd.bridgeProg));
+            bg.sync(n.stationLinks, n.stationLinkIdx, rnd.selVersion, rnd.bridgeFlags, rnd.selVersion, (k) => rnd.bridgeFlags[k * 2] > 0.5);
+            p1BridgeVao = bg.vao;
+            p1BridgeCount = bg.count;
+          }
+          if (connectors > 0) {
+            const cg = (rnd.selConnGather ??= new BridgeGather(gl, rnd.bridgeProg));
+            cg.sync(rnd.connEnds, rnd.connPairs, rnd.selVersion, rnd.connFlags, rnd.selVersion, (k) => rnd.connFlags[k * 2] > 0.5);
+            p1ConnVao = cg.vao;
+            p1ConnCount = cg.count;
           }
         } else {
           rnd.flushStationSelBuf();
@@ -793,14 +824,15 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.colorMask(false, false, false, false);
         gl.useProgram(rnd.stationProg);
         gl.uniform1f(su.u_mask, 1);
-        if (bridges) {
+        const maskBridges = pass === 0 ? p0BridgeCount : p1BridgeCount;
+        if (maskBridges) {
           gl.useProgram(rnd.bridgeProg);
           gl.uniform1f(rnd.bridgeU.u_mask, 1);
         }
         layerDraw(pass, 1, true, false);
         gl.useProgram(rnd.stationProg);
         gl.uniform1f(su.u_mask, 0);
-        if (bridges) {
+        if (maskBridges) {
           gl.useProgram(rnd.bridgeProg);
           gl.uniform1f(rnd.bridgeU.u_mask, 0);
         }
@@ -1118,7 +1150,12 @@ export function syncGroups(rnd: NetworkRenderer, n: NetworkBuffers, groups: Stat
   rnd.connPairs = Int32Array.from(pairs);
   const count = pairs.length / 2;
   const ce = (rnd.connEnds = new Float32Array(Math.max(1, count) * 4));
-  for (let k = 0; k < count; k++) ce.set([...mid(pairs[k * 2]), ...mid(pairs[k * 2 + 1])], k * 4);
+  rnd.connLong.clear();
+  for (let k = 0; k < count; k++) {
+    const a = mid(pairs[k * 2]), b = mid(pairs[k * 2 + 1]);
+    ce[k * 4] = a[0]; ce[k * 4 + 1] = a[1]; ce[k * 4 + 2] = b[0]; ce[k * 4 + 3] = b[1];
+    if (Math.abs(b[0] - a[0]) > 600 || Math.abs(b[1] - a[1]) > 600) rnd.connLong.add(k);
+  }
   // its own buffers and VAO, replaced with the connectors
   for (const r of rnd.connRes) r.del();
   rnd.connRes = [];
@@ -1132,6 +1169,7 @@ export function syncGroups(rnd: NetworkRenderer, n: NetworkBuffers, groups: Stat
     attrib(rnd, rnd.bridgeProg, "a_ends", buffer(rnd, ce, rnd.connRes), 4, gl.FLOAT, 1);
     rnd.connFlagBuf = buffer(rnd, new Float32Array(Math.max(1, count) * 2), rnd.connRes);
     attrib(rnd, rnd.bridgeProg, "a_bflag", rnd.connFlagBuf, 2, gl.FLOAT, 1);
+    attrib(rnd, rnd.bridgeProg, "a_idx", buffer(rnd, seqFloats(count), rnd.connRes), 1, gl.FLOAT, 1);
     gl.bindVertexArray(null);
   }
   rnd.selDrawnKey = "";
@@ -1144,6 +1182,20 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
   rnd.selDrawnKey = key;
   const flags = rnd.stationSelFlags.length >= n.stationCount ? rnd.stationSelFlags : (rnd.stationSelFlags = new Float32Array(Math.max(1, n.stationCount)));
   for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : rnd.drawnSelected(i) ? 1 : 0;
+  // a bridge or connector is selected with both its stations, and faded when either is a blueprint
+  const fillPairFlags = (idx: ArrayLike<number>, dst: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> => {
+    const need = Math.max(2, idx.length);
+    const b = dst.length >= need ? dst : new Float32Array(need);
+    for (let k = 0; k < idx.length / 2; k++) {
+      const i = idx[k * 2], j = idx[k * 2 + 1];
+      b[k * 2] = rnd.drawnSelected(i) && rnd.drawnSelected(j) ? 1 : 0;
+      b[k * 2 + 1] = (Math.round(n.stations[i * 3 + 2]) | Math.round(n.stations[j * 3 + 2])) & 2 ? 1 : 0;
+    }
+    return b;
+  };
+  const idx = n.stationLinkIdx;
+  if (idx?.length) rnd.bridgeFlags = fillPairFlags(idx, rnd.bridgeFlags);
+  if (rnd.connPairs.length) rnd.connFlags = fillPairFlags(rnd.connPairs, rnd.connFlags);
   rnd.selVersion++;
   if (rnd.stationCull) {
     rnd.selBufStale = true;
@@ -1155,20 +1207,9 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
       for (let k = 0; k < rnd.platCount; k++) pf[k] = flags[rnd.platStations[k]];
       rewrite(rnd, rnd.platSelBuf, pf);
     }
+    if (idx?.length && rnd.bridgeFlagBuf) rewrite(rnd, rnd.bridgeFlagBuf, rnd.bridgeFlags.subarray(0, Math.max(2, idx.length)));
+    if (rnd.connPairs.length && rnd.connFlagBuf) rewrite(rnd, rnd.connFlagBuf, rnd.connFlags.subarray(0, Math.max(2, rnd.connPairs.length)));
   }
-  // a bridge or connector is selected with both its stations, and faded when either is a blueprint
-  const pairFlags = (idx: ArrayLike<number>) => {
-    const b = new Float32Array(Math.max(2, idx.length));
-    for (let k = 0; k < idx.length / 2; k++) {
-      const i = idx[k * 2], j = idx[k * 2 + 1];
-      b[k * 2] = rnd.drawnSelected(i) && rnd.drawnSelected(j) ? 1 : 0;
-      b[k * 2 + 1] = (Math.round(n.stations[i * 3 + 2]) | Math.round(n.stations[j * 3 + 2])) & 2 ? 1 : 0;
-    }
-    return b;
-  };
-  const idx = n.stationLinkIdx;
-  if (idx?.length && rnd.bridgeFlagBuf) rewrite(rnd, rnd.bridgeFlagBuf, pairFlags(idx));
-  if (rnd.connPairs.length && rnd.connFlagBuf) rewrite(rnd, rnd.connFlagBuf, pairFlags(rnd.connPairs));
 }
 
 export function bindTrainTextures(rnd: NetworkRenderer, u: Record<string, WebGLUniformLocation | null>) {

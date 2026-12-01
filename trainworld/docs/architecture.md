@@ -429,6 +429,16 @@ Web first, so it can be shared as a link.
   at zoom 15, which cost more than the strokes. More are drawn by ranges, gaps under 512 instances
   drawn through. `?perfOff=strokeLod`, `strokeCull` and `strokeGather` (or `renderer.strokeLod`,
   `strokeCull` and `strokeGather`) switch them off.
+- **Culled stations, bridges and trains** [T-1763; `map/stationCull.ts`, `map/trainCull.ts`, notes/T-1763.md]:
+  stations keep their canonical buffers and are indexed in 16-bit Hilbert order into 16-station `ChunkBoxes`
+  (reusing `strokeLod.ts`'s `visibleRanges`, stopping at 128-station boxes below zoom 11). Up to 4,096 visible
+  stations (capped at 75% of the network), their platform rectangles, bridges, connectors and wedges are gathered
+  in ascending canonical order into small `DYNAMIC_DRAW` VAOs (`StationGather`, `PlatGather`, `BridgeGather`)
+  with 0-byte static uploads while the camera is still; Pass 1 gathers only `selectedDrawn()` and selected pairs,
+  and `stationAt()` queries the same index on both flat and globe cameras. Trains are culled in two levels: line
+  AABBs (cached while the camera is still) and per-trip active time plus 16-sample `LineBlocks` for multi-block
+  lines; up to 2,048 active visible trips (75% cap) are packed into `TrainGather` with a per-frame `visMaxCars`
+  vertex count and a 1-instance selected-train VAO. `?perfOff=stationCull` and `?perfOff=trainCull` switch them off.
 - **While the camera moves** [T-1207; `map/moving.ts`]: work done for each MapLibre frame that need
   not be runs at most every 100 ms (`MOVING_PLACE_MS`) and in full on the frame after the move ends:
   the DOM placers (station names, capacity tags, attraction marks), whose marks

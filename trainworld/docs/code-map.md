@@ -325,6 +325,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
 - `renderer.ts`, `rendererParts.ts`, `rendererDraw.ts`, `rendererShaders.ts`, `rendererStrokes.ts`: WebGL2 track/station/train renderer, passes, shaders, strokes
 - `strokeSlots.ts`, `strokeCache.ts`, `strokeLod.ts`, `strokeGather.ts`, `strokePost.ts`: GPU stroke slots, cache, LOD, gather, incremental posting
+- `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge
 - `lineBands.ts`, `corridors.ts`: side-by-side line ribbons, Traffic widths, `BandMemo`, 25 m corridors
 - `lineRows.ts`, `runRows.ts`: per-run track rows for line strokes
