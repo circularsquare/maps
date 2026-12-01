@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-1763 [P3] {L:frame-rate} Cull overlay stations and trains to the view (2026-12-01): all 3 stages done: viewport culling for stations, platforms, trains, bridges, connectors, and spatial stationAt picking. notes/T-1763.md.
+- T-4480 [P3] {L:other-modes} The mode gear on the Build tab (2026-12-01): mode gear button and checkbox popover in BuildTab.tsx (Tram, Bus, Ferry), unblocking T-4481. notes/T-4480.md.
+- T-4984 [P3] {L:stops} More rail waypoint controls (2026-12-01): moveVia atomic drag, touch Waypoint button and long press, lost-waypoint delete prompt, and stop-list rows. notes/T-4984.md.
+- T-5150 [P1] {L:checks} Fix agent_cargo tested permission error and lines help (2026-12-01): hardened agent_cargo.py worktree test stamps, demand_mem.rs CLI guards, and raw cargo deny rule. notes/T-5150.md.
+- T-2200 [P3] {L:achievements} Named crossings (2026-12-01): 26 hidden named-crossing achievements in game/crossings.ts and game/achievements.ts. notes/T-2200.md.
 - T-5146 [P1] {L:track-rework} Draw removal ghost from rendered track polylines (2026-12-01): Exposed edgeDraw polylines on NetworkBuffers and updated drawGone to trim and offset per-stroke lanes (maxErrDraw 0 across 110 segments on NYC, tsc passed). notes/T-5146.md.
 - T-4479 [P3] {L:other-modes} One list of modes for the gear (2026-12-01): Added game/modes.ts, modesHad/modeShown, buildModes persistence, and consolidated eleven mode lists across UI and diagram modules (tsc and live NYC verified). notes/T-4479.md.
 - T-1736 [P3] {L:solve-consistency} Last whole solve differs from a fresh solve (2026-12-01): Enforced half-cluster and frozen-city cap on T-1609 local refine in demandWorkerPlan.ts and scheduled idle refresh when localHeld is set in demandClientPublish.ts (1575 Rust tests and NYC 0-shift verified). notes/T-1736.md.

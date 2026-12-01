@@ -123,10 +123,10 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Demand
 
-- T-4045 [P2] {L:small-fixes} {after:next week's usage} Adding stops is slow on lines with one-way stations
+- T-4045 [P2] {L:small-fixes} {after:next week's usage} Adding stops is slow on lines with one-way stations (taking, 2026-12-01, agent oneway-stop-tiers)
   - Context: A player, 11-22: a line with 21 one-way platforms is "extremely laggy", once 40 minutes for the stops to register. You: "dont have to spend a lot of time looking into this since we're doing a track rework but if we see an easy fix, would be interested". Tree onewaylag has a memo making stop_tiers 2.3x faster (uncommitted). Notes/T-4045.md.
   - Goal: The cause of the slow stop adding named; fixed if the fix is small, else a note of what it would take.
-- T-4153 [P3] {L:edit-speed} The built look after an edit, what's left
+- T-4153 [P3] {L:edit-speed} The built look after an edit, what's left (taking, 2026-12-01, agent built-look-edit)
   - Context: Stages 1-12 done: a station shows at the click and is built about 0.36 s after it on your Asia save (1.27 s on 11-23). Left, by size: the worker's rows and post (44-56 ms in Node), the network's last whole-line passes (20-30), the page's own work (18-39), demand layers with the Traffic view on (not timed).
   - Goal: About 20% off a station's built look on your Asia save (0.05-0.09 of 0.36 s), and no slower edits with the Traffic view on.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
@@ -232,9 +232,18 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3556 [P4] {L:checks} MCP server for outside agents, and Attach my game
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
-- T-5150 [P1] {L:checks} Fix agent_cargo tested permission error and lines help (taking, 2026-12-01, agent agent-cargo-tested-fix)
-  - Context: agent_cargo.py tested silently says never run when .git/worktrees is unreadable in sandbox, and figures docstring omits FILE after --lines causing demand_mem panic.
-  - Goal: tested surfaces PermissionError distinctly, Gemini worker tests reliably persist tw-sim-tested, and agent_cargo.py documents --lines FILE.
+- T-5151 [P1] {L:checks} Agent playtest tools for 0.5 track rework (taking, 2026-12-01, agent playtest-track-tools)
+  - Context: Anita 12-01 yes: upgrade checks/lib/actions.mjs, reads.mjs, play.mjs before 0.5 so agents can build and inspect 0.5 track setups (1-16 tracks, edits, crossovers, waypoints, platforms, exact stops, snap-target aims, hover/refusal feedback).
+  - Goal: play.mjs/actions/reads drive and inspect all 0.5 track tools cleanly in a live game check.
+  - Other: notes/T-3556.md
+- T-5152 [P1] {L:checks} {after:T-5151} Local MCP server for outside agent play
+  - Context: Anita 12-01 yes: wrap upgraded safe act/see tools in a local MCP server (blocking g.state, sign-in, server writes) so players can run agents and our playtesters share one surface.
+  - Goal: Local MCP server runs end-to-end against trainworld over safe act/see/clock tools.
+  - Other: notes/T-3556.md
+- T-5153 [P1] {L:checks} {after:T-5151} Gemini and Claude track-setup playtest sweeps
+  - Context: Anita 12-01 yes: once 0.5 track tools and key track rework stages land, run Gemini and Claude playtesters mimicking unusual real-world track setups to surface friction, visual issues, and gaps.
+  - Goal: Multi-perspective playtest notes filed and friction/missing interactions patched before 0.5.
+  - Other: notes/T-3556.md
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -302,7 +311,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
-- T-3972 [P1] {L:passing-tracks} Passing tracks as real track
+- T-3972 [P1] {L:passing-tracks} Passing tracks as real track (taking, 2026-12-01, agent passing-real-resolve2)
   - Context: Built in tree passing-real: real passing tracks, overtakes read the track, old saves converted, the station and line panels offer them where they can be laid. Left: seven sim tests on the overtake fixture (one is T-5039), the drawn passing tracks to delete, docs, the NYC figure diff.
   - Goal: T-2231's line keeps its express and local times.
   - Other: Files: upgrades.rs, overtake.rs, network.ts passing drawing, the station panel. Real passing tracks keep marking FOLLOW_PASSING, so lines timed together still nudge together (10-build-plan.md). notes/T-4758.md "Passing tracks as real track"
@@ -437,10 +446,6 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles.
   - Other: Folded in T-2518 (Diagram river drawing time). notes/T-2169.md
 Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026-11-03d.md, her shots in artifacts/trainworld/anita-2026-11-03d/):
-- T-2200 [P3] {L:achievements} Named crossings (taking, 2026-12-01, agent named-crossings)
-  - Context: Your 2026-11-03: "ok we can do named crossings. perhaps have them hidden". A hand-made list of 20-30 straits and tunnels. Comes after T-2150.
-  - Goal: Each is marked when a running line uses it, hidden until then.
-  - Other: research/late-game-spending.md B
 - T-2201 [P3] {L:other-modes} Maglev track kind
   - Context: Your note 2026-11-03: "we could do maglev lol. can make it super expensive". A third track kind at 500 km/h, to compete with planes.
   - Goal: A very dear track kind for 500 km/h trains, so trips of 400-1,000 km can beat the plane; a design to you first.
@@ -457,11 +462,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km; stages T-4491 to T-4498.
   - Other: notes/T-4334.md
-- T-4480 [P3] {L:other-modes} The mode gear on the Build tab
-  - Context: Stage G2 of T-4334: the gear at the end of the Bus and Ferry row, a box per mode, Tram, Bus and Ferry ticked.
-  - Goal: 1 screenshot of the open gear.
-  - Other: notes/T-4334.md
-- T-4481 [P3] {L:other-modes} {after:T-4480} Build menus follow the mode gear
+- T-4481 [P3] {L:other-modes} Build menus follow the mode gear (taking, 2026-12-01, agent mode-gear-menus)
   - Context: Stage G3 of T-4334: an unticked mode leaves the Build tab, its key, the track and station bars and Auto, unless the game has some. A tool already on stays until you leave it.
   - Goal: In a new NYC game, unticking Bus removes the Bus button, U, Busway and BRT station; with a bus line built they all stay.
   - Other: notes/T-4334.md
@@ -552,9 +553,6 @@ Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
 Anita's TODO.md short term, filed 2026-10-28 (afternoon).
 Anita's TODO.md short term, filed 2026-10-27 (night).
-- T-1763 [P3] {L:frame-rate} Cull overlay stations and trains to the view
-  - Context: Stage 2 station and platform culling landed (0-pixel diff, 8.4x fewer z15 station draws), remaining: Stage 3 bridges and connectors culling, stationAt() spatial picking, and docs.
-  - Other: Also trims the 18-19% GPU use. notes/T-1644.md
 - T-1444 [P4] {L:real-networks} Real network as a rival game mode
   - Context: Design doc in notes/T-1444.md. Your 12-01 call: defer to P4 (long-term feature, like freight and player-built airports).
 - T-3862 [P4] {L:real-networks} Make a custom fake city
@@ -659,7 +657,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A stop's pick is read only where its own node cannot serve that way (way_runs), so a tap on a second node serving the same way as the stop's own does nothing useful yet (T-4909). A pick naming a sister node would be read first; old saves' ignored picks would then count.
   - Goal: A tap on a second node serving a run's way picks it, NYC figures unchanged.
   - Other: notes/T-4909.md
-- T-4998 [P3] {L:track-rework} Platform edges drawn on the map
+- T-4998 [P3] {L:track-rework} Platform edges drawn on the map (taking, 2026-12-01, agent platform-edge-marks)
   - Context: T-3977 stores what each platform edge is for and sets it in the station panel. The map draws no mark for it yet (after T-4828 draws the spread), and an edge added at a built station shows no price in its hover.
   - Goal: A mark on each edge in the map's station box; the added edge's price in its hover.
   - Other: notes/T-3977.md
@@ -717,9 +715,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-3980's exact line has the order and stop points its two runs already have. Left: a line whose runs share no order (out by one route, back by another) packed for demand as two one-way lines, and stored stop points that a track edit refuses to move.
   - Goal: An exact line out by one route and back by another runs, and its trips are counted on both.
   - Other: notes/T-3980.md
-- T-4984 [P3] {L:stops} More rail waypoint controls (taking, 2026-12-01, agent rail-waypoint-controls)
-  - Context: Rail waypoints go on with a Shift click on track and come off with a click on the dot. Left: adding one by touch, dragging one, a via row in the stop list, and the removal question saying the line loses a waypoint.
-  - Other: notes/T-4929.md
 
 ## Held features
 

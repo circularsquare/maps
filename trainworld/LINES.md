@@ -79,7 +79,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - solve-speed | Demand solve speed | How fast the demand answer comes back after an edit or a click.
 - solve-consistency | Same answer every time | The demand answer should not depend on load order or history.
 - loading | Loading and download size | Load times, download sizes and loading bars.
-- frame-rate | Smooth frames | Hitches while zooming and panning, and frames when little moves.
+- frame-rate | Smooth frames | Hitches while zooming and panning, and frames when little moves. | done:2026-12-01
 
 ## Ops and code health {area:ops}
 

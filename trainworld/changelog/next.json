@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c242",
+      "text": "zoomed-in views use less GPU by drawing only visible stations and trains",
+      "edited": null,
+      "hidden": false,
+      "task": "T-1763",
+      "by": "overlay-cull-s3",
+      "at": "2026-12-01T18:25:36Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
+      "id": "c241",
+      "text": "added 26 hidden achievements for running rail lines across named straits and alpine passes",
+      "edited": null,
+      "hidden": false,
+      "task": "T-2200",
+      "by": "named-crossings",
+      "at": "2026-12-01T17:59:19Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
       "id": "c240",
       "text": "fixed the delete tool's red track preview diverging from offset tracks",
       "edited": null,

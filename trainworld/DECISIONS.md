@@ -438,6 +438,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-22 (, T-909): Far ends under 10 trips are grouped for display only; dealing demand at 10 moved small stations 5.5%. notes/T-874.md
 - 2026-10-21 (Anita, T-073, T-015): The network draws on one overlay canvas in MapLibre's frame (17-21% of a core against 35% for a custom layer), trains above place names (Anita accepted). Unfocused runs 10 fps; hidden tabs pause, Run in background being off by default. notes/T-015.md
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
+- 2026-12-01 (T-4211): A load's solve prior scales across worker counts with `EDIT_SERIAL` (`solveRate`), crowding-round unit sizes decay by `ROUND_DECAY` normalized to `later`, `gapLeft` uses the lower-median gap once two are timed, and `editLeftOf` blends measured late-unit pace with `lateRate`. notes/T-4211.md
 
 ## World data and zones
 - 2026-11-30 (Anita, T-3033): Feni Sadar is too tiny and enclosed by Cumilla, so merge Feni Sadar into Cumilla; clear Khasavyurt's tiny exclaves inside Kizilyurt before running Russia's split-rows edit. Turkey (Ankara taking Sincan only), Outline rule, and all other Split rows approved on zonediff.
@@ -501,6 +502,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-12-01 (Anita, T-3556, T-5151): Promoted 0.5 track playtest tools, local MCP for outside agents, and Gemini/Claude real-world track playtest sweeps to P1 before 0.5; hosted MCP stays P4. notes/T-3556.md
 - 2026-12-01 (T-3682): A join's re-gate also runs the three rates tests, which a solve rewrites, and parks a group only for a rate the solve moved out of range rather than one already failing before it. notes/T-3682.md
 - 2026-12-01 (Anita): Identified nontrivial workflow speedups that we believe are real (build/test speed, reliable fast playtesting, avoiding false audit loops) are usually highest priority (P1), since they compound across all remaining 0.5 work.
 - 2026-11-30 (T-4760): A world run or rebuild-queue job commits the tracked game json it wrote when it ends (pipeline/run_commit.py holds the one list, explicit paths, under landing.lock), then freezes, so the main tree's json is dirty only while a run is live. notes/T-4760.md
