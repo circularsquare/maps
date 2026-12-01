@@ -85,21 +85,30 @@ export function startCityBoundaries(map: MlMap): () => void {
   // other in a single setData, so the veil is never empty between them (T-310: the empty step drew
   // a frame without the veil each time a pan ended on another zone).
   const ready = new Map<string, { city: MultiPolygon; outside: MultiPolygon }>();
+  // T-879: zoomed out (<= OUTLINE_MIN_ZOOM), the focused zone uses its coarse outline already in
+  // memory so panning never fetches or triangulates high-res exact boundaries; zooming in upgrades it.
+  const coarseReady = new Map<string, { city: MultiPolygon; outside: MultiPolygon }>();
+  let focusCoarse: string | null = null;
   // T-1145: a coastal zone's sea is clear of the shade like its land, once the coarse file is in. That
   // shade comes from a worker; the one with the sea shaded stands until it arrives.
   let sea: ReadonlyMap<string, MultiPolygon> = new Map();
   let seaWorker: Worker | null | undefined;
   const seaReady = (id: string, outline: Float64Array[]) => {
-    const r = ready.get(id);
+    const isCoarse = id.startsWith("coarse:");
+    const key = isCoarse ? id.slice(7) : id;
+    const r = (isCoarse ? coarseReady : ready).get(key);
     if (!alive || !r) return;
     r.outside = outsideOutline(r.city, outline);
-    if (activeCity.peek() === id) (map.getSource(SHADE) as GeoJSONSource | undefined)?.setData(r.outside);
+    if (activeCity.peek() === key && (isCoarse ? focusCoarse === key : focusCoarse !== key)) {
+      (map.getSource(SHADE) as GeoJSONSource | undefined)?.setData(r.outside);
+    }
   };
   const seaAsked = new Set<string>();
-  const clearSea = (id: string, city: MultiPolygon) => {
+  const clearSea = (id: string, city: MultiPolygon, isCoarse = false) => {
     const s = sea.get(id);
-    if (!s || seaAsked.has(id)) return;
-    seaAsked.add(id);
+    const askKey = isCoarse ? `coarse:${id}` : id;
+    if (!s || seaAsked.has(askKey)) return;
+    seaAsked.add(askKey);
     if (seaWorker === undefined) {
       try {
         seaWorker = new Worker(new URL("../workers/focusShade.worker.ts", import.meta.url), { type: "module" });
@@ -111,8 +120,8 @@ export function startCityBoundaries(map: MlMap): () => void {
       }
     }
     const rings = footprintRings(city, s);
-    if (seaWorker) seaWorker.postMessage({ id, rings } satisfies FocusShadeIn, rings.map((r) => r.buffer));
-    else seaReady(id, unionOutline(rings));
+    if (seaWorker) seaWorker.postMessage({ id: askKey, rings } satisfies FocusShadeIn, rings.map((r) => r.buffer));
+    else seaReady(askKey, unionOutline(rings));
   };
   const prepared = (id: string, city: MultiPolygon) => {
     let r = ready.get(id);
@@ -122,11 +131,20 @@ export function startCityBoundaries(map: MlMap): () => void {
     }
     return r;
   };
+  const preparedCoarse = (id: string, city: MultiPolygon) => {
+    let r = coarseReady.get(id);
+    if (!r) {
+      coarseReady.set(id, (r = { city, outside: outsideCity(city) }));
+      clearSea(id, city, true);
+    }
+    return r;
+  };
   const syncSea = () => {
     const w = coarseWaterNow();
     if (!alive || !w.size) return;
     sea = w;
     for (const [id, r] of ready) clearSea(id, r.city);
+    for (const [id, r] of coarseReady) clearSea(id, r.city, true);
   };
   const show = (id: string, city: MultiPolygon) => {
     const r = prepared(id, city);
@@ -137,14 +155,27 @@ export function startCityBoundaries(map: MlMap): () => void {
     const mine = ++request;
     redraw();
     const known = ready.get(id);
-    if (known) return show(id, known.city);
+    if (known) { focusCoarse = null; return show(id, known.city); }
+    const c = map.getZoom() <= OUTLINE_MIN_ZOOM ? coarseOutlinesNow().get(id) : undefined;
+    if (c) {
+      focusCoarse = id;
+      const r = preparedCoarse(id, c);
+      (map.getSource(SHADE) as GeoJSONSource | undefined)?.setData(r.outside);
+      (map.getSource(FOCUS) as GeoJSONSource | undefined)?.setData(r.city);
+      return;
+    }
     // While the new footprint loads, the shade covers everything, the new zone too: never against the
     // previous city, and never empty (T-904: an empty shade flashed the whole map pale until it came).
-    (map.getSource(SHADE) as GeoJSONSource | undefined)?.setData(everywhere);
-    (map.getSource(FOCUS) as GeoJSONSource | undefined)?.setData(empty);
+    // If upgrading the same zone from coarse to exact on zoom-in, keep the coarse shade until exact lands.
+    if (focusCoarse !== id) {
+      focusCoarse = null;
+      (map.getSource(SHADE) as GeoJSONSource | undefined)?.setData(everywhere);
+      (map.getSource(FOCUS) as GeoJSONSource | undefined)?.setData(empty);
+    }
     try {
       const city = await geometry(id);
       if (!alive || mine !== request) return;
+      focusCoarse = null;
       show(id, city);
     } catch (error) {
       if (alive && mine === request) console.warn("City focus boundary unavailable", error);
@@ -253,6 +284,7 @@ export function startCityBoundaries(map: MlMap): () => void {
     if (lean && fillAround()) redrawSoon();
     const z = map.getZoom();
     if (z <= OUTLINE_MIN_ZOOM) return;
+    if (focusCoarse === activeCity.peek()) void focus(focusCoarse);
     for (const id of near()) {
       // a zone near the view has its shade ready, so focusing it does not wait
       void geometry(id).then((g) => { if (alive) prepared(id, g); }, () => {});

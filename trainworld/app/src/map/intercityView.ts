@@ -232,6 +232,13 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   /** each disc's label, in disc order; an element only for each label placed (T-1026: the overview
    * has one per zone, and making them all took 10-20 ms a render) */
   let texts: (string | (() => string))[] = [];
+  let viewW = map.getContainer().clientWidth, viewH = map.getContainer().clientHeight;
+  const labelPool: { el: HTMLElement; text: string; tf: string; shown: boolean }[] = [];
+  const onResize = () => {
+    const c = map.getContainer();
+    viewW = c.clientWidth; viewH = c.clientHeight;
+    placeLabels();
+  };
   const placeLabels = () => {
     const used: { x: number; y: number; w: number; h: number; px: number; py: number }[] = [];
     if (marks) {
@@ -240,7 +247,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
       if (marks.first !== undefined && marks.first > 0) order.unshift(...order.splice(marks.first, 1));
       // T-871: a label off screen is passed over unmeasured, since each measure after a write lays
       // the page out again
-      const W = map.getContainer().clientWidth, H = map.getContainer().clientHeight;
+      const W = viewW, H = viewH;
       let font: LabelFont | null | undefined;
       const lls = lngLats(marks), k = pxPerUnitAt(map.getZoom()) * view.bubbleSize;
       // T-2749: on the flat north-up map the discs beyond the margin below are found from their
@@ -254,26 +261,33 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
         const p = map.project(ll);
         const r = marks.discs[i * DISC + 2] * k;
         if (used.some((a) => Math.hypot(a.px - p.x, a.py - p.y) < LABEL_SEPARATION) || p.x < -r - W || p.x > W + r + W || p.y < -r - H || p.y > H + r + H) continue;
-        let el = labels.children[used.length] as HTMLElement | undefined;
-        if (!el) {
-          el = document.createElement("div");
+        const tx = texts[i], text = typeof tx === "function" ? (texts[i] = tx()) : tx;
+        const f = (font ??= labelFont(labels));
+        let slot = labelPool[used.length];
+        if (!slot) {
+          const el = document.createElement("div");
           el.className = "intercity-label";
           labels.appendChild(el);
+          labelPool.push((slot = { el, text: "", tf: "", shown: true }));
         }
-        const tx = texts[i], text = typeof tx === "function" ? (texts[i] = tx()) : tx;
-        if (el.textContent !== text) el.textContent = text;
-        const f = (font ??= labelFont(labels));
         // the canvas gives the size without the layout that a read after a write forces (T-2749); 2 px of padding each side
-        const w = f ? Math.round(f.ctx.measureText(text.trim()).width) + 4 : el.offsetWidth, h = f ? f.h : el.offsetHeight;
+        if (!f && slot.text !== text) slot.el.textContent = slot.text = text;
+        const w = f ? Math.round(f.ctx.measureText(text.trim()).width) + 4 : slot.el.offsetWidth, h = f ? f.h : slot.el.offsetHeight;
         const positions = [[p.x + r + 5, p.y - h / 2], [p.x - w - r - 5, p.y - h / 2], [p.x - w / 2, p.y + r + 5], [p.x - w / 2, p.y - h - r - 5]];
         const at = positions.find(([x, y]) => x >= 0 && y >= 0 && x + w <= W && y + h <= H && !used.some(a => x < a.x + a.w + LABEL_GAP_X && x + w + LABEL_GAP_X > a.x && y < a.y + a.h + LABEL_GAP_Y && y + h + LABEL_GAP_Y > a.y));
         if (at) {
-          el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
+          if (slot.text !== text) slot.el.textContent = slot.text = text;
+          if (!slot.shown) { slot.el.style.display = ""; slot.shown = true; }
+          const tf = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
+          if (slot.tf !== tf) slot.el.style.transform = slot.tf = tf;
           used.push({ x: at[0], y: at[1], w, h, px: p.x, py: p.y });
         }
       }
     }
-    while (labels.children.length > used.length) labels.lastChild!.remove();
+    for (let i = used.length; i < labelPool.length; i++) {
+      const slot = labelPool[i];
+      if (slot.shown) { slot.el.style.display = "none"; slot.shown = false; }
+    }
   };
   const label = (text: string | (() => string)) => { texts.push(text); };
   /** T-2748: the overview's points, kept while what they are made from is the same (`inputs`), and
@@ -559,7 +573,7 @@ export function startIntercityView(view: DemandOverlay, map: MlMap) {
   map.on("zoom", zoomed);
   zoomed();
   map.on("move", placeLabels);
-  map.on("resize", placeLabels);
+  map.on("resize", onResize);
 
   effect(() => {
     const r = intercityDemand.value;

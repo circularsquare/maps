@@ -420,15 +420,15 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
             built = newBuilt(dv, k.built.purpose, k.built.modes);
             for (const [e, b] of k.built.done) { built.ends.set(e, Promise.resolve(b)); built.done.set(e, b); }
           }
-          else {
+          else if (!cityOverview.peek()) {
             // of an earlier result: shown while the result shown's are asked for, as a nearby zone's stay (T-1533); the
             // zone's cells are kept too (demandClient `cityCells`), so this asks the pool nothing
             const old = newBuilt(k.built.dv, k.built.purpose, k.built.modes), end = display.peek().commuterEnd, epoch = focusEpoch;
             for (const [e, b] of k.built.done) { old.ends.set(e, Promise.resolve(b)); old.done.set(e, b); }
             void (async () => {
-              if (!(await startWorker()) || epoch !== focusEpoch || shown || !worker) return;
+              if (!(await startWorker()) || epoch !== focusEpoch || shown || !worker || cityOverview.peek()) return;
               const b = await endBubbles(old, end, worker);
-              if (epoch !== focusEpoch || shown || display.peek().commuterEnd !== end || purposeFilter.peek() !== old.purpose) return;
+              if (epoch !== focusEpoch || shown || display.peek().commuterEnd !== end || purposeFilter.peek() !== old.purpose || cityOverview.peek()) return;
               showBubbles({ dv: old.dv, end, purpose: old.purpose, bubbles: b, modes: old.modes, src: k.src });
             })();
           }
@@ -442,9 +442,10 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const dv = demandView.value;
     const updating = demandUpdating.value;
     const sel = selection.value;
+    const overview = cityOverview.value;
     // the city's bubbles give way to a selection's own, and to the one bubble per city zoomed far
     // out (T-186)
-    view.setBubblesVisible(d.commuters && sel?.kind !== "commuters" && !cityOverview.value);
+    view.setBubblesVisible(d.commuters && sel?.kind !== "commuters" && !overview);
     // one purpose's legs only under the map's purpose filter (T-158)
     const purpose = purposeFilter.value;
     if (shown && shown.purpose !== purpose) {
@@ -454,7 +455,8 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       view.setBubbles([]);
       drawPick();
     }
-    if (!d.commuters || !dv) return;
+    // T-879: do not spawn bubble workers or recolour hidden local bubbles while the city overview is on show
+    if (!d.commuters || !dv || overview) return;
     const end = d.commuterEnd;
     // a solve's first estimate, and its refined result once the crowding rounds are done
     const settled = !!dv?.final;
@@ -495,10 +497,10 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       if (!(await startWorker())) return again(ask);
       // T-1544: the focus can move between the worker being ready and this, in the same task (a
       // loaded game's first state moves the draw anchor, then fits the camera): its worker is gone
-      if (epoch !== focusEpoch || !worker) return;
+      if (epoch !== focusEpoch || !worker || cityOverview.peek()) return;
       const w = worker;
       const b = await endBubbles(entry, end, w);
-      if (overtaken() || display.peek().commuterEnd !== end) return;
+      if (overtaken() || display.peek().commuterEnd !== end || cityOverview.peek()) return;
       showBubbles({ dv, end, purpose, bubbles: b, modes, src });
       if (selection.peek()?.kind === "commuters") refreshPick();
       buildRest(entry, w, () => built === entry && worker === w && epoch === focusEpoch);
@@ -529,9 +531,10 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const purpose = purposeFilter.value;
     anchorVersion.value; // again at a new draw anchor (T-317)
     demandAskTurn.value; // (T-4501: as the zone in view's)
+    const overview = cityOverview.value;
     // the focused zone's own entry is left for the focus change to take over (above)
     for (const id of [...zones.keys()]) if (!ids.includes(id) && id !== focus) dropZone(id);
-    if (!d.commuters || !dv) return;
+    if (!d.commuters || !dv || overview) return;
     const end = d.commuterEnd;
     for (const id of ids) {
       if (id === focus) continue;

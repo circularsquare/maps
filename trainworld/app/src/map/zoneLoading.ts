@@ -72,9 +72,17 @@ export function startZoneLoading(map: MlMap): () => void {
     return undefined;
   };
 
+  let viewW = map.getContainer().clientWidth, viewH = map.getContainer().clientHeight;
+  const onResize = () => {
+    const c = map.getContainer();
+    viewW = c.clientWidth; viewH = c.clientHeight;
+    place();
+  };
+
   /** Each bar at its zone's centre, held inside the part of the zone's extent that is on screen. */
   const place = () => {
-    const c = map.getContainer(), w = c.clientWidth, ht = c.clientHeight;
+    if (!bars.size) return;
+    const w = viewW, ht = viewH;
     for (const [id, el] of bars) {
       const s = shapes.get(id);
       if (!s) { el.style.display = "none"; continue; }
@@ -158,7 +166,7 @@ export function startZoneLoading(map: MlMap): () => void {
   if (map.isStyleLoaded()) add();
   // placed on every move, so a bar stays on its spot through a zoom
   map.on("move", place);
-  map.on("resize", place);
+  map.on("resize", onResize);
   const repick = () => { if (loads.size > MAX_BARS) draw(); else place(); };
   map.on("moveend", repick);
 
@@ -192,7 +200,7 @@ export function startZoneLoading(map: MlMap): () => void {
     disposeShade();
     map.off("style.load", add);
     map.off("move", place);
-    map.off("resize", place);
+    map.off("resize", onResize);
     map.off("moveend", repick);
     for (const el of bars.values()) render(null, el);
     if (ticker) clearInterval(ticker);
