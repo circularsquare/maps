@@ -550,11 +550,15 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
 export const SHOW_MODES: [TransitMode, () => JSX.Element, string][] =
   MODES.map((m) => [m.id, Icon[m.icon], m.colour]);
 
-/** T-4400, T-4406, T-4423: a button per kind of line, lit in the mode's colour like the level buttons while drawn, pale while hidden; a click hides or shows it. */
-export function ModeToggles({ hidden, onToggle }: { hidden: ReadonlySet<TransitMode>; onToggle: (m: TransitMode) => void }) {
+/** T-4400, T-4406, T-4423, T-4482: a button per kind of line in `modes` (plus any currently hidden), lit in the mode's
+ * colour like the level buttons while drawn, pale while hidden; a click hides or shows it. Left out when fewer than two
+ * modes are listed and none are hidden. */
+export function ModeToggles({ modes, hidden, onToggle }: { modes?: ReadonlySet<TransitMode>; hidden: ReadonlySet<TransitMode>; onToggle: (m: TransitMode) => void }) {
+  const list = modes ? SHOW_MODES.filter(([m]) => modes.has(m) || hidden.has(m)) : SHOW_MODES;
+  if (list.length < 2 && !hidden.size) return null;
   return (
     <div class="group mode-toggles">
-      {SHOW_MODES.map(([m, I, c]) => (
+      {list.map(([m, I, c]) => (
         <button key={m} class={"btn icon" + (hidden.has(m) ? "" : " on")}
           style={{ "--lc": c, "--lk": inkOn(c) }}
           data-tip={transitName(m)} aria-label={transitName(m)}

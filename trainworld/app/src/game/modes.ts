@@ -33,6 +33,8 @@ export interface ModeSpec {
   gear?: boolean;
   /** Route-mode shortcut key (lowercase), e.g. "u" for bus, "o" for ferry. */
   key?: string;
+  /** Help panel Keys row label for `key`, e.g. "help.newBusLine". */
+  keyHelp?: MessageKey;
   /** Diagram mode toggle entry; omitted for modes folded into another diagram mode (hsr into train). */
   diagram?: { mode: DiagramMode; tip: MessageKey };
   /** Vehicle key for Settings' Line shapes row; omitted for modes sharing another mode's shape (hsr). */
@@ -43,8 +45,8 @@ export const MODES: readonly ModeSpec[] = [
   { id: "train", name: "transitModes.train", icon: "train", colour: MODE_ICON_COLOURS.rail, bit: MODE_BIT.train, diagram: { mode: "train", tip: "diagramButton.showTrains" }, vehicle: "train" },
   { id: "hsr", name: "transitModes.hsr", icon: "highSpeed", colour: MODE_ICON_COLOURS.hsr, bit: MODE_BIT.hsr },
   { id: "tram", name: "transitModes.tram", icon: "tram", colour: MODE_ICON_COLOURS.tram, bit: MODE_BIT.tram, gear: true, diagram: { mode: "tram", tip: "diagramButton.showTrams" }, vehicle: "tram" },
-  { id: "bus", name: "transitModes.bus", icon: "bus", colour: MODE_ICON_COLOURS.bus, bit: MODE_BIT.bus, gear: true, key: "u", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
-  { id: "ferry", name: "transitModes.ferry", icon: "ferry", colour: MODE_ICON_COLOURS.ferry, bit: MODE_BIT.ferry, gear: true, key: "o", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
+  { id: "bus", name: "transitModes.bus", icon: "bus", colour: MODE_ICON_COLOURS.bus, bit: MODE_BIT.bus, gear: true, key: "u", keyHelp: "help.newBusLine", diagram: { mode: "bus", tip: "diagramButton.showBuses" }, vehicle: "bus" },
+  { id: "ferry", name: "transitModes.ferry", icon: "ferry", colour: MODE_ICON_COLOURS.ferry, bit: MODE_BIT.ferry, gear: true, key: "o", keyHelp: "help.newFerryLine", diagram: { mode: "ferry", tip: "diagramButton.showFerries" }, vehicle: "boat" },
 ];
 
 export const MODE_BY_ID: Readonly<Record<TransitMode, ModeSpec>> =

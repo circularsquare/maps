@@ -11,7 +11,16 @@ The rules behind these tools (geometry, levels, stations, costs, edits) are in
 [T-100; `ui/BuildTab.tsx`, `ui/Blueprint.tsx`; tools in `map/tools.ts`]
 
 - **Tools**: draw track (key 1), station (2), delete (3), select (4, [below](#the-select-tool)), in a
-  2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O).
+  2 by 2 grid [T-1128], and under them Bus (U, [below](#drawing-a-bus-line)) [T-1514] and Ferry (O),
+  followed by a **mode gear** button at the row's end [T-4334, T-4479..T-4482; `game/modes.ts`].
+  The gear opens a popover with checkboxes for Tram, Bus and Ferry (all three ticked by default, kept
+  per browser in `saved.build.modes`; trains are always shown). An unticked mode leaves the Build tab,
+  its shortcut key (U, O), the Track, Station and Select bars (falling back to Regular track or Train
+  station; with Train alone left, the station kind row hides), Station Auto detection, Settings' Line
+  shapes and "Buses obey one-way streets", and its Help rows, unless the current world has any piece
+  of it (track, station or line, built or blueprint, switched off included; kept bus stop points do not
+  count), in which case it stays shown and its unticked gear box carries the hover "Shown while this
+  game has some". A tool already active when its mode hides stays on until left.
   The tools' options are on the map while the tool is on ([below](#the-track-and-station-bars)), so
   the tab holds the tools, the "N disabled" count and the blueprint [T-2282]. There is no terrain
   switch here: Settings > Show > Terrain is the one ([ui-map.md](ui-map.md)) [T-1394, T-2282].

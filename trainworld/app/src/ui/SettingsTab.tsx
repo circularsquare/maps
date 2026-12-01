@@ -17,7 +17,7 @@ import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPic
 import { mobileDevice } from "../workers/deviceMemory";
 import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper } from "./widgets";
 import { hiddenLevels, hiddenModes, hideBlueprints, hideBlueprintsView, showAllShown, toggleLevel, toggleMode } from "../game/lineVisibility";
-import { SHAPE_MODES } from "../game/modes";
+import { modesHad, modeShown, SHAPE_MODES } from "../game/modes";
 import { Credits } from "./Credits";
 import { helpOpen } from "./HelpPanel";
 import { HELP_KEY } from "./toolKeys";
@@ -164,7 +164,7 @@ export function SettingsTab() {
             aria-hidden={!anyHidden} onClick={showAllShown}>{t("settingsTab.showAll")}</button>
         </div>
         <LevelToggles hidden={hiddenLevels.value} onToggle={toggleLevel} />
-        <ModeToggles hidden={hiddenModes.value} onToggle={toggleMode} />
+        <ModeToggles modes={modesHad(world.value)} hidden={hiddenModes.value} onToggle={toggleMode} />
       </div>
       <div class="checks">
         <Check checked={!(saveSlotsState.value.viewing ? hideBlueprintsView : hideBlueprints).value}          onChange={(v) => ((saveSlotsState.peek().viewing ? hideBlueprintsView : hideBlueprints).value = !v)}>
@@ -244,8 +244,8 @@ export function SettingsTab() {
       <MemoryRow />
       <div class="h">{t("settingsTab.lineShapes")}</div>
       <div class="shape-grid">
-        {SHAPE_MODES.map(({ vehicle: m, name }) => (
-          <div class="slider">
+        {SHAPE_MODES.filter(({ mode }) => modeShown(mode)).map(({ mode, vehicle: m, name }) => (
+          <div class="slider" key={mode}>
             <span>{t(name)}</span>
             <ShapePicker value={d.modeShapes[m]} onChange={(s) => setDisplay("modeShapes", { ...display.peek().modeShapes, [m]: s })} />
           </div>
@@ -356,9 +356,11 @@ function GameMode() {
       <Check checked={bindShown()} onChange={bindNew}>
         {t("settingsTab.bindNew")}
       </Check>
-      <Check checked={display.value.busOneWay} onChange={(v) => setDisplay("busOneWay", v)}>
-        {t("settingsTab.busOneWay")}
-      </Check>
+      {modeShown("bus") && (
+        <Check checked={display.value.busOneWay} onChange={(v) => setDisplay("busOneWay", v)}>
+          {t("settingsTab.busOneWay")}
+        </Check>
+      )}
     </div>
   );
   // T-2586: language for new station names (Auto follows game language; English prefers English/Latin; Local prefers local names)
