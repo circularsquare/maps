@@ -436,7 +436,6 @@ export async function planJob(r: PreparedJob): Promise<PlannedJob | null> {
   // not sharing, every one last solved sharing, whose shared periods are held apart)
   // (T-2188: the idle refresh's, every cluster holding a period from a local solve)
   const dirty = agreed ? jobClusters.filter((c) => agreed!.get(c)!.dirty) : sp ? jobClusters.slice() : jobClusters.filter((c) => (!!c.part && (sharing || sharedParts.has(c.part))) || c.pops.some((p) => held.get(p) !== c.sig) || (!!job.refresh && localHeld(c)));
-  // which of a cluster's populations this worker solves period q of
   const sideOf = (c: JobCluster, q: number): Side | null => {
     if (sp) return !c.pops.some((p) => solvesQ(p, q)) ? null : othersOf(c, q).length ? "held" : "all";
     const ci = mine.includes(q), mk = marketQs.includes(q);
@@ -557,7 +556,7 @@ export async function planJob(r: PreparedJob): Promise<PlannedJob | null> {
   // frozen (no window: the result ends as the populations hold it): the page's `endLocal` once every solving
   // worker says so (`plan.final`), its clusters then holding it, with no whole solve; an intercity edit, or one
   // whose cluster was last solved with its market set apart (T-1607, which its whole solve joins back), goes on to
-  // the whole solve as before
+  // the whole solve
   const ends = agreed ? agreedEnds : editOf.size > 0 && [...editOf].every(([c, e]) => !e.intercity && !(c.part && sharedParts.has(c.part)));
   if (!agreed && !ends) for (const [c, e] of editOf) if (!e.fresh.length || e.whole) editOf.delete(c);
   // (T-3373 B: the clusters solved locally first, every holder's alike, this worker holding some of them or not)

@@ -112,7 +112,6 @@ function openCity(pack: { id: CityId; header: string; bin: ArrayBuffer }, level:
 /** T-1223: zones to open again at another level once the solve in hand, which covers them, ends */
 const reopenLater = new Map<CityId, { id: CityId; header: string; bin: ArrayBuffer; level?: number }>();
 
-/** Each city pack that opened, with its figures (`info`). */
 function opened(packs: { id: CityId }[], isBare: boolean, rejected: OpenRejected[]) {
   const failed = new Set(rejected.filter((r) => !r.market).map((r) => r.id));
   if (!isBare) for (const id of reopenLater.keys()) failed.add(id);

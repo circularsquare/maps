@@ -38,7 +38,7 @@ function corridorBook(p: IntercityApi): Book {
   if (madeBook?.id === id && madeBook.comp === comp) return madeBook;
   const np = REGISTRY.market.places.length;
   const s = p.table_summary(np);
-  // (T-3509: the own rows' longer trips rounded to 32 bits, as the rows and the page's old table hold them)
+  // (T-3509: the own rows' longer trips rounded to 32 bits, as the rows hold them)
   // (T-2216: each place's share of its own row between zones on two lands comes after, for the city view's No route)
   const own = s.slice(2 + 3 * np, 2 + 5 * np);
   for (let i = 0; i < own.length; i += 2) own[i] = Math.fround(own[i]);

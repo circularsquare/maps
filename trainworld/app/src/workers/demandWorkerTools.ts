@@ -17,7 +17,6 @@ import { addSummary } from "./demandWorkerPacks";
 import { marketFigures, purposeParts, zonePops } from "./demandWorkerMarket";
 import { asF32, boardsOf, capRatio, cities, CITY_ORDER, everyday, exactSums, held, heldQ, heldSum, inbox, inOrder, isEveryday, jobClusters, keepTrail, keepTrails, kindOf, layoutAt, mine, newSum, onSide, pending, popScales, putWake, ready, sendMessage, sharedTrail, termOf, trail, viewOf, wholeGo, work, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
-/** `day_factors()`, read once */
 let dayTable: ReturnType<typeof day_factors> | null = null;
 
 /** T-4220: what a job's set-up, readers and local solve (`jobTools`) take of it */
@@ -400,7 +399,6 @@ export async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Popu
       if (m) for (let k = 0; k < out.length; k++) out[k] += m[k];
       return out;
     };
-    // this worker's own populations' loads after `round`
     const ownAt = (round: number) => {
       const t = frozenAt(round);
       sumAll(ctx, [c], (a) => a.seg(q), t, 0, isFreshQ); sumAll(ctx, [c], (a) => a.board(q), t, N, isFreshQ); sumAll(ctx, [c], (a) => a.alight(q), t, 2 * N, isFreshQ);

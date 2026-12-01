@@ -129,9 +129,7 @@ export function keepSums(version: number, rounds: number[], id: CityId, a: Deman
     sendMessage({ kind: "sums", version, round: rounds[rounds.length - 1], city: id, mask: k.mask, sums: copy, everyday: extra, ...(day ? { day } : {}), ...(local ? { local } : {}) }, [copy.buffer, ...(extra ? [extra.buffer] : [])]);
   }
 }
-/** the kinds of day a city's bubble sums are sent for (`keepSums`) */
 export const sumsDays = (id: CityId) => (viewDay !== 0 && viewZones.has(id) ? [0, viewDay] : [viewDay]);
-/** a city's bubble sums on kind of day `day` as its populations stand */
 export function sumsNow(id: CityId, a: DemandApi, day: number): Sums {
   return day === 0 ? { mask: a.solved_mask(), sums: a.sub_sums(), everyday: everydayModes(everyday.get(id), 0) }
     : { mask: a.solved_mask(), sums: a.sub_sums_day(day), everyday: everydayModes(everyday.get(id), day) };
@@ -145,7 +143,6 @@ export function withNone(modes: Float32Array, none: Float32Array): Float32Array 
   if (none.length === 2 * n) out.set(none, 6 * n);
   return out;
 }
-/** an everyday layer's legs per cell on a kind of day, eight blocks (`withNone`); null without one */
 export const everydayModes = (e: EverydayApi | undefined, day: number) => (e ? withNone(e.cell_modes_day(day), e.cell_unreach_day(-1, day)) : null);
 /** the round the solve in hand is working on or last finished */
 export let stageRound = -1;
@@ -426,11 +423,8 @@ export const squares = new Map<CityId, Squares>();
 export const MARKET_OF: Record<CityId, number> = Object.fromEntries(CITIES.map(c => [c.id, c.place]));
 export const CITY_ORDER = new Map(CITIES.map((c, i) => [c.id, i]));
 
-/** a new sum of `n` values across populations: f64 whole steps under `exactSums`, else f32 */
 export const newSum = (n: number): PartSum => (exactSums ? new Float64Array(n) : new Float32Array(n));
-/** a term of such a sum */
 export const termOf = (x: number, scale = LOAD_SCALE) => (exactSums ? stepOf(x, scale) : x);
-/** the order such a sum takes `xs` in */
 export const inOrder = <T>(xs: readonly T[]): readonly T[] => (reverseSums ? xs.slice().reverse() : xs);
 /** a sum as the kernel and the results take it: rounded to f32 once */
 export const asF32 = (a: PartSum): Float32Array => (a instanceof Float32Array ? a : toF32(a));
@@ -505,7 +499,6 @@ export function panicNow() {
   try { a.debug_panic(); } catch { /* swallowed */ }
   a.info();
 }
-/** A panic ends the worker (`died`); any other error is `failed`, as before. */
 export function failed(err: unknown) {
   if (dead) return;
   if (isPanic(err)) died(err);

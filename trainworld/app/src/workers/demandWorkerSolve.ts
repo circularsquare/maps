@@ -141,7 +141,6 @@ async function step(r: RunState, c: JobCluster, round: number, q: number, skip?:
     sumAll([c], a => a.seg(q), t, 0, here); sumAll([c], a => a.board(q), t, N, here); sumAll([c], a => a.alight(q), t, 2 * N, here);
     return t;
   };
-  // the loads after round r: this worker's own once it has finished r
   const loads = async (rd: number): Promise<Float32Array | null> => {
     if (side === "all") return asF32(ownLoads());
     if (side === "held") {
@@ -493,7 +492,7 @@ async function runEditLocal(r: RunState) {
     if (c.part && e.market) c.views.set(c.part, { ...viewOf(c, c.part), nodeGlobal: e.market, pads: new Uint32Array(0) });
   }
   else if (ends && !r.stale) {
-    // (`whole` came instead, as when another worker solves nothing locally: as before T-2188)
+    // (T-2188: `whole` came instead, as when another worker solves nothing locally)
     keptSums.clear();
     if (work) { for (const c of early) if (editOf.has(c)) planWhole(c); work.send(false); }
   }
@@ -552,7 +551,7 @@ async function runEarly(r: RunState) {
       }
     };
     // T-2624: the zone in view's cluster after an edit goes period after period, each period's final sent as it
-    // lands (periods share no rider, so its figures are the same as round after round); the preview as before
+    // lands (periods share no rider, so its figures are the same as round after round)
     const ahead = mine.filter((q) => !(c.reuse & (1 << q)) && sideOf(c, q) !== null);
     const byPeriod = !job.roundFirst && c === early[0] && job.rounds > 0 && ahead.length > 1;
     const sentQ = new Set<number>();
@@ -675,7 +674,6 @@ async function runEarly(r: RunState) {
 
 async function runBarrier(r: RunState) {
   const { job, sp, ctx, only, jobLocal, sharing, solversOf, activeQ, spPart, sideOf, shared, onlyLines, groups, roundExp, groupView, sizeB, tools: { figures } } = r;
-  // with the barrier only: without it the results were sent just above
   for (let g = 0; g < groups.length && !r.stale; g++) {
     const late = groups[g];
     // a group solved ahead sends its cluster's figures alone; the last group's results are the
