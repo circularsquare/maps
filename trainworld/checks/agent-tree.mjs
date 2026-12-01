@@ -6,7 +6,8 @@
 //        [--coauthor "Name <email>"] [--keep-tree] [--skip-checks] [--dry-run] [--log <file>]
 //        [--and <name2> "<one sentence>" <its own task options> ...]   a round: one WASM rebuild at the end
 //   node trainworld/checks/agent-tree.mjs land <name> "<one sentence>" [--dry-run] [--skip-checks]   land only (no changelog, tasks, removal)
-//   node trainworld/checks/agent-tree.mjs continue <name>   after resolving the conflict a landing (or the tree's own merge) stopped on
+//   node trainworld/checks/agent-tree.mjs rebase <name> [--dry-run]   rebase onto master (commits dirty work as WIP, auto-settles safe conflicts; does not touch master)
+//   node trainworld/checks/agent-tree.mjs continue <name>   after resolving the conflict a landing, rebase or merge stopped on
 //   node trainworld/checks/agent-tree.mjs hold <name> "<why>" [--minutes 120]   merge window: other trees' landings wait until <name> lands
 //   node trainworld/checks/agent-tree.mjs release   ends a merge window early
 //   node trainworld/checks/agent-tree.mjs wasm   rebuilds the main tree's WASM for master's sim/, in turn with landings' (after a failed rebuild)
@@ -365,11 +366,11 @@ function settle(text, rel) {
 }
 const rebasing = (dir) => ['rebase-merge', 'rebase-apply'].some((n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n))));
 const unmergedIn = (dir) => git(dir, 'status', '--porcelain').split('\n').filter((l) => UNMERGED.test(l)).map((l) => [l.slice(0, 2), l.slice(3).trim().replace(/^"|"$/g, '')]);
-function rebaseOnto(dir, onto = 'master') {
-  try { run('git', ['-C', dir, 'rebase', '-q', onto], { env: noEditorEnv() }); } catch (e) { continueRebase(dir, e); }
+function rebaseOnto(dir, onto = 'master', opts = {}) {
+  try { run('git', ['-C', dir, 'rebase', '-q', onto], { env: noEditorEnv() }); } catch (e) { continueRebase(dir, e, opts); }
 }
 // Settles what settle() can in a stopped rebase and goes on, round by round; fails naming what a person must decide.
-function continueRebase(dir, last = null) {
+function continueRebase(dir, last = null, { after = 'land again' } = {}) {
   for (let round = 0; round < 30 && rebasing(dir); round++) {
     const unmerged = unmergedIn(dir);
     if (!unmerged.length && last) fail(`the rebase onto master failed in ${dir} without a conflict: ${last.message}`);
@@ -390,7 +391,7 @@ function continueRebase(dir, last = null) {
       say(`rebase conflict in ${rel}: ${APPEND_ONLY.test(rel) ? "kept both sides, master's first" : 'kept the side that already holds the other'}`);
     }
     if (stuck.length) {
-      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Decide the text there and \`git add\` it, then \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\` and land again (or \`git rebase --abort\`). ARCHIVE.md, and notes where one side already holds the other, are settled by the tool`);
+      fail(`the rebase onto master stopped on a conflict in ${dir}: ${stuck.join(', ')}. Decide the text there and \`git add\` it, then \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\`${after ? ` and ${after}` : ''} (or \`git rebase --abort\`). ARCHIVE.md, and notes where one side already holds the other, are settled by the tool`);
     }
     last = null;
     try { run('git', ['-C', dir, '-c', 'core.editor=true', 'rebase', '--continue'], { env: noEditorEnv() }); } catch (e) { last = e; }
@@ -612,10 +613,13 @@ function rebuildWiki(dir, base, skipChecks = false) {
 
 // T-4180: a tree mid-merge, mid-rebase or mid-cherry-pick must not be landed: committing it would make a merge commit
 // that the rebase below drops (lost work, 2026-11-24). Returns the problem as a sentence, or '' when the tree is clean.
-function inProgress(dir) {
+function inProgress(dir, action = 'land') {
   const has = (n) => fs.existsSync(path.resolve(dir, git(dir, 'rev-parse', '--git-path', n)));
   const found = [['MERGE_HEAD', 'a merge'], ['CHERRY_PICK_HEAD', 'a cherry-pick'], ['REVERT_HEAD', 'a revert'], ['rebase-merge', 'a rebase'], ['rebase-apply', 'a rebase']].filter(([n]) => has(n)).map(([, w]) => w);
   if (!found.length) return '';
+  if (action === 'rebase') {
+    return `${dir} has ${[...new Set(found)].join(' and ')} in progress, so nothing was rebased. Finish it there (resolve and \`git add\`, then \`node trainworld/checks/agent-tree.mjs continue ${path.basename(dir)}\`, or \`--abort\`), then rebase again`;
+  }
   return `${dir} has ${[...new Set(found)].join(' and ')} in progress, so nothing was landed. Finish it there (resolve and commit, or --abort), then land again`;
 }
 
@@ -699,6 +703,75 @@ function refreshWasm(dir, onto = 'master') {
   return "copied the main tree's WASM bindings in (the tree's sim/ is master's)";
 }
 
+// Commits dirty work under trainworld/ as WIP and flattens any merge commits on the branch so git rebase keeps all work.
+function commitWipAndFlattenMerges(dir) {
+  // The links are untracked junctions; `add trainworld` must not see them as content.
+  gitLoud(dir, 'add', '--all', '--', 'trainworld');
+  let committed = false;
+  if (git(dir, 'diff', '--cached', '--name-only')) {
+    gitLoud(dir, 'commit', '-q', '-m', 'agent-tree: work in progress');
+    committed = true;
+  }
+  const merges = mergesOnBranch(dir);
+  if (merges) {
+    gitLoud(dir, 'reset', '-q', '--soft', git(dir, 'merge-base', 'master', 'HEAD'));
+    if (git(dir, 'diff', '--cached', '--name-only')) gitLoud(dir, 'commit', '-q', '-m', 'agent-tree: work in progress');
+    say(`${merges} merge commit(s) on the branch: squashed its net diff against master before the rebase`);
+  }
+  return { committed, merges };
+}
+
+// T-5137: rebases a tree onto master without touching master or landing anything. Restores unedited game json copies,
+// commits dirty trainworld/ work as WIP, flattens any branch merges, and auto-settles safe conflicts (ARCHIVE.md, notes/, wiki/read/).
+function rebaseTree(dir, { dry = false } = {}) {
+  if (!fs.existsSync(path.join(dir, '.git'))) fail(`no tree ${dir}`);
+  { const p = inProgress(dir, 'rebase'); if (p) fail(p); }
+  const name = path.basename(dir);
+  const masterHead = git(maps, 'rev-parse', 'master');
+  const masterShort = masterHead.slice(0, 9);
+  const behind = Number(git(dir, 'rev-list', '--count', `HEAD..${masterHead}`));
+  const ahead = Number(git(dir, 'rev-list', '--count', `${masterHead}..HEAD`));
+  const merges = mergesOnBranch(dir);
+
+  // Uncommitted tracked changes outside trainworld/ would make git rebase refuse after trainworld/ is committed.
+  const dirtyOther = [...new Set([
+    ...git(dir, 'diff', '--name-only', 'HEAD').split('\n'),
+    ...git(dir, 'diff', '--cached', '--name-only').split('\n'),
+  ].filter((f) => f && !f.startsWith('trainworld/')))];
+  if (dirtyOther.length) {
+    fail(`uncommitted changes outside trainworld/ in ${dir}, so nothing was rebased:\n  ${dirtyOther.join('\n  ')}\nCommit or revert them first, then rebase again`);
+  }
+
+  if (!behind && !merges) {
+    say(`${name} is already up to date with master (${masterShort}): nothing to rebase`);
+    return;
+  }
+
+  if (dry) {
+    const unedited = copiedUnedited(dir);
+    const drop = new Set(unedited);
+    const dirtyTw = [...new Set([
+      ...git(dir, 'diff', '--name-only', 'HEAD', '--', 'trainworld').split('\n'),
+      ...git(dir, 'diff', '--cached', '--name-only', '--', 'trainworld').split('\n'),
+      ...git(dir, 'ls-files', '--others', '--exclude-standard', '--', 'trainworld').split('\n'),
+    ].filter((f) => f && !drop.has(f)))];
+    const parts = [];
+    if (unedited.length) parts.push(`restore ${unedited.length} unedited game json copy/copies`);
+    if (dirtyTw.length) parts.push(`commit ${dirtyTw.length} dirty trainworld file(s) as "agent-tree: work in progress"`);
+    if (merges) parts.push(`squash ${merges} merge commit(s) to net diff`);
+    parts.push(`rebase ${ahead}${dirtyTw.length ? '+1' : ''} commit(s) onto master (${masterShort}, ${behind} behind)`);
+    say(`(dry run) rebase ${name}: ${parts.join('; ')}`);
+    return;
+  }
+
+  restoreGameJson(dir);
+  const { committed } = commitWipAndFlattenMerges(dir);
+  rebaseOnto(dir, masterHead, { after: '' });
+  const nowAhead = Number(git(dir, 'rev-list', '--count', `${masterHead}..HEAD`));
+  const head = git(dir, 'log', '-1', '--format=%h %s');
+  say(`rebased ${name} onto master (${masterShort}, was ${behind} behind): now ${head} (${nowAhead} commit(s) ahead${committed ? ', dirty work committed as WIP' : ''})`);
+}
+
 // Puts the tree's work on master as one commit: rebase, bindings, quick checks, squash, fast-forward. Returns the trainworld/ files
 // it changed and the checks' summary. A check that fails leaves the tree rebased, its work uncommitted again.
 const LAND_ATTEMPTS = 4;
@@ -712,15 +785,7 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
   const tw = pre.tw;
   const mainWasm = wantsMainWasm(tw, skipChecks);
   warnGameJson(dir, 'land');
-  // The links are untracked junctions; `add trainworld` must not see them as content.
-  gitLoud(dir, 'add', '--all', '--', 'trainworld');
-  if (git(dir, 'diff', '--cached', '--name-only')) gitLoud(dir, 'commit', '-q', '-m', 'agent-tree: work in progress');
-  const merges = mergesOnBranch(dir);
-  if (merges) {
-    gitLoud(dir, 'reset', '-q', '--soft', git(dir, 'merge-base', 'master', 'HEAD'));
-    gitLoud(dir, 'commit', '-q', '-m', 'agent-tree: work in progress');
-    say(`${merges} merge commit(s) on the branch: squashed its net diff against master before the rebase`);
-  }
+  commitWipAndFlattenMerges(dir);
   // T-4880: the commit is built on the master it was rebased onto and checked against (base), never on whatever master is by
   // then. A commit landing on master in between (the orchestrator's, while the checks ran: 2026-11-30, 214f80b0b) would otherwise
   // sit under a commit holding the older copies of the files it changed, and the fast-forward would pass. Now the fast-forward
@@ -1311,6 +1376,15 @@ if (cmd === 'new') {
     }
     maybeWarmSeed();
   }
+} else if (cmd === 'rebase') {
+  const { dir } = treeOf(name);
+  let dry = false;
+  for (const a of rest) {
+    if (a === '--dry-run') dry = true;
+    else if (a === '--into') fail('--into is gone: long-lived branches are retired (DECISIONS 2026-11-29); every tree rebases onto master');
+    else fail(`unknown option ${a}`);
+  }
+  rebaseTree(dir, { dry });
 } else if (cmd === 'finish') {
   // a round: finish a "..." --task ... --and b "..." --task ...
   const parts = [[]];
@@ -1335,8 +1409,8 @@ if (cmd === 'new') {
     run('git', ['-C', dir, '-c', 'core.editor=true', 'commit', '--no-edit'], { env: noEditorEnv() });
     console.log(`committed the merge in ${name}: ${git(dir, 'log', '-1', '--format=%h %s')}. A landing squashes it to the tree's net diff`);
   } else {
-    continueRebase(dir);
-    console.log(`the rebase in ${name} is done (${git(dir, 'log', '-1', '--format=%h %s')}): land again with finish`);
+    continueRebase(dir, null, { after: '' });
+    console.log(`the rebase in ${name} is done (${git(dir, 'log', '-1', '--format=%h %s')}): keep working or land with finish`);
   }
 } else if (cmd === 'hold') {
   // T-4760 (Fable's point 7): a merge window, so master stands still while a long merge in one tree is resolved
