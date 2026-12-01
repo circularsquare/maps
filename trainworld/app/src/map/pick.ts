@@ -22,6 +22,7 @@ import { hidden, nodeOff, pickSkip } from "./visibility";
 import { profileLine } from "./profiles";
 import { movePlanStationAt } from "./movePlan";
 import { timed } from "../game/stepTimes";
+import { LINE_BLOCK, lineBlocks, type LineBlocks } from "./trainCull";
 
 export const SLOP_PX = 7;
 /** projected points, reused (topSeg runs over every segment on each pointer move) */
@@ -247,60 +248,6 @@ export function linesAt(ov: Overlay, px: number, py: number, current: Selection,
   return out;
 }
 
-/** Each line's samples in blocks of BLOCK stretches (T-724): every block's box, local units, and
- * the first block of each line; `mark` is the scratch of `markNearBlocks`. */
-interface LineBlocks {
-  first: Int32Array;
-  box: Float32Array;
-  mark: Uint8Array;
-}
-const BLOCK = 16;
-const blocksOf = new WeakMap<NetworkBuffers, LineBlocks>();
-
-/** A network's line blocks, built when first asked for (T-1020: a scan of every trip until an idle
- * build was the slower path on a big network). */
-function lineBlocks(n: NetworkBuffers): LineBlocks {
-  let lb = blocksOf.get(n);
-  if (!lb) blocksOf.set(n, (lb = buildBlocks(n)));
-  return lb;
-}
-
-function buildBlocks(n: NetworkBuffers): LineBlocks {
-  const T = n.lineTable, S = n.samples, lines = T.length / 4;
-  const blocks = (count: number) => Math.max(1, Math.ceil((count - 1) / BLOCK));
-  let total = 0;
-  for (let l = 0; l < lines; l++) total += blocks(Math.max(1, T[l * 4 + 1]));
-  const first = new Int32Array(lines + 1), box = new Float32Array(total * 4);
-  let at = 0;
-  for (let l = 0; l < lines; l++) {
-    first[l] = at;
-    const s0 = T[l * 4], count = Math.max(1, T[l * 4 + 1]);
-    for (let b = 0; b === 0 || b * BLOCK < count - 1; b++) {
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (let j = b * BLOCK; j <= Math.min(count - 1, (b + 1) * BLOCK); j++) {
-        const x = S[(s0 + j) * 2], y = S[(s0 + j) * 2 + 1];
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-        // (T-4075: and the points where the track bends before the next sample)
-        const code = j < count - 1 ? n.sampleBend?.[s0 + j] ?? 0 : 0, m = code % 32, start = (code - m) / 32;
-        for (let q = 1; q <= m && n.bends; q++) {
-          const f = q / (m + 1), bx = x + (S[(s0 + j + 1) * 2] - x) * f + n.bends[(start + q - 1) * 2], by = y + (S[(s0 + j + 1) * 2 + 1] - y) * f + n.bends[(start + q - 1) * 2 + 1];
-          if (bx < x0) x0 = bx;
-          if (bx > x1) x1 = bx;
-          if (by < y0) y0 = by;
-          if (by > y1) y1 = by;
-        }
-      }
-      box[at * 4] = x0, box[at * 4 + 1] = y0, box[at * 4 + 2] = x1, box[at * 4 + 3] = y1;
-      at++;
-    }
-  }
-  first[lines] = at;
-  return { first, box, mark: new Uint8Array(at) };
-}
-
 /** Marks the blocks whose box comes within `reach` (local units) of (lx, ly). */
 function markNearBlocks(n: NetworkBuffers, lx: number, ly: number, reach: number): LineBlocks {
   const lb = lineBlocks(n);
@@ -324,7 +271,7 @@ function tripMayBeNear(n: NetworkBuffers, lb: LineBlocks, profile: number, dep: 
   const f = lb.first[geo], nb = lb.first[geo + 1] - f;
   if (!(step > 0) || count < 2) return lb.mark[f] === 1;
   const margin = Math.max(1, carsOf(n.lineCars?.[line] ?? 8)) * 20 + 30;
-  const blockAt = (dd: number) => Math.min(nb - 1, Math.floor(Math.min(Math.floor(Math.max(0, Math.min(len, dd)) / step), count - 2) / BLOCK));
+  const blockAt = (dd: number) => Math.min(nb - 1, Math.floor(Math.min(Math.floor(Math.max(0, Math.min(len, dd)) / step), count - 2) / LINE_BLOCK));
   for (let b = blockAt(d - margin), hi = blockAt(d + margin); b <= hi; b++) if (lb.mark[f + b]) return true;
   return false;
 }

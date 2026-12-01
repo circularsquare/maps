@@ -28,6 +28,7 @@ import { GradeMarks } from "./gradeMarks";
 import { OneWayChevrons } from "./oneWayMarks";
 import { StrokeCache } from "./strokeCache";
 import { StrokeGather } from "./strokeGather";
+import { TrainGather, TrainIndex } from "./trainCull";
 import { perfOff } from "../perfFlags";
 import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
@@ -113,6 +114,18 @@ export class NetworkRenderer {
   /** per trip in the trip buffer: where it stands at its ends (T-2980, `assignBays`) */
   bayBuf: WebGLBuffer | null = null;
   lagDirty = false;
+  /** T-1763: `guard.lag` changed since `lagBuf` was last uploaded (deferred while `trainGather` is used) */
+  lagBufStale = false;
+  /** Upload `guard.lag` into `lagBuf` if deferred (needed before full `trainVao` or `probe()`). */
+  flushLagBuf() {
+    if (!this.lagBufStale) return;
+    this.lagBufStale = false;
+    if (this.guard.lag.length !== this.tripCount || !this.tripCount || !this.lagBuf) return;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.lagBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.guard.lag);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
   /** T-1965: trains on the same track drawn one behind the other, never through each other; off
    * with `?perfOff=follow` or live */
   guard = new TrainGuard();
@@ -440,6 +453,9 @@ export class NetworkRenderer {
   tripNexts: Float32Array | null = null;
   /** per trip in `trips`, BAY_STRIDE numbers: where it stands at its ends (T-2980), or null */
   tripBays: Float32Array | null = null;
+  /** per trip in `trips`, CPU copies of `loadBuf` (2 floats) and `standBuf` (4 floats) for `TrainGather`, or null */
+  tripLoads: Float32Array | null = null;
+  tripStands: Float32Array | null = null;
   net: NetworkBuffers | null = null;
   /** riders changing trains on their walk (T-1124) */
   readonly bubbles = new TransferBubbles();
@@ -482,6 +498,12 @@ export class NetworkRenderer {
   lodOf = new Map<StrokeVao, StrokeLodState>();
   /** T-1644: off with `?perfOff=strokeGather` */
   strokeGather = !perfOff("strokeGather");
+  /** T-1763: off with `?perfOff=trainCull` */
+  trainCull = !perfOff("trainCull");
+  trainIndex = new TrainIndex();
+  trainGather: TrainGather | null = null;
+  /** train instances the last train pass drew (checks read it) */
+  trainInstances = 0;
   /** T-1799: lines sharing track side by side; T-1886: the Settings switch, off by default (main.ts) */
   lineBands = false;
   trafficWidths = false;
@@ -503,6 +525,8 @@ export class NetworkRenderer {
   init(gl: WebGL2RenderingContext) {
     this.gl = gl;
     this.mainCache = this.snapCache = null;
+    this.trainGather = null;
+    this.lagBufStale = false;
     const g = gl as unknown as Record<string, unknown> & { twCounted?: boolean };
     if (!g.twCounted) {
       g.twCounted = true;
@@ -1532,6 +1556,8 @@ export class NetworkRenderer {
     this.connRes = [];
     this.connVao = this.connFlagBuf = null;
     this.probeProg = this.probeVao = null;
+    this.trainGather = null;
+    this.lagBufStale = false;
     this.tripEpoch = NaN;
     this.tripVersion = -1;
     this.init(this.gl);
@@ -1624,11 +1650,12 @@ export class NetworkRenderer {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.endBuf);
       gl.bufferData(gl.ARRAY_BUFFER, t.ends?.length ? t.ends : new Float32Array(Math.max(1, t.data.length / 2)).fill(-1e9), gl.DYNAMIC_DRAW);
       // each trip's place in the boarding account's loads (T-164), -1 without one
-      const offs = t.board ? t.board.offs : new Float32Array(Math.max(1, t.data.length / 2) * 2).fill(-1);
+      const offs = t.board ? t.board.offs : null;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.loadBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, offs.length ? offs : new Float32Array([-1, 0]), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, offs?.length ? offs : new Float32Array(Math.max(1, t.data.length / 2) * 2).fill(-1), gl.DYNAMIC_DRAW);
+      const stands = t.board ? trainStands(t.board, t.data, t.nexts ?? null) : null;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.standBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, t.board ? trainStands(t.board, t.data, t.nexts ?? null) : new Float32Array(Math.max(1, t.data.length / 2) * 4).fill(-1), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, stands?.length ? stands : new Float32Array(Math.max(1, t.data.length / 2) * 4).fill(-1), gl.DYNAMIC_DRAW);
       // where each stands at its ends (T-2980), -1 none
       gl.bindBuffer(gl.ARRAY_BUFFER, this.bayBuf);
       gl.bufferData(gl.ARRAY_BUFFER, t.bays?.length ? t.bays : noBays(t.data.length / 2), gl.DYNAMIC_DRAW);
@@ -1636,6 +1663,7 @@ export class NetworkRenderer {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.lagBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(Math.max(1, t.data.length / 2)), gl.DYNAMIC_DRAW);
       this.lagDirty = true;
+      this.lagBufStale = false;
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       if (t.board?.loads.length) {
         if (this.loadTex) gl.deleteTexture(this.loadTex);
@@ -1650,6 +1678,8 @@ export class NetworkRenderer {
       this.tripEnds = t.ends ?? null;
       this.tripNexts = t.nexts ?? null;
       this.tripBays = t.bays ?? null;
+      this.tripLoads = offs;
+      this.tripStands = stands;
     }
     // Until the new hour's trips arrive, the last hour's keep running on their own epoch.
     return time - this.tripEpoch;
@@ -1713,6 +1743,7 @@ export class NetworkRenderer {
     }
     this.releaseStaged(time);
     const uTime = this.sync(time);
+    this.flushLagBuf();
     const n = this.tripCount;
     if (!this.probeVao) {
       this.probeVao = gl.createVertexArray()!;

@@ -10,7 +10,9 @@ import { clipToCss, interp, localCamera, mercToCss, setCamera, viewCentreMerc, t
 import { StrokeCache } from "./strokeCache";
 import { STENCIL_BIT } from "./buildingFloors";
 import { backBaseOf, type NetworkBuffers } from "./network";
-import { BAND_GAP_PX } from "./lineBands";
+import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./lineBands";
+import { profileLine } from "./profiles";
+import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, LINE_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, passingState, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
@@ -740,16 +742,47 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
 }
 
 function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
-  const { cam, time, zoom, dpr, opt, gl, n, uTime, a, lc, vp, pxPerUnit, k, pass, project, lanes } = c;
+  const { cam, time, zoom, dpr, opt, view, gl, n, uTime, a, lc, vp, pxPerUnit, k, pass, project, lanes } = c;
   // No trains zoomed far out (T-205).
   rnd.trainsHidden = zoom < TRAINS_ZOOM;
+  rnd.trainInstances = 0;
   if (opt.showTrains && rnd.tripCount && !rnd.trainsHidden) {
     rnd.detailedTrains = zoom >= STATION_BOX_ZOOM && !opt.hollowTrains;
     const tw = interp(zoom, TRAIN_PX) * dpr * k;
-    guardTrains(rnd, time, cam, a, project, vp[0] / dpr, vp[1] / dpr, zoom >= CONFLICT_ZOOM);
+    const wCss = vp[0] / dpr, hCss = vp[1] / dpr;
+    guardTrains(rnd, time, cam, a, project, wCss, hCss, zoom >= CONFLICT_ZOOM);
+    const sel = opt.selTrain;
+    let gathered = false, pass0Count = rnd.tripCount, pass0Cars = rnd.maxCars, selIdx = -1, selCars = rnd.maxCars;
+    if (rnd.trainCull) {
+      const lag = rnd.follow ? rnd.guard.lag : null;
+      const margin = 96 + (rnd.bandPx > 0 ? BAND_RANGE * rnd.bandPx : 0) + (rnd.bandMPx > 0 ? BAND_M_RANGE * rnd.bandMPx : 0);
+      const q = rnd.trainIndex.query(n, rnd.trips, rnd.tripCount, rnd.tripEnds, lag, vis.lines, uTime, cam, a, lc, wCss, hCss, margin, !!view);
+      if (sel) selIdx = rnd.tripIndex(sel.profile, sel.dep - rnd.tripEpoch);
+      if (q.count === 0 && selIdx < 0) return;
+      const cpu: TrainCpu = { trips: rnd.trips, ends: rnd.tripEnds, loads: rnd.tripLoads, stands: rnd.tripStands, lag, bays: rnd.tripBays };
+      if (q.count >= 0) {
+        gathered = true;
+        pass0Count = q.count;
+        pass0Cars = q.maxCars;
+        const gather = (rnd.trainGather ??= new TrainGather(gl, rnd.trainProg));
+        if (q.count > 0) gather.fill(cpu, q.idx, q.count);
+        if (selIdx >= 0) {
+          gather.fillOne(cpu, selIdx);
+          selCars = drawnCars(n.lineCars?.[profileLine(sel!.profile)] ?? 8);
+        }
+      } else {
+        rnd.flushLagBuf();
+        if (selIdx >= 0) {
+          const gather = (rnd.trainGather ??= new TrainGather(gl, rnd.trainProg));
+          gather.fillOne(cpu, selIdx);
+          selCars = drawnCars(n.lineCars?.[profileLine(sel!.profile)] ?? 8);
+        }
+      }
+    } else {
+      rnd.flushLagBuf();
+    }
     gl.useProgram(rnd.trainProg);
     gl.uniform1i(rnd.trainU.u_hollow, opt.hollowTrains ? 1 : 0);
-    gl.useProgram(rnd.trainProg);
     setCamera(gl, rnd.trainU, lc);
     gl.uniform2f(rnd.trainU.u_viewport, vp[0], vp[1]);
     gl.uniform1f(rnd.trainU.u_time, uTime);
@@ -799,24 +832,41 @@ function trainsPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.activeTexture(gl.TEXTURE15);
     gl.bindTexture(gl.TEXTURE_2D, rnd.tex.track);
     gl.uniform1i(rnd.trainU.u_track_tex, 15);
-    gl.bindVertexArray(rnd.trainVao);
     // every train but the selected; then the selected one's halo, round the whole consist as one
     // pill; then the selected train over it (T-242)
-    const sel = opt.selTrain;
     gl.uniform2f(rnd.trainU.u_sel_trip, sel ? sel.profile : -1, sel ? sel.dep - rnd.tripEpoch : 0);
     const halo = shadeColours();
     gl.uniform3fv(rnd.trainU.u_ink, rgbf(halo.mapInk));
     gl.uniform3fv(rnd.trainU.u_band, rgbf(halo.casing));
     gl.uniform1i(rnd.trainU.u_pass, 0);
-    const drawTrains = () => gl.drawArraysInstanced(rnd.detailedTrains ? gl.TRIANGLES : gl.TRIANGLE_STRIP, 0, rnd.detailedTrains ? 6 * rnd.maxCars : 4, rnd.tripCount);
-    drawTrains();
+    const draw = (cars: number, count: number) => gl.drawArraysInstanced(rnd.detailedTrains ? gl.TRIANGLES : gl.TRIANGLE_STRIP, 0, rnd.detailedTrains ? 6 * cars : 4, count);
+    if (pass0Count > 0) {
+      gl.bindVertexArray(gathered ? rnd.trainGather!.vao : rnd.trainVao);
+      draw(pass0Cars, pass0Count);
+      rnd.trainInstances += pass0Count;
+    }
     if (sel) {
-      gl.uniform1i(rnd.trainU.u_pass, 1);
-      gl.uniform1i(rnd.trainU.u_detail, 0);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.tripCount);
-      gl.uniform1i(rnd.trainU.u_pass, 2);
-      gl.uniform1i(rnd.trainU.u_detail, rnd.detailedTrains ? 1 : 0);
-      drawTrains();
+      if (rnd.trainCull) {
+        if (selIdx >= 0) {
+          gl.bindVertexArray(rnd.trainGather!.selVao);
+          gl.uniform1i(rnd.trainU.u_pass, 1);
+          gl.uniform1i(rnd.trainU.u_detail, 0);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
+          gl.uniform1i(rnd.trainU.u_pass, 2);
+          gl.uniform1i(rnd.trainU.u_detail, rnd.detailedTrains ? 1 : 0);
+          draw(selCars, 1);
+          rnd.trainInstances += 1;
+        }
+      } else {
+        gl.bindVertexArray(rnd.trainVao);
+        gl.uniform1i(rnd.trainU.u_pass, 1);
+        gl.uniform1i(rnd.trainU.u_detail, 0);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.tripCount);
+        gl.uniform1i(rnd.trainU.u_pass, 2);
+        gl.uniform1i(rnd.trainU.u_detail, rnd.detailedTrains ? 1 : 0);
+        draw(rnd.maxCars, rnd.tripCount);
+        rnd.trainInstances += rnd.tripCount;
+      }
     }
   }
 }
@@ -858,10 +908,7 @@ export function guardTrainsOn(rnd: NetworkRenderer, time: number, cam: Camera, a
     changed = true;
   }
   if (!changed || rnd.guard.lag.length !== rnd.tripCount || !rnd.tripCount) return;
-  const gl = rnd.gl;
-  gl.bindBuffer(gl.ARRAY_BUFFER, rnd.lagBuf);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, rnd.guard.lag);
-  gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  rnd.lagBufStale = true;
 }
 
 /** Select the bridge program and set its uniforms for this frame: `ring` and `half` (a bridge's
