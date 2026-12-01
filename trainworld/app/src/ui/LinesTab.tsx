@@ -11,7 +11,7 @@ import { createLine } from "../game/lineActions";
 import { boatsText, busesText, count, money } from "../game/format";
 import { DEMAND_INDEX, type Demand, type LineInput, type LineStats } from "../game/types";
 import { lineSort, selection, uiScale } from "../game/ui";
-import { busStopsById, listedLines, edit, renameLine, stationsById } from "../game/world";
+import { busStopsById, edit, renameLine, stationsById } from "../game/world";
 import { closedGroups, groupName, groupTree, lineGroups, setAllGroups, toggleGroup } from "../game/lineGroups";
 import "../game/groupsClosed";
 import { byHand, handOrder, setHandOrder } from "../game/handOrder";
@@ -186,7 +186,7 @@ export function LinesTab() {
   // T-1677, T-2279: every running train line's crowding by period on its own kind of day, for the
   // trains cells, asked again when the network or the boarding account changes: one ask per kind of
   // day, a fixed six so the hooks hold
-  const crowdLines = (w ? listedLines(w) : []).filter((l) => w!.lineStats[l.id]?.status === "running");
+  const crowdLines = (w ? w.save.lines : []).filter((l) => w!.lineStats[l.id]?.status === "running");
   const acct = accountVersion.value;
   const kindOf = (l: LineInput) => kindIn(lineCountry(l.stops), Math.floor(lineSeconds(w!.lineStats[l.id]) / 86400));
   const byKind = DAY_KINDS.map((k) => crowdLines.filter((l) => kindOf(l) === k).map((l) => l.num));
@@ -247,10 +247,10 @@ export function LinesTab() {
   const key = hand.length ? null : sortOff ? "name" : lineSort.value.key, dir = sortOff ? 1 : lineSort.value.dir;
   const isSel = (id: string) => (sel?.kind === "line" || sel?.kind === "train") && sel.line === id;
   // T-332: only the viewed place unless the world is chosen
-  const sc = scopedLists(w.save.stations, listedLines(w), (k, id) => k === "line" && isSel(id), key === "near");
+  const sc = scopedLists(w.save.stations, w.save.lines, (k, id) => k === "line" && isSel(id), key === "near");
   // T-3816: the gear's filters, on top of the scope. The choices are the whole game's, so they hold still as the
   // view moves; a turned-off choice the game does not offer now (another game's city) counts for nothing.
-  const listed = listedLines(w);
+  const listed = w.save.lines;
   const stAt = stationsById(w), busAt = busStopsById(w);
   const cityIds = new Map<string, Set<string>>();
   for (const l of listed) {
@@ -599,10 +599,10 @@ export function LinesTab() {
           <LinesGear modes={modeChoices} cities={cityChoices} leftOut={leftOut} />
         </span>
       </div>
-      {listedLines(w).length > 0 && <ListFind text={linesFind} />}
-      {items.length === 0 && <p class="muted">{listedLines(w).length === 0 ? t("linesTab.none") : q && sorted.some((it) => it.ls.some((l) => shownIds.has(l.id) && passes(l))) ? t("linesTab.noMatch") : t("linesTab.noneHere")}</p>}
+      {w.save.lines.length > 0 && <ListFind text={linesFind} />}
+      {items.length === 0 && <p class="muted">{w.save.lines.length === 0 ? t("linesTab.none") : q && sorted.some((it) => it.ls.some((l) => shownIds.has(l.id) && passes(l))) ? t("linesTab.noMatch") : t("linesTab.noneHere")}</p>}
       <div ref={boxRef} class={"lines-box" + (showCity ? " with-city" : "") + (key === "near" ? " near-on" : "") + (eyes ? " vis-on" : "")}>
-      {listedLines(w).length > 0 && <SortHead sort={lineSort} hand={hand.length ? () => setHandOrder("lines", []) : undefined} cols={[
+      {w.save.lines.length > 0 && <SortHead sort={lineSort} hand={hand.length ? () => setHandOrder("lines", []) : undefined} cols={[
         { key: "name", label: t("linesTab.colName"), tip: t("linesTab.sortName"), first: 1 },
         ...(showCity ? [{ key: "city" as const, label: t("linesTab.colCity"), tip: t("linesTab.sortCity"), first: 1 as const, cls: "w-city", left: true }] : []),
         ...([

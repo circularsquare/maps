@@ -265,9 +265,9 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
   }
   const groups = new Map<string, number>();
   const out = new Map<number, [TerminalEnd | null, TerminalEnd | null]>();
-  for (const l of lines) {
+  const addLine = (l: Pick<ClockLine, "id" | "ok" | "stops" | "path" | "runRows"> & { bus?: ClockLine["bus"] }) => {
     const last = l.stops.length - 1;
-    if (!l.ok || last < 1 || !l.path.length || l.stops[0] === l.stops[last]) continue;
+    if (!l.ok || last < 1 || !l.path.length || l.stops[0] === l.stops[last]) return;
     const at = (run: 0 | 1): TerminalEnd | null => {
       // (T-4811: where the trains carry on round into the other run, none stands in a bay;
       // T-4816: still mark the end so the train shader continues the consist along the other run's row)
@@ -292,6 +292,10 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
     };
     const ends: [TerminalEnd | null, TerminalEnd | null] = [at(0), at(1)];
     if (ends[0] || ends[1]) out.set(l.id, ends);
+  };
+  for (const l of lines) {
+    addLine(l);
+    if (l.shares?.length) for (const sh of l.shares) addLine(sh);
   }
   return out;
 }

@@ -271,7 +271,7 @@ export type EditOp =
   /** T-4597: line `line`'s train of run `run` leaving at `dep` in its pattern (`lineTrips`' `at`) moved `by` seconds later,
    * earlier when negative, as far as it and the trains timed with it may go (`TrackApi.move_train`). Undoable; buys
    * nothing. Refused at a limit with `TrainMove:<why>:<limit>:<node>:<at>` (`TrackApi.move_refusal`) */
-  | { op: "moveTrain"; line: number; run: number; dep: number; by: number }
+  | { op: "moveTrain"; line: number; share?: number; run: number; dep: number; by: number }
   /** T-4612: every train the player moved on line `line` back to its pattern, as one edit (`TrackApi.reset_moves`). Undoable */
   | { op: "resetMoves"; line: number }
   /** T-4558: line `line`'s auto-space on or off (`TrackApi.set_line_autospace`). Undoable */
@@ -551,7 +551,7 @@ export type ToClock =
         | { what: "lineNudges"; line: number; weekend?: boolean }
         | { what: "lineMoveCount"; line: number }
         | { what: "lineAutospace"; line: number }
-        | { what: "trainPartners"; line: number; run: number; dep: number }
+        | { what: "trainPartners"; line: number; share?: number; run: number; dep: number }
         | { what: "lineMarks"; line: number }
         | { what: "lineProfile"; line: number }
         | { what: "lineRelated"; line: number }

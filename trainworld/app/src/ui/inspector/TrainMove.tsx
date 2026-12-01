@@ -89,7 +89,7 @@ export function TrainMove({ m, moved, version, nameOf, shift }: { m: MoveTarget;
   const lineName = (num: number) => w?.save.lines.find((x) => x.num === num)?.name ?? "";
   const why = at && limitText(at, nameOf, lineName, shift);
   // the other lines' trains timed with this one (on a weekday), named on the value's hover
-  const timed = useClockQuery({ what: "trainPartners", line: m.line, run: m.run, dep: m.at }, [m.line, m.run, m.at, w?.version], (d) => Array.from(d));
+  const timed = useClockQuery({ what: "trainPartners", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep: m.at }, [m.line, m.share ?? 0, m.run, m.at, w?.version], (d) => Array.from(d));
   const names = (timed ?? []).map((n) => w?.save.lines.find((x) => x.num === n)?.name).filter((x): x is string => !!x);
   const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d));
   const set = (v: number) => {

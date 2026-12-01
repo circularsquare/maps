@@ -775,3 +775,47 @@ fn t3335_panel_exports_cover_all_shares() {
     let sum_t: f64 = dt.chunks(5).map(|c| c[4]).sum();
     assert!((sum_l - sum_t).abs() < 1.0, "per-train delay averaged across shares: {sum_l} vs {sum_t}");
 }
+
+/// T-5002: exports the main thread reads never expose a twin id: `line_tph_by_period` sums across shares,
+/// `move_train_share` / `line_move_count` / `reset_moves` address a share's train by `(line, share, run, dep)`,
+/// and `line_related` skips twin rows.
+#[test]
+fn t5002_share_exports_hide_twin_identity() {
+    for (name, (mut a, l)) in [("beside", beside_line()), ("piece", piece_line())] {
+        assert_eq!(a.construct_all(), 0, "{name}: {}", a.issues());
+        let t = a.line_twin(l) as u32;
+
+        // line_tph_by_period sums both shares' tph
+        let tph_l = a.line_tph_by_period(l);
+        let tph_t = a.line_tph_by_period(t);
+        assert_eq!(tph_l.len(), 5, "{name}: 5 periods");
+        assert!(tph_t[0] > 0.0, "{name}: twin runs trains");
+        assert!((tph_l[0] - 2.0 * tph_t[0]).abs() < 1e-3, "{name}: parent tph_by_period sums shares ({:?} vs {:?})", tph_l, tph_t);
+
+        // move_train_share moves a share-1 train by (l, 1, run, dep); line_move_count and reset_moves cover it
+        let stride = a.line_trip_stride() as usize;
+        let t0 = 2.0 * 86400.0 + 8.0 * 3600.0;
+        let t1 = t0 + 3600.0;
+        let trips = a.line_trips(l, t0, t1);
+        let p_per_line = (2 * crate::track::params::SLOTS * crate::track::timing::PROFILE_VARS) as u32;
+        let p_per_run = (crate::track::params::SLOTS * crate::track::timing::PROFILE_VARS) as u32;
+        let share1_trip = trips.chunks(stride).find(|c| (c[0] as u32) / p_per_line == t).expect("share 1 trip");
+        let run = ((share1_trip[0] as u32) / p_per_run) % 2;
+        let dep = share1_trip[4];
+        assert_eq!(a.line_move_count(l), 0, "{name}: no moves yet");
+        assert_eq!(a.move_train_share(l, 1, run, dep, 30.0), 0, "{name}: move share 1 train: {}", a.move_refusal_share(l, 1, run, dep, 30.0));
+        assert_eq!(a.line_move_count(l), 1, "{name}: line_move_count counts share 1 move");
+        assert!(!a.train_partners_share(l, 1, run, dep).contains(&t), "{name}: partners exclude twin id");
+        assert_eq!(a.reset_moves(l), 0, "{name}: reset_moves resets share 1 move");
+        assert_eq!(a.line_move_count(l), 0, "{name}: move count back to 0 after reset");
+
+        // out-of-range share is refused cleanly
+        assert_eq!(a.move_train_share(l, 9, run, dep, 30.0), 1, "{name}: bad share refused");
+        assert!(a.move_refusal_share(l, 9, run, dep, 30.0).starts_with("TrainMove:NoTrain"), "{name}: bad share refusal");
+
+        // line_related never returns the twin id
+        let cx = vec![u32::MAX; a.w.net.node_count()];
+        let rel = a.line_related(l, &cx);
+        assert!(rel.is_empty(), "{name}: own twin is not returned by line_related: {rel:?}");
+    }
+}

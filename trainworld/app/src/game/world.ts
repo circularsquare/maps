@@ -1129,30 +1129,28 @@ export const stopLabel = (w: WorldView, id: string): string => stationNames(w).g
 export const stationsByNum = (w: WorldView) => lookup(w.save.stations, "stationNums", (s) => { const m = new Map<number, StationInput>(); for (const x of s) m.set(x.num, x); return m; });
 export const linesById = (w: WorldView) => lookup(w.save.lines, "lines", (s) => new Map(s.map((l) => [l.id, l])));
 export const linesByNum = (w: WorldView) => lookup(w.save.lines, "lineNums", (s) => new Map(s.map((l) => [l.num, l])));
-/** T-3333: the lines a player sees listed: every line but the hidden twins of lines run on both pairs of
- * quad track (which every sum still counts). */
-export const listedLines = (w: WorldView) => lookup(w.save.lines, "listed", (s) => (s.some((l) => l.twinOf) ? s.filter((l) => !l.twinOf) : s));
-/** The lines that stop at each station, in line order; at a twin's stations, the line it runs for (T-3333). */
+/** The lines that stop at each station, in line order (including stations a line's quad shares stop at, T-5002). */
 export const linesAtMap = (w: WorldView) => lookup(w.save.lines, "linesAt", (s) => {
   const at = new Map<string, LineInput[]>();
-  const byId = new Map(s.map((l) => [l.id, l]));
-  for (const t of s) {
-    const l = t.twinOf ? byId.get(t.twinOf) : t;
-    if (!l) continue;
-    for (const st of new Set(t.stops)) {
+  for (const l of s) {
+    const stops = l.shareStops ? new Set([...l.stops, ...l.shareStops]) : new Set(l.stops);
+    for (const st of stops) {
       const v = at.get(st) ?? at.set(st, []).get(st)!;
-      if (!v.includes(l)) v.push(l);
+      v.push(l);
     }
   }
   return at;
 });
 
-/** T-4125: the lines stopping at each station, as indices into the save's lines, ascending and once each (twins as
- * themselves) */
+/** T-4125: the lines stopping at each station, as indices into the save's lines, ascending and once each. */
 export const lineIndicesAt = (w: WorldView) => lookup(w.save.lines, "lineIndicesAt", (s) => {
   const at = new Map<string, number[]>();
   s.forEach((l, i) => {
     for (const st of l.stops) {
+      const v = at.get(st) ?? at.set(st, []).get(st)!;
+      if (v[v.length - 1] !== i) v.push(i);
+    }
+    if (l.shareStops) for (const st of l.shareStops) {
       const v = at.get(st) ?? at.set(st, []).get(st)!;
       if (v[v.length - 1] !== i) v.push(i);
     }

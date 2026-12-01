@@ -276,7 +276,7 @@ export function forgetDrawn() { edgeDrawn.clear(); lineDrawn.clear(); drawnAllMo
 
 /** `?patch=check` (T-4149): every line's kept run samples and bends against the model's now. A line whose runs moved and
  * whose samples were kept anyway draws its trains off its track. */
-function checkSamples(a: TrackApi, lines: readonly ClockLine[]) {
+function checkSamples(a: TrackApi, lines: readonly Pick<ClockLine, "id" | "ok" | "runRows">[]) {
   const bad: number[] = [];
   const same = (x: ArrayLike<number> | undefined, y: ArrayLike<number>) => !!x && x.length === y.length && Array.prototype.every.call(y, (v: number, k: number) => Object.is(v, x[k]));
   const fresh = (id: number, run: number) => {
@@ -531,13 +531,16 @@ function buildState(rowsOnly = false): ClockState {
   // network.ts `backSlot`)
   const meta = a.profile_meta();
   const nLines = meta.length / META_PER_LINE;
-  const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
+  const allRuns: Pick<ClockLine, "id" | "ok" | "lengthM" | "runRows">[] = lines.some((l) => l.shares?.length)
+    ? lines.flatMap((l) => (l.shares?.length ? [l, ...l.shares] : [l]))
+    : lines;
+  const backs = allRuns.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
   const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
   const runs: Float32Array[] = [];
   // (T-4075: each run's first sample and its bends)
   const runBends: [number, Float32Array][] = [];
   let nSamples = 0;
-  if (!rowsOnly) for (const l of lines) {
+  if (!rowsOnly) for (const l of allRuns) {
     if (!l.ok) continue;
     const d = drawnLine(a, l.id);
     runs.push(d);
@@ -553,7 +556,7 @@ function buildState(rowsOnly = false): ClockState {
     lineTable.set([nSamples, d.length / 2, meta[profileOf(l.id, 1, 0) * 4 + 3] || l.lengthM, SAMPLE_STEP], (nLines + l.id) * 4);
     nSamples += d.length / 2;
   }
-  if (patchMode === "check" && !rowsOnly) checkSamples(a, lines);
+  if (patchMode === "check" && !rowsOnly) checkSamples(a, allRuns);
   const samples = new Float32Array(nSamples * 2);
   runs.reduce((o, d) => (samples.set(d, o), o + d.length), 0);
   const { sampleBend, bends } = bendTables(nSamples, runBends);
@@ -757,7 +760,7 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   if (effectiveAt !== undefined) s.effectiveAt = effectiveAt;
   if (!trips) s.noTrips = true;
   if (ghostFirst) s.ghostFirst = true;
-  putMoneyLag(runLag(s.lines.filter((l) => l.ok && l.running && l.twinOf === undefined).map((l) => ({ tph: l.tph[1], lengthM: l.lengthM, cars: l.cars, oneWayS: l.roundTrip[1] / 2 - l.turnaround }))));
+  putMoneyLag(runLag(s.lines.filter((l) => l.ok && l.running).map((l) => ({ tph: l.tph[1], lengthM: l.lengthM, cars: l.cars, oneWayS: l.roundTrip[1] / 2 - l.turnaround }))));
   // a line gaining its first train or losing its last changes the draw order (T-533)
   const running = s.lines.filter((l) => l.ok && runsTrains(l)).map((l) => l.id).join();
   const r = s.render;

@@ -52,10 +52,17 @@ export function labelGroups(stations: readonly StationInput[], lines: ReadonlyMa
 /** The stations' line sets, as `labelGroups` takes them. */
 export function linesAt(lines: readonly LineInput[]): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
-  for (const l of lines) for (const s of l.stops) {
-    const set = out.get(s);
-    if (set) set.add(l.id);
-    else out.set(s, new Set([l.id]));
+  for (const l of lines) {
+    for (const s of l.stops) {
+      const set = out.get(s);
+      if (set) set.add(l.id);
+      else out.set(s, new Set([l.id]));
+    }
+    if (l.shareStops) for (const s of l.shareStops) {
+      const set = out.get(s);
+      if (set) set.add(l.id);
+      else out.set(s, new Set([l.id]));
+    }
   }
   return out;
 }

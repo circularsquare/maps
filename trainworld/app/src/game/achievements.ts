@@ -510,7 +510,6 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   sleeperParts.begin(w.w, v === sleeperView);
   if (!freshNow()) sleeperView = v;
   for (const { l, st } of run) {
-    if (l.twinOf) continue;
     const dm = v.lines.get(l.id);
     if (!dm || !lineFiguresIn(v, l.id, l.stops.length)) { covered = false; continue; }
     // T-3335: demandSums folds quad shares into their line, so dm.ridersPerDay is already the whole line

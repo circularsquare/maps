@@ -10,7 +10,7 @@ import { complexes } from "../game/complexView";
 import { membersOf } from "../game/complexes";
 import { complexTitle, leadOf } from "../game/complexLead";
 import type { EditOp } from "../workers/protocol";
-import { listedLines, edit, stationsById } from "../game/world";
+import { edit, stationsById } from "../game/world";
 import { display, selection, shownDayPhrase, stationSort, uiScale, type StationUseMode } from "../game/ui";
 import { listWorld, scopedLists } from "../game/listScope";
 import { accountVersion } from "../game/boarding";
@@ -225,7 +225,7 @@ export function StationsTab() {
   const hand = handOrder.value.stations;
   const key = hand.length ? null : stationSort.value.key, dir = stationSort.value.dir;
   const d = display.value;
-  const sc = scopedLists(w.save.stations, listedLines(w), (k, id) => k === "station" && sel?.kind === "station" && sel.station === id);
+  const sc = scopedLists(w.save.stations, w.save.lines, (k, id) => k === "station" && sel?.kind === "station" && sel.station === id);
   // re-sorted each game hour (the past 24 hours), or as the split for the map's mode arrives
   const riders = (r: StationRow) => untracked(() => stationRiders(r.members, d.stationUse)) ?? 0;
   const split = d.stationUse === "origins" || d.stationUse === "transfers";
@@ -238,7 +238,7 @@ export function StationsTab() {
   const tod = today.value;
   const lineOrder = stationLineOrder(w, sc.lineDist);
   const sortRowLines = (ls: readonly LineInput[]) => lineOrder.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0);
-  const scoped = stationRows(sc.stations, w.save.stations, listedLines(w), sc.stationDist, apart.value, sortRowLines);
+  const scoped = stationRows(sc.stations, w.save.stations, w.save.lines, sc.stationDist, apart.value, sortRowLines);
   // the name filter: a row whose name or a member station's holds what is typed, and the selected one, as the scope keeps it
   const q = normalise(stationsFind.value);
   const byId = stationsById(w);
@@ -249,7 +249,7 @@ export function StationsTab() {
   const dropRow = (d: Drag) => {
     const from = st.find((r) => r.members[0] === d.id), to = st.find((r) => r.members[0] === d.over);
     if (!from || !to || from === to) return;
-    const all = inOrder(stationRows(w.save.stations, w.save.stations, listedLines(w), sc.stationDist)).flatMap((r) => r.members);
+    const all = inOrder(stationRows(w.save.stations, w.save.stations, w.save.lines, sc.stationDist)).flatMap((r) => r.members);
     const rest = all.filter((id) => !from.members.includes(id));
     const anchor = d.after ? to.members[to.members.length - 1] : to.members[0];
     const i = rest.indexOf(anchor) + (d.after ? 1 : 0);

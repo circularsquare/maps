@@ -10,7 +10,7 @@ import { t } from "../i18n";
 import { computed, signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { clock, lineSeconds } from "./clock";
-import { linesById, stationsById, world } from "./world";
+import { stationsById, world } from "./world";
 import { queryClock } from "../workers/clockClient";
 import { accountVersion, type CrowdedStretch } from "./boarding";
 import { demandView } from "./demand";
@@ -230,15 +230,8 @@ export function runningToday(l: LineInput, st: LineStats): number {
     const perKm = st.bus?.ferry ? boatRunKm(m, boatOf(st.bus)) : st.bus ? m.runCostBusKm : k.runCostTrainKm + cars * k.runCostCarKm;
     cost += tph[p] * (st.oneWay ? 1 : 2) * st.km * perKm * m.economy *(Math.min(h + 1, t) - Math.max(h, t0));
   }
-  // T-2669: at its countries' prices, as the clock worker drains it
-  return cost * lineRunFactor(l.num) + twinRunning(st);
-}
-
-/** T-3333: a line run on both pairs adds its hidden twin's running cost, worked out from the twin's own trains, length and
- * the service its demand result solved (which the sim does not export). */
-function twinRunning(st: LineStats): number {
-  const w = world.peek(), tl = st.twin && w ? linesById(w).get(st.twin) : undefined, ts = tl && w!.lineStats[tl.id];
-  return tl && ts ? runningToday(tl, ts) : 0;
+  // T-2669: at its countries' prices, as the clock worker drains it (l.tphP / todayService already sum shares, T-5002)
+  return cost * lineRunFactor(l.num);
 }
 
 /** A line's share of upkeep a day, US$: a line run on both pairs has its hidden twin's in (the sim adds it). */

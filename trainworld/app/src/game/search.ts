@@ -15,7 +15,7 @@ import type { PlaceFound } from "./placeSearch";
 import { matchScore, normalise, PLACE_WEIGHT } from "./nameMatch";
 import { compass } from "./places";
 import type { LineInput, StationId } from "./types";
-import { listedLines, world } from "./world";
+import { world } from "./world";
 
 export type SearchHit =
   | {
@@ -84,7 +84,7 @@ export function search(query: string, found?: { q: string; hits: readonly PlaceF
     }
     const linesAt = new Map<StationId, LineInput[]>();
     if (groups.size) {
-      for (const l of listedLines(w)) for (const s of new Set(l.stops)) {
+      for (const l of w.save.lines) for (const s of new Set(l.shareStops ? [...l.stops, ...l.shareStops] : l.stops)) {
         const at = linesAt.get(s);
         if (at) at.push(l);
         else linesAt.set(s, [l]);
@@ -102,7 +102,7 @@ export function search(query: string, found?: { q: string; hits: readonly PlaceF
         cityOf: () => cityById(zoneAt(lng, lat)),
       });
     }
-    for (const l of listedLines(w)) {
+    for (const l of w.save.lines) {
       const byName = matchScore(normalise(l.name), q);
       const score = normalise(l.letter) === q ? 0 : byName;
       if (score < 0) continue;

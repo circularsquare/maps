@@ -67,8 +67,16 @@ let lastEdgeLines = new Map<number, string[]>();
 
 /** T-3474: a line's whole plan, which still lists the lines on each edge (the line tool reroutes over
  * all of it, not only the part a partly built line runs) */
-function planPathOf(l: ClockState["lines"][number]): number[] {
+function planPathOf(l: { path: number[]; planPath?: number[] }): number[] {
   return l.planPath ?? l.path;
+}
+
+function sameRunPath(x: { path: number[]; planPath?: number[]; runRows?: ClockState["lines"][number]["runRows"] }, y: { path: number[]; planPath?: number[]; runRows?: ClockState["lines"][number]["runRows"] }): boolean {
+  const xb = backPathOf(x.runRows), yb = backPathOf(y.runRows), xp = planPathOf(x), yp = planPathOf(y);
+  if (xp.length !== yp.length || xb.length !== yb.length) return false;
+  for (let k = 0; k < xp.length; k++) if (xp[k] !== yp[k]) return false;
+  for (let k = 0; k < xb.length; k++) if (xb[k] !== yb[k]) return false;
+  return true;
 }
 
 /** whether two line rows run over the same edges: the same row, or the same line with the same path */
@@ -77,10 +85,10 @@ function samePaths(a: readonly ClockState["lines"][number][], b: readonly ClockS
   for (let i = 0; i < a.length; i++) {
     const x = a[i], y = b[i];
     if (x === y) continue;
-    const xb = backPathOf(x.runRows), yb = backPathOf(y.runRows), xp = planPathOf(x), yp = planPathOf(y);
-    if (x.id !== y.id || xp.length !== yp.length || xb.length !== yb.length) return false;
-    for (let k = 0; k < xp.length; k++) if (xp[k] !== yp[k]) return false;
-    for (let k = 0; k < xb.length; k++) if (xb[k] !== yb[k]) return false;
+    if (x.id !== y.id || !sameRunPath(x, y)) return false;
+    const xs = x.shares ?? [], ys = y.shares ?? [];
+    if (xs.length !== ys.length) return false;
+    for (let k = 0; k < xs.length; k++) if (!sameRunPath(xs[k], ys[k])) return false;
   }
   return true;
 }
@@ -108,8 +116,12 @@ function edgeLinesOf(lines: readonly ClockState["lines"][number][]): Map<number,
 }
 function lineEdgesOf(l: ClockState["lines"][number]): number[] {
   let ids = lineEdgeIds.get(l);
-  // T-3101: a way back that takes other track counts too
-  if (!ids) lineEdgeIds.set(l, ids = [...new Set(planPathOf(l).concat(backPathOf(l.runRows)).map((p) => p >> 1))]);
+  // T-3101: a way back that takes other track counts too; T-5002: and the line's quad shares
+  if (!ids) {
+    const all = planPathOf(l).concat(backPathOf(l.runRows));
+    if (l.shares?.length) for (const sh of l.shares) all.push(...planPathOf(sh), ...backPathOf(sh.runRows));
+    lineEdgeIds.set(l, ids = [...new Set(all.map((p) => p >> 1))]);
+  }
   return ids;
 }
 /** T-4150 stage 2: the lines over each edge of `to` from `was`, those of `from`: new arrays for the edges of the lines
@@ -489,32 +501,39 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     lastStationsUp = laidS ? lastStationsUp : ascendingBy(stations, (x) => x.num);
     lastStations = stations;
   }
-  // T-3333: a line run on both pairs and its hidden twin keep a row each, so every sum counts both; the twin
-  // is marked for the lists to leave out, its line for its panel to add it in
-  const twinOfLine = new Map<number, number>(), twins = new Map<string, string>();
-  for (const l of s.lines) if (l.twinOf !== undefined) { twinOfLine.set(l.twinOf, l.id); twins.set(String(l.id), String(l.twinOf)); }
   let lines: LineInput[] = s.lines.map((l) => {
     let v = lineViews.get(l);
-    if (!v) lineViews.set(l, v = {
-      id: String(l.id), num: l.id, letter: l.letter || letterOf(l.name), symbol: l.letter, name: l.name, colour: l.colour, stops: l.stops.map(String),
-      ...(l.planStops ? { planStops: l.planStops.map(String), stopStart: l.stopStart ?? 0 } : {}),
-      ...(l.group ? { group: l.group, groupName: l.groupName, groupSymbol: l.groupSymbol, groupColour: l.groupColour, ...(l.outer.length ? { outer: l.outer } : {}) } : {}),
-      tph: { high: l.tph[0], medium: l.tph[1], low: l.tph[2] },
-      tphP: l.tphP,
-      ...(l.twinOf !== undefined ? { twinOf: String(l.twinOf) } : {}),
-    });
+    if (!v) {
+      let shareStops: string[] | undefined;
+      if (l.shares?.length) {
+        const own = new Set(l.stops), extra = new Set<string>();
+        for (const sh of l.shares) {
+          for (const st of sh.stops) if (!own.has(st)) extra.add(String(st));
+          if (sh.backStops) for (const st of sh.backStops) if (!own.has(st)) extra.add(String(st));
+        }
+        if (extra.size) shareStops = [...extra];
+      }
+      lineViews.set(l, v = {
+        id: String(l.id), num: l.id, letter: l.letter || letterOf(l.name), symbol: l.letter, name: l.name, colour: l.colour, stops: l.stops.map(String),
+        ...(shareStops ? { shareStops } : {}),
+        ...(l.planStops ? { planStops: l.planStops.map(String), stopStart: l.stopStart ?? 0 } : {}),
+        ...(l.group ? { group: l.group, groupName: l.groupName, groupSymbol: l.groupSymbol, groupColour: l.groupColour, ...(l.outer.length ? { outer: l.outer } : {}) } : {}),
+        tph: { high: l.tph[0], medium: l.tph[1], low: l.tph[2] },
+        tphP: l.tphP,
+      });
+    }
     return v;
   });
   if (sameObjects(lines, lastLines)) lines = lastLines;
   else if (keep) lastLines = lines;
   const lineStats: Record<string, LineStats> = {};
   for (const l of s.lines) {
-    const had = statsViews.get(l), twin = twinOfLine.has(l.id) ? String(twinOfLine.get(l.id)) : undefined;
-    if (had && had.twin === twin) {
+    const had = statsViews.get(l);
+    if (had) {
       lineStats[String(l.id)] = had;
       continue;
     }
-    statsViews.set(l, lineStats[String(l.id)] = { ...statsOf(l), ...(twin ? { twin } : {}) });
+    statsViews.set(l, lineStats[String(l.id)] = statsOf(l));
   }
   function statsOf(l: ClockLine): LineStats {
     return {
@@ -558,7 +577,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       ...(l.weekend ? { weekend: l.weekend } : {}),
       ...(l.restTph ? { restTph: l.restTph } : {}),
       ...(l.pairs ? { pairs: l.pairs } : {}),
-      ...(l.twinOf !== undefined ? { twinOf: String(l.twinOf) } : {}),
+      ...(l.shares?.length ? { shareStopS: l.shares.map((sh) => sh.stopS) } : {}),
       periods: l.periods,
       periodsOwn: l.periodsOwn,
       hours: l.hours,
@@ -592,7 +611,6 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     turnLimits: turnLimitsOf(s.turnLimits),
     save: { cash: s.cash * 1e6, stations, lines, links: pairsKept(s.links ?? [], "links", keep), ...(s.apart?.length ? { apart: pairsKept(s.apart, "apart", keep) } : {}), ...(s.joins?.length ? { joins: pairsKept(s.joins, "joins", keep) } : {}), ...(s.buildings?.length ? { buildings: buildingsKept(s.buildings, keep) } : {}), ...(s.keeps?.length ? { keeps: keepsKept(s.keeps, keep) } : {}) },
     lineStats,
-    twins,
     edges,
     nodes,
     money: {

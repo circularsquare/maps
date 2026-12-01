@@ -536,7 +536,7 @@ effect(() => {
 });
 const demandOnTop = (x: number, y: number, add: boolean) => (onMark(x, y) || netFirst(x, y) ? undefined : demandClick?.(x, y, add));
 
-// T-3420: the lines, levels and kinds (T-4400) the player hid; a hidden line's twin with it (T-3333)
+// T-3420: the lines, levels and kinds (T-4400) the player hid (quad share trains and strokes hide with their parent line)
 /** Settings' Show blueprints, as it stands in the game in hand: a viewed community network has its own (T-4002) */
 const blueprintsOff = computed(() => (saveSlotsState.value.viewing ? hideBlueprintsView : hideBlueprints).value);
 const hiddenNums = computed(() => {
@@ -545,7 +545,6 @@ const hiddenNums = computed(() => {
   if (modes.size && w) for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st && modes.has(modeOf(st))) out.add(l.num); }
   // a planned bus line is a blueprint too; hidden as a bus line is, so the picks pass over it
   if (blueprintsOff.value && w) for (const l of w.save.lines) { const st = w.lineStats[l.id]; if (st?.bus && st.status === "planned") out.add(l.num); }
-  if (w && ids.size) for (const [twin, of] of w.twins) if (ids.has(of)) out.add(Number(twin));
   return out;
 });
 effect(() => {

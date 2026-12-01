@@ -14,11 +14,11 @@ import { live } from "../../map/live";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { Actions, Chip } from "../widgets";
 
-/** The lines at a place in line order, a hidden twin as the line it runs for (T-3333). */
+/** The lines at a place in line order. */
 export function placeLines(w: WorldView, pl: BusPlace): LineInput[] {
   const byId = linesById(w), out: LineInput[] = [];
   for (const id of pl.lines) {
-    const l = byId.get(id), shown = l?.twinOf ? byId.get(l.twinOf) : l;
+    const shown = byId.get(id);
     if (shown && !out.includes(shown)) out.push(shown);
   }
   return out;
@@ -40,7 +40,7 @@ export function openPlace(pl: BusPlace | null, stations: string[]) {
 
 /** The lines stopping at a train station, by id. */
 export function linesAtStation(w: WorldView, id: string): string[] {
-  return w.save.lines.filter((l) => l.stops.includes(id)).map((l) => l.id);
+  return w.save.lines.filter((l) => l.stops.includes(id) || !!l.shareStops?.includes(id)).map((l) => l.id);
 }
 
 /** A train station's lines as a place's, for its chips. */

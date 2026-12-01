@@ -12,7 +12,7 @@ import { pointsText } from "../../game/points";
 import { splitTip } from "../../game/splitTip";
 import { stationZone } from "../../game/listScope";
 import { builtCities, builtCountries } from "../../game/worldTotals";
-import { listedLines, stopsById, world } from "../../game/world";
+import { stopsById, world } from "../../game/world";
 import { locateCountry } from "../locate";
 import { Icon } from "../widgets";
 import { PlacesNetwork } from "./CityDetails";
@@ -34,7 +34,7 @@ export function CountryView({ cc }: { cc: string }) {
   const set = new Set(ids), byId = stopsById(w);
   const t = placesTotals(ids, built, whereIn(name), (points) => tr("cities.pointsPast", { points, city: name }));
   const split = t.modes?.split ?? null, f = t.money;
-  const lines = listedLines(w).filter((l) => l.stops.some((s) => { const st = byId.get(s); return !!st && st.built && set.has(stationZone(st)!); })).length;
+  const lines = w.save.lines.filter((l) => l.stops.some((s) => { const st = byId.get(s); return !!st && st.built && set.has(stationZone(st)!); })).length;
   return (
     <>
       <div class="title">

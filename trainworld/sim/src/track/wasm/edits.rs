@@ -1283,7 +1283,7 @@ impl TrackApi {
         if let Some((need, have)) = self.money_short {
             return format!("Money:{need:.1}:{have:.1}");
         }
-        let mut v: Vec<String> = self.issues.iter().map(issue_kind).collect();
+        let mut v: Vec<String> = self.issues.iter().map(|i| issue_kind(&self.w.net, i)).collect();
         v.dedup();
         v.join("\n")
     }

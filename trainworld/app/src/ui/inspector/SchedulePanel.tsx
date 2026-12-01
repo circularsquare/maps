@@ -16,7 +16,7 @@ import { periodAt, rowsOf } from "../../game/periods";
 import { groupName, lineGroups } from "../../game/lineGroups";
 import type { LineInput, LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
-import { linesById, linesByNum, listedLines, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationNames, stationsById, world } from "../../game/world";
+import { linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationNames, stationsById, world } from "../../game/world";
 import { t, tList, tNumber, tRich } from "../../i18n";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
@@ -79,7 +79,7 @@ function stretchWaits(d: Float64Array, w: NonNullable<typeof world.value>): Stre
   const out: StretchWait[] = [];
   const byNum = linesByNum(w);
   for (let i = 0; i + 3 < d.length; i += 4 + d[i + 3]) {
-    const found = Array.from(d.subarray(i + 4, i + 4 + d[i + 3]), (n) => byNum.get(n)).filter((x): x is LineInput => !!x && !x.twinOf);
+    const found = Array.from(d.subarray(i + 4, i + 4 + d[i + 3]), (n) => byNum.get(n)).filter((x): x is LineInput => !!x);
     const lines = [...new Map(found.map((x) => [x.name, x])).values()];
     if (lines.length) out.push({ run: d[i], wait: d[i + 1], even: d[i + 2], lines });
   }
@@ -357,7 +357,7 @@ export function SchedulePanel() {
       );
     }
   } else if (s && w && s.kind === "group") {
-    const ls = lineGroups(listedLines(w)).get(s.group) ?? [];
+    const ls = lineGroups(w.save.lines).get(s.group) ?? [];
     const rail = ls.filter((l) => charted(w.lineStats[l.id], l));
     // the longest line's stops down the side
     const axis = rail.reduce<LineInput | undefined>((a, l) => (!a || w.lineStats[l.id].km > w.lineStats[a.id].km ? l : a), undefined);

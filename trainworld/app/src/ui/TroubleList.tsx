@@ -17,7 +17,7 @@ import type { LineInput, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
 import { selection, tool } from "../game/ui";
 import { runsAgainstOneWay } from "../game/oneWay";
-import { listedLines, world } from "../game/world";
+import { world } from "../game/world";
 import { nearestJunction, tramSpot } from "../map/capacityMarkers";
 import { toLngLat } from "../map/geo";
 import { reversalsOf } from "../map/reversalMarks";
@@ -62,7 +62,7 @@ const goLineCrowding = (l: LineInput) => () => { locateLine(l.stops); pick({ kin
 
 function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item[] {
   const out: Item[] = [];
-  for (const l of listedLines(w)) {
+  for (const l of w.save.lines) {
     if (!l.stops.length) {
       out.push({ key: "n" + l.id, tier: 6, size: 0, lead: <Chip line={l} size="sm" plain />, label: l.name,
         value: <span class="trouble-fig"><Icon.alert /></span>, tip: t("troubleList.noStations"), go: goLine(l) });

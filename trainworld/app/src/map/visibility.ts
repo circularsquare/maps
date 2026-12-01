@@ -11,7 +11,7 @@ import { F_BUSWAY, F_HSR, F_TRAM } from "./network";
 /** T-4400: a kind of line and track's bit in `hidden.modes`. */
 export const MODE_BIT: Readonly<Record<TransitMode, number>> = { train: 1, hsr: 2, tram: 4, bus: 8, ferry: 16 };
 
-/** Line numbers not drawn (a hidden line's twin too), the levels not drawn as bits (`1 << (level + LEVEL_MAX)`), the kinds
+/** Line numbers not drawn, the levels not drawn as bits (`1 << (level + LEVEL_MAX)`), the kinds
  * of line and track not drawn (`MODE_BIT`), and by id a station's and a node's level and kinds (`MODE_BIT`: a
  * station's own and its lines', a node's track's) and an edge's kind, for the picks, marks and station boxes. `v`
  * counts changes. */

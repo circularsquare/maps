@@ -30,7 +30,7 @@ import { buildingMembersById } from "../game/buildingView";
 import { buildingFrame } from "../game/buildingLayout";
 import { insideOutline } from "../game/buildings";
 import { groundScale, packToLngLat } from "../game/coords";
-import { listedLines, namedKeeps, stationsById, world } from "../game/world";
+import { namedKeeps, stationsById, world } from "../game/world";
 import { FLOOR_ZOOM } from "./buildingFloors";
 import { hidden, MODE_BIT, stationOff } from "./visibility";
 import { complexTitle } from "../game/complexLead";
@@ -233,7 +233,7 @@ export class StationLabels {
     const held = this.names.held, base = this.heldW;
     const roots = base && held.stations === base.save.stations && held.cx && PATCH_MODE !== "0" && ascendingBy(stations, (s) => s.num) ? complexChanges(held.cx, cx) : null;
     const hint = roots ? { from: held.stations!, fromCx: held.cx!, stations: worldDiff(base, w)!.stations, roots } : null;
-    const plan = this.names.plan(stations, listedLines(w), cx, anchor().version, hint);
+    const plan = this.names.plan(stations, w.save.lines, cx, anchor().version, hint);
     try { this.take(w, plan, cx, painted); } finally { if (this.names.held.stations === stations) this.heldW = w; }
   }
 
@@ -347,7 +347,7 @@ export class StationLabels {
 
   /** `?patch=check`: the labels and shadow features against the names worked out from nothing. */
   private check(w: WorldView) {
-    const want = labelGroups(w.save.stations, linesAt(listedLines(w)), complexes.peek());
+    const want = labelGroups(w.save.stations, linesAt(w.save.lines), complexes.peek());
     const feats = this.shadow.features;
     let bad = this.labels.length !== want.length || feats.length !== want.length || this.shadowKeys.length !== want.length ? "lengths" : "";
     for (let i = 0; !bad && i < want.length; i++) {

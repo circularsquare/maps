@@ -12,7 +12,7 @@ import { profitKnown, runningToday, today, upkeepToday, type LineToday } from ".
 import { DEMAND_INDEX, type LineInput, type LineStats, type WorldView } from "../game/types";
 import { lineSort } from "../game/ui";
 import { vehicleOf } from "../game/vehicle";
-import { listedLines, stationsById, stopsById } from "../game/world";
+import { stationsById, stopsById } from "../game/world";
 import { tPlace } from "../i18n/places";
 import { byNear, natural } from "./listParts";
 
@@ -32,7 +32,7 @@ export interface StationLineOrder {
 
 /** Order of top-level line groups as the Lines tab shows them, and a comparator for a station's lines. */
 export function stationLineOrder(w: WorldView, lineDist?: Map<string, number>): StationLineOrder {
-  const listed = listedLines(w);
+  const listed = w.save.lines;
   const groups = lineGroups(listed), tree = groupTree(listed);
   const parentOf = (g: number) => {
     const p = tree.get(g)?.parent ?? 0;

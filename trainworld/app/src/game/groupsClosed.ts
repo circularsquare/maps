@@ -6,7 +6,7 @@ import { effect } from "@preact/signals";
 import { gameStamp, saveSlotsState } from "../workers/clockClient";
 import { closedGroups, lineGroups } from "./lineGroups";
 import { VIDEO } from "./ui";
-import { listedLines, world } from "./world";
+import { world } from "./world";
 import type { StationInput, WorldView } from "./types";
 
 const KEY = "trainworld-closed-groups";
@@ -33,7 +33,7 @@ const sigOf = (l: { num: number; stops: string[] }, at: Map<string, StationInput
 const readSig = (s: string) => { const p = s.split("|"); return `${p[0]}|${p[p.length - 1]}`; };
 const sigs = (w: WorldView) => {
   const at = new Map(w.save.stations.map((s) => [s.id, s]));
-  return new Map([...lineGroups(listedLines(w))].map(([g, ls]) => [g, sigOf(ls[0], at)]));
+  return new Map([...lineGroups(w.save.lines)].map(([g, ls]) => [g, sigOf(ls[0], at)]));
 };
 
 let fromStore = false;

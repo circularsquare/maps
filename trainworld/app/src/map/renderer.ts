@@ -1335,8 +1335,14 @@ export class NetworkRenderer {
     for (const [l, rgb] of this.ahead.colours) {
       c.set(rgb, l * 4);
       if (!c[l * 4 + 3]) c[l * 4 + 3] = 255;
+      const shs = n.shareSlots?.get(l);
+      if (shs) for (const sh of shs) if (sh * 4 + 3 < c.length) { c.set(rgb, sh * 4); if (!c[sh * 4 + 3]) c[sh * 4 + 3] = 255; }
     }
-    for (const l of [...vis.lines, ...gone]) if (l * 4 + 3 < c.length) c[l * 4 + 3] = 0;
+    for (const l of [...vis.lines, ...gone]) {
+      if (l * 4 + 3 < c.length) c[l * 4 + 3] = 0;
+      const shs = n.shareSlots?.get(l);
+      if (shs) for (const sh of shs) if (sh * 4 + 3 < c.length) c[sh * 4 + 3] = 0;
+    }
     return c;
   }
   /** Whether station `i` is hidden (T-3420, T-4407). */

@@ -25,7 +25,7 @@
 import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf } from "../map/runRows";
 import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
-import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
+import type { ClockEdge, ClockLine, ClockNode, ClockShare } from "./protocol";
 import type { Complexes } from "../game/complexes";
 import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
 import { buildingMembers } from "../game/buildings";
@@ -121,6 +121,8 @@ export class StateRows {
   private readCx: Complexes | null = null;
   private cxLive = new Set<number>();
   private lineKept = new Map<number, LineKept>();
+  /** T-5002: player lines handed out by `lines()`, with any quad share rows folded into `shares` */
+  private playerKept = new Map<number, { base: ClockLine; shares: ClockLine[]; out: ClockLine }>();
   private phaseCache = new StatePhases();
   /** T-4280: the lines whose phase tables may differ from those last posted (`ClockState.touched.phases`), and whether
    * every line's may (the rows read whole) */
@@ -216,7 +218,7 @@ export class StateRows {
    * line's */
   edgeNow(id: number): ClockEdge | undefined { return this.edgeRows.get(id); }
   nodeNow(id: number): ClockNode | undefined { return this.folded.get(id)?.row ?? this.nodeRows.get(id) ?? this.busTailOf.get(id); }
-  lineNow(id: number): ClockLine | undefined { return this.lineKept.get(id)?.row; }
+  lineNow(id: number): ClockLine | undefined { return this.playerKept.get(id)?.out; }
 
   /** Forget every row: the next read is a full one. */
   reset() {
@@ -234,6 +236,7 @@ export class StateRows {
     this.readCx = null;
     this.cxLive.clear();
     this.lineKept.clear();
+    this.playerKept.clear();
     this.phaseCache.reset();
     this.regions.reset();
     this.scope = null;
@@ -988,20 +991,61 @@ export class StateRows {
         tphP, periods, periodsOwn, hours, hoursOwn,
         ...(rows ? { rows } : {}),
         ...(pairs === 1 || pairs === 2 ? { pairs } : {}),
-        ...(twinOf >= 0 ? { twinOf } : {}),
         ...(r.busRow ? { bus: r.busRow } : {}),
       };
       kept.set(id, { row, raw, heavy, extra, own });
       out[i / LINE_INFO_STRIDE] = row;
     }
-    // T-4291: the lines whose row is another object, and those gone
+    // T-5002: fold share rows (twinOf >= 0) onto their parent player line's `shares`, so ClockState.lines
+    // carries player lines only while `lineKept` still caches every sim line row by id.
+    const sharesByParent = new Map<number, ClockLine[]>();
+    for (let k = 0; k < out.length; k++) {
+      const r = out[k], tw = kept.get(r.id)?.own.twinOf ?? -1;
+      if (tw >= 0) {
+        let list = sharesByParent.get(tw);
+        if (!list) sharesByParent.set(tw, (list = []));
+        list.push(r);
+      }
+    }
     const chg = this.chg[2];
-    for (const r of read) if (out[r.i / LINE_INFO_STRIDE] !== r.prev?.row) { chg.add(r.id); if (!r.prev) this.ord[2] = true; }
-    if (kept.size > seen.size) for (const id of kept.keys()) if (!seen.has(id)) { kept.delete(id); chg.add(id); this.ord[2] = true; }
+    const playerOut: ClockLine[] = [];
+    const playerSeen = new Set<number>();
+    const shareOf = (s: ClockLine): ClockShare => ({
+      id: s.id, ok: s.ok, running: s.running, lengthM: s.lengthM,
+      stops: s.stops,
+      ...(s.planStops ? { planStops: s.planStops, stopStart: s.stopStart } : {}),
+      ...(s.backStops ? { backStops: s.backStops } : {}),
+      oneStops: s.oneStops,
+      path: s.path,
+      ...(s.planPath ? { planPath: s.planPath, pathStart: s.pathStart } : {}),
+      ...(s.runRows ? { runRows: s.runRows } : {}),
+      stopS: s.stopS, passed: s.passed, ways: s.ways, reversals: s.reversals, endTurns: s.endTurns, loopKind: s.loopKind, oneWay: s.oneWay,
+    });
+    for (let k = 0; k < out.length; k++) {
+      const r = out[k];
+      if ((kept.get(r.id)?.own.twinOf ?? -1) >= 0) continue;
+      playerSeen.add(r.id);
+      const sh = sharesByParent.get(r.id) ?? [];
+      const prev = this.playerKept.get(r.id);
+      let row: ClockLine;
+      if (prev && prev.base === r && prev.shares.length === sh.length && prev.shares.every((x, j) => x === sh[j])) {
+        row = prev.out;
+      } else {
+        row = sh.length ? { ...r, shares: sh.map(shareOf) } : r;
+        this.playerKept.set(r.id, { base: r, shares: sh, out: row });
+        chg.add(r.id);
+        if (!prev) this.ord[2] = true;
+      }
+      playerOut.push(row);
+    }
+    if (this.playerKept.size > playerSeen.size) {
+      for (const id of this.playerKept.keys()) if (!playerSeen.has(id)) { this.playerKept.delete(id); chg.add(id); this.ord[2] = true; }
+    }
+    if (kept.size > seen.size) for (const id of kept.keys()) if (!seen.has(id)) kept.delete(id);
     this.phaseCache.noteLines(refresh, seen);
     if (nodes) this.putBusTail(li, nodes);
     this.commit();
-    return out;
+    return playerOut;
   }
 
   /** A bus line's stops that are no station join the nodes once each, after the model's (T-1464), in line order; T-4291:

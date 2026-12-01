@@ -12,7 +12,17 @@ import { levelCode } from "./levelCode";
 import { boatOf } from "../game/boats";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import type { PreviewAnswer } from "../workers/clockClient";
-import type { ClockEdge, ClockState } from "../workers/protocol";
+import type { ClockEdge, ClockLine, ClockShare, ClockState } from "../workers/protocol";
+
+/** T-5002: cached expanded `ClockLine` view of a `ClockShare` under its parent, kept by identity while both stay the same */
+const shareRowCache = new WeakMap<ClockShare, { parent: ClockLine; row: ClockLine }>();
+function expandShare(parent: ClockLine, sh: ClockShare): ClockLine {
+  const had = shareRowCache.get(sh);
+  if (had && had.parent === parent) return had.row;
+  const row: ClockLine = { ...parent, ...sh, shares: undefined };
+  shareRowCache.set(sh, { parent, row });
+  return row;
+}
 import { anchor, kAtY, toLocal, type Anchor } from "./geo";
 import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, MARK_STRIDE, rampMarks } from "./markData";
 import { repeatedEdge } from "../game/repeatTrack";
@@ -130,6 +140,12 @@ export interface NetworkBuffers {
   lineIds: string[];
   /** per line id: r, g, b, 255 */
   lineColours: Uint8Array;
+  /** T-5002: for each service slot id, its parent player line id (own id for player lines); absent when no line has shares */
+  shareParent?: Int32Array;
+  /** T-5002: for each service slot id, its share index (0 for player lines, 1..P-1 for extra shares); absent when no line has shares */
+  shareIndex?: Uint8Array;
+  /** T-5002: per parent player line id, its extra share slot ids (for hiding/recolouring share trains in renderer); absent when none */
+  shareSlots?: Map<number, number[]>;
   /** per station: x, y, flags (1 transfer, 2 blueprint, 4 a line runs through, 8 switched off, 16
    * on double track or single track that splits there (T-3212): a platform each side close in, T-658; ST_ROOM and ST_FLIP the complex's waiting
    * room drawn on this box, T-1528; ST_PARK park and ride here; ST_TERMINAL, T-1416; ST_BUFFER a
@@ -1392,12 +1408,12 @@ function splitPoints(pts: Float32Array, split: readonly SplitEnd[], lenM: number
  * to the departure track. Drawn along the line's own strokes with `Strokes.lane` signed (`F_TURNBACK`:
  * 0 the left track of run 0's direction, 255 the right).
  */
-function turnbackStrokes(s: ClockState, lines: NetCache["lines"], endCount: { get(node: number): number | undefined }, more: (push: (calls: StrokeAdd[]) => void) => void, nodes: ReadonlyMap<number, ClockState["nodes"][number]>, kept: NetCache["turnbacks"], seen: NetCache["turnbacks"], was: NetCache["turnStrokes"]): NonNullable<NetCache["turnStrokes"]> {
+function turnbackStrokes(s: ClockState, allLines: readonly ClockLine[], lines: NetCache["lines"], endCount: { get(node: number): number | undefined }, more: (push: (calls: StrokeAdd[]) => void) => void, nodes: ReadonlyMap<number, ClockState["nodes"][number]>, kept: NetCache["turnbacks"], seen: NetCache["turnbacks"], was: NetCache["turnStrokes"]): NonNullable<NetCache["turnStrokes"]> {
   // T-4153: the calls in order, each list the kept one where its calls are the same, so the strokes of the same lists are
   // the last build's
   const lists: StrokeAdd[][] = [];
   more((calls) => lists.push(calls));
-  for (const l of s.lines) {
+  for (const l of allLines) {
     const c = lines.get(l.id), st = c?.strokes;
     const last = l.stops.length - 1;
     if (!l.ok || !c || !st || !st.count || last < 1 || l.stops[0] === l.stops[last]) continue;
@@ -3156,10 +3172,47 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   lap("edges.loop");
   yield;
   lapT = performance.now();
-  const maxLine = s.lines.reduce((m, l) => Math.max(m, l.id), -1);
+  // T-5002: expand any line's quad shares for strokes, bands, speeds, and sample tables, while tagging their
+  // strokes with their parent player line's id and mapping share slots back to their parent.
+  const hasShares = s.lines.some((l) => l.shares?.length);
+  const shareParentOf = new Map<number, number>();
+  let shareSlots: Map<number, number[]> | undefined;
+  const allLines: ClockLine[] = hasShares
+    ? s.lines.flatMap((l) => {
+        if (!l.shares?.length) return [l];
+        shareSlots ??= new Map();
+        const slots: number[] = [];
+        const rows: ClockLine[] = [l];
+        for (const sh of l.shares) {
+          shareParentOf.set(sh.id, l.id);
+          slots.push(sh.id);
+          rows.push(expandShare(l, sh));
+        }
+        shareSlots.set(l.id, slots);
+        return rows;
+      })
+    : s.lines;
+  const maxLine = allLines.reduce((m, l) => Math.max(m, l.id), -1);
+  let shareParent: Int32Array | undefined;
+  let shareIndex: Uint8Array | undefined;
+  if (hasShares) {
+    const nSlots = Math.max(1, maxLine + 1, r.lineTable.length / 4);
+    shareParent = new Int32Array(nSlots);
+    for (let k = 0; k < nSlots; k++) shareParent[k] = k;
+    shareIndex = new Uint8Array(nSlots);
+    for (const l of s.lines) {
+      if (!l.shares?.length) continue;
+      l.shares.forEach((sh, idx) => {
+        if (sh.id < nSlots) {
+          shareParent![sh.id] = l.id;
+          shareIndex![sh.id] = idx + 1;
+        }
+      });
+    }
+  }
   const lineColours = new Uint8Array(Math.max(1, maxLine + 1) * 4);
   const lineCars = new Float32Array(r.lineTable.length / 4).fill(8);
-  for (const l of s.lines) lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR : l.tram ? Math.max(1, l.cars) + TRAM_MARK : Math.max(1, l.cars);
+  for (const l of allLines) lineCars[l.id] = l.bus?.ferry ? BOAT_CAR[boatOf(l.bus)] : l.bus ? BUS_CAR : l.tram ? Math.max(1, l.cars) + TRAM_MARK : Math.max(1, l.cars);
   const lineParts: LineEntry[] = [];
   let lineCount = 0;
   const linesSeen: NetCache["lines"] = new Map();
@@ -3183,15 +3236,15 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // how many lines are on each edge, over their whole plans, as they are drawn (T-3474)
   // (T-4153: patched from the lines whose rows changed, with the stops each serves; `countsWas` the last finished build's)
   const countsWas = cache.counts?.counts;
-  const counted = countsOf(cache.counts, s.lines);
+  const counted = countsOf(cache.counts, allLines);
   const onEdge = counted.counts;
   // stations whose passing tracks work: on double track (T-2233, sim `overtake::passing_at`)
   const passingAt = new Map<number, ClockState["nodes"][number]>();
   for (const n of s.nodes) if (n.platform > 0 && hasUpgrade(n.upgrades, UPGRADE.passing) && (nodeEnds.get(n.id)?.double ?? 0) > 0) passingAt.set(n.id, n);
   // (T-4153 stage 10: worked out again from the last finished build's where a line or station changed)
-  const innerAt = passingAt.size ? innerStops(s.lines, passingAt, edgeEnds, side, diff && cache.inner?.side === prevSide ? cache.inner : null, (id) => !touched.has(id)) : null;
+  const innerAt = passingAt.size ? innerStops(allLines, passingAt, edgeEnds, side, diff && cache.inner?.side === prevSide ? cache.inner : null, (id) => !touched.has(id)) : null;
   if (netCheck && innerAt?.changed) {
-    const w = innerStops(s.lines, passingAt, edgeEnds, side, null, () => false).out, bad: number[] = [];
+    const w = innerStops(allLines, passingAt, edgeEnds, side, null, () => false).out, bad: number[] = [];
     for (const id of new Set([...w.keys(), ...innerAt.out.keys()])) if (!sameSet(w.get(id) ?? new Set(), innerAt.out.get(id) ?? new Set())) bad.push(id);
     if (bad.length) console.error(`T-4153 check: the inner stops kept for lines ${bad.slice(0, 8).join(", ")} differ from a whole pass's`);
   }
@@ -3253,7 +3306,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   let sampleTrack: Float32Array | undefined;
   const lenOf = new Map<number, number>();
   const drawnLen = (e: number, pts: Float32Array) => lenOf.get(e) ?? lenOf.set(e, drawnLenM(pts)).get(e)!;
-  for (const l of s.lines) lineColours.set([...rgb(l.colour), 255], l.id * 4);
+  for (const l of allLines) lineColours.set([...rgb(l.colour), 255], l.id * 4);
   /** T-4034 / T-4814: per entry of `path`, its track's offset (m, left looking a to b) where its piece is drawn track by
    * track (`trackLane`), else NaN; null when no entry of `path` is on a by-track piece */
   const rowOffsets = (path: readonly number[], entries: readonly EntryRow[], at: number): number[] | undefined => {
@@ -3268,7 +3321,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // T-4814: match each line's rows once before `lineBands`, so both `lineBands` (tracks and return-run legs) and the line
   // loop read the same `LineRows` and `backPath`
   const lrByLine = new Map<number, LineRows | null>();
-  for (const l of s.lines) {
+  for (const l of allLines) {
     if (!l.ok) continue;
     const planPath = l.planPath ?? l.path, runStart = l.pathStart ?? 0;
     lrByLine.set(l.id, rowsOfLine(l.runRows, planPath, runStart, runStart + l.path.length, backPathOf(l.runRows)));
@@ -3279,7 +3332,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // (T-4153: the edges whose row or points may differ from the last finished build's, which the bands' last call most
   // likely had, so the bands look at those alone)
   const changed = dirty && kept0 && prevSide ? { pts: kept0.edgePts, ends: prevSide.edgeEnds, edges: diff!.removed.length ? new Set([...dirty, ...diff!.removed.map((e) => e.id)]) : dirty } : undefined;
-  const bandIn = s.lines.map((l) => {
+  const bandIn = allLines.map((l) => {
     if (!l.ok || l.bus) return l;
     const lr = lrByLine.get(l.id) ?? null, back = backPathOf(l.runRows);
     const tracks = lr ? rowOffsets(l.path, lr.entries, l.pathStart ?? 0) : undefined;
@@ -3453,9 +3506,10 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     }
     return out.length ? out : [piece2];
   };
-  for (const l of lineDrawOrder(s.lines)) {
+  for (const l of lineDrawOrder(allLines)) {
     if (!l.ok) continue;
-    lineIds.push(String(l.id));
+    const drawId = shareParentOf.get(l.id) ?? l.id;
+    if (drawId === l.id) lineIds.push(String(l.id));
     let c = cache.lines.get(l.id);
     const band = bands.of.get(l.id) ?? null, backBand = bands.back.get(l.id) ?? null;
     // T-3474: the whole plan is drawn, faded where its trains do not run (an unbuilt extension, or beyond a gap)
@@ -3481,7 +3535,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     // (T-4153: a line whose row is the one its piece was made for, over the same pieces of track, is as it was)
     const sameRow = cache.lineRows.get(l.id) === l;
     const bandMoved = (oldB: Float32Array | null, oldOwn: Float32Array | undefined, curB: Float32Array | null, curOwn: Float32Array | undefined) => oldB === null ? curB !== null : curB === null || (oldB !== curB && oldOwn !== curOwn && !sameBand(oldB, curB));
-    if (!c || !sameArray(c.sides, sides) || !sameArray(c.leads, leadKey) || !sameArray(c.termExt, termKey) || !stubsKept || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || !sameArray(c.path, planPath) || !sameArray(c.stops, planStops) || !sameArray(c.rowsKey, rowsKey))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && (!planPath.every((p) => keptEdge(p >> 1)) || !backPath.every((p) => keptEdge(p >> 1)))) || bandMoved(c.band, c.bandOwn, band, bands.own.get(l.id)) || bandMoved(c.backBand, c.backBandOwn, backBand, bands.backOwn.get(l.id))) {
+    if (!c || c.colour !== drawId || !sameArray(c.sides, sides) || !sameArray(c.leads, leadKey) || !sameArray(c.termExt, termKey) || !stubsKept || (!sameRow && (c.running !== l.running || c.fast !== l.fast || c.tram !== l.tram || c.pathStart !== runStart || c.stopStart !== stopStart || !sameArray(c.path, planPath) || !sameArray(c.stops, planStops) || !sameArray(c.rowsKey, rowsKey))) || (!loopSame && !(diff && sameRow && !touched.has(l.id)) && (!planPath.every((p) => keptEdge(p >> 1)) || !backPath.every((p) => keptEdge(p >> 1)))) || bandMoved(c.band, c.bandOwn, band, bands.own.get(l.id)) || bandMoved(c.backBand, c.backBandOwn, backBand, bands.backOwn.get(l.id))) {
       netWork.lines++;
       const lines = new StrokeBuilder(true, MIN_SEG_M, false, true);
       // (room for about as many segments as the line's last strokes, rather than doubling up to them)
@@ -3515,10 +3569,10 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
           // on a piece drawn track by track
           if ((edgeEnds.get(e)?.tracks === 1 || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
           const wp = windowPoints(bp.pts, bp.lane, w0, w1, bp.band, bp.ease);
-          return lines.add(wp.pts, l.id, e, flags, (p & 1) === 1, at, stretchOf, wp.lane, wp.band, wp.ease);
+          return lines.add(wp.pts, drawId, e, flags, (p & 1) === 1, at, stretchOf, wp.lane, wp.band, wp.ease);
         }
         const wp = windowPoints(dr.lpts, dr.lane, w0, w1);
-        return lines.add(wp.pts, l.id, e, flags, (p & 1) === 1, at, stretchOf, wp.lane);
+        return lines.add(wp.pts, drawId, e, flags, (p & 1) === 1, at, stretchOf, wp.lane);
       };
       // T-4644: stops the line passes through at a station placed mid-piece (an anchor), per entry, as fractions of the way
       // along the entry's window in its travel direction; the entry is drawn as one stroke per stretch
@@ -3578,7 +3632,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
               d = cuts ? addCut(k, dr, !!own, t, d, parts!, cuts, (cutStrokes[k] = [])) : addEntry(k, dr, !!own, t, d, stretchOf);
               bits[k] = how | (lines.popped ? BITS_POPPED : 0);
             }
-          } else d = lines.add(dr.lpts, l.id, e, flags, (p & 1) === 1, d, stretchOf, dr.lane);
+          } else d = lines.add(dr.lpts, drawId, e, flags, (p & 1) === 1, d, stretchOf, dr.lane);
         }
         if (!en && to === planStops[next]) {
           stretch++;
@@ -3596,10 +3650,10 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
           const bp = bandPoints(dr, rev, backBand, j, ec && t !== undefined ? { offs: ec.offs, t, len: drawnLen(e, ec.pts), spread: ec.spread } : undefined);
           if ((edgeEnds.get(e)?.tracks === 1 || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
           const wp = windowPoints(bp.pts, bp.lane, lo, hi, bp.band, bp.ease);
-          return lines.add(wp.pts, l.id, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease);
+          return lines.add(wp.pts, drawId, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease);
         }
         const wp = lo > 0 || hi < 1 ? windowPoints(dr.lpts, dr.lane, lo, hi) : { pts: dr.lpts, lane: dr.lane };
-        return lines.add(wp.pts, l.id, e, flags, rev, at, stretchOf, wp.lane);
+        return lines.add(wp.pts, drawId, e, flags, rev, at, stretchOf, wp.lane);
       };
       const backStroke = backPath.map(() => -1), backCut: (EntryCuts | null)[] = backPath.map(() => null);
       if (backPath.length) {
@@ -3707,7 +3761,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
             if (seenLanes.has(dr2)) continue;
             seenLanes.add(dr2);
             const wp = windowPoints(dr2.lpts, dr2.lane, te.stubLo, te.stubHi);
-            lines.add(wp.pts, l.id, e2, flags, te.stubRev, 0, stOf, wp.lane);
+            lines.add(wp.pts, drawId, e2, flags, te.stubRev, 0, stOf, wp.lane);
           }
         };
         drawLanes(stubLanes(te.fromEdge, e2, te.stubNode, t, isOwn));
@@ -3722,7 +3776,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       };
       addTermStub(te0, 0, true);
       addTermStub(te1, lastK, false);
-      c = { path: planPath.slice(), sides, leads: leadKey, windows: windows.slice(), rows: lr, stops: planStops.slice(), pathStart: runStart, stopStart, running: l.running, fast: l.fast, tram: l.tram, band, backBand, strokes: lines.keepLine(), colour: l.id, firstStroke, cuts: cutsAt, cutStroke: cutStrokes, backCut, forwardCount, backStroke, rowsKey, bits, bandOwn: bands.own.get(l.id), backBandOwn: bands.backOwn.get(l.id), termExt: termKey, termDist: [te0?.extLocal ?? 0, te1?.extLocal ?? 0] };
+      c = { path: planPath.slice(), sides, leads: leadKey, windows: windows.slice(), rows: lr, stops: planStops.slice(), pathStart: runStart, stopStart, running: l.running, fast: l.fast, tram: l.tram, band, backBand, strokes: lines.keepLine(), colour: drawId, firstStroke, cuts: cutsAt, cutStroke: cutStrokes, backCut, forwardCount, backStroke, rowsKey, bits, bandOwn: bands.own.get(l.id), backBandOwn: bands.backOwn.get(l.id), termExt: termKey, termDist: [te0?.extLocal ?? 0, te1?.extLocal ?? 0] };
     }
     linesSeen.set(l.id, c);
     lineRows.set(l.id, l);
@@ -3883,7 +3937,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const phaseBits = new Uint32Array(r.phases.buffer, r.phases.byteOffset, r.phases.length);
   // (T-3966: a line's own table the same array as then is the same numbers, whichever other line's moved)
   const tableOf = (id: number) => (r.tables ? r.tables.get(id) ?? null : undefined);
-  for (const l of s.lines) {
+  for (const l of allLines) {
     let sp = cache.speeds.get(l.id);
     if (sp && sp.row === l && (sp.phases === r.phases || (sp.table !== undefined && sp.table === tableOf(l.id))) && sameMetaOf(sp.meta, l.id, r) && (loopSame || (!!diff && !touched.has(l.id)) || sp.path.every((p) => sameEdge(p >> 1)) || sp.path.every((p, k) => { const e = p >> 1; return edgesSeen.get(e)?.strokes === sp!.strokes[k] && (builtEdge.get(e) === true) === sp!.built[k] && runLen(l, k) === sp!.lens[k]; }))) {
       speedsSeen.set(l.id, sp);
@@ -3943,7 +3997,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     // (T-4153: only the lines on a dirty piece, by the last build's rows or their own new ones)
     const onDirty = new Set<number>();
     if (diff) for (const e of trainDirty) for (const id of cache.edgeLines.get(e) ?? []) onDirty.add(id);
-    for (const l of s.lines) {
+    for (const l of allLines) {
       if (diff && !onDirty.has(l.id) && cache.edgeRows.get(l.id) === l) continue;
       const out = speedsSeen.get(l.id)!.out;
       if (!out) continue;
@@ -4070,12 +4124,12 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   };
   // (the lines' end stops alone are looked up)
   const ends = new Set<number>();
-  for (const l of s.lines) if (l.stops.length) ends.add(l.stops[0]).add(l.stops[l.stops.length - 1]);
+  for (const l of allLines) if (l.stops.length) ends.add(l.stops[0]).add(l.stops[l.stops.length - 1]);
   const nodeById = new Map<number, ClockState["nodes"][number]>();
   for (const n of s.nodes) if (ends.has(n.id)) nodeById.set(n.id, n);
   const turnbacksSeen: NetCache["turnbacks"] = new Map();
   const passSeen: NetCache["passTracks"] = new Map();
-  const turnStrokes = turnbackStrokes(s, linesSeen, endCount, (push) => {
+  const turnStrokes = turnbackStrokes(s, allLines, linesSeen, endCount, (push) => {
     // a passing station's ways, carried on as far as `passWay` goes
     const waysOut = (n: number) => (waysAt.get(n) ?? []).map((id): [number, Float32Array] => {
       const parts: Float32Array[] = [];
@@ -4388,13 +4442,13 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   lap("rest.links");
   // T-2991: a one-way loop's chevrons, on the edges it runs once
   const oneWay: number[] = [];
-  for (const l of s.lines) {
+  for (const l of allLines) {
     const c = linesSeen.get(l.id);
     if (!c || l.bus || !l.oneWay || !l.loopKind) continue;
     const uses = new Map<number, number>();
     for (const p of l.path) uses.set(p >> 1, (uses.get(p >> 1) ?? 0) + 1);
     const at = l.stops.map((id) => nodeLocal.get(id)).filter((p) => p !== undefined);
-    trainChevrons(c.strokes, l.id, uses, at, l.tram ? 0.75 : 1, F_BLUEPRINT, oneWay);
+    trainChevrons(c.strokes, shareParentOf.get(l.id) ?? l.id, uses, at, l.tram ? 0.75 : 1, F_BLUEPRINT, oneWay);
   }
   lap("rest.oneWayLoops");
   const jn = nodesSame && cache.nodes!.jn ? cache.nodes!.jn : s.nodes.filter((n) => n.ports >= 3 && n.platform === 0);
@@ -4417,7 +4471,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // (T-3966: looked for again only on a line whose row changed)
   const repeatsSeen: NetCache["repeats"] = new Map();
   for (const l of s.lines) {
-    if (l.bus || l.twinOf !== undefined) continue;
+    if (l.bus) continue;
     let rp = cache.repeats.get(l.id);
     if (rp?.row !== l) rp = { row: l, id: repeatedEdge(l) };
     repeatsSeen.set(l.id, rp);
@@ -4467,7 +4521,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // per line its path, and per return run on its own way back (T-3250) that way, at its `backSlot`
   // (with its row key, which its samples are kept by)
   const runPaths: [number, number[], number][] = [];
-  for (const l of s.lines) {
+  for (const l of allLines) {
     if (!l.ok) continue;
     runPaths.push([l.id, l.path, l.id * 2]);
     const slot = backSlotOf(r.lineTable, r.meta, l.id), backPath = backPathOf(l.runRows);
@@ -4508,7 +4562,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.nodeSlots = nodesNow.slots;
   // (a patched split state is kept even when no piece changed: its read lists are of the walks as just made)
   cache.loop = loopSame ? (splitState === kept0!.split ? kept0 : { ...kept0!, splits, split: splitState }) : { side, splits, split: splitState, edgePts, splitEdge, trackOrder, ramps };
-  cache.counts = { rows: s.lines, counts: onEdge, served };
+  cache.counts = { rows: allLines, counts: onEdge, served };
   cache.stArr = stArr;
   cache.ways = { side, counts: onEdge, ways: waysAt };
   cache.lined = { side, counts: onEdge, lined };
@@ -4542,15 +4596,15 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   };
   const unput = (id: number, row: ClockState["lines"][number]) => { for (const e of rowEdges(row)) { const v = el.get(e); if (v) { v.delete(id); if (!v.size) el.delete(e); } } };
   const put = (id: number, row: ClockState["lines"][number]) => { for (const e of rowEdges(row)) { let v = el.get(e); if (!v) el.set(e, (v = new Set())); v.add(id); } };
-  for (const l of s.lines) {
+  for (const l of allLines) {
     const was = er.get(l.id);
     if (was === l) continue;
     if (was) unput(l.id, was);
     put(l.id, l);
     er.set(l.id, l);
   }
-  if (er.size > s.lines.length) {
-    const now = new Set(s.lines.map((l) => l.id));
+  if (er.size > allLines.length) {
+    const now = new Set(allLines.map((l) => l.id));
     for (const [id, row] of [...er]) if (!now.has(id)) { unput(id, row); er.delete(id); }
   }
   cache.edgeLines = el;
@@ -4572,6 +4626,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     ...(deferStrokes ? { strokePieces: { track: trackParts, lines: lineParts } } : {}),
     lineIds,
     lineColours,
+    ...(shareParent ? { shareParent, shareIndex, shareSlots } : {}),
     stations,
     stationAxis,
     stationIds,

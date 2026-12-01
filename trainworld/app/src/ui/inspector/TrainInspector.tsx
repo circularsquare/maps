@@ -32,9 +32,9 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
   const ren = live.overlay!.renderer, ti = ren.tripIndex(profile, dep - ren.tripsEpoch);
   const at = tripAt(net, profile, dep + ren.tripLag(ti), clock.now(), ti >= 0 && ren.tripEnds ? ren.tripEnds[ti] + ren.tripsEpoch : -Infinity);
   const name = stationNames(w);
-  const run = profileRun(profile);
+  const run = profileRun(profile), slot = profileLine(profile), share = net.shareIndex?.[slot] ?? 0;
   const stops = run === 0 ? l.stops : [...l.stops].reverse();
-  const stopS = st.stopS[run] ?? [];
+  const stopS = (share ? st.shareStopS?.[share - 1] ?? st.stopS : st.stopS)[run] ?? [];
   const next = at ? stopS.findIndex((s) => s > at.s + 1) : -1;
   const head = stops.length - 1;
   return (
@@ -43,7 +43,7 @@ export function TrainInspector({ line, profile, dep }: { line: string; profile: 
         <Chip line={l} size="lg" />
         <span class="name">{t("trainInspector.title", { name: nameBeforeNoun(l.name, vehicleOf(st)), vehicle: vehicleOf(st) })}</span>
         <button class="btn icon" data-tip={t("schedulePanel.open")} aria-label={t("schedulePanel.open")}
-          onClick={() => { pickedTrain.value = { line: l.num, run, dep }; scheduleShown.value = { kind: "line", line: l.id }; }}><Icon.timetable /></button>
+          onClick={() => { pickedTrain.value = { line: l.num, ...(share ? { share } : {}), run, dep }; scheduleShown.value = { kind: "line", line: l.id }; }}><Icon.timetable /></button>
         <button class={"btn icon" + (following.value ? " on" : "")} aria-pressed={following.value} onClick={toggleFollow}
           data-tip={t(following.value ? "trainInspector.unfollow" : "trainInspector.follow", { vehicle: vehicleOf(st) })}
           aria-label={t(following.value ? "trainInspector.unfollow" : "trainInspector.follow", { vehicle: vehicleOf(st) })}>

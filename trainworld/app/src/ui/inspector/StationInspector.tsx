@@ -23,7 +23,7 @@ import { copyStationLayout } from "../../game/stationLayout";
 import { selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { vehicleOf } from "../../game/vehicle";
-import { edit, linesAt, linesById, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
+import { edit, linesAt, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
 import { shownStation } from "../../map/stationAhead";
@@ -75,7 +75,7 @@ interface ComplexRow {
 /** Bullets a station's row shows before the "+" (as the line view's stop rows do). */
 const ROW_CHIPS = 3;
 
-function complexRows(members: string[], lines: LineInput[], byId: Map<string, StationInput>, byLineId: Map<string, LineInput>, now: ComplexNow | null, today: Map<string, LineToday>, sortLines: (ls: readonly LineInput[]) => LineInput[]): ComplexRow[] {
+function complexRows(members: string[], lines: LineInput[], byId: Map<string, StationInput>, now: ComplexNow | null, today: Map<string, LineToday>, sortLines: (ls: readonly LineInput[]) => LineInput[]): ComplexRow[] {
   const rows: ComplexRow[] = [];
   for (const m of members) {
     const station = byId.get(m);
@@ -84,9 +84,8 @@ function complexRows(members: string[], lines: LineInput[], byId: Map<string, St
     const boardings = stationDemand(m)?.boardings ?? 0;
     let todayB: number | null = null;
     for (const l of lines) {
-      if (!l.stops.includes(m)) continue;
-      // T-3335: a hidden quad twin counts under its player line at this station
-      const p = l.twinOf ? (byLineId.get(l.twinOf) ?? l) : l;
+      if (!l.stops.includes(m) && !l.shareStops?.includes(m)) continue;
+      const p = l;
       if (!byName.has(p.name)) byName.set(p.name, p);
       if (seen.has(p.id)) continue;
       seen.add(p.id);
@@ -142,13 +141,13 @@ function ComplexSummary({ id, members, title, shift }: { id: string; members: st
   const w = world.value;
   if (!w) return null;
   const inside = new Set(members);
-  const lines = w.save.lines.filter((l) => l.stops.some((st) => inside.has(st)));
-  const byId = stationsById(w), byLineId = linesById(w);
-  const shown = [...new Map(lines.map((l) => { const p = l.twinOf ? (byLineId.get(l.twinOf) ?? l) : l; return [p.id, p]; })).values()];
+  const lines = w.save.lines.filter((l) => l.stops.some((st) => inside.has(st)) || !!l.shareStops?.some((st) => inside.has(st)));
+  const byId = stationsById(w);
+  const shown = lines;
   const now = useComplexNow(members);
   return (
     <>
-      <ComplexStations id={id} members={members} lines={lines} byId={byId} byLineId={byLineId} now={now} />
+      <ComplexStations id={id} members={members} lines={lines} byId={byId} now={now} />
       <ComplexMap id={id} members={members} stations={byId} lines={lines} now={now} onOpen={openStation} />
       {shown.length > 0 && <BoardingsToday lines={shown} stations={members} />}
       {shown.length > 0 && <DeparturesToday nodes={timetableNodes(w, id, true)} stationName={title} shift={shift} />}
@@ -160,10 +159,10 @@ function ComplexSummary({ id, members, title, shift }: { id: string; members: st
  * name, the chips of its lines, riders waiting now and boardings in the past 24 hours (T-293, T-446), and
  * the station's terminal button. A click on the row opens the station alone; a chip selects its line. Its
  * own component, re-rendered as today's counts move. */
-function ComplexStations({ id, members, lines, byId, byLineId, now }: { id: string; members: string[]; lines: LineInput[]; byId: Map<string, StationInput>; byLineId: Map<string, LineInput>; now: ComplexNow | null }) {
+function ComplexStations({ id, members, lines, byId, now }: { id: string; members: string[]; lines: LineInput[]; byId: Map<string, StationInput>; now: ComplexNow | null }) {
   const w = world.value, tod = today.value;
   const order = w ? stationLineOrder(w) : null;
-  const rows = complexRows(members, lines, byId, byLineId, now, tod, (ls) => order ? order.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0) : [...ls]);
+  const rows = complexRows(members, lines, byId, now, tod, (ls) => order ? order.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0) : [...ls]);
   return (
     <ul class="rows pick complex-stations">
       <li class="cols muted small">

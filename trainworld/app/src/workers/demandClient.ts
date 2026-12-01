@@ -4188,6 +4188,12 @@ class DemandClient {
         // (T-3542: per period, as the service's)
         if (d) { d.stops = l.stops; if (sl) { d.tph = Array.from(sl.tph); d.cars = sl.cars; } }
       }
+      // T-5002: add each share's solved tph into its parent's so runningToday / points read whole-line tph
+      for (const l of layout) {
+        if (!l.twinOf) continue;
+        const p = v.view?.lines.get(l.twinOf), sl = service.get(l.id);
+        if (p?.tph && sl) for (let k = 0; k < p.tph.length && k < sl.tph.length; k++) p.tph[k] += sl.tph[k];
+      }
       if (fares) for (const d of v.view?.lines.values() ?? []) d.solvedFares = fares;
       // T-325: and the zones open bare, from their own figures
       for (const id of this.bareIds()) if (!v.cities.has(id)) v.cities.set(id, this.bareView(id, day as DemandDay, v.view));

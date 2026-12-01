@@ -7,7 +7,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import { PLATFORM_POINTS, platformPoints, platformShape, waysThrough } from "../map/stationGeometry";
 
 /** what `setLines` reads of a line row */
-type Line = { id: number; ok: boolean; path: number[]; planPath?: number[] };
+type Line = { id: number; ok: boolean; path: number[]; planPath?: number[]; shares?: { path: number[]; planPath?: number[] }[] };
 
 /** Every second point of the drawn line's: 7 points, 6 stretches. */
 const STEP = 2;
@@ -51,7 +51,12 @@ export class PlatformLines {
   /** How many lines run over each edge, from the latest line rows. T-4291: `changed`, the lines whose rows are other objects
    * or gone since the last call (`now` gives a line's row), counted again alone; null counts every line. */
   setLines(lines: readonly Line[], changed?: ReadonlySet<number> | null, now?: (id: number) => Line | undefined) {
-    const edgesOf = (l: Line | undefined) => (l?.ok ? new Set((l.planPath ?? l.path).map((p) => p >> 1)) : undefined);
+    const edgesOf = (l: Line | undefined) => {
+      if (!l?.ok) return undefined;
+      const s = new Set((l.planPath ?? l.path).map((p) => p >> 1));
+      if (l.shares?.length) for (const sh of l.shares) for (const p of sh.planPath ?? sh.path) s.add(p >> 1);
+      return s;
+    };
     if (changed && now && this.lineEdges) {
       const on = this.onEdge;
       for (const id of changed) {

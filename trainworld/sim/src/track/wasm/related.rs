@@ -96,7 +96,7 @@ impl TrackApi {
             .iter()
             .enumerate()
             .filter(|&(o, os)| {
-                o != line as usize && self.svc_live(os) && (os.runs[0].nodes.iter().any(|&n| lcx.contains(&cx(n))) || os.runs[0].segs.iter().any(|&p| ledges.contains(&net.d_piece(p.edge()))))
+                o != line as usize && !net.is_twin(o as u32) && self.svc_live(os) && (os.runs[0].nodes.iter().any(|&n| lcx.contains(&cx(n))) || os.runs[0].segs.iter().any(|&p| ledges.contains(&net.d_piece(p.edge()))))
             })
             .map(|(o, os)| route_of(net, o as u32, &os.runs[0]))
             .collect();

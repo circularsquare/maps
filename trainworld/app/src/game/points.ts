@@ -216,7 +216,7 @@ function coverFor(w: WorldView, r: RunPrices, inc: Income, dv: DemandView | null
     let e = last?.get(l.id);
     if (!e || e.money !== money || e.dm !== dm || e.st !== st || e.l !== l || e.runShares !== runShares || e.r !== r) e = coverLine(l, st, money, dm, runShares, r);
     next.set(l.id, e);
-    const key = st.twinOf ?? l.id;
+    const key = l.id;
     let p = pair.get(key);
     if (!p) pair.set(key, (p = { fares: 0, run: 0, nums: [] }));
     p.fares += e.fares; p.run += e.run; p.nums.push(l.num);

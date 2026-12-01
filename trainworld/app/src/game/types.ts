@@ -117,9 +117,8 @@ export interface LineInput {
   groupColour?: string;
   /** T-3423: the groups `group` sits in, nearest first; absent for none */
   outer?: OuterGroup[];
-  /** T-3333: the hidden twin of a line run on both pairs of quad track, the line it runs the other pair
-   * for: in every sum, never in a list (`listedLines`) */
-  twinOf?: LineId;
+  /** T-5002: extra stations stopped at by the line's quad shares (not already in `stops`), for `linesAt` */
+  shareStops?: StationId[];
 }
 
 /** A stretch of track between two nodes (SPEC 6.2). */
@@ -347,11 +346,10 @@ export interface LineStats {
   /** T-3521: trains an hour on weekends, high, medium, low (`ClockLine.restTph`) */
   restTph?: number[];
   /** T-3333: the switch to run on both pairs of quad track is on: 1 it runs on both (the figures here
-   * are the whole line's; its hidden twin, `twin`, runs the other pair), 2 on one pair for now */
+   * are the whole line's), 2 on one pair for now */
   pairs?: 1 | 2;
-  twin?: LineId;
-  /** T-3333: a hidden twin, the line it runs the other pair for */
-  twinOf?: LineId;
+  /** T-5002: each extra quad share's `[run0, run1]` stop offsets in metres (indices 0..P-2 for shares 1..P-1) */
+  shareStopS?: [number[], number[]][];
   /** T-3542: the rows it sets its trains in (3, 4 or 5) and its own choice (0: the game's) */
   periods: number;
   periodsOwn: number;
@@ -495,8 +493,6 @@ export interface WorldView {
   hours: number[];
   save: Save;
   lineStats: Record<LineId, LineStats>;
-  /** T-3333: each hidden twin's line (twin id to line id) */
-  twins: Map<LineId, LineId>;
   edges: TrackEdge[];
   nodes: Map<NodeId, TrackNode>;
   money: MoneyStats;

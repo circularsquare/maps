@@ -462,7 +462,8 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
       // the trip by and add the lag to
       const prof = trips[i * 2], sel = trips[i * 2 + 1] + r.tripsEpoch, dep = sel + r.tripLag(i);
       if (marked && !tripMayBeNear(n, marked, prof, dep, t)) continue;
-      if (hidden.lines.has(profileLine(prof))) continue; // T-3420
+      const slot = profileLine(prof), owner = n.shareParent?.[slot] ?? slot;
+      if (hidden.lines.has(owner)) continue; // T-3420
       const at = tripAt(n, prof, dep, t, r.tripEnds ? r.tripEnds[i] + r.tripsEpoch : -Infinity, r.laneShiftM, r.bandShiftM, r.sampleBand, r.bandOn, r.passShiftM, r.tripBays ?? undefined, i * BAY_STRIDE);
       if (!at || r.tripOnOffLevel(at)) continue; // T-3560
       if (r.detailedTrains) {
@@ -474,7 +475,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
           const u = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / (len * len)));
           const d = (x0 + u * dx - px) ** 2 + (y0 + u * dy - py) ** 2;
           if (d < best) {
-            return { kind: "train", line: String(at.line), profile: prof, dep: sel };
+            return { kind: "train", line: String(owner), profile: prof, dep: sel };
           }
         }
         continue;
@@ -482,7 +483,7 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
       const [x, y] = ov.toScreen(at.x, at.y);
       const d = (x - px) ** 2 + (y - py) ** 2;
       if (d < best) {
-        return { kind: "train", line: String(at.line), profile: prof, dep: sel };
+        return { kind: "train", line: String(owner), profile: prof, dep: sel };
       }
     }
   }

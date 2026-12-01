@@ -508,7 +508,8 @@ mod trip_memo;
 mod platforms;
 mod vias;
 
-fn issue_kind(i: &Issue) -> String {
+fn issue_kind(net: &Network, i: &Issue) -> String {
+    let p = |l: u32| net.line_parent(l);
     match i {
         Issue::Geom { issue, .. } => format!(
             "Geom:{}",
@@ -521,12 +522,12 @@ fn issue_kind(i: &Issue) -> String {
             }
         ),
         Issue::Crossing { overlap: true, .. } => "CrossingOverlap".into(),
-        Issue::OneWayNoWay { line } => format!("OneWayNoWay:{line}"),
-        Issue::PurposeLine { line } => format!("PurposeLine:{line}"),
-        Issue::NeedCrossovers { line } => format!("NeedCrossovers:{line}"),
-        Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{line}:{from}:{to}"),
+        Issue::OneWayNoWay { line } => format!("OneWayNoWay:{}", p(*line)),
+        Issue::PurposeLine { line } => format!("PurposeLine:{}", p(*line)),
+        Issue::NeedCrossovers { line } => format!("NeedCrossovers:{}", p(*line)),
+        Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{}:{from}:{to}", p(*line)),
         // T-3964: the station panel names the line
-        Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{line}"),
+        Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{}", p(*line)),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),
         Issue::AddTrack { why, .. } => format!("AddTrack:{why}"),
         other => {

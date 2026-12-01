@@ -365,8 +365,9 @@ impl TrackApi {
                 for (row, t) in tph.iter_mut().enumerate() {
                     *t += n.line_tph[l as usize][n.row_slot(l as usize, row)] as f64;
                 }
-                if !lines.contains(&l) {
-                    lines.push(l);
+                let p = n.line_parent(l);
+                if !lines.contains(&p) {
+                    lines.push(p);
                 }
             }
             let r = res_of(users);

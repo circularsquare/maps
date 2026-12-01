@@ -370,18 +370,15 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     });
   }, [columns, lineSets]);
 
-  // Live waiting riders per column (includes hidden quad twins of `l`).
-  const lineIds = useMemo(() => {
-    const ids = new Set<string>([l.id]);
-    for (const o of w.save.lines) if (o.twinOf === l.id) ids.add(o.id);
-    return ids;
-  }, [w.save.lines, l.id]);
-
+  // Live waiting riders per column (includes quad shares of `l`).
   const waitingByCol = useMemo(() => {
     void waitTick;
     const r = live.overlay?.renderer;
     const board = r?.board;
     if (!board || !r) return columns.map(() => null as { total: number; left: boolean; rows: PlatformNow[] } | null);
+    const lineIds = new Set<string>([l.id]);
+    const extra = r.net?.shareSlots?.get(l.num);
+    if (extra) for (const s of extra) lineIds.add(String(s));
     const tNow = clock.now() - r.tripsEpoch;
     return columns.map((col) => {
       const rows: PlatformNow[] = [];
@@ -395,7 +392,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
       const left = rows.some((p) => p.leftBehind >= 1);
       return { total, left, rows };
     });
-  }, [columns, lineIds, waitTick]);
+  }, [columns, l.id, l.num, waitTick]);
 
   // Scroll to requested stretch if opened from a specific segment.
   useLayoutEffect(() => {

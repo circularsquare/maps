@@ -8,7 +8,7 @@ import { purposeLine } from "./issues";
 import type { OneTrack } from "../map/trackPick";
 import type { TrackEdge } from "./types";
 import { ask } from "./ui";
-import { edit, linesByNum, listedLines, say, stationsByNum, stopLabel, world } from "./world";
+import { edit, linesByNum, say, stationsByNum, stopLabel, world } from "./world";
 import { bpPicked, pickedTracks } from "./blueprintPick";
 
 /** The lines (their sim numbers) track `slot` of `e` is open only to; null: open to any line. */
@@ -34,7 +34,7 @@ export function purposeLines(tracks: readonly OneTrack[]): { num: number; id: st
   const w = world.value;
   if (!w) return [];
   const here = new Set(w.edges.filter((e) => tracks.some((o) => o.edge === e.id)).flatMap((e) => e.lines));
-  const rows = listedLines(w).filter((l) => !w.lineStats[l.id]?.bus).map((l) => ({ num: l.num, id: l.id, name: l.name, here: here.has(l.id) }));
+  const rows = w.save.lines.filter((l) => !w.lineStats[l.id]?.bus).map((l) => ({ num: l.num, id: l.id, name: l.name, here: here.has(l.id) }));
   return [...rows.filter((l) => l.here), ...rows.filter((l) => !l.here)];
 }
 

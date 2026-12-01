@@ -109,11 +109,10 @@ const TEXT: Record<string, () => string> = {
   NoSuchBuilding: () => t("issues.noSuchBuilding"),
 };
 
-/** The line the player sees for line number `line`: a hidden twin (T-3333) is the line it runs for (T-3956). */
+/** The line for line number `line`. */
 export function shownLine(line: number): LineInput | undefined {
   const w = world.peek();
-  const l = w ? linesByNum(w).get(line) : undefined;
-  return l?.twinOf ? w!.save.lines.find((x) => x.id === l.twinOf) ?? l : l;
+  return w ? linesByNum(w).get(line) : undefined;
 }
 
 /** T-3094: one-way track a line cannot go round; `line` is the line's number */

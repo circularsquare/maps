@@ -511,8 +511,9 @@ function applyInner(op: EditOp): Applied {
     case "autoSpace":
       return { r: a.set_line_autospace(op.line, op.on) };
     case "moveTrain": {
-      const r = a.move_train(op.line, op.run, op.dep, op.by);
-      const why = r === 0 ? "" : a.move_refusal(op.line, op.run, op.dep, op.by);
+      const share = op.share ?? 0;
+      const r = share ? a.move_train_share(op.line, share, op.run, op.dep, op.by) : a.move_train(op.line, op.run, op.dep, op.by);
+      const why = r === 0 ? "" : share ? a.move_refusal_share(op.line, share, op.run, op.dep, op.by) : a.move_refusal(op.line, op.run, op.dep, op.by);
       return why ? { r: MOVE_REFUSED, why: [why] } : { r };
     }
     case "lineLook": {

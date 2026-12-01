@@ -6,9 +6,10 @@
 
 import { signal } from "@preact/signals";
 
-/** A train as the timetable reads it: its line's number, its run and its departure from its first stop, game seconds
- * (`TrackApi.line_trips`'s, moves included); `at` its departure in its line's pattern, which no move changes (T-4556). */
-export interface TrainAt { line: number; run: number; dep: number; at?: number }
+/** A train as the timetable reads it: its line's number, its share index (0 for the line itself, 1.. for extra shares),
+ * its run and its departure from its first stop, game seconds (`TrackApi.line_trips`'s, moves included); `at` its
+ * departure in its line's pattern, which no move changes (T-4556). */
+export interface TrainAt { line: number; share?: number; run: number; dep: number; at?: number }
 
 /** T-4557: the kind of day the schedule window's table, chart and board show (0 Weekdays, 1 Weekends); null for today's. */
 export const dayKind = signal<number | null>(null);
@@ -19,12 +20,13 @@ export const pickedTrain = signal<TrainAt | null>(null);
 /** The train of `trains` that `p` names now, or null for none: the one at its place in the pattern where it is still there (a
  * move of any size keeps it), else the nearest as above (an Offset or count step moved the pattern). */
 export function pickedOf<T extends TrainAt>(p: TrainAt, trains: readonly T[]): T | null {
-  const same = p.at === undefined ? undefined : trains.find((s) => s.line === p.line && s.run === p.run && s.at === p.at);
+  const sh = p.share ?? 0;
+  const same = p.at === undefined ? undefined : trains.find((s) => s.line === p.line && (s.share ?? 0) === sh && s.run === p.run && s.at === p.at);
   if (same) return same;
   const deps: number[] = [];
   let best: T | null = null;
   for (const s of trains) {
-    if (s.line !== p.line || s.run !== p.run) continue;
+    if (s.line !== p.line || (s.share ?? 0) !== sh || s.run !== p.run) continue;
     deps.push(s.dep);
     if (!best || Math.abs(s.dep - p.dep) < Math.abs(best.dep - p.dep)) best = s;
   }

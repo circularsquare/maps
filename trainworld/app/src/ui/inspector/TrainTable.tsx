@@ -17,7 +17,7 @@ import { inkOn, legibleOn } from "../../game/palette";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import { display, shade as uiShade } from "../../game/ui";
 import type { LineInput, LineStats } from "../../game/types";
-import { linesById, linesByNum, stationNames, stationsById, world } from "../../game/world";
+import { linesByNum, stationNames, stationsById, world } from "../../game/world";
 import { t } from "../../i18n";
 import { profileLine, profileRun } from "../../map/profiles";
 import { live } from "../../map/live";
@@ -126,7 +126,7 @@ export function isRelated(c: { stops: Set<number>; track: boolean } | undefined,
   return c.track || (k >= 3 && (k >= 0.4 * nL || k >= 0.4 * nO));
 }
 
-/** The lines related to `l` (not its own twin or `skip`'s), and `links` with their stretches added
+/** The lines related to `l` (not `skip`'s), and `links` with their stretches added
  * where the chart has no shared track for them, so the chart draws them as it draws other lines. */
 export function useRelated(l: LineInput, st: LineStats, links: Links | null, skip?: ReadonlySet<number>): { links: Links | null; related: Related[] } {
   const w = world.value!;
@@ -134,16 +134,15 @@ export function useRelated(l: LineInput, st: LineStats, links: Links | null, ski
   const skipKey = skip ? [...skip].join(",") : "";
   return useMemo(() => {
     if (!groups || groups.line !== l.num) return { links, related: [] };
-    const byNum = linesByNum(w), byId = linesById(w);
-    const twin = st.twin ? byId.get(st.twin)?.num : undefined;
+    const byNum = linesByNum(w);
     const n = l.stops.length, L0 = st.stopS[0] ?? [];
     const by = new Map<number, Related>();
     const common = relatedCommon(groups.groups);
     for (const g of groups.groups) {
-      if (g.kind !== "beside" || g.line === twin || skip?.has(g.line)) continue;
+      if (g.kind !== "beside" || skip?.has(g.line)) continue;
       const o = byNum.get(g.line), ost = o && w.lineStats[o.id];
       // running rail lines only: a planned or stopped line has no timetable
-      if (!o || !ost || ost.bus || o.twinOf || ost.status !== "running") continue;
+      if (!o || !ost || ost.bus || ost.status !== "running") continue;
       if (!isRelated(common.get(g.line), n, o.stops.length)) continue;
       let r = by.get(g.line);
       if (!r) by.set(g.line, (r = { line: o, rowOf: o.stops.map(() => -1), fill: new Uint8Array(n), stretches: [] }));
@@ -204,7 +203,7 @@ const trainKey = (line: number, p: number, dep: number) => `${line}@${p}@${dep}`
  * blank, PASS run through) from its first row `lo` to its last `hi`, and its source's rank and lane; its line's
  * number, run and departure name the train for a pick (trainPick.ts). `at`, `moved` and `by`: its departure in its
  * line's pattern, the seconds it is moved off it and who moved it (lineTrips.ts, T-4597). */
-interface Col { bullet: LineInput; t: number; cells: Float64Array; lo: number; hi: number; key: string; rank: number; lane: number; line: number; run: number; dep: number; at: number; moved: number; by: MovedBy | null; otherLine: number | null; otherAt: number | null }
+interface Col { bullet: LineInput; t: number; cells: Float64Array; lo: number; hi: number; key: string; rank: number; lane: number; line: number; share?: number; run: number; dep: number; at: number; moved: number; by: MovedBy | null; otherLine: number | null; otherAt: number | null }
 
 /** The trips the table and the chart ask for: from two hours before the day, for trains that set off
  * then and reach the axis after it starts. One question for both, so the clock worker answers it once. */
@@ -238,7 +237,6 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
   }, [key, w.version, day0]);
   return useMemo(() => {
     if (!answer || !net || srcs.some((s) => s.rank === 0 && !answer.trips.has(s.line.num))) return null;
-    const byNum = linesByNum(w);
     const out: [Col[], Col[]] = [[], []];
     srcs.forEach((src) => {
       const d = answer.trips.get(src.line.num);
@@ -248,11 +246,11 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
       for (const trip of lineTrips(d)) {
         const { p, dep } = trip;
         if (!net.meta[p * 4 + 1]) continue;
-        const run = runOf(p), tripLine = profileLine(p);
+        const run = runOf(p), slot = profileLine(p), share = net.shareIndex?.[slot] ?? 0;
         let tt = times.get(p);
         if (!tt) {
-          const shareSt = tripLine === src.line.num ? src.st : (byNum.get(tripLine) ? w.lineStats[byNum.get(tripLine)!.id] : undefined) ?? src.st;
-          times.set(p, (tt = stopTimes(net, p, shareSt.stopS[run] ?? [])));
+          const shareStopS = share ? src.st.shareStopS?.[share - 1] ?? src.st.stopS : src.st.stopS;
+          times.set(p, (tt = stopTimes(net, p, shareStopS[run] ?? [])));
         }
         const dir = (run === 1) !== src.flipped ? 1 : 0;
         const rowOf = src.rowOf[dir];
@@ -270,7 +268,7 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
         for (let r = lo + 1; r < hi; r++) if (!Number.isFinite(cells[r]) && (!fill || fill[r])) cells[r] = PASS;
         const t0 = cells[lo];
         if (t0 < day0 || t0 >= day0 + DAY) continue;
-        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: tripLine, run, dep, at: trip.at, moved: trip.moved, by: trip.by, otherLine: trip.otherLine, otherAt: trip.otherAt });
+        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: src.line.num, ...(share ? { share } : {}), run, dep, at: trip.at, moved: trip.moved, by: trip.by, otherLine: trip.otherLine, otherAt: trip.otherAt });
       }
     });
     for (const cs of out) cs.sort((a, b) => a.t - b.t);
@@ -512,7 +510,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   useEffect(() => {
     if (!sel || !both) return;
     if (!found) { pickedTrain.value = null; return; }
-    if (found.dep !== sel.dep || found.at !== sel.at) pickedTrain.value = { line: found.line, run: found.run, dep: found.dep, at: found.at };
+    if (found.dep !== sel.dep || found.at !== sel.at || (found.share ?? 0) !== (sel.share ?? 0)) pickedTrain.value = { line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, dep: found.dep, at: found.at };
     const d = both[1].includes(found) ? 1 : 0;
     if (d !== dir) setPick(d);
   }, [found, both]);
@@ -523,7 +521,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const nodeName = (node: number) => { for (const s of byId.values()) if (s.num === node) return names.get(s.id) ?? ""; return ""; };
   const pickKey = (k: string | null) => {
     const c = k === null || !both ? undefined : (both[0].find((x) => x.key === k) ?? both[1].find((x) => x.key === k));
-    pickedTrain.value = c ? { line: c.line, run: c.run, dep: c.dep, at: c.at } : null;
+    pickedTrain.value = c ? { line: c.line, ...(c.share ? { share: c.share } : {}), run: c.run, dep: c.dep, at: c.at } : null;
   };
   // the last press moved the table: its click picks nothing
   const dragged = useRef(false);
@@ -798,7 +796,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
             {!lanes && <Lit part="head" hot={hot} at={colAt} picked={picked} o={over} />}
             {found && band > 0 && (
               <div class="tt-move" style={{ left: moveX(x0 + found.t * scale) + "px" }}>
-                <TrainMove m={{ line: found.line, run: found.run, at: found.at }} moved={found.moved} version={read?.version ?? 0} nameOf={nodeName} shift={shift} />
+                <TrainMove m={{ line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, at: found.at }} moved={found.moved} version={read?.version ?? 0} nameOf={nodeName} shift={shift} />
               </div>
             )}
           </div>

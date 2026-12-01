@@ -134,8 +134,8 @@ function figuresOf(w: WorldView, d: DayDemand | null, kind: number, inc: Income,
     const lm = inc.lines.get(l.id);
     if (lm) lm.perHour.forEach((v, p) => { fares += v * PERIOD_HOURS[p] * 1e6; });
     if (st.status === "running") run = lineRunningADay(l, st, m);
-    // (a line on both pairs has its hidden twin's upkeep in its own: the twin's row carries none, so the two rows still add up)
-    lines.set(l.id, { riders: r, money: fares - run - (st.twinOf ? 0 : st.upkeep) });
+    // T-5001: a line on both pairs already carries its whole upkeep
+    lines.set(l.id, { riders: r, money: fares - run - st.upkeep });
   }
   const coarse = new Map<string, boolean>(), rough = roughZones.peek();
   if (d) for (const [id, v] of d.cities) if ((v.railTripsPerDay ?? 0) > 0) coarse.set(id, rough.has(id));

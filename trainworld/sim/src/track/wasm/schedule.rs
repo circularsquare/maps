@@ -178,6 +178,15 @@ impl TrackApi {
             }
         }
     }
+    /// T-5002: `move_train` addressed by player line `id` and share index `share` (0 for the line itself, 1.. for its shares).
+    pub fn move_train_share(&mut self, id: u32, share: u32, run: u32, dep: f64, by: f64) -> u32 {
+        let Some(&slot) = self.w.net.line_shares(id).get(share as usize) else {
+            self.issues.clear();
+            self.money_short = None;
+            return 1;
+        };
+        self.move_train(slot, run, dep, by)
+    }
     /// T-4558: turn line `id`'s auto-space on or off, one undoable service edit. 0 when it went ahead or nothing changes.
     pub fn set_line_autospace(&mut self, id: u32, on: bool) -> u32 {
         if !self.w.net.line_ok(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
@@ -188,23 +197,38 @@ impl TrackApi {
     pub fn line_autospace(&self, id: u32) -> bool {
         self.w.net.autospace(id as usize)
     }
-    /// T-4612: take every train the player moved on line `id` back to its pattern, as one undoable service edit (`TrackWorld::reset_moves_op`).
-    /// 0 when it went ahead or there was nothing to reset.
+    /// T-4612: take every train the player moved on line `id` (and its shares, T-5002) back to its pattern, as one undoable
+    /// service edit (`TrackWorld::reset_moves_op`). 0 when it went ahead or there was nothing to reset.
     pub fn reset_moves(&mut self, id: u32) -> u32 {
-        match self.w.reset_moves_op(id) {
-            Some(op) => self.run(op),
-            None => 0,
+        let mut ops: Vec<Op> = self.w.net.line_shares(id).into_iter().filter_map(|s| self.w.reset_moves_op(s)).collect();
+        match ops.len() {
+            0 => 0,
+            1 => self.run(ops.pop().unwrap()),
+            _ => self.run(Op::Batch(ops)),
         }
     }
-    /// T-4612: how many trains of line `id` the player moved, waiting ones included (what `reset_moves` takes back).
+    /// T-4612: how many trains of line `id` (and its shares, T-5002) the player moved, waiting ones included (what `reset_moves` takes back).
     pub fn line_move_count(&self, id: u32) -> u32 {
-        if self.w.net.line_ok(id) { self.w.moved_count(id) as u32 } else { 0 }
+        self.w.net.line_shares(id).into_iter().map(|s| self.w.moved_count(s) as u32).sum()
     }
     /// T-4612: the lines whose trains move with the train of line `id` run `run` leaving at `dep` (`line_trips`' fifth number),
-    /// by line number: those `retime` timed directly with it on a weekday.
+    /// by player line number: those `retime` timed directly with it on a weekday.
     pub fn train_partners(&self, id: u32, run: u32, dep: f64) -> Vec<u32> {
         let Ok(r) = self.w.move_range(id, u8::try_from(run).unwrap_or(u8::MAX), dep) else { return vec![] };
-        self.w.partner_lines(id, u8::try_from(run).unwrap_or(u8::MAX), dep, r)
+        let me = self.w.net.line_parent(id);
+        let mut out: Vec<u32> = self.w.partner_lines(id, u8::try_from(run).unwrap_or(u8::MAX), dep, r)
+            .into_iter()
+            .map(|l| self.w.net.line_parent(l))
+            .filter(|&l| l != me)
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+    /// T-5002: `train_partners` addressed by player line `id` and share index `share`.
+    pub fn train_partners_share(&self, id: u32, share: u32, run: u32, dep: f64) -> Vec<u32> {
+        let Some(&slot) = self.w.net.line_shares(id).get(share as usize) else { return vec![] };
+        self.train_partners(slot, run, dep)
     }
     /// T-4597: why `move_train` with these arguments is refused at a limit, as `issue_kinds` words a refusal, empty when it is
     /// not: `TrainMove:<why>:<limit>:<node>:<at>`, `limit` the seconds the train may be moved that way in all (from where its
@@ -230,6 +254,11 @@ impl TrackApi {
             Why::NoTrain => ("NoTrain", String::new(), String::new()),
         };
         format!("TrainMove:{why}:{}:{node}:{at}", e.limit)
+    }
+    /// T-5002: `move_refusal` addressed by player line `id` and share index `share`.
+    pub fn move_refusal_share(&self, id: u32, share: u32, run: u32, dep: f64, by: f64) -> String {
+        let Some(&slot) = self.w.net.line_shares(id).get(share as usize) else { return "TrainMove:NoTrain:0::".into() };
+        self.move_refusal(slot, run, dep, by)
     }
     /// T-4553: the pairs of trains of different lines the 90 s gap could not clear at the last `retime` (for diagnostics); 0 with the gap off.
     pub fn gap_pairs_left(&self) -> u32 {
@@ -378,11 +407,18 @@ impl TrackApi {
         if recorded { self.run(op) } else { self.run_off_history(op, true) }
     }
     /// T-3542: line `id`'s settled trains an hour in each of the five periods (its slot's), on
-    /// weekdays.
+    /// weekdays, summed over its shares (T-5002).
     pub fn line_tph_by_period(&self, id: u32) -> Vec<f32> {
         let net = &self.w.net;
-        let Some(t) = net.line_tph.get(id as usize).filter(|_| net.line_ok(id)) else { return vec![] };
-        net.period_slot().iter().map(|&s| t[s]).collect()
+        if !net.line_ok(id) { return vec![] }
+        let slots = net.period_slot();
+        let mut out = vec![0.0_f32; slots.len()];
+        for l in net.line_shares(id) {
+            if let Some(t) = net.line_tph.get(l as usize) {
+                for (o, &s) in out.iter_mut().zip(slots.iter()) { *o += t[s]; }
+            }
+        }
+        out
     }
 
     /// T-3542: line `id`'s trains an hour in each of the five periods as demand reads them

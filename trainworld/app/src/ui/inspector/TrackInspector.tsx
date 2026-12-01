@@ -4,7 +4,7 @@
 import { distance, levelLabel, money, speed, upkeepText } from "../../game/format";
 import { selection } from "../../game/ui";
 import { t, tList, tSeries } from "../../i18n";
-import { listedLines, world } from "../../game/world";
+import { world } from "../../game/world";
 import { createLine } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeep } from "../../game/regionMoney";
@@ -92,7 +92,7 @@ function OnlyFor({ rows, tracks }: { rows: readonly TrackEdge[]; tracks?: readon
     }
   }
   if (!nums.size) return null;
-  return <div class="sub muted">{t("trackInspector.onlyFor", { lines: tList(listedLines(w).filter((l) => nums.has(l.num)).map((l) => l.name)) })}</div>;
+  return <div class="sub muted">{t("trackInspector.onlyFor", { lines: tList(w.save.lines.filter((l) => nums.has(l.num)).map((l) => l.name)) })}</div>;
 }
 
 /** T-3956: the panel of one track of a piece of two or more: "Eastbound track", "Part of double track" (or of more), its

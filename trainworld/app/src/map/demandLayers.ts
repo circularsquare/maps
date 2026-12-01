@@ -95,19 +95,17 @@ function lineNumbers(w: WorldView, dv: DemandView | null, period: number, purpos
   numsKept.trim(w.save.lines.length);
   const factor = dv.peakHourFactor[period] ?? 1;
   const pLines = purpose === "all" ? undefined : dv.purposes?.get(purpose)?.lines;
-  const byId = new Map(w.save.lines.map((l) => [l.id, l]));
   for (const l of w.save.lines) {
     const st = w.lineStats[l.id];
     const dm = dv.lines.get(l.id);
     const pm = pLines?.get(l.id);
-    const twinTph = st?.twin ? (byId.get(st.twin)?.tphP[period] ?? 0) : 0;
-    const v = numsKept.get(l.id, [l, st, dm, pm, twinTph, factor, period, purpose, key], (): LineNums | null => {
+    const v = numsKept.get(l.id, [l, st, dm, pm, factor, period, purpose, key], (): LineNums | null => {
       const n = l.stops.length;
       const loads = dm?.loads[period];
       const perDay = stretchDay(dv, l.id, l.stops, purpose, key);
       if (!st || st.status !== "running" || !perDay || n < 2) return null;
       if (!loads || loads.length !== 2 * (n - 1)) return { perDay, g0: null, g1: null };
-      const trains = (l.tphP[period] + twinTph) * hours;
+      const trains = l.tphP[period] * hours;
       const g0 = new Float32Array(n - 1), g1 = new Float32Array(n - 1);
       for (let k = 0; k < n - 1; k++) {
         const a = loads[k], b = loads[n - 1 + (n - 2 - k)];

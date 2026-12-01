@@ -165,14 +165,11 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const answer = useClockQuery({ what: "lineTrips", line: l.num, t0: win.t0, t1: win.t1 }, [l.num, w.version, win.t0, win.t1],
     (d) => ({ line: l.num, base, trips: tripsOf(d) }));
   const showOthers = display.value.chartOtherLines;
-  const byNum = linesByNum(w);
-  const ownTwin = st.twin ? w.save.lines.find((x) => x.id === st.twin)?.num : undefined;
   const otherKey = (() => {
     if (!links) return "";
-    const cand = [...new Set([...links.shared.keys(), ...links.passes.map((p) => p.o)])].filter((o) => o !== ownTwin && (showOthers || group?.has(o)));
-    const set = new Set(cand);
-    // T-3335: lineTrips(parent) returns all shares, so skip a twin whose parent is already listed
-    return cand.filter((o) => { const tw = byNum.get(o)?.twinOf; return !tw || !set.has(Number(tw)); }).join(",");
+    const parentOf = (o: number) => net?.shareParent?.[o] ?? o;
+    return [...new Set([...links.shared.keys(), ...links.passes.map((p) => p.o)].map(parentOf))]
+      .filter((o) => o !== l.num && (showOthers || group?.has(o))).join(",");
   })();
   const otherNums = useMemo(() => (otherKey ? otherKey.split(",").map(Number) : []), [otherKey]);
   const [otherAnswer, setOtherAnswer] = useState<{ base: number; byLine: Map<number, Trip[]> } | null>(null);
@@ -213,10 +210,10 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     };
     for (const t of answer.trips) {
       if (paths.has(t.p) || !net.meta[t.p * 4 + 1]) continue;
-      const run = profileRun(t.p), pts = profilePoints(net, t.p), tl = profileLine(t.p);
-      const shareSt = tl === l.num ? st : (byNum.get(tl) ? w.lineStats[byNum.get(tl)!.id] : undefined) ?? st;
-      const from = shareSt === st ? undefined : shareSt.stopS;
-      paths.set(t.p, { path: pathFrom(pts, run, from), coarse: pathFrom(profilePoints(net, t.p, false), run, from), pts, run, stopS: shareSt.stopS });
+      const run = profileRun(t.p), pts = profilePoints(net, t.p), share = net.shareIndex?.[profileLine(t.p)] ?? 0;
+      const shareStopS = share ? st.shareStopS?.[share - 1] ?? st.stopS : st.stopS;
+      const from = shareStopS === st.stopS ? undefined : shareStopS;
+      paths.set(t.p, { path: pathFrom(pts, run, from), coarse: pathFrom(profilePoints(net, t.p, false), run, from), pts, run, stopS: shareStopS });
     }
     const stands: number[][] = [];
     const runs: Run[] = answer.trips.filter((t) => paths.has(t.p)).map((t) => {

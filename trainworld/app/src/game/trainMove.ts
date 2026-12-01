@@ -5,9 +5,9 @@
 import { signal } from "@preact/signals";
 import { edit, knock, world } from "./world";
 
-/** A train as a move names it: its line's number, its run and its departure in the line's pattern (`lineTrips`' `at`). */
-export interface MoveTarget { line: number; run: number; at: number }
-export const moveKey = (m: MoveTarget) => `${m.line}:${m.run}:${m.at}`;
+/** A train as a move names it: its line's number, its share index (0 for the line itself, 1.. for extra shares), its run and its departure in the line's pattern (`lineTrips`' `at`). */
+export interface MoveTarget { line: number; share?: number; run: number; at: number }
+export const moveKey = (m: MoveTarget) => `${m.line}:${m.share ?? 0}:${m.run}:${m.at}`;
 
 /** A train's move as stepped and not yet in the timetable's trips: `target` the seconds the value shows meanwhile, `sent`
  * what the edits sent reach, `from` the world version holding them (Infinity while one is out). */
@@ -52,7 +52,7 @@ async function send(m: MoveTarget, key: string): Promise<boolean> {
     if (p?.key !== key) return true;
     const by = p.target - p.sent;
     if (Math.abs(by) < 0.5) break;
-    const a = await edit({ op: "moveTrain", line: m.line, run: m.run, dep: m.at, by }, true, true);
+    const a = await edit({ op: "moveTrain", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep: m.at, by }, true, true);
     if (!a.ok) {
       moveLimit.value = moveLimitOf(key, Math.sign(by), a.issues[0] ?? "");
       knock();
