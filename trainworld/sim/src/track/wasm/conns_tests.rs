@@ -313,9 +313,7 @@ fn t4913_a_single_from_a_doubles_end_joins_the_picked_track() {
         let id = id_of(a, s, 0, n);
         a.w.net.conns_at(n).iter().filter_map(|&(p, q)| if p == id { Some(q) } else if q == id { Some(p) } else { None }).collect::<Vec<u32>>()
     };
-    let mut both = vec![id_of(&a, d, 0, n), id_of(&a, d, 1, n)];
-    both.sort();
-    assert_eq!(mate(&a), both, "paired with both tracks");
+    assert_eq!(mate(&a), vec![id_of(&a, d, 0, n)], "paired with picked track only (no auto-crossover)");
     assert_eq!(moves(&a, n), vec![((s, 0), (d, 0))], "onto the north track only");
     assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
     assert_eq!(moves(&a, n), vec![((d, 1), (s, 0))], "and the south one after One way");
@@ -935,8 +933,9 @@ fn t4914_rebuild_single_to_double_keeps_converted_pairs() {
     let before = a.save();
     assert_eq!(a.set_edges_tracks(&[b], 2), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_recs[b as usize].n(), 2);
+    // T-5121: single off 4 tracks paired only with w slot 0, so rebuilding to double keeps that converted pair (not all 4)
     assert_eq!(mates(&a, b, 0, j), vec![id_of(&a, w, 0, j)], "blueprint slot 0 paired with w slot 0 only");
-    assert_eq!(mates(&a, b, 1, j), vec![id_of(&a, w, 1, j)], "blueprint slot 1 paired with w slot 1 only");
+    assert_eq!(mates(&a, b, 1, j), vec![id_of(&a, w, 0, j)], "blueprint slot 1 keeps converted pair (not all 4)");
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.save(), before, "undone to bytes");
 
@@ -947,11 +946,9 @@ fn t4914_rebuild_single_to_double_keeps_converted_pairs() {
     assert_eq!(a.w.net.edge_recs[b as usize].n(), 2);
     assert!(id_of(&a, b, 0, j) != 0 && id_of(&a, b, 1, j) != 0, "both new tracks have end ids");
     assert_eq!(mates(&a, b, 0, j), vec![id_of(&a, w, 0, j)], "slot 0 paired with w slot 0 only");
-    assert_eq!(mates(&a, b, 1, j), vec![id_of(&a, w, 1, j)], "slot 1 paired with w slot 1 only");
+    assert_eq!(mates(&a, b, 1, j), vec![id_of(&a, w, 0, j)], "slot 1 keeps converted pair (not all 4)");
     let b_moves: Vec<_> = moves(&a, j).into_iter().filter(|m| m.0 .0 == b || m.1 .0 == b).collect();
-    let mut want_moves = vec![((w, 1), (b, 1)), ((b, 0), (w, 0))];
-    want_moves.sort();
-    assert_eq!(b_moves, want_moves, "moves only onto north two tracks");
+    assert_eq!(b_moves, vec![((b, 0), (w, 0))], "moves only onto paired track w slot 0");
 
     // Two converted singles at a plain joint rebuilt to double together pair slot-to-slot and stay joinable.
     let mut a = api();

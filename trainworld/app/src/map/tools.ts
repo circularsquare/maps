@@ -53,7 +53,7 @@ import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
-import { ghostChevrons, joinedGhost, slotLines, spreadMost, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
+import { ghostChevrons, joinedGhost, offsetAlong, slotLines, spreadMost, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
 import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
@@ -585,9 +585,12 @@ export class Tools {
     if (hit.kind === "node") {
       const c = this.looseAt(w, n, hit, px, py);
       if (c) return c;
+      // T-5121: at any node where a 3+ track piece ends, snap the hover dot and join onto the nearest track end
+      if (this.wideEnds(w).has(hit.node)) return this.pointerJoin(hit, px, py);
     }
+    if (hit.kind === "edge") return this.edgeTrackJoin(w, n, hit, px, py, lanes);
     const doubles = this.doubleEnds(w);
-    const edges = hit.kind === "edge" ? (doubles.ids.has(hit.edge) ? [hit.edge] : []) : doubles.byNode.get(hit.node) ?? [];
+    const edges = doubles.byNode.get(hit.node) ?? [];
     // the double's centre line at the hit: per edge its segment through it, of those the one nearest the pointer
     let best: { d: number; x: number; y: number; ux: number; uy: number } | null = null;
     for (const e of edges) {
@@ -620,6 +623,89 @@ export class Tools {
     const near = this.screen(hit.lx - best.uy * (0.01 * side) / ul, hit.ly + best.ux * (0.01 * side) / ul), nl = Math.hypot(near[0] - fx, near[1] - fy) || 1;
     const px0 = Math.max(laneOff, DOT_MIN_PX);
     return { join: [hit.lx - best.uy * off, hit.ly + best.ux * off], dot: [((near[0] - fx) / nl) * px0, ((near[1] - fy) / nl) * px0] };
+  }
+
+  edgeById_: { edges: unknown; map: Map<number, TrackEdge> } | null = null;
+  edgeById(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge> {
+    if (this.edgeById_?.edges !== w.edges) {
+      const map = new Map<number, TrackEdge>();
+      for (const e of w.edges) map.set(e.id, e);
+      this.edgeById_ = { edges: w.edges, map };
+    }
+    return this.edgeById_.map;
+  }
+
+  /** T-5121: with single track picked mid-piece on any 2+ track piece, pick the track nearest (px, py) using its drawn
+   * offset (`offsetAlong`, station spread included) and snap both `join` and `dot` onto that track. */
+  edgeTrackJoin(
+    w: NonNullable<ReturnType<typeof world.peek>>,
+    n: NonNullable<Tools["pickNet"]>,
+    hit: Extract<Spot, { kind: "edge" }>,
+    px: number,
+    py: number,
+    lanes: ReturnType<typeof laneState>,
+  ): { join: [number, number]; dot: [number, number] } | undefined {
+    const edge = this.edgeById(w).get(hit.edge);
+    if (!edge || edge.tracks < 2) return undefined;
+    const pts = n.edgePts.get(hit.edge);
+    if (!pts || pts.length < 6) return undefined;
+    let best: { dh: number; d: number; x: number; y: number; ux: number; uy: number; ul: number; sLocal: number } | null = null;
+    let lenLocal = 0;
+    for (let k = 0; k + 5 < pts.length; k += 3) {
+      const ux = pts[k + 3] - pts[k], uy = pts[k + 4] - pts[k + 1], l2 = ux * ux + uy * uy;
+      if (!(l2 > 0)) continue;
+      const ul = Math.sqrt(l2);
+      const f = Math.max(0, Math.min(1, ((hit.lx - pts[k]) * ux + (hit.ly - pts[k + 1]) * uy) / l2));
+      const dh = Math.hypot(pts[k] + ux * f - hit.lx, pts[k + 1] + uy * f - hit.ly);
+      const g = Math.max(0, Math.min(1, ((px - pts[k]) * ux + (py - pts[k + 1]) * uy) / l2));
+      const d = Math.hypot(pts[k] + ux * g - px, pts[k + 1] + uy * g - py);
+      if (!best || dh < best.dh - 1e-6 || (dh <= best.dh + 1e-6 && d < best.d)) {
+        best = { dh, d, x: pts[k], y: pts[k + 1], ux, uy, ul, sLocal: lenLocal + ul * f };
+      }
+      lenLocal += ul;
+    }
+    if (!best) return undefined;
+    const t = lanes.t;
+    const [fx, fy] = this.screen(hit.lx, hit.ly), [ex, ey] = this.screen(hit.lx + 1, hit.ly);
+    const across = (Math.abs(best.ux * (py - best.y) - best.uy * (px - best.x)) / best.ul) * Math.hypot(ex - fx, ey - fy);
+    const laneOff = (lanes.gap * t) / 2, half = (lanes.share * lanes.gap) / 2;
+    if (!(t > 0 || across > Math.max(DEAD_PX, laneOff - half))) return undefined;
+    const k = kAtY(hit.ly), sM = best.sLocal / k, lenM = lenLocal / k;
+    let offs: readonly number[] | undefined = edge.offsets?.length ? edge.offsets : undefined;
+    if (!offs) {
+      const def: number[] = [], halfN = (edge.tracks - 1) / 2;
+      for (let i = 0; i < edge.tracks; i++) {
+        const o = (halfN - i) * (2 * LANE_HALF_M);
+        def.push(o, o, o);
+      }
+      offs = def;
+    }
+    const spread = edge.spread ?? [];
+    let pick: { d: number; tx: number; ty: number; offM: number } | null = null;
+    for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
+      const offM = offsetAlong(offs, tk, sM, lenM, spread);
+      const o = offM * k;
+      // left on the ground is (+uy/ul, -ux/ul) in local Mercator (y runs south)
+      const tx = hit.lx + (best.uy / best.ul) * o, ty = hit.ly - (best.ux / best.ul) * o;
+      const d = Math.hypot(tx - px, ty - py);
+      if (!pick || d < pick.d) pick = { d, tx, ty, offM };
+    }
+    if (!pick) return undefined;
+    const [dx, dy] = this.screen(pick.tx, pick.ty), dl = Math.hypot(dx - fx, dy - fy);
+    let dot: [number, number];
+    if (Math.abs(pick.offM) <= 1e-3) {
+      dot = [0, 0];
+    } else if (dl > 0.5) {
+      const px0 = Math.max(dl, edge.tracks === 2 ? Math.max(laneOff, DOT_MIN_PX) : DOT_MIN_PX);
+      dot = [((dx - fx) / dl) * px0, ((dy - fy) / dl) * px0];
+    } else {
+      const sgn = Math.sign(pick.offM);
+      const near = this.screen(hit.lx + (best.uy / best.ul) * (0.01 * sgn), hit.ly - (best.ux / best.ul) * (0.01 * sgn));
+      const nl = Math.hypot(near[0] - fx, near[1] - fy) || 1;
+      const px0 = Math.max(laneOff, DOT_MIN_PX);
+      dot = [((near[0] - fx) / nl) * px0, ((near[1] - fy) / nl) * px0];
+    }
+    return { join: [pick.tx, pick.ty], dot };
   }
 
   /** T-4674, T-5091: the pointer (px, py, local units) as the join point at node `hit`; none zoomed out within DEAD_PX

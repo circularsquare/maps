@@ -527,7 +527,15 @@ pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32,
                         if (da - db).abs() < 1e-3 { (b.pos * prefer).total_cmp(&(a.pos * prefer)) } else { da.total_cmp(&db) }
                     })
                 };
-                out.extend([nearest(&|y| y.leave), nearest(&|y| y.arrive)].into_iter().flatten().map(|y| pair(x.id, y.id)));
+                // T-5121: single track drawn onto a piece of 2+ tracks joins only the one track nearest its pick,
+                // never both tracks of a double (no automatic single-lead crossover; Edit stops places crossovers).
+                if mine.len() == 1 && group.len() >= 2 {
+                    if let Some(y) = nearest(&|_| true) {
+                        out.push(pair(x.id, y.id));
+                    }
+                } else {
+                    out.extend([nearest(&|y| y.leave), nearest(&|y| y.arrive)].into_iter().flatten().map(|y| pair(x.id, y.id)));
+                }
             }
         }
     }

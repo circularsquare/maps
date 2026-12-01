@@ -58,6 +58,18 @@ fn scene(right_hand: bool) -> Scene {
     }
     let bypass = piece(&a, x, y, 1);
     assert_eq!(a.set_edge_oneway(bypass, 3), 0, "{}", a.issues());
+    // T-5121: single off double connects only to its picked track; connect bypass to both double tracks at X and Y so both lines can detour over it
+    for n in [x, y] {
+        let mut conns = a.w.net.conns_at(n).to_vec();
+        let bid = a.w.net.node_ends(n).into_iter().find(|e| e.edge == bypass).unwrap().at.id;
+        let bside = a.w.net.node_ports[n as usize].side[a.w.net.node_ports[n as usize].find(bypass, u32::from(a.w.net.edge_b[bypass as usize] == n)).unwrap()];
+        for e in a.w.net.node_ends(n) {
+            if e.edge != bypass && a.w.net.node_ports[n as usize].side[e.at.port as usize] != bside {
+                conns.push((bid.min(e.at.id), bid.max(e.at.id)));
+            }
+        }
+        assert_eq!(a.run(Op::Conns { node: n, conns }), 0, "{}", a.issues());
+    }
     let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
     Scene { a, w, e, xm, my, bypass }
 }

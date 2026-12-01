@@ -470,7 +470,8 @@ fn t3137_terminus_branch_stays_two_way_with_its_badge() {
         stations_at_ends(&mut a);
         assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) == 0));
         assert!(singles(&a).iter().any(|&e| a.w.net.join_codes(e) != [0; 2]), "the join is kept");
-        assert!(junction_crosses(&a.w.net, j));
+        // T-5121: no automatic single-lead crossover when drawing single off double
+        assert!(!junction_crosses(&a.w.net, j));
         assert_eq!(a.w.net.oneway_of(stub[0]), 0, "nothing stored but the join");
     }
 }
@@ -520,7 +521,8 @@ fn t3137_inconsistent_joins_run_both_ways() {
     assert!(joins[0] != 0 && joins[1] != 0, "{joins:?}");
     assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) == 0));
     for j in junctions(&a) {
-        assert!(junction_crosses(&a.w.net, j));
+        // T-5121: no automatic single-lead crossover at either junction
+        assert!(!junction_crosses(&a.w.net, j));
     }
     let s = singles(&a)[0];
     assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
@@ -541,6 +543,16 @@ fn t3137_a_way_change_reroutes_a_line() {
     assert_eq!(a.add_route(&ends(at_node(&a, n), free(7000.0, 1500.0)), &[], 2, false), 0, "{}", a.issues());
     let leg = singles(&a);
     assert!(leg.iter().all(|&e| a.w.net.edge_way(e) == 0));
+    // T-5121: single off double connects only to its picked track; connect both tracks at the main junction so L can carry eastbound too before the way change
+    let j = node_near(&a, 1000.0, 0.0);
+    let mut conns = a.w.net.conns_at(j).to_vec();
+    let leg_id = a.w.net.node_ends(j).into_iter().find(|x| leg.contains(&x.edge)).unwrap().at.id;
+    for x in a.w.net.node_ends(j) {
+        if !leg.contains(&x.edge) && a.w.net.node_x[a.w.net.end_node(x.edge, 1 - x.w as u32) as usize] < 1000.0 {
+            conns.push((leg_id.min(x.at.id), leg_id.max(x.at.id)));
+        }
+    }
+    assert_eq!(a.run(Op::Conns { node: j, conns }), 0, "{}", a.issues());
     stations_at_ends(&mut a);
     let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 7000.0, 1500.0));
     let l = a.new_line_id();
@@ -744,6 +756,13 @@ fn t3647_a_terminus_branch_runs_both_ways_wherever_its_station() {
         assert_eq!(a.add_station(2, s, 7500.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
         let ways: Vec<u8> = singles(&a).into_iter().map(|e| a.w.net.edge_way(e)).collect();
         assert_eq!(ways, vec![0], "right hand {right_hand}");
+        // T-5121: no auto-crossover when drawing single off double; lay a manual crossover on the double and make the short tail track two-way so a line can run in and back
+        let dbl = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+        let (p0, p1) = if right_hand { ((5500.0, -2.0), (5700.0, 2.0)) } else { ((5700.0, 2.0), (5500.0, -2.0)) };
+        a.set_route_join(&[p0.0, p0.1, p1.0, p1.1]);
+        assert_eq!(a.add_route(&ends([2.0, dbl as f64, p0.0, 0.0, 0.0], [2.0, dbl as f64, p1.0, 0.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+        let tail = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2 && (a.w.net.edge_a[e as usize] == end || a.w.net.edge_b[e as usize] == end)).unwrap();
+        assert_eq!(a.set_tracks_way(&[tail], &[0], &[3]), 0, "{}", a.issues());
         // a line to it runs in and back
         let (w, st) = (node_near(&a, 0.0, 0.0), node_near(&a, 7500.0, 0.0));
         assert_eq!(a.add_station(1, w, 0.0, 0.0, 200, "W".into()), 0, "{}", a.issues());
@@ -761,10 +780,24 @@ fn t3647_an_old_save_keeps_its_station_runs_both_ways() {
     let mut b = api(true);
     assert!(b.load(&bytes));
     assert!(singles(&b).iter().all(|&e| b.w.net.oneway_of(e) == 0 && b.w.net.edge_way(e) != 0));
-    // from before 0.4: the north leg's pieces pinned both ways, the south leg (no station) keeps its way
+    // from before 0.4: no saved node_conns (`Auto` connections); the north leg's pieces pinned both ways, the south leg (no station) keeps its way
+    let mut old_a = split_with_a_station(true);
+    for n in 0..old_a.w.net.node_count() as u32 {
+        if old_a.w.net.node_ok(n) && !old_a.w.net.conns_at(n).is_empty() {
+            old_a.w.net.set_conns(n, vec![]);
+        }
+    }
+    for e in 0..old_a.w.net.edge_count() as u32 {
+        if old_a.w.net.edge_ok(e) {
+            for r in old_a.w.net.edge_recs[e as usize].recs_mut() {
+                r.end = [0, 0];
+            }
+        }
+    }
+    let old_bytes = old_a.save();
     let mut c = api(true);
     c.set_load_level(18);
-    assert!(c.load(&bytes));
+    assert!(c.load(&old_bytes));
     let (w, n) = (node_near(&c, 0.0, 0.0), node_near(&c, 5000.0, 300.0));
     let net = &c.w.net;
     let on_north = |e: u32| net.project(e, 5000.0, 300.0).1 < 400.0 && (0..2).any(|k| net.end_node(e, k) == n);

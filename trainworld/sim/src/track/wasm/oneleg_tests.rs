@@ -712,6 +712,28 @@ fn t3672_side_platforms_with_a_bypass() {
     }
 }
 
+/// Clear explicit `node_conns` and end IDs so a test network reflects a pre-T-4826/pre-T-5121 `Auto`-connected save.
+fn legacy_auto_conns(a: &mut TrackApi) {
+    let mut ops = vec![];
+    for n in 0..a.w.net.node_count() as u32 {
+        if a.w.net.node_ok(n) && !a.w.net.conns_at(n).is_empty() {
+            ops.push(Op::Conns { node: n, conns: vec![] });
+        }
+    }
+    for e in 0..a.w.net.edge_count() as u32 {
+        if a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].recs().iter().any(|r| r.end != [0, 0]) {
+            let mut d = a.w.net.edge_data(e).unwrap();
+            for r in d.tracks.recs_mut() {
+                r.end = [0, 0];
+            }
+            ops.push(Op::Edge { id: e, data: Some(d) });
+        }
+    }
+    if !ops.is_empty() {
+        assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
+    }
+}
+
 /// T-3672: a game saved before the rule, its lines made while the bypass and the north leg ran both
 /// ways (so a line between P and Q could run out and back over the bypass), loads with every line
 /// running and none turning back; one saved before 0.4 loads with the whole north side pinned both
@@ -721,6 +743,7 @@ fn t3672_lines_saved_before_the_rule_load() {
     for (right_hand, level) in [(true, crate::track::save::LEVEL), (false, crate::track::save::LEVEL), (true, crate::track::save::OLD_STATION_WAYS)] {
         let what = format!("right hand {right_hand}, level {level}");
         let (mut a, [p, q, n, s], by) = split_bypass(right_hand, 80.0, Some(true));
+        legacy_auto_conns(&mut a);
         // the north side as master ran it: both ways
         let net = &a.w.net;
         let north: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_way(e) != 0 && (net.node_y[net.edge_a[e as usize] as usize] + net.node_y[net.edge_b[e as usize] as usize]) > 0.0).collect();
@@ -796,6 +819,7 @@ fn oneleg_probe() {
 /// an ordinary two-way stop. Returns the api and [P, Q, N, S].
 fn split_two_way_north(right_hand: bool) -> (TrackApi, [u32; 4]) {
     let (mut a, pqns, _) = split_bypass(right_hand, 80.0, Some(true));
+    legacy_auto_conns(&mut a);
     let net = &a.w.net;
     let north: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && (net.node_y[net.edge_a[e as usize] as usize] + net.node_y[net.edge_b[e as usize] as usize]) > 0.0).collect();
     for &e in &north {

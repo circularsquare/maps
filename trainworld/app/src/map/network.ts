@@ -1104,19 +1104,24 @@ const spreadOne = (spread: readonly number[], t: number): number[] => {
 };
 
 /** Track t's offset as drawn (m, left looking from a to b), `s` m from a along a piece `len` m long drawn with
- * `offs` (`offsetsOf`): eased from where it meets the node at each end, single track over EASE_M, the tracks of a piece
- * of more over TAPER_M (`trackPoints`); T-4828: pushed aside at stations by `spread` (`spreadAt`). Every reader of where a
+ * `offs` (`offsetsOf`): eased from where it meets the node at each end, single track over EASE_M (or full length for a
+ * crossover / parting S whose ends lie on opposite sides of its base offset, T-5121), the tracks of a piece of more
+ * over TAPER_M (`trackPoints`); T-4828: pushed aside at stations by `spread` (`spreadAt`). Every reader of where a
  * track is drawn along its piece comes here. */
-function offsetAlong(offs: readonly number[], t: number, s: number, len: number, spread: readonly number[] = NO_TRACKS): number {
+export function offsetAlong(offs: readonly number[], t: number, s: number, len: number, spread: readonly number[] = NO_TRACKS): number {
   return easedAlong(offs, t, s, len) + (spread.length ? spreadAt(spread, t, s, len) : 0);
 }
+
+/** T-5121: whether a single-track piece eases as one full-length smooth S (crossover or parting S): both ends sit on
+ * opposite sides of its base offset `offs[0]`. */
+const isFullS = (offs: readonly number[]) => offs.length === 3 && (offs[1] - offs[0]) * (offs[2] - offs[0]) < -1e-6;
 
 /** `offsetAlong` without the stations' push */
 function easedAlong(offs: readonly number[], t: number, s: number, len: number): number {
   const own = offs[t * 3], ea = offs[t * 3 + 1] - own, eb = offs[t * 3 + 2] - own;
   if (!ea && !eb) return own;
   if (offs.length === 3) {
-    const Ls = Math.min(EASE_M, len);
+    const Ls = (isFullS(offs) ? len : Math.min(EASE_M, len)) || 1;
     return own + (ea ? ea * (1 - smoothUnit(s / Ls)) : 0) + (eb ? eb * (1 - smoothUnit((len - s) / Ls)) : 0);
   }
   const Lt = Math.min(TAPER_M, len / 2) || 1;
@@ -1175,7 +1180,7 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
   const kk = kAtY(pts[1]), len = at[n - 1] / kk;
   const smooth = smoothUnit;
-  const Ls = Math.min(EASE_M, len), Lt = Math.min(TAPER_M, len / 2) || 1;
+  const Ls = isFullS(offs) ? len : Math.min(EASE_M, len), Lt = Math.min(TAPER_M, len / 2) || 1;
   /** track t's offset s m from a */
   const offAt = (t: number, s: number) => offsetAlong(offs, t, s, len, spread);
   /** T-3120: how far a single track's end shifted off its line is held off it at (x, y), `s` m from a: as far from

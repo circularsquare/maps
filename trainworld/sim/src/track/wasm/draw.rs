@@ -860,7 +860,10 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
             continue;
         }
         let moves = trs.iter().any(|&(o, a, b)| (a - o).abs() > 1e-6 || (b - o).abs() > 1e-6);
-        let reach = if n == 1 { EASE_M.min(len) } else { TAPER_M.min(len / 2.0).max(1.0) };
+        // T-5121: a single-track piece whose ends lie on opposite sides of its base offset (a crossover or parting S)
+        // eases as one full-length monotonic S instead of pulling back toward `own` past EASE_M.
+        let full_s = n == 1 && (trs[0].1 - trs[0].0) * (trs[0].2 - trs[0].0) < -1e-6;
+        let reach = if n == 1 { if full_s { len } else { EASE_M.min(len) } } else { TAPER_M.min(len / 2.0).max(1.0) };
         let off_at = |t: usize, s: f64| {
             let (own, ea, eb) = trs[t];
             let (da, db) = (ea - own, eb - own);
@@ -868,7 +871,7 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
                 return own;
             }
             if n == 1 {
-                let ls = EASE_M.min(len).max(1e-6);
+                let ls = (if full_s { len } else { EASE_M.min(len) }).max(1e-6);
                 own + da * (1.0 - smooth(s / ls)) + db * (1.0 - smooth((len - s) / ls))
             } else {
                 let lt = TAPER_M.min(len / 2.0).max(1.0);

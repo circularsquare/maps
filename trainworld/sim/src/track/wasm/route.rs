@@ -223,19 +223,119 @@ impl TrackApi {
         Some(self.crossover_ops(e, [sa, sb], [from, to]))
     }
 
-    /// T-3974: the ops laying a crossover on piece `e` from chainage `clicks[0]` on `slots[0]` to `clicks[1]` on
-    /// `slots[1]` (`TrackApi::plan_crossover` in `wasm/crossovers.rs`), with the drawing tool's route fields set.
+    /// T-5121: validate chainages `clicks` on piece `e` for a manually drawn crossover between `slots[0]` and `slots[1]`.
+    /// Tightness is bounded only by the piece kind's minimum curve radius (`min_radius`), unlike auto-placed crossovers
+    /// (`crossover_span`), which keep `S_LEAST_V` (40 km/h) and prefer full track speed.
+    fn manual_crossover_span(&self, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> Result<[f64; 2], Issue> {
+        let net = &self.w.net;
+        let (refuse, no_room) = (Issue::SplitPoint { edge: e }, Issue::NoRoomForCrossover { edge: e });
+        if !net.edge_ok(e) {
+            return Err(refuse);
+        }
+        let n = net.edge_recs[e as usize].n() as usize;
+        if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
+            return Err(no_room);
+        }
+        let recs = &net.edge_recs[e as usize];
+        let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
+        let r_min = net.edge_kind[e as usize].spec().min_radius;
+        let least = (4.0 * d * r_min - d * d).max(0.0).sqrt();
+        let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
+        let len = net.edge_len[e as usize];
+        if lo < SPLIT_ROOM || hi > len - SPLIT_ROOM {
+            return Err(refuse);
+        }
+        if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < hi && lo < b + 2.0) {
+            return Err(refuse);
+        }
+        if super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| a < hi && lo < b) {
+            return Err(no_room);
+        }
+        // the splits snap to a piece's boundary within 2 m: the length is the one they leave
+        let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
+        if (at(hi)? - at(lo)?) < least - 1e-6 {
+            return Err(no_room);
+        }
+        Ok(clicks)
+    }
+
+    /// T-3974 / T-5121: the ops laying a manually drawn crossover on piece `e` from chainage `clicks[0]` on `slots[0]`
+    /// to `clicks[1]` on `slots[1]`, curvature-limited (`manual_crossover_span`) and centred at the two tracks' midpoint
+    /// (`TrackRec::off`) so long off-centre crossovers render as a monotonic smooth S.
     fn crossover_ops(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        let p = self.plan_crossover(e, clicks, slots, 0, false)?;
-        self.route_pieces = vec![p.single];
-        self.route_junctions = p.ends.to_vec();
-        self.route_end = p.ends[1].0;
+        let s = self.manual_crossover_span(e, clicks, slots)?;
+        let (lo, hi) = (s[0].min(s[1]), s[0].max(s[1]));
+        let (nd, _, _) = self.w.net.split_plan(e, lo)?;
+        let lo_at = self.w.net.project(e, nd.x, nd.y).0;
+        let net = &mut self.w.net;
+        let (n1, e1, n2, e2, single) = (net.alloc_node(), net.alloc_edge(), net.alloc_node(), net.alloc_edge(), net.alloc_edge());
+        let (nodes, edges) = (vec![n1, n2], vec![e1, e2, single]);
+        let splits = vec![Op::Split { edge: e, s: lo, node: n1, new_edge: e1 }, Op::Split { edge: e1, s: hi - lo_at, node: n2, new_edge: e2 }];
+        let read = match self.w.sketch(Op::Batch(splits.clone()), false) {
+            Ok(inv) => {
+                let net = &self.w.net;
+                let got = ([e, e1, e2].map(|q| net.edge_data(q)), [n1, n2].map(|m| net.node_data(m)));
+                self.w.unsketch(inv);
+                Some(got)
+            }
+            Err(_) => None,
+        };
+        let Some(([Some(h0), Some(h1), Some(h2)], [Some(m1), Some(m2)])) = read else {
+            self.release(&nodes, &edges);
+            return Err(Issue::SplitPoint { edge: e });
+        };
+        let mut halves = [h0, h1, h2];
+        let n = halves[0].tracks.n() as usize;
+        let base = self.w.net.next_end;
+        let id = |end: usize, slot: usize| base + (end * n + slot) as u32;
+        for slot in 0..n {
+            halves[0].tracks.recs_mut()[slot].join[1] = Join::Link;
+            halves[0].tracks.recs_mut()[slot].end[1] = id(0, slot);
+            halves[1].tracks.recs_mut()[slot].join = [Join::Link; 2];
+            halves[1].tracks.recs_mut()[slot].end = [id(1, slot), id(2, slot)];
+            halves[2].tracks.recs_mut()[slot].join[0] = Join::Link;
+            halves[2].tracks.recs_mut()[slot].end[0] = id(3, slot);
+        }
+        let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![(n1, (0..n).map(|s| (id(0, s), id(1, s))).collect()), (n2, (0..n).map(|s| (id(2, s), id(3, s))).collect())];
+        let single_id = base + (4 * n) as u32;
+        let (ka, kb) = if s[0] <= s[1] { (0, 1) } else { (1, 0) };
+        let at = [(n1, m1), (n2, m2)];
+        let (a, b) = (&at[ka], &at[kb]);
+        let mut pis = halves[1].pis.clone();
+        if ka == 1 {
+            pis.reverse();
+        }
+        let mut tracks = Tracks::new(1);
+        tracks.set_join(0, Join::Link);
+        tracks.set_join(1, Join::Link);
+        tracks.recs_mut()[0].way = 0;
+        tracks.recs_mut()[0].end = [single_id, single_id + 1];
+        let (off0, off1) = (halves[1].tracks.slot_off_m(slots[0]), halves[1].tracks.slot_off_m(slots[1]));
+        let mid_cm = ((if ka == 0 { 1.0 } else { -1.0 }) * (off0 + off1) * 50.0).round() as i16;
+        tracks.recs_mut()[0].off = (mid_cm != 0).then_some(mid_cm);
+        for (k, kk, slot) in [(0usize, ka, slots[0]), (1, kb, slots[1])] {
+            let across = if kk == 0 { id(0, slot) } else { id(3, slot) };
+            conns[kk].1.push((across, single_id + k as u32));
+        }
+        let kind = match halves[1].kind {
+            k if k.spec().family != 0 => k,
+            _ => TrackKind::Regular,
+        };
+        let data = EdgeData { a: a.0, b: b.0, tracks, pis, built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: halves[1].ramp, bundle: Default::default() };
+        let mut ops = splits;
+        ops.extend([e, e1, e2].into_iter().zip(halves).map(|(id, d)| Op::Edge { id, data: Some(d) }));
+        ops.push(Op::Edge { id: single, data: Some(data) });
+        ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
+        let verts = self.crossover_s(e, [(a.1.x, a.1.y, a.1.level), (b.1.x, b.1.y, b.1.level)], slots, n);
+        self.route_pieces = vec![single];
+        self.route_junctions = vec![(a.0, [a.1.x, a.1.y]), (b.0, [b.1.x, b.1.y])];
+        self.route_end = b.0;
         self.route_join_out = [3, 3];
         self.route_arc.clear();
         self.route_bridged.clear();
         self.route_express.clear();
         self.bridge_refused = false;
-        Ok((Op::Batch(p.ops), p.verts, p.nodes, p.edges))
+        Ok((Op::Batch(ops), verts, nodes, edges))
     }
 
     fn route_op_ramped(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {

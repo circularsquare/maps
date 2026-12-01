@@ -174,16 +174,16 @@ fn the_ghost_draws_the_s_and_its_speed() {
     }
 }
 
-/// T-3974: a crossover shorter than the 40 km/h S (about 42 m) is refused as no room for it, one with an end within 5 m of the
-/// piece's end as a split point;
-/// one just longer than the 40 km/h S is drawn, at about that speed.
+/// T-3974 / T-5121: a manually drawn crossover is bounded by the track kind's minimum curve radius (`MIN_RADIUS` = 25 m
+/// on regular rail, ~19.6 m for 4 m spacing), not the 40 km/h auto-crossover floor: shorter than that is refused as no
+/// room for it, one with an end within 5 m of the piece's end as a split point, and a tight 20 m one is drawn.
 #[test]
 fn drawn_crossover_is_refused_where_it_cannot_be_laid() {
     let mut a = api();
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-    for (x0, x1, why) in [(1500.0, 1520.0, "NoRoomForCrossover"), (1500.0, 1540.0, "NoRoomForCrossover"), (3950.0, 3996.0, "SplitPoint"), (1.0, 60.0, "SplitPoint")] {
+    for (x0, x1, why) in [(1500.0, 1515.0, "NoRoomForCrossover"), (3950.0, 3996.0, "SplitPoint"), (1.0, 60.0, "SplitPoint")] {
         a.set_route_join(&[x0, 2.0, x1, -2.0]);
         assert_ne!(a.add_route(&[on(e, x0, 2.0), on(e, x1, -2.0)].concat(), &[], 1, false), 0, "{x0} to {x1}");
         assert!(a.issues().contains(why), "{x0} to {x1}: {}", a.issues());
@@ -191,6 +191,9 @@ fn drawn_crossover_is_refused_where_it_cannot_be_laid() {
     let (b, single) = crossover((3950.0, 2.0), (3994.0, -2.0));
     let kmh = b.w.net.v_cap(single) * 3.6;
     assert!(kmh > 40.0 && kmh < 45.0, "{kmh} km/h");
+    let (c, tight) = crossover((1500.0, 2.0), (1520.0, -2.0));
+    let tight_kmh = c.w.net.v_cap(tight) * 3.6;
+    assert!(tight_kmh > 18.5 && tight_kmh < 22.0, "tight 20 m manual crossover: {tight_kmh} km/h");
 }
 
 /// T-3974: with the middle half running west on both tracks, a line between stations either side of it runs
@@ -986,4 +989,87 @@ fn t4860_partway_switchback_gets_turnback_crossover() {
     // Removing the line cleans up all 3 auto-placed blueprint turnback crossovers.
     assert_eq!(a.remove_line(l), 0, "{}", a.issues());
     assert!(singles(&a).is_empty(), "unused turnback crossovers removed: {:?}", singles(&a));
+}
+
+/// T-5121 stage 1: an off-centre manual crossover on a 4-track bundle (slots 0 and 1, at +6 m and +2 m) sets the
+/// single's base offset `TrackRec::off` to the midpoint (+4 m, or -4 m when drawn b->a) so its two ends sit on
+/// opposite sides of `own` and render as a monotonic full-length smooth S with zero centre-line bulge.
+#[test]
+fn t5121_off_centre_manual_crossover_sets_midpoint_offset() {
+    for (from, to, want_cm) in [((1500.0, 6.0), (1670.0, 2.0), Some(400)), ((1670.0, 2.0), (1500.0, 6.0), Some(-400))] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        a.set_route_join(&[from.0, from.1, to.0, to.1]);
+        assert_eq!(a.add_route(&[on(e, from.0, from.1), on(e, to.0, to.1)].concat(), &[], 1, false), 0, "{}", a.issues());
+        let single = singles(&a)[0];
+        let rec = a.w.net.edge_recs[single as usize].recs()[0];
+        assert_eq!(rec.off, want_cm, "{from:?} -> {to:?}: midpoint offset");
+        let (drawn, _) = a.w.net.drawn_tracks();
+        let tid = a.w.net.piece_tracks(single).next().unwrap();
+        let own = a.w.net.track(tid).off;
+        let [ea, eb] = drawn[tid.0 as usize];
+        assert!((ea - own) * (eb - own) < -1.0, "{from:?} -> {to:?}: ends ({ea}, {eb}) sit on opposite sides of own ({own})");
+    }
+}
+
+/// T-5121 stage 1: manual crossovers follow the track kind's curvature limit (`HSR_MIN_RADIUS` = 50 m -> ~28 m on HSR,
+/// `MIN_RADIUS` = 25 m -> ~19.6 m on regular), while auto crossovers (`spot_on_piece`) keep high speed (floor 40 km/h).
+#[test]
+fn t5121_manual_crossover_curvature_limit_vs_auto_speed() {
+    // High-speed rail: min radius 50 m => min S length sqrt(4*4*50 - 16) = 28.0 m
+    let mut a = api();
+    a.set_cash(1e9);
+    a.set_route_hsr(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.w.net.edge_kind[e as usize], TrackKind::HighSpeed);
+    a.set_route_join(&[1500.0, 2.0, 1524.0, -2.0]);
+    assert_ne!(a.add_route(&[on(e, 1500.0, 2.0), on(e, 1524.0, -2.0)].concat(), &[], 1, false), 0, "24 m refused on HSR");
+    assert!(a.issues().contains("NoRoomForCrossover"), "{}", a.issues());
+    a.set_route_join(&[1500.0, 2.0, 1530.0, -2.0]);
+    assert_eq!(a.add_route(&[on(e, 1500.0, 2.0), on(e, 1530.0, -2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+
+    // Auto crossover (`spot_on_piece`) still refuses a window shorter than 40 km/h (~42.2 m) on regular track
+    let mut b = api();
+    b.set_cash(1e9);
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert!(b.spot_on_piece(eb, (1500.0, 1535.0), [0, 1], false, None).is_none(), "auto keeps 40 km/h floor");
+    let spot = b.spot_on_piece(eb, (1500.0, 2000.0), [0, 1], false, None).expect("auto places full-speed spot");
+    assert!(spot[1] - spot[0] > 165.0, "auto prefers full track speed: {:?}", spot);
+}
+
+/// T-5121 stage 1: drawing single track off double track (mid-piece split or bare end) links only to the single picked
+/// track and emits no automatic single-lead crossover, even when a terminus station makes the single two-way.
+#[test]
+fn t5121_single_off_double_has_no_auto_crossover() {
+    for mid_piece in [false, true] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        let (start, jx) = if mid_piece {
+            a.set_route_join(&[2000.0, 2.0, f64::NAN, f64::NAN]);
+            (on(e, 2000.0, 0.0), 2000.0)
+        } else {
+            let n = node_near(&a, 4000.0);
+            a.set_route_join(&[4000.0, 2.0, f64::NAN, f64::NAN]);
+            ([1.0, n as f64, 4000.0, 0.0, 0.0], 4000.0)
+        };
+        assert_eq!(a.add_route(&[start, free(jx + 1500.0, 600.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+        let far = a.route_end();
+        let (fx, fy) = (a.w.net.node_x[far as usize], a.w.net.node_y[far as usize]);
+        assert_eq!(a.add_station(1, far, fx, fy, 200, "Term".into()), 0, "{}", a.issues());
+        let j = node_near(&a, jx);
+        let s = singles(&a)[0];
+        let sw = usize::from(a.w.net.edge_a[s as usize] != j);
+        let sid = a.w.net.edge_recs[s as usize].recs()[0].end[sw];
+        let mates: Vec<u32> = a.w.net.conns_at(j).iter().filter_map(|&(p, q)| (p == sid).then_some(q).or((q == sid).then_some(p))).collect();
+        assert_eq!(mates.len(), 1, "mid_piece={mid_piece}: paired with picked track only: {mates:?}");
+        let (_, leads) = a.w.net.drawn_tracks();
+        assert!(leads.is_empty(), "mid_piece={mid_piece}: no single-lead auto-crossover: {leads:?}");
+        assert!(!crate::track::capacity::junction_crosses(&a.w.net, j), "mid_piece={mid_piece}: no crossing at junction");
+    }
 }

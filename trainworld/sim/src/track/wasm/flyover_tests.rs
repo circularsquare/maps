@@ -57,7 +57,8 @@ fn t3103_badge_only_where_moves_cross() {
     let end = *dead_ends(&a).iter().find(|&&n| (a.w.net.node_x[n as usize] - 2000.0).hypot(a.w.net.node_y[n as usize] - 2400.0) < 3.0).unwrap();
     let (x, y) = (a.w.net.node_x[end as usize], a.w.net.node_y[end as usize]);
     assert_eq!(a.add_station(1, end, x, y, 200, "Branch".into()), 0, "{}", a.issues());
-    assert!(junction_crosses(&a.w.net, j));
+    // T-5121: no automatic single-lead crossover to the far track, so no move crosses
+    assert!(!junction_crosses(&a.w.net, j));
     // joined to the far track, the stub's one way crosses the near one
     assert_eq!(a.add_route(&ends(free(0.0, 15000.0), free(3000.0, 15000.0)), &[], 2, false), 0, "{}", a.issues());
     let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, 15000.0).1 < 1.0).unwrap();

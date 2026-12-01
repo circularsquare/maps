@@ -557,9 +557,8 @@ mod drawn_tests {
                     assert_eq!(if k == 0 { r.1 } else { r.2 }, 2.0 * north, "the single meets the north track");
                     assert_eq!(if k == 0 { r.2 } else { r.1 }, r.0, "and is on its line at its far end");
                     assert!(at_d.iter().all(|&v| v.abs() == 2.0), "the double's tracks stay apart: {at_d:?}");
-                    assert_eq!(leads.len(), 6, "one lead: {leads:?}");
-                    assert_eq!((leads[0] as u32, leads[1] as u32, leads[5] as u32), (n, d, s));
-                    assert_eq!(leads[3], -leads[4], "from one track to the other");
+                    // T-5121: no automatic single-lead crossover when drawing single off double
+                    assert!(leads.is_empty(), "no auto-crossover lead: {leads:?}");
                 } else {
                     assert_eq!((r.1, r.2), (0.0, 0.0));
                     assert_eq!(at_d, vec![0.0, 0.0], "the double's tracks meet the single");
