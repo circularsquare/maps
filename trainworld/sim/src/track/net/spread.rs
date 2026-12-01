@@ -501,6 +501,48 @@ impl Network {
         (all_nodes, res)
     }
 
+    /// Track-shift offsets `(piece, key, d)` for a hover preview already validated by `trial_check`,
+    /// skipping S-curve room searches and `spread_clear` while keeping identical per-track shifts.
+    pub fn spread_shifts_with_nodes(&self, nodes: &[u32], plats: &[(u32, u8, f64, u8)], plen: f64) -> (Vec<u32>, Vec<(u32, u8, f64)>) {
+        if !plats.iter().any(|p| p.3 != 0) {
+            return (nodes.to_vec(), vec![]);
+        }
+        let half = plen / 2.0;
+        let with_len: Vec<(u32, u8, f64, f64, u8)> = plats.iter().map(|&(p, k, m, f)| (p, k, m, half, f)).collect();
+        let (all_nodes, all_plats, _) = self.expand_cluster(nodes, with_len, false);
+        let ref_plen = all_plats.first().map_or(plen, |p| p.3 * 2.0);
+        let mut seen: Vec<u32> = vec![];
+        let mut out: Vec<(u32, u8, f64)> = vec![];
+        for &(e, _, mid, half, _) in &all_plats {
+            if seen.contains(&e) || !self.edge_ok(e) || self.edge_vert(e).is_empty() {
+                continue;
+            }
+            let group_plen = if half > 0.0 { half * 2.0 } else { ref_plen };
+            let Some((lanes, outside, _faces, shift, k)) = self.lane_shifts(e, mid, group_plen, &all_plats) else {
+                seen.push(e);
+                continue;
+            };
+            let last = lanes.len() - 1;
+            if outside[0].is_some_and(|o| shift[0] > 1e-6 && (o - lanes[0].off) / k - shift[0] < TRACK_PITCH_M - 1e-6)
+                || outside[1].is_some_and(|o| shift[last] < -1e-6 && (lanes[last].off - o) / k + shift[last] < TRACK_PITCH_M - 1e-6)
+            {
+                return (all_nodes, vec![]);
+            }
+            for (l, &d) in lanes.iter().zip(&shift) {
+                if !seen.contains(&l.piece) {
+                    seen.push(l.piece);
+                }
+                if d.abs() >= 1e-6 {
+                    out.push((l.piece, l.key, if l.turned { -d } else { d }));
+                }
+            }
+            if !seen.contains(&e) {
+                seen.push(e);
+            }
+        }
+        (all_nodes, out)
+    }
+
     /// T-4941: spread of a specific set of `spread_node`s without expanding further (for `spread_split` on mixed
     /// built/blueprint clusters).
     fn spread_of_members(&self, members: &[u32], planned: bool, built_only: bool) -> Result<Vec<Push>, Issue> {

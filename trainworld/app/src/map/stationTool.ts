@@ -30,7 +30,8 @@ import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
 import { playBuild } from "./buildSound";
-import { SNAP_EDGE_PX, type Snap, type Spot, type Verdict, HOLD_AT, KNOWN_PX, LAYOUT_ISSUES, lengthOf } from "./toolParts";
+import { SNAP_EDGE_PX, type Snap, type Spot, type Verdict, HOLD_AT, KNOWN_PX, PICK_KEEP_PX, LAYOUT_ISSUES, lengthOf } from "./toolParts";
+import { whenIdle } from "./cellIndex";
 import { portClick } from "./stationPort";
 import { ahead } from "../game/pending";
 import { freeClick, freeStart, freeStarted } from "./stationFree";
@@ -43,11 +44,15 @@ export function nameKey(tk: Tools, px: number, py: number) {
 
 export function nameAhead(tk: Tools, px: number, py: number) {
   clearTimeout(tk.namedTimer);
+  // T-5163: run speculative name lookup only after the pointer settles and the main thread is idle
+  // (`nameLater` already names clicks asynchronously without blocking placement)
   tk.namedTimer = setTimeout(() => {
-    if (tool.peek() !== "station" || !tk.map.areTilesLoaded()) return;
-    const key = nameKey(tk, px, py);
-    if (tk.named?.key !== key) tk.named = { key, name: nameFor(tk, px, py) };
-  }, 150) as unknown as number;
+    whenIdle(() => {
+      if (tool.peek() !== "station" || !tk.map.areTilesLoaded()) return;
+      const key = nameKey(tk, px, py);
+      if (tk.named?.key !== key) tk.named = { key, name: nameFor(tk, px, py, tk.hover) };
+    });
+  }, 350) as unknown as number;
 }
 
 /** T-3381: the name the station placed at `at` shows (a station joining a complex takes its name), not the one made for it */
@@ -196,7 +201,7 @@ export async function stationClick(tk: Tools, e: MapMouseEvent) {
   const tries = [...(v?.ok && v.spot && !v.held ? [v.spot] : []), ...tk.alts];
   // T-4214: sent at once, its name after it (`nameLater`)
   const hover = hoverName(tk, e), px = e.point.x, py = e.point.y;
-  const naming = nameLater(tk, () => hover ?? nameFor(tk, px, py));
+  const naming = nameLater(tk, () => hover ?? nameFor(tk, px, py, first));
   const stationAt = (p: Exclude<Snap, { kind: "free" }>) => ({ op: "addStation" as const, at: p.kind === "node" ? { kind: "node" as const, node: p.node } : { kind: "edge" as const, edge: p.edge, ...tk.pack(p.lx, p.ly) }, platform: tk.platFor(p), name: "", ticket: naming.ticket });
   const one = tk.pickAt();
   const stationAt1 = (p: Exclude<Snap, { kind: "free" }>) => { const o = stationAt(p); return { ...o, at: { ...o.at, ...one } }; };
@@ -357,8 +362,8 @@ export function lastPlacedName(tk: Tools): { name: string; lng: number; lat: num
 
 /** A name for a new station where the pointer is (map/stationNames.ts): the cross street, a
  * small neighbourhood, or the fallbacks, skipping names in use. */
-export function nameFor(tk: Tools, px: number, py: number): Promise<string> {
-  const s = tk.snap(px, py, tk.map.unproject([px, py]));
+export function nameFor(tk: Tools, px: number, py: number, at?: { lx: number; ly: number } | null): Promise<string> {
+  const s = at ?? tk.snap(px, py, tk.map.unproject([px, py]));
   const [lng, lat] = toLngLat(s.lx, s.ly);
   const net = tk.pickNet;
   const track = net ? trackDirection(net, ...toLocal(lng, lat, net.anchor)) : null;
@@ -417,8 +422,9 @@ export function ghostPath(tk: Tools, el: SVGPathElement, shape: StationShape) {
 }
 
 /** T-5067: when `pick` snaps or merges onto an existing station, return the point on `h.edge` aligned with that
- * station's actual middle rather than the cursor; otherwise `h` unchanged. */
-export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined): Exclude<Snap, { kind: "free" }> {
+ * station's actual middle rather than the cursor; otherwise `h` unchanged. `pickAt`: where `pick` was computed (T-5163),
+ * so a reused guess pick from an earlier spot along the track does not pin the ghost back to that spot. */
+export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined, pickAt?: [number, number]): Exclude<Snap, { kind: "free" }> {
   if (!pick || pick.length < STATION_PICK_HEADER + STATION_PICK_STRIDE || h.kind !== "edge") return h;
   const pts = tk.pickNet?.edgePts.get(h.edge);
   if (!pts || pts.length < 6) return h;
@@ -432,11 +438,12 @@ export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: n
     }
   }
   // beside_level snapping to a built station (pick[0] === -1): read the snapped middle from the first picked track
+  const ox = pickAt ? pickAt[0] : h.lx, oy = pickAt ? pickAt[1] : h.ly;
   for (let k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < pick.length; k += STATION_PICK_STRIDE) {
     if (pick[k + PICK_COL.state] === 1) {
       const [frac] = nearestOn(pts, (pick[k + PICK_COL.x0] + pick[k + PICK_COL.x1]) / 2, (pick[k + PICK_COL.y0] + pick[k + PICK_COL.y1]) / 2);
       const [lx, ly] = pointAlong(pts, frac);
-      if (Math.hypot(lx - h.lx, ly - h.ly) > 0.5 * kAtY(h.ly)) return { kind: "edge", edge: h.edge, lx, ly };
+      if (Math.hypot(lx - ox, ly - oy) > 0.5 * kAtY(oy)) return { kind: "edge", edge: h.edge, lx, ly };
       break;
     }
   }
@@ -452,8 +459,8 @@ function mergePlat(h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefine
 }
 
 export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
-  const v=tk.verdict(), pick=v?.ok && v.spot===h ? v.pick : undefined;
-  const at=mergeSpot(tk, h, pick);
+  const v=tk.verdict(), okHere=v?.ok && v.spot===h, pick=okHere ? v.pick : undefined;
+  const at=mergeSpot(tk, h, pick, okHere ? v.pickAt : undefined);
   const b=boxParts(tk, at);
   tk.lastBoxAt=b?h:null;
   if (!b) return;
@@ -761,6 +768,28 @@ export function stationRings(tk: Tools, h: Snap) {
   }
 }
 
+/** Signed lateral offset (ground m, quantized to 1 m) of the pointer from `s`: invariant while sliding along a track,
+ * changes immediately when moving laterally across tracks in a bundle (T-5163). */
+function lateralKey(tk: Tools, s: Spot): string {
+  const p = tk.pointer;
+  if (!p) return "";
+  const [px, py] = toLocal(p.lng, p.lat);
+  const k = kAtY(s.ly) || 1;
+  if (s.kind === "node") return `${Math.round((px - s.lx) / (2 * k))},${Math.round((py - s.ly) / (2 * k))}`;
+  const pts = tk.pickNet?.edgePts.get(s.edge);
+  if (!pts || pts.length < 6) return tk.pickKey();
+  let best = Infinity, btx = 1, bty = 0;
+  for (let i = 0; i + 5 < pts.length; i += 3) {
+    const x0 = pts[i], y0 = pts[i + 1], dx = pts[i + 3] - x0, dy = pts[i + 4] - y0, l2 = dx * dx + dy * dy;
+    if (!l2) continue;
+    const t = Math.max(0, Math.min(1, ((s.lx - x0) * dx + (s.ly - y0) * dy) / l2));
+    const d = (x0 + t * dx - s.lx) ** 2 + (y0 + t * dy - s.ly) ** 2;
+    if (d < best) { best = d; const l = Math.sqrt(l2); btx = dx / l; bty = dy / l; }
+  }
+  const leftM = (-bty * (px - s.lx) + btx * (py - s.ly)) / k;
+  return String(Math.round(leftM));
+}
+
 /** What the ghost reads for the pointer's spots: the worker's answers kept by track (`tried`, per scope) and the
  * layout. */
 function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWorld>>, n: NonNullable<Tools["pickNet"]>) {
@@ -770,29 +799,41 @@ function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWo
   const scope=`${platform}:${w.version}:${tk.noSnap}:${tk.pickScope()}`;
   if (tk.tried.scope!==scope) tk.tried={scope,at:new Map()};
   const tried=tk.tried.at;
+  const distPx=(r:{lx:number;ly:number},s:Spot)=>{
+    const [ax,ay]=tk.screen(r.lx,r.ly), [bx,by]=tk.screen(s.lx,s.ly);
+    return Math.hypot(ax-bx,ay-by);
+  };
   // the worker's answer for this track from a spot within KNOWN_PX of this one: a refusal the
   // layout cannot explain stands for this spot; a spot taken there still has the layout checked
   const answerAt=(s:Spot)=>{
     const r=tried.get(id(s));
-    if (!r) return undefined;
-    const [ax,ay]=tk.screen(r.lx,r.ly), [bx,by]=tk.screen(s.lx,s.ly);
-    return Math.hypot(ax-bx,ay-by)<=KNOWN_PX ? r : undefined;
+    return r && distPx(r,s)<=KNOWN_PX ? r : undefined;
   };
-  // (T-3963, T-4849: an answer stands for the pointer's pick it was asked with, which follows the pointer across the tracks,
-  // a refusal as much as a spot taken; one asked with another pick is the guess until the worker answers, so the ghost and
-  // its tracks keep their look while the pointer moves)
-  const known=(s:Spot)=>{ const r=answerAt(s); return r && r.pk===tk.pickKey() ? r.issues : undefined; };
+  // T-5163: keep a non-joined accepted `pick` further along the same track & lateral lane (`PICK_KEEP_PX`)
+  // so sliding fast along a bundle never drops its track highlights between worker replies
+  const pickEntryAt=(s:Spot)=>{
+    const r=tried.get(id(s));
+    if (!r || r.issues!==null || !r.pick) return undefined;
+    const d=distPx(r,s);
+    if (d<=KNOWN_PX) return r;
+    const joined=r.pick.length>=STATION_PICK_HEADER && r.pick[PICK_HDR.joined]>=0;
+    return !joined && d<=PICK_KEEP_PX && r.pk===lateralKey(tk,s) ? r : undefined;
+  };
+  // (T-3963, T-4849, T-5163: an answer stands for the lateral lane it was asked on; sliding along a refused track
+  // keeps hitting `known`, while moving laterally across tracks immediately re-checks)
+  const known=(s:Spot)=>{ const r=answerAt(s); return r && r.pk===lateralKey(tk,s) ? r.issues : undefined; };
   const likely=(s:Spot)=>answerAt(s)?.issues;
   const cand=(s:Spot):Candidate=>s.kind==="node"?{kind:"node",node:s.node}:{kind:"edge",edge:s.edge,frac:fractionAlong(n.edgePts.get(s.edge)??[],s.lx,s.ly)};
   const roomOf=(s:Spot)=>roomSnap(tk, s);
-  return {spots,platform,lay,id,tried,answerAt,known,likely,cand,roomOf};
+  return {spots,platform,lay,id,tried,answerAt,pickEntryAt,known,likely,cand,roomOf};
 }
 
 /** The ghost's guess for the pointer's spots under `key`, from the answers kept and the layout. */
 function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Verdict {
-  const {spots,platform,lay,answerAt,likely,cand,roomOf}=r;
+  const {spots,platform,lay,pickEntryAt,likely,cand,roomOf}=r;
   const g=likelyFirst(spots,(s)=>likely(s)||layoutIssues(cand(s),platform,lay),roomOf);
-  const guess:Verdict={key,spot:g.spot??spots[0],ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:g.spot&&likely(g.spot)===null?answerAt(g.spot)?.pick:undefined};
+  const pe=g.spot?pickEntryAt(g.spot):undefined;
+  const guess:Verdict={key,spot:g.spot??spots[0],ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick,pickAt:pe?[pe.lx,pe.ly]:undefined};
   if (spots.length<HOLD_AT || (g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) return guess;
   // a bundle of tracks where the worker has not yet confirmed the guess: there it is often
   // refused for what the page cannot see, so the ghost stays as it was until the answer (if it
@@ -816,37 +857,39 @@ export function checkGhost(tk: Tools) {
   tk.guess=guess;
   const one=tk.pickAt();
   const atOf=(s:Spot)=>s.kind==="node"?{kind:"node" as const,node:s.node,...one}:{kind:"edge" as const,edge:s.edge,...tk.pack(s.lx,s.ly),...one};
-  // a track the worker refused a few px away, for the same pick, is not asked again, so while the
+  // a track the worker refused a few px away, on the same lateral lane, is not asked again, so while the
   // pointer moves each new spot's answer gets further down the list
   const trial=(s:Spot)=>{
     const k=known(s);
-    return k ? Promise.resolve(k) : new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues,_cost,pick)=>{
+    if (k) return Promise.resolve(k);
+    const pk=lateralKey(tk, s);
+    return new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues,_cost,pick)=>{
       // refusals the layout explains depend on the spot; the layout finds those itself, and a split
       // refused where the layout finds no room is by a node, not on a ramp (T-1870)
       const byNode=issues.includes("SplitPoint") && layoutIssues(cand(s),platform,lay).length>0;
-      if (ok || !issues.every((i)=>LAYOUT_ISSUES.has(i) || (i==="SplitPoint" && byNode))) tried.set(id(s),{issues:ok?null:issues,lx:s.lx,ly:s.ly,pick,pk:tk.pickKey()});
+      if (ok || !issues.every((i)=>LAYOUT_ISSUES.has(i) || (i==="SplitPoint" && byNode))) tried.set(id(s),{issues:ok?null:issues,lx:s.lx,ly:s.ly,pick,pk});
       else tried.delete(id(s));
       res(ok?null:issues);
     }));
   };
   void firstAccepted(spots,trial,roomOf,()=>key!==tk.guess?.key).then(({spot,issues})=>{
-    // a newer spot is already asked; T-4870: this answer, for a spot the pointer has just left, may stand for the newer
-    // one's held ghost (on a bundle moved along fast, else none until the pointer rests)
-    if (key!==tk.guess?.key) return void heldAgain(tk);
+    // T-4870, T-5163: even when a newer pointer move arrived while the worker was running, the callback has updated
+    // `tried` — refresh the active guess immediately so the ghost snaps and highlights tracks while sliding
+    if (key!==tk.guess?.key) return void refreshGuess(tk);
     const why=spot?"":describeIssues(issues,undefined,undefined,true)||tr("tools.cannotPlace");
-    tk.answer={key,spot:spot??(guess.held?spots[0]:guess.spot),ok:!!spot,why,pick:spot?tried.get(id(spot))?.pick:undefined};
-    if (tool.peek()==="station" && (tk.answer.ok!==guess.ok || tk.answer.why!==guess.why || tk.answer.spot!==guess.spot || tk.answer.pick)) tk.place();
+    const entry=spot?tried.get(id(spot)):undefined;
+    tk.answer={key,spot:spot??(guess.held?spots[0]:guess.spot),ok:!!spot,why,pick:entry?.pick,pickAt:entry?[entry.lx,entry.ly]:undefined};
+    if (tool.peek()==="station" && (tk.answer.ok!==guess.ok || tk.answer.why!==guess.why || tk.answer.spot!==guess.spot || tk.answer.held!==guess.held || tk.answer.pick!==guess.pick)) tk.place();
   });
 }
 
-/** T-4870: a held guess (a bundle's, waiting for its answer) taken again once an answer lands for an earlier spot, which
- * stands for the pointer's spots within KNOWN_PX of it, so the ghost follows the pointer along a bundle instead of
- * going until it rests. */
-function heldAgain(tk: Tools) {
+/** T-4870, T-5163: refresh the current unanswered guess once a worker reply for an earlier spot updates `tried`,
+ * so track highlights, span and held ghosts snap immediately while sliding instead of waiting for the pointer to stop. */
+function refreshGuess(tk: Tools) {
   const g=tk.guess, h=tk.hover, w=clickWorld(), n=tk.pickNet;
-  if (!g?.held || tk.answer?.key===g.key || !h || h.kind==="free" || !w || !n || tk.altsKey(h)!==g.key) return;
+  if (!g || tk.answer?.key===g.key || !h || h.kind==="free" || !w || !n || tk.altsKey(h)!==g.key) return;
   const next=guessFor(tk, g.key, ghostReads(tk, h, w, n));
-  if (next.held && next.spot===g.spot) return;
+  if (next.held===g.held && next.ok===g.ok && next.why===g.why && next.spot===g.spot && next.pick===g.pick) return;
   tk.guess=next;
   if (tool.peek()==="station") tk.place();
 }

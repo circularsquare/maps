@@ -35,10 +35,7 @@ pub(super) fn slots_of(mask: u32) -> Vec<usize> {
 }
 
 impl TrackApi {
-    /// T-4991: the tracks the platforms of a station tool pick (`new`, what `template_at` gives) would push apart, with the
-    /// station `joined` they are added to (its own platforms count too): the spread `station_spread` gives once placed; none
-    /// where there is no room (the ghost shows the refusal itself).
-    pub(super) fn pick_pushes(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16) -> (Vec<Push>, Vec<u32>) {
+    fn pick_spread_inputs(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16) -> (Vec<u32>, Vec<(u32, u8, f64, u8)>, f64) {
         let net = &self.w.net;
         let nodes: Vec<u32> = joined.map(|m| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec())).unwrap_or_default();
         let mut plats = vec![];
@@ -51,9 +48,30 @@ impl TrackApi {
             }
         }
         let plen = joined.map(|m| net.platform_len(m)).filter(|&l| l > 0).unwrap_or(platform) as f64;
-        match net.spread_of_with_nodes(u32::MAX, &nodes, &plats, plen) {
+        (nodes, plats, plen)
+    }
+
+    /// T-4991: the tracks the platforms of a station tool pick (`new`, what `template_at` gives) would push apart, with the
+    /// station `joined` they are added to (its own platforms count too): the spread `station_spread` gives once placed; none
+    /// where there is no room (the ghost shows the refusal itself).
+    pub(super) fn pick_pushes(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16) -> (Vec<Push>, Vec<u32>) {
+        let (nodes, plats, plen) = self.pick_spread_inputs(joined, new, platform);
+        match self.w.net.spread_of_with_nodes(u32::MAX, &nodes, &plats, plen) {
             (cluster_nodes, Ok(pushes)) => (pushes, cluster_nodes),
             (_, Err(_)) => (vec![], nodes),
+        }
+    }
+
+    /// Track shift `(piece, key, d)` and cluster nodes for `station_pick`: skips `spread_clear` when `fast` is true
+    /// (caller already validated the placement via `trial_check`).
+    pub(super) fn pick_shifts(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16, fast: bool) -> (Vec<(u32, u8, f64)>, Vec<u32>) {
+        if fast {
+            let (nodes, plats, plen) = self.pick_spread_inputs(joined, new, platform);
+            let (cluster_nodes, shifts) = self.w.net.spread_shifts_with_nodes(&nodes, &plats, plen);
+            (shifts, cluster_nodes)
+        } else {
+            let (pushes, cluster_nodes) = self.pick_pushes(joined, new, platform);
+            (pushes.into_iter().map(|p| (p.piece, p.key, p.d)).collect(), cluster_nodes)
         }
     }
 
@@ -86,10 +104,14 @@ impl TrackApi {
             return None;
         }
         let lanes = self.lanes_at(e, s, platform);
+        self.across_parts_from_lanes(e, s, &lanes, pick, pt)
+    }
+
+    pub(super) fn across_parts_from_lanes(&self, e: u32, s: f64, lanes: &[Lane], pick: Pick, pt: [f64; 2]) -> Option<Vec<Part>> {
         if lanes.iter().all(|l| l.piece == e) {
             return None;
         }
-        let (first, c) = self.lane_window(e, s, &lanes, (pick.count as usize).max(2), pt);
+        let (first, c) = self.lane_window(e, s, lanes, (pick.count as usize).max(2), pt);
         // T-3976: the template's faces over the whole window, each turned to its own piece's left and right
         let faces = if pick.room { template_faces(pick.template, c) } else { vec![0; c] };
         let mut parts: Vec<Part> = vec![];
@@ -137,6 +159,10 @@ impl TrackApi {
     /// (`join_op`), and the new anchors join that station if it is still a blueprint with no upgrades (they share its built
     /// flag and upgrades), else are a station of their own named alike. One undoable edit.
     pub(super) fn station_across(&mut self, parts: &[Part], st: &StationData, dry: bool, pick: Pick) -> u32 {
+        self.station_across_with(parts, st, dry, false, pick)
+    }
+
+    pub(super) fn station_across_with(&mut self, parts: &[Part], st: &StationData, dry: bool, fast_check: bool, pick: Pick) -> u32 {
         let net = &self.w.net;
         // a covered piece whose station there has platforms on all its part's tracks adds nothing and is left out
         let mut parts_in: Vec<Part> = vec![];
@@ -165,7 +191,7 @@ impl TrackApi {
         };
         let at: Vec<(u32, f64)> = parts.iter().map(|p| (p.0, p.1)).collect();
         let masks: Vec<(u32, u32)> = parts.iter().map(|p| (p.2, p.3)).collect();
-        self.station_ops(None, &at, &masks, &st, dry, true, pick)
+        self.station_ops_with(None, &at, &masks, &st, dry, true, fast_check, pick)
     }
 
     /// T-4827, T-5034: whether new platforms joining station `m`'s go in that station: while it is a blueprint with no
@@ -188,6 +214,11 @@ impl TrackApi {
     /// with its platform's ends (along its own piece, ends in the hovered piece's direction), way (in that direction),
     /// state and offset.
     pub(super) fn station_pick_across(&self, e: u32, s: f64, platform: u16, parts: &[Part], pick: Pick) -> Vec<f64> {
+        let lanes = self.lanes_at(e, s, platform);
+        self.station_pick_across_with(e, s, platform, parts, &lanes, pick, false)
+    }
+
+    pub(super) fn station_pick_across_with(&self, e: u32, s: f64, platform: u16, parts: &[Part], lanes: &[Lane], pick: Pick, fast_spread: bool) -> Vec<f64> {
         let net = &self.w.net;
         // per covered piece: its platforms' middle, platform length, the keys it has and those it would get
         let mut joined = -1.0;
@@ -222,11 +253,10 @@ impl TrackApi {
             let want = at.all().filter_map(key_of).collect();
             plan.push((p, mid, plat, have, want));
         }
-        let (pushes, joined_nodes) = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &added, platform);
-        let lanes = self.lanes_at(e, s, platform);
+        let (shifts, joined_nodes) = self.pick_shifts((joined >= 0.0).then_some(joined as u32), &added, platform, fast_spread);
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
         let mut out = vec![joined, lanes.len() as f64];
-        for l in &lanes {
+        for l in lanes {
             let fallback = snapped.map_or(l.chain, |m| net.project(l.piece, net.node_x[m as usize], net.node_y[m as usize]).0);
             let (mid, plat, have, want) = plan.iter().find(|q| q.0 == l.piece).map_or((fallback, platform, &[][..], &[][..]), |q| (q.1, q.2, q.3.as_slice(), q.4.as_slice()));
             let half = plat as f64 / 2.0;
@@ -235,7 +265,7 @@ impl TrackApi {
             let k = net.k_at(at(mid).1);
             // T-5090: arrow ends stay at each track's current (pre-spread) drawn position; the 7th value keeps the post-spread offset (T-4991, T-5126) for the ghost box
             let own = (net.edge_recs[l.piece as usize].slot_off_m(l.slot) + self.pushed_at(l.piece, l.key, mid)) * k;
-            let pushed: f64 = pushes.iter().filter(|p| p.piece == l.piece && p.key == l.key).map(|p| p.d).sum();
+            let pushed: f64 = shifts.iter().filter(|p| p.0 == l.piece && p.1 == l.key).map(|p| p.2).sum();
             let post_push = self.pushed_at_excluding(l.piece, l.key, mid, &joined_nodes) + pushed;
             let (mut a, mut b) = (at(mid - half), at(mid + half));
             if l.turned {

@@ -1029,12 +1029,18 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     }
     a.set_station_one(at.one ? new Float64Array([at.one.x, at.one.y]) : new Float64Array(0));
     const p = at.pick;
+    // T-5163: single combined WASM check+pick for edge hover previews (skips full-network cost scans and duplicate lane lookups)
+    if (at.kind === "edge" && p) {
+      const res = a.preview_station_pick(at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y);
+      const ok = res.length > 0 && res[0] === 1;
+      const pick = ok && res.length > 1 ? stationPickLocal(res.subarray(1)) : undefined;
+      send({ kind: "stationCheck", seq: msg.seq, ok, issues: ok ? [] : issues(), cost: 0, ...(pick ? { pick } : {}) });
+      return;
+    }
     const r = at.kind === "node" ? (p ? a.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : a.preview_station(1, at.node, 0, 0, msg.platform))
-      : at.kind === "edge" ? (p ? a.preview_station_as(STATION_KIND, at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y) : a.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform))
+      : at.kind === "edge" ? a.preview_station(STATION_KIND, at.edge, at.x, at.y, msg.platform)
       : (a.set_route_kind(at.tram ? 3 : 0), a.set_route_hsr(!!at.hsr), a.preview_free_station(freeEnds(at), at.tracks, msg.platform));
-    // T-3963: the tracks the station covers, for the ghost's preview
-    const pick = r === 0 && p && at.kind === "edge" ? stationPickLocal(a.station_pick(at.edge, at.x, at.y, msg.platform, p.template, p.count, p.x, p.y)) : undefined;
-    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(pick ? { pick } : {}) });
+    send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0 });
   },
   previewNode: handlePreviewMove,
   previewNodes: handlePreviewMove,

@@ -32,6 +32,72 @@ impl TrackApi {
         self.station_at(kind, id, x, y, platform, String::new(), true, Pick { template, count, pt: Some([px, py]), mask: 0, faces: 0, room: true })
     }
 
+    /// T-5163: combined hover preview for `add_station_as` on an edge (`STATION_KIND`).
+    /// Validates placement without full-network cost scans (`trial_check`) and, when accepted,
+    /// returns `[1.0, ...station_pick rows]` while reusing `project`, `lanes_around`, `across_parts`,
+    /// and `wedge_parts`. Returns empty when refused (`issue_kinds()` holds the reasons).
+    #[allow(clippy::too_many_arguments)]
+    pub fn preview_station_pick(&mut self, edge: u32, x: f64, y: f64, platform: u16, template: u8, count: u8, px: f64, py: f64) -> Vec<f64> {
+        if !self.w.net.edge_ok(edge) {
+            self.refuse(Issue::NoSuchEdge { edge });
+            return vec![];
+        }
+        if self.w.net.move_plan.touches_edge(&self.w.net, edge) {
+            self.refuse(Issue::PendingMove);
+            return vec![];
+        }
+        let pick = Pick { template, count, pt: Some([px, py]), mask: 0, faces: 0, room: true };
+        let s = self.w.net.project(edge, x, y).0;
+        let st = StationData { platform, name: String::new(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: Default::default(), id: None };
+        let lanes = (template != TEMPLATE_SINGLE).then(|| self.lanes_at(edge, s, platform));
+        if let Some(ref lanes) = lanes {
+            if let Some(parts) = self.across_parts_from_lanes(edge, s, lanes, pick, [px, py]) {
+                if parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
+                    self.refuse(Issue::PendingMove);
+                    return vec![];
+                }
+                if self.station_across_with(&parts, &st, true, true, pick) != 0 {
+                    return vec![];
+                }
+                let rows = self.station_pick_across_with(edge, s, platform, &parts, lanes, pick, true);
+                let mut out = Vec::with_capacity(1 + rows.len());
+                out.push(1.0);
+                out.extend(rows);
+                return out;
+            }
+        }
+        if let Some(w) = self.wedge_parts(edge, s, platform, pick) {
+            return match w {
+                across::wedge::WedgePick::Parts(parts) => {
+                    if parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
+                        self.refuse(Issue::PendingMove);
+                        return vec![];
+                    }
+                    if self.station_across_with(&parts, &st, true, true, pick) != 0 {
+                        return vec![];
+                    }
+                    let rows = self.station_pick_wedge(edge, s, platform, &parts, pick);
+                    let mut out = Vec::with_capacity(1 + rows.len());
+                    out.push(1.0);
+                    out.extend(rows);
+                    out
+                }
+                across::wedge::WedgePick::TooNarrow => {
+                    self.refuse(Issue::NoRoomToSpread { node: u32::MAX });
+                    vec![]
+                }
+            };
+        }
+        if self.station_ops_with(None, &[(edge, s)], &[], &st, true, true, true, pick) != 0 {
+            return vec![];
+        }
+        let rows = self.station_pick_single(edge, s, platform, pick, true);
+        let mut out = Vec::with_capacity(1 + rows.len());
+        out.push(1.0);
+        out.extend(rows);
+        out
+    }
+
     /// T-3963: the station tool's preview of `add_station_as` inside edge `edge` near (x, y): the station it would add a
     /// platform to (-1 for a new one), the piece's track count, then per track from the left looking a to b its
     /// platform's two ends (x0, y0, x1, y1, world frame, T-5090: at the track's current pre-spread drawn position), its way (1 a to b, 2 b to a, 3 both), 0 where it gets no
@@ -52,6 +118,11 @@ impl TrackApi {
         if let Some(across::wedge::WedgePick::Parts(parts)) = self.wedge_parts(edge, s, platform, pick) {
             return self.station_pick_wedge(edge, s, platform, &parts, pick);
         }
+        self.station_pick_single(edge, s, platform, pick, false)
+    }
+
+    fn station_pick_single(&self, edge: u32, s: f64, platform: u16, pick: Pick, fast_spread: bool) -> Vec<f64> {
+        let net = &self.w.net;
         let Ok(one) = self.one_for(edge, s, pick) else { return vec![] };
         let recs = net.edge_recs[edge as usize].recs();
         let n = recs.len();
@@ -79,13 +150,13 @@ impl TrackApi {
         let header: [f64; STATION_PICK_HEADER] = [joined, n as f64];
         let mut out = header.to_vec();
         // T-4991: the tracks the platforms would push apart (for the ghost box's offset); T-5090: arrow ends stay at each track's current drawn position
-        let (pushes, joined_nodes) = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &new, plat);
+        let (shifts, joined_nodes) = self.pick_shifts((joined >= 0.0).then_some(joined as u32), &new, plat, fast_spread);
         let k = net.k_at(a.1);
         for (i, r) in recs.iter().enumerate() {
             // the slot's offset to the left (its own or 4 m apart about the centre line), and where it is pushed
             let base = net.edge_recs[edge as usize].slot_off_m(i);
             let cur = (base + self.pushed_at(edge, r.key, mid)) * k;
-            let pushed: f64 = pushes.iter().filter(|p| p.piece == edge && p.key == r.key).map(|p| p.d).sum();
+            let pushed: f64 = shifts.iter().filter(|p| p.0 == edge && p.1 == r.key).map(|p| p.2).sum();
             let post = base + self.pushed_at_excluding(edge, r.key, mid, &joined_nodes) + pushed;
             let w = ways.get(i).copied().unwrap_or(0);
             let way = (w & crate::track::compile::WAY_AB != 0) as u8 + 2 * (w & crate::track::compile::WAY_BA != 0) as u8;
@@ -214,8 +285,23 @@ impl TrackApi {
     /// edit itself (25-80 ms on her Asia save), and a click arriving meanwhile waited behind it.
     /// T-4272: no money check, as the click is never refused for money (`run_answered`).
     pub(super) fn attempt(&mut self, op: Op, dry: bool) -> u32 {
+        self.attempt_with(op, dry, false)
+    }
+
+    pub(super) fn attempt_with(&mut self, op: Op, dry: bool, fast_check: bool) -> u32 {
         if !dry {
             return self.run_answered(op);
+        }
+        if fast_check {
+            return match self.w.trial_check(op, |_| ()) {
+                Ok(()) => {
+                    self.station_cost = 0.0;
+                    self.issues.clear();
+                    self.money_short = None;
+                    0
+                }
+                Err(e) => self.done(Err(e)),
+            };
         }
         match self.w.trial_light(op, |_| ()) {
             Ok((r, ())) => {
@@ -230,7 +316,7 @@ impl TrackApi {
 
     #[allow(clippy::too_many_arguments)]
     pub(super) fn station_at(&mut self, kind: u32, id: u32, x: f64, y: f64, platform: u16, name: String, dry: bool, pick: Pick) -> u32 {
-        let own = self.new_own(&name);
+        let own = if dry { String::new() } else { self.new_own(&name) };
         let mut st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
         // On quad track only the pair clicked gets the station (T-1687); one level with it on the
         // pair beside lends its name, so the two read as one station.
@@ -244,13 +330,15 @@ impl TrackApi {
             if self.w.net.platform_len(id) > 0 {
                 return self.refuse(Issue::StationPorts { node: id });
             }
-            if let Some(&c) = self.w.net.node_ports[id as usize].ends().first() {
-                let (e, which) = (c >> 1, c & 1);
-                let s = if which == 0 { 0.0 } else { self.w.net.edge_len[e as usize] };
-                if let Some(n) = self.station_beside(e, s) {
-                    st.name = self.w.net.station_name(n).to_string();
-                    st.named = self.w.net.station_named(n);
-                    st.own = self.w.net.station_own(n).to_string();
+            if !dry {
+                if let Some(&c) = self.w.net.node_ports[id as usize].ends().first() {
+                    let (e, which) = (c >> 1, c & 1);
+                    let s = if which == 0 { 0.0 } else { self.w.net.edge_len[e as usize] };
+                    if let Some(n) = self.station_beside(e, s) {
+                        st.name = self.w.net.station_name(n).to_string();
+                        st.named = self.w.net.station_named(n);
+                        st.own = self.w.net.station_own(n).to_string();
+                    }
                 }
             }
             return self.station_ops(None, &[(u32::MAX, id as f64)], &[], &st, dry, false, pick);
@@ -262,10 +350,12 @@ impl TrackApi {
             return self.refuse(Issue::PendingMove);
         }
         let s = self.w.net.project(id, x, y).0;
-        if let Some(n) = self.station_beside(id, s) {
-            st.name = self.w.net.station_name(n).to_string();
-            st.named = self.w.net.station_named(n);
-            st.own = self.w.net.station_own(n).to_string();
+        if !dry {
+            if let Some(n) = self.station_beside(id, s) {
+                st.name = self.w.net.station_name(n).to_string();
+                st.named = self.w.net.station_named(n);
+                st.own = self.w.net.station_own(n).to_string();
+            }
         }
         if kind != 4 {
             if let Some(parts) = self.across_parts(id, s, platform, pick) {
@@ -411,6 +501,11 @@ impl TrackApi {
     /// the stations are planned on it. T-4037: `anchor`, a station inside a piece is an anchor (`anchor_ops`) and
     /// leaves the track whole.
     pub(super) fn station_ops(&mut self, route: Option<&Op>, at: &[(u32, f64)], masks: &[(u32, u32)], st: &StationData, dry: bool, anchor: bool, pick: Pick) -> u32 {
+        self.station_ops_with(route, at, masks, st, dry, anchor, false, pick)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn station_ops_with(&mut self, route: Option<&Op>, at: &[(u32, f64)], masks: &[(u32, u32)], st: &StationData, dry: bool, anchor: bool, fast_check: bool, pick: Pick) -> u32 {
         let mut ops = vec![];
         let sketched = match route {
             Some(r) => match self.w.sketch(r.clone(), false) {
@@ -559,10 +654,23 @@ impl TrackApi {
         let r = match failed {
             Some(i) => self.done(Err(vec![i])),
             None => {
-                let (ops, fresh) = self.with_loops(ops, &made);
-                nodes.extend(fresh.0);
-                edges.extend(fresh.1);
-                self.attempt(Op::Batch(ops), dry)
+                // Only two-way single-track stations with platforms both ways can trigger a passing loop;
+                // skip the extra sketch+unsketch round-trip on multi-track, one-way, or single-platform placements.
+                let may_loop = route.is_some()
+                    || at.iter().zip(&ones).any(|(&(e, _), &one)| {
+                        one == 0
+                            && (e == u32::MAX
+                                || (self.w.net.edge_ok(e) && self.w.net.edge_recs[e as usize].n() == 1 && !matches!(self.w.net.edge_way(e), 1 | 2)))
+                    });
+                let ops = if may_loop {
+                    let (ops, fresh) = self.with_loops(ops, &made);
+                    nodes.extend(fresh.0);
+                    edges.extend(fresh.1);
+                    ops
+                } else {
+                    ops
+                };
+                self.attempt_with(Op::Batch(ops), dry, fast_check)
             }
         };
         if r != 0 || dry {

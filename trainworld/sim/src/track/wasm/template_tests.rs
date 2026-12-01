@@ -317,3 +317,40 @@ fn t4774_track_count() {
     assert_eq!(s.undo(), 0);
     assert_eq!(s.w.net.station_data(m).unwrap().one, one.one, "undone");
 }
+
+#[test]
+fn t5163_preview_station_pick_matches_preview_and_station_pick() {
+    let mut a = api();
+    let e4 = route(&mut a, 4);
+    let k = a.w.net.k_at(0.0);
+    let p2: Vec<f64> = [0.0, 0.0, 0.0, 14.0 * k, 0.0, 0.0, 0.0, 4000.0, 14.0 * k, 0.0].to_vec();
+    assert_eq!(a.add_route(&p2, &[], 2, false), 0, "{}", a.issues());
+    // Check single-piece (side, island, single) and across-pieces (4+2 bundle) previews match bit-for-bit.
+    for &(tpl, count, left) in &[
+        (TEMPLATE_SIDE, 2u8, 4.0),
+        (TEMPLATE_ISLAND, 2, 0.0),
+        (TEMPLATE_ISLAND, 4, 0.0),
+        (TEMPLATE_SINGLE, 1, -6.0),
+        (TEMPLATE_SIDE, 4, 8.0),
+        (TEMPLATE_ISLAND, 4, 8.0),
+    ] {
+        let (x, y, px, py) = beside(&a, e4, left);
+        let r = a.preview_station_as(2, e4, x, y, 200, tpl, count, px, py);
+        let want_pick = if r == 0 { a.station_pick(e4, x, y, 200, tpl, count, px, py) } else { vec![] };
+        let got = a.preview_station_pick(e4, x, y, 200, tpl, count, px, py);
+        assert_eq!(r == 0, !got.is_empty() && got[0] == 1.0, "tpl={tpl} count={count} left={left}");
+        if r == 0 {
+            assert_eq!(got.len() - 1, want_pick.len(), "tpl={tpl} count={count} left={left}");
+            for (i, (g, w)) in got[1..].iter().zip(&want_pick).enumerate() {
+                assert!((g - w).abs() < 1e-9, "idx={i} tpl={tpl} count={count} left={left}: got={g} want={w}");
+            }
+        }
+    }
+    // Refused case (too close to loose end): both refuse with identical issue kinds.
+    let r = a.preview_station_as(2, e4, 10.0, 0.0, 200, TEMPLATE_SIDE, 2, 10.0, 0.0);
+    assert_ne!(r, 0);
+    let want_issues = a.issue_kinds();
+    let got = a.preview_station_pick(e4, 10.0, 0.0, 200, TEMPLATE_SIDE, 2, 10.0, 0.0);
+    assert!(got.is_empty());
+    assert_eq!(a.issue_kinds(), want_issues);
+}

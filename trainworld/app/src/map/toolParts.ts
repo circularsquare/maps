@@ -41,12 +41,14 @@ export type Spot = Exclude<Snap, { kind: "free" }>;
 
 /** where a station would go for the candidates `key` (null: no ghost), and whether a click there
  * is taken; `held`: the ghost as it was, until the worker answers */
-export interface Verdict { key: string; spot: Spot | null; ok: boolean; why: string; held?: boolean; /** T-3963: the tracks the station covers (`TrackApi::station_pick`, local units) */ pick?: number[] }
+export interface Verdict { key: string; spot: Spot | null; ok: boolean; why: string; held?: boolean; /** T-3963: the tracks the station covers (`TrackApi::station_pick`, local units) */ pick?: number[]; /** local (lx, ly) where `pick` was computed (T-5163) */ pickAt?: [number, number] }
 
 /** this many candidates under the pointer, not yet tried, and the ghost waits for the worker (T-695) */
 export const HOLD_AT = 7;
 /** the worker's answer for a track tried this close to the pointer's spot stands for it (T-695) */
 export const KNOWN_PX = 16;
+/** along the same track and lateral lane, keep a non-joined `pick` as visual continuity while sliding fast (T-5163) */
+export const PICK_KEEP_PX = 64;
 export const LAYOUT_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformCrossing", "PlatformNotLevel", "StationPorts", "StationJunction", "PlatformsThere", "NoRoomToSpread"]);
 /** track drawn beside track, centre to centre (sim `BESIDE_SPACING`, T-1895) */
 export const BESIDE_SPACING_M = 12;

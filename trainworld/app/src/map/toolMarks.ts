@@ -234,7 +234,7 @@ export function placeMarks(tk: Tools) {
   if ((t === "track" || t === "station") && h && h.kind !== "free" && !(t === "track" && endPick)) {
     tk.ring.style.display = "";
     if (t === "station") {
-      stationRings(tk, mergeSpot(tk, h, v?.ok && v.spot === h ? v.pick : undefined));
+      stationRings(tk, mergeSpot(tk, h, v?.ok && v.spot === h ? v.pick : undefined, v?.ok && v.spot === h ? v.pickAt : undefined));
       stationGhost(tk, h);
     } else put(tk.ring, h.lx, h.ly, ...(h.dot ?? [0, 0]));
   } else if (hb) {

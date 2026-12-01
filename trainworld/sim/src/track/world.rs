@@ -2401,6 +2401,23 @@ impl TrackWorld {
         Ok((r, value))
     }
 
+    /// Validate `op` against all track rules without pricing the whole network before and after,
+    /// then roll back and restore the pre-trial spread cache (for fast hover previews that ignore cost).
+    pub fn trial_check<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<T, Vec<Issue>> {
+        let saved = self.net.spread_cache_cloned();
+        let (inv, _t, _der) = match self.apply_checked(op, true) {
+            Ok(v) => v,
+            Err(e) => {
+                self.net.restore_spread_cache(saved);
+                return Err(e);
+            }
+        };
+        let value = inspect(self);
+        let _ = self.apply_and_derive_with(inv, false);
+        self.net.restore_spread_cache(saved);
+        Ok(value)
+    }
+
     /// Inspect the derived constructed state, then restore it without spending or undo edits.
     /// T-4132: no line is timed train by train in between (what `inspect` reads keeps the means):
     /// the variants are put back after, and worked out again only where the rollback left what

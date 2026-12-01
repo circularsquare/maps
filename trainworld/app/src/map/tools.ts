@@ -74,7 +74,7 @@ import { guessRow, settleRow } from "../ui/inspector/stopRowGuess";
 import { type LngLatish, SNAP_EDGE_PX, TRACK_NODE_PX, TRACK_EDGE_PX, DEAD_PX, DOT_MIN_PX, HELD_NEAR_PX, HELD_START_PX, BESIDE_PX, OVERLAP_PX, type Snap, type Spot, type Verdict, besideSpacingM, LANE_HALF_M, type Placed, MAX_PIECE_KM, WAIT_MS, tooFarText, placedAt, standInPts } from "./toolParts";
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
-import { nameAhead, stationClick, askLegs, placePending, layout } from "./stationTool";
+import { checkGhost, nameAhead, stationClick, askLegs, placePending, layout } from "./stationTool";
 import { freeCancel, freeStarted } from "./stationFree";
 import { drawBack, drawCancel, drawClick, drawKey, drawLeave, drawMove, drawPlatformMode, drawStarted, drawTap } from "./stationDraw";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
@@ -911,7 +911,7 @@ export class Tools {
   /** T-4105: set while Auto's probe snaps, so the nearest track of either kind answers */
   autoProbe = false;
   autoPick(at?: { px: number; py: number; lng: number; lat: number }) {
-    autoPick(this, at);
+    return autoPick(this, at);
   }
 
   tramEdges: { edges: unknown; set: Set<number> } | null = null;
@@ -1087,8 +1087,8 @@ export class Tools {
     this.streetSwitch();
     this.ghostSpent = false;
     this.pointer = { px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat };
-    if (t === "station") this.autoPick();
-    this.hover = t === "line" ? null : this.snap(e.point.x, e.point.y, e.lngLat);
+    const picked = t === "station" ? this.autoPick() : null;
+    this.hover = t === "line" ? null : picked ?? this.snap(e.point.x, e.point.y, e.lngLat);
     if (t === "track" && this.hover) this.hover = this.straight(this.hover);
     if (t === "track") this.streetMove(e.point.x, e.point.y);
     if (t === "track") this.real.move(e.point.x, e.point.y);
@@ -1101,7 +1101,12 @@ export class Tools {
       // T-4136: the ghost follows the pointer at once, its checked shape after
       if (this.lastPreview && this.previewKey !== this.wantKey) ghost = true;
     }
-    if (t === "station") nameAhead(this, e.point.x, e.point.y);
+    if (t === "station") {
+      // T-5163: start the worker station check immediately on mousemove instead of waiting for the next animation frame
+      const k = stationKind.peek();
+      if (k !== "bus" && k !== "port" && !freeStarted()) checkGhost(this);
+      nameAhead(this, e.point.x, e.point.y);
+    }
     this.schedulePaint(ghost);
   }
 
