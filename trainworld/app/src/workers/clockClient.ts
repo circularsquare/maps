@@ -222,6 +222,14 @@ export function flipSide(): Promise<Float64Array | null> {
   return current ? current.flipSide() : Promise.resolve(null);
 }
 
+/** T-5011: preview a station or port with the live clock worker (`ClockClient.checkStation`).
+ * False before the worker is there. */
+export function checkStation(at: StationAt | RoadStationAt, platform: number, cb: (ok: boolean, issues: string[], cost: number, pick?: number[]) => void): boolean {
+  if (!current) return false;
+  current.checkStation(at, platform, cb);
+  return true;
+}
+
 /** One request in flight to the worker; a newer one replaces a waiting one. */
 class Newest<Q, A extends unknown[]> {
   busy = false;

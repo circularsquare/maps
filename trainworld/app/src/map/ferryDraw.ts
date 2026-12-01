@@ -34,6 +34,7 @@ import { signal } from "@preact/signals";
 import type { Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
 import { distance, moneyShort } from "../game/format";
+import { describeIssues } from "../game/issues";
 import { newFerryLine, nextFreeColour } from "../game/lineActions";
 import { moneyState } from "../game/money";
 import { ask, loopTap, renameLinePrompt, selection, tool } from "../game/ui";
@@ -44,6 +45,7 @@ import { FERRY_KEY } from "../ui/toolKeys";
 import { FerryWater, KIND_PORT, KIND_WAYPOINT, type LinePoint, type LineRoute, type PortSnap } from "../ferry/ferryWater";
 import { portReachM } from "../ferry/route";
 import { setGrabbing } from "./nodeDrag";
+import { checkStation } from "../workers/clockClient";
 import type { FerryPortIn } from "../workers/protocol";
 import type { Overlay } from "./overlay";
 import { newStationName } from "./stationNames";
@@ -144,6 +146,10 @@ export class FerryDraw {
   private probing = false;
   /** where a click at `at` would put a port (T-2468: the pointer's spot is snapped as a click is) */
   private probed: { at: Pt; reach: number; snap: PortSnap } | null = null;
+  /** T-5011: the sim's preview of a new port at `landing`/`berth` (`preview_port`, as `stationPort.ts`) */
+  private portAsked = "";
+  private portAns: { key: string; ok: boolean; why: string } | null = null;
+  private portWait: (() => void) | null = null;
   private line: number | null = null;
   private dirty = false;
   private colour = "#1a7fb0";
@@ -267,6 +273,9 @@ export class FerryDraw {
     this.routePts = [];
     this.at = null;
     this.under = { kind: "unknown" };
+    this.portAsked = "";
+    this.portWait?.();
+    this.portWait = null;
     this.svg.style.display = "none";
     ferryDraft.value = null;
   }
@@ -478,6 +487,51 @@ export class FerryDraw {
 
   private probeIs(at: Pt): boolean {
     return !!this.probed && same(this.probed.at, at) && this.probed.reach === this.reachAt(at);
+  }
+
+  /** T-5011: the sim's `preview_port` payload and cache key for a new port at `landing`/`berth`. */
+  private portSpec(landing: Pt, berth: Pt) {
+    const a = lngLatToPack(landing.lng, landing.lat), b = lngLatToPack(berth.lng, berth.lat);
+    const at = { kind: "port" as const, x: a.x, y: a.y, bx: b.x, by: b.y };
+    const key = `${a.x},${a.y},${b.x},${b.y}:${world.peek()?.version}`;
+    return { at, key };
+  }
+
+  /** T-5011: whether the sim would take a new port here, for its ghost (`ok` null until answered). */
+  private portCheck(landing: Pt, berth: Pt): { ok: boolean | null; why: string } {
+    const { at, key } = this.portSpec(landing, berth);
+    if (this.portAns?.key === key) return this.portAns;
+    if (!this.busy && this.portAsked !== key) {
+      this.portAsked = key;
+      checkStation(at, 0, (ok, issues) => {
+        this.portAns = { key, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || t("tools.cannotPlace") };
+        if (this.active) this.place();
+      });
+    }
+    return { ok: null, why: "" };
+  }
+
+  /** T-5011: wait for the sim's preview of a new port on click or tap, reusing the hover's answer if it matches. */
+  private checkPortNow(landing: Pt, berth: Pt): Promise<{ ok: boolean; why: string }> {
+    const { at, key } = this.portSpec(landing, berth);
+    if (this.portAns?.key === key) return Promise.resolve(this.portAns);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (ans: { ok: boolean; why: string }) => {
+        if (done) return;
+        done = true;
+        if (this.portWait === cancel) this.portWait = null;
+        resolve(ans);
+      };
+      const cancel = () => finish({ ok: true, why: "" });
+      this.portWait = cancel;
+      this.portAsked = key;
+      if (!checkStation(at, 0, (ok, issues) => {
+        const ans = { key, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || t("tools.cannotPlace") };
+        this.portAns = ans;
+        finish(ans);
+      })) finish({ ok: true, why: "" });
+    });
   }
 
   /** Ask the worker where a click at the pointer would put a port; the newest position wins. */
@@ -741,6 +795,9 @@ export class FerryDraw {
         if (this.ports.some((p) => p.node === near.node)) return;
         return this.add({ node: near.node, landing: near.landing, berth: near.berth, name: near.name });
       }
+      const checked = await this.checkPortNow(landing, berth);
+      if (!this.active) return;
+      if (!checked.ok) return void say(checked.why, true);
       const taken = () => new Set([...(world.peek()?.save.stations.map((s) => s.name) ?? []), ...this.ports.map((p) => p.name)]);
       const p: DraftPort = { node: null, landing, berth, name: "" };
       p.naming = newStationName(this.map, landing.lng, landing.lat, null, taken, false).then((n) => (p.name = n), () => (p.name = t("ferryDraw.port")));
@@ -1079,7 +1136,7 @@ export class FerryDraw {
       if (line === null) {
         const a = await edit({ op: "addFerryLine", ports, route, name: "", colour: this.colour }, true);
         if (!a.ok || a.line === undefined) {
-          say(t("ferryDraw.addFailed"), true);
+          say((a.issues.length && describeIssues(a.issues, undefined, undefined, true)) || t("ferryDraw.addFailed"), true);
           return;
         }
         say(t("ferryDraw.added", { distance: distance(r.m), cost: moneyShort(cost * 1e6) }));
@@ -1089,7 +1146,7 @@ export class FerryDraw {
       } else {
         const a = await edit({ op: "ferryRoute", line, ports, route }, true);
         if (!a.ok) {
-          say(t("ferryDraw.changeFailed"), true);
+          say((a.issues.length && describeIssues(a.issues, undefined, undefined, true)) || t("ferryDraw.changeFailed"), true);
           return;
         }
         say(t("ferryDraw.changed", { distance: distance(r.m) }));
@@ -1186,6 +1243,7 @@ export class FerryDraw {
     const end = this.ports[this.endIndex()];
     const u = this.under;
     const waying = this.waying();
+    const portCheck = !waying && this.at && !touchInput.peek() && u.kind === "shore" ? this.portCheck(u.landing, u.berth) : null;
     // T-3809: with Shift, where a waypoint would go: a dot at the pointer joined to the points either side
     const wp = waying && this.at && this.wayWater() !== false ? this.wayPlace(this.at) : null;
     if (wp && this.at) {
@@ -1194,12 +1252,12 @@ export class FerryDraw {
       parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${c.x.toFixed(1)} ${c.y.toFixed(1)}${b ? `L${b.x.toFixed(1)} ${b.y.toFixed(1)}` : ""}" fill="none" style="stroke:var(--ferry-ghost);stroke-width:2px;stroke-opacity:.85;stroke-dasharray:4 4"/>`);
       parts.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" style="fill:var(--ferry-ghost);stroke:var(--map-land);stroke-width:2px"/>`);
     }
-    if (!waying && end && this.at && !touchInput.peek() && (u.kind === "shore" || u.kind === "port")) {
+    if (!waying && end && this.at && !touchInput.peek() && ((u.kind === "shore" && portCheck?.ok !== false) || u.kind === "port")) {
       const a = xy(this.tail[this.tail.length - 1] ?? end.berth), b = xy(u.berth);
       parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}" fill="none" style="stroke:var(--ferry-ghost);stroke-width:2px;stroke-opacity:.85;stroke-dasharray:4 4"/>`);
     }
     // where a click would put a new port (T-2468), its landing and berth as a port's, in the ghost colour
-    if (!waying && this.at && !touchInput.peek() && u.kind === "shore") {
+    if (!waying && this.at && !touchInput.peek() && u.kind === "shore" && portCheck?.ok !== false) {
       const a = xy(u.landing), b = xy(u.berth);
       parts.push(`<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}" style="stroke:var(--ferry-ghost);stroke-width:2.5px"/>`);
       parts.push(`<circle cx="${a.x.toFixed(1)}" cy="${a.y.toFixed(1)}" r="5.5" style="fill:var(--map-land);stroke:var(--ferry-ghost);stroke-width:2.5px"/>`);
@@ -1234,10 +1292,10 @@ export class FerryDraw {
     this.svg.setAttribute("width", String(this.overlay.cssW));
     this.svg.setAttribute("height", String(this.overlay.cssH));
     this.svg.innerHTML = parts.join("");
-    this.placeTag(r);
+    this.placeTag(r, portCheck);
   }
 
-  private placeTag(r: LineRoute | null) {
+  private placeTag(r: LineRoute | null, portCheck: { ok: boolean | null; why: string } | null) {
     const tag = this.tag, at = this.at;
     const row = (text: string, bad = false) => Object.assign(document.createElement("div"), { textContent: text, className: bad ? "bad" : "" });
     if (!at || touchInput.peek()) {
@@ -1265,7 +1323,10 @@ export class FerryDraw {
       if (a) rows.push(row(t(right[a])));
       if (u.i === this.otherEnd()) rows.push(row(t("ferryDraw.shiftExtend")));
     } else if (u.kind === "port") rows.push(row(this.ports.some((p) => p.node === u.node) ? u.name : t("ferryDraw.stopAt", { name: u.name })));
-    else if (u.kind === "shore") rows.push(row(t("ferryDraw.placePort")));
+    else if (u.kind === "shore") {
+      if (portCheck?.ok === false) (rows.push(row(portCheck.why, true)), (bad = true));
+      else rows.push(row(t("ferryDraw.placePort")));
+    }
     // T-3845: over water with a port placed, the click that would work is a shift click's
     else if (u.kind === "water" && this.ports.length) rows.push(row(t("ferryDraw.shiftWay")));
     else if (u.kind === "water") (rows.push(row(onWater(), true)), (bad = true));
