@@ -570,7 +570,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   linked: a turnout), is linked to that track alone, both ends in the route's own edit; the single takes that track's
   way and is drawn meeting it. The pointer on a connected track links nothing (the join as before), except at the end of
   3 or more tracks, where it takes the free track nearest the pointer ("Into a wider end", T-4674). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
-  move 2 m sideways. A station inside the segment where a way gets two tracks takes its platforms by slot (each
+  move 2 m sideways; pieces with custom spacing or a shifted bundle keep their existing spacing and midpoint (T-4865, T-5117). A station inside the segment where a way gets two tracks takes its platforms by slot (each
   platform the slot of the track it served, `axis_slot`; a one-track station its one), and a station by slot has its
   slots moved past the new track; a station where other track meets the segment's end (pieces of two counts after) moves onto the segment's piece as an anchor first (T-4877).
   Refused with `AddTrack`: "Tight" (a curve whose inside outer track

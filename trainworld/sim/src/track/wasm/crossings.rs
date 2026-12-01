@@ -286,16 +286,18 @@ impl TrackApi {
             all.insert(s, new_way);
             let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none()).unwrap_or(0);
             let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
-            let spaced = n >= 2 && d.tracks.recs().iter().any(|r| r.off.is_some());
-            let pitch = if spaced { (d.tracks.slot_off_m(0) - d.tracks.slot_off_m(n - 1)).abs() / (n - 1) as f64 } else { TRACK_PITCH_M };
+            let has_off = d.tracks.recs().iter().any(|r| r.off.is_some());
+            let mid = if has_off { (d.tracks.slot_off_m(0) + d.tracks.slot_off_m(n - 1)) / 2.0 } else { 0.0 };
+            let pitch = if n >= 2 && has_off { (d.tracks.slot_off_m(0) - d.tracks.slot_off_m(n - 1)).abs() / (n - 1) as f64 } else { TRACK_PITCH_M };
             let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), off: None, ..*r }).collect();
             // T-4085: on constructed track it waits in the blueprint for Construct
             recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, only: 0, set: false, off: None });
-            if spaced && (pitch - TRACK_PITCH_M).abs() > 1e-3 {
+            if has_off && ((pitch - TRACK_PITCH_M).abs() > 1e-3 || mid.abs() > 1e-3) {
                 let half = n as f64 / 2.0;
                 for (i, r) in recs.iter_mut().enumerate() {
-                    let cm = ((half - i as f64) * pitch * 100.0).round() as i16;
-                    r.off = (cm != 0).then_some(cm);
+                    let def = ((half - i as f64) * TRACK_PITCH_M * 100.0).round() as i16;
+                    let cm = (((half - i as f64) * pitch + mid) * 100.0).round() as i16;
+                    r.off = (cm != def).then_some(cm);
                 }
             }
             for (r, &w) in recs.iter_mut().zip(&all) {
@@ -305,7 +307,7 @@ impl TrackApi {
                 recs[1 - s.min(1)].held = true;
             }
             let tracks = Tracks::from_recs(recs);
-            self.tight_for(e, n, pitch, kind_min_radius(d.kind))?;
+            self.tight_for(e, d.tracks.outer_off_m(), tracks.outer_off_m(), kind_min_radius(d.kind))?;
             at_slot.push((e, s));
             ops.push(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) });
         }
@@ -411,12 +413,11 @@ impl TrackApi {
     }
 
     /// T-4024: refused (`AddTrack` "Tight") where a curve of piece `e` would be under `min_r` on the inside of the
-    /// outermost track once it has `n + 1` tracks (they lie about its centre line, `pitch` apart), and was not
+    /// outermost track once it has `n + 1` tracks (`was` -> `now` outer offset from its centre line), and was not
     /// with `n`.
-    fn tight_for(&self, e: u32, n: usize, pitch: f64, min_r: f64) -> Result<(), Issue> {
+    fn tight_for(&self, e: u32, was: f64, now: f64, min_r: f64) -> Result<(), Issue> {
         let Some(d) = self.editable(e) else { return Ok(()) };
         let f = self.w.net.fit(&vertices_of(&self.w.net, &d, &[]));
-        let (was, now) = (outer_offset_at(n, pitch), outer_offset_at(n + 1, pitch));
         if f.radius.iter().any(|&r| r > 0.0 && r - was >= min_r - 1e-6 && r - now < min_r - 1e-6) {
             return Err(Issue::AddTrack { edge: e, why: "Tight" });
         }
