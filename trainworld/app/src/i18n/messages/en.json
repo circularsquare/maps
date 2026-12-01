@@ -1210,7 +1210,7 @@
   "issues.stationHere": "There is already a station here.",
   "issues.islandHere": "An island platform goes between two tracks.",
   "issues.noRoomForCrossover": "No room for a crossover here",
-  "issues.noRoomToSpread": "No room to spread out tracks here",
+  "issues.noRoomToSpread": "No room to spread out tracks here.",
   "issues.platformsThere": "These tracks have a platform here already.",
   "issues.stationOnJunction": "A station cannot be on a junction.",
   "issues.platformLength": "{tram, select, true {Tram stops are {min} to {max} long.} other {Platforms are {min} to {max} long.}}",

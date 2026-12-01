@@ -161,5 +161,6 @@ const ROOM = ["PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformT
 export function describeIssues(kinds: string[], buys?: Buys, vehicle: Vehicle = "train", station = false): string {
   if (station) kinds = kinds.map((k) => (k === "Geom:RadiusTooSmall" ? "StationCurveTight" : k));
   const room = ROOM.find((k) => kinds.includes(k));
-  return [...new Set(kinds.filter((k) => !ROOM.includes(k) || k === room).map((k) => describeIssue(k, buys, vehicle)))].join(" ");
+  const parts = [...new Set(kinds.filter((k) => !ROOM.includes(k) || k === room).map((k) => describeIssue(k, buys, vehicle).trim()).filter(Boolean))];
+  return parts.map((s, i) => (i < parts.length - 1 && !/[.!?。！？؟…]$/.test(s) ? `${s}.` : s)).join(" ");
 }

@@ -16,7 +16,7 @@ import { edit, say, world } from "../game/world";
 import { setOneWays } from "../game/oneWay";
 import { purposeLines, purposeTracks, setTrackPurpose, sharedPurpose } from "../game/trackPurpose";
 import { mapBearing } from "../map/live";
-import { tipGrid, tipMuted } from "./tip";
+import { tipGrid } from "./tip";
 import { useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
 import { blueprintParts, bpHover, switchRow, type BpPart } from "../game/blueprintStretches";
 import { locateNodes } from "./locate";
@@ -422,7 +422,7 @@ export function BlueprintBar() {
       <PickPurpose />
       <PickLimit />
       <button class="btn text" data-tip={t("blueprint.copyTip")} onClick={() => { copying.value = bpPicked.peek(); savesOpen.value = true; }}><Icon.copy /><span class="bp-label">{t("blueprint.copy")}</span></button>
-      <button class="btn text" data-tip={t("blueprint.removeTip", { keyed: true }) + tipMuted(t("common.shiftSkip"))} onClick={(e) => void removePicked(e.shiftKey)}><Icon.bin /><span class="bp-label">{t("blueprint.remove")}</span></button>
+      <button class="btn text" data-tip={t("blueprint.removeTip", { keyed: true })} data-tip-muted={t("common.shiftSkip")} onClick={(e) => void removePicked(e.shiftKey)}><Icon.bin /><span class="bp-label">{t("blueprint.remove")}</span></button>
       <button class="btn text" data-tip={t("blueprint.clearTip")} onClick={() => (keys ? clearBpPicked() : dropPicked())}><Icon.cross /><span class="bp-label">{t("blueprint.clear")}</span></button>
       </div>
       {canLevel && levels && (

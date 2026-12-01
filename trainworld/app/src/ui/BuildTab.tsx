@@ -62,8 +62,8 @@ export function BuildTab() {
     <>
       <div class="build-options">
         <div class="group tool-pick">
-          {TOOLS.map(([id, label, I, key, title]) => (
-            <button class={"btn text" + (cur === id ? " on" : "")} data-guide={id === "track" ? "track" : id === "station" ? "stations" : undefined} data-tip={title.replace(/\n|$/, ` (${key})$&`)} onClick={() => pickTool(id)}>
+          {TOOLS.map(([id, label, I, key, title, note]) => (
+            <button class={"btn text" + (cur === id ? " on" : "")} data-guide={id === "track" ? "track" : id === "station" ? "stations" : undefined} data-tip={title.replace(/\n|$/, ` (${key})$&`)} data-tip-muted={note || undefined} onClick={() => pickTool(id)}>
               <I />
               <span class="tool-label">{label}</span>
               <span class="key muted">{key}</span>

@@ -19,7 +19,7 @@ import { shade as uiShade } from "../../game/ui";
 import { modeOf } from "../../game/vehicle";
 import { linesByNum, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
-import { tipBullet, tipMutedLine } from "../tip";
+import { tipBullet } from "../tip";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Row, Segmented, SHOW_MODES } from "../widgets";
 import { ONLY_TIP } from "./stopOnly";
@@ -312,7 +312,8 @@ export function StationTimetableBody({
                     style={{ "--lc": c, "--lk": inkOn(c) }}
                     aria-pressed={on}
                     aria-label={transitName(m)}
-                    data-tip={`${transitName(m)}\n${tipMutedLine(t("stationTimetable.depCount", { n }))}`}
+                    data-tip={transitName(m)}
+                    data-tip-muted={t("stationTimetable.depCount", { n })}
                     onClick={() => toggleMode(m)}
                   >
                     <I />
@@ -355,7 +356,8 @@ export function StationTimetableBody({
                 style={{ "--lc": l.colour, "--lk": inkOn(l.colour) }}
                 aria-pressed={on}
                 aria-label={l.name}
-                data-tip={`${l.name}\n${tipMutedLine(t("stationTimetable.depCount", { n: count }))}`}
+                data-tip={l.name}
+                data-tip-muted={t("stationTimetable.depCount", { n: count })}
                 onClick={() => toggleLine(l.id)}
               >
                 <Chip line={l} size="sm" plain />
@@ -391,13 +393,13 @@ export function StationTimetableBody({
                       const metaParts = [d.hhmm];
                       if (distinctComplexNames && stObj?.name) metaParts.push(stObj.name);
                       if (only) metaParts.push(t(ONLY_TIP[only]));
-                      const tip = `${line1}\n${tipMutedLine(metaParts.join(" · "))}`;
                       return (
                         <span
                           key={idx}
                           class="stt-min"
                           style={{ color: legibleOn(d.l.colour, dark) }}
-                          data-tip={tip}
+                          data-tip={line1}
+                          data-tip-muted={metaParts.join(" · ")}
                           onClick={() => clickDep(d)}
                         >
                           {d.min}

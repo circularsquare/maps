@@ -13,7 +13,6 @@ import { UPGRADE, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../ga
 import { edit, say } from "../../game/world";
 import { t } from "../../i18n";
 import { shownStation } from "../../map/stationAhead";
-import { tipMuted } from "../tip";
 import { useClockQuery } from "../useClockQuery";
 import { Icon, shakeEl } from "../widgets";
 import { priceLines, UPGRADE_ICONS, UpgradeButton } from "./StationUpgrades";
@@ -110,10 +109,10 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
   };
 
   const buildTip = toBuild.length
-    ? `${t("crowdingPanel.buildAllTip", { name: u.name, count: toBuild.length })}\n${priceLines(totalCost)}${tipMuted(t("common.shiftSkip"))}`
+    ? `${t("crowdingPanel.buildAllTip", { name: u.name, count: toBuild.length })}\n${priceLines(totalCost)}`
     : undefined;
   const removeTip = toRemove.length
-    ? `${t("crowdingPanel.removeAllTip", { name: u.name, count: toRemove.length })}${anyRemoveBuilt ? `\n${t("crowdingPanel.noRefund")}` : ""}${tipMuted(t("common.shiftSkip"))}`
+    ? `${t("crowdingPanel.removeAllTip", { name: u.name, count: toRemove.length })}${anyRemoveBuilt ? `\n${t("crowdingPanel.noRefund")}` : ""}`
     : undefined;
 
   return (
@@ -130,6 +129,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
             class="btn text mini cp-bulk-btn"
             disabled={!toBuild.length}
             data-tip={buildTip}
+            data-tip-muted={toBuild.length ? t("common.shiftSkip") : undefined}
             onClick={(e) => onBuildClick(e.shiftKey)}
             onAnimationEnd={() => buildBtn.current?.classList.remove("shake")}
           >
@@ -145,6 +145,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
             tabIndex={!toRemove.length ? -1 : undefined}
             aria-label={t("crowdingPanel.removeAll")}
             data-tip={removeTip}
+            data-tip-muted={toRemove.length ? t("common.shiftSkip") : undefined}
             onClick={(e) => onRemoveClick(e.shiftKey)}
             onAnimationEnd={() => removeBtn.current?.classList.remove("shake")}
           >

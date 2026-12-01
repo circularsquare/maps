@@ -4,7 +4,6 @@
 import { ALIGHT_ONLY, BOARD_ONLY, onlyFor, withOnlyFor, type StopOnly } from "../../game/types";
 import { rightHand } from "../../game/world";
 import { t, type MessageKey } from "../../i18n";
-import { tipMutedLine } from "../tip";
 import { Icon } from "../widgets";
 
 /** the stop's mark's hover, by kind */
@@ -58,14 +57,17 @@ export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, onSet 
     const dir = dirLabels[run];
     const next = ((cur + 1) % 3) as 0 | StopOnly;
     const tip = editable
-      ? (cur ? `${t(ONLY_TIP[cur])} · ${dir}\n${tipMutedLine(t(ONLY_NEXT[cur]))}` : `${dir}\n${tipMutedLine(t(ONLY_NEXT[0]))}`)
-      : (cur ? `${t(ONLY_TIP[cur])}\n${tipMutedLine(dir)}` : dir);
+      ? (cur ? `${t(ONLY_TIP[cur])} · ${dir}` : dir)
+      : (cur ? t(ONLY_TIP[cur]) : dir);
+    const tipMuted = editable
+      ? t(ONLY_NEXT[cur])
+      : (cur ? dir : undefined);
     const cls = `split-half ${side}${cur === BOARD_ONLY ? " board" : cur === ALIGHT_ONLY ? " alight" : ""}`;
     if (!editable) {
-      return <span class={cls} data-tip={tip}><HalfSvg side={side} kind={cur} /></span>;
+      return <span class={cls} data-tip={tip} data-tip-muted={tipMuted}><HalfSvg side={side} kind={cur} /></span>;
     }
     return (
-      <button type="button" class={cls} data-tip={tip} aria-label={`${dir}: ${t(ONLY_NEXT[cur])}`}
+      <button type="button" class={cls} data-tip={tip} data-tip-muted={tipMuted} aria-label={`${dir}: ${t(ONLY_NEXT[cur])}`}
         onClick={(e) => { e.stopPropagation(); onSet(withOnlyFor(packed, run, next)); }}>
         <HalfSvg side={side} kind={cur} />
       </button>

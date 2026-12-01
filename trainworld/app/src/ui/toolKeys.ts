@@ -6,17 +6,17 @@ import { BASE_LEVELS, type Level } from "../game/types";
 import { closeNetworkView, inClickOrder, isBuildTool, tool, type Tab, type Tool } from "../game/ui";
 import { live } from "../map/live";
 import { Icon } from "./widgets";
-import { tipMuted } from "./tip";
 import { t, type MessageKey } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 
-type ToolEntry = [Tool, string, () => JSX.Element, string, string];
-/** A tool's entry whose label (index 1) and hover (index 4) are read through `t` each time they are
- * used, so a list kept at module level still follows the language. */
+type ToolEntry = [Tool, string, () => JSX.Element, string, string, string];
+/** A tool's entry whose label (index 1), hover (index 4) and muted note (index 5) are read through `t`
+ * each time they are used, so a list kept at module level still follows the language. */
 function toolEntry(id: Tool, icon: () => JSX.Element, key: string, label: MessageKey, tip: MessageKey, touchTip?: MessageKey, note?: MessageKey): ToolEntry {
-  const e: ToolEntry = [id, "", icon, key, ""];
+  const e: ToolEntry = [id, "", icon, key, "", ""];
   Object.defineProperty(e, 1, { get: () => t(label), enumerable: true });
-  Object.defineProperty(e, 4, { get: () => t(touchTip && mobileDevice() ? touchTip : tip) + (note ? tipMuted(t(note)) : ""), enumerable: true });
+  Object.defineProperty(e, 4, { get: () => t(touchTip && mobileDevice() ? touchTip : tip), enumerable: true });
+  Object.defineProperty(e, 5, { get: () => (note ? t(note) : ""), enumerable: true });
   return e;
 }
 

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { clock } from "../../game/clock";
 import { t as tr, tNumber } from "../../i18n";
-import { tipMutedLine } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
 import { stationDemand } from "../../game/demand";
 import { area, count, distance, duration, levelLabel, money, roughDistance } from "../../game/format";
@@ -328,7 +327,7 @@ export function StationInspector({ id }: { id: string }) {
       <StationLinks id={id} members={asComplex ? members : [id]} />
       {world.value && <StationConnections w={world.value} members={asComplex ? members : [id]} />}
       {!s.port && !s.brt && <StationBuilding id={id} members={members} />}
-      {!asComplex && <Actions><button class="btn text danger" data-tip={tipMutedLine(tr("common.shiftSkip"))} onClick={remove}>{tr(s.port ? "stationInspector.removePort" : "stationInspector.removeStation")}</button></Actions>}
+      {!asComplex && <Actions><button class="btn text danger" data-tip-muted={tr("common.shiftSkip")} onClick={remove}>{tr(s.port ? "stationInspector.removePort" : "stationInspector.removeStation")}</button></Actions>}
     </>
   );
 }
@@ -406,7 +405,7 @@ function BuildingSection({ b, from }: { b: BuildingInput; from: string | null })
       </ul>
       <Actions>
         <button class="btn text" onClick={() => live.tools?.building.begin(b.corners, b.id, from)}>{tr("stationInspector.editOutline")}</button>
-        <button class="btn text danger" data-tip={tipMutedLine(tr("common.shiftSkip"))} onClick={(e) => void removeThing({ kind: "building", id: b.id }, e.shiftKey)}>{tr("stationInspector.removeBuilding")}</button>
+        <button class="btn text danger" data-tip-muted={tr("common.shiftSkip")} onClick={(e) => void removeThing({ kind: "building", id: b.id }, e.shiftKey)}>{tr("stationInspector.removeBuilding")}</button>
       </Actions>
     </>
   );

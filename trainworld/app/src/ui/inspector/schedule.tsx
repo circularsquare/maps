@@ -31,7 +31,6 @@ import { Icon, Row, Segmented, shakeEl, Stepper } from "../widgets";
 import { demandPending, Spinner } from "../Spinner";
 import { composing } from "../keys";
 import { nudgeKey, nudgesSeen, pendingNudge, stepNudge } from "../../game/nudge";
-import { tipMutedLine } from "../tip";
 import { crowdingShown, type DayChoice, type IntervalChoice } from "./CrowdingPanel";
 import { scheduleShown } from "./SchedulePanel";
 
@@ -329,11 +328,10 @@ function openCrowdFromRow(lineId: string, n: number, r: number, day: DayChoice) 
 
 function LevelName({ v, n, r, stops, flip, pending, ends, vehicle, hours, onOpen }: { v: Float64Array | null; n: number; r: number; stops: number; flip: boolean; pending: boolean; ends?: [string, string]; vehicle: Vehicle; hours: Cuts; onOpen?: () => void }) {
   const c = v ? crowdIn(v, rowsOf(n)[r].periods, stops, flip, ends, vehicle) : null;
-  const tip = c
-    ? `${rowTimes(hours, n, r)}\n${c.tip}${onOpen ? `\n${tipMutedLine(t("crowdingPanel.dotHint"))}` : ""}`
-    : rowTimes(hours, n, r);
+  const tip = c ? `${rowTimes(hours, n, r)}\n${c.tip}` : rowTimes(hours, n, r);
+  const tipMuted = c && onOpen ? t("crowdingPanel.dotHint") : undefined;
   return (
-    <span data-tip={tip}>
+    <span data-tip={tip} data-tip-muted={tipMuted}>
       {c ? (
         <i
           class={"crowd-dot" + (onOpen ? " clickable" : "")}

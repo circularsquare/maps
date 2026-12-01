@@ -87,21 +87,19 @@ function gridCells(d: HTMLElement, text: string) {
   }
 }
 
-/** T-4068: a line of its own in a hover's text drawn in grey (`tipMuted`), for a side note such as a
- * shortcut. A phone has no Shift key, so there the line is left out. */
-const MUTED = "\u0008";
-export const tipMutedLine = (text: string) => MUTED + text;
-export const tipMuted = (text: string) => "\n" + tipMutedLine(text);
+/** T-4068 (T-5157: via `data-tip-muted` attribute instead of an in-band control char): a grey side
+ * note line under the main hover text (e.g. a shortcut). Omitted on phones, which have no Shift key. */
+function mutedEl(line: string): HTMLElement {
+  const d = document.createElement("div");
+  d.className = "tip-muted";
+  appendText(d, line);
+  return d;
+}
 
 /** One line of a hover's text (or a table's cell): a strip, a table, or text with bullets. A bullet
  * with no letter is a plain square of its colour. */
 function lineEl(line: string): HTMLElement {
   const d = document.createElement("div");
-  if (line.startsWith(MUTED)) {
-    d.className = "tip-muted";
-    appendText(d, line.slice(MUTED.length));
-    return d;
-  }
   const strip = STRIP.exec(line);
   if (strip) {
     d.className = strip[1] ? "tip-strip stops" : "tip-strip"; // i18n-ignore (CSS)
@@ -238,11 +236,15 @@ export function startTips() {
   };
   const fill = () => {
     const t = el?.getAttribute("data-tip") ?? "";
-    if (!t || !el?.isConnected) return hide();
-    const fresh = t !== text;
+    const m = mobileDevice() ? "" : (el?.getAttribute("data-tip-muted") ?? "");
+    if ((!t && !m) || !el?.isConnected) return hide();
+    const key = `${t}\0${m}`;
+    const fresh = key !== text;
     if (fresh) {
-      text = t;
-      tag.replaceChildren(...t.split("\n").filter((l) => !(l.startsWith(MUTED) && mobileDevice())).map(lineEl));
+      text = key;
+      const lines = t ? t.split("\n").map(lineEl) : [];
+      if (m) for (const l of m.split("\n")) lines.push(mutedEl(l));
+      tag.replaceChildren(...lines);
     }
     if (tag.style.display === "none") raise();
     tag.style.display = "";
@@ -266,7 +268,7 @@ export function startTips() {
     px = e.clientX;
     py = e.clientY;
     const target = e.target instanceof Element ? e.target : null;
-    const found = target?.closest("[data-tip], [title]") ?? null;
+    const found = target?.closest("[data-tip], [data-tip-muted], [title]") ?? null;
     if (found?.hasAttribute("title")) {
       const t = found.getAttribute("title");
       found.removeAttribute("title");
@@ -277,7 +279,7 @@ export function startTips() {
       el = found;
       text = "";
       if (!el) return hide();
-      watch.observe(el, { attributes: true, attributeFilter: ["data-tip"] });
+      watch.observe(el, { attributes: true, attributeFilter: ["data-tip", "data-tip-muted"] });
     }
     fill();
   };
@@ -303,7 +305,7 @@ export function startTips() {
     clearTimeout(linger);
     swallow = false; // a hold that ended without a click (a long press can end in none)
     if (e.pointerType !== "touch") return;
-    const found = e.target instanceof Element ? e.target.closest("[data-tip]") : null;
+    const found = e.target instanceof Element ? e.target.closest("[data-tip], [data-tip-muted]") : null;
     if (!found) return;
     const x = e.clientX, y = e.clientY;
     hold = { x, y, found, timer: setTimeout(() => {
