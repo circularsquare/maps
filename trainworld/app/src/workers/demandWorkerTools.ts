@@ -321,7 +321,7 @@ export async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Popu
   const { ratioSig = c.sig, shared, win, stage = 1, done, periods = mine, hl } = o;
   const N = ctx.nodes, isFresh = (a: Reader): a is Population => (fresh as readonly Reader[]).includes(a), order = c.solveOrder.filter(isFresh);
   const trails = new Map(order.map((p) => [p, trail.get(p)]));
-  setUpPops(ctx, c, setUpOrder(win ? [...order, win.sub] : order), win && c.part instanceof IntercityApi ? { sub: win.sub, part: c.part } : undefined);
+  setUpPops(ctx, c, setUpOrder(win ? [...order, win.sub] : order), win && c.part instanceof IntercityApi && win.sub.same_market(c.part) ? { sub: win.sub, part: c.part } : undefined);
   const keep = o.books ? o.books.keptOf(c) : o.keep;
   keepTrails(trails, keep);
   for (const p of win ? [...fresh, win.sub] : fresh) {

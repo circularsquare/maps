@@ -7,7 +7,7 @@ import type { ClusterFacts, DemandNetwork, SplitPlan } from "./demandProtocol";
 import { sameView } from "./demandView";
 import { cellBox, cityReach, clusterView, reachView, splitClusters, type Cluster, type PopView } from "./demandClusters";
 import { editedStations, fareOf, faresMoved, lastNet, nodeMap, remapKept, RUN_SHIFT_MIN, WINDOW_EDIT_MIN, withinNoise } from "./demandWorkerNet";
-import { forget, recompose } from "./demandWorkerPacks";
+import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
 import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
@@ -22,6 +22,8 @@ export type EditInfo = {
   intercity: boolean;
   fares: boolean;
   whole: boolean;
+  /** T-4640: solved old-composition market part frozen through the local stage while the window runs on `c.part` */
+  prev?: IntercityApi;
 };
 
 export interface PreparedJob {
@@ -49,6 +51,9 @@ export interface PreparedJob {
   holdNet: (p: Population) => void;
   getFareNow: () => FareOf;
   tools: ReturnType<typeof jobTools>;
+  prevOf: Map<JobCluster, IntercityApi>;
+  aliasPopMask: (from: Population, to: Population) => void;
+  unaliasPopMask: (p: Population) => void;
 }
 
 export interface PlannedJob extends PreparedJob {
@@ -141,6 +146,7 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
     job = { ...job, freshParts: true };
   }
   if (job.freshParts && marketPacks && (solvedOnce || newBorders) && !only) {
+    dropSpareParts();
     const old = [...new Set([...marketParts.values(), ...(intercity ? [intercity] : [])])];
     marketParts.clear();
     putIntercity(null);
@@ -178,7 +184,8 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
   }
   const clusterCities = sp ? sp.cities.map((c) => ({ id: c.id, box: (cities.has(c.id) ? boxes.get(c.id) : c.box) ?? null })) : jobLocal.map(([id]) => ({ id, box: boxes.get(id) ?? null }));
   const split = splitClusters(n, clusterCities, zones, job.rounds, job.whole, job.oneMarket);
-  if (regional) assignParts(regional, split);
+  const keepSpare = !job.barrier && !job.fresh && !job.freshParts && !job.refresh && !only;
+  const prevByKey = regional ? assignParts(regional, split, keepSpare) : new Map<string, IntercityApi>();
   const partOf = (c: Cluster) => (c.market && regional ? [marketParts.get(c.marketKey)!] : []);
   const jClusters: JobCluster[] = split.map((c) => ({ ...c, part: partOf(c)[0] ?? null, pops: [
     ...c.cities.filter((id) => jc.has(id)).map((id) => cities.get(id)!),
@@ -193,6 +200,8 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
     ...partOf(c),
   ], reuse: 0, views: new Map<Population, PopView>() }));
   putJobClusters(jClusters);
+  const prevOf = new Map<JobCluster, IntercityApi>();
+  for (const c of jClusters) { const prev = c.part ? prevByKey.get(c.marketKey) : undefined; if (prev) prevOf.set(c, prev); }
   // T-756: a city's layers solve on the stations within its reach (`?perfOff=reach`: on its
   // whole cluster); the market's longer trips on the whole cluster
   for (const c of jClusters) {
@@ -263,8 +272,10 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
   let fareNow: FareOf | undefined;
   const getFareNow = () => (fareNow ??= fareOf(n, lastNet!));
   const holdNet = (p: Population) => { const net = lastNet; if (net) { marketNet.set(p, net); marketFare.set(p, getFareNow()); } };
+  const aliasPopMask = (from: Population, to: Population) => { if (sp && popMask.has(from)) popMask.set(to, popMask.get(from)!); };
+  const unaliasPopMask = (p: Population) => { if (sp) popMask.delete(p); };
   const tools = jobTools(ctx);
-  return { job, sp, n, ctx, only, allP, mSolver, jobLocal, regional, sharing, marketQs, zones, solverByCity, solvesQ, maskOfPop, solversOf, othersOf, allOthersOf, activeQ, spPart, localHeld, holdNet, getFareNow, tools };
+  return { job, sp, n, ctx, only, allP, mSolver, jobLocal, regional, sharing, marketQs, zones, solverByCity, solvesQ, maskOfPop, solversOf, othersOf, allOthersOf, activeQ, spPart, localHeld, holdNet, getFareNow, tools, prevOf, aliasPopMask, unaliasPopMask };
 }
 
 /** T-3373 B stage 6: under the split no holder decides alone what a cluster keeps or solves locally, since one
@@ -279,15 +290,19 @@ async function agreeSplit(
   intact: (c: JobCluster, p: Population) => boolean,
   localable: boolean,
 ): Promise<{ agreed: Map<JobCluster, Agreed>; agreedEnds: boolean } | null> {
-  const { job, sp, allP, solvesQ, maskOfPop, localHeld, getFareNow } = r;
+  const { job, sp, allP, solvesQ, maskOfPop, localHeld, getFareNow, prevOf } = r;
   // (the periods whose populations each hold a full trail, the frozen loads a local solve crowds on; the
   // market part's on its old route nodes, as the local solve reads it)
-  const trailMask = (c: JobCluster, pops: Population[]) => mine.reduce((m, q) => (pops.every((p) => {
-    if (!solvesQ(p, q)) return true;
-    const t = trail.get(p)?.[q], nr = (p === c.part ? marketOn.get(c.part) : undefined)?.length ?? viewOf(c, p).nodeGlobal.length;
-    for (let round = 0; round <= job.rounds; round++) if (t?.[round]?.length !== 3 * nr) return false;
-    return true;
-  }) ? m | (1 << q) : m), 0);
+  const trailMask = (c: JobCluster, pops: Population[]) => {
+    const mPart = prevOf.get(c) ?? c.part;
+    return mine.reduce((m, q) => (pops.every((p) => {
+      if (!solvesQ(p, q)) return true;
+      const tp = p === c.part ? mPart! : p;
+      const t = trail.get(tp)?.[q], nr = (p === c.part ? marketOn.get(mPart!) : undefined)?.length ?? viewOf(c, p).nodeGlobal.length;
+      for (let round = 0; round <= job.rounds; round++) if (t?.[round]?.length !== 3 * nr) return false;
+      return true;
+    }) ? m | (1 << q) : m), 0);
+  };
   const msOf = (pops: Population[]) => PERIODS.map((_, q) => { let s = 0; for (const p of pops) { if (!solvesQ(p, q)) continue; const v = passMs.get(p)?.[q]; if (v === undefined) return -1; s += v; } return s; });
   const allMask = maskOf(allP);
   const factsOf = (c: JobCluster): ClusterFacts | null => {
@@ -300,13 +315,14 @@ async function agreeSplit(
     f.refine = { zones: citiesOf(c, rf), n: rf.length, market: rf.some((p) => p instanceof IntercityApi), frozen, trail: trailMask(c, c.pops.filter((p) => !rf.includes(p))) };
     if (!job.refresh) {
       const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(c, p));
-      const g = c.part ? marketOn.get(c.part) : undefined, mNeed = c.part ? maskOfPop(c.part) : 0, ok = !c.part || (!!g && (c.part.solved_mask() & mNeed) === mNeed);
-      const kept = c.part ?? c.pops.find((p) => !fresh.includes(p));
+      const prev = prevOf.get(c), mPart = prev ?? c.part;
+      const g = mPart ? marketOn.get(mPart) : undefined, mNeed = c.part ? maskOfPop(c.part) : 0, ok = !mPart || (!!g && (mPart.solved_mask() & mNeed) === mNeed);
+      const kept = mPart ?? c.pops.find((p) => !fresh.includes(p));
       const base = kept && lastNet ? marketNet.get(kept) : undefined;
       const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
       const fares = kept ? (!marketFare.has(kept) || faresMoved(marketFare.get(kept)!, getFareNow())) : undefined;
-      const intercity = kept ? (fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN))) : undefined;
-      f.edit = { zones: citiesOf(c, fresh), n: fresh.length, ok, ms: msOf(fresh), all: msOf(c.pops), trail: trailMask(c, c.pops.filter((p) => !fresh.includes(p))), window: !!c.part && ok && !!ed && (ed.minutes >= WINDOW_EDIT_MIN || ed.switched), ...(intercity !== undefined ? { intercity } : {}) };
+      const intercity = kept ? (!!prev || fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN))) : undefined;
+      f.edit = { zones: citiesOf(c, fresh), n: fresh.length, ok, ms: msOf(fresh), all: msOf(c.pops), trail: trailMask(c, c.pops.filter((p) => !fresh.includes(p))), window: !!mPart && ok && !!ed && (!!prev || ed.minutes >= WINDOW_EDIT_MIN || ed.switched), ...(intercity !== undefined ? { intercity } : {}) };
     }
     return f;
   };
@@ -368,7 +384,7 @@ async function agreeSplit(
 }
 
 export async function planJob(r: PreparedJob): Promise<PlannedJob | null> {
-  const { job, sp, only, allP, sharing, marketQs, solvesQ, maskOfPop, othersOf, localHeld, getFareNow } = r;
+  const { job, sp, only, allP, sharing, marketQs, solvesQ, maskOfPop, othersOf, localHeld, getFareNow, prevOf } = r;
   // T-1862: a cluster whose populations hold it whole-solved on the same shape, its run times and
   // trains an hour within noise of those it was solved on, is re-keyed to this network unsolved
   // (one last solved sharing stays dirty below, kept apart by T-1733's path with nothing fresh)
@@ -513,20 +529,22 @@ export async function planJob(r: PreparedJob): Promise<PlannedJob | null> {
       const ae = agreed.get(c)!.edit;
       if (!c.pops.length || !ae) continue;
       const fresh = c.pops.filter((p) => !(p instanceof IntercityApi) && !intact(c, p));
-      const market = c.part ? marketOn.get(c.part)! : null;
-      const kept = c.part ?? c.pops.find((p) => !fresh.includes(p)) ?? c.pops[0];
+      const prev = prevOf.get(c), mPart = prev ?? c.part;
+      const market = mPart ? marketOn.get(mPart)! : null;
+      const kept = mPart ?? c.pops.find((p) => !fresh.includes(p)) ?? c.pops[0];
       const base = lastNet ? marketNet.get(kept) : undefined;
       const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
       const reach = ed && ed.minutes >= WINDOW_EDIT_MIN ? ed.minutes : 0;
-      const win = ae.window && c.part && market && ed && (reach > 0 || ed.switched) ? { part: c.part, market, ed, reach } : null;
-      editOf.set(c, { fresh, market, sig: held.get(kept), ed, window: win, intercity: ae.intercity, fares: false, whole: ae.whole });
+      const win = ae.window && mPart && market && ed && (!!prev || reach > 0 || ed.switched) ? { part: mPart, market, ed, reach } : null;
+      editOf.set(c, { fresh, market, sig: held.get(kept), ed, window: win, intercity: ae.intercity, fares: false, whole: ae.whole, ...(prev ? { prev } : {}) });
     }
   } else if (localable && !job.refresh) {
     for (const c of dirty) {
       if (localOf.has(c)) continue;
+      const prev = prevOf.get(c), mPart = prev ?? c.part;
       let market: Uint32Array | null = null;
-      if (c.part) {
-        const g = marketOn.get(c.part), m = c.part.solved_mask(), sh = sharedMkt.get(c.part);
+      if (mPart) {
+        const g = marketOn.get(mPart), m = mPart.solved_mask(), sh = sharedMkt.get(mPart);
         if (!g || !mine.every((q) => m & (1 << q) || sh?.[q])) continue;
         market = g;
       }
@@ -534,22 +552,22 @@ export async function planJob(r: PreparedJob): Promise<PlannedJob | null> {
       // (something must stay frozen: the market part, or a city; on all of Japan the cities are a fifth of a solve)
       // (T-2188: none touched past `sameView`'s tolerance, as more trains on a line at its most trains an hour: kept
       // here only for a city edit, below, which then ends with nothing solved)
-      if ((!fresh.length && c.pops.every((p) => held.get(p) === c.sig)) || (!c.part && fresh.length === c.pops.length)) continue;
+      if ((!fresh.length && c.pops.every((p) => held.get(p) === c.sig)) || (!mPart && fresh.length === c.pops.length)) continue;
       const share = freshShare(c, fresh), shareMax = job.localShare?.[job.part?.[0] ?? 0] ?? LOCAL_SHARE_MAX;
-      const kept = c.part ?? c.pops.find((p) => !fresh.includes(p))!;
+      const kept = mPart ?? c.pops.find((p) => !fresh.includes(p))!;
       // T-4237: against the network what stays frozen last solved on: the market part's, else a kept city's
       const base = lastNet ? marketNet.get(kept) : undefined;
       const ed = base ? editedStations(base, lastNet!, nodeMap(base, lastNet!)) : null;
       const reach = ed && ed.minutes >= WINDOW_EDIT_MIN ? ed.minutes : 0;
       const fares = !marketFare.has(kept) || faresMoved(marketFare.get(kept)!, getFareNow());
-      const intercity = fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN));
+      const intercity = !!prev || fares || (!!ed && (ed.switched || ed.stopMinutes >= WINDOW_EDIT_MIN || ed.shift >= RUN_SHIFT_MIN));
       // (T-2188: a city edit's local result is its final, so it keeps its local solve however much of the cluster
       // it touches; an intercity edit's whole solve follows, so it goes there at once as T-3512 has it, below)
       if (import.meta.env.DEV) console.info(`T3512 v${job.version} periods ${mine.join(",")} kept ${keptOf(c).toString(2)}: ${fresh.length} of ${c.pops.length} populations touched, ${Math.round(100 * share)}% of the cluster's passes${share >= shareMax ? ", solved whole at once unless a city edit" : ""}`); // i18n-ignore
       // (a window holds the market's pairs, so a cluster with no market part opens none, though its edit is read
       // against a kept city: as with intercity trips off, T-4367)
-      const win = c.part && market && ed && (reach > 0 || ed.switched) ? { part: c.part, market, ed, reach } : null;
-      editOf.set(c, { fresh, market, sig: held.get(kept), ed, window: win, intercity, fares, whole: share >= shareMax });
+      const win = mPart && market && ed && (!!prev || reach > 0 || ed.switched) ? { part: mPart, market, ed, reach } : null;
+      editOf.set(c, { fresh, market, sig: held.get(kept), ed, window: win, intercity, fares, whole: share >= shareMax, ...(prev ? { prev } : {}) });
     }
   }
   // T-2188: a city edit (no edited cluster here an intercity one) may end at its local result, the market left

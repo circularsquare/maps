@@ -363,6 +363,10 @@ export const cityOn = new Map<Population, PopView>();
 /** T-1733: a market part's route nodes on the network now, for the network it holds solved, untouched
  * since; remapped as each solve starts */
 export const marketOn = new Map<IntercityApi, Uint32Array>();
+/** T-4640: per solved market part, its cluster's `stLocal` and station count on `marketNet`'s network (for `zones_at`) */
+export const marketSt = new Map<IntercityApi, { stLocal: Int32Array; n: number }>();
+/** T-4640: solved market parts from a superseded composition, kept by their old `marketKey` through an edit's local stage */
+export const spareParts = new Map<string, IntercityApi>();
 /** T-1607, T-1733: the cities' side of a shared period keeps the market's last loads there (the other
  * worker's), whole-network route nodes, remapped as each solve starts */
 export const sharedMkt = new Map<IntercityApi, (PartSum | undefined)[]>();

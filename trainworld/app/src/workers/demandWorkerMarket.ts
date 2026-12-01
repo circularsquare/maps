@@ -7,7 +7,8 @@ import { EVERYDAY_KEYS } from "../game/purposes";
 import type { CorridorBook, CorridorRows } from "../game/demand";
 import type { Cluster } from "./demandClusters";
 import { ShownPop } from "./demandShown";
-import { cities, composedOf, everyday, held, heldQ, inOrder, intercity, isEveryday, kindOf, marketParts, mkt, newSum, planKinds, termOf, viewOf, type JobCluster, type PartSum, type Reader } from "./demandWorkerState";
+import { dropSpareParts, forget } from "./demandWorkerPacks";
+import { cities, composedOf, everyday, inOrder, intercity, isEveryday, kindOf, marketOn, marketParts, mkt, newSum, planKinds, spareParts, termOf, viewOf, type JobCluster, type PartSum, type Reader } from "./demandWorkerState";
 
 /**
  * T-1008, T-2136: the market's corridor table (the pairs with longer trips or commutes, which depend on
@@ -281,25 +282,81 @@ export function purposeParts(q: number, nr: number, clusters: readonly JobCluste
 /**
  * T-409: a market part for every market cluster's key: the part that had the key, else one of the
  * newest composition whose key is gone (set up afresh), the composed market itself first, else a
- * new one beside it. Parts left over are freed (never the composed market itself).
+ * new one beside it. Parts left over are freed (never the composed market itself), except (T-4640)
+ * when `keepSpare` is set: solved parts of an older composition that match a newly assigned key
+ * 1-to-1 by shared 6 km zone gids stay in `spareParts` through the edit's local stage and are
+ * returned by new `marketKey`.
  */
-export function assignParts(regional: IntercityApi, split: Cluster[]) {
+export function assignParts(regional: IntercityApi, split: Cluster[], keepSpare = false): Map<string, IntercityApi> {
   const keys = [...new Set(split.filter((c) => c.market).map((c) => c.marketKey))];
-  const spare = [...marketParts].filter(([k]) => !keys.includes(k)).map(([k, p]) => (marketParts.delete(k), p));
+  const removed: [string, IntercityApi][] = [...marketParts].filter(([k]) => !keys.includes(k)).map(([k, p]) => (marketParts.delete(k), [k, p]));
+  const spare = removed.map(([, p]) => p);
   const used = new Set(marketParts.values());
   const usable = spare.filter((p) => p !== regional && regional.same_market(p));
   if (!used.has(regional)) usable.unshift(regional);
+  const freshKeys: string[] = [];
   for (const k of keys) {
     if (marketParts.has(k)) continue;
     let p = usable.shift();
     if (!p) { p = regional.beside(); composedOf.set(p, composedOf.get(regional) ?? ""); }
     marketParts.set(k, p);
     used.add(p);
+    if (!marketOn.has(p)) freshKeys.push(k);
   }
-  for (const p of new Set(spare)) {
+  const toFree: IntercityApi[] = [];
+  for (const [k, p] of removed) {
     if (used.has(p) || p === regional) continue;
-    held.delete(p);
-    heldQ.delete(p);
-    p.free();
+    if (keepSpare && !regional.same_market(p) && marketOn.has(p) && p.solved_mask() !== 0) {
+      const prev = spareParts.get(k);
+      if (prev && prev !== p && !used.has(prev) && prev !== regional) toFree.push(prev);
+      spareParts.set(k, p);
+    } else {
+      toFree.push(p);
+    }
   }
+  if (toFree.length) forget([...new Set(toFree)]);
+  const prevByKey = new Map<string, IntercityApi>();
+  if (!keepSpare) {
+    dropSpareParts();
+    return prevByKey;
+  }
+  if (spareParts.size && freshKeys.length) {
+    const byGid = new Map<string, string[]>();
+    for (const k of keys) for (const g of k ? k.split(",") : []) {
+      let list = byGid.get(g);
+      if (!list) byGid.set(g, (list = []));
+      list.push(k);
+    }
+    const freshSet = new Set(freshKeys);
+    const hitsOfOld = new Map<string, Set<string>>();
+    const hitsOfNew = new Map<string, Set<string>>();
+    for (const [ok, op] of spareParts) {
+      if (regional.same_market(op) || !marketOn.has(op) || op.solved_mask() === 0) continue;
+      const hits = new Set<string>();
+      for (const g of ok ? ok.split(",") : []) for (const nk of byGid.get(g) ?? []) hits.add(nk);
+      hitsOfOld.set(ok, hits);
+      for (const nk of hits) {
+        let s = hitsOfNew.get(nk);
+        if (!s) hitsOfNew.set(nk, (s = new Set()));
+        s.add(ok);
+      }
+    }
+    for (const [ok, hits] of hitsOfOld) {
+      if (hits.size !== 1) continue;
+      const [nk] = hits;
+      if (!freshSet.has(nk) || hitsOfNew.get(nk)?.size !== 1) continue;
+      prevByKey.set(nk, spareParts.get(ok)!);
+    }
+  }
+  const matched = new Set(prevByKey.values());
+  const unused: IntercityApi[] = [];
+  for (const [ok, op] of [...spareParts]) {
+    if (!matched.has(op)) { spareParts.delete(ok); unused.push(op); }
+  }
+  if (unused.length) {
+    const live = new Set([...marketParts.values(), regional]);
+    const drop = [...new Set(unused)].filter((p) => !live.has(p));
+    if (drop.length) forget(drop);
+  }
+  return prevByKey;
 }

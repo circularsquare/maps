@@ -4,7 +4,7 @@ import { IntercityApi } from "../wasm/demand/sim";
 import { PERIODS, TIMES_PER_STOP } from "../game/periods";
 import type { DemandNetwork } from "./demandProtocol";
 import { VIEW_TOLERANCE } from "./demandView";
-import { capRatio, cityOn, heldOn, marketFare, marketNet, marketOn, mine, sharedMkt, sharedTrail, shownIntact, trail, windowShown, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
+import { capRatio, cityOn, heldOn, marketFare, marketNet, marketOn, marketSt, mine, sharedMkt, sharedTrail, shownIntact, trail, windowShown, type FareOf, type NetIds, type PartSum, type Population } from "./demandWorkerState";
 
 /** T-1862: the settle moves lines no edit touched by float noise (0.12 s and 0.08% seen, T-1850);
  * one train on a line of under 500 an hour is past 0.2%. Span is compared exactly */
@@ -200,7 +200,7 @@ export function remapKept(next: NetIds | null) {
   const prev = lastNet;
   lastNet = next;
   netBefore = prev;
-  if (!prev || !next) { marketOn.clear(); sharedMkt.clear(); sharedTrail.clear(); capRatio.clear(); marketNet.clear(); return; }
+  if (!prev || !next) { marketOn.clear(); marketSt.clear(); sharedMkt.clear(); sharedTrail.clear(); capRatio.clear(); marketNet.clear(); return; }
   const same = prev.lines.join("\n") === next.lines.join("\n") && prev.stations.join("\n") === next.stations.join("\n")
     && prev.lineN.length === next.lineN.length && prev.lineN.every((v, k) => v === next.lineN[k]) && prev.stops.length === next.stops.length && prev.stops.every((v, k) => v === next.stops[k]);
   if (same) return;
@@ -229,5 +229,5 @@ export function disturbed(p: Population) {
   marketNet.delete(p);
   marketFare.delete(p);
   shownIntact.delete(p);
-  if (p instanceof IntercityApi) { marketOn.delete(p); sharedMkt.delete(p); sharedTrail.delete(p); windowShown.delete(p); }
+  if (p instanceof IntercityApi) { marketOn.delete(p); marketSt.delete(p); sharedMkt.delete(p); sharedTrail.delete(p); windowShown.delete(p); }
 }

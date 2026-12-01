@@ -524,7 +524,15 @@ loads plus the window's, each purpose to its own. A shorter edit (a city line, a
 market frozen, and so does a city edit (above), whose result is final. The
 window's pairs are taken from the market part's own tables when the new network serves the same
 zones and joins them by track the same way (`set_network_ll_beside`, T-2878), else dealt from
-nothing.
+nothing. **After a market recompose** (T-4640, notes/T-4640.md): when an edit opens new market
+packs so the market is composed again, `assignParts` keeps any solved old-composition part whose
+6 km zone gids match a newly assigned cluster key 1-to-1 in `spareParts` through the local stage
+(freeing it before the whole solve begins, or on `dropMarkets` / `freshParts`, while keeping it
+across a superseded local stage). The local solve freezes that old part (`c.part` swapped
+temporarily) while running the T-1735 window on the new composition, translating window zone
+indices between compositions through each 6 km zone's global id (`zone_boxes`) and mapping station
+masks through `stLocal` (`marketSt` for the old part). It never ends at the local stage (`ends` is
+false), so the whole solve on the new composition always follows.
 **An edit's solve runs to its end** (T-1734, notes/T-1734.md, `?perfOff=firm` off): from when the
 page sends a solve without the barrier until its final is shown, a newer network (an edit, a zone
 opened or at another level) is held on the page, not sent, and goes the moment that final shows,

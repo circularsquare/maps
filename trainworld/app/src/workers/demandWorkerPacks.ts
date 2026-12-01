@@ -7,7 +7,7 @@ import { EVERYDAY_KEYS } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import type { BareFigures, MarketPack, OpenRejected, ToDemand } from "./demandProtocol";
 import { disturbed } from "./demandWorkerNet";
-import { aux, bare, bareToo, bordersHeld, bordersWanted, boxes, boxesOf, busy, cities, composedOf, dead, everyday, failed, heap, held, heldQ, inHand, intercity, isPanic, jobClusters, MARKET_OF, marketPacks, marketParts, marketRows, putBordersHeld, putBordersWanted, putIntercity, putMarketPacks, putMarketRows, putMarketZones, sendMessage, squares, started, versions, type Population, type SolveJob } from "./demandWorkerState";
+import { aux, bare, bareToo, bordersHeld, bordersWanted, boxes, boxesOf, busy, cities, composedOf, dead, everyday, failed, heap, held, heldQ, inHand, intercity, isPanic, jobClusters, MARKET_OF, marketPacks, marketParts, marketRows, putBordersHeld, putBordersWanted, putIntercity, putMarketPacks, putMarketRows, putMarketZones, sendMessage, spareParts, squares, started, versions, type Population, type SolveJob } from "./demandWorkerState";
 
 let warmed = false;
 /** T-279: the routed drives that came with them, and (T-4199) the corridor file */
@@ -216,7 +216,7 @@ export function recompose() {
   // (T-4632: a part composed under another border table is another market)
   const places = marketPacks?.places().join(",") ?? "";
   const key = places && (bordersHeld ? `${places}|${bordersHeld}` : places);
-  if (old && ![...marketParts.values()].includes(old)) { putIntercity(null); forget([old]); }
+  if (old && ![...marketParts.values()].includes(old) && ![...spareParts.values()].includes(old)) { putIntercity(null); forget([old]); }
   const same = key ? [...marketParts.values()].find((p) => composedOf.get(p) === key) : undefined;
   putIntercity(same ?? (key ? marketPacks!.market() : null));
   if (intercity && !same) composedOf.set(intercity, key);
@@ -231,6 +231,15 @@ export function recompose() {
 let corridorsWarned = false;
 /** sim corridor_file.rs `FILE_BORDERS` */
 const FILE_BORDERS = 6;
+
+/** T-4640: free any solved old-composition market parts held past a recompose for a local stage. */
+export function dropSpareParts() {
+  if (!spareParts.size) return;
+  const live = new Set([...marketParts.values(), ...(intercity ? [intercity] : [])]);
+  const gone = [...new Set(spareParts.values())].filter((p) => !live.has(p));
+  spareParts.clear();
+  if (gone.length) forget(gone);
+}
 
 /** T-301: take populations out of every kept network's clusters, then free them. */
 export function forget(pops: Population[]) {
@@ -261,8 +270,9 @@ function dropMarkets(ids: CityId[]) {
   for (const id of ids) changed = marketPacks.remove(MARKET_OF[id]) || changed;
   if (!changed) return;
   if (marketPacks.places().length) return recompose();
-  const parts = [...new Set([...(intercity ? [intercity] : []), ...marketParts.values()])];
+  const parts = [...new Set([...(intercity ? [intercity] : []), ...marketParts.values(), ...spareParts.values()])];
   marketParts.clear();
+  spareParts.clear();
   putIntercity(null);
   putMarketZones(null);
   forget(parts);
