@@ -290,6 +290,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         ".json": "application/json",
         ".geojson": "application/geo+json",
         ".js": "text/javascript",
+        ".md": "text/plain; charset=utf-8",
     }
 
     def translate_path(self, path):

@@ -5,6 +5,7 @@
 const PRI_RANK = { P1: 1, P2: 2, P3: 3, P4: 4 };
 const PRIS = ['P1', 'P2', 'P3', 'P4'];
 const POLL_MS = 15000;
+const TRACK_REWORK_NOTE = 'track-rework-status-report.md';
 const $ = (sel) => document.querySelector(sel);
 
 let DATA = null;
@@ -471,6 +472,8 @@ function renderTop() {
   send.textContent = n && sent() ? 'Sent' : 'Send now';
   send.disabled = !n || !!sent();
   $('#nosave').hidden = INBOX.ok;
+  const tr = $('#track-rework');
+  if (tr) tr.setAttribute('aria-pressed', String(!!(panel && panel.kind === 'notes' && panel.name === TRACK_REWORK_NOTE)));
   renderMessagesButton();
 }
 
@@ -1486,8 +1489,8 @@ function applyHash() {
 
 // ---------- links to tasks and notes, and the notes view ----------
 
-// T-1840, T 1840, T1840 (and T-1840's); notes paths as tasks cite them
-const LINK_RE = /(notes\/(?:archive\/[\w-]+\/)?(?:[\w.-]+?\.md|T-\d+\/))|\bT[- ]?(\d{2,5})(?!\d)/g;
+// T-1840, T 1840, T1840 (and T-1840's); notes paths and /twnotes/ URLs as tasks and messages cite them
+const LINK_RE = /((?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|\.\.)?\/twnotes\/(?:[\w.-]+\/)*[\w.-]+\.md(?:#[\w-]+)?|(?:trainworld\/)?notes\/(?:archive\/[\w-]+\/)?(?:[\w.-]+?\.md|T-\d+\/))|\bT[- ]?(\d{2,5})(?!\d)/g;
 
 function knownTask(id) {
   return !!(DATA && (DATA.tasks[id] || ARCHIVED.has(parseInt(id.slice(2), 10))));
@@ -1610,10 +1613,41 @@ function richLinks(s) {
   return out;
 }
 
-/** "notes/archive/t1000-1499/T-1114.md" or "T-3390.md" -> its key in the notes index, or null */
+function safeNotesRel(rel) {
+  const clean = String(rel || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!clean) return null;
+  const trimmed = clean.endsWith('/') ? clean.slice(0, -1) : clean;
+  if (!trimmed) return null;
+  const parts = trimmed.split('/');
+  if (parts.some((p) => !p || p === '.' || p === '..')) return null;
+  return clean;
+}
+
+/** "notes/archive/t1000-1499/T-1114.md", "http://localhost:8800/twnotes/foo.md", or "T-3390.md" -> its key in the notes index (or live relative .md path), or null */
 function notesName(path) {
-  const idx = DATA.notes_index || {};
-  const p = String(path).replace(/^\.?\/?(notes\/)?/, '').replace(/#.*$/, '');
+  const idx = (DATA && DATA.notes_index) || {};
+  const raw = String(path || '').trim().replace(/[?#].*$/, '');
+  if (!raw) return null;
+  let explicit = null;
+  const tw = raw.match(/^(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|\.\.)?\/?twnotes\/(.+)$/i);
+  if (tw) {
+    try { explicit = decodeURIComponent(tw[1]); } catch (e) { explicit = tw[1]; }
+  } else {
+    const nt = raw.match(/^(?:file:\/\/\/.*\/)?(?:trainworld\/)?\.?\/?notes\/(.+)$/i);
+    if (nt) {
+      try { explicit = decodeURIComponent(nt[1]); } catch (e) { explicit = nt[1]; }
+    }
+  }
+  if (explicit) {
+    const rel = safeNotesRel(explicit);
+    if (!rel) return null;
+    const base = rel.endsWith('/') ? rel.split('/').slice(-2).join('/') : rel.split('/').pop();
+    if (idx[base]) return base;
+    if (/\.md$/i.test(rel)) return rel;
+    return null;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return null;
+  const p = raw.replace(/^\.?\/?/, '');
   const base = p.endsWith('/') ? p.split('/').slice(-2).join('/') : p.split('/').pop();
   return idx[base] ? base : null;
 }
@@ -1678,7 +1712,15 @@ function closedPanel(id) {
 }
 
 function notesPanel(name) {
-  return [head(name), notesBlock(name, null)];
+  const title = name === TRACK_REWORK_NOTE ? 'Track rework status' : name;
+  const c = NOTES_CACHE[name];
+  const busy = !!(c && (c.state === 'loading' || c.reloading));
+  const hdr = el('div', { class: 'head' },
+    el('h2', {}, title),
+    el('div', { class: 'head-actions' },
+      el('button', { class: 'close', type: 'button', disabled: busy, onclick: () => reloadNotes(name) }, busy ? 'Reloading...' : 'Reload'),
+      el('button', { class: 'close', type: 'button', onclick: () => openPanel(null) }, 'Close')));
+  return [hdr, notesBlock(name, null)];
 }
 
 /** the notes file, rendered; a file several tasks share (someday.md) shows only this task's part, with the rest a click away */
@@ -1694,9 +1736,12 @@ function notesBlock(name, taskId) {
     const mine = excerpt(text, taskId);
     if (mine) { text = mine; part = true; }
   }
+  const srcParts = taskId
+    ? [part ? `From ${name} · ` : `${name} · `,
+      el('button', { class: 'link', type: 'button', onclick: () => goNotes(name) }, part ? 'Show the whole file' : 'Open on its own')]
+    : [`notes/${name}`, c.loadedAt ? ` · Loaded ${clock(new Date(c.loadedAt).toISOString())}` : null];
   return el('div', { class: 'notes' },
-    el('div', { class: 'notes-src' }, part ? `From ${name} · ` : `${name} · `,
-      el('button', { class: 'link', type: 'button', onclick: () => goNotes(name) }, part ? 'Show the whole file' : 'Open on its own')),
+    el('div', { class: 'notes-src' }, ...srcParts),
     md(text));
 }
 
@@ -1716,12 +1761,25 @@ function excerpt(text, id) {
   return out.join('\n');
 }
 
+async function reloadNotes(name) {
+  const c = NOTES_CACHE[name];
+  if (c && c.state === 'ok') {
+    c.reloading = true;
+    renderPanel();
+    await loadNotes(name, true);
+  } else {
+    await loadNotes(name, false);
+  }
+}
+
 /** quiet: a refresh that keeps showing the old text, and redraws only if the file changed (a redraw must not move her scroll) */
 async function loadNotes(name, quiet) {
   const old = NOTES_CACHE[name];
+  const wasReloading = !!(old && old.reloading);
   if (!quiet) NOTES_CACHE[name] = { state: 'loading' };
-  const entry = (DATA.notes_index || {})[name];
-  const paths = Array.isArray(entry) ? entry : entry ? [entry] : [];
+  const entry = ((DATA && DATA.notes_index) || {})[name];
+  const rel = !entry && /\.md$/i.test(name) ? safeNotesRel(name) : null;
+  const paths = Array.isArray(entry) ? entry : entry ? [entry] : rel ? [rel] : [];
   try {
     const texts = [];
     for (const p of paths) {
@@ -1730,11 +1788,11 @@ async function loadNotes(name, quiet) {
       const t = await r.text();
       texts.push(paths.length > 1 ? `# ${p.split('/').pop()}\n\n${t}` : t);
     }
-    NOTES_CACHE[name] = paths.length ? { state: 'ok', text: texts.join('\n\n') } : { state: 'missing' };
+    NOTES_CACHE[name] = paths.length ? { state: 'ok', text: texts.join('\n\n'), loadedAt: Date.now() } : { state: 'missing' };
   } catch (e) {
-    NOTES_CACHE[name] = quiet && old ? old : { state: 'missing' };
+    NOTES_CACHE[name] = quiet && old ? { ...old, reloading: false } : { state: 'missing' };
   }
-  if (quiet && old && old.state === NOTES_CACHE[name].state && old.text === NOTES_CACHE[name].text) return;
+  if (quiet && old && !wasReloading && old.state === NOTES_CACHE[name].state && old.text === NOTES_CACHE[name].text) return;
   if (view === 'requests') renderRequests();
   renderPanel();
 }
@@ -1775,7 +1833,15 @@ function md(src) {
     if (/^\s*>/.test(l)) {
       const q = [];
       for (; i < lines.length && /^\s*>/.test(lines[i]); i++) q.push(lines[i].replace(/^\s*>\s?/, ''));
-      out.push(el('blockquote', {}, md(q.join('\n'))));
+      const callout = q.length ? q[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$/i) : null;
+      if (callout) {
+        const tag = callout[1].toUpperCase();
+        out.push(el('blockquote', { class: `md-callout md-callout-${tag.toLowerCase()}` },
+          el('div', { class: 'md-callout-tag' }, tag),
+          md(q.slice(1).join('\n'))));
+      } else {
+        out.push(el('blockquote', {}, md(q.join('\n'))));
+      }
       continue;
     }
     if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) {
@@ -1804,8 +1870,13 @@ function md(src) {
       continue;
     }
     const para = [];
-    for (; i < lines.length && lines[i].trim() && !(para.length && isBlockStart(lines[i])); i++) para.push(lines[i].trim());
-    out.push(el('p', {}, inline(para.join(' '))));
+    for (; i < lines.length && lines[i].trim() && !(para.length && isBlockStart(lines[i])); i++) para.push(lines[i]);
+    const nodes = [];
+    para.forEach((ln, idx) => {
+      if (idx > 0) nodes.push(/  $/.test(para[idx - 1]) ? el('br') : ' ');
+      nodes.push(...inline(ln.trim()));
+    });
+    out.push(el('p', {}, nodes));
   }
   return out;
 }
@@ -1852,21 +1923,37 @@ function inline(text) {
   for (const m of text.matchAll(INLINE_RE)) {
     if (m.index > at) out.push(...rich(text.slice(at, m.index)));
     const t = m[0];
-    if (m[1]) { const pic = images(t.slice(1, -1)); out.push(pic && pic.length === 1 ? pic[0] : el('code', {}, t.slice(1, -1))); }
+    if (m[1]) {
+      const code = t.slice(1, -1);
+      const pic = images(code);
+      if (pic && pic.length === 1) {
+        out.push(pic[0]);
+      } else if (/^T-\d{2,5}$/.test(code) && knownTask(code)) {
+        out.push(el('code', {}, el('button', { class: 'link', type: 'button', onclick: () => goTask(code) }, code)));
+      } else if (/^(?:(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?|\.\.)?\/?twnotes\/|(?:trainworld\/)?notes\/)/i.test(code) && notesName(code)) {
+        const name = notesName(code);
+        out.push(el('code', {}, el('button', { class: 'link', type: 'button', onclick: () => goNotes(name) }, code)));
+      } else {
+        out.push(el('code', {}, code));
+      }
+    }
     else if (m[2]) out.push(el('b', {}, inline(t.slice(2, -2))));
     else if (m[4]) out.push(el('i', {}, inline(t.slice(1, -1))));
     else {
       const [, label, url] = t.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
       const pic = /^https?:/i.test(url) ? null : images(url);
+      const note = notesName(url);
       if (pic && pic.length === 1) {
         const prev = out[out.length - 1];
         if (typeof prev === 'string' && prev.endsWith('!')) out[out.length - 1] = prev.slice(0, -1);   // ![alt](x.png)
         out.push(pic[0]);
-      } else if (/^https?:\/\//i.test(url)) out.push(el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label));
-      else if (/\.md(#.*)?$|\/$/.test(url) && notesName(url)) {
-        const name = notesName(url);
-        out.push(el('button', { class: 'link', type: 'button', onclick: () => goNotes(name) }, label));
-      } else out.push(...rich(label));
+      } else if (note) {
+        out.push(el('button', { class: 'link', type: 'button', onclick: () => goNotes(note) }, label));
+      } else if (/^https?:\/\//i.test(url)) {
+        out.push(el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, label));
+      } else {
+        out.push(...rich(label));
+      }
     }
     at = m.index + t.length;
   }
@@ -2747,6 +2834,14 @@ $('#v-requests').addEventListener('click', () => showView('requests'));
 $('#v-changelog').addEventListener('click', () => showView('changelog'));
 document.addEventListener('click', () => { if (CL.menu) { CL.menu = null; if (view === 'changelog') renderChangelog(); } });
 $('#refresh').addEventListener('click', rebuild);
+$('#track-rework').addEventListener('click', () => {
+  if (panel && panel.kind === 'notes' && panel.name === TRACK_REWORK_NOTE) {
+    openPanel(null);
+    return;
+  }
+  openPanel({ kind: 'notes', name: TRACK_REWORK_NOTE });
+  if (NOTES_CACHE[TRACK_REWORK_NOTE]) loadNotes(TRACK_REWORK_NOTE, true);
+});
 $('#msgs').addEventListener('click', () => openPanel(panel && panel.kind === 'messages' ? null : { kind: 'messages' }));
 $('#pad').addEventListener('click', () => openPanel(panel && panel.kind === 'pad' ? null : { kind: 'pad' }));
 $('#queued').addEventListener('click', () => openPanel({ kind: 'queue' }));

@@ -102,7 +102,7 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   align-items: center;
   gap: 6px;
 }
-#msgs[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#msgs[aria-pressed="true"], #track-rework[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 #msgs.has-unread { border-color: var(--accent); }
 #msgs.has-need {
   border-color: var(--s-you);
@@ -422,6 +422,7 @@ a.task:hover, button.link:hover { text-decoration: underline; }
   box-shadow: -2px 0 8px rgba(0, 0, 0, 0.08);
 }
 #panel .head { display: flex; align-items: flex-start; gap: 12px; }
+#panel .head-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 #panel h2 { font-size: 16px; font-weight: 700; flex: 1; }
 #panel .close {
   border: 1px solid var(--line);
@@ -557,6 +558,21 @@ select.small {
 .notes pre { background: var(--soft); padding: 6px 8px; border-radius: 4px; overflow-x: auto; }
 .notes pre code { background: none; padding: 0; white-space: pre; }
 .notes blockquote { border-left: 3px solid var(--line); padding-left: 8px; color: var(--muted); }
+.notes blockquote.md-callout {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  padding: 6px 10px;
+  border-radius: 0 4px 4px 0;
+  color: var(--text);
+}
+.notes .md-callout-tag {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-bottom: 3px;
+}
 .notes hr { border: none; border-top: 1px solid var(--line); margin: 10px 0; }
 .notes .md-table { overflow-x: auto; }
 .notes table { border-collapse: collapse; font-size: 12px; }
