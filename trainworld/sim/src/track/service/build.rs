@@ -568,9 +568,11 @@ impl Service {
         // the rebuilt lines that are `week`'s builds, ascending
         let mut taken: Vec<u32> = vec![];
         for &l in rebuilt {
-            let (old_ok, old_run) = (self.lines[l as usize].ok, self.lines[l as usize].running);
+            let (old_ok, old_run, old_kind, old_one_way) = (self.lines[l as usize].ok, self.lines[l as usize].running, self.lines[l as usize].kind, self.lines[l as usize].one_way);
+            let old_end_wait = self.lines[l as usize].end_wait;
             let old_stops = std::mem::take(&mut self.lines[l as usize].stops);
             let old_only = std::mem::take(&mut self.lines[l as usize].only);
+            let old_ends = (old_stops.first().copied(), old_stops.last().copied());
             if let Some(held) = &mut self.timing_held {
                 if !held.iter().any(|h| h.0 == l) {
                     held.extend(crate::track::timing::take(&mut self.lines[l as usize]).map(|h| (l, h)));
@@ -585,7 +587,14 @@ impl Service {
                 taken.push(l);
             }
             self.lines[l as usize] = built.unwrap_or_else(|| build_line(net, l));
-            let now = &self.lines[l as usize];
+            let now = &mut self.lines[l as usize];
+            // T-4442: keep a line's `own_ends` stand across a rebuild whose ends did not change
+            // (so edits along a running line do not reset it to 0 and re-settle every line);
+            // `svc_rest`'s `old_end_wait` is always zero, so `week`'s never leaks into weekends.
+            let same_ends = now.ok && old_ok && now.running && old_run
+                && now.kind == old_kind && now.one_way == old_one_way
+                && (now.stops.first().copied(), now.stops.last().copied()) == old_ends;
+            now.end_wait = if same_ends { old_end_wait } else { [[0.0; 2]; SLOTS] };
             if now.ok != old_ok || now.running != old_run || now.stops != old_stops || now.only != old_only {
                 demand.push(l);
             }

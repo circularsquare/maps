@@ -238,9 +238,19 @@ impl LineSvc {
     }
     /// `trip_len` for a trip with variant `var`: a train that ran its own timetable still takes
     /// its next departure as the slot's would, standing less at the end where it waited longer on
-    /// the way, down to `timing::TURN_MIN_S` (T-3346 stage 2); with the end's `end_wait` on.
+    /// the way, down to `timing::TURN_MIN_S` (T-3346 stage 2); with the end's `end_wait` on
+    /// (snapped to whole headways at the current rate so a stand kept slightly over by T-4442
+    /// never pushes a `var == 0` train past its next departure when `split == 0`).
     pub fn trip_len_var(&self, net: &Network, line: u32, run: usize, level: usize, var: u8) -> f64 {
-        let mean = self.trip_len(net, line, run, level) + self.end_wait[level][run];
+        let mut ew = self.end_wait[level][run];
+        if ew > 0.0 {
+            let tph = net.line_tph.get(line as usize).map_or(0.0, |t| t[level] as f64);
+            if tph > 0.0 {
+                let hw = 3600.0 / tph;
+                ew = ((ew / hw + 1e-6).floor() * hw).min(ew);
+            }
+        }
+        let mean = self.trip_len(net, line, run, level) + ew;
         if var == 0 {
             return mean;
         }

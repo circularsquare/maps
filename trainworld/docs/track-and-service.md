@@ -1384,7 +1384,9 @@ next is in another stretch of the day is left out, as the fleet changes there an
 moves no departure, so the waits stand; the round trip grows by it, and the settle buys the trains
 (at 10/30, 11 trains to 12; at an express phase where both directions miss, a headway at each end). Count
 lines keep their round trips: a longer one would lower their rate and move every departure. Derived after
-each retime (`TrackWorld::retime`, at most two rounds), never saved. **The floor**: on a line set by train
+each retime (`TrackWorld::retime`, at most two rounds), never saved; an existing stand that is already long enough,
+under a headway over what is wanted, and within 5% of it rests across edits (and survives a rebuild whose ends did not
+change, T-4442) so small headway drifts do not re-settle every line, while a real headway change still moves it. **The floor**: on a line set by train
 count, or a headway line with moved trains (T-4546's per-train floor), a run whose trains on their own versions would on average stand less than that at their last
 stop (the round trip is sized on the averages, and the trains run at another phase than the plan's
 best, as the two directions of a pair can) keeps the slot's timetable for that slot, as before; so

@@ -536,3 +536,53 @@ fn a_local_moved_later_keeps_its_runs_other_timetables() {
         assert!(now.next.is_some_and(|nx| now.end <= nx + 1e-3), "{hl}/{hx}: it makes its next departure ({:?} < {:?})", now.end, now.next);
     }
 }
+
+/// T-4442: `own_ends` rests when a headway line's stand is already long enough and only slightly
+/// over `want` (small headway drift within `AUTO_SLACK` or shared-track holds), moves on a real
+/// headway change or when `want` drops by a headway or to 0, and survives a rebuild whose ends
+/// did not change so edits along a running line do not re-settle every line.
+#[test]
+fn own_ends_rests_across_edits_and_small_headway_drift() {
+    // unit checks on `keep_end_wait`
+    assert!(keep_end_wait(0.0, 0.0, 1200.0));
+    assert!(!keep_end_wait(0.0, 1200.0, 1200.0));
+    assert!(!keep_end_wait(1200.0, 0.0, 1200.0));
+    // line 33 (0.02 s drift) and line 69 (2411.2 vs 2400.0 and 1205.6 vs 1200.0)
+    assert!(keep_end_wait(481.2247, 481.2023, 481.2023));
+    assert!(keep_end_wait(2411.2, 2400.0, 1200.0));
+    assert!(keep_end_wait(1205.6, 1200.0, 1200.0));
+    // too short must move up
+    assert!(!keep_end_wait(2400.0, 2411.2, 1205.6));
+    // real headway change (20 -> 15 min, 20 -> 19 min) or dropping a headway must move
+    assert!(!keep_end_wait(2400.0, 1800.0, 900.0));
+    assert!(!keep_end_wait(2400.0, 2280.0, 1140.0));
+    assert!(!keep_end_wait(2400.0, 1200.0, 1200.0));
+
+    // end-to-end on the 10/30 Shinkansen headway pair (where `end_wait > 0`)
+    let (mut w, n, local, express) = shinkansen();
+    for (id, h) in [(local, 600u32), (express, 1800u32)] {
+        let k = w.net.line_trains[id as usize].unwrap_or([6, 6, 0]);
+        w.apply(Op::AutoTrains { id, auto: Some([h, h, 0]), trains: Some(k) }).unwrap();
+    }
+    set_passing(&mut w, &n[1..6], true);
+    let ew0 = w.svc.lines[local as usize].end_wait[0];
+    assert!(ew0.iter().any(|&x| x > 0.0), "10/30 local needs extra stand: {ew0:?}");
+
+    // a small drift upward (like AUTO_SLACK) rests on `own_ends`, and even with split == 0 every
+    // local still takes its next departure without overshooting
+    let drifted = ew0.map(|x| if x > 0.0 { x * 1.005 } else { 0.0 });
+    w.svc.lines[local as usize].end_wait[0] = drifted;
+    assert!(own_ends(&w.net, &mut w.svc).is_empty(), "small drift rests instead of flipping");
+    assert_eq!(w.svc.lines[local as usize].end_wait[0], drifted);
+    w.net.line_split[local as usize][0] = 0.0;
+    let t0 = 86400.0 + 8.0 * 3600.0;
+    let trips = w.svc.line_trips(&w.net, local as usize, t0, t0 + 4.0 * 3600.0);
+    let lost = trips.iter().filter(|t| t.next.is_none() && t.dep < t0 + 3.0 * 3600.0).count();
+    assert_eq!(lost, 0, "every local still takes its next departure with split == 0");
+
+    // rebuilding the line with the same ends keeps `end_wait` so `own_ends` does not re-trigger
+    let d = w.net.line_data(local).unwrap();
+    w.apply(Op::Line { id: local, data: Some(d) }).unwrap();
+    assert_eq!(w.svc.lines[local as usize].end_wait[0], drifted, "rebuild with same ends keeps end_wait");
+    assert!(own_ends(&w.net, &mut w.svc).is_empty(), "own_ends rests after same-ends rebuild");
+}

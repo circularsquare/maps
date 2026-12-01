@@ -44,6 +44,10 @@ const LEAD_IN_CLEAR_S: f64 = 10.0;
 /// T-3931: how late at an end a train may be before its line stands a headway more there (s): under
 /// the 1 s a train ready after a departure still takes it (`service::HANDOVER_TOL_S`).
 const END_TOL_S: f64 = 0.5;
+/// T-4442: how much over `want` (as a share of `want`, also capped under one headway) `own_ends`
+/// keeps a line's current `end_wait` so headway drift within `AUTO_SLACK` or shared-track holds
+/// rests instead of flipping round after round, while a real headway change still moves it.
+const OWN_END_KEEP: f64 = 0.05;
 /// Waits and losses are rounded up to whole steps of this (s) before variants are told apart.
 const STEP_S: f64 = 2.0;
 const DAY: f64 = 86400.0;
@@ -372,18 +376,38 @@ fn own_end_slot(net: &Network, svc: &Service, l: usize, lev: usize) -> bool {
     ls.running && !ls.is_loop() && !ls.one_way && l < net.line_count() && net.auto_at(l, lev).is_some_and(|a| a > 0) && svc.moves.get(l).map_or(true, |m| m.is_empty())
 }
 
+/// T-4442: whether a line's current `end_wait` (`cur`) rests when `own_ends` wants `want` at
+/// headway `hw`: already long enough (`cur >= want`), short of a whole headway too long
+/// (`cur < want + hw`), and close enough to `want` that a real headway change still moves it.
+fn keep_end_wait(cur: f64, want: f64, hw: f64) -> bool {
+    cur == want || (want > 0.0 && hw > 0.0 && cur >= want && cur < want + hw && cur <= want * (1.0 + OWN_END_KEEP))
+}
+
 /// T-3931: each headway line's `end_wait` from the variants `retime` left: at each end, the whole
 /// headways more its trains stand there so the train whose own timetable runs longest still makes
 /// its next departure (Anita 2026-11-21: "each trains round trip can be budgeted on own weight").
 /// A whole headway moves no departure, so the waits that sized it stand. Count lines keep theirs
-/// (a longer round trip would lower their rate and move every departure). The round trips are
-/// worked out again with it; returns the lines whose `end_wait` moved.
+/// (a longer round trip would lower their rate and move every departure). An existing stand that
+/// satisfies `keep_end_wait` rests across edits (T-4442) so small headway drifts do not flip
+/// every round. The round trips are worked out again with it; returns the lines whose `end_wait` moved.
 pub fn own_ends(net: &Network, svc: &mut Service) -> Vec<u32> {
     let mut moved = vec![];
     for l in 0..svc.lines.len() {
-        let want = end_waits(net, svc, l);
+        let mut want = end_waits(net, svc, l);
         let ls = &mut svc.lines[l];
-        if want == ls.end_wait {
+        let mut changed = false;
+        for lev in 0..SLOTS {
+            let tph = net.line_tph.get(l).map_or(0.0, |t| t[lev] as f64);
+            let hw = if tph > 0.0 { 3600.0 / tph } else { 0.0 };
+            for r in 0..2 {
+                if keep_end_wait(ls.end_wait[lev][r], want[lev][r], hw) {
+                    want[lev][r] = ls.end_wait[lev][r];
+                } else {
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
             continue;
         }
         ls.end_wait = want;
