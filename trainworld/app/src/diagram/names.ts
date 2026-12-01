@@ -121,7 +121,7 @@ export function guessWidth(name: string, fontPx: number): number {
  * placed `dir` of its anchor, east, west, north and south of it slid along by `slide` (-1 flush with
  * the anchor's left or bottom, 1 its right or top, 0 centred); and the box tested, which runs back to
  * the anchor lifted */
-export function nameBox(ax: number, ay: number, dir: number, slide: number, lift: number, w: number, h: number, s: number, tested?: number[]): number[] {
+export function nameBox(ax: number, ay: number, dir: number, slide: number, lift: number, w: number, h: number, s: number, tested?: number[], out?: number[]): number[] {
   const [cx, cy] = DIR8[dir];
   const o = lift + GAP_PX / s, rx = ax + cx * o, ry = ay + cy * o, W = w / s, H = h / s;
   const x0 = cx > 0.3 ? rx : cx < -0.3 ? rx - W : rx - W / 2 + (slide * W) / 2;
@@ -129,6 +129,10 @@ export function nameBox(ax: number, ay: number, dir: number, slide: number, lift
   if (tested) {
     const lx = ax + cx * lift, ly = ay + cy * lift;
     tested[0] = Math.min(x0, lx), tested[1] = Math.min(y0, ly), tested[2] = Math.max(x0 + W, lx), tested[3] = Math.max(y0 + H, ly);
+  }
+  if (out) {
+    out[0] = x0, out[1] = y0, out[2] = x0 + W, out[3] = y0 + H;
+    return out;
   }
   return [x0, y0, x0 + W, y0 + H];
 }
@@ -140,16 +144,48 @@ function segHits(x0: number, y0: number, x1: number, y1: number, b: ArrayLike<nu
   const s1 = nx * b[0] + ny * b[1] - c, s2 = nx * b[2] + ny * b[1] - c, s3 = nx * b[0] + ny * b[3] - c, s4 = nx * b[2] + ny * b[3] - c;
   return !((s1 > 0 && s2 > 0 && s3 > 0 && s4 > 0) || (s1 < 0 && s2 < 0 && s3 < 0 && s4 < 0));
 }
-const ptSeg = (px: number, py: number, x0: number, y0: number, x1: number, y1: number) => {
+const ptSegSq = (px: number, py: number, x0: number, y0: number, x1: number, y1: number) => {
   const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
-  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)) : 0;
-  return hyp(x0 + dx * t - px, y0 + dy * t - py);
+  let t = l2 > 0 ? ((px - x0) * dx + (py - y0) * dy) / l2 : 0;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  const ex = x0 + dx * t - px, ey = y0 + dy * t - py;
+  return ex * ex + ey * ey;
 };
-const ptBox = (px: number, py: number, b: ArrayLike<number>) => hyp(Math.max(b[0] - px, 0, px - b[2]), Math.max(b[1] - py, 0, py - b[3]));
+const ptBoxSq = (px: number, py: number, b: ArrayLike<number>) => {
+  const dx = px < b[0] ? b[0] - px : px > b[2] ? px - b[2] : 0;
+  const dy = py < b[1] ? b[1] - py : py > b[3] ? py - b[3] : 0;
+  return dx * dx + dy * dy;
+};
+const ptSeg = (px: number, py: number, x0: number, y0: number, x1: number, y1: number) => Math.sqrt(ptSegSq(px, py, x0, y0, x1, y1));
+const ptBox = (px: number, py: number, b: ArrayLike<number>) => Math.sqrt(ptBoxSq(px, py, b));
 /** the distance from a segment to box b */
 export function segBoxDist(x0: number, y0: number, x1: number, y1: number, b: ArrayLike<number>): number {
   if (segHits(x0, y0, x1, y1, b)) return 0;
   return Math.min(ptBox(x0, y0, b), ptBox(x1, y1, b), ptSeg(b[0], b[1], x0, y0, x1, y1), ptSeg(b[2], b[1], x0, y0, x1, y1), ptSeg(b[0], b[3], x0, y0, x1, y1), ptSeg(b[2], b[3], x0, y0, x1, y1));
+}
+/** whether a segment lies within `d` of box b (AABB reject + squared distances, no sqrt) */
+function segBoxWithin(x0: number, y0: number, x1: number, y1: number, b: ArrayLike<number>, d: number, inclusive: boolean): boolean {
+  if (d < 0 || (d === 0 && !inclusive)) return false;
+  const minX = x0 < x1 ? x0 : x1, maxX = x0 < x1 ? x1 : x0;
+  if (maxX < b[0] - d || minX > b[2] + d) return false;
+  const minY = y0 < y1 ? y0 : y1, maxY = y0 < y1 ? y1 : y0;
+  if (maxY < b[1] - d || minY > b[3] + d) return false;
+  if (segHits(x0, y0, x1, y1, b)) return true;
+  const d2 = d * d;
+  if (inclusive ? ptBoxSq(x0, y0, b) <= d2 || ptBoxSq(x1, y1, b) <= d2 : ptBoxSq(x0, y0, b) < d2 || ptBoxSq(x1, y1, b) < d2) return true;
+  const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+  const inv = l2 > 0 ? 1 / l2 : 0;
+  for (let c = 0; c < 4; c++) {
+    const px = c & 1 ? b[2] : b[0], py = c & 2 ? b[3] : b[1];
+    let t = inv ? ((px - x0) * dx + (py - y0) * dy) * inv : 0;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    const ex = x0 + dx * t - px, ey = y0 + dy * t - py;
+    const sq = ex * ex + ey * ey;
+    if (inclusive ? sq <= d2 : sq < d2) return true;
+  }
+  return false;
 }
 
 /** segments filed by grid cell: the lines' ribbons (kind 0), pills (1) and passages (2), each with a
@@ -198,19 +234,31 @@ class SegGrid {
 export function placeNames(g: DiagramGraph, lay: DiagramLayout, d: Drawing, text: string[], width: ArrayLike<number>, width2: ArrayLike<number>, fontPx: number, why?: (level: number, k: number, dir: number, lifted: number, what: string) => void, tick?: (done: number) => void): NamePlan {
   const t0 = performance.now();
   const n = g.key.length, pitch = d.pitch, h = fontPx * NAME_LINE, h2 = fontPx * (NAME_LINE + NAME_LINE2);
-  // a pill's half width with its outline: R a full pill's, the names' distance; Rof(k) a station's own, as drawn
-  const R = (PILL_R + PILL_OUTLINE) * d.stroke, Rof = (k: number) => pillSize(d, k)[0] + pillSize(d, k)[1];
-  const grid = new SegGrid(4 * pitch);
-  for (const p of d.ribbons) for (let j = 0; j + 3 < p.length; j += 2) grid.add(p[j], p[j + 1], p[j + 2], p[j + 3], 0, 0, -1);
+  // a pill's half width with its outline: R a full pill's, the names' distance; rOf[k] a station's own, as drawn
+  const R = (PILL_R + PILL_OUTLINE) * d.stroke;
+  const rOf = new Float64Array(n), passR = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    const [r, o] = pillSize(d, k);
+    rOf[k] = r + o;
+    passR[k] = r * 0.45 + o;
+  }
+  // lines and stops in separate grids: a lifted name's pill query reaches out by `own` while lines only ever matter within `clear`
+  const lineGrid = new SegGrid(2 * pitch), stopGrid = new SegGrid(4 * pitch);
+  for (const p of d.ribbons) for (let j = 0; j + 3 < p.length; j += 2) lineGrid.add(p[j], p[j + 1], p[j + 2], p[j + 3], 0, 0, -1);
   const pillsOf: number[][] = Array.from({ length: n }, () => []);
+  const passagesOf: number[][] = Array.from({ length: n }, () => []);
   d.pills.forEach((p, i) => {
-    grid.add(p[0], p[1], p[2], p[3], Rof(d.pillOf[i]) + p[4], 1, d.pillOf[i]);
-    pillsOf[d.pillOf[i]].push(i);
+    const k = d.pillOf[i];
+    stopGrid.add(p[0], p[1], p[2], p[3], rOf[k] + p[4], 1, k);
+    pillsOf[k].push(i);
   });
   d.passages.forEach((q, i) => {
-    const k = d.passageOf[i], [r, o] = pillSize(d, k);
-    grid.add(q[0], q[1], q[2], q[3], r * 0.45 + o, 2, k);
+    const k = d.passageOf[i];
+    stopGrid.add(q[0], q[1], q[2], q[3], passR[k], 2, k);
+    passagesOf[k].push(i);
   });
+  const multiOwn = new Uint8Array(n);
+  for (let k = 0; k < n; k++) if (pillsOf[k].length > 1 || passagesOf[k].length > 0) multiOwn[k] = 1;
 
   // the order: interchanges (two colours or more stopping) by lines stopping, then line ends, then the rest
   const lines = new Uint16Array(n), ends = new Uint8Array(n), colours: Set<string>[] = Array.from({ length: n }, () => new Set());
@@ -256,9 +304,9 @@ export function placeNames(g: DiagramGraph, lay: DiagramLayout, d: Drawing, text
       let left = 0, right = 0;
       const ox = v[a * 2], oy = v[a * 2 + 1], reach = SIDE_REACH * pitch, hw = Math.max(...inner.map((k) => lay.hw[k]));
       const box = [Math.min(v[a * 2], v[b * 2]) - reach, Math.min(v[a * 2 + 1], v[b * 2 + 1]) - reach, Math.max(v[a * 2], v[b * 2]) + reach, Math.max(v[a * 2 + 1], v[b * 2 + 1]) + reach];
-      grid.some(box, 0, (i) => {
-        if (grid.kind[i] !== 1 || mine.has(grid.owner[i])) return false;
-        const px = (grid.seg[i * 4] + grid.seg[i * 4 + 2]) / 2 - ox, py = (grid.seg[i * 4 + 1] + grid.seg[i * 4 + 3]) / 2 - oy;
+      stopGrid.some(box, 0, (i) => {
+        if (stopGrid.kind[i] !== 1 || mine.has(stopGrid.owner[i])) return false;
+        const px = (stopGrid.seg[i * 4] + stopGrid.seg[i * 4 + 2]) / 2 - ox, py = (stopGrid.seg[i * 4 + 1] + stopGrid.seg[i * 4 + 3]) / 2 - oy;
         const t = px * dx + py * dy, u = px * nx + py * ny;
         if (t < -reach / 2 || t > l + reach / 2 || Math.abs(u) <= hw + 0.5 * pitch || Math.abs(u) > reach) return false;
         if (u > 0) left++;
@@ -272,9 +320,12 @@ export function placeNames(g: DiagramGraph, lay: DiagramLayout, d: Drawing, text
   });
 
   // per station its candidates, cheapest first apart from the last level's choice: [pill, dir, lifted, cost]
-  type Cand = { pill: number; dir: number; slide: number; lifted: number; wrap: 0 | 1; cost: number; ax: number; ay: number };
+  // `dead`: the lifted anchor itself lies within CLEAR * pitch of a line, so every proper level's tested box hits it
+  type Cand = { pill: number; dir: number; slide: number; lifted: number; wrap: 0 | 1; cost: number; ax: number; ay: number; dead: boolean };
+  const minClear = CLEAR * pitch, minClear2 = minClear * minClear, ptBoxBuf = [0, 0, 0, 0];
   const cands: Cand[][] = Array.from({ length: n }, () => []);
   for (const k of order) {
+    const maxLift = tier(k) ? 1 : LIFT_HUB;
     for (const pi of pillsOf[k]) {
       // a name sits where it would round a full pill: nearer a local stop's, its own line is within the clearance
       const p = d.pills[pi], r = R + p[4], ex = p[2] - p[0], ey = p[3] - p[1], el = hyp(ex, ey);
@@ -294,10 +345,18 @@ export function placeNames(g: DiagramGraph, lay: DiagramLayout, d: Drawing, text
         }
         cost += dir === 0 ? 0 : dir === 4 ? 0.05 : 0.1 + dir * 0.001;
         cost += pi === pillsOf[k][0] ? 0 : 0.2;
-        for (const wrap of width2[k] > 0 ? ([0, 1] as const) : ([0] as const))
-          for (let lifted = 0; lifted <= (tier(k) ? 1 : LIFT_HUB); lifted++)
+        for (let lifted = 0; lifted <= maxLift; lifted++) {
+          const lift = lifted * LIFT * pitch, lx = ax + cx * lift, ly = ay + cy * lift;
+          ptBoxBuf[0] = ptBoxBuf[2] = lx;
+          ptBoxBuf[1] = ptBoxBuf[3] = ly;
+          const dead = lineGrid.some(ptBoxBuf, minClear, (i) => {
+            const s4 = i * 4;
+            return ptSegSq(lx, ly, lineGrid.seg[s4], lineGrid.seg[s4 + 1], lineGrid.seg[s4 + 2], lineGrid.seg[s4 + 3]) <= minClear2;
+          });
+          for (const wrap of width2[k] > 0 ? ([0, 1] as const) : ([0] as const))
             for (const slide of dir % 2 ? [0] : [0, -1, 1])
-              cands[k].push({ pill: pi, dir, slide, lifted, wrap, cost: cost + lifted * LIFT_COST + wrap * WRAP_COST + (slide ? SLIDE_COST : 0), ax, ay });
+              cands[k].push({ pill: pi, dir, slide, lifted, wrap, cost: cost + lifted * LIFT_COST + wrap * WRAP_COST + (slide ? SLIDE_COST : 0), ax, ay, dead });
+        }
       }
     }
     cands[k].sort((a, b) => a.cost - b.cost);
@@ -305,7 +364,7 @@ export function placeNames(g: DiagramGraph, lay: DiagramLayout, d: Drawing, text
 
   const levels: number[] = [], out: LevelNames[] = [];
   let prev = new Map<number, Cand>();
-  const T = [0, 0, 0, 0];
+  const B = [0, 0, 0, 0], T = [0, 0, 0, 0], TnBuf = [0, 0, 0, 0], px = [0, 0, 0, 0];
   const big = order.filter((k) => lines[k] >= FAINT_LINES).sort((a, b) => lines[b] - lines[a] || g.key[a] - g.key[b]);
   for (let lv = FAINT_LO; lv < LEVEL_LO; lv++) {
     const P = LEVEL_BASE * pow(LEVEL_STEP, lv), s = P / pitch, reach = FAINT_REACH_PX / s, boxes = new BoxGrid();
@@ -325,15 +384,23 @@ export function placeNames(g: DiagramGraph, lay: DiagramLayout, d: Drawing, text
     const now = new Map<number, Cand>();
     const node: number[] = [], xs: number[] = [], ys: number[] = [], dirs: number[] = [], slides: number[] = [], lifts: number[] = [], wraps: number[] = [];
     for (const k of kept) {
-      const was = prev.get(k);
-      const list = was ? [...cands[k]].sort((a, b) => a.cost - (a === was ? STAY : 0) - (b.cost - (b === was ? STAY : 0))) : cands[k];
-      for (const c of list) {
+      const cs = cands[k], was = prev.get(k), wasEff = was ? was.cost - STAY : -Infinity;
+      let triedWas = !was;
+      for (let ci = 0; ci < cs.length; ) {
+        let c: Cand;
+        if (!triedWas && cs[ci].cost > wasEff) {
+          c = was!;
+          triedWas = true;
+        } else {
+          c = cs[ci++];
+          if (c === was) continue;
+        }
         const lift = c.lifted * LIFT * pitch;
         if (c.lifted > 1 && lift * s > LIFT_MAX_PX) continue;
-        nameBox(c.ax, c.ay, c.dir, c.slide, lift, c.wrap ? width2[k] : width[k], c.wrap ? h2 : h, s, T);
-        const px = [Math.min(T[0], c.ax) * s, Math.min(T[1], c.ay) * s, Math.max(T[2], c.ax) * s, Math.max(T[3], c.ay) * s];
+        nameBox(c.ax, c.ay, c.dir, c.slide, lift, c.wrap ? width2[k] : width[k], c.wrap ? h2 : h, s, T, B);
+        px[0] = Math.min(T[0], c.ax) * s, px[1] = Math.min(T[1], c.ay) * s, px[2] = Math.max(T[2], c.ax) * s, px[3] = Math.max(T[3], c.ay) * s;
         if (boxes.hits(px)) continue;
-        boxes.add(px);
+        boxes.add([px[0], px[1], px[2], px[3]]);
         now.set(k, c);
         node.push(k), xs.push(c.ax), ys.push(c.ay), dirs.push(c.dir), slides.push(c.slide), lifts.push(lift), wraps.push(c.wrap);
         break;
@@ -346,59 +413,107 @@ export function placeNames(g: DiagramGraph, lay: DiagramLayout, d: Drawing, text
   // the levels proper start afresh, as if there were no faint ones
   const faint = levels.length;
   prev = new Map();
+  const prevOwn = new Float64Array(n);
   for (let lv = LEVEL_LO; lv <= LEVEL_HI; lv++) {
     tick?.((lv - LEVEL_LO) / (LEVEL_HI - LEVEL_LO + 1));
     const P = LEVEL_BASE * pow(LEVEL_STEP, lv), s = P / pitch, boxes = new BoxGrid();
     const clear = CLEAR * pitch + 1 / s;
     const now = new Map<number, Cand>();
     const node: number[] = [], xs: number[] = [], ys: number[] = [], dirs: number[] = [], slides: number[] = [], lifts: number[] = [], wraps: number[] = [];
+    let same = lv > LEVEL_LO;
     for (const k of order) {
-      const was = prev.get(k);
-      // the last level's place is favoured, so names move little as the zoom changes
-      const eff = (c: Cand) => c.cost - (c === was ? STAY : 0);
-      const list = was ? [...cands[k]].sort((a, b) => eff(a) - eff(b)) : cands[k];
-      for (const c of list) {
+      const cs = cands[k], was = prev.get(k), wasEff = was ? was.cost - STAY : -Infinity;
+      let triedWas = !was, placed = false;
+      // the last level's place is favoured by STAY, walked in effective-cost order without copying or sorting `cs`
+      for (let ci = 0; ci < cs.length; ) {
+        let c: Cand;
+        if (!triedWas && cs[ci].cost > wasEff) {
+          c = was!;
+          triedWas = true;
+        } else {
+          c = cs[ci++];
+          if (c === was) continue;
+        }
+        if (c.dead) {
+          why?.(P, k, c.dir, c.lifted, "line");
+          continue;
+        }
         const lift = c.lifted * LIFT * pitch;
         // zoomed in, a hub's lift is many px: a name that far off reads as no station's
         if (c.lifted > 1 && lift * s > LIFT_MAX_PX) continue;
-        const B = nameBox(c.ax, c.ay, c.dir, c.slide, lift, c.wrap ? width2[k] : width[k], c.wrap ? h2 : h, s, T);
+        nameBox(c.ax, c.ay, c.dir, c.slide, lift, c.wrap ? width2[k] : width[k], c.wrap ? h2 : h, s, T, B);
         // a lifted name's box runs back to its pill for the names and other pills, not for lines
-        const Tn = lift ? [Math.min(T[0], c.ax), Math.min(T[1], c.ay), Math.max(T[2], c.ax), Math.max(T[3], c.ay)] : T;
-        const px = [Tn[0] * s, Tn[1] * s, Tn[2] * s, Tn[3] * s];
+        let Tn: number[];
+        if (lift) {
+          TnBuf[0] = Math.min(T[0], c.ax), TnBuf[1] = Math.min(T[1], c.ay), TnBuf[2] = Math.max(T[2], c.ax), TnBuf[3] = Math.max(T[3], c.ay);
+          Tn = TnBuf;
+        } else Tn = T;
+        px[0] = Tn[0] * s, px[1] = Tn[1] * s, px[2] = Tn[2] * s, px[3] = Tn[3] * s;
         if (boxes.hits(px)) {
           why?.(P, k, c.dir, c.lifted, "name");
           continue;
+        }
+        const sameCand = c === was;
+        // as zoom rises, T and Tn shrink inside the last level's boxes and `clear` shrinks, so a carried-over
+        // place stays clear of every line and every other station's passage, and of other pills while `own` does not grow
+        if (!sameCand) {
+          const hitLine = lineGrid.some(T, clear, (i) => {
+            const s4 = i * 4;
+            return segBoxWithin(lineGrid.seg[s4], lineGrid.seg[s4 + 1], lineGrid.seg[s4 + 2], lineGrid.seg[s4 + 3], T, clear, false);
+          });
+          if (hitLine) {
+            why?.(P, k, c.dir, c.lifted, "line");
+            continue;
+          }
         }
         // how far its own pills are from the name
         let own = Infinity;
         for (const pi of pillsOf[k]) {
           const p = d.pills[pi];
-          own = Math.min(own, segBoxDist(p[0], p[1], p[2], p[3], B) - Rof(k) - p[4]);
+          own = Math.min(own, segBoxDist(p[0], p[1], p[2], p[3], B) - rOf[k] - p[4]);
         }
-        const blocked = grid.some(Tn, Math.max(clear, R + own + pitch), (i) => {
-          const x0 = grid.seg[i * 4], y0 = grid.seg[i * 4 + 1], x1 = grid.seg[i * 4 + 2], y1 = grid.seg[i * 4 + 3];
-          const kind = grid.kind[i];
-          let hit: boolean;
-          if (kind === 0) hit = segBoxDist(x0, y0, x1, y1, T) < clear;
-          // its own pills and passages keep off the name itself; another station's off what was tested,
-          // and its pills farther than its own
-          else if (grid.owner[i] === k) hit = segBoxDist(x0, y0, x1, y1, B) < grid.r[i] - 1e-9;
-          else {
-            const dist = segBoxDist(x0, y0, x1, y1, Tn) - grid.r[i];
-            hit = kind === 1 ? dist <= own : dist < 0;
+        let blocked = false;
+        if (sameCand && own <= prevOwn[k]) {
+          if (multiOwn[k]) {
+            for (const pi of pillsOf[k]) {
+              if (pi === c.pill) continue;
+              const p = d.pills[pi];
+              if (segBoxWithin(p[0], p[1], p[2], p[3], B, rOf[k] + p[4] - 1e-9, false)) { blocked = true; break; }
+            }
+            if (!blocked) for (const qi of passagesOf[k]) {
+              const q = d.passages[qi];
+              if (segBoxWithin(q[0], q[1], q[2], q[3], B, passR[k] - 1e-9, false)) { blocked = true; break; }
+            }
+            if (blocked) why?.(P, k, c.dir, c.lifted, "own");
           }
-          if (hit) why?.(P, k, c.dir, c.lifted, kind === 0 ? "line" : grid.owner[i] === k ? "own" : `${kind === 1 ? "pill" : "passage"} of ${grid.owner[i]}`); // i18n-ignore: debug reason
-          return hit;
-        });
+        } else {
+          // stopGrid already expands each pill and passage by its radius `r`, so `pad = max(0, own)` reaches every hit
+          blocked = stopGrid.some(Tn, Math.max(0, own) + 1e-6, (i) => {
+            const s4 = i * 4, x0 = stopGrid.seg[s4], y0 = stopGrid.seg[s4 + 1], x1 = stopGrid.seg[s4 + 2], y1 = stopGrid.seg[s4 + 3];
+            const kind = stopGrid.kind[i], owner = stopGrid.owner[i];
+            let hit: boolean;
+            // its own pills and passages keep off the name itself; another station's off what was tested,
+            // and its pills farther than its own
+            if (owner === k) hit = segBoxWithin(x0, y0, x1, y1, B, stopGrid.r[i] - 1e-9, false);
+            else if (kind === 1) hit = segBoxWithin(x0, y0, x1, y1, Tn, stopGrid.r[i] + own, true);
+            else hit = segBoxWithin(x0, y0, x1, y1, Tn, stopGrid.r[i], false);
+            if (hit) why?.(P, k, c.dir, c.lifted, owner === k ? "own" : `${kind === 1 ? "pill" : "passage"} of ${owner}`); // i18n-ignore: debug reason
+            return hit;
+          });
+        }
         if (blocked) continue;
-        boxes.add(px);
+        boxes.add([px[0], px[1], px[2], px[3]]);
         now.set(k, c);
+        prevOwn[k] = own;
+        if (!sameCand) same = false;
+        placed = true;
         node.push(k), xs.push(c.ax), ys.push(c.ay), dirs.push(c.dir), slides.push(c.slide), lifts.push(lift), wraps.push(c.wrap);
         break;
       }
+      if (!placed && was) same = false;
     }
     levels.push(P);
-    out.push({ node: Int32Array.from(node), x: Float64Array.from(xs), y: Float64Array.from(ys), dir: Uint8Array.from(dirs), slide: Int8Array.from(slides), lift: Float64Array.from(lifts), wrap: Uint8Array.from(wraps) });
+    out.push(same ? out[out.length - 1] : { node: Int32Array.from(node), x: Float64Array.from(xs), y: Float64Array.from(ys), dir: Uint8Array.from(dirs), slide: Int8Array.from(slides), lift: Float64Array.from(lifts), wrap: Uint8Array.from(wraps) });
     prev = now;
   }
   return { levels, at: out, faint, text, width: Float32Array.from(width), width2: Float32Array.from(width2), fontPx, ms: performance.now() - t0 };
