@@ -1296,9 +1296,8 @@ title is "Trip" with no line under it naming the ends: the map marks them [T-125
   walk row shows when walking the whole way takes under 30 minutes [T-628], or whatever it takes
   when walking has a share [T-992]. When the view counts no trips between them, the headline is the representative
   trip's chances in the period shown.
-- **Between two land parts** [T-2215; T-2214's `apart`, slot 47 of `DemandApi.trip`]: when the two cells are on
-  land parts no road joins, the headline's Walk and Drive rows go (their counted trips are No route: the far end's
-  cells still split them as walking and driving, T-2256) and a **No route** row and bar part follow Train, in the No
+- **Between two land parts** [T-2215, T-2256; T-2214's `apart`, slot 47 of `DemandApi.trip`]: when the two cells are on
+  land parts no road joins, the headline's Walk and Drive rows go (the far end's cells count them as No route) and a **No route** row and bar part follow Train, in the No
   route grey, hover "No route: 38% of the 120 trips per weekday between the two places" and "No road joins these
   two places". By car and By walking each read "No road between these two places" in place of their rows; Train by
   period's hovers give "no route" in place of drive and walk. A sampled rider's By car (the train inspector's

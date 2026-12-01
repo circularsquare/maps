@@ -582,17 +582,20 @@ export interface Flows {
   rail: number;
   walk: number;
   drive: number;
+  none: number;
   /** cells at the other end with commuters from (or to) the selection, pack order */
   cells: Uint32Array;
   /** per far-end cell, commuters a day */
   farRail: Float32Array;
   farWalk: Float32Array;
   farDrive: Float32Array;
+  farNone: Float32Array;
   /** commuters in the far cells left out (the smallest, together 1% of the selection), by mode:
-   * the far cells plus these add up to rail, walk, drive */
+   * the far cells plus these add up to rail, walk, drive, none */
   cutRail: number;
   cutWalk: number;
   cutDrive: number;
+  cutNone: number;
   /** Same local trip legs as the bubbles, separated by activity and departure direction. */
   purposes: PurposeTrips[];
   /** The far end and totals of each local purpose on its own, for the map's purpose filter
@@ -600,7 +603,7 @@ export interface Flows {
   byPurpose?: Map<PurposeKey, FarEnd>;
 }
 
-export type FarEnd = Pick<Flows, "rail" | "walk" | "drive" | "cells" | "farRail" | "farWalk" | "farDrive" | "cutRail" | "cutWalk" | "cutDrive">;
+export type FarEnd = Pick<Flows, "rail" | "walk" | "drive" | "none" | "cells" | "farRail" | "farWalk" | "farDrive" | "farNone" | "cutRail" | "cutWalk" | "cutDrive" | "cutNone">;
 
 export interface PurposeTrips {
   name: string;

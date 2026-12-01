@@ -2872,14 +2872,14 @@ impl EverydayApi {
     /// `selection` on a kind of day (T-260): that day's trips and period shares.
     pub fn selection_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
         let n = self.engine.city.len();
-        let stride = 30 + 3 * n;
+        let stride = 30 + 4 * n;
         let mut out = vec![0.0; self.totals.len() * stride];
         for (kind, (timing, far, legs)) in self.selection_parts(end, cells, day, u32::MAX).into_iter().enumerate() {
             let base = kind * stride;
             out[base..base + 30].copy_from_slice(&timing);
             for (i, &c) in far.iter().enumerate() {
-                for m in 0..3 {
-                    out[base + 30 + m * n + c as usize] = legs[3 * i + m];
+                for m in 0..4 {
+                    out[base + 30 + m * n + c as usize] = legs[4 * i + m];
                 }
             }
         }
@@ -2992,13 +2992,13 @@ impl EverydayApi {
 
 #[wasm_bindgen]
 impl EverydayApi {
-    /// Each enabled purpose: 30 timing values + 3 far-cell mode blocks. All legs; no cut.
+    /// Each enabled purpose: 30 timing values + 4 far-cell mode blocks (rail, walk, drive, no way). All legs; no cut.
     pub fn selection(&self, end: u32, cells: &[u32]) -> Vec<f32> {
         self.selection_day(end, cells, WEEKDAY as u32)
     }
-    /// `selection_day` packed for the demand worker (T-285): only the far cells some sample of
+    /// `selection_day` packed for the demand worker (T-285, T-2256): only the far cells some sample of
     /// the selection reaches, the same numbers. Per purpose kind: 30 timing values, `m`, then `m`
-    /// far cells (ascending), their rail, their walking and their driving legs.
+    /// far cells (ascending), their rail, walking, driving and no-way legs.
     pub fn selection_sparse_day(&self, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
         self.selection_sparse_mask_day(end, cells, u32::MAX, day)
     }
@@ -3011,8 +3011,8 @@ impl EverydayApi {
             out.extend_from_slice(&timing);
             out.push(far.len() as f32);
             out.extend(far.iter().map(|&c| c as f32));
-            for m in 0..3 {
-                out.extend((0..far.len()).map(|i| legs[3 * i + m]));
+            for m in 0..4 {
+                out.extend((0..far.len()).map(|i| legs[4 * i + m]));
             }
         }
         out
@@ -3021,7 +3021,7 @@ impl EverydayApi {
 
 impl EverydayApi {
     /// Per purpose kind: the selection's 30 timing values, the far cells its samples reach
-    /// (ascending) and their rail, walking and driving legs (3 per cell). T-285: only the
+    /// (ascending) and their rail, walking, driving and no-way legs (4 per cell; T-2256). T-285: only the
     /// selection's samples are visited and weighed. A purpose whose samples are laid out by the
     /// selected end (homes for outings, sites for schools) reads their ranges directly; at the
     /// other end the sample list is scanned for selected cells, and only those are weighed. The
@@ -3057,12 +3057,13 @@ impl EverydayApi {
                 let s = if slot[far] == NONE {
                     slot[far] = far_cells.len() as u32;
                     far_cells.push(far as u32);
-                    legs.extend([0.0; 3]);
+                    legs.extend([0.0; 4]);
                     far_cells.len() - 1
                 } else {
                     slot[far] as usize
                 };
                 let pi = self.edge_pair.get(k).copied().unwrap_or(NONE);
+                let apart = self.apart(c, d);
                 for q in 0..5 {
                     if mask >> q & 1 == 0 {
                         continue;
@@ -3073,10 +3074,13 @@ impl EverydayApi {
                             let pr = if pi == NONE { 0.0 } else { st.probability[pi as usize][direction] };
                             let rail = w * share * pr;
                             let walk = (w * share - rail) * pw;
-                            let drive = (w * share - walk - rail).max(0.0);
-                            for (m, v) in [rail, walk, drive].into_iter().enumerate() {
+                            let rest = (w * share - walk - rail).max(0.0);
+                            let (drive, none) = if apart { (0.0, rest) } else { (rest, 0.0) };
+                            for (m, v) in [rail, walk, rest].into_iter().enumerate() {
                                 timing[direction * 15 + m * 5 + q] += v;
-                                legs[3 * s + m] += v;
+                            }
+                            for (m, v) in [rail, walk, drive, none].into_iter().enumerate() {
+                                legs[4 * s + m] += v;
                             }
                         }
                     }
@@ -3112,7 +3116,7 @@ impl EverydayApi {
             let mut order: Vec<usize> = (0..far_cells.len()).collect();
             order.sort_unstable_by_key(|&i| far_cells[i]);
             let cells_out: Vec<u32> = order.iter().map(|&i| far_cells[i]).collect();
-            let legs_out: Vec<f32> = order.iter().flat_map(|&i| [legs[3 * i], legs[3 * i + 1], legs[3 * i + 2]]).collect();
+            let legs_out: Vec<f32> = order.iter().flat_map(|&i| [legs[4 * i], legs[4 * i + 1], legs[4 * i + 2], legs[4 * i + 3]]).collect();
             for &c in &far_cells {
                 slot[c as usize] = NONE;
             }

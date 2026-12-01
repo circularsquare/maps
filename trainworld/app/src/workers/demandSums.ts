@@ -229,27 +229,31 @@ export function flowsBody(p: Float32Array, purposeParts: PurposePart[]): Omit<Fl
   purposeParts.sort((a, b) => a.mask - b.mask);
   const n = p[6];
   const at = (k: number) => p.subarray(7 + k * n, 7 + (k + 1) * n);
+  const hasFarNone = p.length >= 9 + 5 * n;
   const result: Omit<Flows, "version" | "end"> = {
     rail: 2*p[0],
     walk: 2*p[1],
     drive: 2*p[2],
+    none: p.length > 7 + 4 * n ? 2 * p[7 + 4 * n] : 0,
     cutRail: 2*p[3],
     cutWalk: 2*p[4],
     cutDrive: 2*p[5],
+    cutNone: hasFarNone ? 2 * p[8 + 4 * n] : 0,
     cells: Uint32Array.from(at(0)),
     farRail: Float32Array.from(at(1), v => 2*v),
     farWalk: Float32Array.from(at(2), v => 2*v),
     farDrive: Float32Array.from(at(3), v => 2*v),
+    farNone: hasFarNone ? Float32Array.from(p.subarray(9 + 4 * n, 9 + 5 * n), v => 2*v) : new Float32Array(n),
     purposes: [],
   };
   // each purpose on its own for the map's filter (T-158): work is the commute answer as it is
-  const { rail, walk, drive, cutRail, cutWalk, cutDrive, cells: farCells, farRail, farWalk, farDrive } = result;
-  const byPurpose = new Map<PurposeKey, FarEnd>([["work", { rail, walk, drive, cutRail, cutWalk, cutDrive, cells: farCells, farRail, farWalk, farDrive }]]);
+  const { rail, walk, drive, none, cutRail, cutWalk, cutDrive, cutNone, cells: farCells, farRail, farWalk, farDrive, farNone } = result;
+  const byPurpose = new Map<PurposeKey, FarEnd>([["work", { rail, walk, drive, none, cutRail, cutWalk, cutDrive, cutNone, cells: farCells, farRail, farWalk, farDrive, farNone }]]);
   result.byPurpose = byPurpose;
   let work: Float32Array | null = null;
   let purposeNames: string[] | null = null;
-  // T-285: each worker's everyday answer is packed (per purpose kind 30 timing values, m, m far
-  // cells ascending, their rail, walk and drive legs), only the far cells the selection reaches
+  // T-285, T-2256: each worker's everyday answer is packed (per purpose kind 30 timing values, m,
+  // m far cells ascending, their rail, walk, drive and no-way legs), only the far cells reached
   const everyday: Float32Array[] = [];
   let mask = 0;
   for (const reply of purposeParts) {
@@ -271,13 +275,13 @@ export function flowsBody(p: Float32Array, purposeParts: PurposePart[]): Omit<Fl
     const kinds = purposeNames!.length;
     if (!kinds) return null;
     // per shown purpose (school counts university too, T-192): far-end legs by mode, and totals
-    const merged = mergeEveryday(everyday, kinds, (kind) => (EVERYDAY_KEYS[kind] ? shownKey(EVERYDAY_KEYS[kind]) : null), result, [result.rail, result.walk, result.drive]);
+    const merged = mergeEveryday(everyday, kinds, (kind) => (EVERYDAY_KEYS[kind] ? shownKey(EVERYDAY_KEYS[kind]) : null), result, [result.rail, result.walk, result.drive, result.none]);
     if (!merged) return null;
     merged.timing.forEach((t, kind) => result.purposes.push(purpose(purposeNames![kind], t)));
     for (const [key, { far, total }] of merged.shown)
-      byPurpose.set(key as PurposeKey, { rail: total[0], walk: total[1], drive: total[2], cutRail: 0, cutWalk: 0, cutDrive: 0, ...far });
+      byPurpose.set(key as PurposeKey, { rail: total[0], walk: total[1], drive: total[2], none: total[3], cutRail: 0, cutWalk: 0, cutDrive: 0, cutNone: 0, ...far });
     Object.assign(result, merged.far);
-    [result.rail, result.walk, result.drive] = merged.legs;
+    [result.rail, result.walk, result.drive, result.none] = merged.legs;
   }
   return result;
 }

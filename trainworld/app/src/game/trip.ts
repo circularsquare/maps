@@ -702,8 +702,8 @@ export const countedPeople = (n: number) => (n >= 1 ? Math.round(n) : 0);
 /** T-1902: the headline counts at least one whole train trip (as its bar rounds the modes), so the
  * explorer shows a train route even where the two exact points have none (`TripPeriod.lifted`). */
 export function countsTrain(mix: TripMix | null): boolean {
-  const n = mix ? mix.rail + mix.walk + mix.drive : 0;
-  return n > 0 && (n < 1 ? mix!.rail > 0 : wholePeople([mix!.rail, mix!.walk, mix!.drive], countedPeople(n))[0] > 0);
+  const n = mix ? mix.rail + mix.walk + mix.drive + mix.none : 0;
+  return n > 0 && (n < 1 ? mix!.rail > 0 : wholePeople([mix!.rail, mix!.walk, mix!.drive, mix!.none], countedPeople(n))[0] > 0);
 }
 
 /** Trips a day (legs both ways) between two places by mode, under the purpose filter. */
@@ -711,18 +711,19 @@ export interface TripMix {
   rail: number;
   walk: number;
   drive: number;
+  none: number;
   /** each shown purpose's alone, biggest first; under one purpose, that one */
-  purposes: { key: PurposeKey; rail: number; walk: number; drive: number }[];
+  purposes: { key: PurposeKey; rail: number; walk: number; drive: number; none: number }[];
 }
 
 /** The far end of `f` (a selection's trips, every purpose and each on its own) summed over the far
  * cells `far`, as the far-end bubbles and their hovers sum it. */
 export function tripMix(f: Flows, far: Uint32Array, filter: PurposeFilter): TripMix {
   const inFar = new Set(far);
-  const sum = (fe: Pick<Flows, "cells" | "farRail" | "farWalk" | "farDrive">) => {
-    let rail = 0, walk = 0, drive = 0;
-    for (let i = 0; i < fe.cells.length; i++) if (inFar.has(fe.cells[i])) (rail += fe.farRail[i]), (walk += fe.farWalk[i]), (drive += fe.farDrive[i]);
-    return { rail, walk, drive };
+  const sum = (fe: Pick<Flows, "cells" | "farRail" | "farWalk" | "farDrive" | "farNone">) => {
+    let rail = 0, walk = 0, drive = 0, none = 0;
+    for (let i = 0; i < fe.cells.length; i++) if (inFar.has(fe.cells[i])) (rail += fe.farRail[i]), (walk += fe.farWalk[i]), (drive += fe.farDrive[i]), (none += fe.farNone[i]);
+    return { rail, walk, drive, none };
   };
   const purposes: TripMix["purposes"] = [];
   for (const { key } of FILTER_PURPOSES) {
@@ -730,8 +731,8 @@ export function tripMix(f: Flows, far: Uint32Array, filter: PurposeFilter): Trip
     const fe = f.byPurpose?.get(key);
     if (fe) purposes.push({ key, ...sum(fe) });
   }
-  purposes.sort((a, b) => b.rail + b.walk + b.drive - (a.rail + a.walk + a.drive));
-  const all = filter === "all" ? sum(f) : purposes[0] ?? { rail: 0, walk: 0, drive: 0 };
+  purposes.sort((a, b) => b.rail + b.walk + b.drive + b.none - (a.rail + a.walk + a.drive + a.none));
+  const all = filter === "all" ? sum(f) : purposes[0] ?? { rail: 0, walk: 0, drive: 0, none: 0 };
   return { ...all, purposes };
 }
 

@@ -46,7 +46,7 @@ export interface Place {
 }
 /** A bubble selection as the inspector shows it. `far` is null while its far end is being asked for. */
 /** `totals`: the selection's trip legs by train, walking, driving and no route (T-2215) */
-export const commuterPick = signal<{ sel: Selection; totals: [number, number, number, number]; purposes?: PurposeTrips[]; far: { totals: [number, number, number]; places: Place[] } | null;
+export const commuterPick = signal<{ sel: Selection; totals: [number, number, number, number]; purposes?: PurposeTrips[]; far: { totals: [number, number, number, number]; places: Place[] } | null;
   /** the map's purpose filter the totals and far end count (T-158) */
   purpose?: PurposeFilter;
   /** the selection's centre, longitude and latitude (T-323) */
@@ -104,13 +104,13 @@ const otherEnd = (end: BubbleEnd): BubbleEnd => (end === "home" ? "work" : end =
 function mergeFar(a: FarEnd, b: FarEnd): FarEnd {
   const at = new Map<number, number>(), cells: number[] = [];
   for (const f of [a, b]) for (const c of f.cells) if (!at.has(c)) (at.set(c, cells.length), cells.push(c));
-  const n = cells.length, rail = new Float32Array(n), walk = new Float32Array(n), drive = new Float32Array(n);
+  const n = cells.length, rail = new Float32Array(n), walk = new Float32Array(n), drive = new Float32Array(n), none = new Float32Array(n);
   for (const f of [a, b]) for (let k = 0; k < f.cells.length; k++) {
     const i = at.get(f.cells[k])!;
-    (rail[i] += f.farRail[k]), (walk[i] += f.farWalk[k]), (drive[i] += f.farDrive[k]);
+    (rail[i] += f.farRail[k]), (walk[i] += f.farWalk[k]), (drive[i] += f.farDrive[k]), (none[i] += f.farNone[k]);
   }
-  return { rail: a.rail + b.rail, walk: a.walk + b.walk, drive: a.drive + b.drive, cells: Uint32Array.from(cells), farRail: rail, farWalk: walk, farDrive: drive,
-    cutRail: a.cutRail + b.cutRail, cutWalk: a.cutWalk + b.cutWalk, cutDrive: a.cutDrive + b.cutDrive };
+  return { rail: a.rail + b.rail, walk: a.walk + b.walk, drive: a.drive + b.drive, none: a.none + b.none, cells: Uint32Array.from(cells), farRail: rail, farWalk: walk, farDrive: drive, farNone: none,
+    cutRail: a.cutRail + b.cutRail, cutWalk: a.cutWalk + b.cutWalk, cutDrive: a.cutDrive + b.cutDrive, cutNone: a.cutNone + b.cutNone };
 }
 function mergeFlows(h: Flows, w: Flows): Flows {
   let byPurpose: Flows["byPurpose"];
@@ -165,12 +165,12 @@ type PurposeSplitArrays = { work: Float32Array; other: Float32Array; errands: Fl
  * `f` is the far end as dealt, so every purpose's cells line up with `fe`'s (game/farChunks.ts). */
 function farPurposes(f: Flows, fe: FarEnd, purpose: PurposeFilter) {
   const n = fe.cells.length, work = new Float32Array(n), errands = new Float32Array(n), other = new Float32Array(n);
-  const total = Float32Array.from({ length: n }, (_, k) => fe.farRail[k] + fe.farWalk[k] + fe.farDrive[k]);
+  const total = Float32Array.from({ length: n }, (_, k) => fe.farRail[k] + fe.farWalk[k] + fe.farDrive[k] + fe.farNone[k]);
   if (purpose === "all") {
     const at = new Map<number, number>();
     fe.cells.forEach((c, k) => at.set(c, k));
     const add = (part: FarEnd | undefined, into: Float32Array) => {
-      if (part) part.cells.forEach((c, k) => { const i = at.get(c); if (i !== undefined) into[i] += part.farRail[k] + part.farWalk[k] + part.farDrive[k]; });
+      if (part) part.cells.forEach((c, k) => { const i = at.get(c); if (i !== undefined) into[i] += part.farRail[k] + part.farWalk[k] + part.farDrive[k] + part.farNone[k]; });
     };
     add(f.byPurpose?.get("work"), work);
     add(f.byPurpose?.get("school"), work);
@@ -818,7 +818,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const end = pairEnd(sel, (f) => {
       const e = farOf(f, shown!.purpose);
       let n = 0;
-      if (e) for (let k = 0; k < e.cells.length; k++) if (qs.has(g.groupOf[e.cells[k]])) n += e.farRail[k] + e.farWalk[k] + e.farDrive[k];
+      if (e) for (let k = 0; k < e.cells.length; k++) if (qs.has(g.groupOf[e.cells[k]])) n += e.farRail[k] + e.farWalk[k] + e.farDrive[k] + e.farNone[k];
       return n;
     });
     // each end's bubbles at the zoom on screen: their trips, and their busiest cell
@@ -832,11 +832,11 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const farSide: Side = new Map(), nearSide: Side = new Map();
     for (let k = 0; k < fe.cells.length; k++) {
       const c = fe.cells[k], q = g.groupOf[c];
-      if (qs.has(q)) tally(farSide, q, c, fe.farRail[k] + fe.farWalk[k] + fe.farDrive[k]);
+      if (qs.has(q)) tally(farSide, q, c, fe.farRail[k] + fe.farWalk[k] + fe.farDrive[k] + fe.farNone[k]);
     }
     const m = shown.modes;
-    const [mt, mw, md] = endModes(m, end);
-    for (const c of sel.cells) tally(nearSide, g.groupOf[c], c, mt[c] + mw[c] + md[c]);
+    const [mt, mw, md, mu] = endModes(m, end);
+    for (const c of sel.cells) tally(nearSide, g.groupOf[c], c, mt[c] + mw[c] + md[c] + mu[c]);
     const busiest = (side: Side) => [...side.values()].filter((s) => s.best >= 0).sort((a, b) => b.n - a.n);
     const farB = busiest(farSide), nearB = busiest(nearSide);
     const bestOf = (b: ReturnType<typeof busiest>) => b.reduce((x, s) => (s.bestN > x.bestN ? s : x), b[0]);
@@ -864,11 +864,11 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
         return sw > 0 ? stationNameNear(sx / sw, sy / sw, GROUP_NAME_M) : "";
       };
       const farN = new Map<number, number>();
-      for (let k = 0; k < fe.cells.length; k++) if (qs.has(g.groupOf[fe.cells[k]])) farN.set(fe.cells[k], fe.farRail[k] + fe.farWalk[k] + fe.farDrive[k]);
+      for (let k = 0; k < fe.cells.length; k++) if (qs.has(g.groupOf[fe.cells[k]])) farN.set(fe.cells[k], fe.farRail[k] + fe.farWalk[k] + fe.farDrive[k] + fe.farNone[k]);
       const samples = nearB.slice(0, GROUP_SAMPLE_SIDE).flatMap((a) => farB.slice(0, GROUP_SAMPLE_SIDE).map((b) => ({ ...pairOf(a.best, b.best), w: a.n * b.n })));
       places.group = {
         near: nearB.length, far: farB.length, samples,
-        nearName: centre(sel.cells, (c) => mt[c] + mw[c] + md[c]),
+        nearName: centre(sel.cells, (c) => mt[c] + mw[c] + md[c] + mu[c]),
         farName: centre(farN.keys(), (c) => farN.get(c) ?? 0),
       };
     }
@@ -1118,7 +1118,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       far = farCells[level];
       // sized among themselves: the biggest about the area of a bubble's hexagon
       let max = 0;
-      for (let i = 0; i < far.group.length; i++) max = Math.max(max, far.train[i] + far.walk[i] + far.drive[i]);
+      for (let i = 0; i < far.group.length; i++) max = Math.max(max, far.train[i] + far.walk[i] + far.drive[i] + far.none[i]);
       const perTrip = max > 0 ? (0.6 * RES_AREA_M2[level]) / max : 0;
       farDiscs = discs(far, perTrip, BUBBLE_ALPHA, 0, farAnchor);
       farByPurpose = purposeSchemeOn() && farPurp?.of === farCells ? farPurp.levels[level] : null;
@@ -1134,7 +1134,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
   };
   view.onLevel = () => drawPick();
   // ?debug=1 (T-586's check): the selection's far-end bubbles as drawn, with the anchor
-  commuterStats.farProbe = () => (far && farDiscs ? { anchor: farAnchor, discs: farDiscs, near: nearDiscs, group: far.group, train: far.train, walk: far.walk, drive: far.drive } : null);
+  commuterStats.farProbe = () => (far && farDiscs ? { anchor: farAnchor, discs: farDiscs, near: nearDiscs, group: far.group, train: far.train, walk: far.walk, drive: far.drive, none: far.none } : null);
 
   /** The far end's places, named by the station nearest them. */
   const places = (fc: Groups[], A: Anchor): Place[] => {
@@ -1151,7 +1151,8 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
     const byName = new Map<string, number>();
     // every area, not the biggest few: a row totals all the areas named for it (T-465)
     for (let i = 0; i < a.group.length; i++) {
-      if (a.train[i] + a.walk[i] + a.drive[i] <= 0) continue;
+      const tot = a.train[i] + a.walk[i] + a.drive[i] + a.none[i];
+      if (tot <= 0) continue;
       let best = Infinity, name = "";
       for (const s of st) {
         const dd = Math.hypot(s.at[0] - a.x[i], s.at[1] - a.y[i]);
@@ -1159,7 +1160,7 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       }
       const k = kAtY(a.y[i], A);
       if (best > 3000 * k) name = `${wholeDistance(Math.hypot(a.x[i] - cx, a.y[i] - cy) / k)} ${compass(a.x[i] - cx, -(a.y[i] - cy))}`;
-      byName.set(name, (byName.get(name) ?? 0) + a.train[i] + a.walk[i] + a.drive[i]);
+      byName.set(name, (byName.get(name) ?? 0) + tot);
     }
     return [...byName].map(([name, riders]) => ({ name, riders })).sort((p, q) => q.riders - p.riders);
   };
@@ -1239,13 +1240,13 @@ export function startCommuterView(map: MlMap, view: DemandOverlay) {
       commuterStats.flowsMs = commuterStats.flowsAt - t1;
       const fe = farOf(dealtOf(f, purpose), purpose);
       commuterStats.farCells = fe?.cells.length ?? 0;
-      const ft: [number, number, number] = fe ? [fe.rail - fe.cutRail, fe.walk - fe.cutWalk, fe.drive - fe.cutDrive] : [0, 0, 0];
+      const ft: [number, number, number, number] = fe ? [fe.rail - fe.cutRail, fe.walk - fe.cutWalk, fe.drive - fe.cutDrive, fe.none - fe.cutNone] : [0, 0, 0, 0];
       // summed into the bubble levels in the worker, not here
       const id = nextId++;
       const summed = await new Promise<Summed>((done) => {
         pending.set(id, done);
         const none = new Float32Array(0);
-        const msg: ToCommuters = { kind: "sum", id, cells: fe?.cells ?? new Uint32Array(0), train: fe?.farRail ?? none, walk: fe?.farWalk ?? none, drive: fe?.farDrive ?? none };
+        const msg: ToCommuters = { kind: "sum", id, cells: fe?.cells ?? new Uint32Array(0), train: fe?.farRail ?? none, walk: fe?.farWalk ?? none, drive: fe?.farDrive ?? none, none: fe?.farNone ?? none };
         sync(worker!);
         worker!.postMessage(msg);
       });

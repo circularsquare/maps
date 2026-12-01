@@ -95,4 +95,194 @@ fn t2214_sado_ferry() {
     let unr_day: f64 = (0..PERIODS).map(|q| e.summary(q)[13]).sum();
     println!("everyday no way a day (both ends of the pack): {unr_day:.1}");
     assert!(eunr > 0.0);
+
+    // T-2256: far-end selection from Sado's homes: no walk or car off the island, no no-way on it
+    let sado_cells: Vec<u32> = (0..n as u32).filter(|&c| on(c as usize)).collect();
+    let fr = a.flow_rail(0, &sado_cells);
+    let fl = a.flows(0, &sado_cells, &fr);
+    let k = fl[6] as usize;
+    assert_eq!(fl.len(), 9 + 5 * k);
+    let (mut off_r, mut off_w, mut off_d, mut off_u, mut on_u) = (0f64, 0f64, 0f64, 0f64, 0f64);
+    for i in 0..k {
+        let c = fl[7 + i] as usize;
+        let (r, wk, dr, un) = (fl[7 + k + i] as f64, fl[7 + 2 * k + i] as f64, fl[7 + 3 * k + i] as f64, fl[9 + 4 * k + i] as f64);
+        if on(c) {
+            on_u += un;
+        } else {
+            off_r += r;
+            off_w += wk;
+            off_d += dr;
+            off_u += un;
+        }
+    }
+    println!("Sado flows far end: off island rail {off_r:.1} walk {off_w:.4} drive {off_d:.4} no-way {off_u:.1}; on island no-way {on_u:.4}");
+    assert_eq!(off_w, 0.0, "Sado far-end commutes off island must have no walk");
+    assert_eq!(off_d, 0.0, "Sado far-end commutes off island must have no car");
+    assert_eq!(on_u, 0.0, "Sado far-end commutes on island must have no no-way");
+    assert!(off_u > 0.0, "Sado far-end commutes off island must have no-way");
+    assert!((fl[7 + 4 * k] as f64 - unr).abs() <= 1e-3 * total.max(1.0));
+
+    let esp = e.selection_sparse_day(0, &sado_cells, WEEKDAY as u32);
+    let (mut eoff_w, mut eoff_d, mut eoff_u, mut eon_u) = (0f64, 0f64, 0f64, 0f64);
+    let mut pos = 0;
+    for _ in 0..e.purpose_count() {
+        let m = esp[pos + 30] as usize;
+        for i in 0..m {
+            let c = esp[pos + 31 + i] as usize;
+            let (wk, dr, un) = (esp[pos + 31 + 2 * m + i] as f64, esp[pos + 31 + 3 * m + i] as f64, esp[pos + 31 + 4 * m + i] as f64);
+            if on(c) {
+                eon_u += un;
+            } else {
+                eoff_w += wk;
+                eoff_d += dr;
+                eoff_u += un;
+            }
+        }
+        pos += 31 + 5 * m;
+    }
+    assert_eq!(pos, esp.len());
+    println!("Sado everyday far end: off island walk {eoff_w:.4} drive {eoff_d:.4} no-way {eoff_u:.1}; on island no-way {eon_u:.4}");
+    assert_eq!(eoff_w, 0.0, "Sado everyday far end off island must have no walk");
+    assert_eq!(eoff_d, 0.0, "Sado everyday far end off island must have no car");
+    assert_eq!(eon_u, 0.0, "Sado everyday far end on island must have no no-way");
+    assert!((eoff_u - eunr).abs() <= 1e-3 * eunr.max(1.0));
+}
+
+/// T-2256: synthetic two-part city (mainland part 0, island part 1) verifying far-end `flows` and
+/// everyday `selection_sparse_day` / `selection_day` show no car or walk across the water, and no
+/// no-way trips within one land part, both without and with a ferry.
+#[test]
+fn t2256_far_end_parts() {
+    let city = pack::City {
+        name: "two_parts".into(),
+        h3: vec![1, 2, 3, 4],
+        // mainland (0, 1) at x = 0, 1500 m; island (2, 3) at x = 6000, 7500 m
+        x: vec![0.0, 1500.0, 6000.0, 7500.0],
+        y: vec![0.0, 0.0, 0.0, 0.0],
+        pop: vec![1000.0, 800.0, 500.0, 400.0],
+        jobs: vec![1200.0, 600.0, 300.0, 200.0],
+        region: vec![],
+        gravity: None,
+    };
+    let (header, mut bin) = pack::write(&city);
+    let mut h: serde_json::Value = serde_json::from_str(&header).unwrap();
+    for (name, vals) in [
+        ("part", [0.0f32, 0.0, 1.0, 1.0]),
+        ("errand_jobs", [800.0, 400.0, 200.0, 100.0]),
+        ("leisure_jobs", [600.0, 300.0, 150.0, 100.0]),
+    ] {
+        let offset = bin.len();
+        bin.extend(vals.into_iter().flat_map(|v| v.to_le_bytes()));
+        h["arrays"].as_array_mut().unwrap().push(serde_json::json!({"name": name, "dtype": "f32", "per": "cell", "count": 4, "offset": offset}));
+    }
+    let header = h.to_string();
+
+    for with_ferry in [false, true] {
+        let mut a = DemandApi::new(&header, &bin).unwrap();
+        let mut e = EverydayApi::beside(&a, &header, &bin).unwrap();
+        if with_ferry {
+            let st_xy = vec![0.0f32, 0.0, 6000.0, 0.0];
+            let (line_n, stops) = (vec![2u32], vec![0u32, 1]);
+            let times = vec![600.0, 0.0, 600.0, 0.0, 600.0, 0.0, 600.0, 0.0, 600.0, 0.0, 600.0, 0.0];
+            let (tph, cars) = (vec![4.0f32, 4.0, 4.0], vec![2.0f32]);
+            a.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+            e.set_network(&st_xy, &line_n, &stops, &times, &tph, &cars).unwrap();
+            for q in 0..PERIODS {
+                assert!(a.solve(q));
+                assert!(e.solve(q));
+            }
+        } else {
+            for q in 0..PERIODS {
+                e.solve(q);
+            }
+        }
+        let sums = a.sub_sums();
+        let cm = a.modes_cells(&sums, WEEKDAY as u32);
+        let island = [2u32, 3];
+        for end in 0..2u32 {
+            let fr = if with_ferry { a.flow_rail(end, &island) } else { vec![] };
+            let fl = a.flows(end, &island, &fr);
+            let k = fl[6] as usize;
+            assert_eq!(fl.len(), 9 + 5 * k);
+            let (mut off_w, mut off_d, mut off_u, mut on_u) = (0f64, 0f64, 0f64, 0f64);
+            let mut far_sum = [0f64; 4];
+            for i in 0..k {
+                let c = fl[7 + i] as usize;
+                let v = [fl[7 + k + i] as f64, fl[7 + 2 * k + i] as f64, fl[7 + 3 * k + i] as f64, fl[9 + 4 * k + i] as f64];
+                for m in 0..4 {
+                    far_sum[m] += v[m];
+                }
+                if c >= 2 {
+                    on_u += v[3];
+                } else {
+                    off_w += v[1];
+                    off_d += v[2];
+                    off_u += v[3];
+                }
+            }
+            assert_eq!(off_w, 0.0, "with_ferry={with_ferry} end={end}: off-island walk");
+            assert_eq!(off_d, 0.0, "with_ferry={with_ferry} end={end}: off-island drive");
+            assert_eq!(on_u, 0.0, "with_ferry={with_ferry} end={end}: on-island no-way");
+            assert!(off_u > 0.0 || with_ferry, "with_ferry={with_ferry} end={end}: off-island no-way");
+            // totals match cell_modes + cell_unreach_day, and far + cut == total
+            let base = if end == 0 { 0 } else { 3 };
+            let unr_b = if end == 0 { 6 } else { 7 };
+            let want = [
+                (cm[base * 4 + 2] + cm[base * 4 + 3]) as f64,
+                (cm[(base + 1) * 4 + 2] + cm[(base + 1) * 4 + 3]) as f64,
+                (cm[(base + 2) * 4 + 2] + cm[(base + 2) * 4 + 3]) as f64,
+                (cm[unr_b * 4 + 2] + cm[unr_b * 4 + 3]) as f64,
+            ];
+            let got = [fl[0] as f64, fl[1] as f64, fl[2] as f64, fl[7 + 4 * k] as f64];
+            let cut = [fl[3] as f64, fl[4] as f64, fl[5] as f64, fl[8 + 4 * k] as f64];
+            let tot: f64 = want.iter().sum();
+            for m in 0..4 {
+                assert!((got[m] - want[m]).abs() <= 1e-3 * tot.max(1.0), "m={m}: got {} vs want {}", got[m], want[m]);
+                assert!((far_sum[m] + cut[m] - got[m]).abs() <= 1e-3 * tot.max(1.0), "m={m}: far {} + cut {} vs {}", far_sum[m], cut[m], got[m]);
+            }
+            // mixed selection (one mainland cell + one island cell) also conserves all 4 totals
+            let mixed = [0u32, 2];
+            let mfr = if with_ferry { a.flow_rail(end, &mixed) } else { vec![] };
+            let mfl = a.flows(end, &mixed, &mfr);
+            let mk = mfl[6] as usize;
+            let mwant = [
+                (cm[base * 4] + cm[base * 4 + 2]) as f64,
+                (cm[(base + 1) * 4] + cm[(base + 1) * 4 + 2]) as f64,
+                (cm[(base + 2) * 4] + cm[(base + 2) * 4 + 2]) as f64,
+                (cm[unr_b * 4] + cm[unr_b * 4 + 2]) as f64,
+            ];
+            let mgot = [mfl[0] as f64, mfl[1] as f64, mfl[2] as f64, mfl[7 + 4 * mk] as f64];
+            let mtot: f64 = mwant.iter().sum();
+            for m in 0..4 {
+                assert!((mgot[m] - mwant[m]).abs() <= 1e-3 * mtot.max(1.0), "mixed m={m}: {} vs {}", mgot[m], mwant[m]);
+            }
+        }
+
+        // Everyday selection_sparse_day from island homes
+        let esp = e.selection_sparse_day(0, &island, WEEKDAY as u32);
+        let (mut eoff_w, mut eoff_d, mut eoff_u, mut eon_u) = (0f64, 0f64, 0f64, 0f64);
+        let mut pos = 0;
+        for _ in 0..e.purpose_count() {
+            let m = esp[pos + 30] as usize;
+            for i in 0..m {
+                let c = esp[pos + 31 + i] as usize;
+                let (wk, dr, un) = (esp[pos + 31 + 2 * m + i] as f64, esp[pos + 31 + 3 * m + i] as f64, esp[pos + 31 + 4 * m + i] as f64);
+                if c >= 2 {
+                    eon_u += un;
+                } else {
+                    eoff_w += wk;
+                    eoff_d += dr;
+                    eoff_u += un;
+                }
+            }
+            pos += 31 + 5 * m;
+        }
+        assert_eq!(pos, esp.len());
+        assert_eq!(eoff_w, 0.0, "everyday with_ferry={with_ferry}: off-island walk");
+        assert_eq!(eoff_d, 0.0, "everyday with_ferry={with_ferry}: off-island drive");
+        assert_eq!(eon_u, 0.0, "everyday with_ferry={with_ferry}: on-island no-way");
+        let em = e.modes_all(None, WEEKDAY, None);
+        let want_eu = (em[6 * 4 + 2] + em[6 * 4 + 3]) as f64;
+        assert!((eoff_u - want_eu).abs() <= 1e-3 * want_eu.max(1.0), "everyday no-way {eoff_u} vs {want_eu}");
+    }
 }

@@ -679,15 +679,15 @@ export type FromDemand =
   | { kind: "rows"; id: number; rows: CorridorRows | null }
   /** `mask`: bit q set for each period included; null sums: no network, or not `version` */
   | { kind: "subSums"; id: number; city: CityId; version: number; mask: number; sums: Float32Array | null; everyday: Float32Array | null }
-  /** `everyday`: per purpose kind 30 timing values, m, then m far cells, their rail, walk and
-   * drive legs (`EverydayApi.selection_sparse_day`, T-285) */
+  /** `everyday`: per purpose kind 30 timing values, m, then m far cells, their rail, walk,
+   * drive and no-way legs (`EverydayApi.selection_sparse_day`, T-285, T-2256) */
   | { kind: "purposes"; id: number; city: CityId; version: number; mask: number; work: Float32Array | null; everyday: Float32Array | null; names: string[] }
   /** eight blocks of one value per cell (home rail, walk, drive, work rail, walk, drive, then No route at
    * home and at work, T-2215: demand.worker.ts `withNone`) */
   | { kind: "cellModes"; id: number; city: CityId; version: number; modes: Float32Array | null }
   | { kind: "station"; id: number; city: CityId; version: number; mask: number; packed: Float32Array | null }
   | { kind: "flowRail"; id: number; city: CityId; version: number; mask: number; sums: Float32Array | null }
-  /** `[rail, walk, drive, cut rail, cut walk, cut drive, n, n cells.., rail.., walk.., drive..]` */
+  /** `[rail, walk, drive, cut rail, cut walk, cut drive, n, n cells.., rail.., walk.., drive.., none, cut none, none..]` */
   | { kind: "flows"; id: number; city: CityId; version: number; packed: Float32Array | null }
   /** `mask` as `subSums`; `packed` as `IntercityApi.selection_flows` (null: no network, or not `version`) */
   | { kind: "icSel"; id: number; city: CityId; version: number; mask: number; packed: Float64Array | null }

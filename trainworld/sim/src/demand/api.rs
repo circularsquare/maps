@@ -2579,8 +2579,9 @@ impl DemandApi {
 
     /// Step 2, one worker: the selected cells' commuters a day by mode, from `sums` (every
     /// worker's `flow_rail` added up), packed: `[rail, walk, drive, cut rail, cut walk, cut drive,
-    /// n, n far cells (pack order).., their rail.., walk.., drive..]`. The first three are the
-    /// selection's totals and match `cell_modes` summed over the selected cells. Far cells are
+    /// n, n far cells (pack order).., their rail.., walk.., drive.., no-way, cut no-way,
+    /// their no-way..]`. The first three and `no-way` are the selection's totals and match
+    /// `cell_modes` and `cell_unreach_day` summed over the selected cells. Far cells are
     /// every cell at the other end with commuters from (or to) the selection, rail included;
     /// cells that together hold the last `FLOW_CUT` of them, the smallest, are left out and
     /// their commuters added to the cut totals, so the far cells plus the cut add up to the
@@ -2595,15 +2596,17 @@ impl DemandApi {
         let rate = day_rate(day as usize, WORK);
         // No subzones (no running line): no rail, everyone walks or drives (T-099; this answered
         // empty before, and a selection's far end never came after a new game).
-        let (scell, szone, spop, sjobs, ns): (&[u32], &[u32], &[f32], &[f32], usize) = match self.sz.as_ref() {
-            Some(s) => (&s.cell, &s.zone, &s.pop, &s.jobs, s.n),
-            None => (&[], &[], &[], &[], 0),
+        let (scell, szone, spart, spop, sjobs, ns): (&[u32], &[u32], &[u16], &[f32], &[f32], usize) = match self.sz.as_ref() {
+            Some(s) => (&s.cell, &s.zone, &s.part, &s.pop, &s.jobs, s.n),
+            None => (&[], &[], &[], &[], &[], 0),
         };
         let (n, nz) = (self.city.len(), self.z.n);
         if sums.len() != 4 * ns {
             return vec![];
         }
         let home = end == 0;
+        let pp = self.base.parts.as_deref();
+        let nslots = pp.map_or(nz, |pp| pp.s_part.len());
         let (w, wsub, wzone, walk_zone) = if home { (&self.city.pop, spop, &self.z.pop, &self.walk_home_zone) } else { (&self.city.jobs, sjobs, &self.z.jobs, &self.walk_work_zone) };
         // T-2214: the near end's trips no way serves, left out of its drive
         let mut unr_near = 0f64;
@@ -2612,7 +2615,7 @@ impl DemandApi {
         let kz = if home { &self.home_k } else { &self.work_k };
         // the near end, cell by cell as `cell_modes` does
         let (mut rail, mut walk, mut drive, mut lost) = (0f64, 0f64, 0f64, 0f64);
-        let mut wz = vec![0f64; nz];
+        let mut ws = vec![0f64; nslots];
         let mut seen = vec![false; n];
         for &c in cells {
             let c = c as usize;
@@ -2624,9 +2627,9 @@ impl DemandApi {
             if wzone[zc] <= 0.0 {
                 continue;
             }
-            wz[zc] += w[c] as f64 / wzone[zc];
-            let total = w[c] * kz[zc] * rate;
             let sc = self.slot(c);
+            ws[sc] += w[c] as f64 / wzone[zc];
+            let total = w[c] * kz[zc] * rate;
             let mut wk = (walk_zone[sc] / self.slot_w(sc, home)) as f32 * w[c] * rate;
             let mut un = self.unr_per(c, home) * w[c] * rate;
             let mut r = 0.0;
@@ -2644,43 +2647,92 @@ impl DemandApi {
             unr_near += un as f64;
             drive += (total - r - wk - un).max(0.0) as f64;
         }
-        // the far end by zone: all commuters and those who would walk with no rail (the gravity),
-        // and rail (from the far subzones)
-        let (mut t_z, mut w_z, mut r_z) = (vec![0f64; nz], vec![0f64; nz], vec![0f64; nz]);
+        // the far end by slot (zone on one land part, T-2256; zone with no parts): commuters on
+        // the same part, commuters across parts, walkers with no rail (same part only), and rail
+        let (mut t_same, mut t_apart, mut w_s, mut r_s) = (vec![0f64; nslots], vec![0f64; nslots], vec![0f64; nslots], vec![0f64; nslots]);
         let wt = self.gr.walk_set;
         let nr = &self.nr;
         for a in 0..nz {
-            if wz[a] <= 0.0 {
+            let has = match pp {
+                Some(pp) => pp.slots(a).any(|sa| ws[sa] > 0.0),
+                None => ws[a] > 0.0,
+            };
+            if !has {
                 continue;
             }
             for b in 0..nz {
                 // home end: a is the home zone; job end: a is the work zone
                 let (i, j) = if home { (a, b) } else { (b, a) };
                 let idx = (self.gr.base(&self.z, i) + self.gr.key(&self.z, j)) as usize;
-                let t = wz[a] * self.gr.row[i] * self.gr.col[j] * (self.gr.ftab[idx] * self.gr.k(&self.z, i, j)) as f64 * rate as f64;
-                t_z[b] += t;
-                if wt && self.gr.walk_c(idx) < NO_WALK {
-                    w_z[b] += t * nr.split(&self.gr, &self.base, i, j, idx) as f64;
+                let base_t = self.gr.row[i] * self.gr.col[j] * (self.gr.ftab[idx] * self.gr.k(&self.z, i, j)) as f64 * rate as f64;
+                let wf = if wt && self.gr.walk_c(idx) < NO_WALK { nr.split(&self.gr, &self.base, i, j, idx) as f64 } else { 0.0 };
+                match pp {
+                    None => {
+                        let t = ws[a] * base_t;
+                        t_same[b] += t;
+                        if wf > 0.0 {
+                            w_s[b] += t * wf;
+                        }
+                    }
+                    Some(pp) => {
+                        if fzone[b] <= 0.0 {
+                            continue;
+                        }
+                        for sa in pp.slots(a) {
+                            if ws[sa] <= 0.0 {
+                                continue;
+                            }
+                            let pa = pp.s_part[sa];
+                            let t_sa = ws[sa] * base_t;
+                            for sb in pp.slots(b) {
+                                let x = t_sa * (self.slot_w(sb, !home) / fzone[b]);
+                                if pp.s_part[sb] == pa {
+                                    t_same[sb] += x;
+                                    if wf > 0.0 {
+                                        w_s[sb] += x * wf;
+                                    }
+                                } else {
+                                    t_apart[sb] += x;
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
         for v in 0..ns {
-            r_z[szone[v] as usize] += sums[v] as f64 / 2.0;
+            let z = szone[v] as usize;
+            let sb = match pp {
+                Some(pp) => pp.slots(z).find(|&s| pp.s_part[s] == spart[v]).unwrap_or(pp.z_off[z] as usize),
+                None => z,
+            };
+            r_s[sb] += sums[v] as f64 / 2.0;
         }
         // the near end counted the walkers rail takes exactly (`lost`); the far end's estimate, from
-        // rail by zone, is scaled to match
-        let lost_w: f64 = (0..nz).filter(|&b| t_z[b] > 0.0).map(|b| r_z[b] * w_z[b] / t_z[b]).sum();
+        // same-part rail by slot, is scaled to match
+        let lost_w: f64 = (0..nslots)
+            .filter(|&sb| t_same[sb] > 0.0)
+            .map(|sb| {
+                let rs = r_s[sb] * (t_same[sb] / (t_same[sb] + t_apart[sb]));
+                rs * w_s[sb] / t_same[sb]
+            })
+            .sum();
         let lf = if lost_w > 0.0 { lost / lost_w } else { 0.0 };
-        // per far cell: its zone's commuters by its people, rail from its subzone over its cells
-        // the selection reaches (T-1920), the rest split as its zone's walk and drive
+        // per far cell: its slot's commuters by its people, rail from its subzone over its cells
+        // the selection reaches (T-1920), same-part non-rail split as walk and drive, across-part
+        // non-rail as no way
         let (reach, win) = self.far_reach(home, cells);
-        let mut fc: Vec<(u32, f32, f32, f32)> = vec![];
+        let mut fc: Vec<(u32, f32, f32, f32, f32)> = vec![];
         for c in 0..n {
-            let j = self.z.cell_zone[c] as usize;
-            if fw[c] <= 0.0 || t_z[j] <= 0.0 || fzone[j] <= 0.0 {
+            let sb = self.slot(c);
+            let fw_s = self.slot_w(sb, !home);
+            let t_sb = t_same[sb] + t_apart[sb];
+            if fw[c] <= 0.0 || t_sb <= 0.0 || fw_s <= 0.0 {
                 continue;
             }
-            let tot = (t_z[j] * fw[c] as f64 / fzone[j]) as f32;
+            let tot_same = (t_same[sb] * fw[c] as f64 / fw_s) as f32;
+            let tot_apart = (t_apart[sb] * fw[c] as f64 / fw_s) as f32;
+            let tot = tot_same + tot_apart;
             let v = scell.get(c).copied().unwrap_or(u32::MAX) as usize;
             let r = if v != u32::MAX as usize && fwsub[v] > 0.0 {
                 let wv = win.get(v).copied().unwrap_or(0.0);
@@ -2689,34 +2741,51 @@ impl DemandApi {
             } else {
                 0.0
             };
-            let non_z = (t_z[j] - r_z[j]).max(1e-12);
-            let walk_z = (w_z[j] - r_z[j] * w_z[j] / t_z[j] * lf).max(0.0);
-            let share = (walk_z / non_z).min(1.0) as f32;
-            let non = (tot - r).max(0.0);
+            let (r_same, r_apart) = if t_apart[sb] <= 0.0 {
+                (r, 0.0)
+            } else if t_same[sb] <= 0.0 {
+                (0.0, r)
+            } else {
+                let fa = (t_apart[sb] / t_sb) as f32;
+                (r * (1.0 - fa), r * fa)
+            };
+            let (wk_c, dr_c) = if t_same[sb] > 0.0 {
+                let rs = r_s[sb] * (t_same[sb] / t_sb);
+                let non_s = (t_same[sb] - rs).max(1e-12);
+                let walk_s = (w_s[sb] - rs * w_s[sb] / t_same[sb] * lf).max(0.0);
+                let share = (walk_s / non_s).min(1.0) as f32;
+                let non = (tot_same - r_same).max(0.0);
+                (non * share, non * (1.0 - share))
+            } else {
+                (0.0, 0.0)
+            };
+            let un_c = (tot_apart - r_apart).max(0.0);
             if tot > 0.0 || r > 0.0 {
-                fc.push((c as u32, r, non * share, non * (1.0 - share)));
+                fc.push((c as u32, r, wk_c, dr_c, un_c));
             }
         }
         // The rail chain is exact in total but blurred per place, so a far cell can get more rail
         // than the gravity sends it commuters (its non-rail goes to 0, and the far end adds up to
-        // more than the near end: 1.7% at a line's end on the test network). Scale walk and drive
-        // to the near end's totals, so every total is exact.
-        let (sw, sd) = fc.iter().fold((0f64, 0f64), |a, e| (a.0 + e.2 as f64, a.1 + e.3 as f64));
-        let (kw, kd) = ((if sw > 0.0 { walk / sw } else { 0.0 }) as f32, (if sd > 0.0 { drive / sd } else { 0.0 }) as f32);
+        // more than the near end: 1.7% at a line's end on the test network). Scale walk, drive and
+        // no-way to the near end's totals, so every total is exact.
+        let (sw, sd, sn) = fc.iter().fold((0f64, 0f64, 0f64), |a, e| (a.0 + e.2 as f64, a.1 + e.3 as f64, a.2 + e.4 as f64));
+        let (kw, kd, kn) = ((if sw > 0.0 { walk / sw } else { 0.0 }) as f32, (if sd > 0.0 { drive / sd } else { 0.0 }) as f32, (if sn > 0.0 { unr_near / sn } else { 0.0 }) as f32);
         for e in fc.iter_mut() {
             e.2 *= kw;
             e.3 *= kd;
+            e.4 *= kn;
         }
         // leave out the smallest far cells holding the last FLOW_CUT of the commuters: a
         // histogram on log2 of each cell's commuters, from the top down
-        let mass: f64 = fc.iter().map(|e| (e.1 + e.2 + e.3) as f64).sum();
+        let mass: f64 = fc.iter().map(|e| (e.1 + e.2 + e.3 + e.4) as f64).sum();
         const BINS: usize = 512;
-        let top = fc.iter().map(|e| e.1 + e.2 + e.3).fold(0f32, f32::max).max(1e-30);
+        let top = fc.iter().map(|e| e.1 + e.2 + e.3 + e.4).fold(0f32, f32::max).max(1e-30);
         let (hi, lo) = (top.log2() + 1e-3, top.log2() - 40.0);
         let bin = |x: f32| if x <= 0.0 { 0 } else { (((x.log2() - lo) / (hi - lo) * BINS as f32) as isize).clamp(0, BINS as isize - 1) as usize };
         let mut hist = vec![0f64; BINS];
         for e in &fc {
-            hist[bin(e.1 + e.2 + e.3)] += (e.1 + e.2 + e.3) as f64;
+            let s = e.1 + e.2 + e.3 + e.4;
+            hist[bin(s)] += s as f64;
         }
         let (mut cum, mut keep_from) = (0f64, 0usize);
         for b in (0..BINS).rev() {
@@ -2726,28 +2795,26 @@ impl DemandApi {
                 break;
             }
         }
-        let (mut kept, mut cut) = (vec![], [0f64; 3]);
+        let mut kept = vec![];
         for e in fc {
-            if bin(e.1 + e.2 + e.3) >= keep_from {
+            if bin(e.1 + e.2 + e.3 + e.4) >= keep_from {
                 kept.push(e);
-            } else {
-                cut[0] += e.1 as f64;
-                cut[1] += e.2 as f64;
-                cut[2] += e.3 as f64;
             }
         }
         // the cut is what the kept cells leave of the totals (the same as adding up the cells left
         // out, but free of rounding)
-        let far = |m: usize| kept.iter().map(|e| [e.1, e.2, e.3][m] as f64).sum::<f64>();
-        cut = [(rail - far(0)).max(0.0), (walk - far(1)).max(0.0), (drive - far(2)).max(0.0)];
-        let mut out = Vec::with_capacity(7 + 4 * kept.len());
+        let far = |m: usize| kept.iter().map(|e| [e.1, e.2, e.3, e.4][m] as f64).sum::<f64>();
+        let cut = [(rail - far(0)).max(0.0), (walk - far(1)).max(0.0), (drive - far(2)).max(0.0), (unr_near - far(3)).max(0.0)];
+        let mut out = Vec::with_capacity(9 + 5 * kept.len());
         out.extend([rail as f32, walk as f32, drive as f32, cut[0] as f32, cut[1] as f32, cut[2] as f32, kept.len() as f32]);
         out.extend(kept.iter().map(|e| e.0 as f32));
         out.extend(kept.iter().map(|e| e.1));
         out.extend(kept.iter().map(|e| e.2));
         out.extend(kept.iter().map(|e| e.3));
-        // T-2214: last, the selection's trips no way serves (not in its far cells yet, T-2256)
+        // T-2214, T-2256: no-way total, cut and per far cell
         out.push(unr_near as f32);
+        out.push(cut[3] as f32);
+        out.extend(kept.iter().map(|e| e.4));
         out
     }
 

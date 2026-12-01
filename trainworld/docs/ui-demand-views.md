@@ -361,7 +361,7 @@ riders counters keep their own smoothing (Live feel).
   "Trips to destinations here" or "Trips to and from here" (Total, both ends' legs summed [T-1903]); the selection's trip legs, local
   and with other places as its bubbles count them [T-3503] ("Trip legs per day"), and
   split (Train, Walking, Driving, and No route where it has any, its hover "No road joins their two ends", T-2215; the
-  far-end bubbles still count those trips as walking and driving, T-2256); no list of far-end places and no inter-city trips by place (the far end is on the map only) [T-1668]; for a single area the closest stations from its trip-weighted centre
+  far-end bubbles show No route the same way, T-2256); no list of far-end places and no inter-city trips by place (the far end is on the map only) [T-1668]; for a single area the closest stations from its trip-weighted centre
   [T-312, [ui-inspectors.md](ui-inspectors.md)]; purpose counts and shares for Work, School,
   Errands, Leisure, Airports, Medical, Attractions and Inter-city trips [T-142, T-192, T-263, T-1253,
   T-3510] that add up to the selection's trip legs under All purposes: each purpose with its

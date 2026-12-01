@@ -212,14 +212,15 @@ fn school_enrollment_sets_budget_and_only_child_cells_supply_homes() {
         assert!(a.solve(q));
     }
     let selected = a.selection(1, &[1]);
-    let school = &selected[72..108];
+    let stride = 30 + 4 * 2;
+    let school = &selected[2 * stride..3 * stride];
     assert!((school[..30].iter().sum::<f32>() - 180.0).abs() < 1e-3);
     assert!((school[30..].iter().sum::<f32>() - 180.0).abs() < 1e-3);
     let outbound_midday = (0..3).map(|m| school[m * 5 + 1]).sum::<f32>();
     let homeward_midday = (0..3).map(|m| school[15 + m * 5 + 1]).sum::<f32>();
     assert!((homeward_midday / outbound_midday - 20.5).abs() < 1e-3);
     let home_selected = a.selection(0, &[0]);
-    assert!((home_selected[72..102].iter().sum::<f32>() - 180.0).abs() < 1e-3);
+    assert!((home_selected[2 * stride..2 * stride + 30].iter().sum::<f32>() - 180.0).abs() < 1e-3);
     let (h, b) = school_fixture(149.0);
     let a = EverydayApi::new(&h, &b).unwrap();
     assert_eq!(a.totals[2], 0.0);
@@ -297,7 +298,8 @@ fn university_is_optional_independent_and_conserves_purpose_timing() {
     network(&mut a, 4000.0, [12.0;3]);
     for q in 0..5 { a.solve(q); }
     let selected=a.selection(1,&[0]);
-    let uni=&selected[108..144];
+    let stride = 30 + 4 * 2;
+    let uni=&selected[3 * stride..4 * stride];
     assert!((uni[..30].iter().sum::<f32>()-2.0*uni_total).abs()<1e-3);
     assert!((uni[30..].iter().sum::<f32>()-2.0*uni_total).abs()<1e-3);
     let outward_morning=(0..3).map(|m|uni[m*5]).sum::<f32>();
@@ -306,7 +308,7 @@ fn university_is_optional_independent_and_conserves_purpose_timing() {
     assert!((return_evening/uni_total-0.42).abs()<1e-5);
     let modes=a.cell_modes();
     for m in 0..3 {
-        let total=(0..4).map(|kind|(0..5).map(|q|selected[kind*36+m*5+q]+selected[kind*36+15+m*5+q]).sum::<f32>()).sum::<f32>();
+        let total=(0..4).map(|kind|(0..5).map(|q|selected[kind*stride+m*5+q]+selected[kind*stride+15+m*5+q]).sum::<f32>()).sum::<f32>();
         assert!((total-modes[(m+3)*2]).abs()<1e-3);
     }
     let mut bad:serde_json::Value=serde_json::from_str(&h).unwrap();
@@ -522,7 +524,7 @@ fn everyday_real_network() {
 fn selection_reference(a: &EverydayApi, end: u32, cells: &[u32], day: u32) -> Vec<f32> {
     let day = day as usize;
     let n = a.engine.city.len();
-    let stride = 30 + 3 * n;
+    let stride = 30 + 4 * n;
     let mut out = vec![0.0; a.totals.len() * stride];
     let mut selected = vec![false; n];
     for &c in cells {
@@ -537,6 +539,7 @@ fn selection_reference(a: &EverydayApi, end: u32, cells: &[u32], day: u32) -> Ve
             continue;
         }
         let pi = a.edge_pair.get(k).copied().unwrap_or(NONE);
+        let apart = a.apart(c, d);
         let base = kind * stride;
         for q in 0..5 {
             if let Some(st) = &a.per[q] {
@@ -545,9 +548,12 @@ fn selection_reference(a: &EverydayApi, end: u32, cells: &[u32], day: u32) -> Ve
                     let pr = if pi == NONE { 0.0 } else { st.probability[pi as usize][direction] };
                     let rail = w * share * pr;
                     let walk = (w * share - rail) * pw;
-                    let drive = (w * share - walk - rail).max(0.0);
-                    for (m, v) in [rail, walk, drive].into_iter().enumerate() {
+                    let rest = (w * share - walk - rail).max(0.0);
+                    let (drive, none) = if apart { (0.0, rest) } else { (rest, 0.0) };
+                    for (m, v) in [rail, walk, rest].into_iter().enumerate() {
                         out[base + direction * 15 + m * 5 + q] += v;
+                    }
+                    for (m, v) in [rail, walk, drive, none].into_iter().enumerate() {
                         out[base + 30 + m * n + far] += v;
                     }
                 }
@@ -660,7 +666,7 @@ fn airport_and_medical_purposes_conserve_and_stay_optional() {
     // T-4658: the visitors' share of the trips counts the other way round, the terminal at the home end
     let visitors = a.airport_visitor[0] as f64;
     assert!(visitors > 0.0 && visitors < 1.0, "{visitors}");
-    let stride = 30 + 3 * 2;
+    let stride = 30 + 4 * 2;
     let timing = |end: u32, cell: u32| {
         let selected = a.selection(end, &[cell]);
         let air = &selected[AIRPORT * stride..(AIRPORT + 1) * stride];

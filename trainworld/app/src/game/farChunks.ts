@@ -62,7 +62,7 @@ function plan(fe: FarEnd, rank: Uint32Array): Plan | null {
   const t = new Map<number, number>();
   for (let k = 0; k < fe.cells.length; k++) {
     const c = fe.cells[k];
-    const v = fe.farRail[k] + fe.farWalk[k] + fe.farDrive[k];
+    const v = fe.farRail[k] + fe.farWalk[k] + fe.farDrive[k] + fe.farNone[k];
     if (v > 0 && v < FAR_CHUNK && c < rank.length) small.push(c), t.set(c, (t.get(c) ?? 0) + v);
   }
   if (small.length < 2) return null;
@@ -95,14 +95,14 @@ function plan(fe: FarEnd, rank: Uint32Array): Plan | null {
 }
 
 /** A far end's cells and their trips by mode. */
-export type FarCells = Pick<FarEnd, "cells" | "farRail" | "farWalk" | "farDrive">;
+export type FarCells = Pick<FarEnd, "cells" | "farRail" | "farWalk" | "farDrive" | "farNone">;
 
 function apply(fe: FarEnd, p: Plan): FarCells {
-  const sum = new Map<number, [number, number, number]>();
+  const sum = new Map<number, [number, number, number, number]>();
   const add = (c: number, f: number, k: number) => {
     if (f <= 0) return;
-    const s = sum.get(c) ?? [0, 0, 0];
-    s[0] += f * fe.farRail[k], s[1] += f * fe.farWalk[k], s[2] += f * fe.farDrive[k];
+    const s = sum.get(c) ?? [0, 0, 0, 0];
+    s[0] += f * fe.farRail[k], s[1] += f * fe.farWalk[k], s[2] += f * fe.farDrive[k], s[3] += f * fe.farNone[k];
     sum.set(c, s);
   };
   for (let k = 0; k < fe.cells.length; k++) {
@@ -110,12 +110,13 @@ function apply(fe: FarEnd, p: Plan): FarCells {
     if (keep === undefined) add(c, 1, k);
     else add(c, keep, k), add(p.to.get(c)!, 1 - keep, k);
   }
-  const cells = [...sum.keys()].filter((c) => { const s = sum.get(c)!; return s[0] + s[1] + s[2] > 0; });
+  const cells = [...sum.keys()].filter((c) => { const s = sum.get(c)!; return s[0] + s[1] + s[2] + s[3] > 0; });
   return {
     cells: Uint32Array.from(cells),
     farRail: Float32Array.from(cells, (c) => sum.get(c)![0]),
     farWalk: Float32Array.from(cells, (c) => sum.get(c)![1]),
     farDrive: Float32Array.from(cells, (c) => sum.get(c)![2]),
+    farNone: Float32Array.from(cells, (c) => sum.get(c)![3]),
   };
 }
 

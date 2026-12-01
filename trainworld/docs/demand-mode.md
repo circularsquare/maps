@@ -146,9 +146,10 @@ serves**: those trips keep their place in every total, in no mode (`DemandApi::c
 `EverydayApi::cell_unreach_day`, the summaries' 14th number; driving is the rest), and of their
 riders the trains' room turns away, all stay home. Car ferries are no road (Anita, 2026-11-03): the
 player's ferry or train is an island's only way, and a rail bridge the player builds joins nothing.
-The everyday layer applies it per sample (a pair of subzones is on one pair of parts). The regional
-market applies it by 6 km zone (each zone on its main part's land, docs/regional.md 5.1, T-2216);
-the far-end selection does not yet (T-2256).
+The everyday layer applies it per sample (a pair of subzones is on one pair of parts), and both
+local layers apply it to a selection's far end (`DemandApi::flows_day` by slot,
+`EverydayApi::selection_sparse_day` per sample; T-2256). The regional market applies it by 6 km zone
+(each zone on its main part's land, docs/regional.md 5.1, T-2216).
 
 #### Weights, ferry fans, driving and parking
 
