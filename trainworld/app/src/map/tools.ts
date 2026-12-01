@@ -410,7 +410,10 @@ export class Tools {
     const edgePx = station ? SNAP_EDGE_PX : TRACK_EDGE_PX;
     // T-4682: a station goes on any track of a piece drawn track by track, so the reach is the pointer's usual one beyond
     // the piece's outermost track (6 m from the centre line on 4 tracks, more than the usual reach once zoomed in)
-    const wide = station ? this.outerTracks(w) : null, mPx = wide?.max ? this.pxPerMetre(fx, fy) : 0;
+    const wide = station ? this.outerTracks(w) : null;
+    // T-5091: with the track tool, any track end of a wide or shifted piece at a node is within snap reach
+    const nodeWide = !station && nodes && tool.peek() === "track" ? this.outerTracks(w) : null;
+    const mPx = wide?.max || nodeWide?.max ? this.pxPerMetre(fx, fy) : 0;
     // T-3162: single track picked beside double track drawn as two tracks: each of the two is a branch point across
     // its whole drawn width, so the pair's outer edge is the reach there
     const laneL = !station && tool.peek() === "track" && singleTrack.peek() ? laneState(this.map.getZoom()) : null;
@@ -423,14 +426,42 @@ export class Tools {
     // (zoomed out that was a long stretch of track); `roomSnap` moves it where the platform needs room
     nodes &&= !station;
     // T-3889: tram track joins train track, so every track is a snap target whichever is picked
-    const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], TRACK_NODE_PX * at[2]) : null;
+    const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], (TRACK_NODE_PX + (nodeWide?.max ?? 0) * mPx) * at[2]) : null;
     const nearEdges = at ? edgesNear(n, at[0], at[1], (station ? edgePx + (wide?.max ?? 0) * mPx : laneReach) * at[2]) : null;
+    const wideByNode = nodeWide ? this.nodeWideEdges(w) : null;
     for (const node of nodes ? nearNodes ?? w.nodes.values() : []) {
       if (node.bus || node.port || node.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no track to build on (T-1464)
       if (nodeOff(node.id, node.builtPorts)) continue; // T-3560, T-4400, T-4407
       const [lx, ly] = toLocal(node.lng, node.lat);
       const [x, y] = this.screen(lx, ly);
-      const d = (x - px) ** 2 + (y - py) ** 2;
+      let d = (x - px) ** 2 + (y - py) ** 2;
+      if (wideByNode) {
+        const atNode = wideByNode.get(node.id);
+        if (atNode) {
+          const k = kAtY(ly);
+          for (const e of atNode) {
+            const pts = n.edgePts.get(e.id);
+            if (!pts || pts.length < 6) continue;
+            const fromA = e.a === node.id, i = fromA ? 0 : pts.length - 6;
+            const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
+            if (!(ul > 0)) continue;
+            const offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [-LANE_HALF_M, -LANE_HALF_M, -LANE_HALF_M, LANE_HALF_M, LANE_HALF_M, LANE_HALF_M] : [0, 0, 0];
+            let lo = Infinity, hi = -Infinity;
+            for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
+              const o = offs[3 * tk + (fromA ? 1 : 2)];
+              if (o < lo) lo = o;
+              if (o > hi) hi = o;
+            }
+            if (!(lo <= hi)) continue;
+            const [x0, y0] = this.screen(lx + (uy / ul) * lo * k, ly - (ux / ul) * lo * k);
+            const [x1, y1] = hi === lo ? [x0, y0] : this.screen(lx + (uy / ul) * hi * k, ly - (ux / ul) * hi * k);
+            const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+            const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)) : 0;
+            const ds = (x0 + t * dx - px) ** 2 + (y0 + t * dy - py) ** 2;
+            if (ds < d) d = ds;
+          }
+        }
+      }
       if (d < best) {
         best = d;
         hit = { kind: "node", node: node.id, lx, ly };
@@ -576,11 +607,63 @@ export class Tools {
     return { join: [hit.lx - best.uy * off, hit.ly + best.ux * off], dot: [((near[0] - fx) / nl) * px0, ((near[1] - fy) / nl) * px0] };
   }
 
-  /** T-4674: the pointer (px, py, local units) as the join point at node `hit`; none zoomed out within DEAD_PX of the node,
-   * where the tracks are one stroke and the sim takes the middle ones */
-  pointerJoin(hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { join: [number, number] } | undefined {
+  /** T-4674, T-5091: the pointer (px, py, local units) as the join point at node `hit`; none zoomed out within DEAD_PX
+   * of the node, where the tracks are one stroke and the sim takes the middle ones. Places `dot` on the midpoint of the
+   * k tracks nearest the pointer on a wider or shifted piece at `hit`. */
+  pointerJoin(hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { join: [number, number]; dot?: [number, number] } | undefined {
     const [nx, ny] = this.screen(hit.lx, hit.ly), [qx, qy] = this.screen(px, py);
-    return laneState(this.map.getZoom()).t > 0 || Math.hypot(qx - nx, qy - ny) > DEAD_PX ? { join: [px, py] } : undefined;
+    if (!(laneState(this.map.getZoom()).t > 0 || Math.hypot(qx - nx, qy - ny) > DEAD_PX)) return undefined;
+    const w = clickWorld(), n = this.pickNet;
+    let dot: [number, number] | undefined;
+    if (w && n) {
+      const k = buildMode(true).count;
+      const atNode = this.nodeWideEdges(w).get(hit.node);
+      const wide = atNode?.reduce<TrackEdge | null>((best, e) => (e.tracks >= k && (!best || e.tracks > best.tracks) ? e : best), null);
+      if (wide) {
+        const ends = this.trackEndPts(n, wide, hit.node, hit.lx, hit.ly);
+        if (ends.length >= k) {
+          const pick = ends.length > k ? [...ends].sort((a, b) => Math.hypot(a[0] - px, a[1] - py) - Math.hypot(b[0] - px, b[1] - py)).slice(0, k) : ends;
+          let mx = 0, my = 0;
+          for (const p of pick) (mx += p[0]), (my += p[1]);
+          const [dx, dy] = this.screen(mx / pick.length, my / pick.length);
+          if (Math.hypot(dx - nx, dy - ny) > 0.5) dot = [dx - nx, dy - ny];
+        }
+      }
+    }
+    return dot ? { join: [px, py], dot } : { join: [px, py] };
+  }
+
+  nodeWideEdges_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
+  /** T-5091: per node, the pieces ending there with tracks off the centre line (`outerTracks`), kept while `w.edges` is the same */
+  nodeWideEdges(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge[]> {
+    if (this.nodeWideEdges_?.edges !== w.edges) {
+      const wide = this.outerTracks(w).byEdge, at = new Map<number, TrackEdge[]>();
+      for (const e of w.edges) {
+        if (!wide.has(e.id)) continue;
+        for (const node of e.a === e.b ? [e.a] : [e.a, e.b]) {
+          const list = at.get(node);
+          list ? list.push(e) : at.set(node, [e]);
+        }
+      }
+      this.nodeWideEdges_ = { edges: w.edges, at };
+    }
+    return this.nodeWideEdges_.at;
+  }
+
+  /** T-5091: each track end of piece `e` at node `(lx, ly)` as drawn where it meets the node, local units */
+  trackEndPts(n: NonNullable<Tools["pickNet"]>, e: TrackEdge, node: number, lx: number, ly: number): [number, number][] {
+    const pts = n.edgePts.get(e.id);
+    if (!pts || pts.length < 6) return [];
+    const fromA = e.a === node, i = fromA ? 0 : pts.length - 6;
+    const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
+    if (!(ul > 0)) return [];
+    const k = kAtY(ly), offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [-LANE_HALF_M, -LANE_HALF_M, -LANE_HALF_M, LANE_HALF_M, LANE_HALF_M, LANE_HALF_M] : [0, 0, 0];
+    const out: [number, number][] = [];
+    for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
+      const o = offs[3 * tk + (fromA ? 1 : 2)] * k;
+      out.push([lx + (uy / ul) * o, ly - (ux / ul) * o]);
+    }
+    return out;
   }
 
   wideEnds_: { edges: unknown; nodes: Set<number> } | null = null;

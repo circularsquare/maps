@@ -389,10 +389,11 @@ impl TrackApi {
         } else {
             None
         };
-        // T-4727: a single carries on the track it starts from (or ends on) along that track's line: it is laid in that
-        // track's frame, between the track's points at its ends (`sa`, `sb`), and its centre line is that moved `shift` m to
-        // the right, so it leaves each node on the node's heading; its curves keep the least radius on the centre line
-        self.route_shift = if tracks == 1 && !quad && !self.beside_on && tram_leads.is_none() { self.route_shift_of(&ra, &rb, &pis, lift) } else { 0.0 };
+        // T-4727, T-5091: a route carrying on from track(s) off the centre line (a single off a double or wider piece,
+        // or adjacent tracks off a wider piece / shifted piece) is laid in those tracks' frame (`sa`, `sb`), and its
+        // centre line is that moved `shift` m to the right, so it leaves each node on the node's heading; curves keep
+        // the least radius on the centre line
+        self.route_shift = if !quad && !self.beside_on && tram_leads.is_none() { self.route_shift_of(&ra, &rb, &pis, lift, tracks) } else { 0.0 };
         let shift = self.route_shift;
         let cap = if shift != 0.0 { cap.max(r_min + shift.abs()) } else { cap };
         let sa = on_track(&ra, shift, pis.first().map_or((rb.x, rb.y), |p| (p.x, p.y)), scaled);
@@ -530,8 +531,15 @@ impl TrackApi {
         if cm != 0 {
             for o in ops.iter_mut() {
                 if let Op::Edge { id, data: Some(d) } = o {
-                    if let ([t], true) = (d.tracks.recs_mut(), self.route_pieces.contains(id)) {
-                        t.off = Some(cm);
+                    if self.route_pieces.contains(id) {
+                        let recs = d.tracks.recs_mut();
+                        let n = recs.len();
+                        let half = (n as f64 - 1.0) / 2.0;
+                        for (slot, t) in recs.iter_mut().enumerate() {
+                            let def = ((half - slot as f64) * TRACK_PITCH_M * 100.0).round() as i16;
+                            let off = t.off.unwrap_or(def).saturating_add(cm);
+                            t.off = (n >= 2 || off != 0).then_some(off);
+                        }
                     }
                 }
             }
@@ -649,18 +657,18 @@ impl TrackApi {
         Ok((Op::Batch(ops), verts, new_nodes, new_edges))
     }
 
-    /// T-4727: how far left of a single route's centre line, m looking from its start `ra` to its end `rb` (`pis` the
-    /// corners between, `free` the ends on open ground), its track runs: the offset of the track each other end carries on
-    /// (`end_track_off`, 0 on a centre line or at a node with no track, which stays where it is), where they agree; 0 where they differ, so each end meets its own track as
-    /// before (a branch off a double that ends on single track keeps that end's line, the drawing easing the other).
-    fn route_shift_of(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2]) -> f64 {
+    /// T-4727, T-5091: how far left of a route's centre line, m looking from its start `ra` to its end `rb` (`pis` the
+    /// corners between, `free` the ends on open ground), its tracks run: the midpoint offset of the tracks each other
+    /// end carries on (`end_track_off`, 0 on a centre line or at a node with no track, which stays where it is), where
+    /// they agree; 0 where they differ, so each end meets its own tracks as before.
+    fn route_shift_of(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> f64 {
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
         out.extend_from_slice(pis);
         out.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
         let at = self.join_at;
-        let a = (!free[0]).then(|| self.end_track_off(ra, &out, (at[0], at[1])));
+        let a = (!free[0]).then(|| self.end_track_off(ra, &out, (at[0], at[1]), tracks));
         out.reverse();
-        let b = (!free[1]).then(|| -self.end_track_off(rb, &out, (at[2], at[3])));
+        let b = (!free[1]).then(|| -self.end_track_off(rb, &out, (at[2], at[3]), tracks));
         match (a, b) {
             (Some(a), Some(b)) if (a - b).abs() > 0.005 => 0.0,
             (Some(s), _) | (None, Some(s)) => s,
@@ -668,27 +676,32 @@ impl TrackApi {
         }
     }
 
-    /// T-4727: where across its node, m left looking out along the route (`out` its corners from there, `at` the pointer's
-    /// join point), the track lies that a single drawn from route end `r` carries on: the track end it links to
-    /// (`link_pick`), the track of a piece of 3 or more it joins at that piece's end (`bundle_ends`), the track of double
-    /// track its join names (`end_joins`, where `drawn_tracks` draws it), or the track of single track with a base offset it
-    /// starts on; 0 for none.
-    fn end_track_off(&self, r: &Resolved, out: &[Pi], at: (f64, f64)) -> f64 {
+    /// T-4727, T-5091: where across its node, m left looking out along the route (`out` its corners from there, `at`
+    /// the pointer's join point), the tracks lie that a `tracks`-track route drawn from route end `r` carries on:
+    /// for single track, the track end it links to (`link_pick`), the track of a piece of 3 or more it joins
+    /// (`bundle_ends`), the track of double track its join names (`end_joins`), or a shifted single's base offset;
+    /// for 2 or more tracks, the midpoint of adjacent tracks picked on a wider piece (`bundle_ends`) or of an already
+    /// shifted piece of the same track count; 0 for none or a non-adjacent split.
+    fn end_track_off(&self, r: &Resolved, out: &[Pi], at: (f64, f64), tracks: u8) -> f64 {
         let net = &self.w.net;
         if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
             return 0.0;
         }
-        // (track `key` of piece `e`, its offset looking out from the node across its end `w` there)
-        let across = |e: u32, key: u8, w: u32| {
-            let off = net.piece_tracks(e).map(|t| net.track(t)).find(|t| t.key == key).map_or(0.0, |t| t.off as f64);
-            if w == 1 { off } else { -off }
-        };
-        if let Some((c, slot)) = link_pick(net, r, out, at) {
-            return across(c >> 1, net.edge_recs[(c >> 1) as usize].recs()[slot].key, c & 1);
+        let k = tracks as usize;
+        if k == 1 {
+            // (track `key` of piece `e`, its offset looking out from the node across its end `w` there)
+            let across = |e: u32, key: u8, w: u32| {
+                let off = net.piece_tracks(e).map(|t| net.track(t)).find(|t| t.key == key).map_or(0.0, |t| t.off as f64);
+                if w == 1 { off } else { -off }
+            };
+            if let Some((c, slot)) = link_pick(net, r, out, at) {
+                return across(c >> 1, net.edge_recs[(c >> 1) as usize].recs()[slot].key, c & 1);
+            }
         }
         if r.ops.is_empty() && net.node_ok(r.node) {
-            if let Some(p) = end_pick(net, r, out, at, 1).filter(|p| net.edge_recs[p.edge as usize].n() >= 3) {
-                return p.slots[0].1;
+            if let Some(p) = end_pick(net, r, out, at, k).filter(|p| k >= 2 || net.edge_recs[p.edge as usize].n() >= 3) {
+                let adjacent = p.slots.windows(2).all(|w| w[0].0.abs_diff(w[1].0) == 1);
+                return if adjacent && !p.slots.is_empty() { (p.slots[0].1 + p.slots[p.slots.len() - 1].1) / 2.0 } else { 0.0 };
             }
         }
         let (th, _) = leaving(net, r, out);
@@ -708,16 +721,30 @@ impl TrackApi {
                 .collect(),
             None => vec![],
         };
-        let own = end_joins(net, r, out, at, true).0;
-        if own == 1 || own == 2 {
-            let h = net.join_reach(ends.iter().filter(|x| x.2 && net.edge_tracks[x.0 as usize] >= 2).map(|x| x.0));
-            return if own == 1 { h } else { -h };
+        if k == 1 {
+            let own = end_joins(net, r, out, at, true).0;
+            if own == 1 || own == 2 {
+                let h = net.join_reach(ends.iter().filter(|x| x.2 && net.edge_tracks[x.0 as usize] >= 2).map(|x| x.0));
+                return if own == 1 { h } else { -h };
+            }
+            // single track with a base offset of its own: the route starts on its track
+            return ends
+                .iter()
+                .find_map(|&(e, h, _)| match net.edge_recs[e as usize].recs() {
+                    [t] => t.off.map(|c| c as f64 / 100.0 * (th - h).cos().signum()),
+                    _ => None,
+                })
+                .unwrap_or(0.0);
         }
-        // single track with a base offset of its own: the route starts on its track
+        // T-5091: a shifted piece of the same track count carries on along its tracks' midpoint
         ends.iter()
-            .find_map(|&(e, h, _)| match net.edge_recs[e as usize].recs() {
-                [t] => t.off.map(|c| c as f64 / 100.0 * (th - h).cos().signum()),
-                _ => None,
+            .find_map(|&(e, h, across)| {
+                if !across || net.edge_tracks[e as usize] != tracks {
+                    return None;
+                }
+                let (lo, hi) = net.piece_tracks(e).map(|t| net.track(t).off as f64).fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), o| (lo.min(o), hi.max(o)));
+                let mid = (lo + hi) / 2.0;
+                (lo.is_finite() && mid.abs() > 1e-4).then(|| mid * (th - h).cos().signum())
             })
             .unwrap_or(0.0)
     }

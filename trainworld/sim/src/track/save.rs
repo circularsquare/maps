@@ -1565,8 +1565,8 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let recs = d.tracks.recs();
         // (single track's way is its record's own, T-3094, and a double's is the running side's or its own: neither holds a set flag)
         let player = |t: &TrackRec| t.set && recs.len() >= 3 && level as u64 >= SET_BODY_LEVEL;
-        // (T-4727: single track's base offset, its varint's bit 4)
-        let offset = |t: &TrackRec| t.off.filter(|&c| c != 0 && level as u64 >= OFFSET_BODY_LEVEL);
+        // (T-4727, T-4865, T-5091: a track's base offset, its varint's bit 4; 0 is stored on 2+ tracks where a shifted track sits on the centre line)
+        let offset = |t: &TrackRec| t.off.filter(|&c| (c != 0 || recs.len() >= 2) && level as u64 >= OFFSET_BODY_LEVEL);
         let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2] || player(t));
         let held = |s: usize| d.tracks.holds(s);
         w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
@@ -2876,9 +2876,9 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
                 for _ in 0..zones {
                     (r.u()?, r.u()?, r.i()?, r.u()?);
                 }
-                // (no writer makes 0, which is none, or i16::MIN, which has no opposite for the other way along)
+                // (i16::MIN has no opposite for the other way along; 0 is kept on 2+ tracks below)
                 match i16::try_from(c) {
-                    Ok(c) if level >= OFFSET_BODY_LEVEL && zones == 0 && c != i16::MIN => base = (c != 0).then_some(c),
+                    Ok(c) if level >= OFFSET_BODY_LEVEL && zones == 0 && c != i16::MIN => base = Some(c),
                     _ => *unknown += 1,
                 }
             }
@@ -2917,9 +2917,9 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
                 tracks.recs_mut()[s].held = false;
             }
         }
-        // T-4727, T-4865: each track's base offset (`TrackRec::off`), if stored
+        // T-4727, T-4865, T-5091: each track's base offset (`TrackRec::off`), if stored
         for (t, &o) in tracks.recs_mut().iter_mut().zip(&offs) {
-            t.off = o;
+            t.off = o.filter(|&c| c != 0 || n >= 2);
         }
         if !tracks.valid() {
             // a join this build cannot hold (left or right on a bundle): kept as the old rule's

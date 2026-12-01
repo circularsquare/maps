@@ -228,3 +228,86 @@ fn t4865_track_spacing() {
     let lp_offs: Vec<Option<i16>> = b.w.net.edge_recs[lp as usize].recs().iter().map(|r| r.off).collect();
     assert_eq!(lp_offs, vec![None, None], "station loop on shifted single clears off");
 }
+
+/// T-5091: extending any adjacent k tracks from a wider bundle (including even from odd and odd from even) lays them
+/// straight on those tracks' own line with no ghost offset or taper, saves/reloads cleanly (including a 0 cm shifted
+/// track), and continues straight on subsequent segments.
+#[test]
+fn t5091_extend_adjacent_tracks_from_wider_bundle() {
+    // 1. Even from odd: 2 tracks from a 5-track end (+8, +4, 0, -4, -8)
+    for (aim, want_cm, label) in [
+        (6.0, vec![Some(800), Some(400)], "5->2 outer north"),
+        (2.0, vec![Some(400), Some(0)], "5->2 inner north (includes 0 cm)"),
+        (-2.0, vec![Some(0), Some(-400)], "5->2 inner south (includes 0 cm)"),
+        (-6.0, vec![Some(-400), Some(-800)], "5->2 outer south"),
+    ] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 5, false), 0, "{label}: {}", a.issues());
+        let j = node_near(&a, 1000.0, 0.0);
+        let mid = (want_cm[0].unwrap() + want_cm[1].unwrap()) as f64 / 200.0;
+        a.set_route_join(&[1000.0, aim, f64::NAN, f64::NAN]);
+        // preview ghost must sit on `mid` all along (no offset/taper)
+        let pv = a.preview_route(&ends(at_node(&a, j), free(1200.0, mid)), &[], 2, false);
+        assert!(pv[0] == 1.0, "{label}: preview ok");
+        let n_verts = pv[3] as usize;
+        let pts = &pv[5 + 4 * n_verts..];
+        assert!(pts.len() >= 6, "{label}: preview has points");
+        for pt in pts.chunks_exact(3) {
+            assert!((pt[1] - mid).abs() < 1e-3, "{label}: ghost y={} expected {mid}", pt[1]);
+        }
+        // build it
+        a.set_route_join(&[1000.0, aim, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(1200.0, mid)), &[], 2, false), 0, "{label}: {}", a.issues());
+        assert!(a.route_arc().is_empty(), "{label}: straight, no arc");
+        let d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+        let offs: Vec<Option<i16>> = a.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect();
+        assert_eq!(offs, want_cm, "{label}: stored offsets");
+        let (drawn, _) = a.w.net.drawn_tracks();
+        let mut got_drawn: Vec<[f32; 2]> = a.w.net.piece_tracks(d).map(|t| drawn[t.0 as usize]).collect();
+        got_drawn.sort_by(|x, y| y[0].total_cmp(&x[0]));
+        let want_f: Vec<[f32; 2]> = want_cm.iter().map(|c| [c.unwrap() as f32 / 100.0; 2]).collect();
+        assert_eq!(got_drawn, want_f, "{label}: drawn straight with no taper");
+        // save/load round-trip (especially important for Some(0)!)
+        let bytes = a.save();
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&bytes), "{label}: load");
+        assert_eq!(b.save(), bytes, "{label}: save round-trip identical");
+        let offs_b: Vec<Option<i16>> = b.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect();
+        assert_eq!(offs_b, want_cm, "{label}: loaded offsets");
+        // continue a 2nd segment straight from the shifted double
+        let f = a.w.net.edge_b[d as usize];
+        a.set_route_join(&[f64::NAN; 4]);
+        assert_eq!(a.add_route(&ends(at_node(&a, f), free(1400.0, mid)), &[], 2, false), 0, "{label} cont: {}", a.issues());
+        assert!(a.route_arc().is_empty(), "{label} cont: straight");
+        let d2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != d && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+        let offs2: Vec<Option<i16>> = a.w.net.edge_recs[d2 as usize].recs().iter().map(|r| r.off).collect();
+        assert_eq!(offs2, want_cm, "{label} cont: keeps offsets");
+    }
+
+    // 2. Any adjacent 2 or 3 tracks from a 6-track end (+10, +6, +2, -2, -6, -10)
+    for (k, aim, want_f) in [
+        (2u8, 8.0, vec![10.0f32, 6.0]),
+        (2, 4.0, vec![6.0, 2.0]),
+        (2, 0.0, vec![2.0, -2.0]),
+        (2, -4.0, vec![-2.0, -6.0]),
+        (2, -8.0, vec![-6.0, -10.0]),
+        (3, 6.0, vec![10.0, 6.0, 2.0]),
+        (3, 2.0, vec![6.0, 2.0, -2.0]),
+        (3, -2.0, vec![2.0, -2.0, -6.0]),
+        (3, -6.0, vec![-2.0, -6.0, -10.0]),
+    ] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 6, false), 0, "6->{k}@{aim}: {}", a.issues());
+        let j = node_near(&a, 1000.0, 0.0);
+        let mid = (want_f[0] + want_f[want_f.len() - 1]) as f64 / 2.0;
+        a.set_route_join(&[1000.0, aim, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(1200.0, mid)), &[], k, false), 0, "6->{k}@{aim}: {}", a.issues());
+        assert!(a.route_arc().is_empty(), "6->{k}@{aim}: straight");
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == k).unwrap();
+        let (drawn, _) = a.w.net.drawn_tracks();
+        let mut got: Vec<[f32; 2]> = a.w.net.piece_tracks(e).map(|t| drawn[t.0 as usize]).collect();
+        got.sort_by(|x, y| y[0].total_cmp(&x[0]));
+        let want: Vec<[f32; 2]> = want_f.iter().map(|&v| [v; 2]).collect();
+        assert_eq!(got, want, "6->{k}@{aim}: drawn straight on picked tracks");
+    }
+}

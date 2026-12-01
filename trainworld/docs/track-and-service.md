@@ -1070,8 +1070,7 @@ more than k (a single only onto 3 or more; at a double's end it keeps its join) 
 to nothing across the node as it stands), those nearest the pointer's join point (none, or zoomed out within 3 px of
 the node: the middle; ties toward the side the route leaves to, else the running side), the nearest of all where fewer
 are free. Each drawn track is linked (`Join::Link`) and paired with one, left to right in order, so they never cross;
-a picked loose end stops being loose. Picked tracks side by side keep the route one piece, its tracks drawn where theirs
-meet the node (`drawn_tracks`). Otherwise the route **parts** (`part_route`): back along its last piece a new node ends
+a picked loose end stops being loose. Picked tracks side by side keep the route one piece, laid in those tracks' frame (`route_shift_of`, `TrackRec::off` shifted by their midpoint, T-5091) so it runs straight on their own line with no jog or taper; continuing from a shifted piece of the same track count keeps that line. Otherwise the route **parts** (`part_route`): back along its last piece a new node ends
 the drawn piece, and from there each run of picked tracks side by side goes on as a piece of its own, linked at both
 ends, over the length the widest run's S needs at the route's speed (`geom::s_len`, its sideways move from the drawn
 tracks' places to the picked ones'), shorter where the piece is short down to the 40 km/h length, never within
