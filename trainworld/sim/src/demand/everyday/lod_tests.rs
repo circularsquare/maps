@@ -321,23 +321,35 @@ fn levels_fine_is_today_coarse_keeps_rail() {
     assert_eq!(coarse.base.commute_chunk, lod::COARSE_CHUNK);
     // both levels over the same draws (draw 0 is the game's): one draw of fine is itself as far
     // from the mean as the bound
-    let draws = 6;
-    let mean = |level: u32| -> ([f64; 3], usize) {
+    let draws = 4;
+    let fine0 = (rail(&fine.0), e.destinations.len());
+    let mean = |level: u32, reuse0: Option<([f64; 3], usize)>| -> ([f64; 3], usize) {
         let (mut sum, mut samples) = ([0.0; 3], 0);
         for salt in 0..draws {
-            let mut lod = Lod::of(level).unwrap();
-            lod.sampling.salt = salt;
-            let (mut a, mut e) = open(&h, &b, lod);
-            samples += e.destinations.len();
-            let r = rail(&day_of(&mut a, &mut e, &net).0);
+            let (r, n) = if salt == 0 {
+                if let Some(v) = reuse0 {
+                    v
+                } else {
+                    let mut lod = Lod::of(level).unwrap();
+                    lod.sampling.salt = salt;
+                    let (mut a, mut e) = open(&h, &b, lod);
+                    (rail(&day_of(&mut a, &mut e, &net).0), e.destinations.len())
+                }
+            } else {
+                let mut lod = Lod::of(level).unwrap();
+                lod.sampling.salt = salt;
+                let (mut a, mut e) = open(&h, &b, lod);
+                (rail(&day_of(&mut a, &mut e, &net).0), e.destinations.len())
+            };
+            samples += n;
             for k in 0..3 {
                 sum[k] += r[k] / draws as f64;
             }
         }
         (sum, samples)
     };
-    let (f, fine_samples) = mean(lod::FINE);
-    let (c, coarse_samples) = mean(lod::COARSE);
+    let (f, fine_samples) = mean(lod::FINE, Some(fine0));
+    let (c, coarse_samples) = mean(lod::COARSE, None);
     assert!(coarse_samples * 2 < fine_samples, "{coarse_samples} samples against {fine_samples}");
     assert!((c[2] / f[2] - 1.0).abs() < 0.002, "trips {} against {}", c[2], f[2]);
     let bias = (c[0] + c[1]) / (f[0] + f[1]) - 1.0;

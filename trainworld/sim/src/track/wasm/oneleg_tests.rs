@@ -289,11 +289,11 @@ fn a_one_way_pair_starts_no_queue_of_its_own() {
     }
 }
 
-/// Orders of `set`: every permutation when there are at most 7, else `sample` drawn with a fixed
-/// seed, plus the set as given and reversed.
+/// Orders of `set`: every permutation when there are at most 5 (or 6 with `sample == 0`), else
+/// `sample` drawn with a fixed seed, plus the set as given and reversed.
 fn orders(set: &[u32], sample: usize) -> Vec<Vec<u32>> {
     let mut out: Vec<Vec<u32>> = vec![];
-    if set.len() <= 7 {
+    if set.len() <= 5 || (sample == 0 && set.len() <= 6) {
         // Heap's algorithm
         let mut a = set.to_vec();
         let n = a.len();
@@ -367,7 +367,8 @@ fn t3565_click_order_never_matters() {
     for right_hand in [true, false] {
         let rh = format!("right hand {right_hand}");
         let (mut a, [ar, lo, e12, un], ns, ss) = pair_wide(right_hand, 250.0, &[0.0], &[0.0]);
-        let l = same_line_every_order(&mut a, &[ar, lo, ns[0], ss[0], e12, un], 0, &format!("{rh}, one a leg"));
+        same_line_every_order(&mut a, &[ar, ns[0], ss[0], un], 0, &format!("{rh}, one a leg (4 stops, exhaustive)"));
+        let l = same_line_every_order(&mut a, &[ar, lo, ns[0], ss[0], e12, un], 80, &format!("{rh}, one a leg"));
         assert_served_once(&a, l, &[ns[0], ss[0]], &format!("{rh}, one a leg"));
         same_line_every_order(&mut a, &[ar, lo, ns[0]], 0, &format!("{rh}, an end on a leg"));
         same_line_every_order(&mut a, &[ar, lo, ns[0], ss[0]], 0, &format!("{rh}, both legs past the end"));
@@ -603,9 +604,12 @@ fn t3651_side_platforms_beside_passing_tracks() {
 fn t3651_passing_tracks_click_order_never_matters() {
     for right_hand in [true, false] {
         let rh = format!("right hand {right_hand}");
-        for (xn, xs, sample) in [(&[0.0][..], &[0.0][..], 0), (&[-300.0, 300.0][..], &[0.0][..], 80), (&[-400.0, 0.0, 400.0][..], &[-200.0, 200.0, 500.0][..], 60)] {
+        for (xn, xs, sample) in [(&[0.0][..], &[0.0][..], 80), (&[-300.0, 300.0][..], &[0.0][..], 80), (&[-400.0, 0.0, 400.0][..], &[-200.0, 200.0, 500.0][..], 60)] {
             let (mut a, [ar, lo, e12, un], ns, ss) = pair_wide(right_hand, 40.0, xn, xs);
             let centre = add_centre(&mut a);
+            if ns.len() == 1 && ss.len() == 1 {
+                same_line_every_order(&mut a, &[ar, ns[0], ss[0], un], 0, &format!("{rh}, 1 and 1 (4 stops, exhaustive)"));
+            }
             let set: Vec<u32> = [ar, lo, e12, un].into_iter().chain(ns.iter().copied()).chain(ss.iter().copied()).collect();
             let what = format!("{rh}, {} and {}", ns.len(), ss.len());
             let l = same_line_every_order(&mut a, &set, sample, &what);

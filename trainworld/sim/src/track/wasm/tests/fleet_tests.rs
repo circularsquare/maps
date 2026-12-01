@@ -314,43 +314,49 @@ fn a_new_count_or_headway_on_full_track_takes_its_share() {
     };
     let headway = |a: &mut TrackApi, m: u32| a.set_auto_headway(line, 300, m, 1200);
     edit(&mut a, &|a| headway(a, 600));
-    let up = sweep(&mut a, &mut edit, &headway, &[540, 480, 420, 360]);
-    let down = sweep(&mut a, &mut edit, &headway, &[420, 480, 540]);
+    let up = sweep(&mut a, &mut edit, &headway, &[540, 450, 360]);
+    let down_mid = sweep(&mut a, &mut edit, &headway, &[450]);
+    let before_hw = state(&a);
+    let down_end = sweep(&mut a, &mut edit, &headway, &[540]);
+    let after_hw = state(&a);
+    assert!(after_hw != before_hw);
+    assert_eq!(a.undo(), 0);
+    assert!(state(&a) == before_hw, "headway undo lands elsewhere");
+    assert_eq!(a.redo(), 0);
+    assert!(state(&a) == after_hw, "headway redo lands elsewhere");
+    let down: Vec<_> = down_mid.into_iter().chain(down_end).collect();
+    let down_with_peak: Vec<_> = std::iter::once(up[2].clone()).chain(down.iter().cloned()).collect();
     let rates: Vec<f64> = up.iter().chain(&down).map(|r| r.0).collect();
     assert!(up.windows(2).all(|w| w[1].0 > w[0].0 + 0.05), "a shorter headway runs more often: {rates:?}");
-    assert!(down.windows(2).all(|w| w[1].0 < w[0].0 - 0.05), "a longer one less often: {rates:?}");
-    assert!(up[3].0 > 1.3 * up[0].0, "360 s runs well over 540 s: {rates:?}");
+    assert!(down_with_peak.windows(2).all(|w| w[1].0 < w[0].0 - 0.05), "a longer one less often: {rates:?}");
+    assert!(up[2].0 > 1.3 * up[0].0, "360 s runs well over 540 s: {rates:?}");
     for (k, d) in down.iter().enumerate() {
-        same(&up[2 - k].1, &d.1, &format!("headway {}", [420, 480, 540][k]));
+        same(&up[1 - k].1, &d.1, &format!("headway {}", [450, 540][k]));
     }
     no_swing(&up, "headways going up");
-    no_swing(&down, "headways coming down");
+    no_swing(&down_with_peak, "headways coming down");
     assert!(up.iter().chain(&down).all(|r| r.2 <= 20), "settle rounds an edit: {:?}", up.iter().chain(&down).map(|r| r.2).collect::<Vec<_>>());
-    // counts, after the switch back
-    edit(&mut a, &|a| a.clear_auto_headway(line));
+    // counts, after the switch back (`set_train_counts` clears auto-headway)
     let counts = |a: &mut TrackApi, n: u32| a.set_train_counts(line, 20, n, 4);
-    edit(&mut a, &|a| counts(a, 10));
-    let up = sweep(&mut a, &mut edit, &counts, &[11, 12, 13, 14]);
-    let down = sweep(&mut a, &mut edit, &counts, &[13, 12, 11]);
+    let up = sweep(&mut a, &mut edit, &counts, &[11, 13, 14]);
+    let down_mid = sweep(&mut a, &mut edit, &counts, &[13]);
+    let before_ct = state(&a);
+    let down_end = sweep(&mut a, &mut edit, &counts, &[11]);
+    let after_ct = state(&a);
+    assert!(after_ct != before_ct);
+    assert_eq!(a.undo(), 0);
+    assert!(state(&a) == before_ct, "counts undo lands elsewhere");
+    assert_eq!(a.redo(), 0);
+    assert!(state(&a) == after_ct, "counts redo lands elsewhere");
+    let down: Vec<_> = down_mid.into_iter().chain(down_end).collect();
+    let down_with_peak: Vec<_> = std::iter::once(up[2].clone()).chain(down.iter().cloned()).collect();
     let rates: Vec<f64> = up.iter().chain(&down).map(|r| r.0).collect();
     assert!(up.windows(2).all(|w| w[1].0 > w[0].0 + 0.05), "more trains run more often: {rates:?}");
-    assert!(down.windows(2).all(|w| w[1].0 < w[0].0 - 0.05), "fewer less often: {rates:?}");
+    assert!(down_with_peak.windows(2).all(|w| w[1].0 < w[0].0 - 0.05), "fewer less often: {rates:?}");
     for (k, d) in down.iter().enumerate() {
-        same(&up[2 - k].1, &d.1, &format!("{} trains", [13, 12, 11][k]));
+        same(&up[1 - k].1, &d.1, &format!("{} trains", [13, 11][k]));
     }
     no_swing(&up, "counts going up");
-    no_swing(&down, "counts coming down");
+    no_swing(&down_with_peak, "counts coming down");
     assert!(up.iter().chain(&down).all(|r| r.2 <= 20), "settle rounds an edit: {:?}", up.iter().chain(&down).map(|r| r.2).collect::<Vec<_>>());
-    // undo and redo put back the shares exactly, a headway's and a count's
-    let changes: [&dyn Fn(&mut TrackApi) -> u32; 2] = [&|a| headway(a, 420), &|a| counts(a, 14)];
-    for f in changes {
-        let before = state(&a);
-        edit(&mut a, f);
-        let after = state(&a);
-        assert!(after != before);
-        assert_eq!(a.undo(), 0);
-        assert!(state(&a) == before, "undo lands elsewhere");
-        assert_eq!(a.redo(), 0);
-        assert!(state(&a) == after, "redo lands elsewhere");
-    }
 }

@@ -70,7 +70,7 @@ impl Selection {
         out
     }
     /// `selection_flows`'s layout: every global zone, each with its x, y and place.
-    fn dense(&self, m: &Market) -> Vec<f64> {
+    pub(super) fn dense(&self, m: &Market) -> Vec<f64> {
         let (np, ng) = (m.places.len(), m.n_gid);
         let head = 1 + 8 * np;
         let tail = head + 7 * ng;

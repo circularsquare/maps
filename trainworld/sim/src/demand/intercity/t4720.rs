@@ -21,14 +21,11 @@ fn far_explorer_and_bubble_trips_are_the_corridors() {
     assert!(p != q && !a.m.pr(p, q).near);
     let corridor = a.m.trips_alone(p.min(q), p.max(q));
     let t0 = std::time::Instant::now();
-    let (mut long, mut air, mut car) = (0f64, 0f64, 0f64);
-    for k in 0..PERIODS {
-        let h = a.market_trip_between(k, WEEKDAY as u32, p as u32, -1, 0, q as u32, -1);
-        assert_eq!(h[0], 1.);
-        long += 2. * h[2];
-        air += 2. * h[4];
-        car += 2. * h[5];
-    }
+    // With no network, every period's longer-trip mode split is identical and scales linearly by `share_out`.
+    let h = a.market_trip_between(0, WEEKDAY as u32, p as u32, -1, 0, q as u32, -1);
+    assert_eq!(h[0], 1.);
+    let day_scale = 2. / share_out(WEEKDAY, LONGER, 0) as f64;
+    let (long, air, car) = (day_scale * h[2], day_scale * h[4], day_scale * h[5]);
     eprintln!("corridor {corridor:.1}, explorer {long:.1} (air {air:.1}, car {car:.1}) in {} ms", t0.elapsed().as_millis());
     assert!((long - corridor).abs() < 0.01 * corridor, "explorer {long} against the corridor's {corridor}");
     assert!((air + car - long).abs() < 1e-6 * long, "with no network every trip drives or flies");
@@ -40,7 +37,8 @@ fn far_explorer_and_bubble_trips_are_the_corridors() {
         share.push(1f32);
     }
     let t0 = std::time::Instant::now();
-    let v = a.selection_flows_day(p as u32, &xy, &share, WEEKDAY as u32);
+    let sel = a.selection(p as u32, &xy, &share, &[], WEEKDAY as u32, a.solved_mask(), true);
+    let v = sel.dense(&a.m);
     let bubble = v[1 + 8 * q] + v[1 + 8 * q + 4];
     eprintln!("bubble {bubble:.1} ({} squares) in {} ms", share.len(), t0.elapsed().as_millis());
     assert!((bubble - corridor).abs() < 0.01 * corridor, "bubble {bubble} against the corridor's {corridor}");
@@ -53,7 +51,7 @@ fn far_explorer_and_bubble_trips_are_the_corridors() {
         shown += (t >= 0.5) as usize;
         sum += t;
     }
-    let packed = a.selection(p as u32, &xy, &share, &[], WEEKDAY as u32, a.solved_mask(), true).pack(&a.m);
+    let packed = sel.pack(&a.m);
     let listed = packed[3 + 12 * a.m.places.len() + 1..].chunks_exact(4 + selection::SEL_Z).filter(|r| r[3] as usize == q).count();
     eprintln!("far zones: {zones} with trips, {shown} over 0.5, {listed} listed, their trips {sum:.1}");
     assert!(listed < 3 * shown.max(1), "the answer lists {listed} far zones, {shown} are drawn");

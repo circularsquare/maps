@@ -1981,23 +1981,46 @@ pub(crate) fn have_packs(root: &str, ids: &[&str]) -> bool {
     }
 }
 pub(crate) fn real_world(root: &str, ids: Option<&[&str]>) -> String {
-    // T-780: a copy of the registry and rows (`TW_REGISTRY`, `TW_ROWS`) while a batch is adding zones
-    let reg = std::env::var("TW_REGISTRY").unwrap_or(format!("{root}/app/src/game/registry.json"));
-    let rows = std::env::var("TW_ROWS").unwrap_or(format!("{root}/app/src/game/market-rows.json"));
-    let reg: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(reg).unwrap()).unwrap();
-    let by_id: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(rows).unwrap()).unwrap();
-    let m = &reg["market"];
-    let rows: Vec<serde_json::Value> = reg["cities"].as_array().unwrap().iter().filter_map(|c| by_id.get(c["id"].as_str()?).cloned()).collect();
-    let packs: Vec<String> = reg["cities"]
-        .as_array()
-        .unwrap()
+    // T-780: a copy of the registry and rows (`TW_REGISTRY`, `TW_ROWS`) while a batch is adding zones.
+    // Cache the parsed & serialized world header across tests when using the default files (17 MB JSON).
+    fn build_world(reg_path: &str, rows_path: &str) -> (String, Vec<String>) {
+        let reg: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(reg_path).unwrap()).unwrap();
+        let by_id: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(rows_path).unwrap()).unwrap();
+        let m = &reg["market"];
+        let city_ids: Vec<String> = reg["cities"].as_array().unwrap().iter().filter_map(|c| c["id"].as_str().map(str::to_string)).collect();
+        let rows: Vec<&serde_json::Value> = city_ids.iter().filter_map(|id| by_id.get(id)).collect();
+        let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)});
+        (world.to_string(), city_ids)
+    }
+    let env_reg = std::env::var("TW_REGISTRY").ok();
+    let env_rows = std::env::var("TW_ROWS").ok();
+    static CACHED: std::sync::OnceLock<(String, String, Vec<String>)> = std::sync::OnceLock::new();
+    let owned;
+    let (world_str, city_ids): (&str, &[String]) = if env_reg.is_none() && env_rows.is_none() {
+        let (r, w, c) = CACHED.get_or_init(|| {
+            let (w, c) = build_world(&format!("{root}/app/src/game/registry.json"), &format!("{root}/app/src/game/market-rows.json"));
+            (root.to_string(), w, c)
+        });
+        if r == root {
+            (w.as_str(), c.as_slice())
+        } else {
+            owned = build_world(&format!("{root}/app/src/game/registry.json"), &format!("{root}/app/src/game/market-rows.json"));
+            (&owned.0, &owned.1)
+        }
+    } else {
+        owned = build_world(
+            &env_reg.unwrap_or_else(|| format!("{root}/app/src/game/registry.json")),
+            &env_rows.unwrap_or_else(|| format!("{root}/app/src/game/market-rows.json")),
+        );
+        (&owned.0, &owned.1)
+    };
+    let packs: Vec<String> = city_ids
         .iter()
-        .filter_map(|c| c["id"].as_str())
+        .map(String::as_str)
         .filter(|id| ids.map_or(true, |l| l.contains(id)))
         .filter_map(|id| std::fs::read_to_string(format!("{root}/data/packs/{id}.market.json")).ok())
         .collect();
-    let world = serde_json::json!({"frame": m["frame"], "rule": m["rule"], "places": m["places"].as_array().unwrap().len(), "rows": rows, "closed": closed_borders(m)});
-    format!("{{\"world\":{},\"zones\":[{}]}}", world, packs.join(","))
+    format!("{{\"world\":{world_str},\"zones\":[{}]}}", packs.join(","))
 }
 /// T-718: the regional layer shares a trip's riders over station pairs at the local layers' scale
 /// for its band (T-710), and rail's cost is their logsum at that scale.
