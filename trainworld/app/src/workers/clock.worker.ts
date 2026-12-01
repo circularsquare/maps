@@ -999,6 +999,13 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       return;
     }
     const at = msg.at as StationAt;
+    if (at.kind === "drawn") {
+      const c = new Float64Array(at.corners);
+      const r = a.preview_drawn_platform(c);
+      const pick = r === 0 ? stationPickLocal(a.drawn_platform_pick(c)) : undefined;
+      send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(pick ? { pick } : {}) });
+      return;
+    }
     a.set_station_one(at.one ? new Float64Array([at.one.x, at.one.y]) : new Float64Array(0));
     const p = at.pick;
     const r = at.kind === "node" ? (p ? a.preview_station_as(1, at.node, 0, 0, msg.platform, p.template, p.count, p.x, p.y) : a.preview_station(1, at.node, 0, 0, msg.platform))

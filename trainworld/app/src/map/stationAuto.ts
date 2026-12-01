@@ -3,7 +3,7 @@
 // OVERLAP_PX of the nearest), a road a bus may use or a bus route, a ferry route, water or a shore a port could take;
 // open ground is a train station.
 
-import { autoKind, stationChoice, tool, type StationKind } from "../game/ui";
+import { autoKind, stationChoice, stationTemplate, tool, type StationKind } from "../game/ui";
 import { freeStarted } from "./stationFree";
 import { OVERLAP_PX } from "./toolParts";
 import { roadUnder } from "./stationTool";
@@ -50,8 +50,11 @@ function kindAt(tk: Tools, p: At): StationKind | undefined {
   return on === undefined ? undefined : on ? "port" : "rail";
 }
 
-/** With Auto picked, set the kind the pointer (or `at`) is over; it stays while the first platform end of a free station is down. */
-export function autoPick(tk: Tools, at?: At) {  if (tool.peek() !== "station" || stationChoice.peek() !== "auto" || freeStarted()) return;
+/** With Auto picked, set the kind the pointer (or `at`) is over; it stays while the first platform end of a free station is down
+ * or while Draw platform is active on rail/tram. */
+export function autoPick(tk: Tools, at?: At) {
+  if (tool.peek() !== "station" || stationChoice.peek() !== "auto" || freeStarted()) return;
+  if (stationTemplate.peek() === "draw" && (autoKind.peek() === "rail" || autoKind.peek() === "tram")) return;
   const p = at ?? tk.pointer;
   if (!p) return;
   const k = kindAt(tk, p);

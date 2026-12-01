@@ -22,6 +22,7 @@ import { tripsNear, lastPlacedName, el, svgMark, stationGhost, stationRings, che
 import { touchInput } from "./touch";
 import { hidePortGhost, portMarks } from "./stationPort";
 import { freeGhost, freeHint, freeStarted } from "./stationFree";
+import { drawPlace, drawPlatformMode, hideDrawPlatform } from "./stationDraw";
 import type { Tools } from "./tools";
 
 export function curveCircle(tk: Tools, pv: PreviewAnswer | null) {
@@ -162,6 +163,7 @@ export function placeMarks(tk: Tools) {
   // the snap ring and the cursor tag
   const kind = t === "station" ? stationKind.peek() : null;
   if (kind !== "port") hidePortGhost();
+  if (!drawPlatformMode()) hideDrawPlatform();
   if (kind === "port") {
     tk.ring.style.display = "none";
     tk.shown = null;
@@ -189,6 +191,12 @@ export function placeMarks(tk: Tools) {
       else tk.tag.style.display = "none";
     } else if (b === null) showTag(tk, ...withName(real, tr("tools.notBesideRoad")), p.px, p.py);
     else tk.tag.style.display = "none";
+    return;
+  }
+  if (drawPlatformMode()) {
+    tk.ring.style.display = "none";
+    tk.shown = null;
+    drawPlace(tk, (c, bad, x, y) => showTag(tk, c, bad, x, y));
     return;
   }
   const row = (s: string) => Object.assign(document.createElement("div"), { textContent: s });

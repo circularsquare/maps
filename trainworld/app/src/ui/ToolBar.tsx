@@ -230,8 +230,8 @@ function StationBar() {
         <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: KIND_COLOUR[kind] }} onClick={() => setOpen(!open)}><KindIcon /></button>
         {/* T-5033: under a kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move */}
         <>
-          <span class={"tb-wide" + (applies ? "" : " dim")}>{t("toolBar.platformLength")}</span>
-          <Stepper value={carsText(Math.round(len.value / CAR_M))} wide disabled={!applies} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
+          <span class={"tb-wide" + (applies && stationTemplate.value !== "draw" ? "" : " dim")}>{t("toolBar.platformLength")}</span>
+          <Stepper value={carsText(Math.round(len.value / CAR_M))} wide disabled={!applies || stationTemplate.value === "draw"} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
             const to = tram ? Math.max(TRAM_PLATFORM.min, Math.min(TRAM_PLATFORM.max, len.value + s * TRAM_PLATFORM.step)) : stepPlatform(len.value, s);
             if (to === len.value) return false;
             len.value = to;
@@ -246,11 +246,11 @@ function StationBar() {
   );
 }
 
-/** T-3963: the station bar's templates (03-tools.md "The station tool"); T-3332's one-track station is Single platform.
- * T-4774: then the tracks Side platforms and an island cover, once the game has a piece of 3 or more tracks. */
+/** T-3963: the station bar's templates (03-tools.md "The station tool"); T-3332's one-track station is Single platform;
+ * T-3979/T-3859 adds Draw platform. T-4774: then the tracks Side platforms and an island cover, once the game has a piece of 3 or more tracks. */
 function StationTemplates({ disabled }: { disabled: boolean }) {
   const on = stationTemplate.value;
-  const all: [StationTemplate, string, () => JSX.Element][] = [["side", t("toolBar.sidePlatforms"), Icon.sidePlatforms], ["island", t("toolBar.islandPlatform"), Icon.islandPlatform], ["single", t("toolBar.singlePlatform"), Icon.singlePlatform]];
+  const all: [StationTemplate, string, () => JSX.Element][] = [["side", t("toolBar.sidePlatforms"), Icon.sidePlatforms], ["island", t("toolBar.islandPlatform"), Icon.islandPlatform], ["single", t("toolBar.singlePlatform"), Icon.singlePlatform], ["draw", t("toolBar.drawPlatform"), Icon.drawPlatform]];
   const n = stationTracks.value;
   return (
     <>
@@ -259,7 +259,7 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
           <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} disabled={disabled} onClick={() => (stationTemplate.value = k)}><I /></button>
         ))}
       </div>
-      {on !== "single" && wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
+      {on !== "single" && on !== "draw" && wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
         const to = Math.max(2, Math.min(MAX_TRACKS, n + s));
         if (to === n) return false;
         stationTracks.value = to;
