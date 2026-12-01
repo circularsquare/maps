@@ -74,7 +74,7 @@ import { packService, periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { SNAP_MAX_BYTES, ShownStore, type Snapshot } from "./demandShown";
 import { tracing } from "../game/freezeTrace";
 import { demandNote, startDemandTrace } from "./demandTrace";
-import { addressLimited, deviceGB, heapStep, memBudget, mobileDevice, phoneLoad, smallDevice } from "./deviceMemory";
+import { addressLimited, demandMaxMemory, deviceGB, heapStep, memBudget, mobileDevice, phoneLoad, smallDevice } from "./deviceMemory";
 import { liveBytes, outsideWasmBytes } from "./liveMemory";
 import { isMemoryFailure, refusedWhy } from "../game/loadText";
 import { makeFrame } from "../game/frame";
@@ -685,7 +685,7 @@ class DemandClient {
   private dayTable: number[] = [];
   /** `airport_visitors()` from the first worker, for the questions (`QueriesHost`) */
   private airportVisitors = 0;
-  readonly start: { packMs?: number; postMs?: number; workers: { wasmMs: number; openMs: number; warmMs: number; memBytes: number }[]; loads: LoadLog[] } = { workers: [], loads: [] };
+  readonly start: { packMs?: number; postMs?: number; workers: { wasmMs: number; openMs: number; warmMs: number; memBytes: number; maxMemBytes?: number }[]; loads: LoadLog[] } = { workers: [], loads: [] };
   status = "loading";
   /** the pool has stopped (`fail`) */
   private get failed() { return this.status.startsWith("failed"); }
@@ -1021,7 +1021,7 @@ class DemandClient {
     };
     w.onmessageerror = () => { const j = at(); if (j >= 0) this.fail(`worker ${j}: a message could not be read`); }; // i18n-ignore
     // T-325: the aux worker is told every solving worker's periods, for the zones it holds bare
-    const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], ...(i < n ? this.marketsMsg(i) : {}), aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), attractionsFollow: true, ...SUM_FLAGS };
+    const msg: ToDemand = { kind: "init", packs: [], periods: this.periodsOf[i], ...(i < n ? this.marketsMsg(i) : {}), aux: i === n, warmEveryday, ...(i === n ? { groups: this.auxGroups() } : {}), ...(this.auxShared && i === 0 ? { bareToo: true, groups: this.auxGroups() } : {}), heapStep: heapStep(), maxMemory: demandMaxMemory(i === n), attractionsFollow: true, ...SUM_FLAGS };
     w.postMessage(msg);
     postAttractions(w);
     // T-3781, dev server only: `?debugStall=i` has worker i's first solve wait forever (a replacement does not)
@@ -3569,7 +3569,7 @@ class DemandClient {
       return;
     }
     if (msg.kind === "ready") {
-      this.start.workers[i] = { wasmMs: msg.wasmMs, openMs: msg.openMs, warmMs: msg.warmMs, memBytes: msg.memBytes };
+      this.start.workers[i] = { wasmMs: msg.wasmMs, openMs: msg.openMs, warmMs: msg.warmMs, memBytes: msg.memBytes, ...(msg.maxMemBytes !== undefined ? { maxMemBytes: msg.maxMemBytes } : {}) };
       this.noteMem(i, msg.memBytes, msg.heap);
       // T-173: worker 0 has warmed the everyday code up; the held city packs may go
       if (i === 0) { this.worker0Ready = true; this.releaseHeld(); }

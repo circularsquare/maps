@@ -231,6 +231,8 @@ export type ToDemand =
       warmEveryday?: boolean;
       /** T-2802: the least the WASM memory grows by, bytes (`heapStep` in deviceMemory.ts) */
       heapStep?: number;
+      /** T-2868: declared maximum WebAssembly memory, bytes (`demandMaxMemory` in deviceMemory.ts); absent on 64-bit */
+      maxMemory?: number;
       /** T-4696: the page sends the attractions (`attractions`) after this, one download for every worker; without it the worker loads the file itself */
       attractionsFollow?: boolean;
       /** T-325, the aux worker: each solving worker's periods, in worker order, so a zone it holds
@@ -487,6 +489,8 @@ export type FromDemand =
       airportVisitors: number;
       /** WASM linear memory, bytes */
       memBytes: number;
+      /** T-2868: declared maximum WebAssembly memory actually used, bytes (32-bit browsers only) */
+      maxMemBytes?: number;
       heap?: Heap;
     }
   /** T-1195: one pack of an `open` is in (a zone's, or with `market` its market pack): the loading

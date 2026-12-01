@@ -197,6 +197,7 @@ t2832-graphics-back.mjs | check | - | 8 | 2026-11-18 | a lost WebGL context that
 t2848-panic-figures.mjs | check | - | 3 | 2026-11-09 | after a recovered panic on an unchanged network, fares, rides and points carry on (the rebuild...
 t2850-main-menu.mjs | check | - | 3 | 2026-11-09 | the Saved games panel's "Save and quit to main menu" button in the New game row
 t2867-memory-fallback.mjs | check | - | 6 | 2026-11-18 | a demand worker that cannot get more memory costs the pool workers, never the game
+t2868-max-memory.mjs | check | - | 2 | 2026-12-01 | on a 32-bit browser (`?bits32=1`), the demand module declares a WebAssembly memory maximum (1,024 MB solving, 384 MB aux), while 64-bit leaves it uncapped
 t2870-basemap-wait.mjs | check | - | 4 | 2026-11-09 | the status tag says "Loading map…" once the basemap's vector tiles have been missing for 3 s,...
 t2888-diagram-width.mjs | check | - | 11 | 2026-11-17 | the diagram pauses the game while it is up and gives the clock back as it was; its line width slider
 t2891-bus-hand.mjs | check | - | 12 | 2026-11-09 | a bus line's stops placed by hand, chosen with the Auto and Manual buttons

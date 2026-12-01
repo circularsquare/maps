@@ -21,8 +21,9 @@
 // covers goes when that solve ends.
 
 import init, { airport_visitors, day_factors, demand_periods, everyday_warm_up, set_heap_step, wasm_memory_bytes } from "../wasm/demand/sim"; // demand only (T-051)
+import demandWasmUrl from "../wasm/demand/sim_bg.wasm?url";
 import { loadAttractions, setAttractions } from "../game/attractions";
-import { initWasm } from "./wasmInit";
+import { initWasm, initWasmWithMax } from "./wasmInit";
 import type { CorridorRows } from "../game/demand";
 import type { FromDemand, ToDemand } from "./demandProtocol";
 import type { AsideAnswer } from "./demandShown";
@@ -48,7 +49,12 @@ onmessage = (e: MessageEvent<ToDemand>) => {
     opening = opening.then(async () => {
       try {
         const t0 = performance.now();
-        const [, rows] = await Promise.all([initWasm(() => init(), "demand worker"), msg.attractionsFollow ? attractionsSent : loadAttractions()]); // i18n-ignore
+        const [maxMemBytes, rows] = await Promise.all([
+          msg.maxMemory
+            ? initWasmWithMax(demandWasmUrl, msg.maxMemory, (module_or_path) => init({ module_or_path }), "demand worker").then((r) => r.maxBytes) // i18n-ignore
+            : initWasm(() => init(), "demand worker").then(() => undefined), // i18n-ignore
+          msg.attractionsFollow ? attractionsSent : loadAttractions(),
+        ]);
         putAttractions(rows);
         if (msg.heapStep) set_heap_step(msg.heapStep);
         const t1 = performance.now();
@@ -69,7 +75,7 @@ onmessage = (e: MessageEvent<ToDemand>) => {
         const t2 = performance.now();
         const warmMs = warmUp() + everydayWarmMs;
         putStarted(true);
-        sendMessage({ kind: "ready", cityInfo, wasmMs: t1 - t0, openMs: t2 - t1, warmMs, periods: Array.from(demand_periods()), days: Array.from(day_factors()), airportVisitors: airport_visitors(), memBytes: wasm_memory_bytes(), heap: heap() });
+        sendMessage({ kind: "ready", cityInfo, wasmMs: t1 - t0, openMs: t2 - t1, warmMs, periods: Array.from(demand_periods()), days: Array.from(day_factors()), airportVisitors: airport_visitors(), memBytes: wasm_memory_bytes(), ...(maxMemBytes !== undefined ? { maxMemBytes } : {}), heap: heap() });
       } catch (err) {
         failed(err);
       }

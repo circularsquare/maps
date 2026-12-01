@@ -71,6 +71,13 @@ export function smallDevice(): boolean {
  * ends nearer what it holds; undefined elsewhere */
 export const heapStep = (): number | undefined => (smallDevice() ? 8 << 20 : undefined);
 
+/** T-2868: declared maximum WebAssembly memory (bytes) for a demand worker on a 32-bit browser, so SpiderMonkey
+ * reserves contiguous address space once instead of moving the whole memory on each grow (notes/T-2867.md:
+ * 1,008 MB with a maximum against 688 MB without). Aux holds far less (257 MB even on 162-zone Asia), so a
+ * smaller cap leaves the largest contiguous range for the solving worker. Undefined on 64-bit. */
+export const demandMaxMemory = (aux = false): number | undefined =>
+  addressLimited() ? (aux ? 384 : 1024) * 2 ** 20 : undefined;
+
 /** T-2794: the most a small device draws the map and overlays at (DECISIONS.md 2026-11-08, notes/T-2794.md) */
 const SMALL_MAX_RATIO = 2;
 /** The pixel ratio the map is capped to here, null where the device's own is used. */
