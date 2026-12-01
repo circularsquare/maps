@@ -23,7 +23,7 @@ import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { platformShape, platformSpan, reversed, SPAN_RIM_M, spanBox, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { PLATFORM_POINTS, platformPoints, platformShape, platformSpan, reversed, shiftedPlatform, SPAN_RIM_M, spanBox, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -456,9 +456,14 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   tk.lastBoxAt=b?h:null;
   if (!b) return;
   const plat=mergePlat(h, pick, tk.platFor(h));
-  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,null,plat,b.double,b.outside,false,pickSpan(h,pick));
+  const span=pickSpan(tk, at, pick);
+  let pickOne: number | undefined;
+  if (!span && pick && b.double && stationTemplate.peek()==="single") {
+    for (let k=2;k+6<pick.length;k+=7) if (pick[k+5]===1) { pickOne=pick[k+6]>0?-1:1; break; }
+  }
+  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,null,plat,b.double,b.outside,false,span,pickOne);
   mergeBoxes(tk, at, b, pick, shape, plat);
-  pickPreview(tk, pick, shape);
+  pickPreview(tk, pick, shape, at, platformShape(b.ways, 0, plat / 2 * b.perM));
 }
 
 /** T-5069: when a merge ghost covers both new platforms (state 1) and existing merged ones (state 2), split the box
@@ -519,20 +524,28 @@ function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullabl
 }
 
 /** T-4857: where a ghost's box lies across a piece of 3 tracks or more, or across pieces side by side: over the tracks its pick
- * gives a platform (states 1 and 2, `TrackApi::station_pick`); null without a pick, as a refusal has none */
-function pickSpan(h: Exclude<Snap,{kind:"free"}>, pick: number[] | undefined): PlatformSpan | null {
+ * gives a platform (states 1 and 2, `TrackApi::station_pick`); null without a pick, as a refusal has none, or on plain 1/2-track pieces */
+function pickSpan(tk: Tools, h: Exclude<Snap,{kind:"free"}>, pick: number[] | undefined): PlatformSpan | null {
   if (!pick || h.kind!=="edge") return null;
   const e=clickWorld()?.edges.find((x)=>x.id===h.edge), slots:number[]=[], offs:number[]=[];
   for (let i=0,k=2;k+6<pick.length;i++,k+=7) { offs.push(pick[k+6]); if (pick[k+5]>0) slots.push(i); }
+  if (!e || !slots.length) return null;
+  const frac=anchorAt(e, tk.pickNet?.edgePts.get(h.edge), h.lx, h.ly);
+  const curOffs=slotOffsets(e, frac);
   // T-4827: more rows than the piece has tracks: the window lies across the pieces beside it, rows left to right with their offsets
   // T-4991: or its platforms would push the piece's tracks apart: their offsets here differ from the piece's own
-  const apart=!!e && pick[1]===e.tracks && slotOffsets(e).some((o,i)=>Math.abs(o-offs[i])>0.01);
-  return e && (pick[1]>e.tracks || apart) ? platformSpan(offs,slots) : anchorSpan(e,slots);
+  const across=pick[1]>e.tracks;
+  const apart=pick[1]===e.tracks && curOffs.some((o,i)=>Math.abs(o-offs[i])>0.01);
+  const spread=apart || (!!e.spread?.length && slotOffsets(e).some((o,i)=>Math.abs(o-curOffs[i])>0.01));
+  const wide=!!e.offsets?.length && e.tracks<3 && (e.tracks===1 ? Math.abs(e.offsets[0])>0.01 : Math.abs(e.offsets[0]+e.offsets[3])>0.01 || Math.abs(Math.abs(e.offsets[0]-e.offsets[3])-4)>0.01);
+  // T-5126: match TrackApi::station_slots — plain 1-track and unspread, unshifted 2-track pieces use the standard station box / one-track bar
+  if (e.tracks<3 && !across && !spread && !wide) return null;
+  return across || apart ? platformSpan(offs,slots) : anchorSpan(e,slots,frac);
 }
 
-/** T-3963: the station's preview under its ghost: each track of the piece along the platform, the ones it gets a
- * platform on highlighted, the rest dimmed, each with a chevron its way (`TrackApi::station_pick`) */
-function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: number }) {
+/** T-3963, T-5126: the station's preview under its ghost: each track of the piece along the platform at its actual drawn
+ * position (following curves, with no screen-space expansion), highlighted if it gets a platform, each with a chevron its way */
+function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: number }, spot: { lx: number; ly: number }, sh: PlatformShape) {
   // (the group stays hidden where the ghost is redrawn without a pick: `boxGhost` hides it)
   const NS="http://www.w3.org/2000/svg";
   let g=tk.ghost?.querySelector("g.pick-preview") as SVGGElement|null;
@@ -540,21 +553,25 @@ function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: 
   if (!g) g=tk.ghost.appendChild(document.createElementNS(NS,"g")), g.setAttribute("class","pick-preview");
   g.style.display="";
   const kids:SVGElement[]=[];
-  // each track where the map draws it: its tracks lie at least a track line's width apart on screen
-  const n=Math.round(pick[1]), ends=(k:number)=>[...tk.screen(pick[k],pick[k+1]),...tk.screen(pick[k+2],pick[k+3])];
-  const mid=(k:number)=>{ const e=ends(k); return [(e[0]+e[2])/2,(e[1]+e[3])/2]; };
-  const [fx,fy]=mid(2), [lx,ly]=mid(2+(n-1)*7), span=Math.hypot(lx-fx,ly-fy);
-  const nx=n>1&&span>0?(lx-fx)/span:0, ny=n>1&&span>0?(ly-fy)/span:0, cx=(fx+lx)/2, cy=(fy+ly)/2;
-  // (T-4991: the tracks keep their own gaps, a platform's strip between two wider than the rest, and open up only to a track line's width)
-  const along=(k:number)=>{ const [x,y]=mid(k); return (x-fx)*nx+(y-fy)*ny; };
-  let gap=Infinity;
-  for (let i=1;i<n;i++) gap=Math.min(gap,along(2+i*7)-along(2+(i-1)*7));
-  const grow=n>1&&gap>0?Math.max(1,tk.overlay.renderer.stationStyle.boxLinePx/gap):1;
-  for (let i=0,k=2;k+6<pick.length;i++,k+=7) {
-    const e=ends(k), [mx0,my0]=mid(k), s=(along(k)-span/2)*grow, sx=cx+nx*s-mx0, sy=cy+ny*s-my0;
-    const x0=e[0]+sx-at.x, y0=e[1]+sy-at.y, x1=e[2]+sx-at.x, y1=e[3]+sy-at.y, way=pick[k+4], st=pick[k+5];
-    const l=Math.hypot(x1-x0,y1-y0)||1, ux=(x1-x0)/l, uy=(y1-y0)/l, mx=(x0+x1)/2, my=(y0+y1)/2, c=3.5;
-    let d=`M${x0.toFixed(1)},${y0.toFixed(1)}L${x1.toFixed(1)},${y1.toFixed(1)}`;
+  const q=platformPoints(sh), P=PLATFORM_POINTS, m1=(P-1)*2, m0=m1-2;
+  const ax0=spot.lx+q[0], ay0=spot.ly+q[1], dx0=q[2]-q[0], dy0=q[3]-q[1], l0=Math.hypot(dx0,dy0)||1, t0x=dx0/l0, t0y=dy0/l0;
+  const ax1=spot.lx+q[m1], ay1=spot.ly+q[m1+1], dx1=q[m1]-q[m0], dy1=q[m1+1]-q[m0+1], l1=Math.hypot(dx1,dy1)||1, t1x=dx1/l1, t1y=dy1/l1;
+  const midIdx=P>>1, c=3.5;
+  for (let k=2;k+6<pick.length;k+=7) {
+    const way=pick[k+4], st=pick[k+5];
+    // signed offset left of a->b in local units from the sim's current drawn endpoints (matches shiftedPlatform)
+    const o0=(pick[k]-ax0)*t0y-(pick[k+1]-ay0)*t0x, o1=(pick[k+2]-ax1)*t1y-(pick[k+3]-ay1)*t1x;
+    const curLoc=(o0+o1)/2;
+    const line=Math.abs(curLoc)>1e-9 ? platformPoints(shiftedPlatform(sh, curLoc)) : q;
+    const sp: [number, number][]=[];
+    for (let j=0;j<P;j++) {
+      const [px,py]=tk.screen(spot.lx+line[j*2], spot.ly+line[j*2+1]);
+      sp.push([px-at.x, py-at.y]);
+    }
+    let d=`M${sp[0][0].toFixed(1)},${sp[0][1].toFixed(1)}`;
+    for (let j=1;j<P;j++) d+=`L${sp[j][0].toFixed(1)},${sp[j][1].toFixed(1)}`;
+    const [mx,my]=sp[midIdx], ux0=sp[midIdx+1][0]-sp[midIdx-1][0], uy0=sp[midIdx+1][1]-sp[midIdx-1][1], l=Math.hypot(ux0,uy0)||1;
+    const ux=ux0/l, uy=uy0/l;
     // a chevron pointing the way trains run (1: from the first end to the second)
     for (const s of way===3?[1,-1]:way===2?[-1]:[1]) {
       const tx=mx+ux*s*c, ty=my+uy*s*c;
@@ -695,10 +712,10 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
 
 /** The platform box at (lx, ly) along `ways` (the track from the spot each way), and the twin's
  * on quad; `span`: over which tracks of a piece of 3 or more (T-4857). */
-export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, twinAt: { x: number; y: number; ways: ArrayLike<number>[] } | null, plat = tk.platFor(tk.stationSpot()), double = false, outside: ((sh: PlatformShape) => number) | null = null, tramLook = false, span: PlatformSpan | null = null) {
+export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, twinAt: { x: number; y: number; ways: ArrayLike<number>[] } | null, plat = tk.platFor(tk.stationSpot()), double = false, outside: ((sh: PlatformShape) => number) | null = null, tramLook = false, span: PlatformSpan | null = null, pickOne?: number) {
   const sh=platformShape(ways,0,plat/2*perM);
   // T-3332: a platform on one track of double track: its half of the box, on the pointer's side
-  const one=span?0:tk.oneSideAt(lx,ly,sh,double);
+  const one=span?0:(pickOne ?? tk.oneSideAt(lx,ly,sh,double));
   // a station on single track is one bar on its outside, as network.ts draws it (T-3540)
   const side=one||(span?0:outside?.(sh))||0, mid=!one&&side!==0;
   const tram=tramLook||stationOnTram.peek();

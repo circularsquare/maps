@@ -282,7 +282,7 @@ impl Network {
     /// T-4829: `station_spread`, `planned`: with each platform's sides as Construct will leave them (`face_plan`).
     pub fn station_spread_as(&self, n: u32, planned: bool) -> Result<Vec<Push>, Issue> {
         let (nodes, plats) = self.station_plats(n, planned);
-        self.spread_of_as(n, &nodes, &plats, planned)
+        self.spread_of_as(n, &nodes, &plats, self.platform_len(n) as f64, planned)
     }
 
     /// Every platform of station `n` on a live piece: stop nodes and `(piece, key, mid, faces as that piece's left/right)`.
@@ -388,18 +388,17 @@ impl Network {
     /// T-4991: `station_spread` for the platforms `plats` (`(piece, key, mid, faces as that piece's own left and right)`)
     /// of a station whose stop nodes are `nodes`: the station tool's ghost asks it for the platforms a click would add,
     /// before they exist. `n` names the station in a refusal.
-    pub fn spread_of(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, f64, u8)]) -> Result<Vec<Push>, Issue> {
-        self.spread_of_as(n, nodes, plats, false)
+    pub fn spread_of(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, f64, u8)], plen: f64) -> Result<Vec<Push>, Issue> {
+        self.spread_of_as(n, nodes, plats, plen, false)
     }
 
     /// T-3979: partition `plats` into parallel groups under `lanes_around`, compute each group's track pushes
     /// independently, and check `spread_clear` across the union so non-parallel legs (wedges, joined stations) each
     /// spread internally without spreading diverging legs apart.
-    fn spread_of_as(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, f64, u8)], planned: bool) -> Result<Vec<Push>, Issue> {
+    fn spread_of_as(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, f64, u8)], plen: f64, planned: bool) -> Result<Vec<Push>, Issue> {
         if !plats.iter().any(|p| p.3 != 0) {
             return Ok(vec![]);
         }
-        let plen = self.platform_len(n) as f64;
         let none = Issue::NoRoomToSpread { node: n };
         let mut seen: Vec<u32> = vec![];
         let mut out: Vec<Push> = vec![];

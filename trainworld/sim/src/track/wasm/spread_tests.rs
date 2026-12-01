@@ -591,6 +591,33 @@ fn t5090_merge_pick_ends_follow_current_drawn_positions() {
     assert!(box_offs.iter().zip(&cur_offs).any(|(b, c)| (b - c).abs() > 1.0), "box offsets should reflect new spread: box={box_offs:?}, cur={cur_offs:?}");
 }
 
+/// T-5126: hovering tracks next to an already-spread station without joining it (`joined == -1`, e.g. outside the 12%
+/// merge window or beside a constructed station) still preserves the existing spread in `station_pick`'s box offsets.
+#[test]
+fn t5126_unjoined_pick_preserves_existing_spread() {
+    let mut a = api();
+    let e = route(&mut a, 4);
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    // Constructed Island on the left pair (tracks 0 and 1) spreads tracks 2 and 3 rightwards
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 4.0 * k), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    // Hover tracks 2 and 3 just outside the 12% merge window (30 m > 24 m) with Side platforms, still inside the existing spread span
+    let x = 2000.0 + 30.0 * k;
+    let cur_offs: Vec<f64> = a.w.net.edge_recs[e as usize]
+        .recs()
+        .iter()
+        .enumerate()
+        .map(|(i, r)| ((3 - i) as f64 - 1.5) * 4.0 + a.pushed_at(e, r.key, x))
+        .collect();
+    let hover_y = (cur_offs[2] + cur_offs[3]) / 2.0 * k;
+    let pick = a.station_pick(e, x, 0.0, 200, TEMPLATE_SIDE, 2, x, hover_y);
+    assert_eq!(pick[0], -1.0, "outside merge window should not join");
+    let box_offs: Vec<f64> = pick[2..].chunks(7).map(|r| r[6]).collect();
+    assert!((box_offs[2] - cur_offs[2]).abs() < 0.01 && (box_offs[3] - cur_offs[3]).abs() < 0.01,
+        "box offsets on tracks 2-3 should preserve existing spread: box={box_offs:?}, cur={cur_offs:?}");
+}
+
 // T-4829: platforms dragged in the station panel's picture (a change of sides, `set_platform_edges`) on a constructed station
 // are held until Construct (`face_plan`).
 

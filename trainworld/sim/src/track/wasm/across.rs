@@ -38,7 +38,7 @@ impl TrackApi {
     /// T-4991: the tracks the platforms of a station tool pick (`new`, what `template_at` gives) would push apart, with the
     /// station `joined` they are added to (its own platforms count too): the spread `station_spread` gives once placed; none
     /// where there is no room (the ghost shows the refusal itself).
-    pub(super) fn pick_pushes(&self, joined: Option<u32>, new: &[PlatformAt]) -> Vec<Push> {
+    pub(super) fn pick_pushes(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16) -> (Vec<Push>, Vec<u32>) {
         let net = &self.w.net;
         let nodes: Vec<u32> = joined.map(|m| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec())).unwrap_or_default();
         let mut plats = vec![];
@@ -50,7 +50,8 @@ impl TrackApi {
                 }
             }
         }
-        net.spread_of(u32::MAX, &nodes, &plats).unwrap_or_default()
+        let plen = joined.map(|m| net.platform_len(m)).filter(|&l| l > 0).unwrap_or(platform) as f64;
+        (net.spread_of(u32::MAX, &nodes, &plats, plen).unwrap_or_default(), nodes)
     }
 
     /// The tracks side by side at chainage `s` of piece `e` for a platform `platform` m long (`Network::lanes_around`).
@@ -218,7 +219,7 @@ impl TrackApi {
             let want = at.all().filter_map(key_of).collect();
             plan.push((p, mid, plat, have, want));
         }
-        let pushes = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &added);
+        let (pushes, joined_nodes) = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &added, platform);
         let lanes = self.lanes_at(e, s, platform);
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
         let mut out = vec![joined, lanes.len() as f64];
@@ -229,9 +230,10 @@ impl TrackApi {
             let len = net.edge_len[l.piece as usize];
             let at = |c: f64| geom::pos_at(net.edge_pieces(l.piece), c.clamp(0.0, len));
             let k = net.k_at(at(mid).1);
-            // T-5090: arrow ends stay at each track's current (pre-spread) drawn position; the 7th value keeps the post-spread offset (T-4991) for the ghost box
+            // T-5090: arrow ends stay at each track's current (pre-spread) drawn position; the 7th value keeps the post-spread offset (T-4991, T-5126) for the ghost box
             let own = (net.edge_recs[l.piece as usize].slot_off_m(l.slot) + self.pushed_at(l.piece, l.key, mid)) * k;
             let pushed: f64 = pushes.iter().filter(|p| p.piece == l.piece && p.key == l.key).map(|p| p.d).sum();
+            let post_push = self.pushed_at_excluding(l.piece, l.key, mid, &joined_nodes) + pushed;
             let (mut a, mut b) = (at(mid - half), at(mid + half));
             if l.turned {
                 (a, b) = (b, a);
@@ -240,7 +242,7 @@ impl TrackApi {
             let (ab, ba) = if l.turned { (crate::track::compile::WAY_BA, crate::track::compile::WAY_AB) } else { (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA) };
             let way = (w & ab != 0) as u8 + 2 * (w & ba != 0) as u8;
             let state = if have.contains(&l.key) { 2.0 } else if want.contains(&l.key) { 1.0 } else { 0.0 };
-            out.extend([a.0 - own * a.2.sin(), a.1 + own * a.2.cos(), b.0 - own * b.2.sin(), b.1 + own * b.2.cos(), way as f64, state, l.off / kh + if l.turned { -pushed } else { pushed }]);
+            out.extend([a.0 - own * a.2.sin(), a.1 + own * a.2.cos(), b.0 - own * b.2.sin(), b.1 + own * b.2.cos(), way as f64, state, l.off / kh + if l.turned { -post_push } else { post_push }]);
         }
         out
     }

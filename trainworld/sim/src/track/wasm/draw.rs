@@ -2165,17 +2165,18 @@ impl TrackApi {
         let (a, b) = (at(mid - half), at(mid + half));
         let mut out = vec![joined, n as f64];
         // T-4991: the tracks the platforms would push apart (for the ghost box's offset); T-5090: arrow ends stay at each track's current drawn position
-        let pushes = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &new);
+        let (pushes, joined_nodes) = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &new, plat);
         let k = net.k_at(a.1);
         for (i, r) in recs.iter().enumerate() {
             // the slot's offset to the left (its own or 4 m apart about the centre line), and where it is pushed
             let base = net.edge_recs[edge as usize].slot_off_m(i);
             let cur = (base + self.pushed_at(edge, r.key, mid)) * k;
             let pushed: f64 = pushes.iter().filter(|p| p.piece == edge && p.key == r.key).map(|p| p.d).sum();
+            let post = base + self.pushed_at_excluding(edge, r.key, mid, &joined_nodes) + pushed;
             let w = ways.get(i).copied().unwrap_or(0);
             let way = (w & crate::track::compile::WAY_AB != 0) as u8 + 2 * (w & crate::track::compile::WAY_BA != 0) as u8;
             let state = if has(&have, r.key) { 2.0 } else if has(&new, r.key) { 1.0 } else { 0.0 };
-            out.extend([a.0 - cur * a.2.sin(), a.1 + cur * a.2.cos(), b.0 - cur * b.2.sin(), b.1 + cur * b.2.cos(), way as f64, state, base + pushed]);
+            out.extend([a.0 - cur * a.2.sin(), a.1 + cur * a.2.cos(), b.0 - cur * b.2.sin(), b.1 + cur * b.2.cos(), way as f64, state, post]);
         }
         out
     }
@@ -2851,8 +2852,12 @@ impl TrackApi {
     /// looking a to b): the whole move along a station's platforms, none past them (a pointer in an S reads the track
     /// unmoved).
     pub(super) fn pushed_at(&self, e: u32, key: u8, s: f64) -> f64 {
+        self.pushed_at_excluding(e, key, s, &[])
+    }
+
+    pub(super) fn pushed_at_excluding(&self, e: u32, key: u8, s: f64, exclude: &[u32]) -> f64 {
         let len = self.w.net.edge_len[e as usize];
-        self.w.net.spread_all().pushes.iter().filter(|(_, p)| p.piece == e && p.key == key && p.s[0] <= s && (s < p.s[1] || (s <= p.s[1] && (p.l[1] > 0.0 || p.s[1] >= len - 1e-6)))).map(|(_, p)| p.d).sum()
+        self.w.net.spread_all().pushes.iter().filter(|(n, p)| !exclude.contains(n) && p.piece == e && p.key == key && p.s[0] <= s && (s < p.s[1] || (s <= p.s[1] && (p.l[1] > 0.0 || p.s[1] >= len - 1e-6)))).map(|(_, p)| p.d).sum()
     }
 
     /// The joint a station at chainage `s` of edge `e` goes on (T-1964): one within a split's 5 m
