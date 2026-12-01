@@ -204,6 +204,8 @@ export const Icon = {
   foldMap: () => <svg viewBox="0 0 16 16"><path d="M1.5 4l4-1.5 5 2 4-1.5v9.5l-4 1.5-5-2-4 1.5zM5.5 2.5V12M10.5 4.5V14" /></svg>,
   /** T-5139: line bullets toggle on the network diagram (a circled 1) */
   bullets: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" /><path d="M8 5v6M6.7 6.3L8 5" /></svg>,
+  /** T-3947: bus-layout toggle on the network diagram (a compact bus with a redraw arrow) */
+  busLayout: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="7.5" height="7.5" rx="1.6" /><path d="M1.5 8h7.5M3.3 12v1.6M7.2 12v1.6" /><circle class="solid" cx="3.3" cy="10" r=".6" /><circle class="solid" cx="7.2" cy="10" r=".6" /><path d="M11 3.2a4.6 4.6 0 0 1 2.4 8.2M12 11.4h2v-2" /></svg>,
   bug: () => <svg viewBox="0 0 16 16"><path d="M6.2 4.8a1.8 1.8 0 013.6 0" /><rect x="4.8" y="4.8" width="6.4" height="9.2" rx="3.2" /><path d="M8 7.6V14M4.8 8.6H2.4M4.8 11.6l-2.2 1.5M11.2 8.6h2.4M11.2 11.6l2.2 1.5M5.3 6.3L3.4 4.6M10.7 6.3l1.9-1.7" /></svg>,
   computer: () => <svg viewBox="0 0 16 16"><rect class="screen" x="1.5" y="2.5" width="13" height="8.5" rx="1" /><path d="M8 11v2.5M5 13.8h6" /></svg>,
   gear: () => (

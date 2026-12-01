@@ -20,10 +20,10 @@ import { coarseOutlinesNow, ensureRealmOutlines, onOutlinesUpdate } from "../map
 import { zoneRealm } from "../game/realms";
 import { zonesTouching } from "../game/cities";
 import { sheetZoneBox } from "./sheet";
-import { cameraOrder, KM_PER_DEG, mergeParts, placeParts, REGION_JOIN_KM, regionSig, type Part, type Placed } from "./regions";
+import { cameraOrder, KM_PER_DEG, mergeParts, nodeLngLat, placeParts, REGION_JOIN_KM, regionSig, type Part, type Placed } from "./regions";
 import { cityById, isCity } from "../game/cities";
 import { placesOfZone } from "../game/placeList";
-import { EARTH_C, makeAnchor, toMerc01 } from "../map/geo";
+import { EARTH_C, makeAnchor, toLngLat, toMerc01 } from "../map/geo";
 import { placeNameInk } from "../map/basemap";
 import { SHADES } from "../game/shadeTable";
 import { DATA_BASE } from "../game/dataBase";
@@ -61,7 +61,8 @@ import { ACTION_KEYS, BUS_KEY, FERRY_KEY, TOOL_KEYS, TRIP_KEY } from "../ui/tool
 import { hiddenLines, hiddenModes } from "../game/lineVisibility";
 import { hidden } from "../map/visibility";
 import type { ThinIn } from "./thin";
-import { THIN_BOX_PAD } from "./busGraph";
+import { mergeBuses, THIN_BOX_PAD, type BusLineIn } from "./busGraph";
+import { busPlaces } from "../game/busLinks";
 import { busRuns } from "./cut";
 import { stationsById, stopsById } from "../game/world";
 import { diagramCities, diagramCitiesLoads } from "../game/diagramCities";
@@ -84,6 +85,8 @@ export const diagramWater = signal((() => { try { return localStorage.getItem(WA
 /** T-5139: whether line bullets are shown near terminal stations; off by default, kept per browser */
 const BULLETS_STORE = "anitabuilder-diagram-bullets";
 export const diagramBullets = signal((() => { try { return localStorage.getItem(BULLETS_STORE) === "1"; } catch { return false; } })());
+/** T-3947: whether the schematic is redrawn with bus routes included in the layout; started manually (off by default, not saved) */
+export const diagramBusLayout = signal(false);
 /** T-2888: the lines' width as a multiple of the drawn one, with the stations' marks (draw.ts `widened`); kept per browser */
 const WIDTH_STORE = "anitabuilder-diagram-width";
 export const diagramWidth = signal((() => {
@@ -217,10 +220,10 @@ function namesOf(g: DiagramGraph): DiagramNames {
   const byId = new Map((w?.save.stations ?? []).map((s) => [s.id, s]));
   const stops = new Map<string, number>();
   for (const l of w?.save.lines ?? []) for (const s of l.stops) stops.set(s, (stops.get(s) ?? 0) + 1);
-  // T-3360: a network of buses and ferries alone has no names
+  // T-3360, T-3947: a network of buses and ferries alone, or a bus-only stop (key < 0), has no name
   const thinOnly = g.lines.length > 0 && g.lines.every((l) => l.bus || l.ferry);
   const text = Array.from(g.key, (key) => {
-    if (thinOnly) return "";
+    if (thinOnly || key < 0) return "";
     const id = String(key), c = cx.of.get(id), members = (c === undefined ? undefined : cx.members.get(c)) ?? [id];
     return pickName(members.flatMap((m) => {
       const s = byId.get(m);
@@ -243,16 +246,17 @@ const BORDER_COLOUR = "#73798b";
 /** T-2168: the frame from mercator to graph metres, by the stations' own places (so it never depends on the
  * anchor the graph was built at), and the box of their lng, lat; null without stations */
 function zoneFrame(g: DiagramGraph): { frame: ZoneFrame; box: [number, number, number, number] } | null {
-  // T-3360: a bus stop is a node of a network with no rail near it
+  // T-3360, T-3947: a bus stop is a node of a bus-only network or a bus-included layout (negative key)
   const wv = world.peek(), byId = wv ? stopsById(wv) : new Map<string, { lng: number; lat: number }>();
-  const k = g.k / EARTH_C;
+  const at = makeAnchor(g.origin[0], g.origin[1], 0), k = g.k / EARTH_C;
   let fx = 0, fy = 0, c = 0, w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   g.key.forEach((key, i) => {
-    const st = byId.get(String(key));
-    if (!st) return;
-    const [mx, my] = toMerc01(st.lng, st.lat);
+    const st = key >= 0 ? byId.get(String(key)) : undefined;
+    const [lng, lat] = st ? [st.lng, st.lat] : key < 0 ? toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, at) : [NaN, NaN];
+    if (!Number.isFinite(lng)) return;
+    const [mx, my] = toMerc01(lng, lat);
     (fx += mx - g.x[i] * k), (fy += my + g.y[i] * k), c++;
-    (w = Math.min(w, st.lng)), (e = Math.max(e, st.lng)), (s = Math.min(s, st.lat)), (n = Math.max(n, st.lat));
+    (w = Math.min(w, lng)), (e = Math.max(e, lng)), (s = Math.min(s, lat)), (n = Math.max(n, lat));
   });
   return c ? { frame: [fx / c, fy / c, 1 / k], box: [w, s, e, n] } : null;
 }
@@ -305,6 +309,7 @@ function indexShown(graph: DiagramGraph, d: Drawing, names: NamePlan, x: Float64
   });
   const nodeOf = new Map<string, number>(), cx = complexes.peek();
   graph.key.forEach((key, i) => {
+    if (key < 0) return;
     const id = String(key), c = cx.of.get(id);
     for (const m of (c === undefined ? undefined : cx.members.get(c)) ?? [id]) nodeOf.set(m, i);
   });
@@ -359,6 +364,7 @@ function thinInputs(parts: readonly LaidOut[], inside: Inside | null): ThinIn[][
   const nodeOf = parts.map((p) => {
     const m = new Map<string, number>();
     p.graph.key.forEach((key, i) => {
+      if (key < 0) return;
       const id = String(key), c = cx.of.get(id);
       for (const s of (c === undefined ? undefined : cx.members.get(c)) ?? [id]) m.set(s, i);
     });
@@ -410,6 +416,67 @@ function thinInputs(parts: readonly LaidOut[], inside: Inside | null): ThinIn[][
 /** a ferry port this near a station drawn on the diagram (m) is drawn at its pill */
 const PORT_STATION_M = 400;
 
+/** T-3947: merge non-ferry bus routes into their rail regions' graphs when the player requests a bus-aware redraw.
+ * Ferries stay thin so they keep their coastline routing over drawn water (thin.ts `overWater`). */
+function mergeBusesIntoGraphs(graphs: DiagramGraph[], inside: Inside | null): DiagramGraph[] {
+  const w = world.peek();
+  if (!w || !graphs.length) return graphs;
+  const inGraph = new Set<number>();
+  for (const g of graphs) for (const l of g.lines) if (l.bus || l.ferry) inGraph.add(l.id);
+  const cx = complexes.peek();
+  const isRail = graphs.map((g) => g.lines.some((l) => !l.bus && !l.ferry));
+  const nodeOf = graphs.map((g, gi) => {
+    const m = new Map<string, number>();
+    if (!isRail[gi]) return m;
+    g.key.forEach((key, i) => {
+      if (key < 0) return;
+      const id = String(key), c = cx.of.get(id);
+      for (const s of (c === undefined ? undefined : cx.members.get(c)) ?? [id]) m.set(s, i);
+    });
+    return m;
+  });
+  const boxes = graphs.map((g, gi): [number, number, number, number] => {
+    if (!isRail[gi]) return [Infinity, Infinity, -Infinity, -Infinity];
+    const { lng, lat } = nodeLngLat(g);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < lng.length; i++) (x0 = Math.min(x0, lng[i])), (x1 = Math.max(x1, lng[i])), (y0 = Math.min(y0, lat[i])), (y1 = Math.max(y1, lat[i]));
+    return [x0, y0, x1, y1];
+  });
+  const assigned: BusLineIn[][] = graphs.map(() => []);
+  let any = false;
+  for (const l of w.save.lines) {
+    const st = w.lineStats[l.id], b0 = st?.bus;
+    if (!b0 || b0.ferry || st.status === "broken" || inGraph.has(l.num) || b0.stops.length < 2) continue;
+    const runs = inside ? busRuns(b0, (s) => (s.station >= 0 ? inside.stations.has(s.station) : inside.stops.has(s.id))) : "all";
+    for (const r of runs === "all" ? [{ stops: b0.stops, routeLL: b0.routeLL }] : runs) {
+      let best = -1, score = 0;
+      graphs.forEach((_, gi) => {
+        if (!isRail[gi]) return;
+        let at = 0, inBox = 0;
+        const [x0, y0, x1, y1] = boxes[gi];
+        for (const s of r.stops) {
+          if (s.station >= 0 && nodeOf[gi].has(String(s.station))) at++;
+          if (s.lng >= x0 - THIN_BOX_PAD && s.lng <= x1 + THIN_BOX_PAD && s.lat >= y0 - THIN_BOX_PAD && s.lat <= y1 + THIN_BOX_PAD) inBox++;
+        }
+        const sc = at * 1e4 + inBox;
+        if (sc > score) (score = sc), (best = gi);
+      });
+      if (best < 0) continue;
+      assigned[best].push({
+        id: l.num, colour: l.colour,
+        bus: { routeLL: r.routeLL, stops: r.stops },
+        ...("from" in r && r.from !== undefined ? { from: r.from } : {}),
+        ...("cutA" in r && r.cutA ? { cutA: r.cutA } : {}),
+        ...("cutB" in r && r.cutB ? { cutB: r.cutB } : {}),
+      });
+      any = true;
+    }
+  }
+  if (!any) return graphs;
+  const bp = busPlaces(w), placeStations = bp.places.map((p) => p.stations);
+  return graphs.map((g, gi) => (assigned[gi].length ? mergeBuses(g, assigned[gi], cx, bp.placeOf, placeStations) : g));
+}
+
 /** a string that changes when a region's thin lines do */
 function thinSig(ins: readonly ThinIn[]): string {
   let h = 0x811c9dc5;
@@ -442,7 +509,7 @@ function ghostsOf(s: Shown, chosen: readonly string[]): Ghost[] {
   for (const st of Object.values(w.lineStats)) for (const p of st.bus?.stops ?? []) if (p.station < 0) add(stationZone({ id: `bus ${p.id}`, lng: p.lng, lat: p.lat }), p);
   if (!byZone.size) return [];
   const all = stopsById(w), nodes: { k: number; lng: number; lat: number }[] = [];
-  s.graph.key.forEach((key, k) => { const st = all.get(String(key)); if (st) nodes.push({ k, lng: st.lng, lat: st.lat }); });
+  s.graph.key.forEach((key, k) => { if (key < 0) return; const st = all.get(String(key)); if (st) nodes.push({ k, lng: st.lng, lat: st.lat }); });
   if (!nodes.length) return [];
   const b = s.d.box, side = Math.max(b[2] - b[0], b[3] - b[1]), out = GHOST_OUT * side + GHOST_PITCHES * s.d.pitch;
   const fits = new Map<number, ReturnType<typeof similarity>>();
@@ -610,13 +677,16 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     lastGraphs = graphs;
     cutNow = cut;
     if (choice === "asked") (choice = "laying"), (fitChoice = true);
-    const water = diagramWater.peek();
-    plan = planOf(graphs);
-    if (!cut) keepSigs = new Set(plan.map((p) => p.sig));
+    const water = diagramWater.peek(), busLayout = diagramBusLayout.peek();
+    const effective = busLayout ? mergeBusesIntoGraphs(graphs, cut ? inside : null) : graphs;
+    plan = planOf(effective);
+    // keep the rail-only whole-network layouts cached while viewing bus layout so toggling back off is instant
+    if (!cut && !busLayout) keepSigs = new Set(plan.map((p) => p.sig));
     queue = plan.filter((p) => { const had = parts.get(p.sig); return !had || (water && !had.water) || (had.lite && diagramShown.peek()); });
     queueWhole();
     lastBoxes = plan.map((p) => p.box);
     if (!queue.length) compose();
+    else drawingShare();
     pump();
   };
   /** a share's answer once what it waits for is laid out: what is shown, or with cities chosen the whole network */
@@ -631,14 +701,19 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   };
   /** T-3812: the share of the last layout's progress, for the indicator while regions are still to come */
   let layoutShare = 0;
+  /** T-3947: the player asked for a bus-layout redraw: show the progress bar until every region of the new plan is drawn */
+  let redrawRequested = false;
   /** the indicator: up until every region of the plan is drawn (or covered by an older drawing of its stations, so an
    * edit's re-layout shows none); its bar is the regions done plus the one being laid out */
   const drawingShare = () => {
     if (!diagramShown.peek()) return;
     // T-3825: after the cities change, every region of the new plan counts until it is laid out, though the old drawing covers it
     if (choice === "asked") return void (diagramProgress.value = 0);
-    const left = plan.filter((p) => (!parts.has(p.sig) || parts.get(p.sig)!.lite) && (choice === "laying" || !drawnParts.some((q) => p.graph.key.some((k) => q.keys.has(k))))).length;
-    if (!left && choice === "laying") choice = null;
+    const left = plan.filter((p) => (!parts.has(p.sig) || parts.get(p.sig)!.lite) && (choice === "laying" || redrawRequested || !drawnParts.some((q) => p.graph.key.some((k) => q.keys.has(k))))).length;
+    if (!left) {
+      if (choice === "laying") choice = null;
+      redrawRequested = false;
+    }
     diagramProgress.value = left ? Math.min(1, (plan.length - left + layoutShare) / plan.length) : null;
   };
   /** T-3825: the cities chosen changed: "asked" until the clock worker's graphs for them come, then "laying" until every
@@ -743,10 +818,10 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     diagramReady.value = true;
     if (!placed) place();
     else clampScale();
-    // T-3825: the new choice's drawing fitted as it comes, not the older drawing standing in for it
+    // T-3825, T-3947: the new choice's or bus-layout's drawing fitted as it comes, not the older drawing standing in for it
     if (fitChoice && list.every((p) => inPlan.has(p.sig))) fitView();
     drawingShare();
-    if (!choice) fitChoice = false;
+    if (!choice && !redrawRequested) fitChoice = false;
     draw();
     askThin(list);
   };
@@ -874,8 +949,8 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   effect(() => {
     const loads = diagramCitiesLoads.value;
     void diagramCities.value, world.value, zonesLoaded.value;
-    // a load's clock worker has no stations for the choice yet
-    if (loads !== loadsSeen) (loadsSeen = loads), (cutPosted = "");
+    // a load's clock worker has no stations for the choice yet; bus layout resets to manual on a new load
+    if (loads !== loadsSeen) (loadsSeen = loads), (cutPosted = ""), (diagramBusLayout.value = false);
     if (diagramShown.peek()) syncCut();
   });
   client.onDiagram = (gs, cut, whole) => {
@@ -1005,10 +1080,18 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     if (!s || !map || !moved) return;
     const on = selectedOn(s, selection.peek()), nodes = on ? selectedNodes(s, on) : [];
     const k = nearestOf(s.x, s.y, cx, cy, nodes.length ? nodes : s.graph.key.keys());
-    const w = world.peek(), st = w && stopsById(w).get(String(s.graph.key[k]));
-    if (!st) return;
-    map.jumpTo({ center: [st.lng, st.lat] });
-    activeCity.value = zoneAt(st.lng, st.lat);
+    const key = s.graph.key[k], w = world.peek();
+    let lng: number, lat: number;
+    if (key < 0) {
+      const p = s.parts[s.partOf[k]], g = p.graph, i = k - s.base[s.partOf[k]];
+      [lng, lat] = toLngLat(g.mid[0] + g.x[i] * g.k, g.mid[1] - g.y[i] * g.k, makeAnchor(g.origin[0], g.origin[1], 0));
+    } else {
+      const st = w && stopsById(w).get(String(key));
+      if (!st) return;
+      (lng = st.lng), (lat = st.lat);
+    }
+    map.jumpTo({ center: [lng, lat] });
+    activeCity.value = zoneAt(lng, lat);
   };
   const theme = diagramTheme;
   /** the focus, rebuilt when the selection, the layout or the hot line changes */
@@ -1089,6 +1172,16 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     if (!on) return void draw();
     if (shown && lastGraphs && [...parts.values()].some((p) => !p.water)) send(lastGraphs);
   });
+  // T-3947: manual redraw taking bus routes into account
+  effect(() => {
+    const on = diagramBusLayout.value;
+    if (on && !diagramModes.peek().bus) diagramModes.value = { ...diagramModes.peek(), bus: true };
+    if (diagramShown.peek() && lastGraphs) {
+      if (on) redrawRequested = true;
+      fitChoice = true;
+      send(lastGraphs);
+    }
+  });
   // T-3360, T-3785: the mode buttons and the lines hidden on the map are drawn at once (map/visibility.ts `hidden` is
   // brought up to date from the same signals by main.ts before the frame)
   effect(() => {
@@ -1156,8 +1249,8 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     const ox = px - canvas.clientWidth / 2, oy = py - canvas.clientHeight / 2;
     const x = cx + ox / scale, y = cy - oy / scale;
     const hit = pickAt(masked(widened(s.d, diagramWidth.peek())), x, y, scale, PICK_SLOP_PX);
-    // a bus stop of a network of buses alone is no station: nothing to pick, as on the map
-    if (hit && "station" in hit) return s.d.dot?.[hit.station] && !stationsById(world.peek()!).has(stationOf(hit.station)) ? null : hit;
+    // a bus-only stop is no station: nothing to pick, as on the map
+    if (hit && "station" in hit) return s.graph.key[hit.station] < 0 || (s.d.dot?.[hit.station] && !stationsById(world.peek()!).has(stationOf(hit.station))) ? null : hit;
     const named = nameAt(s.names, masked(s.d), ox, oy, cx, cy, scale);
     return named >= 0 ? { station: named } : hit;
   };

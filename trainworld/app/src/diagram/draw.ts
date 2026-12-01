@@ -139,6 +139,7 @@ export function localStops(g: DiagramGraph): Uint8Array {
   const n = g.key.length, stops = new Uint16Array(n), passed = new Uint8Array(n), end = new Uint8Array(n), many = new Uint8Array(n);
   const colour: (string | null)[] = new Array(n).fill(null), seen = new Int32Array(n).fill(-1);
   g.lines.forEach((ln, li) => {
+    if (ln.bus || ln.ferry) return;
     const c = ln.chain;
     if (!c.length) return;
     end[c[0]] = end[c[c.length - 1]] = 1;
@@ -550,8 +551,14 @@ export function drawing(g: DiagramGraph, lay: DiagramLayout): Drawing {
   for (let i = 0; i < n; i++) {
     x0 = Math.min(x0, lay.x[i]), x1 = Math.max(x1, lay.x[i]), y0 = Math.min(y0, lay.y[i]), y1 = Math.max(y1, lay.y[i]);
   }
-  // T-3360: a network of buses and ferries alone (busGraph.ts) has their stops' dots for pills
-  const dot = g.lines.some((l) => l.bus || l.ferry) ? new Uint8Array(n).fill(1) : undefined;
+  // T-3360, T-3947: bus/ferry-only stops have small dots for pills; stations where a rail/tram line stops keep normal pills
+  let dot: Uint8Array | undefined;
+  if (g.lines.some((l) => l.bus || l.ferry)) {
+    const railStop = new Uint8Array(n);
+    for (const l of g.lines) if (!l.bus && !l.ferry) for (let i = 0; i < l.chain.length; i++) if (l.stop[i]) railStop[l.chain[i]] = 1;
+    dot = new Uint8Array(n);
+    for (let k = 0; k < n; k++) if (!railStop[k]) dot[k] = 1;
+  }
   return { pitch, stroke: W, lines, lineOf, ribbons, chainAt, pills, pillOf, passages, passageOf, hooks, small: localStops(g), ...(dot ? { dot } : {}), box: [x0, y0, x1, y1] };
 }
 
@@ -810,18 +817,27 @@ export function paint(ctx: CanvasRenderingContext2D, d: Drawing, w: number, h: n
     ctx.globalAlpha = px < 1 ? alpha * Math.max(THIN_ALPHA, px) : alpha;
     return px < 1;
   };
-  ctx.strokeStyle = theme.bg;
-  d.lines.forEach((l, i) => { if (!off?.[i]) (ctx.lineWidth = casingW(l)), ctx.stroke((l.path ??= toPath(l.cmds))); });
+  // T-3947: draw bus/ferry lines laid out in the graph before rail lines so rail casings cut them where they cross
+  const isThinLine = (l: Drawing["lines"][number]) => !!(l.bus || l.ferry);
+  const paintGroup = (thinGroup: boolean) => {
+    ctx.strokeStyle = theme.bg;
+    d.lines.forEach((l, i) => { if (isThinLine(l) === thinGroup && !off?.[i]) (ctx.lineWidth = casingW(l)), ctx.stroke((l.path ??= toPath(l.cmds))); });
+    if (focus?.lines) {
+      d.lines.forEach((l, i) => {
+        if (isThinLine(l) !== thinGroup || full(i) || i === focus.hot || off?.[i]) return;
+        ctx.strokeStyle = l.colour;
+        width(d.stroke * lineW(l) * MUTE_WIDTH, MUTE_ALPHA);
+        ctx.stroke(l.path!);
+      });
+      ctx.globalAlpha = 1;
+    } else for (let i = 0; i < d.lines.length; i++) if (isThinLine(d.lines[i]) === thinGroup && i !== focus?.hot && !off?.[i]) ribbon(i, false);
+  };
+  paintGroup(true);
+  paintGroup(false);
   if (focus?.lines) {
-    d.lines.forEach((l, i) => {
-      if (full(i) || i === focus.hot || off?.[i]) return;
-      ctx.strokeStyle = l.colour;
-      width(d.stroke * lineW(l) * MUTE_WIDTH, MUTE_ALPHA);
-      ctx.stroke(l.path!);
-    });
-    ctx.globalAlpha = 1;
-    for (const i of focus.lines) if (i !== focus.hot && d.lines[i] && !off?.[i]) ribbon(i, true);
-  } else for (let i = 0; i < d.lines.length; i++) if (i !== focus?.hot && !off?.[i]) ribbon(i, false);
+    for (const i of focus.lines) if (i !== focus.hot && d.lines[i] && isThinLine(d.lines[i]) && !off?.[i]) ribbon(i, true);
+    for (const i of focus.lines) if (i !== focus.hot && d.lines[i] && !isThinLine(d.lines[i]) && !off?.[i]) ribbon(i, true);
+  }
   if (focus && focus.hot >= 0 && d.lines[focus.hot] && !off?.[focus.hot]) ribbon(focus.hot, true);
   // far out a pill is a speck on its lines: none
   if (d.pitch * scale < PILL_MIN_PX) return;
@@ -929,11 +945,14 @@ export function pickAt(d: Drawing, x: number, y: number, scale: number, slop: nu
       if (dd < bd) (bd = dd), set(i, j);
     }
   };
-  d.ribbons.forEach((r, i) => { if (!d.off?.[i]) near(r, i, (i, j) => ((line = i), (at = j / 2))); });
+  // rail lines first, then bus/ferry lines laid out in the graph, then thin lines (rail covers bus at crossings)
+  d.ribbons.forEach((r, i) => { if (!d.off?.[i] && !d.lines[i]?.bus && !d.lines[i]?.ferry) near(r, i, (i, j) => ((line = i), (at = j / 2))); });
   if (line >= 0) return { line, at };
-  // T-3360: then a bus or ferry line, which the rail lines cover
-  let thin = -1;
   bd = (d.stroke * THIN.w) / 2 + reach;
+  d.ribbons.forEach((r, i) => { if (!d.off?.[i] && (d.lines[i]?.bus || d.lines[i]?.ferry)) near(r, i, (i, j) => ((line = i), (at = j / 2))); });
+  if (line >= 0) return { line, at };
+  // T-3360: then a bus or ferry line fitted thin, which the rail lines cover
+  let thin = -1;
   d.thin?.forEach((l, i) => { if (!d.offThin?.[i]) near(l.ribbon, i, (i) => (thin = i)); });
   return thin >= 0 ? { thin } : null;
 }

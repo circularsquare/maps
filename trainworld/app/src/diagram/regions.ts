@@ -143,7 +143,7 @@ export function regionSig(g: DiagramGraph, names: string[], widths: ArrayLike<nu
   all(g.key), all(g.x), all(g.y), all(g.ea), all(g.eb), all(g.on), all(g.stroke), all(widths);
   if (g.hop) all(g.hop);
   for (const l of g.lines) {
-    add(l.id), all(l.chain), all(l.stop), add(l.fast ? 1 : 0), add(l.tram ? 1 : 0), add(l.oneWay ? 1 : 0);
+    add(l.id), all(l.chain), all(l.stop), add(l.fast ? 1 : 0), add(l.tram ? 1 : 0), add(l.oneWay ? 1 : 0), add(l.bus ? 1 : 0), add(l.ferry ? 1 : 0);
     // T-3409: a cut run's place in its line and its stubs
     if (l.from !== undefined) add(l.from);
     if (l.stubA) all(l.stubA);

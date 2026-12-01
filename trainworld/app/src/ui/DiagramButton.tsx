@@ -1,5 +1,5 @@
 import type { JSX } from "preact";
-import { diagramBullets, diagramModes, lineKinds, diagramProgress, diagramReady, diagramShown, diagramWater, diagramWidth, saveDiagramPicture, type DiagramMode } from "../diagram/view";
+import { diagramBullets, diagramBusLayout, diagramModes, lineKinds, diagramProgress, diagramReady, diagramShown, diagramWater, diagramWidth, saveDiagramPicture, type DiagramMode } from "../diagram/view";
 import { WIDTH_MAX, WIDTH_MIN } from "../diagram/draw";
 import { t, type MessageKey } from "../i18n";
 import { world } from "../game/world";
@@ -139,7 +139,8 @@ function hasModesAndCities(): boolean {
 /** T-2161, T-2163: the map's upper left while the diagram is up: the way back to the map (T-2416), the
  * save button, the first layout's loading bar (T-2235, as the demand status's) and the busy tag. */
 export function DiagramTopLeft() {
-  const share = diagramProgress.value;
+  const share = diagramProgress.value, kinds = lineKinds(world.value);
+  const canBusLayout = kinds.has("bus") && (kinds.has("train") || kinds.has("tram"));
   return <div class="map-top-left">
     <div class="map-top-row">
       <button type="button" class="btn icon diagram-exit" data-tip={t("diagramButton.showMap")} aria-label={t("diagramButton.showMap")} onClick={() => (diagramShown.value = false)}><Icon.cross /></button>
@@ -148,6 +149,7 @@ export function DiagramTopLeft() {
       <CityChoice />
       <button type="button" class={"btn icon diagram-water" + (diagramWater.value ? " on" : "")} data-tip={t("diagramButton.showWater")} aria-label={t("diagramButton.showWater")} aria-pressed={diagramWater.value} onClick={() => (diagramWater.value = !diagramWater.value)}><Icon.waves /></button>
       <button type="button" class={"btn icon diagram-bullets" + (diagramBullets.value ? " on" : "")} data-tip={t("diagramButton.showBullets")} aria-label={t("diagramButton.showBullets")} aria-pressed={diagramBullets.value} onClick={() => (diagramBullets.value = !diagramBullets.value)}><Icon.bullets /></button>
+      {canBusLayout && <button type="button" class={"btn icon diagram-bus-layout" + (diagramBusLayout.value ? " on" : "")} data-tip={t("diagramButton.busLayout")} aria-label={t("diagramButton.busLayout")} aria-pressed={diagramBusLayout.value} onClick={() => (diagramBusLayout.value = !diagramBusLayout.value)}><Icon.busLayout /></button>}
       <label class="slider diagram-width" data-tip={t("diagramButton.lineWidth")}>
         <input type="range" min={WIDTH_MIN} max={WIDTH_MAX} step={0.01} value={diagramWidth.value} aria-label={t("diagramButton.lineWidth")}
           onInput={(e) => (diagramWidth.value = Number((e.target as HTMLInputElement).value))} />

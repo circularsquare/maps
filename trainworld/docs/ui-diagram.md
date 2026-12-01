@@ -17,7 +17,7 @@ Its icon is a map folded in three panels (T-2615). Hover: "Show network diagram 
 nothing else is left for it to undo: a question, a drag and the selection come first (`main.ts`, T-2416).
 The diagram is a 2D canvas over the map; the dock and top bar stay, and the map's upper left gives way to
 the diagram's own row (`DiagramTopLeft`): a cross back to the map (hover "Show map (M)", T-2416), the
-mode buttons (below), the cities button ("Chosen cities" below), the water button, the line bullets button (hover "Show line bullets", T-5139), the line width slider (hover "Line width", T-2888), the
+mode buttons (below), the cities button ("Chosen cities" below), the water button, the line bullets button (hover "Show line bullets", T-5139), the bus-layout button when the network has both rail/tram and bus lines (hover "Redraw with buses", T-3947), the line width slider (hover "Line width", T-2888), the
 save button once a drawing is up, the busy tag, and during the first layout
 the demand status's tag: "Calculating diagram" and a thin loading bar (hover: its
 percent) fed by the layout worker's progress (T-2235; A to 0.2 of the layout, B to 0.7, the routing
@@ -133,6 +133,12 @@ networks"). The rail lines alone make the graph, so a network's rail layout is t
   (`busGraph`: their stops the nodes, a station's one per complex; each hop's route kept to 15 m), split into regions as
   rail is and laid out the same way, so they pull on their own layout; drawn as thin, their stops as the dots above, no
   names; a stop that is no station is not picked, as on the map.
+- **Redraw with buses** (T-3947): when a network has both rail/tram and bus lines, a toggle button on the top row
+  (hover "Redraw with buses"; off by default, not saved, reset on game load) manually starts a redraw that merges the
+  region's bus routes into its rail graph (`mergeBuses` in `busGraph.ts`; stops grouped through `busPlaces` so shared
+  corridors bundle neatly, bus-only stops given negative keys so they never collide with rail station ids, no names,
+  drawn as dots and unpickable; rail lines draw over bus lines with rail casings cutting them; ferries stay thin so they
+  keep their water routing). Toggling it back off returns to the cached rail-only layout.
 
 **Mode buttons** (Anita, 2026-11-17: "toggle their visibility, as well as tram and train visibility ... with buttons on
 the top. can use icons"): one per kind of line the network has (trains, trams, buses, ferries; none when it has one
