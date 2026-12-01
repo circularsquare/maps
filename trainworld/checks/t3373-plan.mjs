@@ -95,6 +95,14 @@ for (const [name, units] of [['many zones', china], ['one dominant city', nyc]])
   const on1 = zones.filter(([id]) => h.placed(id) === 1).map(([id]) => id), was0 = zones.filter(([id]) => h.placed(id) === 0).map(([id]) => id);
   const moved = h.shrink(1);
   ok(moved.length === on1.length + 1 && moved.includes(MARKET_UNIT) && was0.every((id) => !moved.includes(id)) && zones.every(([id]) => h.placed(id) === 0) && h.placed(MARKET_UNIT) === 0, `Holding: a cut to 1 moves only what worker 1 held (${moved.length})`);
+  // stage 7: grow / re-deal across 3 workers and drop closed units (market is 40% alone on worker 2, cities split evenly on 0 and 1)
+  const redealt = h.redeal(3), load3 = h.loads(), mean3 = load3.reduce((s, x) => s + x, 0) / 3;
+  ok(h.workers === 3 && h.placed(MARKET_UNIT) === 2 && Math.abs(load3[0] - load3[1]) <= mean3 * 0.05, `Holding: redeal to 3 balances city workers (${load3.map((x) => (x / mean3).toFixed(2)).join(', ')})`);
+  ok(redealt.length > 0 && redealt.every((m) => m.from === 0 && m.to === h.placed(m.unit) && m.to > 0), `Holding: redeal reports moved units (${redealt.length})`);
+  const beforeDrop = h.loads().reduce((s, x) => s + x, 0);
+  h.drop('z0');
+  const afterDrop = h.loads().reduce((s, x) => s + x, 0);
+  ok(h.placed('z0') === undefined && afterDrop < beforeDrop && !h.redeal(2).some((m) => m.unit === 'z0'), 'Holding: drop forgets a closed unit');
 }
 
 console.log(fails ? `${fails} failed` : 'all passed');

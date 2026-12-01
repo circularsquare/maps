@@ -14,8 +14,10 @@ import { t } from "../i18n";
 import { cityById, isCity } from "./cities";
 import { decodeSave, readStored, type SaveHeader } from "../workers/saveFile";
 import { poolBytes, workersFor } from "../workers/demandClient";
+import { Holding, MARKET_UNIT } from "../workers/demandPlan";
 import { deviceGB } from "../workers/deviceMemory";
 import { COARSE_SHARE, GB_PER_MTRIPS } from "../workers/demandLod";
+import { SPLIT } from "../workers/exactSum";
 import { coarseDemand } from "./ui";
 
 
@@ -25,6 +27,8 @@ const WORKER_BASE_GB = 0.2;
 /** GB of a solving worker's WebAssembly memory that no zone adds (the market and the network's set-up),
  * then `GB_PER_MTRIPS` per million local trips a day held fine: 0.38 on New York, 1.29 on all of China */
 const WASM_BASE_GB = 0.29;
+/** GB of WebAssembly memory a solving worker without the market starts at under `?split=1` (33 MB WASM floor) */
+const SPLIT_WASM_FLOOR_GB = 0.033;
 /** GB the page takes besides the solving workers (map, network, the clock worker, the aux worker),
  * and per zone (T-3071: New York's real save peaks 2.4 GB at one worker, all of China 4.5) */
 const PAGE_GB = 1.8, PAGE_GB_PER_ZONE = 0.005;
@@ -38,17 +42,36 @@ const WORKER_CAP_GB = 3.5;
  * share a game may take */
 const DEVICE_SHARE = 0.75;
 
-/** `wasmGB`: a solving worker's WebAssembly memory; `workerGB` with its JS heap; `auxGB`: the aux worker's WebAssembly memory */
-export interface MemoryNeed { zones: number; wasmGB: number; workerGB: number; auxGB: number; workers: number; totalGB: number }
+/** `wasmGB`: one solving worker's WebAssembly memory holding everything; `maxWasmGB`: the largest solving
+ * worker's WebAssembly memory under the plan (`wasmGB` when unsplit or on one worker); `workerGB` with its JS
+ * heap; `auxGB`: the aux worker's WebAssembly memory */
+export interface MemoryNeed { zones: number; wasmGB: number; maxWasmGB: number; workerGB: number; auxGB: number; workers: number; totalGB: number }
 
 /** The memory a game reaching `zones` will take, its biggest zone fine (coarse with the setting) and the others coarse. */
 export function memoryNeed(zones: readonly string[]): MemoryNeed {
-  let trips = 0, most = 0;
-  for (const id of zones) if (isCity(id)) { const t = cityById(id).localTrips ?? 0; trips += t; most = Math.max(most, t); }
-  const wasmGB = WASM_BASE_GB + GB_PER_MTRIPS * ((coarseDemand() ? COARSE_SHARE : 1) * most + COARSE_SHARE * (trips - most)) / 1e6;
+  const fine = !coarseDemand();
+  let trips = 0, most = 0, mostId = "";
+  for (const id of zones) if (isCity(id)) {
+    const t = cityById(id).localTrips ?? 0;
+    trips += t;
+    if (t > most) { most = t; mostId = id; }
+  }
+  const wasmGB = WASM_BASE_GB + GB_PER_MTRIPS * ((fine ? 1 : COARSE_SHARE) * most + COARSE_SHARE * (trips - most)) / 1e6;
   const workerGB = WORKER_BASE_GB + wasmGB;
   const workers = workersFor(workerGB * 2 ** 30);
-  return { zones: zones.length, wasmGB, workerGB, auxGB: AUX_BASE_GB + AUX_GB_PER_MTRIPS * trips / 1e6, workers, totalGB: PAGE_GB + PAGE_GB_PER_ZONE * zones.length + poolBytes(workerGB * 2 ** 30, workers) / 2 ** 30 };
+  let maxWasmGB = wasmGB;
+  if (SPLIT === "plan" && workers > 1) {
+    const h = new Holding(workers);
+    const per = new Array<number>(workers).fill(SPLIT_WASM_FLOOR_GB);
+    per[h.holder(MARKET_UNIT)] = WASM_BASE_GB;
+    for (const id of zones) if (isCity(id)) {
+      const t = cityById(id).localTrips ?? 0;
+      const w = h.holder(id, t);
+      per[w] += (GB_PER_MTRIPS * t / 1e6) * (fine && id === mostId ? 1 : COARSE_SHARE);
+    }
+    maxWasmGB = Math.max(...per);
+  }
+  return { zones: zones.length, wasmGB, maxWasmGB, workerGB, auxGB: AUX_BASE_GB + AUX_GB_PER_MTRIPS * trips / 1e6, workers, totalGB: PAGE_GB + PAGE_GB_PER_ZONE * zones.length + poolBytes(workerGB * 2 ** 30, workers) / 2 ** 30 };
 }
 
 const gb = (n: number) => (n < 10 ? n.toFixed(1) : n.toFixed(0));
@@ -59,7 +82,7 @@ export interface Refusal { text: string; soft: boolean }
  * `soft` (a caller that can offer to load anyway). */
 export function memoryRefusal(zones: readonly string[], soft = false): Refusal | null {
   const need = memoryNeed(zones);
-  if (need.wasmGB > WORKER_CAP_GB) return { text: t("memoryCheck.zones", { zones: need.zones, gb: gb(need.wasmGB) }), soft: false };
+  if (need.maxWasmGB > WORKER_CAP_GB) return { text: t("memoryCheck.zones", { zones: need.zones, gb: gb(need.maxWasmGB) }), soft: false };
   const device = deviceGB();
   if (soft && device !== undefined && device < 8 && need.totalGB > DEVICE_SHARE * device) return { text: t("memoryCheck.device", { need: gb(need.totalGB) }), soft: true };
   return null;

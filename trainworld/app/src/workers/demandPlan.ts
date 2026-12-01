@@ -56,6 +56,11 @@ export class Holding {
     return w;
   }
   placed(unit: string): number | undefined { return this.of.get(unit); }
+  /** forget a closed unit so it does not skew loads or a later re-deal */
+  drop(unit: string) {
+    this.of.delete(unit);
+    this.cost.delete(unit);
+  }
   /** the pool is cut to `n`: units held past it are placed again among the first `n` (returned); the rest stay */
   shrink(n: number): string[] {
     const moved = [...this.of].filter(([, w]) => w >= n).map(([u]) => u);
@@ -63,6 +68,20 @@ export class Holding {
     this.n = n;
     for (const u of moved.sort((a, b) => (a === MARKET_UNIT ? -1 : b === MARKET_UNIT ? 1 : (this.cost.get(b) ?? 0) - (this.cost.get(a) ?? 0) || (a < b ? -1 : 1)))) {
       this.of.set(u, u === MARKET_UNIT ? this.marketAt() : this.place(u, this.cost.get(u) ?? 1, n));
+    }
+    return moved;
+  }
+  /** deal every placed unit afresh among `n` workers (costliest first, market on the last); returns those whose holder changed */
+  redeal(n: number): { unit: string; from: number; to: number }[] {
+    const prev = new Map(this.of);
+    this.of.clear();
+    this.n = n;
+    const units = [...prev.keys()].sort((a, b) => (a === MARKET_UNIT ? -1 : b === MARKET_UNIT ? 1 : (this.cost.get(b) ?? 0) - (this.cost.get(a) ?? 0) || (a < b ? -1 : 1)));
+    for (const u of units) this.of.set(u, u === MARKET_UNIT ? this.marketAt() : this.place(u, this.cost.get(u) ?? 1, n));
+    const moved: { unit: string; from: number; to: number }[] = [];
+    for (const [u, from] of prev) {
+      const to = this.of.get(u)!;
+      if (to !== from) moved.push({ unit: u, from, to });
     }
     return moved;
   }

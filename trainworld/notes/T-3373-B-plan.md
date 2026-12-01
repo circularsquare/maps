@@ -672,6 +672,38 @@ bare or bareFlows, which only a zone open bare asks, of the aux worker as before
 - Stage 8: copies of dominant cities / market and re-dealing between solves, per-population costs in save header.
 - Stage 9: on by default (`?perfOff=split` fallback), exact sums on, docs (`demand-runtime.md`), DECISIONS, changelog.
 
+## Stage 7 results (agent split-zones-stage7, 2026-11-30)
+
+**Built, under `?split=1`; flag off, every rule is unchanged.**
+
+**Changes:**
+- `app/src/workers/demandPlan.ts`: added `Holding.drop(unit)` (forget closed zones / market so they do not skew loads or later re-deals) and `Holding.redeal(n)` (deal all placed units afresh costliest-first across `n` workers, returning moved `{ unit, from, to }` entries).
+- `app/src/workers/demandClient.ts`:
+  - `growTo` enabled under `this.holding` with split pool math (`sum + (k - n0) * (SPLIT_EXTRA - MEM_WORKER) + k * perJs`); `grow` re-deals across `n` workers so grown workers open only their share (`reopen` filters by `this.holds`).
+  - Unified `applyRedeal` and `recountAcks` used by `shrink`, `grow`, `memCheck` (when all solving workers restart together), `memoryShort` (OOM re-deal, passing surviving respawning workers so an OOMed worker `< n` is not double-fetched before termination), and `restartForSave` (re-deals before respawning all workers).
+  - `closeFull` drops closed zones (and `MARKET_UNIT` when no market packs remain) from `this.holding`.
+  - `autoCores` sums solving workers' needs (less extra `MEM_BASE` floors) under `this.holding`.
+  - `workersFor`, `capAhead`, and `capPool` already followed `SPLIT_SHARE` (25%, 2 GB on reported 8 GB) and `SPLIT_EXTRA` (0.2 GB) from stage 4; pool sizing stays in `capAhead` before packs open.
+- `app/src/game/memoryCheck.ts`: `memoryNeed` adds `maxWasmGB` (largest solving worker's WASM under `Holding(workers)` when `SPLIT === "plan"` and `workers > 1`; equals `wasmGB` otherwise); `memoryRefusal` applies `WORKER_CAP_GB` (3.5 GB) to `need.maxWasmGB`.
+- `app/src/game/memoryEstimate.ts`: `estimateGB` (saves card) counts extra solving workers via `poolBytes` (0.2 GB per extra worker under `?split=1`, unchanged when off).
+- `app/src/workers/demandLod.ts`: unchanged — detail budget (`lodBudgetGB` = 1.5 GB on 8 GB) remains a total across all zones.
+- `checks/t3373-plan.mjs`: added 3 unit tests for `Holding.redeal` and `Holding.drop` (29/29 pass).
+
+**Checks:**
+- `npm run check --prefix trainworld/app`: clean.
+- `node trainworld/checks/t3373-plan.mjs`: 29/29 pass.
+- `node trainworld/checks/t3373-sums.mjs`: 6/6 pass.
+- `node trainworld/checks/t3373-split-edits.mjs`: 8/8 pass to the bit (26 facts, 3 window exchanges).
+- Browser check on `:6187` (`?new=1&city=nyc&paused=1&split=1&debug=1&demandWorkers=auto`):
+  - `workersFor` on reported 8 GB (16 threads): NYC (0.53 GB) picks 3; 1.65-1.69 GB (all-China / North America full-save 1-worker size) picks 2; `poolBytes` extra worker delta = 0.20 GB.
+  - `memoryRefusal` on top 500 zones (`wasmGB` = 5.76 GB): refused on Auto (`workers = 1`, `maxWasmGB = 5.76 GB`), allowed on `picked = 3` (`maxWasmGB = 2.79 GB <= 3.5 GB`).
+  - `estimateGB` under `?split=1`: 500 stations 2.44 GB, 2,240 stations 3.83 GB, 7,070 stations 7.30 GB. `lodBudgetGB` = 1.5 GB.
+  - Forced OOM (`debugPanic(0, "now", true)`) on 3-worker NYC game: halved 3 -> 1 worker, re-dealt and respawned worker 0, finished final (v4 -> v5) with identical figures (`exactMatch: true`, 0 page errors).
+
+**Left for stages 8-9:**
+- Stage 8: copies of dominant cities / market and re-dealing between solves, per-population costs in save header.
+- Stage 9: on by default (`?perfOff=split` fallback), exact sums on, docs (`demand-runtime.md`), DECISIONS, changelog.
+
 ## Risks
 
 - **Checks that can't be read.** T-1354 (open: the market's corridor figures depend on the order its packs
