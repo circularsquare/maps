@@ -65,14 +65,28 @@ def beds_of(tags):
     return None
 
 
+def facilities_query(s, w, n, e):
+    """Overpass query for medical facilities in (s, w, n, e). Uses `out geom;` (body verbosity),
+    not `out geom tags;`, so multipolygon relations include their members for `overpass.polygon`."""
+    bb = f"({s},{w},{n},{e})"
+    return (f'[out:json][timeout:600];(nwr["amenity"~"^(hospital|clinic|doctors|dentist)$"]{bb};'
+            f'nwr["healthcare"~"^(hospital|clinic|doctor|dentist)$"]{bb};);out geom;')
+
+
+def buildings_query(sites):
+    """Overpass query for buildings in each hospital site's bounding box (`wr` + `out geom;` so
+    courtyard/multipolygon hospital buildings include their members)."""
+    boxes = "".join(f'wr["building"]({bb[1]:.5f},{bb[0]:.5f},{bb[3]:.5f},{bb[2]:.5f});'
+                    for bb in (r["poly"].bounds for r in sites))
+    return f'[out:json][timeout:600];({boxes});out geom;'
+
+
 def facilities(city, boundary=None, keep=None):
     """The pack's medical facilities, one record per place, hospitals with their building floor
     parts. `boundary` filters; without it, `keep` (OSM ids from an audit) does, from the caches."""
     q = ""
     if boundary is not None:
-        s, w, n, e = overpass.bbox_of(boundary)
-        q = (f'[out:json][timeout:600];(nwr["amenity"~"^(hospital|clinic|doctors|dentist)$"]({s},{w},{n},{e});'
-             f'nwr["healthcare"~"^(hospital|clinic|doctor|dentist)$"]({s},{w},{n},{e}););out geom tags;')
+        q = facilities_query(*overpass.bbox_of(boundary))
         shapely.prepare(boundary)  # T-425: an unprepared covers() is tens of ms on a long coastline
     data = overpass.fetch(f"{SUB}osm_medical_{city}", q)
     rows = []
@@ -131,8 +145,7 @@ def floor_area(city, hosp):
         return
     # buildings in each site's bounding box (a map_to_area query over the whole pack timed out
     # on the public servers); only those inside a site polygon count below
-    boxes = "".join(f'way["building"]({b[1]:.5f},{b[0]:.5f},{b[3]:.5f},{b[2]:.5f});' for b in (r["poly"].bounds for r in sites))
-    data = overpass.fetch(f"{SUB}osm_hospital_buildings_{city}", f'[out:json][timeout:600];({boxes});out geom tags;')
+    data = overpass.fetch(f"{SUB}osm_hospital_buildings_{city}", buildings_query(sites))
     tree = STRtree([r["poly"] for r in sites])
     seen = set()
     for el in data.get("elements", []):

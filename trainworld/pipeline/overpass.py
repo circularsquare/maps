@@ -99,8 +99,7 @@ def fetch(name, q):
 
 def polygon(el):
     """A closed way's or a multipolygon relation's lon/lat polygon from `out geom`, else None.
-    A relation needs `out geom` with body verbosity: `out geom tags` leaves out its members (T-196
-    found this; enrich_medical.py's query has it, so its multipolygon hospitals are skipped)."""
+    A relation needs `out geom` with body verbosity: `out geom tags` leaves out its members."""
     from shapely.geometry import Polygon
     from shapely.ops import unary_union, polygonize
     from shapely.geometry import LineString
