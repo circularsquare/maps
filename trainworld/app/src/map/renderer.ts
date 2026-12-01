@@ -92,7 +92,7 @@ export class NetworkRenderer {
   previewRes: { del: () => void }[] = [];
   track: StrokeVao | null = null;
   lines: StrokeVao | null = null;
-  /** the crossovers where lines turn back (T-658d), drawn close in only */
+  /** single-lead junction crossovers (T-3161), drawn close in only */
   turnback: StrokeVao | null = null;
   preview: StrokeVao | null = null;
   highlightRes: { del: () => void }[] = [];

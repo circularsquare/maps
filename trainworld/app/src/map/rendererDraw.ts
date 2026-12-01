@@ -292,7 +292,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
       }
     }
     gl.uniform1i(u.u_bp_part, 0);
-    // passing stations' outer tracks along their platforms (T-2233)
+    // single-lead junction crossovers (T-3161)
     if (cap > 0 && lanes.t > 0) stroke(rnd.turnback, 0, wTrack, false, cap);
   };
   return { stroke, trackStrokes };
@@ -349,7 +349,7 @@ function strokesPass(rnd: NetworkRenderer, c: Ctx3) {
     gl.uniform1i(u.u_lane_mode, 0);
   }
   trackStrokes();
-  // where lines turn back, over their tracks (T-658d), and passing stations' outer tracks (T-2233)
+  // single-lead junction crossovers, over their tracks (T-3161)
   if (lanes.t > 0) stroke(rnd.turnback, 0, wTrack, false);
   rnd.marks.draw(lc, vp, zoom, dpr, rnd.levelColours, opt.flatMarks !== false, opt.rampMarks !== false, opt.byLevel ? rampEndSizes(c) : null, "built");
   // T-2991: one-way loops' chevrons on the Line view's strokes (the Traffic view's bands move apart)

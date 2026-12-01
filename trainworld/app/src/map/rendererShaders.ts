@@ -230,7 +230,7 @@ void main() {
   bool bpLine = blueprint && !placement && u_kind == 1;
   // double track as its two tracks close in (T-658): first the stroke grows to the pair's width
   // (u_lanes.z), then the two tracks part inside it (u_lanes.y), so its outline never jumps
-  // a turn-back crossover (T-658d) goes from one track to the other: drawn once, as a track
+  // a single-lead crossover (T-3161, F_TURNBACK) goes from one track to the other: drawn once, as a track
   bool turnback = (flags & 128) != 0;
   if (turnback && (u_lane_mode != 2 || u_casing > 0.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float lfm = turnback ? 1.0 : max(a_lane.x, a_lane.y), G = u_lanes.x, t = u_lanes.y;

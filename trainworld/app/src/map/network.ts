@@ -32,7 +32,7 @@ import { buildingsDrawn, newEdgeBoxes, type BuildingDraw, type EdgeBoxes } from 
 import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, bandKnots, bandWork, KNOT, lineBands, newBandState, profileInto, shiftKept, type BandProfile, type BandState } from "./lineBands";
 export { bandWork };
 import { BOX_TOUCH_M, DEMAND_MERGE_M, offsetsReach, polylineGap } from "../game/complexes";
-import { acrossAt, endClear, patchSplits, singleSplitEnds, splitsWhole, splitValue, TURNBACK_M, type SplitEnd, type SplitState } from "./terminalBays";
+import { acrossAt, endClear, patchSplits, singleSplitEnds, splitsWhole, splitValue, type SplitEnd, type SplitState } from "./terminalBays";
 import { bridgeEnds, PLATFORM_POINTS, platformPoints, platformShape, platformSpan, reversed, spanBox, waysThrough, ST_BUFFER, ST_BUILDING, ST_PARK, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SINGLE, ST_SPAN, ST_ROOM, ST_TERMINAL, ST_TRAM, type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { planStrokes, strokesOfPieces, type StrokeKind, type StrokeMode, type StrokePiece } from "./strokePost";
 import { oneWayTrackChevrons, oneWayTrackRuns, trainChevrons, type OneWayEdge } from "./oneWayMarks";
@@ -60,7 +60,7 @@ export const F_OFF = 64;
 export const F_BAD = 16;
 /** Live placement only: solid body/casing without changing its blueprint status. */
 export const F_PLACEMENT = 32;
-/** A crossover where lines turn back (T-658d): its lane values are signed, drawn close in only. */
+/** A single-lead crossover (T-3161; previously also turnback crossovers): its lane values are signed, drawn close in only. */
 export const F_TURNBACK = 128;
 /** High-speed track (T-817), and lines over it: a thin centre line along the stroke. */
 export const F_HSR = 256;
@@ -225,7 +225,7 @@ export interface NetworkBuffers {
   sampleTrack?: Float32Array;
   /** the edges that run side by side as one ribbon (T-1799 stage 3): `CORRIDOR_STRIDE` numbers each (`LineBands.corridor`) */
   corridor?: Float32Array;
-  /** the crossovers where lines turn back, drawn close in only (T-658d, `turnbackStrokes`) */
+  /** single-lead junction crossovers, drawn close in only (T-3161, `leadStrokes`) */
   turnbacks?: Strokes;
   /** T-2991: one-way loops' chevrons, `CHEVRON_STRIDE` numbers each (map/oneWayMarks.ts) */
   oneWay?: Float32Array;
@@ -1434,106 +1434,6 @@ function splitPoints(pts: Float32Array, split: readonly SplitEnd[], lenM: number
 }
 
 
-/**
- * The crossovers the game assumes where a line turns back on double track (T-658d; SPEC 6.2: a
- * dead-end terminus uses both its platform tracks, a line ending at a through station crosses back
- * behind the platform): a scissors just outside a dead-end terminus's platform, one diagonal just
- * outside a through station's platform on the side the line arrives from, from the arrival track
- * to the departure track. Drawn along the line's own strokes with `Strokes.lane` signed (`F_TURNBACK`:
- * 0 the left track of run 0's direction, 255 the right).
- */
-function turnbackStrokes(s: ClockState, allLines: readonly ClockLine[], lines: NetCache["lines"], endCount: { get(node: number): number | undefined }, more: (push: (calls: StrokeAdd[]) => void) => void, nodes: ReadonlyMap<number, ClockState["nodes"][number]>, kept: NetCache["turnbacks"], seen: NetCache["turnbacks"], was: NetCache["turnStrokes"]): NonNullable<NetCache["turnStrokes"]> {
-  // T-4153: the calls in order, each list the kept one where its calls are the same, so the strokes of the same lists are
-  // the last build's
-  const lists: StrokeAdd[][] = [];
-  more((calls) => lists.push(calls));
-  for (const l of allLines) {
-    const c = lines.get(l.id), st = c?.strokes;
-    const last = l.stops.length - 1;
-    if (!l.ok || !c || !st || !st.count || last < 1 || l.stops[0] === l.stops[last]) continue;
-    // (T-4153: a line's turn-backs kept while its row, its piece and its end stations are)
-    const n0 = nodes.get(l.stops[0]), n1 = nodes.get(l.stops[last]), d0 = endCount.get(l.stops[0]) === 1, d1 = endCount.get(l.stops[last]) === 1;
-    const k = kept.get(l.id);
-    if (k && k.row === l && k.c === c && k.n0 === n0 && k.n1 === n1 && k.d0 === d0 && k.d1 === d1 && k.rh === s.rightHand) {
-      lists.push(k.calls);
-      seen.set(l.id, k);
-      continue;
-    }
-    const log = new StrokeLog();
-    const entry = { row: l, c, n0, n1, d0, d1, rh: s.rightHand, calls: log.calls };
-    seen.set(l.id, entry);
-    turnsOf(l, c, st, log);
-    if (k && sameCalls(k.calls, log.calls)) entry.calls = k.calls;
-    lists.push(entry.calls);
-  }
-  if (was && was.lists.length === lists.length && was.lists.every((x, i) => x === lists[i])) return was;
-  const b = new StrokeBuilder();
-  for (const calls of lists) for (const a of calls) b.add(...a);
-  return { lists, strokes: b.build() };
-
-  function turnsOf(l: ClockState["lines"][number], c: LineEntry, st: LineEntry["strokes"], log: StrokeLog) {
-    const last = l.stops.length - 1;
-    const segLen = (i: number) => Math.hypot(st.seg[i * 4 + 2] - st.seg[i * 4], st.seg[i * 4 + 3] - st.seg[i * 4 + 1]);
-    // T-3474: a line running part of its plan turns back at the ends of that part: strokes i0 to iEnd
-    // of its plan's forward strokes (its return run's own follow them)
-    const runStart = l.pathStart ?? 0, runEnd = runStart + l.path.length;
-    let i0 = 0, iEnd = c.forwardCount - 1;
-    if (l.planPath) {
-      i0 = c.firstStroke.slice(runStart, runEnd).find((k) => k >= 0) ?? -1;
-      iEnd = (c.firstStroke.slice(runEnd).find((k) => k >= 0) ?? c.forwardCount) - 1;
-    }
-    if (i0 < 0 || iEnd < i0) return;
-    // T-5119: forward strokes at an anchor terminus extend past the stop to fill the platform; trim back to the stop
-    const S = (l.planPath ? st.dist[i0] : 0) + (runStart === 0 ? c.termDist[0] : 0);
-    const D = st.dist[iEnd] + segLen(iEnd) - (runEnd === c.path.length ? c.termDist[1] : 0);
-    /** run 0's strokes from `s0` to `s1`, the lane going from `v0` to `v1` (-1 left, 1 right) */
-    const along = (s0: number, s1: number, v0: number, v1: number, flags: number) => {
-      s0 = Math.max(S, s0);
-      s1 = Math.min(D, s1);
-      if (s1 - s0 < 1e-6) return;
-      const pts: number[] = [], lane: number[] = [];
-      const push = (x: number, y: number, at: number) => {
-        pts.push(x, y, 0);
-        lane.push(Math.round(127.5 * (1 + v0 + (v1 - v0) * (at - s0) / (s1 - s0))));
-      };
-      let edge = -1;
-      // `dist` never falls along a line's strokes: start a little before s0, stop past s1 (T-648:
-      // a scan of every stroke per call was a third of an edit's buffer build on New York)
-      let lo = 0, hi = st.count;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (st.dist[mid] <= s0) lo = mid + 1;
-        else hi = mid;
-      }
-      for (let i = Math.max(0, lo - 2); i < st.count; i++) {
-        const a = st.dist[i], len = segLen(i), e = a + len;
-        if (a > s1) break;
-        if (e < s0 || len < 1e-9) continue;
-        if (edge < 0) edge = st.edge[i];
-        const x0 = st.seg[i * 4], y0 = st.seg[i * 4 + 1], dx = st.seg[i * 4 + 2] - x0, dy = st.seg[i * 4 + 3] - y0;
-        const f0 = Math.max(0, (s0 - a) / len), f1 = Math.min(1, (s1 - a) / len);
-        if (!pts.length) push(x0 + dx * f0, y0 + dy * f0, a + len * f0);
-        push(x0 + dx * f1, y0 + dy * f1, a + len * f1);
-      }
-      if (pts.length >= 6) log.add(pts, TRACK, edge, flags | F_TURNBACK, false, 0, undefined, lane);
-    };
-    for (const atEnd of [false, true]) {
-      const node = nodes.get(l.stops[atEnd ? last : 0]);
-      const i = atEnd ? iEnd : i0;
-      if (!node || !node.platform || (st.lane?.[i * 2 + (atEnd ? 1 : 0)] ?? 255) < 255) continue;
-      const k = kAtY(st.seg[i * 4 + (atEnd ? 3 : 1)]);
-      const dead = endCount.get(node.id) === 1;
-      // the platform's open end at a dead end, else its end on the side the line arrives from
-      const p = node.platform * k * (dead ? 1 : 0.5), T = TURNBACK_M * k;
-      const s0 = atEnd ? D - p - T : S + p;
-      const flags = node.stationBuilt ? 0 : F_FADED;
-      // from the arrival track to the departure track: with trains keeping left, the other way across (T-3297)
-      const hand = s.rightHand === false ? -1 : 1;
-      along(s0, s0 + T, -hand, hand, flags);
-      if (dead) along(s0, s0 + T, 1, -1, flags);
-    }
-  }
-}
 /** T-4153: two lists of stroke calls alike, number for number */
 function sameCalls(a: readonly StrokeAdd[], b: readonly StrokeAdd[]): boolean {
   if (a.length !== b.length) return false;
@@ -1564,8 +1464,8 @@ export function oneSideAlong(heading: number, left: boolean, ax: number, ay: num
  * move the compile also gives it to the double's other track, crossing the one it joins (a single-lead junction,
  * track-and-service.md 6.2), as the sim lists them (`ClockState.leads`, `TrackApi::track_rows`): a crossover along
  * the double from the joined track at the node to the other track TAPER_M out (half the piece where shorter, as
- * `offsetAlong` eases a track's end, so a line taking it is drawn along it, T-4750), drawn as the turn-back
- * crossovers are (`F_TURNBACK`, close in only). `way(node, edge)`: the edge's points from the node out.
+ * `offsetAlong` eases a track's end, so a line taking it is drawn along it, T-4750), drawn close in only
+ * (`F_TURNBACK`). `way(node, edge)`: the edge's points from the node out.
  */
 function leadStrokes(b: StrokeBuilder, leads: ArrayLike<number> | undefined, edges: ReadonlyMap<number, ClockEdge>, way: (node: number, edge: number) => Float32Array) {
   for (let i = 0; leads && i + 5 < leads.length; i += 6) {
@@ -2048,8 +1948,6 @@ interface LineEntry {
   backCut: (EntryCuts | null)[];
   /** T-5119: terminal platform stroke extensions' cache key, empty for none */
   termExt: readonly number[];
-  /** T-5119: local units the start and end forward strokes extend past their terminal stops (for `turnsOf`) */
-  termDist: readonly [number, number];
 }
 /** (`LineEntry.bits`) its last segment came back a step (`StrokeBuilder.popped`); its band's width share zeroed (alone on
  * single track); drawn in its band (`bandPoints`) */
@@ -2356,14 +2254,12 @@ export interface NetCache {
   counts: LineCounts | null;
   /** each node's edges in the order stations take them (`waysAt`), and the edges and counts of lines that order is from */
   ways: { side: EdgeSide; counts: Map<number, number>; ways: Map<number, number[]> } | null;
-  /** per line, its turn-backs' strokes (`turnbackStrokes`) and what they were made from */
-  turnbacks: Map<number, { row: ClockState["lines"][number]; c: LineEntry; n0: unknown; n1: unknown; d0: boolean; d1: boolean; rh: boolean | undefined; calls: StrokeAdd[] }>;
   /** T-4153: each node id's slot in `nodes.idx` (node ids can be far apart) */
   nodeSlots: Map<number, number>;
   /** T-4153: the station buildings' index of the edges' boxes (map/buildingNet.ts) */
   bldBoxes: EdgeBoxes;
-  /** T-4153: the last build's turn-backs' strokes and the lists of calls they were made from */
-  turnStrokes: { lists: StrokeAdd[][]; strokes: Strokes } | null;
+  /** T-4153: the last build's single-lead crossovers' strokes and the calls they were made from */
+  turnStrokes: { calls: StrokeAdd[]; strokes: Strokes } | null;
   /** per single-track station, the side its one platform is on (`stationOutside`) and what it was worked out from */
   outside: Map<number, { side: EdgeSide; ways: Map<number, number[]>; c: unknown; rh: boolean | undefined; v: number; edges: number[]; nodes: number[] }>;
   /** T-4153: the stations' arrays as the last finished build's loop left them (before the buildings and facilities mark
@@ -2387,7 +2283,7 @@ export interface NetCache {
   last: { serial: number; track: EdgeEntry[]; lines: LineEntry[]; trackCount: number; lineCount: number; pts: Map<number, Float32Array> } | null;
 }
 
-export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, turnbacks: new Map(), nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
+export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
 
 /**
  * T-1170: the cache's pieces moved to a new draw anchor, so the next build reuses them rather than
@@ -2828,7 +2724,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   const offEdge = { has: (id: number) => !!edgeEnds.get(id)?.off };
   const hsrEdge = { has: (id: number) => !!edgeEnds.get(id)?.hsr };
   const tramEdge = { has: (id: number) => !!edgeEnds.get(id)?.kind };
-  const endCount = { get: (node: number) => nodeEnds.get(node)?.ids.length };
   // (T-4153: the nodes whose rows changed, came or went since the last finished build; null with none)
   const nodesNow = nodeChanges(cache.nodes?.rows, cache.nodes?.idx, s.nodes, cache.nodeSlots), nodeDiff = nodesNow.changed;
   const nodesSame = !!nodeDiff && !nodeDiff.size;
@@ -3276,7 +3171,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     }
     return pick;
   };
-  interface TermExt { extLo: number; extHi: number; extLocal: number; stubEdge: number; stubLo: number; stubHi: number; stubRev: boolean; stubNode: number; fromEdge: number }
+  interface TermExt { extLo: number; extHi: number; stubEdge: number; stubLo: number; stubHi: number; stubRev: boolean; stubNode: number; fromEdge: number }
   const termEndFor = (nodeId: number, entry: number, winLo: number, winHi: number, isStart: boolean): TermExt | null => {
     const node = stationById.get(nodeId);
     if (!node || !(node.platform > 0)) return null;
@@ -3289,8 +3184,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       const extLo = extendLo ? winLo - Math.max(0, winLo - df) : 0;
       const extHi = extendLo ? 0 : Math.min(1, winHi + df) - winHi;
       if (extLo <= 1e-6 && extHi <= 1e-6) return null;
-      const extLocal = ((extLo + extHi) * len) / Math.cos(node.lat * Math.PI / 180);
-      return { extLo, extHi, extLocal, stubEdge: -1, stubLo: 0, stubHi: 0, stubRev: false, stubNode: -1, fromEdge: e };
+      return { extLo, extHi, stubEdge: -1, stubLo: 0, stubHi: 0, stubRev: false, stubNode: -1, fromEdge: e };
     }
     if (node.anchor !== undefined) return null;
     const e2 = continuingEdge(node.id, e);
@@ -3298,7 +3192,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const ends2 = edgeEnds.get(e2), len2 = edgeLen.get(e2) ?? 0;
     if (!ends2 || !(len2 > 0)) return null;
     const fromA = ends2.a === node.id, f = Math.min(1, halfM / len2);
-    return { extLo: 0, extHi: 0, extLocal: 0, stubEdge: e2, stubLo: fromA ? 0 : 1 - f, stubHi: fromA ? f : 1, stubRev: isStart ? fromA : !fromA, stubNode: node.id, fromEdge: e };
+    return { extLo: 0, extHi: 0, stubEdge: e2, stubLo: fromA ? 0 : 1 - f, stubHi: fromA ? f : 1, stubRev: isStart ? fromA : !fromA, stubNode: node.id, fromEdge: e };
   };
   const stubLanes = (fromEdge: number, stubEdge: number, stubNode: number, trackIdx: number | undefined, isOwn: boolean): LanePoints[] => {
     const piece2 = drawn.get(stubEdge), ec2 = edgesSeen.get(stubEdge), ec1 = edgesSeen.get(fromEdge);
@@ -3594,7 +3488,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       };
       addTermStub(te0, 0, true);
       addTermStub(te1, lastK, false);
-      c = { path: planPath.slice(), sides, leads: leadKey, windows: windows.slice(), rows: lr, stops: planStops.slice(), pathStart: runStart, stopStart, running: l.running, fast: l.fast, tram: l.tram, band, backBand, strokes: lines.keepLine(), colour: drawId, firstStroke, cuts: cutsAt, cutStroke: cutStrokes, backCut, forwardCount, backStroke, rowsKey, bits, bandOwn: bands.own.get(l.id), backBandOwn: bands.backOwn.get(l.id), termExt: termKey, termDist: [te0?.extLocal ?? 0, te1?.extLocal ?? 0] };
+      c = { path: planPath.slice(), sides, leads: leadKey, windows: windows.slice(), rows: lr, stops: planStops.slice(), pathStart: runStart, stopStart, running: l.running, fast: l.fast, tram: l.tram, band, backBand, strokes: lines.keepLine(), colour: drawId, firstStroke, cuts: cutsAt, cutStroke: cutStrokes, backCut, forwardCount, backStroke, rowsKey, bits, bandOwn: bands.own.get(l.id), backBandOwn: bands.backOwn.get(l.id), termExt: termKey };
     }
     linesSeen.set(l.id, c);
     lineRows.set(l.id, l);
@@ -3900,20 +3794,17 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const p = edgePts.get(id), e = edgeEnds.get(id);
     return !p || !e ? new Float32Array(0) : e.a === node ? p : reversed(p);
   };
-  // (the lines' end stops alone are looked up)
-  const ends = new Set<number>();
-  for (const l of allLines) if (l.stops.length) ends.add(l.stops[0]).add(l.stops[l.stops.length - 1]);
-  const nodeById = new Map<number, ClockState["nodes"][number]>();
-  for (const n of s.nodes) if (ends.has(n.id)) nodeById.set(n.id, n);
-  const turnbacksSeen: NetCache["turnbacks"] = new Map();
-  const turnStrokes = turnbackStrokes(s, allLines, linesSeen, endCount, (push) => {
-    // T-3955: the sim's single-lead links (`ClockState.leads`), drawn again each build (they are few), the last side's own
-    // list where alike, so the turn-backs' strokes are known kept
-    const log = new StrokeLog();
-    leadStrokes(log as unknown as StrokeBuilder, s.leads, edgeEnds, way);
-    side.leads = prevSide?.leads && sameCalls(prevSide.leads, log.calls) ? prevSide.leads : log.calls;
-    push(side.leads);
-  }, nodeById, cache.turnbacks, turnbacksSeen, cache.turnStrokes);
+  // T-3955, T-5052: single-lead links (`ClockState.leads`) alone (turnback crossovers are real track);
+  // drawn again each build (they are few), keeping the last build's strokes when the calls match
+  const leadLog = new StrokeLog();
+  leadStrokes(leadLog as unknown as StrokeBuilder, s.leads, edgeEnds, way);
+  side.leads = prevSide?.leads && sameCalls(prevSide.leads, leadLog.calls) ? prevSide.leads : leadLog.calls;
+  let turnStrokes = cache.turnStrokes;
+  if (!turnStrokes || turnStrokes.calls !== side.leads) {
+    const b = new StrokeBuilder();
+    for (const a of side.leads) b.add(...a);
+    turnStrokes = { calls: side.leads, strokes: b.build() };
+  }
   const turnbacks = turnStrokes.strokes;
   lap("stations.turnbacks");
   // The station dot sits on the track: its node position, from the local polyline of an edge
@@ -4360,7 +4251,6 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.stArr = stArr;
   cache.ways = { side, counts: onEdge, ways: waysAt };
   cache.lined = { side, counts: onEdge, lined };
-  cache.turnbacks = turnbacksSeen;
   cache.turnStrokes = turnStrokes;
   cache.oneWay = oneWaySeen;
   cache.repeats = repeatsSeen;
