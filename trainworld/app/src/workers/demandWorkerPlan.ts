@@ -336,10 +336,10 @@ async function agreeSplit(
     if (!out.dirty || !list.every(([, f]) => f.refine)) return out;
     const zones = (get: (f: ClusterFacts) => CityId[]) => { const s = new Set(list.flatMap(([, f]) => get(f))); return c.cities.filter((id) => s.has(id)); };
     const pops = list.reduce((s, [, f]) => s + f.pops, 0);
-    // T-1609: only zones opened again at another level, the rest frozen: those refined alone
-    const rn = list.reduce((s, [, f]) => s + f.refine!.n, 0);
-    if (rn > 0 && rn < pops && list.every(([, f]) => !f.refine!.market && f.refine!.frozen && (f.refine!.trail & need) === need)) {
-      out.refine = { zones: zones((f) => f.refine!.zones), locals: list.filter(([, f]) => f.refine!.n > 0).map(([w]) => w) };
+    // T-1609: only zones opened again at another level (at most half the cluster's populations, leaving at least one city frozen), the rest frozen: those refined alone
+    const rn = list.reduce((s, [, f]) => s + f.refine!.n, 0), rz = zones((f) => f.refine!.zones);
+    if (rn > 0 && 2 * rn <= pops && rz.length < c.cities.length && list.every(([, f]) => !f.refine!.market && f.refine!.frozen && (f.refine!.trail & need) === need)) {
+      out.refine = { zones: rz, locals: list.filter(([, f]) => f.refine!.n > 0).map(([w]) => w) };
       return out;
     }
     if (!list.every(([, f]) => f.edit)) return out;
@@ -500,7 +500,7 @@ export async function planJob(r: PreparedJob): Promise<PlannedJob | null> {
       // dirty only for that solves nothing
       const apart = !!c.part && sharedParts.has(c.part), sh = c.part ? sharedMkt.get(c.part) : undefined;
       const fresh = c.pops.filter((p) => held.get(p) !== c.sig);
-      if ((!fresh.length && !apart) || fresh.length === c.pops.length || fresh.some((p) => p instanceof IntercityApi)) continue;
+      if ((!fresh.length && !apart) || (fresh.length > 0 && (2 * fresh.length > c.pops.length || citiesOf(c, fresh).length >= c.cities.length)) || fresh.some((p) => p instanceof IntercityApi)) continue;
       const holds = (p: Population) => (p === c.part ? mine.every((q) => p.solved_mask() & (1 << q) || sh?.[q]) : (p.solved_mask() & all) === all);
       const frozen = c.pops.every((p) => fresh.includes(p) || (holds(p) && mine.every((q) => { const h = heldQ.get(p)?.[q]; return h === c.psig[q] || h === c.psig[q] + LOCAL; })));
       if (frozen) localOf.set(c, fresh);

@@ -458,7 +458,7 @@ export class DemandClientPublish {
     if (s !== this.h.cur) return;
     if (!s.localHeld?.slice(0, this.h.computeN).some(Boolean)) this.localEdits = 0;
     else {
-      if (s.endLocal) this.localEdits++;
+      if (s.endLocal || !this.localEdits) this.localEdits++;
       // (T-4260: the final result may have been kept before this `done` said it holds local figures)
       if (!this.h.cachedLocal && !this.h.waiting) void this.h.writeCache(s);
     }
