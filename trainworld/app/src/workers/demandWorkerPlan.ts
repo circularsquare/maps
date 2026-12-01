@@ -3,7 +3,7 @@
 import { DemandApi, IntercityApi } from "../wasm/demand/sim";
 import { setWorldFrame, type CityId } from "../game/cities";
 import { PERIODS } from "../game/periods";
-import type { ClusterFacts, DemandNetwork, SplitPlan } from "./demandProtocol";
+import { EARLY_ROUND, type ClusterFacts, type DemandNetwork, type SplitPlan } from "./demandProtocol";
 import { sameView } from "./demandView";
 import { cellBox, cityReach, clusterView, reachView, splitClusters, type Cluster, type PopView } from "./demandClusters";
 import { editedStations, fareOf, faresMoved, lastNet, nodeMap, remapKept, RUN_SHIFT_MIN, WINDOW_EDIT_MIN, withinNoise } from "./demandWorkerNet";
@@ -670,7 +670,17 @@ export function setupWork(r: PlannedJob): RunState {
       if (sp && !c.pops.length) continue;
       const e = editOf.get(c), fresh = localOf.get(c), v0 = inView(c, 0), v1 = inView(c, 1);
       const solves = (l?: { locals: number[] }) => !sp || !!l?.locals.includes(sp.me);
-      if (e && (sp ? solves(agreed?.get(c)?.edit) : e.fresh.length > 0)) { const k = keptOf(c); for (const q of mine) if (!(k & (1 << q))) work.plan(0, 1, localExp(c, e.fresh, q), v0, -1, e.fresh.length || 1); }
+      if (e && (sp ? solves(agreed?.get(c)?.edit) : e.fresh.length > 0)) {
+        const k = keptOf(c), sz = e.fresh.length || 1;
+        for (const q of mine) if (!(k & (1 << q))) {
+          const exp = localExp(c, e.fresh, q);
+          if (job.rounds > EARLY_ROUND) {
+            const f = (EARLY_ROUND + 1) / (job.rounds + 1);
+            work.plan(0, 1, exp === null ? null : exp * f, v0, -1, sz * f);
+            work.plan(0, 1, exp === null ? null : exp * (1 - f), v0, -1, sz * (1 - f));
+          } else work.plan(0, 1, exp, v0, -1, sz);
+        }
+      }
       if (fresh) { const k = keptOf(c); if (fresh.length) for (const q of mine) if (!(k & (1 << q))) work.plan(1, 1, localExp(c, fresh, q), v1, q, fresh.length); }
       else if (!(e && ends)) {
         if (previews(c)) work.plan(1, 1, splitExp(c), v1, -1, splitSize(c));

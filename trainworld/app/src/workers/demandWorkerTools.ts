@@ -51,6 +51,8 @@ export type LocalOpts = {
   win?: { sub: IntercityApi; less: (q: number) => Float32Array | null };
   stage?: 0 | 1;
   done?: (q: number, last: boolean) => void;
+  /** T-2879: when `round < ctx.rounds`, run rounds `0..round` for all active periods first, call `done`, then finish `round + 1..ctx.rounds`. */
+  early?: { round: number; done: (q: number, last: boolean) => void };
   periods?: readonly number[];
   hl?: HeldLocal;
 } & ({ books: LocalBooks; keep?: undefined } | { books?: undefined; keep: number });
@@ -358,16 +360,45 @@ export async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Popu
     if (o.books) work?.dropLocal();
     return null;
   };
-  for (const q of activePeriods) {
-    if (stage === 0 && wholeGo >= ctx.version) {
-      if (o.books) work?.dropLocal();
-      return null;
+  const runRounds = async (
+    q: number,
+    orderQ: Population[],
+    freshQ: Population[],
+    ownAt: (round: number) => PartSum,
+    total: (round: number) => Promise<PartSum | null>,
+    fromRound: number,
+    toRound: number,
+  ): Promise<boolean | null> => {
+    for (let round = fromRound; round <= toRound; round++) {
+      // T-4433: each crowding round prices a new graph, so the round before's skims serve nobody now (each about 40 MB
+      // on the real New York save; the other paths free them after every round too)
+      if (round > 0) release_skims();
+      const tt = round > 0 ? await total(round - 1) : null;
+      if (round > 0 && !tt) return halt();
+      const t = tt && asF32(tt);
+      if (t) for (const a of freshQ) keepTrail(a, q, round - 1);
+      for (const a of orderQ) {
+        if (t === null) a.solve(q);
+        else if (!a.crowd_with_external(q, ownOfIn(ctx, c, a, t))) throw new Error("local crowding layout disagrees");
+        await yieldNow();
+        if (pending) return false;
+        // T-3512: `whole` came while this worker still solves locally (another worker went
+        // straight to the whole solve), so its local result can never be shown: stop here
+        if (stage === 0 && wholeGo >= ctx.version) {
+          if (o.books) work?.dropLocal();
+          return null;
+        }
+      }
+      if (t === null) for (const a of freshQ) { const b = boardsOf(a); b.free[q] = a.board(q); b.rounds[q] = undefined; }
+      if (hl) tell(q, round, ownAt(round), hl.tag);
     }
+    return true;
+  };
+  const prepQ = (q: number) => {
     const hereQ = (a: Reader) => !hl || hl.solvesQ(a, q);
     const isFreshQ = (a: Reader): a is Population => isFresh(a) && hereQ(a);
     const orderQ = order.filter(hereQ);
     const freshQ = fresh.filter(hereQ);
-    if (o.books) work?.begin(stage, o.books.localExp(c, freshQ, q), o.books.inView(c, stage), q, freshQ.length || 1);
     const sh = sharedOf(c, q, shared), shTrail = sh && c.part instanceof IntercityApi ? sharedTrail.get(c.part)?.[q] : undefined;
     // the others' loads as each round was priced on (`trail`), when every one holds them;
     // else as they ended, before the cap (`capRatio`)
@@ -413,29 +444,44 @@ export async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Popu
       for (const v of o) addInto(t as Float64Array, v as Float64Array);
       return t;
     };
-    for (let round = 0; round <= ctx.rounds; round++) {
-      // T-4433: each crowding round prices a new graph, so the round before's skims serve nobody now (each about 40 MB
-      // on the real New York save; the other paths free them after every round too)
-      if (round > 0) release_skims();
-      const tt = round > 0 ? await total(round - 1) : null;
-      if (round > 0 && !tt) return halt();
-      const t = tt && asF32(tt);
-      if (t) for (const a of freshQ) keepTrail(a, q, round - 1);
-      for (const a of orderQ) {
-        if (t === null) a.solve(q);
-        else if (!a.crowd_with_external(q, ownOfIn(ctx, c, a, t))) throw new Error("local crowding layout disagrees");
-        await yieldNow();
-        if (pending) return false;
-        // T-3512: `whole` came while this worker still solves locally (another worker went
-        // straight to the whole solve), so its local result can never be shown: stop here
-        if (stage === 0 && wholeGo >= ctx.version) {
-          if (o.books) work?.dropLocal();
-          return null;
-        }
+    return { q, hereQ, orderQ, freshQ, ownAt, total };
+  };
+  if (stage === 0 && wholeGo >= ctx.version) {
+    if (o.books) work?.dropLocal();
+    return null;
+  }
+  const perQ = activePeriods.map(prepQ);
+  const splitRound = o.early && o.early.round < ctx.rounds ? o.early.round : -1;
+  const earlyFrac = splitRound >= 0 ? (splitRound + 1) / (ctx.rounds + 1) : 1;
+  if (splitRound >= 0) {
+    for (const p of perQ) {
+      if (stage === 0 && wholeGo >= ctx.version) {
+        if (o.books) work?.dropLocal();
+        return null;
       }
-      if (t === null) for (const a of freshQ) { const b = boardsOf(a); b.free[q] = a.board(q); b.rounds[q] = undefined; }
-      if (hl) tell(q, round, ownAt(round), hl.tag);
+      if (o.books) {
+        const exp = o.books.localExp(c, p.freshQ, p.q);
+        work?.begin(stage, exp === null ? null : exp * earlyFrac, o.books.inView(c, stage), p.q, (p.freshQ.length || 1) * earlyFrac);
+      }
+      const ok = await runRounds(p.q, p.orderQ, p.freshQ, p.ownAt, p.total, 0, splitRound);
+      if (ok !== true) return ok;
+      release_skims();
+      if (o.books) work?.end();
+      o.early!.done(p.q, p.q === lastQ);
     }
+  }
+  for (const p of perQ) {
+    const { q, hereQ, orderQ, freshQ, ownAt, total } = p;
+    if (stage === 0 && wholeGo >= ctx.version) {
+      if (o.books) work?.dropLocal();
+      return null;
+    }
+    if (o.books) {
+      const exp = o.books.localExp(c, freshQ, q), f = splitRound >= 0 ? 1 - earlyFrac : 1;
+      work?.begin(stage, exp === null ? null : exp * f, o.books.inView(c, stage), q, (freshQ.length || 1) * f);
+    }
+    const ok = await runRounds(q, orderQ, freshQ, ownAt, total, splitRound >= 0 ? splitRound + 1 : 0, ctx.rounds);
+    if (ok !== true) return ok;
     let final = ctx.rounds > 0 ? await total(ctx.rounds) : null;
     if (ctx.rounds > 0 && !final) return halt();
     // T-1735, T-1760: the window's pairs solved against the rest of the network (`base`: cities and

@@ -6,7 +6,10 @@ import { activeCity, type CityId } from "../game/cities";
 import { editLeftOf, editPrior } from "../game/editLeft";
 import { LATER_GUESS, loadPace } from "../game/loadBar";
 import { MARKET } from "./demandCache";
+import { EARLY_ROUND } from "./demandProtocol";
 import type { LoadLog, Service, Solve } from "./demandClient";
+
+export { EARLY_ROUND };
 
 /**
  * Crowding rounds after the free-flow estimate (T-022, notes/T-022.md). Each lands as its own
@@ -22,13 +25,14 @@ export const ROUNDS = 3;
  */
 export const READY_ROUND = 0;
 /**
- * A loaded game's clock runs, and its loading card goes, once the zone in view has its final: the
- * solve's last round, or (T-421) that of the zone's cluster solved ahead of the rest (T-402), the
- * other zones then showing their own loading bars until the solve's final (`released`). The cached
- * result of the last time the game was open (T-328) releases it once the network is in (T-2560:
- * `cacheDone`). A viewed zone open bare is final from its opening (T-351: `holdDone`).
+ * A loaded game's clock runs, and its loading card goes, once the zone in view has reached
+ * `EARLY_ROUND` (two crowding rounds, T-2879), then refines to `ROUNDS` (3) in the background;
+ * or (T-421) that of the zone's cluster solved ahead of the rest (T-402), the other zones then
+ * showing their own loading bars until the solve's final (`released`). The cached result of the
+ * last time the game was open (T-328) releases it once the network is in (T-2560: `cacheDone`).
+ * A viewed zone open bare is final from its opening (T-351: `holdDone`).
  */
-export const HOLD_ROUND = ROUNDS;
+export const HOLD_ROUND = EARLY_ROUND;
 /**
  * The model behind the loading bar's stages (T-243, T-1195, game/loadBar.ts) when the slot's last
  * load is not remembered, measured on Anita's desktop (notes/T-243.md, T-793, T-889): opening a city

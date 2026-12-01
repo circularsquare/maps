@@ -778,7 +778,7 @@ class DemandClient {
     wholeGo: (s, early) => me.pub.wholeGo(s, early),
     endLocal: (s) => me.pub.endLocal(s),
     publish: (s, round) => me.pub.publish(s, round),
-    publishStep: (s, e, res, c) => me.pub.publishStep(s, e, res, c),
+    publishStep: (s, e, res, c, round) => me.pub.publishStep(s, e, res, c, round),
     publishCluster: (s, res, c, round) => me.pub.publishCluster(s, res, c, round),
   }))(this);
 
@@ -1083,7 +1083,7 @@ class DemandClient {
     // T-2459: with the city view's zone's cluster ahead of the zone in view's, the zone in view's
     // focus figures settled
     if (this.selectedAhead(s) && [...this.packs.viewedSet()].every((id) => focusZones.peek().get(id) && this.asides.fshown.get(id)?.s.svc === s.svc)) return true;
-    return !!c && c.published >= ROUNDS && [...this.packs.viewedSet()].every((id) => a.cities.includes(id));
+    return !!c && c.published >= HOLD_ROUND && [...this.packs.viewedSet()].every((id) => a.cities.includes(id));
   }
 
   /** T-2459: `s` solves the city view's zone's cluster ahead of the zone in view's */
@@ -1121,10 +1121,16 @@ class DemandClient {
         loadProgress.value = null;
         this.bars.zoneProgress();
       } else if (s && s.published < ROUNDS) {
-        const solving = demandSolving.peek();
-        this.unsettled = new Set(s.cities.filter((id) => solving?.has(id) ?? true));
-        // their bars start from their own solve's share (the card's load ended without them)
-        for (const id of this.unsettled) this.bars.zonePlaces.delete(id);
+        if (s.published < HOLD_ROUND) {
+          const solving = demandSolving.peek();
+          const aheadDone = s.ahead && (s.clusterRes?.get(s.ahead.key)?.published ?? -1) >= HOLD_ROUND ? new Set(s.ahead.cities) : null;
+          const rest = s.cities.filter((id) => (solving?.has(id) ?? true) && !aheadDone?.has(id));
+          if (rest.length) {
+            this.unsettled = new Set(rest);
+            // their bars start from their own solve's share (the card's load ended without them)
+            for (const id of this.unsettled) this.bars.zonePlaces.delete(id);
+          }
+        }
         // the load in hand ends with the card: the other zones show their own bars (`zoneProgress`)
         this.endJob();
         loadProgress.value = null;

@@ -3,7 +3,7 @@
 import { DemandApi, EverydayApi, IntercityApi, release_skims, wasm_heap_peak, wasm_memory_bytes } from "../wasm/demand/sim";
 import type { CityId } from "../game/cities";
 import { PERIODS } from "../game/periods";
-import { comeMax, MARKET_POP } from "./demandProtocol";
+import { comeMax, EARLY_ROUND, MARKET_POP } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
 import type { Snapshot } from "./demandShown";
 import { disturbed, lastNet, localOrder, netBefore, NONE, WINDOW_FLOOR, WINDOW_SHARE } from "./demandWorkerNet";
@@ -452,26 +452,34 @@ async function runEditLocal(r: RunState) {
       },
     } : undefined;
     const own = citiesOf(c, e.fresh), touched = hl ? agreed!.get(c)!.edit!.zones : own, sent = new Set<number>(), deltas: (Float32Array[] | undefined)[] = [];
-    const send = (q: number) => {
-      sent.add(q);
-      const less = lessOf.get(q);
+    const send = (q: number, round = job.rounds) => {
+      const isFinal = round >= job.rounds;
+      if (isFinal) sent.add(q);
+      const less = isFinal ? lessOf.get(q) : undefined;
       const delta = sub && less ? marketBlocks(r, c, sub, q).map((v, i) => { const t = v.slice(), l = less[i]; if (l) for (let k = 0; k < t.length; k++) t[k] -= l[k]; return t; }) : undefined;
-      deltas[q] = delta;
+      if (isFinal) deltas[q] = delta;
       if (import.meta.env.DEV && delta) { let a = 0, b = 0; for (let k = jobNodes; k < 2 * jobNodes; k++) { a += less![0][k]; b += delta[0][k] + less![0][k]; } console.info(`T1735 v${job.version} period ${q}: the window's pairs board ${Math.round(b)} on the new network, ${Math.round(a)} on the old`); }
-      const { msg, transfer } = figures(q, job.rounds, 0, [c], heldPart(r, c, q), sharedOf(c, q, shared), delta);
+      const { msg, transfer } = figures(q, round, 0, [c], heldPart(r, c, q), sharedOf(c, q, shared), delta);
       sendMessage({ kind: "result", ...msg, cluster: { cities: touched, market: false, lines: c.lines.slice(), local: true } }, transfer);
     };
     try {
-      localKeep.set(c, keptOf(c));
+      const keep = keptOf(c);
+      localKeep.set(c, keep);
+      const hasEarly = job.rounds > EARLY_ROUND;
       // (T-3373 B: for any period where this worker's populations are all frozen, send frozen loads and its part)
       if (hl) {
         sendFrozen(r, c, hl);
-        for (const q of mine) if (hl.holdersQ(q).includes(sp!.me) && !hl.localsQ(q).includes(sp!.me)) send(q);
+        for (const q of mine) if (hl.holdersQ(q).includes(sp!.me) && !hl.localsQ(q).includes(sp!.me)) { if (hasEarly) send(q, EARLY_ROUND); send(q); }
         if (!mine.some((q) => hl.localsQ(q).includes(sp!.me))) continue;
       }
+      if (hasEarly) {
+        for (const q of mine) if ((keep & (1 << q)) && (!hl || hl.localsQ(q).includes(sp!.me))) send(q, EARLY_ROUND);
+      }
       // T-2624: each period's result as it ends, but the last, which goes after the zones' bubbles below
+      // T-2879: two crowding rounds first as an early result, then refined to three
       const lo = job.oneSend ? null : localOrder(c.lines, netBefore, lastNet);
-      const ok = lo ? await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, done: (q, last) => { if (!last && !lo.quiet.has(q)) send(q); }, periods: lo.periods, books, hl }) : await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, books, hl });
+      const early = hasEarly ? { round: EARLY_ROUND, done: (q: number) => send(q, EARLY_ROUND) } : undefined;
+      const ok = lo ? await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, early, done: (q, last) => { if (!last && !lo.quiet.has(q)) send(q); }, periods: lo.periods, books, hl }) : await localSolve(c, e.fresh, { ratioSig: e.sig, shared, win, stage: 0, early, books, hl });
       if (ok === null) {
         if (import.meta.env.DEV) console.info(`T3512 v${job.version} local solve stopped for the whole solve after ${Math.round(performance.now() - t0)} ms`); // i18n-ignore
         break;
@@ -611,6 +619,15 @@ async function runEarly(r: RunState) {
     // lands (periods share no rider, so its figures are the same as round after round)
     const ahead = mine.filter((q) => !(c.reuse & (1 << q)) && sideOf(c, q) !== null);
     const byPeriod = !job.roundFirst && c === early[0] && job.rounds > 0 && ahead.length > 1;
+    // T-2879: show two crowding rounds early on an edit's whole solve when no local result already showed it
+    const earlyRound = job.rounds > EARLY_ROUND && !job.refresh && (!editOf.has(c) || wholeEarly >= job.version) ? EARLY_ROUND : -1;
+    const sendEarly = (qs: number[]) => {
+      for (const q of qs) {
+        if (sp && !solversOf(c, q).includes(sp.me)) continue;
+        const { msg, transfer } = figures(q, earlyRound, 0, [c], heldPart(r, c, q));
+        sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice(), step: true } }, transfer);
+      }
+    };
     const sentQ = new Set<number>();
     if (byPeriod) {
       const done = new Map<number, Set<Population>>();
@@ -631,9 +648,10 @@ async function runEarly(r: RunState) {
           sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice() } }, transfer);
         }
       };
+      const runTo = earlyRound >= 0 ? earlyRound : job.rounds;
       for (let i = 0; i < ahead.length && !r.stale; i++) {
         const q = ahead[i];
-        for (let round = 0; round <= job.rounds; round++) {
+        for (let round = 0; round <= runTo; round++) {
           await yieldNow();
           work?.begin(1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round));
           if (pending || !(await step(r, c, round, q, round === 0 ? done.get(q) : undefined))) { r.stale = true; break; }
@@ -648,11 +666,32 @@ async function runEarly(r: RunState) {
           if (parted || !previewed) sendOwn(i === 0 ? [q, ...mine.filter((k) => !ahead.includes(k))] : [q]);
         }
         if (r.stale) break;
+        if (earlyRound >= 0) {
+          sendEarly(i === 0 ? [q, ...mine.filter((k) => !ahead.includes(k))] : [q]);
+          continue;
+        }
         // (the last goes with the cluster's other figures below, or with the solve's)
         if (i === ahead.length - 1) continue;
         const { msg, transfer } = figures(q, job.rounds, 0, [c], heldPart(r, c, q));
         sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice(), step: true } }, transfer);
         sentQ.add(q);
+      }
+      if (earlyRound >= 0 && !r.stale) {
+        for (let i = 0; i < ahead.length && !r.stale; i++) {
+          const q = ahead[i];
+          for (let round = earlyRound + 1; round <= job.rounds; round++) {
+            await yieldNow();
+            work?.begin(1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round));
+            if (pending || !(await step(r, c, round, q))) { r.stale = true; break; }
+            work?.end();
+            release_skims();
+          }
+          if (r.stale) break;
+          if (i === ahead.length - 1) continue;
+          const { msg, transfer } = figures(q, job.rounds, 0, [c], heldPart(r, c, q));
+          sendMessage({ kind: "result", ...msg, cluster: { cities: c.cities, market: c.market, lines: c.lines.slice(), step: true } }, transfer);
+          sentQ.add(q);
+        }
       }
     }
     for (let round = 0; round <= job.rounds && !r.stale && !byPeriod; round++) {
@@ -683,6 +722,7 @@ async function runEarly(r: RunState) {
       // (after the parts, this worker's own periods too: the page takes them for any period whose
       // parts did not all come, as when another worker kept a period and sent no part)
       if (!r.stale && round === 0 && preview && (!previewed || parted)) sendPreview();
+      if (!r.stale && round === earlyRound) sendEarly(mine);
     }
     if (r.stale) break;
     solved(r, c);

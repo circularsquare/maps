@@ -418,9 +418,12 @@ re-solves that level's periods (three at high, one at medium or low), a new stat
 
 After an edit (a solve without the round barrier) the clusters to solve go one after another, the
 zone in view's first (T-393), then the city view's zone's (T-2453), each to its last round. The zone in view's goes
-period after period, each through all its rounds (T-2624, `?perfOff=wholeSteps` off: round after round; periods
-share no rider, so the figures are the same), each period's final sent as it lands (`cluster.step`); where no local
-result of the solve was shown (none solved, or a solve restarted by T-3925) the page shows them as the local
+period after period (T-2624, `?perfOff=wholeSteps` off: round after round; periods
+share no rider, so the figures are the same): when no local result of the solve was shown (none solved, or a solve
+restarted by T-3925), each period runs through two crowding rounds first (`EARLY_ROUND = 2`, T-2879) and sends that
+early result as each period lands (`cluster.step`), then refines through round 3 and the capacity fit to the final
+(bit-identical to running all rounds at once). Where no local
+result of the solve was shown, the page shows them as the local
 result's steps (below), a line priced at other fares than shown (a fare edit) keeping its shown figures until the final (T-3303). A
 zone of that cluster no shown solve covers (reached since, its bare copy's figures with no rail: `solvedShown`) takes
 the preview in its own view, then each step's periods over the preview's others (`fillNewZones`, T-4614; never final,
@@ -464,7 +467,9 @@ those zones' subzone sums (marked `local`, kept apart on the page until the whol
 round are all in, T-2532), so their bubbles follow the figures: the page
 puts its lines (not one shown at other fares, T-3303), their stations and those zones' views in (never the market's own figures) and
 clears the lines' pending label ("calculating...", ui-inspectors.md). **Period by period** (T-2624, notes/T-2624.md,
-`?perfOff=steps` off): each period's result goes as its period is solved, the periods whose trains an hour changed
+`?perfOff=steps` off): each period runs through two crowding rounds first (`EARLY_ROUND = 2`, T-2879) and sends that
+early result as each period finishes (the page shows it without clearing the pending label or settling `cityVersion`),
+then refines through round 3, the market window and the capacity fit to the final. Each period's result goes as its period is solved, the periods whose trains an hour changed
 on one of the cluster's lines first (an edit's trains can change nothing at a level, a line at its most trains an
 hour) and the others together with the last, else in period order, the morning peak first (the order changes no
 figure); the last goes after the zones' sums as above. While every solving worker solves locally and `whole` has not gone, the page shows each step before
@@ -644,7 +649,7 @@ the focus pool (below) has the zone in view in hand, solving or shown: the zone 
 from the focus pool to its last round meanwhile, so a selected zone in another cluster (an island, a
 country beside a big one) shows from its own cluster's rounds instead of waiting for all the rest. The
 loading card and the held clock then go when the focus pool's last round of the zone in view is shown
-(or the solve's final, if sooner), as they go at the zone in view's cluster's final otherwise (T-421).
+(or the solve's `HOLD_ROUND` = 2, if sooner), as they go at the zone in view's cluster's `HOLD_ROUND` (two crowding rounds, T-2879) otherwise (T-421), while round 3 refines to the final in the background.
 While a load's other figures are
 shown (the focus pool's, the game before's), each round of a cluster solved ahead that has it
 gives it that round's figures (`selectedRound`), and the zone in view the same when no focus pool

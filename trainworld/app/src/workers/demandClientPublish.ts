@@ -38,7 +38,7 @@ import { dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDays, type Corrid
 import { Holding, type RedealChange } from "./demandPlan";
 import { periodsOfWorker, PERIOD_STRIDE } from "./demandPack";
 import { localStep } from "./demandSteps";
-import { rememberSolve, ROUNDS } from "./demandLoadModel";
+import { EARLY_ROUND, rememberSolve, ROUNDS } from "./demandLoadModel";
 import { everyPeriodOnce, mergeSums, type DemandQueries } from "./demandQueries";
 import type { DemandLod } from "./demandLodState";
 import type { DemandAside } from "./demandAside";
@@ -559,8 +559,8 @@ export class DemandClientPublish {
    * The same for an edit's whole solve of the zone in view's cluster (`step`) where no local result was shown,
    * each period's final as it lands; the cluster's or the solve's final replaces them.
    */
-  publishStep(s: Solve, e: { published: number; steps?: Step; byRound?: (Result | null)[][] }, res: (Result | null)[], c: { cities: CityId[]; lines: Uint32Array; market: boolean; local?: boolean }) {
-    if (s !== this.h.cur || s.barrier !== false || s.rough || s.refresh || e.published >= ROUNDS) return;
+  publishStep(s: Solve, e: { published: number; steps?: Step; byRound?: (Result | null)[][] }, res: (Result | null)[], c: { cities: CityId[]; lines: Uint32Array; market: boolean; local?: boolean }, round = ROUNDS) {
+    if (s !== this.h.cur || s.barrier !== false || s.rough || s.refresh || e.published >= round) return;
     const local = !!c.local, n = this.h.computeN;
     const off = () => (local ? s.wholeSent : s.localShownAt !== undefined);
     if (local ? perfOff("steps") : perfOff("wholeSteps")) return;
@@ -571,7 +571,7 @@ export class DemandClientPublish {
     const pre = local ? undefined : e.byRound?.[0];
     if (pre && this.fillsNew(s)) {
       const mixed = res.map((r, q) => r ?? pre[q]);
-      if (mixed.every(Boolean)) this.fillNewZones(s, ROUNDS, mixed as Result[]);
+      if (mixed.every(Boolean)) this.fillNewZones(s, round, mixed as Result[]);
     }
     const solved = res.map(Boolean), full = res.map((r) => r ?? got);
     const st = (e.steps ??= { base: null, asked: [], shown: [] });
@@ -579,11 +579,11 @@ export class DemandClientPublish {
     const fresh = Array.from(c.lines, (l) => s.layout[l]).filter(Boolean);
     this.inOrder(async () => {
       const shown = this.h.days[0].view;
-      if (s !== this.h.cur || off() || e.published >= ROUNDS || !shown || shown.version === s.version) return;
+      if (s !== this.h.cur || off() || e.published >= round || !shown || shown.version === s.version) return;
       const t0 = performance.now();
       // (the unsolved periods' places hold a solved one's figures, which `localStep` never reads)
-      const ests = await this.daysOf(s, fresh, ROUNDS, false, full, true);
-      if (s !== this.h.cur || off() || e.published >= ROUNDS) return;
+      const ests = await this.daysOf(s, fresh, round, false, full, true);
+      if (s !== this.h.cur || off() || e.published >= round) return;
       const t1 = performance.now();
       const base = (st.base ??= this.h.days);
       const was = this.h.log.find((x) => x.version === base[0].view?.version)?.layout ?? [];
@@ -621,6 +621,8 @@ export class DemandClientPublish {
   publishCluster(s: Solve, res: Result[], c: { cities: CityId[]; market: boolean; lines: Uint32Array; local?: boolean }, round: number) {
     if (s !== this.h.cur) return;
     const final = round >= ROUNDS;
+    // T-2879: two crowding rounds shown early after an edit, refined to three at `final`
+    const early = !final && round === EARLY_ROUND && s.barrier === false && !s.rough && !s.refresh && (c.local ? !s.wholeSent : s.localShownAt === undefined);
     // (T-4614: after an edit, the zone in view's cluster's free-flow round, the only one before its final)
     if (!final && this.fillsNew(s)) this.fillNewZones(s, round, res);
     // T-1533: after an edit, the zone in view's cluster's free-flow round gives new lines their figures
@@ -636,8 +638,8 @@ export class DemandClientPublish {
       // cluster alone, which the solve's own results replace (its totals are the cluster's, so never
       // the solve's final); its rounds before the last only where the solve's estimates are shown
       const alone = !shown || shown.version === s.version;
-      if (!final && s.showEstimates && !alone) return this.selectedRound(s, res, c.cities, round);
-      if (!final && (!s.showEstimates || !alone)) return;
+      if (!final && !early && s.showEstimates && !alone) return this.selectedRound(s, res, c.cities, round);
+      if (!final && !early && (!s.showEstimates || !alone)) return;
       if (final) this.h.asides.sideCovered(s, c.cities); // (T-4220)
       // (a final's zones are its version's before the figures go out: the bubbles' effect asks at once where they
       // come from, T-2508)
@@ -645,6 +647,7 @@ export class DemandClientPublish {
       if (alone) { const days = await this.daysOf(s, fresh, round, false, res); settle(); this.h.days = this.h.asides.refineOver(days, s); }
       else {
         const ests = await this.daysOf(s, fresh, round, final, res, !c.market);
+        if (s !== this.h.cur || (early && (c.local ? s.wholeSent : s.localShownAt !== undefined))) return;
         const ids = new Set(s.layout.map((l) => l.id));
         settle();
         const merged = this.h.days.map((d, k) => {

@@ -32,7 +32,7 @@ import { Holding, MARKET_UNIT } from "./demandPlan";
 import type { Box } from "./demandClusters";
 import { MARKET } from "./demandCache";
 import { packService, PERIOD_STRIDE } from "./demandPack";
-import { isMarket, marketItem, marketZone, ROUNDS, unitsLeft } from "./demandLoadModel";
+import { EARLY_ROUND, isMarket, marketItem, marketZone, ROUNDS, unitsLeft } from "./demandLoadModel";
 import {
   cityAt,
   HOLD_QUIET_MS,
@@ -135,7 +135,7 @@ export interface SolveHost {
   wholeGo(s: Solve, early?: boolean): void;
   endLocal(s: Solve): void;
   publish(s: Solve, round: number): void;
-  publishStep(s: Solve, e: { published: number; steps?: import("./demandClientCores").Step; byRound?: (Result | null)[][] }, res: (Result | null)[], c: { cities: CityId[]; lines: Uint32Array; market: boolean; local?: boolean }): void;
+  publishStep(s: Solve, e: { published: number; steps?: import("./demandClientCores").Step; byRound?: (Result | null)[][] }, res: (Result | null)[], c: { cities: CityId[]; lines: Uint32Array; market: boolean; local?: boolean }, round?: number): void;
   publishCluster(s: Solve, res: Result[], c: { cities: CityId[]; market: boolean; lines: Uint32Array; local?: boolean }, round: number): void;
 }
 
@@ -700,12 +700,13 @@ export class DemandClientSolve {
       if (!res || round <= e.published) return;
       res[msg.period] = msg;
       if (!res.every(Boolean)) {
-        if ((msg.cluster.local || msg.cluster.step) && round >= ROUNDS) this.h.publishStep(s, e, res, msg.cluster);
+        if ((msg.cluster.local || msg.cluster.step) && (round >= ROUNDS || round === EARLY_ROUND)) this.h.publishStep(s, e, res, msg.cluster, round);
         return;
       }
       if (round <= e.published) return;
       e.published = round;
       (e.roundAt ??= [])[round] = performance.now();
+      if (round === EARLY_ROUND) e.steps = undefined;
       if (round > 0) e.byRound[round - 1] = [];
       if (round < ROUNDS && s.ahead?.key === key) for (const w of this.h.workers.slice(0, this.h.computeN)) w.postMessage({ kind: "go", version: s.version, round: round + 1, group: 0 } satisfies ToDemand);
       if (round >= ROUNDS) e.at = performance.now();

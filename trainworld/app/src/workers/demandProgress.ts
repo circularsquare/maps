@@ -327,8 +327,8 @@ export class DemandProgress {
       // (not a bare start's, T-351: its solve covers no zone and says nothing of the next game's)
       if (job.startup && s && s.cities.length) {
         const stops = stopCount(s.svc);
-        // (T-2459: a card that went at the focus pool's final of the zone in view goes now)
-        const at = s.refinedAt ?? (this.h.selectedAhead(s) ? performance.now() : s.ahead && s.clusterRes?.get(s.ahead.key)?.at);
+        // (T-2459: a card that went at the focus pool's final of the zone in view goes now; T-2879: or at HOLD_ROUND)
+        const at = s.refinedAt ?? (this.h.selectedAhead(s) ? performance.now() : (s.ahead && s.clusterRes?.get(s.ahead.key)?.roundAt?.[HOLD_ROUND]) ?? s.roundAt?.[HOLD_ROUND] ?? performance.now());
         const finalMs = at !== undefined ? Math.round(at - s.sentAt) : undefined;
         // T-421: a solve released at the view's final is remembered again at its own final (`publish`);
         // T-884: and now, since a later solve (a zone opened after the card) may take its place first
