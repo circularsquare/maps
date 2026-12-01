@@ -6,8 +6,8 @@
 
 import { EMPTY_TILE, decodeWater, type WaterTile } from "../ferry/waterTiles";
 import {
-  assembleLine, buildRaster, probe, routeLeg, snapPort, tilesOf,
-  type Box, type LegPart, type LegRoute, type LegStats, type LineRoute, type LinePoint, type LonLat, type PortSnap, type Raster, type TileLoad,
+  KIND_WAYPOINT, assembleLine, buildRaster, probe, routeLeg, snapPort, tilesOf,
+  type Box, type LegPart, type LegRoute, type LegStats, type LineRoute, type LinePoint, type LonLat, type PortSnap, type Raster, type Refusal, type TileLoad,
 } from "../ferry/route";
 
 export type FerryIn =
@@ -27,7 +27,7 @@ const PARALLEL = 8;
 const KEEP_TILES = 160;
 const KEEP_LEGS = 200;
 /** rasters kept for rounding lines again (a long leg's is about 7 MB, its ends' 3 MB each) */
-const KEEP_RASTERS = 9;
+const KEEP_RASTERS = 12;
 const RETRY_MS = 15000;
 
 let template: string | null = null;
@@ -84,10 +84,15 @@ const load: TileLoad = async (want) => {
   return (x, y, z) => got.get(`${z}/${x}/${y}`) ?? EMPTY_TILE;
 };
 
-type Leg = Exclude<LegRoute, { ok: true }> | { ok: true; pieces: { ll: number[]; box: Box }[] };
+type Leg = Exclude<LegRoute, { ok: true }> | { ok: true; pieces: { ll: number[]; box: Box | null }[] };
+type AssembledLeg = { ll: number[]; kinds: number[]; speeds: number[]; m: number; reason?: Refusal };
 const legs = new Map<string, Leg>();
 const rasters = new Map<string, Raster>();
+/** T-4808: each assembled leg keyed by its own ends and any waypoint-adjacent neighbour leg, so adding a
+ * waypoint never rebuilds rasters or re-assembles earlier legs */
+const assembled = new Map<string, AssembledLeg>();
 const legKey = (a: LonLat, b: LonLat) => `${a[0]},${a[1]}|${b[0]},${b[1]}`;
+const ptKey = (p: LinePoint) => `${p.kind}:${p.at[0]},${p.at[1]}`;
 
 function keepRaster(key: string, r: Raster) {
   rasters.delete(key);
@@ -95,10 +100,42 @@ function keepRaster(key: string, r: Raster) {
   while (rasters.size > KEEP_RASTERS) rasters.delete(rasters.keys().next().value!);
 }
 
+function keepAssembled(key: string, a: AssembledLeg) {
+  assembled.delete(key);
+  assembled.set(key, a);
+  while (assembled.size > KEEP_LEGS) assembled.delete(assembled.keys().next().value!);
+}
+
+/** Load or rebuild rasters for leg `k` (only called for legs in an uncached assembly window). */
+async function legPart(key: string, leg: Leg): Promise<LegPart> {
+  if (!leg.ok) return { ok: false, reason: leg.reason };
+  const pieces: { ll: number[]; raster: Raster | null }[] = [];
+  for (const [j, p] of leg.pieces.entries()) {
+    if (!p.box) {
+      pieces.push({ ll: p.ll, raster: null });
+      continue;
+    }
+    let raster = rasters.get(`${key}#${j}`);
+    if (!raster) {
+      const get = await load(tilesOf(p.box));
+      if (!get) break;
+      raster = buildRaster(get, p.box);
+    }
+    keepRaster(`${key}#${j}`, raster);
+    pieces.push({ ll: p.ll, raster });
+  }
+  return pieces.length === leg.pieces.length ? { ok: true, pieces } : { ok: false, reason: "tiles" };
+}
+
 async function line(points: LinePoint[]): Promise<{ route: LineRoute; stats: (LegStats | null)[] }> {
-  const parts: LegPart[] = [], stats: (LegStats | null)[] = [];
-  for (let k = 0; k + 1 < points.length; k++) {
+  const M = points.length - 1;
+  const legKeys: string[] = [];
+  const legData: Leg[] = [];
+  const stats: (LegStats | null)[] = [];
+  // 1. Ensure each leg has its searched route (without touching rasters of cached legs)
+  for (let k = 0; k < M; k++) {
     const a = points[k].at, b = points[k + 1].at, key = legKey(a, b);
+    legKeys.push(key);
     let leg = legs.get(key);
     let st: LegStats | null = null;
     if (!leg) {
@@ -106,7 +143,7 @@ async function line(points: LinePoint[]): Promise<{ route: LineRoute; stats: (Le
       st = r.stats ?? null;
       if (r.ok) {
         leg = { ok: true, pieces: r.pieces.map((p) => ({ ll: p.ll, box: p.box })) };
-        r.pieces.forEach((p, j) => keepRaster(`${key}#${j}`, p.raster));
+        r.pieces.forEach((p, j) => { if (p.raster) keepRaster(`${key}#${j}`, p.raster); });
       } else leg = r;
       // a leg whose tiles failed is searched again next time
       if (leg.ok || leg.reason !== "tiles") {
@@ -115,24 +152,74 @@ async function line(points: LinePoint[]): Promise<{ route: LineRoute; stats: (Le
       }
     }
     stats.push(st);
-    if (!leg.ok) {
-      parts.push({ ok: false, reason: leg.reason });
+    legData.push(leg);
+  }
+  // 2. Look up assembled legs; only assemble contiguous runs that missed the cache
+  const asmKeys: string[] = [];
+  const outLegs: (AssembledLeg | null)[] = [];
+  for (let k = 0; k < M; k++) {
+    const left = k > 0 && points[k].kind === KIND_WAYPOINT ? legKeys[k - 1] : "";
+    const right = k + 1 < M && points[k + 1].kind === KIND_WAYPOINT ? legKeys[k + 1] : "";
+    const ak = `${left}|${ptKey(points[k])}|${ptKey(points[k + 1])}|${right}`;
+    asmKeys.push(ak);
+    const hit = assembled.get(ak);
+    if (hit) {
+      keepAssembled(ak, hit);
+      outLegs.push(hit);
+    } else outLegs.push(null);
+  }
+  for (let k = 0; k < M; ) {
+    if (outLegs[k]) {
+      k++;
       continue;
     }
-    const pieces: { ll: number[]; raster: Raster }[] = [];
-    for (const [j, p] of leg.pieces.entries()) {
-      let raster = rasters.get(`${key}#${j}`);
-      if (!raster) {
-        const get = await load(tilesOf(p.box));
-        if (!get) break;
-        raster = buildRaster(get, p.box);
-      }
-      keepRaster(`${key}#${j}`, raster);
-      pieces.push({ ll: p.ll, raster });
+    let end = k;
+    while (end + 1 < M && !outLegs[end + 1]) end++;
+    const lo = k > 0 && points[k].kind === KIND_WAYPOINT ? k - 1 : k;
+    const hi = end + 1 < M && points[end + 1].kind === KIND_WAYPOINT ? end + 1 : end;
+    const parts: LegPart[] = [];
+    let anyTileFail = false;
+    for (let j = lo; j <= hi; j++) {
+      const part = await legPart(legKeys[j], legData[j]);
+      if (!part.ok && part.reason === "tiles") anyTileFail = true;
+      parts.push(part);
     }
-    parts.push(pieces.length === leg.pieces.length ? { ok: true, pieces } : { ok: false, reason: "tiles" });
+    const sub = assembleLine(points.slice(lo, hi + 2), parts);
+    for (let j = k; j <= end; j++) {
+      const lg = sub.legs[j - lo];
+      const al: AssembledLeg = {
+        ll: sub.ll.slice(2 * lg.from, 2 * (lg.to + 1)),
+        kinds: sub.kinds.slice(lg.from, lg.to + 1),
+        speeds: sub.speeds.slice(lg.from, lg.to + 1),
+        m: lg.m,
+        reason: lg.reason,
+      };
+      outLegs[j] = al;
+      if (!anyTileFail && al.reason !== "tiles") keepAssembled(asmKeys[j], al);
+    }
+    k = end + 1;
   }
-  return { route: assembleLine(points, parts), stats };
+  // 3. Stitch assembled legs into one LineRoute
+  const ll: number[] = [], kinds: number[] = [], speeds: number[] = [];
+  const legsOut: LineRoute["legs"] = [];
+  let totalM = 0;
+  for (let k = 0; k < M; k++) {
+    const al = outLegs[k]!;
+    const from = k === 0 ? 0 : kinds.length - 1;
+    const start = k === 0 ? 0 : 1;
+    for (let i = start; i < al.kinds.length; i++) {
+      ll.push(al.ll[2 * i], al.ll[2 * i + 1]);
+      kinds.push(al.kinds[i]);
+      speeds.push(al.speeds[i]);
+    }
+    const to = kinds.length - 1;
+    totalM += al.m;
+    legsOut.push({ from, to, m: al.m, reason: al.reason });
+  }
+  return {
+    route: { ok: legsOut.every((l) => !l.reason), ll, kinds, speeds, m: totalM, legs: legsOut },
+    stats,
+  };
 }
 
 const queue: FerryIn[] = [];

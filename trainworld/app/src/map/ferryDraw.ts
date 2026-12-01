@@ -83,6 +83,7 @@ const noWaterPath = () => t("ferryDraw.tagPath");
 export const ferryDraft = signal<{ line: number | null; points: number } | null>(null);
 
 const same = (a: Pt, b: Pt) => a.lng === b.lng && a.lat === b.lat;
+const sameLinePt = (a: LinePoint, b: LinePoint) => a.kind === b.kind && a.at[0] === b.at[0] && a.at[1] === b.at[1];
 
 /** A route as the sim takes it: x, y, kind and speed per point. */
 function routeArray(r: LineRoute): number[] {
@@ -128,9 +129,10 @@ export class FerryDraw {
   private checking: Promise<void> | null = null;
   /** new ports go before the first (true) or after the last */
   private head = false;
-  /** the route through `ports`' berths, and the berths it was found for */
+  /** the route through `ports`' berths, and the points it was found for */
   private route: LineRoute | null = null;
   private routeKey = "";
+  private routePts: LinePoint[] = [];
   private routing: Promise<void> | null = null;
   /** the pointer, what is under it, and the probe of the water there */
   private at: Pt | null = null;
@@ -208,6 +210,7 @@ export class FerryDraw {
     this.endDrag();
     this.route = null;
     this.routeKey = "";
+    this.routePts = [];
     const st = line === null ? undefined : world.peek()?.lineStats[String(line)]?.bus;
     const names = new Map((world.peek()?.save.stations ?? []).map((s) => [s.num, s.name]));
     this.oneWay = new Map();
@@ -235,6 +238,7 @@ export class FerryDraw {
         }
       }
       this.routeKey = this.berthKey();
+      this.routePts = this.runPoints();
     }
     this.head = false;
     this.line = line;
@@ -256,6 +260,7 @@ export class FerryDraw {
     this.endDrag();
     this.route = null;
     this.routeKey = "";
+    this.routePts = [];
     this.at = null;
     this.under = { kind: "unknown" };
     this.svg.style.display = "none";
@@ -307,17 +312,20 @@ export class FerryDraw {
   private reroute() {
     const key = this.berthKey();
     if (key === this.routeKey) return;
-    if (this.runPoints().length < 2) {
+    const pts = this.runPoints();
+    if (pts.length < 2) {
       this.route = null;
       this.routeKey = key;
+      this.routePts = [];
       return;
     }
-    const run = this.water.line(this.runPoints(), "draft").then((r) => {
+    const run = this.water.line(pts, "draft").then((r) => {
       // cleared even when dropped (a drag's older ask), so `finish` never waits on it for ever
       if (this.routing === run) this.routing = null;
       if (!r || key !== this.berthKey()) return;
       this.route = r.route;
       this.routeKey = key;
+      this.routePts = pts;
       if (this.active) this.place();
     });
     this.routing = run;
@@ -1097,10 +1105,22 @@ export class FerryDraw {
     if (r && r.legs.length) {
       for (const leg of r.legs) stroke(path(r.ll, leg.from, leg.to), leg.reason ? "var(--bad, #d33)" : col, !leg.reason);
     } else if (r) stroke(path(r.ll, 0, (r.ll.length >> 1) - 1), col, true);
-    else if (this.ports.length >= 2) {
-      // searching: straight and grey through the waypoints, as a bus leg waits for its roads
-      const ll = this.runPoints().flatMap((p) => p.at);
-      parts.push(`<path d="${path(ll, 0, (ll.length >> 1) - 1)}" fill="none" style="stroke:var(--muted, #999);stroke-width:2.5px;stroke-dasharray:4 4"/>`);
+    else if (this.ports.length >= 2 || this.tail.length > 0) {
+      // T-4808: while searching a new leg, keep already-routed prefix legs drawn and show only the new part grey
+      const pts = this.runPoints();
+      let sameN = 0;
+      if (this.route && this.route.legs.length) {
+        while (sameN < pts.length && sameN < this.routePts.length && sameLinePt(pts[sameN], this.routePts[sameN])) sameN++;
+        for (let k = 0; k + 1 < sameN && k < this.route.legs.length; k++) {
+          const leg = this.route.legs[k];
+          stroke(path(this.route.ll, leg.from, leg.to), leg.reason ? "var(--bad, #d33)" : col, !leg.reason);
+        }
+      }
+      const from = sameN >= 2 ? sameN - 1 : 0;
+      if (pts.length - from >= 2) {
+        const ll = pts.slice(from).flatMap((p) => p.at);
+        parts.push(`<path d="${path(ll, 0, (ll.length >> 1) - 1)}" fill="none" style="stroke:var(--muted, #999);stroke-width:2.5px;stroke-dasharray:4 4"/>`);
+      }
     }
     // the leg the next click would add, straight
     const end = this.ports[this.endIndex()];
