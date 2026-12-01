@@ -282,6 +282,9 @@ artifacts/trainworld/T-4120/.
 - 2026-11-04 (Anita, T-2450): Ferries run 32 km/h in open water (was 25), on Anita's "a little faster lol": harbour ferries a little faster than real slow ones, well under real fast ferries. Old saves' routes move to the new curve.
 
 ## Map and UI
+- 2026-12-01 (Anita, T-3398): Add no new game languages after Polish and Arabic unless Anita asks, since every language multiplies ongoing translation work for future features.
+- 2026-12-01 (Anita): Keep reporting quietly implemented across community features — available if reached for, never prominent in the UI, to avoid emphasizing abuse before it is an issue.
+- 2026-12-01 (Anita, T-3413): Track save lineage discreetly (tooltips only, no card display and no uncredited-copy report dialog) until copying actually becomes an issue. notes/T-3413.md
 - 2026-11-29 (T-4806): On the schematic a place past the sheet's lattice (a ferry's far port, a far town) goes on at the lattice's overall turn and scale; the lie is its distance. Was: the edge cell's own slope, which over open water can point any way. notes/T-4806.md
 - 2026-11-29 (T-3264): A train the guard would draw more than 20 minutes late is dropped (hidden until its next departure not yet due) instead of drawn through the train it waits for. The lie: an express on track it can't pass vanishes now and then; the honest fix moves its figures (Anita's). notes/T-3264.md
 - 2026-11-28 (T-3967, on tw/track): Tracks side by side stay found by geometry (`besideSamples`); bundles add nothing yet. On real NYC 70% of side-by-side track is outside any bundle, and only 8 of 710 pair rules are all bundle mates. Revisit when real saves are built as bundles. notes/T-3967.md

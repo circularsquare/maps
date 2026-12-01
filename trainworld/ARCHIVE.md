@@ -1,6 +1,16 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-984 [P4] {L:world-map} Region outlines fetched per region (2026-12-01): Split coarse outlines into packs/outlines per realm with lazy Vite fallback (NYC startup fetch 40.2 KB vs 14.04 MB, 99.7% reduction, tsc and live NYC passed). notes/T-984.md.
+- T-3882 [P3] {L:loading} No bar or time left while calculating trips here (2026-12-01): Dropped the demandWork gate blocking solveLeft fallback during early blind-unit loads and kept-result waits (tsc passed, live NYC verified). notes/T-3882.md.
+- T-3458 [P3] {L:cleanup} Trim comments in files just split (2026-12-01): Trimmed restating and history comments across all T-2374 demandClient and demandWorker split modules (tsc passed, 0 behavior changes). notes/T-3458.md.
+- T-3483 [P3] {L:route-choice} Measure Tokyo-Osaka with both real networks (2026-12-01): Measured Tokyo-Osaka with both real networks: 166,037/170,461 weekday rail (97.4% share, 3.45x the 48.1k goal), crowding ruled out (peak loadOfCrush 39.3%). notes/T-3483.md.
+- T-2246 [P3] {L:schematic-layout} Busy schematic hubs drawn clean and named (2026-12-01): Reserved label space at busy NYC and Tokyo hubs (0 hooks/overlaps, NYC 7px names 796 to 822, tsc passed). notes/T-2246.md.
+- T-5137 [P1] {L:checks} Add agent-tree.mjs rebase command (2026-12-01): Added agent-tree.mjs rebase command and verified live on added-plat-blueprint and passing-real. notes/T-5137.md.
+- T-3699 [P3] {L:solve-speed} Goals wait for good if the intercity result never comes (2026-12-01): Added shared marketWaiting gate in demand.ts, wired clockFeeds and achievements, and cleared marketComing on fail/settleIdle (tsc passed). notes/T-3699.md.
+- T-1760 [P3] {L:solve-speed} New express shows a quarter of its riders (2026-12-01): Fixed new express local/intercity early rider estimate across sim and demandWorker (1,554 tests pass, NYC MNEGX 20,328). notes/T-1760.md.
+- T-3875 [P3] {L:cleanup} Cut code-map.md to one line per file (2026-12-01): Shrunk docs/code-map.md to 600 lines (42.6 KB) with 0 T-ids and updated notes/T-3875.md. notes/T-3875.md.
+- T-2374 [P3] {L:cleanup} Split the two demand files left (2026-12-01): Moves-only split of demandClient.ts (4,821 to 1,447 lines plus 6 demandClient modules). Typecheck and live NYC check passed. notes/T-2374.md.
 - T-4333 [P3] {L:stops} Board-only and disembark-only stops by direction, trains and buses (2026-12-01): BusRoute::only matches repeated street stops on circles and loop-backs across saves (LBO2), UI, and docs (1,545 Rust tests, Opus audit PASS). notes/T-4333.md.
 - T-3978 [P3] {L:route-choice} Island change counts one minute (2026-12-01): Added TrackApi::demand_islands and 1-minute island change handling across demand kernel, workers, docs, and wiki (1,276 track + 1,543 demand tests, wasm, typecheck pass). notes/T-3978.md.
 - T-3160 [P3] {L:memory} Phone memory on real-network starts (2026-12-01): Converted PackedOutlines to zigzag varints (~7.0 MB saved per copy) and attractions to a JSON asset with Float64/UTF-8 columns (~10.4 MB saved in page, NYC and emulated-iPhone Tokyo pass). notes/T-3160.md.

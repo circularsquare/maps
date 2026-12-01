@@ -132,7 +132,7 @@ new standing process.
 - **Your own Vite**: `node trainworld/checks/dev-nowatch.mjs <port>` from the maps root (a free port in 6100-6199),
   restarted after app edits. 8800 is Anita's; no long sweeps against it. If your brief gives you a worktree, run
   everything from it.
-- **Git worktrees** only through `checks/agent-tree.mjs` (new, remove): a tree links the shared `app/node_modules` and
+- **Git worktrees** only through `checks/agent-tree.mjs` (new, rebase, continue, remove): a tree links the shared `app/node_modules` and
   `data`, and `git worktree remove --force` or deleting the folder deletes through those links for everyone. A tree holds
   only `trainworld/`, `.claude/` and the root files (sparse checkout, T-4672); its Rust build folder appears at the first
   `agent_cargo.py` run, copied from the warm one, and is never shared between trees. A rebase or merge in your tree that

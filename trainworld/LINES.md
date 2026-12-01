@@ -69,7 +69,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - translations | Translations | The game in more languages, and place names in the player's language.
 - help-tutorial | Help and tutorial | Help panels and tutorial hovers that explain demand and the game's words. | done:2026-11-28
 - map-look | Map look | How the map looks: day and night, station faces, zones not loaded yet, sounds, small drawing faults.
-- world-map | World map | The zoomed-out world map: start cameras, labels, the real rail layer at far zooms.
+- world-map | World map | The zoomed-out world map: start cameras, labels, the real rail layer at far zooms. | done:2026-12-01
 - small-fixes | Small interface fixes | Panel and hover fixes too small for a line of their own.
 
 ## Performance {area:performance}
@@ -87,7 +87,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - code-health | Code health | Findings of the weekly code health review (docs/code-health.md) worth fixing. | done:2026-12-01
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
-- workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs.
+- workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2026-12-01
 - world-tooling | World build tooling | The world run and join: speed, failures, preflight checks.
 - wiki | Wiki | The player wiki that agents read instead of the docs. | done:2026-11-30
 - releases | Releases | How versions reach players: publishing, a beta, keeping an older version playable. | done:2026-11-29

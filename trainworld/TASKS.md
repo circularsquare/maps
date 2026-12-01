@@ -24,7 +24,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 1 of 3 (notes/T-5041.md, Anita 11-30 yes): replace 2-axis + overflow platform storage with one flat per-track list in sim/, wire-compatible saves, fixing oneway track-removal platform drop.
   - Goal: Rust tests pass, NYC figures unchanged, old saves round-trip, removing a track from a 3-platform station keeps its other 2.
   - Other: artifacts/trainworld/gemini/placement-review.md sections 2 and 4
-- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint
+- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint (taking, 2026-12-01, agent added-plat-blueprint-resolve)
   - Context: Your 11-30 on 8800 (94299f24): constructing a 2-platform station and adding another beside it charges nothing and constructs the new platforms immediately instead of placing them as blueprint.
   - Goal: Adding platforms to a constructed station places them as a priced blueprint paid at Construct.
 - T-5062 [P1] {L:station-placement} {after:T-5041} Unified single-track station picking and placement
@@ -187,7 +187,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4053 [P3] {L:borders} Border factors where crossing is easy
   - Context: Your pad, 11-22: Bogota-Quito looks small (game 800 a day, about 2,000 flown). Commutes use 0.05 at every national border, so open EU borders come out low too (Luxembourg, Geneva, Basel; T-810), and twin towns (Rivera-Livramento, Leticia-Tabatinga; T-2713). You, 11-30: fit a factor per border where a published count exists.
   - Goal: Those crossings within 25% of published counts, by a rule you pick.
-- T-3247 [P2] {L:attractions} {after:next world rebuild} Beach towns and attractions
+- T-3247 [P2] {L:world-rebuild} {after:next world rebuild} Beach towns and attractions
   - Context: Your 2026-11-11 note: "we can sorta do that. capri included i guess. perhaps on a local scale we should also maybe add beaches as attractions if they are not there?"
   - Goal: Beach and resort towns get long-trip pull (with T-3240), beaches are local attractions where missing, and attraction sources are surveyed.
   - Other: Rides with the world rebuild. General tourist spots stay out for now. notes/T-3247.md
@@ -254,16 +254,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: From T-3455's scan: Tokyo's pack leaves out 7,404 people of reclaimed coast in 18 pieces, the biggest at Haneda (6.45 km2); Japan's zones are built by hand builders that have no reclaimed-land step.
   - Goal: Japan's hand builders take in reclaimed coast the way plan rows do, and Tokyo is rebuilt with Haneda inside.
   - Other: notes/T-3455.md
-- T-3483 [P3] {L:route-choice} Measure Tokyo-Osaka with both real networks (taking, 2026-12-01, agent tokyo-osaka-real)
-  - Context: Market station lists now keep a linked inter-city station (NYC +147). Left: one Tokyo-Osaka run with both real networks; crowding on the shared high-speed stretch is the other likely cause.
-  - Goal: One Tokyo-Osaka run with both real networks: rail at least the line alone's 48k, or the reason written down.
-- T-3458 [P3] {L:cleanup} {after:T-2374} Trim comments in files just split
-  - Context: Your 11-16 ask after the code tour: about 1 in 8 of 80 sampled comment blocks restated the code, 1 in 30 told history. The split clock worker files are done (11-20); task ids in comments stay as pointers.
-  - Goal: Each file still to be split by T-2374 or T-3873 gets one pass after its move: comments that restate the code or tell history go, no code change.
-  - Other: notes/review-cleanup-2026-11-20.md
-- T-3875 [P3] {L:cleanup} {after:T-2374} Cut code-map.md to one line per file
-  - Context: docs/code-map.md is 707 lines and about 100 KB with 700 task ids, over the Read tool's cap, so no agent can read it whole though CLAUDE.md sends every agent there.
-  - Goal: One line per file saying what it holds, task ids dropped, about a third of today's size.
 - T-4310 [P3] {L:memory} The bands' kept work as typed columns
   - Context: Typed-column BandMemo rewrite landed with unit and worker checks passing, measure NYC perf_bench and emulated-iPhone t9gksxmu memory on master.
   - Goal: Those as typed columns, the drawn map identical, measured on t9gksxmu on an emulated iPhone.
@@ -278,6 +268,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-1605.md
 
 ## Interface
+- T-5139 [P3] {L:schematic} Optional line bullets near terminal stations on schematic
+  - Context: Your 12-01 note from twfeedback: player requested optionally showing line bullets near the terminal stations of the schematic map.
+  - Goal: Optional setting on the schematic map shows line bullets near terminal stations.
 - T-4373 [P4] {L:small-fixes} Line panel shows another city's line and won't close
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
@@ -322,7 +315,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
-- T-3972 [P1] {L:passing-tracks} Passing tracks as real track
+- T-3972 [P1] {L:passing-tracks} Passing tracks as real track (taking, 2026-12-01, agent passing-real-resolve)
   - Context: Built in tree passing-real: real passing tracks, overtakes read the track, old saves converted, the station and line panels offer them where they can be laid. Left: seven sim tests on the overtake fixture (one is T-5039), the drawn passing tracks to delete, docs, the NYC figure diff.
   - Goal: T-2231's line keeps its express and local times.
   - Other: Files: upgrades.rs, overtake.rs, network.ts passing drawing, the station panel. Real passing tracks keep marking FOLLOW_PASSING, so lines timed together still nudge together (10-build-plan.md). notes/T-4758.md "Passing tracks as real track"
@@ -348,10 +341,13 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Moscow keeps 106 of 361 lines and Saint Petersburg loses 28; frequencies default where OSM has no interval; some pinyin and tram colours are wrong.
   - Goal: Terminal layout keeps the suburban lines, with the smaller gaps fixed or filed.
   - Other: notes/T-3225.md section 6.
-- T-3256 [P4] {L:loading} Big real networks load slowly (taking, 2026-12-01, agent big-city-load-measure)
-  - Context: Moved to the loading line 11-28. Measured 11-12, before the loading work since (T-3160, T-4501): Berlin took 165 s, Osaka 145 s and Moscow 124 s to playable, against London at 104 s, mostly demand's first solve. Not re-measured, and no task has aimed at these cities.
+- T-3256 [P4] {L:loading} Big real networks load slowly
+  - Context: Measured Moscow 128.1s (-20%), Berlin 134.0s (-17%), Osaka 142.1s (-12%) vs London 160.7s in notes/T-3256.md. Remaining: cut 33-36% IntercityApi SKIM_CACHE miss or precomputed initial demand for big-city cold loads.
   - Goal: Big real networks load closer to London's time.
   - Other: notes/T-3225.md.
+- T-5142 [P1] {L:loading} Fix maybeRedeal and publish race doubling big-save load solves (taking, 2026-12-01, agent redeal-publish-race)
+  - Context: Found in Belgrade perf_bench: solveDone(v2) (demandClientPublish.ts:473) runs maybeRedeal before publish(v2) async daysOf finishes, deleting moved units from opened so covers(v2, need) marks v2 stale and reruns the entire solve as v3 (2x load wait).
+  - Goal: maybeRedeal waits until publish(v) completes (or does not invalidate the in-flight publish), eliminating spurious v3 reruns on multi-zone loads.
 - T-3236 [P4] {L:real-networks} London's real save is fixed up on every load
   - Context: `stop_every_pass` adds a stop to line 150 on each load, costing one extra derive and settle.
   - Goal: realsave saves after `stop_every_pass`, so London loads without the fix-up.
@@ -413,19 +409,15 @@ Anita's notes 2026-11-05 evening (verbatim in notes/todo-2026-11-05c.md; briefs 
 Anita's notes 2026-11-04 ~09:30 (verbatim in notes/todo-2026-11-04b.md; briefs quote it word for word):
 Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04i.md; briefs quote it word for word):
 Anita's notes 2026-11-05 late morning (verbatim in notes/todo-2026-11-05b.md; briefs quote it word for word):
-- T-2589 [P3] {L:schematic-speed} Network diagram sheet speed (taking, 2026-12-01, agent diagram-sheet-test)
-  - Context: Two speedups landed 2026-11-06. All Japan takes 38 s in the page and New York 9.3 s.
+- T-2589 [P3] {L:schematic-speed} Network diagram sheet speed
+  - Context: Stage 3 (lsqr_solve WASM and sheetMap/chamfer) landed. NYC twSheet 11.7s, remaining msGrid/msThin WASM or lower caps, carry, and rubberSheet to hit Japan under 15s and NYC under 4s.
   - Goal: All Japan well under 15 s and New York under 4 s.
   - Other: Folded in T-2592 (Diagram sheet map step speed). Most of what is left is the layout on a country map, about 13 s of Japan's 41. notes/T-2589.md
-- T-2551 [P3] {L:schematic-rivers} New York river bands wind
+- T-2551 [P3] {L:schematic-rivers} New York river bands wind (taking, 2026-12-01, agent ny-river-bands)
   - Context: In the diagram, New York's core river bands wind where the layout scatters a river's crossings. Hidden stretches also show on the LIRR by Jamaica.
   - Other: notes/T-2541.md, notes/T-2550.md
 Anita's notes 2026-11-05 morning (verbatim in notes/todo-2026-11-05a.md; briefs quote it word for word):
 Anita's notes 2026-11-04 late (verbatim in notes/todo-2026-11-04j.md):
-- T-3882 [P3] {L:loading} No bar or time left while calculating trips here
-  - Context: Bar and time left added for the kept-result wait but not yet seen running; cold-load first 90 s still has no time left.
-  - Goal: A time left and a moving bar while calculating trips here.
-  - Other: notes/T-3876.md
 Anita's chat 2026-11-04 ~17:10 (verbatim in notes/todo-2026-11-04h.md; briefs quote it word for word):
 Anita's notes 2026-11-04 late afternoon (verbatim in notes/todo-2026-11-04g.md; briefs quote it word for word):
 Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04f.md; briefs quote it word for word):
@@ -465,10 +457,6 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: Stage 3 of achievements. The sim would report each line's longest unbroken water run in LineStats.
   - Goal: A line crossing 10 km of unbroken water earns the Sea crossing. Needs its own worktree (WASM change).
   - Other: notes/T-2150.md
-- T-2246 [P3] {L:schematic-layout} Busy schematic hubs drawn clean and named
-  - Context: T-2242 and T-2260 folded in. On the rubber sheet (11-12 shot, schem2-after-nyc-game.png) Grand Central is a knot of pills with no name. The old layout left 13 of Times Sq's 15 interchanges named, hooks at Penn and Grand Central, 7 close pairs in Tokyo. Room for names reserved in the layout (Nöllenburg and Wolff) is the likely way.
-  - Goal: In the real New York and Tokyo schematics, busy hubs (Grand Central, Penn, Times Sq, Shinjuku) have no hooks or overlapping pills and are named at the opening zoom.
-  - Other: notes/T-2246.md, notes/T-2162.md
 - T-2247 [P3] {L:schematic-speed} Diagram name placement takes too long
   - Context: Name placement takes 0.5-1 s of New York's layout, which nears the 5 s limit on a loaded machine.
   - Goal: Skip levels that change little or carry unchanged names over.
@@ -608,26 +596,21 @@ Anita's TODO.md short term, filed 2026-10-27 (night).
   - Goal: Find the carried-over state and make the solve equal to the bit.
   - Other: notes/T-1736.md
 - T-1763 [P3] {L:frame-rate} Cull overlay stations and trains to the view
-  - Context: At zoom 15 on Japan the overlay draws all 9,529 station boxes and every train, about 1.5 ms a frame. Culling needs a buffer in spatial order (stations share their index with textures and picking) and its own design.
+  - Context: Stage 1 train culling landed (0-pixel diff on NYC, 21.7x fewer draws at z15). Remaining: Stage 2 station and platform culling (stationCull.ts, selected-only Pass 1) and Stage 3 bridges, stationAt picking, and docs.
   - Other: Also trims the 18-19% GPU use. notes/T-1644.md
-- T-1760 [P3] {L:solve-speed} New express shows a quarter of its riders (taking, 2026-12-01, agent new-express-estimate)
-  - Context: A new express on Japan shows about 26% of its market riders until the whole solve lands, against 72-85% at free flow.
-  - Other: notes/T-1760.md
-- T-1444 [P3] {L:real-networks} Real network as a rival game mode (taking, 2026-12-01, agent rival-mode-design)
-  - Context: You want a mode where a city's real network runs as a rival to win riders from. After T-1305.
+- T-1444 [P4] {L:real-networks} Real network as a rival game mode
+  - Context: Design doc in notes/T-1444.md. Your 12-01 call: defer to P4 (long-term feature, like freight and player-built airports).
 - T-3862 [P4] {L:real-networks} Make a custom fake city
   - Context: Your TODO.md, 11-20, from player suggestions: "make custom fake city". Design for you first.
 Anita's playtest of buses along roads, 2026-10-26 (night), Shenzhen, Bus 13.
 - T-3860 [P4] {L:track-drawing} Building demolition cost
   - Context: Your TODO.md, 11-20, from player suggestions: "building demolition cost". Design for you first.
 Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
-- T-3413 [P3] {L:community} {waits:Anita} Save lineage, original author and copies
-  - Need from Anita: Approve the save lineage design in notes/T-3413.md (Stage 1a server -> 1b game -> 2 off-platform -> 3 optional Copies list, keeping re-sharing allowed; yes recommended).
-  - Context: Design doc written in notes/T-3413.md, awaiting Anita approval of the five design choices before Stage 1a.
-  - Goal: A design for you first; then a save traces back to its original.
-- T-3850 [P3] {L:community} {waits:Anita} Friend requests and messages
-  - Need from Anita: Approve the friends and messaging design in notes/T-3850.md (Stage 1 Friends first, default off, 500-char plain text, 60-min gate, 3-reporter auto-mute; yes recommended).
-  - Context: Design doc written in notes/T-3850.md, awaiting Anita approval of Stage 1 Friends, default off, and moderation rules.
+- T-3413 [P3] {L:community} Save lineage, original author and copies
+  - Context: Design approved 12-01 with changes: discreetly show original lineage in tooltips only (no card badge yet) and drop the uncredited-copy report dialog. notes/T-3413.md
+  - Goal: Track save lineage discreetly in tooltips so a save traces back to its original.
+- T-3850 [P3] {L:community} {after:v0.5} Friend requests and messages
+  - Context: Design approved 12-01 but held until after v0.5: keep friends opt-in (off by default), allow searching by display name when enabled, and keep reporting quietly implemented. notes/T-3850.md
 - T-3942 [P3] {L:region-redraws} {after:Norway's next rebuild} Norway zone borders
   - Context: Your scratch pad, 11-21: "someone keeps complaining about norway zone borders, not super high prio can do with other zone redraws". The player (artifacts/trainworld/board/20261120-233223-7f4b.png): split the Bergen zone so Stavanger has its own, and the islands now in Oslo's zone belong with Ostfold.
   - Goal: Stavanger its own zone and those islands in Ostfold's, with Norway's next zone rebuild.
@@ -638,6 +621,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4332 [P3] {L:community} Leaderboards for continents, regions and every country
   - Context: App UI, continent/region tables, country_table.mjs, and REGION_REALMS filter in Leaderboard.tsx landed. Remaining: commit and deploy shonei-server T-4332 changes on Anita's OK.
   - Goal: Every country, continent and named region with a board; the checklist has the step.
+- T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
+  - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
+  - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
@@ -684,7 +670,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your pad, 2026-11-17: with many pull requests, applying them is clunky, and contributors can't see what we're already working on. You chose 2026-11-17: "lets work on making the public repo the real one. we can do it some time after 0.4 publish." About 1-2 days: private notes and tooling split out, every commit public.
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it. The design goes to you before it is built.
   - Other: notes/T-2913.md
-- T-3993 [P3] {L:buses} Group homes by bus line stretch (taking, 2026-12-01, agent busmerge-subzones)
+- T-3993 [P3] {L:buses} Group homes by bus line stretch
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
@@ -723,7 +709,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-3977 stores what each platform edge is for and sets it in the station panel. The map draws no mark for it yet (after T-4828 draws the spread), and an edge added at a built station shows no price in its hover.
   - Goal: A mark on each edge in the map's station box; the added edge's price in its hover.
   - Other: notes/T-3977.md
-- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers
+- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim-resolve)
   - Context: Folds T-5120 and T-4863 (notes/T-5120.md, notes/T-3975-split.md): real loops only, 1-plat termini (2 + X scissors with Terminal), curvature-proof + gap budgeting, far-side/tail-track fallback, finalize API, old saves free.
   - Goal: NYC figures unchanged; a terminus line keeps its figures; deleting its crossover refuses by name; old saves load with built crossovers.
 - T-5052 [P1] {L:track-rework} {after:T-5049} Drawn turnback marks removed
@@ -739,11 +725,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Repeat fix landed (dead-end double-track island stations now anchor and part tracks). Waiting for Anita to confirm on 8800 (notes/repeats.md).
   - Goal: Island station placed at the dead end of a double track spreads the tracks around the island; verified by Anita on 8800.
   - Other: notes/repeats.md
+- T-5140 [P1] {L:track-rework} {after:T-5049} Flexible track directions with 2n exact-stop buttons and occupied-platform hints
+  - Context: Your 12-01 playtest & call (after crossovers): keep unassigned track directions flexible and show all 2n green buttons; on platforms used by another line show small gray line symbols + arrow and gray out the opposite-direction bubble (allowed but discouraged); fix Run trains one way silent no-op (way=3) and add refusal bonk.
+  - Goal: All unassigned tracks stay flexible with 2n exact-stop buttons, occupied platforms show small gray line/direction hints, and Run trains one way works or bonks with a reason.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-5116 [P3] {L:timetables} Schedule an exact daily count of individual trains
+- T-5116 [P3] {L:timetables} Schedule an exact daily count of individual trains (taking, 2026-12-01, agent exact-daily-trains-fix)
   - Context: Your 11-30 call from player asks (Discord/twfeedback): allow setting an exact small number of daily trains (e.g. 2 trains/day) and placing or nudging each train individually instead of faking long headways. Low priority, pairs with T-3346 Exact mode.
   - Goal: A line can be set to an exact count of individual daily trains placed and nudged freely on the schedule.
   - Other: notes/T-3346.md
@@ -777,22 +766,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4984 [P3] {L:stops} More rail waypoint controls
   - Context: Rail waypoints go on with a Shift click on track and come off with a click on the dot. Left: adding one by touch, dragging one, a via row in the stop list, and the removal question saying the line loses a waypoint.
   - Other: notes/T-4929.md
+- T-5141 [P1] {L:stops} Fix stray exact-stop circle stuck in screen space (taking, 2026-12-01, agent stray-stop-circle)
+  - Context: Your 12-01 playtest: stopMarkers.ts:317,340 clears platKeys without hiding or clearing platMarks when stop editing closes or hits a non-rail line, leaving stale (1)> circles frozen in screen space.
+  - Goal: Hiding or clearing exact-stop markers removes or hides every platMark DOM node so no stray circle stays stuck in screen space.
 
 ## Held features
 
 ## Code health
-- T-3699 [P3] {L:solve-speed} Goals wait for good if the intercity result never comes
-  - Context: From T-3509's checker: with intercity trips on, goals and achievements now wait for a market table with at least one row; after a worker failure that never delivers one, they would wait for good. Not tested.
-  - Goal: After a worker failure or a long wait, goals fall back to local figures or wait for the restarted worker's result; probed once.
-  - Other: notes/T-3509.md
 - T-3821 [P3] {L:accounts-server} {after:the games store passes about 10 GB} Pack idle games' backups as differences
   - Context: You, 11-20: pack rather than drop, "we dont really have to do anything there til we get cloesr to the limit". Measured 11-20: 5.05 GB is 55% backups, 35% current saves, 9.5% pictures; the 16 GB cap fills Dec 5-10 at today's growth. A backup stored as a difference is 6-16% of its size; packing frees about 1.26 GB now.
   - Goal: Packing deployed, with the games cap raised to about 24 GB (safe on the disk), before the store reaches 12 GB.
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-2374 [P3] {L:cleanup} Split the two demand files left (taking, 2026-12-01, agent split-demand-client)
-  - Context: demand.worker.ts split from 4,255 to 172 lines across 9 modules (all under 1,500 lines and 400 lines/fn). Only demandClient.ts remains.
-  - Goal: Moves only, one agent per file: demandClient under 3,000 lines, demand.worker under 1,500, every new part under 1,500, no function over 400 lines; typecheck and smoke pass.
-  - Other: Pieces and seams in notes/review-cleanup-2026-11-20.md; demandClient and demand.worker from notes/T-2360.md stage 7.
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
@@ -1054,7 +1038,7 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Opening a city pack is the floor of a big load, 7 s a worker for Japan.
   - Goal: Pack opening takes much less than 7 s a worker on Japan.
   - Other: notes/someday.md
-- T-879 [P4] {L:frame-rate} Long tasks when panning zoomed out
+- T-879 [P4] {L:frame-rate} Long tasks when panning zoomed out (taking, 2026-12-01, agent pan-long-tasks)
   - Context: Someday: long tasks remain when panning zoomed out.
   - Goal: Panning zoomed out has no long tasks.
   - Other: notes/someday.md
@@ -1116,10 +1100,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: Your idea.
   - Goal: More faces by time of day.
   - Other: notes/someday.md
-- T-984 [P4] {L:world-map} Region outlines fetched per region
-  - Context: Outlines load all at once today.
-  - Goal: Outlines fetch per region.
-  - Other: notes/T-975.md
 - T-166 [P4] {L:map-look} Riders by purpose at a station
   - Context: Idea.
   - Goal: A station's riders by purpose show on the map.
