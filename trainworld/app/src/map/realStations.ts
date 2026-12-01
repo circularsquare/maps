@@ -22,7 +22,7 @@ import { display, mapShade, snapMode, snapping, tool } from "../game/ui";
 import { inRing, ringBox } from "../game/rings";
 import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
 import { patientFetch } from "../workers/patientFetch";
-import { regionsJson } from "./regionsJson";
+import { realExtraBase, realExtraManifest, regionsJson } from "./regionsJson";
 import { shadeColours } from "../game/shades";
 import { firstSymbolId } from "./basemap";
 import { styleUp } from "./styleReady";
@@ -48,6 +48,8 @@ const DOT_TOOLS = new Set(["select", "blueprint", "track"]);
 const CELL = 0.01;
 export const REAL_STATIONS_LAYER = "tw-realst";
 
+type ExtraStationKind = "abandoned" | "construction";
+
 interface Stations {
   lng: Float64Array;
   lat: Float64Array;
@@ -57,6 +59,8 @@ interface Stations {
   local: string[];
   /** line ids, for the tram test */
   lines: string[][];
+  /** set on extra stations (`<cc>_extra_stations.json`, T-4853): abandoned or under construction */
+  extraKind?: ExtraStationKind[];
   grid: Map<number, number[]>;
 }
 
@@ -110,6 +114,39 @@ const regions = () => {
 
 const files = new Map<string, Promise<Stations | null>>();
 const ready = new Map<string, Stations>();
+/** T-4853: abandoned and under-construction stations (`<cc>_extra_stations.json`), fetched only when Real world network is All */
+const extraFiles = new Map<string, Promise<Stations | null>>();
+const extraReady = new Map<string, Stations>();
+
+function extraStationsOf(base: string, cc: string): Promise<Stations | null> {
+  let p = extraFiles.get(cc);
+  if (!p) {
+    p = realExtraManifest(base).then(async (man) => {
+      const list = man._stations as Record<string, number> | undefined;
+      if (!list || !(cc in list)) return null;
+      const r = await patientFetch(`${realExtraBase(base)}${cc}_extra_stations.json`); // i18n-ignore: URL or file path
+      if (!r.ok) return null;
+      const raw = (await r.json()) as { stations?: { n?: string; e?: string; x: number; y: number; k?: string }[] };
+      const listSt = raw.stations ?? [];
+      const st: Stations = { lng: new Float64Array(listSt.length), lat: new Float64Array(listSt.length), name: [], local: [], lines: [], extraKind: [], grid: new Map() };
+      listSt.forEach((s, i) => {
+        st.lng[i] = s.x;
+        st.lat[i] = s.y;
+        st.name.push(shownName(s.n ?? "", s.e ?? ""));
+        st.local.push(s.n || s.e || "");
+        st.lines.push([]);
+        st.extraKind!.push(s.k === "construction" ? "construction" : "abandoned");
+        const k = cellKey(s.x, s.y);
+        (st.grid.get(k) ?? st.grid.set(k, []).get(k)!).push(i);
+      });
+      extraReady.set(cc, st);
+      return st;
+    });
+    extraFiles.set(cc, p);
+    p.catch(() => { if (extraFiles.get(cc) === p) extraFiles.delete(cc); });
+  }
+  return p.catch(() => null);
+}
 
 function stationsOf(base: string, cc: string): Promise<Stations | null> {
   let p = files.get(cc);
@@ -150,15 +187,18 @@ async function regionsAt(lng: number, lat: number): Promise<{ base: string; ccs:
 /** Fetches the stations of the regions at (lng, lat), once (the station tool asks ahead of a click). */
 export async function loadRealStationsAt(lng: number, lat: number): Promise<void> {
   const at = await regionsAt(lng, lat).catch(() => null);
-  if (at) await Promise.all(at.ccs.map((cc) => stationsOf(at.base, cc)));
+  if (!at) return;
+  const all = display.peek().realNetwork === "all";
+  await Promise.all(at.ccs.flatMap((cc) => (all ? [stationsOf(at.base, cc), extraStationsOf(at.base, cc)] : [stationsOf(at.base, cc)])));
 }
 
 /** The loaded stations within `m` metres of (lng, lat), nearest first. */
-function nearby(lng: number, lat: number, m: number): { st: Stations; i: number; d: number }[] {
+function nearby(lng: number, lat: number, m: number, includeExtra = false): { st: Stations; i: number; d: number }[] {
   const kx = M_PER_DEG * Math.cos((lat * Math.PI) / 180), dx = m / kx, dy = m / M_PER_DEG_LAT;
   const out: { st: Stations; i: number; d: number }[] = [];
   const seen = new Set<string>();
-  for (const st of ready.values())
+  const sources = includeExtra ? [...ready.values(), ...extraReady.values()] : [...ready.values()];
+  for (const st of sources)
     for (let y = Math.floor((lat - dy + 90) / CELL); y <= Math.floor((lat + dy + 90) / CELL); y++)
       for (let x = Math.floor((lng - dx + 180) / CELL); x <= Math.floor((lng + dx + 180) / CELL); x++)
         for (const i of st.grid.get(y * 40000 + x) ?? []) {
@@ -176,7 +216,7 @@ function nearby(lng: number, lat: number, m: number): { st: Stations; i: number;
 export async function realStationName(lng: number, lat: number, taken: Set<string>, wait: boolean): Promise<string | null> {
   const load = loadRealStationsAt(lng, lat);
   if (wait) await load;
-  const near = nearby(lng, lat, NAME_M)[0];
+  const near = nearby(lng, lat, NAME_M, display.peek().realNetwork === "all")[0];
   const lang = nativeLang(language.peek());
   const name = near ? (lang && readable(near.st.local[near.i], lang)) || near.st.name[near.i] : null;
   return name && !taken.has(name) ? name : null;
@@ -210,6 +250,8 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
   };
   /** the regions drawn, with the kinds of their lines (null: unknown, every station drawn) */
   const drawn = new Map<string, { st: Stations; kinds: Map<string, string> | null }>();
+  /** T-4853: extra stations (abandoned and under construction) per region, drawn only under All */
+  const extraDrawn = new Map<string, Stations>();
   let on = false;
   let shown: Shown = "passenger";
   /** the station tool is active: rings on top; otherwise soft dots in a map layer under the network */
@@ -237,13 +279,18 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     const features: Feature[] = [];
     for (const r of drawn.values())
       for (let i = 0; i < r.st.lng.length; i++)
-        if (keep(r, i)) features.push({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [r.st.lng[i], r.st.lat[i]] } });
+        if (keep(r, i)) features.push({ type: "Feature", properties: { k: "" }, geometry: { type: "Point", coordinates: [r.st.lng[i], r.st.lat[i]] } });
+    if (shown === "all")
+      for (const st of extraDrawn.values())
+        for (let i = 0; i < st.lng.length; i++)
+          features.push({ type: "Feature", properties: { k: st.extraKind![i] }, geometry: { type: "Point", coordinates: [st.lng[i], st.lat[i]] } });
     return { type: "FeatureCollection" as const, features };
   };
   let drawnKey = "";
+  const dotKey = () => `${shown}:${[...drawn.keys()].join()}:${shown === "all" ? [...extraDrawn.keys()].join() : ""}`;
   const paint = () => {
     const c = SHADES[mapShade.peek()];
-    map.setPaintProperty(REAL_STATIONS_LAYER, "circle-color", c.realMetro);
+    map.setPaintProperty(REAL_STATIONS_LAYER, "circle-color", ["match", ["get", "k"], "abandoned", c.realAbandoned, "construction", c.realConstruction, c.realMetro] as never);
     map.setPaintProperty(REAL_STATIONS_LAYER, "circle-opacity", c.realDotOpacity);
   };
   /** the soft dots, a map layer under the game's network, shown when the station tool is not active */
@@ -254,7 +301,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     if (!src) {
       if (!show) return;
       map.addSource(REAL_STATIONS_LAYER, { type: "geojson", data: data() });
-      drawnKey = `${shown}:${[...drawn.keys()].join()}`;
+      drawnKey = dotKey();
       map.addLayer(
         {
           id: REAL_STATIONS_LAYER, type: "circle", source: REAL_STATIONS_LAYER, minzoom: MIN_ZOOM,
@@ -268,7 +315,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     }
     map.setLayoutProperty(REAL_STATIONS_LAYER, "visibility", show ? "visible" : "none");
     if (!painted) paint(), (painted = true);
-    const key = `${shown}:${[...drawn.keys()].join()}`;
+    const key = dotKey();
     if (show && key !== drawnKey) src.setData(data()), (drawnKey = key);
   };
 
@@ -291,7 +338,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
 
   const draw = () => {
     const z = map.getZoom();
-    const live = on && placing && z >= MIN_ZOOM && drawn.size > 0;
+    const live = on && placing && z >= MIN_ZOOM && (drawn.size > 0 || (shown === "all" && extraDrawn.size > 0));
     fitSparse(canvas, map, live);
     if (!live) return;
     // device px per CSS px as the canvas really is: MapLibre draws at less than its pixel ratio past
@@ -302,7 +349,8 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     ctx.setTransform(k, 0, 0, k, 0, 0);
     const b = map.getBounds(), r = radius(z), pad = 0.002;
     const w = b.getWest() - pad, e = b.getEast() + pad, s = b.getSouth() - pad, n = b.getNorth() + pad;
-    const paths = [new Path2D(), new Path2D()];
+    // 0 regular station, 1 tram stop, 2 abandoned station, 3 station under construction
+    const paths = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
     for (const g of drawn.values())
       for (let i = 0; i < g.st.lng.length; i++) {
         const lng = g.st.lng[i], lat = g.st.lat[i];
@@ -313,9 +361,25 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
         paths[m - 1].moveTo(p.x + ri, p.y);
         paths[m - 1].arc(p.x, p.y, ri, 0, 2 * Math.PI);
       }
+    if (shown === "all")
+      for (const st of extraDrawn.values())
+        for (let i = 0; i < st.lng.length; i++) {
+          const lng = st.lng[i], lat = st.lat[i];
+          if (lng < w || lng > e || lat < s || lat > n) continue;
+          const p = map.project([lng, lat]), idx = st.extraKind![i] === "construction" ? 3 : 2;
+          paths[idx].moveTo(p.x + r, p.y);
+          paths[idx].arc(p.x, p.y, r, 0, 2 * Math.PI);
+        }
     const c = SHADES[mapShade.peek()];
+    const styles: { thin: number; colour: string; dash: number[] }[] = [
+      { thin: 1, colour: c.realMetro, dash: [] },
+      { thin: TRAM_RING, colour: c.realMetro, dash: [] },
+      { thin: 1, colour: c.realAbandoned, dash: [3, 2] },
+      { thin: 1, colour: c.realConstruction, dash: [5, 2] },
+    ];
     paths.forEach((path, j) => {
-      const thin = j === 1 ? TRAM_RING : 1;
+      const { thin, colour, dash } = styles[j];
+      ctx.setLineDash(dash);
       // a halo in the map's casing colour keeps the ring readable on track and on both themes
       ctx.globalAlpha = 0.7;
       ctx.lineWidth = 4 * thin;
@@ -323,21 +387,38 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
       ctx.stroke(path);
       ctx.globalAlpha = c.realStationOpacity;
       ctx.lineWidth = 2 * thin;
-      ctx.strokeStyle = c.realMetro;
+      ctx.strokeStyle = colour;
       ctx.stroke(path);
     });
+    ctx.setLineDash([]);
     ctx.globalAlpha = 1;
   };
   overlay.afterMapFrame.push(draw);
 
   /** fetches the stations (and lines) of the regions in view and draws them */
   const asked = new Set<string>();
+  const extraAsked = new Set<string>();
+  const ensureExtra = async (r: RegionList, hits: Region[]) => {
+    if (!on || shown !== "all") return;
+    for (const g of hits) {
+      if (extraDrawn.has(g.cc) || extraAsked.has(g.cc)) continue;
+      extraAsked.add(g.cc);
+      void extraStationsOf(r.base, g.cc).then((st) => {
+        extraAsked.delete(g.cc);
+        if (!st || !st.lng.length) return;
+        extraDrawn.set(g.cc, st);
+        drawDots();
+        map.triggerRepaint();
+      });
+    }
+  };
   const ensure = async () => {
     if (!on || map.getZoom() < MIN_ZOOM) return;
     const r = await regions();
     if (!r || !on) return;
     const b = map.getBounds();
-    const hits = r.regions.filter((g) => !drawn.has(g.cc) && !asked.has(g.cc) && g.boxes.some((p) => p[0] <= b.getEast() && p[2] >= b.getWest() && p[1] <= b.getNorth() && p[3] >= b.getSouth()));
+    const inView = r.regions.filter((g) => g.boxes.some((p) => p[0] <= b.getEast() && p[2] >= b.getWest() && p[1] <= b.getNorth() && p[3] >= b.getSouth()));
+    const hits = inView.filter((g) => !drawn.has(g.cc) && !asked.has(g.cc));
     for (const g of hits) {
       asked.add(g.cc);
       void Promise.all([stationsOf(r.base, g.cc), kindsOf(r.base, g.cc)]).then(([st, k]) => {
@@ -348,6 +429,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
         map.triggerRepaint();
       });
     }
+    if (shown === "all") void ensureExtra(r, inView);
   };
 
   effect(() => {
@@ -378,9 +460,14 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
     const at = map.project([lng, lat]);
     const edge = map.unproject([at.x + HOVER_PX, at.y]);
     const m = Math.abs(edge.lng - lng) * M_PER_DEG * Math.cos((lat * Math.PI) / 180);
-    for (const n of nearby(lng, lat, Math.max(m, 1))) {
-      const r = [...drawn.values()].find((x) => x.st === n.st);
-      if (!r || !mark(r, n.i)) continue;
+    for (const n of nearby(lng, lat, Math.max(m, 1), shown === "all")) {
+      const isExtra = !!n.st.extraKind;
+      if (isExtra) {
+        if (shown !== "all" || ![...extraDrawn.values()].includes(n.st)) continue;
+      } else {
+        const r = [...drawn.values()].find((x) => x.st === n.st);
+        if (!r || !mark(r, n.i)) continue;
+      }
       const s = map.project([n.st.lng[n.i], n.st.lat[n.i]]);
       if (Math.hypot(s.x - at.x, s.y - at.y) > HOVER_PX) continue;
       if (!placing && pick(overlay, at.x, at.y, display.peek().trains)) return null;
@@ -394,7 +481,8 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
   }, true);
   if (location.search.includes("debug=1"))
     (window as any).twRealStations = (lng?: number, lat?: number, m = NAME_M) => ({
-      loaded: [...ready.keys()], drawn: [...drawn].map(([cc, r]) => ({ cc, n: r.st.lng.length, kinds: !!r.kinds })), on,
-      near: lng === undefined ? undefined : nearby(lng, lat!, m).map((n) => ({ name: n.st.name[n.i], d: Math.round(n.d), lng: n.st.lng[n.i], lat: n.st.lat[n.i] })),
+      loaded: [...ready.keys()], drawn: [...drawn].map(([cc, r]) => ({ cc, n: r.st.lng.length, kinds: !!r.kinds })),
+      extraLoaded: [...extraReady.keys()], extraDrawn: [...extraDrawn].map(([cc, st]) => ({ cc, n: st.lng.length })), on,
+      near: lng === undefined ? undefined : nearby(lng, lat!, m, shown === "all").map((n) => ({ name: n.st.name[n.i], k: n.st.extraKind?.[n.i] ?? "active", d: Math.round(n.d), lng: n.st.lng[n.i], lat: n.st.lat[n.i] })),
     });
 }

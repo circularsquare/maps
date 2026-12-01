@@ -12,6 +12,15 @@ export interface RegionsJson {
 
 let loading: Promise<RegionsJson | null> | null = null;
 
+/** Base URL for the extra real-network archives and extra stations (`?realExtra=<url prefix>` for tests). */
+export const realExtraBase = (base: string) => new URLSearchParams(location.search).get("realExtra") ?? `${base}data/`;
+
+let extraManifestP: Promise<Record<string, unknown>> | null = null;
+/** `extra.json` manifest (fetched once, shared by realNetwork.ts and realStations.ts): region -> pmtiles size,
+ * and optional `_stations`: region -> extra station count (T-4853). */
+export const realExtraManifest = (base: string): Promise<Record<string, unknown>> =>
+  (extraManifestP ??= fetch(`${realExtraBase(base)}extra.json`).then((r) => (r.ok ? r.json() : {}), () => ({})).catch(() => ({})));
+
 export function regionsJson(): Promise<RegionsJson | null> {
   if (loading) return loading;
   const p: Promise<RegionsJson | null> = (async () => {
