@@ -8,7 +8,7 @@ import { lngLatToPack, packToLngLat } from "../game/coords";
 import { length, moneyShort } from "../game/format";
 import { describeIssues } from "../game/issues";
 import { shadeColours } from "../game/shades";
-import { stationKind, stationTemplate, tool } from "../game/ui";
+import { DRAW_PLATFORM_ENABLED, stationKind, stationTemplate, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
 import { t as tr } from "../i18n";
 import { playBuild } from "./buildSound";
@@ -34,7 +34,7 @@ let svg: SVGSVGElement | null = null;
 
 /** Whether the station tool is currently in Draw platform polygon mode. */
 export function drawPlatformMode(): boolean {
-  return tool.peek() === "station" && stationTemplate.peek() === "draw" && (stationKind.peek() === "rail" || stationKind.peek() === "tram");
+  return DRAW_PLATFORM_ENABLED && tool.peek() === "station" && stationTemplate.peek() === "draw" && (stationKind.peek() === "rail" || stationKind.peek() === "tram");
 }
 
 export const drawStarted = () => pts.length > 0;

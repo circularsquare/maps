@@ -165,11 +165,10 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   level" is one of them) [T-2226, reversing T-526].
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
   **Train station** (the default), **Tram stop**, **BRT station** and **Port**, remembered per browser (`build.stationKind`);
-  on a phone one button showing the picked kind, which opens the four above the bar. **Station length** (the label left out on a phone) and its stepper (greyed under Draw platform, whose length comes from the polygon), then the four template buttons **Side platforms**,
-  **Island platform**, **Single platform** and **Draw platform** (T-3963, T-3979, T-3859, track-and-service.md "Station templates"; `build.template`; hovering
+  on a phone one button showing the picked kind, which opens the four above the bar. **Station length** (the label left out on a phone) and its stepper, then the three template buttons **Side platforms**,
+  **Island platform** and **Single platform** (T-3963, T-3979, track-and-service.md "Station templates"; `build.template`; hovering
   **Island platform** in a Y between diverging tracks of the same family and level auto-snaps a tapering wedge across
-  both legs when the narrow-tip centre-to-centre gap is at least 6 m; **Draw platform** clicks 3–24 corners around or
-  between tracks and closes by clicking the first corner, double-clicking, or pressing Enter), and
+  both legs when the narrow-tip centre-to-centre gap is at least 6 m; **Draw platform** is gated off for v0.5 via `DRAW_PLATFORM_ENABLED = false`, T-5162 / T-5166), and
   with Side platforms or Island platform picked, once the game has a piece of 3 or more tracks, the track count stepper
   (**2 tracks** to 16, hover "Tracks the station covers"; `build.stationTracks`, T-4774; picking 3 or more tracks in the
   track bar sets it to that count until stepped manually, T-5160). They apply

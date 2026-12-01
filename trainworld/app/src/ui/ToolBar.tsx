@@ -14,7 +14,7 @@ import { buildMode } from "../game/buildMode";
 import { linesByNum, wideTrack, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, DRAW_PLATFORM_ENABLED, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -260,10 +260,16 @@ function StationBar() {
 }
 
 /** T-3963: the station bar's templates (03-tools.md "The station tool"); T-3332's one-track station is Single platform;
- * T-3979/T-3859 adds Draw platform. T-4774: then the tracks Side platforms and an island cover, once the game has a piece of 3 or more tracks. */
+ * T-3979/T-3859 adds Draw platform (gated off for v0.5 by DRAW_PLATFORM_ENABLED in T-5162, deferred to T-5166).
+ * T-4774: then the tracks Side platforms and an island cover, once the game has a piece of 3 or more tracks. */
 function StationTemplates({ disabled }: { disabled: boolean }) {
   const on = stationTemplate.value;
-  const all: [StationTemplate, string, () => JSX.Element][] = [["side", t("toolBar.sidePlatforms"), Icon.sidePlatforms], ["island", t("toolBar.islandPlatform"), Icon.islandPlatform], ["single", t("toolBar.singlePlatform"), Icon.singlePlatform], ["draw", t("toolBar.drawPlatform"), Icon.drawPlatform]];
+  const all: [StationTemplate, string, () => JSX.Element][] = [
+    ["side", t("toolBar.sidePlatforms"), Icon.sidePlatforms],
+    ["island", t("toolBar.islandPlatform"), Icon.islandPlatform],
+    ["single", t("toolBar.singlePlatform"), Icon.singlePlatform],
+    ...(DRAW_PLATFORM_ENABLED ? [["draw", t("toolBar.drawPlatform"), Icon.drawPlatform] as [StationTemplate, string, () => JSX.Element]] : []),
+  ];
   const n = stationTracks.value;
   return (
     <>

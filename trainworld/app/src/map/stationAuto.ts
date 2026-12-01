@@ -4,7 +4,7 @@
 // open ground is a train station.
 
 import { modeShown } from "../game/modes";
-import { autoKind, stationChoice, stationOnTram, stationTemplate, tool, type StationKind } from "../game/ui";
+import { autoKind, DRAW_PLATFORM_ENABLED, stationChoice, stationOnTram, stationTemplate, tool, type StationKind } from "../game/ui";
 import { world } from "../game/world";
 import { freeStarted } from "./stationFree";
 import { OVERLAP_PX, type Snap } from "./toolParts";
@@ -67,7 +67,7 @@ function kindAt(tk: Tools, p: At): { kind: StationKind | undefined; snap: Snap |
  * need not snap twice. */
 export function autoPick(tk: Tools, at?: At): Snap | null {
   if (tool.peek() !== "station" || stationChoice.peek() !== "auto" || freeStarted()) return null;
-  if (stationTemplate.peek() === "draw" && (autoKind.peek() === "rail" || autoKind.peek() === "tram")) return null;
+  if (DRAW_PLATFORM_ENABLED && stationTemplate.peek() === "draw" && (autoKind.peek() === "rail" || autoKind.peek() === "tram")) return null;
   const p = at ?? tk.pointer;
   if (!p) return null;
   const { kind, snap } = kindAt(tk, p);

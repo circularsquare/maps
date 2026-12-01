@@ -835,7 +835,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a BRT station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
 - **Station templates** (T-3963, notes/T-3963.md; `TrackApi::add_station_as`, `template_at` in `wasm/draw.rs`): the
-  station bar picks **Side platforms** (the default), **Island platform**, **Single platform** or **Draw platform** (remembered in the browser).
+  station bar picks **Side platforms** (the default), **Island platform** or **Single platform** (remembered in the browser; **Draw platform** is gated off for v0.5 by `DRAW_PLATFORM_ENABLED = false`, T-5162 / T-5166).
   On single and double track (each pair of quad) side platforms and an island both put a platform on each track
   (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on two-way single track
   lay a **passing loop** in the same edit (T-3971, notes/T-3971.md; `track/loops.rs`): the platform and `RUN_OUT_M` (20 m)
@@ -887,13 +887,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   centre-to-centre gap 6 m–50 m at placement, up to 80 m when rendered) auto-snaps a tapering wedge across both legs as
   one station with inward-facing inner platforms; diverging legs are not spread apart (tighter than 6 m at the narrow
   tip refuses with `NoRoomToSpread` so the player slides further down the Y), while multi-track legs still spread
-  internally (`spread_of` clusters anchors by parallel `lanes_around` groups). **Draw platform** lets the player click
-  3–24 corners (non-self-intersecting) around or between tracks and close by clicking the first corner, double-clicking,
-  or pressing Enter (Backspace/right-click removes the last corner; Esc cancels). It compiles as a placement gesture to
-  ordinary `PlatformAt::On` records for every live track of uniform family and level running inside the polygon or within
-  3 m of an edge for at least the minimum platform length, setting platform length to the shortest matched leg rounded
-  down to 20 m steps clamped to `[pmin, pmax]` (no custom polygon save block). Derived wedges between facing diverging
+  internally (`spread_of` clusters anchors by parallel `lanes_around` groups). Derived wedges between facing diverging
   anchors of one station render as a single fused tapered box and inner island platform in WebGL (`station_wedges`).
+  The **Draw platform** polygon gesture (`map/stationDraw.ts`, `TrackApi::add_drawn_platform`) is gated off from the UI
+  for v0.5 (`DRAW_PLATFORM_ENABLED = false`, T-5162, deferred to T-5166), keeping its code intact for later rework.
   **Copy layout** (T-3982, `wasm/layout.rs`; the station panel's button): a station's template and track count read back, so the bar can place another like it: one platform is Single, else Island where the leftmost covered track's platform has its edge toward the tracks beside it (across pieces too, through `lanes_around`), else Side platforms (stations from before faces included), the count the tracks with a platform. A station by its node's axis reads as Single for one platform, else Side platforms on 2.
 - **Platforms take room** (T-3976, notes/T-3976.md; `Network::station_spread`, `net/spread.rs`): a platform the station tool
   places has a face, the side of its track its edge is on (`PlatformAt::On`'s `face`, kept against the fixed eastward axis
