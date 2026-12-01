@@ -55,6 +55,8 @@
 /* T-2889: Korean takes the system's hangul face after Nunito; lines break between words, not inside one */
 :root:lang(ko) { --font: "Nunito", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
 :root:lang(ko) body { word-break: keep-all; }
+/* T-3398: Arabic takes a clean modern Arabic face after Nunito (so Latin and digits stay Nunito's) */
+:root:lang(ar) { --font: "Nunito", "Cairo", "IBM Plex Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", "Noto Sans Arabic", system-ui, sans-serif; }
 /* T-2680: Huninn and Hanzi Round have no bold, and the browser's made-up bold fills in dense hanzi (圓圈, 顯); a system bold face
    came out lighter than Huninn's regular. So no bold hanzi in zh-TW or zh-Hans (Nunito's Latin and digits keep theirs),
    and a heading is told apart by size */
@@ -1406,6 +1408,7 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 .cash { flex: none; width: 4.7em; font-variant-numeric: tabular-nums; }
 /* T-3020: the long words for million and billion ("−$893,6 Mio.", "$2,97 млрд") need a wider box */
 :root:lang(de) .cash, :root:lang(ru) .cash, :root:lang(tr) .cash, :root:lang(fr) .cash, :root:lang(es) .cash, :root:lang(pt) .cash { min-width: 5.8em; }
+:root:lang(ar) .cash { min-width: 6.2em; }
 :root:lang(ja) .cash, :root:lang(ko) .cash, :root:lang(zh) .cash { min-width: 5.2em; }
 /* T-832, T-861, T-1853, T-1868: the clock (the time and date on one line) sits right of the cash, behind a
    thin divider, and left of the speed buttons, in a box of fixed width (the widest date, "Wed May 28", fits)
@@ -1417,6 +1420,7 @@ button.status-tag:hover { background: var(--shade); color: var(--text); }
 /* the widest date of the year fits: 10月10日（金） and 10月10日 周五 */
 :root:lang(ja) .clock-text { width: 160px; }
 :root:lang(zh) .clock-text { width: 150px; }
+:root:lang(ar) .clock-text { width: 155px; }
 .clock .time.held { color: var(--muted); }
 .sky { position: relative; height: 21px; }
 /* T-1868: the day and night picture at the map's top right, under the bar. Its width is --sky-w: 250 px,
@@ -2608,3 +2612,108 @@ html.ui-hidden .ui-hint.on { display: block; }
 .station-ghost .pick-preview .pv-on { stroke: #1c4fb8; stroke-width: 2.5px; }
 .station-ghost .pick-preview .pv-have { stroke: #6490d8; stroke-width: 2px; opacity: .75; }
 .station-ghost .pick-preview .pv-off { stroke: #7a869a; stroke-width: 1.5px; opacity: .55; }
+
+/* ---------- T-3398: RTL layout and directional icons (Arabic) ---------- */
+:root[dir="rtl"] svg.rtl-flip { transform: scaleX(-1); }
+:root[dir="rtl"] svg.rtl-chevron { transform: rotate(180deg); }
+:root[dir="rtl"] :is(.chevron.open, .help-q.open) svg.rtl-chevron { transform: rotate(90deg); }
+
+/* dock, tabs, topbar, inspector */
+:root[dir="rtl"] #dock { border-right: 0; border-left: 1px solid var(--rule); }
+:root[dir="rtl"] #dock.dock-cols #inspector { border-left: 0; border-right: 1px solid var(--rule); }
+:root[dir="rtl"] #dock.dock-cols #inspector table.sched th:not(:first-child),
+:root[dir="rtl"] #dock.dock-cols #inspector table.sched td:not(:first-child) { padding-left: 0; padding-right: 4px; }
+:root[dir="rtl"] .tab { border-right: 0; border-left: 1px solid var(--rule); }
+:root[dir="rtl"] .tab.gear { border-left: 0; border-right: 1px solid var(--rule); }
+:root[dir="rtl"] .group > .btn + .btn,
+:root[dir="rtl"] .demand-selector .btn + .btn,
+:root[dir="rtl"] .demand-selector .hint-cell + .btn { margin-left: 0; margin-right: -1px; }
+:root[dir="rtl"] .group.tool-pick > .btn:nth-child(odd) { margin-right: 0; }
+:root[dir="rtl"] #topbar { padding: 0 16px 0 10px; }
+:root[dir="rtl"] .clock { padding-left: 0; padding-right: 14px; border-left: 0; border-right: 1px solid var(--rule); }
+:root[dir="rtl"] .pct { text-align: right; }
+
+/* text alignment, margins and indents */
+:root[dir="rtl"] .h .right { margin-left: 0; margin-right: auto; padding-left: 0; padding-right: 8px; }
+:root[dir="rtl"] .h .pending-note,
+:root[dir="rtl"] .discord-link,
+:root[dir="rtl"] .list-vis,
+:root[dir="rtl"] .save-main-menu,
+:root[dir="rtl"] .stt-day,
+:root[dir="rtl"] .sp-title .cp-switch,
+:root[dir="rtl"] .sp-title .sp-close,
+:root[dir="rtl"] .cp-meta,
+:root[dir="rtl"] .sp-left .h.set-by .related-toggle,
+:root[dir="rtl"] .rows > li.offer .btn,
+:root[dir="rtl"] .tool-bar .btn.tb-advanced,
+:root[dir="rtl"] .cm-bar .cm-search,
+:root[dir="rtl"] .cm-ask-browse { margin-left: 0; margin-right: auto; }
+:root[dir="rtl"] .sp-title .cp-switch + .sp-close { margin-left: 0; margin-right: 8px; }
+:root[dir="rtl"] .sp-title .sp-mode { margin-left: 0; margin-right: 14px; }
+:root[dir="rtl"] .sp-left .h.set-by .right { margin-left: 0; margin-right: 12px; }
+:root[dir="rtl"] .rows .val { text-align: left; }
+:root[dir="rtl"] .rows .val.w-city { text-align: right; }
+:root[dir="rtl"] .help-q,
+:root[dir="rtl"] .start-save,
+:root[dir="rtl"] .side-sites .btn.text,
+:root[dir="rtl"] .guide-title,
+:root[dir="rtl"] .fb-row,
+:root[dir="rtl"] button.status-tag,
+:root[dir="rtl"] .cm-open { text-align: right; }
+:root[dir="rtl"] .guide-count,
+:root[dir="rtl"] .lb-rank,
+:root[dir="rtl"] .tool-tag .tip-ends span:last-child,
+:root[dir="rtl"] .tool-tag .tip-grid > .num { text-align: left; }
+:root[dir="rtl"] .help-panel { left: auto; right: calc(100% + 1px); }
+:root[dir="rtl"] .help-a { margin: 0 16px 6px 0; }
+:root[dir="rtl"] .help-topic ul,
+:root[dir="rtl"] .changelog-list ul { padding-left: 0; padding-right: 18px; }
+:root[dir="rtl"] .spin.row-dot,
+:root[dir="rtl"] .mode-sq,
+:root[dir="rtl"] .h .mk,
+:root[dir="rtl"] .blueprint-bar .count { margin-right: 0; margin-left: 6px; }
+:root[dir="rtl"] .tool-tag .tip-swatch { margin-right: 0; margin-left: 4px; }
+:root[dir="rtl"] .settings-top .login-text { margin-left: 0; margin-right: 4px; }
+:root[dir="rtl"] .save-sandbox,
+:root[dir="rtl"] .save-cloud,
+:root[dir="rtl"] .save-pen,
+:root[dir="rtl"] .purpose-filter { margin-left: 0; margin-right: 6px; }
+:root[dir="rtl"] .slider .purpose-filter,
+:root[dir="rtl"] .lang-row .purpose-filter,
+:root[dir="rtl"] .new-game-real .purpose-filter { margin-right: 0; }
+:root[dir="rtl"] .purpose-filter { padding: 0 6px 0 0; }
+:root[dir="rtl"] .purpose-filter select { padding: 0 0 0 4px; }
+:root[dir="rtl"] .lines-box .rows > li.in-group { padding-left: 6px; padding-right: calc(6px + 18px * var(--depth, 1)); }
+:root[dir="rtl"] .lines-box.vis-on .rows > li.in-group { padding-right: 6px; }
+:root[dir="rtl"] .lines-box.vis-on .rows > li.in-group > .vis-check { margin-right: 0; margin-left: calc(18px * var(--depth, 1) - 2px); }
+:root[dir="rtl"] .blueprint-items > li.bp-sub { padding-left: 6px; padding-right: 50px; }
+:root[dir="rtl"] .bp-fold-gap { margin-left: 0; margin-right: -6px; }
+:root[dir="rtl"] .diagram-cities-list { left: auto; right: 0; }
+:root[dir="rtl"] .diagram-cities-list li.realm { padding-left: 8px; padding-right: 2px; }
+:root[dir="rtl"] .diagram-cities-list li.in-realm { padding-left: 8px; padding-right: 46px; }
+:root[dir="rtl"] .find-box > input { padding-right: 6px; padding-left: 24px; }
+:root[dir="rtl"] .find-clear { right: auto; left: 2px; }
+:root[dir="rtl"] .find-icon { left: auto; right: 8px; }
+:root[dir="rtl"] .find-box.with-icon > input { padding-left: 24px; padding-right: 28px; }
+:root[dir="rtl"] .acct-start { right: auto; left: 10px; }
+:root[dir="rtl"] .start-box:has(.acct-start) h1 { padding-right: 0; padding-left: 32px; }
+:root[dir="rtl"] .fb-dot { right: auto; left: 3px; }
+:root[dir="rtl"] .fb-thumb-x { right: auto; left: 2px; }
+:root[dir="rtl"] .cm-note { left: auto; right: 8px; }
+:root[dir="rtl"] .cm-trips-tick { margin-right: 0; margin-left: 4px; }
+
+/* map overlays: keep MapLibre canvas/controls LTR, mirror the game's own map corners */
+:root[dir="rtl"] #map .maplibregl-canvas-container,
+:root[dir="rtl"] #map .maplibregl-control-container { direction: ltr; }
+:root[dir="rtl"] .map-top-left { left: auto; right: 10px; }
+:root[dir="rtl"] .map-sky { right: auto; left: 10px; }
+:root[dir="rtl"] .sky-like p { text-align: left; }
+:root[dir="rtl"] .holiday-dot { margin: 0 0 2px 5px; }
+:root[dir="rtl"] .no-market-note { padding: 4px 10px 4px 4px; }
+
+/* phone layout overrides in RTL */
+@media (max-width: 760px) {
+  :root[dir="rtl"] #dock { border-left: 0; border-top: 1px solid var(--rule); }
+  :root[dir="rtl"] #topbar .clock { padding-right: 0; border-right: 0; }
+  :root[dir="rtl"] .help-panel { right: 0; border-left: 0; border-right: 0; }
+}

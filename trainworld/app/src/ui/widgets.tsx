@@ -80,10 +80,10 @@ export const Icon = {
   islandPlatform: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M5 3v14M15 3v14" /><rect x="8.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /></svg>,
   singlePlatform: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M8 3v14" /><rect x="11.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /></svg>,
   drawPlatform: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M5 4.5L15 6.5L13 15.5L3.5 13.5Z" /><circle cx="5" cy="4.5" r="1.5" fill="currentColor" stroke="none" /><circle cx="15" cy="6.5" r="1.5" fill="currentColor" stroke="none" /><circle cx="13" cy="15.5" r="1.5" fill="currentColor" stroke="none" /><circle cx="3.5" cy="13.5" r="1.5" fill="currentColor" stroke="none" /></svg>,
-  undo: () => <svg viewBox="0 0 16 16"><path d="M5.5 4L2.5 7l3 3M3 7h6.5a3.5 3.5 0 010 7H7" /></svg>,
+  undo: () => <svg class="rtl-flip" viewBox="0 0 16 16"><path d="M5.5 4L2.5 7l3 3M3 7h6.5a3.5 3.5 0 010 7H7" /></svg>,
   // T-2679: make a country the reference for fares
   anchor: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="3.2" r="1.6" /><path d="M8 4.8v9.7M5.2 7.2h5.6M2.7 9.6c.4 2.9 2.6 4.9 5.3 4.9s4.9-2 5.3-4.9" /></svg>,
-  redo: () => <svg viewBox="0 0 16 16"><path d="M10.5 4l3 3-3 3M13 7H6.5a3.5 3.5 0 000 7H9" /></svg>,
+  redo: () => <svg class="rtl-flip" viewBox="0 0 16 16"><path d="M10.5 4l3 3-3 3M13 7H6.5a3.5 3.5 0 000 7H9" /></svg>,
   cross: () => <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>,
   // T-3420: the Lines tab's hide mode
   eye: () => <svg viewBox="0 0 16 16"><path d="M1.5 8c1.6-2.9 3.8-4.4 6.5-4.4s4.9 1.5 6.5 4.4c-1.6 2.9-3.8 4.4-6.5 4.4S3.1 10.9 1.5 8z" /><circle cx="8" cy="8" r="2" /></svg>,
@@ -99,8 +99,8 @@ export const Icon = {
   uturn: () => <svg viewBox="0 0 16 16"><path d="M5 13.5V7a3.25 3.25 0 0 1 6.5 0v4.5M8.8 9.2l2.7 2.8 2.7-2.8" /></svg>,
   // T-4013: riders at a stop, the train's side on the right: on and off, on only, off only
   boardBoth: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" /></svg>,
-  boardOnly: () => <svg viewBox="0 0 16 16"><rect x="11" y="2.5" width="3.5" height="11" rx="1" /><path d="M1.5 8H9M6.5 5.5L9 8l-2.5 2.5" /></svg>,
-  alightOnly: () => <svg viewBox="0 0 16 16"><rect x="11" y="2.5" width="3.5" height="11" rx="1" /><path d="M9 8H1.5M4 5.5L1.5 8 4 10.5" /></svg>,
+  boardOnly: () => <svg class="rtl-flip" viewBox="0 0 16 16"><rect x="11" y="2.5" width="3.5" height="11" rx="1" /><path d="M1.5 8H9M6.5 5.5L9 8l-2.5 2.5" /></svg>,
+  alightOnly: () => <svg class="rtl-flip" viewBox="0 0 16 16"><rect x="11" y="2.5" width="3.5" height="11" rx="1" /><path d="M9 8H1.5M4 5.5L1.5 8 4 10.5" /></svg>,
   // the line panel's related lines (T-1168), as its diagram looks (T-1860, Anita's sketch): two lines side by side, a station pill across both, the right one curving away at the bottom
   allStops: () => <svg viewBox="0 0 16 16"><path d="M8 1.5v13M5 3.5h6M5 6.5h6M5 9.5h6M5 12.5h6" /></svg>,
   related: () => <svg viewBox="0 0 16 16"><path d="M6 1.5v13M10 1.5v8c0 1.8 1 3 3 5" /><rect x="3.5" y="4.5" width="9" height="3.5" rx="1.75" /></svg>,
@@ -148,12 +148,12 @@ export const Icon = {
   // the Lines and Stations tabs' scope toggle (the viewed place, the whole world)
   calendar: () => <svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="11.5" rx="1" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" /></svg>,
   // a long holiday's going-out and coming-back days (T-1373), the sky's arrows: out to the right
-  goOut: () => <svg viewBox="0 0 16 16"><path d="M2.5 8h10M9 4.5L12.5 8 9 11.5" /></svg>,
-  chevron: () => <svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" /></svg>,
-  leaveGroup: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="8" height="11" rx="1" /><path d="M6.5 8h8M12 5.5L14.5 8 12 10.5" /></svg>,
+  goOut: () => <svg class="rtl-flip" viewBox="0 0 16 16"><path d="M2.5 8h10M9 4.5L12.5 8 9 11.5" /></svg>,
+  chevron: () => <svg class="rtl-chevron" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" /></svg>,
+  leaveGroup: () => <svg class="rtl-flip" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="8" height="11" rx="1" /><path d="M6.5 8h8M12 5.5L14.5 8 12 10.5" /></svg>,
   // T-4411: collapse a station's line groups into one pill per group
   collapseGroups: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="3.5" /><circle class="solid" cx="5.5" cy="8" r="1.1" /><circle class="solid" cx="10.5" cy="8" r="1.1" /></svg>,
-  goBack: () => <svg viewBox="0 0 16 16"><path d="M13.5 8h-10M7 4.5L3.5 8 7 11.5" /></svg>,
+  goBack: () => <svg class="rtl-flip" viewBox="0 0 16 16"><path d="M13.5 8h-10M7 4.5L3.5 8 7 11.5" /></svg>,
   pin: () =><svg viewBox="0 0 16 16"><path d="M8 14.5s4.5-4.2 4.5-7.6a4.5 4.5 0 00-9 0c0 3.4 4.5 7.6 4.5 7.6z" /><circle cx="8" cy="6.8" r="1.6" /></svg>,
   globe: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M2 8h12M8 2c-2.2 2-2.2 10 0 12M8 2c2.2 2 2.2 10 0 12" /></svg>,
   // how commuters reach a station: on foot, or by a ride (car, bus, bike or lift)

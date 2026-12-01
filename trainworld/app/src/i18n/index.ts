@@ -7,7 +7,7 @@ import type { ComponentChild, ComponentChildren } from "preact";
 import IntlMessageFormat from "intl-messageformat";
 import en from "./messages/en.json";
 import { setDefaultNameMessage } from "../game/lineLetter";
-import { countryName, formatCompact, formatDate, formatDuration, formatList, formatNumber, myriadUnits, formatSeries, formatSpaced, isLang, langOfBrowser, OFFERED, PICKER, type Lang } from "./intl";
+import { countryName, formatCompact, formatDate, formatDuration, formatList, formatNumber, myriadUnits, formatSeries, formatSpaced, isLang, isRtl, langOfBrowser, OFFERED, PICKER, type Lang } from "./intl";
 
 export { LANGS, LANG_NAMES, isLang, type Lang } from "./intl";
 
@@ -36,6 +36,7 @@ export async function setLanguage(lang: Lang): Promise<void> {
   setDefaultNameMessage(catalogs.get(lang)?.["lineActions.defaultName"]);
   if (typeof document !== "undefined") {
     document.documentElement.lang = lang;
+    document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr";
     // the page font follows <html lang> (style.css), so canvas text measured in the old one is measured again
     void document.fonts?.ready.then(() => document.dispatchEvent(new Event("tw-fontchange")));
   }
