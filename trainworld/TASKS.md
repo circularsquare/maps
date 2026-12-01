@@ -35,10 +35,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 3 of T-5041 (notes/T-5041.md, Anita 11-30 yes): split station platform boxes into contiguous runs so bare middle tracks stay visible (e.g. tracks 1-2 and 4-5 on 5 tracks).
   - Goal: Ghost and placed stations draw separate boxes for non-adjacent platform groups, leaving uncovered middle tracks visible.
   - Other: After T-3972 too (network.ts). notes/T-5041.md
-- T-5124 [P1] {L:station-placement} Hovering a track bundle to place a station is laggy
-  - Context: Anita 11-30 on 905cf088: hovering a track bundle to place a station is now super laggy and takes a while for the ghost to show up. Pre-release 0.5 performance fix.
-  - Goal: Station placement ghost on a track bundle appears smoothly with no noticeable hover lag.
-- T-5126 [P1] {L:station-placement} Station ghost box and arrows misaligned with target tracks (taking, 2026-11-30, agent station-ghost-align)
+- T-5126 [P1] {L:station-placement} Station ghost box and arrows misaligned with target tracks
   - Context: Repeat (notes/repeats.md; prior T-4870, T-4991, T-5067, T-5090). Anita 11-30 on 905cf088: ghost of station box still is not consistently aligned with the track it will be on, neither are the arrows.
   - Goal: Station ghost box and platform arrows consistently align with the exact target tracks and spread; verified by Anita on 8800.
   - Other: notes/repeats.md
@@ -151,7 +148,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: From review30 of T-4272: the game's new hour waits for a click's follow-up, so clicking nonstop for 3 s or more at the fastest clock holds the hour up to 5 s, over a game hour; trains vanish until its trips come. Still so on master (clockFollowUp.ts waitsFollowUp).
   - Goal: No trains vanish while clicking nonstop at the fastest clock; the hour turns on time.
   - Other: notes/T-4272.md "Left"
-- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms
+- T-4442 [P2] {L:edit-speed} Later clicks on running track under 100 ms (taking, 2026-12-01, agent edit-click-stand-flip)
   - Context: Stages 1-4 done. On your Asia trunk a later click waits up to 0.45 s (median 0.14), about 80% of it one rule in a circle: lines 33 and 69 flip their end stand every edit, each flip settling every line. Next: make it rest. If still over: trains noted by scope, weekend work and the stand's settle by line.
   - Goal: Every later click on running track on your Asia save confirmed within 0.1 s (up to 0.45 s now), timed in the page.
   - Other: Folds in T-4272, T-4432 (splitting the settle, the fallback), T-4446, T-4464, T-4431, T-4445 (weekend work by line), T-4785 (the stand's settle by line). Stages A1, C3, C4, C7 in notes/T-4267.md section 4; notes/T-4431.md; notes/T-4442.md "Stage 4"
@@ -364,10 +361,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 23: a change between the two edges of one island counts 1 minute instead of 2, as flavour.
   - Goal: The kernel test passes; ceiling tests unchanged.
   - Other: Side by side with anything. Files: demand kernel change cost, demand-worldwide.md. 2-3 h. stage 9c
-- T-3979 [P2] {L:track-rework} Tapering and drawn platforms
-  - Context: Stage 1 sim wedge geometry, Island auto-wedge, drawn-platform compiler, and Stage 2a WebGL rendering/picking landed (notes/T-3979.md). Left (Stage 2b): wire Draw platform toolbar button and polygon gesture, add i18n strings, update docs/track-and-service.md, and run 1 NYC play.mjs probe.
-  - Goal: A wedge station at a Y works.
-  - Other: Closes T-3859. 4-6 h. stage 10. notes/T-3979.md
 - T-3983 [P4] {L:real-networks} Track and platform extract from OSM
   - Context: OSM platforms, stop areas, `railway:track_ref` and preferred direction, from a trainworld-owned extract (or noritetsu's if it keeps them); one region measured first.
   - Goal: The region's counts match taginfo's.
@@ -380,8 +373,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 26 (low priority): a stop where local and express tracks run side by side becomes one station with four platforms; separate lines under one name stay separate stations in one complex.
   - Goal: Every start loads settled; rides within 2%.
   - Other: 2-3 h. stage 12c
-- T-3859 [P4] {L:track-rework} Custom drawn platforms
-  - Context: Your TODO.md, 11-20, from player suggestions: "custom drawable platforms like station boxes? for tapered platforms might be cool". Design for you first; may fold into T-3444.
 - T-3434 [P3] {L:region-redraws} Sabang Island rebuild of the Banda Aceh zone
   - Context: Kota Sabang (Weh Island, 31,710) joins Banda Aceh's row by plan edit; the plan edit and the rebuild of acb wait in the rebuild queue (t3434-id-plan, t3434-id).
   - Goal: Weh Island has homes and jobs in the Banda Aceh zone on 8800 after the rebuild.
@@ -535,9 +526,9 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
 - T-2198 [P3] {L:passing-tracks} {after:T-3456} Mark where faster trains lose time
   - Context: A train can lose minutes behind slower ones, but it shows only in the line panel, never on the map or trouble list. You 2026-11-16: this goes in the detailed crowding panel when it is built.
   - Goal: The loss shows in the detailed crowding panel.
-- T-3456 [P3] {L:map-look} Detailed crowding panel
-  - Context: You 11-16, and TODO.md 11-20: "more detailed load panel that opens when u click on a crowding bubble / show weekends and such, have intervals and stations be hoverable"; T-2198 (where faster trains lose time) goes in it. Today the line panel's Traffic view draws its stops by load, with a hover per stretch (T-1272).
-  - Goal: Clicking a crowding mark opens that line's load by stretch, weekdays and weekends, stretches and stations hoverable, with T-2198's lost time in it.
+- T-3456 [P3] {L:map-look} Line crowding and upgrades popup panel (taking, 2026-12-01, agent crowding-upgrades-ui)
+  - Context: Stage 1 landed (line_crowding_detail and line_follow_segments in sim/WASM/worker queries, 1,510 Rust tests pass). Left: Stage 2 (CrowdingPanel UI, Current/period selector, bars, waiting riders, entry points) and Stage 3 (upgrade matrix and Build/Remove all).
+  - Goal: Line crowding and upgrades popup works for all modes with Current/period crowding, waiting riders, and per-station/bulk eligible upgrades.
   - Other: notes/T-2198.md
 - T-2200 [P3] {L:achievements} {after:T-2150} Named crossings
   - Context: Your 2026-11-03: "ok we can do named crossings. perhaps have them hidden". A hand-made list of 20-30 straits and tunnels. Comes after T-2150.
@@ -716,7 +707,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4977 [P2] {L:passing-tracks} Lengthen a loop station's platform past its loop
   - Context: A platform made longer than its loop's double track (the platform plus 20 m past each end) is refused with PlatformJoint, as double track cannot join single mid-platform. Needs the loop extended into the single pieces beside it, in the same edit. Notes/T-3971.md.
   - Other: notes/T-3971.md
-- T-5039 [P2] {L:passing-tracks} Stretched headway lines drift off their express
+- T-5039 [P2] {L:passing-tracks} Stretched headway lines drift off their express (taking, 2026-12-01, agent stretched-headway-overtake)
   - Context: A headway line whose round trip is up to 0.5% over whole headways runs a slightly longer headway (T-2607). Overtake plans treat it as its headway, but trains drift against the express all day, some miss their next departure, and it stands a headway more at each end: 14 trains where 13 keep 10 minutes.
   - Goal: A headway line timed with a faster line at passing stations keeps in step with it; the Shinkansen 10/10 test needs no headway more.
   - Other: Found by T-3972 (AUTO_SLACK 1.0 times it cleanly). notes/T-3972.md
@@ -741,16 +732,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere
   - Context: Design approved by Anita 11-30 in notes/T-5121.md (4 stages, no save bump): no auto-crossover when drawing single off double (Edit stops only), non-adjacent manual crossovers with grade-junction X icon, arbitrarily tight curvature limit.
   - Goal: Design then implement manual crossovers and arbitrary single-track branching and merging on tracks and bundles.
-- T-5128 [P1] {L:track-drawing} Extending double off quad side is laggy and contorted (taking, 2026-11-30, agent quad-side-double-lag)
-  - Context: Anita 11-30 on 905cf088: extending a double track out of the side of a quad track feels much laggier with contorted shapes, and stays laggy even after exiting construction and extending that double one segment further. Pre-0.5 fix.
-  - Goal: Extending a double off a quad side and continuing from that double renders smoothly without lag or contorted preview shapes.
 - T-3694 [P3] {L:stops} One panel for station improvements
   - Context: Your old TODO: "make line improvements into a general interface for quick adding or removing station improvements at each station". You, 2026-11-18: "yes we should do one interface for station improvement".
   - Goal: A design to you first, then one place to add or remove improvements at each station of a line.
 - T-3865 [P4] {L:stops} Limited express
   - Context: Your TODO.md, 11-20, from player suggestions: "what is limited express ? people occasionally request it. in japanese sense. i think we already support it?" Find out whether a skip-stop pattern with a fare multiple already covers it, and say so in the help or wiki; otherwise design for you first.
 - T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward
-  - Context: Stages 1-8 landed behind ?split=1 (pool/memory rules, slot pool, shared saves, ?split=1 edit/query parity). Left: Stage 9 (default-on and cleanup).
+  - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
   - Other: Design notes/T-3373-B-plan.md (9 stages, 24-40 h); C (shared memory, 60-100 h) only if it would help noticeably. notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
 - T-4042 [P3] {L:solve-consistency} Drop the compose-afresh on a replaced worker
@@ -797,11 +785,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 4 of T-4809, T-4951 folded in: lineBands takes legs only a return run or a pattern (T-3970) uses, which get no ribbon today; a mirror line's return on pieces drawn track by track takes its track from rows; then back, tracks, backTracks and windows leave the line rows.
   - Goal: Lines sharing track sit side by side on every leg their trains use, return runs and patterns included; the old line fields are gone.
   - Other: notes/T-4809.md "Readers of the old fields"
-- T-4816 [P2] {L:track-rework} Trains at a loop terminal drawn straight off the platform
-  - Context: From T-4810: where trains carry on forward at a line's end (your Tallinn loop terminal), the train standing there is drawn with half its length straight past the end of its run, off a curved platform. Needs T-4811's flag for such ends.
-  - Goal: Past such an end a train is drawn along the other run's track, so it stays on the loop platform.
-  - Other: notes/T-4810.md
-- T-4914 [P2] {L:track-rework} Flyover, rebuild and One way keep track connections
+- T-4914 [P2] {L:track-rework} Flyover, rebuild and One way keep track connections (taking, 2026-12-01, agent keep-track-conns)
   - Context: After T-4826 a piece laid again by flyover or rebuild loses its track end ids, so its ends fall back to Auto's every-track rule. One way moving a single's join must move its pair too. Notes/T-4826.md.
   - Goal: Those edits leave a converted junction's pairs as they were.
 - T-4910 [P3] {L:track-rework} Platform picks at stand-ins saved
@@ -825,7 +809,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5011 [P3] {L:track-rework} Ferry tool ghost checks a new port with the sim
   - Context: A new port drawn with the Ferry tool is made only when the line is, so a sim refusal of that port shows at finish, not on the ghost. The Station tool's port kind now previews it (T-4989); ferryDraw.ts has no worker client to ask with.
   - Other: notes/T-4989.md
-- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers
+- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-11-30, agent auto-crossovers-sim)
   - Context: Folds T-5120 and T-4863 (notes/T-5120.md, notes/T-3975-split.md): real loops only, 1-plat termini (2 + X scissors with Terminal), curvature-proof + gap budgeting, far-side/tail-track fallback, finalize API, old saves free.
   - Goal: NYC figures unchanged; a terminus line keeps its figures; deleting its crossover refuses by name; old saves load with built crossovers.
 - T-5052 [P1] {L:track-rework} {after:T-5049} Drawn turnback marks removed
@@ -837,12 +821,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5055 [P2] {L:track-rework} {after:T-5054} Crossover offer for a long way around
   - Context: Stage 3 of T-3975's split (was T-4793): when a line's own edit routes it 1.5x as long or 2 minutes slower for want of a crossover, offer to build it, with the minutes saved.
   - Goal: A detour over the trigger gets the offer; accepting builds it, declining keeps the route; no search during other edits.
-- T-5123 [P1] {L:track-rework} Remove tool removes segments between stations and single tracks (taking, 2026-11-30, agent remove-segments)
-  - Context: Anita 11-30 on 905cf088: removing track removes through all stations (1.0 km across Sojamae and Silde), which is confusing. Remove tool should remove individual segments between stations as if stations still split track, and allow removing one track at a time.
-  - Goal: Delete tool highlights and removes individual segments between stations and supports removing a single track from a bundle.
-  - Other: artifacts/trainworld/T-5123-remove-through-stations.jpg
-- T-5127 [P1] {L:track-rework} Dead-end double-track island station does not spread tracks (taking, 2026-11-30, agent dead-end-island-spread)
-  - Context: Repeat (notes/repeats.md; prior T-3976, T-4828, T-5088, T-5089). Anita 11-30 on 905cf088: placing an island platform station at the very end of a double track does not part the tracks so it looks like a side platform station.
+- T-5127 [P1] {L:track-rework} Dead-end double-track island station does not spread tracks
+  - Context: Repeat fix landed (dead-end double-track island stations now anchor and part tracks). Waiting for Anita to confirm on 8800 (notes/repeats.md).
   - Goal: Island station placed at the dead end of a double track spreads the tracks around the island; verified by Anita on 8800.
   - Other: notes/repeats.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
@@ -894,17 +874,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4984 [P3] {L:stops} More rail waypoint controls
   - Context: Rail waypoints go on with a Shift click on track and come off with a click on the dot. Left: adding one by touch, dragging one, a via row in the stop list, and the removal question saying the line loses a waypoint.
   - Other: notes/T-4929.md
-- T-5122 [P1] {L:stops} Exact stops mode rules and platform hover numbers (taking, 2026-11-30, agent exact-stops-rules)
-  - Context: Anita 11-30: in Exact stops each stop number appears once (repeat only for multi-track or wide-terminal choices, never teleport), manual clicks only, simple termini 1 stop, platform hover track numbers, one-way arrows shown.
-  - Goal: Exact stops enforces manual one-visit rules, 1-stop simple termini, platform track-number hover, and one-way arrows.
-  - Other: notes/T-3980.md
 - T-1776 [P3] {L:map-look} Train sounds when zoomed in
   - Context: Your TODO: very light pass-by and acceleration sounds when zoomed in on trains, varied a little like the track placement sounds.
   - Goal: A soft pass-by sound, pitch rising as it accelerates, shaped by playback speed.
-- T-5130 [P1] {L:map-look} Bare double and quad track zoom width matches cleanly
-  - Context: Repeat fix landed (bare double and quad tracks match zoom-out width and stay thin in Level/Speed/Profit). Waiting for Anita to confirm on 8800 (notes/repeats.md).
-  - Goal: Bare double and quad tracks match zoom-out width cleanly, and both stay thin in Level, Speed, and Profit modes; verified by Anita on 8800.
-  - Other: notes/repeats.md
 
 ## Held features
 
@@ -937,7 +909,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 11-30 track code survey (approved): tools.ts (2,086L) and renderer.ts (1,747L) regrew past 1,500 lines after T-2374.
   - Goal: Moves-only split of tools.ts (trackSnap, trackDraw, lineTool) and renderer.ts (rendererSelect, rendererHidden, rendererTrains) under 1,500 lines; typecheck and 1 game run pass.
   - Other: research/track-code-organization-2026-11-30.md
-- T-5110 [P1] {L:cleanup} Split sim save.rs and wasm draw.rs under 1,500 lines
+- T-5110 [P1] {L:cleanup} Split sim save.rs and wasm draw.rs under 1,500 lines (taking, 2026-12-01, agent split-draw-rs)
   - Context: Stage 1 moves-only split of sim/src/track/save.rs (3,897L to 517L into save/{encode,decode,frame,tests}.rs) landed. Left: Stage 2 moves-only split of sim/src/track/wasm/draw.rs (3,599L) under 1,500 lines.
   - Goal: Moves-only split into save/{encode,decode,frame,tests}.rs and wasm/{route,bridges,stations}.rs (pulling station exports out of crossings.rs); Rust tests and NYC figures match.
   - Other: research/track-code-organization-2026-11-30.md
@@ -945,10 +917,9 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 11-30 track code survey items 9-10: centralize lines_info/edges_info/nodes_info/station_pick strides, deduplicate price/offset formulas, and remove dead tracksCost/crossoverTrack/stale ignored tests.
   - Goal: Shared stride/price helpers with Rust asserts, dead residue removed, Rust tests and typecheck pass.
   - Other: research/track-code-organization-2026-11-30.md
-- T-5114 [P2] {L:cleanup} Break clockState.ts import cycle and add worker unit tests
-  - Context: 11-30 track code survey item 11: clockState.ts forms a 12-file import cycle with 102 export lets blocking isolated Node unit tests for worker modules.
-  - Goal: Remove reverse imports from clockState.ts and add fast Node unit tests for clockFollowUp, editCap, stateRows, lineBands sweep, and terminalBays.
-  - Other: research/track-code-organization-2026-11-30.md
+- T-5134 [P3] {L:workflow} Semantic JSON game bridge and player MCP server
+  - Context: Anita 11-30 (medium-low prio): Discord users asked for an MCP server (e.g. bulk translate/rename stations) and players are having AIs play trainworld. Expose a clean typed read/edit JSON bridge (Phase 1: list/rename stations, list lines, crowding, timetables; Phase 2: structured build actions) usable by both our checks and a local player MCP server.
+  - Goal: Design spec and Phase 1 read + bulk-metadata JSON bridge with thin local MCP server.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

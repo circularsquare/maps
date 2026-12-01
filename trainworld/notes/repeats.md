@@ -64,17 +64,17 @@ meanwhile.
 ## Station ghost box and arrows misaligned with target tracks
 
 - Her words: 11-30 21:17 (on `905cf088`): "ghost of station box still isnt consistently aligned with the track its gonna be on. neither are the arrows."
-- Claimed fixes: `T-4870` (11-30), `T-4991` (11-30), `T-5067` (11-30), `T-5090` (11-30). Open: `T-5126` [P1].
-- Next brief must explain from the code why `T-4870`/`T-4991`/`T-5067`/`T-5090` did not hold on all bundle/track/spread/arrow cases before editing.
+- Claimed fixes: `T-4870` (11-30), `T-4991` (11-30), `T-5067` (11-30), `T-5090` (11-30), `T-5126` (`809ceaed8`, 12-01, awaiting Anita's confirmation on 8800). Open: `T-5126` [P1].
+- Why prior fixes missed: `pickPreview` scaled arrow offsets by `grow = boxLinePx / gap` (1.3x-7x at z14-16.5), drew straight chords on curves, `pickSpan` returned `ST_SPAN` on 1/2-track pieces, unjoined picks dropped spreads, and `pick_pushes` passed `plen = 0`. `T-5126` fixed all five in `stationTool.ts`, `spread.rs`, `across.rs`, `draw.rs`.
 
 ## Island platform at dead end of double track does not part tracks
 
 - Her words: 11-30 21:17 (on `905cf088`): "placing an island platform station at the very end of a double track seemms to not part the tracks so it just looks as if its a side platform station."
-- Claimed fixes: `T-3976` (11-30), `T-4828` (11-30), `T-5088` (11-30), `T-5089` (11-30). Open: `T-5127` [P1].
-- Next brief must explain from the code why `T-5089` (loose-end spread) did not part the tracks when the island is placed right at the dead end of a double track before editing.
+- Claimed fixes: `T-3976` (11-30), `T-4828` (11-30), `T-5088` (11-30), `T-5089` (11-30), `T-5127` (`c9f2be79e`, 12-01, `c196`, awaiting Anita's confirmation on 8800). Open: `T-5127` [P1].
+- Why `T-5089` missed: `Stop::Loose` only ran for anchor stations with `PlatformAt::On` faces; clicking a dead-end node fell through `anchor_clear_of` (`p.n == 1`) into a plain node `Op::Station` with no faces or spread. `T-5127` extended `anchor_clear_of` to anchor dead-end template stations inward so `T-5089` parts tracks to the dead end.
 
 ## Bare double vs quad track zoom-out width mismatch
 
 - Her words: 11-30 21:18 (on `905cf088`): "double track seems to now be drawn differently from other track. like double track still gets thickening as we zoom out. would rather have its appearance match, say, how quad track looks when we zoom out. im talking about bare track, no lines or anyhting on it. on level/speed/profit mode actually it seems to be reversed, double track gets less thickening while individual tracks of a quad track are thick. would rather have them both look thin."
-- Claimed fixes: `T-4704`, `T-5068` (11-30), `T-5130` (`098c0437d`, 12-01, awaiting Anita's confirmation on 8800). Open: `T-5130` [P1].
+- Claimed fixes: `T-4704`, `T-5068` (11-30), `T-5130` (`098c0437d` + `1773bbea6`, 12-01). **Closed 12-01** — Anita confirmed on `8800` (`b3c985c0`): "5130 looks great now".
 - Why `T-5068` missed: only removed `G + 1.0` floor on `F_MEMBER` (3+ tracks/`apart`), leaving normal bare double on the old solid-pair path, and reversed on Level/Speed/Profit (`wLine`). `T-5130` unified `bareOpen` tracks down to `G = 4 px` in `rendererDraw.ts` and `rendererShaders.ts`.

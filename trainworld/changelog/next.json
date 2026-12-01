@@ -3,6 +3,102 @@
   "line": "",
   "items": [
     {
+      "id": "c203",
+      "text": "fixed trains standing at a loop terminal being drawn straight off a curved platform",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4816",
+      "by": "loop-terminal-trains",
+      "at": "2026-12-01T06:28:03Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
+      "id": "c202",
+      "text": "fixed lag when hovering a track bundle to place or delete stations or draw track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5124",
+      "by": "track-hover-lag2",
+      "at": "2026-12-01T06:17:27Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": true
+    },
+    {
+      "id": "c201",
+      "text": "fixed extending double track off quad track sides and shifted double track lagging or distorting previews",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5128",
+      "by": "quad-side-double-lag",
+      "at": "2026-12-01T05:44:23Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c200",
+      "text": "fixed the station placement preview box and track arrows not aligning with the target tracks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5126",
+      "by": "station-ghost-align",
+      "at": "2026-12-01T04:57:56Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c199",
+      "text": "exact stops now use manual clicks only, count simple termini once, and show track numbers",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5122",
+      "by": "exact-stops-rules",
+      "at": "2026-12-01T04:50:35Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c198",
+      "text": "the delete tool stops at stations and can remove one track at a time",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5123",
+      "by": "remove-segments",
+      "at": "2026-12-01T04:33:44Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c197",
+      "text": "big networks load and calculate trips faster by splitting cities across cores",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3373",
+      "by": "split-zones-stage9",
+      "at": "2026-12-01T04:03:45Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": false
+    },
+    {
+      "id": "c196",
+      "text": "fixed island platform stations at the end of a double track not parting the tracks",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5127",
+      "by": "dead-end-island-spread",
+      "at": "2026-12-01T03:50:14Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c195",
       "text": "four-way junctions connect across both legs, and dead-end stations branch back into a switchback",
       "edited": null,
@@ -22,9 +118,11 @@
       "task": "T-3780",
       "by": "station-timetables",
       "at": "2026-12-01T03:10:33Z",
-      "rev": 1,
+      "rev": 2,
       "area": "scheduling",
-      "fix": false
+      "fix": false,
+      "reworded": "added station and complex timetables with daily departure totals and mode or line toggles",
+      "changed": "2026-12-01T06:06:01Z"
     },
     {
       "id": "c193",
@@ -58,9 +156,11 @@
       "task": "T-3979",
       "by": "tapering-platforms",
       "at": "2026-12-01T02:46:56Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": false
+      "fix": false,
+      "reworded": "added tapering island platforms at a Y and a draw platform tool for custom shapes",
+      "changed": "2026-12-01T06:29:53Z"
     },
     {
       "id": "c190",
