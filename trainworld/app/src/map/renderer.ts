@@ -48,6 +48,7 @@ export { EPOCH_S, laneState, passingState, CROWD_ZOOM, CONFLICT_ZOOM } from "./r
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
 import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
 import { drawFrame, bindTrainTextures } from "./rendererDraw";
+import { updateTrainSounds } from "./trainSound";
 
 // WebGL2 network renderer: track and line strokes (one instanced quad per polyline segment, a
 // casing under the colour, the theme's (T-039); blueprint solid, lighter and without casing, T-311), stations (platforms along the track, or
@@ -1628,6 +1629,7 @@ export class NetworkRenderer {
    */
   draw(cam: Camera, time: number, zoom: number, dpr: number, opt: DrawOptions, view?: readonly [number, number]) {
     drawFrame(this, cam, time, zoom, dpr, opt, view);
+    if (!view) updateTrainSounds(this, cam, time, zoom, dpr, opt);
   }
 
   /** ms the guard took the last frame (checks) */

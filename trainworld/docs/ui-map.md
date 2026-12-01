@@ -896,6 +896,17 @@ those who got on, less the load carried on.
   17), shared down by the arrivals sounding in the last second; a second one sounding together gets
   the note only, and none beyond 3; panned by where the station is on screen. At the second speed
   only the note and two pops; none at the third.
+- **Train sounds** [T-1776; `map/trainSound.ts`]: under the same Sound switch, volume slider and
+  audio context, from zoom 14 (`TRAIN_SOUND_ZOOM`, 15% at 14 ramping quadratically to full at 17),
+  for visible rail/tram lines (not buses or ferries). Sampled from `renderer.draw` every 80 ms
+  (160 ms while panning). Soft pass-by (band-passed pink noise with a gentle Doppler sweep and
+  low triangle rail hum, panned slightly along the train's motion) when a moving train (>= 4 m/s)
+  reaches closest approach near the screen centre; soft acceleration (rising sine traction hum,
+  quiet second harmonic and rising band-passed wheel/air swell) when a train pulls away or starts
+  accelerating in view (>= 0.15 m/s^2). Both pick from four slight pitch/level variants, never the
+  same twice in a row, scale pitch (`mult^0.16`, 0.78-1.32) and duration (`mult^-0.4`, 0.48-2.0)
+  with playback speed, taper off above 4x and stop at 16x and above, capped at 3 concurrent sounds
+  within 0.8 s with per-kind gaps (0.35 s / 0.45 s) and per-trip cooldowns (4 s / 3.5 s).
 - Both are on by default and set in Settings (Stations up close).
 - **Building sounds** [T-1282, T-1413, T-1474, T-1532; `map/buildSound.ts`, voices in `map/buildVoices.ts`,
   recordings in `map/samples.ts`]: under the same Sound switch and volume, with no zoom gain. They
