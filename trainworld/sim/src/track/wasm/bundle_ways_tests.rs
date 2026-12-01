@@ -5,6 +5,7 @@
 use super::connect_tests::{connect, new_key, scene, Scene};
 use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
+use crate::track::net::{PlatformAt, PlatformsAt};
 use crate::track::tracks::Tracks;
 
 fn api(right_hand: bool) -> TrackApi {
@@ -234,5 +235,126 @@ fn t4775_a_single_linked_into_a_new_track_feeds_it() {
         assert_eq!(a.w.net.slot_ways(xm)[slot(&a, xm)], WAY_BA, "rh {rh}: as laid with nothing feeding it");
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(a.w.net.slot_ways(xm)[slot(&a, xm)], WAY_AB, "rh {rh}: fed again");
+    }
+}
+
+/// T-4980: on a 4 made A A B B by connections (default records), placing one platform by pointer picks the track under
+/// the pointer and its voted way (`own_way_pick` gates on `piece_own_ways`, not records' `own_ways`).
+#[test]
+fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
+    for rh in [true, false] {
+        for slot in [1usize, 2] {
+            let (mut a, _, q) = quad(rh);
+            let fed = a.w.net.slot_ways(q);
+            let mid = a.w.net.edge_len[q as usize] * 0.5;
+            let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(q), mid);
+            let k = kk(a.w.net.frame().scaled(), y);
+            let off_y = a.w.net.edge_recs[q as usize].slot_off_m(slot) * k;
+            let key = a.w.net.edge_recs[q as usize].recs()[slot].key;
+            let along = crate::track::net::one_for_travel(0.0);
+            let (c, got_key) = a.own_way_pick(q, mid, [x, y + off_y]).expect("own_way_pick on voted quad");
+            assert_eq!(got_key, key, "rh {rh} slot {slot}: own_way_pick key");
+            assert_eq!(a.one_at(q, mid, [x, y + off_y]), Some(c), "rh {rh} slot {slot}: one_at matches own_way_pick");
+            assert_ne!(fed[slot] & Network::platform_way(along, (c - 1) as usize), 0, "rh {rh} slot {slot}: own_way_pick way matches voted way {}", fed[slot]);
+            let before = a.w.net.node_count() as u32;
+            assert_eq!(a.add_station_as(3, q, x, y, 200, format!("P{slot}"), super::stations::TEMPLATE_SINGLE, 1, x, y + off_y), 0, "rh {rh} slot {slot}: {}", a.issues());
+            let st = (before..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n)).unwrap();
+            let sd = a.w.net.station_data(st).unwrap();
+            let plats: Vec<_> = sd.at.all().collect();
+            assert_eq!(plats.len(), 1, "rh {rh} slot {slot}: single platform only");
+            assert!(matches!(plats[0], PlatformAt::On { piece, key: k, .. } if *piece == q && *k == key), "rh {rh} slot {slot}: picked track {key}, got {:?}", plats[0]);
+        }
+    }
+}
+
+/// T-4980: releasing set ways so connections vote A A B B at a by-axis node station pins a 2-port station by slot and
+/// moves an old junction station off the junction (`Issue::StationClear` / `with_clear`) instead of refusing as `Tracks`.
+#[test]
+fn t4980_vote_sharing_way_at_by_axis_station_pins_or_moves() {
+    for rh in [true, false] {
+        // Part A: 2-port by-axis station between two 4-track pieces (loaded as an old-save station)
+        let (mut a, [w, _, m, y, _], q) = quad(rh);
+        let q2 = piece(&a, m, y);
+        for e in [q, q2] {
+            let mut d = a.w.net.edge_data(e).unwrap();
+            let mut t = Tracks::new(4);
+            for s in [0, 3] {
+                t.recs_mut()[s].join = [Join::Loose; 2];
+            }
+            for s in 1..3 {
+                t.set_slot_way(s, default_way(4, s, rh), rh);
+            }
+            d.tracks = t;
+            assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+        }
+        let sd = StationData { name: "M".into(), at: PlatformsAt::default(), id: None, ..a.w.net.station_data(w).unwrap() };
+        let _ = a.w.net.set_station(m, Some(sd));
+        a.w.reload();
+        assert!(!a.w.net.by_track(m), "rh {rh}: starts by-axis");
+        // release slot 1 and 2 via Use automatic way (way 0): connections vote A A B B, sharing a way at m
+        assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[0, 0]), 0, "rh {rh}: {}", a.issues());
+        assert!(a.w.net.by_track(m), "rh {rh}: 2-port by-axis station pinned by slot");
+        assert!(a.w.net.piece_shares_a_way(q) && a.w.net.piece_shares_a_way(q2), "rh {rh}: voted A A B B");
+
+        // Part B: 2-port by-axis station at a 2/4 joint x (unequal track counts: cannot pin by slot, moves onto q via StationClear)
+        let (mut b, [w, x, ..], q) = quad(rh);
+        for s in 1..3 {
+            let own = default_way(4, s, rh);
+            assert_eq!(b.set_tracks_way(&[q], &[s as u8], &[own]), 0, "{}", b.issues());
+        }
+        let sd = StationData { name: "J".into(), at: PlatformsAt::default(), id: None, ..b.w.net.station_data(w).unwrap() };
+        let _ = b.w.net.set_station(x, Some(sd));
+        b.w.reload();
+        assert!(!b.w.net.by_track(x), "rh {rh}: 2/4 joint station by-axis");
+        assert_eq!(b.set_tracks_way(&[q, q], &[1, 2], &[0, 0]), 0, "rh {rh}: {}", b.issues());
+        assert!(b.w.net.anchor_of(x).is_some() && b.w.net.by_track(x), "rh {rh}: station moved off 2/4 joint onto an anchor on q");
+        assert!(b.w.net.piece_shares_a_way(q), "rh {rh}: voted A A B B");
+    }
+}
+
+/// T-4980: `set_way_tracks` (Use automatic way) lists only set 3+ tracks whose way differs from what they would run if
+/// released (including multi-piece traced runs and ignoring echo from an automatic single linked only to the set track).
+#[test]
+fn t4980_use_automatic_way_only_when_released_way_differs() {
+    let pairs = |a: &TrackApi| -> Vec<(u32, u32)> { a.set_way_tracks().chunks_exact(2).map(|c| (c[0], c[1])).collect() };
+    for rh in [true, false] {
+        let (mut a, _, q) = quad(rh);
+        let fed = a.w.net.slot_ways(q);
+        let own = default_way(4, 1, rh);
+        assert_ne!(fed[1], own);
+        assert!(pairs(&a).is_empty(), "rh {rh}: nothing set");
+        // set slot 1 to own (differs from fed[1]): shown
+        assert_eq!(a.set_tracks_way(&[q], &[1], &[own]), 0, "{}", a.issues());
+        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: differs from connection vote");
+        // set slot 1 to fed[1] (matches connection vote): hidden
+        assert_eq!(a.set_tracks_way(&[q], &[1], &[fed[1]]), 0, "{}", a.issues());
+        assert!(a.w.net.edge_recs[q as usize].recs()[1].set, "rh {rh}: still set");
+        assert!(!pairs(&a).contains(&(q, 1)), "rh {rh}: matches connection vote, hidden");
+        // set slot 1 to two-way (differs from fed[1]): shown
+        assert_eq!(a.set_tracks_way(&[q], &[1], &[WAY_AB | WAY_BA]), 0, "{}", a.issues());
+        assert!(pairs(&a).contains(&(q, 1)), "rh {rh}: two-way differs from vote");
+
+        // Multi-piece traced run (xm -- my) fed by a linked single
+        let Scene { a: mut b, nodes, xm, my } = scene(rh);
+        let [_, x, ..] = nodes;
+        let west = new_key(&b, xm, WAY_BA);
+        let s_xm = b.w.net.edge_recs[xm as usize].slot_of(west).unwrap() as u32;
+        let s_my = b.w.net.edge_recs[my as usize].slot_of(west).unwrap() as u32;
+        let k = kk(b.w.net.frame().scaled(), b.w.net.node_y[x as usize]);
+        let ow = {
+            let net = &b.w.net;
+            net.piece_tracks(xm).map(|t| net.track(t)).find(|t| t.key == west).unwrap().off as f64 * k
+        };
+        let south = if rh { -2.0 } else { 2.0 };
+        let _single = connect(&mut b, x, ow, 1300.0, south, 1700.0, 60.0);
+        assert!(pairs(&b).is_empty(), "rh {rh}: automatic");
+        // Reverse the whole traced run (sets both xm and my to WAY_BA, opposing the single's WAY_AB)
+        assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[WAY_BA]), 0, "{}", b.issues());
+        let ps = pairs(&b);
+        assert!(ps.contains(&(xm, s_xm)) && ps.contains(&(my, s_my)), "rh {rh}: both pieces in traced run shown: {ps:?}");
+        // Reverse back to WAY_AB (matches the single's vote): both hidden
+        assert_eq!(b.set_tracks_way(&[xm], &[s_xm as u8], &[WAY_AB]), 0, "{}", b.issues());
+        let ps = pairs(&b);
+        assert!(!ps.contains(&(xm, s_xm)) && !ps.contains(&(my, s_my)), "rh {rh}: matches vote, both hidden: {ps:?}");
     }
 }

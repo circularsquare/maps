@@ -45,9 +45,13 @@ impl Network {
     /// that it connects to; else, where it connects to several (a junction not converted, or what converting one wrote:
     /// every track across), the i-th track of the one piece across with as many tracks, counted across the node as
     /// `auto_rank` does. Each must be the other's.
-    fn through(&self, at: &At, x: usize) -> Option<usize> {
+    fn through(&self, at: &At, x: usize, released: &HashSet<(u32, usize)>) -> Option<usize> {
+        let takes = |y: usize| {
+            let o = &at.ends[y];
+            self.takes_way(o.edge, o.slot) || released.contains(&(o.edge, o.slot))
+        };
         let one = |x: usize| -> Option<usize> {
-            let taking: Vec<usize> = at.conn[x].iter().copied().filter(|&y| self.takes_way(at.ends[y].edge, at.ends[y].slot)).collect();
+            let taking: Vec<usize> = at.conn[x].iter().copied().filter(|&y| takes(y)).collect();
             if taking.len() <= 1 {
                 return taking.first().copied();
             }
@@ -64,15 +68,23 @@ impl Network {
 
     /// What track end `end`, connected to a unit's track across its node, says: Some(true) trains come into the node on
     /// it, Some(false) they leave on it, None nothing.
-    fn says(&self, end: &NodeEnd) -> Option<bool> {
+    fn says(&self, end: &NodeEnd, released: &HashSet<(u32, usize)>) -> Option<bool> {
         let (e, s) = (end.edge, end.slot);
-        if self.takes_way(e, s) {
+        if self.takes_way(e, s) || released.contains(&(e, s)) {
             return None;
         }
-        if self.edge_recs[e as usize].n() == 1 && self.oneway_of(e) == 0 && self.infer_from_bundle.contains(&e) {
-            return None;
-        }
-        let way = if self.edge_recs[e as usize].n() == 1 { self.slot_ways(e)[0] } else { self.laid_ways(e)[s] };
+        let way = if self.edge_recs[e as usize].n() == 1 {
+            if self.oneway_of(e) == 0 {
+                if self.infer_from_bundle.contains(&e) {
+                    return None;
+                }
+                if released.is_empty() { self.slot_ways(e)[0] } else { self.single_way_ignoring(e, released) }
+            } else {
+                self.slot_ways(e)[0]
+            }
+        } else {
+            self.laid_ways(e)[s]
+        };
         // trains come into the node at a piece's end a on a track running b to a
         let (inn, out) = if end.w == 0 { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
         match (way & inn != 0, way & out != 0) {
@@ -84,10 +96,10 @@ impl Network {
 
     /// What node `at` says of a unit's track end `x` (leaving out the unit's own carry-on `skip`): Some(true) trains
     /// leave the node on it, Some(false) arrive; None where nothing says or the ends there disagree.
-    fn node_says(&self, at: &At, x: usize, skip: Option<usize>) -> Option<bool> {
+    fn node_says(&self, at: &At, x: usize, skip: Option<usize>, released: &HashSet<(u32, usize)>) -> Option<bool> {
         let mut said = None;
         for &y in at.conn[x].iter().filter(|&&y| Some(y) != skip) {
-            match (self.says(&at.ends[y]), said) {
+            match (self.says(&at.ends[y], released), said) {
                 (Some(s), Some(t)) if s != t => return None,
                 (Some(s), _) => said = Some(s),
                 _ => {}
@@ -97,8 +109,8 @@ impl Network {
     }
 
     /// The unit through track `slot` of piece `e` (walked a to b), each of its tracks entered in `seen`; `nodes` caches
-    /// what each node holds.
-    fn unit(&self, e: u32, slot: usize, seen: &mut HashSet<(u32, usize)>, nodes: &mut HashMap<u32, At>) -> Unit {
+    /// what each node holds. `released`: set 3+ tracks treated as taking their way from connections (T-4980).
+    fn unit(&self, e: u32, slot: usize, seen: &mut HashSet<(u32, usize)>, nodes: &mut HashMap<u32, At>, released: &HashSet<(u32, usize)>) -> Unit {
         seen.insert((e, slot));
         let mut tracks = vec![(e, slot, true)];
         let (mut along, mut against) = (false, false);
@@ -120,13 +132,13 @@ impl Network {
                 let n = self.end_node(cur, w as u32);
                 let at = nodes.entry(n).or_insert_with(|| self.node_at(n));
                 let Some(x) = at.ends.iter().position(|o| o.edge == cur && o.slot == s && o.w == w) else { break };
-                let next = self.through(at, x);
-                vote(w, f, self.node_says(at, x, next));
+                let next = self.through(at, x, released);
+                vote(w, f, self.node_says(at, x, next, released));
                 let Some(y) = next else { break };
                 let o = at.ends[y];
                 // entered by its end a: walked a to b, along the unit when walking ahead
                 let of = (o.w == 0) != back;
-                vote(o.w, of, self.node_says(at, y, Some(x)));
+                vote(o.w, of, self.node_says(at, y, Some(x), released));
                 if !seen.insert((o.edge, o.slot)) {
                     break;
                 }
@@ -140,6 +152,28 @@ impl Network {
             _ => None,
         };
         (tracks, way)
+    }
+
+    /// T-4980: the way (`WAY_*`) track `slot` of 3+ piece `e` would run if released (Use automatic way, which releases
+    /// its traced run via `spread_ways`): its unit's vote, else the running side's default.
+    pub fn auto_way_of(&self, e: u32, slot: usize) -> u8 {
+        let t = &self.edge_recs[e as usize];
+        let n = t.n() as usize;
+        if n < 3 || slot >= n {
+            return self.slot_ways(e).get(slot).copied().unwrap_or(0);
+        }
+        let mut released = HashSet::from([(e, slot)]);
+        for (p, s, _) in self.track_trace(e, slot as u8) {
+            if self.edge_recs[p as usize].n() >= 3 {
+                released.insert((p, s as usize));
+            }
+        }
+        let (_, way) = self.unit(e, slot, &mut HashSet::new(), &mut HashMap::new(), &released);
+        match way {
+            Some(true) => WAY_AB,
+            Some(false) => WAY_BA,
+            None => super::compile::default_way(n, slot, self.right_hand),
+        }
     }
 
     /// The ways of the 3+ tracks that take theirs from what they connect to, again for every unit through a 3+ piece in
@@ -175,14 +209,14 @@ impl Network {
             self.bundle_ways.remove(&e);
             changed.push(e);
         }
-        let (mut seen, mut cache) = (HashSet::new(), HashMap::new());
+        let (mut seen, mut cache, none) = (HashSet::new(), HashMap::new(), HashSet::new());
         let mut fresh: HashMap<u32, Vec<u8>> = HashMap::new();
         for &e in &seeds {
             for s in 0..self.edge_recs[e as usize].n() as usize {
                 if !self.takes_way(e, s) || seen.contains(&(e, s)) {
                     continue;
                 }
-                let (tracks, way) = self.unit(e, s, &mut seen, &mut cache);
+                let (tracks, way) = self.unit(e, s, &mut seen, &mut cache, &none);
                 for (p, q, f) in tracks {
                     let laid = self.edge_recs[p as usize].ways(self.right_hand);
                     let v = fresh.entry(p).or_insert_with(|| {

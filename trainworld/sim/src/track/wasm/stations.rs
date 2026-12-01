@@ -716,7 +716,7 @@ impl TrackApi {
     /// `StationData::one` for a one-track station at chainage `s` of edge `e` (`e` MAX: on node `s`)
     /// whose platform is on the track nearer `pt`; None where one cannot go: anywhere but track
     /// running through with the same tracks both sides.
-    fn one_at(&self, e: u32, s: f64, pt: [f64; 2]) -> Option<u8> {
+    pub(super) fn one_at(&self, e: u32, s: f64, pt: [f64; 2]) -> Option<u8> {
         let net = &self.w.net;
         let (x, y, th, tracks) = if e == u32::MAX {
             let n = s as u32;
@@ -748,12 +748,13 @@ impl TrackApi {
         crate::track::net::one_for_travel(if along { th } else { th + std::f64::consts::PI })
     }
 
-    /// T-4691: on a piece with ways of its own, where the pointer picks one platform at chainage `s`: the track under it
-    /// (its key) and `StationData::one` for the way that track runs (the running side's lane when it runs both). None
-    /// elsewhere. T-4849: a track still in the blueprint is picked like a built one.
-    fn own_way_pick(&self, e: u32, s: f64, pt: [f64; 2]) -> Option<(u8, u8)> {
+    /// T-4691, T-4980: on a piece with ways of its own (records or from connections, `piece_own_ways`), where the pointer
+    /// picks one platform at chainage `s`: the track under it (its key) and `StationData::one` for the way that track
+    /// runs (the running side's lane when it runs both). None elsewhere. T-4849: a track still in the blueprint is picked
+    /// like a built one.
+    pub(super) fn own_way_pick(&self, e: u32, s: f64, pt: [f64; 2]) -> Option<(u8, u8)> {
         let net = &self.w.net;
-        if !net.edge_ok(e) || !net.edge_recs[e as usize].own_ways() {
+        if !net.edge_ok(e) || !net.piece_own_ways(e) {
             return None;
         }
         let recs = net.edge_recs[e as usize].recs();

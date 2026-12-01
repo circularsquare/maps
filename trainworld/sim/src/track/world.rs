@@ -2377,6 +2377,20 @@ impl TrackWorld {
         self.unsketch(inv);
         Err(issues)
     }
+    /// T-4980: unchecked `sketch`, also returning its `Derived` (for callers reading derived ways before unsketching).
+    #[cfg(feature = "track-api")]
+    pub(crate) fn sketch_der(&mut self, op: Op) -> Result<(Op, super::net::Derived), Vec<Issue>> {
+        let saved = self.net.spread_cache_cloned();
+        let (inv, _, der) = match self.apply_and_derive_with(op, false) {
+            Ok(v) => v,
+            Err(e) => {
+                self.net.restore_spread_cache(saved);
+                return Err(e);
+            }
+        };
+        self.sketch_spreads.push(saved);
+        Ok((inv, der))
+    }
     #[cfg(feature = "track-api")]
     /// T-4628: `sketch` (unchecked) with the anchors on the pieces it lays again moved as the edit itself moves them
     /// (`anchor_follow_ops`, `planned` as there), so a plan made on it sees their platforms where they will be.

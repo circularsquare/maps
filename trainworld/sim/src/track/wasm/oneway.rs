@@ -402,51 +402,99 @@ impl TrackApi {
                 d.tracks.set_slot_way(slot as usize, way, net.right_hand);
             }
         }
-        // (on each piece's final tracks: two tracks swapped in one call pass through A A)
-        let stations = self.way_station_ops(&pieces)?;
-        let edges = pieces.iter().map(|x| x.0).collect();
+        let mut edges: Vec<u32> = pieces.iter().map(|x| x.0).collect();
         let mut ops: Vec<Op> = pieces.into_iter().map(|(id, d)| Op::Edge { id, data: Some(d) }).collect();
+        // (on each piece's final tracks: two tracks swapped in one call pass through A A;
+        //  T-4980: sketch them with way_conns so voted ways from connections are derived too)
+        let (stations, voted_edges) = self.way_station_ops(&ops, &edges)?;
+        edges.extend(voted_edges);
+        edges.sort_unstable();
+        edges.dedup();
         ops.extend(stations);
         self.way_lines(ops, edges, false, true)
     }
 
-    /// T-4770 (T-4758 stage 1): the station ops a change of the ways of `pieces` makes (each piece's tracks as the edit
-    /// leaves them). A station at their ends whose platforms go by the node's axis takes them by slot on the tracks
-    /// they serve today where a piece there gets ways of its own (by the axis a platform would follow its side onto
-    /// the other track); moved (`Issue::StationClear`, T-4877) onto the piece with more tracks where it cannot (`pinned_at`) and a piece there runs two
-    /// tracks one way. A one-track station keeps its platform on its track (choice 3), named for the way that track
-    /// runs where it now runs only the other (as `flip_one` names it), so `anchor_followed` leaves it there.
-    fn way_station_ops(&self, pieces: &[(u32, EdgeData)]) -> Result<Vec<Op>, Issue> {
-        let net = &self.w.net;
-        let rh = net.right_hand;
-        let after = |e: u32| pieces.iter().find(|x| x.0 == e).map_or(&net.edge_recs[e as usize], |x| &x.1.tracks);
-        // single track has no platform by slot and no way of its own
-        let mut nodes: Vec<u32> = pieces.iter().filter(|x| x.1.tracks.n() > 1).flat_map(|(e, d)| [d.a, d.b].into_iter().chain(net.anchors_by_record(*e).into_iter().map(|a| a.0))).collect();
+    /// T-4770 (T-4758 stage 1), T-4980: the station ops a change of the ways of `edge_ops` makes, reading derived ways
+    /// (including 3+ ways voted from connections, `bundle_ways`) by sketching `edge_ops` + `way_conns` unchecked, then
+    /// unsketching so `pinned_at` reads pre-edit platforms. A station at their ends whose platforms go by the node's axis
+    /// takes them by slot on the tracks they serve today where a piece there gets ways of its own (by the axis a platform
+    /// would follow its side onto the other track); moved (`Issue::StationClear`, T-4877) onto the piece with more tracks
+    /// where it cannot (`pinned_at`) and a piece there runs two tracks one way. A one-track station keeps its platform on
+    /// its track (choice 3), named for the way that track runs where it now runs only the other (as `flip_one` names it),
+    /// so `anchor_followed` leaves it there. Also returns `der.ways` (all pieces whose derived ways changed).
+    fn way_station_ops(&mut self, edge_ops: &[Op], edited: &[u32]) -> Result<(Vec<Op>, Vec<u32>), Issue> {
+        if edge_ops.is_empty() {
+            return Ok((vec![], vec![]));
+        }
+        let mut sketch_ops = edge_ops.to_vec();
+        sketch_ops.extend(self.way_conns(edge_ops));
+        let (inv, der) = self.w.sketch_der(Op::Batch(sketch_ops)).map_err(|mut v| v.swap_remove(0))?;
+        let der_ways = der.ways;
+        let mut changed: Vec<u32> = edited.iter().chain(&der_ways).copied().filter(|&e| self.w.net.edge_ok(e) && self.w.net.edge_recs[e as usize].n() > 1).collect();
+        changed.sort_unstable();
+        changed.dedup();
+        struct StationInfo {
+            node: u32,
+            own: bool,
+            shares: bool,
+            counts: Vec<usize>,
+            clear_piece: u32,
+        }
+        let mut nodes: Vec<u32> = changed
+            .iter()
+            .flat_map(|&e| {
+                let net = &self.w.net;
+                [net.edge_a[e as usize], net.edge_b[e as usize]].into_iter().chain(net.anchors_by_record(e).into_iter().map(|a| a.0))
+            })
+            .collect();
         nodes.sort_unstable();
         nodes.dedup();
+        let mut infos = vec![];
+        let mut run_ways: std::collections::HashMap<u32, Vec<u8>> = Default::default();
+        {
+            let net = &self.w.net;
+            for m in nodes.into_iter().filter(|&m| net.platform_len(m) > 0) {
+                let Some(sd) = net.station_data(m) else { continue };
+                let p = &net.node_ports[m as usize];
+                let counts: Vec<usize> = p.ends().iter().map(|&c| net.edge_recs[(c >> 1) as usize].recs().len()).collect();
+                let (own, shares, clear_piece) = if !net.by_track(m) {
+                    let own = p.ends().iter().any(|&c| net.piece_own_ways(c >> 1));
+                    let shares = p.ends().iter().any(|&c| net.piece_shares_a_way(c >> 1));
+                    let clear_piece = (0..counts.len())
+                        .max_by(|&a, &b| counts[a].cmp(&counts[b]).then(net.edge_len[(p.end[a] >> 1) as usize].total_cmp(&net.edge_len[(p.end[b] >> 1) as usize])))
+                        .map_or(0, |k| p.end[k] >> 1);
+                    (own, shares, clear_piece)
+                } else {
+                    (false, false, 0)
+                };
+                for &c in p.ends() {
+                    let e = c >> 1;
+                    run_ways.entry(e).or_insert_with(|| net.run_ways_of(e, &net.edge_recs[e as usize]));
+                }
+                for a in sd.at.axis.iter().flatten() {
+                    if let PlatformAt::On { piece, .. } = *a {
+                        if net.edge_ok(piece) {
+                            run_ways.entry(piece).or_insert_with(|| net.run_ways_of(piece, &net.edge_recs[piece as usize]));
+                        }
+                    }
+                }
+                infos.push(StationInfo { node: m, own, shares, counts, clear_piece });
+            }
+        }
+        self.w.unsketch(inv);
+        let net = &self.w.net;
         let mut ops = vec![];
-        for m in nodes.into_iter().filter(|&m| net.platform_len(m) > 0) {
+        for info in infos {
+            let m = info.node;
             let Some(mut sd) = net.station_data(m) else { continue };
             let was = sd.at.clone();
             let p = &net.node_ports[m as usize];
-            if !net.by_track(m) {
-                let ts: Vec<&Tracks> = p.ends().iter().map(|&c| after(c >> 1)).collect();
-                let own = ts.iter().any(|t| {
-                    let mut t = (*t).clone();
-                    t.repair(rh);
-                    t.own_ways()
-                });
-                if own {
-                    let counts: Vec<usize> = ts.iter().map(|t| t.recs().len()).collect();
-                    match self.pinned_at(m, &counts, |s| s) {
-                        Some(at) => sd.at = at,
-                        // (the station moves onto the piece with more tracks, then the longer: `with_clear`)
-                        None if ts.iter().any(|t| t.shares_a_way(rh)) => {
-                            let piece = (0..ts.len()).max_by(|&a, &b| ts[a].recs().len().cmp(&ts[b].recs().len()).then(net.edge_len[(p.end[a] >> 1) as usize].total_cmp(&net.edge_len[(p.end[b] >> 1) as usize]))).map_or(0, |k| p.end[k] >> 1);
-                            return Err(Issue::StationClear { node: m, piece });
-                        }
-                        None => {}
-                    }
+            if info.own {
+                match self.pinned_at(m, &info.counts, |s| s) {
+                    Some(at) => sd.at = at,
+                    // (the station moves onto the piece with more tracks, then the longer: `with_clear`)
+                    None if info.shares => return Err(Issue::StationClear { node: m, piece: info.clear_piece }),
+                    None => {}
                 }
             }
             let k = (sd.one as usize).wrapping_sub(1);
@@ -454,11 +502,11 @@ impl TrackApi {
                 // the ways (bit 1 the one its name says, 2 the other) trains run on the platform's track
                 let runs = match a {
                     PlatformAt::On { piece, key, mid, .. } => {
-                        let t = after(piece);
+                        let t = &net.edge_recs[piece as usize];
                         match t.slot_of(key).filter(|_| t.n() > 1 && net.edge_ok(piece)) {
                             Some(s) => {
                                 let along = one_for_travel(crate::track::geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize])).2);
-                                let w = t.ways(rh)[s as usize];
+                                let w = run_ways.get(&piece).and_then(|v| v.get(s as usize)).copied().unwrap_or(0);
                                 [k, 1 - k].iter().enumerate().fold(0u8, |acc, (b, &j)| acc | (((w & Network::platform_way(along, j)) != 0) as u8) << b)
                             }
                             None => 0,
@@ -468,12 +516,12 @@ impl TrackApi {
                         // the side its name says trains arrive by (`one_side`)
                         let named = if (sd.one == 1) == net.axis_along_heading(m) { 0 } else { 1 };
                         (0..2).fold(0u8, |acc, j| {
-                            let (c, t) = (p.end[j], after(p.end[j] >> 1));
-                            let n = t.recs().len();
+                            let (c, e) = (p.end[j], p.end[j] >> 1);
+                            let n = net.edge_recs[e as usize].recs().len();
                             let as_is = (p.side[j] == 1) == (c & 1 == 0);
                             let slot = if as_is { s as usize } else { n.wrapping_sub(1 + s as usize) };
                             let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
-                            let arrives = n > 1 && t.ways(rh).get(slot).is_some_and(|&w| w & inn != 0);
+                            let arrives = n > 1 && run_ways.get(&e).and_then(|v| v.get(slot)).is_some_and(|&w| w & inn != 0);
                             acc | (arrives as u8) << (p.side[j] != named) as u8
                         })
                     }
@@ -488,7 +536,7 @@ impl TrackApi {
                 ops.push(Op::Station { node: m, data: Some(sd) });
             }
         }
-        Ok(ops)
+        Ok((ops, der_ways))
     }
 
     /// T-3956, T-4797: the tracks in slots `set` (piece, slot) taken out of their pieces, each piece keeping at least one
