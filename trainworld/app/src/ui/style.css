@@ -254,6 +254,24 @@ svg .stroke2 { stroke-width: 2; }
 .saves-panel.sched-panel { width: min(1320px, calc(100vw - 40px)); }
 /* T-3703: a bus or ferry line's, the schedule alone */
 .saves-panel.sched-panel.narrow { width: min(360px, calc(100vw - 40px)); }
+/* T-3780: station or complex timetable modal */
+.saves-panel.sched-panel.station-tt { width: min(680px, calc(100vw - 40px)); }
+.stt-body { display: flex; flex-direction: column; gap: 8px; }
+.stt-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.stt-modes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.stt-day { margin-left: auto; }
+.stt-mode-btn { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; font-size: 11px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--lc) 25%, var(--bg)); border-color: color-mix(in srgb, var(--lc) 55%, var(--bg)); color: var(--text); }
+.stt-mode-btn:hover { background: color-mix(in srgb, var(--lc) 42%, var(--bg)); }
+.stt-mode-btn.on { background: var(--lc); color: var(--lk); border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); }
+.stt-mode-btn svg { width: 13px; height: 13px; flex: none; }
+.stt-board { max-height: min(62vh, 520px); }
+.stt-min { font-weight: 700; cursor: pointer; }
+.stt-min:hover { text-decoration: underline; }
+.dep-counts { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; font-variant-numeric: tabular-nums; }
+.dep-item { display: inline-flex; align-items: center; gap: 4px; }
+.dep-sep { color: var(--muted); }
+.dep-mode { display: inline-flex; align-items: center; gap: 3px; }
+.dep-mode svg { width: 13px; height: 13px; flex: none; }
 .sched-panel.narrow .sp-left { flex: 1 1 auto; }
 .saves-head.sp-title h2 { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
 .sp-title .sp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

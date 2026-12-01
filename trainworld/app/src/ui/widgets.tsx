@@ -516,7 +516,7 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
 }
 
 /** T-4400, T-4423: the kinds of line in the Lines tab's Type order, with its icons and station/track-tool mode colours */
-const SHOW_MODES: [TransitMode, () => JSX.Element, string][] = [
+export const SHOW_MODES: [TransitMode, () => JSX.Element, string][] = [
   ["train", Icon.train, MODE_ICON_COLOURS.rail],
   ["hsr", Icon.highSpeed, MODE_ICON_COLOURS.hsr],
   ["tram", Icon.tram, MODE_ICON_COLOURS.tram],

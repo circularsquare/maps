@@ -56,6 +56,10 @@ const QUERY_HANDLERS: QueryHandlers = {
   lineTrips: (a, q) => a.line_trips(q.line, q.t0, q.t1),
   // T-3346: a station's departures board, three numbers a departure (`TrackApi.station_departures`)
   stationDeps: (a, q) => a.station_departures(q.line, q.node, q.t0, q.t1),
+  // T-3780: station or complex timetable across all running lines (`TrackApi.station_timetable`)
+  stationTimetable: (a, q) => a.station_timetable(new Uint32Array(q.nodes), q.t0, q.t1),
+  // T-3780: scheduled departure counts by mode (`TrackApi.station_departure_counts`)
+  stationDepCounts: (a, q) => a.station_departure_counts(new Uint32Array(q.nodes), q.t0, q.t1),
   // T-4515: the wait at a stop on a shared stretch, for the board (`TrackApi.station_wait`)
   stationWait: (a, q) => a.station_wait(q.line, q.node, q.q),
   removal: (a, q) => new Float64Array(a.removal_parts_lines(new Uint32Array(q.edges), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations))),

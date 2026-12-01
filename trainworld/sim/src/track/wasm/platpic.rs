@@ -35,7 +35,7 @@ fn edge_state(face: u8, right: bool) -> u8 {
 /// The way trains head where they run right in the picture (the station's heading or its reverse, whichever is east
 /// or north by the nearest of the four compass words, as the app's `compass`), so up is north on track running more
 /// east-west and west on track running more north-south.
-fn right_of(h: f64) -> f64 {
+pub(super) fn right_of(h: f64) -> f64 {
     let a = h.rem_euclid(2.0 * PI);
     if a < 0.75 * PI || a >= 1.75 * PI { a } else { (a + PI).rem_euclid(2.0 * PI) }
 }

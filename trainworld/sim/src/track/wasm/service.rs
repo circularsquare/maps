@@ -267,6 +267,31 @@ impl TrackApi {
         out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         out.iter().flat_map(|&(at, r, k)| [r as f64, k as f64, at]).collect()
     }
+    /// T-3780: station or complex departures board across all running lines (rail, tram, bus, ferry)
+    /// stopping at any node in `nodes` in `[t0, t1)`, game seconds.
+    /// Flat: `[axis, (at, parent_line, run, stop_k, dir, node, trip_dep)...]`, sorted by `(at, parent_line, run)`.
+    pub fn station_timetable(&self, nodes: &[u32], t0: f64, t1: f64) -> Vec<f64> {
+        let axis = station_axis(&self.w.net, nodes);
+        let mut rows: Vec<(f64, u32, u8, usize, u8, u32, f64)> = vec![];
+        self.for_station_departures(nodes, t0, t1, Some(axis), |at, parent, run, k, dir, node, dep, _| {
+            rows.push((at, parent, run, k, dir, node, dep));
+        });
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+        let mut out = Vec::with_capacity(1 + rows.len() * 7);
+        out.push(axis);
+        for (at, parent, run, k, dir, node, dep) in rows {
+            out.extend([at, parent as f64, run as f64, k as f64, dir as f64, node as f64, dep]);
+        }
+        out
+    }
+    /// T-3780: scheduled departure counts by mode `[train, hsr, tram, bus, ferry]` at `nodes` in `[t0, t1)`.
+    pub fn station_departure_counts(&self, nodes: &[u32], t0: f64, t1: f64) -> Vec<f64> {
+        let mut counts = [0.0f64; 5];
+        self.for_station_departures(nodes, t0, t1, None, |_, _, _, _, _, _, _, mode| {
+            counts[mode] += 1.0;
+        });
+        counts.to_vec()
+    }
     /// The junction inspector (T-031): a junction's edge ends and the moves running lines make
     /// through it. Flat: `[ports, then per port: edge, end (0 a, 1 b), dx, dy (unit vector from the
     /// node to the track 1 km out, or its far end), moves, then per move: in port, out port, trains an hour x3
@@ -875,5 +900,254 @@ impl TrackApi {
     /// `svc_line`'s test, for the readers going over every line's service.
     pub(super) fn svc_live(&self, s: &crate::track::service::LineSvc) -> bool {
         s.ok && !(self.w.owes() && s.stale(&self.w.net))
+    }
+
+    /// T-3780: shared iterator over every scheduled departure of every running line (rail, tram,
+    /// bus, ferry) stopping at any node in `nodes` in `[t0, t1)`. One copy per rule so
+    /// `station_timetable` and `station_departure_counts` never drift.
+    #[allow(clippy::too_many_arguments)]
+    fn for_station_departures(
+        &self,
+        nodes: &[u32],
+        t0: f64,
+        t1: f64,
+        axis: Option<f64>,
+        mut f: impl FnMut(f64, u32, u8, usize, u8, u32, f64, usize),
+    ) {
+        if nodes.is_empty() {
+            return;
+        }
+        let (net, svc) = (&self.w.net, &self.w.svc);
+        let mut stops: Vec<(usize, usize, u32, u8)> = vec![];
+        for l in 0..svc.lines.len() as u32 {
+            let Some(ls) = self.svc_line(l).filter(|s| s.running) else { continue };
+            stops.clear();
+            for r in 0..ls.live_runs() {
+                if let Some(plan) = ls.bus.as_ref() {
+                    let n = plan.stops.len();
+                    for k in 0..n.saturating_sub(1) {
+                        let idx = if r == 0 { k } else { n - 1 - k };
+                        let Some(nd) = plan.stops[idx].station.filter(|nd| nodes.contains(nd)) else { continue };
+                        let dir = axis.map_or(0, |ax| {
+                            let nxt = if r == 0 { k + 1 } else { n - 2 - k };
+                            let (a, b) = (&plan.stops[idx], &plan.stops[nxt]);
+                            let (dx, dy) = (b.x - a.x, b.y - a.y);
+                            if dx.hypot(dy) > 1e-6 { dir_against(dy.atan2(dx), ax) } else { r as u8 }
+                        });
+                        stops.push((r, k, nd, dir));
+                    }
+                } else {
+                    let run = &ls.runs[r];
+                    let n = run.stop_idx.len();
+                    for k in 0..n.saturating_sub(1) {
+                        if run.passes(k) || run.away.iter().any(|x| x.0 as usize == k) {
+                            continue;
+                        }
+                        let Some(nd) = ls.stop_node(r, k).filter(|nd| nodes.contains(nd)) else { continue };
+                        let dir = axis.map_or(0, |ax| {
+                            if run.segs.is_empty() {
+                                return r as u8;
+                            }
+                            let out_s = run.stop_s.get(k).copied().unwrap_or(0.0) + run.jump.get(k).copied().unwrap_or(0.0);
+                            let (e, seg_dir, d) = svc.segment_at(net, l, r, (out_s + 0.5).min(run.len));
+                            let th = geom::pos_at(net.edge_pieces(e), d).2;
+                            dir_against(if seg_dir == 0 { th } else { th + std::f64::consts::PI }, ax)
+                        });
+                        stops.push((r, k, nd, dir));
+                    }
+                }
+            }
+            if stops.is_empty() {
+                continue;
+            }
+            let parent = net.line_parent(l);
+            let mode = line_mode(net, ls, parent);
+            for t in svc.line_trips(net, l as usize, t0, t1) {
+                let p = ls.prof_of(t.run as usize, t.level as usize, t.var);
+                for &(r, k, nd, dir) in &stops {
+                    if r != t.run as usize {
+                        continue;
+                    }
+                    let at = t.draw + p.dep.get(k).copied().unwrap_or(0.0);
+                    if at >= t0 && at < t1 {
+                        f(at, parent, t.run, k, dir, nd, t.draw, mode);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Primary axis (radians, normalized with `right_of`) for a station or complex's stop nodes:
+/// platform-weighted axial circular mean over rail/tram nodes (falling back to all valid nodes
+/// when none are rail/tram, and to `nodes[0]` on an exact perpendicular tie).
+fn station_axis(net: &Network, nodes: &[u32]) -> f64 {
+    let mut c = 0.0;
+    let mut s = 0.0;
+    let mut any_rail = false;
+    for &m in nodes {
+        if !net.node_ok(m) || net.station_berth(m).is_some() || net.station_road(m).is_some() {
+            continue;
+        }
+        any_rail = true;
+        let w = net.node_platforms(m).count().max(1) as f64;
+        let h = net.node_heading[m as usize];
+        c += w * (2.0 * h).cos();
+        s += w * (2.0 * h).sin();
+    }
+    if !any_rail {
+        for &m in nodes {
+            if !net.node_ok(m) {
+                continue;
+            }
+            let h = net.node_heading[m as usize];
+            c += (2.0 * h).cos();
+            s += (2.0 * h).sin();
+        }
+    }
+    if c.hypot(s) > 1e-6 {
+        platpic::right_of(0.5 * s.atan2(c))
+    } else {
+        nodes.iter().copied().find(|&m| net.node_ok(m)).map_or(0.0, |m| platpic::right_of(net.node_heading[m as usize]))
+    }
+}
+
+/// Map outgoing heading `theta` to column 0 (aligned with `axis`) or 1 (opposite). Exact 90°
+/// perpendiculars split deterministically by `sin` so opposite runs always land in opposite columns.
+fn dir_against(theta: f64, axis: f64) -> u8 {
+    let d = theta - axis;
+    let c = d.cos();
+    if c.abs() > 1e-6 {
+        if c >= 0.0 { 0 } else { 1 }
+    } else if d.sin() >= 0.0 {
+        0
+    } else {
+        1
+    }
+}
+
+/// Mode index matching app `modeOf(st)`: 0 train, 1 hsr, 2 tram, 3 bus, 4 ferry.
+fn line_mode(net: &Network, ls: &crate::track::service::LineSvc, parent: u32) -> usize {
+    if ls.ferry {
+        4
+    } else if ls.is_bus() {
+        3
+    } else if net.line_tram(parent) {
+        2
+    } else if net.line_fast.get(parent as usize).copied().unwrap_or(false) {
+        1
+    } else {
+        0
+    }
+}
+
+#[cfg(test)]
+mod station_timetable_tests {
+    use super::*;
+
+    fn mk_api() -> TrackApi {
+        let mut a = TrackApi::new(-74.0, 40.7, true);
+        a.set_cash(1e6);
+        a
+    }
+
+    #[test]
+    fn single_station_and_complex_perpendicular_axis() {
+        let mut a = mk_api();
+        // East-west line: 3 stations at x = 0, 2000, 4000 (y = 0)
+        let mut ew = vec![];
+        for i in 0..2 {
+            let from = if i == 0 { [0.0, 0.0, 0.0, 0.0, -1.0] } else { [1.0, ew[i] as f64, 0.0, 0.0, 0.0] };
+            let ends: Vec<f64> = from.iter().chain([0.0, 0.0, (i + 1) as f64 * 2000.0, 0.0, -1.0].iter()).copied().collect();
+            assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+            if i == 0 {
+                ew.push(a.nodes_info()[0] as u32);
+            }
+            ew.push(a.route_end());
+        }
+        for (i, &n) in ew.iter().enumerate() {
+            assert_eq!(a.add_station(1, n, 0.0, 0.0, 200, format!("EW{i}")), 0, "{}", a.issues());
+        }
+        // North-south line at level -2 (under EW): 3 stations at x = 2000, y = -2000, 100, 2000 (middle near EW1)
+        let mut ns = vec![];
+        for (i, y) in [-2000.0, 100.0, 2000.0].iter().enumerate() {
+            if i == 0 {
+                continue;
+            }
+            let from = if i == 1 { [0.0, 0.0, 2000.0, -2000.0, -2.0] } else { [1.0, ns[i - 1] as f64, 0.0, 0.0, 0.0] };
+            let ends: Vec<f64> = from.iter().chain([0.0, 0.0, 2000.0, *y, -2.0].iter()).copied().collect();
+            assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+            if i == 1 {
+                ns.push(a.route_end() - 1);
+            }
+            ns.push(a.route_end());
+        }
+        for (i, &n) in ns.iter().enumerate() {
+            assert_eq!(a.add_station(1, n, 0.0, 0.0, 200, format!("NS{i}")), 0, "{}", a.issues());
+        }
+
+        let l_ew = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l_ew, &ew, 2, 2, 1, 30.0, 120.0, 0, 0, "EW".into()), 0, "{}", a.issues());
+        let l_ns = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l_ns, &ns, 2, 2, 1, 30.0, 120.0, 0, 0, "NS".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+        let t0 = 4.0 * 3600.0;
+        let t1 = t0 + 86400.0;
+
+        // Single middle station EW1: both directions present, totals == board rows
+        let tt_mid = a.station_timetable(&[ew[1]], t0, t1);
+        let cnt_mid = a.station_departure_counts(&[ew[1]], t0, t1);
+        let n_mid = (tt_mid.len() - 1) / 7;
+        assert!(n_mid > 0);
+        assert_eq!(cnt_mid[0] as usize, n_mid);
+        assert_eq!(cnt_mid[1] + cnt_mid[2] + cnt_mid[3] + cnt_mid[4], 0.0);
+        let dirs: std::collections::HashSet<u8> = (0..n_mid).map(|i| tt_mid[1 + i * 7 + 4] as u8).collect();
+        assert_eq!(dirs.len(), 2, "middle station should have both directions");
+
+        // Terminus EW0: only 1 direction
+        let tt_end = a.station_timetable(&[ew[0]], t0, t1);
+        let n_end = (tt_end.len() - 1) / 7;
+        assert!(n_end > 0);
+        let end_dirs: std::collections::HashSet<u8> = (0..n_end).map(|i| tt_end[1 + i * 7 + 4] as u8).collect();
+        assert_eq!(end_dirs.len(), 1, "terminus should have only 1 direction");
+
+        // Complex [EW1, NS1]: exact perpendicular equal-platform tie falls back to nodes[0] (east-west, axis ~ 0)
+        let tt_cx = a.station_timetable(&[ew[1], ns[1]], t0, t1);
+        let cnt_cx = a.station_departure_counts(&[ew[1], ns[1]], t0, t1);
+        let n_cx = (tt_cx.len() - 1) / 7;
+        assert_eq!(cnt_cx[0] as usize, n_cx);
+        assert!(tt_cx[0].abs() < 0.1 || (tt_cx[0] - std::f64::consts::TAU).abs() < 0.1, "tie-break uses nodes[0] EW axis, got {}", tt_cx[0]);
+        // Perpendicular NS line's opposite runs must still land in opposite columns (0 and 1)
+        let ns_dirs: std::collections::HashSet<u8> = (0..n_cx)
+            .filter(|&i| tt_cx[1 + i * 7 + 1] as u32 == l_ns)
+            .map(|i| tt_cx[1 + i * 7 + 4] as u8)
+            .collect();
+        assert_eq!(ns_dirs.len(), 2, "perpendicular line's opposite runs must land in opposite columns");
+    }
+
+    #[test]
+    fn bus_line_at_station_counted_and_listed() {
+        let mut a = mk_api();
+        let ends = [0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 2000.0, 0.0, -1.0];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let s0 = a.nodes_info()[0] as u32;
+        let s1 = a.route_end();
+        assert_eq!(a.add_station(1, s0, 0.0, 0.0, 200, "A".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(1, s1, 0.0, 0.0, 200, "B".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+        let bus = a.new_line_id();
+        assert_eq!(a.set_bus_line(bus, &[0.0, 0.0, 1.0, 2000.0, 0.0, 1.0], 480, 600, 1200, 30.0, 120.0, 0, "Bus1".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+        let t0 = 4.0 * 3600.0;
+        let t1 = t0 + 86400.0;
+        let tt = a.station_timetable(&[s0], t0, t1);
+        let cnt = a.station_departure_counts(&[s0], t0, t1);
+        let n = (tt.len() - 1) / 7;
+        assert!(n > 0, "bus line at station A should have departures");
+        assert_eq!(cnt[3] as usize, n, "bus count should match timetable rows");
+        assert_eq!(cnt[0] + cnt[1] + cnt[2] + cnt[4], 0.0);
     }
 }

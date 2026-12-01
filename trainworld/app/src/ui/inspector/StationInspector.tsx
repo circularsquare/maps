@@ -18,6 +18,7 @@ import { complexOf, inComplexView, openAlone } from "../../game/complexView";
 import { complexNow, waitToward, type ComplexNow } from "../../game/complexLive";
 import { LINK_MAX_M } from "../../game/complexes";
 import { cancelLink, joining, linking, linksAmong, startJoin, stationNodes, unlink } from "../../game/links";
+import { shiftAt } from "../../game/localTime";
 import { copyStationLayout } from "../../game/stationLayout";
 import { selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
@@ -44,6 +45,8 @@ import { ClosestStations } from "./ClosestStations";
 import { PurposeSplit } from "./PurposeSplit";
 import { StationUpgrades, TerminalButton } from "./StationUpgrades";
 import { PlatformPicture, pictureHeld, pictureStations, usePicture, type Picture } from "./PlatformPicture";
+import { scheduleShown } from "./SchedulePanel";
+import { DeparturesToday, timetableNodes } from "./StationTimetable";
 import { FareZoneRow } from "../FareZoneParts";
 import { fareAreas } from "../../game/fareZonePaint";
 
@@ -135,7 +138,7 @@ function useComplexNow(members: string[]): ComplexNow | null {
 
 /** A station complex as one (T-146): its stations, the lines serving any of them and the
  * boardings at all of them. */
-function ComplexSummary({ id, members }: { id: string; members: string[] }) {
+function ComplexSummary({ id, members, title, shift }: { id: string; members: string[]; title: string; shift: number }) {
   const w = world.value;
   if (!w) return null;
   const inside = new Set(members);
@@ -148,6 +151,7 @@ function ComplexSummary({ id, members }: { id: string; members: string[] }) {
       <ComplexStations id={id} members={members} lines={lines} byId={byId} byLineId={byLineId} now={now} />
       <ComplexMap id={id} members={members} stations={byId} lines={lines} now={now} onOpen={openStation} />
       {shown.length > 0 && <BoardingsToday lines={shown} stations={members} />}
+      {shown.length > 0 && <DeparturesToday nodes={timetableNodes(w, id, true)} stationName={title} shift={shift} />}
     </>
   );
 }
@@ -249,6 +253,10 @@ export function StationInspector({ id }: { id: string }) {
     const a = await edit({ op: "construct", edges: [], stations: [s.num] });
     if (a.ok) say(tr("stationInspector.constructed", { name: (world.peek() && stationNames(world.peek()!).get(s.id)) || s.name, price: money(a.charge * 1e6) }));
   };
+  // T-3780: timetable button shown whenever at least one running line stops here (or in the complex)
+  const scopeIds = new Set((asComplex ? members : [id]).flatMap((m) => stationNodes(m)));
+  const hasRunning = w.save.lines.some((l) => l.stops.some((stId) => scopeIds.has(stId)) && w.lineStats[l.id]?.status === "running");
+  const shift = shiftAt(s.lng, s.lat);
   // constructed: asks first above the bottom bar (T-096)
   const remove = (e: MouseEvent) => void removeThing({ kind: "station", node: s.num }, e.shiftKey);
   return (
@@ -266,6 +274,12 @@ export function StationInspector({ id }: { id: string }) {
           <button class="btn icon" data-tip={tr("stationInspector.nextName")} aria-label={tr("stationInspector.nextName")} onClick={() => void cycle()}>
             <Icon.cycle />
           </button>
+          {hasRunning && (
+            <button class="btn icon" data-tip={tr("stationTimetable.open")} aria-label={tr("stationTimetable.open")}
+              onClick={() => (scheduleShown.value = { kind: "station", station: id, complex: asComplex })}>
+              <Icon.timetable />
+            </button>
+          )}
           <button class="btn icon" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => locateStation(s.lng, s.lat)}>
             <Icon.locate />
           </button>
@@ -298,7 +312,7 @@ export function StationInspector({ id }: { id: string }) {
       {twins && <div class="h">{tr("stationInspector.platformPicture")}</div>}
       {twins && <PlatformPicture s={s} p={pic!} />}
       {asComplex ? (
-        <ComplexSummary id={id} members={members} />
+        <ComplexSummary id={id} members={members} title={title} shift={shift} />
       ) : (
         <StationDetails s={s} lines={lines} props={props} pic={pic} />
       )}
@@ -463,6 +477,7 @@ function StationDetails({ s, lines, props, pic }: {
         ))}
       </ul>
       {lines.length > 0 && <BoardingsToday lines={lines} stations={nodes} />}
+      {lines.length > 0 && world.value && <DeparturesToday nodes={timetableNodes(world.value, s.id, false)} stationName={s.name} shift={shiftAt(s.lng, s.lat)} />}
       <Waiting node={s.num} lines={lines} />
     </>
   );

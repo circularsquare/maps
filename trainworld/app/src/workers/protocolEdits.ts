@@ -556,6 +556,8 @@ export type ToClock =
         | { what: "lineRelated"; line: number }
         | { what: "lineTrips"; line: number; t0: number; t1: number }
         | { what: "stationDeps"; line: number; node: number; t0: number; t1: number }
+        | { what: "stationTimetable"; nodes: number[]; t0: number; t1: number }
+        | { what: "stationDepCounts"; nodes: number[]; t0: number; t1: number }
         | { what: "stationWait"; line: number; node: number; q: number }
         | { what: "edgePis"; edge: number }
         | { what: "flyover"; node: number }

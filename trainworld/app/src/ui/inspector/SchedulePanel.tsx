@@ -9,6 +9,9 @@ import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock, lineSeconds } from "../../game/clock";
+import { complexTitle } from "../../game/complexLead";
+import { complexOf } from "../../game/complexView";
+import { stationNodes } from "../../game/links";
 import { periodAt, rowsOf } from "../../game/periods";
 import { groupName, lineGroups } from "../../game/lineGroups";
 import type { LineInput, LineStats } from "../../game/types";
@@ -27,10 +30,11 @@ import { AutoSpace, ResetMoves } from "./TrainMove";
 import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
 import { NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
+import { StationTimetableBody } from "./StationTimetable";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 
-/** What the panel shows: a line's schedule, or a group's chart; null closed. */
-export type ScheduleShown = { kind: "line"; line: string } | { kind: "group"; group: number };
+/** What the panel shows: a line's schedule, a group's chart, or a station/complex timetable; null closed. */
+export type ScheduleShown = { kind: "line"; line: string } | { kind: "group"; group: number } | { kind: "station"; station: string; complex: boolean };
 export const scheduleShown = signal<ScheduleShown | null>(null);
 
 /** The chart's stops span under the timetable, px. */
@@ -303,7 +307,7 @@ function GroupBody({ axis, st, others }: { axis: LineInput; st: LineStats; other
 /** The modes the heading offers; the choice is drawn only once there is more than Simple (Detailed and Exact, T-3346 stages 3 and 6). */
 const scheduleModes = (): [string, string][] => [["simple", t("schedulePanel.simple")]];
 
-function Frame({ label, title, mode, narrow = false, children }: { label: string; title: ComponentChildren; mode?: ComponentChildren; narrow?: boolean; children: ComponentChildren }) {
+function Frame({ label, title, mode, narrow = false, word, cls, children }: { label: string; title: ComponentChildren; mode?: ComponentChildren; narrow?: boolean; word?: string; cls?: string; children: ComponentChildren }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, true);
   const close = () => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; };
@@ -312,14 +316,14 @@ function Frame({ label, title, mode, narrow = false, children }: { label: string
   // a click outside closes it, but not a drag of the timetable let go outside (its click lands on the dialog too)
   const pressedOutside = useRef(false);
   return (
-    <dialog class={"saves-panel sched-panel" + (narrow ? " narrow" : "")} ref={dialog} aria-label={label}
+    <dialog class={"saves-panel sched-panel" + (narrow ? " narrow" : "") + (cls ? " " + cls : "")} ref={dialog} aria-label={label}
       onCancel={(e) => { e.preventDefault(); escape(); }}
       onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (e.target === e.currentTarget && pressedOutside.current) close(); }}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); escape(); } else undoKeys(e); }}>
       <div class="saves-inner">
         <div class="saves-head sp-title">
-          <h2>{title}<span class="sp-word">{t("schedulePanel.schedule")}</span></h2>
+          <h2>{title}<span class="sp-word">{word ?? t("schedulePanel.schedule")}</span></h2>
           {mode}
           <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={t("modal.closeTip")} onClick={close}><Icon.cross /></button>
         </div>
@@ -356,6 +360,32 @@ export function SchedulePanel() {
           <GroupBody axis={axis} st={w.lineStats[axis.id]} others={rail.filter((l) => l !== axis)} />
         </Frame>
       );
+    }
+  } else if (s && w && s.kind === "station") {
+    const st = stationsById(w).get(s.station);
+    if (st) {
+      const members = s.complex ? complexOf(s.station) : [s.station];
+      const inside = new Set(members.flatMap((m) => stationNodes(m)));
+      const hasRunning = w.save.lines.some((l) => l.stops.some((stopId) => inside.has(stopId)) && w.lineStats[l.id]?.status === "running");
+      if (hasRunning) {
+        const name = s.complex ? complexTitle(st) : st.name;
+        body = (
+          <Frame
+            label={t("stationTimetable.label", { station: name })}
+            title={<><span class="st-glyph" /><span class="sp-name">{name}</span></>}
+            word={t("stationTimetable.word")}
+            cls="station-tt"
+          >
+            <StationTimetableBody
+              key={`${s.station}:${s.complex ? 1 : 0}`}
+              stationId={s.station}
+              complex={s.complex}
+              stationName={name}
+              onOpenLine={(lineId) => { dayKind.value = null; scheduleShown.value = { kind: "line", line: lineId }; }}
+            />
+          </Frame>
+        );
+      }
     }
   }
   // its line gone or stopped: closed, so it does not come back by itself
