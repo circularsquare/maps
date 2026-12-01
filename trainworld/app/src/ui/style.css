@@ -543,9 +543,10 @@ body.resizing, body.resizing * { user-select: none; }
 .list-vis > * { flex: none; }
 .lines-gear .btn.filtered::after { content: ""; position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 .lines-gear .btn.filtered { position: relative; }
-.lines-gear-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: max-content; max-width: 100%; box-sizing: border-box;
+.lines-gear-pop, .modes-gear-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; width: max-content; max-width: 100%; box-sizing: border-box;
   padding: 10px 12px; background: var(--bg); border: 1px solid var(--rule); display: flex; flex-direction: column; gap: 14px; }
-.lines-gear-pop .h { margin: 0 0 4px; }
+:is(.lines-gear-pop, .modes-gear-pop) .h { margin: 0 0 4px; }
+.modes-gear-pop .mode-icon { display: inline-flex; flex: none; }
 .lines-gear-pop .h .check { font-weight: 700; }
 .lines-gear-pop .gear-cities { max-height: 186px; overflow-y: auto; gap: 4px; }
 .lines-gear-pop .gear-sec:has(.gear-cities) .h { margin-bottom: 6px; }
@@ -1822,17 +1823,22 @@ button.save-add:hover { color: var(--text); }
 .btn.lv:hover, .mode-toggles .btn:hover { background: color-mix(in srgb, var(--lc) 48%, var(--bg)); }
 :is(.btn.lv, .mode-toggles .btn).on { background: var(--lc); color: var(--lk); border-color: var(--net-ink); box-shadow: inset 0 0 0 1px var(--net-ink); }
 :root[data-shade="dark"] :is(.btn.lv, .mode-toggles .btn).on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
-/* the four tools, two by two (T-1128) */
+/* the four tools, two by two (T-1128), and the mode row with the mode gear at its end (T-4480) */
 .tool-pick { display: grid; grid-template-columns: 1fr 1fr; }
 .group.tool-pick > .btn:nth-child(n+3) { margin-top: -1px; }
 .group.tool-pick > .btn:nth-child(odd) { margin-left: 0; }
+.tool-modes { grid-column: 1 / -1; display: flex; align-items: center; position: relative; margin-top: -1px; }
+.tool-modes > .btn { flex: 1 1 0; min-width: 0; }
+.tool-modes > .btn + .btn, .tool-modes > .btn + .modes-gear { margin-left: -1px; }
+.modes-gear { display: inline-flex; flex: none; }
+.tool-modes > .modes-gear:first-child { margin-left: auto; }
 #tool-notes .bus-acts { display: flex; gap: 4px; }
 .pane .price { margin-top: 4px; }
 #tool-notes { max-width: 640px; padding: 6px 10px; background: var(--bg); width: max-content; border: 1px solid var(--rule); }
 #tool-notes p + p { margin-top: 4px; }
-.tool-pick > .btn { padding: 0 6px; gap: 4px; }
+.tool-pick > .btn, .tool-modes > .btn { padding: 0 6px; gap: 4px; }
 /* T-1802: the construct icons a tad bigger than the 14 px text-button glyph and the 16 px icon-button one */
-.tool-pick > .btn svg { width: 17px; height: 17px; }
+.tool-pick > .btn svg, .tool-modes > .btn svg { width: 17px; height: 17px; }
 .btn.icon.new-bus svg, .btn.icon.new-ferry svg { width: 19px; height: 19px; }
 .tool-pick .key { margin-left: 2px; }
 #tool-notes .bad, .tool-tag.bad, .tool-tag .bad { color: var(--bad); }
@@ -2644,6 +2650,10 @@ html.ui-hidden .ui-hint.on { display: block; }
 :root[dir="rtl"] .demand-selector .btn + .btn,
 :root[dir="rtl"] .demand-selector .hint-cell + .btn { margin-left: 0; margin-right: -1px; }
 :root[dir="rtl"] .group.tool-pick > .btn:nth-child(odd) { margin-right: 0; }
+:root[dir="rtl"] .tool-modes > .btn + .btn,
+:root[dir="rtl"] .tool-modes > .btn + .modes-gear { margin-left: 0; margin-right: -1px; }
+:root[dir="rtl"] .tool-modes > .modes-gear:first-child { margin-left: 0; margin-right: auto; }
+:root[dir="rtl"] :is(.lines-gear-pop, .modes-gear-pop) { right: auto; left: 0; }
 :root[dir="rtl"] #topbar { padding: 0 16px 0 10px; }
 :root[dir="rtl"] .clock { padding-left: 0; padding-right: 14px; border-left: 0; border-right: 1px solid var(--rule); }
 :root[dir="rtl"] .pct { text-align: right; }
