@@ -166,6 +166,24 @@ fn t4811_a_ring_of_one_way_track_sends_both_halves() {
     assert!(s.own.iter().chain(&s.back).all(|r| r[6] == -1.0), "single track is drawn alone");
 }
 
+/// T-4814 (T-4951): on a piece drawn track by track (4 tracks), a return run on another track (partner slot 3 vs slot 2)
+/// is not collapsed into `MIRROR`, so the app gets its track index from `back` rows without needing `line_back_tracks`;
+/// a line using the same two-way track both ways stays a mirror.
+#[test]
+fn t4814_by_track_return_sends_back_rows() {
+    let (a, quads, [l0, _l1, l2]) = super::trackdraw_tests::four_tracks();
+    let s0 = sent(&a, l0);
+    assert!(s0.has(MIRROR) && s0.back.is_empty(), "same two-way track stays mirror: {}", s0.show());
+    let s2 = sent(&a, l2);
+    assert!(!s2.has(MIRROR) && !s2.back.is_empty(), "partner track on by-track piece must send back rows: {}", s2.show());
+    for q in quads {
+        let fwd = s2.own.iter().find(|r| r[0] as u32 == q).expect("fwd row on quad");
+        let ret = s2.back.iter().find(|r| r[0] as u32 == q).expect("back row on quad");
+        assert_ne!(fwd[1], ret[1], "return runs on partner track on piece {q}: {}", s2.show());
+        assert_eq!((fwd[6], ret[6]), (-1.0, -1.0));
+    }
+}
+
 /// T-4811: the real New York save (`T1895_NET`: its network bytes, `python trainworld/checks/save_net.py trainworld/T-007-real-nyc.save <out>`).
 /// Every line's rows: how many are a mirror, where trains carry on, and the lines that are not a mirror though their `line_back_path` is empty.
 /// `cargo test --manifest-path sim/Cargo.toml --release t4811_real_save -- --ignored --nocapture`

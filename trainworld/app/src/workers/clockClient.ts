@@ -7,6 +7,7 @@ import { t, tDate, type MessageKey } from "../i18n";
 import { attachClockTrace, editTrace, noteSnapshotWhy, trace, tracing } from "../game/freezeTrace";
 import { batch, effect, signal } from "@preact/signals";
 import type { DiagramGraph } from "../diagram/graph";
+import { backPathOf } from "../map/runRows";
 import { clock } from "../game/clock";
 import { activeCity, HOME_CITY, setWorldFrame, viewedZone } from "../game/cities";
 import { setDemandFineSink, setGameOpened, setOpenedSink } from "../game/openedZones";
@@ -719,7 +720,13 @@ export class ClockClient {
     const st = this.taken!, base = this.patched ?? { edges: st.edges, nodes: st.nodes, lines: st.lines, n: 0 };
     // (a line's paths in place of its row's, which say what runs on the touched track: its other figures wait for the state)
     const paths = new Map((p.lines ?? []).map((l) => [l.id, l]));
-    const lines = paths.size ? base.lines.map((l) => { const q = paths.get(l.id); if (!q) return l; const { back: _b, ...rest } = l; return { ...rest, path: q.path, ...(q.planPath ? { planPath: q.planPath } : {}), ...(q.back ? { back: q.back } : {}) }; }) : base.lines;
+    const lines = paths.size ? base.lines.map((l) => {
+      const q = paths.get(l.id);
+      if (!q) return l;
+      const back = q.back ? q.back.flatMap((p) => [p >> 1, 0, 0, 1, p & 1, 0, -1]) : [];
+      const runRows = l.runRows ? { ...l.runRows, back } : back.length ? { mirror: false, runsOn: [false, false] as [boolean, boolean], own: [], back, faded: [] } : undefined;
+      return { ...l, path: q.path, ...(q.planPath ? { planPath: q.planPath } : {}), ...(runRows ? { runRows } : {}) };
+    }) : base.lines;
     this.patched = timed("patch.rows", () => ({ edges: patchRows(base.edges, p.edges, p.goneEdges), nodes: patchRows(base.nodes, p.nodes, p.goneNodes), lines, n: base.n + 1 }));
     // (a version of its own: the tools' caches keyed on it are read again; the next state's is the next whole number)
     // T-4284: the rows it may differ by from the state's world (the patches laid since), for its views, the readers' diffs
@@ -764,7 +771,7 @@ export class ClockClient {
       }
       for (const [id, l] of pr.lines) {
         const s = st.lines.find((x) => x.id === id);
-        if (s && JSON.stringify(l) !== JSON.stringify({ path: s.path, planPath: s.planPath, back: s.back ?? [] })) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
+        if (s && JSON.stringify(l) !== JSON.stringify({ path: s.path, planPath: s.planPath, back: backPathOf(s.runRows) })) bad.push(`line ${id}'s paths`); // i18n-ignore: diagnostics, not shown to players
       }
       if (bad.length) console.error(`T-4214 check: the patched rows differ from the state's: ${bad.slice(0, 8).join("; ")}`);
     }

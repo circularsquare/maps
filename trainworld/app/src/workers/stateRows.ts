@@ -23,6 +23,7 @@
 // The result is the same as `new StateRows().read(...)` on the same model, rows field for field
 // (checks/t1382-rows.mjs, which runs it on the Asia save too; `?patch=check` compares them in the page).
 import type { TrackApi } from "../wasm/track/sim";
+import { backPathOf } from "../map/runRows";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { Complexes } from "../game/complexes";
 import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
@@ -398,12 +399,17 @@ export class StateRows {
       // junction's crossing moves, with no entry of its path moving: its whole track is read again. T-4291: so does one
       // whose trains start or stop running back (one way, a loop), which takes or gives its own way back's moves)
       const flip = !!prev && (prev.row.ok !== ok || prev.row.running !== running || (!isBus && (prev.row.oneWay !== a.line_one_way(id) || prev.row.oneWayByTrack !== a.line_one_way_by_track(id) || prev.row.loopKind !== a.line_loop(id))));
-      if (!isBus) for (const k of ["path", "planPath", "back"] as const) if (flip) { moved(prev.heavy[k], []); moved([], h[k]); } else moved(prev?.heavy[k], h[k]);
+      if (!isBus) {
+        const prevBack = prev ? backPathOf(prev.heavy.runRows) : undefined, curBack = backPathOf(h.runRows);
+        for (const [oldP, newP] of [[prev?.heavy.path, h.path], [prev?.heavy.planPath, h.planPath], [prevBack, curBack]] as const) {
+          if (flip) { moved(oldP, []); moved([], newP); } else moved(oldP, newP);
+        }
+      }
     }
     // a line gone: its track too
     if (this.lineKept.size) {
       const now = new Set<number>(); for (let i = 0; i < li.length; i += 22) now.add(li[i]);
-      for (const [id, k] of this.lineKept) if (!now.has(id) && !k.row.bus) { moved(k.heavy.path, []); moved(k.heavy.planPath, []); moved(k.heavy.back, []); }
+      for (const [id, k] of this.lineKept) if (!now.has(id) && !k.row.bus) { moved(k.heavy.path, []); moved(k.heavy.planPath, []); moved(backPathOf(k.heavy.runRows), []); }
     }
     if (mine.size) for (let i = 0; i < ei.length; i += 10) if (mine.has(ei[i])) own.push(ei[i + 1], ei[i + 2]);
     const taken = R.take(focus ? { ...focus, nodes: [...(focus.nodes ?? []), ...own] } : undefined, StateRows.focusBudget);
@@ -953,8 +959,8 @@ export class StateRows {
         lengthM: li[i + 9], roundTrip: t3(10), trains: whole(0, 13), auto: autoOf(auto), delay: t3(16), dwell: li[i + 19], turnaround: li[i + 20],
         stops: heavy.stops, path: heavy.path,
         ...(heavy.planStops.length ? { planStops: heavy.planStops, planPath: heavy.planPath, stopStart: heavy.stopStart, pathStart: heavy.pathStart } : {}),
-        ...(heavy.back.length ? { back: heavy.back } : {}), ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
-        ...(heavy.tracks.length ? { tracks: heavy.tracks } : {}), ...(heavy.backTracks.length ? { backTracks: heavy.backTracks } : {}), ...(heavy.windows.length ? { windows: heavy.windows } : {}), ...(heavy.runRows ? { runRows: heavy.runRows } : {}),
+        ...(heavy.backStops.length ? { backStops: heavy.backStops } : {}),
+        ...(heavy.runRows ? { runRows: heavy.runRows } : {}),
         fromStart: heavy.fromStart,
         stopS: heavy.stopS,
         fast,

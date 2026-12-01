@@ -33,6 +33,25 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], own, back, faded };
 }
 
+const NO_BACK: number[] = [];
+const backPaths = new WeakMap<RunRows, number[]>();
+
+/** T-4814: the return run's piece path (`edge << 1 | dir`, consecutive entries on one piece and way folded into one,
+ * matching `app_path`) derived from `rr.back`, empty when `rr` is absent or mirrored. Cached by `rr` so callers keep
+ * reference equality across builds. */
+export function backPathOf(rr: RunRows | undefined): number[] {
+  if (!rr || !rr.back.length) return NO_BACK;
+  let out = backPaths.get(rr);
+  if (out) return out;
+  out = [];
+  for (let i = 0; i < rr.back.length; i += ROW) {
+    const p = (rr.back[i] << 1) | rr.back[i + 4];
+    if (!out.length || out[out.length - 1] !== p) out.push(p);
+  }
+  backPaths.set(rr, out);
+  return out;
+}
+
 /** A stretch of a piece run 1 runs that run 0's strokes do not draw (window `lo`..`hi` from end a) */
 export interface RowLeft {
   piece: number;

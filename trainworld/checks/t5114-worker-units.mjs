@@ -415,9 +415,22 @@ const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs
   const up = sr.upgradesOf({ station_upgrades: () => new Float64Array([10, 3, 25, 1]) });
   ok(up.get(10) === 3 && up.get(25) === 1 && up.size === 2, "stateRows.upgradesOf decodes id/mask pairs");
 
-  // windowsOf
-  ok(sr.windowsOf(new Float64Array([0, 1, 0, 1])).length === 0, "stateRows.windowsOf returns [] when every entry is [0,1]");
-  ok(sr.windowsOf(new Float64Array([0, 0.5, 0, 1])).join(",") === "0,0.5,0,1", "stateRows.windowsOf keeps partial windows");
+  // backPathOf & runWindowsOf (T-4814)
+  const rrMod = await import(pathToFileURL(path.join(APP_SRC, "map/runRows.ts")).href);
+  const lrMod = await import(pathToFileURL(path.join(APP_SRC, "map/lineRows.ts")).href);
+  const sampleRR = {
+    mirror: false,
+    runsOn: [false, false],
+    own: [10, 0, 0, 0.5, 0, 0, 0, 10, 0, 0.5, 1, 0, 1, 0, 11, 0, 0, 0.75, 1, 1, -1],
+    back: [11, 0, 0.75, 1, 1, 0, -1, 12, 0, 0, 0.4, 0, 0, -1, 12, 0, 0.4, 1, 0, 1, -1],
+    faded: [],
+  };
+  const bp1 = rrMod.backPathOf(sampleRR);
+  ok(bp1.join(",") === `${(11 << 1) | 1},${12 << 1}`, "runRows.backPathOf folds consecutive rows on one piece/dir", bp1.join(","));
+  ok(rrMod.backPathOf(sampleRR) === bp1, "runRows.backPathOf caches array ref per RunRows");
+  ok(rrMod.backPathOf(undefined).length === 0, "runRows.backPathOf returns empty for undefined");
+  const rw = lrMod.runWindowsOf(sampleRR, [10 << 1, (11 << 1) | 1]);
+  ok(rw.join(",") === "0,1,0,0.75", "lineRows.runWindowsOf derives run 0 windows from own rows", rw.join(","));
 }
 
 // ---------------------------------------------------------------------------
@@ -486,6 +499,37 @@ const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs
     }
   }
   ok(maxDiff < 1e-4, "lineBands incremental: sampled profiles match fresh whole rebuild", `maxDiff=${maxDiff}`);
+
+  // T-4814: return-only legs get ribbons (two lines sharing a return-only leg edge 3)
+  const loopEdges = [
+    { id: 0, a: 0, b: 1 },
+    { id: 1, a: 1, b: 2 },
+    { id: 2, a: 1, b: 3 },
+    { id: 3, a: 2, b: 0 }, // return-only leg
+  ];
+  const loopPts = new Map([
+    [0, new Float32Array([0, 0, 0, 500, 0, 0, 1000, 0, 0])],
+    [1, new Float32Array([1000, 0, 0, 1500, 500, 0, 2000, 1000, 0])],
+    [2, new Float32Array([1000, 0, 0, 1500, -500, 0, 2000, -1000, 0])],
+    [3, new Float32Array([2000, 1000, 0, 1000, 1000, 0, 0, 0, 0])],
+  ]);
+  const loopLines = [
+    { id: 1, ok: true, path: [0 << 1, 1 << 1], back: [3 << 1] },
+    { id: 2, ok: true, path: [0 << 1, 1 << 1], back: [3 << 1] },
+  ];
+  const stLoop = lb.newBandState();
+  const resLoop = lb.lineBands(loopLines, loopEdges, loopPts, { state: stLoop, corridors: false });
+  ok(resLoop.order.get(3)?.length === 2, "lineBands T-4814: return-only leg has 2 ordered lines");
+  ok(resLoop.back.has(1) && resLoop.back.has(2), "lineBands T-4814: both lines get return-run BandProfiles");
+  const [bo1] = lb.profileAt(resLoop.back.get(1), 0, 0.5);
+  const [bo2] = lb.profileAt(resLoop.back.get(2), 0, 0.5);
+  ok(Math.abs(bo1 - bo2) > 0.1, "lineBands T-4814: lines sharing return-only leg sit side by side", `bo1=${bo1.toFixed(3)}, bo2=${bo2.toFixed(3)}`);
+  // Incremental add of a 3rd line sharing the return-only leg matches fresh rebuild
+  const loopLines3 = [...loopLines, { id: 3, ok: true, path: [0 << 1, 2 << 1], back: [3 << 1] }];
+  const loopEnds = new Map(loopEdges.map((e) => [e.id, e]));
+  const incLoop = lb.lineBands(loopLines3, loopEdges, loopPts, { state: stLoop, corridors: false, ends: loopEnds, changed: { pts: loopPts, ends: loopEnds, edges: new Set() } });
+  const freshLoop = lb.lineBands(loopLines3, loopEdges, loopPts, { state: lb.newBandState(), corridors: false });
+  ok(incLoop.order.get(3)?.length === 3 && incLoop.order.get(3)?.join(",") === freshLoop.order.get(3)?.join(","), "lineBands T-4814 incremental: return-only leg order matches fresh rebuild");
 }
 
 // ---------------------------------------------------------------------------

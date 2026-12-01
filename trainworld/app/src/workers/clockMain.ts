@@ -6,6 +6,7 @@ import { PERIODS } from "../game/periods";
 import { DAY_KINDS } from "../game/days";
 import { runLag } from "../game/moneyTiming";
 import { bandLaps, bandWork } from "../map/lineBands";
+import { runRowsOf } from "../map/runRows";
 import { netLaps, netWork, networkFromState, networkSteps, newNetCache, runsTrains, shiftNetCache, type NetworkBuffers } from "../map/network";
 import { terminalEnds } from "../map/terminalBays";
 import { packCross } from "../map/markData";
@@ -224,7 +225,7 @@ function spliceBack(a: TrackApi, l: number, span: ArrayLike<number> | undefined)
   const c = backDrawn.get(l);
   const s = c && splice(a, l, 1, c.merc, c.bends, span);
   if (!s) return false;
-  backDrawn.set(l, { key: a.line_back_path(l).join(), merc: s.merc, bends: s.bends, at: null, d: null });
+  backDrawn.set(l, { key: (runRowsOf(a.line_run_rows(l))?.back ?? []).join(), merc: s.merc, bends: s.bends, at: null, d: null });
   if (s.changed) pathsMoved.add(l);
   return true;
 }
@@ -304,7 +305,7 @@ function checkSamples(a: TrackApi, lines: readonly ClockLine[]) {
     if (!l.ok) continue;
     const m = lineMerc.get(l.id), b = backDrawn.get(l.id);
     if (m && !kept(l.id, 0, m, lineBends.get(l.id))) bad.push(l.id);
-    if (b && l.back?.length && !kept(l.id, 1, b.merc, b.bends)) bad.push(l.id);
+    if (b && l.runRows?.back.length && !kept(l.id, 1, b.merc, b.bends)) bad.push(l.id);
   }
   if (bad.length) console.error(`T-4149 check: the kept run samples of lines ${bad.slice(0, 8).join(", ")} differ from the model's`);
 }
@@ -529,7 +530,7 @@ function buildState(rowsOnly = false): ClockState {
   // network.ts `backSlot`)
   const meta = a.profile_meta();
   const nLines = meta.length / META_PER_LINE;
-  const backs = lines.filter((l) => l.ok && l.back?.length && l.id < nLines);
+  const backs = lines.filter((l) => l.ok && l.runRows?.back.length && l.id < nLines);
   const lineTable = new Float32Array(Math.max(1, nLines) * (backs.length ? 8 : 4));
   const runs: Float32Array[] = [];
   // (T-4075: each run's first sample and its bends)
@@ -544,7 +545,7 @@ function buildState(rowsOnly = false): ClockState {
     nSamples += d.length / 2;
   }
   if (!rowsOnly) for (const l of backs) {
-    const d = drawnBack(a, l.id, l.back!);
+    const d = drawnBack(a, l.id, l.runRows!.back);
     if (d.length < 4) continue;
     runs.push(d);
     runBends.push([nSamples, backDrawn.get(l.id)!.bends]);

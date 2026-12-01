@@ -8,6 +8,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
 import type { EditOp, EditWord } from "./protocol";
 import type { Posted } from "./clockWord";
+import { backPathOf } from "../map/runRows";
 
 /** The word for an accepted `op`, from the model as it left it and the rows and network the page holds (`posted`, not yet
  * holding the edit); undefined for an edit of another kind. A station placed, moved or changed needs no word: the page
@@ -17,7 +18,7 @@ export function stationWord(api: TrackApi, op: EditOp, _answer: Applied, posted:
   if (!drawn) return undefined;
   if (op.op === "removeEdge") {
     const gone = [op.edge];
-    const users = [...posted.lines.values()].filter((l) => [...(l.planPath ?? l.path), ...(l.back ?? [])].some((p) => gone.includes(p >> 1)));
+    const users = [...posted.lines.values()].filter((l) => [...(l.planPath ?? l.path), ...backPathOf(l.runRows)].some((p) => gone.includes(p >> 1)));
     return { lines: users.flatMap((l) => said(api, l.id, drawn, new Set(gone), [])), hideEdges: gone.filter((x) => drawn.has(x)) };
   }
   if (op.op === "removeStation") {

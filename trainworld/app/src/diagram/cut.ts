@@ -4,6 +4,9 @@
 // stub drawn there. Stations outside are no stations to the graph, so nothing passed or beside outside is drawn. The
 // graph is then built from these runs and their track alone, exactly as a network of only them would be. Pure: no DOM.
 
+import { runWindowsOf } from "../map/lineRows";
+import type { RunRows } from "../map/runRows";
+
 /** how far along the track past a cut end its way is measured (local units, about a metre each): the next stop if nearer */
 const PROBE = 3000;
 const NO_COMPLEX = 0xffffffff;
@@ -14,9 +17,10 @@ export interface CutLineIn {
   ok: boolean;
   path: number[];
   stops: number[];
-  /** T-4669: where each stop sits along the path, in metres (`ClockLine.stopS`, run 0), and per entry of the plan's path the
-   * stretch of its piece the line runs (`windows`, from `pathStart`): to place a stop at a station beside the track */
+  /** T-4669 / T-4814: where each stop sits along the path, in metres (`ClockLine.stopS`, run 0), and run rows (for run 0's
+   * windows): to place a stop at a station beside the track */
   stopS?: [number[], number[]];
+  runRows?: RunRows;
   windows?: number[];
   pathStart?: number;
   bus?: { routeLL: number[]; stops: { id: number; lng: number; lat: number; station: number }[] };
@@ -98,12 +102,12 @@ export function cutLines<L extends CutLineIn>(lines: readonly L[], ends: Readonl
     const sm = l.stopS?.[0];
     /** the metres along the path to each entry's start, whole only when every entry's length is known */
     const cum = [0];
+    const w = l.windows ?? runWindowsOf(l.runRows, l.path);
     if (nodes.length && sm?.length === n) {
-      const w = l.windows, w0 = l.pathStart ?? 0;
       for (let k = 0; k < l.path.length; k++) {
         const len = ends.get(l.path[k] >> 1)?.lengthM;
         if (len === undefined) { cum.length = 1; break; }
-        cum.push(cum[k] + len * ((w?.[(w0 + k) * 2 + 1] ?? 1) - (w?.[(w0 + k) * 2] ?? 0)));
+        cum.push(cum[k] + len * ((w[k * 2 + 1] ?? 1) - (w[k * 2] ?? 0)));
       }
       if (cum.length === l.path.length + 1) {
         for (let s = 0; s < n; s++) {
@@ -135,9 +139,10 @@ export function cutLines<L extends CutLineIn>(lines: readonly L[], ends: Readonl
     for (const [i, j] of runs) {
       if (j === i) continue;
       if (lo(i) > hi(j)) continue;
-      // (`windows` stay the line's, so the run's path starts that much further into them; its stops' metres from its own start)
+      // (`windows` sliced to the run's path entries; its stops' metres from its own start)
       const stopS = sm && cum.length === l.path.length + 1 ? [sm.slice(i, j + 1).map((m) => m - cum[lo(i)]), []] : undefined;
-      const run = { ...l, stops: l.stops.slice(i, j + 1), path: l.path.slice(lo(i), hi(j)), from: i, stopS, ...(l.windows ? { pathStart: (l.pathStart ?? 0) + lo(i) } : {}) } as CutRun<L>;
+      const runWin = w.length ? w.slice(lo(i) * 2, hi(j) * 2) : undefined;
+      const run = { ...l, stops: l.stops.slice(i, j + 1), path: l.path.slice(lo(i), hi(j)), from: i, stopS, runRows: undefined, ...(runWin ? { windows: runWin } : {}) } as CutRun<L>;
       const A = i > 0 ? goes(lo(i), -1, lo(i - 1)) : null, B = j < n - 1 ? goes(hi(j), 1, hi(j + 1)) : null;
       if (A) run.cutA = A;
       if (B) run.cutB = B;

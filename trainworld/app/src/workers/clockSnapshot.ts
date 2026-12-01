@@ -5,6 +5,7 @@ import { ascendingBy, checkPatches, freshNow, sameBuilt } from "../game/worldDif
 import { timed } from "../game/stepTimes";
 import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopOnly, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState } from "./protocol";
+import { backPathOf } from "../map/runRows";
 import { letterOf } from "../game/lineLetter";
 
 /** T-3542: a line of four or five rows' figures (`ClockLine.rows`) as the panels read them. */
@@ -75,7 +76,7 @@ function samePaths(a: readonly ClockState["lines"][number][], b: readonly ClockS
   for (let i = 0; i < a.length; i++) {
     const x = a[i], y = b[i];
     if (x === y) continue;
-    const xb = x.back ?? [], yb = y.back ?? [], xp = planPathOf(x), yp = planPathOf(y);
+    const xb = backPathOf(x.runRows), yb = backPathOf(y.runRows), xp = planPathOf(x), yp = planPathOf(y);
     if (x.id !== y.id || xp.length !== yp.length || xb.length !== yb.length) return false;
     for (let k = 0; k < xp.length; k++) if (xp[k] !== yp[k]) return false;
     for (let k = 0; k < xb.length; k++) if (xb[k] !== yb[k]) return false;
@@ -107,7 +108,7 @@ function edgeLinesOf(lines: readonly ClockState["lines"][number][]): Map<number,
 function lineEdgesOf(l: ClockState["lines"][number]): number[] {
   let ids = lineEdgeIds.get(l);
   // T-3101: a way back that takes other track counts too
-  if (!ids) lineEdgeIds.set(l, ids = [...new Set(planPathOf(l).concat(l.back ?? []).map((p) => p >> 1))]);
+  if (!ids) lineEdgeIds.set(l, ids = [...new Set(planPathOf(l).concat(backPathOf(l.runRows)).map((p) => p >> 1))]);
   return ids;
 }
 /** T-4150 stage 2: the lines over each edge of `to` from `was`, those of `from`: new arrays for the edges of the lines
@@ -533,7 +534,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       stretches: Array.from({ length: l.stretchSpeeds.length / 3 }, (_, k) => ({ reached: l.stretchSpeeds[3 * k], limit: l.stretchSpeeds[3 * k + 1], why: l.stretchSpeeds[3 * k + 2] })),
       stopS: l.stopS,
       path: l.path,
-      ...(l.back?.length ? { back: l.back } : {}),
+      ...((backPathOf(l.runRows).length) ? { back: backPathOf(l.runRows) } : {}),
       dwellS: l.dwell,
       turnaroundS: l.turnaround,
       shift: l.shift,

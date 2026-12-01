@@ -6,6 +6,8 @@
 
 import { anchor, kAtY, type Anchor } from "../map/geo";
 import { SAMPLE_M, type Beside, type EdgeSamples } from "../map/corridors";
+import { runWindowsOf } from "../map/lineRows";
+import type { RunRows } from "../map/runRows";
 
 /** a platform this close to a line's track (m), and parallel to it, is passed by the line */
 export const NEAR_M = 35;
@@ -32,9 +34,9 @@ function below(c: Float64Array, v: number): number {
   return lo;
 }
 
-/** `windows`, `pathStart`: per entry of the plan's path from `pathStart`, the stretch of its piece the line runs; `stopS`:
+/** `runRows` / `windows`: per entry of `path`, the stretch of its piece the line runs; `stopS`:
  * run 0's metres along `path` to each stop (protocol.ts `ClockLine`) */
-export interface GraphLine { id: number; ok: boolean; bus?: unknown; path: number[]; stops: number[]; colour: string; fast?: boolean; tram?: boolean; oneWay?: boolean; loopKind?: number; from?: number; cutA?: [number, number]; cutB?: [number, number]; windows?: number[]; pathStart?: number; stopS?: [number[], number[]] }
+export interface GraphLine { id: number; ok: boolean; bus?: unknown; path: number[]; stops: number[]; colour: string; fast?: boolean; tram?: boolean; oneWay?: boolean; loopKind?: number; from?: number; cutA?: [number, number]; cutB?: [number, number]; runRows?: RunRows; windows?: number[]; stopS?: [number[], number[]] }
 export interface GraphEdge { id: number; a: number; b: number; lengthM?: number }
 
 export interface DiagramGraph {
@@ -281,11 +283,9 @@ export function diagramGraph(lines: readonly GraphLine[], edges: readonly GraphE
     let arc = 0;
     /** per path entry, where it starts along the line (local units) and its piece's length there */
     const arcAt: number[] = [], lenAt: number[] = [];
+    const w = l.windows ?? runWindowsOf(l.runRows, l.path);
     /** the stretch of entry k's piece the line runs, as shares from its end a */
-    const windowOf = (k: number): [number, number] => {
-      const w = l.windows, wk = ((l.pathStart ?? 0) + k) * 2;
-      return [w?.[wk] ?? 0, w?.[wk + 1] ?? 1];
-    };
+    const windowOf = (k: number): [number, number] => [w[k * 2] ?? 0, w[k * 2 + 1] ?? 1];
     l.path.forEach((code, k) => {
       const e = code >> 1, back = (code & 1) === 1, ed = ends.get(e);
       if (!ed) return;

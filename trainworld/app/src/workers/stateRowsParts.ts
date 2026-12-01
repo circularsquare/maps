@@ -102,12 +102,6 @@ export interface RowEnv {
   complexInputs?(a: TrackApi): ComplexInputs;
 }
 
-/** T-4037: `TrackApi.line_path_windows` as `ClockLine.windows`: empty where every entry runs its whole piece */
-export function windowsOf(w: Float64Array): number[] {
-  for (let i = 0; i < w.length; i += 2) if (w[i] > 0 || w[i + 1] < 1) return Array.from(w);
-  return [];
-}
-
 /** What a line row holds that costs several model calls and changes only when the line's service or
  * net does. `passed` is in the state, not asked for after it, so the line panel never draws new stops
  * with old gaps (T-648). */
@@ -129,15 +123,8 @@ export interface Heavy {
   planPath: number[];
   stopStart: number;
   pathStart: number;
-  /** T-3117: the return run's path where it is not `path` backward (`TrackApi.line_back_path`), else empty */
-  back: number[];
   /** T-3348: the return run's stations where one differs from `stops` (`TrackApi.line_back_stops`), else empty */
   backStops: number[];
-  /** T-4034: `ClockLine.tracks` and `backTracks`, empty where absent */
-  tracks: number[];
-  backTracks: number[];
-  /** T-4037: `ClockLine.windows`, empty where absent */
-  windows: number[];
   /** T-4811: `ClockLine.runRows` */
   runRows: RunRows | undefined;
   fromStart: number[][];
@@ -567,11 +554,7 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
     groupSymbol: a.line_group_symbol(id),
     groupColour: ((c) => (c < 0 ? "" : hex(c)))(a.line_group_colour(id)),
     outer: [...a.line_group_outer(id)].map((group, k) => ({ group, name: a.line_group_outer_name(id, k), symbol: a.line_group_outer_symbol(id, k), colour: ((c) => (c < 0 ? "" : hex(c)))(a.line_group_outer_colour(id, k)) })),
-    back: [...a.line_back_path(id)],
     backStops: [...a.line_back_stops(id)],
-    tracks: [...a.line_path_tracks(id)],
-    backTracks: [...a.line_back_tracks(id)],
-    windows: windowsOf(a.line_path_windows(id)),
     runRows: runRowsOf(a.line_run_rows(id)),
     fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),
     stopS: [[...a.line_stop_s(id, 0)], [...a.line_stop_s(id, 1)]],

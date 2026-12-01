@@ -71,7 +71,7 @@ impl TrackApi {
         if let Some(r1) = self.drawn_run(id, 1) {
             let r1 = &r1.runs[1];
             let p1 = r1.piece_path(net);
-            if p0.len() == p1.len() && p0.iter().rev().zip(&p1).all(|(&a, &b)| net.reverse_entry(a) == b) {
+            if p0.len() == p1.len() && p0.iter().rev().zip(&p1).all(|(&a, &b)| net.reverse_entry(a) == b && (!net.drawn_by_track(path_edge(a)) || path_key(a) == path_key(b))) {
                 flags += MIRROR;
             } else {
                 back = rows(net, &p1, &stretches(r1));

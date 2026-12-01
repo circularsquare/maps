@@ -93,6 +93,26 @@ export function lineRows(rr: RunRows | undefined, planPath: readonly number[], r
   return { entries, back: backE, taken, windows, key: [...rr.own, -1, ...rr.back, -1, ...rr.faded] };
 }
 
+/** T-4814: per entry of run 0's `path`, its window `[lo, hi]` from `rr.own`, or empty where every entry runs its whole piece
+ * (for readers that only need run 0's windows, such as the schematic cut and graph). */
+export function runWindowsOf(rr: RunRows | undefined, path: readonly number[]): number[] {
+  if (!rr || !rr.own.length || !path.length) return [];
+  const f = matchRows(rr.own, path, 0, path.length);
+  if (!f) return [];
+  const out: number[] = [];
+  let any = false;
+  for (let k = 0; k < path.length; k++) {
+    let lo = 1, hi = 0;
+    for (let r = f[k]; r < f[k + 1]; r++) {
+      lo = Math.min(lo, rr.own[r * ROW + 2]);
+      hi = Math.max(hi, rr.own[r * ROW + 3]);
+    }
+    if (lo > 0 || hi < 1) any = true;
+    out.push(lo, hi);
+  }
+  return any ? out : [];
+}
+
 /** T-4813: a part of a piece's window (fractions from its end a) and the stroke segment that draws it */
 export interface Cover {
   lo: number;
