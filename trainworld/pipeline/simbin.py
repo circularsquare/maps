@@ -4,11 +4,101 @@
 that tree. TW_SIM_DIR names a copy of sim/ to build from while the tree's own is mid-edit, with
 TW_CARGO_TARGET_DIR a target of its own so the shared binaries are not overwritten.
 """
+import contextlib
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
+
+# T-5050: cargo/rustc compile or manifest errors (never a compiled binary's own runtime panic or exit)
+_COMPILE_ERR = re.compile(
+    r"^(?:error\[E\d{4}\]:.*|error: could not compile `[^`]+`.*|error: failed to (?:parse|load) manifest\b.*)",
+    re.MULTILINE,
+)
+
+
+def compile_error(text):
+    """The first cargo/rustc compile error line in `text`, or None (T-5050)."""
+    if not text:
+        return None
+    m = _COMPILE_ERR.search(text)
+    return m.group(0).strip() if m else None
+
+
+def _wait_landing(root, say=None):
+    """Wait while a landing is merging in `root` (data/work/landing.lock), so sim/ is not copied mid-merge."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import shared_lock
+    lock = Path(root) / "data/work/landing.lock"
+    said = False
+    while shared_lock.lock_file_live(lock):
+        if not said:
+            (say or (lambda m: print(m, flush=True)))("    a landing is under way: waiting before copying sim/")
+            said = True
+        time.sleep(5)
+
+
+def freeze_sim(root, say=None):
+    """T-5050: copy `root/sim` (without target/ and pkg/) into a temp folder with `data` and `app`
+    junctions beside it, so a data run builds from the sim it started with even if landings change or
+    break the main tree's sim/ mid-run. Returns (top, sim_dir), or (None, None) when root has no
+    sim/Cargo.toml."""
+    root = Path(root).resolve()
+    src = root / "sim"
+    if not (src / "Cargo.toml").exists():
+        return None, None
+    _wait_landing(root, say=say)
+    top = Path(tempfile.mkdtemp(prefix="tw-frozen-sim-"))
+    try:
+        shutil.copytree(src, top / "sim", ignore=shutil.ignore_patterns("target", "pkg"))
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        for name in ("data", "app"):
+            target = (root / name).resolve()
+            if not target.exists():
+                continue
+            link = top / name
+            if os.name == "nt":
+                r = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                                   capture_output=True, text=True, creationflags=flags)
+                if r.returncode:
+                    raise OSError(f"could not link {name} into frozen sim copy: {r.stdout}{r.stderr}")
+            else:
+                os.symlink(target, link, target_is_directory=True)
+    except BaseException:
+        drop_frozen_sim(top)
+        raise
+    return top, top / "sim"
+
+
+def drop_frozen_sim(top):
+    """Remove a frozen sim copy: junctions first (rmdir, never rmtree through them), then the rest."""
+    if top is None:
+        return
+    top = Path(top)
+    for name in ("data", "app"):
+        link = top / name
+        if os.path.lexists(link):
+            try:
+                os.rmdir(link) if os.name == "nt" else os.unlink(link)
+            except OSError:
+                return  # never rmtree while a junction to data/ or app/ could still be live
+    shutil.rmtree(top, ignore_errors=True)
+
+
+@contextlib.contextmanager
+def frozen_sim(root, say=None):
+    """Context manager for `freeze_sim` / `drop_frozen_sim`. Yields `sim_dir` (or None)."""
+    top, sim = freeze_sim(root, say=say)
+    try:
+        yield sim
+    finally:
+        drop_frozen_sim(top)
 
 
 def env(root, jobs="2"):

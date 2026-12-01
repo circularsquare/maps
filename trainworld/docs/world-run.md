@@ -49,10 +49,12 @@ extract's read 1 while builds go on, builds waiting meanwhile (T-1978, T-1980); 
 waits, under the `osm-open` lock, until its node index (up to 6 GB) fits under Windows' free commit, up to 4 h (T-1080); the join's steps,
 which run with no build, take all N. `--port` its own Vite
 for the browser check (default 6360); a run stops at its start, and before each gate, when
-something already answers on that port (T-1079, T-1986). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR` when the tree's
-`sim/` may be mid-edit (`docs/adding-a-city-by-hand.md` 4); the run prints, and reports as a problem, every file where that
-copy is not HEAD's `sim/`, saying which match the tree (a change not yet committed). Run it in the
-background and wait once for the process.
+something already answers on that port (T-1079, T-1986). Unless `TW_SIM_DIR` is already set, a run (and every
+`tools/rebuildq.py` job) freezes `sim/` into a temp copy with `data` and `app` junctions at its start, waiting out any
+`landing.lock` merge first, so landings mid-run neither recompile nor break steps in flight (T-5050; removed when the run
+ends). Set `TW_SIM_DIR` and `TW_CARGO_TARGET_DIR` to point at a specific copy instead (`docs/adding-a-city-by-hand.md` 4);
+the run prints, and reports as a problem, every file where an external copy is not HEAD's `sim/`, saying which match the
+tree (a change not yet committed). Run it in the background and wait once for the process.
 
 **Rebuilding shipped rows** (T-4659): `run --rows a,b --rebuild T-123` (`plan` with the same flags shows it, writing
 nothing). It refuses the whole call if any row is built, gated, held, claimed by a live run, or shipped but missing
@@ -339,12 +341,14 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
   steps (they run in their own process group, so ctrl-c does not reach them). Gating and joining
   wait for the next run, which takes up `built` rows without rebuilding them and first takes any
   unshipped row out of the registry. The run ends by printing `status`.
-- **Run faults** stop the run and park nothing for them (T-764, T-773): a `TW_SIM_DIR` copy whose
+- **Run faults** stop the run and park nothing for them (T-764, T-773, T-5050): a `TW_SIM_DIR` (or frozen) copy whose
   `data/packs` or `app/src/game/registry.json` beside it is not this tree's (a missing `data` or
   `app` junction is made again to this tree's and noted in the report's problems, T-779; checked
-  at the start, before and after each gate, and before each joint solve), and a gate or re-gate
+  at the start, before and after each gate, and before each joint solve), a Cargo/rustc compile error in any step
+  (`build_everyday`, a row build, `register`, a joint solve or the market step; T-5050), a gate or re-gate
   that leaves a row with no result file (the gate itself died; a pack's own error is a FAIL in its
-  result), and a browser check that failed the same way on 3 or more rows of a chunk. The rows stay `built`, the region's downloads stay on disk and a joint group is
+  result), and a browser check that failed the same way on 3 or more rows of a chunk. The rows stay `built` (or registered
+  for a joint solve / market fault), the region's downloads stay on disk and a joint group is
   restored; fix the fault and run again. The
   runner exits with code 2 and the report's `fault` says what happened.
 - **A scratch tree** (`--root data/work/<task>/trainworld`, with `data/raw` a junction to this

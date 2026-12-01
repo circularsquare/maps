@@ -169,6 +169,29 @@ def run_commit():
     return mod
 
 
+def simbin_mod():
+    """pipeline/simbin (the runner runs with -I, so the pipeline is not on the path)."""
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    import simbin
+    return simbin
+
+
+def step_compile_error(log, tail=None):
+    """T-5050: the cargo/rustc compile error in the latest step written to `log` (from its last
+    `### ` header), or in `tail` when the log is absent (tests). None when not a compile error."""
+    text = None
+    if log is not None:
+        p = Path(log)
+        if p.exists():
+            raw = p.read_text(encoding="utf-8", errors="replace")
+            idx = raw.rfind("\n### ")
+            text = raw[idx + 1:] if idx >= 0 else raw
+    if text is None and tail is not None:
+        text = str(tail)
+    return simbin_mod().compile_error(text)
+
+
 # ================================================================ a step, in its own process
 
 def _norm(p):
@@ -417,6 +440,7 @@ class Run:
         self.stopping = False
         self.vite = None
         self.frozen = None  # the gate's copy of app/ (freeze_app, T-2298)
+        self.frozen_sim = None  # the run's copy of sim/ (freeze_sim, T-5050)
         self.everyday = None  # the gate's rates test, built once a run (build_everyday)
         self.report = {"batch": self.batch, "root": str(self.root), "jobs": self.jobs, "rows": {}, "regions": []}
 
@@ -502,6 +526,8 @@ class Run:
         t = threads or self.jobs
         e = dict(os.environ, OMP_NUM_THREADS=str(t), OPENBLAS_NUM_THREADS=str(t), MKL_NUM_THREADS=str(t),
                  RAYON_NUM_THREADS=str(t), CARGO_BUILD_JOBS=str(t), PYTHONIOENCODING="utf-8", **(env or {}))
+        if self.frozen_sim and "TW_SIM_DIR" not in e:
+            e["TW_SIM_DIR"] = str(self.frozen_sim / "sim")
         if self.scratch:
             e["TW_RUN_ROOT"] = str(self.root)
         log = Path(log)
@@ -810,6 +836,7 @@ class Run:
         self.sim_vs_head()
         gated = []
         try:
+            self.freeze_sim()
             self.everyday = None if self.o.get("build_only") else self.build_everyday()
             self.country_inputs(rows)
             gated = self.run_regions(regs)
@@ -844,6 +871,7 @@ class Run:
         finally:
             if self.everyday:
                 self.everyday.unlink(missing_ok=True)
+            self.drop_frozen_sim()
         self.report["seconds"] = round(time.time() - t0)
         self.report["stopped"] = self.stop_asked()
         self.commit_outputs()
@@ -879,6 +907,7 @@ class Run:
             self.sim_vs_head()
             self.report["regions"].append({"n": 0, "extracts": [], "rows": ids, "seconds": {}})
             try:
+                self.freeze_sim()
                 self.everyday = self.build_everyday()  # the re-gate's rates test (T-3682); built before the packs lock is held
                 with self.held("packs", "joint solve"):
                     self.wait_gates()
@@ -897,6 +926,7 @@ class Run:
             finally:
                 if self.everyday:
                     self.everyday.unlink(missing_ok=True)
+                self.drop_frozen_sim()
                 self.unclaim()
             self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
             self.report["stopped"] = False
@@ -955,13 +985,36 @@ class Run:
         print("  " + msg, flush=True)
         self.report.setdefault("problems", []).append(msg)
 
+    def sim_dir(self):
+        """The sim/ copy this run builds from (caller's TW_SIM_DIR, else our frozen_sim), or None."""
+        if os.environ.get("TW_SIM_DIR"):
+            return Path(os.environ["TW_SIM_DIR"])
+        return (self.frozen_sim / "sim") if self.frozen_sim else None
+
+    def freeze_sim(self):
+        """T-5050: freeze sim/ for the run when the caller set no TW_SIM_DIR (and not a --root scratch
+        tree), so landings mid-run neither recompile nor break steps in flight."""
+        if os.environ.get("TW_SIM_DIR") or self.scratch or self.frozen_sim is not None:
+            return
+        try:
+            top, sim = simbin_mod().freeze_sim(self.root)
+        except OSError as x:
+            raise RunFault(f"could not freeze sim/ for the run: {x}")
+        if top is not None:
+            self.frozen_sim = top
+            print(f"  sim/ is frozen at {sim}", flush=True)
+
+    def drop_frozen_sim(self):
+        top, self.frozen_sim = self.frozen_sim, None
+        simbin_mod().drop_frozen_sim(top)
+
     def check_sim(self):
-        """The TW_SIM_DIR copy's `data` and `app` junctions beside it, which the gate's rates test and
+        """The TW_SIM_DIR (or frozen) copy's `data` and `app` junctions beside it, which the gate's rates test and
         the joint solve read (T-616): missing, they fail every row, so the run stops instead (T-764)."""
-        sim = os.environ.get("TW_SIM_DIR")
+        sim = self.sim_dir()
         if not sim:
             return
-        sim, bad = Path(sim), []
+        bad = []
         if not (sim / "Cargo.toml").exists():
             bad.append(f"{sim / 'Cargo.toml'} missing")
         for rel, want in (("data/packs", self.packs), ("app/src/game/registry.json", self.reg_path)):
@@ -986,9 +1039,10 @@ class Run:
         the sim the gate reads (TW_SIM_DIR, else the tree's sim/) and copied beside the run's locks,
         so every region's gate runs the same binary however sim/ changes meanwhile (a recompile
         took 10-65 minutes). None if it does not build: each gate then builds the test itself."""
-        sim = Path(os.environ.get("TW_SIM_DIR") or self.root / "sim")
+        sim = self.sim_dir() or (self.root / "sim")
         log = self.logs / "everyday-test.log"
         e = dict(os.environ, CARGO_BUILD_JOBS=str(self.jobs))
+        e["CARGO_TARGET_DIR"] = os.environ.get("TW_CARGO_TARGET_DIR") or str(self.root / "data/work/target")
         e["PATH"] = os.path.join(os.path.expanduser("~"), ".cargo", "bin") + os.pathsep + e.get("PATH", "")
         t0 = time.time()
         cargo = shutil.which("cargo", path=e["PATH"])
@@ -1006,6 +1060,9 @@ class Run:
                 if m.get("reason") == "compiler-artifact" and m.get("executable") and m.get("profile", {}).get("test"):
                     exe = m["executable"]
         if p.returncode != 0 or not exe:
+            err = step_compile_error(log)
+            if err:
+                raise RunFault(f"sim/ did not compile ({err}; see {log})")
             print(f"  the gate's rates test did not build ({log}); each gate builds it", flush=True)
             return None
         out = self.work / "world_run" / f"everyday-{self.batch}{Path(exe).suffix}"
@@ -1288,11 +1345,22 @@ class Run:
         for s in order:
             mod, args = cmds[s]
             big = r["people"] > BIG_PEOPLE
-            ok, secs, tail = self.step(mod, args, f"{L}.{s}.log", threads=self.threads, big=big)
+            log_path = f"{L}.{s}.log"
+            ok, secs, tail = self.step(mod, args, log_path, threads=self.threads, big=big)
+            if not ok:
+                err = step_compile_error(log_path, tail)
+                if err:
+                    self.stopping = True
+                    raise RunFault(f"{cid} {s}: sim/ did not compile ({err}; see {log_path})")
             if not ok and not str(tail).startswith("stopped after"):
                 time.sleep(60)  # once more: most failures here are a download or a server's timeout
-                ok, secs2, tail = self.step(mod, args, f"{L}.{s}.log", threads=self.threads, big=big)
+                ok, secs2, tail = self.step(mod, args, log_path, threads=self.threads, big=big)
                 secs += secs2
+                if not ok:
+                    err = step_compile_error(log_path, tail)
+                    if err:
+                        self.stopping = True
+                        raise RunFault(f"{cid} {s}: sim/ did not compile ({err}; see {log_path})")
             steps[s] = secs
             if not ok:
                 self.set_row(cid, steps=steps)
@@ -1420,9 +1488,13 @@ class Run:
             for i in ids:
                 self.park(i, f"gate snapshot failed: {str(tail)[-300:]}")
             return []
-        ok, _, tail = self.step("register", ids + ["--market"], f"{L}.register.log")
+        reg_log = f"{L}.register.log"
+        ok, _, tail = self.step("register", ids + ["--market"], reg_log)
         if not ok:
             self.unregister(ids)
+            err = step_compile_error(reg_log, tail)
+            if err:
+                raise RunFault(f"register: sim/ did not compile ({err}); the rows stay built for the next run (see {reg_log})")
             for i in ids:
                 self.park(i, f"register failed: {str(tail)[-300:]}")
             return []
@@ -1712,11 +1784,15 @@ class Run:
         minutes on a busy machine); a hung step is still told by QUIET_S's stack dump."""
         zones = len(self.registry()["cities"])
         limit = MARKET_BASE_S + MARKET_S_PER_ZONE * zones
+        mlog = f"{L}.market.log"
         if ids:
-            ok, _, tail = self.step("register", ids + ["--market", "--trips"], f"{L}.market.log", limit=limit)
+            ok, _, tail = self.step("register", ids + ["--market", "--trips"], mlog, limit=limit)
         else:
-            ok, _, tail = self.step("market_zones", ["--rows"], f"{L}.market.log", limit=limit)
+            ok, _, tail = self.step("market_zones", ["--rows"], mlog, limit=limit)
         if not ok:
+            err = step_compile_error(mlog, tail)
+            if err:
+                raise RunFault(f"market step: sim/ did not compile ({err}; see {mlog})")
             # the packs are registered and gated; a market failure leaves them so and says it
             self.report.setdefault("problems", []).append(f"market step failed: {str(tail)[-300:]}")
             return ok
@@ -1758,6 +1834,7 @@ class Run:
             print(f"batch {self.batch}: the market step again for {len(want)} ids; jobs {self.jobs}; logs {self.logs}", flush=True)
             t0 = time.time()
             try:
+                self.freeze_sim()
                 with self.held("packs", "market step"):
                     self.wait_gates()
                     order = [c["id"] for c in self.registry()["cities"]]
@@ -1777,6 +1854,8 @@ class Run:
             except RunFault as x:
                 self.report["fault"] = str(x)
                 print(f"\nRUN FAULT, the market step stops: {x}", flush=True)
+            finally:
+                self.drop_frozen_sim()
             self.report["seconds"] = round(time.time() - t0)
             self.report["stopped"] = False
             self.commit_outputs()
@@ -1814,6 +1893,7 @@ class Run:
             print(f"batch {self.batch}: the solves for seamless pairs that moved; jobs {self.jobs}; logs {self.logs}", flush=True)
             self.sim_vs_head()
             try:
+                self.freeze_sim()
                 with self.held("packs", "seamless solves"):
                     self.wait_gates()
                     moved = self.seams(L)
@@ -1830,6 +1910,8 @@ class Run:
             except RunFault as x:
                 self.report["fault"] = str(x)
                 print(f"\nRUN FAULT, the solves stop: {x}", flush=True)
+            finally:
+                self.drop_frozen_sim()
             self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
             self.report["stopped"] = False
             self.commit_outputs()
@@ -1938,6 +2020,11 @@ class Run:
                 except RunFault:
                     self.restore(g, bak)
                     raise
+                err = step_compile_error(f"{tag}.log", tail)
+                if err:
+                    self.restore(g, bak)
+                    raise RunFault(f"joint group {name}: {mod} failed because sim/ did not compile ({err}); "
+                                   f"the group is restored and its new packs ({' '.join(new)}) stay registered for the next run (see {tag}.log)")
                 fail = f"{mod} failed: {str(tail)[-300:]}"
                 break
         if fail is None:

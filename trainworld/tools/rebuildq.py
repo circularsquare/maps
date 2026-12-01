@@ -89,6 +89,7 @@ sys.path.insert(0, str(HERE.parent / "pipeline"))
 import freeze  # noqa: E402
 import run_commit  # noqa: E402
 import shared_lock  # noqa: E402
+import simbin  # noqa: E402
 
 sys.path.insert(0, str(_maps))
 import cores as ledger  # noqa: E402
@@ -337,9 +338,14 @@ def exec_job(jid):
                 out.write(f"{stamp()} backup {dest}: {what}\n")
             cmd = [str(a).replace("{py}", str(PY)).replace("{cores}", str(granted)).replace("{maps}", str(MAPS))
                    for a in job["cmd"]]
+            env = {**os.environ, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
+            if not env.get("TW_SIM_DIR"):
+                sim = hold.enter_context(simbin.frozen_sim(TW, say=lambda s: out.write(f"{stamp()} {s.strip()}\n")))
+                if sim is not None:
+                    env["TW_SIM_DIR"] = str(sim)
+                    out.write(f"{stamp()} sim/ frozen at {sim}\n")
             out.write(f"{stamp()} {subprocess.list2cmdline(cmd)}\n")
             out.flush()
-            env = {**os.environ, "TW_CORES": str(granted), "REBUILDQ_JOB": jid, "PYTHONUNBUFFERED": "1"}
             rc = subprocess.run(cmd, cwd=str(MAPS), stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                 env=env, creationflags=NO_WINDOW if os.name == "nt" else 0).returncode
             out.write(f"{stamp()} exit {rc}\n")
