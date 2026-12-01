@@ -52,7 +52,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4863 [P1] {L:track-rework} Tail tracks trains turn back on
   - Context: Promoted into 0.5 by Anita 11-30 (4.3): allow tail tracks and allow placing the turnback crossover past the station when the arrival side lacks room (refuse only if no room on either side); folds with T-5049/T-5054 and notes/T-5120.md.
   - Goal: A line set to turn on a drawn tail track runs there and back.
-- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m1)
+- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m1-fix)
   - Context: Design approved by Anita 11-30 (blueprint overlay, full Construct price, slide mid-track stations, selected-only + Ctrl+Z undo, free upgrades and 400 m passage limit). Ready for M1-M3 per notes/T-4864.md.
   - Goal: Dragging a built curve or station moves it as a blueprint; lines keep their stops.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
@@ -176,7 +176,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The Uzbekistan census fix (11-28) is right; only the rebuild is left: t4647-uz-plan then t4647-uz, no longer behind Spain's rebuild, waiting for disk. Close with admin_totals.py shipped UZ UZ26 on the new packs: Tashkent's 12 districts within 0.80-1.25x.
   - Goal: Tashkent's districts at their published figures on 8800.
   - Other: notes/T-4647.md; worth a census check next: Thailand, Kyrgyzstan, Vietnam
-- T-4651 [P2] {L:code-health} {after:country batch 3} Country rules out of world_plan.py
+- T-4651 [P2] {L:code-health} {after:country batch 3} Country rules out of world_plan.py (taking, 2026-12-01, agent country-rules-split)
   - Context: Code health review 11-28: world_plan.py is 3,753 lines; per-country tables (ZONE_RULES and about 15 more) sit in it and most of its commits add rows.
   - Goal: The tables in one data-only file and world_plan.py split in three, a zones dry run identical before and after.
   - Other: notes/code-health-2026-11-28-pipeline.md
@@ -261,7 +261,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3556 [P4] {L:checks} MCP server for outside agents, and Attach my game
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
-- T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
+- T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs (taking, 2026-12-01, agent osm-water-piers)
   - Context: From T-3553: NYC and 8 other US packs (nyc, phl, bos, wdc, bal, pvd, nhv, spf, wor) use TIGER water, up to 116-178 m off the drawn water around Brooklyn's piers, the biggest shore error in the game. You, 2026-11-17: "sure queue it for a night run". osm_water.py must cut piers first; built track there gets re-priced.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, rebuilt on a night run; NYC's shore error within the OSM packs' range (p99 about 13-20 m).
   - Other: notes/T-3553.md
@@ -696,10 +696,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4977 [P2] {L:passing-tracks} Lengthen a loop station's platform past its loop
   - Context: A platform made longer than its loop's double track (the platform plus 20 m past each end) is refused with PlatformJoint, as double track cannot join single mid-platform. Needs the loop extended into the single pieces beside it, in the same edit. Notes/T-3971.md.
   - Other: notes/T-3971.md
-- T-5039 [P2] {L:passing-tracks} Stretched headway lines drift off their express (taking, 2026-12-01, agent stretched-headway-overtake)
-  - Context: A headway line whose round trip is up to 0.5% over whole headways runs a slightly longer headway (T-2607). Overtake plans treat it as its headway, but trains drift against the express all day, some miss their next departure, and it stands a headway more at each end: 14 trains where 13 keep 10 minutes.
-  - Goal: A headway line timed with a faster line at passing stations keeps in step with it; the Shinkansen 10/10 test needs no headway more.
-  - Other: Found by T-3972 (AUTO_SLACK 1.0 times it cleanly). notes/T-3972.md
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
   - Context: The All setting already shows and snaps to abandoned and freight rail (v0.4.0, v0.4.3). Players also want lines under construction, which the pipeline skips, and abandoned stations; some Japanese abandoned lines are missing (1795389654).
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
@@ -714,7 +710,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5006 [P3] {L:track-drawing} Removing one track of a double moves the other
+- T-5006 [P3] {L:track-drawing} Removing one track of a double moves the other (taking, 2026-12-01, agent keep-one-offset)
   - Context: Removing one track of a double leaves single track on the piece's centre line, 2 m from where that track was, eased back to the double's track at its ends. Since T-4727 single track can keep an offset of its own (TrackRec::off), so it could stay put.
   - Goal: The remaining track stays where it was drawn (Tracks::keep_one keeps its slot's offset).
   - Other: notes/T-4727.md
@@ -738,7 +734,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3837 [P3] {L:buses} Ferry routes found without a waypoint, and waypoints on touch
   - Context: T-3809 added shift click waypoints. A leg is still searched only in a box around its two ports, so a sea path that leaves it (Ma Liu Shui to Sai Kung) needs a waypoint; a wider third search would find it alone. Phones have no shift click.
   - Other: notes/T-3809.md
-- T-4808 [P3] {L:buses} Very long ferries place easily
+- T-4808 [P3] {L:buses} Very long ferries place easily (taking, 2026-12-01, agent ferry-open-sea)
   - Context: Your 11-29: transatlantic ferries "struggle to find paths"; the distance limit is frustrating "even when a path of a perfectly straight line would work"; each waypoint click waits long, maybe with the whole route's length, where only the new leg should be redrawn.
   - Goal: A transatlantic ferry places with a few waypoints, open sea taken straight, and each waypoint click redraws only its new leg.
   - Other: earlier work in notes/T-3809.md, notes/T-3845.md
@@ -868,7 +864,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: pack rather than drop, "we dont really have to do anything there til we get cloesr to the limit". Measured 11-20: 5.05 GB is 55% backups, 35% current saves, 9.5% pictures; the 16 GB cap fills Dec 5-10 at today's growth. A backup stored as a difference is 6-16% of its size; packing frees about 1.26 GB now.
   - Goal: Packing deployed, with the games cap raised to about 24 GB (safe on the disk), before the store reaches 12 GB.
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-2374 [P3] {L:cleanup} Split the two demand files left
+- T-2374 [P3] {L:cleanup} Split the two demand files left (taking, 2026-12-01, agent split-demand-worker)
   - Context: Split 11-20: the clock worker (5,298 to 1,295 lines plus ten files), the renderer (2,507 to 1,155 plus three) and tools.ts (2,406 to 1,359 plus five). Left: demandClient.ts about 5,500 lines and demand.worker.ts about 2,900; they wait on binzip (T-2486), which edits demandClient.
   - Goal: Moves only, one agent per file: demandClient under 3,000 lines, demand.worker under 1,500, every new part under 1,500, no function over 400 lines; typecheck and smoke pass.
   - Other: Pieces and seams in notes/review-cleanup-2026-11-20.md; demandClient and demand.worker from notes/T-2360.md stage 7.

@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c207",
+      "text": "fixed headway lines timed at passing stations drifting off their express and needing an extra train",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5039",
+      "by": "stretched-headway-overtake",
+      "at": "2026-12-01T07:44:08Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": true
+    },
+    {
       "id": "c206",
       "text": "lines sharing one-way return legs now sit side by side in ribbons",
       "edited": null,
