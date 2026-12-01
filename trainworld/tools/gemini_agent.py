@@ -62,6 +62,7 @@ HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import agy_session  # noqa: E402
 import reports  # noqa: E402
+import win_pin  # noqa: E402
 
 TW = HERE.parent
 MAPS = Path(os.environ.get("TW_MAPS_ROOT") or TW.parent)   # the maps root (trees, runs, venv, cores.py); set only to try a copy of this file from a worktree (T-4261)
@@ -318,6 +319,7 @@ def close_game(tree, game, say):
 
 
 def run(a):
+    win_pin.pin_self()
     run_dir = Path(a.run_dir) if a.run_dir else RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M")))
     run_dir.mkdir(parents=True, exist_ok=True)
     state_path = run_dir / "state.json"
@@ -431,6 +433,7 @@ def alive(pid):
 
 
 def start(a):
+    win_pin.pin_self()
     run_dir = RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
     run_dir.mkdir(parents=True, exist_ok=True)
     args = [sys.executable, str(Path(os.path.abspath(__file__))), "run", a.name, "--brief", str(Path(os.path.abspath(a.brief))),

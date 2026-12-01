@@ -1,7 +1,9 @@
-# Keeps the lowest cores free for Anita's own work: everything a Claude session starts (agents' builds, browsers,
-# Vite, checks) is pinned to the other cores at below-normal priority. The session's own claude.exe, the OpenConsole.exe
-# above it and WindowsTerminal.exe run at AboveNormal on every core, since they draw her terminal (pinning it made typing lag 4 s). New children start unpinned,
-# so the orchestrator runs ONE loop for every session at takeover: -All -Loop 30 (each pass walks every claude.exe, so
+# Keeps the lowest cores free for Anita's own work: lightweight safety net and self-healer for user apps (T-5179:
+# runners pin themselves at startup via tools/win_pin.py and checks/cores.mjs so children inherit the pin from ms 0;
+# this loop catches any stray unpinned process under claude.exe / gemini_agent.py and restores terminal hosts).
+# The session's own claude.exe, the OpenConsole.exe above it and WindowsTerminal.exe run at AboveNormal on every core,
+# since they draw her terminal (pinning it made typing lag 4 s).
+# The orchestrator runs ONE loop for every session at takeover: -All -Loop 30 (each pass walks every claude.exe, so
 # sessions started later are covered too). A second -All -Loop exits at once while one runs (named mutex), so running it twice is harmless.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File trainworld/tools/ops/reserve_cores.ps1 -All -Loop 30
 #   powershell -File trainworld/tools/ops/reserve_cores.ps1 [-Loop 30]        only the claude.exe this shell runs under

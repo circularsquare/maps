@@ -36,6 +36,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { pinSelf } from './cores.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 // The main tree, also when this copy of the script sits in an agent's tree.
@@ -1027,7 +1028,7 @@ function rebuildWasm() {
   const cargoBin = path.join(process.env.USERPROFILE ?? '', '.cargo', 'bin');
   run('npm', ['run', 'wasm', '--prefix', path.join(maps, 'trainworld', 'app')], {
     shell: true,
-    env: { ...process.env, CARGO_BUILD_JOBS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },
+    env: { ...process.env, CARGO_BUILD_JOBS: '3', BINARYEN_CORES: '3', RAYON_NUM_THREADS: '3', PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` },
   });
 }
 
@@ -1410,6 +1411,7 @@ function finishRound(specs) {
 export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto };
 
 function main() {
+pinSelf();
 const [cmd, name, ...rest] = process.argv.slice(2);
 
 if (cmd === 'new') {

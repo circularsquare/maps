@@ -512,7 +512,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 
 - `tasks.py`, `handoff.py`, `asks.py`, `reports.py`, `brief.py`: task ledger, board, asks, reports, briefs
 - `changelog.py`, `checks_index.py`, `agent_tokens.py`, `code_health.py`, `verdict.py`: changelog, checks index, tokens, health metrics, verdicts
-- `agent_cargo.py`, `snap_wasm.py`: per-tree Cargo/WASM runner and parallel WASM builder
+- `agent_cargo.py`, `snap_wasm.py`, `win_pin.py`: per-tree Cargo/WASM runner, parallel WASM builder, Windows spawn-time core/IO pinning
 - `gemini_agent.py`, `gemini_audit.py`, `claude_audit.py`, `claude_play.py`, `agy_session.py`: unattended Gemini agents, cross-model audits, and MCP playtest runner
 - `rebuildq.py`, `chain.py`, `filelock.py`, `scratch_sweep.py`, `test_quiet.py`: rebuild queue, chained jobs, locks, scratch sweep, quiet tests
 - `mcp_server.mjs`: local stdio MCP server for `window.trainsworld.bridge`

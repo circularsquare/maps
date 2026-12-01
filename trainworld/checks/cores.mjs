@@ -14,31 +14,81 @@
 // With TW_CORES unset it claims from the ledger (`python cores.py claim`, at the maps root) and
 // releases at exit. The page gets ?demandWorkers = cores - 1 (at least 1), added by an init script.
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { cpus } from 'node:os';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { constants as osConstants, cpus, getPriority, setPriority } from 'node:os';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // cores.py finds the shared ledger itself from a worktree; the registry of which cores each check holds is the main tree's
 const TREE = fileURLToPath(new URL('../../', import.meta.url));
-const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+[\\/]?$/, '/');
+const MAPS = TREE.replace(/[\\/]\.tw-trees[\\/][^\\/]+[\\/]?$/, '/').replace(/[\\/]\.tw-snap[\\/]?$/, '/');
 const ARTIFACTS = MAPS + 'artifacts/trainworld/';
+const WIN_PIN = TREE + 'trainworld/tools/win_pin.py';
 
-const REGISTRY = ARTIFACTS + 'check-cores.json';
+const registryPath = () => process.env.TW_CORE_REGISTRY || (ARTIFACTS + 'check-cores.json');
+const ledgerPath = () => process.env.CORES_LEDGER || (MAPS + 'cores.json');
+const pythonExe = () => {
+  if (process.env.TW_PYTHON) return process.env.TW_PYTHON;
+  const venv = MAPS + 'venv/Scripts/python.exe';
+  return existsSync(venv) ? venv : 'python';
+};
 let PLAN = null;
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-const readRegistry = () => { try { return JSON.parse(readFileSync(REGISTRY, 'utf8')); } catch { return {}; } };
-const writeRegistry = (r) => { try { mkdirSync(ARTIFACTS, { recursive: true }); writeFileSync(REGISTRY, JSON.stringify(r)); } catch { /* best effort */ } };
+const readRegistry = () => { try { return JSON.parse(readFileSync(registryPath(), 'utf8')); } catch { return {}; } };
+const writeRegistry = (r) => {
+  try {
+    const p = registryPath();
+    mkdirSync(p.replace(/[\\/][^\\/]+$/, ''), { recursive: true });
+    writeFileSync(p, JSON.stringify(r));
+  } catch { /* best effort */ }
+};
 
-// Cores 0-1 stay Anita's (tools/ops/reserve_cores.ps1 keeps sessions off them too).
-const RESERVED = 2;
+// At least cores 0-1 stay Anita's; follows cores.json cap (matches tools/ops/reserve_cores.ps1 and tools/win_pin.py).
+const MIN_RESERVED = 2;
+
+export function readReserved(total = cpus().length) {
+  if (total <= 1) return 0;
+  if (total === 2) return 1;
+  const floor = Math.min(MIN_RESERVED, total - 1);
+  let cap = 0;
+  try { cap = Number(JSON.parse(readFileSync(ledgerPath(), 'utf8')).cap) || 0; } catch {}
+  if (!(cap > 0)) return floor;
+  const ceiling = Math.max(floor, total - 2);
+  return Math.max(floor, Math.min(ceiling, total - cap));
+}
 
 /** `n` core numbers from the top down, skipping those in `taken` (a bit mask) while enough remain */
-function pickCores(n, total, taken) {
+export function pickCores(n, total, taken, reserved = readReserved(total)) {
   const free = [], used = [];
-  for (let c = total - 1; c >= RESERVED; c--) (taken & (1 << c) ? used : free).push(c);
-  return [...free, ...used].slice(0, n).sort((a, b) => a - b);
+  for (let c = total - 1; c >= reserved; c--) (taken & (1 << c) ? used : free).push(c);
+  return [...free, ...used].slice(0, Math.max(1, n)).sort((a, b) => a - b);
+}
+
+/**
+ * T-5179: pin this Node process at startup off Anita's reserved bottom cores at BelowNormal/Idle CPU and VeryLow IO
+ * priority (via tools/win_pin.py), so every child (git, tsc, vite, chrome, cargo) inherits the pin from ms 0.
+ * Preserves an already narrower non-reserved affinity mask when `mask` is omitted; fails open on errors.
+ */
+export function pinSelf({ mask = null, priority = 'below_normal', ioPriority = 'very_low' } = {}) {
+  if (process.platform !== 'win32') return { pinned: false, skipped: 'non-win32' };
+  if (process.env.TW_NOPIN || process.env.TW_CORE_HOLD) return { pinned: false, skipped: 'env' };
+  try {
+    const want = priority === 'idle' ? osConstants.priority.PRIORITY_LOW : osConstants.priority.PRIORITY_BELOW_NORMAL;
+    const cur = getPriority(0);
+    // Higher niceness value = lower priority in libuv/Node; never raise Idle back up to BelowNormal.
+    if (cur < want) setPriority(0, want);
+  } catch { /* best effort */ }
+  const args = [WIN_PIN, '--pid', String(process.pid), '--priority', priority, '--io-priority', ioPriority, '--json'];
+  if (mask != null) args.push('--mask', String(mask));
+  try {
+    const r = spawnSync(pythonExe(), args, { encoding: 'utf8', windowsHide: true, timeout: 10000 });
+    const out = (r.stdout ?? '').trim();
+    if (out) return JSON.parse(out);
+    return { pinned: false, error: (r.stderr ?? '').trim() || `exit ${r.status}` };
+  } catch (e) {
+    return { pinned: false, error: String(e?.message ?? e) };
+  }
 }
 
 /** A claim of `n` cores that is taken and given back as the process starts and stops working (T-5048). */
@@ -98,13 +148,18 @@ export function corePlan({ lazy = false } = {}) {
   }
   const reg = readRegistry();
   let taken = 0;
-  for (const [pid, m] of Object.entries(reg)) { if (alive(Number(pid))) taken |= m; else delete reg[pid]; }
+  for (const [pid, m] of Object.entries(reg)) {
+    const p = Number(pid);
+    if (p === process.pid) continue;
+    if (alive(p)) taken |= m; else delete reg[pid];
+  }
   const cores = process.env.TW_CORE_MASK
     ? [...Array(total).keys()].filter((c) => Number(process.env.TW_CORE_MASK) & (1 << c))
     : pickCores(n, total, taken);
   const mask = cores.reduce((m, c) => m | (1 << c), 0);
   reg[process.pid] = mask;
   writeRegistry(reg);
+  pinSelf({ mask });
   PLAN = { n: cores.length, cores, mask, workers: Math.max(1, cores.length - 1), claimed, lease: lazyLease };
   process.on('exit', () => {
     const r = readRegistry(); delete r[process.pid]; writeRegistry(r);

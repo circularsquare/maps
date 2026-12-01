@@ -22,6 +22,57 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import rebuildq  # noqa: E402  (also puts pipeline/ on the path)
 import freeze  # noqa: E402
 import shared_lock  # noqa: E402
+import win_pin  # noqa: E402
+
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+CLAIM_NAME = "snap8800"
+CLAIM_WANT = 4
+CLAIM_MIN = 2
+
+
+def claim_cores(want=CLAIM_WANT, low=CLAIM_MIN, name=CLAIM_NAME):
+    """Claim cores via cores.py unless TW_CORES is already set by a caller. Returns (granted, claimed_here)."""
+    if os.environ.get("TW_CORES"):
+        try:
+            return max(1, int(os.environ["TW_CORES"])), False
+        except ValueError:
+            pass
+    r = subprocess.run(
+        [sys.executable, str(MAPS / "cores.py"), "claim", str(want), name, "--pid", str(os.getpid()),
+         "--min", str(low), "8800 build"],
+        cwd=str(MAPS),
+        stdout=subprocess.PIPE,
+        text=True,
+        creationflags=CREATE_NO_WINDOW,
+    )
+    if r.returncode:
+        print("no cores from the ledger; 8800 build not started", file=sys.stderr)
+        return None, False
+    last = (r.stdout.strip().splitlines() or ["2"])[-1]
+    try:
+        return max(1, min(want, int(last.split()[0]))), True
+    except ValueError:
+        return 2, True
+
+
+def release_cores(name=CLAIM_NAME):
+    subprocess.run(
+        [sys.executable, str(MAPS / "cores.py"), "release", name],
+        cwd=str(MAPS),
+        capture_output=True,
+        creationflags=CREATE_NO_WINDOW,
+    )
+
+
+def build_env(granted):
+    per_mod = max(1, int(granted) // 2)
+    return dict(
+        os.environ,
+        TW_CORES=str(int(granted)),
+        CARGO_BUILD_JOBS=str(per_mod),
+        BINARYEN_CORES=str(per_mod),
+        RAYON_NUM_THREADS=str(int(granted)),
+    )
 
 
 def take_lock(lock):
@@ -56,6 +107,7 @@ def unlike(frozen, commit):
 
 
 def main(argv):
+    win_pin.pin_self()
     log = None
     if "--log" in argv:
         i = argv.index("--log")
@@ -95,12 +147,23 @@ def main(argv):
     if held:
         print(f"another 8800 build holds {lock} (pid {held.get('pid')}, since {held.get('since')}): not started")
         return 1
-    out = open(log, "w", encoding="utf-8", errors="replace") if log else None
+    out = None
+    claimed = False
     try:
+        granted, claimed = claim_cores()
+        if granted is None:
+            return 2
+        if claimed:
+            win_pin.pin_claimed(granted)
+        env = build_env(granted)
+        out = open(log, "w", encoding="utf-8", errors="replace") if log else None
         # CREATE_NO_WINDOW: started from a console-less parent, cmd would otherwise open a window on her screen
-        rc = subprocess.run(cmd, cwd=str(MAPS), stdout=out, stderr=subprocess.STDOUT if out else None,
-                            creationflags=0x08000000).returncode
+        rc = subprocess.run(cmd, cwd=str(MAPS), env=env, stdout=out, stderr=subprocess.STDOUT if out else None,
+                            creationflags=CREATE_NO_WINDOW).returncode
     finally:
+        if claimed:
+            win_pin.release_claimed()
+            release_cores()
         lock.unlink(missing_ok=True)
         if out:
             out.close()

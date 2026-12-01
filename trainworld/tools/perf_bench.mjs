@@ -205,7 +205,7 @@ function build(src, label) {
   if (!existsSync(tt) && existsSync(join(MAPS, '.tw-snap-target'))) cpSync(join(MAPS, '.tw-snap-target'), tt, { recursive: true });
   const name = 'perfbench-build-' + label;
   if (!claim(4, name, 'perf_bench build ' + label)) throw new Error('no 4 free cores within 30 minutes: not built');
-  const env = { ...process.env, CARGO_BUILD_JOBS: '2', TW_LINK_PACKS: '1', PATH: join(process.env.USERPROFILE ?? process.env.HOME ?? '', '.cargo', 'bin') + delimiter + process.env.PATH };
+  const env = { ...process.env, TW_CORES: '4', CARGO_BUILD_JOBS: '2', BINARYEN_CORES: '2', RAYON_NUM_THREADS: '4', TW_LINK_PACKS: '1', PATH: join(process.env.USERPROFILE ?? process.env.HOME ?? '', '.cargo', 'bin') + delimiter + process.env.PATH };
   const t = Date.now();
   try {
     const app = join(tree, 'trainworld', 'app');

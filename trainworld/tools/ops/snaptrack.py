@@ -18,6 +18,9 @@ from pathlib import Path
 
 # the main tree, also when this copy of the script sits in a worktree
 _HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE.parent))
+import win_pin  # noqa: E402
+
 MAPS = (_HERE / subprocess.run(["git", "-C", str(_HERE), "rev-parse", "--git-common-dir"],
                                capture_output=True, text=True, creationflags=0x08000000).stdout.strip()).resolve().parent
 TREE = MAPS / ".tw-trees" / "tracksnap"
@@ -49,6 +52,7 @@ def git(*args, cwd=MAPS):
 
 def main(argv):
     global LOG
+    win_pin.pin_self()
     log = None
     if "--log" in argv:
         i = argv.index("--log")
@@ -73,12 +77,21 @@ def main(argv):
     env["PATH"] = str(Path.home() / ".cargo" / "bin") + os.pathsep + env["PATH"]
     if not keep_wasm:
         claim = subprocess.run([sys.executable, str(MAPS / "cores.py"), "claim", "4", "snaptrack", "--pid", str(os.getpid()), "--min", "2", "track build WASM"],
-                               cwd=str(MAPS), creationflags=NO_WINDOW, **child_io())
+                               cwd=str(MAPS), stdout=subprocess.PIPE, text=True, creationflags=NO_WINDOW)
         if claim.returncode:
             sys.exit("no cores from the ledger; not building")
+        last = (claim.stdout.strip().splitlines() or ["2"])[-1]
         try:
-            run([sys.executable, MAPS / "trainworld" / "tools" / "snap_wasm.py", MAPS / ".tw-snap-track-target", MAPS / ".tw-snap-track-target-demand", APP], MAPS, env)
+            granted = max(1, min(4, int(last.split()[0])))
+        except ValueError:
+            granted = 2
+        wasm_env = dict(env, TW_CORES=str(granted), CARGO_BUILD_JOBS=str(max(1, granted // 2)),
+                        BINARYEN_CORES=str(max(1, granted // 2)), RAYON_NUM_THREADS=str(granted))
+        win_pin.pin_claimed(granted)
+        try:
+            run([sys.executable, MAPS / "trainworld" / "tools" / "snap_wasm.py", MAPS / ".tw-snap-track-target", MAPS / ".tw-snap-track-target-demand", APP], MAPS, wasm_env)
         finally:
+            win_pin.release_claimed()
             subprocess.run([sys.executable, str(MAPS / "cores.py"), "release", "snaptrack"], cwd=str(MAPS), creationflags=NO_WINDOW, **child_io())
     for d in ("dist-new", "dist-old"):
         shutil.rmtree(APP / d, ignore_errors=True)

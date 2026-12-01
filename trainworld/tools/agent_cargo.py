@@ -29,6 +29,11 @@ import sys
 import tempfile
 import time
 
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+import win_pin  # noqa: E402
+
 TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the tree's root
 MAPS_CORES = os.path.join(TREE, "cores.py")   # finds the shared ledger itself from a worktree
 SIM = os.path.join(TREE, "trainworld", "sim")
@@ -440,8 +445,12 @@ def claim(name):
 
 
 def _cargo_env(jobs, target_dir=None):
-    # wasm-pack's wasm-opt otherwise takes every core, outside the claim (7 cores seen 11-21).
-    env = dict(os.environ, CARGO_BUILD_JOBS=str(jobs), BINARYEN_CORES=str(jobs))
+    # wasm-pack's wasm-opt, rayon pools and Rust test binaries otherwise take every core, outside the claim.
+    # Avoid RUSTFLAGS/-C codegen-units here: changing RUSTFLAGS alters Cargo fingerprints and invalidates
+    # .tw-trees/_seed/target whenever claimed cores vary (2 vs 3). Disjoint core pinning (win_pin.pin_claimed)
+    # hard-caps rustc LLVM threads and link.exe to the claimed cores with zero warm-seed cache impact.
+    s = str(jobs)
+    env = dict(os.environ, CARGO_BUILD_JOBS=s, BINARYEN_CORES=s, RAYON_NUM_THREADS=s, RUST_TEST_THREADS=s)
     cargo_bin = os.path.join(os.environ.get("USERPROFILE", ""), ".cargo", "bin")
     env["PATH"] = cargo_bin + os.pathsep + env.get("PATH", "")
     if target_dir:
@@ -449,8 +458,13 @@ def _cargo_env(jobs, target_dir=None):
     return env
 
 
+def _test_cmd(extra, jobs):
+    return ["cargo", "test", "--profile", "agent"] + list(extra) + ["--", f"--test-threads={jobs}"]
+
+
 def warm_seed(argv):
     """Refresh .tw-trees/_seed/target to match master's sim/ safely (concurrency-safe, 60 GB disk guard)."""
+    win_pin.pin_self()
     force = False
     bg = False
     dry = False
@@ -577,6 +591,7 @@ def warm_seed(argv):
 
         built_sim, built_commit = master_sim_info(maps)
         jobs = claim("rust-warm-seed")
+        win_pin.pin_claimed(jobs)
         env = _cargo_env(jobs, target_dir=staging)
         sh = os.name == "nt"
         rc = 0
@@ -594,6 +609,7 @@ def warm_seed(argv):
                     print(f"warm-seed failed ({' '.join(cmd)}, exit {rc})", file=sys.stderr)
                     return rc
         finally:
+            win_pin.release_claimed()
             subprocess.run([sys.executable, MAPS_CORES, "release", "rust-warm-seed"],
                            capture_output=True, creationflags=CREATE_NO_WINDOW)
 
@@ -643,6 +659,7 @@ def warm_seed(argv):
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("test", "check", "wasm", "cargo", "figures", "tested", "warm-seed"):
         sys.exit(__doc__)
+    win_pin.pin_self()
     if sys.argv[1] == "tested":
         sys.exit(tested())
     if sys.argv[1] == "warm-seed":
@@ -650,6 +667,7 @@ def main():
     name = "rust-" + os.path.basename(TREE)
     seed_target()
     jobs = claim(name)
+    win_pin.pin_claimed(jobs)
     env = _cargo_env(jobs)
     sh = os.name == "nt"
     rc = 0
@@ -657,7 +675,7 @@ def main():
         if sys.argv[1] == "test":
             tested_on = sim_tree()   # before the run: sim/ edited while it runs leaves a stamp that no longer matches
             for extra in ([], ["--features", "demand", "--lib"]):
-                rc = subprocess.call(["cargo", "test", "--profile", "agent"] + extra, cwd=SIM, env=env, shell=sh)
+                rc = subprocess.call(_test_cmd(extra, jobs), cwd=SIM, env=env, shell=sh)
                 if rc:
                     break
             if rc == 0:
@@ -687,6 +705,7 @@ def main():
                 pass   # no master branch to read: the bins use the tree's own json
             rc = subprocess.call(["cargo"] + sys.argv[2:], cwd=SIM, env=env, shell=sh)
     finally:
+        win_pin.release_claimed()
         subprocess.run([sys.executable, MAPS_CORES, "release", name], capture_output=True)
     sys.exit(rc)
 

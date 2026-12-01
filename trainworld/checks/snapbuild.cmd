@@ -4,7 +4,7 @@ rem Builds into dist-new beside the served dist and swaps at the end (T-2483).
 rem Run: cmd /c "trainworld\checks\snapbuild.cmd <hash> > <log> 2>&1"   (about 2.5 minutes when sim/ changed)
 set MAPS=%~dp0..\..
 git -C %MAPS%\.tw-snap checkout --detach %1 || exit /b 1
-set CARGO_BUILD_JOBS=2
+if not defined CARGO_BUILD_JOBS set CARGO_BUILD_JOBS=2
 rem packs in dist as hard links to data/packs (or to the freeze's, snapbuild-frozen.cmd), not 6 GB of copies
 set TW_LINK_PACKS=1
 set PATH=%USERPROFILE%\.cargo\bin;%PATH%

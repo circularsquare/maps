@@ -58,6 +58,7 @@ import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pinSelf } from './cores.mjs';
 
 const ME = fileURLToPath(import.meta.url);
 const TREE = fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/, '');
@@ -507,6 +508,7 @@ const EDIT = async (item) => {
 };
 
 const [cmd, ...rest] = process.argv.slice(2);
+if (cmd) pinSelf();
 if (cmd === 'serve') await serve(JSON.parse(rest[0]));
 else if (cmd === 'start') await start(parseArgs(rest));
 else if (['do', 'sim', 'edits', 'reload', 'status', 'stop'].includes(cmd)) await client(cmd, parseArgs(rest));

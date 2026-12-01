@@ -18,13 +18,73 @@ import sys
 import tempfile
 import time
 
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
+import win_pin  # noqa: E402
+
+TREE = os.path.dirname(os.path.dirname(_TOOLS_DIR))
+CORES_PY = os.path.join(TREE, "cores.py")
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+CLAIM_WANT = 4
+CLAIM_MIN = 2
+
 TRACK = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm",
          "--out-dir", "../app/src/wasm/track", "--out-name", "sim"]
 DEMAND = ["wasm-pack", "build", "../sim", "--target", "web", "--profile", "wasm",
           "--out-dir", "../app/src/wasm/demand", "--out-name", "sim", "--", "--no-default-features", "--features", "demand"]
 
 
+def split_jobs(granted):
+    """Split claimed cores across track and demand wasm-pack builds so their sum never exceeds granted."""
+    g = max(1, int(granted))
+    if g == 1:
+        return True, 1, 1
+    return False, (g + 1) // 2, g // 2
+
+
+def claim_cores(want=CLAIM_WANT, low=CLAIM_MIN):
+    """Claim cores via cores.py unless TW_CORES is already set by a caller (snap8800, snaptrack, perf_bench)."""
+    if os.environ.get("TW_CORES"):
+        try:
+            return max(1, int(os.environ["TW_CORES"])), None
+        except ValueError:
+            pass
+    name = f"snap-wasm-{os.getpid()}"
+    r = subprocess.run(
+        [sys.executable, CORES_PY, "claim", str(want), name, "--pid", str(os.getpid()),
+         "--min", str(low), "snap WASM build"],
+        stdout=subprocess.PIPE,
+        text=True,
+        creationflags=CREATE_NO_WINDOW,
+    )
+    if r.returncode:
+        sys.exit("no cores from the ledger (see above); not building WASM")
+    last = (r.stdout.strip().splitlines() or ["2"])[-1]
+    try:
+        granted = max(1, min(want, int(last.split()[0])))
+    except ValueError:
+        granted = 2
+    return granted, name
+
+
+def release_cores(name):
+    if not name:
+        return
+    subprocess.run(
+        [sys.executable, CORES_PY, "release", name],
+        capture_output=True,
+        creationflags=CREATE_NO_WINDOW,
+    )
+
+
+def _mod_env(tgt, jobs):
+    s = str(max(1, int(jobs)))
+    return dict(os.environ, CARGO_TARGET_DIR=tgt, CARGO_BUILD_JOBS=s, BINARYEN_CORES=s, RAYON_NUM_THREADS=s)
+
+
 def main():
+    win_pin.pin_self()
     # wasm-pack prints emoji; a stdout redirected to a log on Windows is cp1252 and would raise on them.
     sys.stdout.reconfigure(errors="replace")
     if len(sys.argv) not in (3, 4):
@@ -43,24 +103,46 @@ def main():
             # a half copy would be trusted next time: start the demand dir empty instead (a cold, slower build)
             shutil.rmtree(demand_dir, ignore_errors=True)
             print(f"could not seed the demand target dir ({str(e)[:200]}); building it cold")
-    jobs = os.environ.get("CARGO_BUILD_JOBS", "2")
-    runs = []
+    granted, claim_name = claim_cores()
+    if claim_name:
+        win_pin.pin_claimed(granted)
+    sequential, track_jobs, demand_jobs = split_jobs(granted)
+    specs = (("track", TRACK, track_dir, track_jobs), ("demand", DEMAND, demand_dir, demand_jobs))
     t0 = time.time()
-    for name, cmd, tgt in (("track", TRACK, track_dir), ("demand", DEMAND, demand_dir)):
-        log = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
-        env = dict(os.environ, CARGO_TARGET_DIR=tgt, CARGO_BUILD_JOBS=jobs, BINARYEN_CORES=jobs)
-        p = subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, shell=(os.name == "nt"))
-        runs.append((name, p, log))
     ok = True
-    for name, p, log in runs:
-        rc = p.wait()
-        log.seek(0)
-        print(f"===== wasm {name}: exit {rc} =====")
-        print(log.read())
-        ok = ok and rc == 0
-    print(f"wasm built in {time.time() - t0:.0f} s ({'ok' if ok else 'FAILED'})", flush=True)
-    if ok:  # T-4199: the market's corridor file, as wasm:demand makes it (a failure only warns)
-        subprocess.run(["node", "../tools/corridor_file.mjs"], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        if sequential:
+            for name, cmd, tgt, j in specs:
+                log = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
+                p = subprocess.Popen(cmd, env=_mod_env(tgt, j), stdout=log, stderr=subprocess.STDOUT,
+                                     shell=(os.name == "nt"), creationflags=CREATE_NO_WINDOW)
+                rc = p.wait()
+                log.seek(0)
+                print(f"===== wasm {name}: exit {rc} =====")
+                print(log.read())
+                log.close()
+                ok = ok and rc == 0
+        else:
+            runs = []
+            for name, cmd, tgt, j in specs:
+                log = tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace")
+                p = subprocess.Popen(cmd, env=_mod_env(tgt, j), stdout=log, stderr=subprocess.STDOUT,
+                                     shell=(os.name == "nt"), creationflags=CREATE_NO_WINDOW)
+                runs.append((name, p, log))
+            for name, p, log in runs:
+                rc = p.wait()
+                log.seek(0)
+                print(f"===== wasm {name}: exit {rc} =====")
+                print(log.read())
+                log.close()
+                ok = ok and rc == 0
+        print(f"wasm built in {time.time() - t0:.0f} s ({'ok' if ok else 'FAILED'})", flush=True)
+        if ok:  # T-4199: the market's corridor file, as wasm:demand makes it (a failure only warns)
+            subprocess.run(["node", "../tools/corridor_file.mjs"], creationflags=CREATE_NO_WINDOW)
+    finally:
+        if claim_name:
+            win_pin.release_claimed()
+            release_cores(claim_name)
     sys.exit(0 if ok else 1)
 
 
