@@ -98,14 +98,15 @@ pub(super) fn busy_spans(net: &Network, e: u32, for_auto: bool) -> Vec<(f64, f64
             busy.push((mid - clear, mid + clear));
         }
     }
-    // T-4831 g4: turnouts and crossovers stay outside a station spread's S plus 20 m
-    let spreads = net.spread_all();
-    for &(_, p) in &spreads.pushes {
-        if p.piece == e {
-            busy.push((p.s[0] - p.l[0] - SPREAD_CLEAR_M, p.s[1] + p.l[1] + SPREAD_CLEAR_M));
-        }
-    }
     if for_auto {
+        // T-4831 g4 / T-5168: auto-placed turnback crossovers stay outside a station spread's S plus 20 m;
+        // manually drawn crossovers (`!for_auto`) are allowed anywhere on the drawn rail (Anita 2026-12-01).
+        let spreads = net.spread_all();
+        for &(_, p) in &spreads.pushes {
+            if p.piece == e {
+                busy.push((p.s[0] - p.l[0] - SPREAD_CLEAR_M, p.s[1] + p.l[1] + SPREAD_CLEAR_M));
+            }
+        }
         for (a, b) in net.ramp_spans(e) {
             busy.push((a - 2.0, b + 2.0));
         }
@@ -310,8 +311,8 @@ impl TrackApi {
         if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
             return Err(no_room);
         }
-        let recs = &net.edge_recs[e as usize];
-        let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
+        let recs = net.edge_recs[e as usize].recs();
+        let d = (net.track_off_at(e, recs[slots[1]].key, clicks[1]) - net.track_off_at(e, recs[slots[0]].key, clicks[0])).abs();
         let least = geom::s_len(d, S_LEAST_V);
         let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
         let len = net.edge_len[e as usize];
@@ -346,16 +347,16 @@ impl TrackApi {
         let pcs = net.edge_pieces(e);
         let s = ends.map(|(x, y, _)| net.project(e, x, y).0);
         let dir = if s[1] >= s[0] { 1.0 } else { -1.0 };
-        let off = |slot: usize| net.edge_recs[e as usize].slot_off_m(slot);
+        let recs = net.edge_recs[e as usize].recs();
+        let (o0, o1) = (net.track_off_at(e, recs[slots[0]].key, s[0]), net.track_off_at(e, recs[slots[1]].key, s[1]));
         let at = |s: f64, off: f64, level: Lv| {
             let (x, y, th) = geom::pos_at(pcs, s);
             let o = off * net.k_at(y);
             Pi::new(x - th.sin() * o, y + th.cos() * o, 0.0, level)
         };
-        let (l, d) = ((s[1] - s[0]).abs(), (off(slots[1]) - off(slots[0])).abs());
+        let (l, d) = ((s[1] - s[0]).abs(), (o1 - o0).abs());
         let r = geom::s_radius(l, d);
         let t = l / (2.0 * (1.0 + (l / (2.0 * r)).asin().cos()));
-        let (o0, o1) = (off(slots[0]), off(slots[1]));
         let mut p1 = at(s[0] + dir * t, o0, ends[0].2);
         let mut p2 = at(s[1] - dir * t, o1, ends[1].2);
         (p1.radius, p2.radius) = (r, r);

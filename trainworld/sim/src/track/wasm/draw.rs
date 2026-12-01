@@ -838,18 +838,13 @@ pub(super) fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64),
     (own, theirs)
 }
 
-/// T-4994: the ghost polylines, per-segment km/h and `Strokes.lane` values of the pieces `pieces` laid by a route plan
-/// (`bundle_ends`), read from the trial network `net` (`drawn_tracks`, `s_cap`) with the same end easing as built track
-/// (`network.ts` `easedAlong`). Consecutive polylines are separated by a `-1.0` speed entry.
+/// T-4994 / T-5168: the ghost polylines, per-segment km/h and `Strokes.lane` values of the pieces `pieces` laid by a
+/// route plan (`bundle_ends`), read from the trial network `net` via the unified rail position evaluator
+/// (`track_off_with`: base + end easing + station spread), matching `network.ts::offsetAlong`. Consecutive polylines
+/// are separated by a `-1.0` speed entry.
 fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec<f64>, Vec<f32>, Vec<u8>) {
-    const EASE_M: f64 = 80.0;
-    const TAPER_M: f64 = 40.0;
-    const OFFSET_STEP_M: f64 = 5.0;
-    let smooth = |x: f64| {
-        let t = x.clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    };
     let drawn = net.drawn_tracks_for(pieces);
+    let spreads = net.spread_all();
     let scaled = net.frame().scaled();
     let old = geom::ramps().old;
     let mut pts = vec![];
@@ -867,48 +862,60 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         let vert = net.edge_vert(e);
         let len = net.edge_len[ei];
         let n = net.edge_tracks[ei];
-        let trs: Vec<(f64, f64, f64)> = net.piece_tracks(e).map(|t| {
-            let own = net.track(t).off as f64;
-            let end = drawn.get(&t).copied().unwrap_or([own as f32; 2]);
-            let ea = if end[0].is_finite() { end[0] as f64 } else { own };
-            let eb = if end[1].is_finite() { end[1] as f64 } else { own };
-            (own, ea, eb)
-        }).collect();
+        let trs: Vec<(crate::track::compile::TrackId, f64, [f32; 2])> = net
+            .piece_tracks(e)
+            .map(|t| {
+                let own = net.track(t).off as f64;
+                let end = drawn.get(&t).copied().unwrap_or([own as f32; 2]);
+                (t, own, end)
+            })
+            .collect();
         if trs.is_empty() {
             continue;
         }
-        let moves = trs.iter().any(|&(o, a, b)| (a - o).abs() > 1e-6 || (b - o).abs() > 1e-6);
-        // T-5121: a single-track piece whose ends lie on opposite sides of its base offset (a crossover or parting S)
-        // eases as one full-length monotonic S instead of pulling back toward `own` past EASE_M.
-        let full_s = n == 1 && (trs[0].1 - trs[0].0) * (trs[0].2 - trs[0].0) < -1e-6;
-        let reach = if n == 1 { if full_s { len } else { EASE_M.min(len) } } else { TAPER_M.min(len / 2.0).max(1.0) };
-        let off_at = |t: usize, s: f64| {
-            let (own, ea, eb) = trs[t];
-            let (da, db) = (ea - own, eb - own);
-            if da.abs() <= 1e-6 && db.abs() <= 1e-6 {
-                return own;
-            }
-            if n == 1 {
-                let ls = (if full_s { len } else { EASE_M.min(len) }).max(1e-6);
-                own + da * (1.0 - smooth(s / ls)) + db * (1.0 - smooth((len - s) / ls))
-            } else {
-                let lt = TAPER_M.min(len / 2.0).max(1.0);
-                own + da * (1.0 - s / lt).max(0.0) + db * (1.0 - (len - s) / lt).max(0.0)
-            }
+        let has_spread = spreads.pieces.contains(&e);
+        let moves = trs.iter().any(|&(_, o, end)| {
+            let ea = if end[0].is_finite() { end[0] as f64 } else { o };
+            let eb = if end[1].is_finite() { end[1] as f64 } else { o };
+            (ea - o).abs() > 1e-6 || (eb - o).abs() > 1e-6
+        });
+        let full_s = n == 1 && {
+            let (_, o, end) = trs[0];
+            let ea = if end[0].is_finite() { end[0] as f64 } else { o };
+            let eb = if end[1].is_finite() { end[1] as f64 } else { o };
+            crate::track::drawn::is_full_s(1, o, ea, eb)
         };
+        let reach = if n == 1 { if full_s { len } else { EASE_M.min(len) } } else { TAPER_M.min(len / 2.0).max(1.0) };
+        let mut zones: Vec<f64> = vec![];
+        if has_spread {
+            for &(_, p) in &spreads.pushes {
+                if p.piece == e {
+                    zones.extend([p.s[0] - p.l[0], p.s[0], p.s[1], p.s[1] + p.l[1]]);
+                }
+            }
+        }
+        let in_s = |s: f64| zones.chunks_exact(4).any(|z| (s > z[0] && s < z[1]) || (s > z[2] && s < z[3]));
+        let varies = |s: f64| (moves && (s < reach || s > len - reach)) || (has_spread && in_s(s));
+        let zone_in = |s0: f64, s1: f64| zones.iter().any(|&z| z > s0 + 1e-6 && z < s1 - 1e-6);
+        let off_at = |t: usize, s: f64| net.track_off_with(e, trs[t].0, trs[t].2, s);
         let mut ss = render_chainages(pcs, vert);
-        if moves && len > 0.0 {
+        if (moves || has_spread) && len > 0.0 {
             let mut extra = vec![];
             for w in ss.windows(2) {
                 let (s0, s1) = (w[0], w[1]);
-                if s1 - s0 > OFFSET_STEP_M && (s0 < reach || s1 > len - reach) {
+                if s1 - s0 > OFFSET_STEP_M && (varies(s0) || varies(s1) || zone_in(s0, s1)) {
                     let mut d = OFFSET_STEP_M;
                     while d < s1 - s0 - 1e-6 {
                         let s = s0 + d;
-                        if s < reach || s > len - reach {
+                        if varies(s) {
                             extra.push(s);
                         }
                         d += OFFSET_STEP_M;
+                    }
+                    for &z in &zones {
+                        if z > s0 + 1e-6 && z < s1 - 1e-6 {
+                            extra.push(z);
+                        }
                     }
                 }
             }
@@ -923,7 +930,7 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         }
         let cap = kind.v_cap_on(vert).min(net.s_cap(e).unwrap_or(f64::INFINITY));
         let lims = geom::limits(pcs, vert, old, cap);
-        let apart = n == 2 && trs.len() >= 2 && (trs[0].0 - trs[1].0).abs() > TRACK_PITCH_M + 1e-3;
+        let apart = has_spread || (n == 2 && trs.len() >= 2 && (trs[0].1 - trs[1].1).abs() > TRACK_PITCH_M + 1e-3);
         let tracks_out: Vec<Option<usize>> = if n == 1 || (n == 2 && !apart) { vec![None] } else { (0..trs.len()).map(Some).collect() };
         for only in tracks_out {
             if !pts.is_empty() {
@@ -981,6 +988,13 @@ pub(super) fn custom_way_double(net: &Network, e: u32) -> bool {
 pub(super) fn shifted_double(net: &Network, e: u32) -> bool {
     let recs = &net.edge_recs[e as usize];
     recs.n() == 2 && (recs.slot_off_m(0) + recs.slot_off_m(1)).abs() > 1e-3
+}
+
+/// T-5168: whether piece `e` is a double track pushed aside by an active station spread at chainage `s`,
+/// so single-track branches use explicit `Join::Link` + `preview_bundle_pieces` at the exact spread offset.
+pub(super) fn spread_double_at(net: &Network, e: u32, s: f64) -> bool {
+    let recs = net.edge_recs[e as usize].recs();
+    recs.len() == 2 && recs.iter().any(|r| net.spread_push_at(e, r.key, s, &[]).abs() > 1e-4)
 }
 
 /// T-4674: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners from there): aimed at the
@@ -1119,12 +1133,13 @@ pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64))
             continue;
         }
             let ab = if which == 0 { h } else { h - PI };
+        let s_end = if which == 0 { 0.0 } else { len };
         let recs = net.edge_recs[e as usize].recs();
         for t in net.piece_tracks(e) {
             let tr = net.track(t);
             let Some(slot) = recs.iter().position(|q| q.key == tr.key) else { continue };
             // (metres to the frame's units there)
-            let off = tr.off as f64 * k;
+            let off = net.track_off_at(e, tr.key, s_end) * k;
             let (x, y) = (r.x - off * ab.sin(), r.y + off * ab.cos());
             let d = (x - at.0).hypot(y - at.1);
             if best.as_ref().map_or(true, |b| d < b.0) {

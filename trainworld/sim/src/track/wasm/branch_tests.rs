@@ -523,3 +523,173 @@ fn t5145_dual_split_siding_reverse_order_keeps_double_continuous() {
         }
     }
 }
+
+/// T-5168: unified spread-aware rail position evaluator (`track_off_at`) keeps single-track branches inside an
+/// island station's S-curve, from "draw from station" (`branch_end`), from an existing split node in the S, and
+/// beside platforms (between close open-spread island stations and on a pushed outer track of a 4-track piece)
+/// aligned with the exact visually drawn rail position.
+#[test]
+fn t5168_island_branch_in_s_and_beside_platforms_matches_track_off_at() {
+    use super::draw::TEMPLATE_ISLAND;
+
+    // 1. Island station on a double: branch mid-S, "draw from station" (platform+20m), and 2nd branch at split node
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 200, "S".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", a.issues());
+    let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).unwrap();
+    let k = a.w.net.k_at(0.0);
+    let key0 = a.w.net.edge_recs[e as usize].recs()[0].key;
+    let key1 = a.w.net.edge_recs[e as usize].recs()[1].key;
+
+    // 1a. Mid-S click at x = 1650 (50 m past platform end 1600, inside 147 m S-curve)
+    let s_click = 1650.0;
+    let off_mid_s = a.w.net.track_off_at(e, key0, s_click);
+    let push_mid_s = a.pushed_at(e, key0, s_click);
+    assert!(push_mid_s > 0.5 && push_mid_s < 2.9, "pushed_at is smooth inside S-curve, not a step: {push_mid_s}");
+    assert!((off_mid_s - (2.0 + push_mid_s)).abs() < 1e-6);
+
+    let (jx, jy, _) = a.w.net.track_pos_at(e, key0, s_click);
+    a.set_route_join(&[jx, jy, f64::NAN, f64::NAN]);
+    let prev = a.preview_route(&ends([2.0, e as f64, s_click, 0.0, 0.0], free(2200.0, 400.0)), &[], 1, false);
+    assert_eq!(prev[0], 1.0, "preview in S-curve succeeds: {}", a.issues());
+    let nv = prev[3] as usize;
+    let p0 = 5 + 4 * nv;
+    assert!((prev[p0] - jx).abs() < 0.05 && (prev[p0 + 1] - jy).abs() < 0.05, "ghost starts on drawn rail ({}, {}) vs ({jx}, {jy})", prev[p0], prev[p0 + 1]);
+
+    a.set_route_join(&[jx, jy, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, s_click, 0.0, 0.0], free(2200.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
+    assert!(a.w.net.station_spread(st).is_ok(), "spread stays intact across turnout in S-curve");
+    let branch = a.route_pieces[0];
+    let split_n = a.w.net.edge_a[branch as usize];
+    let (drawn, _) = a.w.net.drawn_tracks();
+    let t_branch = a.w.net.piece_tracks(branch).next().unwrap();
+    let post_off = a.w.net.track_off_at(e, key0, a.w.net.edge_len[e as usize]);
+    assert!((post_off - off_mid_s).abs() < 1e-2, "spread at split node unchanged: {post_off} vs {off_mid_s}");
+    assert!((drawn[t_branch.0 as usize][0] as f64 - post_off).abs() < 1e-4, "built end {} == track_off_at {post_off}", drawn[t_branch.0 as usize][0]);
+    assert_eq!(a.w.net.edge_recs[branch as usize].recs()[0].off, Some((post_off * 100.0).round() as i16));
+
+    // 1b. Second single branch from the EXISTING split node in the S-curve (slot 1, south rail)
+    let off_s1 = a.w.net.track_off_at(e, key1, a.w.net.edge_len[e as usize]);
+    assert!(off_s1 < -2.5, "slot 1 is spread south: {off_s1}");
+    let (j1x, j1y, _) = a.w.net.track_pos_at(e, key1, a.w.net.edge_len[e as usize]);
+    a.set_route_join(&[j1x, j1y, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(node(split_n), free(2200.0, -400.0)), &[], 1, false), 0, "{}", a.issues());
+    let branch2 = a.route_pieces[0];
+    let (drawn2, _) = a.w.net.drawn_tracks();
+    let t_branch2 = a.w.net.piece_tracks(branch2).next().unwrap();
+    assert!((drawn2[t_branch2.0 as usize][0] as f64 - off_s1).abs() < 1e-4, "existing-node branch end {} == {off_s1}", drawn2[t_branch2.0 as usize][0]);
+
+    // 1c. "Draw from station" (clicking station anchor heading west -> branch_end lands at x=1380, 20 m past platform end)
+    assert_eq!(a.add_route(&ends(node(st), free(800.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
+    assert!(a.w.net.station_spread(st).is_ok(), "spread stays intact after draw-from-station branch");
+    let branch_w = a.route_pieces[0];
+    let split_w = a.w.net.edge_a[branch_w as usize];
+    let w_x = a.w.net.node_x[split_w as usize];
+    assert!((w_x - 1380.0).abs() < 2.0, "branch_end stayed at platform + 20 m, not slid past S: {w_x}");
+    let e_east_of_w = a.w.net.node_ports[split_w as usize]
+        .ends()
+        .iter()
+        .map(|&c| (c >> 1, (c & 1) as usize))
+        .find(|&(q, w)| q != branch_w && w == 0)
+        .unwrap()
+        .0;
+    let want_w = a.w.net.track_off_at(e_east_of_w, key0, 0.0);
+    assert!(want_w > 4.5, "branch_end landed deep inside spread S: {want_w}");
+    let (drawn_w, _) = a.w.net.drawn_tracks();
+    let t_bw = a.w.net.piece_tracks(branch_w).next().unwrap();
+    // branch_w leaves west (against e_east_of_w's east heading), so north track is right (-want_w) of branch_w
+    assert!((drawn_w[t_bw.0 as usize][0] as f64 + want_w).abs() < 1e-4, "west branch end {} == -{}", drawn_w[t_bw.0 as usize][0], want_w);
+
+    // 2. Beside platforms: two close island stations keeping full +5 m / -5 m open spread between them
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(b.add_station_as(3, eb, 1000.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 1000.0, 0.0), 0, "{}", b.issues());
+    assert_eq!(b.add_station_as(3, eb, 1250.0, 0.0, 200, "B".into(), TEMPLATE_ISLAND, 2, 1250.0, 0.0), 0, "{}", b.issues());
+    let kb0 = b.w.net.edge_recs[eb as usize].recs()[0].key;
+    let s_gap = 1125.0; // midpoint between platforms [900..1100] and [1150..1350]
+    let off_gap = b.w.net.track_off_at(eb, kb0, s_gap);
+    assert!((off_gap - 5.0).abs() < 1e-4, "full +5 m open spread between close islands: {off_gap}");
+    b.set_route_join(&[s_gap, 5.0 * k, f64::NAN, f64::NAN]);
+    assert_eq!(b.add_route(&ends([2.0, eb as f64, s_gap, 0.0, 0.0], free(1700.0, 400.0)), &[], 1, false), 0, "{}", b.issues());
+    let br_gap = b.route_pieces[0];
+    let (drawn_g, _) = b.w.net.drawn_tracks();
+    let t_bg = b.w.net.piece_tracks(br_gap).next().unwrap();
+    assert!((drawn_g[t_bg.0 as usize][0] as f64 - 5.0).abs() < 1e-4, "open-spread branch end {} == 5.0", drawn_g[t_bg.0 as usize][0]);
+
+    // 3. 4-track piece with island on middle tracks (1, 2): branch off pushed outer track (slot 0, base +6 -> +9 m) in S
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
+    let ec = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    assert_eq!(c.add_station_as(3, ec, 1500.0, 0.0, 200, "Q".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", c.issues());
+    let kc0 = c.w.net.edge_recs[ec as usize].recs()[0].key;
+    let off_q0 = c.w.net.track_off_at(ec, kc0, 1650.0);
+    assert!(off_q0 > 6.5 && off_q0 < 9.0, "quad outer track 0 pushed in S: {off_q0}");
+    let (qjx, qjy, _) = c.w.net.track_pos_at(ec, kc0, 1650.0);
+    c.set_route_join(&[qjx, qjy, f64::NAN, f64::NAN]);
+    assert_eq!(c.add_route(&ends([2.0, ec as f64, 1650.0, 0.0, 0.0], free(2200.0, 400.0)), &[], 1, false), 0, "{}", c.issues());
+    let br_q = c.route_pieces[0];
+    let (drawn_q, _) = c.w.net.drawn_tracks();
+    let t_bq = c.w.net.piece_tracks(br_q).next().unwrap();
+    assert!((drawn_q[t_bq.0 as usize][0] as f64 - off_q0).abs() < 1e-2, "quad outer branch end {} == {off_q0}", drawn_q[t_bq.0 as usize][0]);
+}
+
+/// T-5168 (Anita 2026-12-01): manual crossovers are allowed inside a station's spread S-curve at exact spread positions
+/// (matching `track_off_at` in both preview and built track, centered so `is_full_s` holds), while platform clearance
+/// and spread-aware min-radius limits are still enforced.
+#[test]
+fn t5168_manual_crossover_in_spread_s_matches_track_off_at() {
+    use super::draw::TEMPLATE_ISLAND;
+
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 200, "S".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", a.issues());
+    let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).unwrap();
+    let recs = a.w.net.edge_recs[e as usize].recs();
+    let (k0, k1) = (recs[0].key, recs[1].key);
+
+    // Crossover overlapping the platform clearance zone (platform ends at 1600, clear to 1620) is refused
+    let (p0x, p0y, _) = a.w.net.track_pos_at(e, k0, 1580.0);
+    let (p1x, p1y, _) = a.w.net.track_pos_at(e, k1, 1700.0);
+    a.set_route_join(&[p0x, p0y, p1x, p1y]);
+    assert_ne!(a.add_route(&ends([2.0, e as f64, 1580.0, 0.0, 0.0], [2.0, e as f64, 1700.0, 0.0, 0.0]), &[], 1, false), 0);
+    assert!(a.issues().contains("NoRoomForCrossover"), "platform clearance still enforced: {}", a.issues());
+
+    // Crossover inside S-curve too short for min_radius given the wider spread gap (d ~ 9.2 m -> least ~ 28.9 m,
+    // whereas unspread d = 4 m would only require 19.6 m): 24 m span must be refused
+    let (t0x, t0y, _) = a.w.net.track_pos_at(e, k0, 1625.0);
+    let (t1x, t1y, _) = a.w.net.track_pos_at(e, k1, 1649.0);
+    a.set_route_join(&[t0x, t0y, t1x, t1y]);
+    assert_ne!(a.add_route(&ends([2.0, e as f64, 1625.0, 0.0, 0.0], [2.0, e as f64, 1649.0, 0.0, 0.0]), &[], 1, false), 0);
+    assert!(a.issues().contains("NoRoomForCrossover"), "min-radius uses true spread gap: {}", a.issues());
+
+    // Valid crossover from deep in S-curve (s0 = 1630, slot 0 ~ +4.8 m) to outer S-curve (s1 = 1710, slot 1 ~ -2.6 m)
+    let (s0, s1) = (1630.0, 1710.0);
+    let (off0, off1) = (a.w.net.track_off_at(e, k0, s0), a.w.net.track_off_at(e, k1, s1));
+    assert!(off0 > 4.0 && off1 < -2.1 && (off0 + off1).abs() > 1.0, "asymmetric spread offsets: {off0}, {off1}");
+    let (j0x, j0y, _) = a.w.net.track_pos_at(e, k0, s0);
+    let (j1x, j1y, _) = a.w.net.track_pos_at(e, k1, s1);
+
+    a.set_route_join(&[j0x, j0y, j1x, j1y]);
+    let prev = a.preview_route(&ends([2.0, e as f64, s0, 0.0, 0.0], [2.0, e as f64, s1, 0.0, 0.0]), &[], 1, false);
+    assert_eq!(prev[0], 1.0, "crossover preview in S succeeds: {}", a.issues());
+    let nv = prev[3] as usize;
+    let p0 = 5 + 4 * nv;
+    let last = prev.len() - 3;
+    assert!((prev[p0] - j0x).abs() < 0.05 && (prev[p0 + 1] - j0y).abs() < 0.05, "ghost start matches spread rail");
+    assert!((prev[last] - j1x).abs() < 0.05 && (prev[last + 1] - j1y).abs() < 0.05, "ghost end matches spread rail");
+
+    a.set_route_join(&[j0x, j0y, j1x, j1y]);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, s0, 0.0, 0.0], [2.0, e as f64, s1, 0.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+    assert!(a.w.net.station_spread(st).is_ok(), "station spread stays intact across crossover");
+    let xo = a.route_pieces[0];
+    let (drawn, _) = a.w.net.drawn_tracks();
+    let t_xo = a.w.net.piece_tracks(xo).next().unwrap();
+    let ends_xo = drawn[t_xo.0 as usize];
+    assert!((ends_xo[0] as f64 - off0).abs() < 1e-2, "xo end a {} vs {off0}", ends_xo[0]);
+    assert!((ends_xo[1] as f64 - off1).abs() < 1e-2, "xo end b {} vs {off1}", ends_xo[1]);
+    let own = a.w.net.track(t_xo).off as f64;
+    assert!(crate::track::drawn::is_full_s(1, own, ends_xo[0] as f64, ends_xo[1] as f64), "xo renders as full monotonic S: own={own}, ends={ends_xo:?}");
+}

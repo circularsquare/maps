@@ -21,8 +21,45 @@
 
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::geom;
-use super::net::Network;
-use super::params::TRACK_PITCH_M;
+use super::net::{push_at, Network};
+use super::params::{EASE_M, TAPER_M, TRACK_PITCH_M};
+
+/// T-5168: smoothstep on [0, 1], matching `network.ts::smoothUnit`.
+#[inline]
+fn smooth_unit(x: f64) -> f64 {
+    let t = x.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// T-5121 / T-5168: whether a single-track piece eases as one full-length smooth S (crossover or parting S):
+/// both ends sit on opposite sides of its base offset `own` (`network.ts::isFullS`).
+#[inline]
+pub fn is_full_s(n_tracks: usize, own: f64, end_a: f64, end_b: f64) -> bool {
+    n_tracks == 1 && (end_a - own) * (end_b - own) < -1e-6
+}
+
+/// T-5168: a track's eased offset (without station spreads) at chainage `s` on a piece `len` m long
+/// with `n_tracks` tracks, base offset `own` and drawn end offsets `end_a`, `end_b` (ground m, left a->b),
+/// matching `network.ts::easedAlong`.
+pub fn eased_off_at(n_tracks: usize, own: f64, end_a: f64, end_b: f64, s: f64, len: f64) -> f64 {
+    let (da, db) = (end_a - own, end_b - own);
+    if da.abs() <= 1e-9 && db.abs() <= 1e-9 {
+        return own;
+    }
+    if n_tracks == 1 {
+        let ls = if is_full_s(1, own, end_a, end_b) { len } else { EASE_M.min(len) };
+        let ls = if ls > 0.0 { ls } else { 1.0 };
+        own
+            + if da != 0.0 { da * (1.0 - smooth_unit(s / ls)) } else { 0.0 }
+            + if db != 0.0 { db * (1.0 - smooth_unit((len - s) / ls)) } else { 0.0 }
+    } else {
+        let lt = TAPER_M.min(len / 2.0);
+        let lt = if lt > 0.0 { lt } else { 1.0 };
+        own
+            + if da != 0.0 { da * (1.0 - s / lt).max(0.0) } else { 0.0 }
+            + if db != 0.0 { db * (1.0 - (len - s) / lt).max(0.0) } else { 0.0 }
+    }
+}
 
 /// A drawn single-lead link: along `piece`, from its end `end` (0 a, 1 b) at `node`, from the track at offset `from`
 /// at the node to the one at `to` (metres, `Track::off`); `single` the single track's piece it serves.
@@ -37,6 +74,96 @@ pub struct Lead {
 }
 
 impl Network {
+    /// T-5168: how far active station spreads (other than `exclude`) push track `key` of piece `e` aside
+    /// at chainage `s` (ground m, left looking a to b), following each S-curve smoothly (`push_at`).
+    pub fn spread_push_at(&self, e: u32, key: u8, s: f64, exclude: &[u32]) -> f64 {
+        if !self.edge_ok(e) {
+            return 0.0;
+        }
+        let len = self.edge_len[e as usize];
+        let sc = s.clamp(0.0, len);
+        let spreads = self.spread_all();
+        if !spreads.pieces.contains(&e) {
+            return 0.0;
+        }
+        spreads
+            .pushes
+            .iter()
+            .filter(|(n, p)| p.piece == e && p.key == key && !exclude.contains(n))
+            .map(|(_, p)| push_at(p, sc, len))
+            .sum()
+    }
+
+    /// T-5168: the exact visually drawn lateral offset (ground m, left looking a to b) of compiled track `t`
+    /// on piece `e` at chainage `s`, given its precomputed drawn end offsets `ends`: base + end easing + station spread,
+    /// matching `network.ts::offsetAlong`.
+    pub fn track_off_with(&self, e: u32, t: TrackId, ends: [f32; 2], s: f64) -> f64 {
+        let tr = self.track(t);
+        let len = self.edge_len[e as usize];
+        let sc = s.clamp(0.0, len);
+        let n = self.edge_tracks[e as usize] as usize;
+        let own = tr.off as f64;
+        let ea = if ends[0].is_finite() { ends[0] as f64 } else { own };
+        let eb = if ends[1].is_finite() { ends[1] as f64 } else { own };
+        eased_off_at(n, own, ea, eb, sc, len) + self.spread_push_at(e, tr.key, sc, &[])
+    }
+
+    /// T-5168: the exact visually drawn lateral offset (ground m, left looking a to b) of track `key`
+    /// on piece `e` at chainage `s`: base offset + end easing (`drawn_tracks_for`) + station spread (`spread_push_at`),
+    /// matching `network.ts::offsetAlong`.
+    pub fn track_off_at(&self, e: u32, key: u8, s: f64) -> f64 {
+        if !self.edge_ok(e) {
+            return 0.0;
+        }
+        let len = self.edge_len[e as usize];
+        let sc = s.clamp(0.0, len);
+        match self.piece_tracks(e).find(|&t| self.track(t).key == key) {
+            Some(t) => {
+                let own = self.track(t).off;
+                let drawn = self.drawn_tracks_for(&[e]);
+                let ends = drawn.get(&t).copied().unwrap_or([own; 2]);
+                self.track_off_with(e, t, ends, sc)
+            }
+            None => {
+                let recs = &self.edge_recs[e as usize];
+                let own = recs.slot_of(key).map_or(0.0, |slot| recs.slot_off_m(slot as usize));
+                own + self.spread_push_at(e, key, sc, &[])
+            }
+        }
+    }
+
+    /// T-5168: visually drawn lateral offsets (ground m, left looking a to b) of every slot of piece `e` at chainage `s`,
+    /// computing `drawn_tracks_for(&[e])` once for the piece.
+    pub fn slot_offs_at(&self, e: u32, s: f64) -> Vec<f64> {
+        if !self.edge_ok(e) {
+            return vec![];
+        }
+        let len = self.edge_len[e as usize];
+        let sc = s.clamp(0.0, len);
+        let recs = self.edge_recs[e as usize].recs();
+        let drawn = self.drawn_tracks_for(&[e]);
+        recs.iter()
+            .enumerate()
+            .map(|(i, r)| match self.piece_tracks(e).find(|&t| self.track(t).key == r.key) {
+                Some(t) => {
+                    let ends = drawn.get(&t).copied().unwrap_or([self.track(t).off; 2]);
+                    self.track_off_with(e, t, ends, sc)
+                }
+                None => self.edge_recs[e as usize].slot_off_m(i) + self.spread_push_at(e, r.key, sc, &[]),
+            })
+            .collect()
+    }
+
+    /// T-5168: world plane position `(x, y, heading)` of track `key` on piece `e` at chainage `s`,
+    /// offset laterally by `track_off_at(e, key, s)`.
+    pub fn track_pos_at(&self, e: u32, key: u8, s: f64) -> (f64, f64, f64) {
+        let len = self.edge_len[e as usize];
+        let sc = s.clamp(0.0, len);
+        let (x, y, th) = geom::pos_at(self.edge_pieces(e), sc);
+        let o = self.track_off_at(e, key, sc) * self.k_at(y);
+        (x - th.sin() * o, y + th.cos() * o, th)
+    }
+
     /// How far from its centre line the track a single's Left or Right join names lies on `pieces` (the double track
     /// across, `Join::Left`): their outermost track's offset, m, else half the pitch.
     pub fn join_reach(&self, pieces: impl Iterator<Item = u32>) -> f64 {
@@ -94,23 +221,39 @@ impl Network {
         let p = self.node_ports[n as usize];
         let k = p.n as usize;
         let piece = |j: usize| p.end[j] >> 1;
+        let end = |j: usize| (p.end[j] & 1) as usize;
         let single = |j: usize| self.edge_tracks[piece(j) as usize] == 1;
         // every rule starts from single track, a track linked onto one of a wider piece (T-4674), or two pieces of the
         // same count with different track spacing meeting end to end (T-4865)
-        let linked = |j: usize| self.piece_tracks(piece(j)).any(|t| self.track(t).linked[(p.end[j] & 1) as usize]);
+        let linked = |j: usize| self.piece_tracks(piece(j)).any(|t| self.track(t).linked[end(j)]);
         let spaced = k == 2
             && p.side[0] != p.side[1]
             && self.edge_tracks[piece(0) as usize] >= 2
             && self.edge_tracks[piece(0) as usize] == self.edge_tracks[piece(1) as usize]
             && (self.edge_recs[piece(0) as usize].recs().iter().any(|r| r.off.is_some())
                 || self.edge_recs[piece(1) as usize].recs().iter().any(|r| r.off.is_some()));
-        if !(0..k).any(|j| single(j) || linked(j)) {
+        let any_active = (0..k).any(|j| single(j) || linked(j));
+        if !any_active && !spaced {
+            return;
+        }
+        let spreads = self.spread_all();
+        let push_of = |j: usize, t: TrackId| -> f32 {
+            let e = piece(j);
+            if !spreads.pieces.contains(&e) {
+                return 0.0;
+            }
+            let len = self.edge_len[e as usize];
+            let s = if end(j) == 0 { 0.0 } else { len };
+            let key = self.track(t).key;
+            spreads.pushes.iter().filter(|(_, q)| q.piece == e && q.key == key).map(|(_, q)| push_at(q, s, len)).sum::<f64>() as f32
+        };
+        let eff_off = |j: usize, t: TrackId| -> f32 { self.track(t).off + push_of(j, t) };
+        if !any_active {
             if spaced {
-                let end = |j: usize| (p.end[j] & 1) as usize;
                 let sign = |j: usize| if (p.end[j] & 1 == 0) == (p.side[j] == 1) { 1.0f32 } else { -1.0 };
                 let side_tracks = |j: usize| {
                     let s = sign(j);
-                    let mut v: Vec<(TrackId, f32)> = self.piece_tracks(piece(j)).map(|t| (t, s * self.track(t).off)).collect();
+                    let mut v: Vec<(TrackId, f32)> = self.piece_tracks(piece(j)).map(|t| (t, s * eff_off(j, t))).collect();
                     v.sort_by(|a, b| b.1.total_cmp(&a.1));
                     v
                 };
@@ -118,15 +261,14 @@ impl Network {
                 for ((t0, o0), (t1, o1)) in v0.iter().zip(&v1) {
                     if (o0 - o1).abs() > 1e-3 {
                         let mid = (o0 + o1) / 2.0;
-                        at.set(*t0, end(0), sign(0) * mid);
-                        at.set(*t1, end(1), sign(1) * mid);
+                        at.set(*t0, end(0), sign(0) * mid - push_of(0, *t0));
+                        at.set(*t1, end(1), sign(1) * mid - push_of(1, *t1));
                     }
                 }
             }
             return;
         }
         let nt = self.node_compiled(n);
-        let end = |j: usize| (p.end[j] & 1) as usize;
         // a track's offset as seen along the node's heading is `sign * off` (as `compile_node` places them)
         let sign = |j: usize| if (p.end[j] & 1 == 0) == (p.side[j] == 1) { 1.0f32 } else { -1.0 };
         let mut heads = [0.0f64; super::net::MAX_PORTS];
@@ -160,11 +302,12 @@ impl Network {
             let across: Vec<usize> = (0..k).filter(|&q| p.side[q] != p.side[j] && double(q)).collect();
             if across.is_empty() {
                 // T-4727: single track with a base offset meeting single track on another line meets it on the node's point
-                let own = sign(j) * self.track(t).off;
+                let own = sign(j) * eff_off(j, t);
                 let mut singles = (0..k).filter(|&q| p.side[q] != p.side[j] && single(q));
                 if let Some(y) = straightest(j, &mut singles).and_then(end_of) {
-                    if own != 0.0 && (sign(nt.ends[y].port as usize) * self.track(nt.ends[y].track).off - own).abs() > 0.5 {
-                        at.set(t, end(j), 0.0);
+                    let q = nt.ends[y].port as usize;
+                    if own != 0.0 && (sign(q) * eff_off(q, nt.ends[y].track) - own).abs() > 0.5 {
+                        at.set(t, end(j), -push_of(j, t));
                     }
                 }
                 continue;
@@ -173,9 +316,17 @@ impl Network {
             if self.join_away(c).is_some() {
                 // 1 the track to the left looking out from the node along the piece, which runs b to a at end b
                 let left = self.end_join(c) == crate::track::net::Join::Left;
-                let h = self.join_reach(across.iter().map(|&q| piece(q))) as f32;
-                let off = if left { h } else { -h } * if end(j) == 0 { 1.0 } else { -1.0 };
-                at.set(t, end(j), off);
+                let side_j = if p.side[j] == 1 { 1.0f32 } else { -1.0 };
+                let picked = across
+                    .iter()
+                    .flat_map(|&q| {
+                        let sq = sign(q);
+                        self.piece_tracks(piece(q)).map(move |u| side_j * sq * eff_off(q, u))
+                    })
+                    .reduce(|a, b| if left { a.max(b) } else { a.min(b) })
+                    .unwrap_or(if left { (TRACK_PITCH_M / 2.0) as f32 } else { -(TRACK_PITCH_M / 2.0) as f32 });
+                let off = picked * if end(j) == 0 { 1.0 } else { -1.0 };
+                at.set(t, end(j), off - push_of(j, t));
                 moved[j] = true;
                 // the lead: its other moves onto the double it runs into
                 if self.track(t).way == WAY_AB | WAY_BA {
@@ -185,7 +336,7 @@ impl Network {
                         if nt.ends[y].port as usize != q {
                             continue;
                         }
-                        let to = self.track(nt.ends[y].track).off;
+                        let to = eff_off(q, nt.ends[y].track);
                         if (to - from).abs() > 0.5 {
                             leads.push(Lead { node: n, piece: piece(q), single: piece(j), end: end(q) as u8, from, to });
                         }
@@ -200,7 +351,7 @@ impl Network {
                 }
                 let mut on_q = reached.iter().filter(|&&y| nt.ends[y].port as usize == q);
                 if let (Some(&y), None) = (on_q.next(), on_q.next()) {
-                    at.set(t, end(j), sign(j) * sign(q) * self.track(nt.ends[y].track).off);
+                    at.set(t, end(j), sign(j) * sign(q) * eff_off(q, nt.ends[y].track) - push_of(j, t));
                     moved[j] = true;
                 }
             }
@@ -219,7 +370,7 @@ impl Network {
                 }
                 let mut on_q = reached.iter().filter(|&&y| nt.ends[y].port as usize == q);
                 if let (Some(&y), None) = (on_q.next(), on_q.next()) {
-                    at.set(t, end(j), sign(j) * sign(q) * self.track(nt.ends[y].track).off);
+                    at.set(t, end(j), sign(j) * sign(q) * eff_off(q, nt.ends[y].track) - push_of(j, t));
                 }
             }
         }
@@ -235,9 +386,14 @@ impl Network {
                 continue;
             }
             // onto the single track's line (several: between them, on the centre line)
-            let line = if to.len() == 1 { nt.ends.iter().find(|y| y.port as usize == to[0]).map_or(0.0, |y| sign(j) * sign(to[0]) * at.get(y.track, end(to[0]))) } else { 0.0 };
+            let line = if to.len() == 1 {
+                nt.ends.iter().find(|y| y.port as usize == to[0]).map_or(0.0, |y| sign(j) * sign(to[0]) * (at.get(y.track, end(to[0])) + push_of(to[0], y.track)))
+            } else {
+                0.0
+            };
             for &x in &mine {
-                at.set(nt.ends[x].track, end(j), line);
+                let xt = nt.ends[x].track;
+                at.set(xt, end(j), line - push_of(j, xt));
             }
         }
     }

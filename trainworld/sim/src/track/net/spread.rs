@@ -910,7 +910,7 @@ impl Network {
                     }
                     let lf = self.edge_len[f as usize];
                     let (fa, fb) = (self.edge_a[f as usize], self.edge_b[f as usize]);
-                    if (sf <= 1e-6 && (fa == ea || fa == eb)) || (sf >= lf - 1e-6 && (fb == ea || fb == eb)) {
+                    if fa == ea || fa == eb || fb == ea || fb == eb {
                         continue;
                     }
                     let z0 = *z0_cache.get_or_insert_with(|| geom::height_at(self.edge_vert(ep), s));

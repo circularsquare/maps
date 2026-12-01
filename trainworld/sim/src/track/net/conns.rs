@@ -265,11 +265,13 @@ impl Network {
         }
         // each track's place left of the node looking along `th`: the piece runs a to b along `th` at its end b
         let recs = self.edge_recs[e as usize].recs();
+        let s_end = if w == 0 { 0.0 } else { self.edge_len[e as usize] };
         let mut place = vec![0.0f64; count];
         for t in self.piece_tracks(e) {
             let tr = self.track(t);
             if let Some(s) = recs.iter().position(|q| q.key == tr.key) {
-                place[s] = if w == 1 { tr.off as f64 } else { -(tr.off as f64) };
+                let off = self.track_off_at(e, tr.key, s_end);
+                place[s] = if w == 1 { off } else { -off };
             }
         }
         let some_free = free.iter().filter(|&&f| f).count() >= k;
@@ -336,11 +338,13 @@ impl Network {
         }
         let ways = self.slot_ways(e);
         let (out_t, in_t) = if w == 0 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+        let s_end = if w == 0 { 0.0 } else { self.edge_len[e as usize] };
         let mut place = vec![0.0f64; count];
         for t in self.piece_tracks(e) {
             let tr = self.track(t);
             if let Some(s) = recs.iter().position(|q| q.key == tr.key) {
-                place[s] = if w == 1 { tr.off as f64 } else { -(tr.off as f64) };
+                let off = self.track_off_at(e, tr.key, s_end);
+                place[s] = if w == 1 { off } else { -off };
             }
         }
         struct Their {
@@ -486,12 +490,37 @@ impl Network {
         (!wrong).then_some(beside)
     }
 
-    /// T-4940: where track `slot` of piece `e` runs on past its end `end`: the piece across the plain joint there, which of
-    /// its ends is at the joint and the track's slot on it (`joint_slot`). None where the track stops: a node of more
-    /// pieces or with a station, a loose end on either side, or a joint it does not carry on through slot to slot.
+    /// T-4940 / T-5168: where track `slot` of piece `e` runs on past its end `end`: the unique same-width piece across
+    /// the node (a plain joint, or a turnout/crossover node whose extra ports all have fewer tracks), which of its ends
+    /// is at the node, and the track's slot on it (`joint_slot`). None where the track stops: a station node, a loose
+    /// end on either side, a same-width Y-junction, or a joint it does not carry on through slot to slot.
     pub fn track_on(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
-        let (o, which) = self.plain_joint_other(self.end_node(e, end as u32), e)?;
-        let which = which as usize;
+        let node = self.end_node(e, end as u32);
+        if !self.node_ok(node) || self.platform_len(node) > 0 {
+            return None;
+        }
+        let p = &self.node_ports[node as usize];
+        let mine = p.find(e, end as u32)?;
+        let my_side = p.side[mine];
+        let m = self.edge_recs[e as usize].n();
+        let mut other: Option<(u32, usize)> = None;
+        for j in 0..p.n as usize {
+            if j == mine {
+                continue;
+            }
+            let (q, qw) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
+            if !self.edge_ok(q) {
+                return None;
+            }
+            let qn = self.edge_recs[q as usize].n();
+            if qn >= m {
+                if p.side[j] == my_side || qn != m || other.is_some() || self.end_node(q, 1 - qw as u32) == node {
+                    return None;
+                }
+                other = Some((q, qw));
+            }
+        }
+        let (o, which) = other?;
         let s = self.joint_slot(e, end, o, which, slot)?;
         let loose = |p: u32, w: usize, s: usize| self.edge_recs[p as usize].recs()[s].join[w] == crate::track::tracks::Join::Loose;
         (!loose(e, end, slot) && !loose(o, which, s)).then_some((o, which, s))

@@ -155,7 +155,7 @@ impl TrackApi {
         for (i, r) in recs.iter().enumerate() {
             // the slot's offset to the left (its own or 4 m apart about the centre line), and where it is pushed
             let base = net.edge_recs[edge as usize].slot_off_m(i);
-            let cur = (base + self.pushed_at(edge, r.key, mid)) * k;
+            let cur = net.track_off_at(edge, r.key, mid) * k;
             let pushed: f64 = shifts.iter().filter(|p| p.0 == edge && p.1 == r.key).map(|p| p.2).sum();
             let post = base + self.pushed_at_excluding(edge, r.key, mid, &joined_nodes) + pushed;
             let w = ways.get(i).copied().unwrap_or(0);
@@ -923,28 +923,25 @@ impl TrackApi {
     }
 
     /// The slot of piece `e`'s tracks `pt` is over at chainage `s`, fractional: slots run from the left looking a to b,
-    /// TRACK_PITCH_M apart about the centre line. T-5034: as they are drawn there, pushed aside at stations (`pushed_at`),
-    /// so the pointer picks the track it is over.
+    /// TRACK_PITCH_M apart about the centre line. T-5034 / T-5168: as they are drawn there (`slot_offs_at`, base +
+    /// end easing + smooth station spread), so the pointer picks the track it is over anywhere along the rail.
     pub(super) fn pointer_slot(&self, e: u32, s: f64, pt: [f64; 2]) -> f64 {
         let net = &self.w.net;
         let s = s.clamp(0.0, net.edge_len[e as usize]);
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), s);
         let left = (crate::track::frame::wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos()) / net.k_at(y);
-        let recs = net.edge_recs[e as usize].recs();
-        let offs: Vec<f64> = recs.iter().enumerate().map(|(i, r)| net.edge_recs[e as usize].slot_off_m(i) + self.pushed_at(e, r.key, s)).collect();
+        let offs = net.slot_offs_at(e, s);
         across::slot_at(&offs, left, crate::track::params::TRACK_PITCH_M)
     }
 
-    /// T-5034: how far the stations' spreads push track `key` of piece `e` aside at chainage `s` (ground m, left of `e`
-    /// looking a to b): the whole move along a station's platforms, none past them (a pointer in an S reads the track
-    /// unmoved).
+    /// T-5034 / T-5168: how far the stations' spreads push track `key` of piece `e` aside at chainage `s` (ground m,
+    /// left of `e` looking a to b), following each S-curve smoothly (`spread_push_at`).
     pub(super) fn pushed_at(&self, e: u32, key: u8, s: f64) -> f64 {
         self.pushed_at_excluding(e, key, s, &[])
     }
 
     pub(super) fn pushed_at_excluding(&self, e: u32, key: u8, s: f64, exclude: &[u32]) -> f64 {
-        let len = self.w.net.edge_len[e as usize];
-        self.w.net.spread_all().pushes.iter().filter(|(n, p)| !exclude.contains(n) && p.piece == e && p.key == key && p.s[0] <= s && (s < p.s[1] || (s <= p.s[1] && (p.l[1] > 0.0 || p.s[1] >= len - 1e-6)))).map(|(_, p)| p.d).sum()
+        self.w.net.spread_push_at(e, key, s, exclude)
     }
 
     /// The joint a station at chainage `s` of edge `e` goes on (T-1964): one within a split's 5 m

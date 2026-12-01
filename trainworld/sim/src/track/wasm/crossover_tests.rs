@@ -387,8 +387,8 @@ fn t4798_quad_terminus_crosses_tracks_and_keeps_bundle_ways() {
     assert!(a.w.net.v_cap(plan.single) * 3.6 >= 40.0);
 }
 
-/// T-4798 stage 1 (T-4831 g4): crossovers stay clear of an island station's spread S + 20 m, both for drawn crossovers
-/// (refused as `NoRoomForCrossover`) and for auto-placed turnback crossovers.
+/// T-4798 stage 1 / T-5168 (Anita 2026-12-01): auto-placed turnback crossovers stay clear of an island station's
+/// spread S + 20 m, while manually drawn crossovers are allowed inside the S-curve at the exact drawn rail position.
 #[test]
 fn t4798_spread_clear_on_drawn_and_turnback_crossovers() {
     use super::draw::TEMPLATE_ISLAND;
@@ -404,10 +404,6 @@ fn t4798_spread_clear_on_drawn_and_turnback_crossovers() {
     let e_pushes = a.w.net.station_spread(es).unwrap();
     assert!(!w_pushes.is_empty() && !e_pushes.is_empty(), "islands spread the double");
     let spread_end = w_pushes[0].s[1] + w_pushes[0].l[1];
-    // Drawn crossover overlapping the spread's S + 20 m is refused
-    a.set_route_join(&[spread_end - 10.0, 2.0, spread_end + 170.0, -2.0]);
-    assert_ne!(a.add_route(&[on(e, spread_end - 10.0, 2.0), on(e, spread_end + 170.0, -2.0)].concat(), &[], 1, false), 0);
-    assert!(a.issues().contains("NoRoomForCrossover"), "{}", a.issues());
     // Turnback crossover at the island station is placed past the spread's S + 20 m (if within 200 m of platform end)
     // or falls back cleanly without breaking the spread
     let l = a.new_line_id();
@@ -426,6 +422,26 @@ fn t4798_spread_clear_on_drawn_and_turnback_crossovers() {
             );
         }
     }
+    // T-5168: manually drawn crossover overlapping the spread's S-curve is now allowed (subject only to platform clearance and min-radius)
+    let mut b = api();
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(b.add_station_as(3, eb, 800.0, 0.0, 120, "W".into(), TEMPLATE_ISLAND, 2, 800.0, 0.0), 0, "{}", b.issues());
+    let wb = node_near(&b, 800.0);
+    let k = b.w.net.k_at(0.0);
+    let (s0, s1) = (spread_end - 60.0, spread_end + 80.0);
+    let (k0, k1) = (b.w.net.edge_recs[eb as usize].recs()[0].key, b.w.net.edge_recs[eb as usize].recs()[1].key);
+    let off0 = b.w.net.track_off_at(eb, k0, s0);
+    let off1 = b.w.net.track_off_at(eb, k1, s1);
+    assert!(off0 > 2.1, "s0 is inside the spread S-curve: {off0}");
+    b.set_route_join(&[s0, off0 * k, s1, off1 * k]);
+    assert_eq!(b.add_route(&[on(eb, s0, 0.0), on(eb, s1, 0.0)].concat(), &[], 1, false), 0, "{}", b.issues());
+    assert!(b.w.net.station_spread(wb).is_ok(), "spread stays intact across manual crossover");
+    let xo = singles(&b)[0];
+    let (drawn, _) = b.w.net.drawn_tracks();
+    let t_xo = b.w.net.piece_tracks(xo).next().unwrap();
+    assert!((drawn[t_xo.0 as usize][0] as f64 - off0).abs() < 1e-2, "xo end a {} vs {off0}", drawn[t_xo.0 as usize][0]);
+    assert!((drawn[t_xo.0 as usize][1] as f64 - off1).abs() < 1e-2, "xo end b {} vs {off1}", drawn[t_xo.0 as usize][1]);
 }
 
 /// T-4798 stage 1: a stop edit on constructed double track never charges construction or refuses for money

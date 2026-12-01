@@ -73,6 +73,12 @@ pub const SPREAD_CLEAR_M: f64 = 20.0;
 /// T-4940: the least speed a spread's S is laid for where its room is short, m/s; less room refuses the spread. A drawn
 /// crossover and a parted double shorten theirs to the same 40 km/h (draw.rs `crossover_span`, `part_route`).
 pub const S_LEAST_V: f64 = 40.0 / 3.6;
+/// T-3955 / T-5168: distance over which a single track eases from a node's drawn end offset to its own base offset, m (`network.ts::EASE_M`).
+pub const EASE_M: f64 = 80.0;
+/// T-3955 / T-5168: distance over which a multi-track piece tapers from a node's drawn end offset to its own base offset, m (`network.ts::TAPER_M`).
+pub const TAPER_M: f64 = 40.0;
+/// T-3955 / T-5168: polyline sampling step where track offsets vary (easing, tapering, or station spread S-curves), m (`network.ts::OFFSET_STEP_M`).
+pub const OFFSET_STEP_M: f64 = 5.0;
 
 // ---- levels (SPEC 6.1) ----
 

@@ -44,13 +44,13 @@ fn dist_to_poly_edges(poly: &[[f64; 2]], pt: [f64; 2]) -> f64 {
     best
 }
 
-fn track_world_pos(net: &Network, api: &TrackApi, e: u32, slot: usize, s: f64) -> (f64, f64, f64, f64) {
+fn track_world_pos(net: &Network, _api: &TrackApi, e: u32, slot: usize, s: f64) -> (f64, f64, f64, f64) {
     let len = net.edge_len[e as usize];
     let sc = s.clamp(0.0, len);
     let (x, y, th) = geom::pos_at(net.edge_pieces(e), sc);
     let k = net.k_at(y);
     let rec = &net.edge_recs[e as usize].recs()[slot];
-    let off = (net.edge_recs[e as usize].slot_off_m(slot) + api.pushed_at(e, rec.key, sc)) * k;
+    let off = net.track_off_at(e, rec.key, sc) * k;
     (x - off * th.sin(), y + off * th.cos(), th, k)
 }
 
@@ -143,9 +143,10 @@ impl TrackApi {
         let (x, y, th) = geom::pos_at(net.edge_pieces(e), sc);
         let k = net.k_at(y);
         let lp = wrap_dx(pt[0] - x) * -th.sin() + (pt[1] - y) * th.cos();
-        let n_e = net.edge_recs[e as usize].recs().len();
-        let e_left = net.edge_recs[e as usize].slot_off_m(0) * k;
-        let e_right = net.edge_recs[e as usize].slot_off_m(n_e - 1) * k;
+        let recs_e = net.edge_recs[e as usize].recs();
+        let n_e = recs_e.len();
+        let e_left = net.track_off_at(e, recs_e[0].key, sc) * k;
+        let e_right = net.track_off_at(e, recs_e[n_e - 1].key, sc) * k;
         let want_side: Option<f64> = if n_e >= 2 {
             // Pointer over `e`'s own tracks -> normal island on `e`, not a wedge
             if lp <= e_left && lp >= e_right {
@@ -264,7 +265,7 @@ impl TrackApi {
             let ways = net.slot_ways(p);
             for (slot, r) in recs.iter().enumerate() {
                 let k = net.k_at(mid_pos.1);
-                let own = (net.edge_recs[p as usize].slot_off_m(slot) + self.pushed_at(p, r.key, mid)) * k;
+                let own = net.track_off_at(p, r.key, mid) * k;
                 let (mut a, mut b) = (at(mid - half), at(mid + half));
                 if turned {
                     (a, b) = (b, a);
