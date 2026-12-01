@@ -67,13 +67,20 @@ function SpeedStepper({ sig = designSpeed, label = t("toolBar.targetSpeedLabel")
     type={{ text: String(Math.round(kmhToShown(v))), set: (n) => { sig.value = clampDesign(kmhFromShown(n)); } }} />;
 }
 
+/** T-5160: once the player steps the station bar's track count by hand, picking wide track in the track bar stops updating it. */
+let stationTracksManual = false;
+function pickTrackCount(n: number) {
+  setTrackCount(n);
+  if (n >= 3 && !stationTracksManual) stationTracks.value = n;
+}
+
 /** T-3968: the track count, 1 to `MAX_TRACKS`: 1 and 2 are Single and Double track, 3 and up More laying that many. */
 function TrackCountStepper() {
   const n = buildMode().count;
   return <Stepper value={tNumber(n)} count label={t("toolBar.trackCountLabel")} onStep={(s) => {
     const to = Math.max(1, Math.min(MAX_TRACKS, n + s));
     if (to === n) return false;
-    setTrackCount(to);
+    pickTrackCount(to);
     return undefined;
   }} />;
 }
@@ -147,7 +154,7 @@ function TrackBar() {
         <div class="tb-row">
           <div class="tb-wide"><Segmented<TrackType> options={trackTypes()} value={tt} onChange={setTrackType} /></div>
           <button class="btn tb-narrow tb-type" aria-label={t("toolBar.trackType")} aria-expanded={open === "type"} onClick={() => toggle("type")}>{typeLabel(tt)}</button>
-          {!busway && <TrackCountButtons value={n} onPick={setTrackCount} onMore={() => setTrackCount(moreTracks.value)} moreCount={moreTracks.value} />}
+          {!busway && <TrackCountButtons value={n} onPick={pickTrackCount} onMore={() => pickTrackCount(moreTracks.value)} moreCount={moreTracks.value} />}
           <span class="build-toggles">
             <button class={"btn icon" + (keepPlacing.value ? " on" : "")} aria-label={t("toolBar.keepPlacing")} aria-pressed={keepPlacing.value}
               data-tip={t(mobileDevice() ? "toolBar.keepPlacingTipTouch" : "toolBar.keepPlacingTip")}
@@ -268,6 +275,7 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
       {on !== "single" && on !== "draw" && wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
         const to = Math.max(2, Math.min(MAX_TRACKS, n + s));
         if (to === n) return false;
+        stationTracksManual = true;
         stationTracks.value = to;
         return undefined;
       }} />}
