@@ -11,7 +11,7 @@ import { normalise } from "../game/search";
 import { tPlace } from "../i18n/places";
 import { findStart } from "./NewGame";
 import { CITIES, cityById, zoneCountry } from "../game/cities";
-import { ALL_COUNTRIES, REGION_REALMS, realmName, regionOf } from "../game/realms";
+import { ALL_COUNTRIES, REGION_REALMS, isRegionRealm, realmName, regionOf } from "../game/realms";
 import { CONTINENT_IDS, continentEnglishName, continentId, continentIdLabel, continentOf, type ContinentId } from "../game/continents";
 import { accountConfig, accountOpen, accountState, boardSetting, boards, boardsOpen, fetchBoards, scoresRefused, session, setBoard, type BoardRow } from "../game/account";
 import { exact, money, moneyExact } from "../game/format";
@@ -176,7 +176,7 @@ function Boards() {
   const myLands = [...new Set(mine.map((id) => zoneCountry(id)?.toLowerCase() ?? "").filter(Boolean))];
   const listedLands = [...new Set(listed.filter((k) => k.startsWith(COUNTRY)).map((k) => k.slice(COUNTRY.length)))];
   const myRegions = [...new Set(mine.map(regionOf).filter((r): r is string => !!r))];
-  const listedRegions = [...new Set(listed.filter((k) => k.startsWith(REGION)).map((k) => k.slice(REGION.length)))];
+  const listedRegions = [...new Set(listed.filter((k) => k.startsWith(REGION)).map((k) => k.slice(REGION.length)))].filter(isRegionRealm);
   const myContinents = [...new Set(mine.map(continentOfZone).filter((c): c is ContinentId => !!c))];
   const listedContinents = [...new Set(listed.filter((k) => k.startsWith(CONTINENT)).map((k) => k.slice(CONTINENT.length)))];
   const more: MorePlaces = {
@@ -185,7 +185,7 @@ function Boards() {
       continents: myContinents.length ? myContinents : listedContinents,
       regions: myRegions.length ? myRegions : listedRegions,
       findContinents: [...CONTINENT_IDS],
-      findRegions: [...REGION_REALMS, ...listedRegions],
+      findRegions: [...REGION_REALMS],
       regionName: realmName,
     } : {}),
   };

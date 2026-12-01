@@ -42,6 +42,7 @@ export const REGION_REALMS: readonly string[] = REALMS
   .filter((r) => (r.units || (r.countries?.length ?? 0) > 1) && !ownCountryNames(r).includes(r.name))
   .map((r) => r.id);
 const REGION_SET = new Set(REGION_REALMS);
+export const isRegionRealm = (id: string) => REGION_SET.has(id);
 /** A zone's named region realm, or null when its realm is a single country. */
 export const regionOf = (id: CityId): string | null => {
   const r = zoneRealm(id);
