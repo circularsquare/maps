@@ -285,6 +285,12 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
           gl.uniform1i(u.u_ahead, 0);
         }
       }
+      // T-4864: pending built-track moves (`MovePlan`) drawn in blueprint blue over laid track and lines
+      if (rnd.movePlan && !vis.blueprints && (part === 2 || part === 0)) {
+        gl.uniform1i(u.u_ahead, 1);
+        stroke(rnd.movePlan, 0, opt.byLevel || opt.bySpeed || opt.byProfit ? wLine : wTrack, opt.selEdge >= 0, 0);
+        gl.uniform1i(u.u_ahead, 0);
+      }
     }
     gl.uniform1i(u.u_bp_part, 0);
     // passing stations' outer tracks along their platforms (T-2233)
@@ -409,7 +415,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
   if (!stationsOff) rnd.floors.drawHall(lc, vp, dpr, zoom, rnd.board && !hidden ? rnd.crowds.hall : null);
 
   // (a game's first station is drawn ahead while the network has none)
-  if ((n.stationCount || rnd.standCount) && !stationsOff) {
+  if ((n.stationCount || rnd.standCount || rnd.movePlanStCount) && !stationsOff) {
     // Platforms along the track from STATION_BOX_ZOOM, each one shape at every zoom (T-204), dots
     // further out (T-189), one for a whole complex (T-217), and below STATIONS_ZOOM only the
     // selected ones (T-205).
@@ -530,6 +536,18 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.bindTexture(gl.TEXTURE_2D, rnd.standLineTex);
         gl.bindVertexArray(rnd.standVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.standCount);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
+        gl.bindVertexArray(rnd.stationVao);
+      }
+      // T-4864: planned station boxes under MovePlan, drawn in blueprint blue alongside laid stations
+      if (rnd.movePlanStCount && rnd.movePlanStVao && pass === 0) {
+        gl.uniform1i(su.u_hot_n, 0);
+        gl.activeTexture(gl.TEXTURE11);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.movePlanStLineTex);
+        gl.bindVertexArray(rnd.movePlanStVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.movePlanStCount);
         gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));

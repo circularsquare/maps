@@ -586,6 +586,8 @@ function buildState(rowsOnly = false): ClockState {
   const phases = rowsOnly ? NO_PHASES : stateRows.phases(a, meta);
   timing.sPhases = performance.now() - tq5; timing.nPhaseLines = rowsOnly ? 0 : stateRows.phaseReads;
   if (patchMode === "check" && !rowsOnly && !sameBytes(phases, a.phases())) console.error("T-1540 check: the phase tables read per line differ from a whole read");
+  const movePlanRows = a.has_move_plan() ? a.move_plan_rows() : undefined;
+  const movePlanSpreads = movePlanRows?.length ? a.move_plan_spreads() : undefined;
   return {
     version: ++version,
     markers,
@@ -626,6 +628,8 @@ function buildState(rowsOnly = false): ClockState {
       bends,
     },
     money: moneyState(),
+    ...(movePlanRows?.length ? { movePlanRows } : {}),
+    ...(movePlanSpreads?.length ? { movePlanSpreads } : {}),
     anchor: anchorSpec(),
     rowsRead: stateRows.lastRead,
   };
@@ -822,6 +826,8 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }
   for (const v of out.edgePts.values()) bufs.add(v.buffer);
   if (out.patch) for (const v of [out.patch.track, out.patch.lines, out.patch.edgeIds]) bufs.add(v.buffer);
+  if (s.movePlanRows?.byteLength) bufs.add(s.movePlanRows.buffer);
+  if (s.movePlanSpreads?.byteLength) bufs.add(s.movePlanSpreads.buffer);
   const later = trips && loadsLater(boardAt);
   if (later) s.loadsFollow = true;
   postState(s, [...bufs] as Transferable[]);

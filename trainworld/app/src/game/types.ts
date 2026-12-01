@@ -429,6 +429,52 @@ export interface BlueprintItem {
   cost: number;
 }
 
+export interface MovePlanEdge {
+  id: EdgeId;
+  root: number;
+  off: boolean;
+  tracks: number;
+  /** raw TrackKind from sim (0 rail, 1 hsr, 2 tram, 3 street tram, 4 busway) */
+  kind: number;
+  /** pack metres, x, y, z triples */
+  pts: Float64Array;
+}
+
+export interface MovePlanNode {
+  id: NodeId;
+  root: number;
+  off: boolean;
+  /** pack metres */
+  x: number;
+  y: number;
+  level: Level;
+  heading: number;
+  platformLen: number;
+}
+
+export interface MovePlanAnchor {
+  id: NodeId;
+  root: number;
+  off: boolean;
+  piece: EdgeId;
+  mid: number;
+  /** pack metres */
+  x: number;
+  y: number;
+  level: Level;
+  heading: number;
+  platformLen: number;
+}
+
+export interface MovePlanView {
+  groupCount: number;
+  edges: Map<EdgeId, MovePlanEdge>;
+  nodes: Map<NodeId, MovePlanNode>;
+  anchors: Map<NodeId, MovePlanAnchor>;
+  /** planned spreads per piece in `ClockEdge.spread` 6-number-per-push layout */
+  spreads: Map<EdgeId, number[]>;
+}
+
 export interface WorldView {
   /** the clock worker's state version */
   version: number;
@@ -456,6 +502,8 @@ export interface WorldView {
   money: MoneyStats;
   canUndo: boolean;
   canRedo: boolean;
+  /** T-4864: pending geometry moves for built track and stations; absent when empty */
+  movePlan?: MovePlanView;
 }
 
 // ---------- selection ----------

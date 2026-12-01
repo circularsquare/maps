@@ -11,11 +11,12 @@ import type { Map as MlMap } from "maplibre-gl";
 import type { TrackEdge, TrackNode, WorldView } from "../game/types";
 import { checkPatches, worldDiff, type WorldDiff } from "../game/worldDiff";
 import type { NetworkBuffers } from "./network";
-import { display, tool } from "../game/ui";
+import { display, selection, tool } from "../game/ui";
 import { world } from "../game/world";
 import { effect } from "@preact/signals";
-import { anchor, toLocal } from "./geo";
+import { anchor } from "./geo";
 import { live } from "./live";
+import { plannedNodeLocal } from "./movePlan";
 import { hidden, nodeOff, onBlueprintsHidden } from "./visibility";
 import { M_JUNCTION, MARK_STRIDE } from "./markData";
 import { MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
@@ -83,13 +84,29 @@ export class EndMarkers {
     effect(() => {
       tool.value;
       world.value;
+      selection.value;
       this.place();
     });
   }
 
-  /** The platforms' ends, px (T-1869). */
+  /** The platforms' ends (T-1869) and selected built track/junction drag handles (T-4864), px. */
   private handles(): { x: number; y: number; cls: Cls }[] {
-    return stationEnds(this.overlay).map((e) => ({ x: e.x, y: e.y, cls: "pi-mark" as Cls }));
+    const out = stationEnds(this.overlay).map((e) => ({ x: e.x, y: e.y, cls: "pi-mark" as Cls }));
+    const w = world.peek(), s = selection.peek();
+    if (!w || !s) return out;
+    let ids: number[] = [];
+    if (s.kind === "junction") ids = [s.node];
+    else if (s.kind === "track") {
+      const e = w.edges.find((x) => x.id === s.edge);
+      if (e) ids = e.a === e.b ? [e.a] : [e.a, e.b];
+    }
+    for (const id of ids) {
+      const n = w.nodes.get(id);
+      if (!n || n.builtPorts === 0 || n.platform > 0 || n.bus || n.port || n.brtStation || nodeOff(n.id, n.builtPorts)) continue;
+      const [x, y] = this.overlay.toScreen(...plannedNodeLocal(w.movePlan, n.id, n));
+      out.push({ x, y, cls: "pi-mark" });
+    }
+    return out;
   }
 
   private wanted(): Kind | null {
@@ -212,7 +229,7 @@ export class EndMarkers {
     // T-1534: not the end of a blueprint that is switched off, which is drawn grey and faint
     if (loose && !e.built && (e.off || hidden.blueprints)) loose = false;
     if (!square && !loose) return null;
-    const [lx, ly] = toLocal(n.lng, n.lat);
+    const [lx, ly] = plannedNodeLocal(world.peek()?.movePlan, n.id, n);
     if (square) return { lx, ly, cls: loose ? "pi-mark loose" : "pi-mark" };
     return { lx, ly, cls: "end-mark", stub: net?.edgePts.get(e.id) };
   }
@@ -241,7 +258,7 @@ export class EndMarkers {
       const [x, y] = this.overlay.toScreen(p.lx, p.ly);
       if ((x - px) ** 2 + (y - py) ** 2 < NODE_HIT_PX * NODE_HIT_PX) return true;
     }
-    return !hidden.blueprints && this.handles().some((h) => (h.x - px) ** 2 + (h.y - py) ** 2 < NODE_HIT_PX * NODE_HIT_PX);
+    return this.handles().some((h) => (h.x - px) ** 2 + (h.y - py) ** 2 < NODE_HIT_PX * NODE_HIT_PX);
   }
 
   private shown(): boolean {
@@ -274,7 +291,7 @@ export class EndMarkers {
       const w = this.overlay.cssW, h = this.overlay.cssH;
       const near = kind !== "drag" && !NO_HOVER ? this.pointer : undefined;
       // T-3897: the square under the pointer lights up, the one a press would drag
-      const hs = kind !== "loose" && !hidden.blueprints ? this.handles() : [];
+      const hs = kind !== "loose" ? this.handles() : [];
       const hot = NO_HOVER ? null : this.hotAt(kind, hs);
       for (const p of this.pts) {
         const ring = p.cls === "end-mark";

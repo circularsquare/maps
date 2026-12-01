@@ -35,6 +35,7 @@ import { aheadMapMoved } from "./map/aheadShow"; // T-4145: draws the edits wait
 import { pendingNetIn, pendingTaken } from "./game/pending";
 import { drawnEdgesOf } from "./map/lineAhead";
 import type { NetworkBuffers } from "./map/network";
+import { buildMovePlanDraw } from "./map/movePlan";
 import { hiddenLevels, hiddenLines, hiddenModes, hideBlueprints, hideBlueprintsView, levelBits, modeBits, stationModes, trackModes } from "./game/lineVisibility";
 import { modeOf } from "./game/vehicle";
 import { setBlueprintsHidden, setHidden } from "./map/visibility";
@@ -439,6 +440,8 @@ if (SYNTH) {
         map.triggerRepaint();
       }
       views.networkChanged();
+      const mp = buildMovePlanDraw(world.peek(), renderer.net);
+      renderer.setMovePlan(mp?.strokes ?? null, mp?.stations ?? null, mp?.stationIds ?? []);
       blueprintBox.refreshHighlight();
       overlay.invalidate();
     };

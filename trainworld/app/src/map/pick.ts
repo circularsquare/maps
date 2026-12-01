@@ -20,6 +20,7 @@ import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
 import { profileLine } from "./profiles";
+import { movePlanStationAt } from "./movePlan";
 import { timed } from "../game/stepTimes";
 
 export const SLOP_PX = 7;
@@ -345,6 +346,11 @@ export function trackAt(ov: Overlay, px: number, py: number): number {
   const n = ov.renderer.net;
   if (!n || !ov.camMatrix) return -1;
   const reach = Math.max(SLOP_PX, ov.renderer.laneReachPx), slop = reach * reach + 1;
+  const mp = !hidden.blueprints ? ov.renderer.movePlanSrc : null;
+  if (mp) {
+    const [mi] = topSeg(ov, mp.seg, mp.count, px, py, slop);
+    if (mi >= 0) return mp.edge[mi];
+  }
   let [ti] = ov.renderer.hasBlueprint ? topSeg(ov, n.track.seg, n.track.count, px, py, slop, undefined, 0, undefined, null, 0, blueprintOf(n.track)) : [-1];
   if (ti < 0) [ti] = topSeg(ov, n.track.seg, n.track.count, px, py, slop);
   return ti >= 0 ? n.track.edge[ti] : -1;
@@ -434,6 +440,10 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
     }
     return {kind:"station",station:id};
   }
+  if (!hidden.blueprints && ov.renderer.movePlanStCount > 0) {
+    const mpSt = movePlanStationAt(ov.renderer.movePlanStSrc, ov.renderer.movePlanStIds, px, py, (x, y) => ov.toScreen(x, y), ov.renderer.stationStyle, SLOP_PX);
+    if (mpSt >= 0) return { kind: "station", station: String(mpSt) };
+  }
 
   // trains are not drawn zoomed far out (T-205)
   if (trainsShown && !ov.renderer.trainsHidden) {
@@ -495,6 +505,11 @@ export function pick(ov: Overlay, px: number, py: number, trainsShown: boolean, 
   if (li < 0 && bp) {
     const [ti] = topSeg(ov, n.track.seg, n.track.count, px, py, slop, undefined, 0, undefined, null, 0, blueprintOf(n.track));
     if (ti >= 0) return { kind: "track", edge: n.track.edge[ti] };
+  }
+  if (li < 0 && !hidden.blueprints && ov.renderer.movePlanSrc) {
+    const mp = ov.renderer.movePlanSrc;
+    const [ti] = topSeg(ov, mp.seg, mp.count, px, py, slop);
+    if (ti >= 0) return { kind: "track", edge: mp.edge[ti] };
   }
   if (li < 0 && ov.renderer.slotPx) [li] = topSeg(ov, n.lines.seg, n.lines.count, px, py, slop, B, bandPx, undefined, wide, widePx);
   const lineHit = li >= 0 ? String(n.lines.colour[li]) : null;

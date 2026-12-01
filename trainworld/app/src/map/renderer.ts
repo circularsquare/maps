@@ -36,7 +36,7 @@ import { LOT_BLUEPRINT, LOT_STRIDE } from "./facilityPlace";
 import { backBaseOf, F_BLUEPRINT, netIn, platformShapeAt, sampleValue, stationIndexOf, strokeSpans, type NetPatch, type NetworkBuffers, type Strokes } from "./network";
 import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, phasesFromFirst, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, trainNamesTest, type SlotLayout, type SlotNames, type SlotSrc, type SlotTex } from "./trainSlots";
 import type { EditTouched } from "../workers/protocol";
-import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel } from "./lineAhead";
+import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
 import { BAY_STRIDE } from "./terminalBays";
 import { BAND_RANGE, TRAFFIC_PICK_DIV, type TrafficBands } from "./lineBands";
 import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, PROBE_FS, PROBE_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
@@ -1454,11 +1454,52 @@ export class NetworkRenderer {
     this.refused = s && s.count ? strokes(this, s, this.refusedRes) : null;
   }
 
+  /** T-4864: pending geometry moves for built track and stations (`MovePlan`), drawn in blueprint blue over laid track. */
+  movePlan: StrokeVao | null = null;
+  movePlanRes: { del: () => void }[] = [];
+  movePlanStVao: WebGLVertexArrayObject | null = null;
+  movePlanStLineTex: WebGLTexture | null = null;
+  movePlanStCount = 0;
+  movePlanStIds: number[] = [];
+  movePlanStRes: { del: () => void }[] = [];
+
+  setMovePlan(s: Strokes | null, stations: RawStations | null, stationIds: number[] = []) {
+    this.movePlanSrc = s;
+    this.movePlanStSrc = stations;
+    this.movePlanStIds = stationIds;
+    for (const r of this.movePlanRes) r.del();
+    this.movePlanRes = [];
+    this.movePlan = s && s.count ? strokes(this, s, this.movePlanRes) : null;
+    for (const r of this.movePlanStRes) r.del();
+    this.movePlanStRes = [];
+    this.movePlanStVao = this.movePlanStLineTex = null;
+    this.movePlanStCount = 0;
+    if (stations && stations.count && this.stationProg) {
+      const gl = this.gl, P2 = 2 * PLATFORM_POINTS;
+      const v = (this.movePlanStVao = gl.createVertexArray()!);
+      this.movePlanStRes.push({ del: () => gl.deleteVertexArray(v) });
+      gl.bindVertexArray(v);
+      attrib(this, this.stationProg, "a_st", buffer(this, stations.st, this.movePlanStRes), 3, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_axis", buffer(this, stations.axis, this.movePlanStRes), 2, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_shape", buffer(this, stations.shape, this.movePlanStRes), 4, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(Math.max(1, stations.count)), this.movePlanStRes), 1, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(Math.max(1, stations.count) * 2), this.movePlanStRes), 2, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(Math.max(1, stations.count) * 4), this.movePlanStRes), 4, gl.FLOAT, 1);
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      this.movePlanStLineTex = texture(this, stations.line.length >= P2 ? stations.line : new Float32Array(2), "rg32f", TEX_W, this.movePlanStRes);
+      this.movePlanStCount = stations.count;
+    }
+    this.uploads++;
+  }
+
   /** What the setters were last given, for `restore`. */
   layersSrc: NetworkLayers | null = null;
   refusedSrc: Strokes | null = null;
   previewSrc: Strokes | null = null;
   highlightSrc: Strokes | null = null;
+  movePlanSrc: Strokes | null = null;
+  movePlanStSrc: RawStations | null = null;
 
   /** The canvas lost its context and the browser gave it a new one (T-953): every GL object went
    * with the old, so the programs are compiled again and what was drawn is uploaded again. */
@@ -1477,6 +1518,11 @@ export class NetworkRenderer {
     this.placed = [];
     this.highlightRes = [];
     this.refusedRes = [];
+    this.movePlanRes = [];
+    this.movePlanStRes = [];
+    this.movePlan = null;
+    this.movePlanStVao = this.movePlanStLineTex = null;
+    this.movePlanStCount = 0;
     this.connRes = [];
     this.connVao = this.connFlagBuf = null;
     this.probeProg = this.probeVao = null;
@@ -1491,6 +1537,7 @@ export class NetworkRenderer {
     this.setPreview(this.previewSrc);
     this.setHighlight(this.highlightSrc);
     this.setRefused(this.refusedSrc);
+    this.setMovePlan(this.movePlanSrc, this.movePlanStSrc, this.movePlanStIds);
   }
 
   /** T-1071: states from the worker not drawn yet, oldest first. Each waits for its own trips (the

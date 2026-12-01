@@ -103,12 +103,12 @@ export class EdgeEditor {
     void edit({ op: "addPoint", edge, x: at.x, y: at.y });
   }
 
-  /** The blueprint edge being edited, or -1: a selected blueprint stretch with the select tool. */
+  /** The edge being edited, or -1: a selected stretch with the select tool (built track enters MovePlan, T-4864). */
   private target(): number {
     const s = selection.peek();
     if (tool.peek() !== "select" || s?.kind !== "track") return -1;
     const e = world.peek()?.edges.find((x) => x.id === s.edge);
-    return e && !e.built ? e.id : -1; // a crossover keeps its shape (T-338)
+    return e ? e.id : -1;
   }
 
   /** Call when the selection, tool or world changes. */
@@ -181,7 +181,7 @@ export class EdgeEditor {
     if (d.moved && edge >= 0) {
       const pv = this.preview, e = world.peek()?.edges.find((x) => x.id === edge);
       const strokes = pv?.ok && pv.pts.length >= 6 ? strokesFromPreview(pv.pts, false, undefined, false, pv.marks, pv.lanes ?? (e?.tracks === 1 ? 0 : 255), !!e?.hsr, !!e?.kind) : null;
-      await dragAhead(strokes, [edge], () => edit({ op: "edgePis", edge, pis: this.shape.pis.map(toInput), design: designSpeed.peek(), hsr: highSpeed.peek() }));
+      await dragAhead(strokes, e?.built ? [] : [edge], () => edit({ op: "edgePis", edge, pis: this.shape.pis.map(toInput), design: designSpeed.peek(), hsr: highSpeed.peek() }));
     }
     this.endPreview();
   }

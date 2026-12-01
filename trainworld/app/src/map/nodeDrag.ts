@@ -26,6 +26,7 @@ import { MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
 import { drawTangent, endHeading } from "./curveCircle";
 import { toLngLat, toLocal } from "./geo";
 import { live } from "./live";
+import { isNodeInMovePlan, plannedNodeLocal, plannedNodePack } from "./movePlan";
 import { previewStrokes } from "./network";
 import type { Overlay } from "./overlay";
 import { marksLayer, placeAt } from "./screenPlace";
@@ -103,11 +104,12 @@ export class NodeDrag {
       if (n.bus || n.port || n.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no node of the track (T-1464)
       const st = n.platform > 0 ? stByNum.get(n.id) : undefined;
       if (st ? stationOff(st.id, st.built) : nodeOff(n.id, n.builtPorts)) continue;
-      const [x, y] = this.overlay.toScreen(...toLocal(n.lng, n.lat));
+      const [x, y] = this.overlay.toScreen(...plannedNodeLocal(w.movePlan, n.id, n));
       const d = (x - px) ** 2 + (y - py) ** 2;
       if (d < best) {
         best = d;
-        hit = { node: n.id, movable: n.builtPorts === 0 && !st?.built };
+        // T-4864: built nodes and stations drag into MovePlan when selected; unselected still pans
+        hit = { node: n.id, movable: (n.builtPorts === 0 && !st?.built) || this.selected(n.id) };
       }
     }
     if (hit || this.map.getZoom() < MARKS_ZOOM) return hit;
@@ -168,8 +170,11 @@ export class NodeDrag {
       }
       let ox = 0, oy = 0;
       if (p.end) {
-        const n = world.peek()?.nodes.get(p.node), at = this.packAt(p.end.x, p.end.y);
-        if (n) [ox, oy] = [n.x - at.x, n.y - at.y];
+        const w = world.peek(), n = w?.nodes.get(p.node), at = this.packAt(p.end.x, p.end.y);
+        if (n) {
+          const pos = plannedNodePack(w?.movePlan, p.node, n);
+          [ox, oy] = [pos.x - at.x, pos.y - at.y];
+        }
       }
       this.drag = { node: p.node, x: 0, y: 0, lx: 0, ly: 0, ox, oy };
       setGrabbing(true);
@@ -198,9 +203,11 @@ export class NodeDrag {
     this.map.dragPan.enable();
     if (!d) return;
     this.client.dropPreview();
-    const pv = this.preview, touching = world.peek()?.edges.filter((x) => x.a === d.node || x.b === d.node) ?? [];
+    const w = world.peek(), pv = this.preview, touching = w?.edges.filter((x) => x.a === d.node || x.b === d.node) ?? [];
     const strokes = pv?.ok ? previewStrokes(pv, touching.some((x) => x.hsr)) : null;
-    const a = await dragAhead(strokes, touching.map((x) => x.id), () => edit({ op: "moveNode", node: d.node, x: d.x, y: d.y, design: designSpeed.peek(), hsr: highSpeed.peek() }));
+    const nd = w?.nodes.get(d.node), st = nd && nd.platform > 0 ? stationsByNum(w!).get(d.node) : undefined;
+    const usesPlan = !!(nd && (nd.builtPorts > 0 || st?.built || isNodeInMovePlan(w?.movePlan, d.node)));
+    const a = await dragAhead(strokes, usesPlan ? [] : touching.map((x) => x.id), () => edit({ op: "moveNode", node: d.node, x: d.x, y: d.y, design: designSpeed.peek(), hsr: highSpeed.peek() }));
     if (!a.ok && !a.issues.length) say(t("nodeDrag.cannotMoveThis"), true);
     this.clear();
     if (a.ok) live.tools?.nodeMoved(d.node);

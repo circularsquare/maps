@@ -28,6 +28,7 @@ import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
+import { isNodeInMovePlan, plannedNodeLocal, plannedNodePack } from "./movePlan";
 import { drawnEach, previewStrokes, slotLines, strokesFromEdges } from "./network";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
@@ -137,7 +138,8 @@ export class BlueprintBox {
     for (const id of nodes) {
       const n = w!.nodes.get(id);
       if (!n) continue;
-      const [x, y] = this.overlay.toScreen(...(m ? toLocal(...packToLngLat(n.x + m.dx, n.y + m.dy)) : toLocal(n.lng, n.lat)));
+      const base = m ? plannedNodePack(w!.movePlan, id, n) : null;
+      const [x, y] = this.overlay.toScreen(...(base ? toLocal(...packToLngLat(base.x + m!.dx, base.y + m!.dy)) : plannedNodeLocal(w!.movePlan, id, n)));
       if (!onScreen(x, y, cw, ch, 8)) continue;
       if (k >= MAX_SQUARES) break;
       const sq = this.square(k++);
@@ -166,11 +168,10 @@ export class BlueprintBox {
   }
 
   private movableOf: { pick: BpPicked | null; version: number; visV: number; nodes: number[] } = { pick: null, version: -1, visV: -1, nodes: [] };
-  /** The pick's nodes that can move: every edge there blueprint, station not
-   * constructed (of `dragNodes`: those a box held, or the ends of picked track and picked stations). */
+  /** The pick's nodes that can move: blueprint or built track/stations (excluding trackless bus/port/BRT;
+   * built items enter MovePlan, T-4864). */
   private movable(): number[] {
     const w = world.peek(), p = bpPicked.peek();
-    if (hidden.blueprints) return [];
     if (!w || (!p.edges.length && !p.stations.length)) return [];
     const was = this.movableOf;
     if (was.pick === p && was.version === w.version && was.visV === hidden.v) return was.nodes;
@@ -179,9 +180,9 @@ export class BlueprintBox {
     const nodes: number[] = [];
     for (const id of ids) {
       const n = w.nodes.get(id);
-      if (!n || n.builtPorts > 0) continue;
+      if (!n || n.bus || n.port || n.brtStation) continue;
       const st = stByNum.get(id);
-      if (st?.built || (st ? stationOff(st.id, st.built) : nodeOff(id, n.builtPorts))) continue;
+      if (st ? stationOff(st.id, st.built) : nodeOff(id, n.builtPorts)) continue;
       nodes.push(id);
     }
     this.movableOf = { pick: p, version: w.version, visV: hidden.v, nodes };
@@ -194,11 +195,17 @@ export class BlueprintBox {
     if (!w || !nodes.length) return null;
     for (const id of nodes) {
       const n = w.nodes.get(id)!;
-      const [sx, sy] = this.overlay.toScreen(...toLocal(n.lng, n.lat));
+      const [sx, sy] = this.overlay.toScreen(...plannedNodeLocal(w.movePlan, id, n));
       if ((sx - x) ** 2 + (sy - y) ** 2 < NODE_HIT_PX * NODE_HIT_PX) return nodes;
     }
     const under = this.under(x, y).edges[0];
-    return under !== undefined && bpPicked.peek().edges.includes(under) ? nodes : null;
+    if (under !== undefined && bpPicked.peek().edges.includes(under)) return nodes;
+    const mp = !hidden.blueprints ? this.overlay.renderer.movePlanSrc : null;
+    if (mp) {
+      const [ti] = topSeg(this.overlay, mp.seg, mp.count, x, y, SLOP_PX * SLOP_PX + 1);
+      if (ti >= 0 && bpPicked.peek().edges.includes(mp.edge[ti])) return nodes;
+    }
+    return null;
   }
 
   /** The pick's movable node within `NODE_HIT_PX` of (x, y) px, the nearest. */
@@ -209,7 +216,7 @@ export class BlueprintBox {
     for (const id of this.movable()) {
       const n = w.nodes.get(id);
       if (!n) continue;
-      const [sx, sy] = this.overlay.toScreen(...toLocal(n.lng, n.lat));
+      const [sx, sy] = this.overlay.toScreen(...plannedNodeLocal(w.movePlan, id, n));
       const d = (sx - x) ** 2 + (sy - y) ** 2;
       if (d < best) [best, hit] = [d, id];
     }
@@ -445,9 +452,14 @@ export class BlueprintBox {
         this.drag = { x0: m.x0, y0: m.y0, x: m.x0, y: m.y0, add, base: add ? bpPicked.peek() : { edges: [], stations: [] }, pan: false, moved: false };
       } else {
         this.client.dropPreview();
-        const touching = world.peek()?.edges.filter((x) => m.nodes.includes(x.a) || m.nodes.includes(x.b)) ?? [];
+        const w = world.peek(), touching = w?.edges.filter((x) => m.nodes.includes(x.a) || m.nodes.includes(x.b)) ?? [];
         const strokes = m.preview?.ok ? previewStrokes(m.preview, touching.some((x) => x.hsr)) : null;
-        const a = await dragAhead(strokes, touching.map((x) => x.id), () => edit({ op: "moveNodes", nodes: m.nodes, dx: m.dx, dy: m.dy, design: designSpeed.peek(), hsr: highSpeed.peek() }));
+        const stByNum = w ? stationsByNum(w) : null;
+        const usesPlan = !!w && m.nodes.some((id) => {
+          const nd = w.nodes.get(id);
+          return !!(nd && (nd.builtPorts > 0 || stByNum?.get(id)?.built || isNodeInMovePlan(w.movePlan, id)));
+        });
+        const a = await dragAhead(strokes, usesPlan ? [] : touching.map((x) => x.id), () => edit({ op: "moveNodes", nodes: m.nodes, dx: m.dx, dy: m.dy, design: designSpeed.peek(), hsr: highSpeed.peek() }));
         if (!a.ok && !a.issues.length) say(m.issues.length ? describeIssues(m.issues) : t("blueprintBox.cannotMoveThis"), true);
         this.endMove();
         return;

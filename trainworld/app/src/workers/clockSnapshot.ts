@@ -6,6 +6,7 @@ import { timed } from "../game/stepTimes";
 import type { LineInput, LineStats, LineVia, RowFigs, StationInput, StopOnly, StopPicks, TrackEdge, TrackNode, WorldView } from "../game/types";
 import type { ClockLine, ClockState } from "./protocol";
 import { backPathOf } from "../map/runRows";
+import { parseMovePlan } from "../map/movePlan";
 import { letterOf } from "../game/lineLetter";
 
 /** T-3542: a line of four or five rows' figures (`ClockLine.rows`) as the panels read them. */
@@ -599,5 +600,6 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
     },
     canUndo: s.canUndo,
     canRedo: s.canRedo,
+    ...(s.movePlanRows?.length ? { movePlan: parseMovePlan(s.movePlanRows, s.movePlanSpreads) } : {}),
   };
 }

@@ -864,7 +864,7 @@ export function strokesFromPieces(pieces: readonly { edge: number; pts: Float32A
 /** T-4214 stage E: pieces of the map the tools pick on drawn in place of the drawn edges they replace (map/clickMap.ts
  * `openUnder`), with the look network.ts lays an edge with (built or blueprint, switched off, high speed, tram, busway, its
  * tracks); `pts` are local units, x, y, z each. Its junction tapers and single-track splits wait for the network. */
-export function strokesFromRows(pieces: readonly { pts: Float32Array; row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: number; offsets?: number[] } }[]): Strokes {
+export function strokesFromRows(pieces: readonly { pts: Float32Array; row: { id: number; built: boolean; off?: boolean; hsr?: boolean; kind?: number; tracks: number; offsets?: number[]; spread?: number[] } }[]): Strokes {
   const b = new StrokeBuilder(false, MIN_SEG_M);
   for (const { pts, row: e } of pieces) {
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0);
@@ -1331,9 +1331,9 @@ const plainLane = (pts: Float32Array, double: boolean): LanePoints => ({ lpts: p
 
 /** T-4776: a piece drawn ahead of the network (`strokesFromPieces`, `strokesFromRows`) into `b`: single track or a double
  * as one stroke, a piece of 3 or more track by track at its offsets (`offsetsOf`), as the network draws it (F_MEMBER, T-4704) */
-function addPiece(b: StrokeBuilder, pts: Float32Array, edge: number, flags: number, e: { offsets?: number[]; tracks: number; kind?: number }) {
-  if (e.tracks > 2 && e.kind !== 4) {
-    const tp = trackPoints(pts, offsetsOf(e), undefined, true);
+function addPiece(b: StrokeBuilder, pts: Float32Array, edge: number, flags: number, e: { offsets?: number[]; tracks: number; kind?: number; spread?: number[] }) {
+  if ((e.tracks > 2 || !!e.spread?.length) && e.kind !== 4) {
+    const tp = trackPoints(pts, offsetsOf(e), undefined, true, e.spread);
     for (const t of [tp.lpts, ...(tp.more ?? []).map((m) => m.pts)]) b.add(t, TRACK, edge, flags | F_MEMBER, false, 0, undefined, 0);
     return;
   }
