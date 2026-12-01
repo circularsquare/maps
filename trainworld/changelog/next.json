@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c214",
+      "text": "ferry routes now find wider detours around peninsulas, and ferry waypoints work on touch screens",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3837",
+      "by": "ferry-third-box",
+      "at": "2026-12-01T09:40:25Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c213",
       "text": "added leaderboards for continents, regions and all recently added countries",
       "edited": null,

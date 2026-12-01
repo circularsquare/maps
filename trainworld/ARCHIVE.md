@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-3837 [P3] {L:buses} Ferry routes found without a waypoint, and waypoints on touch (2026-12-01): Added wider third sea-path search box in route.ts and touch waypoint placement, drag, and deletion in ferryDraw.ts. notes/T-3837.md.
 - T-4915 [P3] {L:timetables} Name the other train in moved-train hovers (2026-12-01): Added the other line name and departure time to moved-train and close-line hover messages across sim, WASM, and inspector UI. notes/T-4915.md.
 - T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue (2026-12-01): Centralized track WASM row strides in infoRows.ts with Rust parity asserts, unified price/offset/margin constants, and removed dead residue. notes/T-5113.md.
 - T-1776 [P3] {L:map-look} Train sounds when zoomed in (2026-12-01): Added subtle Web Audio train pass-by and acceleration sounds from zoom 14+, speed-scaled and respecting mute. notes/T-1776.md.

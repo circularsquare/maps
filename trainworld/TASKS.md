@@ -24,7 +24,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 1 of 3 (notes/T-5041.md, Anita 11-30 yes): replace 2-axis + overflow platform storage with one flat per-track list in sim/, wire-compatible saves, fixing oneway track-removal platform drop.
   - Goal: Rust tests pass, NYC figures unchanged, old saves round-trip, removing a track from a 3-platform station keeps its other 2.
   - Other: artifacts/trainworld/gemini/placement-review.md sections 2 and 4
-- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint (taking, 2026-12-01, agent added-plat-blueprint-fix2)
+- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint
   - Context: Your 11-30 on 8800 (94299f24): constructing a 2-platform station and adding another beside it charges nothing and constructs the new platforms immediately instead of placing them as blueprint.
   - Goal: Adding platforms to a constructed station places them as a priced blueprint paid at Construct.
 - T-5062 [P1] {L:station-placement} {after:T-5041} Unified single-track station picking and placement
@@ -52,8 +52,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4863 [P1] {L:track-rework} Tail tracks trains turn back on
   - Context: Promoted into 0.5 by Anita 11-30 (4.3): allow tail tracks and allow placing the turnback crossover past the station when the arrival side lacks room (refuse only if no room on either side); folds with T-5049/T-5054 and notes/T-5120.md.
   - Goal: A line set to turn on a drawn tail track runs there and back.
-- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m2)
-  - Context: Milestone 1 landed (MovePlan, Construct Option A pricing, LMP1 save block, WASM API). Remaining: Milestone 2 map overlay and drag handles, Milestone 3 inspector and Build tab rows plus unlocking add_point.
+- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m3)
+  - Context: Milestone 2 landed (movePlan overlay, drag handles, and built node/box/edge drags into MovePlan). Remaining: Milestone 3 inspector and Build tab Construct rows plus unlocking add_point.
   - Goal: Dragging a built curve or station moves it as a blueprint; lines keep their stops.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
@@ -672,8 +672,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20: "leaderboard map view". Design for you first.
 - T-3864 [P4] {L:community} Multiplayer hosting and compute
   - Context: Your TODO.md, 11-20: "for multiplayer, fredericrohrer said he'd sponsor compute / someone suggested private server hosted by people / someone suggested web socketsss". Design for you first.
-- T-4332 [P3] {L:community} Leaderboards for continents, regions and every country (taking, 2026-12-01, agent region-boards-filter)
-  - Context: App UI, continent/region tables (continents.json/realms.ts), country_table.mjs, and docs/adding-a-country.md landed. Remaining: run country_table.mjs, embed trainworld_continents.json, add region/continent board indexing and trainworldRegionBoards flag in shonei-server, and deploy with Anita's OK.
+- T-4332 [P3] {L:community} Leaderboards for continents, regions and every country
+  - Context: App UI, continent/region tables, country_table.mjs, and REGION_REALMS filter in Leaderboard.tsx landed. Remaining: commit and deploy shonei-server T-4332 changes on Anita's OK.
   - Goal: Every country, continent and named region with a board; the checklist has the step.
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
@@ -723,9 +723,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your pad, 2026-11-17: with many pull requests, applying them is clunky, and contributors can't see what we're already working on. You chose 2026-11-17: "lets work on making the public repo the real one. we can do it some time after 0.4 publish." About 1-2 days: private notes and tooling split out, every commit public.
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it. The design goes to you before it is built.
   - Other: notes/T-2913.md
-- T-3837 [P3] {L:buses} Ferry routes found without a waypoint, and waypoints on touch (taking, 2026-12-01, agent ferry-third-box)
-  - Context: T-3809 added shift click waypoints. A leg is still searched only in a box around its two ports, so a sea path that leaves it (Ma Liu Shui to Sai Kung) needs a waypoint; a wider third search would find it alone. Phones have no shift click.
-  - Other: notes/T-3809.md
 - T-3993 [P3] {L:buses} Group homes by bus line stretch
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
@@ -768,7 +765,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5011 [P3] {L:track-rework} Ferry tool ghost checks a new port with the sim
   - Context: A new port drawn with the Ferry tool is made only when the line is, so a sim refusal of that port shows at finish, not on the ghost. The Station tool's port kind now previews it (T-4989); ferryDraw.ts has no worker client to ask with.
   - Other: notes/T-4989.md
-- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim4)
+- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim-fix)
   - Context: Folds T-5120 and T-4863 (notes/T-5120.md, notes/T-3975-split.md): real loops only, 1-plat termini (2 + X scissors with Terminal), curvature-proof + gap budgeting, far-side/tail-track fallback, finalize API, old saves free.
   - Goal: NYC figures unchanged; a terminus line keeps its figures; deleting its crossover refuses by name; old saves load with built crossovers.
 - T-5052 [P1] {L:track-rework} {after:T-5049} Drawn turnback marks removed
