@@ -24,7 +24,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 1 of 3 (notes/T-5041.md, Anita 11-30 yes): replace 2-axis + overflow platform storage with one flat per-track list in sim/, wire-compatible saves, fixing oneway track-removal platform drop.
   - Goal: Rust tests pass, NYC figures unchanged, old saves round-trip, removing a track from a 3-platform station keeps its other 2.
   - Other: artifacts/trainworld/gemini/placement-review.md sections 2 and 4
-- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint
+- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint (taking, 2026-12-01, agent added-plat-blueprint-fix2)
   - Context: Your 11-30 on 8800 (94299f24): constructing a 2-platform station and adding another beside it charges nothing and constructs the new platforms immediately instead of placing them as blueprint.
   - Goal: Adding platforms to a constructed station places them as a priced blueprint paid at Construct.
 - T-5062 [P1] {L:station-placement} {after:T-5041} Unified single-track station picking and placement
