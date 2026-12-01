@@ -282,6 +282,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-04 (Anita, T-2450): Ferries run 32 km/h in open water (was 25), on Anita's "a little faster lol": harbour ferries a little faster than real slow ones, well under real fast ferries. Old saves' routes move to the new curve.
 
 ## Map and UI
+- 2026-12-01 (Anita): Always represent lines with line bullets (never bare line names) wherever UI lists lines for picking or filtering.
 - 2026-12-01 (Anita, T-3398): Add no new game languages after Polish and Arabic unless Anita asks, since every language multiplies ongoing translation work for future features.
 - 2026-12-01 (Anita): Keep reporting quietly implemented across community features — available if reached for, never prominent in the UI, to avoid emphasizing abuse before it is an issue.
 - 2026-12-01 (Anita, T-3413): Track save lineage discreetly (tooltips only, no card display and no uncredited-copy report dialog) until copying actually becomes an issue. notes/T-3413.md

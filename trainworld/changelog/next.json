@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c231",
+      "text": "added an option to show line bullets near terminal stations on the schematic",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5139",
+      "by": "schematic-terminal-bullets",
+      "at": "2026-12-01T14:47:59Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": false
+    },
+    {
+      "id": "c230",
+      "text": "added per-row add-stop and add-waypoint buttons in exact stops edit mode",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5143",
+      "by": "exact-stops-row-controls",
+      "at": "2026-12-01T14:37:29Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c229",
       "text": "games download less map data on load by fetching region outlines only as regions open",
       "edited": null,

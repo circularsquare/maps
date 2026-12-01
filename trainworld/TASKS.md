@@ -24,7 +24,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 1 of 3 (notes/T-5041.md, Anita 11-30 yes): replace 2-axis + overflow platform storage with one flat per-track list in sim/, wire-compatible saves, fixing oneway track-removal platform drop.
   - Goal: Rust tests pass, NYC figures unchanged, old saves round-trip, removing a track from a 3-platform station keeps its other 2.
   - Other: artifacts/trainworld/gemini/placement-review.md sections 2 and 4
-- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint (taking, 2026-12-01, agent added-plat-blueprint-resolve)
+- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint (taking, 2026-12-01, agent added-plat-blueprint-fix3)
   - Context: Your 11-30 on 8800 (94299f24): constructing a 2-platform station and adding another beside it charges nothing and constructs the new platforms immediately instead of placing them as blueprint.
   - Goal: Adding platforms to a constructed station places them as a priced blueprint paid at Construct.
 - T-5062 [P1] {L:station-placement} {after:T-5041} Unified single-track station picking and placement
@@ -251,7 +251,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
   - Other: notes/T-3553.md
 - T-3530 [P3] {L:region-redraws} Coastal land for Japan's hand packs
-  - Context: From T-3455's scan: Tokyo's pack leaves out 7,404 people of reclaimed coast in 18 pieces, the biggest at Haneda (6.45 km2); Japan's zones are built by hand builders that have no reclaimed-land step.
+  - Context: Reclaimed coastal land step and 5 unit tests landed in japan.py and osm_units.py (notes/T-3530.md). Remaining: rebuild and join tyo with Haneda inside.
   - Goal: Japan's hand builders take in reclaimed coast the way plan rows do, and Tokyo is rebuilt with Haneda inside.
   - Other: notes/T-3455.md
 - T-4310 [P3] {L:memory} The bands' kept work as typed columns
@@ -268,9 +268,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Other: notes/T-1605.md
 
 ## Interface
-- T-5139 [P3] {L:schematic} Optional line bullets near terminal stations on schematic
-  - Context: Your 12-01 note from twfeedback: player requested optionally showing line bullets near the terminal stations of the schematic map.
-  - Goal: Optional setting on the schematic map shows line bullets near terminal stations.
 - T-4373 [P4] {L:small-fixes} Line panel shows another city's line and won't close
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
@@ -315,7 +312,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4685 [P4] {L:region-redraws} Mirwah and Mehrabpur names in capitals
   - Context: From T-2251: zone names "MIRWAH" and "MEHRABPUR" show in raw capitals; six border towns' centres also sit just outside their outlines (points in notes/T-2251.md).
   - Goal: Normal-case names, and the six centres inside their outlines, at those zones' next rebuild.
-- T-3972 [P1] {L:passing-tracks} Passing tracks as real track (taking, 2026-12-01, agent passing-real-resolve)
+- T-3972 [P1] {L:passing-tracks} Passing tracks as real track
   - Context: Built in tree passing-real: real passing tracks, overtakes read the track, old saves converted, the station and line panels offer them where they can be laid. Left: seven sim tests on the overtake fixture (one is T-5039), the drawn passing tracks to delete, docs, the NYC figure diff.
   - Goal: T-2231's line keeps its express and local times.
   - Other: Files: upgrades.rs, overtake.rs, network.ts passing drawing, the station panel. Real passing tracks keep marking FOLLOW_PASSING, so lines timed together still nudge together (10-build-plan.md). notes/T-4758.md "Passing tracks as real track"
@@ -341,13 +338,10 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Moscow keeps 106 of 361 lines and Saint Petersburg loses 28; frequencies default where OSM has no interval; some pinyin and tram colours are wrong.
   - Goal: Terminal layout keeps the suburban lines, with the smaller gaps fixed or filed.
   - Other: notes/T-3225.md section 6.
-- T-3256 [P4] {L:loading} Big real networks load slowly
+- T-3256 [P4] {L:loading} Big real networks load slowly (taking, 2026-12-01, agent intercity-skim-cache)
   - Context: Measured Moscow 128.1s (-20%), Berlin 134.0s (-17%), Osaka 142.1s (-12%) vs London 160.7s in notes/T-3256.md. Remaining: cut 33-36% IntercityApi SKIM_CACHE miss or precomputed initial demand for big-city cold loads.
   - Goal: Big real networks load closer to London's time.
   - Other: notes/T-3225.md.
-- T-5142 [P1] {L:loading} Fix maybeRedeal and publish race doubling big-save load solves (taking, 2026-12-01, agent redeal-publish-race)
-  - Context: Found in Belgrade perf_bench: solveDone(v2) (demandClientPublish.ts:473) runs maybeRedeal before publish(v2) async daysOf finishes, deleting moved units from opened so covers(v2, need) marks v2 stale and reruns the entire solve as v3 (2x load wait).
-  - Goal: maybeRedeal waits until publish(v) completes (or does not invalidate the in-flight publish), eliminating spurious v3 reruns on multi-zone loads.
 - T-3236 [P4] {L:real-networks} London's real save is fixed up on every load
   - Context: `stop_every_pass` adds a stop to line 150 on each load, costing one extra derive and settle.
   - Goal: realsave saves after `stop_every_pass`, so London loads without the fix-up.
@@ -413,9 +407,6 @@ Anita's notes 2026-11-05 late morning (verbatim in notes/todo-2026-11-05b.md; br
   - Context: Stage 3 (lsqr_solve WASM and sheetMap/chamfer) landed. NYC twSheet 11.7s, remaining msGrid/msThin WASM or lower caps, carry, and rubberSheet to hit Japan under 15s and NYC under 4s.
   - Goal: All Japan well under 15 s and New York under 4 s.
   - Other: Folded in T-2592 (Diagram sheet map step speed). Most of what is left is the layout on a country map, about 13 s of Japan's 41. notes/T-2589.md
-- T-2551 [P3] {L:schematic-rivers} New York river bands wind (taking, 2026-12-01, agent ny-river-bands)
-  - Context: In the diagram, New York's core river bands wind where the layout scatters a river's crossings. Hidden stretches also show on the LIRR by Jamaica.
-  - Other: notes/T-2541.md, notes/T-2550.md
 Anita's notes 2026-11-05 morning (verbatim in notes/todo-2026-11-05a.md; briefs quote it word for word):
 Anita's notes 2026-11-04 late (verbatim in notes/todo-2026-11-04j.md):
 Anita's chat 2026-11-04 ~17:10 (verbatim in notes/todo-2026-11-04h.md; briefs quote it word for word):
@@ -457,10 +448,6 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: Stage 3 of achievements. The sim would report each line's longest unbroken water run in LineStats.
   - Goal: A line crossing 10 km of unbroken water earns the Sea crossing. Needs its own worktree (WASM change).
   - Other: notes/T-2150.md
-- T-2247 [P3] {L:schematic-speed} Diagram name placement takes too long
-  - Context: Name placement takes 0.5-1 s of New York's layout, which nears the 5 s limit on a loaded machine.
-  - Goal: Skip levels that change little or carry unchanged names over.
-  - Other: notes/T-2162.md
 - T-2510 [P3] {L:world-rebuild} {after:next data batch} Japan's water masks miss big rivers
   - Context: Found in T-2497: the Tama, Sumida, Yodo and Arakawa are dry or wrong in the 25 m mask, so diagrams and track water pricing lack them.
   - Other: Likely the river-area multipolygons in pipeline/osm_water.py. Wait until no join runs. notes/T-2497.md
@@ -703,13 +690,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A stop's pick is read only where its own node cannot serve that way (way_runs), so a tap on a second node serving the same way as the stop's own does nothing useful yet (T-4909). A pick naming a sister node would be read first; old saves' ignored picks would then count.
   - Goal: A tap on a second node serving a run's way picks it, NYC figures unchanged.
   - Other: notes/T-4909.md
-- T-4980 [P3] {L:track-rework} Last readers of ways from connections
+- T-4980 [P3] {L:track-rework} Last readers of ways from connections (taking, 2026-12-01, agent ways-from-tracks)
   - Context: T-4775 left three: the station tool's one-platform pick by pointer reads the records (draw.rs own_way_pick), a vote sharing a way at an old junction station is refused instead of pinned (way_station_ops), and Use automatic way shows on every set track. notes/T-4775.md Left.
 - T-4998 [P3] {L:track-rework} Platform edges drawn on the map
   - Context: T-3977 stores what each platform edge is for and sets it in the station panel. The map draws no mark for it yet (after T-4828 draws the spread), and an edge added at a built station shows no price in its hover.
   - Goal: A mark on each edge in the map's station box; the added edge's price in its hover.
   - Other: notes/T-3977.md
-- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim-resolve)
+- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim-fix3)
   - Context: Folds T-5120 and T-4863 (notes/T-5120.md, notes/T-3975-split.md): real loops only, 1-plat termini (2 + X scissors with Terminal), curvature-proof + gap budgeting, far-side/tail-track fallback, finalize API, old saves free.
   - Goal: NYC figures unchanged; a terminus line keeps its figures; deleting its crossover refuses by name; old saves load with built crossovers.
 - T-5052 [P1] {L:track-rework} {after:T-5049} Drawn turnback marks removed
@@ -728,11 +715,20 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5140 [P1] {L:track-rework} {after:T-5049} Flexible track directions with 2n exact-stop buttons and occupied-platform hints
   - Context: Your 12-01 playtest & call (after crossovers): keep unassigned track directions flexible and show all 2n green buttons; on platforms used by another line show small gray line symbols + arrow and gray out the opposite-direction bubble (allowed but discouraged); fix Run trains one way silent no-op (way=3) and add refusal bonk.
   - Goal: All unassigned tracks stay flexible with 2n exact-stop buttons, occupied platforms show small gray line/direction hints, and Run trains one way works or bonks with a reason.
+- T-5145 [P1] {L:track-rework} Single track branching off a double breaks continuous double (taking, 2026-12-01, agent branch-off-double-fix)
+  - Context: Your 12-01 playtest (screenshot): branching a single track off the outer track of a continuous curved double track splits and laterally staggers the double track with a stub instead of keeping the double continuous.
+  - Goal: Branching a single track off one outer track of a double leaves the original double track visually continuous and smooth.
+- T-5146 [P1] {L:track-rework} Draw removal ghost from rendered track polylines
+  - Context: Your 12-01 playtest (screenshot): toolDelete.ts:347 draws 1-track and unspread 2-track removal ghosts on raw centreline edgePts instead of the rendered EdgeEntry polylines (lpts/more/lane in network.ts:3171), causing the red ghost to diverge from offset tracks.
+  - Goal: Expose rendered track polylines on NetworkBuffers and trim them in drawGone so the red removal ghost never diverges from drawn tracks.
+- T-5147 [P1] {L:track-rework} Fix double-offset track extension ghost on outer tracks (taking, 2026-12-01, agent extension-ghost-offset)
+  - Context: Your 12-01 playtest (screenshot): extending a single track from an outer track of a 2-track station runs draw.rs:432 moved_left(route_shift) on a.pts without clearing route_join_out, so tools.ts:1921 ghostStrokes calls joinedGhost and offsets it a second time by HALF_GAP_M outside the handle.
+  - Goal: Clear route_join_out when route_shift shifts extension points (and audit cousin paths) so track extension ghosts align cleanly with the outer track handle.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-5116 [P3] {L:timetables} Schedule an exact daily count of individual trains (taking, 2026-12-01, agent exact-daily-trains-fix)
+- T-5116 [P3] {L:timetables} Schedule an exact daily count of individual trains (taking, 2026-12-01, agent exact-daily-trains-fix2)
   - Context: Your 11-30 call from player asks (Discord/twfeedback): allow setting an exact small number of daily trains (e.g. 2 trains/day) and placing or nudging each train individually instead of faking long headways. Low priority, pairs with T-3346 Exact mode.
   - Goal: A line can be set to an exact count of individual daily trains placed and nudged freely on the schedule.
   - Other: notes/T-3346.md
@@ -766,9 +762,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4984 [P3] {L:stops} More rail waypoint controls
   - Context: Rail waypoints go on with a Shift click on track and come off with a click on the dot. Left: adding one by touch, dragging one, a via row in the stop list, and the removal question saying the line loses a waypoint.
   - Other: notes/T-4929.md
-- T-5141 [P1] {L:stops} Fix stray exact-stop circle stuck in screen space (taking, 2026-12-01, agent stray-stop-circle)
-  - Context: Your 12-01 playtest: stopMarkers.ts:317,340 clears platKeys without hiding or clearing platMarks when stop editing closes or hits a non-rail line, leaving stale (1)> circles frozen in screen space.
-  - Goal: Hiding or clearing exact-stop markers removes or hides every platMark DOM node so no stray circle stays stuck in screen space.
 
 ## Held features
 
@@ -1037,10 +1030,6 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
 - T-898 [P4] {L:loading} City pack opening is slow for big loads
   - Context: Opening a city pack is the floor of a big load, 7 s a worker for Japan.
   - Goal: Pack opening takes much less than 7 s a worker on Japan.
-  - Other: notes/someday.md
-- T-879 [P4] {L:frame-rate} Long tasks when panning zoomed out (taking, 2026-12-01, agent pan-long-tasks)
-  - Context: Someday: long tasks remain when panning zoomed out.
-  - Goal: Panning zoomed out has no long tasks.
   - Other: notes/someday.md
 - T-875 [P4] {L:solve-speed} Evening period from midday choices
   - Context: Someday: derive the evening period from midday choices.

@@ -1,6 +1,14 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5144 [P2] {L:small-fixes} Compact Line crowding and upgrades panel redesign (2026-12-01): Landed Opus UI review fixes for compact Line crowding and upgrades panel (wider cross/parallel hit targets, built-only upkeep, 160px station names, waiting pie and period icons). notes/T-5144.md.
+- T-5139 [P3] {L:schematic} Optional line bullets near terminal stations on schematic (2026-12-01): Added paint-time schematic terminal bullets toggle (Show line bullets), hover/click hit testing, and PNG export support (tsc and live NYC screenshot verified). notes/T-5139.md.
+- T-5143 [P1] {L:stops} Per-row add-waypoint and add-stop-after buttons in Exact stops (2026-12-01): Added per-row Add a waypoint after and Add a stop after buttons in ExactStops.tsx and hid Boardings today while editing exact stops (tsc and live NYC verified). notes/T-5143.md.
+- T-2247 [P3] {L:schematic-speed} Diagram name placement takes too long (2026-12-01): Added zoom carry-over skipping, upfront blocker pruning, split grids, and zero-sort walk in diagram/names.ts (tsc and t2163 passed). notes/T-2247.md.
+- T-879 [P4] {L:frame-rate} Long tasks when panning zoomed out (2026-12-01): Cut Europe z5.5-7 pan long tasks 79% (1,471ms to 309ms, max 722ms to 73ms), eliminated zoomed-out boundary fetches and styleLayout stalls (tsc and live Europe passed). notes/T-879.md.
+- T-5142 [P1] {L:loading} Fix maybeRedeal and publish race doubling big-save load solves (2026-12-01): Deferred maybeRedeal/applyRedeal via inOrder after publish(s, ROUNDS) and guarded quietIn in demandClientMemory.ts (tsc, 39/39 t3373-plan, live NYC passed). notes/T-5142.md.
+- T-5141 [P1] {L:stops} Fix stray exact-stop circle stuck in screen space (2026-12-01): Added clearPlats() in stopMarkers.ts and hid unrendered platMarks in place() (tsc passed, verified 0 stray circles on NYC). notes/T-5141.md.
+- T-2551 [P3] {L:schematic-rivers} New York river bands wind (2026-12-01): Verified already fixed by rubber sheet and routed rivers (t2580 0 jogs/stairs, t3358 0 wrong river pairs, t2405 0/2,135 hidden stretches). notes/T-2551.md.
 - T-984 [P4] {L:world-map} Region outlines fetched per region (2026-12-01): Split coarse outlines into packs/outlines per realm with lazy Vite fallback (NYC startup fetch 40.2 KB vs 14.04 MB, 99.7% reduction, tsc and live NYC passed). notes/T-984.md.
 - T-3882 [P3] {L:loading} No bar or time left while calculating trips here (2026-12-01): Dropped the demandWork gate blocking solveLeft fallback during early blind-unit loads and kept-result waits (tsc passed, live NYC verified). notes/T-3882.md.
 - T-3458 [P3] {L:cleanup} Trim comments in files just split (2026-12-01): Trimmed restating and history comments across all T-2374 demandClient and demandWorker split modules (tsc passed, 0 behavior changes). notes/T-3458.md.

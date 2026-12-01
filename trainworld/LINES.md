@@ -49,7 +49,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 ## Schematic {area:schematic}
 
-- schematic | Better schematic | The schematic map as a whole: layout on big maps, city centres, buses and ferries, settings.
+- schematic | Better schematic | The schematic map as a whole: layout on big maps, city centres, buses and ferries, settings. | done:2026-12-01
 - schematic-rivers | Schematic rivers and water | Rivers drawn as one course on the right side of stations, and sea where it really is. Paused by her.
 - schematic-layout | Schematic layout fixes | Smaller layout faults: crossings and parallel lines lost, stations on the wrong side, names at busy stations.
 - schematic-speed | Schematic speed | How long the schematic takes to draw on big maps like all of Japan.
