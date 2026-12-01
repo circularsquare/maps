@@ -74,13 +74,13 @@ fn max_end_id(net: &Network, ops: &[Op]) -> u32 {
     next
 }
 
-/// T-3969: how a flyover's two single-track legs connect to the bundle across junction `j` (None for
-/// double-on-double, which keeps its `Left`/`Right` joins unchanged).
+/// T-3969, T-4914: how a flyover's two single-track legs connect to the bundle across junction `j`.
 enum LinkJoin<'a> {
     /// Parting at a bundle's end (`PendingSplit`): `targets` are [left, right] looking out along the route.
     Split { targets: &'a [u32], base: &'a [(u32, u32)] },
-    /// Mid-way branch off a 3+ track piece `back`: each leg joins the outermost matching track on its side.
-    WideBack { back: u32 },
+    /// Mid-way branch off a 2+ track piece `back`: each leg pairs with the outermost matching track on its side
+    /// (`link`: `Join::Link` on 3+ tracks; double-on-double keeps its `Left`/`Right` joins).
+    Back { back: u32, link: bool },
 }
 
 /// Track walked from a node: per edge (edge, the node it is entered from, distance at its start),
@@ -373,7 +373,7 @@ impl TrackApi {
         if net.edge_tracks[re as usize] != 2 || !rail(re, 2) || !rail(fwd, 2) || !rail(back, 2) {
             return None;
         }
-        let link = (net.edge_tracks[back as usize] >= 3).then_some(LinkJoin::WideBack { back });
+        let link = Some(LinkJoin::Back { back, link: net.edge_tracks[back as usize] >= 3 });
         // T-3027: a flyover's ramps are 200 m a level, as `RAMP_ROOM` has them
         Some(geom::with_ramps(geom::Ramps::exact(RAMP_PER_LEVEL), || self.lay_flyover(j, re, fwd, rside, route_edges, link, ids)))
     }
@@ -420,8 +420,8 @@ impl TrackApi {
         let plain_out = !crossing_out;
         let joined = match link {
             None => None,
-            Some(LinkJoin::Split { targets, base }) => Some((if left { targets[0] } else { targets[1] }, if left { targets[1] } else { targets[0] }, base.to_vec())),
-            Some(LinkJoin::WideBack { back }) => {
+            Some(LinkJoin::Split { targets, base }) => Some((if left { targets[0] } else { targets[1] }, if left { targets[1] } else { targets[0] }, base.to_vec(), true)),
+            Some(LinkJoin::Back { back, link }) => {
                 let p = &net.node_ports[i];
                 let nt = net.node_compiled(j);
                 let left_sign = if rside == 1 { 1.0 } else { -1.0 };
@@ -437,7 +437,16 @@ impl TrackApi {
                             (id != 0).then_some(id)
                         })
                 };
-                Some((pick(plain_out, plain_side)?, pick(crossing_out, -plain_side)?, net.conns_at(j).to_vec()))
+                match (pick(plain_out, plain_side), pick(crossing_out, -plain_side)) {
+                    (Some(pt), Some(lt)) => {
+                        let re_w = usize::from(net.edge_a[re as usize] != j);
+                        let old_re: Vec<u32> = net.edge_recs[re as usize].recs().iter().map(|t| t.end[re_w]).filter(|&id| id != 0).collect();
+                        let conns = net.conns_at(j).iter().copied().filter(|&(a, b)| !old_re.contains(&a) && !old_re.contains(&b)).collect();
+                        Some((pt, lt, conns, link))
+                    }
+                    _ if link => return None,
+                    _ => None,
+                }
             }
         };
         let limit = match route.stop {
@@ -625,6 +634,7 @@ impl TrackApi {
         let net = &mut self.w.net;
         let (j3, e3b, leg) = (net.alloc_node(), net.alloc_edge(), net.alloc_edge());
         let net = &self.w.net;
+        let use_link = joined.as_ref().is_some_and(|x| x.3);
         let (plain_id, leg_id) = if joined.is_some() {
             let (a, b) = (*ids, *ids + 1);
             *ids += 2;
@@ -647,10 +657,10 @@ impl TrackApi {
             }
             d.tracks.set_way(if fwd == plain_out { 1 } else { 2 });
             // T-3137: its ends at J and J3 join the track that runs its way (T-3969: linked onto its
-            // target track on a 3+ piece at J)
+            // target track on a 3+ piece at J; T-4914: keeps end id and pair on converted double-on-double)
             for (k, n) in [(0, d.a), (1, d.b)] {
                 if n == j && plain_id != 0 {
-                    d.tracks.set_join(k, Join::Link);
+                    d.tracks.set_join(k, if use_link { Join::Link } else { join_for(plain_out, net.right_hand) });
                     d.tracks.recs_mut()[0].end[k] = plain_id;
                 } else if n == j || n == j3 {
                     d.tracks.set_join(k, join_for((n == j) == plain_out, net.right_hand));
@@ -660,14 +670,14 @@ impl TrackApi {
         }
         let mut leg_tracks = Tracks::single(
             if crossing_out { 1 } else { 2 },
-            [if leg_id != 0 { Join::Link } else { join_for(crossing_out, net.right_hand) }, join_for(!crossing_out, net.right_hand)],
+            [if leg_id != 0 && use_link { Join::Link } else { join_for(crossing_out, net.right_hand) }, join_for(!crossing_out, net.right_hand)],
         );
         if leg_id != 0 {
             leg_tracks.recs_mut()[0].end[0] = leg_id;
         }
         let pis = shape[1..shape.len() - 1].to_vec();
         ops.push(Op::Edge { id: leg, data: Some(EdgeData { a: j, b: j3, tracks: leg_tracks, pis, built: false, off: false, thru: vec![], kind: net.edge_kind[re as usize], sep: false, day: 0, limit: 0, ramp: super::draw::stored_ramp(RAMP_PER_LEVEL as u16, net.edge_kind[re as usize]), bundle: Default::default() }) });
-        if let Some((pt, lt, mut conns)) = joined {
+        if let Some((pt, lt, mut conns, _)) = joined {
             conns.push((plain_id.min(pt), plain_id.max(pt)));
             conns.push((leg_id.min(lt), leg_id.max(lt)));
             ops.push(Op::Conns { node: j, conns });

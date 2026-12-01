@@ -839,3 +839,178 @@ fn t4860_x_junction_connects_fourth_leg_to_both_across() {
     assert!(c_all.contains(&id_of(&a, eb, 0, j)) && c_all.contains(&id_of(&a, eb, 1, j)), "double C connects to both tracks of B: {c_all:?}");
     assert!(c_all.contains(&id_of(&a, es, 0, j)) && c_all.contains(&id_of(&a, es, 1, j)), "double C connects to both tracks of S: {c_all:?}");
 }
+
+/// T-4914: a double-on-double flyover keeps track end ids and pairs on both single-track legs at the converted
+/// junction `j`, keeping their `Left`/`Right` joins and leaving no end falling back to `Auto`.
+#[test]
+fn t4914_flyover_on_double_keeps_end_ids_and_pairs() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let main = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    let before = a.save();
+    assert_eq!(a.add_route(&ends([2.0, main as f64, 1500.0, 0.0, 0.0], free(3500.0, 800.0)), &[], 2, true), 0, "{}", a.issues());
+    assert_eq!(a.route_flyovers_flat(), 0, "flyover laid");
+    let j = node_near(&a, 1500.0, 0.0);
+    let ends_j = a.w.net.node_ends(j);
+    assert!(ends_j.iter().all(|e| e.at.id != 0), "every track end at j has an id: {ends_j:?}");
+    let singles: Vec<u32> = pieces_at(&a, j).into_iter().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
+    assert_eq!(singles.len(), 2, "two flyover legs at j: {singles:?}");
+    let back = piece(&a, node_near(&a, 0.0, 0.0), j);
+    let back_ids = [id_of(&a, back, 0, j), id_of(&a, back, 1, j)];
+    let live_ids: Vec<u32> = ends_j.iter().map(|e| e.at.id).collect();
+    for &(x, y) in a.w.net.conns_at(j) {
+        assert!(live_ids.contains(&x) && live_ids.contains(&y), "no stale pairs at j: ({x}, {y})");
+    }
+    for &s in &singles {
+        let w = usize::from(a.w.net.edge_a[s as usize] != j);
+        let jn = a.w.net.edge_recs[s as usize].recs()[0].join[w];
+        assert!(matches!(jn, Join::Left | Join::Right), "keeps Left/Right join, got {jn:?}");
+        let ms = mates(&a, s, 0, j);
+        assert_eq!(ms.len(), 1, "each leg paired with its one matching track: {ms:?}");
+        assert!(back_ids.contains(&ms[0]), "paired with back: {ms:?}");
+    }
+    assert!(!crate::track::capacity::junction_crosses(&a.w.net, j), "no flat crossing at j");
+    let want = moves(&a, j);
+    let after = a.save();
+    let mut c = api_like(&a);
+    assert!(c.load(&after));
+    assert_eq!(moves(&c, j), want, "loaded");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before, "undone to bytes");
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(moves(&a, j), want, "redone");
+}
+
+/// T-4914: rebuilding a double branch off 4 tracks to single track preserves its end id and pairs at the converted
+/// junction, so it stays paired with only the two tracks it joined instead of falling back to `Auto` (all 4 tracks).
+#[test]
+fn t4914_rebuild_double_to_single_keeps_converted_pairs() {
+    let (mut a, e) = four();
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1500.0, 0.0);
+    let w = piece(&a, node_near(&a, 0.0, 0.0), j);
+    let b = piece_to(&a, j, 2500.0, 700.0);
+    // Blueprint path (undoable): double -> single -> undo -> redo
+    let before = a.save();
+    assert_eq!(a.set_edges_tracks(&[b], 1), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[b as usize].n(), 1);
+    assert_ne!(id_of(&a, b, 0, j), 0, "blueprint single keeps a nonzero end id");
+    let mut want_mates = vec![id_of(&a, w, 0, j), id_of(&a, w, 1, j)];
+    want_mates.sort();
+    let mut got_mates = mates(&a, b, 0, j);
+    got_mates.sort();
+    assert_eq!(got_mates, want_mates, "paired with north two tracks only, not slots 2 & 3");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before, "undone to bytes");
+
+    // Constructed rebuild path: construct, then rebuild double -> single
+    let all_edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
+    assert_eq!(a.construct(&all_edges, &[]), 0, "{}", a.issues());
+    assert_eq!(a.rebuild_parts(&[b], &[], &[], 99.0, 0, 1), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[b as usize].n(), 1);
+    assert_ne!(id_of(&a, b, 0, j), 0, "rebuilt single keeps a nonzero end id");
+    let mut got_mates = mates(&a, b, 0, j);
+    got_mates.sort();
+    assert_eq!(got_mates, want_mates, "rebuilt paired with north two tracks only");
+    let b_moves: Vec<_> = moves(&a, j).into_iter().filter(|m| m.0 .0 == b || m.1 .0 == b).collect();
+    let mut want_moves = vec![((w, 1), (b, 0)), ((b, 0), (w, 0))];
+    want_moves.sort();
+    assert_eq!(b_moves, want_moves, "moves only onto north two tracks");
+    let after = a.save();
+    let mut c = api_like(&a);
+    assert!(c.load(&after));
+    assert_eq!(moves(&c, j), moves(&a, j), "loaded");
+}
+
+/// T-4914: rebuilding a single branch off 4 tracks to double track preserves end ids and pairs slot-to-slot with the
+/// two tracks it joined (not all 4), and rebuilding two converted singles at a plain joint to double keeps them joinable.
+#[test]
+fn t4914_rebuild_single_to_double_keeps_converted_pairs() {
+    let (mut a, e) = four();
+    assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1500.0, 0.0);
+    let w = piece(&a, node_near(&a, 0.0, 0.0), j);
+    let b = piece_to(&a, j, 2500.0, 700.0);
+    // Blueprint path (undoable): single -> double -> undo
+    let before = a.save();
+    assert_eq!(a.set_edges_tracks(&[b], 2), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[b as usize].n(), 2);
+    assert_eq!(mates(&a, b, 0, j), vec![id_of(&a, w, 0, j)], "blueprint slot 0 paired with w slot 0 only");
+    assert_eq!(mates(&a, b, 1, j), vec![id_of(&a, w, 1, j)], "blueprint slot 1 paired with w slot 1 only");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before, "undone to bytes");
+
+    // Constructed rebuild path
+    let all_edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&p| a.w.net.edge_ok(p)).collect();
+    assert_eq!(a.construct(&all_edges, &[]), 0, "{}", a.issues());
+    assert_eq!(a.rebuild_parts(&[b], &[], &[], 99.0, 0, 2), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[b as usize].n(), 2);
+    assert!(id_of(&a, b, 0, j) != 0 && id_of(&a, b, 1, j) != 0, "both new tracks have end ids");
+    assert_eq!(mates(&a, b, 0, j), vec![id_of(&a, w, 0, j)], "slot 0 paired with w slot 0 only");
+    assert_eq!(mates(&a, b, 1, j), vec![id_of(&a, w, 1, j)], "slot 1 paired with w slot 1 only");
+    let b_moves: Vec<_> = moves(&a, j).into_iter().filter(|m| m.0 .0 == b || m.1 .0 == b).collect();
+    let mut want_moves = vec![((w, 1), (b, 1)), ((b, 0), (w, 0))];
+    want_moves.sort();
+    assert_eq!(b_moves, want_moves, "moves only onto north two tracks");
+
+    // Two converted singles at a plain joint rebuilt to double together pair slot-to-slot and stay joinable.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, m), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let (p1, p2) = (piece(&a, node_near(&a, 0.0, 0.0), m), piece(&a, m, node_near(&a, 4000.0, 0.0)));
+    assert!(convert(&mut a, m));
+    assert_eq!(a.construct(&[p1, p2], &[]), 0, "{}", a.issues());
+    assert_eq!(a.rebuild_parts(&[p1, p2], &[], &[], 99.0, 0, 2), 0, "{}", a.issues());
+    assert_eq!(mates(&a, p1, 0, m), vec![id_of(&a, p2, 0, m)]);
+    assert_eq!(mates(&a, p1, 1, m), vec![id_of(&a, p2, 1, m)]);
+    assert!(a.unjoin_near(p1, a.w.net.edge_len[p1 as usize] - 10.0, 100.0).is_some(), "slot-to-slot joint stays joinable");
+}
+
+/// T-4914: One way moving a single's join to the other track of a double (or partner track of 4 tracks) moves that
+/// end's pair too; a `Join::Link` end stays linked to its picked track.
+#[test]
+fn t4914_oneway_moves_single_pair_at_converted_junction() {
+    // 1. Single paired with only one track (slot 0, westbound) of a double: One way eastbound moves its pair to slot 1.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let n = node_near(&a, 2000.0, 0.0);
+    let d = piece(&a, node_near(&a, 0.0, 0.0), n);
+    a.set_route_join(&[2000.0, 3.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, n), free(3000.0, 300.0)), &[], 1, false), 0, "{}", a.issues());
+    let s = piece_to(&a, n, 3000.0, 300.0);
+    let (sid, d0, d1) = (id_of(&a, s, 0, n), id_of(&a, d, 0, n), id_of(&a, d, 1, n));
+    assert_eq!(a.run(Op::Conns { node: n, conns: vec![(sid.min(d0), sid.max(d0))] }), 0, "{}", a.issues());
+    assert_eq!(moves(&a, n), vec![((s, 0), (d, 0))]);
+    let before = a.save();
+    assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
+    assert_eq!(mates(&a, s, 0, n), vec![d1], "pair moved from d0 to d1");
+    assert_eq!(moves(&a, n), vec![((d, 1), (s, 0))], "eastbound move onto s");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before, "undo restores old pair");
+
+    // 2. Single paired with only slot 0 (westbound) of 4 tracks (A B A B): One way eastbound moves its pair to slot 1 (partner, not slot 3).
+    let (mut a, q) = four();
+    assert_eq!(a.add_route(&ends([2.0, q as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1500.0, 0.0);
+    let w = piece(&a, node_near(&a, 0.0, 0.0), j);
+    let s = piece_to(&a, j, 2500.0, 700.0);
+    let (sid, w0, w1) = (id_of(&a, s, 0, j), id_of(&a, w, 0, j), id_of(&a, w, 1, j));
+    let mut conns: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|&(x, y)| x != sid && y != sid).collect();
+    conns.push((sid.min(w0), sid.max(w0)));
+    assert_eq!(a.run(Op::Conns { node: j, conns }), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
+    assert_eq!(mates(&a, s, 0, j), vec![w1], "pair moved to partner slot 1, not slot 3");
+
+    // 3. A `Join::Link` single keeps its linked pair when One way runs.
+    let (mut a, q) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    a.set_route_join(&[3000.0, -6.5, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, -500.0)), &[], 1, false), 0, "{}", a.issues());
+    let s = piece_to(&a, end, 5000.0, -500.0);
+    assert_eq!(a.w.net.edge_recs[s as usize].recs()[0].join[0], Join::Link);
+    let q3 = id_of(&a, q, 3, end);
+    assert_eq!(mates(&a, s, 0, end), vec![q3]);
+    assert_eq!(a.set_edge_oneway(s, 2), 0, "{}", a.issues());
+    assert_eq!(mates(&a, s, 0, end), vec![q3], "linked end keeps its pair");
+}

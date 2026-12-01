@@ -575,6 +575,158 @@ fn cornerless(net: &Network, e: u32) -> bool {
     net.edge_data(e).is_some_and(|d| d.pis.is_empty() && d.thru.is_empty())
 }
 
+/// T-4914: preserve track end ids and node pairs when rebuild replaces a piece's tracks (`1 -> 2` or `2+ -> 1`),
+/// so converted junctions keep their pairs instead of falling back to `Auto`'s every-track rule.
+fn keep_rebuild_conns(net: &Network, ops: &mut Vec<Op>) {
+    let mut ends: std::collections::HashMap<u32, [(u32, u32, Vec<u32>); 2]> = std::collections::HashMap::new();
+    let mut next = net.next_end;
+    for op in ops.iter() {
+        match op {
+            Op::Edge { data: Some(d), .. } => next = next.max(d.tracks.max_end().saturating_add(1)),
+            Op::Conns { conns, .. } => {
+                for &(a, b) in conns {
+                    next = next.max(a.max(b).saturating_add(1));
+                }
+            }
+            _ => {}
+        }
+    }
+    let seed = |e: u32, ends: &mut std::collections::HashMap<u32, [(u32, u32, Vec<u32>); 2]>| {
+        ends.entry(e).or_insert_with(|| {
+            if !net.edge_ok(e) {
+                return [(0, e, vec![]), (0, e, vec![])];
+            }
+            let recs = net.edge_recs[e as usize].recs();
+            [
+                (net.edge_a[e as usize], e, recs.iter().map(|r| r.end[0]).filter(|&id| id != 0).collect()),
+                (net.edge_b[e as usize], e, recs.iter().map(|r| r.end[1]).filter(|&id| id != 0).collect()),
+            ]
+        });
+    };
+    struct Rep {
+        orig: u32,
+        w: usize,
+        old: Vec<u32>,
+        new: Vec<u32>,
+    }
+    let mut by_node: std::collections::HashMap<u32, Vec<Rep>> = std::collections::HashMap::new();
+    for op in ops.iter_mut() {
+        match op {
+            Op::Split { edge, node, new_edge, .. } => {
+                seed(*edge, &mut ends);
+                let b_end = std::mem::replace(&mut ends.get_mut(edge).unwrap()[1], (*node, *edge, vec![]));
+                ends.insert(*new_edge, [(*node, *new_edge, vec![]), b_end]);
+            }
+            Op::Edge { id, data: Some(d) } => {
+                seed(*id, &mut ends);
+                let pair_ends = ends.get(id).unwrap().clone();
+                for w in 0..2usize {
+                    let (node, orig, ref old_ids) = pair_ends[w];
+                    if old_ids.is_empty() || d.tracks.recs().iter().any(|r| r.end[w] != 0) {
+                        continue;
+                    }
+                    let mut new_ids = Vec::with_capacity(d.tracks.recs().len());
+                    for r in d.tracks.recs_mut() {
+                        r.end[w] = next;
+                        new_ids.push(next);
+                        next += 1;
+                    }
+                    by_node.entry(node).or_default().push(Rep { orig, w, old: old_ids.clone(), new: new_ids });
+                }
+            }
+            _ => {}
+        }
+    }
+    if by_node.is_empty() {
+        return;
+    }
+    let mut nodes: Vec<u32> = by_node.keys().copied().collect();
+    nodes.sort_unstable();
+    for node in nodes {
+        let reps = &by_node[&node];
+        let mut old_to_rep = std::collections::HashMap::new();
+        for (ri, r) in reps.iter().enumerate() {
+            for &id in &r.old {
+                old_to_rep.insert(id, ri);
+            }
+        }
+        let existing_idx = ops.iter().rposition(|o| matches!(o, Op::Conns { node: n, .. } if *n == node));
+        let cur: Vec<(u32, u32)> = match existing_idx {
+            Some(i) => match &ops[i] {
+                Op::Conns { conns, .. } => conns.clone(),
+                _ => unreachable!(),
+            },
+            None => net.conns_at(node).to_vec(),
+        };
+        let node_ends = if net.node_ok(node) { net.node_ends(node) } else { vec![] };
+        let mut new_conns: Vec<(u32, u32)> = vec![];
+        let mut rep_rep: Vec<(usize, usize)> = vec![];
+        let mut rep_other: std::collections::BTreeMap<(usize, u32), Vec<(u32, Option<f32>)>> = std::collections::BTreeMap::new();
+        for &(a, b) in &cur {
+            match (old_to_rep.get(&a).copied(), old_to_rep.get(&b).copied()) {
+                (None, None) => new_conns.push((a.min(b), a.max(b))),
+                (Some(ra), Some(rb)) if ra != rb => rep_rep.push((ra.min(rb), ra.max(rb))),
+                (Some(_), Some(_)) => {}
+                (Some(ri), None) | (None, Some(ri)) => {
+                    let other = if old_to_rep.contains_key(&a) { b } else { a };
+                    let (piece, pos) = node_ends.iter().find(|x| x.at.id == other).map_or((u32::MAX, None), |x| (x.edge, Some(x.at.pos)));
+                    let list = rep_other.entry((ri, piece)).or_default();
+                    if !list.iter().any(|x| x.0 == other) {
+                        list.push((other, pos));
+                    }
+                }
+            }
+        }
+        rep_rep.sort_unstable();
+        rep_rep.dedup();
+        for (ra, rb) in rep_rep {
+            let (a, b) = (&reps[ra], &reps[rb]);
+            if a.new.len() == b.new.len() {
+                if a.new.len() == 1 {
+                    new_conns.push((a.new[0].min(b.new[0]), a.new[0].max(b.new[0])));
+                } else {
+                    let flip = a.w == b.w;
+                    for s in 0..a.new.len() {
+                        let bs = if flip { b.new.len() - 1 - s } else { s };
+                        new_conns.push((a.new[s].min(b.new[bs]), a.new[s].max(b.new[bs])));
+                    }
+                }
+            } else {
+                for &u in &a.new {
+                    for &v in &b.new {
+                        new_conns.push((u.min(v), u.max(v)));
+                    }
+                }
+            }
+        }
+        let p = if net.node_ok(node) { Some(&net.node_ports[node as usize]) } else { None };
+        for ((ri, _), mut others) in rep_other {
+            let r = &reps[ri];
+            if r.new.len() == 2 && others.len() == 2 && others.iter().all(|x| x.1.is_some()) {
+                if let Some(sign) = p.and_then(|p| p.find(r.orig, r.w as u32).map(|j| if (r.w == 0) == (p.side[j] == 1) { 1.0f32 } else { -1.0 })) {
+                    others.sort_by(|a, b| b.1.unwrap().total_cmp(&a.1.unwrap()));
+                    let (o0, o1) = if sign > 0.0 { (others[0].0, others[1].0) } else { (others[1].0, others[0].0) };
+                    new_conns.push((r.new[0].min(o0), r.new[0].max(o0)));
+                    new_conns.push((r.new[1].min(o1), r.new[1].max(o1)));
+                    continue;
+                }
+            }
+            for &u in &r.new {
+                for &(v, _) in &others {
+                    new_conns.push((u.min(v), u.max(v)));
+                }
+            }
+        }
+        new_conns.sort_unstable();
+        new_conns.dedup();
+        if let Some(i) = existing_idx {
+            ops[i] = Op::Conns { node, conns: new_conns };
+        } else {
+            ops.push(Op::Conns { node, conns: new_conns });
+        }
+    }
+}
+
 /// The op that puts `e` on the plan's settings, None when it has them already.
 fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
     let mut d = net.edge_data(e)?;
@@ -962,6 +1114,7 @@ impl TrackApi {
                 .collect();
             super::oneway::axis_relay_ops(&self.w.net, singled.clone(), &mut extra);
             all.extend(extra.iter().cloned());
+            keep_rebuild_conns(&self.w.net, &mut all);
             // T-5009: reducing 3+ tracks keeps node stations by slot and reroutes or refuses lines as Remove track does
             let kept: Vec<(u32, Vec<u8>)> = cand
                 .iter()
@@ -1043,6 +1196,7 @@ impl TrackApi {
             for (edges, ops) in gs {
                 let mut more = take.clone();
                 more.extend(ops.iter().cloned());
+                keep_rebuild_conns(&self.w.net, &mut more);
                 match try_ops(&mut self.w, more.clone()) {
                     Ok(()) => take = more,
                     Err((issues, _)) => {
@@ -1077,6 +1231,7 @@ impl TrackApi {
             for (e, op) in todo {
                 let mut more = take.clone();
                 more.push(op.clone());
+                keep_rebuild_conns(&self.w.net, &mut more);
                 match try_ops(&mut self.w, more.clone()) {
                     Ok(()) => take = more,
                     Err((issues, _)) => {

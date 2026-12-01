@@ -203,19 +203,32 @@ pub(super) fn effect_rows(plan: Result<WayPlan, Issue>) -> Vec<f64> {
 }
 
 impl TrackApi {
-    /// T-4949: the pairs a way change needs at the junctions it reaches. A junction drawn or edited since T-4826 holds its
-    /// pairs, and the tracks through it were paired as they ran (`pair_route_ends`): a track of a bundle whose way is set
-    /// later meets only what it was paired with, so the track made A A past a junction is fed by nothing across it where
-    /// its partner across runs the other way. Each track of `ops`' pieces (each `Op::Edge` over a bundle of the same
-    /// tracks) whose way changes is paired at the node of each of its ends with every end across that `Auto` connects
-    /// there (ways aside, as `convert_node` pairs, so the junction is as an old save's). The pairs the node has stay.
+    /// T-4949, T-4914: the pairs a way change needs at the junctions it reaches.
+    /// - Bundles (T-4949): each track of `ops`' pieces whose way changes is paired at each of its ends with every end
+    ///   across that `Auto` connects there (ways aside, as `convert_node` pairs).
+    /// - Singles (T-4914): where One way moves a single track's join to the other track of a 2+ track piece across a
+    ///   converted node, move that end's pair to the partner/matching-way track on that piece too.
     fn way_conns(&self, ops: &[Op]) -> Vec<Op> {
         let net = &self.w.net;
         let rh = net.right_hand;
         let mut changed: Vec<(u32, u32)> = vec![];
+        let mut moved_singles: Vec<(u32, u32, usize, u32, bool)> = vec![];
         for op in ops {
             let Op::Edge { id, data: Some(d) } = op else { continue };
-            if !net.edge_ok(*id) || d.tracks.n() < 2 || d.tracks.n() != net.edge_recs[*id as usize].n() {
+            if !net.edge_ok(*id) || d.tracks.n() != net.edge_recs[*id as usize].n() {
+                continue;
+            }
+            if d.tracks.n() == 1 {
+                let rec = d.tracks.recs()[0];
+                if matches!(rec.way, 1 | 2) {
+                    for w in 0..2usize {
+                        if rec.end[w] != 0 && !rec.join[w].apart() && net.join_applies(*id << 1 | w as u32) {
+                            let node = net.end_node(*id, w as u32);
+                            let away = (rec.way == 1) == (w == 0);
+                            moved_singles.push((node, *id, w, rec.end[w], away));
+                        }
+                    }
+                }
                 continue;
             }
             let recs = net.edge_recs[*id as usize].recs();
@@ -230,25 +243,96 @@ impl TrackApi {
         }
         changed.sort_unstable();
         changed.dedup();
+        let mut nodes: Vec<u32> = changed.iter().map(|x| x.0).chain(moved_singles.iter().map(|x| x.0)).collect();
+        nodes.sort_unstable();
+        nodes.dedup();
+        let ways_of = |e: u32| -> Vec<u8> {
+            ops.iter()
+                .rev()
+                .find_map(|o| match o {
+                    Op::Edge { id, data: Some(d) } if *id == e && d.tracks.n() >= 2 => Some(d.tracks.ways(rh)),
+                    _ => None,
+                })
+                .unwrap_or_else(|| net.slot_ways(e))
+        };
         let mut out = vec![];
-        let mut k = 0;
-        while k < changed.len() {
-            let node = changed[k].0;
-            let mine: Vec<u32> = changed[k..].iter().take_while(|x| x.0 == node).map(|x| x.1).collect();
-            k += mine.len();
-            let ends: Vec<_> = net.node_ends(node);
+        for node in nodes {
+            let orig = net.conns_at(node);
+            let mut conns = orig.to_vec();
+            let ends = net.node_ends(node);
             let at: Vec<_> = ends.iter().map(|x| x.at).collect();
-            let auto = net.connector(node, &net.node_ports[node as usize], &at, false);
-            let mut conns = net.conns_at(node).to_vec();
-            let had = conns.len();
-            for a in (0..at.len()).filter(|&a| mine.contains(&at[a].id)) {
-                for b in (0..at.len()).filter(|&b| at[b].id != 0 && auto(a, b)) {
-                    conns.push((at[a].id.min(at[b].id), at[a].id.max(at[b].id)));
+            let p = &net.node_ports[node as usize];
+            let mine: Vec<u32> = changed.iter().filter(|x| x.0 == node).map(|x| x.1).collect();
+            if !mine.is_empty() {
+                let auto = net.connector(node, p, &at, false);
+                for a in (0..at.len()).filter(|&a| mine.contains(&at[a].id)) {
+                    for b in (0..at.len()).filter(|&b| at[b].id != 0 && auto(a, b)) {
+                        conns.push((at[a].id.min(at[b].id), at[a].id.max(at[b].id)));
+                    }
+                }
+            }
+            for &(_, edge, w, end_id, away) in moved_singles.iter().filter(|x| x.0 == node) {
+                let Some(mine_port) = p.find(edge, w as u32) else { continue };
+                let my_side = p.side[mine_port];
+                let mut pieces: Vec<u32> = ends
+                    .iter()
+                    .filter(|x| {
+                        p.side[x.at.port as usize] != my_side
+                            && net.edge_tracks[x.edge as usize] >= 2
+                            && x.at.id != 0
+                            && conns.contains(&(end_id.min(x.at.id), end_id.max(x.at.id)))
+                    })
+                    .map(|x| x.edge)
+                    .collect();
+                pieces.sort_unstable();
+                pieces.dedup();
+                for pe in pieces {
+                    let ways = ways_of(pe);
+                    let fits = |x: &crate::track::net::conns::NodeEnd| {
+                        if x.at.loose || x.at.id == 0 {
+                            return false;
+                        }
+                        let need = if away {
+                            if x.w == 0 { WAY_BA } else { WAY_AB }
+                        } else if x.w == 0 {
+                            WAY_AB
+                        } else {
+                            WAY_BA
+                        };
+                        ways.get(x.slot).is_some_and(|&sw| sw & need != 0)
+                    };
+                    let mates: Vec<_> = ends
+                        .iter()
+                        .filter(|x| x.edge == pe && p.side[x.at.port as usize] != my_side && x.at.id != 0 && conns.contains(&(end_id.min(x.at.id), end_id.max(x.at.id))))
+                        .copied()
+                        .collect();
+                    if mates.iter().any(&fits) {
+                        continue;
+                    }
+                    let recs = net.edge_recs[pe as usize].recs();
+                    for m in mates {
+                        let partner = recs
+                            .get(m.slot)
+                            .and_then(|r| r.partner)
+                            .and_then(|pk| recs.iter().position(|r| r.key == pk))
+                            .and_then(|ps| ends.iter().find(|x| x.edge == pe && x.w == m.w && x.slot == ps))
+                            .filter(|x| fits(x));
+                        let target = partner.or_else(|| {
+                            ends.iter()
+                                .filter(|x| x.edge == pe && x.w == m.w && fits(x))
+                                .min_by(|a, b| (a.at.pos - m.at.pos).abs().total_cmp(&(b.at.pos - m.at.pos).abs()))
+                        });
+                        if let Some(t) = target {
+                            let old_pair = (end_id.min(m.at.id), end_id.max(m.at.id));
+                            conns.retain(|&c| c != old_pair);
+                            conns.push((end_id.min(t.at.id), end_id.max(t.at.id)));
+                        }
+                    }
                 }
             }
             conns.sort_unstable();
             conns.dedup();
-            if conns.len() != had {
+            if conns != orig {
                 out.push(Op::Conns { node, conns });
             }
         }
