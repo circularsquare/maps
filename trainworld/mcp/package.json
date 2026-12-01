@@ -1,0 +1,16 @@
+{
+  "name": "trainworld-mcp-play",
+  "version": "0.1.0",
+  "description": "Local MCP server for outside agents playing trainsworld through real pointer and UI actions",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "trainworld-mcp": "./server.mjs"
+  },
+  "scripts": {
+    "start": "node ./server.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
