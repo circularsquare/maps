@@ -296,6 +296,23 @@ def without_islets(sea, lat0):
     return out if out.is_valid else union_all(polys)  # sea inside a filled islet's lagoon
 
 
+def sea_union(bounds, lat0):
+    """OSM coastline sea polygons over `bounds` padded by SEA_PAD, dissolved with islets under MIN_PART_KM2 filled."""
+    import osm_water
+    w, s, e, n = bounds
+    box = (w - SEA_PAD, s - SEA_PAD, e + SEA_PAD, n + SEA_PAD)
+    # the pieces first, which makes their union quick; then islets on a piece's edge, now inside
+    return without_islets(union_all([without_islets(p, lat0) for p in osm_water.sea(box)]), lat0)
+
+
+def reclaim_box(bounds, lat0):
+    """`bounds` padded to the reach of `reclaimed` (RECLAIM_KM + 0.05 deg), for clipping `foreign_land`."""
+    x0, y0, x1, y1 = bounds
+    d = RECLAIM_KM / 111.0 + 0.05
+    dx = d / max(np.cos(np.radians(lat0)), 0.2)
+    return (x0 - dx, y0 - d, x1 + dx, y1 + d)
+
+
 def km2(g, lat0):
     return _local(g, lat0).area * 111.32 * 110.57
 
@@ -322,8 +339,7 @@ def build(cid, row, sources):
     # since OSM relations often run out over lagoons and lakes where geoBoundaries' stop at the shore
     # (Lagos Island's relation is 161 km2, its land about 9)
     box = (w - SEA_PAD, s - SEA_PAD, e + SEA_PAD, n + SEA_PAD)
-    # the pieces first, which makes their union quick; then islets on a piece's edge, now inside
-    sea = without_islets(union_all([without_islets(p, lat0) for p in osm_water.sea(box)]), lat0)
+    sea = sea_union((w, s, e, n), lat0)
     lakes = [g for g in osm_water.inland(row["extracts"], box) if km2(g, lat0) >= WET_MIN_KM2]
     wet = union_all(lakes) if lakes else shapely.Polygon()  # the sea is cut from every shape below (`landed`), so only inland water is left to dry
     shapely.prepare(sea)
@@ -414,10 +430,7 @@ def build(cid, row, sources):
             feats.append({"name": gname, "local": "", "plan_unit": uid, "source": kind, "match": round(iou, 3)})
             print(f"  {cid}: {uid} {gname}: {share:.1%} of its land from {kind} "
                   f"(touches filled land; {len(idx)} OSM relations, overlap {iou:.2f})", flush=True)
-    d = RECLAIM_KM / 111.0 + 0.05
-    dx = d / max(np.cos(np.radians(lat0)), 0.2)
-    x0, y0, x1, y1 = union_all(geoms).bounds if geoms else (0, 0, 0, 0)
-    abroad = foreign_land(set(row["units"]), (x0 - dx, y0 - d, x1 + dx, y1 + d)) if geoms else None
+    abroad = foreign_land(set(row["units"]), reclaim_box(union_all(geoms).bounds, lat0)) if geoms else None
     for j, piece in reclaimed(geoms, sea, lat0, abroad):
         print(f"  {cid}: {feats[j]['name']} takes {km2(piece, lat0):.1f} km2 of reclaimed land at "
               f"{piece.centroid.x:.3f}, {piece.centroid.y:.3f}", flush=True)
@@ -486,7 +499,7 @@ def reclaimed(geoms, sea, lat0, foreign=None):
     Pieces are land beside the geometries, or an island across a strait of RECLAIM_STRAIT_KM, closed in by them and the
     sea (a strip of inland land next to another country, or a pack, is open along its far edge and stays out). `foreign` (lon/lat, see foreign_land) is other
     countries' land, which no piece may take (T-3529)."""
-    if not geoms:
+    if not geoms or sea is None or sea.is_empty:
         return []
     k = np.cos(np.radians(lat0))
     deg = RECLAIM_KM / 111.0
