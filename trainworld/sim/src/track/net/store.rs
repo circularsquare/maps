@@ -155,6 +155,7 @@ impl Network {
             line_hold_rest: vec![],
             line_moves: vec![],
             line_autospace: vec![],
+            line_daily: vec![],
             placing_rest: false,
             phases_placed: false,
             period_slot: PERIOD_SLOT_3,

@@ -52,6 +52,13 @@ impl Key {
         for w in l.hours.words() {
             self.u(w);
         }
+        if let Some(d) = &l.daily {
+            let mut dw = vec![];
+            d.words(&mut dw);
+            for w in dw {
+                self.u(w);
+            }
+        }
     }
 }
 

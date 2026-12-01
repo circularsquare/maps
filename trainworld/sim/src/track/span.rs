@@ -343,6 +343,12 @@ pub fn span_key(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> u64 {
     add(lat.lead.to_bits());
     // T-3542: moved hours (nothing at the default hours, so their keys stay as they were)
     for v in lat.hours.words() { add(v); }
+    // T-5116: exact daily schedule (nothing for period-mode lines)
+    if let Some(d) = &lat.daily {
+        let mut dw = vec![];
+        d.words(&mut dw);
+        for v in dw { add(v); }
+    }
     // T-4544: nothing for a line without moves
     for v in super::moves::words(mv) { add(v); }
     // T-4013: nothing for a line without, so its key stays as it was

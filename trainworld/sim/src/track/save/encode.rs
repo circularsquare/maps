@@ -1022,6 +1022,36 @@ fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
             }
         }
     }
+    // T-5116: after LBO2, only where at least one rail line has an exact daily schedule:
+    // count, then per line: index, flags (bit 0 = has weekend), run 0 count + secs, run 1 count + secs,
+    // and if has weekend: weekend run 0 count + secs, weekend run 1 count + secs.
+    let daily: Vec<(usize, &crate::track::daily::DailySchedule)> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &l)| net.daily_of(l as usize).map(|d| (i, d.as_ref())))
+        .collect();
+    if !daily.is_empty() {
+        w.0.extend_from_slice(b"LEX1");
+        w.u(daily.len() as u64);
+        for (i, d) in daily {
+            w.u(i as u64);
+            w.u(d.has_weekend() as u64);
+            for r in 0..2 {
+                w.u(d.deps[r].len() as u64);
+                for &s in &d.deps[r] {
+                    w.u(s as u64);
+                }
+            }
+            if let Some(we) = &d.weekend {
+                for r in 0..2 {
+                    w.u(we[r].len() as u64);
+                    for &s in &we[r] {
+                        w.u(s as u64);
+                    }
+                }
+            }
+        }
+    }
     w.0
 }
 

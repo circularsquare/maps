@@ -696,7 +696,8 @@ impl TrackWorld {
             let ids: Vec<u32> = (0..trips.len() as u32).map(|i| trs.len() as u32 + i).collect();
             // the player's moves alone: where a train sits without the game's own
             let ng = moves::player(&svc.moves_of(l));
-            let spaced = net.autospace(l);
+            let daily = net.daily_of(l).is_some();
+            let spaced = !daily && net.autospace(l);
             let alone: [f64; 2] = std::array::from_fn(|r| {
                 (0..n.saturating_sub(1))
                     .filter(|&k| !ls.runs[r].passes(k) && ls.stop_only_at(r, k) != ALIGHT_ONLY && shared(r, k).is_none())
@@ -723,7 +724,7 @@ impl TrackWorld {
                     row: row as u8,
                     draw,
                     hw: t.hw,
-                    fixed: h.is_some() || own != 0.0 || ls.kind == LoopKind::Circle || !in_day(t),
+                    fixed: daily || h.is_some() || own != 0.0 || ls.kind == LoopKind::Circle || !in_day(t),
                     s: 0.0,
                     home: 0.0,
                     auto: spaced,
@@ -915,6 +916,9 @@ fn lat_words(lat: &Lattice, out: &mut Vec<u64>) {
     out.extend(lat.cal.rows.chunks(8).map(|c| c.iter().fold(0u64, |a, &b| a << 8 | b as u64)));
     out.extend(lat.period_slot.iter().map(|&s| s as u64));
     out.extend(lat.hours.words());
+    if let Some(d) = &lat.daily {
+        d.words(out);
+    }
 }
 
 /// Bits of every number in `xs`, folded (FNV-1a over the words).

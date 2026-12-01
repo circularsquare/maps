@@ -138,7 +138,7 @@ struct Timed {
 /// A line's pattern with every day around the reference day a weekday: what the variants are
 /// worked out on.
 fn weekday(lat: &Lattice) -> Lattice {
-    Lattice { cal: Cal::all(DAY_REF, WEEKDAYS), ..*lat }
+    Lattice { cal: Cal::all(DAY_REF, WEEKDAYS), ..lat.clone() }
 }
 
 /// Lines `retime` times together: those joined through a wait at a passing station or a following
@@ -221,6 +221,9 @@ fn cluster_key(net: &Network, svc: &Service, c: &mut Cluster, lats: &[Option<Lat
             key.push(lat.rest_on as u64);
             key.extend(lat.period_slot.map(|s| s as u64));
             key.extend(lat.hours.words());
+            if let Some(d) = &lat.daily {
+                d.words(&mut key);
+            }
             key.extend(moves::words(&svc.moves_of(li)));
         }
         key.extend([net.line_dwell[li].to_bits() as u64, net.line_turn[li].to_bits() as u64, ls.close_stand(net, l).to_bits(), ls.is_loop() as u64, ls.one_way as u64]);
@@ -351,7 +354,7 @@ pub fn retime(net: &Network, svc: &mut Service) {
     for l in (0..n).filter(|&l| in_cl[l] && !redo[l]) {
         if svc.lines[l].runs.iter().any(|r| r.vars.iter().any(|v| !v.is_empty())) {
             let mv = svc.moves_of(l);
-            svc.lines[l].timed = lats[l].map(|x| x.timing_key(&mv));
+            svc.lines[l].timed = lats[l].as_ref().map(|x| x.timing_key(&mv));
         }
     }
     for (i, c) in cl.iter().enumerate().filter(|x| !stood[x.0]) {
@@ -588,7 +591,7 @@ fn install(svc: &mut Service, done: Vec<Timed>, lats: &[Option<Lattice>]) {
         let ls = &mut svc.lines[t.line as usize];
         ls.runs[t.run].vars[t.lev] = t.vars;
         ls.runs[t.run].pattern[t.lev] = t.pattern;
-        ls.timed = lats[t.line as usize].map(|x| x.timing_key(&mv));
+        ls.timed = lats[t.line as usize].as_ref().map(|x| x.timing_key(&mv));
     }
 }
 
@@ -616,7 +619,7 @@ fn day_deps(lat: &Lattice, mv: &[Move], r: usize) -> Vec<Vec<(f64, f64, u32)>> {
 fn train_lost(net: &Network, svc: &Service, lat: &Lattice, mv: &[Move], l: usize, r: usize) -> Vec<Vec<f64>> {
     let none = vec![vec![]; SLOTS];
     let ls = &svc.lines[l];
-    if mv.is_empty() || ls.is_loop() || ls.one_way || r > 1 {
+    if mv.is_empty() || lat.daily.is_some() || ls.is_loop() || ls.one_way || r > 1 {
         return none;
     }
     let (a, b) = (DAY_REF as f64 * DAY - 3.0 * 3600.0, (DAY_REF + 1) as f64 * DAY);

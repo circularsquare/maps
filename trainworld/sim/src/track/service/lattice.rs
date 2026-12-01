@@ -1,9 +1,11 @@
 //! Departure patterns (`Lattice`, `Hours`, `Cal`), stretches, and departure generation.
 
 use super::Service;
+use crate::track::daily::DailySchedule;
 use crate::track::moves::{self, Move, Moves};
 use crate::track::net::{DayFleet, Network};
 use crate::track::params::*;
+use std::rc::Rc;
 
 /// A line's departure pattern (T-206): trains an hour per demand level, and where run 1's
 /// departures sit after each period's start (a whole-line fleet's reverse trips follow the forward
@@ -13,7 +15,7 @@ use crate::track::params::*;
 /// reaches the line's middle (T-835); one figure for both runs keeps a whole-line fleet aligned.
 /// `phase`: seconds every departure of a level leaves after that, both runs, under a headway, so
 /// lines sharing track leave apart (T-1925, `spacing::place`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Lattice {
     pub tph: [f32; SLOTS],
     pub off: [f64; SLOTS],
@@ -35,13 +37,15 @@ pub struct Lattice {
     /// T-3542: the line's day in pieces where its hours differ from the default's (`n` 0: the
     /// periods, as at the default hours).
     pub hours: Hours,
+    /// T-5116: exact daily departure lists when the line is in Exact mode; None for period mode.
+    pub daily: Option<Rc<DailySchedule>>,
 }
 
 impl Lattice {
     /// T-3346 stage 2: what a run's variants are worked out for: the pattern without its calendar,
     /// which moves on day by day without changing a weekday's departures.
     pub fn timing_key(&self, moves: &Moves) -> TimingKey {
-        TimingKey { lat: Lattice { cal: Cal::NONE, ..*self }, moves: moves.clone() }
+        TimingKey { lat: Lattice { cal: Cal::NONE, ..self.clone() }, moves: moves.clone() }
     }
 }
 
@@ -125,7 +129,7 @@ struct Stretch {
 }
 
 impl Lattice {
-    pub const NONE: Lattice = Lattice { tph: [0.0; SLOTS], off: [0.0; SLOTS], lead: 0.0, shift: 0.0, phase: [0.0; SLOTS], rest_tph: [0.0; SLOTS], rest_off: [0.0; SLOTS], rest_phase: [0.0; SLOTS], rest_on: false, cal: Cal::NONE, period_slot: PERIOD_SLOT_3, hours: Hours::NONE };
+    pub const NONE: Lattice = Lattice { tph: [0.0; SLOTS], off: [0.0; SLOTS], lead: 0.0, shift: 0.0, phase: [0.0; SLOTS], rest_tph: [0.0; SLOTS], rest_off: [0.0; SLOTS], rest_phase: [0.0; SLOTS], rest_on: false, cal: Cal::NONE, period_slot: PERIOD_SLOT_3, hours: Hours::NONE, daily: None };
     /// Each period's slot on local day `day` (`period_slot`) plus `SLOTS` times the day's kind
     /// (weekdays or weekends; always weekdays without `rest_on`).
     pub fn levels_on(&self, day: i64) -> [usize; 5] {
@@ -315,7 +319,7 @@ pub(crate) fn lattice_deps(lat: &Lattice, r: usize, a: f64, b: f64, out: &mut Ve
 /// T-4547: the departure (as `lattice_deps` gives it, unmoved) that move `m` takes on weekday `day`: the one of its run whose
 /// key is nearest, within half its headway. None: the move waits.
 pub(crate) fn move_dep(lat: &Lattice, m: &Move, day: i64, buf: &mut Vec<Dep>) -> Option<Dep> {
-    let lat = Lattice { cal: Cal::all(day, m.row as usize), ..*lat };
+    let lat = Lattice { cal: Cal::all(day, m.row as usize), ..lat.clone() };
     let ofs = lat.shift + lat.lead;
     let g = day as f64 * DAY_S + m.at - ofs;
     buf.clear();
@@ -333,7 +337,7 @@ pub(crate) fn move_dep(lat: &Lattice, m: &Move, day: i64, buf: &mut Vec<Dep>) ->
 /// `lattice_deps` with the line's moves applied (T-4544): each departure's time moved, those moved out of `[a, b)`
 /// left out and those moved into it put in. No moves: `lattice_deps` to the bit.
 pub(crate) fn lattice_deps_moved(lat: &Lattice, mv: &[Move], r: usize, a: f64, b: f64, out: &mut Vec<Dep>) {
-    if mv.is_empty() {
+    if mv.is_empty() || lat.daily.is_some() {
         return lattice_deps(lat, r, a, b, out);
     }
     let start = out.len();
@@ -343,7 +347,7 @@ pub(crate) fn lattice_deps_moved(lat: &Lattice, mv: &[Move], r: usize, a: f64, b
 
 /// `lattice_deps_local` with the moves applied: the departures in the line's local time (a move's `at` is game time).
 pub(crate) fn lattice_deps_local_moved(lat: &Lattice, mv: &[Move], r: usize, a: f64, b: f64, out: &mut Vec<Dep>) {
-    if mv.is_empty() {
+    if mv.is_empty() || lat.daily.is_some() {
         return lattice_deps_local(lat, r, a, b, out);
     }
     let start = out.len();
@@ -371,6 +375,37 @@ fn keep_moved(mv: &[Move], r: usize, shift: f64, ofs: f64, a: f64, b: f64, start
 /// pure function of the pattern, so every window agrees.
 pub(crate) fn lattice_deps_local(lat: &Lattice, r: usize, a: f64, b: f64, out: &mut Vec<Dep>) {
     if !(b > a) {
+        return;
+    }
+    if let Some(daily) = &lat.daily {
+        if r >= 2 || (r == 1 && lat.off[0].is_infinite()) {
+            return;
+        }
+        let d0 = (a / DAY_S).floor() as i64;
+        let d1 = (b / DAY_S).floor() as i64;
+        for day in d0..=d1 {
+            let row = if lat.rest_on { lat.cal.row(day) } else { WEEKDAYS };
+            let list = &daily.deps_on(row)[r];
+            let n = list.len();
+            if n == 0 {
+                continue;
+            }
+            let base = day as f64 * DAY_S;
+            for (idx, &sec) in list.iter().enumerate() {
+                let d = base + sec as f64;
+                if d >= a && d < b {
+                    let q = DailySchedule::period_of(sec, lat.lead);
+                    let lev = lat.period_slot[q] as u8;
+                    let hw = if n == 1 {
+                        DAY_S
+                    } else {
+                        let next_sec = if idx + 1 < n { list[idx + 1] as f64 } else { list[0] as f64 + DAY_S };
+                        (next_sec - sec as f64).clamp(60.0, DAY_S)
+                    };
+                    out.push((d, lev, hw, place_of(0, idx as i64, row == WEEKEND)));
+                }
+            }
+        }
         return;
     }
     let d0 = (a / DAY_S).floor() as i64;
@@ -451,6 +486,10 @@ impl Service {
     /// row's piece of the period waits its own headway, and a piece with no trains counts for
     /// nobody: those riders are the span's (`span::line_span`, the share with a train due).
     pub fn demand_tph(&self, net: &Network, l: usize) -> [f32; 5] {
+        if let (Some(daily), Some(ls)) = (net.daily_of(l), self.lines.get(l)) {
+            let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, LEAD_MAX_S);
+            return daily.period_tph(WEEKDAYS, ls.one_way, lead);
+        }
         let ps = net.period_slot();
         let Some(t) = net.line_tph.get(l) else { return [0.0; 5] };
         let mut out: [f32; 5] = std::array::from_fn(|q| t[ps[q]]);
@@ -498,6 +537,29 @@ impl Service {
         let ls = self.lines.get(l)?;
         if !ls.running || l >= net.line_count() {
             return None;
+        }
+        if let Some(daily) = net.daily_of(l) {
+            let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, LEAD_MAX_S);
+            let off = if ls.one_way { [f64::INFINITY; SLOTS] } else { [0.0; SLOTS] };
+            let tph = net.line_tph[l];
+            let rest_on = daily.has_weekend();
+            let rest_tph = if rest_on && net.rest_solved { std::array::from_fn(|lev| net.line_tph_on(l, WEEKEND, lev)) } else { tph };
+            let cal = if rest_on { self.cal.get(l).copied().unwrap_or(Cal::NONE) } else { Cal::NONE };
+            return Some(Lattice {
+                tph,
+                off,
+                lead,
+                shift: ls.shift,
+                phase: [0.0; SLOTS],
+                rest_tph,
+                rest_off: off,
+                rest_phase: [0.0; SLOTS],
+                rest_on,
+                cal,
+                period_slot: net.period_slot(),
+                hours: Hours::NONE,
+                daily: Some(daily.clone()),
+            });
         }
         let tph = net.line_tph[l];
         // The reverse departure follows the forward trip's turnaround, so an odd whole-line fleet
@@ -564,7 +626,7 @@ impl Service {
             }
             h
         };
-        let week = Lattice { tph, off, lead, shift: ls.shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: Cal::NONE, period_slot: net.period_slot(), hours: hours_of(&tph) };
+        let week = Lattice { tph, off, lead, shift: ls.shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: Cal::NONE, period_slot: net.period_slot(), hours: hours_of(&tph), daily: None };
         // T-3521: no line runs other trains on weekends: every day the weekdays' pattern, at no cost
         if !net.rest_solved && !net.any_offset_rest(l as u32) {
             return Some(self.joined(net, l, week));

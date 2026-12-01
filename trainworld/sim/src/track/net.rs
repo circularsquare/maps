@@ -1262,6 +1262,9 @@ pub struct Network {
     /// T-4550: by line id, auto-space on (T-4554: the line's trains moved to even out the gaps at the stops it shares).
     /// Saved in `LMV1`; until T-4554 only a load sets it.
     pub line_autospace: Vec<bool>,
+    /// T-5116: by line id, exact daily departure lists (`daily::DailySchedule`), when the line is in Exact mode.
+    /// In the undo history (`Op::DailySchedule`); saved in `LEX1`.
+    pub line_daily: Vec<Option<std::rc::Rc<super::daily::DailySchedule>>>,
     /// While the weekends' departures are placed (`TrackWorld::place_weekend`): `offset_at` reads the weekend holds,
     /// the spacing keeping those slots where they stand, and no weekend phase is read over the weekdays'.
     pub placing_rest: bool,

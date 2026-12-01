@@ -856,7 +856,7 @@ fn moved_info(svc: &crate::track::service::Service, net: &Network, t: &crate::tr
     }
     let l = t.line as usize;
     let (mv, lat) = match svc.eras_of(l).iter().find(|e| t.dep < e.until) {
-        Some(e) => (e.moves.clone(), e.lat),
+        Some(e) => (e.moves.clone(), e.lat.clone()),
         None => match svc.lattice(net, l) {
             Some(lat) => (svc.moves_of(l), lat),
             None => return (0, f64::NAN, f64::NAN),

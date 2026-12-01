@@ -59,7 +59,7 @@ pub struct Group {
 pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
     let n = ls.stops.len();
     let mut out = vec![None; PERIODS * 2 * n];
-    let lat = Lattice { rest_on: false, cal: Cal::NONE, ..*lat };
+    let lat = Lattice { rest_on: false, cal: Cal::NONE, ..lat.clone() };
     let (mut deps, mut mdeps) = (vec![], vec![]);
     for r in 0..2 {
         deps.clear();

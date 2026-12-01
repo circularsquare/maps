@@ -254,7 +254,7 @@ impl Service {
                 self.shifts[l].clear();
                 continue;
             };
-            let was = before.lat.get(l).copied().flatten().unwrap_or(Lattice::NONE);
+            let was = before.lat.get(l).cloned().flatten().unwrap_or(Lattice::NONE);
             let lens = self.trip_lens(net, l);
             let reshaped = before.lens.get(l).is_some_and(|b| b.iter().zip(&lens).any(|(x, y)| (x - y).abs() > 1e-6));
             // T-4545: a move edit is a service edit with the edit lead as a new pattern is: the trains running carry on, so
@@ -481,7 +481,7 @@ impl Service {
                 }
                 // T-3521: weekend trains are not in the era bytes: an old pattern loads running its
                 // weekday trains every day
-                v.push(Era { until, lat: Lattice { tph, off, lead, shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: Cal::NONE, period_slot, hours: h }, moves: Moves::default(), drawn, vars: vec![] });
+                v.push(Era { until, lat: Lattice { tph, off, lead, shift, phase, rest_tph: tph, rest_off: off, rest_phase: phase, rest_on: false, cal: Cal::NONE, period_slot, hours: h, daily: None }, moves: Moves::default(), drawn, vars: vec![] });
             }
             let mut s = vec![];
             for _ in 0..num!(u32) {

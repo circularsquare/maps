@@ -12,7 +12,7 @@ impl TrackApi {
     /// One undoable edit.
     pub fn set_line_pairs(&mut self, line: u32, on: bool) -> u32 {
         let net = &self.w.net;
-        let Some(mut d) = net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none() && !net.is_twin(line)) else {
+        let Some(mut d) = net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none() && !net.is_twin(line) && (!on || net.daily_of(line as usize).is_none())) else {
             return self.refuse(Issue::NoSuchLine { line });
         };
         match (d.twin, on) {
@@ -42,7 +42,7 @@ impl TrackApi {
     /// it is on).
     pub fn line_pairs_ok(&self, line: u32) -> bool {
         let net = &self.w.net;
-        !net.is_twin(line) && (net.line_twin_of(line) == (Twin::Parent { split: true }) || net.twin_plan(line).is_ok())
+        !net.is_twin(line) && net.daily_of(line as usize).is_none() && (net.line_twin_of(line) == (Twin::Parent { split: true }) || net.twin_plan(line).is_ok())
     }
 
     /// Why line `line`, its switch on, runs on one pair: `[kind, index]` (`twin::Why::code`: 1 stop

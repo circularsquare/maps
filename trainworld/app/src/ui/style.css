@@ -347,6 +347,9 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 .sp-periods .group { justify-self: start; }
 .sp-periods-own { justify-self: end; }
 .sp-periods .btn.text.mini { height: 26px; padding: 0 7px; }
+.sp-exact { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.sp-exact-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sp-exact-fleet { font-size: 12px; }
 .sp-right, .sp-group { flex: 1; min-width: 0; }
 .sp-tabs { display: flex; align-items: center; gap: 8px; margin: 6px 0 10px; }
 /* T-3819: the other lines toggle right after the direction switch, its height */
@@ -407,7 +410,7 @@ table.sched td.sched-offset .stepper .v { min-width: 50px; }
 /* T-4555: the picked train, its column tinted in its line's ink, over the drawn columns it lands on */
 .tt-col.picked, .tt-bullet.picked { z-index: 1; }
 /* T-4556: the picked train's arrows, over its column in the head's top band; a dot over a moved train's bullet */
-.tt-move { position: absolute; top: 3px; z-index: 1; transform: translateX(-50%); white-space: nowrap; }
+.tt-move { position: absolute; top: 3px; z-index: 1; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; gap: 6px; }
 .tt-move .stepper .v { min-width: 52px; background: var(--bg); }
 .tt-bullet.moved::before { content: ""; position: absolute; top: -4px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--text); }
 .tt-col.picked { opacity: 1; color: var(--ink); background-color: color-mix(in srgb, var(--ink) 15%, var(--bg)); background-image: inherit; }

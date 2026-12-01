@@ -583,9 +583,230 @@ impl TrackApi {
         let k = net.line_shares(id).len() as f64;
         net.line_auto[id as usize].map_or(vec![], |a| a.iter().map(|&s| s as f64 / k).collect())
     }
+
+    // ---------------------------------------------------------------- exact daily trains (T-5116)
+
+    /// T-5116: whether line `id` is in Exact daily train count mode.
+    pub fn line_daily_mode(&self, id: u32) -> bool {
+        self.w.net.line_ok(id) && self.w.net.daily_of(id as usize).is_some()
+    }
+
+    /// T-5116: line `id`'s exact daily schedule for `weekend` (false = weekdays, true = weekends):
+    /// `[is_daily, has_weekend, fleet_needed, n0, ...run0_secs, n1, ...run1_secs]`.
+    /// When not in exact daily mode returns `[0]`.
+    pub fn line_daily_deps(&self, id: u32, weekend: bool) -> Vec<f64> {
+        let (net, l) = (&self.w.net, id as usize);
+        if !net.line_ok(id) {
+            return vec![0.0];
+        }
+        let Some(daily) = net.daily_of(l) else {
+            return vec![0.0];
+        };
+        let row = if weekend { WEEKEND } else { WEEKDAYS };
+        let lists = daily.deps_on(row);
+        let fleet = self.w.svc.lines.get(l).filter(|ls| ls.ok).map_or(0, |ls| {
+            let trip_len = [ls.trip_len(net, id, 0, MEDIUM), ls.trip_len(net, id, 1, MEDIUM)];
+            let wk = daily.fleet_needed(WEEKDAYS, trip_len, ls.one_way, ls.is_loop());
+            let we = if daily.has_weekend() { daily.fleet_needed(WEEKEND, trip_len, ls.one_way, ls.is_loop()) } else { wk };
+            wk.max(we)
+        });
+        let mut out = Vec::with_capacity(5 + lists[0].len() + lists[1].len());
+        out.push(1.0);
+        out.push(daily.has_weekend() as u8 as f64);
+        out.push(fleet as f64);
+        out.push(lists[0].len() as f64);
+        out.extend(lists[0].iter().map(|&s| s as f64));
+        out.push(lists[1].len() as f64);
+        out.extend(lists[1].iter().map(|&s| s as f64));
+        out
+    }
+
+    /// T-5116: switch line `id` into (`on = true`, materializing its current departures) or out of
+    /// (`on = false`, returning to period mode) Exact daily train count mode. One undoable edit.
+    pub fn set_line_daily_mode(&mut self, id: u32, on: bool) -> u32 {
+        let net = &self.w.net;
+        let l = id as usize;
+        if !net.line_ok(id) || net.line_twin_of(id) != crate::track::twin::Twin::None || net.is_bus(id) || net.is_ferry(id) {
+            return self.refuse(Issue::NoSuchLine { line: id });
+        }
+        if !on {
+            if net.daily_of(l).is_none() {
+                return 0;
+            }
+            return self.run(Op::DailySchedule { id, daily: None });
+        }
+        if net.daily_of(l).is_some() {
+            return 0;
+        }
+        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
+        let daily = match self.w.svc.lattice(net, l) {
+            Some(lat) => {
+                let mv = crate::track::moves::player(&self.w.svc.moves_of(l));
+                crate::track::daily::DailySchedule::from_lattice(&lat, &mv, one_way)
+            }
+            None => crate::track::daily::DailySchedule::default(),
+        };
+        let op = self.enter_daily_op(id, daily);
+        self.run(op)
+    }
+
+    /// T-5116: set line `id` to an exact count of `count` evenly spaced daily trains each way
+    /// (run 0 alone on a one-way loop). Switches the line into Exact daily mode if not already.
+    /// When `weekend` is true, sets the custom weekend list; otherwise sets weekdays. One undoable edit.
+    pub fn set_line_daily_count(&mut self, id: u32, count: u32, weekend: bool) -> u32 {
+        let net = &self.w.net;
+        let l = id as usize;
+        if !net.line_ok(id) || net.line_twin_of(id) != crate::track::twin::Twin::None || net.is_bus(id) || net.is_ferry(id) {
+            return self.refuse(Issue::NoSuchLine { line: id });
+        }
+        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
+        let trip0 = self.w.svc.lines.get(l).filter(|ls| ls.ok).map_or(600.0, |ls| ls.trip_len(net, id, 0, MEDIUM));
+        let spaced = crate::track::daily::DailySchedule::spaced(count, trip0, one_way);
+        let was_daily = net.daily_of(l).is_some();
+        let next = if weekend {
+            let mut cur = net.daily_of(l).map(|d| (**d).clone()).unwrap_or_else(|| spaced.clone());
+            cur.weekend = Some(spaced.deps);
+            cur.normalize(one_way);
+            cur
+        } else {
+            let mut cur = net.daily_of(l).map(|d| (**d).clone()).unwrap_or_default();
+            cur.deps = spaced.deps;
+            cur.normalize(one_way);
+            cur
+        };
+        if net.daily_of(l).is_some_and(|d| **d == next) {
+            return 0;
+        }
+        let op = if was_daily {
+            Op::DailySchedule { id, daily: Some(std::rc::Rc::new(next)) }
+        } else {
+            self.enter_daily_op(id, next)
+        };
+        self.run(op)
+    }
+
+    /// T-5116: add a single departure at local second `sec` (`0..86400`) on `run` (0 or 1) of exact
+    /// daily line `id`. One undoable edit; buys cars if the peak fleet grows.
+    pub fn add_daily_train(&mut self, id: u32, run: u32, sec: u32, weekend: bool) -> u32 {
+        let (net, l) = (&self.w.net, id as usize);
+        let Some(daily) = net.daily_of(l) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
+        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
+        if run > 1 || (run == 1 && one_way) {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
+        let sec = sec % 86400;
+        let row = if weekend { WEEKEND } else { WEEKDAYS };
+        let cur_list = &daily.deps_on(row)[run as usize];
+        if cur_list.len() >= crate::track::daily::MAX_DAILY_DEPS || cur_list.contains(&sec) {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
+        let mut next = (**daily).clone();
+        next.deps_on_mut(row)[run as usize].push(sec);
+        next.normalize(one_way);
+        self.run(Op::DailySchedule { id, daily: Some(std::rc::Rc::new(next)) })
+    }
+
+    /// T-5116: remove the departure nearest `sec` (within 2 s) on `run` of exact daily line `id`.
+    /// One undoable edit.
+    pub fn remove_daily_train(&mut self, id: u32, run: u32, sec: u32, weekend: bool) -> u32 {
+        let (net, l) = (&self.w.net, id as usize);
+        let Some(daily) = net.daily_of(l) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
+        if run > 1 {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
+        let sec = sec % 86400;
+        let row = if weekend { WEEKEND } else { WEEKDAYS };
+        let list = &daily.deps_on(row)[run as usize];
+        let Some((idx, &found)) = list.iter().enumerate().min_by_key(|(_, &s)| {
+            let d = (s as i64 - sec as i64).abs();
+            d.min(86400 - d)
+        }) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
+        let diff = (found as i64 - sec as i64).abs();
+        if diff.min(86400 - diff) > 2 {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
+        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
+        let mut next = (**daily).clone();
+        next.deps_on_mut(row)[run as usize].remove(idx);
+        next.normalize(one_way);
+        self.run(Op::DailySchedule { id, daily: Some(std::rc::Rc::new(next)) })
+    }
+
+    /// T-5116: move a departure on `run` of exact daily line `id` from `from_sec` to `to_sec`
+    /// (`0..86400`). One undoable edit.
+    pub fn move_daily_train(&mut self, id: u32, run: u32, from_sec: u32, to_sec: u32, weekend: bool) -> u32 {
+        let (net, l) = (&self.w.net, id as usize);
+        let Some(daily) = net.daily_of(l) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
+        if run > 1 {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
+        let (from_sec, to_sec) = (from_sec % 86400, to_sec % 86400);
+        if from_sec == to_sec {
+            return 0;
+        }
+        let row = if weekend { WEEKEND } else { WEEKDAYS };
+        let list = &daily.deps_on(row)[run as usize];
+        let Some((idx, &found)) = list.iter().enumerate().min_by_key(|(_, &s)| {
+            let d = (s as i64 - from_sec as i64).abs();
+            d.min(86400 - d)
+        }) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
+        let diff = (found as i64 - from_sec as i64).abs();
+        if diff.min(86400 - diff) > 2 {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
+        if list.iter().enumerate().any(|(i, &s)| i != idx && s == to_sec) {
+            return self.refuse(Issue::LineSchedule { line: id });
+        }
+        let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);
+        let mut next = (**daily).clone();
+        next.deps_on_mut(row)[run as usize][idx] = to_sec;
+        next.normalize(one_way);
+        self.run(Op::DailySchedule { id, daily: Some(std::rc::Rc::new(next)) })
+    }
+
+    /// T-5116: set whether exact daily line `id`'s weekends run the same departures as weekdays
+    /// (`same = true`) or a custom weekend list (`same = false`, initialized from weekdays).
+    pub fn set_daily_weekend_same(&mut self, id: u32, same: bool) -> u32 {
+        let (net, l) = (&self.w.net, id as usize);
+        let Some(daily) = net.daily_of(l) else {
+            return self.refuse(Issue::LineSchedule { line: id });
+        };
+        if same == !daily.has_weekend() {
+            return 0;
+        }
+        let mut next = (**daily).clone();
+        next.weekend = if same { None } else { Some(next.deps.clone()) };
+        self.run(Op::DailySchedule { id, daily: Some(std::rc::Rc::new(next)) })
+    }
 }
 
 /// T-3333: line `l` runs on both pairs, so its stored counts and headways are one pair's.
 fn pairs_split(net: &Network, l: u32) -> bool {
     net.line_twin_of(l) == (crate::track::twin::Twin::Parent { split: true })
+}
+
+impl TrackApi {
+    /// T-5116: enter Exact daily mode in one undoable batch, clearing stored Simple-mode moves and
+    /// auto-space so they cannot shift Exact departures (and are restored on undo).
+    fn enter_daily_op(&self, id: u32, daily: crate::track::daily::DailySchedule) -> Op {
+        let l = id as usize;
+        let mut ops = vec![Op::DailySchedule { id, daily: Some(std::rc::Rc::new(daily)) }];
+        if !self.w.net.stored_moves(l).is_empty() {
+            ops.push(Op::MoveTrain { line: id, moves: vec![] });
+        }
+        if self.w.net.autospace(l) {
+            ops.push(Op::AutoSpace { id, on: false });
+        }
+        if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) }
+    }
 }

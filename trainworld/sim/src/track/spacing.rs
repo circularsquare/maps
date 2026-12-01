@@ -274,7 +274,10 @@ fn place_pass(net: &Network, svc: &Service, lines: &[u32], phase: &mut Vec<[f32;
     // (other line, its run, own run), own time, a, b, weight, clear
     let mut first: Vec<((u32, u8, u8), f64, f64, f64, f64, f64)> = vec![];
     for &l in &todo {
-        let Some(Some(lat)) = lats[l as usize] else { continue };
+        if net.daily_of(l as usize).is_some() {
+            continue;
+        }
+        let Some(Some(lat)) = lats[l as usize].as_ref() else { continue };
         let mut p = phase[l as usize];
         let mut x = split[l as usize];
         let held = move_holds(net, svc, l);

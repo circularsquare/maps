@@ -724,7 +724,7 @@ impl Service {
         let Some(mut cur) = self.lattice(net, l) else { return };
         let ls0 = &self.lines[l];
         let as_row = |lat: &Lattice| -> Lattice {
-            let mut x = *lat;
+            let mut x = lat.clone();
             if let Some(row) = row { x.cal = Cal::all(((a + ls0.shift) / 86400.0).floor() as i64, row); }
             x
         };
@@ -742,7 +742,7 @@ impl Service {
         let own: Vec<Move> = if plain { moves::player(&cur_moves) } else { vec![] };
         let cur_mv: &[Move] = if plain { &own } else { &cur_moves };
         for i in 0..=eras.len() {
-            let era = if i < eras.len() { as_row(&eras[i].lat) } else { cur };
+            let era = if i < eras.len() { as_row(&eras[i].lat) } else { cur.clone() };
             let (lat, seg_end) = (&era, if i < eras.len() { eras[i].until } else { f64::INFINITY });
             let mv: &[Move] = if i < eras.len() { &eras[i].moves } else { cur_mv };
             // an era is followed by another pattern, whose first departures need its last one
@@ -757,7 +757,7 @@ impl Service {
                 }
                 last = Some(d);
                 if d >= a && d < b {
-                    let moved = moves::secs(mv, r, d, hw, lat.shift + lat.lead, lat.row_at(d));
+                    let moved = if lat.daily.is_some() { 0.0 } else { moves::secs(mv, r, d, hw, lat.shift + lat.lead, lat.row_at(d)) };
                     let draw = d + shifts.iter().find(|x| x.0 as usize == r && x.1 == d).map_or(0.0, |x| x.2) + moved;
                     let var = if plain {
                         0

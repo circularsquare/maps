@@ -358,9 +358,11 @@ impl Network {
         }
     }
 
-    /// T-3521: whether any line's weekend setting is other than the weekdays' trains at 100%.
+    /// T-3521: whether any line's weekend setting is other than the weekdays' trains at 100%,
+    /// or any exact daily line has its own weekend departures (T-5116).
     pub fn any_weekend(&self) -> bool {
-        self.line_weekend.iter().any(|w| *w != Weekend::default())
+        self.line_weekend.iter().enumerate().any(|(l, w)| *w != Weekend::default() && self.daily_of(l).is_none())
+            || self.line_daily.iter().enumerate().any(|(l, d)| self.line_ok(l as u32) && d.as_ref().is_some_and(|x| x.has_weekend()))
     }
     /// T-1925: a line's departure phase per level, seconds (`line_phase`; 0 where none is set).
     pub fn line_phase_of(&self, l: u32) -> [f32; SLOTS] {
@@ -393,6 +395,21 @@ impl Network {
             self.line_autospace.resize(l + 1, false);
         }
         std::mem::replace(&mut self.line_autospace[l], on)
+    }
+    /// T-5116: line `l`'s exact daily schedule (`line_daily`), None when in period mode.
+    pub fn daily_of(&self, l: usize) -> Option<&std::rc::Rc<super::super::daily::DailySchedule>> {
+        self.line_daily.get(l).and_then(|d| d.as_ref())
+    }
+    /// T-5116: set line `l`'s exact daily schedule; returns the previous one.
+    pub fn set_daily(&mut self, l: usize, d: Option<std::rc::Rc<super::super::daily::DailySchedule>>) -> Option<std::rc::Rc<super::super::daily::DailySchedule>> {
+        if self.line_daily.len() <= l {
+            self.line_daily.resize(l + 1, None);
+        }
+        let prev = std::mem::replace(&mut self.line_daily[l], d);
+        if prev != self.line_daily[l] {
+            self.touch.schedules.push(l as u32);
+        }
+        prev
     }
     /// T-4510: `offset_at` for line `l`'s weekend departures (`line_offset_rest`).
     pub fn offset_rest_at(&self, l: u32, s: usize) -> Option<f32> {

@@ -280,6 +280,18 @@ export type EditOp =
   | { op: "resetMoves"; line: number }
   /** T-4558: line `line`'s auto-space on or off (`TrackApi.set_line_autospace`). Undoable */
   | { op: "autoSpace"; line: number; on: boolean }
+  /** T-5116: switch line `line` into or out of Exact daily train count mode (`TrackApi.set_line_daily_mode`). Undoable */
+  | { op: "setDailyMode"; line: number; on: boolean }
+  /** T-5116: set line `line` to `count` evenly spaced daily trains each way (`TrackApi.set_line_daily_count`). Undoable */
+  | { op: "setDailyCount"; line: number; count: number; weekend?: boolean }
+  /** T-5116: add one daily departure on `run` at local second `sec` (`TrackApi.add_daily_train`). Undoable */
+  | { op: "addDailyTrain"; line: number; run: number; sec: number; weekend?: boolean }
+  /** T-5116: remove one daily departure on `run` near local second `sec` (`TrackApi.remove_daily_train`). Undoable */
+  | { op: "removeDailyTrain"; line: number; run: number; sec: number; weekend?: boolean }
+  /** T-5116: move one daily departure on `run` from `fromSec` to `toSec` (`TrackApi.move_daily_train`). Undoable */
+  | { op: "moveDailyTrain"; line: number; run: number; fromSec: number; toSec: number; weekend?: boolean }
+  /** T-5116: set whether exact daily line `line`'s weekends match weekdays (`TrackApi.set_daily_weekend_same`). Undoable */
+  | { op: "setDailyWeekendSame"; line: number; same: boolean }
   /** a field left out keeps the line's own as the worker has it now, so an edit never carries a stale
    * name, colour or symbol over one still on its way (T-1812); `letter` is the symbol set by hand, "" for none */
   | { op: "lineLook"; line: number; name?: string; colour?: string; letter?: string }
@@ -555,6 +567,7 @@ export type ToClock =
         | { what: "lineNudges"; line: number; weekend?: boolean }
         | { what: "lineMoveCount"; line: number }
         | { what: "lineAutospace"; line: number }
+        | { what: "lineDaily"; line: number; weekend?: boolean }
         | { what: "trainPartners"; line: number; share?: number; run: number; dep: number }
         | { what: "lineMarks"; line: number }
         | { what: "lineProfile"; line: number }

@@ -2097,6 +2097,19 @@ Greedy on
   the even pattern (a line placed later can meet a moved train); an uneven pattern's mean wait is longer than by headway, up to
   about half a minute where every other train of a 30 min row moves 6 min, and riders see it only at shared stops (6.3 above,
   demand-kernel.md 4).
+- **Exact daily trains** (T-5116, pairing with T-3346 Exact mode; `track/daily.rs`, `Network::line_daily`, `Op::DailySchedule`):
+  a rail line may switch from Simple (period-based) mode to Exact mode in the schedule panel, storing explicit sorted local-day
+  departure times (`0..86400` s, up to 1440 per direction per day) for each direction (`run 0`, `run 1`; run 0 alone on a one-way
+  loop) and optionally a separate custom weekend list. Switching to Exact materializes the line's current departures (snapped to
+  15 s); leaving Exact asks before dropping them and restoring period mode. Setting an exact daily count (`set_line_daily_count`)
+  spaces that many departures evenly across the day (1 at 08:00; 2 at 08:00 and 17:00; 3-16 across 06:00-22:00; 17-36 across
+  05:00-23:00; >36 across 24 h), with run 1 offset by run 0's trip and turnaround. Individual trains may be added on the chart
+  (`add_daily_train`), removed (`remove_daily_train`), dragged horizontally on the Marey chart (`move_daily_train`, 15 s snap), or
+  nudged freely anywhere in the 24-hour day (`move_train`, 1 min / 15 s Shift / 10 min Ctrl). Each departure takes the profile of
+  the slot in force at the line's middle (`sec + lead`); slot and demand period rates (`Service::demand_tph`) are exact counts per
+  period hour, and the physical fleet needed (`DailySchedule::fleet_needed`, `cars_needed_with`) is the peak simultaneous active
+  trains across the repeating 24-hour cycle (buying cars when the peak grows). Saved in a trailing `LEX1` block (after `LBO2`),
+  omitted when no line uses Exact mode.
 - **The 90 s gap** (T-4552, T-4553; `track/gap_pass.rs`, `MIN_GAP_S`): at every stop where trains of two or more rail or tram
   lines leave one platform for the same next one (`span::gaps::shared_hops`), departures of different lines are at least 90 s
   apart on both kinds of day, wherever a train can move that far; one 90 s for trains and trams. It runs in

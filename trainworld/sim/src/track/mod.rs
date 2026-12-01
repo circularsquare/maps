@@ -54,6 +54,7 @@ pub mod compile;
 pub mod complexes;
 pub mod cost;
 pub mod cross;
+pub mod daily;
 pub mod derived;
 pub mod drawn;
 pub mod ferry;

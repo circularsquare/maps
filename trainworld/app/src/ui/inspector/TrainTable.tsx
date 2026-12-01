@@ -28,6 +28,7 @@ import { Chip, Segmented } from "../widgets";
 import { GUTTER, MareyBody, PAD_R, type Links } from "./MareyChart";
 import { lineTrips, type MovedBy } from "./lineTrips";
 import { movedText, TrainMove } from "./TrainMove";
+import { moveKey, pendingMove } from "../../game/trainMove";
 import type { Shared } from "./mareyShare";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 import { dayKind, pickedOf, pickedTrain } from "./trainPick";
@@ -448,6 +449,13 @@ function dayChoice(l: LineInput, st: LineStats): { todayRow: number; otherDay: n
   return { todayRow, otherDay };
 }
 
+/** The kind of day currently shown in the schedule panel for line `l` (0 Weekdays, 1 Weekends). */
+export function dayViewRow(l: LineInput, st: LineStats): number {
+  const { todayRow, otherDay } = dayChoice(l, st);
+  const kind = dayKind.value;
+  return kind !== null && otherDay !== null ? kind : todayRow;
+}
+
 /** T-4557: the game time the schedule window's day starts at when it shows the other kind of day than today's (the next one,
  * from its local midnight), null for today. Read by the table, the chart and the board. */
 export function dayViewStart(l: LineInput, st: LineStats): number | null {
@@ -460,13 +468,16 @@ export function dayViewStart(l: LineInput, st: LineStats): number | null {
 /** The timetable of `axis` (its stops as rows), or with `others` (a group's, T-4276) every station of theirs too
  * laid out by `groupLook`; `related`'s trains behind on the axis line's rows while other lines are shown
  * (T-3818), and the chart of `axis` under it. `tools` sit at the end of its direction choice. */
-export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools }: {
+export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, exact = false, adding = false, onAddAt, onDragMove, onRemove }: {
   axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren;
+  exact?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void; onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => void; onRemove?: (run: number, localSec: number, weekend: boolean) => void;
 }) {
   const w = world.value!;
   const names = stationNames(w), byId = stopsById(w);
   const n = axis.stops.length;
   const shift = st.shift ?? 0;
+  const country = lineCountry(axis.stops);
+  const isWeekendAt = (gameSec: number) => rowIn(country, Math.floor((gameSec + shift) / DAY)) === 1;
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;
   // from the hour before this one, a day on: what is coming, with the last hour for context
@@ -510,14 +521,31 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   const colAt = useMemo(() => new Map(cols.map((c, i) => [c.key, i])), [cols]);
   // T-4555: the picked train found again in each answer (trainPick.ts); one of the other way turns the table round to it
   const sel = pickedTrain.value;
-  const found = useMemo(() => (sel && both ? pickedOf(sel, both[0].concat(both[1])) : null), [sel, both]);
+  const p = pendingMove.value;
+  const selKey = sel ? moveKey({ line: sel.line, share: sel.share, run: sel.run, at: sel.at ?? sel.dep }) : null;
+  const pForSel = p && selKey && p.key === selKey ? p : null;
+  const selQuery = useMemo(
+    () => (sel && pForSel?.exact && pForSel.sent !== 0
+      ? { ...sel, dep: sel.dep + pForSel.sent, at: (sel.at ?? sel.dep) + pForSel.sent }
+      : sel),
+    [sel, pForSel?.exact, pForSel?.sent],
+  );
+  const found = useMemo(() => (selQuery && both ? pickedOf(selQuery, both[0].concat(both[1])) : null), [selQuery, both]);
   useEffect(() => {
-    if (!sel || !both) return;
+    if (!sel || !both || pForSel) return;
     if (!found) { pickedTrain.value = null; return; }
     if (found.dep !== sel.dep || found.at !== sel.at || (found.share ?? 0) !== (sel.share ?? 0)) pickedTrain.value = { line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, dep: found.dep, at: found.at };
     const d = both[1].includes(found) ? 1 : 0;
     if (d !== dir) setPick(d);
-  }, [found, both]);
+  }, [found, both, pForSel]);
+  const ownExact = !!(found && exact && found.line === axis.num);
+  const foundDaily = useClockQuery(
+    found && !ownExact ? { what: "lineDaily", line: found.line } : null,
+    [found?.line, w.version],
+    (d) => (d[0] ?? 0) > 0,
+  );
+  const pickedExact = ownExact || !!foundDaily;
+  const moveAt = pForSel && sel ? (sel.at ?? sel.dep) : (found?.at ?? 0);
   const picked = found?.key ?? null;
   const pickedAt = picked === null ? undefined : colAt.get(picked);
   // T-4556: the picked train's arrows sit in a band over the hour marks (rail only; bus and ferry lines have no moves)
@@ -802,7 +830,25 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
             {!lanes && <Lit part="head" hot={hot} at={colAt} picked={picked} o={over} />}
             {found && band > 0 && (
               <div class="tt-move" style={{ left: moveX(x0 + found.t * scale) + "px" }}>
-                <TrainMove m={{ line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, at: found.at }} moved={found.moved} version={read?.version ?? 0} nameOf={nodeName} shift={shift} />
+                <TrainMove
+                  m={{ line: found.line, ...(found.share ? { share: found.share } : {}), run: found.run, at: moveAt, exact: pickedExact }}
+                  moved={found.moved} version={read?.version ?? 0} nameOf={nodeName} shift={shift}
+                  onExactMoved={(delta) => {
+                    const cur = pickedTrain.peek();
+                    if (cur && cur.line === found.line && (cur.share ?? 0) === (found.share ?? 0) && cur.run === found.run && (cur.at ?? cur.dep) === moveAt) {
+                      pickedTrain.value = { ...cur, dep: moveAt + delta, at: moveAt + delta };
+                    }
+                  }} />
+                {exact && onRemove && found.line === axis.num && (
+                  <button type="button" class="btn text mini" data-tip={t("schedulePanel.removeTrain")}
+                    onClick={() => {
+                      const sec = ((Math.round(found.at + shift) % DAY) + DAY) % DAY;
+                      const weekend = isWeekendAt(found.at);
+                      pendingMove.value = null;
+                      pickedTrain.value = null;
+                      onRemove(found.run, sec, weekend);
+                    }}>{t("schedulePanel.removeTrain")}</button>
+                )}
               </div>
             )}
           </div>
@@ -820,7 +866,18 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
       <div class="tt-chart" {...grab}>
         {vw > 0 && scale > 0 && (
           <Chart hot={hot} key={axis.num} l={axis} st={st} links={links} width={vw + PAD_R} plotH={plotH} group={group} dir={dir}
-            win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={onChartPick} />
+            win={win} view={{ t0: day0 + left / scale, k: scale }} picked={picked} onPick={onChartPick}
+            exact={exact} adding={adding}
+            onAddAt={onAddAt ? (gameSec) => {
+              const local = (((Math.round((gameSec + shift) / 15) * 15) % DAY) + DAY) % DAY;
+              onAddAt(dir, local, isWeekendAt(gameSec));
+            } : undefined}
+            onDragMove={onDragMove ? (run, dep, newDep) => {
+              const fromSec = ((Math.round(dep + shift) % DAY) + DAY) % DAY;
+              const toSec = (((Math.round((newDep + shift) / 15) * 15) % DAY) + DAY) % DAY;
+              pendingMove.value = null;
+              onDragMove(run, fromSec, toSec, isWeekendAt(dep));
+            } : undefined} />
         )}
       </div>
     </div>

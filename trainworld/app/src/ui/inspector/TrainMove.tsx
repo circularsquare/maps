@@ -76,11 +76,35 @@ export function AutoSpace({ l, shares }: { l: LineInput; shares: boolean }) {
   );
 }
 
+/** Local clock text for an exact train departure (`H:MM` or `H:MM:SS` when not on a whole minute). */
+function exactTimeText(at: number, shift: number): string {
+  const s = ((Math.round(at + shift) % 86400) + 86400) % 86400;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return sec ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${h}:${String(m).padStart(2, "0")}`;
+}
+
+/** Parse either an absolute local clock time (`8:30`, `08:30:15`) as a delta from `baseAt + shift`, or a relative offset (`+5`, `-2m`). */
+function parseExactInput(raw: string, baseAt: number, shift: number): number | null {
+  const match = /^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/.exec(raw);
+  if (match) {
+    const h = Number(match[1]), min = Number(match[2]), sec = match[3] ? Number(match[3]) : 0;
+    if (h >= 0 && h < 24 && min < 60 && sec < 60) {
+      const targetLocal = h * 3600 + min * 60 + sec;
+      const baseLocal = ((Math.round(baseAt + shift) % 86400) + 86400) % 86400;
+      let diff = targetLocal - baseLocal;
+      if (diff > 43200) diff -= 86400;
+      if (diff < -43200) diff += 86400;
+      return diff;
+    }
+  }
+  return parseOffset(raw);
+}
+
 /** The stepper for train `m`, moved `moved` s now as the timetable's trips read at world version `version` say; `nameOf` names a
  * station by its node. */
-export function TrainMove({ m, moved, version, nameOf, shift }: { m: MoveTarget; moved: number; version: number; nameOf: (node: number) => string; shift: number }) {
-  useEffect(() => movesSeen(version), [version]);
+export function TrainMove({ m, moved, version, nameOf, shift, onExactMoved }: { m: MoveTarget; moved: number; version: number; nameOf: (node: number) => string; shift: number; onExactMoved?: (delta: number) => void }) {
   const key = moveKey(m), p = pendingMove.value;
+  useEffect(() => movesSeen(version), [version, p?.busy]);
   const now = p?.key === key ? p.target : moved;
   const l = moveLimit.value;
   // the reason holds while the train is still at that end
@@ -91,17 +115,23 @@ export function TrainMove({ m, moved, version, nameOf, shift }: { m: MoveTarget;
   // the other lines' trains timed with this one (on a weekday), named on the value's hover
   const timed = useClockQuery({ what: "trainPartners", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep: m.at }, [m.line, m.share ?? 0, m.run, m.at, w?.version], (d) => Array.from(d));
   const names = (timed ?? []).map((n) => w?.save.lines.find((x) => x.num === n)?.name).filter((x): x is string => !!x);
-  const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d));
+  const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d, onExactMoved));
   const set = (v: number) => {
     const to = Math.round(v);
     if (Math.abs(to - now) < 0.5) return;
     if (at && Math.sign(to - now) === at.dir) return false;
-    return stepMove(m, now, to);
+    return stepMove(m, now, to, onExactMoved);
   };
+  const exactLabel = m.exact ? exactTimeText(m.at + now, shift) : null;
   return (
-    <Stepper value={offsetText(now)} label={t("schedule.offsetLabel")} steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
+    <Stepper value={exactLabel ?? offsetText(now)} label={t("schedule.offsetLabel")} steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
       tipDown={(at?.dir === -1 && why) || t("schedule.offsetEarlier")} tipUp={(at?.dir === 1 && why) || t("schedule.offsetLater")}
-      type={{ text: String(Math.round(now) || 0), parse: parseOffset, set, tip: names.length ? t("trainMove.timed", { lines: tList(names), count: names.length }) : undefined }}
+      type={{
+        text: exactLabel ?? String(Math.round(now) || 0),
+        parse: m.exact ? (raw) => parseExactInput(raw, m.at, shift) : parseOffset,
+        set,
+        tip: names.length ? t("trainMove.timed", { lines: tList(names), count: names.length }) : undefined,
+      }}
       onStep={step} />
   );
 }

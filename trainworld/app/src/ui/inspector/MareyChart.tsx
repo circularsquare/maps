@@ -110,7 +110,7 @@ function flatsFrom(d: Float64Array, stopS: number[]): Flat[] {
 /** A train's trip: its profile's path (`path`, x in trip seconds, y px), its departure `x` s from the
  * window's start and its length `len` s. `own`: another line drawn at full strength, a line of the
  * charted group (T-3346); `back`: the way the table doesn't show. */
-interface Run { key: string; path: Path2D; coarse: Path2D; x: number; len: number; colour?: string; own?: boolean; back?: boolean; tip: string }
+interface Run { key: string; path: Path2D; coarse: Path2D; x: number; len: number; colour?: string; own?: boolean; back?: boolean; tip: string; run?: number; dep?: number; at?: number }
 
 /** Below this many px a second a run is drawn from its phases' starts alone: a speed change then spans a
  * pixel or two, and a day of trips draws about a third of the points. */
@@ -149,10 +149,11 @@ const placedPath = (r: Run, k: number, x0: number) => {
  * strength (T-3346). T-3475: `dir` the run of `l` the table shows, drawn in front, the other way dimmed
  * behind; `hot` the train hovered (line@profile@departure), lit over the rest faded, set by `onHot`. T-4555: `picked`
  * the train picked, drawn lit; a click on the chart gives `onPick` the train under it, or null. */
-export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, hot, onHot, picked = null, onPick }: {
+export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, hot, onHot, picked = null, onPick, exact = false, adding = false, onAddAt, onDragMove }: {
   l: LineInput; st: LineStats; links: Links | null; width: number; plotH?: number; group?: ReadonlySet<number>;
   win: { t0: number; t1: number }; view: { t0: number; k: number }; dir?: number; hot: string | null; onHot: (k: string | null) => void;
   picked?: string | null; onPick?: (k: string | null) => void;
+  exact?: boolean; adding?: boolean; onAddAt?: (gameSec: number) => void; onDragMove?: (run: number, dep: number, newDep: number) => void;
 }) {
   const r0 = DEBUG ? performance.now() : 0;
   const w = world.value!;
@@ -223,12 +224,14 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       if (t.end > t.dep + tripS + 1) stands.push([t.dep + tripS - answer.base, t.end - answer.base, yOf(toRun0(st.stopS, pr.run, pr.pts[pr.pts.length - 1] ?? 0, pr.stopS === st.stopS ? undefined : pr.stopS))]);
       return {
         key: `${l.num}@${t.p}@${t.dep}`, path: pr.path, coarse: pr.coarse, x: t.dep - answer.base, len: tripS, back: dir !== undefined && pr.run !== dir,
-        tip: tr("mareyChart.tip", { from: names.get(first) ?? "", leave: local(t.dep), to: names.get(last) ?? "", arrive: local(arrive) }),
+        run: pr.run, dep: t.dep, at: t.at,
+        tip: tr("mareyChart.tip", { from: names.get(first) ?? "", leave: local(t.dep), to: names.get(last) ?? "", arrive: local(arrive) })
+          + (exact ? "\n" + tr("mareyChart.dragToMove") : ""),
       };
     });
     if (DEBUG) (window as unknown as { __mareyMs?: number }).__mareyMs = performance.now() - t0;
     return { stands, runs };
-  }, [answer, net, w.version, flip, H, dir]);
+  }, [answer, net, w.version, flip, H, dir, exact]);
 
   // the other lines' trains on the stretches they share, and their passes over at-grade conflicts
   const otherDrawn = useMemo(() => {
@@ -287,7 +290,11 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const zoomFor = useRef({ w: 0, z: 1 });
   const bg = useMemo(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#fff", [dark]);
   const runOf = (key: string | null) => (key === null ? null : (drawn?.runs.find((r) => r.key === key) ?? otherDrawn?.runs.find((r) => r.key === key) ?? null));
-  const lit = runOf(hot), sel = runOf(picked);
+  // T-5116: dragging an own train horizontally in Exact mode previews and moves it in 15 s steps
+  const [dragState, setDragState] = useState<{ key: string; run: number; dep: number; startX: number; deltaS: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ id: number; key: string; run: number; dep: number; at: number; startX: number; deltaS: number; moved: boolean } | null>(null);
+  const justDragged = useRef(false);
+  const lit = runOf(dragState?.key ?? hot), sel = runOf(picked);
   const view0 = view.t0;
   // px from the plot's left of the window's start
   const x0 = -(view0 - base) * k;
@@ -363,7 +370,8 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
       ctx.globalAlpha = 1;
       ctx.strokeStyle = inkOf(r.colour ?? l.colour, dark);
       ctx.lineWidth = wd;
-      ctx.stroke(placedPath(r, k, x0));
+      const shiftX = dragState && dragState.key === r.key ? dragState.deltaS * k : 0;
+      ctx.stroke(placedPath(r, k, x0 + shiftX));
     }
     ctx.globalAlpha = 1;
     if (DEBUG) ((window as unknown as { __mareyDraw?: number[] }).__mareyDraw ??= []).push(performance.now() - d0);
@@ -371,9 +379,9 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   });
   // the train or pass dot under the pointer: the one drawn last there. The canvas always has a data-tip, so
   // the tag (tip.ts) watches it from the first move and shows a change as it is made
-  const hitAt = (e: MouseEvent): { key: string | null; tip: string | null } => {
+  const hitAt = (e: MouseEvent): { key: string | null; tip: string | null; run: Run | null; px: number } => {
     const cv = canvas.current, ctx = cv?.getContext("2d");
-    if (!cv || !ctx) return { key: null, tip: null };
+    if (!cv || !ctx) return { key: null, tip: null, run: null, px: 0 };
     const z = (cv as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1, r = cv.getBoundingClientRect();
     const px = (e.clientX - r.left) / z, py = (e.clientY - r.top) / z;
     let key: string | null = null, tip: string | null = null;
@@ -394,17 +402,70 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     if (!run && !tip) run = hit(all.filter((r) => r.back || r.colour));
     if (run) { key = run.key; tip = run.tip; }
     ctx.restore();
-    return { key, tip };
+    return { key, tip, run, px };
+  };
+  const onDown = (e: PointerEvent) => {
+    if (!exact || adding || !onDragMove || e.button !== 0) return;
+    const { run } = hitAt(e);
+    if (!run || run.colour || run.run === undefined || run.dep === undefined) return;
+    e.stopPropagation();
+    const cv = canvas.current;
+    cv?.setPointerCapture(e.pointerId);
+    const d = { id: e.pointerId, key: run.key, run: run.run, dep: run.dep, at: run.at ?? run.dep, startX: e.clientX, deltaS: 0, moved: false };
+    dragRef.current = d;
+    setDragState({ key: d.key, run: d.run, dep: d.dep, startX: d.startX, deltaS: 0, moved: false });
   };
   const onMove = (e: PointerEvent) => {
     const cv = canvas.current;
-    if (!cv || e.buttons) return;
-    const { key, tip } = hitAt(e);
+    if (!cv) return;
+    const d = dragRef.current;
+    if (d && d.id === e.pointerId) {
+      e.stopPropagation();
+      const z = (cv as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+      const dx = (e.clientX - d.startX) / z;
+      if (!d.moved && Math.abs(dx) < 4) return;
+      d.moved = true;
+      d.deltaS = Math.round((dx / k) / 15) * 15;
+      setDragState({ key: d.key, run: d.run, dep: d.dep, startX: d.startX, deltaS: d.deltaS, moved: true });
+      cv.style.cursor = "ew-resize";
+      cv.setAttribute("data-tip", local(d.dep + d.deltaS));
+      return;
+    }
+    if (adding) {
+      cv.style.cursor = "crosshair";
+      const z = (cv as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1, r = cv.getBoundingClientRect();
+      const px = (e.clientX - r.left) / z;
+      cv.setAttribute("data-tip", `${tr("schedulePanel.addingTrain")} (${local(view0 + px / k)})`);
+      return;
+    }
+    if (e.buttons) return;
+    const { key, tip, run } = hitAt(e);
     cv.setAttribute("data-tip", tip ?? "");
-    if (onPick) cv.style.cursor = key === null ? "" : "pointer";
+    if (onPick) cv.style.cursor = key === null ? "" : (exact && run && !run.colour ? "grab" : "pointer");
     if (key !== hot) onHot(key);
   };
-  const onClick = (e: MouseEvent) => onPick?.(hitAt(e).key);
+  const onUp = (e: PointerEvent) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    e.stopPropagation();
+    dragRef.current = null;
+    setDragState(null);
+    justDragged.current = d.moved;
+    if (d.moved && Math.abs(d.deltaS) >= 15) {
+      onDragMove?.(d.run, d.at, d.dep + d.deltaS);
+    } else if (!d.moved) {
+      onPick?.(d.key);
+    }
+  };
+  const onClick = (e: MouseEvent) => {
+    if (justDragged.current) { justDragged.current = false; return; }
+    if (adding && onAddAt) {
+      const { px } = hitAt(e);
+      onAddAt(view0 + px / k);
+      return;
+    }
+    onPick?.(hitAt(e).key);
+  };
   const passAt = (px: number, py: number): string | null => {
     for (const m of otherDrawn?.marks ?? []) if (Math.hypot(x0 + m.x * k - px, m.y - py) <= 4.5) return m.tip;
     return null;
@@ -455,7 +516,7 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
         <svg class="marey-ticks" width={PLOT_W} height={height}>
           {ticks.map((t) => <line class="marey-tick" x1={(t - view0) * k} x2={(t - view0) * k} y1={TOP} y2={height - AXIS} />)}
         </svg>
-        <canvas class="marey-layer" ref={canvas} data-tip="" style={{ width: PLOT_W + "px", height: height + "px" }} onPointerMove={onMove} onPointerLeave={onLeave} onClick={onPick ? onClick : undefined} />
+        <canvas class="marey-layer" ref={canvas} data-tip="" style={{ width: PLOT_W + "px", height: height + "px" }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={onLeave} onClick={onPick || adding ? onClick : undefined} />
         <svg class="marey-over" width={PLOT_W} height={height}>
           <rect class="marey-past" x={0} y={TOP - 2} width={nowX} height={H + 4} />
           {ticks.map((t) => {

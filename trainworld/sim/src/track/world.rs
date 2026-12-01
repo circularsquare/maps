@@ -63,6 +63,8 @@ pub enum Op {
     MoveTrain { line: u32, moves: Vec<super::moves::Move> },
     /// T-4558: turn line `id`'s auto-space on or off (`Network::line_autospace`); its inverse sets back the flag it found.
     AutoSpace { id: u32, on: bool },
+    /// T-5116: set or clear line `id`'s exact daily schedule (`Network::line_daily`); its inverse restores the previous one.
+    DailySchedule { id: u32, daily: Option<std::rc::Rc<super::daily::DailySchedule>> },
     /// T-4864: replace the pending geometry move plan for constructed track and stations (`Network::move_plan`).
     MovePlan(super::net::MovePlan),
     Batch(Vec<Op>),
@@ -452,7 +454,7 @@ fn op_lines(op: &Op) -> Option<Vec<u32>> {
         Op::TrainCounts { id, .. } | Op::AutoTrains { id, .. } | Op::Weekend { id, .. } | Op::Extra { id, .. } => Some(vec![*id]),
         Op::Nudge(v) => Some(v.iter().map(|x| x.line).collect()),
         Op::MoveTrain { line, .. } => Some(vec![*line]),
-        Op::AutoSpace { id, .. } => Some(vec![*id]),
+        Op::AutoSpace { id, .. } | Op::DailySchedule { id, .. } => Some(vec![*id]),
         Op::Batch(v) => v.iter().map(op_lines).collect::<Option<Vec<_>>>().map(|v| v.concat()),
         _ => None,
     }
@@ -775,9 +777,11 @@ impl TrackWorld {
         self.pace_in.clear();
         if self.net.pace_from_save {
             // T-3233: the save's rates were settled with its pacing; pacing again would move them
+            self.sync_daily_rates();
             self.settle_unpaced(false);
             self.pace_merges(true);
             self.settle_weekend(false);
+            self.sync_daily_rates();
         } else {
             self.settle_train_counts(!self.net.rates_from_save);
         }
@@ -1132,11 +1136,41 @@ impl TrackWorld {
         any
     }
 
+    /// T-5116: set each exact daily line's slot rates (`line_tph`) and physical fleet (`ls.trains`)
+    /// from its explicit daily departure lists. Returns the lines whose rates moved.
+    fn sync_daily_rates(&mut self) -> Vec<u32> {
+        let mut moved = vec![];
+        let ps = self.net.period_slot();
+        for l in 0..self.net.line_count() {
+            let Some(daily) = self.net.daily_of(l).cloned() else { continue };
+            if !self.net.line_ok(l as u32) || !self.svc.lines.get(l).is_some_and(|s| s.ok) {
+                continue;
+            }
+            let ls = &self.svc.lines[l];
+            let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, 2.0 * 3600.0);
+            let tph = daily.slot_tph(WEEKDAYS, ls.one_way, lead, &ps);
+            if self.net.line_tph[l] != tph {
+                self.net.line_tph[l] = tph;
+                moved.push(l as u32);
+            }
+            let trip_len = [ls.trip_len(&self.net, l as u32, 0, MEDIUM), ls.trip_len(&self.net, l as u32, 1, MEDIUM)];
+            let fleet = daily.fleet_needed(WEEKDAYS, trip_len, ls.one_way, ls.is_loop());
+            self.svc.lines[l].trains = std::array::from_fn(|s| if tph[s] > 0.0 { fleet } else { 0 });
+        }
+        moved
+    }
+
     /// `full`: every line of an unsettled level is stepped, as a load without saved rates needs;
     /// otherwise (an edit) only the lines off their fleet are (T-1787). Then count lines meeting at
     /// a merge are put in step (T-2973) and settled again, until they hold.
     fn settle_train_counts(&mut self, full: bool) -> Vec<u32> {
-        let mut affected = self.settle_unpaced(full);
+        let mut affected = self.sync_daily_rates();
+        if !affected.is_empty() {
+            self.svc.update_scoped(&self.net, &[], &affected, true, Some((&[], &[])));
+            // refresh ls.trains after update_scoped recomputed profiles
+            self.sync_daily_rates();
+        }
+        affected.extend(self.settle_unpaced(full));
         for _ in 0..PACE_ROUNDS {
             if !self.pace_merges(false) {
                 break;
@@ -1145,6 +1179,7 @@ impl TrackWorld {
         }
         self.pace_in.iter_mut().flatten().for_each(|p| p.fresh = false);
         affected.extend(self.settle_weekend(full));
+        self.sync_daily_rates();
         affected.sort_unstable();
         affected.dedup();
         affected
@@ -1251,7 +1286,7 @@ impl TrackWorld {
                 for &l in lines {
                     let ls = &self.svc.lines[l];
                     // T-3542: a slot its hours share between rows runs no one headway to pace
-                    if !self.net.line_ok(l as u32) || !ls.ok || !ls.running || ls.is_loop() || ls.is_bus() || self.net.mixed(l, lev).is_some() {
+                    if !self.net.line_ok(l as u32) || !ls.ok || !ls.running || ls.is_loop() || ls.is_bus() || self.net.mixed(l, lev).is_some() || self.net.daily_of(l).is_some() {
                         continue;
                     }
                     let last = self.pace_in[l][lev];
@@ -1419,7 +1454,7 @@ impl TrackWorld {
         let timed = super::overtake::passing_timed(&self.net, &self.svc.cap);
         for l in 0..self.net.line_count() {
             let (Some(auto), Some(old)) = (self.net.auto_of(l), self.net.trains_of(l)) else { continue };
-            if !self.net.line_ok(l as u32) || !self.svc.lines[l].ok { continue; }
+            if !self.net.line_ok(l as u32) || !self.svc.lines[l].ok || self.net.daily_of(l).is_some() { continue; }
             // T-752: a switch to headways keeps the trains the line has; T-849: a level with none
             // takes its headway's count, or a new line switched straight to headways never runs,
             // and follows its round trip as any headway line's (T-3482)
@@ -1453,7 +1488,7 @@ impl TrackWorld {
         let worst = self.svc.cap.bottlenecks(self.net.line_count());
         for l in 0..self.net.line_count() {
             let (Some(_), Some(mut counts)) = (self.net.line_auto[l], self.net.trains_of(l)) else { continue };
-            if !self.net.line_ok(l as u32) || !self.svc.lines[l].ok { continue; }
+            if !self.net.line_ok(l as u32) || !self.svc.lines[l].ok || self.net.daily_of(l).is_some() { continue; }
             let empty = match self.switching { Some((s, e)) if s == l as u32 => e, Some(_) | None => [true; 5] };
             let trip = self.svc.lines[l].round_trip;
             for (k, slots) in self.net.row_slots(l).into_iter().filter(|(k, _)| empty[*k]) {
@@ -1505,6 +1540,9 @@ impl TrackWorld {
     /// `weekend_places` with the track's weekend limits per line (`weekend_limits`) worked out once into `most`
     /// for every line after it.
     pub(crate) fn weekend_counts_in(&self, l: usize, most: &mut Option<Vec<[(f64, u32); SLOTS]>>) -> Option<[u32; 5]> {
+        if self.net.daily_of(l).is_some() {
+            return None;
+        }
         let t = self.net.trains_of(l)?;
         // a headway line runs its weekend headway even on its weekday count of trains, which then
         // stand longer at the ends
@@ -1602,15 +1640,18 @@ impl TrackWorld {
     fn settle_weekend(&mut self, full: bool) -> Vec<u32> {
         let n = self.net.line_count();
         let own = self.weekend_own();
-        if own.is_empty() && !self.net.rest_solved {
+        let daily_rest: Vec<usize> = (0..n)
+            .filter(|&l| self.net.line_ok(l as u32) && self.svc.lines.get(l).is_some_and(|s| s.ok) && self.net.daily_of(l).is_some_and(|d| d.has_weekend()))
+            .collect();
+        if own.is_empty() && daily_rest.is_empty() && !self.net.rest_solved {
             self.svc_rest = None;
             return vec![];
         }
-        if self.weekend_as_saved && !own.is_empty() {
+        if self.weekend_as_saved && (!own.is_empty() || !daily_rest.is_empty()) {
             return vec![];
         }
         let before = (self.net.line_tph_rest.clone(), self.net.rest_solved);
-        if own.is_empty() {
+        if own.is_empty() && daily_rest.is_empty() {
             self.net.rest_solved = false;
             self.net.settle_kept_rest.clear();
             self.svc_rest = None;
@@ -1631,6 +1672,19 @@ impl TrackWorld {
                 for l in 0..n { self.net.line_tph[l] = self.net.line_tph_rest[l]; }
             }
             let week = self.swap_in_weekend(&own);
+            // T-5116: every exact daily line sets its weekend slot rates directly (`deps_on(WEEKEND)`
+            // falls back to weekdays when "Same as weekdays" is selected, overwriting any stale `line_tph_rest`)
+            let ps = self.net.period_slot();
+            for l in 0..n {
+                if !self.net.line_ok(l as u32) || !self.svc.lines.get(l).is_some_and(|s| s.ok) {
+                    continue;
+                }
+                if let Some(daily) = self.net.daily_of(l).cloned() {
+                    let ls = &self.svc.lines[l];
+                    let lead = (0.25 * (ls.runs[0].prof[MEDIUM].duration + ls.runs[1].prof[MEDIUM].duration)).clamp(0.0, 2.0 * 3600.0);
+                    self.net.line_tph[l] = daily.slot_tph(WEEKEND, ls.one_way, lead, &ps);
+                }
+            }
             // the service (round trips, holds, how full each track is) on the weekends' rates before
             // the settle reads it: on the weekdays' a track full on weekdays held every line on it
             if fresh {
@@ -1686,7 +1740,7 @@ impl TrackWorld {
     fn settle_counts(&mut self, full: bool) -> Vec<u32> {
         self.net.rates_settled = true;
         let ids: Vec<u32> = (0..self.net.line_count() as u32)
-            .filter(|&l| self.net.line_ok(l) && self.net.line_trains[l as usize].is_some() && self.svc.lines[l as usize].ok).collect();
+            .filter(|&l| self.net.line_ok(l) && self.net.line_trains[l as usize].is_some() && self.net.daily_of(l as usize).is_none() && self.svc.lines[l as usize].ok).collect();
         if ids.is_empty() { return vec![]; }
         // a loop's trains split evenly between its two directions: an odd count rounds up (T-798)
         for &id in &ids {
@@ -2073,7 +2127,7 @@ impl TrackWorld {
     pub fn step_is_service(&self, redo: bool) -> bool {
         fn only_counts(op: &Op) -> bool {
             match op {
-                Op::TrainCounts { .. } | Op::AutoTrains { .. } | Op::Weekend { .. } | Op::Rows { .. } | Op::Extra { .. } | Op::Hours { .. } | Op::Nudge(_) | Op::MoveTrain { .. } | Op::AutoSpace { .. } => true,
+                Op::TrainCounts { .. } | Op::AutoTrains { .. } | Op::Weekend { .. } | Op::Rows { .. } | Op::Extra { .. } | Op::Hours { .. } | Op::Nudge(_) | Op::MoveTrain { .. } | Op::AutoSpace { .. } | Op::DailySchedule { .. } => true,
                 Op::Batch(ops) => !ops.is_empty() && ops.iter().all(only_counts),
                 _ => false,
             }
@@ -3247,10 +3301,11 @@ impl TrackWorld {
                 // switch to headways keeps its counts, T-752, until a settle steps it)
                 Some((_, l)) => {
                     // as a settle leaves every line's (a rebuilt service starts from the counts set)
-                    for id in (0..self.net.line_count()).filter(|&i| self.net.line_ok(i as u32) && self.net.line_trains[i].is_some()) {
+                    for id in (0..self.net.line_count()).filter(|&i| self.net.line_ok(i as u32) && self.net.line_trains[i].is_some() && self.net.daily_of(i).is_none()) {
                         let t = self.net.slot_trains(id);
                         if let Some(s) = self.svc.lines.get_mut(id) { s.trains = t; }
                     }
+                    self.sync_daily_rates();
                     self.svc.note_changed(l);
                     l.clone()
                 }
@@ -4075,14 +4130,32 @@ impl TrackWorld {
                 // T-4547: a line removed takes its moved trains with it, one turned round (its first and last stops swapped)
                 // keeps each in the other direction; the undo gives them back
                 let was_moves = self.net.stored_moves(id as usize);
+                let reversed = !gone && {
+                    let new = data.as_ref().map_or(&[][..], |d| &d.stops[..]);
+                    let old = if self.net.line_ok(id) { self.net.line_stops(id) } else { &[] };
+                    old.len() >= 2 && old.iter().eq(new.iter().rev())
+                };
                 let new_moves: Option<Vec<Move>> = if was_moves.is_empty() {
                     None
                 } else if gone {
                     Some(vec![])
                 } else {
-                    let new = data.as_ref().map_or(&[][..], |d| &d.stops[..]);
-                    let old = if self.net.line_ok(id) { self.net.line_stops(id) } else { &[] };
-                    (old.len() >= 2 && old.iter().eq(new.iter().rev())).then(|| was_moves.iter().map(|m| Move { run: 1 - m.run.min(1), ..*m }).collect())
+                    reversed.then(|| was_moves.iter().map(|m| Move { run: 1 - m.run.min(1), ..*m }).collect())
+                };
+                // T-5116: preserve an Exact daily timetable across deletion (undo restores it) and swap
+                // directions when a two-way line's stops are reversed
+                let was_daily = self.net.daily_of(id as usize).cloned();
+                let swapped_daily = if reversed {
+                    was_daily.as_ref().filter(|_| !data.as_ref().is_some_and(|d| d.one_way)).map(|d| {
+                        let mut next = (**d).clone();
+                        next.deps.swap(0, 1);
+                        if let Some(w) = &mut next.weekend {
+                            w.swap(0, 1);
+                        }
+                        std::rc::Rc::new(next)
+                    })
+                } else {
+                    None
                 };
                 let old = self.net.set_line(id, data)?;
                 let inv = if kept.is_some() && self.net.line_back.get(id as usize).cloned().flatten() != kept {
@@ -4099,6 +4172,14 @@ impl TrackWorld {
                 if let Some(list) = new_moves {
                     self.set_moves(id as usize, list);
                     back.push(Op::MoveTrain { line: id, moves: was_moves.to_vec() });
+                }
+                if gone {
+                    if let Some(daily) = was_daily {
+                        back.push(Op::DailySchedule { id, daily: Some(daily) });
+                    }
+                } else if let Some(next) = swapped_daily {
+                    let prev = self.net.set_daily(id as usize, Some(next));
+                    back.push(Op::DailySchedule { id, daily: prev });
                 }
                 if back.len() == 1 { back.pop().unwrap() } else { Op::Batch(back) }
             }
@@ -4131,6 +4212,12 @@ impl TrackWorld {
                     return Err(Issue::NoSuchLine { line: id });
                 }
                 Op::AutoSpace { id, on: n.set_autospace(id as usize, on) }
+            }
+            Op::DailySchedule { id, daily } => {
+                if !n.line_ok(id) {
+                    return Err(Issue::NoSuchLine { line: id });
+                }
+                Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) }
             }
             Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },

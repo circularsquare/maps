@@ -89,7 +89,7 @@ impl TrackWorld {
         let l = line as usize;
         let ls = self.svc.lines.get(l).filter(|x| x.ok && x.running && !x.is_bus() && x.kind != LoopKind::Circle && (run as usize) < x.live_runs());
         let ls = match ls {
-            Some(x) if net.line_ok(line) && !net.is_ferry(line) => x,
+            Some(x) if net.line_ok(line) && !net.is_ferry(line) && net.daily_of(l).is_none() => x,
             _ => return Err(none(Why::NoTimetable)),
         };
         let (dur, hcap) = self.svc.reach(net, l);
@@ -164,6 +164,9 @@ impl TrackWorld {
         }
         let Some(me) = self.svc.train_at(net, line as usize, run, moves::key_of(dep, lat.shift + lat.lead)) else { return out };
         for p in self.svc.partners(me) {
+            if net.daily_of(p.line as usize).is_some() {
+                continue;
+            }
             let (Some(k), Some(pl)) = (self.svc.place_key(net, p), self.svc.lattice(net, p.line as usize)) else { continue };
             let ofs = pl.shift + pl.lead;
             // the partner's departure nearest this one's, on the same day
@@ -190,6 +193,43 @@ impl TrackWorld {
     /// T-4548: the trains timed with it move by the same seconds (stored as moves of their lines marked `With`), the step
     /// ending at the tightest of their ranges, and a train back at 0 takes its partners back to where they were.
     pub fn move_op(&self, line: u32, run: u8, dep: f64, by: f64) -> Result<Option<Op>, Refused> {
+        // T-5116: an exact daily line's trains move freely anywhere in the 24-hour day, directly updating its departure list
+        if let Some(daily) = self.net.daily_of(line as usize) {
+            if by.abs() < MIN_STEP_S {
+                return Ok(None);
+            }
+            let Some(ls) = self.svc.lines.get(line as usize).filter(|x| x.ok && x.running && !x.is_bus() && (run as usize) < x.live_runs()) else {
+                return Err(none(Why::NoTimetable));
+            };
+            let Some(lat) = self.svc.lattice(&self.net, line as usize) else {
+                return Err(none(Why::NoTimetable));
+            };
+            let row = if daily.has_weekend() { lat.row_at(dep) } else { WEEKDAYS };
+            let local_sec = ((dep + ls.shift).rem_euclid(DAY)).round() as u32 % 86400;
+            let list = &daily.deps_on(row)[run as usize];
+            let Some((idx, &old_sec)) = list.iter().enumerate().min_by_key(|(_, &s)| {
+                let d = (s as i64 - local_sec as i64).abs();
+                d.min(86400 - d)
+            }) else {
+                return Err(none(Why::NoTrain));
+            };
+            let diff = (old_sec as i64 - local_sec as i64).abs();
+            if diff.min(86400 - diff) > 2 {
+                return Err(none(Why::NoTrain));
+            }
+            let new_sec = (old_sec as i64 + by.round() as i64).rem_euclid(86400) as u32;
+            if new_sec == old_sec {
+                return Ok(None);
+            }
+            if list.iter().enumerate().any(|(i, &s)| i != idx && s == new_sec) {
+                return Err(Refused { limit: 0.0, why: Why::Close { line, at: dep + by } });
+            }
+            let mut next = (**daily).clone();
+            let target = &mut next.deps_on_mut(row)[run as usize];
+            target[idx] = new_sec;
+            next.normalize(ls.one_way);
+            return Ok(Some(Op::DailySchedule { id: line, daily: Some(std::rc::Rc::new(next)) }));
+        }
         let r = self.move_range(line, run, dep)?;
         if by.abs() < MIN_STEP_S {
             return Ok(None);
@@ -309,6 +349,12 @@ impl TrackWorld {
             return;
         }
         for l in 0..self.net.line_moves.len() {
+            if self.net.daily_of(l).is_some() {
+                if !self.svc.moves_of(l).is_empty() {
+                    self.svc.set_eff(l, vec![]);
+                }
+                continue;
+            }
             let st = self.net.stored_moves(l);
             if st.is_empty() {
                 continue;

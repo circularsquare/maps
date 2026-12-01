@@ -921,6 +921,41 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LEX1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            let flags = r.u()?;
+            let mut deps = [vec![], vec![]];
+            for run in &mut deps {
+                let n = r.ux()?;
+                run.reserve(n.min(crate::track::daily::MAX_DAILY_DEPS));
+                for _ in 0..n {
+                    run.push((r.u()? % 86400) as u32);
+                }
+            }
+            let weekend = if (flags & 1) != 0 {
+                let mut we = [vec![], vec![]];
+                for run in &mut we {
+                    let n = r.ux()?;
+                    run.reserve(n.min(crate::track::daily::MAX_DAILY_DEPS));
+                    for _ in 0..n {
+                        run.push((r.u()? % 86400) as u32);
+                    }
+                }
+                Some(we)
+            } else {
+                None
+            };
+            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && net.line_twin_of(i as u32) == crate::track::twin::Twin::None {
+                let mut d = crate::track::daily::DailySchedule { deps, weekend };
+                d.normalize(net.line_one_way[i]);
+                net.set_daily(i, Some(std::rc::Rc::new(d)));
+            } else {
+                unknown += 1;
+            }
+        }
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }

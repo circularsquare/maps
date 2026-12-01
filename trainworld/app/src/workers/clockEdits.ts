@@ -516,6 +516,18 @@ function applyInner(op: EditOp): Applied {
       return { r: a.reset_moves(op.line) };
     case "autoSpace":
       return { r: a.set_line_autospace(op.line, op.on) };
+    case "setDailyMode":
+      return { r: a.set_line_daily_mode(op.line, op.on) };
+    case "setDailyCount":
+      return { r: a.set_line_daily_count(op.line, op.count, !!op.weekend) };
+    case "addDailyTrain":
+      return { r: a.add_daily_train(op.line, op.run, op.sec, !!op.weekend) };
+    case "removeDailyTrain":
+      return { r: a.remove_daily_train(op.line, op.run, op.sec, !!op.weekend) };
+    case "moveDailyTrain":
+      return { r: a.move_daily_train(op.line, op.run, op.fromSec, op.toSec, !!op.weekend) };
+    case "setDailyWeekendSame":
+      return { r: a.set_daily_weekend_same(op.line, op.same) };
     case "moveTrain": {
       const share = op.share ?? 0;
       const r = share ? a.move_train_share(op.line, share, op.run, op.dep, op.by) : a.move_train(op.line, op.run, op.dep, op.by);
