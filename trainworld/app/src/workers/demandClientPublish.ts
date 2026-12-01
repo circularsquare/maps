@@ -471,9 +471,14 @@ export class DemandClientPublish {
       const saved = this.h.holding.savedCosts();
       if (Object.keys(saved).length) reportDemandCosts(saved);
       if (!this.h.waiting && !this.h.solving() && !this.h.respawn.size && this.h.computeN > 1) {
-        const { room, totalRoom } = this.h.planRoom(this.h.computeN);
-        const changes = this.h.holding.maybeRedeal(room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));
-        if (changes?.length) this.h.applyRedeal(changes, new Set(), s.version);
+        // T-5142: defer re-deal past publish(s, ROUNDS)'s async daysOf; running applyRedeal before
+        // publish checks covers(s, need) deletes moved units from opened, marking s stale and triggering a duplicate solve
+        this.inOrder(() => {
+          if (s !== this.h.cur || this.h.failed || this.h.waiting || this.h.solving() || this.h.respawn.size || this.h.computeN <= 1 || !this.h.holding) return;
+          const { room, totalRoom } = this.h.planRoom(this.h.computeN);
+          const changes = this.h.holding.maybeRedeal(room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));
+          if (changes?.length) this.h.applyRedeal(changes, new Set(), s.version);
+        });
       }
     }
   }

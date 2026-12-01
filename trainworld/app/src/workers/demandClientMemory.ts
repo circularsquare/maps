@@ -443,7 +443,7 @@ export class DemandClientMemory {
   private quietIn(): number {
     const s = this.h.cur;
     if (this.h.status !== "ready" || this.respawn.size || this.h.waiting || this.h.job || this.h.hold || this.h.ready < this.h.workers.length || this.h.pendingQueries.size) return MEM_RETRY_MS;
-    if (s && (s.published < ROUNDS || this.h.doneBy.size < this.h.computeN)) return MEM_RETRY_MS;
+    if (s && (s.published < ROUNDS || this.h.doneBy.size < this.h.computeN || (!s.rough && s.refinedAt === undefined))) return MEM_RETRY_MS;
     if (this.h.fetchingUndecided.size || [...this.h.fetching].some((x) => !this.h.opened.has(x)) || [...this.h.fetchingBare].some((x) => !this.h.bareOpen.has(x))) return MEM_RETRY_MS;
     return Math.max(0, this.lastStir + MEM_QUIET_MS - performance.now());
   }
