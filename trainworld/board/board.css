@@ -217,11 +217,15 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
   font-size: 12px;
 }
 #orch-messages .om-body {
-  margin-top: 2px;
-  white-space: pre-wrap;
+  margin-top: 4px;
   overflow-wrap: anywhere;
   font-size: 13px;
+  line-height: 1.45;
 }
+#orch-messages .om-body p { margin: 4px 0; }
+#orch-messages .om-body ul, #orch-messages .om-body ol { margin: 4px 0 6px 18px; padding: 0; }
+#orch-messages .om-body li { margin: 2px 0; }
+#orch-messages .om-body a { color: var(--accent, #2563eb); text-decoration: underline; }
 #orch-messages .om-reply-bar {
   margin-top: 6px;
   padding-top: 6px;

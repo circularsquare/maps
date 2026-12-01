@@ -184,8 +184,15 @@ def mark_read(path, ids=None, by="anita"):
 
 def cmd_send(root, a):
     sender = a.sender or default_sender(root)
+    if a.file:
+        text = Path(a.file).read_text(encoding="utf-8")
+    elif a.message is not None:
+        text = a.message
+    else:
+        sys.stderr.write("tell.py send: provide a message or --file <path>\n")
+        return 2
     try:
-        rec = send_message(messages_path(root), a.message, title=a.title or "", need=a.need, sender=sender)
+        rec = send_message(messages_path(root), text, title=a.title or "", need=a.need, sender=sender)
     except (ValueError, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -248,7 +255,8 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_send = sub.add_parser("send", help="append a new orchestrator message")
-    p_send.add_argument("message", help="message text")
+    p_send.add_argument("message", nargs="?", default=None, help="message text (or pass --file)")
+    p_send.add_argument("--file", default="", help="read markdown message text from a UTF-8 file")
     p_send.add_argument("--need", action="store_true", help="mark as needing Anita's attention")
     p_send.add_argument("--title", default="", help="short optional heading")
     p_send.add_argument("--from", dest="sender", default=None, help="orchestrator name")

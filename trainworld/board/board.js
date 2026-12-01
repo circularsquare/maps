@@ -546,7 +546,7 @@ function renderOrchMessages() {
                     if (inp) inp.focus();
                   },
                 }, 'Reply') : null)),
-            el('div', { class: 'om-body' }, rich(m.text))));
+            el('div', { class: 'om-body' }, md(m.text))));
         }
       }
     }
