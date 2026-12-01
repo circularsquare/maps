@@ -17,11 +17,12 @@
 // opens it there (the leg leaving the port goes), on any port of a line that loops back it stops looping, and on the
 // active end or a lone port it takes that port out. A finger held on a port does a right click's work (T-3149).
 //
-// Waypoints (T-3809, T-3845): a shift click on water puts a point the route must pass through, with no stop: after
+// Waypoints (T-3809, T-3845, T-3837): a shift click on water (or on touch: a tap on open water, or a finger held on
+// water near shore) puts a point the route must pass through, with no stop: after
 // the last point while a new route is drawn (`tail`, taken by the next port as its leg's, so each leg is searched as
 // it is placed), else on the leg where it adds the least straight distance. A player steers a route through an
 // archipelago or splits a leg too long to search. They are kind 2 points of the route the sim keeps (`KIND_WAYPOINT`), read back by `begin`. A
-// click on one takes it out and a drag moves it (the bus tool's handles); a line that loops back runs its way out's
+// click or tap on one takes it out and a drag (mouse or finger) moves it (the bus tool's handles); a line that loops back runs its way out's
 // waypoints backward on the way home (`runWays`).
 //
 // The tool owns no map layer: the route and ports are an SVG over the map in screen pixels, like the bus
@@ -122,9 +123,11 @@ export class FerryDraw {
   private wayProbe: { at: Pt; water: boolean } | null = null;
   private wayProbing = false;
   /** a press on a waypoint, and the drag it became (its place before) */
-  private wayPress: { k: number; j: number; x: number; y: number } | null = null;
+  private wayPress: { k: number; j: number; x: number; y: number; touch?: boolean } | null = null;
   private drag: { k: number; j: number; was: Pt } | null = null;
   private dragEnded = false;
+  /** active touch pointers, so a two-finger pinch cancels a waypoint drag or hold */
+  private fingers = new Set<number>();
   /** the water checks still asked (`waterCheck`) */
   private checking: Promise<void> | null = null;
   /** new ports go before the first (true) or after the last */
@@ -147,8 +150,8 @@ export class FerryDraw {
   /** a constructed line being redrawn: only its new ports are paid */
   private built = false;
   private busy = false;
-  /** a finger held on a port, and whether the tap that ends a long press is to be ignored */
-  private hold: { i: number; x: number; y: number; timer: number } | null = null;
+  /** a finger held on a port or on water, and whether the tap that ends a long press or drag is to be ignored */
+  private hold: { x: number; y: number; timer: number } | null = null;
   private noTap = false;
   /** the click before a double click's second one took a port out (T-3149) */
   private firstEdited = false;
@@ -173,8 +176,8 @@ export class FerryDraw {
     });
     // capture: before MapLibre's own handlers, so a press on a waypoint does not pan the map
     map.getContainer().addEventListener("mousedown", (e) => this.onDown(e), true);
-    addEventListener("mousemove", (e) => this.onDrag(e));
-    addEventListener("mouseup", () => this.onUp());
+    addEventListener("mousemove", (e) => !this.wayPress?.touch && this.onDrag(e));
+    addEventListener("mouseup", () => !this.wayPress?.touch && this.onUp());
     // Shift pressed or let go under a still pointer changes what a click would do
     addEventListener("keydown", (e) => e.key === "Shift" && this.setShift(true));
     addEventListener("keyup", (e) => e.key === "Shift" && this.setShift(false));
@@ -257,6 +260,7 @@ export class FerryDraw {
     this.ports = [];
     this.ways = [];
     this.tail = [];
+    this.holdEnd();
     this.endDrag();
     this.route = null;
     this.routeKey = "";
@@ -590,23 +594,28 @@ export class FerryDraw {
   }
 
   /** T-3809: a waypoint at `at`, on water, on the leg where it adds the least (`wayPlace`). */
-  private addWay(at: Pt) {
+  private addWay(at: Pt, knownWater?: boolean) {
     if (!this.ports.length) return void say(t("ferryDraw.sayWayPorts"), true);
     if (this.looped()) return void say(t("ferryDraw.loopClosed"), true);
+    if (knownWater) return this.placeWay(at);
     // the answer Shift's hover already has, else asked: the worker answers after the route searches before it, so
     // the tool goes on meanwhile
     const known = this.wayProbe && same(this.wayProbe.at, at) ? this.wayProbe.water : null;
     this.waterCheck((known !== null ? Promise.resolve({ water: known }) : this.water.probe([at.lng, at.lat])).then((p) => {
-      if (!this.active || !this.ports.length) return;
+      if (!this.active || !this.ports.length || this.looped()) return;
       if (!p) return void say(t("ferryDraw.notLoaded"), true);
       if (!p.water) return void say(t("ferryDraw.sayWayWater"), true);
-      const w = this.wayPlace(at);
-      if (!w) return;
-      playBuild("snap");
-      this.legWays(w.k).splice(w.j, 0, at);
-      this.reunder();
-      this.changed(true);
+      this.placeWay(at);
     }));
+  }
+
+  private placeWay(at: Pt) {
+    const w = this.wayPlace(at);
+    if (!w) return;
+    playBuild("snap");
+    this.legWays(w.k).splice(w.j, 0, at);
+    this.reunder();
+    this.changed(true);
   }
 
   /** A water check under way (a shift click's, a dropped waypoint's): `finish` waits for every one. */
@@ -641,12 +650,16 @@ export class FerryDraw {
   }
 
   private onDrag(e: MouseEvent) {
+    if (!this.wayPress) return;
+    const r = this.map.getContainer().getBoundingClientRect();
+    this.dragMove(e.clientX - r.left, e.clientY - r.top, DRAG_PX);
+  }
+
+  private dragMove(px: number, py: number, slop: number) {
     const p = this.wayPress;
     if (!p) return;
-    const r = this.map.getContainer().getBoundingClientRect();
-    const px = e.clientX - r.left, py = e.clientY - r.top;
     if (!this.drag) {
-      if (Math.hypot(px - p.x, py - p.y) < DRAG_PX) return;
+      if (Math.hypot(px - p.x, py - p.y) < slop) return;
       const was = this.allWays()[p.k]?.[p.j];
       if (!was) return this.endDrag();
       this.drag = { k: p.k, j: p.j, was };
@@ -687,6 +700,13 @@ export class FerryDraw {
     }
   }
 
+  private cancelDrag() {
+    const d = this.drag;
+    if (d) this.legWays(d.k)[d.j] = d.was;
+    this.endDrag();
+    if (d) this.changed();
+  }
+
   private endDrag() {
     if (this.drag) setGrabbing(false);
     if (this.wayPress || this.drag) this.map.dragPan.enable();
@@ -710,7 +730,11 @@ export class FerryDraw {
       const snap = this.probeIs(at) ? this.probed!.snap : await this.water.port([at.lng, at.lat], this.reachAt(at));
       if (!this.active) return;
       if (!snap || (!snap.ok && snap.reason === "tiles")) return void say(t("ferryDraw.notLoaded"), true);
-      if (!snap.ok) return void say(t(snap.reason === "on-water" ? "ferryDraw.sayOnWater" : "ferryDraw.sayFar"), true);
+      if (!snap.ok) {
+        // T-3837: on touch (no Shift key), tapping open water once a port is placed puts a waypoint there
+        if (touch && snap.reason === "on-water" && this.ports.length && !loopTap.peek()) return void this.addWay(at, true);
+        return void say(t(snap.reason === "on-water" ? "ferryDraw.sayOnWater" : "ferryDraw.sayFar"), true);
+      }
       const landing = { lng: snap.landing[0], lat: snap.landing[1] }, berth = { lng: snap.berth[0], lat: snap.berth[1] };
       const near = this.portNear(landing);
       if (near) {
@@ -890,34 +914,68 @@ export class FerryDraw {
   // ---------------------------------------------------------------- touch
 
   private onTouchDown(e: PointerEvent) {
+    if (e.pointerType !== "touch") return;
+    this.fingers.add(e.pointerId);
     this.holdEnd();
-    if (e.pointerType !== "touch" || !e.isPrimary) return;
+    if (this.fingers.size > 1) return void this.cancelDrag();
+    if (!e.isPrimary) return;
     this.noTap = false;
     if (tool.peek() !== "ferry" || this.busy || e.target !== this.map.getCanvas()) return;
     const r = this.map.getContainer().getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const i = this.handleAt(x, y, TOUCH_HANDLE_PX);
-    if (i < 0) return;
-    const timer = window.setTimeout(() => {
-      this.hold = null;
-      this.noTap = true;
-      navigator.vibrate?.(15);
-      this.rightClick(i);
-    }, LONG_PRESS_MS);
-    this.hold = { i, x, y, timer };
+    if (i >= 0) {
+      const timer = window.setTimeout(() => {
+        this.hold = null;
+        this.noTap = true;
+        navigator.vibrate?.(15);
+        this.rightClick(i);
+      }, LONG_PRESS_MS);
+      this.hold = { x, y, timer };
+      return;
+    }
+    // T-3837: a finger on a waypoint drags it without panning the map; a plain tap still reaches `tap` to delete it
+    const w = this.wayAt(x, y, TOUCH_HANDLE_PX);
+    if (w) {
+      this.map.dragPan.disable();
+      this.wayPress = { ...w, x, y, touch: true };
+      return;
+    }
+    // T-3837: holding a finger on water (even within shore reach, where a tap would snap a port) places a waypoint
+    if (this.ports.length && !this.looped()) {
+      const ll = this.map.unproject([x, y]);
+      const timer = window.setTimeout(() => {
+        this.hold = null;
+        this.noTap = true;
+        navigator.vibrate?.(15);
+        this.addWay({ lng: ll.lng, lat: ll.lat });
+      }, LONG_PRESS_MS);
+      this.hold = { x, y, timer };
+    }
   }
 
   private onTouchMove(e: PointerEvent) {
-    const h = this.hold;
-    if (!h || e.pointerType !== "touch") return;
+    if (e.pointerType !== "touch") return;
     const r = this.map.getContainer().getBoundingClientRect();
-    if (Math.hypot(e.clientX - r.left - h.x, e.clientY - r.top - h.y) >= TOUCH_SLOP_PX) this.holdEnd();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    if (this.hold && Math.hypot(px - this.hold.x, py - this.hold.y) >= TOUCH_SLOP_PX) this.holdEnd();
+    if (this.wayPress?.touch) this.dragMove(px, py, TOUCH_SLOP_PX);
   }
 
   private onTouchEnd(e: PointerEvent) {
     if (e.pointerType !== "touch") return;
+    this.fingers.delete(e.pointerId);
     this.holdEnd();
-    // the browser's tap after a long press must not act again
+    if (e.type === "pointercancel" && this.wayPress?.touch) {
+      const had = this.drag !== null;
+      this.cancelDrag();
+      if (had) this.noTap = true;
+    } else if (this.wayPress?.touch) {
+      const dragged = this.drag !== null;
+      this.onUp();
+      if (dragged) this.noTap = true;
+    }
+    // the browser's tap after a long press or waypoint drag must not act again
     if (this.noTap) setTimeout(() => (this.noTap = false), 400);
   }
 
@@ -945,6 +1003,8 @@ export class FerryDraw {
   }
 
   touchPoint(): Pt | null {
+    const tail = this.tail[this.tail.length - 1];
+    if (tail) return tail;
     const p = this.ports[this.endIndex()];
     return p ? p.landing : null;
   }

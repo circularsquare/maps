@@ -3130,7 +3130,8 @@ searches water.
   tool's 40 screen pixels of ground, 200 m to 1500 m (`portReachM`, T-3127); the snap raster is about 600
   cells across, 2.5 m each at the least. No shore within the reach: refused (`far-from-water` on land, `on-water` on the water).
 - **A leg** between two berths is searched on a raster of its box (the two ends plus 35% of their distance,
-  at least 800 m round, then 3 km or their distance round if the waters do not meet), its cell the finest
+  at least 800 m round; then 3 km or their distance round; then 15 km or three times their distance round,
+  capped at 400 km, if the waters still do not meet, T-3837), its cell the finest
   of 2.5 m or more that keeps the raster under 1.5M cells. A cell is sailable if its centre is 5 m or more
   from land's (a channel of 10 m and a cell passes all along). Where that leaves no path, or one at least 1.15
   times the path through cells 3 m or more from land's (canals 6 to 10 m wide: Amsterdam's grachten, which save
@@ -3146,8 +3147,7 @@ searches water.
   the coarse raster has no sailable cell near an end, or no path, the ends are searched wider and coarser
   (3 km at 5 m, then 9 km at 12.5 m) and the plan tried again (T-3186). Legs over 400 km are refused
   (`too-long`); waters that do not meet, `no-water-path`. The tool says "No water path found" for any refusal.
-  A water path that leaves the second box (two coves either side of a peninsula, the way round over twice their
-  distance: Ma Liu Shui to Sai Kung, Odda to Rosendal) is `no-water-path` too; the player's waypoints (T-3809,
+  A water path that leaves even the third box is `no-water-path` too; the player's waypoints (T-3809,
   ui-building.md "Drawing a ferry line") split a line into legs searched one by one, which covers both.
 - **Shape**: the cells are simplified (Douglas-Peucker at 25 m, or a quarter of the room, never off sailable
   water), with the piece's two ends (T-3809: a first or last cell a metre off its end made a kink no bend fit,

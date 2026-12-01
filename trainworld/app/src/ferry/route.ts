@@ -977,12 +977,12 @@ async function straightLeg(load: TileLoad, a: LonLat, b: LonLat, stats: LegStats
   return { ok: true, pieces: [p], m, stats };
 }
 
-/** The box a leg between `a` and `b` is searched in; `wide` for the second try. */
-export function legBox(a: LonLat, b: LonLat, wide = false): Box {
+/** The box a leg between `a` and `b` is searched in: 0 normal, 1 wide, 2 wider third try for peninsulas and fjords (T-3837). */
+export function legBox(a: LonLat, b: LonLat, widen: 0 | 1 | 2 = 0): Box {
   const f = new Frame((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
   const ax = f.x(a[0]), ay = f.y(a[1]), bx = f.x(b[0]), by = f.y(b[1]);
   const d = Math.hypot(ax - bx, ay - by);
-  const pad = wide ? Math.max(3000, d) : Math.max(800, 0.35 * d);
+  const pad = widen === 2 ? Math.min(MAX_LEG_M, Math.max(15000, 3 * d)) : widen === 1 ? Math.max(3000, d) : Math.max(800, 0.35 * d);
   return boxOf(f, Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad);
 }
 
@@ -996,7 +996,7 @@ const boxOnly = (r: Raster): Box => ({ frame: r.frame, x0: r.x0, y0: r.y0, cell:
 /** The route of one leg between two points on water (berths, or waypoints). Legs over `MAX_LEG_M` succeed
  * when a straight open-sea path stays in water (T-4808); shorter legs take the straight open-sea fast path
  * when completely in open water (`CLEAR_M` off land), else are searched on one raster where the leg's box
- * allows a fine cell, or coarse with fine ends. Tried in the leg's box, then in a wider one. */
+ * allows a fine cell, or coarse with fine ends. Tried in three progressively wider boxes (`legBox`). */
 export async function routeLeg(load: TileLoad, a: LonLat, b: LonLat): Promise<LegRoute> {
   const distM = metres(a, b);
   const t0 = performance.now();
@@ -1021,8 +1021,8 @@ export async function routeLeg(load: TileLoad, a: LonLat, b: LonLat): Promise<Le
     }
   }
   let last: LegRoute = { ok: false, reason: "no-water-path", stats };
-  for (const wide of [false, true]) {
-    const box = legBox(a, b, wide);
+  for (const widen of [0, 1, 2] as const) {
+    const box = legBox(a, b, widen);
     let out: LegRoute;
     if (box.cell <= FINE_CELL_M) {
       const tiles = tilesOf(box);
@@ -1040,7 +1040,11 @@ export async function routeLeg(load: TileLoad, a: LonLat, b: LonLat): Promise<Le
       }
     }
     stats.ms = performance.now() - t0 - fetchMs;
-    if (out.ok || out.reason !== "no-water-path") return out;
+    if (out.ok || out.reason === "tiles") return out;
+    if (out.reason === "too-long") {
+      if (widen === 0) return out;
+      break;
+    }
     last = out;
   }
   return last;
