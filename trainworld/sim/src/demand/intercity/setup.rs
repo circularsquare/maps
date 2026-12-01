@@ -290,29 +290,71 @@ impl IntercityApi {
             let p = Params { period: WINDOW_PERIOD, period_share: SHARES[WINDOW_PERIOD], period_hours: (PERIOD_HOURS[WINDOW_PERIOD].1 - PERIOD_HOURS[WINDOW_PERIOD].0) as f32, peak_hour_factor: PEAK_HOUR_FACTOR[WINDOW_PERIOD], ..self.base.clone() };
             let g = build_graph(&DemandApi::period_net(svc, WINDOW_PERIOD), &p);
             let d = rail_minutes(&g, &on);
-            let mut near: Vec<(f32, usize)> = (0..nzz).filter(|&z| !win[z]).map(|z| (stations_of(z).map(|st| d[st]).fold(f32::INFINITY, f32::min), z)).filter(|e| e.0 <= *reach).collect();
-            near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             let budget = ((*share as f64 * self.want.iter().filter(|&&w| w).count() as f64) as usize).max(*floor as usize);
             let mut held = vec![false; ns];
-            let mut n = 0;
-            let mut hold = |z: usize, held: &mut [bool]| {
+            let mut n = 0usize;
+            for z in (0..nzz).filter(|&z| win[z]) {
                 for st in stations_of(z) {
                     if !held[st] {
                         held[st] = true;
                         n += 1;
                     }
                 }
-                n
-            };
-            for z in (0..nzz).filter(|&z| win[z]) {
-                hold(z, &mut held);
             }
-            for (_, z) in near {
-                // (a zone's own stations counted before it is taken: the last may pass the budget)
-                if hold(z, &mut held) > budget {
-                    break;
+            let mut seen = vec![false; ns];
+            let count_new = |z: usize, held: &[bool], seen: &mut [bool]| {
+                let mut added = 0usize;
+                for st in stations_of(z) {
+                    if !held[st] && !seen[st] {
+                        seen[st] = true;
+                        added += 1;
+                    }
                 }
-                win[z] = true;
+                for st in stations_of(z) {
+                    seen[st] = false;
+                }
+                added
+            };
+            // T-1760: rank candidate zones by demand per new station, decayed by rail minutes from
+            // the edit, so dense suburbs near a stop do not eat the budget ahead of major hubs
+            // feeding the corridor; zones whose stations are already held cost no extra searches
+            let mut near: Vec<(f32, f32, usize)> = Vec::new();
+            for z in 0..nzz {
+                if win[z] {
+                    continue;
+                }
+                let dz = stations_of(z).map(|st| d[st]).fold(f32::INFINITY, f32::min);
+                if dz > *reach {
+                    continue;
+                }
+                let added = count_new(z, &held, &mut seen);
+                if added == 0 {
+                    win[z] = true;
+                    continue;
+                }
+                let zz = &self.m.zones[z];
+                let mass = (zz.pop + 2. * zz.jobs).max(1.) as f32;
+                let dist = dz + 20.;
+                near.push((mass / (dist * dist * added as f32), dz, z));
+            }
+            near.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+            for &(_, _, z) in &near {
+                let added = count_new(z, &held, &mut seen);
+                if added == 0 || n + added <= budget {
+                    for st in stations_of(z) {
+                        if !held[st] {
+                            held[st] = true;
+                            n += 1;
+                        }
+                    }
+                    win[z] = true;
+                }
+            }
+            // pick up any remaining candidates whose stations are now all held (free to search)
+            for &(_, _, z) in &near {
+                if !win[z] && count_new(z, &held, &mut seen) == 0 {
+                    win[z] = true;
+                }
             }
         }
         if win == self.win {

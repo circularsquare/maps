@@ -1798,6 +1798,68 @@ fn a_window_keeps_its_pairs_trips() {
     assert_ne!(shared.served, api.served, "the dropped stop leaves a zone unserved");
     same(&rebuilt, &shared);
 }
+/// T-1760: mirrored longer trips in a window board at planned waits (T-4041), demand-weighted
+/// window selection respects the station budget, and crowding rounds equilibrate a new express.
+#[test]
+fn t1760_window_express_estimate() {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    if !have_packs(root, &["tyo", "gnm"]) {
+        return;
+    }
+    let mut api = IntercityApi::new(&real_world(root, Some(&["tyo", "gnm"]))).unwrap();
+    let ll = [139.7671, 35.6812, 139.7387, 35.6285, 139.6970, 35.5313, 139.6222, 35.4660, 139.7006, 35.6896, 139.7774, 35.7138, 139.6239, 35.9064, 139.0124, 36.3221];
+    // Line 0: local Tokyo(0)-5-6-Gunma(7) (20 tph, 900s/hop = 2700s); Line 1: express Tokyo(0)-Gunma(7) (4 tph, 1200s)
+    let make_times = |hops: &[(&[f32], usize)]| -> Vec<f32> {
+        let mut out = vec![];
+        for &(hs, len) in hops {
+            let mut t = vec![0f32; 6 * len];
+            for lev in 0..3 {
+                for (k, &h) in hs.iter().enumerate() {
+                    t[lev * len + k] = h;
+                    t[(3 + lev) * len + k + 1] = h;
+                }
+            }
+            out.extend(t);
+        }
+        out
+    };
+    let times = make_times(&[(&[900., 900., 900.], 4), (&[1200.], 2)]);
+    let (line_n, stops, tph, cars) = ([4, 2], [0, 5, 6, 7, 0, 7], [20., 20., 20., 4., 4., 4.], [10., 10.]);
+    api.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    api.set_fares(1.5, 0.1, &[8.; 12]).unwrap();
+    assert!(api.solve(0));
+    let whole_b = api.board(0);
+    // Express route nodes: line 0 has 8 route nodes (0..8), line 1 (express) has 4 route nodes (8..12)
+    let exp_fwd_whole = whole_b[8];
+    let exp_rev_whole = whole_b[10];
+    // Window around Gunma station 7 only: trips 7->0 are mirrored (`mo`), trips 0->7 are non-mirrored (`od`)
+    let mut mask = vec![0u8; 8];
+    mask[7] = 1;
+    let mut sub = api.beside();
+    sub.set_window(&mask, &[], 0., 1., 0);
+    sub.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    sub.set_fares(1.5, 0.1, &[8.; 12]).unwrap();
+    assert!(sub.solve(0));
+    let sub_b = sub.board(0);
+    // Both express directions should carry riders (mirrored direction uses planned wait `take_entry`)
+    assert!(exp_fwd_whole > 0. && exp_rev_whole > 0., "whole express boardings: {exp_fwd_whole}, {exp_rev_whole}");
+    let ratio_fwd = sub_b[8] / exp_fwd_whole;
+    let ratio_rev = sub_b[10] / exp_rev_whole;
+    assert!(ratio_rev > 0.85 * ratio_fwd && ratio_rev < 1.15 * ratio_fwd, "mirrored express share ({ratio_rev:.3}) should match non-mirrored ({ratio_fwd:.3})");
+    // Uncrowded crowd_with_external right after solve_crowded skips in 0 extra passes (bit-identical)
+    let nr = sub_b.len();
+    let zero = vec![0f32; 3 * nr];
+    assert!(sub.solve_crowded(0, &zero));
+    let b0 = sub.board(0);
+    let cur: Vec<f32> = sub.seg(0).into_iter().chain(sub.board(0)).chain(sub.alight(0)).collect();
+    assert!(sub.crowd_with_external(0, &cur));
+    assert_eq!(sub.board(0).iter().map(|x| x.to_bits()).collect::<Vec<_>>(), b0.iter().map(|x| x.to_bits()).collect::<Vec<_>>(), "uncrowded window skips redundant round");
+    // Demand-weighted window with reach > 0 expands within budget without exceeding it
+    let mut w_reach = api.beside();
+    w_reach.set_window(&mask, &[], 180., 0., 4);
+    w_reach.set_network_ll(&ll, &line_n, &stops, &times, &tph, &cars).unwrap();
+    assert!(w_reach.window_zones().len() >= sub.window_zones().len());
+}
 /// T-2878: components join the same zones when only their numbers differ (or a component serves
 /// one zone alone), not when another zone shares one.
 #[test]

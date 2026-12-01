@@ -418,7 +418,7 @@ impl IntercityApi {
         };
         let t = now_ms();
         let mut st = self.per[q].take().unwrap();
-        if settled(&mut st.seen, &total[..st.g.rn_line.len()]) || (st.uniform && fac == st.fac && left == st.g.rn_left) {
+        if settled(&mut st.seen, &total[..st.g.rn_line.len()]) || ((st.uniform || st.round == 0) && fac == st.fac && left == st.g.rn_left) {
             st.round += 1;
             st.ms = now_ms() - t;
             self.per[q] = Some(st);

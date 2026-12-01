@@ -744,9 +744,10 @@ impl IntercityApi {
                     }
                     let (mo, mcc, mecol) = (&mo[k], &mcc[k], &mecol);
                     let at = |v: &[f32], x: usize| v.get(x).copied().unwrap_or(0.);
-                    mirrored |= mall.as_mut().is_some_and(|l| l.take(dst, |x| mo[x] + at(mcc, x) + at(mecol, x)));
+                    // T-4041, T-1760: mirrored longer trips board at planned waits too, as `all` and `lean` above
+                    mirrored |= mall.as_mut().is_some_and(|l| l.take(dst, |x| at(mcc, x) + at(mecol, x)) | l.take_entry(dst, |x| mo[x]));
                     mirrored |= mcom.as_mut().is_some_and(|l| l.take(dst, |x| mcc[x]));
-                    mirrored |= mlean.as_mut().is_some_and(|l| l.take(dst, |x| mr[k][x]));
+                    mirrored |= mlean.as_mut().is_some_and(|l| l.take(dst, |_| 0.0) | l.take_entry(dst, |x| mr[k][x]));
                     for (i, ea) in mev.iter_mut().enumerate() {
                         mtook[i] = ea.as_mut().is_some_and(|ea| ea.take(dst, |x| mec[i][k][x]));
                         mirrored |= mtook[i];

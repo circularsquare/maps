@@ -440,22 +440,40 @@ export async function localSolve(ctx: JobCtx, c: JobCluster<Reader>, fresh: Popu
     }
     let final = ctx.rounds > 0 ? await total(ctx.rounds) : null;
     if (ctx.rounds > 0 && !final) return halt();
-    // T-1735: the window's pairs at the crowding the cities ended on (their old loads standing
-    // in for their own), then swapped for their old loads in the totals the cap takes
+    // T-1735, T-1760: the window's pairs solved against the rest of the network (`base`: cities and
+    // non-window market pairs, without the window's old loads `less`) over up to 2 crowding rounds
+    // so a crowded new express or parallel line equilibrates before capping
     const less = (!hl || (c.part && hereQ(c.part))) ? (win?.less(q) ?? null) : null, sub = less ? win!.sub : null;
     if (sub) {
-      const at = final ?? (await total(0));
-      if (!at) return halt();
-      if (!sub.solve_crowded(q, ownOfIn(ctx, c, sub, at))) throw new Error("window crowding layout disagrees");
-      await yieldNow();
-      if (pending) return false;
-      const b = boardsOf(sub);
-      b.free[q] = b.rounds[q] = sub.board(q);
       if (final) {
-        for (let k = 0; k < final.length; k++) final[k] -= termOf(less![k]);
-        addOwn(ctx, c, sub, q, final);
+        const base = final.slice();
         // (the window's old loads, from one pass at the last crowding, can pass a node's frozen ones)
-        for (let k = 0; k < final.length; k++) if (final[k] < 0) final[k] = 0;
+        for (let k = 0; k < base.length; k++) { base[k] -= termOf(less![k]); if (base[k] < 0) base[k] = 0; }
+        if (!sub.solve_crowded(q, ownOfIn(ctx, c, sub, base))) throw new Error("window crowding layout disagrees");
+        await yieldNow();
+        if (pending) return false;
+        if (stage === 0 && wholeGo >= ctx.version) return halt();
+        const b = boardsOf(sub);
+        b.free[q] = sub.board(q);
+        const winRounds = Math.min(ctx.rounds, 2);
+        for (let r = 1; r <= winRounds; r++) {
+          release_skims();
+          const cur = base.slice();
+          addOwn(ctx, c, sub, q, cur);
+          if (!sub.crowd_with_external(q, ownOfIn(ctx, c, sub, cur))) throw new Error("window crowding layout disagrees");
+          await yieldNow();
+          if (pending) return false;
+          if (stage === 0 && wholeGo >= ctx.version) return halt();
+        }
+        b.rounds[q] = sub.board(q);
+        final.set(base);
+        addOwn(ctx, c, sub, q, final);
+      } else {
+        if (!sub.solve(q)) throw new Error("window free-flow solve failed");
+        await yieldNow();
+        if (pending) return false;
+        const b = boardsOf(sub);
+        b.free[q] = b.rounds[q] = sub.board(q);
       }
     }
     // (T-3373 B: the market's holder sends the window's final to the others solving, or none for this period)
