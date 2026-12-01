@@ -419,11 +419,14 @@ impl Tracks {
         )
     }
 
-    /// The track keyed `key` left alone as single track running `way` (T-3956's delete one track): its key and its
-    /// joins kept, no partner.
+    /// The track keyed `key` left alone as single track running `way` (T-3956's delete one track): its key, joins and
+    /// slot offset kept (`TrackRec::off`, T-5006), no partner.
     pub fn keep_one(&self, key: u8, way: u8) -> Option<Tracks> {
-        let t = self.0.iter().find(|t| t.key == key)?;
-        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, ..*t }]))
+        let slot = self.0.iter().position(|t| t.key == key)?;
+        let t = &self.0[slot];
+        let cm = (self.slot_off_m(slot) * 100.0).round() as i16;
+        let off = (cm != 0).then_some(cm);
+        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }]))
     }
 
     /// T-4797: these tracks with the ones in slots `gone` taken out, two or more left: each keeps its record, key, joins
@@ -489,7 +492,15 @@ mod tests {
         d.recs_mut()[1].partner = Some(3);
         assert!(!d.valid(), "a partner names its track back");
         assert!(!Tracks::from_recs(vec![]).valid());
-        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None });
+        assert_eq!(Tracks::new(2).keep_one(1, 2).unwrap().recs()[0], TrackRec { key: 1, way: 2, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: Some(-200) });
+        assert_eq!(Tracks::new(2).keep_one(0, 1).unwrap().recs()[0].off, Some(200));
+        assert_eq!(Tracks::new(3).keep_one(1, 3).unwrap().recs()[0].off, None);
+        assert_eq!(Tracks::new(3).keep_one(0, 1).unwrap().recs()[0].off, Some(400));
+        let mut custom = Tracks::new(2);
+        custom.recs_mut()[0].off = Some(300);
+        custom.recs_mut()[1].off = Some(0);
+        assert_eq!(custom.keep_one(0, 1).unwrap().recs()[0].off, Some(300));
+        assert_eq!(custom.keep_one(1, 2).unwrap().recs()[0].off, None);
     }
 
     /// T-4033 (01-model "Partner"): the bracket rule pairs A B A B 0-1 and 2-3, A A B B 1-2 and 0-3, A B B A 0-1 and

@@ -428,3 +428,48 @@ fn t5128_quad_side_and_shifted_double_preview() {
         }
     }
 }
+
+/// T-5006: removing one track of a double keeps the remaining single track on its slot's offset (no ease back to the
+/// centre line), for default and custom spacing, saves/loads cleanly, and restores on undo; leaving the centre track
+/// of a 3-track piece clears `off` to `None`.
+#[test]
+fn t5006_deleting_one_track_of_a_double_keeps_the_other_in_place() {
+    for right_hand in [true, false] {
+        for (gone, want_cm) in [(0u8, -200i16), (1, 200)] {
+            let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+            a.set_cash(1e9);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let j = node_near(&a, 1000.0, 0.0);
+            assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == j).unwrap();
+            let before = a.save();
+            assert_eq!(a.delete_tracks(&[e], &[gone]), 0, "rh={right_hand} gone={gone}: {}", a.issues());
+            assert_eq!(a.w.net.edge_recs[e as usize].recs()[0].off, Some(want_cm));
+            straight_at(&a, e, want_cm as f32 / 100.0, &format!("rh={right_hand} gone={gone}"));
+            let bytes = a.save();
+            let mut b = TrackApi::new(-73.985, 40.758, right_hand);
+            assert!(b.load(&bytes));
+            assert_eq!(b.save(), bytes);
+            assert_eq!(b.w.net.edge_recs[e as usize].recs()[0].off, Some(want_cm));
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_eq!(a.save(), before);
+        }
+    }
+    // Custom 6 m spacing: remaining track keeps +-3 m offset
+    let mut a = api();
+    a.set_track_spacing(6.0);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == j).unwrap();
+    assert_eq!(a.delete_tracks(&[e], &[0]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[e as usize].recs()[0].off, Some(-300));
+    straight_at(&a, e, -3.0, "6m double keep slot 1");
+    // 3-track piece losing both outer tracks keeps the middle track on the centre line (off = None)
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 3, false), 0, "{}", c.issues());
+    let e3 = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    assert_eq!(c.delete_tracks(&[e3, e3], &[0, 2]), 0, "{}", c.issues());
+    assert_eq!(c.w.net.edge_recs[e3 as usize].recs()[0].off, None);
+    straight_at(&c, e3, 0.0, "3-track keep centre");
+}

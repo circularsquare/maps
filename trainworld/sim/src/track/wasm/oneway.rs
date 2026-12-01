@@ -493,8 +493,8 @@ impl TrackApi {
 
     /// T-3956, T-4797: the tracks in slots `set` (piece, slot) taken out of their pieces, each piece keeping at least one
     /// track. Left with one, a piece is single track running the other track's way, set as the player's
-    /// (`TrackRec::way`), its ends joined to that track's side where they meet double track, and drawn on the piece's
-    /// centre line between its ends; left with more, its tracks keep their keys, ways and joins (`Tracks::without`).
+    /// (`TrackRec::way`), its ends joined to that track's side where they meet double track, and keeping its slot's
+    /// offset (`TrackRec::off`, T-5006); left with more, its tracks keep their keys, ways and joins (`Tracks::without`).
     /// Lines on a removed track take another way through their stops, as a way change sends them (`way_lines`). T-4765: a
     /// station at an end of a piece left single whose platforms name their tracks by slot goes by its node's axis, as a
     /// station on single track does (both its platforms on the one track, a passing place). T-4797: where pieces keep
