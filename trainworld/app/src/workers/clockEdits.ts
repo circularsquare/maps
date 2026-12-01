@@ -480,6 +480,10 @@ function applyInner(op: EditOp): Applied {
       const r = a.drop_line_via(op.line, op.index);
       return { r: r === 0 ? 0 : VIA_REFUSED };
     }
+    case "moveVia": {
+      const r = a.move_line_via(op.line, op.index, op.edge, op.slot, op.at);
+      return { r: r === 0 ? 0 : VIA_REFUSED };
+    }
     case "turnEnd":
       return { r: a.turn_end(op.line, op.station) };
     case "openLoop":

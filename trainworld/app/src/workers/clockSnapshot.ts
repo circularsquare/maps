@@ -15,9 +15,9 @@ function rowFigsOf(r: NonNullable<ClockLine["rows"]>): RowFigs {
   return { roundTrip: f(0), trains: f(1), delay: f(2), tph: f(3), restTph: f(4), auto: r.auto ?? null, weekend: r.weekend };
 }
 
-/** T-4929: `TrackApi.line_vias`, four numbers a waypoint */
+/** T-4929, T-4984: `TrackApi.line_vias`, five numbers a waypoint */
 function viasOf(v: number[]): LineVia[] {
-  return Array.from({ length: v.length >> 2 }, (_, k) => ({ edge: v[4 * k], slot: v[4 * k + 1], at: v[4 * k + 2], index: v[4 * k + 3] }));
+  return Array.from({ length: Math.floor(v.length / 5) }, (_, k) => ({ edge: v[5 * k], slot: v[5 * k + 1], at: v[5 * k + 2], index: v[5 * k + 3], gap: v[5 * k + 4] }));
 }
 
 /** T-3962: `TrackApi.line_stop_picks` by stop index */

@@ -50,10 +50,11 @@ fn a_waypoint_moves_the_route_and_the_save_keeps_it() {
     assert_eq!(a.w.net.line_stops(l), &[sa, sb], "its stops as they were");
     assert!(a.w.svc.lines[l as usize].ok, "and it runs");
     let vias = a.line_vias(l);
-    assert_eq!(vias.len(), 4);
-    assert_eq!((vias[0], vias[1], vias[3]), (far as f64, 0.0, 0.0));
+    assert_eq!(vias.len(), 5);
+    assert_eq!((vias[0], vias[1], vias[3], vias[4]), (far as f64, 0.0, 0.0, 0.0));
     assert!((vias[2] - 0.5).abs() < 1e-3, "{vias:?}");
     assert_eq!(a.w.net.line_vias(l)[0].hop, (sa, sb));
+    assert_eq!(a.removal_lines(&[far], &[]), vec![l as f64, 0.0, 0.0, 1.0], "removal asks about losing the waypoint");
     let nodes: Vec<u32> = a.w.net.line_path(l).iter().map(|&p| a.w.net.path_nodes(p).1).collect();
     assert!(nodes.contains(&x1) && nodes.contains(&x2), "it passes X1 and X2");
     let bytes = a.save();
@@ -166,4 +167,20 @@ fn a_twin_holds_no_waypoints() {
     let d = a.w.net.line_data(l).unwrap();
     assert_eq!(d.vias.len(), 1);
     assert!(crate::track::twin::twin_data(l, &d, d.stops.clone(), d.path.clone(), vec![], None).vias.is_empty());
+}
+
+/// T-4984: moving a waypoint is one undoable edit, and a refused move leaves the old waypoint as it was.
+#[test]
+fn moving_a_waypoint_is_one_edit_and_refusal_keeps_the_old() {
+    let (mut a, l, _, far) = detour_line();
+    assert_eq!(a.add_line_via(l, far, 0, 0.25), 0, "{}", a.issues());
+    assert_eq!(a.move_line_via(l, 0, far, 0, 0.75), 0, "{}", a.issues());
+    assert!((a.line_vias(l)[2] - 0.75).abs() < 1e-3);
+    // refused (no such track slot) keeps the waypoint at 0.75
+    assert_ne!(a.move_line_via(l, 0, far, 9, 0.5), 0);
+    assert_eq!(a.line_vias(l).len(), 5);
+    assert!((a.line_vias(l)[2] - 0.75).abs() < 1e-3);
+    // one undo moves it back to 0.25
+    assert_eq!(a.undo(), 0);
+    assert!((a.line_vias(l)[2] - 0.25).abs() < 1e-3);
 }

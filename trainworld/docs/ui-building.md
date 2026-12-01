@@ -1263,15 +1263,19 @@ running line's trains stop at then wins over one they do; then the nearest.
   the click's row: "Shift click to add a one way stop" on a station that can be added (not on a loop), "Shift click
   to stop one way only" on a stop between the ends of an open line served both ways, "Shift click to stop both
   ways" on one made one way.
-  **Waypoints** (T-4929, mouse only; `lineVia`, `dropVia`, `TrackApi::add_line_via`, `drop_line_via`, `line_vias`; the rules in
+  **Waypoints** (T-4929, T-4984; `lineVia`, `dropVia`, `moveVia`, `TrackApi::add_line_via`, `drop_line_via`, `move_line_via`, `line_vias`; the rules in
   track-and-service.md "Waypoints"): Shift held over a track (a station's marker and a waypoint's dot come first, and a
   station drawn under the pointer is still a stop click) the tag says "Add waypoint", and a click puts a waypoint on the one track
-  under the pointer (`trackUnder`'s slot, its share along the piece), a point the line passes without stopping. It waits its
-  turn among the stop edits. The worker keeps the route through the stops that passes it at least cost; a refusal says "No route
-  passes this track." (no route passes it, or the stretch holds 4 already). Each waypoint is a dot in the line's colour on its track,
-  at its share along the track as drawn (`map/stopMarkers.ts` `placeVias`); over it the tag says "Click to remove the waypoint",
-  and the click takes it out (the dot goes at once, the route is made again through the rest). Bus lines have none. No drag and no
-  touch add yet; a tap on a dot takes it out.
+  under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping. On touch, the
+  **Waypoint** button beside Loop in the editing bar arms the next tap on a track, or holding a finger 500 ms on a track
+  places one. It waits its turn among the stop edits. The worker keeps the route through the stops that passes it at least cost;
+  a refusal says "No route passes this track." (no route passes it, or the stretch holds 4 already). Each waypoint is a dot in the
+  line's colour on its track, at its share along the track as drawn (`map/stopMarkers.ts` `placeVias`); over it the tag says
+  "Click to remove the waypoint" and "Drag to move". A click or tap takes it out (the dot goes at once, the route is made again
+  through the rest), and dragging it (mouse or touch) onto another track moves it as one undoable edit (dropped off track or
+  refused, it goes back). Each waypoint also appears as a **Waypoint** row in the line's stop list between its two stops
+  (with a remove button while editing stops), and deleting track that drops a line's waypoint asks first saying the line will
+  lose it. Bus lines have none.
   **Pick platforms** (T-4749, Anita 2026-11-29; a toggle in the bar at the bottom left for train and tram lines,
   remembered in the browser, mouse and touch alike; `platformStop`, `TrackApi::platform_stop`, `line_platforms`): on an
   open line each station that can serve one way gets a round button per platform in place of its marker, an arrow

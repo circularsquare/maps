@@ -106,14 +106,18 @@ export async function lineEffects(edges: number[], stations: number[], parts?: P
   const gone = new Set(stations);
   const byNum = stationsByNum(w), lineOf = linesByNum(w);
   const out: { line: number; text: string }[] = [];
-  for (let k = 0; k + 2 < d.length; k += 3) {
+  for (let k = 0; k + 3 < d.length; k += 4) {
     const l = lineOf.get(d[k]);
     if (!l) continue;
     const lost = [...new Set(planStopsOf(l).map(Number).filter((s) => gone.has(s)))].map((s) => byNum.get(s)?.name ?? t("remove.someStation"));
-    const loses = !!d[k + 1] && lost.length > 0, breaks = !!d[k + 2];
-    if (!loses && !breaks) continue;
-    const effect = loses && breaks ? "both" : loses ? "lose" : "stop";
-    out.push({ line: l.num, text: t("remove.lineEffect", { effect, line: l.name, count: lost.length, stations: tList(lost) }) });
+    const loses = !!d[k + 1] && lost.length > 0, breaks = !!d[k + 2], lostVias = d[k + 3] | 0;
+    if (!loses && !breaks && !lostVias) continue;
+    if (loses || breaks) {
+      const effect = loses && breaks ? "both" : loses ? "lose" : "stop";
+      out.push({ line: l.num, text: t("remove.lineEffect", { effect, line: l.name, count: lost.length, stations: tList(lost) }) });
+    } else {
+      out.push({ line: l.num, text: t("remove.lineViaEffect", { line: l.name, count: lostVias }) });
+    }
   }
   return out;
 }

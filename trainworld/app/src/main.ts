@@ -486,7 +486,7 @@ const blueprintBox = new BlueprintBox(map, overlay, client);
 const fareZoneTool = new FareZoneTool(map, overlay);
 live.tools = tools;
 // Stop editing (T-233): a toggle marker on every station; the page class hides the demand views
-tools.stops = new StopMarkers(map, overlay, (station, oneWay) => tools.toggleStop(station, oneWay), (station, tier) => tools.loopStop(station, tier), (station, side, place) => tools.platformStop(station, side, place), (index) => tools.dropVia(index));
+tools.stops = new StopMarkers(map, overlay, (station, oneWay) => tools.toggleStop(station, oneWay), (station, tier) => tools.loopStop(station, tier), (station, side, place) => tools.platformStop(station, side, place), (index) => tools.dropVia(index), (px, py) => tools.viaTrack(px, py), (at) => tools.addVia(at), (index, at) => tools.moveVia(index, at));
 tools.busStops = new BusStopMarkers(map, overlay);
 // T-797: a large icon over every station where a line reverses partway
 if (!SYNTH) new ReversalMarks(map, overlay);

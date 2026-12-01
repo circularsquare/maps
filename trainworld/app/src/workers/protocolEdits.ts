@@ -235,11 +235,12 @@ export type EditOp =
   | { op: "sortStops"; line: number }
   /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no run or figure moves */
   | { op: "lineExact"; line: number; on: boolean }
-  /** T-4929, a shift click on track in the line tool: a waypoint on the track in `slot` of piece `edge`, `at` its share
+  /** T-4929, T-4984, a shift click on track in the line tool: a waypoint on the track in `slot` of piece `edge`, `at` its share
    * of the way along it, which the rail line passes without stopping (`TrackApi::add_line_via`); refused with "ViaRoute"
-   * where no route passes it. `dropVia`: the waypoint at `index` among the line's (`line_vias`) taken out */
+   * where no route passes it. `dropVia`: the waypoint at `index` among the line's (`line_vias`) taken out; `moveVia`: moved as one edit */
   | { op: "lineVia"; line: number; edge: number; slot: number; at: number }
   | { op: "dropVia"; line: number; index: number }
+  | { op: "moveVia"; line: number; index: number; edge: number; slot: number; at: number }
   /** T-3021: the line's end turned round the loop past `station`, the stop before the branch, run one way (`TrackApi::turn_end`); `openLoop` makes a loop line open again: a circle less its closing stop, a turned line less its way back (`open_loop`). Refused with "LinePath" */
   | { op: "turnEnd"; line: number; station: NodeId }
   | { op: "openLoop"; line: number }

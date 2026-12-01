@@ -1055,33 +1055,52 @@ function RailLineInspector({ id }: { id: string }) {
   // T-1391: a loop shows each station once, its bar going on past both ends; while its stops are
   // edited the last row stays, holding the button that opens the loop
   const loopOnce = !!st.loop && !editingStops && l.stops.length > 2;
-  // T-646: after stop `i`, while stops are edited, the stations the line passes before the next
+  // T-646, T-4984: after stop `i`, the line's waypoints in this hop (always) and, while stops are edited, the stations
+  // the line passes before the next
   const afterStop = (i: number, inArc = false) => {
+    const viasHere = (st.vias ?? []).filter((v) => v.gap === i);
+    if (flip && viasHere.length > 1) viasHere.reverse();
+    const viaRows = viasHere.map((v) => (
+      <li class="via" key={`via-${v.index}`}>
+        {inArc && <i class="arc mid" aria-hidden="true" />}
+        <span class="grow">
+          <span class="stop-name" onClick={() => { selection.value = { kind: "track", edge: v.edge }; }}>{tr("lineInspector.waypoint")}</span>
+        </span>
+        {editingStops && !partly && (
+          <button class="btn icon mini danger" data-tip={tr("lineInspector.removeWaypoint")} aria-label={tr("lineInspector.removeWaypoint")} onClick={() => void stopEdit({ op: "dropVia", line: l.num, index: v.index })}>
+            <Icon.cross />
+          </button>
+        )}
+      </li>
+    ));
     // T-3007: a station a side line stops at counts too, though it also has its own row in related lines
     const here = editingStops ? passed.filter((p) => p.gap === i) : [];
-    if (!here.length || i + 1 >= l.stops.length) return null;
-    if (flip) here.reverse();
-    // Add and Cancel take the clicked row's place, Add stretched over where the pointer is, so a double
-    // click lands on Add; the stations are listed below (T-1489)
-    return pending?.includes(i)
-      ? <>
-        <li class="passed confirm">
-          {inArc && <i class="arc mid" aria-hidden="true" />}
-          <button class="btn text mini grow" onClick={() => void addPassed()}>{tr("lineInspector.add", { stations: stationsText(here.length) })}</button>
-          <button class="btn text mini" onClick={() => setPending(null)}>{tr("lineInspector.cancel")}</button>
-        </li>
-        {here.map((p) => (
-          <li class="adding">{inArc && <i class="arc mid" aria-hidden="true" />}<span class="grow"><span class="stop-name">+ {name.get(String(p.node)) ?? ""}</span></span></li>
-        ))}
-      </>
-      : !pending && (
-        <li class="passed">
-          {inArc && <i class="arc mid" aria-hidden="true" />}
-          <button class="btn text mini" data-tip={tr("lineInspector.addTip", { names: tList(here.map((p) => name.get(String(p.node)) ?? "")) })} onClick={() => setPending([i])} onDblClick={() => void addGaps([i])}>
-            <Icon.plus />{tr("lineInspector.passed", { stations: stationsText(here.length) })}
-          </button>
-        </li>
-      );
+    const passedRows = (!here.length || i + 1 >= l.stops.length) ? null : (() => {
+      if (flip) here.reverse();
+      // Add and Cancel take the clicked row's place, Add stretched over where the pointer is, so a double
+      // click lands on Add; the stations are listed below (T-1489)
+      return pending?.includes(i)
+        ? <>
+          <li class="passed confirm">
+            {inArc && <i class="arc mid" aria-hidden="true" />}
+            <button class="btn text mini grow" onClick={() => void addPassed()}>{tr("lineInspector.add", { stations: stationsText(here.length) })}</button>
+            <button class="btn text mini" onClick={() => setPending(null)}>{tr("lineInspector.cancel")}</button>
+          </li>
+          {here.map((p) => (
+            <li class="adding">{inArc && <i class="arc mid" aria-hidden="true" />}<span class="grow"><span class="stop-name">+ {name.get(String(p.node)) ?? ""}</span></span></li>
+          ))}
+        </>
+        : !pending && (
+          <li class="passed">
+            {inArc && <i class="arc mid" aria-hidden="true" />}
+            <button class="btn text mini" data-tip={tr("lineInspector.addTip", { names: tList(here.map((p) => name.get(String(p.node)) ?? "")) })} onClick={() => setPending([i])} onDblClick={() => void addGaps([i])}>
+              <Icon.plus />{tr("lineInspector.passed", { stations: stationsText(here.length) })}
+            </button>
+          </li>
+        );
+    })();
+    if (!viaRows.length && !passedRows) return null;
+    return <>{viaRows}{passedRows}</>;
   };
   const onListDblClick = (e: MouseEvent) => { if (pending && (e.target as Element).closest("li.adding")) void addPassed(); };
   // T-670: the stops editor sits at the top while stops are being edited, else after the day's figures
@@ -1116,12 +1135,12 @@ function RailLineInspector({ id }: { id: string }) {
         <RenameStops colour={shown} onClose={() => setRenaming(false)}
           order={(turned ? turned.rows.map((row) => row.i) : flip ? l.stops.map((_, k) => nStops - 1 - k) : l.stops.map((_, i) => i)).map((i) => l.stops[i])} />
       ) : exact ? (
-        <ExactStops line={l.id} lineNum={l.num} visits={exact} colour={shown} name={name} editing={editingStops} partly={partly} />
+        <ExactStops line={l.id} lineNum={l.num} visits={exact} colour={shown} name={name} editing={editingStops} partly={partly} vias={st.vias} onDropVia={(index) => void stopEdit({ op: "dropVia", line: l.num, index })} />
       ) : related ? (
         <div class={orderClass + (turned ? " turned-rel" : "")} onDblClick={onListDblClick}>
           <RelatedStops l={l} stopS={st.stopS[0]} colour={shown} loop={loopOnce && !turned} flip={flip} rows={turned?.rows}
             lRow={turned ? (k, drawn, marks) => stopRow(turned.rows[k].i, drawn, marks, turned.rows[k]) : stopRow}
-            after={editingStops ? (turned ? (k) => afterStop(turned.rows[k].i, turned.rows[k].arc === "start" || turned.rows[k].arc === "mid") : afterStop) : undefined}
+            after={(editingStops || !!st.vias?.length) ? (turned ? (k) => afterStop(turned.rows[k].i, turned.rows[k].arc === "start" || turned.rows[k].arc === "mid") : afterStop) : undefined}
             adder={editingStops ? adder : undefined} onAdd={(node) => void stopEdit({ op: "stopPassed", line: l.num, station: node })}
             transfers={(i, drawn) => (turned ? transferLines(l, turned.rows[i].i, drawn, true) : transferLines(l, i, drawn))} />
         </div>

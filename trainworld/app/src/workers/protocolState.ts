@@ -352,7 +352,7 @@ export interface ClockLine {
   ways: number[];
   /** T-3711: the stops the player made one way with a shift-click (`TrackApi::line_one_stops`) */
   oneStops: number[];
-  /** T-4929: the rail line's waypoints, four numbers each: piece, slot, share along the piece, index (`TrackApi::line_vias`); absent for none */
+  /** T-4929, T-4984: the rail line's waypoints, five numbers each: piece, slot, share along the piece, index, hop gap (`TrackApi::line_vias`); absent for none */
   vias?: number[];
   /** T-4013: `[station, kind]` pairs, kind 1 boarding only, 2 getting off only (`TrackApi::line_stop_only`); absent for none */
   stopOnly?: number[];

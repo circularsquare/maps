@@ -827,9 +827,9 @@ impl TrackApi {
         (!keep.is_empty()).then_some(keep)
     }
 
-    /// What `delete_pieces` would do to lines (T-859), tried and rolled back: per line that stops
-    /// at a removed station or would be left broken (and was not), three numbers: the line, 1 if
-    /// it loses a stop, 1 if it would be broken.
+    /// What `delete_pieces` would do to lines (T-859, T-4984), tried and rolled back: per line that stops
+    /// at a removed station, would be left broken (and was not), or loses a waypoint, four numbers: the line,
+    /// 1 if it loses a stop, 1 if it would be broken, and how many waypoints it loses.
     pub fn removal_lines(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
         self.removal_parts_lines(edges, &[], stations)
     }
@@ -841,15 +841,19 @@ impl TrackApi {
         let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
         let was: Vec<bool> = lines.iter().map(|&l| net.line_broken[l as usize]).collect();
         let stopping: Vec<bool> = lines.iter().map(|&l| net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok())).collect();
+        let vias_before: Vec<usize> = lines.iter().map(|&l| net.line_vias(l).len()).collect();
         // T-4214: the broken flags are the net's (`Network::derive`): the services are left as they are, which on her Asia
         // save took 0.1-0.3 s before a station's delete was sent
-        let tried = self.w.trial_light(Op::Batch(ops), |w| lines.iter().map(|&l| w.net.line_broken[l as usize]).collect::<Vec<_>>());
+        let tried = self.w.trial_light(Op::Batch(ops), |w| {
+            lines.iter().map(|&l| (w.net.line_broken[l as usize], w.net.line_vias(l).len())).collect::<Vec<_>>()
+        });
         self.release(&nn, &ne);
         let Ok((_, after)) = tried else { return vec![] };
         let mut out = vec![];
         for (i, &l) in lines.iter().enumerate() {
-            if stopping[i] || (after[i] && !was[i]) {
-                out.extend([l as f64, stopping[i] as u8 as f64, after[i] as u8 as f64]);
+            let lost_vias = vias_before[i].saturating_sub(after[i].1);
+            if stopping[i] || (after[i].0 && !was[i]) || lost_vias > 0 {
+                out.extend([l as f64, stopping[i] as u8 as f64, after[i].0 as u8 as f64, lost_vias as f64]);
             }
         }
         out

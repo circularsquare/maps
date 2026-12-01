@@ -115,6 +115,7 @@ export const TRAITS: Record<OpName, Traits> = {
   oneWayStop: TRAINS,
   lineVia: TRAINS,
   dropVia: TRAINS,
+  moveVia: TRAINS,
   platformStop: TRAINS,
   toggleStop: { ...TRAINS, replayable: true },
   stopOnly: {},

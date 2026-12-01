@@ -1,7 +1,7 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, exactRowAdd, lineDraft, loopTap, platformButtons, selection, tool } from "../game/ui";
+import { ask, exactRowAdd, lineDraft, loopTap, platformButtons, selection, tool, viaTap } from "../game/ui";
 import { linesByNum, notice, stationNames, stationsById, world } from "../game/world";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
@@ -91,10 +91,12 @@ function Notice() {
   // T-1260: a finger taps, and has no Enter key
   const touch = touchInput.value;
   const draftLine = tl === "line" && draft.line !== null && world.value ? linesByNum(world.value).get(draft.line) : undefined;
-  // T-3118: with the Loop button on, what the next tap does
+  // T-3118, T-4984: with the Loop or Waypoint button on, what the next tap does
   const looping = loopTap.value;
+  const viaing = viaTap.value;
   const exactAdd = tl === "line" && exactRowAdd.value && exactRowAdd.value.line === draft.line ? exactRowAdd.value : null;
   const hint = looping ? t("toolNotes.loopTap", { what: tl === "bus" ? "point" : tl === "ferry" ? "port" : "stop" }) // i18n-ignore (select values)
+    : viaing ? t("toolNotes.viaTap")
     : exactAdd ? t(exactAdd.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")
     : draftLine && world.value?.lineStats[draftLine.id]?.bus ? t("toolNotes.busHandHint", { touch })
     : tl === "line" && draft.stops.length === 1 ? t("toolNotes.lineNext", { touch })
@@ -124,7 +126,11 @@ function Notice() {
   const sq = mode !== "select" && <span class="mode-sq" style={{ background: clickColour(mode) }} />;
   // T-3118: on touch a Loop button stands in for the right click (a held finger works too)
   const loopButton = (on: boolean) => touch && on && (
-    <button class={"btn text" + (looping ? " on" : "")} aria-pressed={looping} onClick={() => (loopTap.value = !looping)}>{t("toolNotes.loop")}</button>
+    <button class={"btn text" + (looping ? " on" : "")} aria-pressed={looping} onClick={() => { loopTap.value = !looping; if (!looping) viaTap.value = false; }}>{t("toolNotes.loop")}</button>
+  );
+  // T-4984: on touch a Waypoint button stands in for Shift click on track (a held finger on track works too)
+  const viaButton = (on: boolean) => touch && on && (
+    <button class={"btn text" + (viaing ? " on" : "")} aria-pressed={viaing} onClick={() => { viaTap.value = !viaing; if (!viaing) { loopTap.value = false; exactRowAdd.value = null; } }}>{t("toolNotes.waypoint")}</button>
   );
   return (
     <div id="tool-notes">
@@ -168,6 +174,7 @@ function Notice() {
           <span>{sq}{t("toolNotes.editing", { name: editing.name, stops: editing.stops.length })}</span>
           <span class="bus-acts">
             {loopButton(editing.stops.length >= 2 && !world.value?.lineStats[editing.id]?.bus)}
+            {viaButton(editing.stops.length >= 2 && !world.value?.lineStats[editing.id]?.bus)}
             {!world.value?.lineStats[editing.id]?.bus && !world.value?.lineStats[editing.id]?.exact && (
               <button class={"btn text" + (platformButtons.value ? " on" : "")} aria-pressed={platformButtons.value} onClick={() => (platformButtons.value = !platformButtons.value)}>{t("toolNotes.platforms")}</button>
             )}

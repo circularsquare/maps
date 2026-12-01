@@ -267,8 +267,8 @@ export const withOnlyFor = (packed: number | undefined, r: 0 | 1, kind: 0 | Stop
 /** T-3962: a stop the track chip shows: run 0's heading through it (radians, world frame; run 1 the other way), and per
  * run the station it stops at (null: it passes) and the stations it could stop at (`TrackApi::line_stop_picks`) */
 export type StopPicks = { heading: number; at: [string | null, string | null]; choices: [string[], string[]] };
-/** T-4929: a waypoint of a rail line, as `TrackApi::line_vias` lists it */
-export interface LineVia { edge: number; slot: number; at: number; index: number }
+/** T-4929, T-4984: a waypoint of a rail line, as `TrackApi::line_vias` lists it; `gap` is its hop's index in `stops` (-1 if none) */
+export interface LineVia { edge: number; slot: number; at: number; index: number; gap: number }
 
 export interface LineStats {
   status: LineStatus;

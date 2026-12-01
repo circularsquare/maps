@@ -594,7 +594,7 @@ fn removing_a_stop_reroutes_or_breaks_the_line() {
     assert_eq!(a.set_line_with_trains(l, &st, 0, 0, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.w.net.line_broken[l as usize]);
     // a middle stop, its track kept: the line runs on past it
-    assert_eq!(a.removal_lines(&[], &[st[1]]), vec![l as f64, 1.0, 0.0]);
+    assert_eq!(a.removal_lines(&[], &[st[1]]), vec![l as f64, 1.0, 0.0, 0.0]);
     assert_eq!(a.remove_station(st[1]), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_stops(l), &[st[0], st[2], st[3]]);
     assert!(!a.w.net.line_broken[l as usize]);
@@ -609,7 +609,7 @@ fn removing_a_stop_reroutes_or_breaks_the_line() {
     assert_eq!(a.undo(), 0);
     // a middle stop and the track on to the next: broken, until undone
     let mid = edge_under(&a, 1500.0, 0.0);
-    assert_eq!(a.removal_lines(&[mid], &[st[1]]), vec![l as f64, 1.0, 1.0]);
+    assert_eq!(a.removal_lines(&[mid], &[st[1]]), vec![l as f64, 1.0, 1.0, 0.0]);
     assert_eq!(a.delete_pieces(&[mid], &[st[1]]), 0, "{}", a.issues());
     assert!(a.w.net.line_broken[l as usize]);
     assert_eq!(a.undo(), 0);

@@ -165,7 +165,7 @@ fn removing_track_is_never_refused_for_a_reroute_with_no_way_back() {
     assert_eq!(a.undo(), 0);
     assert!(a.w.net.edge_ok(e[0]) && !a.w.net.line_broken[l as usize], "undo puts it back running");
     // the same picked for removal with the delete tool's pick
-    assert_eq!(a.removal_lines(&[e[0]], &[]), vec![l as f64, 0.0, 1.0], "the ask names it as left broken");
+    assert_eq!(a.removal_lines(&[e[0]], &[]), vec![l as f64, 0.0, 1.0, 0.0], "the ask names it as left broken");
     assert_eq!(a.delete_pieces(&[e[0]], &[]), 0, "{}", a.issue_kinds());
     assert!(!a.w.net.edge_ok(e[0]) && a.w.net.line_broken[l as usize]);
 }

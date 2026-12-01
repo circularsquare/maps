@@ -5,6 +5,7 @@ import { useEffect } from "preact/hooks";
 import { t as tr, tNumber } from "../../i18n";
 import { complexOf } from "../../game/complexView";
 import { shown as pendingShown } from "../../game/pending";
+import type { LineVia } from "../../game/types";
 import { exactRowAdd, selection } from "../../game/ui";
 import { setListHot } from "../../map/hovered";
 import type { EditOp } from "../../workers/protocol";
@@ -41,8 +42,8 @@ export function ExactToggle({ line, on, send }: { line: number; on: boolean; sen
   );
 }
 
-export function ExactStops({ line, lineNum, visits, colour, name, editing, partly }: {
-  line: string; lineNum: number; visits: number[]; colour: string; name: ReadonlyMap<string, string>; editing: boolean; partly: boolean;
+export function ExactStops({ line, lineNum, visits, colour, name, editing, partly, vias, onDropVia }: {
+  line: string; lineNum: number; visits: number[]; colour: string; name: ReadonlyMap<string, string>; editing: boolean; partly: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void;
 }) {
   const rows = exactRows(visits);
   const adding = exactRowAdd.value;
@@ -98,6 +99,18 @@ export function ExactStops({ line, lineNum, visits, colour, name, editing, partl
                 <span class="grow"><span class="stop-name">+ {tr(active.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")}</span></span>
               </li>
             )}
+            {r.run === 0 && r.place >= 0 && (vias ?? []).filter((v) => v.gap === r.place).map((v) => (
+              <li class="via" key={`via-${v.index}`}>
+                <span class="grow">
+                  <span class="stop-name" onClick={() => { selection.value = { kind: "track", edge: v.edge }; }}>{tr("lineInspector.waypoint")}</span>
+                </span>
+                {editing && !partly && onDropVia && (
+                  <button class="btn icon mini danger" data-tip={tr("lineInspector.removeWaypoint")} aria-label={tr("lineInspector.removeWaypoint")} onClick={() => onDropVia(v.index)}>
+                    <Icon.cross />
+                  </button>
+                )}
+              </li>
+            ))}
           </>
         );
       })}

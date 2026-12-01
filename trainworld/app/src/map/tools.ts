@@ -33,7 +33,7 @@ import { demandView } from "../game/demand";
 import { settleNewLineColour } from "../game/lineColour";
 import { metresBetween } from "../game/walks";
 import { describeIssues } from "../game/issues";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack, viaTap } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -1966,6 +1966,14 @@ export class Tools {
     if (this.busStops?.active) return this.busStops.click(e.point.x, e.point.y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
     const n = this.pickNet;
     if (!n) return;
+    // T-4984: the touch Waypoint button is waiting for a tap on a track
+    if (viaTap.peek()) {
+      viaTap.value = false;
+      const via = this.viaTrack(e.point.x, e.point.y);
+      if (via) return this.addVia(via);
+      say(tr("toolNotes.viaTap"));
+      return;
+    }
     // T-5143: an exact-stops row's Add a waypoint after / Add a stop after button is waiting for this click
     const draftLine = lineDraft.peek().line;
     const rowAdd = exactRowAdd.peek();
@@ -2072,6 +2080,22 @@ export class Tools {
     const go = async () => {
       if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
       const a = await edit({ op: "dropVia", line: id, index }, false, false, "rows", game);
+      if (game !== gameStamp.peek()) return;
+      if (a.ok) this.stopEdited(id);
+      else this.stops?.resetVias();
+    };
+    void queueStopEdit(go).catch(() => {
+      if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
+    });
+  }
+
+  /** T-4984: waypoint `index` of the line being edited moved to `at` as one edit */
+  moveVia(index: number, at: { edge: number; slot: number; at: number }) {
+    const id = lineDraft.peek().line, game = gameStamp.peek();
+    if (id === null) return;
+    const go = async () => {
+      if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
+      const a = await edit({ op: "moveVia", line: id, index, ...at }, false, false, "rows", game);
       if (game !== gameStamp.peek()) return;
       if (a.ok) this.stopEdited(id);
       else this.stops?.resetVias();

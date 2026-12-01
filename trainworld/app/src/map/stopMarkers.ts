@@ -36,8 +36,11 @@ import { hoverStop } from "./lineToolAhead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
 import { hot, onHot, setToolHot } from "./hovered";
+import { setGrabbing } from "./nodeDrag";
 import { buildVisitLabels, platsFit, resolveOverlaps, runHeadingAt, stationCircles, trackNumber, type CircleItem, type CirclePlat } from "./stopCircleLayout";
 import { touchInput } from "./touch";
+
+type ViaHit = { edge: number; slot: number; at: number };
 
 /** How a station stands to the line being edited. */
 export type StopTier =
@@ -256,12 +259,17 @@ export class StopMarkers {
   private hotPlat: string | null = null;
   private hotStation: string | null = null;
 
-  /** T-3109: a finger down on a marker, until it is held long enough, moves or lifts */
-  private press: { id: string; x: number; y: number; timer: number } | null = null;
-  /** the tap a long press leaves behind is not a click on the marker */
+  /** T-3109, T-4984: a finger down on a marker (loop) or track (waypoint), until it is held long enough, moves or lifts */
+  private press: { kind: "loop"; id: string; x: number; y: number; timer: number } | { kind: "via"; x: number; y: number; timer: number } | null = null;
+  /** the tap a long press leaves behind is not a click on the marker or track */
   private swallow = false;
+  /** T-4984: mouse or touch press/drag on a waypoint dot, and active touch pointers */
+  private viaPress: { via: LineVia; k: number; x: number; y: number; touch: boolean; pointerId: number } | null = null;
+  private viaDrag: { via: LineVia; k: number; px: number; py: number; target: ViaHit | null } | null = null;
+  private swallowVia = false;
+  private fingers = new Set<number>();
 
-  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void, private dropVia: (index: number) => void) {
+  constructor(private map: MlMap, private overlay: Overlay, private toggle: (station: number, oneWay: boolean) => void, private loop: (station: number, tier: StopTier) => void, private platform: (station: number, side: number, place: number) => void, private dropVia: (index: number) => void, private viaTrack: (px: number, py: number) => ViaHit | null, private addVia: (at: ViaHit) => void, private moveVia: (index: number, at: ViaHit) => void) {
     this.gap = new GapFlash(map, overlay);
     this.box = document.createElement("div");
     this.box.className = "stop-marks";
@@ -286,17 +294,9 @@ export class StopMarkers {
     });
     const box = map.getContainer();
     box.addEventListener("pointerdown", (e) => this.pressDown(e), true);
-    addEventListener("pointermove", (e) => {
-      const p = this.press;
-      if (!p || e.pointerType !== "touch") return;
-      const r = box.getBoundingClientRect();
-      if (Math.hypot(e.clientX - r.left - p.x, e.clientY - r.top - p.y) > PRESS_SLOP_PX) this.pressEnd();
-    });
-    addEventListener("pointerup", () => {
-      this.pressEnd();
-      if (this.swallow) window.setTimeout(() => (this.swallow = false), 400);
-    });
-    addEventListener("pointercancel", () => this.pressEnd());
+    addEventListener("pointermove", (e) => this.pressMove(e));
+    addEventListener("pointerup", (e) => this.pressUp(e));
+    addEventListener("pointercancel", (e) => this.pressUp(e));
     effect(() => {
       const on = stopEditing.value;
       const id = lineDraft.value.line;
@@ -304,6 +304,7 @@ export class StopMarkers {
       document.documentElement.classList.toggle("stop-editing", on);
       this.box.style.display = on ? "" : "none";
       if (!on || id === null || !w) {
+        this.cancelViaDrag();
         this.line = null;
         this.exact = false;
         this.visits = [];
@@ -332,6 +333,7 @@ export class StopMarkers {
       // T-3123: with no line here, the last line's markers would stay up, unmoved by the camera
       this.box.style.display = this.line ? "" : "none";
       if (!this.line) {
+        this.cancelViaDrag();
         this.exact = false;
         this.visits = [];
         this.vias = [];
@@ -343,6 +345,7 @@ export class StopMarkers {
         return;
       }
       if (!sameLine) {
+        this.cancelViaDrag();
         this.plats = new Map();
         this.clearPlats();
       }
@@ -723,12 +726,17 @@ export class StopMarkers {
         el.setAttribute("aria-hidden", "true");
         this.box.appendChild((m = this.viaMarks[k] = { el, cls: "", x: 0, y: 0, d: 0, shown: false }).el);
       }
-      const e = this.edgesOf?.by.get(v.edge), pts = n.edgePts.get(v.edge);
+      const dragging = this.viaDrag?.k === k ? this.viaDrag : null;
+      const show = dragging?.target ?? v;
+      const e = this.edgesOf?.by.get(show.edge), pts = n.edgePts.get(show.edge);
       let on = false;
-      if (e && pts && pts.length >= 6) {
-        if (m.src !== pts || m.edge !== e || m.at !== v.at) {
-          const line = e.tracks >= 2 ? slotLines(pts, e)[v.slot] ?? pts : pts;
-          [m.src, m.edge, m.at, m.pos] = [pts, e, v.at, pointAlong(line, v.at)];
+      if (dragging && !dragging.target) {
+        [m.x, m.y] = [dragging.px, dragging.py];
+        on = true;
+      } else if (e && pts && pts.length >= 6) {
+        if (m.src !== pts || m.edge !== e || m.at !== show.at || dragging) {
+          const line = e.tracks >= 2 ? slotLines(pts, e)[show.slot] ?? pts : pts;
+          [m.src, m.edge, m.at, m.pos] = [pts, e, show.at, pointAlong(line, show.at)];
         }
         [m.x, m.y] = this.overlay.toScreen(m.pos![0], m.pos![1]);
         on = m.x > -pad && m.y > -pad && m.x < this.overlay.cssW + pad && m.y < this.overlay.cssH + pad;
@@ -743,6 +751,7 @@ export class StopMarkers {
         m.el.style.display = "";
         m.shown = true;
       }
+      m.el.classList.toggle("dragging", !!dragging);
       m.el.style.setProperty("--vd", d + "px");
       m.el.style.transform = `translate(${Math.round(m.x)}px, ${Math.round(m.y)}px)`;
     });
@@ -750,13 +759,13 @@ export class StopMarkers {
   }
 
   /** T-4929: the waypoint whose dot is under a map point (CSS px), or null */
-  private viaAt(px: number, py: number): LineVia | null {
-    let best: LineVia | null = null, bestD = Infinity;
+  private viaAt(px: number, py: number, slop = 3): { via: LineVia; k: number } | null {
+    let best: { via: LineVia; k: number } | null = null, bestD = Infinity;
     this.vias.forEach((v, k) => {
       const m = this.viaMarks[k];
       if (!m?.shown) return;
       const d = Math.hypot(m.x - px, m.y - py);
-      if (d <= m.d / 2 + 3 && d < bestD) [best, bestD] = [v, d];
+      if (d <= m.d / 2 + slop && d < bestD) [best, bestD] = [{ via: v, k }, d];
     });
     return best;
   }
@@ -795,7 +804,12 @@ export class StopMarkers {
   /** T-4929: a click on a waypoint's dot takes the waypoint out; the dot goes at once, and the indices of those after it
    * move up, so a second click before the edit is answered names the right one. True when a dot was there. */
   clickVia(px: number, py: number): boolean {
-    const v = this.viaAt(px, py);
+    if (this.swallow || this.swallowVia) {
+      this.swallow = false;
+      this.swallowVia = false;
+      return true;
+    }
+    const v = this.viaAt(px, py)?.via ?? null;
     if (!v) return false;
     this.hideTag();
     this.vias = this.vias.filter((x) => x !== v).map((x) => (x.index > v.index ? { ...x, index: x.index - 1 } : x));
@@ -928,12 +942,17 @@ export class StopMarkers {
       else this.hideTag();
       return;
     }
-    const via = id === null && this.line ? this.viaAt(px, py) : null;
+    if (this.viaDrag) {
+      this.map.getCanvas().style.cursor = "grabbing";
+      return;
+    }
+    const via = id === null && this.line ? this.viaAt(px, py)?.via ?? null : null;
     const shiftVia = shift && !touchInput.peek() && this.line !== null && ((id === null && !via && onTrack()) || (id !== null && this.exact));
-    this.map.getCanvas().style.cursor = id || via ? "pointer" : "crosshair";
+    this.map.getCanvas().style.cursor = via ? "grab" : id ? "pointer" : "crosshair";
     if (id === null) {
       if (this.reasonFor !== null) return;
-      if (via || shiftVia) this.showTag([t(via ? "stopMarkers.removeWaypoint" : "ferryDraw.addWay")], px, py);
+      if (via) this.showTag([t("stopMarkers.removeWaypoint"), t("ferryDraw.dragMove")], px, py);
+      else if (shiftVia) this.showTag([t("ferryDraw.addWay")], px, py);
       else this.hideTag();
       return;
     }
@@ -1046,19 +1065,104 @@ export class StopMarkers {
   }
 
   private pressDown(e: PointerEvent) {
-    if (e.pointerType !== "touch" || !this.line || !e.isPrimary) return this.pressEnd();
+    const touch = e.pointerType === "touch";
+    if (touch) {
+      this.fingers.add(e.pointerId);
+      if (this.fingers.size > 1) {
+        this.pressEnd();
+        this.cancelViaDrag();
+        return;
+      }
+    }
+    if (!this.line || !e.isPrimary) return this.pressEnd();
+    if (!touch && e.button !== 0) return;
+    if (e.target !== this.map.getCanvas()) return;
     const r = this.map.getContainer().getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const id = this.pick(x, y);
     this.pressEnd();
-    if (id === null) return;
-    const timer = window.setTimeout(() => {
-      this.press = null;
-      this.swallow = true;
-      navigator.vibrate?.(15);
-      this.loopAt(id, x, y);
-    }, LONG_PRESS_MS);
-    this.press = { id, x, y, timer };
+    if (id !== null) {
+      if (!touch) return;
+      const timer = window.setTimeout(() => {
+        this.press = null;
+        this.swallow = true;
+        navigator.vibrate?.(15);
+        this.loopAt(id, x, y);
+      }, LONG_PRESS_MS);
+      this.press = { kind: "loop", id, x, y, timer };
+      return;
+    }
+    // T-4984: a press on a waypoint dot drags it (mouse or touch); a plain click/tap still reaches clickVia to remove it
+    const hit = this.viaAt(x, y, touch ? 8 : 3);
+    if (hit) {
+      this.map.dragPan.disable();
+      this.viaPress = { via: hit.via, k: hit.k, x, y, touch, pointerId: e.pointerId };
+      return;
+    }
+    // T-4984: holding a finger on track places a waypoint (as holding on water in the ferry tool)
+    if (touch && this.line.stops.length >= 2 && this.viaTrack(x, y)) {
+      const timer = window.setTimeout(() => {
+        this.press = null;
+        const at = this.viaTrack(x, y);
+        if (!at) return;
+        this.swallow = true;
+        navigator.vibrate?.(15);
+        this.addVia(at);
+      }, LONG_PRESS_MS);
+      this.press = { kind: "via", x, y, timer };
+    }
+  }
+
+  private pressMove(e: PointerEvent) {
+    const r = this.map.getContainer().getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    const p = this.press;
+    if (p && e.pointerType === "touch" && Math.hypot(px - p.x, py - p.y) > PRESS_SLOP_PX) this.pressEnd();
+    const vp = this.viaPress;
+    if (!vp || e.pointerId !== vp.pointerId) return;
+    if (!this.viaDrag) {
+      if (Math.hypot(px - vp.x, py - vp.y) < (vp.touch ? PRESS_SLOP_PX : 3)) return;
+      this.viaDrag = { via: vp.via, k: vp.k, px, py, target: null };
+      this.hideTag();
+      setGrabbing(true);
+    }
+    this.viaDrag.px = px;
+    this.viaDrag.py = py;
+    this.viaDrag.target = this.viaTrack(px, py);
+    this.place();
+  }
+
+  private pressUp(e: PointerEvent) {
+    if (e.pointerType === "touch") this.fingers.delete(e.pointerId);
+    this.pressEnd();
+    if (this.swallow) window.setTimeout(() => (this.swallow = false), 400);
+    const vp = this.viaPress;
+    if (!vp || e.pointerId !== vp.pointerId) return;
+    const drag = this.viaDrag;
+    this.viaPress = null;
+    this.viaDrag = null;
+    this.map.dragPan.enable();
+    if (!drag) return;
+    setGrabbing(false);
+    this.swallowVia = true;
+    window.setTimeout(() => (this.swallowVia = false), 400);
+    if (e.type === "pointerup" && drag.target) {
+      const { edge, slot, at } = drag.target;
+      this.vias = this.vias.map((x, k) => (k === drag.k ? { ...x, edge, slot, at } : x));
+      this.place();
+      this.moveVia(drag.via.index, drag.target);
+    } else {
+      this.place();
+    }
+  }
+
+  private cancelViaDrag() {
+    const had = this.viaDrag !== null;
+    if (this.viaPress || this.viaDrag) this.map.dragPan.enable();
+    if (had) setGrabbing(false);
+    this.viaPress = null;
+    this.viaDrag = null;
+    if (had) this.place();
   }
 
   private pressEnd() {

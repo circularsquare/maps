@@ -12,6 +12,16 @@ impl TrackApi {
     /// then costs least (`order_cost`); its stops stay as they are. One undoable edit, free. 0 done; refused for a bus,
     /// ferry or hidden twin line, a place that is no number, a track not there, a hop holding `MAX_HOP_VIAS` already, and where no route passes it.
     pub fn add_line_via(&mut self, id: u32, edge: u32, slot: u32, at: f64) -> u32 {
+        self.put_line_via(id, None, edge, slot, at)
+    }
+
+    /// T-4984: move line `id`'s waypoint `k` to track `slot` of piece `edge` at share `at`, as one undoable edit;
+    /// refused with the old waypoint left as it was if no route passes the new track.
+    pub fn move_line_via(&mut self, id: u32, k: u32, edge: u32, slot: u32, at: f64) -> u32 {
+        self.put_line_via(id, Some(k), edge, slot, at)
+    }
+
+    fn put_line_via(&mut self, id: u32, replace: Option<u32>, edge: u32, slot: u32, at: f64) -> u32 {
         if !at.is_finite() {
             return self.refuse(Issue::LinePath { line: id });
         }
@@ -24,7 +34,13 @@ impl TrackApi {
                 (None, _) => Err((Issue::NoSuchLine { line: id }, None)),
                 (Some(_), _) if !rail => Err((Issue::LinePath { line: id }, None)),
                 (_, None) => Err((Issue::NoSuchEdge { edge }, None)),
-                (Some(d), Some(key)) => {
+                (Some(mut d), Some(key)) => {
+                    if let Some(k) = replace {
+                        if k as usize >= d.vias.len() {
+                            return self.refuse(Issue::LinePath { line: id });
+                        }
+                        d.vias.remove(k as usize);
+                    }
                     let s = (at.clamp(0.0, 1.0) * net.edge_len[edge as usize]) as f32;
                     let v = Via { piece: edge, key, s, hop: (0, 0) };
                     match via_slot(net, id, &d, v) {
@@ -82,18 +98,20 @@ impl TrackApi {
         self.run_line_turnbacks(id, d, None)
     }
 
-    /// T-4929: line `id`'s waypoints in running order, four numbers each: the piece, its track's slot, its share of the
-    /// way along the piece from end a, and its place among the line's waypoints (`drop_line_via`). Those whose track is
-    /// gone are left out.
+    /// T-4929, T-4984: line `id`'s waypoints in running order, five numbers each: the piece, its track's slot, its share of the
+    /// way along the piece from end a, its place among the line's waypoints (`drop_line_via`, `move_line_via`), and its
+    /// hop's index in `line_stops` (-1 if not found). Those whose track is gone are left out.
     pub fn line_vias(&self, id: u32) -> Vec<f64> {
         let net = &self.w.net;
+        let stops = net.line_stops(id);
         net.line_vias(id)
             .iter()
             .enumerate()
             .filter_map(|(k, v)| {
                 let slot = net.edge_ok(v.piece).then(|| net.edge_recs[v.piece as usize].slot_of(v.key)).flatten()?;
                 let len = net.edge_len[v.piece as usize];
-                Some([v.piece as f64, slot as f64, if len > 0.0 { (v.s as f64 / len).clamp(0.0, 1.0) } else { 0.5 }, k as f64])
+                let gap = stops.windows(2).position(|w| (w[0], w[1]) == v.hop).map_or(-1.0, |g| g as f64);
+                Some([v.piece as f64, slot as f64, if len > 0.0 { (v.s as f64 / len).clamp(0.0, 1.0) } else { 0.5 }, k as f64, gap])
             })
             .flatten()
             .collect()
