@@ -548,6 +548,40 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.bindVertexArray(rnd.bridgeVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bridges);
       }
+      // T-3979: tapering wedge polygons fused with their two anchors' boxes
+      if (boxes && rnd.wedgeCount > 0 && n.stationWedges && (layer === 0 || layer === 1)) {
+        const wedges = n.stationWedges, vertsPer = (PLATFORM_POINTS - 1) * 6;
+        if (layer === 0 && withBridges && rnd.wedgeRimVao) {
+          gl.useProgram(rnd.wedgeRimProg);
+          setCamera(gl, rnd.wedgeRimU, lc);
+          gl.uniform2f(rnd.wedgeRimU.u_viewport, vp[0], vp[1]);
+          gl.uniform1f(rnd.wedgeRimU.u_half, ring * dpr);
+          gl.bindVertexArray(rnd.wedgeRimVao);
+          for (let k = 0; k < wedges.length; k++) {
+            const w = wedges[k], fl = w.flags;
+            if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
+            const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
+            if (off) gl.uniform3f(rnd.wedgeRimU.u_rgb, 0.55, 0.55, 0.58);
+            else if (bp) gl.uniform3f(rnd.wedgeRimU.u_rgb, 0.184, 0.384, 0.702);
+            else gl.uniform3fv(rnd.wedgeRimU.u_rgb, rnd.ink);
+            gl.uniform1f(rnd.wedgeRimU.u_alpha, off ? 0.55 : 1.0);
+            gl.drawArrays(gl.TRIANGLES, k * 12, 12);
+          }
+        } else if (layer === 1 && rnd.wedgeFillVao) {
+          gl.useProgram(rnd.wedgeFillProg);
+          setCamera(gl, rnd.wedgeFillU, lc);
+          gl.bindVertexArray(rnd.wedgeFillVao);
+          for (let k = 0; k < wedges.length; k++) {
+            const w = wedges[k], fl = w.flags;
+            if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
+            const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
+            if (bp && !off) gl.uniform3f(rnd.wedgeFillU.u_rgb, 0.663, 0.804, 0.953);
+            else gl.uniform3f(rnd.wedgeFillU.u_rgb, 1.0, 1.0, 1.0);
+            gl.uniform1f(rnd.wedgeFillU.u_alpha, off ? 0.65 : 1.0);
+            gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer);
+          }
+        }
+      }
     };
     // the dark shapes; a station building's members' only off its floor (T-2219)
     const rims = (pass: number) => {
@@ -567,7 +601,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       gl.disable(gl.STENCIL_TEST);
     };
     // T-5092: faint platform rectangles inside zoomed-in station boxes, matching side/island layout
-    const platAlpha = through && rnd.platCount > 0 && rnd.platVao && rnd.platProg ? 0.12 * smoothstep(14.5, 15.5, zoom) : 0;
+    const platAlpha = through && ((rnd.platCount > 0 && rnd.platVao && rnd.platProg) || rnd.wedgeCount > 0) ? 0.12 * smoothstep(14.5, 15.5, zoom) : 0;
     const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine;
     const singleHalf = 0.5 * (lanes.t * lt + (1 - lanes.t) * Math.min(wTrack, trackCap));
     const doubleOuter = lanes.t * (0.5 * G + 0.5 * lt) + (1 - lanes.t) * 0.5 * Math.min(wTrack, trackCap);
@@ -577,27 +611,42 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       gl.enable(gl.STENCIL_TEST);
       gl.stencilFunc(gl.EQUAL, stPass + 1, ~STENCIL_BIT & 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      gl.useProgram(rnd.platProg);
-      setCamera(gl, pu, lc);
-      gl.uniform2f(pu.u_viewport, vp[0], vp[1]);
-      gl.uniform1f(pu.u_ring, ring * dpr);
-      gl.uniform2f(pu.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox);
-      gl.uniform1f(pu.u_pass_half, (pass ? pass.half - (opt.boxShrinkPx ?? 0) : 0) * dpr);
-      gl.uniform1f(pu.u_pass_in, passIn);
-      for (const [loc, c] of [[pu.u_one, rnd.stationStyle.one], [pu.u_one_mid, rnd.stationStyle.oneMid]] as const)
-        gl.uniform4f(loc, (c?.inner ?? 0) * dpr, (c?.outer ?? 0) * dpr, (c?.innerTram ?? 0) * dpr, (c?.outerTram ?? 0) * dpr);
-      gl.uniform1i(pu.u_pass, stPass);
-      gl.uniform1i(pu.u_no_bp, vis.blueprints ? 1 : 0);
-      gl.uniform1f(pu.u_pixel, dpr);
-      gl.uniform2f(pu.u_track_w, singleHalf, doubleOuter);
-      gl.activeTexture(gl.TEXTURE11);
-      gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
-      gl.uniform1i(pu.u_stline, 11);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.uniform3f(pu.u_rgb, 0, 0, 0);
-      gl.uniform1f(pu.u_alpha, platAlpha);
-      gl.bindVertexArray(rnd.platVao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, rnd.platCount);
+      if (rnd.platCount > 0 && rnd.platVao && rnd.platProg) {
+        gl.useProgram(rnd.platProg);
+        setCamera(gl, pu, lc);
+        gl.uniform2f(pu.u_viewport, vp[0], vp[1]);
+        gl.uniform1f(pu.u_ring, ring * dpr);
+        gl.uniform2f(pu.u_fixed, (boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }) - (opt.boxShrinkPx ?? 0)) * dpr, unitAtBox);
+        gl.uniform1f(pu.u_pass_half, (pass ? pass.half - (opt.boxShrinkPx ?? 0) : 0) * dpr);
+        gl.uniform1f(pu.u_pass_in, passIn);
+        for (const [loc, c] of [[pu.u_one, rnd.stationStyle.one], [pu.u_one_mid, rnd.stationStyle.oneMid]] as const)
+          gl.uniform4f(loc, (c?.inner ?? 0) * dpr, (c?.outer ?? 0) * dpr, (c?.innerTram ?? 0) * dpr, (c?.outerTram ?? 0) * dpr);
+        gl.uniform1i(pu.u_pass, stPass);
+        gl.uniform1i(pu.u_no_bp, vis.blueprints ? 1 : 0);
+        gl.uniform1f(pu.u_pixel, dpr);
+        gl.uniform2f(pu.u_track_w, singleHalf, doubleOuter);
+        gl.activeTexture(gl.TEXTURE11);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
+        gl.uniform1i(pu.u_stline, 11);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform3f(pu.u_rgb, 0, 0, 0);
+        gl.uniform1f(pu.u_alpha, platAlpha);
+        gl.bindVertexArray(rnd.platVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, rnd.platCount);
+      }
+      if (rnd.wedgeCount > 0 && rnd.wedgePlatVao && n.stationWedges) {
+        const vertsPer = (PLATFORM_POINTS - 1) * 6;
+        gl.useProgram(rnd.wedgeFillProg);
+        setCamera(gl, rnd.wedgeFillU, lc);
+        gl.uniform3f(rnd.wedgeFillU.u_rgb, 0, 0, 0);
+        gl.uniform1f(rnd.wedgeFillU.u_alpha, platAlpha);
+        gl.bindVertexArray(rnd.wedgePlatVao);
+        for (let k = 0; k < n.stationWedges.length; k++) {
+          const w = n.stationWedges[k], fl = w.flags;
+          if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (stPass === 1) || rnd.stationHidden(w.a)) continue;
+          gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer);
+        }
+      }
       gl.disable(gl.STENCIL_TEST);
     };
     // every station, then the selected ones over them with their outline and glow; each pass the

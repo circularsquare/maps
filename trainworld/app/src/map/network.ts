@@ -111,6 +111,18 @@ export interface Strokes {
   count: number;
 }
 
+export interface WedgeDraw {
+  /** station indices of the two anchors in `stations` */
+  a: number;
+  b: number;
+  /** 26 local (x, y) vertices: 13 along leg A's centreline + 13 reversed along leg B's centreline */
+  outer: Float32Array;
+  /** 26 local (x, y) vertices: 13 along leg A's inner platform edge + 13 reversed along leg B's inner platform edge */
+  inner: Float32Array;
+  /** station flags of anchor A (blueprint / off state) */
+  flags: number;
+}
+
 export interface NetworkBuffers {
   track: Strokes;
   lines: Strokes;
@@ -138,6 +150,8 @@ export interface NetworkBuffers {
    * piece (`p0` track offset, `p1` side +-1), 4 outer side platform on an unspread 1/2-track piece
    * (`p0` 1 single / 0 double, `p1` side +-1). */
   stationPlatforms?: Float32Array;
+  /** T-3979: derived tapering wedge polygons connecting diverging anchors of one station */
+  stationWedges?: WedgeDraw[];
   stationIds: string[];
   stationCount: number;
   /** Per station: its platform's length, m (the room riders have to wait on it, T-219). */
@@ -4260,6 +4274,51 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     }
   }
   const stationPlatforms = new Float32Array(platOut);
+  // T-3979: derived tapering wedge polygons between diverging anchors of one station
+  const stationWedges: WedgeDraw[] = [];
+  if (s.wedges?.length) {
+    const PP = PLATFORM_POINTS;
+    const legPts = (idx: number, rev: boolean): Float32Array => {
+      const ox = stations[idx * 3], oy = stations[idx * 3 + 1], base = idx * 2 * PP;
+      const out = new Float32Array(2 * PP);
+      for (let k = 0; k < PP; k++) {
+        const j = rev ? PP - 1 - k : k;
+        out[k * 2] = ox + stationLine[base + j * 2];
+        out[k * 2 + 1] = oy + stationLine[base + j * 2 + 1];
+      }
+      return out;
+    };
+    const trackShiftM = (idx: number, slot: number): number => {
+      const n = st[idx];
+      const pe = n.anchor !== undefined ? edgeEnds.get(n.anchor) : undefined;
+      if (!pe) return 0;
+      const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
+      const offs = slotOffsets(pe, anchorAt(pe, edgePts.get(n.anchor!), p[0], p[1]));
+      if (slot < 0 || slot >= offs.length) return 0;
+      const boxOff = stationsSeen.get(n.id)?.span?.off ?? 0;
+      return offs[slot] - boxOff;
+    };
+    for (let k = 0; k + 4 < s.wedges.length; k += 5) {
+      const ia = stIndex.get(s.wedges[k]), ib = stIndex.get(s.wedges[k + 1]);
+      if (ia === undefined || ib === undefined) continue;
+      const turned = s.wedges[k + 2] === 1, slotA = s.wedges[k + 3], slotB = s.wedges[k + 4];
+      const pa = legPts(ia, false), pb = legPts(ib, turned);
+      const outer = new Float32Array(4 * PP), inner = new Float32Array(4 * PP);
+      const perM = 1 / Math.cos(st[ia].lat * Math.PI / 180);
+      const insetA = (Math.abs(trackShiftM(ia, slotA)) + 2.2) * perM;
+      const insetB = (Math.abs(trackShiftM(ib, slotB)) + 2.2) * perM;
+      for (let i = 0; i < PP; i++) {
+        const ax = pa[i * 2], ay = pa[i * 2 + 1], bx = pb[i * 2], by = pb[i * 2 + 1];
+        outer[i * 2] = ax; outer[i * 2 + 1] = ay;
+        outer[(2 * PP - 1 - i) * 2] = bx; outer[(2 * PP - 1 - i) * 2 + 1] = by;
+        const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 1;
+        const tA = Math.min(0.4, insetA / d), tB = Math.min(0.4, insetB / d);
+        inner[i * 2] = ax + dx * tA; inner[i * 2 + 1] = ay + dy * tA;
+        inner[(2 * PP - 1 - i) * 2] = bx - dx * tB; inner[(2 * PP - 1 - i) * 2 + 1] = by - dy * tB;
+      }
+      stationWedges.push({ a: ia, b: ib, outer, inner, flags: Math.round(stations[ia * 3 + 2]) });
+    }
+  }
   lap("stations.loop");
   yield;
   lapT = performance.now();
@@ -4508,6 +4567,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     stationShape,
     stationLine,
     stationPlatforms,
+    ...(stationWedges.length ? { stationWedges } : {}),
     sampleStroke: sampleStroke.t,
     sampleStrokeBase,
     sampleLane: sampleLane.t,

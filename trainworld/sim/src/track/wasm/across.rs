@@ -41,17 +41,16 @@ impl TrackApi {
     pub(super) fn pick_pushes(&self, joined: Option<u32>, new: &[PlatformAt]) -> Vec<Push> {
         let net = &self.w.net;
         let nodes: Vec<u32> = joined.map(|m| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec())).unwrap_or_default();
-        let (mut plats, mut first) = (vec![], None);
+        let mut plats = vec![];
         let all = nodes.iter().flat_map(|&m| net.node_platforms(m).filter_map(|(_, p)| p.at)).chain(new.iter().copied());
         for p in all {
             if let PlatformAt::On { piece, key, mid, face } = p {
                 if net.edge_ok(piece) {
-                    first = first.or(Some((piece, mid)));
-                    plats.push((piece, key, net.face_on_piece(piece, mid, face) & FACE_SIDES));
+                    plats.push((piece, key, mid, net.face_on_piece(piece, mid, face) & FACE_SIDES));
                 }
             }
         }
-        net.spread_of(u32::MAX, &nodes, &plats, first).unwrap_or_default()
+        net.spread_of(u32::MAX, &nodes, &plats).unwrap_or_default()
     }
 
     /// The tracks side by side at chainage `s` of piece `e` for a platform `platform` m long (`Network::lanes_around`).
@@ -246,6 +245,9 @@ impl TrackApi {
         out
     }
 }
+
+#[path = "wedge.rs"]
+pub(super) mod wedge;
 
 #[cfg(test)]
 #[path = "spread_tests.rs"]

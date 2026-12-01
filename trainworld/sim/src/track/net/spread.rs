@@ -281,40 +281,38 @@ impl Network {
 
     /// T-4829: `station_spread`, `planned`: with each platform's sides as Construct will leave them (`face_plan`).
     pub fn station_spread_as(&self, n: u32, planned: bool) -> Result<Vec<Push>, Issue> {
-        let (nodes, plats, first) = self.station_plats(n, planned);
-        self.spread_of_as(n, &nodes, &plats, first, planned)
+        let (nodes, plats) = self.station_plats(n, planned);
+        self.spread_of_as(n, &nodes, &plats, planned)
     }
 
-    /// Every platform of station `n` on a live piece: stop nodes, (piece, key, faces as that piece's left/right), and first (piece, mid).
-    fn station_plats(&self, n: u32, planned: bool) -> (Vec<u32>, Vec<(u32, u8, u8)>, Option<(u32, f64)>) {
+    /// Every platform of station `n` on a live piece: stop nodes and `(piece, key, mid, faces as that piece's left/right)`.
+    fn station_plats(&self, n: u32, planned: bool) -> (Vec<u32>, Vec<(u32, u8, f64, u8)>) {
         let nodes: Vec<u32> = match self.station_of(n) {
             Some(s) => self.station_nodes(s).to_vec(),
             None => vec![n],
         };
-        let mut plats: Vec<(u32, u8, u8)> = vec![];
-        let mut first = None;
+        let mut plats: Vec<(u32, u8, f64, u8)> = vec![];
         for &m in &nodes {
             for (_, p) in self.node_platforms(m) {
                 if let Some(PlatformAt::On { piece, key, mid, face }) = p.at {
                     if self.edge_ok(piece) {
-                        first = first.or(Some((piece, mid)));
                         let f = if planned { face_planned(face) } else { face };
-                        plats.push((piece, key, self.face_on_piece(piece, mid, f) & FACE_SIDES));
+                        plats.push((piece, key, mid, self.face_on_piece(piece, mid, f) & FACE_SIDES));
                     }
                 }
             }
         }
-        (nodes, plats, first)
+        (nodes, plats)
     }
 
     /// Each lane around `(e, mid)` over `plen`, its outside neighbours, its faces (in `e`'s frame), its shift (ground m,
     /// left of `e`), and `k` at `(e, mid)`. None when no lane has a platform face.
-    fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[(u32, u8, u8)]) -> Option<(Vec<Lane>, [Option<f64>; 2], Vec<Option<u8>>, Vec<f64>, f64)> {
+    fn lane_shifts(&self, e: u32, mid: f64, plen: f64, plats: &[(u32, u8, f64, u8)]) -> Option<(Vec<Lane>, [Option<f64>; 2], Vec<Option<u8>>, Vec<f64>, f64)> {
         let (lanes, outside) = self.lanes_around(e, mid, plen);
         let k = self.k_at(geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).1);
         let faces: Vec<Option<u8>> = lanes
             .iter()
-            .map(|l| plats.iter().filter(|p| p.0 == l.piece && p.1 == l.key).fold(None, |a: Option<u8>, p| Some(a.unwrap_or(0) | p.2)).map(|f| if l.turned { swap_face(f) } else { f }))
+            .map(|l| plats.iter().filter(|p| p.0 == l.piece && p.1 == l.key).fold(None, |a: Option<u8>, p| Some(a.unwrap_or(0) | p.3)).map(|f| if l.turned { swap_face(f) } else { f }))
             .collect();
         let covered: Vec<usize> = (0..lanes.len()).filter(|&i| faces[i].is_some()).collect();
         let (Some(&i0), Some(&i1)) = (covered.first(), covered.last()) else { return None };
@@ -346,10 +344,30 @@ impl Network {
         if !self.station_faced(m) {
             return 0.0;
         }
-        let (_, plats, first) = self.station_plats(m, planned);
-        let Some((em, mid)) = first.filter(|&(e, _)| plats.iter().any(|p| p.2 != 0) && !self.edge_vert(e).is_empty()) else { return 0.0 };
-        let Some((lanes, _, _, shift, _)) = self.lane_shifts(em, mid, self.platform_len(m) as f64, &plats) else { return 0.0 };
-        lanes.iter().zip(&shift).find(|(l, _)| l.piece == piece && l.key == key).map_or(0.0, |(l, &d)| if l.turned { -d } else { d })
+        let (_, plats) = self.station_plats(m, planned);
+        if !plats.iter().any(|p| p.3 != 0) {
+            return 0.0;
+        }
+        let plen = self.platform_len(m) as f64;
+        let mut seen: Vec<u32> = vec![];
+        for &(em, _, mid, _) in &plats {
+            if seen.contains(&em) || self.edge_vert(em).is_empty() {
+                continue;
+            }
+            let Some((lanes, _, _, shift, _)) = self.lane_shifts(em, mid, plen, &plats) else {
+                seen.push(em);
+                continue;
+            };
+            for l in &lanes {
+                if !seen.contains(&l.piece) {
+                    seen.push(l.piece);
+                }
+            }
+            if let Some((l, &d)) = lanes.iter().zip(&shift).find(|(l, _)| l.piece == piece && l.key == key) {
+                return if l.turned { -d } else { d };
+            }
+        }
+        0.0
     }
 
     /// T-5089: whether track `slot` of `piece` terminates in a loose (dead) end at `end` (0 a, 1 b), with no station
@@ -367,18 +385,48 @@ impl Network {
             || (r.join[end] == crate::track::tracks::Join::Link && self.linked_ends(piece << 1 | end as u32, slot).is_empty())
     }
 
-    /// T-4991: `station_spread` for the platforms `plats` (piece, key, faces as that piece's own left and right; `first`
-    /// the first one's piece and middle) of a station whose stop nodes are `nodes`: the station tool's ghost asks it for
-    /// the platforms a click would add, before they exist. `n` names the station in a refusal.
-    pub fn spread_of(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, u8)], first: Option<(u32, f64)>) -> Result<Vec<Push>, Issue> {
-        self.spread_of_as(n, nodes, plats, first, false)
+    /// T-4991: `station_spread` for the platforms `plats` (`(piece, key, mid, faces as that piece's own left and right)`)
+    /// of a station whose stop nodes are `nodes`: the station tool's ghost asks it for the platforms a click would add,
+    /// before they exist. `n` names the station in a refusal.
+    pub fn spread_of(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, f64, u8)]) -> Result<Vec<Push>, Issue> {
+        self.spread_of_as(n, nodes, plats, false)
     }
 
-    fn spread_of_as(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, u8)], first: Option<(u32, f64)>, planned: bool) -> Result<Vec<Push>, Issue> {
-        // (a network not derived yet, a load's, has no shapes to read)
-        let Some((e, mid)) = first.filter(|&(e, _)| plats.iter().any(|p| p.2 != 0) && !self.edge_vert(e).is_empty()) else { return Ok(vec![]) };
+    /// T-3979: partition `plats` into parallel groups under `lanes_around`, compute each group's track pushes
+    /// independently, and check `spread_clear` across the union so non-parallel legs (wedges, joined stations) each
+    /// spread internally without spreading diverging legs apart.
+    fn spread_of_as(&self, n: u32, nodes: &[u32], plats: &[(u32, u8, f64, u8)], planned: bool) -> Result<Vec<Push>, Issue> {
+        if !plats.iter().any(|p| p.3 != 0) {
+            return Ok(vec![]);
+        }
         let plen = self.platform_len(n) as f64;
-        let Some((lanes, outside, faces, shift, k)) = self.lane_shifts(e, mid, plen, plats) else { return Ok(vec![]) };
+        let none = Issue::NoRoomToSpread { node: n };
+        let mut seen: Vec<u32> = vec![];
+        let mut out: Vec<Push> = vec![];
+        for &(e, _, mid, _) in plats {
+            if seen.contains(&e) || !self.edge_ok(e) || self.edge_vert(e).is_empty() {
+                continue;
+            }
+            let (pieces, pushes) = self.spread_group(n, e, mid, plen, nodes, plats, planned)?;
+            for p in pieces {
+                if !seen.contains(&p) {
+                    seen.push(p);
+                }
+            }
+            if !seen.contains(&e) {
+                seen.push(e);
+            }
+            out.extend(pushes);
+        }
+        if !self.spread_clear(&out, &[]) {
+            return Err(none);
+        }
+        Ok(out)
+    }
+
+    fn spread_group(&self, n: u32, e: u32, mid: f64, plen: f64, nodes: &[u32], plats: &[(u32, u8, f64, u8)], planned: bool) -> Result<(Vec<u32>, Vec<Push>), Issue> {
+        let Some((lanes, outside, faces, shift, k)) = self.lane_shifts(e, mid, plen, plats) else { return Ok((vec![e], vec![])) };
+        let group_pieces: Vec<u32> = lanes.iter().map(|l| l.piece).collect();
         let none = Issue::NoRoomToSpread { node: n };
         let last = lanes.len() - 1;
         if outside[0].is_some_and(|o| shift[0] > 1e-6 && (o - lanes[0].off) / k - shift[0] < TRACK_PITCH_M - 1e-6)
@@ -578,10 +626,7 @@ impl Network {
                 }
             }
         }
-        if !self.spread_clear(&out, &[]) {
-            return Err(none);
-        }
-        Ok(out)
+        Ok((group_pieces, out))
     }
 
     /// T-5088: whether every moved track of `pushes` keeps clearance from every other track in the network (at the same

@@ -13,7 +13,7 @@
 import { levelColour, rgbf } from "../game/palette";
 import { LEVELS } from "../game/types";
 import { levelOfCode } from "./levelCode";
-import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_TRAM, ST_ROOM, ST_SPAN, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_TRAM, ST_ROOM, ST_SPAN, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, pointInPoly, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
 import { readBoardHour, trainStands, type BoardHour, type CrowdedStretch } from "../game/boarding";
 import { UPGRADE } from "../game/upgrades";
@@ -39,7 +39,7 @@ import type { EditTouched } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel } from "./lineAhead";
 import { BAY_STRIDE } from "./terminalBays";
 import { BAND_RANGE, TRAFFIC_PICK_DIV, type TrafficBands } from "./lineBands";
-import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, PROBE_FS, PROBE_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS } from "./rendererShaders";
+import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, PROBE_FS, PROBE_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
 import { codeHidden, hidden as vis, levelShown, lotOff, modesHidden, pickSkip, stationOff, strokeMode } from "./visibility";
 import { edgesNear } from "./snapIndex";
 import { MARK_STRIDE } from "./markData";
@@ -176,6 +176,15 @@ export class NetworkRenderer {
   platSelBuf: WebGLBuffer | null = null;
   platStations = new Int32Array(0);
   platCount = 0;
+  /** T-3979: tapering wedge station polygons connecting diverging anchors */
+  wedgeFillProg!: WebGLProgram;
+  wedgeFillU: Record<string, WebGLUniformLocation | null> = {};
+  wedgeRimProg!: WebGLProgram;
+  wedgeRimU: Record<string, WebGLUniformLocation | null> = {};
+  wedgeFillVao: WebGLVertexArrayObject | null = null;
+  wedgePlatVao: WebGLVertexArrayObject | null = null;
+  wedgeRimVao: WebGLVertexArrayObject | null = null;
+  wedgeCount = 0;
   /** zoomed out, the connectors between dots (T-313): the two stations of each (index pairs), their
    * dots' centres (local units), and its VAO with the selected and faded flags; rebuilt by
    * syncGroups, so kept apart from `res` */
@@ -276,6 +285,12 @@ export class NetworkRenderer {
         if (d < bestD) [best, bestD] = [i, d];
       }
       if (best >= 0) return best;
+      if (!dots && n.stationWedges?.length) {
+        for (const w of n.stationWedges) {
+          if (this.drawnSelected(w.a) !== sel || this.stationHidden(w.a)) continue;
+          if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
+        }
+      }
     }
     return -1;
   }
@@ -342,6 +357,12 @@ export class NetworkRenderer {
       if (this.stationHidden(i)) continue;
       const s = this.drawnShapeOf(i, project);
       if (s && insideStation(s, px, py, padding)) return i;
+    }
+    if (this.stationStyle.boxes && this.net?.stationWedges?.length) {
+      for (const w of this.net.stationWedges) {
+        if (!this.drawnSelected(w.a) || this.stationHidden(w.a)) continue;
+        if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
+      }
     }
     return -1;
   }
@@ -533,6 +554,10 @@ export class NetworkRenderer {
     gl.uniform1i(gl.getUniformLocation(this.bridgeProg, "u_stline"), 11);
     this.platProg = compile(gl, PLATFORM_VS, PLATFORM_FS);
     this.platU = uniforms(gl, this.platProg, [...PROJECT_UNIFORMS, "u_viewport", "u_ring", "u_fixed", "u_pass_half", "u_pass_in", "u_one", "u_one_mid", "u_pass", "u_no_bp", "u_pixel", "u_track_w", "u_stline", "u_rgb", "u_alpha"]);
+    this.wedgeFillProg = compile(gl, WEDGE_FILL_VS, WEDGE_FILL_FS);
+    this.wedgeFillU = uniforms(gl, this.wedgeFillProg, [...PROJECT_UNIFORMS, "u_rgb", "u_alpha"]);
+    this.wedgeRimProg = compile(gl, WEDGE_RIM_VS, WEDGE_RIM_FS);
+    this.wedgeRimU = uniforms(gl, this.wedgeRimProg, [...PROJECT_UNIFORMS, "u_viewport", "u_half", "u_rgb", "u_alpha"]);
     this.selProg = compile(gl, SEL_VS, SEL_FS);
     this.selU = uniforms(gl, this.selProg, ["u_bbox", "u_css", "u_shapes", "u_count", "u_dpr", "u_height", "u_ink", "u_outline", "u_glow"]);
     this.selTex = texture(this, this.selData, "rgba32f", SEL_MAX * SEL_STRIDE, []);
@@ -906,6 +931,57 @@ export class NetworkRenderer {
       attrib(this, this.platProg, "a_sel", this.platSelBuf, 1, gl.FLOAT, 1);
     } else {
       this.platSelBuf = null;
+    }
+    // T-3979: tapering wedge station polygons connecting diverging anchors
+    const wedges = n.stationWedges, wc = wedges?.length ?? 0;
+    this.wedgeCount = wc;
+    if (wc > 0 && wedges) {
+      const PP = PLATFORM_POINTS, quads = PP - 1, vertsPer = quads * 6;
+      const fillV = new Float32Array(wc * vertsPer * 2), platV = new Float32Array(wc * vertsPer * 2);
+      const rimS = new Float32Array(wc * 12 * 4), rimC = new Float32Array(wc * 12 * 2);
+      const packStrip = (src: Float32Array, dst: Float32Array, off: number) => {
+        for (let i = 0; i < quads; i++) {
+          const a0 = i * 2, a1 = (i + 1) * 2, b0 = (2 * PP - 1 - i) * 2, b1 = (2 * PP - 2 - i) * 2;
+          const o = off + i * 12;
+          dst[o] = src[a0]; dst[o + 1] = src[a0 + 1];
+          dst[o + 2] = src[a1]; dst[o + 3] = src[a1 + 1];
+          dst[o + 4] = src[b0]; dst[o + 5] = src[b0 + 1];
+          dst[o + 6] = src[a1]; dst[o + 7] = src[a1 + 1];
+          dst[o + 8] = src[b1]; dst[o + 9] = src[b1 + 1];
+          dst[o + 10] = src[b0]; dst[o + 11] = src[b0 + 1];
+        }
+      };
+      const quadC = [-1, -1, 1, -1, -1, 1, 1, -1, 1, 1, -1, 1];
+      const packSeg = (vIdx: number, x0: number, y0: number, x1: number, y1: number) => {
+        for (let j = 0; j < 6; j++) {
+          const s = (vIdx + j) * 4, c = (vIdx + j) * 2;
+          rimS[s] = x0; rimS[s + 1] = y0; rimS[s + 2] = x1; rimS[s + 3] = y1;
+          rimC[c] = quadC[j * 2]; rimC[c + 1] = quadC[j * 2 + 1];
+        }
+      };
+      for (let k = 0; k < wc; k++) {
+        const w = wedges[k];
+        packStrip(w.outer, fillV, k * vertsPer * 2);
+        packStrip(w.inner, platV, k * vertsPer * 2);
+        const lastA = (PP - 1) * 2, firstB = (2 * PP - 1) * 2, lastB = PP * 2;
+        packSeg(k * 12, w.outer[0], w.outer[1], w.outer[firstB], w.outer[firstB + 1]);
+        packSeg(k * 12 + 6, w.outer[lastA], w.outer[lastA + 1], w.outer[lastB], w.outer[lastB + 1]);
+      }
+      const mkVao = (prog: WebGLProgram, name: string, data: Float32Array, size: number) => {
+        const vao = gl.createVertexArray()!;
+        this.res.push({ del: () => gl.deleteVertexArray(vao) });
+        gl.bindVertexArray(vao);
+        attrib(this, prog, name, buffer(this, data), size, gl.FLOAT, 0);
+        return vao;
+      };
+      this.wedgeFillVao = mkVao(this.wedgeFillProg, "a_pos", fillV, 2);
+      this.wedgePlatVao = mkVao(this.wedgeFillProg, "a_pos", platV, 2);
+      this.wedgeRimVao = mkVao(this.wedgeRimProg, "a_seg", rimS, 4);
+      attrib(this, this.wedgeRimProg, "a_corner", buffer(this, rimC), 2, gl.FLOAT, 0);
+    } else {
+      this.wedgeFillVao = null;
+      this.wedgePlatVao = null;
+      this.wedgeRimVao = null;
     }
     // zoomed out the connectors between dots (T-313) are built by syncGroups
 

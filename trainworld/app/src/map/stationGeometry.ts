@@ -490,6 +490,26 @@ export function insideStation(s: StationShape, x: number, y: number, padding = 0
   return stationDistance(s, x, y) <= padding;
 }
 
+/** T-3979: whether screen point `(px, py)` lies inside or within `padding` CSS px of local polygon `poly` (x, y pairs). */
+export function pointInPoly(poly: ArrayLike<number>, px: number, py: number, project: Project, padding = 0): boolean {
+  const n = poly.length >> 1;
+  if (n < 3) return false;
+  let inside = false, minD2 = Infinity;
+  let [ax, ay] = project(poly[(n - 1) * 2], poly[(n - 1) * 2 + 1]);
+  for (let i = 0; i < n; i++) {
+    const [bx, by] = project(poly[i * 2], poly[i * 2 + 1]);
+    if ((ay > py) !== (by > py) && px < ax + ((bx - ax) * (py - ay)) / (by - ay)) inside = !inside;
+    if (padding > 0) {
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+      const d2 = (px - (ax + dx * t)) ** 2 + (py - (ay + dy * t)) ** 2;
+      if (d2 < minD2) minD2 = d2;
+    }
+    ax = bx; ay = by;
+  }
+  return inside || (padding > 0 && minD2 <= padding * padding);
+}
+
 /** A station's upgrades as drawn, in its flags (network.ts, T-1416): its complex's waiting room on
  * this box, on the + side of the platform with ST_FLIP (facilityPlace.ts, T-1528), park and ride
  * (drawn as the complex's lot, parkingLots.ts), a terminal. ST_BUFFER (T-1527): a terminal where

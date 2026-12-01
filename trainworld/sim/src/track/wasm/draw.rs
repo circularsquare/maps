@@ -2136,6 +2136,9 @@ impl TrackApi {
         if let Some(parts) = self.across_parts(edge, s, platform, pick) {
             return self.station_pick_across(edge, s, platform, &parts, pick);
         }
+        if let Some(across::wedge::WedgePick::Parts(parts)) = self.wedge_parts(edge, s, platform, pick) {
+            return self.station_pick_wedge(edge, s, platform, &parts, pick);
+        }
         let Ok(one) = self.one_for(edge, s, pick) else { return vec![] };
         let recs = net.edge_recs[edge as usize].recs();
         let n = recs.len();
@@ -2314,6 +2317,12 @@ impl TrackApi {
         if kind != 4 {
             if let Some(parts) = self.across_parts(id, s, platform, pick) {
                 return self.station_across(&parts, &st, dry, pick);
+            }
+            if let Some(w) = self.wedge_parts(id, s, platform, pick) {
+                return match w {
+                    across::wedge::WedgePick::Parts(parts) => self.station_across(&parts, &st, dry, pick),
+                    across::wedge::WedgePick::TooNarrow => self.refuse(Issue::NoRoomToSpread { node: u32::MAX }),
+                };
             }
         }
         self.station_ops(None, &[(id, s)], &[], &st, dry, kind != 4, pick)

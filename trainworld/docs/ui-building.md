@@ -157,7 +157,9 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
   **Train station** (the default), **Tram stop**, **BRT station** and **Port**, remembered per browser (`build.stationKind`);
   on a phone one button showing the picked kind, which opens the four above the bar. **Station length** (the label left out on a phone) and its stepper, then the three template buttons **Side platforms**,
-  **Island platform** and **Single platform** (T-3963, track-and-service.md "Station templates"; `build.template`), and
+  **Island platform** and **Single platform** (T-3963, track-and-service.md "Station templates"; `build.template`; hovering
+  **Island platform** in a Y between diverging tracks of the same family and level auto-snaps a tapering wedge across
+  both legs when the narrow-tip centre-to-centre gap is at least 6 m, T-3979), and
   with Side platforms or Island platform picked, once the game has a piece of 3 or more tracks, the track count stepper
   (**2 tracks** to 16, hover "Tracks the station covers"; `build.stationTracks`, T-4774). They apply
   to a train station or tram stop; under BRT station or Port (or Auto over one) they stay in place, greyed [T-5033]. Each

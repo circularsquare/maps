@@ -1510,3 +1510,57 @@ export const PROBE_FS = `#version 300 es
 precision mediump float;
 out vec4 o;
 void main() { o = vec4(0.0); }`;
+
+// T-3979: tapering wedge station polygon fill and end-cap rim
+export const WEDGE_FILL_VS = `#version 300 es
+precision highp float;
+${PROJECT_GLSL}
+in vec2 a_pos;
+void main() {
+  gl_Position = project(a_pos);
+}`;
+
+export const WEDGE_FILL_FS = `#version 300 es
+precision mediump float;
+uniform vec3 u_rgb;
+uniform float u_alpha;
+out vec4 o;
+void main() {
+  o = vec4(u_rgb * u_alpha, u_alpha);
+}`;
+
+export const WEDGE_RIM_VS = `#version 300 es
+precision highp float;
+${PROJECT_GLSL}
+uniform vec2 u_viewport;
+uniform float u_half;
+in vec4 a_seg;
+in vec2 a_corner;
+out float v_d;
+void main() {
+  vec2 half_vp = u_viewport * 0.5;
+  vec4 a = project(a_seg.xy), b = project(a_seg.zw);
+  vec2 sa = a.xy / a.w * half_vp, sb = b.xy / b.w * half_vp;
+  vec2 d = sb - sa;
+  float len = length(d);
+  if (len < 1e-6) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); v_d = 0.0; return; }
+  vec2 u = d / len, n = vec2(-u.y, u.x);
+  float w = u_half + 1.0;
+  float along = a_corner.x < 0.0 ? -u_half : len + u_half;
+  float across = a_corner.y * w;
+  vec2 s = sa + u * along + n * across;
+  v_d = across;
+  gl_Position = vec4(s / half_vp, 0.0, 1.0);
+}`;
+
+export const WEDGE_RIM_FS = `#version 300 es
+precision mediump float;
+uniform vec3 u_rgb;
+uniform float u_alpha;
+uniform float u_half;
+in float v_d;
+out vec4 o;
+void main() {
+  float a = u_alpha * (1.0 - smoothstep(u_half - 0.5, u_half + 0.5, abs(v_d)));
+  o = vec4(u_rgb * a, a);
+}`;

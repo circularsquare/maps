@@ -576,6 +576,8 @@ export interface ClockState {
   apart?: number[];
   /** T-3964: each stop node of a joined station after its first, with the first: node id pairs, flat */
   joins?: number[];
+  /** T-3979: derived wedge pairs (`TrackApi.station_wedges`): flat 5-tuples `[nodeA, nodeB, turned, slotA, slotB]` */
+  wedges?: number[];
   /** the station buildings (T-2217, game/buildings.ts) */
   buildings?: BuildingInput[];
   /** T-4080: the named bus stops (`namedKeeps`); absent when none */

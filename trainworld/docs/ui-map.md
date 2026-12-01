@@ -577,6 +577,9 @@ number) and shows n as its symbol.
   fill (#a9cdf3) in a dark blue rim (#2f62b3), so they read as blueprint beside white built ones.
 - **Overlapping platforms are one shape** [T-217]: every dark shape first, then every white inside
   its rim, so one outline runs around the whole (a blueprint's rim and fill are its blue).
+- **Tapering wedge platforms** [T-3979]: two anchors of one station on diverging tracks whose inner faces
+  face each other across a 6–80 m gap (at most 45°) fuse into one tapering box with end-cap rims, a faint
+  grey tapered island surface between the inner tracks, and polygon picking across the interior.
 - **Inside the white** [T-236], over the crowd fill: the track and line strokes run through the
   box (drawn where a stencil marks the white, no wider than 30% of it, without casing). No platform
   edges are drawn [T-1121].
