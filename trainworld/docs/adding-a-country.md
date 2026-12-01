@@ -47,7 +47,7 @@ Take the first that holds; never take a source from memory.
    a scratch tree (docs/world-run.md "A scratch tree") and read its census-against-GHSL line before the run.
 3. **Census totals by unit** where the census gives people by district or finer in a file with a code that
    joins a polygon file's (COD-PS beside COD-AB, USCB's HDX geodatabases, an office's own geography
-   service): one `CONFIGS` entry in `pipeline/admin_totals.py`, no code; `admin_totals.py check <ISO2>`
+   service): one `ADMIN_TOTALS_CONFIGS` entry in `pipeline/country_rules.py` (imported as `admin_totals.CONFIGS`), no code; `admin_totals.py check <ISO2>`
    must pass (codes unique, every unit a total, parents' sums exact) and `dry <ISO2>` shows each zone's
    people before and after; after the rebuild, `shipped <ISO2>` reads the packs back unit by unit (the units the
    outlines hold whole sit near 1.00x their total: Azerbaijan 44 of 44 within 0.80-1.25x). A count older than about 2015 takes mode "shares" (GHSL's people per state
@@ -64,7 +64,7 @@ Take the first that holds; never take a source from memory.
 
 National figures, every archetype: call `tier0.worldbank(<ISO2>)` and `tier0.tertiary_share(<ISO2>)` for each country
 before the run. A tertiary share of None parks every zone with a campus on `university_rate`: find a national count
-for `tier0.NATIONAL_TERTIARY` (Bolivia's, T-3620), or relax those rows after the gate as Venezuela's (T-3399).
+for `country_rules.NATIONAL_TERTIARY` (Bolivia's, T-3620), or relax those rows after the gate as Venezuela's (T-3399).
    Record what you found in the register (N, G or ?) and file a P3 task for anything usable.
 
 An official server that refuses scripts: look for a mirror for 15 minutes, then put the URL in the notes
@@ -77,7 +77,7 @@ archetype.
 
     <tw>\pipeline\world_run.py step world_plan zones --countries XX --out <kit>\xx.json > artifacts\trainworld\t###-dry.log 2>&1
 
-Pick the zone rule from what the dry run shows (`world_plan.ZONE_RULES`, docs/zones.md 2):
+Pick the zone rule from what the dry run shows (`country_rules.ZONE_RULES`, docs/zones.md 2; all per-country tables live in `pipeline/country_rules.py`):
 
 | The dry run shows | Rule |
 |---|---|
@@ -120,7 +120,7 @@ Rule keys a new country may need (T-2294, T-2295):
   notes/T-2702.md did; smaller ones join a row rebuilt anyway.
 
 **Units drawn around the others** (Egypt's 14 "Zemam Out", each governorate's desert: GHSL's valley-edge villages fell
-into them, making desert zones of village strips and rings round the valley zones): name them in `world_plan.ABSORB`,
+into them, making desert zones of village strips and rings round the valley zones): name them in `country_rules.ABSORB`,
 which splits them among the units they wrap (T-2965). Metro rows naming them lose those units by hand under the plan
 lock before the dry run, or the zones step stops on a missing unit.
 
@@ -140,7 +140,7 @@ counts the people displaced round Karabakh at home, and GHS-POP had spread them 
 0 existing, T-3764). Phantom pixels inside districts whose totals hold (Afghanistan's 20,000-84,000 a pixel in district
 centres, against COD-PS 0.6-1.8) are left.
 
-**Land another side holds.** De facto lines are `world_plan.DE_FACTO` (real lines of control) and `LEFT_OUT` (a polygon
+**Land another side holds.** De facto lines are `country_rules.DE_FACTO` (real lines of control) and `country_rules.LEFT_OUT` (a polygon
 file; units mostly inside it are not zoned): occupied Ukraine, Abkhazia and South Ossetia (Natural Earth 4.1.0's
 breakaway polygons, T-3764). List each unit's share inside the polygons before the dry run: a unit the file fills a
 missing city into can pass a share of 0.5 (Gori, 51% with Tskhinvali, so Georgia's share is 0.8). Say in the report that
@@ -173,7 +173,7 @@ packs in grey); exit 1 when anything is flagged. Open the picture, fix every FLA
    (`world_plan.far_towns`, T-1984: "Unincorporated NT"); far islets with next to no one are a NOTE. Fix:
    the far unit to dead space. But when the flagged units are ordinary small units with parts hundreds of km
    apart (Malaysia's mukim: Pulai in Johor Bahru and in Kelantan), the geoBoundaries file has dissolved
-   same-named units into one feature: add the country to `world_plan.GB_SPLIT_FAR` (each far cluster its own
+   same-named units into one feature: add the country to `country_rules.GB_SPLIT_FAR` (each far cluster its own
    unit, T-1738) and dry run again. A unit's own islands holding under half its people (Gresik's Bawean) are a
    NOTE and stay: the planner keeps them too (`far_towns`, `FAR_SHARE`), and OSM's relation holds them anyway, so
    never split real islands.
@@ -294,7 +294,7 @@ Done when: every row is gated, dead space, or parked with a filed task.
 Only while no other run or join writes `data/packs`. Claim at least 6
 cores (a join on 2 timed out). A country whose built packs sum over 400,000 gravity zones (each pack's `zones` in
 `data/packs/<id>.json`; Brazil's 177 rows held 934,191) is refused by the solve and every row parks: before the join,
-give it `world_plan.SOLVE_REGIONS` (first-level units to regions of at most about 300,000, twin cities inside one),
+give it `country_rules.SOLVE_REGIONS` (first-level units to regions of at most about 300,000, twin cities inside one),
 a hand-built pack its entry in `intercity.SOLVE_REGION_PACKS`, and each row its `solve_region` under the plan lock. `<tc>\backup.py T### prejoin XX,<neighbours>`, then a `join.cmd` as the
 .cmd in 5:
 

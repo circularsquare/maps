@@ -101,6 +101,7 @@ from shapely import make_valid, union_all
 from shapely.geometry import mapping, shape
 
 import build_city as b
+from country_rules import NATIONAL, NATIONAL_TERTIARY, WB_STANDIN
 import netget
 from boundary_spikes import without_spikes
 import packio
@@ -443,19 +444,7 @@ def land_function(mask):
 
 
 # ---------------------------------------------------------------- national figures (World Bank)
-
-# places the World Bank leaves out: (employment-to-population ratio 15+, share aged 0-14, year, source)
-NATIONAL = {
-    "TW": (0.5616, 0.1172, 2024, "DGBAS manpower survey 2024, 11.61M employed over 20.66M aged 15+; Ministry of the "
-                                 "Interior household registration end 2024, 2,742,386 aged 0-14 of 23,400,220 (T-897)"),
-}
-
-
-# T-3762: places the World Bank does not list take a stand-in's employment and age shares, vulnerable employment and
-# GDP (nocar): Guadeloupe, Martinique and Saint-Barthelemy France's; French Guiana its neighbour Suriname's (closer in
-# age and employment than France's: a third of its people are under 15); the Caribbean Netherlands Curacao's; Anguilla
-# and Montserrat Antigua's. No tertiary figure is borrowed (tertiary_share: None)
-WB_STANDIN = {"GP": "FR", "MQ": "FR", "BL": "FR", "GF": "SR", "BQ": "CW", "AI": "AG", "MS": "AG"}
+# NATIONAL, WB_STANDIN, NATIONAL_TERTIARY live in country_rules.py (T-4651)
 
 
 def worldbank(iso2):
@@ -495,49 +484,6 @@ def worldbank(iso2):
 
 
 WB_TERTIARY = "https://api.worldbank.org/v2/country/{iso2}/indicator/{ind}?format=json&date=2010:2025&per_page=100"
-# places UNESCO leaves out: (tertiary students a resident, year, source, url)
-NATIONAL_TERTIARY = {
-    "TW": (1_094_829 / 23_400_220, 2023, "Ministry of Education, students in universities and colleges in school year 112 "
-           "(2023-24), 1,094,829 (doctoral, master's, bachelor's and junior college), over the registered population "
-           "at end 2024, 23,400,220 (T-3274)", "https://stats.moe.gov.tw/files/analysis/113_st_report.pdf"),
-    # the World Bank has no tertiary enrolment for either since 2010 (T-3518)
-    "NI": (193_116 / 6_823_613, 2023, "CNU (Consejo Nacional de Universidades) statistical yearbook, 2023 enrolment "
-           "193,116 as reported by Confidencial and La Prensa, over the World Bank's 2023 population, 6,823,613 "
-           "(the regime's 2024 claim is 180,220, 2026 claim over 200,000; T-3518)",
-           "https://www.laprensani.com/2024/11/18/nacionales/3401896-eduacion-universitaria-crisis-nicaragua"),
-    # no published count since 2018 (government 1,666,157): an independent estimate instead, 17% of ages 18-24
-    "VE": (0.17 * (0.6 * 2_706_262 + 2_220_181) / 28_300_854, 2023, "Observatorio de Universidades: about 17% of "
-           "ages 18-24 in university; 18-24 is 3.84M in 2023 (UN WPP via World Bank, 3/5 of ages 15-19 plus 20-24), "
-           "so about 653,000 students, over the 2023 population 28,300,854. Government's last count, 2018, is "
-           "1,666,157, not used (T-3518)",
-           "https://cotejo.info/2024/10/ct-nicolas-maduro-el-alcance-de-la-educacion-universitaria-en-venezuela-supera-a-cualquier-pais-en-la-region-mentira/"),
-    # the World Bank has no tertiary enrolment for Bolivia since 2010 (T-3620)
-    "BO": (476_270 / 0.784 / 11_816_299, 2020, "INE: 476,270 students in public universities in 2020 (as cited by Los "
-           "Tiempos, 2022-06-10), over the public share of tertiary enrolment, 78.4% in 2021 (Red IndicES as cited by "
-           "Chequeado): about 607,000 students, over the World Bank's 2020 population, 11,816,299 (T-3620)",
-           "https://www.lostiempos.com/node/570312"),
-    # the World Bank has no tertiary enrolment for these since 2010; Haiti has no usable count at all (T-3755)
-    "TT": (20_889 / 1_367_764, 2025, "UNESCO UIS enrolment in tertiary education, all programmes, 2025, 20,889, over the "
-           "World Bank's 2025 population, 1,367,764 (the Ministry of Education's 2019/20 digest counts 28,280 in public "
-           "institutions plus an estimated 16,193 in private ones, not used; T-3755)",
-           "https://api.uis.unesco.org/api/public/data/indicators?indicator=25053&geoUnit=TTO"),
-    "KY": (1_423 / 73_038, 2023, "UNESCO UIS enrolment in tertiary education, all programmes, 2023, 1,423, over the "
-           "World Bank's 2023 population, 73,038 (T-3755)",
-           "https://api.uis.unesco.org/api/public/data/indicators?indicator=25053&geoUnit=CYM"),
-    "BS": ((5_000 + 2_666) / 397_538, 2022, "University of The Bahamas, about 5,000 students across its campuses and "
-           "online (Board of Trustees statement, 2022-02), plus BTVI fall 2022 enrolment, 2,666 (Tribune, 2023-10-19), "
-           "over the World Bank's 2022 population, 397,538 (T-3755)",
-           "https://tribune242.com/news/2023/oct/19/btvi-saw-small-rise-enrolment-spring-2023-over-pre"),
-    "DM": (1_500 / 66_510, 2023, "Dominica State College, about 1,500 students (the college's own page, 2023), over the "
-           "World Bank's 2023 population, 66,510; excludes the UWI Open Campus and offshore medical schools (T-3755)",
-           "https://dsc.edu.dm/about/"),
-    # the World Bank has no tertiary enrolment for Iraq (T-3763)
-    "IQ": (1_333_610 / (46_118_793 - 2_517_534 - 2_401_724 - 1_599_871), 2024, "COSIT Annual Statistical Abstract 2024, "
-           "table 29/9: 1,333,610 students in universities, the Technical Education Commission and private colleges in "
-           "2023/24, the federal ministry's (the Kurdistan Region's universities are not in the table), over the 2024 "
-           "census outside Erbil, Sulaymaniyah and Duhok, 39,599,664; the Kurdistan Region taken at the same rate (T-3763)",
-           "https://cosit.gov.iq/documents/AAS2024/09.pdf"),
-}
 
 
 def tertiary_source(iso2):

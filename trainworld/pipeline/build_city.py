@@ -34,6 +34,7 @@ from shapely.geometry import mapping, shape
 from shapely import make_valid, union_all
 
 import airport_jobs
+from country_rules import PACK_COUNTRY
 import group_quarters
 import packio
 import regions
@@ -45,9 +46,6 @@ import wfh
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "raw")
 WORK = os.path.join(ROOT, "data", "work")
-# T-3762: a pack's country where its plan row's alpha-2 is a territory Natural Earth folds into another (world_plan.NE_INSIDE):
-# the world field, the market step and the registry give it that country, so the joint solve's border pairs must too
-PACK_COUNTRY = {"GP": "FR", "MQ": "FR", "GF": "FR", "BQ": "NL"}
 PACKS = os.path.join(ROOT, "data", "packs")
 UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-requests)"}
 R_EARTH = 6371008.8

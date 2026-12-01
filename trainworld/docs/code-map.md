@@ -556,7 +556,7 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
 - `tier0.py`: the adapter from global sources only (T-287), its borrowed curve read from
   `fitted_curves.json` (written by `pipeline/curves/t314_loo.py table`, T-314; `scale_to_units` the
   census totals by unit, `ghsl_people` GHSL's people per polygon); `admin_totals.py`: the generic
-  `admin_totals` reader, one CONFIGS entry per country (Indonesia, the Philippines; `check`, `ghsl`,
+  `admin_totals` reader, its per-country `CONFIGS` table in `country_rules.py` (Indonesia, the Philippines; `check`, `ghsl`,
   `dry`, `jobs`, `shipped`; T-2084, T-2108's workplace counts by unit, T-4647's read-back); `canada.py`: Canada's adapters;
   `england.py`: England's inputs for a tier 0 city (ITL3 outline, Census 2021 district totals;
   T-288; England's census upgrades go here, T-360); `france.py`: France's (départements
@@ -568,9 +568,15 @@ Run with `..\venv\Scripts\python.exe` (the maps venv).
   per-state caches in `data/work/usa/`; T-1016).
 - `register.py <ids> [--market] [--trips]`: a built batch's registry entries, boxes, market packs
   and local trips in one call (T-441).
+- `country_rules.py`: data-only per-country tables (`ZONE_RULES`, `ARCHETYPE`, `SOLVE_REGIONS`, `DE_FACTO`, `LEFT_OUT`,
+  `LINES`, `CORRIDORS`, `ABSORB`, `GB_SPLIT_FAR`, `NE_INSIDE`/`PACK_COUNTRY`, `NATIONAL`, `WB_STANDIN`,
+  `NATIONAL_TERTIARY`, `ADMIN_TOTALS_CONFIGS`; T-4651), imported by `world_plan.py`, `plan_sources.py`, `plan_zones.py`,
+  `tier0.py`, `admin_totals.py` and `build_city.py`.
 - `world_plan.py [check] [--fresh]`: the world plan (T-536), which metros get a pack, in what
   order, with which admin units, written to `pipeline/world_plan.json` (extents in
-  `data/work/worldplan/`); `check` adds the eight-pack test and the next-50 picture; `row <pack>
+  `data/work/worldplan/`); split with `plan_sources.py` (sources, `Pop`, `Unit`, Natural Earth, geoBoundaries, NUTS,
+  Geofabrik, ground distances) and `plan_zones.py` (whole-country zoning, `zone_groups`, `plan_zones`, `splice`; T-4651).
+  `check` adds the eight-pack test and the next-50 picture; `row <pack>
   <out.json>` plans one existing pack's metro as if the pack did not exist (a test build, T-537);
   `metros --countries US` plans a FUA country's metro rows alone, touching no other row (T-1015);
   `zones --countries ES[,PT]` a country's zone rows (T-723). `ground_detour.py`: its mountain gate's people detour on
