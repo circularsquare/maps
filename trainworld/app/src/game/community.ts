@@ -20,6 +20,20 @@ import { playedText } from "./gameTime";
 export type ShareView = "random" | "newest" | "top" | "liked" | "bookmarked";
 export type ReportReason = "offensive" | "fake-score" | "other";
 
+export interface ShareLineageNode {
+  share: string;
+  name: string;
+  flag?: string;
+  title?: string;
+  live: boolean;
+}
+export interface ShareLineage {
+  root: ShareLineageNode;
+  parent?: ShareLineageNode;
+  depth: number;
+  copies?: number;
+}
+
 export interface ShareRow {
   id: string; rev: number; name: string; city: string; points: number; lines: number; stations: number; day: number; likes: number; at: number;
   /** what the sharer calls it (T-3144); none on a share from before titles */
@@ -27,6 +41,9 @@ export interface ShareRow {
   /** T-3269: the sharer's flag, none while their name is hidden */
   flag?: string;
   sandbox?: boolean; copied?: boolean; copy?: boolean; liked?: boolean; mine?: boolean; rank?: number; game?: string; hidden?: unknown;
+  /** T-3413: server-issued hop signature for copyFromShare and server-resolved attribution (Stage 2) */
+  sig?: string;
+  lineage?: ShareLineage;
 }
 export interface ShareList { view: string; city: string; seed: string; count: number; rows: ShareRow[]; left?: number; perDay?: number }
 
@@ -134,7 +151,13 @@ export async function openSharedView(row: ShareRow, name: string): Promise<strin
   let bytes: Uint8Array;
   try {
     const gz = await fetchBytes(`trainworld/community/${encodeURIComponent(row.id)}/${row.rev}/save`, MAX_SHARED_SAVE); // i18n-ignore: URL or file path
-    bytes = await copyFromShare(gz, row.id);
+    bytes = await copyFromShare(gz, {
+      share: row.id,
+      rev: row.rev,
+      ...(row.name ? { by: row.name.slice(0, 40) } : {}),
+      ...(row.title ? { title: row.title.slice(0, 40) } : {}),
+      ...(row.sig ? { sig: row.sig } : {}),
+    });
   } catch (e) {
     if (e instanceof CopyRefused) return e.why === "version" ? t("community.errCopyVersion") : t("community.errCopyBad");
     const err = e as ApiError;

@@ -29,6 +29,7 @@ import { startAtPicked } from "./locate";
 import { Modal } from "./Modal";
 import { CommunityButton, ShareButton } from "./Community";
 import { refreshMyShares } from "../game/community";
+import { slotCopyTip } from "../game/lineageTip";
 import { Money } from "./MoneyText";
 import { gameSeconds, playedText } from "../game/gameTime";
 import { NewGameSheet } from "./NewGame";
@@ -125,7 +126,7 @@ export function SlotFacts({ slot, now, autosaved, mark, unsaved }: { slot: SaveS
  * one only in this browser. `panel`: the saves panel's, where that crossed cloud adds the game to the account. */
 export function SlotTitle({ slot, panel }: { slot: SaveSlot; panel?: boolean }) {
   return <strong>{slot.name}{slot.mode === "sandbox" && <span class="save-sandbox small" data-tip={t("savesPanel.sandboxTip")}>{t("savesPanel.sandbox")}</span>}
-    {slot.copy && <span class="save-sandbox small" data-tip={t("savesPanel.copyMarkTip")}>{t("savesPanel.copyMark")}</span>}<CloudMark slot={slot} panel={panel} /></strong>;
+    {slot.copy && <span class="save-sandbox small" data-tip={slotCopyTip(slot)}>{t("savesPanel.copyMark")}</span>}<CloudMark slot={slot} panel={panel} /></strong>;
 }
 
 /** T-988: the account's games are in use here (signed in, a server that keeps them); read as signals. */

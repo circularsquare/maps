@@ -7,7 +7,8 @@
 // start menu before the worker starts, and downloads or deletes the account's other games.
 
 import { t } from "../i18n";
-import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
+import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSlot, markDamaged, newGameId, rescueGood, leaseSlot, listSlots, readCloudDeletes, readStored, readSync, SAVE_LEVEL, stampOrigins, writeSlot, writeSync, type GameMode, type SaveCheck, type SaveSlot, type StoredSave, type SyncRecord, type ThumbPanel } from "./saveFile";
+export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS } from "./patientFetch";
 
@@ -80,11 +81,6 @@ export function whyText(why: string): string {
 /** Called on a 401: the session is dead (the main thread drops the token). */
 let tokenGone: () => void = () => {};
 export function onTokenGone(f: () => void) { tokenGone = f; }
-
-export function newGameId(): string {
-  const a = "abcdefghijkmnpqrstuvwxyz23456789", b = crypto.getRandomValues(new Uint8Array(12));
-  return Array.from(b, (v) => a[v % a.length]).join("");
-}
 
 /** A slot tied to this account and synced (not kept here only). */
 export const tiedTo = (rec: SyncRecord | null | undefined, ctx: CloudContext): rec is SyncRecord => !!rec && rec.acct === ctx.acct && !rec.local;

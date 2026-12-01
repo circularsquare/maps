@@ -11,7 +11,7 @@ import { foldLedger } from "./ledgerFold";
 import { shiftAt } from "../game/localTime";
 import { canvasReadsTrue } from "../map/canvasRead";
 import { saveNetKey } from "./demandCache";
-import { currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, SAVE_NEWER, trackFrameKind, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
+import { cleanLineage, currentZones, decodeSave, encodeSave, savedBorders, encodeSaveParts, isThisWorld, isRetiredTrackFormat, isOldTrackModel, newGameId, SAVE_NEWER, trackFrameKind, SAVE_FORMAT, START_CASH, NEW_LINE_CARS, START_CLOCK, listSlots, NO_CITIES, newGameName, WHOLE_PANEL, type NewGameSpec, type SlotSummary, type SaveHeader, type LoadConverted, cleanNewHeadways } from "./saveFile";
 import type { ToClock } from "./protocol";
 import { isMemoryFailure } from "../game/loadText";
 import { intoNewSlot, newClipBox, NO_MEMORY_TO_SAVE, saves } from "./slots";
@@ -22,13 +22,13 @@ import { openNetwork } from "./clockGround";
 import { drawnEdge, drawnLine, game, hex, putConvertedOnLoad, restart } from "./clockMain";
 import { gameNow, lineDays, loadLineDays, loadRegions, mergeLedger, putTodayGen, putTodayLast, regions, rounded, savedLineDays, savedRegions, settle, todayGen, unsettleAfter } from "./clockMoney";
 import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, modelDown, panicNow, panicOnLoad, panicWhy, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
-import { achievements, api, borders, city, copyOf, dayPinned, dayShift, demandBuilt, demandCosts, demandFine, diagramCities, emptyTrack, fares, frameSpec, goals, guide, guideWanted, home, hourLedger, ledger, ledgerDay, lineNotes, loan, modded, mode, newLineCars, newLineHeadway, newLineWeekendShare, opened, outlinesRead, packLngLat, putAchievements, putBorders, putCopyOf, putDemandBuilt, putDemandCosts, putDemandFine, putDiagramCities, putDiagramInside, putFares, putGoals, putGuide, putHiddenLines, putHome, putHourLedger, putLedger, putLineNotes, putLineShapes, putLoan, putMidLoad, putModded, putNewLineCars, putNewLineHeadway, putNewLineWeekendShare, putOpened, putRowsSent, putStars, send, setMode, setStartZone, stars, startZone, withModded } from "./clockState";
+import { achievements, api, borders, city, copyOf, dayPinned, dayShift, demandBuilt, demandCosts, demandFine, diagramCities, emptyTrack, fares, frameSpec, goals, guide, guideWanted, home, hourLedger, ledger, ledgerDay, lineage, lineNotes, loan, modded, mode, newLineCars, newLineHeadway, newLineWeekendShare, opened, outlinesRead, packLngLat, putAchievements, putBorders, putDemandBuilt, putDemandCosts, putDemandFine, putDiagramCities, putDiagramInside, putFares, putGoals, putGuide, putHiddenLines, putHome, putHourLedger, putLedger, putLineage, putLineNotes, putLineShapes, putLoan, putMidLoad, putModded, putNewLineCars, putNewLineHeadway, putNewLineWeekendShare, putOpened, putRowsSent, putStars, send, setMode, setStartZone, stars, startZone, withModded } from "./clockState";
 import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 /** `m`: the network and counts kept after the last edit, for a model that has stopped (a download still works) */
 function header(m: typeof kept = null): SaveHeader {
   const fleetBus = m ? m.fleetBus : api!.fleet_bus(), fleetFerry = m ? m.fleetFerry : api!.fleet_ferry(), fleetFerrySmall = m ? m.fleetFerrySmall : api!.fleet_ferry_small(), fleetFerryLarge = m ? m.fleetFerryLarge : api!.fleet_ferry_large(), fleetTram = m ? m.fleetTram : api!.fleet_tram();
-  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: gameNow(), cash: m?.cash ?? api!.cash(), ...loanToSave(loan), fleet: m?.fleet ?? api!.fleet(), fleetFast: m?.fleetFast ?? api!.fleet_fast(), ...(fleetBus ? { fleetBus } : {}), ...(fleetFerry ? { fleetFerry } : {}), ...(fleetFerrySmall ? { fleetFerrySmall } : {}), ...(fleetFerryLarge ? { fleetFerryLarge } : {}), ...(fleetTram ? { fleetTram } : {}), ledger: ledger.map(rounded), hours: hourLedger.map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(stars), goals: Object.fromEntries(goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(api!), fares, lineDays.size ? savedLineDays(true) : undefined, lineNotes), ...(diagramCities.length ? { schematic: [...diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: opened && [...opened], ...(demandFine ? { demandFine } : {}), ...(demandBuilt?.length ? { demandBuilt } : {}), ...(demandCosts && Object.keys(demandCosts).length ? { demandCosts } : {}), newCars: newLineCars, ...(Object.keys(newLineHeadway).length ? { newHeadway: newLineHeadway } : {}), ...(newLineWeekendShare !== null ? { newWeekendShare: newLineWeekendShare } : {}), ...(guide ? { guide } : {}), ...(achievements ? { achievements: Object.fromEntries(achievements) } : {}), ...(home ? { home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(modded ? { modded } : {}), ...(mode === "sandbox" && Object.keys(borders).length ? { borders: { ...borders } } : {}) };
+  return { game: "anitabuilder", format: SAVE_FORMAT, level: TrackApi.save_level(), city, region: WORLD_ID, cities: CITIES.map(c => c.id), clock: gameNow(), cash: m?.cash ?? api!.cash(), ...loanToSave(loan), fleet: m?.fleet ?? api!.fleet(), fleetFast: m?.fleetFast ?? api!.fleet_fast(), ...(fleetBus ? { fleetBus } : {}), ...(fleetFerry ? { fleetFerry } : {}), ...(fleetFerrySmall ? { fleetFerrySmall } : {}), ...(fleetFerryLarge ? { fleetFerryLarge } : {}), ...(fleetTram ? { fleetTram } : {}), ledger: ledger.map(rounded), hours: hourLedger.map(rounded), regions: savedRegions(rounded), stars: Object.fromEntries(stars), goals: Object.fromEntries(goals), ...savedLineRecords(m ? m.lineIds : loadedLineIds(api!), fares, lineDays.size ? savedLineDays(true) : undefined, lineNotes), ...(diagramCities.length ? { schematic: [...diagramCities] } : {}), mode, start: startZone, ...(dayPinned ? { dayShift } : {}), opened: opened && [...opened], ...(demandFine ? { demandFine } : {}), ...(demandBuilt?.length ? { demandBuilt } : {}), ...(demandCosts && Object.keys(demandCosts).length ? { demandCosts } : {}), newCars: newLineCars, ...(Object.keys(newLineHeadway).length ? { newHeadway: newLineHeadway } : {}), ...(newLineWeekendShare !== null ? { newWeekendShare: newLineWeekendShare } : {}), ...(guide ? { guide } : {}), ...(achievements ? { achievements: Object.fromEntries(achievements) } : {}), ...(home ? { home } : {}), ...(copyOf ? { copy: copyOf } : {}), ...(lineage ? { lineage } : {}), ...(modded ? { modded } : {}), ...(mode === "sandbox" && Object.keys(borders).length ? { borders: { ...borders } } : {}) };
 }
 
 /** The game as file bytes. The network and header are taken at once, before anything awaits. */
@@ -159,7 +159,16 @@ async function drawSummary(): Promise<SlotSummary> {
   const stations = stationXY.length;
   const cities = [...byCity].sort((x, y) => y[1] - x[1]).map(([c]) => c);
   const li = a.lines_info();
-  const summary: SlotSummary = { cities, lines: li.length / LINE_INFO_STRIDE, stations, cash: a.cash(), mode, ...(copyOf ? { copy: true } : {}) };
+  const hops = lineage?.hops, parent = hops?.at(-1), orig = hops && hops.length > 1 ? hops[0] : undefined;
+  const summary: SlotSummary = {
+    cities, lines: li.length / LINE_INFO_STRIDE, stations, cash: a.cash(), mode,
+    ...(copyOf ? {
+      copy: true,
+      ...(parent?.by ? { copyBy: parent.by } : {}),
+      ...(parent?.title ? { copyTitle: parent.title } : {}),
+      ...(orig?.by && orig.share !== parent?.share ? { origBy: orig.by } : {}),
+    } : {}),
+  };
   try {
     // T-3705: a browser that makes up a canvas's pixels gets no picture rather than a made-up one
     if (typeof OffscreenCanvas === "undefined" || !canvasReadsTrue()) return summary;
@@ -281,7 +290,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   const decoded = await decodeSave(bytes);
   const { track } = decoded;
   const h: SaveHeader = currentZones(fresh
-    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newHeadway: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, home: undefined, borders: undefined, ...newGameHeader(fresh) }
+    ? { ...decoded.header, clock: startClock(fresh), cash: START_CASH, loan: undefined, loanPay: undefined, loanDays: undefined, ledger: [], hours: [], regions: undefined, lineDays: undefined, stars: undefined, goals: undefined, notes: undefined, newCars: undefined, newHeadway: undefined, newWeekendShare: undefined, guide: undefined, achievements: undefined, home: undefined, copy: undefined, lineage: undefined, borders: undefined, ...newGameHeader(fresh) }
     : decoded.header);
   if (!isThisWorld(h)) throw new Error("This save is for another world.");
   if (isRetiredTrackFormat(track)) throw new Error("This save is from an older version of the game and no longer opens.");
@@ -343,7 +352,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   putNewLineHeadway(cleanNewHeadways(h.newHeadway));
   putGuide(h.mode === "sandbox" ? undefined : h.guide);
   putHome(h.home);
-  putCopyOf(!fresh && typeof h.copy === "string" && h.copy ? h.copy : undefined);
+  putLineage(fresh ? { origin: newGameId(), ...(fresh.start ? { real: fresh.start } : {}) } : cleanLineage(h.lineage, h.copy), fresh ? undefined : typeof h.copy === "string" && h.copy ? h.copy : undefined);
   putModded(withModded(h.modded));
   putBorders(h.mode === "sandbox" ? savedBorders(h.borders) : {});
   api!.set_cash(h.cash + unsettleAfter(h.clock));
@@ -378,7 +387,7 @@ export function setNewGame(spec?: NewGameSpec) {
   putDemandCosts(undefined);
   putGuide(guideWanted && g.mode === "normal" && !saves.testPage ? { done: 0, ...(g.start ? {} : { zoom: true as const }) } : undefined);
   putHome(undefined);
-  putCopyOf(undefined);
+  putLineage({ origin: newGameId(), ...(spec?.real && spec.start ? { real: spec.start } : {}) });
   putModded(withModded(undefined));
   putBorders({});
   putFares(startFares(spec));

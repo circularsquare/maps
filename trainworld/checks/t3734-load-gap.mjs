@@ -79,7 +79,7 @@ try {
     if (what === 'open') return void cc.manageSaveSlot('open', a);
     if (what === 'restore') return void cc.manageSaveSlot('restore', a);
     if (what === 'file') return void cc.importGame(new File([(await sf.readStored(a)).bytes], 'gap check.save'));
-    if (what === 'view') return void cc.openView(await ss.copyFromShare((await sf.readStored(a)).bytes, 'abcdefgh'), 'viewed');
+    if (what === 'view') return void cc.openView(await ss.copyFromShare((await sf.readStored(a)).bytes, { share: 'abcdefgh' }), 'viewed');
     throw new Error('no call ' + what);
   }, [what, a]);
   const slotsNow = () => call('slots');

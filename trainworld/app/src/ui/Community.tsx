@@ -10,6 +10,7 @@ import { CITIES, zoneCountry } from "../game/cities";
 import { ALL_COUNTRIES, REGION_REALMS, realmName, regionOf } from "../game/realms";
 import { accountOpen, accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
 import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares, linkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, sharePhase, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
+import { shareCopyTip } from "../game/lineageTip";
 import { saveSlotsState } from "../workers/clockClient";
 import { pointsScore, pointsShort } from "../game/points";
 import { shade, theme as colourTheme } from "../game/ui";
@@ -82,10 +83,11 @@ function useDrawing(row: ShareRow): { s: DecodedShare | null; failed: boolean } 
 
 function PointsLine({ row }: { row: ShareRow }) {
   const city = row.city ? cityName(row.city) : "", points = row.points > 0 ? t("leaderboard.value", { points: pointsShort(row.points) }) : "";
+  const tip = row.copied ? shareCopyTip(row.lineage) : undefined;
   return <div class="small muted num cm-facts">
     {city && <span>{city}</span>}
     {points && <span>{points}</span>}
-    {row.sandbox && <span class="save-sandbox small">{row.copied ? t("savesPanel.copyMark") : t("savesPanel.sandbox")}</span>}
+    {row.sandbox && <span class="save-sandbox small" data-tip={tip}>{row.copied ? t("savesPanel.copyMark") : t("savesPanel.sandbox")}</span>}
   </div>;
 }
 

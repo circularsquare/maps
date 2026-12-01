@@ -15,7 +15,7 @@ import { kindOfIn, rowOfDay, rowOfIn, type DayRow, type HolidayData } from "../g
 import { shiftAt } from "../game/localTime";
 import { between, lagged, table, type KindOf, type PerHour } from "../game/moneyTiming";
 import { type PackedOutlines } from "../map/coarseOutlines";
-import { NEW_LINE_CARS, START_CLOCK, type GameMode, type DayLedger, type HourLedger, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved } from "./saveFile";
+import { NEW_LINE_CARS, START_CLOCK, type GameMode, type DayLedger, type HourLedger, type NewGameSpec, type NewHeadways, type GuideSave, type Achieved, type SaveLineage } from "./saveFile";
 import type { FromClock } from "./protocol";
 
 /** Run 0 of each line is resampled this often (m) for the renderer's line texture. */
@@ -227,7 +227,9 @@ export let guide: GuideSave | undefined;
 export let guideWanted = false;
 /** T-2395: where the game opens (`SaveHeader.home`); undefined: none */
 export let home: string | undefined;
-/** T-3115: the Community share this game is a copy of (`SaveHeader.copy`); undefined: the player's own */
+/** T-3413: this game's lineage (`SaveHeader.lineage`): random origin id, ancestor Community shares, optional real id */
+export let lineage: SaveLineage | undefined;
+/** T-3115, T-3413: the immediate Community share this game is a copy of (derived from `lineage.hops`); undefined: the player's own */
 export let copyOf: string | undefined;
 /** T-3707: why this page's games are modded (the "modded" message), and the game in hand's reasons (`SaveHeader.modded`):
  * its own and the page's, never fewer; undefined for the published game's own */
@@ -426,7 +428,7 @@ export let trackVersion = 0;
 export function putAchievements(v: typeof achievements) { achievements = v; }
 export function putApi(v: typeof api) { api = v; }
 export function putClk(v: typeof clk) { clk = v; }
-export function putCopyOf(v: typeof copyOf) { copyOf = v; }
+export function putLineage(v: typeof lineage, legacyCopy?: string) { lineage = v; copyOf = v?.hops?.at(-1)?.share ?? (legacyCopy || undefined); }
 export function putDemandBuilt(v: typeof demandBuilt) { demandBuilt = v; }
 export function putDemandCosts(v: typeof demandCosts) { demandCosts = v; }
 export function putDemandFine(v: typeof demandFine) { demandFine = v; }

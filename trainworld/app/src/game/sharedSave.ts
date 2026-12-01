@@ -20,7 +20,7 @@ import { isLineShape } from "./lineShape";
 import { decompressGzip } from "../workers/gzip";
 import { GZIP_DAMAGED } from "../workers/gzipCore";
 import { DAYS_KEPT } from "../workers/ledgerFold";
-import { encodeSave, isNewerTrackFormat, isRetiredTrackFormat, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, type SaveHeader } from "../workers/saveFile";
+import { appendLineageHop, cleanLineage, encodeSave, isLineageShare, isNewerTrackFormat, isRetiredTrackFormat, isSaveLineage, isThisWorld, NEW_HEADWAY_KINDS, SAVE_FORMAT, SAVE_HEADER_FIELDS, SAVE_LEVEL, SAVE_MAGIC, savedBorders, stripLineageSnapshots, type LineageHop, type SaveHeader } from "../workers/saveFile";
 
 /** shonei-server's MaxTwCommunitySave and MaxTwCommunitySaveUnpacked, the same as one account save's (T-3642) */
 export const MAX_SHARED_SAVE = 4 << 20;
@@ -68,7 +68,7 @@ const FIELDS: Record<keyof SaveHeader, (v: unknown) => boolean> = {
   mode: opt((m) => m === "normal" || m === "sandbox"), start: opt(str), dayShift: opt((v) => typeof v === "number" && Number.isFinite(v)), opened: opt(arr(str)),
   demandFine: opt(arr(str)), demandBuilt: opt(arr(arr(str))), demandCosts: opt(rec((v) => Array.isArray(v) && v.length >= 5 && v.length <= 7 && v.every((x) => num(x) && (x as number) >= 0))), newCars: opt(num), newWeekendShare: opt(num), newHeadway: opt((v) => plain(v) && Object.keys(v).every((k) => (NEW_HEADWAY_KINDS as readonly string[]).includes(k)) && Object.values(v).every((h) => Array.isArray(h) && (h.length === 3 || h.length === 5) && h.every(num))), level: opt(num),
   guide: opt(plain), achievements: opt(rec((a) => plain(a) && num(a.at) && opt(str)(a.of) && opt(num)(a.v) && opt(arr(str))(a.in))),
-  home: opt(str), copy: opt(str), modded: opt(arr(str)),
+  home: opt(str), copy: opt(str), lineage: opt(isSaveLineage), modded: opt(arr(str)),
   borders: opt((v) => plain(v) && Object.keys(savedBorders(v)).length === Object.keys(v).length),
 };
 
@@ -126,8 +126,9 @@ async function readChecked(gz: Uint8Array, own = false): Promise<{ header: SaveH
 export async function forShare(bytes: Uint8Array): Promise<Uint8Array | "big" | null> {
   try {
     const { header, track } = await readChecked(bytes, true);
-    const { guide: _g, copy: _c, ...rest } = header;
-    const out = await encodeSave(recentRegions(rest), track);
+    const { guide: _g, copy: legacyCopy, lineage, ...rest } = header;
+    const kept = lineage ? stripLineageSnapshots(cleanLineage(lineage, legacyCopy)) : legacyCopy ? cleanLineage(undefined, legacyCopy) : undefined;
+    const out = await encodeSave(recentRegions({ ...rest, ...(kept ? { lineage: kept } : {}) }), track);
     await readChecked(out); // every check `copyFromShare` makes, so what goes up opens
     return out;
   } catch (e) { return e instanceof CopyRefused && e.why === "big" ? "big" : null; }
@@ -145,10 +146,14 @@ function recentRegions(h: SaveHeader): SaveHeader {
   return { ...h, regions };
 }
 
-/** A shared save, as downloaded, checked and made the viewer's copy of share `id`: tagged with it (so its figures
- * never rank), no Getting started card. Throws CopyRefused. */
-export async function copyFromShare(gz: Uint8Array, id: string): Promise<Uint8Array> {
+/** A shared save, as downloaded, checked and made the viewer's copy of share `hop`: tagged with its lineage (so its
+ * figures never rank and earlier hops stay intact), no Getting started card. Throws CopyRefused. */
+export async function copyFromShare(gz: Uint8Array, hop: LineageHop): Promise<Uint8Array> {
+  if (!isLineageShare(hop?.share)) throw new CopyRefused("bad");
   const { header, track } = await readChecked(gz);
-  const { guide: _g, ...rest } = header;
-  return encodeSave({ ...rest, copy: id }, track);
+  const { guide: _g, copy: legacyCopy, lineage, ...rest } = header;
+  const base = lineage ? stripLineageSnapshots(cleanLineage(lineage, legacyCopy)) : legacyCopy ? cleanLineage(undefined, legacyCopy) : undefined;
+  const next = appendLineageHop(base, hop);
+  const parent = next.hops?.at(-1)?.share;
+  return encodeSave({ ...rest, ...(parent ? { copy: parent } : {}), lineage: next }, track);
 }

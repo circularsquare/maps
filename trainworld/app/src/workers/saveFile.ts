@@ -179,15 +179,157 @@ export interface SaveHeader {
   achievements?: Record<string, Achieved>;
   /** T-2395: where the game opens, a zone id or `WORLD_HOME`; absent: as `startOpenFit` picks */
   home?: string;
-  /** T-3115: the Community share this game is a copy of (game/sharedSave.ts); a copy plays as normal but its
-   * figures never reach the leaderboards. Absent for a game of the player's own */
+  /** T-3115: the Community share this game is a copy of (game/sharedSave.ts); legacy, migrated to `lineage` on load */
   copy?: string;
+  /** T-3413: save lineage, original author and copies (notes/T-3413.md) */
+  lineage?: SaveLineage;
   /** T-3707: why the game is modded (game/modded.ts: a mod's name, "unofficial build", "site:<host>"), every reason
    * seen, never removed; a modded game's figures never reach the leaderboards. Absent for the published game's */
   modded?: string[];
   /** T-4617: a sandbox's border multipliers the player set, by country pair ("DE|FR", alphabetical ISO 3166 codes), each
    * the long-trip factor chosen, 0 to 1 (`savedBorders`); absent for none, and never read outside a sandbox */
   borders?: Record<string, number>;
+}
+
+/** T-3413: one Community share a save was copied from (notes/T-3413.md). */
+export interface LineageHop {
+  /** Community share id (/^[a-z2-9]{8}$/) */
+  share: string;
+  /** Share rev at copy time (positive integer) */
+  rev?: number;
+  /** Snapshot display name for offline/local display only; server ignores on upload and resolves live */
+  by?: string;
+  /** Snapshot share title (<= 40 chars) for offline/local display only */
+  title?: string;
+  /** Server HMAC-SHA256 tag (22 base64url chars) proving this hop was issued by shonei-server */
+  sig?: string;
+}
+
+/** T-3413: save lineage, original author and copies (notes/T-3413.md). */
+export interface SaveLineage {
+  /** Random 12-char id generated once when the game is created (same alphabet as newGameId()).
+   *  Deterministic across re-saves; never an account or device id. */
+  origin: string;
+  /** Ancestor shares, oldest first (max 8). hops[0] is always the original; hops[last] is the immediate parent. */
+  hops?: LineageHop[];
+  /** Number of intermediate hops elided between hops[0] and hops[1] when depth exceeds 8. */
+  skipped?: number;
+  /** Built-in real-network start id (e.g. "nyc"), if started from packs/real/<id>.save. */
+  real?: string;
+}
+
+export const MAX_LINEAGE_HOPS = 8;
+const LINEAGE_ORIGIN_RE = /^[a-z2-9]{12}$/;
+const LINEAGE_SHARE_RE = /^[a-z2-9]{8}$/;
+const LINEAGE_SIG_RE = /^[A-Za-z0-9_-]{16,32}$/;
+
+/** Random 12-char id (unambiguous lowercase + digits 2-9), used for cloud game ids and save lineage origins. */
+export function newGameId(): string {
+  const a = "abcdefghijkmnpqrstuvwxyz23456789", b = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(b, (v) => a[v % a.length]).join("");
+}
+
+export function isLineageShare(v: unknown): v is string {
+  return typeof v === "string" && LINEAGE_SHARE_RE.test(v);
+}
+
+export function isLineageHop(v: unknown): v is LineageHop {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  if (!isLineageShare(o.share)) return false;
+  if (o.rev !== undefined && (typeof o.rev !== "number" || !Number.isInteger(o.rev) || o.rev <= 0)) return false;
+  if (o.by !== undefined && (typeof o.by !== "string" || o.by.length > 40)) return false;
+  if (o.title !== undefined && (typeof o.title !== "string" || o.title.length > 40)) return false;
+  if (o.sig !== undefined && (typeof o.sig !== "string" || !LINEAGE_SIG_RE.test(o.sig))) return false;
+  return true;
+}
+
+export function isSaveLineage(v: unknown): v is SaveLineage {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  if (typeof o.origin !== "string" || !LINEAGE_ORIGIN_RE.test(o.origin)) return false;
+  if (o.hops !== undefined && (!Array.isArray(o.hops) || o.hops.length > MAX_LINEAGE_HOPS || !o.hops.every(isLineageHop))) return false;
+  if (o.skipped !== undefined && (typeof o.skipped !== "number" || !Number.isInteger(o.skipped) || o.skipped < 0)) return false;
+  if (o.real !== undefined && (typeof o.real !== "string" || o.real.length > 40)) return false;
+  return true;
+}
+
+/** Strip ASCII control characters (`ui/tip.ts` formatting codes) and clamp to 40 chars. */
+function cleanLineageText(s: unknown): string | undefined {
+  if (typeof s !== "string") return undefined;
+  const out = s.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40);
+  return out || undefined;
+}
+
+function cleanHop(h: unknown): LineageHop | null {
+  if (typeof h !== "object" || h === null || Array.isArray(h)) return null;
+  const o = h as Record<string, unknown>;
+  if (!isLineageShare(o.share)) return null;
+  const by = cleanLineageText(o.by), title = cleanLineageText(o.title);
+  return {
+    share: o.share,
+    ...(typeof o.rev === "number" && Number.isInteger(o.rev) && o.rev > 0 ? { rev: o.rev } : {}),
+    ...(by ? { by } : {}),
+    ...(title ? { title } : {}),
+    ...(typeof o.sig === "string" && LINEAGE_SIG_RE.test(o.sig) ? { sig: o.sig } : {}),
+  };
+}
+
+/** T-3413: read `SaveHeader.lineage`, keeping valid fields/hops rather than dropping copy status on one bad field,
+ *  migrating legacy `SaveHeader.copy`, or generating a fresh origin if absent. */
+export function cleanLineage(v: unknown, legacyCopy?: unknown, real?: string): SaveLineage {
+  const o = typeof v === "object" && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : null;
+  const origin = o && typeof o.origin === "string" && LINEAGE_ORIGIN_RE.test(o.origin) ? o.origin : newGameId();
+  const hops: LineageHop[] = [];
+  let skipped = o && typeof o.skipped === "number" && Number.isInteger(o.skipped) && o.skipped > 0 ? o.skipped : 0;
+  if (o && Array.isArray(o.hops)) {
+    for (const raw of o.hops) {
+      const cleaned = cleanHop(raw);
+      if (cleaned) hops.push(cleaned);
+    }
+    while (hops.length > MAX_LINEAGE_HOPS) {
+      hops.splice(1, 1);
+      skipped++;
+    }
+  }
+  if (!hops.length && isLineageShare(legacyCopy)) hops.push({ share: legacyCopy });
+  const r = cleanLineageText(o?.real) ?? cleanLineageText(real);
+  return {
+    origin,
+    ...(hops.length ? { hops } : {}),
+    ...(skipped && hops.length ? { skipped } : {}),
+    ...(r ? { real: r } : {}),
+  };
+}
+
+/** T-3413: drop snapshot display fields (`by`, `title`, `sig`) from all hops, keeping only share ids and revs. */
+export function stripLineageSnapshots(l: SaveLineage): SaveLineage {
+  const hops = l.hops?.map(({ share, rev }) => (rev !== undefined ? { share, rev } : { share }));
+  return {
+    origin: l.origin,
+    ...(hops?.length ? { hops } : {}),
+    ...(l.skipped && hops?.length ? { skipped: l.skipped } : {}),
+    ...(l.real ? { real: l.real } : {}),
+  };
+}
+
+/** T-3413: append a Community share hop, keeping `hops[0]` (original) and capping at `MAX_LINEAGE_HOPS`. */
+export function appendLineageHop(base: SaveLineage | undefined, hop: LineageHop): SaveLineage {
+  const cleaned = cleanHop(hop);
+  if (!cleaned) throw new Error("invalid lineage hop share");
+  const b = cleanLineage(base);
+  const hops = [...(b.hops ?? [])];
+  let skipped = b.skipped ?? 0;
+  if (hops.at(-1)?.share === cleaned.share) {
+    hops[hops.length - 1] = { ...hops[hops.length - 1], ...cleaned };
+  } else {
+    hops.push(cleaned);
+    while (hops.length > MAX_LINEAGE_HOPS) {
+      hops.splice(1, 1);
+      skipped++;
+    }
+  }
+  return { origin: b.origin, hops, ...(skipped ? { skipped } : {}), ...(b.real ? { real: b.real } : {}) };
 }
 
 /** T-4617: a border pair as `SaveHeader.borders` keys it: two different codes, in order */
@@ -217,7 +359,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, fleet: true, fleetFast: true,
   fleetBus: true, fleetFerry: true, fleetFerrySmall: true, fleetFerryLarge: true, fleetTram: true, fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
-  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, guide: true, achievements: true, home: true, copy: true, modded: true, borders: true,
+  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, guide: true, achievements: true, home: true, copy: true, lineage: true, modded: true, borders: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
 export const SAVE_HEADER_FIELDS: ReadonlySet<string> = new Set(Object.keys(HEADER_FIELDS));
@@ -531,8 +673,12 @@ export interface SlotSummary {
   cash: number;
   /** T-728; absent in slots written before it */
   mode?: GameMode;
-  /** T-3115: a copy of a shared network (`SaveHeader.copy`); absent otherwise */
+  /** T-3115: a copy of a shared network (`SaveHeader.copy` / `SaveHeader.lineage.hops`); absent otherwise */
   copy?: boolean;
+  /** T-3413: snapshot attribution for the Saves panel Copy hover (absent for unattributed copies or own games) */
+  copyBy?: string;
+  copyTitle?: string;
+  origBy?: string;
 }
 
 /** One city's panel in a save's picture (T-894): its registry id ("" for an unnamed panel over the
@@ -804,7 +950,7 @@ export async function listSlots(): Promise<SaveSlot[]> {
     // backups and account copy are still offered, and `at` 0 puts it last
     if (s === UNREADABLE) return [{ key, name: slotName(key), at: 0, day: 0, damaged: true, unreadable: true, cloud: syncs[i] }];
     if (syncs[i]) seeSync(key, syncs[i]);
-    return [{ key, name: slotName(key, s), at: s.at, day: s.day, thumb: s.thumb, panels: s.panels, shade: s.shade, cities: s.cities, lines: s.lines, stations: s.stations, cash: s.cash, mode: s.mode, ...(s.copy ? { copy: true } : {}), ...(s.damaged ? { damaged: true } : {}), cloud: syncs[i], origin: s.origin, edit: s.edit }];
+    return [{ key, name: slotName(key, s), at: s.at, day: s.day, thumb: s.thumb, panels: s.panels, shade: s.shade, cities: s.cities, lines: s.lines, stations: s.stations, cash: s.cash, mode: s.mode, ...(s.copy ? { copy: true } : {}), ...(s.copyBy ? { copyBy: s.copyBy } : {}), ...(s.copyTitle ? { copyTitle: s.copyTitle } : {}), ...(s.origBy ? { origBy: s.origBy } : {}), ...(s.damaged ? { damaged: true } : {}), cloud: syncs[i], origin: s.origin, edit: s.edit }];
   }).sort((a, b) => b.at - a.at);
 }
 
