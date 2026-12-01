@@ -262,18 +262,32 @@ pub struct StationWait {
     pub lines: Vec<u32>,
 }
 
-/// The shared stretches line `line` leaves station `node` on in period `q` (`groups`, worked out now).
+/// The shared stretches line `line` (or any of its shares, T-3335) leaves station `node` on in period `q`
+/// (`groups`, worked out now). Other lines are reported by their player line id, excluding `line` itself.
 pub fn station_waits(net: &Network, svc: &Service, line: u32, node: u32, q: usize) -> Vec<StationWait> {
-    let Some(ls) = svc.lines.get(line as usize) else { return vec![] };
+    if svc.lines.get(line as usize).is_none() {
+        return vec![];
+    }
+    let shares = net.line_shares(line);
+    let targets: Vec<(u32, Vec<u32>)> = shares.iter().map(|&s| (s, net.share_stop_nodes(line, s, node))).collect();
     let mut out: Vec<StationWait> = vec![];
     for g in groups(net, svc) {
         if g.q as usize != q {
             continue;
         }
-        let Some(m) = g.members.iter().find(|m| m.line == line && ls.stop_node(m.run as usize, m.k as usize) == Some(node)) else { continue };
-        let mut lines: Vec<u32> = g.members.iter().map(|x| x.line).filter(|&x| x != line).collect();
+        let Some(m) = g.members.iter().find(|m| {
+            targets.iter().any(|(s, nodes)| {
+                *s == m.line && svc.lines.get(*s as usize).and_then(|ls| ls.stop_node(m.run as usize, m.k as usize)).is_some_and(|n| nodes.contains(&n))
+            })
+        }) else {
+            continue;
+        };
+        let mut lines: Vec<u32> = g.members.iter().map(|x| net.line_parent(x.line)).filter(|&x| x != line).collect();
         lines.sort_unstable();
         lines.dedup();
+        if lines.is_empty() {
+            continue;
+        }
         out.push(StationWait { run: m.run, wait: g.wait, even: g.wait / g.factor, lines });
     }
     out

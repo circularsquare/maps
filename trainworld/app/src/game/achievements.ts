@@ -510,11 +510,11 @@ function demandFiguresOf(w: AchWorld, d: DayDemand, v: DemandView, cx: Complexes
   sleeperParts.begin(w.w, v === sleeperView);
   if (!freshNow()) sleeperView = v;
   for (const { l, st } of run) {
+    if (l.twinOf) continue;
     const dm = v.lines.get(l.id);
     if (!dm || !lineFiguresIn(v, l.id, l.stops.length)) { covered = false; continue; }
-    // T-3333: a line on both pairs counts its hidden twin's riders as its own; the twin is not a line of its own
-    const riders = dm.ridersPerDay + (st.twin ? v.lines.get(st.twin)?.ridersPerDay ?? 0 : 0);
-    if (!l.twinOf && (!line || riders > line.v!)) line = { of: l.name, v: riders };
+    // T-3335: demandSums folds quad shares into their line, so dm.ridersPerDay is already the whole line
+    if (!line || dm.ridersPerDay > line.v!) line = { of: l.name, v: dm.ridersPerDay };
     const s = sleeperParts.get(l.id, () => longestRide(l, st, dm.loads, dm.board));
     if (s >= SLEEPER_S && (!sleeper || s / 3600 > sleeper.v!)) sleeper = { of: l.name, v: s / 3600 };
   }

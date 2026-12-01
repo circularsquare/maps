@@ -66,6 +66,14 @@ export interface StationDemand {
   transfers?: number;
 }
 
+/** T-3335: per-share boarding arrays kept apart for the boarding account (`packRiders`, `packArrivals`) while
+ * `DemandView.lines` holds the whole line (all shares folded together). */
+export interface ShareBoard {
+  board: Float32Array[];
+  alight: Float32Array[];
+  arrive?: Float32Array[];
+}
+
 export interface DemandView {
   /** the demand client's solve number this came from */
   version: number;
@@ -86,6 +94,8 @@ export interface DemandView {
   tripsPerDay: number;
   railTripsPerDay: number;
   lines: Map<string, LineDemand>;
+  /** T-3335: unfolded per-share boarding arrays for lines with quad shares; absent when no line has shares */
+  shareBoard?: Map<string, ShareBoard>;
   stations: Map<string, StationDemand>;
   /** The same lines and stations by trip purpose, for the map's purpose filter (T-158); the
    * purposes add up to `lines` and `stations`. Absent purposes carried no riders. Keyed by the

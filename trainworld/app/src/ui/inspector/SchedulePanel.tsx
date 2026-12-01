@@ -51,25 +51,17 @@ const charted = (st: LineStats | undefined, l: LineInput | undefined): st is Lin
 export interface Departure { run: number; k: number; t: number }
 
 /** T-3346: the one read of a station's departures (`TrackApi.station_departures`: each trip's
- * leaving time there from its own timetable, in the sim). Line `l` and, run on both pairs of quad
- * track (T-3333), its hidden twin at the stop in the same place in its list, merged in time order. */
-export async function stationDepartures(l: LineInput, st: LineStats, station: string, t0: number, t1: number): Promise<Departure[] | null> {
+ * leaving time there from its own timetable, in the sim, all shares included, T-3335). */
+export async function stationDepartures(l: LineInput, _st: LineStats, station: string, t0: number, t1: number): Promise<Departure[] | null> {
   const w = world.value;
   if (!w) return null;
-  const byId = stationsById(w);
-  const asks: { line: number; node: number }[] = [];
-  const node = byId.get(station)?.num;
-  if (node !== undefined) asks.push({ line: l.num, node });
-  const twin = st.twin ? linesById(w).get(st.twin) : undefined;
-  if (twin) {
-    const nodes = new Set(l.stops.flatMap((s, i) => (s === station && twin.stops[i] ? [byId.get(twin.stops[i])?.num] : [])));
-    for (const n of nodes) if (n !== undefined) asks.push({ line: twin.num, node: n });
-  }
-  const answers = await Promise.all(asks.map((a) => queryClock({ what: "stationDeps", line: a.line, node: a.node, t0, t1 })));
-  if (answers.some((d) => !d)) return null;
+  const node = stationsById(w).get(station)?.num;
+  if (node === undefined) return [];
+  const d = await queryClock({ what: "stationDeps", line: l.num, node, t0, t1 });
+  if (!d) return null;
   const out: Departure[] = [];
-  for (const d of answers) for (let i = 0; i + 2 < d!.length; i += 3) out.push({ run: d![i], k: d![i + 1], t: d![i + 2] });
-  return out.sort((a, b) => a.t - b.t || a.run - b.run);
+  for (let i = 0; i + 2 < d.length; i += 3) out.push({ run: d[i], k: d[i + 1], t: d[i + 2] });
+  return out;
 }
 
 /** T-4515: one shared stretch's wait at the board's station: the run that leaves there, the mean wait and the wait if

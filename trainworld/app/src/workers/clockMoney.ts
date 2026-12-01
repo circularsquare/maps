@@ -565,8 +565,9 @@ export function today(): Float64Array {
 export let todayGen = 0;
 export let todayLast: { key: string; data: Float64Array } | null = null;
 
-/** One line's day, in `TrackApi.past_day`'s per-line layout, with its fares (US$M). */
-interface LineDay { id: number; block: ArrayLike<number>; fare: number; day: number }
+/** One line's day, in `TrackApi.past_day`'s per-line layout, with its fares (US$M) and optional per-station
+ * boardings when a quad share stops at other stations than the line's own (T-3335). */
+interface LineDay { id: number; block: ArrayLike<number>; fare: number; day: number; byStation?: Map<number, number> }
 
 /** Every line's block of `TrackApi.past_day(now)` with its fares taken: each hour at the line's
  * local period and day (T-309), the hour now by the share already paid and the hour a day ago by
@@ -604,6 +605,12 @@ function pastDays(now: number): LineDay[] {
  * station beside the line's stop k), so the panels read the whole line; the twin's entry goes (T-5001). A twin whose line has
  * no entry takes the line's place. The sim's blocks stay one to a line (demand, the boarding account and the timetable read
  * the twin as a line), and the fares come from the demand income of each, so the two are added here, where both are in hand. */
+/** Add each stop's boardings from `block` onto its station node id in `out` (T-3335). */
+function addStopBoardings(out: Map<number, number>, stops: Uint32Array, block: ArrayLike<number>) {
+  const s = 7 + 2 * block[6], n = Math.min(block[1], stops.length);
+  for (let k = 0; k < n; k++) out.set(stops[k], (out.get(stops[k]) ?? 0) + block[s + k]);
+}
+
 function foldTwinDays(a: TrackApi, days: LineDay[]): LineDay[] {
   let at: Map<number, number> | null = null, gone: Set<number> | null = null;
   for (const b of days) {
@@ -611,9 +618,22 @@ function foldTwinDays(a: TrackApi, days: LineDay[]): LineDay[] {
     if (p < 0) continue;
     at ??= new Map(days.map((d, k) => [d.id, k]));
     (gone ??= new Set()).add(b.id);
+    const pStops = a.line_stops(p), bStops = a.line_stops(b.id);
+    const differs = pStops.length !== bStops.length || pStops.some((v, j) => v !== bStops[j]);
     const k = at.get(p);
-    if (k === undefined) { days[at.get(b.id)!] = { ...b, block: Float64Array.from(b.block, (x, j) => (j === 0 ? p : x)) }; gone.delete(b.id); continue; }
-    days[k] = addDays(days[k], b);
+    if (k === undefined) {
+      let byStation: Map<number, number> | undefined;
+      if (differs) { byStation = new Map(); addStopBoardings(byStation, bStops, b.block); }
+      days[at.get(b.id)!] = { ...b, block: Float64Array.from(b.block, (x, j) => (j === 0 ? p : x)), ...(byStation ? { byStation } : {}) };
+      gone.delete(b.id);
+      continue;
+    }
+    let byStation = days[k].byStation;
+    if (differs || byStation) {
+      if (!byStation) { byStation = new Map(); addStopBoardings(byStation, pStops, days[k].block); }
+      addStopBoardings(byStation, bStops, b.block);
+    }
+    days[k] = { ...addDays(days[k], b), ...(byStation ? { byStation } : {}) };
   }
   return gone ? days.filter((d) => !gone!.has(d.id)) : days;
 }
@@ -657,14 +677,26 @@ function faresOf(per: number[][], sh: number, hNow: number, dNow: number, kindOf
 }
 
 /** The flat array the panels read (game/today.ts `readToday`): the line count, each line's block,
- * then each line's fares, then each line's fares for its whole day now (T-2475). */
+ * then each line's fares, then each line's fares for its whole day now (T-2475), and (T-3335, only when
+ * any line has shares stopping at other stations) `[count, (lineId, stationCount, (node, boardings)...)*]`. */
 function packDays(items: LineDay[]): Float64Array {
   const len = items.reduce((s, d) => s + d.block.length, 1);
-  const out = new Float64Array(len + 2 * items.length);
+  const withSt = items.filter((d) => d.byStation?.size);
+  const extra = withSt.length ? 1 + withSt.reduce((s, d) => s + 2 + 2 * d.byStation!.size, 0) : 0;
+  const out = new Float64Array(len + 2 * items.length + extra);
   out[0] = items.length;
   let i = 1;
   for (const d of items) { out.set(d.block, i); i += d.block.length; }
   items.forEach((d, k) => { out[i + k] = d.fare; out[i + items.length + k] = d.day; });
+  if (withSt.length) {
+    let j = i + 2 * items.length;
+    out[j++] = withSt.length;
+    for (const d of withSt) {
+      out[j++] = d.id;
+      out[j++] = d.byStation!.size;
+      for (const [node, val] of d.byStation!) { out[j++] = node; out[j++] = val; }
+    }
+  }
   return out;
 }
 

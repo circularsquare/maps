@@ -714,3 +714,64 @@ fn t5001_an_old_save_loads_to_the_same_figures() {
         assert_eq!(digest_of(a, l, name), if name == "beside" { BESIDE_DIGEST } else { PIECE_DIGEST }, "{name}");
     }
 }
+
+#[test]
+fn t3335_panel_exports_cover_all_shares() {
+    for (name, (mut a, l)) in [("beside", beside_line()), ("piece", piece_line())] {
+        assert_eq!(a.construct_all(), 0, "{name}: {}", a.issues());
+        let t = a.line_twin(l) as u32;
+        let stride = a.line_trip_stride() as usize;
+        let t0 = 2.0 * 86400.0 + 8.0 * 3600.0;
+        let t1 = t0 + 3600.0;
+        let both = a.line_trips(l, t0, t1);
+        let twin_only = a.line_trips(t, t0, t1);
+        assert!(twin_only.len() > 0, "{name}: twin has trips");
+        assert!(both.len() > twin_only.len(), "{name}: line_trips includes both shares ({} vs {})", both.len(), twin_only.len());
+        let p_per_line = (2 * crate::track::params::SLOTS * crate::track::timing::PROFILE_VARS) as u32;
+        let lines_seen: std::collections::HashSet<u32> = both.chunks(stride).map(|c| (c[0] as u32) / p_per_line).collect();
+        assert!(lines_seen.contains(&l) && lines_seen.contains(&t), "{name}: both share profiles present: {:?}", lines_seen);
+
+        // station_departures on stop 0 includes both pairs (beside: twin's station beside stop 0)
+        let stop0 = a.line_stops(l)[0];
+        let twin0 = a.line_stops(t)[0];
+        let deps_both = a.station_departures(l, stop0, t0, t1);
+        let deps_twin = a.station_departures(t, twin0, t0, t1);
+        assert!(deps_twin.len() > 0, "{name}: twin has departures");
+        assert!(deps_both.len() > deps_twin.len(), "{name}: station_departures includes both shares ({} vs {})", deps_both.len(), deps_twin.len());
+
+        // line_held / line_row_held / line_row_limits_rest combine limits across shares (2x capacity -> half headway)
+        let held_l = a.line_held(l);
+        let held_t = a.line_held(t);
+        let lim_l = held_l[7 * 3];
+        let lim_t = held_t[7 * 3];
+        assert!(lim_l > 0.0 && lim_t > 0.0, "{name}: limits present ({lim_l}, {lim_t})");
+        assert!((lim_l - lim_t / 2.0).abs() < 1.0, "{name}: whole-line limit headway {lim_l} should be half single share {lim_t}");
+        let row_l = a.line_row_held(l);
+        assert!((row_l[7 * 3] - lim_l).abs() < 1e-6, "{name}: line_row_held matches line_held");
+        let rest_l = a.line_row_limits_rest(l);
+        let rest_t = a.line_row_limits_rest(t);
+        assert!((rest_l[7 * 3] - rest_t[7 * 3] / 2.0).abs() < 1.0, "{name}: weekend limit headway halved across 2 shares");
+
+        // station_wait omits the line's own twin as another line
+        a.w.gap_on = true;
+        assert!(a.station_wait(l, stop0, 0).is_empty(), "{name}: own twin is not another line in station_wait");
+
+        // overloading past both pairs' capacity sums held trains across both shares
+        assert_eq!(a.set_train_counts(l, 60, 4, 2), 0, "{name}: {}", a.issues());
+        let over_l = a.line_held(l);
+        let over_t = a.line_held(t);
+        assert!(over_t[0] > 0.0, "{name}: twin holds trains when overloaded");
+        assert!(over_l[0] > over_t[0] * 1.5, "{name}: line_held sums both shares' held trains ({} vs {})", over_l[0], over_t[0]);
+    }
+
+    // piece_line has capacity delay at high demand: line_delays averages across shares rather than doubling
+    let (mut a, l) = piece_line();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let t = a.line_twin(l) as u32;
+    let dl = a.line_delays(l, 0);
+    let dt = a.line_delays(t, 0);
+    assert!(!dl.is_empty() && !dt.is_empty(), "piece line has delays");
+    let sum_l: f64 = dl.chunks(5).map(|c| c[4]).sum();
+    let sum_t: f64 = dt.chunks(5).map(|c| c[4]).sum();
+    assert!((sum_l - sum_t).abs() < 1.0, "per-train delay averaged across shares: {sum_l} vs {sum_t}");
+}

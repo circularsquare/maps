@@ -13,13 +13,19 @@ import { t } from "../../i18n";
 import { SegBar } from "../widgets";
 import { pctOf } from "./tripText";
 
-/** What to count: a whole line (`at` left out, its riders a day), or some of its stops' boardings
- * (indices into the line's stops). */
-export type SplitScope = { line: string; at?: number[] }[];
+/** What to count: a whole line (`at` left out, its riders a day), some of its stops' boardings
+ * (indices into the line's stops), or a set of stations' boardings (`stations`, T-3335). */
+export type SplitScope = ({ line: string; at?: number[] } | { stations: string[] })[];
 
 function sum(dv: DemandView, scope: SplitScope, key?: PurposeKey): number {
   let s = 0;
-  for (const { line, at } of scope) {
+  for (const item of scope) {
+    if ("stations" in item) {
+      const st = key ? dv.purposes?.get(key)?.stations : dv.stations;
+      if (st) for (const id of item.stations) s += st.get(id)?.boardings ?? 0;
+      continue;
+    }
+    const { line, at } = item;
     const d = key ? dv.purposes?.get(key)?.lines.get(line) : dv.lines.get(line);
     if (!d) continue;
     if (!at) s += d.ridersPerDay;
@@ -30,7 +36,7 @@ function sum(dv: DemandView, scope: SplitScope, key?: PurposeKey): number {
 
 /** Each purpose's share of `scope`'s riders (or boardings), and the total; null before demand. */
 export function purposeSplit(dv: DemandView | null, scope: SplitScope): { parts: { key: PurposeKey; n: number }[]; total: number } | null {
-  if (!dv?.purposes || !scope.some(({ line }) => dv.lines.has(line))) return null;
+  if (!dv?.purposes || !scope.some((item) => ("stations" in item ? item.stations.some((id) => dv.stations.has(id)) : dv.lines.has(item.line)))) return null;
   return { parts: PURPOSES.map(({ key }) => ({ key, n: sum(dv, scope, key) })), total: sum(dv, scope) };
 }
 

@@ -5,7 +5,7 @@ import { clock } from "../../game/clock";
 import { t as tr, tNumber } from "../../i18n";
 import { tipMutedLine } from "../tip";
 import { mobileDevice } from "../../workers/deviceMemory";
-import { lineDemand } from "../../game/demand";
+import { stationDemand } from "../../game/demand";
 import { area, count, distance, duration, levelLabel, money, roughDistance } from "../../game/format";
 import { groundDist, groundScale } from "../../game/coords";
 import { outlineArea } from "../../game/buildings";
@@ -22,13 +22,13 @@ import { copyStationLayout } from "../../game/stationLayout";
 import { selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { vehicleOf } from "../../game/vehicle";
-import { edit, linesAt, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
+import { edit, linesAt, linesById, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
 import { shownStation } from "../../map/stationAhead";
 import { CAR_M, nextLeavingAt, platformsAt, stepPlatform } from "../../game/boarding";
 import { carsText } from "./schedule";
-import { today, useToday, type LineToday } from "../../game/today";
+import { lineBoardingsAt, today, useToday, type LineToday } from "../../game/today";
 import { stationLineOrder } from "../stationLines";
 import { moneyState } from "../../game/money";
 import { nodeUpkeepOf } from "../../game/regionMoney";
@@ -72,22 +72,23 @@ interface ComplexRow {
 /** Bullets a station's row shows before the "+" (as the line view's stop rows do). */
 const ROW_CHIPS = 3;
 
-function complexRows(members: string[], lines: LineInput[], byId: Map<string, StationInput>, now: ComplexNow | null, today: Map<string, LineToday>, sortLines: (ls: readonly LineInput[]) => LineInput[]): ComplexRow[] {
+function complexRows(members: string[], lines: LineInput[], byId: Map<string, StationInput>, byLineId: Map<string, LineInput>, now: ComplexNow | null, today: Map<string, LineToday>, sortLines: (ls: readonly LineInput[]) => LineInput[]): ComplexRow[] {
   const rows: ComplexRow[] = [];
   for (const m of members) {
     const station = byId.get(m);
     if (!station) continue;
-    const byName = new Map<string, LineInput>();
-    let boardings = 0, todayB: number | null = null;
+    const byName = new Map<string, LineInput>(), seen = new Set<string>();
+    const boardings = stationDemand(m)?.boardings ?? 0;
+    let todayB: number | null = null;
     for (const l of lines) {
-      const t = today.get(l.id);
-      l.stops.forEach((st, k) => {
-        if (st !== m) return;
-        const n = lineDemand(l.id)?.boardings[k] ?? 0;
-        boardings += n;
-        if (t) todayB = (todayB ?? 0) + (t.stops[k] ?? 0);
-        if (!byName.has(l.name)) byName.set(l.name, l);
-      });
+      if (!l.stops.includes(m)) continue;
+      // T-3335: a hidden quad twin counts under its player line at this station
+      const p = l.twinOf ? (byLineId.get(l.twinOf) ?? l) : l;
+      if (!byName.has(p.name)) byName.set(p.name, p);
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      const t = today.get(p.id);
+      if (t) todayB = (todayB ?? 0) + lineBoardingsAt(p, t, m);
     }
     const own = sortLines([...byName.values()]);
     const first = own[0] && world.peek()?.lineStats[own[0].id];
@@ -139,13 +140,14 @@ function ComplexSummary({ id, members }: { id: string; members: string[] }) {
   if (!w) return null;
   const inside = new Set(members);
   const lines = w.save.lines.filter((l) => l.stops.some((st) => inside.has(st)));
-  const byId = stationsById(w);
+  const byId = stationsById(w), byLineId = linesById(w);
+  const shown = [...new Map(lines.map((l) => { const p = l.twinOf ? (byLineId.get(l.twinOf) ?? l) : l; return [p.id, p]; })).values()];
   const now = useComplexNow(members);
   return (
     <>
-      <ComplexStations id={id} members={members} lines={lines} byId={byId} now={now} />
+      <ComplexStations id={id} members={members} lines={lines} byId={byId} byLineId={byLineId} now={now} />
       <ComplexMap id={id} members={members} stations={byId} lines={lines} now={now} onOpen={openStation} />
-      {lines.length > 0 && <BoardingsToday lines={lines} at={(l) => l.stops.flatMap((st, k) => (inside.has(st) ? [k] : []))} />}
+      {shown.length > 0 && <BoardingsToday lines={shown} stations={members} />}
     </>
   );
 }
@@ -154,10 +156,10 @@ function ComplexSummary({ id, members }: { id: string; members: string[] }) {
  * name, the chips of its lines, riders waiting now and boardings in the past 24 hours (T-293, T-446), and
  * the station's terminal button. A click on the row opens the station alone; a chip selects its line. Its
  * own component, re-rendered as today's counts move. */
-function ComplexStations({ id, members, lines, byId, now }: { id: string; members: string[]; lines: LineInput[]; byId: Map<string, StationInput>; now: ComplexNow | null }) {
+function ComplexStations({ id, members, lines, byId, byLineId, now }: { id: string; members: string[]; lines: LineInput[]; byId: Map<string, StationInput>; byLineId: Map<string, LineInput>; now: ComplexNow | null }) {
   const w = world.value, tod = today.value;
   const order = w ? stationLineOrder(w) : null;
-  const rows = complexRows(members, lines, byId, now, tod, (ls) => order ? order.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0) : [...ls]);
+  const rows = complexRows(members, lines, byId, byLineId, now, tod, (ls) => order ? order.sortLines(ls, (l) => tod.get(l.id)?.riders ?? 0) : [...ls]);
   return (
     <ul class="rows pick complex-stations">
       <li class="cols muted small">
@@ -184,17 +186,21 @@ function ComplexStations({ id, members, lines, byId, now }: { id: string; member
 }
 
 /** A station's or complex's boardings in the past 24 hours (T-446), with the purpose
- * shares; `at`: the stops of each line counted. Its own component, re-rendered as counts move. */
-export function BoardingsToday({ lines, at }: { lines: LineInput[]; at: (l: LineInput) => number[] }) {
+ * shares; `stations`: station ids counted (T-3335, handles quad shares at other stations), or `at`: the
+ * stops of each line counted. Its own component, re-rendered as counts move. */
+export function BoardingsToday({ lines, at, stations }: { lines: LineInput[]; at?: (l: LineInput) => number[]; stations?: string[] }) {
   const t = today.value;
   const known = lines.some((l) => t.has(l.id));
-  const total = lines.reduce((a, l) => a + at(l).reduce((b, k) => b + (t.get(l.id)?.stops[k] ?? 0), 0), 0);
+  const total = stations
+    ? lines.reduce((a, l) => a + stations.reduce((b, s) => b + lineBoardingsAt(l, t.get(l.id), s), 0), 0)
+    : lines.reduce((a, l) => a + (at ? at(l) : []).reduce((b, k) => b + (t.get(l.id)?.stops[k] ?? 0), 0), 0);
+  const scope = stations ? [{ stations }] : lines.map((l) => ({ line: l.id, at: at?.(l) }));
   return (
       <ul class="rows pick">
         <Row label={tr("stationInspector.boardingsToday")} bold>
           {known ? count(total) : ""}
         </Row>
-        <PurposeSplit scope={lines.map((l) => ({ line: l.id, at: at(l) }))} unit={tr("stationInspector.boardingsUnit")} />
+        <PurposeSplit scope={scope} unit={tr("stationInspector.boardingsUnit")} />
       </ul>
   );
 }
@@ -406,10 +412,9 @@ function StationDetails({ s, lines, props, pic }: {
 }) {
   // T-446: each line's boardings here in the past 24 hours (re-rendered as they move: a small part of the panel)
   const t = today.value;
-  // a line may stop here twice (T-797: on both sides of a reversal): both visits count
+  // a line may stop here twice (T-797: on both sides of a reversal) or via a quad share (T-3335): all visits count
   const nodes = stationNodes(s.id);
-  const visits = (l: LineInput) => l.stops.flatMap((x, k) => (nodes.includes(x) ? [k] : []));
-  const here = lines.map((l) => [l, visits(l).reduce((n, k) => n + (t.get(l.id)?.stops[k] ?? 0), 0)] as const);
+  const here = lines.map((l) => [l, nodes.reduce((n, m) => n + lineBoardingsAt(l, t.get(l.id), m), 0)] as const);
   const m = moneyState.value;
   return (
     <>
@@ -457,7 +462,7 @@ function StationDetails({ s, lines, props, pic }: {
           </li>
         ))}
       </ul>
-      {lines.length > 0 && <BoardingsToday lines={lines} at={visits} />}
+      {lines.length > 0 && <BoardingsToday lines={lines} stations={nodes} />}
       <Waiting node={s.num} lines={lines} />
     </>
   );

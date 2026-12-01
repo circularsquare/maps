@@ -19,7 +19,7 @@ import { display, shade as uiShade } from "../../game/ui";
 import type { LineInput, LineStats } from "../../game/types";
 import { linesById, linesByNum, stationNames, stationsById, world } from "../../game/world";
 import { t } from "../../i18n";
-import { profileRun } from "../../map/profiles";
+import { profileLine, profileRun } from "../../map/profiles";
 import { live } from "../../map/live";
 import type { NetworkBuffers } from "../../map/network";
 import { queryClock } from "../../workers/clockClient";
@@ -168,26 +168,20 @@ export function useRelated(l: LineInput, st: LineStats, links: Links | null, ski
     for (const r of related) {
       if (shared.has(r.line.num) || !r.stretches.length) continue;
       shared.set(r.line.num, r.stretches);
-      const tw = w.lineStats[r.line.id]?.twin, tl = tw ? byId.get(tw) : undefined;
-      if (tl && tl.stops.length === r.line.stops.length && !shared.has(tl.num)) shared.set(tl.num, r.stretches);
     }
     return { links: { shared, passes: links.passes }, related };
   }, [groups, links, w.version, skipKey]);
 }
 
-/** The columns' lines: the table's lines (`lay`'s, the axis line first), each with its hidden quad twin, then the
- * related lines on the axis line's rows. */
+/** The columns' lines: the table's lines (`lay`'s, the axis line first; `lineTrips` returns all shares, T-3335),
+ * then the related lines on the axis line's rows. */
 function sourcesOf(lay: TtLayout, lines: readonly LineInput[], related: readonly Related[]): Src[] {
   const w = world.value!;
-  const byId = linesById(w);
   const out: Src[] = [];
   const add = (l: LineInput, rowOf: [number[], number[]], flipped: boolean, rank: number, lane: number, fill: [Uint8Array, Uint8Array] | null) => {
     const st = w.lineStats[l.id];
     if (!st || st.bus) return;
     out.push({ line: l, bullet: l, st, rowOf, flipped, rank, lane, fill });
-    const twin = st.twin ? byId.get(st.twin) : undefined;
-    const tst = twin ? w.lineStats[twin.id] : undefined;
-    if (twin && tst && twin.stops.length === l.stops.length) out.push({ line: twin, bullet: l, st: tst, rowOf, flipped, rank, lane, fill });
   };
   lines.forEach((l, k) => add(l, lay.rowOf[k], lay.flipped[k], 0, lay.lanes ? k : 0, lay.fill[k]));
   const have = new Set(out.map((s) => s.line.num));
@@ -244,6 +238,7 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
   }, [key, w.version, day0]);
   return useMemo(() => {
     if (!answer || !net || srcs.some((s) => s.rank === 0 && !answer.trips.has(s.line.num))) return null;
+    const byNum = linesByNum(w);
     const out: [Col[], Col[]] = [[], []];
     srcs.forEach((src) => {
       const d = answer.trips.get(src.line.num);
@@ -253,9 +248,12 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
       for (const trip of lineTrips(d)) {
         const { p, dep } = trip;
         if (!net.meta[p * 4 + 1]) continue;
-        const run = runOf(p);
+        const run = runOf(p), tripLine = profileLine(p);
         let tt = times.get(p);
-        if (!tt) times.set(p, (tt = stopTimes(net, p, src.st.stopS[run] ?? [])));
+        if (!tt) {
+          const shareSt = tripLine === src.line.num ? src.st : (byNum.get(tripLine) ? w.lineStats[byNum.get(tripLine)!.id] : undefined) ?? src.st;
+          times.set(p, (tt = stopTimes(net, p, shareSt.stopS[run] ?? [])));
+        }
         const dir = (run === 1) !== src.flipped ? 1 : 0;
         const rowOf = src.rowOf[dir];
         const cells = new Float64Array(rows).fill(NaN);
@@ -272,7 +270,7 @@ function useColumns(srcs: Src[], rows: number, day0: number): { dirs: [Col[], Co
         for (let r = lo + 1; r < hi; r++) if (!Number.isFinite(cells[r]) && (!fill || fill[r])) cells[r] = PASS;
         const t0 = cells[lo];
         if (t0 < day0 || t0 >= day0 + DAY) continue;
-        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: src.line.num, run, dep, at: trip.at, moved: trip.moved, by: trip.by });
+        out[dir].push({ bullet: src.bullet, t: t0, cells, lo, hi, key: trainKey(src.line.num, p, dep), rank: src.rank, lane: src.lane, line: tripLine, run, dep, at: trip.at, moved: trip.moved, by: trip.by });
       }
     });
     for (const cs of out) cs.sort((a, b) => a.t - b.t);

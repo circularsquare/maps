@@ -49,6 +49,8 @@ export interface LineToday {
   /** T-2236: the period now on today's kind of day: the busiest hour's load on the line's fullest
    * stretch as a share of the rated load (`period_peaks` in boarding.rs) */
   crowdLoad: number;
+  /** T-3335: boardings per station id when a quad share stops at other stations than the line's own */
+  byStation?: Map<string, number>;
 }
 
 /** T-2236: grades of a load as a share of the rated load (`CROWD_STOPS`): 0 within it, 1 past 100%
@@ -308,7 +310,28 @@ export function readToday(d: Float64Array): Map<string, LineToday> {
     i = e + 8;
   }
   at.forEach((a, k) => { a.t.fares = (d[i + k] ?? 0) * 1e6; a.t.dayFares = (d[i + count + k] ?? 0) * 1e6; out.set(a.id, a.t); });
+  let j = i + 2 * count;
+  if (j < d.length) {
+    const nBy = d[j++];
+    for (let k = 0; k < nBy && j + 1 < d.length; k++) {
+      const id = String(d[j++]), m = d[j++];
+      const map = new Map<string, number>();
+      for (let q = 0; q < m && j + 1 < d.length; q++) map.set(String(d[j++]), d[j++]);
+      const line = out.get(id);
+      if (line) line.byStation = map;
+    }
+  }
   return out;
+}
+
+/** Boardings onto line `l` at station `station` in the past 24 hours: from `d.byStation` when a quad share
+ * stops at other stations than `l`'s own (T-3335), else `l`'s own stops at `station`. */
+export function lineBoardingsAt(l: LineInput, d: LineToday | undefined, station: string): number {
+  if (!d) return 0;
+  if (d.byStation) return d.byStation.get(station) ?? 0;
+  let s = 0;
+  for (let k = 0; k < l.stops.length; k++) if (l.stops[k] === station) s += d.stops[k] ?? 0;
+  return s;
 }
 
 /** Boardings in the past 24 hours per station id (stations with a counted line), summed once per answer. */
@@ -318,7 +341,12 @@ export const stationsToday = computed(() => {
   if (!w) return out;
   for (const l of w.save.lines) {
     const d = t.get(l.id);
-    if (d) l.stops.forEach((s, k) => out.set(s, (out.get(s) ?? 0) + (d.stops[k] ?? 0)));
+    if (!d) continue;
+    if (d.byStation) {
+      for (const [s, n] of d.byStation) out.set(s, (out.get(s) ?? 0) + n);
+    } else {
+      l.stops.forEach((s, k) => out.set(s, (out.get(s) ?? 0) + (d.stops[k] ?? 0)));
+    }
   }
   return out;
 });
@@ -364,7 +392,7 @@ function ask(force = false, soon = force) {
     // half-done answer's (a local solve reads a long line far low); the final one replaces them when it lands
     for (const [id, x] of next) {
       const s = settled.get(id);
-      if (pend.get(id) === "change" && s) next.set(id, { ...x, riders: s.riders, fullTrains: s.fullTrains, leftBehind: s.leftBehind, fares: s.fares, dayFares: s.dayFares, stops: s.stops.length === x.stops.length ? s.stops : x.stops });
+      if (pend.get(id) === "change" && s) next.set(id, { ...x, riders: s.riders, fullTrains: s.fullTrains, leftBehind: s.leftBehind, fares: s.fares, dayFares: s.dayFares, stops: s.stops.length === x.stops.length ? s.stops : x.stops, byStation: s.stops.length === x.stops.length ? s.byStation : x.byStation });
       else settled.set(id, x);
     }
     for (const id of settled.keys()) if (!next.has(id) && !pend.has(id)) settled.delete(id);

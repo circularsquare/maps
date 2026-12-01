@@ -525,8 +525,9 @@ export function buildSnapshot(): NetworkSnapshot {
         dwellS[run].push(Array.from(arr, (t, k) => (k === 0 || k === arr.length - 1 ? 0 : dep[k] - t)));
       }
     }
+    const twinOf = !bus && !ferry ? a.line_twin_of(id) : -1;
     lines.push({
-      id, name: a.line_name(id), stops: runStops, ...(back.length ? { backStops: [...back] } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
+      id, name: a.line_name(id), stops: runStops, ...(back.length ? { backStops: [...back] } : {}), ...(twinOf >= 0 ? { twinOf } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
       hopKm: [0, 1].map((run) => { const s = a.line_stop_s(id, run); return Array.from({ length: s.length - 1 }, (_, k) => (s[k + 1] - s[k]) / 1000); }),
       ...(!bus && !ferry && a.line_fast(id) ? { fast: true } : {}),
       ...(ferry ? { ferry: true } : {}),

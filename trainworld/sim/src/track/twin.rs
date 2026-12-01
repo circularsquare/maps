@@ -79,6 +79,37 @@ impl Network {
         std::iter::once(l).chain(self.twin_line(l)).collect()
     }
 
+    /// The player's line that `l` belongs to: its parent when `l` is a hidden twin, else `l` itself (T-3335).
+    pub fn line_parent(&self, l: u32) -> u32 {
+        match self.line_twin_of(l) {
+            Twin::Of(p) => p,
+            _ => l,
+        }
+    }
+
+    /// The stop node(s) of share `share` matching stop node `node` of line `line` (T-3335): `[node]` for the
+    /// line itself, else every stop of `share` at the same index as `node` in `line`'s stops (deduplicated).
+    pub fn share_stop_nodes(&self, line: u32, share: u32, node: u32) -> Vec<u32> {
+        if share == line {
+            return vec![node];
+        }
+        if !self.line_ok(line) || !self.line_ok(share) {
+            return vec![];
+        }
+        let (ls, ss) = (self.line_stops(line), self.line_stops(share));
+        let mut out = vec![];
+        for (i, &s) in ls.iter().enumerate() {
+            if s == node {
+                if let Some(&n) = ss.get(i) {
+                    if !out.contains(&n) {
+                        out.push(n);
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// Whether `l` is a hidden twin.
     pub fn is_twin(&self, l: u32) -> bool {
         matches!(self.line_twin_of(l), Twin::Of(_))

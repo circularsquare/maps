@@ -24,7 +24,7 @@ import { queryClock } from "../../workers/clockClient";
 import { useClockQuery } from "../useClockQuery";
 import { clipPath, gradePasses, sharedStretches, type Pass, type Shared } from "./mareyShare";
 import { lineTrips, type LineTrip } from "./lineTrips";
-import { profileRun } from "../../map/profiles";
+import { profileLine, profileRun } from "../../map/profiles";
 
 const TOP = 8, AXIS = 22;
 export const GUTTER = 92, PAD_R = 18;
@@ -33,20 +33,21 @@ const DEBUG = typeof location !== "undefined" && new URLSearchParams(location.se
 /** Tick spacing in minutes: the smallest giving at most 8 ticks over the span. */
 const tickMinutes = (span: number) => [5, 10, 15, 30, 60, 120, 180, 240].find((m) => span / 60 / m <= 8) ?? 240;
 
-/** Run `r`'s offset `s` as a distance along run 0, through the stops both runs share (run 1's stop
- * `k` is run 0's `n - 1 - k`), straight between them. */
-function toRun0(stopS: [number[], number[]], r: number, s: number): number {
-  const [a, b] = stopS;
-  if (r === 0 || b.length !== a.length || a.length < 2) return r === 0 ? s : (a[a.length - 1] ?? 0) - s;
+/** Run `r`'s offset `s` (on `stopS`, or a share's `from` mapped onto `stopS[0]`, T-3335) as a distance
+ * along run 0, through the stops both runs share, straight between them. */
+function toRun0(stopS: [number[], number[]], r: number, s: number, from?: [number[], number[]]): number {
+  const a = stopS[0], b = (from ?? stopS)[r];
+  if ((!from && r === 0) || b.length !== a.length || a.length < 2) return r === 0 ? s : (a[a.length - 1] ?? 0) - s;
   const n = b.length;
-  if (s <= b[0]) return a[n - 1];
+  const at = (k: number) => (r === 0 ? a[k] : a[n - 1 - k]);
+  if (s <= b[0]) return at(0);
   for (let k = 1; k < n; k++) {
     if (s <= b[k]) {
       const f = b[k] > b[k - 1] ? (s - b[k - 1]) / (b[k] - b[k - 1]) : 1;
-      return a[n - k] + (a[n - 1 - k] - a[n - k]) * f;
+      return at(k - 1) + (at(k) - at(k - 1)) * f;
     }
   }
-  return a[0];
+  return at(n - 1);
 }
 
 /** A profile's curve as (trip seconds, offset) points: each phase's start, a few points inside a
@@ -164,7 +165,15 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const answer = useClockQuery({ what: "lineTrips", line: l.num, t0: win.t0, t1: win.t1 }, [l.num, w.version, win.t0, win.t1],
     (d) => ({ line: l.num, base, trips: tripsOf(d) }));
   const showOthers = display.value.chartOtherLines;
-  const otherKey = links ? [...new Set([...links.shared.keys(), ...links.passes.map((p) => p.o)])].filter((o) => showOthers || group?.has(o)).join(",") : "";
+  const byNum = linesByNum(w);
+  const ownTwin = st.twin ? w.save.lines.find((x) => x.id === st.twin)?.num : undefined;
+  const otherKey = (() => {
+    if (!links) return "";
+    const cand = [...new Set([...links.shared.keys(), ...links.passes.map((p) => p.o)])].filter((o) => o !== ownTwin && (showOthers || group?.has(o)));
+    const set = new Set(cand);
+    // T-3335: lineTrips(parent) returns all shares, so skip a twin whose parent is already listed
+    return cand.filter((o) => { const tw = byNum.get(o)?.twinOf; return !tw || !set.has(Number(tw)); }).join(",");
+  })();
   const otherNums = useMemo(() => (otherKey ? otherKey.split(",").map(Number) : []), [otherKey]);
   const [otherAnswer, setOtherAnswer] = useState<{ base: number; byLine: Map<number, Trip[]> } | null>(null);
   useEffect(() => {
@@ -196,23 +205,25 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
   const drawn = useMemo(() => {
     const t0 = performance.now();
     if (!answer || answer.line !== l.num || !net) return null;
-    const paths = new Map<number, { path: Path2D; coarse: Path2D; pts: number[]; run: number }>();
-    const pathFrom = (pts: number[], run: number) => {
+    const paths = new Map<number, { path: Path2D; coarse: Path2D; pts: number[]; run: number; stopS: [number[], number[]] }>();
+    const pathFrom = (pts: number[], run: number, from?: [number[], number[]]) => {
       let d = "";
-      for (let i = 0; i < pts.length; i += 2) d += `${i ? "L" : "M"}${pts[i].toFixed(1)} ${yOf(toRun0(st.stopS, run, pts[i + 1])).toFixed(1)}`;
+      for (let i = 0; i < pts.length; i += 2) d += `${i ? "L" : "M"}${pts[i].toFixed(1)} ${yOf(toRun0(st.stopS, run, pts[i + 1], from)).toFixed(1)}`;
       return new Path2D(d);
     };
     for (const t of answer.trips) {
       if (paths.has(t.p) || !net.meta[t.p * 4 + 1]) continue;
-      const run = profileRun(t.p), pts = profilePoints(net, t.p);
-      paths.set(t.p, { path: pathFrom(pts, run), coarse: pathFrom(profilePoints(net, t.p, false), run), pts, run });
+      const run = profileRun(t.p), pts = profilePoints(net, t.p), tl = profileLine(t.p);
+      const shareSt = tl === l.num ? st : (byNum.get(tl) ? w.lineStats[byNum.get(tl)!.id] : undefined) ?? st;
+      const from = shareSt === st ? undefined : shareSt.stopS;
+      paths.set(t.p, { path: pathFrom(pts, run, from), coarse: pathFrom(profilePoints(net, t.p, false), run, from), pts, run, stopS: shareSt.stopS });
     }
     const stands: number[][] = [];
     const runs: Run[] = answer.trips.filter((t) => paths.has(t.p)).map((t) => {
-      const pr = paths.get(t.p)!, tripS = net.meta[t.p * 4 + 2], stops = st.stopS[pr.run];
+      const pr = paths.get(t.p)!, tripS = net.meta[t.p * 4 + 2], stops = pr.stopS[pr.run];
       const first = pr.run === 0 ? l.stops[0] : l.stops[n - 1], last = pr.run === 0 ? l.stops[n - 1] : l.stops[0];
       const arrive = t.dep + reachTau(pr.pts, stops[stops.length - 1] ?? 0);
-      if (t.end > t.dep + tripS + 1) stands.push([t.dep + tripS - answer.base, t.end - answer.base, yOf(toRun0(st.stopS, pr.run, pr.pts[pr.pts.length - 1] ?? 0))]);
+      if (t.end > t.dep + tripS + 1) stands.push([t.dep + tripS - answer.base, t.end - answer.base, yOf(toRun0(st.stopS, pr.run, pr.pts[pr.pts.length - 1] ?? 0, pr.stopS === st.stopS ? undefined : pr.stopS))]);
       return {
         key: `${l.num}@${t.p}@${t.dep}`, path: pr.path, coarse: pr.coarse, x: t.dep - answer.base, len: tripS, back: dir !== undefined && pr.run !== dir,
         tip: tr("mareyChart.tip", { from: names.get(first) ?? "", leave: local(t.dep), to: names.get(last) ?? "", arrive: local(arrive) }),

@@ -9,7 +9,7 @@ import { PERIODS } from "../game/periods";
 import type { CityId } from "../game/cities";
 import { splitOf } from "../game/types";
 import { BACK_DAY, DEMAND_DAYS, OUT_DAY, type DemandDay } from "../game/days";
-import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, StationDemand, ZoneTrips } from "../game/demand";
+import type { Corridors, DemandView, FarEnd, Flows, IntercityDemand, IntercitySelection, IntercityStation, LineDemand, PlaceFlows, PlaceTrips, PurposeDemand, ShareBoard, StationDemand, ZoneTrips } from "../game/demand";
 import type { DealtCells } from "../game/farChunks";
 import { arriveOf, comeMax, type ExactParts, type FromDemand } from "./demandProtocol";
 import { addInto, toF32 } from "./exactSum";
@@ -414,7 +414,7 @@ export interface DayInput {
   version: number;
   round: number;
   final: boolean;
-  layout: { id: string; o: number; n: number; stops: string[]; back?: string[] }[];
+  layout: { id: string; o: number; n: number; stops: string[]; back?: string[]; twinOf?: string }[];
   res: DayResult[];
   dayTable: number[];
   peakHourFactor: number[];
@@ -422,6 +422,25 @@ export interface DayInput {
   places: number;
   days: DemandDay[];
   noCorridors: boolean;
+}
+
+/** T-3335: shares (twins) whose stop count matches their parent are folded into their parent's line entry;
+ * their unfolded boarding arrays are kept in `DemandView.shareBoard` for the boarding account. */
+function foldedLayout(layout: DayInput["layout"]): { shown: DayInput["layout"]; shares: DayInput["layout"] } {
+  if (!layout.some((x) => x.twinOf)) return { shown: layout, shares: [] };
+  const byId = new Map(layout.map((x) => [x.id, x]));
+  const folded = new Set<string>(), parents = new Set<string>();
+  for (const x of layout) {
+    if (x.twinOf && byId.get(x.twinOf)?.n === x.n) {
+      folded.add(x.id);
+      parents.add(x.twinOf);
+    }
+  }
+  if (!folded.size) return { shown: layout, shares: [] };
+  return {
+    shown: layout.filter((x) => !folded.has(x.id)),
+    shares: layout.filter((x) => folded.has(x.id) || parents.has(x.id)),
+  };
 }
 
 /** A kind of day's corridors less their book (`Corridors.book`, kept on the main thread by its key);
@@ -488,6 +507,16 @@ function purposeDemand(layout: DayInput["layout"], res: DayResult[]): Map<Purpos
         }
       });
       lines.set(id, { ridersPerDay: boardings.reduce((x, y) => x + y, 0), boardings, loads });
+    }
+    // T-3335: fold each quad share into its parent line (stop k to stop k); stations already counted each share at its own stops
+    for (const { id, twinOf } of layout) {
+      if (!twinOf) continue;
+      const p = lines.get(twinOf), s = lines.get(id);
+      if (!p || !s || p.boardings.length !== s.boardings.length) continue;
+      p.ridersPerDay += s.ridersPerDay;
+      for (let k = 0; k < p.boardings.length; k++) p.boardings[k] += s.boardings[k];
+      for (let q = 0; q < p.loads.length; q++) for (let j = 0; j < p.loads[q].length; j++) p.loads[q][j] += s.loads[q][j];
+      lines.delete(id);
     }
     out.set(key, { lines, stations });
   }
@@ -674,6 +703,36 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
     });
     lines.set(id, { ridersPerDay: boardings.reduce((x, y) => x + y, 0), fullestPct: Math.round(100 * fullest), boardings, loads, board, alight, arrive, fareX, baseX });
   }
+  // T-3335: fold each quad share into its parent line (stop k to stop k), keeping unfolded per-share boarding arrays
+  // in `shareBoard` for the boarding account; `stations` already counted each share at its own stations.
+  let shareBoard: Map<string, ShareBoard> | undefined;
+  for (const { id, twinOf } of input.layout) {
+    if (!twinOf) continue;
+    const p = lines.get(twinOf), s = lines.get(id);
+    if (!p || !s || p.boardings.length !== s.boardings.length) continue;
+    shareBoard ??= new Map();
+    if (!shareBoard.has(twinOf)) {
+      shareBoard.set(twinOf, { board: p.board!, alight: p.alight!, arrive: p.arrive });
+      p.board = p.board!.map((v) => v.slice());
+      p.alight = p.alight!.map((v) => v.slice());
+      p.arrive = p.arrive?.map((v) => v.slice());
+    }
+    shareBoard.set(id, { board: s.board!, alight: s.alight!, arrive: s.arrive });
+    p.ridersPerDay += s.ridersPerDay;
+    p.fullestPct = Math.max(p.fullestPct, s.fullestPct);
+    for (let k = 0; k < p.boardings.length; k++) p.boardings[k] += s.boardings[k];
+    for (let q = 0; q < p.loads.length; q++) {
+      for (let j = 0; j < p.loads[q].length; j++) p.loads[q][j] += s.loads[q][j];
+      for (let j = 0; j < p.board![q].length; j++) {
+        p.board![q][j] += s.board![q][j];
+        p.alight![q][j] += s.alight![q][j];
+        if (p.arrive && s.arrive) p.arrive[q][j] += s.arrive[q][j];
+      }
+      if (p.fareX && s.fareX) p.fareX[q] += s.fareX[q];
+      if (p.baseX && s.baseX) p.baseX[q] += s.baseX[q];
+    }
+    lines.delete(id);
+  }
   const network: DemandView = {
     version: input.version,
     day,
@@ -685,6 +744,7 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
     tripsPerDay: trips,
     railTripsPerDay: rail,
     lines,
+    ...(shareBoard?.size ? { shareBoard } : {}),
     stations,
     purposes: purposeDemand(input.layout, res),
   };
@@ -741,7 +801,7 @@ export interface PackedDays {
   idx: Int32Array;
   stationIds: string[];
   days: {
-    view: Omit<DemandView, "lines" | "stations" | "purposes">;
+    view: Omit<DemandView, "lines" | "stations" | "purposes" | "shareBoard">;
     stations: number;
     /** each purpose's key and its station count, in the map's order */
     purposes: [PurposeKey, number][];
@@ -755,17 +815,22 @@ export function packDays(views: DayViews[], layout: DayInput["layout"], periods:
   // T-4370: every array's length counted first and the numbers written in place. Pushed into plain arrays they were
   // held as doubles (a Float32 twice over) with each array's growth on top: on a phone's edit, the sums worker's
   // biggest allocation, garbage that Safari keeps for a while.
+  const { shown, shares } = foldedLayout(layout);
   let n32 = 0, n64 = 0, nIdx = 0;
   for (const d of views) {
-    const { lines, stations, purposes } = d.view;
-    for (const { id } of layout) {
+    const { lines, stations, purposes, shareBoard } = d.view;
+    for (const { id } of shown) {
       const l = lines.get(id)!;
       n64 += 2 + l.boardings.length + l.fareX!.length + l.baseX!.length;
       for (let q = 0; q < periods; q++) n32 += l.loads[q].length + l.board![q].length + l.alight![q].length + l.arrive![q].length;
     }
+    for (const { id } of shares) {
+      const s = shareBoard!.get(id)!;
+      for (let q = 0; q < periods; q++) n32 += s.board[q].length + s.alight[q].length + s.arrive![q].length;
+    }
     nIdx += stations.size;
     for (const [, p] of purposes ?? []) {
-      for (const { id } of layout) {
+      for (const { id } of shown) {
         const l = p.lines.get(id)!;
         n64 += 1 + l.boardings.length;
         for (let q = 0; q < periods; q++) n32 += l.loads[q].length;
@@ -788,8 +853,8 @@ export function packDays(views: DayViews[], layout: DayInput["layout"], periods:
     return m.size;
   };
   const days = views.map((d) => {
-    const { lines, stations, purposes, ...view } = d.view;
-    for (const { id } of layout) {
+    const { lines, stations, purposes, shareBoard, ...view } = d.view;
+    for (const { id } of shown) {
       const l = lines.get(id)!;
       f64[b++] = l.ridersPerDay; f64[b++] = l.fullestPct;
       put64(l.boardings);
@@ -797,10 +862,14 @@ export function packDays(views: DayViews[], layout: DayInput["layout"], periods:
       put64(l.baseX!);
       for (let q = 0; q < periods; q++) { put32(l.loads[q]); put32(l.board![q]); put32(l.alight![q]); put32(l.arrive![q]); }
     }
+    for (const { id } of shares) {
+      const s = shareBoard!.get(id)!;
+      for (let q = 0; q < periods; q++) { put32(s.board[q]); put32(s.alight[q]); put32(s.arrive![q]); }
+    }
     const nStations = stationsOf(stations);
     const ps: [PurposeKey, number][] = [];
     for (const [key, p] of purposes ?? []) {
-      for (const { id } of layout) {
+      for (const { id } of shown) {
         const l = p.lines.get(id)!;
         f64[b++] = l.ridersPerDay;
         put64(l.boardings);
@@ -815,6 +884,7 @@ export function packDays(views: DayViews[], layout: DayInput["layout"], periods:
 }
 /** `packDays`' views as they were. */
 export function unpackDays(p: PackedDays, layout: DayInput["layout"], periods: number): DayViews[] {
+  const { shown, shares } = foldedLayout(layout);
   let a = 0, b = 0, c = 0;
   const { f32, f64, idx, stationIds } = p;
   // views into the one buffer: a copy each cost more than the rest of the unpacking
@@ -831,18 +901,27 @@ export function unpackDays(p: PackedDays, layout: DayInput["layout"], periods: n
   };
   return p.days.map((d) => {
     const lines = new Map<string, LineDemand>();
-    for (const { id, n } of layout) {
+    for (const { id, n } of shown) {
       const ridersPerDay = f64[b++], fullestPct = f64[b++];
       const boardings = take64(n), fareX = take64(periods), baseX = take64(periods);
       const loads: Float32Array[] = [], board: Float32Array[] = [], alight: Float32Array[] = [], arrive: Float32Array[] = [];
       for (let q = 0; q < periods; q++) { loads.push(take32(2 * (n - 1))); board.push(take32(2 * n)); alight.push(take32(2 * n)); arrive.push(take32(2 * n)); }
       lines.set(id, { ridersPerDay, fullestPct, boardings, loads, board, alight, arrive, fareX, baseX });
     }
+    let shareBoard: Map<string, ShareBoard> | undefined;
+    if (shares.length) {
+      shareBoard = new Map();
+      for (const { id, n } of shares) {
+        const board: Float32Array[] = [], alight: Float32Array[] = [], arrive: Float32Array[] = [];
+        for (let q = 0; q < periods; q++) { board.push(take32(2 * n)); alight.push(take32(2 * n)); arrive.push(take32(2 * n)); }
+        shareBoard.set(id, { board, alight, arrive });
+      }
+    }
     const stations = stationsOf(d.stations);
     const purposes = new Map<PurposeKey, PurposeDemand>();
     for (const [key, nStations] of d.purposes) {
       const pl: PurposeDemand["lines"] = new Map();
-      for (const { id, n } of layout) {
+      for (const { id, n } of shown) {
         const ridersPerDay = f64[b++];
         const boardings = take64(n);
         const loads: Float32Array[] = [];
@@ -851,7 +930,7 @@ export function unpackDays(p: PackedDays, layout: DayInput["layout"], periods: n
       }
       purposes.set(key, { lines: pl, stations: stationsOf(nStations) });
     }
-    const view: DemandView = { ...d.view, lines, stations, purposes };
+    const view: DemandView = { ...d.view, lines, ...(shareBoard ? { shareBoard } : {}), stations, purposes };
     // the network's alone, as `dayViewsOf` gives it
     const { fareSense: _, ...base } = view;
     const cities = new Map<CityId, DemandView>(d.cities.map(([id, x]) => [id, { ...base, tripsPerDay: x.tripsPerDay, railTripsPerDay: x.railTripsPerDay, trainShareByPeriod: x.trainShareByPeriod, split: x.split }]));

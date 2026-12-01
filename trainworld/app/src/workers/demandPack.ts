@@ -107,7 +107,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   for (const l of lines) {
     const n = l.stops.length;
     const back = net.back ? backOf(l) : null;
-    layout.push({ id: l.id, o: 2 * a, n, stops: l.stops, ...(back ? { back } : {}) });
+    layout.push({ id: l.id, o: 2 * a, n, stops: l.stops, ...(back ? { back } : {}), ...(l.twinOf ? { twinOf: l.twinOf } : {}) });
     l.stops.forEach((s, k) => (net.stops[a + k] = index.get(s)!));
     if (net.back) (back ?? l.stops).forEach((s, k) => (net.back![a + k] = index.get(s)!));
     // T-3542: per demand period

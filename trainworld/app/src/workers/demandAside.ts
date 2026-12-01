@@ -1058,8 +1058,14 @@ export class DemandAside {
       if (!d.view) return d;
       const est = ests[k];
       const lines = new Map(d.view.lines), stations = new Map(d.view.stations);
+      let shareBoard = d.view.shareBoard ? new Map(d.view.shareBoard) : undefined;
       for (const id of lines.keys()) if (!ids.has(id)) lines.delete(id);
+      if (shareBoard) for (const id of shareBoard.keys()) if (!ids.has(id)) shareBoard.delete(id);
       for (const [id, l] of est.view!.lines) if (!lines.has(id)) lines.set(id, l);
+      if (est.view!.shareBoard) {
+        shareBoard ??= new Map();
+        for (const [id, sb] of est.view!.shareBoard) if (!shareBoard.has(id)) shareBoard.set(id, sb);
+      }
       for (const [id, v] of est.view!.stations) if (!aside || !stations.has(id)) stations.set(id, v);
       let purposes = d.view.purposes;
       if (est.view!.purposes) {
@@ -1072,7 +1078,7 @@ export class DemandAside {
           purposes.set(key, { lines: pl, stations: ps });
         }
       }
-      const view = { ...d.view, lines, stations, purposes };
+      const view = { ...d.view, lines, ...(shareBoard?.size ? { shareBoard } : { shareBoard: undefined }), stations, purposes };
       const cities = new Map<CityId, DemandView>();
       for (const [id, v] of d.cities) cities.set(id, { ...v, lines, stations, purposes });
       for (const id of zones) {

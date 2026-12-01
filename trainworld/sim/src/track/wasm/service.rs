@@ -174,12 +174,20 @@ impl TrackApi {
             })
             .collect()
     }
-    /// T-2603: line `line`'s trips drawn in `[t0, t1)`, game seconds, in absolute time, `line_trip_stride` numbers a trip: the
+    /// T-2603: line `line`'s trips (all shares, T-3335) drawn in `[t0, t1)`, game seconds, in absolute time, `line_trip_stride` numbers a trip: the
     /// profile index, departure, end and next departure as `trips` gives them (NaN for none); T-4597: its departure in the line's
     /// pattern (`Trip::dep`, which `move_train` names a train by), the seconds it is moved off it, and who moved it (`moved_by`).
     pub fn line_trips(&self, line: u32, t0: f64, t1: f64) -> Vec<f64> {
         let (net, svc) = (&self.w.net, &self.w.svc);
-        svc.line_trips(net, line as usize, t0, t1)
+        let shares = net.line_shares(line);
+        let mut trips = Vec::new();
+        for &s in &shares {
+            trips.extend(svc.line_trips(net, s as usize, t0, t1));
+        }
+        if shares.len() > 1 {
+            trips.sort_by(|a, b| a.draw.total_cmp(&b.draw).then(a.run.cmp(&b.run)).then(a.line.cmp(&b.line)));
+        }
+        trips
             .iter()
             .flat_map(|t| [profile_index(t) as f64, t.draw, t.end, t.next.unwrap_or(f64::NAN), t.dep, t.moved as f64, moved_by(svc, net, t) as f64])
             .collect()
@@ -226,27 +234,33 @@ impl TrackApi {
         let len = l.runs[run].len;
         crate::track::service::bends::bends(len, step, tol, |s| self.w.svc.position(&self.w.net, line, run, s.min(len)))
     }
-    /// T-3346: the departures board. Line `line`'s trains leaving station node `node` in
+    /// T-3346: the departures board. Line `line`'s trains (all shares, T-3335) leaving station node `node` in
     /// `[t0, t1)`, game seconds: per departure its run, the stop's index in that run and the time
     /// it leaves (its trip's `draw` plus its profile's `dep` there), sorted by time. A run's last
     /// stop is never a departure; a stop the run passes twice is two.
     pub fn station_departures(&self, line: u32, node: u32, t0: f64, t1: f64) -> Vec<f64> {
-        let svc = &self.w.svc;
-        let Some(ls) = self.svc_line(line).filter(|l| !l.is_bus()) else { return vec![] };
-        // the one place this reads a trip's timetable: its own (T-3346 stage 2)
-        let prof = |t: &crate::track::service::Trip| ls.prof_of(t.run as usize, t.level as usize, t.var);
+        let (net, svc) = (&self.w.net, &self.w.svc);
         let mut out: Vec<(f64, u8, usize)> = vec![];
-        for t in svc.line_trips(&self.w.net, line as usize, t0, t1) {
-            let p = prof(&t);
-            let n = ls.runs[t.run as usize].stop_idx.len();
-            for k in 0..n.saturating_sub(1) {
-                // T-3565: nor where the run passes a one-way station on the other track
-                if ls.stop_node(t.run as usize, k) != Some(node) || ls.runs[t.run as usize].away.iter().any(|x| x.0 as usize == k) {
-                    continue;
-                }
-                let at = t.draw + p.dep.get(k).copied().unwrap_or(0.0);
-                if at >= t0 && at < t1 {
-                    out.push((at, t.run, k));
+        for s in net.line_shares(line) {
+            let Some(ls) = self.svc_line(s).filter(|l| !l.is_bus()) else { continue };
+            let nodes = net.share_stop_nodes(line, s, node);
+            if nodes.is_empty() {
+                continue;
+            }
+            // the one place this reads a trip's timetable: its own (T-3346 stage 2)
+            let prof = |t: &crate::track::service::Trip| ls.prof_of(t.run as usize, t.level as usize, t.var);
+            for t in svc.line_trips(net, s as usize, t0, t1) {
+                let p = prof(&t);
+                let n = ls.runs[t.run as usize].stop_idx.len();
+                for k in 0..n.saturating_sub(1) {
+                    // T-3565: nor where the run passes a one-way station on the other track
+                    if !ls.stop_node(t.run as usize, k).is_some_and(|nd| nodes.contains(&nd)) || ls.runs[t.run as usize].away.iter().any(|x| x.0 as usize == k) {
+                        continue;
+                    }
+                    let at = t.draw + p.dep.get(k).copied().unwrap_or(0.0);
+                    if at >= t0 && at < t1 {
+                        out.push((at, t.run, k));
+                    }
                 }
             }
         }
@@ -358,25 +372,35 @@ impl TrackApi {
         self.line_delays_at(line, self.w.net.period_slot()[period.min(4)])
     }
     fn line_delays_at(&self, line: u32, lev: usize) -> Vec<f64> {
-        let cap = &self.w.svc.cap;
+        let (net, cap) = (&self.w.net, &self.w.svc.cap);
+        let shares = net.line_shares(line);
+        let p = shares.len() as f64;
         let mut v: Vec<(usize, f64)> = vec![];
         for r in 0..cap.res.len() {
             let d = cap.delay[r][lev];
             if d <= 0.0 {
                 continue;
             }
-            let k = cap.users_of(r).iter().filter(|u| u.owner && u.line == line).count();
-            if k > 0 {
-                // a following loss is one direction's, however many places it waits at
-                v.push((r, if cap.wire_kind(r) == 11 { d } else { d * k as f64 }));
+            let users = cap.users_of(r);
+            let follow = cap.wire_kind(r) == 11;
+            let mut sum = 0.0;
+            for &s in &shares {
+                let k = users.iter().filter(|u| u.owner && u.line == s).count();
+                if k > 0 {
+                    // a following loss is one direction's, however many places it waits at
+                    sum += if follow { d } else { d * k as f64 };
+                }
+            }
+            if sum > 0.0 {
+                v.push((r, sum / p));
             }
         }
         v.sort_by(|a, b| b.1.total_cmp(&a.1));
         v.iter()
             .flat_map(|&(r, d)| {
                 let x = &cap.res[r];
-                let node = match cap.follow_leader(&self.w.net, r, lev) {
-                    Some(l) => l as f64,
+                let node = match cap.follow_leader(net, r, lev) {
+                    Some(l) => net.line_parent(l) as f64,
                     None if cap.wire_kind(r) == 11 || x.node == u32::MAX => -1.0,
                     None => x.node as f64,
                 };
@@ -443,7 +467,49 @@ impl TrackApi {
         (cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y)
     }
 
-    /// Per level, where full track holds a line back (T-517): `[trains that wait, kind (ResKind
+    /// Whole-line track limits across all `shares` at each slot (T-3335): since shares run equal counts, the
+    /// tightest share's limit times the share count is the whole line's limit, at that share's bottleneck.
+    fn shares_limits(all: &[[(f64, u32); SLOTS]], shares: &[u32]) -> [(f64, u32); SLOTS] {
+        let p = shares.len() as f64;
+        let mut out = [(0.0, u32::MAX); SLOTS];
+        for s in 0..SLOTS {
+            let mut best: Option<(f64, u32)> = None;
+            for &l in shares {
+                let (tph, r) = all[l as usize][s];
+                if r == u32::MAX {
+                    continue;
+                }
+                if best.is_none_or(|(bt, _)| tph < bt) {
+                    best = Some((tph, r));
+                }
+            }
+            if let Some((tph, r)) = best {
+                out[s] = (tph * p, r);
+            }
+        }
+        out
+    }
+
+    /// Whole-line held trains at slot `lev` across `shares` (T-3335): sum of trains held on every share at a full
+    /// bottleneck, with the bottleneck of the share holding the most trains (tie-broken by utilisation).
+    fn shares_held_at(&self, shares: &[u32], worst: &[[(f64, u32); SLOTS]], lev: usize) -> Option<(f64, f64, u32)> {
+        let mut total = 0.0;
+        let mut best: Option<(f64, f64, u32)> = None;
+        for &s in shares {
+            let (rho, r) = worst[s as usize][lev];
+            let w = self.waiting(s, lev);
+            if rho < FULL_RHO || r == u32::MAX || w <= 0.0 {
+                continue;
+            }
+            total += w;
+            if best.is_none_or(|(bw, brho, _)| w > bw || (w == bw && rho > brho)) {
+                best = Some((w, rho, r));
+            }
+        }
+        best.map(|(_, rho, r)| (total, rho, r))
+    }
+
+    /// Per level, where full track holds a line (all shares, T-3335) back (T-517): `[trains that wait, kind (ResKind
     /// as u8), node or -1, x, y, trains an hour through it, the most it takes]`, all zero where the
     /// line's whole fleet runs. Then per level what limits the line (T-679): `[shortest headway s
     /// with every other line as it runs (infinite with no room left), kind, node or -1, x, y]`,
@@ -452,16 +518,18 @@ impl TrackApi {
     /// nothing limits.
     pub fn line_held(&self, line: u32) -> Vec<f64> {
         let mut out = vec![0.0; 13 * ROWS];
-        let cap = &self.w.svc.cap;
-        if line as usize >= self.w.net.line_count() {
+        let (net, cap) = (&self.w.net, &self.w.svc.cap);
+        if line as usize >= net.line_count() {
             return out;
         }
-        let most = cap.line_limits(&self.w.net)[line as usize];
+        let shares = net.line_shares(line);
+        let all_most = cap.line_limits(net);
+        let most = Self::shares_limits(&all_most, &shares);
         // the lone case only differs for a line with one train or none
-        let lone = self.w.net.line_trains[line as usize].map_or(true, |t| t.iter().any(|&n| n <= 1));
-        let paired = if lone { cap.line_limits_lone(&self.w.net, false)[line as usize] } else { most };
+        let lone = shares.iter().any(|&s| net.line_trains[s as usize].map_or(true, |t| t.iter().any(|&n| n <= 1)));
+        let paired = if lone { Self::shares_limits(&cap.line_limits_lone(net, false), &shares) } else { most };
         // per row (high, medium, low), each from its slot
-        let slot = |row: usize| self.w.net.row_slot(line as usize, row);
+        let slot = |row: usize| net.row_slot(line as usize, row);
         for row in 0..ROWS {
             let tph = paired[slot(row)].0;
             if paired[slot(row)].1 != u32::MAX {
@@ -476,16 +544,12 @@ impl TrackApi {
             let (kind, node, x, y) = self.limit_place(r);
             out[7 * ROWS + 5 * row..7 * ROWS + 5 * row + 5].copy_from_slice(&[if tph > 0.0 { 3600.0 / tph } else { f64::INFINITY }, kind, node, x, y]);
         }
-        let worst = cap.bottlenecks(self.w.net.line_count())[line as usize];
+        let worst = cap.bottlenecks(net.line_count());
         for row in 0..ROWS {
             let lev = slot(row);
-            let (rho, r) = worst[lev];
-            let wait = self.waiting(line, lev);
-            if rho < FULL_RHO || r == u32::MAX || wait <= 0.0 {
-                continue;
-            }
+            let Some((wait, rho, r)) = self.shares_held_at(&shares, &worst, lev) else { continue };
             let res = &cap.res[r as usize];
-            let tph = cap.trains(&self.w.net, r as usize, lev);
+            let tph = cap.trains(net, r as usize, lev);
             out[7 * row..7 * row + 7].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho]);
         }
         out
@@ -501,15 +565,15 @@ impl TrackApi {
         let n = rows.len();
         let mut out = vec![0.0; 13 * n];
         let cap = &self.w.svc.cap;
-        let most = cap.line_limits(net)[line as usize];
-        let lone = net.line_trains[line as usize].map_or(true, |t| t.iter().any(|&n| n <= 1));
-        let paired = if lone { cap.line_limits_lone(net, false)[line as usize] } else { most };
+        let shares = net.line_shares(line);
+        let most = Self::shares_limits(&cap.line_limits(net), &shares);
+        let lone = shares.iter().any(|&s| net.line_trains[s as usize].map_or(true, |t| t.iter().any(|&n| n <= 1)));
+        let paired = if lone { Self::shares_limits(&cap.line_limits_lone(net, false), &shares) } else { most };
         self.row_limits(&rows, &most, &paired, &mut out);
-        let worst = cap.bottlenecks(net.line_count())[line as usize];
+        let worst = cap.bottlenecks(net.line_count());
         for (row, (_, slots)) in rows.iter().enumerate() {
-            let held = slots.iter().copied().map(|s| (s, self.waiting(line, s))).filter(|&(s, w)| worst[s].0 >= FULL_RHO && worst[s].1 != u32::MAX && w > 0.0).max_by(|a, b| a.1.total_cmp(&b.1));
-            if let Some((lev, wait)) = held {
-                let (rho, r) = worst[lev];
+            let held = slots.iter().copied().filter_map(|s| self.shares_held_at(&shares, &worst, s).map(|(w, rho, r)| (s, w, rho, r))).max_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((lev, wait, rho, r)) = held {
                 let res = &cap.res[r as usize];
                 let tph = cap.trains(net, r as usize, lev);
                 out[7 * row..7 * row + 7].copy_from_slice(&[wait, cap.wire_kind(r as usize) as f64, if res.node == u32::MAX { -1.0 } else { res.node as f64 }, res.x, res.y, tph, tph / rho]);
@@ -525,9 +589,10 @@ impl TrackApi {
         if !net.line_ok(line) { return vec![] }
         let rows = net.row_slots(line as usize);
         let mut out = vec![0.0; 13 * rows.len()];
-        let most = self.w.weekend_limits(true)[line as usize];
-        let lone = net.line_trains[line as usize].map_or(true, |t| t.iter().any(|&n| n <= 1));
-        let paired = if lone { self.w.weekend_limits(false)[line as usize] } else { most };
+        let shares = net.line_shares(line);
+        let most = Self::shares_limits(&self.w.weekend_limits(true), &shares);
+        let lone = shares.iter().any(|&s| net.line_trains[s as usize].map_or(true, |t| t.iter().any(|&n| n <= 1)));
+        let paired = if lone { Self::shares_limits(&self.w.weekend_limits(false), &shares) } else { most };
         self.row_limits(&rows, &most, &paired, &mut out);
         out
     }

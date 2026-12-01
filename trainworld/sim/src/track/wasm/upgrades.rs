@@ -74,15 +74,23 @@ impl TrackApi {
             .sum()
     }
 
-    /// T-2231: the stations where `line`'s trains get passed or would pass a slower line's, with no
-    /// passing tracks yet (`overtake::passing_spots`), in the line's order: what the line panel's
-    /// button adds passing tracks at (one `set_station_upgrade` with `upgrades::PASSING`).
+    /// T-2231: the stations where `line`'s trains (all shares, T-3335) get passed or would pass a slower line's,
+    /// with no passing tracks yet (`overtake::passing_spots`), in the line's order: what the line panel's button
+    /// adds passing tracks at (one `set_station_upgrade` with `upgrades::PASSING`).
     pub fn passing_spots(&self, line: u32) -> Vec<u32> {
-        crate::track::overtake::passing_spots(&self.w.net, &self.w.svc.lines, line)
+        let mut out = vec![];
+        for s in self.w.net.line_shares(line) {
+            for n in crate::track::overtake::passing_spots(&self.w.net, &self.w.svc.lines, s) {
+                if !out.contains(&n) {
+                    out.push(n);
+                }
+            }
+        }
+        out
     }
 
-    /// T-2231: where `line` waits for faster trains at passing stations at a demand level (resource
-    /// kind 13): per station, direction and faster line, `[station, faster line, wait per train s]`,
+    /// T-2231: where `line` (all shares, T-3335) waits for faster trains at passing stations at a demand level
+    /// (resource kind 13): per station, direction and faster line, `[station, faster line, wait per train s]`,
     /// flat, largest first.
     pub fn line_waits(&self, line: u32, level: usize) -> Vec<f64> {
         self.line_waits_at(line, self.w.net.row_slot(line as usize, level.min(crate::track::params::ROWS - 1)))
@@ -92,11 +100,18 @@ impl TrackApi {
         self.line_waits_at(line, self.w.net.period_slot()[period.min(4)])
     }
     fn line_waits_at(&self, line: u32, lev: usize) -> Vec<f64> {
-        let cap = &self.w.svc.cap;
+        let (net, cap) = (&self.w.net, &self.w.svc.cap);
+        let shares = net.line_shares(line);
+        let p = shares.len() as f64;
         let mut v: Vec<[f64; 3]> = (0..cap.res.len())
             .filter_map(|r| {
                 let f = cap.wait_for(r)?;
-                (cap.delay[r][lev] > 0.0 && cap.users_of(r).iter().any(|u| u.owner && u.line == line)).then(|| [cap.res[r].node as f64, f as f64, cap.delay[r][lev]])
+                let d = cap.delay[r][lev];
+                if d <= 0.0 {
+                    return None;
+                }
+                let n = shares.iter().filter(|&&s| cap.users_of(r).iter().any(|u| u.owner && u.line == s)).count();
+                (n > 0).then(|| [cap.res[r].node as f64, net.line_parent(f) as f64, d * n as f64 / p])
             })
             .collect();
         v.sort_by(|a, b| b[2].total_cmp(&a[2]));
