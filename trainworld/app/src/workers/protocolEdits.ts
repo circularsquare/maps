@@ -508,6 +508,8 @@ export type ToClock =
   | { kind: "opened"; zones: string[] }
   /** T-1223: the zones demand holds fine, and T-2153 the last two builds' zones, for the save's header */
   | { kind: "demandFine"; zones: string[]; built: string[][] }
+  /** T-3373 B stage 8: per-population measured costs (zone id or "market": [p0..p4, open?, memMB?]) for the save's header */
+  | { kind: "demandCosts"; costs: Record<string, number[]> }
   /** T-1813: the Lines (0) or Stations (1) tab's hand order, ids first first; empty for none */
   | { kind: "listOrder"; list: 0 | 1; ids: number[] }
   /** T-3319: a line's own bullet shape, null for its mode's; outside the undo history */

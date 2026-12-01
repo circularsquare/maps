@@ -161,6 +161,9 @@ export interface SaveHeader {
   /** T-2153: the zones of the last two builds (a station placed or a stop added), latest first, which
    * demand keeps fine (`builtKeep`); absent in older saves */
   demandBuilt?: string[][];
+  /** T-3373 B stage 8: per-population measured costs (zone id or "market": [p0..p4 pass ms, open ms?, mem MB?]),
+   * kept so a reload plans its split workers from them before packs open; absent in older saves */
+  demandCosts?: Record<string, number[]>;
   /** T-1094: the train length last set on a line (0 for the most the platforms fit), a new line's start; absent in older saves */
   newCars?: number;
   /** T-3543: the headways, seconds at high, medium and low demand, every new line starts with (set from the timetables window); absent: the game's own counts */
@@ -214,7 +217,7 @@ export interface GuideSave { done: number; hidden?: true; closed?: true; card?: 
 const HEADER_FIELDS: Record<keyof SaveHeader, true> = {
   game: true, format: true, city: true, region: true, cities: true, clock: true, cash: true, loan: true, loanPay: true, loanDays: true, fleet: true, fleetFast: true,
   fleetBus: true, fleetFerry: true, fleetFerrySmall: true, fleetFerryLarge: true, fleetTram: true, fares: true, ledger: true, hours: true, regions: true, lineDays: true, stars: true, goals: true, notes: true, shapes: true, hidden: true, schematic: true, mode: true, start: true,
-  dayShift: true, opened: true, demandFine: true, demandBuilt: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, guide: true, achievements: true, home: true, copy: true, modded: true, borders: true,
+  dayShift: true, opened: true, demandFine: true, demandBuilt: true, demandCosts: true, newCars: true, newHeadway: true, newWeekendShare: true, level: true, guide: true, achievements: true, home: true, copy: true, modded: true, borders: true,
 };
 /** T-3115: the header fields, for checking a stranger's save (game/sharedSave.ts) */
 export const SAVE_HEADER_FIELDS: ReadonlySet<string> = new Set(Object.keys(HEADER_FIELDS));
@@ -270,6 +273,14 @@ export function currentZones(h: SaveHeader, now: (id: string) => string | null =
   if (h.opened) out.opened = list(h.opened);
   if (h.demandFine) out.demandFine = list(h.demandFine);
   if (h.demandBuilt) out.demandBuilt = h.demandBuilt.map(list).filter((b) => b.length);
+  if (h.demandCosts) {
+    const costs: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(h.demandCosts)) {
+      const to = k === "market" ? k : now(k);
+      if (to !== null) costs[to] = v;
+    }
+    out.demandCosts = costs;
+  }
   if (h.start !== undefined) out.start = now(h.start) ?? undefined;
   if (h.home !== undefined && h.home !== WORLD_HOME) out.home = now(h.home) ?? undefined;
   if (h.regions) {

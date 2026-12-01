@@ -40,11 +40,28 @@ export function reportDemandFine(zones: CityId[], built: CityId[][]) {
   fineSink?.(zones, built);
 }
 
+let costsSink: ((costs: Record<string, number[]>) => void) | null = null;
+let lastCosts = "";
+/** T-3373 B stage 8: where per-population measured costs go (the clock worker, for the save's `demandCosts`). */
+export function setDemandCostsSink(f: (costs: Record<string, number[]>) => void) {
+  costsSink = f;
+}
+/** T-3373 B stage 8: report per-population measured costs when they changed. */
+export function reportDemandCosts(costs: Record<string, number[]>) {
+  const keys = Object.keys(costs).sort();
+  if (!keys.length) return;
+  const key = keys.map((k) => `${k}:${costs[k].join(",")}`).join("|");
+  if (key === lastCosts) return;
+  lastCosts = key;
+  costsSink?.(costs);
+}
+
 /** The list of the game just loaded or started; null for a save from before T-729, which starts with
  * the zone in view (`viewed`) and the zones its stations reach. */
 export function setGameOpened(zones: CityId[] | null, viewed: CityId | null) {
   openedZones.value = new Set(zones ?? []);
   lastFine = "";
+  lastCosts = "";
   if (zones) return;
   if (viewed) addOpened([viewed]);
   else sink?.([]);

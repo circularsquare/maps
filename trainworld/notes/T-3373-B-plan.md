@@ -704,6 +704,54 @@ bare or bareFlows, which only a zone open bare asks, of the aux worker as before
 - Stage 8: copies of dominant cities / market and re-dealing between solves, per-population costs in save header.
 - Stage 9: on by default (`?perfOff=split` fallback), exact sums on, docs (`demand-runtime.md`), DECISIONS, changelog.
 
+## Stage 8 results (agent split-zones-stage8, 2026-11-30)
+
+**Built, under `?split=1`; flag off, nothing changed.** Dominant cities and a dominant market are now copied onto multiple solving workers with their periods split when room allows; measured per-population pass times, opening times and WASM deltas are saved in the save header (`demandCosts`) and seeded on reload before packs open; between-solve re-dealing re-balances when the busiest worker is >25% over the even share; newly opened zones go to the least loaded worker.
+
+**Changes:**
+- `app/src/workers/demandPlan.ts`:
+  - Exported `PERIOD_COST` (shared with `demandClient.ts`, one copy per rule), `SavedCosts`, `RedealChange`, `UnitMeasure`.
+  - Added optional `totalRoom` to `PlanInput` / `planHolding` so copies stay inside the pool's total WASM budget as well as per-worker `room`.
+  - Upgraded `Holding` to multi-holder placements (`holders`, `placedHolders`, `solver`) with `seed(savedCosts)`, `noteMeasured(unit, { cost, mem, open })`, `savedCosts()`, `imbalance()`, `planAll`, `redealPlan`, `maybeRedeal` (>25% imbalance threshold, adopts only when busiest worker shortens by >=8%), and `shrinkPlan` (surviving copies re-deal periods without re-fetching).
+- `app/src/workers/demandProtocol.ts`:
+  - `SplitPlan`: optional `solver?: number[]` per city and `marketSolver?: number[]` for copied units.
+  - `FromDemand` `"done"`: optional `unitMs?: Record<string, number[]>` (measured per-period pass ms per unit, -1 for periods not solved here).
+  - `Answer`: optional `popMasks?: Record<string, number>` (per-population period masks on `transfers` when a worker holds copied and uncopied units together).
+- `app/src/workers/demand.worker.ts`:
+  - Per-population period ownership (`popMask`, `solvesQ`, `ctx.solvesQ`) and per-period cluster solvers (`solversOf`, `othersOf(c, q)`, `activeQ(q)`, `spPart(q)`, `heldPart(c, q)`).
+  - `zones` broadcast only waits on workers not holding the market; `figures`, `step`, `comeRaw`, `setUp`, `agreeKeep`, `solved`, `noiseOk`, `keptSp`, `intact`, `factsOf`, `sendFrozen`, `heldLocal`, `localSolve`, `early` (`byPeriod`/`todo`/local/refine) and barrier loops all respect `solvesQ(p, q)` and per-period holders.
+  - `query`: `trip` filters by `api.solved_mask()`, `icZone` returns `ALL_PERIODS` when answered, `transfersAt` records per-population `popMasks`, `versions.set` records `markets` for this worker's market periods; `done` emits `unitMs` under `solve.split`.
+- `app/src/workers/demandQueries.ts`:
+  - `splitRoute` routes static single-holder queries (`flows`, `bareSquares`, `icZone`) to the primary holder and per-period zone/market queries to all holders in `solver` / `marketSolver`; `covered` reads `popMasks` and breaks sort ties by `mask`.
+- `app/src/workers/demandClient.ts`:
+  - `stationsAhead` seeds `Holding` from `costs` and runs `planAll` after `capAhead` before packs open.
+  - `opened` records per-unit `openMs` and WASM `deltaMem`; `done` merges `unitMs` across solving workers; `solveDone` updates `Holding`, reports `demandCosts`, and runs `maybeRedeal` between solves.
+  - `applyRedeal` accepts `RedealChange[]` (`remove`/`add`), and `post()` skips workers that already acked an item so adding a copy fetches only for the new holder.
+  - `splitPlan` and `closeFull` emit/preserve `solver` and `marketSolver` and compute `active` across all holders.
+- Save header plumbing (`app/src/workers/{saveFile,clockSaveOpen,clockState,clock.worker,clockClient,protocolEdits,protocolState}.ts`, `app/src/game/{openedZones,clockFeeds,sharedSave}.ts`, `app/src/main.ts`):
+  - Added optional `SaveHeader.demandCosts` (`Record<string, number[]>`: `[p0..p4 pass ms, open ms?, mem MB?]`), migrated by `currentZones`, validated in `sharedSave.ts`, written only when `?split=1` has measured costs (flag-off saves unchanged), and forwarded back in `stationsAhead`.
+- `checks/t3373-plan.mjs`: added 10 Stage 8 unit tests (39/39 pass).
+- `checks/t3373-split-edits.mjs`: added 4 Stage 8 worker tests (copied city + copied market barrier load + `unitMs`, copied city `endLocal` edit, copied city + copied market window edit, and between-solve re-deal copy drop with deferred close + unchanged-network period-mask dirty detection — 12/12 pass to the bit) and `--stage8` NYC browser check.
+- Review fix (`split-zones-stage8-fix`):
+  - `app/src/workers/demandClient.ts`: between-solve `maybeRedeal` in `solveDone` now defers `close` messages (`pendingCloses` keyed by `s.version`) until a newer non-rough solve's final is published (`publish` -> `flushPendingCloses(s.version)`), so queries about the solve on screen still reach its old holders; pool changes (`shrink`, `grow`, `workerDied`, `restartStuck`, `restartForSave`, `closeFull`) splice/clear/flush `pendingCloses` safely.
+  - `app/src/workers/demand.worker.ts`: under `split`, `factsOf` (`same`) and `noiseOk` now require `(p.solved_mask() & allMask) === maskOfPop(p)` so a re-deal that adds or drops periods on a surviving holder triggers `setUp` (solving gained periods and forgetting dropped ones) even when the network in that cluster did not change.
+
+**Checks:**
+- `npm run check --prefix trainworld/app`: clean.
+- `node trainworld/checks/t3373-plan.mjs`: 39/39 pass.
+- `node trainworld/checks/t3373-sums.mjs`: 6/6 pass.
+- `node trainworld/checks/t3373-split-edits.mjs`: 12/12 pass to the bit (40 facts, 5 window exchanges).
+- NYC browser checks on `:6133` (`T-007-real-nyc.save`, 3 claimed cores, 0 browser errors):
+  - Unsplit w=2 (`?demandWorkers=2`): load 112.4-129.3 s, rail 12,662,756, solving WASM 700 MB (`[366, 334]`, aux 65).
+  - Split w=2 cold (`?split=1&demandWorkers=2`, no `demandCosts`): load 117.2-173.6 s, rail 12,662,756, solving WASM 431 MB (`[161, 270]`, aux 65; -38% WASM); measured pass costs `nyc=[48339,28516,38631,16961,13353,2809,32]` (66.1%) and `market=[28419,11027,14696,14365,6111,6795,141]` (33.8%) written into exported save header `demandCosts`.
+  - Split w=2 reloaded with `demandCosts`: load 124.5 s (-28% vs 173.6 s cold; comparable to unsplit), rail 12,662,756, `nycSolver=[0,1,0,0,1]` (47.1% / 52.9% split), `market=1` held once, solving WASM 495 MB (`[161, 334]`, aux 65; -29% vs unsplit).
+  - Split w=3 reloaded with `demandCosts`: load 128.2 s (on 3 claimed cores), rail 12,662,756, `nycSolver=[0,2,2,0,0]` (w0 35.7%, w1 market alone 33.8%, w2 30.4% — 1.07x even share without a 3rd NYC copy), solving WASM 528 MB (`[129, 238, 161]`, aux 65).
+  - `--nyc` (`?split=1&demandWorkers=2`): load 165.1 s (v2, rail 12,662,756), +1 train edit 2.9 s (v4, `barrier=false`, `endLocal=true`, WASM `[161, 270, 65]` MB, 0 errors).
+  - Note: `perf_bench.mjs` under `bench_hold.ps1` was outside this unattended run's command allowlist (and runs flag-off until Stage 9); orchestrator can run it on landing if desired.
+
+**Left for stage 9:**
+- Stage 9: on by default (`?perfOff=split` fallback), exact sums on, smoke expected figures updated once for rounding, docs (`demand-runtime.md`), DECISIONS, changelog.
+
 ## Risks
 
 - **Checks that can't be read.** T-1354 (open: the market's corridor figures depend on the order its packs

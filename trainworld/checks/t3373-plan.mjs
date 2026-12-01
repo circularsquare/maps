@@ -105,5 +105,53 @@ for (const [name, units] of [['many zones', china], ['one dominant city', nyc]])
   ok(h.placed('z0') === undefined && afterDrop < beforeDrop && !h.redeal(2).some((m) => m.unit === 'z0'), 'Holding: drop forgets a closed unit');
 }
 
+// stage 8: copies of dominant cities / market, saved costs, between-solve re-deal, shrinkPlan, late zone
+{
+  const h = new Holding(2);
+  const nycSpecs = [
+    { id: 'nyc', trips: 76e6, mem: 160e6 },
+    { id: 'li', trips: 5e5, mem: 10e6 },
+    { id: 'nhv', trips: 4e5, mem: 10e6 },
+    { id: MARKET_UNIT, mem: 200e6 },
+  ];
+  h.planAll(nycSpecs, 2, 1e9, 1.5e9, two);
+  const nycH2 = h.placedHolders('nyc') ?? [];
+  const nycS2 = h.solver('nyc') ?? [];
+  ok(nycH2.length === 2 && nycS2.length === 5 && new Set(nycS2).size === 2, `stage 8: dominant city copied on 2 workers (${nycH2.join(',')}; periods ${nycS2.join(',')})`);
+  ok((h.placedHolders(MARKET_UNIT) ?? []).length === 1, 'stage 8: market (23-40%) held once when copying dominant city balances');
+  // 3 workers with measured NYC costs (NYC 76%, market 23%): dominant city copied across all 3, market held once
+  h.seed({ nyc: [1520, 1500, 1450, 1450, 800, 1200, 160], li: [15, 15, 14, 14, 8, 50, 10], nhv: [12, 12, 11, 11, 6, 40, 10], [MARKET_UNIT]: [460, 450, 430, 430, 240, 900, 200] });
+  h.planAll(nycSpecs, 3, 1e9, 1.5e9, byIndex(3));
+  ok((h.placedHolders('nyc') ?? []).length === 3 && new Set(h.solver('nyc')).size === 3, `stage 8: dominant city copied on 3 workers (${(h.solver('nyc') ?? []).join(',')})`);
+  // shrinkPlan 3 -> 2 drops worker 2 and re-deals nyc over [0, 1] without re-fetching nyc
+  const sh = h.shrinkPlan(2);
+  const nycCh = sh.find((c) => c.unit === 'nyc');
+  ok(nycCh && nycCh.remove.includes(2) && nycCh.add.length === 0 && (h.placedHolders('nyc') ?? []).join(',') === '0,1', 'stage 8: shrinkPlan keeps surviving copies and re-deals periods');
+  // totalRoom blocks copies that would exceed pool budget
+  const hTight = new Holding(2);
+  hTight.planAll(nycSpecs, 2, 1e9, 400e6, two);
+  ok((hTight.placedHolders('nyc') ?? []).length === 1, 'stage 8: totalRoom prevents copies past pool budget');
+  // market-heavy save copies market when room allows
+  const hMkt = new Holding(2);
+  hMkt.seed({ a: [100, 100, 100, 100, 100, 10, 20], b: [100, 100, 100, 100, 100, 10, 20], [MARKET_UNIT]: [800, 800, 800, 800, 800, 50, 200] });
+  hMkt.planAll([{ id: 'a', trips: 1e6, mem: 20e6 }, { id: 'b', trips: 1e6, mem: 20e6 }, { id: MARKET_UNIT, mem: 200e6 }], 2, 1e9, 1e9);
+  ok((hMkt.placedHolders(MARKET_UNIT) ?? []).length === 2 && new Set(hMkt.solver(MARKET_UNIT)).size === 2, 'stage 8: dominant market copied when room allows');
+  // savedCosts round-trip + seed plans from saved costs
+  const saved = hMkt.savedCosts();
+  ok(saved.a?.length === 7 && saved[MARKET_UNIT]?.[0] === 800 && saved[MARKET_UNIT]?.[6] === 200, 'stage 8: savedCosts exports pass ms, open ms and mem MB');
+  // maybeRedeal: stays put when balanced, re-deals when > 25% imbalanced
+  const hRe = new Holding(2);
+  hRe.noteMeasured('x', { cost: [100, 100, 100, 100, 100], mem: 50e6 });
+  hRe.noteMeasured('y', { cost: [100, 100, 100, 100, 100], mem: 50e6 });
+  hRe.planAll([{ id: 'x', trips: 50, mem: 50e6 }, { id: 'y', trips: 50, mem: 50e6 }], 2, 1e9, 1e9);
+  ok(hRe.maybeRedeal(1e9, 1e9) === null, 'stage 8: maybeRedeal does nothing when balanced');
+  hRe.noteMeasured('x', { cost: [1000, 1000, 1000, 1000, 1000], mem: 50e6 });
+  const rd = hRe.maybeRedeal(1e9, 1e9);
+  ok(rd !== null && (hRe.placedHolders('x') ?? []).length === 2, 'stage 8: maybeRedeal copies dominant unit when >25% imbalanced');
+  // late-opened zone goes to least loaded worker
+  const lateW = hRe.holders('late', 10)[0];
+  ok(lateW === 0 || lateW === 1, 'stage 8: late-opened zone placed on a worker');
+}
+
 console.log(fails ? `${fails} failed` : 'all passed');
 process.exit(fails ? 1 : 0);

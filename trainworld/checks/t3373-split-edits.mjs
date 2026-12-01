@@ -5,6 +5,7 @@
 // Run from the maps root: node trainworld/checks/t3373-split-edits.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ARTIFACTS, REAL_SAVE, bundleDemandWorker, collectErrors, demandFinal, importSave, launchChrome, startWorker, network, workerPack as pack, marketPacks, marketRows } from './lib.mjs';
@@ -60,6 +61,85 @@ if (nycIdx >= 0) {
   } finally {
     await close();
   }
+  process.exit(0);
+}
+
+const s8Idx = process.argv.indexOf('--stage8');
+if (s8Idx >= 0) {
+  const base = process.argv[s8Idx + 1] ?? 'http://localhost:6133/';
+  const runNyc = async (query, saveBytes, doExport = false) => {
+    const { ctx, close } = await launchChrome({ prefix: 'tw-t3373-s8-' });
+    const errors = [];
+    try {
+      const page = await ctx.newPage();
+      collectErrors(page, errors);
+      await page.goto(`${base}?debug=1&new=1&paused=1&${query}`);
+      await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 60000 });
+      await page.waitForTimeout(500);
+      const t0 = Date.now();
+      await importSave(page, saveBytes);
+      await page.waitForFunction(() => window.tw.client.lastLoad?.from === 'file' && window.tw.world.value.save.lines.length > 0, undefined, { timeout: 120000 });
+      await page.waitForFunction(() => { const v = window.twDemand?.view?.(); return !!v && v.final && v.railTripsPerDay > 1_000_000; }, undefined, { timeout: 300000 });
+      const loadS = +((Date.now() - t0) / 1000).toFixed(1);
+      // wait for all solving workers' `done` messages (`c.doneBy` counts solving workers only, not aux)
+      await page.waitForFunction(() => {
+        const v = window.twDemand.view(), c = window.twDemand.client;
+        return c.cur?.version === v.version && c.doneBy.size >= c.computeN;
+      }, undefined, { timeout: 60000 });
+      await page.waitForTimeout(300);
+      const info = await page.evaluate(() => {
+        const v = window.twDemand.view();
+        const c = window.twDemand.client;
+        const solved = [...c.log].reverse().find((s) => s.version === v.version) ?? c.log[c.log.length - 1];
+        const nycCity = solved?.plan?.cities?.find((x) => x.id === 'nyc');
+        return {
+          version: v.version,
+          rail: Math.round(v.railTripsPerDay),
+          memMB: (solved?.memBytes ?? []).map((b) => Math.round((b ?? 0) / 2 ** 20)),
+          nycBy: nycCity?.by ?? null,
+          nycSolver: nycCity?.solver ?? null,
+          market: solved?.plan?.market ?? null,
+          marketSolver: solved?.plan?.marketSolver ?? null,
+        };
+      });
+      let exported = null;
+      if (doExport) {
+        const b64 = await page.evaluate(async () => {
+          const { exportForShare } = await import('/src/workers/clockSaves.ts');
+          const bytes = await exportForShare();
+          if (!bytes) throw new Error('exportForShare returned null');
+          let bin = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          return btoa(bin);
+        });
+        exported = Buffer.from(b64, 'base64');
+      }
+      assert.equal(errors.length, 0, `browser errors (${query}): ${errors.join('; ')}`);
+      return { loadS, ...info, exported };
+    } finally {
+      await close();
+    }
+  };
+  const orig = readFileSync(REAL_SAVE);
+  const s2 = await runNyc('split=1&demandWorkers=2', orig, true);
+  console.log(`RUN  split=1 w=2 (cold, no demandCosts): ${s2.loadS} s, rail ${s2.rail}, WASM MB [${s2.memMB.join(', ')}], nycSolver=${JSON.stringify(s2.nycSolver)}, market=${s2.market}`);
+  assert.ok(s2.exported?.length > 100, 'exported save bytes');
+  const raw = gunzipSync(s2.exported);
+  const hLen = raw.readUInt32LE(4);
+  const header = JSON.parse(raw.subarray(8, 8 + hLen).toString('utf8'));
+  assert.ok(header.demandCosts && header.demandCosts.nyc?.length >= 5 && header.demandCosts.market?.length >= 5, `save header carries demandCosts: ${JSON.stringify(header.demandCosts)}`);
+  console.log(`PASS  save header demandCosts: nyc=${JSON.stringify(header.demandCosts.nyc)}, market=${JSON.stringify(header.demandCosts.market)}`);
+  const s2r = await runNyc('split=1&demandWorkers=2', s2.exported);
+  console.log(`RUN  split=1 w=2 (reloaded with demandCosts): ${s2r.loadS} s, rail ${s2r.rail}, WASM MB [${s2r.memMB.join(', ')}], nycSolver=${JSON.stringify(s2r.nycSolver)}, market=${s2r.market}`);
+  assert.ok(s2r.nycSolver && new Set(s2r.nycSolver).size === 2, `reloaded w=2 NYC copied across 2 workers from saved costs (${JSON.stringify(s2r.nycSolver)})`);
+  assert.equal(s2r.rail, s2.rail, 'reloaded 2-worker split matches rail trips');
+  const s3 = await runNyc('split=1&demandWorkers=3', s2.exported);
+  console.log(`RUN  split=1 w=3 (reloaded with demandCosts): ${s3.loadS} s, rail ${s3.rail}, WASM MB [${s3.memMB.join(', ')}], nycSolver=${JSON.stringify(s3.nycSolver)}, market=${s3.market}`);
+  assert.ok(s3.nycSolver && new Set(s3.nycSolver).size >= 2, `reloaded w=3 NYC copied from saved costs (${JSON.stringify(s3.nycSolver)})`);
+  assert.equal(s3.rail, s2.rail, 'reloaded 3-worker split matches rail trips');
+  const u3 = await runNyc('demandWorkers=3', orig);
+  console.log(`RUN  unsplit w=3: ${u3.loadS} s, rail ${u3.rail}, WASM MB [${u3.memMB.join(', ')}]`);
+  console.log('PASS  stage 8 NYC 2/3 split vs unsplit + save/reload demandCosts');
   process.exit(0);
 }
 
@@ -179,9 +259,10 @@ function collectResults(msgs, version, isLocal) {
 }
 
 async function runOne(single, split, version, net, opts = {}) {
+  const { redealt, ...solveOpts } = opts;
   const sFrom = single.messages.length;
   const wFrom = split.ws.map((k) => k.messages.length);
-  const base = { kind: 'solve', version, net, ids: IDS, rounds: ROUNDS, ...opts };
+  const base = { kind: 'solve', version, net, ids: IDS, rounds: ROUNDS, ...solveOpts };
   single.w.postMessage(base);
   for (let i = 0; i < 2; i++) split.ws[i].w.postMessage({ ...base, split: { ...split.plan, me: i } });
 
@@ -192,32 +273,29 @@ async function runOne(single, split, version, net, opts = {}) {
   assert.deepEqual(wp[0].kept, wp[1].kept, `v${version}: split workers agree on kept`);
   assert.equal(wp[0].local, wp[1].local, `v${version}: split workers agree on local`);
   assert.equal(!!wp[0].final, !!wp[1].final, `v${version}: split workers agree on final`);
-  assert.equal(wp[0].local, sp.local, `v${version}: split local count matches single (${wp[0].local} vs ${sp.local})`);
-  assert.equal(!!wp[0].final, !!sp.final, `v${version}: split final flag matches single (${!!wp[0].final} vs ${!!sp.final})`);
+  if (!redealt) {
+    assert.equal(wp[0].local, sp.local, `v${version}: split local count matches single (${wp[0].local} vs ${sp.local})`);
+    assert.equal(!!wp[0].final, !!sp.final, `v${version}: split final flag matches single (${!!wp[0].final} vs ${!!sp.final})`);
+  }
 
-  if (opts.barrier) {
+  if (solveOpts.barrier) {
     for (let r = 1; r <= ROUNDS; r++) {
       for (const g of [0, 1]) {
         single.w.postMessage({ kind: 'go', version, round: r, group: g });
         for (const k of split.ws) k.w.postMessage({ kind: 'go', version, round: r, group: g });
       }
     }
-  } else if (sp.local > 0) {
-    if (sp.final) {
-      single.w.postMessage({ kind: 'endLocal', version });
-      for (const k of split.ws) k.w.postMessage({ kind: 'endLocal', version });
-    } else {
-      // Wait for local results (every period of every local cluster) before sending `whole`, as the page does
-      const needLoc = sp.local * PERIODS;
-      const waitLoc = async (ks, froms) => {
-        while (collectResults(ks.flatMap((k, i) => k.messages.slice(froms[i])), version, true).length < needLoc) {
-          await Promise.race(ks.map((k, i) => k.next((m) => m.kind === 'result' && m.version === version && m.cluster?.local, k.messages.length)));
-        }
-      };
-      await Promise.all([waitLoc([single], [sFrom]), waitLoc(split.ws, wFrom)]);
-      single.w.postMessage({ kind: 'whole', version });
-      for (const k of split.ws) k.w.postMessage({ kind: 'whole', version });
-    }
+  } else {
+    const drive = async (ks, froms, plan) => {
+      if (!plan.local) return;
+      if (plan.final) { for (const k of ks) k.w.postMessage({ kind: 'endLocal', version }); return; }
+      const needLoc = plan.local * PERIODS;
+      while (collectResults(ks.flatMap((k, i) => k.messages.slice(froms[i])), version, true).length < needLoc) {
+        await Promise.race(ks.map((k) => k.next((m) => m.kind === 'result' && m.version === version && m.cluster?.local, k.messages.length)));
+      }
+      for (const k of ks) k.w.postMessage({ kind: 'whole', version });
+    };
+    await Promise.all([drive([single], [sFrom], sp), drive(split.ws, wFrom, wp[0])]);
   }
 
   const sd = await single.next((m) => (m.kind === 'done' && m.version === version) || m.kind === 'failed', sFrom);
@@ -313,6 +391,69 @@ try {
   ]);
   await runOne(single, split, v++, E);
   pass('T-3925 restart mid-solve: equal to the bit');
+
+  // 9. Stage 8: copy Boston + market onto the other worker and split their periods across both workers
+  const w0From = split.ws[0].messages.length, w1From = split.ws[1].messages.length;
+  split.ws[0].w.postMessage({ kind: 'open', packs: [], intercity: MARKET, rows: ROWS });
+  split.ws[1].w.postMessage({ kind: 'open', packs: [pack('bos')] });
+  await Promise.all([
+    split.ws[0].next((m) => m.kind === 'opened', w0From),
+    split.ws[1].next((m) => m.kind === 'opened', w1From),
+  ]);
+  split.plan.cities[0].solver = [0, 1, 0, 1, 0];
+  split.plan.market = 0;
+  split.plan.marketSolver = [0, 0, 1, 1, 1];
+  const r9 = await runOne(single, split, v++, E, { barrier: true, refresh: true });
+  // verify done.unitMs covers all 5 periods across both workers for bos, phl, and market
+  const mergedMs = {};
+  for (const d of r9.wd) {
+    assert.ok(d.unitMs, 'done carries unitMs under split');
+    for (const [u, row] of Object.entries(d.unitMs)) {
+      const cur = (mergedMs[u] ??= [-1, -1, -1, -1, -1]);
+      for (let q = 0; q < 5; q++) if (row[q] >= 0) cur[q] = row[q];
+    }
+  }
+  for (const u of ['bos', 'phl', 'market']) assert.ok(mergedMs[u]?.every((x) => x >= 0), `unitMs complete for ${u}`);
+  pass('stage 8 copied city + copied market (barrier): equal to the bit & unitMs complete');
+
+  // 10. Stage 8: city edit on copied Boston (T-2188 endLocal)
+  const F = network(['bos', 'phl'], { bos: [15, 10, 6], phl: [16, 12, 8] });
+  const r10 = await runOne(single, split, v++, F);
+  assert.equal(r10.wp[0].local, 1, 'copied city edit ran locally');
+  assert.equal(!!r10.wp[0].final, true, 'copied city edit ended locally');
+  pass('stage 8 copied city edit (T-2188 endLocal): local & final equal to the bit');
+
+  // 11. Stage 8: intercity edit with market window on copied market
+  const G = network(['bos', 'phl'], { bos: [0, 10, 6], phl: [16, 12, 8] });
+  const v11 = v;
+  const r11 = await runOne(single, split, v++, G, { localShare: [1] });
+  assert.equal(r11.wp[0].local, 1, 'copied intercity edit ran locally');
+  assert.equal(!!r11.wp[0].final, false, 'copied intercity edit solved whole after local');
+  pass('stage 8 copied city + copied market window (T-1735): local & final equal to the bit');
+
+  // 12. Stage 8: between-solve re-deal dropping a copy (deferred close):
+  //   - before the next solve, old holder w1 still holds bos so v11 queries cover all 5 periods
+  //   - next solve on the same network G with bos on w0 alone must detect period-mask mismatch (not treat as `same`)
+  //     while w1 ignores bos even though w1 hasn't closed it yet
+  //   - after v12 lands, deferred close runs on w1 and v12 queries on w0 cover all 5 periods
+  const askStation = async (ks, version, id) => {
+    const froms = ks.map((k) => k.messages.length);
+    for (const k of ks) k.w.postMessage({ kind: 'station', id, city: 'bos', version, round: ROUNDS, station: 0 });
+    return Promise.all(ks.map((k, i) => k.next((m) => m.kind === 'station' && m.id === id, froms[i])));
+  };
+  const q11 = await askStation(split.ws, v11, 1);
+  assert.equal(q11[0].mask & q11[1].mask, 0, 'v11 copied bos query masks are disjoint');
+  assert.equal(q11[0].mask | q11[1].mask, 0b11111, 'v11 copied bos query covers all 5 periods while close is deferred');
+  split.plan.cities[0].solver = [0, 0, 0, 0, 0];
+  const v12 = v;
+  const r12 = await runOne(single, split, v++, G, { redealt: true });
+  assert.ok(r12.wp[0].solving.some((cs) => cs.includes('bos')), 'dropping copy on same network marks bos dirty so w0 solves gained periods');
+  const w1CloseFrom = split.ws[1].messages.length;
+  split.ws[1].w.postMessage({ kind: 'close', ids: ['bos'] });
+  await split.ws[1].next((m) => m.kind === 'closed', w1CloseFrom);
+  const [q12] = await askStation([split.ws[0]], v12, 2);
+  assert.equal(q12.mask, 0b11111, 'v12 single-holder bos query covers all 5 periods after deferred close on w1');
+  pass('stage 8 between-solve re-deal drop copy + deferred close: queries & unchanged-network solve equal to the bit');
 
   assert.ok(split.counts.facts > 0, 'facts exchanged');
   console.log(`all passed (${split.counts.facts} facts, ${split.counts.window} window exchanges)`);

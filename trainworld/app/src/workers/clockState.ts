@@ -331,6 +331,7 @@ export let opened: string[] | undefined = [];
 /** T-1223: the zones demand holds fine, from the page; T-2153 the last two builds' zones */
 export let demandFine: string[] | undefined;
 export let demandBuilt: string[][] | undefined;
+export let demandCosts: Record<string, number[]> | undefined;
 export function setMode(m: GameMode) {
   mode = m;
   api!.set_unlimited(m === "sandbox");
@@ -417,6 +418,7 @@ export function putApi(v: typeof api) { api = v; }
 export function putClk(v: typeof clk) { clk = v; }
 export function putCopyOf(v: typeof copyOf) { copyOf = v; }
 export function putDemandBuilt(v: typeof demandBuilt) { demandBuilt = v; }
+export function putDemandCosts(v: typeof demandCosts) { demandCosts = v; }
 export function putDemandFine(v: typeof demandFine) { demandFine = v; }
 export function putDiagramCities(v: typeof diagramCities) { diagramCities = v; }
 export function putDiagramInside(v: typeof diagramInside) { diagramInside = v; }

@@ -90,9 +90,9 @@ import { marketZonesNear } from "./demandClusters";
 import { citiesReached, footprintOf, loadFootprints, REACH_M, zonesNearStations, type Footprint } from "./cityReach";
 import { nearbyZones, zoneAt, zonesLoadForView } from "../game/zones";
 import { packToLngLat } from "../game/coords";
-import { addOpened } from "../game/openedZones";
+import { addOpened, reportDemandCosts } from "../game/openedZones";
 import { memoryNeed, memoryRefusal } from "../game/memoryCheck";
-import { LOD_COARSE, LOD_FINE, VIEW_SETTLE_MS } from "./demandLod";
+import { COARSE_SHARE, GB_PER_MTRIPS, LOD_COARSE, LOD_FINE, VIEW_SETTLE_MS } from "./demandLod";
 import { DEBUG_LOD, DemandLod } from "./demandLodState";
 import { world } from "../game/world";
 import { trackZones } from "../game/trackZones";
@@ -100,7 +100,7 @@ import { viewCentre } from "../game/listScope";
 import { isQuery, type SplitPlan, type BareFigures, type FromDemand, type Heap, type OpenRejected, type QueryKind, type ToDemand } from "./demandProtocol";
 import { addParts, dayFactor, dayResultOf, dayViews, summaryOnDay, unpackDays, type CorridorRail, type DayInput, type DayViews, type PackedDays } from "./demandSums";
 import { SPLIT, SUM_FLAGS } from "./exactSum";
-import { Holding, MARKET_UNIT } from "./demandPlan";
+import { Holding, MARKET_UNIT, PERIOD_COST, type RedealChange, type SavedCosts } from "./demandPlan";
 import type { Box } from "./demandClusters";
 import { setMarketTripQuery, setTripQuery } from "../game/trip";
 import { demandTestSnapshot } from "./demandTest";
@@ -136,7 +136,7 @@ const cityAt = () => (cityOrder ??= new Map(CITIES.map((c, i) => [c.id, i])));
  * only where that round is at least 11% shorter (in effect 3 workers: 2 measured no gain).
  * `?perfOff=share` keeps every market with its cities.
  */
-const PERIOD_COST = [126, 125, 120, 120, 67], MARKET_SHARE = 0.8, SHARE_GAIN = 0.11;
+const MARKET_SHARE = 0.8, SHARE_GAIN = 0.11;
 export function marketsOfWorkers(n: number): number[][] {
   const cities = Array.from({ length: n }, (_, i) => periodsOfWorker(i, n));
   const ownerOf = PERIODS.map((_, q) => cities.findIndex((qs) => qs.includes(q)));
@@ -372,6 +372,8 @@ export interface Solve {
   lead?: number;
   /** T-3373 B: the holding plan it was sent with (`?split=1`), which its questions go by */
   plan?: Omit<SplitPlan, "me">;
+  /** T-3373 B stage 8: measured pass ms per period per unit merged across solving workers' `done` messages */
+  unitMs?: Map<string, number[]>;
   /** T-326: the last worker's clusters kept and solved */
   clusters?: [number, number];
   /** T-124: per solving worker, its periods kept and solved in the clusters it solved */
@@ -602,18 +604,37 @@ class DemandClient {
     return this.holding ? [PERIODS.map((_, q) => q)] : this.periodsOf.slice(0, this.computeN);
   }
 
-  // --- T-3373 B stage 3: who holds what (`?split=1`; `?split=all` and off: every worker) ---
-  /** each unit's one solving worker under `?split=1`; null otherwise */
+  // --- T-3373 B stage 3/8: who holds what (`?split=1`; `?split=all` and off: every worker) ---
+  /** each unit's solving holders and per-period solvers under `?split=1`; null otherwise */
   private holding: Holding | null = SPLIT === "plan" ? new Holding(1) : null;
+  /** T-3373 B stage 8: accumulated market open ms and WASM delta on one worker during a load */
+  private mktOpenMs = 0;
+  private mktMem = 0;
   /** each city pack's cells' box (from a worker's `opened`), which workers not holding it join clusters by */
   private boxes = new Map<CityId, Box>();
   /** each city pack's everyday purposes (from a solving worker's `opened`; the aux worker opens none) */
   private kinds = new Map<CityId, number>();
+  /** estimated WASM bytes for `unit` before its open is measured */
+  private estUnitMem(unit: string): number {
+    if (unit === MARKET_UNIT) return 0.29 * 2 ** 30;
+    const trips = cityById(unit as CityId)?.localTrips ?? 1;
+    const scale = this.levels.levelFor(unit as CityId) === LOD_COARSE ? COARSE_SHARE : 1;
+    return GB_PER_MTRIPS * (trips / 1e6) * scale * 2 ** 30;
+  }
+  /** per-worker and total-pool WASM room for `planHolding` on `n` solving workers */
+  private planRoom(n: number): { room: number; totalRoom: number } {
+    const room = 3.5 * 2 ** 30 - MEM_BASE;
+    const budget = memBudget();
+    const totalRoom = shareCapped(this.picked)
+      ? Math.max(0, solvingShare() * budget - n * (MEM_WORKER + MEM_BASE))
+      : Math.max(2 * 2 ** 30, budget - MEM_OTHER - n * (MEM_WORKER + MEM_BASE));
+    return { room, totalRoom };
+  }
   /** the solving workers holding `item` (a zone, or "market:<id>"), placing it if it has no holder yet */
   private solvingHolders(item: string): number[] {
     if (!this.holding) return Array.from({ length: this.computeN }, (_, i) => i);
     const unit = isMarket(item) ? MARKET_UNIT : item;
-    return [this.holding.holder(unit, isMarket(item) ? 1 : cityById(item as CityId)?.localTrips ?? 1)];
+    return this.holding.holders(unit, isMarket(item) ? 1 : cityById(item as CityId)?.localTrips ?? 1, this.estUnitMem(unit));
   }
   /** the workers an item is posted to and must be acknowledged by: its solving holders and the aux worker (a
    * market pack's as empty bytes) */
@@ -677,6 +698,9 @@ class DemandClient {
   /** T-1174: the items each worker has acknowledged (`acks` counts each worker once, since a
    * replacement reopens what its worker held) and the workers that have reported `ready` */
   private ackedBy: Set<string>[] = [];
+  /** T-3373 B stage 8: closes from a between-solve re-deal held until a newer solve's final is on screen,
+   * so questions about the solve on screen still reach its old holders (value = version of the solve before the re-deal) */
+  private pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[] = [];
   private isReady = new Set<number>();
   /** T-1195: workers that have opened each item inside a batch still opening (`packOpened`) */
   private packAcks = new Map<string, number>();
@@ -1033,9 +1057,12 @@ class DemandClient {
    * `ensure` opens them once the network arrives. They count as prefetched, so no solve covers one
    * the network turns out not to reach; a market it does not want is closed (`settleAhead`).
    */
-  stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null) {
+  stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
     // T-1223: a game loading: its fine set is made afresh, from the save's list if it has one
     this.levels.lodReset(fine, built);
+    this.mktOpenMs = 0;
+    this.mktMem = 0;
+    this.holding?.seed(costs);
     queueMicrotask(() => this.releaseView()); // after the camera's move to the save's view, which follows this call
     if (this.failed || xy.length < 2) return;
     this.asides.endFocus(); // (a game picked while another loaded)
@@ -1063,13 +1090,22 @@ class DemandClient {
       const firsts = this.firstZones();
       const rank = (id: CityId) => { const k = firsts.indexOf(id); return k < 0 ? firsts.length : k; };
       const zones = [...this.withoutBroken(new Set(reached))].sort((x, y) => rank(x) - rank(y));
+      const mktZones = marketOff() ? [] : [...new Set([...reached, ...this.nearOf(svc).markets])];
+      // T-3373 B stage 8: plan the save's units (with copies of dominant cities / market) before packs open
+      if (this.holding && this.computeN > 1 && zones.length) {
+        const specs: { id: string; trips?: number; mem?: number }[] = zones.map((id) => ({ id, trips: cityById(id)?.localTrips ?? 1, mem: this.estUnitMem(id) }));
+        if (mktZones.length) specs.push({ id: MARKET_UNIT, mem: this.estUnitMem(MARKET_UNIT) });
+        const { room, totalRoom } = this.planRoom(this.computeN);
+        const changes = this.holding.planAll(specs, this.computeN, room, totalRoom, (w) => periodsOfWorker(w, this.computeN));
+        this.applyRedeal(changes, new Set());
+      }
       const fetchZone = (id: CityId) => {
         if (this.fetching.has(id) || this.fetchingUndecided.has(id)) return;
         this.prefetched.add(id);
         this.fetchCity(id, "full");
       };
       for (const id of zones) if (rank(id) < firsts.length) fetchZone(id);
-      for (const id of marketOff() ? [] : new Set([...reached, ...this.nearOf(svc).markets])) {
+      for (const id of mktZones) {
         const item = marketItem(id);
         if (this.fetching.has(item) || this.broken.has(item)) continue;
         a.markets.add(id);
@@ -1483,6 +1519,11 @@ class DemandClient {
    */
   private closeFull(ids: CityId[], markets: CityId[]) {
     for (const w of this.workers) w.postMessage({ kind: "close", ids, ...(markets.length ? { markets } : {}) } satisfies ToDemand);
+    for (const p of this.pendingCloses) {
+      if (!p) continue;
+      for (const id of ids) p.ids.delete(id);
+      for (const id of markets) p.markets.delete(id);
+    }
     const items: string[] = [...ids, ...markets.map(marketItem)];
     for (const id of items) {
       this.opened.delete(id);
@@ -1498,7 +1539,7 @@ class DemandClient {
     }
     if (this.holding) {
       for (const id of ids) this.holding.drop(id);
-      if (markets.length && ![...this.fetching].some(isMarket)) this.holding.drop(MARKET_UNIT);
+      if (markets.length && ![...this.fetching].some(isMarket)) { this.holding.drop(MARKET_UNIT); this.mktOpenMs = 0; this.mktMem = 0; }
     }
     for (const s of this.log) {
       s.cities = s.cities.filter((id) => !ids.includes(id));
@@ -1506,8 +1547,9 @@ class DemandClient {
       if (s.plan) {
         const cities = s.plan.cities.filter((c) => !ids.includes(c.id));
         const market = s.markets.length ? s.plan.market : null;
-        const active = [...new Set([...cities.map((c) => c.by), ...(market === null ? [] : [market])])].sort((a, b) => a - b);
-        s.plan = { cities, market, active: active.length ? active : [0] };
+        const marketSolver = market !== null ? s.plan.marketSolver : undefined;
+        const active = [...new Set([...cities.flatMap((c) => c.solver ?? [c.by]), ...(market === null ? [] : marketSolver ?? [market])])].sort((a, b) => a - b);
+        s.plan = { cities, market, ...(marketSolver ? { marketSolver } : {}), active: active.length ? active : [0] };
       }
     }
     const alsoBare = ids.filter((id) => this.bareOpen.has(id));
@@ -1707,12 +1749,20 @@ class DemandClient {
     // T-2045: the zone in view's pack to the focus pool as well, during a game load
     const fp = this.asides.fpool;
     if (open.pack && fp?.alive && open.pack.id === activeCity.peek() && !fp.holds(open.pack.id)) fp.post({ ...open.pack, bin: open.pack.bin.slice(0) });
-    // T-3373 B: to the item's holders and the aux worker (every worker unless `?split=1`)
-    const to = this.holdersOf(open.pack ? open.pack.id : MARKET);
+    // T-3373 B: to the item's holders and the aux worker (every worker unless `?split=1`); skip holders that already acked it (re-deal adding a copy)
+    const rawTo = this.holdersOf(open.pack ? open.pack.id : MARKET);
+    const need = (i: number) => {
+      if (open.pack) return !this.ackedBy[i]?.has(open.pack.id);
+      if (open.intercity) return open.intercity.some((m) => !this.ackedBy[i]?.has(marketItem(m.id)));
+      return true;
+    };
+    const filtered = this.holding ? rawTo.filter(need) : rawTo;
+    const to = filtered.length ? filtered : rawTo;
     const lastSolving = to.filter((i) => i < this.computeN).pop();
+    const lastAll = to[to.length - 1];
     this.workers.forEach((w, i) => {
       if (!to.includes(i)) return;
-      const last = i === this.workers.length - 1;
+      const last = i === lastAll;
       const pack = open.pack && { ...open.pack, bin: last ? open.pack.bin : open.pack.bin.slice(0) };
       // T-180: a market pack as bytes, each solving worker its own copy (the last solving one the
       // original), decoded there: decoding megabytes and cloning the text six times held the main
@@ -2710,6 +2760,7 @@ class DemandClient {
     else { console.warn(`demand: worker ${i} panicked, replaced: ${why}`); this.respawns++; }
     // (a download's replacement counts as planned: it neither stops the pool at a panic nor counts as one)
     this.respawn.set(i, { left: null, solving: false, planned: planned || download });
+    this.pendingCloses[i] = undefined;
     this.workers[i].terminate();
     if (this.isReady.delete(i)) this.ready--;
     this.endQueries();
@@ -2735,6 +2786,7 @@ class DemandClient {
       if (k >= n && k !== aux) continue; // (stopped with the shrink)
       const j = k === aux ? n : k;
       this.respawn.set(j, { left: null, solving: false, planned: false });
+      this.pendingCloses[j] = undefined;
       this.workers[j].terminate();
       if (this.isReady.delete(j)) this.ready--;
       this.workers[j] = this.spawn(j, false);
@@ -2870,6 +2922,7 @@ class DemandClient {
     this.asides.endFocus();
     this.asides.endAside();
     this.endQueries();
+    this.pendingCloses.length = 0;
     for (let i = 0; i < this.workers.length; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
       this.workers[i].terminate();
@@ -2897,7 +2950,11 @@ class DemandClient {
       rememberPoolCap(n);
       this.shrink(n, "a save found no memory", new Set(Array.from({ length: n }, (_, j) => j))); // i18n-ignore
     }
-    if (this.holding) this.applyRedeal(this.holding.redeal(this.computeN), new Set(Array.from({ length: this.computeN }, (_, j) => j)));
+    if (this.holding) {
+      const { room, totalRoom } = this.planRoom(this.computeN);
+      this.applyRedeal(this.holding.redealPlan(this.computeN, room, totalRoom, (w) => periodsOfWorker(w, this.computeN)), new Set(Array.from({ length: this.computeN }, (_, j) => j)));
+    }
+    this.pendingCloses.length = 0;
     for (let i = 0; i < this.workers.length; i++) {
       this.respawn.set(i, { left: null, solving: false, planned: true });
       this.workers[i].terminate();
@@ -3089,7 +3146,10 @@ class DemandClient {
     const restarting = new Set(over.filter((o) => o.i < n0).map((o) => o.i));
     if (n > n0 && gap > 0) this.memSoon(gap);
     else if (n > n0) this.grow(n, `about ${mb(this.growPer)} MB a solving worker, room for ${n} in ${mb(GROW_ROOM * this.solvingRoom())} MB`, restarting); // i18n-ignore
-    else if (this.holding && n0 > 1 && restarting.size === n0) this.applyRedeal(this.holding.redeal(n0), restarting);
+    else if (this.holding && n0 > 1 && restarting.size === n0) {
+      const { room, totalRoom } = this.planRoom(n0);
+      this.applyRedeal(this.holding.redealPlan(n0, room, totalRoom, (w) => periodsOfWorker(w, n0)), restarting);
+    }
     // (the aux worker has moved to the end of the grown pool)
     for (const o of over) this.workerDied(o.i === n0 ? this.computeN : o.i, `${mb(o.wasm)} MB of WASM, about ${mb(o.need)} MB needed`, true); // i18n-ignore
   }
@@ -3144,7 +3204,7 @@ class DemandClient {
   private grow(n: number, why: string, restarting: ReadonlySet<number> = new Set()) {
     const old = this.computeN, add = n - old;
     console.info(`demand: ${old} solving workers to ${n}: ${why}`);
-    for (const list of [this.workers, this.ackedBy, this.start.workers, this.mem, this.restarted] as unknown[][]) {
+    for (const list of [this.workers, this.ackedBy, this.pendingCloses, this.start.workers, this.mem, this.restarted] as unknown[][]) {
       while (list.length < old + 1) list.push(undefined);
       list.splice(old, 0, ...new Array(add).fill(undefined));
     }
@@ -3159,7 +3219,8 @@ class DemandClient {
     }
     if (this.holding) {
       const respawning = new Set([...restarting, ...Array.from({ length: add }, (_, k) => old + k)]);
-      this.applyRedeal(this.holding.redeal(n), respawning);
+      const { room, totalRoom } = this.planRoom(n);
+      this.applyRedeal(this.holding.redealPlan(n, room, totalRoom, (w) => periodsOfWorker(w, n)), respawning);
     }
     this.endQueries();
     this.freshParts = true;
@@ -3212,39 +3273,74 @@ class DemandClient {
     }
   }
 
-  /** T-3373 B: apply a holding change (`shrink`, `grow`, memory restart): close moved units on surviving old
-   * holders, clear their open state, and fetch them for surviving new holders (`respawning` workers open
-   * their own share in `reopen`). */
-  private applyRedeal(moved: readonly { unit: string; from: number; to: number }[], respawning: ReadonlySet<number>) {
-    if (!moved.length) return;
+  /** T-3373 B: apply a holding change (`shrink`, `grow`, memory restart, between-solve re-deal): close removed units
+   * on surviving old holders (or defer closes past `deferAfter`, the solve still on screen, until a newer solve's
+   * final replaces it), clear open state for newly added holders, and fetch them for surviving new holders
+   * (`respawning` workers open their own share in `reopen`). */
+  private applyRedeal(changes: readonly RedealChange[], respawning: ReadonlySet<number>, deferAfter?: number) {
+    if (!changes.length) return;
     const closeIds = new Map<number, CityId[]>(), closeMarkets = new Map<number, CityId[]>();
     const fetchUnits: string[] = [];
-    for (const { unit, from, to } of moved) {
+    for (const { unit, remove, add } of changes) {
       const items = unit === MARKET_UNIT ? [...this.fetching].filter(isMarket) : this.fetching.has(unit) ? [unit] : [];
-      if (from < this.computeN && !respawning.has(from) && items.length) {
+      if (!items.length) continue;
+      for (const from of remove) {
+        if (from >= this.computeN || respawning.has(from)) continue;
         for (const item of items) this.ackedBy[from]?.delete(item);
         if (unit === MARKET_UNIT) (closeMarkets.get(from) ?? closeMarkets.set(from, []).get(from)!).push(...items.map(marketZone));
         else (closeIds.get(from) ?? closeIds.set(from, []).get(from)!).push(unit as CityId);
       }
-      for (const item of items) {
-        this.opened.delete(item);
-        this.packAcks.delete(item);
-        if (respawning.has(to)) this.ackedBy[to]?.delete(item);
-        else this.unack(item);
+      let needFetch = false;
+      for (const to of add) {
+        const pend = this.pendingCloses[to];
+        if (pend) {
+          if (unit === MARKET_UNIT) for (const item of items) pend.markets.delete(marketZone(item));
+          else pend.ids.delete(unit as CityId);
+        }
+        for (const item of items) {
+          this.opened.delete(item);
+          this.packAcks.delete(item);
+          this.ackedBy[to]?.delete(item);
+        }
+        if (!respawning.has(to)) needFetch = true;
       }
-      if (!respawning.has(to) && items.length) fetchUnits.push(unit);
+      if (needFetch) fetchUnits.push(unit);
     }
     for (const w of new Set([...closeIds.keys(), ...closeMarkets.keys()])) {
       const ids = closeIds.get(w) ?? [], markets = closeMarkets.get(w) ?? [];
-      this.workers[w]?.postMessage({ kind: "close", ids, ...(markets.length ? { markets } : {}) } satisfies ToDemand);
+      if (deferAfter !== undefined) {
+        const p = (this.pendingCloses[w] ??= { ids: new Map(), markets: new Map() });
+        for (const id of ids) p.ids.set(id, deferAfter);
+        for (const id of markets) p.markets.set(id, deferAfter);
+      } else {
+        this.workers[w]?.postMessage({ kind: "close", ids, ...(markets.length ? { markets } : {}) } satisfies ToDemand);
+      }
     }
+    if (deferAfter === undefined) this.flushPendingCloses(Infinity, respawning);
     this.recountAcks();
+    for (const [item, count] of this.acks) if (count >= this.holdersOf(item).length && !this.opened.has(item) && !this.broken.has(item)) this.openEverywhere(item);
     for (const unit of fetchUnits) {
       if (unit !== MARKET_UNIT) { this.fetchCity(unit as CityId, "full"); continue; }
       const items = [...this.fetching].filter(isMarket);
       this.rows = null;
       this.rowsSent = false;
       for (const item of items) { this.fetching.delete(item); this.fetchMarket(marketZone(item)); }
+    }
+  }
+
+  /** T-3373 B stage 8: send deferred re-deal closes queued before `beforeVersion`, once a newer solve is on screen. */
+  private flushPendingCloses(beforeVersion = Infinity, skip?: ReadonlySet<number>) {
+    for (let w = 0; w < this.pendingCloses.length; w++) {
+      const p = this.pendingCloses[w];
+      if (!p) continue;
+      if (skip?.has(w) || w >= this.computeN) { this.pendingCloses[w] = undefined; continue; }
+      const ids: CityId[] = [], markets: CityId[] = [];
+      for (const [id, v] of p.ids) if (v < beforeVersion) { p.ids.delete(id); if (!this.holds(w, id)) ids.push(id); }
+      for (const [id, v] of p.markets) if (v < beforeVersion) { p.markets.delete(id); if (!this.holds(w, marketItem(id))) markets.push(id); }
+      if (!p.ids.size && !p.markets.size) this.pendingCloses[w] = undefined;
+      if (ids.length || markets.length) {
+        this.workers[w]?.postMessage({ kind: "close", ids, ...(markets.length ? { markets } : {}) } satisfies ToDemand);
+      }
     }
   }
 
@@ -3256,7 +3352,7 @@ class DemandClient {
     this.poolChangedAt = performance.now();
     if (this.grew) this.growGap *= 2; // (T-1366: grown too soon)
     for (let k = n; k < old; k++) this.workers[k].terminate();
-    for (const list of [this.workers, this.ackedBy, this.start.workers, this.mem, this.restarted] as unknown[][]) list.splice(n, cut);
+    for (const list of [this.workers, this.ackedBy, this.pendingCloses, this.start.workers, this.mem, this.restarted] as unknown[][]) list.splice(n, cut);
     const auxReady = this.isReady.has(old);
     this.isReady = new Set([...this.isReady].filter((i) => i < n));
     if (auxReady) this.isReady.add(n);
@@ -3271,8 +3367,7 @@ class DemandClient {
     this.endQueries();
     this.freshParts = true;
     // T-3373 B: what only the stopped workers held goes to a survivor, downloaded again (unless respawning); the next solve waits for it
-    const moved = (this.holding?.shrink(n) ?? []).map((unit) => ({ unit, from: old, to: this.holding!.placed(unit)! }));
-    this.applyRedeal(moved, respawning);
+    if (this.holding) this.applyRedeal(this.holding.shrinkPlan(n), respawning);
     // T-3868: only a game already solved is solved again; a load's cut (`capAhead` on every big save) frees nothing
     if (!this.hold && !gameLoadArmed() && !this.cacheShown() && demandView.peek()?.final) memoryResolve.value = true;
   }
@@ -3495,9 +3590,29 @@ class DemandClient {
       return;
     }
     if (msg.kind === "opened") {
+      const prevWasm = this.mem[i]?.wasm ?? 0;
       const w = this.start.workers[i];
       if (w) { w.openMs += msg.openMs; w.warmMs += msg.warmMs; w.memBytes = msg.memBytes; }
       this.noteMem(i, msg.memBytes, msg.heap);
+      if (this.holding && i < this.computeN && !msg.bare) {
+        const deltaMem = prevWasm > 0 ? Math.max(0, msg.memBytes - prevWasm) : 0;
+        const cIds = Object.keys(msg.cityInfo);
+        if (cIds.length === 1 && !msg.markets.length) {
+          this.holding.noteMeasured(cIds[0], { open: msg.openMs, ...(deltaMem > 0 ? { mem: deltaMem } : {}) });
+        } else if (msg.markets.length && !cIds.length) {
+          if (i === (this.holding.placed(MARKET_UNIT) ?? i)) {
+            this.mktOpenMs += msg.openMs;
+            this.mktMem += deltaMem;
+            this.holding.noteMeasured(MARKET_UNIT, { open: this.mktOpenMs, ...(this.mktMem > 0 ? { mem: this.mktMem } : {}) });
+          }
+        } else if (cIds.length > 1) {
+          const totalT = cIds.reduce((s, id) => s + Math.max(1, cityById(id as CityId)?.localTrips ?? 1), 0);
+          for (const id of cIds) {
+            const share = Math.max(1, cityById(id as CityId)?.localTrips ?? 1) / totalT;
+            this.holding.noteMeasured(id, { open: msg.openMs * share, ...(deltaMem > 0 ? { mem: deltaMem * share } : {}) });
+          }
+        }
+      }
       for (const r of msg.rejected ?? []) this.openRejected(r, !!msg.bare);
       const left = this.respawn.get(i)?.left ?? null;
       if (left) {
@@ -3554,6 +3669,14 @@ class DemandClient {
       if (msg.periods) (s.periods ??= [])[i] = msg.periods;
       if (msg.local) s.local = msg.local;
       if (i < this.computeN) {
+        if (this.holding && msg.unitMs) {
+          const u = (s.unitMs ??= new Map());
+          for (const [id, row] of Object.entries(msg.unitMs)) {
+            const cur = u.get(id) ?? PERIODS.map(() => -1);
+            for (let q = 0; q < row.length; q++) if (row[q] >= 0) cur[q] = row[q];
+            u.set(id, cur);
+          }
+        }
         (s.localHeld ??= [])[i] = !!msg.localHeld;
         if (this.doneBy.size >= this.computeN) this.solveDone(s);
       }
@@ -3951,15 +4074,22 @@ class DemandClient {
     }
     this.workers.forEach((w, i) => w.postMessage(n > 1 && i < n ? { ...msg, part: [i, n] } : msg));
   }
-  /** T-3373 B: the solve's holding plan: its zones (the solve's, in the registry's order) with their boxes and holders */
+  /** T-3373 B: the solve's holding plan: its zones (the solve's, in the registry's order) with their boxes, holders, and per-period solvers */
   private splitPlan(version: number): Omit<SplitPlan, "me"> | null {
     const s = this.log.find((x) => x.version === version);
     if (!s || !this.holding) return null;
-    const cities = s.cities.map((id) => ({ id, box: this.boxes.get(id) ?? null, by: this.solvingHolders(id)[0], kinds: this.kinds.get(id) ?? 0 }));
-    const market = s.markets.length ? this.solvingHolders(MARKET)[0] : null;
-    const active = [...new Set([...cities.map((c) => c.by), ...(market === null ? [] : [market])])].sort((a, b) => a - b);
+    const cities = s.cities.map((id) => {
+      const hs = this.solvingHolders(id);
+      const sv = this.holding!.solver(id);
+      return { id, box: this.boxes.get(id) ?? null, by: hs[0], ...(sv && hs.length > 1 ? { solver: [...sv] } : {}), kinds: this.kinds.get(id) ?? 0 };
+    });
+    const mhs = s.markets.length ? this.solvingHolders(MARKET) : [];
+    const msv = s.markets.length ? this.holding.solver(MARKET_UNIT) : undefined;
+    const market = mhs.length ? mhs[0] : null;
+    const marketSolver = msv && mhs.length > 1 ? [...msv] : undefined;
+    const active = [...new Set([...cities.flatMap((c) => c.solver ?? [c.by]), ...(market === null ? [] : marketSolver ?? [market])])].sort((a, b) => a - b);
     // (a solve covering nothing still gives every period its figures: worker 0's)
-    return { cities, market, active: active.length ? active : [0] };
+    return { cities, market, ...(marketSolver ? { marketSolver } : {}), active: active.length ? active : [0] };
   }
 
   // --- Demand views (T-078; types and meaning in game/demand.ts) ---------------------------------
@@ -4141,6 +4271,7 @@ class DemandClient {
         for (const o of this.log) if (o.version < s.version) (o.results = []), (o.byRound = []), (o.clusterRes = undefined);
         this.queries.aheadP.clear();
         this.cityVersion.clear();
+        this.flushPendingCloses(s.version);
         this.shownSnap.dropTo(s.version); // (T-4220: what was on screen before this final)
         this.keepShownSums(this.cur !== s ? this.cur?.version ?? null : null);
         if (s === this.cur) {
@@ -4293,6 +4424,19 @@ class DemandClient {
       if (!this.cachedLocal && !this.waiting) void this.writeCache(s);
     }
     this.refreshSoon();
+    // T-3373 B stage 8: record measured per-population costs into the save header, and re-deal between solves if >25% imbalanced
+    if (this.holding && !s.rough && s.unitMs?.size) {
+      for (const [unit, row] of s.unitMs) {
+        if (row.every((v) => v >= 0) && row.some((v) => v > 0)) this.holding.noteMeasured(unit, { cost: row });
+      }
+      const saved = this.holding.savedCosts();
+      if (Object.keys(saved).length) reportDemandCosts(saved);
+      if (!this.waiting && !this.solving() && !this.respawn.size && this.computeN > 1) {
+        const { room, totalRoom } = this.planRoom(this.computeN);
+        const changes = this.holding.maybeRedeal(room, totalRoom, (w) => periodsOfWorker(w, this.computeN));
+        if (changes?.length) this.applyRedeal(changes, new Set(), s.version);
+      }
+    }
   }
 
   /** T-2188: the refresh's timer, from the last edit (`REFRESH_IDLE_MS`); any solve sent clears it */
@@ -4637,8 +4781,8 @@ export function startDemand(city = HOME_CITY, newGame = false) {
 }
 
 /** T-889: a loading save's built stations (clockClient's onStationsAhead). */
-export function stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null) {
-  if (!TEST) client?.stationsAhead(frame, xy, fine, built);
+export function stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
+  if (!TEST) client?.stationsAhead(frame, xy, fine, built, costs);
 }
 
 /** T-1539: a loading save's network key (clockClient's onNetAhead). */

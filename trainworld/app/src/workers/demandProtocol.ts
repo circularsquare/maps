@@ -179,10 +179,11 @@ export interface ClusterFacts {
 /** T-3373 B (`solve.split`): the market's 6 km zones as its holder composed them for `version` (`IntercityApi.zone_boxes`,
  * empty: no market), which the workers holding no market split their clusters by. The page passes it on. */
 export type Zones = { kind: "zones"; version: number; zones: Float64Array };
-/** T-3373 B stage 3: a solve's holding plan (`?split=1`). Every zone the solve covers in the registry's order with
- * its cells' box and the solving worker holding it, the market's holder (null: no market open), the workers that
+/** T-3373 B stage 3/8: a solve's holding plan (`?split=1`). Every zone the solve covers in the registry's order with
+ * its cells' box, its primary solving holder (`by`) and optional per-period solver array (`solver`, length 5, when copied),
+ * the market's primary holder (`market`, null: no market open) and optional `marketSolver`, the workers that
  * hold anything (a part's index is a worker's place among them) and this worker's index */
-export interface SplitPlan { cities: { id: CityId; box: [number, number, number, number] | null; by: number; kinds: number }[]; market: number | null; active: number[]; me: number }
+export interface SplitPlan { cities: { id: CityId; box: [number, number, number, number] | null; by: number; solver?: number[]; kinds: number }[]; market: number | null; marketSolver?: number[]; active: number[]; me: number }
 /** T-3373 B stage 2: a part's sums before rounding to f32, whole steps (`exactSum.ts`), so the page adds parts
  * exactly: the result's arrays of the same names, and `come` */
 export interface ExactParts {
@@ -658,8 +659,9 @@ export type FromDemand =
       gapLeft: [number, number];
       viewGapLeft: [number, number];
     }
-  /** `localHeld` (T-2188): a cluster here holds a period from a local solve no whole solve has replaced since */
-  | { kind: "done"; version: number; memBytes: number; heap?: Heap; clusters?: [number, number]; periods?: [number, number]; local?: CityId[]; localHeld?: boolean }
+  /** `localHeld` (T-2188): a cluster here holds a period from a local solve no whole solve has replaced since;
+   * `unitMs` (T-3373 B stage 8): measured pass ms per period for each unit this worker solved (-1 for periods not solved here) */
+  | { kind: "done"; version: number; memBytes: number; heap?: Heap; clusters?: [number, number]; periods?: [number, number]; local?: CityId[]; localHeld?: boolean; unitMs?: Record<string, number[]> }
   /** T-4220 (`solve.snap`): what this worker holds of the figures on screen, before the whole solve sets any of it up */
   | { kind: "shown"; version: number; snap: Snapshot }
   /** T-4220 stage 3: a side job's plan (`aside`) */
@@ -734,5 +736,5 @@ export type FromDemand =
   | { kind: "tripLengths"; id: number; city: CityId; version: number; mask: number; edges: Float32Array; commute: Float64Array | null; everyday: Float64Array | null; kinds: Float64Array | null };
 /** T-3373 B: a question's answer as it arrives, with the populations it covers when the solve asked about was split
  * (`MARKET_POP`); transfers' also every population of the clusters holding a route node asked about (`of`), a cluster's
- * market part as `market:<cluster>` */
-export type Answer = Extract<FromDemand, { kind: QueryKind }> & { pops?: string[]; of?: string[] };
+ * market part as `market:<cluster>`, and `popMasks` when a worker holds populations with different period masks */
+export type Answer = Extract<FromDemand, { kind: QueryKind }> & { pops?: string[]; of?: string[]; popMasks?: Record<string, number> };

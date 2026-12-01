@@ -15,6 +15,7 @@ import { packArrivals, packRiders } from "./boarding";
 import { marketOff } from "./ui";
 import { world } from "./world";
 import { checkPatches, sameBuilt } from "./worldDiff";
+import { setDemandCostsSink } from "./openedZones";
 import type { ToClock } from "../workers/protocol";
 
 /** DEV (T-4284): the table the worker merges from the last one posted (`was`) and the entries `sent`, as clock.worker.ts does,
@@ -34,6 +35,7 @@ export function attachClockFeeds(
   post: (msg: ToClock, transfer?: Transferable[]) => void,
   getGameStamp: () => number,
 ): { forgetSent: () => void; resendFigures: () => void } {
+  setDemandCostsSink((costs) => post({ kind: "demandCosts", costs }));
   // The worker settles money from the clock (T-028, T-284): tell it each time the
   // clock is set, paused, resumed or sped up.
   const sendClock = () => post({ kind: "clock", t: clock.now(), rate: clock.ticking ? clock.rate() : 0, at: performance.timeOrigin + performance.now(), game: getGameStamp() });

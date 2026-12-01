@@ -126,15 +126,18 @@ function covered(replies: Reply[], need: string[] | null): Reply[] {
   need ??= [...new Set((replies as Answer[]).flatMap((r) => r.of ?? []))];
   for (const r of replies as Answer[]) {
     const m = "mask" in r ? r.mask : ALL_PERIODS;
+    const pm = r.popMasks;
     for (const p of r.pops ?? []) {
+      const mp = pm?.[p] ?? m;
       const had = got.get(p) ?? 0;
-      if (had & m) return [];
-      got.set(p, had | m);
+      if (had & mp) return [];
+      got.set(p, had | mp);
     }
   }
   if (!need.every((p) => got.get(p) === ALL_PERIODS)) return [];
   const key = (r: Reply) => ((r as Answer).pops ?? []).join(",");
-  return [...replies].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+  const mask = (r: Reply) => ("mask" in r ? r.mask : ALL_PERIODS);
+  return [...replies].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : mask(a) - mask(b)));
 }
 /** `CellModes` from the workers' eight blocks a cell (demand.worker.ts `withNone`): rail, walk and
  * drive at the home end, the same at the activity end, then No route at each (T-2215). `copy`
@@ -323,9 +326,15 @@ export class DemandQueries {
     const plan = (t?.solve?.version === version ? t?.solve : this.h.log.find((x) => x.version === version))?.plan;
     // (a question about a solve with no plan here, a cached result's, goes nowhere and is not answered)
     if (!plan) return { to: [], need: [] };
-    const n = this.h.computeN, at = (w: number | null | undefined) => (w !== null && w !== undefined && w < n ? [w] : []);
-    if (zoneQ) return { to: at(plan.cities.find((c) => c.id === city)?.by), need: [city] };
-    if (marketQ) return { to: at(plan.market), need: [MARKET_POP] };
+    const n = this.h.computeN;
+    const one = (w: number | null | undefined) => (w !== null && w !== undefined && w < n ? [w] : []);
+    const all = (sv: number[] | undefined, primary: number | null | undefined) =>
+      sv ? [...new Set(sv)].filter((w) => w < n).sort((a, b) => a - b) : one(primary);
+    // static / single-holder questions (`flows` transfers `sums`, `bareSquares` and `icZone` are geometric): primary holder only
+    if (q.kind === "flows" || q.kind === "bareSquares") return { to: one(plan.cities.find((c) => c.id === city)?.by), need: [city] };
+    if (q.kind === "icZone") return { to: one(plan.market), need: [MARKET_POP] };
+    if (zoneQ) { const c = plan.cities.find((x) => x.id === city); return { to: all(c?.solver, c?.by), need: [city] }; }
+    if (marketQ) return { to: all(plan.marketSolver, plan.market), need: [MARKET_POP] };
     return { to: plan.active.filter((w) => w < n), need: null };
   }
 

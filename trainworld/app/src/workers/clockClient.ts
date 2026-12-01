@@ -148,7 +148,7 @@ export function onNetworkSnapshot(f: (s: NetworkSnapshot) => void) {
   if (networkSnapshot.peek()) f(networkSnapshot.peek()!);
 }
 
-type StationsAheadSink = (frame: FrameSpec, xy: Float64Array, fine: string[] | null, built: string[][] | null, home: string | undefined) => void;
+type StationsAheadSink = (frame: FrameSpec, xy: Float64Array, fine: string[] | null, built: string[][] | null, home: string | undefined, costs?: Record<string, number[]> | null) => void;
 let stationsAheadSink: StationsAheadSink | null = null;
 /** T-889: call `f` with a loading save's built stations, before its first snapshot. */
 export function onStationsAhead(f: StationsAheadSink) {
@@ -1031,7 +1031,7 @@ export class ClockClient {
         takeDiagramCities(msg.cities);
         break;
       case "stationsAhead":
-        stationsAheadSink?.(msg.frame, msg.xy, msg.fine, msg.built, msg.home);
+        stationsAheadSink?.(msg.frame, msg.xy, msg.fine, msg.built, msg.home, msg.costs);
         break;
       case "home":
         home.value = msg.home;

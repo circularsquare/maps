@@ -38,7 +38,7 @@ import { mapPatch, patchesBuilt, patchMiss, touchedSinceRead } from "./clockPatc
 import { routeEnded, runEnds } from "./clockRunEnds";
 import { nameArrived, nameOwed, nameOwedStations, placedNameless, withName } from "./clockNames";
 import { diagramOn, patchMode, postDiagram, posted, postWhole, putDiagramOn, putDiagramWhole, putPatchMode, sender } from "./clockPost";
-import { achievements, api, applyRunFactors, AUTOSAVE_MS, borders, clk, lapped, lappedAsync, waitedFor, wallNow, diagramCities, epoch, failInPlace, frameSpec, freezeCheckpoint, freezePort, freezeTimer, goals, heldCharges, initIncoming, lineIncome, lineNotes, linePoints, lineRides, lineShapes, loadHolidays, loanOp, messages, modded, mode, outlinesGot, outlinesIn, packLocal, pageModded, peakC, placeLineCountries, pricesOf, putAchievements, putClk, putDemandBuilt, putDemandFine, putDiagramCities, putDiagramInside, putEmptyTrack, putEpoch, putFreezeMemory, putFreezePort, putFreezeTimer, putGuide, putGuideWanted, putHiddenLines, putHome, putIncomePerHour, putInitIncoming, putLineIncome, putLinePoints, putLineRides, putLineShares, putMessages, putModded, putBorders, putMoneyFrozen, putNewLineHeadway, putOpened, putOutlinesRead, putPageModded, putPrices, putRidesPerHour, putTiming, putTrackVersion, putUpkeepRegions, send, setMode, stars, syncHolidays, timing, trackVersion, withModded } from "./clockState";
+import { achievements, api, applyRunFactors, AUTOSAVE_MS, borders, clk, lapped, lappedAsync, waitedFor, wallNow, diagramCities, epoch, failInPlace, frameSpec, freezeCheckpoint, freezePort, freezeTimer, goals, heldCharges, initIncoming, lineIncome, lineNotes, linePoints, lineRides, lineShapes, loadHolidays, loanOp, messages, modded, mode, outlinesGot, outlinesIn, packLocal, pageModded, peakC, placeLineCountries, pricesOf, putAchievements, putClk, putDemandBuilt, putDemandCosts, putDemandFine, putDiagramCities, putDiagramInside, putEmptyTrack, putEpoch, putFreezeMemory, putFreezePort, putFreezeTimer, putGuide, putGuideWanted, putHiddenLines, putHome, putIncomePerHour, putInitIncoming, putLineIncome, putLinePoints, putLineRides, putLineShares, putMessages, putModded, putBorders, putMoneyFrozen, putNewLineHeadway, putOpened, putOutlinesRead, putPageModded, putPrices, putRidesPerHour, putTiming, putTrackVersion, putUpkeepRegions, send, setMode, stars, syncHolidays, timing, trackVersion, withModded } from "./clockState";
 import { isRoomMade, loadGame, newGame, outOfRoom, roomFor, roomIsMade, saveBytes, setNewGame, setThumbShade, slotSummary, startClock, whole } from "./clockSaveOpen";
 import { handleQuery } from "./clockQueries";
 
@@ -801,6 +801,10 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   demandFine: (msg) => {
     putDemandFine([...msg.zones]);
     putDemandBuilt(msg.built.map((b) => [...b]));
+    saves.dirty = true;
+  },
+  demandCosts: (msg) => {
+    putDemandCosts(Object.fromEntries(Object.entries(msg.costs).map(([k, v]) => [k, [...v]])));
     saves.dirty = true;
   },
   lineShape: (msg) => {
