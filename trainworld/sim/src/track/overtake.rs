@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use super::capacity::{self, active_node_tracks, leave_at, reach_at};
 use super::net::Network;
+use super::params::SLOTS;
 use super::service::{LineSvc, Run};
 use super::upgrades;
 use super::world::AUTO_SLACK;
@@ -182,6 +183,36 @@ pub fn pattern_tph(net: &Network, l: u32, lev: usize) -> f32 {
         Some(a) if a > 0 && tph as f64 * a as f64 * AUTO_SLACK >= 3600.0 - 1e-6 => (3600.0 / a as f64) as f32,
         _ => tph,
     }
+}
+
+/// T-5039: per line and slot, whether it is timed with another running line at passing stations, so
+/// stretching its headway by `AUTO_SLACK` would make the two drift apart over the day.
+pub fn passing_timed(net: &Network, cap: &capacity::Capacity) -> Vec<[bool; SLOTS]> {
+    let n = net.line_count();
+    let mut out = vec![[false; SLOTS]; n];
+    let active = |o: usize, lev: usize| {
+        if o >= n || !net.line_ok(o as u32) {
+            return false;
+        }
+        match net.auto_at(o, lev) {
+            Some(a) if net.mixed(o, lev).is_none() => a > 0,
+            _ => net.trains_in(o, lev) > 0.0 || net.line_tph[o][lev] > 0.0,
+        }
+    };
+    for r in 0..cap.res.len() {
+        for p in cap.plans_of(r) {
+            let (f, s) = (p.fast.0 as usize, p.slow.0 as usize);
+            if f < n && s < n {
+                for lev in net.slots() {
+                    if active(f, lev) && active(s, lev) {
+                        out[f][lev] = true;
+                        out[s][lev] = true;
+                    }
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The cycle the two headways repeat over: the shortest whole number of slower headways that is a

@@ -1952,7 +1952,8 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   asks for; T-2519). Its counts are then derived: the fewest trains with round trip over headway, the round
   trip being the capacity-adjusted one with running, dwell, turnaround and waiting (`auto_trains`;
   the real headway may run 0.5% over the chosen one, so a few seconds of drift in the round trip
-  buy no train). **The headway set is the headway run** (T-2607, `Network::running_trains`): where
+  buy no train, except a line timed with another running line at passing stations keeps its exact
+  headway (`slack = 1.0`, T-5039) so the pair does not drift apart). **The headway set is the headway run** (T-2607, `Network::running_trains`): where
   the fleet's round trip leaves time over at that headway (one train an hour on a 38 minute round
   trip, say), its trains wait it out at the ends, as much at each as the spacing chose (half at each where
   nothing decides it), standing at the terminal platform (6.3 "Departures"), so the departures, the drawn trains, demand's rates and the running cost are

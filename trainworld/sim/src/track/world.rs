@@ -569,11 +569,17 @@ fn put_at<T: Copy + PartialEq>(v: &mut Vec<T>, l: usize, x: T, none: T) {
 /// its own train count, and a train more for a few seconds would be noise (T-625).
 pub(crate) const AUTO_SLACK: f64 = 1.005;
 
+/// `auto_trains` with a chosen slack over `headway_s` (T-5039: `1.0` where a headway line is timed
+/// with another at passing stations, so neither stretches and drifts off the other).
+pub fn auto_trains_at(trip_s: f64, headway_s: u32, slack: f64) -> u32 {
+    if headway_s == 0 || !(trip_s > 0.0) { return 0; }
+    ((trip_s / (headway_s as f64 * slack) - 1e-6).ceil().max(0.0) as u32).min(9999)
+}
+
 /// The fewest whole trains that keep a headway of `headway_s` over a round trip of `trip_s`
 /// (T-625); a headway of 0 is no service.
 pub fn auto_trains(trip_s: f64, headway_s: u32) -> u32 {
-    if headway_s == 0 || !(trip_s > 0.0) { return 0; }
-    ((trip_s / (headway_s as f64 * AUTO_SLACK) - 1e-6).ceil().max(0.0) as u32).min(9999)
+    auto_trains_at(trip_s, headway_s, AUTO_SLACK)
 }
 
 /// T-679: `want` trains for a headway of `headway_s`, clamped to the whole trains that fit when the
@@ -1389,6 +1395,7 @@ impl TrackWorld {
     fn auto_counts(&mut self, last: bool) -> bool {
         let mut moved = false;
         let most = self.svc.cap.line_limits(&self.net);
+        let timed = super::overtake::passing_timed(&self.net, &self.svc.cap);
         for l in 0..self.net.line_count() {
             let (Some(auto), Some(old)) = (self.net.auto_of(l), self.net.trains_of(l)) else { continue };
             if !self.net.line_ok(l as u32) || !self.svc.lines[l].ok { continue; }
@@ -1404,7 +1411,8 @@ impl TrackWorld {
                 // T-3542: a row over several slots takes the most any of them needs
                 let want = slots.iter().map(|&lev| {
                     let t = trip[lev] / each as f64;
-                    each * clamp_auto(auto_trains(t, auto[k]), t, auto[k], most[l][lev].0)
+                    let slack = if timed[l][lev] { 1.0 } else { AUTO_SLACK };
+                    each * clamp_auto(auto_trains_at(t, auto[k], slack), t, auto[k], most[l][lev].0)
                 }).max().unwrap_or(0);
                 if want < old[k] || !last { counts[k] = want; }
             }
