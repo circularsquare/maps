@@ -338,6 +338,8 @@ export interface ClockLine {
   /** per stretch between stops of run 0: top speed reached, the limit there (km/h), what sets
    * the limit (`TrackApi::line_stretch_speeds`, T-817) */
   stretchSpeeds: number[];
+  /** longest unbroken water run along the line's path at any level, m (`TrackApi::line_water_m`, T-2150) */
+  waterM: number;
   /** seconds its local time runs ahead of the game clock: its first stop's region's (T-309) */
   shift: number;
   /** the stations it passes between stops, `[gap, node]` pairs (`TrackApi::passed_stations`, T-646) */

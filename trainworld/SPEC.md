@@ -285,8 +285,8 @@ goals reached once reached [T-1437, T-1438, T-1551, T-2145]. In the seven cities
 the train share that real network gets in this game [T-2145].
 **Achievements** are goals for the whole game, each kept once earned: four tiered ones (Cities served
 2/10/25/100, Trips a day 1M to 1B, Busiest station 500k to 5M boardings a day, Busiest line 500k to 10M
-riders a day, the last three on the average day) and sixteen firsts (a line in two countries, on two
-continents, 1,000 km long, with $200M profit in a day, a ferry line with $5M, a train at 300 km/h, a circle of 10 stops, one
+riders a day, the last three on the average day) and seventeen firsts (a line in two countries, on two
+continents, crossing 10 km of open water, 1,000 km long, with $200M profit in a day, a ferry line with $5M, a train at 300 km/h, a circle of 10 stops, one
 change per trip, a city at 20% of its own trips and of its trips to other places by train, a rider 12
 hours on one train, a city where buses carry 10% of its trips, trams 10% or ferries 2%), then hidden ones, named for the countries' rail agencies where they are by country, shown only once earned: eight long corridors (Hokkaido to Shikoku, Paris to
 Istanbul, New York to San Francisco, western Europe to eastern Russia, Santiago to Buenos Aires, Cape Town to

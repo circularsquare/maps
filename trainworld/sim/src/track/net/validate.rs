@@ -1,6 +1,7 @@
 //! Validation of edges, nodes, stations and routes, and turns.
 
 use super::*;
+use crate::track::derived::DEntry;
 
 impl Network {
     /// Problems with the given edges, nodes (with their stations) and lines, and the crossings of
@@ -138,6 +139,69 @@ impl Network {
             best = best.max(total);
             if best >= room {
                 break;
+            }
+        }
+        best
+    }
+
+    /// The longest unbroken stretch of water along a run's derived edges at any level (bridge or
+    /// tunnel, bored tunnels included), m (T-2150). Reversing mid-run breaks the stretch.
+    pub fn run_water_m(&self, segs: &[DEntry]) -> f64 {
+        const TOL: f64 = 1.0;
+        let mut best = 0.0f64;
+        let mut cur = 0.0f64;
+        let mut prev: Option<DEntry> = None;
+        for &seg in segs {
+            if prev.is_some_and(|p| self.d_turns_back(p, seg)) {
+                cur = 0.0;
+            }
+            prev = Some(seg);
+            let d = seg.edge();
+            if !self.d_live(d) {
+                cur = 0.0;
+                continue;
+            }
+            let e = self.d_piece(d);
+            let (w0, w1, _) = self.d_window(d);
+            let seg_len = w1 - w0;
+            if seg_len <= 0.0 {
+                continue;
+            }
+            let water = self.edge_water(e);
+            if water.is_empty() {
+                cur = 0.0;
+                continue;
+            }
+            let rev = seg.dir() != 0;
+            let mut touched_end = false;
+            let mut first = true;
+            let mut step = |raw: [f64; 2]| {
+                if raw[1] <= w0 || raw[0] >= w1 {
+                    return;
+                }
+                let a = raw[0].max(w0);
+                let b = raw[1].min(w1);
+                let (u0, u1) = if rev { (w1 - b, w1 - a) } else { (a - w0, b - w0) };
+                if first && u0 <= TOL {
+                    cur += u1 - u0;
+                } else {
+                    cur = u1 - u0;
+                }
+                first = false;
+                best = best.max(cur);
+                touched_end = u1 >= seg_len - TOL;
+            };
+            if rev {
+                for &w in water.iter().rev() {
+                    step(w);
+                }
+            } else {
+                for &w in water.iter() {
+                    step(w);
+                }
+            }
+            if !touched_end {
+                cur = 0.0;
             }
         }
         best

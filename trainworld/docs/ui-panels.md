@@ -1052,6 +1052,7 @@ keeps what it had and earns no more.
 - **Firsts**, in this order: **Over the border** (a line with stops in two countries, each stop's zone's
   country), **Bicontinental** (two continents, `game/continents.ts`: UN M49, the Americas split at
   Panama, Russia at 60°E, Kazakhstan at 51.5°E, Egypt at Suez, Turkey at the Bosporus and Dardanelles),
+  **Sea crossing** [T-2150] (a line whose path crosses 10 km of unbroken water at any level, bridge or tunnel),
   **Longest road** (a line 5,000 km long), **String of pearls** (a line 3,000 km long whose profit over the
   past 24 hours, as for Money train, is above zero), **Money train** (a line's profit over the past 24 hours, the
   Lines tab's Money figure, of $200M), **Yacht** [T-4708] (a ferry line's profit over the same 24 hours, $5M), **Bullet train** (a train reaching 300 km/h), **City circles**
@@ -1068,7 +1069,7 @@ keeps what it had and earns no more.
   aboard there, and at least 1 a day must be sure to ride that long), **trainsfan** [T-3520] (100 hours played in
   this browser: `game/hoursPlayed.ts` counts the seconds a game is open and the tab visible, as the plays ping
   does, in localStorage `trainworld.played`, across saves, from this release on; each save earns the step
-  itself; its hover while unearned adds "23.4 hours played so far"). Sea crossing comes with T-2150.
+  itself; its hover while unearned adds "23.4 hours played so far").
   **An earned step stays earned** (Anita, 2026-11-10): the save's record is only added to, so a rule made
   stricter later takes nothing from a game that already has the step.
 - **Hidden firsts** [T-3037]: not listed in the view or counted in its "n/N" until earned, then listed

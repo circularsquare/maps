@@ -130,6 +130,7 @@ export interface Heavy {
   fromStart: number[][];
   stopS: [number[], number[]];
   stretchSpeeds: number[];
+  waterM: number;
   passed: number[];
   reversals: number[];
   endTurns: number[];
@@ -560,6 +561,7 @@ export function readHeavy(a: TrackApi, id: number, ok: boolean): Heavy {
     fromStart: [0, 1, 2].map((lev) => [...a.stop_times(id, 0, lev)]),
     stopS: [[...a.line_stop_s(id, 0)], [...a.line_stop_s(id, 1)]],
     stretchSpeeds: ok ? [...a.line_stretch_speeds(id)] : [],
+    waterM: ok ? a.line_water_m(id) : 0,
     passed: [...a.passed_stations(id)],
     reversals: [...a.line_reversals(id)],
     endTurns: [...a.line_end_turns(id)],

@@ -298,6 +298,8 @@ export interface LineStats {
   /** per stretch between stops, run 0: the top speed reached and the limit there, km/h, and what
    * sets the limit (0 the trains, 1 ordinary track, 2 curves) */
   stretches: { reached: number; limit: number; why: number }[];
+  /** longest unbroken water run along the line's path at any level, m (T-2150) */
+  waterM: number;
   /** where each stop is along run 0's and run 1's path, m */
   stopS: [number[], number[]];
   /** its edges first stop to last, `edge << 1 | direction` (T-2420) */

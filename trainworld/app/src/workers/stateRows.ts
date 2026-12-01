@@ -970,6 +970,7 @@ export class StateRows {
         fast,
         tram,
         stretchSpeeds: heavy.stretchSpeeds,
+        waterM: heavy.waterM,
         shift,
         passed: heavy.passed,
         reversals: heavy.reversals,

@@ -493,6 +493,15 @@ impl TrackApi {
         }
         out
     }
+    /// Longest unbroken stretch of water along a rail line's path at any level (bridge or tunnel,
+    /// bored tunnels included), m (T-2150). Returns 0 for buses, ferries, or lines without a service.
+    pub fn line_water_m(&self, line: u32) -> f64 {
+        let Some(s) = self.svc_line(line) else { return 0.0 };
+        if s.is_bus() {
+            return 0.0;
+        }
+        s.runs[..s.live_runs()].iter().map(|r| self.w.net.run_water_m(&r.segs)).fold(0.0, f64::max)
+    }
     /// What the last edit paid for trains, US$M (also in `last_charge`).
     pub fn last_train_charge(&self) -> f64 {
         self.last_trains

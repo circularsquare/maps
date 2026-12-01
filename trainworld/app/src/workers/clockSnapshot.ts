@@ -552,6 +552,7 @@ export function toWorld(s: ClockState, keep = true, step?: RowStep | null): Worl
       tram: l.tram,
       upkeep: l.upkeep * 1e6,
       stretches: Array.from({ length: l.stretchSpeeds.length / 3 }, (_, k) => ({ reached: l.stretchSpeeds[3 * k], limit: l.stretchSpeeds[3 * k + 1], why: l.stretchSpeeds[3 * k + 2] })),
+      waterM: l.waterM,
       stopS: l.stopS,
       path: l.path,
       ...((backPathOf(l.runRows).length) ? { back: backPathOf(l.runRows) } : {}),

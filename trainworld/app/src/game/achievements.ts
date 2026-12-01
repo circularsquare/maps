@@ -57,10 +57,10 @@ export function tierText(id: TieredId, tier: number, a?: Achieved | Detail, toas
   return t("achievements.lineRiders", { n: short(tier), of: a?.of ?? t("achievements.oneLine") });
 }
 
-/** The firsts in the panel's order (Sea crossing comes with T-2150). */
+/** The firsts in the panel's order. */
 export type CorridorId = "allJapan" | "orient" | "transcon" | "siberian" | "andean" | "cape" | "ghan" | "silk";
 export type NationCode = "JP" | "US" | "ES" | "GB" | "IT" | "DE" | "KR" | "TW" | "CN" | "ID" | "MX" | "BR" | "AU" | "TR";
-export type FirstId = "border" | "continents" | "long" | "pearls" | "money" | "bullet" | "circle" | "change" | "city" | "busCity" | "tramCity" | "waterCity" | "intercity" | "yacht" | "sleeper" | "trainsfan"
+export type FirstId = "border" | "continents" | "sea" | "long" | "pearls" | "money" | "bullet" | "circle" | "change" | "city" | "busCity" | "tramCity" | "waterCity" | "intercity" | "yacht" | "sleeper" | "trainsfan"
   | CorridorId | "europe" | `nation:${NationCode}`;
 export interface First { id: FirstId; name: string; rule?: () => string; text: (a: Achieved | Detail) => string;
   /** the figure now, for the hover of a step not yet earned; "" while unknown */
@@ -68,6 +68,7 @@ export interface First { id: FirstId; name: string; rule?: () => string; text: (
   /** T-3037: not listed until earned */
   hidden?: boolean }
 
+export const SEA_M = 10_000;
 export const LONG_M = 5_000_000;
 export const PEARLS_M = 3_000_000;
 export const MONEY_USD = 200e6;
@@ -141,6 +142,7 @@ const placeName = (s: string) => (/^[A-Z]{2}$/.test(s) ? tCountry(s) : s);
 export const FIRSTS: First[] = [
   { id: "border", get name() { return t("achievements.nameBorder"); }, rule: () => t("achievements.ruleBorder"), text: (a) => t("achievements.textBorder", { of: a.of, places: tList((a.in ?? []).map(placeName)) }) },
   { id: "continents", get name() { return t("achievements.nameContinents"); }, rule: () => t("achievements.ruleContinents"), text: (a) => t("achievements.textContinents", { of: a.of, places: tList((a.in ?? []).map(continentLabel)) }) },
+  { id: "sea", get name() { return t("achievements.nameSea"); }, rule: () => t("achievements.ruleSea", { length: bigDistance(SEA_M) }), text: (a) => t("achievements.textSea", { of: a.of, length: bigDistance(a.v ?? 0) }) },
   { id: "long", get name() { return t("achievements.nameLong"); }, rule: () => t("achievements.ruleLong", { length: bigDistance(LONG_M) }), text: (a) => t("achievements.textLong", { of: a.of, length: bigDistance(a.v ?? 0) }) },
   { id: "pearls", get name() { return t("achievements.namePearls"); }, rule: () => t("achievements.rulePearls", { length: bigDistance(PEARLS_M) }), text: (a) => t("achievements.textPearls", { of: a.of, length: bigDistance(a.v ?? 0) }) },
   { id: "money", get name() { return t("achievements.nameMoney"); }, rule: () => t("achievements.ruleMoney", { amount: money(MONEY_USD) }), text: (a) => t("achievements.textMoney", { of: a.of, amount: money(a.v ?? 0) }) },
@@ -223,18 +225,20 @@ function netFigures(w: AchWorld, zl: number) {
   netZl = zl;
   const served = new Set<CityId>();
   const firsts = new Map<FirstId, Detail>();
-  let long: Detail | null = null, bullet: Detail | null = null, circle: Detail | null = null;
+  let sea: Detail | null = null, long: Detail | null = null, bullet: Detail | null = null, circle: Detail | null = null;
   for (const { l, st } of w.running) {
     const p = netParts.get(l.id, () => netPartOf(l, st, w.byId));
     for (const z of p.zones) served.add(z);
     if (p.countries.length > 1 && !firsts.has("border")) firsts.set("border", { of: l.name, in: [...p.countries] });
     if (p.continents.length > 1 && !firsts.has("continents")) firsts.set("continents", { of: l.name, in: [...p.continents] });
+    if (st.waterM >= SEA_M && (!sea || st.waterM > sea.v!)) sea = { of: l.name, v: st.waterM };
     const m = st.km * 1000;
     if (m >= LONG_M && (!long || m > long.v!)) long = { of: l.name, v: m };
     if (p.top >= BULLET_KMH && (!bullet || p.top > bullet.v!)) bullet = { of: l.name, v: p.top };
     if (p.circle >= CIRCLE_STOPS && (!circle || p.circle > circle.v!)) circle = { of: l.name, v: p.circle };
   }
   netParts.end();
+  if (sea) firsts.set("sea", sea);
   if (long) firsts.set("long", long);
   if (bullet) firsts.set("bullet", bullet);
   if (circle) firsts.set("circle", circle);

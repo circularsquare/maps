@@ -815,6 +815,57 @@ fn long_water_is_refused_to_viaducts_and_cut_and_cover_only() {
     assert!(too_long(&second), "{:?}", second.err());
 }
 
+/// T-2150: a line's longest unbroken water run counts across joined edges and bored tunnels,
+/// breaks on dry land, and does not double-count a reversal over water.
+#[test]
+fn line_water_run_counts_unbroken_water_at_any_level() {
+    // 1) Bored tunnel (-2) crossing 35 km of unbroken water across two edges meeting in water
+    let mut w = world();
+    w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 2000.0 && x < 37_000.0));
+    w.reload();
+    let a = node(&mut w, 0.0, 0.0, -2);
+    let m = node(&mut w, 20_000.0, 0.0, -2);
+    let b = node(&mut w, 40_000.0, 0.0, -2);
+    edge(&mut w, a, m, &[], -2).unwrap();
+    edge(&mut w, m, b, &[], -2).unwrap();
+    station(&mut w, a, 120);
+    station(&mut w, b, 120);
+    let l = line(&mut w, &[a, b], [6.0; 3]);
+    let r0 = w.net.run_water_m(&w.svc.lines[l as usize].runs[0].segs);
+    let r1 = w.net.run_water_m(&w.svc.lines[l as usize].runs[1].segs);
+    assert!((r0 - 35_000.0).abs() < 100.0, "forward bored tunnel: {r0}");
+    assert!((r1 - 35_000.0).abs() < 100.0, "return bored tunnel: {r1}");
+
+    // 2) Two water bands separated by land: takes the longer one (8 km), not the sum (14 km)
+    let mut w = world();
+    w.net.set_water_mask(Box::new(|x: f64, _y: f64| (x > 1000.0 && x < 7000.0) || (x > 8000.0 && x < 16_000.0)));
+    w.reload();
+    let a = node(&mut w, 0.0, 0.0, 1);
+    let b = node(&mut w, 17_000.0, 0.0, 1);
+    edge(&mut w, a, b, &[], 1).unwrap();
+    station(&mut w, a, 120);
+    station(&mut w, b, 120);
+    let l = line(&mut w, &[a, b], [6.0; 3]);
+    let got = w.net.run_water_m(&w.svc.lines[l as usize].runs[0].segs);
+    assert!((got - 8000.0).abs() < 100.0, "expected 8 km max span, got {got}");
+
+    // 3) Reversing mid-run over water: 6 km out to a pier station and 6 km back is 6 km, not 12 km
+    let mut w = world();
+    w.net.set_water_mask(Box::new(|x: f64, _y: f64| x > 1000.0 && x < 8000.0));
+    w.reload();
+    let c = node(&mut w, -2000.0, 0.0, 1);
+    let a = node(&mut w, 0.0, 0.0, 1);
+    let pier = node(&mut w, 7000.0, 0.0, 1);
+    edge(&mut w, c, a, &[], 1).unwrap();
+    edge(&mut w, a, pier, &[], 1).unwrap();
+    station(&mut w, c, 120);
+    station(&mut w, a, 120);
+    station(&mut w, pier, 120);
+    let l = line(&mut w, &[c, pier, a], [6.0; 3]);
+    let got = w.net.run_water_m(&w.svc.lines[l as usize].runs[0].segs);
+    assert!((got - 6000.0).abs() < 100.0, "reversal over water should not double-count: {got}");
+}
+
 #[test]
 fn kept_water_under_a_node_follows_the_node_and_the_mask() {
     // T-1540: `node_is_wet` asks the mask once, then only when the node moved or the mask was replaced
