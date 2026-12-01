@@ -16,7 +16,7 @@ import { drawnReversed } from "../../game/northUp";
 import { nearestStation } from "../../game/places";
 import { display, shade as uiShade } from "../../game/ui";
 import { rgb } from "../../game/palette";
-import { linesByNum, stationNames, stationsById, world } from "../../game/world";
+import { linesByNum, stationNames, stopsById, world } from "../../game/world";
 import type { LineInput, LineStats } from "../../game/types";
 import { live } from "../../map/live";
 import type { NetworkBuffers } from "../../map/network";
@@ -184,9 +184,9 @@ export function MareyBody({ l, st, links, width, plotH, group, win, view, dir, h
     });
     return () => { on = false; };
   }, [otherNums, w.version, win.t0, win.t1]);
-  const flats = useClockQuery({ what: "lineMarks", line: l.num }, [l.num, w.version], (d) => flatsFrom(d, st.stopS[0])) ?? [];
+  const flats = useClockQuery(st.bus ? null : { what: "lineMarks", line: l.num }, [l.num, w.version, !!st.bus], (d) => flatsFrom(d, st.stopS[0])) ?? [];
 
-  const names = stationNames(w), byId = stationsById(w);
+  const names = stationNames(w), byId = stopsById(w);
   const n = l.stops.length;
   const flip = drawnReversed(byId.get(l.stops[0]), byId.get(l.stops[n - 1]), !!st.loop);
   const d0 = st.stopS[0][0] ?? 0, d1 = st.stopS[0][n - 1] ?? 1;

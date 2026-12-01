@@ -17,7 +17,7 @@ import { inkOn, legibleOn } from "../../game/palette";
 import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import { display, shade as uiShade } from "../../game/ui";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
-import { linesByNum, stationNames, stationsById, world } from "../../game/world";
+import { linesByNum, stationNames, stopsById, world } from "../../game/world";
 import { t } from "../../i18n";
 import { profileLine, profileRun } from "../../map/profiles";
 import { live } from "../../map/live";
@@ -77,7 +77,8 @@ const runOf = (p: number) => profileRun(p);
 function stopTimes(net: NetworkBuffers, p: number, offs: number[]): Float64Array {
   const first = net.meta[p * 4], count = net.meta[p * 4 + 1], tripS = net.meta[p * 4 + 2];
   const out = new Float64Array(offs.length).fill(NaN);
-  let k = 0, at = true, arrived = 0;
+  // a first-off bus route leaves s = 0 before its first stop (`offs[0] > 0`)
+  let k = 0, at = !(offs.length > 0 && count > 0 && offs[0] > net.phases[first * 4 + 1] + 1.5), arrived = 0;
   for (let q = first; q < first + count && k < offs.length; q++) {
     const tq = net.phases[q * 4], s = net.phases[q * 4 + 1], v = net.phases[q * 4 + 2], a = net.phases[q * 4 + 3];
     const rest = Math.abs(v) < 0.01 && a <= 0;
@@ -87,7 +88,10 @@ function stopTimes(net: NetworkBuffers, p: number, offs: number[]): Float64Array
     }
     // a stop run through without a stand: the phase's start, near enough for a minute
     while (k < offs.length - 1 && s > offs[k] + 1.5) out[k++] = tq;
-    if (rest && Math.abs(s - offs[k]) < 1.5) { at = true; arrived = tq; }
+    if (rest && Math.abs(s - offs[k]) < 1.5) {
+      at = true; arrived = tq;
+      if (k === offs.length - 1) { out[k++] = arrived; break; }
+    }
   }
   if (k === offs.length - 1) out[k] = at ? arrived : tripS;
   return out;
@@ -179,7 +183,7 @@ function sourcesOf(lay: TtLayout, lines: readonly LineInput[], related: readonly
   const out: Src[] = [];
   const add = (l: LineInput, rowOf: [number[], number[]], flipped: boolean, rank: number, lane: number, fill: [Uint8Array, Uint8Array] | null) => {
     const st = w.lineStats[l.id];
-    if (!st || st.bus) return;
+    if (!st) return;
     out.push({ line: l, bullet: l, st, rowOf, flipped, rank, lane, fill });
   };
   lines.forEach((l, k) => add(l, lay.rowOf[k], lay.flipped[k], 0, lay.lanes ? k : 0, lay.fill[k]));
@@ -460,7 +464,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren;
 }) {
   const w = world.value!;
-  const names = stationNames(w), byId = stationsById(w);
+  const names = stationNames(w), byId = stopsById(w);
   const n = axis.stops.length;
   const shift = st.shift ?? 0;
   const dark = uiShade.value === "dark";
@@ -516,8 +520,9 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
   }, [found, both]);
   const picked = found?.key ?? null;
   const pickedAt = picked === null ? undefined : colAt.get(picked);
-  // T-4556: the picked train's arrows sit in a band over the hour marks
-  const band = found && pickedAt !== undefined ? MOVE_H : 0;
+  // T-4556: the picked train's arrows sit in a band over the hour marks (rail only; bus and ferry lines have no moves)
+  const foundLine = found ? linesByNum(w).get(found.line) : undefined;
+  const band = found && pickedAt !== undefined && foundLine && !w.lineStats[foundLine.id]?.bus ? MOVE_H : 0;
   const nodeName = (node: number) => { for (const s of byId.values()) if (s.num === node) return names.get(s.id) ?? ""; return ""; };
   const pickKey = (k: string | null) => {
     const c = k === null || !both ? undefined : (both[0].find((x) => x.key === k) ?? both[1].find((x) => x.key === k));

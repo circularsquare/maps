@@ -1551,9 +1551,10 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   kinds of day. Under the table, **Headways for new regular, tram, high-speed, bus or ferry lines** (the heading names the selected line's kind): the headways every new line of that kind starts with, "Default not set" until the player sets one (a new game has none, so a first rail line runs on train counts; without a default a rail line starts on counts, which give no fixed headway to show; a bus or ferry line shows its tool's headways until one is set, 8, 15 and 30 min for a bus, 20, 30 and 60 for a boat, `NEW_LINE`), a "Set as default" button that makes this line's headways the default for its kind (a line on counts is switched to Headway first at the headways its trains give, so it runs the same service; off while they already are) and "Use default", which gives the line its kind's default (off while there is none or the line already runs it). The row uses the table's 12 px text
   (T-3767: the list has one headway per row of the selected line; a default set from a line of three rows is high, medium and low, and read at four or five rows runs high's in the morning, at midday and in the afternoon; one set from a line of four or five rows keeps a headway per period, and a line of fewer rows reads each row as the shortest of its periods'; a new line takes one for each of the game's rows) (T-3543, T-3588, T-3703; saved with the game, `SaveHeader.newHeadway` {rail, tram, fast, bus, ferry}; the clock worker applies them to each new rail line after it is
   made, as a second edit, a line that cannot pay for the trains they ask staying on its counts, and makes a new bus or ferry line at them; a new bus or ferry line takes the weekend percent for new lines as a rail line does). Then the departures board.
-- **A bus or ferry line's** (T-3703): the left side alone, in buses or boats, in a panel 360 px wide: the periods,
-  the table with its Weekdays and Weekends sections and its hours, and the default headways, with no track limits and no departures board or
-  timetable (the sim keeps no trip timetable for bus and ferry lines).
+- **A bus or ferry line's** (T-3703, T-4245): the same two-column layout in buses or boats: on the left (330 px) the
+  periods, the table with its Weekdays and Weekends sections and its hours, the default headways, and the departures
+  board (for every stop, street stops included); on the right the timetable over the chart, with no track limits,
+  offsets, auto-space or individual trip moves.
 - **Right**: the timetable over the chart.
 - **Departures**: headed "Departures" with a station picker (the line's stops in order, each station once, the first stop to start), then
   the board: one row per local hour of the line, from 4:00 through to 3:00, kept to the hours from the first train to
@@ -1619,7 +1620,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   waiting for their train. Over the table, a **Weekdays / Weekends** switch shows the next day of that kind within a week from
   its local midnight, in the table, the chart and the Departures board (no "now" row or line there); a move belongs to the kind
   it was made on. The train view's "Detailed schedule" icon opens the window with that train picked. Ctrl+Z and Ctrl+Y work in
-  the window (`undoKeys`, `keyIsTheirs`). Bus and ferry lines have no timetable and no moves.
+  the window (`undoKeys`, `keyIsTheirs`). Bus and ferry lines show their timetable and chart, with no moves.
 - **Chart**: the timetable chart ([ui-inspectors.md](ui-inspectors.md) "The timetable chart") under the timetable,
   its stops 240 px tall, scaled by distance, on the table's time axis: it zooms and scrolls with it. It draws the
   table's direction in front and the other direction dimmed behind, every line of a group alike (another line's way

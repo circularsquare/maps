@@ -732,8 +732,8 @@ in place of Edit stops (Save route while the route is open, which saves it; T-15
 nothing, so it is asked about; a planned line goes at once); while planned, its Construct price with the route and the buses in the hover. Its title,
 schedule and counts block are the line panel's own parts (`LineTitle.tsx`, `schedule.tsx`, T-2373), in
 buses: buses or a headway per demand level with the same hovers, the crowding dots, beside the heading the
-schedule panel button of a running line (its weekends and new bus lines' headways, no board or timetable chart,
-[ui-panels.md](ui-panels.md#schedule-panel), T-3703; no chart toggle), the waiting
+schedule panel button of a running line (its weekends, new bus lines' headways, departures board, timetable and chart,
+[ui-panels.md](ui-panels.md#schedule-panel), T-3703, T-4245; no chart toggle), the waiting
 spinner on a level with buses while demand loads, the BRT row (T-3907, T-3944): an upgrade button as a station's
 (outlined when off, dashed while its lanes are in the blueprint, filled once built; a click puts them in the blueprint,
 takes them out, or takes built ones away with nothing refunded) and "BRT", with "Construct for $X" beside it while a

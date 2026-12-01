@@ -291,11 +291,7 @@ export function StationTimetableBody({
   }, [nodeKey, !!data, viewingOther]);
 
   const clickDep = (d: StDep & { l: LineInput; st: LineStats }) => {
-    if (!d.st.bus) {
-      pickedTrain.value = { line: d.l.num, run: d.run, dep: d.dep };
-    } else {
-      pickedTrain.value = null;
-    }
+    pickedTrain.value = { line: d.l.num, run: d.run, dep: d.dep };
     onOpenLine(d.l.id);
   };
 

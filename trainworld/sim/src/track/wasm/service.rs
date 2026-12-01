@@ -246,13 +246,30 @@ impl TrackApi {
         let (net, svc) = (&self.w.net, &self.w.svc);
         let mut out: Vec<(f64, u8, usize)> = vec![];
         for s in net.line_shares(line) {
-            let Some(ls) = self.svc_line(s).filter(|l| !l.is_bus()) else { continue };
+            let Some(ls) = self.svc_line(s) else { continue };
+            // the one place this reads a trip's timetable: its own (T-3346 stage 2)
+            let prof = |t: &crate::track::service::Trip| ls.prof_of(t.run as usize, t.level as usize, t.var);
+            if let Some(plan) = ls.bus.as_ref() {
+                let n = plan.stops.len();
+                for t in svc.line_trips(net, s as usize, t0, t1) {
+                    let p = prof(&t);
+                    for k in 0..n.saturating_sub(1) {
+                        let idx = if t.run == 0 { k } else { n - 1 - k };
+                        if plan.stops[idx].id != node {
+                            continue;
+                        }
+                        let at = t.draw + p.dep.get(k).copied().unwrap_or(0.0);
+                        if at >= t0 && at < t1 {
+                            out.push((at, t.run, k));
+                        }
+                    }
+                }
+                continue;
+            }
             let nodes = net.share_stop_nodes(line, s, node);
             if nodes.is_empty() {
                 continue;
             }
-            // the one place this reads a trip's timetable: its own (T-3346 stage 2)
-            let prof = |t: &crate::track::service::Trip| ls.prof_of(t.run as usize, t.level as usize, t.var);
             for t in svc.line_trips(net, s as usize, t0, t1) {
                 let p = prof(&t);
                 let n = ls.runs[t.run as usize].stop_idx.len();
@@ -1209,6 +1226,18 @@ mod station_timetable_tests {
         assert!(n > 0, "bus line at station A should have departures");
         assert_eq!(cnt[3] as usize, n, "bus count should match timetable rows");
         assert_eq!(cnt[0] + cnt[1] + cnt[2] + cnt[4], 0.0);
+
+        // T-4245: line's own departures board works for bus station stops and street stops
+        let deps_s0 = a.station_departures(bus, s0, t0, t1);
+        assert_eq!(deps_s0.len() / 3, n, "bus station_departures at start station should match station_timetable");
+        assert!(deps_s0.chunks_exact(3).all(|c| c[0] == 0.0 && c[1] == 0.0), "start station departures should all be run 0, k 0");
+        let bus_stops = a.line_stops(bus);
+        assert!(bus_stops.len() >= 3, "2 km bus route should have intermediate street stops");
+        let mid_stop = bus_stops[1];
+        let deps_mid = a.station_departures(bus, mid_stop, t0, t1);
+        let mid_runs: std::collections::HashSet<u8> = deps_mid.chunks_exact(3).map(|c| c[0] as u8).collect();
+        assert_eq!(mid_runs, std::collections::HashSet::from([0, 1]), "intermediate bus street stop should depart both ways");
+        assert!(!a.line_trips(bus, t0, t1).is_empty(), "bus line_trips should return trips");
     }
 
     #[test]
@@ -1231,6 +1260,9 @@ mod station_timetable_tests {
         let t0 = 4.0 * 3600.0;
         let t1 = t0 + 86400.0;
         let tt_port = a.station_timetable(&[p0], t0, t1);
+        let deps_port = a.station_departures(ferry, p0, t0, t1);
+        assert_eq!(deps_port.len() / 3, (tt_port.len() - 1) / 7, "ferry station_departures should match station_timetable");
+        assert!(!a.line_trips(ferry, t0, t1).is_empty(), "ferry line_trips should return trips");
         let ax_port = tt_port[0];
         assert!(
             ax_port >= std::f64::consts::FRAC_PI_4 && ax_port < 3.0 * std::f64::consts::FRAC_PI_4,

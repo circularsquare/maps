@@ -12,7 +12,7 @@ import { PERIOD_CODE, PERIODS, rowHoursText, rowsOf } from "./periods";
 import { crowdGrade, HOURS, PERIOD_STRIDE, readToday, stretchLoad, today } from "./today";
 import type { Demand, LineInput, LineStats, StationInput, WorldView } from "./types";
 import { DEMAND_INDEX, planStopsOf } from "./types";
-import { busStopsById, edit, linesAtMap, linesById, stationNames, stationsById, world } from "./world";
+import { busStopsById, edit, linesAtMap, linesById, stationNames, stationsById, stopsById, world } from "./world";
 import { queryClock } from "../workers/clockClient";
 import { lineTrips } from "../ui/inspector/lineTrips";
 import { profileRun } from "../map/profiles";
@@ -653,8 +653,8 @@ async function getTimetable(opts: GetTimetableOpts): Promise<BridgeTimetable> {
 
   const { name: dayName, kind: dayKind } = resolveDay(opts.day, l, st);
   const names = stationNames(w);
-  const byId = stationsById(w);
-  const hasTimetable = st.status === "running" && l.stops.length >= 2 && !st.bus;
+  const byId = stopsById(w);
+  const hasTimetable = st.status === "running" && l.stops.length >= 2;
   const fromHour = Math.max(0, Math.min(24, opts.fromHour ?? 0));
   const toHour = Math.max(fromHour, Math.min(24, opts.toHour ?? 24));
   const limit = opts.limit !== undefined ? Math.max(0, Math.floor(opts.limit)) : 120;

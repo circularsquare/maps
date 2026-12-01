@@ -1,9 +1,10 @@
 // T-3346 stage 1: the schedule panel, centred like Community (notes/T-3346.md). A line's, opened
 // from its panel's schedule heading: the schedule in Simple mode on the left (the line panel's own
-// table, steppers and dots), its departures board and timetable chart on the right. A group's,
-// opened from the group view: a timetable of every station of its lines (T-4276) over the chart of
-// the longest line, the others drawn where they share its track. A bus or ferry line's (T-3703) is the left side without the board.
-// docs/ui-panels.md "Schedule panel".
+// table, steppers and dots) and its departures board, and its timetable and chart on the right. A
+// group's, opened from the group view: a timetable of every station of its lines (T-4276) over the
+// chart of the longest line, the others drawn where they share its track. A bus or ferry line's
+// (T-3703, T-4245) shows its schedule, departures board, timetable and chart (no track limits,
+// offsets or moves). docs/ui-panels.md "Schedule panel".
 
 import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
@@ -16,7 +17,7 @@ import { periodAt, rowsOf } from "../../game/periods";
 import { groupName, lineGroups } from "../../game/lineGroups";
 import { onlyFor, type LineInput, type LineStats } from "../../game/types";
 import { ask, display, setDisplay } from "../../game/ui";
-import { linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationNames, stationsById, world } from "../../game/world";
+import { linesById, linesByNum, noteHeadwayLimits, rowCount, rowHeadwayShown, rowTrainsShown, setPeriods, stationsById, stopLabel, stopsById, world } from "../../game/world";
 import { t, tList, tNumber, tRich } from "../../i18n";
 import { queryClock } from "../../workers/clockClient";
 import { GroupPill } from "../GroupPill";
@@ -47,7 +48,7 @@ const DAY = 86400, HOUR = 3600;
 
 /** A line the panel opens for: running, with two stops (T-3703: a bus or ferry line too). */
 const scheduled = (st: LineStats | undefined, l: LineInput | undefined): st is LineStats => !!st && !!l && st.status === "running" && l.stops.length >= 2;
-/** A line the board and chart can show: a scheduled rail line (the sim keeps no bus or ferry timetable). */
+/** A line the group chart can show: a scheduled rail line. */
 const charted = (st: LineStats | undefined, l: LineInput | undefined): st is LineStats => scheduled(st, l) && !st.bus;
 
 // ---------------------------------------------------------------- departures
@@ -60,7 +61,7 @@ export interface Departure { run: number; k: number; t: number }
 export async function stationDepartures(l: LineInput, _st: LineStats, station: string, t0: number, t1: number): Promise<Departure[] | null> {
   const w = world.value;
   if (!w) return null;
-  const node = stationsById(w).get(station)?.num;
+  const node = stopsById(w).get(station)?.num;
   if (node === undefined) return [];
   const d = await queryClock({ what: "stationDeps", line: l.num, node, t0, t1 });
   if (!d) return null;
@@ -103,7 +104,6 @@ function boardRows(deps: Departure[], shift: number): { hour: number; mins: stri
  * the line's current timetable for every hour. */
 function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const w = world.value!;
-  const names = stationNames(w);
   // the stations in the line's order, each once; a loop's first stop again at its end left out
   const stops = [...new Set(l.stops)];
   const [station, setStation] = useState(stops[0]);
@@ -116,8 +116,8 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const t0 = other ?? Math.floor((now + shift) / HOUR) * HOUR - shift;
   const deps = useLatestAnswer(() => stationDepartures(l, st, at, t0, t0 + DAY).then((d) => (d ? { at, d } : null)), [l.num, at, w.version, t0]);
   const shown = deps && deps.at === at ? deps.d : null;
-  // T-4515: the wait there where lines share the stretch it leaves on, in the period the line is in now
-  const q = periodAt(lineSeconds(st)), node = stationsById(w).get(at)?.num;
+  // T-4515: the wait there where lines share the stretch it leaves on, in the period the line is in now (rail only)
+  const q = periodAt(lineSeconds(st)), node = st.bus ? undefined : stopsById(w).get(at)?.num;
   const gap = useLatestAnswer(
     () => node === undefined ? Promise.resolve({ at, w: [] as StretchWait[] }) : queryClock({ what: "stationWait", line: l.num, node, q }).then((d) => (d ? { at, w: stretchWaits(d, w) } : null)),
     [l.num, at, w.version, q],
@@ -127,9 +127,9 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
   const label = (run: number, k: number) => {
     if (st.loop) {
       const next = run === 0 ? l.stops[k + 1] : l.stops[n - 2 - k];
-      return t("schedulePanel.via", { station: names.get(next ?? "") ?? "" });
+      return t("schedulePanel.via", { station: stopLabel(w, next ?? "") });
     }
-    return t("schedulePanel.to", { station: names.get(run === 0 ? l.stops[n - 1] : l.stops[0]) ?? "" });
+    return t("schedulePanel.to", { station: stopLabel(w, run === 0 ? l.stops[n - 1] : l.stops[0]) });
   };
   const runs = [0, 1].filter((r) => shown?.some((d) => d.run === r));
   const heads = runs.map((r) => label(r, shown!.find((d) => d.run === r)!.k));
@@ -154,7 +154,7 @@ function Board({ l, st }: { l: LineInput; st: LineStats }) {
       <div class="sp-tools">
         <span class="h sp-board-h">{t("schedulePanel.departures")}</span>
         <select aria-label={t("schedulePanel.station")} value={at} onChange={(e) => setStation(e.currentTarget.value)}>
-          {stops.map((s) => <option value={s}>{names.get(s) ?? ""}</option>)}
+          {stops.map((s) => <option value={s}>{stopLabel(w, s)}</option>)}
         </select>
       </div>
       {waitRows.map((r) => <div class="sp-wait muted" key={r.key} data-tip={r.even}>{r.text}</div>)}
@@ -279,14 +279,18 @@ function LineBody({ l, st }: { l: LineInput; st: LineStats }) {
   );
 }
 
-/** T-3703: a bus or ferry line's: the left side alone, with no track limits (no track) and no board (no timetable).
- * T-3767: its periods and hours as a rail line's. */
+/** T-3703, T-3767, T-4245: a bus or ferry line's schedule, departures board, timetable and chart
+ * (no track limits, offsets, auto-space or individual trip moves). */
 function BusBody({ l, st }: { l: LineInput; st: LineStats }) {
   const { periods } = useLinePeriods(l.id, l);
   return (
     <div class="sp-body">
       <div class="sp-left">
         <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} crowd={periods} label={t("schedulePanel.setBy")} weekends hours above={<Periods l={l} st={st} />} />
+        <Board key={l.num} l={l} st={st} />
+      </div>
+      <div class="sp-right">
+        <TrainTable axis={l} st={st} related={[]} links={null} plotH={PLOT_H} />
       </div>
     </div>
   );
@@ -310,7 +314,7 @@ function GroupBody({ axis, st, others }: { axis: LineInput; st: LineStats; other
 /** The modes the heading offers; the choice is drawn only once there is more than Simple (Detailed and Exact, T-3346 stages 3 and 6). */
 const scheduleModes = (): [string, string][] => [["simple", t("schedulePanel.simple")]];
 
-function Frame({ label, title, mode, actions, narrow = false, word, cls, children }: { label: string; title: ComponentChildren; mode?: ComponentChildren; actions?: ComponentChildren; narrow?: boolean; word?: string; cls?: string; children: ComponentChildren }) {
+function Frame({ label, title, mode, actions, word, cls, children }: { label: string; title: ComponentChildren; mode?: ComponentChildren; actions?: ComponentChildren; word?: string; cls?: string; children: ComponentChildren }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, true);
   const close = () => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; };
@@ -319,7 +323,7 @@ function Frame({ label, title, mode, actions, narrow = false, word, cls, childre
   // a click outside closes it, but not a drag of the timetable let go outside (its click lands on the dialog too)
   const pressedOutside = useRef(false);
   return (
-    <dialog class={"saves-panel sched-panel" + (narrow ? " narrow" : "") + (cls ? " " + cls : "")} ref={dialog} aria-label={label}
+    <dialog class={"saves-panel sched-panel" + (cls ? " " + cls : "")} ref={dialog} aria-label={label}
       onCancel={(e) => { e.preventDefault(); escape(); }}
       onPointerDown={(e) => { pressedOutside.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (e.target === e.currentTarget && pressedOutside.current) close(); }}
@@ -346,7 +350,7 @@ export function SchedulePanel() {
     const l = linesById(w).get(s.line), st = l ? w.lineStats[l.id] : undefined;
     if (l && scheduled(st, l)) {
       body = (
-        <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>} narrow={!!st.bus}
+        <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>}
           mode={scheduleModes().length > 1 ? <span class="sp-mode"><Segmented options={scheduleModes()} value="simple" onChange={() => {}} /></span> : undefined}
           actions={
             <button type="button" class="btn text mini cp-switch" data-tip={t("crowdingPanel.open")}
