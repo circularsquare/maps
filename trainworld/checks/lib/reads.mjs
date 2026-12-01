@@ -170,6 +170,13 @@ export const STATE = {
   money: () => { const m = window.tw.moneyState.value; return m ? { mode: m.mode, cash: m.cash ?? null } : null; },
   /** the last load: from autosave, file or new */
   lastLoad: () => window.tw.client.lastLoad ?? null,
+  /** T-5134: call a semantic JSON bridge method (`window.trainsworld.bridge[method](arg)`) */
+  bridge: ({ method, arg } = {}) => {
+    const b = window.trainsworld?.bridge;
+    if (!b) throw new Error('window.trainsworld.bridge is not available');
+    if (typeof b[method] !== 'function') throw new Error(`Unknown bridge method: ${method}`);
+    return arg === undefined ? b[method]() : b[method](arg);
+  },
   /** T-4542: Double up's price on the selection bar for a pick of the save's `n` longest runs of double track (walked as
    * `doubleUpPieces` walks them), timed: each `doubleUp` question from its post to its answer, its own time in the worker
    * (`work`: the answer's `ms`; the rest of its time is waiting behind the worker's other messages), and the pick to the

@@ -12,6 +12,7 @@
 
 import { signal } from "@preact/signals";
 import { postModded } from "../workers/clockClient";
+import { bridge } from "./bridge";
 
 declare const __TW_UNOFFICIAL__: boolean | undefined;
 
@@ -44,6 +45,6 @@ function detected(): string[] {
 
 /** Once, at page start: the detected marks, and the entry point for mods. */
 export function startModded() {
-  (window as unknown as { trainsworld?: unknown }).trainsworld = Object.freeze({ markModded });
+  (window as unknown as { trainsworld?: unknown }).trainsworld = Object.freeze({ markModded, bridge });
   for (const why of detected()) markModded(why);
 }
