@@ -1,0 +1,37 @@
+{
+  "trainworld-orchestrator": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "..\\venv\\Scripts\\python.exe hooks/orchestrator_agy.py session-start",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "..\\venv\\Scripts\\python.exe hooks/orchestrator_agy.py pre-invocation",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|run_command|invoke_subagent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "..\\venv\\Scripts\\python.exe hooks/orchestrator_agy.py pre-tool-use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "..\\venv\\Scripts\\python.exe hooks/orchestrator_agy.py stop",
+        "timeout": 15
+      }
+    ]
+  }
+}

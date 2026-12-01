@@ -25,13 +25,14 @@ restarts don't reprint them), and the watch stops once notes/handoff.md names an
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-TW = Path(__file__).resolve().parents[1]
+TW = Path(os.path.abspath(__file__)).parents[1]
 INBOX = TW / "notes" / "board-inbox.jsonl"
 sys.path.insert(0, str(TW / "tools"))
 sys.path.insert(0, str(TW / "tools" / "ops"))

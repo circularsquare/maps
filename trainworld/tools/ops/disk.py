@@ -10,12 +10,13 @@ level crossing, chiming for Anita (tools/ping.py) with a notification naming the
 What takes the space and what can go: notes/T-4088.md.
 """
 import argparse
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]          # the maps root
+ROOT = Path(os.path.abspath(__file__)).parents[3]          # the maps root
 WARN_GB, URGENT_GB = 30, 10
 GB = 1 << 30
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

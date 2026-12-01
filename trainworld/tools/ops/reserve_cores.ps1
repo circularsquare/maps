@@ -13,16 +13,23 @@
 param([int]$Root = 0, [int]$Reserved = 2, [int]$Loop = 0, [switch]$WhatIf, [switch]$All)
 $Skip = @('windowsterminal.exe','openconsole.exe','conhost.exe','wt.exe','explorer.exe','claude.exe')
 
+# Windows reuses PIDs, so a ParentProcessId can name an unrelated newer process, and the links can form a loop (T-4695:
+# the ancestor walk grew a list until it ran out of memory). A parent created after its child is no parent: that link is
+# dropped, and every walk also keeps a seen-set.
 function Get-Tree {
-  $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name
-  $byId = @{}; $kids = @{}
+  $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CreationDate
+  $byId = @{}; $kids = @{}; $par = @{}
+  foreach ($p in $all) { $byId[[int]$p.ProcessId] = $p }
   foreach ($p in $all) {
-    $byId[[int]$p.ProcessId] = $p
-    $pp = [int]$p.ParentProcessId
+    $id = [int]$p.ProcessId; $pp = [int]$p.ParentProcessId
+    if ($pp -eq $id -or -not $byId.ContainsKey($pp)) { continue }
+    $q = $byId[$pp]
+    if ($p.CreationDate -and $q.CreationDate -and $q.CreationDate -gt $p.CreationDate) { continue }
+    $par[$id] = $pp
     if (-not $kids.ContainsKey($pp)) { $kids[$pp] = New-Object System.Collections.ArrayList }
-    [void]$kids[$pp].Add([int]$p.ProcessId)
+    [void]$kids[$pp].Add($id)
   }
-  return @{ byId = $byId; kids = $kids }
+  return @{ byId = $byId; kids = $kids; par = $par }
 }
 
 $n = [Environment]::ProcessorCount
@@ -51,8 +58,8 @@ if ($All -and $Loop -gt 0) {
 
 $t = Get-Tree
 if (-not $All -and $Root -eq 0) {
-  $id = $PID
-  while ($id -and $t.byId.ContainsKey($id) -and $t.byId[$id].Name -ne 'claude.exe') { $id = [int]$t.byId[$id].ParentProcessId }
+  $id = $PID; $seen = @{}
+  while ($id -and $t.byId.ContainsKey($id) -and $t.byId[$id].Name -ne 'claude.exe' -and -not $seen.ContainsKey($id)) { $seen[$id] = 1; $id = [int]$t.par[$id] }
   if (-not $id -or -not $t.byId.ContainsKey($id)) { Write-Output 'no claude.exe above this shell'; exit 1 }
   $Root = $id
 }
@@ -61,10 +68,11 @@ if (-not $All -and $Root -eq 0) {
 # path); everything below it is pinned. Adds to $script:pinned / $script:refused.
 function Invoke-Session($t, [int]$Root, $wtAll) {
   $boost = New-Object System.Collections.ArrayList
-  $a = $Root
-  while ($a -and $t.byId.ContainsKey($a)) {
+  $a = $Root; $up = @{}
+  while ($a -and $t.byId.ContainsKey($a) -and -not $up.ContainsKey($a)) {
+    $up[$a] = 1
     if (@('openconsole.exe','windowsterminal.exe') -contains ([string]$t.byId[$a].Name).ToLower()) { [void]$boost.Add($a) }
-    $a = [int]$t.byId[$a].ParentProcessId
+    $a = [int]$t.par[$a]
   }
   if (-not ($boost | ? { $t.byId[$_].Name -eq 'WindowsTerminal.exe' })) { foreach ($w in $wtAll) { [void]$boost.Add($w) } }
   if (-not $WhatIf) { try { $r = Get-Process -Id $Root -ErrorAction Stop; $r.ProcessorAffinity = [IntPtr]$allMask; $r.PriorityClass = 'AboveNormal' } catch {} }
@@ -74,9 +82,11 @@ function Invoke-Session($t, [int]$Root, $wtAll) {
   }
   $done = 0; $failed = 0
   $queue = New-Object System.Collections.Queue
+  $down = @{ $Root = 1 }
   if ($t.kids.ContainsKey($Root)) { foreach ($k in $t.kids[$Root]) { $queue.Enqueue($k) } }
   while ($queue.Count) {
     $id = $queue.Dequeue()
+    if ($down.ContainsKey($id)) { continue }; $down[$id] = 1
     $nm = if ($t.byId.ContainsKey($id)) { [string]$t.byId[$id].Name } else { '' }
     if ($Skip -contains $nm.ToLower()) { continue }
     if ($WhatIf) { Write-Output ("would pin {0} {1} (session {2})" -f $id, $nm, $Root) }
@@ -87,7 +97,7 @@ function Invoke-Session($t, [int]$Root, $wtAll) {
       if ($pr.PriorityClass -ne 'BelowNormal' -and $pr.PriorityClass -ne 'Idle') { $pr.PriorityClass = 'BelowNormal' }
       $done++
     } catch { $failed++ }
-    if ($t.kids.ContainsKey($id)) { foreach ($k in $t.kids[$id]) { if ($k -ne $id) { $queue.Enqueue($k) } } }
+    if ($t.kids.ContainsKey($id)) { foreach ($k in $t.kids[$id]) { $queue.Enqueue($k) } }
   }
   $script:pinned += $done; $script:refused += $failed
 }
@@ -126,12 +136,13 @@ function Invoke-Runners($t) {
         $script:pinned++
       } catch { $script:refused++ }
     }
-    if ($t.kids.ContainsKey($id)) { foreach ($k in $t.kids[$id]) { if ($k -ne $id) { $queue.Enqueue($k) } } }
+    if ($t.kids.ContainsKey($id)) { foreach ($k in $t.kids[$id]) { $queue.Enqueue($k) } }
   }
 }
 
 try {
   while ($true) {
+   try {
     Update-Mask
     $wt = @(Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue | % { [int]$_.Id })
     if ($All) { $roots = @($t.byId.Keys | ? { $t.byId[$_].Name -eq 'claude.exe' } | sort) }
@@ -147,6 +158,10 @@ try {
       Write-Output ("{0} claude.exe above normal on all cores ({1}); {2} processes under them on cores {3}-{4} at below normal ({5} gone or refused)" -f $roots.Count, ($roots -join ','), $done, $Reserved, ($n - 1), $failed)
       break
     }
+   } catch {
+    if ($Loop -le 0) { throw }
+    Write-Output ("{0} pass failed: {1}" -f (Get-Date -Format s), $_.Exception.Message)
+   }
     Start-Sleep -Seconds $Loop
     $t = Get-Tree
   }

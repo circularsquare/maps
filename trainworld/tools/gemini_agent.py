@@ -58,7 +58,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(os.path.abspath(__file__)).parent
 sys.path.insert(0, str(HERE))
 import agy_session  # noqa: E402
 import reports  # noqa: E402
@@ -414,7 +414,7 @@ def alive(pid):
 def start(a):
     run_dir = RUNS / ("%s-%s" % (a.name, time.strftime("%Y%m%d-%H%M%S")))
     run_dir.mkdir(parents=True, exist_ok=True)
-    args = [sys.executable, str(Path(__file__).resolve()), "run", a.name, "--brief", str(Path(a.brief).resolve()),
+    args = [sys.executable, str(Path(os.path.abspath(__file__))), "run", a.name, "--brief", str(Path(os.path.abspath(a.brief))),
             "--tree", a.tree, "--timeout", str(a.timeout), "--model", a.model,
             "--run-dir", str(run_dir)]
     if a.task:

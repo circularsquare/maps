@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-MAPS = Path(__file__).resolve().parents[2]
+MAPS = Path(os.path.abspath(__file__)).parents[2]
 CYCLE_AT = 500_000   # Anita 2026-11-17: orchestrators start their successor at ~500k (was 400k)
 EARLY_AT = 200_000   # Anita 2026-11-27: one early look at what fills the context, long before cycling
 BAND = 100_000

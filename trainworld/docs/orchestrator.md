@@ -5,15 +5,11 @@ For the orchestrator only; `/takeover` reads it after `trainworld/CLAUDE.md`, wh
 
 ## Your own context
 
-The rules broken most (maps-e0 broke them on 11-27 and filled 500k in under two hours):
+Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your scope strictly to orchestrating and answering her promptly:
 
 1. **When she writes, answer her first** (11-23): her message mid-turn ends the chain; reply, then go on.
-2. **Delegate; don't investigate** (disk use, a bug, a slow load: an agent's job, emergencies included). You run
-   bookkeeping and landing commands; anything over a minute (a WASM landing, smoke, an 8800 rebuild) in the
-   background. A hook backs it (T-4428, T-4596): your own edits to code under `app/`, `sim/`, `pipeline/`, `checks/` are
-   refused; reading code there (or in `tools/`, the hooks) gets a reminder to brief an agent, never a block (git diff
-   and git show stay quiet); and after about 40k characters of tool output since she last wrote, another reminder appears.
-   The refusal says how to allow a real exception (a merge conflict while landing).
+2. **Delegate; don't investigate** (disk use, a bug, feedback/Discord triage, long notes/diffs, a slow load: a `research` subagent on `flash`/`flash_lite` or a worker's job, emergencies included). You run bookkeeping and landing commands; anything over a minute in the background. Hooks enforce code-edit bans and inject `PreInvocation` nudges at 200k / fast-burn (>140k/hr), 40k output, code reads, and `manage_task` polling.
+3. **Never poll background tasks in a loop**: launch work, set one `schedule` (`TimerCondition: "any"`), and end your turn so reactive wakeup notifies you cleanly.
 3. **Count before each agent start**: what runs, the files those agents hold, what the cores are doing. 6-8 agents,
    by the rule under Running agents; above 10 is asked first. The Stop hook refuses to end your turn when that rule says
    start (T-4667).
@@ -114,6 +110,17 @@ when she asks for a handover: she wants it in Windows Terminal, not the VS Code 
 account by default; `--account 1|2` picks the other login when this one runs low (notes/T-4424.md, T-4581.md).
 An hourly Windows task (`tools/ops/orch_watchdog.py`, notes/T-4582.md) starts a successor when the orchestrator hit a usage limit (other account) or its transcripts and its agents' were quiet 60 minutes with agents on the board (same account), and writes a `Stalled:` line in handoff.md.
 Switch it off with `schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE` (`/ENABLE` turns it on); its last run is in `%TEMP%\claude-orchestrator\watchdog.json`.
+
+### Switching between Claude and Gemini orchestrators
+
+Claude Code and Antigravity cannot `SendMessage` each other, so `notes/handoff.md` (`Orchestrator:` and `Previous:`) is the handoff signal:
+
+- **Claude -> Gemini:**
+  - **Outgoing Claude:** bring `notes/handoff.md` current, set `Orchestrator:` to Gemini taking over and `Previous:` to itself, start no new agents/landings, finish ONLY its mid-flight landing, keep its tab open until its running Claude subagents finish (reply one word, no tool calls — their reports land in `notes/agent-reports/`), delete `Previous:` once its mid-flight landing is done (even if its subagents are still running), tell Anita "talk to gemini-orch now", and stop. Do not rebuild 8800, commit bookkeeping, or run `schtasks`.
+  - **Incoming Gemini:** fill in its session/name on `Orchestrator:`, run `tasks.py set --orchestrator "<id> (gemini-orch)"`, disable the Claude watchdog (`schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE`), ensure `reserve_cores.ps1` is running, hold off on landings/commits/8800 while `Previous:` is present (or until the outgoing landing PID exits), adopt running/finished agents from `reports.py` and `gemini_agent.py list`, and start new Gemini workers on non-colliding tasks meanwhile.
+- **Gemini -> Claude:**
+  - **Outgoing Gemini:** finish any mid-flight landing, cancel its own `schedule` wakeups, bring `notes/handoff.md` current (leave `Previous:` absent once its landing is done, or set `Previous:` while finishing), re-enable the Claude watchdog (`schtasks /Change /TN "trainworld orchestrator watchdog" /ENABLE`), tell Anita it is ready for Claude `/takeover trainworld`, and stop. Running `gemini_agent.py` workers live outside Antigravity and keep running; their reports land in `notes/agent-reports/` for Claude.
+  - **Incoming Claude:** run `/takeover trainworld` normally (claims `Orchestrator:`, updates `tasks.py set --orchestrator`, starts `board/watch.py`, adopts running Gemini workers from `gemini_agent.py list` and `reports.py`).
 
 ## Bookkeeping, asks and the board
 
@@ -228,7 +235,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   otherwise.
 - Lost games: `tools/ops/restore_game.py`; every `--yes` needs her yes for that player.
 - Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING)
-  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-11-29 21:02 UTC; update it
+  goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-11-30 23:55 UTC; update it
   when you run it.
 - **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
 - **Non-default settings check** (T-4426): after cpu, memory, loading or worker changes, about weekly, at most daily. Run `node trainworld/checks/settings-matrix.mjs`
