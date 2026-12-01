@@ -1578,7 +1578,7 @@ void main() {
 }`;
 
 export const WEDGE_RIM_FS = `#version 300 es
-precision mediump float;
+precision highp float;
 uniform vec3 u_rgb;
 uniform float u_alpha;
 uniform float u_half;
