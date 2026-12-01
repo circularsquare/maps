@@ -6,10 +6,6 @@ pub(super) const ST_W: usize = 18;
 pub(super) const SITE_M: f32 = 600.;
 #[cfg(test)]
 pub(super) const MARKETS: usize = 3;
-/// The bytes of every destination's strategy past which a market's pass searches each destination
-/// as its window needs it (`IntercityApi::pass_searched`, T-761, T-1545) instead of on the table
-/// it shares with the cities.
-pub(super) const MARKET_STRATEGY_BYTES: usize = 256 << 20;
 /// T-780: the trips a day each way a sampled zone pair carries (`solved_pairs`).
 pub(super) const MARKET_CHUNK: f64 = 1.;
 /// T-2641: the chunk grows by this distance's multiples (`solved_pairs`), to `FAR_CHUNK_MAX` times
@@ -19,6 +15,7 @@ pub(super) const FAR_CHUNK_MAX: f64 = 16.;
 pub(super) const FAR_DEAL_KM: f64 = 250.;
 /// A destination's strategy for `IntercityApi::assigned`: a table's, or searched for it alone.
 pub(super) enum Held<'a> {
+    #[allow(dead_code)]
     Ref(Strategy<'a>),
     Own(DestStrategy),
 }

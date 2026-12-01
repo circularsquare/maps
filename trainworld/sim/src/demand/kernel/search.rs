@@ -810,7 +810,7 @@ pub fn skims_extend(sk: &mut Skims, g: &Graph, p: &Params, want: &[bool]) {
     let mut dep = vec![];
     for &dst in &todo {
         sk.slot[dst] = sk.next.len() as u32;
-        let d = q.run(dst, Some(&mut sk.r));
+        let d = q.run_for(dst, Some(&mut sk.r), sk.entries);
         walk_column(g, p, d.view(), dst, &mut wm, &mut dep);
         let s = g.n_st;
         // the column by the station a trip starts from: a start walk's (T-3718) from where it boards
@@ -1440,19 +1440,28 @@ impl<'a> DestSearch<'a> {
     /// Search towards `dst`: its strategy, and its column of route costs written into `r` (S x S,
     /// `Skims::r`'s layout) when given.
     pub fn run(&mut self, dst: usize, r: Option<&mut [f32]>) -> DestStrategy {
+        self.run_for(dst, r, true)
+    }
+    /// `run`, computing inter-city start costs and departures only when `entries` is set (T-3256:
+    /// local populations never read them).
+    pub fn run_for(&mut self, dst: usize, r: Option<&mut [f32]>, entries: bool) -> DestStrategy {
         match r {
-            None => self.run_by(dst, None::<fn(usize, f32)>),
+            None => self.run_by(dst, entries, None::<fn(usize, f32)>),
             Some(r) => {
                 let s = self.q.s;
-                self.run_by(dst, Some(|src: usize, v: f32| r[src * s + dst] = v))
+                self.run_by(dst, entries, Some(|src: usize, v: f32| r[src * s + dst] = v))
             }
         }
     }
     /// `run` with the route costs written into `col`, by the station the trip starts from (T-1545).
     pub fn run_col(&mut self, dst: usize, col: &mut [f32]) -> DestStrategy {
-        self.run_by(dst, Some(|src: usize, v: f32| col[src] = v))
+        self.run_col_for(dst, col, true)
     }
-    pub(super) fn run_by(&mut self, dst: usize, put: Option<impl FnMut(usize, f32)>) -> DestStrategy {
+    /// `run_col`, computing inter-city starts only when `entries` is set.
+    pub fn run_col_for(&mut self, dst: usize, col: &mut [f32], entries: bool) -> DestStrategy {
+        self.run_by(dst, entries, Some(|src: usize, v: f32| col[src] = v))
+    }
+    pub(super) fn run_by(&mut self, dst: usize, entries: bool, put: Option<impl FnMut(usize, f32)>) -> DestStrategy {
         self.q.run(dst);
         #[cfg(test)]
         self.check_plain(dst);
@@ -1460,8 +1469,12 @@ impl<'a> DestSearch<'a> {
         let (s, n) = (q.s, q.n);
         let ids = n + q.cn.len();
         let start = q.start_walks(dst).into_boxed_slice();
-        q.entry_costs(dst);
-        let entry_dep = EntryDeps::of_lists(&q.entry_at, &q.entry_dep);
+        let entry_dep = if entries {
+            q.entry_costs(dst);
+            EntryDeps::of_lists(&q.entry_at, &q.entry_dep)
+        } else {
+            EntryDeps::default()
+        };
         let mut d = DestStrategy { next: NodeIds::of(&q.next, ids), board: std::mem::take(&mut q.board), order: NodeIds::of(&q.order, ids), change: q.change_nodes(), entry: Box::new([]), start, share: std::mem::take(&mut q.share), entry_dep };
         if let Some(mut put) = put {
             let curve = &q.g.fare_curve;
@@ -1491,11 +1504,15 @@ impl<'a> DestSearch<'a> {
             // each station's route cost, and its cost as an inter-city trip's start where lower
             let (col, ent) = (&mut self.col, &mut self.ent);
             col.clear();
-            ent.clear();
+            if entries {
+                ent.clear();
+            }
             for src in 0..s {
                 if src == dst {
                     col.push(0.0);
-                    ent.push(f32::INFINITY);
+                    if entries {
+                        ent.push(f32::INFINITY);
+                    }
                     continue;
                 }
                 // The first boarding is not a transfer; the trip's base fare is added later.
@@ -1504,7 +1521,9 @@ impl<'a> DestSearch<'a> {
                 let b = if based { base_extra(q.g, self.mb[src]) } else { 0.0 };
                 let b = if ends { b + self.ends[src] } else { b };
                 col.push(q.dist[src] - change + x + b);
-                ent.push(if q.entry[src] < q.dist[src] - 1e-4 { q.entry[src] - change + x + b } else { f32::INFINITY });
+                if entries {
+                    ent.push(if q.entry[src] < q.dist[src] - 1e-4 { q.entry[src] - change + x + b } else { f32::INFINITY });
+                }
             }
             // T-3718: a start walk's costs are the station walked to's plus the walk, from the
             // stations' own (no walk follows another)
@@ -1512,20 +1531,28 @@ impl<'a> DestSearch<'a> {
             for &(a, b) in d.start.iter() {
                 let w = start_walk_min(q.g, &d.board, &d.share, a as usize, b as usize, q.p) * q.p.w_xfer;
                 let (b, a) = (b as usize, a as usize);
-                self.fold.push((a, col[b] + w, ent[b] + w));
+                self.fold.push((a, col[b] + w, if entries { ent[b] + w } else { f32::INFINITY }));
             }
             for &(a, c, e) in &self.fold {
                 col[a] = c;
-                ent[a] = e;
-            }
-            let mut entry = vec![];
-            for src in 0..s {
-                put(src, col[src]);
-                if ent[src] < col[src] {
-                    entry.push((src as u32, ent[src]));
+                if entries {
+                    ent[a] = e;
                 }
             }
-            d.entry = entry.into_boxed_slice();
+            if entries {
+                let mut entry = vec![];
+                for src in 0..s {
+                    put(src, col[src]);
+                    if ent[src] < col[src] {
+                        entry.push((src as u32, ent[src]));
+                    }
+                }
+                d.entry = entry.into_boxed_slice();
+            } else {
+                for src in 0..s {
+                    put(src, col[src]);
+                }
+            }
         }
         d
     }
@@ -3715,42 +3742,19 @@ struct SkimCache {
 
 thread_local! {
     static SKIM_CACHE: std::cell::RefCell<SkimCache> = const { std::cell::RefCell::new(SkimCache { kept: Vec::new(), spare: None }) };
-    static MARKETS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// One live market (`IntercityApi`) on this thread, while held. A table `with_skims` makes with none
-/// live leaves out the inter-city starts (`Skims::entries`), which only a market reads.
-pub struct MarketLive(());
-
-impl MarketLive {
-    pub fn hold() -> MarketLive {
-        MARKETS.with(|m| m.set(m.get() + 1));
-        MarketLive(())
-    }
-}
-
-impl Drop for MarketLive {
-    fn drop(&mut self) {
-        MARKETS.with(|m| m.set(m.get() - 1));
-    }
-}
-
-/// Whether the cached table `sk` of a graph serves this thread's callers: it has the inter-city
-/// starts, or no market is live to read them.
-fn serves(sk: &Skims) -> bool {
-    sk.entries || MARKETS.with(|m| m.get()) == 0
-}
-
-/// A new table for `with_skims`, with the inter-city starts only while a market is live.
+/// A new table for `with_skims`: local populations (`DemandApi`, `EverydayApi`) never read the
+/// inter-city starts, and the market solves on demand (`IntercityApi::pass`, T-3256).
 fn cache_table(g: &Graph) -> Skims {
     let mut sk = Skims::empty(g);
-    sk.entries = MARKETS.with(|m| m.get()) > 0;
+    sk.entries = false;
     sk
 }
 
 /// Run `f` on the skims of `g` towards the stations in `want`, searching only what no earlier
-/// caller on this thread has searched for the same graph. A worker solves several populations
-/// (two cities and the longer-trip market) on one service, and a period's graph is the same for
+/// caller on this thread has searched for the same graph. A worker solves several local populations
+/// (commutes and everyday layers) on one service, and a period's graph is the same for
 /// all of them once crowding is set, so the searches are done once per period and round, not once
 /// per population (T-119). The cities do not always agree to the last metre on where two stations
 /// are, so a period can bring a graph per city: `SKIM_TABLES` are kept, and which go is chosen by
@@ -3758,9 +3762,7 @@ fn cache_table(g: &Graph) -> Skims {
 pub fn with_skims<R>(g: &Graph, p: &Params, want: &[bool], f: impl FnOnce(&Skims) -> R) -> R {
     SKIM_CACHE.with(|cell| {
         let mut c = cell.borrow_mut();
-        // a table without the inter-city starts goes once a market is live
-        c.kept.retain(|(_, sk)| serves(sk));
-        let spare = c.spare.take().filter(|(k, sk)| k.same(g, p) && serves(sk));
+        let spare = c.spare.take().filter(|(k, _)| k.same(g, p));
         match c.kept.iter().position(|(k, _)| k.same(g, p)) {
             Some(i) => {
                 let e = c.kept.remove(i);
@@ -3791,11 +3793,6 @@ pub fn with_skims<R>(g: &Graph, p: &Params, want: &[bool], f: impl FnOnce(&Skims
         skims_extend(sk, g, p, want);
         f(sk)
     })
-}
-
-/// Whether this thread holds skims of `g` (`with_skims`).
-pub fn skims_cached(g: &Graph, p: &Params) -> bool {
-    SKIM_CACHE.with(|c| c.borrow().kept.iter().any(|(k, sk)| k.same(g, p) && serves(sk)))
 }
 
 /// Forget the cached skims (a worker calls this when it has finished a period's stage, so the

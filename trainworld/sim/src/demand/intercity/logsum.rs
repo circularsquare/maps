@@ -241,15 +241,17 @@ pub(super) fn mirror_into(g: &Graph, l: &Loads, out: &mut Loads) {
 /// Where `IntercityApi::pass_window` gets a destination's route costs and strategy (T-1545): a
 /// table of every destination's, or a search for it alone.
 pub(super) enum Columns<'a> {
+    #[allow(dead_code)]
     Skims(&'a Skims),
     Search(DestSearch<'a>),
 }
 impl<'a> Columns<'a> {
     /// Destination `dst`'s route costs from each station into `r`, the same with the planned first
-    /// wait into `re` where any differs (`has_re`, T-1430), and its strategy (none if not searched).
-    pub(super) fn fill(&mut self, dst: usize, r: &mut [f32], re: &mut [f32], has_re: &mut bool) -> Option<Held<'a>> {
+    /// wait into `re` where any differs (`has_re`, T-1430; only when `entries` is set), and its
+    /// strategy (none if not searched).
+    pub(super) fn fill(&mut self, dst: usize, r: &mut [f32], re: &mut [f32], has_re: &mut bool, entries: bool) -> Option<Held<'a>> {
         let put = |r: &[f32], re: &mut [f32], has_re: &mut bool, entry: &[(u32, f32)]| {
-            *has_re = !entry.is_empty();
+            *has_re = entries && !entry.is_empty();
             if *has_re {
                 re.copy_from_slice(r);
                 for &(src, c) in entry {
@@ -273,21 +275,27 @@ impl<'a> Columns<'a> {
                 Some(Held::Ref(sk.strategy(slot as usize)))
             }
             Columns::Search(q) => {
-                let mut d = q.run_col(dst, r);
+                let mut d = q.run_col_for(dst, r, entries);
+                // T-3256: `pass_window` never reads `Shares::wait` (only `walk_column` and the trip explorer do)
+                d.share = d.share.without_waits();
                 put(r, re, has_re, &std::mem::take(&mut d.entry));
                 Some(Held::Own(d))
             }
         }
     }
     /// Destination `dst`'s strategy alone.
-    pub(super) fn strategy(&mut self, dst: usize) -> Option<Held<'a>> {
+    pub(super) fn strategy(&mut self, dst: usize, entries: bool) -> Option<Held<'a>> {
         match self {
             Columns::Skims(sk) => {
                 let sk: &'a Skims = sk;
                 let slot = sk.slot[dst];
                 (slot != u32::MAX).then(|| Held::Ref(sk.strategy(slot as usize)))
             }
-            Columns::Search(q) => Some(Held::Own(q.run(dst, None))),
+            Columns::Search(q) => {
+                let mut d = q.run_for(dst, None, entries);
+                d.share = d.share.without_waits();
+                Some(Held::Own(d))
+            }
         }
     }
 }

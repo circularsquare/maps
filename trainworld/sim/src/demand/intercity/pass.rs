@@ -7,7 +7,6 @@ impl IntercityApi {
     pub(super) fn on(m: Rc<Market>) -> Self {
         IntercityApi {
             m,
-            _live: MarketLive::hold(),
             pairs: vec![],
             served: vec![],
             served_at: vec![],
@@ -50,16 +49,13 @@ impl IntercityApi {
         }
     }
     pub(super) fn pass(&self, g: &Graph, p: &Params, q: usize, ix: &XferIndex) -> Pass {
-        if !self.win.is_empty() {
-            return self.pass_searched(g, p, q, ix);
-        }
-        let todo = self.want.iter().filter(|&&w| w).count();
-        if todo * strategy_bytes(g) <= MARKET_STRATEGY_BYTES || skims_cached(g, p) {
-            // the strategies are shared with the local populations on the same service (T-119)
-            return with_skims(g, p, &self.want, |sk| self.pass_on(g, p, q, sk, ix));
-        }
+        // T-3256: the market weighs fares at 0.4x local (T-3239) and uses its own frame, so it
+        // cannot share the local populations' `SKIM_CACHE` tables. Searching on demand clears
+        // those tables first, skips the unused SxS walk table and `walk_column`, and drops each
+        // destination's strategy once its last zone finishes.
         self.pass_searched(g, p, q, ix)
     }
+    #[cfg(test)]
     pub(super) fn pass_on(&self, g: &Graph, p: &Params, q: usize, sk: &Skims, ix: &XferIndex) -> Pass {
         self.pass_window(g, p, q, ix, Columns::Skims(sk), &self.win)
     }
@@ -209,19 +205,19 @@ impl IntercityApi {
         // soonest first, and the others are searched again then.
         let lean_on = s * s * 4 <= LEAN_OD_BYTES;
         let need_km = self.need_km();
-        // the stations whose fare km are read: with no fare factor set, only the longer trips'
-        // (their income groups', T-1520) ends
-        let mut km_on = vec![need_km && !self.zone_fx.is_empty(); s];
-        if need_km && self.zone_fx.is_empty() {
-            for &z in &zones {
-                for &pi in ls(z) {
-                    let list = if l_swapped(pi as usize) { &self.access[z] } else { &self.access_work[z] };
-                    for &(x, _) in list {
-                        km_on[x] = true;
-                    }
+        // the stations whose planned first-boarding costs (`entry` / `entry_dep`) or fare km are
+        // read: only the longer trips' ends read planned waits; with no fare factor set, only they
+        // read fare km
+        let mut entry_on = vec![false; s];
+        for &z in &zones {
+            for &pi in ls(z) {
+                let list = if l_swapped(pi as usize) { &self.access[z] } else { &self.access_work[z] };
+                for &(x, _) in list {
+                    entry_on[x] = true;
                 }
             }
         }
+        let km_on = if need_km && self.zone_fx.is_empty() { entry_on.clone() } else { vec![need_km && !self.zone_fx.is_empty(); s] };
         let has_c = !self.cpairs.is_empty();
         let mut kinds = vec![false; if self.epairs.is_empty() { 0 } else { KIND_COUNT }];
         for ep in &self.epairs {
@@ -390,7 +386,7 @@ impl IntercityApi {
                 rs[x] = k as u32;
                 live_r += 1;
                 stats[0] = stats[0].max(live_r);
-                let h = src.fill(x, &mut rc[k], &mut rec[k], &mut has_re[k]);
+                let h = src.fill(x, &mut rc[k], &mut rec[k], &mut has_re[k], entry_on[x]);
                 stats[3] += 1;
                 if km_on[x] {
                     match &h {
@@ -724,13 +720,16 @@ impl IntercityApi {
                 let od = &odc[k];
                 let c = com.take(dst, |x| ccol[x]);
                 // T-4041: the longer trips board first at the planned waits, as their costs have them
-                let a = all.take(dst, |x| ccol[x] + ecol[x]) | all.take_entry(dst, |x| od[x]);
+                let a_plain = all.take(dst, |x| ccol[x] + ecol[x]);
+                let a_entry = all.take_entry(dst, |x| od[x]);
+                let a = a_plain | a_entry;
                 let r = lean.as_mut().is_some_and(|l| l.take(dst, |_| 0.0) | l.take_entry(dst, |x| odrc[k][x]));
                 for (i, ea) in ev.iter_mut().enumerate() {
                     took[i] = ea.as_mut().is_some_and(|ea| ea.take(dst, |x| ec[i][k][x]));
                 }
                 // T-1735: the legs to be turned round
                 let mut mirrored = false;
+                let mut m_entry = false;
                 if windowed {
                     if !kinds.is_empty() {
                         mecol.fill(0.);
@@ -745,9 +744,13 @@ impl IntercityApi {
                     let (mo, mcc, mecol) = (&mo[k], &mcc[k], &mecol);
                     let at = |v: &[f32], x: usize| v.get(x).copied().unwrap_or(0.);
                     // T-4041, T-1760: mirrored longer trips board at planned waits too, as `all` and `lean` above
-                    mirrored |= mall.as_mut().is_some_and(|l| l.take(dst, |x| at(mcc, x) + at(mecol, x)) | l.take_entry(dst, |x| mo[x]));
+                    let ma_plain = mall.as_mut().is_some_and(|l| l.take(dst, |x| at(mcc, x) + at(mecol, x)));
+                    let ma_entry = mall.as_mut().is_some_and(|l| l.take_entry(dst, |x| mo[x]));
+                    mirrored |= ma_plain | ma_entry;
                     mirrored |= mcom.as_mut().is_some_and(|l| l.take(dst, |x| mcc[x]));
-                    mirrored |= mlean.as_mut().is_some_and(|l| l.take(dst, |_| 0.0) | l.take_entry(dst, |x| mr[k][x]));
+                    let ml_entry = mlean.as_mut().is_some_and(|l| l.take(dst, |_| 0.0) | l.take_entry(dst, |x| mr[k][x]));
+                    mirrored |= ml_entry;
+                    m_entry = ma_entry | ml_entry;
                     for (i, ea) in mev.iter_mut().enumerate() {
                         mtook[i] = ea.as_mut().is_some_and(|ea| ea.take(dst, |x| mec[i][k][x]));
                         mirrored |= mtook[i];
@@ -756,11 +759,12 @@ impl IntercityApi {
                 if !(a || c || r || mirrored || took.contains(&true)) {
                     continue;
                 }
+                let need_entry = a_entry || r || m_entry;
                 let h = match kept_h {
                     Some(h) => h,
                     None => {
                         stats[4] += 1;
-                        match src.strategy(dst) {
+                        match src.strategy(dst, need_entry) {
                             Some(h) => h,
                             None => {
                                 // T-3928: `all` holds the commutes' and outings' trips too, `mall` the turned-round legs'
