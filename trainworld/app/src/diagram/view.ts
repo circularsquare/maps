@@ -35,6 +35,9 @@ import { clock } from "../game/clock";
 import { mixOklab } from "../game/palette";
 import { nameAt, paintNames, pickName, placedBox, splitName, type NamePlan } from "./names";
 import { paintCityNames } from "./cityNames";
+import { paintTerminalBullets, type TerminalBulletHit, type TerminalLineInfo } from "./terminalBullets";
+import { bulletEpoch } from "../ui/bullet";
+import { lineShapes, shapeOf } from "../game/lineShapeState";
 import { keyIsTheirs } from "../ui/keys";
 import { live } from "../map/live";
 import { toLocal } from "../map/geo";
@@ -42,7 +45,7 @@ import { afterPaint, hideBusy, showBusy } from "../game/busy";
 import { world } from "../game/world";
 import { complexes } from "../game/complexView";
 import { complexTitle } from "../game/complexLead";
-import { purposeFilter, selection, shade, shownDayPhrase, theme as colourTheme, tool } from "../game/ui";
+import { display, purposeFilter, selection, shade, shownDayPhrase, theme as colourTheme, tool } from "../game/ui";
 import type { LineInput, Selection } from "../game/types";
 import { lineGroups } from "../game/lineGroups";
 import { demandView } from "../game/demand";
@@ -78,6 +81,9 @@ export const diagramReady = signal(false);
 /** T-2565: whether the water is worked out and drawn; experimental, so off until the player turns it on, and kept per browser */
 const WATER_STORE = "anitabuilder-diagram-water";
 export const diagramWater = signal((() => { try { return localStorage.getItem(WATER_STORE) === "1"; } catch { return false; } })());
+/** T-5139: whether line bullets are shown near terminal stations; off by default, kept per browser */
+const BULLETS_STORE = "anitabuilder-diagram-bullets";
+export const diagramBullets = signal((() => { try { return localStorage.getItem(BULLETS_STORE) === "1"; } catch { return false; } })());
 /** T-2888: the lines' width as a multiple of the drawn one, with the stations' marks (draw.ts `widened`); kept per browser */
 const WIDTH_STORE = "anitabuilder-diagram-width";
 export const diagramWidth = signal((() => {
@@ -555,6 +561,8 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   let cx = 0, cy = 0, scale = 0, placed = false;
   /** the drawn line under the pointer, drawn over the rest */
   let hot = -1;
+  /** T-5139: hit boxes of the terminal bullets drawn on the last paint, CSS px */
+  let bulletHits: TerminalBulletHit[] = [];
   /** whether the view was panned, zoomed or the selection changed since it opened: only then does
    * going back move the map */
   let moved = false;
@@ -1030,6 +1038,7 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     const ctx = canvas.getContext("2d")!;
     const t = theme();
     if (!shown) {
+      bulletHits = [];
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = t.bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1042,6 +1051,10 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     // the map's station names: its ink with a halo of the background
     const st = f?.stations;
     paintNames(ctx, shown.names, d, canvas.width, canvas.height, cx, cy, scale * dpr, dpr, { ink: t.text, halo: t.bg, font: t.font, faded: st ? (k) => !st.has(k) : undefined, fadeAlpha: FADE_ALPHA });
+    // T-5139: optional line bullets near terminal stations
+    bulletHits = diagramBullets.peek()
+      ? paintTerminalBullets(ctx, shown.graph, d, shown.names, canvas.width, canvas.height, cx, cy, scale * dpr, dpr, { bg: t.bg, font: t.font }, terminalLineInfo(), f)
+      : [];
     // T-3826: the city under the pointer that a click adds, the map's realm button (16 px, white with a grey rim; dark: grey
     // with a near-black rim), a little see-through; on the view only, never the picture
     const g = ghostHot;
@@ -1089,6 +1102,16 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
     try { localStorage.setItem(WIDTH_STORE, String(m)); } catch { /* this visit only */ }
     if (diagramShown.peek()) draw();
   });
+  // T-5139: optional line bullets near terminal stations
+  effect(() => {
+    const on = diagramBullets.value;
+    try { localStorage.setItem(BULLETS_STORE, on ? "1" : "0"); } catch { /* this visit only */ }
+    if (diagramShown.peek()) draw();
+  });
+  effect(() => {
+    void bulletEpoch.value, lineShapes.value, display.value.modeShapes;
+    if (diagramShown.peek() && diagramBullets.peek()) draw();
+  });
   // T-2888: the game is paused while the diagram is up. Only a pause made here is undone on the way out, and
   // not if the player has already started the clock again; the speed is the clock's own and is untouched.
   let pausedHere = false;
@@ -1126,6 +1149,10 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   const hitAt = (px: number, py: number): { station: number } | { line: number; at: number } | { thin: number } | null => {
     const s = shown;
     if (!s || !scale) return null;
+    for (let i = bulletHits.length - 1; i >= 0; i--) {
+      const b = bulletHits[i];
+      if (px >= b.x0 && px <= b.x1 && py >= b.y0 && py <= b.y1) return { line: b.drawn, at: b.at };
+    }
     const ox = px - canvas.clientWidth / 2, oy = py - canvas.clientHeight / 2;
     const x = cx + ox / scale, y = cy - oy / scale;
     const hit = pickAt(masked(widened(s.d, diagramWidth.peek())), x, y, scale, PICK_SLOP_PX);
@@ -1332,5 +1359,16 @@ function picture(s: Shown, t: { bg: string; ink: string; pill: string; selected:
   const cn = s.names.cities;
   paint(ctx, d, W, H, mx, my, sc, t, undefined, cn && ((c) => paintCityNames(c, cn, d.pitch, W, H, mx, my, sc, 1, { ink: t.place, font: t.font }, { d, plan: s.names })));
   paintNames(ctx, s.names, d, W, H, mx, my, sc, 1, { ink: t.text, halo: t.bg, font: t.font });
+  if (diagramBullets.peek()) paintTerminalBullets(ctx, s.graph, d, s.names, W, H, mx, my, sc, 1, { bg: t.bg, font: t.font }, terminalLineInfo());
   return { canvas: out, pitchPx: sc * d.pitch };
+}
+
+/** T-5139: lookup of a rail/tram line's bullet fields (letter, colour, shape, order) by its numeric id */
+function terminalLineInfo(): (lineNum: number) => TerminalLineInfo | undefined {
+  const byNum = new Map<number, TerminalLineInfo>();
+  const lines = world.peek()?.save.lines ?? [];
+  lines.forEach((l, order) => {
+    byNum.set(l.num, { letter: l.letter, colour: l.colour, shape: shapeOf(l.id), order });
+  });
+  return (num) => byNum.get(num);
 }

@@ -17,7 +17,7 @@ Its icon is a map folded in three panels (T-2615). Hover: "Show network diagram 
 nothing else is left for it to undo: a question, a drag and the selection come first (`main.ts`, T-2416).
 The diagram is a 2D canvas over the map; the dock and top bar stay, and the map's upper left gives way to
 the diagram's own row (`DiagramTopLeft`): a cross back to the map (hover "Show map (M)", T-2416), the
-mode buttons (below), the cities button ("Chosen cities" below), the water button, the line width slider (hover "Line width", T-2888), the
+mode buttons (below), the cities button ("Chosen cities" below), the water button, the line bullets button (hover "Show line bullets", T-5139), the line width slider (hover "Line width", T-2888), the
 save button once a drawing is up, the busy tag, and during the first layout
 the demand status's tag: "Calculating diagram" and a thin loading bar (hover: its
 percent) fed by the layout worker's progress (T-2235; A to 0.2 of the layout, B to 0.7, the routing
@@ -52,6 +52,14 @@ zoom-out limit all of it stays in view; T-3825). A drawing that fits in the view
   `anitabuilder-diagram-width`. It scales the strokes, the stations' pills and passages and the casings
   (`widened` in draw.ts), at paint time only: the layout, the names' places and the pitch do not change, so the
   gap between neighbouring lines shrinks from 0.22 to 0.04 of a pitch at the largest. The saved picture follows it.
+- **Terminal line bullets** (T-5139): an optional toggle (`diagramBullets`, off by default, kept in localStorage as
+  `anitabuilder-diagram-bullets`) with a circled-1 icon and hover "Show line bullets". When on, `diagram/terminalBullets.ts`
+  paints small line bullets (`ui/bullet.ts`, matching each line's colour and shape) near the terminal stations (and cut-city
+  stubs) of visible non-loop rail and tram lines at pitches of at least 2.5 CSS px. Lines ending at the same terminal are
+  grouped into a compact row (at most 4 per row, deduplicated by letter, colour and shape), placed off the pill along the
+  line's outward direction first or at the clearest octilinear spot off pills, station names, ribbons and other bullets;
+  unselected lines' bullets fade with the focus, clicking selects the line and hovering shows its tag. Drawn at paint time
+  only (instant toggle); the saved picture follows it.
 - **Save picture**: an icon button (download) with the hover "Save picture" saves the whole diagram,
   unselected, in the current theme, as "<game name> diagram.png" ("Network diagram.png" without a
   name), the busy tag saying "Saving picture" meanwhile. Its pitch is the largest names level of at

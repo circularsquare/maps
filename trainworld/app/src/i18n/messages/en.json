@@ -774,6 +774,7 @@
   "diagramButton.showMap": "Show map (M)",
   "diagramButton.showDiagram": "Show network diagram (M)",
   "diagramButton.showWater": "Show water",
+  "diagramButton.showBullets": "Show line bullets",
   "diagramButton.showTrains": "Show trains",
   "diagramButton.showTrams": "Show trams",
   "diagramButton.showBuses": "Show buses",

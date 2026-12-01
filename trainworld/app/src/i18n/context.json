@@ -772,6 +772,7 @@
   "diagramButton.showMap": "Hover and screen-reader label of buttons that return from the network diagram to the map.",
   "diagramButton.showDiagram": "Hover and screen-reader label of the button at the top of the Cities tab that replaces the map with a schematic diagram of the player's network.",
   "diagramButton.showWater": "Hover and screen-reader label of the toggle that shows or hides water on the network diagram.",
+  "diagramButton.showBullets": "Hover and screen-reader label of the toggle that shows or hides line bullets near terminal stations on the network diagram.",
   "diagramButton.showTrains": "Hover and screen-reader label of the toggle that shows or hides train lines on the network diagram.",
   "diagramButton.showTrams": "Hover and screen-reader label of the toggle that shows or hides tram lines on the network diagram.",
   "diagramButton.showBuses": "Hover and screen-reader label of the toggle that shows or hides bus lines on the network diagram.",
