@@ -222,6 +222,10 @@ fn t4036_rerouted_to_anchor_as_split() {
 #[test]
 fn t4037_turn_at_middle_anchor_as_split() {
     for (single, curved) in COMBOS {
+        // T-5049: real loops only — reversing at a middle station without a crossover is only valid on two-way single track.
+        if !single {
+            continue;
+        }
         let what = format!("single {single} curved {curved}");
         let (split, cut, e, m) = twins(single, curved);
         let mut out = vec![];
@@ -263,7 +267,17 @@ fn t4037_turn_at_middle_anchor_as_split() {
 #[test]
 fn t4037_loop_closing_at_anchor_as_split() {
     use super::super::super::net::LoopKind;
-    let (split, cut, m) = twins_of(barbell, 3, 2000.0);
+    let make = || {
+        let mut w = barbell();
+        // T-5049: real loops only — barbell's teardrop loop reverses on the stem at B, so stem pieces are single track.
+        for e in [0u32, 1] {
+            let mut d = w.net.edge_data(e).unwrap();
+            d.tracks = super::super::super::tracks::Tracks::new(1);
+            w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+        }
+        w
+    };
+    let (split, cut, m) = twins_of(make, 3, 2000.0);
     let mut out = vec![];
     for w in [split, cut] {
         let k = at(&w, 2000.0, 750.0);

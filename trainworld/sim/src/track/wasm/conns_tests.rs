@@ -813,7 +813,10 @@ fn t4860_x_junction_connects_fourth_leg_to_both_across() {
     let ns = node_near(&a, 3200.0, 600.0);
     assert_eq!(a.add_station(1, na, 0.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
     assert_eq!(a.add_station(1, nb, 0.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    // T-5049: single-track switchback stub station S uses 1 platform (two-way single track, no 1-way passing loop)
+    a.set_station_one(&[3200.0, 600.0]);
     assert_eq!(a.add_station(1, ns, 0.0, 0.0, 120, "S".into()), 0, "{}", a.issues());
+    a.set_station_one(&[]);
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());

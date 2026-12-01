@@ -24,7 +24,7 @@ pub const CUT_ROOM_M: f64 = 7.0;
 pub const MIN_WINDOW_M: f64 = 10.0;
 
 /// Piece `e` is a crossover's single: an end of it is linked onto a track across (T-3974).
-fn crossover(net: &Network, e: u32) -> bool {
+pub(crate) fn crossover(net: &Network, e: u32) -> bool {
     net.edge_recs[e as usize].recs().iter().any(|r| r.join.iter().any(|j| j.is_link()))
 }
 

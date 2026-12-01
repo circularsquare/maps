@@ -88,6 +88,37 @@ fn pair_wide(right_hand: bool, gap: f64, xn: &[f64], xs: &[f64]) -> (TrackApi, [
     let ends = [300.0, 1200.0, 4800.0, 5700.0].map(|x| station_near(&mut a, x, 0.0));
     let ns: Vec<u32> = xn.iter().map(|&dx| station_near(&mut a, 3000.0 + dx, gap)).collect();
     let ss: Vec<u32> = xs.iter().map(|&dx| station_near(&mut a, 3000.0 + dx, -gap)).collect();
+    // T-5049: real built turnbacks at bare ends (0, 6000) for lines ending on a one-way leg.
+    let lay_tb = |a: &mut TrackApi, x_lo: f64, x_hi: f64, stub_west: bool| {
+        let mid = (x_lo + x_hi) * 0.5;
+        let e = (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+            .min_by(|&p, &q| a.w.net.project(p, mid, 0.0).1.total_cmp(&a.w.net.project(q, mid, 0.0).1))
+            .unwrap();
+        let s0 = a.w.net.project(e, x_lo, 0.0).0;
+        let s1 = a.w.net.project(e, x_hi, 0.0).0;
+        let (lo, hi) = (s0.min(s1), s0.max(s1));
+        let east_ab = a.w.net.node_x[a.w.net.edge_a[e as usize] as usize] < a.w.net.node_x[a.w.net.edge_b[e as usize] as usize];
+        let stub_idx = if stub_west == east_ab { 0 } else { 2 };
+        let slots = if a.w.net.right_hand { [0, 1] } else { [1, 0] };
+        let plan = a.plan_crossover(e, [lo, hi], slots, 3, true).expect("pair_wide turnback");
+        let stub_edge = plan.halves[stub_idx];
+        let rh = a.w.net.right_hand;
+        let mut ops = plan.ops;
+        let mut stub_data = plan.halves_data[stub_idx].clone();
+        stub_data.tracks.set_slot_way(0, 3, rh);
+        stub_data.tracks.set_slot_way(1, 3, rh);
+        for op in &mut ops {
+            if let Op::Edge { id, data: Some(ref mut d) } = op {
+                if *id == stub_edge {
+                    *d = stub_data.clone();
+                }
+            }
+        }
+        assert_eq!(a.run_free(Op::Batch(ops), false), 0, "{}", a.issues());
+    };
+    lay_tb(&mut a, 40.0, 140.0, true);
+    lay_tb(&mut a, 5860.0, 5960.0, false);
     assert!(ns.iter().chain(&ss).all(|&s| a.w.net.leg_heading(s).is_some()));
     (a, ends, ns, ss)
 }
@@ -558,6 +589,7 @@ fn t3651_side_platforms_beside_passing_tracks() {
     for right_hand in [true, false] {
         for order in 0..2 {
             let (mut a, [_, q, n, s]) = pair(right_hand, 40.0);
+            a.auto_turnbacks = true;
             let p0 = node_near(&a, 0.0, 0.0);
             assert_eq!(a.add_route(&ends(free(-1500.0, 0.0), at_node(&a, p0)), &[], 1, false), 0, "{}", a.issues());
             let t = end_stop(&mut a, -1500.0, 0.0);
@@ -659,12 +691,19 @@ fn split_bypass(right_hand: bool, gap: f64, bypass: Option<bool>) -> (TrackApi, 
     (a, [p, q, n, s], by)
 }
 
-/// Every single-track piece of `a` runs one way.
+/// Every non-crossover single-track piece of `a` runs one way.
 fn assert_singles_one_way(a: &TrackApi, what: &str) {
     let net = &a.w.net;
-    let two: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_way(e) == 0).collect();
+    let two: Vec<u32> = (0..net.edge_count() as u32)
+        .filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && !crate::track::loops::crossover(net, e) && net.edge_way(e) == 0)
+        .collect();
     assert!(two.is_empty(), "{what}: pieces {two:?} run both ways");
-    assert!(net.edge_recs.iter().all(|t| t.single_way() == 0), "{what}: no way is set by hand");
+    assert!(
+        (0..net.edge_count() as u32)
+            .filter(|&e| net.edge_ok(e) && !crate::track::loops::crossover(net, e))
+            .all(|e| net.edge_recs[e as usize].single_way() == 0),
+        "{what}: no way is set by hand"
+    );
 }
 
 /// T-3672 (Anita 2026-11-18, her Caracas save): side platforms on a split pair, with a bypass
@@ -744,6 +783,7 @@ fn t3672_lines_saved_before_the_rule_load() {
         let what = format!("right hand {right_hand}, level {level}");
         let (mut a, [p, q, n, s], by) = split_bypass(right_hand, 80.0, Some(true));
         legacy_auto_conns(&mut a);
+        a.auto_turnbacks = true;
         // the north side as master ran it: both ways
         let net = &a.w.net;
         let north: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_way(e) != 0 && (net.node_y[net.edge_a[e as usize] as usize] + net.node_y[net.edge_b[e as usize] as usize]) > 0.0).collect();
@@ -840,6 +880,17 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
     for right_hand in [true, false] {
         let rh = format!("right hand {right_hand}");
         let (mut a, [p, q, n, s]) = split_two_way_north(right_hand);
+        for st in [p, q] {
+            let e = a.w.net.node_ports[st as usize].end[0] >> 1;
+            let mut sd = a.w.net.station_data(st).unwrap();
+            sd.at = crate::track::net::PlatformsAt::from([
+                Some(crate::track::net::PlatformAt::Slot(0)),
+                Some(crate::track::net::PlatformAt::Slot(1)),
+            ]);
+            assert_eq!(a.run(Op::Station { node: st, data: Some(sd) }), 0, "{}", a.issues());
+            let near_a = a.w.net.edge_a[e as usize] == st;
+            TrackApi::lay_test_turnback(&mut a.w, e, near_a);
+        }
         let l = new_line(&mut a, &[p, n, s, q]);
         let zig = a.w.svc.lines[l as usize].runs.iter().any(|r| !a.w.net.path_reversals(&r.piece_path(&a.w.net)).is_empty());
         assert!(zig, "{rh}: the line zigzags without it, stops {:?}", a.w.net.line_stops(l));

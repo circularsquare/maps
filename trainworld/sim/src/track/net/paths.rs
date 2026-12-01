@@ -607,8 +607,41 @@ impl Network {
             let (st, side) = hit?;
             path.extend(s.path_to(st));
             at = self.arrive_at(st).0;
-            if at == to && k + 1 == live.len() && Aim::new_strict(self, to, want, ends.to, must_stop).takes(self, side, st) {
-                return Some((path, side));
+            if at == to && k + 1 == live.len() {
+                if Aim::new_strict(self, to, want, ends.to, must_stop).takes(self, side, st) {
+                    return Some((path, side));
+                }
+                // T-5049: hit `via` on the final segment into `to`, but `st` doesn't serve `to`'s platform:
+                // allow a virtual crossover on the same piece/part/dir onto a track that serves `to`.
+                let e = path_edge(st);
+                if self.edge_tracks[e as usize] >= 2 {
+                    let dir = path_dir(st);
+                    let part = path_part(st);
+                    let want_bit = if dir == 0 { WAY_AB } else { WAY_BA };
+                    let t1 = self.track_of(st);
+                    let recs = &self.edge_recs[e as usize];
+                    let s1 = recs.slot_of(path_key(st));
+                    let mut best: Option<(usize, PathEntry)> = None;
+                    for t2 in self.piece_tracks(e) {
+                        if Some(t2) == t1 || self.track(t2).way & want_bit == 0 {
+                            continue;
+                        }
+                        let st2 = with_part(self.track_entry(t2, dir), part);
+                        if self.edge_barred(e, tram) || !self.open_to(st2, ends.line) {
+                            continue;
+                        }
+                        if Aim::new_strict(self, to, want, ends.to, must_stop).takes(self, side, st2) {
+                            let dist = s1.zip(recs.slot_of(self.track(t2).key)).map_or(1, |(a, b)| a.abs_diff(b) as usize);
+                            if best.map_or(true, |(bd, _)| dist < bd) {
+                                best = Some((dist, st2));
+                            }
+                        }
+                    }
+                    if let Some((_, st2)) = best {
+                        path.push(st2);
+                        return Some((path, side));
+                    }
+                }
             }
             (arr, picks, turn) = (Arrived::On(st), [None; 2], self.turn_end(at));
         }
@@ -700,6 +733,39 @@ impl Network {
             for (nst, k, nd) in on.chain(turns).map(|((q, _, nd), c)| (q, c, nd)) {
                 if !barred(nst) {
                     s.reach(nst, nd, self.entry_d_time(nst, nd) + k, None);
+                }
+            }
+            // T-5049: in relaxed search (crossover planning), allow a virtual turnback onto an opposite-way track
+            // of the same 2+ track piece at a turning stop so partway switchbacks can auto-lay a turnback crossover.
+            if RELAXED && turn {
+                let e = path_edge(p);
+                if self.edge_tracks[e as usize] >= 2 {
+                    let rev_dir = 1 - path_dir(p);
+                    let part = path_part(p);
+                    let t1 = self.d_track(d);
+                    let recs = &self.edge_recs[e as usize];
+                    let slot1 = recs.slot_of(self.track(t1).key);
+                    let want_bit = if rev_dir == 0 { WAY_AB } else { WAY_BA };
+                    let v_cap = self.v_cap(e).max(1.0);
+                    for t2 in self.piece_tracks(e) {
+                        if t2 == t1 {
+                            continue;
+                        }
+                        let tr2 = self.track(t2);
+                        if tr2.way & want_bit == 0 {
+                            continue;
+                        }
+                        let st2 = with_part(self.track_entry(t2, rev_dir), part);
+                        if barred(st2) {
+                            continue;
+                        }
+                        let Some(d2) = self.d_of(t2, part) else { continue };
+                        let dist_m = slot1
+                            .zip(recs.slot_of(tr2.key))
+                            .map_or(TRACK_PITCH_M, |(s1, s2)| s1.abs_diff(s2) as f64 * TRACK_PITCH_M);
+                        let s_time = geom::s_len(dist_m, v_cap) / v_cap;
+                        s.reach(st2, d2, self.entry_d_time(st2, d2) + REVERSAL_SEARCH_S + s_time + CROSSOVER_PENALTY_S, None);
+                    }
                 }
             }
         } else {
@@ -809,6 +875,39 @@ impl Network {
                     s.reach(nst, nd, enter + self.entry_d_time(nst, nd), Some(st));
                 }
             }
+            // T-5049: in relaxed search (crossover planning), allow a virtual turnback at a bare 2+ track end
+            // (headshunt) onto an opposite-way track of the same piece so headshunt reversals auto-lay a crossover.
+            if RELAXED && back.is_some() {
+                let e = path_edge(st);
+                if self.edge_tracks[e as usize] >= 2 {
+                    let rev_dir = 1 - path_dir(st);
+                    let part = path_part(st);
+                    let t1 = self.d_track(d);
+                    let recs = &self.edge_recs[e as usize];
+                    let slot1 = recs.slot_of(self.track(t1).key);
+                    let want_bit = if rev_dir == 0 { WAY_AB } else { WAY_BA };
+                    let v_cap = self.v_cap(e).max(1.0);
+                    for t2 in self.piece_tracks(e) {
+                        if t2 == t1 {
+                            continue;
+                        }
+                        let tr2 = self.track(t2);
+                        if tr2.way & want_bit == 0 {
+                            continue;
+                        }
+                        let st2 = with_part(self.track_entry(t2, rev_dir), part);
+                        if barred(st2) {
+                            continue;
+                        }
+                        let Some(d2) = self.d_of(t2, part) else { continue };
+                        let dist_m = slot1
+                            .zip(recs.slot_of(tr2.key))
+                            .map_or(TRACK_PITCH_M, |(s1, s2)| s1.abs_diff(s2) as f64 * TRACK_PITCH_M);
+                        let s_time = geom::s_len(dist_m, v_cap) / v_cap;
+                        s.reach(st2, d2, t + self.entry_d_time(st2, d2) + REVERSAL_SEARCH_S + s_time + CROSSOVER_PENALTY_S, Some(st));
+                    }
+                }
+            }
         }
         (s, None)
     }
@@ -859,13 +958,19 @@ impl Network {
 
     /// `route_hops_plain` with a line's rules: each hop aims at its platform picks (T-4772, `find_hop`).
     pub fn route_hops_plain_t(&self, stops: &[u32], rules: StopRules, tram: bool) -> Result<Vec<PathEntry>, usize> {
+        self.route_hops_from(stops, rules, tram, Arrived::None)
+    }
+
+    /// T-5049: `route_hops_plain_t` starting the first hop with `first_arrived` (e.g. `Arrived::On(last)` for a
+    /// physical turnback reversal or tail-track continuation from the previous run's arrival).
+    pub fn route_hops_from(&self, stops: &[u32], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<PathEntry>, usize> {
         // T-4929: each waypoint on a hop of these stops
         let vias = self.hop_vias(stops, rules.vias);
         let rules = StopRules { vias: &vias, ..rules };
         let mut path: Vec<PathEntry> = vec![];
         let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
         for (k, w) in stops.windows(2).enumerate() {
-            let arrived = Arrived::after(&path);
+            let arrived = if path.is_empty() { first_arrived } else { Arrived::after(&path) };
             let ends = HopEnds::of(rules, w[0], w[1], path.is_empty());
             let want = if closes && k + 2 == stops.len() { self.carry_on_side(&path) } else { None };
             let carry = want.and_then(|side| self.closing_hop(w[0], w[1], &path, arrived, side, tram, ends));

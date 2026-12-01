@@ -228,10 +228,10 @@ fn t3952_partners() {
     }
 }
 
-/// Turn moves (stage 3a2): at a bare end each track to its partner (none on one-way single), none at a junction;
-/// at a station every arriving end to every leaving end on its side. Line checks and routing read them: a line
-/// turning at a station is broken once that station's turns are out of the table, and a route that turns at a bare
-/// end is no longer found once that end's are.
+/// Turn moves (T-5049 real loops only): at a bare end or station, only two-way tracks (`way == 3`, same track
+/// `x.track == y.track`) have turn moves — never cross-track teleports on one-way double track; none at a junction.
+/// Line checks and routing read them: a line turning at a station is broken once that station's turns are out of the
+/// table, and a route that turns at a bare end is no longer found once that end's are.
 #[test]
 fn t3952_turns_read_the_table() {
     for oneway in [0, 1] {
@@ -240,14 +240,16 @@ fn t3952_turns_read_the_table() {
         for n in (0..net.node_count() as u32).filter(|&n| net.node_ok(n)) {
             let nt = net.node_compiled(n);
             let want = match net.node_ports[n as usize].n {
-                1 if oneway != 0 && net.one_way_single(net.node_ports[n as usize].end[0] >> 1) => 0,
-                1 => 1,
+                1 => {
+                    let e = net.node_ports[n as usize].end[0] >> 1;
+                    net.slot_ways(e).iter().filter(|&&w| w == 3).count()
+                }
                 _ => 0,
             };
             assert_eq!(nt.turns.len(), want, "node {n}");
             for &(x, y) in &nt.turns {
                 let (x, y) = (nt.ends[x as usize], nt.ends[y as usize]);
-                assert_eq!((x.port, net.track(x.track).partner), (y.port, Some(y.track)));
+                assert_eq!(x.track, y.track, "same-track reversal only");
             }
         }
     }
@@ -262,7 +264,11 @@ fn t3952_turns_read_the_table() {
         d(p).total_cmp(&d(q))
     }).unwrap();
     let (w, east, b) = (near(&a, 0.0, 0.0), near(&a, 6000.0, 0.0), near(&a, 3500.0, -1500.0));
-    assert_eq!(a.w.net.node_compiled(w).turns.len(), 1, "a station on a double's end: arriving track to its partner");
+    assert_eq!(a.w.net.node_compiled(w).turns.len(), 0, "one-way double end has no cross-track turn");
+    // Make the west stub two-way so trains physically reverse in-place at W
+    let ew = a.w.net.node_ports[w as usize].end[0] >> 1;
+    assert_eq!(a.set_tracks_way(&[ew, ew], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_compiled(w).turns.len(), 2, "two-way tracks at W each have a same-track turn");
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[east, w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "T".into()), 0, "{}", a.issues());
     let path = a.w.net.line_path(l).to_vec();
@@ -272,7 +278,7 @@ fn t3952_turns_read_the_table() {
     a.w.net.drop_turns(w);
     assert!(!a.w.net.turn_ok(path[k], path[k + 1]));
     assert!(a.w.net.check_line(l).is_err());
-    // from a station east of the Y to the Y's end, the only way turns at the main's bare west end
+    // from a station east of the Y to the Y's end, the only way turns at the main's bare west end (once two-way)
     let mut a = network(true, 0);
     let b = near(&a, 3500.0, -1500.0);
     assert_eq!(a.add_station(1, b, a.w.net.node_x[b as usize], a.w.net.node_y[b as usize], 200, "B".into()), 0, "{}", a.issues());
@@ -280,6 +286,8 @@ fn t3952_turns_read_the_table() {
     assert_eq!(a.add_station(2, e, 2500.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
     let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0 && n != b).unwrap();
     let w = near(&a, 0.0, 0.0);
+    let ew = a.w.net.node_ports[w as usize].end[0] >> 1;
+    assert_eq!(a.set_tracks_way(&[ew, ew], &[0, 1], &[3, 3]), 0, "{}", a.issues());
     let path = a.w.net.route(&[m, b], crate::track::net::StopRules::NONE).expect("a route turning at the west end");
     assert!(a.w.net.path_reversals(&path).iter().any(|&k| a.w.net.path_nodes(path[k]).0 == w), "{path:?}");
     a.w.net.drop_turns(w);

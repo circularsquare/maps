@@ -268,14 +268,19 @@ fn loop_past(a: &mut TrackApi) -> [u32; 6] {
     let w = &mut a.w;
     let n = [node(w, 0.0, 0.0, 0), node(w, 2000.0, 0.0, 0), node(w, 5000.0, 600.0, 0), node(w, 5000.0, -600.0, 0), node(w, 8000.0, 0.0, 0), node(w, 10000.0, 0.0, 0)];
     let [s0, j, pa, pb, k, t] = n;
-    edge(w, s0, j, &[], 0).unwrap();
+    let e0 = edge(w, s0, j, &[], 0).unwrap();
     let one = [
         edge(w, j, pa, &[(2300.0, 0.0), (2900.0, 600.0)], 0).unwrap(),
         edge(w, pa, k, &[(7100.0, 600.0), (7700.0, 0.0)], 0).unwrap(),
         edge(w, k, pb, &[(7700.0, 0.0), (7100.0, -600.0)], 0).unwrap(),
         edge(w, pb, j, &[(2900.0, -600.0), (2300.0, 0.0)], 0).unwrap(),
     ];
-    edge(w, k, t, &[], 0).unwrap();
+    let et = edge(w, k, t, &[], 0).unwrap();
+    for e in [e0, et] {
+        let mut d = w.net.edge_data(e).unwrap();
+        d.tracks = crate::track::tracks::Tracks::new(1);
+        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    }
     for &x in &one {
         let mut d = w.net.edge_data(x).unwrap();
         d.tracks = crate::track::tracks::Tracks::new(1);

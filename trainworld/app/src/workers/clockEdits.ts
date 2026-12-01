@@ -56,7 +56,7 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
-export type Applied = { r: number; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[] };
+export type Applied = { r: number; noop?: boolean; dirty?: boolean; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[] };
 
 /** T-4608: after an edit of picked parts, the pieces they came to (`TrackApi::last_cut_pick`), the pick after it */
 const cutPick = (a: TrackApi, r: number, parts: number[] | undefined) => (r === 0 && parts?.length ? Array.from(a.last_cut_pick()) : undefined);
@@ -455,23 +455,24 @@ function applyInner(op: EditOp): Applied {
       const out = op.autoFast ? withAutoFast(a, op.line, set) : { r: set() };
       return out.r === 2 ? { ...out, r: INSERT_REFUSED } : out;
     }
-    case "dropStop": {
-      const r = a.drop_stop(op.line, op.index);
-      return { r: r === 0 ? 0 : DROP_REFUSED };
-    }
-    case "endLineAt": {
-      const r = a.end_line_at(op.line, op.index);
-      return { r: r === 0 ? 0 : DROP_REFUSED };
-    }
+    case "dropStop":
+      return { r: a.drop_stop(op.line, op.index) === 0 ? 0 : DROP_REFUSED };
+    case "endLineAt":
+      return { r: a.end_line_at(op.line, op.index) === 0 ? 0 : DROP_REFUSED };
     case "orderStops": {
       const fault = [...a.order_fault(new Uint32Array(op.stops))];
-      if (fault.length === 3) return { r: ORDER_REFUSED, fault };
-      return { r: a.order_stops(op.line, new Uint32Array(op.stops)) };
+      return fault.length === 3 ? { r: ORDER_REFUSED, fault } : { r: a.order_stops(op.line, new Uint32Array(op.stops)) };
     }
     case "sortStops":
       return { r: a.sort_stops(op.line) };
     case "lineExact":
       return { r: a.set_line_exact(op.line, op.on) };
+    case "finalizeLineCrossovers": {
+      const res = a.finalize_line_crossovers(op.line);
+      if (res.length >= 6 && res[2] > 0) return { r: 1, ...(res[5] > 0 ? { dirty: true } : {}) };
+      if (res.length >= 6 && (res[0] > 0 || res[5] > 0)) return { r: 0 };
+      return { r: 0, noop: true };
+    }
     case "lineVia": {
       const r = a.add_line_via(op.line, op.edge, op.slot, op.at);
       return { r: r === 0 ? 0 : VIA_REFUSED };
@@ -488,10 +489,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.turn_end(op.line, op.station) };
     case "openLoop":
       return { r: a.open_loop(op.line) };
-    case "stopPassed": {
-      const r = a.stop_passed(op.line, op.station);
-      return { r: r === 0 ? 0 : INSERT_REFUSED };
-    }
+    case "stopPassed":
+      return { r: a.stop_passed(op.line, op.station) === 0 ? 0 : INSERT_REFUSED };
     case "setTrainCount":
       return { r: op.unrecorded ? a.set_train_counts_unrecorded(op.line, ...op.trains) : a.set_train_counts(op.line, ...op.trains) };
     case "setHeadway":

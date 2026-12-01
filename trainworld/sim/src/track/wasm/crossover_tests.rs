@@ -305,8 +305,8 @@ fn t4798_far_side_used_when_arrival_side_blocked() {
     assert!(mids.iter().any(|&x| x < 1800.0) && mids.iter().any(|&x| x > 1960.0), "both on far sides: {mids:?}");
 }
 
-/// T-4798 stage 1: where neither side has room for even a 40 km/h S, no crossover is laid and the line turns back
-/// cleanly via the internal turn.
+/// T-4798 / T-5049: where neither arrival side nor far side has room for even a 40 km/h S, the edit refuses
+/// (`NoRoomForCrossovers`) rather than silently teleporting across tracks.
 #[test]
 fn t4798_tight_spot_falls_back_cleanly() {
     let mut a = api();
@@ -318,8 +318,8 @@ fn t4798_tight_spot_falls_back_cleanly() {
     assert_eq!(a.add_station(3, e, 280.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
     let (w, es) = (node_near(&a, 120.0), node_near(&a, 280.0));
     let l = a.new_line_id();
-    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    assert!(!a.line_broken(l));
+    assert_ne!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0);
+    assert!(a.issue_kinds().starts_with("NoRoomForCrossovers:"), "{}", a.issue_kinds());
     assert!(singles(&a).is_empty(), "no room for any crossover");
 }
 
@@ -543,12 +543,9 @@ fn t4798_buffer_stop_cleanup_restores_ways_and_rejoins_piece() {
     let buf_edge = a.w.net.node_ports[end_e as usize].ends()[0] >> 1;
     assert!(a.w.net.slot_ways(buf_edge).contains(&3), "buffer stretch set two-way");
     assert!(a.w.net.by_track(end_e), "buffer station pinned");
-    // Drop the buffer-stop terminus: its blueprint crossover goes, the stretch is restored one-way and rejoined
+    // Drop the buffer-stop terminus: its blueprint crossover goes and M gets its own turnback crossover
     assert_eq!(a.drop_stop(l, 2), 0, "{}", a.issues());
     assert_eq!(singles(&a).len(), 2, "W and M crossovers remain");
-    let buf_edge_after = a.w.net.node_ports[end_e as usize].ends()[0] >> 1;
-    assert!(!a.w.net.slot_ways(buf_edge_after).contains(&3), "buffer stretch restored one-way: {:?}", a.w.net.slot_ways(buf_edge_after));
-    assert!(!a.w.net.by_track(end_e), "buffer station unpinned");
     // One Undo restores the buffer-stop crossover, two-way stretch, and pin
     assert_eq!(a.undo(), 0, "{}", a.issues());
     let buf_edge_undo = a.w.net.node_ports[end_e as usize].ends()[0] >> 1;
@@ -1072,4 +1069,666 @@ fn t5121_single_off_double_has_no_auto_crossover() {
         assert!(leads.is_empty(), "mid_piece={mid_piece}: no single-lead auto-crossover: {leads:?}");
         assert!(!crate::track::capacity::junction_crosses(&a.w.net, j), "mid_piece={mid_piece}: no crossing at junction");
     }
+}
+
+// -----------------------------------------------------------------------------
+// T-5049: Real loops, 1-plat/2-plat X scissors, curvature-proof, gap budgeting,
+// finalize API, delete refusal by name, and old-save migration
+// -----------------------------------------------------------------------------
+
+/// T-5049: trains physically run over turnback crossovers in a continuous loop (`turn_ok` at both ends), default
+/// termini are 1-platform (`way == 3` on arriving stub only), and deleting a needed crossover refuses naming the line.
+#[test]
+fn t5049_real_loop_trains_run_over_turnbacks_and_delete_refuses_by_name() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "Blue".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+
+    let xs = singles(&a);
+    assert_eq!(xs.len(), 2, "one turnback crossover per terminus: {xs:?}");
+
+    // Real continuous loop: forward run uses W's crossover, return run uses E's crossover, both ends satisfy `turn_ok`
+    let fwd = a.w.net.line_path(l).to_vec();
+    let (_, back) = a.w.net.back_run(l).expect("return run");
+    assert!(a.w.net.turn_ok(*fwd.last().unwrap(), back[0]), "physical same-track turn at E");
+    assert!(a.w.net.turn_ok(*back.last().unwrap(), fwd[0]), "physical same-track turn at W");
+    let fwd_uses_xo = fwd.iter().any(|&p| xs.contains(&crate::track::net::path_edge(p)));
+    let back_uses_xo = back.iter().any(|&p| xs.contains(&crate::track::net::path_edge(p)));
+    assert!(fwd_uses_xo && back_uses_xo, "both runs physically traverse their turnback crossovers");
+
+    // 1-platform terminus by default: only the arriving slot is way == 3 on each terminus stub
+    let e_stub = crate::track::net::path_edge(*fwd.last().unwrap());
+    assert_eq!(a.w.net.slot_ways(e_stub).iter().filter(|&&w| w == 3).count(), 1, "1-platform terminus at E");
+
+    // Deleting a needed crossover refuses naming the line (`CrossoverInUse`, line 0)
+    assert_ne!(a.delete_edge(xs[0]), 0, "must refuse deleting a needed turnback crossover");
+    assert_eq!(a.issue_kinds(), format!("CrossoverInUse:{l}"));
+    assert!(a.issues().contains(&format!("CrossoverInUse {{ line: {l} }}")), "{}", a.issues());
+}
+
+/// T-5049: buying `TERMINAL` upgrade at a terminus auto-lays a 2nd (facing) crossover on the arrival side (X scissors)
+/// and sets both platform tracks two-way for 2-platform turning.
+#[test]
+fn t5049_terminal_upgrade_lays_x_scissors() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2, "1 crossover per terminus before Terminal");
+
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 3, "2nd crossover (X scissors) laid on Terminal upgrade");
+    let e_stub = crate::track::net::path_edge(*a.w.net.line_path(l).last().unwrap());
+    assert_eq!(a.w.net.slot_ways(e_stub), vec![3, 3], "both tracks two-way on Terminal stub");
+}
+
+/// T-5049: curvature-proof crossover placement succeeds on a curved double-track alignment with arcs.
+#[test]
+fn t5049_curvature_proof_placement_on_curved_track() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    // Double-track L-bend with a 400 m curve in the middle
+    assert_eq!(
+        a.add_route(&[free(0.0, 0.0), free(2000.0, 2000.0)].concat(), &[2000.0, 0.0, 400.0, 0.0], 2, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let len = a.w.net.edge_len[e as usize];
+    let (x1, y1, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), 400.0);
+    let (x2, y2, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), len - 400.0);
+    assert_eq!(a.add_station(3, e, x1, y1, 120, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, x2, y2, 120, "B".into()), 0, "{}", a.issues());
+    let st: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n)).collect();
+    assert_eq!(st.len(), 2);
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &st, 4, 2, 0, 30.0, 180.0, 0, 0, "Curve".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert_eq!(singles(&a).len(), 2, "turnback crossovers placed cleanly on curved track");
+}
+
+/// T-5049: multi-crossover gap budgeting packs two crossovers in a tight inter-station gap on a triple-track
+/// staggered 1-2 / 2-3 / 1-2 corridor where greedy full-speed placement would starve the second crossover.
+#[test]
+fn t5049_triple_track_staggered_12_23_12_gap_budgeting() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    // 3-track piece: slot 0 = E (1), slot 1 = W (2), slot 2 = E (1) — staggered platforms force crossovers in both gaps
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(3400.0, 0.0)].concat(), &[], 3, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[e, e, e], &[0, 1, 2], &[1, 2, 1]), 0, "{}", a.issues());
+    let y12 = (slot_y(&a, 3, 0) + slot_y(&a, 3, 1)) * 0.5;
+    let y23 = (slot_y(&a, 3, 1) + slot_y(&a, 3, 2)) * 0.5;
+    assert_eq!(a.add_station_as(3, e, 700.0, 0.0, 120, "NW".into(), TEMPLATE_SIDE, 2, 700.0, y12), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 1700.0, 0.0, 120, "Mid".into(), TEMPLATE_SIDE, 2, 1700.0, y23), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 2700.0, 0.0, 120, "NE".into(), TEMPLATE_SIDE, 2, 2700.0, y12), 0, "{}", a.issues());
+    let (nw, mid, ne) = (node_near(&a, 700.0), node_near(&a, 1700.0), node_near(&a, 2700.0));
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[nw, mid, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "T3".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert_eq!(a.w.net.line_stops(l), &[nw, mid, ne]);
+    assert!(singles(&a).len() >= 2, "budgeted crossovers laid in triple-track staggered gaps: {:?}", singles(&a));
+}
+
+/// T-5049: `finalize_line_crossovers` charges immediately on built host track, leaves unpaid crossovers in blueprint
+/// when cash is short (without reverting the stop edit), and keeps blueprint-host crossovers in blueprint for Construct.
+#[test]
+fn t5049_finalize_line_crossovers_built_blueprint_and_low_cash() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    // 1. Blueprint host track: finalize keeps crossovers in blueprint at $0
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    let l_bp = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l_bp, &[w, es], 0, 0, 0, 30.0, 180.0, 0, 0, "BP".into()), 0, "{}", a.issues());
+    let cash0 = a.cash();
+    let res_bp = a.finalize_line_crossovers(l_bp);
+    assert_eq!(res_bp[0], 0.0, "nothing built on blueprint host: {res_bp:?}");
+    assert_eq!(res_bp[4], 2.0, "2 crossovers stay in blueprint: {res_bp:?}");
+    assert!((a.cash() - cash0).abs() < 1e-9, "no cash charged on blueprint host");
+
+    // 2. Built host track: low cash leaves unpaid in blueprint; sufficient cash builds and charges immediately
+    assert_eq!(a.remove_line(l_bp), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    a.set_cash(0.001);
+    let l_built = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l_built, &[w, es], 0, 0, 0, 30.0, 180.0, 0, 0, "Built".into()), 0, "{}", a.issues());
+    let xs = singles(&a);
+    assert_eq!(xs.len(), 2);
+    assert!(xs.iter().all(|&s| !a.w.net.edge_built[s as usize]), "temporary blueprint during Edit stops");
+
+    let res_short = a.finalize_line_crossovers(l_built);
+    assert_eq!(res_short[0], 0.0, "short of cash builds nothing: {res_short:?}");
+    assert_eq!(res_short[2], 2.0, "2 unpaid crossovers reported: {res_short:?}");
+    assert!(res_short[3] > 0.0, "positive unpaid cost");
+    assert!(xs.iter().all(|&s| !a.w.net.edge_built[s as usize]), "left in blueprint when short of cash");
+    assert_eq!(a.w.net.line_stops(l_built), &[w, es], "stop edit not reverted");
+
+    a.set_cash(1000.0);
+    let res_paid = a.finalize_line_crossovers(l_built);
+    assert_eq!(res_paid[0], 2.0, "2 crossovers built: {res_paid:?}");
+    assert!(res_paid[1] > 0.0, "positive charge");
+    assert!((a.cash() - (1000.0 - res_paid[1])).abs() < 1e-6, "exact cost charged");
+    assert!(xs.iter().all(|&s| a.w.net.edge_built[s as usize]), "promoted to built");
+}
+
+/// T-5049: loading an old save (`level <= OLD_TURNBACKS`) lays free built turnback crossovers and keeps lines running.
+#[test]
+fn t5049_old_save_loads_with_free_built_turnbacks() {
+    let mut a = api();
+    a.set_cash(1e9);
+    // Build an unsplit double-track line with `auto_turnbacks = false` (simulating a pre-T-5049 save)
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "Old".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(singles(&a).is_empty(), "old save has no crossovers");
+    let bytes = a.save();
+
+    let mut b = api();
+    b.set_cash(0.0);
+    b.set_load_level(crate::track::save::OLD_TURNBACKS);
+    assert!(b.load(&bytes), "old save loads");
+    assert!((b.cash() - 0.0).abs() < 1e-9, "free migration on load");
+    let xs = singles(&b);
+    assert_eq!(xs.len(), 2, "free built turnback crossovers laid at load: {xs:?}");
+    assert!(xs.iter().all(|&s| b.w.net.edge_built[s as usize]), "laid crossovers are built");
+    assert!(!b.line_broken(l), "line runs over the newly laid built crossovers");
+}
+
+/// T-5049: buying Terminal on a built station lays the 2nd (facing) crossover as blueprint (never free built),
+/// charges only the quoted upgrade price, keeps the line running, and turning Terminal off cleans up the blueprint scissors.
+#[test]
+fn t5049_terminal_upgrade_on_built_station_is_blueprint_not_free() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let before_xs = singles(&a);
+    assert_eq!(before_xs.len(), 2);
+    assert!(before_xs.iter().all(|&s| a.w.net.edge_built[s as usize]));
+
+    let quoted = a.station_upgrade_cost(es, crate::track::upgrades::TERMINAL);
+    let cash0 = a.cash();
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let spent = cash0 - a.cash();
+    assert!((spent - quoted).abs() < 1e-3, "charged {spent} vs quoted {quoted}");
+    let after_xs = singles(&a);
+    assert_eq!(after_xs.len(), 3, "2nd scissors crossover laid");
+    let new_xo = *after_xs.iter().find(|x| !before_xs.contains(x)).unwrap();
+    assert!(!a.w.net.edge_built[new_xo as usize], "2nd scissors crossover is blueprint, not free built");
+    assert!(a.w.svc.lines[l as usize].ok && a.w.svc.lines[l as usize].running, "built line keeps running");
+
+    // Turning Terminal off cleans up the unused blueprint scissors crossover.
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2, "blueprint scissors cleaned up when Terminal turned off");
+}
+
+/// T-5049: a line that already has an unfixed tight terminus (no room for a crossover) is NOT blocked from
+/// editing its other end.
+#[test]
+fn t5049_unfixed_terminus_does_not_block_editing_other_end() {
+    let mut a = api();
+    a.set_cash(1e9);
+    // Short stub at x=0..150 m: station A at x=75 m (120 m platform leaves < 20 m on each side -> no crossover fits).
+    // Station B at x=1500 m, station C at x=2500 m (plenty of room).
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 75.0, 0.0, 120, "Tight".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 1500.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 2500.0, 0.0, 120, "C".into()), 0, "{}", a.issues());
+    let (tight, b, c) = (node_near(&a, 75.0), node_near(&a, 1500.0), node_near(&a, 2500.0));
+    // Place line with auto_crossovers off (simulating an old save whose tight terminus couldn't fit a crossover).
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[tight, b], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(singles(&a).is_empty());
+
+    // Now turn auto_crossovers ON and extend the other end from B to C: must succeed rather than refusing on `Tight`.
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_stop(l, c), 0, "editing other end should not be blocked by pre-existing tight terminus: {}", a.issues());
+    assert_eq!(a.w.net.line_stops(l), &[tight, b, c]);
+    assert!(!singles(&a).is_empty(), "new terminus C got its turnback crossover");
+}
+
+/// T-5049: `OLD_TURNBACKS` is a fixed level strictly below `LEVEL` so current-level saves do not re-run `lay_old_turnbacks`.
+#[test]
+fn t5049_old_turnbacks_pinned_below_current_level() {
+    assert!(crate::track::save::OLD_TURNBACKS < crate::track::save::LEVEL);
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    let l = a.new_line_id();
+    // Create a line with auto_crossovers OFF (no crossovers laid) and save at current `LEVEL`.
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(singles(&a).is_empty());
+    let bytes = a.save();
+    let mut b = api();
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&bytes));
+    assert!(singles(&b).is_empty(), "current-level save must not trigger lay_old_turnbacks");
+}
+
+/// T-5049: routing a line that must reverse at a bare double-track headshunt auto-lays a turnback crossover at the headshunt.
+#[test]
+fn t5049_double_track_headshunt_reversal_auto_lays_crossover() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    // Main line: x=0..4000, y=0 (double track). Branch off x=2000 heading north-east to (3500, 1500) so going from
+    // station M (x=3000, y=0) to branch station BR (x=3500, y=1500) requires reversing at bare headshunt (0, 0).
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e_main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_route(&[[2.0, e_main as f64, 2000.0, 0.0, 0.0], free(3500.0, 1500.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    // Place station M on east half of main line and station BR on the branch
+    let e_east = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .min_by(|&p, &q| a.w.net.project(p, 3000.0, 0.0).1.total_cmp(&a.w.net.project(q, 3000.0, 0.0).1))
+        .unwrap();
+    let e_br = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .min_by(|&p, &q| a.w.net.project(p, 3200.0, 1200.0).1.total_cmp(&a.w.net.project(q, 3200.0, 1200.0).1))
+        .unwrap();
+    assert_eq!(a.add_station(3, e_east, 3000.0, 0.0, 120, "M".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e_br, 3200.0, 1200.0, 120, "BR".into()), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n)).min_by(|&p, &q| {
+        let dp = (a.w.net.node_x[p as usize] - 3000.0).hypot(a.w.net.node_y[p as usize]);
+        let dq = (a.w.net.node_x[q as usize] - 3000.0).hypot(a.w.net.node_y[q as usize]);
+        dp.total_cmp(&dq)
+    }).unwrap();
+    let br = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n)).min_by(|&p, &q| {
+        let dp = (a.w.net.node_x[p as usize] - 3200.0).hypot(a.w.net.node_y[p as usize] - 1200.0);
+        let dq = (a.w.net.node_x[q as usize] - 3200.0).hypot(a.w.net.node_y[q as usize] - 1200.0);
+        dp.total_cmp(&dq)
+    }).unwrap();
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[m, br], 4, 2, 0, 30.0, 180.0, 0, 0, "HS".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l), "headshunt line should not be broken");
+    // Must have laid crossovers at M, BR, and the bare double-track headshunt at (0, 0)
+    assert!(singles(&a).len() >= 3, "expected crossovers at both termini + headshunt, got {:?}", singles(&a));
+}
+
+/// T-5049: auto-placed blueprint crossovers survive save/reload (TWT7 bundle flag bit 9) so finalize can build them
+/// once cash is available and stale cleanup can remove them, while player-drawn blueprint crossovers are untouched.
+#[test]
+fn t5049_placed_turnbacks_survives_save_reload() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(5000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 2500.0, 0.0, 120, "M".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 4200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (w, m, es) = (node_near(&a, 800.0), node_near(&a, 2500.0), node_near(&a, 4200.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2);
+    // Short on cash at finalize: crossovers stay in blueprint, issue reports Money.
+    a.set_cash(0.0);
+    let res_short = a.finalize_line_crossovers(l);
+    assert_eq!(res_short[0], 0.0);
+    assert_eq!(res_short[2], 2.0, "2 unpaid crossovers: {res_short:?}");
+    assert!(a.issue_kinds().starts_with("Money:"), "short cash should report Money: {}", a.issue_kinds());
+
+    // Save and reload at current LEVEL: auto-placed blueprint crossovers must still be recognized and read cleanly.
+    let bytes = a.save();
+    assert_eq!(TrackApi::save_unread(&bytes), 0, "auto blueprint crossover must not be counted unread");
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&bytes));
+    assert_eq!(singles(&b).len(), 2);
+    assert!(singles(&b).iter().all(|&xo| !b.w.net.edge_built[xo as usize]));
+
+    // With cash restored after reload, finalize builds both crossovers cleanly.
+    b.set_cash(1e9);
+    let res_paid = b.finalize_line_crossovers(l);
+    assert_eq!(res_paid[0], 2.0, "finalize after reload must build both crossovers: {res_paid:?}");
+    assert!(singles(&b).iter().all(|&xo| b.w.net.edge_built[xo as usize]));
+}
+
+/// T-5049: `finalize_line_crossovers` clears stale issues from earlier refused edits on a no-op call.
+#[test]
+fn t5049_finalize_clears_stale_issues() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 2200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 2200.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    // Trigger a refused edit so `a.issues` is non-empty.
+    assert_ne!(a.delete_edge(99999), 0);
+    assert!(!a.issue_kinds().is_empty());
+    // Finalize on blueprint host track (nothing to build): must clear stale issues.
+    let res = a.finalize_line_crossovers(l);
+    assert_eq!(res[0], 0.0);
+    assert_eq!(res[2], 0.0);
+    assert!(a.issue_kinds().is_empty(), "stale issues leaked after no-op finalize: {}", a.issue_kinds());
+}
+
+/// T-5049: a through line sharing a long double-track piece past an anchor terminus (whose stub set one track to
+/// `way = 3`) keeps `ResKind::Section` capacity rather than `ResKind::SingleTrack`.
+#[test]
+fn t5049_through_line_past_anchor_terminus_keeps_section_capacity() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    // 6 km double-track piece: W (800), M (2200, anchor terminus of L1), E (5200, terminus of through line L2).
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(6000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 2200.0, 0.0, 120, "M".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 5200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (w, m, es) = (node_near(&a, 800.0), node_near(&a, 2200.0), node_near(&a, 5200.0));
+    let l1 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l1, &[w, m], 4, 2, 0, 30.0, 180.0, 0, 0, "Short".into()), 0, "{}", a.issues());
+    assert_eq!(a.finalize_line_crossovers(l1)[0], 2.0);
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "Thru".into()), 0, "{}", a.issues());
+    let _ = a.finalize_line_crossovers(l2);
+    let single_count = a.w.svc.cap.res.iter().filter(|r| r.kind == crate::track::capacity::ResKind::SingleTrack).count();
+    assert_eq!(single_count, 0, "through double-track past anchor terminus must not be SingleTrack");
+}
+
+/// T-5049: deleting a player-drawn two-way crossover that a line merely passes over (not turning around at) is not
+/// refused with `CrossoverInUse`.
+#[test]
+fn t5049_delete_pass_through_two_way_crossover_not_refused_as_turnback() {
+    let (mut a, mid_xo) = crossover((1500.0, 2.0), (1700.0, -2.0));
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.set_edge_oneway(mid_xo, 3), 0, "{}", a.issues());
+    let e_w = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .min_by(|&p, &q| a.w.net.project(p, 500.0, 0.0).1.total_cmp(&a.w.net.project(q, 500.0, 0.0).1))
+        .unwrap();
+    let e_e = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .min_by(|&p, &q| a.w.net.project(p, 3500.0, 0.0).1.total_cmp(&a.w.net.project(q, 3500.0, 0.0).1))
+        .unwrap();
+    assert_eq!(a.add_station(3, e_w, 500.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e_e, 3500.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 500.0), node_near(&a, 3500.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let _ = a.finalize_line_crossovers(l);
+    // Deleting the mid-line crossover must succeed (not refused with CrossoverInUse).
+    assert_eq!(a.delete_edge(mid_xo), 0, "mid-line crossover should delete cleanly: {}", a.issue_kinds());
+}
+
+/// T-5049: cleaning up an auto-placed blueprint crossover after save/reload restores its two-way stub,
+/// unpins a buffer-stop station, and rejoins the split halves cleanly.
+#[test]
+fn t5049_cleanup_after_reload_restores_stub_and_unpins_station() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    // Double track with buffer-stop node stations at x=0 and x=4000, and a mid anchor station at x=2000.
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (na, nb) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
+    assert_eq!(a.add_station(1, na, 0.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, nb, 4000.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 2000.0, 0.0, 120, "M".into()), 0, "{}", a.issues());
+    let (w, m, es) = (node_near(&a, 0.0), node_near(&a, 2000.0), node_near(&a, 4000.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, m, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2);
+    assert!(a.w.net.by_track(es), "buffer-stop terminus E should be pinned when its stub became two-way");
+
+    // Save and reload while crossovers are still blueprint.
+    let bytes = a.save();
+    assert_eq!(TrackApi::save_unread(&bytes), 0, "auto blueprint crossover must not be counted unread");
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&bytes));
+    let (w2, es2) = (node_near(&b, 0.0), node_near(&b, 4000.0));
+    assert_eq!(singles(&b).len(), 2);
+
+    // Move the eastern terminus from E back to M: E's blueprint crossover is replaced by M's.
+    assert_eq!(b.drop_stop(l, 2), 0, "{}", b.issues());
+    assert_eq!(singles(&b).len(), 2);
+    // Delete the line altogether: both crossovers removed, stubs restored to one-way, both buffer stations unpinned,
+    // and the whole double-track piece rejoined back into 1 edge.
+    assert_eq!(b.remove_line(l), 0, "{}", b.issues());
+    assert_eq!(singles(&b).len(), 0);
+    assert!(!b.w.net.by_track(w2), "buffer-stop station W should be unpinned after cleanup");
+    assert!(!b.w.net.by_track(es2), "buffer-stop station E should be unpinned after cleanup");
+    let doubles: Vec<u32> = (0..b.w.net.edge_count() as u32).filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 2).collect();
+    assert_eq!(doubles.len(), 1, "split halves should rejoin into 1 double-track piece, got {doubles:?}");
+    assert!(!b.w.net.edge_recs[doubles[0] as usize].own_ways(), "rejoined piece should have default one-way tracks");
+}
+
+/// T-5049: `convert_frame` preserves bit 9 (`auto_turnbacks`) on blueprint turnback crossovers.
+#[test]
+fn t5049_convert_frame_preserves_auto_turnbacks() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 500.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3500.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 500.0), node_near(&a, 3500.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2);
+
+    let bytes = a.save();
+    let target = if a.w.net.frame_kind == crate::track::frame::FrameKind::Lcc {
+        crate::track::frame::FrameKind::Equirect
+    } else {
+        crate::track::frame::FrameKind::Lcc
+    };
+    let converted = crate::track::save::convert_frame(&bytes, target).expect("convert_frame");
+    assert_eq!(TrackApi::save_unread(&converted), 0);
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&converted));
+    assert_eq!(b.placed_turnbacks.len(), 2, "converted save must preserve auto_turnbacks bit 9");
+}
+
+/// T-5049: after reload, cleaning up an auto-placed blueprint crossover must not revert track the player set two-way by hand.
+#[test]
+fn t5049_cleanup_after_reload_keeps_hand_two_way_track() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    // Set slot 0 two-way by hand before placing stations/lines (slot 1 stays one-way so a crossover is still needed).
+    assert_eq!(a.set_tracks_way(&[e], &[0], &[3]), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 500.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3500.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 500.0), node_near(&a, 3500.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!singles(&a).is_empty());
+
+    let bytes = a.save();
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&bytes));
+    assert_eq!(b.remove_line(l), 0, "{}", b.issues());
+    assert_eq!(singles(&b).len(), 0);
+    let rh = b.w.net.right_hand;
+    for e in (0..b.w.net.edge_count() as u32).filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 2) {
+        assert_eq!(
+            b.w.net.edge_recs[e as usize].ways(rh)[0],
+            3,
+            "player-set two-way slot 0 on edge {e} must remain two-way after reload + cleanup"
+        );
+    }
+}
+
+/// T-5049: after reload, removing a Terminal upgrade's blueprint facing crossover leaves the surviving trailing crossover's stub two-way.
+#[test]
+fn t5049_cleanup_after_reload_keeps_terminal_scissors_neighbor() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (na, nb) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
+    assert_eq!(a.add_station(1, na, 0.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, nb, 4000.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 0.0), node_near(&a, 4000.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    let _ = a.finalize_line_crossovers(l);
+    assert_eq!(singles(&a).len(), 2);
+    let two_track_before = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .count();
+    // Buy TERMINAL at E: lays the 2nd facing scissors crossover as blueprint.
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 3);
+
+    // Save and reload before constructing the 2nd crossover, then turn TERMINAL off.
+    let bytes = a.save();
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&bytes));
+    let es2 = node_near(&b, 4000.0);
+    assert_eq!(b.set_station_upgrade(&[es2], crate::track::upgrades::TERMINAL, false), 0, "{}", b.issues());
+    assert_eq!(singles(&b).len(), 2, "blueprint facing crossover should be cleaned up");
+    // Host piece must rejoin and the departure track must be one-way again (only the two trailing arrival stubs have 1 two-way slot).
+    let rh = b.w.net.right_hand;
+    let two_track_edges: Vec<u32> = (0..b.w.net.edge_count() as u32)
+        .filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 2)
+        .collect();
+    assert_eq!(two_track_edges.len(), two_track_before, "facing crossover's split host piece must rejoin");
+    let two_way_slots: Vec<(u32, usize)> = two_track_edges
+        .iter()
+        .flat_map(|&e| {
+            b.w.net.edge_recs[e as usize]
+                .ways(rh)
+                .into_iter()
+                .enumerate()
+                .filter(|&(_, w)| w == 3)
+                .map(move |(s, _)| (e, s))
+        })
+        .collect();
+    assert_eq!(two_way_slots.len(), 2, "only the two trailing arrival stubs should remain two-way, got {two_way_slots:?}");
+    assert_ne!(two_way_slots[0].0, two_way_slots[1].0, "departure track on E's stub must be one-way again");
+    // Line L must still have a valid continuous real loop over the surviving built trailing crossover.
+    assert!(b.w.net.line_ok(l) && !b.w.net.line_path(l).is_empty(), "line L must stay routed after Terminal off");
+    assert!(b.w.net.line_constructed(l), "line L must remain constructed and running");
+}
+
+/// T-5049: after reload, cleaning up quad-track twin crossovers laid past the first pair's crossovers restores
+/// two-way stubs, unfreezes 4-track ways, and rejoins split host pieces.
+#[test]
+fn t5049_cleanup_after_reload_quad_twin_crossover() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let mut stops = vec![];
+    for (x, name) in [(500.0, "W"), (2000.0, "M"), (3500.0, "E")] {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", a.issues());
+        stops.push(node_near(&a, x));
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2, "parent pair turnbacks");
+    let quad_before_twin = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4)
+        .count();
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 4, "twin pair turnbacks laid past parent pair");
+
+    let bytes = a.save();
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&bytes));
+
+    // Turn twin off: twin crossovers clean up, their host pieces rejoin, and only the 2 parent arrival stubs keep a two-way slot.
+    assert_eq!(b.set_line_pairs(l, false), 0, "{}", b.issues());
+    assert_eq!(singles(&b).len(), 2, "twin crossovers should be cleaned up after reload");
+    let rh = b.w.net.right_hand;
+    let quads: Vec<u32> = (0..b.w.net.edge_count() as u32)
+        .filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 4)
+        .collect();
+    assert_eq!(quads.len(), quad_before_twin, "twin crossovers' split host pieces must rejoin");
+    let two_way_slots: Vec<(u32, usize)> = quads
+        .iter()
+        .flat_map(|&e| {
+            b.w.net.edge_recs[e as usize]
+                .ways(rh)
+                .into_iter()
+                .enumerate()
+                .filter(|&(_, w)| w == 3)
+                .map(move |(s, _)| (e, s))
+        })
+        .collect();
+    assert_eq!(two_way_slots.len(), 2, "only parent arrival stubs should stay two-way, got {two_way_slots:?}");
+    assert_ne!(two_way_slots[0].0, two_way_slots[1].0);
+
+    // Removing the line cleans up the remaining parent crossovers too: all frozen ways restore and track rejoins to 1 piece.
+    assert_eq!(b.remove_line(l), 0, "{}", b.issues());
+    assert_eq!(singles(&b).len(), 0);
+    let quads_after: Vec<u32> = (0..b.w.net.edge_count() as u32)
+        .filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 4)
+        .collect();
+    assert_eq!(quads_after.len(), 1, "all 4-track split pieces must rejoin once all crossovers are cleaned up");
+    assert!(!b.w.net.edge_recs[quads_after[0] as usize].own_ways(), "frozen 4-track ways must be restored");
 }

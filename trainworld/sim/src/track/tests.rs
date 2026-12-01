@@ -857,10 +857,17 @@ fn line_water_run_counts_unbroken_water_at_any_level() {
     let a = node(&mut w, 0.0, 0.0, 1);
     let pier = node(&mut w, 7000.0, 0.0, 1);
     edge(&mut w, c, a, &[], 1).unwrap();
-    edge(&mut w, a, pier, &[], 1).unwrap();
+    let e_pier = edge(&mut w, a, pier, &[], 1).unwrap();
     station(&mut w, c, 120);
     station(&mut w, a, 120);
     station(&mut w, pier, 120);
+    let mut sd = w.net.station_data(pier).unwrap();
+    sd.at = crate::track::net::PlatformsAt::from([
+        Some(crate::track::net::PlatformAt::Slot(0)),
+        Some(crate::track::net::PlatformAt::Slot(1)),
+    ]);
+    w.apply(Op::Station { node: pier, data: Some(sd) }).unwrap();
+    crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e_pier, false);
     let l = line(&mut w, &[c, pier, a], [6.0; 3]);
     let got = w.net.run_water_m(&w.svc.lines[l as usize].runs[0].segs);
     assert!((got - 6000.0).abs() < 100.0, "reversal over water should not double-count: {got}");
@@ -1567,8 +1574,8 @@ pub fn reversal_fixture_with(x_station: bool) -> (TrackWorld, [u32; 5]) {
     let j = node(&mut w, 3000.0, 0.0, 0);
     let m = node(&mut w, 6000.0, 0.0, 0);
     let br = node(&mut w, 5000.0, 1500.0, 0);
-    edge(&mut w, x, t, &[], 0).unwrap();
-    edge(&mut w, t, j, &[], 0).unwrap();
+    let e0 = edge(&mut w, x, t, &[], 0).unwrap();
+    let e1 = edge(&mut w, t, j, &[], 0).unwrap();
     edge(&mut w, j, m, &[], 0).unwrap();
     edge(&mut w, j, br, &[(3400.0, 0.0)], 0).unwrap();
     for n in [x, t, m, br] {
@@ -1576,6 +1583,20 @@ pub fn reversal_fixture_with(x_station: bool) -> (TrackWorld, [u32; 5]) {
             station(&mut w, n, 200);
         }
     }
+    // T-5049: real loops only — lay real built turnback crossovers near X (on X--T) and near T (on T--J) so trains
+    // reverse physically on short two-way stubs while X--T and T--J keep full double-track capacity.
+    for n in [x, t] {
+        if w.net.is_station(n) {
+            let mut sd = w.net.station_data(n).unwrap();
+            sd.at = crate::track::net::PlatformsAt::from([
+                Some(crate::track::net::PlatformAt::Slot(0)),
+                Some(crate::track::net::PlatformAt::Slot(1)),
+            ]);
+            w.apply(Op::Station { node: n, data: Some(sd) }).unwrap();
+        }
+    }
+    crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e0, true);
+    crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e1, true);
     (w, [x, t, j, m, br])
 }
 
@@ -1627,7 +1648,9 @@ fn a_station_stopped_at_twice_around_a_dead_end_reversal() {
     assert!(ls.ok);
     for r in 0..2 {
         let run = &ls.runs[r];
-        assert_eq!(run.stop_idx, vec![0, 2, 3, 4, 6]);
+        let stop_nodes: Vec<u32> = run.stop_idx.iter().map(|&i| run.nodes[i as usize]).collect();
+        let want = if r == 0 { vec![br, t, x, t, m] } else { vec![m, t, x, t, br] };
+        assert_eq!(stop_nodes, want);
         assert_eq!(run.turn, vec![false, false, true, false, false]);
         // At a dead end the train stands at the platform's middle.
         assert!((run.jump[2] - 200.0).abs() < 1e-9);
@@ -1754,7 +1777,29 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
     assert_eq!(back.svc.lines[l as usize].runs[0].ends, w.svc.lines[l as usize].runs[0].ends);
     // T-3595: a station at the stub's end is turned at the same way, without stopping; listed, it is a stop
     let mut d = w.net.line_data(l).unwrap();
-    station(&mut w, x, 200);
+    w.apply(Op::Station {
+        node: x,
+        data: Some(StationData {
+            platform: 200,
+            name: format!("S{x}"),
+            named: false,
+            built: true,
+            off: false,
+            upgrades: 0,
+            berth: None,
+            day: 0,
+            one: 0,
+            fare: 0,
+            own: String::new(),
+            road: None,
+            at: crate::track::net::PlatformsAt::from([
+                Some(crate::track::net::PlatformAt::Slot(0)),
+                Some(crate::track::net::PlatformAt::Slot(1)),
+            ]),
+            id: None,
+        }),
+    })
+    .unwrap();
     assert!(w.net.check_line(l).is_ok());
     assert_eq!(w.svc.lines[l as usize].runs[0].ends.len(), 1, "turned at, no stop");
     d.stops = vec![br, x, m];

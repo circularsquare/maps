@@ -17,14 +17,29 @@ fn detour() -> (TrackApi, [u32; 4]) {
     let b = node(&mut w, 12000.0, 0.0, 0);
     let x1 = node(&mut w, 4000.0, 15000.0, 0);
     let x2 = node(&mut w, 8000.0, 15000.0, 0);
-    edge(&mut w, a, ja, &[], 0).unwrap();
+    let ea = edge(&mut w, a, ja, &[], 0).unwrap();
     edge(&mut w, ja, jb, &[], 0).unwrap();
-    edge(&mut w, jb, b, &[], 0).unwrap();
+    let eb = edge(&mut w, jb, b, &[], 0).unwrap();
     edge(&mut w, ja, x1, &[(2500.0, 0.0), (2500.0, 15000.0)], 0).unwrap();
     edge(&mut w, x1, x2, &[], 0).unwrap();
     edge(&mut w, x2, jb, &[(9500.0, 15000.0), (9500.0, 0.0)], 0).unwrap();
     for n in [a, b, x1, x2] {
         station(&mut w, n, 200);
+    }
+    for n in [a, b] {
+        let mut sd = w.net.station_data(n).unwrap();
+        sd.at = crate::track::net::PlatformsAt::from([
+            Some(crate::track::net::PlatformAt::Slot(0)),
+            Some(crate::track::net::PlatformAt::Slot(1)),
+        ]);
+        w.apply(Op::Station { node: n, data: Some(sd) }).unwrap();
+    }
+    let rh = w.net.right_hand;
+    for e in [ea, eb] {
+        let mut d = w.net.edge_data(e).unwrap();
+        d.tracks.set_slot_way(0, 3, rh);
+        d.tracks.set_slot_way(1, 3, rh);
+        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
     }
     let mut t = api();
     t.set_cash(1e9);
@@ -148,6 +163,7 @@ fn the_save_and_a_copy_carry_exact_stops() {
 #[test]
 fn a_line_edited_while_exact_and_switched_back_survives_a_save() {
     let (mut p, [e0, e1, n, _]) = super::oneleg_tests::pair(true, 40.0);
+    p.auto_turnbacks = true;
     let l = super::oneleg_tests::new_line(&mut p, &[e0, n, e1]);
     let straight = p.w.net.line_stops(l).to_vec();
     assert_eq!(p.set_line_exact(l, true), 0);

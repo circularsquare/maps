@@ -945,6 +945,8 @@ pub enum Issue {
     NeedCrossovers { line: u32 },
     /// T-3975: line `line` needs a crossover between stations `from` and `to`, but no free spot fits between them.
     NoRoomForCrossovers { line: u32, from: u32, to: u32 },
+    /// T-5049: deleting a crossover still needed by line `line` to turn around.
+    CrossoverInUse { line: u32 },
     /// A route end that would branch off a ramp: a node has one level, so a ramp is not split.
     SplitRamp { edge: u32 },
     /// A node or PI nearer the poles than 85 degrees or past the antimeridian (Mercator frame,
@@ -1113,6 +1115,9 @@ pub struct Network {
     /// T-3974: the pieces a save from before drawn crossovers marked as a crossover's diagonal (T-338), kept only
     /// until `TrackWorld::reload_with` has found bundles without them. They loaded as plain pieces limited to 50 km/h.
     pub loaded_crossovers: Vec<u32>,
+    /// T-5049: blueprint auto-placed turnback crossovers read from TWT7 bundle flag bit 9, consumed by `TrackApi::load`
+    /// to restore `placed_turnbacks` across save/reload.
+    pub auto_turnbacks: Vec<u32>,
     /// Derived (T-3137): the way single track's run takes by itself (`ways.rs` `derive_ways`): 0
     /// both, 1 a to b, 2 b to a.
     pub edge_infer: Vec<u8>,

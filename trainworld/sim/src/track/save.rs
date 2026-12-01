@@ -17,7 +17,7 @@ mod tests;
 pub use decode::{decode, decode_at, decode_read};
 #[cfg(test)]
 pub(crate) use decode::fold_links;
-pub use encode::encode;
+pub use encode::{encode, encode_with_auto};
 #[cfg(test)]
 pub(crate) use encode::{encode_level7, encode_level9, encode_old};
 pub use frame::convert_frame;
@@ -313,6 +313,10 @@ pub const OLD_NODE_STATIONS: u32 = 47;
 /// T-3647: the last level written by builds where a station on single track made its run two-way (v0.3.5 and
 /// older; T-3386 changed the rule after it, and v0.4.0 wrote 21).
 pub const OLD_STATION_WAYS: u32 = 18;
+/// T-5049: the last level written before turns ran over real turnback crossovers; older saves lay free built
+/// turnback crossovers on load (`TrackApi::lay_old_turnbacks`). Pinned to a fixed literal (not `LEVEL - 1`) so
+/// later save-level bumps never re-run the migration.
+pub const OLD_TURNBACKS: u32 = 63;
 
 /// The step a part takes in an entry's slot varint: slot + 1 runs 0-16.
 const PART_STEP: u64 = 17;

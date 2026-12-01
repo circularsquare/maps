@@ -377,7 +377,10 @@ async function processMessage(msg: ToClock) {
     if (!due && api && !modelDown && goesAhead(msg, followUp)) standAside(followUp);
     else await guardedFollowUp(due ? "due" : msg.kind === "query" ? "query:" + msg.q.what : msg.kind);
   }
-  if (msg.kind === "leave") return await leave(msg);
+  if (msg.kind === "leave") {
+    finalizeBeforeSave(msg.finalizeLine);
+    return await leave(msg);
+  }
   if (msg.kind === "stay") return await stay();
   if (!api) return;
   if (modelDown) {
@@ -567,6 +570,18 @@ function settingEdit(seq: number, op: EditOp) {
   send({ kind: "edited", seq, ok: s.ok, issues: s.issues, charge: s.charge, node: s.node });
 }
 
+/** T-5049: finalize temporary auto-placed blueprint crossovers on `line` before writing a save on leave/reload/close. */
+function finalizeBeforeSave(line: number | undefined) {
+  if (line === undefined || !api || modelDown) return;
+  const res = api.finalize_line_crossovers(line);
+  bookTrains(api.take_trains_bought());
+  if (res.length >= 6 && (res[0] > 0 || res[5] > 0)) {
+    const charge = api.last_charge();
+    if (charge > 0) bookCharge(0, charge, api.last_train_charge());
+    markEdited();
+  }
+}
+
 async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   if (TRAITS[msg.op.op].ownState) return settingEdit(msg.seq, msg.op);
   // T-4214 stage D: a track run's segment sent on from the one before starts at that one's end node
@@ -618,7 +633,15 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   bookTrains(a.take_trains_bought());
   const moved = a.take_service_moved();
-  const { r, fault, line, node, skipped, charge: charged, trainCharge, why, picked, pasted } = applied;
+  const { r, noop, dirty, fault, line, node, skipped, charge: charged, trainCharge, why, picked, pasted } = applied;
+  if (noop) {
+    refusedLast = -1;
+    a.set_edit_lead(0);
+    const tB = performance.now();
+    putTiming({});
+    send({ kind: "applied", seq: msg.seq, word: { noUndo: true }, noNet: true });
+    return void send({ kind: "edited", seq: msg.seq, ok: true, issues: [], charge: 0, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA } });
+  }
   // T-1447: a pasted clip goes once a slot write holding the paste has gone through (slots.ts `autosave`); one that put
   // nothing in or does not read goes now; one a newer build wrote waits
   if (msg.op.op === "pasteClip") {
@@ -634,8 +657,10 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // an op of two edits (T-1899) says what both charged
   const charge = r === 0 ? charged ?? a.last_charge() : 0;
   const op = msg.op, seq = msg.seq;
-  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(), charge, line, node, paid: paidFor(op), skipped, picked, pasted, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
-  if (r !== 0) return answer();
+  // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
+  const editIssues = r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(); // i18n-ignore
+  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, picked, pasted, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
+  if (r !== 0 && !dirty) return answer();
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
   // T-4170: and whether a network follows (`later`'s `net` below: none for a service edit or a rename sent as rows)
@@ -961,7 +986,8 @@ const MESSAGE_HANDLERS: MessageHandlers = {
     if (api!.boarding_step(0)) stepBoarding();
     else sendTrips(true);
   },
-  flush: () => {
+  flush: (msg) => {
+    finalizeBeforeSave(msg.finalizeLine);
     void autosave().then(cloudFlush);
   },
   debugPanic: (msg) => {

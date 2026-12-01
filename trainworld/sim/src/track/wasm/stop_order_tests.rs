@@ -15,9 +15,14 @@ fn detour() -> (TrackWorld, [u32; 4]) {
     let b = node(&mut w, 12000.0, 0.0, 0);
     let x1 = node(&mut w, 4000.0, 15000.0, 0);
     let x2 = node(&mut w, 8000.0, 15000.0, 0);
-    edge(&mut w, a, ja, &[], 0).unwrap();
+    let ea = edge(&mut w, a, ja, &[], 0).unwrap();
     edge(&mut w, ja, jb, &[], 0).unwrap();
-    edge(&mut w, jb, b, &[], 0).unwrap();
+    let eb = edge(&mut w, jb, b, &[], 0).unwrap();
+    for e in [ea, eb] {
+        let mut d = w.net.edge_data(e).unwrap();
+        d.tracks = crate::track::tracks::Tracks::new(1);
+        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    }
     edge(&mut w, ja, x1, &[(2500.0, 0.0), (2500.0, 15000.0)], 0).unwrap();
     edge(&mut w, x1, x2, &[], 0).unwrap();
     edge(&mut w, x2, jb, &[(9500.0, 15000.0), (9500.0, 0.0)], 0).unwrap();
@@ -95,7 +100,10 @@ fn an_order_with_no_route_names_its_hop() {
     let z1 = node(&mut w, 3000.0, 9000.0, 0);
     let id = w.net.alloc_edge();
     w.apply(Op::Edge { id, data: Some(EdgeData { a: s0, b: t, tracks: crate::track::tracks::Tracks::single(1, Default::default()), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
-    edge(&mut w, t, j, &[], 0).unwrap();
+    let et = edge(&mut w, t, j, &[], 0).unwrap();
+    let mut dt = w.net.edge_data(et).unwrap();
+    dt.tracks = crate::track::tracks::Tracks::new(1);
+    w.apply(Op::Edge { id: et, data: Some(dt) }).unwrap();
     edge(&mut w, j, m, &[], 0).unwrap();
     edge(&mut w, j, b, &[(3400.0, 0.0)], 0).unwrap();
     edge(&mut w, z0, z1, &[], 0).unwrap();
@@ -148,7 +156,10 @@ fn passed_stations_and_stop_passed_allow_stopping_twice() {
     let sb = node(&mut w, 0.0, 3000.0, 0);
     edge(&mut w, sa, jb, &[], 0).unwrap();
     edge(&mut w, jb, y, &[], 0).unwrap();
-    edge(&mut w, y, j, &[], 0).unwrap();
+    let ej = edge(&mut w, y, j, &[], 0).unwrap();
+    let mut dj = w.net.edge_data(ej).unwrap();
+    dj.tracks = crate::track::tracks::Tracks::new(1);
+    w.apply(Op::Edge { id: ej, data: Some(dj) }).unwrap();
     edge(&mut w, jb, sb, &[(1000.0, 0.0), (500.0, 1500.0)], 0).unwrap();
     for n in [sa, y, j, sb] {
         station(&mut w, n, 200);

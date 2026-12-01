@@ -447,6 +447,11 @@ impl Network {
         self.path_nodes(self.d_path_entry(x))
     }
 
+    /// The nodes derived edge `d` runs between (in its piece's a -> b order).
+    pub(crate) fn d_end_nodes(&self, d: u32) -> (u32, u32) {
+        self.d_nodes(DEntry::new(d, 0))
+    }
+
     /// Entry `x` arrives at a cut inside its piece, not at the piece's end: trains run straight on into the next
     /// part; only an anchor's platform stands there.
     pub fn d_inner_to(&self, x: DEntry) -> bool {

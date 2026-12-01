@@ -239,6 +239,11 @@ fn branch_circle(one_way: bool) -> (TrackApi, u32, [u32; 4]) {
     let k = node(&mut w, 2000.0, 750.0, 0);
     edge(&mut w, a0, b, &[], 0).unwrap();
     let bm = edge(&mut w, b, m, &[], 0).unwrap();
+    {
+        let mut d = w.net.edge_data(bm).unwrap();
+        d.tracks = crate::track::tracks::Tracks::new(1);
+        w.apply(Op::Edge { id: bm, data: Some(d) }).unwrap();
+    }
     let mj = edge(&mut w, m, j, &[], 0).unwrap();
     let jk = edge(&mut w, j, k, &[(1200.0, 0.0)], 0).unwrap();
     let kj = edge(&mut w, k, j, &[(2800.0, 1500.0), (3500.0, -750.0), (1400.0, 0.0)], 0).unwrap();

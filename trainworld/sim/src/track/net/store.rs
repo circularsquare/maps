@@ -81,6 +81,7 @@ impl Network {
             next_bundle: 1,
             bundles_known: true,
             loaded_crossovers: vec![],
+            auto_turnbacks: vec![],
             edge_infer: vec![],
             infer_from_bundle: Default::default(),
             bundle_ways: Default::default(),

@@ -109,6 +109,10 @@ impl TrackApi {
         if self.holds_station(id) {
             return Err(Issue::StationTrack { edge: id });
         }
+        // T-5049: refuse deleting a crossover still needed by a line (naming it)
+        if let Some(line) = self.crossover_line_needing(id) {
+            return Err(Issue::CrossoverInUse { line });
+        }
         if !self.w.net.anchors_by_record(id).is_empty() {
             return Ok(EdgePlan::Parts);
         }
@@ -708,6 +712,12 @@ impl TrackApi {
     fn parts_plan(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Result<(Vec<Op>, Vec<u32>, Vec<u32>), Issue> {
         if let Some(i) = self.parts_refusal(edges, parts, stations) {
             return Err(i);
+        }
+        // T-5049: refuse deleting a crossover still needed by a line (naming it)
+        for &e in edges {
+            if let Some(line) = self.crossover_line_needing(e) {
+                return Err(Issue::CrossoverInUse { line });
+            }
         }
         let partial = (0..edges.len()).any(|k| self.is_partial(edges, parts, k));
         let (trim, plain) = removal_passes(partial)[0];

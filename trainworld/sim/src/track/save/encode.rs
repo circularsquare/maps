@@ -37,29 +37,35 @@ fn path_out(w: &mut W, net: &Network, path: &[PathEntry], edge_id: &[u32], spans
 
 /// Encode the network's inputs, as TWT7.
 pub fn encode(net: &Network) -> Vec<u8> {
-    encode_as(net, false, BODY_LEVEL)
+    encode_as(net, false, BODY_LEVEL, &net.auto_turnbacks)
+}
+
+/// T-5049: encode the network's inputs as TWT7, marking blueprint auto-placed turnback crossovers in `auto_xos`
+/// via TWT7 bundle flag bit 9 so they survive save/reload.
+pub fn encode_with_auto(net: &Network, auto_xos: &[u32]) -> Vec<u8> {
+    encode_as(net, false, BODY_LEVEL, auto_xos)
 }
 
 /// T-3953: the network as builds before the track rework wrote it (TWT4, TWT5 or TWT6 by its frame), for the tests of
 /// how old saves convert.
 #[cfg(test)]
 pub(crate) fn encode_old(net: &Network) -> Vec<u8> {
-    encode_as(net, true, 0)
+    encode_as(net, true, 0, &[])
 }
 
 /// T-4826: the network as body level 7 wrote it, links numbered by their node, for the tests of how a save with links loads.
 #[cfg(test)]
 pub(crate) fn encode_level7(net: &Network) -> Vec<u8> {
-    encode_as(net, false, 7)
+    encode_as(net, false, 7, &[])
 }
 
 /// T-4775: the network as body level 9 wrote it (no track's way set by the player), for the tests of how such a save loads.
 #[cfg(test)]
 pub(crate) fn encode_level9(net: &Network) -> Vec<u8> {
-    encode_as(net, false, 9)
+    encode_as(net, false, 9, &[])
 }
 
-fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
+fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> {
     let nodes: Vec<u32> = (0..net.node_count() as u32).filter(|&n| net.node_ok(n)).collect();
     let edges: Vec<u32> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).collect();
     let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
@@ -75,7 +81,7 @@ fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
     if old {
         old_body(&mut w, net, &nodes, &edges, &node_id);
     } else {
-        body_at(&mut w, net, &nodes, &edges, &node_id, level);
+        body_at(&mut w, net, &nodes, &edges, &node_id, level, auto_xos);
     }
     w.u(lines.len() as u64);
     for &l in &lines {
@@ -1124,12 +1130,12 @@ fn pis_out(w: &mut W, net: &Network, d: &EdgeData, fifths: bool) {
 /// stages use are written as absent: a node's joins, line sets, a track's purpose and offset profile.
 #[cfg(test)]
 pub(super) fn body(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32]) {
-    body_at(w, net, nodes, edges, node_id, BODY_LEVEL);
+    body_at(w, net, nodes, edges, node_id, BODY_LEVEL, &net.auto_turnbacks);
 }
 
 /// `body` as body level `level` writes it, which only a test asks for below `BODY_LEVEL` (`encode_level7`): then each
 /// linked end's number follows its joins (the node's, one per node) and there are no ids or pairs.
-fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32], level: u32) {
+fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u32], level: u32, auto_xos: &[u32]) {
     let ids = level >= CONNS_BODY_LEVEL;
     let fifths = level >= FIFTHS_BODY;
     w.0.extend_from_slice(MAGIC_TWT7);
@@ -1222,7 +1228,8 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         }
     }
     // bundles, one per piece: its nodes as deltas, flags (bit 0 constructed, 1 switched off, 2 drawn-through
-    // points, 3 a crossover's diagonal (read, never written, T-3974), 4 grade-separated, 5-7 `TrackKind`, 8 its tracks' joins follow; below body
+    // points, 3 a crossover's diagonal (read, never written, T-3974), 4 grade-separated, 5-7 `TrackKind`, 8 its tracks' joins follow,
+    // 9 auto-placed blueprint turnback crossover (T-5049); below body
     // level 4, 8-11 single track's joins), then its tracks from the left, each its way in bits 0-1, purpose 2-3 (0
     // any line), an offset profile in bit 4 (body level 12: single track's base offset, its cm and no spread zones after
     // the joins), and its partner's slot + 1 above (0 none), then with bit 8 its joins and (body level 5) in bit 4 whether
@@ -1242,7 +1249,8 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
         let offset = |t: &TrackRec| t.off.filter(|&c| (c != 0 || recs.len() >= 2) && level as u64 >= OFFSET_BODY_LEVEL);
         let joined = recs.iter().any(|t| t.join != [Join::Auto; 2] || t.planned || ids && t.end != [0; 2] || player(t));
         let held = |s: usize| d.tracks.holds(s);
-        w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8);
+        let auto_xo = level >= 4 && !d.built && auto_xos.contains(&e);
+        w.u(d.built as u64 | ((d.off && !d.built) as u64) << 1 | (!d.thru.is_empty() as u64) << 2 | (d.sep as u64) << 4 | (d.kind as u64) << 5 | (joined as u64) << 8 | (auto_xo as u64) << 9);
         let ways = file_tracks(&d.tracks, net.right_hand);
         w.u(recs.len() as u64);
         for (s, (t, (way, partner))) in recs.iter().zip(ways).enumerate() {

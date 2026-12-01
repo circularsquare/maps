@@ -50,8 +50,27 @@ impl TrackApi {
             self.issues.clear();
             return 1;
         }
+        // T-5049: buying Terminal on a station where a line turns lays the 2nd (facing) crossover as blueprint in the
+        // same edit (never a free built crossover, 1 undo step); turning Terminal off cleans up unused blueprint scissors.
+        let (mut alloc_nodes, mut alloc_edges, mut placed) = (vec![], vec![], vec![]);
+        if bit == upgrades::TERMINAL && self.turnbacks_enabled() {
+            let stops = self.stop_nodes(nodes);
+            let (extra, nn, ne, pl) = self.plan_terminal_scissors_ops(&ops, &stops, on);
+            ops.extend(extra);
+            alloc_nodes = nn;
+            alloc_edges = ne;
+            placed = pl;
+        }
         let op = if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) };
-        if built { self.run_charged(op) } else { self.run(op) }
+        let r = if built { self.run_charged(op) } else { self.run(op) };
+        if r != 0 {
+            self.release(&alloc_nodes, &alloc_edges);
+        } else {
+            for (k, rec) in placed {
+                self.placed_turnbacks.insert(k, rec);
+            }
+        }
+        r
     }
 
     /// One upgrade's price at a station, US$M (0 for no station): at each of its stop nodes, as `set_station_upgrade`

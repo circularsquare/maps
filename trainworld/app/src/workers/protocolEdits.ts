@@ -235,6 +235,8 @@ export type EditOp =
   | { op: "sortStops"; line: number }
   /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no run or figure moves */
   | { op: "lineExact"; line: number; on: boolean }
+  /** T-5049: finalize auto-placed blueprint crossovers on exiting Edit stops (promotes built-host crossovers and cleans up stale blueprints) */
+  | { op: "finalizeLineCrossovers"; line: number }
   /** T-4929, T-4984, a shift click on track in the line tool: a waypoint on the track in `slot` of piece `edge`, `at` its share
    * of the way along it, which the rail line passes without stopping (`TrackApi::add_line_via`); refused with "ViaRoute"
    * where no route passes it. `dropVia`: the waypoint at `index` among the line's (`line_vias`) taken out; `moveVia`: moved as one edit */
@@ -407,7 +409,7 @@ export type ToClock =
   | { kind: "diagramCut"; cities: string[]; stations: number[]; stops: number[] }
   /** T-1196: the page reloads into another game: save the one in hand, keep `pending` (the game the
    * reloaded page opens, when not a slot) and let go of the slot; answered with "left" */
-  | { kind: "leave"; pending?: PendingLoad }
+  | { kind: "leave"; pending?: PendingLoad; finalizeLine?: number }
   /** T-4408: the page stopped waiting for a leave and plays on: the slot is held again */
   | { kind: "stay" }
   /** T-3479: fetch the terrain and water that failed again now (the status tag clicked) */
@@ -488,7 +490,7 @@ export type ToClock =
    * `platformTransfers` for the solve shown */
   | { kind: "transfers"; packed: Float32Array }
   /** write the autosave now if anything changed (the page is being hidden or closed) */
-  | { kind: "flush" }
+  | { kind: "flush"; finalizeLine?: number }
   /** T-988: the account the slots sync with (null: signed out, or no server); `settle` asks the
    * worker to settle every slot again (after the sign-in question's Add) */
   | { kind: "account"; ctx: CloudContext | null; settle?: boolean }

@@ -431,7 +431,40 @@ pub fn junction_crosses(net: &Network, n: u32) -> bool {
 /// Trains on the track hold it in their own direction only: it runs one way (each track of double track, or single
 /// track set or taken one way, T-3094, T-3137), not both.
 fn directed(net: &Network, k: u32) -> bool {
-    net.d_directed(k)
+    if net.d_directed(k) {
+        return true;
+    }
+    // T-5049: a turnback crossover single or a short 2+ track turnback stub / scissors throat adjacent to a crossover
+    // is terminal throat trackage (whose turnaround capacity is modeled by `ResKind::Terminus`), not a single-track
+    // mainline section. Never exempts long two-way double-track mainlines.
+    let e = net.d_piece(k);
+    if !net.edge_ok(e) {
+        return false;
+    }
+    if crate::track::loops::crossover(net, e) {
+        return true;
+    }
+    let seg_len = match net.d_window(k) {
+        (_, len, true) => len,
+        (a, b, false) => b - a,
+    };
+    if net.edge_tracks[e as usize] >= 2 && seg_len <= 450.0 {
+        let has_xo = |n: u32| {
+            net.node_ok(n)
+                && net.node_ports[n as usize].ends().iter().any(|&c| {
+                    let q = c >> 1;
+                    q != e && crate::track::loops::crossover(net, q)
+                })
+        };
+        let is_stub_end = |n: u32| {
+            net.node_ok(n) && (net.is_station(n) || net.node_ports[n as usize].n == 1 || has_xo(n))
+        };
+        let (n0, n1) = net.d_end_nodes(k);
+        if (has_xo(n0) && is_stub_end(n1)) || (has_xo(n1) && is_stub_end(n0)) {
+            return true;
+        }
+    }
+    false
 }
 
 /// The derived edge a run's entry is on (T-4032; on a whole track the track `Network::track_of` gives): a track
@@ -510,8 +543,9 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
     occ.sort_unstable();
     let mut keys: Vec<u32> = occ.iter().map(|o| o.0).collect();
     keys.dedup();
-    // Per key, a hash of its (line, run) set: sections join where the set does not change.
+    // Per key, a hash of its (line, run) set and direction bitmask: sections join where the set does not change.
     let mut sig = vec![0u64; keys.len()];
+    let mut dirs = vec![0u8; keys.len()];
     {
         let mut k = 0;
         let mut prev = (u32::MAX, u8::MAX);
@@ -520,6 +554,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                 k += 1;
                 prev = (u32::MAX, u8::MAX);
             }
+            dirs[k] |= 1 << lines[o.1 as usize].runs[o.2 as usize].segs[o.3 as usize].dir();
             if (o.1, o.2) != prev {
                 prev = (o.1, o.2);
                 let x = ((o.1 as u64) << 8 | o.2 as u64).wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -528,6 +563,16 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
         }
     }
     let kidx = |k: u32| keys.binary_search(&k).ok().map(|i| i as u32);
+    // T-5049: a two-way track on a 2+ track piece that only carries one-way traffic (such as the far half of a piece
+    // past an anchor terminus whose turnback stub set the piece's slot to `way = 3`) stays a directed `Section` rather
+    // than imposing single-track conflicts on through lines.
+    let is_directed = |k: u32| -> bool {
+        if directed(net, k) {
+            return true;
+        }
+        let e = net.d_piece(k);
+        net.edge_ok(e) && net.edge_tracks[e as usize] >= 2 && kidx(k).is_some_and(|i| dirs[i as usize] != 3)
+    };
     let mut uf = Uf((0..keys.len() as u32).collect());
     for &l in cand {
         let ls = &lines[l as usize];
@@ -547,7 +592,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
                     continue;
                 }
                 let (Some(a), Some(b)) = (kidx(key_of(p)), kidx(key_of(q))) else { continue };
-                let (te, tf) = (directed(net, key_of(p)), directed(net, key_of(q)));
+                let (te, tf) = (net.d_directed(key_of(p)), net.d_directed(key_of(q)));
                 // (single track runs on through a station with no passing loop, T-3332.) Directed track
                 // runs on through a junction too where the same trains come in and go on: where double
                 // track parts into a track each way and meets again (a one-way pair, T-3565) no train
@@ -595,7 +640,7 @@ fn build_sections(net: &Network, lines: &[LineSvc], cand: &[u32], in_k: &dyn Fn(
         let root = grouped[g].0;
         let end = grouped[g..].partition_point(|x| x.0 == root) + g;
         let first_edge = net.d_piece(keys[root as usize]);
-        let single = !directed(net, keys[root as usize]);
+        let single = !is_directed(keys[root as usize]);
         users.clear();
         joins.clear();
         let mut u = g;

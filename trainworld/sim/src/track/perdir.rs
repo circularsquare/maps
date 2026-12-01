@@ -839,6 +839,29 @@ impl Network {
         let rs: Vec<u32> = stops.iter().rev().copied().collect();
         // T-3889: a tram line's, or a stretch of one on tram track
         let tram = self.stops_tram(stops) || self.path_tram(path);
+        // T-5049: for an open line whose forward run's last entry can physically reverse (`way == 3`), route the
+        // return from that arrival so trains run over the real turnback crossover. Never applies to closed circle loops
+        // (whose return runs the opposite way round the circle). Far-side tail-track turnbacks are stored explicitly in
+        // `line_back` by `reroute_share_real_loop`.
+        if !(stops.len() >= 3 && stops[0] == stops[stops.len() - 1]) {
+            if let Some(&last) = path.last() {
+                if self.turns_from(last).next().is_some() {
+                    let fwd_revs = self.path_reversals(path).len();
+                    if let Ok(p) = self.route_hops_from(&own, rules, tram, crate::track::net::Arrived::On(last)) {
+                        if self.path_reversals(&p).len() <= fwd_revs {
+                            return Some((own, p));
+                        }
+                    }
+                    if own != rs {
+                        if let Ok(p) = self.route_hops_from(&rs, rules, tram, crate::track::net::Arrived::On(last)) {
+                            if self.path_reversals(&p).len() <= fwd_revs {
+                                return Some((rs, p));
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if let Ok(p) = self.route_hops_t(&own, rules, tram) {
             return Some((own, p));
         }

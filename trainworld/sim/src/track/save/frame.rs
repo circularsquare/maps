@@ -110,5 +110,6 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     out.keeps = net.keeps.iter().map(|k| k.as_ref().map(|k| { let (x, y) = at(k.x, k.y); KeptStop { x, y, ..k.clone() } })).collect();
     out.apart = net.apart.clone();
     out.buildings = net.buildings.iter().map(|b| b.as_ref().map(|b| super::super::building::Building { name: b.name.clone(), corners: b.corners.iter().map(|p| { let (x, y) = at(p[0], p[1]); [x, y] }).collect() })).collect();
+    out.auto_turnbacks = net.auto_turnbacks.clone();
     Ok(encode(&out))
 }

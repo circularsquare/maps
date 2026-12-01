@@ -330,7 +330,15 @@ export class Tools {
       const active = tool.value === "line" ? lineDraft.value.line : null;
       const w = world.value;
       if (active !== this.editingLine) {
+        const prev = this.editingLine;
         this.editingLine = active;
+        // T-5049: finalize auto-placed blueprint crossovers on built track when leaving Edit stops
+        if (prev !== null) {
+          const game = gameStamp.peek();
+          void afterStopEdits().then(() => {
+            if (game === gameStamp.peek() && this.editingLine !== prev) void edit({ op: "finalizeLineCrossovers", line: prev }, false, false, false, game);
+          });
+        }
         // T-1899: a line is new until its first stop editing ends, and its clicks still out are sent (T-3731)
         const was = newLine.peek()?.line;
         if (was !== undefined && was !== active) void afterStopEdits().then(() => {

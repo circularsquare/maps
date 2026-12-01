@@ -71,10 +71,13 @@ pub struct TrackApi {
     /// T-4776: the 4 button lays two pairs, as it did before, for the tests of old saves' quads.
     #[cfg(test)]
     pub(super) old_quads: bool,
-    /// T-4798 stage 1: enable automatic turnback crossovers on stop edits in Rust tests (always on in WASM;
-    /// pre-T-4798 tests including `lanes_tests` assume `set_line_with_trains` does not split edges until 4798-2).
+    /// T-4798 / T-5049: enable automatic turnback crossovers on stop edits in Rust tests (always on via
+    /// `auto_crossovers` in WASM; pre-T-4798 tests assume `set_line_with_trains` does not split edges).
     #[cfg(test)]
     pub(super) auto_turnbacks: bool,
+    /// T-5049 / T-5120: auto-build crossovers during Edit stops (temporary blueprints until `finalize_line_crossovers`),
+    /// default ON in WASM and OFF in unit tests unless enabled via `set_auto_crossovers(true)`.
+    pub(super) auto_crossovers: bool,
     /// T-4798: auto-laid blueprint turnback crossovers keyed by `(edge_id, single_end_id_0)` (end ids are never
     /// reused), holding any buffer-stop track ways and station pin changed when laid so cleanup restores them and
     /// never deletes a player-drawn two-way crossover.
@@ -358,6 +361,7 @@ impl TrackApi {
             old_quads: false,
             #[cfg(test)]
             auto_turnbacks: false,
+            auto_crossovers: cfg!(not(test)),
             placed_turnbacks: HashMap::new(),
             crossover_offer: None,
             route_legs: vec![],
@@ -526,6 +530,7 @@ fn issue_kind(net: &Network, i: &Issue) -> String {
         Issue::PurposeLine { line } => format!("PurposeLine:{}", p(*line)),
         Issue::NeedCrossovers { line } => format!("NeedCrossovers:{}", p(*line)),
         Issue::NoRoomForCrossovers { line, from, to } => format!("NoRoomForCrossovers:{}:{from}:{to}", p(*line)),
+        Issue::CrossoverInUse { line } => format!("CrossoverInUse:{}", p(*line)),
         // T-3964: the station panel names the line
         Issue::OneTrackStop { line, .. } => format!("OneTrackStop:{}", p(*line)),
         Issue::NoSingle { why, .. } => format!("NoSingle:{why}"),

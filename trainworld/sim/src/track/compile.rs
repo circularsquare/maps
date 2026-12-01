@@ -648,7 +648,8 @@ impl Network {
                         if connect(a, b) {
                             nt.moves.push((a as u8, b as u8));
                         }
-                    } else if station || (bare && x.port == y.port && self.track(x.track).partner == Some(y.track)) {
+                    } else if (station || bare) && x.track == y.track {
+                        // T-5049: real loops only — same-track reversal (`x.arrive && y.leave`, i.e., `way == 3`), no invisible cross-track teleports
                         nt.turns.push((a as u8, b as u8));
                     }
                 }
@@ -892,31 +893,37 @@ impl Network {
         if !self.at_cut(p) {
             return out;
         }
-        let (e, k, dir) = (path_edge(p), path_part(p), path_dir(p));
+        let (_e, k, dir) = (path_edge(p), path_part(p), path_dir(p));
         if !turns {
             let k2 = if dir == 0 { k + 1 } else { k - 1 };
             out.extend(self.d_of(self.d_track(d), k2).map(|d2| (with_part(p, k2), usize::MAX, d2)));
             return out;
         }
-        for u in self.piece_tracks(e) {
-            let q = with_part(self.track_entry(u, 1 - dir), k);
-            if self.track_of(q) == Some(u) {
-                out.extend(self.d_of(u, k).map(|d2| (q, usize::MAX, d2)));
-            }
+        // T-5049: real loops only — same-track reversal (`way == 3`) at an anchor cut, no cross-track teleport
+        let u = self.d_track(d);
+        let q = with_part(self.track_entry(u, 1 - dir), k);
+        if self.track_of(q) == Some(u) {
+            out.extend(self.d_of(u, k).map(|d2| (q, usize::MAX, d2)));
         }
         out
     }
 
     /// The entries a train may arrive on to turn back into path entry `p` where it starts (the inverse of
-    /// `turns_from`): at a cut, the same part on every track of the piece running the other way; at a node, its ends'
-    /// arrivals whose turn moves reach `p`.
+    /// `turns_from`): at a cut, the same part on the same track running the other way (`way == 3`); at a node,
+    /// its ends' arrivals whose turn moves reach `p`.
     pub fn turns_into(&self, p: PathEntry) -> Vec<PathEntry> {
+        if self.from_cut(p) {
+            if let Some(u) = self.track_of(p) {
+                let q = with_part(self.track_entry(u, 1 - path_dir(p)), path_part(p));
+                if self.track_of(q) == Some(u) {
+                    return vec![q];
+                }
+            }
+            return vec![];
+        }
         let arrivals = |e: u32, k: u32, dir: u32| {
             self.piece_tracks(e).map(move |u| (u, with_part(self.track_entry(u, dir), k))).filter(|&(u, q)| self.track_of(q) == Some(u)).map(|x| x.1)
         };
-        if self.from_cut(p) {
-            return arrivals(path_edge(p), path_part(p), 1 - path_dir(p)).collect();
-        }
         let n = self.path_nodes(p).0;
         let mut out = vec![];
         for &c in self.node_ports[n as usize].ends() {

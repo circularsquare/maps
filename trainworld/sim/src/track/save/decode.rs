@@ -1304,7 +1304,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         }
         if level < 4 && n == 1 {
             joins = vec![[join_in(fl >> 8 & 3, unknown), join_in(fl >> 10 & 3, unknown)]];
-        } else if level >= 4 && fl >> 9 & 7 != 0 {
+        } else if level >= 4 && fl >> 10 & 3 != 0 {
             *unknown += 1;
         }
         for ((((((t, j), &p), &h), i), &o), &st) in tracks.recs_mut().iter_mut().zip(&joins).zip(&planned).zip(&held).zip(&ids).zip(&onlys).zip(&sets) {
@@ -1339,6 +1339,9 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         net.set_edge(id, Some(EdgeData { a: a as u32, b: b as u32, tracks, pis, built: fl & 1 != 0, off: fl & 2 != 0, thru, kind, sep: fl & 16 != 0, day: 0, limit: if fl & 8 != 0 { OLD_CROSSOVER_KMH } else { 0 }, ramp: 0, bundle: Default::default() })).map_err(|e| format!("{e:?}"))?;
         if fl & 8 != 0 {
             net.loaded_crossovers.push(id);
+        }
+        if level >= 4 && !built && (fl >> 9 & 1) != 0 {
+            net.auto_turnbacks.push(id);
         }
     }
     if level >= CONNS_BODY_LEVEL as u64 {

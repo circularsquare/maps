@@ -88,6 +88,16 @@ fn stop_tiers_follow_the_line_tool() {
     };
     let first = station(&mut a, 1000.0, 0.0, "A");
     let last = station(&mut a, 5000.0, 0.0, "B");
+    // T-5049: real loops only — reversing at B onto the facing-back branch requires two-way track at B.
+    let mut b_edges: Vec<u32> = a.w.net.node_ports[last as usize].ends().iter().map(|&c| c >> 1).collect();
+    if let Some((ae, _)) = a.w.net.anchor_of(last) {
+        b_edges.push(ae);
+    }
+    for be in b_edges {
+        if a.w.net.edge_tracks[be as usize] == 2 {
+            assert_eq!(a.set_tracks_way(&[be, be], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        }
+    }
     let between = station(&mut a, 3000.0, 0.0, "M");
     let past_end = station(&mut a, 8000.0, 0.0, "C");
     let before_start = station(&mut a, 300.0, 0.0, "D");
@@ -180,7 +190,7 @@ fn blueprint_past_a_headshunt_leaves_the_line_running() {
     let id = line(&mut a.w, &[m, br], [6.0, 3.0, 0.0]);
     assert_eq!(a.line_end_turns(id), vec![x as f64]);
     let ends = [1.0, x as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -4000.0, 0.0, 0.0];
-    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.ok && ls.running, "a blueprint past X stops the line");
     assert_eq!(a.line_end_turns(id), vec![x as f64]);
@@ -200,7 +210,7 @@ fn built_past_a_headshunt_to_a_station_leaves_the_line_running() {
     a.w = w;
     let id = line(&mut a.w, &[m, br], [6.0, 3.0, 0.0]);
     let ends = [1.0, x as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -4000.0, 0.0, 0.0];
-    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
     let net = &a.w.net;
     let far = (0..net.node_count() as u32).filter(|&n| net.node_ok(n)).min_by(|&p, &q| {
         let d = |n: u32| (net.node_x[n as usize] + 4000.0).hypot(net.node_y[n as usize]);
@@ -217,7 +227,7 @@ fn built_past_a_headshunt_to_a_station_leaves_the_line_running() {
     // built on again past that station: the line turns at the newer end, still running
     let fx = a.w.net.node_x[far as usize];
     let on = [1.0, far as f64, fx, 0.0, 0.0, 0.0, 0.0, fx - 1500.0, 0.0, 0.0];
-    assert_eq!(a.add_route(&on, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&on, &[], 1, false), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let ls = &a.w.svc.lines[id as usize];
     assert!(ls.ok && ls.running, "built past the station too, the line no longer runs");

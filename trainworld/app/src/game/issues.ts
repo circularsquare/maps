@@ -148,6 +148,18 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   // T-3094: the line that has no other way round one-way track, by its number
   if (kind.startsWith("OneWayNoWay:")) return noWay(Number(kind.split(":")[1]));
   if (kind.startsWith("PurposeLine:")) return purposeLine(Number(kind.split(":")[1]));
+  // T-5049: deleting a crossover still needed by a line, or no room for auto-crossovers
+  if (kind.startsWith("CrossoverInUse:")) return t("issues.crossoverInUse", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
+  if (kind.startsWith("NoRoomForCrossovers:")) {
+    const [, , fromId, toId] = kind.split(":").map(Number);
+    const w = world.peek();
+    const name = (id: number) => w?.save.stations.find((s) => Number(s.id) === id)?.name ?? "";
+    const from = name(fromId);
+    const to = name(toId);
+    if (fromId === toId && from) return t("issues.noRoomForTurnback", { station: from });
+    if (from && to) return t("issues.noRoomForCrossoversBetween", { from, to });
+    return t("issues.noRoomForCrossover");
+  }
   // T-3964: the sim names the line; outside the station panel the stop's own text
   if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");
   const text = TEXT[kind];

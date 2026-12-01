@@ -26,7 +26,7 @@ import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
 import { designSpeed, guideFinished, highSpeed, levelReach, lineDraft, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
-import { afterStopEdits, flipSites, rightHand, say, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
+import { afterStopEdits, flipSites, rightHand, say, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { money } from "../game/format";
 import { checkPatches, noteSide, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
@@ -515,6 +515,7 @@ export class ClockClient {
   constructor(cityId = HOME_CITY) {
     this.cityId = cityId;
     setEditSink((op, early, game) => this.edit(op, early, game));
+    setEditContext(() => ({ editingLine: tool.peek() === "line" ? lineDraft.peek().line : null, game: gameStamp.peek() }));
     setOpenedSink((zones) => this.post({ kind: "opened", zones }));
     setDemandFineSink((zones, built) => this.post({ kind: "demandFine", zones, built }));
     setHandOrderSink((kind, ids) => this.post({ kind: "listOrder", list: kind === "lines" ? 0 : 1, ids }));
@@ -534,15 +535,19 @@ export class ClockClient {
     this.resendFigures = feeds.resendFigures;
     // Hidden or closing: write the autosave now (T-029).
     document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && this.post({ kind: "flush" }));
-    addEventListener("pagehide", () => this.post({ kind: "flush" }));
+    addEventListener("pagehide", () => {
+      const line = tool.peek() === "line" ? lineDraft.peek().line : null;
+      this.post({ kind: "flush", ...(line !== null ? { finalizeLine: line } : {}) });
+    });
   }
 
   /** T-2657: write the autosave and wait for its mark (or 1.5 s) before the page reloads */
   async saveBeforeReload(): Promise<void> {
     // T-3731: the stop clicks still being sent first
     await afterStopEdits();
+    const line = tool.peek() === "line" ? lineDraft.peek().line : null;
     const from = saveSlotsState.peek().at;
-    this.post({ kind: "flush" });
+    this.post({ kind: "flush", ...(line !== null ? { finalizeLine: line } : {}) });
     return new Promise((done) => {
       const stop = effect(() => { if (saveSlotsState.value.at !== from) { stop(); done(); } });
       setTimeout(() => { stop(); done(); }, 1500);
@@ -594,8 +599,12 @@ export class ClockClient {
     if (!this.worker) return then();
     this.onLeft = then;
     // T-3731: the game saved on leaving holds the stop clicks still being sent
-    if (stopsQueued.peek() > 0) void afterStopEdits().then(() => this.post(instead ?? { kind: "leave", pending }));
-    else this.post(instead ?? { kind: "leave", pending });
+    const sendLeave = () => {
+      const line = tool.peek() === "line" ? lineDraft.peek().line : null;
+      this.post(instead ?? { kind: "leave", pending, ...(line !== null ? { finalizeLine: line } : {}) });
+    };
+    if (stopsQueued.peek() > 0) void afterStopEdits().then(sendLeave);
+    else sendLeave();
   }
 
   get running() { return !!this.worker; }

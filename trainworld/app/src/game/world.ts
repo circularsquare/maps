@@ -41,6 +41,17 @@ let sink: ((op: EditOp, early?: boolean | "rows" | "click", game?: number) => Pr
 export function setEditSink(f: (op: EditOp, early?: boolean | "rows" | "click", game?: number) => Promise<EditAnswer>) {
   sink = f;
 }
+let editContext: (() => { editingLine: number | null; game: number }) | null = null;
+/** workers/clockClient.ts supplies the line currently in Edit stops and the game stamp (T-5049). */
+export function setEditContext(f: () => { editingLine: number | null; game: number }) {
+  editContext = f;
+}
+/** Ops that run `run_line_turnbacks` and may leave auto-placed blueprint crossovers (T-5049). */
+const TURNBACK_OPS = new Set<EditOp["op"]>([
+  "setStops", "insertStop", "toggleStop", "oneWayStop", "platformStop",
+  "dropStop", "endLineAt", "orderStops", "sortStops", "lineExact",
+  "lineVia", "dropVia", "turnEnd", "openLoop", "stopPassed", "linePairs", "stopPick",
+]);
 
 /** T-1659: told of every refusal (map/buildSound.ts plays the knock). */
 let onRefuse: (() => void) | null = null;
@@ -164,9 +175,17 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   // `early` (T-1407): the answer may come before `world` holds the edit (`a.early`); "rows" (T-2766, a stop click):
   // the answer comes with `world` holding the edit, its network a moment later; "click" (T-4214, a station or a delete
   // clicked on the map): the answer may come once the map the tools pick on holds it (map/clickMap.ts), before `world`
+  const ctxBefore = editContext?.();
+  const stamp = game ?? ctxBefore?.game;
   const a = await asRun(run, () => sink!(op, early, game));
   if (!a.ok && !quiet && a.issues.length) say(describeIssues(a.issues, buysOf(op), lineVehicle((op as { line?: number }).line)), true);
   else if (a.ok && !silent) afterEdit?.(op, a);
+  if (a.ok && early !== "rows" && TURNBACK_OPS.has(op.op) && "line" in op && typeof op.line === "number") {
+    const ctx = editContext?.();
+    if (ctx && ctxBefore?.editingLine !== op.line && ctx.editingLine !== op.line && (stamp === undefined || ctx.game === stamp)) {
+      await edit({ op: "finalizeLineCrossovers", line: op.line }, quiet, false, false, ctx.game);
+    }
+  }
   return a;
 }
 

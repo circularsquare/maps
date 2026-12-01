@@ -126,12 +126,26 @@ impl TrackApi {
                 if level <= save::OLD_STATION_WAYS && self.w.net.pin_station_runs() {
                     self.w.reload_with(false, true);
                 }
+                // T-5049: older saves from before real turnback crossovers lay built turnbacks free at load
+                // (before `reroute_against_ways` so mid-run reversals at headshunts/switchbacks keep their crossovers).
+                if level <= save::OLD_TURNBACKS && self.lay_old_turnbacks() {
+                    self.w.reload();
+                }
                 if reroute_against_ways(&mut self.w.net) | stop_every_pass(&mut self.w.net) | legs::straighten_legs(&mut self.w.net) {
                     self.w.reload();
                 }
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again
                 self.run_factor.clear();
                 self.placed_turnbacks.clear();
+                for xo in std::mem::take(&mut self.w.net.auto_turnbacks) {
+                    if self.w.net.edge_ok(xo) && !self.w.net.edge_built[xo as usize] && self.w.net.edge_tracks[xo as usize] == 1 {
+                        let end0 = self.w.net.edge_recs[xo as usize].recs()[0].end[0];
+                        if end0 != 0 {
+                            let rec = self.reconstruct_turnback_record(xo);
+                            self.placed_turnbacks.insert((xo, end0), rec);
+                        }
+                    }
+                }
                 self.crossover_offer = None;
                 // lines saved at a frequency, not trains, are given trains (T-1146), and derived
                 // again with them
@@ -259,7 +273,13 @@ impl TrackApi {
         prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i)) && prefix(n.line_count(), |i| n.line_ok(i))
     }
     pub fn save(&self) -> Vec<u8> {
-        let mut out = save::encode(&self.w.net);
+        let auto_xos: Vec<u32> = self
+            .placed_turnbacks
+            .keys()
+            .map(|&(xo, _)| xo)
+            .filter(|&xo| self.is_blueprint_turnback(xo))
+            .collect();
+        let mut out = save::encode_with_auto(&self.w.net, &auto_xos);
         let eras = self.w.svc.encode_eras(&self.w.net);
         if !eras.is_empty() {
             let n = eras.len() as u32;

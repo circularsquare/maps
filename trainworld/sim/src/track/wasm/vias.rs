@@ -163,7 +163,8 @@ fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via) -> Option<(Vec
             let placed = Via { hop, ..v };
             let mut vias = d.vias.clone();
             vias.insert(pos, placed);
-            let Ok(hops) = net.route_hops_relaxed(&d.stops, StopRules { vias: &vias, ..d.rules(id) }, tram) else { continue };
+            // T-5049: ignore stale platform picks when planning a waypoint on another track (same as `Aim::new`).
+            let Ok(hops) = net.route_hops_relaxed(&d.stops, StopRules { vias: &vias, plats: &[], ..d.rules(id) }, tram) else { continue };
             if !hops.iter().any(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
                 continue;
             }

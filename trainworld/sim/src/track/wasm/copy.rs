@@ -83,7 +83,7 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
         | PortBerth { node } | NotAtBrtStation { node } => (vec![], vec![node], vec![]),
         NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
         | TramTrack { line } | PortStop { line } | NoWayBack { line } | OneWayNoWay { line } | PurposeLine { line } | OneTrackStop { line, .. } | LineSchedule { line }
-        | NeedCrossovers { line } | NoRoomForCrossovers { line, .. }
+        | NeedCrossovers { line } | NoRoomForCrossovers { line, .. } | CrossoverInUse { line }
         | StationInUse { line, .. } => (vec![], vec![], vec![line]),
         _ => (vec![], vec![], vec![]),
     }

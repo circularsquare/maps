@@ -623,9 +623,12 @@ impl Network {
         if !self.by_track(n) {
             return self.stop_point_as(n, side, self.track_of(p).unwrap_or(TrackId(u32::MAX)), built_only);
         }
-        // (no turn there, as on one-way single track: the run starts on its own track)
+        // (no turn there, as on one-way single track: the run starts on its partner where one exists, else its own track)
         let mut ins = self.turns_into(p);
         if ins.is_empty() {
+            if let Some(mate) = self.partner_entry(p) {
+                ins.push(mate);
+            }
             ins.push(p);
         }
         // T-4772: on the track whose partner it leaves by where that turns into it, as the return lookup pairs them
