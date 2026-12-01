@@ -50,10 +50,53 @@ export function stationZones(g: DiagramGraph, shapes: ZoneShape[]): Int32Array {
 export function fitOcti(px: number[], py: number[], tol: number[], keeps?: (i: number, j: number, bx: number, by: number) => boolean, outer?: { tol: number[]; left: boolean }): Float64Array {
   const m = px.length, out: number[] = [px[0], py[0]];
   let dirX = 0, dirY = 0;
-  /** the ways from point i to point j (one run, or a bend at bx, by), each that fits */
-  const ways = (i: number, j: number): { bx: number; by: number; dev: number; fx: number; fy: number }[] => {
+  /** whether `keeps` is asked */
+  let guard = true;
+  /** the worst share of its tolerance any point between i and j strays from the path (and the bend from the
+   * points), or -1 where one strays past it */
+  const deviation = (i: number, j: number, bx: number, by: number): number => {
+    const bent = bx === bx;
+    const x0 = px[i], y0 = py[i], x1 = bent ? bx : px[j], y1 = bent ? by : py[j], x2 = px[j], y2 = py[j];
+    const d1x = x1 - x0, d1y = y1 - y0, l1 = d1x * d1x + d1y * d1y;
+    const d2x = bent ? x2 - bx : 0, d2y = bent ? y2 - by : 0, l2 = bent ? d2x * d2x + d2y * d2y : 0;
+    const oTol = outer?.tol, oLeft = outer?.left;
+    let worst = 0, bendNear = Infinity, bendTol = 0;
+    for (let k = i + 1; k < j; k++) {
+      const pkx = px[k], pky = py[k];
+      let t1 = l1 > 0 ? ((pkx - x0) * d1x + (pky - y0) * d1y) / l1 : 0;
+      if (t1 < 0) t1 = 0; else if (t1 > 1) t1 = 1;
+      const e1 = hyp(pkx - x0 - d1x * t1, pky - y0 - d1y * t1);
+      let e2 = Infinity;
+      if (bent) {
+        let t2 = l2 > 0 ? ((pkx - bx) * d2x + (pky - by) * d2y) / l2 : 0;
+        if (t2 < 0) t2 = 0; else if (t2 > 1) t2 = 1;
+        e2 = hyp(pkx - bx - d2x * t2, pky - by - d2y * t2);
+      }
+      const e = e1 < e2 ? e1 : e2;
+      let t = tol[k];
+      // on the region's edge the way may pass further out than in: it fills notches, never nears the lines (T-2491)
+      // (or less far, where its outward tolerance is the smaller: the sea's coast along a strait, T-2540)
+      if (oTol && (e > t || oTol[k] < t)) {
+        const ax = e1 <= e2 ? x0 : bx, ay = e1 <= e2 ? y0 : by;
+        const cx = e1 <= e2 ? x1 : x2, cy = e1 <= e2 ? y1 : y2;
+        if (((cx - ax) * (pky - ay) - (cy - ay) * (pkx - ax) < 0) === oLeft) t = oTol[k];
+      }
+      if (e > t) return -1;
+      const r = e / t;
+      if (r > worst) worst = r;
+      if (bent) {
+        const eb = hyp(pkx - bx, pky - by);
+        if (eb < bendNear) (bendNear = eb), (bendTol = oTol ? (oTol[k] < tol[k] ? oTol[k] : Math.max(tol[k], oTol[k])) : tol[k]);
+      }
+    }
+    if (bent && j > i + 1 && bendNear > bendTol + 1e-9) return -1;
+    if (guard && keeps && !keeps(i, j, bx, by)) return -1;
+    return worst;
+  };
+  let bestBx = NaN, bestBy = NaN;
+  const pick = (i: number, j: number): boolean => {
     const dx = px[j] - px[i], dy = py[j] - py[i], L = hyp(dx, dy);
-    if (L < 1e-12) return [{ bx: NaN, by: NaN, dev: 0, fx: 0, fy: 0 }];
+    if (L < 1e-12) { bestBx = NaN; bestBy = NaN; return true; }
     // the two octilinear directions either side of (dx, dy), and its parts along them
     let k = 0, bestDot = -Infinity;
     for (let q = 0; q < 8; q++) {
@@ -61,55 +104,23 @@ export function fitOcti(px: number[], py: number[], tol: number[], keeps?: (i: n
       if (dot > bestDot) (bestDot = dot), (k = q);
     }
     const ax = DIRS8[k][0], ay = DIRS8[k][1], cross = ax * dy - ay * dx;
-    const out: { bx: number; by: number; dev: number; fx: number; fy: number }[] = [];
     if (Math.abs(cross) < 1e-9 * L) {
-      const dev = deviation(i, j, NaN, NaN);
-      if (dev >= 0) out.push({ bx: NaN, by: NaN, dev, fx: ax, fy: ay });
-      return out;
+      if (deviation(i, j, NaN, NaN) >= 0) { bestBx = NaN; bestBy = NaN; return true; }
+      return false;
     }
     const k2 = (k + (cross > 0 ? 1 : 7)) % 8, cx = DIRS8[k2][0], cy = DIRS8[k2][1];
     // dx = a A + b C
     const det = ax * cy - ay * cx, a = (dx * cy - dy * cx) / det, b = (ax * dy - ay * dx) / det;
-    for (const [bx, by, fx, fy] of [[px[i] + a * ax, py[i] + a * ay, ax, ay], [px[i] + b * cx, py[i] + b * cy, cx, cy]]) {
-      const dev = deviation(i, j, bx, by);
-      if (dev >= 0) out.push({ bx, by, dev, fx, fy });
-    }
-    return out;
-  };
-  /** whether `keeps` is asked */
-  let guard = true;
-  /** the worst share of its tolerance any point between i and j strays from the path (and the bend from the
-   * points), or -1 where one strays past it */
-  const deviation = (i: number, j: number, bx: number, by: number): number => {
-    const bent = bx === bx;
-    let worst = 0, bendNear = Infinity, bendTol = 0;
-    for (let k = i + 1; k < j; k++) {
-      const e1 = segD(px[k], py[k], px[i], py[i], bent ? bx : px[j], bent ? by : py[j]), e2 = bent ? segD(px[k], py[k], bx, by, px[j], py[j]) : Infinity;
-      let e = Math.min(e1, e2), t = tol[k];
-      // on the region's edge the way may pass further out than in: it fills notches, never nears the lines (T-2491)
-      // (or less far, where its outward tolerance is the smaller: the sea's coast along a strait, T-2540)
-      if (outer && (e > t || outer.tol[k] < t)) {
-        const [ax, ay, cx, cy] = e1 <= e2 ? [px[i], py[i], bent ? bx : px[j], bent ? by : py[j]] : [bx, by, px[j], py[j]];
-        if (((cx - ax) * (py[k] - ay) - (cy - ay) * (px[k] - ax) < 0) === outer.left) t = outer.tol[k];
-      }
-      if (e > t) return -1;
-      worst = Math.max(worst, e / t);
-      if (bent) {
-        e = hyp(px[k] - bx, py[k] - by);
-        if (e < bendNear) (bendNear = e), (bendTol = outer ? (outer.tol[k] < tol[k] ? outer.tol[k] : Math.max(tol[k], outer.tol[k])) : tol[k]);
-      }
-    }
-    if (bent && j > i + 1 && bendNear > bendTol + 1e-9) return -1;
-    if (guard && keeps && !keeps(i, j, bx, by)) return -1;
-    return worst;
-  };
-  const pick = (i: number, j: number) => {
-    const w = ways(i, j);
-    if (!w.length) return null;
+    const bx1 = px[i] + a * ax, by1 = py[i] + a * ay, dev1 = deviation(i, j, bx1, by1);
+    const bx2 = px[i] + b * cx, by2 = py[i] + b * cy, dev2 = deviation(i, j, bx2, by2);
+    if (dev1 < 0 && dev2 < 0) return false;
+    if (dev2 < 0) { bestBx = bx1; bestBy = by1; return true; }
+    if (dev1 < 0) { bestBx = bx2; bestBy = by2; return true; }
     // a way going on as the last run went, else the nearest
-    const on = (p: { fx: number; fy: number }) => +(snap(p.fx) === dirX && snap(p.fy) === dirY);
-    w.sort((p, q) => on(q) - on(p) || p.dev - q.dev);
-    return w[0];
+    const on1 = +(snap(ax) === dirX && snap(ay) === dirY), on2 = +(snap(cx) === dirX && snap(cy) === dirY);
+    if (on2 > on1 || (on2 === on1 && dev2 < dev1)) { bestBx = bx2; bestBy = by2; }
+    else { bestBx = bx1; bestBy = by1; }
+    return true;
   };
   for (let i = 0; i < m - 1; ) {
     // lo fits, hi does not (m: past the end): doubling, then halving (the fits are mostly monotone)
@@ -131,9 +142,8 @@ export function fitOcti(px: number[], py: number[], tol: number[], keeps?: (i: n
       else hi = mid;
     }
     // two points in a row always fit but for the caller's guard (a ferry's bends crossing more land than its way did)
-    let w = pick(i, lo);
-    if (!w) (guard = false), (w = pick(i, lo)!), (guard = true);
-    if (w.bx === w.bx) out.push(w.bx, w.by);
+    if (!pick(i, lo)) (guard = false), pick(i, lo), (guard = true);
+    if (bestBx === bestBx) out.push(bestBx, bestBy);
     out.push(px[lo], py[lo]);
     const lx = px[lo] - out[out.length - 4], ly = py[lo] - out[out.length - 3], ll = hyp(lx, ly);
     if (ll > 0) (dirX = snap(lx / ll)), (dirY = snap(ly / ll));

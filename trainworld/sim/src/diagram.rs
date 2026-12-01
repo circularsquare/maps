@@ -2610,57 +2610,63 @@ fn smooth_edges_impl<T: GridCell>(
             }
         }
         if water {
-            // fillZones(G, fresh)
-            let is_zone = |v: u16| v > 0 && v < out_val && v != noz_val;
-            let zoned_by = |c: usize, d: &[T], fresh: &[u8]| -> isize {
-                let i = c % w;
-                if i > 0 && fresh[c - 1] == 0 && is_zone(d[c - 1].to_u16()) {
-                    return (c - 1) as isize;
-                }
-                if i + 1 < w && fresh[c + 1] == 0 && is_zone(d[c + 1].to_u16()) {
-                    return (c + 1) as isize;
-                }
-                if c >= w && fresh[c - w] == 0 && is_zone(d[c - w].to_u16()) {
-                    return (c - w) as isize;
-                }
-                if c + w < n && fresh[c + w] == 0 && is_zone(d[c + w].to_u16()) {
-                    return (c + w) as isize;
-                }
-                -1
-            };
-            let mut q: Vec<usize> = Vec::new();
-            for c in 0..n {
-                if fresh[c] != 0 && d[c] == noz_t && zoned_by(c, d, &fresh) >= 0 {
-                    q.push(c);
-                }
-            }
-            let mut k = 0;
-            while k < q.len() {
-                let c = q[k];
-                k += 1;
-                if fresh[c] == 0 {
-                    continue;
-                }
-                let u0 = zoned_by(c, d, &fresh);
-                if u0 < 0 {
-                    continue;
-                }
-                d[c] = d[u0 as usize];
-                fresh[c] = 0;
-                let i = c % w;
-                if i > 0 && fresh[c - 1] != 0 && d[c - 1] == noz_t {
-                    q.push(c - 1);
-                }
-                if i + 1 < w && fresh[c + 1] != 0 && d[c + 1] == noz_t {
-                    q.push(c + 1);
-                }
-                if c >= w && fresh[c - w] != 0 && d[c - w] == noz_t {
-                    q.push(c - w);
-                }
-                if c + w < n && fresh[c + w] != 0 && d[c + w] == noz_t {
-                    q.push(c + w);
-                }
-            }
+            fill_zones_impl(d, &mut fresh, w, h, out_val, noz_val);
+        }
+    }
+}
+
+/// `sheetThin.ts::fillZones`: cells marked `fresh` (land with no zone yet) take the zone of the nearest zoned land.
+fn fill_zones_impl<T: GridCell>(d: &mut [T], fresh: &mut [u8], w: usize, h: usize, out_val: u16, noz_val: u16) {
+    let n = w * h;
+    let noz_t = T::from_u16(noz_val);
+    let is_zone = |v: u16| v > 0 && v < out_val && v != noz_val;
+    let zoned_by = |c: usize, d: &[T], fresh: &[u8]| -> isize {
+        let i = c % w;
+        if i > 0 && fresh[c - 1] == 0 && is_zone(d[c - 1].to_u16()) {
+            return (c - 1) as isize;
+        }
+        if i + 1 < w && fresh[c + 1] == 0 && is_zone(d[c + 1].to_u16()) {
+            return (c + 1) as isize;
+        }
+        if c >= w && fresh[c - w] == 0 && is_zone(d[c - w].to_u16()) {
+            return (c - w) as isize;
+        }
+        if c + w < n && fresh[c + w] == 0 && is_zone(d[c + w].to_u16()) {
+            return (c + w) as isize;
+        }
+        -1
+    };
+    let mut q: Vec<usize> = Vec::new();
+    for c in 0..n {
+        if fresh[c] != 0 && d[c] == noz_t && zoned_by(c, d, fresh) >= 0 {
+            q.push(c);
+        }
+    }
+    let mut k = 0;
+    while k < q.len() {
+        let c = q[k];
+        k += 1;
+        if fresh[c] == 0 {
+            continue;
+        }
+        let u0 = zoned_by(c, d, fresh);
+        if u0 < 0 {
+            continue;
+        }
+        d[c] = d[u0 as usize];
+        fresh[c] = 0;
+        let i = c % w;
+        if i > 0 && fresh[c - 1] != 0 && d[c - 1] == noz_t {
+            q.push(c - 1);
+        }
+        if i + 1 < w && fresh[c + 1] != 0 && d[c + 1] == noz_t {
+            q.push(c + 1);
+        }
+        if c >= w && fresh[c - w] != 0 && d[c - w] == noz_t {
+            q.push(c - w);
+        }
+        if c + w < n && fresh[c + w] != 0 && d[c + w] == noz_t {
+            q.push(c + w);
         }
     }
 }
@@ -2738,6 +2744,1995 @@ pub fn skeleton_wasm(img: &mut [u8], bw: u32, bh: u32) {
                 changed = true;
             }
         }
+    }
+}
+
+// ---- thinPass in WASM (sheetThin.ts::thinPass, T-2589 stage 5) ----
+
+#[inline]
+fn js_round(v: f64) -> f64 {
+    (v + 0.5).floor()
+}
+
+#[inline]
+fn seg_dist(px: f64, py: f64, ax: f64, ay: f64, dx: f64, dy: f64, l2: f64) -> f64 {
+    let t = if l2 > 0.0 {
+        (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let ex = px - ax - dx * t;
+    let ey = py - ay - dy * t;
+    (ex * ex + ey * ey).sqrt()
+}
+
+/// `borders.ts::fitOcti` for the no-`keeps`, no-`outer` case used by `thinPass`.
+fn fit_octi_simple(px: &[f64], py: &[f64], tol: &[f64]) -> Vec<f64> {
+    const S: f64 = std::f64::consts::FRAC_1_SQRT_2;
+    const DIRS8: [(f64, f64); 8] = [
+        (1.0, 0.0), (S, S), (0.0, 1.0), (-S, S),
+        (-1.0, 0.0), (-S, -S), (0.0, -1.0), (S, -S),
+    ];
+    let m = px.len();
+    let mut out = Vec::with_capacity(16);
+    out.push(px[0]);
+    out.push(py[0]);
+    let mut dir_x = 0.0f64;
+    let mut dir_y = 0.0f64;
+    let snap = |v: f64| js_round(v * 1e6) / 1e6;
+
+    let deviation = |i: usize, j: usize, bx: f64, by: f64| -> f64 {
+        let bent = !bx.is_nan();
+        let (x1, y1) = if bent { (bx, by) } else { (px[j], py[j]) };
+        let d1x = x1 - px[i];
+        let d1y = y1 - py[i];
+        let l1 = d1x * d1x + d1y * d1y;
+        let (d2x, d2y, l2) = if bent {
+            let dx = px[j] - bx;
+            let dy = py[j] - by;
+            (dx, dy, dx * dx + dy * dy)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        let mut worst = 0.0f64;
+        let mut bend_near = f64::INFINITY;
+        let mut bend_tol = 0.0f64;
+        for k in (i + 1)..j {
+            let e1 = seg_dist(px[k], py[k], px[i], py[i], d1x, d1y, l1);
+            let e2 = if bent { seg_dist(px[k], py[k], bx, by, d2x, d2y, l2) } else { f64::INFINITY };
+            let e = if e1 < e2 { e1 } else { e2 };
+            let t = tol[k];
+            if e > t {
+                return -1.0;
+            }
+            let r = e / t;
+            if r > worst {
+                worst = r;
+            }
+            if bent {
+                let dbx = px[k] - bx;
+                let dby = py[k] - by;
+                let db = (dbx * dbx + dby * dby).sqrt();
+                if db < bend_near {
+                    bend_near = db;
+                    bend_tol = t;
+                }
+            }
+        }
+        if bent && j > i + 1 && bend_near > bend_tol + 1e-9 {
+            return -1.0;
+        }
+        worst
+    };
+
+    let pick = |i: usize, j: usize, dir_x: f64, dir_y: f64| -> Option<(f64, f64)> {
+        let dx = px[j] - px[i];
+        let dy = py[j] - py[i];
+        let len = (dx * dx + dy * dy).sqrt();
+        if len < 1e-12 {
+            return Some((f64::NAN, f64::NAN));
+        }
+        let mut k = 0usize;
+        let mut best_dot = f64::NEG_INFINITY;
+        for (q, &(ux, uy)) in DIRS8.iter().enumerate() {
+            let dot = ux * dx + uy * dy;
+            if dot > best_dot {
+                best_dot = dot;
+                k = q;
+            }
+        }
+        let (ax, ay) = DIRS8[k];
+        let cross = ax * dy - ay * dx;
+        if cross.abs() < 1e-9 * len {
+            let dev = deviation(i, j, f64::NAN, f64::NAN);
+            return if dev >= 0.0 { Some((f64::NAN, f64::NAN)) } else { None };
+        }
+        let k2 = (k + if cross > 0.0 { 1 } else { 7 }) % 8;
+        let (cx, cy) = DIRS8[k2];
+        let det = ax * cy - ay * cx;
+        let a = (dx * cy - dy * cx) / det;
+        let b = (ax * dy - ay * dx) / det;
+        let cands = [
+            (px[i] + a * ax, py[i] + a * ay, ax, ay),
+            (px[i] + b * cx, py[i] + b * cy, cx, cy),
+        ];
+        let mut best: Option<(f64, f64, f64, bool)> = None;
+        for &(bx, by, fx, fy) in &cands {
+            let dev = deviation(i, j, bx, by);
+            if dev < 0.0 {
+                continue;
+            }
+            let on = snap(fx) == dir_x && snap(fy) == dir_y;
+            let better = match best {
+                None => true,
+                Some((_, _, bdev, bon)) => (on && !bon) || (on == bon && dev < bdev),
+            };
+            if better {
+                best = Some((bx, by, dev, on));
+            }
+        }
+        best.map(|(bx, by, _, _)| (bx, by))
+    };
+
+    let mut i = 0usize;
+    while i + 1 < m {
+        let mut lo = i + 1;
+        let mut hi = m;
+        let mut step = 1usize;
+        while lo + step < m {
+            if pick(i, lo + step, dir_x, dir_y).is_none() {
+                hi = lo + step;
+                break;
+            }
+            lo += step;
+            step *= 2;
+        }
+        if hi == m && lo < m - 1 {
+            if pick(i, m - 1, dir_x, dir_y).is_some() {
+                lo = m - 1;
+            } else {
+                hi = m - 1;
+            }
+        }
+        while hi - lo > 1 {
+            let mid = (lo + hi) >> 1;
+            if pick(i, mid, dir_x, dir_y).is_some() {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let (bx, by) = pick(i, lo, dir_x, dir_y).unwrap_or((f64::NAN, f64::NAN));
+        if !bx.is_nan() {
+            out.push(bx);
+            out.push(by);
+        }
+        out.push(px[lo]);
+        out.push(py[lo]);
+        let n = out.len();
+        let lx = px[lo] - out[n - 4];
+        let ly = py[lo] - out[n - 3];
+        let ll = (lx * lx + ly * ly).sqrt();
+        if ll > 0.0 {
+            dir_x = snap(lx / ll);
+            dir_y = snap(ly / ll);
+        }
+        i = lo;
+    }
+
+    // joinStraight
+    let mut joined = Vec::with_capacity(out.len());
+    joined.push(out[0]);
+    joined.push(out[1]);
+    let mut k = 2;
+    while k < out.len() {
+        let n = joined.len();
+        let dx = out[k] - joined[n - 2];
+        let dy = out[k + 1] - joined[n - 1];
+        if (dx * dx + dy * dy).sqrt() < 1e-9 {
+            k += 2;
+            continue;
+        }
+        if n >= 4 {
+            let ax = joined[n - 2] - joined[n - 4];
+            let ay = joined[n - 1] - joined[n - 3];
+            let bx = dx;
+            let by = dy;
+            let la = (ax * ax + ay * ay).sqrt();
+            let lb = (bx * bx + by * by).sqrt();
+            if (ax * by - ay * bx).abs() < 1e-9 * la * lb && ax * bx + ay * by > 0.0 {
+                joined[n - 2] = out[k];
+                joined[n - 1] = out[k + 1];
+                k += 2;
+                continue;
+            }
+        }
+        joined.push(out[k]);
+        joined.push(out[k + 1]);
+        k += 2;
+    }
+    joined
+}
+
+struct Chain {
+    px: Vec<usize>,
+    a: u8,
+    b: u8,
+}
+
+/// `sheetThin.ts::chainsOf` using flat arrays (zero HashMap / String allocations, identical order).
+fn chains_of_impl(img: &[u8], bw: usize, bh: usize, pix_id: &mut Vec<i32>) -> Vec<Chain> {
+    let total = bw * bh;
+    if pix_id.len() < total {
+        pix_id.resize(total, -1);
+    }
+    let mut active: Vec<usize> = Vec::new();
+    for c in 0..total {
+        if img[c] != 0 {
+            pix_id[c] = active.len() as i32;
+            active.push(c);
+        }
+    }
+    let na = active.len();
+    if na == 0 {
+        return Vec::new();
+    }
+    let mut nb_len = vec![0u8; na];
+    let mut nb = vec![0u32; na * 8];
+    for (u, &c) in active.iter().enumerate() {
+        let base = u * 8;
+        let mut cnt = 0usize;
+        let up = img[c - bw] != 0;
+        let dn = img[c + bw] != 0;
+        let lf = img[c - 1] != 0;
+        let rt = img[c + 1] != 0;
+        if up { nb[base + cnt] = pix_id[c - bw] as u32; cnt += 1; }
+        if dn { nb[base + cnt] = pix_id[c + bw] as u32; cnt += 1; }
+        if lf { nb[base + cnt] = pix_id[c - 1] as u32; cnt += 1; }
+        if rt { nb[base + cnt] = pix_id[c + 1] as u32; cnt += 1; }
+        if img[c - bw - 1] != 0 && !up && !lf { nb[base + cnt] = pix_id[c - bw - 1] as u32; cnt += 1; }
+        if img[c - bw + 1] != 0 && !up && !rt { nb[base + cnt] = pix_id[c - bw + 1] as u32; cnt += 1; }
+        if img[c + bw - 1] != 0 && !dn && !lf { nb[base + cnt] = pix_id[c + bw - 1] as u32; cnt += 1; }
+        if img[c + bw + 1] != 0 && !dn && !rt { nb[base + cnt] = pix_id[c + bw + 1] as u32; cnt += 1; }
+        nb_len[u] = cnt as u8;
+    }
+    // clear pix_id only for active pixels
+    for &c in &active {
+        pix_id[c] = -1;
+    }
+
+    let mut used = vec![0u8; na];
+    let mark_edge = |used: &mut [u8], nb: &[u32], nb_len: &[u8], a: usize, b: usize| {
+        let la = nb_len[a] as usize;
+        for k in 0..la {
+            if nb[a * 8 + k] as usize == b {
+                used[a] |= 1 << k;
+                break;
+            }
+        }
+        let lb = nb_len[b] as usize;
+        for k in 0..lb {
+            if nb[b * 8 + k] as usize == a {
+                used[b] |= 1 << k;
+                break;
+            }
+        }
+    };
+    let is_edge_used = |used: &[u8], nb: &[u32], nb_len: &[u8], a: usize, b: usize| -> bool {
+        let la = nb_len[a] as usize;
+        for k in 0..la {
+            if nb[a * 8 + k] as usize == b {
+                return (used[a] & (1 << k)) != 0;
+            }
+        }
+        false
+    };
+    let walk = |used: &mut [u8], s: usize, nx: usize| -> Vec<usize> {
+        let mut px = vec![active[s]];
+        let mut a = s;
+        let mut b = nx;
+        loop {
+            mark_edge(used, &nb, &nb_len, a, b);
+            px.push(active[b]);
+            if nb_len[b] != 2 || b == s {
+                break;
+            }
+            let n0 = nb[b * 8] as usize;
+            let n1 = nb[b * 8 + 1] as usize;
+            let c = if n0 == a { n1 } else { n0 };
+            if is_edge_used(used, &nb, &nb_len, b, c) {
+                break;
+            }
+            a = b;
+            b = c;
+        }
+        px
+    };
+    let kind_of = |u: usize| -> u8 {
+        let k = nb_len[u];
+        if k == 2 { 2 } else if k <= 1 { 1 } else { 3 }
+    };
+
+    let mut chains: Vec<Chain> = Vec::new();
+    for u in 0..na {
+        let l = nb_len[u] as usize;
+        if l == 2 {
+            continue;
+        }
+        if l == 0 {
+            chains.push(Chain { px: vec![active[u]], a: 1, b: 1 });
+            continue;
+        }
+        for k in 0..l {
+            if (used[u] & (1 << k)) != 0 {
+                continue;
+            }
+            let v = nb[u * 8 + k] as usize;
+            let px = walk(&mut used, u, v);
+            let last_pix = *px.last().unwrap();
+            // find active index of last_pix via binary search (active is sorted)
+            let last_u = active.binary_search(&last_pix).unwrap();
+            chains.push(Chain { px, a: kind_of(u), b: kind_of(last_u) });
+        }
+    }
+    for u in 0..na {
+        let l = nb_len[u] as usize;
+        for k in 0..l {
+            if (used[u] & (1 << k)) != 0 {
+                continue;
+            }
+            let v = nb[u * 8 + k] as usize;
+            let mut px = walk(&mut used, u, v);
+            if px.len() > 1 && px[0] == *px.last().unwrap() {
+                px.pop();
+            }
+            chains.push(Chain { px, a: 0, b: 0 });
+        }
+    }
+    chains
+}
+
+/// Full `sheetThin.ts::thinPass` in WASM. Returns `[pieces, bands, skipped, kept]`.
+#[allow(clippy::too_many_arguments)]
+fn thin_pass_impl<T: GridCell>(
+    d: &mut [T],
+    pill: &[u8],
+    band: &mut [u8],
+    w: usize,
+    h: usize,
+    cell: f64,
+    x0: f64,
+    y0: f64,
+    out_val: u16,
+    noz_val: u16,
+    water: bool,
+    thin_w: f64,
+    tol_max: f64,
+    min_w: f64,
+    tol_cell: f64,
+) -> Vec<u32> {
+    const CAP: u16 = 60000;
+    const GUARD: u16 = 5;
+    const SIDES: [(isize, isize); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    const END_LOOP: u8 = 0;
+    const END_FREE: u8 = 1;
+    const END_BODY: u8 = 2;
+    const END_JOIN: u8 = 3;
+
+    let n = w * h;
+    let out_t = T::from_u16(out_val);
+    let noz_t = T::from_u16(noz_val);
+    let zero_t = T::from_u16(0);
+
+    let mut m = vec![0u8; n];
+    for c in 0..n {
+        let v = d[c].to_u16();
+        m[c] = u8::from((v == 0 || v == out_val) == water);
+    }
+    let d_in = chamfer_impl(&m, w, h, false, CAP);
+    let r3 = js_round((3.0 * thin_w) / 2.0 / cell) as i32;
+    let mut core = vec![0u8; n];
+    for c in 0..n {
+        core[c] = u8::from(m[c] == 1 && (d_in[c] as i32) > r3);
+    }
+    let d_core = chamfer_impl(&core, w, h, true, CAP);
+    drop(core);
+    let mut thin = vec![0u8; n];
+    for c in 0..n {
+        thin[c] = u8::from(m[c] == 1 && (d_core[c] as i32) > r3);
+    }
+    drop(d_core);
+    let d_pill = if water { Some(chamfer_impl(pill, w, h, true, CAP)) } else { None };
+
+    let mut comp = vec![-1i32; n];
+    struct BandRec {
+        segs: Vec<f64>,
+        e_a: f64,
+        e_b: f64,
+        w: f64,
+        label: u16,
+        me: i32,
+        other_idx: usize,
+    }
+    struct OtherGrid {
+        ox: usize,
+        oy: usize,
+        ow: usize,
+        oh: usize,
+        d_other: Vec<u16>,
+    }
+    struct RedrawnRec<T> {
+        cells: Vec<usize>,
+        vals: Vec<T>,
+        touch: Vec<usize>,
+        i0: usize,
+        j0: usize,
+        i1: usize,
+        j1: usize,
+    }
+
+    let mut bands: Vec<BandRec> = Vec::new();
+    let mut other_grids: Vec<OtherGrid> = Vec::new();
+    let mut cleared: Vec<usize> = Vec::new();
+    let mut redrawn: Vec<RedrawnRec<T>> = Vec::new();
+    let mut stack: Vec<usize> = Vec::new();
+    let mut img_buf: Vec<u8> = Vec::new();
+    let mut pix_id: Vec<i32> = Vec::new();
+    let mut other_buf: Vec<u8> = Vec::new();
+    let mut all_w: Vec<f64> = Vec::new();
+    let mut ws: Vec<f64> = Vec::new();
+    let mut px: Vec<f64> = Vec::new();
+    let mut py: Vec<f64> = Vec::new();
+    let mut tol: Vec<f64> = Vec::new();
+    let mut joints: Vec<f64> = Vec::new();
+    let mut zone_cnt: Vec<(u16, u32)> = Vec::new();
+
+    let mut id: i32 = 0;
+    let mut st_pieces: u32 = 0;
+    let mut st_bands: u32 = 0;
+    let mut st_skipped: u32 = 0;
+    let mut st_kept: u32 = 0;
+    let pad_other = ((tol_max + thin_w) / cell).ceil() as usize + 2;
+
+    for s0 in 0..n {
+        if thin[s0] == 0 || comp[s0] >= 0 {
+            continue;
+        }
+        let mut cells: Vec<usize> = Vec::new();
+        let mut i0 = w;
+        let mut i1 = 0usize;
+        let mut j0 = h;
+        let mut j1 = 0usize;
+        let mut out = false;
+        let mut on_pill = false;
+        stack.clear();
+        stack.push(s0);
+        comp[s0] = id;
+        while let Some(c) = stack.pop() {
+            let i = c % w;
+            let j = c / w;
+            cells.push(c);
+            if i < i0 { i0 = i; }
+            if i > i1 { i1 = i; }
+            if j < j0 { j0 = j; }
+            if j > j1 { j1 = j; }
+            if d[c] == out_t { out = true; }
+            if pill[c] != 0 { on_pill = true; }
+            for b in -1isize..=1 {
+                let jj = j as isize + b;
+                if jj < 0 || jj >= h as isize { continue; }
+                let row = (jj as usize) * w;
+                for a in -1isize..=1 {
+                    let ii = i as isize + a;
+                    if ii < 0 || ii >= w as isize { continue; }
+                    let u = row + ii as usize;
+                    if thin[u] != 0 && comp[u] < 0 {
+                        comp[u] = id;
+                        stack.push(u);
+                    }
+                }
+            }
+        }
+        let me = id;
+        id += 1;
+        st_pieces += 1;
+        if out || on_pill {
+            st_skipped += 1;
+            if on_pill {
+                for &c in &cells {
+                    band[c] = 1;
+                }
+            }
+            continue;
+        }
+        if ((i1 - i0 + 1).max(j1 - j0 + 1) as f64) * cell < 3.0 {
+            st_skipped += 1;
+            continue;
+        }
+
+        let bw = i1 - i0 + 3;
+        let bh = j1 - j0 + 3;
+        let img_len = bw * bh;
+        if img_buf.len() < img_len {
+            img_buf.resize(img_len, 0);
+        }
+        img_buf[..img_len].fill(0);
+        for &c in &cells {
+            let i = c % w;
+            let j = c / w;
+            img_buf[(j - j0 + 1) * bw + (i - i0 + 1)] = 1;
+        }
+        skeleton_wasm(&mut img_buf[..img_len], bw as u32, bh as u32);
+        let chains = chains_of_impl(&img_buf[..img_len], bw, bh, &mut pix_id);
+
+        let to_g = |p: usize| -> usize {
+            let i = (p % bw) - 1 + i0;
+            let j = (p / bw) - 1 + j0;
+            j * w + i
+        };
+        let w_of = |c: usize| -> f64 {
+            (0.5f64).max((2.0 * d_in[c] as f64) / 3.0 - 0.5) * cell
+        };
+        let mut len = 0usize;
+        all_w.clear();
+        for ch in &chains {
+            len += ch.px.len();
+            for &p in &ch.px {
+                all_w.push(w_of(to_g(p)));
+            }
+        }
+        all_w.sort_by(|a, b| a.total_cmp(b));
+        let w_med = if all_w.is_empty() { 0.0 } else { all_w[all_w.len() >> 1] };
+        if (len as f64) * cell < 3.0f64.max(1.5 * w_med) {
+            st_skipped += 1;
+            continue;
+        }
+
+        let ox = i0.saturating_sub(pad_other);
+        let oy = j0.saturating_sub(pad_other);
+        let ow = (w - 1).min(i1 + pad_other) - ox + 1;
+        let oh = (h - 1).min(j1 + pad_other) - oy + 1;
+        let olen = ow * oh;
+        if other_buf.len() < olen {
+            other_buf.resize(olen, 0);
+        }
+        for j in 0..oh {
+            let grow = (j + oy) * w + ox;
+            let orow = j * ow;
+            for i in 0..ow {
+                let c = grow + i;
+                other_buf[orow + i] = u8::from(m[c] == 1 && comp[c] != me);
+            }
+        }
+        let d_other = chamfer_impl(&other_buf[..olen], ow, oh, true, CAP);
+
+        let mut label: u16 = 0;
+        if !water {
+            zone_cnt.clear();
+            for &c in &cells {
+                let v = d[c].to_u16();
+                if v > 0 && v < out_val && v != noz_val {
+                    if let Some(entry) = zone_cnt.iter_mut().find(|e| e.0 == v) {
+                        entry.1 += 1;
+                    } else {
+                        zone_cnt.push((v, 1));
+                    }
+                }
+            }
+            let mut best = 0u32;
+            label = noz_val;
+            for &(v, k) in &zone_cnt {
+                if k > best {
+                    best = k;
+                    label = v;
+                }
+            }
+        }
+
+        let near = |p: usize, r: isize| -> bool {
+            let c = to_g(p);
+            let i = (c % w) as isize;
+            let j = (c / w) as isize;
+            for b in -r..=r {
+                let jj = j + b;
+                if jj < 0 || jj >= h as isize { continue; }
+                let row = (jj as usize) * w;
+                for a in -r..=r {
+                    let ii = i + a;
+                    if ii < 0 || ii >= w as isize { continue; }
+                    let u = row + ii as usize;
+                    if m[u] == 1 && comp[u] != me {
+                        return true;
+                    }
+                }
+            }
+            false
+        };
+
+        let other_idx = other_grids.len();
+        let mut drawn: u32 = 0;
+        joints.clear();
+        for ch in &chains {
+            let cn = ch.px.len();
+            let end_a = if ch.a == 1 {
+                if near(ch.px[0], 2) { END_BODY } else { END_FREE }
+            } else if ch.a == 0 {
+                END_LOOP
+            } else {
+                END_JOIN
+            };
+            let end_b = if ch.b == 1 {
+                if near(ch.px[cn - 1], 2) { END_BODY } else { END_FREE }
+            } else if ch.b == 0 {
+                END_LOOP
+            } else {
+                END_JOIN
+            };
+            ws.clear();
+            for &p in &ch.px {
+                ws.push(w_of(to_g(p)));
+            }
+            ws.sort_by(|a, b| a.total_cmp(b));
+            let wc = js_round(min_w.max(ws[ws.len() >> 1]) * 4.0) / 4.0;
+            if ((end_a == END_FREE && end_b == END_JOIN) || (end_b == END_FREE && end_a == END_JOIN))
+                && (cn as f64) * cell < 3.0f64.max(2.0 * wc)
+            {
+                continue;
+            }
+            px.clear();
+            py.clear();
+            tol.clear();
+            for &p in &ch.px {
+                let c = to_g(p);
+                let i = c % w;
+                let j = c / w;
+                px.push(x0 + (i as f64 + 0.5) * cell);
+                py.push(y0 + (j as f64 + 0.5) * cell);
+                let mut t = tol_max.min((tol_cell * cell).max(0.4 * ((d_other[(j - oy) * ow + (i - ox)] as f64 / 3.0) * cell - wc / 2.0)));
+                if let Some(ref dp) = d_pill {
+                    t = t.min((0.3 * cell).max((dp[c] as f64 / 3.0) * cell - wc / 2.0 - 0.5));
+                }
+                tol.push(t);
+            }
+            if ch.a == 0 {
+                px.push(px[0]);
+                py.push(py[0]);
+                tol.push(tol[0]);
+            }
+            let fit = if px.len() > 1 {
+                fit_octi_simple(&px, &py, &tol)
+            } else {
+                vec![px[0], py[0], px[0] + 1e-6, py[0]]
+            };
+            let ext = |e: u8| -> f64 {
+                if e == END_BODY { wc / 2.0 + 2.0 * cell }
+                else if e == END_JOIN { wc / 2.0 + cell }
+                else { wc / 2.0 }
+            };
+            bands.push(BandRec {
+                segs: fit,
+                e_a: ext(end_a),
+                e_b: ext(end_b),
+                w: wc,
+                label,
+                me,
+                other_idx,
+            });
+            if end_a == END_BODY {
+                joints.push(px[0]);
+                joints.push(py[0]);
+                joints.push(wc / 2.0 + 2.0 * cell);
+            }
+            if end_b == END_BODY {
+                joints.push(*px.last().unwrap());
+                joints.push(*py.last().unwrap());
+                joints.push(wc / 2.0 + 2.0 * cell);
+            }
+            drawn += 1;
+        }
+        if drawn == 0 && !chains.is_empty() {
+            st_skipped += 1;
+            continue;
+        }
+        if drawn > 0 {
+            other_grids.push(OtherGrid { ox, oy, ow, oh, d_other });
+        }
+        st_bands += drawn;
+        let mut touch: Vec<usize> = Vec::new();
+        for &c in &cells {
+            let i = (c % w) as isize;
+            let j = (c / w) as isize;
+            for &(a, b) in &SIDES {
+                let ii = i + a;
+                let jj = j + b;
+                if ii >= 0 && jj >= 0 && ii < w as isize && jj < h as isize {
+                    let u = (jj as usize) * w + ii as usize;
+                    if m[u] == 1 && comp[u] != me {
+                        touch.push(u);
+                    }
+                }
+            }
+        }
+        for &c in &cells {
+            if d[c] == out_t || pill[c] != 0 {
+                continue;
+            }
+            let x = x0 + ((c % w) as f64 + 0.5) * cell;
+            let y = y0 + ((c / w) as f64 + 0.5) * cell;
+            let mut at_joint = false;
+            let mut q = 0;
+            while q < joints.len() {
+                let dx = x - joints[q];
+                let dy = y - joints[q + 1];
+                if (dx * dx + dy * dy).sqrt() <= joints[q + 2] {
+                    at_joint = true;
+                    break;
+                }
+                q += 3;
+            }
+            if !at_joint {
+                cleared.push(c);
+            }
+        }
+        if touch.len() > 1 {
+            let vals: Vec<T> = cells.iter().map(|&c| d[c]).collect();
+            redrawn.push(RedrawnRec { cells, vals, touch, i0, j0, i1, j1 });
+        }
+    }
+
+    // cleared first, then every band drawn
+    let mut fresh = vec![0u8; n];
+    for &c in &cleared {
+        d[c] = if water { noz_t } else { zero_t };
+        if water {
+            fresh[c] = 1;
+        }
+    }
+    for b in &bands {
+        let v = &b.segs;
+        let seg_pts = v.len() / 2;
+        let hw = b.w / 2.0;
+        let og = &other_grids[b.other_idx];
+        let val_t = if water { zero_t } else { T::from_u16(b.label) };
+        for k in 0..seg_pts.saturating_sub(1) {
+            let ax = v[k * 2];
+            let ay = v[k * 2 + 1];
+            let bx = v[k * 2 + 2];
+            let by = v[k * 2 + 3];
+            let l = ((bx - ax) * (bx - ax) + (by - ay) * (by - ay)).sqrt();
+            let (ux, uy) = if l > 1e-9 { ((bx - ax) / l, (by - ay) / l) } else { (1.0, 0.0) };
+            let s0 = -(if k == 0 { b.e_a } else { hw });
+            let s1 = l + (if k + 2 == seg_pts { b.e_b } else { hw });
+            let x_a = ax + ux * s0 - uy * hw;
+            let x_b = ax + ux * s0 + uy * hw;
+            let x_c = ax + ux * s1 - uy * hw;
+            let x_d = ax + ux * s1 + uy * hw;
+            let y_a = ay + uy * s0 + ux * hw;
+            let y_b = ay + uy * s0 - ux * hw;
+            let y_c = ay + uy * s1 + ux * hw;
+            let y_d = ay + uy * s1 - ux * hw;
+            let xmin = x_a.min(x_b).min(x_c).min(x_d);
+            let xmax = x_a.max(x_b).max(x_c).max(x_d);
+            let ymin = y_a.min(y_b).min(y_c).min(y_d);
+            let ymax = y_a.max(y_b).max(y_c).max(y_d);
+            let ci0 = (((xmin - x0) / cell).floor() as isize).max(0) as usize;
+            let ci1 = (((xmax - x0) / cell).floor() as isize).min(w as isize - 1);
+            let cj0 = (((ymin - y0) / cell).floor() as isize).max(0) as usize;
+            let cj1 = (((ymax - y0) / cell).floor() as isize).min(h as isize - 1);
+            if ci1 < ci0 as isize || cj1 < cj0 as isize {
+                continue;
+            }
+            let ci1 = ci1 as usize;
+            let cj1 = cj1 as usize;
+            for j in cj0..=cj1 {
+                let y = y0 + (j as f64 + 0.5) * cell - ay;
+                let row = j * w;
+                for i in ci0..=ci1 {
+                    let x = x0 + (i as f64 + 0.5) * cell - ax;
+                    let al = x * ux + y * uy;
+                    let ac = -x * uy + y * ux;
+                    if al < s0 || al > s1 || ac.abs() > hw {
+                        continue;
+                    }
+                    let c = row + i;
+                    if d[c] == out_t || pill[c] != 0 {
+                        continue;
+                    }
+                    if comp[c] != b.me && i >= og.ox && j >= og.oy {
+                        let li = i - og.ox;
+                        let lj = j - og.oy;
+                        if li < og.ow && lj < og.oh && og.d_other[lj * og.ow + li] < GUARD {
+                            continue;
+                        }
+                    }
+                    d[c] = val_t;
+                    fresh[c] = 0;
+                    band[c] = 1;
+                }
+            }
+        }
+    }
+
+    // connectivity check over redrawn pieces
+    if !redrawn.is_empty() {
+        let mut lab0 = vec![-1i32; n];
+        let mut lab1 = vec![-1i32; n];
+        let mut mark = 0i32;
+        let pad_conn = (thin_w / cell).ceil() as usize + 2;
+        let mut at: Vec<usize> = Vec::new();
+        for p in &redrawn {
+            let i0 = p.i0.saturating_sub(pad_conn);
+            let j0 = p.j0.saturating_sub(pad_conn);
+            let i1 = (w - 1).min(p.i1 + pad_conn);
+            let j1 = (h - 1).min(p.j1 + pad_conn);
+            let first = mark + 1;
+            let mut split = false;
+            for &c0 in &p.touch {
+                if lab0[c0] < first {
+                    mark += 1;
+                    stack.clear();
+                    stack.push(c0);
+                    lab0[c0] = mark;
+                    while let Some(c) = stack.pop() {
+                        let i = c % w;
+                        let j = c / w;
+                        if i < i1 {
+                            let u = c + 1;
+                            if lab0[u] != mark && m[u] == 1 { lab0[u] = mark; stack.push(u); }
+                        }
+                        if i > i0 {
+                            let u = c - 1;
+                            if lab0[u] != mark && m[u] == 1 { lab0[u] = mark; stack.push(u); }
+                        }
+                        if j < j1 {
+                            let u = c + w;
+                            if lab0[u] != mark && m[u] == 1 { lab0[u] = mark; stack.push(u); }
+                        }
+                        if j > j0 {
+                            let u = c - w;
+                            if lab0[u] != mark && m[u] == 1 { lab0[u] = mark; stack.push(u); }
+                        }
+                    }
+                }
+            }
+            let last = mark;
+            for g in first..=last {
+                if split { break; }
+                at.clear();
+                for &c in &p.touch {
+                    let v = d[c].to_u16();
+                    let is_now = (v == 0 || v == out_val) == water;
+                    if lab0[c] == g && is_now {
+                        at.push(c);
+                    }
+                }
+                if at.len() < 2 {
+                    continue;
+                }
+                mark += 1;
+                let m1 = mark;
+                stack.clear();
+                stack.push(at[0]);
+                lab1[at[0]] = m1;
+                while let Some(c) = stack.pop() {
+                    let i = c % w;
+                    let j = c / w;
+                    if i < i1 {
+                        let u = c + 1;
+                        let v = d[u].to_u16();
+                        if lab1[u] != m1 && (v == 0 || v == out_val) == water { lab1[u] = m1; stack.push(u); }
+                    }
+                    if i > i0 {
+                        let u = c - 1;
+                        let v = d[u].to_u16();
+                        if lab1[u] != m1 && (v == 0 || v == out_val) == water { lab1[u] = m1; stack.push(u); }
+                    }
+                    if j < j1 {
+                        let u = c + w;
+                        let v = d[u].to_u16();
+                        if lab1[u] != m1 && (v == 0 || v == out_val) == water { lab1[u] = m1; stack.push(u); }
+                    }
+                    if j > j0 {
+                        let u = c - w;
+                        let v = d[u].to_u16();
+                        if lab1[u] != m1 && (v == 0 || v == out_val) == water { lab1[u] = m1; stack.push(u); }
+                    }
+                }
+                if at.iter().any(|&c| lab1[c] != m1) {
+                    split = true;
+                }
+            }
+            if split {
+                for (&c, &val) in p.cells.iter().zip(p.vals.iter()) {
+                    if d[c] != out_t && pill[c] == 0 {
+                        d[c] = val;
+                        fresh[c] = 0;
+                    }
+                }
+                st_kept += 1;
+            }
+        }
+    }
+
+    if water {
+        fill_zones_impl(d, &mut fresh, w, h, out_val, noz_val);
+    }
+    vec![st_pieces, st_bands, st_skipped, st_kept]
+}
+
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn thin_pass_u8(
+    d: &mut [u8], pill: &[u8], band: &mut [u8],
+    w: u32, h: u32, cell: f64, x0: f64, y0: f64, out_val: u16, noz_val: u16,
+    water: bool, thin_w: f64, tol_max: f64, min_w: f64, tol_cell: f64,
+) -> Vec<u32> {
+    thin_pass_impl(d, pill, band, w as usize, h as usize, cell, x0, y0, out_val, noz_val, water, thin_w, tol_max, min_w, tol_cell)
+}
+
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn thin_pass_u16(
+    d: &mut [u16], pill: &[u8], band: &mut [u8],
+    w: u32, h: u32, cell: f64, x0: f64, y0: f64, out_val: u16, noz_val: u16,
+    water: bool, thin_w: f64, tol_max: f64, min_w: f64, tol_cell: f64,
+) -> Vec<u32> {
+    thin_pass_impl(d, pill, band, w as usize, h as usize, cell, x0, y0, out_val, noz_val, water, thin_w, tol_max, min_w, tol_cell)
+}
+
+// ---- Coast and border grid edge extraction in WASM (sheetLines.ts, T-2589 stage 5) ----
+
+fn extract_coast_edges_impl<T: GridCell>(d: &[T], wm: &mut [u8], gw: usize, gh: usize, out_val: u16) -> Vec<i32> {
+    let nc = gw * gh;
+    for c in 0..nc {
+        let v = d[c].to_u16();
+        wm[c] = u8::from(v == 0 || v == out_val);
+    }
+    let vw = (gw + 1) as i32;
+    let mut edges: Vec<i32> = Vec::new();
+    for j in 0..gh {
+        let row = j * gw;
+        let v0 = (j as i32) * vw;
+        let v1 = v0 + vw;
+        if wm[row] == 1 {
+            edges.push(v1);
+            edges.push(v0);
+        }
+        for i in 0..(gw - 1) {
+            let l = wm[row + i];
+            let r = wm[row + i + 1];
+            if l != r {
+                let ii = i as i32 + 1;
+                if l != 0 {
+                    edges.push(v0 + ii);
+                    edges.push(v1 + ii);
+                } else {
+                    edges.push(v1 + ii);
+                    edges.push(v0 + ii);
+                }
+            }
+        }
+        if wm[row + gw - 1] == 1 {
+            edges.push(v0 + gw as i32);
+            edges.push(v1 + gw as i32);
+        }
+    }
+    for i in 0..gw {
+        if wm[i] == 1 {
+            edges.push(i as i32);
+            edges.push(i as i32 + 1);
+        }
+    }
+    for j in 0..(gh - 1) {
+        let row = j * gw;
+        let row1 = row + gw;
+        let v1 = (j as i32 + 1) * vw;
+        for i in 0..gw {
+            let dn = wm[row + i];
+            let up = wm[row1 + i];
+            if dn != up {
+                let ii = i as i32;
+                if up != 0 {
+                    edges.push(v1 + ii);
+                    edges.push(v1 + ii + 1);
+                } else {
+                    edges.push(v1 + ii + 1);
+                    edges.push(v1 + ii);
+                }
+            }
+        }
+    }
+    let last_row = (gh - 1) * gw;
+    let v1 = (gh as i32) * vw;
+    for i in 0..gw {
+        if wm[last_row + i] == 1 {
+            edges.push(v1 + i as i32 + 1);
+            edges.push(v1 + i as i32);
+        }
+    }
+    edges
+}
+
+#[wasm_bindgen]
+pub fn extract_coast_edges_u8(d: &[u8], wm: &mut [u8], gw: u32, gh: u32, out_val: u16) -> Vec<i32> {
+    extract_coast_edges_impl(d, wm, gw as usize, gh as usize, out_val)
+}
+
+#[wasm_bindgen]
+pub fn extract_coast_edges_u16(d: &[u16], wm: &mut [u8], gw: u32, gh: u32, out_val: u16) -> Vec<i32> {
+    extract_coast_edges_impl(d, wm, gw as usize, gh as usize, out_val)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn extract_border_edges_impl<T: GridCell>(
+    d: &[T],
+    near_t: &[u8],
+    held: &[u8],
+    gw: usize,
+    gh: usize,
+    out_val: u16,
+    all_z: bool,
+    whole_share: f64,
+    tot: &mut [f64],
+    got: &mut [f64],
+    whole: &mut [u8],
+) -> Vec<i32> {
+    tot.fill(0.0);
+    got.fill(0.0);
+    whole.fill(0);
+    for j in 0..gh {
+        let row = j * gw;
+        for i in 0..(gw - 1) {
+            let c = row + i;
+            let p = d[c].to_u16();
+            let q = d[c + 1].to_u16();
+            if p != q && p > 0 && p < out_val && q > 0 && q < out_val {
+                let pu = p as usize;
+                let qu = q as usize;
+                tot[pu] += 1.0;
+                tot[qu] += 1.0;
+                if (held[pu] == 1 || held[qu] == 1) && (all_z || near_t[c] == 1 || near_t[c + 1] == 1) {
+                    got[pu] += 1.0;
+                    got[qu] += 1.0;
+                }
+            }
+        }
+    }
+    for j in 0..(gh - 1) {
+        let row = j * gw;
+        for i in 0..gw {
+            let c = row + i;
+            let d2 = c + gw;
+            let p = d[c].to_u16();
+            let q = d[d2].to_u16();
+            if p != q && p > 0 && p < out_val && q > 0 && q < out_val {
+                let pu = p as usize;
+                let qu = q as usize;
+                tot[pu] += 1.0;
+                tot[qu] += 1.0;
+                if (held[pu] == 1 || held[qu] == 1) && (all_z || near_t[c] == 1 || near_t[d2] == 1) {
+                    got[pu] += 1.0;
+                    got[qu] += 1.0;
+                }
+            }
+        }
+    }
+    for z in 1..(out_val as usize) {
+        if held[z] == 1 && tot[z] > 0.0 && got[z] > whole_share * tot[z] {
+            whole[z] = 1;
+        }
+    }
+    let vw = (gw + 1) as i32;
+    let mut edges: Vec<i32> = Vec::new();
+    for j in 0..gh {
+        let row = j * gw;
+        let v0 = (j as i32) * vw;
+        let v1 = v0 + vw;
+        for i in 0..(gw - 1) {
+            let c = row + i;
+            let p = d[c].to_u16();
+            let q = d[c + 1].to_u16();
+            if p != q && p > 0 && p < out_val && q > 0 && q < out_val {
+                let pu = p as usize;
+                let qu = q as usize;
+                if ((held[pu] == 1 || held[qu] == 1) && (all_z || near_t[c] == 1 || near_t[c + 1] == 1))
+                    || whole[pu] == 1
+                    || whole[qu] == 1
+                {
+                    let ii = i as i32 + 1;
+                    edges.push(v0 + ii);
+                    edges.push(v1 + ii);
+                }
+            }
+        }
+    }
+    for j in 0..(gh - 1) {
+        let row = j * gw;
+        let v1 = (j as i32 + 1) * vw;
+        for i in 0..gw {
+            let c = row + i;
+            let d2 = c + gw;
+            let p = d[c].to_u16();
+            let q = d[d2].to_u16();
+            if p != q && p > 0 && p < out_val && q > 0 && q < out_val {
+                let pu = p as usize;
+                let qu = q as usize;
+                if ((held[pu] == 1 || held[qu] == 1) && (all_z || near_t[c] == 1 || near_t[d2] == 1))
+                    || whole[pu] == 1
+                    || whole[qu] == 1
+                {
+                    let ii = i as i32;
+                    edges.push(v1 + ii);
+                    edges.push(v1 + ii + 1);
+                }
+            }
+        }
+    }
+    edges
+}
+
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn extract_border_edges_u8(
+    d: &[u8], near_t: &[u8], held: &[u8],
+    gw: u32, gh: u32, out_val: u16, all_z: bool, whole_share: f64,
+    tot: &mut [f64], got: &mut [f64], whole: &mut [u8],
+) -> Vec<i32> {
+    extract_border_edges_impl(d, near_t, held, gw as usize, gh as usize, out_val, all_z, whole_share, tot, got, whole)
+}
+
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn extract_border_edges_u16(
+    d: &[u16], near_t: &[u8], held: &[u8],
+    gw: u32, gh: u32, out_val: u16, all_z: bool, whole_share: f64,
+    tot: &mut [f64], got: &mut [f64], whole: &mut [u8],
+) -> Vec<i32> {
+    extract_border_edges_impl(d, near_t, held, gw as usize, gh as usize, out_val, all_z, whole_share, tot, got, whole)
+}
+
+// ---- rubberSheet solver in WASM (sheet.ts, T-2589 stage 5) ----
+
+/// `sheet.ts::bound(F)`: sweeps forward and back raising the low side of neighbouring nodes.
+#[wasm_bindgen]
+pub fn bound_field_wasm(f_arr: &mut [f64], dirty: &mut [u8], gw: u32, gh: u32, h: f64, d_opt: f64, max_step: f64) {
+    let gw = gw as usize;
+    let gh = gh as usize;
+    let gx = gw - 1;
+    let gy = gh - 1;
+    let c = std::f64::consts::LN_2 / d_opt;
+    let lstep = max_step.ln();
+    let cs = c * h;
+    let cd = c * h * std::f64::consts::SQRT_2;
+    let ld = lstep * std::f64::consts::SQRT_2;
+    const OFF: [(isize, isize, bool); 8] = [
+        (1, 0, false),
+        (0, 1, false),
+        (1, 1, true),
+        (1, -1, true),
+        (-1, 0, false),
+        (0, -1, false),
+        (-1, -1, true),
+        (-1, 1, true),
+    ];
+    for sweep in 0..24 {
+        let fwd = (sweep & 1) == 0;
+        let mut any = 0usize;
+        for jj in 0..gh {
+            let j = if fwd { jj } else { gh - 1 - jj };
+            let jrow = j * gw;
+            for ii in 0..gw {
+                let i = if fwd { ii } else { gw - 1 - ii };
+                let v = jrow + i;
+                if dirty[v] == 0 {
+                    continue;
+                }
+                dirty[v] = 0;
+                let mut f = f_arr[v];
+                let mut moved = false;
+                for &(di, dj, diag) in &OFF {
+                    let a = i as isize + di;
+                    let b = j as isize + dj;
+                    if a < 0 || b < 0 || a >= gw as isize || b >= gh as isize {
+                        continue;
+                    }
+                    let fu = f_arr[(b as usize) * gw + a as usize];
+                    if fu <= f {
+                        continue;
+                    }
+                    let c_step = if diag { cd } else { cs };
+                    let l_step = if diag { ld } else { lstep };
+                    let need = (fu - c_step * ((fu + f) * 0.5).exp()).max(fu - l_step);
+                    if need > f + 1e-9 {
+                        f = need;
+                        moved = true;
+                    }
+                }
+                if !moved {
+                    continue;
+                }
+                f_arr[v] = f;
+                any += 1;
+                let b0 = j.saturating_sub(1);
+                let b1 = gy.min(j + 1);
+                let a0 = i.saturating_sub(1);
+                let a1 = gx.min(i + 1);
+                for b in b0..=b1 {
+                    let row = b * gw;
+                    for a in a0..=a1 {
+                        dirty[row + a] = 1;
+                    }
+                }
+                dirty[v] = 0;
+            }
+        }
+        if any == 0 {
+            break;
+        }
+    }
+}
+
+struct BsrMat {
+    n: usize,
+    rs: Vec<usize>,
+    col: Vec<usize>,
+    val: Vec<f64>,
+    dg: Vec<usize>,
+    inv: Vec<f64>,
+}
+
+struct ProlMat {
+    rs: Vec<usize>,
+    col: Vec<usize>,
+    w: Vec<f64>,
+    ts: Vec<usize>,
+    tcol: Vec<usize>,
+    tw: Vec<f64>,
+}
+
+struct LevelBuf {
+    x: Vec<f64>,
+    b: Vec<f64>,
+    r: Vec<f64>,
+}
+
+struct TriConsts {
+    rows: [[[f64; 6]; 4]; 2],
+    rp: [[[f64; 6]; 4]; 2],
+    rq: [[[f64; 6]; 4]; 2],
+    ga: [[f64; 36]; 2],
+    gs: [[f64; 36]; 2],
+}
+
+fn build_tri_consts() -> TriConsts {
+    let mut rows = [[[0.0f64; 6]; 4]; 2];
+    let mut rp = [[[0.0f64; 6]; 4]; 2];
+    let mut rq = [[[0.0f64; 6]; 4]; 2];
+    let mut ga = [[0.0f64; 36]; 2];
+    let mut gs = [[0.0f64; 36]; 2];
+    for tri in 0..2 {
+        let (p0, p1, q0, q1) = if tri == 0 { (1, 0, 2, 1) } else { (1, 2, 2, 0) };
+        let mut add = |row: usize, corner: usize, xy: usize, v: f64, along: usize| {
+            rows[tri][row][corner * 2 + xy] += v;
+            if along == 0 {
+                rp[tri][row][corner * 2 + xy] += v;
+            } else {
+                rq[tri][row][corner * 2 + xy] += v;
+            }
+        };
+        add(0, p0, 0, 1.0, 0); add(0, p1, 0, -1.0, 0); add(0, q0, 1, -1.0, 1); add(0, q1, 1, 1.0, 1);
+        add(1, q0, 0, 1.0, 1); add(1, q1, 0, -1.0, 1); add(1, p0, 1, 1.0, 0); add(1, p1, 1, -1.0, 0);
+        add(2, p0, 0, 0.5, 0); add(2, p1, 0, -0.5, 0); add(2, q0, 1, 0.5, 1); add(2, q1, 1, -0.5, 1);
+        add(3, p0, 1, 0.5, 0); add(3, p1, 1, -0.5, 0); add(3, q0, 0, -0.5, 1); add(3, q1, 0, 0.5, 1);
+        for k in [0usize, 1] {
+            for p in 0..6 {
+                for q in 0..6 {
+                    ga[tri][p * 6 + q] += rows[tri][k][p] * rows[tri][k][q];
+                }
+            }
+        }
+        for k in [2usize, 3] {
+            for p in 0..6 {
+                for q in 0..6 {
+                    gs[tri][p * 6 + q] += rows[tri][k][p] * rows[tri][k][q];
+                }
+            }
+        }
+    }
+    TriConsts { rows, rp, rq, ga, gs }
+}
+
+fn mul_bsr(a: &BsrMat, x: &[f64], y: &mut [f64]) {
+    let n = a.n;
+    let rs = a.rs.as_ptr();
+    let col = a.col.as_ptr();
+    let val = a.val.as_ptr();
+    let xp = x.as_ptr();
+    let yp = y.as_mut_ptr();
+    unsafe {
+        for i in 0..n {
+            let mut sa = 0.0f64;
+            let mut sb = 0.0f64;
+            let k0 = *rs.add(i);
+            let k1 = *rs.add(i + 1);
+            let mut v = 4 * k0;
+            for k in k0..k1 {
+                let j = 2 * *col.add(k);
+                let xj = *xp.add(j);
+                let yj = *xp.add(j + 1);
+                sa += *val.add(v) * xj + *val.add(v + 1) * yj;
+                sb += *val.add(v + 2) * xj + *val.add(v + 3) * yj;
+                v += 4;
+            }
+            *yp.add(2 * i) = sa;
+            *yp.add(2 * i + 1) = sb;
+        }
+    }
+}
+
+fn inv_diag_bsr(a: &mut BsrMat) {
+    for i in 0..a.n {
+        let v = a.dg[i] * 4;
+        let mut aa = a.val[v];
+        let mut bb = a.val[v + 1];
+        let mut cc = a.val[v + 2];
+        let mut dd = a.val[v + 3];
+        if aa.abs() + dd.abs() < 1e-300 {
+            aa = 1.0;
+            dd = 1.0;
+            bb = 0.0;
+            cc = 0.0;
+        }
+        let det = aa * dd - bb * cc;
+        let k = i * 4;
+        a.inv[k] = dd / det;
+        a.inv[k + 1] = -bb / det;
+        a.inv[k + 2] = -cc / det;
+        a.inv[k + 3] = aa / det;
+    }
+}
+
+fn gs_bsr(a: &BsrMat, x: &mut [f64], r: &[f64], forward: bool) {
+    let n = a.n;
+    let rs = a.rs.as_ptr();
+    let col = a.col.as_ptr();
+    let val = a.val.as_ptr();
+    let dg = a.dg.as_ptr();
+    let inv = a.inv.as_ptr();
+    let xp = x.as_mut_ptr();
+    let rp = r.as_ptr();
+    unsafe {
+        if forward {
+            for i in 0..n {
+                let mut sa = *rp.add(2 * i);
+                let mut sb = *rp.add(2 * i + 1);
+                let di = *dg.add(i);
+                let k0 = *rs.add(i);
+                let k1 = *rs.add(i + 1);
+                for k in k0..k1 {
+                    if k == di { continue; }
+                    let j = 2 * *col.add(k);
+                    let v = 4 * k;
+                    let xj = *xp.add(j);
+                    let yj = *xp.add(j + 1);
+                    sa -= *val.add(v) * xj + *val.add(v + 1) * yj;
+                    sb -= *val.add(v + 2) * xj + *val.add(v + 3) * yj;
+                }
+                let q = i * 4;
+                *xp.add(2 * i) = *inv.add(q) * sa + *inv.add(q + 1) * sb;
+                *xp.add(2 * i + 1) = *inv.add(q + 2) * sa + *inv.add(q + 3) * sb;
+            }
+        } else {
+            for i in (0..n).rev() {
+                let mut sa = *rp.add(2 * i);
+                let mut sb = *rp.add(2 * i + 1);
+                let di = *dg.add(i);
+                let k0 = *rs.add(i);
+                let k1 = *rs.add(i + 1);
+                for k in k0..k1 {
+                    if k == di { continue; }
+                    let j = 2 * *col.add(k);
+                    let v = 4 * k;
+                    let xj = *xp.add(j);
+                    let yj = *xp.add(j + 1);
+                    sa -= *val.add(v) * xj + *val.add(v + 1) * yj;
+                    sb -= *val.add(v + 2) * xj + *val.add(v + 3) * yj;
+                }
+                let q = i * 4;
+                *xp.add(2 * i) = *inv.add(q) * sa + *inv.add(q + 1) * sb;
+                *xp.add(2 * i + 1) = *inv.add(q + 2) * sa + *inv.add(q + 3) * sb;
+            }
+        }
+    }
+}
+
+/// Per-level solver for `sheet.ts::rubberSheet` (`tighten`, `assemble`, `galerkin`, `pcg` + multigrid V-cycle).
+#[wasm_bindgen]
+pub struct SheetProbSolver {
+    n_f: usize,
+    nt: usize,
+    h: f64,
+    pin_v: usize,
+    pin_f: usize,
+    w_fold: f64,
+    lo: f64,
+    tight_from: f64,
+    hold_turn: bool,
+    turn_hold: f64,
+    tv: Vec<usize>,
+    tside: Vec<f64>,
+    cell_a: Vec<f64>,
+    cell_s: Vec<f64>,
+    cell_k0: Vec<f64>,
+    size_t: Vec<f64>,
+    kx: Vec<f64>,
+    ky: Vec<f64>,
+    e_s: Vec<usize>,
+    e_c: Vec<usize>,
+    e_f: Vec<usize>,
+    e_w: Vec<f64>,
+    s_s: Vec<usize>,
+    s_slot: Vec<usize>,
+    guard: Vec<f64>,
+    rhs: Vec<f64>,
+    levels: Vec<BsrMat>,
+    prols: Vec<ProlMat>,
+    bufs: Vec<LevelBuf>,
+    chol: Vec<f64>,
+    chol_m: usize,
+    chol_y: Vec<f64>,
+    // reusable PCG vectors
+    pcg_r: Vec<f64>,
+    pcg_z: Vec<f64>,
+    pcg_p: Vec<f64>,
+    pcg_qv: Vec<f64>,
+    consts: TriConsts,
+}
+
+#[wasm_bindgen]
+impl SheetProbSolver {
+    #[wasm_bindgen(constructor)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        n_f: u32,
+        nt: u32,
+        h: f64,
+        pin_v: u32,
+        pin_f: u32,
+        w_fold: f64,
+        lo: f64,
+        tight_from: f64,
+        hold_turn: bool,
+        turn_hold: f64,
+        tv: &[i32],
+        tside: &[f64],
+        cell_a: &[f64],
+        cell_s: &[f64],
+        cell_k0: &[f64],
+        size_t: &[f64],
+        kx: &[f64],
+        ky: &[f64],
+        e_s: &[i32],
+        e_c: &[i32],
+        e_f: &[i32],
+        e_w: &[f64],
+        s_s: &[i32],
+        s_slot: &[i32],
+        a_rs: &[i32],
+        a_col: &[i32],
+        a_dg: &[i32],
+    ) -> SheetProbSolver {
+        let n_f = n_f as usize;
+        let nt = nt as usize;
+        let nnz = a_col.len();
+        let top = BsrMat {
+            n: n_f,
+            rs: a_rs.iter().map(|&v| v as usize).collect(),
+            col: a_col.iter().map(|&v| v as usize).collect(),
+            val: vec![0.0; nnz * 4],
+            dg: a_dg.iter().map(|&v| v as usize).collect(),
+            inv: vec![0.0; n_f * 4],
+        };
+        let top_buf = LevelBuf { x: vec![0.0; n_f * 2], b: vec![0.0; n_f * 2], r: vec![0.0; n_f * 2] };
+        SheetProbSolver {
+            n_f,
+            nt,
+            h,
+            pin_v: pin_v as usize,
+            pin_f: pin_f as usize,
+            w_fold,
+            lo,
+            tight_from,
+            hold_turn,
+            turn_hold,
+            tv: tv.iter().map(|&v| v as usize).collect(),
+            tside: tside.to_vec(),
+            cell_a: cell_a.to_vec(),
+            cell_s: cell_s.to_vec(),
+            cell_k0: cell_k0.to_vec(),
+            size_t: size_t.to_vec(),
+            kx: kx.to_vec(),
+            ky: ky.to_vec(),
+            e_s: e_s.iter().map(|&v| v as usize).collect(),
+            e_c: e_c.iter().map(|&v| v as usize).collect(),
+            e_f: e_f.iter().map(|&v| v as usize).collect(),
+            e_w: e_w.to_vec(),
+            s_s: s_s.iter().map(|&v| v as usize).collect(),
+            s_slot: s_slot.iter().map(|&v| v as usize).collect(),
+            guard: vec![0.0; nt],
+            rhs: vec![0.0; n_f * 2],
+            levels: vec![top],
+            prols: Vec::new(),
+            bufs: vec![top_buf],
+            chol: Vec::new(),
+            chol_m: 0,
+            chol_y: Vec::new(),
+            pcg_r: vec![0.0; n_f * 2],
+            pcg_z: vec![0.0; n_f * 2],
+            pcg_p: vec![0.0; n_f * 2],
+            pcg_qv: vec![0.0; n_f * 2],
+            consts: build_tri_consts(),
+        }
+    }
+
+    /// Add one coarser level (called from e = d - 1 down to 0).
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_coarse_level(
+        &mut self,
+        n: u32,
+        rs: &[i32],
+        col: &[i32],
+        dg: &[i32],
+        p_rs: &[i32],
+        p_col: &[i32],
+        p_w: &[f64],
+        p_ts: &[i32],
+        p_tcol: &[i32],
+        p_tw: &[f64],
+    ) {
+        let n = n as usize;
+        let nnz = col.len();
+        self.levels.insert(0, BsrMat {
+            n,
+            rs: rs.iter().map(|&v| v as usize).collect(),
+            col: col.iter().map(|&v| v as usize).collect(),
+            val: vec![0.0; nnz * 4],
+            dg: dg.iter().map(|&v| v as usize).collect(),
+            inv: vec![0.0; n * 4],
+        });
+        self.bufs.insert(0, LevelBuf { x: vec![0.0; n * 2], b: vec![0.0; n * 2], r: vec![0.0; n * 2] });
+        self.prols.insert(0, ProlMat {
+            rs: p_rs.iter().map(|&v| v as usize).collect(),
+            col: p_col.iter().map(|&v| v as usize).collect(),
+            w: p_w.to_vec(),
+            ts: p_ts.iter().map(|&v| v as usize).collect(),
+            tcol: p_tcol.iter().map(|&v| v as usize).collect(),
+            tw: p_tw.to_vec(),
+        });
+    }
+
+    pub fn set_size_t(&mut self, size_t: &[f64]) {
+        self.size_t.copy_from_slice(size_t);
+    }
+
+    pub fn set_guard(&mut self, guard: &[f64]) {
+        self.guard.copy_from_slice(guard);
+    }
+
+    pub fn get_guard(&self) -> Vec<f64> {
+        self.guard.clone()
+    }
+
+    pub fn tighten(&mut self, qx: &[f64], qy: &[f64]) -> bool {
+        let mut any = false;
+        let h = self.h;
+        let w_fold = self.w_fold;
+        let lo = self.lo;
+        let tight_from = self.tight_from;
+        for t in 0..self.nt {
+            let c = t >> 1;
+            let s = self.tside[t] * h;
+            let a = self.tv[3 * t];
+            let b = self.tv[3 * t + 1];
+            let cc = self.tv[3 * t + 2];
+            let sz = self.size_t[c];
+            let (mut ja, mut jb, mut jc, mut jd) = if (t & 1) != 0 {
+                ((qx[b] - qx[cc]) / s, (qx[cc] - qx[a]) / s, (qy[b] - qy[cc]) / s, (qy[cc] - qy[a]) / s)
+            } else {
+                ((qx[b] - qx[a]) / s, (qx[cc] - qx[b]) / s, (qy[b] - qy[a]) / s, (qy[cc] - qy[b]) / s)
+            };
+            let kx = self.kx[c];
+            let ky = self.ky[c];
+            ja /= kx;
+            jc /= kx;
+            jb /= ky;
+            jd /= ky;
+            let ee = (ja + jd) * 0.5;
+            let he = (jc - jb) * 0.5;
+            let ce = (ee * ee + he * he).sqrt();
+            let ua = (ja - jd) * 0.5;
+            let ub = (jb + jc) * 0.5;
+            let un = (ua * ua + ub * ub).sqrt();
+            let g1 = ((un / ce.max(1e-12) - 0.4) / 0.5).clamp(0.0, 1.0);
+            let g2 = ((lo * sz - ce) / (lo * sz)).clamp(0.0, 1.0);
+            let gm = g1.max(g2);
+            let w = w_fold * gm * gm;
+            if w > 1.1 * self.guard[t] + 0.01 * w_fold && (un >= tight_from * ce || ce < lo * sz) {
+                self.guard[t] = w;
+                any = true;
+            }
+        }
+        any
+    }
+
+    pub fn assemble(&mut self, qx: &[f64], qy: &[f64], keep: f64, has_keep: bool, matrix: bool) -> u32 {
+        let top_idx = self.levels.len() - 1;
+        let a_mat = &mut self.levels[top_idx];
+        if matrix {
+            a_mat.val.fill(0.0);
+        }
+        self.rhs.fill(0.0);
+        let mut near_fold = 0u32;
+        let h = self.h;
+        let h2 = h * h;
+        let w_fold = self.w_fold;
+        let lo = self.lo;
+        let hold_turn = self.hold_turn;
+        let turn_hold = self.turn_hold;
+        let mut loc = [0.0f64; 36];
+        let mut lb = [0.0f64; 6];
+        let mut r_r = [[0.0f64; 6]; 4];
+        let mut r_ga = [0.0f64; 36];
+        let mut r_gs = [0.0f64; 36];
+
+        for t in 0..self.nt {
+            let c = t >> 1;
+            let sz = self.size_t[c];
+            let s = self.tside[t] * h;
+            let a = self.tv[3 * t];
+            let b = self.tv[3 * t + 1];
+            let cc = self.tv[3 * t + 2];
+            let tri = t & 1;
+            let (mut ja, mut jb, mut jc, mut jd) = if tri != 0 {
+                ((qx[b] - qx[cc]) / s, (qx[cc] - qx[a]) / s, (qy[b] - qy[cc]) / s, (qy[cc] - qy[a]) / s)
+            } else {
+                ((qx[b] - qx[a]) / s, (qx[cc] - qx[b]) / s, (qy[b] - qy[a]) / s, (qy[cc] - qy[b]) / s)
+            };
+            let kx = self.kx[c];
+            let ky = self.ky[c];
+            let rest = kx != 1.0 || ky != 1.0;
+            if rest {
+                ja /= kx;
+                jc /= kx;
+                jb /= ky;
+                jd /= ky;
+            }
+            let ee = (ja + jd) * 0.5;
+            let he = (jc - jb) * 0.5;
+            let ce = (ee * ee + he * he).sqrt();
+            if has_keep {
+                let ua = (ja - jd) * 0.5;
+                let ub = (jb + jc) * 0.5;
+                let un = (ua * ua + ub * ub).sqrt();
+                let g1 = ((un / ce.max(1e-12) - 0.4) / 0.5).clamp(0.0, 1.0);
+                let g2 = ((lo * sz - ce) / (lo * sz)).clamp(0.0, 1.0);
+                let gm = g1.max(g2);
+                self.guard[t] = if keep >= 0.0 {
+                    (w_fold * gm * gm).max(keep * self.guard[t])
+                } else {
+                    (1.0 + keep) * self.guard[t] - keep * w_fold * gm * gm
+                };
+            }
+            let gd = self.guard[t];
+            if gd > 0.1 * w_fold {
+                near_fold += 1;
+            }
+            if rest {
+                let ix = 1.0 / kx;
+                let iy = 1.0 / ky;
+                for k in 0..4 {
+                    for p in 0..6 {
+                        r_r[k][p] = self.consts.rp[tri][k][p] * ix + self.consts.rq[tri][k][p] * iy;
+                    }
+                }
+                if matrix {
+                    for p in 0..6 {
+                        for q in 0..6 {
+                            r_ga[p * 6 + q] = r_r[0][p] * r_r[0][q] + r_r[1][p] * r_r[1][q];
+                            r_gs[p * 6 + q] = r_r[2][p] * r_r[2][q] + r_r[3][p] * r_r[3][q];
+                        }
+                    }
+                }
+            }
+            let ws = (self.cell_s[c] + gd) / h2;
+            let r2 = if rest { &r_r[2] } else { &self.consts.rows[tri][2] };
+            let r3 = if rest { &r_r[3] } else { &self.consts.rows[tri][3] };
+            let ct = if ce > 1e-12 { ee / ce } else { 1.0 };
+            let st = if ce > 1e-12 { he / ce } else { 0.0 };
+            let f2 = ws * s * sz * ct;
+            let f3 = ws * s * sz * st;
+            for k in 0..6 {
+                lb[k] = f2 * r2[k] + f3 * r3[k];
+            }
+            if matrix {
+                let wa = (self.cell_a[c] + gd) / h2;
+                let ga = if rest { &r_ga } else { &self.consts.ga[tri] };
+                let gs = if rest { &r_gs } else { &self.consts.gs[tri] };
+                for k in 0..36 {
+                    loc[k] = wa * ga[k] + ws * gs[k];
+                }
+                if hold_turn {
+                    let wr = (turn_hold * self.cell_k0[c]) / h2;
+                    if wr > 0.0 {
+                        for p in 0..6 {
+                            let wr_p = wr * r3[p];
+                            for q in 0..6 {
+                                loc[p * 6 + q] += wr_p * r3[q];
+                            }
+                        }
+                    }
+                }
+            }
+            let e0 = self.e_s[t];
+            let e1 = self.e_s[t + 1];
+            let m = e1 - e0;
+            for kp in e0..e1 {
+                let fp = 2 * self.e_f[kp];
+                let wp = self.e_w[kp];
+                let cp = self.e_c[kp];
+                self.rhs[fp] += wp * lb[2 * cp];
+                self.rhs[fp + 1] += wp * lb[2 * cp + 1];
+                if !matrix {
+                    continue;
+                }
+                let base = self.s_s[t] + (kp - e0) * m;
+                let cp12 = 12 * cp;
+                for kq in e0..e1 {
+                    let w = wp * self.e_w[kq];
+                    let sl = self.s_slot[base + kq - e0] * 4;
+                    let r0 = cp12 + 2 * self.e_c[kq];
+                    let r1 = r0 + 6;
+                    a_mat.val[sl] += w * loc[r0];
+                    a_mat.val[sl + 1] += w * loc[r0 + 1];
+                    a_mat.val[sl + 2] += w * loc[r1];
+                    a_mat.val[sl + 3] += w * loc[r1 + 1];
+                }
+            }
+        }
+        const PIN: f64 = 1e-4;
+        let fp = self.pin_f;
+        let v = self.pin_v;
+        if matrix {
+            let sl = a_mat.dg[fp] * 4;
+            a_mat.val[sl] += PIN;
+            a_mat.val[sl + 3] += PIN;
+        }
+        self.rhs[2 * fp] += PIN * qx[v];
+        self.rhs[2 * fp + 1] += PIN * qy[v];
+        near_fold
+    }
+
+    pub fn inv_diag_top(&mut self) {
+        let top = self.levels.len() - 1;
+        inv_diag_bsr(&mut self.levels[top]);
+    }
+
+    pub fn galerkin(&mut self) {
+        let d = self.levels.len() - 1;
+        let max_n = self.levels.iter().map(|l| l.n).max().unwrap_or(0);
+        let mut mark = vec![0usize; max_n + 1];
+        for e in (0..d).rev() {
+            let (coarse_slice, fine_slice) = self.levels.split_at_mut(e + 1);
+            let c_mat = &mut coarse_slice[e];
+            let f_mat = &fine_slice[0];
+            let pr = &self.prols[e];
+            c_mat.val.fill(0.0);
+            let val = c_mat.val.as_mut_ptr();
+            let fv = f_mat.val.as_ptr();
+            for ii in 0..c_mat.n {
+                for k in c_mat.rs[ii]..c_mat.rs[ii + 1] {
+                    mark[c_mat.col[k]] = 4 * k;
+                }
+                for t in pr.ts[ii]..pr.ts[ii + 1] {
+                    let i = pr.tcol[t];
+                    let p_i = pr.tw[t];
+                    let k0 = f_mat.rs[i];
+                    let k1 = f_mat.rs[i + 1];
+                    let mut v = 4 * k0;
+                    for k in k0..k1 {
+                        let j = f_mat.col[k];
+                        let (a0, a1, a2, a3) = unsafe {
+                            (p_i * *fv.add(v), p_i * *fv.add(v + 1), p_i * *fv.add(v + 2), p_i * *fv.add(v + 3))
+                        };
+                        for u in pr.rs[j]..pr.rs[j + 1] {
+                            let w = pr.w[u];
+                            let q = mark[pr.col[u]];
+                            unsafe {
+                                *val.add(q) += w * a0;
+                                *val.add(q + 1) += w * a1;
+                                *val.add(q + 2) += w * a2;
+                                *val.add(q + 3) += w * a3;
+                            }
+                        }
+                        v += 4;
+                    }
+                }
+            }
+            inv_diag_bsr(c_mat);
+        }
+        inv_diag_bsr(&mut self.levels[d]);
+
+        // dense Cholesky on coarsest level 0
+        let c0 = &self.levels[0];
+        let m = c0.n * 2;
+        self.chol_m = m;
+        self.chol.resize(m * m, 0.0);
+        self.chol.fill(0.0);
+        self.chol_y.resize(m, 0.0);
+        for i in 0..c0.n {
+            for k in c0.rs[i]..c0.rs[i + 1] {
+                let j = c0.col[k];
+                let v = k * 4;
+                self.chol[2 * i * m + 2 * j] += c0.val[v];
+                self.chol[2 * i * m + 2 * j + 1] += c0.val[v + 1];
+                self.chol[(2 * i + 1) * m + 2 * j] += c0.val[v + 2];
+                self.chol[(2 * i + 1) * m + 2 * j + 1] += c0.val[v + 3];
+            }
+        }
+        let mut tr = 0.0f64;
+        for i in 0..m {
+            tr += self.chol[i * m + i];
+        }
+        let ridge = (1e-9 * tr) / (m as f64) + 1e-300;
+        for i in 0..m {
+            self.chol[i * m + i] += ridge;
+        }
+        for i in 0..m {
+            for j in 0..=i {
+                let mut s = self.chol[i * m + j];
+                let ri = i * m;
+                let rj = j * m;
+                for k in 0..j {
+                    s -= self.chol[ri + k] * self.chol[rj + k];
+                }
+                self.chol[ri + j] = if i == j { s.max(1e-300).sqrt() } else { s / self.chol[rj + j] };
+            }
+        }
+    }
+
+    fn vcycle_at(&mut self, d: usize) {
+        if d == 0 {
+            let m = self.chol_m;
+            let buf0 = &mut self.bufs[0];
+            let b = &buf0.b;
+            let x = &mut buf0.x;
+            for i in 0..m {
+                let mut s = b[i];
+                let ri = i * m;
+                for k in 0..i {
+                    s -= self.chol[ri + k] * self.chol_y[k];
+                }
+                self.chol_y[i] = s / self.chol[ri + i];
+            }
+            for i in (0..m).rev() {
+                let mut s = self.chol_y[i];
+                for k in (i + 1)..m {
+                    s -= self.chol[k * m + i] * x[k];
+                }
+                x[i] = s / self.chol[i * m + i];
+            }
+            return;
+        }
+        {
+            let c = &self.levels[d];
+            let b_buf = &mut self.bufs[d];
+            b_buf.x.fill(0.0);
+            gs_bsr(c, &mut b_buf.x, &b_buf.b, true);
+            mul_bsr(c, &b_buf.x, &mut b_buf.r);
+            for u in 0..b_buf.r.len() {
+                b_buf.r[u] = b_buf.b[u] - b_buf.r[u];
+            }
+        }
+        {
+            let pr = &self.prols[d - 1];
+            let nc = self.levels[d - 1].n;
+            let (coarse_bufs, fine_bufs) = self.bufs.split_at_mut(d);
+            let br = &fine_bufs[0].r;
+            let db = &mut coarse_bufs[d - 1].b;
+            for ii in 0..nc {
+                let mut a = 0.0f64;
+                let mut b = 0.0f64;
+                for t in pr.ts[ii]..pr.ts[ii + 1] {
+                    let i = 2 * pr.tcol[t];
+                    let w = pr.tw[t];
+                    a += w * br[i];
+                    b += w * br[i + 1];
+                }
+                db[2 * ii] = a;
+                db[2 * ii + 1] = b;
+            }
+        }
+        self.vcycle_at(d - 1);
+        {
+            let pr = &self.prols[d - 1];
+            let nf = self.levels[d].n;
+            let (coarse_bufs, fine_bufs) = self.bufs.split_at_mut(d);
+            let dx = &coarse_bufs[d - 1].x;
+            let bx = &mut fine_bufs[0].x;
+            for i in 0..nf {
+                let mut a = 0.0f64;
+                let mut b = 0.0f64;
+                for u in pr.rs[i]..pr.rs[i + 1] {
+                    let jj = 2 * pr.col[u];
+                    let w = pr.w[u];
+                    a += w * dx[jj];
+                    b += w * dx[jj + 1];
+                }
+                bx[2 * i] += a;
+                bx[2 * i + 1] += b;
+            }
+        }
+        {
+            let c = &self.levels[d];
+            let b_buf = &mut self.bufs[d];
+            gs_bsr(c, &mut b_buf.x, &b_buf.b, false);
+        }
+    }
+
+    pub fn pcg(&mut self, x: &mut [f64], tol: f64, max_it: u32) -> u32 {
+        let m = self.n_f * 2;
+        let top = self.levels.len() - 1;
+        mul_bsr(&self.levels[top], x, &mut self.pcg_qv);
+        let mut bn = 0.0f64;
+        for i in 0..m {
+            self.pcg_r[i] = self.rhs[i] - self.pcg_qv[i];
+            bn += self.rhs[i] * self.rhs[i];
+        }
+        bn = bn.sqrt();
+        if bn == 0.0 {
+            bn = 1.0;
+        }
+        self.bufs[top].b.copy_from_slice(&self.pcg_r);
+        self.vcycle_at(top);
+        self.pcg_z.copy_from_slice(&self.bufs[top].x);
+        self.pcg_p.copy_from_slice(&self.pcg_z);
+        let mut rz = 0.0f64;
+        for i in 0..m {
+            rz += self.pcg_r[i] * self.pcg_z[i];
+        }
+        let mut it = 0u32;
+        while it < max_it {
+            mul_bsr(&self.levels[top], &self.pcg_p, &mut self.pcg_qv);
+            let mut pq = 0.0f64;
+            for i in 0..m {
+                pq += self.pcg_p[i] * self.pcg_qv[i];
+            }
+            let al = rz / pq;
+            let mut rn = 0.0f64;
+            for i in 0..m {
+                x[i] += al * self.pcg_p[i];
+                self.pcg_r[i] -= al * self.pcg_qv[i];
+                rn += self.pcg_r[i] * self.pcg_r[i];
+            }
+            if rn.sqrt() / bn < tol {
+                it += 1;
+                break;
+            }
+            self.bufs[top].b.copy_from_slice(&self.pcg_r);
+            self.vcycle_at(top);
+            self.pcg_z.copy_from_slice(&self.bufs[top].x);
+            let mut rz2 = 0.0f64;
+            for i in 0..m {
+                rz2 += self.pcg_r[i] * self.pcg_z[i];
+            }
+            let be = rz2 / rz;
+            rz = rz2;
+            for i in 0..m {
+                self.pcg_p[i] = self.pcg_z[i] + be * self.pcg_p[i];
+            }
+            it += 1;
+        }
+        it
     }
 }
 
@@ -2993,5 +4988,102 @@ mod tests {
         }
         past_edge_fill_u8(&mut d, 10, 10, 254, 255, 5, 2, 1, 1);
         assert_ne!(d[5 * 10 + 9], 254);
+    }
+
+    #[test]
+    fn thin_pass_and_edge_extractors_work() {
+        // 30x20 grid: land=1 everywhere except a thin 3-cell-wide water channel across row 9..=11
+        let (w, h) = (30usize, 20usize);
+        let mut d = vec![1u8; w * h];
+        for j in 9..=11 {
+            for i in 4..26 {
+                d[j * w + i] = 0;
+            }
+        }
+        let pill = vec![0u8; w * h];
+        let mut band = vec![0u8; w * h];
+        let st = thin_pass_u8(&mut d, &pill, &mut band, w as u32, h as u32, 1.0, 0.0, 0.0, 254, 255, true, 8.0, 6.0, 1.5, 0.85);
+        assert_eq!(st[0], 1, "one thin water piece");
+        assert!(st[1] >= 1, "at least one band drawn");
+        assert!(band.iter().any(|&v| v == 1));
+
+        // coast edges around the water channel
+        let mut wm = vec![0u8; w * h];
+        let coast = extract_coast_edges_u8(&d, &mut wm, w as u32, h as u32, 254);
+        assert!(coast.len() >= 20 && coast.len() % 2 == 0);
+
+        // border edges between zone 1 (left) and zone 2 (right)
+        let mut d2 = vec![1u8; 64];
+        for j in 0..8 {
+            for i in 4..8 {
+                d2[j * 8 + i] = 2;
+            }
+        }
+        let near_t = vec![1u8; 64];
+        let mut held = vec![0u8; 255];
+        held[1] = 1;
+        held[2] = 1;
+        let mut tot = vec![0.0; 255];
+        let mut got = vec![0.0; 255];
+        let mut whole = vec![0u8; 255];
+        let b_edges = extract_border_edges_u8(&d2, &near_t, &held, 8, 8, 254, false, 0.5, &mut tot, &mut got, &mut whole);
+        assert_eq!(b_edges.len(), 16); // 8 vertical edges * 2 vertices
+        assert_eq!(whole[1], 1);
+        assert_eq!(whole[2], 1);
+    }
+
+    #[test]
+    fn bound_field_and_sheet_prob_solver_work() {
+        // bound_field_wasm propagates a high peak to its neighbours
+        let mut f = vec![0.0; 25];
+        f[12] = 2.0;
+        let mut dirty = vec![1u8; 25];
+        bound_field_wasm(&mut f, &mut dirty, 5, 5, 1.0, 40.0, 1.6);
+        assert!(f[11] > 1.0 && f[13] > 1.0 && f[7] > 1.0 && f[17] > 1.0);
+
+        // 1x1 cell (4 free vertices, 2 triangles) on a single level
+        let tv = [0i32, 1, 3, 0, 3, 2];
+        let tside = [1.0, 1.0];
+        let cell_a = [4.0];
+        let cell_s = [1.0];
+        let cell_k0 = [1.0];
+        let size_t = [2.0];
+        let kx = [1.0];
+        let ky = [1.0];
+        let e_s = [0i32, 3, 6];
+        let e_c = [0i32, 1, 2, 0, 1, 2];
+        let e_f = [0i32, 1, 3, 0, 3, 2];
+        let e_w = [1.0; 6];
+        // dense 4x4 BSR pattern
+        let a_rs = [0i32, 4, 8, 12, 16];
+        let a_col = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3];
+        let a_dg = [0i32, 5, 10, 15];
+        let s_s = [0i32, 9, 18];
+        let mut s_slot = Vec::with_capacity(18);
+        for t in 0..2 {
+            for p in 0..3 {
+                let fp = e_f[t * 3 + p];
+                for q in 0..3 {
+                    let fq = e_f[t * 3 + q];
+                    s_slot.push(fp * 4 + fq);
+                }
+            }
+        }
+        let mut solver = SheetProbSolver::new(
+            4, 2, 1.0, 0, 0, 10.0, 0.3, 0.4, false, 0.0,
+            &tv, &tside, &cell_a, &cell_s, &cell_k0, &size_t, &kx, &ky,
+            &e_s, &e_c, &e_f, &e_w, &s_s, &s_slot, &a_rs, &a_col, &a_dg,
+        );
+        let qx = [0.0, 1.0, 0.0, 1.0];
+        let qy = [0.0, 0.0, 1.0, 1.0];
+        solver.assemble(&qx, &qy, 0.3, true, true);
+        solver.galerkin();
+        let mut xy = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+        let it = solver.pcg(&mut xy, 1e-6, 10);
+        assert!(it >= 1 && it <= 10);
+        // cell should scale up from 1.0 toward target size 2.0
+        let dx = xy[2] - xy[0];
+        let dy = xy[5] - xy[1];
+        assert!((dx - 2.0).abs() < 1e-3 && (dy - 2.0).abs() < 1e-3, "expected ~2.0, got ({dx}, {dy})");
     }
 }

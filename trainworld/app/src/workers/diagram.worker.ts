@@ -19,10 +19,10 @@ import type { DiagramBorders, ZoneShape } from "../diagram/borders";
 import { placeCityNames, type CityNames, type ZoneLabel } from "../diagram/cityNames";
 import { groundSea, realWater, setChamferSolver, type ChamferSolver, type GroundSea, type RealWater, type WaterMask } from "../diagram/waterReal";
 import type { DiagramWater } from "../diagram/water";
-import { rubberSheet, sheetWarp, type Sheet } from "../diagram/sheet";
+import { rubberSheet, setSheetWasm, sheetWarp, type Sheet, type SheetWasm } from "../diagram/sheet";
 import { carryMap, riverCellM, setCarrySolver, setGridWasm, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type CarrySolverMaker, type GridWasm, type SheetLines } from "../diagram/sheetLines";
 import { setThinWasm, type ThinWasm } from "../diagram/sheetThin";
-import { wasmCarrySolver, wasmChamferSolver, wasmGridWasm, wasmLsqrSolver, wasmSepSolver, wasmThinWasm } from "../diagram/carryWasm";
+import { wasmCarrySolver, wasmChamferSolver, wasmGridWasm, wasmLsqrSolver, wasmSepSolver, wasmSheetWasm, wasmThinWasm } from "../diagram/carryWasm";
 import { thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
 import { fetchRange } from "./rangeFetch";
 
@@ -150,6 +150,7 @@ async function onSheet(m: Extract<ToDiagram, { kind: "graph" }>, at: { packs: st
   setChamferSolver(wasm?.chamfer ?? null);
   setGridWasm(wasm?.grid ?? null);
   setThinWasm(wasm?.thin ?? null);
+  setSheetWasm(wasm?.sheet ?? null);
   let sent = -1;
   const progress = (share: number) => {
     if (share - sent < 0.01) return;
@@ -211,6 +212,7 @@ type DiagramWasm = {
   chamfer: ChamferSolver | null;
   grid: GridWasm | null;
   thin: ThinWasm | null;
+  sheet: SheetWasm | null;
 };
 let wasmBundle: Promise<DiagramWasm | null> | null = null;
 const diagramWasm = () =>
@@ -224,6 +226,7 @@ const diagramWasm = () =>
         chamfer: wasmChamferSolver(w),
         grid: wasmGridWasm(w),
         thin: wasmThinWasm(w),
+        sheet: wasmSheetWasm(w),
       };
     })
     .catch((e) => {

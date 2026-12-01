@@ -8,6 +8,7 @@ import type { LsqrSolver } from "./lsqr";
 import type { SepSolverMaker } from "./layout";
 import type { ChamferSolver } from "./waterReal";
 import type { ThinWasm } from "./sheetThin";
+import type { SheetWasm } from "./sheet";
 
 type SolverClass = new (nx: number, ny: number, a: Float64Array) => WasmSolver;
 type SepClass = new (
@@ -57,7 +58,7 @@ export const wasmChamferSolver = (w: typeof TrackSim): ChamferSolver | null =>
   typeof w.chamfer_wasm === "function" ? (src, width, height, from1, cap) => w.chamfer_wasm(src, width, height, from1, cap) : null;
 
 export const wasmGridWasm = (w: typeof TrackSim): GridWasm | null =>
-  typeof w.rasterize_grid_u8 === "function"
+  typeof w.rasterize_grid_u8 === "function" && typeof w.extract_coast_edges_u8 === "function"
     ? {
         rasterizeU8: w.rasterize_grid_u8,
         rasterizeU16: w.rasterize_grid_u16,
@@ -67,14 +68,48 @@ export const wasmGridWasm = (w: typeof TrackSim): GridWasm | null =>
         majorityCleanU16: w.majority_clean_u16,
         dropSmallU8: w.drop_small_u8,
         dropSmallU16: w.drop_small_u16,
+        extractCoastEdgesU8: w.extract_coast_edges_u8,
+        extractCoastEdgesU16: w.extract_coast_edges_u16,
+        extractBorderEdgesU8: w.extract_border_edges_u8,
+        extractBorderEdgesU16: w.extract_border_edges_u16,
       }
     : null;
 
 export const wasmThinWasm = (w: typeof TrackSim): ThinWasm | null =>
-  typeof w.smooth_edges_u8 === "function"
+  typeof w.smooth_edges_u8 === "function" && typeof w.thin_pass_u8 === "function"
     ? {
         smoothEdgesU8: w.smooth_edges_u8,
         smoothEdgesU16: w.smooth_edges_u16,
         skeleton: w.skeleton_wasm,
+        thinPassU8: w.thin_pass_u8,
+        thinPassU16: w.thin_pass_u16,
+      }
+    : null;
+
+export const wasmSheetWasm = (w: typeof TrackSim): SheetWasm | null =>
+  typeof w.bound_field_wasm === "function" && typeof w.SheetProbSolver === "function"
+    ? {
+        boundField: w.bound_field_wasm,
+        makeProb: (
+          nF, nt, h, pinV, pinF, wFold, lo, tightFrom, holdTurn, turnHold,
+          tv, tside, cellA, cellS, cellK0, sizeT, kx, ky, eS, eC, eF, eW, sS, sSlot, aRs, aCol, aDg,
+        ) => {
+          const s = new w.SheetProbSolver(
+            nF, nt, h, pinV, pinF, wFold, lo, tightFrom, holdTurn, turnHold,
+            tv, tside, cellA, cellS, cellK0, sizeT, kx, ky, eS, eC, eF, eW, sS, sSlot, aRs, aCol, aDg,
+          );
+          return {
+            addCoarseLevel: (n, rs, col, dg, pRs, pCol, pW, pTs, pTcol, pTw) => s.add_coarse_level(n, rs, col, dg, pRs, pCol, pW, pTs, pTcol, pTw),
+            setSizeT: (st) => s.set_size_t(st),
+            setGuard: (g) => s.set_guard(g),
+            getGuard: () => s.get_guard(),
+            tighten: (qx, qy) => s.tighten(qx, qy),
+            assemble: (qx, qy, keep, hasKeep, matrix) => s.assemble(qx, qy, keep, hasKeep, matrix),
+            invDiagTop: () => s.inv_diag_top(),
+            galerkin: () => s.galerkin(),
+            pcg: (x, tol, maxIt) => s.pcg(x, tol, maxIt),
+            free: () => s.free(),
+          };
+        },
       }
     : null;

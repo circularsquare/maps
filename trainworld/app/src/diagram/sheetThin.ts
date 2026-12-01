@@ -11,6 +11,8 @@ export interface ThinWasm {
   smoothEdgesU8: (d: Uint8Array, pill: Uint8Array, band: Uint8Array, w: number, h: number, outVal: number, nozVal: number) => void;
   smoothEdgesU16: (d: Uint16Array, pill: Uint8Array, band: Uint8Array, w: number, h: number, outVal: number, nozVal: number) => void;
   skeleton: (img: Uint8Array, bw: number, bh: number) => void;
+  thinPassU8: (d: Uint8Array, pill: Uint8Array, band: Uint8Array, w: number, h: number, cell: number, x0: number, y0: number, outVal: number, nozVal: number, water: boolean, thinW: number, tolMax: number, minW: number, tolCell: number) => Uint32Array;
+  thinPassU16: (d: Uint16Array, pill: Uint8Array, band: Uint8Array, w: number, h: number, cell: number, x0: number, y0: number, outVal: number, nozVal: number, water: boolean, thinW: number, tolMax: number, minW: number, tolCell: number) => Uint32Array;
 }
 let thinWasm: ThinWasm | null = null;
 /** use the WASM smoothEdges/skeleton (sim/src/diagram.rs, T-2589) when set, or JavaScript when null */
@@ -52,6 +54,17 @@ const isZone = (G: MapGrid, v: number) => v > 0 && v < G.OUT && v !== G.NOZ;
 export function thinPass(G: MapGrid, water: boolean, o: ThinOptions, stats: ThinStats): void {
   const t0 = performance.now();
   const { w: W, h: H, cell } = G, N = W * H, CAP = 60000;
+  if (thinWasm && N >= 4096) {
+    const res = G.D instanceof Uint8Array
+      ? thinWasm.thinPassU8(G.D, G.pill, G.band, W, H, cell, G.x0, G.y0, G.OUT, G.NOZ, water, o.thinW, o.tolMax, o.minW, o.tolCell)
+      : thinWasm.thinPassU16(G.D, G.pill, G.band, W, H, cell, G.x0, G.y0, G.OUT, G.NOZ, water, o.thinW, o.tolMax, o.minW, o.tolCell);
+    stats.pieces += res[0];
+    stats.bands += res[1];
+    stats.skipped += res[2];
+    if (res[3]) stats.kept = (stats.kept ?? 0) + res[3];
+    stats.ms += performance.now() - t0;
+    return;
+  }
   const M = classMask(G, water);
   const dIn = chamfer(M, W, H, false, CAP);
   const r3 = Math.round((3 * o.thinW) / 2 / cell);

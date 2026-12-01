@@ -898,36 +898,45 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
   }
 
   // ---- coasts and borders
-  const wm = new Uint8Array(NC);
-  for (let c = 0; c < NC; c++) wm[c] = +(D[c] === 0 || D[c] === OUT);
-  const stm = new Uint8Array(NC);
-  for (let s = 0; s < n; s++) { const c = cellOf(SX[s], SY[s]); if (c >= 0) stm[c] = 1; }
-  const dS = chamfer(stm, GW, GH, true, 60000);
   const VW = GW + 1, VX = (v: number) => qx0 + (v % VW) * hd, VY = (v: number) => qy0 + Math.floor(v / VW) * hd;
   const seaCmd: number[] = [], scaled = (f: Float64Array) => Float64Array.from(f, (v) => v * K);
   const seaRings: Float64Array[] = [];
   if (withWater) {
+    const wm = new Uint8Array(NC);
+    let coastEdges: Int32Array | null = null;
+    if (gridWasm) {
+      coastEdges = D instanceof Uint8Array ? gridWasm.extractCoastEdgesU8(D, wm, GW, GH, OUT) : gridWasm.extractCoastEdgesU16(D, wm, GW, GH, OUT);
+    } else {
+      for (let c = 0; c < NC; c++) wm[c] = +(D[c] === 0 || D[c] === OUT);
+    }
+    const stm = new Uint8Array(NC);
+    for (let s = 0; s < n; s++) { const c = cellOf(SX[s], SY[s]); if (c >= 0) stm[c] = 1; }
+    const dS = chamfer(stm, GW, GH, true, 60000);
     // the coast's edges, water on the left, by vertex
     const eA: number[] = [], eB: number[] = [], outs = new Map<number, number[]>();
     const add = (a: number, b: number) => { let l = outs.get(a); if (!l) outs.set(a, (l = [])); l.push(eA.length); eA.push(a), eB.push(b); };
-    for (let j = 0; j < GH; j++) {
-      const row = j * GW, v0 = j * VW, v1 = v0 + VW;
-      if (wm[row] === 1) add(v1, v0);
-      for (let i = 0; i + 1 < GW; i++) {
-        const l = wm[row + i], r = wm[row + i + 1];
-        if (l !== r) (l ? add(v0 + i + 1, v1 + i + 1) : add(v1 + i + 1, v0 + i + 1));
+    if (coastEdges) {
+      for (let k = 0; k < coastEdges.length; k += 2) add(coastEdges[k], coastEdges[k + 1]);
+    } else {
+      for (let j = 0; j < GH; j++) {
+        const row = j * GW, v0 = j * VW, v1 = v0 + VW;
+        if (wm[row] === 1) add(v1, v0);
+        for (let i = 0; i + 1 < GW; i++) {
+          const l = wm[row + i], r = wm[row + i + 1];
+          if (l !== r) (l ? add(v0 + i + 1, v1 + i + 1) : add(v1 + i + 1, v0 + i + 1));
+        }
+        if (wm[row + GW - 1] === 1) add(v0 + GW, v1 + GW);
       }
-      if (wm[row + GW - 1] === 1) add(v0 + GW, v1 + GW);
-    }
-    for (let i = 0; i < GW; i++) if (wm[i] === 1) add(i, i + 1);
-    for (let j = 0; j + 1 < GH; j++) {
-      const row = j * GW, row1 = row + GW, v1 = (j + 1) * VW;
-      for (let i = 0; i < GW; i++) {
-        const d = wm[row + i], u = wm[row1 + i];
-        if (d !== u) (u ? add(v1 + i, v1 + i + 1) : add(v1 + i + 1, v1 + i));
+      for (let i = 0; i < GW; i++) if (wm[i] === 1) add(i, i + 1);
+      for (let j = 0; j + 1 < GH; j++) {
+        const row = j * GW, row1 = row + GW, v1 = (j + 1) * VW;
+        for (let i = 0; i < GW; i++) {
+          const d = wm[row + i], u = wm[row1 + i];
+          if (d !== u) (u ? add(v1 + i, v1 + i + 1) : add(v1 + i + 1, v1 + i));
+        }
       }
+      { const row = (GH - 1) * GW, v1 = GH * VW; for (let i = 0; i < GW; i++) if (wm[row + i] === 1) add(v1 + i + 1, v1 + i); }
     }
-    { const row = (GH - 1) * GW, v1 = GH * VW; for (let i = 0; i < GW; i++) if (wm[row + i] === 1) add(v1 + i + 1, v1 + i); }
     const used = new Uint8Array(eA.length);
     const run = (x: number, y: number, ux: number, uy: number, wetW: boolean) => { let t = 0; for (;;) { if (t >= 40) break; const c = cellOf(x + ux * t, y + uy * t); if (!(c >= 0 && (wm[c] === 1) === wetW)) break; t += 0.5 * hd; } return t; };
     for (let e0 = 0; e0 < eA.length; e0++) {
@@ -975,46 +984,56 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
     // a border between cells c and d: between two zones, one a line passes through, and either cell within trackKm of
     // track; or anywhere on a zone a line passes through more than wholeShare of whose borders that draws (T-2639)
     const whole = new Uint8Array(OUT + 1), allZ = o.allZones;
-    {
+    if (gridWasm) {
       const tot = new Float64Array(OUT + 1), got = new Float64Array(OUT + 1);
+      const bEdges = D instanceof Uint8Array
+        ? gridWasm.extractBorderEdgesU8(D, nearT, held, GW, GH, OUT, allZ, o.wholeShare, tot, got, whole)
+        : gridWasm.extractBorderEdgesU16(D, nearT, held, GW, GH, OUT, allZ, o.wholeShare, tot, got, whole);
+      for (let z = 1; z < OUT; z++) if (whole[z] === 1) wholeZones++;
+      if (detail) for (let z = 1; z < OUT && z <= shapes.length; z++) if (got[z] > 0) zoneShares.push([shapes[z - 1].id, got[z] / tot[z]]);
+      for (let k = 0; k < bEdges.length; k += 2) link(bEdges[k], bEdges[k + 1]);
+    } else {
+      {
+        const tot = new Float64Array(OUT + 1), got = new Float64Array(OUT + 1);
+        for (let j = 0; j < GH; j++) {
+          const row = j * GW;
+          for (let i = 0; i + 1 < GW; i++) {
+            const c = row + i, p = D[c], q = D[c + 1];
+            if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT) {
+              tot[p]++, tot[q]++;
+              if ((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[c + 1] === 1)) got[p]++, got[q]++;
+            }
+          }
+        }
+        for (let j = 0; j + 1 < GH; j++) {
+          const row = j * GW;
+          for (let i = 0; i < GW; i++) {
+            const c = row + i, d = c + GW, p = D[c], q = D[d];
+            if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT) {
+              tot[p]++, tot[q]++;
+              if ((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[d] === 1)) got[p]++, got[q]++;
+            }
+          }
+        }
+        for (let z = 1; z < OUT; z++) if (held[z] === 1 && tot[z] > 0 && got[z] > o.wholeShare * tot[z]) (whole[z] = 1), wholeZones++;
+        if (detail) for (let z = 1; z < OUT && z <= shapes.length; z++) if (got[z] > 0) zoneShares.push([shapes[z - 1].id, got[z] / tot[z]]);
+      }
       for (let j = 0; j < GH; j++) {
-        const row = j * GW;
+        const row = j * GW, v0 = j * VW, v1 = v0 + VW;
         for (let i = 0; i + 1 < GW; i++) {
           const c = row + i, p = D[c], q = D[c + 1];
-          if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT) {
-            tot[p]++, tot[q]++;
-            if ((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[c + 1] === 1)) got[p]++, got[q]++;
+          if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT && (((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[c + 1] === 1)) || whole[p] === 1 || whole[q] === 1)) {
+            link(v0 + i + 1, v1 + i + 1);
           }
         }
       }
       for (let j = 0; j + 1 < GH; j++) {
-        const row = j * GW;
+        const row = j * GW, v1 = (j + 1) * VW;
         for (let i = 0; i < GW; i++) {
           const c = row + i, d = c + GW, p = D[c], q = D[d];
-          if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT) {
-            tot[p]++, tot[q]++;
-            if ((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[d] === 1)) got[p]++, got[q]++;
+          if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT && (((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[d] === 1)) || whole[p] === 1 || whole[q] === 1)) {
+            link(v1 + i, v1 + i + 1);
           }
-        }
-      }
-      for (let z = 1; z < OUT; z++) if (held[z] === 1 && tot[z] > 0 && got[z] > o.wholeShare * tot[z]) (whole[z] = 1), wholeZones++;
-      if (detail) for (let z = 1; z < OUT && z <= shapes.length; z++) if (got[z] > 0) zoneShares.push([shapes[z - 1].id, got[z] / tot[z]]);
-    }
-    for (let j = 0; j < GH; j++) {
-      const row = j * GW, v0 = j * VW, v1 = v0 + VW;
-      for (let i = 0; i + 1 < GW; i++) {
-        const c = row + i, p = D[c], q = D[c + 1];
-        if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT && (((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[c + 1] === 1)) || whole[p] === 1 || whole[q] === 1)) {
-          link(v0 + i + 1, v1 + i + 1);
-        }
-      }
-    }
-    for (let j = 0; j + 1 < GH; j++) {
-      const row = j * GW, v1 = (j + 1) * VW;
-      for (let i = 0; i < GW; i++) {
-        const c = row + i, d = c + GW, p = D[c], q = D[d];
-        if (p !== q && p > 0 && p < OUT && q > 0 && q < OUT && (((held[p] === 1 || held[q] === 1) && (allZ || nearT[c] === 1 || nearT[d] === 1)) || whole[p] === 1 || whole[q] === 1)) {
-          link(v1 + i, v1 + i + 1);
         }
       }
     }
@@ -1063,24 +1082,43 @@ export function sheetMap(lines: SheetLines, g: DiagramGraph, shapes: ZoneShape[]
         if (ja === jb) labs.add(zl(Math.min(ia, ib), ja - 1)), labs.add(zl(Math.min(ia, ib), ja));
         else labs.add(zl(ia - 1, Math.min(ja, jb))), labs.add(zl(ia, Math.min(ja, jb)));
       }
+      const endR2 = (1.5 * hd) * (1.5 * hd), halfHd = 0.5 * hd;
       const keeps = (i: number, j: number, bx: number, by: number) => {
-        const bent = bx === bx, wx = bent ? [px[i], bx, px[j]] : [px[i], px[j]], wy = bent ? [py[i], by, py[j]] : [py[i], py[j]];
+        const bent = bx === bx, pxi = px[i], pyi = py[i], pxj = px[j], pyj = py[j];
         // on the chain's zones: samples along the way, half a cell apart, but a cell and a half from its ends
-        for (let k = 0; k + 1 < wx.length; k++) {
-          const L = Math.hypot(wx[k + 1] - wx[k], wy[k + 1] - wy[k]), m = Math.ceil(L / (0.5 * hd));
+        const checkSeg = (ax: number, ay: number, cx: number, cy: number) => {
+          const dx = cx - ax, dy = cy - ay, L = Math.sqrt(dx * dx + dy * dy), m = Math.ceil(L / halfHd);
+          if (m === 0) {
+            const d0 = (ax - pxi) * (ax - pxi) + (ay - pyi) * (ay - pyi), d1 = (ax - pxj) * (ax - pxj) + (ay - pyj) * (ay - pyj);
+            if (d0 >= endR2 && d1 >= endR2) { const c = cellOf(ax, ay); if (c < 0 || !labs.has(D[c])) return false; }
+            return true;
+          }
+          const inv = 1 / m;
           for (let t = 0; t <= m; t++) {
-            const x = wx[k] + ((wx[k + 1] - wx[k]) * t) / m, y = wy[k] + ((wy[k + 1] - wy[k]) * t) / m;
-            if (Math.hypot(x - px[i], y - py[i]) < 1.5 * hd || Math.hypot(x - px[j], y - py[j]) < 1.5 * hd) continue;
+            const x = ax + dx * (t * inv), y = ay + dy * (t * inv);
+            const d0 = (x - pxi) * (x - pxi) + (y - pyi) * (y - pyi);
+            if (d0 < endR2) continue;
+            const d1 = (x - pxj) * (x - pxj) + (y - pyj) * (y - pyj);
+            if (d1 < endR2) continue;
             const c = cellOf(x, y);
             if (c < 0 || !labs.has(D[c])) return false;
           }
+          return true;
+        };
+        if (bent) {
+          if (!checkSeg(pxi, pyi, bx, by) || !checkSeg(bx, by, pxj, pyj)) return false;
+        } else {
+          if (!checkSeg(pxi, pyi, pxj, pyj)) return false;
         }
         let x0 = bent ? bx : Infinity, y0 = bent ? by : Infinity, x1 = bent ? bx : -Infinity, y1 = bent ? by : -Infinity;
-        for (let k = i; k <= j; k++) (x0 = Math.min(x0, px[k])), (x1 = Math.max(x1, px[k])), (y0 = Math.min(y0, py[k])), (y1 = Math.max(y1, py[k]));
+        for (let k = i; k <= j; k++) {
+          const xk = px[k], yk = py[k];
+          if (xk < x0) x0 = xk; if (xk > x1) x1 = xk;
+          if (yk < y0) y0 = yk; if (yk > y1) y1 = yk;
+        }
         return !near(x0 - 1, y0 - 1, x1 + 1, y1 + 1, (s) => {
           const x = SX[s], y = SY[s];
-          let dw = Infinity;
-          for (let k = 0; k + 1 < wx.length; k++) dw = Math.min(dw, segD(x, y, wx[k], wy[k], wx[k + 1], wy[k + 1]));
+          const dw = bent ? Math.min(segD(x, y, pxi, pyi, bx, by), segD(x, y, bx, by, pxj, pyj)) : segD(x, y, pxi, pyi, pxj, pyj);
           if (dw < 1) {
             let dr = Infinity;
             for (let k = i; k < j; k++) dr = Math.min(dr, segD(x, y, px[k], py[k], px[k + 1], py[k + 1]));
@@ -1238,6 +1276,10 @@ export interface GridWasm {
   majorityCleanU16: (d: Uint16Array, pill: Uint8Array, gw: number, gh: number, outVal: number) => void;
   dropSmallU8: (d: Uint8Array, pill: Uint8Array, gw: number, gh: number, outVal: number, nozVal: number, hd2: number) => void;
   dropSmallU16: (d: Uint16Array, pill: Uint8Array, gw: number, gh: number, outVal: number, nozVal: number, hd2: number) => void;
+  extractCoastEdgesU8: (d: Uint8Array, wm: Uint8Array, gw: number, gh: number, outVal: number) => Int32Array;
+  extractCoastEdgesU16: (d: Uint16Array, wm: Uint8Array, gw: number, gh: number, outVal: number) => Int32Array;
+  extractBorderEdgesU8: (d: Uint8Array, nearT: Uint8Array, held: Uint8Array, gw: number, gh: number, outVal: number, allZ: boolean, wholeShare: number, tot: Float64Array, got: Float64Array, whole: Uint8Array) => Int32Array;
+  extractBorderEdgesU16: (d: Uint16Array, nearT: Uint8Array, held: Uint8Array, gw: number, gh: number, outVal: number, allZ: boolean, wholeShare: number, tot: Float64Array, got: Float64Array, whole: Uint8Array) => Int32Array;
 }
 let gridWasm: GridWasm | null = null;
 export const setGridWasm = (w: GridWasm | null) => void (gridWasm = w);
