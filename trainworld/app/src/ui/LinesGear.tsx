@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import { t } from "../i18n";
 import { LINE_COLS, linesView, setOff, type LineCol } from "../game/linesView";
+import { MODES } from "../game/modes";
 import { Icon } from "./widgets";
 
-/** a line type's icon and name, by the Type column's rank: train, high speed, tram, bus, ferry */
-export const TYPE_ICONS = [Icon.train, Icon.highSpeed, Icon.tram, Icon.bus, Icon.ferry];
-export const typeName = (rank: number) => [t("settingsTab.shapeTrain"), t("toolBar.highSpeed"), t("toolBar.tram"), t("buildTab.bus"), t("buildTab.ferry")][rank];
+/** a line type's icon and name, by the Type column's rank (game/modes.ts order) */
+export const TYPE_ICONS = MODES.map((m) => Icon[m.icon]);
+export const typeName = (rank: number) => { const m = MODES[rank]; return m ? t(m.name) : ""; };
 const colName = (c: LineCol) => ({ city: t("linesTab.colCity"), riders: t("linesTab.colRiders"), money: t("linesTab.colMoney"), trains: t("linesTab.colTrains"), kind: t("linesTab.colType") })[c];
 
 /** `modes` and `cities` are the choices the game has (a section with fewer than two is left out); `leftOut` the

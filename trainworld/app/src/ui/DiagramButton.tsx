@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import { diagramBullets, diagramBusLayout, diagramModes, lineKinds, diagramProgress, diagramReady, diagramShown, diagramWater, diagramWidth, saveDiagramPicture, type DiagramMode } from "../diagram/view";
 import { WIDTH_MAX, WIDTH_MIN } from "../diagram/draw";
 import { t, type MessageKey } from "../i18n";
+import { MODES as ALL_MODES, type ModeSpec } from "../game/modes";
 import { world } from "../game/world";
 import { BusyTag } from "./BusyTag";
 import { ShareButton } from "./Community";
@@ -30,12 +31,9 @@ export function DiagramButton() {
   </button>;
 }
 
-const MODES: { mode: DiagramMode; tip: MessageKey; icon: () => JSX.Element }[] = [
-  { mode: "train", tip: "diagramButton.showTrains", icon: Icon.train },
-  { mode: "tram", tip: "diagramButton.showTrams", icon: Icon.tram },
-  { mode: "bus", tip: "diagramButton.showBuses", icon: Icon.bus },
-  { mode: "ferry", tip: "diagramButton.showFerries", icon: Icon.ferry },
-];
+const MODES: { mode: DiagramMode; tip: MessageKey; icon: () => JSX.Element }[] =
+  ALL_MODES.filter((m): m is ModeSpec & { diagram: NonNullable<ModeSpec["diagram"]> } => m.diagram !== undefined)
+    .map((m) => ({ mode: m.diagram.mode, tip: m.diagram.tip, icon: Icon[m.icon] }));
 
 /** T-3360: a toggle per kind of line the network has, when it has more than one kind */
 function ModeButtons() {

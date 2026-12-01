@@ -3,7 +3,8 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { levelLabel } from "../game/format";
-import { inkOn, levelColour, MODE_ICON_COLOURS } from "../game/palette";
+import { inkOn, levelColour } from "../game/palette";
+import { MODES } from "../game/modes";
 import { IDLE_TIP, isIdleLine } from "../game/lineRunning";
 import { PLANE_PATH } from "../map/glyphs";
 import { bulletDraw, bulletEpoch, bulletText, bulletTextSoon, type BulletDraw } from "./bullet";
@@ -545,14 +546,9 @@ export function LevelToggles({ hidden, onToggle }: { hidden: ReadonlySet<Level>;
   );
 }
 
-/** T-4400, T-4423: the kinds of line in the Lines tab's Type order, with its icons and station/track-tool mode colours */
-export const SHOW_MODES: [TransitMode, () => JSX.Element, string][] = [
-  ["train", Icon.train, MODE_ICON_COLOURS.rail],
-  ["hsr", Icon.highSpeed, MODE_ICON_COLOURS.hsr],
-  ["tram", Icon.tram, MODE_ICON_COLOURS.tram],
-  ["bus", Icon.bus, MODE_ICON_COLOURS.bus],
-  ["ferry", Icon.ferry, MODE_ICON_COLOURS.ferry],
-];
+/** T-4400, T-4423, T-4479: the kinds of line in the Lines tab's Type order, with its icons and station/track-tool mode colours */
+export const SHOW_MODES: [TransitMode, () => JSX.Element, string][] =
+  MODES.map((m) => [m.id, Icon[m.icon], m.colour]);
 
 /** T-4400, T-4406, T-4423: a button per kind of line, lit in the mode's colour like the level buttons while drawn, pale while hidden; a click hides or shows it. */
 export function ModeToggles({ hidden, onToggle }: { hidden: ReadonlySet<TransitMode>; onToggle: (m: TransitMode) => void }) {

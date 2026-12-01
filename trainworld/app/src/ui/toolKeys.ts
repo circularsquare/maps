@@ -1,6 +1,7 @@
 // The build tools and the keys that pick things (main.ts, HelpPanel.tsx, the Dock, the Build and Settings tabs).
 
 import type { JSX } from "preact";
+import { MODE_KEYS } from "../game/modes";
 import { BASE_LEVELS, type Level } from "../game/types";
 import { closeNetworkView, inClickOrder, isBuildTool, tool, type Tab, type Tool } from "../game/ui";
 import { live } from "../map/live";
@@ -34,9 +35,9 @@ export const TOOL_KEYS: Record<string, Tool> = Object.fromEntries(TOOLS.map(([id
  * it is. Compared lowercase, so Caps Lock does not matter. */
 export const TRIP_KEY = "t";
 /** T-1464: a new bus line, from any tab (handled by map/busDraw.ts, before main.ts's keys). U since T-1819. */
-export const BUS_KEY = "u";
+export const BUS_KEY = MODE_KEYS.bus!;
 /** T-2194: a new ferry line, from any tab (map/ferryDraw.ts, as the bus key). */
-export const FERRY_KEY = "o";
+export const FERRY_KEY = MODE_KEYS.ferry!;
 /** T-2338: cycles the demand bubbles None, Homes, Destinations, Total, from any tab. */
 export const DEMAND_KEY = "d";
 /** T-2338: the Select tool's enable or disable of the picked blueprints (map/blueprintBox.ts). */

@@ -14,6 +14,7 @@ import { display } from "./ui";
 import { linesById, stopsById, world } from "./world";
 import { metresBetween } from "./walks";
 import { zonesLoaded } from "./zones";
+import { MODE_BY_ID } from "./modes";
 import { t } from "../i18n";
 
 export type TransitMode = "ferry" | "tram" | "train" | "hsr" | "bus";
@@ -28,15 +29,7 @@ export const TRANSIT_COLOURS: Record<TransitMode, string> = {
   hsr: "#1d2a8c",
   bus: "#9145d2",
 };
-export function transitName(m: TransitMode): string {
-  switch (m) {
-    case "ferry": return t("transitModes.ferry");
-    case "tram": return t("transitModes.tram");
-    case "train": return t("transitModes.train");
-    case "hsr": return t("transitModes.hsr");
-    case "bus": return t("transitModes.bus");
-  }
-}
+export const transitName = (m: TransitMode): string => t(MODE_BY_ID[m].name);
 
 /** Each kind's share of the transit trips, 0-1, summing to 1. */
 export type TransitShares = Record<TransitMode, number>;

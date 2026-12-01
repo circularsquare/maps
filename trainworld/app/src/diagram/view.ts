@@ -57,7 +57,8 @@ import { complexTip, type TipLine } from "../map/networkTips";
 import { dailyRiders } from "../map/trackHover";
 import { factRow, lineBullet } from "../map/trackTagRows";
 import { TAG_OFFSET_PX, tagLines } from "../map/labelLayout";
-import { ACTION_KEYS, BUS_KEY, FERRY_KEY, TOOL_KEYS, TRIP_KEY } from "../ui/toolKeys";
+import { ROUTE_MODE_KEYS } from "../game/modes";
+import { ACTION_KEYS, TOOL_KEYS, TRIP_KEY } from "../ui/toolKeys";
 import { hiddenLines, hiddenModes } from "../game/lineVisibility";
 import { hidden } from "../map/visibility";
 import type { ThinIn } from "./thin";
@@ -126,8 +127,8 @@ const CLICK_PX = 4;
 /** the saved picture: a pitch of at most this many px, smaller where the picture would pass these */
 const PICTURE_PITCH_PX = 10, PICTURE_MAX_SIDE = 16000, PICTURE_MAX_AREA = 120e6, PICTURE_MARGIN_PX = 24;
 
-/** keys that build, so go back to the map first (TOOL_KEYS, ACTION_KEYS and the bus, ferry and trip keys) */
-const BUILD_KEYS = new Set([...Object.keys(TOOL_KEYS), ...Object.keys(ACTION_KEYS), BUS_KEY, FERRY_KEY, TRIP_KEY]);
+/** keys that build, so go back to the map first (TOOL_KEYS, ACTION_KEYS, the route-mode keys and the trip key) */
+const BUILD_KEYS = new Set([...Object.keys(TOOL_KEYS), ...Object.keys(ACTION_KEYS), ...ROUTE_MODE_KEYS, TRIP_KEY]);
 
 let saver: (() => void) | null = null;
 /** the whole diagram as a PNG, "<game name> diagram.png" */

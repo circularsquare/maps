@@ -84,14 +84,15 @@ export function showAllShown() { showAllLevels(); showAllModes(); }
 /** `hiddenModes` as `MODE_BIT` bits. */
 export const modeBits = (s: ReadonlySet<TransitMode>) => [...s].reduce<number>((m, x) => m | MODE_BIT[x], 0);
 
-/** T-4400: each node's kinds of track, and each edge's, as `MODE_BIT` bits (kept while the edges are) */
-const trackModeMemo = new WeakMap<object, { nodes: Map<number, number>; edges: Map<number, number> }>();
+/** T-4400: each node's kinds of track, each edge's, and all edges' combined (`all`), as `MODE_BIT` bits (kept while the edges are) */
+const trackModeMemo = new WeakMap<object, { nodes: Map<number, number>; edges: Map<number, number>; all: number }>();
 export function trackModes(w: WorldView) {
   let m = trackModeMemo.get(w.edges);
   if (!m) {
-    m = { nodes: new Map(), edges: new Map() };
+    m = { nodes: new Map(), edges: new Map(), all: 0 };
     for (const e of w.edges) {
       const b = edgeMode(e);
+      m.all |= b;
       m.edges.set(e.id, b);
       m.nodes.set(e.a, (m.nodes.get(e.a) ?? 0) | b);
       m.nodes.set(e.b, (m.nodes.get(e.b) ?? 0) | b);

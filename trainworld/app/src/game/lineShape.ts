@@ -14,7 +14,6 @@ export const isLineShape = (v: unknown): v is PickShape => typeof v === "string"
 /** Each mode's shape until the player sets another in Settings: the bullets as they were before shapes
  * could be chosen (T-1464 a bus's rounded square, T-2194 a ferry's pill). */
 export const MODE_SHAPES: Readonly<Record<Vehicle, LineShape>> = { train: "circle", tram: "circle", bus: "square", boat: "pill" };
-export const SHAPE_MODES: readonly Vehicle[] = ["train", "tram", "bus", "boat"];
 
 /** The shapes in a save's header, only valid entries kept. */
 export function shapesFrom(v: unknown): Map<string, LineShape> {

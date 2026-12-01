@@ -17,8 +17,7 @@ import { coresAuto, coresCapped, coresChanged, coresEstimate, coresMax, coresPic
 import { mobileDevice } from "../workers/deviceMemory";
 import { Check, Icon, LevelToggles, ModeToggles, Segmented, ShapePicker, Stepper } from "./widgets";
 import { hiddenLevels, hiddenModes, hideBlueprints, hideBlueprintsView, showAllShown, toggleLevel, toggleMode } from "../game/lineVisibility";
-import { SHAPE_MODES } from "../game/lineShape";
-import type { Vehicle } from "../game/vehicle";
+import { SHAPE_MODES } from "../game/modes";
 import { Credits } from "./Credits";
 import { helpOpen } from "./HelpPanel";
 import { HELP_KEY } from "./toolKeys";
@@ -36,7 +35,6 @@ import { edit, world } from "../game/world";
 
 const THEME_NAME: Record<Theme, MessageKey> = { pink: "settingsTab.pink", blue: "settingsTab.blue", green: "settingsTab.green" };
 const SHADE_NAME: Record<Shade, MessageKey> = { light: "settingsTab.light", dark: "settingsTab.dark" };
-const MODE_NAME: Record<Vehicle, MessageKey> = { train: "settingsTab.shapeTrain", tram: "settingsTab.shapeTram", bus: "settingsTab.shapeBus", boat: "settingsTab.shapeFerry" };
 type DayShown = "average" | "weekday" | "saturday" | "sunday" | "away" | "out" | "back";
 const SCHEME_OPTIONS: [BubbleScheme, MessageKey][] = [["mode", "settingsTab.scheme3"], ["ramp", "settingsTab.scheme2"], ["purpose", "settingsTab.schemePurpose"], ["colorblind", "settingsTab.schemeColorblind"]];
 const DAY_OPTIONS: [DayShown, MessageKey][] = [["average", "settingsTab.average"], ["weekday", "settingsTab.weekday"], ["saturday", "settingsTab.sat"], ["sunday", "settingsTab.sun"]];
@@ -246,9 +244,9 @@ export function SettingsTab() {
       <MemoryRow />
       <div class="h">{t("settingsTab.lineShapes")}</div>
       <div class="shape-grid">
-        {SHAPE_MODES.map((m) => (
+        {SHAPE_MODES.map(({ vehicle: m, name }) => (
           <div class="slider">
-            <span>{t(MODE_NAME[m])}</span>
+            <span>{t(name)}</span>
             <ShapePicker value={d.modeShapes[m]} onChange={(s) => setDisplay("modeShapes", { ...display.peek().modeShapes, [m]: s })} />
           </div>
         ))}
