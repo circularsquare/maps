@@ -1,4 +1,4 @@
-// Pack downloading, opening, closing, reach calculation and failure retry (split from demandClient.ts, T-2374).
+// Pack downloading, opening, closing, reach calculation and failure retry (T-2374).
 
 import { t } from "../i18n";
 import { activeCity, CITIES, cityById, viewedZone, type CityId } from "../game/cities";
@@ -113,7 +113,6 @@ export class DemandClientPacks {
   viewHeld: boolean;
   private reach = new WeakMap<Service, Set<CityId>>();
   private nearZones = new WeakMap<Service, Near>();
-  /** footprints being fetched for the reach test */
   private fetchingFootprints = new Set<CityId>();
   /** the last reach worked out, by its stations' positions (`nearOf`'s key); none kept while a
    * footprint has failed, since it may load later and change the reach */
@@ -448,7 +447,6 @@ export class DemandClientPacks {
     return !!this.h.log.find((s) => s.version === v)?.cities.includes(id);
   }
 
-  /** Every city in `need` and the market packs wanted are open in every worker. */
   allOpen(need: Set<CityId>): boolean {
     return this.h.ready === this.h.workers.length && this.marketWanted.every((id) => this.h.opened.has(marketItem(id))) && [...need].every((id) => this.h.opened.has(id));
   }
@@ -717,7 +715,6 @@ export class DemandClientPacks {
     }
   }
 
-  /** Download one pack file once, counting its bytes as they arrive. */
   private async downloadOnce(file: string, high = false): Promise<Uint8Array> {
     const token = {};
     this.downloadsOpen.set(token, performance.now());
@@ -832,7 +829,7 @@ export class DemandClientPacks {
       log.downloadedAt = performance.now();
       this.recovered(id);
       // T-351: fetched before the reach was known: bare if it is known now and leaves the zone out,
-      // else in every worker (a save's network comes after its viewed pack, which then opens as before)
+      // else in every worker (a save's network comes after its viewed pack)
       let bare = mode === "bare";
       if (mode === "undecided") {
         this.h.fetchingUndecided.delete(id);
@@ -881,7 +878,6 @@ export class DemandClientPacks {
   private bareFirst(id: CityId): boolean {
     return (this.bareAfterFinal() && !cityDemandViews.peek().has(id) && !this.h.bareOpen.has(id) && !this.h.bareKept.has(id)) || this.bubblesBare(id);
   }
-  /** outside a load, with a final result shown */
   private bareAfterFinal(): boolean {
     return !this.inGameLoad() && !!demandView.peek()?.final;
   }
@@ -1052,7 +1048,6 @@ export class DemandClientPacks {
     if (any) this.ensure();
   }
 
-  /** `ids` without the zones whose pack is waiting to be tried again. */
   withoutBroken(ids: Set<CityId>): Set<CityId> {
     for (const id of ids) if (this.broken.has(id)) ids.delete(id);
     return ids;
@@ -1108,14 +1103,11 @@ export class DemandClientPacks {
     this.h.onOpen = this.h.onOpen.filter((w) => ((this.h.opened.has(w.item) && all) || this.h.bareOpen.has(w.item) ? (w.f(true), false) : true));
   }
 
-  /** `item` is open in no worker. */
   unack(item: string) {
     this.h.acks.delete(item);
     for (const by of this.h.ackedBy) by?.delete(item);
   }
 
-  /** Resolves when `item` is open in every worker, or bare in the aux worker (false if the pool
-   * failed). */
   whenOpen(item: string): Promise<boolean> {
     if (this.h.failed) return Promise.resolve(false);
     if ((this.h.opened.has(item) && this.h.ready === this.h.workers.length) || this.h.bareOpen.has(item as CityId)) return Promise.resolve(true);

@@ -1,4 +1,4 @@
-// Pool sizing, Cores slider helpers, shared types, constants and service conversion (split from demandClient.ts, T-2374).
+// Pool sizing, Cores slider helpers, shared types, constants and service conversion (T-2374).
 
 import { CITIES, LEGACY_FRAME, type CityId } from "../game/cities";
 import type { FrameSpec } from "../game/frame";
@@ -103,13 +103,11 @@ export function poolIn(perWorker: number, max: number, room: number): number {
 export function poolBytes(perWorker: number, n: number): number {
   return SPLIT === "plan" ? perWorker + (n - 1) * SPLIT_EXTRA : n * perWorker;
 }
-/** `SOLVING_SHARE`, or SPLIT_SHARE under `?split=1` */
 export const solvingShare = () => (SPLIT === "plan" ? SPLIT_SHARE : SOLVING_SHARE);
 
 /** stage A's share of the budget applies (T-3373): not once the player has picked a count (T-3932) */
 export const shareCapped = (picked: number | null) => workersAsked() === null && picked === null;
 
-/** `?demandWorkers=N` (1-5), else null */
 export function workersAsked(): number | null {
   const q = Number(new URLSearchParams(location.search).get("demandWorkers"));
   return Number.isInteger(q) && q >= 1 && q <= PERIODS.length ? q : null;
@@ -122,8 +120,7 @@ export function coresByRule(): number {
   return deviceGB() === undefined ? Math.min(byThreads, 2) : byThreads;
 }
 /** T-3932: the Cores slider's most: one solving worker a core (browsers count each core's two threads), at most one a
- * period; 1 in a 32-bit browser (`poolSize`), where the slider is not shown. "Use more cores" (half the threads less
- * one) and Auto's rule are always within it. */
+ * period; 1 in a 32-bit browser (`poolSize`), where the slider is not shown. Auto's rule is always within it. */
 export function coresMax(): number {
   if (addressLimited()) return 1;
   return Math.max(1, Math.min(PERIODS.length, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
@@ -168,7 +165,7 @@ export function rememberPoolCap(n: number) {
   try { sessionStorage.setItem(POOL_CAP_KEY, String(Math.min(n, rememberedPoolCap()))); } catch { /* storage blocked */ }
 }
 /** T-3932: the player moved the Cores slider: the next load runs their pick, and a load that runs out of memory on it
- * is opened again with fewer as before (T-3933) */
+ * is opened again with fewer (T-3933) */
 export function forgetPoolCap() {
   forgetCapAtLeave = false;
   try { sessionStorage.removeItem(POOL_CAP_KEY); } catch { /* storage blocked */ }

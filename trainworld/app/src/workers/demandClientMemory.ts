@@ -1,4 +1,4 @@
-// Worker recovery, memory management, pool resize/redeal and Cores slider estimates (split from demandClient.ts, T-2374).
+// Worker recovery, memory management, pool resize/redeal and Cores slider estimates (T-2374).
 
 import type { CityId } from "../game/cities";
 import { buildChanged } from "../game/staleBuild";
@@ -174,7 +174,7 @@ export class DemandClientMemory {
 
   /** Worker `i`'s WASM panicked (or ran out of memory), leaving its objects unusable: a new worker
    * takes its place, reopens what it held and the solve is sent again. A second panic before a
-   * replacement has seen a solve through, or more than MAX_RESPAWNS, stops the pool as before: the
+   * replacement has seen a solve through, or more than MAX_RESPAWNS, stops the pool: the
    * cause is then one a fresh worker does not cure (most likely memory, T-1169). `planned`
    * (T-1205): an idle worker restarted to give back its memory, which counts toward neither. */
   workerDied(i: number, why: string, planned = false, download = false) {
@@ -610,7 +610,6 @@ export class DemandClientMemory {
     if (n < this.h.computeN) { this.shrink(n, `about ${mb(perWorker)} MB a solving worker by the save's zones`); noteLoadWorkers(n); } // i18n-ignore (T-3933: a planned cut is what the load runs)
   }
 
-  /** Recount `acks` from `ackedBy` for each worker's current holdings. */
   private recountAcks() {
     this.h.acks.clear();
     for (let i = 0; i < this.h.ackedBy.length; i++) {
@@ -735,7 +734,6 @@ export class DemandClientMemory {
   }
 
   // --- T-3932: Settings' Cores slider ---
-  /** the solving workers now */
   running = () => this.h.computeN;
   /** T-3932: the solving workers running when memory (Auto's limit or a real out-of-memory) holds the pool below
    * what Auto or the player's pick asked for; null otherwise */

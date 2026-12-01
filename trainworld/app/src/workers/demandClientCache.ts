@@ -1,4 +1,4 @@
-// Main-thread demand cache read, write, stand-in and ahead-of-network loading (split from demandClient.ts, T-2374).
+// Main-thread demand cache read, write, stand-in and ahead-of-network loading (T-2374).
 
 import { activeCity, cityById, type CityId } from "../game/cities";
 import { DEMAND_DAYS } from "../game/days";
@@ -265,7 +265,6 @@ export class DemandClientCache {
     this.h.checkHold();
   }
 
-  /** The figures shown are the cache's. */
   cacheShown(): boolean {
     return this.h.days[0]?.view?.version === CACHE_VERSION;
   }
@@ -313,7 +312,7 @@ export class DemandClientCache {
   /**
    * T-789: the cache written by a worker of its own (`cacheWrite.worker.ts`), the corridors copied a
    * day per task and transferred, since cloning them into IndexedDB took the main thread longer
-   * than a frame. Where no worker starts, written here as before.
+   * than a frame. Where no worker starts, written on the main thread.
    */
   private async writeStored(slot: string, hash: string, v: StoredDemand): Promise<boolean> {
     if (!this.cacheWriter) {

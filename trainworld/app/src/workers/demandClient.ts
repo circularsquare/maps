@@ -10,7 +10,7 @@
 //   only), no solve covers it and none is started for it. A station built within reach opens it
 //   in every worker, and the solves cover it from then on. T-351: at startup the viewed zone's
 //   pack is fetched before the network's reach is known; it opens bare if the reach is known by
-//   the time it has downloaded and leaves the zone out, else in every worker as before. A new
+//   the time it has downloaded and leaves the zone out, else in every worker. A new
 //   game (`?new=1`) has no stations, so its reach is known at once and the viewed zone opens bare.
 // - T-301: packs (and the market) nobody needs any more close in every worker (`sweep`).
 // - Reports what it is loading (game/loading.ts `loadProgress`) and releases a loaded game's
@@ -258,7 +258,6 @@ class DemandClient {
   private airportVisitors = 0;
   readonly start: { packMs?: number; postMs?: number; workers: { wasmMs: number; openMs: number; warmMs: number; memBytes: number; maxMemBytes?: number }[]; loads: LoadLog[] } = { workers: [], loads: [] };
   status = "loading";
-  /** the pool has stopped (`fail`) */
   private get failed() { return this.status.startsWith("failed"); }
 
   // --- what is loaded (T-149) ---
@@ -1331,7 +1330,6 @@ class DemandClient {
   }
 
   // --- T-3427: edits made while paused, solved once the game runs ---
-  /** the newest network held while paused, or null */
   private pausedSnap: NetworkSnapshot | null = null;
   private pausedAt = 0;
   private pauseWatch: (() => void) | null = null;

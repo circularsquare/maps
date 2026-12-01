@@ -1,4 +1,4 @@
-// Solve scheduling, dispatch, holding plans and worker message handling (split from demandClient.ts, T-2374).
+// Solve scheduling, dispatch, holding plans and worker message handling (T-2374).
 
 import { activeCity, CITIES, cityById, type CityId } from "../game/cities";
 import {
@@ -227,7 +227,7 @@ export class DemandClientSolve {
   }
 
   /** T-3925: a newer network (an edit, not a zone opened or at another level) stops `s`'s whole solve now
-   * (`RESTART_SHARE`); while the time left can't be told it waits as before. T-4617: a new border table always does. */
+   * (`RESTART_SHARE`); while the time left can't be told it waits. T-4617: a new border table always does. */
   private restarts(s: Solve): boolean {
     const w = this.h.waiting;
     if (!w || w.svc === s.svc || perfOff("restart")) return false;

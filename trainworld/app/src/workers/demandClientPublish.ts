@@ -1,4 +1,4 @@
-// Publishing solved demand views, clusters, steps, bare views and idle refreshes (split from demandClient.ts, T-2374).
+// Publishing solved demand views, clusters, steps, bare views and idle refreshes (T-2374).
 
 import { activeCity, CITIES, type CityId } from "../game/cities";
 import { splitOf } from "../game/types";
@@ -647,7 +647,6 @@ export class DemandClientPublish {
           const est = ests[k];
           const lines = new Map(d.view.lines), stations = new Map(d.view.stations);
           let shareBoard = d.view.shareBoard ? new Map(d.view.shareBoard) : undefined;
-          // lines the network no longer has go too
           for (const id of lines.keys()) if (!ids.has(id)) lines.delete(id);
           if (shareBoard) for (const id of shareBoard.keys()) if (!ids.has(id)) shareBoard.delete(id);
           // T-3303: a result without the market keeps a shown line solved at other fares
