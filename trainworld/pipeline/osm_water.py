@@ -11,13 +11,16 @@ Two sources, both global, both (c) OpenStreetMap contributors, ODbL:
   zip is newer) into `water-polygons-split-4326.fgb` beside it, a FlatGeobuf with a spatial index;
   each city reads only the polygons meeting its box from that, in the zip's order. Inside the
   coastline is land; tidal rivers above the point where OSM closes the coastline are inland water.
-- **Inland water**: areas from the Geofabrik extract(s) of the city's region (the same .osm.pbf
-  files routes.py and canada.py read): `natural=water` (lakes, ponds, rivers drawn as areas,
-  reservoirs, basins with water in them, canals as areas), `waterway=riverbank|dock|canal` areas
-  and `landuse=reservoir`; not `intermittent`/`seasonal` water, covered water (`covered=yes`,
-  `tunnel`, `location=underground`) or `landuse=basin` alone (mostly dry detention basins).
-  Read once per extract with GDAL's OSM driver and cached as `data/raw/osm/<extract>.water.fgb`
-  (a few MB), so the next city in the same region reads only that.
+- **Inland water & piers**: areas from the Geofabrik extract(s) of the city's region (the same
+  .osm.pbf files routes.py and canada.py read): `natural=water` (lakes, ponds, rivers drawn as
+  areas, reservoirs, basins with water in them, canals as areas), `waterway=riverbank|dock|canal`
+  areas and `landuse=reservoir`; not `intermittent`/`seasonal` water, covered water (`covered=yes`,
+  `tunnel`, `location=underground`) or `landuse=basin` alone (mostly dry detention basins). Pier
+  areas (`man_made=pier` closed ways and multipolygons, T-3568) are read in the same GDAL pass,
+  cached as `data/raw/osm/<extract>.piers.fgb`, and subtracted from the sea and inland water
+  polygons before rasterising (matching OpenFreeMap's `road_area_pier` land fill, notes/T-3553.md).
+  Inland water is cached as `data/raw/osm/<extract>.water.fgb` (a few MB), so the next city in the
+  same region reads only the caches.
 
 `source(extracts)` is what `water.build_mask` takes as `source` (tier0 config `water_source`), so
 the mask is rasterised, encoded and checked exactly as the US and Canadian ones (T-030; format in
@@ -50,6 +53,8 @@ UA = {"User-Agent": "trainworld-pipeline/0.1 (rail game data build; python-reque
 
 INLAND_WHERE = ("\"natural\" = 'water' OR landuse = 'reservoir' OR "
                 "waterway IN ('riverbank', 'dock', 'canal')")
+PIER_WHERE = "man_made = 'pier'"
+EXTRACT_WHERE = f"({INLAND_WHERE}) OR {PIER_WHERE}"
 NOT_WATER = {"intermittent": {"yes"}, "seasonal": {"yes"}, "covered": {"yes"},
              "tunnel": None, "location": {"underground", "underwater"}}  # None: any value but "no"
 
@@ -79,6 +84,10 @@ def pbf_path(extract):
 
 def water_path(extract):
     return os.path.join(OSM, extract.replace("/", "_") + ".water.fgb")
+
+
+def piers_path(extract):
+    return os.path.join(OSM, extract.replace("/", "_") + ".piers.fgb")
 
 
 # ---------------------------------------------------------------- sea
@@ -125,23 +134,32 @@ def sea(bbox_ll):
     return out
 
 
-# ---------------------------------------------------------------- inland water
+# ---------------------------------------------------------------- inland water & piers
+
+def _patch_osmconf(text):
+    """Add closed `waterway` and `man_made=pier` ways to `closed_ways_are_polygons`, and expose
+    the water keys as columns on `[multipolygons]`."""
+    text = text.replace("closed_ways_are_polygons=aeroway,",
+                        "closed_ways_are_polygons=waterway,man_made=pier,aeroway,", 1)
+    assert "man_made=pier" in text, "GDAL osmconf.ini format changed; man_made=pier not added"
+    head, sep, tail = text.partition("[multipolygons]")
+    tail = tail.replace("attributes=name,type,", "attributes=name,type,waterway,water,", 1)
+    return head + sep + tail
+
 
 def _osmconf():
-    """GDAL's osmconf.ini with closed `waterway` ways made polygons (old riverbanks and docks
-    drawn as plain closed ways) and the water keys as columns."""
+    """GDAL's osmconf.ini with closed `waterway` and `man_made=pier` ways made polygons (old
+    riverbanks, docks and pier areas drawn as plain closed ways) and the water keys as columns."""
     import pyogrio
     src = os.path.join(os.path.dirname(pyogrio.__file__), "gdal_data", "osmconf.ini")
     dst = os.path.join(OSM, "osmconf_water.ini")
     with open(src) as f:
-        text = f.read()
-    text = text.replace("closed_ways_are_polygons=aeroway,", "closed_ways_are_polygons=waterway,aeroway,", 1)
-    head, sep, tail = text.partition("[multipolygons]")
-    tail = tail.replace("attributes=name,type,", "attributes=name,type,waterway,water,", 1)
+        text = _patch_osmconf(f.read())
     os.makedirs(OSM, exist_ok=True)
-    with open(dst + ".part", "w") as f:
-        f.write(head + sep + tail)
-    os.replace(dst + ".part", dst)
+    part = dst + f".{os.getpid()}.part"
+    with open(part, "w") as f:
+        f.write(text)
+    os.replace(part, dst)
     return dst
 
 
@@ -156,48 +174,84 @@ def _tag(other, key):
     return other[j:other.find('"', j)]
 
 
-def read_inland(extract):
-    """The extract's inland water areas as a GeoDataFrame (kind, name), cached as .water.fgb."""
+def _read_extract(extract):
+    """Read an extract's inland water and pier areas in one GDAL pass, writing both
+    .water.fgb and .piers.fgb."""
     import geofabrik
     import pyogrio
-    out = water_path(extract)
-    if os.path.exists(out):
-        return pyogrio.read_dataframe(out)
+    out_w, out_p = water_path(extract), piers_path(extract)
     path = _download(geofabrik.url(extract), pbf_path(extract))
     t0 = time.time()
-    df = pyogrio.read_dataframe(path, layer="multipolygons", where=INLAND_WHERE,
-                                columns=["name", "natural", "landuse", "waterway", "water", "other_tags"],
-                                CONFIG_FILE=_osmconf())
-    n_read = len(df)
-    other = df["other_tags"].fillna("").to_numpy()
-    keep = np.ones(len(df), bool)
+    df = pyogrio.read_dataframe(
+        path, layer="multipolygons", where=EXTRACT_WHERE,
+        columns=["name", "natural", "landuse", "waterway", "water", "man_made", "other_tags"],
+        CONFIG_FILE=_osmconf(),
+    )
+    valid = df.geometry.notna().to_numpy()
+    is_pier = df["man_made"].fillna("").to_numpy() == "pier"
+    is_water = ~is_pier & (
+        (df["natural"].fillna("").to_numpy() == "water")
+        | (df["landuse"].fillna("").to_numpy() == "reservoir")
+        | df["waterway"].fillna("").isin(("riverbank", "dock", "canal")).to_numpy()
+    )
+
+    wdf = df[is_water].copy()
+    n_read = len(wdf)
+    other = wdf["other_tags"].fillna("").to_numpy()
+    keep = np.ones(len(wdf), bool)
     for i, o in enumerate(other):
         for k, bad in NOT_WATER.items():
             v = _tag(o, k)
             if v and (v != "no" if bad is None else v in bad):
                 keep[i] = False
                 break
-    df = df[keep & df.geometry.notna().to_numpy()].copy()
-    kind = np.where(df["natural"].fillna("").to_numpy() == "water", "water:" + df["water"].fillna("").to_numpy(),
-                    np.where(df["landuse"].fillna("").to_numpy() == "reservoir", "landuse:reservoir",
-                             "waterway:" + df["waterway"].fillna("").to_numpy()))
-    df = df.assign(kind=kind)[["kind", "name", "geometry"]]
-    pyogrio.write_dataframe(df, out + ".part.fgb", driver="FlatGeobuf", SPATIAL_INDEX="YES")
-    os.replace(out + ".part.fgb", out)
-    print(f"  {extract}: {n_read:,} water areas read, {len(df):,} kept, {os.path.getsize(out) / 1e6:.1f} MB "
-          f"-> {out}; {time.time() - t0:.0f} s", flush=True)
-    return df
+    wdf = wdf[keep & wdf.geometry.notna().to_numpy()].copy()
+    kind = np.where(wdf["natural"].fillna("").to_numpy() == "water", "water:" + wdf["water"].fillna("").to_numpy(),
+                    np.where(wdf["landuse"].fillna("").to_numpy() == "reservoir", "landuse:reservoir",
+                             "waterway:" + wdf["waterway"].fillna("").to_numpy()))
+    wdf = wdf.assign(kind=kind)[["kind", "name", "geometry"]]
+    wpart = out_w + f".{os.getpid()}.part.fgb"
+    pyogrio.write_dataframe(wdf, wpart, driver="FlatGeobuf", SPATIAL_INDEX="YES", geometry_type="MultiPolygon")
+    os.replace(wpart, out_w)
+
+    pdf = df[is_pier & valid][["name", "geometry"]].copy()
+    ppart = out_p + f".{os.getpid()}.part.fgb"
+    pyogrio.write_dataframe(pdf, ppart, driver="FlatGeobuf", SPATIAL_INDEX="YES", geometry_type="MultiPolygon")
+    os.replace(ppart, out_p)
+
+    print(f"  {extract}: {n_read:,} water areas read, {len(wdf):,} kept ({os.path.getsize(out_w) / 1e6:.1f} MB), "
+          f"{len(pdf):,} piers ({os.path.getsize(out_p) / 1e6:.2f} MB) -> {OSM}; {time.time() - t0:.0f} s",
+          flush=True)
+    return wdf, pdf
 
 
-def inland(extracts, bbox_ll):
-    """Inland water polygons of every extract meeting bbox_ll, clipped to it."""
+def read_inland(extract):
+    """The extract's inland water areas as a GeoDataFrame (kind, name), cached as .water.fgb
+    (and .piers.fgb in the same pass)."""
+    import pyogrio
+    out_w, out_p = water_path(extract), piers_path(extract)
+    if os.path.exists(out_w) and os.path.exists(out_p):
+        return pyogrio.read_dataframe(out_w)
+    return _read_extract(extract)[0]
+
+
+def read_piers(extract):
+    """The extract's pier areas (man_made=pier) as a GeoDataFrame (name), cached as .piers.fgb."""
+    import pyogrio
+    out_p = piers_path(extract)
+    if os.path.exists(out_p):
+        return pyogrio.read_dataframe(out_p)
+    return _read_extract(extract)[1]
+
+
+def _read_clipped(extracts, bbox_ll, ensure, path_of):
     import pyogrio
     from shapely import box, make_valid
     ext = box(*bbox_ll)
     out = []
     for e in extracts:
-        read_inland(e)  # make sure the cache exists
-        df = pyogrio.read_dataframe(water_path(e), bbox=tuple(bbox_ll))
+        ensure(e)  # make sure the cache exists
+        df = pyogrio.read_dataframe(path_of(e), bbox=tuple(bbox_ll))
         for g in df.geometry.to_numpy():
             g = make_valid(g)
             if g.intersects(ext):
@@ -207,23 +261,77 @@ def inland(extracts, bbox_ll):
     return out
 
 
+def inland(extracts, bbox_ll):
+    """Inland water polygons of every extract meeting bbox_ll, clipped to it."""
+    return _read_clipped(extracts, bbox_ll, read_inland, water_path)
+
+
+def piers(extracts, bbox_ll):
+    """Pier area polygons (man_made=pier) of every extract meeting bbox_ll, clipped to it."""
+    return _read_clipped(extracts, bbox_ll, read_piers, piers_path)
+
+
+def _polygons(geom):
+    """Non-empty Polygon parts of a shapely geometry (drops lines/points left by difference)."""
+    import shapely
+    if geom is None or geom.is_empty:
+        return []
+    out = []
+    stack = [geom]
+    while stack:
+        g = stack.pop()
+        if g.is_empty:
+            continue
+        tid = shapely.get_type_id(g)
+        if tid == 3:  # Polygon
+            out.append(g)
+        elif tid in (6, 7):  # MultiPolygon, GeometryCollection
+            stack.extend(reversed(shapely.get_parts(g)))
+    return out
+
+
+def cut_piers(water_geoms, pier_geoms):
+    """Subtract pier polygons from water polygons, keeping only non-empty Polygon parts.
+    Water polygons that do not meet any pier pass through unchanged."""
+    from shapely import STRtree, make_valid, union_all
+    pier_polys = [p for g in pier_geoms if g is not None and not g.is_empty for p in _polygons(make_valid(g))]
+    water_list = [w for w in water_geoms if w is not None and not w.is_empty]
+    if not pier_polys or not water_list:
+        return water_list
+    tree = STRtree(pier_polys)
+    out = []
+    for w in water_list:
+        if not w.is_valid:
+            w = make_valid(w)
+        hits = tree.query(w, predicate="intersects")
+        if len(hits) == 0:
+            out.append(w)
+            continue
+        cut = union_all([pier_polys[i] for i in hits])
+        out.extend(_polygons(w.difference(cut)))
+    return out
+
+
 # ---------------------------------------------------------------- the source
 
 def source(extracts):
     """A `source(bbox_ll) -> (lon/lat water polygons, info)` for water.build_mask (tier0's
-    `water_source`): the OSM sea plus the extracts' inland water."""
+    `water_source`): the OSM sea plus the extracts' inland water, minus pier areas."""
     extracts = list(extracts)
 
     def src(bbox_ll):
         t0 = time.time()
         s = sea(bbox_ll)
         i = inland(extracts, bbox_ll)
+        p = piers(extracts, bbox_ll)
+        geoms = cut_piers(s + i, p)
         print(f"  OSM water over {', '.join(f'{v:.3f}' for v in bbox_ll)}: {len(s):,} sea polygons, "
-              f"{len(i):,} inland; {time.time() - t0:.0f} s", flush=True)
+              f"{len(i):,} inland, {len(p):,} piers cut; {time.time() - t0:.0f} s", flush=True)
         info = {"source": "OpenStreetMap: coastline water polygons (osmdata.openstreetmap.de) + inland water "
-                          f"areas from Geofabrik {', '.join(extracts)} (T-041)",
-                "sea_polygons": len(s), "inland_polygons": len(i), "extracts": extracts}
-        return s + i, info
+                          f"areas less piers from Geofabrik {', '.join(extracts)} (T-041, T-3568)",
+                "sea_polygons": len(s), "inland_polygons": len(i), "pier_polygons": len(p),
+                "extracts": extracts}
+        return geoms, info
     return src
 
 
