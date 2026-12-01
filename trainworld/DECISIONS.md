@@ -234,6 +234,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-054): Commute demand leaves out people who work at home: the home end is LODES jobs by home block times (1 - tract work-from-home share), the work end each sector's jobs times its industry's share, so Midtown loses more than the Bronx. notes/T-054.md
 
 ## Fares and money
+- 2026-12-01 (Anita, T-3744): Signed 'Fare per stop' (step ~0.01, default 0, floored at base*M before transfers, counting all intermediate stops across modes/zones, under Transfer fare in Advanced Fares); held post-0.5 unless asked. T-4345 Park-and-ride fee deferred to P4. notes/T-3744.md
 - 2026-11-28 (T-4284): A line's part of the base fares is held while it moves by under a millionth of itself, so an edit redoes only the lines it touched. The lie: a line's fares, points or region split can be off by under 0.0001%. notes/T-4284.md
 - 2026-11-28 (T-4615): A new line earns the fares its shown riders pay at each stage of calculating trips, not nothing until its riders land; only a line already running keeps its last settled fares meanwhile (T-2773). Lie: early figures can read low or high until the final. notes/T-4615.md
 - 2026-11-25 (Anita, T-4272): Placing a station, removing one or deleting track is never refused for money: it builds nothing (re-pricing the pieces a split or join leaves is no purchase), and the trains its services need are bought right after its confirm, the cash going below zero if short. notes/T-4272.md
@@ -504,6 +505,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-12-01 (Anita, T-5168..T-5173, T-5164): Stations are the only things that spread tracks; track placement never moves existing track. Branches and crossovers are allowed anywhere (including S-curves) via true rail position and min-radius checks. Delete tool: Ctrl = one track only (Shift stays no-confirm); removing a platform track keeps a 4 m stub.
+- 2026-12-01 (Anita): v0.5 feature freeze: stop adding independent features unless Anita explicitly asks for them in v0.5; restrict scope to track rework and testing (playtest tools/sweeps).
 - 2026-12-01 (Anita, T-3556, T-5151): Promoted 0.5 track playtest tools, local MCP for outside agents, and Gemini/Claude real-world track playtest sweeps to P1 before 0.5; hosted MCP stays P4. notes/T-3556.md
 - 2026-12-01 (T-3682): A join's re-gate also runs the three rates tests, which a solve rewrites, and parks a group only for a rate the solve moved out of range rather than one already failing before it. notes/T-3682.md
 - 2026-12-01 (Anita): Identified nontrivial workflow speedups that we believe are real (build/test speed, reliable fast playtesting, avoiding false audit loops) are usually highest priority (P1), since they compound across all remaining 0.5 work.

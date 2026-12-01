@@ -39,7 +39,7 @@ Your job is **strictly orchestrating and answering Anita promptly** — not read
   Use `--account 2` if account 1 hits limits. Pass the review path to a fix worker on `FAIL`.
 
 ## 2. Hooks & Cycling Differences
-- **Antigravity hooks:** `.agents/hooks.json` + `.agents/hooks/orchestrator_agy.py` wrap `.claude/hooks/orchestrator.py` for the active orchestrator (`SessionStart`, `PreToolUse` `code-guard`/`agent-guard`, and `Stop` agent floor / Up next / quiet-agent checks). Keep 4–10 agents running and `Up next` filled.
+- **Antigravity hooks:** `.agents/hooks.json` + `.agents/hooks/orchestrator_agy.py` wrap `.claude/hooks/orchestrator.py` for the active orchestrator (`SessionStart`, `PreToolUse` `code-guard`/`agent-guard`, and `Stop` agent floor / Up next / quiet-agent checks). Keep 3–10 agents running and `Up next` filled.
 - **Waking up:** Use Antigravity's `schedule` tool (e.g., every 5–10 min while workers run) to check `handoff.py status`, `reports.py list`, and `gemini_agent.py list`.
 - **Context cycling:** At ~500k tokens, finish any mid-flight landing, bring `notes/handoff.md` current, set `Previous:` in `notes/handoff.md` to your session, cancel your `schedule` wakeups, and spawn the fresh successor automatically:
   ```powershell

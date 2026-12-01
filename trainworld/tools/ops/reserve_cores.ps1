@@ -10,14 +10,69 @@
 # descendant, and it hosts all her tabs), explorer, and any claude.exe (with -All each is a root of its own). Processes
 # outside every claude.exe tree (her Chrome, apps) are never touched.
 #   -WhatIf lists what would be pinned and changes nothing.
-param([int]$Root = 0, [int]$Reserved = 2, [int]$Loop = 0, [switch]$WhatIf, [switch]$All)
-$Skip = @('windowsterminal.exe','openconsole.exe','conhost.exe','wt.exe','explorer.exe','claude.exe')
+param([int]$Root = 0, [int]$Reserved = 2, [int]$Loop = 0, [switch]$WhatIf, [switch]$All, [switch]$Replace, [switch]$Top)
+if ($Top) {
+  $os = Get-CimInstance Win32_OperatingSystem
+  $usedGB = [Math]::Round(($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) / 1MB, 1)
+  $totGB = [Math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+  Write-Output ("RAM: {0}/{1} GB used ({2}%)" -f $usedGB, $totGB, [Math]::Round(100 * $usedGB / $totGB, 0))
+  $tTop = Get-CimInstance Win32_Process | Select-Object ProcessId, Name, WorkingSetSize, CommandLine
+  $byId = @{}; foreach ($x in $tTop) { $byId[[int]$x.ProcessId] = $x }
+  Write-Output "--- Top 15 by RAM (MB) ---"
+  foreach ($p in ($tTop | Sort-Object WorkingSetSize -Descending | Select-Object -First 15)) {
+    $aff = '?'; $pri = '?'
+    try { $gp = Get-Process -Id ([int]$p.ProcessId) -ErrorAction Stop; $aff = ('0x{0:x}' -f [int64]$gp.ProcessorAffinity); $pri = $gp.PriorityClass } catch {}
+    $cl = if ($p.CommandLine) { $p.CommandLine.Substring(0, [Math]::Min(90, $p.CommandLine.Length)) } else { '' }
+    Write-Output ("{0,6} {1,-24} {2,6}MB  aff={3,-6} pri={4,-11} {5}" -f $p.ProcessId, $p.Name, [Math]::Round($p.WorkingSetSize/1MB), $aff, $pri, $cl)
+  }
+  Write-Output "--- Active CPU sample (1s) ---"
+  $c1 = @{}; foreach ($gp in (Get-Process -ErrorAction SilentlyContinue)) { try { $c1[$gp.Id] = $gp.TotalProcessorTime.TotalSeconds } catch {} }
+  Start-Sleep -Seconds 1
+  $deltas = @()
+  foreach ($gp in (Get-Process -ErrorAction SilentlyContinue)) {
+    try {
+      if ($c1.ContainsKey($gp.Id)) {
+        $d = $gp.TotalProcessorTime.TotalSeconds - $c1[$gp.Id]
+        if ($d -gt 0.05) {
+          $aff = ('0x{0:x}' -f [int64]$gp.ProcessorAffinity)
+          $deltas += [PSCustomObject]@{ Id=$gp.Id; Name=$gp.ProcessName; Pct=[Math]::Round($d*100,0); Aff=$aff; Pri=$gp.PriorityClass }
+        }
+      }
+    } catch {}
+  }
+  foreach ($x in ($deltas | Sort-Object Pct -Descending | Select-Object -First 15)) {
+    $cl = if ($byId.ContainsKey($x.Id) -and $byId[$x.Id].CommandLine) { $byId[$x.Id].CommandLine.Substring(0, [Math]::Min(80, $byId[$x.Id].CommandLine.Length)) } else { '' }
+    Write-Output ("{0,6} {1,-24} {2,4}%CPU aff={3,-6} pri={4,-11} {5}" -f $x.Id, $x.Name, $x.Pct, $x.Aff, $x.Pri, $cl)
+  }
+  exit 0
+}
+$Skip = @('windowsterminal.exe','openconsole.exe','conhost.exe','wt.exe','explorer.exe','claude.exe','antigravity.exe','code.exe')
+$IdleExes = @('cargo.exe','rustc.exe','wasm-pack.exe','wasm-opt.exe','lld.exe','lld-link.exe','rust-lld.exe','link.exe')
+$LowIoExes = @('cargo.exe','rustc.exe','wasm-pack.exe','wasm-opt.exe','lld.exe','lld-link.exe','rust-lld.exe','link.exe','git.exe')
+
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class TwProcIo {
+  [DllImport("ntdll.dll")]
+  public static extern int NtSetInformationProcess(IntPtr hProcess, int infoClass, ref int value, int length);
+  public static void SetVeryLowIo(IntPtr handle) {
+    try { int v = 0; NtSetInformationProcess(handle, 33, ref v, 4); } catch {}
+  }
+}
+"@ -ErrorAction SilentlyContinue
+
+function Get-ProcMap {
+  $m = @{}
+  foreach ($gp in (Get-Process -ErrorAction SilentlyContinue)) { $m[$gp.Id] = $gp }
+  return $m
+}
 
 # Windows reuses PIDs, so a ParentProcessId can name an unrelated newer process, and the links can form a loop (T-4695:
 # the ancestor walk grew a list until it ran out of memory). A parent created after its child is no parent: that link is
 # dropped, and every walk also keeps a seen-set.
 function Get-Tree {
-  $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CreationDate
+  $all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name, CreationDate, CommandLine
   $byId = @{}; $kids = @{}; $par = @{}
   foreach ($p in $all) { $byId[[int]$p.ProcessId] = $p }
   foreach ($p in $all) {
@@ -50,6 +105,17 @@ function Update-Mask {
 Update-Mask
 $script:mutex = $null
 if ($All -and $Loop -gt 0) {
+  if ($Replace -and -not $WhatIf) {
+    $t0 = Get-Tree
+    $anc = @{ $PID = 1 }; $cur = $PID
+    while ($cur -and $t0.par.ContainsKey($cur) -and -not $anc.ContainsKey([int]$t0.par[$cur])) {
+      $cur = [int]$t0.par[$cur]; $anc[$cur] = 1
+    }
+    $old = @($t0.byId.Values |
+      ? { -not $anc.ContainsKey([int]$_.ProcessId) -and ([string]$_.Name).ToLower() -in @('powershell.exe','pwsh.exe') -and $_.CommandLine -match 'reserve_cores\.ps1' -and $_.CommandLine -match '-Loop' })
+    foreach ($o in $old) { try { Stop-Process -Id ([int]$o.ProcessId) -Force -ErrorAction SilentlyContinue } catch {} }
+    if ($old.Count -gt 0) { Start-Sleep -Milliseconds 400 }
+  }
   $script:mutex = New-Object System.Threading.Mutex($false, 'Local\trainworld_reserve_cores_all')
   $got = $false
   try { $got = $script:mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $got = $true }
@@ -91,14 +157,22 @@ function Invoke-Session($t, [int]$Root, $wtAll) {
     if ($Skip -contains $nm.ToLower()) { continue }
     if ($WhatIf) { Write-Output ("would pin {0} {1} (session {2})" -f $id, $nm, $Root) }
     try {
-      $pr = Get-Process -Id $id -ErrorAction Stop
+      $pr = $script:procMap[$id]; if (-not $pr) { throw "gone" }
       if ($WhatIf) { $done++; continue }
+      $nl = $nm.ToLower()
+      $wantPri = if ($IdleExes -contains $nl) { 'Idle' } else { 'BelowNormal' }
       if ([int64]$pr.ProcessorAffinity -band (([int64]1 -shl $Reserved) - 1)) { $pr.ProcessorAffinity = [IntPtr]$mask }
-      if ($pr.PriorityClass -ne 'BelowNormal' -and $pr.PriorityClass -ne 'Idle') { $pr.PriorityClass = 'BelowNormal' }
+      if ($wantPri -eq 'Idle') {
+        if ($pr.PriorityClass -ne 'Idle') { $pr.PriorityClass = 'Idle' }
+      } elseif ($pr.PriorityClass -ne 'BelowNormal' -and $pr.PriorityClass -ne 'Idle') {
+        $pr.PriorityClass = 'BelowNormal'
+      }
+      if ($LowIoExes -contains $nl) { [TwProcIo]::SetVeryLowIo($pr.Handle) }
       $done++
     } catch { $failed++ }
     if ($t.kids.ContainsKey($id)) { foreach ($k in $t.kids[$id]) { $queue.Enqueue($k) } }
   }
+  foreach ($k in $down.Keys) { $script:agentSeen[$k] = 1 }
   $script:pinned += $done; $script:refused += $failed
 }
 
@@ -114,25 +188,30 @@ function Invoke-Terminals {
   }
 }
 
-# Gemini code agents (tools/gemini_agent.py run) break away from the shell that started them, so no claude.exe is above
-# them: pin each runner and everything under it the same way.
-function Invoke-Runners($t) {
-  $ids = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
-    ? { $_.CommandLine -match 'gemini_agent\.py"?\s+run\b' } | % { [int]$_.ProcessId })
+# Pin a set of root PIDs and all of their descendants off the reserved cores (Idle for compilers, BelowNormal for rest).
+function Invoke-PinRoots($t, [int[]]$rootIds, [string]$label, [hashtable]$seen) {
   $queue = New-Object System.Collections.Queue
-  foreach ($i in $ids) { $queue.Enqueue($i) }
-  $seen = @{}
+  foreach ($i in $rootIds) { if ($i -gt 0 -and $i -ne $PID) { $queue.Enqueue($i) } }
   while ($queue.Count) {
     $id = $queue.Dequeue()
     if ($seen.ContainsKey($id)) { continue }; $seen[$id] = 1
+    $script:agentSeen[$id] = 1
+    if ($id -eq $PID) { continue }
     $nm = if ($t.byId.ContainsKey($id)) { [string]$t.byId[$id].Name } else { '' }
     if ($Skip -contains $nm.ToLower()) { continue }
-    if ($WhatIf) { Write-Output ("would pin {0} {1} (gemini runner)" -f $id, $nm) }
+    $nl = $nm.ToLower()
+    $wantPri = if ($IdleExes -contains $nl) { 'Idle' } else { 'BelowNormal' }
+    if ($WhatIf) { Write-Output ("would pin {0} {1} ({2}, {3})" -f $id, $nm, $label, $wantPri); $script:pinned++ }
     elseif ($nm) {
       try {
-        $pr = Get-Process -Id $id -ErrorAction Stop
+        $pr = $script:procMap[$id]; if (-not $pr) { throw "gone" }
         if ([int64]$pr.ProcessorAffinity -band (([int64]1 -shl $Reserved) - 1)) { $pr.ProcessorAffinity = [IntPtr]$mask }
-        if ($pr.PriorityClass -ne 'BelowNormal' -and $pr.PriorityClass -ne 'Idle') { $pr.PriorityClass = 'BelowNormal' }
+        if ($wantPri -eq 'Idle') {
+          if ($pr.PriorityClass -ne 'Idle') { $pr.PriorityClass = 'Idle' }
+        } elseif ($pr.PriorityClass -ne 'BelowNormal' -and $pr.PriorityClass -ne 'Idle') {
+          $pr.PriorityClass = 'BelowNormal'
+        }
+        if ($LowIoExes -contains $nl) { [TwProcIo]::SetVeryLowIo($pr.Handle) }
         $script:pinned++
       } catch { $script:refused++ }
     }
@@ -140,22 +219,100 @@ function Invoke-Runners($t) {
   }
 }
 
+# Heal any non-agent user process left stranded on a narrow affinity mask (e.g. 0xfff from an earlier bench_hold run)
+# back to all cores, unless bench_hold.ps1 is actively holding cores right now. Never changes their PriorityClass.
+function Invoke-HealUserApps($t) {
+  $benchActive = @($t.byId.Values | ? { $_.CommandLine -match 'bench_hold\.ps1' }).Count -gt 0
+  if ($benchActive) { return }
+  foreach ($id in $script:procMap.Keys) {
+    if ($script:agentSeen.ContainsKey($id) -or $id -eq $PID) { continue }
+    try {
+      $pr = $script:procMap[$id]
+      if ([int64]$pr.ProcessorAffinity -ne $allMask) {
+        if ($WhatIf) { Write-Output ("would restore {0} {1} affinity 0x{2:x} -> 0x{3:x}" -f $id, $pr.ProcessName, [int64]$pr.ProcessorAffinity, $allMask) }
+        else { $pr.ProcessorAffinity = [IntPtr]$allMask }
+        $script:healed++
+      }
+    } catch {}
+  }
+}
+
+# Pin work that is not under a claude.exe tree: Gemini runners, cores.json claims, detached %TEMP%\tw-play\*.json
+# browsers, Playwright/headless Chrome, and Antigravity-spawned trainworld builds/checks/tools.
+function Invoke-Runners($t) {
+  $seen = @{}
+  $runnerIds = New-Object System.Collections.ArrayList
+  $chromeIds = New-Object System.Collections.ArrayList
+  $buildIds = New-Object System.Collections.ArrayList
+  $claimIds = New-Object System.Collections.ArrayList
+  $twPlayIds = New-Object System.Collections.ArrayList
+
+  try {
+    $led = Get-Content -Raw -LiteralPath $ledger -ErrorAction Stop | ConvertFrom-Json
+    if ($led.claims) {
+      foreach ($c in $led.claims) { if ($c.pid) { [void]$claimIds.Add([int]$c.pid) } }
+    }
+  } catch {}
+
+  $twPlayDir = Join-Path ([IO.Path]::GetTempPath()) 'tw-play'
+  if (Test-Path -LiteralPath $twPlayDir) {
+    foreach ($f in (Get-ChildItem -LiteralPath $twPlayDir -Filter '*.json' -ErrorAction SilentlyContinue)) {
+      try {
+        $obj = Get-Content -Raw -LiteralPath $f.FullName -ErrorAction Stop | ConvertFrom-Json
+        foreach ($prop in $obj.PSObject.Properties) {
+          if ($prop.Name -match 'pid' -and $prop.Value -is [ValueType]) {
+            $v = [int]$prop.Value; if ($v -gt 0) { [void]$twPlayIds.Add($v) }
+          }
+        }
+      } catch {}
+    }
+  }
+
+  foreach ($p in $t.byId.Values) {
+    $id = [int]$p.ProcessId
+    if ($id -eq $PID) { continue }
+    $nm = ([string]$p.Name).ToLower()
+    $cl = [string]$p.CommandLine
+    if (-not $cl) { continue }
+    if ($nm -eq 'python.exe' -and $cl -match 'gemini_agent\.py"?\s+run\b') {
+      [void]$runnerIds.Add($id)
+    } elseif ($nm -in @('chrome.exe','chromium.exe','msedge.exe','chrome-headless-shell.exe') -and
+              $cl -match '--headless|ms-playwright|tw-play|playwright_chromiumdev_profile') {
+      [void]$chromeIds.Add($id)
+    } elseif (($nm -in @('cargo.exe','rustc.exe','wasm-pack.exe','wasm-opt.exe','lld.exe','lld-link.exe','rust-lld.exe','link.exe') -and
+               $cl -match 'trainworld|\.tw-trees|\.tw-snap|trainworld[-_]sim') -or
+              ($nm -in @('node.exe','esbuild.exe','python.exe') -and
+               $cl -match 'trainworld[/\\](?:checks|tools|pipeline|board|app|mcp)[/\\]|\.tw-trees[/\\]|agent-tree\.mjs|dev-nowatch\.mjs|play\.mjs|snap8800\.py|claude_audit\.py|claude_play\.py|agent_cargo\.py|world_run\.py|rebuildq\.py') -or
+              ($nm -eq 'git.exe' -and $cl -match '\.tw-trees|\b(?:gc|repack|pack-objects)\b')) {
+      [void]$buildIds.Add($id)
+    }
+  }
+
+  Invoke-PinRoots $t ([int[]]$runnerIds) 'gemini runner' $seen
+  Invoke-PinRoots $t ([int[]]$claimIds) 'cores.json claim' $seen
+  Invoke-PinRoots $t ([int[]]$twPlayIds) 'tw-play' $seen
+  Invoke-PinRoots $t ([int[]]$chromeIds) 'headless chrome' $seen
+  Invoke-PinRoots $t ([int[]]$buildIds) 'trainworld build/tool' $seen
+}
+
 try {
+  try { $self = Get-Process -Id $PID; $self.ProcessorAffinity = [IntPtr]$mask; $self.PriorityClass = 'BelowNormal' } catch {}
   while ($true) {
    try {
     Update-Mask
+    $script:procMap = Get-ProcMap
     $wt = @(Get-Process -Name WindowsTerminal -ErrorAction SilentlyContinue | % { [int]$_.Id })
     if ($All) { $roots = @($t.byId.Keys | ? { $t.byId[$_].Name -eq 'claude.exe' } | sort) }
     else {
       if (-not $t.byId.ContainsKey($Root) -or $t.byId[$Root].Name -ne 'claude.exe') { Write-Output "root $Root gone"; exit 0 }
       $roots = @($Root)
     }
-    $script:pinned = 0; $script:refused = 0
+    $script:pinned = 0; $script:refused = 0; $script:healed = 0; $script:agentSeen = @{}
     foreach ($r in $roots) { Invoke-Session $t $r $wt }
-    if ($All) { Invoke-Runners $t; Invoke-Terminals }
-    $done = $script:pinned; $failed = $script:refused
+    if ($All) { Invoke-Runners $t; Invoke-Terminals; Invoke-HealUserApps $t }
+    $done = $script:pinned; $failed = $script:refused; $healed = $script:healed
     if ($Loop -le 0) {
-      Write-Output ("{0} claude.exe above normal on all cores ({1}); {2} processes under them on cores {3}-{4} at below normal ({5} gone or refused)" -f $roots.Count, ($roots -join ','), $done, $Reserved, ($n - 1), $failed)
+      Write-Output ("{0} claude.exe above normal on all cores ({1}); {2} agent processes on cores {3}-{4} ({5} gone or refused); {6} user processes restored to all cores" -f $roots.Count, ($roots -join ','), $done, $Reserved, ($n - 1), $failed, $healed)
       break
     }
    } catch {
