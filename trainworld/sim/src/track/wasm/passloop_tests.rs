@@ -505,3 +505,199 @@ fn a_blueprint_station_on_a_built_long_piece_moves_nothing_built() {
     assert!(!on_loop(&a.w.net, s1, true) && !a.w.net.one_platform(s1));
     kept_agrees(&mut a, "a blueprint station beside it");
 }
+
+/// Helper: assert that every end node of loop piece `e` (where `ports.n >= 2`) has explicit non-zero track end ids
+/// on every track meeting there and `node_conns` pairing the single track's end with both loop tracks' ends.
+fn assert_loop_ends_linked(net: &crate::track::net::Network, e: u32) {
+    assert_eq!(net.edge_recs[e as usize].n(), 2, "loop piece {e} has 2 tracks");
+    for w in 0..2u32 {
+        let k = net.end_node(e, w);
+        let p = &net.node_ports[k as usize];
+        if p.n < 2 {
+            continue;
+        }
+        let ends = net.node_ends(k);
+        assert!(ends.iter().all(|x| x.at.id != 0), "node {k} has unlinked ends: {ends:?}");
+        let loop_ids: Vec<u32> = ends.iter().filter(|x| x.edge == e).map(|x| x.at.id).collect();
+        let other_ids: Vec<u32> = ends.iter().filter(|x| x.edge != e).map(|x| x.at.id).collect();
+        assert_eq!(loop_ids.len(), 2, "node {k}: {loop_ids:?}");
+        assert_eq!(other_ids.len(), 1, "node {k}: {other_ids:?}");
+        let s = other_ids[0];
+        let mut expected = vec![(s.min(loop_ids[0]), s.max(loop_ids[0])), (s.min(loop_ids[1]), s.max(loop_ids[1]))];
+        expected.sort_unstable();
+        assert_eq!(net.conns_at(k), expected.as_slice(), "node {k} pairs");
+    }
+}
+
+/// T-4932: placing a station on single track (blueprint or constructed), constructing it, and saving/reloading
+/// joins both loop ends with explicit track end ids and `node_conns` pairs.
+#[test]
+fn t4932_station_loop_ends_have_saved_links_and_round_trip() {
+    for built in [false, true] {
+        let (mut a, st) = single_run(false, built);
+        for m in st {
+            let (e, _) = a.w.net.anchor_of(m).unwrap();
+            assert_loop_ends_linked(&a.w.net, e);
+        }
+        if !built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            for m in st {
+                let (e, _) = a.w.net.anchor_of(m).unwrap();
+                assert_loop_ends_linked(&a.w.net, e);
+            }
+        }
+        let l = line(&mut a, &st);
+        let rt_before = a.w.svc.lines[l as usize].round_trip[0];
+        let b = reload(&a);
+        for m in st {
+            let (e, _) = b.w.net.anchor_of(m).unwrap();
+            assert_loop_ends_linked(&b.w.net, e);
+        }
+        assert!((b.w.svc.lines[l as usize].round_trip[0] - rt_before).abs() < 1e-6);
+    }
+}
+
+/// T-4932: loading an old save with drawn loops, or an old save with real loops whose end ids/pairs were Auto,
+/// links every loop end with explicit saved pairs; a second save/reload keeps them unchanged.
+#[test]
+fn t4932_old_drawn_and_auto_loops_get_saved_links_on_load() {
+    // 1. Drawn loops laid on load
+    let (mut a, st) = single_run(true, true);
+    drawn_loops(&mut a, &st);
+    let l = line(&mut a, &st);
+    let b = reload(&a);
+    for m in st {
+        let (e, _) = b.w.net.anchor_of(m).unwrap();
+        assert_loop_ends_linked(&b.w.net, e);
+    }
+    let rt = b.w.svc.lines[l as usize].round_trip[0];
+
+    // 2. Real loops saved with Auto joins (pre-T-4932 save): clear end ids and node_conns, then reload
+    let mut c = b;
+    let mut clear_ops = vec![];
+    for e in 0..c.w.net.edge_count() as u32 {
+        if let Some(mut d) = c.w.net.edge_data(e) {
+            if d.tracks.max_end() != 0 {
+                for r in d.tracks.recs_mut() {
+                    r.end = [0; 2];
+                }
+                clear_ops.push(Op::Edge { id: e, data: Some(d) });
+            }
+        }
+    }
+    for n in 0..c.w.net.node_count() as u32 {
+        if !c.w.net.conns_at(n).is_empty() {
+            clear_ops.push(Op::Conns { node: n, conns: vec![] });
+        }
+    }
+    assert_eq!(c.run(Op::Batch(clear_ops)), 0, "{}", c.issues());
+    let d = reload(&c);
+    for m in st {
+        let (e, _) = d.w.net.anchor_of(m).unwrap();
+        assert_loop_ends_linked(&d.w.net, e);
+    }
+    assert!((d.w.svc.lines[l as usize].round_trip[0] - rt).abs() < 1e-6, "figures unchanged");
+    // second reload is idempotent
+    let saved = d.save();
+    let e_api = reload(&d);
+    assert_eq!(e_api.save(), saved, "second reload changes nothing");
+}
+
+/// T-4932: double track rebuilt single keeps a two-way station's loop with explicit saved links at its cut ends,
+/// and rebuilding an adjacent single track back to double pairs slot-to-slot.
+#[test]
+fn t4932_rebuild_double_to_single_links_loop_ends_and_back_to_double_pairs_slots() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 4000.0), 4000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let mid = station_near(&a, 4000.0);
+    let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
+    let (loop_e, _) = a.w.net.anchor_of(mid).unwrap();
+    assert_loop_ends_linked(&a.w.net, loop_e);
+
+    // Round-trip save/load preserves the rebuild loop's saved links
+    let b = reload(&a);
+    let (loop_b, _) = b.w.net.anchor_of(mid).unwrap();
+    assert_loop_ends_linked(&b.w.net, loop_b);
+
+    // Rebuilding one adjacent single piece back to double pairs slot-to-slot (2 pairs, not 4)
+    let k = a.w.net.end_node(loop_e, 1);
+    let nb = a.w.net.node_ports[k as usize].ends().iter().map(|&c| c >> 1).find(|&x| x != loop_e).unwrap();
+    assert_eq!(a.rebuild_pieces(&[nb], &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.conns_at(k).len(), 2, "slot-to-slot pairs at {k}: {:?}", a.w.net.conns_at(k));
+    assert!(a.w.net.joint_slot(loop_e, 1, nb, 0, 0).is_some() && a.w.net.joint_slot(loop_e, 1, nb, 0, 1).is_some());
+}
+
+/// T-4932: a node station at a converted joint where both sides get a loop (same or opposite piece orientation)
+/// pairs straight-through only (2 pairs, no diagonals), and a line runs cleanly both ways.
+#[test]
+fn t4932_node_station_both_sides_loop_pairs_straight_through_only() {
+    for opposite in [false, true] {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e6);
+        // First stretch from x=0 to x=2000 (or x=2000 to x=0 so both pieces start at the middle node)
+        let first = if opposite {
+            [0.0, 0.0, 2000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        } else {
+            [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0]
+        };
+        assert_eq!(a.add_route(&first, &[], 1, false), 0, "{}", a.issues());
+        let mid = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 2000.0).abs() < 1.0).unwrap();
+        let second = [1.0, mid as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+        assert_eq!(a.add_route(&second, &[], 1, false), 0, "{}", a.issues());
+        // Convert the joint at `mid` so both single ends already have explicit end ids and 1 pair
+        let mut next = a.w.net.next_end;
+        let cv = a.w.net.convert_node(mid, &mut next).expect("plain joint converts");
+        let mut cv_ops: Vec<Op> = cv.edges.into_iter().map(|(id, tracks)| {
+            let d = a.w.net.edge_data(id).unwrap();
+            Op::Edge { id, data: Some(EdgeData { tracks, ..d }) }
+        }).collect();
+        cv_ops.push(Op::Conns { node: mid, conns: cv.conns });
+        assert_eq!(a.run(Op::Batch(cv_ops)), 0, "{}", a.issues());
+        assert_eq!(a.w.net.conns_at(mid).len(), 1, "converted joint before station");
+        assert_eq!(a.add_station(1, mid, 2000.0, 0.0, 200, "Mid".into()), 0, "opposite={opposite}: {}", a.issues());
+        assert!(a.w.net.anchor_of(mid).is_none(), "station stands on the node itself");
+        assert_eq!(a.add_station(2, piece_at(&a, 400.0), 400.0, 0.0, 200, "W".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(2, piece_at(&a, 3600.0), 3600.0, 0.0, 200, "E".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        // Both sides of `mid` are doubled; `mid` must have exactly 2 straight-through pairs (never 4 with diagonals)
+        assert_eq!(a.w.net.conns_at(mid).len(), 2, "opposite={opposite}: {:?}", a.w.net.conns_at(mid));
+        let st = [station_near(&a, 400.0), mid, station_near(&a, 3600.0)];
+        let l = line(&mut a, &st);
+        assert!(a.w.svc.lines[l as usize].running && !a.w.net.line_broken[l as usize], "opposite={opposite}: line broken");
+    }
+}
+
+/// T-4932: `passing_cuts` reserves the end ids it hands out so `next_end` advances past them and no id collides.
+#[test]
+fn t4932_passing_cuts_reserves_end_ids() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 4000.0), 4000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    let before = a.w.net.next_end;
+    let q = a.rebuild_quote(&edges, &[], 99.0, 0, 1);
+    assert!(q[0].abs() < 1e-9, "double-to-single rebuild is free: {q:?}");
+    assert!(a.w.net.next_end > before, "passing_cuts reserved its end ids: before={before} after={}", a.w.net.next_end);
+    assert_eq!(a.rebuild_pieces(&edges, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
+    let mut seen = std::collections::HashSet::new();
+    for e in 0..a.w.net.edge_count() as u32 {
+        if !a.w.net.edge_ok(e) {
+            continue;
+        }
+        for r in a.w.net.edge_recs[e as usize].recs() {
+            for &id in &r.end {
+                if id != 0 {
+                    assert!(seen.insert(id), "duplicate TrackRec::end id {id} on edge {e}");
+                }
+            }
+        }
+    }
+}

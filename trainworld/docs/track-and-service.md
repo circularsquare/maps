@@ -839,7 +839,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   On single and double track (each pair of quad) side platforms and an island both put a platform on each track
   (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on two-way single track
   lay a **passing loop** in the same edit (T-3971, notes/T-3971.md; `track/loops.rs`): the platform and `RUN_OUT_M` (20 m)
-  past each end become a piece of double track split from the single track, which joins both its tracks at each end, so
+  past each end become a piece of double track split from the single track, which joins both its tracks at each end by
+  explicit track end ids and saved node pairs (T-4932, notes/T-4932.md; laid by `loop_link_ops`, and on load for old
+  saves and pre-T-4932 loops still on `Auto`, and on double-to-single rebuild cuts), so
   the station is an ordinary one with a platform each way (several close together share one stretch of double). On
   constructed track the second track waits in the blueprint beside the first, which runs both ways with both platforms
   until Construct (as Add a track, T-4520); the edit is priced as that track and a one-track station (a station on a loop, `loops::on_loop`, costs and pays upkeep as on one track; Anita 2026-11-30). A loop is a piece of

@@ -6,6 +6,7 @@
 //! saved with its loop only drawn (`TrackWorld::lay_old_loops`). A station whose loop cannot be laid (a cut on a ramp)
 //! keeps the drawn loop: one platform track both ways, the single-track section cut there (capacity.rs).
 
+use super::net::conns::EndAt;
 use super::net::{EdgeData, Network};
 use super::twin::Twin;
 use super::params::TrackKind;
@@ -183,11 +184,91 @@ fn loop_tracks(single: &Tracks, hold: bool) -> Tracks {
     let r = single.recs()[0];
     let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
     let key = if r.key == 0 { 1 } else { 0 };
-    // (the old track keeps its end ids and its purpose; the new one has no end ids, so its ends meet the ends across by
-    // Auto's rule, as an Add a track's new track does)
+    // (the old track keeps its end ids and its purpose; `loop_link_ops` gives the new track and any unlinked ends at
+    // the loop's end nodes explicit end ids and node pairs, T-4932)
     let new = TrackRec { key, way: 0, partner: Some(r.key), join, end: [0; 2], planned: hold, held: false, only: 0, set: false, off: None };
     let old = TrackRec { way: 0, partner: Some(key), join, planned: false, held: hold, off: None, ..r };
     Tracks::from_recs(vec![new, old])
+}
+
+/// T-4932: the ops giving every track end at `nodes` (a loop's end nodes, `ports.n >= 2`) an explicit track end id and
+/// saving the node's pairs (`Op::Conns`), so loop ends never depend on `Auto` joins across rebuilds or reloads.
+/// For a newly doubled piece in `doubled` whose old track already held an end id at the node, the new track copies the
+/// old track's explicit pairs to ends that already held ids (preserving any junction restriction) and falls back to
+/// `Auto`'s rule otherwise.
+pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Vec<Op> {
+    let mut nodes: Vec<u32> = nodes.iter().copied().filter(|&n| net.node_ok(n) && net.node_ports[n as usize].n >= 2).collect();
+    nodes.sort_unstable();
+    nodes.dedup();
+    let mut next = net.next_end;
+    let mut edges: std::collections::BTreeMap<u32, EdgeData> = std::collections::BTreeMap::new();
+    let mut conns_ops: Vec<Op> = vec![];
+    let pair = |a: u32, b: u32| (a.min(b), a.max(b));
+    for n in nodes {
+        let ends = net.node_ends(n);
+        if ends.iter().all(|x| x.at.id != 0) {
+            continue;
+        }
+        let p = &net.node_ports[n as usize];
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let auto = net.connector(n, p, &at, false);
+        let mut ids: Vec<u32> = at.iter().map(|x| x.id).collect();
+        let mut fresh = vec![false; ids.len()];
+        for (i, id) in ids.iter_mut().enumerate() {
+            if *id == 0 {
+                (*id, fresh[i]) = (next, true);
+                next += 1;
+            }
+        }
+        let old_partner: Vec<u32> = ends
+            .iter()
+            .enumerate()
+            .map(|(i, x)| {
+                if fresh[i] && doubled.contains(&x.edge) && net.edge_recs[x.edge as usize].n() == 2 {
+                    net.edge_recs[x.edge as usize].recs()[1 - x.slot].end[x.w]
+                } else {
+                    0
+                }
+            })
+            .collect();
+        let existing = net.conns_at(n);
+        let mut conns: Vec<(u32, u32)> = existing
+            .iter()
+            .copied()
+            .filter(|&(u, v)| {
+                // a pre-existing pair between two newly doubled pieces (e.g. a node station) is re-paired track-to-track
+                // below via `auto`, avoiding diagonals and keeping straight-through alignment even when pieces oppose
+                let ea = ends.iter().find(|x| x.at.id == u).map(|x| x.edge);
+                let eb = ends.iter().find(|x| x.at.id == v).map(|x| x.edge);
+                !matches!((ea, eb), (Some(a), Some(b)) if a != b && doubled.contains(&a) && doubled.contains(&b))
+            })
+            .collect();
+        for a in 0..ids.len() {
+            for b in a + 1..ids.len() {
+                let both_doubled = ends[a].edge != ends[b].edge && doubled.contains(&ends[a].edge) && doubled.contains(&ends[b].edge);
+                if !(fresh[a] || fresh[b] || both_doubled) {
+                    continue;
+                }
+                if p.side[at[a].port as usize] == p.side[at[b].port as usize] || at[a].loose || at[b].loose {
+                    continue;
+                }
+                let orig = |i: usize| if fresh[i] { old_partner[i] } else { ids[i] };
+                let (oa, ob) = (orig(a), orig(b));
+                let was_connected = oa == 0 || ob == 0 || existing.binary_search(&pair(oa, ob)).is_ok();
+                if was_connected && auto(a, b) {
+                    conns.push(pair(ids[a], ids[b]));
+                }
+            }
+        }
+        conns.sort_unstable();
+        conns.dedup();
+        for (i, x) in ends.iter().enumerate().filter(|(i, _)| fresh[*i]) {
+            let d = edges.entry(x.edge).or_insert_with(|| net.edge_data(x.edge).unwrap());
+            d.tracks.recs_mut()[x.slot].end[x.w] = ids[i];
+        }
+        conns_ops.push(Op::Conns { node: n, conns });
+    }
+    edges.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).chain(conns_ops).collect()
 }
 
 impl TrackWorld {
@@ -232,47 +313,67 @@ impl TrackWorld {
     /// drawn, gets the loop as real track, free, before the service is worked out: per piece its splits, then its parts
     /// made double, each with an edit's follow-ups (`apply_rerouted`: the anchors onto both tracks, the lines onto the
     /// track running their way, their returns routed again). A piece whose loop leaves a line that ran unable to is put
-    /// back as it was. Every line keeps the rates it was loaded with. How many pieces took loops.
+    /// back as it was. Every line keeps the rates it was loaded with. T-4932: every loop's end nodes (both newly laid
+    /// and any already saved as `Auto`) get explicit track end ids and saved pairs (`loop_link_ops`). How many pieces
+    /// took loops.
     pub fn lay_old_loops(&mut self) -> usize {
         let stations: Vec<u32> = (0..self.net.node_count() as u32).filter(|&n| wants_loop(&self.net, n)).collect();
-        if stations.is_empty() {
-            return 0;
-        }
-        let plans = loop_plans(&self.net, &stations);
-        // (an edit's follow-ups can make lines of their own, twins: the rates are kept of the lines there are)
-        let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && self.net.line_twin_of(l) == Twin::None).map(|l| (l, self.net.line_tph[l as usize])).collect();
         let mut laid = 0;
-        for p in &plans {
-            let ran: Vec<u32> = self.net.lines_on_edge(p.edge).iter().copied().filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
-            let (splits, parts, fresh) = self.loop_splits(p);
-            let inv = if splits.is_empty() {
-                None
-            } else {
-                match self.apply_rerouted(Op::Batch(splits), true) {
-                    Ok((inv, _, _)) => Some(inv),
-                    Err(_) => {
-                        fresh.0.iter().for_each(|&n| self.net.release_node(n));
-                        fresh.1.iter().for_each(|&e| self.net.release_edge(e));
-                        continue;
+        let mut laid_parts: Vec<u32> = vec![];
+        if !stations.is_empty() {
+            let plans = loop_plans(&self.net, &stations);
+            // (an edit's follow-ups can make lines of their own, twins: the rates are kept of the lines there are)
+            let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && self.net.line_twin_of(l) == Twin::None).map(|l| (l, self.net.line_tph[l as usize])).collect();
+            for p in &plans {
+                let ran: Vec<u32> = self.net.lines_on_edge(p.edge).iter().copied().filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
+                let (splits, parts, fresh) = self.loop_splits(p);
+                let inv = if splits.is_empty() {
+                    None
+                } else {
+                    match self.apply_rerouted(Op::Batch(splits), true) {
+                        Ok((inv, _, _)) => Some(inv),
+                        Err(_) => {
+                            fresh.0.iter().for_each(|&n| self.net.release_node(n));
+                            fresh.1.iter().for_each(|&e| self.net.release_edge(e));
+                            continue;
+                        }
                     }
+                };
+                // a station not built yet on built track gets its second track in the blueprint, paid with the station
+                let edges = self.loop_edges(&parts, &|net, part| loop_stations(net, part).iter().all(|&n| net.station_built(n)));
+                let inv2 = self.apply_rerouted(Op::Batch(edges), true).ok().map(|x| x.0);
+                if inv2.is_some() && ran.iter().all(|&l| self.net.check_line(l).is_ok()) {
+                    laid += 1;
+                    laid_parts.extend(&parts);
+                    continue;
                 }
-            };
-            // a station not built yet on built track gets its second track in the blueprint, paid with the station
-            let edges = self.loop_edges(&parts, &|net, part| loop_stations(net, part).iter().all(|&n| net.station_built(n)));
-            let inv2 = self.apply_rerouted(Op::Batch(edges), true).ok().map(|x| x.0);
-            if inv2.is_some() && ran.iter().all(|&l| self.net.check_line(l).is_ok()) {
-                laid += 1;
-                continue;
+                for inv in [inv2, inv].into_iter().flatten() {
+                    let _ = self.apply_rerouted(inv, false);
+                }
+                fresh.0.iter().for_each(|&n| self.net.release_node(n));
+                fresh.1.iter().for_each(|&e| self.net.release_edge(e));
             }
-            for inv in [inv2, inv].into_iter().flatten() {
-                let _ = self.apply_rerouted(inv, false);
+            for (l, r) in rates {
+                if self.net.line_ok(l) && self.net.line_twin_of(l) == Twin::None {
+                    self.net.line_tph[l as usize] = r;
+                }
             }
-            fresh.0.iter().for_each(|&n| self.net.release_node(n));
-            fresh.1.iter().for_each(|&e| self.net.release_edge(e));
         }
-        for (l, r) in rates {
-            if self.net.line_ok(l) && self.net.line_twin_of(l) == Twin::None {
-                self.net.line_tph[l as usize] = r;
+        // T-4932: link every loop end node (newly laid and any saved real loop still on Auto joins)
+        let mut loop_pieces = laid_parts.clone();
+        for n in 0..self.net.node_count() as u32 {
+            if on_loop(&self.net, n, false) {
+                match self.net.anchor_of(n) {
+                    Some((e, _)) => loop_pieces.push(e),
+                    None => loop_pieces.extend(self.net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)),
+                }
+            }
+        }
+        if !loop_pieces.is_empty() {
+            let nodes: Vec<u32> = loop_pieces.iter().filter(|&&e| self.net.edge_ok(e)).flat_map(|&e| [self.net.edge_a[e as usize], self.net.edge_b[e as usize]]).collect();
+            let link_ops = loop_link_ops(&self.net, &nodes, &laid_parts);
+            if !link_ops.is_empty() {
+                let _ = self.apply_and_derive(Op::Batch(link_ops));
             }
         }
         laid

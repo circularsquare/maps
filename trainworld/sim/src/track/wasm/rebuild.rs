@@ -637,92 +637,159 @@ fn keep_rebuild_conns(net: &Network, ops: &mut Vec<Op>) {
             _ => {}
         }
     }
-    if by_node.is_empty() {
-        return;
-    }
-    let mut nodes: Vec<u32> = by_node.keys().copied().collect();
-    nodes.sort_unstable();
-    for node in nodes {
-        let reps = &by_node[&node];
-        let mut old_to_rep = std::collections::HashMap::new();
-        for (ri, r) in reps.iter().enumerate() {
-            for &id in &r.old {
-                old_to_rep.insert(id, ri);
+    if !by_node.is_empty() {
+        let mut nodes: Vec<u32> = by_node.keys().copied().collect();
+        nodes.sort_unstable();
+        for node in nodes {
+            let reps = &by_node[&node];
+            let mut old_to_rep = std::collections::HashMap::new();
+            for (ri, r) in reps.iter().enumerate() {
+                for &id in &r.old {
+                    old_to_rep.insert(id, ri);
+                }
+            }
+            let existing_idx = ops.iter().rposition(|o| matches!(o, Op::Conns { node: n, .. } if *n == node));
+            let cur: Vec<(u32, u32)> = match existing_idx {
+                Some(i) => match &ops[i] {
+                    Op::Conns { conns, .. } => conns.clone(),
+                    _ => unreachable!(),
+                },
+                None => net.conns_at(node).to_vec(),
+            };
+            let node_ends = if net.node_ok(node) { net.node_ends(node) } else { vec![] };
+            let mut new_conns: Vec<(u32, u32)> = vec![];
+            let mut rep_rep: Vec<(usize, usize)> = vec![];
+            let mut rep_other: std::collections::BTreeMap<(usize, u32), Vec<(u32, Option<f32>)>> = std::collections::BTreeMap::new();
+            for &(a, b) in &cur {
+                match (old_to_rep.get(&a).copied(), old_to_rep.get(&b).copied()) {
+                    (None, None) => new_conns.push((a.min(b), a.max(b))),
+                    (Some(ra), Some(rb)) if ra != rb => rep_rep.push((ra.min(rb), ra.max(rb))),
+                    (Some(_), Some(_)) => {}
+                    (Some(ri), None) | (None, Some(ri)) => {
+                        let other = if old_to_rep.contains_key(&a) { b } else { a };
+                        let (piece, pos) = node_ends.iter().find(|x| x.at.id == other).map_or((u32::MAX, None), |x| (x.edge, Some(x.at.pos)));
+                        let list = rep_other.entry((ri, piece)).or_default();
+                        if !list.iter().any(|x| x.0 == other) {
+                            list.push((other, pos));
+                        }
+                    }
+                }
+            }
+            rep_rep.sort_unstable();
+            rep_rep.dedup();
+            for (ra, rb) in rep_rep {
+                let (a, b) = (&reps[ra], &reps[rb]);
+                if a.new.len() == b.new.len() {
+                    if a.new.len() == 1 {
+                        new_conns.push((a.new[0].min(b.new[0]), a.new[0].max(b.new[0])));
+                    } else {
+                        let flip = a.w == b.w;
+                        for s in 0..a.new.len() {
+                            let bs = if flip { b.new.len() - 1 - s } else { s };
+                            new_conns.push((a.new[s].min(b.new[bs]), a.new[s].max(b.new[bs])));
+                        }
+                    }
+                } else {
+                    for &u in &a.new {
+                        for &v in &b.new {
+                            new_conns.push((u.min(v), u.max(v)));
+                        }
+                    }
+                }
+            }
+            let p = if net.node_ok(node) { Some(&net.node_ports[node as usize]) } else { None };
+            for ((ri, _), mut others) in rep_other {
+                let r = &reps[ri];
+                if r.new.len() == 2 && others.len() == 2 && others.iter().all(|x| x.1.is_some()) {
+                    if let Some(sign) = p.and_then(|p| p.find(r.orig, r.w as u32).map(|j| if (r.w == 0) == (p.side[j] == 1) { 1.0f32 } else { -1.0 })) {
+                        others.sort_by(|a, b| b.1.unwrap().total_cmp(&a.1.unwrap()));
+                        let (o0, o1) = if sign > 0.0 { (others[0].0, others[1].0) } else { (others[1].0, others[0].0) };
+                        new_conns.push((r.new[0].min(o0), r.new[0].max(o0)));
+                        new_conns.push((r.new[1].min(o1), r.new[1].max(o1)));
+                        continue;
+                    }
+                }
+                for &u in &r.new {
+                    for &(v, _) in &others {
+                        new_conns.push((u.min(v), u.max(v)));
+                    }
+                }
+            }
+            new_conns.sort_unstable();
+            new_conns.dedup();
+            if let Some(i) = existing_idx {
+                ops[i] = Op::Conns { node, conns: new_conns };
+            } else {
+                ops.push(Op::Conns { node, conns: new_conns });
             }
         }
-        let existing_idx = ops.iter().rposition(|o| matches!(o, Op::Conns { node: n, .. } if *n == node));
-        let cur: Vec<(u32, u32)> = match existing_idx {
+    }
+    // T-4932: an unconverted plain joint where a piece goes single beside a kept double piece (e.g. a loop in `stay`)
+    // also gets explicit track end ids and saved pairs instead of relying on `Auto`.
+    let mut loop_joints: Vec<(usize, u32, usize, u32)> = vec![];
+    for (idx, op) in ops.iter().enumerate() {
+        let Op::Edge { id, data: Some(d) } = op else { continue };
+        if d.tracks.n() != 1 {
+            continue;
+        }
+        let Some(pe) = ends.get(id) else { continue };
+        for w in 0..2usize {
+            let (node, orig, _) = pe[w];
+            if d.tracks.recs()[0].end[w] == 0 && d.tracks.recs()[0].join[w] != Join::Loose && net.node_ok(node) {
+                loop_joints.push((idx, orig, w, node));
+            }
+        }
+    }
+    for (idx, orig, w, node) in loop_joints {
+        let Some((o, ow)) = net.plain_joint_other(node, orig) else { continue };
+        let ow = ow as usize;
+        // find the piece currently at `(node, ow)` of `o` (in case `o` was split in `ops`);
+        // never push an `Op::Edge` for a piece outside the plan (it would be counted as changed and charged full price)
+        let o_cur = ends.iter().find_map(|(&pid, pe)| (pe[ow].0 == node && pe[ow].1 == o).then_some(pid)).unwrap_or(o);
+        let Some(o_idx) = ops.iter().rposition(|op| matches!(op, Op::Edge { id, data: Some(_) } if *id == o_cur)) else {
+            continue;
+        };
+        let mut d_ids = vec![];
+        if let Op::Edge { data: Some(od), .. } = &mut ops[o_idx] {
+            if od.tracks.n() != 2 {
+                continue;
+            }
+            for r in od.tracks.recs_mut() {
+                if r.join[ow] == Join::Loose {
+                    continue;
+                }
+                if r.end[ow] == 0 {
+                    r.end[ow] = next;
+                    next += 1;
+                }
+                d_ids.push(r.end[ow]);
+            }
+        }
+        if d_ids.is_empty() {
+            continue;
+        }
+        let s_id = next;
+        next += 1;
+        if let Op::Edge { data: Some(d), .. } = &mut ops[idx] {
+            d.tracks.recs_mut()[0].end[w] = s_id;
+        }
+        let existing_idx = ops.iter().rposition(|op| matches!(op, Op::Conns { node: n, .. } if *n == node));
+        let mut conns: Vec<(u32, u32)> = match existing_idx {
             Some(i) => match &ops[i] {
                 Op::Conns { conns, .. } => conns.clone(),
                 _ => unreachable!(),
             },
             None => net.conns_at(node).to_vec(),
         };
-        let node_ends = if net.node_ok(node) { net.node_ends(node) } else { vec![] };
-        let mut new_conns: Vec<(u32, u32)> = vec![];
-        let mut rep_rep: Vec<(usize, usize)> = vec![];
-        let mut rep_other: std::collections::BTreeMap<(usize, u32), Vec<(u32, Option<f32>)>> = std::collections::BTreeMap::new();
-        for &(a, b) in &cur {
-            match (old_to_rep.get(&a).copied(), old_to_rep.get(&b).copied()) {
-                (None, None) => new_conns.push((a.min(b), a.max(b))),
-                (Some(ra), Some(rb)) if ra != rb => rep_rep.push((ra.min(rb), ra.max(rb))),
-                (Some(_), Some(_)) => {}
-                (Some(ri), None) | (None, Some(ri)) => {
-                    let other = if old_to_rep.contains_key(&a) { b } else { a };
-                    let (piece, pos) = node_ends.iter().find(|x| x.at.id == other).map_or((u32::MAX, None), |x| (x.edge, Some(x.at.pos)));
-                    let list = rep_other.entry((ri, piece)).or_default();
-                    if !list.iter().any(|x| x.0 == other) {
-                        list.push((other, pos));
-                    }
-                }
-            }
+        for v in d_ids {
+            conns.push((s_id.min(v), s_id.max(v)));
         }
-        rep_rep.sort_unstable();
-        rep_rep.dedup();
-        for (ra, rb) in rep_rep {
-            let (a, b) = (&reps[ra], &reps[rb]);
-            if a.new.len() == b.new.len() {
-                if a.new.len() == 1 {
-                    new_conns.push((a.new[0].min(b.new[0]), a.new[0].max(b.new[0])));
-                } else {
-                    let flip = a.w == b.w;
-                    for s in 0..a.new.len() {
-                        let bs = if flip { b.new.len() - 1 - s } else { s };
-                        new_conns.push((a.new[s].min(b.new[bs]), a.new[s].max(b.new[bs])));
-                    }
-                }
-            } else {
-                for &u in &a.new {
-                    for &v in &b.new {
-                        new_conns.push((u.min(v), u.max(v)));
-                    }
-                }
-            }
-        }
-        let p = if net.node_ok(node) { Some(&net.node_ports[node as usize]) } else { None };
-        for ((ri, _), mut others) in rep_other {
-            let r = &reps[ri];
-            if r.new.len() == 2 && others.len() == 2 && others.iter().all(|x| x.1.is_some()) {
-                if let Some(sign) = p.and_then(|p| p.find(r.orig, r.w as u32).map(|j| if (r.w == 0) == (p.side[j] == 1) { 1.0f32 } else { -1.0 })) {
-                    others.sort_by(|a, b| b.1.unwrap().total_cmp(&a.1.unwrap()));
-                    let (o0, o1) = if sign > 0.0 { (others[0].0, others[1].0) } else { (others[1].0, others[0].0) };
-                    new_conns.push((r.new[0].min(o0), r.new[0].max(o0)));
-                    new_conns.push((r.new[1].min(o1), r.new[1].max(o1)));
-                    continue;
-                }
-            }
-            for &u in &r.new {
-                for &(v, _) in &others {
-                    new_conns.push((u.min(v), u.max(v)));
-                }
-            }
-        }
-        new_conns.sort_unstable();
-        new_conns.dedup();
+        conns.sort_unstable();
+        conns.dedup();
         if let Some(i) = existing_idx {
-            ops[i] = Op::Conns { node, conns: new_conns };
+            ops[i] = Op::Conns { node, conns };
         } else {
-            ops.push(Op::Conns { node, conns: new_conns });
+            ops.push(Op::Conns { node, conns });
         }
     }
 }
@@ -1471,7 +1538,7 @@ impl TrackApi {
         let (mut cuts, mut stay, mut fresh) = (vec![], vec![], (vec![], vec![]));
         // every id is handed out before any trial: a trial's undo frees the ids it used, and a later hand-out
         // would give them again
-        let mut todo: Vec<(u32, Vec<Op>, Vec<u32>)> = vec![];
+        let mut todo: Vec<(u32, Vec<Op>, Vec<u32>, Vec<bool>, Vec<u32>)> = vec![];
         for &e in doubles {
             let net = &self.w.net;
             let keep = passing_keep(net, e);
@@ -1494,28 +1561,60 @@ impl TrackApi {
             // from the far end, so `e` keeps its a end and each split's chainage is still its own
             let mut ops = vec![];
             let mut ids = vec![e; bounds.len() - 1];
+            let mut cut_nodes = vec![0; cuts_at.len()];
             for (i, &at) in cuts_at.iter().enumerate().rev() {
                 let (node, new_edge) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
                 fresh.0.push(node);
                 fresh.1.push(new_edge);
                 ops.push(Op::Split { edge: e, s: at, node, new_edge });
                 ids[i + 1] = new_edge;
+                cut_nodes[i] = node;
             }
-            let gone: Vec<u32> = ids.iter().zip(&single).filter(|x| *x.1).map(|x| *x.0).collect();
-            todo.push((e, ops, gone));
+            todo.push((e, ops, ids, single, cut_nodes));
         }
-        for (e, mut ops, gone) in todo {
-            match self.w.trial_light(Op::Batch(ops.clone()), |tw| gone.iter().map(|&p| tw.net.edge_data(p)).collect::<Option<Vec<_>>>()) {
-                Ok((_, Some(ds))) => {
-                    for (&p, mut d) in gone.iter().zip(ds) {
-                        d.tracks = Tracks::new(1);
+        let mut next = self.w.net.next_end;
+        for (e, mut ops, ids, single, cut_nodes) in todo {
+            match self.w.trial_light(Op::Batch(ops.clone()), |tw| ids.iter().map(|&p| tw.net.edge_data(p)).collect::<Option<Vec<_>>>()) {
+                Ok((_, Some(mut ds))) => {
+                    for (d, &is_single) in ds.iter_mut().zip(&single) {
+                        if is_single {
+                            d.tracks = Tracks::new(1);
+                        }
+                    }
+                    // T-4932: join each loop cut node with explicit track end ids and saved pairs
+                    let mut conns_ops = vec![];
+                    for (i, &node) in cut_nodes.iter().enumerate() {
+                        let mut a_ids = vec![];
+                        for r in ds[i].tracks.recs_mut() {
+                            r.end[1] = next;
+                            a_ids.push(next);
+                            next += 1;
+                        }
+                        let mut b_ids = vec![];
+                        for r in ds[i + 1].tracks.recs_mut() {
+                            r.end[0] = next;
+                            b_ids.push(next);
+                            next += 1;
+                        }
+                        let mut pairs = vec![];
+                        for &u in &a_ids {
+                            for &v in &b_ids {
+                                pairs.push((u.min(v), u.max(v)));
+                            }
+                        }
+                        conns_ops.push(Op::Conns { node, conns: pairs });
+                    }
+                    for (&p, d) in ids.iter().zip(ds) {
                         ops.push(Op::Edge { id: p, data: Some(d) });
                     }
+                    ops.extend(conns_ops);
                     cuts.push(Cut { edge: e, ops });
                 }
                 _ => stay.push(e),
             }
         }
+        // reserve handed-out end ids so `keep_rebuild_conns` on earlier groups in the fallback cannot reuse them
+        self.w.net.next_end = self.w.net.next_end.max(next);
         stay.sort_unstable();
         (cuts, stay, fresh)
     }

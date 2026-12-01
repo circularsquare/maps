@@ -612,7 +612,25 @@ impl TrackApi {
             true => vec![],
             false => match self.w.sketch(Op::Batch(splits.clone()), false) {
                 Ok(inv2) => {
-                    let e = self.w.loop_edges(&parts, &|_, _| false);
+                    let mut e = self.w.loop_edges(&parts, &|_, _| false);
+                    // T-4932: join the loop's ends with explicit track end ids and node pairs
+                    if let Ok(inv3) = self.w.sketch(Op::Batch(e.clone()), false) {
+                        let nodes: Vec<u32> = parts.iter().flat_map(|&p| [self.w.net.edge_a[p as usize], self.w.net.edge_b[p as usize]]).collect();
+                        let links = crate::track::loops::loop_link_ops(&self.w.net, &nodes, &parts);
+                        self.w.unsketch(inv3);
+                        for op in links {
+                            match op {
+                                Op::Edge { id, data } => {
+                                    if let Some(slot) = e.iter_mut().find(|o| matches!(o, Op::Edge { id: i, .. } if *i == id)) {
+                                        *slot = Op::Edge { id, data };
+                                    } else {
+                                        e.push(Op::Edge { id, data });
+                                    }
+                                }
+                                other => e.push(other),
+                            }
+                        }
+                    }
                     self.w.unsketch(inv2);
                     e
                 }

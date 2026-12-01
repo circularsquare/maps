@@ -212,7 +212,11 @@ fn part_of_a_stretch_goes_single_and_its_station_keeps_the_double_side() {
     let edges = live(&a);
     assert_eq!(edges.len(), 1);
     let k = a.part_at(edges[0], 500.0, 0.0);
+    let q = a.rebuild_parts_quote(&edges, &[k], &[], 99.0, 0, 1);
+    assert!(q[0].abs() < 1e-9 && q[1] == 1.0, "making part of a double stretch single is free and changes only that part: {q:?}");
+    let cash = a.cash();
     assert_eq!(a.rebuild_parts(&edges, &[k], &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
+    assert!((a.cash() - cash).abs() < 1e-9, "charged {} for making a part single", cash - a.cash());
     let first = edge_at(&a, 500.0, 0.0);
     assert_eq!(a.w.net.edge_tracks[first as usize], 1);
     assert!((a.w.net.edge_len[first as usize] - 880.0).abs() < 2.5, "{}", a.w.net.edge_len[first as usize]);
