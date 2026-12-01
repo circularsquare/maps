@@ -368,3 +368,63 @@ fn t5117_add_track_preserves_shifted_bundle_offset() {
     assert_eq!(b.save(), bytes, "shifted single +1 save round-trip");
     assert_eq!(b.w.net.edge_recs[s as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), want2);
 }
+
+/// T-5128: `drawn_tracks_for` matches full `drawn_tracks` for the requested pieces, and extending a double off a quad
+/// side or from a shifted double produces clean geometry without O(world) preview work or refused-preview double sketches.
+#[test]
+fn t5128_quad_side_and_shifted_double_preview() {
+    let mut a = api();
+    a.set_route_ramp(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, true), 0, "quad: {}", a.issues());
+    let q_end = node_near(&a, 1000.0, 0.0);
+
+    // 1. Previewing adjacent double off quad side (valid and refused tight curve) stays aligned at y = +4 m
+    a.set_route_join(&[1000.0, 4.0, f64::NAN, f64::NAN]);
+    let pv = a.preview_route(&ends(at_node(&a, q_end), free(1300.0, 4.0)), &[], 2, true);
+    assert_eq!(pv[0], 1.0, "straight quad-side preview: {}", a.issue_kinds());
+    let nv = pv[3] as usize;
+    let p0 = 5 + 4 * nv;
+    assert!((pv[p0 + 1] - 4.0).abs() < 0.05 && (pv[pv.len() - 2] - 4.0).abs() < 0.05, "ghost on y=+4: {:?}", &pv[p0..]);
+
+    // Refused tight curve still returns a valid preview polyline starting on y = +4
+    a.set_route_join(&[1000.0, 4.0, f64::NAN, f64::NAN]);
+    let ref_pv = a.preview_route(&ends(at_node(&a, q_end), free(1005.0, 14.0)), &[], 2, true);
+    assert_eq!(ref_pv[0], 0.0, "tight curve refused");
+    assert!(ref_pv.len() > 5, "refused preview still draws ghost");
+    let rnv = ref_pv[3] as usize;
+    let rp0 = 5 + 4 * rnv;
+    assert!((ref_pv[rp0 + 1] - 4.0).abs() < 0.1, "refused ghost starts on y=+4: {:?}", &ref_pv[rp0..rp0 + 3]);
+
+    // 2. Build shifted double and verify `drawn_tracks_for` equals `drawn_tracks` on the piece
+    a.set_route_join(&[1000.0, 4.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, q_end), free(1400.0, 4.0)), &[], 2, true), 0, "shift: {}", a.issues());
+    let shift_edge = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
+    let (all_drawn, _) = a.w.net.drawn_tracks();
+    let local_drawn = a.w.net.drawn_tracks_for(&[shift_edge]);
+    for t in a.w.net.piece_tracks(shift_edge) {
+        assert_eq!(local_drawn.get(&t).copied(), Some(all_drawn[t.0 as usize]), "drawn_tracks_for matches drawn_tracks");
+    }
+
+    // 3. Extending from the shifted double across angles and distances produces clean geometry
+    let shift_end = node_near(&a, 1400.0, 0.0);
+    for &dist in &[80.0, 150.0, 300.0, 600.0] {
+        for deg in (-150i32..=150).step_by(30) {
+            let rad = (deg as f64).to_radians();
+            let (tx, ty) = (1400.0 + dist * rad.cos(), 4.0 + dist * rad.sin());
+            a.set_route_join(&[1400.0, 4.0, f64::NAN, f64::NAN]);
+            let pv = a.preview_route(&ends(at_node(&a, shift_end), free(tx, ty)), &[], 2, true);
+            if pv.len() > 5 {
+                let nv = pv[3] as usize;
+                let p0 = 5 + 4 * nv;
+                assert!((pv[p0] - 1400.0).hypot(pv[p0 + 1] - 4.0) < 0.2, "d={dist} deg={deg} start at (1400,4)");
+                let mut max_r = 0.0f64;
+                for k in (p0..pv.len()).step_by(3) {
+                    max_r = max_r.max((pv[k] - 1400.0).hypot(pv[k + 1] - 4.0));
+                }
+                if deg.abs() < 120 {
+                    assert!(max_r <= dist * 4.0, "d={dist} deg={deg} wild max_r={max_r}");
+                }
+            }
+        }
+    }
+}

@@ -1771,8 +1771,10 @@ impl TrackApi {
         // edit, every junction it would make
         let js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
         let pieces = self.route_pieces.clone();
-        // T-4994: where the route joined a wider piece (`bundle_ends`), draw the laid pieces (parted singles, shifted ends) from the same plan
-        let bundle = self.route_bundle && self.route_express.is_empty();
+        // T-4994, T-5128: where the route joined a wider piece (`bundle_ends`), draw the laid pieces (parted singles,
+        // shifted ends) from the same plan. Adjacent tracks shifted onto their own line (`route_shift != 0` with one
+        // piece) already match `moved_left(&verts, route_shift)` in `preview_out`, so skip the extra draw and fallback sketch.
+        let bundle = self.route_bundle && self.route_express.is_empty() && !(self.route_shift != 0.0 && pieces.len() == 1);
         let fallback = bundle.then(|| op.clone());
         let r = self.w.trial_light(op, |w| {
             let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
@@ -3295,7 +3297,7 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         let t = x.clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     };
-    let (drawn, _) = net.drawn_tracks();
+    let drawn = net.drawn_tracks_for(pieces);
     let scaled = net.frame().scaled();
     let old = geom::ramps().old;
     let mut pts = vec![];
@@ -3315,7 +3317,7 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         let n = net.edge_tracks[ei];
         let trs: Vec<(f64, f64, f64)> = net.piece_tracks(e).map(|t| {
             let own = net.track(t).off as f64;
-            let end = drawn.get(t.0 as usize).copied().unwrap_or([own as f32; 2]);
+            let end = drawn.get(&t).copied().unwrap_or([own as f32; 2]);
             let ea = if end[0].is_finite() { end[0] as f64 } else { own };
             let eb = if end[1].is_finite() { end[1] as f64 } else { own };
             (own, ea, eb)

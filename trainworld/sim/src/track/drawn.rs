@@ -60,7 +60,37 @@ impl Network {
         (at, leads)
     }
 
-    fn drawn_at(&self, n: u32, at: &mut [[f32; 2]], leads: &mut Vec<Lead>) {
+    /// T-5128: `drawn_tracks` restricted to the tracks of `pieces`, visiting only their endpoint nodes (O(1) per preview
+    /// instead of scanning every node and track in the network).
+    pub fn drawn_tracks_for(&self, pieces: &[u32]) -> std::collections::HashMap<TrackId, [f32; 2]> {
+        let mut at = std::collections::HashMap::new();
+        let mut nodes = Vec::with_capacity(pieces.len() * 2);
+        for &e in pieces {
+            if !self.edge_ok(e) {
+                continue;
+            }
+            for t in self.piece_tracks(e) {
+                at.entry(t).or_insert([self.track(t).off; 2]);
+            }
+            for n in [self.edge_a[e as usize], self.edge_b[e as usize]] {
+                if self.node_ok(n) && self.node_ports[n as usize].n >= 2 && !nodes.contains(&n) {
+                    nodes.push(n);
+                }
+            }
+        }
+        let mut leads = vec![];
+        for n in nodes {
+            for &c in self.node_ports[n as usize].ends() {
+                for t in self.piece_tracks(c >> 1) {
+                    at.entry(t).or_insert([self.track(t).off; 2]);
+                }
+            }
+            self.drawn_at(n, &mut at, &mut leads);
+        }
+        at
+    }
+
+    fn drawn_at<M: DrawnEnds>(&self, n: u32, at: &mut M, leads: &mut Vec<Lead>) {
         let p = self.node_ports[n as usize];
         let k = p.n as usize;
         let piece = |j: usize| p.end[j] >> 1;
@@ -88,8 +118,8 @@ impl Network {
                 for ((t0, o0), (t1, o1)) in v0.iter().zip(&v1) {
                     if (o0 - o1).abs() > 1e-3 {
                         let mid = (o0 + o1) / 2.0;
-                        at[t0.0 as usize][end(0)] = sign(0) * mid;
-                        at[t1.0 as usize][end(1)] = sign(1) * mid;
+                        at.set(*t0, end(0), sign(0) * mid);
+                        at.set(*t1, end(1), sign(1) * mid);
                     }
                 }
             }
@@ -134,7 +164,7 @@ impl Network {
                 let mut singles = (0..k).filter(|&q| p.side[q] != p.side[j] && single(q));
                 if let Some(y) = straightest(j, &mut singles).and_then(end_of) {
                     if own != 0.0 && (sign(nt.ends[y].port as usize) * self.track(nt.ends[y].track).off - own).abs() > 0.5 {
-                        at[t.0 as usize][end(j)] = 0.0;
+                        at.set(t, end(j), 0.0);
                     }
                 }
                 continue;
@@ -145,7 +175,7 @@ impl Network {
                 let left = self.end_join(c) == crate::track::net::Join::Left;
                 let h = self.join_reach(across.iter().map(|&q| piece(q))) as f32;
                 let off = if left { h } else { -h } * if end(j) == 0 { 1.0 } else { -1.0 };
-                at[t.0 as usize][end(j)] = off;
+                at.set(t, end(j), off);
                 moved[j] = true;
                 // the lead: its other moves onto the double it runs into
                 if self.track(t).way == WAY_AB | WAY_BA {
@@ -170,7 +200,7 @@ impl Network {
                 }
                 let mut on_q = reached.iter().filter(|&&y| nt.ends[y].port as usize == q);
                 if let (Some(&y), None) = (on_q.next(), on_q.next()) {
-                    at[t.0 as usize][end(j)] = sign(j) * sign(q) * self.track(nt.ends[y].track).off;
+                    at.set(t, end(j), sign(j) * sign(q) * self.track(nt.ends[y].track).off);
                     moved[j] = true;
                 }
             }
@@ -189,7 +219,7 @@ impl Network {
                 }
                 let mut on_q = reached.iter().filter(|&&y| nt.ends[y].port as usize == q);
                 if let (Some(&y), None) = (on_q.next(), on_q.next()) {
-                    at[t.0 as usize][end(j)] = sign(j) * sign(q) * self.track(nt.ends[y].track).off;
+                    at.set(t, end(j), sign(j) * sign(q) * self.track(nt.ends[y].track).off);
                 }
             }
         }
@@ -205,10 +235,35 @@ impl Network {
                 continue;
             }
             // onto the single track's line (several: between them, on the centre line)
-            let line = if to.len() == 1 { nt.ends.iter().find(|y| y.port as usize == to[0]).map_or(0.0, |y| sign(j) * sign(to[0]) * at[y.track.0 as usize][end(to[0])]) } else { 0.0 };
+            let line = if to.len() == 1 { nt.ends.iter().find(|y| y.port as usize == to[0]).map_or(0.0, |y| sign(j) * sign(to[0]) * at.get(y.track, end(to[0]))) } else { 0.0 };
             for &x in &mine {
-                at[nt.ends[x].track.0 as usize][end(j)] = line;
+                at.set(nt.ends[x].track, end(j), line);
             }
+        }
+    }
+}
+
+trait DrawnEnds {
+    fn get(&self, t: TrackId, end: usize) -> f32;
+    fn set(&mut self, t: TrackId, end: usize, v: f32);
+}
+
+impl DrawnEnds for Vec<[f32; 2]> {
+    fn get(&self, t: TrackId, end: usize) -> f32 {
+        self[t.0 as usize][end]
+    }
+    fn set(&mut self, t: TrackId, end: usize, v: f32) {
+        self[t.0 as usize][end] = v;
+    }
+}
+
+impl DrawnEnds for std::collections::HashMap<TrackId, [f32; 2]> {
+    fn get(&self, t: TrackId, end: usize) -> f32 {
+        self.get(&t).map_or(0.0, |v| v[end])
+    }
+    fn set(&mut self, t: TrackId, end: usize, v: f32) {
+        if let Some(e) = self.get_mut(&t) {
+            e[end] = v;
         }
     }
 }

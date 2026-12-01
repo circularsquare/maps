@@ -1797,7 +1797,9 @@ export class Tools {
   bend(a: PreviewAnswer): PreviewAnswer | null {
     const h = this.hover, st = this.start, nv = a.verts.length;
     if (!h || !st || nv < 8) return null;
-    const [sx, sy] = toLocal(st.lng, st.lat);
+    // T-5128: pivot about the preview's actual start vertex so a shifted extension (off a wider bundle or a shifted
+    // piece) stays pinned to its track end instead of swinging around the node centre
+    const [sx, sy] = st.end.kind === "free" ? toLocal(st.lng, st.lat) : [a.verts[0], a.verts[1]];
     const qx = a.verts[nv - 4] - sx, qy = a.verts[nv - 3] - sy, q2 = qx * qx + qy * qy;
     const [ax, ay] = this.screen(sx, sy), [bx, by] = this.screen(h.lx, h.ly);
     if (q2 < 1e-6 || Math.hypot(ax - bx, ay - by) < 3) return null;
