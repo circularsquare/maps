@@ -2456,6 +2456,8 @@
   "toolBar.selectBlueprints": "Hover of an icon in the Select tool's bar, picking its default mode: a box picks the blueprint track and stations in it, or the built ones when it holds no blueprint. Short menu label, e.g. Blueprints or track.",
   "toolBar.selectTrack": "Hover of an icon in the Select tool's bar, picking a mode: a box picks only built (constructed) track and stations, never blueprint.",
   "toolBar.selectBubbles": "Hover of an icon in the Select tool's bar, picking a mode: a box or click picks demand bubbles (the circles of trips on the map) instead of track.",
+  "toolBar.deleteAllTracks": "Button and hover in the Delete tool's bar: clicking track removes all tracks in that segment between stations.",
+  "toolBar.deleteOneTrack": "Button and hover in the Delete tool's bar: clicking track removes only the single track under the pointer in that segment between stations.",
   "toolBar.kindTram": "Button and hover in the station tool's bar: place tram stops, on tram track or open ground.",
   "toolBar.targetSpeed": "Label of the design speed setting in the track tool's bar; also the title line of its phone button's hover and its screen reader name.",
   "toolBar.targetSpeedLabel": "Screen reader name of the stepper that sets the design speed.",

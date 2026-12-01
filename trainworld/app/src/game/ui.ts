@@ -234,7 +234,7 @@ export interface DockLayout {
  * saved the old default with everything else, so that setting is dropped once and the new default applies; 9 since the ramp's ends are lighter (T-1138); 10 since the track display starts on Line (T-1244); 11 since the station circles start off (T-1585); 12 since lines side by side are on (T-2346); 13 since everyone starts on High map detail (T-2840); 14 since the currency starts from the browser's region (T-2860). */
 const VERSION = 16;
 
-function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode }>; guide: boolean; v: number }> {
+function load(): Partial<{ tab: Tab; theme: Theme; shade: Shade; display: Partial<DisplaySettings>; dock: DockLayout; build: Partial<{ level: Level; ramp: boolean; tracks: 1 | 2 | 4; more: number; hsr: boolean; tram: boolean; busway: boolean; keep: boolean; snap: boolean; tramSnap: boolean; streets: boolean; roads: boolean; beside: boolean; design: number; fly: number; spacing: number; advanced: boolean; platform: number; tramPlatform: number; oneTrack: boolean; platforms: boolean; template: StationTemplate; stationTracks: number; stationKind: StationChoice; selectMode: SelectMode; deleteMode: DeleteMode }>; guide: boolean; v: number }> {
   try {
     return JSON.parse(localStorage.getItem(STORE) || "{}");
   } catch {
@@ -423,6 +423,10 @@ export const stationChoice = signal<StationChoice>(["rail", "tram", "bus", "port
  * only; or demand bubbles, a box drag picking them as Shift+drag does while plain selecting. Remembered in the browser. */
 export type SelectMode = "blueprint" | "track" | "demand";
 export const selectMode = signal<SelectMode>(saved.build?.selectMode === "track" || saved.build?.selectMode === "demand" ? saved.build.selectMode : "blueprint");
+/** T-5123: what the Delete tool removes on multi-track bundles: all tracks of the segment between stations ("all",
+ * default) or the single track under the pointer ("one"). Shift temporarily flips between the two. */
+export type DeleteMode = "all" | "one";
+export const deleteMode = signal<DeleteMode>(saved.build?.deleteMode === "one" ? "one" : "all");
 /** T-4105: the kind "auto" has found under the pointer (map/stationAuto.ts) */
 export const autoKind = signal<StationKind>("rail");
 /** the kind the station tool places now: the pick, or under "auto" what the pointer is over */
@@ -661,7 +665,7 @@ if (typeof window !== "undefined") {
 void loadNunito().then(() => document.dispatchEvent?.(new Event("tw-fontchange")));
 effect(() => {
   if (VIDEO) return; // T-2774
-  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, hsr: highSpeed.value, tram: tramTrack.value, busway: buswayTrack.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, spacing: trackSpacing.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value }, guide: guideFinished.value, v: VERSION };
+  const s = { tab: tab.value, theme:theme.value, shade: shade.value, display: display.value, dock: dockLayout.value, build: { level: buildLevel.value, ramp: autoRamp.value, hsr: highSpeed.value, tram: tramTrack.value, busway: buswayTrack.value, tracks: countPicked.value, more: moreTracks.value, keep: keepPlacing.value, snap: snapReal.value, tramSnap: snapRealTram.value, streets: snapStreets.value, roads: snapRoads.value, beside: snapBeside.value, design: designSpeed.value, fly: flyoverSpeed.value, spacing: trackSpacing.value, advanced: buildAdvanced.value, platform: buildPlatform.value, tramPlatform: buildTramPlatform.value, template: stationTemplate.value, stationTracks: stationTracks.value, platforms: platformButtons.value, stationKind: stationChoice.value, selectMode: selectMode.value, deleteMode: deleteMode.value }, guide: guideFinished.value, v: VERSION };
   try {
     localStorage.setItem(STORE, JSON.stringify(s));
   } catch {

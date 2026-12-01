@@ -13,7 +13,7 @@ import { buildMode } from "../game/buildMode";
 import { linesByNum, wideTrack, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationTemplate, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -301,7 +301,22 @@ function SelectBar() {
   );
 }
 
-/** The map's tool bar for the track, station and Select tools, and the aura while a click does anything
+/** T-5123: the Delete tool's bar: remove all tracks in a segment between stations, or one track at a time. */
+function DeleteBar() {
+  const m = deleteMode.value;
+  return (
+    <div class="tool-bar select-bar" role="group" aria-label={t("toolKeys.delete")} style={{ "--mode": CLICK_MODE_COLOURS.delete }}>
+      <div class="tb-row">
+        <div class="group tb-count">
+          <button class={"btn icon" + (m === "all" ? " on" : "")} aria-label={t("toolBar.deleteAllTracks")} aria-pressed={m === "all"} data-tip={t("toolBar.deleteAllTracks")} onClick={() => (deleteMode.value = "all")}><Icon.tracks2 /></button>
+          <button class={"btn icon" + (m === "one" ? " on" : "")} aria-label={t("toolBar.deleteOneTrack")} aria-pressed={m === "one"} data-tip={t("toolBar.deleteOneTrack")} onClick={() => (deleteMode.value = "one")}><Icon.tracks1 /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The map's tool bar for the track, station, Delete and Select tools, and the aura while a click does anything
  * but select (the selection bar is `BlueprintBar`). */
 export function MapToolBar() {
   const mode = clickMode.value;
@@ -309,7 +324,7 @@ export function MapToolBar() {
   return (
     <>
       {mode !== "select" && <div class="mode-aura" style={{ "--mode": clickColour(mode) }} />}
-      {tl === "track" ? <TrackBar /> : tl === "station" ? <StationBar /> : tl === "fares" ? <FareBar /> : tl === "blueprint" ? <SelectBar /> : null}
+      {tl === "track" ? <TrackBar /> : tl === "station" ? <StationBar /> : tl === "fares" ? <FareBar /> : tl === "blueprint" ? <SelectBar /> : tl === "delete" ? <DeleteBar /> : null}
     </>
   );
 }

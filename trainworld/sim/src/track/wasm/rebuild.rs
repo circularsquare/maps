@@ -68,17 +68,17 @@ const CUT_ROOM: f64 = crate::track::loops::CUT_ROOM_M;
 #[derive(Default)]
 pub(super) struct Windows {
     /// The splits, each piece's from its far end, so a split's chainage is still its piece's own.
-    splits: Vec<Op>,
+    pub(super) splits: Vec<Op>,
     /// The pieces picked, ids after the splits.
-    picked: Vec<u32>,
+    pub(super) picked: Vec<u32>,
     /// The joints the splits make at a part's end whose station changes with it: a level change ramps beyond them
     /// (`beyond`), as beyond a station at the pick's end.
     joints: Vec<u32>,
     /// Pieces of parts left with no room between the platforms they keep out.
-    empty: Vec<u32>,
+    pub(super) empty: Vec<u32>,
     /// The pieces named, as they were.
     asked: Vec<u32>,
-    fresh: (Vec<u32>, Vec<u32>),
+    pub(super) fresh: (Vec<u32>, Vec<u32>),
 }
 
 /// T-3241: a station at an end of a level change's pick goes to the new level with it, and the ramp goes on

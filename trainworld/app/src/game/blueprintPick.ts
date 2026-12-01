@@ -568,21 +568,24 @@ export async function removePicked(now = false) {
 /** Remove these pieces and stations in one edit (the pick's Remove, and the Delete tool on more than one piece,
  * T-3956): blueprint at once, constructed or changing a line after a yes; `now` skips the yes (T-4068). T-4627: of a
  * piece in `parts`, only that part's track goes, and the piece leaves the pick. */
-export async function removePieces(edges: number[], stations: number[], built: boolean, now = false, parts?: PickPart[], goneM?: number) {
+export async function removePieces(edges: number[], stations: number[], built: boolean, now = false, parts?: PickPart[] | number[], goneM?: number) {
   const w = world.peek();
-  const part = new Map(parts?.map((x) => [x.edge, x.s1 - x.s0]));
+  const rawParts = parts?.length && typeof parts[0] === "number" ? (parts as number[]) : undefined;
+  const pickParts = rawParts ? undefined : (parts as PickPart[] | undefined);
+  const opParts = rawParts ? { edges, parts: rawParts } : partsOp(edges, pickParts);
+  const part = new Map(pickParts?.map((x) => [x.edge, x.s1 - x.s0]));
   // (T-4870: the delete tool's hover's length, as the track model plans the removal)
   const lengthM = goneM ?? (w?.edges ?? []).reduce((m, e) => m + (edges.includes(e.id) ? part.get(e.id) ?? e.lengthM : 0), 0);
   const big = isBigDelete(lengthM);
   const what = tList([edges.length ? t("blueprintPick.trackOf", { length: (big ? bigDistance : distance)(lengthM), built }) : "", stations.length ? t("blueprintPick.stationsPicked", { n: stations.length, built }) : ""].filter(Boolean));
   const go = async () => {
     ask.value = null;
-    const a = await edit({ op: "removePieces", ...partsOp(edges, parts), stations });
+    const a = await edit({ op: "removePieces", ...opParts, stations });
     // T-3746: the panel of a removed piece clicked while plain selecting closes with it
     const sel = selection.peek();
     if (a.ok && sel?.kind === "track" && edges.includes(sel.edge)) selection.value = null;
     // (a piece a part was taken out of stays, as the track either side)
-    if (a.ok && parts?.length) bpPicked.value = withoutPicked(bpPicked.peek(), { edges: parts.map((x) => x.edge), stations: [] });
+    if (a.ok && pickParts?.length) bpPicked.value = withoutPicked(bpPicked.peek(), { edges: pickParts.map((x) => x.edge), stations: [] });
     if (a.ok) say(t("remove.done", { what }));
     else if (!a.issues.length) say(t("remove.failed"), true);
   };
@@ -592,18 +595,17 @@ export async function removePieces(edges: number[], stations: number[], built: b
   ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
 }
 
-/** T-3956, T-3957, T-4797: the picked tracks removed (one, or a traced track's, in one edit), of any count; a piece of
- * two is single track after, its lines rerouted by the track model or the edit refused naming the line. Built track asks
- * first, as any removal of it. */
-export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, repick = true) {
+/** T-3956, T-3957, T-4797, T-5123: the picked tracks removed (one, or a traced track's, in one edit), of any count;
+ * with `parts`, only those segments between stations. Built track asks first, as any removal of it. */
+export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, repick = true, parts?: number[], goneM?: number) {
   const rows = new Map(world.peek()?.edges.map((e) => [e.id, e]));
   const ways = tracks.map((o) => ({ o, e: rows.get(o.edge)! })).filter((x) => x.e);
   if (!ways.length) return;
-  const lengthM = ways.reduce((m, x) => m + x.e.lengthM, 0);
+  const lengthM = goneM ?? ways.reduce((m, x) => m + x.e.lengthM, 0);
   const what = t("blueprintPick.trackOf", { length: (isBigDelete(lengthM) ? bigDistance : distance)(lengthM), built });
   const go = async () => {
     ask.value = null;
-    const a = await edit({ op: "deleteTracks", edges: ways.map((x) => x.o.edge), slots: ways.map((x) => x.o.slot) });
+    const a = await edit({ op: "deleteTracks", edges: ways.map((x) => x.o.edge), slots: ways.map((x) => x.o.slot), ...(parts?.length ? { parts } : {}) });
     if (a.ok) {
       say(t("remove.done", { what }));
       if (repick) bpPicked.value = onlyOneKind({ edges: ways.map((x) => x.o.edge), stations: [] });

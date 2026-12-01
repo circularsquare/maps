@@ -99,22 +99,38 @@ impl TrackApi {
     /// through their stops, and it is refused (`OneWayNoWay`) when one has none. Constructed track gives nothing back,
     /// as any removal. T-4038: by slot, since two tracks of a piece may run one way.
     pub fn delete_tracks(&mut self, edges: &[u32], slots: &[u8]) -> u32 {
-        let set: Vec<(u32, u8)> = edges.iter().copied().zip(slots.iter().copied()).collect();
-        match self.track_delete_plan(&set).and_then(|(p, shifts)| {
-            let (mut ops, _) = self.plan_ops(p)?;
-            // T-4797: a line's platform pick at a station whose slots moved follows its platform; one on a removed track's
-            // is dropped (side 2, which `tidy_plats` takes out)
-            if !shifts.is_empty() {
-                crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
-                    Some((_, went)) if went.contains(&place) => (2, place),
-                    Some((_, went)) => (side, place - went.iter().filter(|&&r| r < place).count() as u8),
-                    None => (side, place),
-                });
+        self.delete_track_parts(edges, slots, &[])
+    }
+
+    /// T-5123: `delete_tracks` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,
+    /// `u32::MAX` or none the whole piece): each part is cut out clear of its stations (`windows`) and only that
+    /// stretch loses the track in `slots[k]`, leaving stations and other segments intact.
+    pub fn delete_track_parts(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> u32 {
+        match self.track_delete_parts_plan(edges, slots, parts) {
+            Ok((ops, _, (nn, ne))) => {
+                let r = self.run(Op::Batch(ops));
+                if r != 0 {
+                    self.release(&nn, &ne);
+                }
+                r
             }
-            Ok((ops, 0))
-        }) {
-            Ok((ops, _)) => self.run(Op::Batch(ops)),
             Err(i) => self.refuse(i),
+        }
+    }
+
+    /// T-5123: the track `delete_track_parts` would remove, for the delete tool's ghost: flat (piece, from, to)
+    /// triples in metres along each piece; empty when refused (`issue_kinds` says why).
+    pub fn track_removal_spans(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Vec<f64> {
+        self.issues.clear();
+        match self.track_delete_parts_plan(edges, slots, parts) {
+            Ok((_, spans, (nn, ne))) => {
+                self.release(&nn, &ne);
+                spans
+            }
+            Err(i) => {
+                self.refuse(i);
+                vec![]
+            }
         }
     }
 
@@ -441,6 +457,99 @@ impl TrackApi {
         axis_relay_ops(net, ends.clone(), &mut ops);
         let shifts = self.removed_slot_stations(&kept, &ends, &mut ops)?;
         Ok((self.way_lines(ops, edges, false, false)?, shifts))
+    }
+
+    fn plan_track_delete(&mut self, set: &[(u32, u8)]) -> Result<Vec<Op>, Issue> {
+        let (p, shifts) = self.track_delete_plan(set)?;
+        let (mut ops, _) = self.plan_ops(p)?;
+        // T-4797: a line's platform pick at a station whose slots moved follows its platform; one on a removed track's
+        // is dropped (side 2, which `tidy_plats` takes out)
+        if !shifts.is_empty() {
+            crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
+                Some((_, went)) if went.contains(&place) => (2, place),
+                Some((_, went)) => (side, place - went.iter().filter(|&&r| r < place).count() as u8),
+                None => (side, place),
+            });
+        }
+        Ok(ops)
+    }
+
+    /// T-5123: plan `delete_track_parts` and its removed spans `(piece, s0, s1)`: without parts, `plan_track_delete`
+    /// directly; with parts between anchor stations, `windows` cuts each part clear of its stations and removes the
+    /// named slot(s) from the cut stretch only. Returns the ops, the spans along the original pieces, and any fresh
+    /// node/edge ids allocated by the cuts.
+    fn track_delete_parts_plan(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Result<(Vec<Op>, Vec<f64>, (Vec<u32>, Vec<u32>)), Issue> {
+        let partial = edges.iter().enumerate().any(|(k, &e)| {
+            let p = parts.get(k).copied().unwrap_or(super::rebuild::WHOLE);
+            p != super::rebuild::WHOLE && self.w.net.edge_ok(e) && !self.w.net.anchors_by_record(e).is_empty()
+        });
+        if !partial {
+            let set: Vec<(u32, u8)> = edges.iter().copied().zip(slots.iter().copied()).collect();
+            if set.is_empty() {
+                return Err(Issue::NoSuchEdge { edge: u32::MAX });
+            }
+            let ops = self.plan_track_delete(&set)?;
+            let mut seen: Vec<u32> = vec![];
+            let mut spans = vec![];
+            for &e in edges {
+                if !seen.contains(&e) && self.w.net.edge_ok(e) {
+                    seen.push(e);
+                    spans.extend([e as f64, 0.0, self.w.net.edge_len[e as usize]]);
+                }
+            }
+            return Ok((ops, spans, (vec![], vec![])));
+        }
+        let win = self.windows(edges, parts, &[], None, Some(1));
+        if !win.empty.is_empty() {
+            self.release(&win.fresh.0, &win.fresh.1);
+            return Err(Issue::StationTrack { edge: win.empty[0] });
+        }
+        let cut_map: Vec<(u32, u32, f64, f64)> = win
+            .picked
+            .iter()
+            .map(|&cut_id| match self.cuts.0.chunks_exact(6).find(|c| c[0] as u32 == cut_id) {
+                Some(c) => (cut_id, c[1] as u32, c[2], c[3]),
+                None => (cut_id, cut_id, 0.0, self.w.net.edge_len[cut_id as usize]),
+            })
+            .collect();
+        let mut cut_set: Vec<(u32, u8)> = vec![];
+        for &(cut_id, orig, _, _) in &cut_map {
+            for (&e, &s) in edges.iter().zip(slots) {
+                if e == orig {
+                    cut_set.push((cut_id, s));
+                }
+            }
+        }
+        if cut_set.is_empty() {
+            self.release(&win.fresh.0, &win.fresh.1);
+            return Err(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(u32::MAX) });
+        }
+        let inv = if win.splits.is_empty() {
+            None
+        } else {
+            match self.w.sketch(Op::Batch(win.splits.clone()), false) {
+                Ok(inv) => Some(inv),
+                Err(mut v) => {
+                    self.release(&win.fresh.0, &win.fresh.1);
+                    return Err(v.swap_remove(0));
+                }
+            }
+        };
+        let res = self.plan_track_delete(&cut_set);
+        if let Some(inv) = inv {
+            self.w.unsketch(inv);
+        }
+        match res {
+            Ok(ops) => {
+                let all_ops = if win.splits.is_empty() { ops } else { [win.splits, ops].concat() };
+                let spans: Vec<f64> = cut_map.iter().flat_map(|&(_, orig, s0, s1)| [orig as f64, s0, s1]).collect();
+                Ok((all_ops, spans, win.fresh))
+            }
+            Err(i) => {
+                self.release(&win.fresh.0, &win.fresh.1);
+                Err(i)
+            }
+        }
     }
 
     /// T-4797: the station ops for tracks taken out of pieces that keep two or more (`kept`: piece, the slots gone, `ops`

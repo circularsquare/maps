@@ -2456,6 +2456,8 @@
   "toolBar.selectBlueprints": "Blueprints or track",
   "toolBar.selectTrack": "Track only",
   "toolBar.selectBubbles": "Demand",
+  "toolBar.deleteAllTracks": "All tracks",
+  "toolBar.deleteOneTrack": "One track",
   "toolBar.targetSpeed": "Target max speed",
   "toolBar.targetSpeedLabel": "target max speed",
   "toolBar.track": "Track",

@@ -98,8 +98,9 @@ export function describeRemovable(r: Removable, goneM?: number): { what: string;
 
 /** What removing these does to lines (T-859), from the track model's trial of it: a row per line
  * that loses a stop or stops running. */
-export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[]): Promise<{ line: number; text: string }[]> {
-  const d = await queryClock({ what: "removal", ...partsOp(edges, parts), stations });
+export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[]): Promise<{ line: number; text: string }[]> {
+  const op = parts?.length && typeof parts[0] === "number" ? { edges, parts: parts as number[] } : partsOp(edges, parts as PickPart[] | undefined);
+  const d = await queryClock({ what: "removal", ...op, stations });
   const w = clickWorld();
   if (!d || !w) return [];
   const gone = new Set(stations);

@@ -521,3 +521,57 @@ fn t4870_removal_spans_are_what_goes() {
     assert_eq!(a.delete_edge(p), 0, "{}", a.issues());
     assert!((before - total(&a) - (s[2] - s[1])).abs() < 2.5, "what went: {}", before - total(&a));
 }
+
+/// T-5123: deleting a segment between anchor stations (`delete_parts` and `removal_spans` with `parts`) stops at
+/// station boundaries, leaving the stations and other segments intact; removing one track at a time
+/// (`delete_track_parts` and `track_removal_spans`) also stops at station boundaries and steps 4 -> 3 -> 2 -> 1.
+#[test]
+fn t5123_removal_stops_at_stations_and_single_track() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let piece = pieces(&a)[0];
+    assert_eq!(a.add_station(3, piece, 1000.0, 0.0, 200, "S1".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, piece, 3000.0, 0.0, 200, "S2".into()), 0, "{}", a.issues());
+    let ancs = anchors(&a);
+    assert_eq!(ancs.len(), 2, "two anchor stations on the 4-track piece");
+    let start = bytes(&a);
+    let total = |a: &TrackApi| pieces(a).iter().map(|&e| a.w.net.edge_len[e as usize]).sum::<f64>();
+
+    // (1) Whole-bundle segment removal between S1 and S2 (part 1)
+    let spans = a.removal_spans(&[piece], &[1], &[], false);
+    assert_eq!(spans.len(), 3, "only the one segment between S1 and S2: {spans:?}");
+    assert_eq!(spans[0], piece as f64);
+    assert!(spans[1] > 1095.0 && spans[1] < 1120.0 && spans[2] > 2880.0 && spans[2] < 2905.0, "stops at S1 and S2: {spans:?}");
+    let before = total(&a);
+    assert_eq!(a.delete_parts(&[piece], &[1], &[]), 0, "{}", a.issues());
+    assert!((before - total(&a) - (spans[2] - spans[1])).abs() < 5.0, "removed length matches ghost");
+    assert_eq!(pieces(&a).len(), 2, "parts 0 and 2 remain as two separate pieces");
+    for &m in &ancs {
+        let (on, _) = a.w.net.anchor_of(m).expect("station still anchored on track");
+        assert_eq!(a.w.net.edge_tracks[on as usize], 4);
+    }
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "undone to the bit");
+
+    // (2) Single-track removal between S1 and S2 (part 1): 4 -> 3 -> 2 -> 1, leaving stations at 4 tracks
+    let tspans = a.track_removal_spans(&[piece], &[0], &[1]);
+    assert_eq!(tspans.len(), 3, "one span for single track between S1 and S2: {tspans:?}");
+    assert_eq!(tspans[0], piece as f64);
+    assert!(tspans[1] > 1100.0 && tspans[2] < 2900.0, "clears both stations and run-out: {tspans:?}");
+    assert_eq!(a.delete_track_parts(&[piece], &[0], &[1]), 0, "{}", a.issues());
+    let mid = *pieces(&a).iter().find(|&&e| a.w.net.edge_tracks[e as usize] == 3).expect("middle segment is now 3 tracks");
+    assert!((a.w.net.edge_len[mid as usize] - (tspans[2] - tspans[1])).abs() < 5.0, "cut length matches ghost");
+    for &m in &ancs {
+        let (on, _) = a.w.net.anchor_of(m).expect("station still anchored");
+        assert_eq!(a.w.net.edge_tracks[on as usize], 4, "station piece keeps all 4 tracks");
+    }
+    // Remove two more tracks from the middle segment: 3 -> 2 -> 1
+    assert_eq!(a.delete_track_parts(&[mid], &[0], &[]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_tracks[mid as usize], 2);
+    assert_eq!(a.delete_track_parts(&[mid], &[0], &[]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_tracks[mid as usize], 1);
+    for _ in 0..3 {
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    }
+    assert_eq!(bytes(&a), start, "all three single-track removals undone to the bit");
+}

@@ -63,8 +63,8 @@ const QUERY_HANDLERS: QueryHandlers = {
   // T-4515: the wait at a stop on a shared stretch, for the board (`TrackApi.station_wait`)
   stationWait: (a, q) => a.station_wait(q.line, q.node, q.q),
   removal: (a, q) => new Float64Array(a.removal_parts_lines(new Uint32Array(q.edges), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations))),
-  // T-4870: what the delete tool's click would remove, for its ghost (`TrackApi.removal_spans`)
-  removalSpans: (_a, q) => removalSpansAnswer(q.edges, q.parts ?? [], q.stations, q.one),
+  // T-4870, T-5123: what the delete tool's click would remove, for its ghost (`TrackApi.removal_spans` / `track_removal_spans`)
+  removalSpans: (_a, q) => removalSpansAnswer(q.edges, q.parts ?? [], q.stations, q.one, q.slots),
   partsAt: (_a, q) => partsAtAnswer(q.edges, q.x, q.y),
   busQuote: (a, q) => busQuoteLL(a, q.line, q.route),
   rebuildQuote: (_a, q) => rebuildQuoteAnswer(q.edges, q.stations, q.level, q.kind, q.tracks, q.parts),

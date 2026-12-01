@@ -161,7 +161,7 @@ impl TrackApi {
     pub fn removal_spans(&mut self, edges: &[u32], parts: &[u32], stations: &[u32], one: bool) -> Vec<f64> {
         self.issues.clear();
         self.under_kept.clear();
-        let plan = match (one, edges) {
+        let plan = match (one && parts.is_empty(), edges) {
             (true, &[id]) => match self.edge_plan(id) {
                 Ok(EdgePlan::Parts) => self.parts_plan(&[id], &[], &[]),
                 Ok(EdgePlan::Trim(ops, nn, ne)) => Ok((ops, nn, ne)),
@@ -560,7 +560,13 @@ impl TrackApi {
         }
         for &(trim, plain) in removal_passes(partial) {
             let Some((ops, (nn, ne), st)) = self.removal_ops(edges, parts, stations, plain, trim) else {
-                return self.refuse(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(u32::MAX) });
+                let first = edges.first().copied().unwrap_or(u32::MAX);
+                let issue = if !edges.is_empty() && edges.iter().all(|&e| self.w.net.edge_ok(e)) {
+                    Issue::StationTrack { edge: first }
+                } else {
+                    Issue::NoSuchEdge { edge: first }
+                };
+                return self.refuse(issue);
             };
             // T-4272: as a delete clicked on the map, answered from what it touches; a removal builds nothing, so the
             // re-pricing of the track a removed station joins back into one piece is no purchase
@@ -591,7 +597,12 @@ impl TrackApi {
         }
         let partial = (0..edges.len()).any(|k| self.is_partial(edges, parts, k));
         let (trim, plain) = removal_passes(partial)[0];
-        let none = Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(u32::MAX) };
+        let first = edges.first().copied().unwrap_or(u32::MAX);
+        let none = if !edges.is_empty() && edges.iter().all(|&e| self.w.net.edge_ok(e)) {
+            Issue::StationTrack { edge: first }
+        } else {
+            Issue::NoSuchEdge { edge: first }
+        };
         self.removal_ops(edges, parts, stations, plain, trim).map(|(ops, (nn, ne), _)| (ops, nn, ne)).ok_or(none)
     }
 
