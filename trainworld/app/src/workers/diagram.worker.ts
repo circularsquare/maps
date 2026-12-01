@@ -11,7 +11,8 @@
 // by seq, each given its borders and city names as outlines arrive.
 
 import type { DiagramGraph } from "../diagram/graph";
-import type { DiagramLayout } from "../diagram/layout";
+import { setSepSolver, type DiagramLayout, type SepSolverMaker } from "../diagram/layout";
+import { setLsqrSolver, type LsqrSolver } from "../diagram/lsqr";
 import { drawing, type Drawing } from "../diagram/draw";
 import { placeNames, type NamePlan } from "../diagram/names";
 import type { DiagramBorders, ZoneShape } from "../diagram/borders";
@@ -20,7 +21,7 @@ import { groundSea, realWater, type GroundSea, type RealWater, type WaterMask } 
 import type { DiagramWater } from "../diagram/water";
 import { rubberSheet, sheetWarp, type Sheet } from "../diagram/sheet";
 import { carryMap, riverCellM, setCarrySolver, SHEET_LINES, sheetLayout, sheetLines, sheetMap, type CarrySolverMaker, type SheetLines } from "../diagram/sheetLines";
-import { wasmCarrySolver } from "../diagram/carryWasm";
+import { wasmCarrySolver, wasmLsqrSolver, wasmSepSolver } from "../diagram/carryWasm";
 import { thinLines, type ThinDrawn, type ThinIn } from "../diagram/thin";
 import { fetchRange } from "./rangeFetch";
 
@@ -141,7 +142,10 @@ self.onmessage = async (e: MessageEvent<ToDiagram>) => {
  * far it has got posted for the loading bar, in shares of the time (the lines and the carry most of it) */
 async function onSheet(m: Extract<ToDiagram, { kind: "graph" }>, at: { packs: string; zones: string[]; carryJs?: boolean }, frame: ZoneFrame) {
   const t0 = performance.now();
-  setCarrySolver(at.carryJs ? null : await carryWasm());
+  const wasm = at.carryJs ? null : await diagramWasm();
+  setCarrySolver(wasm?.carry ?? null);
+  setLsqrSolver(wasm?.lsqr ?? null);
+  setSepSolver(wasm?.sep ?? null);
   let sent = -1;
   const progress = (share: number) => {
     if (share - sent < 0.01) return;
@@ -194,17 +198,22 @@ function liteLayout(m: Extract<ToDiagram, { kind: "graph" }>, sheet: Sheet, prog
   (self as unknown as Worker).postMessage({ kind: "layout", seq: m.seq, graph: m.graph, layout, drawing: d, names, ms: { drawing: performance.now() - t0, names: 0, borders: 0, cities: 0 } } satisfies FromDiagram);
 }
 
-/** the carry's solver in WASM (T-2589), from the track module, loaded with the first sheet; null if it did not load (the
- * JavaScript one gives the same, slower) */
-let carryMaker: Promise<CarrySolverMaker | null> | null = null;
-const carryWasm = () =>
-  (carryMaker ??= import("../wasm/track/sim")
+/** the diagram's solvers in WASM (T-2589), from the track module, loaded with the first sheet; null if it did not load
+ * (the JavaScript ones give the same, slower) */
+type DiagramWasm = { carry: CarrySolverMaker | null; lsqr: LsqrSolver | null; sep: SepSolverMaker | null };
+let wasmBundle: Promise<DiagramWasm | null> | null = null;
+const diagramWasm = () =>
+  (wasmBundle ??= import("../wasm/track/sim")
     .then(async (w) => {
       await w.default();
-      return w.CarrySolver ? wasmCarrySolver(w.CarrySolver) : null;
+      return {
+        carry: w.CarrySolver ? wasmCarrySolver(w.CarrySolver) : null,
+        lsqr: w.lsqr_solve ? wasmLsqrSolver(w.lsqr_solve) : null,
+        sep: w.SepSolver ? wasmSepSolver(w.SepSolver) : null,
+      };
     })
     .catch((e) => {
-      console.warn("The diagram's carry solves in JavaScript: its WASM did not load", e);
+      console.warn("The diagram's solvers run in JavaScript: their WASM did not load", e);
       return null;
     }));
 

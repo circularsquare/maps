@@ -900,6 +900,480 @@ impl CarrySolver {
     }
 }
 
+#[inline]
+fn lsqr_norm(v: &[f64]) -> f64 {
+    let mut s = 0.0;
+    for &x in v {
+        s += x * x;
+    }
+    s.sqrt()
+}
+
+/// Sparse least squares (app/src/diagram/lsqr.ts, T-2589): CSR matrix A (`start`, `col`, `val`),
+/// right side `b`, `n` columns, start `x0`, at most `iters` iterations. Every float operation and
+/// its order matches `lsqr.ts`, so the result is bit-for-bit identical.
+#[wasm_bindgen]
+pub fn lsqr_solve(
+    start: &[i32],
+    col: &[i32],
+    val: &[f64],
+    b: &[f64],
+    n: u32,
+    x0: &[f64],
+    iters: u32,
+    atol: f64,
+    btol: f64,
+) -> Vec<f64> {
+    let m = b.len();
+    let n = n as usize;
+    assert_eq!(start.len(), m + 1);
+    let nnz = start[m] as usize;
+    assert!(nnz <= col.len() && nnz <= val.len());
+    assert_eq!(x0.len(), n);
+    for &s in start {
+        assert!(s >= 0 && (s as usize) <= nnz);
+    }
+    for &c in &col[..nnz] {
+        assert!(c >= 0 && (c as usize) < n);
+    }
+
+    let mut x = x0.to_vec();
+    let bnorm = lsqr_norm(b);
+    let mut u = vec![0.0f64; m];
+    let mut v = vec![0.0f64; n];
+    let mut w = vec![0.0f64; n];
+
+    unsafe {
+        let sp = start.as_ptr();
+        let cp = col.as_ptr();
+        let vp = val.as_ptr();
+        let bp = b.as_ptr();
+        let xp = x.as_mut_ptr();
+        let up = u.as_mut_ptr();
+        let v_ptr = v.as_mut_ptr();
+
+        for r in 0..m {
+            let mut s = 0.0;
+            let a = *sp.add(r) as usize;
+            let e = *sp.add(r + 1) as usize;
+            for k in a..e {
+                s += *vp.add(k) * *xp.add(*cp.add(k) as usize);
+            }
+            *up.add(r) = *bp.add(r) - s;
+        }
+        let mut beta = lsqr_norm(&u);
+        if beta == 0.0 {
+            return x;
+        }
+        for r in 0..m {
+            *up.add(r) /= beta;
+        }
+        for r in 0..m {
+            let ur = *up.add(r);
+            if ur == 0.0 {
+                continue;
+            }
+            let a = *sp.add(r) as usize;
+            let e = *sp.add(r + 1) as usize;
+            for k in a..e {
+                *v_ptr.add(*cp.add(k) as usize) += *vp.add(k) * ur;
+            }
+        }
+        let mut alpha = lsqr_norm(&v);
+        if alpha == 0.0 {
+            return x;
+        }
+        let wp = w.as_mut_ptr();
+        for i in 0..n {
+            let vi = *v_ptr.add(i) / alpha;
+            *v_ptr.add(i) = vi;
+            *wp.add(i) = vi;
+        }
+
+        // CSR transpose gathered by column, preserving row order
+        let mut cs = vec![0u32; n + 1];
+        for k in 0..nnz {
+            cs[*cp.add(k) as usize + 1] += 1;
+        }
+        for i in 0..n {
+            cs[i + 1] += cs[i];
+        }
+        let mut at = vec![0u32; nnz];
+        let mut av = vec![0.0f64; nnz];
+        {
+            let mut fill = cs[..n].to_vec();
+            let fp = fill.as_mut_ptr();
+            let atp = at.as_mut_ptr();
+            let avp = av.as_mut_ptr();
+            for r in 0..m {
+                let a = *sp.add(r) as usize;
+                let e = *sp.add(r + 1) as usize;
+                for k in a..e {
+                    let c = *cp.add(k) as usize;
+                    let p = *fp.add(c) as usize;
+                    *fp.add(c) = (p + 1) as u32;
+                    *atp.add(p) = r as u32;
+                    *avp.add(p) = *vp.add(k);
+                }
+            }
+        }
+
+        let csp = cs.as_ptr();
+        let atp = at.as_ptr();
+        let avp = av.as_ptr();
+        let mut rhobar = alpha;
+        let mut phibar = beta;
+        let mut anorm = 0.0f64;
+
+        for _it in 0..iters {
+            let mut ss = 0.0;
+            for r in 0..m {
+                let mut s = 0.0;
+                let a = *sp.add(r) as usize;
+                let e = *sp.add(r + 1) as usize;
+                for k in a..e {
+                    s += *vp.add(k) * *v_ptr.add(*cp.add(k) as usize);
+                }
+                let ur = s - alpha * *up.add(r);
+                *up.add(r) = ur;
+                ss += ur * ur;
+            }
+            beta = ss.sqrt();
+            if beta > 0.0 {
+                for r in 0..m {
+                    *up.add(r) /= beta;
+                }
+            }
+            anorm = (anorm * anorm + alpha * alpha + beta * beta).sqrt();
+            ss = 0.0;
+            for i in 0..n {
+                let mut s = 0.0;
+                let a = *csp.add(i) as usize;
+                let e = *csp.add(i + 1) as usize;
+                for k in a..e {
+                    s += *avp.add(k) * *up.add(*atp.add(k) as usize);
+                }
+                let vi = s - beta * *v_ptr.add(i);
+                *v_ptr.add(i) = vi;
+                ss += vi * vi;
+            }
+            alpha = ss.sqrt();
+            let rho = (rhobar * rhobar + beta * beta).sqrt();
+            let c = rhobar / rho;
+            let s = beta / rho;
+            let theta = s * alpha;
+            rhobar = -c * alpha;
+            let phi = c * phibar;
+            phibar = s * phibar;
+            let t1 = phi / rho;
+            let t2 = -theta / rho;
+            let mut xs = 0.0;
+            for i in 0..n {
+                if alpha > 0.0 {
+                    *v_ptr.add(i) /= alpha;
+                }
+                let xi = *xp.add(i) + t1 * *wp.add(i);
+                *xp.add(i) = xi;
+                *wp.add(i) = *v_ptr.add(i) + t2 * *wp.add(i);
+                xs += xi * xi;
+            }
+            let xnorm = xs.sqrt();
+            let rnorm = phibar;
+            let arnorm = alpha * c.abs() * phibar;
+            if rnorm <= btol * bnorm + atol * anorm * xnorm {
+                break;
+            }
+            if anorm * rnorm > 0.0 && arnorm / (anorm * rnorm) <= atol {
+                break;
+            }
+        }
+    }
+    x
+}
+
+/// Separation sweeps (app/src/diagram/layout.ts `separate`, T-2589): holds the fixed terms once
+/// across all rounds and runs Hildreth or projection sweeps in WASM, bit-for-bit identical to JS.
+#[wasm_bindgen]
+pub struct SepSolver {
+    fn_rows: usize,
+    f_start: Vec<i32>,
+    f_idx: Vec<i32>,
+    f_c: Vec<f64>,
+    f_t: Vec<f64>,
+    f_eq: Vec<u8>,
+    f_n2: Vec<f64>,
+    f_sq: Vec<f64>,
+    f_mu: Vec<f64>,
+    f_cap: Vec<f64>,
+    f_hm: Vec<f64>,
+    hild_cap: f64,
+    live_hm: Vec<f64>,
+}
+
+fn check_sep_rows(n: usize, start: &[i32], idx: &[i32], c: &[f64], t: &[f64], eq: &[u8], n2: &[f64], sq: &[f64], mu: &[f64], x_len: usize) {
+    assert_eq!(start.len(), n + 1);
+    let nnz = start[n] as usize;
+    assert!(nnz <= idx.len() && nnz <= c.len());
+    assert!(t.len() >= n && eq.len() >= n && n2.len() >= n && sq.len() >= n && mu.len() >= n);
+    for &s in start {
+        assert!(s >= 0 && (s as usize) <= nnz);
+    }
+    for &i in &idx[..nnz] {
+        assert!(i >= 0 && (i as usize) < x_len);
+    }
+}
+
+#[inline(always)]
+unsafe fn hild_sweep_raw(
+    xp: *mut f64,
+    n: usize,
+    start: *const i32,
+    idx: *const i32,
+    c: *const f64,
+    t: *const f64,
+    eq: *const u8,
+    n2: *const f64,
+    sq: *const f64,
+    mu: *mut f64,
+    hm: *const f64,
+) -> f64 {
+    let mut worst = 0.0f64;
+    for r in 0..n {
+        let a = *start.add(r) as usize;
+        let b = *start.add(r + 1) as usize;
+        let nr = *n2.add(r);
+        let mr = *mu.add(r);
+        let mut cz = mr * nr;
+        for k in a..b {
+            cz += *c.add(k) * *xp.add(*idx.add(k) as usize);
+        }
+        let m = *hm.add(r);
+        let lo = if *eq.add(r) != 0 { -m } else { 0.0 };
+        let raw = (*t.add(r) - cz) / nr;
+        let l1 = if raw > lo { raw } else { lo };
+        let l = if l1 < m { l1 } else { m };
+        let step = mr + l;
+        if step == 0.0 {
+            continue;
+        }
+        let w = step.abs() * *sq.add(r);
+        if w > worst {
+            worst = w;
+        }
+        for k in a..b {
+            let p = *idx.add(k) as usize;
+            *xp.add(p) += step * *c.add(k);
+        }
+        *mu.add(r) = -l;
+    }
+    worst
+}
+
+#[inline(always)]
+unsafe fn project_sweep_raw(
+    xp: *mut f64,
+    n: usize,
+    start: *const i32,
+    idx: *const i32,
+    c: *const f64,
+    t: *const f64,
+    eq: *const u8,
+    n2: *const f64,
+    sq: *const f64,
+    mu: *mut f64,
+    cap: *const f64,
+) -> f64 {
+    let mut worst = 0.0f64;
+    for r in 0..n {
+        let a = *start.add(r) as usize;
+        let b = *start.add(r + 1) as usize;
+        let mut v = -*t.add(r);
+        for k in a..b {
+            v += *c.add(k) * *xp.add(*idx.add(k) as usize);
+        }
+        if if *eq.add(r) != 0 { v.abs() < 1e-12 } else { v >= 0.0 } {
+            continue;
+        }
+        let mut l = v / *n2.add(r);
+        let cr = *cap.add(r);
+        if cr < f64::INFINITY {
+            let bound = -cr / *sq.add(r) - *mu.add(r);
+            if bound > l {
+                l = bound;
+            }
+            if l >= 0.0 {
+                continue;
+            }
+            *mu.add(r) += l;
+        }
+        let w = l.abs();
+        if w > worst {
+            worst = w;
+        }
+        for k in a..b {
+            let p = *idx.add(k) as usize;
+            *xp.add(p) -= l * *c.add(k);
+        }
+    }
+    worst
+}
+
+#[wasm_bindgen]
+impl SepSolver {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        start: Vec<i32>,
+        idx: Vec<i32>,
+        c: Vec<f64>,
+        t: Vec<f64>,
+        eq: Vec<u8>,
+        n2: Vec<f64>,
+        sq: Vec<f64>,
+        mu: Vec<f64>,
+        cap: Vec<f64>,
+        hild_cap: f64,
+        nv: u32,
+    ) -> SepSolver {
+        let n = t.len();
+        check_sep_rows(n, &start, &idx, &c, &t, &eq, &n2, &sq, &mu, nv as usize);
+        assert!(cap.len() >= n);
+        let f_hm = sq.iter().map(|&s| hild_cap / s).collect();
+        SepSolver {
+            fn_rows: n,
+            f_start: start,
+            f_idx: idx,
+            f_c: c,
+            f_t: t,
+            f_eq: eq,
+            f_n2: n2,
+            f_sq: sq,
+            f_mu: mu,
+            f_cap: cap,
+            f_hm,
+            hild_cap,
+            live_hm: Vec::new(),
+        }
+    }
+
+    /// Subtracts the fixed terms' accumulated dual corrections from `x`: `X[idx[k]] -= mu[r] * c[k]`.
+    pub fn apply_fixed_mu(&self, x: &mut [f64]) {
+        let xp = x.as_mut_ptr();
+        let n = self.fn_rows;
+        unsafe {
+            let sp = self.f_start.as_ptr();
+            let ip = self.f_idx.as_ptr();
+            let cp = self.f_c.as_ptr();
+            let mp = self.f_mu.as_ptr();
+            for r in 0..n {
+                let mr = *mp.add(r);
+                if mr != 0.0 {
+                    let a = *sp.add(r) as usize;
+                    let b = *sp.add(r + 1) as usize;
+                    for k in a..b {
+                        let p = *ip.add(k) as usize;
+                        *xp.add(p) -= mr * *cp.add(k);
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn settle_hild(
+        &mut self,
+        x: &mut [f64],
+        l_start: &[i32],
+        l_idx: &[i32],
+        l_c: &[f64],
+        l_t: &[f64],
+        l_eq: &[u8],
+        l_n2: &[f64],
+        l_sq: &[f64],
+        l_mu: &mut [f64],
+        sweeps: u32,
+        fix_repeat: u32,
+        tol: f64,
+    ) {
+        let ln = l_t.len();
+        check_sep_rows(ln, l_start, l_idx, l_c, l_t, l_eq, l_n2, l_sq, l_mu, x.len());
+        self.live_hm.clear();
+        self.live_hm.reserve(ln);
+        for &s in &l_sq[..ln] {
+            self.live_hm.push(self.hild_cap / s);
+        }
+        let xp = x.as_mut_ptr();
+        unsafe {
+            for _ in 0..sweeps {
+                let mut w = hild_sweep_raw(
+                    xp, ln, l_start.as_ptr(), l_idx.as_ptr(), l_c.as_ptr(), l_t.as_ptr(),
+                    l_eq.as_ptr(), l_n2.as_ptr(), l_sq.as_ptr(), l_mu.as_mut_ptr(), self.live_hm.as_ptr(),
+                );
+                for _ in 0..fix_repeat {
+                    let wf = hild_sweep_raw(
+                        xp, self.fn_rows, self.f_start.as_ptr(), self.f_idx.as_ptr(), self.f_c.as_ptr(),
+                        self.f_t.as_ptr(), self.f_eq.as_ptr(), self.f_n2.as_ptr(), self.f_sq.as_ptr(),
+                        self.f_mu.as_mut_ptr(), self.f_hm.as_ptr(),
+                    );
+                    if wf > w {
+                        w = wf;
+                    }
+                    if wf < tol {
+                        break;
+                    }
+                }
+                if w < tol {
+                    break;
+                }
+            }
+        }
+    }
+
+    pub fn settle_project(
+        &mut self,
+        x: &mut [f64],
+        l_start: &[i32],
+        l_idx: &[i32],
+        l_c: &[f64],
+        l_t: &[f64],
+        l_eq: &[u8],
+        l_n2: &[f64],
+        l_sq: &[f64],
+        l_mu: &mut [f64],
+        l_cap: &[f64],
+        sweeps: u32,
+        fix_repeat: u32,
+        tol: f64,
+    ) {
+        let ln = l_t.len();
+        check_sep_rows(ln, l_start, l_idx, l_c, l_t, l_eq, l_n2, l_sq, l_mu, x.len());
+        assert!(l_cap.len() >= ln);
+        let xp = x.as_mut_ptr();
+        unsafe {
+            for _ in 0..sweeps {
+                let mut w = project_sweep_raw(
+                    xp, ln, l_start.as_ptr(), l_idx.as_ptr(), l_c.as_ptr(), l_t.as_ptr(),
+                    l_eq.as_ptr(), l_n2.as_ptr(), l_sq.as_ptr(), l_mu.as_mut_ptr(), l_cap.as_ptr(),
+                );
+                for _ in 0..fix_repeat {
+                    let wf = project_sweep_raw(
+                        xp, self.fn_rows, self.f_start.as_ptr(), self.f_idx.as_ptr(), self.f_c.as_ptr(),
+                        self.f_t.as_ptr(), self.f_eq.as_ptr(), self.f_n2.as_ptr(), self.f_sq.as_ptr(),
+                        self.f_mu.as_mut_ptr(), self.f_cap.as_ptr(),
+                    );
+                    if wf > w {
+                        w = wf;
+                    }
+                    if wf < tol {
+                        break;
+                    }
+                }
+                if w < tol {
+                    break;
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1008,5 +1482,46 @@ mod tests {
         s.multigrid();
         s.solve(&b, &mut x, 1e-6, 60, true, true);
         assert!(residual(nx, ny, &a, &b, &x, 0) < 1e-6);
+    }
+
+    #[test]
+    fn lsqr_solves_overdetermined() {
+        // min ||A x - b||_2 for a small overdetermined system
+        // row 0: x0 = 1, row 1: x1 - x0 = 2, row 2: x1 = 4 -> x0 = 4/3, x1 = 11/3
+        let start = [0, 1, 3, 4];
+        let col = [0, 0, 1, 1];
+        let val = [1.0, -1.0, 1.0, 1.0];
+        let b = [1.0, 2.0, 4.0];
+        let x0 = [0.0, 0.0];
+        let x = lsqr_solve(&start, &col, &val, &b, 2, &x0, 50, 1e-12, 1e-12);
+        assert!((x[0] - 4.0 / 3.0).abs() < 1e-10, "{x:?}");
+        assert!((x[1] - 11.0 / 3.0).abs() < 1e-10, "{x:?}");
+    }
+
+    #[test]
+    fn sep_hild_and_project_meet_constraints() {
+        // fixed: x0 = 0 (eq), x1 - x0 >= 2; live: x1 - x0 >= 3
+        let f_start = vec![0, 1, 3];
+        let f_idx = vec![0, 1, 0];
+        let f_c = vec![1.0, 1.0, -1.0];
+        let f_t = vec![0.0, 2.0];
+        let f_eq = vec![1u8, 0u8];
+        let f_n2 = vec![1.0, 2.0];
+        let f_sq = vec![1.0, 2.0f64.sqrt()];
+        let f_mu = vec![0.0, 0.0];
+        let f_cap = vec![f64::INFINITY, f64::INFINITY];
+        let mut sep = SepSolver::new(f_start, f_idx, f_c, f_t, f_eq, f_n2, f_sq, f_mu, f_cap, 10.0, 2);
+        let mut x = vec![0.5, 1.0];
+        let mut l_mu = vec![0.0];
+        sep.settle_hild(&mut x, &[0, 2], &[1, 0], &[1.0, -1.0], &[3.0], &[0], &[2.0], &[2.0f64.sqrt()], &mut l_mu, 60, 5, 1e-6);
+        assert!(x[0].abs() < 1e-5, "{x:?}");
+        assert!(x[1] - x[0] >= 3.0 - 1e-5, "{x:?}");
+        // apply_fixed_mu restores from X0
+        let mut x2 = vec![0.5, 1.0];
+        sep.apply_fixed_mu(&mut x2);
+        // project with empty live meets fixed
+        let mut x3 = vec![0.5, 1.0];
+        sep.settle_project(&mut x3, &[0], &[], &[], &[], &[], &[], &[], &mut [], &[], 10, 5, 1e-6);
+        assert!(x3[0].abs() < 1e-5 && x3[1] - x3[0] >= 2.0 - 1e-5, "{x3:?}");
     }
 }

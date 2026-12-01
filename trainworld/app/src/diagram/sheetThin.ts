@@ -238,16 +238,29 @@ export function thinPass(G: MapGrid, water: boolean, o: ThinOptions, stats: Thin
  * another. A straight edge at 0, 45 or 90 degrees is kept as it is. */
 export function smoothEdges(G: MapGrid) {
   const { w: W, h: H } = G, N = W * H;
+  const R = new Uint8Array(N), O = new Uint8Array(N);
   // a 3 by 3 square's min (or max) as a row pass then a column pass
   const box3 = (A: Uint8Array, max: boolean) => {
-    const R = new Uint8Array(N), O = new Uint8Array(N);
-    for (let j = 0; j < H; j++) for (let i = 0, c = j * W; i < W; i++, c++) {
-      const l = i > 0 ? A[c - 1] : A[c], r = i + 1 < W ? A[c + 1] : A[c];
-      R[c] = max ? l | A[c] | r : l & A[c] & r;
-    }
-    for (let c = 0; c < N; c++) {
-      const u = c >= W ? R[c - W] : R[c], d = c + W < N ? R[c + W] : R[c];
-      O[c] = max ? u | R[c] | d : u & R[c] & d;
+    if (max) {
+      for (let j = 0; j < H; j++) {
+        const row = j * W, end = row + W - 1;
+        R[row] = W > 1 ? A[row] | A[row + 1] : A[row];
+        for (let c = row + 1; c < end; c++) R[c] = A[c - 1] | A[c] | A[c + 1];
+        if (W > 1) R[end] = A[end - 1] | A[end];
+      }
+      for (let i = 0; i < W; i++) O[i] = H > 1 ? R[i] | R[i + W] : R[i];
+      for (let c = W, lim = N - W; c < lim; c++) O[c] = R[c - W] | R[c] | R[c + W];
+      if (H > 1) for (let c = N - W; c < N; c++) O[c] = R[c - W] | R[c];
+    } else {
+      for (let j = 0; j < H; j++) {
+        const row = j * W, end = row + W - 1;
+        R[row] = W > 1 ? A[row] & A[row + 1] : A[row];
+        for (let c = row + 1; c < end; c++) R[c] = A[c - 1] & A[c] & A[c + 1];
+        if (W > 1) R[end] = A[end - 1] & A[end];
+      }
+      for (let i = 0; i < W; i++) O[i] = H > 1 ? R[i] & R[i + W] : R[i];
+      for (let c = W, lim = N - W; c < lim; c++) O[c] = R[c - W] & R[c] & R[c + W];
+      if (H > 1) for (let c = N - W; c < N; c++) O[c] = R[c - W] & R[c];
     }
     return O;
   };

@@ -196,31 +196,101 @@ export function maskPixel(masks: WaterMask[], f: MercFrame): (x: number, y: numb
 
 /** chamfer distances (3 a side step, 4 a diagonal) from cells where `src` is 0 (or 1 with `from1`), w by h */
 export function chamfer(src: Uint8Array, w: number, h: number, from1: boolean, cap: number): Uint16Array {
-  const d = new Uint16Array(w * h);
-  for (let c = 0; c < w * h; c++) d[c] = (src[c] !== 0) === from1 ? 0 : cap;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const c = j * w + i;
-    let v = d[c];
-    if (!v) continue;
-    if (i > 0) v = Math.min(v, d[c - 1] + 3);
-    if (j > 0) {
-      v = Math.min(v, d[c - w] + 3);
-      if (i > 0) v = Math.min(v, d[c - w - 1] + 4);
-      if (i < w - 1) v = Math.min(v, d[c - w + 1] + 4);
-    }
-    d[c] = Math.min(v, cap);
+  const n = w * h, d = new Uint16Array(n);
+  if (from1) {
+    for (let c = 0; c < n; c++) d[c] = src[c] !== 0 ? 0 : cap;
+  } else {
+    for (let c = 0; c < n; c++) d[c] = src[c] === 0 ? 0 : cap;
   }
-  for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) {
-    const c = j * w + i;
-    let v = d[c];
+  if (w === 0 || h === 0) return d;
+  for (let i = 1; i < w; i++) {
+    let v = d[i];
     if (!v) continue;
-    if (i < w - 1) v = Math.min(v, d[c + 1] + 3);
-    if (j < h - 1) {
-      v = Math.min(v, d[c + w] + 3);
-      if (i < w - 1) v = Math.min(v, d[c + w + 1] + 4);
-      if (i > 0) v = Math.min(v, d[c + w - 1] + 4);
+    const t = d[i - 1] + 3;
+    if (t < v) v = t;
+    d[i] = v < cap ? v : cap;
+  }
+  for (let j = 1; j < h; j++) {
+    const row = j * w, prev = row - w, end = row + w - 1;
+    {
+      let v = d[row];
+      if (v) {
+        let t = d[prev] + 3;
+        if (t < v) v = t;
+        if (w > 1) { t = d[prev + 1] + 4; if (t < v) v = t; }
+        d[row] = v < cap ? v : cap;
+      }
     }
-    d[c] = v;
+    for (let c = row + 1; c < end; c++) {
+      let v = d[c];
+      if (!v) continue;
+      let t = d[c - 1] + 3;
+      if (t < v) v = t;
+      t = d[c - w] + 3;
+      if (t < v) v = t;
+      t = d[c - w - 1] + 4;
+      if (t < v) v = t;
+      t = d[c - w + 1] + 4;
+      if (t < v) v = t;
+      d[c] = v < cap ? v : cap;
+    }
+    if (w > 1) {
+      let v = d[end];
+      if (v) {
+        let t = d[end - 1] + 3;
+        if (t < v) v = t;
+        t = d[end - w] + 3;
+        if (t < v) v = t;
+        t = d[end - w - 1] + 4;
+        if (t < v) v = t;
+        d[end] = v < cap ? v : cap;
+      }
+    }
+  }
+  const lastRow = (h - 1) * w;
+  for (let i = w - 2; i >= 0; i--) {
+    const c = lastRow + i;
+    const v = d[c];
+    if (!v) continue;
+    const t = d[c + 1] + 3;
+    if (t < v) d[c] = t;
+  }
+  for (let j = h - 2; j >= 0; j--) {
+    const row = j * w, end = row + w - 1;
+    {
+      let v = d[end];
+      if (v) {
+        let t = d[end + w] + 3;
+        if (t < v) v = t;
+        if (w > 1) { t = d[end + w - 1] + 4; if (t < v) v = t; }
+        d[end] = v;
+      }
+    }
+    for (let c = end - 1; c > row; c--) {
+      let v = d[c];
+      if (!v) continue;
+      let t = d[c + 1] + 3;
+      if (t < v) v = t;
+      t = d[c + w] + 3;
+      if (t < v) v = t;
+      t = d[c + w + 1] + 4;
+      if (t < v) v = t;
+      t = d[c + w - 1] + 4;
+      if (t < v) v = t;
+      d[c] = v;
+    }
+    if (w > 1) {
+      let v = d[row];
+      if (v) {
+        let t = d[row + 1] + 3;
+        if (t < v) v = t;
+        t = d[row + w] + 3;
+        if (t < v) v = t;
+        t = d[row + w + 1] + 4;
+        if (t < v) v = t;
+        d[row] = v;
+      }
+    }
   }
   return d;
 }

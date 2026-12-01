@@ -30,8 +30,16 @@ function norm(v: Float64Array): number {
   return Math.sqrt(s);
 }
 
+export type LsqrSolver = (start: Int32Array, col: Int32Array, val: Float64Array, b: Float64Array, n: number, x0: Float64Array, iters: number, atol: number, btol: number) => Float64Array;
+let lsqrWasm: LsqrSolver | null = null;
+/** Sets a WASM LSQR solver (diagram/carryWasm.ts, T-2589); null uses the JavaScript one below. */
+export function setLsqrSolver(s: LsqrSolver | null): void {
+  lsqrWasm = s;
+}
+
 /** A in CSR (rows from `start`), b, the start x0; returns x */
 export function lsqr(start: Int32Array, col: Int32Array, val: Float64Array, b: Float64Array, n: number, x0: Float64Array, iters: number, atol: number, btol: number): Float64Array {
+  if (lsqrWasm) return lsqrWasm(start, col, val, b, n, x0, iters, atol, btol);
   const m = b.length;
   const Av = (v: Float64Array, out: Float64Array) => {
     for (let r = 0; r < m; r++) {
