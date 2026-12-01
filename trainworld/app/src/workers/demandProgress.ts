@@ -149,7 +149,7 @@ export class DemandProgress {
     // T-3882: a cached result shown, its network's whole solve not sent yet (the packs still opening): no unit measures it,
     // so a solve as this browser last took one stands in, counted down from when the wait began (never bounded)
     const net = this.h.latest();
-    if (!left && !st && (!s || s.rough) && net && demandUpdating.peek() && this.h.cacheShown()) {
+    if (!left && (!s || s.rough) && net && demandUpdating.peek() && this.h.cacheShown()) {
       this.pendingSince ??= now;
       const since = now - this.pendingSince;
       const target = Math.max(solveEstimate(stopCount(net), "all") - since, 0.2 * since);

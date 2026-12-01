@@ -97,9 +97,9 @@ function leftNow(part: "all" | "view" = "all"): { ms: number; bounded: boolean }
   const now = performance.now();
   const w = demandWork.value;
   const units = w ? editLeftOf(w, now, editPrior, part) : null;
-  // (a load's solve, or one after memory was freed, has the load's estimate)
-  let est = w ? units?.ms ?? null : part === "all" && solveLeft.value ? Math.max(0, solveLeft.value.leftMs - (now - solveLeft.value.at)) : null;
-  let bounded = w ? !!units?.bounded : part === "all" && !!solveLeft.value?.bounded;
+  // (a load's solve, or one after memory was freed, has the load's estimate until the workers' units can tell)
+  let est = units ? units.ms : part === "all" && solveLeft.value ? Math.max(0, solveLeft.value.leftMs - (now - solveLeft.value.at)) : null;
+  let bounded = units ? units.bounded : part === "all" && !!solveLeft.value?.bounded;
   // a newer edit waits for this solve to end, then is solved as long again, roughly
   const held = editHeld.value;
   if (w && est !== null && held) { est += now - held.sentAt + est; bounded = false; }
@@ -328,7 +328,7 @@ export function StatusTag() {
   const onMap = !onTerrain && busy === mapWait;
   const base = onMap ? "" : onTerrain ? (terrainFailed ? t("statusTag.terrainFailTip") : "")
     : (loadFailure.value ? loadFailText(loadFailure.value) : undefined) ?? (zoneFailure ? zoneFailure : load && !loadingCardShown() ? [load.cities.length ? t("statusTag.loadingTip", { cities: cityNames(load.cities), pct: Math.floor(load.fraction * 100), step: load.step }) : load.step, load.leftMs != null ? leftText(load.leftMs) : ""].filter(Boolean).join("\n")
-    : wholeSolveUnseen.value ? (demandWork.value && shownLeft() !== null ? afterChangeLeft() : "")
+    : wholeSolveUnseen.value ? (shownLeft() !== null ? afterChangeLeft() : "")
     // T-4264: a wait behind a running solve has that solve's time left
     : !demandView.value ? (demandUpdating.value && shownLeft() !== null ? afterChangeLeft() : busy)
     : bubblesWaiting.value ? (demandUpdating.value && shownLeft() !== null ? afterChangeLeft() : "")
