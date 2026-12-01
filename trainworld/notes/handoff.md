@@ -1,19 +1,31 @@
 # Orchestrator handoff, trainworld
 
-Orchestrator: session 4c7f0310-8844-4642-a908-78fe90d91696, name gemini-orch, started 2026-12-01 03:14 UTC (Antigravity)
-Updated: 2026-12-01 06:30 UTC. 4c7f0310 landed 17+ commits (T-5130 closed, T-3373 S8+S9 default-on, T-5127, T-5126, T-5124 85-92% faster track hover, T-5128, T-5123, T-5122, T-5114, T-5131, T-5132, T-5133 boot-smoke/hover-probe/Vite cache fix, T-5135 _seed auto-warm/claude_audit JSON filter, T-5136 84% faster Rust tests, T-4816, T-3979 S2b + T-3859 closed, T-3456 spec+S1); rebuilding 8800 at 2a0a74013 + bookkeeping.
+Orchestrator: session aecbe797-d988-4dc0-8e0b-6bce80d9217d, name gemini-orch, started 2026-12-01 12:24 UTC (Antigravity)
+Updated: 2026-12-01 12:39 UTC. 4c7470f1 finished task-885 (`board-disembark-only` T-4333 -> `18deddb9d`, `c225`, WASM rebuilt, tree removed, T-4333 archived) and cleared Previous: (22 commits landed up to `18deddb9d`). `task-899` (`rival-mode-design`) and `task-895` (`diagram-sheet-test`) also exited 0 — adopt/read their reports. 8800 STILL at `18a82f9d`; C: `77.8 GB free`.
 diary notes/handoff-log.md. Her time UTC-5. Core cap 14 since 12-01 04:46 UTC (her word: "can raise core cap back to 14").
 
 ## Next
-1. Rebuild `8800` at current master (`2a0a74013` + bookkeeping commit); finish landing `edit-click-stand-flip` (`T-4442` S5, `task-816`) and `quad-shares-app` (`T-5002`, rebased `262ef838f` — needs `agent_cargo.py test` after `service.rs` rebase + land -> unblocks `T-5003`).
-2. Active Gemini workers (5 running): `split-draw-rs` (`T-5110` S2), `auto-crossovers-sim2` (`T-5049`), `keep-track-conns` (`T-4914`), `crowding-upgrades-ui` (`T-3456` S2), `stretched-headway-overtake` (`T-5039`).
-3. Next wave as active trees land:
-   - `T-3456` Stage 3 (aligned upgrade matrix + Build/Remove all with Shift+click, right after S2 lands), `T-5054` (app auto-build crossovers on exit Edit stops, after `T-5049`), `T-5003` (after `T-5002`), `T-5041`, `T-5121` S1, `T-5113`, `T-4864` M1, `T-4941`, `T-4932`, `T-4977`.
-   - Benchmarks to run on master via `bench_hold.ps1`: `T-3373` Stage 9 (1 NYC + 1 all-China `perf_bench`, Auto + picked cores, then add `DECISIONS.md` entry from `notes/T-3373.md` and close `T-3373`) and `T-4442` Stage 5 (`edit_bench` clickrun on `asianita-day568` + add `DECISIONS.md` entry from `notes/T-4442.md`).
-   - Old worktrees (targets cleaned to save 20.7 GB): `added-plat-blueprint` (`T-5066`, rebase + fix2 + Opus saves audit) and `passing-real` (`T-3972`, rebase + `passing.rs:278` — unblocks `T-5105`, `T-5107`, `T-5108`, `T-4796`, `T-4858`).
-4. Antigravity orchestrator rules: target 2.5–5 h/session; delegate reading/triage/diffs to `research` (`flash`); never poll `manage_task`; use `gemini_agent.py run` (never `start`) with `WaitMsBeforeAsync: 500`, `NotificationTimeoutSeconds: 5400`, `BypassSandbox: true`; use `--account 1` for `claude_audit.py`; NEVER put `; | & < >` in unsandboxed commands. `reserve_cores.ps1 -All -Loop 30` is running; Claude watchdog is `Disabled`. Keep `C:` >= 60 GB free.
-5. Saves & strings: master at 59 (`T-5044`). `shonei-server` (49/body 7) + `TestTwSaveCheckFollowsTheGame` need updating at next daytime deploy (ask her). New strings awaiting Anita's text ack: `T-5123` (`toolBar.deleteAllTracks`/`deleteOneTrack`), `T-5122` (`stopMarkers.platformTrack`, `tools.exactPlatHint`), `T-5131` (`stationTimetable.depCount`, `stationInspector.scheduledMode`), `T-3979` (`toolBar.drawPlatform`, `stationDraw.*`). Open asks: 0.
-6. Rebuild queue: `160 jobs, all well formed`; runner STOPPED (`STOP` file). Waiting on Anita: Bangladesh `fed -> com` hold lift, Russia `t3033-ru-*` as-is vs *kutan* rule, `T-5059` 5 dry-runs + 5 judgment calls. Keep Spain backup `pre-T4659/20261130-032912`.
+1. **Unblock immediately (`Previous:` cleared; `T-4333` landed at `18deddb9d`)**:
+   - Commit uncommitted master bookkeeping (`TASKS.md`, `ARCHIVE.md`, `changelog/next.json`, `handoff.md`), add `{waits:Anita}` + `Need from Anita:` for `T-3413` (`d8fa177bb`) and `T-3850` (`b19f2103d`) in `TASKS.md`, ensure `T-3682` (`eb3ed8d9a`, `notes/T-3682.md`) is recorded in `DECISIONS.md`, and rebuild `8800` via `snap8800.py` (`18a82f9d` -> latest).
+2. **Active / recently completed work** (`4c7470f1` started 7 workers; `rival-mode-design` & `diagram-sheet-test` exited 0; adopt remaining 5 via `reports.py` and `gemini_agent.py list`):
+   - `busmerge-subzones` (`T-3993`, `sim/src/demand/{busmerge.rs,kernel/subzones.rs,kernel/mode.rs}`).
+   - `tokyo-osaka-real` (`T-3483`, Tokyo-Osaka both real networks measurement).
+   - `new-express-estimate` (`T-1760`, `sim/src/demand/intercity/`, `demandWorker*.ts`).
+   - `split-demand-client` (`T-2374`, moves-only split of `demandClient.ts`; unblocks `T-3458`, `T-3875`).
+   - `diagram-sheet-test` (`T-2589`, in tree `diagram-sheet-speed` — exited 0; verify `tw-sim-tested` refreshed).
+   - `big-city-load-measure` (`T-3256`, Berlin/Osaka/Moscow vs London load-to-playable).
+   - `rival-mode-design` (`T-1444`, design doc `notes/T-1444.md` — exited 0).
+3. **Ready queued trees & follow-ups**:
+   - `overlay-cull-design` (`T-1763`, `r-39b6ac10` done, `notes/T-1763.md` only) -> land on master.
+   - `diagram-sheet-speed` (`T-2589`) -> land once `tw-sim-tested` verified (unblocks `T-2498`).
+   - `auto-crossovers-sim` (`T-5049`, `r-d906bed4` done) -> `T-4333` has landed, so rebase onto `master` + Opus saves audit; unblocks `T-5054`, `T-4932`, `T-4977`, `T-5121` S3, `T-5003`.
+   - `added-plat-blueprint` (`T-5066`, `r-cdec06f3` done) -> rebase onto `master` per `notes/T-5066.md` + `T-5024` `platpic.rs` checklist + Opus saves audit.
+   - `passing-real` (`T-3972`, `r-386842c1`) -> rebase + `passing.rs:278` + `test`/`figures`/`wasm`/`check`; unblocks `T-5105/T-5107/T-5108/T-4796/T-4858`.
+   - Master benchmarks via `bench_hold.ps1` once cores calm: `T-3373` S9 (NYC + all-China `perf_bench`, Auto + picked cores), `T-4442` S5 (`edit_bench` clickrun on `asianita-day568`), `T-4463` (NYC `edit_bench` after `ab36091f9`), `T-4310` (`perf_bench`/`t9gksxmu` memory after `4688d5f72`), `T-2762` (NA vs NYC `clicks.mjs` after `00d7c16f2`). Also open follow-ups: `T-5053` (`TR --replan` w/ `T-4562`), `T-5121` S3–S4, `T-3457` S2. Note `T-2714` & `T-1876` hit Gemini worker Python/network allowlist (0 edits; trees removed).
+4. `shonei-server` `T-4332` changes are ready & uncommitted in `c:\Users\anita\projects\shonei-server` (`go test -skip TestTwSaveCheckFollowsTheGame` ok; `10/10` `TestTw*` ok); keep uncommitted or commit locally, wait on Anita's OK for deploy (+ `save.rs` `LEVEL` / `TestTwSaveCheckFollowsTheGame` update).
+5. Antigravity rules: target 2.5–5 h/session; delegate reading/diffs to `research` (`flash`); never poll `manage_task`; `gemini_agent.py run` (`WaitMsBeforeAsync: 500`, `NotificationTimeoutSeconds: 5400`, `BypassSandbox: true`); `--account 1` for `claude_audit.py`; no `; | & < >` in unsandboxed commands. `reserve_cores.ps1` running; Claude watchdog `Disabled`.
+6. Saves & strings: master landed `T-4333` (`LBO2`, `18deddb9d`); `T-5066`, `T-5049` pending. New strings awaiting Anita's text ack: `T-5123`, `T-5122`, `T-5131`, `T-3979`, `T-3456` S2+S3, `T-4864` M1 (`issues.passageTooLong`: `"A passage reaches at most {distance}."` + 1000 m vs 400 m `PASSAGE_MAX_M`) + M3, `T-4915` (`trainMove.movedEarlier`/`movedLater`), `T-3865` (`help.qLimitedExpress`/`aLimitedExpress`), `T-3398` (`LANG_NAMES.it`/`COUNTRY_NAMES.PS.it`, plus `pl` & `ar` [no native read yet]). Open asks: 2 (`a-2026-12-01-1` `T-3413` save lineage design, `a-2026-12-01-2` `T-3850` friends & messages design). Open repeats on `8800`: `T-5126`, `T-5127`.
+7. Rebuild queue: `t3375-ua-plan` + `t3375-kyi` staged; runner STOPPED (`STOP` file). Waiting on Anita: Bangladesh `fed -> com`, Russia `t3033-ru-*`, `T-5059` 5 dry-runs + 5 calls. Keep Spain backup `pre-T4659/20261130-032912`.
 
 ## Her words
 - 12-01 ~04:17-05:13 UTC: Core cap back to `14` (went to bed; "start next orch whenever u need to"). Standing P1 rule in `DECISIONS.md`: nontrivial workflow speedups are highest prio (`T-5133`, `T-5135`, `T-5136`). Spec'd `Line crowding and upgrades` (`T-3456`, folding `T-3694`/`T-4852`/`T-2198`, all modes, `Current` default, waiting riders, Build/Remove all + `Shift+click`, fine to build without waiting). Confirmed `T-5130` fixed (closed), approved `T-5132` Drive/Walk bus wording cleanup, filed `T-5131` timetable polish and `T-5134` [P3] semantic bridge/player MCP. Broadened `T-5124` to shared track hover lag (landed!).
