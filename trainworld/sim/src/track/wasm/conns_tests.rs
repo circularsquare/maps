@@ -986,16 +986,18 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.save(), before, "undo restores old pair");
 
-    // 2. Single paired with only slot 0 (westbound) of 4 tracks (A B A B): One way eastbound moves its pair to slot 1 (partner, not slot 3).
+    // 2. Unlinked (`Join::Auto`) single paired with only slot 0 (westbound) of 4 tracks (A B A B): One way eastbound moves its pair to slot 1 (partner, not slot 3).
     let (mut a, q) = four();
     assert_eq!(a.add_route(&ends([2.0, q as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
     let j = node_near(&a, 1500.0, 0.0);
     let w = piece(&a, node_near(&a, 0.0, 0.0), j);
     let s = piece_to(&a, j, 2500.0, 700.0);
     let (sid, w0, w1) = (id_of(&a, s, 0, j), id_of(&a, w, 0, j), id_of(&a, w, 1, j));
+    let mut sd = a.w.net.edge_data(s).unwrap();
+    sd.tracks.set_join(if sd.a == j { 0 } else { 1 }, Join::Auto);
     let mut conns: Vec<(u32, u32)> = a.w.net.conns_at(j).iter().copied().filter(|&(x, y)| x != sid && y != sid).collect();
     conns.push((sid.min(w0), sid.max(w0)));
-    assert_eq!(a.run(Op::Conns { node: j, conns }), 0, "{}", a.issues());
+    assert_eq!(a.run(Op::Batch(vec![Op::Edge { id: s, data: Some(sd) }, Op::Conns { node: j, conns }])), 0, "{}", a.issues());
     assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
     assert_eq!(mates(&a, s, 0, j), vec![w1], "pair moved to partner slot 1, not slot 3");
 

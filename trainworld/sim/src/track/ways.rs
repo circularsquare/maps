@@ -100,8 +100,8 @@ impl Network {
         self.edge_ok(e) && self.edge_tracks[e as usize] == 1
     }
 
-    /// What the node at run end `c` says about the run's way.
-    fn end_vote(&self, c: u32) -> Vote {
+    /// What the node at run end `c` says about the run's way (`read_bundles`: Pass 3 reads unpinned 3+ bundle ways).
+    fn end_vote(&self, c: u32, read_bundles: bool) -> Vote {
         let n = self.end_node(c >> 1, c & 1) as usize;
         match self.node_ports[n].n {
             // a stop at a bare end turns trains round (T-3386: a station inside a run does not decide its way)
@@ -111,7 +111,7 @@ impl Network {
             _ => match self.end_join(c) {
                 Join::Loose => Vote::None,
                 // T-4067: linked by hand, the run takes the way of the tracks it is linked to
-                Join::Link => self.link_vote(c),
+                Join::Link => self.link_vote(c, read_bundles),
                 _ => self.join_away(c).map_or(Vote::Both, Vote::Joined),
             },
         }
@@ -121,18 +121,25 @@ impl Network {
     /// from the node into the run where they all bring trains in, out of it where they all take trains away, else
     /// both; nothing where none is paired with it. A single track linked to is taken as running both ways (its own way
     /// is still being worked out here). T-4775: a track of a double, or a set one of 3+, by its way as laid; one of 3+
-    /// that takes its way from what it connects to says nothing (its way is worked out after single track's, from them).
-    fn link_vote(&self, c: u32) -> Vote {
+    /// that takes its way from what it connects to says nothing in Pass 1 (`!read_bundles`), and is read from
+    /// `slot_ways` in Pass 3 (`read_bundles`, T-5121).
+    fn link_vote(&self, c: u32, read_bundles: bool) -> Vote {
         use super::compile::{WAY_AB, WAY_BA};
         let (mut into, mut out, mut any) = (false, false, false);
         let linked = self.linked_ends(c, 0);
         for &(o, slot) in &linked {
             let q = o >> 1;
-            if self.takes_way(q, slot) {
+            if !read_bundles && self.takes_way(q, slot) {
                 continue;
             }
             any = true;
-            let way = if self.edge_tracks[q as usize] == 1 { WAY_AB | WAY_BA } else { self.laid_ways(q).get(slot).copied().unwrap_or(0) };
+            let way = if self.edge_tracks[q as usize] == 1 {
+                WAY_AB | WAY_BA
+            } else if read_bundles && self.takes_way(q, slot) {
+                self.slot_ways(q).get(slot).copied().unwrap_or(0)
+            } else {
+                self.laid_ways(q).get(slot).copied().unwrap_or(0)
+            };
             // trains come into the node on a track running towards the piece end there
             let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
             into |= way & arrive != 0;
@@ -255,6 +262,7 @@ impl Network {
                 seeds.push(e);
             } else if (e as usize) < self.edge_count() {
                 self.edge_infer[e as usize] = 0;
+                self.infer_from_bundle.remove(&e);
             }
         }
         for &n in nodes {
@@ -273,7 +281,7 @@ impl Network {
                 continue;
             }
             let runs = self.run_group(e);
-            let ways = self.group_ways(&runs).unwrap_or_else(|| runs.iter().map(|(run, closed)| self.run_way(run, *closed)).collect());
+            let ways = self.group_ways(&runs, false).unwrap_or_else(|| runs.iter().map(|(run, closed)| self.run_way(run, *closed, false)).collect());
             for ((run, _), way) in runs.iter().zip(ways) {
                 for &(p, f) in run {
                     seen.insert(p);
@@ -284,6 +292,85 @@ impl Network {
                     };
                     let was = self.edge_way(p);
                     self.edge_infer[p as usize] = infer;
+                    self.infer_from_bundle.remove(&p);
+                    if self.edge_way(p) != was {
+                        changed.push(p);
+                    }
+                }
+            }
+        }
+        changed.sort_unstable();
+        changed
+    }
+
+    /// T-5121 (Pass 3): single-track runs left two-way by Pass 1 (`edge_infer == 0`, or previously set by Pass 3)
+    /// inherit direction from unpinned 3+ bundle tracks they are linked to (`Join::Link`), reading `slot_ways` after
+    /// Pass 2 (`derive_bundle_ways`). Because Pass 2 ignores `infer_from_bundle`, the three passes are strictly
+    /// fixed-point and independent of edit order.
+    pub(super) fn derive_linked_ways(&mut self, edges: &[u32], nodes: &[u32], bundles: &[u32]) -> Vec<u32> {
+        let mut seeds = vec![];
+        for &e in edges {
+            if self.in_run(e) {
+                seeds.push(e);
+            }
+        }
+        let mut at_node = |net: &Self, n: u32| {
+            if net.node_ok(n) {
+                seeds.extend(net.node_ports[n as usize].ends().iter().map(|&c| c >> 1).filter(|&e| net.in_run(e)));
+                seeds.extend(net.anchor_of(n).map(|a| a.0).filter(|&e| net.in_run(e)));
+            }
+        };
+        for &n in nodes {
+            at_node(self, n);
+        }
+        for &q in bundles.iter().filter(|&&q| self.edge_ok(q)) {
+            for w in 0..2 {
+                at_node(self, self.end_node(q, w));
+            }
+        }
+        seeds.sort_unstable();
+        seeds.dedup();
+        let mut seen = std::collections::HashSet::new();
+        let mut changed = vec![];
+        for e in seeds {
+            if seen.contains(&e) {
+                continue;
+            }
+            let runs = self.run_group(e);
+            for (run, _) in &runs {
+                for &(p, _) in run {
+                    seen.insert(p);
+                }
+            }
+            // Skip any group that Pass 1 already gave a direction to.
+            if runs.iter().any(|(run, _)| run.iter().any(|&(p, _)| self.edge_infer[p as usize] != 0 && !self.infer_from_bundle.contains(&p))) {
+                continue;
+            }
+            let was_bundle = runs.iter().any(|(run, _)| run.iter().any(|&(p, _)| self.infer_from_bundle.contains(&p)));
+            let links_bundle = runs.iter().any(|(run, closed)| {
+                !*closed
+                    && Self::run_ends(run).iter().any(|&(c, _)| {
+                        self.end_join(c) == Join::Link && self.linked_ends(c, 0).iter().any(|&(o, slot)| self.takes_way(o >> 1, slot))
+                    })
+            });
+            if !was_bundle && !links_bundle {
+                continue;
+            }
+            let ways = self.group_ways(&runs, true).unwrap_or_else(|| runs.iter().map(|(run, closed)| self.run_way(run, *closed, true)).collect());
+            for ((run, _), way) in runs.iter().zip(ways) {
+                for &(p, f) in run {
+                    let infer = match (way, f) {
+                        (1, true) | (-1, false) => 1,
+                        (1, false) | (-1, true) => 2,
+                        _ => 0,
+                    };
+                    let was = self.edge_way(p);
+                    self.edge_infer[p as usize] = infer;
+                    if infer != 0 {
+                        self.infer_from_bundle.insert(p);
+                    } else {
+                        self.infer_from_bundle.remove(&p);
+                    }
                     if self.edge_way(p) != was {
                         changed.push(p);
                     }
@@ -302,7 +389,7 @@ impl Network {
     }
 
     /// One run's way by its own ends (`derive_ways`): 1 along its walk, -1 against it, 0 both ways.
-    fn run_way(&self, run: &[(u32, bool)], closed: bool) -> i8 {
+    fn run_way(&self, run: &[(u32, bool)], closed: bool, read_bundles: bool) -> i8 {
         if closed {
             return 0;
         }
@@ -316,7 +403,7 @@ impl Network {
         }
         for (c, start) in ends {
             let other = if start { ends[1].0 } else { ends[0].0 };
-            let vote = if self.merged_leg(c, other) { Vote::None } else { self.end_vote(c) };
+            let vote = if self.merged_leg(c, other) { Vote::None } else { self.end_vote(c, read_bundles) };
             match vote {
                 Vote::None => {}
                 Vote::Both => return 0,
@@ -400,7 +487,7 @@ impl Network {
     /// says nothing. None (each run by its own ends, as before) for a lone run, a junction with nothing
     /// on one side, ways that contradict round a loop, or any other end (bare, a station there, double
     /// track or a crossover with no join).
-    fn group_ways(&self, runs: &[(Vec<(u32, bool)>, bool)]) -> Option<Vec<i8>> {
+    fn group_ways(&self, runs: &[(Vec<(u32, bool)>, bool)], read_bundles: bool) -> Option<Vec<i8>> {
         if runs.len() < 2 || runs.iter().any(|r| r.1) {
             return None;
         }
@@ -456,10 +543,10 @@ impl Network {
             return None;
         }
         let node = |c: u32| self.end_node(c >> 1, c & 1);
-        let joined = |c: u32| matches!(self.end_vote(c), Vote::Joined(_));
+        let joined = |c: u32| matches!(self.end_vote(c, read_bundles), Vote::Joined(_));
         let mut votes: Vec<i8> = vec![];
         for &(c, start, r) in &outer {
-            match self.end_vote(c) {
+            match self.end_vote(c, read_bundles) {
                 Vote::Joined(away) => votes.push(if away == start { rel[r] } else { -rel[r] }),
                 // an end the player left unjoined (drawn zoomed out) at the double track another run of the
                 // group joins there, beside it: it says nothing, and trains take it the group's way

@@ -167,8 +167,11 @@ impl Network {
         d.ways = self.derive_ways(&runs, &seeds);
         // T-4775: then the ways 3+ tracks take from what they connect to, which read single track's just worked out
         let bundles = self.derive_bundle_ways(&runs, &seeds, &d.ways);
-        if !bundles.is_empty() {
+        // T-5121: Pass 3 — single tracks left two-way by Pass 1 inherit direction from linked unpinned 3+ tracks
+        let linked = self.derive_linked_ways(&runs, &seeds, &bundles);
+        if !bundles.is_empty() || !linked.is_empty() {
             d.ways.extend(bundles);
+            d.ways.extend(linked);
             d.ways.sort_unstable();
             d.ways.dedup();
         }

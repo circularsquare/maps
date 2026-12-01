@@ -232,11 +232,12 @@ impl Network {
     /// T-4674 (T-4758 stage G, "treat drawing 2 tracks as drawing 2 single tracks at once"): the tracks a piece of `k` tracks
     /// drawn out of node `n` along heading `th` joins, where the one piece across the node has more than `k` (none where
     /// several are across, a junction, which `nearest_pairs` serves, or none wider): its `k` free tracks nearest `aim` (m
-    /// left of the node looking along `th`: the pointer, 0 without one), a free track being one that connects to nothing on
-    /// the other side of the node as it stands (a pair to an end no longer there counts for nothing). With fewer than `k`
-    /// free, the nearest of all of them. Of two as near, the one toward `lean` (+1 left, -1 right, 0 none), else nearer the
-    /// running side.
-    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, aim: f64, lean: f64) -> Option<BundlePick> {
+    /// left of the node looking along `th`: `Some(a)` from the pointer, `None` zoomed out), a free track being one that
+    /// connects to nothing on the other side of the node as it stands (a pair to an end no longer there counts for nothing).
+    /// T-5121: for `k == 1`, an explicit pointer (`aim.is_some()`) may also pick an already-connected track (merging a
+    /// second single onto it); zoomed out with no free tracks (e.g. a plain joint) picks the outermost track toward `lean`
+    /// (else running side). Crossover singles (`linked_onto`) are skipped when finding the piece across.
+    pub fn bundle_pick(&self, n: u32, th: f64, k: usize, aim: Option<f64>, lean: f64) -> Option<BundlePick> {
         if !self.node_ok(n) || k == 0 {
             return None;
         }
@@ -246,7 +247,9 @@ impl Network {
             let (pcs, len) = (self.edge_pieces(e), self.edge_len[e as usize]);
             (!pcs.is_empty()).then(|| if w == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + std::f64::consts::PI })
         };
-        let across: Vec<usize> = (0..p.n as usize).filter(|&j| out(p.end[j]).is_some_and(|h| (h - th).cos() < 0.0)).collect();
+        let across: Vec<usize> = (0..p.n as usize)
+            .filter(|&j| self.linked_onto(n, &p, j).is_none() && out(p.end[j]).is_some_and(|h| (h - th).cos() < 0.0))
+            .collect();
         let [j] = across[..] else { return None };
         let (e, w) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
         let count = self.edge_recs[e as usize].n() as usize;
@@ -270,6 +273,7 @@ impl Network {
             }
         }
         let some_free = free.iter().filter(|&&f| f).count() >= k;
+        let aim_val = aim.unwrap_or(0.0);
         // T-3969 (03-tools' A A B B end rule): on a 4-track end whose ways pair 0-3 and 1-2 (A A B B), a double with
         // the pointer on a side band takes the outer pair (0, 3) and on the middle band takes the inner pair (1, 2)
         // when those tracks are free, never two same-way tracks
@@ -282,21 +286,27 @@ impl Network {
                 && matches!(ways[0], WAY_AB | WAY_BA)
                 && matches!(ways[2], WAY_AB | WAY_BA);
             let ok = |a: usize, b: usize| !some_free || (free[a] && free[b]);
-            if aabb && aim.abs() > TRACK_PITCH_M && ok(0, 3) {
+            if aabb && aim_val.abs() > TRACK_PITCH_M && ok(0, 3) {
                 vec![0, 3]
-            } else if aabb && aim.abs() <= TRACK_PITCH_M && ok(1, 2) {
+            } else if aabb && aim_val.abs() <= TRACK_PITCH_M && ok(1, 2) {
                 vec![1, 2]
             } else {
                 (0..count).filter(|&s| free[s] || !some_free).collect()
             }
+        } else if k == 1 && aim.is_some() {
+            (0..count).collect()
         } else {
             (0..count).filter(|&s| free[s] || !some_free).collect()
         };
         let prefer = if lean != 0.0 { lean } else if self.right_hand { -1.0 } else { 1.0 };
-        cand.sort_by(|&a, &b| {
-            let (da, db) = ((place[a] - aim).abs(), (place[b] - aim).abs());
-            if (da - db).abs() < 1e-3 { (place[b] * prefer).total_cmp(&(place[a] * prefer)) } else { da.total_cmp(&db) }
-        });
+        if k == 1 && aim.is_none() && !some_free {
+            cand.sort_by(|&a, &b| (place[b] * prefer).total_cmp(&(place[a] * prefer)));
+        } else {
+            cand.sort_by(|&a, &b| {
+                let (da, db) = ((place[a] - aim_val).abs(), (place[b] - aim_val).abs());
+                if (da - db).abs() < 1e-3 { (place[b] * prefer).total_cmp(&(place[a] * prefer)) } else { da.total_cmp(&db) }
+            });
+        }
         cand.truncate(k);
         cand.sort_by(|&a, &b| place[b].total_cmp(&place[a]));
         Some(BundlePick { edge: e, w, slots: cand.into_iter().map(|s| (s, place[s])).collect() })

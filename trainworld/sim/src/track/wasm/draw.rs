@@ -55,6 +55,9 @@ impl TrackApi {
                 if !net.edge_ok(e) {
                     return Err(Issue::NoSuchEdge { edge: e });
                 }
+                if net.is_crossover_single(e) {
+                    return Err(Issue::SplitPoint { edge: e });
+                }
                 let (mut s, _) = net.project(e, x, y);
                 let mut target = e;
                 let (nd, _, _) = net.split_plan(e, s)?;
@@ -938,12 +941,32 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
     (pts, speeds, lanes)
 }
 
+/// T-5121: the track of a 2+ track piece that a single-track route picks at route end `r`.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SingleTarget {
+    /// Piece across `r.node` (or the original piece being split when `split` is true).
+    pub edge: u32,
+    /// Piece end at `r.node` (0 a, 1 b); for a split, 1 when the route leaves along a->b (across is the a-half's b end), else 0.
+    pub w: usize,
+    /// Slot on `edge` (in `edge`'s a->b slot order).
+    pub slot: usize,
+    /// Track's lateral offset looking out from `r.node` along the route (ground m, left positive).
+    pub offset_m: f64,
+    /// True when `r` splits `edge` mid-piece (`Op::Split` in `r.ops`).
+    pub split: bool,
+}
+
+/// T-5121: whether piece `e` is a double track whose ways differ from the running side's standard opposite pair.
+pub(super) fn custom_way_double(net: &Network, e: u32) -> bool {
+    net.edge_recs[e as usize].n() == 2 && net.edge_recs[e as usize].ways(net.right_hand) != Tracks::new(2).ways(net.right_hand)
+}
+
 /// T-4674: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners from there): aimed at the
-/// pointer's join point `at` (m left of the node looking out along the route; none: the middle), leaning to the side the
+/// pointer's join point `at` (m left of the node looking out along the route; none: `None`), leaning to the side the
 /// route bends to.
 pub(super) fn end_pick(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), k: usize) -> Option<crate::track::net::conns::BundlePick> {
     let (th, mine) = leaving(net, r, out);
-    let aim = if at.0.is_finite() && at.1.is_finite() { (th.cos() * (at.1 - r.y) - th.sin() * (at.0 - r.x)) / kk(net.frame().scaled(), r.y) } else { 0.0 };
+    let aim = (at.0.is_finite() && at.1.is_finite()).then(|| (th.cos() * (at.1 - r.y) - th.sin() * (at.0 - r.x)) / kk(net.frame().scaled(), r.y));
     let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
     net.bundle_pick(r.node, th, k, aim, lean)
 }
@@ -1058,7 +1081,11 @@ pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64))
     let th = if r.dirs.len() == 1 || along(r.dirs[0]) >= along(r.dirs[1]) { r.dirs[0] } else { r.dirs[1] };
     let k = kk(net.frame().scaled(), r.y);
     let mut best: Option<(f64, u32, usize, Join)> = None;
-    for &c in net.node_ports[r.node as usize].ends() {
+    let p = &net.node_ports[r.node as usize];
+    for (j, &c) in p.ends().iter().enumerate() {
+        if net.linked_onto(r.node, p, j).is_some() {
+            continue;
+        }
         let (e, which) = (c >> 1, c & 1);
         let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
         if pcs.is_empty() {

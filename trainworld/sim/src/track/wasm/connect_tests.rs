@@ -259,12 +259,13 @@ fn t4067_delete_share_and_old_tracks() {
     // (and the first single is not linked to the second, which leaves X on the same side)
     let first_end = single << 1 | (a.w.net.edge_a[single as usize] != x) as u32;
     assert!(a.w.net.linked_ends(first_end, 0).iter().all(|e| e.0 >> 1 == xm), "{:?}", a.w.net.linked_ends(first_end, 0));
-    // the pointer on an old track: nothing linked, today's join
+    // T-5121: the pointer on an already-connected track of a 3+ bundle links to that track too (merging onto it),
+    // leaving the bundle's own records unchanged
     let before: Vec<_> = a.w.net.edge_recs[xm as usize].recs().to_vec();
     let old = a.w.net.piece_tracks(xm).map(|t| a.w.net.track(t)).find(|t| t.key < 2 && t.way == WAY_AB).unwrap().off as f64 * k;
     connect(&mut a, x, old, 700.0, -2.0, 1200.0, -120.0);
     let third = a.route_pieces[0];
-    assert_eq!(a.w.net.edge_recs[third as usize].single_join(if a.w.net.edge_a[third as usize] == x { 0 } else { 1 }).is_link(), false);
+    assert!(a.w.net.edge_recs[third as usize].single_join(if a.w.net.edge_a[third as usize] == x { 0 } else { 1 }).is_link());
     assert_eq!(a.w.net.edge_recs[xm as usize].recs(), &before[..]);
     // both singles deleted: the track's end holds its link, which no other end at X holds, so nothing reaches it
     assert!(path_to(&a, w, xm, east, 0).is_some());

@@ -69,6 +69,9 @@ impl Network {
         if self.takes_way(e, s) {
             return None;
         }
+        if self.edge_recs[e as usize].n() == 1 && self.oneway_of(e) == 0 && self.infer_from_bundle.contains(&e) {
+            return None;
+        }
         let way = if self.edge_recs[e as usize].n() == 1 { self.slot_ways(e)[0] } else { self.laid_ways(e)[s] };
         // trains come into the node at a piece's end a on a track running b to a
         let (inn, out) = if end.w == 0 { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };

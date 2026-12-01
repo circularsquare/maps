@@ -688,6 +688,23 @@ impl Network {
         along.then(|| self.linked_target(n, p, j)).flatten()
     }
 
+    /// T-5121: `e` is a crossover single (single-track piece with both ends `Join::Link` running alongside a 2+ track
+    /// piece to the same two nodes, `linked_onto` at both ends).
+    pub(crate) fn is_crossover_single(&self, e: u32) -> bool {
+        if !self.edge_ok(e) {
+            return false;
+        }
+        let [r] = self.edge_recs[e as usize].recs() else { return false };
+        if !r.join[0].is_link() || !r.join[1].is_link() {
+            return false;
+        }
+        (0..2).all(|w| {
+            let n = self.end_node(e, w);
+            let p = &self.node_ports[n as usize];
+            p.find(e, w).is_some_and(|j| self.linked_onto(n, p, j).is_some())
+        })
+    }
+
     /// Takes the moves between ends `i` and `j` of node `n` out of its table, both ways (a test of what reads it).
     #[cfg(test)]
     pub(crate) fn drop_moves(&mut self, n: u32, i: usize, j: usize) {
