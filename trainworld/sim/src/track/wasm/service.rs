@@ -271,23 +271,23 @@ impl TrackApi {
     /// stopping at any node in `nodes` in `[t0, t1)`, game seconds.
     /// Flat: `[axis, (at, parent_line, run, stop_k, dir, node, trip_dep)...]`, sorted by `(at, parent_line, run)`.
     pub fn station_timetable(&self, nodes: &[u32], t0: f64, t1: f64) -> Vec<f64> {
-        let axis = station_axis(&self.w.net, nodes);
-        let mut rows: Vec<(f64, u32, u8, usize, u8, u32, f64)> = vec![];
-        self.for_station_departures(nodes, t0, t1, Some(axis), |at, parent, run, k, dir, node, dep, _| {
-            rows.push((at, parent, run, k, dir, node, dep));
+        let mut rows: Vec<(f64, u32, u8, usize, f64, u32, f64)> = vec![];
+        self.for_station_departures(nodes, t0, t1, true, |at, parent, run, k, theta, node, dep, _| {
+            rows.push((at, parent, run, k, theta, node, dep));
         });
+        let axis = departures_axis(&self.w.net, nodes, &rows);
         rows.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
         let mut out = Vec::with_capacity(1 + rows.len() * 7);
         out.push(axis);
-        for (at, parent, run, k, dir, node, dep) in rows {
-            out.extend([at, parent as f64, run as f64, k as f64, dir as f64, node as f64, dep]);
+        for (at, parent, run, k, theta, node, dep) in rows {
+            out.extend([at, parent as f64, run as f64, k as f64, dir_against(theta, axis) as f64, node as f64, dep]);
         }
         out
     }
     /// T-3780: scheduled departure counts by mode `[train, hsr, tram, bus, ferry]` at `nodes` in `[t0, t1)`.
     pub fn station_departure_counts(&self, nodes: &[u32], t0: f64, t1: f64) -> Vec<f64> {
         let mut counts = [0.0f64; 5];
-        self.for_station_departures(nodes, t0, t1, None, |_, _, _, _, _, _, _, mode| {
+        self.for_station_departures(nodes, t0, t1, false, |_, _, _, _, _, _, _, mode| {
             counts[mode] += 1.0;
         });
         counts.to_vec()
@@ -911,14 +911,14 @@ impl TrackApi {
         nodes: &[u32],
         t0: f64,
         t1: f64,
-        axis: Option<f64>,
-        mut f: impl FnMut(f64, u32, u8, usize, u8, u32, f64, usize),
+        need_bearing: bool,
+        mut f: impl FnMut(f64, u32, u8, usize, f64, u32, f64, usize),
     ) {
         if nodes.is_empty() {
             return;
         }
         let (net, svc) = (&self.w.net, &self.w.svc);
-        let mut stops: Vec<(usize, usize, u32, u8)> = vec![];
+        let mut stops: Vec<(usize, usize, u32, f64)> = vec![];
         for l in 0..svc.lines.len() as u32 {
             let Some(ls) = self.svc_line(l).filter(|s| s.running) else { continue };
             stops.clear();
@@ -928,13 +928,24 @@ impl TrackApi {
                     for k in 0..n.saturating_sub(1) {
                         let idx = if r == 0 { k } else { n - 1 - k };
                         let Some(nd) = plan.stops[idx].station.filter(|nd| nodes.contains(nd)) else { continue };
-                        let dir = axis.map_or(0, |ax| {
+                        let theta = if !need_bearing {
+                            0.0
+                        } else {
                             let nxt = if r == 0 { k + 1 } else { n - 2 - k };
-                            let (a, b) = (&plan.stops[idx], &plan.stops[nxt]);
-                            let (dx, dy) = (b.x - a.x, b.y - a.y);
-                            if dx.hypot(dy) > 1e-6 { dir_against(dy.atan2(dx), ax) } else { r as u8 }
-                        });
-                        stops.push((r, k, nd, dir));
+                            // Mid-line bus/ferry uses prev -> next so opposite runs stay exact opposites;
+                            // terminals use stop -> next stop (the actual departure bearing).
+                            let through = (k > 0).then(|| {
+                                let prev = if r == 0 { k - 1 } else { n - k };
+                                let (a, b) = (&plan.stops[prev], &plan.stops[nxt]);
+                                (crate::track::frame::wrap_dx(b.x - a.x), b.y - a.y)
+                            }).filter(|&(dx, dy)| dx.hypot(dy) > 1e-6);
+                            let (dx, dy) = through.unwrap_or_else(|| {
+                                let (a, b) = (&plan.stops[idx], &plan.stops[nxt]);
+                                (crate::track::frame::wrap_dx(b.x - a.x), b.y - a.y)
+                            });
+                            if dx.hypot(dy) > 1e-6 { dy.atan2(dx) } else if r == 0 { 0.0 } else { std::f64::consts::PI }
+                        };
+                        stops.push((r, k, nd, theta));
                     }
                 } else {
                     let run = &ls.runs[r];
@@ -944,16 +955,30 @@ impl TrackApi {
                             continue;
                         }
                         let Some(nd) = ls.stop_node(r, k).filter(|nd| nodes.contains(nd)) else { continue };
-                        let dir = axis.map_or(0, |ax| {
-                            if run.segs.is_empty() {
-                                return r as u8;
-                            }
-                            let out_s = run.stop_s.get(k).copied().unwrap_or(0.0) + run.jump.get(k).copied().unwrap_or(0.0);
-                            let (e, seg_dir, d) = svc.segment_at(net, l, r, (out_s + 0.5).min(run.len));
-                            let th = geom::pos_at(net.edge_pieces(e), d).2;
-                            dir_against(if seg_dir == 0 { th } else { th + std::f64::consts::PI }, ax)
-                        });
-                        stops.push((r, k, nd, dir));
+                        let theta = if !need_bearing {
+                            0.0
+                        } else {
+                            // T-5131: terminal stops infer direction from the bearing toward the next stop
+                            // rather than a short/curved platform stub tangent; mid-line stops keep local
+                            // track tangent so opposite runs always land in opposite columns.
+                            let terminal_bearing = (!ls.is_loop() && k == 0)
+                                .then(|| ls.stop_node(r, k + 1))
+                                .flatten()
+                                .filter(|&nxt| net.node_ok(nxt))
+                                .map(|nxt| (crate::track::frame::wrap_dx(net.node_x[nxt as usize] - net.node_x[nd as usize]), net.node_y[nxt as usize] - net.node_y[nd as usize]))
+                                .filter(|&(dx, dy)| dx.hypot(dy) > 1e-6)
+                                .map(|(dx, dy)| dy.atan2(dx));
+                            terminal_bearing.unwrap_or_else(|| {
+                                if run.segs.is_empty() {
+                                    return if r == 0 { 0.0 } else { std::f64::consts::PI };
+                                }
+                                let out_s = run.stop_s.get(k).copied().unwrap_or(0.0) + run.jump.get(k).copied().unwrap_or(0.0);
+                                let (e, seg_dir, d) = svc.segment_at(net, l, r, (out_s + 0.5).min(run.len));
+                                let th = geom::pos_at(net.edge_pieces(e), d).2;
+                                if seg_dir == 0 { th } else { th + std::f64::consts::PI }
+                            })
+                        };
+                        stops.push((r, k, nd, theta));
                     }
                 }
             }
@@ -964,18 +989,40 @@ impl TrackApi {
             let mode = line_mode(net, ls, parent);
             for t in svc.line_trips(net, l as usize, t0, t1) {
                 let p = ls.prof_of(t.run as usize, t.level as usize, t.var);
-                for &(r, k, nd, dir) in &stops {
+                for &(r, k, nd, theta) in &stops {
                     if r != t.run as usize {
                         continue;
                     }
                     let at = t.draw + p.dep.get(k).copied().unwrap_or(0.0);
                     if at >= t0 && at < t1 {
-                        f(at, parent, t.run, k, dir, nd, t.draw, mode);
+                        f(at, parent, t.run, k, theta, nd, t.draw, mode);
                     }
                 }
             }
         }
     }
+}
+
+/// T-5131: primary axis (radians, normalized with `right_of`) inferred from actual departure
+/// bearings (handles ferry ports whose `node_heading` is 0 and curved/stub terminal approaches),
+/// falling back to `nodes[0]`'s departure bearing on an exact perpendicular tie and to `station_axis`
+/// when there are no departures.
+fn departures_axis(net: &Network, nodes: &[u32], rows: &[(f64, u32, u8, usize, f64, u32, f64)]) -> f64 {
+    let mut c = 0.0;
+    let mut s = 0.0;
+    for &(_, _, _, _, theta, _, _) in rows {
+        c += (2.0 * theta).cos();
+        s += (2.0 * theta).sin();
+    }
+    if c.hypot(s) > 1e-6 {
+        return platpic::right_of(0.5 * s.atan2(c));
+    }
+    if let Some(&lead) = nodes.first() {
+        if let Some(&(_, _, _, _, theta, _, _)) = rows.iter().find(|r| r.5 == lead) {
+            return platpic::right_of(theta);
+        }
+    }
+    station_axis(net, nodes)
 }
 
 /// Primary axis (radians, normalized with `right_of`) for a station or complex's stop nodes:
@@ -1149,5 +1196,63 @@ mod station_timetable_tests {
         assert!(n > 0, "bus line at station A should have departures");
         assert_eq!(cnt[3] as usize, n, "bus count should match timetable rows");
         assert_eq!(cnt[0] + cnt[1] + cnt[2] + cnt[4], 0.0);
+    }
+
+    #[test]
+    fn terminal_bearing_infers_north_south_for_ferry_and_curved_tram() {
+        use crate::track::ferry::K_PORT;
+        let mut a = mk_api();
+        // Ferry port at (0, 0) going straight north to (0, 2000).
+        // Ports have node_heading == 0.0 (east), so axis must come from the ferry's northward bearing.
+        assert_eq!(a.add_port(0.0, 0.0, 0.0, 0.0, "SouthPort".into()), 0, "{}", a.issues());
+        let p0 = a.last_port();
+        assert_eq!(a.add_port(0.0, 2000.0, 0.0, 2000.0, "NorthPort".into()), 0, "{}", a.issues());
+        let p1 = a.last_port();
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+        let ferry = a.new_line_id();
+        let route = [0.0, 0.0, K_PORT as f64, 3.0, 0.0, 2000.0, K_PORT as f64, 3.0];
+        assert_eq!(a.set_ferry_line(ferry, &[p0, p1], &route, 1200, 1200, 1200, 10.0, 300.0, 0x1f77b4, "F1".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+        let t0 = 4.0 * 3600.0;
+        let t1 = t0 + 86400.0;
+        let tt_port = a.station_timetable(&[p0], t0, t1);
+        let ax_port = tt_port[0];
+        assert!(
+            ax_port >= std::f64::consts::FRAC_PI_4 && ax_port < 3.0 * std::f64::consts::FRAC_PI_4,
+            "standalone north-going ferry port should infer north-south axis, got {ax_port}"
+        );
+
+        // Tram terminal at (50, 0) whose track leaves heading west for a curve and ends SSW at (-800, -2000).
+        // Even if node_heading at the terminal is east-west, its terminal bearing to the next stop is SSW.
+        let ends = [0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0, -800.0, -2000.0, 0.0];
+        assert_eq!(a.add_route(&ends, &[-400.0, 0.0], 2, false), 0, "{}", a.issues());
+        let n_end = a.route_end();
+        let n_start = n_end - 1;
+        assert_eq!(a.add_station(1, n_start, 0.0, 0.0, 100, "TramTerm".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(1, n_end, 0.0, 0.0, 100, "TramSouth".into()), 0, "{}", a.issues());
+        let tram = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(tram, &[n_start, n_end], 2, 2, 1, 15.0, 120.0, 1, 0, "T1".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+
+        // Complex [p0, n_start]: ferry goes north (dir 0 = Northbound), tram departs SSW (dir 1 = Southbound).
+        let tt_cx = a.station_timetable(&[p0, n_start], t0, t1);
+        let ax_cx = tt_cx[0];
+        assert!(
+            ax_cx >= std::f64::consts::FRAC_PI_4 && ax_cx < 3.0 * std::f64::consts::FRAC_PI_4,
+            "complex of north ferry + SSW tram should infer north-south axis, got {ax_cx}"
+        );
+        let n_cx = (tt_cx.len() - 1) / 7;
+        let ferry_dirs: std::collections::HashSet<u8> = (0..n_cx)
+            .filter(|&i| tt_cx[1 + i * 7 + 1] as u32 == ferry)
+            .map(|i| tt_cx[1 + i * 7 + 4] as u8)
+            .collect();
+        let tram_dirs: std::collections::HashSet<u8> = (0..n_cx)
+            .filter(|&i| tt_cx[1 + i * 7 + 1] as u32 == tram)
+            .map(|i| tt_cx[1 + i * 7 + 4] as u8)
+            .collect();
+        assert_eq!(ferry_dirs, [0].into_iter().collect(), "northbound ferry should be in dir 0 (Northbound)");
+        assert_eq!(tram_dirs, [1].into_iter().collect(), "SSW-bound tram should be in dir 1 (Southbound)");
     }
 }

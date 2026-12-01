@@ -21,7 +21,7 @@ import { linesByNum, stationNames, stationsById, stopLabel, world } from "../../
 import { t, tNumber } from "../../i18n";
 import { tipBullet, tipMutedLine } from "../tip";
 import { useClockQuery } from "../useClockQuery";
-import { Row, Segmented, SHOW_MODES } from "../widgets";
+import { Chip, Row, Segmented, SHOW_MODES } from "../widgets";
 import { ONLY_TIP } from "./stopOnly";
 import { dayKind, pickedTrain } from "./trainPick";
 
@@ -181,16 +181,8 @@ export function StationTimetableBody({
     decodeTimetable,
   );
 
-  // Mode visibility toggles (all shown by default; reset when switching station/complex).
-  const [hidden, setHidden] = useState<ReadonlySet<TransitMode>>(() => new Set());
-  const toggleMode = (m: TransitMode) => {
-    setHidden((prev) => {
-      const next = new Set(prev);
-      if (next.has(m)) next.delete(m);
-      else next.add(m);
-      return next;
-    });
-  };
+  // Line visibility toggles (all shown by default; mode buttons toggle all lines of that mode).
+  const [hiddenLines, setHiddenLines] = useState<ReadonlySet<string>>(() => new Set());
 
   const byNum = linesByNum(w);
   const names = stationNames(w);
@@ -201,24 +193,53 @@ export function StationTimetableBody({
     return set.size > 1;
   }, [complex, members, names]);
 
-  // Mode counts from the fetched timetable (exact match with board departures).
-  const { counts, filtered } = useMemo(() => {
+  // Mode and per-line counts from the fetched timetable (exact match with board departures).
+  const { counts, lineList, filtered } = useMemo(() => {
     const counts = new Map<TransitMode, number>();
+    const lineCounts = new Map<string, { l: LineInput; mode: TransitMode; count: number }>();
     const filtered: (StDep & { l: LineInput; st: LineStats; mode: TransitMode })[] = [];
-    if (!data) return { counts, filtered };
+    if (!data) return { counts, lineList: [] as { l: LineInput; mode: TransitMode; count: number }[], filtered };
     for (const d of data.deps) {
       const l = byNum.get(d.line);
       const st = l ? w.lineStats[l.id] : undefined;
       if (!l || !st) continue;
       const mode = modeOf(st);
       counts.set(mode, (counts.get(mode) ?? 0) + 1);
-      if (!hidden.has(mode)) filtered.push({ ...d, l, st, mode });
+      const cur = lineCounts.get(l.id);
+      if (cur) cur.count++;
+      else lineCounts.set(l.id, { l, mode, count: 1 });
+      if (!hiddenLines.has(l.id)) filtered.push({ ...d, l, st, mode });
     }
-    return { counts, filtered };
-  }, [data, byNum, w, hidden]);
+    const modeRank = new Map<TransitMode, number>(SHOW_MODES.map(([m], i) => [m, i]));
+    const lineList = [...lineCounts.values()].sort(
+      (a, b) => (modeRank.get(a.mode) ?? 9) - (modeRank.get(b.mode) ?? 9) || a.l.name.localeCompare(b.l.name, undefined, { numeric: true }),
+    );
+    return { counts, lineList, filtered };
+  }, [data, byNum, w, hiddenLines]);
 
   const presentModes = SHOW_MODES.filter(([m]) => (counts.get(m) ?? 0) > 0);
   const multiMode = presentModes.length > 1;
+  const toggleMode = (m: TransitMode) => {
+    const ids = lineList.filter((x) => x.mode === m).map((x) => x.l.id);
+    if (!ids.length) return;
+    setHiddenLines((prev) => {
+      const next = new Set(prev);
+      const anyShown = ids.some((id) => !next.has(id));
+      for (const id of ids) {
+        if (anyShown) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
+  const toggleLine = (id: string) => {
+    setHiddenLines((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   // Group filtered departures into 24 operational-day hour rows, split into dir 0 and dir 1.
   const { dirs, heads, rows } = useMemo(() => {
@@ -285,7 +306,7 @@ export function StationTimetableBody({
           <div class="stt-modes">
             {multiMode ? (
               presentModes.map(([m, I, c]) => {
-                const on = !hidden.has(m);
+                const on = lineList.some((x) => x.mode === m && !hiddenLines.has(x.l.id));
                 const n = counts.get(m) ?? 0;
                 return (
                   <button
@@ -295,7 +316,7 @@ export function StationTimetableBody({
                     style={{ "--lc": c, "--lk": inkOn(c) }}
                     aria-pressed={on}
                     aria-label={transitName(m)}
-                    data-tip={transitName(m)}
+                    data-tip={`${transitName(m)}\n${tipMutedLine(t("stationTimetable.depCount", { n }))}`}
                     onClick={() => toggleMode(m)}
                   >
                     <I />
@@ -326,6 +347,28 @@ export function StationTimetableBody({
           </div>
         )}
       </div>
+      {lineList.length > 0 && (
+        <div class="stt-lines">
+          {lineList.map(({ l, count }) => {
+            const on = !hiddenLines.has(l.id);
+            return (
+              <button
+                key={l.id}
+                type="button"
+                class={"btn mini stt-line-btn" + (on ? " on" : "")}
+                style={{ "--lc": l.colour, "--lk": inkOn(l.colour) }}
+                aria-pressed={on}
+                aria-label={l.name}
+                data-tip={`${l.name}\n${tipMutedLine(t("stationTimetable.depCount", { n: count }))}`}
+                onClick={() => toggleLine(l.id)}
+              >
+                <Chip line={l} size="sm" plain />
+                <span>{tNumber(count)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div class="sp-board stt-board" ref={body} style={{ "--runs": Math.max(1, dirs.length) }}>
         {data && !rows.length && <p class="muted">{t("schedulePanel.noDepartures")}</p>}

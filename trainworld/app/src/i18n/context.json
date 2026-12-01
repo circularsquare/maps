@@ -2323,6 +2323,7 @@
   "stationTimetable.word": "Muted word after the station or complex name in the station timetable modal's title.",
   "stationTimetable.label": "Screen-reader label of the station or complex timetable modal. station: station or complex name.",
   "stationTimetable.bound": "Column heading in a station or complex timetable board. bound: east, west, north or south.",
+  "stationTimetable.depCount": "Second line of the hover on a mode or line total button at the top of the station timetable modal. n: exact departure count for the day.",
   "stationTimetable.depTip": "First line of the hover on a departure minute in the station timetable board. bullet: line chip; line: line name; direction: e.g. \"to Grand Central\".",
   "stationsTab.apart": "Toggle above the Stations tab list. On: each station of a complex gets its own row; off: one row per complex. Label starts with a verb.",
   "stationsTab.collapseGroups": "Toggle above the Stations tab list beside Show stations separately. On: collapses each top-level line group's lines at a station into the group's one bullet. Label starts with a verb.",

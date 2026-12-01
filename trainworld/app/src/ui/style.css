@@ -259,11 +259,16 @@ svg .stroke2 { stroke-width: 2; }
 .stt-body { display: flex; flex-direction: column; gap: 8px; }
 .stt-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .stt-modes { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.stt-lines { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .stt-day { margin-left: auto; }
 .stt-mode-btn { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; font-size: 11px; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--lc) 25%, var(--bg)); border-color: color-mix(in srgb, var(--lc) 55%, var(--bg)); color: var(--text); }
 .stt-mode-btn:hover { background: color-mix(in srgb, var(--lc) 42%, var(--bg)); }
 .stt-mode-btn.on { background: var(--lc); color: var(--lk); border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); }
 .stt-mode-btn svg { width: 13px; height: 13px; flex: none; }
+.stt-line-btn { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px 0 4px; font-size: 11px; font-variant-numeric: tabular-nums; opacity: 0.45; }
+.stt-line-btn:hover { opacity: 0.8; }
+.stt-line-btn.on { opacity: 1; background: color-mix(in srgb, var(--lc) 14%, var(--bg)); border-color: color-mix(in srgb, var(--lc) 50%, var(--bg)); color: var(--text); }
+.stt-line-btn.on:hover { background: color-mix(in srgb, var(--lc) 24%, var(--bg)); }
 .stt-board { max-height: min(62vh, 520px); }
 .stt-min { font-weight: 700; cursor: pointer; }
 .stt-min:hover { text-decoration: underline; }
@@ -769,6 +774,8 @@ body.resizing, body.resizing * { user-select: none; }
 /* ---------- inspector ---------- */
 
 .title { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+/* T-5131: keep adjacent title-bar icon buttons tighter (4 px) so 4-5 buttons don't squeeze the name */
+.title > .btn.icon + .btn.icon { margin-left: -6px; }
 /* T-1812: the panel's title row stays at the top of the scrolled panel; it covers the panel's padding
    (12 px above, 14 px at the sides) and gives back the 6 px it takes below, so nothing moves */
 #inspector > .title:first-child { position: sticky; top: -12px; z-index: 3; background: var(--bg); margin: -12px -14px -6px; padding: 12px 14px 6px; }
