@@ -495,6 +495,27 @@ export function offsetText(s: number): string {
   const r = Math.round(s), v = offsetSize(r);
   return r > 0 ? "+" + v : r < 0 ? "−" + v : v;
 }
+/** Parse a typed offset into seconds (T-5129): plain seconds ("90", "-45", "90s"), m:ss ("1:30", "−2:05"),
+ * or the displayed forms ("1m30s", "4 min", "2m"). Returns null for anything else. */
+export function parseOffset(raw: string): number | null {
+  const s = raw.trim().replace(/[−–]/g, "-");
+  if (!s) return null;
+  const sign = s.startsWith("-") ? -1 : 1;
+  const body = s.replace(/^[+-]\s*/, "");
+  let out: number | null = null;
+  let m = body.match(/^(\d+(?:\.\d+)?)\s*s?$/i);
+  if (m) out = sign * Math.round(parseFloat(m[1]));
+  else if ((m = body.match(/^(\d*):(\d{2})$/))) {
+    const sec = Number(m[2]);
+    if (sec < 60) out = sign * (Number(m[1] || 0) * 60 + sec);
+  } else if ((m = body.match(/^(\d+)\s*m\s*(\d+)\s*s?$/i))) {
+    const sec = Number(m[2]);
+    if (sec < 60) out = sign * (Number(m[1]) * 60 + sec);
+  } else if ((m = body.match(/^(\d+(?:\.\d+)?)\s*(?:m|min)$/i))) {
+    out = sign * Math.round(parseFloat(m[1]) * 60);
+  }
+  return out === null ? null : out || 0;
+}
 
 /** One row's Offset cell: a stepper, each step one edit (`stepNudge`) within half the headway, the value's hover naming
  * the lines timed with this one; a weekend row's is its own (T-4510), shown muted until set. Empty on a row with no trains. */
@@ -509,6 +530,12 @@ function OffsetCell({ l, lev, n, weekend }: { l: LineInput; lev: number; n: RowN
     stepNudge(l.id, lev, now, to, weekend);
     return true;
   };
+  const set = (v: number) => {
+    const to = Math.max(-n.half, Math.min(n.half, v));
+    const over = Math.abs(v) > n.half + 0.5;
+    if (Math.abs(to - now) >= 0.5) stepNudge(l.id, lev, now, to, weekend);
+    return over ? false : undefined;
+  };
   const lines = world.value?.save.lines;
   const names = n.others.map((o) => lines?.find((x) => x.num === o)?.name).filter((x): x is string => !!x);
   return (
@@ -517,7 +544,7 @@ function OffsetCell({ l, lev, n, weekend }: { l: LineInput; lev: number; n: RowN
         steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
         tipDown={now <= -end ? t("schedule.offsetEnd") : t("schedule.offsetEarlier")}
         tipUp={now >= end ? t("schedule.offsetEnd") : t("schedule.offsetLater")}
-        tipValue={names.length ? t("schedule.offsetTimed", { lines: tList(names), count: names.length }) : undefined}
+        type={{ text: String(Math.round(now) || 0), parse: parseOffset, set, tip: names.length ? t("schedule.offsetTimed", { lines: tList(names), count: names.length }) : undefined }}
         onStep={step} />
     </td>
   );

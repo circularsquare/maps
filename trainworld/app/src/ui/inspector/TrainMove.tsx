@@ -8,7 +8,7 @@ import type { LineInput } from "../../game/types";
 import { useClockQuery } from "../useClockQuery";
 import { moveKey, moveLimit, movesSeen, pendingMove, stepMove, type MoveLimit, type MoveTarget } from "../../game/trainMove";
 import { Check, Stepper } from "../widgets";
-import { NUDGE_STEPS, offsetSize, offsetText } from "./schedule";
+import { NUDGE_STEPS, offsetSize, offsetText, parseOffset } from "./schedule";
 import type { MovedBy } from "./lineTrips";
 
 /** A time of day as a limit's hover names it, local: "7:38". */
@@ -81,10 +81,16 @@ export function TrainMove({ m, moved, version, nameOf, shift }: { m: MoveTarget;
   const timed = useClockQuery({ what: "trainPartners", line: m.line, run: m.run, dep: m.at }, [m.line, m.run, m.at, w?.version], (d) => Array.from(d));
   const names = (timed ?? []).map((n) => w?.save.lines.find((x) => x.num === n)?.name).filter((x): x is string => !!x);
   const step = (d: number) => (at && Math.sign(d) === at.dir ? false : stepMove(m, now, now + d));
+  const set = (v: number) => {
+    const to = Math.round(v);
+    if (Math.abs(to - now) < 0.5) return;
+    if (at && Math.sign(to - now) === at.dir) return false;
+    return stepMove(m, now, to);
+  };
   return (
     <Stepper value={offsetText(now)} label={t("schedule.offsetLabel")} steps={{ by: NUDGE_STEPS, tip: t("schedule.offsetSteps") }}
       tipDown={(at?.dir === -1 && why) || t("schedule.offsetEarlier")} tipUp={(at?.dir === 1 && why) || t("schedule.offsetLater")}
-      tipValue={names.length ? t("trainMove.timed", { lines: tList(names), count: names.length }) : undefined}
+      type={{ text: String(Math.round(now) || 0), parse: parseOffset, set, tip: names.length ? t("trainMove.timed", { lines: tList(names), count: names.length }) : undefined }}
       onStep={step} />
   );
 }

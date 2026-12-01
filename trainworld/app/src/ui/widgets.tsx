@@ -295,7 +295,7 @@ export function shakeEl(el: HTMLElement | null) {
  * refusal, shaken and knocked like a step's (T-3152). `text` is what the box
  * starts with, `tip` the value's hover. `onStep` returns false for a step refused (T-1844): the
  * stepper shakes and the refusal knock plays; a promise of false is an edit the worker refused. */
-export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
+export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => boolean | void | Promise<boolean>; wide?: boolean; label: string; jump?: boolean; jumpUnit?: string; type?: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; tipDown?: string; tipUp?: string; tipValue?: string; count?: boolean; steps?: { by: [number, number, number]; tip: string }; disabled?: boolean }) {
   // T-3742: `steps`: a click's step, with Shift and with Ctrl, and the hover's line saying so
   const by = (e: MouseEvent) => (p.steps ? p.steps.by[e.ctrlKey ? 2 : e.shiftKey ? 1 : 0] : p.jump ? (e.ctrlKey ? 20 : e.shiftKey ? 5 : 1) : 1);
   const jump = mobileDevice() ? undefined : p.steps ? p.steps.tip : p.jump ? (p.jumpUnit ? t("widgets.jumpUnit", { unit: p.jumpUnit }) : t("widgets.jump")) : undefined;
@@ -316,7 +316,11 @@ export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => bo
       <button class="btn" aria-label={t(p.count ? "widgets.fewer" : "widgets.less", { label: p.label })} data-tip={tip(p.tipDown)} disabled={p.disabled} onClick={(e) => step(-by(e))}>
         <Icon.minus />
       </button>
-      {p.type ? <TypedValue label={p.label} type={{ ...p.type, set: (v) => { if (p.type!.set(v) === false) { knock(); shake(); } } }}>{p.value}</TypedValue> : <span class="v" data-tip={p.tipValue}>{p.value}</span>}
+      {p.type ? <TypedValue label={p.label} type={{ ...p.type, set: (v) => {
+        const r = p.type!.set(v);
+        if (r === false) { knock(); shake(); }
+        else if (r instanceof Promise) void r.then((ok) => { if (ok === false) shake(); });
+      } }}>{p.value}</TypedValue> : <span class="v" data-tip={p.tipValue}>{p.value}</span>}
       <button class="btn" aria-label={t("widgets.more", { label: p.label })} data-tip={tip(p.tipUp)} disabled={p.disabled} onClick={(e) => step(by(e))}>
         <Icon.plus />
       </button>
@@ -325,7 +329,7 @@ export function Stepper(p: { value: ComponentChildren; onStep: (d: number) => bo
 }
 
 /** A stepper's value that opens a box on a click (T-626); also alone, a typed value with no steps. */
-export function TypedValue(p: { label: string; type: { text: string; set: (v: number) => void | boolean; tip?: string }; children: ComponentChildren }) {
+export function TypedValue(p: { label: string; type: { text: string; set: (v: number) => void | boolean | Promise<boolean>; parse?: (s: string) => number | null; tip?: string }; children: ComponentChildren }) {
   const [draft, setDraft] = useState<string | null>(null);
   const done = useRef(false);
   const fresh = useRef(false);
@@ -339,20 +343,20 @@ export function TypedValue(p: { label: string; type: { text: string; set: (v: nu
   const commit = () => {
     if (done.current) return;
     done.current = true;
-    const v = parseFloat((draft ?? "").replace(/[^0-9.\-]/g, ""));
+    const v = p.type.parse ? p.type.parse(draft ?? "") : parseFloat((draft ?? "").replace(/[^0-9.\-]/g, ""));
     setDraft(null);
-    if (Number.isFinite(v)) p.type.set(v);
+    if (v !== null && Number.isFinite(v)) p.type.set(v);
   };
   if (draft === null) {
     return <button class="v typed" data-tip={p.type.tip} aria-label={t("widgets.type", { label: p.label })} onClick={() => { done.current = false; fresh.current = true; setDraft(p.type.text); }}>{p.children}</button>;
   }
   return (
-    <input class="v typing" ref={open} value={draft} inputMode="decimal" aria-label={p.label}
+    <input class="v typing" ref={open} value={draft} inputMode={p.type.parse ? "text" : "decimal"} aria-label={p.label}
       onInput={(e) => setDraft(e.currentTarget.value)} onBlur={commit}
       onKeyDown={(e) => {
         if (composing(e)) return;
-        if (e.key === "Enter") commit();
-        if (e.key === "Escape") { done.current = true; setDraft(null); }
+        if (e.key === "Enter") { e.stopPropagation(); commit(); }
+        if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); done.current = true; setDraft(null); }
       }} />
   );
 }

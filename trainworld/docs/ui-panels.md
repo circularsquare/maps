@@ -1531,9 +1531,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   and a red line under the row says "2 hours at least" for five seconds. The row now (bold) and the names' hovers
   follow the hours; the window's left side is 330 px wide, 430 px for a rail line's (its Offset column). **Offset**
   (T-3742): a rail line's last column, a stepper in each Weekdays and Weekends row, hidden until the icon button (two opposite arrows) in the "Set by" header turns it on (hovers "Show offsets", "Hide offsets"; kept per player in `display.scheduleOffsets`, off by default) (T-4510) ("+4 min", "−1m15s", "0 min", grey while the
-  row is not held); minus "1 min earlier", plus "1 min later", each with "Shift-click for 15 s, Ctrl-click for 10
+  row is not held; clicking the value opens a box for typing an offset in seconds, `m:ss`, or `1m30s`/`4 min`, T-5129); minus "1 min earlier", plus "1 min later", each with "Shift-click for 15 s, Ctrl-click for 10
   min" (track-and-service.md 6.3 "Departures"); past half the row's headway "Half a headway at most", refused with the
-  knock and a shake; the value's hover on a line timed with others "Express is timed with this line and moves with
+  knock and a shake (typing past it clamps to half the headway and shakes); the value's hover on a line timed with others "Express is timed with this line and moves with
   it". The heading's hover "Departures earlier or later than the game would run them. The game won't move this row
   while it's set." A weekend row's offset is its own; a row with no trains
   is empty. Each click is one undoable edit; clicks while one is out go as the next. A switch to fewer rows (the game's,
@@ -1603,7 +1603,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   track-and-service.md 6.3 "Moved trains"): a click (a press let go within 4 px, or a tap) on a train's column or bullet in the
   timetable, or on its line in the chart, picks it: its column is tinted in its line's ink, its chart line drawn lit as on a
   hover, and a 30 px band opens over the hour marks (the table steps down) with a stepper over its column ("−  +1m36s  +": 1 min a
-  click, Shift 15 s, Ctrl 10 min; the arrows' hovers are the Offset column's, "1 min later"). A click elsewhere in the table or
+  click, Shift 15 s, Ctrl 10 min, or click the value to type in seconds, `m:ss`, or `1m30s`; the arrows' hovers are the Offset column's, "1 min later"). A click elsewhere in the table or
   chart, a switch of direction or day, or Esc lets it go (Esc closes the window on the second press). A press on the arrows
   neither drags the table nor lets it go. The pick is kept by its line, run and departure in the line's pattern (`lineTrips`' `at`),
   else the nearest departure within half the gap to its neighbour, so a move of any size keeps it. Clicks while an edit is out go as
