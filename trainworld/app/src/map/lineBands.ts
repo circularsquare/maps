@@ -140,22 +140,11 @@ export interface LineBands {
 /** how far along an edge its leaving direction is measured, m, so a short first segment does not decide it */
 const BEARING_M = 60;
 
-/** The ribbon at a place, seen from one of its tracks. */
-interface Ribbon {
-  /** the lines left to right, left of that track's a to b, and the edge each is on */
-  lines: number[];
-  edges: number[];
-  /** its lines in order left to right of that track's a to b; `back` right to left, as seen
-   * travelling b to a */
-  key: string;
-  back: string;
-  /** metres from this track's centre line to the ribbon's middle, left of its a to b */
-  mid: number;
-  /** the tracks and lines in order, shared by every place they are side by side alike; `flip` when
-   * this track sees them right to left */
-  shape: object;
-  flip: boolean;
-}
+/** T-4310: packed pair key for two line ids `l < m` (exact in Float64 for ids < 2^26) */
+const PAIR_BASE = 67108864;
+const pairKey = (l: number, m: number) => l * PAIR_BASE + m;
+/** T-4310: packed recipe key for `(ribId, slot, sgn)` in `NetNumbers.recIds` */
+const recKey = (rid: number, slot: number, sgn: number) => (rid * 65536 + slot) * 2 + (sgn > 0 ? 1 : 0);
 
 /** The bands of every line. `pts`: each edge's local polyline (x, y, z triples, a to b). A later call compares its maps
  * with this call's, so a caller does not change a map it has passed. `changed` (T-4153): the edges whose row or points
@@ -278,17 +267,37 @@ function bandsDiffer(a: LineBands, b: LineBands): string {
   return lines.length || recs || order ? `lines ${lines.slice(0, 8).join(", ")}${lines.length > 8 ? "..." : ""}; Traffic records ${recs}; edges' orders ${order}` : "";
 }
 
+/** T-4310 (`?patch=check`): each recipe of a `NetNumbers` as text `"lines,edges/slot/sgn"`, for `keptDiffer` */
+function netRecText(net: NetNumbers): string[] {
+  const rb = net.ribs.view(), rr = net.recs.view(), ribs: string[] = [], out: string[] = [];
+  for (let r = 0, o = 0; r < net.nRib; r++) {
+    const k = rb[o];
+    ribs.push(Array.from(rb.subarray(o + 1, o + 1 + 2 * k)).join(","));
+    o += 1 + 2 * k;
+  }
+  for (let r = 0, o = 0; r < net.nRec; r++, o += RECIPE) out.push(`${ribs[rr[o]]}/${rr[o + 1]}/${rr[o + 2]}`);
+  return out;
+}
+
 /** T-4153 stage 9 (`?patch=check`): how the lines' kept work (`BandMemo.lines`: the pieces, steps and their entries, the
  * ribbon changes and their steps, the hold boxes) differs from a whole pass's, "" for not at all; recipes as what they are */
 function keptDiffer(kept: BandMemo, whole: BandMemo): string {
   const out: string[] = [];
-  const eq = (a: ArrayLike<number> | undefined, b: ArrayLike<number> | undefined) => {
-    if (!a || !b) return !a === !b;
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) return false;
+  const eq = (a: ArrayLike<number> | null | undefined, b: ArrayLike<number> | null | undefined) => {
+    const na = a?.length ?? 0, nb = b?.length ?? 0;
+    if (na !== nb) return false;
+    for (let i = 0; i < na; i++) if (!Object.is(a![i], b![i])) return false;
     return true;
   };
-  const sameAt = (a: AlignAt, b: AlignAt) => a.key === b.key && a.prio === b.prio && a.enter === b.enter && [a.x, a.y, a.r, a.g, a.c, a.L, a.px, a.py].every((v, i) => Object.is(v, [b.x, b.y, b.r, b.g, b.c, b.L, b.px, b.py][i]));
+  const kr = netRecText(kept.net), wr = netRecText(whole.net);
+  const sameCols = (a: AlignCols, b: AlignCols) => {
+    if (a.n !== b.n) return false;
+    for (let i = 0; i < a.n; i++) {
+      if (kept.alignKeys[a.key[i]] !== whole.alignKeys[b.key[i]] || a.pf[i] !== b.pf[i]) return false;
+      for (let q = 0; q < ALIGN_STRIDE; q++) if (!Object.is(a.f[i * ALIGN_STRIDE + q], b.f[i * ALIGN_STRIDE + q])) return false;
+    }
+    return true;
+  };
   for (const [id, w] of whole.lines) {
     const k = kept.lines.get(id);
     if (!k) { out.push(`line ${id} not kept`); continue; } // i18n-ignore: diagnostics, not shown to players
@@ -297,11 +306,11 @@ function keptDiffer(kept: BandMemo, whole: BandMemo): string {
     if (!s !== !t) bad.push("sweep");
     else if (s && t) {
       if (!eq(s.start, t.start)) bad.push("entries' starts"); // i18n-ignore: diagnostics, not shown to players
-      if (!eq(s.pv, t.pv) || !eq(s.pw, t.pw) || !eq(s.pq, t.pq) || s.prc.length !== t.prc.length || s.prc.some((r, i) => k.recipes[r]?.key !== w.recipes[t.prc[i]]?.key)) bad.push("pieces");
+      if (!eq(s.pv, t.pv) || !eq(s.pw, t.pw) || !eq(s.pq, t.pq) || s.prc.length !== t.prc.length || s.prc.some((r, i) => kr[r] !== wr[t.prc[i]])) bad.push("pieces");
       if (!eq(s.sc, t.sc) || !eq(s.sL, t.sL)) bad.push("steps");
     }
     if (!eq(k.pk, w.pk)) bad.push("pieces' entries"); // i18n-ignore: diagnostics, not shown to players
-    if (!eq(k.cs, w.cs) || k.changes.length !== w.changes.length || k.changes.some((a, i) => !sameAt(a, w.changes[i]))) bad.push("ribbon changes"); // i18n-ignore: diagnostics, not shown to players
+    if (!eq(k.cs, w.cs) || !sameCols(k.changes, w.changes)) bad.push("ribbon changes"); // i18n-ignore: diagnostics, not shown to players
     if (!eq(k.holds, w.holds)) bad.push("hold boxes"); // i18n-ignore: diagnostics, not shown to players
     if (bad.length) out.push(`line ${id}: ${bad.join(", ")}`); // i18n-ignore: diagnostics, not shown to players
   }
@@ -451,62 +460,140 @@ export function shiftKept(moved: ReadonlyMap<Float32Array, Float32Array>, state?
   shiftBeside(moved, st.beside);
 }
 
-/** a recipe of a line's own: its ribbon (`rk` its lines and edges as text, `rib` them interleaved), slot and sign */
-interface OwnRecipe { key: string; rk: string; rib: number[]; slot: number; sgn: number }
-/** T-4153: the recipe of every knot where a line is alone on its track: a ribbon of one slot of no line (its width none),
- * whose Traffic shift is none, as a ribbon of the line alone has on any edge. One for all such places, so a line's
- * profile there has no knots but its entries' ends, the same across an edit elsewhere on it, and a cut there makes no
- * recipe. */
-const ALONE: OwnRecipe = { key: "|/0/1", rk: "|", rib: [-1, -1], slot: 0, sgn: 1 };
-/** a ribbon change of a line for T-2140's alignment: its group (the bigger ribbon's lines), where, and
- * how far it reaches, local units */
-interface AlignAt {
-  key: string;
-  x: number;
-  y: number;
-  r: number;
-  /** what its group's lining up reads of it (`alignChanges`): priority, places on its own track
-   * (m) and the point at its curve's middle */
-  prio: number;
-  enter: boolean;
-  g: number;
-  c: number;
-  L: number;
-  px: number;
-  py: number;
-}
+/** T-4310: floats per ribbon change in `AlignCols.f`: x, y, r, g, c, L, px, py */
+const ALIGN_STRIDE = 8;
+/** T-4310: a line's ribbon changes for T-2140's alignment as typed columns (`key`: interned id in `BandMemo.alignKeys`,
+ * `f`: stride ALIGN_STRIDE, `pf`: `(prio << 1) | (enter ? 1 : 0)`). */
+interface AlignCols { n: number; key: Int32Array; f: Float64Array; pf: Uint8Array }
+const EMPTY_ALIGNS: AlignCols = { n: 0, key: new Int32Array(0), f: new Float64Array(0), pf: new Uint8Array(0) };
 /** past this (local units, or metres along a path) two ribbon changes are not the same: a path's
  * metres can move in the last bits when an edge on it is cut in two */
 const ALIGN_SAME = 1e-3;
 /** (T-4153: its curve's place is compared from the change, `c - g`, as the other lines of its group read it, not in path
  * metres, which a cut earlier on the line moves) */
-const sameChange = (a: AlignAt, b: AlignAt) => a.key === b.key && a.prio === b.prio && a.enter === b.enter
-  && Math.abs(a.x - b.x) < ALIGN_SAME && Math.abs(a.y - b.y) < ALIGN_SAME && Math.abs((a.c - a.g) - (b.c - b.g)) < ALIGN_SAME
-  && Math.abs(a.L - b.L) < ALIGN_SAME && (Object.is(a.px, b.px) || Math.abs(a.px - b.px) < ALIGN_SAME) && (Object.is(a.py, b.py) || Math.abs(a.py - b.py) < ALIGN_SAME);
-/** T-2238: one line's bands as last worked out, with its recipes numbered in the order it first used
- * them, and what they were made from: the edges it read (`deps`), the boxes it looked for tracks in
- * to hold a ribbon across a gap (`holds`, HOLD_STRIDE each), and its ribbon changes */
+function sameChangeCol(a: AlignCols, ai: number, b: AlignCols, bi: number): boolean {
+  if (a.key[ai] !== b.key[bi] || a.pf[ai] !== b.pf[bi]) return false;
+  const ao = ai * ALIGN_STRIDE, bo = bi * ALIGN_STRIDE, af = a.f, bf = b.f;
+  return Math.abs(af[ao] - bf[bo]) < ALIGN_SAME
+    && Math.abs(af[ao + 1] - bf[bo + 1]) < ALIGN_SAME
+    && Math.abs((af[ao + 4] - af[ao + 3]) - (bf[bo + 4] - bf[bo + 3])) < ALIGN_SAME
+    && Math.abs(af[ao + 5] - bf[bo + 5]) < ALIGN_SAME
+    && (Object.is(af[ao + 6], bf[bo + 6]) || Math.abs(af[ao + 6] - bf[bo + 6]) < ALIGN_SAME)
+    && (Object.is(af[ao + 7], bf[bo + 7]) || Math.abs(af[ao + 7] - bf[bo + 7]) < ALIGN_SAME);
+}
+/** T-4310: interned ribbon shapes across `BandMemo` as flat typed columns; never renumbered while the memo lasts.
+ * A ribbon at a sample is `(shapeId << 1) | (flip ? 1 : 0)` plus its `mid` metres. */
+interface ShapePool {
+  count: number;
+  off: Int32Nums;
+  ids: Int32Nums;
+  edges: Int32Nums;
+  relOff: Int32Nums;
+  relFlat: Nums;
+  /** cached `mm.net` ribbon id per `(shapeId << 1) | flip`, -1 until registered */
+  ribId: Int32Nums;
+  key: string[];
+  back: string[];
+}
+function newShapePool(): ShapePool {
+  const off = new Int32Nums(256), relOff = new Int32Nums(256);
+  off.push(0);
+  relOff.push(0);
+  return { count: 0, off, ids: new Int32Nums(512), edges: new Int32Nums(512), relOff, relFlat: new Nums(64), ribId: new Int32Nums(512), key: [], back: [] };
+}
+function addShape(pool: ShapePool, ids: readonly number[], edges: readonly number[], rels: readonly number[], key: string, back: string): number {
+  const s = pool.count++;
+  for (let i = 0; i < ids.length; i++) {
+    pool.ids.push(ids[i]);
+    pool.edges.push(edges[i]);
+  }
+  pool.off.push(pool.ids.length);
+  for (let i = 0; i < rels.length; i++) pool.relFlat.push(rels[i]);
+  pool.relOff.push(pool.relFlat.length);
+  pool.ribId.push2(-1, -1);
+  pool.key.push(key);
+  pool.back.push(back);
+  return s;
+}
+function shapeHasLine(pool: ShapePool, sh: number, id: number): boolean {
+  const a = pool.off.a[sh], b = pool.off.a[sh + 1], ids = pool.ids.a;
+  for (let i = a; i < b; i++) if (ids[i] === id) return true;
+  return false;
+}
+/** T-4310: flat pool of edge-dependency lists shared across the tracks of each sampled ribbon place */
+interface DepPool { count: number; off: Int32Nums; flat: Int32Nums }
+function newDepPool(): DepPool {
+  const off = new Int32Nums(256);
+  off.push(0);
+  return { count: 0, off, flat: new Int32Nums(512) };
+}
+function addDep(pool: DepPool, edges: readonly number[]): number {
+  const d = pool.count++;
+  for (let i = 0; i < edges.length; i++) pool.flat.push(edges[i]);
+  pool.off.push(pool.flat.length);
+  return d;
+}
+/** T-4310: per-edge cached sample ribbons in one flat column table, compacted when dead slots exceed 3 * live + 4096 */
+interface RibbonPool {
+  byEdge: Map<number, { at: number; off: number; n: number }>;
+  used: number;
+  live: number;
+  /** -1 when unset, else `(shapeId << 1) | flip` */
+  shape: Int32Array;
+  at: Int32Array;
+  dep: Int32Array;
+  mid: Float64Array;
+}
+function newRibbonPool(cap = 1024): RibbonPool {
+  return { byEdge: new Map(), used: 0, live: 0, shape: new Int32Array(cap), at: new Int32Array(cap), dep: new Int32Array(cap), mid: new Float64Array(cap) };
+}
+function allocRibbonSlots(pool: RibbonPool, n: number): number {
+  if (pool.used + n > pool.shape.length) {
+    const cap = Math.max(pool.shape.length * 2, pool.used + n);
+    const shape = new Int32Array(cap), at = new Int32Array(cap), dep = new Int32Array(cap), mid = new Float64Array(cap);
+    shape.set(pool.shape.subarray(0, pool.used));
+    at.set(pool.at.subarray(0, pool.used));
+    dep.set(pool.dep.subarray(0, pool.used));
+    mid.set(pool.mid.subarray(0, pool.used));
+    pool.shape = shape; pool.at = at; pool.dep = dep; pool.mid = mid;
+  }
+  const off = pool.used;
+  pool.shape.fill(-1, off, off + n);
+  pool.used += n;
+  pool.live += n;
+  return off;
+}
+function compactRibbons(pool: RibbonPool): void {
+  const cap = Math.max(1024, pool.live + 256);
+  const shape = new Int32Array(cap), at = new Int32Array(cap), dep = new Int32Array(cap), mid = new Float64Array(cap);
+  let u = 0;
+  for (const e of pool.byEdge.values()) {
+    shape.set(pool.shape.subarray(e.off, e.off + e.n), u);
+    at.set(pool.at.subarray(e.off, e.off + e.n), u);
+    dep.set(pool.dep.subarray(e.off, e.off + e.n), u);
+    mid.set(pool.mid.subarray(e.off, e.off + e.n), u);
+    e.off = u;
+    u += e.n;
+  }
+  pool.shape = shape; pool.at = at; pool.dep = dep; pool.mid = mid;
+  pool.used = u;
+}
+/** T-2238 / T-4310: one line's bands as last worked out, with recipes numbered directly in `BandMemo.net` and
+ * `recs` a view of the last Traffic table (`LineBands.corridor`), plus what they were made from (`deps`, `rels`, `holds`, `changes`). */
 interface LineMemo {
-  path: number[];
-  deps: number[];
-  /** the network-wide pair rules it read (`BandMemo.rel` keys) */
-  rels: string[];
-  holds: number[];
-  changes: AlignAt[];
+  path: Int32Array;
+  deps: Int32Array;
+  /** the network-wide pair rules it read (packed `pairKey(l, m)`), null when none */
+  rels: Float64Array | null;
+  holds: Float64Array | null;
+  changes: AlignCols;
   /** T-4153: per ribbon change the step of its sweep it is (`SweepIn.sc`), and per piece the path entry it lies on */
   cs?: Int32Array;
   pk?: Int32Array;
-  recipes: OwnRecipe[];
-  /** its profile and Traffic records with its own recipe numbers; `recPos` where those are in `recs` */
+  /** its profile (shared with `LineBands.of` and `own`) and Traffic records (view of `LineBands.corridor`), both with `BandMemo.net` recipe numbers */
   profile: Float32Array | null;
   recs: Float32Array;
-  recPos: Int32Array;
   nRecords: number;
-  /** T-4153: its recipes' numbers in the network's table (`BandMemo.net`), and its profile and records numbered so (the
-   * records a view of the last table made, T-4187);
-   * `netWas`: the numbers its recipes had, which a line worked out again keeps (its own numbers are kept too) */
-  net?: { map: Int32Array; profile: Float32Array | null; recs: Float32Array };
-  netWas?: Int32Array;
   /** T-4153: what its knots were swept from, and where each entry's record starts in `recs` (-1: none) */
   sweep?: SweepIn;
   recAt?: Int32Array;
@@ -515,49 +602,99 @@ interface LineMemo {
   /** T-4153: its samples and what each entry's were read from */
   smp?: LineSamplesMemo;
 }
-/** T-4153: entry k's samples as the line's last bands had them on its entry ko, moved along by d (exact on the path grid),
+/** T-4310: scratch buffers reused while building a line's `LineSamplesMemo` */
+interface SampleBuild {
+  M: Nums;
+  H: Nums;
+  R: Int32Nums;
+  RM: Nums;
+  S: Int32Nums;
+  depFlat: Int32Nums;
+  relFlat: Nums;
+}
+/** T-4153 / T-4310: entry k's samples as the line's last bands had them on its entry ko, moved along by d (exact on the path grid),
  * where nothing they read has changed since (`changed` edges, `relChanged` pair rules); false, nothing written, where
  * something has. (A module function, so it runs optimized: inside `bands` it ran at V8's baseline speed, stage 6.) */
-function keptSamples(was: LineSamplesMemo, ko: number, k: number, d: number, smp: LineSamplesMemo, K: number[], lineDeps: Set<number>, lineRels: Set<string>, changed: ReadonlySet<number>, relChanged: ReadonlySet<string>): boolean {
-  const ds = was.deps[ko], rs = was.rels[ko];
-  for (let i = 0; i < ds.length; i++) if (changed.has(ds[i])) return false;
-  if (rs) for (let i = 0; i < rs.length; i++) if (relChanged.has(rs[i])) return false;
-  const a = was.js[ko], b = was.js[ko + 1], { M, H, R, S } = smp;
-  for (let j = a; j < b; j++) {
-    M.push(was.M[j] + d);
-    H.push(was.H[j]);
+function keptSamples(was: LineSamplesMemo, ko: number, k: number, d: number, b: SampleBuild, anyOut: Uint8Array, depOff: Int32Array, relOff: Int32Array, K: number[], lineDeps: Set<number>, lineRels: Set<number>, changed: ReadonlySet<number>, relChanged: ReadonlySet<number>): boolean {
+  const da = was.depOff[ko], db = was.depOff[ko + 1], df = was.depFlat;
+  for (let i = da; i < db; i++) if (changed.has(df[i])) return false;
+  const ro = was.relOff, rf = was.relFlat;
+  const ra = ro ? ro[ko] : 0, rb = ro ? ro[ko + 1] : 0;
+  if (rf) for (let i = ra; i < rb; i++) if (relChanged.has(rf[i])) return false;
+  const a = was.js[ko], e = was.js[ko + 1], { M, H, R, RM, S } = b;
+  const wM = was.M, wH = was.H, wR = was.R, wRM = was.RM, wS = was.S;
+  for (let j = a; j < e; j++) {
+    M.push(wM[j] + d);
+    H.push(wH[j]);
     K.push(k);
-    R.push(was.R[j]);
-    S.push(was.S[j]);
+    R.push(wR[j]);
+    RM.push(wRM[j]);
+    S.push(wS[j]);
   }
-  if (was.any[ko]) smp.any[k] = 1;
-  smp.deps[k] = ds;
-  smp.rels[k] = rs;
-  for (let i = 0; i < ds.length; i++) lineDeps.add(ds[i]);
-  if (rs) for (let i = 0; i < rs.length; i++) lineRels.add(rs[i]);
-  bandWork.samplesKept += b - a;
+  if (was.any[ko]) anyOut[k] = 1;
+  depOff[k] = b.depFlat.length;
+  for (let i = da; i < db; i++) {
+    const x = df[i];
+    b.depFlat.push(x);
+    lineDeps.add(x);
+  }
+  relOff[k] = b.relFlat.length;
+  if (rf) for (let i = ra; i < rb; i++) {
+    const x = rf[i];
+    b.relFlat.push(x);
+    lineRels.add(x);
+  }
+  bandWork.samplesKept += e - a;
   return true;
 }
 /** T-4153 stage 9: a line worked out in a window: its ribbon changes before the window and after it as its last bands had
  * them (`suf` moved along by the cut's shift), and the window's own as they were and are */
-interface OwnWindow { pre: AlignAt[]; suf: AlignAt[]; oldLive: AlignAt[]; live?: AlignAt[] }
-/** T-4153: a line's samples (metres along its path, half their spacing, ribbon, slot) and per entry where its samples start
- * (`js`), its start, whether any is in a ribbon of more than one line, what its ribbons read (edges, pair rules), its
- * edge's corridor samples and its length */
-interface LineSamplesMemo { js: Int32Array; start: Float64Array; any: Uint8Array; deps: number[][]; rels: (string[] | null)[]; T: (EdgeSamples | undefined)[]; len: Float64Array; M: number[]; H: number[]; R: Ribbon[]; S: number[] }
-/** the ribbon at a sample, the edges it was worked out from and in which call */
-interface RibbonEntry { r: Ribbon; deps: number[]; at: number; /** the pair rules its order was worked out from */ rels?: string[] }
+interface OwnWindow { pre: AlignCols; suf: AlignCols; oldLive: AlignCols; live?: AlignCols; preCount: number; sufCount: number; oldLen: number }
+/** T-4153 / T-4310: a line's samples (metres along its path, half their spacing, ribbon shape code, ribbon mid-metres, slot)
+ * and per entry where its samples start (`js`), its start, whether any is in a ribbon of more than one line, and what its
+ * ribbons read (`depOff`/`depFlat`, `relOff`/`relFlat`) */
+interface LineSamplesMemo {
+  js: Int32Array;
+  start: Float64Array;
+  any: Uint8Array;
+  depOff: Int32Array;
+  depFlat: Int32Array;
+  relOff: Int32Array | null;
+  relFlat: Float64Array | null;
+  M: Float64Array;
+  H: Float64Array;
+  R: Int32Array;
+  RM: Float64Array;
+  S: Int16Array;
+}
+/** per edge, what other lines' bands read of it: its ends, its lines in order and their directions (`dirBits` when <= 30 lines,
+ * else `dirs`), track offsets (`null` when all NaN), points and samples */
+interface EdgeFp {
+  a: number;
+  b: number;
+  nv: number;
+  ids: number[];
+  dirBits: number;
+  dirs: Uint8Array | null;
+  tracks: Float64Array | null;
+  pts: Float32Array | undefined;
+  samples: EdgeSamples | undefined;
+}
 /** What the last call worked out (T-2238), so an edit works out again only the lines whose bands it
  * can change: per edge, what other lines' bands read of it (`fp`, its points and samples), the ribbon
- * at each sample, the network-wide pair rule's answers, and per line its `LineMemo`. */
+ * at each sample (`ribbons`, `shapes`, `deps`), the network-wide pair rule's answers (`rel`), and per line its `LineMemo`. */
 interface BandMemo {
   mode: string;
-  /** per edge, what other lines' bands read of it: its ends, its lines in order and their directions, its points
-   * and samples (changed in place) */
-  fp: Map<number, { a: number; b: number; ids: number[]; dirs: number[]; tracks: number[]; pts: Float32Array | undefined; samples: EdgeSamples | undefined }>;
-  /** per edge, its samples' ribbons (from the call `at`, when it had that many samples) */
-  ribbons: Map<number, { at: number; list: (RibbonEntry | undefined)[] }>;
-  rel: Map<string, number>;
+  fp: Map<number, EdgeFp>;
+  ribbons: RibbonPool;
+  shapes: ShapePool;
+  deps: DepPool;
+  /** per unchanged edge: its `ownRibbon` shape id in `shapes`, cleared when the edge changes */
+  ownShape: Map<number, number>;
+  /** interned alignment group keys (`AlignCols.key` -> string) */
+  alignKeyId: Map<string, number>;
+  alignKeys: string[];
+  rel: Map<number, number>;
   lines: Map<number, LineMemo>;
   /** the calls so far, and per edge the last one it changed in: a ribbon from before any of its
    * edges changed holds */
@@ -568,8 +705,11 @@ interface BandMemo {
 }
 /** T-4153: the table's ribbons and recipes by key, numbered in the order they first came; never renumbered while the memo
  * lasts (one no line uses any more stays, unread), so a line's numbers hold while it is not worked out again */
-interface NetNumbers { ribIds: Map<string, number>; recIds: Map<string, number>; ribs: Nums; nRib: number; recs: Nums; nRec: number }
-const newNetNumbers = (): NetNumbers => ({ ribIds: new Map(), recIds: new Map(), ribs: new Nums(), nRib: 0, recs: new Nums(), nRec: 0 });
+interface NetNumbers { ribIds: Map<string, number>; recIds: Map<number, number>; ribs: Int32Nums; nRib: number; recs: Int32Nums; nRec: number; aloneId: number }
+const newNetNumbers = (): NetNumbers => ({ ribIds: new Map(), recIds: new Map(), ribs: new Int32Nums(), nRib: 0, recs: new Int32Nums(), nRec: 0, aloneId: -1 });
+function newBandMemo(mode: string): BandMemo {
+  return { mode, fp: new Map(), ribbons: newRibbonPool(), shapes: newShapePool(), deps: newDepPool(), ownShape: new Map(), alignKeyId: new Map(), alignKeys: [], rel: new Map(), lines: new Map(), serial: 0, changedAt: new Map(), net: newNetNumbers() };
+}
 let memo: BandMemo | null = null;
 /** T-4153: one edge's order of its lines (`LineBands.order`), with what it was worked out from: its lines (each
  * with its first entry on it and its path), per pair of them the rule's answer and the steps its walks ended at, and
@@ -669,7 +809,7 @@ function sameOrderLines(m: OrderMemo, v: readonly { line: BandRun; k: number }[]
 /** T-4153: how a line's path changed since a kept order read it: old entries [pre, `was` - suf) became new entries
  * [pre, p.length - suf), the rest alike; null when not at all */
 interface PathDiff { p: number[]; pre: number; suf: number; was: number }
-function pathDiff(q: number[], p: number[]): PathDiff | null {
+function pathDiff(q: ArrayLike<number>, p: number[]): PathDiff | null {
   if (q === p) return null;
   const n = Math.min(q.length, p.length);
   let pre = 0, suf = 0;
@@ -1001,7 +1141,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   // (T-4153: the metres summed as whole PAIR_FIX parts, so the sums are the same whatever order the corridors' records
   // come in, which they keep from call to call)
   blap("corridors");
-  const pairSums = new Map<string, [number, number]>();
+  const pairSums = new Map<number, [number, number]>();
   for (const [e, nb] of beside.pair) {
     if (!on.has(e)) continue;
     const le = lowest(e);
@@ -1009,18 +1149,18 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
       if (!on.has(f)) continue;
       const lf = lowest(f);
       if (le >= lf) continue;
-      const key = `${le},${lf}`, s = pairSums.get(key) ?? [0, 0];
+      const key = pairKey(le, lf), s = pairSums.get(key) ?? [0, 0];
       s[0] += Math.round(x[0] * x[2] * PAIR_FIX) * dirOn(e, le);
       s[1] += x[2];
       pairSums.set(key, s);
     }
   }
-  const rel = new Map<string, number>();
+  const rel = new Map<number, number>();
   for (const [key, s] of pairSums) rel.set(key, Math.abs(s[0] / s[1]) < COINCIDE_M * PAIR_FIX ? 1 : s[0] > 0 ? -1 : 1);
   /** the pair rules read since `relReads` was set (what a ribbon's order depends on) */
-  let relReads: string[] | null = null;
+  let relReads: number[] | null = null;
   const relOf = (l: number, m: number): number => {
-    const key = `${l},${m}`;
+    const key = pairKey(l, m);
     relReads?.push(key);
     return rel.get(key) ?? 0;
   };
@@ -1029,7 +1169,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   // ---- T-2238: what changed since the last call, and so the lines to work out again
   const mode = `${useCorridors},${opts?.within ?? ""},${bandMode}`;
   const mmKept = !opts?.debug && !opts?.fresh && !!memo && memo.mode === mode;
-  const mm: BandMemo = mmKept ? memo! : { mode, fp: new Map(), ribbons: new Map(), rel: new Map(), lines: new Map(), serial: 0, changedAt: new Map(), net: newNetNumbers() };
+  const mm: BandMemo = mmKept ? memo! : newBandMemo(mode);
   if (!opts?.debug && !opts?.fresh) memo = mm;
   /** edges whose part in any line's bands may differ: their points, samples, lines or those lines' directions */
   const changedEdges = new Set<number>();
@@ -1039,17 +1179,50 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     // (an edge's lines in order, or as `on` lists them where it has no order, read in place)
     const ed = ends.get(e), od = order.get(e), n = od ? od.length : v.length, p = pts.get(e), sm = samples.get(e);
     let f = mm.fp.get(e);
-    if (!f) mm.fp.set(e, (f = { a: -1, b: -1, ids: [], dirs: [], tracks: [], pts: undefined, samples: undefined }));
-    let same = f.a === (ed?.a ?? -1) && f.b === (ed?.b ?? -1) && f.pts === p && f.samples === sm && f.ids.length === n && f.dirs.length === v.length;
+    if (!f) mm.fp.set(e, (f = { a: -1, b: -1, nv: -1, ids: [], dirBits: 0, dirs: null, tracks: null, pts: undefined, samples: undefined }));
+    let same = f.a === (ed?.a ?? -1) && f.b === (ed?.b ?? -1) && f.pts === p && f.samples === sm && f.ids.length === n && f.nv === v.length;
     for (let i = 0; same && i < n; i++) same = f.ids[i] === (od ? od[i] : v[i].line.id);
-    for (let i = 0; same && i < v.length; i++) same = f.dirs[i] === (v[i].line.path[v[i].k] & 1) && Object.is(f.tracks[i], trackAt(v[i]));
+    if (same) {
+      if (v.length <= 30) {
+        let bits = 0;
+        for (let i = 0; i < v.length; i++) bits |= (v[i].line.path[v[i].k] & 1) << i;
+        same = f.dirBits === bits;
+      } else {
+        same = !!f.dirs && f.dirs.length === v.length;
+        for (let i = 0; same && i < v.length; i++) same = f.dirs![i] === (v[i].line.path[v[i].k] & 1);
+      }
+      if (same) {
+        if (!f.tracks) {
+          for (let i = 0; same && i < v.length; i++) { const t = trackAt(v[i]); same = t !== t; }
+        } else {
+          for (let i = 0; same && i < v.length; i++) same = Object.is(f.tracks[i], trackAt(v[i]));
+        }
+      }
+    }
     if (same) return;
     changedEdges.add(e);
     oldPts.set(e, f.pts);
-    f.a = ed?.a ?? -1; f.b = ed?.b ?? -1; f.pts = p; f.samples = sm;
-    f.ids = linesOf(e).slice();
-    f.dirs = v.map((x) => x.line.path[x.k] & 1);
-    f.tracks = v.map(trackAt);
+    mm.ownShape.delete(e);
+    f.a = ed?.a ?? -1; f.b = ed?.b ?? -1; f.nv = v.length; f.pts = p; f.samples = sm;
+    f.ids = od ?? v.map((x) => x.line.id);
+    if (v.length <= 30) {
+      let bits = 0;
+      for (let i = 0; i < v.length; i++) bits |= (v[i].line.path[v[i].k] & 1) << i;
+      f.dirBits = bits;
+      f.dirs = null;
+    } else {
+      const ds = new Uint8Array(v.length);
+      for (let i = 0; i < v.length; i++) ds[i] = v[i].line.path[v[i].k] & 1;
+      f.dirBits = 0;
+      f.dirs = ds;
+    }
+    let anyTr = false;
+    for (let i = 0; i < v.length; i++) { const t = trackAt(v[i]); if (t === t) { anyTr = true; break; } }
+    if (anyTr) {
+      const tr = new Float64Array(v.length);
+      for (let i = 0; i < v.length; i++) tr[i] = trackAt(v[i]);
+      f.tracks = tr;
+    } else f.tracks = null;
   };
   const dropRecord = (e: number) => {
     const f = mm.fp.get(e);
@@ -1057,7 +1230,9 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     changedEdges.add(e);
     oldPts.set(e, f.pts);
     mm.fp.delete(e);
-    mm.ribbons.delete(e);
+    mm.ownShape.delete(e);
+    const rb = mm.ribbons.byEdge.get(e);
+    if (rb) { mm.ribbons.live -= rb.n; mm.ribbons.byEdge.delete(e); }
   };
   if (delta && beside.remade && mmKept) {
     // T-4153: only the edges whose record can differ: those whose row or points may have, whose lines did, whose order was
@@ -1077,15 +1252,22 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   }
   blap("records");
   // a pair rule that is new, gone or changed: only what read it is worked out again
-  const relChanged = new Set<string>();
+  const relChanged = new Set<number>();
   for (const [k, v] of rel) if (mm.rel.get(k) !== v) relChanged.add(k);
   for (const k of mm.rel.keys()) if (!rel.has(k)) relChanged.add(k);
   if (!opts?.debug && !opts?.fresh) bandWork.whole = changedEdges.size;
   if (changedEdges.size > MEMO_EDGES) {
     mm.lines.clear();
     mm.net = newNetNumbers();
-    mm.ribbons.clear();
+    mm.ribbons = newRibbonPool();
+    mm.shapes = newShapePool();
+    mm.deps = newDepPool();
+    mm.ownShape.clear();
+    mm.alignKeyId.clear();
+    mm.alignKeys.length = 0;
     mm.changedAt.clear();
+  } else if (mm.ribbons.used > 3 * mm.ribbons.live + 4096) {
+    compactRibbons(mm.ribbons);
   }
   const serial = ++mm.serial;
   for (const e of changedEdges) mm.changedAt.set(e, serial);
@@ -1103,27 +1285,39 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   }
   mm.rel = rel;
   const byId = new Map(rail.map((l) => [l.key, l]));
-  /** the ribbon changes of lines gone, and of every line kept by group */
-  const goneChanges: AlignAt[] = [];
+  /** the ribbon changes of lines gone (stored as [keyId, x, y, r] quadruples), and of every line kept by group (`byKey`: flat [lineKey, idx]) */
+  const goneChanges: number[] = [];
   for (const [id, lm] of mm.lines) if (!byId.has(id)) {
-    goneChanges.push(...lm.changes);
+    const ch = lm.changes;
+    for (let i = 0; i < ch.n; i++) {
+      const o = i * ALIGN_STRIDE;
+      goneChanges.push(ch.key[i], ch.f[o], ch.f[o + 1], ch.f[o + 2]);
+    }
     mm.lines.delete(id);
   }
-  const byKey = new Map<string, [number, AlignAt][]>();
-  for (const [id, lm] of mm.lines) for (const c of lm.changes) {
-    let v = byKey.get(c.key);
-    if (!v) byKey.set(c.key, (v = []));
-    v.push([id, c]);
+  const byKey = new Map<number, number[]>();
+  for (const [id, lm] of mm.lines) {
+    const ch = lm.changes;
+    for (let i = 0; i < ch.n; i++) {
+      const k = ch.key[i];
+      let v = byKey.get(k);
+      if (!v) byKey.set(k, (v = []));
+      v.push(id, i);
+    }
   }
   /** lines new, on another path, reading an edge that changed, or holding a ribbon near one */
   const redo = new Set<number>();
   // (counted after the loop below)
   for (const l of rail) {
     const lm = mm.lines.get(l.key);
-    if (!lm || lm.path.length !== l.path.length || l.path.some((p, k) => p !== lm.path[k]) || lm.deps.some((d) => changedEdges.has(d)) || lm.rels.some((k) => relChanged.has(k))) redo.add(l.key);
-    else for (let h = 0; h < lm.holds.length && !redo.has(l.key); h += HOLD_STRIDE)
+    let dirty = !lm || lm.path.length !== l.path.length;
+    if (!dirty) for (let k = 0; k < l.path.length; k++) if (l.path[k] !== lm!.path[k]) { dirty = true; break; }
+    if (!dirty) for (let i = 0; i < lm!.deps.length; i++) if (changedEdges.has(lm!.deps[i])) { dirty = true; break; }
+    if (!dirty && lm!.rels) for (let i = 0; i < lm!.rels.length; i++) if (relChanged.has(lm!.rels[i])) { dirty = true; break; }
+    if (dirty) redo.add(l.key);
+    else if (lm!.holds) for (let h = 0; h < lm!.holds.length && !redo.has(l.key); h += HOLD_STRIDE)
       for (let b = 0; b < changedBoxes.length; b += 4)
-        if (!(changedBoxes[b + 2] < lm.holds[h] || changedBoxes[b] > lm.holds[h + 2] || changedBoxes[b + 3] < lm.holds[h + 1] || changedBoxes[b + 1] > lm.holds[h + 3])) {
+        if (!(changedBoxes[b + 2] < lm!.holds[h] || changedBoxes[b] > lm!.holds[h + 2] || changedBoxes[b + 3] < lm!.holds[h + 1] || changedBoxes[b + 1] > lm!.holds[h + 3])) {
           redo.add(l.key);
           break;
         }
@@ -1147,54 +1341,86 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     lenOf.set(e, v);
     return v;
   };
-  const keysOf = (ids: readonly number[]) => ({ key: ids.join(","), back: [...ids].reverse().join(",") });
-  const own = new Map<number, Ribbon>();
-  const ownRibbon = (e: number): Ribbon => {
-    let r = own.get(e);
-    if (!r) {
-      const ids = linesOf(e), edges = ids.map(() => e), { key, back } = keysOf(ids);
-      const shape: Shape = { ids, edges, rids: [...ids].reverse(), redges: edges, key, back, rels: [] };
-      own.set(e, (r = { shape, flip: false, lines: ids, edges, key, back, mid: 0 }));
-    }
-    return r;
+  const keysOf = (ids: readonly number[]) => {
+    const key = ids.join(",");
+    return { key, back: ids.length === 1 ? key : [...ids].reverse().join(",") };
   };
-  const ribbons = mm.ribbons;
+  const shPool = mm.shapes, depPool = mm.deps, ribPool = mm.ribbons;
+  const ownRibbon = (e: number): number => {
+    let sh = mm.ownShape.get(e);
+    if (sh === undefined) {
+      const ids = linesOf(e), edges = ids.map(() => e), { key, back } = keysOf(ids);
+      sh = addShape(shPool, ids, edges, [], key, back);
+      mm.ownShape.set(e, sh);
+    }
+    return sh;
+  };
   /** the edges the line being worked out has read (T-2238) */
   let deps = new Set<number>();
   /** the pair rules the line being worked out has read */
-  let relDeps = new Set<string>();
+  let relDeps = new Set<number>();
   /** the boxes, padded, the line being worked out has looked for tracks in to hold a ribbon across a gap (T-2132) */
   let holdBoxes: number[] = [];
   /** whether a ribbon kept from an earlier call holds: none of its edges changed since (the tracks of
-   * one place share one list) */
-  const holding = new Map<number[], boolean>();
-  const holds = (x: RibbonEntry | undefined): x is RibbonEntry => {
-    if (!x) return false;
-    let h = holding.get(x.deps);
-    if (h === undefined) holding.set(x.deps, (h = x.deps.every((d) => (mm.changedAt.get(d) ?? -1) <= x.at) && (x.at === serial || !x.rels?.some((k) => relChanged.has(k)))));
-    return h;
+   * one place share one depId; 0 = unknown, 1 = false, 2 = true) */
+  const oldDepCount = depPool.count;
+  const holding = new Int8Array(oldDepCount);
+  const holds = (slotIdx: number): boolean => {
+    const code = ribPool.shape[slotIdx];
+    if (code < 0) return false;
+    const at = ribPool.at[slotIdx];
+    if (at === serial) return true;
+    const depId = ribPool.dep[slotIdx];
+    let h = holding[depId];
+    if (h === 0) {
+      let ok = true;
+      const da = depPool.off.a[depId], db = depPool.off.a[depId + 1], df = depPool.flat.a;
+      for (let i = da; i < db; i++) if ((mm.changedAt.get(df[i]) ?? -1) > at) { ok = false; break; }
+      if (ok) {
+        const sh = code >> 1, ra = shPool.relOff.a[sh], rb = shPool.relOff.a[sh + 1], rf = shPool.relFlat.a;
+        for (let i = ra; i < rb; i++) if (relChanged.has(rf[i])) { ok = false; break; }
+      }
+      holding[depId] = h = ok ? 2 : 1;
+    }
+    return h === 2;
   };
-  /** edge e's ribbons, none kept from before it changed */
-  const ribbonsOf = (e: number) => {
-    let m = ribbons.get(e);
-    if (!m || (mm.changedAt.get(e) ?? -1) > m.at) ribbons.set(e, (m = { at: serial, list: new Array(samples.get(e)?.n ?? 1) }));
-    return m.list;
+  /** edge e's ribbon slots offset in `ribPool`, none kept from before it changed */
+  const ribbonsOf = (e: number): number => {
+    let m = ribPool.byEdge.get(e);
+    if (!m || (mm.changedAt.get(e) ?? -1) > m.at) {
+      if (m) ribPool.live -= m.n;
+      const n = samples.get(e)?.n ?? 1;
+      m = { at: serial, off: allocRibbonSlots(ribPool, n), n };
+      ribPool.byEdge.set(e, m);
+    }
+    return m.off;
   };
-  /** keep ribbon r for sample i of edge e unless it has one */
-  const put = (e: number, i: number, r: Omit<RibbonEntry, "at">) => {
-    const memo = ribbonsOf(e);
-    if (!holds(memo[i])) memo[i] = { ...r, at: serial };
+  /** keep ribbon for sample i of edge e unless it has one */
+  const put = (e: number, i: number, code: number, mid: number, depId: number) => {
+    const idx = ribbonsOf(e) + i;
+    if (!holds(idx)) {
+      ribPool.shape[idx] = code;
+      ribPool.at[idx] = serial;
+      ribPool.dep[idx] = depId;
+      ribPool.mid[idx] = mid;
+    }
   };
-  /** the ribbon at sample i of edge e: the tracks side by side there, passed on from track to track */
-  const ribbonAt = (e: number, i: number): Ribbon => {
+  /** metres from the track to the ribbon's middle from the last `ribbonAt` call */
+  let lastMid = 0;
+  /** the ribbon shape code `(shapeId << 1) | flip` at sample i of edge e (and sets `lastMid`): the tracks side by side there, passed on from track to track */
+  const ribbonAt = (e: number, i: number): number => {
     const S = samples.get(e);
-    if (!S || S.first[i] === S.first[i + 1]) return ownRibbon(e);
-    const memo = ribbonsOf(e);
-    const old = memo[i];
-    if (holds(old)) {
-      for (const d of old.deps) deps.add(d);
-      for (const k of old.rels ?? []) relDeps.add(k);
-      return old.r;
+    if (!S || S.first[i] === S.first[i + 1]) {
+      lastMid = 0;
+      return ownRibbon(e) << 1;
+    }
+    const idx = ribbonsOf(e) + i;
+    if (holds(idx)) {
+      const code = ribPool.shape[idx], depId = ribPool.dep[idx], sh = code >> 1;
+      for (let q = depPool.off.a[depId], qe = depPool.off.a[depId + 1]; q < qe; q++) deps.add(depPool.flat.a[q]);
+      for (let q = shPool.relOff.a[sh], qe = shPool.relOff.a[sh + 1]; q < qe; q++) relDeps.add(shPool.relFlat.a[q]);
+      lastMid = ribPool.mid[idx];
+      return code;
     }
     const all = [{ e, i, off: 0, rel: 1 }];
     const seen = new Set([e]);
@@ -1225,10 +1451,17 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     }
     const from = all.map((m) => m.e);
     for (const d of from) deps.add(d);
+    const depId = addDep(depPool, from);
     if (big || mem.length > MAX_TRACKS || hi - lo > SPAN_M || mem.length < 2 || !mem.some((m) => m.e === e)) {
       // the same for each track of it at this place, which need not work it out again
-      for (const m of all) put(m.e, m.i, { r: ownRibbon(m.e), deps: from });
-      return (memo[i] = { r: ownRibbon(e), deps: from, at: serial }).r;
+      for (const m of all) put(m.e, m.i, ownRibbon(m.e) << 1, 0, depId);
+      const selfCode = ownRibbon(e) << 1, selfIdx = ribbonsOf(e) + i;
+      ribPool.shape[selfIdx] = selfCode;
+      ribPool.at[selfIdx] = serial;
+      ribPool.dep[selfIdx] = depId;
+      ribPool.mid[selfIdx] = 0;
+      lastMid = 0;
+      return selfCode;
     }
     // worked out in the travel direction of the ribbon's lowest id line, the same from whichever
     // track and along the line from one edge to the next
@@ -1242,28 +1475,31 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     let sig = "";
     for (const m of mem) sig += `${m.e}${m.rel * cw > 0 ? "+" : "-"}`;
     let sh = shapes.get(sig);
-    if (!sh) {
+    if (sh === undefined) {
       relReads = [];
-      sh = shapeOf(mem.map((m) => [m.e, m.rel * cw]));
-      sh.rels = relReads;
+      sh = shapeOf(mem.map((m) => [m.e, m.rel * cw]), relReads);
       relReads = null;
       shapes.set(sig, sh);
     }
-    for (const k of sh.rels) relDeps.add(k);
+    for (let q = shPool.relOff.a[sh], qe = shPool.relOff.a[sh + 1]; q < qe; q++) relDeps.add(shPool.relFlat.a[q]);
     const mid = (cw * (lo + hi)) / 2;
+    let selfCode = 0, selfMid = 0;
     // the ribbon seen from each of its tracks there, in that track's frame
     for (const m of mem) {
-      const fwd = m.rel * cw > 0, mm = mid - cw * m.off;
-      const v: Ribbon = fwd
-        ? { shape: sh, flip: false, lines: sh.ids, edges: sh.edges, key: sh.key, back: sh.back, mid: mm }
-        : { shape: sh, flip: true, lines: sh.rids, edges: sh.redges, key: sh.back, back: sh.key, mid: -mm };
-      if (m.e === e) memo[i] = { r: v, deps: from, at: serial, rels: sh.rels };
-      else put(m.e, m.i, { r: v, deps: from, rels: sh.rels });
+      const fwd = m.rel * cw > 0, mv = mid - cw * m.off;
+      const code = (sh << 1) | (fwd ? 0 : 1), rm = fwd ? mv : -mv;
+      if (m.e === e) { selfCode = code; selfMid = rm; }
+      else put(m.e, m.i, code, rm, depId);
     }
-    return memo[i]!.r;
+    const selfIdx = ribbonsOf(e) + i;
+    ribPool.shape[selfIdx] = selfCode;
+    ribPool.at[selfIdx] = serial;
+    ribPool.dep[selfIdx] = depId;
+    ribPool.mid[selfIdx] = selfMid;
+    lastMid = selfMid;
+    return selfCode;
   };
-  interface Shape { ids: number[]; edges: number[]; rids: number[]; redges: number[]; key: string; back: string; rels: string[] }
-  const shapes = new Map<string, Shape>();
+  const shapes = new Map<string, number>();
   /** a ribbon's tracks left to right of its frame by the network-wide pairs (Copeland: by how many
    * of the others each is left of), the ground's order where two tracks are never beside */
   const networkOrder = (mem: [number, number][], pos: Map<number, number>): [number, number][] => {
@@ -1287,7 +1523,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
    * places the two are side by side, so the order holds along the ribbon. Tracks within COINCIDE_M
    * of each other (as on the real New York save, where each line has its own edge) have no order on
    * the ground worth keeping: by line id. */
-  const shapeOf = (mem: [number, number][]): Shape => {
+  const shapeOf = (mem: [number, number][], rels: number[]): number => {
     const pos = new Map<number, number>([[mem[0][0], 0]]), way = new Map<number, number>([[mem[0][0], 1]]);
     const queue = [mem[0][0]], inMem = new Set(mem.map((m) => m[0]));
     for (let q = 0; q < queue.length; q++) {
@@ -1320,11 +1556,11 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
       edges.push(f);
     }
     const { key, back } = keysOf(ids);
-    return { ids, edges, rids: [...ids].reverse(), redges: [...edges].reverse(), key, back, rels: [] };
+    return addShape(shPool, ids, edges, rels, key, back);
   };
-  /** a line's slot left of e's a to b in ribbon r, line widths from the ribbon's middle (which is
-   * `r.mid` metres from the line's own track) */
-  const shiftIn = (r: Ribbon, slot: number) => BAND_SHARE * ((r.lines.length - 1) / 2 - slot);
+  /** a line's slot left of e's a to b in ribbon shape `sh`, line widths from the ribbon's middle (which is
+   * `RM[j]` metres from the line's own track) */
+  const shiftIn = (sh: number, slot: number) => BAND_SHARE * ((shPool.off.a[sh + 1] - shPool.off.a[sh] - 1) / 2 - slot);
 
   // ---- T-2132 "hold": how far a line's track gets from the other tracks of a ribbon it leaves and rejoins
   const cumOf = new Map<number, Float64Array>(), boxOf = new Map<number, Float64Array>();
@@ -1412,25 +1648,21 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     return worst;
   };
 
-  // ---- the Traffic view's table, line by line (T-2238): the recipes a line uses, numbered in the order
-  // it first uses them, and per edge of its path its knots' recipes; the network's numbering (ribbons
-  // and recipes in the order the lines first use them) is laid over them at the end
+  // ---- the Traffic view's table, line by line (T-2238 / T-4310): recipes are numbered directly in `BandMemo.net`
+  // (never renumbered while the memo lasts), and per edge of a line's path its knots' recipes go straight into `recs`
   interface Own {
-    recipes: OwnRecipe[];
-    idx: Map<string, number>;
     recs: Nums;
-    recPos: Nums;
     nRecords: number;
     profile: Float32Array | null;
     changes: [string, Change][];
     later: (() => void) | null;
     deps: Set<number>;
-    rels: Set<string>;
+    rels: Set<number>;
     holds: number[];
     /** the step of its sweep each of `changes` is (in smoothKnots' steps) */
     chStep: number[];
     /** its ribbon changes as they were before lining up */
-    aligns?: AlignAt[];
+    aligns?: AlignCols;
     sweep?: SweepIn;
     recAt?: Int32Array;
     nzE?: Uint8Array;
@@ -1440,56 +1672,142 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     /** T-4153 stage 9: worked out in a window, `changes` the window's alone (`OwnWindow`) */
     win?: OwnWindow;
   }
-  const alignOf = (key: string, c: Change): AlignAt => {
-    const [px, py] = c.pointAt(c.step.c);
-    return { key, x: c.at[0], y: c.at[1], r: ALIGN_M * kAtY(c.at[1]), prio: c.prio, enter: c.enter, g: c.g, c: c.step.c, L: c.step.L, px, py };
+  const alignKeyOf = (k: string): number => {
+    let id = mm.alignKeyId.get(k);
+    if (id === undefined) {
+      id = mm.alignKeys.length;
+      mm.alignKeyId.set(k, id);
+      mm.alignKeys.push(k);
+    }
+    return id;
+  };
+  const alignsFromChanges = (list: readonly [string, Change][]): AlignCols => {
+    const n = list.length;
+    if (!n) return EMPTY_ALIGNS;
+    const key = new Int32Array(n), f = new Float64Array(n * ALIGN_STRIDE), pf = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const [k, c] = list[i], [px, py] = c.pointAt(c.step.c), o = i * ALIGN_STRIDE;
+      key[i] = alignKeyOf(k);
+      f[o] = c.at[0]; f[o + 1] = c.at[1]; f[o + 2] = ALIGN_M * kAtY(c.at[1]);
+      f[o + 3] = c.g; f[o + 4] = c.step.c; f[o + 5] = c.step.L; f[o + 6] = px; f[o + 7] = py;
+      pf[i] = (c.prio << 1) | (c.enter ? 1 : 0);
+    }
+    return { n, key, f, pf };
+  };
+  const sliceAligns = (src: AlignCols, a: number, b: number, shift = 0): AlignCols => {
+    const n = b - a;
+    if (n <= 0) return EMPTY_ALIGNS;
+    const key = src.key.slice(a, b), f = src.f.slice(a * ALIGN_STRIDE, b * ALIGN_STRIDE), pf = src.pf.slice(a, b);
+    if (shift !== 0) for (let i = 0; i < n; i++) { f[i * ALIGN_STRIDE + 3] += shift; f[i * ALIGN_STRIDE + 4] += shift; }
+    return { n, key, f, pf };
+  };
+  const concatAligns = (a: AlignCols, b: AlignCols, c: AlignCols): AlignCols => {
+    const n = a.n + b.n + c.n;
+    if (!n) return EMPTY_ALIGNS;
+    const key = new Int32Array(n), f = new Float64Array(n * ALIGN_STRIDE), pf = new Uint8Array(n);
+    let p = 0;
+    for (const s of [a, b, c]) {
+      if (!s.n) continue;
+      key.set(s.key, p);
+      f.set(s.f, p * ALIGN_STRIDE);
+      pf.set(s.pf, p);
+      p += s.n;
+    }
+    return { n, key, f, pf };
   };
   /** a change kept as it was, in its group's lining up: its place and curve as they were, never moved (what it comes to is
    * its line's already) */
-  const asKept = (id: number, a: AlignAt): Change => ({ id, step: { c: a.c, L: a.L }, prio: a.prio, g: a.g, enter: a.enter, at: [a.x, a.y], pointAt: () => [a.px, a.py], nearM: () => NaN });
-  /** T-4153 stage 9: the changes a window kept as they were, by line; and the lines to work out whole this call */
-  const frozen = new Map<AlignAt, number>();
+  const asKeptCol = (id: number, ch: AlignCols, i: number): Change => {
+    const o = i * ALIGN_STRIDE, f = ch.f, pf = ch.pf[i], px = f[o + 6], py = f[o + 7];
+    return { id, step: { c: f[o + 4], L: f[o + 5] }, prio: pf >> 1, g: f[o + 3], enter: (pf & 1) === 1, at: [f[o], f[o + 1]], pointAt: () => [px, py], nearM: () => NaN };
+  };
   const wholeOnly = new Set<number>();
   /** every ribbon change, of the lines kept as they were and of those worked out as they are now,
-   * linked to one of `from` through changes of its group within reach of each other */
-  const linked = (from: AlignAt[], visit: (id: number, c: AlignAt) => void) => {
-    const now = new Map<string, [number, AlignAt][]>();
-    for (const [id, w] of owns) for (const a of w.aligns ?? []) {
-      let v = now.get(a.key);
-      if (!v) now.set(a.key, (v = []));
-      v.push([id, a]);
+   * linked to one of `from` (flat [keyId, x, y, r] quadruples) through changes of its group within reach of each other */
+  const linked = (from: readonly number[], visit: (id: number, idx: number, isKept: boolean) => void) => {
+    const now = new Map<number, number[]>();
+    for (const [id, w] of owns) {
+      const ch = w.aligns;
+      if (!ch) continue;
+      for (let i = 0; i < ch.n; i++) {
+        const k = ch.key[i];
+        let v = now.get(k);
+        if (!v) now.set(k, (v = []));
+        v.push(id, i);
+      }
     }
-    const seen = new Set<AlignAt>(from), todo = [...from];
-    for (let f = 0; f < todo.length; f++) {
-      const a = todo[f];
-      for (const list of [byKey.get(a.key), now.get(a.key)]) for (const [id, c] of list ?? []) {
-        if (seen.has(c) || Math.hypot(c.x - a.x, c.y - a.y) > Math.max(a.r, c.r)) continue;
-        seen.add(c);
-        visit(id, c);
-        todo.push(c);
+    const seenKept = new Set<number>(), seenNow = new Set<number>(), todo = from.slice();
+    for (let f = 0; f < todo.length; f += 4) {
+      const k = todo[f], ax = todo[f + 1], ay = todo[f + 2], ar = todo[f + 3];
+      const kl = byKey.get(k);
+      if (kl) for (let q = 0; q < kl.length; q += 2) {
+        const id = kl[q], idx = kl[q + 1], sk = id * 65536 + idx;
+        if (seenKept.has(sk)) continue;
+        const cf = mm.lines.get(id)!.changes.f, co = idx * ALIGN_STRIDE;
+        if (Math.hypot(cf[co] - ax, cf[co + 1] - ay) > Math.max(ar, cf[co + 2])) continue;
+        seenKept.add(sk);
+        visit(id, idx, true);
+        todo.push(k, cf[co], cf[co + 1], cf[co + 2]);
+      }
+      const nl = now.get(k);
+      if (nl) for (let q = 0; q < nl.length; q += 2) {
+        const id = nl[q], idx = nl[q + 1], sk = id * 65536 + idx;
+        if (seenNow.has(sk)) continue;
+        const cf = owns.get(id)!.aligns!.f, co = idx * ALIGN_STRIDE;
+        if (Math.hypot(cf[co] - ax, cf[co + 1] - ay) > Math.max(ar, cf[co + 2])) continue;
+        seenNow.add(sk);
+        visit(id, idx, false);
+        todo.push(k, cf[co], cf[co + 1], cf[co + 2]);
       }
     }
   };
-  const ribKeys = new WeakMap<Ribbon, string>();
-  const recipeIn = (o: Own, r: Ribbon, slot: number, sgn: number) => {
+  const reg = mm.net;
+  const recipeOf = (code: number, slot: number, sgn: number): number => {
+    const sh = code >> 1, a = shPool.off.a[sh], b = shPool.off.a[sh + 1], len = b - a;
     // T-4153: a line alone on its track has one recipe wherever it is (`ALONE`): its Traffic shift is none on any edge
-    if (r.lines.length === 1) {
-      let id = o.idx.get(ALONE.key);
-      if (id === undefined) {
-        o.recipes.push(ALONE);
-        o.idx.set(ALONE.key, (id = o.recipes.length - 1));
+    if (len === 1) {
+      if (reg.aloneId < 0) {
+        let rid = reg.ribIds.get("|");
+        if (rid === undefined) {
+          reg.ribIds.set("|", (rid = reg.nRib++));
+          reg.ribs.push(1);
+          reg.ribs.push2(-1, -1);
+        }
+        reg.recs.push(rid);
+        reg.recs.push2(0, 1);
+        reg.aloneId = reg.nRec++;
+        reg.recIds.set(recKey(rid, 0, 1), reg.aloneId);
       }
-      return id;
+      return reg.aloneId;
     }
-    let rk = ribKeys.get(r);
-    if (rk === undefined) ribKeys.set(r, (rk = `${r.lines.join(",")}|${r.edges.join(",")}`));
-    const key = `${rk}/${slot}/${sgn > 0 ? 1 : 0}`;
-    let id = o.idx.get(key);
+    let rid = shPool.ribId.a[code];
+    if (rid < 0) {
+      const flip = (code & 1) !== 0, ids = shPool.ids.a, eds = shPool.edges.a;
+      let rkL = "", rkE = "";
+      for (let q = 0; q < len; q++) {
+        const qi = flip ? b - 1 - q : a + q;
+        if (q) { rkL += ","; rkE += ","; }
+        rkL += ids[qi];
+        rkE += eds[qi];
+      }
+      const rk = `${rkL}|${rkE}`;
+      let got = reg.ribIds.get(rk);
+      if (got === undefined) {
+        reg.ribIds.set(rk, (got = reg.nRib++));
+        reg.ribs.push(len);
+        for (let q = 0; q < len; q++) {
+          const qi = flip ? b - 1 - q : a + q;
+          reg.ribs.push2(ids[qi], eds[qi]);
+        }
+      }
+      shPool.ribId.a[code] = rid = got;
+    }
+    const rk = recKey(rid, slot, sgn);
+    let id = reg.recIds.get(rk);
     if (id === undefined) {
-      const rib: number[] = [];
-      r.lines.forEach((x, s) => rib.push(x, r.edges[s]));
-      o.recipes.push({ key, rk, rib, slot, sgn });
-      o.idx.set(key, (id = o.recipes.length - 1));
+      reg.recs.push(rid);
+      reg.recs.push2(slot, sgn);
+      reg.recIds.set(rk, (id = reg.nRec++));
     }
     return id;
   };
@@ -1562,28 +1880,29 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   // shares a T-2140 alignment group with one worked out, as the group is lined up together
   const owns = new Map<number, Own>();
   const queue = rail.filter((l) => redo.has(l.key));
+  /** reusable scratch builders for each redone line's `LineSamplesMemo` */
+  const sb: SampleBuild = { M: new Nums(256), H: new Nums(256), R: new Int32Nums(256), RM: new Nums(256), S: new Int32Nums(256), depFlat: new Int32Nums(256), relFlat: new Nums(64) };
   for (let li = 0; ; ) {
    for (; li < queue.length; li++) {
     const l = queue[li];
     blap("q.other");
-    // (T-4153: its own recipes numbered as its last bands had them, a new one after them)
     const lmWas = mmKept ? mm.lines.get(l.key) : undefined;
-    const mine: Own = { recipes: lmWas ? lmWas.recipes.slice() : [], idx: lmWas ? new Map(lmWas.recipes.map((rc, i) => [rc.key, i])) : new Map(), recs: new Nums(lmWas ? lmWas.recs.length + 64 : 256), recPos: new Nums(lmWas ? lmWas.recPos.length + 16 : 256), nRecords: 0, profile: null, changes: [], chStep: [], later: null, deps: new Set(l.path.map((p) => p >> 1)), rels: new Set(), holds: [] };
+    const mine: Own = { recs: new Nums(lmWas ? lmWas.recs.length + 64 : 256), nRecords: 0, profile: null, changes: [], chStep: [], later: null, deps: new Set(l.path.map((p) => p >> 1)), rels: new Set(), holds: [] };
     owns.set(l.key, mine);
     deps = mine.deps;
     relDeps = mine.rels;
     holdBoxes = mine.holds;
-    const recipeOf = (r: Ribbon, slot: number, sgn: number) => recipeIn(mine, r, slot, sgn);
     const n = l.path.length;
-    // its samples in travel order: metres along its path, half their spacing, entry, ribbon, slot
-    const M: number[] = [], H: number[] = [], K: number[] = [], R: Ribbon[] = [], S: number[] = [], dbgF: number[] = [];
-    const start = new Float64Array(n + 1);
+    // its samples in travel order: metres along its path, half their spacing, entry, ribbon shape code, mid, slot
+    sb.M.length = sb.H.length = sb.R.length = sb.RM.length = sb.S.length = sb.depFlat.length = sb.relFlat.length = 0;
+    const K: number[] = [], dbgF: number[] = [];
+    const start = new Float64Array(n + 1), js = new Int32Array(n + 1), anyArr = new Uint8Array(n);
+    const depOff = new Int32Array(n + 1), relOff = new Int32Array(n + 1);
     let any = false;
     // T-4153: an entry's samples as the line's last bands had them where nothing they read has changed since (its piece of
     // track and every edge and pair rule its ribbons were worked out from), moved along by its start's change (the path grid)
     const was0 = lmWas?.smp && !opts?.debug ? lmWas.smp : null, pd = was0 ? pathDiff(lmWas!.path, l.path) : null;
     const preK = !was0 ? 0 : pd ? pd.pre : n, sufK = !was0 || !pd ? 0 : pd.suf, grow = pd ? n - pd.was : 0;
-    const smp: LineSamplesMemo = { js: new Int32Array(n + 1), start, any: new Uint8Array(n), deps: new Array(n), rels: new Array(n), T: new Array(n), len: new Float64Array(n), M, H, R, S };
     const lineDeps = mine.deps, lineRels = mine.rels;
     // (T-4153 stage 9: the entries not taken as they were, [ea, eb); a path's entries gone with none in their place, the
     // place between those either side)
@@ -1592,25 +1911,23 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     for (let k = 0; k < n; k++) {
       const p = l.path[k], e = p >> 1, rev = (p & 1) === 1, len = edgeLen(e);
       start[k + 1] = start[k] + len;
-      smp.js[k] = M.length;
-      smp.len[k] = len;
-      smp.deps[k] = [];
-      smp.rels[k] = null;
+      js[k] = sb.M.length;
+      depOff[k] = sb.depFlat.length;
+      relOff[k] = sb.relFlat.length;
       const ko = !was0 ? -1 : k < preK ? k : k >= n - sufK ? k - grow : -1;
       if (!on.has(e)) {
-        if (!(ko >= 0 && was0!.len[ko] === len)) (ea = Math.min(ea, k)), (eb = Math.max(eb, k + 1));
+        if (!(ko >= 0 && was0!.start[ko + 1] - was0!.start[ko] === len)) (ea = Math.min(ea, k)), (eb = Math.max(eb, k + 1));
         continue;
       }
       const T = samples.get(e), ns = T?.n ?? 1;
-      smp.T[k] = T;
-      if (ko >= 0 && was0!.T[ko] === T && was0!.len[ko] === len && keptSamples(was0!, ko, k, start[k] - was0!.start[ko], smp, K, lineDeps, lineRels, changedEdges, relChanged)) {
+      if (ko >= 0 && !changedEdges.has(e) && was0!.start[ko + 1] - was0!.start[ko] === len && keptSamples(was0!, ko, k, start[k] - was0!.start[ko], sb, anyArr, depOff, relOff, K, lineDeps, lineRels, changedEdges, relChanged)) {
         if (was0!.any[ko]) any = true;
         continue;
       }
       ea = Math.min(ea, k);
       eb = Math.max(eb, k + 1);
       // (what the entry's ribbons read, its own edge's lines among it)
-      const ed = new Set<number>([e]), er = new Set<string>();
+      const ed = new Set<number>([e]), er = new Set<number>();
       deps = ed;
       relDeps = er;
       let alone = -1, b1 = start[k];
@@ -1621,33 +1938,45 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
         b1 = start[k] + onGrid(((s + 1) / ns) * len);
         // samples with nothing beside, one after another, are one (long edges in open country)
         if (T && T.first[i] === T.first[i + 1] && alone >= 0 && !opts?.debug) {
-          const m0 = M[alone] - H[alone];
-          M[alone] = (m0 + b1) / 2;
-          H[alone] = (b1 - m0) / 2;
+          const m0 = sb.M.a[alone] - sb.H.a[alone];
+          sb.M.a[alone] = (m0 + b1) / 2;
+          sb.H.a[alone] = (b1 - m0) / 2;
           continue;
         }
-        const r = ribbonAt(e, i);
+        const code = ribbonAt(e, i), sh = code >> 1, flip = (code & 1) !== 0;
+        const sa = shPool.off.a[sh], slen = shPool.off.a[sh + 1] - sa;
         let slot = -1;
-        for (let q = 0; q < r.lines.length && slot < 0; q++) if (r.lines[q] === l.id && r.edges[q] === e) slot = q;
+        for (let q = 0; q < slen && slot < 0; q++) {
+          const qi = flip ? sa + slen - 1 - q : sa + q;
+          if (shPool.ids.a[qi] === l.id && shPool.edges.a[qi] === e) slot = q;
+        }
         if (slot < 0) continue;
-        if (r.lines.length > 1) (any = true), (smp.any[k] = 1);
+        if (slen > 1) (any = true), (anyArr[k] = 1);
         if (opts?.debug) dbgF.push((i + 0.5) / ns);
-        alone = T && T.first[i] === T.first[i + 1] ? M.length : -1;
-        M.push((b0 + b1) / 2);
-        H.push((b1 - b0) / 2);
+        alone = T && T.first[i] === T.first[i + 1] ? sb.M.length : -1;
+        sb.M.push((b0 + b1) / 2);
+        sb.H.push((b1 - b0) / 2);
         K.push(k);
-        R.push(r);
-        S.push(slot);
+        sb.R.push(code);
+        sb.RM.push(lastMid);
+        sb.S.push(slot);
       }
       deps = lineDeps;
       relDeps = lineRels;
-      smp.deps[k] = [...ed];
-      smp.rels[k] = er.size ? [...er] : null;
-      for (const x of ed) lineDeps.add(x);
-      for (const x of er) lineRels.add(x);
-      bandWork.samplesMade += M.length - smp.js[k];
+      for (const x of ed) { sb.depFlat.push(x); lineDeps.add(x); }
+      for (const x of er) { sb.relFlat.push(x); lineRels.add(x); }
+      bandWork.samplesMade += sb.M.length - js[k];
     }
-    smp.js[n] = M.length;
+    const N = sb.M.length;
+    js[n] = N;
+    depOff[n] = sb.depFlat.length;
+    relOff[n] = sb.relFlat.length;
+    const M = sb.M.a.slice(0, N), H = sb.H.a.slice(0, N), R = sb.R.a.slice(0, N), RM = sb.RM.a.slice(0, N), S = Int16Array.from(sb.S.view());
+    const smp: LineSamplesMemo = {
+      js, start, any: anyArr, depOff, depFlat: sb.depFlat.a.slice(0, sb.depFlat.length),
+      relOff: sb.relFlat.length ? relOff : null, relFlat: sb.relFlat.length ? sb.relFlat.a.slice(0, sb.relFlat.length) : null,
+      M, H, R, RM, S,
+    };
     mine.smp = smp;
     blap("q.sample");
     if (!any) continue;
@@ -1681,9 +2010,16 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
       }
       return bd / kAtY(P[1]) <= ALIGN_NEAR_M ? best : NaN;
     };
-    const N = M.length, sgnAt = (j: number) => ((l.path[K[j]] & 1) === 1 ? -1 : 1);
+    const sgnAt = (j: number) => ((l.path[K[j]] & 1) === 1 ? -1 : 1);
     // its lines in order left to right of travel at sample j
-    const keyAt = (j: number) => ((l.path[K[j]] & 1) === 1 ? R[j].back : R[j].key);
+    const keyAt = (j: number) => {
+      const code = R[j], sh = code >> 1;
+      return ((l.path[K[j]] & 1) ^ (code & 1)) ? shPool.back[sh] : shPool.key[sh];
+    };
+    const edgeAtSample = (j: number) => {
+      const code = R[j], sh = code >> 1, sa = shPool.off.a[sh], slen = shPool.off.a[sh + 1] - sa;
+      return shPool.edges.a[(code & 1) ? sa + slen - 1 - S[j] : sa + S[j]];
+    };
     // T-4153 stage 9: a line whose last bands are kept is worked out only over a window round what changed, from inside a
     // run before it to inside one after it that no run's dropping or holding passes (`windowOf`); its pieces, steps,
     // ribbon changes and hold boxes outside the window are its last bands' (those after it moved along by the cut's shift)
@@ -1691,7 +2027,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     if (was0 && lmWas!.pk && lmWas!.cs && lmWas!.sweep && bandMode && !wholeOnly.has(l.key)) {
       // (a box it held a ribbon across near an edge that changed: the stretch held is worked out again)
       const m = n - grow, hb = lmWas!.holds, toNew = (k: number) => (k < preK ? k : k >= m - sufK ? k + grow : -1);
-      for (let h = 0; h < hb.length; h += HOLD_STRIDE) {
+      if (hb) for (let h = 0; h < hb.length; h += HOLD_STRIDE) {
         let near = false;
         for (let b = 0; b < changedBoxes.length && !near; b += 4) near = !(changedBoxes[b + 2] < hb[h] || changedBoxes[b] > hb[h + 2] || changedBoxes[b + 3] < hb[h + 1] || changedBoxes[b + 1] > hb[h + 3]);
         if (!near) continue;
@@ -1707,7 +2043,8 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
           if (ojs[mid] <= i) lo = mid;
           else hi = mid - 1;
         }
-        return (op[lo] & 1) === 1 ? oR[i].back : oR[i].key;
+        const code = oR[i], sh = code >> 1;
+        return ((op[lo] & 1) ^ (code & 1)) ? shPool.back[sh] : shPool.key[sh];
       };
       if (ea <= eb) win = windowOf(K, keyAt, M, H, N, start, smp.js, ea, eb, oldKeyAt, was0.M, was0.H, ojs[m]);
       if (win) (bandWork.windowed++), (bandWork.windowedAll++), (bandWork.winSamples += win.s1 - win.s0 + 1), (bandWork.winSamplesAll += win.s1 - win.s0 + 1);
@@ -1718,20 +2055,20 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     const VS = new Float64Array(N), VM = new Float64Array(N), V = new Float64Array(N), KEY: string[] = new Array(N);
     for (let j = j0; j <= j1; j++) {
       const sg = sgnAt(j);
-      VS[j] = sg * shiftIn(R[j], S[j]);
-      VM[j] = sg * R[j].mid;
+      VS[j] = sg * shiftIn(R[j] >> 1, S[j]);
+      VM[j] = sg * RM[j];
       V[j] = VS[j] + VM[j] * BAND_LW_PER_M;
       KEY[j] = keyAt(j);
     }
     const val = (j: number) => VS[j], valM = (j: number) => VM[j];
     // runs of one ribbon along the path (`bar`: a run the window starts or ends inside, longer than HOLD_RUN_M, so never
     // dropped or held, and as long as the curves that read its length need)
-    type Run = { key: string; s0: number; s1: number; r: Ribbon; bar: boolean };
+    type Run = { key: string; s0: number; s1: number; sh: number; bar: boolean };
     const runs: Run[] = [];
     for (let j = j0; j <= j1; j++) {
       const last = runs[runs.length - 1];
       if (last && last.key === KEY[j]) last.s1 = j;
-      else runs.push({ key: KEY[j], s0: j, s1: j, r: R[j], bar: false });
+      else runs.push({ key: KEY[j], s0: j, s1: j, sh: R[j] >> 1, bar: false });
     }
     if (win && win.jl >= 0) runs[0].bar = true;
     if (win && win.jr >= 0) runs[runs.length - 1].bar = true;
@@ -1741,7 +2078,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     /** whether every line on the line's own tracks along run u is in the ribbon of run x */
     const keeps = (u: Run, x: Run | undefined) => {
       if (!x) return true;
-      for (let j = u.s0; j <= u.s1; j++) for (const id of linesOf(R[j].edges[S[j]])) if (!x.r.lines.includes(id)) return false;
+      for (let j = u.s0; j <= u.s1; j++) for (const id of linesOf(edgeAtSample(j))) if (!shapeHasLine(shPool, x.sh, id)) return false;
       return true;
     };
     // a short ribbon goes, its stretch then eased across from the ribbons each side, unless a line
@@ -1768,8 +2105,12 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     const holds: [number, number][] = [];
     if (bandMode.includes("hold")) for (let u = 1; u + 1 < runs.length; u++) {
       const a = runs[u - 1], x = runs[u], b = runs[u + 1];
-      if (a.key !== b.key || lenRun(x) > HOLD_RUN_M || !x.r.lines.every((id) => a.r.lines.includes(id)) || !keeps(x, a)) continue;
-      const sep = sepAlong(l, x.s0, x.s1, a.r.lines, (j) => [K[j], M[j]], start, (j) => linesOf(R[j].edges[S[j]]));
+      if (a.key !== b.key || lenRun(x) > HOLD_RUN_M) continue;
+      let sub = true;
+      for (let q = shPool.off.a[x.sh], qe = shPool.off.a[x.sh + 1]; q < qe; q++) if (!shapeHasLine(shPool, a.sh, shPool.ids.a[q])) { sub = false; break; }
+      if (!sub || !keeps(x, a)) continue;
+      const aLines = Array.from(shPool.ids.a.subarray(shPool.off.a[a.sh], shPool.off.a[a.sh + 1]));
+      const sep = sepAlong(l, x.s0, x.s1, aLines, (j) => [K[j], M[j]], start, (j) => linesOf(edgeAtSample(j)));
       holds.push([Math.round(lenRun(x)), Math.round(sep)]);
       if (sep > HOLD_M) continue;
       for (let j = x.s0; j <= x.s1; j++) dropped[j] = 1;
@@ -1779,17 +2120,18 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
       u--;
     }
     blap("q.drophold");
-    opts?.debug?.set(l.key, { M, f: dbgF, key: KEY, v: [...V], entry: K, dropped: [...dropped], runs: runs.map((u) => [u.key, u.s0, u.s1]), holds });
+    opts?.debug?.set(l.key, { M: [...M], f: dbgF, key: KEY, v: [...V], entry: K, dropped: [...dropped], runs: runs.map((u) => [u.key, u.s0, u.s1]), holds });
     // knots in path metres: per run its value, eased into the next over CORRIDOR_EASE_M, or at a
     // node between different lines over BAND_RAMP_M on the side with fewer (T-1799 stage 4)
     // (each knot's Traffic recipes: recipe and weight pairs in kf, from ko, kn of them)
     const km: number[] = [], kv: number[] = [], kw: number[] = [], kq: number[] = [], ko: number[] = [], kn: number[] = [], kf: number[] = [];
+    const shLen = (sh: number) => shPool.off.a[sh + 1] - shPool.off.a[sh];
     const push = (m: number, j: number) => {
       if (km.length && m <= km[km.length - 1] + 1e-3) m = km[km.length - 1] + 1e-3;
       km.push(m);
       kv.push(val(j));
       kw.push(valM(j));
-      kq.push(R[j].lines.length > 1 ? 1 - BAND_SHARE : 0);
+      kq.push(shLen(R[j] >> 1) > 1 ? 1 - BAND_SHARE : 0);
       ko.push(kf.length);
       kn.push(1);
       kf.push(recipeOf(R[j], S[j], sgnAt(j)), 1);
@@ -1807,8 +2149,8 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
         const la = lenRun(a), lb = lenRun(b);
         if (g1 - g0 < 0.5 && K[ja] !== K[jb]) {
           const ra = Math.min(BAND_RAMP_M, la / 2), rb = Math.min(BAND_RAMP_M, lb / 2);
-          ease[u][1] = a.r.lines.length > b.r.lines.length ? g0 : g0 - ra;
-          ease[u + 1][0] = b.r.lines.length > a.r.lines.length ? g1 : g1 + rb;
+          ease[u][1] = shLen(a.sh) > shLen(b.sh) ? g0 : g0 - ra;
+          ease[u + 1][0] = shLen(b.sh) > shLen(a.sh) ? g1 : g1 + rb;
         } else {
           const c = (g0 + g1) / 2, half = Math.max(CORRIDOR_EASE_M, g1 - g0) / 2;
           ease[u][1] = Math.max(c - half, M[a.s0] - H[a.s0] + la / 2);
@@ -1820,7 +2162,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     /** T-2058 "smooth": the pieces' values as steps, each eased over a long S-curve and added up, so
      * changes closer together than their length make one smooth curve rather than steps */
     const smoothKnots = (byRun: [number, number, number, number][][], rs: Run[]) => {
-      const qOf = (j: number) => (R[j].lines.length > 1 ? 1 - BAND_SHARE : 0);
+      const qOf = (j: number) => (shLen(R[j] >> 1) > 1 ? 1 - BAND_SHARE : 0);
       const pl: { a: number; b: number; j0: number; j1: number; first: number; last: number; run: number; rc: number }[] = [];
       byRun.forEach((ps, ui) => {
         for (const p of ps) pl.push({ a: M[p[0]] - H[p[0]], b: M[p[1]] + H[p[1]], first: p[0], last: p[1], j0: p[2], j1: p[3], run: ui, rc: recipeOf(R[p[2]], S[p[2]], sgnAt(p[2])) });
@@ -1836,10 +2178,10 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
           steps.push({ c: (A.b + B.a) / 2, L: 0 });
           continue;
         }
-        const ra = rs[A.run].r.lines.length, rb = rs[B.run].r.lines.length;
+        const ra = shLen(rs[A.run].sh), rb = shLen(rs[B.run].sh);
         // (a node between them even where samples smoothed away leave a gap: the node is where B's entry starts)
         const node = A.run !== B.run && K[A.last] !== K[B.first], g0 = node ? start[K[B.first]] : A.b, g1 = node ? g0 : B.a;
-        const L = Math.min(SMOOTH_MAX_M, SMOOTH_M + SMOOTH_PER_LINE_M * Math.max(0, Math.max(R[A.j1].lines.length, R[B.j0].lines.length) - 2));
+        const L = Math.min(SMOOTH_MAX_M, SMOOTH_M + SMOOTH_PER_LINE_M * Math.max(0, Math.max(shLen(R[A.j1] >> 1), shLen(R[B.j0] >> 1)) - 2));
         let c = (g0 + g1) / 2;
         // at a node between ribbons of different lines: on the side with fewer, from the node (stage 4),
         // counted first on the line's own edges (a ribbon near a junction takes in the tracks beside)
@@ -1864,7 +2206,8 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
         // T-2140: each line places its curve by its own track (a node on one, along the way on the
         // other), so the lines of one ribbon change are lined up afterwards (`alignChanges`)
         if (A.run !== B.run && ra !== rb && bandMode.includes("align")) {
-          const big = [...(ra > rb ? rs[A.run] : rs[B.run]).r.lines].sort((x, y) => x - y).join(",");
+          const bsh = (ra > rb ? rs[A.run] : rs[B.run]).sh;
+          const big = Array.from(shPool.ids.a.subarray(shPool.off.a[bsh], shPool.off.a[bsh + 1])).sort((x, y) => x - y).join(",");
           mine.changes.push([big, { id: l.key, step: steps[steps.length - 1], prio: nodeM >= 0 && oa !== ob ? 3 : node ? 2 : 1, g: (g0 + g1) / 2, enter: rb > ra, at: pointAt((g0 + g1) / 2), pointAt, nearM }]);
           mine.chStep.push(steps.length - 1);
         }
@@ -1920,11 +2263,11 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
         continue;
       }
       const { t0, t1, base, P2, cut } = ws, oc = lmWas!.cs!, och = lmWas!.changes, after = base + (t1 - t0 + 1);
-      const pre: AlignAt[] = [], suf: AlignAt[] = [], oldLive: AlignAt[] = [], cs: number[] = [];
-      for (let i = 0; i < och.length; i++) {
-        if (oc[i] < base) (pre.push(och[i]), cs.push(oc[i]));
-        else if (win.jr >= 0 && oc[i] >= P2) suf.push(och[i]);
-        else oldLive.push(och[i]);
+      let preEnd = 0, sufStart = och.n;
+      const cs: number[] = [];
+      for (let i = 0; i < och.n; i++) {
+        if (oc[i] < base) { preEnd = i + 1; cs.push(oc[i]); }
+        else if (win.jr >= 0 && oc[i] >= P2 && sufStart === och.n) sufStart = i;
       }
       const live: [string, Change][] = [];
       for (let i = 0; i < mine.changes.length; i++) {
@@ -1933,17 +2276,14 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
         live.push(mine.changes[i]);
         cs.push(s - t0 + base);
       }
-      for (let i = 0; i < och.length; i++) if (win.jr >= 0 && oc[i] >= P2) cs.push(oc[i] - P2 + after);
+      for (let i = sufStart; i < och.n; i++) cs.push(oc[i] - P2 + after);
       mine.changes = live;
       mine.cs = Int32Array.from(cs);
-      mine.win = { pre, suf: suf.map((a) => ({ ...a, g: a.g + shift, c: a.c + shift })), oldLive };
-      // (as the last bands had them, which the lines' last changes list, and as now)
-      for (const a of pre) frozen.set(a, l.key);
-      for (const a of suf) frozen.set(a, l.key);
-      for (const a of mine.win.suf) frozen.set(a, l.key);
+      const pre = sliceAligns(och, 0, preEnd), oldLive = sliceAligns(och, preEnd, sufStart), suf = sliceAligns(och, sufStart, och.n, shift);
+      mine.win = { pre, suf, oldLive, preCount: preEnd, sufCount: och.n - sufStart, oldLen: och.n };
       // (hold boxes: its last bands' before and after the window, those after on its entries now, and the window's own)
       const hb = lmWas!.holds, hp: number[] = [], hs: number[] = [];
-      for (let h = 0; h < hb.length; h += HOLD_STRIDE) {
+      if (hb) for (let h = 0; h < hb.length; h += HOLD_STRIDE) {
         if (hb[h + 5] < cut[0]) for (let q = 0; q < HOLD_STRIDE; q++) hp.push(hb[h + q]);
         else if (win.jr >= 0 && hb[h + 4] >= cut[1] - grow && !windowTest) hs.push(hb[h], hb[h + 1], hb[h + 2], hb[h + 3], hb[h + 4] + grow, hb[h + 5] + grow);
       }
@@ -1959,7 +2299,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     const sw: SweepOut = { km, kv, kw, kq, ko, kn, kf, nv: new Float64Array(n + 1), nq: new Float64Array(n + 1), nw: new Float64Array(n + 1), no: new Int32Array(n + 1), nn: new Int32Array(n + 1) };
     // (the line's last bands, which an edit's lines lend their entries from)
     const was = !opts?.debug && !opts?.fresh ? mm.lines.get(l.key) : undefined;
-    let plan: Splice | null = null, map: Int32Array | null = null, now: SweepIn | null = null;
+    let plan: Splice | null = null, now: SweepIn | null = null;
     if (sm) {
       const { pl, steps } = sm;
       const dbgL = opts?.debug?.get(l.key) as { steps?: number[][] } | undefined;
@@ -1974,8 +2314,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
       mine.sweep = now;
       // T-4153: only the entries whose knots this call can change are worked out again, from a quiet place before them
       if (was?.sweep && was.recAt) {
-        map = recipeMap(was.recipes, mine.idx);
-        plan = spliceOf(was.sweep, was.path, now, l.path, map, (e) => changedEdges.has(e));
+        plan = spliceOf(was.sweep, was.path, now, l.path, (e) => changedEdges.has(e));
         if (plan && spliceTest) plan = { ...plan, e0: Math.max(plan.e0, plan.pre), e1: Math.max(Math.max(plan.e0, plan.pre), Math.min(plan.e1, n - plan.suf)) };
       }
       if (plan) sweepKnots(now, plan.k0, plan.k1, plan.e0, plan.e1, plan.first, plan.last, sw);
@@ -2002,20 +2341,18 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     }
     // per path entry: its knots (its ends' nodes' and those inside it) and its Traffic record; with a plan, the entries
     // before e0 and from e1 on as the line's last bands had them
-    const knots = new Nums((was?.profile?.length ?? 0) + 256), starts = new Nums(n + 2), recs = mine.recs, recPos = mine.recPos, recAt = new Int32Array(n).fill(-1), nzE = new Uint8Array(n);
+    const knots = new Nums((was?.profile?.length ?? 0) + 256), starts = new Nums(n + 2), recs = mine.recs, recAt = new Int32Array(n).fill(-1), nzE = new Uint8Array(n);
     const acc = { nonzero: false, records: 0, nzE };
-    // (its recipes numbered as before where its own are, T-4153: the copied knots and records then copied as they are)
-    let same = !!map;
-    for (let i = 0; same && i < map!.length; i++) same = map![i] === i;
     let done = false;
     if (plan && was) {
       if (was.profile) {
-        done = copyEntries(was, 0, plan.e0, map!, same, 0, knots, starts, recs, recPos, recAt, acc);
-        entryKnots(l.id, l.path, start, ends, pts, sw, plan.e0, plan.e1, knots, starts, recs, recPos, recAt, acc);
-        done = done && copyEntries(was, plan.e1 - plan.grow, n - plan.grow, map!, same, plan.e1, knots, starts, recs, recPos, recAt, acc);
+        copyEntries(was, 0, plan.e0, 0, knots, starts, recs, recAt, acc);
+        entryKnots(l.id, l.path, start, ends, pts, sw, plan.e0, plan.e1, knots, starts, recs, recAt, acc);
+        copyEntries(was, plan.e1 - plan.grow, n - plan.grow, plan.e1, knots, starts, recs, recAt, acc);
+        done = true;
       } else {
         // (its last bands were none anywhere, so the entries it lends are none: it has none now if those worked out are)
-        entryKnots(l.id, l.path, start, ends, pts, sw, plan.e0, plan.e1, knots, starts, recs, recPos, recAt, acc);
+        entryKnots(l.id, l.path, start, ends, pts, sw, plan.e0, plan.e1, knots, starts, recs, recAt, acc);
         done = !acc.nonzero;
       }
       if (done) {
@@ -2026,7 +2363,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
         bandWork.sweptAll += plan.e1 - plan.e0;
         bandWork.copiedAll += n - (plan.e1 - plan.e0);
       } else {
-        knots.length = starts.length = recs.length = recPos.length = 0;
+        knots.length = starts.length = recs.length = 0;
         recAt.fill(-1);
         nzE.fill(0);
         acc.nonzero = false;
@@ -2035,12 +2372,12 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
         sweepKnots(now!, 0, now!.sc.length, 0, n, true, true, sw);
       }
     }
-    if (!done) entryKnots(l.id, l.path, start, ends, pts, sw, 0, n, knots, starts, recs, recPos, recAt, acc);
+    if (!done) entryKnots(l.id, l.path, start, ends, pts, sw, 0, n, knots, starts, recs, recAt, acc);
     mine.nRecords = acc.records;
     mine.recAt = recAt;
     mine.nzE = nzE;
     if (!acc.nonzero) {
-      recs.length = recPos.length = mine.nRecords = 0;
+      recs.length = mine.nRecords = 0;
       return;
     }
     starts.push(knots.length / KNOT);
@@ -2056,21 +2393,30 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
    // through changes within reach: the lines kept with one of those are worked out again
    // (T-4153 stage 9: a line worked out in a window compares the window's changes alone, the rest being its last bands')
    for (const w of owns.values()) if (!w.aligns) {
-     const live = w.changes.map(([k, c]) => alignOf(k, c));
-     if (w.win) (w.win.live = live), (w.aligns = [...w.win.pre, ...live, ...w.win.suf]);
+     const live = alignsFromChanges(w.changes);
+     if (w.win) (w.win.live = live), (w.aligns = concatAligns(w.win.pre, live, w.win.suf));
      else w.aligns = live;
    }
-   const front: AlignAt[] = [...goneChanges];
+   const front = goneChanges.slice();
    for (const [id, w] of owns) {
-     const old = w.win ? w.win.oldLive : mm.lines.get(id)?.changes ?? [], now = w.win ? w.win.live! : w.aligns!;
-     for (const a of now) if (!old.some((b) => sameChange(a, b))) front.push(a);
-     for (const b of old) if (!now.some((a) => sameChange(a, b))) front.push(b);
+     const old = w.win ? w.win.oldLive : mm.lines.get(id)?.changes ?? EMPTY_ALIGNS, now = w.win ? w.win.live! : w.aligns!;
+     for (let i = 0; i < now.n; i++) {
+       let matched = false;
+       for (let j = 0; j < old.n; j++) if (sameChangeCol(now, i, old, j)) { matched = true; break; }
+       if (!matched) { const o = i * ALIGN_STRIDE; front.push(now.key[i], now.f[o], now.f[o + 1], now.f[o + 2]); }
+     }
+     for (let j = 0; j < old.n; j++) {
+       let matched = false;
+       for (let i = 0; i < now.n; i++) if (sameChangeCol(now, i, old, j)) { matched = true; break; }
+       if (!matched) { const o = j * ALIGN_STRIDE; front.push(old.key[j], old.f[o], old.f[o + 1], old.f[o + 2]); }
+     }
    }
    const more = new Set<number>();
    // (a change a window kept as it was linked to one that moved: that line is worked out whole)
-   linked(front, (id, c) => {
-     if (!owns.has(id)) more.add(id);
-     else if (owns.get(id)!.win && frozen.get(c) === id) {
+   linked(front, (id, idx, isKept) => {
+     const w = owns.get(id);
+     if (!w) more.add(id);
+     else if (w.win && (idx < w.win.preCount || idx >= (isKept ? w.win.oldLen : w.aligns!.n) - w.win.sufCount)) {
        bandWork.winLinked++;
        owns.delete(id);
        wholeOnly.add(id);
@@ -2085,12 +2431,17 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
    * theirs already) */
   blap("lines");
   // (T-4153 stage 9: from the changes worked out now; a window's changes before and after it, as they were, go in whole)
-  const kept = new Map<number, Set<AlignAt>>();
-  linked([...owns.values()].flatMap((w) => (w.win ? w.win.live! : w.aligns!)), (id, c) => {
-    if (owns.has(id)) return;
+  const liveFront: number[] = [];
+  for (const w of owns.values()) {
+    const ch = w.win ? w.win.live! : w.aligns!;
+    for (let i = 0; i < ch.n; i++) { const o = i * ALIGN_STRIDE; liveFront.push(ch.key[i], ch.f[o], ch.f[o + 1], ch.f[o + 2]); }
+  }
+  const kept = new Map<number, Set<number>>();
+  linked(liveFront, (id, idx, isKept) => {
+    if (owns.has(id) || !isKept) return;
     let s = kept.get(id);
     if (!s) kept.set(id, (s = new Set()));
-    s.add(c);
+    s.add(idx);
   });
   const changes = new Map<string, Change[]>();
   const into = (k: string, c: Change) => {
@@ -2101,10 +2452,13 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   for (const l of rail) {
     const w = owns.get(l.key), s = kept.get(l.key);
     if (w) {
-      if (w.win) for (const a of w.win.pre) into(a.key, asKept(l.key, a));
+      if (w.win) for (let i = 0; i < w.win.pre.n; i++) into(mm.alignKeys[w.win.pre.key[i]], asKeptCol(l.key, w.win.pre, i));
       for (const [k, c] of w.changes) into(k, c);
-      if (w.win) for (const a of w.win.suf) into(a.key, asKept(l.key, a));
-    } else if (s) for (const a of mm.lines.get(l.key)!.changes) if (s.has(a)) into(a.key, asKept(l.key, a));
+      if (w.win) for (let i = 0; i < w.win.suf.n; i++) into(mm.alignKeys[w.win.suf.key[i]], asKeptCol(l.key, w.win.suf, i));
+    } else if (s) {
+      const ch = mm.lines.get(l.key)!.changes;
+      for (let i = 0; i < ch.n; i++) if (s.has(i)) into(mm.alignKeys[ch.key[i]], asKeptCol(l.key, ch, i));
+    }
   }
   blap("alignPrep");
   alignChanges(changes);
@@ -2114,83 +2468,49 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
     if (!w) continue;
     w.later?.();
     mm.lines.set(l.key, {
-      path: l.path.slice(), deps: [...w.deps], rels: [...w.rels], holds: w.holds, changes: w.aligns!, cs: w.cs, pk: w.pk, recipes: w.recipes,
-      profile: w.profile, recs: Float32Array.from(w.recs.view()), recPos: Int32Array.from(w.recPos.view()), nRecords: w.nRecords, sweep: w.sweep, recAt: w.recAt, nzE: w.nzE, smp: w.smp, netWas: mm.lines.get(l.key)?.net?.map,
+      path: Int32Array.from(l.path), deps: Int32Array.from(w.deps), rels: w.rels.size ? Float64Array.from(w.rels) : null,
+      holds: w.holds.length ? Float64Array.from(w.holds) : null, changes: w.aligns!, cs: w.cs, pk: w.pk,
+      profile: w.profile, recs: Float32Array.from(w.recs.view()), nRecords: w.nRecords, sweep: w.sweep, recAt: w.recAt, nzE: w.nzE, smp: w.smp,
     });
   }
   if (opts?.fresh) freshMemo = mm;
   blap("later");
-  // ---- the network's table and profiles. T-4153: ribbons and recipes keep their numbers from call to call (`BandMemo.net`),
-  // a new one numbered after the rest, so a line's profile and records are numbered again only when it is worked out again
-  const reg = mm.net;
-  const numberOf = (rc: OwnRecipe) => {
-    let id = reg.recIds.get(rc.key);
-    if (id !== undefined) return id;
-    let rid = reg.ribIds.get(rc.rk);
-    if (rid === undefined) {
-      reg.ribIds.set(rc.rk, (rid = reg.nRib++));
-      reg.ribs.push(rc.rib.length / 2);
-      for (const x of rc.rib) reg.ribs.push(x);
-    }
-    reg.recs.push(rid);
-    reg.recs.push2(rc.slot, rc.sgn);
-    reg.recIds.set(rc.key, (id = reg.nRec++));
-    return id;
-  };
+  // ---- the network's table and profiles. T-4153 / T-4310: each line's profile and records already hold `mm.net` recipe
+  // numbers, so `of` and `own` share the profile and each line's `recs` becomes a view of `corridor`
   const of = new Map<number, BandProfile>(), ownOf = new Map<number, BandProfile>();
   const back = new Map<number, BandProfile>(), backOwn = new Map<number, BandProfile>();
   let nRec = 0, nRecords = 0;
   for (const l of rail) {
     const lm = mm.lines.get(l.key)!;
-    let nt = lm.net;
-    if (!nt) {
-      const was = lm.netWas, map = new Int32Array(lm.recipes.length);
-      for (let k = 0; k < map.length; k++) map[k] = was && k < was.length ? was[k] : numberOf(lm.recipes[k]);
-      let profile: Float32Array | null = null;
-      if (lm.profile) {
-        profile = lm.profile.slice();
-        for (let i = 2 + profile[0] + 3; i < profile.length; i += KNOT) if (profile[i] >= 0) profile[i] = map[profile[i]];
-      }
-      lm.net = nt = { map, profile, recs: netRecords(lm, map) };
-      lm.netWas = undefined;
-    } else if (nt.recs.length !== lm.recs.length) nt.recs = netRecords(lm, nt.map);
-    if (nt.profile) {
+    if (lm.profile) {
       if (l.key < BACK_KEY) {
-        of.set(l.id, nt.profile);
-        ownOf.set(l.id, lm.profile!);
+        of.set(l.id, lm.profile);
+        ownOf.set(l.id, lm.profile);
       } else {
-        back.set(l.id, nt.profile);
-        backOwn.set(l.id, lm.profile!);
+        back.set(l.id, lm.profile);
+        backOwn.set(l.id, lm.profile);
       }
     }
-    nRec += nt.recs.length;
+    nRec += lm.recs.length;
     nRecords += lm.nRecords;
   }
   blap("maps");
-  // (the records after the ribbons and recipes, each line's as its `net` has them)
+  // (the records after the ribbons and recipes, each line's as its `lm.recs` has them)
   const rb = reg.ribs.view(), rr = reg.recs.view(), base = 3 + rb.length + rr.length, corridor = new Float32Array(base + nRec);
   corridor[0] = reg.nRib;
   corridor.set(rb, 1);
   corridor[1 + rb.length] = reg.nRec;
   corridor.set(rr, 2 + rb.length);
   corridor[2 + rb.length + rr.length] = nRecords;
-  // (T-4187: each line's records are then a view of the table, kept with it; one whose buffer went, which nothing should
-  // transfer, is made again from its own above)
+  // (T-4187 / T-4310: each line's records are a view of the table, kept with it; never transferred)
   let at = base;
   for (const l of rail) {
-    const nt = mm.lines.get(l.key)!.net!;
-    corridor.set(nt.recs, at);
-    nt.recs = corridor.subarray(at, (at += nt.recs.length));
+    const lm = mm.lines.get(l.key)!;
+    corridor.set(lm.recs, at);
+    lm.recs = corridor.subarray(at, (at += lm.recs.length));
   }
   blap("table");
   return { of, own: ownOf, back, backOwn, order, rule, corridor };
-}
-
-/** a line's Traffic records with its recipes numbered as the network's table numbers them (`map`) */
-function netRecords(lm: LineMemo, map: Int32Array): Float32Array {
-  const recs = lm.recs.slice();
-  for (const x of lm.recPos) recs[x] = map[lm.recs[x]];
-  return recs;
 }
 
 /** T-4153: numbers pushed one at a time or copied a block at a time (a line's knots and records lent from its last
@@ -2221,6 +2541,33 @@ class Nums {
     this.room(to - from);
     this.a.set(src.subarray(from, to), this.length);
     this.length += to - from;
+  }
+  view() {
+    return this.a.subarray(0, this.length);
+  }
+}
+
+/** T-4310: growable Int32Array for pooled integer columns (shapes, deps, network ribbons/recipes, samples) */
+class Int32Nums {
+  a: Int32Array;
+  length = 0;
+  constructor(room = 256) {
+    this.a = new Int32Array(Math.max(16, room));
+  }
+  room(n: number) {
+    if (this.length + n <= this.a.length) return;
+    const b = new Int32Array(Math.max(this.a.length * 2, this.length + n));
+    b.set(this.a.subarray(0, this.length));
+    this.a = b;
+  }
+  push(x: number) {
+    this.room(1);
+    this.a[this.length++] = x;
+  }
+  push2(x: number, y: number) {
+    this.room(2);
+    this.a[this.length++] = x;
+    this.a[this.length++] = y;
   }
   view() {
     return this.a.subarray(0, this.length);
@@ -2411,7 +2758,7 @@ interface Splice { e0: number; e1: number; k0: number; k1: number; first: boolea
  * entries over them are worked out again, swept from a quiet place before them (no step under way, the steps before it
  * all passed, so the sweep there is one piece whole, as from the path's start) to the first node past a quiet place after
  * them, from which the sweep goes on as it went. */
-function spliceOf(was: SweepIn, wasPath: readonly number[], now: SweepIn, path: readonly number[], map: Int32Array, changed: (e: number) => boolean): Splice | null {
+function spliceOf(was: SweepIn, wasPath: ArrayLike<number>, now: SweepIn, path: readonly number[], changed: (e: number) => boolean): Splice | null {
   const n = path.length, m = wasPath.length, lim = Math.min(n, m), S = now.start, Sw = was.start;
   const shift = S[n] - Sw[m];
   let pre = 0, suf = 0;
@@ -2420,7 +2767,7 @@ function spliceOf(was: SweepIn, wasPath: readonly number[], now: SweepIn, path: 
   else while (suf < lim - pre && path[n - 1 - suf] === wasPath[m - 1 - suf] && S[n - 1 - suf] - shift === Sw[m - 1 - suf] && !changed(path[n - 1 - suf] >> 1)) suf++;
   const np = now.pv.length, mp = was.pv.length, ns = now.sc.length, ms = was.sc.length;
   if (!np || !mp) return null;
-  const alike = (i: number, j: number) => now.pv[i] === was.pv[j] && now.pw[i] === was.pw[j] && now.pq[i] === was.pq[j] && now.prc[i] === map[was.prc[j]];
+  const alike = (i: number, j: number) => now.pv[i] === was.pv[j] && now.pw[i] === was.pw[j] && now.pq[i] === was.pq[j] && now.prc[i] === was.prc[j];
   const head = alike(0, 0), tail = alike(np - 1, mp - 1);
   let P = 0, Q = 0;
   if (head) while (P < ns && P < ms && now.sc[P] === was.sc[P] && now.sL[P] === was.sL[P] && alike(P + 1, P + 1)) P++;
@@ -2594,18 +2941,10 @@ function spliceSweep(ws: WindowSplice, sm: { pv: Float64Array; pw: Float64Array;
   return { pv, pw, pq, prc, sc, sL };
 }
 
-/** T-4153: per recipe of a line's last bands, its number now (-1: not one of its recipes now) */
-function recipeMap(was: readonly OwnRecipe[], idx: ReadonlyMap<string, number>): Int32Array {
-  const out = new Int32Array(was.length);
-  for (let i = 0; i < was.length; i++) out[i] = idx.get(was[i].key) ?? -1;
-  return out;
-}
-
 /** T-4153: entries [a, b) of a line's path, from its sweep: per entry its knots (its first node's value, the knots inside
  * it, its last node's value) onto `knots` (where they start onto `starts`), its Traffic record onto `recs` (where it starts
- * in `recAt`, its recipes' places onto `recPos`); `acc`: whether any knot is other than none (and per entry, `nzE`), and
- * the records */
-function entryKnots(id: number, path: readonly number[], start: Float64Array, ends: ReadonlyMap<number, BandEdge>, pts: ReadonlyMap<number, Float32Array>, o: SweepOut, a: number, b: number, knots: Nums, starts: Nums, recs: Nums, recPos: Nums, recAt: Int32Array, acc: { nonzero: boolean; records: number; nzE: Uint8Array }): void {
+ * in `recAt`); `acc`: whether any knot is other than none (and per entry, `nzE`), and the records */
+function entryKnots(id: number, path: readonly number[], start: Float64Array, ends: ReadonlyMap<number, BandEdge>, pts: ReadonlyMap<number, Float32Array>, o: SweepOut, a: number, b: number, knots: Nums, starts: Nums, recs: Nums, recAt: Int32Array, acc: { nonzero: boolean; records: number; nzE: Uint8Array }): void {
   const { km, kv, kw, kq, ko, kn, kf, nv, nq, nw, no, nn } = o;
   let ki = 0, rec = false, nk = 0, k = a;
   const add = (f: number, v: number, w: number, list: readonly number[], o: number, c: number, vm: number) => {
@@ -2617,10 +2956,7 @@ function entryKnots(id: number, path: readonly number[], start: Float64Array, en
     knots.push(vm);
     if (rec) {
       recs.push2(f, c);
-      for (let x = o; x < o + 2 * c; x += 2) {
-        recPos.push(recs.length);
-        recs.push2(list[x], list[x + 1]);
-      }
+      for (let x = o; x < o + 2 * c; x += 2) recs.push2(list[x], list[x + 1]);
     }
     nk++;
     if (Math.abs(v) > 1e-6 || w > 0 || Math.abs(vm) > 1e-3) (acc.nonzero = true), (acc.nzE[k] = 1);
@@ -2649,68 +2985,28 @@ function entryKnots(id: number, path: readonly number[], start: Float64Array, en
   }
 }
 
-/** T-4153: a line's entries [a, b) as its last bands had them (`was`), as its entries from `to` on, their recipes numbered as
- * now (`map`; `same`: as they were, so its knots and records are copied a block each), onto the arrays `entryKnots`
- * writes; false when one of their recipes is not the line's now */
-function copyEntries(was: LineMemo, a: number, b: number, map: Int32Array, same: boolean, to: number, knots: Nums, starts: Nums, recs: Nums, recPos: Nums, recAt: Int32Array, acc: { nonzero: boolean; records: number; nzE: Uint8Array }): boolean {
-  if (a >= b) return true;
+/** T-4153 / T-4310: a line's entries [a, b) as its last bands had them (`was`), as its entries from `to` on, block-copied
+ * onto the arrays `entryKnots` writes (recipes use `BandMemo.net` numbers directly, which never renumber while the memo lasts) */
+function copyEntries(was: LineMemo, a: number, b: number, to: number, knots: Nums, starts: Nums, recs: Nums, recAt: Int32Array, acc: { nonzero: boolean; records: number; nzE: Uint8Array }): void {
+  if (a >= b) return;
   const op = was.profile!, om = op[0], or = was.recs, oat = was.recAt!, onz = was.nzE!;
-  if (same) {
-    const k0 = op[1 + a], base = knots.length / KNOT;
-    for (let j = a; j < b; j++) starts.push(base + op[1 + j] - k0);
-    knots.block(op, 2 + om + k0 * KNOT, 2 + om + op[1 + b] * KNOT);
-    for (let j = a; j < b; j++) if (onz[j]) (acc.nonzero = true), (acc.nzE[to + j - a] = 1);
-    // (the records of entries [a, b) lie one after another: from the first's start to the next one's after b)
-    let h0 = -1;
-    for (let j = a; j < b; j++) {
-      const h = oat[j];
-      if (h < 0) continue;
-      if (h0 < 0) h0 = h;
-      recAt[to + j - a] = recs.length + h - h0;
-      acc.records++;
-    }
-    if (h0 < 0) return true;
-    let h1 = or.length;
-    for (let j = b; j < oat.length; j++) if (oat[j] >= 0) { h1 = oat[j]; break; }
-    const shift = recs.length - h0, P = was.recPos;
-    let lo = 0, hi = P.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (P[mid] < h0) lo = mid + 1; else hi = mid; }
-    for (let i = lo; i < P.length && P[i] < h1; i++) recPos.push(P[i] + shift);
-    recs.block(or, h0, h1);
-    return true;
-  }
+  const k0 = op[1 + a], base = knots.length / KNOT;
+  for (let j = a; j < b; j++) starts.push(base + op[1 + j] - k0);
+  knots.block(op, 2 + om + k0 * KNOT, 2 + om + op[1 + b] * KNOT);
+  for (let j = a; j < b; j++) if (onz[j]) (acc.nonzero = true), (acc.nzE[to + j - a] = 1);
+  // (the records of entries [a, b) lie one after another: from the first's start to the next one's after b)
+  let h0 = -1;
   for (let j = a; j < b; j++) {
-    starts.push(knots.length / KNOT);
-    for (let x = op[1 + j]; x < op[2 + j]; x++) {
-      const i = 2 + om + x * KNOT, r = op[i + 3], v = op[i + 1], w = op[i + 2], vm = op[i + 4];
-      const nr = r < 0 ? -1 : map[r];
-      if (r >= 0 && nr < 0) return false;
-      knots.push(op[i]);
-      knots.push(v);
-      knots.push(w);
-      knots.push(nr);
-      knots.push(vm);
-      if (Math.abs(v) > 1e-6 || w > 0 || Math.abs(vm) > 1e-3) (acc.nonzero = true), (acc.nzE[to + j - a] = 1);
-    }
     const h = oat[j];
     if (h < 0) continue;
-    recAt[to + j - a] = recs.length;
-    for (let i = h; i < h + 6; i++) recs.push(or[i]);
-    let i = h + 6;
-    for (let c = 0, nk = or[h + 5]; c < nk; c++) {
-      const cnt = or[i + 1];
-      recs.push2(or[i], cnt);
-      i += 2;
-      for (let y = 0; y < cnt; y++, i += 2) {
-        const nr = map[or[i]];
-        if (nr < 0) return false;
-        recPos.push(recs.length);
-        recs.push2(nr, or[i + 1]);
-      }
-    }
+    if (h0 < 0) h0 = h;
+    recAt[to + j - a] = recs.length + h - h0;
     acc.records++;
   }
-  return true;
+  if (h0 < 0) return;
+  let h1 = or.length;
+  for (let j = b; j < oat.length; j++) if (oat[j] >= 0) { h1 = oat[j]; break; }
+  recs.block(or, h0, h1);
 }
 
 /** numbers per recipe in `LineBands.corridor`: ribbon, slot, sign (+1 a to b); the ribbon's middle
