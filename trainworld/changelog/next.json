@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c213",
+      "text": "added leaderboards for continents, regions and all recently added countries",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4332",
+      "by": "continent-leaderboards",
+      "at": "2026-12-01T08:53:42Z",
+      "rev": 1,
+      "area": "community",
+      "fix": false
+    },
+    {
       "id": "c212",
       "text": "added subtle train pass-by and acceleration sounds when zoomed in",
       "edited": null,

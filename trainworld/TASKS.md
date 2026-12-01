@@ -52,8 +52,8 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4863 [P1] {L:track-rework} Tail tracks trains turn back on
   - Context: Promoted into 0.5 by Anita 11-30 (4.3): allow tail tracks and allow placing the turnback crossover past the station when the arrival side lacks room (refuse only if no room on either side); folds with T-5049/T-5054 and notes/T-5120.md.
   - Goal: A line set to turn on a drawn tail track runs there and back.
-- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m1-fix2)
-  - Context: Design approved by Anita 11-30 (blueprint overlay, full Construct price, slide mid-track stations, selected-only + Ctrl+Z undo, free upgrades and 400 m passage limit). Ready for M1-M3 per notes/T-4864.md.
+- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m2)
+  - Context: Milestone 1 landed (MovePlan, Construct Option A pricing, LMP1 save block, WASM API). Remaining: Milestone 2 map overlay and drag handles, Milestone 3 inspector and Build tab rows plus unlocking add_point.
   - Goal: Dragging a built curve or station moves it as a blueprint; lines keep their stops.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
@@ -672,8 +672,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20: "leaderboard map view". Design for you first.
 - T-3864 [P4] {L:community} Multiplayer hosting and compute
   - Context: Your TODO.md, 11-20: "for multiplayer, fredericrohrer said he'd sponsor compute / someone suggested private server hosted by people / someone suggested web socketsss". Design for you first.
-- T-4332 [P3] {L:community} Leaderboards for continents, regions and every country (taking, 2026-12-01, agent continent-leaderboards)
-  - Context: Your pad, 11-25: leaderboards for continents, for regions like Benelux, and for the countries added lately (some may be missing). Add the leaderboard step to the add-a-country checklist (docs/adding-a-country.md) so new countries get one.
+- T-4332 [P3] {L:community} Leaderboards for continents, regions and every country
+  - Context: App UI, continent/region tables (continents.json/realms.ts), country_table.mjs, and docs/adding-a-country.md landed. Remaining: run country_table.mjs, embed trainworld_continents.json, add region/continent board indexing and trainworldRegionBoards flag in shonei-server, and deploy with Anita's OK.
   - Goal: Every country, continent and named region with a board; the checklist has the step.
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
@@ -723,7 +723,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your pad, 2026-11-17: with many pull requests, applying them is clunky, and contributors can't see what we're already working on. You chose 2026-11-17: "lets work on making the public repo the real one. we can do it some time after 0.4 publish." About 1-2 days: private notes and tooling split out, every commit public.
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it. The design goes to you before it is built.
   - Other: notes/T-2913.md
-- T-3837 [P3] {L:buses} Ferry routes found without a waypoint, and waypoints on touch
+- T-3837 [P3] {L:buses} Ferry routes found without a waypoint, and waypoints on touch (taking, 2026-12-01, agent ferry-third-box)
   - Context: T-3809 added shift click waypoints. A leg is still searched only in a box around its two ports, so a sea path that leaves it (Ma Liu Shui to Sai Kung) needs a waypoint; a wider third search would find it alone. Phones have no shift click.
   - Other: notes/T-3809.md
 - T-3993 [P3] {L:buses} Group homes by bus line stretch
@@ -823,7 +823,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: t1965-follow now passes at 1+1 and 4+2: a train the guard would hold past 20 minutes is dropped, not drawn through. You declined drawing double track apart (11-17). Left: your single-track reports (g046) checked against the guard, which now drops there too.
   - Goal: No train drawn through another on two-way single track in the g046 reports' layouts.
   - Other: notes/T-3264.md; about 13-19 h
-- T-4333 [P3] {L:stops} Board-only and disembark-only stops by direction, trains and buses (taking, 2026-12-01, agent board-disembark-only)
+- T-4333 [P3] {L:stops} Board-only and disembark-only stops by direction, trains and buses (taking, 2026-12-01, agent board-disembark-only-fix)
   - Context: Your pad, 11-25: players want direction on board/disembark stops, buses too. Your design: the circle splits into two half-size semicircles with a gap (use the side padding); a click makes an arrow out (disembark) or in (board), right half one way, left the other, following the driving side. Buses with manual stops list every stop, like trains.
   - Goal: That control on trains' and buses' stops; manual-stop buses list every stop.
 - T-4897 [P3] {L:stops} Exact stops with runs of no common order
