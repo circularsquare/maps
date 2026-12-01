@@ -11,7 +11,8 @@ import { dataUrl } from "./dataBase";
 import { M_PER_DEG, M_PER_DEG_LAT } from "./frame";
 import { patientFetch } from "../workers/patientFetch";
 import { language } from "../i18n";
-import { nativeLang, nativePlaceName } from "../i18n/nativeNames";
+import { countryNativeLang, isLatin, nativeDisplayName, nativeLang, nativePlaceName } from "../i18n/nativeNames";
+import { display } from "./ui";
 
 export interface Place {
   name: string;
@@ -77,11 +78,32 @@ const COUNTRY = new Map(CITIES.map((c) => [c.id, c.country]));
 /** The country of the zone nearest a point. */
 export const countryAt = (lng: number, lat: number) => COUNTRY.get(cityNear(lng, lat));
 
-/** T-3631: the name a station takes from a place: in the player's script where the place has a name in
- * it (i18n/nativeNames.ts), else its own. */
-export function stationPlaceName(p: Place): string {
+/** T-2586: a place's display name (search results): in the player's script where its names have one, else its own. */
+export function displayPlaceName(p: Place): string {
   const lang = nativeLang(language.peek());
-  return (lang && nativePlaceName([p.name, ...p.aka], p.kind, COUNTRY.get(p.city), lang)) || p.name;
+  return (lang && nativeDisplayName([p.name, ...p.aka], lang)) || p.name;
+}
+
+/** T-3631, T-2586: the name a station takes from a place, following Settings' New station names
+ * (`auto`: player's script where readable else Latin; `english`: Latin only; `local`: local script
+ * where available). Returns null when the chosen mode requires Latin and the place has none. */
+export function stationPlaceName(p: Place): string | null {
+  const mode = display.peek().stationNameLang;
+  const country = COUNTRY.get(p.city);
+  const names = [p.name, ...p.aka];
+  if (mode === "english") return names.find(isLatin) ?? null;
+  if (mode === "local") {
+    const cl = countryNativeLang(country);
+    if (cl) return nativePlaceName(names, p.kind, country, cl) ?? p.name;
+    if (p.aka[0] && !isLatin(p.aka[0])) return p.aka[0];
+    return p.name;
+  }
+  const lang = nativeLang(language.peek());
+  if (lang) {
+    const own = nativePlaceName(names, p.kind, country, lang);
+    if (own) return own;
+  }
+  return names.find(isLatin) ?? null;
 }
 
 /** Kinds a station may be named after, nearest first within this many metres. */

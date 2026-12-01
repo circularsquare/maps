@@ -48,7 +48,7 @@ import { lineRunFactor } from "./game/regionMoney";
 import { stretchMoney } from "./game/stretchMoney";
 import { faresOf } from "./game/fareCurve";
 import { live } from "./map/live";
-import { setBasemapLabels, setBasemapShade, setSatellite, setBusRoadHint, setHillshade, setRailRoadHint, setTramRoadHint, townChanged } from "./map/basemap";
+import { setBasemapLabels, setBasemapLanguage, setBasemapShade, setSatellite, setBusRoadHint, setHillshade, setRailRoadHint, setTramRoadHint, townChanged } from "./map/basemap";
 import { townVersion } from "./map/townArea";
 import { createMap } from "./map/mapView";
 import { startRealNetwork } from "./map/realNetwork";
@@ -140,7 +140,7 @@ import { enterGame, fitAhead, startOpenFit } from "./ui/locate";
 import { realmsAhead } from "./game/realms";
 import { ClockClient, clockWorkerStatus, manageSaveSlot, onNetAhead, onNetworkSnapshot, onSaveRoom, onStationsAhead, retryGround, saveSlotsState, saveThen, setFilesGate, stayInSlot } from "./workers/clockClient";
 import { warmWorkerFiles, workerFilesIn } from "./workers/workerWarm";
-import { t } from "./i18n";
+import { language, t } from "./i18n";
 import { demandStuckSince, netAhead, retryPackDownloads, saveRoom, startDemand, stationsAhead, submitNetwork } from "./workers/demandClient";
 import { startDemandViews, viewStats } from "./map/demandViews";
 import { startTripView } from "./map/tripView";
@@ -630,6 +630,7 @@ if (!SYNTH) startBuildSounds(); // T-1282: placing and constructing blueprint
 map.on("load", () => {
   // T-974: no city names behind the start menu; T-1567: no names at all behind its logo
   effect(() => setBasemapLabels(map, display.value.basemapLabels && !(choosing.value && START_LOGO), choosing.value));
+  effect(() => setBasemapLanguage(map, language.value)); // T-2586
   const contrast = computed(() => display.value.basemapContrast);
   effect(() => { shade.value; setBasemapShade(map, mapShade.value, contrast.value); });
   effect(() => setSatellite(map, display.value.satellite)); // T-3249

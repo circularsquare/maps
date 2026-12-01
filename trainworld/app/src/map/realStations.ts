@@ -32,7 +32,7 @@ import { addFinder } from "./demandHover";
 import { pick } from "./pick";
 import { hiddenOnGlobe } from "./live";
 import { language } from "../i18n";
-import { nativeLang, readable } from "../i18n/nativeNames";
+import { isLatin, nativeLang, readable } from "../i18n/nativeNames";
 
 /** A new station this close to a real one takes its name: half a long platform from the real station's
  * point, and under the gap between neighbouring stations of different names almost everywhere (the
@@ -53,9 +53,11 @@ type ExtraStationKind = "abandoned" | "construction";
 interface Stations {
   lng: Float64Array;
   lat: Float64Array;
-  /** the name the game gives it, in Latin letters, or null */
+  /** the name the game gives it, in Latin letters (local Latin first, else English, else transliterated), or null */
   name: (string | null)[];
-  /** the name as the region writes it, for the hover where there is no Latin one */
+  /** T-2586: the English name first where Latin, else `name` */
+  english: (string | null)[];
+  /** the name as the region writes it */
   local: string[];
   /** line ids, for the tram test */
   lines: string[][];
@@ -63,10 +65,6 @@ interface Stations {
   extraKind?: ExtraStationKind[];
   grid: Map<number, number[]>;
 }
-
-const LATIN = /^[\p{Script=Latin}\p{M}\d\s\p{P}\p{S}]*$/u;
-/** every letter is a Latin one, and there is one */
-const latin = (s: string) => /\p{L}/u.test(s) && LATIN.test(s);
 
 const CYR: Record<string, string> = Object.fromEntries(
   [..."абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґ"].map((c, i) =>
@@ -86,10 +84,16 @@ function translit(s: string): string {
 const STOP_NO = /^Stop \d+[A-Za-z]?:\s*/;
 
 export function shownName(n: string, e: string): string | null {
-  if (latin(n)) return n.replace(STOP_NO, "");
-  if (latin(e)) return e;
+  if (isLatin(n)) return n.replace(STOP_NO, "");
+  if (isLatin(e)) return e;
   const t = translit(n);
-  return latin(t) ? t : null;
+  return isLatin(t) ? t : null;
+}
+
+/** T-2586: English name first where Latin, else local Latin or transliterated. */
+export function englishName(n: string, e: string): string | null {
+  if (isLatin(e)) return e.replace(STOP_NO, "");
+  return shownName(n, e);
 }
 
 const cellKey = (lng: number, lat: number) => Math.floor((lat + 90) / CELL) * 40000 + Math.floor((lng + 180) / CELL);
@@ -128,12 +132,14 @@ function extraStationsOf(base: string, cc: string): Promise<Stations | null> {
       if (!r.ok) return null;
       const raw = (await r.json()) as { stations?: { n?: string; e?: string; x: number; y: number; k?: string }[] };
       const listSt = raw.stations ?? [];
-      const st: Stations = { lng: new Float64Array(listSt.length), lat: new Float64Array(listSt.length), name: [], local: [], lines: [], extraKind: [], grid: new Map() };
+      const st: Stations = { lng: new Float64Array(listSt.length), lat: new Float64Array(listSt.length), name: [], english: [], local: [], lines: [], extraKind: [], grid: new Map() };
       listSt.forEach((s, i) => {
         st.lng[i] = s.x;
         st.lat[i] = s.y;
-        st.name.push(shownName(s.n ?? "", s.e ?? ""));
-        st.local.push(s.n || s.e || "");
+        const n = s.n ?? "", e = s.e ?? "";
+        st.name.push(shownName(n, e));
+        st.english.push(englishName(n, e));
+        st.local.push((isLatin(n) ? n.replace(STOP_NO, "") : n) || e || "");
         st.lines.push([]);
         st.extraKind!.push(s.k === "construction" ? "construction" : "abandoned");
         const k = cellKey(s.x, s.y);
@@ -155,12 +161,14 @@ function stationsOf(base: string, cc: string): Promise<Stations | null> {
       if (!r.ok) throw new Error(`${r.status} ${r.url}`);
       const raw = (await r.json()) as { stations: Record<string, { n?: string; e?: string; x: number; y: number; l?: string[]; j?: number }> };
       const list = Object.values(raw.stations).filter((s) => !s.j);
-      const st: Stations = { lng: new Float64Array(list.length), lat: new Float64Array(list.length), name: [], local: [], lines: [], grid: new Map() };
+      const st: Stations = { lng: new Float64Array(list.length), lat: new Float64Array(list.length), name: [], english: [], local: [], lines: [], grid: new Map() };
       list.forEach((s, i) => {
         st.lng[i] = s.x;
         st.lat[i] = s.y;
-        st.name.push(shownName(s.n ?? "", s.e ?? ""));
-        st.local.push(s.n || s.e || "");
+        const n = s.n ?? "", e = s.e ?? "";
+        st.name.push(shownName(n, e));
+        st.english.push(englishName(n, e));
+        st.local.push((isLatin(n) ? n.replace(STOP_NO, "") : n) || e || "");
         st.lines.push(s.l ?? []);
         const k = cellKey(s.x, s.y);
         (st.grid.get(k) ?? st.grid.set(k, []).get(k)!).push(i);
@@ -210,6 +218,17 @@ function nearby(lng: number, lat: number, m: number, includeExtra = false): { st
   return out.sort((a, b) => a.d - b.d);
 }
 
+/** T-2586: a real station's name following Settings' New station names and the game language. */
+function pickRealName(st: Stations, i: number): string | null {
+  const mode = display.peek().stationNameLang;
+  if (mode === "english") return st.english[i];
+  if (mode === "local") return st.local[i] || st.name[i];
+  const lang = language.peek();
+  const nl = nativeLang(lang);
+  if (nl) return readable(st.local[i], nl) || st.name[i];
+  return lang === "en" ? st.english[i] : st.name[i];
+}
+
 /** The name of the real station nearest (lng, lat) within NAME_M, unless it is taken or has no name the
  * game can show. `wait`: fetch the region's stations first; otherwise only what is loaded counts, so a
  * click never waits on a download. */
@@ -217,8 +236,7 @@ export async function realStationName(lng: number, lat: number, taken: Set<strin
   const load = loadRealStationsAt(lng, lat);
   if (wait) await load;
   const near = nearby(lng, lat, NAME_M, display.peek().realNetwork === "all")[0];
-  const lang = nativeLang(language.peek());
-  const name = near ? (lang && readable(near.st.local[near.i], lang)) || near.st.name[near.i] : null;
+  const name = near ? pickRealName(near.st, near.i) : null;
   return name && !taken.has(name) ? name : null;
 }
 
@@ -471,7 +489,7 @@ export function startRealStations(map: maplibregl.Map, overlay: Overlay) {
       const s = map.project([n.st.lng[n.i], n.st.lat[n.i]]);
       if (Math.hypot(s.x - at.x, s.y - at.y) > HOVER_PX) continue;
       if (!placing && pick(overlay, at.x, at.y, display.peek().trains)) return null;
-      return n.st.name[n.i] ?? (n.st.local[n.i] || null);
+      return pickRealName(n.st, n.i) ?? (n.st.local[n.i] || null);
     }
     return null;
   };

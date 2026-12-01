@@ -193,11 +193,16 @@ Full design, numbers and sources: `notes/T-008.md`.
   a stop's own label in OSM) is suggested; the next candidate takes its place. A city, town,
   village or hamlet keeps its name even then (Huntington Station is a place) [T-568].
 
-  **In the player's script** [T-3631]: with the game in Japanese, Chinese (either) or Korean, each
-  suggestion takes the local name (the real station's own, the tile's `name`, the place list's OSM name)
-  where every letter of it is in a script the language reads: kanji and kana for Japanese, Han for
-  Chinese (as written, Simplified or Traditional), Hangul or Han for Korean; else the Latin name (a
-  Japanese player in Seoul gets "Gangnam"). A place's name drops one administrative suffix where its
+  **In the player's script and English/local setting** [T-3631, T-2586]: Settings > Game > **New station names**
+  (`display.stationNameLang`, default **Auto**) picks **Auto**, **English** or **Local**. Under **Auto**, with the
+  game in Japanese, Chinese (either) or Korean, each suggestion takes the local name (the real station's own, the
+  tile's `name:<lang>` / `name`, the place list's OSM name) where every letter of it is in a script the language reads:
+  kanji and kana for Japanese, Han for Chinese (as written, Simplified or Traditional), Hangul or Han for Korean; else
+  a Latin name (a Japanese player in Seoul gets "Gangnam"). Under **Auto** in English, or under **English** in any
+  language, suggestions prefer English (`name:en` / `name_en` / real station `e`) then Latin, and skip CJK/non-Latin-only
+  streets and places so an English player gets a nearby Latin name rather than an unreadable script. Under **Local**,
+  suggestions prefer the local name in the local script (applying the country's station-form suffix rules for CJK/Korean).
+  A place's name drops one administrative suffix where its
   OSM kind is that unit and two characters stay (`i18n/nativeNames.ts`: 世田谷区 to 世田谷, 九亭镇 to 九亭,
   陆家嘴街道 and 陆家嘴社区 to 陆家嘴, 강남구 to 강남, 역삼1동 to 역삼; a block number at any length, 桜三丁目 to 桜;
   never 大手町, 종로3가 or 仙乐小区), or takes a shorter other name it starts with. A name in use gives way to

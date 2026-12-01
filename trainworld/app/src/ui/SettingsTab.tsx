@@ -8,7 +8,7 @@ import { budgetGB, budgetKind, gbText, liveGB } from "../game/memoryEstimate";
 import { CURRENCIES, CURRENCY, isCurrency } from "../game/currency";
 import { exact } from "../game/format";
 import { awayNear, rushRun, whenAway, whenBack, whenOut } from "../game/days";
-import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type Theme, type TrackLevels } from "../game/ui";
+import { ask, display, setDisplay, shade, SHADE_NAMES, theme, THEMES, UI_SCALES, uiScale, type RealNetworkShown, type Shade, type StationNameLang, type Theme, type TrackLevels } from "../game/ui";
 import { moneyState } from "../game/money";
 import type { BubbleScheme } from "../game/palette";
 import { DETAIL_RANGE } from "../map/demandOverlay";
@@ -46,6 +46,7 @@ const GROUND_OPTIONS: [Ground, MessageKey][] = [["map", "settingsTab.mapDrawn"],
 const REAL_OPTIONS: [RealNetworkShown, MessageKey][] = [["none", "settingsTab.realNone"], ["passenger", "settingsTab.realPassenger"], ["all", "settingsTab.realAll"]];
 const PROJECTION_OPTIONS: [Projection, MessageKey][] = [["flat", "settingsTab.flat"], ["globe", "settingsTab.globe"]];
 const LEVEL_OPTIONS: [TrackLevels, MessageKey][] = [["three", "settingsTab.levelsThree"], ["five", "settingsTab.levelsFive"], ["any", "settingsTab.levelsAny"]];
+const STATION_NAME_LANG_OPTIONS: [StationNameLang, MessageKey][] = [["auto", "settingsTab.stationNameAuto"], ["english", "settingsTab.stationNameEnglish"], ["local", "settingsTab.stationNameLocal"]];
 /** Options worded in the current language, at render. */
 const worded = <T,>(opts: [T, MessageKey][]): [T, string][] => opts.map(([v, k]) => [v, t(k)]);
 const percent = (v: number) => tNumber(v, { style: "percent", maximumFractionDigits: 0 });
@@ -362,6 +363,13 @@ function GameMode() {
       </Check>
     </div>
   );
+  // T-2586: language for new station names (Auto follows game language; English prefers English/Latin; Local prefers local names)
+  const stationNamesLang = (
+    <div class="slider" data-tip={t("settingsTab.stationNameLangTip")}>
+      <span>{t("settingsTab.stationNameLang")}</span>
+      <Segmented<StationNameLang> options={worded(STATION_NAME_LANG_OPTIONS)} value={display.value.stationNameLang} onChange={(v) => setDisplay("stationNameLang", v)} />
+    </div>
+  );
   // T-3691, T-4711: the level buttons' range; track already further up or down draws and works whichever is picked
   const levels = (
     <div class="slider">
@@ -369,7 +377,7 @@ function GameMode() {
       <Segmented<TrackLevels> options={worded(LEVEL_OPTIONS)} value={display.value.trackLevels} onChange={(v) => setDisplay("trackLevels", v)} />
     </div>
   );
-  if (!m) return <><div class="h">{t("settingsTab.game")}</div>{playerChecks}{levels}</>;
+  if (!m) return <><div class="h">{t("settingsTab.game")}</div>{playerChecks}{stationNamesLang}{levels}</>;
   return (
     <>
       <div class="h">{t("settingsTab.game")}</div>
@@ -388,6 +396,7 @@ function GameMode() {
         </div>
       )}
       {playerChecks}
+      {stationNamesLang}
       {levels}
     </>
   );

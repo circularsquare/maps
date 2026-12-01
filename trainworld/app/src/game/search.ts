@@ -10,7 +10,7 @@ import { CITIES, type City } from "./cities";
 import { zoneAt } from "./zones";
 import { complexes } from "./complexView";
 import { lineDemand, stationDemand } from "./demand";
-import type { Place } from "./placeList";
+import { displayPlaceName, type Place } from "./placeList";
 import type { PlaceFound } from "./placeSearch";
 import { matchScore, normalise, PLACE_WEIGHT } from "./nameMatch";
 import { compass } from "./places";
@@ -116,7 +116,7 @@ export function search(query: string, found?: { q: string; hits: readonly PlaceF
   if (found?.q === q)
     for (const { place: p, score, near } of found.hits)
       scored.push({
-        hit: { kind: "place", name: p.name, place: p, lng: p.lng, lat: p.lat, city: "", far: !near },
+        hit: { kind: "place", name: displayPlaceName(p), place: p, lng: p.lng, lat: p.lat, city: "", far: !near },
         score, weight: (near ? NEAR_WEIGHT : 0) + (PLACE_WEIGHT[p.kind] ?? 0) + p.pop,
         cityOf: () => cityById(p.city),
       });

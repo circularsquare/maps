@@ -89,7 +89,7 @@ Chinese take theirs, as Intl (ICU) writes them for the locale.
 
 - Save data and anything stored: ids, kinds, slot keys, the names a player gave.
 - Station, line, zone and place names from the data (they are the data's, in their own language). Registry
-  cities are the exception (below).
+  cities, zones, basemap labels and CJK/Korean place search results are the exceptions (below).
 - Logs, `console.*`, thrown errors that only a developer sees, the `?debug` readouts, checks' output.
 - Message keys, CSS classes, `data-*` values other than `data-tip`, URLs.
 - The privacy and terms pages (the English is the binding text). The licence notices are on the about page
@@ -121,6 +121,13 @@ sheet and the map search box find a city by its shown name as well as its Latin 
 `isRegistryCity` stays on the Latin name). Every place a city's name is worded (hovers, the status tag, saves panel,
 guide, records, bubble tags, diagram labels) reads it through `tPlace`; an achievement record keeps the Latin name and
 is translated when shown.
+
+**Basemap labels and place search** (T-2586): basemap symbol layers prefer OpenMapTiles' `name:<lang>` property
+(`name:zh-Hans`/`name:zh-CN`/`name:zh` for Simplified Chinese; `name:zh-Hant`/`name:zh-TW`/`name:zh` for Traditional
+Chinese) before falling back to Positron's guarded English/Latin label, updated live without reloading tiles
+(`map/basemap.ts` `setBasemapLanguage`). In the search box, place-list hits show the place's native alias where the
+player's language reads it (`game/placeList.ts` `displayPlaceName`, for `ja`, `zh-Hans`, `zh-TW`, `ko`), using the
+local names Japan, China, Taiwan, Hong Kong and Korea already keep.
 
 ## Workers
 
@@ -181,8 +188,8 @@ Microsoft YaHei, Noto Sans SC (for the rare hanzi outside GB2312). It has no bol
 (notes/T-2936.md). Chinese never falls into Zen Maru, which lacks a third of common Simplified hanzi and draws
 Japanese glyph shapes. In Japanese and Chinese the page sets `text-autospace` (the small gap between hanzi or kana
 and Latin letters or digits, so messages carry no space for it); Japanese lines break between phrases
-(`word-break: auto-phrase`). The line height is the page's fixed 1.45 in every language. MapLibre's own CJK
-labels (`localIdeographFontFamily`) are not yet set per language (T-2586).
+(`word-break: auto-phrase`). The line height is the page's fixed 1.45 in every language. MapLibre's own CJK/Korean
+labels (`localIdeographFontFamily`, `map/mapView.ts` `ideographFont`) follow the language's font stack at startup (T-2586).
 
 ## The check
 

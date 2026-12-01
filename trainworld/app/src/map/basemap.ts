@@ -14,6 +14,7 @@ import * as maplibregl from "maplibre-gl";
 import { signal } from "@preact/signals";
 import { SHADES, type ShadeColours } from "../game/shades";
 import { display, SAT_INK_FLIP, shade, type Shade } from "../game/ui";
+import { language, type Lang } from "../i18n";
 import { styleUp } from "./styleReady";
 import { busRoadFilter, fastRoadExpr, railRoadFilter } from "./busRoads";
 import { townGeometry } from "./townArea";
@@ -185,6 +186,31 @@ const atContrast = (v: unknown, how: Fade, land: string, contrast: number) =>
   : how === "mute" && contrast < 1 && typeof v === "string" && HEX.test(v) ? mix(v, land, 1 - contrast) : v;
 /** Basemap symbol layers (not ours), whose visibility the "map labels" setting controls. */
 let basemapSymbols: string[] = [];
+/** T-2586: each symbol layer's guarded Positron text-field, before the player's language is preferred. */
+let basemapTextFields: { id: string; base: unknown }[] = [];
+let basemapLang: Lang = language.peek();
+
+/** OpenMapTiles `name:*` keys to prefer for a game language (empty for English, which Positron's own expression handles). */
+function langTextFields(lang: Lang): string[] {
+  if (lang === "en") return [];
+  if (lang === "zh-Hans") return ["name:zh-Hans", "name:zh-CN", "name:zh"];
+  if (lang === "zh-TW") return ["name:zh-Hant", "name:zh-TW", "name:zh"];
+  return [`name:${lang}`];
+}
+
+function localizeTextField(base: unknown, lang: Lang): unknown {
+  const keys = langTextFields(lang);
+  return keys.length ? ["coalesce", ...keys.map((k) => ["get", k]), base] : base;
+}
+
+/** T-2586: MapLibre's `localIdeographFontFamily` for CJK/Korean labels, matching the page's font stack (ui/style.css). */
+export function ideographFont(lang: Lang): string {
+  if (lang === "ja") return "'Zen Maru Gothic', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif";
+  if (lang === "zh-Hans") return "'Hanzi Round', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif";
+  if (lang === "zh-TW") return "'Huninn', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif";
+  if (lang === "ko") return "'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
+  return "sans-serif";
+}
 
 /** The first symbol layer's id: layers added before it draw under the basemap's labels. */
 export const firstSymbolId = (map: maplibregl.Map) => map.getStyle().layers.find((l) => l.type === "symbol")?.id;
@@ -334,6 +360,7 @@ export function loadBasemap(map: maplibregl.Map) {
     setSatellite(map, satelliteWanted);
     setBasemapShade(map, ...shadeAs);
     setBasemapLabels(map, ...labelsAs);
+    setBasemapLanguage(map, basemapLang);
     setHillshade(map, hillshadeOn);
     repaintRoadHints(map);
   });
@@ -350,6 +377,7 @@ function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecific
   const vector = style.sources[VECTOR_SOURCE];
   if (vector?.type === "vector" && vector.url) vector.url = routedTileJson(vector.url);
   basemapSymbols = [];
+  basemapTextFields = [];
   themed = [];
   missed = false;
   const light = paintFor(SHADES.light, false), dark = paintFor(SHADES.dark, true);
@@ -383,8 +411,10 @@ function restyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecific
       }
       if (layout["text-field"] !== undefined) {
         layout["text-font"] = FONT;
-        layout["text-field"] = guardEnglishName(layout["text-field"]);
-        if ((layout["symbol-placement"] ?? "point") === "point") layout["text-field"] = guardWrapMarks(layout["text-field"]);
+        let base = guardEnglishName(layout["text-field"]);
+        if ((layout["symbol-placement"] ?? "point") === "point") base = guardWrapMarks(base);
+        basemapTextFields.push({ id: layer.id, base });
+        layout["text-field"] = localizeTextField(base, basemapLang);
         // T-1692: plain one-colour text, no halo (a halo in the land colour shows as an outline over shade)
         paint["text-halo-width"] = 0;
         L["text-color"] = placeNameInk("light");
@@ -826,4 +856,12 @@ export function setBasemapLabels(map: maplibregl.Map, on: boolean, noCities = fa
   for (const id of basemapSymbols) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on && !(noCities && CITY_LABELS.has(id)) ? "visible" : "none");
 }
 let labelsAs: [boolean, boolean] = [true, false];
+
+/** T-2586: switches basemap labels to the player's language where OpenMapTiles carries it, without reloading tiles. */
+export function setBasemapLanguage(map: maplibregl.Map, lang: Lang) {
+  basemapLang = lang;
+  if (!styleUp(map)) return void (missed = true);
+  for (const { id, base } of basemapTextFields)
+    if (map.getLayer(id)) map.setLayoutProperty(id, "text-field", localizeTextField(base, lang) as maplibregl.DataDrivenPropertyValueSpecification<string>);
+}
 

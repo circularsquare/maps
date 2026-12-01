@@ -19,6 +19,9 @@ export type Tab = "build" | "lines" | "stations" | "money" | "cities" | "setting
 /** T-4711: Settings' Track levels: -3 to +3, -5 to +5, or any level */
 export type TrackLevels = "three" | "five" | "any";
 export const TRACK_LEVELS: readonly TrackLevels[] = ["three", "five", "any"];
+/** T-2586: Settings' New station names: follow the game's language, English/Latin, or local names */
+export type StationNameLang = "auto" | "english" | "local";
+export const STATION_NAME_LANGS: readonly StationNameLang[] = ["auto", "english", "local"];
 /** Tabs a remembered choice can name. */
 const TABS: Tab[] = ["build", "lines", "stations", "money", "cities", "settings"];
 export type Theme = "pink" | "blue" | "green";
@@ -124,6 +127,8 @@ export interface DisplaySettings {
   busOneWay: boolean;
   /** T-3759: new stations start bound to their complex's name (game/stationBinding.ts), in every game */
   bindNew: boolean;
+  /** T-2586: language for new station names: Auto (match game language), English, or Local */
+  stationNameLang: StationNameLang;
   /** T-3691, T-4711: the level buttons offer -3 to +3, -5 to +5, or any level (one level between a down and an up
    * arrow, to `LEVEL_CAP`), and the game's own tools (a ramp over track, a flyover) may go as far. Track already
    * further up or down draws and works whichever is picked */
@@ -205,6 +210,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   busOneWay: false,
   // T-3814: a new player names stations independently (an existing one keeps on, below)
   bindNew: false,
+  stationNameLang: "auto",
   trackLevels: "three",
   chartOtherLines: true,
   scheduleOffsets: false,
@@ -293,6 +299,7 @@ if (_moreCores && migratedDisplay.cores === undefined) migratedDisplay.cores = M
 // T-4711: "Use levels −5 to +5" ticked became Track levels' −5 to +5
 if (!TRACK_LEVELS.includes(migratedDisplay.trackLevels as TrackLevels)) migratedDisplay.trackLevels = _allLevels ? "five" : undefined;
 if (migratedDisplay.trackLevels === undefined) delete migratedDisplay.trackLevels;
+if (!STATION_NAME_LANGS.includes(migratedDisplay.stationNameLang as StationNameLang)) delete migratedDisplay.stationNameLang;
 // T-1244: Traffic, the default until T-1101, was stored with everything else; Elevation and Max speed stay
 const trackColour = (saved.v ?? 1) < 10
   ? oldDisplay?.trackColour === "height" || oldDisplay?.trackColour === "speed" ? oldDisplay.trackColour : DEFAULT_DISPLAY.trackColour

@@ -8,8 +8,9 @@ import type { Map as MlMap } from "maplibre-gl";
 import { compass } from "../game/places";
 import { M_PER_DEG, M_PER_DEG_LAT } from "../game/frame";
 import { countryAt, hoodsNear, placesNear, stationPlaceName, townsNear, type NearPlace } from "../game/placeList";
-import { language } from "../i18n";
-import { nativeCompass, nativeLang, nativeNumbered, nativeStation, readable, stationForm } from "../i18n/nativeNames";
+import { display } from "../game/ui";
+import { language, type Lang } from "../i18n";
+import { countryNativeLang, isLatin, nativeCompass, nativeLang, nativeNumbered, nativeStation, readable, stationForm, type NativeLang } from "../i18n/nativeNames";
 import { toLngLat, toLocal } from "./geo";
 import type { NetworkBuffers } from "./network";
 import { edgesNear } from "./snapIndex";
@@ -172,13 +173,55 @@ export function warmStreetNames(map: MlMap) {
 }
 
 
-/** A basemap feature's name: in the player's script where the tiles' own name is in it (T-3631), else Latin. */
+function tileLangProps(p: Record<string, any> | undefined, lang: Lang): unknown[] {
+  if (!p) return [];
+  if (lang === "en") return [p["name:en"], p.name_en];
+  if (lang === "zh-Hans") return [p["name:zh-Hans"], p["name:zh-CN"], p["name:zh"]];
+  if (lang === "zh-TW") return [p["name:zh-Hant"], p["name:zh-TW"], p["name:zh"]];
+  return [p[`name:${lang}`]];
+}
+
+const firstLatin = (vals: unknown[]): string | null => {
+  for (const v of vals) if (typeof v === "string" && isLatin(v)) return v;
+  return null;
+};
+
+/** A basemap feature's name, following Settings' New station names (T-3631, T-2586). */
 function nameOf(p: Record<string, any>, place?: { kind: string; country: string | undefined }): { name: string; native: boolean } | null {
-  const lang = nativeLang(language.peek());
-  const own = lang ? readable(p?.name, lang) ?? readable(p?.["name:nonlatin"], lang) : null;
-  if (own) return nativeStation(own) ? null : { name: place ? stationForm(own, place.kind, place.country) : own, native: true };
-  const latin = (p?.["name:latin"] || p?.name_en || p?.name) as string | undefined;
-  return latin ? { name: latin, native: false } : null;
+  const mode = display.peek().stationNameLang;
+  if (mode === "english") {
+    const n = firstLatin([p?.["name:en"], p?.name_en, p?.["name:latin"], p?.name]);
+    return n ? { name: n, native: false } : null;
+  }
+  if (mode === "local") {
+    const raw = (p?.name || p?.["name:latin"] || p?.name_en) as string | undefined;
+    if (!raw) return null;
+    const cl: NativeLang | null =
+      countryNativeLang(place?.country) ??
+      (/\p{Script=Hangul}/u.test(raw) ? "ko" : /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(raw) ? "ja" : /\p{Script=Han}/u.test(raw) ? "zh-Hans" : null);
+    if (cl) {
+      const own = readable(raw, cl);
+      if (own) return nativeStation(own) ? null : { name: place ? stationForm(own, place.kind, place.country) : own, native: true };
+    }
+    return { name: raw, native: false };
+  }
+  const lang = language.peek(), nl = nativeLang(lang);
+  if (nl) {
+    for (const v of [...tileLangProps(p, lang), p?.name, p?.["name:nonlatin"]]) {
+      const own = typeof v === "string" ? readable(v, nl) : null;
+      if (own) return nativeStation(own) ? null : { name: place ? stationForm(own, place.kind, place.country) : own, native: true };
+    }
+    const n = firstLatin([p?.["name:latin"], p?.name_en, p?.name]);
+    return n ? { name: n, native: false } : null;
+  }
+  if (lang === "en") {
+    const n = firstLatin([p?.["name:en"], p?.name_en, p?.["name:latin"], p?.name]);
+    return n ? { name: n, native: false } : null;
+  }
+  const loc = tileLangProps(p, lang).find((v): v is string => typeof v === "string" && v.length > 0);
+  if (loc) return { name: loc, native: false };
+  const n = firstLatin([p?.["name:latin"], p?.name_en, p?.name]);
+  return n ? { name: n, native: false } : null;
 }
 
 /** A name that ends in "station" ("Light Rail Station", "Penn Sta.", "Stn") is a stop's own label
@@ -271,7 +314,7 @@ export async function newStationName(map: MlMap, lng: number, lat: number, track
   if (s.street) return s.street;
   if (s.hood) return s.hood;
   const t = taken();
-  const listed = placeName(s.near, t) ?? tilePlace(map, lng, lat, t);
+  const listed = placeName(s.near, t) ?? s.town ?? tilePlace(map, lng, lat, t);
   if (listed) return listed;
   // i18n-ignore: the default name is saved with the station
   for (let k = 1; ; k++) if (!t.has(`Station ${k}`)) return `Station ${k}`;
@@ -294,11 +337,14 @@ export async function nextSuggestion(map: MlMap, lng: number, lat: number, curre
  * ("North Williamsburg"), or with a number ("Williamsburg 2"). Null when no place is near.
  */
 export function placeName(near: NearPlace[], taken: Set<string>): string | null {
-  if (!near.length) return null;
-  const first = near[0], name = stationPlaceName(first.place);
-  const free = near.find((n) => n.d <= first.d + PLACE_SLACK_M && !taken.has(stationPlaceName(n.place)));
-  if (free) return stationPlaceName(free.place);
-  const asked = nativeLang(language.peek()), lang = asked && readable(name, asked) === name ? asked : null;
+  const namedList = near.map((n) => ({ n, name: stationPlaceName(n.place) })).filter((x): x is { n: NearPlace; name: string } => !!x.name);
+  if (!namedList.length) return null;
+  const { n: first, name } = namedList[0];
+  const free = namedList.find((x) => x.n.d <= first.d + PLACE_SLACK_M && !taken.has(x.name));
+  if (free) return free.name;
+  const mode = display.peek().stationNameLang;
+  const asked = mode === "local" ? countryNativeLang(countryAt(first.place.lng, first.place.lat)) : mode === "auto" ? nativeLang(language.peek()) : null;
+  const lang = asked && readable(name, asked) === name ? asked : null;
   if (first.d > 150) {
     const way = compass(first.dx, first.dy);
     const named = lang ? nativeCompass(name, first.dx, first.dy, lang) : `${way[0].toUpperCase()}${way.slice(1)} ${name}`;

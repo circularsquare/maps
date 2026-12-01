@@ -5,7 +5,8 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre 6 looks for its worker beside its own module, which Vite bundles away; hand it the URL.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { loadBasemap } from "./basemap";
+import { ideographFont, loadBasemap } from "./basemap";
+import { language } from "../i18n";
 import { styleUp } from "./styleReady";
 import { cityById, cityWithin, hashView, rememberView } from "../game/cities";
 import { display, tool } from "../game/ui";
@@ -48,6 +49,8 @@ export function createMap(container: HTMLElement): maplibregl.Map {
     dragRotate: false,
     pitchWithRotate: false,
     maxPitch: 0,
+    // T-2586: browser-drawn CJK/Korean basemap labels follow the player's language font stack
+    localIdeographFontFamily: ideographFont(language.peek()),
     // T-2794: a DPR 3 phone holds nearly twice the canvas memory of DPR 2 in every context
     ...(cappedPixelRatio() !== null ? { pixelRatio: cappedPixelRatio()! } : {}),
   });

@@ -24,7 +24,7 @@ import { locateLine, locateStation, playerMovedCamera } from "./locate";
 import { goToCity } from "./Cities";
 import { Chip } from "./widgets";
 import { shapeOf } from "../game/lineShapeState";
-import { t } from "../i18n";
+import { language, t } from "../i18n";
 
 /** The zoom a town or neighbourhood opens at (T-177), by its OSM kind: a town whole, a
  * neighbourhood at street level. */
@@ -92,7 +92,8 @@ export function Search() {
   }, [query]);
   const w = world.value; // results follow the network
   const found = placeResults.value; // and the worker's towns as they arrive (T-4004)
-  const hits = useMemo(() => (open ? search(searched, found) : []), [open, searched, w?.save.stations, w?.save.lines, found]);
+  const lang = language.value;
+  const hits = useMemo(() => (open ? search(searched, found) : []), [open, searched, w?.save.stations, w?.save.lines, found, lang]);
   const settled = searched === query;
   // T-4004: towns arriving later keep the row the player moved to under the cursor
   const moved = useRef<string | null>(null);

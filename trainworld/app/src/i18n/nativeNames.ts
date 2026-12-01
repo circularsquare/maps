@@ -9,6 +9,30 @@ import type { Lang } from "./intl";
 export type NativeLang = "ja" | "zh-Hans" | "zh-TW" | "ko";
 export const nativeLang = (l: Lang): NativeLang | null => (l === "ja" || l === "zh-Hans" || l === "zh-TW" || l === "ko" ? l : null);
 
+const LATIN = /^[\p{Script=Latin}\p{M}\d\s\p{P}\p{S}]*$/u;
+/** Every letter is a Latin one, and there is at least one letter. */
+export const isLatin = (s: string | undefined): s is string => !!s && /\p{L}/u.test(s) && LATIN.test(s);
+
+const COUNTRY_NATIVE: Record<string, NativeLang> = {
+  JP: "ja",
+  CN: "zh-Hans",
+  TW: "zh-TW",
+  HK: "zh-TW",
+  MO: "zh-TW",
+  KR: "ko",
+};
+/** The local CJK/Korean script for a country code, or null for other countries. */
+export const countryNativeLang = (country: string | undefined): NativeLang | null => (country ? COUNTRY_NATIVE[country] ?? null : null);
+
+/** A place's full name in the language's script (for search results; keeps administrative suffixes). */
+export function nativeDisplayName(names: readonly string[], lang: NativeLang): string | null {
+  for (const raw of names) {
+    const r = readable(raw, lang);
+    if (r && !nativeStation(r)) return r;
+  }
+  return null;
+}
+
 const READS: Record<NativeLang, RegExp> = {
   ja: /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・々〆ヶヵ0-9０-９]+$/u,
   "zh-Hans": /^[\p{Script=Han}〇·・0-9]+$/u,
