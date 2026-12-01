@@ -2,7 +2,7 @@
 
 import { DemandApi, EverydayApi, MarketPacks, wasm_memory_bytes } from "../wasm/demand/sim";
 import { cityById, lonLatToCity, marketWorld, widenBox, zoneBox, type CityId } from "../game/cities";
-import type { Attraction } from "../game/attractions";
+import { EMPTY_ATTRACTIONS, type AttractionPoints } from "../game/attractions";
 import { EVERYDAY_KEYS } from "../game/purposes";
 import { PERIODS } from "../game/periods";
 import type { BareFigures, MarketPack, OpenRejected, ToDemand } from "./demandProtocol";
@@ -133,20 +133,22 @@ function opened(packs: { id: CityId }[], isBare: boolean, rejected: OpenRejected
 }
 
 /** T-263: the world's attractions, loaded with the WASM */
-let attractions: Attraction[] = [];
-export function putAttractions(v: Attraction[]) { attractions = v; }
+let attractions: AttractionPoints = EMPTY_ATTRACTIONS;
+export function putAttractions(v: AttractionPoints) { attractions = v; }
 /** T-4696: the page's list, when it comes (`init`'s `attractionsFollow`) */
-export let attractionsArrive: (rows: Attraction[]) => void = () => {};
-export const attractionsSent = new Promise<Attraction[]>((r) => { attractionsArrive = r; });
+export let attractionsArrive: (rows: AttractionPoints) => void = () => {};
+export const attractionsSent = new Promise<AttractionPoints>((r) => { attractionsArrive = r; });
 /** The attractions in or near a zone's box, as `EverydayApi.beside_with` takes them: x, y in the
  * pack's frame and visitors a year (the layer keeps those within reach of one of its cells). */
 function attractionsIn(id: CityId): Float32Array {
   const [w, s, e, n] = widenBox(zoneBox(cityById(id)), 1000);
   const out: number[] = [];
-  for (const t of attractions) {
-    if (t.lng < w || t.lng > e || t.lat < s || t.lat > n) continue;
-    const { x, y } = lonLatToCity(t.lng, t.lat, id);
-    out.push(x, y, t.visitors);
+  const { n: total, lng, lat, visitors } = attractions;
+  for (let i = 0; i < total; i++) {
+    const alng = lng[i], alat = lat[i];
+    if (alng < w || alng > e || alat < s || alat > n) continue;
+    const { x, y } = lonLatToCity(alng, alat, id);
+    out.push(x, y, visitors[i]);
   }
   return Float32Array.from(out);
 }

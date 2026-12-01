@@ -16,7 +16,7 @@ import { PERIODS } from "../game/periods";
 import { strengths } from "../game/moneyTiming";
 import { setBandCheck, setBandMode } from "../map/lineBands";
 import { setNetCheck } from "../map/network";
-import { placeOutlines, readOutlinesForPlaces } from "../map/coarseOutlines";
+import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
@@ -168,7 +168,7 @@ onmessage = (e: MessageEvent<ToClock>) => {
     return;
   }
   // T-2802: at once, not behind init's queue, which a save's summary can wait on
-  if (msg.kind === "outlines") return outlinesIn(msg.packed && placeOutlines(msg.packed));
+  if (msg.kind === "outlines") return outlinesIn(msg.packed);
   // T-3707: at once, so a game loading now is marked too; the queue below marks the game in hand
   if (msg.kind === "moneyFrozen") return putMoneyFrozen(true); // T-3851
   if (msg.kind === "modded") putPageModded([...new Set([...pageModded, ...msg.why.filter((x) => typeof x === "string")])].slice(0, 16));

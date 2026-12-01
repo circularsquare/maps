@@ -3,7 +3,7 @@
 // OutlineEdges' maps and the decoded rings took about 140 MB of the page for the world's 4,045 zones
 // (notes/T-3472.md); this takes about 5 MB beside the packed file, worked out once off the main thread.
 import type { Feature, MultiLineString, Position } from "geojson";
-import type { PackedOutlines } from "./coarseOutlines";
+import { forEachRingXY, type PackedOutlines } from "./coarseOutlines";
 
 /** `partner[p]`: the other zone (an index into the packed ids) holding the border from point `p` (data index / 2)
  * to the next point of its ring; -1 for none, -2 for two or more others, listed in `more` with the zone itself. */
@@ -12,7 +12,7 @@ export type CoarseTopology = { partner: Int32Array; more: Map<number, number[]> 
 /** Each point's partner across the border it starts: the file repeats a shared run's vertices in both zones (T-799),
  * so a border two zones hold is the same pair of points in each. About 0.3 s and 60 MB passing for the world. */
 export function coarseTopology(p: PackedOutlines): CoarseTopology {
-  const { data, zoneRing, ringAt } = p, P = data.length >> 1;
+  const { zoneRing, ringAt } = p, P = ringAt[ringAt.length - 1] >> 1;
   let size = 1 << 12;
   while (size < P * 1.5) size *= 2;
   const mask = size - 1;
@@ -23,17 +23,14 @@ export function coarseTopology(p: PackedOutlines): CoarseTopology {
     const kx = new Int32Array(size), ky = new Int32Array(size), kid = new Int32Array(size).fill(-1);
     let n = 0;
     for (let z = 0; z < p.ids.length; z++) for (let r = zoneRing[z]; r < zoneRing[z + 1]; r++) {
-      let x = 0, y = 0;
-      for (let i = ringAt[r]; i < ringAt[r + 1]; i += 2) {
-        x += data[i]; y += data[i + 1];
-        const pt = i >> 1;
+      forEachRingXY(p, r, (pt, x, y) => {
         zoneOf[pt] = z;
         for (let s = hash(x, y); ; s = (s + 1) & mask) {
           const k = kid[s];
           if (k < 0) { kx[s] = x; ky[s] = y; kid[s] = n; vid[pt] = n++; break; }
           if (kx[s] === x && ky[s] === y) { vid[pt] = k; break; }
         }
-      }
+      });
     }
   }
   // each border by its two vertices: the first and second point starting it, any more apart
@@ -136,12 +133,12 @@ export class CoarseEdges {
   }
 
   private zoneLines(k: number): Feature<MultiLineString> | null {
-    const { data, zoneRing, ringAt, q } = this.p, coordinates: Position[][] = [];
+    const { zoneRing, ringAt, q } = this.p, coordinates: Position[][] = [];
     for (let r = zoneRing[k]; r < zoneRing[k + 1]; r++) {
       const a0 = ringAt[r], n = (ringAt[r + 1] - a0) >> 1, base = a0 >> 1;
       if (n < 2) continue;
       const ring: Position[] = new Array(n + 1);
-      for (let i = 0, x = 0, y = 0; i < n; i++) { x += data[a0 + 2 * i]; y += data[a0 + 2 * i + 1]; ring[i] = [x / q, y / q]; }
+      forEachRingXY(this.p, r, (pt, x, y) => { ring[pt - base] = [x / q, y / q]; });
       ring[n] = ring[0];
       let start = -1;
       for (let i = 0; i < n && start < 0; i++) if (!this.draws(k, base + i)) start = i;

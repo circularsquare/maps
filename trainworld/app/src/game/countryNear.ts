@@ -3,7 +3,7 @@
 // takes 5 km of sea, so a strait under about 10 km touches); a gap is the shortest distance between the two countries'
 // outer vertices (not shared by two zones of one country), searched on a grid, wider and sparser in turn until ten
 // countries are found. Run in workers/countryNear.worker.ts. The search does not cross the antimeridian.
-import type { PackedOutlines } from "../map/coarseOutlines";
+import { forEachRingXY, type PackedOutlines } from "../map/coarseOutlines";
 
 export interface NearAsk { packed: PackedOutlines; countries: string[]; cc: string }
 /** `touching`: the countries sharing a vertex with `cc`; `gaps`: km to each country found, 0 for those touching */
@@ -14,7 +14,7 @@ const WANT = 10;
 const PASSES: [number, number, number][] = [[0.5, 1, 6], [2, 4, 6], [8, 16, 6]];
 
 export function nearCountries({ packed: p, countries, cc }: NearAsk): NearCountries {
-  const { data, zoneRing, ringAt, q, ids } = p, P = data.length >> 1;
+  const { zoneRing, ringAt, q, ids } = p, P = ringAt[ringAt.length - 1] >> 1;
   const codes = [...new Set(countries.filter((c) => c))], ci = new Map(codes.map((c, i) => [c, i]));
   const me = ci.get(cc);
   if (me === undefined) return { touching: [], gaps: {} };
@@ -22,8 +22,7 @@ export function nearCountries({ packed: p, countries, cc }: NearAsk): NearCountr
   for (let z = 0; z < ids.length; z++) {
     const c = ci.get(countries[z]) ?? -1;
     for (let r = zoneRing[z]; r < zoneRing[z + 1]; r++) {
-      let x = 0, y = 0;
-      for (let i = ringAt[r]; i < ringAt[r + 1]; i += 2) { x += data[i]; y += data[i + 1]; const pt = i >> 1; xs[pt] = x; ys[pt] = y; cs[pt] = c; }
+      forEachRingXY(p, r, (pt, x, y) => { xs[pt] = x; ys[pt] = y; cs[pt] = c; });
     }
   }
   // each vertex once (open addressing, as coarseEdges.ts): the first point at it, whether `me` is there

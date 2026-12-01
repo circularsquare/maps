@@ -2,7 +2,7 @@ import type { CityId } from "../game/cities";
 import type { CorridorBook, CorridorRows } from "../game/demand";
 import type { FrameSpec } from "../game/frame";
 import type { FareArea } from "../game/fareCurve";
-import type { Attraction } from "../game/attractions";
+import type { AttractionPoints } from "../game/attractions";
 import { PERIODS } from "../game/periods";
 import type { AsideAnswer, AsideShown, Snapshot } from "./demandShown";
 
@@ -369,8 +369,8 @@ export type ToDemand =
   /** T-1174, dev server only (`twDemand.client.debugPanic`): make this worker's WASM panic, `now`
    * or in the running solve's next step */
   | { kind: "debugPanic"; when: "now" | "solve" | "stall"; oom?: boolean }
-  /** T-4696: the world's attractions, as the page loaded them (`init`'s `attractionsFollow`) */
-  | { kind: "attractions"; rows: Attraction[] }
+  /** T-4696, T-3160: the world's attractions as typed columns (`init`'s `attractionsFollow`) */
+  | { kind: "attractions"; rows: AttractionPoints }
   /** T-1205: the pool has shrunk: this worker's periods from now on (`init`'s `periods`, `groups`) */
   | { kind: "periods"; periods: number[]; groups?: number[][]; markets?: number[]; share?: boolean }
   /** T-1607: a period's loads from the worker solving the other side of it (`FromDemand` "loads") */

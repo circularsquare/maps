@@ -15,39 +15,49 @@ export type OutlineFile = { q: number; zones: Record<string, number[][]>; water?
 type Outlines = ReadonlyMap<string, MultiPolygon>;
 let read: Promise<{ zones: Outlines; water: Outlines; packed: PackedOutlines | null }> | null = null;
 
-/** T-2802: the file's zones as typed arrays, which a worker takes as a copy in place of fetching and parsing the
- * file itself (an 11 MB string and about 35 MB of arrays a context): zone `k` (`ids[k]`) has rings `zoneRing[k]` to
- * `zoneRing[k + 1]`, and ring `r` is `data[ringAt[r]]` to `data[ringAt[r + 1]]`, the file's deltas. */
-export type PackedOutlines = { q: number; ids: string[]; zoneRing: Uint32Array; ringAt: Uint32Array; data: Int32Array };
+/** T-2802, T-4184, T-3160: the file's zones as zigzag varints (one byte for a third of the deltas, two for nearly all
+ * the rest: about 4.7 MB where Int32 took 11.8 MB), shared with the workers as a copy: zone `k` (`ids[k]`) has rings
+ * `zoneRing[k]` to `zoneRing[k + 1]`, and ring `r` has `ringAt[r + 1] - ringAt[r]` deltas encoded in
+ * `bytes[byteAt[r]]` to `bytes[byteAt[r + 1]]`. */
+export type PackedOutlines = { q: number; ids: string[]; zoneRing: Uint32Array; ringAt: Uint32Array; byteAt: Uint32Array; bytes: Uint8Array };
 
 function pack(from: Record<string, number[][]> | undefined, q: number): PackedOutlines {
   const ids = Object.keys(from ?? {});
-  let rings = 0, n = 0;
-  for (const id of ids) for (const r of from![id]) { rings++; n += r.length; }
-  const zoneRing = new Uint32Array(ids.length + 1), ringAt = new Uint32Array(rings + 1), data = new Int32Array(n);
-  let ri = 0, at = 0;
+  let rings = 0, size = 0;
+  for (const id of ids) for (const r of from![id]) {
+    rings++;
+    for (let i = 0; i < r.length; i++) {
+      // zigzag: 0, -1, 1, -2 ... as 0, 1, 2, 3 ..., every Int32 an unsigned 32-bit number
+      const v = r[i] | 0, z = ((v << 1) ^ (v >> 31)) >>> 0;
+      size += z < 0x80 ? 1 : z < 0x4000 ? 2 : z < 0x200000 ? 3 : z < 0x10000000 ? 4 : 5;
+    }
+  }
+  const zoneRing = new Uint32Array(ids.length + 1), ringAt = new Uint32Array(rings + 1);
+  const byteAt = new Uint32Array(rings + 1), bytes = new Uint8Array(size);
+  let ri = 0, at = 0, o = 0;
   ids.forEach((id, k) => {
     zoneRing[k] = ri;
-    for (const r of from![id]) { ringAt[ri++] = at; data.set(r, at); at += r.length; }
+    for (const r of from![id]) {
+      ringAt[ri] = at;
+      byteAt[ri] = o;
+      for (let i = 0; i < r.length; i++) {
+        const v = r[i] | 0;
+        let z = ((v << 1) ^ (v >> 31)) >>> 0;
+        while (z >= 0x80) (bytes[o++] = (z & 0x7f) | 0x80), (z >>>= 7);
+        bytes[o++] = z;
+      }
+      at += r.length;
+      ri++;
+    }
   });
   zoneRing[ids.length] = ri;
   ringAt[rings] = at;
-  return { q, ids, zoneRing, ringAt, data };
-}
-
-/** Each zone's rings in `p` as views on its data, by zone id. */
-export function packedRings(p: PackedOutlines): Map<string, Int32Array[]> {
-  const out = new Map<string, Int32Array[]>();
-  p.ids.forEach((id, k) => {
-    const rs: Int32Array[] = [];
-    for (let r = p.zoneRing[k]; r < p.zoneRing[k + 1]; r++) rs.push(p.data.subarray(p.ringAt[r], p.ringAt[r + 1]));
-    out.set(id, rs);
-  });
-  return out;
+  byteAt[rings] = o;
+  return { q, ids, zoneRing, ringAt, byteAt, bytes };
 }
 
 /** T-2802: the zones' outlines for a worker (the clock's place names, the realm shade); null when the file is
- * unavailable. Posting it copies its arrays, about 12 MB. */
+ * unavailable. Posting it copies its arrays, about 4.8 MB. */
 export function packedOutlines(): Promise<PackedOutlines | null> {
   return (read ??= load()).then((r) => r.packed);
 }
@@ -66,27 +76,27 @@ export function coarseWater(): Promise<Outlines> {
   return (read ??= load()).then((r) => r.water);
 }
 
-/** One zone's rings of the file as a MultiPolygon, each ring closed. */
-function polygons(rings: ArrayLike<number>[], q: number): MultiPolygon {
-  return {
-    type: "MultiPolygon",
-    coordinates: rings.map((flat) => {
-      const d = decodeRing(flat, q), ring: number[][] = [];
-      for (let i = 0; i < d.length; i += 2) ring.push([d[i], d[i + 1]]);
-      ring.push([...ring[0]]);
-      return [ring];
-    }),
-  };
+/** One zone's rings of `p` as a MultiPolygon, each ring closed. */
+function polygons(p: PackedOutlines, k: number): MultiPolygon {
+  const coordinates: number[][][][] = [];
+  for (let r = p.zoneRing[k]; r < p.zoneRing[k + 1]; r++) {
+    const d = decodeRing(p, r), ring: number[][] = [];
+    for (let i = 0; i < d.length; i += 2) ring.push([d[i], d[i + 1]]);
+    ring.push([...ring[0]]);
+    coordinates.push([ring]);
+  }
+  return { type: "MultiPolygon", coordinates };
 }
 
-/** T-2794, T-3491: the outlines. Every zone's rings stay as the file's deltas in typed arrays (about 8 MB in all)
+/** T-2794, T-3491, T-3160: the outlines. Every zone's rings stay as zigzag varints (about 4.8 MB in all)
  * and become a MultiPolygon when asked for, the last few kept, where the decoded polygons of the whole world take
  * over 50 MB of a page. */
 class CompactOutlines implements Outlines {
+  private index = new Map<string, number>();
   private recent = new Map<string, MultiPolygon>();
-  constructor(private rings: Map<string, Int32Array[]>, private q: number) {}
-  get size() { return this.rings.size; }
-  has(id: string) { return this.rings.has(id); }
+  constructor(private p: PackedOutlines) { p.ids.forEach((id, k) => this.index.set(id, k)); }
+  get size() { return this.index.size; }
+  has(id: string) { return this.index.has(id); }
   get(id: string) {
     let g = this.recent.get(id);
     if (g) {
@@ -94,27 +104,51 @@ class CompactOutlines implements Outlines {
       this.recent.set(id, g);
       return g;
     }
-    const r = this.rings.get(id);
-    if (!r) return undefined;
-    g = polygons(r, this.q);
+    const k = this.index.get(id);
+    if (k === undefined) return undefined;
+    g = polygons(this.p, k);
     this.recent.set(id, g);
     if (this.recent.size > 64) this.recent.delete(this.recent.keys().next().value as string);
     return g;
   }
-  keys() { return this.rings.keys(); }
-  *values(): MapIterator<MultiPolygon> { for (const r of this.rings.values()) yield polygons(r, this.q); }
-  *entries(): MapIterator<[string, MultiPolygon]> { for (const [id, r] of this.rings) yield [id, polygons(r, this.q)]; }
+  keys() { return this.index.keys(); }
+  *values(): MapIterator<MultiPolygon> { for (let k = 0; k < this.p.ids.length; k++) yield polygons(this.p, k); }
+  *entries(): MapIterator<[string, MultiPolygon]> { for (let k = 0; k < this.p.ids.length; k++) yield [this.p.ids[k], polygons(this.p, k)]; }
   [Symbol.iterator]() { return this.entries(); }
   forEach(f: (g: MultiPolygon, id: string, m: Outlines) => void) { for (const [id, g] of this.entries()) f(g, id, this); }
 }
 
-const compact = (p: PackedOutlines) => new CompactOutlines(packedRings(p), p.q);
+const compact = (p: PackedOutlines) => new CompactOutlines(p);
 
-/** One ring of the file as lon, lat pairs, flat and open. */
-export function decodeRing(flat: ArrayLike<number>, q: number): Float64Array {
-  const out = new Float64Array(flat.length);
-  let x = 0, y = 0;
-  for (let i = 0; i < flat.length; i += 2) { out[i] = (x += flat[i]) / q; out[i + 1] = (y += flat[i + 1]) / q; }
+/** Walk ring `r` of `p` as integer coordinates (x, y) before dividing by `p.q`, with each point's global index `pt`. */
+export function forEachRingXY(p: PackedOutlines, r: number, f: (pt: number, x: number, y: number) => void): void {
+  const b = p.bytes, end = p.ringAt[r + 1] >> 1;
+  let o = p.byteAt[r], x = 0, y = 0;
+  for (let pt = p.ringAt[r] >> 1; pt < end; pt++) {
+    let z = 0, s = 0, c: number;
+    do (c = b[o++]), (z |= (c & 127) << s), (s += 7); while (c & 128);
+    x += (z >>> 1) ^ -(z & 1);
+    z = 0; s = 0;
+    do (c = b[o++]), (z |= (c & 127) << s), (s += 7); while (c & 128);
+    y += (z >>> 1) ^ -(z & 1);
+    f(pt, x, y);
+  }
+}
+
+/** Ring `r` of `p` as lon, lat pairs, flat and open. */
+export function decodeRing(p: PackedOutlines, r: number): Float64Array {
+  const out = new Float64Array(p.ringAt[r + 1] - p.ringAt[r]), b = p.bytes, q = p.q;
+  let o = p.byteAt[r], x = 0, y = 0;
+  for (let i = 0; i < out.length; i += 2) {
+    let z = 0, s = 0, c: number;
+    do (c = b[o++]), (z |= (c & 127) << s), (s += 7); while (c & 128);
+    x += (z >>> 1) ^ -(z & 1);
+    z = 0; s = 0;
+    do (c = b[o++]), (z |= (c & 127) << s), (s += 7); while (c & 128);
+    y += (z >>> 1) ^ -(z & 1);
+    out[i] = x / q;
+    out[i + 1] = y / q;
+  }
   return out;
 }
 
@@ -193,54 +227,14 @@ function placeBy(rings: (id: string) => Float64Array[] | undefined) {
   });
 }
 
-/** T-4184: the clock worker's copy of `PackedOutlines`: the file's deltas as zigzag varints (one byte for a third of
- * them, two for nearly all the rest: 4.7 MB where the Int32 copy took 11.5), ring `r` from byte `byteAt[r]` with
- * `ringAt[r + 1] - ringAt[r]` numbers. Read back, the same integers. */
-export type PlaceOutlines = { q: number; ids: string[]; zoneRing: Uint32Array; ringAt: Uint32Array; byteAt: Uint32Array; bytes: Uint8Array };
-
-export function placeOutlines(p: PackedOutlines): PlaceOutlines {
-  const d = p.data, rings = p.ringAt.length - 1;
-  // zigzag: 0, -1, 1, -2 ... as 0, 1, 2, 3 ..., every Int32 an unsigned 32-bit number
-  let size = 0;
-  for (let i = 0; i < d.length; i++) {
-    const z = ((d[i] << 1) ^ (d[i] >> 31)) >>> 0;
-    size += z < 0x80 ? 1 : z < 0x4000 ? 2 : z < 0x200000 ? 3 : z < 0x10000000 ? 4 : 5;
-  }
-  const bytes = new Uint8Array(size), byteAt = new Uint32Array(rings + 1);
-  let o = 0;
-  for (let r = 0; r < rings; r++) {
-    byteAt[r] = o;
-    for (let i = p.ringAt[r]; i < p.ringAt[r + 1]; i++) {
-      let z = ((d[i] << 1) ^ (d[i] >> 31)) >>> 0;
-      while (z >= 0x80) (bytes[o++] = (z & 0x7f) | 0x80), (z >>>= 7);
-      bytes[o++] = z;
-    }
-  }
-  byteAt[rings] = o;
-  return { q: p.q, ids: p.ids, zoneRing: p.zoneRing, ringAt: p.ringAt, byteAt, bytes };
-}
-
-/** Ring `r` of `v` as `decodeRing` gives it from the packed deltas. */
-function decodePlaceRing(v: PlaceOutlines, r: number): Float64Array {
-  const out = new Float64Array(v.ringAt[r + 1] - v.ringAt[r]), b = v.bytes;
-  let o = v.byteAt[r], x = 0, y = 0;
-  for (let i = 0; i < out.length; i++) {
-    let z = 0, m = 1, c: number;
-    do (c = b[o++]), (z += (c & 127) * m), (m *= 128); while (c & 128);
-    const dv = z % 2 ? -(z + 1) / 2 : z / 2;
-    out[i] = i % 2 ? (y += dv) / v.q : (x += dv) / v.q;
-  }
-  return out;
-}
-
 /** The clock worker's outlines (T-1265, T-2802), each zone decoded when a place near it is first asked about. */
-export function readOutlinesForPlaces(v: PlaceOutlines): void {
+export function readOutlinesForPlaces(v: PackedOutlines): void {
   const zone = new Map(v.ids.map((id, k) => [id, k]));
   placeBy((id) => {
     const k = zone.get(id);
     if (k === undefined) return undefined;
     const out: Float64Array[] = [];
-    for (let r = v.zoneRing[k]; r < v.zoneRing[k + 1]; r++) out.push(decodePlaceRing(v, r));
+    for (let r = v.zoneRing[k]; r < v.zoneRing[k + 1]; r++) out.push(decodeRing(v, r));
     return out;
   });
 }

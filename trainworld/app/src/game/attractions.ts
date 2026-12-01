@@ -1,43 +1,91 @@
 // Attractions (T-263, docs/demand-sources.md 4.5): museums, zoos, theme parks, temples, castles and
 // the like from Wikidata, each with its visitors a year (attractions.json, pipeline/attractions_json.py),
-// fetched as its own chunk. The demand workers hand each pack's to its everyday layer
-// (`EverydayApi.beside_with`); the map marks them (map/attractionMarks.ts). Plain data: the demand
-// workers import it too.
+// fetched as a JSON asset and held as typed arrays (T-3160: no JS chunk source resident, no ~32k JS objects).
+// The demand workers hand each pack's to its everyday layer (`EverydayApi.beside_with`); the map marks them
+// (map/attractionMarks.ts). Plain data: the demand workers import it too.
 
 import { AVERAGE_DAY, AWAY_DAY, BACK_DAY, OUT_DAY, type DemandDay } from "./days";
+import { patientFetch } from "../workers/patientFetch";
 
-export interface Attraction {
-  /** the Wikidata item's number (Q-id without the Q); an OpenStreetMap place has a negative one (T-2667) */
-  id: number;
-  name: string;
-  lng: number;
-  lat: number;
+/** Numeric columns of every attraction in the world, largest first: what the demand workers need. */
+export interface AttractionPoints {
+  n: number;
+  lng: Float64Array;
+  lat: Float64Array;
   /** visitors a year: Wikidata's figure, or a share of a budget by page views (pipeline/attractions_json.py) */
-  visitors: number;
+  visitors: Float64Array;
 }
+
+/** The page's full table: numeric columns plus UTF-8 names packed into one byte buffer, decoded on hover. */
+export interface Attractions extends AttractionPoints {
+  nameAt: Uint32Array;
+  nameBytes: Uint8Array;
+}
+
+export const EMPTY_ATTRACTIONS: Attractions = {
+  n: 0,
+  lng: new Float64Array(0),
+  lat: new Float64Array(0),
+  visitors: new Float64Array(0),
+  nameAt: new Uint32Array(1),
+  nameBytes: new Uint8Array(0),
+};
 
 type Row = [number, string, number, number, number, number];
 
-let data: Promise<Attraction[]> | null = null;
-let loaded: Attraction[] = [];
+const ATTRACTIONS_URL = new URL("./attractions.json", import.meta.url).href;
+const dec = new TextDecoder();
+
+/** Attraction `i`'s display name from `a`. */
+export const attractionName = (a: Attractions, i: number): string =>
+  dec.decode(a.nameBytes.subarray(a.nameAt[i], a.nameAt[i + 1]));
+
+function packAttractions(rows: Row[]): Attractions {
+  const n = rows.length;
+  const lng = new Float64Array(n), lat = new Float64Array(n), visitors = new Float64Array(n);
+  const nameAt = new Uint32Array(n + 1);
+  const enc = new TextEncoder();
+  let cap = Math.max(256, n * 32), buf = new Uint8Array(cap), off = 0;
+  for (let i = 0; i < n; i++) {
+    const [, name, x, y, v] = rows[i];
+    lng[i] = x; lat[i] = y; visitors[i] = v;
+    nameAt[i] = off;
+    const need = off + name.length * 3;
+    if (need > cap) {
+      while (cap < need) cap *= 2;
+      const next = new Uint8Array(cap);
+      next.set(buf.subarray(0, off));
+      buf = next;
+    }
+    off += enc.encodeInto(name, buf.subarray(off)).written;
+  }
+  nameAt[n] = off;
+  return { n, lng, lat, visitors, nameAt, nameBytes: buf.slice(0, off) };
+}
+
+let data: Promise<Attractions> | null = null;
+let loaded: AttractionPoints = EMPTY_ATTRACTIONS;
 
 /** Every attraction in the world, largest first; empty if the file does not load. */
-export function loadAttractions(): Promise<Attraction[]> {
-  return (data ??= import("./attractions.json").then(
-    (m) => (loaded = ((m.default as unknown as { rows: Row[] }).rows).map(([id, name, lng, lat, visitors]) => ({ id, name, lng, lat, visitors }))),
-    () => { data = null; return []; },
-  ));
+export function loadAttractions(): Promise<Attractions> {
+  return (data ??= patientFetch(ATTRACTIONS_URL)
+    .then((r) => (r.ok ? (r.json() as Promise<{ rows: Row[] }>) : Promise.reject(new Error(`attractions: ${r.status}`))))
+    .then((m) => {
+      const packed = packAttractions(m.rows);
+      loaded = packed;
+      return packed;
+    })
+    .catch(() => { data = null; return EMPTY_ATTRACTIONS; }));
 }
 
 /** The attractions a demand worker was handed by the page (T-4696), which fetched the file once for all of them. */
-export function setAttractions(rows: Attraction[]): void {
+export function setAttractions(rows: AttractionPoints): void {
   loaded = rows;
-  data = Promise.resolve(rows);
 }
 
-/** The attractions once `loadAttractions` has them, else none (T-1374: the demand workers load
+/** The attractions once `loadAttractions` or `setAttractions` has them, else empty (T-1374: the demand workers load
  * them before they compose the market). */
-export const attractionsLoaded = (): readonly Attraction[] => loaded;
+export const attractionsLoaded = (): AttractionPoints => loaded;
 
 /** Social outings' Saturday and Sunday per weekday (sim/src/demand/days.rs `DAY_RATE`), which
  * attractions take. */

@@ -61,7 +61,9 @@ export function marketWorld(rowsText: string): string {
   const eps = (REGISTRY.market.rule as { eps: number }).eps;
   const withFw = (r: { country?: string }) => ({ ...r, fw: fareWeight(r.country), cu: carUsdPerKm(r.country), fg: incomeGroups(r.country, eps).flatMap((g) => [g.share, g.factor]) });
   // T-1374: the attractions, for how touristy each zone is (a superholiday's lean)
-  const attractions = attractionsLoaded().map((a) => [a.lng, a.lat, a.visitors]);
+  const att = attractionsLoaded();
+  const attractions: [number, number, number][] = new Array(att.n);
+  for (let i = 0; i < att.n; i++) attractions[i] = [att.lng[i], att.lat[i], att.visitors[i]];
   return JSON.stringify({ frame: REGISTRY.market.frame, rule: REGISTRY.market.rule, places: REGISTRY.market.places.length, rows: CITIES.flatMap((c) => { const r = rows[c.id]; return r ? [withFw(r)] : []; }), closed: CLOSED_BORDERS, attractions });
 }
 

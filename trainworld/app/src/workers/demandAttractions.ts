@@ -5,5 +5,5 @@ import { loadAttractions } from "../game/attractions";
 import type { ToDemand } from "./demandProtocol";
 
 export function postAttractions(w: Worker): void {
-  void loadAttractions().then((rows) => w.postMessage({ kind: "attractions", rows } satisfies ToDemand));
+  void loadAttractions().then((a) => w.postMessage({ kind: "attractions", rows: { n: a.n, lng: a.lng, lat: a.lat, visitors: a.visitors } } satisfies ToDemand));
 }
