@@ -3301,3 +3301,36 @@ fn commutes_and_outings_across_a_zone_line_take_the_local_car() {
     assert!((c.walk_e - uw.exp()).abs() < 1e-3 * uw.exp() && c.tiered, "walk weight {} against {}", c.walk_e, uw.exp());
     assert_eq!(walk_odds(&p, WALK_REACH_KM + 0.1, c.car), (0., false));
 }
+
+/// T-2762: `selection_all_day` + `selection_rail_day` match `selection_flows_day` across exact and chunked
+/// solves, weekdays and rush days, and unserved vs served market parts.
+#[test]
+fn selection_all_and_rail_match_selection() {
+    let packs = world_packs();
+    let rows = rows_json(&packs);
+    for chunk in [0., MARKET_CHUNK] {
+        let base = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+        let mut part = base.beside();
+        let mut unserved = base.beside();
+        let mut direct = IntercityApi::new(&composition(&packs, Some(&rows))).unwrap();
+        for a in [&mut part, &mut direct] {
+            a.set_chunk(chunk);
+            world_lines(a, true, true);
+            solve_all(a);
+        }
+        unserved.set_chunk(chunk);
+        unserved.set_network_ll(&[], &[], &[], &[], &[], &[]).unwrap();
+        solve_all(&mut unserved);
+        for day in 0..3u32 {
+            let whole = direct.selection_flows_day(0, &[0., 0.], &[1.], day);
+            let all = base.unpack_selection(&base.selection_all_day(0, &[0., 0.], &[1.], &[], day, 31));
+            let rail = part.unpack_rail(&part.selection_rail_day(0, &[0., 0.], &[1.], &[], day));
+            let none = unserved.unpack_rail(&unserved.selection_rail_day(0, &[0., 0.], &[1.], &[], day));
+            assert!(rail.iter().any(|v| *v > 0.), "chunk {chunk} day {day}: expected rail");
+            assert!(none.iter().all(|v| *v == 0.), "chunk {chunk} day {day}: unserved part must be all zero");
+            for i in 0..whole.len() {
+                assert!((whole[i] - (all[i] + rail[i])).abs() <= 1e-9 * whole[i].abs().max(1.), "chunk {chunk} day {day} [{i}]: {} vs {} + {}", whole[i], all[i], rail[i]);
+            }
+        }
+    }
+}

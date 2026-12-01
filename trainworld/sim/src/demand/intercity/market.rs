@@ -601,28 +601,129 @@ impl Market {
         };
         [x as f64, y as f64, self.gid_place[g] as f64]
     }
+    /// Zone `z`'s pairs with every other open zone, partner ascending: `on_zone(b, trips, kept)` for each pair at or
+    /// over `min_trips` (`kept = true`) and each far-place pair under it (`lumped`, `kept = false`), and
+    /// `on_lump(place, trips)` once per far open place with lumped pairs. Far places share one distance and curve
+    /// evaluation across all their zones (`eachway_with`).
+    pub(super) fn zone_row_each(&self, z: usize, mut on_zone: impl FnMut(usize, f64, bool), mut on_lump: impl FnMut(usize, f64)) {
+        let (a, min) = (&self.zones[z], self.rule.min_trips);
+        let nz = self.zones.len();
+        let mut b = 0;
+        while b < nz {
+            let p = self.zones[b].place;
+            let lo = b;
+            while b < nz && self.zones[b].place == p {
+                b += 1;
+            }
+            let r = self.pr(a.place, p);
+            if r.near {
+                for i in lo..b {
+                    if i == z {
+                        continue;
+                    }
+                    let t = self.eachway(a, &self.zones[i]);
+                    if t >= min {
+                        on_zone(i, t, true);
+                    }
+                }
+            } else {
+                let bk = self.pr(p, a.place);
+                let d = r.km;
+                let (gc, tc) = (self.rule.ground(d), self.rule.tail(d));
+                let pw_ab = r.b * self.pull_w(r.pull, r.pull_near, d);
+                let pw_ba = bk.b * self.pull_w(bk.pull, bk.pull_near, d);
+                if (gc == 0. && tc == 0.) || (pw_ab == 0. && pw_ba == 0.) {
+                    continue;
+                }
+                let ab_g = if a.g > 0. { a.g * gc } else { 0. };
+                let ab_t = if a.t > 0. { a.t * tc } else { 0. };
+                let mut lump = 0.;
+                for i in lo..b {
+                    if i == z {
+                        continue;
+                    }
+                    let zb = &self.zones[i];
+                    let ab = pw_ab * (ab_g * zb.a + ab_t * zb.ta * r.rel);
+                    let ba = pw_ba * ((if zb.g > 0. { zb.g * gc * a.a } else { 0. }) + if zb.t > 0. { zb.t * tc * a.ta * bk.rel } else { 0. });
+                    let t = (ab + ba) * 0.5;
+                    if t >= min {
+                        on_zone(i, t, true);
+                    } else if t > 0. {
+                        on_zone(i, t, false);
+                        lump += t;
+                    }
+                }
+                if lump > 0. {
+                    on_lump(p, lump);
+                }
+            }
+        }
+    }
     /// Zone `z`'s pairs with every other open zone (trips each way), partner ascending; then (T-4759) per far place its
     /// zone pairs under `min_trips` (`lumped`) added up, one figure a place as the zones run by place; `each` is
     /// also given each such pair (the far zone, its trips) for the far zone bubbles.
     #[inline(never)]
     pub(super) fn zone_row(&self, z: usize, mut each: impl FnMut(usize, f64)) -> (Vec<(usize, f64)>, Vec<(usize, f64)>) {
-        let (a, min) = (&self.zones[z], self.rule.min_trips);
-        let (mut out, mut lumps): (Vec<(usize, f64)>, Vec<(usize, f64)>) = (vec![], vec![]);
-        for (b, zb) in self.zones.iter().enumerate() {
-            if b == z {
-                continue;
-            }
-            let t = self.eachway(a, zb);
-            if t >= min {
-                out.push((b, t));
-            } else if self.lumped(a, zb, t) {
-                each(b, t);
-                match lumps.last_mut() {
-                    Some(l) if l.0 == zb.place => l.1 += t,
-                    _ => lumps.push((zb.place, t)),
+        let (mut out, mut lumps) = (vec![], vec![]);
+        self.zone_row_each(
+            z,
+            |b, t, kept| {
+                if kept {
+                    out.push((b, t));
+                } else {
+                    each(b, t);
                 }
+            },
+            |p, t| lumps.push((p, t)),
+        );
+        (out, lumps)
+    }
+    /// Trip rules from `market` to each closed place in `closed`, worked out once per selection without `pair_mode_rule`
+    /// (`zone_place_eachway` uses only the trip rule).
+    pub(super) fn closed_places(&self, market: usize, closed: &[usize]) -> Vec<ClosedPlace> {
+        let mut out = Vec::with_capacity(closed.len());
+        for &p in closed {
+            let (b, rel, pull, pull_near, near, km) = pair_trip_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, market, p);
+            if near {
+                let ew = self.near.get(&(market.min(p) as u32, market.max(p) as u32)).copied().unwrap_or(0.);
+                if ew > 0. {
+                    out.push(ClosedPlace::Near(p, ew));
+                }
+            } else {
+                let (gc, tc) = (self.rule.ground(km), self.rule.tail(km));
+                if gc == 0. && tc == 0. {
+                    continue;
+                }
+                let (bb, bk_rel, bk_pull, bk_pull_near, _, _) = pair_trip_rule(&self.places, &self.countries, &self.rule, &self.borders, self.ground, p, market);
+                let pw_ab = b * self.pull_w(pull, pull_near, km);
+                let pw_ba = bb * self.pull_w(bk_pull, bk_pull_near, km);
+                if pw_ab == 0. && pw_ba == 0. {
+                    continue;
+                }
+                out.push(ClosedPlace::Far { p, pw_ab, pw_ba, gc, tc, rel, bk_rel });
             }
         }
-        (out, lumps)
+        out
+    }
+}
+
+/// Precomputed trip rule from a selection's place to one closed place (`Market::closed_places`).
+pub(super) enum ClosedPlace {
+    Near(usize, f64),
+    Far { p: usize, pw_ab: f64, pw_ba: f64, gc: f64, tc: f64, rel: f64, bk_rel: f64 },
+}
+impl ClosedPlace {
+    /// Same figure as `Market::zone_place_eachway(z, p)` for a zone `z` of the selection's place.
+    #[inline(always)]
+    pub(super) fn eachway(&self, m: &Market, z: &Zone) -> (usize, f64) {
+        match *self {
+            ClosedPlace::Near(p, ew) => (p, ew * m.place_share(z)),
+            ClosedPlace::Far { p, pw_ab, pw_ba, gc, tc, rel, bk_rel } => {
+                let q = &m.places[p];
+                let ab = pw_ab * ((if z.g > 0. { z.g * gc * q.a } else { 0. }) + if z.t > 0. { z.t * tc * q.ta * rel } else { 0. });
+                let ba = pw_ba * ((if q.g > 0. { q.g * gc * z.a } else { 0. }) + if q.t > 0. { q.t * tc * z.ta * bk_rel } else { 0. });
+                (p, (ab + ba) * 0.5)
+            }
+        }
     }
 }

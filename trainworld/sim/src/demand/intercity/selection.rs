@@ -15,6 +15,11 @@ impl<const W: usize> ByGid<W> {
     fn new() -> Self {
         ByGid { slot: HashMap::new(), gid: vec![], v: vec![] }
     }
+    fn reserve(&mut self, n: usize) {
+        self.slot.reserve(n);
+        self.gid.reserve(n);
+        self.v.reserve(n);
+    }
     fn at(&mut self, g: usize) -> usize {
         let n = self.v.len() as u32;
         let s = *self.slot.entry(g as u32).or_insert(n);
@@ -91,32 +96,6 @@ impl Selection {
             }
         }
         out
-    }
-    /// T-409: its rail numbers alone, the rest zero. The everyday blocks hold (legs, rail legs,
-    /// walkers rail takes): the last two are rail's (T-1229).
-    fn rail_only(&mut self, np: usize) {
-        let c = 1 + 8 * np;
-        for (i, v) in self.head.iter_mut().enumerate() {
-            let rail = if i == 0 {
-                false
-            } else if i < c {
-                (i - 1) % 4 == 1
-            } else if i < c + 4 * np {
-                (i - c) % 2 == 1
-            } else {
-                false
-            };
-            if !rail {
-                *v = 0.;
-            }
-        }
-        for z in &mut self.zones.v {
-            for (j, v) in z.iter_mut().enumerate() {
-                if if j < 8 { j % 2 == 0 } else { (j - 8) % 3 == 0 } {
-                    *v = 0.;
-                }
-            }
-        }
     }
 }
 
@@ -364,6 +343,7 @@ impl IntercityApi {
         let mut by_far = vec![[0f64; 2]; nz];
         const NONE: u32 = u32::MAX;
         let closed: Vec<usize> = (0..np).filter(|&p| m.places[p].has && !m.places[p].open).collect();
+        let closed_rules = m.closed_places(market as usize, &closed);
         let mut rows: HashMap<usize, (Vec<(u32, u32, u32, f64, usize)>, Vec<(usize, f64)>)> = HashMap::new();
         // T-378: each zone's trips each way with places that have no zone: its departures less
         // its trips with every place, as `Market::leaving_by` is a place's
@@ -378,7 +358,7 @@ impl IntercityApi {
                 }
             });
             let row: Vec<_> = kept.into_iter().map(|(b, trips)| (b as u32, at(z, b), at(b, z), trips, zones.at(m.zones[b].gid as usize))).collect();
-            let mut far: Vec<_> = closed.iter().map(|&p| (p, m.zone_place_eachway(&m.zones[z], p))).filter(|(_, t)| *t > 0.).collect();
+            let mut far: Vec<_> = closed_rules.iter().map(|c| c.eachway(m, &m.zones[z])).filter(|(_, t)| *t > 0.).collect();
             far.extend(lumps);
             let known = row.iter().map(|r| r.3).sum::<f64>() + far.iter().map(|f| f.1).sum::<f64>();
             // (T-4632: its trips with places that have no zone stay the rule's across a border `Borders` moves)
@@ -520,6 +500,532 @@ impl IntercityApi {
                     e[0] += v[0];
                     e[1] += v[1];
                     e[2] += v[2];
+                }
+            }
+        }
+        sel
+    }
+    /// Matched share and each selected zone's (pop, attr, job) weights, zone ascending.
+    fn selected_weights(m: &Market, market: usize, xy: &[f32], share: &[f32]) -> (f64, Vec<(usize, [f64; 3])>) {
+        let mut by: BTreeMap<usize, [f64; 3]> = BTreeMap::new();
+        let mut matched = 0.;
+        for (i, &f) in share.iter().enumerate() {
+            let key = ((xy[2 * i] / SITE_M).floor() as i32, (xy[2 * i + 1] / SITE_M).floor() as i32, market);
+            let Some(c) = m.site_at(key) else { continue };
+            let f = (f as f64).clamp(0., 1.);
+            matched += 1.;
+            let z = m.cell_zone[c];
+            let (g, ci) = m.site(c);
+            let zz = &m.zones[z];
+            let e = by.entry(z).or_default();
+            e[0] += f * g.city.pop[ci] as f64 / zz.pop.max(1e-12);
+            e[1] += f * g.city.jobs[ci] as f64 / zz.w_attr.max(1e-12);
+            if zz.jobs > 0. {
+                e[2] += f * ((g.city.jobs[ci] - g.city.pop[ci]) as f64 / 2.).max(0.) / zz.jobs;
+            }
+        }
+        let mshare = if share.is_empty() { 1. } else { matched / share.len() as f64 };
+        let sel = by.into_iter().filter(|(_, w)| w[0] > 0. || w[1] > 0. || w[2] > 0.).collect();
+        (mshare, sel)
+    }
+    /// Selected airport terminal weights by zone, zone ascending (`selection`'s `air`).
+    fn selected_air(m: &Market, market: usize, air: &[f32]) -> Vec<(usize, f64)> {
+        let mut by: HashMap<usize, (f64, f64)> = HashMap::new();
+        for a in air.chunks_exact(4) {
+            let key = ((a[0] / SITE_M).floor() as i32, (a[1] / SITE_M).floor() as i32, market);
+            let Some(c) = m.site_at(key) else { continue };
+            let e = by.entry(m.cell_zone[c]).or_default();
+            e.0 += a[2].max(0.) as f64;
+            e.1 += a[3].max(0.) as f64;
+        }
+        let mut out: Vec<(usize, f64)> = by.into_iter().filter(|(_, (t, s))| *t > 0. && *s > 0.).map(|(z, (t, s))| (z, (s / t).min(1.))).collect();
+        out.sort_unstable_by_key(|e| e.0);
+        out
+    }
+    /// T-2762: all-mode pass for `selection_all_day` (rail zero): sums period shares once and streams each
+    /// selected zone's row directly into per-zone accumulators without keeping rows or per-period loops.
+    pub(super) fn selection_all(&self, market: u32, xy: &[f32], share: &[f32], air: &[f32], day: u32, mask: u32) -> Selection {
+        let m = &self.m;
+        let day = day as usize;
+        let np = m.places.len();
+        let mut sel = Selection::empty(np);
+        if xy.len() != 2 * share.len() || market as usize >= np {
+            return sel;
+        }
+        let (head, zones) = (&mut sel.head, &mut sel.zones);
+        let (tail, away) = (1 + 8 * np, 1 + 12 * np);
+        let (mshare, sel_z) = Self::selected_weights(m, market as usize, xy, share);
+        head[0] = mshare;
+        if mask == 0 {
+            return sel;
+        }
+        let air_w = Self::selected_air(m, market as usize, air);
+        let nz = m.zones.len();
+        let sign = lean_sign(day);
+        let lean = |dir: usize, here: &Zone, there: Option<&Zone>, p: usize| -> f64 {
+            if sign == 0. {
+                return 1.;
+            }
+            let l = match there {
+                Some(b) => m.zone_lean(here, b),
+                None => m.zone_place_lean(here, p),
+            };
+            1. + (sign * if dir == 0 { l } else { -l }) as f64
+        };
+        if sel_z.iter().any(|(_, w)| w[0] > 0. || w[1] > 0.) {
+            let share_sum: f64 = (0..PERIODS).filter(|&q| mask >> q & 1 != 0).map(|q| share_out(day, LONGER, q) as f64).sum();
+            let closed: Vec<usize> = (0..np).filter(|&p| m.places[p].has && !m.places[p].open).collect();
+            let closed_rules = m.closed_places(market as usize, &closed);
+            let mut by_kept = vec![[0f64; 2]; nz];
+            let mut has_kept = vec![false; nz];
+            let mut by_lump = vec![[0f64; 2]; nz];
+            for &(z, w) in &sel_z {
+                if w[0] <= 0. && w[1] <= 0. {
+                    continue;
+                }
+                let za = &m.zones[z];
+                let (mut known_kept, mut known_lump) = (0., 0.);
+                m.zone_row_each(
+                    z,
+                    |b, t, kept| {
+                        let zb = &m.zones[b];
+                        if kept {
+                            known_kept += t;
+                            has_kept[b] = true;
+                            if w[0] > 0. {
+                                by_kept[b][0] += w[0] * t * share_sum * lean(0, za, Some(zb), zb.place);
+                            }
+                            if w[1] > 0. {
+                                by_kept[b][1] += w[1] * t * share_sum * lean(1, za, Some(zb), zb.place);
+                            }
+                        } else {
+                            if w[0] > 0. {
+                                by_lump[b][0] += w[0] * t * share_sum * lean(0, za, Some(zb), zb.place);
+                            }
+                            if w[1] > 0. {
+                                by_lump[b][1] += w[1] * t * share_sum * lean(1, za, Some(zb), zb.place);
+                            }
+                        }
+                    },
+                    |p, trips| {
+                        known_lump += trips;
+                        let pl = &m.places[p];
+                        for dir in 0..2 {
+                            if w[dir] > 0. {
+                                let all = w[dir] * trips * share_sum * lean(dir, za, None, p);
+                                let o = 1 + 8 * p + 4 * dir;
+                                head[o] += all;
+                                head[o + 2] += all * pl.x as f64;
+                                head[o + 3] += all * pl.y as f64;
+                            }
+                        }
+                    },
+                );
+                let mut known = known_kept + known_lump;
+                for c in &closed_rules {
+                    let (p, trips) = c.eachway(m, za);
+                    if trips > 0. {
+                        known += trips;
+                        let pl = &m.places[p];
+                        for dir in 0..2 {
+                            if w[dir] > 0. {
+                                let all = w[dir] * trips * share_sum * lean(dir, za, None, p);
+                                let o = 1 + 8 * p + 4 * dir;
+                                head[o] += all;
+                                head[o + 2] += all * pl.x as f64;
+                                head[o + 3] += all * pl.y as f64;
+                            }
+                        }
+                    }
+                }
+                let shift = m.known_shift(z, &closed);
+                if shift != 0. {
+                    known += shift;
+                }
+                let az = (za.dep - known).max(0.);
+                if w[0] > 0. {
+                    head[away] += w[0] * az * share_sum;
+                }
+                if w[1] > 0. {
+                    head[away + 1] += w[1] * az * share_sum;
+                }
+            }
+            let n_far = (0..nz).filter(|&b| has_kept[b] || by_lump[b][0] + by_lump[b][1] >= 0.5).count();
+            zones.reserve(n_far);
+            for b in 0..nz {
+                if has_kept[b] {
+                    let zb = &m.zones[b];
+                    let k = by_kept[b];
+                    for dir in 0..2 {
+                        let all = k[dir];
+                        let o = 1 + 8 * zb.place + 4 * dir;
+                        head[o] += all;
+                        head[o + 2] += all * zb.x as f64;
+                        head[o + 3] += all * zb.y as f64;
+                    }
+                    let s = zones.at(zb.gid as usize);
+                    zones.v[s][0] += k[0] + by_lump[b][0];
+                    zones.v[s][2] += k[1] + by_lump[b][1];
+                } else {
+                    let l = by_lump[b];
+                    if l[0] + l[1] >= 0.5 {
+                        let s = zones.at(m.zones[b].gid as usize);
+                        zones.v[s][0] += l[0];
+                        zones.v[s][2] += l[1];
+                    }
+                }
+            }
+        }
+        // commutes (all modes)
+        let c_legs: f64 = (0..PERIODS).filter(|&q| mask >> q & 1 != 0).map(|q| (share_out(day, WORK, q) + share_ret(day, WORK, q)) as f64).sum();
+        if c_legs > 0. {
+            for (end, w_idx) in [(0usize, 0usize), (1, 2)] {
+                let (off, items) = if end == 0 { &m.c_home } else { &m.c_work };
+                for &(z, w_arr) in &sel_z {
+                    let w = w_arr[w_idx];
+                    if w <= 0. {
+                        continue;
+                    }
+                    for &c in &items[off[z] as usize..off[z + 1] as usize] {
+                        let (h, wg, n) = m.commutes[c as usize];
+                        let far = if end == 0 { wg as usize } else { m.zones[h as usize].gid as usize };
+                        let all = w * n as f64 * c_legs;
+                        let p = m.gid_place[far] as usize;
+                        head[tail + 4 * p + 2 * end] += all;
+                        let s = zones.at(far);
+                        zones.v[s][4 + 2 * end] += all;
+                    }
+                }
+            }
+        }
+        // everyday outings (all modes, no rail: walking is the pair's own)
+        let e_legs_sum: [f64; E_CROSS.len()] = std::array::from_fn(|ki| {
+            let purp = everyday_purpose(E_CROSS[ki]);
+            (0..PERIODS).filter(|&q| mask >> q & 1 != 0).map(|q| (share_out(day, purp, q) + share_ret(day, purp, q)) as f64).sum()
+        });
+        for end in 0..2usize {
+            let (off, items) = if end == 0 { &m.e_home } else { &m.e_act };
+            for &(z, w_arr) in &sel_z {
+                let w = w_arr[end];
+                if w <= 0. {
+                    continue;
+                }
+                for &i in &items[off[z] as usize..off[z + 1] as usize] {
+                    let pair = &m.everyday[i as usize];
+                    let k = pair.kind as usize;
+                    let Some(ki) = E_CROSS.iter().position(|&c| c == k) else { continue };
+                    if end == 1 && k == E_AIRPORT {
+                        continue;
+                    }
+                    let far = if end == 0 { pair.a as usize } else { m.zones[pair.h as usize].gid as usize };
+                    let legs = w * pair.trips as f64 * e_legs_sum[ki];
+                    let s = zones.at(far);
+                    let e = &mut zones.v[s][8 + 6 * ki + 3 * end..8 + 6 * ki + 3 * end + 3];
+                    e[0] += legs;
+                    e[2] += legs * pair.walk as f64;
+                }
+            }
+        }
+        if !air_w.is_empty() {
+            let ki = E_CROSS.iter().position(|&c| c == E_AIRPORT).unwrap();
+            let (off, items) = &m.e_act;
+            for &(z, w) in &air_w {
+                for &i in &items[off[z] as usize..off[z + 1] as usize] {
+                    let pair = &m.everyday[i as usize];
+                    if pair.kind as usize != E_AIRPORT {
+                        continue;
+                    }
+                    let legs = w * pair.trips as f64 * e_legs_sum[ki];
+                    let s = zones.at(m.zones[pair.h as usize].gid as usize);
+                    let e = &mut zones.v[s][8 + 6 * ki + 3..8 + 6 * ki + 6];
+                    e[0] += legs;
+                    e[2] += legs * pair.walk as f64;
+                }
+            }
+        }
+        sel
+    }
+    /// T-2762: rail-only pass for `selection_rail_day`: skips `zone_row`, closed places, non-rail zones and
+    /// unserved selected zones, matching `selection` + `rail_only` to the bit.
+    pub(super) fn selection_rail(&self, market: u32, xy: &[f32], share: &[f32], air: &[f32], day: u32) -> Selection {
+        let m = &self.m;
+        let day = day as usize;
+        let np = m.places.len();
+        let mut sel = Selection::empty(np);
+        let mask = self.solved_mask();
+        if xy.len() != 2 * share.len() || market as usize >= np || mask == 0 || (self.pairs.is_empty() && self.cpairs.is_empty() && self.epairs.is_empty()) {
+            return sel;
+        }
+        let (head, zones) = (&mut sel.head, &mut sel.zones);
+        let tail = 1 + 8 * np;
+        let (_, sel_z) = Self::selected_weights(m, market as usize, xy, share);
+        let air_w = Self::selected_air(m, market as usize, air);
+        let sign = lean_sign(day);
+        let lean = |dir: usize, here: &Zone, there: &Zone| -> f64 {
+            if sign == 0. {
+                return 1.;
+            }
+            let l = m.zone_lean(here, there);
+            1. + (sign * if dir == 0 { l } else { -l }) as f64
+        };
+        // longer trips rail: only selected zones that are served in this market part
+        if !self.pairs.is_empty() {
+            let served_sel: Vec<(usize, [f64; 2])> = sel_z
+                .iter()
+                .filter(|&&(z, w)| (w[0] > 0. || w[1] > 0.) && self.served_at.get(z).copied().unwrap_or(u32::MAX) != u32::MAX)
+                .map(|&(z, w)| (z, [w[0], w[1]]))
+                .collect();
+            if !served_sel.is_empty() {
+                // all selected zones belong to `market`, so their zone indices lie in a small contiguous span
+                let z_lo = served_sel[0].0;
+                let z_hi = served_sel.last().unwrap().0 + 1;
+                let mut sel_slot = vec![u32::MAX; z_hi - z_lo];
+                for (slot, &(z, _)) in served_sel.iter().enumerate() {
+                    sel_slot[z - z_lo] = slot as u32;
+                }
+                let slot_of = |x: usize| if x >= z_lo && x < z_hi { sel_slot[x - z_lo] } else { u32::MAX };
+                // `pairs` is sorted by `(a, b)` with `a < b`, so pushing partners in pair order keeps `adj[s]` ascending in partner
+                let mut adj: Vec<Vec<(u32, u32, u32)>> = vec![vec![]; served_sel.len()];
+                for k in 0..self.pairs.len() / 2 {
+                    let (a, b) = (self.pairs[2 * k].a as usize, self.pairs[2 * k].b as usize);
+                    let (out_i, in_i) = ((2 * k) as u32, (2 * k + 1) as u32);
+                    let sa = slot_of(a);
+                    if sa != u32::MAX {
+                        adj[sa as usize].push((b as u32, out_i, in_i));
+                    }
+                    let sb = slot_of(b);
+                    if sb != u32::MAX {
+                        adj[sb as usize].push((a as u32, in_i, out_i));
+                    }
+                }
+                if self.chunk <= 0. {
+                    for q in 0..PERIODS {
+                        let Some(per) = self.per(q) else { continue };
+                        let f = load_factor(day, LONGER, q) as f64;
+                        for dir in 0..2usize {
+                            for (slot, &(z, w_arr)) in served_sel.iter().enumerate() {
+                                let w = w_arr[dir];
+                                if w <= 0. {
+                                    continue;
+                                }
+                                let za = &m.zones[z];
+                                for &(b, out_i, in_i) in &adj[slot] {
+                                    let pair_r = per.pair_rail[if dir == 0 { out_i } else { in_i } as usize];
+                                    if pair_r == 0. {
+                                        continue;
+                                    }
+                                    let zb = &m.zones[b as usize];
+                                    let r = w * pair_r as f64 * f * lean(dir, za, zb);
+                                    head[1 + 8 * zb.place + 4 * dir + 1] += r;
+                                    let s = zones.at(zb.gid as usize);
+                                    zones.v[s][2 * dir + 1] += r;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // T-780: spread each (z, place)'s sampled rail over the place's solvable served zones by trips;
+                    // solvable zones and their trip sum do not depend on period or direction, so cache per (slot, place)
+                    let mut served_spans = vec![(0usize, 0usize); np];
+                    let mut i = 0;
+                    while i < self.served.len() {
+                        let p = m.zones[self.served[i]].place;
+                        let lo = i;
+                        while i < self.served.len() && m.zones[self.served[i]].place == p {
+                            i += 1;
+                        }
+                        served_spans[p] = (lo, i);
+                    }
+                    let mut solvable_cache: HashMap<(usize, usize), (f64, Vec<(usize, f64)>)> = HashMap::new();
+                    let mut spread_r: Vec<(usize, f64)> = vec![];
+                    for q in 0..PERIODS {
+                        let Some(per) = self.per(q) else { continue };
+                        let f = load_factor(day, LONGER, q) as f64;
+                        for dir in 0..2usize {
+                            for (slot, &(z, w_arr)) in served_sel.iter().enumerate() {
+                                let w = w_arr[dir];
+                                if w <= 0. || adj[slot].is_empty() {
+                                    continue;
+                                }
+                                spread_r.clear();
+                                for &(b, out_i, in_i) in &adj[slot] {
+                                    let pr = per.pair_rail[if dir == 0 { out_i } else { in_i } as usize] as f64;
+                                    if pr == 0. {
+                                        continue;
+                                    }
+                                    let p = m.zones[b as usize].place;
+                                    match spread_r.last_mut() {
+                                        Some(e) if e.0 == p => e.1 += pr,
+                                        _ => spread_r.push((p, pr)),
+                                    }
+                                }
+                                let za = &m.zones[z];
+                                let zi = self.served_at[z] as usize;
+                                for &(p, r_sum) in &spread_r {
+                                    if r_sum == 0. {
+                                        continue;
+                                    }
+                                    let (t_sum, list) = solvable_cache.entry((slot, p)).or_insert_with(|| {
+                                        let (lo, hi) = served_spans[p];
+                                        if lo >= hi || !m.pr(za.place, p).solved() {
+                                            return (0., vec![]);
+                                        }
+                                        let r = m.pr(za.place, p);
+                                        let curves = if r.near { None } else { Some(m.curves(za, &m.zones[self.served[lo]])) };
+                                        let mut ts = 0.;
+                                        let mut v = vec![];
+                                        let min = m.rule.min_trips;
+                                        for k in lo..hi {
+                                            let b = self.served[k];
+                                            if b == z || !self.served_comp[zi].iter().any(|c| self.served_comp[k].binary_search(c).is_ok()) {
+                                                continue;
+                                            }
+                                            let zb = &m.zones[b];
+                                            let trips = match curves {
+                                                Some(cv) => m.eachway_with(za, zb, cv),
+                                                None => m.eachway(za, zb),
+                                            };
+                                            if trips >= min {
+                                                ts += trips;
+                                                v.push((b, trips));
+                                            }
+                                        }
+                                        (ts, v)
+                                    });
+                                    if *t_sum <= 0. {
+                                        continue;
+                                    }
+                                    let o = 1 + 8 * p + 4 * dir + 1;
+                                    for &(b, trips) in list.iter() {
+                                        let zb = &m.zones[b];
+                                        let pair_r = (r_sum * trips / *t_sum) as f32;
+                                        let r = w * pair_r as f64 * f * lean(dir, za, zb);
+                                        head[o] += r;
+                                        let s = zones.at(zb.gid as usize);
+                                        zones.v[s][2 * dir + 1] += r;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // commutes rail: resolve `cpair_of` once outside the period loop
+        if !self.cpairs.is_empty() {
+            let mut cm: [Vec<(u32, usize, f64)>; 2] = [vec![], vec![]];
+            for (end, w_idx) in [(0usize, 0usize), (1, 2)] {
+                let (off, items) = if end == 0 { &m.c_home } else { &m.c_work };
+                for &(z, w_arr) in &sel_z {
+                    let w = w_arr[w_idx];
+                    if w <= 0. {
+                        continue;
+                    }
+                    for &c in &items[off[z] as usize..off[z + 1] as usize] {
+                        let ci = self.cpair_of(c as usize);
+                        if ci == u32::MAX {
+                            continue;
+                        }
+                        let (h, wg, n) = m.commutes[c as usize];
+                        let far = if end == 0 { wg as usize } else { m.zones[h as usize].gid as usize };
+                        cm[end].push((ci, far, w * n as f64));
+                    }
+                }
+            }
+            if !cm[0].is_empty() || !cm[1].is_empty() {
+                for q in 0..PERIODS {
+                    let Some(per) = self.per(q) else { continue };
+                    let rail_legs = (TO_WORK[q] + TO_HOME[q]) as f64 * load_factor(day, WORK, q) as f64;
+                    for (end, list) in cm.iter().enumerate() {
+                        for &(ci, far, wn) in list {
+                            let frac = per.c_frac.get(ci as usize).copied().unwrap_or(0.) as f64;
+                            if frac == 0. {
+                                continue;
+                            }
+                            let r = wn * rail_legs * frac;
+                            let p = m.gid_place[far] as usize;
+                            head[tail + 4 * p + 2 * end + 1] += r;
+                            let s = zones.at(far);
+                            zones.v[s][4 + 2 * end + 1] += r;
+                        }
+                    }
+                }
+            }
+        }
+        // everyday rail: resolve `epair_of` once outside the period loop
+        if !self.epairs.is_empty() {
+            let mut em: [Vec<(u32, u32, usize, usize, f64)>; 2] = [vec![], vec![]];
+            for end in 0..2usize {
+                let (off, items) = if end == 0 { &m.e_home } else { &m.e_act };
+                for &(z, w_arr) in &sel_z {
+                    let w = w_arr[end];
+                    if w <= 0. {
+                        continue;
+                    }
+                    for &i in &items[off[z] as usize..off[z + 1] as usize] {
+                        let pair = &m.everyday[i as usize];
+                        let k = pair.kind as usize;
+                        let Some(ki) = E_CROSS.iter().position(|&c| c == k) else { continue };
+                        if end == 1 && k == E_AIRPORT {
+                            continue;
+                        }
+                        let ei = self.epair_of(i as usize);
+                        if ei == u32::MAX {
+                            continue;
+                        }
+                        let far = if end == 0 { pair.a as usize } else { m.zones[pair.h as usize].gid as usize };
+                        em[end].push((ei, i, ki, far, w));
+                    }
+                }
+            }
+            let air_ki = E_CROSS.iter().position(|&c| c == E_AIRPORT).unwrap();
+            let mut am: Vec<(u32, u32, usize, f64)> = vec![];
+            if !air_w.is_empty() {
+                let (off, items) = &m.e_act;
+                for &(z, w) in &air_w {
+                    for &i in &items[off[z] as usize..off[z + 1] as usize] {
+                        let pair = &m.everyday[i as usize];
+                        if pair.kind as usize != E_AIRPORT {
+                            continue;
+                        }
+                        let ei = self.epair_of(i as usize);
+                        if ei == u32::MAX {
+                            continue;
+                        }
+                        am.push((ei, i, m.zones[pair.h as usize].gid as usize, w));
+                    }
+                }
+            }
+            if !em[0].is_empty() || !em[1].is_empty() || !am.is_empty() {
+                for q in 0..PERIODS {
+                    let Some(per) = self.per(q) else { continue };
+                    for (end, list) in em.iter().enumerate() {
+                        for &(ei, i, ki, far, w) in list {
+                            let frac = per.e_frac.get(ei as usize).copied().unwrap_or(0.) as f64;
+                            if frac == 0. {
+                                continue;
+                            }
+                            let pair = &m.everyday[i as usize];
+                            let k = pair.kind as usize;
+                            let rail = w * pair.trips as f64 * (OUTWARD[k][q] + RETURN[k][q]) as f64 * load_factor(day, everyday_purpose(k), q) as f64 * frac;
+                            let s = zones.at(far);
+                            let e = &mut zones.v[s][8 + 6 * ki + 3 * end..8 + 6 * ki + 3 * end + 3];
+                            e[1] += rail;
+                            e[2] += -(rail * pair.walk as f64);
+                        }
+                    }
+                    for &(ei, i, far, w) in &am {
+                        let frac = per.e_frac.get(ei as usize).copied().unwrap_or(0.) as f64;
+                        if frac == 0. {
+                            continue;
+                        }
+                        let pair = &m.everyday[i as usize];
+                        let rail = w * pair.trips as f64 * (OUTWARD[E_AIRPORT][q] + RETURN[E_AIRPORT][q]) as f64 * load_factor(day, everyday_purpose(E_AIRPORT), q) as f64 * frac;
+                        let s = zones.at(far);
+                        let e = &mut zones.v[s][8 + 6 * air_ki + 3..8 + 6 * air_ki + 6];
+                        e[1] += rail;
+                        e[2] += -(rail * pair.walk as f64);
+                    }
                 }
             }
         }
@@ -915,9 +1421,7 @@ impl IntercityApi {
     /// T-409: `selection_flows_day` with only its rail numbers, the rest zero: what a market beside
     /// another adds to that one's answer. Packed as `selection_all_day`.
     pub fn selection_rail_day(&self, market: u32, xy: &[f32], share: &[f32], air: &[f32], day: u32) -> Vec<f64> {
-        let mut sel = self.selection(market, xy, share, air, day, self.solved_mask(), true);
-        sel.rail_only(self.m.places.len());
-        sel.pack(&self.m)
+        self.selection_rail(market, xy, share, air, day).pack(&self.m)
     }
     /// T-3500: `airport_legs` (the airport trips across zone lines at points of a place, one end).
     pub fn airport_legs_day(&self, market: u32, end: u32, xy: &[f32], w: &[f32], day: u32, mask: u32, rail: bool) -> Vec<f64> {
