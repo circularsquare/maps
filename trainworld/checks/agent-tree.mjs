@@ -19,7 +19,7 @@
 // 5 tasks.py done or left per task. It stops at the first failure and says what state things are in. A landing takes everything
 // changed under trainworld/ in the tree (committed on the branch or not), rebases it onto master, copies the main tree's WASM bindings
 // in when the tree's sim/ is master's (a tree whose own bindings are older than the sim/ it was rebased onto rebuilds them first,
-// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, ruff for pipeline/ and tools/ .py
+// agent_cargo.py wasm, when app/ is to be typechecked), runs the quick checks on the result (typecheck for app/, boot-smoke for app/ shader/map/UI changes (T-5133; TW_NO_BOOT_SMOKE=1 skips), ruff for pipeline/ and tools/ .py
 // files, the pipeline's unit tests for pipeline/, cargo check for sim/ (T-4996: agent_cargo.py check, in the tree's own target folder); --skip-checks only for a check already failing on master), rebuilds trainworld/wiki/read/ via wiki_build.py when the landing touched trainworld/wiki/ or a file wiki_build.py reads (T-4985), squashes it into one
 // commit and fast-forwards master. The parked changelog items reach the main tree's next.json once master has the commit. A round
 // (--and) lands its trees in turn, sim/-free trees first, and rebuilds the main tree's WASM once, also when a later tree fails. A
@@ -496,7 +496,7 @@ function ruffOwn(dir, tw, ruff, into) {
   if (!added.length) return { ok: true, out: '' };
   return { ok: false, out: added.slice(0, 40).map((d) => `${key(d).split('|')[0]}:${d.location?.row}:${d.location?.column}: ${d.code} ${d.message}`).join('\n') };
 }
-function quickChecks(dir, into = 'master') {
+function quickChecks(dir, into = 'master', { bootSmoke = true } = {}) {
   const { tw } = changes(dir, into);
   const touched = (folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
   const root = path.join(dir, 'trainworld');
@@ -506,6 +506,12 @@ function quickChecks(dir, into = 'master') {
   // the tree's own target folder: no code generation, and incremental after the first run.
   if (touched('sim')) steps.push(['cargo', pythonExe(), [path.join(root, 'tools', 'agent_cargo.py'), 'check', '--message-format', 'short'], root]);
   if (touched('app')) steps.push(['typecheck', process.execPath, [path.join(root, 'app', 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit'], path.join(root, 'app')]);
+  // T-5133: fast headless WebGL boot smoke when shader/map/UI/entry files changed, catching link/boot failures before master moves.
+  const bootScript = path.join(root, 'checks', 'boot-smoke.mjs');
+  const needsBoot = tw.some((f) => /^trainworld\/app\/src\/(map|ui)\/.*\.tsx?$|^trainworld\/app\/src\/main\.ts$/.test(f)) && fs.existsSync(bootScript);
+  if (bootSmoke && !process.env.TW_NO_BOOT_SMOKE && needsBoot) {
+    steps.push(['boot-smoke', process.execPath, [bootScript, '--city', 'nyc', '--timeout', '45'], dir]);
+  }
   if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
   if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
   if (!steps.length) return 'quick checks: nothing to run for the folders changed';
@@ -520,7 +526,13 @@ function quickChecks(dir, into = 'master') {
       done.push(`ruff ok ${secs} s`);
       continue;
     }
-    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1' };
+    if (label === 'boot-smoke') {
+      env.TW_CORES_WANT ??= '1';
+      env.TW_CORES_MIN ??= '1';
+      env.TW_CORES_TIMEOUT ??= '120';
+    }
+    const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, env });
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     if (LOG) fs.appendFileSync(LOG, `quick check ${label} (${secs} s, exit ${r.status})\n${r.stdout ?? ''}${r.stderr ?? ''}`);
     if (r.error || r.status !== 0) {
@@ -531,6 +543,7 @@ function quickChecks(dir, into = 'master') {
     }
     done.push(`${label} ok ${secs} s`);
   }
+  if (!bootSmoke && !process.env.TW_NO_BOOT_SMOKE && needsBoot) done.push('boot-smoke (runs on land)');
   return `quick checks: ${done.join(', ')}`;
 }
 
@@ -1108,7 +1121,7 @@ function finishRound(specs) {
       const parked = readPending(s.dir).length;
       const fresh = cl.exists && cl.differs ? cl.items.length : 0;
       if (dry) {
-        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir)} (on the tree as it is; the landing runs them again after the rebase)`);
+        console.log(`[${specs.length > 1 ? `${s.name} ` : ''}0] (dry run) ${s.skipChecks ? 'quick checks skipped (--skip-checks)' : quickChecks(s.dir, 'master', { bootSmoke: false })} (on the tree as it is; the landing runs them again after the rebase)`);
         step = 1;
         line(s, 1, `changelog: ${fresh + parked} item(s) to move to the main tree after the landing${cl.edited ? `, ${cl.edited} edit(s) to existing items discarded` : ''}`);
       } else {
@@ -1276,7 +1289,7 @@ if (cmd === 'new') {
   if (dry) {
     const pre = preflight(dir, [], skipChecks);
     if (pre.error) fail(pre.error);
-    if (!skipChecks) { try { console.log(`${quickChecks(dir)} (on the tree as it is; the landing runs them again after the rebase)`); } catch (e) { fail(e.message); } }
+    if (!skipChecks) { try { console.log(`${quickChecks(dir, 'master', { bootSmoke: false })} (on the tree as it is; the landing runs them again after the rebase)`); } catch (e) { fail(e.message); } }
     const nm = mergesOnBranch(dir);
     if (nm) console.log(`${nm} merge commit(s) on the branch: the real land squashes its net diff first`);
     for (const w of overlaps(name, pre.tw)) console.log(`WARNING overlap: ${w}`);

@@ -116,8 +116,35 @@ async function openIn(chrome, { url, city = null, save = null, saveVia = 'panel'
   if (!save || saveVia === 'panel' || saveVia === 'post') { q.set('new', '1'); if (city) q.set('city', city); }
   if (mode) q.set('mode', mode);
   q.set('v', String(Date.now()));
-  await page.goto(`${url}${url.includes('?') ? '&' : '?'}${q}`);
-  await page.waitForFunction(STATE.ready, undefined, { timeout: READY_MS });
+  await page.goto(`${url}${url.includes('?') ? '&' : '?'}${q}`, { timeout: Math.min(READY_MS, 90000) }).catch((e) => {
+    const fatal = errors.find((x) => /^pageerror:|^load failed:/i.test(x));
+    throw fatal ? new Error(`startup failed: ${fatal}`) : e;
+  });
+  // T-5133: abort waiting for STATE.ready on fatal boot errors (shader link, WASM init, unhandled exception)
+  // instead of hanging until READY_MS / play.mjs --timeout.
+  let failStartup = null, errTimer = null;
+  const startupFail = new Promise((_, rej) => { failStartup = rej; });
+  const onCrash = () => failStartup(new Error('page crashed during startup'));
+  const onBootErr = (e) => {
+    const msg = `startup pageerror: ${e.message}`;
+    errTimer ??= setTimeout(() => failStartup(new Error(msg)), 500);
+  };
+  const onBootConsole = (m) => {
+    if (m.type() === 'error' && /^load failed:/i.test(m.text())) failStartup(new Error(`startup ${m.text().split('\n')[0]}`));
+  };
+  page.on('crash', onCrash);
+  page.on('pageerror', onBootErr);
+  page.on('console', onBootConsole);
+  const alreadyFatal = errors.find((x) => /^pageerror:|^load failed:/i.test(x));
+  if (alreadyFatal) errTimer = setTimeout(() => failStartup(new Error(`startup ${alreadyFatal.split('\n')[0]}`)), 500);
+  try {
+    await Promise.race([page.waitForFunction(STATE.ready, undefined, { timeout: READY_MS }), startupFail]);
+  } finally {
+    if (errTimer) clearTimeout(errTimer);
+    page.off('crash', onCrash);
+    page.off('pageerror', onBootErr);
+    page.off('console', onBootConsole);
+  }
   const d = playwrightDriver(page, touch ? 'touch' : 'mouse');
   const g = actions(d);
   if (save) {

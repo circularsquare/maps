@@ -249,11 +249,28 @@ def free_port():
     raise RuntimeError("no free port in 6100-6199")
 
 
+def _play_error(out, vite_log):
+    """First line of play.mjs output (the actual failure reason, not truncated from the tail) plus any Vite client error."""
+    lines = [ln.strip() for ln in (out or "").splitlines() if ln.strip()]
+    head = lines[0][:240] if lines else "(no output)"
+    vite_err = ""
+    try:
+        raw = Path(vite_log).read_text(encoding="utf-8", errors="replace")
+        raw = re.sub(r"\x1b\[[0-9;]*m", "", raw)
+        hits = [ln.strip() for ln in raw.splitlines() if "[Unhandled error]" in ln or "[console.error]" in ln]
+        if hits:
+            vite_err = " | vite: " + hits[0][:200]
+    except OSError:
+        pass
+    return (head + vite_err)[:400]
+
+
 def open_game(tree, what, timeout_min, run_dir, say):
     """T-4261: agy's job object ends everything a tool call starts, so the harness (outside that job) starts the agent's Vite
     and its play.mjs game, and close_game stops them. Returns {port, vite_pid}."""
     port = free_port()
-    log = open(run_dir / "vite.log", "w", encoding="utf-8")
+    vite_log = run_dir / "vite.log"
+    log = open(vite_log, "w", encoding="utf-8")
     vite = subprocess.Popen(["node", str(tree / "trainworld" / "checks" / "dev-nowatch.mjs"), str(port)], cwd=str(tree),
                             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, close_fds=True,
                             creationflags=0x08000000 | 0x200)   # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP
@@ -273,9 +290,10 @@ def open_game(tree, what, timeout_min, run_dir, say):
                 time.sleep(1)
         code, out = sh(["node", "trainworld/checks/play.mjs", "start", what, "--port", str(port), "--cores", "1",
                         "--idle", str(timeout_min), "--timeout", "150"], cwd=tree, timeout=240)
-        say("play.mjs start: exit %d %s" % (code, out.strip()[-300:]))
+        summary_out = out.strip().splitlines()[0][:240] if out.strip() else "(no output)"
+        say("play.mjs start: exit %d %s" % (code, summary_out))
         if code != 0 or not out.strip().startswith("ready:"):
-            raise RuntimeError("play.mjs start: " + out.strip()[-300:])
+            raise RuntimeError("play.mjs start: " + _play_error(out, vite_log))
     except Exception:
         close_game(tree, game, say)
         raise

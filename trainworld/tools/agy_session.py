@@ -84,7 +84,7 @@ def backstop_rules():
         r"command(regex:git( .*)? (commit|push|pull|fetch|merge|rebase|reset|stash|checkout|switch|restore|clean"
         r"|worktree|cherry-pick|revert|am|apply|gc|prune|update-ref|config|remote|submodule|filter-branch)( .*)?)",
         r"command(regex:.*\b(aws|taskkill|tskill|Stop-Process|wmic)\b.*)",
-        r"command(regex:.*(8800|agent-tree|smoke|tools%s(ops|aws)%s).*)" % (SEP, SEP),
+        r"command(regex:.*(8800|agent-tree|checks%ssmoke\.mjs|smoke8800|tools%s(ops|aws)%s).*)" % (SEP, SEP, SEP),
         "mcp(*)",
     ] + git_option_denies()
 

@@ -180,7 +180,11 @@ async function start({ pos, opt }) {
       return;
     }
     if (!alive(child.pid)) { console.log(`failed: the game process ended\n${tail(logPath(port))}`); process.exit(1); }
-    if (Date.now() - t0 > limit) { console.log(`still loading after ${Math.round((Date.now() - t0) / 1000)} s (pid ${child.pid}); the next play command waits for it`); return; }
+    if (Date.now() - t0 > limit) {
+      const last = tail(logPath(port), 3).replace(/\s+/g, ' ').trim();
+      console.log(`still loading after ${Math.round((Date.now() - t0) / 1000)} s (pid ${child.pid}, phase ${s?.phase ?? 'starting'}${last ? `; log: ${last.slice(-180)}` : ''}); the next play command waits for it`);
+      return;
+    }
     await new Promise((r) => setTimeout(r, 250));
   }
 }
@@ -405,9 +409,11 @@ async function serve(conf) {
 
   try {
     const t0 = Date.now();
+    save({ phase: 'waiting-core' });
     await lease?.take();
+    save({ phase: 'launching' });
     gamesOf = await launchGames({ prefix: `tw-play-${conf.port}-`, size: [w || 1400, h || 900], touch: conf.touch, ...(conf.phone ? PHONE : {}) });
-    save({ profile: gamesOf.chrome.profile, cores: plan?.n ?? null });
+    save({ profile: gamesOf.chrome.profile, cores: plan?.n ?? null, phase: 'loading' });
     await open(conf.what, conf.save);
     loaded();
     save({ phase: 'ready', loadS: Math.round((Date.now() - t0) / 100) / 10 });
