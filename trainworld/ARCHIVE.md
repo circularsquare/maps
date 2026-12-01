@@ -1,6 +1,9 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5006 [P3] {L:track-drawing} Removing one track of a double moves the other (2026-12-01): Tracks::keep_one sets TrackRec::off from slot_off_m so removing one track of a double keeps the survivor in place. notes/T-5006.md.
+- T-4808 [P3] {L:buses} Very long ferries place easily (2026-12-01): Added straight open-sea routing over 400 km and per-leg caching in ferryWater.worker.ts so clicks redraw only the new leg. notes/T-4808.md.
+- T-4651 [P2] {L:code-health} Country rules out of world_plan.py (2026-12-01): Extracted per-country tables to country_rules.py and split world_plan.py into plan_sources.py, plan_zones.py, and world_plan.py. notes/T-4651.md.
 - T-4941 [P2] {L:track-rework} Spread stations keep their faces through edits (2026-12-01): Preserved anchor faces on track edits via Network::keep_faces and unified parallel side-by-side station spreads. notes/T-4941.md.
 - T-5039 [P2] {L:passing-tracks} Stretched headway lines drift off their express (2026-12-01): Kept slack = 1.0 for headway lines timed with a partner at passing stations, docs updated. notes/T-5039.md.
 - T-4814 [P2] {L:track-rework} Ribbons for every run's legs (2026-12-01): Expanded lineBands for return-only/pattern legs, kept mirror returns by track in runrows.rs, and removed legacy back/tracks/backTracks/windows line row fields (1,515 Rust tests, 122 worker unit tests, and live NYC check pass). notes/T-4814.md.

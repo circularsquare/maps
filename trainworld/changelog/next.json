@@ -3,6 +3,44 @@
   "line": "",
   "items": [
     {
+      "id": "c211",
+      "text": "fixed removing one track of a double shifting the remaining track sideways",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5006",
+      "by": "keep-one-offset",
+      "at": "2026-12-01T08:22:16Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c210",
+      "text": "manual crossovers now follow track curvature limits, render smoothly on wide bundles, and single branches off double track no longer add an automatic crossover",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5121",
+      "by": "manual-crossovers-s1",
+      "at": "2026-12-01T08:19:43Z",
+      "rev": 2,
+      "area": "track",
+      "fix": false,
+      "reworded": "manual crossovers follow curvature limits, ease across bundles, and single branches skip auto-crossovers",
+      "changed": "2026-12-01T08:30:56Z"
+    },
+    {
+      "id": "c209",
+      "text": "ferries now cross open sea straight at any distance, and waypoints redraw only their leg",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4808",
+      "by": "ferry-open-sea",
+      "at": "2026-12-01T08:11:19Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c208",
       "text": "fixed spread stations losing platform spreads on track edits and side-by-side stations pushing each other",
       "edited": null,

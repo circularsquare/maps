@@ -52,7 +52,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4863 [P1] {L:track-rework} Tail tracks trains turn back on
   - Context: Promoted into 0.5 by Anita 11-30 (4.3): allow tail tracks and allow placing the turnback crossover past the station when the arrival side lacks room (refuse only if no room on either side); folds with T-5049/T-5054 and notes/T-5120.md.
   - Goal: A line set to turn on a drawn tail track runs there and back.
-- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m1-fix)
+- T-4864 [P2] {L:track-drawing} Move built track and stations (taking, 2026-12-01, agent move-built-track-m1-fix2)
   - Context: Design approved by Anita 11-30 (blueprint overlay, full Construct price, slide mid-track stations, selected-only + Ctrl+Z undo, free upgrades and 400 m passage limit). Ready for M1-M3 per notes/T-4864.md.
   - Goal: Dragging a built curve or station moves it as a blueprint; lines keep their stops.
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
@@ -176,10 +176,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: The Uzbekistan census fix (11-28) is right; only the rebuild is left: t4647-uz-plan then t4647-uz, no longer behind Spain's rebuild, waiting for disk. Close with admin_totals.py shipped UZ UZ26 on the new packs: Tashkent's 12 districts within 0.80-1.25x.
   - Goal: Tashkent's districts at their published figures on 8800.
   - Other: notes/T-4647.md; worth a census check next: Thailand, Kyrgyzstan, Vietnam
-- T-4651 [P2] {L:code-health} {after:country batch 3} Country rules out of world_plan.py (taking, 2026-12-01, agent country-rules-split)
-  - Context: Code health review 11-28: world_plan.py is 3,753 lines; per-country tables (ZONE_RULES and about 15 more) sit in it and most of its commits add rows.
-  - Goal: The tables in one data-only file and world_plan.py split in three, a zones dry run identical before and after.
-  - Other: notes/code-health-2026-11-28-pipeline.md
 - T-4151 [P3] {L:checks} The edit bench calculates trips in its loaded pass
   - Context: Calc pass now opens with demand cache missed (?perfOff) and closes the load card; NYC load calculates ~2 min in a scratch game. Left: run one full --calculating NYC pass.
   - Goal: One --calculating only NYC pass shows finalAtS and the edits made while trips calculate.
@@ -676,7 +672,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20: "leaderboard map view". Design for you first.
 - T-3864 [P4] {L:community} Multiplayer hosting and compute
   - Context: Your TODO.md, 11-20: "for multiplayer, fredericrohrer said he'd sponsor compute / someone suggested private server hosted by people / someone suggested web socketsss". Design for you first.
-- T-4332 [P3] {L:community} Leaderboards for continents, regions and every country
+- T-4332 [P3] {L:community} Leaderboards for continents, regions and every country (taking, 2026-12-01, agent continent-leaderboards)
   - Context: Your pad, 11-25: leaderboards for continents, for regions like Benelux, and for the countries added lately (some may be missing). Add the leaderboard step to the add-a-country checklist (docs/adding-a-country.md) so new countries get one.
   - Goal: Every country, continent and named region with a board; the checklist has the step.
 - T-3418 [P3] {L:map-look} Isochrone map mode
@@ -696,7 +692,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4977 [P2] {L:passing-tracks} Lengthen a loop station's platform past its loop
   - Context: A platform made longer than its loop's double track (the platform plus 20 m past each end) is refused with PlatformJoint, as double track cannot join single mid-platform. Needs the loop extended into the single pieces beside it, in the same edit. Notes/T-3971.md.
   - Other: notes/T-3971.md
-- T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
+- T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network (taking, 2026-12-01, agent realnet-abandoned-construction)
   - Context: The All setting already shows and snaps to abandoned and freight rail (v0.4.0, v0.4.3). Players also want lines under construction, which the pipeline skips, and abandoned stations; some Japanese abandoned lines are missing (1795389654).
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
@@ -710,12 +706,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5006 [P3] {L:track-drawing} Removing one track of a double moves the other (taking, 2026-12-01, agent keep-one-offset)
-  - Context: Removing one track of a double leaves single track on the piece's centre line, 2 m from where that track was, eased back to the double's track at its ends. Since T-4727 single track can keep an offset of its own (TrackRec::off), so it could stay put.
-  - Goal: The remaining track stays where it was drawn (Tracks::keep_one keeps its slot's offset).
-  - Other: notes/T-4727.md
-- T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere (taking, 2026-12-01, agent manual-crossovers-s1)
-  - Context: Design approved by Anita 11-30 in notes/T-5121.md (4 stages, no save bump): no auto-crossover when drawing single off double (Edit stops only), non-adjacent manual crossovers with grade-junction X icon, arbitrarily tight curvature limit.
+- T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere
+  - Context: Stage 1 landed (per-track picking, full-length S easing, curvature-limited manual crossovers, no auto-crossover on single-off-double). Next: Stage 2 single-track branch and merge anywhere, Stage 3 non-adjacent/scissors crossovers, Stage 4 conflicts and X icon.
   - Goal: Design then implement manual crossovers and arbitrary single-track branching and merging on tracks and bundles.
 - T-3865 [P4] {L:stops} Limited express
   - Context: Your TODO.md, 11-20, from player suggestions: "what is limited express ? people occasionally request it. in japanese sense. i think we already support it?" Find out whether a skip-stop pattern with a fare multiple already covers it, and say so in the help or wiki; otherwise design for you first.
@@ -734,10 +726,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3837 [P3] {L:buses} Ferry routes found without a waypoint, and waypoints on touch
   - Context: T-3809 added shift click waypoints. A leg is still searched only in a box around its two ports, so a sea path that leaves it (Ma Liu Shui to Sai Kung) needs a waypoint; a wider third search would find it alone. Phones have no shift click.
   - Other: notes/T-3809.md
-- T-4808 [P3] {L:buses} Very long ferries place easily (taking, 2026-12-01, agent ferry-open-sea)
-  - Context: Your 11-29: transatlantic ferries "struggle to find paths"; the distance limit is frustrating "even when a path of a perfectly straight line would work"; each waypoint click waits long, maybe with the whole route's length, where only the new leg should be redrawn.
-  - Goal: A transatlantic ferry places with a few waypoints, open sea taken straight, and each waypoint click redraws only its new leg.
-  - Other: earlier work in notes/T-3809.md, notes/T-3845.md
 - T-3993 [P3] {L:buses} Group homes by bus line stretch
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
@@ -780,7 +768,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5011 [P3] {L:track-rework} Ferry tool ghost checks a new port with the sim
   - Context: A new port drawn with the Ferry tool is made only when the line is, so a sim refusal of that port shows at finish, not on the ghost. The Station tool's port kind now previews it (T-4989); ferryDraw.ts has no worker client to ask with.
   - Other: notes/T-4989.md
-- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim3)
+- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim4)
   - Context: Folds T-5120 and T-4863 (notes/T-5120.md, notes/T-3975-split.md): real loops only, 1-plat termini (2 + X scissors with Terminal), curvature-proof + gap budgeting, far-side/tail-track fallback, finalize API, old saves free.
   - Goal: NYC figures unchanged; a terminus line keeps its figures; deleting its crossover refuses by name; old saves load with built crossovers.
 - T-5052 [P1] {L:track-rework} {after:T-5049} Drawn turnback marks removed
@@ -800,7 +788,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-4915 [P3] {L:timetables} Name the other train in moved-train hovers
+- T-4915 [P3] {L:timetables} Name the other train in moved-train hovers (taking, 2026-12-01, agent moved-train-hovers)
   - Context: A train the game moved says why but not which train: 'Moved 40 s later to stay 90 s from other lines' trains'. The design named it ('the 7:38 on Red'). Needs the other line and time in the trip readout. The same for 'Too close to the 7:38' where a timed partner's neighbour is the limit.
   - Goal: Both hovers name the other line and its departure time.
   - Other: notes/T-4560.md
@@ -845,7 +833,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4984 [P3] {L:stops} More rail waypoint controls
   - Context: Rail waypoints go on with a Shift click on track and come off with a click on the dot. Left: adding one by touch, dragging one, a via row in the stop list, and the removal question saying the line loses a waypoint.
   - Other: notes/T-4929.md
-- T-1776 [P3] {L:map-look} Train sounds when zoomed in
+- T-1776 [P3] {L:map-look} Train sounds when zoomed in (taking, 2026-12-01, agent train-zoom-sounds)
   - Context: Your TODO: very light pass-by and acceleration sounds when zoomed in on trains, varied a little like the track placement sounds.
   - Goal: A soft pass-by sound, pitch rising as it accelerates, shaped by playback speed.
 
