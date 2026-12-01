@@ -81,7 +81,7 @@ impl Network {
             let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
             for t in self.piece_tracks(c >> 1).filter(|&t| self.track(t).way & inn != 0) {
                 arrive |= 1 << p.side[k];
-                if self.stop_point(m, p.side[k], t).is_some() {
+                if self.stop_point_as(m, p.side[k], t, true).is_some() {
                     served |= 1 << p.side[k];
                 }
             }
@@ -97,7 +97,7 @@ impl Network {
     /// T-4036: trains running `dir` along piece `e` (0 a to b, along its heading) stop at anchor `m`'s platform: one
     /// stands on a track of `e` running that way.
     fn anchor_serves(&self, m: u32, e: u32, dir: u32) -> bool {
-        self.piece_tracks(e).any(|t| self.track(t).way & if dir == 0 { WAY_AB } else { WAY_BA } != 0 && self.platform_on(m, t).is_some())
+        self.piece_tracks(e).any(|t| self.track(t).way & if dir == 0 { WAY_AB } else { WAY_BA } != 0 && self.platform_on_as(m, t, true).is_some())
     }
 
     /// Whether trains running through station `m` along its heading (`along`), or against it, can
@@ -540,7 +540,7 @@ impl Network {
             // T-4036, T-4770: where the platforms name their tracks (an anchor, a station by slot) a run stops where its
             // own track has one
             let anchor = self.by_track(s);
-            let has = |p: PathEntry| self.track_of(p).is_some_and(|t| self.platform_on(s, t).is_some());
+            let has = |p: PathEntry| self.track_of(p).is_some_and(|t| self.platform_on_as(s, t, true).is_some());
             if if anchor { !has(pin) } else { one.is_some_and(|w| w != side) } {
                 if let Some(m) = pick(s, th) {
                     fwd[j] = m;

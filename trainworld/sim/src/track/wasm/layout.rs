@@ -4,7 +4,7 @@
 
 use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::*;
-use crate::track::net::{spread_face_swap, PlatformAt, FACE_LEFT, FACE_RIGHT};
+use crate::track::net::{face_planned, spread_face_swap, PlatformAt, FACE_LEFT, FACE_RIGHT};
 use crate::track::tracks::MAX_TRACKS;
 
 impl TrackApi {
@@ -27,7 +27,7 @@ impl TrackApi {
                 match p.at {
                     Some(PlatformAt::On { piece, key, mid, face }) if net.edge_ok(piece) => {
                         first = first.or(Some((piece, mid)));
-                        plats.push((piece, key, net.face_on_piece(piece, mid, face)));
+                        plats.push((piece, key, net.face_on_piece(piece, mid, face_planned(face))));
                     }
                     _ => by_node += 1,
                 }
@@ -39,7 +39,7 @@ impl TrackApi {
         };
         let (lanes, _) = net.lanes_around(e, mid, net.platform_len(n) as f64);
         // each lane's faces as the left and right of `e`, None where the station has no platform on it
-        let faces: Vec<u8> = lanes
+        let faces: Vec<u16> = lanes
             .iter()
             .filter_map(|l| plats.iter().filter(|p| p.0 == l.piece && p.1 == l.key).map(|p| p.2).reduce(|a, b| a | b).map(|f| if l.turned { spread_face_swap(f) } else { f }))
             .collect();

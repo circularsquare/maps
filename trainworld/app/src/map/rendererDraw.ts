@@ -555,6 +555,18 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
         gl.bindVertexArray(rnd.stationVao);
       }
+      // T-5066: blueprint boxes for platforms added beside a constructed station
+      if (rnd.planCount && rnd.planVao && pass === 0) {
+        gl.uniform1i(su.u_hot_n, 0);
+        gl.activeTexture(gl.TEXTURE11);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.planLineTex);
+        gl.bindVertexArray(rnd.planVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.planCount);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
+        gl.bindVertexArray(rnd.stationVao);
+      }
       if (annexes && boxes && rnd.annexes) {
         for (const [kind, bit] of [[ANNEX_ROOM, ST_ROOM]]) {
           if (!(rnd.annexes & bit)) continue;

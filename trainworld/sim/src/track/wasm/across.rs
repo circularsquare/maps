@@ -4,7 +4,7 @@
 
 use super::draw::{template_faces, Pick, TEMPLATE_SINGLE};
 use super::*;
-use crate::track::net::{spread_face_swap, Lane, PlatformAt, PlatformsAt, Push, FACE_SIDES};
+use crate::track::net::{face_planned, spread_face_swap, Lane, PlatformAt, PlatformsAt, Push, FACE_SIDES};
 use crate::track::tracks::MAX_TRACKS;
 
 /// A covered piece's part of the window: the piece, the chainage its platforms are centred on, its slots (bit i: slot i)
@@ -46,7 +46,7 @@ impl TrackApi {
         for p in all {
             if let PlatformAt::On { piece, key, mid, face } = p {
                 if net.edge_ok(piece) {
-                    plats.push((piece, key, mid, net.face_on_piece(piece, mid, face) & FACE_SIDES));
+                    plats.push((piece, key, mid, (net.face_on_piece(piece, mid, face_planned(face)) & FACE_SIDES) as u8));
                 }
             }
         }
@@ -112,7 +112,7 @@ impl TrackApi {
     /// from `faces` (`Part`'s).
     pub(super) fn part_platforms(&self, e: u32, mid: f64, window: &[usize], faces: u32) -> (PlatformsAt, u8) {
         let (at, one) = self.part_platforms_bare(e, mid, window);
-        (self.with_faces(e, mid, at, |s| (faces >> (2 * s) & 3) as u8), one)
+        (self.with_faces(e, mid, at, |s| (faces >> (2 * s) & 3) as u16), one)
     }
 
     fn part_platforms_bare(&self, e: u32, mid: f64, window: &[usize]) -> (PlatformsAt, u8) {

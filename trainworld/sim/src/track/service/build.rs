@@ -120,7 +120,7 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     run.stop_idx = pidx.clone();
     run.away = stopped.iter().enumerate().filter(|x| !*x.1).map(|(j, _)| (j as u32, stops[j])).collect();
     if stops.iter().any(|&s| net.one_side(s).is_some() || net.by_track(s)) || !run.away.is_empty() {
-        run.pass = net.run_passes(&psegs, &pidx, on.circle);
+        run.pass = net.run_passes_as(&psegs, &pidx, on.circle, on.running);
         for &(j, _) in &run.away {
             run.pass[j as usize] = true;
         }

@@ -730,11 +730,11 @@ impl Network {
                 })
     }
     /// T-4668: what Construct still charges for constructed station `n`: its price as the blueprint will leave it minus its price
-    /// as built (`station_price_built`), US$M; 0 where no track beside it is still in the blueprint.
+    /// as built (`station_price_built`), US$M; 0 where no track or platform beside it is still in the blueprint.
     pub(super) fn station_price_owed(&self, n: usize, wet: impl Fn() -> bool) -> f64 {
         // T-3976: and its spread's tracks not yet laid (`spread_split`), whatever piece they are on
         let (all, built) = self.spread_split(n as u32);
-        let tracks = if self.beside_planned(n) { (self.station_base_price(n, &wet) - self.station_base_built(n, &wet)).max(0.0) } else { 0.0 };
+        let tracks = if self.beside_planned(n) || self.has_blueprint_platforms(n as u32) { (self.station_base_price(n, &wet) - self.station_base_built(n, &wet)).max(0.0) } else { 0.0 };
         tracks + (all - built).max(0.0)
     }
     /// T-4829: constructed station `n` has platform sides held until Construct, and is its station's first stop node (where its
@@ -752,7 +752,7 @@ impl Network {
     pub(crate) fn station_base_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
         let ends = self.node_ports[n].ends();
         let planned = |e: u32| self.edge_planned(e);
-        if !self.beside_planned(n) || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.station_one(n as u32) != 0 {
+        if !(self.beside_planned(n) || self.has_blueprint_platforms(n as u32)) || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.station_one(n as u32) != 0 {
             return self.station_base_price(n, wet);
         }
         // T-4520: an anchor on the tracks its platforms are on now (`station_tracks` prices where Construct lays them)

@@ -175,6 +175,10 @@ export class NetworkRenderer {
   selectedAlso = new Set<number>();
   selectedAlsoKey = "";
   stationSelBuf: WebGLBuffer | null = null;
+  /** T-5066: blueprint boxes for platforms added beside a constructed station (`NetworkBuffers.plannedStations`). */
+  planVao: WebGLVertexArrayObject | null = null;
+  planLineTex: WebGLTexture | null = null;
+  planCount = 0;
   /** what `stationSelBuf` and `bridgeFlagBuf` were last written for */
   selDrawnKey = "";
   /** the groups the connectors were last worked out for (T-313) */
@@ -918,6 +922,24 @@ export class NetworkRenderer {
     this.dotCrowdBuf = buffer(this, this.crowds.dotCrowds);
     attrib(this, this.stationProg, "a_dcrowd", this.dotCrowdBuf, 2, gl.FLOAT, 1);
     attrib(this, this.stationProg, "a_crowd", this.crowdBuf, 4, gl.FLOAT, 1);
+    this.planVao = null;
+    this.planLineTex = null;
+    this.planCount = 0;
+    if (n.plannedStations?.count) {
+      const ps = n.plannedStations;
+      this.planVao = gl.createVertexArray()!;
+      const pv = this.planVao;
+      this.res.push({ del: () => gl.deleteVertexArray(pv) });
+      gl.bindVertexArray(pv);
+      attrib(this, this.stationProg, "a_st", buffer(this, ps.st), 3, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_axis", buffer(this, ps.axis), 2, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_shape", buffer(this, ps.shape), 4, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(ps.count)), 1, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(ps.count * 2)), 2, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(ps.count * 4)), 4, gl.FLOAT, 1);
+      this.planLineTex = texture(this, ps.line.length >= P2 ? ps.line : new Float32Array(2), "rg32f", TEX_W);
+      this.planCount = ps.count;
+    }
     this.selectedAlso = new Set();
     this.selectedAlsoKey = "";
     this.selDrawnKey = "";

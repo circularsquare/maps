@@ -65,12 +65,12 @@ impl TrackApi {
         ea: u32,
         ma: f64,
         slot_a: usize,
-        face_a: u8,
+        face_a: u16,
         plat_a: f64,
         eb: u32,
         mb: f64,
         slot_b: usize,
-        face_b: u8,
+        face_b: u16,
         plat_b: f64,
         max_gap_limit: f64,
     ) -> Option<(bool, f64, f64)> {
@@ -328,7 +328,7 @@ impl TrackApi {
             slot: usize,
             mid: f64,
             contact_len: f64,
-            face: u8,
+            face: u16,
             both_in: bool,
         }
         let mut hits: Vec<Hit> = vec![];
@@ -471,9 +471,9 @@ impl TrackApi {
                 let slots_b = slots_of(mask_b);
                 // Check innermost facing pair of slots between ea and eb
                 for &sa in &[slots_a[0], *slots_a.last().unwrap()] {
-                    let fa = ((faces_a >> (2 * sa)) & 3) as u8;
+                    let fa = ((faces_a >> (2 * sa)) & 3) as u16;
                     for &sb in &[slots_b[0], *slots_b.last().unwrap()] {
-                        let fb = ((faces_b >> (2 * sb)) & 3) as u8;
+                        let fb = ((faces_b >> (2 * sb)) & 3) as u16;
                         if let Some((_, min_gap, _)) =
                             self.measure_wedge_pair(ea, ma, sa, fa, plat_f, eb, mb, sb, fb, plat_f, WEDGE_RENDER_MAX_GAP_M)
                         {
@@ -561,14 +561,14 @@ impl TrackApi {
                 continue;
             }
             // Gather (node, piece, mid, plat_len, slots_with_faces) for live anchors of this station
-            let mut anchors: Vec<(u32, u32, f64, f64, Vec<(usize, u8)>)> = vec![];
+            let mut anchors: Vec<(u32, u32, f64, f64, Vec<(usize, u16)>)> = vec![];
             for &m in nodes {
                 let Some((e, mid)) = net.anchor_of(m) else { continue };
                 if !net.edge_ok(e) {
                     continue;
                 }
                 let recs = &net.edge_recs[e as usize];
-                let mut sf: Vec<(usize, u8)> = vec![];
+                let mut sf: Vec<(usize, u16)> = vec![];
                 for (_, p) in net.node_platforms(m) {
                     let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at else { continue };
                     if piece != e {

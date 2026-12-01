@@ -24,6 +24,12 @@ impl Network {
             };
             if let Some(of) = old {
                 *face = of;
+            } else if !was.all().any(|a| matches!(*a, PlatformAt::On { piece: op, key: ok, .. } if op == *piece && ok == *key)) {
+                if let Some(PlatformAt::On { face: wf, .. }) = was.axis[k] {
+                    if face_blueprint(wf) {
+                        *face = wf;
+                    }
+                }
             }
         }
     }
@@ -146,6 +152,15 @@ impl Network {
             _ => 0,
         }
     }
+    /// `station_one`, ignoring platforms still in the blueprint (`face_blueprint`, T-5066).
+    pub fn station_one_built(&self, n: u32) -> u8 {
+        let built = |p: Option<&Platform>| p.is_some_and(|p| !matches!(p.at, Some(PlatformAt::On { face, .. }) if face_blueprint(face)));
+        match self.station_platforms(n).map(built) {
+            [true, false] => 1,
+            [false, true] => 2,
+            _ => 0,
+        }
+    }
     pub fn station_fare(&self, n: u32) -> u32 {
         self.station(n).map_or(0, |s| s.fare)
     }
@@ -231,17 +246,24 @@ impl Network {
             }
             return keys.len() as u8;
         }
-        self.platform_tracks_now(n)
+        self.platform_tracks_of(n, false)
     }
 
     /// `station_tracks` by where its platforms are now: an anchor beside a track in the blueprint priced as built
-    /// (`station_price_built`, T-4520), a platform on a track in the blueprint (T-4849) not counted.
+    /// (`station_price_built`, T-4520), a platform on a track in the blueprint (T-4849) or still in the blueprint itself
+    /// (`face_blueprint`, T-5066) not counted.
     pub(crate) fn platform_tracks_now(&self, n: u32) -> u8 {
+        self.platform_tracks_of(n, true)
+    }
+
+    fn platform_tracks_of(&self, n: u32, skip_blueprint: bool) -> u8 {
         if self.by_track(n) {
             // a station on single track has both its platforms on its one track
             // (every platform, in any order: a platform past the two can name a track an earlier one does)
             let mut keys: Vec<Option<PlatformAt>> = vec![];
-            for p in self.node_platforms(n).map(|x| x.1).filter(|p| !p.at.is_some_and(|a| self.on_planned(a))) {
+            for p in self.node_platforms(n).map(|x| x.1).filter(|p| {
+                !p.at.is_some_and(|a| self.on_planned(a) || (skip_blueprint && matches!(a, PlatformAt::On { face, .. } if face_blueprint(face))))
+            }) {
                 let k = p.at.map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0, face: 0 }, s => s });
                 if !keys.contains(&k) {
                     keys.push(k);
@@ -263,6 +285,11 @@ impl Network {
             PlatformAt::On { piece, key, .. } if self.edge_ok(piece) => self.edge_recs[piece as usize].recs().iter().any(|r| r.key == key && r.planned),
             _ => false,
         }
+    }
+
+    /// T-5066: whether stop node `n` has any platform still in the blueprint (`face_blueprint`).
+    pub fn has_blueprint_platforms(&self, n: u32) -> bool {
+        self.node_platforms(n).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
     }
 
     /// Station `n`'s platforms name their tracks (`PlatformAt`), not the node's axis.
@@ -424,12 +451,19 @@ impl Network {
     }
     /// The platform of station `n` (its id) whose track is `t`, where its platforms name their tracks.
     pub(crate) fn platform_on(&self, n: u32, t: TrackId) -> Option<PlatformId> {
+        self.platform_on_as(n, t, false)
+    }
+    /// `platform_on`, with `built_only` ignoring platforms still in the blueprint (`face_blueprint`, T-5066).
+    pub(crate) fn platform_on_as(&self, n: u32, t: TrackId, built_only: bool) -> Option<PlatformId> {
         let tr = self.track(t);
         let at = self.axis_slot(n, t);
-        self.node_platforms(n).find(|x| match x.1.at {
-            Some(PlatformAt::Slot(s)) => at == Some(s),
-            Some(PlatformAt::On { piece, key, .. }) => piece == tr.piece && key == tr.key,
-            None => false,
+        self.node_platforms(n).find(|x| {
+            !(built_only && matches!(x.1.at, Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
+                && match x.1.at {
+                    Some(PlatformAt::Slot(s)) => at == Some(s),
+                    Some(PlatformAt::On { piece, key, .. }) => piece == tr.piece && key == tr.key,
+                    None => false,
+                }
         }).map(|x| x.0)
     }
     /// T-4765: the platforms of stop node `n` that trains arriving there stop at (`stop_point`), each with the ways it
@@ -448,7 +482,7 @@ impl Network {
             let th = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2;
             for t in self.piece_tracks(e) {
                 for (dir, _) in [(0u8, WAY_AB), (1, WAY_BA)].into_iter().filter(|x| self.track(t).way & x.1 != 0) {
-                    if let Some(sp) = self.stop_point(n, dir, t) {
+                    if let Some(sp) = self.stop_point_as(n, dir, t, true) {
                         add(sp.platform, one_for_travel(th + dir as f64 * std::f64::consts::PI));
                     }
                 }
@@ -463,7 +497,7 @@ impl Network {
             let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
             let w = if p.n == 1 { 3 } else { one_for_travel(if p.side[k] == 0 { h } else { h + std::f64::consts::PI }) };
             for t in self.piece_tracks(c >> 1).filter(|&t| self.track(t).way & inn != 0) {
-                if let Some(sp) = self.stop_point(n, p.side[k], t) {
+                if let Some(sp) = self.stop_point_as(n, p.side[k], t, true) {
                     add(sp.platform, w);
                 }
             }
@@ -482,16 +516,16 @@ impl Network {
             [1u8, 2].iter().any(|&w| v.iter().filter(|x| x.1 & w != 0).count() > 1)
         }
     }
-    /// T-3332: a station with its platform on one track only (`StationData::one`).
+    /// T-3332: a station with its platform on one track only (`StationData::one`, ignoring blueprint platforms).
     pub fn one_track(&self, n: u32) -> bool {
-        self.node_ok(n) && self.platform_len(n) > 0 && self.station_one(n) != 0
+        self.node_ok(n) && self.platform_len(n) > 0 && self.station_one_built(n) != 0
     }
     /// A station whose platform is on one track: a one way station, or any stop on single track, a passing loop
     /// station (`loops::on_loop`) included, as it is priced. It pays `UPKEEP_ONE_PLATFORM_SHARE` of the upkeep.
     pub fn one_platform(&self, n: u32) -> bool {
         self.node_ok(n)
             && self.platform_len(n) > 0
-            && (self.station_one(n) != 0
+            && (self.station_one_built(n) != 0
                 || (self.station_upgrades(n) & crate::track::upgrades::PASSING == 0 && (self.node_tracks(n) == 1 || crate::track::loops::on_loop(self, n, self.station_built(n)))))
     }
     /// T-3332: a one-track station where trains cannot pass: on single track. A tram stop is the
@@ -510,7 +544,7 @@ impl Network {
         if !self.one_track(n) || self.node_tracks(n) < 2 || (self.node_ports[n as usize].n != 2 && self.anchor_of(n).is_none()) {
             return None;
         }
-        Some(if (self.station_one(n) == 1) == self.axis_along_heading(n) { 0 } else { 1 })
+        Some(if (self.station_one_built(n) == 1) == self.axis_along_heading(n) { 0 } else { 1 })
     }
     /// `StationData::one` for a one-track station at `n` serving trains that arrive from `side`.
     pub fn one_for_side(&self, n: u32, side: u8) -> u8 {
@@ -521,6 +555,11 @@ impl Network {
     /// to turn there comes in on (the one it leaves by, the other way), or for a circle the one it
     /// comes round on.
     pub fn run_passes(&self, segs: &[PathEntry], stop_idx: &[u32], circle: bool) -> Vec<bool> {
+        self.run_passes_as(segs, stop_idx, circle, false)
+    }
+    /// `run_passes`, with `built_only` skipping platforms still in the blueprint (`face_blueprint`, T-5066) so running
+    /// trains pass them without stopping until Construct.
+    pub fn run_passes_as(&self, segs: &[PathEntry], stop_idx: &[u32], circle: bool, built_only: bool) -> Vec<bool> {
         let node_at = |k: usize| if k == 0 { self.path_nodes(segs[0]).0 } else { self.path_nodes(segs[k - 1]).1 };
         let arrive = |p: PathEntry| self.arrive_side(p);
         stop_idx.iter().enumerate().map(|(j, &k)| {
@@ -531,19 +570,23 @@ impl Network {
             }
             let (side, p) = if k > 0 { (arrive(segs[k - 1]), segs[k - 1]) } else if circle { (segs.last().and_then(|&p| arrive(p)), *segs.last().unwrap()) } else { (self.leave_side(segs[0]), segs[0]) };
             if j == 0 && k == 0 && !circle {
-                return self.first_stop_point(n, p).is_none();
+                return self.first_stop_point_as(n, p, built_only).is_none();
             }
             let t = self.track_of(p).unwrap_or(TrackId(u32::MAX));
-            side.and_then(|s| self.stop_point(n, s, t)).is_none()
+            side.and_then(|s| self.stop_point_as(n, s, t, built_only)).is_none()
         }).collect()
     }
     /// Where a run leaving station `n` on entry `p` stands there first, having turned (or a train arriving to turn
     /// there): by the side it leaves by, and where platforms name their tracks, on a track a train turning into `p`
     /// arrives on (`turns_into`), which on double track is not the one it leaves by.
     pub fn first_stop_point(&self, n: u32, p: PathEntry) -> Option<crate::track::stops::StopPoint> {
+        self.first_stop_point_as(n, p, false)
+    }
+    /// `first_stop_point`, with `built_only` skipping platforms still in the blueprint (`face_blueprint`, T-5066).
+    pub fn first_stop_point_as(&self, n: u32, p: PathEntry, built_only: bool) -> Option<crate::track::stops::StopPoint> {
         let side = self.leave_side(p)?;
         if !self.by_track(n) {
-            return self.stop_point(n, side, self.track_of(p).unwrap_or(TrackId(u32::MAX)));
+            return self.stop_point_as(n, side, self.track_of(p).unwrap_or(TrackId(u32::MAX)), built_only);
         }
         // (no turn there, as on one-way single track: the run starts on its own track)
         let mut ins = self.turns_into(p);
@@ -554,7 +597,7 @@ impl Network {
         // (`partner_entry`: its own track where that runs both ways), so a train turning back on its own track stands there
         let mate = self.partner_entry(p).and_then(|q| self.track_of(q));
         ins.sort_by_key(|&q| mate.is_none() || self.track_of(q) != mate);
-        ins.into_iter().find_map(|q| self.stop_point(n, side, self.track_of(q)?))
+        ins.into_iter().find_map(|q| self.stop_point_as(n, side, self.track_of(q)?, built_only))
     }
 
     /// A station's upgrades, US$M (`upgrades::cost` at its level, water, platform and track).

@@ -240,7 +240,58 @@ impl Network {
         if let Some(r) = self.line_ferry.get(l as usize).and_then(|f| f.as_ref()) {
             return r.built && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s));
         }
-        self.line_path(l).iter().all(|&p| self.entry_built(p)) && self.back_built(l) && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s))
+        self.line_path(l).iter().all(|&p| self.entry_built(p)) && self.back_built(l) && self.line_stops(l).iter().all(|&s| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s))
+    }
+
+    /// T-5066: whether every stop line `l` makes at constructed station `s` can run on constructed platforms
+    /// (ignoring `face_blueprint` platforms, so an existing line passing a new blueprint platform keeps running
+    /// while a line that only stops or turns on one waits for Construct).
+    fn stop_platforms_built(&self, l: u32, s: u32) -> bool {
+        if !self.has_blueprint_platforms(s) {
+            return true;
+        }
+        let (stops, path) = (self.line_stops(l), self.line_path(l));
+        if path.is_empty() {
+            return true;
+        }
+        let rules = self.line_rules(l);
+        let picks = self.line_picks(l);
+        let circle = self.loop_kind(stops, path) == LoopKind::Circle;
+        let nodes: Vec<u32> = std::iter::once(self.path_nodes(path[0]).0).chain(path.iter().map(|&p| self.path_nodes(p).1)).collect();
+        let fwd_stops = self.fwd_stops_of(stops, path, rules, picks);
+        let turns = self.stop_reversals(path);
+        let Some((at, _)) = self.match_run(&nodes, &fwd_stops, &turns, rules, path) else { return true };
+        let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
+        let fwd = self.run_passes_as(path, &idx, circle, true);
+        let rev = if self.line_runs_once(l) {
+            None
+        } else if let Some((rs, b)) = self.back_run(l) {
+            if b.is_empty() {
+                None
+            } else {
+                let rnodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
+                self.match_run(&rnodes, &rs, &self.stop_reversals(&b), rules, &b).map(|(ra, _)| {
+                    let mut r = self.run_passes_as(&b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle, true);
+                    r.reverse();
+                    r
+                })
+            }
+        } else {
+            None
+        };
+        let n = stops.len();
+        let pturns = self.path_reversals(path);
+        for j in 0..n {
+            if stops[j] != s {
+                continue;
+            }
+            let end = j == 0 || j + 1 == n || pturns.contains(&at[j]);
+            let passed = fwd[j] && rev.as_ref().map_or(true, |r| r[j]);
+            if passed || (end && (fwd[j] || rev.as_ref().is_some_and(|r| r[j]))) {
+                return false;
+            }
+        }
+        true
     }
 
     /// Whether a rail line's return run is on constructed track (`entry_built`): its path's partners where every entry
@@ -274,7 +325,7 @@ impl Network {
         if self.line_constructed(l) {
             return Some(Stretch { stop0: 0, stop1: stops.len() as u32, path0: 0, path1: path.len() as u32 });
         }
-        let built_stop = |s: u32| self.node_ok(s) && self.station_built(s);
+        let built_stop = |s: u32| self.node_ok(s) && self.station_built(s) && self.stop_platforms_built(l, s);
         let built_entry = |p: PathEntry| self.entry_built(p);
         if stops.iter().filter(|&&s| built_stop(s)).count() < 2 {
             return None;

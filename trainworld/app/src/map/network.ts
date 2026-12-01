@@ -170,6 +170,8 @@ export interface NetworkBuffers {
   stationWedges?: WedgeDraw[];
   stationIds: string[];
   stationCount: number;
+  /** T-5066: blueprint boxes for platforms added beside a constructed station (`ClockNode.plannedSlots`), drawn with `stationProg`. */
+  plannedStations?: { count: number; st: Float32Array; axis: Float32Array; shape: Float32Array; line: Float32Array };
   /** Per station: its platform's length, m (the room riders have to wait on it, T-219). */
   stationLength?: Float32Array;
   /** The player's links (T-197) drawn as bridges (T-217): per link its two stations' indices here. */
@@ -4399,6 +4401,44 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       stationWedges.push({ a: ia, b: ib, outer, inner, flags: Math.round(stations[ia * 3 + 2]) });
     }
   }
+  // T-5066: blueprint boxes for platforms added beside a constructed station (`ClockNode.plannedSlots`), one box per contiguous run of slots
+  const planBoxes: { lx: number; ly: number; flag: number; sh: PlatformShape; half: number }[] = [];
+  for (const n of st) {
+    if (!n.plannedSlots?.length || n.anchor === undefined) continue;
+    const pe0 = edgeEnds.get(n.anchor);
+    if (!pe0) continue;
+    const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
+    const pts = edgePts.get(n.anchor) ?? [];
+    const at = anchorAt(pe0, pts, p[0], p[1]);
+    const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+    const sh0 = platformShape(waysThrough(pts, p[0], p[1]), 0, n.platform / 2 * perM);
+    let run: number[] = [];
+    const flush = () => {
+      if (!run.length) return;
+      const span = anchorSpan(pe0, run, at);
+      if (span) {
+        const { sh, half } = spanBox(sh0, perM, span);
+        planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | ST_SPAN | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
+      }
+      run = [];
+    };
+    for (const sl of n.plannedSlots) {
+      if (run.length && sl !== run[run.length - 1] + 1) flush();
+      run.push(sl);
+    }
+    flush();
+  }
+  const plannedStations = planBoxes.length ? (() => {
+    const count = planBoxes.length, P2 = 2 * PLATFORM_POINTS;
+    const pst = new Float32Array(count * 3), axis = new Float32Array(count * 2), shape = new Float32Array(count * 4), line = new Float32Array(count * P2);
+    planBoxes.forEach((b, i) => {
+      pst.set([b.lx, b.ly, b.flag], i * 3);
+      axis.set([b.sh.ax, b.sh.ay], i * 2);
+      shape.set([b.sh.mx, b.sh.my, b.sh.phi, b.half], i * 4);
+      line.set(platformPoints(b.sh), i * P2);
+    });
+    return { count, st: pst, axis, shape, line };
+  })() : undefined;
   lap("stations.loop");
   yield;
   lapT = performance.now();
@@ -4631,6 +4671,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     stationAxis,
     stationIds,
     stationCount: st.length,
+    ...(plannedStations ? { plannedStations } : {}),
     stationLength: new Float32Array(st.map((n) => n.platform)),
     stationLinkIdx: new Int32Array(linkIdx),
     stationLinks: new Float32Array(linkEnds),

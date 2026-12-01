@@ -98,14 +98,14 @@ impl TrackApi {
 
     /// T-4857: the slots (from the left looking a to b, `station_pick`'s order) of the tracks an anchor's platforms are
     /// on, ascending, where its piece has 3 tracks or more, or it is one stop node of a station across pieces with platforms on some of its tracks only
-    /// (T-4827), or its platforms push its tracks apart (T-4828); empty for any other node. The map draws its box over them, taking each slot's
+    /// (T-4827), or its platforms push its tracks apart (T-4828), or it has added blueprint platforms (T-5066); empty for any other node. The map draws its box over them, taking each slot's
     /// offset from the piece's row (map/network.ts `platformSpan`).
     pub fn station_slots(&self, node: u32) -> Vec<u8> {
         let net = &self.w.net;
         let Some((e, _)) = net.anchor_of(node) else { return vec![] };
         let recs = &net.edge_recs[e as usize];
         let mut out: Vec<u8> = net.node_platforms(node).filter_map(|(_, p)| match p.at {
-            Some(PlatformAt::On { piece, key, .. }) if piece == e => recs.slot_of(key),
+            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && !crate::track::net::face_blueprint(face) => recs.slot_of(key),
             _ => None,
         }).collect();
         out.sort_unstable();
@@ -115,9 +115,28 @@ impl TrackApi {
         let across = net.station_of(node).is_some_and(|s| net.station_nodes(s).len() > 1);
         let spread = || net.station_faced(node) && net.station_spread(node).is_ok_and(|p| !p.is_empty());
         let wide = recs.recs().iter().any(|r| r.off.is_some());
-        if recs.n() < 3 && !(across && out.len() < recs.n() as usize) && !spread() && !wide {
+        let planned = || net.has_blueprint_platforms(node);
+        if recs.n() < 3 && !(across && out.len() < recs.n() as usize) && !spread() && !wide && !planned() {
             return vec![];
         }
+        out
+    }
+
+    /// T-5066: the slots (from the left looking a to b, `station_slots`'s order) of a constructed anchor's platforms
+    /// still in the blueprint (`face_blueprint`), ascending; empty for any other node. The map draws a blueprint box over them.
+    pub fn station_planned_slots(&self, node: u32) -> Vec<u8> {
+        let net = &self.w.net;
+        if !net.station_built(node) {
+            return vec![];
+        }
+        let Some((e, _)) = net.anchor_of(node) else { return vec![] };
+        let recs = &net.edge_recs[e as usize];
+        let mut out: Vec<u8> = net.node_platforms(node).filter_map(|(_, p)| match p.at {
+            Some(PlatformAt::On { piece, key, face, .. }) if piece == e && crate::track::net::face_blueprint(face) => recs.slot_of(key),
+            _ => None,
+        }).collect();
+        out.sort_unstable();
+        out.dedup();
         out
     }
 
@@ -138,15 +157,15 @@ impl TrackApi {
         let mut on_single = 0usize;
         for (_, p) in net.node_platforms(node) {
             let Some(PlatformAt::On { piece, key, mid, face }) = p.at else { continue };
-            if piece != e {
+            if piece != e || crate::track::net::face_blueprint(face) {
                 continue;
             }
             on_single += 1;
             let Some(slot) = recs.slot_of(key) else { continue };
             let f = if face & FACE_SIDES != 0 {
-                net.face_on_piece(piece, mid, face) & FACE_SIDES
+                (net.face_on_piece(piece, mid, face) & FACE_SIDES) as u8
             } else if n >= 2 {
-                if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT }
+                (if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT }) as u8
             } else {
                 0
             };
@@ -937,7 +956,7 @@ impl TrackApi {
 
     /// T-3976: `at` with each platform on piece `e` given `face(slot)` (its track's slot, the piece's own left and right),
     /// stored against the fixed axis (`FACE_LEFT`).
-    pub(super) fn with_faces(&self, e: u32, mid: f64, mut at: PlatformsAt, face: impl Fn(usize) -> u8) -> PlatformsAt {
+    pub(super) fn with_faces(&self, e: u32, mid: f64, mut at: PlatformsAt, face: impl Fn(usize) -> u16) -> PlatformsAt {
         let net = &self.w.net;
         let recs = &net.edge_recs[e as usize];
         for p in at.all_mut() {
@@ -1006,10 +1025,35 @@ impl TrackApi {
         if new.is_empty() {
             return Err(Issue::PlatformsThere { node: m });
         }
+        // T-5066: platforms added to a constructed station land as blueprint (FACE_BLUEPRINT + planned sides, laid and charged at Construct)
+        if old.built {
+            for p in &mut new {
+                if let PlatformAt::On { piece, key, mid, face } = p {
+                    let sides = *face & crate::track::net::FACE_SIDES;
+                    let plan = if sides != 0 {
+                        sides
+                    } else {
+                        // A non-room pick (e.g. old_pick) leaves face == 0; give it its track's outer side so face_valid holds.
+                        let on_piece = if net.edge_ok(*piece) {
+                            let recs = &net.edge_recs[*piece as usize];
+                            let n = recs.recs().len();
+                            match recs.slot_of(*key) {
+                                Some(slot) if 2 * (slot as usize) >= n => crate::track::net::FACE_RIGHT,
+                                _ => crate::track::net::FACE_LEFT,
+                            }
+                        } else {
+                            crate::track::net::FACE_LEFT
+                        };
+                        net.face_on_piece(*piece, *mid, on_piece)
+                    };
+                    *face = crate::track::net::with_face_plan(crate::track::net::FACE_BLUEPRINT, plan);
+                }
+            }
+        }
         let mut at = old.at.clone();
         for k in 0..2 {
             if at.axis[k].is_none() && !new.is_empty() {
-                let i = want.axis[k].and_then(|w| new.iter().position(|p| *p == w)).unwrap_or(0);
+                let i = want.axis[k].and_then(|w| new.iter().position(|p| key_of(p) == key_of(&w))).unwrap_or(0);
                 at.axis[k] = Some(new.remove(i));
             }
         }
@@ -1272,7 +1316,7 @@ pub(super) struct Pick {
 /// the first): Side the outer two facing out and those between paired into islands from the left, an odd one left over
 /// facing right; Island pairs from the left, an odd last one facing out. None on one track; the Single template's one
 /// platform faces the pointer's side (`template_at`).
-pub(super) fn template_faces(template: u8, c: usize) -> Vec<u8> {
+pub(super) fn template_faces(template: u8, c: usize) -> Vec<u16> {
     use crate::track::net::{FACE_LEFT, FACE_RIGHT};
     let island = |j: usize| if j % 2 == 0 { FACE_RIGHT } else { FACE_LEFT };
     match template {

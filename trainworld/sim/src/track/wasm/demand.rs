@@ -65,7 +65,7 @@ impl TrackApi {
                 continue;
             }
             let Some(sid) = net.station_of(n) else { continue };
-            let mut plats: Vec<(PlatformId, u32, u8, u8)> = vec![];
+            let mut plats: Vec<(PlatformId, u32, u8, u16)> = vec![];
             let mut anchors: Vec<(u32, f64, f64)> = vec![];
             for &m in net.station_nodes(sid) {
                 if !net.station_built(m) {
@@ -97,7 +97,7 @@ impl TrackApi {
                         seen_edges.push(l.piece);
                     }
                 }
-                let lane_p: Vec<Option<(PlatformId, u8)>> = lanes
+                let lane_p: Vec<Option<(PlatformId, u16)>> = lanes
                     .iter()
                     .map(|l| {
                         plats

@@ -174,16 +174,16 @@ pub fn changed_pieces(was: &Spreads, now: &Spreads) -> Vec<u32> {
 }
 
 /// A face's left and right swapped (the other way along its track), each edge keeping its use (T-3977), its planned
-/// sides too (T-4829).
-pub fn swap_face(f: u8) -> u8 {
-    let sides = |s: u8| ((s & FACE_LEFT) << 1) | ((s & FACE_RIGHT) >> 1);
-    with_face_plan(sides(f & FACE_SIDES) | (face_use(f, false) << 4) | (face_use(f, true) << 2), sides(face_plan(f)))
+/// sides too (T-4829), and its blueprint flag (T-5066).
+pub fn swap_face(f: u16) -> u16 {
+    let sides = |s: u16| ((s & FACE_LEFT) << 1) | ((s & FACE_RIGHT) >> 1);
+    with_face_plan(sides(f & FACE_SIDES) | (u16::from(face_use(f, false)) << 4) | (u16::from(face_use(f, true)) << 2) | (f & FACE_BLUEPRINT), sides(face_plan(f)))
 }
 
 /// T-4941: whether any platform in `plats` faces into a gap between two tracks of `lanes` (making a strip).
 fn has_inward_face(lanes: &[Lane], plats: &[(u32, u8, f64, f64, u8)]) -> bool {
     lanes.iter().enumerate().any(|(i, l)| {
-        let f = plats.iter().filter(|p| p.0 == l.piece && p.1 == l.key).fold(0u8, |a, p| a | p.4);
+        let f = u16::from(plats.iter().filter(|p| p.0 == l.piece && p.1 == l.key).fold(0u8, |a, p| a | p.4));
         let f = if l.turned { swap_face(f) } else { f };
         (i > 0 && f & FACE_LEFT != 0) || (i + 1 < lanes.len() && f & FACE_RIGHT != 0)
     })
@@ -192,7 +192,7 @@ fn has_inward_face(lanes: &[Lane], plats: &[(u32, u8, f64, f64, u8)]) -> bool {
 impl Network {
     /// T-3976: `face` (`FACE_LEFT`, `FACE_RIGHT`, stored against the fixed axis) as the left and right of piece `e`
     /// looking a to b at chainage `s`; the same turns a piece's own back.
-    pub fn face_on_piece(&self, e: u32, s: f64, face: u8) -> u8 {
+    pub fn face_on_piece(&self, e: u32, s: f64, face: u16) -> u16 {
         let th = geom::pos_at(self.edge_pieces(e), s.clamp(0.0, self.edge_len[e as usize])).2;
         if one_for_travel(th) == 1 { face } else { swap_face(face) }
     }
@@ -328,9 +328,9 @@ impl Network {
             let half = self.platform_len(m) as f64 / 2.0;
             for (_, p) in self.node_platforms(m) {
                 if let Some(PlatformAt::On { piece, key, mid, face }) = p.at {
-                    if self.edge_ok(piece) {
+                    if self.edge_ok(piece) && (planned || !face_blueprint(face)) {
                         let f = if planned { face_planned(face) } else { face };
-                        plats.push((piece, key, mid, half, self.face_on_piece(piece, mid, f) & FACE_SIDES));
+                        plats.push((piece, key, mid, half, (self.face_on_piece(piece, mid, f) & FACE_SIDES) as u8));
                     }
                 }
             }
@@ -410,14 +410,14 @@ impl Network {
         let k = self.k_at(geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).1);
         let faces: Vec<Option<u8>> = lanes
             .iter()
-            .map(|l| plats.iter().filter(|p| p.0 == l.piece && p.1 == l.key).fold(None, |a: Option<u8>, p| Some(a.unwrap_or(0) | p.4)).map(|f| if l.turned { swap_face(f) } else { f }))
+            .map(|l| plats.iter().filter(|p| p.0 == l.piece && p.1 == l.key).fold(None, |a: Option<u8>, p| Some(a.unwrap_or(0) | p.4)).map(|f| if l.turned { swap_face(u16::from(f)) as u8 } else { f }))
             .collect();
         let covered: Vec<usize> = (0..lanes.len()).filter(|&i| faces[i].is_some()).collect();
         let (Some(&i0), Some(&i1)) = (covered.first(), covered.last()) else { return None };
         let middle = (lanes[i0].off + lanes[i1].off) / 2.0;
         let mut shift = vec![0.0f64; lanes.len()];
         for g in 0..lanes.len().saturating_sub(1) {
-            let strip = faces[g].is_some_and(|f| f & FACE_RIGHT != 0) || faces[g + 1].is_some_and(|f| f & FACE_LEFT != 0);
+            let strip = faces[g].is_some_and(|f| u16::from(f) & FACE_RIGHT != 0) || faces[g + 1].is_some_and(|f| u16::from(f) & FACE_LEFT != 0);
             let push = if strip { TRACK_PITCH_M + PLATFORM_STRIP_M - (lanes[g].off - lanes[g + 1].off) / k } else { 0.0 };
             if push < 1e-6 {
                 continue;
@@ -1334,7 +1334,7 @@ impl Network {
         self.station_faces_any(n, |f| face_plan(f) != 0)
     }
 
-    fn station_faces_any(&self, n: u32, hit: impl Fn(u8) -> bool) -> bool {
+    fn station_faces_any(&self, n: u32, hit: impl Fn(u16) -> bool) -> bool {
         let any = |m: u32| self.node_platforms(m).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { face, .. }) if hit(face)));
         match self.station_of(n) {
             Some(s) => self.station_nodes(s).iter().any(|&m| any(m)),

@@ -182,7 +182,8 @@ fn t3963_four_tracks_pick_join_and_keep() {
     let (_, _, rx, ry) = beside(&a, e, -4.0);
     assert_eq!(a.add_station_as(3, e, x, y, 200, "".into(), TEMPLATE_ISLAND, 2, rx, ry), 0, "{}", a.issues());
     assert_eq!(slots(&a, m, e), [0, 1, 2, 3]);
-    assert_eq!(a.w.net.platform_tracks(m), 4);
+    // T-5066: platforms added to a constructed station land as blueprint until Construct
+    assert_eq!((a.w.net.platform_tracks(m), a.w.net.station_tracks(m)), (2, 4));
     assert_eq!(a.undo(), 0);
     assert_eq!(a.undo(), 0);
     assert_eq!(slots(&a, m, e), [1, 2], "undone to the pair");

@@ -882,11 +882,11 @@ fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
     }
     // T-3976: last, after LXS1, only where a platform has faces: count, then per such stop node (in node order) its node
     // index, its count and per platform with faces its track's slot on the anchor's piece and its faces (`FACE_LEFT`...)
-    let faced: Vec<(u32, Vec<(u8, u8)>)> = nodes
+    let faced: Vec<(u32, Vec<(u8, u16)>)> = nodes
         .iter()
         .filter_map(|&n| {
             let e = keyed_piece(net, n).filter(|&e| net.edge_ok(e))?;
-            let v: Vec<(u8, u8)> = net
+            let v: Vec<(u8, u16)> = net
                 .node_platforms(n)
                 .filter_map(|x| match x.1.at {
                     Some(PlatformAt::On { piece, key, face, .. }) if piece == e && face != 0 => Some((net.edge_recs[e as usize].slot_of(key)?, face)),

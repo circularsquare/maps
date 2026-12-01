@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-use crate::track::net::{face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, PlatformWay, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, PlatformWay, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use std::f64::consts::PI;
 
 /// One track across the picture.
@@ -28,7 +28,7 @@ struct Row {
 }
 
 /// T-3977: a platform edge in the picture: 0 none, 1 riders board and disembark, 2 only board, 3 only disembark.
-fn edge_state(face: u8, right: bool) -> u8 {
+fn edge_state(face: u16, right: bool) -> u8 {
     if face & if right { FACE_RIGHT } else { FACE_LEFT } == 0 { 0 } else { 1 + face_use(face, right) }
 }
 
@@ -48,7 +48,7 @@ fn up_is_piece_left(net: &Network, piece: u32, mid: f64, right: f64) -> bool {
 
 /// T-5024: the side a platform from before faces (`face & FACE_SIDES == 0`) is drawn on in the picture (above the
 /// upper half's tracks, below the lower half's), stored against the fixed axis.
-fn drawn_face(net: &Network, piece: u32, key: u8, mid: f64, right: f64) -> Option<u8> {
+fn drawn_face(net: &Network, piece: u32, key: u8, mid: f64, right: f64) -> Option<u16> {
     if !net.edge_ok(piece) {
         return None;
     }
@@ -152,7 +152,7 @@ impl TrackApi {
         let Some(PlatformAt::On { piece, key, mid, face }) = p.at else {
             return self.refuse(Issue::NoSuchNode { node });
         };
-        if !net.edge_ok(piece) || (face & FACE_SIDES == 0 && is_looped_single(net, node, piece, key)) {
+        if !net.edge_ok(piece) || (face & FACE_SIDES == 0 && !face_blueprint(face) && is_looped_single(net, node, piece, key)) {
             return self.refuse(Issue::NoSuchNode { node });
         }
         if up > 3 || down > 3 || up + down == 0 {
@@ -169,18 +169,9 @@ impl TrackApi {
         }
         // (the face is kept against the fixed axis, the piece's left and right where it runs that way)
         let new = net.face_on_piece(piece, mid, new);
-        let had_sides = face & FACE_SIDES != 0;
-        let drawn = if had_sides {
-            face & FACE_SIDES
-        } else {
-            let Some(d) = drawn_face(net, piece, key, mid, right) else {
-                return self.refuse(Issue::NoSuchNode { node });
-            };
-            d
-        };
         let way = p.way;
         let extra = net.node_platforms(node).filter(|x| x.1.way == PlatformWay::Extra).position(|x| x.0 == id);
-        let with_face = |base: &StationData, f: u8| -> Option<StationData> {
+        let with_face = |base: &StationData, f: u16| -> Option<StationData> {
             let mut d = base.clone();
             let at = PlatformAt::On { piece, key, mid, face: f };
             match (way, extra) {
@@ -191,23 +182,37 @@ impl TrackApi {
             }
             Some(d)
         };
-        let hold = |laid: u8| {
+        let hold = |laid: u16| {
             let uses = [false, true].iter().fold(laid, |f, &r| {
                 let bit = if r { FACE_RIGHT } else { FACE_LEFT };
                 with_face_use(f, r, if new & bit != 0 { face_use(new, r) } else if laid & bit != 0 { face_use(face, r) } else { 0 })
             });
             with_face_plan(uses, new & FACE_SIDES)
         };
+        // T-5066: a blueprint platform on a constructed station keeps FACE_BLUEPRINT until Construct, updating its plan and uses.
         // T-4829: a constructed station keeps the sides laid now until Construct, each edge laid now or planned with the use asked
         // for (a laid edge going away keeps its own). T-5024: a platform from before faces keeps laid = 0 on a use-only change
         // (free, moves no track, even beside another piece or on a blueprint) and while held on a built station so built track
         // never shifts before Construct; back to its drawn side drops any plan.
-        let new = if !had_sides && new & FACE_SIDES == drawn {
-            new & !FACE_SIDES
-        } else if old.built && new & FACE_SIDES != drawn {
-            hold(face & FACE_SIDES)
+        let new = if face_blueprint(face) {
+            hold(FACE_BLUEPRINT)
         } else {
-            new
+            let had_sides = face & FACE_SIDES != 0;
+            let drawn = if had_sides {
+                face & FACE_SIDES
+            } else {
+                let Some(d) = drawn_face(net, piece, key, mid, right) else {
+                    return self.refuse(Issue::NoSuchNode { node });
+                };
+                d
+            };
+            if !had_sides && new & FACE_SIDES == drawn {
+                new & !FACE_SIDES
+            } else if old.built && new & FACE_SIDES != drawn {
+                hold(face & FACE_SIDES)
+            } else {
+                new
+            }
         };
         if new == face {
             return 0;
@@ -358,7 +363,7 @@ impl TrackApi {
                     _ => None,
                 });
                 if let Some((piece, key, mid, face)) = at {
-                    let laid_fixed = if face & FACE_SIDES != 0 {
+                    let laid_fixed = if face & FACE_SIDES != 0 || face_blueprint(face) {
                         face
                     } else {
                         let Some(d) = drawn_face(net, piece, key, mid, right) else { continue };

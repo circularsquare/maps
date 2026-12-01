@@ -819,8 +819,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 let mut hit = false;
                 for p in d.at.all_mut() {
                     if let PlatformAt::On { piece, key: k, face, .. } = p {
-                        if Some(*piece) == e && Some(*k) == key && u8::try_from(f).is_ok_and(face_valid) {
-                            *face = f as u8;
+                        if Some(*piece) == e && Some(*k) == key && u16::try_from(f).is_ok_and(face_valid) {
+                            *face = f as u16;
                             hit = true;
                         }
                     }

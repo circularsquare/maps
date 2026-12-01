@@ -49,12 +49,18 @@ impl Network {
     /// platform there serves its track (the other track of a one-track station, T-3332; a track with no platform at
     /// a station whose platforms name their tracks) or the node has no station.
     pub fn stop_point(&self, n: u32, side_in: u8, t: TrackId) -> Option<StopPoint> {
+        self.stop_point_as(n, side_in, t, false)
+    }
+
+    /// `stop_point`, with `built_only` skipping platforms still in the blueprint (`face_blueprint`, T-5066) so running
+    /// trains pass them without stopping until Construct.
+    pub fn stop_point_as(&self, n: u32, side_in: u8, t: TrackId, built_only: bool) -> Option<StopPoint> {
         if self.platform_len(n) == 0 {
             return None;
         }
         let one = active_node_tracks(self, n) == 1;
         if self.by_track(n) {
-            let platform = self.platform_on(n, t)?;
+            let platform = self.platform_on_as(n, t, built_only)?;
             let key = if one { 0 } else { self.axis_slot(n, t)? };
             return Some(StopPoint { platform, key });
         }

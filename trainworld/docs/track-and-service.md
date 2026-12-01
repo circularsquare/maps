@@ -856,7 +856,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   A placement aligned within 12% of platform length (`STATION_MERGE_ALIGN`, T-5067) with a station on its piece, on any
   track count (T-5034), snaps and adds platforms to it on the tracks it lacks, at its middle, an empty axis place first (a
   one-track station so becomes a two-way one), refused where it has them all (`PlatformsThere`); further offset stays a
-  separate station (disjoint tracks of the same piece may overlap lengthwise, `check_anchor`). The ghost previews the
+  separate station (disjoint tracks of the same piece may overlap lengthwise, `check_anchor`). On a constructed station
+  (T-5066) those added platforms land as blueprint (`face_blueprint`: planned sides in `face_plan` with no sides laid yet),
+  undoable and free to place, drawn as blueprint boxes beside the built station (`station_planned_slots`), quoted and
+  charged at Construct for the added tracks and any spread; trains on them wait for Construct too. The ghost previews the
   piece's tracks along the platform, each with a chevron its way (`station_pick`), snapped to the existing station's
   position while within the 12% merge window (`mergeSpot`): newly added platforms in blue and already-placed platforms
   joining the merged station in a lighter blue (T-5069).

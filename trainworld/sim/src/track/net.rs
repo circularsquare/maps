@@ -357,57 +357,75 @@ pub(crate) const NO_STATION: u32 = u32::MAX;
 /// cuts every track of the piece at). T-3976: `face`, the sides of its track it has a platform edge on (`FACE_LEFT`,
 /// `FACE_RIGHT`; 0 for a platform from before faces, which takes no room and is drawn facing out). T-3977: and what each
 /// edge is for (`face_use`, bits 2 to 5 of `face`). T-4829: and on a constructed station the sides it is to have once
-/// Construct runs (`face_plan`, bits 6 and 7).
+/// Construct runs (`face_plan`, bits 6 and 7). T-5066: bit 8 (`FACE_BLUEPRINT`) marks a platform added beside a
+/// constructed station that is still in the blueprint until Construct.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformAt {
     Slot(u8),
-    On { piece: u32, key: u8, mid: f64, face: u8 },
+    On { piece: u32, key: u8, mid: f64, face: u16 },
 }
 
 /// T-3976: a platform edge on the left of its track (`PlatformAt::On`'s `face`), looking along the fixed axis
 /// `one_for_travel` names (eastward, northward where the track runs due north-south), so reversing or joining its piece
 /// keeps it; `Network::face_on_piece` turns it to a piece's own left. Two faces on one track are both bits.
-pub const FACE_LEFT: u8 = 1;
+pub const FACE_LEFT: u16 = 1;
 /// T-3976: a platform edge on the right of its track, as `FACE_LEFT`.
-pub const FACE_RIGHT: u8 = 2;
+pub const FACE_RIGHT: u16 = 2;
 /// T-3977: the sides bits of a `face`.
-pub const FACE_SIDES: u8 = FACE_LEFT | FACE_RIGHT;
+pub const FACE_SIDES: u16 = FACE_LEFT | FACE_RIGHT;
+/// T-5066: bit 8 of `face`: platform added beside a constructed station, still in the blueprint until Construct
+/// (separate from `face & FACE_SIDES == 0 && face_plan(face) != 0`, which T-5024 uses for edited pre-faces platforms).
+pub const FACE_BLUEPRINT: u16 = 1 << 8;
 /// T-3977: what a platform edge is for, bits 2 and 3 of a `face` for the left edge, 4 and 5 for the right: 0 riders
 /// board and disembark, `BOARD_ONLY` they only board (the Spanish solution's side for getting on), `ALIGHT_ONLY` they only
 /// disembark. No rule reads it yet (decision 22: no effect on the figures); set only on a side the face has.
-pub fn face_use(face: u8, right: bool) -> u8 {
+pub fn face_use(face: u16, right: bool) -> u8 {
     let at = if right { 4 } else { 2 };
-    (face >> at) & 3
+    ((face >> at) & 3) as u8
 }
 /// T-3977: `face` with one edge's use set (`face_use`); the edge's own bit is the caller's.
-pub fn with_face_use(face: u8, right: bool, u: u8) -> u8 {
+pub fn with_face_use(face: u16, right: bool, u: u8) -> u16 {
     let at = if right { 4 } else { 2 };
-    (face & !(3u8 << at)) | ((u & 3) << at)
+    (face & !(3u16 << at)) | ((u16::from(u) & 3) << at)
 }
 /// T-3977: whether `face` is one `PlatformAt::On` may hold: uses only on the sides it has or is to have
 /// (`face_plan`), each `BOARD_ONLY` or `ALIGHT_ONLY` or 0. T-5024: a platform from before faces may hold a plan
 /// with no laid sides (`face & FACE_SIDES == 0`), or a use on its drawn side with neither laid nor planned sides.
-pub fn face_valid(face: u8) -> bool {
+/// T-5066: a blueprint platform (`FACE_BLUEPRINT`) has no laid sides yet, only planned sides (`face_plan`).
+pub fn face_valid(face: u16) -> bool {
+    if face & !0x1ff != 0 {
+        return false;
+    }
+    if face_blueprint(face) {
+        let sides = face_plan(face);
+        return face & FACE_SIDES == 0
+            && sides != 0
+            && [false, true].iter().all(|&r| face_use(face, r) < 3 && (face_use(face, r) == 0 || sides & if r { FACE_RIGHT } else { FACE_LEFT } != 0));
+    }
     let sides = (face & FACE_SIDES) | face_plan(face);
     let has = |r: bool| sides == 0 || sides & if r { FACE_RIGHT } else { FACE_LEFT } != 0;
     [false, true].iter().all(|&r| face_use(face, r) < 3 && (face_use(face, r) == 0 || has(r)))
         && (sides != 0 || face_use(face, false) == 0 || face_use(face, true) == 0)
 }
+/// T-5066: whether `face` is a platform still in the blueprint on a constructed station: laid and charged at Construct.
+pub fn face_blueprint(face: u16) -> bool {
+    face & FACE_BLUEPRINT != 0
+}
 /// T-4829: the sides a constructed station's platform is to have once Construct runs, bits 6 and 7 of `face` as
 /// `FACE_SIDES`, 0 for none. A change of sides there moves built track, so the station panel holds it until Construct
 /// (`Network::station_spread_as`); the sides laid now stay what trains run past and the map draws.
-pub fn face_plan(face: u8) -> u8 {
+pub fn face_plan(face: u16) -> u16 {
     (face >> 6) & FACE_SIDES
 }
-/// T-4829: `face` with its planned sides `sides` (0 drops the plan).
-pub fn with_face_plan(face: u8, sides: u8) -> u8 {
-    (face & 0x3f) | ((sides & FACE_SIDES) << 6)
+/// T-4829: `face` with its planned sides `sides` (0 drops the plan). Preserves `FACE_BLUEPRINT`.
+pub fn with_face_plan(face: u16, sides: u16) -> u16 {
+    (face & !0xc0) | ((sides & FACE_SIDES) << 6)
 }
-/// T-4829: `face` as Construct leaves it: its planned sides laid, each with its use, and no plan.
-pub fn face_planned(face: u8) -> u8 {
+/// T-4829: `face` as Construct leaves it: its planned sides laid, each with its use, and no plan or blueprint flag.
+pub fn face_planned(face: u16) -> u16 {
     let sides = face_plan(face);
     if sides == 0 {
-        return face;
+        return face & !FACE_BLUEPRINT;
     }
     [false, true].iter().filter(|&&r| sides & if r { FACE_RIGHT } else { FACE_LEFT } != 0).fold(sides, |f, &r| with_face_use(f, r, face_use(face, r)))
 }

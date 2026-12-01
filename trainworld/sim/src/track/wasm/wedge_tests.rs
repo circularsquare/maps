@@ -35,7 +35,7 @@ fn anchors(a: &TrackApi) -> Vec<u32> {
         .collect()
 }
 
-fn anchor_faces(a: &TrackApi, m: u32) -> Vec<(u32, u8)> {
+fn anchor_faces(a: &TrackApi, m: u32) -> Vec<(u32, u16)> {
     let net = &a.w.net;
     net.node_platforms(m)
         .filter_map(|(_, p)| match p.at {

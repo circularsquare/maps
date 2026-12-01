@@ -706,7 +706,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 }
                 let side_in = net.d_arrive_side(run.segs[k - 1]).unwrap_or(0);
                 // T-3332: the track beside a one-track station's platform is plain track
-                if let Some(sp) = net.stop_point(n, side_in, net.d_track(run.segs[k - 1].edge())) {
+                if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(run.segs[k - 1].edge()), ls.running) {
                     let track = sp.key;
                     // T-2231: passing tracks give each direction two platform tracks, a stop pooled
                     // over them, and a train that does not stop runs past on its own track
@@ -731,7 +731,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                 let (p, q) = (run.segs[k_last - 1], run.segs[0]);
                 let side_in = net.d_arrive_side(p).unwrap_or(0);
                 let at = run.stop_s.last().unwrap() - hold_back(lines, l);
-                if let Some(sp) = net.stop_point(n, side_in, net.d_track(p.edge())) {
+                if let Some(sp) = net.stop_point_as(n, side_in, net.d_track(p.edge()), ls.running) {
                     plat.push((n, sp.key, l as u32, r as u8, -1, at, dwell + net.node_margin_s(n as u32), false));
                 }
                 if net.node_ports[n as usize].n >= 3 && !net.node_flying[n as usize] {

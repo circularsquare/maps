@@ -462,7 +462,7 @@ fn t3977_a_second_edge_on_a_track_is_the_spanish_solution_and_spreads_like_any_f
     // the save keeps what each edge is for
     let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
-    let faces: Vec<u8> = back.node_platforms(n).filter_map(|p| match p.1.at { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();
+    let faces: Vec<u16> = back.node_platforms(n).filter_map(|p| match p.1.at { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();
     let spanish = faces.iter().copied().find(|f| f & FACE_SIDES == FACE_LEFT | FACE_RIGHT).expect("a platform with both edges");
     assert_eq!((face_use(spanish, false), face_use(spanish, true)), (BOARD_ONLY, ALIGHT_ONLY));
     // a piece running the other way reads each edge with its use
@@ -1081,7 +1081,7 @@ fn t5024_older_use_only_beside_other_track_is_free_and_unspread() {
     let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
     let n = (0..back.node_count() as u32).find(|&k| back.node_ok(k) && back.anchor_of(k).is_some()).unwrap();
     assert!(!back.station_planned(n) && !back.station_faced(n) && back.station_spread(n).unwrap().is_empty());
-    let uses: Vec<u8> = back.node_platforms(n).filter_map(|p| match p.1.at { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();
+    let uses: Vec<u16> = back.node_platforms(n).filter_map(|p| match p.1.at { Some(crate::track::net::PlatformAt::On { face, .. }) => Some(face), _ => None }).collect();
     assert!(uses.iter().any(|&f| f != 0 && f & crate::track::net::FACE_SIDES == 0), "saved use with laid=0: {uses:?}");
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(quad_rows(&a, m).iter().map(|r| r.1).collect::<Vec<_>>(), vec![2, 4]);
@@ -1312,7 +1312,7 @@ fn t5127_dead_end_double_track_island_station_spreads_tracks() {
     assert_eq!(a.w.net.platform_len(na), 0, "dead-end node stays a plain loose end");
     let sw = a.last_stations()[0];
     assert!(a.w.net.anchor_of(sw).is_some(), "placed as an anchor");
-    assert_eq!(a.station_faces(sw), vec![0, FACE_RIGHT, 1, FACE_LEFT], "island faces");
+    assert_eq!(a.station_faces(sw), vec![0, FACE_RIGHT as u8, 1, FACE_LEFT as u8], "island faces");
     assert_eq!(a.station_slots(sw), vec![0, 1], "spread slots");
     assert!(a.w.net.drawn_by_track(e), "piece drawn track by track");
     let pw = a.w.net.station_spread(sw).unwrap();
@@ -1378,8 +1378,8 @@ fn t5127_dead_end_double_track_island_station_spreads_tracks() {
 #[test]
 fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     use crate::track::net::{PlatformAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
-    let faces_of = |a: &TrackApi, m: u32| -> Vec<(u8, u8)> {
-        let mut v: Vec<(u8, u8)> = a.w.net.node_platforms(m).filter_map(|(_, p)| match p.at {
+    let faces_of = |a: &TrackApi, m: u32| -> Vec<(u8, u16)> {
+        let mut v: Vec<(u8, u16)> = a.w.net.node_platforms(m).filter_map(|(_, p)| match p.at {
             Some(PlatformAt::On { piece, key, mid, face }) => Some((key, a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES)),
             _ => None,
         }).collect();
