@@ -2101,7 +2101,7 @@
   "crowdingPanel.buildAllTip": "First hover line of Build all in the Line crowding and upgrades panel. name: upgrade name, \"Parking lot\"; count: number of stations.",
   "crowdingPanel.removeAllTip": "First hover line of Remove all in the Line crowding and upgrades panel. name: upgrade name, \"Parking lot\"; count: number of stations.",
   "crowdingPanel.noRefund": "Hover line on Remove all in the Line crowding and upgrades panel when at least one affected station is already constructed.",
-  "crowdingPanel.buildAllAsk": "Confirmation question when clicking Build all in the Line crowding and upgrades panel. name: upgrade name; count: number of stations; priced: true when at least one station is constructed; price: total immediate cost, \"$120M\".",
+  "crowdingPanel.buildAllAsk": "Confirmation question when clicking Build all in the Line crowding and upgrades panel. name: upgrade name; count: number of stations; priced: true when at least one station is constructed; price: total immediate cost, \"$120M\"; hasUpkeep: true when total daily upkeep is positive; upkeep: total daily upkeep, \"$240k\".",
   "crowdingPanel.removeAllAsk": "Confirmation question when clicking Remove all in the Line crowding and upgrades panel. name: upgrade name; count: number of stations; built: true when at least one affected station is constructed.",
   "crowdingPanel.builtAll": "Status toast after Build all constructs an upgrade at one or more constructed stations. name: upgrade name; count: number of stations; price: amount paid, \"$120M\".",
   "crowdingPanel.addedAll": "Status toast after Build all adds an upgrade to blueprint stations only. name: upgrade name; count: number of stations.",

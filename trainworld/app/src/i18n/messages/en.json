@@ -2112,7 +2112,7 @@
   "crowdingPanel.buildAllTip": "Build {name} at {count, plural, one {# station} other {# stations}}",
   "crowdingPanel.removeAllTip": "Remove {name} from {count, plural, one {# station} other {# stations}}",
   "crowdingPanel.noRefund": "Nothing is refunded.",
-  "crowdingPanel.buildAllAsk": "Build {name} at {count, plural, one {# station} other {# stations}}{priced, select, true { for {price}} other {}}?",
+  "crowdingPanel.buildAllAsk": "Build {name} at {count, plural, one {# station} other {# stations}}{priced, select, true { for {price}} other {}}?{hasUpkeep, select, true { Upkeep is {upkeep} per day.} other {}}",
   "crowdingPanel.removeAllAsk": "Remove {name} from {count, plural, one {# station} other {# stations}}?{built, select, true { Nothing is refunded.} other {}}",
   "crowdingPanel.builtAll": "{name} built at {count, plural, one {# station} other {# stations}} for {price}.",
   "crowdingPanel.addedAll": "{name} added to the blueprint at {count, plural, one {# station} other {# stations}}.",

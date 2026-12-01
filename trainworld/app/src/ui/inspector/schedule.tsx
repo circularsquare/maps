@@ -322,7 +322,7 @@ const hoursOf = (st: LineStats): Cuts => st.hours ?? CUTS_DEFAULT;
  * (T-2334): the row's hours, then the dot's. */
 function openCrowdFromRow(lineId: string, n: number, r: number, day: DayChoice) {
   const ps = rowsOf(n)[r]?.periods ?? [];
-  const interval: IntervalChoice = ps.length === 1 ? (ps[0] as IntervalChoice) : "worst";
+  const interval: IntervalChoice = ps.length ? (ps[0] as IntervalChoice) : "current";
   if (scheduleShown.peek()) scheduleShown.value = null;
   crowdingShown.value = { line: lineId, day, interval };
 }

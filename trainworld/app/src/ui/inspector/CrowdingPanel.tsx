@@ -5,7 +5,7 @@
 
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { accountVersion, capacity, platformsAt, type PlatformNow } from "../../game/boarding";
+import { accountVersion, capacity, platformRoom, platformsAt, type PlatformNow } from "../../game/boarding";
 import { busPlaceOf } from "../../game/busLinks";
 import { clock, lineSeconds } from "../../game/clock";
 import { DAY_KIND_NAME } from "../../game/days";
@@ -14,8 +14,10 @@ import { count, duration } from "../../game/format";
 import { kindIn, lineCountry } from "../../game/holidays";
 import { stationNodes } from "../../game/links";
 import { lineReversed } from "../../game/northUp";
-import { crowdColour, inkOn } from "../../game/palette";
+import { crowdColour } from "../../game/palette";
 import { hourSpan, periodAt, PERIODS } from "../../game/periods";
+import { BAR, barOffset, LINE, PITCH, relatedLayout, ROUND_MAX, TALL_MAX } from "../../game/relatedLayout";
+import { decodeRelated, type RelatedGroup } from "../../game/relatedLines";
 import type { LineInput, LineStats, StationInput, WorldView } from "../../game/types";
 import { selection } from "../../game/ui";
 import { vehicleCars, vehicleOf } from "../../game/vehicle";
@@ -33,8 +35,8 @@ import { transferLines } from "./LineInspector";
 import { carsText } from "./schedule";
 import { scheduleShown } from "./SchedulePanel";
 
-export type DayChoice = "current" | "weekday" | "weekend" | "worst";
-export type IntervalChoice = "current" | 0 | 1 | 2 | 3 | 4 | "worst";
+export type DayChoice = "current" | "weekday" | "weekend";
+export type IntervalChoice = "current" | 0 | 1 | 2 | 3 | 4;
 
 export interface CrowdingShown {
   line: string;
@@ -110,12 +112,36 @@ const formatHour = (h: number) => `${String(((h % 24) + 24) % 24).padStart(2, "0
 
 function hoursFor(interval: IntervalChoice, localHour: number): number[] {
   if (interval === "current") return [localHour];
-  if (interval === "worst") return Array.from({ length: 24 }, (_, h) => h);
   const p = PERIODS[interval];
   const out: number[] = [];
   for (let h = p.from; h < p.to; h++) out.push(h % 24);
   return out;
 }
+
+/** Clockwise pie wedge from 12 o'clock for station bubble waiting riders (matches map dot pie). */
+function piePath(cx: number, cy: number, r: number, share: number): string {
+  const angle = share * 2 * Math.PI;
+  const ex = cx + r * Math.sin(angle);
+  const ey = cy - r * Math.cos(angle);
+  const large = share > 0.5 ? 1 : 0;
+  return `M${cx},${cy} L${cx},${cy - r} A${r},${r} 0 ${large} 1 ${ex.toFixed(2)},${ey.toFixed(2)} Z`;
+}
+
+const COL_W = 56;
+const HALF_W = COL_W / 2;
+const TAIL_W = 120;
+const BUBBLE_R = 7;
+const PIE_R = 4.5;
+const CROWD_GRAY = "#a4a19d";
+const EMPTY_GROUPS: RelatedGroup[] = [];
+
+const PERIOD_ICONS = [
+  Icon.periodMorning,
+  Icon.periodMidday,
+  Icon.periodEveningPeak,
+  Icon.periodEvening,
+  Icon.periodNight,
+] as const;
 
 interface SegCell {
   riders: number;
@@ -204,8 +230,6 @@ interface StopColumn {
   others: LineInput[];
 }
 
-const MAX_CHIPS = 4;
-
 /** Live waiting riders per stop column, refreshed on clock minute and once per second while ticking. */
 function useWaitingTicker(): number {
   const [tick, setTick] = useState(0);
@@ -236,31 +260,40 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   const localDay = Math.floor(localSec / 86400);
   const localHour = Math.floor((((localSec % 86400) + 86400) % 86400) / 3600);
   const currentDayKind = kindIn(lineCountry(l.stops), localDay);
+  const currentPeriod = periodAt(localSec);
   const acct = accountVersion.value;
   const running = st.status === "running";
 
   // Query only the day kinds needed for the current selection.
-  const q0Day = day === "current" ? currentDayKind : (day === "weekday" || day === "worst") ? 0 : -1;
+  const q0Day = day === "current" ? currentDayKind : day === "weekday" ? 0 : -1;
   const d0 = useClockQuery(running && q0Day >= 0 ? { what: "lineCrowdingDetail", line: l.num, day: q0Day } : null, [l.num, w.version, acct, q0Day, running], parseDetail);
-  const d1 = useClockQuery(running && (day === "weekend" || day === "worst") ? { what: "lineCrowdingDetail", line: l.num, day: 1 } : null, [l.num, w.version, acct, day, running], parseDetail);
-  const d2 = useClockQuery(running && (day === "weekend" || day === "worst") ? { what: "lineCrowdingDetail", line: l.num, day: 2 } : null, [l.num, w.version, acct, day, running], parseDetail);
+  const d1 = useClockQuery(running && day === "weekend" ? { what: "lineCrowdingDetail", line: l.num, day: 1 } : null, [l.num, w.version, acct, day, running], parseDetail);
+  const d2 = useClockQuery(running && day === "weekend" ? { what: "lineCrowdingDetail", line: l.num, day: 2 } : null, [l.num, w.version, acct, day, running], parseDetail);
 
   const sources = useMemo(() => {
     const out: { dayKind: number; detail: CrowdingDetail }[] = [];
     if (d0 && q0Day >= 0) out.push({ dayKind: q0Day, detail: d0 });
-    if (d1 && (day === "weekend" || day === "worst")) out.push({ dayKind: 1, detail: d1 });
-    if (d2 && (day === "weekend" || day === "worst")) out.push({ dayKind: 2, detail: d2 });
+    if (d1 && day === "weekend") out.push({ dayKind: 1, detail: d1 });
+    if (d2 && day === "weekend") out.push({ dayKind: 2, detail: d2 });
     return out;
   }, [d0, d1, d2, q0Day, day]);
 
   // T-2198 following loss segments (rail/tram only).
-  const followPeriod = typeof interval === "number" ? interval : interval === "current" ? periodAt(localSec) : 0;
+  const followPeriod = typeof interval === "number" ? interval : currentPeriod;
   const followWeekend = day === "weekend" || (day === "current" && currentDayKind >= 1);
   const followMap = useClockQuery(
     running && !st.bus ? { what: "lineFollowSegments", line: l.num, period: followPeriod, weekend: followWeekend } : null,
     [l.num, w.version, followPeriod, followWeekend, running, !!st.bus],
     parseFollow,
   );
+
+  // T-5144: related lines (parallel + crossing) matching main stops view with "show other lines" on.
+  const relAnswer = useClockQuery(
+    !st.bus ? { what: "lineRelated", line: l.num } : null,
+    [l.num, w.version, !!st.bus],
+    (d) => ({ line: l.num, groups: decodeRelated(d) }),
+  );
+  const relGroups: RelatedGroup[] = relAnswer?.line === l.num ? relAnswer.groups : EMPTY_GROUPS;
 
   // Stop names and metadata (rail, tram, bus, BRT, ferry).
   const bus = st.bus;
@@ -354,21 +387,32 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     });
   }, [stopOrder, w, l, bus, ferry, isLoop, n, endName]);
 
-  // Parallel vs cross classification: a line is parallel if it also stops at an adjacent column.
-  const lineSets = useMemo(() => columns.map((col) => new Set(col.others.map((o) => o.id))), [columns]);
-  const orderedLines = useMemo(() => {
-    return columns.map((col, c) => {
-      const prev = c > 0 ? lineSets[c - 1] : null;
-      const next = c + 1 < columns.length ? lineSets[c + 1] : null;
-      const parallel: LineInput[] = [];
-      const cross: LineInput[] = [];
-      for (const o of col.others) {
-        if (prev?.has(o.id) || next?.has(o.id)) parallel.push(o);
-        else cross.push(o);
-      }
-      return { parallel, cross, all: [...parallel, ...cross], parallelSet: new Set(parallel.map((o) => o.id)) };
+  // Horizontal related-lines layout (same algorithm as RelatedStops, transposed to horizontal).
+  const lay = useMemo(() => {
+    const stopS = st.stopS?.[0]?.length === n ? st.stopS[0] : Array.from({ length: n }, (_, i) => i * 1000);
+    return relatedLayout(relGroups, {
+      line: l.num,
+      stopS,
+      width: 340,
+      loop: false,
+      flip,
+      sideStop: () => false,
+      rowY: (i) => HALF_W + i * COL_W,
+      lineName: (num) => byLineNum.get(num)?.name ?? "",
+      stopName: (_ln, idx) => columns[flip ? n - 1 - idx : idx]?.name ?? "",
     });
-  }, [columns, lineSets]);
+  }, [relGroups, l.num, st.stopS, n, flip, byLineNum, columns]);
+
+  const crossBars = useMemo(() => {
+    return lay.rows.map((r, c) => {
+      const drawn = new Set(r.drawn);
+      const col = columns[c];
+      const lines = col
+        ? col.others.filter((o) => !drawn.has(o.num)).map((o) => o.num)
+        : r.cross.slice(0, ROUND_MAX);
+      return lines.slice(0, lines.length > ROUND_MAX ? TALL_MAX : ROUND_MAX);
+    });
+  }, [lay.rows, columns]);
 
   // Live waiting riders per column (includes quad shares of `l`).
   const waitingByCol = useMemo(() => {
@@ -417,22 +461,21 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     ["current", t("crowdingPanel.dayCurrent")],
     ["weekday", t("crowdingPanel.dayWeekday")],
     ["weekend", t("crowdingPanel.dayWeekend")],
-    ["worst", t("crowdingPanel.dayWorst")],
   ];
+  const dayHint = (v: DayChoice) => day === "current" && v === (currentDayKind === 0 ? "weekday" : "weekend");
 
-  const timeOptions: [IntervalChoice, string][] = [
+  const timeOptions: [IntervalChoice, preact.ComponentChildren][] = [
     ["current", t("crowdingPanel.timeCurrent")],
-    ...PERIODS.map((p, i) => [i as IntervalChoice, p.name] as [IntervalChoice, string]),
-    ["worst", t("crowdingPanel.timeWorst")],
+    ...PERIODS.map((_, i) => {
+      const Ic = PERIOD_ICONS[i];
+      return [i as IntervalChoice, <Ic />] as [IntervalChoice, preact.ComponentChildren];
+    }),
   ];
-
   const timeTip = (v: IntervalChoice): string | undefined =>
-    typeof v === "number" ? hourSpan(PERIODS[v].from, PERIODS[v].to) : undefined;
-
-  const onDayChange = (next: DayChoice) => {
-    setDay(next);
-    if (next === "worst" && interval === "current") setInterval("worst");
-  };
+    typeof v === "number" ? `${PERIODS[v].name}\n${hourSpan(PERIODS[v].from, PERIODS[v].to)}` : undefined;
+  const timeLabel = (v: IntervalChoice): string | undefined =>
+    typeof v === "number" ? PERIODS[v].name : undefined;
+  const timeHint = (v: IntervalChoice) => interval === "current" && v === currentPeriod;
 
   // Segment hover builder.
   const segTip = (segIdx: number, run: number, fromName: string, toName: string, cell: SegCell): string => {
@@ -444,7 +487,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
       const riders = tNumber(Math.round(cell.riders));
       const rated = tNumber(Math.round(cell.rated));
       const pctStr = tNumber(pct);
-      if (day === "worst" || day === "weekend") {
+      if (day === "weekend") {
         lines.push(t("crowdingPanel.segLoadDayAt", { riders, rated, pct: pctStr, day: DAY_KIND_NAME[cell.peakDay], time: formatHour(cell.peakHour) }));
       } else if (interval === "current") {
         lines.push(t("crowdingPanel.segLoad", { riders, rated, pct: pctStr }));
@@ -470,10 +513,13 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     return lines.join("\n");
   };
 
-  // Waiting cell hover builder.
-  const waitTip = (col: StopColumn, wInfo: { total: number; left: boolean; rows: PlatformNow[] } | null): string => {
-    if (!wInfo || !wInfo.rows.length) return t("stationInspector.nobody");
-    const lines: string[] = [];
+  // Station bubble hover builder: station name + waiting count(s).
+  const bubbleTip = (col: StopColumn, wInfo: { total: number; left: boolean; rows: PlatformNow[] } | null): string => {
+    const lines: string[] = [col.name];
+    if (!wInfo || !wInfo.rows.length) {
+      lines.push(t("stationInspector.nobody"));
+      return lines.join("\n");
+    }
     for (const p of wInfo.rows) {
       const endStop = p.run === 0 ? l.stops[n - 1] : l.stops[0];
       const endLabel = names.get(endStop) ?? (p.run === 0 ? rightEndName : leftEndName);
@@ -486,45 +532,57 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     return lines.join("\n");
   };
 
+  const pickOtherLine = (lineNum: number) => {
+    const o = byLineNum.get(lineNum);
+    if (o) crowdingShown.value = { line: o.id, day, interval };
+  };
+
   const renderBarRow = (run: number, dirLabel: string, reverse: boolean) => (
     <>
       <div class="cp-sticky cp-row-label cp-dir-label" data-tip={dirLabel}>
         <span class="cp-dir-text">{dirLabel}</span>
       </div>
-      {Array.from({ length: n }, (_, c) => {
-        if (c === n - 1) return <div key={`bar-end-${run}-${c}`} class="cp-bar-pad" />;
+      <div class="cp-bar-pad" />
+      {Array.from({ length: sCount }, (_, c) => {
         const segIdx = flip ? n - 2 - c : c;
         const fromName = reverse ? columns[c + 1].name : columns[c].name;
         const toName = reverse ? columns[c].name : columns[c + 1].name;
         const cell = aggregateSeg(sources, run, segIdx, hours, interval, cap);
         const ratio = cell.rated > 0 ? cell.riders / cell.rated : 0;
-        const pct = Math.round(ratio * 100);
         const active = cell.hasData && cell.riders >= 0.5;
         const bg = active ? crowdColour(ratio) : undefined;
-        const fg = bg ? inkOn(bg) : undefined;
         const follow = followMap?.get(`${run}:${segIdx}`);
         const hasLoss = !!follow && follow.delayS >= 0.5;
         return (
-          <>
-            <div key={`bar-pad-${run}-${c}`} class="cp-bar-pad" />
-            <div
-              key={`bar-seg-${run}-${c}`}
-              class={"cp-seg-bar" + (active ? " active" : "") + (hasLoss ? " loss" : "")}
-              data-seg={segIdx}
-              style={bg ? { background: bg, color: fg } : undefined}
-              data-tip={segTip(segIdx, run, fromName, toName, cell)}
-            >
-              <span class="cp-seg-pct num">{active ? `${pct}%` : "—"}</span>
-              {hasLoss && <span class="cp-loss-pip" aria-hidden="true" />}
-            </div>
-          </>
+          <div
+            key={`bar-seg-${run}-${c}`}
+            class={"cp-seg-bar" + (active ? " active" : "") + (hasLoss ? " loss" : "")}
+            data-seg={segIdx}
+            style={bg ? { background: bg } : undefined}
+            data-tip={segTip(segIdx, run, fromName, toName, cell)}
+          >
+            {hasLoss && <span class="cp-loss-pip" aria-hidden="true" />}
+          </div>
         );
       })}
+      <div class="cp-bar-pad" />
+      <div class="cp-gap" />
     </>
   );
 
+  const svgW = n * COL_W + TAIL_W;
+  const minSvgH = 38;
+  const padY = Math.max(4, Math.ceil((minSvgH - lay.width) / 2));
+  const svgH = Math.max(minSvgH, Math.ceil(lay.width) + padY * 2);
+  const spineY = lay.spineX + padY;
+
+  const spinePillByRow = new Map<number, (typeof lay.pills)[number]>();
+  for (const p of lay.pills) {
+    if (!p.passed) spinePillByRow.set(p.row, p);
+  }
+
   const gridStyle = {
-    "--cols": sCount > 0 ? `204px repeat(${sCount}, 84px 72px) 84px` : "204px 84px",
+    "--cols": `192px repeat(${n}, ${HALF_W}px ${HALF_W}px) ${TAIL_W}px`,
     "--c": l.colour,
   };
 
@@ -533,8 +591,10 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   return (
     <div class="cp-body">
       <div class="cp-controls">
-        <Segmented<DayChoice> options={dayOptions} value={day} onChange={onDayChange} />
-        <Segmented<IntervalChoice> options={timeOptions} value={interval} onChange={setInterval} tips={timeTip} />
+        <Segmented<DayChoice> options={dayOptions} value={day} onChange={setDay} hint={dayHint} />
+        <span class="cp-time-group">
+          <Segmented<IntervalChoice> options={timeOptions} value={interval} onChange={setInterval} tips={timeTip} labels={timeLabel} hint={timeHint} />
+        </span>
         <span class="cp-meta muted">
           {day === "current" && interval === "current" && <span>{DAY_KIND_NAME[currentDayKind]} · {formatHour(localHour)}</span>}
           <span>{capSummary}</span>
@@ -549,74 +609,142 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
           {renderBarRow(dirForwardRun, !twoWay && isLoop ? t("crowdingPanel.loopDir") : `→ ${rightEndName}`, false)}
           {twoWay && renderBarRow(dirReverseRun, `← ${leftEndName}`, true)}
 
-          {/* Row B: Track line + station dots & names */}
-          <div class="cp-sticky cp-row-label top">{t("crowdingPanel.stationsRow")}</div>
-          {columns.map((col, c) => (
-            <>
-              <div key={`st-${c}`} class="cp-st-cell">
-                <div class={"cp-track-node" + (c === 0 ? " first" : "") + (c === n - 1 ? " last" : "")}>
-                  <span class={"cp-dot" + (col.others.length > 0 ? " xfer" : "") + (col.loopClose ? " loop-close" : "")} />
-                </div>
-                <button type="button" class="cp-st-name" data-tip={col.name} onClick={col.onPick}>
-                  {col.name}
-                </button>
-              </div>
-              {c < n - 1 && (
-                <div key={`tr-${c}`} class="cp-track-seg">
-                  <span class="cp-track-line" />
-                </div>
+          {/* Row B: Continuous track line + cross & parallel lines + station bubbles with waiting pie chart */}
+          <div class="cp-sticky cp-row-label">{t("crowdingPanel.stationsRow")}</div>
+          <div class="cp-diagram-cell" style={{ gridColumn: "2 / -1" }}>
+            <svg class="cp-diagram-svg" width={svgW} height={svgH}>
+              {/* Crossing lines (vertical bars): 9px outer halo behind exact-lane 5px hit + visible stroke */}
+              {lay.rows.map((r, c) =>
+                crossBars[c].map((lineNum, k) => {
+                  const o = byLineNum.get(lineNum);
+                  const x = r.y + barOffset(k, crossBars[c].length);
+                  return (
+                    <line
+                      key={`crh-${c}-${lineNum}`}
+                      class="cp-cross-line"
+                      x1={x}
+                      x2={x}
+                      y1={2}
+                      y2={svgH - 2}
+                      stroke="transparent"
+                      stroke-width={9}
+                      pointer-events="stroke"
+                      data-tip={o?.name}
+                      onClick={() => pickOtherLine(lineNum)}
+                    />
+                  );
+                }),
               )}
-            </>
+              {lay.rows.map((r, c) =>
+                crossBars[c].map((lineNum, k) => {
+                  const o = byLineNum.get(lineNum);
+                  const x = r.y + barOffset(k, crossBars[c].length);
+                  return (
+                    <g key={`cr-${c}-${lineNum}`} class="cp-cross-line" data-tip={o?.name} onClick={() => pickOtherLine(lineNum)}>
+                      <line x1={x} x2={x} y1={2} y2={svgH - 2} stroke="transparent" stroke-width={PITCH} pointer-events="stroke" />
+                      <line x1={x} x2={x} y1={2} y2={svgH - 2} stroke={o?.colour} stroke-width={LINE} pointer-events="none" />
+                    </g>
+                  );
+                }),
+              )}
+
+              {/* Parallel lines (transposed from RelatedStops vertical layout) */}
+              <g transform={`translate(0 ${padY}) matrix(0 1 1 0 0 0)`}>
+                {lay.columns.map((col, idx) => {
+                  const o = byLineNum.get(col.line);
+                  return (
+                    <g key={`parh-${col.line}-${idx}`} class="cp-par-line" data-tip={o?.name} onClick={() => pickOtherLine(col.line)}>
+                      {[col.d, ...col.ends.map((e) => e.d)].map((d, j) => (
+                        <path key={`hit-${j}`} d={d} fill="none" stroke="transparent" stroke-width={9} pointer-events="stroke" />
+                      ))}
+                    </g>
+                  );
+                })}
+                {lay.columns.map((col, idx) => {
+                  const o = byLineNum.get(col.line);
+                  const stroke = o?.colour;
+                  return (
+                    <g key={`par-${col.line}-${idx}`} class="cp-par-line" data-tip={o?.name} onClick={() => pickOtherLine(col.line)}>
+                      {[col.d, ...col.ends.map((e) => e.d)].map((d, j) => (
+                        <path key={`cas-${j}`} d={d} fill="none" stroke="var(--bg)" stroke-width={LINE + 3} pointer-events="none" />
+                      ))}
+                      {[col.d, ...col.ends.map((e) => e.d)].map((d, j) => (
+                        <path key={`lane-${j}`} d={d} fill="none" stroke="transparent" stroke-width={PITCH} pointer-events="stroke" />
+                      ))}
+                      <path d={col.d} fill="none" stroke={stroke} stroke-width={LINE} pointer-events="none" />
+                      {col.ends.map((e, j) => (
+                        <path key={`end-${j}`} d={e.d} fill="none" stroke={stroke} stroke-width={LINE} pointer-events="none" />
+                      ))}
+                    </g>
+                  );
+                })}
+              </g>
+
+              {/* Main continuous line spine (no gaps between stations) */}
+              {n >= 2 && (
+                <line
+                  x1={HALF_W}
+                  x2={HALF_W + (n - 1) * COL_W}
+                  y1={spineY}
+                  y2={spineY}
+                  stroke={l.colour}
+                  stroke-width={BAR}
+                />
+              )}
+
+              {/* Station bubbles / shared pills + waiting gray pie chart */}
+              {columns.map((col, c) => {
+                const cx = HALF_W + c * COL_W;
+                const sp = spinePillByRow.get(c);
+                const nBars = crossBars[c]?.length ?? 0;
+                const pillW = nBars > ROUND_MAX ? Math.max(BUBBLE_R * 2, (nBars - 1) * PITCH + LINE + 2 * BUBBLE_R) : BUBBLE_R * 2;
+                const y0 = (sp ? sp.x0 : lay.spineX) + padY;
+                const y1 = (sp ? sp.x1 : lay.spineX) + padY;
+                const pillH = y1 - y0 + BUBBLE_R * 2;
+                const wInfo = waitingByCol[c];
+                const maxWait = wInfo && wInfo.rows.length ? Math.max(...wInfo.rows.map((p) => p.waiting)) : 0;
+                const room = col.station ? platformRoom(col.station.length) : Math.max(40, cap.rated);
+                const rawShare = room > 0 ? maxWait / room : 0;
+                const share = wInfo && wInfo.total >= 1 ? Math.max(0.08, Math.min(1, rawShare)) : 0;
+                const pieFill = wInfo?.left || rawShare >= 1 ? "var(--bad)" : CROWD_GRAY;
+                return (
+                  <g
+                    key={`bub-${c}`}
+                    class="cp-station-hit"
+                    data-tip={bubbleTip(col, wInfo)}
+                    onClick={col.onPick}
+                  >
+                    <rect
+                      class={"cp-pill" + (col.loopClose ? " loop-close" : "")}
+                      x={cx - pillW / 2}
+                      y={y0 - BUBBLE_R}
+                      width={pillW}
+                      height={pillH}
+                      rx={BUBBLE_R}
+                    />
+                    {share >= 0.999 ? (
+                      <circle cx={cx} cy={spineY} r={PIE_R} fill={pieFill} pointer-events="none" />
+                    ) : share > 0 ? (
+                      <path d={piePath(cx, spineY, PIE_R, share)} fill={pieFill} pointer-events="none" />
+                    ) : null}
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          {/* Row C: Diagonal station names */}
+          <div class="cp-sticky cp-row-label" />
+          {columns.map((col, c) => (
+            <div key={`stn-${c}`} class="cp-st-name-cell">
+              <button type="button" class="cp-st-name" data-tip={col.name} onClick={col.onPick}>
+                {col.name}
+              </button>
+            </div>
           ))}
+          <div class="cp-gap" />
 
-          {/* Row C: Live currently waiting riders */}
-          <div class="cp-sticky cp-row-label">{t("crowdingPanel.waitingRow")}</div>
-          {columns.map((col, c) => {
-            const wInfo = waitingByCol[c];
-            const val = wInfo ? Math.round(wInfo.total) : null;
-            return (
-              <>
-                <div key={`wt-${c}`} class={"cp-wait-cell num" + (wInfo?.left ? " bad" : val === 0 ? " muted" : "")} data-tip={waitTip(col, wInfo)}>
-                  {val === null ? "—" : count(val)}
-                </div>
-                {c < n - 1 && <div key={`wt-gap-${c}`} class="cp-gap" />}
-              </>
-            );
-          })}
-
-          {/* Row D: Cross & parallel lines */}
-          <div class="cp-sticky cp-row-label top">{t("crowdingPanel.linesRow")}</div>
-          {columns.map((_col, c) => {
-            const { all, parallelSet } = orderedLines[c];
-            const shown = all.slice(0, MAX_CHIPS);
-            const rest = all.slice(MAX_CHIPS);
-            return (
-              <>
-                <div key={`ln-${c}`} class="cp-lines-cell">
-                  {shown.map((o) => {
-                    const isPar = parallelSet.has(o.id);
-                    return (
-                      <span key={o.id} class={isPar ? "cp-par-chip" : undefined}>
-                        <Chip
-                          line={o}
-                          size="sm"
-                          tip={isPar ? t("crowdingPanel.parallelLine", { name: o.name }) : undefined}
-                          pick={() => (crowdingShown.value = { line: o.id, day, interval })}
-                        />
-                      </span>
-                    );
-                  })}
-                  {rest.length > 0 && (
-                    <span class="cp-lines-more muted" data-tip={[...new Set(rest.map((o) => o.name))].join("\n")}>
-                      +{rest.length}
-                    </span>
-                  )}
-                </div>
-                {c < n - 1 && <div key={`ln-gap-${c}`} class="cp-gap" />}
-              </>
-            );
-          })}
-          {/* Row E: Per-station eligible upgrades + left-end Build all / Remove all */}
+          {/* Row D: Per-station eligible upgrades + left-end Build all / Remove all */}
           <CrowdingUpgrades w={w} columns={columns} />
         </div>
       </div>
@@ -668,12 +796,12 @@ function CrowdingDialog({ w, l, st, shown }: { w: WorldView; l: LineInput; st: L
           {canSchedule && (
             <button
               type="button"
-              class="btn text mini cp-switch"
+              class="btn icon cp-switch"
+              aria-label={t("schedulePanel.open")}
               data-tip={t("schedulePanel.open")}
               onClick={() => { crowdingShown.value = null; scheduleShown.value = { kind: "line", line: l.id }; }}
             >
               <Icon.timetable />
-              {t("crowdingPanel.scheduleButton")}
             </button>
           )}
           <button

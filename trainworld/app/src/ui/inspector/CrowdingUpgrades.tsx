@@ -4,17 +4,18 @@
 import { useRef } from "preact/hooks";
 import { money } from "../../game/format";
 import { oneEach, stationNodes } from "../../game/links";
+import { moneyState } from "../../game/money";
 import { ahead } from "../../game/pending";
 import type { StationInput, WorldView } from "../../game/types";
 import { ask } from "../../game/ui";
 import { hasDoubleTrack, housedStationIds, oneTrackAny, upgradeCellState, type UpgradeCellState } from "../../game/upgradeEligibility";
-import { UPGRADE, UPGRADE_TEXT, type UpgradeText } from "../../game/upgrades";
+import { UPGRADE, UPGRADE_TEXT, upgradeUpkeep, type UpgradeText } from "../../game/upgrades";
 import { edit, say } from "../../game/world";
 import { t } from "../../i18n";
 import { shownStation } from "../../map/stationAhead";
 import { tipMuted } from "../tip";
 import { useClockQuery } from "../useClockQuery";
-import { shakeEl } from "../widgets";
+import { Icon, shakeEl } from "../widgets";
 import { priceLines, UPGRADE_ICONS, UpgradeButton } from "./StationUpgrades";
 
 export interface UpgradeColumn {
@@ -75,12 +76,17 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
   const onBuildClick = (shiftKey: boolean) => {
     if (!toBuild.length) return;
     if (shiftKey) { void runBuild(); return; }
+    const priced = builtCost > 1e-9;
+    const m = moneyState.value;
+    const builtUpkeep = priced && m ? upgradeUpkeep(builtCost, m) : 0;
     ask.value = {
       text: t("crowdingPanel.buildAllAsk", {
         name: u.name,
         count: toBuild.length,
-        priced: builtCost > 1e-9,
+        priced,
         price: money(builtCost * 1e6),
+        hasUpkeep: priced && builtUpkeep > 0,
+        upkeep: money(builtUpkeep),
       }),
       yes: t("crowdingPanel.buildAll"),
       no: t("toolNotes.cancel"),
@@ -110,7 +116,6 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
     ? `${t("crowdingPanel.removeAllTip", { name: u.name, count: toRemove.length })}${anyRemoveBuilt ? `\n${t("crowdingPanel.noRefund")}` : ""}${tipMuted(t("common.shiftSkip"))}`
     : undefined;
 
-  const n = shownCols.length;
   return (
     <>
       <div class="cp-sticky cp-upg-sticky">
@@ -134,13 +139,16 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
           <button
             ref={removeBtn}
             type="button"
-            class="btn text mini cp-bulk-btn"
+            class={"btn icon cp-bulk-btn cp-bulk-remove" + (!toRemove.length ? " hidden" : "")}
             disabled={!toRemove.length}
+            aria-hidden={!toRemove.length || undefined}
+            tabIndex={!toRemove.length ? -1 : undefined}
+            aria-label={t("crowdingPanel.removeAll")}
             data-tip={removeTip}
             onClick={(e) => onRemoveClick(e.shiftKey)}
             onAnimationEnd={() => removeBtn.current?.classList.remove("shake")}
           >
-            {t("crowdingPanel.removeAll")}
+            <Icon.cross />
           </button>
         </div>
       </div>
@@ -148,14 +156,12 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
         const s = col.loopClose ? null : col.station;
         const show = !!s && stateOf(s) !== "ineligible";
         return (
-          <>
-            <div key={`upg-${u.bit}-${c}`} class="cp-upg-cell">
-              {show && s && <UpgradeButton s={s} u={u} price={priceOf(s)} housed={housedSet.has(s.id)} />}
-            </div>
-            {c < n - 1 && <div key={`upg-gap-${u.bit}-${c}`} class="cp-gap" />}
-          </>
+          <div key={`upg-${u.bit}-${c}`} class="cp-upg-cell">
+            {show && s && <UpgradeButton s={s} u={u} price={priceOf(s)} housed={housedSet.has(s.id)} />}
+          </div>
         );
       })}
+      <div class="cp-gap" />
     </>
   );
 }
