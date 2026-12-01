@@ -336,12 +336,6 @@ function setWeekendHeadway(id: LineId, demand: Demand, to: number, h: number, mo
   return true;
 }
 
-/** Step a line's weekend trains at a level by `by` steps (`trainStep`). */
-export function stepWeekendCount(id: LineId, demand: Demand, by: number, most: number): boolean {
-  const n = weekendShown(id)?.counts[DEMAND_INDEX[demand]];
-  return n !== undefined && setWeekendCount(id, demand, n + by * trainStep(id), most);
-}
-
 /** Step the headway a line's weekend count gives at a level (`dir` 1 longer, -1 shorter), by the
  * weekdays' headway steps (`nextHeadway`), to the count that keeps it at the weekdays' round trip
  * `trip` (`autoTrainsFor`), and sends the headway with them so the weekends run it (T-3557). */
@@ -871,7 +865,7 @@ export function setRowWeekendCount(id: LineId, row: number, want: number, most: 
   sendRowWeekend(id, { share: cur.share, custom: true, counts, headways: headways?.some(Boolean) ? headways : undefined }, { op: "rowWeekend", line: num(id), counts, headways: [] });
   return true;
 }
-/** Step a line's weekend trains in row `row` (`stepWeekendCount`). */
+/** Step a line's weekend trains in row `row` by `by` steps (`trainStep`). */
 export function stepRowWeekendCount(id: LineId, row: number, by: number, most: number): boolean {
   const n = rowWeekendShown(id)?.counts[row];
   return n !== undefined && setRowWeekendCount(id, row, n + by * trainStep(id), most);

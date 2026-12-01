@@ -28,8 +28,8 @@ import { bookCharge, buildSnapshot, editSteps, nameOnly, putPreviewAt, putXferSe
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
 import { EARLY_WAIT_MS, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
-import { masksForClip, putLoadMaskWait } from "./clockGround";
-import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksIn, nodePoints, pumpBlocks, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
+import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, putLoadMaskWait, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
+import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { anchorMoves, edgeDrawn, forget, forgetDrawn, game, previewMarkRows, putAnchorMoves, putShiftFrom, putShiftWas, putView, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, shiftFrom, SHIFTS_EXACT } from "./clockMain";
 import { bookTrains, gameNow, putTodayGen, regionEntries, sendCash, sendMoney, serviceLeadS, settle, todayGen } from "./clockMoney";
 import { afterLoadPanic, downTold, EDIT_UNDONE, failInPlace, kept, keepIfDue, noteApplied, noteUnjournalled, putDownTold, putReplay, quiet, isPanic, keep, MODEL_DOWN, MODEL_RESTORED, modelDown, newModel, openFailReason, panicAfterEdit, panicLater, panicNow, panicWhy, putModelDown, putPanicAfterEdit, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
@@ -1095,9 +1095,9 @@ send({ kind: "booted" });
 
 /** T-3963: `TrackApi::station_pick` with each track's platform ends in local units (7 numbers a track after 2: ends, way, state, offset). */
 function stationPickLocal(v: Float64Array): number[] | undefined {
-  if (v.length < 2) return undefined;
+  if (v.length < STATION_PICK_HEADER) return undefined;
   const out = Array.from(v);
-  for (let k = 2; k + 6 < out.length; k += 7) {
+  for (let k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < out.length; k += STATION_PICK_STRIDE) {
     [out[k], out[k + 1]] = packLocal(out[k], out[k + 1]);
     [out[k + 2], out[k + 3]] = packLocal(out[k + 2], out[k + 3]);
   }

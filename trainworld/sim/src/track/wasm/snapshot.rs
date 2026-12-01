@@ -3,6 +3,11 @@
 use crate::track::net::PathEntry;
 use super::*;
 
+/// Packed row strides for `edges_info`, `nodes_info`, and `lines_info` (`app/src/workers/infoRows.ts`).
+pub(super) const EDGE_INFO_STRIDE: usize = 10;
+pub(super) const NODE_INFO_STRIDE: usize = 10;
+pub(super) const LINE_INFO_STRIDE: usize = 22;
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- what the last edit changed
@@ -252,6 +257,7 @@ impl TrackApi {
             if !n.line_ok(l) {
                 continue;
             }
+            let start = out.len();
             let i = l as usize;
             let svc = self.w.svc.lines.get(i);
             let ok = svc.map_or(false, |s| s.ok);
@@ -275,6 +281,7 @@ impl TrackApi {
                     out.extend([n.line_dwell[i] as f64, n.line_turn[i] as f64, 0.0]);
                 }
             }
+            debug_assert_eq!(out.len() - start, LINE_INFO_STRIDE);
         }
         out
     }
@@ -599,6 +606,50 @@ mod drawn_tests {
             }
         }
     }
+
+    /// T-5113: TS stride, price and delete-margin constants stay in sync with Rust's WASM encoders and `params.rs`.
+    #[test]
+    fn t5113_ts_wasm_stride_and_price_parity() {
+        let parse_const = |src: &str, name: &str| -> f64 {
+            let needle = format!("export const {name} = ");
+            let rest = src.split_once(&needle).unwrap_or_else(|| panic!("missing `{needle}`")).1;
+            rest.split(';').next().unwrap().trim().parse::<f64>().unwrap_or_else(|e| panic!("bad `{name}`: {e}"))
+        };
+
+        let info_rows = include_str!("../../../../app/src/workers/infoRows.ts");
+        assert_eq!(parse_const(info_rows, "EDGE_INFO_STRIDE") as usize, EDGE_INFO_STRIDE);
+        assert_eq!(parse_const(info_rows, "NODE_INFO_STRIDE") as usize, NODE_INFO_STRIDE);
+        assert_eq!(parse_const(info_rows, "LINE_INFO_STRIDE") as usize, LINE_INFO_STRIDE);
+        assert_eq!(parse_const(info_rows, "STATION_PICK_HEADER") as usize, super::stations::STATION_PICK_HEADER);
+        assert_eq!(parse_const(info_rows, "STATION_PICK_STRIDE") as usize, super::stations::STATION_PICK_STRIDE);
+
+        let track_price = include_str!("../../../../app/src/ui/trackPrice.ts");
+        assert_eq!(parse_const(track_price, "BASE_M_PER_KM"), crate::track::params::BASE_COST_PER_KM);
+        assert_eq!(parse_const(track_price, "SINGLE_TRACK_COST"), crate::track::params::SINGLE_TRACK_COST);
+        assert_eq!(parse_const(track_price, "STATION_FIXED_M"), crate::track::params::STATION_FIXED_200);
+        assert_eq!(parse_const(track_price, "SINGLE_STATION_COST"), crate::track::params::SINGLE_TRACK_STATION);
+        assert_eq!(parse_const(track_price, "HSR_TRACK_COST"), crate::track::params::HSR_COST);
+        assert_eq!(parse_const(track_price, "WATER_COST"), crate::track::params::WATER_COST);
+
+        let tool_delete = include_str!("../../../../app/src/map/toolDelete.ts");
+        assert_eq!(parse_const(tool_delete, "STATION_TRIM_MARGIN_M"), super::links::STATION_TRIM_MARGIN_M);
+        assert_eq!(parse_const(tool_delete, "STATION_TRIM_JOIN_M"), 7.0);
+
+        // Runtime row-length sanity check on a minimal network with 1 edge, 2 nodes, 1 line, and 1 station_pick.
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0);
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        let (n0, n1) = (node_near(&a, 0.0, 0.0), node_near(&a, 3000.0, 0.0));
+        assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "A".into()), 0);
+        assert_eq!(a.add_station(1, n1, 3000.0, 0.0, 200, "B".into()), 0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[n0, n1], 4, 2, 2, 30.0, 300.0, 0, 0x1f77b4, "L1".into()), 0);
+        assert_eq!(a.edges_info().len(), EDGE_INFO_STRIDE);
+        assert_eq!(a.nodes_info().len(), 2 * NODE_INFO_STRIDE);
+        assert_eq!(a.lines_info().len(), LINE_INFO_STRIDE);
+        let pick = a.station_pick(e, 1500.0, 0.0, 200, super::stations::TEMPLATE_SIDE, 2, 1500.0, 0.0);
+        assert_eq!(pick.len(), super::stations::STATION_PICK_HEADER + 2 * super::stations::STATION_PICK_STRIDE);
+    }
 }
 
 impl TrackApi {
@@ -613,7 +664,8 @@ impl TrackApi {
         let vmin = n.edge_limits(e, n.v_kind_cap(e)).iter().map(|l| l.v).fold(n.v_kind_cap(e), f64::min);
         let zs = n.edge_vert(e).iter().map(|v| v[1]);
         let (lo, hi) = zs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), z| (a.min(z), b.max(z)));
-        out.extend([e as f64, n.edge_a[i] as f64, n.edge_b[i] as f64, n.edge_tracks[i] as f64, n.edge_built[i] as u8 as f64, n.edge_len[i], n.edge_cost[i], vmin * 3.6, crate::track::cost::level_of(lo).levels(), crate::track::cost::level_of(hi).levels()]);
+        let row: [f64; EDGE_INFO_STRIDE] = [e as f64, n.edge_a[i] as f64, n.edge_b[i] as f64, n.edge_tracks[i] as f64, n.edge_built[i] as u8 as f64, n.edge_len[i], n.edge_cost[i], vmin * 3.6, crate::track::cost::level_of(lo).levels(), crate::track::cost::level_of(hi).levels()];
+        out.extend(row);
     }
 
     /// `nodes_info`'s 10 numbers for node `k`, if it is live; `busy`: whether a line's moves conflict there.
@@ -626,7 +678,8 @@ impl TrackApi {
         // T-3745: a built junction shows only where two moves some line runs cross; a blueprint one always
         let crosses = crate::track::capacity::junction_crosses(n, k) && (n.built_ports(k) < 3 || busy(k));
         let flags = n.node_flying[i] as u8 | (crosses as u8) << 1 | n.node_unusable(k) << 2;
-        out.extend([k as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.node_ports[i].n as f64, n.built_ports(k) as f64, flags as f64, n.platform_len(k) as f64, n.station_built(k) as u8 as f64, n.node_heading[i]]);
+        let row: [f64; NODE_INFO_STRIDE] = [k as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.node_ports[i].n as f64, n.built_ports(k) as f64, flags as f64, n.platform_len(k) as f64, n.station_built(k) as u8 as f64, n.node_heading[i]];
+        out.extend(row);
     }
 }
 

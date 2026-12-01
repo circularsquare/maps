@@ -1,0 +1,68 @@
+// Packed Float64Array row layouts shared between Rust WASM (`sim/src/track/wasm/snapshot.rs`,
+// `stations.rs`) and TypeScript callers. Checked against Rust constants by cargo tests.
+
+/** `TrackApi::edges_info` / `edges_info_of`: 10 numbers per live edge. */
+export const EDGE_INFO_STRIDE = 10;
+export const EDGE_COL = {
+  id: 0,
+  a: 1,
+  b: 2,
+  tracks: 3,
+  built: 4,
+  length: 5,
+  cost: 6,
+  speed: 7,
+  levelMin: 8,
+  levelMax: 9,
+} as const;
+
+/** `TrackApi::nodes_info` / `nodes_info_of`: 10 numbers per live node. */
+export const NODE_INFO_STRIDE = 10;
+export const NODE_COL = {
+  id: 0,
+  x: 1,
+  y: 2,
+  level: 3,
+  ports: 4,
+  builtPorts: 5,
+  flags: 6,
+  platform: 7,
+  built: 8,
+  heading: 9,
+} as const;
+
+/** `TrackApi::lines_info`: 22 numbers per live line. */
+export const LINE_INFO_STRIDE = 22;
+export const LINE_COL = {
+  id: 0,
+  colour: 1,
+  ok: 2,
+  running: 3,
+  broken: 4,
+  tph: 5, // 3 entries: high, medium, low (5..8)
+  cars: 8,
+  length: 9,
+  roundTrip: 10, // 3 entries (10..13)
+  trains: 13, // 3 entries (13..16)
+  delay: 16, // 3 entries (16..19)
+  dwell: 19,
+  turn: 20,
+  carsFit: 21,
+} as const;
+
+/** `TrackApi::station_pick`: 2-number header (`joined`, `count`), then 7 numbers per track. */
+export const STATION_PICK_HEADER = 2;
+export const STATION_PICK_STRIDE = 7;
+export const PICK_HDR = {
+  joined: 0,
+  count: 1,
+} as const;
+export const PICK_COL = {
+  x0: 0,
+  y0: 1,
+  x1: 2,
+  y1: 3,
+  way: 4,
+  state: 5,
+  off: 6,
+} as const;

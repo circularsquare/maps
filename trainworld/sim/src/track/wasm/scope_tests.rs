@@ -207,19 +207,11 @@ fn ring(a: &mut TrackApi) -> (u32, [u32; 2]) {
 
 #[test]
 fn a_way_back_is_rebuilt_where_the_edit_reaches_it() {
-    way_back_steps(false);
+    way_back_steps();
 }
 
-/// A way back the service left behind the track (changed by hand, as no edit does) is found by the next edit anywhere.
-#[test]
-#[ignore = "the branch keeps a line's way back with it (Network::line_back, T-3954) and routes it again only where back_watch or Touch::backs say; master's back_moved search is gone"]
-fn a_way_back_moved_by_hand_is_rebuilt_by_the_next_edit() {
-    way_back_steps(true);
-}
-
-/// The ring's loop line through edits, scoped and with every line rebuilt: a station far off, one on its way back's
-/// track and, `by_hand`, its legs flipped behind the model's back and then an edit elsewhere.
-fn way_back_steps(by_hand: bool) {
+/// The ring's loop line through edits, scoped and with every line rebuilt: a station far off and one on its way back's track.
+fn way_back_steps() {
     let mut runs = vec![];
     for full in [false, true] {
         let mut a = api(full);
@@ -236,35 +228,12 @@ fn way_back_steps(by_hand: bool) {
         assert_eq!(a.add_station(2, legs[1], px, py, 120, "W".into()), 0, "{}", a.issues());
         a.settle_owed(); // T-4272: its services after its answer (no line runs: nothing is built)
         steps.push(step(&mut a));
-        if by_hand {
-            // the service left behind the track by hand (no edit does this): the next edit anywhere finds the way back moved
-            let back: Vec<u32> = {
-                let n = &a.w.net;
-                (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1 && !on(&a, 0, e)).collect()
-            };
-            assert!(!back.is_empty());
-            let w = &mut a.w.net;
-            for e in back {
-                let mut d = w.edge_data(e).unwrap();
-                let way = d.tracks.single_way();
-                d.tracks.set_way(3 - way);
-                w.set_edge(e, Some(d)).unwrap();
-            }
-            let t = w.take_touch();
-            w.derive(&t);
-            assert_eq!(a.add_route(&[0.0, 0.0, 0.0, -7000.0, -1.0, 0.0, 0.0, 1000.0, -7000.0, -1.0], &[], 2, false), 0, "{}", a.issues());
-            assert!(a.line_one_way_by_track(l), "both legs east: round one way");
-            steps.push(step(&mut a));
-        }
         runs.push((l, steps));
     }
     let (l, scoped) = &runs[0];
     let all = &runs[1].1;
     assert!(!scoped[0].0.contains(l) && all[0].0.contains(l), "a station far off: not in scope");
     assert!(scoped[1].0.contains(l), "a station on its way back's track");
-    if by_hand {
-        assert!(scoped[2].0.contains(l), "a way back a rebuild would find otherwise");
-    }
     for (k, (s, f)) in scoped.iter().zip(all).enumerate() {
         assert!(s.2 == f.2, "step {k}: the lines as rebuilding every one leaves them");
     }

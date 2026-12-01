@@ -7,6 +7,8 @@
 // leaves where stations came or went, and an undo gives back the regions from before. Every node and edge belongs
 // to one leaf (an edge to its a end's); a leaf is dirty from a change to anything in it until it is taken.
 
+import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+
 /** half the root cell's width, plane units: wider than any frame reaches */
 const ROOT_HALF = 2 ** 26;
 /** a cell this wide or less (about 1 km) is never split */
@@ -115,9 +117,9 @@ export class Regions {
   sync(ni: ArrayLike<number>, ei: ArrayLike<number>, only?: { nodes: Set<number>; edges: Set<number> }) {
     // `only`: the records an edit touched, the rest as they were unless the count of either moved. A touched record
     // can be gone as well as new or moved, and one edit can remove some and add as many (the counts then hold).
-    if (only && ni.length / 10 === this.at.size && ei.length / 10 === this.ends.size) return this.syncTouched(ni, ei, only);
+    if (only && ni.length / NODE_INFO_STRIDE === this.at.size && ei.length / EDGE_INFO_STRIDE === this.ends.size) return this.syncTouched(ni, ei, only);
     const seen = new Set<number>();
-    for (let i = 0; i < ni.length; i += 10) {
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
       const id = ni[i], x = ni[i + 1], y = ni[i + 2], station = ni[i + 7] > 0;
       seen.add(id);
       const was = this.at.get(id);
@@ -127,7 +129,7 @@ export class Regions {
     }
     if (this.at.size > seen.size) for (const [id, was] of this.at) if (!seen.has(id)) this.dropNode(id, was);
     const seenE = new Set<number>();
-    for (let i = 0; i < ei.length; i += 10) {
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
       const id = ei[i], a = ei[i + 1], b = ei[i + 2];
       seenE.add(id);
       const was = this.ends.get(id);
@@ -143,7 +145,7 @@ export class Regions {
    * region dirty. A touched record can be gone as well as new or moved. */
   syncTouched(ni: ArrayLike<number>, ei: ArrayLike<number>, only: { nodes: Set<number>; edges: Set<number> }) {
     const seenN = new Set<number>(), seenE = new Set<number>();
-    for (let i = 0; i < ni.length; i += 10) {
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
       if (!only.nodes.has(ni[i])) continue;
       const id = ni[i], x = ni[i + 1], y = ni[i + 2], station = ni[i + 7] > 0, was = this.at.get(id);
       seenN.add(id);
@@ -152,7 +154,7 @@ export class Regions {
       this.addNode(id, x, y, station);
     }
     for (const id of only.nodes) { const was = this.at.get(id); if (was && !seenN.has(id)) this.dropNode(id, was); }
-    for (let i = 0; i < ei.length; i += 10) {
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
       if (!only.edges.has(ei[i])) continue;
       const id = ei[i], a = ei[i + 1], b = ei[i + 2], was = this.ends.get(id);
       seenE.add(id);

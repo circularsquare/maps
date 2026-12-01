@@ -9,6 +9,7 @@ import { EVERY, FARE_BASELINE, FARE_E, keepOwn, OLD_FARE_E, oldCurveFactor, oldI
 import { type SaveHeader } from "./saveFile";
 import type { EditOp } from "./protocol";
 import { api, fares, firstBuiltAt, lineFirstStops, putFares, startFares } from "./clockState";
+import { LINE_INFO_STRIDE } from "./infoRows";
 
 export { startFares };
 
@@ -72,7 +73,7 @@ export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
   let found = false;
   // the hidden twins of the line (T-3333), run on its other pair of tracks, charge as it does
   const twins: number[] = [];
-  for (let i = 0; i < li.length; i += 22) {
+  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i] === line) found = true;
     else if (a.line_twin_of(li[i]) === line) twins.push(li[i]);
   }
@@ -93,7 +94,7 @@ export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
 export function tidyLineFares(a: TrackApi): void {
   if (!fares.lines && !goneLineFares.size) return;
   const li = a.lines_info(), own: Record<string, number> = {}, had = fares.lines ?? {};
-  for (let i = 0; i < li.length; i += 22) {
+  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     const id = li[i], key = String(a.line_twin_of(id) >= 0 ? a.line_twin_of(id) : id), v = had[key] ?? goneLineFares.get(key);
     if (v !== undefined) own[String(id)] = v;
   }

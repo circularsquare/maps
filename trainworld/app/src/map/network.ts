@@ -940,7 +940,7 @@ interface LanePoints { lpts: Float32Array; lane: number | Uint8Array; src: numbe
 /** A piece's tracks (T-3955, `ClockEdge.offsets`): per track its offset and where it is drawn at the piece's a and
  * b ends, m left looking from a to b; without rows, today's: single on the centre line, double 2 m either side (more
  * tracks as far apart about it). */
-const offsetsOf = (e: { offsets?: number[]; tracks: number; spacing?: number }): number[] =>
+export const offsetsOf = (e: { offsets?: number[]; tracks: number; spacing?: number }): number[] =>
   e.offsets?.length ? e.offsets
     : e.tracks >= 2 ? Array.from({ length: e.tracks * 3 }, (_, k) => (Math.floor(k / 3) - (e.tracks - 1) / 2) * (e.spacing ?? 2 * HALF_GAP_M))
     : [0, 0, 0];

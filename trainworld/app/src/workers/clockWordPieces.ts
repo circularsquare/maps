@@ -5,6 +5,7 @@ import type { TrackApi } from "../wasm/track/sim";
 import type { Applied } from "./clockEdits";
 import type { EdgeLook, EditOp, EditWord } from "./protocol";
 import type { Posted } from "./clockWord";
+import { EDGE_INFO_STRIDE } from "./infoRows";
 
 /** the ops this part reads the edge table for (each read is two `edges_info`, tens of ms on a big save: an op whose
  * show is exact from its op alone, and a type change or one way's, which read their pieces only, do not) */
@@ -12,10 +13,9 @@ const READS = new Set<EditOp["op"]>(["construct", "constructAll", "constructLine
 
 /** `edges_info`: per edge id, tracks, constructed, lowest and highest level */
 type Row = [number, number, number, number];
-const STRIDE = 10;
 function table(info: Float64Array): Map<number, Row> {
   const out = new Map<number, Row>();
-  for (let i = 0; i + STRIDE <= info.length; i += STRIDE) out.set(info[i], [info[i + 3], info[i + 4], info[i + 8], info[i + 9]]);
+  for (let i = 0; i + EDGE_INFO_STRIDE <= info.length; i += EDGE_INFO_STRIDE) out.set(info[i], [info[i + 3], info[i + 4], info[i + 8], info[i + 9]]);
   return out;
 }
 

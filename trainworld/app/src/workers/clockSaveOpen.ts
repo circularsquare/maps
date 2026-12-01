@@ -23,6 +23,7 @@ import { drawnEdge, drawnLine, game, hex, putConvertedOnLoad, restart } from "./
 import { gameNow, lineDays, loadLineDays, loadRegions, mergeLedger, putTodayGen, putTodayLast, regions, rounded, savedLineDays, savedRegions, settle, todayGen, unsettleAfter } from "./clockMoney";
 import { afterRebuild, isPanic, kept, loadedLineIds, MODEL_RESTORED, modelDown, panicNow, panicOnLoad, panicWhy, putPanicOnLoad, recover, SAVE_PANIC } from "./clockPanic";
 import { achievements, api, borders, city, copyOf, dayPinned, dayShift, demandBuilt, demandCosts, demandFine, diagramCities, emptyTrack, fares, frameSpec, goals, guide, guideWanted, home, hourLedger, ledger, ledgerDay, lineNotes, loan, modded, mode, newLineCars, newLineHeadway, newLineWeekendShare, opened, outlinesRead, packLngLat, putAchievements, putBorders, putCopyOf, putDemandBuilt, putDemandCosts, putDemandFine, putDiagramCities, putDiagramInside, putFares, putGoals, putGuide, putHiddenLines, putHome, putHourLedger, putLedger, putLineNotes, putLineShapes, putLoan, putMidLoad, putModded, putNewLineCars, putNewLineHeadway, putNewLineWeekendShare, putOpened, putRowsSent, putStars, send, setMode, setStartZone, stars, startZone, withModded } from "./clockState";
+import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 /** `m`: the network and counts kept after the last edit, for a model that has stopped (a download still works) */
 function header(m: typeof kept = null): SaveHeader {
@@ -147,7 +148,7 @@ async function drawSummary(): Promise<SlotSummary> {
   const ni = a.nodes_info();
   const byCity = new Map<string, number>();
   const stationXY: { city: string | null; x: number; y: number }[] = [];
-  for (let i = 0; i < ni.length; i += 10) {
+  for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
     if (ni[i + 7] <= 0) continue;
     const [lng, lat] = packLngLat(ni[i + 1], ni[i + 2]);
     const c = cityWithin(lng, lat); // T-318: a station over dead space is in no city
@@ -158,14 +159,14 @@ async function drawSummary(): Promise<SlotSummary> {
   const stations = stationXY.length;
   const cities = [...byCity].sort((x, y) => y[1] - x[1]).map(([c]) => c);
   const li = a.lines_info();
-  const summary: SlotSummary = { cities, lines: li.length / 22, stations, cash: a.cash(), mode, ...(copyOf ? { copy: true } : {}) };
+  const summary: SlotSummary = { cities, lines: li.length / LINE_INFO_STRIDE, stations, cash: a.cash(), mode, ...(copyOf ? { copy: true } : {}) };
   try {
     // T-3705: a browser that makes up a canvas's pixels gets no picture rather than a made-up one
     if (typeof OffscreenCanvas === "undefined" || !canvasReadsTrue()) return summary;
     // track (grey) and each line's route (its colour), in local units: what the renderer draws
     const track: ArrayLike<number>[] = [];
     const ei = a.edges_info();
-    for (let i = 0; i < ei.length; i += 10) {
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
       const id = ei[i];
       const d = drawnEdge(a, id);
       const xy = new Float32Array((d.length / 3) * 2);
@@ -173,7 +174,7 @@ async function drawSummary(): Promise<SlotSummary> {
       track.push(xy);
     }
     const routes: { colour: string; xy: ArrayLike<number> }[] = [];
-    for (let i = 0; i < li.length; i += 22) {
+    for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
       if (li[i + 2] !== 1) continue;
       const id = li[i];
       const d = drawnLine(a, id);

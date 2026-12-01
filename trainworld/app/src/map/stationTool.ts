@@ -17,6 +17,7 @@ import { edgeOf } from "../game/worldDiff";
 import { gameStamp } from "../workers/clockClient";
 import { clickWorld } from "./clickMap";
 import { type ClockEdge, type ClockNode, type RoadStationAt, type StationBox } from "../workers/protocol";
+import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "../workers/infoRows";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
 import { anchorAt, anchorSpan, oneSideAlong, slotOffsets } from "./network";
@@ -418,11 +419,11 @@ export function ghostPath(tk: Tools, el: SVGPathElement, shape: StationShape) {
 /** T-5067: when `pick` snaps or merges onto an existing station, return the point on `h.edge` aligned with that
  * station's actual middle rather than the cursor; otherwise `h` unchanged. */
 export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined): Exclude<Snap, { kind: "free" }> {
-  if (!pick || pick.length < 9 || h.kind !== "edge") return h;
+  if (!pick || pick.length < STATION_PICK_HEADER + STATION_PICK_STRIDE || h.kind !== "edge") return h;
   const pts = tk.pickNet?.edgePts.get(h.edge);
   if (!pts || pts.length < 6) return h;
-  if (pick[0] >= 0) {
-    const node = clickWorld()?.nodes.get(pick[0]);
+  if (pick[PICK_HDR.joined] >= 0) {
+    const node = clickWorld()?.nodes.get(pick[PICK_HDR.joined]);
     if (node) {
       const [nlx, nly] = toLocal(node.lng, node.lat);
       const [frac] = nearestOn(pts, nlx, nly);
@@ -431,9 +432,9 @@ export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: n
     }
   }
   // beside_level snapping to a built station (pick[0] === -1): read the snapped middle from the first picked track
-  for (let k = 2; k + 6 < pick.length; k += 7) {
-    if (pick[k + 5] === 1) {
-      const [frac] = nearestOn(pts, (pick[k] + pick[k + 2]) / 2, (pick[k + 1] + pick[k + 3]) / 2);
+  for (let k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < pick.length; k += STATION_PICK_STRIDE) {
+    if (pick[k + PICK_COL.state] === 1) {
+      const [frac] = nearestOn(pts, (pick[k + PICK_COL.x0] + pick[k + PICK_COL.x1]) / 2, (pick[k + PICK_COL.y0] + pick[k + PICK_COL.y1]) / 2);
       const [lx, ly] = pointAlong(pts, frac);
       if (Math.hypot(lx - h.lx, ly - h.ly) > 0.5 * kAtY(h.ly)) return { kind: "edge", edge: h.edge, lx, ly };
       break;
@@ -445,8 +446,8 @@ export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: n
 /** T-5067: when merging onto an existing anchor on the same edge (`join_op` keeps its platform length), use that
  * station's length for the ghost box. */
 function mergePlat(h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined, fallback: number): number {
-  if (!pick || pick[0] < 0 || h.kind !== "edge") return fallback;
-  const node = clickWorld()?.nodes.get(pick[0]);
+  if (!pick || pick[PICK_HDR.joined] < 0 || h.kind !== "edge") return fallback;
+  const node = clickWorld()?.nodes.get(pick[PICK_HDR.joined]);
   return node && node.anchor === h.edge && node.platform > 0 ? node.platform : fallback;
 }
 
@@ -460,9 +461,9 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
   const span=pickSpan(tk, at, pick);
   let pickOne: number | undefined;
   if (!span && pick && b.double && stationTemplate.peek()==="single") {
-    for (let k=2;k+6<pick.length;k+=7) if (pick[k+5]===1) { pickOne=pick[k+6]>0?-1:1; break; }
+    for (let k=STATION_PICK_HEADER;k+STATION_PICK_STRIDE-1<pick.length;k+=STATION_PICK_STRIDE) if (pick[k+PICK_COL.state]===1) { pickOne=pick[k+PICK_COL.off]>0?-1:1; break; }
   }
-  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,null,plat,b.double,b.outside,false,span,pickOne);
+  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,plat,b.double,b.outside,false,span,pickOne);
   mergeBoxes(tk, at, b, pick, shape, plat);
   pickPreview(tk, pick, shape, at, platformShape(b.ways, 0, plat / 2 * b.perM));
 }
@@ -472,9 +473,9 @@ export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
 function pickSpans(pick: number[]): { span: PlatformSpan; have: boolean }[] | null {
   const offs: number[] = [], states: number[] = [];
   let hasNew = false, hasHave = false;
-  for (let k = 2; k + 6 < pick.length; k += 7) {
-    const st = pick[k + 5];
-    offs.push(pick[k + 6]);
+  for (let k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < pick.length; k += STATION_PICK_STRIDE) {
+    const st = pick[k + PICK_COL.state];
+    offs.push(pick[k + PICK_COL.off]);
     states.push(st);
     if (st === 1) hasNew = true;
     else if (st === 2) hasHave = true;
@@ -529,14 +530,14 @@ function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullabl
 function pickSpan(tk: Tools, h: Exclude<Snap,{kind:"free"}>, pick: number[] | undefined): PlatformSpan | null {
   if (!pick || h.kind!=="edge") return null;
   const cw=clickWorld(), e=cw?edgeOf(cw,h.edge):undefined, slots:number[]=[], offs:number[]=[];
-  for (let i=0,k=2;k+6<pick.length;i++,k+=7) { offs.push(pick[k+6]); if (pick[k+5]>0) slots.push(i); }
+  for (let i=0,k=STATION_PICK_HEADER;k+STATION_PICK_STRIDE-1<pick.length;i++,k+=STATION_PICK_STRIDE) { offs.push(pick[k+PICK_COL.off]); if (pick[k+PICK_COL.state]>0) slots.push(i); }
   if (!e || !slots.length) return null;
   const frac=anchorAt(e, tk.pickNet?.edgePts.get(h.edge), h.lx, h.ly);
   const curOffs=slotOffsets(e, frac);
   // T-4827: more rows than the piece has tracks: the window lies across the pieces beside it, rows left to right with their offsets
   // T-4991: or its platforms would push the piece's tracks apart: their offsets here differ from the piece's own
-  const across=pick[1]>e.tracks;
-  const apart=pick[1]===e.tracks && curOffs.some((o,i)=>Math.abs(o-offs[i])>0.01);
+  const across=pick[PICK_HDR.count]>e.tracks;
+  const apart=pick[PICK_HDR.count]===e.tracks && curOffs.some((o,i)=>Math.abs(o-offs[i])>0.01);
   const spread=apart || (!!e.spread?.length && slotOffsets(e).some((o,i)=>Math.abs(o-curOffs[i])>0.01));
   const wide=!!e.offsets?.length && e.tracks<3 && (e.tracks===1 ? Math.abs(e.offsets[0])>0.01 : Math.abs(e.offsets[0]+e.offsets[3])>0.01 || Math.abs(Math.abs(e.offsets[0]-e.offsets[3])-4)>0.01);
   // T-5126: match TrackApi::station_slots — plain 1-track and unspread, unshifted 2-track pieces use the standard station box / one-track bar
@@ -550,7 +551,7 @@ function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: 
   // (the group stays hidden where the ghost is redrawn without a pick: `boxGhost` hides it)
   const NS="http://www.w3.org/2000/svg";
   let g=tk.ghost?.querySelector("g.pick-preview") as SVGGElement|null;
-  if (!pick || pick.length<9 || !tk.ghost) { if (g) g.style.display="none"; return; }
+  if (!pick || pick.length<STATION_PICK_HEADER+STATION_PICK_STRIDE || !tk.ghost) { if (g) g.style.display="none"; return; }
   if (!g) g=tk.ghost.appendChild(document.createElementNS(NS,"g")), g.setAttribute("class","pick-preview");
   g.style.display="";
   const kids:SVGElement[]=[];
@@ -558,10 +559,10 @@ function pickPreview(tk: Tools, pick: number[] | undefined, at: { x: number; y: 
   const ax0=spot.lx+q[0], ay0=spot.ly+q[1], dx0=q[2]-q[0], dy0=q[3]-q[1], l0=Math.hypot(dx0,dy0)||1, t0x=dx0/l0, t0y=dy0/l0;
   const ax1=spot.lx+q[m1], ay1=spot.ly+q[m1+1], dx1=q[m1]-q[m0], dy1=q[m1+1]-q[m0+1], l1=Math.hypot(dx1,dy1)||1, t1x=dx1/l1, t1y=dy1/l1;
   const midIdx=P>>1, c=3.5;
-  for (let k=2;k+6<pick.length;k+=7) {
-    const way=pick[k+4], st=pick[k+5];
+  for (let k=STATION_PICK_HEADER;k+STATION_PICK_STRIDE-1<pick.length;k+=STATION_PICK_STRIDE) {
+    const way=pick[k+PICK_COL.way], st=pick[k+PICK_COL.state];
     // signed offset left of a->b in local units from the sim's current drawn endpoints (matches shiftedPlatform)
-    const o0=(pick[k]-ax0)*t0y-(pick[k+1]-ay0)*t0x, o1=(pick[k+2]-ax1)*t1y-(pick[k+3]-ay1)*t1x;
+    const o0=(pick[k+PICK_COL.x0]-ax0)*t0y-(pick[k+PICK_COL.y0]-ay0)*t0x, o1=(pick[k+PICK_COL.x1]-ax1)*t1y-(pick[k+PICK_COL.y1]-ay1)*t1x;
     const curLoc=(o0+o1)/2;
     const line=Math.abs(curLoc)>1e-9 ? platformPoints(shiftedPlatform(sh, curLoc)) : q;
     const sp: [number, number][]=[];
@@ -592,16 +593,16 @@ export function pickWords(tk: Tools): string[] {
   const v=tk.verdict(), pick=v?.ok?v.pick:undefined, w=clickWorld();
   if (!pick || !w) return [];
   const out:string[]=[];
-  if (pick[0]>=0) {
-    const st=w.save.stations.find((s)=>s.num===pick[0]);
+  if (pick[PICK_HDR.joined]>=0) {
+    const st=w.save.stations.find((s)=>s.num===pick[PICK_HDR.joined]);
     const name=st?stationNames(w).get(st.id):undefined;
     if (name) out.push(tr("tools.addsPlatform",{station:name}));
   }
   const on:number[]=[];
-  for (let k=2;k+6<pick.length;k+=7) if (pick[k+5]===1) on.push(k);
-  if (stationTemplate.peek()==="single" && pick[1]>=2 && on.length===1 && (pick[on[0]+4]===1 || pick[on[0]+4]===2)) {
-    const k=on[0], [lng0,lat0]=toLngLat(pick[k],pick[k+1]), [lng1,lat1]=toLngLat(pick[k+2],pick[k+3]);
-    const s=pick[k+4]===1?1:-1, h=Math.atan2(s*(lat1-lat0),s*(lng1-lng0)*Math.cos(lat0*Math.PI/180));
+  for (let k=STATION_PICK_HEADER;k+STATION_PICK_STRIDE-1<pick.length;k+=STATION_PICK_STRIDE) if (pick[k+PICK_COL.state]===1) on.push(k);
+  if (stationTemplate.peek()==="single" && pick[PICK_HDR.count]>=2 && on.length===1 && (pick[on[0]+PICK_COL.way]===1 || pick[on[0]+PICK_COL.way]===2)) {
+    const k=on[0], [lng0,lat0]=toLngLat(pick[k+PICK_COL.x0],pick[k+PICK_COL.y0]), [lng1,lat1]=toLngLat(pick[k+PICK_COL.x1],pick[k+PICK_COL.y1]);
+    const s=pick[k+PICK_COL.way]===1?1:-1, h=Math.atan2(s*(lat1-lat0),s*(lng1-lng0)*Math.cos(lat0*Math.PI/180));
     out.push(tr("tools.trainsOnly",{bound:compass(h)}));
   }
   return out;
@@ -713,9 +714,9 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
   }, sh.ax, sh.ay, rightHand.peek()===false);
 }
 
-/** The platform box at (lx, ly) along `ways` (the track from the spot each way), and the twin's
- * on quad; `span`: over which tracks of a piece of 3 or more (T-4857). */
-export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, twinAt: { x: number; y: number; ways: ArrayLike<number>[] } | null, plat = tk.platFor(tk.stationSpot()), double = false, outside: ((sh: PlatformShape) => number) | null = null, tramLook = false, span: PlatformSpan | null = null, pickOne?: number) {
+/** The platform box at (lx, ly) along `ways` (the track from the spot each way);
+ * `span`: over which tracks of a piece of 3 or more (T-4857). */
+export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat = tk.platFor(tk.stationSpot()), double = false, outside: ((sh: PlatformShape) => number) | null = null, tramLook = false, span: PlatformSpan | null = null, pickOne?: number) {
   const sh=platformShape(ways,0,plat/2*perM);
   // T-3332: a platform on one track of double track: its half of the box, on the pointer's side
   const one=span?0:(pickOne ?? tk.oneSideAt(lx,ly,sh,double));
@@ -735,14 +736,6 @@ export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<numb
   ghostPath(tk, kids[0] as SVGPathElement,shape);
   tk.ghost.querySelector("g.merge-boxes")?.setAttribute("style","display:none");
   tk.ghost.querySelector("g.pick-preview")?.setAttribute("style","display:none");
-  let twin=kids[1] as SVGPathElement|undefined;
-  if (twinAt) {
-    const ts=ghostShape(tk, twinAt.x,twinAt.y,twinAt.ways,perM,plat,0,tram);
-    if (!twin) twin=tk.ghost.appendChild(document.createElementNS("http://www.w3.org/2000/svg","path"));
-    ghostPath(tk, twin,ts);
-    twin.setAttribute("transform",`translate(${ts.x-shape.x},${ts.y-shape.y})`);
-    twin.style.display="";
-  } else if (twin) twin.style.display="none";
   return shape;
 }
 

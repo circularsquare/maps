@@ -15,6 +15,7 @@ import { game } from "./clockMain";
 import { kept } from "./clockPanic";
 import { moneyPost, patchMode } from "./clockPost";
 import { achievements, api, borders, copyOf, costHour, dayShift, fareHour, fares, gameNow, goals, guide, heldCharges, holidayData, hourLedger, hourShape, incomePerHour, kindOfLine, ledger, LEDGER_DAYS, LEDGER_HOURS, ledgerDay, lineCountries, lineIncome, lineNotes, linePoints, lineRides, lineShares, loan, modded, mode, moneyFrozen, moneyLag, moneyNow, NP, partCost, partFare, partHour, peakC, prices, putHourLedger, putLedger, putLoan, putPartCost, putPartFare, putPartHour, putSettledT, rideHour, ridesPerHour, rowOfLine, runTail, send, settledT, stars, syncHolidays, TEN, upkeepRegions } from "./clockState";
+import { LINE_INFO_STRIDE } from "./infoRows";
 
 export { gameNow, moneyNow };
 
@@ -160,7 +161,7 @@ function regionNow(): RegionNow {
 function regionLines() {
   const a = api!, li = a.lines_info(), unit = prices.economy / 1e6;
   const costs: { id: number; shift: number; run: number[]; tail: number[][]; rowOf: (day: number) => DayRow; shares: [string, number][] }[] = [];
-  for (let i = 0; i < li.length; i += 22) {
+  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i + 3] !== 1) continue;
     const id = li[i], km = li[i + 9] / 1000, cars = li[i + 21] || li[i + 8];
     const [perTrainKm, perCarKm] = a.line_fast(id) ? [prices.hsRunCostTrainKm, prices.hsRunCostCarKm] : [prices.runCostTrainKm, prices.runCostCarKm];
@@ -499,7 +500,7 @@ export function settle(): boolean {
   if (ended && lineDays.size) { // T-2787: a deleted line's days go with it
     dropOldLineDays(ledgerDay(now));
     const li = api.lines_info(), have = new Set<number>();
-    for (let i = 0; i < li.length; i += 22) have.add(li[i]);
+    for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) have.add(li[i]);
     for (const id of [...lineDays.keys()]) if (!have.has(id)) lineDays.delete(id);
   }
   api.set_cash(cash);

@@ -18,6 +18,7 @@ import { renumberLineRecords } from "./clockEdits";
 import { api, bindCashSync, gameNow, messages, mode, putApi, putHolidaysSent, putMessages, putRowsSent, rowsSent, send, setMode, syncFrame } from "./clockState";
 import { forgetEnds } from "./clockRunEnds";
 import type { EditOp } from "./protocol";
+import { LINE_INFO_STRIDE } from "./infoRows";
 
 // ---------------------------------------------------------------- Rust panics (T-1007)
 //
@@ -49,7 +50,7 @@ function countsNow(a: TrackApi): Counts {
 export function loadedLineIds(a: TrackApi): Map<string, string> | null {
   try {
     const info = a.lines_info(), ids = new Map<string, string>();
-    for (let i = 0; i < info.length; i += 22) ids.set(String(info[i]), String(ids.size));
+    for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) ids.set(String(info[i]), String(ids.size));
     return ids;
   } catch { return null; }
 }

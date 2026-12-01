@@ -53,7 +53,7 @@ import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
-import { ghostChevrons, joinedGhost, offsetAlong, slotLines, spreadMost, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
+import { ghostChevrons, joinedGhost, offsetAlong, offsetsOf, slotLines, spreadMost, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
 import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
@@ -460,7 +460,7 @@ export class Tools {
             const fromA = e.a === node.id, i = fromA ? 0 : pts.length - 6;
             const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
             if (!(ul > 0)) continue;
-            const offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [-LANE_HALF_M, -LANE_HALF_M, -LANE_HALF_M, LANE_HALF_M, LANE_HALF_M, LANE_HALF_M] : [0, 0, 0];
+            const offs = offsetsOf(e);
             let lo = Infinity, hi = -Infinity;
             for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
               const o = offs[3 * tk + (fromA ? 1 : 2)];
@@ -758,7 +758,7 @@ export class Tools {
     const fromA = e.a === node, i = fromA ? 0 : pts.length - 6;
     const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
     if (!(ul > 0)) return [];
-    const k = kAtY(ly), offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [-LANE_HALF_M, -LANE_HALF_M, -LANE_HALF_M, LANE_HALF_M, LANE_HALF_M, LANE_HALF_M] : [0, 0, 0];
+    const k = kAtY(ly), offs = offsetsOf(e);
     const out: [number, number][] = [];
     for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
       const o = offs[3 * tk + (fromA ? 1 : 2)] * k;
@@ -824,7 +824,7 @@ export class Tools {
       // its a to b direction at the node
       const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
       if (!(ul > 0)) continue;
-      const offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [-LANE_HALF_M, -LANE_HALF_M, -LANE_HALF_M, LANE_HALF_M, LANE_HALF_M, LANE_HALF_M] : [0, 0, 0];
+      const offs = offsetsOf(e);
       for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
         // where it meets the node, left of a to b (left on the ground is the local frame's right: local y runs south)
         const o = offs[3 * tk + (fromA ? 1 : 2)] * k;
@@ -843,7 +843,7 @@ export class Tools {
       const byEdge = new Map<number, number>();
       let max = 0;
       for (const e of w.edges) {
-        const offs = e.offsets?.length ? e.offsets : e.tracks === 2 ? [LANE_HALF_M] : [];
+        const offs = offsetsOf(e);
         let m = 0;
         for (const o of offs) m = Math.max(m, Math.abs(o));
         // (T-4828: and at a station whose platforms push them apart, as far again as the furthest push)

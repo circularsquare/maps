@@ -4,6 +4,10 @@ use super::*;
 use crate::track::net::{PlatformAt, PlatformsAt};
 use crate::track::tracks::MAX_TRACKS;
 
+/// Packed row layout for `station_pick` (`app/src/workers/infoRows.ts`).
+pub(super) const STATION_PICK_HEADER: usize = 2;
+pub(super) const STATION_PICK_STRIDE: usize = 7;
+
 #[wasm_bindgen]
 impl TrackApi {
     /// A blueprint station: on an existing node (kind 1, `id`), or inside edge `id` near (x, y) (kind 2, the station
@@ -72,7 +76,8 @@ impl TrackApi {
         let len = net.edge_len[edge as usize];
         let at = |c: f64| geom::pos_at(net.edge_pieces(edge), c.clamp(0.0, len));
         let (a, b) = (at(mid - half), at(mid + half));
-        let mut out = vec![joined, n as f64];
+        let header: [f64; STATION_PICK_HEADER] = [joined, n as f64];
+        let mut out = header.to_vec();
         // T-4991: the tracks the platforms would push apart (for the ghost box's offset); T-5090: arrow ends stay at each track's current drawn position
         let (pushes, joined_nodes) = self.pick_pushes((joined >= 0.0).then_some(joined as u32), &new, plat);
         let k = net.k_at(a.1);
@@ -85,7 +90,8 @@ impl TrackApi {
             let w = ways.get(i).copied().unwrap_or(0);
             let way = (w & crate::track::compile::WAY_AB != 0) as u8 + 2 * (w & crate::track::compile::WAY_BA != 0) as u8;
             let state = if has(&have, r.key) { 2.0 } else if has(&new, r.key) { 1.0 } else { 0.0 };
-            out.extend([a.0 - cur * a.2.sin(), a.1 + cur * a.2.cos(), b.0 - cur * b.2.sin(), b.1 + cur * b.2.cos(), way as f64, state, post]);
+            let row: [f64; STATION_PICK_STRIDE] = [a.0 - cur * a.2.sin(), a.1 + cur * a.2.cos(), b.0 - cur * b.2.sin(), b.1 + cur * b.2.cos(), way as f64, state, post];
+            out.extend(row);
         }
         out
     }

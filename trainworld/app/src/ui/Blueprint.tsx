@@ -28,6 +28,7 @@ import { withShown } from "../game/pieceAhead";
 import { SWITCH_PICK_KEY } from "./toolKeys";
 import { TERRAIN_NAMES, TERRAIN_SURCHARGES, WATER_SURCHARGE } from "../game/terrain";
 import { kindLevelMult, stationLevelPart, TRACK_SPECS } from "../game/trackKinds";
+import { BASE_M_PER_KM, HSR_TRACK_COST, SINGLE_STATION_COST, SINGLE_TRACK_COST, STATION_FIXED_M, WATER_COST } from "./trackPrice";
 
 // 6 T-1270's terrain, 7 T-1929's roads crossed at ground level, 8 and 9 T-1281's, 10 and 11 T-1464's
 // bus routes and buses
@@ -72,11 +73,6 @@ function rowName(r: BlueprintItem) {
   return t("blueprint.withLevel", { what: counted(NOUN[r.kind] || "item", r.quantity), level: levelWords(r) });
 }
 
-// A display copy of the price list (sim/src/track/params.rs and cost.rs own the real one), so a row's
-// hover can show its price as the sum it is.
-const BASE_M_PER_KM = 75;
-const STATION_FIXED_M = 50;
-const SINGLE_STATION = 0.7, SINGLE_TRACK = 0.6, HSR_TRACK = 1.5, WATER = 2;
 /** the level a flying junction's flyover sits at (sim `junction_cost`) */
 const awayLevel = (l: Level): Level => (l >= 3 ? l - 1 : l <= -3 ? l + 1 : l >= 0 ? l + 1 : l - 1) as Level;
 const num = (v: number) => tNumber(v, { maximumFractionDigits: 2 });
@@ -91,8 +87,8 @@ function rowTip(r: BlueprintItem) {
   const factors: [string, string, number][] = []; // [name, shown amount, multiplier]
   const lenKm = (km: number) => [withUnit(km / perDistance(1)), km / perDistance(1)] as const;
   let base: string;
-  const water = r.wet ? WATER : 1;
-  const wet = () => { if (r.wet) factors.push([t("blueprint.overWater"), "", WATER]); };
+  const water = r.wet ? WATER_COST : 1;
+  const wet = () => { if (r.wet) factors.push([t("blueprint.overWater"), "", WATER_COST]); };
   const one = r.kind === 0 && r.tracks >= SINGLE_ROW_OFFSET + HSR_ROW && r.tracks !== BUSWAY_ROW;
   const row = one ? r.tracks - SINGLE_ROW_OFFSET : r.tracks;
   const mult = (l: Level) => (r.kind === 0 && row === BUSWAY_ROW ? kindLevelMult("busway", l) : r.kind === 0 && row === TRAM_ROW ? kindLevelMult("tram", l) : r.kind === 0 && row === STREET_TRAM_ROW ? kindLevelMult("streetTram", l) : kindLevelMult("regular", l));
@@ -112,16 +108,16 @@ function rowTip(r: BlueprintItem) {
       factors.push([levelName(level), "=", mult(level)], ...adds.map(([a, m]): [string, string, number] => [a, "+", m]));
       factors.push([t("blueprint.costFactor"), "", adds.reduce((s, [, m]) => s + m, mult(level))]);
     } else lvl(level);
-    if (r.tracks === 1 || one) factors.push([t("blueprint.singleTrack"), "", SINGLE_TRACK]);
-    if (row === HSR_ROW) factors.push([t("blueprint.hsrTrack"), "", HSR_TRACK]);
+    if (r.tracks === 1 || one) factors.push([t("blueprint.singleTrack"), "", SINGLE_TRACK_COST]);
+    if (row === HSR_ROW) factors.push([t("blueprint.hsrTrack"), "", HSR_TRACK_COST]);
   } else if (r.kind === 1) {
     const b = STATION_FIXED_M + stationLevelPart(level);
     base = t("blueprint.baseCostStation", { price: mil(b), level: lowerWord(levelName(level)) });
     if (n !== 1) factors.push([t("blueprint.stationsFactor"), String(n), 1]);
-    const fixed = n * b * (r.tracks === 1 ? SINGLE_STATION : 1) * water;
+    const fixed = n * b * (r.tracks === 1 ? SINGLE_STATION_COST : 1) * water;
     const p = r.cost / 1e6 / fixed;
     if (Math.abs(p - 1) > 0.005) factors.push([t("blueprint.platformLength"), "", p]);
-    if (r.tracks === 1) factors.push([t("blueprint.singleTrack"), "", SINGLE_STATION]);
+    if (r.tracks === 1) factors.push([t("blueprint.singleTrack"), "", SINGLE_STATION_COST]);
     wet();
   } else if (r.kind === 2 || r.kind === 3 || r.kind === 4) {
     const km = r.kind === 2 ? 0.25 : r.kind === 3 ? 0.6 : 0.1;
@@ -130,8 +126,6 @@ function rowTip(r: BlueprintItem) {
     factors.push([r.kind === 2 ? t("blueprint.junctionTrack") : r.kind === 3 ? t("blueprint.flyoverTrack") : t("blueprint.crossingTrack"), withUnit(n * km / perDistance(1)), 1]);
     lvl(l);
     wet();
-    const product = BASE_M_PER_KM * n * km * kindLevelMult("regular", l) * water;
-    if (Math.abs(r.cost / 1e6 / product - 1) > 0.005) factors.push([t("blueprint.crossoverTrack"), "", r.cost / 1e6 / product]);
   } else if (r.kind === 10 || r.kind === BRT) {
     // the sim's price a road-km (T-3856 made a bus route's a token)
     const m = moneyState.peek();
@@ -402,7 +396,7 @@ export function BlueprintBar() {
       {s.hsr + s.regular + trams > 0 && (
         <div class="group" role="group" aria-label={t("blueprint.trackType")}>
           <button class={"btn" + (typeOn("regular") ? " on" : "")} onClick={() => pickType("regular")}>{t("blueprint.regular")}</button>
-          <button class={"btn" + (typeOn("hsr") ? " on" : "")} data-tip={t("blueprint.hsrTip", { factor: HSR_TRACK })} onClick={() => pickType("hsr")}>{t("blueprint.highSpeed")}</button>
+          <button class={"btn" + (typeOn("hsr") ? " on" : "")} data-tip={t("blueprint.hsrTip", { factor: HSR_TRACK_COST })} onClick={() => pickType("hsr")}>{t("blueprint.highSpeed")}</button>
           <button class={"btn" + (typeOn("tram") ? " on" : "")} onClick={() => pickType("tram")}>{t("toolBar.tram")}</button>
         </div>
       )}

@@ -27,7 +27,6 @@ const QUERY_HANDLERS: QueryHandlers = {
   edgePis: (a, q) => a.edge_pis(q.edge),
   flyover: (a, q) => new Float64Array([a.flyover_cost(q.node)]),
   upgradeCosts: (a, q) => new Float64Array(q.nodes.map((n) => a.station_upgrade_cost(n, q.bit))),
-  tracksCost: (a, q) => new Float64Array([a.station_tracks_cost(q.node)]),
   // T-3964: the station panel's platform picture (`TrackApi.station_picture`)
   stationPicture: (a, q) => new Float64Array(a.station_picture(q.node)),
   // T-3982: Copy layout (`TrackApi.station_layout`)

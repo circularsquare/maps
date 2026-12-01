@@ -23,6 +23,7 @@ import { platformLineOf, stateRows, termEnds, version } from "./clockMain";
 import { dayEntry, gameNow, hourEntry, moneyNow, putTodayGen, regionEntries, shapeHour, todayGen } from "./clockMoney";
 import { patchMode } from "./clockPost";
 import { api, city, epoch, fares, frame, frameSpec, heldCharges, lapped, ledgerDay, midLoad, newLineHeadway, newLineWeekendShare, packLngLat, send, SNAPSHOT_DEBOUNCE_MS, syncHolidays, timing, trackVersion } from "./clockState";
+import { LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 let snapVersion = 0;
 
@@ -499,7 +500,7 @@ export function buildSnapshot(): NetworkSnapshot {
   // T-4514: per line, each stop past 1 on its shared stretch's factor (`TrackApi.shared_gaps`: line, place, factor)
   const gapAt = new Map<number, number[]>(), sg = a.shared_gaps();
   for (let k = 0; k + 2 < sg.length; k += 3) { const v = gapAt.get(sg[k]); if (v) v.push(sg[k + 1], sg[k + 2]); else gapAt.set(sg[k], [sg[k + 1], sg[k + 2]]); }
-  for (let i = 0; i < li.length; i += 22) {
+  for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i + 3] !== 1) continue; // running lines only
     const id = li[i];
     const ferry = a.is_ferry(id);
@@ -752,7 +753,7 @@ export function newLineWeekends(a: TrackApi, made: Made): Made {
 export function nextBusName(a: TrackApi, word = "Bus "): string { // i18n-ignore: a line's saved name
   const taken = new Set<string>();
   const info = a.lines_info();
-  for (let i = 0; i < info.length; i += 22) taken.add(a.line_name(info[i]));
+  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) taken.add(a.line_name(info[i]));
   for (;;) {
     const name = a.next_line_name().replace(/^Line /, word);
     if (!taken.has(name)) return name;
@@ -807,7 +808,7 @@ export function stationsKey(ni = api!.nodes_info()): string {
   // the heading round, and a few microradians off (it follows the node's first edge end), which
   // moves nothing demand reads: the axis as its doubled angle, to a milliradian
   const axis = (h: number) => `${Math.round(Math.cos(2 * h) * 1e3)};${Math.round(Math.sin(2 * h) * 1e3)}`;
-  for (let i = 0; i < ni.length; i += 10) if (ni[i + 7] > 0 && ni[i + 8] === 1) out.push(ni[i], ni[i + 1], ni[i + 2], ni[i + 3], ni[i + 7], axis(ni[i + 9]));
+  for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0 && ni[i + 8] === 1) out.push(ni[i], ni[i + 1], ni[i + 2], ni[i + 3], ni[i + 7], axis(ni[i + 9]));
   // T-3740: and their fare zones, where the fares have areas (the snapshot's only then)
   // T-4083: and the connections from bus stops (their complexes are the snapshot's)
   return `${out.join(",")}|${api!.station_upgrades().join(",")}${fares.zones ? `|${api!.station_fares().join(",")}` : ""}|${api!.keep_connections().join(",")}`;
@@ -831,7 +832,7 @@ export function complexOfNodes(): Uint32Array {
   let cx: Complexes;
   if (whole) {
     const ni = a.nodes_info(), geo: StationGeo[] = [];
-    for (let i = 0; i < ni.length; i += 10) if (ni[i + 7] > 0) geo.push(stationGeo(a, ni, i));
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0) geo.push(stationGeo(a, ni, i));
     cx = complexesOf(nodeComplexes, geo);
     nodeRead = -1;
     nodeLive.clear();
@@ -851,14 +852,14 @@ export function complexOfNodes(): Uint32Array {
     // (a touched node the model has no numbers for is gone)
     if (touched.size) {
       const ids = Uint32Array.from(touched), ni = a.nodes_info_of(ids), now = new Map<number, StationGeo>();
-      for (let i = 0; i < ni.length; i += 10) if (ni[i + 7] > 0) now.set(ni[i], stationGeo(a, ni, i));
+      for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0) now.set(ni[i], stationGeo(a, ni, i));
       for (const id of ids) { changes.push([String(id), now.get(id) ?? null]); nodeLive.add(id); }
     }
     cx = rows && !changes.length ? rows : nodeComplexes.patch(changes, c.links, c.kAt, c.frame, c.apart, c.buildings);
   }
   if (patchMode === "check" && !whole) {
     const ni = a.nodes_info(), geo: StationGeo[] = [];
-    for (let i = 0; i < ni.length; i += 10) if (ni[i + 7] > 0) geo.push(stationGeo(a, ni, i));
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) if (ni[i + 7] > 0) geo.push(stationGeo(a, ni, i));
     const d = complexesDiffer(cx, geo, c.links, c.kAt, c.apart, c.buildings);
     if (d) console.error(`T-4300 check: every station's complexes kept from the rows and the edits since differ from a whole build of the model's (${d})`);
   }

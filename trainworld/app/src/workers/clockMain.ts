@@ -22,6 +22,7 @@ import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
 import { checkRows, checkShift, DiagramIn, diagramOn, keepPosted, netForPost, NO_PHASES, patchMode, postDiagram, posted, postState, postWhole, SAME_FIELDS, sameBytes } from "./clockPost";
 import { anchorSpec, api, applyRunFactors, clk, diagramCities, frame, frameSpec, freezeCheckpoint, hiddenLines, home, hourShape, lineShapes, midLoad, newLineHeadway, opened, packLngLat, packLocal, partCost, partHour, pinDayShift, placeLineCountries, putClk, putFirstBuiltAt, putIncomePerHour, putLineFirstStops, putLineIncome, putLinePoints, putLineRides, putMidLoad, putMoneyLag, putPartCost, putPartFare, putPartHour, putPiece, putRidesPerHour, putSettledT, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, timing, wallNow } from "./clockState";
+import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
  * (T-3542: `TrackApi.line_upkeep_periods`) */
@@ -476,7 +477,7 @@ function buildState(rowsOnly = false): ClockState {
   patchOutside(a, true);
   stateRows.begin(a, rowsOnly ? { rect: viewRect() } : undefined);
   if (patchMode === "check") {
-    const [n, e] = stateRows.regions.counts(), ni = a.nodes_info().length / 10, ei = a.edges_info().length / 10;
+    const [n, e] = stateRows.regions.counts(), ni = a.nodes_info().length / NODE_INFO_STRIDE, ei = a.edges_info().length / EDGE_INFO_STRIDE;
     if (n !== ni || e !== ei) console.error(`T-4299 check: the regions hold ${n} nodes and ${e} edges, the model ${ni} and ${ei}`);
   }
   const edges = stateRows.edges(a);

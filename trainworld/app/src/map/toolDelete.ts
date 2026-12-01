@@ -155,7 +155,7 @@ export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly:
   const along = fractionAlong(pts, s.lx, s.ly) * e.lengthM;
   const reach = (id: number, d: number) => {
     const node = station(id);
-    return node ? (node.ports <= 1 ? node.platform : node.platform / 2) + 4 - d : -Infinity;
+    return node ? (node.ports <= 1 ? node.platform : node.platform / 2) + STATION_TRIM_MARGIN_M - d : -Infinity;
   };
   const ra = reach(e.a, along), rb = reach(e.b, e.lengthM - along);
   const inside = anchorAt(w, s.edge, along, e.lengthM, pts, s.lx, s.ly);
@@ -163,21 +163,25 @@ export function stationUnder(tk: Tools, s: Snap): (Removable & { lx: number; ly:
   return hit(ra >= rb ? e.a : e.b);
 }
 
+/** Platform keep-stretch margins matching `sim/src/track/wasm/links.rs` (`STATION_TRIM_MARGIN_M`, `anchor_keep`). */
+export const STATION_TRIM_MARGIN_M = 4;
+export const STATION_TRIM_JOIN_M = 7;
+
 /** T-4988: the station inside piece `edge` (length `len`) whose platform stretch the pointer, `along` it, is on, else null: the
- * stretches a removal keeps (half each platform and 4 m either side, run together where they are 7 m apart or less,
- * out to the piece's end where less than 7 m is left), of which the station nearest the pointer. */
+ * stretches a removal keeps (half each platform and `STATION_TRIM_MARGIN_M` either side, run together where they are
+ * `STATION_TRIM_JOIN_M` apart or less, out to the piece's end where less is left), of which the station nearest the pointer. */
 function anchorAt(w: WorldView, edge: number, along: number, len: number, pts: ArrayLike<number>, lx: number, ly: number): number | null {
   const stretches = (anchorsOn(w).get(edge) ?? []).flatMap((id) => {
     const node = w.nodes.get(id);
     if (!node || stationOff(String(id)) || !onPlatform(node, edge, lx, ly)) return [];
-    const [x, y] = toLocal(node.lng, node.lat), mid = fractionAlong(pts, x, y) * len, r = node.platform / 2 + 4;
-    return [{ id, mid, a: mid - r < 7 ? 0 : mid - r, b: mid + r > len - 7 ? len : mid + r }];
+    const [x, y] = toLocal(node.lng, node.lat), mid = fractionAlong(pts, x, y) * len, r = node.platform / 2 + STATION_TRIM_MARGIN_M;
+    return [{ id, mid, a: mid - r < STATION_TRIM_JOIN_M ? 0 : mid - r, b: mid + r > len - STATION_TRIM_JOIN_M ? len : mid + r }];
   }).sort((p, q) => p.mid - q.mid);
   const nearest = (list: typeof stretches) => list.reduce((p, q) => (Math.abs(q.mid - along) < Math.abs(p.mid - along) ? q : p)).id;
   const on = stretches.filter((s) => along >= s.a && along <= s.b);
   if (on.length) return nearest(on);
-  // (a gap of 7 m or less between two stretches is kept with them)
-  const gap = stretches.filter((s, k) => k > 0 && s.a - stretches[k - 1].b <= 7 && along >= stretches[k - 1].b && along <= s.a);
+  // (a gap of `STATION_TRIM_JOIN_M` or less between two stretches is kept with them)
+  const gap = stretches.filter((s, k) => k > 0 && s.a - stretches[k - 1].b <= STATION_TRIM_JOIN_M && along >= stretches[k - 1].b && along <= s.a);
   return gap.length ? nearest([gap[0], stretches[stretches.indexOf(gap[0]) - 1]]) : null;
 }
 

@@ -566,7 +566,6 @@ export type ToClock =
         | { what: "edgePis"; edge: number }
         | { what: "flyover"; node: number }
         | { what: "upgradeCost"; node: number }
-        | { what: "tracksCost"; node: number }
         | { what: "stationPicture"; node: number }
         | { what: "stationLayout"; node: number }
         | { what: "upgradeCosts"; nodes: number[]; bit: number }

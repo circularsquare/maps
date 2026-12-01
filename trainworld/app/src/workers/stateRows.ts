@@ -24,6 +24,7 @@
 // (checks/t1382-rows.mjs, which runs it on the Asia save too; `?patch=check` compares them in the page).
 import type { TrackApi } from "../wasm/track/sim";
 import { backPathOf } from "../map/runRows";
+import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 import type { ClockEdge, ClockLine, ClockNode } from "./protocol";
 import type { Complexes } from "../game/complexes";
 import { ComplexBuilder, complexChanges, complexesDiffer, type ComplexInputs } from "../game/complexBuilder";
@@ -386,7 +387,7 @@ export class StateRows {
       for (const k of pw) if (!pn.has(k)) { mark(Math.floor(k / PAIR)); mark(k % PAIR); }
       for (const k of pn) if (!pw.has(k)) { mark(Math.floor(k / PAIR)); mark(k % PAIR); }
     };
-    for (let i = 0; i < li.length; i += 22) {
+    for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
       const id = li[i], ok = li[i + 2] === 1, running = li[i + 3] === 1;
       const isBus = a.is_bus(id) || a.is_ferry(id);
       bus.set(id, isBus);
@@ -408,10 +409,10 @@ export class StateRows {
     }
     // a line gone: its track too
     if (this.lineKept.size) {
-      const now = new Set<number>(); for (let i = 0; i < li.length; i += 22) now.add(li[i]);
+      const now = new Set<number>(); for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) now.add(li[i]);
       for (const [id, k] of this.lineKept) if (!now.has(id) && !k.row.bus) { moved(k.heavy.path, []); moved(k.heavy.planPath, []); moved(backPathOf(k.heavy.runRows), []); }
     }
-    if (mine.size) for (let i = 0; i < ei.length; i += 10) if (mine.has(ei[i])) own.push(ei[i + 1], ei[i + 2]);
+    if (mine.size) for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) if (mine.has(ei[i])) own.push(ei[i + 1], ei[i + 2]);
     const taken = R.take(focus ? { ...focus, nodes: [...(focus.nodes ?? []), ...own] } : undefined, StateRows.focusBudget);
     for (const n of taken.nodes) nodes.add(n);
     for (const e of taken.edges) edges.add(e);
@@ -470,7 +471,7 @@ export class StateRows {
     const ids = Uint32Array.from([...sc.edges].sort((x, y) => x - y));
     const ei = a.edges_info_of(ids), chg = this.chg[0], live = new Set<number>();
     let order = false;
-    for (let i = 0; i < ei.length; i += 10) {
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
       const id = ei[i];
       live.add(id);
       this.work.edges++;
@@ -493,7 +494,7 @@ export class StateRows {
     const out: ClockEdge[] = [];
     const kept = this.edgeRows;
     const seen = new Set<number>();
-    for (let i = 0; i < ei.length; i += 10) {
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
       const id = ei[i];
       const off = offEdges.has(id), hsr = hsrEdges.has(id);
       const tracks = ei[i + 3], built = ei[i + 4] === 1, oneWay = oneWays.get(id) ?? 0, join = joins.get(id) ?? 0, limit = limits.get(id) ?? 0, ramp = ramps.get(id) ?? 0;
@@ -546,7 +547,7 @@ export class StateRows {
       // T-4291: the nodes in the read's scope alone, as the model has them now; every other node's row is as last read
       const ids = Uint32Array.from([...sc.nodes].sort((x, y) => x - y));
       const ni = a.nodes_info_of(ids), live = new Set<number>();
-      for (let i = 0; i < ni.length; i += 10) {
+      for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
         const id = ni[i];
         live.add(id);
         this.work.nodes++;
@@ -625,7 +626,7 @@ export class StateRows {
     const out: ClockNode[] = [];
     const kept = this.nodeRows;
     const seen = new Set<number>();
-    for (let i = 0; i < ni.length; i += 10) {
+    for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
       const id = ni[i];
       const platform = ni[i + 7];
       const stationBuilt = ni[i + 8] === 1, stationOff = offStations.has(id), upgrades = ups.get(id) ?? 0, flying = (ni[i + 6] & 1) === 1, crosses = (ni[i + 6] & 2) === 2;
@@ -767,7 +768,7 @@ export class StateRows {
     const changed = new Map<number, readonly [number, number] | null>(Array.from(edgeIds, (id) => [id, null]));
     if (edgeIds.length) {
       const ei = a.edges_info_of(edgeIds), sets = edgeSets(a), tk = trackSets(a);
-      for (let i = 0; i < ei.length; i += 10) {
+      for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) {
         const id = ei[i];
         const { kind, setWay, autoWay } = edgeOwn(a, id, ei[i + 3]);
         edges.push(edgeRow(id, ei, i, sets, tk, kind, setWay, autoWay));
@@ -776,7 +777,7 @@ export class StateRows {
     }
     if (nodeIds.length) {
       const ni = a.nodes_info_of(nodeIds), s = nodeSets(a, ups);
-      for (let i = 0; i < ni.length; i += 10) {
+      for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
         const id = ni[i], platform = ni[i + 7];
         const name = platform > 0 ? a.node_name(id) : "", own = platform > 0 && s.unbound.has(id) ? a.station_own(id) : "";
         const one: 0 | 1 | 2 = s.ones.get(id) ?? 0;
@@ -891,14 +892,14 @@ export class StateRows {
     const deepIds: number[] = [];
     const refresh = new Set<number>();
     /** T-4291: the rows in `lines_info`'s order; a line no edit moved is its kept row with no more asked */
-    const out: ClockLine[] = new Array(li.length / 22);
-    for (let i = 0; i < li.length; i += 22) {
+    const out: ClockLine[] = new Array(li.length / LINE_INFO_STRIDE);
+    for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
       const id = li[i];
       seen.add(id);
       const ok = li[i + 2] === 1, running = li[i + 3] === 1;
       const bus = busOf.get(id) ?? (a.is_bus(id) || a.is_ferry(id));
       const prev = kept.get(id);
-      const raw = li.subarray(i, i + 22);
+      const raw = li.subarray(i, i + LINE_INFO_STRIDE);
       let busRow: ClockLine["bus"];
       let fresh = freshSet.has(id);
       if (bus) {
@@ -922,7 +923,7 @@ export class StateRows {
       const deep = all || !StateRows.bounded || fresh || !prev || deepLines.has(id) || !sameNumbers(raw, prev.raw);
       const upkeep = upkeepOf.get(id) ?? 0;
       // (its own calls and heavy parts as kept: its row is the kept one but for the upkeep, worked out for every line at once)
-      if (!deep && prev!.extra[0] === upkeep && prev!.row.bus === busRow) { out[i / 22] = prev!.row; continue; }
+      if (!deep && prev!.extra[0] === upkeep && prev!.row.bus === busRow) { out[i / LINE_INFO_STRIDE] = prev!.row; continue; }
       if (deep) { this.work.lines++; deepIds.push(id); }
       read.push({ i, id, ok, running, bus, prev, fresh, heavy, upkeep: upkeepOf.get(id) ?? 0, ...(deep ? NO_OWN : prev!.own), busRow });
     }
@@ -942,12 +943,12 @@ export class StateRows {
     for (const r of read) {
       const { i, id, ok, running, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, totals, shift, upkeep, pairs, twinOf, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
       // the numbers behind the cheap fields: when all are as kept (and the heavy parts are), the row is the kept one
-      const raw = li.slice(i, i + 22);
+      const raw = li.slice(i, i + LINE_INFO_STRIDE);
       const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, oneWayByTrack ? 1 : 0, limit, fareDist ? 1 : 0, shift, pairs, twinOf, ...auto, weekend.length, ...weekend, ...restTph, ...totals,
         ...tphP, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, ...(rows ? [rows.figs.length, ...rows.figs, rows.set.length, ...rows.set, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend] : [])];
       const { i: _i, id: _id, ok: _ok, running: _running, bus: _bus, prev: _prev, fresh: _fresh, heavy: _heavy, upkeep: _upkeep, ...own } = r;
       if (!fresh && prev && prev.row.bus === r.busRow && sameNumbers(raw, prev.raw) && sameNumbers(extra, prev.extra)) {
-        out[i / 22] = prev.row;
+        out[i / LINE_INFO_STRIDE] = prev.row;
         continue;
       }
       const t3 = (k: number) => [li[i + k], li[i + k + 1], li[i + k + 2]] as [number, number, number];
@@ -991,11 +992,11 @@ export class StateRows {
         ...(r.busRow ? { bus: r.busRow } : {}),
       };
       kept.set(id, { row, raw, heavy, extra, own });
-      out[i / 22] = row;
+      out[i / LINE_INFO_STRIDE] = row;
     }
     // T-4291: the lines whose row is another object, and those gone
     const chg = this.chg[2];
-    for (const r of read) if (out[r.i / 22] !== r.prev?.row) { chg.add(r.id); if (!r.prev) this.ord[2] = true; }
+    for (const r of read) if (out[r.i / LINE_INFO_STRIDE] !== r.prev?.row) { chg.add(r.id); if (!r.prev) this.ord[2] = true; }
     if (kept.size > seen.size) for (const id of kept.keys()) if (!seen.has(id)) { kept.delete(id); chg.add(id); this.ord[2] = true; }
     this.phaseCache.noteLines(refresh, seen);
     if (nodes) this.putBusTail(li, nodes);
@@ -1007,7 +1008,7 @@ export class StateRows {
    * those that came, went, moved in the list or are other objects than the last read's go in the read's changes. */
   private putBusTail(li: ArrayLike<number>, nodes: ClockNode[]) {
     const tail: ClockNode[] = [], ids = new Set<number>();
-    for (let i = 0; i < li.length; i += 22) {
+    for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
       const bk = this.busKept.get(li[i]);
       if (bk) for (const n of bk.stopNodes) if (!ids.has(n.id) && !this.nodeRows.has(n.id)) { ids.add(n.id); tail.push(n); }
     }

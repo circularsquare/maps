@@ -14,6 +14,7 @@ import type { MapPatch, PatchLine } from "./protocol";
 import { drawnEdgeNow, rowEnv, rowsCanGo, stateRows } from "./clockMain";
 import { posted } from "./clockPost";
 import { send } from "./clockState";
+import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE } from "./infoRows";
 
 /** past this many records an edit's patch is not sent: the page waits for the network as before (a big Rebuild) */
 export const PATCH_MAX = 2000;
@@ -80,7 +81,7 @@ function movedPaths(api: TrackApi): PatchLine[] | string {
     const plan = api.line_path(id), back = api.line_back_path(id), at = api.line_part(id), part = at.length === 4;
     const run = part ? api.line_run_path(id) : plan;
     if (part === !!row.planPath && same(run, row.path) && (!part || same(plan, row.planPath!)) && same(back, backPathOf(row.runRows))) continue;
-    if (!info) { info = new Map(); const li = api.lines_info(); for (let i = 0; i < li.length; i += 22) info.set(li[i], [li[i + 2], li[i + 3]]); }
+    if (!info) { info = new Map(); const li = api.lines_info(); for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) info.set(li[i], [li[i + 2], li[i + 3]]); }
     const now = info.get(id);
     if (!now) return `line ${id} gone`;
     if ((now[0] === 1) !== row.ok || (now[1] === 1) !== row.running) return `line ${id} starts or stops running`;
@@ -126,7 +127,7 @@ export function patchOutside(api: TrackApi, read = false) {
   const moved: number[] = [];
   if (api.peek_touched()[0] !== ALL) {
     const ei = api.edges_info_of(Uint32Array.from(held.keys()));
-    for (let i = 0; i < ei.length; i += 10) if (held.get(ei[i]) !== ei[i + 6]) moved.push(ei[i]);
+    for (let i = 0; i < ei.length; i += EDGE_INFO_STRIDE) if (held.get(ei[i]) !== ei[i + 6]) moved.push(ei[i]);
     if (!moved.length) return;
   }
   const patch = mapPatch(api, moved);

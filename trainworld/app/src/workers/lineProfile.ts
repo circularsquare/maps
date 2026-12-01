@@ -2,6 +2,7 @@
 // with its height over the ground, its stops along it, and where other lines' track crosses it.
 
 import type { TrackApi } from "../wasm/track/sim";
+import { EDGE_INFO_STRIDE, LINE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 /** grid cell for finding crossings, m */
 const CELL = 250;
@@ -100,7 +101,7 @@ export async function lineProfile(api: TrackApi, line: number, lngLat: (x: numbe
   // stops: each placed at the nearest point of the line past the stop before
   const nodes = api.nodes_info();
   const nodeXY = new Map<number, [number, number]>();
-  for (let i = 0; i < nodes.length; i += 10) nodeXY.set(nodes[i], [nodes[i + 1], nodes[i + 2]]);
+  for (let i = 0; i < nodes.length; i += NODE_INFO_STRIDE) nodeXY.set(nodes[i], [nodes[i + 1], nodes[i + 2]]);
   const stops: number[] = [];
   let from = 0;
   for (const node of api.line_stops(line)) {
@@ -121,7 +122,7 @@ export async function lineProfile(api: TrackApi, line: number, lngLat: (x: numbe
   // crossings: other rail lines' edges off this line's path
   const linesOf = new Map<number, number[]>();
   const info = api.lines_info();
-  for (let i = 0; i < info.length; i += 22) {
+  for (let i = 0; i < info.length; i += LINE_INFO_STRIDE) {
     const id = info[i];
     if (!(await pause())) return none;
     if (id === line || api.is_bus(id)) continue;
@@ -148,7 +149,7 @@ export async function lineProfile(api: TrackApi, line: number, lngLat: (x: numbe
       }
     }
     const edges = api.edges_info();
-    for (let i = 0; i < edges.length; i += 10) {
+    for (let i = 0; i < edges.length; i += EDGE_INFO_STRIDE) {
       const e = edges[i], lines = linesOf.get(e);
       if (!lines) continue;
       const a = nodeXY.get(edges[i + 1]), len = edges[i + 5];

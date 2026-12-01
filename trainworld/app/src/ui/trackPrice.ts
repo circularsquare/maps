@@ -10,15 +10,20 @@ import { snapRealTram, snapStreets, type TrackType } from "../game/ui";
 import { levelKeyName } from "./toolKeys";
 import { t, tNumber } from "../i18n";
 
-// SPEC 6.4. A display copy: the track model (sim/src/track/params.rs) owns the real price list.
+// SPEC 6.4. A display copy: the track model (sim/src/track/params.rs) owns the real price list;
+// cargo tests assert these match `params.rs`.
 export const BASE_M_PER_KM = 75;
 /** Single track's cost multiple (T-3093); its upkeep is the money state's `upkeepSingle`. */
-const SINGLE_MULT = 0.6;
+export const SINGLE_TRACK_COST = 0.6;
+export const STATION_FIXED_M = 50;
+export const SINGLE_STATION_COST = 0.7;
+export const HSR_TRACK_COST = 1.5;
+export const WATER_COST = 2;
 
 /** The cost multiplier at a level for `tracks` side by side as the track tool lays them, high-speed track's included: each
  * track half a double's (T-3968, `tracksShare`; 4 tracks two doubles', T-2931), single 0.6x. */
 export const trackMult = (l: Level, t: TrackType, tracks = 2) =>
-  kindLevelMult(t === "busway" ? "busway" : t === "tram" ? tramKind() : t === "hsr" ? "highSpeed" : "regular", l) * tracksShare(tracks, undefined, SINGLE_MULT);
+  kindLevelMult(t === "busway" ? "busway" : t === "tram" ? tramKind() : t === "hsr" ? "highSpeed" : "regular", l) * tracksShare(tracks, undefined, SINGLE_TRACK_COST);
 /** T-2927: the tram track the tool lays: on streets while the street snap is on */
 export const tramKind = () => (snapStreets.value && !snapRealTram.value ? "streetTram" : "tram") as "streetTram" | "tram";
 /** "1.0x", "1.50x" for high-speed track */
