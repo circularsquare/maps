@@ -577,7 +577,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       const stVao = pass === 0 ? p0Vao : p1Vao;
       const stCount = pass === 0 ? p0Count : p1Count;
       const stAnnexes = pass === 0 ? p0Annexes : p1Annexes;
-      const hasExtra = pass === 0 && (rnd.standCount > 0 || rnd.movePlanStCount > 0 || rnd.planCount > 0);
+      const hasExtra = pass === 0 && (rnd.standCount > 0 || rnd.movePlanStCount > 0 || rnd.planCount > 0 || rnd.heldCount > 0);
       if (stCount > 0 || hasExtra) {
         gl.useProgram(rnd.stationProg);
         gl.uniform1i(su.u_pass, pass);
@@ -619,6 +619,18 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.bindTexture(gl.TEXTURE_2D, rnd.planLineTex);
         gl.bindVertexArray(rnd.planVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.planCount);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
+        if (stCount > 0) gl.bindVertexArray(stVao);
+      }
+      // T-5159: blueprint preview boxes for constructed stations with pending held platform-face edits
+      if (rnd.heldCount && rnd.heldVao && pass === 0) {
+        gl.uniform1i(su.u_hot_n, 0);
+        gl.activeTexture(gl.TEXTURE11);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.heldLineTex);
+        gl.bindVertexArray(rnd.heldVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.heldCount);
         gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
@@ -753,7 +765,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     // shape with one outline (T-217), then the crowds and the track through them (T-236)
     for (const pass of [0, 1]) {
       if (pass === 0 && hidden) continue;
-      if (pass === 0 && p0Culled && p0Count === 0 && !rnd.standCount && !rnd.movePlanStCount && !rnd.planCount && !p0BridgeCount && !p0ConnCount && !rnd.wedgeCount) continue;
+      if (pass === 0 && p0Culled && p0Count === 0 && !rnd.standCount && !rnd.movePlanStCount && !rnd.planCount && !rnd.heldCount && !p0BridgeCount && !p0ConnCount && !rnd.wedgeCount) continue;
       if (pass === 1) {
         const shapes = rnd.selectedShapes(project);
         if (!shapes.length) break;

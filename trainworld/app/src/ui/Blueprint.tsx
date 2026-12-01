@@ -17,7 +17,7 @@ import { setOneWays } from "../game/oneWay";
 import { purposeLines, purposeTracks, setTrackPurpose, sharedPurpose } from "../game/trackPurpose";
 import { mapBearing } from "../map/live";
 import { tipGrid } from "./tip";
-import { useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
+import { heldPlatformVersion, useBlueprintPieces, useBlueprintQuote, useMovePlanGroups, type MovePlanGroupInfo } from "../game/quotes";
 import { blueprintParts, bpHover, switchRow, type BpPart } from "../game/blueprintStretches";
 import { locateNodes } from "./locate";
 import { copying } from "../game/clips";
@@ -185,7 +185,7 @@ export function BlueprintControls() {
         </p>
       )}
       <BlueprintBreakdown items={items} />
-      <button class="btn text blueprint-construct" data-guide="construct" data-tip={t("blueprint.constructTip", { key: "C" })} disabled={!items.length} onClick={() => void constructBlueprints()}>{t("blueprint.construct")}<span class="key muted">C</span></button>
+      <button class="btn text blueprint-construct" data-guide="construct" data-tip={t("blueprint.constructTip", { key: "C" })} disabled={!items.length && heldPlatformVersion.value !== w?.version} onClick={() => void constructBlueprints()}>{t("blueprint.construct")}<span class="key muted">C</span></button>
     </div>
   );
 }

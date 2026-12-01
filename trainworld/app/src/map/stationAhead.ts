@@ -5,7 +5,7 @@
 import { linesByNum, world } from "../game/world";
 import { shown, type Show } from "../game/pending";
 import { planStopsOf, type StationInput } from "../game/types";
-import type { EditOp } from "../workers/protocol";
+import type { EditOp, StationBox } from "../workers/protocol";
 import { live } from "./live";
 import { edgesWithoutEnd } from "./lineAhead";
 import { anchorAt, anchorSpan, stationIndexOf, type NetworkBuffers } from "./network";
@@ -37,9 +37,9 @@ export function trackGoneShow(edge: number): Show {
   return { hideEdges: [edge] };
 }
 
-/** Station `node` as drawn in `n` with `changes` to its box (`plat` metres, `side`), laid along the drawn track at its node
- * as the station tool's ghost is; null where it is not drawn. */
-function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: number; side?: number }) {
+/** Station `node` as drawn in `n` with `changes` to its box (`plat` metres, `side`, `built`), laid along the drawn track
+ * at its node as the station tool's ghost is; null where it is not drawn. */
+export function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: number; side?: number; mid?: boolean; built?: boolean }): StationBox | null {
   const w = world.peek(), i = stationIndexOf(n, String(node)), nd = w?.nodes.get(node);
   if (!w || !nd || i < 0) return null;
   // (T-4671: a station inside a piece has no track end at it: the two ways out of its place along that piece)
@@ -54,7 +54,23 @@ function drawnBox(n: NetworkBuffers, node: number, changes: { plat?: number; sid
   // (T-4857: over its own tracks on a piece of 3 or more)
   const ae = piece ? w.edges.find((e) => e.id === nd.anchor) : undefined;
   const span = piece ? anchorSpan(ae, nd.slots, anchorAt(ae, piece, n.stations[i * 3], n.stations[i * 3 + 1])) : null;
-  return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat: changes.plat ?? nd.platform, side: changes.side ?? side, tram: (f & ST_TRAM) !== 0, mid: (f & ST_ONE_MID) !== 0, built: (f & ST_BLUEPRINT) === 0, ...(span ? { span } : {}) };
+  return { lx: n.stations[i * 3], ly: n.stations[i * 3 + 1], ways, perM: 1 / Math.cos((nd.lat * Math.PI) / 180), plat: changes.plat ?? nd.platform, side: changes.side ?? side, tram: (f & ST_TRAM) !== 0, mid: changes.mid ?? ((f & ST_ONE_MID) !== 0), built: changes.built ?? ((f & ST_BLUEPRINT) === 0), ...(span ? { span } : {}) };
+}
+
+/** T-5159: blueprint preview box for a constructed station with held platform edges (`PlatformPicture` `right`, `edges`). */
+export function heldStationBox(n: NetworkBuffers | null, node: number, right: number, edges: number, rows: number): StationBox | null {
+  if (!n) return null;
+  const i = stationIndexOf(n, String(node));
+  if (i < 0) return null;
+  if (rows === 1 && n.stationAxis) {
+    const up = (edges & 3) > 0, down = (edges >> 2) > 0;
+    const ax = n.stationAxis[i * 2], ay = n.stationAxis[i * 2 + 1];
+    const sameWay = ax * Math.cos(right) - ay * Math.sin(right) >= 0;
+    if (up && down) return drawnBox(n, node, { side: 0, mid: false, built: false });
+    if (up) return drawnBox(n, node, { side: sameWay ? -1 : 1, mid: true, built: false });
+    if (down) return drawnBox(n, node, { side: sameWay ? 1 : -1, mid: true, built: false });
+  }
+  return drawnBox(n, node, { built: false });
 }
 
 /** Station `node`'s platform set to `platform` m for `cost` (US$M): the panel's figure, and its box drawn at that length

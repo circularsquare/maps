@@ -1245,6 +1245,7 @@ export class Tools {
   reset() {
     // T-1039: a ghost asked for this run and not yet worked out is not worked out
     if (this.start) this.client.dropPreview();
+    freeCancel(this);
     this.flying = [];
     this.start = null;
     this.clicked = null;
@@ -1259,6 +1260,13 @@ export class Tools {
     this.paintRaf = 0;
     this.paintGhost = false;
     this.clearPreview();
+    this.place();
+  }
+
+  /** T-5159: drop an in-progress open-ground standalone station placement ghost and its preview track. */
+  cancelFreeStation() {
+    if (!freeStarted()) return;
+    freeCancel(this);
     this.place();
   }
 

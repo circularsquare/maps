@@ -37,7 +37,7 @@ import { TrainGuard } from "./trainGuard";
 import { LOT_BLUEPRINT, LOT_STRIDE } from "./facilityPlace";
 import { backBaseOf, F_BLUEPRINT, netIn, platformShapeAt, sampleValue, stationIndexOf, strokeSpans, type NetPatch, type NetworkBuffers, type Strokes } from "./network";
 import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, phasesFromFirst, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, trainNamesTest, type SlotLayout, type SlotNames, type SlotSrc, type SlotTex } from "./trainSlots";
-import type { EditTouched } from "../workers/protocol";
+import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
 import { BAY_STRIDE } from "./terminalBays";
 import { BAND_RANGE, TRAFFIC_PICK_DIV, type TrafficBands } from "./lineBands";
@@ -180,6 +180,12 @@ export class NetworkRenderer {
   planVao: WebGLVertexArrayObject | null = null;
   planLineTex: WebGLTexture | null = null;
   planCount = 0;
+  /** T-5159: blueprint preview boxes for constructed stations with pending held platform-face edits. */
+  heldVao: WebGLVertexArrayObject | null = null;
+  heldLineTex: WebGLTexture | null = null;
+  heldCount = 0;
+  heldRes: { del: () => void }[] = [];
+  heldStations = new Map<number, StationBox>();
   /** what `stationSelBuf` and `bridgeFlagBuf` were last written for */
   selDrawnKey = "";
   /** the groups the connectors were last worked out for (T-313) */
@@ -1040,6 +1046,11 @@ export class NetworkRenderer {
       this.planLineTex = texture(this, ps.line.length >= P2 ? ps.line : new Float32Array(2), "rg32f", TEX_W);
       this.planCount = ps.count;
     }
+    if (this.heldStations.size) {
+      let pruned = false;
+      for (const id of this.heldStations.keys()) if (stationIndexOf(n, String(id)) < 0) { this.heldStations.delete(id); pruned = true; }
+      if (pruned) this.buildHeldStations();
+    }
     this.selectedAlso = new Set();
     this.selectedAlsoKey = "";
     this.selDrawnKey = "";
@@ -1678,6 +1689,9 @@ export class NetworkRenderer {
     this.movePlan = null;
     this.movePlanStVao = this.movePlanStLineTex = null;
     this.movePlanStCount = 0;
+    this.heldRes = [];
+    this.heldVao = this.heldLineTex = null;
+    this.heldCount = 0;
     this.connRes = [];
     this.connVao = this.connFlagBuf = null;
     this.probeProg = this.probeVao = null;
@@ -1700,6 +1714,46 @@ export class NetworkRenderer {
     this.setHighlight(this.highlightSrc);
     this.setRefused(this.refusedSrc);
     this.setMovePlan(this.movePlanSrc, this.movePlanStSrc, this.movePlanStIds);
+    this.buildHeldStations();
+  }
+
+  /** T-5159: set or clear the blueprint preview box for a constructed station with held platform edges. */
+  setHeldStation(node: number, box: StationBox | null) {
+    if (box) this.heldStations.set(node, box);
+    else if (!this.heldStations.delete(node)) return;
+    this.buildHeldStations();
+  }
+
+  /** T-5159: clear all held platform-edge station preview boxes (e.g. after Construct blueprints). */
+  clearHeldStations() {
+    if (!this.heldStations.size && !this.heldCount) return;
+    this.heldStations.clear();
+    this.buildHeldStations();
+  }
+
+  private buildHeldStations() {
+    const gl = this.gl;
+    for (const r of this.heldRes) r.del();
+    this.heldRes = [];
+    this.heldVao = this.heldLineTex = null;
+    this.heldCount = 0;
+    if (!this.heldStations.size || !this.stationProg) return;
+    const s = standInStations([...this.heldStations.values()]), P2 = 2 * PLATFORM_POINTS;
+    this.heldVao = gl.createVertexArray()!;
+    const v = this.heldVao;
+    this.heldRes.push({ del: () => gl.deleteVertexArray(v) });
+    gl.bindVertexArray(v);
+    attrib(this, this.stationProg, "a_st", buffer(this, s.st, this.heldRes), 3, gl.FLOAT, 1);
+    attrib(this, this.stationProg, "a_axis", buffer(this, s.axis, this.heldRes), 2, gl.FLOAT, 1);
+    attrib(this, this.stationProg, "a_shape", buffer(this, s.shape, this.heldRes), 4, gl.FLOAT, 1);
+    attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(Math.max(1, s.count)), this.heldRes), 1, gl.FLOAT, 1);
+    attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(Math.max(1, s.count) * 2), this.heldRes), 2, gl.FLOAT, 1);
+    attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(Math.max(1, s.count) * 4), this.heldRes), 4, gl.FLOAT, 1);
+    attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(s.count), this.heldRes), 1, gl.FLOAT, 1);
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    this.heldLineTex = texture(this, s.line.length >= P2 ? s.line : new Float32Array(2), "rg32f", TEX_W, this.heldRes);
+    this.heldCount = s.count;
   }
 
   /** T-1071: states from the worker not drawn yet, oldest first. Each waits for its own trips (the

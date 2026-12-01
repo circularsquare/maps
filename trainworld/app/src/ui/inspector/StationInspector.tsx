@@ -25,7 +25,8 @@ import { vehicleOf } from "../../game/vehicle";
 import { edit, linesAt, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
-import { shownStation } from "../../map/stationAhead";
+import { heldPlatformVersion, refreshBlueprintQuote } from "../../game/quotes";
+import { heldStationBox, shownStation } from "../../map/stationAhead";
 import { CAR_M, nextLeavingAt, platformsAt, stepPlatform } from "../../game/boarding";
 import { carsText } from "./schedule";
 import { lineBoardingsAt, today, useToday, type LineToday } from "../../game/today";
@@ -215,18 +216,37 @@ export function StationInspector({ id }: { id: string }) {
   useToday(); // T-446: boardings in the past 24 hours, kept fresh while the panel is open
   const s0 = w && stationsById(w).get(id);
   const asked = usePicture(s0 && !s0.port && !s0.brt ? s0.num : null);
-  if (!w || !s0) return null;
   // T-4146: its figures as edited, before the world holds them
-  const s = shownStation(s0);
+  const s = s0 ? shownStation(s0) : null;
   // (the answer kept from the station shown before is not this one's)
-  const pic = asked && !s.port && !s.brt && asked.groups.some((g) => g.station === s.num) ? asked : null;
+  const pic = asked && s && !s.port && !s.brt && asked.groups.some((g) => g.station === s.num) ? asked : null;
+  // T-3964: a joined station's lines stop at any of its stop nodes
+  const nodes = s0 ? stationNodes(id) : [];
+  const hasFacePlan = !!(pic && pictureHeld(pic, nodes));
+  // T-5159: sync held platform-face edits with Build tab's Construct blueprints button and map preview boxes
+  useEffect(() => {
+    if (!w || !s || !pic) return;
+    if (s.built && hasFacePlan) {
+      heldPlatformVersion.value = w.version;
+      refreshBlueprintQuote();
+    } else if (heldPlatformVersion.peek() === w.version) {
+      heldPlatformVersion.value = -1;
+    }
+    const o = live.overlay;
+    if (!o) return;
+    for (const g of pic.groups) {
+      if (g.station < 0) continue;
+      const held = s.built && g.rows.some((r) => r.held);
+      o.renderer.setHeldStation(g.station, held ? heldStationBox(o.renderer.net, g.station, pic.right, g.rows[0]?.edges ?? 0, g.rows.length) : null);
+    }
+    o.invalidate();
+  }, [pic, s?.built, hasFacePlan, w?.version]);
+  if (!w || !s0 || !s) return null;
   // a station complex (T-146): the switch shows only when there is more than this station
   const members = complexOf(id);
   const asComplex = members.length > 1 && inComplexView(id);
   // T-3964: a complex that is this station and its twin on quad's other pair shows their picture too
   const twins = asComplex && !!pic && members.every((m) => pictureStations(pic).includes(m));
-  // T-3964: a joined station's lines stop at any of its stop nodes
-  const nodes = stationNodes(id);
   const lines = nodes.length > 1 ? [...new Set(nodes.flatMap((m) => linesAt(m)))] : linesAt(id);
   // T-4146: the platform drawn and shown at its new length at the click (map/stationAhead.ts); what it costs comes off with the worker's word
   const props = (platform: number, name = s.name) => edit({ op: "stationProps", node: s.num, platform, name }).then((a) => a.ok);
@@ -251,7 +271,12 @@ export function StationInspector({ id }: { id: string }) {
   };
   const construct = async () => {
     const a = await edit({ op: "construct", edges: [], stations: [s.num] });
-    if (a.ok) say(tr("stationInspector.constructed", { name: (world.peek() && stationNames(world.peek()!).get(s.id)) || s.name, price: money(a.charge * 1e6) }));
+    if (a.ok) {
+      for (const n of nodeNums) live.overlay?.renderer.setHeldStation(n, null);
+      live.overlay?.invalidate();
+      refreshBlueprintQuote();
+      say(tr("stationInspector.constructed", { name: (world.peek() && stationNames(world.peek()!).get(s.id)) || s.name, price: money(a.charge * 1e6) }));
+    }
   };
   // T-3780: timetable button shown whenever at least one running line stops here (or in the complex)
   const scopeIds = new Set((asComplex ? members : [id]).flatMap((m) => stationNodes(m)));
@@ -261,7 +286,6 @@ export function StationInspector({ id }: { id: string }) {
   const byId = stationsById(w);
   const nodeNums = nodes.map((m) => byId.get(m)?.num).filter((n): n is number => n !== undefined);
   const movePlan = !asComplex && s.built ? movePlanRootForNodes(w.movePlan, nodeNums) : null;
-  const hasFacePlan = !!(pic && pictureHeld(pic, nodes));
   // constructed: asks first above the bottom bar (T-096)
   const remove = (e: MouseEvent) => void removeThing({ kind: "station", node: s.num }, e.shiftKey);
   return (

@@ -13,6 +13,7 @@ import { stationNodes } from "../../game/links";
 import { selection } from "../../game/ui";
 import type { LineInput, StationInput } from "../../game/types";
 import { edit, say, world } from "../../game/world";
+import { refreshBlueprintQuote } from "../../game/quotes";
 import type { EditOp } from "../../workers/protocol";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
@@ -93,7 +94,8 @@ function UseMark({ state, edge }: { state: number; edge: 0 | 1 }) {
 /** A platform change sent quietly, so a refusal can name the line that needs the platform. */
 async function change(op: EditOp): Promise<void> {
   const a = await edit(op, true);
-  if (!a.ok && a.issues.length) say(platformRefusal(a.issues), true);
+  if (a.ok) refreshBlueprintQuote();
+  else if (a.issues.length) say(platformRefusal(a.issues), true);
 }
 
 export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {

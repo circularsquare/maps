@@ -2,14 +2,18 @@
 // panel shows it. Each runs a trial construction there (about 10-100 ms a planned line on the real
 // save), which every clock state used to pay for every planned line.
 
-import { effect } from "@preact/signals";
+import { effect, signal } from "@preact/signals";
 import { useLatestAnswer } from "../ui/useClockQuery";
 import { queryClock } from "../workers/clockClient";
 import { world } from "./world";
 import type { BlueprintItem } from "./types";
 
 /** one answer per world version, shared by every panel asking */
-let blueprint: { v: number; p: Promise<BlueprintItem[] | null>; got?: BlueprintItem[] | null } | null = null;
+let blueprint: { v: number; now: boolean; p: Promise<BlueprintItem[] | null>; got?: BlueprintItem[] | null } | null = null;
+const quoteTick = signal(0);
+/** T-5159: world version known by StationInspector/PlatformPicture to have a held platform-face plan, so Build's
+ * Construct blueprints button enables in lockstep with Construct station before the quote round-trip finishes. */
+export const heldPlatformVersion = signal(-1);
 const lines = new Map<number, { v: number; p: Promise<{ build: number; trains: number } | null>; got?: { build: number; trains: number } | null }>();
 
 /** A panel's quote waits this long after an edit, so a run of clicks pays for one trial, not one each. */
@@ -26,17 +30,32 @@ effect(() => { void world.value; changedAt = performance.now(); });
 
 /** The construct-all quote's rows at world version `v`, US$; null when an edit came first. */
 export function blueprintQuote(v: number, now = false): Promise<BlueprintItem[] | null> {
-  if (blueprint?.v !== v) {
+  if (blueprint?.v !== v || (now && !blueprint.now && blueprint.got === undefined)) {
     const ask = () => queryClock({ what: "blueprintQuote" });
     const q: NonNullable<typeof blueprint> = (blueprint = {
       v,
-      p: (now ? ask() : settled(v, ask)).then((d) => (q.got = d && Array.from({ length: d.length / 7 }, (_, i) => {
-        const r = d.subarray(i * 7, i * 7 + 7);
-        return { kind: r[0], level: r[1] as BlueprintItem["level"], tracks: r[2], wet: !!r[3], ground: r[4], quantity: r[5], cost: r[6] * 1e6 };
-      }))),
+      now,
+      p: (now ? ask() : settled(v, ask)).then((d) => {
+        const rows = d && Array.from({ length: d.length / 7 }, (_, i) => {
+          const r = d.subarray(i * 7, i * 7 + 7);
+          return { kind: r[0], level: r[1] as BlueprintItem["level"], tracks: r[2], wet: !!r[3], ground: r[4], quantity: r[5], cost: r[6] * 1e6 };
+        });
+        q.got = rows;
+        if (rows && !rows.length && heldPlatformVersion.peek() === v) heldPlatformVersion.value = -1;
+        return rows;
+      }),
     });
   }
   return blueprint.p;
+}
+
+/** T-5159: ask the current world's blueprint quote immediately (skipping SETTLE_MS) and notify `useBlueprintQuote`. */
+export function refreshBlueprintQuote() {
+  const v = world.peek()?.version;
+  if (v === undefined) return;
+  void blueprintQuote(v, true).then((r) => {
+    if (r && world.peek()?.version === v) quoteTick.value++;
+  });
 }
 
 /** T-4181: the construct-all quote's total at world version `v`, US$, when it has come; else undefined */
@@ -79,7 +98,8 @@ export function useBlueprintPieces(shown: boolean): Float64Array | null {
 /** The blueprint's quote rows for a panel, asked again as the world changes; the last ones meanwhile. */
 export function useBlueprintQuote(): BlueprintItem[] {
   const v = world.value?.version ?? -1;
-  return useLatestAnswer(() => blueprintQuote(v), [v]) ?? [];
+  const tick = quoteTick.value;
+  return useLatestAnswer(() => blueprintQuote(v), [v, tick]) ?? [];
 }
 
 /** A planned line's build and train costs for its panel; null until the first answer, or for `num`

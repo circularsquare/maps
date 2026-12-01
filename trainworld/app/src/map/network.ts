@@ -3883,28 +3883,36 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     // splits round a loop keeps a platform each side, each way's trains stopping on their own track (T-3564)
     const pe = edgeEnds.get(piece ?? platformEdge.get(n.id) ?? -1);
     const split = splits.stations.has(n.id);
-    const single = !oneSide && !split && !!pe && ids.every((id) => edgeEnds.get(id)?.tracks === 1);
+    const singleTrack = !oneSide && !split && !!pe && ids.every((id) => edgeEnds.get(id)?.tracks === 1);
+    // T-5159: a single-track anchor with laid faces (`n.faces`) draws its box on its laid side(s), not `stationOutside`
+    const singleFace = singleTrack && piece !== undefined && n.faces && n.faces.length >= 2 ? (n.faces[1] & 3) : 0;
+    const single = singleTrack && singleFace !== 3;
     // (T-4153: kept while the edges, the stations' ways and its own piece are)
     let out = 0;
     if (!oneSide && single) {
-      const k = cache.outside.get(n.id), same = !!k && k.side === side && k.ways === waysAt && k.c === c && k.rh === s.rightHand;
-      if (same) {
-        out = k!.v;
-        outsideSeen.set(n.id, k!);
+      if (singleFace === 1 || singleFace === 2) {
+        out = singleFace === 1 ? -1 : 1;
+        if (stDirty) outsideSeen.delete(n.id);
       } else {
-        // (T-4153: with the edges and nodes its way out read, so an edit that changes one marks it)
-        const edgesRead: number[] = [], nodesRead: number[] = [];
-        const at = (m: number, own?: ClockEdge[]) => {
-          nodesRead.push(m);
-          const v = own ?? edgesOf(m);
-          for (const e of v) edgesRead.push(e.id);
-          return v;
-        };
-        // (an anchor's one way out goes towards the piece's a end, as if the piece ended at it)
-        const atHere = piece === undefined ? at : (m: number) => (m === n.id ? at(m, [pe!]) : at(m));
-        const wayHere = piece === undefined ? way : (m: number, id: number) => (m === n.id ? waysThrough(edgePts.get(piece) ?? [], p[0], p[1])[1] : way(m, id));
-        out = stationOutside(n.id, pe, atHere, wayHere, c.ax, c.ay, s.rightHand === false);
-        outsideSeen.set(n.id, { side, ways: waysAt, c, rh: s.rightHand, v: out, edges: edgesRead, nodes: nodesRead });
+        const k = cache.outside.get(n.id), same = !!k && k.side === side && k.ways === waysAt && k.c === c && k.rh === s.rightHand;
+        if (same) {
+          out = k!.v;
+          outsideSeen.set(n.id, k!);
+        } else {
+          // (T-4153: with the edges and nodes its way out read, so an edit that changes one marks it)
+          const edgesRead: number[] = [], nodesRead: number[] = [];
+          const at = (m: number, own?: ClockEdge[]) => {
+            nodesRead.push(m);
+            const v = own ?? edgesOf(m);
+            for (const e of v) edgesRead.push(e.id);
+            return v;
+          };
+          // (an anchor's one way out goes towards the piece's a end, as if the piece ended at it)
+          const atHere = piece === undefined ? at : (m: number) => (m === n.id ? at(m, [pe!]) : at(m));
+          const wayHere = piece === undefined ? way : (m: number, id: number) => (m === n.id ? waysThrough(edgePts.get(piece) ?? [], p[0], p[1])[1] : way(m, id));
+          out = stationOutside(n.id, pe, atHere, wayHere, c.ax, c.ay, s.rightHand === false);
+          outsideSeen.set(n.id, { side, ways: waysAt, c, rh: s.rightHand, v: out, edges: edgesRead, nodes: nodesRead });
+        }
       }
     } else if (stDirty) outsideSeen.delete(n.id);
     const sideOf = oneSide || out;

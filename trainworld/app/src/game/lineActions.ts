@@ -7,7 +7,7 @@ import { ferryDraft } from "../map/ferryDraw";
 import { money } from "./format";
 import { viewedZone, type CityId } from "./cities";
 import { stationZone } from "./listScope";
-import { blueprintQuote } from "./quotes";
+import { blueprintQuote, refreshBlueprintQuote } from "./quotes";
 import { pickColour } from "./colourPick";
 import { rememberPicked, settleNewLineColour } from "./lineColour";
 import { planStopsOf, type LineInput, type StationInput, type TrackEdge } from "./types";
@@ -210,6 +210,12 @@ export async function constructBlueprints() {
   const w = world.peek();
   const items = w ? await blueprintQuote(w.version, true) : null;
   if (!items?.length) return;
+  live.tools?.cancelFreeStation();
   const a = await edit({ op: "constructAll" });
-  if (a.ok) say(t("lineActions.constructed", { cost: money(a.charge * 1e6) }));
+  if (a.ok) {
+    live.overlay?.renderer.clearHeldStations();
+    live.overlay?.invalidate();
+    refreshBlueprintQuote();
+    say(t("lineActions.constructed", { cost: money(a.charge * 1e6) }));
+  }
 }
