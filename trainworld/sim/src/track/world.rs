@@ -63,6 +63,8 @@ pub enum Op {
     MoveTrain { line: u32, moves: Vec<super::moves::Move> },
     /// T-4558: turn line `id`'s auto-space on or off (`Network::line_autospace`); its inverse sets back the flag it found.
     AutoSpace { id: u32, on: bool },
+    /// T-4864: replace the pending geometry move plan for constructed track and stations (`Network::move_plan`).
+    MovePlan(super::net::MovePlan),
     Batch(Vec<Op>),
 }
 
@@ -422,6 +424,25 @@ impl Ahead {
 struct Back {
     step: (Op, Rates),
     again: Option<Op>,
+}
+
+/// Pre-Construct built costs captured for Option A pricing of a `MovePlan` (T-4864).
+struct MovePlanBefore {
+    old_edges_built: f64,
+    stations: Vec<MovedStationBefore>,
+    old_crossings_built: std::collections::BTreeMap<(u32, u32), f64>,
+    old_passages_built: f64,
+    junctions: Vec<(u32, f64)>,
+}
+
+struct MovedStationBefore {
+    node: u32,
+    x: f64,
+    y: f64,
+    level: Lv,
+    base_built: f64,
+    spread_built: f64,
+    upgrades: f64,
 }
 
 /// The lines an op sets, where it sets nothing but lines' trains, headways and rows; None for any
@@ -2798,10 +2819,169 @@ impl TrackWorld {
         nodes.into_iter().map(|n| (n, self.net.spread_split(n).1)).collect()
     }
 
+    /// T-4864: when `op` applies items from `net.move_plan` (Construct or its quote), capture the pre-edit built
+    /// costs of moved built pieces, moved built stations, crossings, passages, and junctions so `commit_with`
+    /// charges Option A (full new price of moved pieces + base price of moved stations + new crossings/spreads,
+    /// free upgrades, nothing refunded).
+    fn move_plan_before(&self, op: &Op) -> Option<MovePlanBefore> {
+        let net = &self.net;
+        if net.move_plan.is_empty() {
+            return None;
+        }
+        fn find_plan<'a>(op: &'a Op, has_geom: &mut bool) -> Option<&'a super::net::MovePlan> {
+            match op {
+                Op::MovePlan(p) => Some(p),
+                Op::Node { .. } | Op::Edge { .. } | Op::Station { .. } => {
+                    *has_geom = true;
+                    None
+                }
+                Op::Batch(v) => {
+                    let mut found = None;
+                    for o in v {
+                        if let Some(p) = find_plan(o, has_geom) {
+                            found = Some(p);
+                        }
+                    }
+                    found
+                }
+                _ => None,
+            }
+        }
+        let mut has_geom = false;
+        let next = find_plan(op, &mut has_geom)?;
+        if !has_geom {
+            return None;
+        }
+        let applied_edges: Vec<u32> = net
+            .move_plan
+            .edges
+            .keys()
+            .copied()
+            .filter(|e| !next.edges.contains_key(e) && net.edge_ok(*e) && net.edge_built[*e as usize])
+            .collect();
+        let applied_nodes: Vec<u32> = net
+            .move_plan
+            .nodes
+            .keys()
+            .copied()
+            .filter(|n| !next.nodes.contains_key(n) && net.node_ok(*n))
+            .collect();
+        let applied_anchors: Vec<u32> = net
+            .move_plan
+            .anchors
+            .keys()
+            .copied()
+            .filter(|m| !next.anchors.contains_key(m) && net.node_ok(*m))
+            .collect();
+        if applied_edges.is_empty() && applied_nodes.is_empty() && applied_anchors.is_empty() {
+            return None;
+        }
+        let old_edges_built: f64 = applied_edges
+            .iter()
+            .map(|&e| net.edge_cost[e as usize] - net.planned_cost(e))
+            .sum();
+        let mut cand_stations: Vec<u32> = vec![];
+        for &n in applied_nodes.iter().chain(applied_anchors.iter()) {
+            if net.platform_len(n) > 0 && net.station_built(n) {
+                cand_stations.push(n);
+            }
+        }
+        for &e in &applied_edges {
+            for m in net.anchors_on(e) {
+                if net.station_built(m) {
+                    cand_stations.push(m);
+                }
+            }
+        }
+        cand_stations.sort_unstable();
+        cand_stations.dedup();
+        let stations: Vec<MovedStationBefore> = cand_stations
+            .into_iter()
+            .map(|n| {
+                let i = n as usize;
+                let wet = || net.node_is_wet(i);
+                MovedStationBefore {
+                    node: n,
+                    x: net.node_x[i],
+                    y: net.node_y[i],
+                    level: net.node_level[i],
+                    base_built: net.station_base_built(i, wet),
+                    spread_built: net.spread_split(n).1,
+                    upgrades: net.upgrades_cost(i),
+                }
+            })
+            .collect();
+        let mut old_crossings_built: std::collections::BTreeMap<(u32, u32), f64> = Default::default();
+        for x in &net.crossings {
+            if let super::net::CrossKind::Flat(lv) = x.kind {
+                if net.edge_built[x.e1 as usize] && net.edge_built[x.e2 as usize] {
+                    let pair = (x.e1.min(x.e2), x.e1.max(x.e2));
+                    *old_crossings_built.entry(pair).or_default() += super::cost::crossing_cost(lv, net.water_mask.is_water(x.x, x.y));
+                }
+            }
+        }
+        let old_passages_built = net.passages_cost(true);
+        let junctions: Vec<(u32, f64)> = applied_nodes
+            .iter()
+            .filter(|&&n| net.priced_ends(n, |e| net.edge_built[e]) >= 3)
+            .map(|&n| (n, super::cost::junction_cost(net.node_level[n as usize], net.node_flying[n as usize], net.node_is_wet(n as usize))))
+            .collect();
+        Some(MovePlanBefore { old_edges_built, stations, old_crossings_built, old_passages_built, junctions })
+    }
+
+    fn move_plan_adjust(&self, before: &MovePlanBefore) -> f64 {
+        let net = &self.net;
+        let mut add = before.old_edges_built;
+        for s in &before.stations {
+            if !net.node_ok(s.node) {
+                continue;
+            }
+            let i = s.node as usize;
+            let moved = (net.node_x[i] - s.x).hypot(net.node_y[i] - s.y) > 0.5 || net.node_level[i] != s.level;
+            // Upgrades are free on moved built stations (zero net effect even if dry/wet changed).
+            let new_upgrades = net.upgrades_cost(i);
+            add += s.upgrades - new_upgrades;
+            // Spread never refunds if it shrank.
+            let new_spread = net.spread_split(s.node).1;
+            add += (s.spread_built - new_spread).max(0.0);
+            if moved {
+                // Full new base price of every moved built station.
+                add += s.base_built;
+            } else {
+                let new_base = net.station_base_built(i, || net.node_is_wet(i));
+                add += (s.base_built - new_base).max(0.0);
+            }
+        }
+        let mut new_crossings_built: std::collections::BTreeMap<(u32, u32), f64> = Default::default();
+        for x in &net.crossings {
+            if let super::net::CrossKind::Flat(lv) = x.kind {
+                if net.edge_built[x.e1 as usize] && net.edge_built[x.e2 as usize] {
+                    let pair = (x.e1.min(x.e2), x.e1.max(x.e2));
+                    *new_crossings_built.entry(pair).or_default() += super::cost::crossing_cost(lv, net.water_mask.is_water(x.x, x.y));
+                }
+            }
+        }
+        for (pair, &old_c) in &before.old_crossings_built {
+            let new_c = new_crossings_built.get(pair).copied().unwrap_or(0.0);
+            add += (old_c - new_c).max(0.0);
+        }
+        add += (before.old_passages_built - net.passages_cost(true)).max(0.0);
+        for &(n, old_j) in &before.junctions {
+            if net.node_ok(n) && net.priced_ends(n, |e| net.edge_built[e]) >= 3 {
+                let new_j = super::cost::junction_cost(net.node_level[n as usize], net.node_flying[n as usize], net.node_is_wet(n as usize));
+                add += (old_j - new_j).max(0.0);
+            } else {
+                add += old_j;
+            }
+        }
+        add
+    }
+
     /// `service`: rebuild the services the edit touches (every real edit; a `trial` skips it).
     fn commit_with(&mut self, op: Op, checked: bool, service: bool) -> Result<(EditResult, Op), Vec<Issue>> {
         let (cost_before, built_before) = self.net.total_and_built_cost();
         let held = self.held_spreads(&op);
+        let mp_before = self.move_plan_before(&op);
         let ahead = service.then(|| self.ahead(Some(&op)));
         let (inv, t, der) = self.apply_checked(op, checked)?;
         let dirty = match ahead {
@@ -2811,8 +2991,13 @@ impl TrackWorld {
         let (cost_after, built_after) = self.net.total_and_built_cost();
         // below a millionth of a dollar is rounding from re-summing the same shapes (T-624)
         // T-4829: a spread a held change takes away (an island taken back to side platforms) refunds nothing against the rest of the batch
-        let refund: f64 = held.iter().map(|&(n, b)| (b - self.net.spread_split(n).1).max(0.0)).sum();
-        let rise = built_after - built_before + refund;
+        let refund: f64 = held
+            .iter()
+            .filter(|&&(n, _)| mp_before.as_ref().map_or(true, |b| !b.stations.iter().any(|s| s.node == n)))
+            .map(|&(n, b)| (b - self.net.spread_split(n).1).max(0.0))
+            .sum();
+        let mp_add = mp_before.as_ref().map_or(0.0, |b| self.move_plan_adjust(b));
+        let rise = built_after - built_before + refund + mp_add;
         let charge = if rise > 1e-9 { rise } else { 0.0 };
         Ok((EditResult { dirty, cost_before, cost_after, built_before, built_after, charge }, inv))
     }
@@ -3218,6 +3403,46 @@ impl TrackWorld {
     /// (T-3137), the lines it left running against that way, which it did not break otherwise,
     /// moved through their same stops in the same edit (`way_reroutes`).
     pub(crate) fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        fn has_move_plan_op(op: &Op) -> bool {
+            match op {
+                Op::MovePlan(_) => true,
+                Op::Batch(v) => v.iter().any(has_move_plan_op),
+                _ => false,
+            }
+        }
+        let mp_snap = if rerouted && !self.net.move_plan.is_empty() {
+            let has_mp = has_move_plan_op(&op);
+            let off_items = self.net.move_plan.off_items(&self.net);
+            let edge_ends: Vec<(u32, u32, u32)> = if has_mp {
+                vec![]
+            } else {
+                self.net
+                    .move_plan
+                    .edges
+                    .keys()
+                    .copied()
+                    .filter(|&e| self.net.edge_ok(e))
+                    .map(|e| (e, self.net.edge_a[e as usize], self.net.edge_b[e as usize]))
+                    .collect()
+            };
+            let anchor_pieces: Vec<(u32, u32, u32, u32, f64)> = if has_mp {
+                vec![]
+            } else {
+                self.net
+                    .move_plan
+                    .anchors
+                    .keys()
+                    .copied()
+                    .filter_map(|m| {
+                        let (p, _) = self.net.anchor_of(m)?;
+                        self.net.edge_ok(p).then(|| (m, p, self.net.edge_a[p as usize], self.net.edge_b[p as usize], self.net.edge_len[p as usize]))
+                    })
+                    .collect()
+            };
+            Some((has_mp, off_items, edge_ends, anchor_pieces))
+        } else {
+            None
+        };
         let broken = rerouted.then(|| self.net.line_broken.clone());
         let (mut inv, mut t, mut der) = self.apply_and_derive(op)?;
         // T-4037: an anchor on a piece the edit laid again (reshaped, joined, levelled) keeps its platforms' middle, by
@@ -3297,6 +3522,40 @@ impl TrackWorld {
             if !far.is_empty() {
                 if let Ok(inv2) = self.apply_raw(Op::Batch(far)) {
                     inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
+        }
+        // T-4864: drop MovePlan entries referencing deleted, split, or merged items (so reused IDs never
+        // inherit stale moves) and re-key `off` roots, folded into `inv` so Undo restores them.
+        if let Some((has_mp, off_items, edge_ends, anchor_pieces)) = mp_snap {
+            if !self.net.move_plan.is_empty() {
+                let mut pruned = self.net.move_plan.clone();
+                if !has_mp {
+                    for (e, a, b) in edge_ends {
+                        if !self.net.edge_ok(e) || self.net.edge_a[e as usize] != a || self.net.edge_b[e as usize] != b {
+                            pruned.edges.remove(&e);
+                        }
+                    }
+                    for (m, p, a, b, len) in anchor_pieces {
+                        let same_piece = self.net.node_ok(m)
+                            && self.net.anchor_of(m).map(|x| x.0) == Some(p)
+                            && self.net.edge_ok(p)
+                            && self.net.edge_a[p as usize] == a
+                            && self.net.edge_b[p as usize] == b
+                            && (self.net.edge_len[p as usize] - len).abs() <= 1e-3;
+                        if !same_piece {
+                            pruned.anchors.remove(&m);
+                        }
+                    }
+                }
+                pruned.prune(&self.net);
+                if !has_mp {
+                    pruned.remap_off_from(&self.net, &off_items);
+                }
+                if pruned != self.net.move_plan {
+                    if let Ok(inv2) = self.apply_raw(Op::MovePlan(pruned)) {
+                        inv = Op::Batch(vec![inv2, inv]);
+                    }
                 }
             }
         }
@@ -3733,6 +3992,15 @@ impl TrackWorld {
                 }
             }
         }
+        // T-4864: moving a station must not stretch an existing passage past PASSAGE_MAX_M.
+        if !self.net.links.is_empty() && (!t.nodes.is_empty() || !der.nodes.is_empty() || !t.stations.is_empty()) {
+            let moved = |n: u32| t.nodes.contains(&n) || der.nodes.contains(&n) || t.stations.contains(&n);
+            for [a, b] in self.net.links_live() {
+                if (moved(a) || moved(b)) && self.net.passage_m(a, b) > super::upgrades::PASSAGE_MAX_M + 1e-6 {
+                    issues.push(Issue::PassageTooLong { a, b });
+                }
+            }
+        }
         issues
     }
 
@@ -3850,6 +4118,7 @@ impl TrackWorld {
                 }
                 Op::AutoSpace { id, on: n.set_autospace(id as usize, on) }
             }
+            Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },
             Op::TrainCounts { id, trains, tph } => {
                 let old = n.line_data(id).ok_or(Issue::NoSuchLine { line: id })?;

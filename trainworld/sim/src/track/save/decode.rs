@@ -830,6 +830,64 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             net.set_station(n, Some(d)).map_err(|e| format!("{e:?}"))?;
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LMP1") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let id = u32::try_from(r.u()?).ok();
+            let (dx, dy) = (r.mm()?, r.mm()?);
+            let lv = lv_in(&mut r, true)?;
+            if let Some(n) = id.filter(|&n| net.node_ok(n)) {
+                let i = n as usize;
+                net.move_plan.nodes.insert(n, (quant(net.node_x[i] + dx), quant(net.node_y[i] + dy), lv));
+            } else {
+                unknown += 1;
+            }
+        }
+        for _ in 0..r.u()? {
+            let id = u32::try_from(r.u()?).ok();
+            let kind = TrackKind::from_u8(u8::try_from(r.u()?).unwrap_or(0)).unwrap_or_default();
+            let count = usize::try_from(r.u()?).map_err(|_| "LMP1 edge PIs".to_string())?;
+            let (mut px, mut py) = id
+                .filter(|&e| net.edge_ok(e))
+                .map(|e| {
+                    let a = net.edge_a[e as usize] as usize;
+                    (net.node_x[a], net.node_y[a])
+                })
+                .unwrap_or((0.0, 0.0));
+            let mut pis = Vec::with_capacity(count.min(256));
+            for _ in 0..count {
+                let (x, y) = (quant(px + r.mm()?), quant(py + r.mm()?));
+                (px, py) = (x, y);
+                let radius = r.u()? as f64 * QUANT;
+                let level = lv_in(&mut r, true)?;
+                pis.push(Pi { x, y, radius, level });
+            }
+            if let Some(e) = id.filter(|&e| net.edge_ok(e)) {
+                net.move_plan.edges.insert(e, (pis, kind));
+            } else {
+                unknown += 1;
+            }
+        }
+        for _ in 0..r.u()? {
+            let id = u32::try_from(r.u()?).ok();
+            let mid = r.u()? as f64 * QUANT;
+            if let Some(m) = id.filter(|&m| net.node_ok(m) && net.anchor_of(m).is_some()) {
+                net.move_plan.anchors.insert(m, mid);
+            } else {
+                unknown += 1;
+            }
+        }
+        for _ in 0..r.u()? {
+            if let Ok(root) = u32::try_from(r.u()?) {
+                net.move_plan.off.insert(root);
+            } else {
+                unknown += 1;
+            }
+        }
+        let mut mp = std::mem::take(&mut net.move_plan);
+        mp.prune(&net);
+        net.move_plan = mp;
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }

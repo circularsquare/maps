@@ -199,6 +199,7 @@ impl Network {
             busways: Default::default(),
             busways_planned: Default::default(),
             spread_cache: Default::default(),
+            move_plan: MovePlan::default(),
         }
     }
 
@@ -747,7 +748,7 @@ impl Network {
         self.station_base_built(n, wet) + self.spread_split(n as u32).1
     }
     /// `station_price_built` without the spread.
-    fn station_base_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
+    pub(crate) fn station_base_built(&self, n: usize, wet: impl FnOnce() -> bool) -> f64 {
         let ends = self.node_ports[n].ends();
         let planned = |e: u32| self.edge_planned(e);
         if !self.beside_planned(n) || self.station_berth(n as u32).is_some() || self.station_road(n as u32).is_some() || self.station_one(n as u32) != 0 {

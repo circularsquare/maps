@@ -491,6 +491,9 @@ mod joins;
 mod service;
 mod upgrades;
 mod related;
+mod move_plan;
+#[cfg(test)]
+mod move_plan_tests;
 mod bus;
 mod keeps;
 mod ferry;

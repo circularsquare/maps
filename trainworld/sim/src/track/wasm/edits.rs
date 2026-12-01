@@ -365,9 +365,12 @@ impl TrackApi {
         }
         self.run(Op::Node { id, data: Some(NodeData { x: quant(x), y: quant(y), level: Lv::of_levels(level), flying }) })
     }
-    /// Reshape a blueprint edge (T-064): new PIs (x, y, radius 0 = auto, level each), same ends
-    /// and tracks. One undoable edit. Constructed track cannot be reshaped.
+    /// Reshape a blueprint edge (T-064) or stage a built edge's reshape into `MovePlan` (T-4864):
+    /// new PIs (x, y, radius 0 = auto, level each), same ends and tracks. One undoable edit.
     pub fn set_edge_pis(&mut self, id: u32, pis: &[f64]) -> u32 {
+        if self.edge_uses_move_plan(id) {
+            return self.set_edge_pis_plan(id, pis);
+        }
         match self.reshaped(id, pis) {
             Ok(r) => self.run(r.op),
             Err(i) => self.refuse(i),
@@ -375,11 +378,16 @@ impl TrackApi {
     }
 
     /// Add a point to a blueprint edge (T-2951): a plain node where (x, y) projects onto it, the
-    /// shape unchanged, as a station's split leaves it; the node then drags like any other. One
-    /// undoable edit. Refused on constructed track and a crossover, as a reshape is.
+    /// shape unchanged, as a station's split leaves it; the node then drags like any other. On an
+    /// edge already in `MovePlan` (T-4864), inserts a PI into the planned alignment instead.
+    /// Unmoved constructed track stays refused until M3 ships the built-track Add point UI.
+    /// One undoable edit.
     pub fn add_point(&mut self, id: u32, x: f64, y: f64) -> u32 {
         if !self.w.net.edge_ok(id) {
             return self.refuse(Issue::NoSuchEdge { edge: id });
+        }
+        if self.w.net.move_plan.touches_edge(&self.w.net, id) {
+            return self.add_point_move_plan(id, Some((x, y)));
         }
         let s = self.w.net.project(id, x, y).0;
         self.add_point_at(id, s)
@@ -389,6 +397,9 @@ impl TrackApi {
     pub fn add_point_middle(&mut self, id: u32) -> u32 {
         if !self.w.net.edge_ok(id) {
             return self.refuse(Issue::NoSuchEdge { edge: id });
+        }
+        if self.w.net.move_plan.touches_edge(&self.w.net, id) {
+            return self.add_point_move_plan(id, None);
         }
         self.add_point_at(id, self.w.net.edge_len[id as usize] / 2.0)
     }
@@ -413,6 +424,9 @@ impl TrackApi {
     /// What `set_edge_pis` would do, without doing it: the layout of `preview_route`. Its
     /// polyline includes the next pieces of the stroke where a joint moves with it (T-244).
     pub fn preview_edge(&mut self, id: u32, pis: &[f64]) -> Vec<f64> {
+        if self.edge_uses_move_plan(id) {
+            return self.preview_edge_plan(id, pis);
+        }
         self.preview_speeds.clear();
         self.preview_lanes.clear();
         self.preview_marks.clear();
@@ -464,8 +478,12 @@ impl TrackApi {
     /// the corner drags as it did before the stroke was cut into pieces. The other piece keeps its
     /// corners; its leg to the joint turns with it.
     pub(super) fn reshaped(&self, id: u32, pis: &[f64]) -> Result<Reshape, Issue> {
+        self.reshaped_inner(id, pis, false)
+    }
+
+    pub(super) fn reshaped_inner(&self, id: u32, pis: &[f64], built_ok: bool) -> Result<Reshape, Issue> {
         let Some(mut d) = self.editable(id) else { return Err(Issue::NoSuchEdge { edge: id }) };
-        if d.built {
+        if !built_ok && d.built {
             return Err(Issue::NodeInUse { node: d.a });
         }
         let old = std::mem::replace(&mut d.pis, pis_from(pis));
@@ -484,7 +502,7 @@ impl TrackApi {
                 if (near_old.x, near_old.y) == (near_new.x, near_new.y) || moved.iter().any(|m| m.0 == node) {
                     continue;
                 }
-                let Some((o, which, od, far, t)) = self.free_joint(node, id, near_old, false) else { continue };
+                let Some((o, which, od, far, t)) = self.free_joint(node, id, near_old, built_ok) else { continue };
                 moved.push((node, quant(near_new.x + t * (far.x - near_new.x)), quant(near_new.y + t * (far.y - near_new.y))));
                 others.push((o, which, od));
             }
@@ -838,11 +856,30 @@ impl TrackApi {
     /// speed limit km/h (`vertex_kmh`), x, y of the middle of its curve]`. A T-079 edge lists the
     /// points it was drawn through, with the curves they will make once it is reshaped (`editable`).
     pub fn edge_pis(&self, id: u32) -> Vec<f64> {
-        let Some(d) = self.editable(id) else { return vec![] };
+        let Some(mut d) = self.editable(id) else { return vec![] };
         let net = &self.w.net;
-        let f = net.fit_edge(id, &vertices_of(net, &d, &[]));
+        let has_plan = if let Some((pis, kind)) = net.move_plan.edges.get(&id) {
+            d.pis = pis.clone();
+            d.kind = *kind;
+            d.thru.clear();
+            true
+        } else {
+            false
+        };
+        let mut verts = vertices_of(net, &d, &[]);
+        if let Some(&(x, y, lv)) = net.move_plan.nodes.get(&d.a) {
+            if let Some(v) = verts.first_mut() {
+                (v.x, v.y, v.level) = (x, y, lv);
+            }
+        }
+        if let Some(&(x, y, lv)) = net.move_plan.nodes.get(&d.b) {
+            if let Some(v) = verts.last_mut() {
+                (v.x, v.y, v.level) = (x, y, lv);
+            }
+        }
+        let f = net.fit_edge(id, &verts);
         let ramps: Vec<(f64, f64, f64)> = geom::ramp_limits(&f.vert, net.edge_ramps(id).old).collect();
-        let mut out = vec![!net.edge_thru[id as usize].is_empty() as u8 as f64];
+        let mut out = vec![(!has_plan && !net.edge_thru[id as usize].is_empty()) as u8 as f64];
         // T-1898: high-speed track's curves are labelled up to its own cap, not 160
         let top = d.kind.v_cap_on(&f.vert);
         for (i, p) in d.pis.iter().enumerate() {
@@ -881,6 +918,9 @@ impl TrackApi {
     /// most (`narrow_set_radii`); a corner moved or added is laid out for the design speed
     /// (`design_corners`, T-1898).
     pub fn move_node(&mut self, node: u32, x: f64, y: f64) -> u32 {
+        if self.nodes_use_move_plan(&[node]) {
+            return self.move_nodes_plan(&[node], 0.0, 0.0, Some((node, x, y)));
+        }
         match self.moved(node, x, y) {
             Ok((op, _)) => self.run(op),
             Err(i) => self.refuse(i),
@@ -892,6 +932,9 @@ impl TrackApi {
     /// sample count and the polyline as x, y, height triples]`. `issue_kinds()` holds the
     /// problems when not ok.
     pub fn preview_move_node(&mut self, node: u32, x: f64, y: f64) -> Vec<f64> {
+        if self.nodes_use_move_plan(&[node]) {
+            return self.preview_move_nodes_plan(&[node], 0.0, 0.0, Some((node, x, y)));
+        }
         let (op, shapes) = match self.moved(node, x, y) {
             Ok(v) => v,
             Err(i) => {
@@ -940,6 +983,9 @@ impl TrackApi {
     /// between two of them keeps its shape, shifted whole; track from one of them to a node that
     /// stays reshapes as `move_node` does. Every node must be movable (`move_node`'s rule).
     pub fn move_nodes(&mut self, nodes: &[u32], dx: f64, dy: f64) -> u32 {
+        if self.nodes_use_move_plan(nodes) {
+            return self.move_nodes_plan(nodes, dx, dy, None);
+        }
         match self.moved_by(nodes, dx, dy) {
             Ok((op, _)) => self.run(op),
             Err(i) => self.refuse(i),
@@ -948,6 +994,9 @@ impl TrackApi {
 
     /// What `move_nodes` would do, laid out as `preview_move_node`'s answer.
     pub fn preview_move_nodes(&mut self, nodes: &[u32], dx: f64, dy: f64) -> Vec<f64> {
+        if self.nodes_use_move_plan(nodes) {
+            return self.preview_move_nodes_plan(nodes, dx, dy, None);
+        }
         let (op, shapes) = match self.moved_by(nodes, dx, dy) {
             Ok(v) => v,
             Err(i) => {
@@ -961,10 +1010,10 @@ impl TrackApi {
     /// T-4037: anchor `node` (on piece `e`, its platforms' middle at `mid`) slid toward its place moved by (dx, dy): to
     /// the nearest point of its piece, kept between its neighbours (the stations either side of it on the piece, or as
     /// near the piece's ends as a platform may come, `check_anchor`'s room), so it never passes another station and
-    /// no path changes. A constructed station stays where it is, as a constructed node does.
-    fn slid(&self, node: u32, e: u32, mid: f64, dx: f64, dy: f64) -> Result<Op, Issue> {
+    /// no path changes. T-5067: filters neighbours to anchors sharing at least one track `key`.
+    fn slid_inner(&self, node: u32, e: u32, mid: f64, dx: f64, dy: f64, built_ok: bool) -> Result<Op, Issue> {
         let net = &self.w.net;
-        if net.station_built(node) {
+        if !built_ok && net.station_built(node) {
             return Err(Issue::NodeInUse { node });
         }
         let (Some(nd), Some(mut sd)) = (net.node_data(node), net.station_data(node)) else { return Err(Issue::NoSuchNode { node }) };
@@ -976,8 +1025,21 @@ impl TrackApi {
         };
         // (2 mm inside the checks' bounds, as a middle is kept to the mm)
         let (mut lo, mut hi) = (half + reach(0) + 1.002, net.edge_len[e as usize] - half - reach(1) - 1.002);
+        let keys: Vec<u8> = net
+            .node_platforms(node)
+            .filter_map(|(_, p)| match p.at {
+                Some(crate::track::net::PlatformAt::On { piece, key, .. }) if piece == e => Some(key),
+                _ => None,
+            })
+            .collect();
         for m in net.anchors_on(e).filter(|&m| m != node) {
             let Some((_, at)) = net.anchor_of(m) else { continue };
+            let shares = net.node_platforms(m).any(|(_, p)| {
+                matches!(p.at, Some(crate::track::net::PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key))
+            });
+            if !shares {
+                continue;
+            }
             let gap = half + net.platform_len(m) as f64 / 2.0 + 0.002;
             if at < mid {
                 lo = lo.max(at + gap);
@@ -998,12 +1060,17 @@ impl TrackApi {
 
     /// The edit moving `nodes` by (dx, dy), and each changed edge's vertices.
     pub(super) fn moved_by(&self, nodes: &[u32], dx: f64, dy: f64) -> Result<(Op, Vec<(Vec<Pi>, TrackKind, u8, Ramps)>), Issue> {
+        self.moved_by_inner(nodes, dx, dy, false).map(|(op, shapes, _)| (op, shapes))
+    }
+
+    /// `moved_by` parameterized by `built_ok`, also returning the edges shifted rigidly (both ends moved).
+    pub(super) fn moved_by_inner(&self, nodes: &[u32], dx: f64, dy: f64, built_ok: bool) -> Result<(Op, Vec<(Vec<Pi>, TrackKind, u8, Ramps)>, Vec<u32>), Issue> {
         let net = &self.w.net;
         // T-4037: an anchor dragged alone slides along its piece; moved with others it keeps its place on its piece,
         // which an edit moving the piece takes it along with (`TrackWorld::anchor_follow_ops`)
         if let [node] = *nodes {
             if let Some((e, mid)) = net.anchor_of(node) {
-                return self.slid(node, e, mid, dx, dy).map(|op| (op, vec![]));
+                return self.slid_inner(node, e, mid, dx, dy, built_ok).map(|op| (op, vec![], vec![]));
             }
         }
         let kept: Vec<u32> = nodes.iter().copied().filter(|&n| net.anchor_of(n).is_none()).collect();
@@ -1013,7 +1080,7 @@ impl TrackApi {
         for &node in nodes {
             let Some(mut nd) = net.node_data(node) else { return Err(Issue::NoSuchNode { node }) };
             let i = node as usize;
-            if net.built_ports(node) > 0 || (net.platform_len(i as u32) > 0 && net.station_built(i as u32)) {
+            if !built_ok && (net.built_ports(node) > 0 || (net.platform_len(i as u32) > 0 && net.station_built(i as u32))) {
                 return Err(Issue::NodeInUse { node });
             }
             if moves.iter().any(|m| m.0 == node) {
@@ -1026,6 +1093,7 @@ impl TrackApi {
         }
         let moving = |n: u32| moves.iter().any(|m| m.0 == n);
         let mut shapes = vec![];
+        let mut rigid = vec![];
         let mut done: Vec<u32> = vec![];
         for &(node, x, y) in &moves {
             let i = node as usize;
@@ -1047,6 +1115,7 @@ impl TrackApi {
                         p.y = quant(p.y + dy);
                     }
                     d.thru.clear();
+                    rigid.push(e);
                     shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                     ops.push(Op::Edge { id: e, data: Some(d) });
                     continue;
@@ -1098,7 +1167,7 @@ impl TrackApi {
                 ops.push(Op::Edge { id: e, data: Some(d) });
             }
         }
-        Ok((Op::Batch(ops), shapes))
+        Ok((Op::Batch(ops), shapes, rigid))
     }
 
     /// What making a junction flying would cost, US$M (T-080): the flyover's price, paid at once

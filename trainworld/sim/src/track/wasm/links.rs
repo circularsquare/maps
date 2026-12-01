@@ -304,6 +304,10 @@ impl TrackApi {
     /// `construct`, with bus routes (T-1464) and ferry routes (T-2193) too: `buses` are the lines.
     pub fn construct_with_buses(&mut self, edges: &[u32], stations: &[u32], buses: &[u32]) -> u32 {
         let ops = self.construct_ops(edges, stations, buses);
+        self.construct_run_ops(ops)
+    }
+
+    fn construct_run_ops(&mut self, ops: Vec<Op>) -> u32 {
         if ops.is_empty() {
             return self.refuse(Issue::NothingToConstruct);
         }
@@ -354,29 +358,117 @@ impl TrackApi {
     }
 
     pub(super) fn construct_ops(&self, edges: &[u32], stations: &[u32], buses: &[u32]) -> Vec<Op> {
+        self.construct_ops_with_plan(edges, stations, buses, false)
+    }
+
+    pub(super) fn construct_all_ops(&self) -> Vec<Op> {
+        let net = &self.w.net;
+        let (edges, stations) = (net.blueprint_edges(), net.blueprint_stations());
+        let mut buses = net.bus_lines();
+        buses.extend(net.ferry_lines());
+        self.construct_ops_with_plan(&edges, &stations, &buses, true)
+    }
+
+    fn construct_ops_with_plan(&self, edges: &[u32], stations: &[u32], buses: &[u32], all_active_plan: bool) -> Vec<Op> {
         let net = &self.w.net;
         let mut ops = vec![];
-        for &e in edges {
+        let stops = self.stop_nodes(stations);
+        // T-4864: include active (non-`off`) connected `MovePlan` groups atomically: all active
+        // groups for Construct all, or active groups touched by `edges`/`stations` otherwise.
+        let (applying, remaining) = if net.move_plan.is_empty() {
+            (crate::track::net::MovePlan::default(), crate::track::net::MovePlan::default())
+        } else {
+            let roots: Vec<u32> = net
+                .move_plan
+                .groups(net)
+                .into_iter()
+                .filter(|g| {
+                    !g.off
+                        && (all_active_plan
+                            || g.edges.iter().any(|e| edges.contains(e))
+                            || g.nodes.iter().any(|n| {
+                                stops.contains(n)
+                                    || edges.iter().any(|&e| net.edge_ok(e) && (net.edge_a[e as usize] == *n || net.edge_b[e as usize] == *n))
+                            })
+                            || g.anchors.iter().any(|m| stops.contains(m)))
+                })
+                .map(|g| g.root)
+                .collect();
+            if roots.is_empty() {
+                (crate::track::net::MovePlan::default(), net.move_plan.clone())
+            } else {
+                (net.move_plan.subset(net, Some(&roots), false), net.move_plan.without_roots(net, &roots))
+            }
+        };
+        for (&n, &(x, y, level)) in &applying.nodes {
+            if let Some(mut nd) = net.node_data(n) {
+                nd.x = x;
+                nd.y = y;
+                nd.level = level;
+                ops.push(Op::Node { id: n, data: Some(nd) });
+            }
+        }
+        let mut all_edges: Vec<u32> = edges.to_vec();
+        all_edges.extend(applying.edges.keys().copied());
+        all_edges.sort_unstable();
+        all_edges.dedup();
+        for e in all_edges {
             if let Some(mut d) = net.edge_data(e) {
+                let mut changed = false;
+                if let Some((pis, kind)) = applying.edges.get(&e) {
+                    d.pis = pis.clone();
+                    d.kind = *kind;
+                    d.thru.clear();
+                    changed = true;
+                }
                 // T-4085: and the tracks still in the blueprint on constructed track
-                if !d.built || d.tracks.any_planned() {
+                if edges.contains(&e) && (!d.built || d.tracks.any_planned()) {
                     d.built = true;
                     d.tracks = d.tracks.all_built();
+                    changed = true;
+                }
+                if changed {
                     ops.push(Op::Edge { id: e, data: Some(d) });
                 }
             }
         }
-        for n in self.stop_nodes(stations) {
+        let mut all_stops = stops.clone();
+        all_stops.extend(applying.anchors.keys().copied());
+        all_stops.sort_unstable();
+        all_stops.dedup();
+        for n in all_stops {
             if let Some(mut d) = net.station_data(n) {
+                let mut changed = false;
+                if let Some(&mid) = applying.anchors.get(&n) {
+                    for p in d.at.all_mut() {
+                        if let PlatformAt::On { mid: m, .. } = p {
+                            *m = mid;
+                        }
+                    }
+                    if let Some((piece, _)) = net.anchor_of(n) {
+                        if !applying.edges.contains_key(&piece) && net.edge_ok(piece) {
+                            if let Some(nd) = net.node_data(n) {
+                                let s = mid.clamp(0.0, net.edge_len[piece as usize]);
+                                let (x, y, _) = crate::track::geom::pos_at(net.edge_pieces(piece), s);
+                                let level = crate::track::cost::level_of(crate::track::geom::height_at(net.edge_vert(piece), s));
+                                ops.push(Op::Node { id: n, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) });
+                            }
+                        }
+                    }
+                    changed = true;
+                }
                 // T-4829: and the platform sides held until Construct on a constructed one, laid now
                 let planned = d.at.all().any(|p| matches!(p, PlatformAt::On { face, .. } if face_plan(*face) != 0));
-                if !d.built || planned {
+                if stops.contains(&n) && (!d.built || planned) {
                     d.built = true;
                     for p in d.at.all_mut() {
                         if let PlatformAt::On { face, .. } = p {
                             *face = face_planned(*face);
                         }
                     }
+                    changed = true;
+                }
+                if changed {
                     ops.push(Op::Station { node: n, data: Some(d) });
                 }
             }
@@ -394,6 +486,9 @@ impl TrackApi {
                 }
             }
         }
+        if !applying.is_empty() {
+            ops.push(Op::MovePlan(remaining));
+        }
         ops
     }
 
@@ -407,13 +502,10 @@ impl TrackApi {
         (0..net.node_count() as u32).filter(|&n| net.node_ok(n) && net.platform_len(n) > 0 && net.station_off(n)).collect()
     }
 
-    /// Construct the whole blueprint except what is switched off (T-333).
+    /// Construct the whole blueprint except what is switched off (T-333), and active `MovePlan` groups (T-4864).
     pub fn construct_all(&mut self) -> u32 {
-        let net = &self.w.net;
-        let (edges, stations) = (net.blueprint_edges(), net.blueprint_stations());
-        let mut buses = net.bus_lines();
-        buses.extend(net.ferry_lines());
-        self.construct_with_buses(&edges, &stations, &buses)
+        let ops = self.construct_all_ops();
+        self.construct_run_ops(ops)
     }
 
     /// Switch blueprint edges and stations off or on (T-333): Construct and the blueprint quote

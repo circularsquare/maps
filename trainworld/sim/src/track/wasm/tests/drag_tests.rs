@@ -191,16 +191,22 @@ fn drag_blueprint_nodes() {
     assert!(!a.issue_kinds().is_empty());
     assert_eq!(at(&a, east), (6000.0, 0.0));
 
-    // constructed track meeting there: it stays put
+    // T-4864: constructed track meeting there stages its move in MovePlan while laid track stays put
     let e_wj = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && { let d = a.w.net.edge_data(e).unwrap(); (d.a == w && d.b == j) || (d.a == j && d.b == w) }).unwrap();
     assert_eq!(a.construct(&[e_wj], &[]), 0, "{}", a.issues());
-    assert_ne!(a.move_node(j, 1700.0, -150.0), 0);
-    assert!(a.issue_kinds().contains("NodeInUse"));
+    let j0 = at(&a, j);
+    assert_eq!(a.move_node(j, 1700.0, -150.0), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+    assert_eq!(at(&a, j), j0);
+    assert_eq!(a.discard_move_plan(), 0);
     assert_eq!(a.move_node(b, 3600.0, 1600.0), 0, "a blueprint end elsewhere still moves: {}", a.issues());
-    // a constructed station stays put
+    // T-4864: dragging a constructed anchor station stages its slide in MovePlan while laid station stays put
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert_ne!(a.move_node(s, 4500.0, 250.0), 0);
-    assert_eq!(a.preview_move_node(s, 4500.0, 250.0)[0], 0.0);
+    let s0 = at(&a, s);
+    assert_eq!(a.preview_move_node(s, 4500.0, 250.0)[0], 1.0);
+    assert_eq!(a.move_node(s, 4500.0, 250.0), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+    assert_eq!(at(&a, s), s0);
 }
 
 /// T-2951: a point added to blueprint track, then dragged.
@@ -242,7 +248,7 @@ fn add_point_to_blueprint() {
     assert!(a.issue_kinds().contains("PlatformJoint"));
     assert_eq!((count(&a), nodes(&a)), (e1, n1));
 
-    // constructed: refused
+    // constructed: refused (until M3 built-track Add point UI ships)
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_ne!(a.add_point(e, 1000.0, 0.0), 0);
     assert!(a.issue_kinds().contains("NodeInUse"));

@@ -131,7 +131,7 @@ impl Network {
         if lim == 0 { top } else { top.min(lim as f64 / 3.6) }
     }
     /// Edge ends at a node that pass `keep`.
-    pub(super) fn priced_ends(&self, n: u32, keep: impl Fn(usize) -> bool) -> usize {
+    pub(crate) fn priced_ends(&self, n: u32, keep: impl Fn(usize) -> bool) -> usize {
         self.node_ports[n as usize].ends().iter().map(|&c| (c >> 1) as usize).filter(|&e| keep(e)).count()
     }
 

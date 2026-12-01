@@ -84,6 +84,7 @@ const TEXT: Record<string, () => string> = {
   PassingHere: () => t("issues.passingHere"),
   // T-3964: Join to station (`TrackApi.join_station`; the change walk, perdir.rs WAY_WALK_M)
   JoinFar: () => t("issues.joinFar", { distance: roughDistance(300) }),
+  PassageTooLong: () => t("issues.passageTooLong", { distance: roughDistance(1000) }),
   JoinBuilt: () => t("issues.joinBuilt"),
   JoinUpgrades: () => t("issues.joinUpgrades"),
   JoinKind: () => t("issues.joinKind"),

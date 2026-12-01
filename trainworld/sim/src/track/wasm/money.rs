@@ -532,12 +532,15 @@ impl TrackApi {
         // (T-4272: the trains owed services need are bought first, as on the whole path, so the quote prices only its own)
         self.pay_owed();
         let mut rows = self.w.net.blueprint_cost_items();
-        if !rows.is_empty() && self.w.svc.lines.iter().any(|s| s.ok && !s.running) {
-            let net = &self.w.net;
-            let (edges, stations) = (net.blueprint_edges(), net.blueprint_stations());
-            let mut buses = net.bus_lines();
-            buses.extend(net.ferry_lines());
-            let ops = self.construct_ops(&edges, &stations, &buses);
+        if !self.w.net.move_plan.is_empty() {
+            let active = self.w.net.move_plan.groups(&self.w.net).iter().filter(|g| !g.off).count();
+            if active > 0 {
+                let mp_cost = self.move_plan_cost();
+                rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, active as f64, mp_cost]);
+            }
+        }
+        if !rows.is_empty() && (self.w.svc.lines.iter().any(|s| s.ok && !s.running) || !self.w.net.move_plan.is_empty()) {
+            let ops = self.construct_all_ops();
             let fleet = self.fleet;
             // Starting several lines together can change junction delays and their fleet needs.
             // Quote the derived constructed service, not a sum of the planned lines' estimates.

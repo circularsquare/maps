@@ -1228,6 +1228,7 @@
   "issues.oneTrackStop": "Trains stop here only going the other way.",
   "issues.noPlatform": "{line} has no platform on its track here.",
   "issues.joinFar": "Stations join within {distance}.",
+  "issues.passageTooLong": "A passage reaches at most {distance}.",
   "issues.joinBuilt": "Stations join when both are built or both are blueprints.",
   "issues.joinUpgrades": "Stations join when they have the same upgrades.",
   "issues.joinKind": "Ports and BRT stations don't join.",

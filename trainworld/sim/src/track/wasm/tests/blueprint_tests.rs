@@ -451,8 +451,10 @@ fn reshape_blueprint_track() {
     let mut bytes = old.save();
     bytes[..4].copy_from_slice(b"TWT2");
     assert!(!old.load(&bytes));
-    // constructed track stays as it is
+    // T-4864: reshaping constructed track holds the move in MovePlan while laid track stays as it is
     assert_eq!(a.construct_all(), 0);
-    assert_ne!(a.set_edge_pis(e, &[2000.0, 800.0, 0.0, 0.0]), 0);
-    assert!(a.issue_kinds().contains("NodeInUse"));
+    let laid_len = a.w.net.edge_len[e as usize];
+    assert_eq!(a.set_edge_pis(e, &[2000.0, 800.0, 0.0, 0.0]), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+    assert_eq!(a.w.net.edge_len[e as usize], laid_len);
 }

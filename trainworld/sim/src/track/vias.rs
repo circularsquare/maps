@@ -149,7 +149,8 @@ impl Network {
             let hits: Vec<usize> = (0..path.len()).filter(|&i| self.via_hits(t, path[i])).collect();
             let Some(&i) = hits.iter().find(|&&i| { let k = hop_of(i); (stops[k], stops[k + 1]) == v.hop }).or(hits.first()) else { continue };
             let k = hop_of(i);
-            out.push((i, Via { hop: (stops[k], stops[k + 1]), ..*v }));
+            let s = v.s.clamp(0.0, self.edge_len[v.piece as usize] as f32);
+            out.push((i, Via { hop: (stops[k], stops[k + 1]), s, ..*v }));
         }
         out.sort_by_key(|x| x.0);
         out.into_iter().map(|x| x.1).collect()

@@ -948,6 +948,8 @@ pub enum Issue {
     PlatformsThere { node: u32 },
     /// T-3976: station `node`'s platforms between tracks have no room to push them apart (`Network::station_spread`).
     NoRoomToSpread { node: u32 },
+    /// T-4864: moving a station would stretch an existing passage past `PASSAGE_MAX_M`.
+    PassageTooLong { a: u32, b: u32 },
 }
 
 /// What the raw setters touched since the last `take_touch`.
@@ -1312,6 +1314,8 @@ pub struct Network {
     busways_planned: std::cell::Cell<bool>,
     /// T-4828: every station's spread (`spread_all`), worked out when first asked after a derive, which drops it.
     spread_cache: std::cell::RefCell<Option<std::sync::Arc<spread::Spreads>>>,
+    /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
+    pub move_plan: move_plan::MovePlan,
 }
 
 /// T-798: a line whose last stop is its first is a loop. A circle carries straight on through
@@ -1524,3 +1528,5 @@ pub use paths::{extract_virtual_hops, Arrived, VirtualHop, CROSSOVER_PENALTY_S};
 #[cfg(feature = "track-api")]
 pub(crate) use paths::PathTree;
 mod keeps;
+pub mod move_plan;
+pub use move_plan::{MoveGroup, MovePlan};

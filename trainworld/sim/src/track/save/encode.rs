@@ -926,6 +926,85 @@ fn encode_as(net: &Network, old: bool, level: u32) -> Vec<u8> {
             }
         }
     }
+    // T-4864: pending geometry moves (`MovePlan`), after `LFC1`, only when non-empty.
+    if !net.move_plan.is_empty() {
+        let mp_nodes: Vec<(u32, u32, f64, f64, Lv)> = net
+            .move_plan
+            .nodes
+            .iter()
+            .filter_map(|(&n, &(x, y, lv))| {
+                let id = node_id.get(n as usize).copied().filter(|&id| id != u32::MAX && net.node_ok(n))?;
+                Some((id, n, x, y, lv))
+            })
+            .collect();
+        let mp_edges: Vec<(u32, u32, &[crate::track::geom::Pi], TrackKind)> = net
+            .move_plan
+            .edges
+            .iter()
+            .filter_map(|(&e, (pis, kind))| {
+                let id = edge_id.get(e as usize).copied().filter(|&id| id != u32::MAX && net.edge_ok(e))?;
+                Some((id, e, pis.as_slice(), *kind))
+            })
+            .collect();
+        let mp_anchors: Vec<(u32, f64)> = net
+            .move_plan
+            .anchors
+            .iter()
+            .filter_map(|(&m, &mid)| {
+                let id = node_id.get(m as usize).copied().filter(|&id| id != u32::MAX && net.node_ok(m))?;
+                Some((id, mid))
+            })
+            .collect();
+        let mp_off: Vec<u32> = net
+            .move_plan
+            .off
+            .iter()
+            .filter_map(|&root| {
+                let raw = root >> 1;
+                if root & 1 == 1 {
+                    let id = edge_id.get(raw as usize).copied().filter(|&id| id != u32::MAX && net.edge_ok(raw))?;
+                    Some((id << 1) | 1)
+                } else {
+                    let id = node_id.get(raw as usize).copied().filter(|&id| id != u32::MAX && net.node_ok(raw))?;
+                    Some(id << 1)
+                }
+            })
+            .collect();
+        if !mp_nodes.is_empty() || !mp_edges.is_empty() || !mp_anchors.is_empty() {
+            w.0.extend_from_slice(b"LMP1");
+            w.u(mp_nodes.len() as u64);
+            for (id, n, x, y, lv) in mp_nodes {
+                w.u(id as u64);
+                w.mm(x - net.node_x[n as usize]);
+                w.mm(y - net.node_y[n as usize]);
+                w.i(lv.fifths() as i64);
+            }
+            w.u(mp_edges.len() as u64);
+            for (id, e, pis, kind) in mp_edges {
+                w.u(id as u64);
+                w.u(kind as u64);
+                w.u(pis.len() as u64);
+                let a = net.edge_a[e as usize] as usize;
+                let (mut px, mut py) = (net.node_x[a], net.node_y[a]);
+                for p in pis {
+                    w.mm(p.x - px);
+                    w.mm(p.y - py);
+                    (px, py) = (p.x, p.y);
+                    w.u((p.radius / QUANT).round().max(0.0) as u64);
+                    w.i(p.level.fifths() as i64);
+                }
+            }
+            w.u(mp_anchors.len() as u64);
+            for (id, mid) in mp_anchors {
+                w.u(id as u64);
+                w.u((mid.max(0.0) / QUANT).round() as u64);
+            }
+            w.u(mp_off.len() as u64);
+            for root in mp_off {
+                w.u(root as u64);
+            }
+        }
+    }
     w.0
 }
 
