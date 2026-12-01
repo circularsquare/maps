@@ -1,17 +1,16 @@
 // An edit's follow-up queue, and the previews the main thread no longer wants (T-2374).
 
-import { toMerc01 } from "../map/geo";
 import { TRAITS } from "./editTraits";
 import type { ClockState, EditOp, ToClock } from "./protocol";
-import { goesAheadRule, isPreview, jumpsAhead, passesFollowUp, passesHeld, waitsFollowUp, type Held } from "./clockFollowUpOrder";
-import { forget, game, localOf, sendRows, sendState, shiftFrom, stateSteps } from "./clockMain";
+import { goesAheadRule, isPreview, jumpsAhead, passesFollowUp, waitsFollowUp } from "./clockFollowUpOrder";
+import { forget, game, sendRows, sendState, shiftFrom, stateSteps } from "./clockMain";
 import { isPanic, MODEL_RESTORED, modelDown, recover } from "./clockPanic";
 import { diagramOn, postDiagram, posted } from "./clockPost";
-import { api, gameNow, lapped, messages, packLngLat, piece, putMessages, putPiece, putTiming, send, timing } from "./clockState";
+import { api, gameNow, lapped, messages, piece, putMessages, putPiece, putTiming, send, timing } from "./clockState";
 import { editSteps, loadsOwed, scheduleSnapshot } from "./clockDemand";
 import { bookTrains } from "./clockMoney";
 
-export { isPreview, jumpsAhead, passesFollowUp, passesHeld, waitsFollowUp, type Held };
+export { isPreview, jumpsAhead, passesFollowUp, waitsFollowUp };
 
 // T-1039: previews the main thread no longer wants (`previewStale`, sent outside the queue) are
 // answered `stale` without being worked out, or while they wait for masks
@@ -33,15 +32,9 @@ export function sendStale(seq: number) {
 
 /** how long an `early` edit's state waits for the ghost the track tool asks on its answer, ms */
 export const EARLY_WAIT_MS = 30;
-/** T-2404: an early edit's follow-up is held while the track tool keeps asking ghosts (the pointer
- * moving), until none has been asked for REST_MS, HOLD_MS after the first edit it holds, or any
- * message but a preview, a line query or a later early edit (which joins it) comes (`release` is
- * the tool's own ask) */
-export const REST_MS = 220;
+/** T-3803: an edit this long after a follow-up's first edit neither joins it nor goes ahead of it, so its state still
+ * comes at least this often however quickly edits keep coming, ms */
 export const HOLD_MS = 5000;
-/** T-2766: a stop click's follow-up (network, trips, boarding, demand's snapshot) is held until no stop click has
- * come for this long, ms, so quick clicks share one (players click stops 0.2 to 0.6 s apart); its rows went at once */
-const STOP_REST_MS = 500;
 /** What a follow-up's state is, so two edits' can be one: `net`, the renderer's network built again (not for a train
  * count or a name, T-229, T-3803); `name`, a name edit's (the schematic's graph sent again; a full state after all if
  * the drawn pieces are to move to a new anchor); `service`, a train count's (its lead is timed from `at`, when the edit
@@ -54,34 +47,20 @@ interface StateAsk { net: boolean; name: boolean; service: boolean; effectiveAt?
 export interface Waiting { owes: () => boolean; worldSent: () => void }
 /** `after`: the edits' work after the state (each answers its edit once). `step`: work that can go ahead of the state
  * a few ms a task (the boarding account's lines), true while more is left; previews asked meanwhile are answered
- * between the steps. `held`: held for the pointer's rest (T-2404) or the next stop click (T-2766). `job`: the state
- * being built a piece a task (T-3803), `rows` the rows it has built. `carry`: an edit came before the state went, so
- * the next edit's follow-up takes this one in (one state for both). */
-interface FollowUp { ask: StateAsk; after: () => void; fail: () => void; waiting: Waiting[]; step?: () => boolean; held?: Held; job?: Generator<void, void, void>; rows?: ClockState; carry?: boolean }
+ * between the steps. `job`: the state being built a piece a task (T-3803), `rows` the rows it has built. `carry`: an
+ * edit came before the state went, so the next edit's follow-up takes this one in (one state for both). */
+interface FollowUp { ask: StateAsk; after: () => void; fail: () => void; waiting: Waiting[]; step?: () => boolean; job?: Generator<void, void, void>; rows?: ClockState; carry?: boolean }
 export let followUp: FollowUp | null = null;
 export let followTimer = 0;
-/** `hold`: held for the pointer's rest (T-2404); with `stops`, as a stop click's (T-2766) */
-export function later(ask: StateAsk, after: () => void, fail: () => void, waiting: Waiting | null, waitMs: number, step?: () => boolean, hold = false, stops = false) {
+export function later(ask: StateAsk, after: () => void, fail: () => void, waiting: Waiting | null, waitMs: number, step?: () => boolean) {
   const prev = followUp;
   // T-3803: an edit was just applied, so nothing built before it may go out: a state begun is begun again
   if (prev) { prev.job = undefined; prev.rows = undefined; }
-  let until = performance.now() + HOLD_MS;
   let f: FollowUp = { ask, after, fail, waiting: waiting ? [waiting] : [], step };
-  if (hold && prev?.held && prev.held.stops === stops) {
-    // one state for both edits, the earlier one's other work first
-    f = joined(prev, f);
-    until = prev.held.until;
-  } else if (prev?.carry) {
-    // T-3803: one state for both, not held: the earlier edit's network does not wait for this one's pointer to rest
-    f = joined(prev, f);
-    hold = false;
-  } else runFollowUp("edit");
+  if (prev?.carry) f = joined(prev, f);
+  else runFollowUp("edit");
   clearTimeout(followTimer);
   followUp = f;
-  if (hold) {
-    f.held = { until, stops };
-    return holdOn();
-  }
   followTimer = setTimeout(() => stepThenRun(f), Math.max(1, waitMs)) as unknown as number;
 }
 /** two edits' follow-ups as one, the earlier's work first; the state the later one's, but built in full if either needs
@@ -215,22 +194,12 @@ export function standAside(f: FollowUp) {
   f.waiting = [];
   f.job = undefined;
   f.rows = undefined;
-  f.held = undefined;
   f.carry = true;
 }
-/** the follow-up's steps and state from the next task, not waiting out its hold */
+/** the follow-up's steps and state from the next task, not waiting out its wait */
 export function startNow(f: FollowUp) {
   clearTimeout(followTimer);
   followTimer = setTimeout(() => stepThenRun(f), 0) as unknown as number;
-}
-/** T-2404: the held follow-up's wait for the pointer's rest, started again (a ghost was just asked); T-2766: a stop
- * click's for the next click. Not once its state has started. */
-export function holdOn() {
-  const f = followUp;
-  if (!f?.held || f.job) return;
-  clearTimeout(followTimer);
-  const rest = f.held.stops ? STOP_REST_MS : REST_MS;
-  followTimer = setTimeout(() => stepThenRun(f), Math.max(1, Math.min(rest, f.held.until - performance.now()))) as unknown as number;
 }
 /** each with the game it came in, as a game opened or rebuilt since (queued ahead of them) clears what they set */
 type Kept = { m: ToClock; game: number };
@@ -264,25 +233,6 @@ function stateWent() {
   const msgs = keptMsgs;
   keptMsgs = [];
   onStateWent?.(msgs);
-}
-/** T-2404: the blueprint edges the last edit made or changed, local x, y, z each, for the client's
- * stand-ins while their state is held (read from the track model, not kept: one may be gone) */
-export function heldEdges(): Float32Array[] {
-  const out: Float32Array[] = [];
-  for (const id of api!.dirty_edges()) {
-    if (posted.edges.get(id)?.built) continue;
-    const r = api!.edge_render(id);
-    if (r.length < 6) continue;
-    const m = new Float64Array(r.length);
-    for (let k = 0; k < r.length; k += 3) {
-      const [mx, my] = toMerc01(...packLngLat(r[k], r[k + 1]));
-      m[k] = mx;
-      m[k + 1] = my;
-      m[k + 2] = r[k + 2];
-    }
-    out.push(localOf(m, 3));
-  }
-  return out;
 }
 /** the waiting follow-up, now (what is left of its state, when it has started); one that throws answers its edits as
  * failed */
@@ -322,17 +272,14 @@ export async function guardedFollowUp(why: string) {
 }
 /** A full state sent outside the message queue (ground or streets fetched, a quote that moved). T-3803: as for trips,
  * a waiting follow-up goes first, so an edit's own state and answer come before it (the page splits a paid edit's
- * charge between the world before its state and the one with it); a held one stays held. A state begun is begun
- * again, so none goes out after this one built from rows older than it. */
+ * charge between the world before its state and the one with it). A state begun is begun again, so none goes out after
+ * this one built from rows older than it. */
 export function sendStateOutside() {
   const f = followUp;
   if (f) {
-    const begun = !!f.job;
     f.job = undefined;
     f.rows = undefined;
-    // (its own pieces' timer would find no state to build)
-    if (!f.held) void guardedFollowUp("outside");
-    else if (begun) startNow(f);
+    void guardedFollowUp("outside");
   }
   sendState();
 }

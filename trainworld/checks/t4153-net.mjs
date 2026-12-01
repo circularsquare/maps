@@ -38,7 +38,8 @@ import { loadApp, REAL_SAVE, ARTIFACTS } from './lib.mjs';
 globalThis.postMessage = (m, o) => { for (const b of o?.transfer ?? []) if (b instanceof ArrayBuffer && !b.detached && b.byteLength) b.transfer(); };
 globalThis.self ??= globalThis;
 globalThis.location ??= { search: '', hash: '', href: 'http://localhost/' };
-const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { putApi, syncFrame, frame } from '@app/src/workers/clockState.ts'; export { putPatchMode, posted, sender } from '@app/src/workers/clockPost.ts'; export { setAnchor, makeAnchor, anchor } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, spliceSelfTest, windowSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { netWork, netSelfTest, stationSelfTest, setNetCheck } from '@app/src/map/network.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
+globalThis.__TW_SAVE_LEVEL__ ??= 0;
+const app = await loadApp("export * from '@app/src/workers/clockMain.ts'; export { putApi, putEpoch, syncFrame, frame } from '@app/src/workers/clockState.ts'; export { putPatchMode, posted, sender } from '@app/src/workers/clockPost.ts'; export { mapPatch } from '@app/src/workers/clockPatch.ts'; export { buildSnapshot } from '@app/src/workers/clockDemand.ts'; export { backPathOf } from '@app/src/map/runRows.ts'; export { setAnchor, makeAnchor, anchor } from '@app/src/map/geo.ts'; export { setBandCheck, bandSelfTest, spliceSelfTest, windowSelfTest, bandWork } from '@app/src/map/lineBands.ts'; export { netWork, netSelfTest, stationSelfTest, setNetCheck } from '@app/src/map/network.ts'; export { setFault } from '@app/src/map/selfTest.ts'; export { default as initSim, TrackApi } from '@app/src/wasm/track/sim.js';");
 await app.initSim({ module_or_path: readFileSync(new URL('../app/src/wasm/track/sim_bg.wasm', import.meta.url)) });
 
 const FAULTS = ['splits', 'legs', 'lined', 'facilities', 'corridors', 'buildings', 'st-lined', 'inner', 'pass-moved', 'pass-reads', 'tables', 'tables-drop', 'posted'];
@@ -73,6 +74,7 @@ function load() {
   if (!api.load(saveBytes)) throw new Error('save did not load');
   api.set_unlimited(true);
   app.putApi(api);
+  app.putEpoch(8 * 3600);
   app.syncFrame();
   app.forget(true);
   const ni = api.nodes_info(), xs = [], ys = [];
@@ -104,10 +106,31 @@ function settle() {
 /** a full state's pieces; `stopAt`: dropped after that many, as when an edit comes between them */
 function state(stopAt = Infinity) {
   settle();
-  const g = app.stateSteps(false, undefined, false);
+  const g = app.stateSteps(false, undefined, stopAt === Infinity);
   for (let k = 0; ; k++) {
     if (k >= stopAt) return false;
     if (g.next().done) return true;
+  }
+}
+/** T-4463: check a click patch built before `state()` against the full state that followed it */
+function checkPatch(patch) {
+  if (!patch) return;
+  for (const e of patch.edges) {
+    const got = app.posted.edges.get(e.id);
+    if (!got || JSON.stringify(e) !== JSON.stringify(got)) errors.push(`T-4463 check: patched edge ${e.id} differs from state`);
+  }
+  for (const n of patch.nodes) {
+    const got = app.posted.nodes.get(n.id);
+    if (!got || JSON.stringify(n) !== JSON.stringify(got)) errors.push(`T-4463 check: patched node ${n.id} differs from state`);
+  }
+  for (const id of patch.goneEdges) if (app.posted.edges.has(id)) errors.push(`T-4463 check: patched goneEdge ${id} still in state`);
+  for (const id of patch.goneNodes) if (app.posted.nodes.has(id)) errors.push(`T-4463 check: patched goneNode ${id} still in state`);
+  for (const l of patch.lines ?? []) {
+    const got = app.posted.lines.get(l.id);
+    const sameArr = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+    if (!got || !sameArr(l.path, got.path) || (l.planPath ? !got.planPath || !sameArr(l.planPath, got.planPath) : !!got.planPath) || !sameArr(l.back ?? [], app.backPathOf(got.runRows))) {
+      errors.push(`T-4463 check: patched line ${l.id} path differs from state`);
+    }
   }
 }
 
@@ -487,7 +510,10 @@ for (let seed = 1; seed <= SEEDS && !failures; seed++) {
     if (x < 0.25) { state(1 + Math.floor(rnd() * 6)); dropped++; continue; }
     if (x < 0.35 && app.sendRows()) rowsStates++;
     if (x > 0.93) { moveAnchor((rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4); moves++; }
+    const patch = !SELF && app.posted.net ? app.mapPatch(cur) : undefined;
     state();
+    checkPatch(patch);
+    if (!SELF) app.buildSnapshot();
     builds++;
     if (errors.length) { console.log(`${SELF ? 'detected' : 'FAIL'}  seed ${seed} step ${step} ${kind} (${r === 0 ? 'applied' : 'refused'}): ${errors.slice(0, 3).join(' | ').slice(0, 600)}`); failures++; }
     else if (process.env.VERBOSE) console.log('seed', seed, 'step', step, kind, r === 0 ? 'applied' : 'refused ' + r);

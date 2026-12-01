@@ -18,7 +18,7 @@ import { NO_KEEP, type KeepInput } from "../game/types";
 import type { ClockBus, ClockNode, EditOp, FerryPortIn, FerryRow, NetworkSnapshot } from "./protocol";
 import { TRAITS } from "./editTraits";
 import { demandFares, tidyLineFares } from "./clockFares";
-import { followUp, putServiceEditMs, REST_MS, whenNoneWaits } from "./clockFollowUp";
+import { followUp, putServiceEditMs, whenNoneWaits } from "./clockFollowUp";
 import { platformLineOf, stateRows, termEnds, version } from "./clockMain";
 import { dayEntry, gameNow, hourEntry, moneyNow, putTodayGen, regionEntries, shapeHour, todayGen } from "./clockMoney";
 import { patchMode } from "./clockPost";
@@ -45,6 +45,7 @@ let prep = { ms: 0, max: 0 };
  * wait (one step of a few lines took 0.25-0.75 s on all of Japan, and a ghost asked meanwhile waits
  * for it), at most BOARD_HOLD_MS, after which it steps to the end */
 export let previewAt = -Infinity;
+const BOARD_REST_MS = 220;
 const BOARD_HOLD_MS = 3000;
 /** since when the steps have waited, 0 while they do not, -1 once they have waited their most */
 let boardHeldAt = 0;
@@ -55,10 +56,10 @@ function stepBoardingNow() {
   clearTimeout(boardingTimer);
   if (!api) return;
   const now = performance.now();
-  if (now - previewAt < REST_MS && boardHeldAt >= 0) {
+  if (now - previewAt < BOARD_REST_MS && boardHeldAt >= 0) {
     if (!boardHeldAt) boardHeldAt = now;
     if (now - boardHeldAt < BOARD_HOLD_MS) {
-      boardingTimer = setTimeout(stepBoarding, REST_MS - (now - previewAt) + 1) as unknown as number;
+      boardingTimer = setTimeout(stepBoarding, BOARD_REST_MS - (now - previewAt) + 1) as unknown as number;
       return;
     }
     boardHeldAt = -1;
@@ -131,7 +132,7 @@ const sentHours = new Set<number>();
 function nextHourLater() {
   clearTimeout(nextHourTimer);
   // (T-4281: as `sendTrips`, after a waiting follow-up's state; an edit between the two tasks starts again here)
-  const waits = () => !!followUp && !followUp.held;
+  const waits = () => !!followUp;
   if (waits()) return whenNoneWaits(nextHourLater);
   const e = epoch, h = e + 3600;
   const due = () => !!api && e === epoch && !sentHours.has(h) && !accountStale();
@@ -160,14 +161,11 @@ export function turnHour() {
   else nextHourLater();
 }
 /** T-3804: the boarding account is not up to date with the service and the riders; its steps are then set going
- * (their last one sends both hours anew), unless a stop click's follow-up is held: trips sent now would be of the
- * clicks' model ahead of their state (T-1407), and that follow-up steps the account itself before its trips */
+ * (their last one sends both hours anew). */
 function accountStale(): boolean {
   if (!api?.has_riders() || !api.boarding_step(0)) return false;
-  if (!followUp?.held?.stops) {
-    clearTimeout(boardingTimer);
-    boardingTimer = setTimeout(stepBoarding, 0) as unknown as number;
-  }
+  clearTimeout(boardingTimer);
+  boardingTimer = setTimeout(stepBoarding, 0) as unknown as number;
   return true;
 }
 /** The drawn trips and boarding slices of this hour and the next. `split` (T-1810): the next hour
@@ -177,7 +175,7 @@ function accountStale(): boolean {
 export function sendTrips(split = false, hours?: number[], withBoard = true) {
   // T-1407: never trips of the model ahead of the state they are drawn on; T-4281: so while a follow-up waits they go after
   // its state (the account's last step sent them ahead of a click's, and ran that state whole first, 0.4-1 s on her Asia save)
-  if (followUp && !followUp.held) return whenNoneWaits(() => sendTrips(split, hours, withBoard));
+  if (followUp) return whenNoneWaits(() => sendTrips(split, hours, withBoard));
   if (!tripsPrelude()) return;
   if (!hours) sentHours.clear();
   if (split && !hours) nextHourLater();

@@ -99,9 +99,6 @@ export class Tools {
   run = 0;
   /** T-1407: the end node of a segment answered before its state, until the tools' world has it (-1: none) */
   earlyNode = -1;
-  /** T-2404: the points (local x, y, z) of the segments placed early whose state the worker holds
-   * while the pointer moves; the snap cannot see them until it lands */
-  held: Float32Array[] = [];
   /** a double click's second click came while the segment was still being placed (T-445) */
   endRun = false;
   hover: Snap | null = null;
@@ -1088,7 +1085,6 @@ export class Tools {
     if (t === "track") this.real.move(e.point.x, e.point.y);
     // T-1721: from any start, and before the first click for the ring
     this.hoverBeside = t === "track" && this.hover ? this.besideFor(this.hover, e.point.x, e.point.y, this.real.ringAt) : null;
-    if (t === "track" && this.held.length) this.releaseNear(e.point.x, e.point.y);
     let ghost = false;
     if (t === "track" && this.clicked) this.drawOnward();
     else if (t === "track" && this.start) {
@@ -1234,9 +1230,6 @@ export class Tools {
   reset() {
     // T-1039: a ghost asked for this run and not yet worked out is not worked out
     if (this.start) this.client.dropPreview();
-    // T-2404: the run's segments held for the pointer's rest go now
-    if (this.held.length) this.client.placedNow();
-    this.held = [];
     this.flying = [];
     this.start = null;
     this.clicked = null;
@@ -1319,16 +1312,15 @@ export class Tools {
     this.waitFrom(true);
     this.endRun = false;
     let rc: RealClick, sc: StreetClick = null, p: PreviewAnswer | null = null, sent: Promise<Awaited<ReturnType<typeof edit>>> | null = null, by: { edge: number } | null = null, mark: Ahead | null = null;
-    let ow: NonNullable<Tools["clicked"]>["onward"] = null, exact = false, pts: Float32Array | null = null, seq = -1;
+    let ow: NonNullable<Tools["clicked"]>["onward"] = null, pts: Float32Array | null = null, seq = -1;
     /** the run goes on from this segment's end before its answer (stage D); `hold`: the run waits for the answer as before
      * (a segment sent on a ghost already refused, which the worker will most likely refuse too) */
-    let onward = false, hold = false, mapped = false;
+    let onward = false, hold = false;
     // T-4214 stage E: from its word on, the segment is drawn as the tools' map has it (its patch's new edges, by id), so an
     // edit after it (a delete, a station cutting it) draws on it at once
     const fromMap = (laid: number): Show | null => {
       const f = laid >= 0 ? patchFresh(laid) : null;
       if (!f?.size) return null;
-      mapped = true;
       return { track: [], pieces: new Map(f) };
     };
     // T-1001: whatever happens to this click, later clicks are not ignored
@@ -1365,7 +1357,6 @@ export class Tools {
       // T-4208: shown placed at the click, the ghost going on from its end; a ghost already refused stays as it is
       if (p?.ok !== false && !rc && !sc && !this.snapped) {
         const stamp = this.clickAhead(p, s, chain, s.kind === "free" && !by);
-        exact = this.stampExact;
         mark = stamp ? ahead({ track: [stamp] }, { atWord: fromMap }) : null;
         ow = this.clicked?.onward ?? null;
       } else if (p?.ok !== false && (rc || sc)) {
@@ -1408,18 +1399,10 @@ export class Tools {
       // segment is drawn (game/pending.ts takes it in that frame, never with an earlier edit's network); a click that beat
       // its answer, with nothing laid on the page, has it swapped for the worker's own edges now (the ghost as shown was bent)
       if (mark && !a.ok) mark.drop();
-      if (mark && a.ok && a.early && !exact && !mapped && a.held?.length) {
-        mark.set({ track: a.held.map((pts) => strokesFromPreview(pts, false, undefined, true, undefined, singleTrack.peek() ? 0 : 255, highSpeed.peek(), tramTrack.peek())) });
-      }
       // T-1407: until the state lands, the ghost just placed stands in for the blueprint it made
       if (a.ok && a.early && this.run === run) {
-        // T-2404: its state held while the pointer moves, its edges stand in where no ghost of it can
-        // (the ghost as this very answer drew it, not bent to a pointer that moved on meanwhile)
-        if (mark) { /* the stand-in kept at the click stays (above) */ }
-        else if (p && p.pts.length >= 6) this.overlay.renderer.addPlaced(this.ghostStrokes(p));
-        else for (const pts of a.held ?? []) this.overlay.renderer.addPlaced(strokesFromPreview(pts, false, undefined, true, undefined, singleTrack.peek() ? 0 : 255, highSpeed.peek(), tramTrack.peek()));
+        if (!mark && p && p.pts.length >= 6) this.overlay.renderer.addPlaced(this.ghostStrokes(p));
         this.overlay.invalidate();
-        if (a.held) this.held.push(...a.held);
         if (a.node !== undefined) this.earlyNode = a.node;
       }
       const inRun = (st: Placed | null) => !!st && (this.start === st || this.chain.includes(st));
@@ -1513,9 +1496,7 @@ export class Tools {
     const i = this.chain.indexOf(prev);
     if (!a.ok || i < 0) return;
     this.chain.length = i;
-    // the undone segment's held state and early node are gone with it
-    if (this.held.length) this.client.placedNow();
-    this.held = [];
+    // the undone segment's early node is gone with it
     this.earlyNode = -1;
     this.start = prev;
     this.real.begin(prev.ring);
@@ -1760,22 +1741,6 @@ export class Tools {
     return { kind: "free", lx: sx + t * ux, ly: sy + t * uy };
   }
 
-  /** T-2404: the pointer near a held segment, away from the start the newest one ends at: their
-   * state is wanted now, so the snap finds them by the time a click might */
-  releaseNear(px: number, py: number) {
-    if (!this.nearHeld(px, py)) return;
-    this.held = [];
-    this.client.placedNow();
-  }
-  /** whether a held segment is within HELD_NEAR_PX of (px, py), away from the start (dropping the
-   * held list once their state has landed) */
-  nearHeld(px: number, py: number): boolean {
-    if (this.earlyNode < 0 || clickWorld()?.nodes.has(this.earlyNode)) {
-      this.held = [];
-      return false;
-    }
-    return this.nearPts(this.held, px, py);
-  }
   /** whether one of the polylines `lines` (local x, y, z) is within HELD_NEAR_PX of (px, py), away from the start */
   nearPts(lines: Float32Array[], px: number, py: number): boolean {
     if (this.start) {
@@ -1793,13 +1758,11 @@ export class Tools {
     return false;
   }
   /** T-4311: what of this run's own track at map point `at` the tools' map lacks yet, which a click there waits for in the
-   * click queue (map/toolWait.ts) so its snap finds it: a segment sent and not answered ("sent", `flying`), or one answered
-   * ahead of a state the worker holds ("held", T-2404); null for neither */
-  ownTrackOut(at: LngLatish | null): "sent" | "held" | null {
-    if (!at || (!this.flying.length && !this.held.length)) return null;
+   * click queue (map/toolWait.ts) so its snap finds it: a segment sent and not answered ("sent", `flying`); null for none */
+  ownTrackOut(at: LngLatish | null): "sent" | null {
+    if (!at || !this.flying.length) return null;
     const p = this.map.project([at.lng, at.lat]);
-    if (this.flying.length && this.nearPts(this.flying.map((f) => f.pts), p.x, p.y)) return "sent";
-    return this.held.length && this.nearHeld(p.x, p.y) ? "held" : null;
+    return this.nearPts(this.flying.map((f) => f.pts), p.x, p.y) ? "sent" : null;
   }
   /** T-4311: a segment's line from `from` through a real or street route's points (none: straight) to (ex, ey), local x, y, z
    * (z left 0: only `nearPts` reads it) */

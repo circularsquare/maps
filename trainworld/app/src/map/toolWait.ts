@@ -41,8 +41,6 @@ export interface WaitingClick {
   first: number;
   /** a double click's second click came while it waited: it ends the track run after it (T-445) */
   double: boolean;
-  /** the worker was asked for a network it holds back (T-2404) */
-  asked: boolean;
 }
 
 /** a waiting tool switch is being carried out: the switches it makes itself go at once */
@@ -53,7 +51,7 @@ export function startClickWait(tk: Tools) {
   setSwitchGate((run) => {
     if (switching || !tk.waitingClicks.length) return false;
     const now = performance.now();
-    tk.waitingClicks.push({ how: "switch", run, tool: null, at: null, shift: false, ctrl: false, meta: false, detail: 1, made: now, first: now, double: false, asked: false });
+    tk.waitingClicks.push({ how: "switch", run, tool: null, at: null, shift: false, ctrl: false, meta: false, detail: 1, made: now, first: now, double: false });
     return true;
   });
   // (T-4214 stage A: and a station's name still being looked up, which an undo of its station must not overtake)
@@ -81,21 +79,9 @@ export function waitClick(tk: Tools, how: WaitingClick["how"], e: MapMouseEvent 
   const at = e ? { lng: e.lngLat.lng, lat: e.lngLat.lat } : tk.touchAt;
   if (!q.length && !mapBehind(tk, at)) return false;
   const now = performance.now();
-  q.push({ how, tool: q.some((x) => x.how === "switch") ? null : t, at, shift: !!o?.shiftKey, ctrl: !!o?.ctrlKey, meta: !!o?.metaKey, detail: o?.detail ?? 1, made: now, first: now, double: false, asked: false });
-  if (q.length === 1) {
-    askNetwork(tk);
-    armWait(tk);
-  }
+  q.push({ how, tool: q.some((x) => x.how === "switch") ? null : t, at, shift: !!o?.shiftKey, ctrl: !!o?.ctrlKey, meta: !!o?.metaKey, detail: o?.detail ?? 1, made: now, first: now, double: false });
+  if (q.length === 1) armWait(tk);
   return true;
-}
-
-/** T-2404: a network the worker holds for the pointer's rest is wanted now by the first waiting click (not one for a
- * track run's own segments: the run goes on without it, unless the click is on one whose state is held) */
-function askNetwork(tk: Tools) {
-  const h = tk.waitingClicks[0], track = tool.peek() === "track";
-  if (!h || h.asked || (editsOut(track && tk.start ? tk.run : 0) === 0 && !(track && tk.ownTrackOut(h.at) === "held"))) return;
-  h.asked = true;
-  tk.client.placedNow();
 }
 
 function armWait(tk: Tools) {
@@ -131,10 +117,7 @@ export function tryClicks(tk: Tools) {
         break;
       }
       const late = performance.now() - h.first >= CLICK_WAIT_MAX_MS;
-      if (!late && mapBehind(tk, h.at)) {
-        askNetwork(tk);
-        break;
-      }
+      if (!late && mapBehind(tk, h.at)) break;
       if (late) console.warn("T-4214: a click waited its longest for the map; carried out on the map as it is", { edits: outDrop(), clicksOut: tk.clicksOut, placing: tk.placing });
       q.shift();
       if (q.length) q[0].first = performance.now();

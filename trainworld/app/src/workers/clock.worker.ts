@@ -27,7 +27,7 @@ import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
 import { apply, CLIP_GONE, CLIP_NEWER, CLIP_UNREADABLE, designOf, DROP_REFUSED, holdClip, freeEnds, INSERT_REFUSED, issues, MOVE_REFUSED, newLineShape, ORDER_REFUSED, VIA_REFUSED, viaWhy, paidFor, pisArr, reshapeFor, routeArgs, STATION_KIND } from "./clockEdits";
 import { newLineFare, pinFareRef, tidyLineFares, tidyStationFares } from "./clockFares";
-import { EARLY_WAIT_MS, followUp, goesAhead, guardedFollowUp, heldEdges, HOLD_MS, holdOn, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, passesHeld, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
+import { EARLY_WAIT_MS, followUp, goesAhead, guardedFollowUp, HOLD_MS, isPreview, isServiceOp, jumpsAhead, keepUntilState, later, passesFollowUp, previewStaleSeq, putPreviewStaleSeq, sendStale, settleOwedNow, stale, standAside, startNow, takeForced, waitsFollowUp, Waiting, whenStateWent } from "./clockFollowUp";
 import { blocksIn, blueprintPolylines, ensureBlocks, ensureMasks, ensureStreets, fetchWater, groundForBlueprint, masksComplete, masksForClip, masksIn, nodePoints, pumpBlocks, putLoadMaskWait, putPackBase, putTerrainBase, putViewBlocks, putViewZones, retryGroundNow, roadFeed, roadsUnder, routePoints, terrainIndexIntoModel, tintSent, VIEW_MARGIN_M, VIEW_SPAN_M, viewBlocks, viewZones, wakeStale, withMasks, worldWaterIntoModel, zonesOfPoints } from "./clockGround";
 import { STATION_PICK_HEADER, STATION_PICK_STRIDE } from "./infoRows";
 import { anchorMoves, edgeDrawn, forget, forgetDrawn, game, previewMarkRows, putAnchorMoves, putShiftFrom, putShiftWas, putView, restart, rowsCanGo, sendHome, sendOpened, sendRows, sendState, SHIFT_REACH, shiftFrom, SHIFTS_EXACT } from "./clockMain";
@@ -354,28 +354,18 @@ async function processMessage(msg: ToClock) {
     return;
   }
   await ready;
-  // T-2404: the track tool asks for the held state now: its pieces start (T-3803; a later early edit still joins it).
-  // T-4442: from the next task, not inside this message, so an edit sent right behind the ask (the click that waited for
-  // it) goes first
-  if (msg.kind === "release" && followUp && api && !modelDown) {
-    // (its hold over, so a ghost asked next does not hold it again)
-    if (followUp.held) followUp.held.until = performance.now();
-    if (!followUp.job) startNow(followUp);
-    return;
-  }
   // T-4214: a name its stations took when applied (or for a station refused, or another game's) has nothing left to do
   if (msg.kind === "stationName" && !nameOwed(msg.ticket, game)) return;
   // T-3803: a follow-up's first edit HOLD_MS ago: an edit neither joins it nor goes ahead of it any more, so its state
-  // still comes at most then (T-2404, T-2766) however quickly edits keep coming
+  // still comes at most then however quickly edits keep coming
   const due = !!followUp && msg.kind === "edit" && performance.now() - followUp.ask.at >= HOLD_MS;
   // T-4272: demand's results wait for the state; the page's money figures and the clock pass
-  if (followUp && waitsFollowUp(msg, followUp) && !(followUp.held && passesHeld(msg, followUp.held))) return keepUntilState(msg);
-  if (followUp && !jumpsAhead(msg) && !passesFollowUp(msg) && !(followUp.held && passesHeld(msg, followUp.held) && !due)) {
+  if (followUp && waitsFollowUp(msg)) return keepUntilState(msg);
+  if (followUp && !jumpsAhead(msg) && !passesFollowUp(msg)) {
     // T-3803: an edit goes ahead of a follow-up's state still to come or between its pieces
     if (!due && api && !modelDown && goesAhead(msg, followUp)) standAside(followUp);
     else await guardedFollowUp(due ? "due" : msg.kind === "query" ? "query:" + msg.q.what : msg.kind);
   }
-  if (msg.kind === "release") return;
   if (msg.kind === "leave") return await leave(msg);
   if (msg.kind === "stay") return await stay();
   if (!api) return;
@@ -403,8 +393,7 @@ async function processMessage(msg: ToClock) {
     await handle(msg);
     // T-1407: an edit's follow-up after the previews asked so far
     // (one still stepping goes on in its own tasks)
-    if (followUp?.held && !followUp.held.stops && isPreview(msg)) holdOn();
-    else if (followUp && !followUp.step && !followUp.held && !followUp.job && jumpsAhead(msg)) startNow(followUp);
+    if (followUp && !followUp.step && !followUp.job && jumpsAhead(msg)) startNow(followUp);
   } catch (err) {
     if (isPanic(err)) await recover(err, msg.kind, msg.kind === "edit" ? EDIT_UNDONE : MODEL_RESTORED, performance.now(), msg.kind === "edit");
     else send({ kind: "error", message: String(err) });
@@ -634,7 +623,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // an op of two edits (T-1899) says what both charged
   const charge = r === 0 ? charged ?? a.last_charge() : 0;
   const op = msg.op, seq = msg.seq;
-  const answer = (early?: boolean, held?: Float32Array[]) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(), charge, line, node, paid: paidFor(op), skipped, picked, pasted, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early, held }); // i18n-ignore
+  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(), charge, line, node, paid: paidFor(op), skipped, picked, pasted, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
   if (r !== 0) return answer();
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
@@ -668,14 +657,10 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // T-1407: the track tool's free segment is answered now (its next ghost needs only the model),
   // its state a moment later (a junction it pays for has its money's split read off that state)
   const early = !!msg.early && !trips;
-  // T-2404: its state held for the pointer's rest, its edges drawn as stand-ins meanwhile; not a
-  // segment that paid (a junction off built track splits built track, and the client reads the
-  // charge's split off the next state)
-  const hold = early && charge === 0;
-  if (early) answer(true, hold ? heldEdges() : undefined);
+  if (early) answer(true);
   // T-2766: a stop click's rows (the world, its money) and its answer after them, so the next click reads the stops
-  // this one left; the network, trips and boarding wait for the clicks to stop. T-4114: the rows a task later, after
-  // the clicks already queued, which share them (`rowsSoon`); the answers go with them (`Waiting.worldSent`)
+  // this one left; T-4114: the rows a task later, after the clicks already queued, which share them (`rowsSoon`); the
+  // answers go with them (`Waiting.worldSent`). Its network follows at once in pieces (T-4463).
   const stops = !!msg.rows && !early && !service && rowsCanGo();
   if (stops) rowsSoon();
   // T-3795: a change of periods redoes every line's boarding before the full state (about a second on New York's
@@ -714,8 +699,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // the boarding account's lines the edit moved (~1.5 ms a line; a train count on New York's
   // real save moves ~90 of them), a few a task, so a ghost asked meanwhile waits for one step;
   // a service edit's first step only before its state (T-3655)
-  trips && a.has_riders() ? editSteps(service) : undefined,
-  hold || stops, stops);
+  trips && a.has_riders() ? editSteps(service) : undefined);
 }
 
 async function handlePreviewMove(msg: Extract<ToClock, { kind: "previewNode" | "previewNodes" }>) {

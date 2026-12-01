@@ -158,21 +158,14 @@ Web first, so it can be shared as a link.
   did. The track tool's blueprint segment that changes no line for demand asks `early`: it is
   answered before its state, the tool asks the next ghost from the answer's node, and the ghost
   just placed is drawn as the stand-in for the new blueprint until the next network is set
-  (`Renderer.keepPreviewAsPlaced`). **Its state waits for the pointer to rest** [T-2404]: the
-  worker holds the follow-up while ghosts keep being asked, until none has been asked for 220 ms,
-  5 s after the first segment held, or a message other than a preview, a line query, demand's
-  results, the clock or the next early segment comes, which joins it (one state for both); the
-  hourly trips go without it, since a blueprint changes no line's run. A segment that paid (a
-  junction off built track) is not held. Each held segment is drawn as a stand-in: its ghost, or
-  the edges the early answer carries (`held`) when no ghost of it was answered
-  (`Renderer.addPlaced`). The tool asks for the state at once (`release`) when the run ends and
-  when the pointer comes within 24 px of a held segment away from the start, since the snap sees a
-  segment only once its state lands; a click there waits for that state as a waiting click does
-  (below) before it snaps. The client takes the state after the next paint (`ghostFirst`). **A stop click's rows go
+  (`Renderer.keepPreviewAsPlaced`). Its follow-up starts as soon as that ghost is answered (or after
+  `EARLY_WAIT_MS`, 30 ms, when none comes; T-4463 removed T-2404's 220 ms pointer-rest hold, since follow-ups build in
+  pieces a later edit goes ahead of). The client takes the state after the next paint (`ghostFirst`). **A stop click's rows go
   first** [T-2766]: the line tool's stop clicks ask `rows`; the worker applies the edit, posts a state
   of the rows alone (`rows`: world and money, no network, no trips; the renderer keeps its network)
   and then answers, so a refusal for money comes at its click. The rows go a task after the edit through the message
-  queue, so clicks already queued are applied first and share one rows state, their answers after it [T-4114].
+  queue, so clicks already queued are applied first and share one rows state, their answers after it [T-4114]. Its
+  network, trips and boarding follow at once in pieces (T-4463 removed T-2766's 500 ms stop-click hold).
   **Every edit's word goes first of all** [T-4145, T-4114]: right after an edit is applied, before anything else it
   sends, the worker posts `applied` (workers/clockWord.ts, one file per kind of edit: a line's new edges, edges and
   stations hidden or with a new look, station boxes, colours, the charge). The page shows edits ahead of the network
@@ -243,13 +236,12 @@ Web first, so it can be shared as a link.
   map spot once every such edit's patch is laid on or its network set (the same message order; game/pending.ts
   `editsOut`, map/toolWait.ts); waiting clicks go in order, each after the edits the one before sent. Every edit sent arms it (panels, drags and keys too, which never wait themselves); a click counts from the moment
   it is made until its tool has sent (a delete's question); a refusal ends the wait, and so does a
-  word saying no network follows (a service edit, a rename, a fare or loan edit). A waiting click asks the worker for a
-  network held for the pointer's rest. **A track run's next segment never waits** [T-4214 stage D]: it is sent at its
+  word saying no network follows (a service edit, a rename, a fare or loan edit). **A track run's next segment never waits** [T-4214 stage D]: it is sent at its
   own click from the end of the one before, named by that edit (`RouteEnd` "endOf"), which the worker reads at the apply
   as the node that edit's route ended at (workers/clockRunEnds.ts; edits apply in arrival order); a segment from the end
   of an edit refused or never applied is refused with nothing to say, and the page draws the run on from the refused
-  segment's start. A click (a tap, the touch bar's confirm) on the run's own track the map lacks yet, a segment still
-  unanswered or a held one (above), waits as any other [T-4311] (`Tools.ownTrackOut`). An undo or redo the run did not
+  segment's start. A click (a tap, the touch bar's confirm) on the run's own track the map lacks yet (a segment still
+  unanswered) waits as any other [T-4311] (`Tools.ownTrackOut`). An undo or redo the run did not
   send (Backspace's is its own) ends the run at its send, since it may take away the node the run goes on from, and so
   does a panic's rebuild (game/pending.ts `breakRun`). Stop clicks never count. A tool switch the player makes
   meanwhile (the toolbar, its keys, a panel's tool button, leaving a tool) waits its turn behind the waiting clicks, as
@@ -283,11 +275,10 @@ Web first, so it can be shared as a link.
   a read of it taken while the pointer was over that station (`clickPath`: the path once taken out or added, the return
   run's too), valid while no edit has been sent since it was asked, and asked again behind each click, since the worker
   answers in message order [T-4147, T-4097]; failing that, a first or last stop taken out from the network's stretches
-  when that network shows the world's stops. The line panel's Delete line hides the line at the click. The network, trips, boarding hour and demand's snapshot follow once no stop click has
-  come for 500 ms (5 s at most); a stop click before then joins them (one full state for the run),
-  and the line tool's reads of the lines (`stopTiers` and the like), demand's money results and the
-  clock pass it, anything else runs it first. Meanwhile the client holds every other read until no
-  stop click has been answered for 500 ms (the panels ask a dozen after each world). The clicked marker is drawn
+  when that network shows the world's stops. The line panel's Delete line hides the line at the click. The network, trips,
+  boarding hour and demand's snapshot follow at once in pieces (a click arriving before they finish goes ahead and shares
+  one full state; T-4463). While a stop click is unanswered, the client holds reads other than the line tool's
+  (`STOP_READS`) and releases them as soon as it is answered. The clicked marker is drawn
   in its new tier at the click (`StopMarkers.guessClick`, settled when the edit is answered) and a rows world
   rebuilds no demand layers (`worldIsRows`) [T-3159]. **A name edit's rows go first too** (`nameOnly`: a station,
   complex or line renamed, a station bound): rows, then the answer, then a state at once, unheld, with no trips and

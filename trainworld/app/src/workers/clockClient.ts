@@ -74,12 +74,8 @@ export function workerText(s: string | undefined): string | undefined {
 /** T-1815: the panels' account reads, held while track previews are asked */
 const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);
 const PANEL_HOLD_MS = 250;
-/** T-2766: the line tool's reads of the track model's lines, which a stop click has changed already */
+/** T-2766: the line tool's reads of the track model's lines, which pass while a stop click is out */
 const STOP_READS = new Set(["stopTiers", "linePlatforms", "stopGap", "insertStop", "clickPath", "passedStations", "orderGaps"]);
-/** T-2766: every other read waits until no stop click has been answered for this long, ms (the worker holds a stop
- * click's network as long): the panels ask a dozen after each world, 0.2 to 0.7 s of the worker's on New York's real
- * save, and the next click waited behind them */
-const STOP_HOLD_MS = 500;
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 /** T-3801: the panels' reads, asked again as the clock, the network or the account moves (docs/architecture.md
  * "Workers"). The worker answers in turn, so an edit waits behind every one sent before it: they wait on the page
@@ -133,9 +129,6 @@ export interface EditAnswer {
   pasted?: number[];
   /** T-1407: answered before the edit's state, which `world` does not hold yet */
   early?: boolean;
-  /** T-2404: an early answer whose state waits for the pointer's rest: the blueprint edges it made
-   * or changed, local x, y, z each, for their stand-ins */
-  held?: Float32Array[];
 }
 
 /** A preview's answer: the worker's "preview" message, but for the sequence number and what only the
@@ -1205,7 +1198,7 @@ export class ClockClient {
         // (an early answer's world comes with its state, T-1407)
         if (msg.ok && msg.charge > 0 && msg.early) this.earlyShares = { seq: msg.seq, line: msg.line, paid: msg.paid };
         else if (msg.ok && msg.charge > 0 && world.value) this.post({ kind: "chargeShares", seq: msg.seq, ...chargeShares(this.worldBefore, world.value, msg.line, msg.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, held: msg.held, pasted: msg.pasted });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, pasted: msg.pasted });
         break;
       }
       case "preview": {
@@ -1248,20 +1241,23 @@ export class ClockClient {
   private lastPreviewAt = -Infinity;
   private heldReads = new Map<string, { q: Extract<ToClock, { kind: "query" }>["q"]; res: ((d: Float64Array) => void)[]; soon: boolean }>();
   private heldTimer = 0;
-  /** T-2766: stop clicks sent and not yet answered, when the last was sent, and when the last was answered */
+  /** T-2766: stop clicks sent and not yet answered, and when the last was sent */
   private stopsOut = 0;
   private lastStopSent = -Infinity;
-  private lastStopAt = -Infinity;
   /** a stop click unanswered (for at most 10 s: a worker that never answers holds no read for ever) */
   private stopOut = () => this.stopsOut > 0 && performance.now() - this.lastStopSent < 10000;
   private holdsRead(what: string): boolean {
     const now = performance.now();
-    if (this.stopOut() || now - this.lastStopAt < STOP_HOLD_MS) return !STOP_READS.has(what);
+    if (this.stopOut()) return !STOP_READS.has(what);
     return PANEL_READS.has(what) && (now - this.lastPreviewAt < PANEL_HOLD_MS || this.heldReads.size > 0);
   }
   private releaseHeld() {
     this.heldTimer = 0;
-    const wait = this.stopOut() ? STOP_HOLD_MS : Math.max(this.lastPreviewAt + PANEL_HOLD_MS, this.lastStopAt + STOP_HOLD_MS) - performance.now();
+    if (this.stopOut()) {
+      this.heldTimer = setTimeout(() => this.releaseHeld(), 50) as unknown as number;
+      return;
+    }
+    const wait = this.lastPreviewAt + PANEL_HOLD_MS - performance.now();
     if (wait > 0) {
       this.heldTimer = setTimeout(() => this.releaseHeld(), wait) as unknown as number;
       return;
@@ -1377,7 +1373,11 @@ export class ClockClient {
       this.stopsOut++;
       this.lastStopSent = performance.now();
       this.post({ kind: "edit", seq, op, rows: true, ...stamp });
-      return new Promise((res) => this.pending.set(seq, (a) => { this.stopsOut--; this.lastStopAt = performance.now(); res(a); }));
+      return new Promise((res) => this.pending.set(seq, (a) => {
+        this.stopsOut--;
+        if (this.stopsOut === 0 && this.heldReads.size) { clearTimeout(this.heldTimer); this.releaseHeld(); }
+        res(a);
+      }));
     }
     this.post(early === true ? { kind: "edit", seq, op, early, ...stamp } : early === "click" ? { kind: "edit", seq, op, click: true, ...stamp } : { kind: "edit", seq, op, ...stamp });
     this.sent.set(seq, { what: op.op, at: performance.now() });
@@ -1419,11 +1419,6 @@ export class ClockClient {
     clearTimeout(this.previewTimer);
     this.previewTimer = 0;
     this.staleInFlight();
-  }
-
-  /** T-2404: the state of segments placed early, held while the ghost is asked, wanted now */
-  placedNow() {
-    this.post({ kind: "release" });
   }
 
   /** the preview in flight, and whether the worker was told it is no longer wanted (T-1039) */

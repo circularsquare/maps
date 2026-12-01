@@ -176,27 +176,12 @@ const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs
   }
   ok(!fu.passesFollowUp({ kind: "riders" }) && !fu.passesFollowUp({ kind: "edit", op: { op: "undo" } }), "passesFollowUp false for riders and edit");
 
-  // waitsFollowUp (unheld vs held)
-  const unheld = {};
-  const heldBp = { held: { until: 1000, stops: false } };
-  ok(fu.waitsFollowUp({ kind: "riders" }, unheld) && fu.waitsFollowUp({ kind: "riders" }, heldBp), "riders always waitsFollowUp");
-  ok(fu.waitsFollowUp({ kind: "transfers" }, unheld) && fu.waitsFollowUp({ kind: "transfers" }, heldBp), "transfers always waitsFollowUp");
-  ok(fu.waitsFollowUp({ kind: "epoch" }, unheld) && !fu.waitsFollowUp({ kind: "epoch" }, heldBp), "epoch waits only when not held");
-  ok(fu.waitsFollowUp({ kind: "query", q: { what: "today" } }, unheld), "non-jump query waits when unheld");
-  ok(!fu.waitsFollowUp({ kind: "query", q: { what: "removal" } }, unheld), "removal query jumps instead of waiting");
-  ok(!fu.waitsFollowUp({ kind: "query", q: { what: "today" } }, heldBp), "query does not waitFollowUp when held (handled by passesHeld)");
-
-  // passesHeld: blueprint hold vs stop-click hold
-  const bp = { until: 1000, stops: false };
-  const stops = { until: 1000, stops: true };
-  ok(fu.passesHeld({ kind: "edit", early: true, op: { op: "addRoute" } }, bp), "early edit passes blueprint hold");
-  ok(!fu.passesHeld({ kind: "edit", early: false, op: { op: "addRoute" } }, bp), "non-early edit breaks blueprint hold");
-  ok(fu.passesHeld({ kind: "query", q: { what: "today" } }, bp) && !fu.passesHeld({ kind: "query", q: { what: "stopTiers" } }, bp), "blueprint hold passes HELD_QUERIES only");
-  ok(fu.passesHeld({ kind: "riders" }, bp) && !fu.passesHeld({ kind: "riders" }, stops), "riders passes blueprint hold but not stop hold");
-  ok(fu.passesHeld({ kind: "edit", rows: true, op: { op: "toggleStop" } }, stops), "rows edit passes stop hold");
-  ok(!fu.passesHeld({ kind: "edit", early: true, op: { op: "addRoute" } }, stops), "early non-rows edit breaks stop hold");
-  ok(fu.passesHeld({ kind: "query", q: { what: "stopTiers" } }, stops) && !fu.passesHeld({ kind: "query", q: { what: "today" } }, stops), "stop hold passes STOP_QUERIES only");
-  ok(fu.passesHeld({ kind: "chargeShares" }, stops) && !fu.passesHeld({ kind: "chargeShares" }, bp), "chargeShares passes stop hold, not blueprint hold");
+  // waitsFollowUp
+  ok(fu.waitsFollowUp({ kind: "riders" }), "riders waitsFollowUp");
+  ok(fu.waitsFollowUp({ kind: "transfers" }), "transfers waitsFollowUp");
+  ok(fu.waitsFollowUp({ kind: "epoch" }), "epoch waitsFollowUp");
+  ok(fu.waitsFollowUp({ kind: "query", q: { what: "today" } }), "non-jump query waitsFollowUp");
+  ok(!fu.waitsFollowUp({ kind: "query", q: { what: "removal" } }), "removal query jumps instead of waiting");
 
   // goesAheadRule
   const baseEnv = { net: true, hasPostedNet: true, hasShift: false, game: 7, isService: (op) => op.op === "setTrainCount" };

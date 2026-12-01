@@ -710,7 +710,6 @@ export type FromClock =
       picked?: number[];
       ms?: Record<string, number>;
       early?: boolean;
-      held?: Float32Array[];
       /** T-1447: a pasteClip's `TrackApi.last_paste` */
       pasted?: number[];
     }
