@@ -11,7 +11,7 @@ import { F_HOLE, F_MEMBER } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
 import { LEVEL_OF_GLSL } from "./levelCode";
 import { LEVEL_MAX } from "../game/types";
-import { TURNBACK_M } from "./terminalBays";
+import { BAY_RUNS_ON, TURNBACK_M } from "./terminalBays";
 import { ONE_BULGE_K, ONE_BUMP, ONE_END, PASS_LEAD_M, PLATFORM_POINTS, SEL_GLOW_PX, SEL_OUTLINE_PX, SHAPE_GLSL, ST_BUILDING, ST_FLIP, ST_BUFFER, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_PASSING, ST_ROOM, ST_SINGLE, ST_SPAN, ST_TERMINAL, ST_TRAM, SPAN_MIN_EXTRA_PX, TRAM_BOX, TERMINAL_CAP, TERMINAL_EAR } from "./stationGeometry";
 import { PROFILES_PER_LINE, PROFILES_PER_RUN } from "./profiles";
 
@@ -1246,6 +1246,12 @@ vec2 lineAtX(vec4 L, float d) {
   if (d < 0.0 && k > 1e-3) { vec2 a = lineAt(L, 0.0); return a + (a - lineAt(L, k)) * -d / k; }
   return lineAt(L, d);
 }
+/** T-4816: where trains carry on forward at a run's end into the other run's row \`O\`, switch past the end to \`O\`. */
+void rowAt(vec4 L, vec4 O, bool cs, bool ce, float d, out vec4 R, out float rd) {
+  if (d > L.z && ce) { R = O; rd = d - L.z; }
+  else if (d < 0.0 && cs) { R = O; rd = O.z + d; }
+  else { R = L; rd = d; }
+}
 
 /** T-2980: how far across to its own track the point \`x\` m along run 0 of a train \`trainM\` long is
  * drawn (1 its own, -1 the other, between on a crossover or a siding's lead): crossing the scissors
@@ -1302,14 +1308,25 @@ void main() {
   d = centre;
   float offsetM = u_detail ? (float(car) + 0.5) * pitchM - totalM * 0.5 : 0.0;
   float carD = u_detail ? centre + offsetM : d;
+  // T-4816: at an end where trains carry on forward into the other run, continue past L onto O instead of straight off
+  bool contStart = g_run == 0 && a_bay.x < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
+  bool contEnd = g_run == 0 && a_bay.z < ${(BAY_RUNS_ON + 0.5).toFixed(1)};
+  vec4 O = vec4(0.0);
+  if (contStart || contEnd) {
+    if (g_own) O = texelFetch(u_lines, tc(line, ${LINES_W}), 0);
+    else if (u_back_base > 0 && line < u_back_base) O = texelFetch(u_lines, tc(u_back_base + line, ${LINES_W}), 0);
+    if (O.y <= 1.5) { contStart = false; contEnd = false; }
+  }
+  vec4 Rc; float dc;
+  rowAt(L, O, contStart, contEnd, carD, Rc, dc);
   // T-3420: a car on a hidden level is not drawn, one on a ramp toward it fades out
   float lvShown = 1.0;
   if (u_level_hide != 0) {
-    int sl = int(L.x + clamp(floor(clamp(carD, 0.0, L.z) / max(L.w, 1e-6)), 0.0, max(L.y - 1.0, 0.0)));
+    int sl = int(Rc.x + clamp(floor(clamp(dc, 0.0, Rc.z) / max(Rc.w, 1e-6)), 0.0, max(Rc.y - 1.0, 0.0)));
     lvShown = levelShown(texelFetch(u_slevel, tc(sl, ${TEX_W}), 0).x);
     if (lvShown <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   }
-  vec2 p = lineAtX(L, carD);
+  vec2 p = lineAtX(Rc, dc);
   // local units per metre of ground where the train is (T-307: mercator's scale, 1 / cos(lat))
   float kM = cosh(u_psi0 - p.y * ${PSI_PER_UNIT.toExponential(9)});
   // Both representations share the same width: splitting into cars must not shrink the train.
@@ -1318,13 +1335,16 @@ void main() {
   if (u_detail) px.x = max(bus ? 2.8 * BUS_LEN * u_dpr : 2.0 * u_dpr, pitchM * (bus ? 1.2 : 1.0) * kM * u_px_per_unit - (tram ? 0.0 : max(1.5 * u_dpr, kM * u_px_per_unit)));
   // on its own track as double track parts (T-658): narrowing to its true 3 m, so two trains
   // passing never touch, and keeping to its side of its direction of travel (T-319, u_keep)
-  vec4 lb = laneAt(L, carD);
+  vec4 lb = laneAt(Rc, dc);
   float lane = u_lane.y * lb.x;
   px.y = mix(px.y, (tram ? 2.4 : 3.0) * kM * u_px_per_unit, lane);
   // Heading along the chord between the train's two ends (as its bogies sit on the track), not
   // the sample segment under its centre, which turns in steps on curves (T-047).
   float h = max(0.5 * px.x / u_px_per_unit / kM, 1.0);
-  vec2 back = lineAtX(L, carD - h), front = lineAtX(L, carD + h);
+  vec4 Rb, Rf; float db, df;
+  rowAt(L, O, contStart, contEnd, carD - h, Rb, db);
+  rowAt(L, O, contStart, contEnd, carD + h, Rf, df);
+  vec2 back = lineAtX(Rb, db), front = lineAtX(Rf, df);
   vec4 c = project(p);
   vec4 cb = project(back);
   vec4 cf = project(front);
@@ -1337,9 +1357,9 @@ void main() {
   // T-2182: its two ends each shifted by the band there, so a train easing sideways with its band
   // turns with it rather than sliding crabwise
   float side = (g_run == 0 ? -1.0 : 1.0) * u_keep;
-  vec4 lbb = laneAt(L, carD - h), lbf = laneAt(L, carD + h);
+  vec4 lbb = laneAt(Rb, db), lbf = laneAt(Rf, df);
   float pxm = kM * u_px_per_unit;
-  float shB = shiftAt(lbb, side, acrossAt(carD - h, totalM)) + trackPx(L, carD - h, pxm), shF = shiftAt(lbf, side, acrossAt(carD + h, totalM)) + trackPx(L, carD + h, pxm);
+  float shB = shiftAt(lbb, side, acrossAt(carD - h, totalM)) + trackPx(Rb, db, pxm), shF = shiftAt(lbf, side, acrossAt(carD + h, totalM)) + trackPx(Rf, df, pxm);
   if (shB != shF) {
     bs += nrm * shB;
     fs += nrm * shF;
@@ -1351,7 +1371,7 @@ void main() {
       sl = sl2;
     }
     // (the ends back in the frame of the train's own centre, unshifted, for the bend below)
-    float shC0 = shiftAt(lb, side, acrossAt(carD, totalM)) + trackPx(L, carD, pxm);
+    float shC0 = shiftAt(lb, side, acrossAt(carD, totalM)) + trackPx(Rc, dc, pxm);
     bs -= nrm * shC0;
     fs -= nrm * shC0;
   }
@@ -1379,7 +1399,7 @@ void main() {
     k = clamp(k, -0.8 / halfq.y, 0.8 / halfq.y);
   }
   vec2 q = vec2(corner.x * halfq.x * (1.0 + halfq.y * abs(k)), corner.y < 0.0 ? min(0.0, ends) - halfq.y : max(0.0, ends) + halfq.y);
-  float shift = shiftAt(lb, side, acrossAt(carD, totalM)) + trackPx(L, carD, pxm);
+  float shift = shiftAt(lb, side, acrossAt(carD, totalM)) + trackPx(Rc, dc, pxm);
   c.xy += (sdir * q.x + nrm * (q.y + shift)) / half_vp * c.w;
   gl_Position = c;
   v_uv = q;

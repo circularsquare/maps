@@ -35,7 +35,7 @@ function endLook(m: Mix, e: TerminalEnd | null) {
   if (!e) return m.int(-1);
   m.int(e.kind);
   m.num(e.p);
-  m.int((e.thru ? 1 : 0) | (e.cross ? 2 : 0) | (e.single ? 4 : 0));
+  m.int((e.thru ? 1 : 0) | (e.cross ? 2 : 0) | (e.single ? 4 : 0) | (e.runsOn ? 8 : 0));
 }
 
 /** per line, what its places depend on: its own trips' version and ends, and each group it ends at: its lines, their ends and

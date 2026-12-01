@@ -196,6 +196,8 @@ export function patchSplits(prev: SplitState, redo: Iterable<number>, rowOf: (id
 /** Places at a line's end: the arriving train's own track, or the other track (it crosses the
  * scissors on the way in). */
 export const BAY_OWN = 0, BAY_OTHER = 1;
+/** T-4816: negative bay code marking an end where trains carry on forward into the other run (not a bay, ignored by `acrossAt` and the guard). */
+export const BAY_RUNS_ON = -2;
 /** A trip's place distance (the 2nd and 4th number of its `BAY_STRIDE`) at a through station is
  * written as `-p - 1`, so below 0 marks an end the track runs on past, where the train stands with
  * its middle at the stop and may be drawn that far over the line's end (T-3053). */
@@ -232,6 +234,8 @@ export interface TerminalEnd {
   /** T-3202: a station on single track that splits (`splitsAt`), its two places the two tracks: each
    * arriving train takes the one free longest, so the one it meets there is on the other */
   single?: boolean;
+  /** T-4816: trains carry on forward into the other run here (no bay; the train shader continues past the end along the other run's row) */
+  runsOn?: boolean;
 }
 
 /** T-4291: the rows `terminalEnds` reads, by id (the clock worker's kept ones), in place of going over every edge and node:
@@ -265,8 +269,9 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
     const last = l.stops.length - 1;
     if (!l.ok || last < 1 || !l.path.length || l.stops[0] === l.stops[last]) continue;
     const at = (run: 0 | 1): TerminalEnd | null => {
-      // (T-4811: where the trains carry on round into the other run, none stands in a bay)
-      if (l.runRows?.runsOn[run]) return null;
+      // (T-4811: where the trains carry on round into the other run, none stands in a bay;
+      // T-4816: still mark the end so the train shader continues the consist along the other run's row)
+      if (l.runRows?.runsOn[run]) return { group: -1, kind: 0, p: 1e6, thru: true, cross: false, runsOn: true };
       const node = nodeOf.get(run === 0 ? l.stops[last] : l.stops[0]);
       const entry = run === 0 ? l.path[l.path.length - 1] : l.path[0];
       const edge = edgeOf.get(entry >> 1);
@@ -398,15 +403,23 @@ export function assignBays(cur: Float32Array, epoch: number, prev: Float32Array 
   }
   for (const t of trips) {
     const line = profileLine(t.profile), run = profileRun(t.profile);
-    const end = ends.get(line)![run];
+    const pair = ends.get(line)!;
+    const prevEnd = pair[1 - run];
+    if (t.i >= 0 && prevEnd?.runsOn) {
+      out[t.i * BAY_STRIDE] = BAY_RUNS_ON;
+      out[t.i * BAY_STRIDE + 1] = -prevEnd.p - 1;
+    }
+    const end = pair[run];
     if (!end) continue;
     const code = endCode.get(t);
     const pEnc = end.thru ? -end.p - 1 : end.p;
     if (t.i >= 0) {
-      if (code !== undefined) out[t.i * BAY_STRIDE + 2] = code + 4 * (end.group + 1);
+      if (end.runsOn) out[t.i * BAY_STRIDE + 2] = BAY_RUNS_ON;
+      else if (code !== undefined) out[t.i * BAY_STRIDE + 2] = code + 4 * (end.group + 1);
       out[t.i * BAY_STRIDE + 3] = pEnc;
     }
     // its train's next trip leaves from where it stood: the arriving track is that trip's other one
+    if (end.runsOn) continue;
     const nt = nextOf(t);
     if (!nt || nt.i < 0) continue;
     out[nt.i * BAY_STRIDE + 1] = pEnc;
