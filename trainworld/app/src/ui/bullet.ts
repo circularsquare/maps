@@ -47,12 +47,14 @@ export interface BulletText {
 let ctx: CanvasRenderingContext2D | null = null;
 let family = "";
 const cache = new Map<string, BulletText | null>();
+const inkCache = new Map<string, { up: number; down: number } | null>();
 /** fonts and symbols asked of `document.fonts.load` once, so a face that never loads asks once */
 const loading = new Set<string>();
 
 function forget() {
   family = "";
   cache.clear();
+  inkCache.clear();
   bulletEpoch.value++;
 }
 function watchRatio() {
@@ -79,7 +81,7 @@ function faceLoaded(e: Event) {
   const hits = (text: string) => { for (const ch of text) { const c = ch.codePointAt(0)!; if (ranges.some(([lo, hi]) => c >= lo && c <= hi)) return true; } return false; };
   let dropped = false;
   for (const key of cache.keys()) if (hits(key.split("|").slice(3).join("|"))) { cache.delete(key); dropped = true; }
-  if (dropped) bump();
+  if (dropped) { inkCache.clear(); bump(); }
 }
 /** one redraw for the symbols measured in a fallback whose faces came in together */
 let bumpSoon = false;
@@ -142,14 +144,19 @@ export function inkBox(text: string, fontPx: number): { up: number; down: number
   ctx ??= document.createElement("canvas").getContext("2d");
   if (!ctx) return null;
   family ||= getComputedStyle(document.body).fontFamily;
+  const latin = /^[ -~À-ɏ]+$/.test(text);
+  const key = `${family}|${fontPx}|${latin ? "H" : text}`;
+  const hit = inkCache.get(key);
+  if (hit !== undefined) return hit;
   // i18n-ignore (CSS)
   ctx.font = `700 ${MEASURE_PX}px ${family}`;
   ctx.textBaseline = "alphabetic";
   const k = fontPx / MEASURE_PX;
-  const latin = /^[ -~À-ɏ]+$/.test(text);
   const m = ctx.measureText(latin ? "H" : text);
   const up = m.actualBoundingBoxAscent * k, down = latin ? 0 : m.actualBoundingBoxDescent * k;
-  return Number.isFinite(up + down) ? { up, down } : null;
+  const res = Number.isFinite(up + down) ? { up, down } : null;
+  inkCache.set(key, res);
+  return res;
 }
 
 /** `bulletText` when it is measured already; else null (the caller draws plain text for now) and it is

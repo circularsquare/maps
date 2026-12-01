@@ -198,6 +198,7 @@ export function LinesTab() {
   // so a column the gear turned off (or one a language makes wider) moves the point. 92 is the name's
   // share plus the bullet and padding.
   const boxRef = useRef<HTMLDivElement>(null);
+  const headKey = useRef("");
   const fitMoney = () => {
     const box = boxRef.current;
     if (!box) return;
@@ -209,12 +210,19 @@ export function LinesTab() {
     if (box.clientWidth < need) box.dataset.nomoney = "1";
   };
   useEffect(() => {
-    fitMoney();
     const box = boxRef.current;
     if (!box || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(fitMoney);
     ro.observe(box);
     return () => ro.disconnect();
+  }, [!!w]);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const k = box.className + "|" + (box.querySelector(".sort-head")?.children.length ?? 0);
+    if (k === headKey.current) return;
+    headKey.current = k;
+    fitMoney();
   });
   if (!w) return null;
   // T-1926: each line's numbers come after their count, in `nums`' order
