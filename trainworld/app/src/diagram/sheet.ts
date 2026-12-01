@@ -396,8 +396,17 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
   const capM = 2000 * Math.pow(E / 4.5e6, 0.62) * 1000;
 
   // ---- what each station needs, pitches per metre: the dial's hop lengths (the median over its hops), or its room
-  // beside its 4 nearest (strokes + gap pitches over their distance, the median, times `core`), the larger
+  // beside its 4 nearest (strokes + hub room + gap pitches over their distance, the median, times `core`), the larger
   const strokes = new Uint16Array(n), deg = new Int32Array(n + 1), hopLen = new Float64Array(2 * nE), hopAt = new Int32Array(n + 1);
+  const hubRoom = new Float64Array(n);
+  {
+    const stopCols: Set<string>[] = Array.from({ length: n }, () => new Set());
+    for (const ln of g.lines) {
+      for (let i = 0; i < ln.chain.length; i++) if (ln.stop[i]) stopCols[ln.chain[i]].add(ln.colour);
+    }
+    // T-2246: busy interchanges need extra room for multi-direction bundles, pills and their name at the opening zoom
+    for (let i = 0; i < n; i++) if (stopCols[i].size >= 2) hubRoom[i] = Math.min(5, 1.2 * (stopCols[i].size - 1));
+  }
   const Tlen = (l: number) => 1000 * Math.pow(l / 1000, 1 - 0.7 * o.dial);
   const tg = new Float64Array(nE);
   {
@@ -450,7 +459,7 @@ export function rubberSheet(g: DiagramGraph, ground: SheetGround, o: SheetOption
         if ((cnt >= 4 && (r - 1) * cs > bd[3]) || cnt >= n - 1) break;
       }
       d4[i] = cnt ? bd[cnt - 1] : 5000;
-      for (let k = 0; k < cnt; k++) tmp[k] = ((strokes[i] + strokes[bj[k]]) / 2 + o.gap) / bd[k];
+      for (let k = 0; k < cnt; k++) tmp[k] = ((strokes[i] + hubRoom[i] + strokes[bj[k]] + hubRoom[bj[k]]) / 2 + o.gap) / bd[k];
       const sRoom = cnt ? (E < 6e5 ? o.core : o.coreCountry) * median(tmp.subarray(0, cnt)) : 0;
       sSt[i] = Math.max(sDial, sRoom);
     }

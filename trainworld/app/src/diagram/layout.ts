@@ -135,8 +135,9 @@ const SEP_GAP = 0.5, ADJ_GAP = 1.25;
 const LEG_MIN = 2;
 /** a first layout's loading bar: where A ends and B ends, as shares of the layout's time */
 const PROGRESS_A = 0.2, PROGRESS_B = 0.7;
-/** a rebuild's spacing terms each move the drawing at most this many hops from the last drawing */
-const SEP_CAP = 0.3;
+/** a rebuild's spacing terms each move the drawing at most this many hops from the last drawing; on the rubber sheet
+ * (T-2246) allow a wider cap so busy hubs can clear overlapping pills and reserve label space while staying near the sheet */
+const SEP_CAP = 0.3, SEP_CAP_SHEET = 2;
 /** a rebuild keeps to the last drawing when at least this share of its nodes were in it */
 const PREV_SHARE = 0.9;
 /** T-2289: a station is in a city when at least URBAN_N others lie within URBAN_M of it in reality; a
@@ -444,6 +445,12 @@ function prep(g: DiagramGraph, o: LayoutOptions): Prep {
     hw[g.ea[e]] = Math.max(hw[g.ea[e]], h);
     hw[g.eb[e]] = Math.max(hw[g.eb[e]], h);
   }
+  // T-2246: multi-colour interchanges need extra clearance around their pills for crossing bundles and names at the opening zoom
+  const stopCols: Set<string>[] = Array.from({ length: n }, () => new Set());
+  for (const ln of g.lines) {
+    for (let i = 0; i < ln.chain.length; i++) if (ln.stop[i]) stopCols[ln.chain[i]].add(ln.colour);
+  }
+  for (let i = 0; i < n; i++) if (stopCols[i].size >= 2) hw[i] += Math.min(2.5, 0.6 * (stopCols[i].size - 1)) * pu;
   // the lonely stretches between cities drawn shorter, after the pitch is set from every hop (T-2289)
   const parts = cityParts(g);
   const lonely = parts.lonely;
@@ -1287,7 +1294,7 @@ function separate(g: DiagramGraph, P: Prep, raw: number[][], r: Routed, bx: Floa
   /** Hildreth's row-action method (dual coordinate ascent): each term's own correction taken back,
    * the term met the least way, its correction kept; the sweeps converge to the drawing nearest X0
    * that meets every term, which moves little when X0 moves little */
-  const cap = prev ? SEP_CAP * median(P.L) : Infinity;
+  const cap = prev ? (P.sepPairs ? SEP_CAP_SHEET : SEP_CAP) * median(P.L) : Infinity;
   const hild = (X: Float64Array, F: Rows) => {
     let worst = 0;
     const { start, idx, c, t, eq, n2, sq, mu } = F;

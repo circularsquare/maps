@@ -548,7 +548,9 @@ notes/T-2580.md; below), in place of The layout's A and blocks' stage, the Zone 
 sheet is posted as a `sheet` message too, which the page keeps as `window.twSheet` for checks. The loading bar follows
 the sheet (a tenth), the lines and the carry (seven tenths) and the map.
 
-- **The field**: the scale each station asks (its room, `gap` and `core`, at the dial's 0.5), times its **centre
+- **The field**: the scale each station asks (its room, `gap` and `core`, at the dial's 0.5, with extra room at
+  multi-colour interchanges — `1.2` pitches per extra colour, up to `5` — so busy hubs have space for their bundles,
+  pills and name at the opening zoom, T-2246), times its **centre
   zoom** (T-3345, Anita, 2026-11-12: "ok can do bigger centers, looks nice"): the median distance to the 4th nearest
   station over its own, to the power 0.8, kept within 0.6 to 3, so a crowded core is drawn about twice as big per km as
   its lonely branches (London 1.45 to 1.98, New York 1.79 to 2.03); spread as a smooth field
@@ -583,7 +585,9 @@ the sheet (a tenth), the lines and the carry (seven tenths) and the map.
 - **The lines on the sheet**: the layout's octilinear stages (B, the snap, the routing, the separation, the order) run as a
   rebuild from the stations' sheet places, on the graph with those places (a pitch the sheet's pitch): each hop's target
   its length on the sheet (the dial at 0), no A and no blocks' stage, B holding each station to its sheet place at 2 (a
-  rebuild's 0.05), and the separation keeping near the sheet's places. None of the layout's own water terms; instead
+  rebuild's 0.05), multi-colour interchanges carrying extra half-width (`0.6` pitches per extra colour, up to `2.5`) and
+  the separation keeping near the sheet's places with a 2-hop cap (T-2246; an edit rebuild's is 0.3) so busy hubs clear
+  overlapping pills and leave pockets for their names. None of the layout's own water terms; instead
   **water-gap pairs**: each station (on land: its real place's, or the nearest land within 1 km) with its 6 nearest
   stations within 40 pitches on the sheet with water on the straight way between them on the ground keeps at least 0.8
   of their sheet gap along the sheet's direction between them, in B (weight 3) and as a term of the separation. So
