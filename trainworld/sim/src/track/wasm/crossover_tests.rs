@@ -1748,3 +1748,120 @@ fn t5049_cleanup_after_reload_quad_twin_crossover() {
     assert_eq!(quads_after.len(), 1, "all 4-track split pieces must rejoin once all crossovers are cleaned up");
     assert!(!b.w.net.edge_recs[quads_after[0] as usize].own_ways(), "frozen 4-track ways must be restored");
 }
+
+/// T-5176: a 1-platform terminus on double track (south track at `stops[0]`, south track at `stops.last()` in both
+/// stop orders, and both ends 1-platform on opposite tracks) orients its auto-crossover into the served platform track,
+/// sets only the served platform slot two-way, routes trains continuously over the real crossover edge, and emits
+/// `line_run_rows` strictly on the served platform track and crossover edge (never `MIRROR` or `pair >= 0` on the stub).
+#[test]
+fn t5176_one_platform_terminus_orients_crossover_onto_served_platform() {
+    use super::draw::TEMPLATE_SINGLE;
+    use super::runrows::{MIRROR, ROW};
+    use crate::track::net::{path_edge, path_key};
+
+    // (label, w_plat_slot, e_plat_slot, reverse_order): None = 2-platform station, Some(0) = North, Some(1) = South
+    let cases: [(&str, Option<usize>, Option<usize>, bool); 4] = [
+        ("south-1plat at stops[0] (W->E)", Some(1), None, false),
+        ("south-1plat at stops.last() (W->E)", None, Some(1), false),
+        ("south-1plat at stops.last() (E->W)", Some(1), None, true),
+        ("south-1plat at stops[0] + north-1plat at stops.last() (W->E)", Some(1), Some(0), false),
+    ];
+
+    for (label, w_slot, e_slot, rev) in cases {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        let k = a.w.net.k_at(0.0);
+        let place_station = |a: &mut TrackApi, x: f64, name: &str, plat_slot: Option<usize>| {
+            if let Some(slot) = plat_slot {
+                let y = slot_y(a, 2, slot) + if slot == 0 { 2.0 * k } else { -2.0 * k };
+                assert_eq!(a.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SINGLE, 1, x, y), 0, "{label} {name}: {}", a.issues());
+            } else {
+                assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{label} {name}: {}", a.issues());
+            }
+        };
+        place_station(&mut a, 800.0, "W", w_slot);
+        place_station(&mut a, 3200.0, "E", e_slot);
+        assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
+        let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+        let stops = if rev { [es, w] } else { [w, es] };
+
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &stops, 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issues());
+        assert!(!a.line_broken(l), "{label}: line broken");
+
+        let xs = singles(&a);
+        assert_eq!(xs.len(), 2, "{label}: expected 2 turnback crossovers, got {xs:?}");
+        let tb_xos = a.line_turnback_crossovers(l);
+        assert_eq!(tb_xos.len(), 2, "{label}: line_turnback_crossovers must find both crossovers, got {tb_xos:?}");
+
+        let fwd = a.w.net.line_path(l).to_vec();
+        let (_, back) = a.w.net.back_run(l).expect("return run");
+        assert!(a.w.net.turn_ok(*fwd.last().unwrap(), back[0]), "{label}: physical turn_ok at stops.last()");
+        assert!(a.w.net.turn_ok(*back.last().unwrap(), fwd[0]), "{label}: physical turn_ok at stops[0]");
+
+        // Both crossover edges must be physically traversed by the line's runs.
+        let used_edges: Vec<u32> = fwd.iter().chain(&back).map(|&p| path_edge(p)).collect();
+        for &xo in &xs {
+            assert!(used_edges.contains(&xo), "{label}: crossover {xo} must be traversed by fwd or back");
+        }
+
+        // Verify each 1-platform terminus stub: only its served platform slot is two-way (`way == 3`),
+        // `drawn_by_track` is true, and every PathEntry & line_run_rows entry on the stub uses only that served track.
+        let rr = a.line_run_rows(l);
+        assert!(!rr.is_empty(), "{label}: line_run_rows empty");
+        assert_eq!(rr[0] as u32 & MIRROR as u32, 0, "{label}: must not collapse to MIRROR");
+        let n0 = rr[1] as usize;
+        let own_rows: Vec<&[f64]> = rr[2..2 + n0 * ROW].chunks(ROW).collect();
+        let at1 = 2 + n0 * ROW;
+        let n1 = rr[at1] as usize;
+        let back_rows: Vec<&[f64]> = rr[at1 + 1..at1 + 1 + n1 * ROW].chunks(ROW).collect();
+        assert!(n1 > 0, "{label}: back rows must be sent");
+        for &xo in &xs {
+            assert!(
+                own_rows.iter().chain(&back_rows).any(|r| r[0] as u32 == xo),
+                "{label}: line_run_rows must include real crossover {xo}"
+            );
+        }
+
+        for (st_name, st_node, plat_slot) in [("W", w, w_slot), ("E", es, e_slot)] {
+            let Some(served_slot) = plat_slot else { continue };
+            let (stub, _) = a.w.net.anchor_of(st_node).expect("anchor stub");
+            let ways = a.w.net.slot_ways(stub);
+            assert_eq!(ways[served_slot], 3, "{label} {st_name}: served slot {served_slot} must be two-way, got {ways:?}");
+            assert_ne!(ways[1 - served_slot], 3, "{label} {st_name}: unserved slot must stay one-way, got {ways:?}");
+            assert!(a.w.net.drawn_by_track(stub), "{label} {st_name}: 1-plat stub must be drawn_by_track");
+
+            let served_key = a.w.net.edge_recs[stub as usize].recs()[served_slot].key;
+            let stub_entries: Vec<_> = fwd.iter().chain(&back).copied().filter(|&p| path_edge(p) == stub).collect();
+            assert!(!stub_entries.is_empty(), "{label} {st_name}: runs must traverse stub");
+            assert!(
+                stub_entries.iter().all(|&p| path_key(p) == served_key),
+                "{label} {st_name}: every PathEntry on stub must use served key {served_key}, got {stub_entries:?}"
+            );
+
+            let served_track_idx = a
+                .w
+                .net
+                .piece_tracks(stub)
+                .position(|t| a.w.net.track(t).key == served_key)
+                .expect("served track idx");
+            let stub_rows: Vec<_> = own_rows.iter().chain(&back_rows).filter(|r| r[0] as u32 == stub).collect();
+            assert!(!stub_rows.is_empty(), "{label} {st_name}: line_run_rows must include stub");
+            for r in stub_rows {
+                assert_eq!(r[1] as usize, served_track_idx, "{label} {st_name}: row must name served track {served_track_idx}, got {r:?}");
+                assert_eq!(r[6], -1.0, "{label} {st_name}: 1-plat stub row must have pair == -1, got {r:?}");
+            }
+        }
+
+        // Finalize builds both crossovers on built host track, and deleting either refuses naming the line.
+        let res = a.finalize_line_crossovers(l);
+        assert_eq!(res[0], 2.0, "{label}: finalize should build both crossovers: {res:?}");
+        for &xo in &xs {
+            assert_ne!(a.delete_edge(xo), 0, "{label}: must refuse deleting needed crossover {xo}");
+            assert_eq!(a.issue_kinds(), format!("CrossoverInUse:{l}"), "{label}");
+        }
+    }
+}

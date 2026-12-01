@@ -3066,9 +3066,9 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     const sideOf = (p: number, en: EntryRow, served: boolean) => {
       const e = p >> 1, ec = served && en.pair >= 0 && edgeEnds.get(e)?.tracks === 2 ? edgesSeen.get(e) : undefined;
       if (!ec || ec.more?.length || ec.offs.length !== 6 || ec.lane === 0) return -1;
-      // (some run takes this track, or its partner, the other way: the pair is drawn as one)
+      // (some run takes its partner the other way: the pair is drawn as one; one track used both ways alone stays on that track)
       const way = (p & 1) ^ 1;
-      if (lr.taken.has((e * 64 + 1 - en.track) * 2 + way) || lr.taken.has((e * 64 + en.track) * 2 + way)) return -1;
+      if (lr.taken.has((e * 64 + 1 - en.track) * 2 + way)) return -1;
       any = true;
       return en.track;
     };
