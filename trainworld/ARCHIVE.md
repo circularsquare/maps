@@ -1,6 +1,8 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-4915 [P3] {L:timetables} Name the other train in moved-train hovers (2026-12-01): Added the other line name and departure time to moved-train and close-line hover messages across sim, WASM, and inspector UI. notes/T-4915.md.
+- T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue (2026-12-01): Centralized track WASM row strides in infoRows.ts with Rust parity asserts, unified price/offset/margin constants, and removed dead residue. notes/T-5113.md.
 - T-1776 [P3] {L:map-look} Train sounds when zoomed in (2026-12-01): Added subtle Web Audio train pass-by and acceleration sounds from zoom 14+, speed-scaled and respecting mute. notes/T-1776.md.
 - T-5006 [P3] {L:track-drawing} Removing one track of a double moves the other (2026-12-01): Tracks::keep_one sets TrackRec::off from slot_off_m so removing one track of a double keeps the survivor in place. notes/T-5006.md.
 - T-4808 [P3] {L:buses} Very long ferries place easily (2026-12-01): Added straight open-sea routing over 400 km and per-leg caching in ferryWater.worker.ts so clicks redraw only the new leg. notes/T-4808.md.

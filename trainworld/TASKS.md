@@ -625,7 +625,7 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-3838 [P3] {L:islands} {after:seasia's world run} Places on the wrong landmass
   - Context: Found in the T-2216 design: 13 rows whose landmass differs from their pack's main land. Reggio Calabria sits on Sicily's, so Cosenza - Reggio (10,000 trips each way) has no car today; the Isle of Wight is joined to Great Britain; Naval (Biliran) isn't joined to Leyte. A pipeline and market-rows.json fix, about 1-2 h.
   - Other: notes/T-2216.md
-- T-2256 [P3] {L:islands} Island land-parts rule in local demand
+- T-2256 [P3] {L:islands} Island land-parts rule in local demand (taking, 2026-12-01, agent island-demand-parts)
   - Context: Local demand still lacks the rule in far-end selection and the regional layer's commutes (intercity.rs, cross.rs).
   - Goal: Sado and Salamis show no car or walk off the island.
   - Other: notes/T-2256.md
@@ -656,7 +656,7 @@ Anita's playtest of buses along roads, 2026-10-26 (night), Shenzhen, Bus 13.
 - T-3860 [P4] {L:track-drawing} Building demolition cost
   - Context: Your TODO.md, 11-20, from player suggestions: "building demolition cost". Design for you first.
 Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
-- T-3398 [P3] {L:translations} Italian, Polish and Arabic
+- T-3398 [P3] {L:translations} Italian, Polish and Arabic (taking, 2026-12-01, agent italian-translation)
   - Context: You asked 2026-11-16 to replace the list: Indonesian first, then Italian, Polish, Arabic (interface mirrors), maybe Malay, Dutch, Thai. It replaces T-2851. Indonesian was added 2026-11-17 (no native read yet; "halte" for bus stops and "Pendapatan tarif" for fare income are open wording calls).
   - Goal: Italian, Polish, Arabic added in order.
   - Other: Non-Latin scripts need a font and place-name check. research/localization.md
@@ -672,7 +672,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Your TODO.md, 11-20: "leaderboard map view". Design for you first.
 - T-3864 [P4] {L:community} Multiplayer hosting and compute
   - Context: Your TODO.md, 11-20: "for multiplayer, fredericrohrer said he'd sponsor compute / someone suggested private server hosted by people / someone suggested web socketsss". Design for you first.
-- T-4332 [P3] {L:community} Leaderboards for continents, regions and every country
+- T-4332 [P3] {L:community} Leaderboards for continents, regions and every country (taking, 2026-12-01, agent region-boards-filter)
   - Context: App UI, continent/region tables (continents.json/realms.ts), country_table.mjs, and docs/adding-a-country.md landed. Remaining: run country_table.mjs, embed trainworld_continents.json, add region/continent board indexing and trainworldRegionBoards flag in shonei-server, and deploy with Anita's OK.
   - Goal: Every country, continent and named region with a board; the checklist has the step.
 - T-3418 [P3] {L:map-look} Isochrone map mode
@@ -788,10 +788,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-4915 [P3] {L:timetables} Name the other train in moved-train hovers (taking, 2026-12-01, agent moved-train-hovers)
-  - Context: A train the game moved says why but not which train: 'Moved 40 s later to stay 90 s from other lines' trains'. The design named it ('the 7:38 on Red'). Needs the other line and time in the trip readout. The same for 'Too close to the 7:38' where a timed partner's neighbour is the limit.
-  - Goal: Both hovers name the other line and its departure time.
-  - Other: notes/T-4560.md
 - T-5116 [P3] {L:timetables} Schedule an exact daily count of individual trains
   - Context: Your 11-30 call from player asks (Discord/twfeedback): allow setting an exact small number of daily trains (e.g. 2 trains/day) and placing or nudging each train individually instead of faking long headways. Low priority, pairs with T-3346 Exact mode.
   - Goal: A line can be set to an exact count of individual daily trains placed and nudged freely on the schedule.
@@ -823,7 +819,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: t1965-follow now passes at 1+1 and 4+2: a train the guard would hold past 20 minutes is dropped, not drawn through. You declined drawing double track apart (11-17). Left: your single-track reports (g046) checked against the guard, which now drops there too.
   - Goal: No train drawn through another on two-way single track in the g046 reports' layouts.
   - Other: notes/T-3264.md; about 13-19 h
-- T-4333 [P3] {L:stops} Board-only and disembark-only stops by direction, trains and buses (taking, 2026-12-01, agent board-disembark-only-fix)
+- T-4333 [P3] {L:stops} Board-only and disembark-only stops by direction, trains and buses (taking, 2026-12-01, agent board-disembark-only-fix2)
   - Context: Your pad, 11-25: players want direction on board/disembark stops, buses too. Your design: the circle splits into two half-size semicircles with a gap (use the side padding); a click makes an arrow out (disembark) or in (board), right half one way, left the other, following the driving side. Buses with manual stops list every stop, like trains.
   - Goal: That control on trains' and buses' stops; manual-stop buses list every stop.
 - T-4897 [P3] {L:stops} Exact stops with runs of no common order
@@ -864,10 +860,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5108 [P1] {L:cleanup} {after:T-3972} Re-split map tools.ts and renderer.ts under 1,500 lines
   - Context: 11-30 track code survey (approved): tools.ts (2,086L) and renderer.ts (1,747L) regrew past 1,500 lines after T-2374.
   - Goal: Moves-only split of tools.ts (trackSnap, trackDraw, lineTool) and renderer.ts (rendererSelect, rendererHidden, rendererTrains) under 1,500 lines; typecheck and 1 game run pass.
-  - Other: research/track-code-organization-2026-11-30.md
-- T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue (taking, 2026-12-01, agent stride-parity-rebase2)
-  - Context: 11-30 track code survey items 9-10: centralize lines_info/edges_info/nodes_info/station_pick strides, deduplicate price/offset formulas, and remove dead tracksCost/crossoverTrack/stale ignored tests.
-  - Goal: Shared stride/price helpers with Rust asserts, dead residue removed, Rust tests and typecheck pass.
   - Other: research/track-code-organization-2026-11-30.md
 - T-5134 [P3] {L:workflow} Semantic JSON game bridge and player MCP server
   - Context: Anita 11-30 (medium-low prio): Discord users asked for an MCP server (e.g. bulk translate/rename stations) and players are having AIs play trainworld. Expose a clean typed read/edit JSON bridge (Phase 1: list/rename stations, list lines, crowding, timetables; Phase 2: structured build actions) usable by both our checks and a local player MCP server.

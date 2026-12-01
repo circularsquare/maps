@@ -589,3 +589,4 @@
 {"t":"2026-12-01T06:55Z","n":224,"area":{"demand":60,"track":74,"schedule":16,"ops":14,"performance":28,"interface":10,"community":13,"schematic":9},"pri":{"P3":170,"P1":25,"P2":29},"opened":0,"closed":7}
 {"t":"2026-12-01T07:45Z","n":218,"area":{"demand":60,"track":72,"schedule":15,"ops":13,"performance":28,"interface":8,"community":13,"schematic":9},"pri":{"P3":166,"P1":24,"P2":28},"opened":0,"closed":6}
 {"t":"2026-12-01T08:35Z","n":213,"area":{"demand":60,"track":69,"schedule":14,"ops":12,"performance":28,"interface":8,"community":13,"schematic":9},"pri":{"P3":164,"P1":24,"P2":25},"opened":0,"closed":5}
+{"t":"2026-12-01T09:25Z","n":212,"area":{"demand":60,"track":69,"schedule":14,"ops":12,"performance":28,"interface":7,"community":13,"schematic":9},"pri":{"P3":163,"P1":24,"P2":25},"opened":0,"closed":1}
