@@ -88,3 +88,203 @@ mod answer_tests;
 mod quad_tests;
 mod group_tests;
 mod reach_tests;
+
+#[path = "flip_tests.rs"]
+mod flip_tests;
+#[path = "across_tests.rs"]
+mod across_tests;
+#[path = "station_join_tests.rs"]
+mod station_join_tests;
+#[path = "layout_tests.rs"]
+mod layout_tests;
+#[path = "conns_tests.rs"]
+mod conns_tests;
+#[path = "offset_tests.rs"]
+mod offset_tests;
+#[path = "bundle_ways_tests.rs"]
+mod bundle_ways_tests;
+#[path = "stand_in_tests.rs"]
+mod stand_in_tests;
+#[path = "realwater_tests.rs"]
+mod realwater_tests;
+#[path = "bus_tests.rs"]
+mod bus_tests;
+#[path = "keeps_tests.rs"]
+mod keeps_tests;
+#[path = "station_limits_probe_tests.rs"]
+mod station_limits_probe_tests;
+/// T-4249: an edit rebuilds the bus lines and ways back it reaches.
+#[path = "scope_tests.rs"]
+mod scope_tests;
+#[path = "loop_tests.rs"]
+mod loop_tests;
+#[path = "ferry_tests.rs"]
+mod ferry_tests;
+/// T-656: ground track across water becomes a bridge by itself.
+#[path = "bridge_tests.rs"]
+mod bridge_tests;
+
+#[path = "regional_water_tests.rs"]
+mod regional_water_tests;
+
+#[path = "quad_edit_tests.rs"]
+mod quad_edit_tests;
+#[path = "bundle_tests.rs"]
+mod bundle_tests;
+
+/// T-1615: routes ramp over or under track they would cross flat.
+#[path = "ramp_tests.rs"]
+mod ramp_tests;
+#[path = "ramp_speed_tests.rs"]
+mod ramp_speed_tests;
+#[path = "beside_tests.rs"]
+mod beside_tests;
+
+#[path = "t1071_tests.rs"]
+mod t1071_tests;
+
+/// T-1155: track drawn from a station branches past its platform.
+#[path = "branch_tests.rs"]
+mod branch_tests;
+
+/// T-1273: stop edits leave a line's ends as termini.
+#[path = "stop_edit_tests.rs"]
+mod stop_edit_tests;
+/// T-3021: turning a line's end round a loop.
+#[path = "turn_tests.rs"]
+mod turn_tests;
+#[path = "stop_pass_tests.rs"]
+mod stop_pass_tests;
+#[path = "stop_order_tests.rs"]
+mod stop_order_tests;
+#[path = "oneway_tests.rs"]
+mod oneway_tests;
+#[path = "purpose_tests.rs"]
+mod purpose_tests;
+/// T-3835: a loop its track takes round only one way runs one way.
+#[path = "loop_way_tests.rs"]
+mod loop_way_tests;
+#[path = "limits_tests.rs"]
+mod limits_tests;
+/// T-3103, T-3092: flat-junction badges and real flyovers.
+#[path = "flyover_tests.rs"]
+mod flyover_tests;
+/// T-3137: lanes and the move table.
+#[path = "lanes_tests.rs"]
+mod lanes_tests;
+
+#[path = "related_tests.rs"]
+mod related_tests;
+
+/// T-1281: station upgrades.
+#[path = "upgrade_tests.rs"]
+mod upgrade_tests;
+
+/// T-1382: the changes the clock worker reads its state rows again for.
+#[path = "changed_tests.rs"]
+mod changed_tests;
+
+/// T-4299: the kept money against a whole rebuild after each kind of edit.
+#[path = "kept_tests.rs"]
+mod kept_tests;
+#[path = "copy_tests.rs"]
+mod copy_tests;
+
+/// T-1964: station placements across joints between pieces of track.
+#[path = "station_sweep_tests.rs"]
+mod station_sweep_tests;
+
+/// T-1898: drags keep the design speed; a selection's track type.
+#[path = "t1898_tests.rs"]
+mod t1898_tests;
+#[path = "rebuild_tests.rs"]
+mod rebuild_tests;
+#[path = "double_tests.rs"]
+mod double_tests;
+#[path = "onetrack_tests.rs"]
+mod onetrack_tests;
+#[path = "passloop_tests.rs"]
+mod passloop_tests;
+#[path = "tram_tests.rs"]
+mod tram_tests;
+#[path = "perdir_tests.rs"]
+mod perdir_tests;
+#[path = "oneleg_tests.rs"]
+mod oneleg_tests;
+#[path = "gap_tests.rs"]
+mod gap_tests;
+/// T-2414: close crossings, ends near water and islands.
+#[path = "water_gap_tests.rs"]
+mod water_gap_tests;
+#[path = "built_day_tests.rs"]
+mod built_day_tests;
+#[path = "streets_rework_tests.rs"]
+mod streets_rework_tests;
+#[path = "lane_preview_tests.rs"]
+mod lane_preview_tests;
+#[path = "twin_tests.rs"]
+mod twin_tests;
+/// T-3956: extending one track of a double, merging singles, removing one track.
+#[path = "trackedit_tests.rs"]
+mod trackedit_tests;
+/// T-3957: ways spread to the branch points, traced tracks, one track of a double with its own way.
+#[path = "tracksel_tests.rs"]
+mod tracksel_tests;
+/// T-4031: track records and loose track ends.
+#[path = "trackrec_tests.rs"]
+mod trackrec_tests;
+/// T-4033: paths name tracks: pieces of tracks of any ways.
+#[path = "trackpaths_tests.rs"]
+mod trackpaths_tests;
+/// T-4035: platforms by track: stations on a way with two tracks, and anchors.
+#[path = "trackplat_tests.rs"]
+mod trackplat_tests;
+/// T-4037: stations placed as anchors: stops, turns, slides, splits and joins beside them, removal, undo.
+#[path = "anchor_tests.rs"]
+mod anchor_tests;
+#[path = "runrows_tests.rs"]
+mod runrows_tests;
+/// T-4034: the app told each entry's track.
+#[path = "trackdraw_tests.rs"]
+mod trackdraw_tests;
+/// T-4038: one track of a double reversed or made two-way.
+#[path = "trackflip_tests.rs"]
+mod trackflip_tests;
+/// T-3964: the station panel's platform picture.
+#[path = "platpic_tests.rs"]
+mod platpic_tests;
+/// T-3964: Join to station and Make a separate station.
+#[path = "joins_tests.rs"]
+mod joins_tests;
+/// T-4024: Add a track.
+#[path = "addtrack_tests.rs"]
+mod addtrack_tests;
+/// T-4776: the 4 button's one piece of 4 tracks.
+#[path = "quad_piece_tests.rs"]
+mod quad_piece_tests;
+#[path = "plats_tests.rs"]
+mod plats_tests;
+/// T-4067: an added track connected manually.
+#[path = "connect_tests.rs"]
+mod connect_tests;
+/// T-4116: panics found by replaying random edits on real saves.
+#[path = "t4116_tests.rs"]
+mod t4116_tests;
+/// T-4112: stations placed away from a piece's ramps leave them where they were.
+#[path = "t4112_tests.rs"]
+mod t4112_tests;
+/// T-4152: joining onto the end of other track.
+#[path = "t4152_tests.rs"]
+mod t4152_tests;
+/// T-4597: moved trains in the timetable's readout and the edit that moves one.
+#[path = "move_tests.rs"]
+mod move_tests;
+#[path = "gap_timing_tests.rs"]
+mod gap_timing_tests;
+#[path = "crossover_tests.rs"]
+mod crossover_tests;
+/// T-3980: exact stops.
+#[path = "exact_tests.rs"]
+mod exact_tests;
+#[path = "vias_tests.rs"]
+mod vias_tests;

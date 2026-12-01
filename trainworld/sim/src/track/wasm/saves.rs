@@ -1,0 +1,272 @@
+//! Save/load exports, save-tail eras, build dates and load-time migrations.
+
+use super::*;
+
+/// T-2871: the stored build days as the game days `edge_built_days` documents.
+fn built_days(days: &[u32]) -> Vec<i32> {
+    days.iter().map(|&d| match d {
+        0 => -2,
+        crate::track::net::DAY_UNKNOWN => -1,
+        d => (d - 2).min(i32::MAX as u32) as i32,
+    }).collect()
+}
+
+/// T-1071: the end of a track save that carries the service's eras (`Service::encode_eras`):
+/// the eras, their length as a u32, then this tag. The network's decoder stops before them.
+/// `ERA2` (T-1925) eras carry departure phases; `ERA1`, older saves', do not.
+pub(super) const ERAS_TAG: &[u8; 4] = b"ERA2";
+const ERAS_TAG_1: &[u8; 4] = b"ERA1";
+/// T-3542: `ERA3` eras carry every slot and each period's slot, written only where some era runs
+/// other slots than three rows' (`Service::eras_wide`).
+const ERAS_TAG_3: &[u8; 4] = b"ERA3";
+/// T-3542: `ERA4` eras are `ERA3`'s with the pieces of moved hours (`Service::eras_hours`).
+const ERAS_TAG_4: &[u8; 4] = b"ERA4";
+
+/// A save's network bytes and its eras, if it has any, whether they carry phases and whether
+/// every slot (`ERA3`).
+pub(super) fn split_eras(bytes: &[u8]) -> (&[u8], Option<(&[u8], bool, bool, bool)>) {
+    let n = bytes.len();
+    if n < 8 || ![ERAS_TAG, ERAS_TAG_1, ERAS_TAG_3, ERAS_TAG_4].iter().any(|t| &bytes[n - 4..] == *t) {
+        return (bytes, None);
+    }
+    let (phases, hours) = (&bytes[n - 4..] != ERAS_TAG_1, &bytes[n - 4..] == ERAS_TAG_4);
+    let wide = hours || &bytes[n - 4..] == ERAS_TAG_3;
+    let len = u32::from_le_bytes(bytes[n - 8..n - 4].try_into().unwrap()) as usize;
+    match (n - 8).checked_sub(len) {
+        Some(start) => (&bytes[..start], Some((&bytes[start..n - 8], phases, wide, hours))),
+        None => (bytes, None),
+    }
+}
+
+/// T-3122: every loop line of a loaded save (derived) stopping at every pass (`every_pass`); a save
+/// made before the rule can have a station a turned line stops at only one way. A one-way circle
+/// with one branch comes to end there as `set_line` makes it (T-3141). Whether any changed.
+fn stop_every_pass(net: &mut Network) -> bool {
+    let mut changed = false;
+    for l in 0..net.line_count() as u32 {
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
+            continue;
+        }
+        let stops = every_pass(net, net.line_stops(l), net.line_path(l));
+        let mut d = net.line_data(l).unwrap();
+        if stops.len() != d.stops.len() || net.branch_end(&d).is_some() {
+            d.stops = stops;
+            changed |= net.set_line(l, Some(d)).is_ok();
+        }
+    }
+    changed
+}
+
+/// T-3672: every rail line of a loaded save whose path runs against the way its track now takes (a
+/// save made before a way rule changed: legs that split and join again now run one way) through its
+/// same stops by a way that runs, as an edit changing a way moves its lines (`way_reroutes`). A line
+/// with no such way is left as it was, broken. Whether any changed.
+fn reroute_against_ways(net: &mut Network) -> bool {
+    let mut changed = false;
+    for l in 0..net.line_count() as u32 {
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_path(l).iter().all(|&p| net.dir_ok(p)) {
+            continue;
+        }
+        let stops = net.line_stops(l).to_vec();
+        let once = net.line_runs_once(l);
+        let rules = net.line_rules(l);
+        let Some(path) = net.route_hops(&stops, rules).ok().filter(|p| !p.is_empty() && (once || net.back_path_of(&stops, p, rules).is_some())) else { continue };
+        let mut d = net.line_data(l).unwrap();
+        d.path = path;
+        changed |= net.set_line(l, Some(d)).is_ok();
+    }
+    changed
+}
+
+#[wasm_bindgen]
+impl TrackApi {
+    /// T-3647: the save level (the game header's `level`) of the player's game the next `load` opens, so a game
+    /// saved before 0.4 keeps the way its single track ran then (`Network::pin_station_runs`). Taken by that load.
+    pub fn set_load_level(&mut self, level: u32) {
+        self.load_level = level;
+    }
+
+    /// Replace the network with a saved one. False if the bytes are not a save.
+    pub fn load(&mut self, bytes: &[u8]) -> bool {
+        let level = std::mem::replace(&mut self.load_level, save::LEVEL);
+        let (bytes, eras) = split_eras(bytes);
+        match save::decode_at(bytes, level) {
+            Ok(mut net) => {
+                // saves made from a real network before T-1442 carry its untidy names
+                super::super::names::tidy_network(&mut net);
+                // T-3234: the masks in the save's frame, set before its one derive (set after it,
+                // they would derive and settle the whole network again)
+                let water = !self.rasters.is_empty() || self.world_water.is_some();
+                if water {
+                    let frame = net.frame();
+                    for r in &mut self.rasters {
+                        r.seen = pack_mask_in(frame, &r.mask, r.lon, r.lat);
+                    }
+                    net.set_water_mask(Box::new(self.mask_set_in(frame)));
+                } else {
+                    std::mem::swap(&mut net.water_mask, &mut self.w.net.water_mask);
+                }
+                net.time_zones = self.w.net.time_zones.clone();
+                net.terrain = self.w.net.terrain.clone();
+                net.roads = self.w.net.roads.clone();
+                net.streets = self.w.net.streets.clone();
+                // T-3750: names those saves gave buildings are copies of a station's name, the typed
+                // ones not told apart: each building then shows its complex's name
+                if level <= save::OLD_BUILDING_NAMES {
+                    for b in net.buildings.iter_mut().flatten() {
+                        b.name.clear();
+                    }
+                }
+                // T-3961: a save from before stations were anchors has its station nodes joined into anchors
+                self.w = TrackWorld::loaded(net, level <= save::OLD_NODE_STATIONS);
+                self.touched.everything();
+                self.kept.everything();
+                self.old_names = level <= save::OLD_BOUND_NAMES;
+                // (a station pinned two-way may now want its passing loop, T-3971: laid by the reload)
+                if level <= save::OLD_STATION_WAYS && self.w.net.pin_station_runs() {
+                    self.w.reload_with(false, true);
+                }
+                if reroute_against_ways(&mut self.w.net) | stop_every_pass(&mut self.w.net) | legs::straighten_legs(&mut self.w.net) {
+                    self.w.reload();
+                }
+                // T-2669: the last game's lines' prices are not this one's; the app sends them again
+                self.run_factor.clear();
+                self.placed_turnbacks.clear();
+                self.crossover_offer = None;
+                // lines saved at a frequency, not trains, are given trains (T-1146), and derived
+                // again with them
+                if self.w.allocate_unallocated() && water {
+                    self.w.reload();
+                }
+                // T-4080: the kept bus stops no bus stop took are forgotten; none holds a stop, so nothing moves
+                if self.w.net.keep_ids().next().is_some() {
+                    let taken: Vec<u32> = self.w.svc.lines.iter().filter_map(|l| l.bus.as_ref()).flat_map(|p| p.stops.iter().filter_map(|s| s.keep)).collect();
+                    let left = self.w.net.drop_keeps_except(&taken);
+                    // a bare one held a stop: its line's stops are placed again without it
+                    if !left.is_empty() {
+                        self.w.reload();
+                    }
+                }
+                // a save made while trains changed over loads with them where they were (T-1071)
+                if let Some((e, phases, wide, hours)) = eras {
+                    if self.w.svc.decode_eras(e, phases, wide, hours).is_err() {
+                        self.w.svc.eras.clear();
+                        self.w.svc.shifts.clear();
+                    }
+                }
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    /// The save's bytes in another frame (`frame_kind` numbers), see `save::convert_frame`. Empty if
+    /// the bytes are not a save.
+    pub fn convert_save_frame(bytes: &[u8], kind: u8) -> Vec<u8> {
+        let Some(to) = FrameKind::from_u8(kind) else { return vec![] };
+        save::convert_frame(bytes, to).unwrap_or_default()
+    }
+    /// T-1826: how much of a save's network bytes this build does not read (`save::decode_read`,
+    /// with a trailing eras tail it does not know counted too); 0 if it reads them all or they do
+    /// not decode (the load says so).
+    pub fn save_unread(bytes: &[u8]) -> u32 {
+        let (bytes, _) = split_eras(bytes);
+        save::decode_read(bytes).map_or(0, |(_, n)| n as u32)
+    }
+    /// T-1826: the save level this build writes and reads up to (`save::LEVEL`).
+    pub fn save_level() -> u32 {
+        save::LEVEL
+    }
+    /// A save's node and curve points, x, y flat, read without deriving it (T-737: the clock worker
+    /// fetches the water masks they fall in before the one real load). Empty if it does not decode.
+    pub fn save_points(bytes: &[u8]) -> Vec<f64> {
+        let Ok(net) = save::decode(bytes) else { return vec![] };
+        let mut out = Vec::with_capacity(2 * (net.node_x.len() + net.pis.data.len()));
+        for (i, &alive) in net.node_alive.iter().enumerate() {
+            if alive {
+                out.extend([net.node_x[i], net.node_y[i]]);
+            }
+        }
+        for (e, &alive) in net.edge_alive.iter().enumerate() {
+            if alive {
+                for p in net.pis.get(net.edge_pis[e]) {
+                    out.extend([p.x, p.y]);
+                }
+            }
+        }
+        out
+    }
+    /// T-4193: a save's bus routes' points, x, y flat, read without deriving it, as `bus_route` gives them once loaded:
+    /// the clock worker puts the street speeds they meet in before the one real load, so it times its buses on them
+    /// and settles once. Empty if it does not decode or has no bus line.
+    pub fn save_bus_points(bytes: &[u8]) -> Vec<f64> {
+        let Ok(net) = save::decode(split_eras(bytes).0) else { return vec![] };
+        let mut out = vec![];
+        for l in net.bus_lines() {
+            if let Some(r) = &net.line_bus[l as usize] {
+                out.extend(r.points.iter().flat_map(|p| [p[0], p[1]]));
+            }
+        }
+        out
+    }
+    /// T-889: a save's built stations as `nodes_info` lists them, read without deriving it: the
+    /// frame (kind, origin lon, lat), then x, y per station in node order. The demand pool opens the
+    /// zones they reach while the clock worker works the network out. Empty if it does not decode.
+    pub fn save_stations(bytes: &[u8]) -> Vec<f64> {
+        let Ok(net) = save::decode(bytes) else { return vec![] };
+        let mut out = vec![net.frame_kind as u8 as f64, net.origin_lon, net.origin_lat];
+        for k in 0..net.node_count() as u32 {
+            let i = k as usize;
+            if net.node_ok(k) && net.platform_len(i as u32) > 0 && net.station_built(i as u32) {
+                out.extend([net.node_x[i], net.node_y[i]]);
+            }
+        }
+        out
+    }
+    /// T-2871: the game day, set by the clock worker before each edit: what is constructed now is
+    /// dated with it.
+    pub fn set_game_day(&mut self, day: u32) {
+        self.w.net.today = day.min(1 << 30) + 2;
+    }
+    /// T-2871: per edge id, the game day it was first constructed; -1 built before recording
+    /// began, -2 not constructed. `station_built_days` per node id and `line_built_days` per
+    /// line id likewise (a line: the day it was added, a bus or ferry line its route constructed).
+    pub fn edge_built_days(&self) -> Vec<i32> {
+        built_days(&self.w.net.edge_day)
+    }
+    pub fn station_built_days(&self) -> Vec<i32> {
+        built_days(&self.w.net.station_days())
+    }
+    pub fn line_built_days(&self) -> Vec<i32> {
+        built_days(&self.w.net.line_day)
+    }
+    /// T-4457: whether a model opened from `save` has this one's node, edge and line ids and hands out the same new ones:
+    /// no id is free below the highest one in use (a save renumbers densely; the free ones past it are handed out lowest
+    /// first, as the opened model appends).
+    pub fn save_keeps_ids(&self) -> bool {
+        fn prefix(count: usize, ok: impl Fn(u32) -> bool) -> bool {
+            let mut gap = false;
+            for i in 0..count as u32 {
+                if !ok(i) {
+                    gap = true;
+                } else if gap {
+                    return false;
+                }
+            }
+            true
+        }
+        let n = &self.w.net;
+        prefix(n.node_count(), |i| n.node_ok(i)) && prefix(n.edge_count(), |i| n.edge_ok(i)) && prefix(n.line_count(), |i| n.line_ok(i))
+    }
+    pub fn save(&self) -> Vec<u8> {
+        let mut out = save::encode(&self.w.net);
+        let eras = self.w.svc.encode_eras(&self.w.net);
+        if !eras.is_empty() {
+            let n = eras.len() as u32;
+            out.extend(eras);
+            out.extend(n.to_le_bytes());
+            out.extend_from_slice(if self.w.svc.eras_hours(&self.w.net) { ERAS_TAG_4 } else if self.w.svc.eras_wide(&self.w.net) { ERAS_TAG_3 } else { ERAS_TAG });
+        }
+        out
+    }
+}

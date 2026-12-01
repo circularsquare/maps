@@ -24,4 +24,4 @@ A tunnel costs more to keep up as well as more to [build](levels-and-tunnels.md)
 Your lines share the bill by how many trains they run on each stretch, so a line's profit already has its share taken out. [Terrain](terrain.md) and [water](water.md) don't change upkeep.
 
 Exact rule: `docs/track-and-service.md` "Blueprint, trains and running costs", the Upkeep item, which also has how it splits by line and region.
-In the code: **main** `sim/src/track/cost.rs` `track_upkeep_km`, also `station_upkeep` `sim/src/track/wasm.rs` `edge_upkeep_km` `sim/src/track/wasm/money.rs` `upkeep`, `line_upkeep` `sim/src/track/params.rs` `UPKEEP_GROUND_KM`, `ECONOMY`
+In the code: **main** `sim/src/track/cost.rs` `track_upkeep_km`, also `station_upkeep` `sim/src/track/wasm/money.rs` `edge_upkeep_km`, `upkeep`, `line_upkeep` `sim/src/track/params.rs` `UPKEEP_GROUND_KM`, `ECONOMY`
