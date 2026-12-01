@@ -61,12 +61,23 @@ export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tail
     const kq = (q: number) => blend(p.ranQ[q] ?? 0, p.expQ[q] ?? 0, p.nQ?.[q] ?? 1, k[1]);
     const left = view ? p.viewLeft : p.left, blind = view ? p.viewBlind : p.blind;
     const inHand = p.busy && (!view || p.curView);
+    // (T-4211: with a prior lateRate, blend the measured late rate with the prior by size done vs still to run, so
+    // an expensive first late unit does not spike the rest and a slight error in lateRate does not pile into the last round)
+    const lateOf = (s: 0 | 1) => {
+      const r = p.sizeMs?.[s] ?? 0;
+      if (!r) return 0;
+      const seen = p.sizeMsLate?.[s] || 0, prior = r * (lateRate ?? 1);
+      if (!seen) return prior;
+      if (!lateRate) return seen;
+      const done = p.sizedLate?.[s] ?? 0, leftLate = (view ? p.viewBlindLate : p.blindLate)?.[s] ?? 0;
+      return done + leftLate > 0 ? (seen * done + prior * leftLate) / (done + leftLate) : seen;
+    };
     // the unit in hand: what is left of it at this pace, and once over, a fifth of its time so far again
     let hand = 0;
     if (inHand) {
       const el = Math.max(0, now - p.at);
       // (a unit with no expected time: its size at this solve's ms a population, none before a unit has ended)
-      const rate = (p.curLate ? p.sizeMsLate?.[p.stage] || 0 : 0) || (p.sizeMs?.[p.stage] ?? 0) * (p.curLate ? lateRate ?? 1 : 1);
+      const rate = p.curLate ? lateOf(p.stage) : (p.sizeMs?.[p.stage] ?? 0);
       if (p.cur === null && !rate) return null;
       const exp = p.cur === null ? p.curSize * rate : (p.stage === 1 && p.curQ >= 0 ? kq(p.curQ) : k[p.stage]) * p.cur;
       hand = exp > 0 ? Math.max(exp - el, 0.2 * el) : 0;
@@ -101,12 +112,7 @@ export function editLeftOf(parts: readonly WorkPart[], now: number, { pace, tail
       if (b > 0) {
         const rate = p.sizeMs?.[s] ?? 0;
         if (!rate) return null;
-        // (T-4211: the first late units to end are the first late round's, the dearest a population, so their mean is no
-        // guide to the rest. With the last loads' ms a population over all their later units (`lateRate`), the units still to
-        // run take what is left of that total after those that have ended, at least half the first round's rate)
-        const done = p.sizedLate?.[s] ?? 0, seen = p.sizeMsLate?.[s] || 0;
-        const late = !seen ? rate * (lateRate ?? 1) : lateRate && lateAll > 0 ? Math.max(0.5 * rate, (lateRate * rate * (done + lateAll) - seen * done) / lateAll) : seen;
-        blindMs += (b - bLate) * rate + bLate * late;
+        blindMs += (b - bLate) * rate + bLate * lateOf(s);
         any = true;
       }
     }

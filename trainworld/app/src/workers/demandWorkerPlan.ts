@@ -636,10 +636,12 @@ export function setupWork(r: PlannedJob): RunState {
   const books: LocalBooks = { keptOf, localExp, inView };
   const groupView = (g: number) => !ahead || g === 0;
   const planWhole = (c: JobCluster) => { for (const q of mine) for (let round = 0; round <= job.rounds; round++) work!.plan(1, 1, roundExp(c, q, round), inView(c, 1), q, roundSize(c, round)); };
-  // (a load's rounds on the real North America save took 50, 46, 46 and 43 s: a flat decay, not the edits' 0.75)
-  // (T-4343: a later round took 0.4 of the first on New York, 0.26 on all-China and 0.8 on Japan, flat across the rounds: the page sends this browser's last ratio)
+  // (T-4343, T-4211: the later crowding rounds average `later` of the first round's time, decaying by ROUND_DECAY each round
+  // as crowding settles — NYC 1 worker: 37, 27.5, 18 s against 55 s for round 0; normalized so the total late size keeps `later`'s scale)
   const later = job.later ?? 0.5;
-  const sizeB = (c: JobCluster, round: number) => c.pops.length * (round === 0 ? 1 : later);
+  let decayMean = 1;
+  if (job.rounds > 0) { let s = 0; for (let i = 0; i < job.rounds; i++) s += ROUND_DECAY ** i; decayMean = s / job.rounds; }
+  const sizeB = (c: JobCluster, round: number) => c.pops.length * (round === 0 ? 1 : (later * ROUND_DECAY ** (round - 1)) / decayMean);
   if (work && job.barrier) {
     groups.forEach((late, g) => { for (const c of late) for (const q of units) for (let round = 0; round <= job.rounds; round++) work!.plan(1, 1, roundExp(c, q, round), groupView(g), q, sizeB(c, round), round > 0); });
     work.send(false);

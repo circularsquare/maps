@@ -374,11 +374,12 @@ export const SOLVING_SHARE = 0.175;
  * the work (`busiestShare`), fitted on measured loads to the final (New York and all-China on 1 to 3 workers,
  * notes/T-3373.md) and on one edit's whole solve (North America, 296 s on 1 worker and 188 on 2, T-3868); notes/T-3932.md */
 export const LOAD_SERIAL = 0.4, EDIT_SERIAL = 0.17;
-const loadRates = new Map<number, number>();
-/** a load's time on `workers` solving workers as a share of its time on one (r(k) of coresEstimate's scale) */
-export const loadRate = (workers: number) => {
-  let v = loadRates.get(workers);
-  if (v === undefined) loadRates.set(workers, v = LOAD_SERIAL + (1 - LOAD_SERIAL) * busiestShare(workers, true));
+const solveRates = new Map<number, number>();
+/** a load's solve stage on `workers` solving workers as a share of its time on one (EDIT_SERIAL, not LOAD_SERIAL:
+ * the data stage is timed apart; T-4211) */
+export const solveRate = (workers: number) => {
+  let v = solveRates.get(workers);
+  if (v === undefined) solveRates.set(workers, v = EDIT_SERIAL + (1 - EDIT_SERIAL) * busiestShare(workers, true));
   return v;
 };
 /** T-4103: what a phone's one solving worker saves by being the aux worker too, which a second one ends */

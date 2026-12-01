@@ -556,13 +556,12 @@ export class Work {
   private expQ = PERIODS.map(() => 0);
   private nQ = PERIODS.map(() => 0);
   private curQ = -1;
-  /** T-4361: units not ended by stage (the unit in hand counts), and those before the view's figures; the time between a
+  /** T-4361, T-4211: units not ended by stage (the unit in hand counts), and those before the view's figures; the time between a
    * unit's end and the next one's begin in the same stage (a cluster's set-up, the market between rounds), which no unit
-   * counts: their sum and number, and when and in which stage the last unit ended */
+   * counts: kept as a list per stage so a single outlier gap (e.g. a 2.6 s first-result pause) does not spike `gapLeft` */
   private nLeft: [number, number] = [0, 0];
   private viewNLeft: [number, number] = [0, 0];
-  private gapSum: [number, number] = [0, 0];
-  private gapN: [number, number] = [0, 0];
+  private gaps: [number[], number[]] = [[], []];
   private endedAt = -1;
   private endedStage = -1;
   constructor(readonly version: number) {}
@@ -584,7 +583,7 @@ export class Work {
     this.curView = view || (this.viewAll && stage === 1);
     this.curQ = stage === 1 ? q : -1;
     this.t0 = performance.now();
-    if (this.endedStage === stage) { this.gapSum[stage] += this.t0 - this.endedAt; this.gapN[stage]++; }
+    if (this.endedStage === stage) this.gaps[stage].push(Math.max(0, this.t0 - this.endedAt));
     this.send(true);
   }
   /** `ran`: false for a unit that turned out to have nothing to do, whose time says nothing of the pace */
@@ -643,8 +642,13 @@ export class Work {
     this.send(false);
   }
   send(busy: boolean) {
-    // the gaps still to come: each unit after the one in hand at this stage's mean gap so far
-    const gapLeft = (n: [number, number], inHand: boolean) => [0, 1].map((s) => (this.gapN[s] > 0 ? (this.gapSum[s] / this.gapN[s]) * Math.max(0, n[s] - (inHand && this.stage === s ? 1 : 0)) : 0)) as [number, number];
+    // the gaps still to come: each unit after the one in hand at this stage's lower-median gap once two have been timed
+    const gapOf = (g: number[]) => {
+      if (g.length < 2) return 0;
+      const s = g.slice().sort((a, b) => a - b);
+      return s[(s.length - 1) >> 1];
+    };
+    const gapLeft = (n: [number, number], inHand: boolean) => [0, 1].map((s) => gapOf(this.gaps[s]) * Math.max(0, n[s] - (inHand && this.stage === s ? 1 : 0))) as [number, number];
     sendMessage({ kind: "work", version: this.version, stage: this.stage, busy, done: [...this.done], of: [...this.of], unitMs: [...unitMsLast], left: [...this.left], blind: [...this.blind], cur: busy ? this.cur : null, curSize: busy ? this.curSize : 0, sizeMs: [0, 1].map((s) => (this.sized[s] > 0 ? this.sizedMs[s] / this.sized[s] : 0)) as [number, number], blindLate: [...this.blindLate], viewBlindLate: [...this.viewBlindLate], curLate: busy && this.curLate, sizeMsLate: [0, 1].map((s) => (this.sizedLate[s] > 0 ? this.sizedLateMs[s] / this.sizedLate[s] : 0)) as [number, number], sizedLate: [...this.sizedLate], ran: [...this.ran], ranExp: [...this.ranExp], ranN: [...this.ranN], viewLeft: [...this.viewLeft], viewBlind: [...this.viewBlind], curView: busy && this.curView, leftQ: [...this.leftQ], ranQ: [...this.ranQ], expQ: [...this.expQ], nQ: [...this.nQ], curQ: busy ? this.curQ : -1, gapLeft: gapLeft(this.nLeft, busy), viewGapLeft: gapLeft(this.viewNLeft, busy && this.curView) });
   }
 }

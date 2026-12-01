@@ -49,8 +49,8 @@ export interface ProgressHost {
   readonly cur: Solve | null;
   readonly failed: boolean;
   readonly computeN: number;
-  /** a load's time on `workers` solving workers, relative to one: LOAD_SERIAL + the rest times the busiest worker's share */
-  loadRate(workers: number): number;
+  /** a load's solve stage on `workers` solving workers, relative to one: EDIT_SERIAL + the rest times the busiest worker's share */
+  solveRate(workers: number): number;
   job: LoadJob | null;
   readonly hold: { version?: number } | null;
   readonly fetching: Set<string>;
@@ -377,13 +377,13 @@ export class DemandProgress {
     // T-1195: what this browser measured on the slot's last load, while the network is about its size
     const rec = job.wait !== null ? lastWait(gameWait().key) : null;
     // (a wait remembered on other workers than these: its solve as it would take on these)
-    const was = rec?.stages && sameSize(rec, stops) ? { ...rec.stages, demand: rec.stages.demand < PACE_SOLVE_MS || !rec.workers ? rec.stages.demand : rec.stages.demand * this.h.loadRate(this.h.computeN) / this.h.loadRate(rec.workers) } : null;
+    const was = rec?.stages && sameSize(rec, stops) ? { ...rec.stages, demand: rec.stages.demand < PACE_SOLVE_MS || !rec.workers ? rec.stages.demand : rec.stages.demand * this.h.solveRate(this.h.computeN) / this.h.solveRate(rec.workers) } : null;
     job.pace ??= loadPace();
     // T-1479 (T-890): a game's solve with nothing remembered of it, from the solve model fitted on
     // measured loads, scaled by how this browser's last solve compared with that model
     const gameLoad = !!this.h.hold || gameLoadArmed();
     // (the model's loads ran on SOLVE_FIT_WORKERS: on fewer workers a solve takes longer, which a first load of a big save met as a guess half the wait)
-    if (netIn && stops !== null && sn) job.modelSolve ??= solveModelMs(stops, sn.size) * this.h.loadRate(this.h.computeN) / this.h.loadRate(SOLVE_FIT_WORKERS);
+    if (netIn && stops !== null && sn) job.modelSolve ??= solveModelMs(stops, sn.size) * this.h.solveRate(this.h.computeN) / this.h.solveRate(SOLVE_FIT_WORKERS);
     const prior = !needsSolve ? 0 : was ? was.demand : sn?.size === 0 ? SOLVE_MS.base : gameLoad && job.modelSolve !== undefined ? job.modelSolve * job.pace.solve : solveEstimate(stops, gameLoad);
     let solveMs = prior, solve = 0, solveLeft = prior;
     // T-4347: the time left shows from the start, on `prior` until the workers' units tell (T-4209 held it back: a guess of

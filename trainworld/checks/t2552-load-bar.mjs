@@ -99,6 +99,13 @@ for (const [name, prior, later] of [['remembered (a reload)', 143, 0.6], ['model
     const got = editLeftOf([p], now, prior);
     report(`units bound the time left: ${name} -> ${want}`, got !== null && got.bounded === want, JSON.stringify(got));
   }
+  // T-4211: with a prior lateRate, a dear first late unit does not spike the remaining late work (both hand and rest blend with prior),
+  // and a slightly high lateRate does not pile its excess into the last round
+  const lateBase = { left: [0, 0], cur: null, curLate: true, curSize: 5, sizeMs: [0, 1000], blind: [0, 60], blindLate: [0, 60], sizedLate: [0, 6], sizeMsLate: [0, 2200] };
+  const lateEarly = editLeftOf([part(lateBase)], 0, { ...prior, tailMs: 1500, lateRate: 1.1 });
+  report('late blend: dear first late unit stays near prior', lateEarly !== null && lateEarly.ms < 75_000 && lateEarly.ms > 65_000, JSON.stringify(lateEarly));
+  const lateEnd = editLeftOf([part({ ...lateBase, curSize: 3, blind: [0, 16], blindLate: [0, 16], sizedLate: [0, 51], sizeMsLate: [0, 950] })], 0, { ...prior, tailMs: 1500, lateRate: 1.1 });
+  report('late blend: last round follows measured late rate, not leftover budget', lateEnd !== null && lateEnd.ms < 19_000 && lateEnd.ms > 15_000, JSON.stringify(lateEnd));
 }
 
 // T-2638: the bar shown against the clock on two measured loads (the model's fraction at each tenth of the load's
