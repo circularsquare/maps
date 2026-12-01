@@ -2607,6 +2607,7 @@
   "toolNotes.platforms": "Pick platforms",
   "toolNotes.loopTap": "{what, select, point {Tap a point to loop there} port {Tap a port to loop there} other {Tap a stop to loop there}}",
   "toolNotes.viaTap": "Tap a track to add a waypoint",
+  "toolNotes.exactWaypointHint": "{touch, select, true {Tap a track to add a waypoint.} other {Click a track to add a waypoint.}}",
   "toolNotes.editing": "Editing stops on {name}: {stops, plural, one {# stop} other {# stops}}",
   "toolNotes.ferryHead": "{route, select, true {Route of {name}: {ports, plural, one {# port} other {# ports}}} other {New ferry line: {ports, plural, one {# port} other {# ports}}}}",
   "toolNotes.lineHint": "{touch, select, true {Tap a circle to add or remove a stop. Hold one to loop back there.} other {Click a circle to add or remove a stop. Right click one to loop back there. Press Enter when done.}}",

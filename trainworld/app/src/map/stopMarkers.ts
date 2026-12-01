@@ -23,7 +23,7 @@ import { inkOn, levelColour } from "../game/palette";
 import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
 import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
-import { world } from "../game/world";
+import { say, world } from "../game/world";
 import { exactRows } from "../ui/inspector/ExactStops";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
@@ -983,19 +983,23 @@ export class StopMarkers {
     }
     const refused = this.tierOf(id);
     if (refused === "tram" || refused === "port") {
+      const msg = t(refused === "port" ? "issues.portStop" : "issues.tramTrack");
       this.hideTag();
       this.reasonFor = id;
-      this.showTag([t(refused === "port" ? "issues.portStop" : "issues.tramTrack")], px, py, true);
+      this.showTag([msg], px, py, true);
       this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+      say(msg, true);
       return;
     }
     if (this.tierOf(id) === "cut") {
       const name = this.names.get(id) ?? t("stopMarkers.thatStation");
+      const cut = t("stopMarkers.cutOff", { name }), draw = t("stopMarkers.drawFirst");
       this.hideTag();
       this.reasonFor = id;
-      this.showTag([t("stopMarkers.cutOff", { name }), t("stopMarkers.drawFirst")], px, py, true);
+      this.showTag([cut, draw], px, py, true);
       this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
       this.showGap(id);
+      say(`${cut} ${draw}`, true);
       return;
     }
     this.hideTag();
@@ -1028,9 +1032,11 @@ export class StopMarkers {
     if (LOOP_TIERS.has(tier)) return this.loop(Number(id), tier);
     // T-3118: any stop of a loop opens it there
     if (tier === "on" && this.closedLine()) return this.loop(Number(id), "open");
+    const why = this.noLoopWhy(id);
     this.reasonFor = id;
-    this.showTag([this.names.get(id) ?? t("stopMarkers.station"), this.noLoopWhy(id)], px, py, true);
+    this.showTag([this.names.get(id) ?? t("stopMarkers.station"), why], px, py, true);
     this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+    say(why, true);
   }
 
   /** T-4223: why a right click on station `id` makes no loop: at an end of an open line the track would make its

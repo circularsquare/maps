@@ -1,7 +1,7 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, exactRowAdd, lineDraft, loopTap, platformButtons, selection, tool, viaTap } from "../game/ui";
+import { ask, exactRowAdd, lineDraft, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap } from "../game/ui";
 import { linesByNum, notice, stationNames, stationsById, world } from "../game/world";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
@@ -97,7 +97,7 @@ function Notice() {
   const exactAdd = tl === "line" && exactRowAdd.value && exactRowAdd.value.line === draft.line ? exactRowAdd.value : null;
   const hint = looping ? t("toolNotes.loopTap", { what: tl === "bus" ? "point" : tl === "ferry" ? "port" : "stop" }) // i18n-ignore (select values)
     : viaing ? t("toolNotes.viaTap")
-    : exactAdd ? t(exactAdd.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")
+    : exactAdd ? (exactAdd.kind === "waypoint" ? t("toolNotes.exactWaypointHint", { touch }) : t("exactStops.addStopHint"))
     : draftLine && world.value?.lineStats[draftLine.id]?.bus ? t("toolNotes.busHandHint", { touch })
     : tl === "line" && draft.stops.length === 1 ? t("toolNotes.lineNext", { touch })
     : tl === "trip" && sel?.kind === "trip" && !sel.to ? t("toolNotes.tripEnd", { touch })
@@ -106,6 +106,7 @@ function Notice() {
     : tl === "fares" ? t(ringsArmed.value ? "toolNotes.fareRingHint" : "toolNotes.fareHint", { touch })
     : "";
   const show = n && performance.now() - n.at < NOTICE_MS;
+  const ghostBad = tl === "track" ? trackGhostRefusal.value : null;
   // T-1464: the bus line tool: which line, how many points, and the way to finish (also on touch)
   const bus = tl === "bus" ? busDraft.value : null;
   const busLine = bus && bus.line !== null && world.value ? linesByNum(world.value).get(bus.line) : undefined;
@@ -120,7 +121,7 @@ function Notice() {
   const simple = mode === "passage" ? (fromBusStop(linkFrom) ? t("toolNotes.connection", { name: (world.value && stationNames(world.value).get(linkFrom.stop)) || t("world.busStop") })
     : joining(linkFrom) ? t("toolNotes.joining", { station: (world.value && stationsById(world.value).get(linkFrom.join)?.name) || t("toolNotes.aStation") })
     : t("toolNotes.passage", { name: (linkFrom !== null && world.value && stationsById(world.value).get(linkFrom)?.name) || t("toolNotes.aStation") })) : SIMPLE.has(mode) ? t("toolNotes.simple", { mode }) : mode === "fares" ? t("toolNotes.fareZones") : undefined;
-  if (!show && !hint && !bus && !ferry && !building && !simple) return null;
+  if (!show && !ghostBad && !hint && !bus && !ferry && !building && !simple) return null;
   // stop editing (T-233): which line, how many stops, and the way out
   const editing = tl === "line" && draft.line !== null && world.value ? linesByNum(world.value).get(draft.line) : undefined;
   const sq = mode !== "select" && <span class="mode-sq" style={{ background: clickColour(mode) }} />;
@@ -183,7 +184,10 @@ function Notice() {
         </p>
       )}
       {hint && <p class="muted">{hint}</p>}
-      {show && <p class={n.bad ? "bad" : ""}>{n.text}</p>}
+      {show && n.bad ? <p class="bad">{n.text}</p>
+        : ghostBad ? <p class="bad">{ghostBad}</p>
+        : show ? <p>{n.text}</p>
+        : null}
     </div>
   );
 }

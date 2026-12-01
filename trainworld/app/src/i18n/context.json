@@ -2580,6 +2580,7 @@
   "toolNotes.platforms": "Toggle button in the bar at the map's bottom left while a train or tram line's stops are edited. Pressed (remembered), each station shows a round button per platform, each way, in place of its one dot, so a stop can be added or removed one platform at a time.",
   "toolNotes.loopTap": "Hint at the map's bottom left while the Loop button is pressed: what the next tap does. point: a bus route's clicked point; port: a ferry port; other: a station of a train or tram line.",
   "toolNotes.viaTap": "Hint at the map's bottom left while the Waypoint button is pressed on touch: the next tap on a track places a waypoint.",
+  "toolNotes.exactWaypointHint": "Hint and refusal at the map's bottom left while waiting for the player to pick a track on the map for a rail waypoint. touch: true on a touch screen.",
   "toolNotes.editing": "Heading at the map's bottom left while a line's stops are edited. name: the line's name, e.g. \"Red\"; stops: how many it has.",
   "toolNotes.ferryHead": "Heading at the map's bottom left while the ferry line tool is on. route: true when redrawing an existing line's route; name: that line's name; ports: how many ports the route has so far.",
   "toolNotes.lineHint": "Grey hint at the map's bottom left while the line tool is on. touch: true on a touch screen (no Enter key there).",

@@ -33,7 +33,7 @@ import { demandView } from "../game/demand";
 import { settleNewLineColour } from "../game/lineColour";
 import { metresBetween } from "../game/walks";
 import { describeIssues } from "../game/issues";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack, viaTap } from "../game/ui";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackGhostRefusal, trackSpacing, tramTrack, viaTap } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -1417,6 +1417,7 @@ export class Tools {
       }
       const inRun = (st: Placed | null) => !!st && (this.start === st || this.chain.includes(st));
       if (!a.ok) {
+        if (!a.issues.length && p && !p.ok) say(describeIssues(p.issues) || tr("trackTagRows.cannotPlace"), true);
         if (this.run !== run || tool.peek() !== "track") return;
         // T-4208: a refused click's run goes on from where it was; stage D: the segments sent on from it are refused with it
         // (the worker refuses a run end of a refused edit), so the run goes back to its start
@@ -1840,6 +1841,7 @@ export class Tools {
   clearPreview() {
     this.paintGhost = false;
     this.bent = null;
+    trackGhostRefusal.value = null;
     this.overlay.renderer.setPreview(null);
     this.overlay.invalidate();
   }
@@ -1852,6 +1854,7 @@ export class Tools {
     if (lf?.key === key && this.start && a.pts.length >= 6 && !sameLine(lf.pts, a.pts, (x, y) => this.screen(x, y), LOCAL_PX)) this.localOff = this.start;
     this.lastPreview = a;
     this.previewKey = key;
+    trackGhostRefusal.value = a.ok ? null : (describeIssues(a.issues) || tr("trackTagRows.cannotPlace"));
     // a real route's preview (T-727d) answers what the ghost waits for too
     if (newest) this.wantKey = key;
     else this.waitFrom(false);
@@ -1979,7 +1982,7 @@ export class Tools {
       viaTap.value = false;
       const via = this.viaTrack(e.point.x, e.point.y);
       if (via) return this.addVia(via);
-      say(tr("toolNotes.viaTap"));
+      say(tr("toolNotes.viaTap"), true);
       return;
     }
     // T-5143: an exact-stops row's Add a waypoint after / Add a stop after button is waiting for this click
@@ -1994,7 +1997,7 @@ export class Tools {
           this.addVia(via);
           return;
         }
-        say(tr("exactStops.addWaypointHint"));
+        say(tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() }), true);
         return;
       }
       const m = this.stops.pick(e.point.x, e.point.y);
@@ -2012,7 +2015,7 @@ export class Tools {
         this.addExactStopAfter(draftLine, rowAdd, Number(n.stationIds[stIdx]));
         return;
       }
-      say(tr("exactStops.addStopHint"));
+      say(tr("exactStops.addStopHint"), true);
       return;
     }
     // T-3981: in exact mode, Shift+click on a circle or track adds a waypoint there
@@ -2032,9 +2035,11 @@ export class Tools {
     const hit=station>=0?Number(n.stationIds[station]):-1;
     if (hit < 0) {
       // T-4929: Shift on track puts a waypoint there, as on water with a ferry line
-      const via = e.originalEvent.shiftKey && !touchInput.peek() ? this.viaTrack(e.point.x, e.point.y) : null;
+      const shiftVia = e.originalEvent.shiftKey && !touchInput.peek();
+      const via = shiftVia ? this.viaTrack(e.point.x, e.point.y) : null;
       if (via) return this.addVia(via);
-      say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
+      if (shiftVia) say(tr("toolNotes.exactWaypointHint", { touch: false }), true);
+      else say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
       return;
     }
     // T-5122: in exact mode, when platform circles are shown for a station, only clicking a circle toggles that platform
@@ -2074,7 +2079,9 @@ export class Tools {
     const go = async () => {
       if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
       const a = await edit({ op: "lineVia", line: id, ...at }, false, false, "rows", game);
-      if (a.ok && game === gameStamp.peek()) this.stopEdited(id);
+      if (game !== gameStamp.peek()) return;
+      if (a.ok) this.stopEdited(id);
+      else if (!a.issues.length) say(tr("issues.viaRoute"), true);
     };
     void queueStopEdit(go).catch(() => {
       if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
@@ -2090,7 +2097,10 @@ export class Tools {
       const a = await edit({ op: "dropVia", line: id, index }, false, false, "rows", game);
       if (game !== gameStamp.peek()) return;
       if (a.ok) this.stopEdited(id);
-      else this.stops?.resetVias();
+      else {
+        if (!a.issues.length) say(tr("issues.viaRoute"), true);
+        this.stops?.resetVias();
+      }
     };
     void queueStopEdit(go).catch(() => {
       if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
@@ -2106,7 +2116,10 @@ export class Tools {
       const a = await edit({ op: "moveVia", line: id, index, ...at }, false, false, "rows", game);
       if (game !== gameStamp.peek()) return;
       if (a.ok) this.stopEdited(id);
-      else this.stops?.resetVias();
+      else {
+        if (!a.issues.length) say(tr("issues.viaRoute"), true);
+        this.stops?.resetVias();
+      }
     };
     void queueStopEdit(go).catch(() => {
       if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
@@ -2189,7 +2202,9 @@ export class Tools {
     const go = async () => {
       if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
       const a = await edit({ op: "platformStop", line: id, station, side, place, autoFast: this.autoFast(id) }, false, false, "rows", game);
-      if (a.ok && game === gameStamp.peek()) this.stopEdited(id);
+      if (game !== gameStamp.peek()) return;
+      if (a.ok) this.stopEdited(id);
+      else if (!a.issues.length) say(tr("issues.insertStop"), true);
     };
     void queueStopEdit(go).catch(() => {
       if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
@@ -2241,7 +2256,9 @@ export class Tools {
     }
     // T-2766: answered once the world holds it, its network once the clicks stop
     const a = await edit(change, false, false, "rows", game);
-    if (a.ok && game === gameStamp.peek()) this.stopEdited(id);
+    if (game !== gameStamp.peek()) return;
+    if (a.ok) this.stopEdited(id);
+    else if (!a.issues.length) say(tr("issues.insertStop"), true);
   }
 
   /** T-1899: whether a stop edit on `id` picks its train type by the track: while it is the new line
