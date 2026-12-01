@@ -9,7 +9,7 @@
 
 import type { TrackApi } from "../wasm/track/sim";
 import { anchor } from "../map/geo";
-import { backPathOf } from "../map/runRows";
+import { backPathOf, runRowsOf } from "../map/runRows";
 import type { MapPatch, PatchLine } from "./protocol";
 import { drawnEdgeNow, rowEnv, rowsCanGo, stateRows } from "./clockMain";
 import { posted } from "./clockPost";
@@ -77,8 +77,8 @@ function movedPaths(api: TrackApi): PatchLine[] | string {
   for (const id of noted) {
     const row = posted.lines.get(id);
     if (!row) return `line ${id} new`;
-    if (owed && (api.line_broken(id) !== row.broken || row.planPath || row.backStops?.length || row.runRows?.back.length)) return `line ${id}'s services owed`;
-    const plan = api.line_path(id), back = api.line_back_path(id), at = api.line_part(id), part = at.length === 4;
+    if (owed && (api.line_broken(id) !== row.broken || row.planPath || row.backStops?.length || row.runRows?.back.length || (row.running && api.line_back_path(id).length))) return `line ${id}'s services owed`;
+    const plan = api.line_path(id), back = owed ? [] : backPathOf(runRowsOf(api.line_run_rows(id))), at = api.line_part(id), part = at.length === 4;
     const run = part ? api.line_run_path(id) : plan;
     if (part === !!row.planPath && same(run, row.path) && (!part || same(plan, row.planPath!)) && same(back, backPathOf(row.runRows))) continue;
     if (!info) { info = new Map(); const li = api.lines_info(); for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) info.set(li[i], [li[i + 2], li[i + 3]]); }
