@@ -3,6 +3,114 @@
   "line": "",
   "items": [
     {
+      "id": "c195",
+      "text": "four-way junctions connect across both legs, and dead-end stations branch back into a switchback",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4860",
+      "by": "switchback-stations",
+      "at": "2026-12-01T03:14:05Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c194",
+      "text": "added station and complex timetables with daily departure totals and mode toggles",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3780",
+      "by": "station-timetables",
+      "at": "2026-12-01T03:10:33Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
+      "id": "c193",
+      "text": "added typing schedule offsets directly in seconds or minutes and seconds",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5129",
+      "by": "type-schedule-offsets",
+      "at": "2026-12-01T02:59:46Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
+      "id": "c192",
+      "text": "fixed the remove tool's station highlight sitting off-center on multi-track bundles",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5125",
+      "by": "remove-station-circle",
+      "at": "2026-12-01T02:58:52Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c191",
+      "text": "added tapering island platforms between diverging tracks at a Y",
+      "edited": null,
+      "hidden": false,
+      "task": "T-3979",
+      "by": "tapering-platforms",
+      "at": "2026-12-01T02:46:56Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c190",
+      "text": "fixed frames dropping while drawing track as trips are calculated",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4142",
+      "by": "fix-frames-during-calc",
+      "at": "2026-12-01T02:18:06Z",
+      "rev": 1,
+      "area": "performance",
+      "fix": true
+    },
+    {
+      "id": "c189",
+      "text": "fixed clicking the second stop of a staggered one-platform pair being refused or reversing",
+      "edited": null,
+      "hidden": false,
+      "task": "T-4715",
+      "by": "tram-stagger-stop",
+      "at": "2026-12-01T02:03:02Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c188",
+      "text": "fixed ramp over track you cross ignoring tracks on ramps or at fractional levels",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5118",
+      "by": "route-ramp-crossings",
+      "at": "2026-12-01T02:00:14Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c187",
+      "text": "fixed add a track shifting tracks sideways on branches off wider track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5117",
+      "by": "add-track-preserve-shift",
+      "at": "2026-12-01T01:50:15Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c186",
       "text": "fixed island platforms being refused near dead ends and adjacent stations",
       "edited": null,
@@ -662,9 +770,11 @@
       "task": "T-4704",
       "by": "t4704",
       "at": "2026-11-30T00:40:29Z",
-      "rev": 1,
+      "rev": 2,
       "area": "track",
-      "fix": true
+      "fix": true,
+      "reworded": "fixed bare double and multi-track zoom widths thickening unevenly in bare and level/speed/profit views",
+      "changed": "2026-12-01T03:37:34Z"
     },
     {
       "id": "c131",

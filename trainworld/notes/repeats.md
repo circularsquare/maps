@@ -60,3 +60,21 @@ meanwhile.
   ship. this is a repeated complaint of mine. how might we make changes to speed up development time / require less
   review and testing during active development?" Earlier: 11-24 "review, not playtest"; the 11-24 testing budget.
 - Adopted 11-27 (her yes to 1-5; notes/workflow-review-2026-11-27.md): development lands on its own tests, only save, slot and cash diffs get review, only save, edit-loss, crash and wrong-money findings are fixed then, no waiting for Gemini; one Gemini pass at release prep with notes/release-findings.md. Where: docs/orchestrator.md "Landing, commits, 8800", publish skill step 0, DECISIONS.md Tooling and process, T-4426 (occasional non-default settings check). Closes when she says development feels faster.
+
+## Station ghost box and arrows misaligned with target tracks
+
+- Her words: 11-30 21:17 (on `905cf088`): "ghost of station box still isnt consistently aligned with the track its gonna be on. neither are the arrows."
+- Claimed fixes: `T-4870` (11-30), `T-4991` (11-30), `T-5067` (11-30), `T-5090` (11-30). Open: `T-5126` [P1].
+- Next brief must explain from the code why `T-4870`/`T-4991`/`T-5067`/`T-5090` did not hold on all bundle/track/spread/arrow cases before editing.
+
+## Island platform at dead end of double track does not part tracks
+
+- Her words: 11-30 21:17 (on `905cf088`): "placing an island platform station at the very end of a double track seemms to not part the tracks so it just looks as if its a side platform station."
+- Claimed fixes: `T-3976` (11-30), `T-4828` (11-30), `T-5088` (11-30), `T-5089` (11-30). Open: `T-5127` [P1].
+- Next brief must explain from the code why `T-5089` (loose-end spread) did not part the tracks when the island is placed right at the dead end of a double track before editing.
+
+## Bare double vs quad track zoom-out width mismatch
+
+- Her words: 11-30 21:18 (on `905cf088`): "double track seems to now be drawn differently from other track. like double track still gets thickening as we zoom out. would rather have its appearance match, say, how quad track looks when we zoom out. im talking about bare track, no lines or anyhting on it. on level/speed/profit mode actually it seems to be reversed, double track gets less thickening while individual tracks of a quad track are thick. would rather have them both look thin."
+- Claimed fixes: `T-4704`, `T-5068` (11-30), `T-5130` (`098c0437d`, 12-01, awaiting Anita's confirmation on 8800). Open: `T-5130` [P1].
+- Why `T-5068` missed: only removed `G + 1.0` floor on `F_MEMBER` (3+ tracks/`apart`), leaving normal bare double on the old solid-pair path, and reversed on Level/Speed/Profit (`wLine`). `T-5130` unified `bareOpen` tracks down to `G = 4 px` in `rendererDraw.ts` and `rendererShaders.ts`.

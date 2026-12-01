@@ -17,9 +17,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 - T-4703 [P3] {L:new-countries} Mongolia's two new zones built
   - Context: Plan change landed (reach 43,000, smallest zone 10,000); rebuild queued as t4703-mn-plan then t4703-mn. Close once both new zones ship.
   - Goal: Both zones shipped by the queue job; close the task then
-- T-4715 [P3] {L:trams} Tram stop past a junction offers only the reverse direction (taking, 2026-11-30, agent tram-stagger-stop)
-  - Context: Cause found (notes/T-4715.md): a line stopping at one platform of a staggered pair can't also reach its partner, and the tap is refused. Decided 11-29 (orchestrator): tapping the partner switches that direction's stored platform to it, one stop. Built on T-4772's platform picks.
-  - Goal: Tapping the partner platform of a staggered pair on a line moves that direction's stop to it; the Nagasaki case adds.
 - T-4724 [P3] {L:station-placement} Station name dots missing while placing a station
   - Context: Cause found and fixed on master (63ad06282): a failed regions.json or lines.json load was cached for the page, so real-station rings stayed off. Left: the Japanese Safari player (or another) confirms rings return on this build; if not, check Safari handling of patientFetch's rebuilt Response.
   - Goal: She or another Safari player sees the rings back on the next build.
@@ -38,6 +35,13 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 3 of T-5041 (notes/T-5041.md, Anita 11-30 yes): split station platform boxes into contiguous runs so bare middle tracks stay visible (e.g. tracks 1-2 and 4-5 on 5 tracks).
   - Goal: Ghost and placed stations draw separate boxes for non-adjacent platform groups, leaving uncovered middle tracks visible.
   - Other: After T-3972 too (network.ts). notes/T-5041.md
+- T-5124 [P1] {L:station-placement} Hovering a track bundle to place a station is laggy
+  - Context: Anita 11-30 on 905cf088: hovering a track bundle to place a station is now super laggy and takes a while for the ghost to show up. Pre-release 0.5 performance fix.
+  - Goal: Station placement ghost on a track bundle appears smoothly with no noticeable hover lag.
+- T-5126 [P1] {L:station-placement} Station ghost box and arrows misaligned with target tracks (taking, 2026-11-30, agent station-ghost-align)
+  - Context: Repeat (notes/repeats.md; prior T-4870, T-4991, T-5067, T-5090). Anita 11-30 on 905cf088: ghost of station box still is not consistently aligned with the track it will be on, neither are the arrows.
+  - Goal: Station ghost box and platform arrows consistently align with the exact target tracks and spread; verified by Anita on 8800.
+  - Other: notes/repeats.md
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
   - Other: notes/track-single-unit.md; notes/T-4758.md "Single track is the only real unit"
@@ -48,9 +52,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Rows 22 and 24 of research/track-requests-2026-11-29.md (you: "important to get right"): seven reports of locals and expresses not passing as drawn, and stations where passing should always happen. Replayed on real passing tracks, T-2240 folded in.
   - Goal: The seven reports' layouts pass as drawn; T-2231's express and local times kept.
   - Other: Closes T-2240. notes/T-4758.md "Gemini review, 11-29, of the single-track section"
-- T-4860 [P2] {L:track-rework} Switchback stations (taking, 2026-11-30, agent switchback-stations)
-  - Context: Design approved by Anita 11-30 (exact-match X connects both, slide dead-end turnout clear of platform, keep full line_turn on S and T). Building per notes/T-4860.md.
-  - Goal: A line reverses at a switchback station and carries on down the other leg.
 - T-4863 [P1] {L:track-rework} Tail tracks trains turn back on
   - Context: Promoted into 0.5 by Anita 11-30 (4.3): allow tail tracks and allow placing the turnback crossover past the station when the arrival side lacks room (refuse only if no room on either side); folds with T-5049/T-5054 and notes/T-5120.md.
   - Goal: A line set to turn on a drawn tail track runs there and back.
@@ -100,17 +101,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: owner_cells ridge loop, window filters, and per-worker boundary cache landed byte-identical on Kanto and UK box trials. Left: cold full-world run for time and hash once packs lock is free.
   - Goal: A cold run is near 3 min.
   - Other: See notes/T-1992.md.
-- T-5050 [P3] {L:world-tooling} Data jobs park rows when master stops compiling
-  - Context: Madrid and Barcelona parked on 11-30 (t4659-es): the world run compiles sim/ from the main tree mid-run, and two landings left it not compiling for 35 minutes. A compile error counts as the rows' fault, so they left the registry. T-4996 now checks landings, but runs still build whatever sim/ holds at that moment.
-  - Goal: A compile error mid-run stops the run as a fault with its rows kept registered, or each job builds from the sim it started with
-  - Other: notes/T-4659.md
-- T-5051 [P3] {L:world-tooling} Queue status stops at a name outside cp1252
-  - Context: rebuildq.py status, read through a pipe (agents, scripts), dies with a UnicodeEncodeError at the first job name outside cp1252 (t4876-kyp, Kıbrıs) and lists nothing after it; --json too. `python -I -X utf8` gets round it (-I ignores PYTHONIOENCODING).
-  - Goal: status lists every job whatever its names
-- T-3780 [P2] {L:timetables} Station and complex timetables (taking, 2026-11-30, agent station-timetables)
-  - Context: Design approved by Anita 11-30 (both totals rows, bus/ferry included via per-mode visibility toggles, 2-column complex split, skip BusStopInspector, 7 strings ok). Ready to build per notes/T-3780.md (~20-35 min).
-  - Goal: A timetable icon on the station and complex views opens departures by line in line colours, a complex's split into two directions, with bullet and line name on hover.
-  - Other: Also a totals row (your scratch pad, 11-21): today's scheduled departures by mode, "[train icon] 45 | [bus icon] 140", hover "[station] has [n] scheduled [mode] today"; "then people can brag about how their station serves like 5000 high speed trains a day". notes/T-3780.md
 - T-3754 [P3] {L:region-redraws} La Gonave zone ships relaxed
   - Context: Decided: ships as its own zone, jobs check relaxed at 0.43 (island's only town, 18 km of water to the nearest zone, so no merge). Rebuild queued for when the packs lock frees.
   - Goal: ase gated, joined and shipped; DECISIONS line and register row landed.
@@ -197,10 +187,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Calc pass now opens with demand cache missed (?perfOff) and closes the load card; NYC load calculates ~2 min in a scratch game. Left: run one full --calculating NYC pass.
   - Goal: One --calculating only NYC pass shows finalAtS and the edits made while trips calculate.
   - Other: notes/T-4144.md
-- T-4142 [P3] {L:frame-rate} Frames drop while drawing track during a calculation (taking, 2026-11-30, agent fix-frames-during-calc)
-  - Context: Diagnosis in notes/T-4142.md: unpaced ClockClient.previews pins clock.worker alongside demand workers, amplified by duplicate drawGhost/place and uncancelled waitFrom timers in tools.ts. Left: bench_hold.ps1 baseline, pace previews in clockClient.ts during demandUpdating, coalesce drawGhost/place to 1 rAF and clear waitFrom timer in tools.ts.
-  - Goal: At most one preview per frame, or whatever the measurement shows; 30+ frames a second while drawing track on Asia during a calculation.
-  - Other: notes/T-4136.md
 - T-4163 [P2] {L:track-drawing} {after:edit speed lands} Find drawing that still trips the alignment check
   - Context: You, 11-24: a situation where the line-up refusal shows is most likely a bug, to prevent. T-4152 cut the end-to-end join sweep's refusals from 26 of 288 to 0.
   - Goal: Ordinary drawing (joins, junctions, node drags, trams) never shows it; any case found is fixed or filed.
@@ -278,10 +264,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3556 [P4] {L:checks} MCP server for outside agents, and Attach my game
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
-- T-4982 [P3] {L:checks} tasks.py done from a tree
-  - Context: Run from a tree, tasks.py done archived the task in the tree's own TASKS.md and ARCHIVE.md, then crashed reading notes/board-live.json, which trees lack. add and left write the main tree's files; done should too.
-  - Goal: tasks.py done and close from a tree edit only the main tree's TASKS.md, ARCHIVE.md, LINES.md and board.
-  - Other: Found by exact-stops on T-4896 (notes/T-4896.md)
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: From T-3553: NYC and 8 other US packs (nyc, phl, bos, wdc, bal, pvd, nhv, spf, wor) use TIGER water, up to 116-178 m off the drawn water around Brooklyn's piers, the biggest shore error in the game. You, 2026-11-17: "sure queue it for a night run". osm_water.py must cut piers first; built track there gets re-priced.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, rebuilt on a night run; NYC's shore error within the OSM packs' range (p99 about 13-20 m).
@@ -382,8 +364,8 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Your decision 23: a change between the two edges of one island counts 1 minute instead of 2, as flavour.
   - Goal: The kernel test passes; ceiling tests unchanged.
   - Other: Side by side with anything. Files: demand kernel change cost, demand-worldwide.md. 2-3 h. stage 9c
-- T-3979 [P2] {L:track-rework} Tapering and drawn platforms (taking, 2026-11-30, agent tapering-platforms)
-  - Context: Design approved by Anita 11-30 (placement gesture compiling to curve-aligned wedge/box, both auto-wedge and Draw button, 6 m narrow tip, shortest-leg 20 m length). Building per notes/T-3979.md.
+- T-3979 [P2] {L:track-rework} Tapering and drawn platforms
+  - Context: Stage 1 sim wedge geometry, Island auto-wedge, drawn-platform compiler, and Stage 2a WebGL rendering/picking landed (notes/T-3979.md). Left (Stage 2b): wire Draw platform toolbar button and polygon gesture, add i18n strings, update docs/track-and-service.md, and run 1 NYC play.mjs probe.
   - Goal: A wedge station at a Y works.
   - Other: Closes T-3859. 4-6 h. stage 10. notes/T-3979.md
 - T-3983 [P4] {L:real-networks} Track and platform extract from OSM
@@ -756,20 +738,19 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Removing one track of a double leaves single track on the piece's centre line, 2 m from where that track was, eased back to the double's track at its ends. Since T-4727 single track can keep an offset of its own (TrackRec::off), so it could stay put.
   - Goal: The remaining track stays where it was drawn (Tracks::keep_one keeps its slot's offset).
   - Other: notes/T-4727.md
-- T-5117 [P2] {L:track-drawing} Keep shifted bundle offsets when adding a track (taking, 2026-11-30, agent add-track-preserve-shift)
-  - Context: Add a track (sim/src/track/wasm/crossings.rs:289-299) clears every existing track's off and only writes centered offsets when pitch differs from 4 m, snapping shifted T-5091 bundles back to centered.
-  - Goal: Adding a track computes the midpoint of existing offsets and preserves shifted bundle alignment.
-  - Other: artifacts/trainworld/claude-reviews/extend-adjacent-tracks.md
 - T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere
   - Context: Design approved by Anita 11-30 in notes/T-5121.md (4 stages, no save bump): no auto-crossover when drawing single off double (Edit stops only), non-adjacent manual crossovers with grade-junction X icon, arbitrarily tight curvature limit.
   - Goal: Design then implement manual crossovers and arbitrary single-track branching and merging on tracks and bundles.
+- T-5128 [P1] {L:track-drawing} Extending double off quad side is laggy and contorted (taking, 2026-11-30, agent quad-side-double-lag)
+  - Context: Anita 11-30 on 905cf088: extending a double track out of the side of a quad track feels much laggier with contorted shapes, and stays laggy even after exiting construction and extending that double one segment further. Pre-0.5 fix.
+  - Goal: Extending a double off a quad side and continuing from that double renders smoothly without lag or contorted preview shapes.
 - T-3694 [P3] {L:stops} One panel for station improvements
   - Context: Your old TODO: "make line improvements into a general interface for quick adding or removing station improvements at each station". You, 2026-11-18: "yes we should do one interface for station improvement".
   - Goal: A design to you first, then one place to add or remove improvements at each station of a line.
 - T-3865 [P4] {L:stops} Limited express
   - Context: Your TODO.md, 11-20, from player suggestions: "what is limited express ? people occasionally request it. in japanese sense. i think we already support it?" Find out whether a skip-stop pattern with a fare multiple already covers it, and say so in the help or wiki; otherwise design for you first.
-- T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward (taking, 2026-11-30, agent split-zones-stage7)
-  - Context: Stages 1-6 built behind ?split=1 (edits, view-change keeps, T-2188 endLocal/refresh, closeFull plan sync). Stages 7-9 left: pool/memory rules, copies/re-dealing, default on.
+- T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward
+  - Context: Stages 1-8 landed behind ?split=1 (pool/memory rules, slot pool, shared saves, ?split=1 edit/query parity). Left: Stage 9 (default-on and cleanup).
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
   - Other: Design notes/T-3373-B-plan.md (9 stages, 24-40 h); C (shared memory, 60-100 h) only if it would help noticeably. notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
 - T-4042 [P3] {L:solve-consistency} Drop the compose-afresh on a replaced worker
@@ -856,10 +837,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5055 [P2] {L:track-rework} {after:T-5054} Crossover offer for a long way around
   - Context: Stage 3 of T-3975's split (was T-4793): when a line's own edit routes it 1.5x as long or 2 minutes slower for want of a crossover, offer to build it, with the minutes saved.
   - Goal: A detour over the trigger gets the offer; accepting builds it, declining keeps the route; no search during other edits.
-- T-5118 [P2] {L:track-rework} Route ramp crossings over ramps and fractional levels (taking, 2026-11-30, agent route-ramp-crossings)
-  - Context: route_ramp flat_spans (wasm/draw.rs:3054) and ramped (:1651) miss crossings over ramps or T-4754 0.2-step fractional levels within one level; en.json:460 still says 12 tph vs 240 s (15 tph), T-4798 stubs hit 27 tph.
-  - Goal: Ramp over track you cross works over ramps and fractional levels (tests 18E/18F); stale 12 tph copy updated.
-  - Other: notes/T-4859.md
+- T-5123 [P1] {L:track-rework} Remove tool removes segments between stations and single tracks (taking, 2026-11-30, agent remove-segments)
+  - Context: Anita 11-30 on 905cf088: removing track removes through all stations (1.0 km across Sojamae and Silde), which is confusing. Remove tool should remove individual segments between stations as if stations still split track, and allow removing one track at a time.
+  - Goal: Delete tool highlights and removes individual segments between stations and supports removing a single track from a bundle.
+  - Other: artifacts/trainworld/T-5123-remove-through-stations.jpg
+- T-5127 [P1] {L:track-rework} Dead-end double-track island station does not spread tracks (taking, 2026-11-30, agent dead-end-island-spread)
+  - Context: Repeat (notes/repeats.md; prior T-3976, T-4828, T-5088, T-5089). Anita 11-30 on 905cf088: placing an island platform station at the very end of a double track does not part the tracks so it looks like a side platform station.
+  - Goal: Island station placed at the dead end of a double track spreads the tracks around the island; verified by Anita on 8800.
+  - Other: notes/repeats.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -909,13 +894,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4984 [P3] {L:stops} More rail waypoint controls
   - Context: Rail waypoints go on with a Shift click on track and come off with a click on the dot. Left: adding one by touch, dragging one, a via row in the stop list, and the removal question saying the line loses a waypoint.
   - Other: notes/T-4929.md
-- T-5122 [P1] {L:stops} Exact stops mode rules and platform hover numbers
+- T-5122 [P1] {L:stops} Exact stops mode rules and platform hover numbers (taking, 2026-11-30, agent exact-stops-rules)
   - Context: Anita 11-30: in Exact stops each stop number appears once (repeat only for multi-track or wide-terminal choices, never teleport), manual clicks only, simple termini 1 stop, platform hover track numbers, one-way arrows shown.
   - Goal: Exact stops enforces manual one-visit rules, 1-stop simple termini, platform track-number hover, and one-way arrows.
   - Other: notes/T-3980.md
 - T-1776 [P3] {L:map-look} Train sounds when zoomed in
   - Context: Your TODO: very light pass-by and acceleration sounds when zoomed in on trains, varied a little like the track placement sounds.
   - Goal: A soft pass-by sound, pitch rising as it accelerates, shaped by playback speed.
+- T-5130 [P1] {L:map-look} Bare double and quad track zoom width matches cleanly
+  - Context: Repeat fix landed (bare double and quad tracks match zoom-out width and stay thin in Level/Speed/Profit). Waiting for Anita to confirm on 8800 (notes/repeats.md).
+  - Goal: Bare double and quad tracks match zoom-out width cleanly, and both stay thin in Level, Speed, and Profit modes; verified by Anita on 8800.
+  - Other: notes/repeats.md
 
 ## Held features
 
@@ -949,12 +938,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Moves-only split of tools.ts (trackSnap, trackDraw, lineTool) and renderer.ts (rendererSelect, rendererHidden, rendererTrains) under 1,500 lines; typecheck and 1 game run pass.
   - Other: research/track-code-organization-2026-11-30.md
 - T-5110 [P1] {L:cleanup} Split sim save.rs and wasm draw.rs under 1,500 lines
-  - Context: 11-30 track code survey (approved): save.rs (3,885L) and wasm/draw.rs (3,599L) are major conflict hotspots; note save.rs include_str path needs updating if encode_as moves.
+  - Context: Stage 1 moves-only split of sim/src/track/save.rs (3,897L to 517L into save/{encode,decode,frame,tests}.rs) landed. Left: Stage 2 moves-only split of sim/src/track/wasm/draw.rs (3,599L) under 1,500 lines.
   - Goal: Moves-only split into save/{encode,decode,frame,tests}.rs and wasm/{route,bridges,stations}.rs (pulling station exports out of crossings.rs); Rust tests and NYC figures match.
-  - Other: research/track-code-organization-2026-11-30.md
-- T-5111 [P2] {L:cleanup} Split sim service.rs and wasm lines.rs under 1,500 lines (taking, 2026-11-30, agent split-wasm-lines)
-  - Context: Stage 1 moves-only split of sim/src/track/service.rs (2,812L to 940L into service/{build,lattice,eras}.rs) landed. Left: Stage 2 moves-only split of sim/src/track/wasm/lines.rs (1,857L) into wasm/{schedule,groups}.rs and edits.rs.
-  - Goal: Split sim/src/track/wasm/lines.rs under 1,500 lines with Rust tests passing and NYC figures unchanged.
   - Other: research/track-code-organization-2026-11-30.md
 - T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue
   - Context: 11-30 track code survey items 9-10: centralize lines_info/edges_info/nodes_info/station_pick strides, deduplicate price/offset formulas, and remove dead tracksCost/crossoverTrack/stale ignored tests.
@@ -1012,10 +997,6 @@ T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
   - Context: Approved PH/PE/TR/Outline/Split holds lifted and t5056-ca-edit dropped. Left: run queued builds and settle BD/RU holds after Anita answers.
   - Goal: Both pages built as drawn on zonediff (plus Salug and Godod in Ipil); answers in artifacts/trainworld/review/zone-answers-ph-ca-pe.md
   - Other: notes/T-5056.md
-- T-5058 [P3] {L:region-redraws} Cities over 1M by census planned as metros
-  - Context: Turkey's census replan cut Adana in three under the 1.5M zone cap. GHSL counts 0.8M in Adana's urban area, the census about 1.2M, so it missed the 1M line Konya and Gaziantep passed.
-  - Goal: No city of 1M by census split between zones by the cap
-  - Other: notes/zone-maps.md
 - T-5059 [P2] {L:region-redraws} Zones in pieces the planner missed
   - Context: Audited 40 at-least-10k land pieces in notes/T-5059.md and prepared BLR, EGY, IDN-ktt, RUS-pls, COL specs. Left: dry-run/apply the 5 specs, resolve 9 state.pkl unit lookups (VNM/IDN/BGD/UKR), and confirm 5 judgment calls.
   - Goal: The held jobs run and the tree lands; the other zones with a piece apart get plan edits, biggest first (34 hold 10,000 people or more).
