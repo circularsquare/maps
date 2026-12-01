@@ -428,13 +428,28 @@ impl TrackApi {
         self.release(&nn, &ne);
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
         let shape = std::mem::take(&mut self.route_bridged);
-        // T-4727: a single's ghost where its track runs, its base offset left of its centre line
+        // T-4727, T-5147: a shifted route's ghost already runs on its track line, so clear `route_join_out` whenever
+        // `moved_left` shifted the emitted polyline (preventing `joinedGhost` from offsetting a second time).
         let (verts, shape) = match self.route_shift {
             0.0 => (verts, shape),
             d => {
                 let scaled = self.w.net.frame().scaled();
-                let shape = if shape.is_empty() { shape } else { moved_left(&shape, d, scaled).unwrap_or(shape) };
-                (moved_left(&verts, d, scaled).unwrap_or(verts), shape)
+                let (shape, shifted_shape) = if shape.is_empty() {
+                    (shape, false)
+                } else {
+                    match moved_left(&shape, d, scaled) {
+                        Some(s) => (s, true),
+                        None => (shape, false),
+                    }
+                };
+                let (verts, shifted_verts) = match moved_left(&verts, d, scaled) {
+                    Some(v) => (v, true),
+                    None => (verts, false),
+                };
+                if if shape.is_empty() { shifted_verts } else { shifted_shape } {
+                    self.route_join_out = [0; 2];
+                }
+                (verts, shape)
             }
         };
         let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), kind);

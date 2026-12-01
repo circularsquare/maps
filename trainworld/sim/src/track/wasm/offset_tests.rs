@@ -473,3 +473,70 @@ fn t5006_deleting_one_track_of_a_double_keeps_the_other_in_place() {
     assert_eq!(c.w.net.edge_recs[e3 as usize].recs()[0].off, None);
     straight_at(&c, e3, 0.0, "3-track keep centre");
 }
+
+/// T-5147: when `preview_route` shifts its polyline by `route_shift`, `route_join_out` is cleared so `joinedGhost`
+/// does not offset the ghost a second time; one-way chevrons (`route_joins()[2..]`) stay, unshifted routes keep their
+/// join codes, and a following crossover preview does not inherit a stale `route_shift`.
+#[test]
+fn t5147_shifted_extension_preview_clears_route_joins() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    let k = a.w.net.k_at(0.0);
+    for (side, y_m) in [("north", 2.0), ("south", -2.0)] {
+        let y = y_m * k;
+        a.set_route_join(&[1000.0, y, f64::NAN, f64::NAN]);
+        let pv = a.preview_route(&ends(at_node(&a, j), free(1200.0, y)), &[], 1, false);
+        assert_eq!(pv[0], 1.0, "{side}: preview ok");
+        let p0 = 5 + 4 * pv[3] as usize;
+        assert!((pv[p0] - 1000.0).abs() < 0.2 && (pv[p0 + 1] - y).abs() < 0.2, "{side}: ghost starts on outer track, got ({}, {}) want (1000, {y})", pv[p0], pv[p0 + 1]);
+        let joins = a.route_joins();
+        assert_eq!(&joins[..2], &[0, 0], "{side}: route_join_out cleared so joinedGhost does not double-offset: {joins:?}");
+        assert!(joins.len() >= 3 && joins[2] != 0, "{side}: one-way chevron way preserved: {joins:?}");
+        // drawn the other way: open ground into outer track
+        a.set_route_join(&[f64::NAN, f64::NAN, 1000.0, y]);
+        let pv_in = a.preview_route(&ends(free(1200.0, y), at_node(&a, j)), &[], 1, false);
+        assert_eq!(pv_in[0], 1.0, "{side} in: preview ok");
+        let n = pv_in.len();
+        assert!((pv_in[n - 3] - 1000.0).abs() < 0.2 && (pv_in[n - 2] - y).abs() < 0.2, "{side} in: ghost ends on outer track");
+        assert_eq!(&a.route_joins()[..2], &[0, 0], "{side} in: route_join_out cleared");
+    }
+    // 2-track station placed on open ground: extending a single track from an outer track clears route_join_out
+    let mut st = api();
+    assert_eq!(st.add_free_station(&ends(free(0.0, 0.0), free(220.0, 0.0)), 2, 200, "Free".into()), 0, "{}", st.issues());
+    let sj = node_near(&st, 220.0, 0.0);
+    let sk = st.w.net.k_at(0.0);
+    let sj_edges: Vec<u32> = st.w.net.node_ports[sj as usize].ends().iter().map(|&c| c >> 1).collect();
+    let north_m = st.w.net.join_reach(sj_edges.into_iter());
+    st.set_route_join(&[220.0, north_m * sk, f64::NAN, f64::NAN]);
+    let pv_st = st.preview_route(&ends(at_node(&st, sj), free(420.0, north_m * sk)), &[], 1, false);
+    assert_eq!(pv_st[0], 1.0, "station preview ok: {}", st.issues());
+    let p0 = 5 + 4 * pv_st[3] as usize;
+    assert!((pv_st[p0 + 1] - north_m * sk).abs() < 0.2, "station ghost starts on outer track: {} vs {}", pv_st[p0 + 1], north_m * sk);
+    assert_eq!(&st.route_joins()[..2], &[0, 0], "station route_join_out cleared");
+    // Unshifted single (ends on different lines: double north track to bare node on centre line) keeps route_join_out[0]
+    let bare = a.w.net.alloc_node();
+    a.w.apply(Op::Node { id: bare, data: Some(NodeData { x: 1400.0, y: 0.0, level: Lv::of(0), flying: false }) }).unwrap();
+    a.set_route_join(&[1000.0, 2.0 * k, f64::NAN, f64::NAN]);
+    let pv_un = a.preview_route(&ends(at_node(&a, j), at_node(&a, bare)), &[], 1, false);
+    assert_eq!(pv_un[0], 1.0, "unshifted preview ok");
+    assert_eq!(a.route_joins()[0], 1, "unshifted route still reports join for joinedGhost");
+    // 4-track piece outer track extension (single_track_pick, pieces.len() == 1) also clears route_join_out
+    let mut q = api();
+    assert_eq!(q.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", q.issues());
+    let qj = node_near(&q, 1000.0, 0.0);
+    let qk = q.w.net.k_at(0.0);
+    q.set_route_join(&[1000.0, 6.0 * qk, f64::NAN, f64::NAN]);
+    let pv_q = q.preview_route(&ends(at_node(&q, qj), free(1200.0, 6.0 * qk)), &[], 1, false);
+    assert_eq!(pv_q[0], 1.0, "4-track outer extension preview ok");
+    let qp0 = 5 + 4 * pv_q[3] as usize;
+    assert!((pv_q[qp0 + 1] - 6.0 * qk).abs() < 0.2, "4-track outer ghost starts on track 0: {}", pv_q[qp0 + 1]);
+    assert_eq!(&q.route_joins()[..2], &[0, 0], "4-track outer extension route_join_out cleared");
+    // Crossover preview immediately after a shifted preview does not inherit stale route_shift
+    let qe = (0..q.w.net.edge_count() as u32).find(|&e| q.w.net.edge_ok(e)).unwrap();
+    q.set_route_join(&[300.0, 6.0 * qk, 500.0, 2.0 * qk]);
+    let pv_xo = q.preview_route(&ends([2.0, qe as f64, 300.0, 0.0, 0.0], [2.0, qe as f64, 500.0, 0.0, 0.0]), &[], 1, false);
+    assert_eq!(pv_xo[0], 1.0, "crossover preview ok");
+    let xp0 = 5 + 4 * pv_xo[3] as usize;
+    assert!((pv_xo[xp0 + 1] - 6.0 * qk).abs() < 0.2, "crossover starts on slot 0 without stale shift: {}", pv_xo[xp0 + 1]);
+}

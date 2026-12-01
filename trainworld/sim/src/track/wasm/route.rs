@@ -88,7 +88,7 @@ impl TrackApi {
         self.flyover_fell_back = 0;
         self.route_flying = flying;
         self.join_at = self.route_join.take().unwrap_or([f64::NAN; 4]);
-        (self.route_join_out, self.route_pieces, self.route_bundle) = ([0; 2], vec![], false);
+        (self.route_join_out, self.route_pieces, self.route_bundle, self.route_shift) = ([0; 2], vec![], false, 0.0);
         self.preview_dots.clear();
         let beside = self.route_beside;
         let first = self.route_op_plain(ends, pis, tracks);
