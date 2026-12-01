@@ -546,6 +546,7 @@ export type ToClock =
         | { what: "orderGaps"; line: number; from: number }
         | { what: "junction"; node: number }
         | { what: "lineDelays"; line: number; level: number; period?: number }
+        | { what: "lineFollowSegments"; line: number; period: number; weekend: boolean }
         | { what: "lineWaits"; line: number; level: number; period?: number }
         | { what: "passingSpots"; line: number }
         | { what: "lineHeld"; line: number; rows?: boolean; weekend?: boolean }
@@ -578,6 +579,7 @@ export type ToClock =
         | { what: "traceTrack"; edge: number; slot: number }
         | { what: "lineAccount"; line: number; day: number }
         | { what: "linePeriods"; line: number; day: number }
+        | { what: "lineCrowdingDetail"; line: number; day: number }
         | { what: "linesPeriods"; lines: number[]; day: number }
         | { what: "today" }
         | { what: "removal"; edges: number[]; stations: number[]; parts?: number[] }

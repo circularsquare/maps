@@ -443,6 +443,7 @@ impl TrackApi {
 
 // The rest of `TrackApi`'s exports and helpers, by area.
 mod boarding;
+mod crowding;
 mod saves;
 mod world_data;
 mod route_search;

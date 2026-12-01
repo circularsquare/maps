@@ -43,6 +43,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   traceTrack: (a, q) => new Float64Array(a.trace_track(q.edge, q.slot)),
   lineAccount: (a, q) => a.line_account(q.line, q.day),
   linePeriods: (a, q) => a.line_periods(q.line, q.day),
+  lineCrowdingDetail: (a, q) => a.line_crowding_detail(q.line, q.day),
   linesPeriods: (a, q) => linesPeriods(a, q.lines, q.day),
   today: () => today(),
   lineHeld: (a, q) => (q.weekend ? a.line_row_limits_rest(q.line) : q.rows && a.line_period_count(q.line) > 3 ? a.line_row_held(q.line) : a.line_held(q.line)),
@@ -77,6 +78,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   // T-2232: [station, its passing tracks' price] pairs
   passingSpots: (a, q) => Float64Array.from(Array.from(a.passing_spots(q.line), (n) => [n, a.station_upgrade_cost(n, UPGRADE.passing)]).flat()),
   lineDelays: (a, q) => (q.period !== undefined ? a.line_delays_in(q.line, q.period) : a.line_delays(q.line, q.level)),
+  lineFollowSegments: (a, q) => a.line_follow_segments(q.line, q.period, q.weekend),
 };
 
 export function handleQuery(msg: QueryMsg) {

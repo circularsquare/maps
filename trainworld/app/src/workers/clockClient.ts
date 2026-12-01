@@ -71,7 +71,7 @@ export function workerText(s: string | undefined): string | undefined {
 }
 
 /** T-1815: the panels' account reads, held while track previews are asked */
-const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineAccount"]);
+const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);
 const PANEL_HOLD_MS = 250;
 /** T-2766: the line tool's reads of the track model's lines, which a stop click has changed already */
 const STOP_READS = new Set(["stopTiers", "linePlatforms", "stopGap", "insertStop", "clickPath", "passedStations", "orderGaps"]);
@@ -85,7 +85,7 @@ type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
  * instead, one in the worker at a time, and after each answer the next waits POLL_REST times the worker's own time
  * for it (at most POLL_REST_MAX_MS), so they take at most a third of the worker. A question the page has never had
  * answered (a panel just opened) goes at once. */
-const POLL_READS = new Set<ClockQ["what"]>(["today", "linesPeriods", "linePeriods", "lineAccount", "lineHeld", "lineDelays", "lineWaits", "lineMarks",
+const POLL_READS = new Set<ClockQ["what"]>(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
   "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "linePairs", "passingSpots", "upgradeCosts", "upgradeCost", "tracksCost", "platformCost", "junction",
   "flyover", "blueprintQuote", "blueprintPieces", "lineCost"]);
 const POLL_REST = 2;

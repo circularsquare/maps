@@ -1452,6 +1452,11 @@ impl TrackWorld {
         self.weekend_counts_in(l, &mut most)
     }
 
+    /// T-3456: the service holding capacity and profiles for weekdays or weekends (`svc_rest` when weekends settled on their own).
+    pub(crate) fn service_for(&self, weekend: bool) -> &Service {
+        if weekend { self.svc_rest.as_deref().unwrap_or(&self.svc) } else { &self.svc }
+    }
+
     /// T-4728: the track limits per line on weekends (`Capacity::line_limits`): the most trains an hour each line can run with every
     /// other line's weekend rate as it stands (`line_tph_rest`), over the weekdays' service's occupancies. The kept weekday limits
     /// where no line runs other trains on weekends (its rates are the weekdays').

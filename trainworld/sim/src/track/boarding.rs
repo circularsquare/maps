@@ -726,7 +726,7 @@ impl Boarding {
         }
     }
 
-    fn kind(&self, day: usize) -> usize {
+    pub(crate) fn kind(&self, day: usize) -> usize {
         let day = day.min(DAY_KINDS - 1);
         if !self.riders[day].is_empty() {
             day

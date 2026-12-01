@@ -21,7 +21,7 @@ export const STOP_QUERIES = new Set(["stopTiers", "linePlatforms", "stopGap", "i
 export const STOP_KINDS = new Set<ToClock["kind"]>(["income", "points", "regionShares", "chargeShares", "clock"]);
 /** demand's results and the clock: money, riders and trips, none of which a blueprint changes */
 export const HELD_KINDS = new Set<ToClock["kind"]>(["income", "points", "regionShares", "riders", "transfers", "epoch", "clock"]);
-export const HELD_QUERIES = new Set(["today", "lineAccount", "linePeriods", "linesPeriods", "lineWaits", "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineHeld"]);
+export const HELD_QUERIES = new Set(["today", "lineAccount", "linePeriods", "lineCrowdingDetail", "linesPeriods", "lineWaits", "lineFollowSegments", "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineHeld"]);
 
 /** T-4272: messages that go at once, a follow-up waiting or not: the page's money figures from the world it holds, a paid
  * edit's split it read off it, and the clock. */
