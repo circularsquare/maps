@@ -127,9 +127,9 @@ function piePath(cx: number, cy: number, r: number, share: number): string {
   return `M${cx},${cy} L${cx},${cy - r} A${r},${r} 0 ${large} 1 ${ex.toFixed(2)},${ey.toFixed(2)} Z`;
 }
 
-const COL_W = 56;
+const COL_W = 42;
 const HALF_W = COL_W / 2;
-const TAIL_W = 120;
+const TAIL_W = 112;
 const BUBBLE_R = 7;
 const PIE_R = 4.5;
 const CROWD_GRAY = "#a4a19d";
