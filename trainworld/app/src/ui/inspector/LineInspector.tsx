@@ -45,6 +45,7 @@ import type { Vehicle } from "../../game/vehicle";
 import { drawnReversed } from "../../game/northUp";
 import { partwayReversals, turnedLine, type TurnRow } from "../../game/turnedLine";
 import { ScheduleButton } from "./SchedulePanel";
+import { CrowdingButton } from "./CrowdingPanel";
 import { LineProfile } from "./LineProfile";
 import { LineTopSpeed } from "./LineTopSpeed";
 import { LineFare, LineMoney } from "./LineMoney";
@@ -253,7 +254,7 @@ function selfTransfer(l: LineInput, i: number): boolean {
 /** The lines stopping at stop `i`'s complex (T-549), busiest there first by their boardings in the
  * past 24 hours, the line itself where it comes back there (T-1391), leaving out `drawn` (line
  * numbers drawn beside the line there, T-1168). */
-function transferLines(l: LineInput, i: number, drawn?: ReadonlySet<number>, noSelf = false): LineInput[] {
+export function transferLines(l: LineInput, i: number, drawn?: ReadonlySet<number>, noSelf = false): LineInput[] {
   const w = world.value;
   const members = new Set(complexOf(l.stops[i]));
   const d = today.value;
@@ -658,11 +659,12 @@ function stretchTip(s: { reached: number; limit: number; why: number } | undefin
   return tr("lineInspector.reach", { speed: speed(s.reached), vehicle }) + "\n" + why + (s.reached < s.limit - 1 ? "\n" + tr("lineInspector.tooClose") : "");
 }
 
-/** The schedule panel button beside the Schedule heading (T-3543: a default for new lines is set in the schedule panel). */
+/** The schedule and crowding panel buttons beside the Schedule heading (T-3543, T-3456). */
 export function ScheduleButtons({ l, st }: { l: LineInput; st: LineStats }) {
   return (
     <span class="sched-copy">
       <ScheduleButton l={l} st={st} />
+      <CrowdingButton l={l} st={st} />
     </span>
   );
 }

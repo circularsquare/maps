@@ -24,6 +24,7 @@ import { reversalsOf } from "../map/reversalMarks";
 import { queryClock } from "../workers/clockClient";
 import { locateLine, locateStation } from "./locate";
 import { vehicleOf } from "./inspector/schedule";
+import { crowdingShown } from "./inspector/CrowdingPanel";
 import { Chip, Icon } from "./widgets";
 import { t, tNumber } from "../i18n";
 
@@ -57,6 +58,7 @@ const lineVehicle = (w: WorldView, id?: string) => { const st = id ? w.lineStats
 const selecting = () => tool.peek() === "select";
 const pick = (s: Selection) => { if (selecting()) selection.value = s; };
 const goLine = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); };
+const goLineCrowding = (l: LineInput) => () => { locateLine(l.stops); pick({ kind: "line", line: l.id }); crowdingShown.value = { line: l.id }; };
 
 function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item[] {
   const out: Item[] = [];
@@ -81,11 +83,11 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item
       out.push({ key: "l" + l.id, tier: 3, size: d.leftBehind, lead: <Chip line={l} size="sm" plain />, label: t("troubleList.crowding", { name: l.name }),
         value: <span class="trouble-fig bad"><Icon.person />{count(d.leftBehind)}</span>,
         tip: t("troubleList.leftBehind", { left: count(d.leftBehind), wanted: count(wanted), full: count(d.fullTrains), trains: count(d.trains), vehicle }) + "\n" + t("troubleList.fixCrowded", { vehicle }),
-        go: goLine(l) });
+        go: goLineCrowding(l) });
     } else if (d.trains > 0 && d.fullTrains >= FULL_SHARE * d.trains) {
       out.push({ key: "f" + l.id, tier: 5, size: d.fullTrains / d.trains, lead: <Chip line={l} size="sm" plain />, label: t("troubleList.crowding", { name: l.name }),
         value: <span class="trouble-fig"><Icon.train />{count(d.fullTrains)}/{count(d.trains)}</span>,
-        tip: t("troubleList.full", { full: count(d.fullTrains), trains: count(d.trains), vehicle }) + "\n" + t("troubleList.fixCrowded", { vehicle }), go: goLine(l) });
+        tip: t("troubleList.full", { full: count(d.fullTrains), trains: count(d.trains), vehicle }) + "\n" + t("troubleList.fixCrowded", { vehicle }), go: goLineCrowding(l) });
     }
   }
   const lines = new Map(w.save.lines.map((l) => [l.id, l]));

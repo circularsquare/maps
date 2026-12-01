@@ -31,6 +31,7 @@ import { dayKind, pickedTrain } from "./trainPick";
 import { undoKeys } from "../../game/fareUndo";
 import { NO_LIMITS, Schedule, useLinePeriods, vehicleOf, vehiclesText } from "./schedule";
 import { StationTimetableBody } from "./StationTimetable";
+import { crowdingShown } from "./CrowdingPanel";
 import { ONLY_TIP, OnlyIcon } from "./stopOnly";
 
 /** What the panel shows: a line's schedule, a group's chart, or a station/complex timetable; null closed. */
@@ -307,7 +308,7 @@ function GroupBody({ axis, st, others }: { axis: LineInput; st: LineStats; other
 /** The modes the heading offers; the choice is drawn only once there is more than Simple (Detailed and Exact, T-3346 stages 3 and 6). */
 const scheduleModes = (): [string, string][] => [["simple", t("schedulePanel.simple")]];
 
-function Frame({ label, title, mode, narrow = false, word, cls, children }: { label: string; title: ComponentChildren; mode?: ComponentChildren; narrow?: boolean; word?: string; cls?: string; children: ComponentChildren }) {
+function Frame({ label, title, mode, actions, narrow = false, word, cls, children }: { label: string; title: ComponentChildren; mode?: ComponentChildren; actions?: ComponentChildren; narrow?: boolean; word?: string; cls?: string; children: ComponentChildren }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModalDialog(dialog, true);
   const close = () => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; };
@@ -325,6 +326,7 @@ function Frame({ label, title, mode, narrow = false, word, cls, children }: { la
         <div class="saves-head sp-title">
           <h2>{title}<span class="sp-word">{word ?? t("schedulePanel.schedule")}</span></h2>
           {mode}
+          {actions}
           <button class="btn icon sp-close" autofocus aria-label={t("modal.close")} data-tip={t("modal.closeTip")} onClick={close}><Icon.cross /></button>
         </div>
         {children}
@@ -343,7 +345,13 @@ export function SchedulePanel() {
     if (l && scheduled(st, l)) {
       body = (
         <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>} narrow={!!st.bus}
-          mode={scheduleModes().length > 1 ? <span class="sp-mode"><Segmented options={scheduleModes()} value="simple" onChange={() => {}} /></span> : undefined}>
+          mode={scheduleModes().length > 1 ? <span class="sp-mode"><Segmented options={scheduleModes()} value="simple" onChange={() => {}} /></span> : undefined}
+          actions={
+            <button type="button" class="btn text mini cp-switch" data-tip={t("crowdingPanel.open")}
+              onClick={() => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; crowdingShown.value = { line: l.id }; }}>
+              <Icon.crowding />{t("crowdingPanel.button")}
+            </button>
+          }>
           {st.bus ? <BusBody l={l} st={st} /> : <LineBody l={l} st={st} />}
         </Frame>
       );

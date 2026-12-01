@@ -115,7 +115,7 @@ async function nameEnd(lng: number, lat: number, taken: Set<string>): Promise<st
 }
 
 /** The names of a route's two ends, by stop index; empty until the places list has answered. */
-function useEndNames(bus: ClockBus | undefined, stationsTaken: Set<string>): Map<number, string> {
+export function useEndNames(bus: ClockBus | undefined, stationsTaken: Set<string>): Map<number, string> {
   const [, bump] = useState(0);
   const ends = (bus?.stops ?? []).map((s, i) => ({ s, i })).filter((a) => a.s.kind === 0);
   const key = ends.map((a) => endKey(a.s.lng, a.s.lat)).join("|");
