@@ -7,7 +7,7 @@ import { FindInput } from "./FindInput";
 import { composing } from "./keys";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CITIES, zoneCountry } from "../game/cities";
-import realmsJson from "../game/realms.json";
+import { ALL_COUNTRIES, REGION_REALMS, realmName, regionOf } from "../game/realms";
 import { accountOpen, accountState, boardsOpen, boardSetting, loadBoardSetting, session, shareableSlot } from "../game/account";
 import { bookmarks, setBookmarked, SEARCH_MAX, TITLE_MAX, communityOn, communityNewestOn, communityPagesOn, communitySearchOn, communityOpen, copyName, currentShare, fetchShare, fetchShares, linkedShare, loadDrawing, releaseDrawing, myShares, newSeed, openSharedView, refreshMyShares, reportShare, setLiked, setViewTrips, shareAgain, shareAsk, shareTick, sharedWhen, viewedRow, viewedShare, sharesLeft, shareLink, sharePhase, shareGame, stopSharing, viewTrips, type ReportReason, type ShareRow, type ShareView } from "../game/community";
 import { saveSlotsState } from "../workers/clockClient";
@@ -31,19 +31,8 @@ const PAGE = 12;
 const SEARCH_PAUSE_MS = 350;
 const cityName = (id: string) => tPlace(id, CITIES.find((c) => c.id === id)?.name ?? id);
 
-// T-3132: the place picker's countries and regions. A region is a realm (game/realms.ts, named for players on the map)
-// that is not just one country; a city's is its registry row's, else its country's, as the server's table has it.
-interface RealmRow { id: string; name: string; countries?: string[]; units?: object }
-const REALMS = (realmsJson as { realms: RealmRow[] }).realms;
-const REALM_NAME = new Map(REALMS.map((r) => [r.id, r.name]));
-const REALM_OF_COUNTRY = new Map(REALMS.flatMap((r) => (r.countries ?? []).map((cc) => [cc, r.id] as const)));
-const REGIONS = REALMS.filter((r) => r.units || (r.countries?.length ?? 0) > 1).map((r) => r.id);
-const COUNTRIES = [...new Set(CITIES.map((c) => c.country?.toLowerCase()).filter((cc): cc is string => !!cc))];
-const regionOf = (id: string) => {
-  const c = CITIES.find((x) => x.id === id), r = c?.realm && REALM_NAME.has(c.realm) ? c.realm : REALM_OF_COUNTRY.get(c?.country ?? "");
-  return r && REGIONS.includes(r) ? r : null;
-};
-const MORE_PLACES: MorePlaces = { findCountries: COUNTRIES, findRegions: REGIONS, regionName: (id) => REALM_NAME.get(id) ?? id };
+// T-3132: the place picker's countries and regions (shared with Leaderboard.tsx).
+const MORE_PLACES: MorePlaces = { findCountries: [...ALL_COUNTRIES], findRegions: [...REGION_REALMS], regionName: realmName };
 /** a picker key as the server's list takes it: "" for the world, a city id, country_<cc> or region_<id> */
 const placeParam = (key: string) => key === WORLD ? "" : key.startsWith(WORLD + "_") ? key.slice(WORLD.length + 1) : key;
 

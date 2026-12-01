@@ -17,6 +17,7 @@ import { busStopsById, world } from "./world";
 import { trackZones } from "./trackZones";
 import { coarseOutlines, inOutline } from "../map/coarseOutlines";
 import { makeFrame, type FrameSpec } from "./frame";
+import { countryName } from "../i18n/intl";
 
 export interface Realm { id: string; name: string; countries?: string[]; units?: Record<string, string[] | "*"> }
 export const REALMS = (realmsJson as { realms: Realm[] }).realms;
@@ -31,6 +32,21 @@ export function zoneRealm(id: CityId): string | null {
   if (c.realm && byId.has(c.realm)) return c.realm;
   return byCountry.get(c.country ?? "") ?? null;
 }
+
+/** Every lowercase ISO country code present in the city registry (shared by Leaderboards and Community). */
+export const ALL_COUNTRIES: readonly string[] = [...new Set(CITIES.map((c) => c.country?.toLowerCase()).filter((cc): cc is string => !!cc))];
+// T-3132, T-4332: named region realms (multi-country like Benelux, or split-country like US west), excluding realms
+// whose name duplicates one of their own countries' English names (France, Italy, Morocco).
+const ownCountryNames = (r: Realm) => [...(r.countries ?? []), ...Object.keys(r.units ?? {})].map((cc) => countryName("en", cc));
+export const REGION_REALMS: readonly string[] = REALMS
+  .filter((r) => (r.units || (r.countries?.length ?? 0) > 1) && !ownCountryNames(r).includes(r.name))
+  .map((r) => r.id);
+const REGION_SET = new Set(REGION_REALMS);
+/** A zone's named region realm, or null when its realm is a single country. */
+export const regionOf = (id: CityId): string | null => {
+  const r = zoneRealm(id);
+  return r && REGION_SET.has(r) ? r : null;
+};
 
 type Box = [number, number, number, number];
 export interface RealmSpot {

@@ -66,6 +66,8 @@ export interface AccountConfig {
   trainworldRename?: boolean;
   /** T-3879: the `profit` board */
   trainworldProfit?: boolean;
+  /** T-4332: region (`region_<realm>`) and continent (`continent_<id>`) leaderboards */
+  trainworldRegionBoards?: boolean;
   /** T-3279: the flag list version the server accepts (game/flags.json `set`) */
   trainworldFlagSet?: number;
 }

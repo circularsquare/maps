@@ -330,6 +330,9 @@ Done when: `world_run.py status` shows the country's gated rows shipped.
   `app/src/game/realms.json`. Write the names once the live plan is in (section 4), before the run: the gate's row
   files take the shown name, and a load check on a row file from before a rename waits for the old name in the top
   bar and fails after 10 minutes (the Philippines' Passi).
+- Leaderboards: run `node trainworld/tools/country_table.mjs` to update shonei-server's `trainworld_countries.json`,
+  `trainworld_regions.json` and `trainworld_continents.json` (and note the server needs a redeploy; without this, the
+  new country's cities do not count on its country, region or continent leaderboards).
 - Docs: the register row (packs, archetype, extract dates); DECISIONS.md for relaxations of a new kind and
   hand patches; demand-worldwide.md only if a rule changed; ARCHIVE line; task off TASKS.md.
 - Clean: the backups deleted, the kit's sim copy removed with `<tc>\setup_sim.py <kit> remove` (it takes

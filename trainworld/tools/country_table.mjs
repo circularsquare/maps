@@ -1,6 +1,8 @@
 // T-3116: writes shonei-server's trainworld_countries.json ({city id: lowercase ISO country}) from the
-// registry, so the server can sum a game's per-city points into per-country boards; T-3132: and
-// trainworld_regions.json ({city id: realm id}, game/realms.ts's zoneRealm), for Community's region filter.
+// registry, so the server can sum a game's per-city points into per-country boards; T-3132:
+// trainworld_regions.json ({city id: realm id}, game/realms.ts's zoneRealm) for Community and region
+// leaderboards; T-4332: trainworld_continents.json ({city id: continent id}, game/continents.ts's
+// continentOf) for continent leaderboards.
 // Rerun it, and redeploy the server, when a country's cities or the realms change. Usage (maps root):
 //   node trainworld/tools/country_table.mjs [path to shonei-server]
 import { readFileSync, writeFileSync } from "node:fs";
@@ -10,6 +12,7 @@ import { join } from "node:path";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const reg = JSON.parse(readFileSync(join(here, "../app/src/game/registry.json"), "utf8"));
 const { realms } = JSON.parse(readFileSync(join(here, "../app/src/game/realms.json"), "utf8"));
+const { continents: continentRows } = JSON.parse(readFileSync(join(here, "../app/src/game/continents.json"), "utf8"));
 const server = process.argv[2] ?? "C:/Users/anita/projects/shonei-server";
 const table = {};
 for (const c of reg.cities) if (c.country) table[c.id] = c.country.toLowerCase();
@@ -27,3 +30,35 @@ for (const c of reg.cities) {
 const outRegions = join(server, "trainworld_regions.json");
 writeFileSync(outRegions, JSON.stringify(regions) + "\n");
 console.log(`${Object.keys(regions).length} cities, ${new Set(Object.values(regions)).size} regions -> ${outRegions}`);
+
+const continentByCountry = new Map(continentRows.flatMap((r) => r.countries.map((cc) => [cc, r.id])));
+function inThrace(lng, lat) {
+  if (lat >= 40.9) return lng < 28.99 + 0.62 * (lat - 41.01);
+  if (lat >= 40.42) return lng < 27.3;
+  return lng < 26.2 + 1.3 * (lat - 40.03);
+}
+function continentOf(cc, lng, lat) {
+  if (cc === "RU") return lng > 60 ? "asia" : "europe";
+  if (cc === "KZ") return lng < 51.5 ? "europe" : "asia";
+  if (cc === "EG") return lng > 32.34 && (lat >= 29.95 || lng > 32.55 + 0.55 * (29.97 - lat)) ? "asia" : "africa";
+  if (cc === "TR") return inThrace(lng, lat) ? "europe" : "asia";
+  if (cc === "FR") {
+    if (lng < -40) return lat < 10 ? "south-america" : "north-america";
+    if (lat < 0 && lng > 30) return "africa";
+    return "europe";
+  }
+  if (cc === "NL") return lng < -40 ? "north-america" : "europe";
+  return continentByCountry.get(cc) ?? null;
+}
+const continents = {};
+const unmapped = [];
+for (const c of reg.cities) {
+  if (!c.country || !Array.isArray(c.center)) continue;
+  const cont = continentOf(c.country, c.center[0], c.center[1]);
+  if (cont) continents[c.id] = cont;
+  else unmapped.push(`${c.id}(${c.country})`);
+}
+const outContinents = join(server, "trainworld_continents.json");
+writeFileSync(outContinents, JSON.stringify(continents) + "\n");
+console.log(`${Object.keys(continents).length} cities, ${new Set(Object.values(continents)).size} continents -> ${outContinents}`);
+if (unmapped.length) console.warn(`unmapped continents (${unmapped.length}): ${unmapped.slice(0, 10).join(", ")}`);

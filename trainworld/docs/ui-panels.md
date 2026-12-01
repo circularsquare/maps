@@ -1405,10 +1405,10 @@ then removed from the address bar; other URL parameters are untouched [T-310, T-
 - **Leaderboards**: the trophy opens a centred modal. Against a server whose config says `trainworldProfit`, a
   Points / Profit switch sits at the top (T-3879, T-3885): Profit ranks weekday profit on the same places as points
   (the shown currency, short; "$1,904,120,812 profit per weekday" in the hover), and only a figure above 0 has a row; a
-  city's is the game's profit split as the region ledgers split money, a country's its cities' summed, losses included.
-  The switch keeps the place picked. Then a picker (World, then up to two countries in
-  this game, then its cities by points; typing searches cities and countries, a country by its name in
-  the player's language or in English), the top 50 (rank, name, points short, the
+  city's is the game's profit split as the region ledgers split money, a country's, region's or continent's its cities' summed, losses included.
+  The switch keeps the place picked. Then a picker (World, then up to two continents, two countries and two regions in
+  this game, then its cities by points; typing searches continents, countries, regions and cities, continents and countries by their name in
+  the player's language or in English; continent and region boards show once the server config says `trainworldRegionBoards` or `/trainworld/boards` lists them, T-4332), the top 50 (rank, name, points short, the
   exact figure in the hover; the person's flag after the name, 16 x 12 px, its name in the hover; a long name is cut, the flag never), the player's own row under them when lower, "Nobody here yet." on an
   empty board. At the bottom: Sign in to be listed (opens the account panel), a name (at most 24
   characters, the map games' name filter on the server) with Join, or Leave the leaderboards (the
@@ -1417,9 +1417,9 @@ then removed from the address bar; other URL parameters are untouched [T-310, T-
   board. A game counts at the figures it last sent, not its best (T-3248), sent only from a whole final solve of the
   network as it is (no solve running or held, never the past 24 hours' stand-in, T-3639; the score on screen takes the same finals, `scoreSettled`, T-3644); on each board the person's
   row is their best game there. Anita's feedback inbox has a Leaderboards tab that sets a cutoff date:
-  games last sent before it count on no board until played again. A country board ranks a game by its points summed over that country's
-  cities (the same per-city figures the city boards use; the server maps city to country with a table
-  made by `tools/country_table.mjs`) [T-3116].
+  games last sent before it count on no board until played again. Country (`country_<cc>`), region (`region_<realm>`, multi-country or split-country realms) and continent (`continent_<id>`) boards rank a game by its points or profit summed over that place's
+  cities (the same per-city figures the city boards use; the server maps city to country, region and continent with tables
+  made by `tools/country_table.mjs`) [T-3116, T-4332].
 
 ## Community
 
