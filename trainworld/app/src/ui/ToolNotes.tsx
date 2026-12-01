@@ -67,7 +67,7 @@ function Ask() {
             {q.alt.label}
           </button>
         )}
-        <button class="btn text danger" onClick={() => { ask.value = null; q.run(); }}>
+        <button class={"btn text" + (q.safe ? "" : " danger")} onClick={() => { ask.value = null; q.run(); }}>
           {q.yes}
         </button>
       </div>

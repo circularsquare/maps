@@ -220,9 +220,16 @@ export function runHeadingAt(
   return bestD2 < Infinity && (bestDx || bestDy) ? Math.atan2(-bestDy, bestDx) : null;
 }
 
-/** T-5122: canonical 1-based track number (1, 2, 3...) for a platform circle across its station. */
+/** T-5122 / T-5054: canonical 1-based track number (1, 2, 3...) for a platform circle across its station,
+ * ordered left-to-right looking along the canonical east/north heading (matching PlatformPicture and TrackPicture). */
 export function trackNumber(p: CirclePlat, allPlats: readonly CirclePlat[]): number {
-  const uniq = [...new Set(allPlats.map((q) => q.across))].sort((a, b) => a - b);
+  const ref0 = allPlats.find((q) => q.side === 0);
+  const ref1 = allPlats.find((q) => q.side === 1);
+  const h0 = ref0 ? ref0.heading : ref1 ? ref1.heading + Math.PI : p.heading;
+  const dx = Math.cos(h0), dy = Math.sin(h0);
+  // `across` grows to the right of side 0's heading; flip when side 0 faces west/south so 1 is always north/west
+  const canonical = Math.abs(dx) >= Math.abs(dy) ? dx >= 0 : dy >= 0;
+  const uniq = [...new Set(allPlats.map((q) => q.across))].sort((a, b) => (canonical ? a - b : b - a));
   const idx = uniq.indexOf(p.across);
   return idx >= 0 ? idx + 1 : 1;
 }

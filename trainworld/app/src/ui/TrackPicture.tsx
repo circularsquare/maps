@@ -60,7 +60,7 @@ export function TrackPicture() {
     return b === "east" || b === "north" ? 1 : -1;
   };
   const colour = (h: number) => (h === 0 ? "var(--none-grey)" : h > 0 ? "var(--dl-high)" : "var(--dl-low)");
-  const label = (tr: PlaceTrack) => t("trackInspector.oneTrack", { bound: tr.dir === null ? "both" : boundOf(w, row(tr.edge), tr.dir) });
+  const label = (tr: PlaceTrack, i: number) => t("stopMarkers.platformTrack", { num: i + 1, bound: tr.dir === null ? "both" : boundOf(w, row(tr.edge), tr.dir) });
   const pickTrack = (tr: PlaceTrack) => {
     const again = !!picked && picked.length === 1 && isPicked(tr, picked, []);
     bpPicked.value = onlyOneKind(again ? { edges: place, stations: [] } : { edges: [tr.edge], stations: [], ...(tr.slot !== null ? { tracks: [{ edge: tr.edge, slot: tr.slot }] } : {}) });
@@ -83,7 +83,7 @@ export function TrackPicture() {
           // the stroke runs into the head, its round end inside it
           const head = (to: 1 | -1) => { const tip = to > 0 ? W - 1 : 1, base = tip - to * len; return `M${tip} ${y}L${base} ${y - half}L${base} ${y + half}Z`; };
           return (
-            <g key={`${tr.edge}:${tr.slot}`} class="tp-track" onClick={() => pickTrack(tr)} role="button" aria-label={label(tr)} aria-pressed={on}>
+            <g key={`${tr.edge}:${tr.slot}`} class="tp-track" onClick={() => pickTrack(tr)} role="button" aria-label={label(tr, i)} data-tip={label(tr, i)} aria-pressed={on}>
               <rect x={0} y={y - STEP / 2} width={W} height={STEP} fill="transparent" stroke="none" />
               <g opacity={on ? 1 : 0.55}>
                 <line x1={h <= 0 ? 1 + len : 2} x2={h >= 0 ? W - 1 - len : W - 2} y1={y} y2={y} stroke={c} stroke-width={on ? 4 : 2} stroke-linecap="round" />

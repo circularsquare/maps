@@ -104,16 +104,20 @@ function OnlyFor({ rows, tracks }: { rows: readonly TrackEdge[]; tracks?: readon
  * upkeep and lines stay the pieces', shown on the whole pick. */
 function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks: readonly OneTrack[] }) {
   const w = world.value!;
-  const count = placeTracks(w, pickPlace(bpPicked.value) ?? [e.id]).length;
+  const place = placeTracks(w, pickPlace(bpPicked.value) ?? [e.id]);
+  const count = place.length;
+  const idx = place.findIndex((tr) => tr.edge === e.id && tr.slot === slot);
   const rows = w.edges.filter((x) => tracks.some((o) => o.edge === x.id));
   const lo = Math.min(...rows.map((x) => x.levelMin)) as Level, hi = Math.max(...rows.map((x) => x.levelMax)) as Level;
   const lv = lo === hi ? t("trackInspector.level", { level: levelLabel(lo) }) : t("trackInspector.levels", { from: levelLabel(lo), to: levelLabel(hi) });
   const dir = trackDir(e, slot);
+  const bound = dir === null ? "both" : boundOf(w, e, dir);
+  const title = count >= 2 && idx >= 0 ? t("stopMarkers.platformTrack", { num: idx + 1, bound }) : t("trackInspector.oneTrack", { bound });
   const movePlan = rows.map((x) => movePlanRootForEdge(w.movePlan, x)).find((x) => x !== null) ?? null;
   return (
     <>
       <div class="title">
-        <span class="name">{t("trackInspector.oneTrack", { bound: dir === null ? "both" : boundOf(w, e, dir) })}</span>
+        <span class="name">{title}</span>
       </div>
       <div class="sub muted">{tSeries([t("trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
       <OnlyFor rows={rows} tracks={tracks} />

@@ -9,7 +9,7 @@ import { cloneName, cloneSymbol } from "../game/cloneNames";
 import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidyTransfer } from "../game/fareCurve";
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { type Clip, type SaveHeader } from "./saveFile";
-import { MAX_TRACKS, type EditOp, type PaidFor, type PiInput, type RouteAsk, type RouteEnd, type StationAt } from "./protocol";
+import { MAX_TRACKS, type CrossoverFinalize, type EditOp, type PaidFor, type PiInput, type RouteAsk, type RouteEnd, type StationAt } from "./protocol";
 
 /** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 2 places it off the track as an
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
@@ -56,7 +56,7 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
-export type Applied = { r: number; noop?: boolean; dirty?: boolean; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[] };
+export type Applied = { r: number; noop?: boolean; dirty?: boolean; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize };
 
 /** T-4608: after an edit of picked parts, the pieces they came to (`TrackApi::last_cut_pick`), the pick after it */
 const cutPick = (a: TrackApi, r: number, parts: number[] | undefined) => (r === 0 && parts?.length ? Array.from(a.last_cut_pick()) : undefined);
@@ -469,13 +469,18 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_line_exact(op.line, op.on) };
     case "finalizeLineCrossovers": {
       const res = a.finalize_line_crossovers(op.line);
-      if (res.length >= 6 && res[2] > 0) return { r: 1, ...(res[5] > 0 ? { dirty: true } : {}) };
-      if (res.length >= 6 && (res[0] > 0 || res[5] > 0)) return { r: 0 };
+      const crossovers = res.length >= 6 ? { built: res[0], cost: res[1], unpaid: res[2], unpaidCost: res[3] } : undefined;
+      if (res.length >= 6 && res[2] > 0) return { r: 1, crossovers, ...(res[5] > 0 ? { dirty: true } : {}) };
+      if (res.length >= 6 && (res[0] > 0 || res[5] > 0)) return { r: 0, crossovers };
       return { r: 0, noop: true };
     }
+    case "acceptCrossoverOffer":
+      return { r: a.accept_crossover_offer() };
     case "lineVia": {
       const r = a.add_line_via(op.line, op.edge, op.slot, op.at);
-      return { r: r === 0 ? 0 : VIA_REFUSED };
+      if (r === 0) return { r: 0 };
+      const k = a.issue_kinds();
+      return { r: k.includes("NeedCrossovers:") || k.includes("NoRoomForCrossovers:") ? 1 : VIA_REFUSED };
     }
     case "dropVia": {
       const r = a.drop_line_via(op.line, op.index);

@@ -1224,7 +1224,8 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 /* a taller place to tap than the 7 px block */
 .platform-picture .pp-platform { position: relative; }
 .platform-picture .pp-platform::after { content: ""; position: absolute; inset: -3px 0; }
-.platform-picture .pp-track { height: 16px; display: flex; align-items: center; }
+.platform-picture .pp-track { height: 16px; display: flex; align-items: center; gap: 4px; }
+.platform-picture .pp-num { flex: none; width: 12px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 /* global svg { height: 16px } would otherwise push the 12px track svg (line at y=6) 2px above centre */
 .platform-picture .pp-track > svg { display: block; flex: 1; min-width: 0; height: 12px; overflow: visible; }
 .platform-picture .pp-lines { min-height: 16px; }

@@ -713,6 +713,11 @@ export interface EditWord {
   noUndo?: true;
 }
 
+/** T-5054: counts and US$M costs returned by `finalize_line_crossovers`. */
+export interface CrossoverFinalize { built: number; cost: number; unpaid: number; unpaidCost: number }
+/** T-5054: pending manual crossover offer returned when a line edit needs crossovers with auto-build off. */
+export interface CrossoverOffer { line: number; count: number; price: number; verts: number[] }
+
 export type FromClock =
   | { kind: "ready"; initMs: number; frame: FrameSpec }
   /** an edit's answer; `issues` are the track model's problem kinds (`TrackApi.issue_kinds`);
@@ -746,6 +751,10 @@ export type FromClock =
       early?: boolean;
       /** T-1447: a pasteClip's `TrackApi.last_paste` */
       pasted?: number[];
+      /** T-5054: built/unpaid crossover summary from `finalizeLineCrossovers` */
+      crossovers?: CrossoverFinalize;
+      /** T-5054: pending manual crossover offer when `NeedCrossovers` is emitted */
+      crossoverOffer?: CrossoverOffer;
     }
   | {
       kind: "preview";

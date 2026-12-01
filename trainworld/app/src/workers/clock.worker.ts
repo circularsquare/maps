@@ -633,7 +633,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   bookTrains(a.take_trains_bought());
   const moved = a.take_service_moved();
-  const { r, noop, dirty, fault, line, node, skipped, charge: charged, trainCharge, why, picked, pasted } = applied;
+  const { r, noop, dirty, fault, line, node, skipped, charge: charged, trainCharge, why, picked, pasted, crossovers } = applied;
   if (noop) {
     refusedLast = -1;
     a.set_edit_lead(0);
@@ -659,7 +659,13 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const op = msg.op, seq = msg.seq;
   // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
   const editIssues = r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(); // i18n-ignore
-  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, picked, pasted, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
+  // T-5054: capture pending manual crossover offer synchronously when auto-build is off
+  let crossoverOffer: { line: number; count: number; price: number; verts: number[] } | undefined;
+  if (r !== 0 && editIssues.some((k) => k.startsWith("NeedCrossovers:"))) {
+    const info = a.crossover_offer_info();
+    if (info.length >= 3) crossoverOffer = { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()) };
+  }
+  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, picked, pasted, crossovers, crossoverOffer, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
   if (r !== 0 && !dirty) return answer();
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)
@@ -838,6 +844,12 @@ const MESSAGE_HANDLERS: MessageHandlers = {
   },
   bindNew: (msg) => {
     api!.set_bind_new(msg.on);
+  },
+  autoCrossovers: (msg) => {
+    api!.set_auto_crossovers(msg.on);
+  },
+  clearCrossoverOffer: () => {
+    api!.clear_crossover_offer();
   },
   levelReach: (msg) => {
     api!.set_level_reach(msg.all);

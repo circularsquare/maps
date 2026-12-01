@@ -237,6 +237,8 @@ export type EditOp =
   | { op: "lineExact"; line: number; on: boolean }
   /** T-5049: finalize auto-placed blueprint crossovers on exiting Edit stops (promotes built-host crossovers and cleans up stale blueprints) */
   | { op: "finalizeLineCrossovers"; line: number }
+  /** T-5054: accept the pending manual crossover offer and apply its line edit in one undoable edit (`TrackApi::accept_crossover_offer`) */
+  | { op: "acceptCrossoverOffer" }
   /** T-4929, T-4984, a shift click on track in the line tool: a waypoint on the track in `slot` of piece `edge`, `at` its share
    * of the way along it, which the rail line passes without stopping (`TrackApi::add_line_via`); refused with "ViaRoute"
    * where no route passes it. `dropVia`: the waypoint at `index` among the line's (`line_vias`) taken out; `moveVia`: moved as one edit */
@@ -535,6 +537,10 @@ export type ToClock =
   | { kind: "newHeadway"; seconds: NewHeadways }
   /** T-3759: new stations start bound to their complex's name (the player's setting, `DisplaySettings.bindNew`) */
   | { kind: "bindNew"; on: boolean }
+  /** T-5054: auto-build crossovers setting (`DisplaySettings.autoCrossovers` -> `TrackApi::set_auto_crossovers`) */
+  | { kind: "autoCrossovers"; on: boolean }
+  /** T-5054: discard any pending manual crossover offer (`TrackApi::clear_crossover_offer`) */
+  | { kind: "clearCrossoverOffer" }
   /** T-3691, T-4711: `all`, how far up or down Settings' Track levels go (`levelReach`: 3, 5 or 30): the game's own
    * tools may go there too */
   | { kind: "levelReach"; all: number }

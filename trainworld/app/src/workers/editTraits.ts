@@ -127,6 +127,7 @@ export const TRAITS: Record<OpName, Traits> = {
   sortStops: TRAINS,
   lineExact: { ...LINE_ROWS, demand: "neutral" },
   finalizeLineCrossovers: BUILD,
+  acceptCrossoverOffer: TRAINS,
   turnEnd: TRAINS,
   openLoop: TRAINS,
   setTrainCount: { ...SERVICE, ...TRAINS },

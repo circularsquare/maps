@@ -356,6 +356,9 @@ function GameMode() {
       <Check checked={bindShown()} onChange={bindNew}>
         {t("settingsTab.bindNew")}
       </Check>
+      <Check checked={display.value.autoCrossovers} onChange={(v) => setDisplay("autoCrossovers", v)}>
+        <span data-tip={t("settingsTab.autoCrossoversTip")}>{t("settingsTab.autoCrossovers")}</span>
+      </Check>
       {modeShown("bus") && (
         <Check checked={display.value.busOneWay} onChange={(v) => setDisplay("busOneWay", v)}>
           {t("settingsTab.busOneWay")}

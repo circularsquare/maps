@@ -24,14 +24,15 @@ import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
-import { designSpeed, guideFinished, highSpeed, levelReach, lineDraft, selection, tool } from "../game/ui";
+import { designSpeed, display, guideFinished, highSpeed, levelReach, lineDraft, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
-import { afterStopEdits, flipSites, rightHand, say, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
+import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
+import { showCrossoverOffer } from "../game/crossoverOffer";
 import { money } from "../game/format";
 import { checkPatches, noteSide, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import type { WorldView } from "../game/types";
-import type { ClockState, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
+import type { ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { anchorVersion } from "../map/anchorVersion";
 import { mergeNet, type NetworkBuffers } from "../map/network";
@@ -129,6 +130,15 @@ export interface EditAnswer {
   pasted?: number[];
   /** T-1407: answered before the edit's state, which `world` does not hold yet */
   early?: boolean;
+  /** T-5054: built/unpaid crossover summary from `finalizeLineCrossovers` */
+  crossovers?: CrossoverFinalize;
+  /** T-5054: pending manual crossover offer when `NeedCrossovers` is emitted */
+  crossoverOffer?: CrossoverOffer;
+}
+
+/** T-5054: discard any pending manual crossover offer in the track model. */
+export function clearCrossoverOffer() {
+  current?.post({ kind: "clearCrossoverOffer" });
 }
 
 /** A preview's answer: the worker's "preview" message, but for the sequence number and what only the
@@ -516,6 +526,7 @@ export class ClockClient {
     this.cityId = cityId;
     setEditSink((op, early, game) => this.edit(op, early, game));
     setEditContext(() => ({ editingLine: tool.peek() === "line" ? lineDraft.peek().line : null, game: gameStamp.peek() }));
+    setCrossoverOfferHandler(showCrossoverOffer);
     setOpenedSink((zones) => this.post({ kind: "opened", zones }));
     setDemandFineSink((zones, built) => this.post({ kind: "demandFine", zones, built }));
     setHandOrderSink((kind, ids) => this.post({ kind: "listOrder", list: kind === "lines" ? 0 : 1, ids }));
@@ -526,6 +537,7 @@ export class ClockClient {
     // so each load sends it too)
     effect(() => this.post({ kind: "bindNew", on: bindNewStations.value }));
     effect(() => this.post({ kind: "levelReach", all: levelReach.value }));
+    effect(() => this.post({ kind: "autoCrossovers", on: display.value.autoCrossovers }));
     current = this;
     setClockHost(this);
     if (moddedWhy.length) this.post({ kind: "modded", why: moddedWhy });
@@ -1094,6 +1106,7 @@ export class ClockClient {
         setWorldFrame(msg.frame);
         this.post({ kind: "bindNew", on: bindNewStations.peek() });
         this.post({ kind: "levelReach", all: levelReach.peek() });
+        this.post({ kind: "autoCrossovers", on: display.peek().autoCrossovers });
         this.lastLoad = { from: msg.from, converted: !!msg.converted };
         noteLoad(msg.error ? "clock worker: game did not open" : `game open in clock worker (${msg.from})`); // i18n-ignore: diagnostics, not shown to players
         this.loadedInto = msg.error ? "" : msg.slot ?? "";
@@ -1226,7 +1239,7 @@ export class ClockClient {
         // (an early answer's world comes with its state, T-1407)
         if (msg.ok && msg.charge > 0 && msg.early) this.earlyShares = { seq: msg.seq, line: msg.line, paid: msg.paid };
         else if (msg.ok && msg.charge > 0 && world.value) this.post({ kind: "chargeShares", seq: msg.seq, ...chargeShares(this.worldBefore, world.value, msg.line, msg.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, pasted: msg.pasted });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer });
         break;
       }
       case "preview": {

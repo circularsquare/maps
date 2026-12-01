@@ -7,11 +7,12 @@
 import { t } from "../i18n";
 import { editTrace, trace, tracing } from "./freezeTrace";
 import { signal, type Signal } from "@preact/signals";
-import type { EditOp } from "../workers/protocol";
+import type { CrossoverOffer, EditOp } from "../workers/protocol";
 import { TRAITS } from "../workers/editTraits";
 import { breakDeleteRun } from "./deleteHint";
 import type { EditAnswer } from "../workers/clockClient";
 import { describeIssues, type Buys } from "./issues";
+import { money } from "./format";
 import { vehicleOf, type Vehicle } from "./vehicle";
 import { tidyNodes, type FareNode } from "./fareCurve";
 import { groundDist, groundScale } from "./coords";
@@ -45,6 +46,11 @@ let editContext: (() => { editingLine: number | null; game: number }) | null = n
 /** workers/clockClient.ts supplies the line currently in Edit stops and the game stamp (T-5049). */
 export function setEditContext(f: () => { editingLine: number | null; game: number }) {
   editContext = f;
+}
+let crossoverOfferHandler: ((offer: CrossoverOffer, accept: () => Promise<EditAnswer>) => void) | null = null;
+/** workers/clockClient.ts supplies the manual "Build crossovers" modal + preview handler (T-5054). */
+export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () => Promise<EditAnswer>) => void) {
+  crossoverOfferHandler = f;
 }
 /** Ops that run `run_line_turnbacks` and may leave auto-placed blueprint crossovers (T-5049). */
 const TURNBACK_OPS = new Set<EditOp["op"]>([
@@ -178,7 +184,15 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   const ctxBefore = editContext?.();
   const stamp = game ?? ctxBefore?.game;
   const a = await asRun(run, () => sink!(op, early, game));
-  if (!a.ok && !quiet && a.issues.length) say(describeIssues(a.issues, buysOf(op), lineVehicle((op as { line?: number }).line)), true);
+  if (!a.ok && a.crossoverOffer) {
+    crossoverOfferHandler?.(a.crossoverOffer, () => edit({ op: "acceptCrossoverOffer" }, quiet, silent, false, stamp));
+  } else if (op.op === "finalizeLineCrossovers" && a.crossovers) {
+    if (!quiet) {
+      if (a.crossovers.unpaid > 0) say(t("crossovers.notEnoughMoney", { count: a.crossovers.unpaid, price: money(a.crossovers.unpaidCost * 1e6) }), true);
+      else if (a.ok && a.crossovers.built > 0) say(t("crossovers.built", { count: a.crossovers.built, price: money(a.crossovers.cost * 1e6) }));
+    }
+    if (a.ok && !silent) afterEdit?.(op, a);
+  } else if (!a.ok && !quiet && a.issues.length) say(describeIssues(a.issues, buysOf(op), lineVehicle((op as { line?: number }).line)), true);
   else if (a.ok && !silent) afterEdit?.(op, a);
   if (a.ok && early !== "rows" && TURNBACK_OPS.has(op.op) && "line" in op && typeof op.line === "number") {
     const ctx = editContext?.();

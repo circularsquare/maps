@@ -157,6 +157,8 @@ export interface DisplaySettings {
   coarseDemand: boolean;
   /** T-3319: the bullet shape of each mode's lines that have none of their own (game/lineShapeState.ts) */
   modeShapes: Record<Vehicle, LineShape>;
+  /** T-5054: automatically build needed crossovers when leaving Edit stops (temporary blueprint previews while editing); default ON */
+  autoCrossovers: boolean;
 }
 
 /** T-247: the UI scale setting's steps */
@@ -220,6 +222,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   intercityTrips: !mobileDevice(),
   coarseDemand: mobileDevice(),
   modeShapes: { ...MODE_SHAPES },
+  autoCrossovers: true,
 };
 
 const STORE = "trainworld-ui";
@@ -367,7 +370,7 @@ export function closeNetworkView() {
 /** A question waiting in a centered modal (T-096/T-113: removing something
  * constructed): `run` on the yes button, `stay` (if any) on the no button or Esc. `lines`: a row each
  * under the text, after the line's bullet (T-859: what a removal does to lines). */
-export const ask = signal<{ text: string; yes: string; no: string; run: () => void; stay?: () => void; alt?: { label: string; run: () => void }; plain?: boolean; lines?: { line: number; text: string }[] } | null>(null);
+export const ask = signal<{ text: string; yes: string; no: string; run: () => void; stay?: () => void; alt?: { label: string; run: () => void }; plain?: boolean; safe?: boolean; lines?: { line: number; text: string }[] } | null>(null);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
 /** T-5143: an exact-stops row waiting for a map click: a stop or waypoint added after row `index` (of `n` rows then). */

@@ -30,7 +30,7 @@ import { busPlaceOf } from "../game/busLinks";
 import type { Overlay } from "./overlay";
 import { pick, SLOP_PX, topSeg } from "./pick";
 import { nearestPoint, tracksAt, trackUnder } from "./trackPick";
-import { boundOf, trackDir } from "../game/oneTrack";
+import { boundOf, placeTracks, trackDir } from "../game/oneTrack";
 import { tphRow } from "./capacityMarkers";
 import { hiddenRealmTip } from "./realmOverlay";
 import { setPointerNet, type Hot } from "./hovered";
@@ -362,7 +362,10 @@ function wayAt(ov: Overlay, edge: number, px: number, py: number): SVGSVGElement
   if (!(Math.hypot(x1 - x0, y1 - y0) > 0)) return null;
   // in 5 degree steps, so moving along a curve rebuilds the tag only now and then
   const deg = Math.round(((Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI + (dir === 1 ? 180 : 0)) / 5) * 5;
-  return wayArrow(deg, dir === null, t("trackInspector.oneTrack", { bound: dir === null ? "both" : boundOf(w, e, dir) }));
+  const bound = dir === null ? "both" : boundOf(w, e, dir);
+  const idx = e.tracks >= 2 && one ? placeTracks(w, [edge]).findIndex((tr) => tr.edge === edge && tr.slot === one.slot) : -1;
+  const label = idx >= 0 ? t("stopMarkers.platformTrack", { num: idx + 1, bound }) : t("trackInspector.oneTrack", { bound });
+  return wayArrow(deg, dir === null, label);
 }
 
 /** T-1907: the riders per day of every line on an edge, each on its stretch there, as a tag row;

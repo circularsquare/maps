@@ -105,7 +105,10 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   const dragged = useRef(false);
   if (!w) return null;
   const headingOf = (way: 1 | 2) => p.right + (way === 2 ? Math.PI : 0);
-  const trackTip = (r: Row) => t("trackInspector.oneTrack", { bound: r.way === 3 ? "both" : compass(headingOf(r.way)) });
+  const trackTip = (r: Row, num: number | null) => {
+    const bound = r.way === 3 ? "both" : compass(headingOf(r.way));
+    return num !== null ? t("stopMarkers.platformTrack", { num, bound }) : t("trackInspector.oneTrack", { bound });
+  };
   // a station on single track with its passing loop: two rows on its one track
   const looped = (g: Group) => g.rows.length === 2 && g.rows[0].piece === g.rows[1].piece && g.rows[0].key === g.rows[1].key;
   const platforms = (g: Group) => g.rows.filter((r) => r.platform >= 0).length;
@@ -222,14 +225,17 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
         </div>
       );
     };
+    const numbered = n >= 2 && !looped(g);
     g.rows.forEach((r, i) => {
       if (i === 0 || slots[i][0]) out.push(slotEl(slots[i][0], `${g.station}:${i}:up`, i, false), <span key={`${g.station}:${i}:upx`} />);
       const shown = new Map<string, LineInput>();
       for (const num of r.lines) { const l = shownLine(num); if (l) shown.set(l.id, l); }
       const lines = [...shown.values()];
       const wayColour = r.way === 3 ? "var(--none-grey)" : r.way === 1 ? "var(--dl-high)" : "var(--dl-low)"; // i18n-ignore: CSS colours
+      const trackNum = numbered ? i + 1 : null;
       out.push(
-        <div key={`${g.station}:${i}`} class="pp-track" data-tip={trackTip(r)}>
+        <div key={`${g.station}:${i}`} class="pp-track" data-tip={trackTip(r, trackNum)}>
+          {trackNum !== null && <span class="pp-num" aria-hidden="true">{trackNum}</span>}
           <svg width="100%" height="12" aria-hidden="true">
             <line x1="1" x2="100%" y1="6" y2="6" stroke={wayColour} stroke-width="2.5" />
             {(r.way === 3 ? [[0.3, -1], [0.7, 1]] : [[0.3, r.way === 1 ? 1 : -1], [0.7, r.way === 1 ? 1 : -1]]).map(([at, d]) => (
