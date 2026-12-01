@@ -279,16 +279,16 @@ export function StationInspector({ id }: { id: string }) {
           <button class="btn icon" data-tip={tr("stationInspector.nextName")} aria-label={tr("stationInspector.nextName")} onClick={() => void cycle()}>
             <Icon.cycle />
           </button>
-          {hasRunning && (
-            <button class="btn icon" data-tip={tr("stationTimetable.open")} aria-label={tr("stationTimetable.open")}
-              onClick={() => (scheduleShown.value = { kind: "station", station: id, complex: asComplex })}>
-              <Icon.timetable />
-            </button>
-          )}
-          <button class="btn icon" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => locateStation(s.lng, s.lat)}>
-            <Icon.locate />
-          </button>
         </NameEdit>
+        {hasRunning && (
+          <button class="btn icon" data-tip={tr("stationTimetable.open")} aria-label={tr("stationTimetable.open")}
+            onClick={() => (scheduleShown.value = { kind: "station", station: id, complex: asComplex })}>
+            <Icon.timetable />
+          </button>
+        )}
+        <button class="btn icon" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => locateStation(s.lng, s.lat)}>
+          <Icon.locate />
+        </button>
       </div>
       {/* a click on a station always shows its complex; a station opened on its own from the
           complex's list goes back to it from here */}

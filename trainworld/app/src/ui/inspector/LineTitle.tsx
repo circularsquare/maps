@@ -16,6 +16,7 @@ import { lineMode, modeShape, setLineShape, shapeOf } from "../../game/lineShape
 import { LineGroup } from "./LineGroup";
 import { NameEdit } from "./NameEdit";
 import { composing } from "../keys";
+import { RENAME_KEY } from "../toolKeys";
 
 /** T-672: dragging a colour shows it at once (`setPreview`), and the line on the map follows with
  * one edit every 0.2 s at most; letting go sends the last colour. */
@@ -118,7 +119,7 @@ export function LineTitle({ l, t }: { l: LineInput; t: LineTitleState }) {
         <button class={"badge-edit" + (t.editing ? " on" : "")} data-tip={tr("lineTitle.edit")} aria-label={tr("lineTitle.edit")}
           onClick={() => t.setEditing(true)} onDblClick={() => t.setEditing(true)}><Chip line={{ ...l, colour: t.shown }} size="lg" plain /></button>
         <NameEdit key={l.id} name={l.name} onRename={(n) => renameLine(l.id, n)} prompt={renameLinePrompt.value === t.id} onPrompted={() => { renameLinePrompt.value = null; }}
-          control={{ open: t.editing, set: t.setEditing }}>
+          control={{ open: t.editing, set: t.setEditing }} hotkey={RENAME_KEY}>
           <button class="btn icon" data-tip={tr("lineTitle.show")} aria-label={tr("lineTitle.show")} onClick={() => locateLine(l.stops)}>
             <Icon.locate />
           </button>

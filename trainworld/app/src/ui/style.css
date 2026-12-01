@@ -1815,8 +1815,9 @@ button.save-add:hover { color: var(--text); }
 /* T-478: each level button carries its level's track colour (--lc, palette.ts), the chosen one in full */
 .btn.lv, .mode-toggles .btn { background: color-mix(in srgb, var(--lc) 30%, var(--bg)); border-color: color-mix(in srgb, var(--lc) 60%, var(--bg)); }
 .btn.lv { min-width: 32px; padding: 0 4px; font-variant-numeric: tabular-nums; }
-/* T-4711: Any level's stepper; its level is as wide as −30, so the arrows stay put */
-.level-step > .btn:not(.icon) { min-width: 40px; }
+/* T-4711, T-5174: Any level's stepper; its level is as wide as −30.0, so the arrows stay put, and clicking types a level */
+.level-step > .btn:not(.icon) { min-width: 44px; cursor: text; }
+.level-step > input.btn.level-input { width: 44px; padding: 0 4px; font: inherit; font-variant-numeric: tabular-nums; box-sizing: border-box; margin: 0; text-align: center; background: var(--bg); color: var(--text); border-color: var(--accent); outline: 0; position: relative; z-index: 1; }
 .group.level-step.shake { display: inline-flex; }
 .btn.lv:hover, .mode-toggles .btn:hover { background: color-mix(in srgb, var(--lc) 48%, var(--bg)); }
 :is(.btn.lv, .mode-toggles .btn).on { background: var(--lc); color: var(--lk); border-color: var(--net-ink); box-shadow: inset 0 0 0 1px var(--net-ink); }
