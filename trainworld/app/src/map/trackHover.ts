@@ -16,6 +16,7 @@ import { purposeName, type PurposeFilter } from "../game/purposes";
 import type { LineInput, WorldView } from "../game/types";
 import { ask, display, isBuildTool, purposeFilter, selection, shownDay, shownDayPhrase, tool } from "../game/ui";
 import { world } from "../game/world";
+import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { hoverAt } from "./demandHover";
 import { restHolds } from "./hoverRest";
@@ -256,10 +257,10 @@ export function trackTip(ov: Overlay, px: number, py: number, zoom = 12, out?: {
  * (T-3968), or the sum of the bundle's tracks at the pointer `at` where the shared pick takes other slots with it
  * (T-3950); none on a crossover or without the save. */
 function countIcon(w: WorldView | null, edge: number, at: [number, number] | null): SVGSVGElement | null {
-  const e = w?.edges.find((x) => x.id === edge);
+  const e = w ? edgeOf(w, edge) : undefined;
   if (!e) return null;
   const count = e.bundle
-    ? tracksAt(edge, at, "whole").reduce((sum, f) => sum + (w!.edges.find((x) => x.id === f)?.tracks ?? 0), 0)
+    ? tracksAt(edge, at, "whole").reduce((sum, f) => sum + (edgeOf(w!, f)?.tracks ?? 0), 0)
     : e.tracks;
   return trackCountIcon(e.kind ? "tram" : e.hsr ? "hsr" : "rail", count);
 }
@@ -306,7 +307,7 @@ function edgeVehicles(w: WorldView | null, edge: number): "trams" | "trains" {
 
 /** The lines whose path uses an edge, in the save's order. */
 function linesOn(w: WorldView | null, edge: number): LineInput[] {
-  const e = w?.edges.find((x) => x.id === edge);
+  const e = w ? edgeOf(w, edge) : undefined;
   return e ? w!.save.lines.filter((l) => e.lines.includes(l.id)) : [];
 }
 
@@ -349,7 +350,7 @@ function trackLead(count: SVGSVGElement | null, way: SVGSVGElement | null): (HTM
  * lies on screen, two-headed where its trains run both ways (her 11-29: "of the particular single track we're hovering
  * over"). */
 function wayAt(ov: Overlay, edge: number, px: number, py: number): SVGSVGElement | null {
-  const w = world.peek(), e = w?.edges.find((x) => x.id === edge), pts = ov.renderer.net?.edgePts.get(edge), at = ov.screenToLocal(px, py);
+  const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = ov.renderer.net?.edgePts.get(edge), at = ov.screenToLocal(px, py);
   if (!w || !e || !pts || pts.length < 6 || !at) return null;
   const one = trackUnder(edge, at);
   const dir = one ? trackDir(e, one.slot) : e.oneWay ? (e.oneWay === 1 ? 0 : 1) : null;

@@ -1281,12 +1281,18 @@ export const anchorAt = (e: Pick<ClockEdge, "spread"> | undefined, pts: ArrayLik
  * (`slotLines`) draws each then. */
 export const drawnEach = (e: Pick<ClockEdge, "tracks" | "spread">): boolean => e.tracks > 2 || !!e.spread?.length;
 
+const slotLinesCache = new WeakMap<Float32Array, { e: unknown; lines: Float32Array[] }>();
+
 /** T-3956, T-4847: each track of piece `e` alone as it is drawn along its centre line `pts` (x, y, z triples), by slot
  * from the left: one track picked is outlined, and found under the pointer, on its own track whatever the count
  * (T-4828: pushed aside at stations as drawn). */
 export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "offsets" | "tracks" | "spread">): Float32Array[] {
+  const hit = slotLinesCache.get(pts);
+  if (hit && hit.e === e) return hit.lines;
   const offs = offsetsOf(e), lp = trackPoints(pts, offs, undefined, true, e.spread ?? NO_TRACKS);
-  return slotOrder(offs).map((t) => (t === 0 ? lp.lpts : lp.more?.[t - 1]?.pts ?? lp.lpts));
+  const lines = slotOrder(offs).map((t) => (t === 0 ? lp.lpts : lp.more?.[t - 1]?.pts ?? lp.lpts));
+  slotLinesCache.set(pts, { e, lines });
+  return lines;
 }
 
 /**

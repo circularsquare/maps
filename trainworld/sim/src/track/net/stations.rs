@@ -766,11 +766,27 @@ impl Network {
         }
         // T-3976: room to push the tracks apart for its platforms between them (T-4829: as laid now and as Construct will
         // lay them, so Construct never meets a spread with no room it took on)
-        if let Err(i) = self.station_spread(n).and_then(|_| if self.station_planned(n) { self.station_spread_as(n, true) } else { Ok(vec![]) }) {
-            out.push(i);
-        }
+        let own_spread = match self.station_spread(n) {
+            Ok(laid) => {
+                if self.station_planned(n) {
+                    match self.station_spread_as(n, true) {
+                        Ok(planned) => Some((laid, Some(planned))),
+                        Err(i) => {
+                            out.push(i);
+                            None
+                        }
+                    }
+                } else {
+                    Some((laid, None))
+                }
+            }
+            Err(i) => {
+                out.push(i);
+                None
+            }
+        };
         // and not so as to take it from a station near it: a platform in another station's S zone leaves that spread no room
-        if !self.edge_vert(e).is_empty() && self.edge_ok(e) && self.spread_blocked(n, e, mid) {
+        if !self.edge_vert(e).is_empty() && self.edge_ok(e) && self.spread_blocked_with(n, e, mid, own_spread) {
             out.push(Issue::NoRoomToSpread { node: n });
         }
         let half = self.platform_len(n) as f64 / 2.0;

@@ -13,6 +13,7 @@ import { compass } from "../game/oneTrack";
 import { CORRIDOR_M } from "./busLayer";
 import { newStationName, trackDirection } from "./stationNames";
 import { clicksMoved, edit, rightHand, say, stationNames, world } from "../game/world";
+import { edgeOf } from "../game/worldDiff";
 import { gameStamp } from "../workers/clockClient";
 import { clickWorld } from "./clickMap";
 import { type ClockEdge, type ClockNode, type RoadStationAt, type StationBox } from "../workers/protocol";
@@ -527,7 +528,7 @@ function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullabl
  * gives a platform (states 1 and 2, `TrackApi::station_pick`); null without a pick, as a refusal has none, or on plain 1/2-track pieces */
 function pickSpan(tk: Tools, h: Exclude<Snap,{kind:"free"}>, pick: number[] | undefined): PlatformSpan | null {
   if (!pick || h.kind!=="edge") return null;
-  const e=clickWorld()?.edges.find((x)=>x.id===h.edge), slots:number[]=[], offs:number[]=[];
+  const cw=clickWorld(), e=cw?edgeOf(cw,h.edge):undefined, slots:number[]=[], offs:number[]=[];
   for (let i=0,k=2;k+6<pick.length;i++,k+=7) { offs.push(pick[k+6]); if (pick[k+5]>0) slots.push(i); }
   if (!e || !slots.length) return null;
   const frac=anchorAt(e, tk.pickNet?.edgePts.get(h.edge), h.lx, h.ly);
@@ -648,14 +649,16 @@ function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<
   // T-4671: a station inside a piece has no track end at it; the piece it stands in is its one track
   const anchor=h.kind==="node"?w.nodes.get(h.node)?.anchor:undefined;
   const candidates=h.kind==="edge"?[h.edge]:anchor!==undefined&&n.edgePts.has(anchor)?[anchor]:w.edges.filter(e=>e.a===h.node||e.b===h.node).map(e=>e.id);
-  const usage=new Map<number,Set<number>>();
-  for (let i=0;i<n.lines.count;i++) {
-    const edge=n.lines.edge[i];
-    if (!candidates.includes(edge)) continue;
-    if (!usage.has(edge)) usage.set(edge,new Set());
-    usage.get(edge)!.add(n.lines.colour[i]);
+  if (candidates.length>1) {
+    const usage=new Map<number,Set<number>>();
+    for (let i=0;i<n.lines.count;i++) {
+      const edge=n.lines.edge[i];
+      if (!candidates.includes(edge)) continue;
+      if (!usage.has(edge)) usage.set(edge,new Set());
+      usage.get(edge)!.add(n.lines.colour[i]);
+    }
+    candidates.sort((a,b)=>(usage.get(b)?.size??0)-(usage.get(a)?.size??0)||a-b);
   }
-  candidates.sort((a,b)=>(usage.get(b)?.size??0)-(usage.get(a)?.size??0)||a-b);
   const edge=candidates[0];
   const [,lat]=toLngLat(h.lx,h.ly);
   const perM=1/Math.cos(lat*Math.PI/180);
@@ -664,11 +667,11 @@ function boxParts(tk: Tools, h: Exclude<Snap,{kind:"free"}>): { ways: ArrayLike<
   const ways:ArrayLike<number>[]=h.kind==="edge"
     ? pts ? waysFrom(pts,h.lx,h.ly) : []
     : anchor!==undefined&&candidates[0]===anchor ? pts ? waysThrough(pts,h.lx,h.ly) : []
-    : candidates.map((id)=>{ const e=w.edges.find((x)=>x.id===id), p=n.edgePts.get(id); return !e||!p?new Float32Array(0):e.a===h.node?p:reversed(p); });
+    : candidates.map((id)=>{ const e=edgeOf(w,id), p=n.edgePts.get(id); return !e||!p?new Float32Array(0):e.a===h.node?p:reversed(p); });
   // on quad track the pair clicked only (T-1687); T-3332: a one-track station's half on double track
-  const double=candidates.some((id)=>w.edges.find((x)=>x.id===id)?.tracks===2);
+  const double=candidates.some((id)=>edgeOf(w,id)?.tracks===2);
   // network.ts's `single`: every track under the platform is single
-  const ends=candidates.map((id)=>w.edges.find((x)=>x.id===id));
+  const ends=candidates.map((id)=>edgeOf(w,id));
   // a snap made before an undo can name track the undo took away: no ghost until the next snap
   if (!ends.length||!ends.every((e):e is TrackEdge=>!!e)) return null;
   const single=!double&&ends.every((e)=>e.tracks===1);

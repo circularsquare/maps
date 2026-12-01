@@ -682,6 +682,10 @@ pub struct TrackWorld {
     owed_done: Option<Dirty>,
     /// T-4442: the last `Owed::run` given out
     runs: u64,
+    /// T-5124: saved `spread_cache` stack across nested `sketch` / `unsketch` calls so temporary sketches avoid
+    /// recomputing spreads on both apply and rollback.
+    #[cfg(feature = "track-api")]
+    sketch_spreads: Vec<Option<std::sync::Arc<super::net::Spreads>>>,
 }
 
 /// Why an edit that changes what is constructed was refused.
@@ -703,7 +707,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0 };
+        let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, #[cfg(feature = "track-api")] sketch_spreads: vec![] };
         w.reload_with(merge, true);
         w
     }
@@ -2265,19 +2269,36 @@ impl TrackWorld {
     /// services are left as they are (T-1779: rebuilding a long line's took 0.4-0.8 s each way on a
     /// shared real network), so the result's `dirty` has no lines, resources or service.
     pub fn trial(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
-        let (r, inv) = self.commit_with(op, true, false)?;
+        let saved = self.net.spread_cache_cloned();
+        let (r, inv) = match self.commit_with(op, true, false) {
+            Ok(v) => v,
+            Err(e) => {
+                self.net.restore_spread_cache(saved);
+                return Err(e);
+            }
+        };
         // T-2700: the rollback as `commit_with(inv, false, false)` did it, without pricing the
         // whole network twice for a result nobody reads
-        let _ = self.apply_and_derive(inv);
+        // T-5124: skip eager spread recompute on rollback and restore the pre-trial spread cache.
+        let _ = self.apply_and_derive_with(inv, false);
+        self.net.restore_spread_cache(saved);
         Ok(r)
     }
 
     /// `trial_with` without the services (as `trial`): for a planner that tries many edits, on
     /// track that lines run on (T-3059).
     pub fn trial_light<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
-        let (r, inv) = self.commit_with(op, true, false)?;
+        let saved = self.net.spread_cache_cloned();
+        let (r, inv) = match self.commit_with(op, true, false) {
+            Ok(v) => v,
+            Err(e) => {
+                self.net.restore_spread_cache(saved);
+                return Err(e);
+            }
+        };
         let value = inspect(self);
-        let _ = self.apply_and_derive(inv);
+        let _ = self.apply_and_derive_with(inv, false);
+        self.net.restore_spread_cache(saved);
         Ok((r, value))
     }
 
@@ -2311,8 +2332,16 @@ impl TrackWorld {
     /// with problems is rolled back.
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
-        let (inv, t, der) = self.apply_and_derive(op)?;
+        let saved = self.net.spread_cache_cloned();
+        let (inv, t, der) = match self.apply_and_derive_with(op, false) {
+            Ok(v) => v,
+            Err(e) => {
+                self.net.restore_spread_cache(saved);
+                return Err(e);
+            }
+        };
         let issues = if checked { self.check(&t, &der) } else { vec![] };
+        self.sketch_spreads.push(saved);
         if issues.is_empty() {
             return Ok(inv);
         }
@@ -2323,12 +2352,20 @@ impl TrackWorld {
     /// T-4628: `sketch` (unchecked) with the anchors on the pieces it lays again moved as the edit itself moves them
     /// (`anchor_follow_ops`, `planned` as there), so a plan made on it sees their platforms where they will be.
     pub(crate) fn sketch_followed(&mut self, op: Op, planned: bool) -> Result<Op, Vec<Issue>> {
-        let (inv, _, der) = self.apply_and_derive(op)?;
+        let saved = self.net.spread_cache_cloned();
+        let (inv, _, der) = match self.apply_and_derive_with(op, false) {
+            Ok(v) => v,
+            Err(e) => {
+                self.net.restore_spread_cache(saved);
+                return Err(e);
+            }
+        };
+        self.sketch_spreads.push(saved);
         let ops = self.anchor_follow_ops(&der, planned);
         if ops.is_empty() {
             return Ok(inv);
         }
-        Ok(match self.apply_and_derive(Op::Batch(ops)) {
+        Ok(match self.apply_and_derive_with(Op::Batch(ops), false) {
             Ok((inv2, _, _)) => Op::Batch(vec![inv2, inv]),
             Err(_) => inv,
         })
@@ -2337,19 +2374,30 @@ impl TrackWorld {
     /// T-4798: `sketch` (unchecked) followed by `twin_ops`, so turnback planning and cleanup see any created, updated,
     /// or removed hidden twin line.
     pub(crate) fn sketch_with_twins(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
-        let (inv, _, _) = self.apply_and_derive(op)?;
+        let saved = self.net.spread_cache_cloned();
+        let (inv, _, _) = match self.apply_and_derive_with(op, false) {
+            Ok(v) => v,
+            Err(e) => {
+                self.net.restore_spread_cache(saved);
+                return Err(e);
+            }
+        };
+        self.sketch_spreads.push(saved);
         let ops = self.twin_ops();
         if ops.is_empty() {
             return Ok(inv);
         }
-        Ok(match self.apply_and_derive(Op::Batch(ops)) {
+        Ok(match self.apply_and_derive_with(Op::Batch(ops), false) {
             Ok((inv2, _, _)) => Op::Batch(vec![inv2, inv]),
             Err(_) => inv,
         })
     }
     #[cfg(feature = "track-api")]
     pub(crate) fn unsketch(&mut self, inv: Op) {
-        let _ = self.apply_and_derive(inv);
+        let _ = self.apply_and_derive_with(inv, false);
+        if let Some(saved) = self.sketch_spreads.pop() {
+            self.net.restore_spread_cache(saved);
+        }
     }
 
     pub fn undo(&mut self) -> Option<Result<EditResult, Vec<Issue>>> {
@@ -2791,6 +2839,7 @@ impl TrackWorld {
     /// The edit applied and derived; `checked`: refused for the problems it adds, nothing changed then. Problems
     /// already there (an old save under a newer water mask, say) must not block fixing things nearby.
     fn apply_checked(&mut self, op: Op, checked: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        let saved = self.net.spread_cache_cloned();
         let again = op.clone();
         let (inv, t, der) = self.apply_rerouted(op, checked)?;
         let issues = if checked { self.check(&t, &der) } else { vec![] };
@@ -2799,7 +2848,8 @@ impl TrackWorld {
         }
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
-        let der2 = self.net.derive(&t2);
+        let der2 = self.net.derive_with(&t2, false);
+        self.net.restore_spread_cache(saved);
         self.note_lines(&t2, &der2);
         let before = self.check(&t, &der);
         let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
@@ -3138,6 +3188,10 @@ impl TrackWorld {
     }
 
     fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        self.apply_and_derive_with(op, true)
+    }
+
+    fn apply_and_derive_with(&mut self, op: Op, eager_spread: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let inv = match self.apply_raw(op) {
             Ok(i) => i,
             Err(e) => {
@@ -3147,7 +3201,7 @@ impl TrackWorld {
             }
         };
         let t = self.net.take_touch();
-        let der = self.net.derive(&t);
+        let der = self.net.derive_with(&t, eager_spread);
         self.note_lines(&t, &der);
         Ok((inv, t, der))
     }

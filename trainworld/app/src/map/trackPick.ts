@@ -8,6 +8,7 @@
 import type { PickPart } from "../game/pickParts";
 import type { TrackEdge, WorldView } from "../game/types";
 import { world } from "../game/world";
+import { edgeOf } from "../game/worldDiff";
 import { kAtY } from "./geo";
 import { live } from "./live";
 import { slotLines } from "./network";
@@ -100,7 +101,7 @@ export interface OneTrack { edge: number; slot: number }
 /** The track of piece `edge` under the local point `at` (its middle when absent): of two or more, the one drawn nearest
  * the pointer (T-4847: one of 15 as one of 2); null for single track. */
 export function trackUnder(edge: number, at: [number, number] | null): OneTrack | null {
-  const w = world.peek(), e = w?.edges.find((x) => x.id === edge), pts = live.overlay?.renderer.net?.edgePts.get(edge);
+  const w = world.peek(), e = w ? edgeOf(w, edge) : undefined, pts = live.overlay?.renderer.net?.edgePts.get(edge);
   if (!e || e.tracks < 2 || !pts || pts.length < 6) return null;
   const lines = slotLines(pts, e);
   if (lines.length !== e.tracks) return null;

@@ -148,6 +148,8 @@ pub struct Spreads {
     pub pieces: std::collections::HashSet<u32>,
     /// T-4940: per track (piece, key), the stretches of it its S hold trains to: chainage from, to, m/s.
     pub slow: std::collections::HashMap<(u32, u8), Vec<(f64, f64, f64)>>,
+    /// T-5124: per station's first stop node (`spread_node`), its pushes, for O(1) `spread_split` and incremental `derive`.
+    pub by_node: std::collections::HashMap<u32, Vec<Push>>,
 }
 
 /// T-4940: the pieces whose pushes differ between two spreads: a line running on one runs other times.
@@ -648,57 +650,86 @@ impl Network {
             let n_p = recs_p.len();
             let base_p = place_m(&recs_p[slot_p], slot_p, n_p);
             let steps = ((s_hi - s_lo) / CLEAR_STEP_M).ceil().max(1.0) as usize;
+            let ep_pcs = self.edge_pieces(ep);
+            let mut samples: Vec<(f64, f64, f64, f64, f64)> = Vec::with_capacity(steps + 1);
             let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
             let mut k_max = 1.0f64;
             for i in 0..=steps {
                 let s = s_lo + (s_hi - s_lo) * i as f64 / steps as f64;
-                let (x, y, _) = geom::pos_at(self.edge_pieces(ep), s);
+                let (x, y, th) = geom::pos_at(ep_pcs, s);
                 x0 = x0.min(x);
                 y0 = y0.min(y);
                 x1 = x1.max(x);
                 y1 = y1.max(y);
-                k_max = k_max.max(self.k_at(y));
+                let k = self.k_at(y);
+                k_max = k_max.max(k);
+                samples.push((s, x, y, th, k));
             }
             let pad = (p.d.abs() + outer_offset_m(n_p) + outer_offset_m(MAX_TRACKS) + TRACK_PITCH_M + 10.0) * k_max;
             let bbox = [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
             let cand = self.grid.in_box(bbox).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
-            let near: Vec<(u32, f64)> = cand
+            let near: Vec<(u32, f64, Vec<&Push>, Vec<&Push>)> = cand
                 .into_iter()
                 .filter(|&f| self.edge_ok(f) && (f != ep || n_p > 1 || others.iter().any(|q| q.piece == f)))
                 .map(|f| {
                     let nf = self.edge_recs[f as usize].recs().len();
-                    let push_f = pushes.iter().chain(others).filter(|q| q.piece == f).map(|q| q.d.abs()).fold(0.0, f64::max);
-                    (f, outer_offset_m(nf) + push_f + TRACK_PITCH_M)
+                    let own_f: Vec<&Push> = pushes.iter().filter(|q| q.piece == f).collect();
+                    let oth_f: Vec<&Push> = others.iter().filter(|q| q.piece == f).collect();
+                    let push_f = own_f.iter().chain(&oth_f).map(|q| q.d.abs()).fold(0.0, f64::max);
+                    (f, outer_offset_m(nf) + push_f + TRACK_PITCH_M, own_f, oth_f)
                 })
                 .collect();
             if near.is_empty() {
                 continue;
             }
+            let oth_ep: Vec<&Push> = others.iter().filter(|q| q.piece == ep && q.key == p.key).collect();
             let (ea, eb) = (self.edge_a[ep as usize], self.edge_b[ep as usize]);
-            for i in 0..=steps {
-                let s = s_lo + (s_hi - s_lo) * i as f64 / steps as f64;
+            for &(s, px, py, th0, k) in &samples {
                 let dp = push_at(p, s, len);
                 if dp.abs() < 1e-3 {
                     continue;
                 }
-                let dp_other: f64 = others.iter().filter(|q| q.piece == ep && q.key == p.key).map(|q| push_at(q, s, len)).sum();
-                let (px, py, th0) = geom::pos_at(self.edge_pieces(ep), s);
-                let k = self.k_at(py);
-                let z0 = geom::height_at(self.edge_vert(ep), s);
+                let dp_other: f64 = oth_ep.iter().map(|q| push_at(q, s, len)).sum();
                 let (nx, ny) = (-th0.sin(), th0.cos());
                 let pb = (px + (base_p + dp_other) * k * nx, py + (base_p + dp_other) * k * ny);
                 let pa = (px + (base_p + dp_other + dp) * k * nx, py + (base_p + dp_other + dp) * k * ny);
                 let (mx, my) = ((pb.0 + pa.0) * 0.5, (pb.1 + pa.1) * 0.5);
-                for &(f, max_f) in &near {
+                let mut z0_cache: Option<f64> = None;
+                for (f, max_f, own_f, oth_f) in &near {
+                    let f = *f;
+                    if f == ep {
+                        // Same piece: tracks share the normal at chainage `s` (exact on straights and circular arcs).
+                        let p0 = base_p + dp_other;
+                        let p1 = p0 + dp;
+                        for (j, rf) in recs_p.iter().enumerate() {
+                            if rf.key == p.key {
+                                continue;
+                            }
+                            let base_f = place_m(rf, j, n_p);
+                            let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len)).sum();
+                            let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, s, len)).sum();
+                            let a0 = p0 - (base_f + dq_other);
+                            let a1 = p1 - (base_f + dq_other + dq_own);
+                            let dist0 = a0.abs();
+                            let dist_min = if a0 * a1 <= 0.0 { 0.0 } else { dist0.min(a1.abs()) };
+                            let same_way = dq_own.abs() > 1e-6 && dp * dq_own > 0.0;
+                            let clear = if same_way { CLEAR_SAME_M } else { CLEAR_OTHER_M };
+                            if dist_min < clear && dist_min < dist0 - 0.05 {
+                                return false;
+                            }
+                        }
+                        continue;
+                    }
                     let (sf, dist_mid) = self.project(f, mx, my);
-                    if dist_mid > (dp.abs() * 0.5 + max_f + 2.0) * k {
+                    if dist_mid > (dp.abs() * 0.5 + *max_f + 2.0) * k {
                         continue;
                     }
                     let lf = self.edge_len[f as usize];
                     let (fa, fb) = (self.edge_a[f as usize], self.edge_b[f as usize]);
-                    if f != ep && ((sf <= 1e-6 && (fa == ea || fa == eb)) || (sf >= lf - 1e-6 && (fb == ea || fb == eb))) {
+                    if (sf <= 1e-6 && (fa == ea || fa == eb)) || (sf >= lf - 1e-6 && (fb == ea || fb == eb)) {
                         continue;
                     }
+                    let z0 = *z0_cache.get_or_insert_with(|| geom::height_at(self.edge_vert(ep), s));
                     let zf = geom::height_at(self.edge_vert(f), sf);
                     if (zf - z0).abs() >= LEVEL_H - 1e-6 {
                         continue;
@@ -708,12 +739,9 @@ impl Network {
                     let recs_f = self.edge_recs[f as usize].recs();
                     let nf = recs_f.len();
                     for (j, rf) in recs_f.iter().enumerate() {
-                        if f == ep && rf.key == p.key {
-                            continue;
-                        }
                         let base_f = place_m(rf, j, nf);
-                        let dq_own: f64 = pushes.iter().filter(|q| q.piece == f && q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
-                        let dq_other: f64 = others.iter().filter(|q| q.piece == f && q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
+                        let dq_own: f64 = own_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
+                        let dq_other: f64 = oth_f.iter().filter(|q| q.key == rf.key).map(|q| push_at(q, sf, lf)).sum();
                         let qb = (fx + (base_f + dq_other) * k * fnx, fy + (base_f + dq_other) * k * fny);
                         let qa = (fx + (base_f + dq_other + dq_own) * k * fnx, fy + (base_f + dq_other + dq_own) * k * fny);
                         let d0 = (super::frame::wrap_dx(pb.0 - qb.0), pb.1 - qb.1);
@@ -836,6 +864,13 @@ impl Network {
     /// (`station_spread`, read again as it would be with `n` there; T-4829: and as Construct will lay its sides held
     /// until then, `station_spread_as`).
     pub fn spread_blocked(&self, n: u32, e: u32, mid: f64) -> bool {
+        self.spread_blocked_with(n, e, mid, None)
+    }
+
+    /// T-5124: `spread_blocked` reusing `n`'s already-computed `(laid, planned)` pushes when available, and reading
+    /// nearby stations' spreads from `spread_cache` when warm.
+    pub(super) fn spread_blocked_with(&self, n: u32, e: u32, mid: f64, own: Option<(Vec<Push>, Option<Vec<Push>>)>) -> bool {
+        let cached = self.spread_cache.borrow().clone();
         let (lanes, _) = self.lanes_around(e, mid, self.platform_len(n) as f64);
         let mut pieces = vec![e];
         for l in &lanes {
@@ -848,13 +883,49 @@ impl Network {
         pieces.sort_unstable();
         pieces.dedup();
         let mates = self.station_of(n);
-        if pieces.iter().any(|&p| self.anchors_on(p).any(|m| m != n && (mates.is_none() || self.station_of(m) != mates) && self.station_faced(m) && (self.station_spread(m).is_err() || self.station_planned(m) && self.station_spread_as(m, true).is_err()))) {
-            return true;
+        let mut seen_m: std::collections::HashMap<u32, Vec<Push>> = std::collections::HashMap::new();
+        for &p in &pieces {
+            for m in self.anchors_on(p) {
+                if m == n || (mates.is_some() && self.station_of(m) == mates) || !self.station_faced(m) {
+                    continue;
+                }
+                let sm = self.spread_node(m);
+                if seen_m.contains_key(&sm) {
+                    continue;
+                }
+                let pm = match &cached {
+                    Some(s) => match s.by_node.get(&sm) {
+                        Some(v) => v.clone(),
+                        None => return true,
+                    },
+                    None => match self.station_spread(sm) {
+                        Ok(v) => v,
+                        Err(_) => return true,
+                    },
+                };
+                if self.station_planned(sm) && self.station_spread_as(sm, true).is_err() {
+                    return true;
+                }
+                seen_m.insert(sm, pm);
+            }
         }
         // T-5088: check clearance against any nearby faced station's spread (including pieces outside `LANE_GAP_M`)
         let mut own_pushes: Vec<Vec<Push>> = vec![];
-        if self.station_faced(n) {
-            if let Ok(p) = self.station_spread(n) {
+        if let Some((laid, planned)) = own {
+            if !laid.is_empty() {
+                own_pushes.push(laid);
+            }
+            if let Some(p) = planned {
+                if !p.is_empty() {
+                    own_pushes.push(p);
+                }
+            }
+        } else if self.station_faced(n) {
+            let laid = match &cached {
+                Some(s) => s.by_node.get(&self.spread_node(n)).cloned(),
+                None => self.station_spread(n).ok(),
+            };
+            if let Some(p) = laid {
                 if !p.is_empty() {
                     own_pushes.push(p);
                 }
@@ -882,8 +953,17 @@ impl Network {
             if super::frame::wrap_dx(self.node_x[m as usize] - x).hypot(self.node_y[m as usize] - y) > look {
                 continue;
             }
-            let Ok(pm) = self.station_spread(m) else { continue };
-            if !pm.is_empty() && own_pushes.iter().any(|pn| !self.spread_clear(pn, &pm)) {
+            let pm = if let Some(v) = seen_m.get(&m) {
+                v.as_slice()
+            } else if let Some(s) = &cached {
+                let Some(v) = s.by_node.get(&m) else { continue };
+                v.as_slice()
+            } else {
+                let Ok(v) = self.station_spread(m) else { continue };
+                seen_m.insert(m, v);
+                seen_m.get(&m).unwrap().as_slice()
+            };
+            if !pm.is_empty() && own_pushes.iter().any(|pn| !self.spread_clear(pn, pm)) {
                 return true;
             }
             if self.station_planned(m) {
@@ -904,6 +984,99 @@ impl Network {
         self.edge_limits(e, cap).iter().filter(|l| l.s1 > s0 && l.s0 < s1).map(|l| l.v).fold(cap, f64::min)
     }
 
+    fn record_station_pushes(&self, out: &mut Spreads, n: u32, pushes: Vec<Push>) {
+        for &p in &pushes {
+            out.pieces.insert(p.piece);
+            let len = self.edge_len[p.piece as usize];
+            for (a, b, v) in [(p.s[0] - p.l[0], p.s[0], p.v[0]), (p.s[1], p.s[1] + p.l[1], p.v[1])] {
+                let (a, b) = (a.max(0.0), b.min(len));
+                if b > a {
+                    out.slow.entry((p.piece, p.key)).or_default().push((a, b, v));
+                }
+            }
+            out.pushes.push((n, p));
+        }
+        out.by_node.insert(n, pushes);
+    }
+
+    /// T-5124: clone or restore the cached `Spreads` across temporary trials and sketches.
+    pub(crate) fn spread_cache_cloned(&self) -> Option<std::sync::Arc<Spreads>> {
+        self.spread_cache.borrow().clone()
+    }
+    pub(crate) fn restore_spread_cache(&self, s: Option<std::sync::Arc<Spreads>>) {
+        *self.spread_cache.borrow_mut() = s;
+    }
+
+    /// T-5124: incrementally update `prev` after `derive` touched `touched_edges` (sorted), `touched_nodes` (sorted),
+    /// and an optional padded box `(cx, cy, half_w, half_h)` covering touched geometry. Untouched stations keep their
+    /// cached pushes without recomputing `station_spread`.
+    pub(super) fn spread_update(
+        &self,
+        prev: std::sync::Arc<Spreads>,
+        touched_edges: &[u32],
+        touched_nodes: &[u32],
+        region: Option<(f64, f64, f64, f64)>,
+    ) -> std::sync::Arc<Spreads> {
+        let in_region = |n: u32| {
+            region.is_some_and(|(cx, cy, hw, hh)| {
+                let i = n as usize;
+                super::frame::wrap_dx(self.node_x[i] - cx).abs() <= hw && (self.node_y[i] - cy).abs() <= hh
+            })
+        };
+        let mut dirty: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        for (&n, pushes) in &prev.by_node {
+            let live = self.node_ok(n) && self.anchor_of(n).is_some() && self.spread_node(n) == n && self.station_faced(n);
+            if !live
+                || in_region(n)
+                || pushes.iter().any(|p| touched_edges.binary_search(&p.piece).is_ok())
+                || self.station_of(n).map_or(
+                    touched_nodes.binary_search(&n).is_ok(),
+                    |s| self.station_nodes(s).iter().any(|m| touched_nodes.binary_search(m).is_ok()),
+                )
+            {
+                dirty.insert(n);
+            }
+        }
+        for &n in touched_nodes {
+            if self.node_ok(n) && self.anchor_of(n).is_some() && self.station_faced(n) {
+                dirty.insert(self.spread_node(n));
+            }
+        }
+        if region.is_some() {
+            for n in 0..self.node_count() as u32 {
+                if !self.node_alive[n as usize] || !in_region(n) {
+                    continue;
+                }
+                if self.anchor_of(n).is_some() && self.spread_node(n) == n && self.station_faced(n) {
+                    dirty.insert(n);
+                }
+            }
+        }
+        if dirty.is_empty() {
+            *self.spread_cache.borrow_mut() = Some(prev.clone());
+            return prev;
+        }
+        let mut out = Spreads::default();
+        for (&n, pushes) in &prev.by_node {
+            if !dirty.contains(&n) {
+                self.record_station_pushes(&mut out, n, pushes.clone());
+            }
+        }
+        let mut todo: Vec<u32> = dirty.into_iter().collect();
+        todo.sort_unstable();
+        for n in todo {
+            if !self.node_ok(n) || self.anchor_of(n).is_none() || self.spread_node(n) != n || !self.station_faced(n) {
+                continue;
+            }
+            if let Ok(pushes) = self.station_spread(n) {
+                self.record_station_pushes(&mut out, n, pushes);
+            }
+        }
+        let s = std::sync::Arc::new(out);
+        *self.spread_cache.borrow_mut() = Some(s.clone());
+        s
+    }
+
     /// T-4828: every station's spread (`station_spread`, at its first stop node; a station with no room has none), worked
     /// out once after each derive, when first asked: the map draws it each state read, and every line's tracks ask which
     /// pieces it moves.
@@ -916,16 +1089,8 @@ impl Network {
             if !self.node_ok(n) || self.anchor_of(n).is_none() || self.spread_node(n) != n || !self.station_faced(n) {
                 continue;
             }
-            for p in self.station_spread(n).unwrap_or_default() {
-                out.pieces.insert(p.piece);
-                let len = self.edge_len[p.piece as usize];
-                for (a, b, v) in [(p.s[0] - p.l[0], p.s[0], p.v[0]), (p.s[1], p.s[1] + p.l[1], p.v[1])] {
-                    let (a, b) = (a.max(0.0), b.min(len));
-                    if b > a {
-                        out.slow.entry((p.piece, p.key)).or_default().push((a, b, v));
-                    }
-                }
-                out.pushes.push((n, p));
+            if let Ok(pushes) = self.station_spread(n) {
+                self.record_station_pushes(&mut out, n, pushes);
             }
         }
         let s = std::sync::Arc::new(out);
@@ -982,8 +1147,15 @@ impl Network {
         if !self.station_faced(n) || self.spread_node(n) != n {
             return (0.0, 0.0);
         }
-        let Ok(pushes) = self.station_spread(n) else { return (0.0, 0.0) };
-        let (all, built) = self.pushes_price(&pushes);
+        let (all, built) = if let Some(s) = self.spread_cache.borrow().as_ref().filter(|_| self.anchor_of(n).is_some()) {
+            match s.by_node.get(&n) {
+                Some(pushes) => self.pushes_price(pushes),
+                None => return (0.0, 0.0),
+            }
+        } else {
+            let Ok(pushes) = self.station_spread(n) else { return (0.0, 0.0) };
+            self.pushes_price(&pushes)
+        };
         if !self.station_planned(n) {
             return (all, built);
         }
