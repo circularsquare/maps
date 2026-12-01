@@ -28,6 +28,7 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 - [[tracks]]: What are single, double and four tracks, and how does track join track?
 
 - [[scheduling]]: How do train counts and headways turn into a timetable?
+- [[stop-times]]: How are the line panel's stop times, stretch speeds and round trip worked out?
 - [[train-speed]]: What limits how fast a train goes, and how does it speed up?
 - [[line-capacity]]: How many trains can a line run, and what happens when track or a platform is full?
 - [[slower-trains]]: What happens when a fast line shares track with a slow one?
@@ -36,6 +37,7 @@ How trips and track money work, in plain words. Agents: open `wiki/read/<page>.m
 - [[brt]]: What do bus lanes and busways do and cost, and how do BRT lines share them?
 - [[station-upgrades]]: What do terminals, passing tracks, park and ride and waiting rooms do and cost?
 - [[fares]]: How is a fare worked out, and who gets it?
+- [[ledgers]]: How do daily and hourly ledgers settle, and what do the History charts show?
 - [[points-and-goals]]: How are points and goals earned, and how is money split by region?
 - [[loan-and-money]]: How do loans work, and why are fares scaled up?
 
