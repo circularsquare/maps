@@ -619,8 +619,9 @@ impl Network {
     }
 
     /// T-4909: what a tap on station node `m`, no stop of line `l`, does where `m` is another stop node of the station one
-    /// of the line's stops is at: the stand-in the stop's runs may use. None where it is not (the tap adds a stop as ever)
-    /// or serves neither way the stop's run 0 goes.
+    /// of the line's stops is at: the stand-in the stop's runs may use. T-4715: also where `m` is a staggered one-platform
+    /// partner (not a one-way leg station, T-3605) of an interior one-track stop of the line, switching that direction's
+    /// stored pick to `m`. None where it is neither (the tap adds a stop as ever) or serves neither way the stop's run 0 goes.
     pub fn stand_in(&self, l: u32, m: u32) -> Option<StandIn> {
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || !self.node_ok(m) || !self.is_station(m) {
             return None;
@@ -629,34 +630,64 @@ impl Network {
         if stops.contains(&m) {
             return None;
         }
-        // only a node of the same station: two stations beside each other are two stops (T-3605), whatever a pick names
-        let st = self.station_of(m)?;
-        let j = stops.iter().position(|&s| self.station_of(s) == Some(st))?;
-        let s = stops[j];
         let n = stops.len();
-        // a stand-in a run stops at: the tap takes the stop out, as a tap on the stop does
-        if let Some((fwd, back)) = self.way_stops(stops, path, rules, picks) {
-            if fwd[j] == m || back[j] == m {
-                return Some(StandIn::Out(s));
+        let interior_heading = |j: usize| -> Option<f64> {
+            if j == 0 || j + 1 >= n || path.is_empty() {
+                return None;
             }
+            let sn = self.stop_nodes_for(path, stops);
+            let (at, stopped) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr)?;
+            if !stopped[j] || at[j] == 0 || at[j] + 1 >= sn.nodes.len() || self.path_turns(&sn, path).contains(&at[j]) {
+                return None;
+            }
+            let side = self.arrive_side(sn.arr[at[j] - 1])?;
+            Some(self.node_heading[stops[j] as usize] + if side == 0 { 0.0 } else { PI })
+        };
+        if let Some(j) = self.station_of(m).and_then(|st| stops.iter().position(|&s| self.station_of(s) == Some(st))) {
+            let s = stops[j];
+            // a stand-in a run stops at: the tap takes the stop out, as a tap on the stop does
+            if let Some((fwd, back)) = self.way_stops(stops, path, rules, picks) {
+                if fwd[j] == m || back[j] == m {
+                    return Some(StandIn::Out(s));
+                }
+            }
+            // an end, a stop trains turn back at or a stop this run passes has no way through it: `m` takes its place
+            let Some(th) = interior_heading(j) else { return Some(StandIn::Swap(s)) };
+            let (along, against) = (self.serves_heading(m, th), self.serves_heading(m, th + PI));
+            return match (along, against) {
+                (false, false) => None,
+                // run 1 alone: its pick, where its stop's own platform does not serve that way (a pick is read only there)
+                (false, true) if !self.serves_heading(s, th + PI) => Some(StandIn::Pick { stop: s, heading: th + PI }),
+                (false, true) => None,
+                _ => Some(StandIn::Swap(s)),
+            };
         }
-        // an end, a stop trains turn back at or a stop this run passes has no way through it: `m` takes its place
-        let sn = self.stop_nodes_for(path, stops);
-        let way = (j > 0 && j + 1 < n)
-            .then(|| self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr))
-            .flatten()
-            .filter(|(at, stopped)| stopped[j] && at[j] > 0 && at[j] + 1 < sn.nodes.len() && !self.path_turns(&sn, path).contains(&at[j]))
-            .and_then(|(at, _)| self.arrive_side(sn.arr[at[j] - 1]));
-        let Some(side) = way else { return Some(StandIn::Swap(s)) };
-        let th = self.node_heading[s as usize] + if side == 0 { 0.0 } else { PI };
-        let (along, against) = (self.serves_heading(m, th), self.serves_heading(m, th + PI));
-        match (along, against) {
-            (false, false) => None,
-            // run 1 alone: its pick, where its stop's own platform does not serve that way (a pick is read only there)
-            (false, true) if !self.serves_heading(s, th + PI) => Some(StandIn::Pick { stop: s, heading: th + PI }),
-            (false, true) => None,
-            _ => Some(StandIn::Swap(s)),
+        // T-4715: staggered one-platform pair on double track (separate stations; one-way leg stations stay two stops, T-3605)
+        if self.leg_stop(m) || !self.way_limited(m) || n < 3 || path.is_empty() {
+            return None;
         }
+        let pick_for_stop = |j: usize| -> Option<StandIn> {
+            let s = stops[j];
+            if self.leg_stop(s) || !self.way_limited(s) {
+                return None;
+            }
+            let th = interior_heading(j)?;
+            match (self.serves_heading(m, th), self.serves_heading(m, th + PI)) {
+                (false, true) if !self.serves_heading(s, th + PI) => Some(StandIn::Pick { stop: s, heading: th + PI }),
+                (true, false) if !self.serves_heading(s, th) => Some(StandIn::Pick { stop: s, heading: th }),
+                _ => None,
+            }
+        };
+        if let Some(p) = (1..n - 1).find(|&j| picks.iter().any(|&(a, b)| a == stops[j] && b == m)).and_then(&pick_for_stop) {
+            return Some(p);
+        }
+        let mi = m as usize;
+        let dist = |s: u32| crate::track::frame::wrap_dx(self.node_x[s as usize] - self.node_x[mi]).hypot(self.node_y[s as usize] - self.node_y[mi]);
+        (1..n - 1)
+            .filter(|&j| !self.leg_stop(stops[j]) && self.way_limited(stops[j]) && self.way_group(stops[j], false).contains(&m))
+            .filter_map(|j| pick_for_stop(j).map(|p| (dist(stops[j]), p)))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
     }
 
     /// T-3960: the rule from before stored picks (T-3348, T-3605), which a save that stored none is read by: per

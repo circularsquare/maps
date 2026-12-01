@@ -426,19 +426,25 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
     let mut best: Option<(Vec<u32>, Vec<PathEntry>)> = None;
     let mut best_len = f64::INFINITY;
     let mut best_spread = None;
+    // T-4715: inserting a one-track station on double track (not a one-way leg station, T-3565) must not introduce a
+    // reversal where `old` had none (stops ping-ponging over a track end to reach a platform on the opposite track).
+    let one_track = |s: u32| net.node_ok(s) && net.way_limited(s) && !net.leg_stop(s);
+    let base_no_rev = old.len() >= 2
+        && stations.iter().any(|&s| one_track(s))
+        && route_memo(net, old, memo, rules).is_some_and(|p| !p.is_empty() && net.path_reversals(&p).is_empty());
     // a loop takes new stops between its first stop and its closing one (T-798); a balloon also
     // past the stop it turns back at, which the new stop then is (T-3122: its stem grows)
     let slots = if closed(old) { 1..=old.len() - 1 } else { 0..=old.len() };
     let balloon = closed(old) && route_memo(net, old, memo, rules.with_ones(&[])).is_some_and(|p| net.loop_kind(old, &p) == LoopKind::Balloon);
-    let mut tries: Vec<Vec<u32>> = vec![];
+    let mut tries: Vec<(u32, Vec<u32>)> = vec![];
     for &station in stations {
         tries.extend(slots.clone().rev().map(|slot| {
             let mut stops = old.to_vec();
             stops.insert(slot, station);
-            stops
+            (station, stops)
         }));
         if balloon {
-            tries.push(std::iter::once(station).chain(old.iter().copied()).chain(std::iter::once(station)).collect());
+            tries.push((station, std::iter::once(station).chain(old.iter().copied()).chain(std::iter::once(station)).collect()));
         }
     }
     // T-3840: a circle goes round the other way too (after the same way, so a tie keeps its direction): a
@@ -449,12 +455,15 @@ fn best_slot_among(net: &Network, old: &[u32], stations: &[u32], memo: &mut HopM
             tries.extend((1..=rev.len() - 1).rev().map(|slot| {
                 let mut stops = rev.clone();
                 stops.insert(slot, station);
-                stops
+                (station, stops)
             }));
         }
     }
-    for stops in tries {
+    for (station, stops) in tries {
         if let Some(path) = route_memo(net, &stops, memo, rules) {
+            if base_no_rev && one_track(station) && !net.path_reversals(&path).is_empty() {
+                continue;
+            }
             let len = order_cost(net, &path);
             let wins = if len < best_len - 0.001 {
                 best_spread = None;

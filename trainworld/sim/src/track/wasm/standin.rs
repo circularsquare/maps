@@ -11,7 +11,14 @@ impl TrackApi {
     pub(super) fn stand_in_tap(&mut self, id: u32, station: u32) -> Option<u32> {
         Some(match self.w.net.stand_in(id, station)? {
             StandIn::Out(s) => self.take_stop(id, s),
-            StandIn::Pick { stop, heading } => self.set_stop_pick(id, stop, heading, station),
+            StandIn::Pick { stop, heading } => match self.set_stop_pick(id, stop, heading, station) {
+                1 => {
+                    self.issues.clear();
+                    self.money_short = None;
+                    0
+                }
+                r => r,
+            },
             StandIn::Swap(s) => self.swap_stop(id, s, station),
         })
     }

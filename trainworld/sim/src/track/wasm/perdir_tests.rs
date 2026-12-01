@@ -251,3 +251,99 @@ fn t3348_one_track_pair_on_double_stops_both_ways() {
         assert!(a.line_stop_ways(l).is_empty(), "served both ways");
     }
 }
+
+/// T-4715: staggered one-platform tram stops on double track, past a Y-junction (Nagasaki report) and on straight
+/// double track: tapping the partner switches/keeps that direction's stored pick (one stop, no `OneTrackStop`, no
+/// ping-pong), and a lone one-platform stop on the opposite track is refused rather than introducing reversals.
+#[test]
+fn t4715_staggered_tram_stops_y_branch_and_straight() {
+    let tram_end = |a: &mut TrackApi, x: f64, y: f64| -> u32 {
+        let n = node_near(a, x, y);
+        assert_eq!(a.add_station(1, n, x, y, 80, "T".into()), 0, "{}", a.issues());
+        a.settle_owed();
+        n
+    };
+    let one_tram_stop = |a: &mut TrackApi, x: f64, y: f64, ox: f64, oy: f64| -> u32 {
+        let n = &a.w.net;
+        let e = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).min_by(|&p, &q| n.project(p, x, y).1.total_cmp(&n.project(q, x, y).1)).unwrap();
+        let (px, py, _) = crate::track::geom::pos_at(n.edge_pieces(e), n.project(e, x, y).0);
+        a.set_station_one(&[px + ox, py + oy]);
+        assert_eq!(a.add_station(2, e, px, py, 80, "S".into()), 0, "{}", a.issues());
+        a.set_station_one(&[]);
+        a.settle_owed();
+        node_near(a, px, py)
+    };
+    // 1. Nagasaki Y-branch: main double track split at a junction, branch NE, staggered pair on the branch.
+    for right_hand in [false, true] {
+        for built in [false, true] {
+            let mut a = api(right_hand);
+            a.set_route_kind(3);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+            assert_eq!(a.add_route(&[2.0, main as f64, 2000.0, 0.0, 0.0, 0.0, 0.0, 3500.0, 1500.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+            let (p, q) = (tram_end(&mut a, 0.0, 0.0), tram_end(&mut a, 3500.0, 1500.0));
+            // Staggered pair on the NE branch (~106 m apart, > 80 m platform length), plus a second return-track platform.
+            let nw = one_tram_stop(&mut a, 2650.0, 650.0, -5.0, 5.0);
+            let se = one_tram_stop(&mut a, 2725.0, 725.0, 5.0, -5.0);
+            let (out_st, in_st) = if right_hand { (se, nw) } else { (nw, se) };
+            let in_alt = if right_hand {
+                one_tram_stop(&mut a, 2830.0, 830.0, -5.0, 5.0)
+            } else {
+                one_tram_stop(&mut a, 2830.0, 830.0, 5.0, -5.0)
+            };
+            if built {
+                assert_eq!(a.construct_all(), 0, "{}", a.issues());
+            }
+            for order in [[out_st, in_st], [in_st, out_st]] {
+                let l = a.new_line_id();
+                assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 2, 0, "T".into()), 0, "{}", a.issues());
+                let tag = format!("Y right_hand={right_hand} built={built} order={order:?}");
+                assert_eq!(a.add_stop(l, order[0]), 0, "{tag} tap 1: {}", a.issues());
+                assert_eq!(a.w.net.line_stops(l), &[p, order[0], q], "{tag} tap 1 stops");
+                assert_eq!(a.w.net.line_picks(l), &[(order[0], order[1])], "{tag} tap 1 picks");
+                // Tapping the partner does not refuse OneTrackStop and keeps one stop with its pick.
+                assert_eq!(a.add_stop(l, order[1]), 0, "{tag} tap partner: {}", a.issues());
+                assert_eq!(a.w.net.line_stops(l), &[p, order[0], q], "{tag} tap partner stops");
+                assert_eq!(a.w.net.line_picks(l), &[(order[0], order[1])], "{tag} tap partner picks");
+                assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "{tag}: no forward reversal");
+                let (_, back) = a.w.net.back_run(l).unwrap();
+                assert!(a.w.net.path_reversals(&back).is_empty(), "{tag}: no return reversal");
+                assert!(a.w.svc.lines[l as usize].runs.iter().all(|r| !r.passes(1)), "{tag}: served both ways");
+                if order[0] == out_st {
+                    // Tapping a different return-track platform in the group switches that direction's stored pick to it.
+                    assert_eq!(a.add_stop(l, in_alt), 0, "{tag} tap alt: {}", a.issues());
+                    assert_eq!(a.w.net.line_stops(l), &[p, out_st, q], "{tag} tap alt stops");
+                    assert_eq!(a.w.net.line_picks(l), &[(out_st, in_alt)], "{tag} tap alt picks");
+                    assert_eq!(a.undo(), 0);
+                    assert_eq!(a.w.net.line_picks(l), &[(out_st, in_st)], "{tag} undo restores pick");
+                }
+                assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+            }
+        }
+    }
+    // 2. Straight double tram track: staggered pair does not ping-pong; a one-track stop on a facing-back branch is
+    // refused by `best_slot` rather than introducing a reversal where the line without it had none.
+    for right_hand in [false, true] {
+        let mut a = api(right_hand);
+        a.set_route_kind(3);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_route(&[2.0, main as f64, 2500.0, 0.0, 0.0, 0.0, 0.0, 1500.0, -1000.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let (p, q) = (tram_end(&mut a, 0.0, 0.0), tram_end(&mut a, 4000.0, 0.0));
+        let (out_dy, in_dy) = if right_hand { (-5.0, 5.0) } else { (5.0, -5.0) };
+        let s_out = one_tram_stop(&mut a, 1000.0, 0.0, 0.0, out_dy);
+        let s_in = one_tram_stop(&mut a, 1110.0, 0.0, 0.0, in_dy);
+        let back_branch = one_tram_stop(&mut a, 1900.0, -600.0, -5.0, 5.0);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[p, q], 4, 2, 0, 30.0, 180.0, 2, 0, "T".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_stop(l, s_out), 0, "right_hand={right_hand}: {}", a.issues());
+        assert_eq!(a.add_stop(l, s_in), 0, "right_hand={right_hand}: {}", a.issues());
+        assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: no ping-pong");
+        assert_eq!(a.w.net.line_picks(l), &[(s_out, s_in)], "right_hand={right_hand}");
+        assert!(a.w.net.path_reversals(a.w.net.line_path(l)).is_empty(), "right_hand={right_hand}: no forward reversal");
+        // One-track stop on a facing-back branch: best_slot refuses candidates introducing reversals.
+        assert!(a.insert_stop(l, back_branch).is_empty(), "right_hand={right_hand}: reversing one-track stop refused");
+        assert_ne!(a.add_stop(l, back_branch), 0, "right_hand={right_hand}: add_stop refuses reversing one-track stop");
+        assert_eq!(a.w.net.line_stops(l), &[p, s_out, q], "right_hand={right_hand}: stops unchanged");
+    }
+}
