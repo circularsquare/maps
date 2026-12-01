@@ -2793,7 +2793,8 @@ impl TrackApi {
     /// looking a to b): the whole move along a station's platforms, none past them (a pointer in an S reads the track
     /// unmoved).
     pub(super) fn pushed_at(&self, e: u32, key: u8, s: f64) -> f64 {
-        self.w.net.spread_all().pushes.iter().filter(|(_, p)| p.piece == e && p.key == key && p.s[0] <= s && s <= p.s[1]).map(|(_, p)| p.d).sum()
+        let len = self.w.net.edge_len[e as usize];
+        self.w.net.spread_all().pushes.iter().filter(|(_, p)| p.piece == e && p.key == key && p.s[0] <= s && (s < p.s[1] || (s <= p.s[1] && (p.l[1] > 0.0 || p.s[1] >= len - 1e-6)))).map(|(_, p)| p.d).sum()
     }
 
     /// The joint a station at chainage `s` of edge `e` goes on (T-1964): one within a split's 5 m

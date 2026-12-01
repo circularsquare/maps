@@ -1,7 +1,7 @@
 //! T-3976: platforms take room (`Network::station_spread`): the station tool's templates give platforms faces, and a face
 //! between two tracks pushes the tracks side by side apart.
 
-use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
+use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE};
 use super::*;
 use crate::track::geom;
 
@@ -118,14 +118,21 @@ fn t4940_short_of_room_the_s_is_shorter_and_slower() {
     let lims = net.track_limits(e, pushes[0].key, net.v_cap(e));
     let at = |s: f64| lims.iter().find(|l| l.s0 <= s && s < l.s1).unwrap().v;
     assert!(near(at(100.0), pushes[0].v[0]) && near(at(10.0), 160.0 / 3.6) && near(at(200.0), 160.0 / 3.6), "{lims:?}");
-    // 50 m of room leaves 30 for the S, under the 37 m a 3 m S needs at 40 km/h
+    // 50 m of room to a junction leaves 30 for the S, under the 37 m a 3 m S needs at 40 km/h
+    let junction_at_0 = |a: &mut TrackApi, e: u32| {
+        let j = a.w.net.edge_a[e as usize];
+        assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -2000.0, 600.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    };
     let mut b = api();
     let e = route(&mut b, 2);
+    junction_at_0(&mut b, e);
     assert_ne!(place(&mut b, e, 150.0, TEMPLATE_ISLAND, 2, 0.0), 0);
     assert!(b.issues().contains("NoRoomToSpread"), "{}", b.issues());
     assert_eq!(place(&mut b, e, 150.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
     let mut c = api();
     let e = route(&mut c, 2);
+    junction_at_0(&mut c, e);
     assert_eq!(place(&mut c, e, 170.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
 }
 
@@ -766,12 +773,20 @@ fn t4829_a_held_removal_beside_a_planned_track_is_quoted_as_charged() {
     kept_same(&mut a, "constructed");
 }
 
-/// A side held where the spread it asks for has no room is refused, as placing it would be (50 m to the piece's end leaves
+/// A side held where the spread it asks for has no room is refused, as placing it would be (50 m to a junction leaves
 /// 30 for the S, under the 40 km/h length).
 #[test]
 fn t4829_a_held_side_needs_room() {
     let mut a = api();
-    let (m, rows) = built_side(&mut a, 150.0);
+    let e = route(&mut a, 2);
+    let j = a.w.net.edge_a[e as usize];
+    assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -2000.0, 600.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 150.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    let rows = edges_of(&a, m);
     assert_ne!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 1), 0);
     assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
     assert!(!a.w.net.station_planned(m));
@@ -1151,4 +1166,105 @@ fn t5088_two_spreads_past_lane_gap_cannot_squeeze_gap_below_pitch() {
     assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
     // B clear of A's S-curve: succeeds
     assert_eq!(a.add_station_as(3, e2, 2600.0, y, 200, "B".into(), TEMPLATE_ISLAND, 2, 2600.0, y), 0, "{}", a.issues());
+}
+
+/// T-5089: a spread near a dead end (loose end) stays pushed out to the loose end without requiring a rejoin S-curve
+/// on that side, including on 4-track bundles, short standalone pieces (both ends loose), and loose ends past a plain
+/// joint; clearance against neighbouring tracks is still enforced.
+#[test]
+fn t5089_spread_near_loose_end_stays_open_and_keeps_clearance() {
+    use crate::track::net::push_at;
+    // 1. 4-track bundle with station 10 m from dead end at x = 0 (platforms 10..210)
+    let mut a = api();
+    let e = route(&mut a, 4);
+    assert_eq!(place(&mut a, e, 110.0, TEMPLATE_ISLAND, 4, 0.0), 0, "{}", a.issues());
+    let pushes = a.w.net.station_spread(station(&a)).unwrap();
+    assert_eq!(pushes.len(), 2, "{pushes:?}");
+    let len = a.w.net.edge_len[e as usize];
+    for p in &pushes {
+        assert!(near(p.s[0], 0.0) && near(p.s[1], 210.0), "span extended to loose end: {p:?}");
+        assert!(near(p.l[0], 0.0) && near(p.l[1], s160(6.0)), "no rejoin S on dead-end side: {p:?}");
+        assert!(near(push_at(p, 0.0, len), p.d) && near(push_at(p, 110.0, len), p.d), "{p:?}");
+    }
+    // no slow zone on the dead-end side (only on the right S)
+    let lims = a.w.net.track_limits(e, pushes[0].key, a.w.net.v_cap(e));
+    assert!(lims.iter().all(|l| l.s1 <= 210.0 || l.v >= 160.0 / 3.6 - 0.01), "{lims:?}");
+
+    // 2. Short standalone piece (230 m) with loose ends at BOTH ends: l = [0, 0], push_at returns d everywhere
+    let mut b = api();
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 230.0, 0.0, 0.0], &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(place(&mut b, eb, 115.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+    let pb = b.w.net.station_spread(station(&b)).unwrap();
+    let lb = b.w.net.edge_len[eb as usize];
+    assert_eq!(pb.len(), 2, "{pb:?}");
+    for p in &pb {
+        assert!(near(p.l[0], 0.0) && near(p.l[1], 0.0), "{p:?}");
+        for s in [0.0, 50.0, 115.0, 200.0, lb] {
+            assert!(near(push_at(p, s, lb), p.d), "s={s} got {} want {}", push_at(p, s, lb), p.d);
+        }
+    }
+
+    // 3. Loose end past a plain joint: 15 m stub piece + 2000 m piece, station 10 m past joint stays spread across both
+    let mut c = api();
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 15.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let stub = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    let j = c.w.net.edge_b[stub as usize];
+    assert_eq!(c.add_route(&[1.0, j as f64, 15.0, 0.0, 0.0, 0.0, 0.0, 2015.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let main = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e) && e != stub).unwrap();
+    assert_eq!(c.add_station_as(3, main, 125.0, 0.0, 200, "S".into(), TEMPLATE_ISLAND, 2, 125.0, 0.0), 0, "{}", c.issues());
+    let pc = c.w.net.station_spread(station(&c)).unwrap();
+    assert_eq!(pc.iter().filter(|p| p.piece == stub).count(), 2, "spread extends onto stub: {pc:?}");
+    for p in pc.iter().filter(|p| p.piece == stub) {
+        let ls = c.w.net.edge_len[stub as usize];
+        assert!(near(push_at(p, 0.0, ls), p.d) && near(push_at(p, ls, ls), p.d), "{p:?}");
+    }
+
+    // 4. Clearance still enforced on the open dead-end stretch (parallel tram double at y = -8 m refuses)
+    let mut d = api();
+    let k = d.w.net.k_at(0.0);
+    let ed = route(&mut d, 2);
+    d.set_route_kind(3);
+    assert_eq!(d.add_route(&[0.0, 0.0, 0.0, -8.0 * k, 0.0, 0.0, 0.0, 4000.0, -8.0 * k, 0.0], &[], 2, false), 0, "{}", d.issues());
+    d.set_route_kind(0);
+    assert_ne!(place(&mut d, ed, 110.0, TEMPLATE_ISLAND, 2, 0.0), 0);
+    assert!(d.issues().contains("NoRoomToSpread"), "{}", d.issues());
+}
+
+/// T-5089: adjacent stations can spread cleanly:
+/// (1) two adjacent Island stations on the same double track 50 m apart stay spread across the gap without double-counting at their seam;
+/// (2) an Island station beside an offset Side station on a parallel double extends the pushed neighbour's span across the overlapping platform.
+#[test]
+fn t5089_spread_near_adjacent_stations_preserves_clearance() {
+    use crate::track::net::push_at;
+    // 1. Two adjacent Island stations on the same double track (platforms 1900..2100 and 2150..2350, 50 m gap)
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 2250.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let len = a.w.net.edge_len[e as usize];
+    let all = a.w.net.spread_all();
+    let key0 = a.w.net.edge_recs[e as usize].recs()[0].key;
+    let sum_at = |s: f64| all.pushes.iter().filter(|(_, p)| p.piece == e && p.key == key0).map(|(_, p)| push_at(p, s, len)).sum::<f64>();
+    for s in [1950.0, 2100.0, 2124.9, 2125.0, 2125.1, 2150.0, 2300.0] {
+        assert!(near(sum_at(s), 3.0), "seam at s={s}: got {}", sum_at(s));
+    }
+    kept_same(&mut a, "two adjacent islands");
+    let (quote, charge) = paid(&mut a);
+    assert!((quote - charge).abs() < 1e-6, "quoted {quote}, charged {charge}");
+    kept_same(&mut a, "two adjacent islands built");
+
+    // 2. Offset side-by-side stations on parallel doubles (Single on bottom pair's outer track 1950..2150 facing out,
+    // Island on top pair 1900..2100): bottom pair's pushed span extends across the overlapping platform
+    let mut b = api();
+    let k = b.w.net.k_at(0.0);
+    let top = route(&mut b, 2);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, -8.0 * k, 0.0, 0.0, 0.0, 4000.0, -8.0 * k, 0.0], &[], 2, false), 0, "{}", b.issues());
+    let bot = (0..b.w.net.edge_count() as u32).find(|&p| b.w.net.edge_ok(p) && p != top).unwrap();
+    assert_eq!(b.add_station_as(3, bot, 2050.0, -8.0 * k, 200, "B".into(), TEMPLATE_SINGLE, 1, 2050.0, -12.0 * k), 0, "{}", b.issues());
+    assert!(b.w.net.station_spread(station_on(&b, bot)).unwrap().is_empty(), "outer single platform has no spread");
+    assert_eq!(b.add_station_as(3, top, 2000.0, 0.0, 200, "A".into(), TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", b.issues());
+    let pushes = b.w.net.station_spread(station_on(&b, top)).unwrap();
+    let bot_south = pushes.iter().filter(|p| p.piece == bot).find(|p| near(p.s[1], 2150.0)).expect("bottom south pushed across overlapping platform");
+    assert!(near(bot_south.s[0], 1900.0) && near(bot_south.s[1], 2150.0), "{bot_south:?}");
 }

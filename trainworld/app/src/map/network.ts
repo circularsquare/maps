@@ -1050,9 +1050,12 @@ function spreadAt(spread: readonly number[], t: number, s: number, len: number):
   let o = 0;
   for (let k = 0; k + SPREAD_N - 1 < spread.length; k += SPREAD_N) {
     if (spread[k] !== t) continue;
-    const a = spread[k + 1] * len, b = spread[k + 2] * len, d = spread[k + 3], l = (s < a ? spread[k + 4] : spread[k + 5]) * len;
+    const a = spread[k + 1] * len, b = spread[k + 2] * len, d = spread[k + 3], l0 = spread[k + 4] * len, l1 = spread[k + 5] * len;
+    if (s >= a && (s < b || (s <= b && (l1 > 0 || b >= len - 1e-6)))) { o += d; continue; }
+    const l = s < a ? l0 : l1;
+    if (l <= 0) continue;
     // m into the S, from where it leaves the track's own line
-    const x = s < a ? s - (a - l) : s > b ? b + l - s : l;
+    const x = s < a ? s - (a - l) : b + l - s;
     if (x <= 0) continue;
     if (x >= l) { o += d; continue; }
     const m = Math.abs(d), r = (l * l + m * m) / (4 * m), half = (u: number) => r - Math.sqrt(Math.max(0, r * r - u * u));
