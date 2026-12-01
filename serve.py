@@ -68,6 +68,12 @@ INBOX_MAX = 64 * 1024
 INBOX_LAST_ID = [0]
 INBOX_RECENT_DAYS = 14
 
+# Persistent orchestrator messages (T-5167): GET /<name>/_messages returns newest-first messages and
+# unread counts from trainworld/tools/tell.py; POST {"op": "read", "id"} or {"op": "read-all", "ids"?}
+# (X-Maps-Run) appends read events through tell.mark_read().
+MESSAGES = {"twboard": "trainworld/notes/orch-messages.jsonl"}
+MESSAGES_LOCK = threading.Lock()
+
 # A free-text file a page keeps saved as its person types (the board's scratch pad).
 # GET /<name>/_pad gives {"text", "version"}.  PUT {"text", "version"} (X-Maps-Run, at most 256 KB)
 # replaces the file if "version" is the one last read, else 409 with the current {"text", "version"}.
@@ -127,12 +133,13 @@ def inbox_state(path):
         last_at = r.get("at")
         if str(r["id"]) not in handled:
             pending.append(r)
-    # her pad-send actions from the last INBOX_RECENT_DAYS days, handled or not (withdrawn ones left out)
+    # her pad-send and orch-reply actions from the last INBOX_RECENT_DAYS days, handled or not (withdrawn ones left out)
     cutoff = time.time() - INBOX_RECENT_DAYS * 86400
     marks = {str(r["handled"]): r for r in rows if "handled" in r}
-    pads = []
+    pads, replies = [], []
     for r in rows:
-        if r.get("type") != "pad-send" or "id" not in r:
+        kind = r.get("type")
+        if kind not in ("pad-send", "orch-reply") or "id" not in r:
             continue
         try:
             when = calendar.timegm(time.strptime(r.get("at", ""), "%Y-%m-%dT%H:%M:%SZ"))
@@ -141,9 +148,15 @@ def inbox_state(path):
         mark = marks.get(str(r["id"]))
         if when < cutoff or (mark and mark.get("note") == "withdrawn"):
             continue
-        pads.append({"id": r["id"], "at": r["at"], "text": r.get("text", ""),
-                     "handled": {"at": mark.get("at"), "by": mark.get("by"), "note": mark.get("note", "")} if mark else None})
-    return {"pending": pending, "last_at": last_at, "sent_at": sent_at, "pads": pads}
+        entry = {"id": r["id"], "at": r["at"], "text": r.get("text", ""),
+                 "handled": {"at": mark.get("at"), "by": mark.get("by"), "note": mark.get("note", "")} if mark else None}
+        if kind == "pad-send":
+            pads.append(entry)
+        else:
+            if r.get("reply_to"):
+                entry["reply_to"] = r["reply_to"]
+            replies.append(entry)
+    return {"pending": pending, "last_at": last_at, "sent_at": sent_at, "pads": pads, "replies": replies}
 
 
 def inbox_append(path, obj):
@@ -331,6 +344,51 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return HERE / INBOXES[parts[1]]
         return None
 
+    def messages(self):
+        """The orchestrator messages file if this request is for /<name>/_messages of a listed name, else None."""
+        parts = urllib.parse.urlsplit(self.path).path.split("/")
+        if len(parts) == 3 and parts[2] == "_messages" and parts[1] in MESSAGES:
+            return HERE / MESSAGES[parts[1]]
+        return None
+
+    def post_messages(self, path):
+        if not self.headers.get("X-Maps-Run"):
+            return self.send_error(403)
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self.send_error(400)
+        if size > INBOX_MAX:
+            return self.send_error(413)
+        try:
+            obj = json.loads(self.rfile.read(size).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return self.send_error(400, "not JSON")
+        if not isinstance(obj, dict):
+            return self.send_error(400, "not a JSON object")
+        tools_dir = str(HERE / "trainworld" / "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        import tell
+        op = obj.get("op")
+        try:
+            with MESSAGES_LOCK:
+                if op == "read" and isinstance(obj.get("id"), str) and obj["id"]:
+                    _, missing = tell.mark_read(path, [obj["id"]], by="anita")
+                    if missing:
+                        return self.send_error(404, "unknown message id")
+                elif op == "read-all":
+                    ids = obj.get("ids")
+                    if ids is not None and (not isinstance(ids, list) or not all(isinstance(x, str) for x in ids)):
+                        return self.send_error(400, "ids must be a list of strings")
+                    tell.mark_read(path, ids, by="anita")
+                else:
+                    return self.send_error(400, "unknown op")
+                state = tell.state(path)
+        except RuntimeError:
+            return self.send_error(503, "messages file is locked")
+        self.send_json(200, state)
+
     def post_inbox(self, path):
         if not self.headers.get("X-Maps-Run"):
             return self.send_error(403)
@@ -509,6 +567,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path = self.changelog()
         if path:
             return self.post_changelog(path)
+        path = self.messages()
+        if path:
+            return self.post_messages(path)
         path = self.inbox()
         if path:
             return self.post_inbox(path)
@@ -545,6 +606,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path:
             with PAD_LOCK:
                 state = pad_state(path)
+            return self.send_json(200, state)
+        path = self.messages()
+        if path:
+            tools_dir = str(HERE / "trainworld" / "tools")
+            if tools_dir not in sys.path:
+                sys.path.insert(0, tools_dir)
+            import tell
+            with MESSAGES_LOCK:
+                state = tell.state(path)
             return self.send_json(200, state)
         path = self.inbox()
         if path:

@@ -6,7 +6,8 @@
     python trainworld/board/watch.py handled <id> [<id> ...] --by <orchestrator> [--note "..."]
 
 A batch is ready when something is pending and she pressed Send now after the last batch was
-reported, or a pad-send (the scratch pad's Send for filing) is new, or nothing new has come from
+reported, or a pad-send (the scratch pad's Send for filing) or orch-reply (a reply from the
+Orchestrator Messages feed) is new, or nothing new has come from
 her for --idle seconds (180). The watch prints only then,
 for the Monitor tool. The line format and the action types (reorder, area, priority, move-task, answer,
 ask-answer, text-ack, add, comment, ...) are in notes/T-3391.md.
@@ -267,8 +268,9 @@ def watch(path, idle, poll, box=None, session=None, dw=None):
             ids = [r["id"] for r in pending]
             quiet = last is not None and time.time() - last >= idle
             pads = {r["id"] for r in pending if r.get("type") == "pad-send"} - reported
-            if pushed or pads or (quiet and set(ids) - reported):
-                why = "send now" if pushed else ("scratch pad" if pads else (f"idle {idle // 60} min" if idle >= 60 else f"idle {idle} s"))
+            replies = {r["id"] for r in pending if r.get("type") == "orch-reply"} - reported
+            if pushed or pads or replies or (quiet and set(ids) - reported):
+                why = "send now" if pushed else ("orch reply" if replies else ("scratch pad" if pads else (f"idle {idle // 60} min" if idle >= 60 else f"idle {idle} s")))
                 print(f"batch ready ({why}): {len(ids)} pending: {', '.join(ids)}", flush=True)
                 reported |= set(ids)
         time.sleep(poll)

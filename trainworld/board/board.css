@@ -100,6 +100,185 @@ h1 { font-size: 16px; font-weight: 700; margin-right: 8px; }
 #queued { color: var(--accent); border-color: var(--accent); }
 
 /* agents strip: one row per kind, items packed several to a line */
+/* orchestrator messages feed (T-5167): prominent, sticky, never-collapsed */
+#orch-messages {
+  position: sticky;
+  top: var(--head, 42px);
+  z-index: 4;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  font-size: 13px;
+}
+#orch-messages.has-need { border-left-color: var(--s-you); }
+#orch-messages .om-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+#orch-messages .om-title { font-weight: 700; font-size: 13px; }
+#orch-messages .om-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--accent);
+  color: #fff;
+}
+#orch-messages .om-badge.quiet { background: var(--soft); color: var(--muted); font-weight: 600; }
+#orch-messages .om-badge.need { background: var(--s-you); color: #fff; }
+#orch-messages .om-controls {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#orch-messages .om-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 12px;
+  cursor: pointer;
+}
+#orch-messages .om-btn:hover:not(:disabled) { border-color: var(--accent); }
+#orch-messages .om-btn:disabled { cursor: default; color: var(--muted); }
+#orch-messages .om-btn[aria-pressed="true"] {
+  background: var(--s-you);
+  border-color: var(--s-you);
+  color: #fff;
+  font-weight: 700;
+}
+#orch-messages .om-list {
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#orch-messages .om-empty {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 2px 0;
+}
+#orch-messages .om-item {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+}
+#orch-messages .om-item.unread {
+  border-left-color: var(--accent);
+  background: var(--card);
+}
+#orch-messages .om-item.unread.need { border-left-color: var(--s-you); }
+#orch-messages .om-item.read { opacity: 0.78; }
+#orch-messages .om-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+#orch-messages .om-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  align-self: center;
+}
+#orch-messages .om-item.need .om-dot { background: var(--s-you); }
+#orch-messages .om-pill {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--s-you) 18%, transparent);
+  color: var(--s-you);
+}
+#orch-messages .om-item-title { font-weight: 700; color: var(--text); }
+#orch-messages .om-meta { color: var(--muted); font-size: 11px; }
+#orch-messages .om-item-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+#orch-messages .om-body {
+  margin-top: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+#orch-messages .om-reply-bar {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#orch-messages .om-reply-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--soft);
+  font-size: 11px;
+  color: var(--muted);
+}
+#orch-messages .om-reply-chip button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 700;
+  padding: 0 2px;
+}
+#orch-messages .om-reply-input {
+  flex: 1 1 220px;
+  min-width: 140px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 13px;
+}
+#orch-messages .om-reply-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--card);
+}
+#orch-messages .om-replies {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#orch-messages .om-reply-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+#orch-messages .om-reply-row .om-reply-text { color: var(--text); }
+
 #strip {
   display: flex;
   flex-direction: column;

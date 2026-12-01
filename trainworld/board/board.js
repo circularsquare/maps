@@ -17,7 +17,10 @@ try { SHOWP4 = localStorage.getItem('twb-showp4') === '1'; } catch (e) { /* not 
 /** a task the board counts and lists: all but parked P4 ones, unless Show P4 is on or its panel is the one open */
 function counted(t) { return !!t && (SHOWP4 || !t.p4 || (panel && panel.kind === 'line' && panel.task === t.id)); }
 let VIEW = null;            // the lines as the board shows them: data.json plus her queued moves
-let INBOX = { ok: false, pending: [], pads: [], last_at: null, sent_at: null };
+let INBOX = { ok: false, pending: [], pads: [], replies: [], last_at: null, sent_at: null };
+let MSG = { ok: false, messages: [], unread: 0, need_unread: 0, total: 0 }; // orchestrator messages (T-5167)
+let msgNeedOnly = false;
+let msgReplyTo = null;
 let panel = null;           // {kind: 'line', slug} | {kind: 'queue'} | {kind: 'pad'} | {kind: 'ack'}
 const drafts = {};          // text typed in the panel, by field key, so a re-render keeps it
 const opened = new Set();   // task comment boxes that are open
@@ -166,6 +169,7 @@ async function rebuild() {
     failed = 'server not reachable';
   }
   await fetchInbox();
+  await fetchMessages();
   await load(failed);
   btn.disabled = false;
 }
@@ -248,22 +252,70 @@ function fillUpdates() {
 // ---------- the inbox ----------
 
 function padsSig(pads) { return (pads || []).map((p) => p.id + (p.handled ? 'h' : '')).join(); }
+function msgSig(st) { return `${st.ok}:${st.unread}:${st.total}:${(st.messages || []).map((m) => m.id + (m.read ? 'r' : 'u')).join()}`; }
 
-/** true when the pending list or the sent pads changed */
+/** true when the pending list, sent pads, or sent replies changed */
 async function fetchInbox() {
   const before = INBOX.pending.map((a) => a.id).join();
   const beforePads = padsSig(INBOX.pads);
+  const beforeReplies = padsSig(INBOX.replies);
   try {
     const r = await fetch('_inbox', { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
     INBOX = { ok: true, ...(await r.json()) };
-    // a pad-send has its own list under the scratch pad; it is not a queued change
-    INBOX.pending = INBOX.pending.filter((a) => a.type !== 'pad-send');
+    // pad-send and orch-reply wake watch.py immediately and have their own lists; they are not queued changes
+    INBOX.pending = INBOX.pending.filter((a) => a.type !== 'pad-send' && a.type !== 'orch-reply');
     INBOX.pads = INBOX.pads || [];
+    INBOX.replies = INBOX.replies || [];
   } catch (e) {
-    INBOX = { ok: false, pending: [], pads: [], last_at: null, sent_at: null };
+    INBOX = { ok: false, pending: [], pads: [], replies: [], last_at: null, sent_at: null };
   }
-  return INBOX.pending.map((a) => a.id).join() !== before || padsSig(INBOX.pads) !== beforePads;
+  return INBOX.pending.map((a) => a.id).join() !== before
+    || padsSig(INBOX.pads) !== beforePads
+    || padsSig(INBOX.replies) !== beforeReplies;
+}
+
+/** true when orchestrator messages or read state changed */
+async function fetchMessages() {
+  const before = msgSig(MSG);
+  try {
+    const r = await fetch('_messages', { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    MSG = { ok: true, ...(await r.json()) };
+    MSG.messages = MSG.messages || [];
+  } catch (e) {
+    MSG = { ok: false, messages: [], unread: 0, need_unread: 0, total: 0 };
+  }
+  return msgSig(MSG) !== before;
+}
+
+async function postMessages(obj) {
+  try {
+    const r = await fetch('_messages', {
+      method: 'POST', headers: { 'X-Maps-Run': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(obj),
+    });
+    if (!r.ok) throw new Error(r.status);
+    MSG = { ok: true, ...(await r.json()) };
+    MSG.messages = MSG.messages || [];
+    renderOrchMessages();
+    return true;
+  } catch (e) {
+    setBuilt('Could not update message read state', true);
+    return false;
+  }
+}
+
+async function sendOrchReply() {
+  const text = (drafts['orch-reply'] || '').trim();
+  if (!text) return;
+  const payload = { type: 'orch-reply', text };
+  if (msgReplyTo) payload.reply_to = msgReplyTo;
+  const ok = await post(payload);
+  if (ok) {
+    delete drafts['orch-reply'];
+    msgReplyTo = null;
+    renderOrchMessages();
+  }
 }
 
 async function post(obj) {
@@ -356,6 +408,7 @@ function describe(a) {
       return `New item${where ? ` (${where})` : ''}: ${a.text}`;
     }
     case 'pad-send': return `Sent for filing: ${a.text}`;
+    case 'orch-reply': return a.reply_to ? `Reply to ${a.reply_to}: ${a.text}` : `Reply to orchestrator: ${a.text}`;
     case 'comment': return `Comment on ${a.group ? groupTitle(a.group) : a.task || lineName(a.line)}: ${a.text}`;
     case 'accept': return `Accept ${groupTitle(a.group)} as ${a.priority} in ${a.line === 'new' ? 'a new line' : lineName(a.line)} (${areaName(a.area)})`;
     case 'merge': return `Merge ${groupTitle(a.group)} into ${a.task || lineName(a.line)}`;
@@ -399,6 +452,7 @@ function render() {
   if (!DATA) return;
   buildView();
   renderTop();
+  renderOrchMessages();
   const req = view === 'requests';
   const cl = view === 'changelog';
   for (const id of ['#strip', '#history', '#grid-wrap', '#update']) $(id).hidden = req || cl;
@@ -428,6 +482,111 @@ function renderTop() {
   send.textContent = n && sent() ? 'Sent' : 'Send now';
   send.disabled = !n || !!sent();
   $('#nosave').hidden = INBOX.ok;
+}
+
+function renderOrchMessages() {
+  const box = $('#orch-messages');
+  if (!box) return;
+  const prevList = box.querySelector('.om-list');
+  const prevScroll = prevList ? prevList.scrollTop : 0;
+  keepFocus(box, () => {
+    box.replaceChildren();
+    box.classList.toggle('has-need', MSG.ok && MSG.need_unread > 0);
+    const needCount = (MSG.messages || []).filter((m) => m.need).length;
+    const unreadIds = (MSG.messages || []).filter((m) => !m.read).map((m) => m.id);
+
+    const head = el('div', { class: 'om-head' },
+      el('span', { class: 'om-title' }, 'Orchestrator messages'),
+      MSG.ok
+        ? el('span', { class: `om-badge${MSG.unread ? '' : ' quiet'}` }, MSG.unread ? `${MSG.unread} unread` : 'All read')
+        : el('span', { class: 'om-badge quiet' }, 'Offline'),
+      MSG.ok && MSG.need_unread > 0
+        ? el('span', { class: 'om-badge need' }, `${MSG.need_unread} need you`)
+        : null,
+      el('span', { class: 'om-controls' },
+        el('button', {
+          class: 'om-btn', type: 'button', 'aria-pressed': String(msgNeedOnly),
+          disabled: !MSG.ok,
+          onclick: () => { msgNeedOnly = !msgNeedOnly; renderOrchMessages(); },
+        }, needCount ? `Needs you (${needCount})` : 'Needs you'),
+        el('button', {
+          class: 'om-btn', type: 'button',
+          disabled: !MSG.ok || !unreadIds.length,
+          onclick: () => postMessages({ op: 'read-all', ids: unreadIds }),
+        }, 'Mark all read')));
+    box.append(head);
+
+    const list = el('div', { class: 'om-list' });
+    if (!MSG.ok) {
+      list.append(el('div', { class: 'om-empty' }, 'Messages can\'t be loaded until serve.py is restarted.'));
+    } else {
+      const shown = msgNeedOnly ? MSG.messages.filter((m) => m.need) : MSG.messages;
+      if (!shown.length) {
+        list.append(el('div', { class: 'om-empty' }, msgNeedOnly ? 'No messages marked Needs you.' : 'No orchestrator messages yet.'));
+      } else {
+        for (const m of shown) {
+          const cls = `om-item ${m.read ? 'read' : 'unread'}${m.need ? ' need' : ''}`;
+          list.append(el('div', { class: cls, 'data-msg': m.id },
+            el('div', { class: 'om-item-head' },
+              !m.read ? el('span', { class: 'om-dot', title: 'Unread' }) : null,
+              m.need ? el('span', { class: 'om-pill' }, 'Needs you') : null,
+              m.title ? el('span', { class: 'om-item-title' }, m.title) : null,
+              el('span', { class: 'om-meta' }, `${m.from} · ${padStamp(m.at)}${ago(m.at) ? ` (${ago(m.at)})` : ''} · `, el('span', { class: 'mono' }, m.id)),
+              el('span', { class: 'om-item-actions' },
+                !m.read ? el('button', {
+                  class: 'link', type: 'button',
+                  onclick: () => postMessages({ op: 'read', id: m.id }),
+                }, 'Mark read') : null,
+                INBOX.ok ? el('button', {
+                  class: 'link', type: 'button',
+                  onclick: () => {
+                    msgReplyTo = m.id;
+                    renderOrchMessages();
+                    const inp = box.querySelector('.om-reply-input');
+                    if (inp) inp.focus();
+                  },
+                }, 'Reply') : null)),
+            el('div', { class: 'om-body' }, rich(m.text))));
+        }
+      }
+    }
+    box.append(list);
+    if (prevScroll) list.scrollTop = prevScroll;
+
+    if (INBOX.ok) {
+      const input = el('input', {
+        class: 'om-reply-input', type: 'text', 'data-key': 'orch-reply',
+        placeholder: msgReplyTo ? `Reply to ${msgReplyTo}...` : 'Quick reply to orchestrator...',
+        value: drafts['orch-reply'] || '',
+        oninput: (e) => { drafts['orch-reply'] = e.target.value; },
+        onkeydown: (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendOrchReply();
+          }
+        },
+      });
+      const bar = el('div', { class: 'om-reply-bar' },
+        msgReplyTo ? el('span', { class: 'om-reply-chip' }, `Replying to ${msgReplyTo}`,
+          el('button', { type: 'button', title: 'Clear reply target', onclick: () => { msgReplyTo = null; renderOrchMessages(); } }, '×')) : null,
+        input,
+        el('button', { class: 'om-btn', type: 'button', onclick: sendOrchReply }, 'Send reply'));
+      box.append(bar);
+
+      const replies = (INBOX.replies || []).slice().reverse();
+      const pendingReplies = replies.filter((r) => !r.handled);
+      const handledReplies = replies.filter((r) => r.handled).slice(0, 2);
+      const recentReplies = pendingReplies.concat(handledReplies);
+      if (recentReplies.length) {
+        box.append(el('div', { class: 'om-replies' }, recentReplies.map((r) => el('div', { class: 'om-reply-row' },
+          el('span', { class: 'om-reply-text' }, r.reply_to ? `Re ${r.reply_to}: ${r.text}` : r.text),
+          r.handled
+            ? el('span', {}, `Handled ${clock(r.handled.at)}${r.handled.by ? ` by ${r.handled.by}` : ''}${r.handled.note ? ` — ${r.handled.note}` : ''}`)
+            : el('span', {}, `Sent ${clock(r.at)} · `,
+              el('button', { class: 'link', type: 'button', onclick: () => withdraw(r.id) }, 'Withdraw'))))));
+      }
+    }
+  });
 }
 
 function renderStrip() {
@@ -2627,11 +2786,19 @@ setInterval(async () => {
   if (!DATA || document.hidden) return;
   if (view === 'changelog' && !CL.menu && !clDrag.id && !RM.drag && !Object.values(CL.timers).some(Boolean)) loadChangelog();
   if (view === 'changelog' && !RM.drag && !RM.timer && !Object.keys(drafts).some((k) => k.startsWith('rm:'))) loadRoadmap();
+  const msgChanged = await fetchMessages();
   const was = new Set(INBOX.pending.map((a) => a.id));
   const padsWere = new Set(INBOX.pads.filter((p) => p.handled).map((p) => p.id));
-  if (!(await fetchInbox())) return;
+  const repliesWere = new Set((INBOX.replies || []).filter((p) => p.handled).map((p) => p.id));
+  const inboxChanged = await fetchInbox();
+  if (!inboxChanged) {
+    if (msgChanged) renderOrchMessages();
+    if (Date.now() - lastRebuild >= AUTO_REBUILD_MS && !boardBusy()) rebuild();
+    return;
+  }
   const applied = [...was].some((id) => !withdrawn.has(id) && !INBOX.pending.some((a) => a.id === id))
-    || INBOX.pads.some((p) => p.handled && !padsWere.has(p.id));
+    || INBOX.pads.some((p) => p.handled && !padsWere.has(p.id))
+    || (INBOX.replies || []).some((p) => p.handled && !repliesWere.has(p.id));
   if (applied) rebuild();
   else if (Date.now() - lastRebuild >= AUTO_REBUILD_MS && !boardBusy()) rebuild();
   else render();
