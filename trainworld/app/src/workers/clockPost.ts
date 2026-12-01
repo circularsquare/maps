@@ -2,7 +2,7 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, EARTH_C, makeAnchor, toMerc01, type Anchor } from "../map/geo";
-import { pointsSetSince, writesOf, type NetworkBuffers } from "../map/network";
+import { drawSetSince, pointsSetSince, writesOf, type DrawnEdge, type NetworkBuffers } from "../map/network";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { sameCorridor } from "../map/lineBands";
@@ -165,7 +165,7 @@ type SameField = (typeof SAME_FIELDS)[number];
  * `SAME_FIELDS` array and its edges' points) and the rows of the last state, by id. Cleared to post
  * the next state whole. */
 export const posted = {
-  net: null as null | { serial: number; anchor: number; pts: Map<number, Float32Array> },
+  net: null as null | { serial: number; anchor: number; pts: Map<number, Float32Array>; draw?: Map<number, DrawnEdge> },
   arrays: new Map<string, ArrayBufferView>(),
   /** T-4153 stage 12: per array kept by reference, how many times its maker had written it in place when it was posted
    * (map/network.ts `writesOf`) */
@@ -288,6 +288,23 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
       at += p.length;
     }
     out.edgePts = mine;
+    if (n.edgeDraw?.size) {
+      let ptsLen = 0, laneLen = 0;
+      for (const d of n.edgeDraw.values()) {
+        for (const p of d.pts) ptsLen += p.length;
+        if (typeof d.lane !== "number") laneLen += d.lane.length;
+      }
+      const allPts = new Float32Array(ptsLen), allLane = laneLen ? new Uint8Array(laneLen) : null;
+      const mineDraw = new Map<number, DrawnEdge>();
+      let pa = 0, la = 0;
+      for (const [id, d] of n.edgeDraw) {
+        const dp = d.pts.map((p) => { allPts.set(p, pa); const s = allPts.subarray(pa, pa + p.length); pa += p.length; return s; });
+        let dl: number | Uint8Array = d.lane;
+        if (typeof d.lane !== "number") { allLane!.set(d.lane, la); dl = allLane!.subarray(la, la + d.lane.length); la += d.lane.length; }
+        mineDraw.set(id, { pts: dp, lane: dl });
+      }
+      out.edgeDraw = mineDraw;
+    } else delete out.edgeDraw;
     // (an optional array left out of this network is not the client's any more: never "same" next time, T-4038)
     for (const k of SAME_FIELDS) { const v = n[k]; if (v) keepPostedField(out, k, v); else posted.arrays.delete(k); }
   } else {
@@ -322,9 +339,35 @@ export function netForPost(n: NetworkBuffers, scratch?: NetworkBuffers): Network
       if (bad) console.error(`T-4291 check: ${bad} edges' points changed that the builds since the last post did not name`);
     }
     out.edgePts = changed;
+    const draw = n.edgeDraw, wasDraw = posted.net!.draw;
+    if (draw === wasDraw) {
+      delete out.edgeDraw;
+    } else {
+      const cloneDraw = (d: DrawnEdge): DrawnEdge => ({ pts: d.pts.map((p) => p.slice()), lane: typeof d.lane === "number" ? d.lane : d.lane.slice() });
+      const changedDraw = new Map<number, DrawnEdge>(), goneDraw = new Set<number>();
+      if (!draw) {
+        for (const id of wasDraw!.keys()) goneDraw.add(id);
+      } else if (!wasDraw) {
+        for (const [id, d] of draw) changedDraw.set(id, cloneDraw(d));
+      } else {
+        const namedDraw = drawSetSince(draw, wasDraw);
+        if (namedDraw) {
+          for (const id of namedDraw) {
+            const d = draw.get(id);
+            if (d) { if (wasDraw.get(id) !== d && !changedDraw.has(id)) changedDraw.set(id, cloneDraw(d)); }
+            else if (wasDraw.has(id)) goneDraw.add(id);
+          }
+        } else {
+          for (const [id, d] of draw) if (wasDraw.get(id) !== d) changedDraw.set(id, cloneDraw(d));
+          for (const id of wasDraw.keys()) if (!draw.has(id)) goneDraw.add(id);
+        }
+      }
+      if (changedDraw.size) out.edgeDraw = changedDraw; else delete out.edgeDraw;
+      if (goneDraw.size) patch.edgeDrawGone = [...goneDraw];
+    }
     out.patch = patch;
   }
-  posted.net = { serial: n.serial!, anchor: anchorNow, pts };
+  posted.net = { serial: n.serial!, anchor: anchorNow, pts, draw: n.edgeDraw };
   if (patchMode === "check") checkPosted(n, out);
   return out;
 }
@@ -383,6 +426,12 @@ function checkNet(n: NetworkBuffers, full: NetworkBuffers) {
     if (k === "edgePts") {
       const x = a as Map<number, Float32Array>, y = b as Map<number, Float32Array>;
       if (x.size !== y.size || [...x.keys()].join() !== [...y.keys()].join() || [...y].some(([id, p]) => !sameBytes(x.get(id), p))) bad.push(k);
+    } else if (k === "edgeDraw") {
+      const x = a as Map<number, DrawnEdge> | undefined, y = b as Map<number, DrawnEdge> | undefined;
+      const sameDrawn = (u: DrawnEdge | undefined, v: DrawnEdge) =>
+        !!u && u.pts.length === v.pts.length && u.pts.every((p, i) => sameBytes(p, v.pts[i])) &&
+        (typeof v.lane === "number" ? u.lane === v.lane : typeof u.lane !== "number" && sameBytes(u.lane, v.lane));
+      if ((x?.size ?? 0) !== (y?.size ?? 0) || (y && [...y].some(([id, d]) => !sameDrawn(x?.get(id), d)))) bad.push(k);
     } else if (b && typeof b === "object" && "seg" in b) for (const f of Object.keys(b)) cmp(`${k}.${f}`, (a as any)?.[f], (b as any)[f]);
     else cmp(k, a, b);
   }

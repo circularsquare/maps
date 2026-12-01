@@ -133,6 +133,16 @@ export interface WedgeDraw {
   flags: number;
 }
 
+/** T-5146: an edge's rendered track polylines (`EdgeEntry`'s `lpts`, `more` in slot order, and `lane`), kept on
+ * `NetworkBuffers.edgeDraw` when they differ from plain `edgePts` (shifted, split, tapered, or drawn track-by-track). */
+export interface DrawnEdge {
+  /** Rendered polylines (x, y, z triples): in slot order (left to right looking a->b) when drawn track-by-track
+   * (`pts.length > 1`), else `[lpts]` for a single-stroke piece (1-track, unspread 2-track, or busway). */
+  pts: Float32Array[];
+  /** Per-vertex or uniform lane width (0 single track to 255 double) for a single-stroke piece; 0 when track-by-track. */
+  lane: number | Uint8Array;
+}
+
 export interface NetworkBuffers {
   track: Strokes;
   lines: Strokes;
@@ -238,6 +248,9 @@ export interface NetworkBuffers {
   passing?: Float32Array;
   /** per edge id: local polyline (x, y, z triples), for snapping and picking */
   edgePts: Map<number, Float32Array>;
+  /** T-5146: per edge id whose rendered track polylines differ from plain `edgePts` (shifted, split, tapered, or drawn
+   * track-by-track): its `DrawnEdge`, for tools outlining drawn track (e.g. removal ghost). Absent for plain edges. */
+  edgeDraw?: Map<number, DrawnEdge>;
   /** The draw anchor every position here is relative to (T-307, geo.ts): the clock worker's when
    * it built them. Absent (a synthetic network): the current one. */
   anchor?: Anchor;
@@ -286,6 +299,8 @@ export interface NetPatch {
   oldLines: number;
   same: string[];
   edgeIds: Uint32Array;
+  /** T-5146: edge ids removed from `edgeDraw` since `base` (either deleted or now plain). */
+  edgeDrawGone?: number[];
   /** how `track` and `lines` were posted (T-1381, map/strokePost.ts): whole, as the last network's
    * (no arrays), or only the new segments, at `ranges` (start, count pairs; `mergeNet` makes them whole) */
   modes: Record<StrokeKind, StrokeMode>;
@@ -866,6 +881,43 @@ export function strokesFromParts(parts: Float32Array[], bad: boolean, placement 
   // (the first `singles` parts are one track each, drawn single width)
   parts.forEach((pts, i) => b.add(pts, TRACK, 0xffffffff, F_BLUEPRINT | (placement ? F_PLACEMENT : 0) | (bad ? F_BAD : 0), false, 0, undefined, i < singles ? 0 : lane));
   return b.build();
+}
+
+/** T-5146: rendered track polylines with their per-piece (or per-vertex) lane widths as a preview stroke set. */
+export function strokesFromDrawn(parts: readonly { pts: Float32Array; lane: number | Uint8Array }[], bad: boolean, placement = false): Strokes {
+  const b = new StrokeBuilder();
+  const flags = F_BLUEPRINT | (placement ? F_PLACEMENT : 0) | (bad ? F_BAD : 0);
+  for (const p of parts) b.add(p.pts, TRACK, 0xffffffff, flags, false, 0, undefined, p.lane);
+  return b.build();
+}
+
+/** T-5146: one track of a single-stroke double-track polyline (`side`: +1 left / slot 0, -1 right / slot 1), offset by
+ * `±(lane/255) * HALF_GAP_M` perpendicular to the centreline, matching the track shader's two lanes. */
+export function offsetLaneLine(pts: Float32Array, lane: number | Uint8Array, side: 1 | -1): Float32Array {
+  const n = pts.length / 3;
+  if (n < 2) return pts;
+  const out = new Float32Array(pts.length);
+  for (let i = 0; i < n; i++) {
+    let dx: number, dy: number;
+    if (i === 0) {
+      dx = pts[3] - pts[0]; dy = pts[4] - pts[1];
+    } else if (i === n - 1) {
+      dx = pts[i * 3] - pts[(i - 1) * 3]; dy = pts[i * 3 + 1] - pts[(i - 1) * 3 + 1];
+    } else {
+      const dx0 = pts[i * 3] - pts[(i - 1) * 3], dy0 = pts[i * 3 + 1] - pts[(i - 1) * 3 + 1], d0 = Math.hypot(dx0, dy0) || 1;
+      const dx1 = pts[(i + 1) * 3] - pts[i * 3], dy1 = pts[(i + 1) * 3 + 1] - pts[i * 3 + 1], d1 = Math.hypot(dx1, dy1) || 1;
+      dx = dx0 / d0 + dx1 / d1; dy = dy0 / d0 + dy1 / d1;
+      if (Math.hypot(dx, dy) < 1e-9) { dx = dx0; dy = dy0; }
+    }
+    const d = Math.hypot(dx, dy) || 1;
+    const l = typeof lane === "number" ? lane : lane[i];
+    const o = side * (l / 255) * HALF_GAP_M * kAtY(pts[i * 3 + 1]);
+    // left of (dx, dy) in local coords (y south) is (+dy / d, -dx / d)
+    out[i * 3] = pts[i * 3] + (dy / d) * o;
+    out[i * 3 + 1] = pts[i * 3 + 1] - (dx / d) * o;
+    out[i * 3 + 2] = pts[i * 3 + 2];
+  }
+  return out;
 }
 
 /** T-4148: edges the track model added, as the strokes the network will lay for them (blueprint, their kind's look, double
@@ -2124,6 +2176,17 @@ interface EdgeEntry extends LanePoints {
   /** per segment, `Strokes.trainSpeed`; `NO_TRAIN` for -1 at every one (no running line's train on it) */
   train: Float32Array;
 }
+/** T-5146: an `EdgeEntry`'s rendered track polylines for `NetworkBuffers.edgeDraw`, or null when plain (`edgePts`
+ * itself with uniform lane 0 or 255). */
+function drawnOf(c: EdgeEntry): DrawnEdge | null {
+  if (c.more?.length) {
+    const order = slotOrder(c.offs);
+    return { pts: order.map((t) => (t === 0 ? c.lpts : c.more![t - 1].pts)), lane: 0 };
+  }
+  if (c.lpts === c.pts && typeof c.lane === "number") return null;
+  return { pts: [c.lpts], lane: c.lane };
+}
+
 /** T-4187: `EdgeEntry.train` of a piece no train runs over, and `ramps` of one with none, shared */
 const NO_TRAIN = new Float32Array(0);
 const NO_RAMPS = Object.freeze([]) as unknown as number[];
@@ -2540,7 +2603,7 @@ export interface NetCache {
   lined: { side: EdgeSide; counts: Map<number, number>; lined: Set<number> } | null;
   nodes: { rows: readonly ClockState["nodes"][number][]; idx?: Int32Array; st?: ClockState["nodes"][number][]; jn?: ClockState["nodes"][number][]; stationIds?: string[] } | null;
   /** T-4153: the last build's pieces of track as a whole, and what they were made from */
-  loop: { side: EdgeSide; splits: ReturnType<typeof singleSplitEnds>; split?: SplitState; edgePts: Map<number, Float32Array>; splitEdge: Set<number>; trackOrder: number[]; ramps: number[] } | null;
+  loop: { side: EdgeSide; splits: ReturnType<typeof singleSplitEnds>; split?: SplitState; edgePts: Map<number, Float32Array>; edgeDraw: Map<number, DrawnEdge>; splitEdge: Set<number>; trackOrder: number[]; ramps: number[] } | null;
   /** T-3966: the one-way track's chevrons (`oneWayTrackRuns`) and the edges and clear points they were made from */
   oneWay: { runs: OneWayEdge[]; clear: number[]; out: number[] } | null;
   /** T-3966: per line, the piece its run goes over twice (`repeatedEdge`) and the row it is of */
@@ -2630,6 +2693,19 @@ export function pointsSetSince(pts: ReadonlyMap<number, Float32Array>, was: Read
   return out;
 }
 
+/** T-5146: `edgeDraw` lineage for O(|dirty|) incremental posting, mirroring `ptsFrom`/`pointsSetSince`. */
+export const drawFrom = new WeakMap<ReadonlyMap<number, DrawnEdge>, { base: ReadonlyMap<number, DrawnEdge>; ids: number[] }>();
+export function drawSetSince(draw: ReadonlyMap<number, DrawnEdge>, was: ReadonlyMap<number, DrawnEdge>): number[] | null {
+  const out: number[] = [];
+  for (let m = draw, k = 0; m !== was; k++) {
+    const f = drawFrom.get(m);
+    if (!f || k > 64) return null;
+    for (const id of f.ids) out.push(id);
+    m = f.base;
+  }
+  return out;
+}
+
 /**
  * A network posted as changes (`NetPatch`) made whole from the one before it, `prev`, in place: the
  * fields left out taken from it (the run profiles from `service` when a train count came between),
@@ -2678,6 +2754,14 @@ export function mergeNet(prev: NetworkBuffers | null, n: NetworkBuffers, service
   };
   for (const k of p.same) (n as unknown as Record<string, unknown>)[k] = from[k];
   n.edgePts = pts;
+  if (n.edgeDraw || p.edgeDrawGone?.length) {
+    const draw = new Map(prev.edgeDraw);
+    if (p.edgeDrawGone) for (const id of p.edgeDrawGone) draw.delete(id);
+    if (n.edgeDraw) for (const [id, d] of n.edgeDraw) draw.set(id, d);
+    n.edgeDraw = draw.size ? draw : undefined;
+  } else {
+    n.edgeDraw = prev.edgeDraw;
+  }
   // (the last build's ids out of order: not known, and `gone` cannot be trusted)
   if (ordered && prev.serial !== undefined && gone.length + pts.size === prev.edgePts.size + set.filter((id) => !prev.edgePts.has(id)).length) n.edgeStep = { base: prev.serial, set, gone };
   n.track = track.strokes;
@@ -3015,7 +3099,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   // when none did (`loopSame`)
   const dirty = diff && kept0 ? edgePieceDirty(diff, side, kept0.splits, splits) : null;
   const loopSame = !!dirty && !dirty.size && !diff!.removed.length;
-  let edgePts: Map<number, Float32Array>, splitEdge: Set<number>, trackOrder: number[], ramps: number[];
+  let edgePts: Map<number, Float32Array>, edgeDraw: Map<number, DrawnEdge>, splitEdge: Set<number>, trackOrder: number[], ramps: number[];
   const builtEdge = { get: (id: number) => edgeEnds.get(id)?.built };
   /** the pieces of track made again (every one not in it is the last build's) */
   const fresh = new Set<number>();
@@ -3099,21 +3183,23 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     }
   };
   if (loopSame) {
-    ({ edgePts, splitEdge, trackOrder, ramps } = kept0!);
+    ({ edgePts, edgeDraw, splitEdge, trackOrder, ramps } = kept0!);
     edgesSeen = cache.edges;
   } else if (dirty) {
     seenOwn = false;
     // (each of the last build's maps copied only once something in it changes)
     edgesSeen = cache.edges;
-    ({ edgePts, splitEdge } = kept0!);
-    let ptsOwn = false, splitOwn = false;
+    ({ edgePts, edgeDraw, splitEdge } = kept0!);
+    let ptsOwn = false, drawOwn = false, splitOwn = false;
     // (T-4153: with rows changed the points map is laid out again in drawing order below, so it is not copied first)
     const reorder = diff!.rows.length > 0 || diff!.removed.length > 0;
     const ownPts = () => { if (!ptsOwn) { edgePts = new Map(edgePts); ptsOwn = true; } return edgePts; };
+    const ownDraw = () => { if (!drawOwn) { edgeDraw = new Map(edgeDraw); drawOwn = true; } return edgeDraw; };
     const ownSplit = () => { if (!splitOwn) { splitEdge = new Set(splitEdge); splitOwn = true; } return splitEdge; };
     for (const e of diff!.removed) {
       if (!seenOwn) { edgesSeen = new Map(edgesSeen); seenOwn = true; }
       edgesSeen.delete(e.id);
+      if (edgeDraw.has(e.id)) ownDraw().delete(e.id);
       if (splitEdge.has(e.id)) ownSplit().delete(e.id);
     }
     let rampsSame = !diff!.removed.length;
@@ -3123,6 +3209,11 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       const was = cache.edges.get(id), c = piece(i);
       if (c.ramps !== was?.ramps) rampsSame = false;
       if (c !== was) putEdge(id, c);
+      if (c.lpts !== was?.lpts || c.more !== was?.more || c.lane !== was?.lane || c.offs !== was?.offs) {
+        const d = drawnOf(c);
+        if (d) ownDraw().set(id, d);
+        else if (edgeDraw.has(id)) ownDraw().delete(id);
+      }
       if (!reorder && c.pts !== edgePts.get(id)) ownPts().set(id, c.pts);
       if (splitEdge.has(id) !== ((c.flags & F_SPLIT) !== 0)) {
         if (c.flags & F_SPLIT) ownSplit().add(id);
@@ -3144,6 +3235,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     }
     // (T-4291: a map made from the last build's names the only ids whose points can differ, for the post)
     if (edgePts !== kept0!.edgePts) ptsFrom.set(edgePts, { base: kept0!.edgePts, ids: [...dirty] });
+    if (edgeDraw !== kept0!.edgeDraw) drawFrom.set(edgeDraw, { base: kept0!.edgeDraw, ids: [...dirty, ...diff!.removed.map((e) => e.id)] });
     if (rampsSame && trackOrder === kept0!.trackOrder) ramps = kept0!.ramps;
     else {
       ramps = [];
@@ -3154,6 +3246,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     }
   } else {
     edgePts = new Map();
+    edgeDraw = new Map();
     splitEdge = new Set();
     trackOrder = drawOrder(s.edges);
     ramps = [];
@@ -3166,6 +3259,8 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       if (c.flags & F_SPLIT) splitEdge.add(e.id);
       edgesSeen.set(e.id, c);
       edgePts.set(e.id, c.pts);
+      const d = drawnOf(c);
+      if (d) edgeDraw.set(e.id, d);
       for (const v of c.ramps) ramps.push(v);
     });
   }
@@ -4601,7 +4696,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   cache.nodes = { rows: s.nodes, idx: nodesNow.idx, st, jn, stationIds };
   cache.nodeSlots = nodesNow.slots;
   // (a patched split state is kept even when no piece changed: its read lists are of the walks as just made)
-  cache.loop = loopSame ? (splitState === kept0!.split ? kept0 : { ...kept0!, splits, split: splitState }) : { side, splits, split: splitState, edgePts, splitEdge, trackOrder, ramps };
+  cache.loop = loopSame ? (splitState === kept0!.split ? kept0 : { ...kept0!, splits, split: splitState }) : { side, splits, split: splitState, edgePts, edgeDraw, splitEdge, trackOrder, ramps };
   cache.counts = { rows: allLines, counts: onEdge, served };
   cache.stArr = stArr;
   cache.ways = { side, counts: onEdge, ways: waysAt };
@@ -4709,6 +4804,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     ...(oneWayTrack.length ? { oneWayTrack: new Float32Array(oneWayTrack) } : {}),
     ...(passingAt.size ? { samplePass: samplePass.t, passing: new Float32Array(passing) } : {}),
     edgePts,
+    ...(edgeDraw.size ? { edgeDraw } : {}),
     anchor: anchor(),
     serial,
     ...(patch ? { patch } : {}),

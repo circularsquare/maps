@@ -108,6 +108,31 @@ export function trimPolyline(pts: Float32Array, fromA: number, fromB: number): F
   return Float32Array.from(out);
 }
 
+/** T-5146: `trimPolyline` keeping a per-vertex `lane` array (`Uint8Array`) aligned with the trimmed vertices. */
+export function trimPolylineLane(pts: Float32Array, lane: number | Uint8Array, fromA: number, fromB: number): { pts: Float32Array; lane: number | Uint8Array } {
+  if (typeof lane === "number") return { pts: trimPolyline(pts, fromA, fromB), lane };
+  const n = pts.length / 3, cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2]));
+  const total = cum[n - 1], s0 = Math.max(0, Math.min(total, fromA * total)), s1 = Math.max(s0, Math.min(total, (1 - fromB) * total));
+  const at = (s: number): [number, number, number, number] => {
+    let i = 1;
+    while (i < n - 1 && cum[i] < s) i++;
+    const t = cum[i] > cum[i - 1] ? (s - cum[i - 1]) / (cum[i] - cum[i - 1]) : 0;
+    return [
+      pts[(i - 1) * 3] + (pts[i * 3] - pts[(i - 1) * 3]) * t,
+      pts[(i - 1) * 3 + 1] + (pts[i * 3 + 1] - pts[(i - 1) * 3 + 1]) * t,
+      pts[(i - 1) * 3 + 2] + (pts[i * 3 + 2] - pts[(i - 1) * 3 + 2]) * t,
+      Math.round(lane[i - 1] + (lane[i] - lane[i - 1]) * t),
+    ];
+  };
+  const a0 = at(s0), a1 = at(s1);
+  const out = [a0[0], a0[1], a0[2]], outLane = [a0[3]];
+  for (let i = 0; i < n; i++) if (cum[i] > s0 && cum[i] < s1) { out.push(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); outLane.push(lane[i]); }
+  out.push(a1[0], a1[1], a1[2]);
+  outLane.push(a1[3]);
+  return { pts: Float32Array.from(out), lane: Uint8Array.from(outLane) };
+}
+
 export function placedAt(end: RouteEnd, lx: number, ly: number, ring: [number, number] | null): Placed {
   const [lng, lat] = toLngLat(lx, ly);
   return { end, lng, lat, ring };

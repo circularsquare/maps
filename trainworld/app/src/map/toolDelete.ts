@@ -15,12 +15,12 @@ import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { clickWorld } from "./clickMap";
 import { toLocal } from "./geo";
-import { drawnEach, slotLines, strokesFromParts } from "./network";
+import { drawnEach, offsetLaneLine, slotLines, strokesFromDrawn } from "./network";
 import { fractionAlong } from "./stationSnap";
 import { touchInput } from "./touch";
 import { buildingAtPack } from "../game/buildingView";
 import { BuildingFloors } from "./buildingFloors";
-import { type Snap, trimPolyline } from "./toolParts";
+import { type Snap, trimPolylineLane } from "./toolParts";
 import { touchStop } from "./toolTouch";
 import type { Tools } from "./tools";
 import { pickAt, trackUnder } from "./trackPick";
@@ -333,22 +333,40 @@ function showRemoval(tk: Tools, rm: Removal | null, key: string, keep = false) {
 /** (`waiting`: for the track model's answer, so the next hover still asks for it) */
 function drawGone(tk: Tools, rm: Removal | null, key: string, gone: Gone | null, waiting = false) {
   shown = { key, gone, version: waiting ? undefined : clickWorld()?.version };
-  const edgePts = tk.pickNet?.edgePts, cw = clickWorld();
-  // T-3956: every track there (4 tracks: both doubles); T-4869: a piece of more than two tracks, each of its tracks
-  // drawn on its own (first, single width); the rest as one stroke at the plain gap
-  const ones: Float32Array[] = [], parts: Float32Array[] = [];
-  let single = false;
+  const net = tk.pickNet, edgePts = net?.edgePts, edgeDraw = net?.edgeDraw, cw = clickWorld();
+  // T-3956, T-4869, T-5146: draw the removal ghost from the rendered track polylines (`NetworkBuffers.edgeDraw`) and
+  // per-piece/per-vertex lane widths, so shifted/split/tapered/track-by-track pieces never diverge from drawn track.
+  const strokes: { pts: Float32Array; lane: number | Uint8Array }[] = [];
   for (const [id, s0, s1] of gone?.spans ?? []) {
     const pts = edgePts?.get(id), row = cw ? edgeOf(cw, id) : undefined;
     if (!pts || pts.length < 6 || !row) continue;
-    single ||= row.tracks === 1;
     // T-1161, T-4037: past a station, only what goes
-    const len = row.lengthM, cut = (l: Float32Array) => (len > 0 && (s0 > 0 || s1 < len) ? trimPolyline(l, Math.max(0, s0 / len), Math.max(0, 1 - s1 / len)) : l);
-    if (rm?.kind === "track") ones.push(cut(slotLines(pts, row)[rm.slot]));
-    else if (drawnEach(row)) for (const l of slotLines(pts, row)) ones.push(cut(l));
-    else parts.push(cut(pts));
+    const len = row.lengthM, trimmed = len > 0 && (s0 > 0 || s1 < len);
+    const fromA = trimmed ? Math.max(0, s0 / len) : 0, fromB = trimmed ? Math.max(0, 1 - s1 / len) : 0;
+    const cut = (l: Float32Array, lane: number | Uint8Array) => (trimmed ? trimPolylineLane(l, lane, fromA, fromB) : { pts: l, lane });
+    const d = edgeDraw?.get(id);
+    if (rm?.kind === "track") {
+      const trackPts = d && d.pts.length > 1
+        ? d.pts[rm.slot]
+        : row.tracks === 2 && row.kind !== 4 && (d || !drawnEach(row))
+          ? offsetLaneLine(d ? d.pts[0] : pts, d ? d.lane : 255, rm.slot === 0 ? 1 : -1)
+          : d
+            ? d.pts[0]
+            : slotLines(pts, row)[rm.slot];
+      if (trackPts && trackPts.length >= 6) strokes.push(cut(trackPts, 0));
+    } else if (d) {
+      if (d.pts.length > 1) {
+        for (const l of d.pts) if (l.length >= 6) strokes.push(cut(l, 0));
+      } else if (d.pts[0]?.length >= 6) {
+        strokes.push(cut(d.pts[0], d.lane));
+      }
+    } else if (drawnEach(row)) {
+      for (const l of slotLines(pts, row)) strokes.push(cut(l, 0));
+    } else {
+      strokes.push(cut(pts, row.tracks === 2 && row.kind !== 4 ? 255 : 0));
+    }
   }
-  timed("hover.preview", () => tk.overlay.renderer.setPreview(ones.length || parts.length ? strokesFromParts([...ones, ...parts], true, false, single ? 0 : 255, ones.length) : null));
+  timed("hover.preview", () => tk.overlay.renderer.setPreview(strokes.length ? strokesFromDrawn(strokes, true, false) : null));
   tk.overlay.invalidate();
 }
 

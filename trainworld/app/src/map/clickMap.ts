@@ -122,7 +122,17 @@ function rebuild(drawn: NetworkBuffers, more: Patch[]) {
   }
   if (fresh.length) lastIds.set(pts, Math.max(lastId(from.edgePts), fresh[fresh.length - 1]));
   else if (lastIds.has(from.edgePts)) lastIds.set(pts, lastIds.get(from.edgePts)!);
-  const v: NetworkBuffers = { ...from, edgePts: pts };
+  let edgeDraw = from.edgeDraw;
+  if (edgeDraw) {
+    let copied = false;
+    for (const id of [...set.keys(), ...gone]) {
+      if (!edgeDraw.has(id)) continue;
+      if (!copied) { edgeDraw = new Map(edgeDraw); copied = true; }
+      edgeDraw.delete(id);
+    }
+    if (copied && !edgeDraw.size) edgeDraw = undefined;
+  }
+  const v: NetworkBuffers = { ...from, edgePts: pts, edgeDraw };
   // (the snap grid laid over by the edges the patches set or took out: worked out on first use)
   edgesNear(from, 0, 0, 1);
   carryEdgeGrid(from, v, false, [...set.keys(), ...gone]);

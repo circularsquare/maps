@@ -828,6 +828,10 @@ export function* stateSteps(service = false, effectiveAt?: number, trips = true,
   for (const st of [out.track, out.lines]) for (const v of Object.values(st)) if (ArrayBuffer.isView(v) && v.byteLength) bufs.add(v.buffer);
   for (const k of SAME_FIELDS) { const v = out[k]; if (v) bufs.add(v.buffer); }
   for (const v of out.edgePts.values()) bufs.add(v.buffer);
+  if (out.edgeDraw) for (const d of out.edgeDraw.values()) {
+    for (const p of d.pts) bufs.add(p.buffer);
+    if (typeof d.lane !== "number") bufs.add(d.lane.buffer);
+  }
   if (out.patch) for (const v of [out.patch.track, out.patch.lines, out.patch.edgeIds]) bufs.add(v.buffer);
   if (s.movePlanRows?.byteLength) bufs.add(s.movePlanRows.buffer);
   if (s.movePlanSpreads?.byteLength) bufs.add(s.movePlanSpreads.buffer);
