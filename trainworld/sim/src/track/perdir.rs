@@ -369,12 +369,12 @@ impl Network {
             // the ones served once that neither run passes yet, which a run then takes where it can
             let off: Vec<bool> = (0..n).map(|j| legs[j] && !on(&base, stops[j]) && !on(&back, stops[j])).collect();
             if off.contains(&true) {
-                base = self.leg_run(stops, &legs, &off, rules, &mut route)?;
+                base = self.leg_run(stops, &legs, &off, rules, base, &mut route);
                 let roff: Vec<bool> = off.iter().rev().copied().collect();
                 let rlegs: Vec<bool> = legs.iter().rev().copied().collect();
                 let still: Vec<bool> = (0..n).map(|j| roff[j] && !on(&base, stops[n - 1 - j])).collect();
                 if still.contains(&true) {
-                    back = self.leg_run(&rs, &rlegs, &still, rules, &mut route)?;
+                    back = self.leg_run(&rs, &rlegs, &still, rules, back, &mut route);
                 }
             }
             let (_, fwd) = matched(&base, stops)?;
@@ -399,12 +399,11 @@ impl Network {
     /// track runs beside the legs (passing tracks between two side platforms), and then neither run
     /// would stop there.
     fn leg_run(
-        &self, stops: &[u32], legs: &[bool], want: &[bool], rules: StopRules,
+        &self, stops: &[u32], legs: &[bool], want: &[bool], rules: StopRules, mut path: Vec<PathEntry>,
         route: &mut impl FnMut(&[u32]) -> Option<Vec<PathEntry>>,
-    ) -> Option<Vec<PathEntry>> {
+    ) -> Vec<PathEntry> {
         let mut keep: Vec<bool> = legs.iter().map(|&l| !l).collect();
         let kept = |keep: &[bool]| -> Vec<u32> { stops.iter().zip(keep).filter(|x| *x.1).map(|x| *x.0).collect() };
-        let mut path = route(&kept(&keep)).filter(|p| !p.is_empty())?;
         let turns = self.path_reversals(&path).len();
         for j in 0..stops.len() {
             if !want[j] || self.path_serves_at(&path, stops[j], rules) {
@@ -417,7 +416,7 @@ impl Network {
                 None => keep[j] = false,
             }
         }
-        Some(path)
+        path
     }
 
     /// Whether `path` runs through node `n` (its first node included).
@@ -430,11 +429,19 @@ impl Network {
     /// often, at the place its route costs least; those it cannot take are left out. The stops and
     /// their route, or None where `stops` have none. `tram`: a tram line's (T-3889).
     pub fn take_legs(&self, stops: &[u32], extra: &[u32], rules: StopRules, tram: bool) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-        let hop = |a: u32, b: u32, arrived: Arrived| self.find_hop(a, b, arrived, None, tram, HopEnds::of(rules, a, b, arrived == Arrived::None)).map(|h| h.0);
+        self.take_legs_with(stops, extra, rules, |a, b, arrived, ends| self.find_hop(a, b, arrived, None, tram, ends).map(|h| h.0))
+    }
+
+    /// `take_legs` with a custom hop finder so callers with a `HopMemo` share cached searches (T-4045).
+    pub(crate) fn take_legs_with(
+        &self, stops: &[u32], extra: &[u32], rules: StopRules,
+        mut find_hop: impl FnMut(u32, u32, Arrived, HopEnds) -> Option<Vec<PathEntry>>,
+    ) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+        let mut hop = |a: u32, b: u32, arrived: Arrived| find_hop(a, b, arrived, HopEnds::of(rules, a, b, arrived == Arrived::None));
         // `route_hops_plain` hop by hop (stops here are never a loop's), each hop's path and the side
         // it arrives on, so a slot reroutes only its own two hops and, where it arrives otherwise,
         // the hops after it
-        let hops_from = |stops: &[u32], from: usize, arrived: Arrived| -> Option<Vec<Vec<PathEntry>>> {
+        let hops_from = |stops: &[u32], from: usize, arrived: Arrived, hop: &mut dyn FnMut(u32, u32, Arrived) -> Option<Vec<PathEntry>>| -> Option<Vec<Vec<PathEntry>>> {
             let mut arrived = arrived;
             let mut out = vec![];
             for w in stops[from..].windows(2) {
@@ -447,14 +454,14 @@ impl Network {
         let joined = |hops: &[Vec<PathEntry>]| -> Vec<PathEntry> { hops.concat() };
         let len = |p: &[PathEntry]| -> f64 { p.iter().map(|&q| self.entry_len(q)).sum() };
         let mut stops = stops.to_vec();
-        let mut hops = hops_from(&stops, 0, Arrived::None)?;
+        let mut hops = hops_from(&stops, 0, Arrived::None, &mut hop)?;
         let base = joined(&hops);
         if base.is_empty() {
             return None;
         }
         let turns = self.path_reversals(&base).len();
         for &s in extra {
-            if self.path_has_node(&joined(&hops), s) {
+            if hops.iter().any(|h| self.path_has_node(h, s)) {
                 continue;
             }
             let mut best: Option<(f64, usize, Vec<Vec<PathEntry>>)> = None;
@@ -471,7 +478,7 @@ impl Network {
                 if same {
                     t.extend(hops[slot..].iter().cloned());
                 } else {
-                    let Some(rest) = hops_from(&stops, slot, arrived) else { continue };
+                    let Some(rest) = hops_from(&stops, slot, arrived, &mut hop) else { continue };
                     t.extend(rest);
                 }
                 let p = joined(&t);

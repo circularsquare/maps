@@ -89,7 +89,7 @@ impl HopMemo {
         }
     }
 
-    fn hop(&mut self, net: &Network, key: HopKey) -> Option<&(Vec<PathEntry>, u8)> {
+    pub(super) fn hop(&mut self, net: &Network, key: HopKey) -> Option<&(Vec<PathEntry>, u8)> {
         let searches = &mut self.searches;
         self.hops.entry(key).or_insert_with(|| {
             if let Some(searches) = searches {
@@ -113,11 +113,34 @@ pub(super) fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules
     if stops.iter().any(|&s| !net.node_ok(s) || net.platform_len(s) == 0) {
         return None;
     }
-    let tram = memo.tram_for(net, stops);
+    route_hops_memo(net, stops, memo, rules, memo.tram_for(net, stops))
+}
+
+fn route_hops_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules, tram: bool) -> Option<Vec<PathEntry>> {
     if let Some(p) = net.route_legs_with(stops, rules, |s| route_plain_memo(net, s, memo, rules, tram)) {
         return Some(p);
     }
     route_plain_memo(net, stops, memo, rules, tram)
+}
+
+/// `Network::back_run_of` sharing `memo`'s hop searches when the partner lookup falls back to routing (T-4045).
+pub(super) fn back_run_memo(net: &Network, stops: &[u32], path: &[PathEntry], memo: &mut HopMemo, rules: StopRules) -> Option<(Vec<u32>, Vec<PathEntry>)> {
+    match net.partner_back(stops, path, rules, &[]) {
+        Ok(b) => Some(b),
+        Err(own) => {
+            let rs: Vec<u32> = stops.iter().rev().copied().collect();
+            let tram = net.stops_tram(stops) || net.path_tram(path);
+            if let Some(p) = route_hops_memo(net, &own, memo, rules, tram) {
+                return Some((own, p));
+            }
+            if own != rs {
+                if let Some(p) = route_hops_memo(net, &rs, memo, rules, tram) {
+                    return Some((rs, p));
+                }
+            }
+            None
+        }
+    }
 }
 
 fn route_plain_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules, tram: bool) -> Option<Vec<PathEntry>> {

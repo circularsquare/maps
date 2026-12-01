@@ -957,3 +957,26 @@ fn t4749_platform_buttons_turn_one_platform_each() {
         assert_eq!((on(&a, l, p, 0), on(&a, l, p, 1)).0.is_some(), false, "{what}: a dead end has no buttons");
     }
 }
+
+/// T-4045: `stop_tiers` on a line with one-way stations beside faster passing tracks (the path through
+/// `take_legs_with` and `back_run_memo`) matches the uncached scan both with a full tree cache and
+/// under a tight tree budget, and `back_run_memo` matches `back_run_of`.
+#[test]
+fn t4045_stop_tiers_memo_matches_uncached_on_oneway_bypass() {
+    let (mut a, [ar, _lo, _e12, un], ns, ss) = pair_wide(true, 40.0, &[-400.0, 0.0, 400.0], &[-300.0, 100.0, 400.0]);
+    let _centre = add_centre(&mut a);
+    let l = new_line(&mut a, &[ar, ns[0], ns[1], ss[0], ss[1], un]);
+    let cached = a.stop_tiers(l);
+    let uncached = a.stop_tiers_with(l, &mut HopMemo::new());
+    assert_eq!(cached, uncached, "cached stop_tiers matches uncached with one-way stations beside passing tracks");
+    let bytes_per_tree = (2 * a.w.net.edge_count() + 3 * a.w.net.node_count()) * std::mem::size_of::<u32>();
+    let mut capped_memo = HopMemo::for_stop_scan_budget(&a.w.net, a.w.net.line_stops(l), bytes_per_tree * 7);
+    assert_eq!(a.stop_tiers_with(l, &mut capped_memo), uncached, "capped stop_tiers matches uncached");
+    let rules = a.w.net.line_rules(l);
+    let mut memo = HopMemo::new();
+    assert_eq!(
+        back_run_memo(&a.w.net, a.w.net.line_stops(l), a.w.net.line_path(l), &mut memo, rules),
+        a.w.net.back_run_of(a.w.net.line_stops(l), a.w.net.line_path(l), rules),
+        "back_run_memo matches back_run_of"
+    );
+}
