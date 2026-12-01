@@ -949,11 +949,30 @@ impl TrackApi {
         self.w.net.line_tph_on(id as usize, (row as usize).min(DAY_ROWS - 1), self.w.net.row_slot(id as usize, lev as usize))
     }
     /// T-3521: a line's trains an hour on weekends, high, medium, low (`line_tph_on`), with its hidden
-    /// twin's for a line on both pairs, as its panel shows the weekdays' (T-3333).
+    /// twin's for a line on both pairs, as its panel shows the weekdays' (T-3333). Where the line's
+    /// hours mix slots, each row reads its own rate across the slots it covers (`line_rows_of`).
     pub fn line_tph_rest(&self, id: u32) -> Vec<f32> {
-        let net = &self.w.net;
+        let (net, l) = (&self.w.net, id as usize);
         let twin = net.twin_line(id);
-        (0..ROWS).map(|row| net.line_tph_on(id as usize, WEEKEND, net.row_slot(id as usize, row)) + twin.map_or(0.0, |t| net.line_tph_on(t as usize, WEEKEND, net.row_slot(t as usize, row)))).collect()
+        if net.mix(l).is_none() {
+            return (0..ROWS).map(|row| net.line_tph_on(l, WEEKEND, net.row_slot(l, row)) + twin.map_or(0.0, |t| net.line_tph_on(t as usize, WEEKEND, net.row_slot(t as usize, row)))).collect();
+        }
+        let svc = self.svc_line(id);
+        let trip = |x: usize| svc.map_or(0.0, |s| s.round_trip[x]);
+        let rest_fleet = |m: usize| net.mix(m).and_then(|_| self.w.svc.fleet_on(net, m, WEEKEND));
+        let fleets = (rest_fleet(l), twin.and_then(|t| rest_fleet(t as usize)));
+        let rest_in = |m: usize, f: Option<&DayFleet>, x: usize, k: usize| {
+            let tph = net.line_tph_on(m, WEEKEND, x);
+            f.map_or(tph, |f| net.place_tph_in(m, x, k, tph, trip(x), f))
+        };
+        (0..ROWS).map(|row| {
+            let mut best = f32::INFINITY;
+            for x in net.slots().filter(|&x| net.place_in(l, x, row)) {
+                let v = rest_in(l, fleets.0.as_ref(), x, row) + twin.map_or(0.0, |t| rest_in(t as usize, fleets.1.as_ref(), x, row));
+                best = best.min(v);
+            }
+            if best.is_finite() { best } else { 0.0 }
+        }).collect()
     }
     /// T-3521: run a line's weekends at `share` percent of its weekdays (10 to 200), its counts set by
     /// hand dropped. One undoable edit, charged for the trains it makes the line need (`cars_needed`).

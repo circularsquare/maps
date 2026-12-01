@@ -271,3 +271,35 @@ fn render_segment_speeds_and_whole_line_fleet_charge() {
     assert!(b.load(&snapshot));
     assert_eq!(slots_to_rows(b.w.svc.lines[0].trains), [9, 4, 0]);
 }
+
+#[test]
+fn mixed_hours_none_low_reads_zero_trains_and_tph() {
+    let mut a = api();
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(5000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[2500.0, 0.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+    let nodes = a.nodes_info();
+    let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
+    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0);
+    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[n0, n1], 4, 4, 0, 30.0, 180.0, 0, 0xd7263d, "Line".into()), 0);
+    assert_eq!(a.construct_all(), 0);
+    assert_eq!(a.set_auto_headway(id, 360, 360, 0), 0);
+    // High 5-20, Medium 20-24, Low 0-5 -> night slot (0-6) mixes 1h High + 5h Low
+    assert_eq!(a.set_game_hours(vec![5, 10, 16, 20, 24]), 0);
+    let info = a.lines_info();
+    assert_eq!(info[15], 0.0, "low weekday trains must be 0, not mixed-slot max");
+    assert_eq!(info[7], 0.0, "low weekday tph must be 0, not mixed-slot blend");
+    assert!(info[13] > 0.0 && info[5] > 0.0, "high weekday still runs");
+    let totals = a.line_totals(id);
+    assert_eq!(totals[2], 0.0, "line_totals low trains must be 0");
+    assert_eq!(totals[5], 0.0, "line_totals low tph must be 0");
+    // Custom weekend with 0 trains in low
+    let hi = info[13] as u32;
+    assert_eq!(a.set_line_weekend_headways(id, hi.saturating_sub(1).max(1), hi.saturating_sub(1).max(1), 0, 360, 360, 0), 0);
+    let wk = a.line_weekend(id);
+    assert_eq!(wk[4], 0.0, "weekend low trains must be 0");
+    let rest = a.line_tph_rest(id);
+    assert_eq!(rest[2], 0.0, "weekend low tph must be 0, not mixed-slot blend");
+    assert!(rest[0] > 0.0 && rest[1] > 0.0, "weekend high/medium still run");
+}

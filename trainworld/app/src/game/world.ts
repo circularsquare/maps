@@ -299,6 +299,7 @@ export function weekendHeadwayAt(headwayS: number, share: number): number {
  * rate (`restTph`) is a decimal wherever the train count cannot hit the headway, and the round
  * trip over a count still on its way is another; neither is shown there (T-3603). */
 export function restTphShown(id: LineId, st: LineStats, lev: number, n: number): number {
+  if (!(n > 0)) return 0;
   const trip = st.roundTripByLevel[lev];
   const wk = weekendShown(id), auto = headwayShown(id);
   if (n > 0 && wk) {
@@ -878,6 +879,7 @@ export function stepRowWeekendCount(id: LineId, row: number, by: number, most: n
 
 /** The trains an hour a line's weekend row `row` shows with `n` trains (`restTphShown`). */
 export function restRowTphShown(id: LineId, st: LineStats, row: number, n: number): number {
+  if (!(n > 0)) return 0;
   const r = st.rows;
   if (!r) return restTphShown(id, st, row, n);
   const trip = r.roundTrip[row], wk = rowWeekendShown(id), auto = rowHeadwayShown(id);

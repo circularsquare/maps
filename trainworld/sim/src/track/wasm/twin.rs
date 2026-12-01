@@ -72,7 +72,7 @@ impl TrackApi {
             for (k, t) in self.line_trains_now(l as usize).into_iter().enumerate() {
                 out[k] += t as f64;
             }
-            for (k, t) in n.rows_of(n.line_tph[l as usize]).into_iter().enumerate() {
+            for (k, t) in self.line_tph_now(l as usize).into_iter().enumerate() {
                 out[3 + k] += t as f64;
             }
         }
@@ -90,11 +90,38 @@ impl TrackApi {
 
 impl TrackApi {
     /// Line `i`'s trains at each level as the service runs them, else as set (`lines_info`'s).
+    /// Where the line's hours mix a slot or move a row out of its default slot, each row reads
+    /// its own allocated trains rather than the mixed slot's max (`line_rows_of`).
     pub(super) fn line_trains_now(&self, i: usize) -> [u32; 3] {
         let n = &self.w.net;
         match self.w.svc.lines.get(i).filter(|s| s.ok) {
-            Some(s) => n.rows_of(s.trains),
+            Some(s) => std::array::from_fn(|r| {
+                let slot = n.row_slot(i, r);
+                match n.line_trains[i] {
+                    Some(t) if n.mixed(i, slot).is_some() || n.place(i, slot) != r => t[r],
+                    _ => s.trains[slot],
+                }
+            }),
             None => n.line_trains[i].unwrap_or([0; 3]),
         }
+    }
+
+    /// Line `i`'s weekday trains an hour at high, medium and low (`lines_info`, `line_totals`).
+    /// Where the line's hours mix slots, each row reads its own rate across the slots it covers
+    /// (`Network::place_tph`, as `line_rows_of`).
+    pub(super) fn line_tph_now(&self, i: usize) -> [f32; 3] {
+        let n = &self.w.net;
+        if n.mix(i).is_none() {
+            return n.rows_of(n.line_tph[i]);
+        }
+        let svc = self.w.svc.lines.get(i).filter(|s| s.ok);
+        std::array::from_fn(|r| {
+            let mut best = f32::INFINITY;
+            for s in n.slots().filter(|&s| n.place_in(i, s, r)) {
+                let trip = svc.map_or(0.0, |ls| ls.round_trip[s]);
+                best = best.min(n.place_tph(i, s, r, n.line_tph[i][s], trip));
+            }
+            if best.is_finite() { best } else { 0.0 }
+        })
     }
 }
