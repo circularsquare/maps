@@ -38,6 +38,7 @@ import { editBusRoute, newBusLine, nextFreeColour } from "../game/lineActions";
 import { ask, display, loopTap, renameLinePrompt, selection, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
 import { keyIsTheirs } from "../ui/keys";
+import { modeShown } from "../game/modes";
 import { BUS_KEY } from "../ui/toolKeys";
 import type { ClockClient } from "../workers/clockClient";
 import { metresBetween } from "../game/walks";
@@ -216,7 +217,7 @@ export class BusDraw {
     // U (BUS_KEY): a new bus line, from any tab. Registered before main.ts's key handler, which would take it
     // for nothing; stopImmediatePropagation keeps it from the others.
     window.addEventListener("keydown", (e) => {
-      if (e.key.toLowerCase() !== BUS_KEY || e.ctrlKey || e.metaKey || e.altKey || e.repeat || keyIsTheirs(e) || ask.peek() || !world.peek()) return;
+      if (e.key.toLowerCase() !== BUS_KEY || e.ctrlKey || e.metaKey || e.altKey || e.repeat || keyIsTheirs(e) || ask.peek() || !world.peek() || !modeShown("bus", world.peek())) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (tool.peek() !== "bus") newBusLine();

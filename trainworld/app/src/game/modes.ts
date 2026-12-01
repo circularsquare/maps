@@ -3,6 +3,7 @@
 // shapes, route-mode shortcut keys) derive from here. Also holds `modesHad`, `modeChecked`, `setModeChecked` and
 // `modeShown` for the Build tab's mode gear.
 
+import { effect } from "@preact/signals";
 import type { DiagramMode } from "../diagram/view";
 import type { MessageKey } from "../i18n";
 import { MODE_BIT } from "../map/visibility";
@@ -10,7 +11,7 @@ import { stationModes, trackModes } from "./lineVisibility";
 import { MODE_ICON_COLOURS } from "./palette";
 import type { TransitMode } from "./transitModes";
 import type { WorldView } from "./types";
-import { buildModes } from "./ui";
+import { autoKind, buildModes, setTrackType, stationChoice, trackType, type StationKind, type TrackType } from "./ui";
 import { modeOf, type Vehicle } from "./vehicle";
 import { world } from "./world";
 
@@ -117,3 +118,31 @@ export function modeShown(m: TransitMode, w: WorldView | null | undefined = worl
   if (buildModes.value[m as GearMode] ?? spec.gear) return true;
   return modesHad(w).has(m);
 }
+
+/** Gear mode owning each track type (regular and high-speed are always shown). */
+export const TRACK_TYPE_MODE: Readonly<Partial<Record<TrackType, TransitMode>>> = { tram: "tram", busway: "bus" };
+
+/** Mode owning each station kind. */
+export const STATION_KIND_MODE: Readonly<Record<StationKind, TransitMode>> = { rail: "train", tram: "tram", bus: "bus", port: "ferry" };
+
+export function trackTypeShown(t: TrackType, w: WorldView | null | undefined = world.value): boolean {
+  const m = TRACK_TYPE_MODE[t];
+  return !m || modeShown(m, w);
+}
+
+export function stationKindShown(k: StationKind, w: WorldView | null | undefined = world.value): boolean {
+  return modeShown(STATION_KIND_MODE[k], w);
+}
+
+// T-4481: when a mode becomes hidden (unticked with none in the world, or its last piece removed), a hidden track type
+// falls back to Regular and a hidden station kind falls back to Train. Wait for a world to load so a saved choice for a
+// mode present in the loaded save is not clobbered before `world` arrives.
+effect(() => {
+  const w = world.value;
+  buildModes.value;
+  if (!w) return;
+  if (!trackTypeShown(trackType.value, w)) setTrackType(2);
+  const choice = stationChoice.value;
+  if (choice !== "auto" && !stationKindShown(choice, w)) stationChoice.value = "rail";
+  if (!stationKindShown(autoKind.value, w)) autoKind.value = "rail";
+});

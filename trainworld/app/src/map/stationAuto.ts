@@ -3,7 +3,9 @@
 // OVERLAP_PX of the nearest), a road a bus may use or a bus route, a ferry route, water or a shore a port could take;
 // open ground is a train station.
 
+import { modeShown } from "../game/modes";
 import { autoKind, stationChoice, stationTemplate, tool, type StationKind } from "../game/ui";
+import { world } from "../game/world";
 import { freeStarted } from "./stationFree";
 import { OVERLAP_PX } from "./toolParts";
 import { roadUnder } from "./stationTool";
@@ -31,6 +33,9 @@ function wetAt(tk: Tools, p: At): boolean | undefined {
 }
 
 function kindAt(tk: Tools, p: At): StationKind | undefined {
+  const w = world.peek();
+  const hasTram = modeShown("tram", w), hasBus = modeShown("bus", w), hasFerry = modeShown("ferry", w);
+  if (!hasTram && !hasBus && !hasFerry) return "rail";
   tk.autoProbe = true;
   let s;
   try {
@@ -39,15 +44,19 @@ function kindAt(tk: Tools, p: At): StationKind | undefined {
     tk.autoProbe = false;
   }
   if (s.kind !== "free") {
+    if (!hasTram) return "rail";
     const spots = tk.alts.length ? tk.alts : [s];
     const d = spots.map((a) => { const [x, y] = tk.screen(a.lx, a.ly); return Math.hypot(x - p.px, y - p.py); });
     const near = Math.min(...d);
     return spots.some((a, i) => d[i] <= near + OVERLAP_PX && !tk.tramSpot(a)) ? "rail" : "tram";
   }
-  if (roadUnder(tk, p.lng, p.lat)) return "bus";
-  if (roadUnder(tk, p.lng, p.lat, true)) return "port";
-  const on = wetAt(tk, p);
-  return on === undefined ? undefined : on ? "port" : "rail";
+  if (hasBus && roadUnder(tk, p.lng, p.lat)) return "bus";
+  if (hasFerry) {
+    if (roadUnder(tk, p.lng, p.lat, true)) return "port";
+    const on = wetAt(tk, p);
+    return on === undefined ? undefined : on ? "port" : "rail";
+  }
+  return "rail";
 }
 
 /** With Auto picked, set the kind the pointer (or `at`) is over; it stays while the first platform end of a free station is down

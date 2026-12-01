@@ -57,7 +57,7 @@ import { complexTip, type TipLine } from "../map/networkTips";
 import { dailyRiders } from "../map/trackHover";
 import { factRow, lineBullet } from "../map/trackTagRows";
 import { TAG_OFFSET_PX, tagLines } from "../map/labelLayout";
-import { ROUTE_MODE_KEYS } from "../game/modes";
+import { MODE_BY_KEY, modeShown, ROUTE_MODE_KEYS } from "../game/modes";
 import { ACTION_KEYS, TOOL_KEYS, TRIP_KEY } from "../ui/toolKeys";
 import { hiddenLines, hiddenModes } from "../game/lineVisibility";
 import { hidden } from "../map/visibility";
@@ -1369,8 +1369,10 @@ export function startDiagramView(client: ClockClient, mapEl: HTMLElement): void 
   window.addEventListener("keydown", (e) => {
     if (keyIsTheirs(e) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     const k = e.key.toLowerCase();
-    // a build key goes back to the map, where main.ts's keys do the rest
+    // a build key goes back to the map, where main.ts's keys do the rest (T-4481: skip hidden route modes)
     if (diagramShown.peek() && BUILD_KEYS.has(k)) {
+      const m = MODE_BY_KEY[k];
+      if (m && !modeShown(m, world.peek())) return;
       diagramShown.value = false;
       return;
     }

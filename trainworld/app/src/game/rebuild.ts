@@ -15,6 +15,7 @@ import { edit, say, world } from "./world";
 import { ahead, setPreview } from "./pending";
 import type { EdgeLook } from "../workers/protocol";
 import { ask, tool } from "./ui";
+import { modeShown } from "./modes";
 import { describeIssues } from "./issues";
 import { t, tList } from "../i18n";
 
@@ -117,6 +118,10 @@ const barChoice = (): RebuildChoice => ({ level: rebuildLevel.peek(), kind: rebu
 // T-3746: a pick that shares nothing with the last (a click on other track) starts with nothing chosen; one
 // grown or cut by Shift+click keeps the choices
 let lastPick = new Set<number>();
+effect(() => {
+  if (rebuildKind.value === "tram" && !modeShown("tram")) rebuildKind.value = null;
+});
+
 effect(() => {
   const p = bpPicked.value;
   const now = new Set([...p.edges, ...p.stations.map((s) => -1 - s)]);

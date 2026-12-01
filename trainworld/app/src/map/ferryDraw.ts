@@ -41,6 +41,7 @@ import { ask, loopTap, renameLinePrompt, selection, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
 import { metresBetween } from "../game/walks";
 import { keyIsTheirs } from "../ui/keys";
+import { modeShown } from "../game/modes";
 import { FERRY_KEY } from "../ui/toolKeys";
 import { FerryWater, KIND_PORT, KIND_WAYPOINT, type LinePoint, type LineRoute, type PortSnap } from "../ferry/ferryWater";
 import { portReachM } from "../ferry/route";
@@ -194,7 +195,7 @@ export class FerryDraw {
     addEventListener("pointercancel", (e) => this.onTouchEnd(e));
     // O (FERRY_KEY): a new ferry line, from any tab, before main.ts's key handler
     window.addEventListener("keydown", (e) => {
-      if (e.key.toLowerCase() !== FERRY_KEY || e.ctrlKey || e.metaKey || e.altKey || e.repeat || keyIsTheirs(e) || ask.peek() || !world.peek()) return;
+      if (e.key.toLowerCase() !== FERRY_KEY || e.ctrlKey || e.metaKey || e.altKey || e.repeat || keyIsTheirs(e) || ask.peek() || !world.peek() || !modeShown("ferry", world.peek())) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (tool.peek() !== "ferry") newFerryLine();

@@ -2,7 +2,7 @@
 // map while the tool is on (ToolBar.tsx, T-2282).
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { GEAR_MODES, modeChecked, modesHad, setModeChecked } from "../game/modes";
+import { GEAR_MODES, modeChecked, modesHad, modeShown, setModeChecked } from "../game/modes";
 import { tool } from "../game/ui";
 import { world } from "../game/world";
 import { t } from "../i18n";
@@ -70,20 +70,24 @@ export function BuildTab() {
             </button>
           ))}
           <div class="tool-modes">
-            {/* T-1514: the bus tool, also on the Lines tab; it starts a new line, so it is no TOOLS entry */}
-            <button class={"btn text tool-bus" + (cur === "bus" ? " on" : "")} data-tip={t("buildTab.busTip", { key: BUS_KEY.toUpperCase() })}
-              onClick={() => (cur === "bus" ? live.tools?.exit() : newBusLine())}>
-              <Icon.bus />
-              <span class="tool-label">{t("buildTab.bus")}</span>
-              <span class="key muted">{BUS_KEY.toUpperCase()}</span>
-            </button>
+            {/* T-1514: the bus tool; T-4481: stays while active even if Bus is unticked */}
+            {(cur === "bus" || modeShown("bus")) && (
+              <button class={"btn text tool-bus" + (cur === "bus" ? " on" : "")} data-tip={t("buildTab.busTip", { key: BUS_KEY.toUpperCase() })}
+                onClick={() => (cur === "bus" ? live.tools?.exit() : newBusLine())}>
+                <Icon.bus />
+                <span class="tool-label">{t("buildTab.bus")}</span>
+                <span class="key muted">{BUS_KEY.toUpperCase()}</span>
+              </button>
+            )}
             {/* T-2194: the ferry tool beside it, placing ports */}
-            <button class={"btn text tool-ferry" + (cur === "ferry" ? " on" : "")} data-tip={t("buildTab.ferryTip", { key: FERRY_KEY.toUpperCase() })}
-              onClick={() => (cur === "ferry" ? live.tools?.exit() : newFerryLine())}>
-              <Icon.ferry />
-              <span class="tool-label">{t("buildTab.ferry")}</span>
-              <span class="key muted">{FERRY_KEY.toUpperCase()}</span>
-            </button>
+            {(cur === "ferry" || modeShown("ferry")) && (
+              <button class={"btn text tool-ferry" + (cur === "ferry" ? " on" : "")} data-tip={t("buildTab.ferryTip", { key: FERRY_KEY.toUpperCase() })}
+                onClick={() => (cur === "ferry" ? live.tools?.exit() : newFerryLine())}>
+                <Icon.ferry />
+                <span class="tool-label">{t("buildTab.ferry")}</span>
+                <span class="key muted">{FERRY_KEY.toUpperCase()}</span>
+              </button>
+            )}
             <ModesGear />
           </div>
         </div>
