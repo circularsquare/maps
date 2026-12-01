@@ -1,5 +1,6 @@
 """T-5058: cities over 1M by census (not only GHSL satellite count) are planned as metros, with no 1.5M zone cap."""
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from shapely.geometry import Point, box
@@ -120,6 +121,17 @@ class CensusMetros(unittest.TestCase):
         u1 = make_unit("a", "A", cell(0, 0, 10, 10), 600_000)
         u2 = make_unit("b", "B", cell(10, 0, 20, 10), 300_000)
         self.assertEqual(wp.assign_free_metros([m], [u1, u2], held_geoms=[], pk={}, all_units=[u1, u2]), [])
+
+    def test_census_isos_includes_wrapper_modules_and_excludes_india(self):
+        # T-5053 / T-5058: turkey wraps admin_totals.hook("TR") in plan_hooks; india returns {}
+        fake_a2 = {"TUR": "TR", "IND": "IN", "IDN": "ID", "RUS": "RU", "FRA": "FR"}
+        with patch("plan_sources.iso2s", return_value=fake_a2):
+            got = wp.census_isos()
+        self.assertEqual(got.get("TUR"), "TR")
+        self.assertEqual(got.get("IDN"), "ID")
+        self.assertEqual(got.get("RUS"), "RU")
+        self.assertNotIn("IND", got)
+        self.assertNotIn("FRA", got)
 
 
 if __name__ == "__main__":
