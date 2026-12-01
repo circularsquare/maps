@@ -144,9 +144,15 @@ French Guiana, the Caribbean Netherlands) are zoned as countries of their own (`
 any "/"; a zone holding a GHSL urban centre of 100,000 people, `CENTRE_NAME_MIN`, after the biggest one, T-1995: Newcastle, not
 Lake Macquarie, unless the unit's name already is the centre's, its FUA's or its bracketed one, or unless no GHS-FUA holding the centre has a name like the centre's, T-4689: UCDB names Bangladesh's countryside blobs for small towns in them, Kazipur and Afamolla; a unit holding the centre gives way to it, as Trabzon's central district Ortahisar does), and has its origin at the densest square km of the unit it is named after (T-1762; Korea's grouped zones: of the zone). A unit's name loses its kind: Turkey's "merkez", "merkezi" and "District" ("Aksaray merkez"), Thailand's "Mueang", Bangladesh's "Sadar", the Philippines' "City of" and "City" ("Tarlac City" where its province has the name). In a replan (T-5057) a row that keeps its units keeps its name, and a new row led by the unit an old zone's shown name belonged to (its unit named alike, else the one holding its origin) takes that name (zone-names.json's, else the plan's), unless an urban centre of another name names it; its id still comes from the planner's own name.
 Three rules after the merge, in every country (T-1984):
+- **Cities over 1M by census are metros** (before the merge, T-5058): in countries with census totals
+  (`world_plan.census_isos`), any urban centre (or FUA in Europe / `FUA_COUNTRIES`) holding 1M+ people on
+  the census-scaled grid whose peak is not already inside a kept row or pack is promoted to a planned metro
+  row (with its units assigned by `UNIT_SHARE` and `bridge_metro`, and grown by `metro_fill`, `metro_belts`
+  and `metro_remnants`) so it has no 1.5M zone size cap.
 - **A city is not cut**: where zones each holding a fifth of the people of a GHS-FUA's main urban
   centre split it (the FUA over **1M**, its units, half their people in it, holding 1M of the free
-  people), those zones are one, over the cap if need be, named after the centre with its origin at the
+  people; in census countries the 2015 FUA pre-filter relaxes to 0.2x so census-over-1M cities are not
+  skipped), those zones are one, over the cap if need be, named after the centre with its origin at the
   densest square km of the FUA's units; while the zone is over the cap, its biggest piece outside the
   FUA's units holding 50,000 is shed (`FUA_WHOLE`: Adelaide 1.47M, without Port Pirie's countryside,
   0.10M). A shed piece under the floor then regroups by the merge rule, never into a reunited city, and its

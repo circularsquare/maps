@@ -71,6 +71,7 @@ GEOFABRIK = ("geofabrik-index-v1.json", "https://download.geofabrik.de/index-v1.
 GB_META = ("geoboundaries-gbOpen-ALL.json", "https://www.geoboundaries.org/api/current/gbOpen/ALL/ALL/")
 
 MIN_POP = 1_000_000      # a metro's people (decision 1)
+CENSUS_PRE_SHARE = 0.2   # pre-filter on GHSL before measuring census people inside an urban centre or FUA (T-5058)
 CAP = 40_000_000         # people a pack (decision 4)
 UNIT_SHARE = 0.5         # a unit is in when this share of its people live inside the area (decision 3)
 FUA_SHARE = 0.5          # a FUA joins an urban centre holding this share of its people
@@ -673,13 +674,22 @@ class Pop:
 
 def census_isos():
     """{alpha-3: alpha-2} of the countries whose rows take an `admin_totals` config (ARCHETYPE or a zone rule's
-    module), whose plan people are those totals too (T-2296: Turkey's, planned on GHSL, held 0.84M in Adana's four
-    urban ilce against the register's 2.01M, so its zones came out over the cap and under the floor)."""
+    module, including country modules like `turkey` that wrap `admin_totals.hook`), whose plan people are those
+    totals too (T-2296: Turkey's, planned on GHSL, held 0.84M in Adana's four urban ilce against the register's
+    2.01M, so its zones came out over the cap and under the floor)."""
     import admin_totals
-    isos = {k for k, (_, m) in ARCHETYPE.items() if m == "admin_totals"}
-    isos |= {k for k, r in ZONE_RULES.items() if r.get("module") == "admin_totals"}
+    import importlib
+    mods = {k: m for k, (_, m) in ARCHETYPE.items() if m}
+    mods.update({k: r["module"] for k, r in ZONE_RULES.items() if r.get("module")})
     a2 = iso2s()
-    return {k: a2[k] for k in sorted(isos) if a2.get(k) in admin_totals.CONFIGS}
+    out = {}
+    for k, m in sorted(mods.items()):
+        c2 = a2.get(k)
+        if c2 not in admin_totals.CONFIGS:
+            continue
+        if m == "admin_totals" or "admin_totals" in importlib.import_module(m).plan_hooks({"iso2": c2}):
+            out[k] = c2
+    return out
 
 
 def plan_factors(pop, iso2, land=None):
@@ -872,12 +882,13 @@ def load_ucdb(ne):
     return uc, cen, iso_at(ne, STRtree([g for _, g in ne]), [cen[i] for i in uc.ID_UC_G0])
 
 
-def fua_metros(pop, fua, fgeom, isos):
+def fua_metros(pop, fua, fgeom, isos, census=()):
     """The functional urban areas over MIN_POP people of these countries, as metros."""
     out = []
     for i in range(len(fua)):
         iso = fua.Cntry_ISO[i]
-        if iso in isos and fua.FUA_p_2015[i] >= 0.5 * MIN_POP:
+        pre = CENSUS_PRE_SHARE * MIN_POP if pop.census and iso in census else 0.5 * MIN_POP
+        if iso in isos and fua.FUA_p_2015[i] >= pre:
             _, _, p = pop.inside(fgeom[i])
             if p.sum() >= MIN_POP:
                 out.append({"key": f"fua{int(fua.eFUA_ID[i])}", "name": fua.eFUA_name[i], "iso": iso,
@@ -886,55 +897,44 @@ def fua_metros(pop, fua, fgeom, isos):
     return out
 
 
-def measure(pop, out):
-    for m in out:
-        x, y, p = pop.inside(m["area"])
-        m["px"] = (x, y, p)
-        m["pop_area"] = float(p.sum())
-        i = int(np.argmax(p))
-        m["peak"] = shapely.Point(x[i], y[i])
-        shapely.prepare(m["area"])
-
-
-def country_metros(pop, ne, iso):
-    """A FUA country's metros (FUA_COUNTRIES, T-1015): its FUAs over 1M, with its smaller centres
-    as satellites."""
-    fua, fgeom = load_fua()
-    out = fua_metros(pop, fua, fgeom, {iso})
-    log(f"{iso}: {len(out)} functional urban areas over {MIN_POP:,}")
-    uc, cen, uc_iso = load_ucdb(ne)
-    satellites(out, uc, cen, uc_iso, only=iso)
-    measure(pop, out)
-    return out
-
-
-def metros(pop, ne, europe):
-    """Candidate metros, each with the area its units are judged against: in Europe a functional
-    urban area over 1M people; elsewhere an urban centre over 1M with the FUAs it holds half of (and
-    the FUA around its population-weighted centre), centres sharing a FUA merged. The FUA countries
-    outside Europe are planned alone (country_metros)."""
-    fua, fgeom = load_fua()
-    out = fua_metros(pop, fua, fgeom, europe)
-    log(f"Europe: {len(out)} functional urban areas over {MIN_POP:,}")
-
-    uc, cen, uc_iso = load_ucdb(ne)
-    big = uc[uc.GC_POP_TOT_2025 >= MIN_POP].reset_index(drop=True)
-    pts = [cen[i] for i in big.ID_UC_G0]
-    isos = [uc_iso[k] for k in np.nonzero(uc.GC_POP_TOT_2025.to_numpy() >= MIN_POP)[0]]
+def ucdb_metros(pop, uc, cen, uc_iso, fua, fgeom, isos=None, skip=(), census=()):
+    """Urban centres (UCDB R2024A) over MIN_POP people with the FUAs they hold half of (and the FUA
+    around their centroid), centres sharing a FUA merged. For countries in `census` (T-5058), people are
+    measured from `pop` (census-scaled) inside each centre's built-up polygon rather than UCDB's satellite
+    count. Returns (metro dicts, set of qualifying UCDB ids)."""
     ftree = STRtree(fgeom)
-    world = []
-    for k in range(len(big)):
-        if isos[k] in europe or isos[k] in FUA_COUNTRIES:
+    ids = uc.ID_UC_G0.to_numpy()
+    pops = uc.GC_POP_TOT_2025.to_numpy()
+    names = list(uc.GC_UCN_MAI_2025)
+    geoms = list(uc.geometry)
+    world, big_ids = [], set()
+    for k in range(len(ids)):
+        iso = uc_iso[k]
+        if (isos is not None and iso not in isos) or iso in skip:
             continue
-        ug = polygonal(big.geometry[k])
+        gc_pop = float(pops[k])
+        if pop.census and iso in census:
+            if gc_pop < CENSUS_PRE_SHARE * MIN_POP:
+                continue
+            ug = polygonal(geoms[k])
+            n = float(pop.inside(ug)[2].sum())
+            if n < MIN_POP:
+                continue
+        else:
+            if gc_pop < MIN_POP:
+                continue
+            ug = polygonal(geoms[k])
+            n = gc_pop
+        uid = int(ids[k])
+        big_ids.add(uid)
+        pt = cen[uid]
         joined = []
         for i in ftree.query(ug, predicate="intersects"):
             x, y, p = pop.inside(fgeom[i])
             share = p[contains_xy(ug, x, y)].sum() / max(p.sum(), 1)
-            if fgeom[i].contains(pts[k]) or share >= FUA_SHARE:
+            if fgeom[i].contains(pt) or share >= FUA_SHARE:
                 joined.append(int(i))
-        world.append({"uc": int(big.ID_UC_G0[k]), "name": big.GC_UCN_MAI_2025[k], "iso": isos[k],
-                      "pop": float(big.GC_POP_TOT_2025[k]), "geom": ug, "fua": joined})
+        world.append({"uc": uid, "name": names[k], "iso": iso, "pop": n, "geom": ug, "fua": joined})
     # merge centres that share a FUA
     parent = list(range(len(world)))
 
@@ -953,6 +953,7 @@ def metros(pop, ne, europe):
     groups = collections.defaultdict(list)
     for k in range(len(world)):
         groups[root(k)].append(world[k])
+    out = []
     for ws in groups.values():
         ws.sort(key=lambda w: -w["pop"])
         fu = sorted({i for w in ws for i in w["fua"]})
@@ -960,18 +961,59 @@ def metros(pop, ne, europe):
         out.append({"key": f"uc{ws[0]['uc']}", "name": ws[0]["name"], "iso": ws[0]["iso"], "region": "world",
                     "source": {"ucdb": [w["uc"] for w in ws], "fua": [int(fua.eFUA_ID[i]) for i in fu]},
                     "alt_names": [w["name"] for w in ws[1:]] + [fua.eFUA_name[i] for i in fu], "area": area})
-    log(f"elsewhere: {len(big)} urban centres over {MIN_POP:,}, {sum(len(g) for g in groups.values())} outside "
-        f"Europe and the FUA countries, {len(groups)} metros after merging")
-    satellites(out, uc, cen, uc_iso)
+    return out, big_ids
+
+
+def measure(pop, out):
+    for m in out:
+        x, y, p = pop.inside(m["area"])
+        m["px"] = (x, y, p)
+        m["pop_area"] = float(p.sum())
+        i = int(np.argmax(p))
+        m["peak"] = shapely.Point(x[i], y[i])
+        shapely.prepare(m["area"])
+
+
+def country_metros(pop, ne, iso):
+    """A FUA country's metros (FUA_COUNTRIES, T-1015): its FUAs over 1M, with its smaller centres
+    as satellites."""
+    census = {iso} if pop.census and iso in census_isos() else set()
+    fua, fgeom = load_fua()
+    out = fua_metros(pop, fua, fgeom, {iso}, census)
+    log(f"{iso}: {len(out)} functional urban areas over {MIN_POP:,}")
+    uc, cen, uc_iso = load_ucdb(ne)
+    satellites(out, uc, cen, uc_iso, only=iso)
     measure(pop, out)
     return out
 
 
-def satellites(out, uc, cen, uc_iso, only=None):
+def metros(pop, ne, europe):
+    """Candidate metros, each with the area its units are judged against: in Europe a functional
+    urban area over 1M people; elsewhere an urban centre over 1M with the FUAs it holds half of (and
+    the FUA around its population-weighted centre), centres sharing a FUA merged. The FUA countries
+    outside Europe are planned alone (country_metros)."""
+    census = set(census_isos()) if pop.census else set()
+    fua, fgeom = load_fua()
+    out = fua_metros(pop, fua, fgeom, europe, census)
+    log(f"Europe: {len(out)} functional urban areas over {MIN_POP:,}")
+
+    uc, cen, uc_iso = load_ucdb(ne)
+    world, big_ids = ucdb_metros(pop, uc, cen, uc_iso, fua, fgeom, skip=europe | FUA_COUNTRIES, census=census)
+    out += world
+    log(f"elsewhere: {len(big_ids)} urban centres over {MIN_POP:,} outside Europe and the FUA countries, "
+        f"{len(world)} metros after merging")
+    satellites(out, uc, cen, uc_iso, big_ids=big_ids)
+    measure(pop, out)
+    return out
+
+
+def satellites(out, uc, cen, uc_iso, only=None, big_ids=None):
     """A smaller urban centre outside every metro's area, within SAT_GAP of a metro's own centres,
     joins the nearest such metro's area: GHSL gives Ikorodu (0.86M, 2.2 km from Lagos) a FUA of
     its own (T-556). With `only` (a FUA country's metros), that country's centres alone; otherwise
     the FUA countries' centres are left out."""
+    if not out:
+        return
     ids = [int(i) for i in uc.ID_UC_G0]
     geom = [polygonal(g) for g in uc.geometry]
     cpts = [cen[i] for i in uc.ID_UC_G0]
@@ -986,7 +1028,8 @@ def satellites(out, uc, cen, uc_iso, only=None):
     ctree = STRtree(centres)
     add = collections.defaultdict(list)
     for a in range(len(ids)):
-        if a in inside or uc.GC_POP_TOT_2025[a] >= MIN_POP or (uc_iso[a] != only if only else uc_iso[a] in FUA_COUNTRIES):
+        is_big = ids[a] in big_ids if big_ids is not None else uc.GC_POP_TOT_2025[a] >= MIN_POP
+        if a in inside or is_big or (uc_iso[a] != only if only else uc_iso[a] in FUA_COUNTRIES):
             continue
         near = ctree.query(geom[a], predicate="dwithin", distance=SAT_GAP)
         if not len(near):
@@ -3001,9 +3044,11 @@ def far_towns(by, ids):
     return out
 
 
-def fua_centres(iso, least):
-    """Country `iso`'s GHS-FUAs of `least` people or more (2015) and each one's biggest urban centre (UCDB R2024A,
-    its centroid in the FUA): [(FUA index, FUA name, FUA people, centre name, centre polygon)], Mollweide."""
+def fua_centres(iso, least, min_fua=None):
+    """Country `iso`'s GHS-FUAs of `min_fua` (default `least`) people or more (2015) and each one's biggest
+    urban centre (UCDB R2024A, its centroid in the FUA): [(FUA index, FUA name, FUA people, centre name,
+    centre polygon)], Mollweide."""
+    floor = least if min_fua is None else min_fua
     fua, fgeom = load_fua()
     lay = "GHS_UCDB_THEME_GENERAL_CHARACTERISTICS_GLOBE_R2024A"
     uc = pyogrio.read_dataframe(UCDB, layer=lay, columns=["ID_UC_G0", "GC_UCN_MAI_2025", "GC_POP_TOT_2025"])
@@ -3012,7 +3057,7 @@ def fua_centres(iso, least):
     cid, ctree = list(cen.ID_UC_G0), STRtree(list(cen.geometry))
     out = []
     for f in range(len(fua)):
-        if fua.Cntry_ISO[f] != iso or fua.FUA_p_2015[f] < least:
+        if fua.Cntry_ISO[f] != iso or fua.FUA_p_2015[f] < floor:
             continue
         inside = [ug[cid[int(c)]] for c in ctree.query(fgeom[f], predicate="contains") if cid[int(c)] in ug]
         if inside:
@@ -3079,12 +3124,12 @@ def centre_name(geom, unit_name=""):
     return None
 
 
-def big_fuas(zby, ids, iso, least=FUA_WHOLE):
+def big_fuas(zby, ids, iso, least=FUA_WHOLE, census=False):
     """T-1984: country `iso`'s GHS-FUAs of `least` people or more whose units (FUA_SHARE of their free people in it)
     among `ids` hold `least` free people too: ({unit: (FUA index, name)} of those units, {(FUA index, name): {unit:
     its free people in the FUA's biggest urban centre}} over `ids`); the name is the centre's, else the FUA's."""
     fua, fgeom = load_fua()
-    cs = fua_centres(iso, least)
+    cs = fua_centres(iso, least, CENSUS_PRE_SHARE * least if census else least)
     centres = {f: g for f, _, _, _, g in cs}
     # the centre's name, its bracketed common name first (UCDB's "Bayamón [San Juan]"), else the FUA's
     label = {f: centre_label(c, n) for f, n, _, c, _ in cs}
@@ -3655,6 +3700,73 @@ def check_cover(ext, before, pk_all, changes, pop):
     return bad
 
 
+def densest_free(units):
+    """(pop, x, y, unit id) of the densest free 1 km pixel across `units` (from each unit's `px`)."""
+    best = None
+    for u in units:
+        x, y, p = u.px
+        if len(p) and (best is None or p.max() > best[0]):
+            i = int(np.argmax(p))
+            best = (float(p[i]), x[i], y[i], u.id)
+    return best
+
+
+def assign_free_metros(cand, free_units, held_geoms, pk, all_units):
+    """T-5058: assign free units to candidate 1M-by-census metros whose peak is not already inside a
+    held unit or remaining pack, by the same UNIT_SHARE / peak fallback / bridge_metro rule as `assign`.
+    Returns [(metro dict, [units], free people)] for each candidate holding at least MIN_POP free people."""
+    covered = list(held_geoms) + [q["geom"] for q in pk.values()]
+    ctree = STRtree(covered) if covered else None
+    active = [m for m in cand if ctree is None or not len(ctree.query(m["peak"], predicate="intersects"))]
+    if not active:
+        return []
+    owner, out = {}, collections.defaultdict(list)
+    for u in free_units:
+        u.share = {}
+        if u.px is None or u.free <= 0:
+            continue
+        x, y, p = u.px
+        best = (0.0, None)
+        for m in active:
+            if m["area"].intersects(u.geom):
+                s = float(p[contains_xy(m["area"], x, y)].sum()) / u.free
+                if s > 0:
+                    u.share[m["key"]] = s
+                if s > best[0]:
+                    best = (s, m["key"])
+        if best[0] >= UNIT_SHARE:
+            owner[u.id] = best[1]
+            out[best[1]].append(u)
+    for m in active:
+        if out.get(m["key"]):
+            continue
+        u = next((u for u in free_units if u.id not in owner and u.geom.contains(m["peak"])), None)
+        if u is not None:
+            owner[u.id] = m["key"]
+            out[m["key"]].append(u)
+    if any(len(v) > 1 for v in out.values()):
+        others = Land([(u.id, u.geom) for u in all_units])
+        for key in [k for k, v in out.items() if len(v) > 1]:
+            add, back = bridge_metro(key, out[key], [u for u in free_units if u.id not in owner], others)
+            for u in add:
+                owner[u.id] = key
+            for u in back:
+                owner.pop(u.id, None)
+            if add or back:
+                out[key] = [u for u in out[key] if u.id not in {b.id for b in back}] + add
+                log(f"  {key}: in pieces, {len(add)} units bridge it ({', '.join(u.name for u in add)}), "
+                    f"{len(back)} given back ({', '.join(u.name for u in back)})")
+    kept = []
+    for m in active:
+        us = out.get(m["key"])
+        if not us:
+            continue
+        n = sum(u.free for u in us)
+        if n >= MIN_POP:
+            kept.append((m, sorted(us, key=lambda u: -u.free), n))
+    return sorted(kept, key=lambda t: -t[2])
+
+
 def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     """Whole-country cover (T-723): for each country, its units held by no plan row and by no pack
     (half their people), those under ZONE_MIN_DENSITY (or out of the rule's `reach`) left as dead
@@ -3685,6 +3797,8 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
     used = set(pk) | {c["id"] for c in json.loads(REGISTRY.read_text(encoding="utf-8"))["cities"]}
     used |= {r["id"] for r in rows} | retired_ids()
     order = max(r.get("order", 0) for r in rows)
+    census_set = set(census_isos()) if pop.census else set()
+    ne = None
     changes = []
     took_all = {iso: taken_units(st, iso) for iso in isos3}  # before the loop sets the state's units on the de facto lines
     for iso in isos3:
@@ -3820,8 +3934,60 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             gap_ids |= set(gap_why)
             dead = [d for d in dead if d["unit"] not in gap_why]
             free += [i for i in gap_why if i not in free]
+        # T-5058: cities over 1M by census in free units are planned as metro rows (no 1.5M zone cap)
+        new_metro_rows, new_metro_feats = {}, {}
+        if pop.census and iso in census_set and free:
+            fua, fgeom = load_fua()
+            if ne is None:
+                ne = countries()
+            uc, cen, uc_iso = load_ucdb(ne)
+            if iso in st["europe"] or iso in FUA_COUNTRIES:
+                cand, big_ids = fua_metros(pop, fua, fgeom, {iso}, census={iso}), None
+            else:
+                cand, big_ids = ucdb_metros(pop, uc, cen, uc_iso, fua, fgeom, isos={iso}, census={iso})
+            if cand:
+                satellites(cand, uc, cen, uc_iso, only=iso, big_ids=big_ids)
+                measure(pop, cand)
+                picked = assign_free_metros(cand, [by[i] for i in free], [by[i].geom for i in held if i in by], pk, units)
+                for m, us, n in picked:
+                    g = polygonal(union_all([u.geom for u in us]))
+                    cut = [q["geom"] for q in pk.values() if q["geom"].intersects(g)]
+                    if cut:
+                        g = polygonal(g.difference(union_all(cut)))
+                    ll = to_ll(g)
+                    best = densest_free(us)
+                    lon, lat = INV.transform(best[1], best[2])
+                    tz = COUNTRY_TZ.get(iso) or tf.timezone_at(lng=lon, lat=lat) or tf.closest_timezone_at(lng=lon, lat=lat)
+                    name = m["name"]
+                    if not latin(name):
+                        name = next((s for s in m["alt_names"] + [us[0].name] if latin(s)), name)
+                    name = centre_label(name, name)
+                    cid = make_id(name, used)
+                    order += 1
+                    arch, module = (ARCHETYPE[iso][0], rule["module"]) if rule.get("module") else ARCHETYPE.get(iso, ("D", None))
+                    row = {"order": order, "id": cid, "name": name, "status": "planned",
+                           "region": "uk" if iso == "GBR" else ("europe" if iso in st["europe"] else "world"),
+                           "countries": [iso], "iso2": a2.get(iso), "people": round(n),
+                           "origin": [round(lon, 4), round(lat, 4)], "tz": tz, "utc_offset": std_offset(tz),
+                           "extracts": extracts(ll, ex, kids), "archetype": arch, "module": module,
+                           "units": {iso: [u.id for u in us]}, "bbox": [round(v, 3) for v in ll.bounds],
+                           "source": {**m["source"], "census_metro": "T-5058"}}
+                    sr = solve_region(iso, us[0])
+                    if sr:
+                        row["solve_region"] = sr
+                    if relax := carried_relax(row["units"][iso], iso, list(old.values())):
+                        row["gate_relax"] = relax
+                    new_metro_rows[cid] = row
+                    new_metro_feats[cid] = {"type": "Feature",
+                                            "properties": {"order": order, "id": cid, "name": name, "people": row["people"]},
+                                            "geometry": mapping(shapely.set_precision(ll, 1e-5))}
+                    held |= set(row["units"][iso])
+                    log(f"  census metro (T-5058): {order} {cid} {name}: {n / 1e6:.2f}M, {len(us)} units ({', '.join(u.name for u in us)})")
+                if new_metro_rows:
+                    free = [i for i in free if i not in held]
+        plan_rows = rows + list(new_metro_rows.values())
         # T-1088: unbuilt metro rows take the free units commuting into them
-        metros = {r["id"]: r for r in rows if r.get("kind") != "zone" and iso in (r.get("units") or {})}
+        metros = {r["id"]: r for r in plan_rows if r.get("kind") != "zone" and iso in (r.get("units") or {})}
         grow = {k: r for k, r in metros.items() if r.get("status", "planned") == "planned"}
         flows = commute_flows(iso)
         grown, belts, remnants, joined = {}, {}, {}, {}
@@ -3841,7 +4007,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             r.setdefault("source", {})[key] = {**info, "units": had + add}
             grown[k] = (r, {"type": "Feature", "properties": {"order": r["order"], "id": k, "name": r["name"], "people": r["people"]},
                             "geometry": mapping(shapely.set_precision(ll, 1e-5))})
-        fill, fill_islands = metro_fill_picks(iso, by, empty, dead, rows, pk)
+        fill, fill_islands = metro_fill_picks(iso, by, empty, dead, plan_rows, pk)
         if fill:
             dead = [d for d in dead if d["unit"] not in fill]
             for k in sorted(set(fill.values())):
@@ -3853,7 +4019,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 log(f"  {metros[k]['name']} ({k}) takes {len(add)} units under the floor it borders: "
                     + ", ".join(f"{by[i].name} {by[i].free:,.0f}" for i in add) + " (T-3375)")
         if flows and grow:
-            zone_ids = {r["id"] for r in rows if r.get("kind") == "zone"}
+            zone_ids = {r["id"] for r in plan_rows if r.get("kind") == "zone"}
             areas = {i: k for i, k in in_pack.items() if k is not None and k not in zone_ids}
             areas.update({i: k for k, r in metros.items() for i in r["units"][iso]})
             belts = metro_belts(flows, by, free, grow, areas)
@@ -3870,7 +4036,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
         for i, k in in_pack.items():
             if k is not None:
                 fixed_units[k].append(i)
-        for r in rows:
+        for r in plan_rows:
             mine = (grown[r["id"]][0] if r["id"] in grown else r).get("units", {}).get(iso)
             if r["id"] in old or not (mine or (not r.get("units") and r["id"] in pk and cc.get(r["id"]) == a2.get(iso))):
                 continue
@@ -3930,9 +4096,9 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
         big = rule.get("big_km2", BIG_ZONE_KM2)
         city_pop = rule.get("city_pop", CITY_POP)
         cities = city_units(zunits, zfree, city_pop)
-        (whole, core), fua_zones = big_fuas(zby, zfree, iso, rule.get("fua_whole", FUA_WHOLE)) if FUA_WHOLE else ({}, {}), {}
+        (whole, core), fua_zones = big_fuas(zby, zfree, iso, rule.get("fua_whole", FUA_WHOLE), pop.census and iso in census_set) if FUA_WHOLE else ({}, {}), {}
         alone_min = ALONE_MIN.get(iso, ZONE_ALONE_MIN)
-        takers = {r["id"] for r in rows if (r.get("units") or {}).get(iso) and not held_row(r) and r["id"] not in old}
+        takers = {r["id"] for r in plan_rows if (r.get("units") or {}).get(iso) and not held_row(r) and r["id"] not in old}
         arms_to = {}
         groups, lines = zone_groups(zunits, zfree, region, floor, cap, rule.get("contiguous", False), fixed, travel,
                                     fixed_units, big, cities, rule.get("join_km", 0.0), whole, core, fua_zones,
@@ -3988,7 +4154,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                     dead.append({"unit": i, "name": by[i].name, "people": round(by[i].free), "alone": True})
         lead_of = {lead: sorted((zby[g] for g in ids), key=lambda u: -u.free) for lead, ids in groups.items()}
         groups = {lead: [m for g in ids for m in members[g]] for lead, ids in groups.items()}
-        kept_zoned = keep_zoned(iso, was_zoned, by, groups, lead_of, members, grown, joined, rows, held, in_pack, take, lines)
+        kept_zoned = keep_zoned(iso, was_zoned, by, groups, lead_of, members, grown, joined, plan_rows, held, in_pack, take, lines)
         dead = [d for d in dead if d["unit"] not in kept_zoned]
         log(f"{iso}: {len(units)} units, {len(held)} in plan rows ({len(kept)} zone rows kept), {len(free)} free, {len(dead)} dead space "
             f"(under {min_density:g} a km2{f' or under {reach[1]:,} within {reach[0]:g} km' if reach else ''}: "
@@ -3998,8 +4164,12 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             log(ln)
         was = {tuple(sorted(r["units"][iso])): r for r in old.values()}
         # the names rows keeping their units keep (T-5057), taken before any new row can take one
-        names = {r["name"] for r in kept} | {was[k]["name"] for k in {tuple(sorted(ids)) for ids in groups.values()} if k in was}
+        names = {r["name"] for r in kept} | {r["name"] for r in new_metro_rows.values()} | {was[k]["name"] for k in {tuple(sorted(ids)) for ids in groups.values()} if k in was}
         out, feats = [], []
+        for cid in sorted(new_metro_rows, key=lambda k: new_metro_rows[k]["order"]):
+            r, f = grown.pop(cid, (new_metro_rows[cid], new_metro_feats[cid]))
+            out.append(r)
+            feats.append(f)
         carry = carried_names(iso, list(old.values()), by, groups)
         for lead, ids in sorted(groups.items(), key=lambda kv: -sum(by[i].free for i in kv[1])):
             us = sorted((by[i] for i in ids), key=lambda u: -u.free)
@@ -4008,15 +4178,7 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             if cut:
                 g = polygonal(g.difference(union_all(cut)))
             ll = to_ll(g)
-            def densest(units):
-                best = None
-                for u in units:
-                    x, y, p = u.px
-                    if len(p) and (best is None or p.max() > best[0]):
-                        i = int(np.argmax(p))
-                        best = (float(p[i]), x[i], y[i], u.id)
-                return best
-            best = densest(us)
+            best = densest_free(us)
             # the most populous unit with a name in Latin script (Taiwan's file has some in Chinese only); a
             # group of units, the one holding the origin (T-1191: Korea's dong lines put Jeju city's people
             # in Seogwipo's Namwon-eup)
@@ -4026,10 +4188,10 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
                 byname = [top] + [g for g in byname if g is not top]
             named = [u for u in byname if latin(zone_name(u.name, iso))] or byname
             if level is None:  # T-1762: the origin is in the unit the zone is named after, not on a far border village
-                best = densest(named[:1]) or best
+                best = densest_free(named[:1]) or best
             fz = fua_zones.get(lead)
             if fz:  # T-1984: a big GHS-FUA's zone takes its name, and its origin from the FUA's own units
-                best = densest([by[m] for u in byname if whole.get(u.id) == fz for m in members[u.id]]) or best
+                best = densest_free([by[m] for u in byname if whole.get(u.id) == fz for m in members[u.id]]) or best
                 us = [by[best[3]]] + [u for u in us if u.id != best[3]]  # the unit it leads with holds its origin
             lon, lat = INV.transform(best[1], best[2])
             tz = COUNTRY_TZ.get(iso) or tf.timezone_at(lng=lon, lat=lat) or tf.closest_timezone_at(lng=lon, lat=lat)
@@ -4152,6 +4314,8 @@ def plan_zones(isos3, out_path=None, replan=False, redo_hand=False):
             rec["kept_zoned"] = {"task": "T-4743", "units": kept_zoned}
         if fill or fill_islands:
             rec["metro_fill"] = {"task": "T-3375", "picks": fill, "islands": fill_islands}
+        if new_metro_rows:
+            rec["census_metros"] = {"task": "T-5058", "ids": sorted(new_metro_rows)}
         changes.append({"iso": iso, "replan": replan, "old": {k: r["units"][iso] for k, r in old.items()},
                         "shipped": [k for k, r in old.items() if r.get("status") == "shipped"],
                         "metros": {k: grow[k]["units"][iso] for k in grown},

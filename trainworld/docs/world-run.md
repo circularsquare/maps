@@ -369,7 +369,11 @@ Hand packs (the US metros, lon, par, tor, sao, the Japan metros) are not plan ro
     people of, and the FUA around its population-weighted centre; centres sharing a FUA are one
     metro. In Europe (geoBoundaries' continent: Russia in, Turkey out), FUAs over 1M instead; in
     the US too, planned alone from US counties only (`world_plan.py metros --countries US`,
-    docs/zones.md 2).
+    docs/zones.md 2). In countries with census totals (`world_plan.census_isos`), the 1M threshold
+    is measured on the census-scaled population grid inside each centre or FUA rather than UCDB's
+    satellite count, and `plan_zones` promotes any uncovered city whose free units hold 1M+ people
+    to a metro row before zoning the rest (T-5058: Adana, like Konya and Gaziantep, has no 1.5M
+    zone cap).
     A smaller urban centre outside every metro's area whose edge lies within 3 km of a metro's
     own centres (in Europe, the centres inside its FUA) joins the nearest such metro's area, since
     GHS-FUA gives a town grown up to a metro a FUA of its own (Ikorodu beside Lagos; T-556).
