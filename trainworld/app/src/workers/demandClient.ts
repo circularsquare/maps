@@ -1065,7 +1065,7 @@ class DemandClient {
     this.mktMem = 0;
     this.holding?.seed(costs);
     queueMicrotask(() => this.releaseView()); // after the camera's move to the save's view, which follows this call
-    if (this.failed || xy.length < 2) return;
+    if (this.failed || xy.length < 2) { this.ahead = null; return; }
     this.asides.endFocus(); // (a game picked while another loaded)
     this.asides.endAside();
     this.asides.dropSide();
@@ -1134,11 +1134,16 @@ class DemandClient {
     if (open.length) this.closeFull([], open);
   }
 
+  /** A whole-game load is in hand: its stations ahead have arrived, its hold is armed, or its solve's hold has not ended yet. */
+  private inGameLoad(): boolean {
+    return !!this.hold || gameLoadArmed() || !!(this.ahead && !this.ahead.arrived);
+  }
+
   /** T-276: nearby zones open for their bubbles only after the startup load and outside a loaded
    * game's clock hold, so they never hold the clock; they show no loading bar and a solve never
    * waits for them. T-325: they open bare unless a station reaches them. */
   private nearbyOpen(): boolean {
-    return startup.peek() === "ready" && !this.hold;
+    return startup.peek() === "ready" && !this.inGameLoad();
   }
 
   // --- Loading only what is needed (T-149) -------------------------------------------------------
@@ -1388,7 +1393,7 @@ class DemandClient {
     knownReach: () => this.knownReach(),
     withoutBroken: (ids) => this.withoutBroken(ids),
     viewedSet: () => this.viewedSet(),
-    waiting: () => this.failed || !!this.hold || !!this.cacheSolve || !!(this.ahead && !this.ahead.arrived),
+    waiting: () => this.failed || this.inGameLoad() || !!this.cacheSolve,
     clearSums: () => { this.queries.lastReg.clear(); this.queries.lastAir.clear(); },
     isOpen: (id) => this.opened.has(id),
     relevelable: (id) => this.opened.has(id) && this.fetching.has(id),
@@ -1418,24 +1423,18 @@ class DemandClient {
     if (!reached) return null;
     const keep = new Set<string>([...this.viewedSet(), ...nearbyZones.peek(), ...reached]);
     for (const id of this.marketZones(this.latest())) keep.add(marketItem(id));
-    // T-4202: while a save loaded in a running game has its network on the way, the reach above is the last game's: the
-    // packs opening ahead for the save (`stationsAhead`) stay, or each worker opens them twice
-    const a = this.ahead;
-    if (a && !a.arrived) {
-      for (const id of this.prefetched) keep.add(id);
-      for (const id of a.markets) keep.add(marketItem(id));
-    }
     return keep;
   }
 
   /** Close the packs no longer needed (CLOSE_MS, KEEP_SPARE), and bare copies the solves have made
-   * redundant. Not before startup has finished nor in a loaded game's hold; `?perfOff=close` never. */
+   * redundant. Not before startup has finished nor while a game is loading (`inGameLoad`); `?perfOff=close` never. */
   private sweep() {
     clearTimeout(this.closeTimer);
     this.closeTimer = 0;
     if (perfOff("close") || this.failed || startup.peek() === "failed") return;
     // (T-1366: tried again after, as nothing else may ask: a still view in a paused game, an earlier game's markets)
-    if (this.ready < this.workers.length || this.held || startup.peek() !== "ready" || this.hold) return void (this.closeTimer = setTimeout(() => this.sweep(), MEM_RETRY_MS) as unknown as number);
+    // (T-1634, T-4202: not while a save is loading ahead of its network or held, when `knownReach` is still the last game's)
+    if (this.ready < this.workers.length || this.held || startup.peek() !== "ready" || this.inGameLoad()) return void (this.closeTimer = setTimeout(() => this.sweep(), MEM_RETRY_MS) as unknown as number);
     const keep = this.keepSet();
     if (!keep) return;
     const now = performance.now();
@@ -1867,7 +1866,7 @@ class DemandClient {
   }
   /** outside a load, with a final result shown */
   private bareAfterFinal(): boolean {
-    return !this.hold && !gameLoadArmed() && !(this.ahead && !this.ahead.arrived) && !!demandView.peek()?.final;
+    return !this.inGameLoad() && !!demandView.peek()?.final;
   }
 
   /** The zones whose bubbles are drawn: the zone in view and those beside it. */
