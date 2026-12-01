@@ -1268,3 +1268,80 @@ fn t5089_spread_near_adjacent_stations_preserves_clearance() {
     let bot_south = pushes.iter().filter(|p| p.piece == bot).find(|p| near(p.s[1], 2150.0)).expect("bottom south pushed across overlapping platform");
     assert!(near(bot_south.s[0], 1900.0) && near(bot_south.s[1], 2150.0), "{bot_south:?}");
 }
+
+/// T-5127: placing an island platform station right at the dead end of a double track (clicking the dead-end node,
+/// `kind == 1`, or within 5 m of it on the edge) places an anchor with island faces and parts the tracks all the way
+/// to the dead end instead of falling back to an unspread end-node station.
+#[test]
+fn t5127_dead_end_double_track_island_station_spreads_tracks() {
+    use crate::track::net::{push_at, FACE_LEFT, FACE_RIGHT};
+
+    // 1. Clicking dead-end node a (kind = 1) and dead-end node b (kind = 1) on a 4 km double track
+    let mut a = api();
+    let e = route(&mut a, 2);
+    let len = a.w.net.edge_len[e as usize];
+    let (na, nb) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
+    assert_eq!(a.add_station_as(1, na, 0.0, 0.0, 200, "West".into(), TEMPLATE_ISLAND, 2, 0.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.platform_len(na), 0, "dead-end node stays a plain loose end");
+    let sw = a.last_stations()[0];
+    assert!(a.w.net.anchor_of(sw).is_some(), "placed as an anchor");
+    assert_eq!(a.station_faces(sw), vec![0, FACE_RIGHT, 1, FACE_LEFT], "island faces");
+    assert_eq!(a.station_slots(sw), vec![0, 1], "spread slots");
+    assert!(a.w.net.drawn_by_track(e), "piece drawn track by track");
+    let pw = a.w.net.station_spread(sw).unwrap();
+    assert_eq!(pw.len(), 2, "{pw:?}");
+    for p in &pw {
+        assert!(near(p.d.abs(), 3.0), "each track pushed 3 m: {p:?}");
+        assert!(near(p.s[0], 0.0) && near(p.l[0], 0.0), "open to dead end a: {p:?}");
+        assert!(p.l[1] > 50.0, "rejoin S on inner side: {p:?}");
+        assert!(near(push_at(p, 0.0, len), p.d), "spread reaches s=0: {p:?}");
+    }
+
+    assert_eq!(a.add_station_as(1, nb, 0.0, 0.0, 200, "East".into(), TEMPLATE_ISLAND, 2, len, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.platform_len(nb), 0, "dead-end node b stays a plain loose end");
+    let se = a.last_stations()[0];
+    let pe = a.w.net.station_spread(se).unwrap();
+    assert_eq!(pe.len(), 2, "{pe:?}");
+    for p in &pe {
+        assert!(near(p.d.abs(), 3.0), "each track pushed 3 m: {p:?}");
+        assert!(near(p.s[1], len) && near(p.l[1], 0.0), "open to dead end b: {p:?}");
+        assert!(p.l[0] > 50.0, "rejoin S on inner side: {p:?}");
+        assert!(near(push_at(p, len, len), p.d), "spread reaches s=len: {p:?}");
+    }
+    assert_eq!(a.spreads().len(), 4 * 9, "all 4 pushes exported to map");
+
+    // 2. Clicking on the edge within 5 m of the dead end (hits joint_at -> anchor_clear_of)
+    let mut b = api();
+    let eb = route(&mut b, 2);
+    assert_eq!(b.add_station_as(3, eb, 2.0, 0.0, 200, "NearEnd".into(), TEMPLATE_ISLAND, 2, 2.0, 0.0), 0, "{}", b.issues());
+    let sb = b.last_stations()[0];
+    assert!(b.w.net.anchor_of(sb).is_some(), "near-end edge click placed as anchor");
+    let pb = b.w.net.station_spread(sb).unwrap();
+    assert_eq!(pb.len(), 2, "{pb:?}");
+    assert!(pb.iter().all(|p| near(p.s[0], 0.0) && near(p.l[0], 0.0) && near(p.d.abs(), 3.0)), "{pb:?}");
+
+    // 3. Dead end with a plain joint inside the platform length (80 m + 1000 m): unjoins and spreads to dead end
+    let mut c = api();
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 80.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let e0 = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    let (end_a, mid_j) = (c.w.net.edge_a[e0 as usize], c.w.net.edge_b[e0 as usize]);
+    assert_eq!(c.add_route(&[1.0, mid_j as f64, 80.0, 0.0, 0.0, 0.0, 0.0, 1080.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+    assert_eq!(c.add_station_as(1, end_a, 0.0, 0.0, 200, "Joined".into(), TEMPLATE_ISLAND, 2, 0.0, 0.0), 0, "{}", c.issues());
+    let sc = c.last_stations()[0];
+    let pc = c.w.net.station_spread(sc).unwrap();
+    assert_eq!(pc.len(), 2, "{pc:?}");
+    assert!(pc.iter().all(|p| near(p.s[0], 0.0) && near(p.l[0], 0.0) && near(p.d.abs(), 3.0)), "{pc:?}");
+
+    // 4. Dead-end island refused when a parallel track blocks the spread
+    let mut d = api();
+    let k = d.w.net.k_at(0.0);
+    let ed = route(&mut d, 2);
+    let nd = d.w.net.edge_a[ed as usize];
+    d.set_route_kind(3);
+    assert_eq!(d.add_route(&[0.0, 0.0, 0.0, -8.0 * k, 0.0, 0.0, 0.0, 4000.0, -8.0 * k, 0.0], &[], 2, false), 0, "{}", d.issues());
+    d.set_route_kind(0);
+    assert_ne!(d.preview_station_as(1, nd, 0.0, 0.0, 200, TEMPLATE_ISLAND, 2, 0.0, 0.0), 0);
+    assert!(d.issues().contains("NoRoomToSpread"), "{}", d.issues());
+    assert_ne!(d.add_station_as(1, nd, 0.0, 0.0, 200, "Blocked".into(), TEMPLATE_ISLAND, 2, 0.0, 0.0), 0);
+    assert!(d.issues().contains("NoRoomToSpread"), "{}", d.issues());
+}
