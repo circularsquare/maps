@@ -258,8 +258,8 @@ only reach stations on it. The city panel counts these trips as "No route" until
   to $5.50, and a driver's day comes to about $14. The long trips between cities pay none.
 - Going to school, all of the above counts twice: pupils don't drive, a parent drives them and
   makes the trip too. So school trips walk and take the train more. University counts once.
-- Everyone can drive. "Walking" also stands for cycling and short bus trips (one reason its share
-  runs above the census's), and "car" for driving, taxis and longer bus trips. The trip explorer's
+- Everyone can drive. "Walking" also stands for cycling (one reason its share
+  runs above the census's), and "car" for driving and taxis. The trip explorer's
   Walk and Drive rows say so in their hovers.
 
 ### Between cities (the car and the plane against the train)

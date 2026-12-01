@@ -146,8 +146,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   Then **Tracks**, a stepper from 1 to 16 showing the count the tool lays: 1 and 2 pick Single and Double track, 3 and up
   More with that count, which one stroke lays as one piece [T-3968, T-4776]. The count buttons are Single, Double and
   More (named with the count last picked, **6 tracks** say), each setting its count from any other; More lights for 3 to 16
-  and shows the count, which the stepper sets [T-5033, T-5047]. Then **Track spacing** (hover "Space between parallel tracks,
-  center to center."), a stepper through 4, 5, 6, 8, 10, 12, 16 and 20 m (any value from 4 to 20 m typed in the shown unit),
+  and shows the count, which the stepper sets [T-5033, T-5047]. Then **Track spacing** (hover "Space between parallel tracks."),
+  a stepper through 4, 5, 6, 8, 10, 12, 16 and 20 m (any value from 4 to 20 m typed in the shown unit),
   4 m by default (`build.spacing`, `TrackApi::set_track_spacing`, stored per track in `TrackRec::off`) [T-4865]. On a phone the speed
   button (showing the target max speed) opens all four, one labelled stepper each.
   There is no crossover tool, and the game adds none: the player draws crossing track [T-733, T-1688,
