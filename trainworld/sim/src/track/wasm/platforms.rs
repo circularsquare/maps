@@ -49,13 +49,56 @@ fn side_against(net: &Network, t: u32, p: u32) -> Option<u8> {
     [0u8, 1].into_iter().find(|&w| heading(net, p, w).is_some_and(|b| (a + PI - b).cos() > 0.0))
 }
 
+/// T-5122: the single platform side (0 or 1) that an exact line uses at end stop `k` of `d`.
+pub(super) fn exact_end_side(net: &Network, d: &LineData, k: usize) -> Option<u8> {
+    let s = *d.stops.get(k)?;
+    if d.stops.len() == 1 || d.path.is_empty() {
+        return d.ones.iter().find(|x| x.0 == s).and_then(|&(_, w)| (w < 2).then_some(w));
+    }
+    if k + 1 == d.stops.len() {
+        d.path.last().and_then(|&p| net.arrive_side(p))
+    } else {
+        d.path.first().and_then(|&p| net.leave_side(p).map(|w| 1 - w))
+    }
+}
+
+/// T-5122: on an exact line, a former simple terminus that becomes an interior stop after a new stop is added
+/// keeps only the single platform side it had, rather than implicitly auto-adding its opposite platform.
+pub(super) fn preserve_exact_ends(net: &Network, before: &LineData, d: &mut LineData, new_stops: &[u32]) {
+    if !before.exact || before.stops.len() < 2 || new_stops.len() <= before.stops.len() || closed(new_stops) {
+        return;
+    }
+    let old_n = before.stops.len();
+    for (old_k, &s) in [(0, &before.stops[0]), (old_n - 1, &before.stops[old_n - 1])] {
+        let now_interior = new_stops.iter().position(|&x| x == s).is_some_and(|k| k > 0 && k + 1 < new_stops.len());
+        if !now_interior || !net.can_one_stop(s) || net.station_upgrades(s) & crate::track::upgrades::TERMINAL != 0 {
+            continue;
+        }
+        if let Some(side) = exact_end_side(net, before, old_k) {
+            if net.side_places(s, side).len() < 2 {
+                d.ones.retain(|x| x.0 != s);
+                d.ones.push((s, side));
+            }
+        }
+    }
+}
+
 /// Whether line `d`'s trains stop at platform `side` of station `s`. At an end both of a through station's are
-/// (a stop there is served as any stop, T-3711); a station another stop picked for its other way (`LineData::picks`)
-/// has the platform that way.
+/// (a stop there is served as any stop, T-3711), except on an exact line at a simple terminus (no Terminal upgrade
+/// and 1 platform on this side), which uses only the single platform its trains arrive/depart on (T-5122); a station
+/// another stop picked for its other way (`LineData::picks`) has the platform that way.
 fn platform_on(net: &Network, d: &LineData, s: u32, side: u8) -> bool {
     let n = d.stops.len();
     if let Some(k) = d.stops.iter().position(|&x| x == s) {
-        if side == ONLY || k == 0 || k + 1 == n {
+        if side == ONLY {
+            return true;
+        }
+        if k == 0 || k + 1 == n {
+            if d.exact && net.station_upgrades(s) & crate::track::upgrades::TERMINAL == 0 && net.side_places(s, side).len() < 2 {
+                if let Some(w) = exact_end_side(net, d, k) {
+                    return w == side;
+                }
+            }
             return true;
         }
         return match d.ones.iter().find(|x| x.0 == s) {
@@ -165,8 +208,16 @@ impl TrackApi {
         let end = k == 0 || k + 1 == n;
         let mut stops = d.stops.clone();
         if !on {
-            // served the other way only: both ways again
-            d.ones.retain(|x| x.0 != station);
+            if end && d.exact && n >= 2 {
+                return 0;
+            }
+            if end && d.exact && n == 1 {
+                d.ones.retain(|x| x.0 != station);
+                d.ones.push((station, side));
+            } else {
+                // served the other way only: both ways again
+                d.ones.retain(|x| x.0 != station);
+            }
         } else if side != ONLY && !end && !d.ones.iter().any(|x| x.0 == station && x.1 < 2) {
             d.ones.retain(|x| x.0 != station);
             d.ones.push((station, 1 - side));
@@ -206,7 +257,8 @@ impl TrackApi {
         let tries = if pick.is_some() { 2 } else { 1 };
         for t in 0..tries {
             let last = t + 1 == tries;
-            let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+            let Some(before) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+            let mut d = before.clone();
             d.ones.retain(|x| x.0 != station);
             if let Some(w) = side {
                 d.ones.push((station, w));
@@ -233,6 +285,7 @@ impl TrackApi {
                 return 2;
             };
             let net = &self.w.net;
+            preserve_exact_ends(net, &before, &mut d, &stops);
             let Some((stops, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules(id)) else {
                 if !last {
                     continue;

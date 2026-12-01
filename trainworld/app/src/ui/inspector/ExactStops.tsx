@@ -13,8 +13,8 @@ import { StopToday } from "./LineInspector";
  * stations than the way out), the station the run stops at there */
 export interface Visit { run: number; place: number; node: number }
 
-/** `line_visits` (four numbers a visit) as the list's rows: only where trains stop, and the end where they turn back
- * once, since the way back starts at the platform the way out ends at */
+/** `line_visits` (four numbers a visit) as the list's rows: only where trains stop, and each simple terminus
+ * once, since the way back starts at the far terminus and ends back at the first */
 export function exactRows(v: ArrayLike<number>): Visit[] {
   const out: Visit[] = [];
   for (let k = 0; k + 3 < v.length; k += 4) {
@@ -24,6 +24,7 @@ export function exactRows(v: ArrayLike<number>): Visit[] {
     if (row.run === 1 && last?.run === 0 && last.node === row.node) continue;
     out.push(row);
   }
+  if (out.length > 1 && out[out.length - 1].node === out[0].node) out.pop();
   return out;
 }
 

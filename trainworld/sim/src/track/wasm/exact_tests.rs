@@ -209,3 +209,67 @@ fn exact_entries_that_name_no_rail_line_are_unread() {
     assert!(!a.w.net.line_exact[t as usize] && !a.line_exact(t));
     assert_ne!(a.set_line_exact(t, true), 0, "refused");
 }
+
+/// T-5122: on an exact line, a simple 2-track terminus lights only its 1 active platform (both only with a Terminal
+/// upgrade), extending past a terminus keeps only its 1 platform (no implicit opposite-direction stop), and clicking
+/// a one-way leg station adds no implicit pick on the other leg.
+#[test]
+fn t5122_exact_manual_rules_and_simple_termini() {
+    let mut w = world();
+    let e0 = node(&mut w, 0.0, 0.0, 0);
+    let a_n = node(&mut w, 1000.0, 0.0, 0);
+    let b_n = node(&mut w, 2000.0, 0.0, 0);
+    let c_n = node(&mut w, 3000.0, 0.0, 0);
+    let e1 = node(&mut w, 4000.0, 0.0, 0);
+    for (u, v) in [(e0, a_n), (a_n, b_n), (b_n, c_n), (c_n, e1)] {
+        edge(&mut w, u, v, &[], 0).unwrap();
+    }
+    for s in [a_n, b_n, c_n] {
+        station(&mut w, s, 200);
+    }
+    let mut t = api();
+    t.set_cash(1e9);
+    t.w = w;
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a_n, b_n], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0);
+
+    let on_sides = |api: &TrackApi, line: u32, s: u32| -> Vec<u8> {
+        api.line_platforms(line).chunks(6).filter(|c| c[0] as u32 == s && c[3] == 1.0).map(|c| c[1] as u8).collect()
+    };
+    // simple 2-track termini without Terminal upgrade: 1 lit platform each
+    assert_eq!(on_sides(&t, l, a_n).len(), 1, "start terminus lights 1 platform");
+    assert_eq!(on_sides(&t, l, b_n).len(), 1, "far terminus lights 1 platform");
+
+    // extending past B by clicking C's eastbound platform (side 0) must not implicitly add B's westbound platform
+    let c_side = on_sides(&t, l, b_n)[0];
+    assert_eq!(t.platform_stop(l, c_n, c_side as u32, 255), 0, "{}", t.issues());
+    assert_eq!(on_sides(&t, l, b_n), vec![c_side], "former terminus B keeps only 1 platform");
+    assert_eq!(on_sides(&t, l, c_n), vec![c_side], "new terminus C lights 1 platform");
+    // manual click on B's opposite platform adds it
+    assert_eq!(t.platform_stop(l, b_n, (1 - c_side) as u32, 255), 0, "{}", t.issues());
+    assert_eq!(on_sides(&t, l, b_n).len(), 2, "B now serves both ways after manual click");
+
+    // stale one-way entry at a terminus: click off B's eastbound platform (leaving westbound in ones),
+    // remove C so B becomes terminus lighting eastbound, then extend to C again -> B keeps lit eastbound
+    assert_eq!(t.platform_stop(l, b_n, c_side as u32, 255), 0, "{}", t.issues());
+    assert_eq!(on_sides(&t, l, b_n), vec![1 - c_side], "B now serves westbound only");
+    assert_eq!(t.take_stop(l, c_n), 0, "{}", t.issues());
+    assert_eq!(on_sides(&t, l, b_n), vec![c_side], "B as terminus lights eastbound despite stale ones");
+    assert_eq!(t.platform_stop(l, c_n, c_side as u32, 255), 0, "{}", t.issues());
+    assert_eq!(on_sides(&t, l, b_n), vec![c_side], "extending past B keeps lit eastbound, not stale westbound");
+
+    // with Terminal upgrade at C, both platforms of the wide terminus are lit
+    assert_eq!(t.set_station_upgrade(&[c_n], crate::track::upgrades::TERMINAL, true), 0, "{}", t.issues());
+    assert_eq!(on_sides(&t, l, c_n).len(), 2, "Terminal upgrade lights both platforms");
+
+    // one-way leg pair: clicking one leg on an exact line adds no implicit pick on the other leg,
+    // while an explicit shift-click (one_way_stop) still adds the opposite-leg pick
+    let (mut p, [p0, p1, n, s]) = super::oneleg_tests::pair(true, 40.0);
+    let m = super::oneleg_tests::new_line(&mut p, &[p0, p1]);
+    assert_eq!(p.set_line_exact(m, true), 0);
+    assert_eq!(p.add_stop(m, n), 0, "{}", p.issues());
+    assert!(p.w.net.line_picks(m).is_empty(), "no implicit pick on the opposite leg");
+    assert_eq!(p.one_way_stop(m, n), 0, "{}", p.issues());
+    assert_eq!(p.w.net.line_picks(m), &[(n, s)], "explicit shift-click adds the opposite-leg pick");
+}

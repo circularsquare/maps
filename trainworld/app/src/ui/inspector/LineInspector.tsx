@@ -53,7 +53,7 @@ import { hasUpgrade, UPGRADE, upgradeUpkeep } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
-import { ExactStops, ExactToggle } from "./ExactStops";
+import { exactRows, ExactStops, ExactToggle } from "./ExactStops";
 import { TRACK_SPECS } from "../../game/trackKinds";
 
 const stationsNow = (): ReadonlyMap<number, StationInput> => (world.value ? stationsByNum(world.value) : new Map());
@@ -1103,7 +1103,7 @@ function RailLineInspector({ id }: { id: string }) {
           </button>
         )}
         {(editingStops || st.exact) && (l.stops.length >= 2 || !!st.exact) && !renaming && <ExactToggle line={l.num} on={!!st.exact} send={stopEdit} />}
-        {editingStops && st.hand && (
+        {editingStops && st.hand && !st.exact && (
           <button class="btn text mini sort-stops" data-tip={tr("lineInspector.sortStopsTip")} onClick={sortStops}>{tr("lineInspector.sortStops")}</button>
         )}
         {!renaming && <span class="right muted small">{tr("cityDetails.boardingsToday")}</span>}
@@ -1138,7 +1138,7 @@ function RailLineInspector({ id }: { id: string }) {
     <>
       <LineTitle l={l} t={title} />
       <div class="sub muted flush">
-        {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: turned ? turned.rows.length : l.stops.length - (st.loop ? 1 : 0), distance: distance(st.km * 1000) })}
+        {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: exact ? exactRows(exact).length : turned ? turned.rows.length : l.stops.length - (st.loop ? 1 : 0), distance: distance(st.km * 1000) })}
       </div>
       {st.status === "planned" && l.stops.length >= 2 && (
         <div class="callout">

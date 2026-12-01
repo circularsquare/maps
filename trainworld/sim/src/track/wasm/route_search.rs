@@ -378,6 +378,10 @@ pub(super) fn best_insert_with(net: &Network, line: u32, station: u32, memo: &mu
     if !net.line_ok(line) {
         return None;
     }
+    // T-5122: exact lines use manual clicks only (never substitute another station or auto-add passes)
+    if net.line_exact[line as usize] {
+        return best_insert_exact(net, line, station, memo, rules);
+    }
     // T-3565: a line with one-way stations served once orders them by the track
     if !net.line_keeps_order(line) {
         if let Some(r) = legs::insert(net, net.line_stops(line), station, memo, rules) {
@@ -418,7 +422,7 @@ pub(super) fn best_insert_exact(net: &Network, line: u32, station: u32, memo: &m
         return None;
     }
     let (stops, path) = best_slot_among(net, old, &[station], memo, rules)?;
-    Some((every_pass(net, &stops, &path), path))
+    Some((if net.line_exact[line as usize] { stops } else { every_pass(net, &stops, &path) }, path))
 }
 
 /// `best_slot` over `stations`, each tried in every slot.

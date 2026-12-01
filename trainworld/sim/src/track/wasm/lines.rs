@@ -396,8 +396,10 @@ impl TrackApi {
     /// stop to that node, or takes the stop out where it is in use (`Network::stand_in`). A line never turns round a loop by itself; the right click does that (T-3140, `turn_end`).
     /// 2 when there is nowhere to put it.
     pub fn add_stop(&mut self, id: u32, station: u32) -> u32 {
-        if let Some(r) = self.stand_in_tap(id, station) {
-            return r;
+        if !self.line_exact(id) {
+            if let Some(r) = self.stand_in_tap(id, station) {
+                return r;
+            }
         }
         self.add_stop_with(id, station, None)
     }
@@ -765,7 +767,8 @@ impl TrackApi {
 impl TrackApi {
     /// `add_stop`, the stop's pick settled with `force` (`settle_picks`).
     fn add_stop_with(&mut self, id: u32, station: u32, force: Option<(u32, bool)>) -> u32 {
-        let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let Some(before) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        let mut d = before.clone();
         if self.port_clash(&d, &[station]) {
             return self.refuse(Issue::PortStop { line: id });
         }
@@ -785,6 +788,7 @@ impl TrackApi {
             self.money_short = None;
             return 2;
         };
+        super::platforms::preserve_exact_ends(&self.w.net, &before, &mut d, &stops);
         let Some((stops, path)) = edited_stops(&self.w.net, &stops, d.keeps_order(), d.rules(id)) else {
             let mut cand = d;
             cand.stops = stops;
@@ -869,8 +873,9 @@ pub(super) fn edited_stops(net: &Network, stops: &[u32], hand: bool, rules: Stop
         return Some(if hand { (stops, path) } else { straighten(net, &stops, &path, rules).unwrap_or((stops, path)) });
     }
     let n = path.len();
+    let exact = rules.line.is_some_and(|l| net.line_ok(l) && net.line_exact[l as usize]);
     if n == 0 || (0..n).any(|i| app_entry(path[i]) != app_entry(path[n - 1 - i]) ^ 1) {
-        return Some((every_pass(net, &stops, &path), path));
+        return Some((if exact { stops } else { every_pass(net, &stops, &path) }, path));
     }
     let sn = net.stop_nodes_for(&path, &stops);
     let at = super::super::net::match_stops(&sn.nodes, &stops, &net.stop_turns(&sn, &path))?;
@@ -925,7 +930,8 @@ fn settle_ones(net: &Network, id: u32, d: &mut LineData) -> bool {
             at.and_then(|at| if at > 0 { net.arrive_side(sn.arr[at - 1]) } else { net.leave_side(p[0]).map(|x| 1 - x) }).unwrap_or(0)
         };
         let mut best: Option<(usize, LineData)> = None;
-        for side in [now, 1 - now] {
+        let sides: &[u8] = if d.exact && w < 2 { &[now] } else { &[now, 1 - now] };
+        for &side in sides {
             let mut t = d.clone();
             t.ones[k].1 = side;
             let Some((st, path)) = edited_stops(net, &t.stops, t.keeps_order(), t.rules(id)) else { continue };
@@ -971,8 +977,14 @@ pub(super) fn settle_picks(net: &Network, id: u32, d: &mut LineData, force: Opti
     let (old, old_ones): (&[u32], &[(u32, u8)]) = if live { (net.line_stops(id), net.line_ones(id)) } else { (&[], &[]) };
     let n = old.len();
     let fresh = |s: u32| {
+        if force == Some((s, true)) {
+            return true;
+        }
+        if d.exact {
+            return false;
+        }
         let k = old.iter().position(|&x| x == s);
-        k.map_or(true, |k| (k == 0 || k + 1 == n) && !net.leg_stop(s)) || (old_ones.iter().any(|x| x.0 == s) && !d.ones.iter().any(|x| x.0 == s)) || force == Some((s, true))
+        k.map_or(true, |k| (k == 0 || k + 1 == n) && !net.leg_stop(s)) || (old_ones.iter().any(|x| x.0 == s) && !d.ones.iter().any(|x| x.0 == s))
     };
     let mut held = super::super::perdir::tidy_picks(&d.picks, &d.stops, &d.ones);
     if let Some((s, _)) = force {

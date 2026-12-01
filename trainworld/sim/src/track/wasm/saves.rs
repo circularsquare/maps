@@ -44,7 +44,7 @@ pub(super) fn split_eras(bytes: &[u8]) -> (&[u8], Option<(&[u8], bool, bool, boo
 fn stop_every_pass(net: &mut Network) -> bool {
     let mut changed = false;
     for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() {
+        if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_exact[l as usize] {
             continue;
         }
         let stops = every_pass(net, net.line_stops(l), net.line_path(l));

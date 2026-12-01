@@ -1915,6 +1915,11 @@ export class Tools {
       say(mobileDevice() ? tr("toolNotes.lineHint", { touch: true }) : tr("tools.lineHelp"));
       return;
     }
+    // T-5122: in exact mode, when platform circles are shown for a station, only clicking a circle toggles that platform
+    if (this.stops?.isExact() && this.stops.hasPlats(String(hit))) {
+      say(tr("tools.exactPlatHint", { touch: mobileDevice() }));
+      return;
+    }
     this.toggleStop(hit, e.originalEvent.shiftKey);
   }
 

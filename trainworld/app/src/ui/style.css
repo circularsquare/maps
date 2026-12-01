@@ -2008,7 +2008,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .plat-btn > .heading-chevron { position: absolute; left: 50%; top: 50%; margin: -8px 0 0 -8px; pointer-events: none;
   color: var(--mk-route-ring); }
 .plat-btn.on > .heading-chevron { color: var(--ct, #fff); }
-.plat-btn.on.numbered > .heading-chevron { color: var(--map-chev); filter: drop-shadow(0 0 1px var(--map-chev-halo)); }
+.plat-btn.on.numbered > .heading-chevron { color: var(--c); filter: drop-shadow(0 0 1.5px var(--map-casing, #fff)); }
 .plat-btn > .visit-num, .stop-mark > .visit-num { font-size: calc(var(--pd, var(--ms)) * 0.52); font-weight: 700;
   line-height: 1; color: var(--ct, #fff); letter-spacing: -0.03em; pointer-events: none; white-space: nowrap; }
 .plat-btn > .visit-num.tight, .stop-mark > .visit-num.tight { font-size: calc(var(--pd, var(--ms)) * 0.38); }

@@ -22,6 +22,7 @@ import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
 import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
 import { lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
+import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import { world } from "../game/world";
 import { exactRows } from "../ui/inspector/ExactStops";
 import { halfFill } from "./halfDot";
@@ -35,7 +36,7 @@ import { hoverStop } from "./lineToolAhead";
 import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
 import { hot, onHot, setToolHot } from "./hovered";
-import { buildVisitLabels, platsFit, resolveOverlaps, runHeadingAt, stationCircles, type CircleItem, type CirclePlat } from "./stopCircleLayout";
+import { buildVisitLabels, platsFit, resolveOverlaps, runHeadingAt, stationCircles, trackNumber, type CircleItem, type CirclePlat } from "./stopCircleLayout";
 import { touchInput } from "./touch";
 
 /** How a station stands to the line being edited. */
@@ -251,6 +252,7 @@ export class StopMarkers {
   private exact = false;
   private visits: number[] = [];
   private levels = new Map<string, number>();
+  private upgrades = new Map<string, number>();
   private hotPlat: string | null = null;
   private hotStation: string | null = null;
 
@@ -312,6 +314,7 @@ export class StopMarkers {
         this.loopWait = null;
         this.tiers = new Map();
         this.plats = new Map();
+        this.platKeys.clear();
         this.clearHot();
         this.hideTag();
         this.gapAsked++;
@@ -334,6 +337,7 @@ export class StopMarkers {
         this.vias = [];
         this.loopWait = null;
         this.plats = new Map();
+        this.platKeys.clear();
         this.clearHot();
         this.hideTag();
         return;
@@ -353,6 +357,7 @@ export class StopMarkers {
       this.box.classList.toggle("exact", this.exact);
       this.names = new Map(w.save.stations.map((s) => [s.id, s.name]));
       this.levels = new Map(w.save.stations.map((s) => [s.id, s.level]));
+      this.upgrades = new Map(w.save.stations.map((s) => [s.id, s.upgrades ?? 0]));
       // After an edit to the same line the worker's last tiers stand until its new answer, with only
       // the stops changed; the estimate disagrees with them past the line's ends, and showing it in
       // between made markers change and change back (T-648). With the stops as they were (another
@@ -557,6 +562,7 @@ export class StopMarkers {
             if (si === undefined) return null;
             return runHeadingAt(n, st, run, nodeId, n.stations[si * 3], n.stations[si * 3 + 1], this.edgesOf.by);
           },
+          (id) => hasUpgrade(this.upgrades.get(id), UPGRADE.terminal) || (this.plats.get(id)?.length ?? 0) > 2,
         )
       : null;
 
@@ -707,6 +713,8 @@ export class StopMarkers {
         m.el.remove();
         this.platMarks.delete(k);
       }
+    for (const id of this.platKeys.keys())
+      if (!this.tiers.has(id)) this.platKeys.delete(id);
     this.placeVias(n, size);
   }
 
@@ -770,6 +778,12 @@ export class StopMarkers {
   /** T-3981: the rail line being edited is on exact stops */
   isExact(): boolean {
     return this.line !== null && this.exact;
+  }
+
+  /** T-5122: whether station `id` currently shows individual platform circles */
+  hasPlats(id: string): boolean {
+    const keys = this.platKeys.get(id);
+    return !!keys?.some((k) => this.platMarks.get(k)?.shown);
   }
 
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
@@ -841,12 +855,14 @@ export class StopMarkers {
   /** What hovering a marker says: a stop's click, then its right click where that does something (T-3109). */
   private words(id: string, side: number | null = null, place = 0): string[] {
     const name = this.names.get(id) || t("stopMarkers.station");
-    // T-4749, T-3981: a platform circle's track + level and click, in place of the station's
-    const p = side === null ? undefined : this.plats.get(id)?.find((q) => q.side === side && q.place === place);
-    if (p) {
+    // T-4749, T-3981, T-5122: a platform circle's track number + direction + level and click, in place of the station's
+    const allPlats = side === null ? undefined : this.plats.get(id);
+    const p = allPlats?.find((q) => q.side === side && q.place === place);
+    if (p && allPlats) {
       const lv = this.levels.get(id) ?? 0;
+      const num = trackNumber(p, allPlats);
       const track = t("blueprint.withLevel", {
-        what: t("trackInspector.oneTrack", { bound: compass(p.heading) }),
+        what: t("stopMarkers.platformTrack", { num, bound: compass(p.heading) }),
         level: t("widgets.level", { level: levelLabel(lv) }),
       });
       const loop = this.tierOf(id) === "turn" ? [t("stopMarkers.rightLoopBack")] : this.tierOf(id) === "unturn" ? [t("stopMarkers.rightStopLooping")] : this.tierOf(id) === "close" ? [t("stopMarkers.rightClose")] : [];

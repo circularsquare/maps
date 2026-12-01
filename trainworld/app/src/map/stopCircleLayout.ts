@@ -220,6 +220,13 @@ export function runHeadingAt(
   return bestD2 < Infinity && (bestDx || bestDy) ? Math.atan2(-bestDy, bestDx) : null;
 }
 
+/** T-5122: canonical 1-based track number (1, 2, 3...) for a platform circle across its station. */
+export function trackNumber(p: CirclePlat, allPlats: readonly CirclePlat[]): number {
+  const uniq = [...new Set(allPlats.map((q) => q.across))].sort((a, b) => a - b);
+  const idx = uniq.indexOf(p.across);
+  return idx >= 0 ? idx + 1 : 1;
+}
+
 /** Map exact-mode visits to per-station and per-platform formatted number strings ("1", "3, 9"). */
 export function buildVisitLabels(
   visits: Visit[],
@@ -227,6 +234,7 @@ export function buildVisitLabels(
   platsByStation: ReadonlyMap<string, CirclePlat[]>,
   isPlatOn: (id: string, p: CirclePlat) => boolean,
   headingAt: (run: number, nodeId: number) => number | null,
+  allowRepeat?: (id: string) => boolean,
 ): { station: Map<string, string>; plat: Map<string, string> } {
   const byStation = new Map<string, { run: number; num: number }[]>();
   if (visits.length) {
@@ -274,9 +282,9 @@ export function buildVisitLabels(
       const key = `${id}/${chosen.side}/${chosen.place}`;
       (perPlat.get(key) ?? perPlat.set(key, []).get(key)!).push(item.num);
     }
-    // Far-end terminus on 2-track: exactRows merges the turnaround into one visit, so give the
-    // other lit platform the same stop number rather than leaving it blank.
-    if (list.length === 1) {
+    // T-5122: each exact stop number appears once; repeat across multiple lit platforms only for
+    // multi-track or wide-terminal platform choices, never arrive-and-teleport on a plain 2-track station.
+    if (list.length === 1 && allowRepeat?.(id)) {
       for (const p of onPlats) {
         const key = `${id}/${p.side}/${p.place}`;
         if (!perPlat.has(key)) perPlat.set(key, [list[0].num]);

@@ -1200,20 +1200,25 @@ a **Sort stops** button (hover "Put the stops in the order with the shortest rou
 `sort_stops`): the stops, each station once, go in again one at a time as clicks would add them, that
 order is taken when its route costs less, and the line follows the game's order again; one undo.
 
-**Exact stops** (T-4896, T-3981; `ExactStops.tsx`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md): while a rail line's stops are
+**Exact stops** (T-4896, T-3981, T-5122; `ExactStops.tsx`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md): while a rail line's stops are
 edited, or while it is on exact stops, the Stops heading has a **Use exact stops** toggle (hover "Specify each stop in
 order"), one edit (`lineExact`) and one undo each way, which changes no run, path or
-figure. An exact line keeps its stop order as a line ordered by hand does, and its list is a plain numbered list in
-running order (`line_visits`): the way out, then the way back, the end where trains turn back one row, a stop a run
-goes by left out; a stop's boardings (both ways') on its first row; no related lines, flat junction marks, times or
-row edits (its stops are edited on the map). While editing an exact line's stops, the map shows a circle per stop point
-automatically (one per track; a Spanish station's two platform edges on one track share one circle), anchored on its
-track, pushed apart along its platform within its length (and across stacked or crossing stations), tinted by track
-level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first; chosen circles
-show their visit number(s) in the line's colour (`inkOn`) with an outside direction chevron, and merge into a numbered
-station circle when zoomed out past `n * (d + 2) <= lengthM / mPerPx + d + 2`. Hovering a circle names its track and
-level and lights its station; Shift+click on a circle or track places a waypoint. Switching back says nothing, since
-nothing is dropped: an order made while exact stays as a hand order (`set_line_exact`).
+figure. An exact line keeps its stop order as a line ordered by hand does, takes manual clicks only (no implicit
+auto-added opposite-direction stops when extending past a terminus, no auto-picked opposite-leg stations, no auto-added
+loop passes), and its list is a plain numbered list in running order (`line_visits`): the way out, then the way back,
+each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run
+goes by left out; a stop's boardings (both ways') on its first row; no related lines, flat junction marks, times, Sort
+stops or row edits (its stops are edited on the map). While editing an exact line's stops, the map shows a circle per
+stop point automatically (one per track; a Spanish station's two platform edges on one track share one circle), anchored
+on its track, pushed apart along its platform within its length (and across stacked or crossing stations), tinted by
+track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first; chosen
+circles show their visit number(s) in the line's colour (`inkOn`) with a visible outside one-way direction chevron in
+the line's colour (each stop number appears once, repeating across platforms only for multi-track or Terminal-upgrade
+platform choices, never arrive-and-teleport on a plain 2-track station), and merge into a numbered station circle when
+zoomed out past `n * (d + 2) <= lengthM / mPerPx + d + 2`. Hovering a circle names its canonical track number (1, 2,
+3...), direction and level ("Track 1, Eastbound, Level -1") and lights its station; Shift+click on a circle or
+track places a waypoint. Switching back says nothing, since nothing is dropped: an order made while exact stays as a
+hand order (`set_line_exact`).
 
 A **new line** (T-1899) is one from New line until its stop editing first ends (Done, Enter, Escape,
 another tool or line). While it is new, each stop added or removed on the map sets its trains: high
