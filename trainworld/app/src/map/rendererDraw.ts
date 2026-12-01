@@ -13,6 +13,7 @@ import { backBaseOf, type NetworkBuffers } from "./network";
 import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./lineBands";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
+import { PlatGather, StationGather } from "./stationCull";
 import { DOUBLE_WIDTH, HOT_STATIONS, SEL_MAX, SEL_STRIDE, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
 import { hidden as vis } from "./visibility";
 import { TRACK_RGB, BAD_RGB, BP_MID_RGB, BP_RAIL_RGB, BP_RAIL_SHARE, BP_NARROW, TRAIN_PX, LINE_PX, HSR_WIDTH, HSR_STRIPE_PX, setSelLines, GHOST_MIN_PX, LANE_M, BAND_FOLD_PX, MUTE, BAND_GAP, smoothstep, laneState, passingState, CONFLICT_ZOOM, CROWD_RGB, TRACK_IN_BOX, StationGroups, DrawOptions, StrokeVao, GHOST_OUTLINE_PX } from "./rendererParts";
@@ -412,7 +413,8 @@ function ghostPass(rnd: NetworkRenderer, c: Ctx3) {
 }
 
 function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
-  const { zoom, dpr, opt, gl, n, uTime, lc, vp, wLine, wTrack, boxes, hidden, ring, boxLinePx, boxRingPx, pass, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, u, lanes, shades, trackStrokes } = c;
+  const { cam, zoom, dpr, opt, view, gl, n, uTime, a, lc, vp, wLine, wTrack, boxes, hidden, ring, boxLinePx, boxRingPx, pass, project, midX, midY, through, boxWhite, trackCap, cache, buses, stationsOff, u, lanes, shades, trackStrokes } = c;
+  rnd.stationInstances = 0;
   // the station buildings' hall crowds (T-2219), over the track and under the boxes
   if (!stationsOff) rnd.floors.drawHall(lc, vp, dpr, zoom, rnd.board && !hidden ? rnd.crowds.hall : null);
 
@@ -507,12 +509,56 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       else {
         rnd.crowdsAt = now;
         any = rnd.crowdsAny = rnd.crowds.update(n, rnd.board!, uTime, (c, dc) => {
-          if (rnd.crowdBuf) rewrite(rnd, rnd.crowdBuf, c);
-          if (rnd.dotCrowdBuf) rewrite(rnd, rnd.dotCrowdBuf, dc);
+          rnd.crowdVersion++;
+          if (rnd.stationCull) {
+            rnd.crowdBufStale = true;
+          } else {
+            rnd.crowdBufStale = false;
+            if (rnd.crowdBuf) rewrite(rnd, rnd.crowdBuf, c);
+            if (rnd.dotCrowdBuf) rewrite(rnd, rnd.dotCrowdBuf, dc);
+          }
         });
       }
     }
     const fills = any && boxes;
+    // T-5092: faint platform rectangles inside zoomed-in station boxes, matching side/island layout
+    const platAlpha = through && ((rnd.platCount > 0 && rnd.platVao && rnd.platProg) || rnd.wedgeCount > 0) ? 0.12 * smoothstep(14.5, 15.5, zoom) : 0;
+    // T-1763 Stage 2: cull Pass 0 stations & platforms to the view (cached while camera is still)
+    let p0Vao = rnd.stationVao, p0Count = n.stationCount, p0Annexes = rnd.annexes, p0HasCrowd = any, p0Culled = false;
+    let p0PlatVao = rnd.platVao, p0PlatCount = rnd.platCount;
+    if (!hidden && n.stationCount > 0) {
+      if (rnd.stationCull) {
+        const minHw = Math.max(boxHalfPxAtBoxZoom({ boxLinePx, boxRingPx }), pass?.half ?? 0, ring + 4);
+        const oneSpan = Math.max((rnd.stationStyle.one?.inner ?? 0) + (rnd.stationStyle.one?.outer ?? 0), (rnd.stationStyle.oneMid?.inner ?? 0) + (rnd.stationStyle.oneMid?.outer ?? 0));
+        const dotMax = Math.max(rnd.stationStyle.radius[0], rnd.stationStyle.radius[1], 0.3 * wLine / dpr + ring + 1);
+        const margin = boxes ? Math.ceil(4 * minHw + 2 * oneSpan + 3 * ring + 16) : Math.ceil(dotMax + 16);
+        const minLevel = zoom < 11 ? 1 : 0;
+        const q = rnd.stationIndex.query(n, cam, a, lc, vp[0] / dpr, vp[1] / dpr, margin, minLevel, !!view);
+        if (q.count >= 0) {
+          p0Culled = true;
+          const sg = (rnd.stationGather ??= new StationGather(gl, rnd.stationProg));
+          sg.sync(n, q.idx, q.count, q.seq, rnd.stationSelFlags, rnd.selVersion, rnd.crowds.crowds, rnd.crowds.dotCrowds, rnd.crowdVersion);
+          p0Vao = sg.vao;
+          p0Count = sg.count;
+          p0Annexes = sg.annexes;
+          p0HasCrowd = any && sg.hasCrowd;
+          if (platAlpha > 0 && rnd.platCount > 0 && rnd.platProg) {
+            const pg = (rnd.platGather ??= new PlatGather(gl, rnd.platProg));
+            pg.sync(n, rnd.stationIndex, q.idx, q.count, q.seq, rnd.stationSelFlags, rnd.selVersion);
+            p0PlatVao = pg.vao;
+            p0PlatCount = pg.count;
+          }
+        } else {
+          rnd.flushStationSelBuf();
+          rnd.flushCrowdBuf();
+        }
+      } else {
+        rnd.flushStationSelBuf();
+        rnd.flushCrowdBuf();
+      }
+    }
+    let p1Vao = rnd.stationVao, p1Count = n.stationCount, p1Annexes = rnd.annexes, p1HasCrowd = any;
+    let p1PlatVao = rnd.platVao, p1PlatCount = rnd.platCount;
     gl.useProgram(rnd.stationProg);
     gl.uniform1f(su.u_tint, any && !boxes ? 1 : 0);
     gl.uniform1f(su.u_mask, 0);
@@ -526,11 +572,20 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     // the annexes joined to the boxes (T-1416), in the same layers so box and annex are one
     // shape; no track runs through them
     const layerDraw = (pass: number, layer: number, withBridges: boolean, annexes = true) => {
-      gl.useProgram(rnd.stationProg);
-      gl.uniform1i(su.u_pass, pass);
-      gl.uniform1i(su.u_layer, layer);
-      gl.bindVertexArray(rnd.stationVao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n.stationCount);
+      const stVao = pass === 0 ? p0Vao : p1Vao;
+      const stCount = pass === 0 ? p0Count : p1Count;
+      const stAnnexes = pass === 0 ? p0Annexes : p1Annexes;
+      const hasExtra = pass === 0 && (rnd.standCount > 0 || rnd.movePlanStCount > 0 || rnd.planCount > 0);
+      if (stCount > 0 || hasExtra) {
+        gl.useProgram(rnd.stationProg);
+        gl.uniform1i(su.u_pass, pass);
+        gl.uniform1i(su.u_layer, layer);
+        if (stCount > 0) {
+          gl.bindVertexArray(stVao);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, stCount);
+          rnd.stationInstances += stCount;
+        }
+      }
       // T-4145: station boxes drawn ahead of the network, their centre lines from their own texture, never hovered
       if (rnd.standCount && rnd.standVao && pass === 0) {
         gl.uniform1i(su.u_hot_n, 0);
@@ -541,7 +596,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
-        gl.bindVertexArray(rnd.stationVao);
+        if (stCount > 0) gl.bindVertexArray(stVao);
       }
       // T-4864: planned station boxes under MovePlan, drawn in blueprint blue alongside laid stations
       if (rnd.movePlanStCount && rnd.movePlanStVao && pass === 0) {
@@ -553,7 +608,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
-        gl.bindVertexArray(rnd.stationVao);
+        if (stCount > 0) gl.bindVertexArray(stVao);
       }
       // T-5066: blueprint boxes for platforms added beside a constructed station
       if (rnd.planCount && rnd.planVao && pass === 0) {
@@ -565,13 +620,14 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
-        gl.bindVertexArray(rnd.stationVao);
+        if (stCount > 0) gl.bindVertexArray(stVao);
       }
-      if (annexes && boxes && rnd.annexes) {
+      if (annexes && boxes && stCount > 0 && stAnnexes) {
         for (const [kind, bit] of [[ANNEX_ROOM, ST_ROOM]]) {
-          if (!(rnd.annexes & bit)) continue;
+          if (!(stAnnexes & bit)) continue;
           gl.uniform1i(su.u_room, kind);
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n.stationCount);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, stCount);
+          rnd.stationInstances += stCount;
         }
         gl.uniform1i(su.u_room, 0);
       }
@@ -593,6 +649,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
           gl.bindVertexArray(rnd.wedgeRimVao);
           for (let k = 0; k < wedges.length; k++) {
             const w = wedges[k], fl = w.flags;
+            if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
             if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
             const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
             if (off) gl.uniform3f(rnd.wedgeRimU.u_rgb, 0.55, 0.55, 0.58);
@@ -607,6 +664,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
           gl.bindVertexArray(rnd.wedgeFillVao);
           for (let k = 0; k < wedges.length; k++) {
             const w = wedges[k], fl = w.flags;
+            if (pass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
             if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (pass === 1) || rnd.stationHidden(w.a)) continue;
             const bp = (fl & 2) !== 0, off = (fl & 8) !== 0;
             if (bp && !off) gl.uniform3f(rnd.wedgeFillU.u_rgb, 0.663, 0.804, 0.953);
@@ -634,18 +692,21 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       gl.stencilMask(0xff);
       gl.disable(gl.STENCIL_TEST);
     };
-    // T-5092: faint platform rectangles inside zoomed-in station boxes, matching side/island layout
-    const platAlpha = through && ((rnd.platCount > 0 && rnd.platVao && rnd.platProg) || rnd.wedgeCount > 0) ? 0.12 * smoothstep(14.5, 15.5, zoom) : 0;
     const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine;
     const singleHalf = 0.5 * (lanes.t * lt + (1 - lanes.t) * Math.min(wTrack, trackCap));
     const doubleOuter = lanes.t * (0.5 * G + 0.5 * lt) + (1 - lanes.t) * 0.5 * Math.min(wTrack, trackCap);
     const drawPlatforms = (stPass: number) => {
       if (platAlpha <= 0) return;
+      const pVao = stPass === 0 ? p0PlatVao : p1PlatVao;
+      const pCount = stPass === 0 ? p0PlatCount : p1PlatCount;
+      const hasPlats = pCount > 0 && pVao && rnd.platProg;
+      const hasWedges = rnd.wedgeCount > 0 && rnd.wedgePlatVao && n.stationWedges;
+      if (!hasPlats && !hasWedges) return;
       const pu = rnd.platU;
       gl.enable(gl.STENCIL_TEST);
       gl.stencilFunc(gl.EQUAL, stPass + 1, ~STENCIL_BIT & 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      if (rnd.platCount > 0 && rnd.platVao && rnd.platProg) {
+      if (hasPlats) {
         gl.useProgram(rnd.platProg);
         setCamera(gl, pu, lc);
         gl.uniform2f(pu.u_viewport, vp[0], vp[1]);
@@ -665,18 +726,19 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform3f(pu.u_rgb, 0, 0, 0);
         gl.uniform1f(pu.u_alpha, platAlpha);
-        gl.bindVertexArray(rnd.platVao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, rnd.platCount);
+        gl.bindVertexArray(pVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, pCount);
       }
-      if (rnd.wedgeCount > 0 && rnd.wedgePlatVao && n.stationWedges) {
+      if (hasWedges) {
         const vertsPer = (PLATFORM_POINTS - 1) * 6;
         gl.useProgram(rnd.wedgeFillProg);
         setCamera(gl, rnd.wedgeFillU, lc);
         gl.uniform3f(rnd.wedgeFillU.u_rgb, 0, 0, 0);
         gl.uniform1f(rnd.wedgeFillU.u_alpha, platAlpha);
         gl.bindVertexArray(rnd.wedgePlatVao);
-        for (let k = 0; k < n.stationWedges.length; k++) {
-          const w = n.stationWedges[k], fl = w.flags;
+        for (let k = 0; k < n.stationWedges!.length; k++) {
+          const w = n.stationWedges![k], fl = w.flags;
+          if (stPass === 0 && p0Culled && !rnd.stationIndex.isVisible(w.a) && !rnd.stationIndex.isVisible(w.b)) continue;
           if ((vis.blueprints && (fl & 2) !== 0) || rnd.drawnSelected(w.a) !== (stPass === 1) || rnd.stationHidden(w.a)) continue;
           gl.drawArrays(gl.TRIANGLES, k * vertsPer, vertsPer);
         }
@@ -688,9 +750,29 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     // shape with one outline (T-217), then the crowds and the track through them (T-236)
     for (const pass of [0, 1]) {
       if (pass === 0 && hidden) continue;
+      if (pass === 0 && p0Culled && p0Count === 0 && !rnd.standCount && !rnd.movePlanStCount && !rnd.planCount && !bridges && !connectors && !rnd.wedgeCount) continue;
       if (pass === 1) {
         const shapes = rnd.selectedShapes(project);
         if (!shapes.length) break;
+        if (rnd.stationCull && n.stationCount > 0) {
+          const selList = rnd.selectedDrawn();
+          if (selList.length > 1) selList.sort((x, y) => x - y);
+          const sg = (rnd.selStationGather ??= new StationGather(gl, rnd.stationProg));
+          sg.sync(n, selList, selList.length, rnd.selVersion, rnd.stationSelFlags, rnd.selVersion, rnd.crowds.crowds, rnd.crowds.dotCrowds, rnd.crowdVersion);
+          p1Vao = sg.vao;
+          p1Count = sg.count;
+          p1Annexes = sg.annexes;
+          p1HasCrowd = any && sg.hasCrowd;
+          if (platAlpha > 0 && rnd.platCount > 0 && rnd.platProg) {
+            const pg = (rnd.selPlatGather ??= new PlatGather(gl, rnd.platProg));
+            pg.sync(n, rnd.stationIndex, selList, selList.length, rnd.selVersion, rnd.stationSelFlags, rnd.selVersion);
+            p1PlatVao = pg.vao;
+            p1PlatCount = pg.count;
+          }
+        } else {
+          rnd.flushStationSelBuf();
+          rnd.flushCrowdBuf();
+        }
         // a selected building's outline goes round its floor, not its members' boxes (T-2219)
         if (floored) rnd.floors.drawSelected(new Set(rnd.selectedDrawn()), project, vp, dpr, zoom, rnd.ink);
         drawGlow(rnd, floored ? rnd.selectedShapes(project, true) : shapes, dpr, vp);
@@ -727,7 +809,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.disable(gl.STENCIL_TEST);
       }
       if (platAlpha > 0) drawPlatforms(pass);
-      if (fills) layerDraw(pass, 2, false);
+      if (fills && (pass === 0 ? p0HasCrowd : p1HasCrowd)) layerDraw(pass, 2, false);
       if (through) {
         gl.enable(gl.STENCIL_TEST);
         gl.stencilFunc(gl.EQUAL, pass + 1, ~STENCIL_BIT & 0xff);
@@ -1060,13 +1142,19 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
   const key = `${rnd.selectedStation}/${rnd.selectedAlsoKey}/${vis.v}`;
   if (key === rnd.selDrawnKey) return;
   rnd.selDrawnKey = key;
-  const flags = new Float32Array(Math.max(1, n.stationCount));
+  const flags = rnd.stationSelFlags.length >= n.stationCount ? rnd.stationSelFlags : (rnd.stationSelFlags = new Float32Array(Math.max(1, n.stationCount)));
   for (let i = 0; i < n.stationCount; i++) flags[i] = rnd.stationHidden(i) ? -1 : rnd.drawnSelected(i) ? 1 : 0;
-  if (rnd.stationSelBuf) rewrite(rnd, rnd.stationSelBuf, flags);
-  if (rnd.platSelBuf && rnd.platCount > 0) {
-    const pf = new Float32Array(rnd.platCount);
-    for (let k = 0; k < rnd.platCount; k++) pf[k] = flags[rnd.platStations[k]];
-    rewrite(rnd, rnd.platSelBuf, pf);
+  rnd.selVersion++;
+  if (rnd.stationCull) {
+    rnd.selBufStale = true;
+  } else {
+    rnd.selBufStale = false;
+    if (rnd.stationSelBuf) rewrite(rnd, rnd.stationSelBuf, flags.subarray(0, Math.max(1, n.stationCount)));
+    if (rnd.platSelBuf && rnd.platCount > 0) {
+      const pf = new Float32Array(rnd.platCount);
+      for (let k = 0; k < rnd.platCount; k++) pf[k] = flags[rnd.platStations[k]];
+      rewrite(rnd, rnd.platSelBuf, pf);
+    }
   }
   // a bridge or connector is selected with both its stations, and faded when either is a blueprint
   const pairFlags = (idx: ArrayLike<number>) => {

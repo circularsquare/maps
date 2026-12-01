@@ -559,6 +559,7 @@ in vec4 a_crowd;         // riders waiting (T-219): how full the platform's + an
                          // and whether that side is full (zw)
 in vec2 a_dcrowd;        // zoomed out (T-228): the station's fullest platform side, 0-1, and 1 if
                          // it is full
+in float a_idx;          // T-1763: canonical station index (for u_stline and u_hot_st when gathered)
 uniform highp sampler2D u_stline; // RG32F, per station ${PLATFORM_POINTS} texels: its track's centre line from the node (T-254)
 out vec2 v_p;            // in the platform's frame at its middle, px
 flat out vec3 v_size;    // half length, half width; 1 a waiting room, 3 a terminal
@@ -591,8 +592,9 @@ vec2 centreAt(vec2 q[${PLATFORM_POINTS}], float t) {
   return mix(q[f], q[f + 1], u - float(f));
 }
 void main() {
+  int stIdx = int(a_idx + 0.5);
   v_hot = 0.0;
-  for (int k = 0; k < ${HOT_STATIONS}; k++) if (k < u_hot_n && u_hot_st[k] == gl_InstanceID) v_hot = 1.0;
+  for (int k = 0; k < ${HOT_STATIONS}; k++) if (k < u_hot_n && u_hot_st[k] == stIdx) v_hot = 1.0;
   // T-3420: a hidden station (a_sel -1) is not drawn
   if (a_sel < -0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   v_dot = 0.0;
@@ -662,9 +664,9 @@ void main() {
     vec2 q[${PLATFORM_POINTS}];
     float total = 0.0;
     vec2 mn = vec2(1e20), mx = vec2(-1e20);
-    v_inst = gl_InstanceID;
+    v_inst = stIdx;
     for (int i = 0; i < ${PLATFORM_POINTS}; i++) {
-      q[i] = centrePoint(gl_InstanceID, i, a_st.xy, cs, along, across);
+      q[i] = centrePoint(stIdx, i, a_st.xy, cs, along, across);
       if (i > 0) total += length(q[i] - q[i - 1]);
       mn = min(mn, q[i]);
       mx = max(mx, q[i]);

@@ -15,7 +15,7 @@ function bandDiffers(bd: Int16Array, a: number, b: number): boolean {
 
 /** instances per culled chunk, and boxes per box of the next level up */
 export const CHUNK = 16;
-const FAN = 8;
+export const FAN = 8;
 /** a merged run's speeds (the Speed view's colour) stay within this many km/h of its first's */
 const SPEED_STEP = 10;
 /** longest run simplified as one, which bounds Douglas-Peucker's worst case */

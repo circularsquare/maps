@@ -29,6 +29,7 @@ import { OneWayChevrons } from "./oneWayMarks";
 import { StrokeCache } from "./strokeCache";
 import { StrokeGather } from "./strokeGather";
 import { TrainGather, TrainIndex } from "./trainCull";
+import { PlatGather, StationGather, StationIndex } from "./stationCull";
 import { perfOff } from "../perfFlags";
 import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
@@ -47,7 +48,7 @@ import { MARK_STRIDE } from "./markData";
 import { EPOCH_S, STAGE_WAIT_MS, TripArgs, LINE_PX, noBays, BAYS, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type StrokeBand } from "./rendererParts";
 export { EPOCH_S, laneState, passingState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
-import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
+import { texture, buffer, attrib, rewrite, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
 import { drawFrame, bindTrainTextures } from "./rendererDraw";
 import { updateTrainSounds } from "./trainSound";
 
@@ -508,6 +509,40 @@ export class NetworkRenderer {
   trainGather: TrainGather | null = null;
   /** train instances the last train pass drew (checks read it) */
   trainInstances = 0;
+  /** T-1763 Stage 2: off with `?perfOff=stationCull` */
+  stationCull = !perfOff("stationCull");
+  stationIndex = new StationIndex();
+  stationGather: StationGather | null = null;
+  selStationGather: StationGather | null = null;
+  platGather: PlatGather | null = null;
+  selPlatGather: PlatGather | null = null;
+  /** CPU copy of `stationSelBuf` (`-1` hidden, `0` unselected, `1` selected) and deferred upload flags */
+  stationSelFlags = new Float32Array(0);
+  selVersion = 0;
+  selBufStale = false;
+  crowdVersion = 0;
+  crowdBufStale = false;
+  /** station instances the last station pass drew (checks read it) */
+  stationInstances = 0;
+  /** Upload `stationSelFlags` to full `stationSelBuf` / `platSelBuf` if deferred (before full VAO draw). */
+  flushStationSelBuf() {
+    if (!this.selBufStale || !this.net) return;
+    this.selBufStale = false;
+    const n = this.net, flags = this.stationSelFlags;
+    if (this.stationSelBuf) rewrite(this, this.stationSelBuf, flags.subarray(0, Math.max(1, n.stationCount)));
+    if (this.platSelBuf && this.platCount > 0) {
+      const pf = new Float32Array(this.platCount);
+      for (let k = 0; k < this.platCount; k++) pf[k] = flags[this.platStations[k]];
+      rewrite(this, this.platSelBuf, pf);
+    }
+  }
+  /** Upload `crowds` to full `crowdBuf` / `dotCrowdBuf` if deferred (before full VAO draw). */
+  flushCrowdBuf() {
+    if (!this.crowdBufStale) return;
+    this.crowdBufStale = false;
+    if (this.crowdBuf) rewrite(this, this.crowdBuf, this.crowds.crowds);
+    if (this.dotCrowdBuf) rewrite(this, this.dotCrowdBuf, this.crowds.dotCrowds);
+  }
   /** T-1799: lines sharing track side by side; T-1886: the Settings switch, off by default (main.ts) */
   lineBands = false;
   trafficWidths = false;
@@ -531,6 +566,9 @@ export class NetworkRenderer {
     this.mainCache = this.snapCache = null;
     this.trainGather = null;
     this.lagBufStale = false;
+    this.stationGather = this.selStationGather = null;
+    this.platGather = this.selPlatGather = null;
+    this.selBufStale = this.crowdBufStale = false;
     const g = gl as unknown as Record<string, unknown> & { twCounted?: boolean };
     if (!g.twCounted) {
       g.twCounted = true;
@@ -922,6 +960,11 @@ export class NetworkRenderer {
     this.dotCrowdBuf = buffer(this, this.crowds.dotCrowds);
     attrib(this, this.stationProg, "a_dcrowd", this.dotCrowdBuf, 2, gl.FLOAT, 1);
     attrib(this, this.stationProg, "a_crowd", this.crowdBuf, 4, gl.FLOAT, 1);
+    attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(n.stationCount)), 1, gl.FLOAT, 1);
+    this.stationSelFlags = new Float32Array(Math.max(1, n.stationCount));
+    this.selVersion++;
+    this.crowdVersion++;
+    this.selBufStale = this.crowdBufStale = false;
     this.planVao = null;
     this.planLineTex = null;
     this.planCount = 0;
@@ -937,6 +980,7 @@ export class NetworkRenderer {
       attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(ps.count)), 1, gl.FLOAT, 1);
       attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(ps.count * 2)), 2, gl.FLOAT, 1);
       attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(ps.count * 4)), 4, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(ps.count)), 1, gl.FLOAT, 1);
       this.planLineTex = texture(this, ps.line.length >= P2 ? ps.line : new Float32Array(2), "rg32f", TEX_W);
       this.planCount = ps.count;
     }
@@ -1121,6 +1165,7 @@ export class NetworkRenderer {
         attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(Math.max(1, s.count)), this.aheadRes), 1, gl.FLOAT, 1);
         attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(Math.max(1, s.count) * 2), this.aheadRes), 2, gl.FLOAT, 1);
         attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(Math.max(1, s.count) * 4), this.aheadRes), 4, gl.FLOAT, 1);
+        attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(s.count), this.aheadRes), 1, gl.FLOAT, 1);
         gl.bindVertexArray(null);
         gl.bindBuffer(gl.ARRAY_BUFFER, null);
         this.standLineTex = texture(this, s.line.length >= P2 ? s.line : new Float32Array(2), "rg32f", TEX_W, this.aheadRes);
@@ -1537,6 +1582,7 @@ export class NetworkRenderer {
       attrib(this, this.stationProg, "a_sel", buffer(this, new Float32Array(Math.max(1, stations.count)), this.movePlanStRes), 1, gl.FLOAT, 1);
       attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(Math.max(1, stations.count) * 2), this.movePlanStRes), 2, gl.FLOAT, 1);
       attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(Math.max(1, stations.count) * 4), this.movePlanStRes), 4, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(stations.count), this.movePlanStRes), 1, gl.FLOAT, 1);
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       this.movePlanStLineTex = texture(this, stations.line.length >= P2 ? stations.line : new Float32Array(2), "rg32f", TEX_W, this.movePlanStRes);
@@ -1580,6 +1626,9 @@ export class NetworkRenderer {
     this.probeProg = this.probeVao = null;
     this.trainGather = null;
     this.lagBufStale = false;
+    this.stationGather = this.selStationGather = null;
+    this.platGather = this.selPlatGather = null;
+    this.selBufStale = this.crowdBufStale = false;
     this.tripEpoch = NaN;
     this.tripVersion = -1;
     this.init(this.gl);
@@ -1963,5 +2012,12 @@ export function stationReachStep(n: NetworkBuffers, prev: StationReach | null, c
   reachWork.calls++;
   reachWork.lastStations = touched;
   reachWork.stations += touched;
+  return out;
+}
+
+/** `[0, 1, ..., n - 1]` (or `[0]` when `n === 0`) for static station VAOs' `a_idx` attribute (T-1763). */
+function seqFloats(n: number): Float32Array {
+  const out = new Float32Array(Math.max(1, n));
+  for (let i = 0; i < n; i++) out[i] = i;
   return out;
 }
