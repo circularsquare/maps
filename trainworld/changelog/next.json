@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c215",
+      "text": "fixed selected island areas showing car and walking trips to destinations across the water",
+      "edited": null,
+      "hidden": false,
+      "task": "T-2256",
+      "by": "island-demand-parts",
+      "at": "2026-12-01T09:56:22Z",
+      "rev": 1,
+      "area": "demand",
+      "fix": true
+    },
+    {
       "id": "c214",
       "text": "ferry routes now find wider detours around peninsulas, and ferry waypoints work on touch screens",
       "edited": null,

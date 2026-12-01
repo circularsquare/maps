@@ -625,10 +625,6 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-3838 [P3] {L:islands} {after:seasia's world run} Places on the wrong landmass
   - Context: Found in the T-2216 design: 13 rows whose landmass differs from their pack's main land. Reggio Calabria sits on Sicily's, so Cosenza - Reggio (10,000 trips each way) has no car today; the Isle of Wight is joined to Great Britain; Naval (Biliran) isn't joined to Leyte. A pipeline and market-rows.json fix, about 1-2 h.
   - Other: notes/T-2216.md
-- T-2256 [P3] {L:islands} Island land-parts rule in local demand (taking, 2026-12-01, agent island-demand-parts)
-  - Context: Local demand still lacks the rule in far-end selection and the regional layer's commutes (intercity.rs, cross.rs).
-  - Goal: Sado and Salamis show no car or walk off the island.
-  - Other: notes/T-2256.md
 - T-1864 [P3] {L:solve-consistency} Barrier solves lose clean market clusters
   - Context: Barrier solves with 3 workers keep clean clusters, but T-1607 marks them all dirty.
   - Goal: Measure how often it happens, then decide whether to fix.
@@ -709,7 +705,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere
   - Context: Stage 1 landed (per-track picking, full-length S easing, curvature-limited manual crossovers, no auto-crossover on single-off-double). Next: Stage 2 single-track branch and merge anywhere, Stage 3 non-adjacent/scissors crossovers, Stage 4 conflicts and X icon.
   - Goal: Design then implement manual crossovers and arbitrary single-track branching and merging on tracks and bundles.
-- T-3865 [P4] {L:stops} Limited express
+- T-3865 [P4] {L:stops} Limited express (taking, 2026-12-01, agent limited-express-wiki)
   - Context: Your TODO.md, 11-20, from player suggestions: "what is limited express ? people occasionally request it. in japanese sense. i think we already support it?" Find out whether a skip-stop pattern with a fare multiple already covers it, and say so in the help or wiki; otherwise design for you first.
 - T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward
   - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
@@ -793,7 +789,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3970, in 0.5: a line on several tracks each way runs one share per track. Your 11-30 pick (option C): each share is a hidden line row the sim remakes at every edit, undo and load, never shown or in undo, saved only for its rates. Stages T-5001 to T-5005.
   - Goal: No second line the player ever sees; a 6-track line runs 3 shares; quad saves and NYC figures unchanged.
   - Other: notes/T-3970.md
-- T-5002 [P1] {L:quad-track} The app sees only the player's lines
+- T-5002 [P1] {L:quad-track} The app sees only the player's lines (taking, 2026-12-01, agent quad-shares-verify)
   - Context: Stage 3 of T-4986, any shape. The main thread still gets the hidden twin as a line for drawing, hiding, picking and the lines at a station. The clock worker keeps share rows for demand and fares and posts the player's lines; a share's trains, strokes and stations come under its line.
   - Goal: No twin id reaches the main thread; a quad line draws, hides and picks as one line.
   - Other: notes/T-4986.md "Stages"
