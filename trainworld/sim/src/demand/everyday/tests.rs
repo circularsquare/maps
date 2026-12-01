@@ -967,18 +967,20 @@ fn central_destinations_reach_a_dense_centre() {
 /// T-142: every registered pack's everyday layer opens; prints its opening time and, per
 /// purpose, outings a day, walk share and mean km against the pack's residents (the per-capita
 /// check in notes/T-142.md). `cargo test --release --features demand every_pack_everyday --
-/// --ignored --nocapture`; `TW_PACKS=lag,seo` for some packs only. The `gate:` line is what
-/// checks/pack_gate.py reads (T-538).
+/// --ignored --nocapture`; `TW_PACKS=lag,seo` for some packs only; `TW_PACKS_DIR` overrides
+/// `data/packs` so a built binary (`TW_EVERYDAY_EXE`) does not depend on its compile-time path.
+/// The `gate:` line is what checks/pack_gate.py reads (T-538).
 #[test]
 #[ignore]
 fn every_pack_everyday() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../data/packs");
-    let registry = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/game/registry.json");
-    let reg: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(registry).unwrap()).unwrap();
-    let mut ids: Vec<String> = reg["cities"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string()).collect();
-    if let Ok(only) = std::env::var("TW_PACKS") {
-        ids = only.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
-    }
+    let root = std::env::var("TW_PACKS_DIR").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../data/packs").to_string());
+    let ids: Vec<String> = if let Ok(only) = std::env::var("TW_PACKS") {
+        only.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+    } else {
+        let registry = concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/game/registry.json");
+        let reg: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(registry).unwrap()).unwrap();
+        reg["cities"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string()).collect()
+    };
     for city in &ids {
         let (h, b) = pack::load_raw(&format!("{root}/{city}.json")).unwrap();
         let t = now_ms();

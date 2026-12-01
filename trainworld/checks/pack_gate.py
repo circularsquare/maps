@@ -765,7 +765,7 @@ def joint_rates(ids):
 
 
 def _everyday_rates(ids):
-    env = dict(os.environ, TW_PACKS=",".join(ids), CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "1"))
+    env = dict(os.environ, TW_PACKS=",".join(ids), TW_PACKS_DIR=PACKS, CARGO_BUILD_JOBS=os.environ.get("CARGO_BUILD_JOBS", "1"))
     env["PATH"] = os.path.join(os.path.expanduser("~"), ".cargo", "bin") + os.pathsep + env["PATH"]
     exe = os.environ.get("TW_EVERYDAY_EXE")  # T-931: the runner's test binary, built once a run
     if exe and os.path.exists(exe):

@@ -1894,6 +1894,7 @@ class Run:
             self.sim_vs_head()
             try:
                 self.freeze_sim()
+                self.everyday = self.build_everyday()  # the re-gate's rates test (T-3682); built before the packs lock is held
                 with self.held("packs", "seamless solves"):
                     self.wait_gates()
                     moved = self.seams(L)
@@ -1911,6 +1912,8 @@ class Run:
                 self.report["fault"] = str(x)
                 print(f"\nRUN FAULT, the solves stop: {x}", flush=True)
             finally:
+                if self.everyday:
+                    self.everyday.unlink(missing_ok=True)
                 self.drop_frozen_sim()
             self.report["join_seconds"] = self.report["seconds"] = round(time.time() - t0)
             self.report["stopped"] = False
@@ -1997,7 +2000,9 @@ class Run:
                            f"\"<module> {{id}} <args>\" --force, T-1261), then this run again")
         bak = Path(f"{tag}-backup")
         self.backup(g, bak)
-        env = {"TW_EVERYDAY_EXE": str(self.everyday), "TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g)))} if self.everyday else {}
+        env = {"TW_QUIET_S": str(max(int(os.environ.get("TW_QUIET_S", QUIET_S)), 30 * len(g)))}
+        if self.everyday:
+            env["TW_EVERYDAY_EXE"] = str(self.everyday)
         # the re-gate compares against the packs just before this solve (an earlier group's solve changed its own)
         snap = Path(f"{tag}.snapshot.json")
         self.step("pack_gate", ["snapshot", str(snap)], f"{tag}.log", threads=1)

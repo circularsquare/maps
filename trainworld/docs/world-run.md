@@ -219,7 +219,7 @@ state's units, not geoBoundaries read afresh, T-1239); give a new country one wh
   are not run again: the pack is held unchanged, and they read files beside it that may be newer than
   its build (a water cache rebuilt since failed Kuala Terengganu, T-3656). The browser check is not part of it. The rates run on
   the test binary the run built, before the solve too: a rate already outside its range then is a WARN, only a
-  rate the solve pushed out FAILs (`TW_EVERYDAY_EXE`; `join` builds it before taking the packs lock, a failed build leaves
+  rate the solve pushed out FAILs (`TW_EVERYDAY_EXE`; `join` and `join --reseam` build it before taking the packs lock, a failed build leaves
   them SKIP with the reason, never a build per gate). A member missing from the snapshot gets the whole gate. A FAIL restores
   every member from the backup taken before. When only new packs FAIL,
   they park and the group is solved once more without them (a FAIL then parks every new pack of
