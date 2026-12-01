@@ -17,7 +17,10 @@ REPO = os.path.dirname(TW)
 SINCE = sys.argv[1] if len(sys.argv) > 1 else (datetime.now() - timedelta(days=30)).strftime('%Y-%m-%d')
 
 # file -> why it fails or cannot finish (do not list a check that merely needs a game running)
-BROKEN = {}
+BROKEN = {
+    'mark_taking.py': 'replaced by tools/tasks.py start; writes TASKS.md without tasks.lock or board-live.json (fails tasks.py check); delete in T-3457 stage 2',
+    't2169-shots.mjs': 'renders files from t2169-water.mjs, which no longer exists in the repo; delete in T-3457 stage 2',
+}
 # retired checks (moved to checks/old/): name -> why, written at the end of INDEX.md
 RETIRED = {
     't3137-lanes-parity.mjs (+ t3137-parity-digest.json)': 'T-3904: compared the lanes model with a frozen pre-lanes baseline (master a5d6a81a, 2026-11-11) to prove the refactor changed nothing. 13 sections now differ (capacity rows have 5 lanes where the baseline has 3, guard pairs, junction inspectors, lines figures), from later sim work on purpose, so it can only be rebaselined into a snapshot that fails on every sim change. Its job was the stage gate; t3137-single-join, t3137-way-switch and t3297-mirror keep guarding the behaviour. The lanes_parity bin stays (t3297-mirror uses it)',
@@ -33,7 +36,7 @@ KEEP = {
     'ceiling/': "Anita's two ceiling tests, the demand targets (notes/T-636.md); rerun after a sim rule change",
 }
 # helpers a check imports, or data a check reads: not checks themselves
-HELPERS = {'t1177-data.mjs', 't1966-layout.mjs', 'lib.mjs', 'static-serve.mjs', 'token_usage.py'}
+HELPERS = {'diagram-game.mjs', 'diagram-saves.mjs', 'lib.mjs', 'static-serve.mjs', 't1177-data.mjs', 't1966-layout.mjs', 't2291-load.mjs', 'token_usage.py'}
 FIRST_LINE = {}  # file -> text, for files with no header comment
 
 def kind_of(rel):
