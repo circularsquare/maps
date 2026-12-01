@@ -39,7 +39,7 @@ import { actions } from './actions.mjs';
 import { SEE, STATE } from './reads.mjs';
 
 /** the Playwright driver under the action layer (lib/actions.mjs lists what a driver has) */
-function playwrightDriver(page, input) {
+export function playwrightDriver(page, input = 'mouse') {
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // an exact name, else the same name followed by a button's key hint ("New line" is named "New lineN")
   const locate = async (t) => {
@@ -64,23 +64,45 @@ function playwrightDriver(page, input) {
     state: (name, arg) => page.evaluate(STATE[name], arg ?? null),
     // whole pixels: Chrome floors an event's fractional px, so a rounded one is within half a pixel of the point
     move: (x, y, { steps = 1 } = {}) => page.mouse.move(Math.round(x), Math.round(y), { steps }),
-    async press(x, y, { shift = false, ctrl = false, double = false } = {}) {
+    async press(x, y, { shift = false, ctrl = false, double = false, button = 'left' } = {}) {
       if (shift) await page.keyboard.down('Shift');
       if (ctrl) await page.keyboard.down('Control');
-      try { await page.mouse.click(Math.round(x), Math.round(y), { clickCount: double ? 2 : 1 }); } finally {
+      try { await page.mouse.click(Math.round(x), Math.round(y), { clickCount: double ? 2 : 1, button }); } finally {
+        if (ctrl) await page.keyboard.up('Control');
+        if (shift) await page.keyboard.up('Shift');
+      }
+    },
+    async drag(x0, y0, x1, y1, { steps = 12, shift = false, ctrl = false, button = 'left', holdMs = 80 } = {}) {
+      if (shift) await page.keyboard.down('Shift');
+      if (ctrl) await page.keyboard.down('Control');
+      try {
+        await page.mouse.move(Math.round(x0), Math.round(y0), { steps: 3 });
+        await page.mouse.down({ button });
+        await page.mouse.move(Math.round(x1), Math.round(y1), { steps });
+        if (holdMs > 0) await page.waitForTimeout(holdMs);
+        await page.mouse.up({ button });
+      } finally {
         if (ctrl) await page.keyboard.up('Control');
         if (shift) await page.keyboard.up('Shift');
       }
     },
     tap: (x, y) => page.touchscreen.tap(Math.round(x), Math.round(y)),
+    async box(t) {
+      const el = await one(t);
+      const b = await el.boundingBox({ timeout: 10000 }).catch(() => null);
+      if (!b) throw new Error(`can't find box of ${describe(t)}`);
+      return b;
+    },
     async control(t, how = {}) {
       const el = await one(t);
       try {
         if (how.file) {
           const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), el.click({ timeout: 10000 })]);
           await chooser.setFiles(how.file);
+        } else if (how.hover) {
+          await el.hover({ timeout: 10000 });
         } else if (input === 'touch') await el.tap({ timeout: 10000 });
-        else await el.click({ timeout: 10000 });
+        else await el.click({ timeout: 10000, modifiers: [...(how.shift ? ['Shift'] : []), ...(how.ctrl ? ['Control'] : [])] });
       } catch (e) { throw new Error(`can't press ${describe(t)}: ${e.message.split('\n')[0]}`); }
     },
     async fill(t, text) {

@@ -20,10 +20,18 @@
 //
 // `do` runs JS in the open game; a lone expression is its answer, else end with `return`. In scope:
 //   act, see, state      the harness (lib/play.mjs, lib/actions.mjs): act.camera(lngLat, zoom), act.click(name),
-//                        act.press(lngLat), act.key(k), act.tool(...), drawTrack, placeStation, newLine, see.panel(),
-//                        see.notes(), state.counts(), state.trips(), state.bubbles({ kind }), ...
+//                        act.press(lngLat), act.hover(p), act.drag(a, b), act.key(k), act.tool(...) (1-16 tracks,
+//                        spacing, station kind/template/tracks, select/delete modes), drawTrack, drawCrossover,
+//                        placeStation, construct, newLine, pickTrack, pickSlot, addTrack, setDirection, setOnlyFor,
+//                        makeTracks, splitTrack, moveNode, editStops, setExactStops, addWaypoint, removeWaypoint,
+//                        addExactStop, platformEdge, stationUpgrade; see.panel(), see.blueprintBar(),
+//                        see.platformPicture(), see.upgrades(), see.exactStops(), see.tags(), see.feedback(),
+//                        see.notes(), state.counts(), state.edgesFrom(), state.lines(), state.snapTargets(),
+//                        state.trackPoint(), state.snapAt(), state.dragHandles(), state.bonks(), state.movePlan(),
+//                        state.picked(), state.trips(), state.bubbles({ kind }), ...
 //   wait.final()         the demand final, then state.trips(); after `edits` it waits for a solve newer than them
 //   wait.panel(text)     a panel shown (holding `text`);  wait.selection(kind)  a selection (of that kind)
+//   wait.blueprintBar()  the selection bar (.blueprint-bar) shown
 //   wait.bubbles({ kind, n })  demand bubbles drawn (each with its lngLat to press)
 //   wait.lines(n)        n lines or more;  wait.days(n)  the clock n game days on (it must run; ~90 s a day at speed 2)
 //   wait.until(get, ok)  any condition (`get` async, `ok` on its value)
@@ -317,7 +325,14 @@ async function serve(conf) {
         out = { ok: true, ms: 0, result: await Promise.race([run, timeoutAt(deadline, `the ${what} call (its --timeout)`)]) };
       } catch (e) {
         out = { ok: false, ms: 0, error: String(e?.message ?? e).split('\n').slice(0, 3).join(' ') };
-        try { out.notes = (await g.see.notes()).map((n) => n.text); out.status = await g.see.status(); } catch {}
+        try {
+          out.notes = (await g.see.notes()).map((n) => n.text);
+          const tags = await g.see.tags();
+          if (tags.length) out.tags = tags.map((t) => (t.bad ? '[bad] ' : '') + t.text);
+          const lastSound = (await g.state.bonks()).last;
+          if (lastSound) out.lastSound = lastSound;
+          out.status = await g.see.status();
+        } catch {}
       }
       out.ms = Date.now() - t0;
       const errs = g?.pageErrors() ?? [];
@@ -368,6 +383,7 @@ async function serve(conf) {
     const wait = {
       final: async (o = {}) => { const t = await g.waitDemand({ polling: 250, after: editedAfter, ...o, timeout: left(o.timeout) }).then(() => g.state.trips()); if (editedAfter !== null && t.version > editedAfter) editedAfter = null; return t; },
       panel: (text = null) => until(() => g.see.panel(), (p) => !!p?.text && (!text || p.text.includes(text)), { what: `a panel${text ? ` with "${text}"` : ''}` }),
+      blueprintBar: () => until(() => g.see.blueprintBar(), Boolean, { what: 'the selection bar' }),
       selection: (kind = null) => until(() => g.state.selection(), (s) => !!s && (!kind || s.kind === kind), { what: `a selection${kind ? ` of kind ${kind}` : ''}` }),
       lines: (n) => until(() => g.state.counts(), (c) => c.lines >= n, { what: `${n} lines` }),
       bubbles: (o = {}) => until(() => g.state.bubbles(o), (b) => b.length >= (o.n ?? 1), { what: 'demand bubbles drawn', every: 300 }),

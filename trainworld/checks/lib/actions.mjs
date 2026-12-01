@@ -36,6 +36,10 @@ const TRACK_TYPES = { regular: 'Regular', hsr: 'High speed', tram: 'Tram', buswa
 const TRACK_COUNTS = { 1: 'Single track', 2: 'Double track', 4: '4 tracks' };
 const SNAPS = { streets: 'Snap to streets', real: 'Snap to real world network', roads: 'Snap to roads', beside: 'Snap beside track' };
 const TOOL_LABELS = { track: 'Track', station: 'Station', delete: 'Delete', select: 'Select' };
+const STATION_KINDS = { auto: 'Auto', rail: 'Train station', tram: 'Tram stop', bus: 'BRT station', port: 'Port' };
+const STATION_TEMPLATES = { side: 'Side platforms', island: 'Island platform', single: 'Single platform', draw: 'Draw platform' };
+const SELECT_MODES = { blueprint: 'Blueprints or track', track: 'Track only', demand: 'Demand' };
+const DELETE_MODES = { all: 'All tracks', one: 'One track' };
 const TABS = { build: 'Build', lines: 'Lines', stations: 'Stations', money: 'Finances', cities: 'Cities', settings: 'Settings', saves: 'Saved games' };
 const levelName = (l) => `Level ${l > 0 ? '+' + l : l < 0 ? '−' + -l : '0'}`;
 
@@ -47,20 +51,32 @@ export function actions(d) {
   const see = (name, arg) => d.see(name, arg);
   const state = (name, arg) => d.state(name, arg);
 
+  /** resolve either [lng, lat] or an edge aim hint { edge, slot?, frac? } to [lng, lat] */
+  async function resolvePoint(p) {
+    if (Array.isArray(p)) return p;
+    if (p && typeof p === 'object' && p.edge !== undefined) {
+      const pt = await state('trackPoint', { edge: p.edge, slot: p.slot ?? null, frac: p.frac ?? 0.5 });
+      if (!pt) throw new Error(`no trackPoint for ${JSON.stringify(p)}`);
+      return pt.lngLat;
+    }
+    throw new Error(`expected [lng, lat] or { edge, slot?, frac? }, got ${JSON.stringify(p)}`);
+  }
+
   /** page px of a point, refusing one a press would not reach the map at */
   async function at(p, why = 'press') {
-    const [s] = await state('toScreen', [p]);
-    if (!s.onMap) throw new Error(`can't ${why} at [${p}]: ${s.cover} is there (page px ${Math.round(s.x)}, ${Math.round(s.y)}); move the camera or close the panel`);
-    return s;
+    const pt = await resolvePoint(p);
+    const [s] = await state('toScreen', [pt]);
+    if (!s.onMap) throw new Error(`can't ${why} at [${pt}]: ${s.cover} is there (page px ${Math.round(s.x)}, ${Math.round(s.y)}); move the camera or close the panel`);
+    return { ...s, lngLat: pt };
   }
 
   /** a press at a lon/lat: a click with the mouse, a tap with a finger */
-  async function pressAt(p, { shift = false, ctrl = false } = {}) {
+  async function pressAt(p, { shift = false, ctrl = false, double = false, button = 'left' } = {}) {
     const s = await at(p);
     if (d.input === 'touch') await d.tap(s.x, s.y);
     else {
       await d.move(s.x, s.y, { steps: 4 });
-      await d.press(s.x, s.y, { shift, ctrl });
+      await d.press(s.x, s.y, { shift, ctrl, double, button });
     }
     await d.sleep(PRESS_SETTLE_MS);
     return s;
@@ -79,6 +95,20 @@ export function actions(d) {
     if (now.pressed[name] !== on) throw new Error(`the "${name}" switch would not turn ${on ? 'on' : 'off'}`);
   }
 
+  /** step a numeric stepper in `within` until its value parses to `want` */
+  async function stepTo(label, want, { within = '.tool-bar', count = true, maxSteps = 20 } = {}) {
+    const fewer = `${count ? 'Fewer' : 'Less'} ${label}`, more = `More ${label}`;
+    for (let i = 0; i < maxSteps; i++) {
+      const tb = await see('toolbar');
+      const cur = parseInt(tb.steppers?.[label] ?? '', 10);
+      if (cur === want) return cur;
+      if (!Number.isFinite(cur)) throw new Error(`stepper "${label}" not found on ${within}; have ${JSON.stringify(tb.steppers)}`);
+      await d.control({ name: cur < want ? more : fewer, within });
+      await d.sleep(40);
+    }
+    throw new Error(`stepper "${label}" did not reach ${want}`);
+  }
+
   const act = {
     /** move the camera to `center` [lng, lat] at `zoom`, then wait for the map to settle */
     async camera(center, zoom, { bearing, pitch } = {}) {
@@ -93,8 +123,14 @@ export function actions(d) {
 
     /**
      * Pick a build tool (track, station, delete, select) in the Build tab and set its bar's options, each
-     * pressed only when it differs: track `type` (regular, hsr, tram), `tracks` (1, 2, 4), `level` (-3..3; -5..5 with Settings' Use levels −5 to +5 ticked),
-     * `snap` ({ streets, real, roads, beside }: true or false each), `keepPlacing`, `ramp`; station `oneTrack`.
+     * pressed only when it differs:
+     * - track: `type` (regular, hsr, tram, busway), `tracks` (1..16), `level` (-3..3; -5..5 with Settings),
+     *   `spacing` (m), `targetSpeed`, `flyoverSpeed`, `advanced`, `snap` ({ streets, real, roads, beside }),
+     *   `keepPlacing`, `ramp`
+     * - station: `kind` (auto, rail, tram, bus, port), `template` (side, island, single, draw; or `oneTrack`),
+     *   `tracks` (2..16 when wideTrack), `lengthSteps` (+/- steps on station length)
+     * - select: `mode` (blueprint, track, demand)
+     * - delete: `mode` (all, one)
      */
     async tool(name, opts = {}) {
       const label = TOOL_LABELS[name] ?? name;
@@ -108,16 +144,44 @@ export function actions(d) {
           if ((await see('toolbar')).type !== want) await d.control({ name: want, within: '.track-bar' });
         }
         if (opts.level !== undefined) await setSwitch(levelName(opts.level), true);
-        if (opts.tracks) await setSwitch(TRACK_COUNTS[opts.tracks], true);
+        if (opts.tracks !== undefined) {
+          const n = Number(opts.tracks);
+          if (n === 1 || n === 2) await setSwitch(TRACK_COUNTS[n], true);
+          else if (n >= 3 && n <= 16) {
+            const tb = await see('toolbar');
+            if (tb.moreTracks === n && `${n} tracks` in tb.pressed) {
+              await setSwitch(`${n} tracks`, true);
+            } else {
+              if (!tb.advanced) await d.control({ css: '.track-bar button.tb-advanced' });
+              await stepTo('tracks', n, { within: '.track-bar', count: true });
+            }
+          } else throw new Error(`tracks wants 1..16, got ${opts.tracks}`);
+        }
+        const needAdv = opts.spacing !== undefined || opts.targetSpeed !== undefined || opts.flyoverSpeed !== undefined;
+        if (needAdv && !(await see('toolbar')).advanced) await d.control({ css: '.track-bar button.tb-advanced' });
+        if (opts.spacing !== undefined) await d.fill({ name: 'Type track spacing', within: '.track-bar', exact: false }, String(opts.spacing));
+        if (opts.targetSpeed !== undefined) await d.fill({ name: 'Type target max speed', within: '.track-bar', exact: false }, String(opts.targetSpeed));
+        if (opts.flyoverSpeed !== undefined) await d.fill({ name: 'Type flyover target max speed', within: '.track-bar', exact: false }, String(opts.flyoverSpeed));
+        if (opts.advanced !== undefined && (await see('toolbar')).advanced !== !!opts.advanced) {
+          await d.control({ css: '.track-bar button.tb-advanced' });
+        }
         for (const [k, on] of Object.entries(opts.snap ?? {})) await setSwitch(SNAPS[k] ?? k, on);
         if (opts.keepPlacing !== undefined) await setSwitch('Keep placing track', opts.keepPlacing);
         if (opts.ramp !== undefined) await setSwitch('Ramp over track you cross', opts.ramp);
       }
-      // T-3963: the station bar's templates (`oneTrack`: Single platform or Side platforms, as before)
-      const template = opts.template ?? (opts.oneTrack === undefined ? undefined : opts.oneTrack ? 'single' : 'side');
-      if (name === 'station' && template) {
-        await setSwitch({ side: 'Side platforms', island: 'Island platform', single: 'Single platform' }[template], true);
+      if (name === 'station') {
+        if (opts.kind) await setSwitch(STATION_KINDS[opts.kind] ?? opts.kind, true);
+        // T-3963: the station bar's templates (`oneTrack`: Single platform or Side platforms, as before)
+        const template = opts.template ?? (opts.oneTrack === undefined ? undefined : opts.oneTrack ? 'single' : 'side');
+        if (template) await setSwitch(STATION_TEMPLATES[template] ?? template, true);
+        if (opts.tracks !== undefined) await stepTo('tracks the station covers', Number(opts.tracks), { within: '.station-bar', count: true });
+        if (opts.lengthSteps) {
+          const btn = opts.lengthSteps > 0 ? 'More station length' : 'Less station length';
+          for (let i = 0; i < Math.abs(opts.lengthSteps); i++) { await d.control({ name: btn, within: '.station-bar' }); await d.sleep(40); }
+        }
       }
+      if (name === 'select' && opts.mode) await setSwitch(SELECT_MODES[opts.mode] ?? opts.mode, true);
+      if (name === 'delete' && opts.mode) await setSwitch(DELETE_MODES[opts.mode] ?? opts.mode, true);
       return see('toolbar');
     },
 
@@ -239,13 +303,306 @@ export function actions(d) {
     },
 
     /** press a control by its visible name (or aria-label), within a part of the page (a CSS selector) */
-    click: (name, { within, role = 'button', exact = true, nth } = {}) => d.control({ name, within, role, exact, nth }),
+    click: (name, { within, role = 'button', exact = true, nth, shift = false, ctrl = false } = {}) => d.control({ name, within, role, exact, nth }, { shift, ctrl }),
     /** type `text` into a field by its label (or a typed value's button) and press Enter */
     type: (name, text, { within, exact = false, nth } = {}) => d.fill({ name, within, exact, nth }, text),
     /** a key or chord, e.g. 'Enter', 'Escape', 'Control+Z' */
     key: (combo) => d.key(combo),
-    /** a press at a lon/lat, a click or a tap; `shift` and `ctrl` for the mouse */
+    /** a press at a lon/lat (or { edge, slot?, frac? }), a click or a tap; `shift`, `ctrl`, `double`, `button` for the mouse */
     press: pressAt,
+
+    /** T-5151: hover the pointer at `p` ([lng, lat] or { edge, slot?, frac? }) and return snap target + visible feedback */
+    async hover(p, { steps = 6, settleMs = 150 } = {}) {
+      const s = await at(p, 'hover');
+      await d.move(s.x, s.y, { steps });
+      if (settleMs > 0) await d.sleep(settleMs);
+      return { lngLat: s.lngLat, snap: await state('snapAt', s.lngLat), feedback: await see('feedback') };
+    },
+
+    /** T-5151: drag the pointer on the map from `from` to `to` (each [lng, lat] or { edge, slot?, frac? }) */
+    async drag(from, to, { steps = 12, shift = false, ctrl = false, holdMs = 100 } = {}) {
+      const b0 = await state('bonks');
+      const s0 = await at(from, 'drag start');
+      const s1 = await at(to, 'drag end');
+      await d.drag(s0.x, s0.y, s1.x, s1.y, { steps, shift, ctrl, holdMs });
+      await d.sleep(PRESS_SETTLE_MS);
+      return {
+        from: s0.lngLat, to: s1.lngLat,
+        movePlan: await state('movePlan'),
+        feedback: await see('feedback'),
+        bonks: await state('bonks', { since: b0.total }),
+      };
+    },
+
+    /** T-5151: pick track at `p` ([lng, lat] or { edge, slot?, frac? }) via real click, returning the selection bar */
+    async pickTrack(p, { shift = false, double = false, selectTool = false, mode = null, zoom = null, timeout = 5000 } = {}) {
+      const pt = await resolvePoint(p);
+      if (zoom !== null) await act.camera(pt, zoom);
+      if (selectTool || mode) {
+        await act.tool('select', mode ? { mode } : {});
+      } else if ((await see('toolbar')).tool) {
+        await d.key('Escape');
+      }
+      await pressAt(pt, { shift, double });
+      const bar = await until(d, () => see('blueprintBar'), Boolean, { timeout, what: 'the selection bar' }).catch(() => null);
+      return { ok: !!bar, bar, picked: await state('picked'), feedback: await see('feedback') };
+    },
+
+    /** T-5151: pick one track stroke (0-based from top) in the selection bar's TrackPicture */
+    async pickSlot(index) {
+      await d.control({ css: '.blueprint-bar .track-picture g.tp-track', nth: index });
+      await d.sleep(PRESS_SETTLE_MS);
+      return { ok: true, bar: await see('blueprintBar'), picked: await state('picked') };
+    },
+
+    /** T-5151: Add a track to the current selection via `.blueprint-bar` (`side`: null = Add a track button, 'top'|0 or 'bottom'|1 = TrackPicture +) */
+    async addTrack({ side = null, timeout = 8000 } = {}) {
+      const b0 = await state('bonks');
+      const e0 = (await state('counts')).edges;
+      if (side === 'top' || side === 0 || side === 'bottom' || side === 1) {
+        const idx = side === 'top' || side === 0 ? 0 : 1;
+        await until(d, () => see('blueprintBar'), (b) => b?.addSide?.[idx] && !b.addSide[idx].disabled, { timeout, what: `Add a track (${idx === 0 ? 'top' : 'bottom'}) to enable` });
+        await d.control({ css: '.blueprint-bar .track-picture button.tp-add', nth: idx });
+      } else {
+        await until(d, () => see('blueprintBar'), (b) => b?.addTrack && !b.addTrack.disabled, { timeout, what: 'Add a track button to enable' });
+        await d.control({ name: 'Add a track', within: '.blueprint-bar' });
+      }
+      await d.sleep(300);
+      return {
+        ok: true,
+        edgesBefore: e0,
+        edgesAfter: (await state('counts')).edges,
+        bar: await see('blueprintBar'),
+        feedback: await see('feedback'),
+        bonks: await state('bonks', { since: b0.total }),
+      };
+    },
+
+    /** T-5151: Flip or set direction on the current selection in `.blueprint-bar`: 'oneWay' | 'twoWay' | 'toggle' | 'flip' | 'reverse' | 'auto' */
+    async setDirection(mode = 'oneWay') {
+      const b0 = await state('bonks');
+      const bar = await see('blueprintBar');
+      if (!bar) throw new Error('setDirection wants track picked (.blueprint-bar open)');
+      const isOneWay = !!bar.pressed['Run trains one way'];
+      if (mode === 'toggle' || (mode === 'oneWay' && !isOneWay) || (mode === 'twoWay' && isOneWay)) {
+        await d.control({ name: 'Run trains one way', within: '.blueprint-bar' });
+      } else if (mode === 'flip' || mode === 'reverse') {
+        await d.control({ name: 'Reverse direction', within: '.blueprint-bar' });
+      } else if (mode === 'auto') {
+        await d.control({ name: 'Use automatic way', within: '.blueprint-bar' });
+      } else if (mode !== 'oneWay' && mode !== 'twoWay') {
+        throw new Error(`setDirection wants oneWay | twoWay | toggle | flip | reverse | auto, got ${mode}`);
+      }
+      await d.sleep(200);
+      return { ok: true, bar: await see('blueprintBar'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
+    },
+
+    /** T-5151: Set "Only for chosen lines" in `.blueprint-bar`: null/false/[] opens to all lines; string[] picks exactly those line names */
+    async setOnlyFor(lines) {
+      const b0 = await state('bonks');
+      let bar = await see('blueprintBar');
+      if (!bar) throw new Error('setOnlyFor wants track picked (.blueprint-bar open)');
+      const clear = !lines || (Array.isArray(lines) && !lines.length);
+      if (clear) {
+        if (bar.purpose.on) await d.control({ name: 'Only for chosen lines', within: '.blueprint-bar' });
+      } else {
+        const want = new Set(lines);
+        if (!bar.purpose.on) {
+          await d.control({ name: 'Only for chosen lines', within: '.blueprint-bar' });
+          bar = await until(d, () => see('blueprintBar'), (b) => b?.purpose?.on, { timeout: 4000, what: 'purpose lines to open' });
+        }
+        // turn wanted lines ON before turning unwanted lines OFF so the toggle never empties and auto-closes
+        for (const l of bar.purpose.lines) {
+          if (want.has(l.name) && !l.pressed) { await d.control({ name: l.name, within: '.blueprint-bar .purpose-lines' }); await d.sleep(100); }
+        }
+        bar = await see('blueprintBar');
+        for (const l of bar.purpose.lines) {
+          if (!want.has(l.name) && l.pressed) { await d.control({ name: l.name, within: '.blueprint-bar .purpose-lines' }); await d.sleep(100); }
+        }
+      }
+      await d.sleep(200);
+      return { ok: true, bar: await see('blueprintBar'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
+    },
+
+    /** T-5151: Make picked track single (1) or double (2) in `.blueprint-bar`; clicks Rebuild on built track when `rebuild` is true */
+    async makeTracks(n, { rebuild = true, timeout = 8000 } = {}) {
+      if (n !== 1 && n !== 2) throw new Error(`makeTracks wants 1 or 2, got ${n}`);
+      const b0 = await state('bonks');
+      const bar = await see('blueprintBar');
+      if (!bar) throw new Error('makeTracks wants track picked (.blueprint-bar open)');
+      await d.control({ name: TRACK_COUNTS[n], within: '.blueprint-bar' });
+      await d.sleep(150);
+      const after = await see('blueprintBar');
+      if (rebuild && after?.rebuild) {
+        await until(d, () => see('blueprintBar'), (b) => b?.rebuild && !b.rebuild.disabled, { timeout, what: 'Rebuild button to enable' });
+        await d.control({ name: 'Rebuild', within: '.blueprint-bar' });
+        await d.sleep(300);
+      }
+      return { ok: true, bar: await see('blueprintBar'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
+    },
+
+    /** T-5151: Split a track piece by adding a node: double-click at `p` ([lng, lat] or { edge, frac }), or via `.blueprint-bar`'s Add point button */
+    async splitTrack(p = null, { viaButton = false, timeout = 8000 } = {}) {
+      const b0 = await state('bonks');
+      const before = await state('counts');
+      if (viaButton || !p) {
+        await d.control({ name: 'Add point', within: '.blueprint-bar' });
+      } else {
+        if ((await see('toolbar')).tool) await d.key('Escape');
+        await pressAt(p, { double: true });
+      }
+      const ok = await until(d, () => state('counts'), (c) => c.nodes > before.nodes, { timeout, what: 'the track to split' }).then(() => true, () => false);
+      return {
+        ok,
+        nodesBefore: before.nodes,
+        nodesAfter: (await state('counts')).nodes,
+        feedback: await see('feedback'),
+        bonks: await state('bonks', { since: b0.total }),
+      };
+    },
+
+    /** T-5151: Move a blueprint or selected built node/station by dragging `from` -> `to`; optional `selectFirst`, `confirm`: 'construct'|'discard' */
+    async moveNode(from, to, { steps = 12, selectFirst = false, confirm = null, holdMs = 100 } = {}) {
+      const b0 = await state('bonks');
+      const p0 = await resolvePoint(from);
+      const p1 = await resolvePoint(to);
+      if (selectFirst) {
+        if ((await see('toolbar')).tool) await d.key('Escape');
+        await pressAt(p0);
+        await d.sleep(200);
+      }
+      const res = await act.drag(p0, p1, { steps, holdMs });
+      if (confirm === 'construct') {
+        const panel = await see('panel');
+        if (panel?.buttons?.some((b) => b.startsWith('Construct move'))) {
+          await d.control({ name: 'Construct move', exact: false, within: '#inspector' });
+        } else {
+          await act.construct();
+        }
+        await d.sleep(300);
+      } else if (confirm === 'discard') {
+        await d.control({ name: 'Discard move', exact: false, within: '#inspector' });
+        await d.sleep(300);
+      }
+      return {
+        ok: true,
+        from: p0, to: p1,
+        movePlan: await state('movePlan'),
+        feedback: await see('feedback'),
+        bonks: await state('bonks', { since: b0.total }),
+        drag: res,
+      };
+    },
+
+    /** T-5151: Draw a 2-click crossover (single track from `from` to `to`, each [lng, lat] or { edge, slot, frac }) via real pointer presses */
+    async drawCrossover(from, to, { settleMs = 400, timeout = 20000 } = {}) {
+      const b0 = await state('bonks');
+      const p0 = await resolvePoint(from);
+      const p1 = await resolvePoint(to);
+      const tb = await see('toolbar');
+      if (tb.tool !== 'Track' || !tb.pressed['Single track']) await act.tool('track', { tracks: 1 });
+      const res = await act.drawTrack([p0, p1], { settleMs, timeout });
+      return { ...res, from: p0, to: p1, bonks: await state('bonks', { since: b0.total }) };
+    },
+
+    /** T-5151: Enter or exit stop-editing mode on the open line panel */
+    async editStops(on = true) {
+      const panel = await see('panel');
+      if (!panel) throw new Error('editStops wants a line panel open');
+      const editing = panel.buttons.includes('Stop editing');
+      if (on && !editing) await d.control({ name: 'Edit stops', within: '#inspector' });
+      else if (!on && editing) await d.control({ name: 'Stop editing', within: '#inspector' });
+      await d.sleep(150);
+      return see('exactStops');
+    },
+
+    /** T-5151: Toggle "Use exact stops" on the open line panel */
+    async setExactStops(on = true, { timeout = 5000 } = {}) {
+      const cur = await see('exactStops');
+      if (!cur?.hasToggle) throw new Error('Use exact stops toggle not visible (open a rail line with 2+ stops and enter Edit stops)');
+      if (cur.exact !== !!on) {
+        await d.control({ css: '#inspector button.exact-toggle' });
+        await until(d, () => see('exactStops'), (x) => x?.exact === !!on, { timeout, what: `Use exact stops -> ${on}` });
+      }
+      return see('exactStops');
+    },
+
+    /** T-5151: Add a rail waypoint at `at` ([lng, lat] or { edge, slot?, frac? }) while editing stops (`afterStop`: station name in exact-stops mode) */
+    async addWaypoint(atPt, { afterStop = null, zoom = null, timeout = 8000 } = {}) {
+      const b0 = await state('bonks');
+      const pt = await resolvePoint(atPt);
+      if (zoom !== null) await act.camera(pt, zoom);
+      const beforeVias = (await see('exactStops'))?.vias?.length ?? 0;
+      if (afterStop) {
+        await d.control({ name: `Add a waypoint after ${afterStop}`, within: '#inspector' });
+        await d.sleep(100);
+        await pressAt(pt);
+      } else if (d.input === 'touch') {
+        await d.control({ name: 'Waypoint', within: '#tool-notes' });
+        await pressAt(pt);
+      } else {
+        await pressAt(pt, { shift: true });
+      }
+      const ok = await until(d, () => see('exactStops'), (x) => (x?.vias?.length ?? 0) > beforeVias, { timeout, what: 'waypoint to be added' }).then(() => true, () => false);
+      return { ok, exactStops: await see('exactStops'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
+    },
+
+    /** T-5151: Remove a rail waypoint by 0-based index in the open line panel */
+    async removeWaypoint(index = 0) {
+      const b0 = await state('bonks');
+      await d.control({ name: 'Remove waypoint', within: '#inspector', nth: index });
+      await d.sleep(250);
+      return { ok: true, exactStops: await see('exactStops'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
+    },
+
+    /** T-5151: In exact-stops editing mode, arm "Add a stop after <name>" and click the station at `stationAt` */
+    async addExactStop(afterStop, stationAt, { zoom = null, timeout = 8000 } = {}) {
+      const b0 = await state('bonks');
+      const before = (await see('exactStops'))?.stops?.length ?? 0;
+      await d.control({ name: `Add a stop after ${afterStop}`, within: '#inspector' });
+      await d.sleep(100);
+      const pt = await resolvePoint(stationAt);
+      if (zoom !== null) await act.camera(pt, zoom);
+      await pressAt(pt);
+      const ok = await until(d, () => see('exactStops'), (x) => (x?.stops?.length ?? 0) > before, { timeout, what: `exact stop after ${afterStop}` }).then(() => true, () => false);
+      return { ok, exactStops: await see('exactStops'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
+    },
+
+    /** T-5151: Click or drag a platform edge in the station panel's `.platform-picture` (`slotIndex`: index in see.platformPicture().slots) */
+    async platformEdge(slotIndex, { dragToGap = null, steps = 10 } = {}) {
+      const b0 = await state('bonks');
+      const pic = await see('platformPicture');
+      if (!pic) throw new Error('platformEdge wants a station panel with .platform-picture open');
+      const sl = pic.slots[slotIndex];
+      if (!sl || !sl.hasPlatform) throw new Error(`no platform control at slotIndex ${slotIndex}`);
+      const srcCss = `#inspector .platform-picture .pp-slot >> nth=${slotIndex} >> .pp-platform`;
+      if (dragToGap !== null) {
+        const dstCss = typeof dragToGap === 'number'
+          ? `#inspector .platform-picture .pp-slot >> nth=${dragToGap}`
+          : `#inspector .platform-picture .pp-slot[data-gap="${dragToGap}"] >> nth=0`;
+        const bSrc = await d.box({ css: srcCss });
+        const bDst = await d.box({ css: dstCss });
+        await d.drag(bSrc.x + bSrc.width / 2, bSrc.y + bSrc.height / 2, bDst.x + bDst.width / 2, bDst.y + bDst.height / 2, { steps, holdMs: 80 });
+      } else {
+        await d.control({ css: srcCss });
+      }
+      await d.sleep(250);
+      return { ok: true, picture: await see('platformPicture'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
+    },
+
+    /** T-5151: Toggle a station upgrade in `#inspector .upgrades` by its aria-label (e.g. 'Terminal', 'Passing tracks', 'Park and ride', 'Waiting room', 'Passage', 'Station building') */
+    async stationUpgrade(name, on = undefined) {
+      const b0 = await state('bonks');
+      const list = await see('upgrades');
+      if (!list) throw new Error('stationUpgrade wants a station panel with .upgrades open');
+      const cur = list.find((u) => u.name === name);
+      if (!cur) throw new Error(`no upgrade "${name}" in station panel; have ${list.map((u) => u.name).join(', ')}`);
+      if (on === undefined || cur.pressed !== !!on) {
+        await d.control({ name, within: '#inspector .upgrades' });
+        await d.sleep(250);
+      }
+      return { ok: true, upgrades: await see('upgrades'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
+    },
   };
 
   return {
@@ -257,6 +614,12 @@ export function actions(d) {
       notes: () => see('notes'),
       status: () => see('status'),
       toolbar: () => see('toolbar'),
+      blueprintBar: () => see('blueprintBar'),
+      platformPicture: () => see('platformPicture'),
+      upgrades: () => see('upgrades'),
+      exactStops: () => see('exactStops'),
+      tags: () => see('tags'),
+      feedback: () => see('feedback'),
     },
     state: {
       counts: () => state('counts'),
@@ -266,6 +629,13 @@ export function actions(d) {
       drawing: () => state('drawing'),
       demand: () => state('demand'),
       selection: () => state('selection'),
+      picked: () => state('picked'),
+      movePlan: () => state('movePlan'),
+      bonks: (opts) => state('bonks', opts ?? {}),
+      trackPoint: (opts) => state('trackPoint', opts),
+      snapTargets: (opts) => state('snapTargets', opts ?? {}),
+      snapAt: (p) => state('snapAt', p),
+      dragHandles: () => state('dragHandles'),
       view: () => state('view'),
       money: () => state('money'),
       lastLoad: () => state('lastLoad'),

@@ -63,8 +63,183 @@ export const SEE = {
     const bar = document.querySelector('.tool-bar');
     const pressed = {};
     for (const b of bar ? bar.querySelectorAll('button[aria-pressed]') : []) pressed[b.getAttribute('aria-label')] = b.getAttribute('aria-pressed') === 'true';
-    const seg = bar ? [...bar.querySelectorAll('.group:not(.levels):not(.tb-count) > button.on')].map((b) => b.innerText.trim()) : [];
-    return { tool: on?.innerText.trim() ?? '', bar: bar?.getAttribute('aria-label') ?? '', pressed, type: seg[0] ?? '', price: bar?.querySelector('.price')?.innerText.replace(/\s+/g, ' ').trim() ?? '' };
+    const seg = bar ? [...bar.querySelectorAll('.group:not(.levels):not(.tb-count):not(.tb-kind) > button.on')].map((b) => b.innerText.trim()) : [];
+    const advBtn = bar?.querySelector('button.tb-advanced');
+    const steppers = {};
+    for (const st of bar ? bar.querySelectorAll('.stepper') : []) {
+      const more = st.querySelector('button[aria-label^="More "]');
+      const key = more?.getAttribute('aria-label')?.slice(5);
+      const val = st.querySelector('.v')?.innerText?.replace(/\s+/g, ' ').trim() ?? '';
+      if (key) steppers[key] = val;
+    }
+    let moreTracks = null;
+    for (const k of Object.keys(pressed)) {
+      const m = /^(\d+)\s+tracks$/i.exec(k);
+      if (m) { moreTracks = Number(m[1]); break; }
+    }
+    return {
+      tool: on?.innerText.trim() ?? '',
+      bar: bar?.getAttribute('aria-label') ?? '',
+      pressed,
+      type: seg[0] ?? '',
+      price: bar?.querySelector('.price')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+      advanced: advBtn?.getAttribute('aria-expanded') === 'true',
+      steppers,
+      moreTracks,
+    };
+  },
+  /** T-5151: the selection bar (.blueprint-bar) for picked track/stations: buttons, track picture, purpose lines, limit */
+  blueprintBar: () => {
+    const bar = document.querySelector('.blueprint-bar');
+    if (!bar) return null;
+    const txt = (e) => (e?.innerText ?? '').replace(/\s+/g, ' ').trim();
+    const pressed = {};
+    const buttons = [...bar.querySelectorAll('button')].map((b) => {
+      const label = (b.getAttribute('aria-label') || txt(b)).split('\n')[0].trim();
+      const isPressed = b.hasAttribute('aria-pressed') ? b.getAttribute('aria-pressed') === 'true' : b.classList.contains('on');
+      if (label) pressed[label] = isPressed;
+      return { label, text: txt(b), pressed: isPressed, disabled: b.disabled, tip: b.getAttribute('data-tip') ?? null };
+    });
+    const tracks = [...bar.querySelectorAll('.track-picture g.tp-track')].map((g, index) => ({
+      index,
+      label: g.getAttribute('aria-label') ?? '',
+      pressed: g.getAttribute('aria-pressed') === 'true',
+    }));
+    const addSide = [...bar.querySelectorAll('.track-picture button.tp-add')].map((b, i) => ({
+      side: i === 0 ? 'top' : 'bottom',
+      disabled: b.disabled,
+      tip: b.getAttribute('data-tip') ?? null,
+    }));
+    const purposeOn = buttons.find((b) => b.label === 'Only for chosen lines')?.pressed ?? false;
+    const purposeLines = [...bar.querySelectorAll('.purpose-lines button')].map((b) => ({
+      name: txt(b),
+      pressed: b.getAttribute('aria-pressed') === 'true',
+    }));
+    const lim = bar.querySelector('.bp-limit');
+    const limit = lim ? {
+      on: lim.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed') === 'true',
+      value: txt(lim.querySelector('.stepper .v')) || null,
+    } : null;
+    const addTrack = buttons.find((b) => b.label === 'Add a track') ?? null;
+    const rebuild = buttons.find((b) => b.label === 'Rebuild') ?? null;
+    return {
+      count: txt(bar.querySelector('.count')),
+      length: txt(bar.querySelector(':scope > .num')),
+      pressed,
+      buttons,
+      tracks,
+      addSide,
+      purpose: { on: purposeOn, lines: purposeLines },
+      limit,
+      addTrack: addTrack ? { disabled: addTrack.disabled, tip: addTrack.tip } : null,
+      rebuild: rebuild ? { disabled: rebuild.disabled, tip: rebuild.tip } : null,
+    };
+  },
+  /** T-5151: the station panel's platform picture (.platform-picture): platform slots, tracks, separate buttons */
+  platformPicture: () => {
+    const pic = document.querySelector('#inspector .platform-picture');
+    if (!pic) return null;
+    const txt = (e) => (e?.innerText ?? '').replace(/\s+/g, ' ').trim();
+    const slots = [...pic.querySelectorAll('.pp-slot')].map((sl, index) => {
+      const p = sl.querySelector('.pp-platform');
+      return {
+        index,
+        gap: sl.getAttribute('data-gap') ?? '',
+        hasPlatform: !!p,
+        on: !!p && !p.classList.contains('add'),
+        fixed: !!p && p.classList.contains('fixed'),
+        held: !!p && p.classList.contains('held'),
+        label: p?.getAttribute('aria-label') ?? null,
+        tip: p?.getAttribute('data-tip') ?? null,
+      };
+    });
+    const tracks = [...pic.querySelectorAll('.pp-track')].map((tr, index) => {
+      const next = tr.nextElementSibling;
+      const lines = next?.classList.contains('pp-lines') ? [...next.querySelectorAll('.chip')].map((c) => txt(c)) : [];
+      return { index, tip: tr.getAttribute('data-tip') ?? null, lines };
+    });
+    const separateButtons = pic.querySelectorAll('.pp-head button').length;
+    return { slots, tracks, separateButtons };
+  },
+  /** T-5151: the station panel's upgrade toggles (.upgrades) */
+  upgrades: () => {
+    const el = document.querySelector('#inspector .upgrades');
+    if (!el) return null;
+    return [...el.querySelectorAll('button')].map((b) => ({
+      name: b.getAttribute('aria-label') ?? '',
+      pressed: b.getAttribute('aria-pressed') === 'true',
+      on: b.classList.contains('on'),
+      planned: b.classList.contains('planned'),
+      disabled: b.disabled,
+      tip: b.getAttribute('data-tip') ?? null,
+    }));
+  },
+  /** T-5151: exact stops and waypoints in an open line panel */
+  exactStops: () => {
+    const el = document.querySelector('#inspector');
+    if (!el) return null;
+    const txt = (e) => (e?.innerText ?? '').replace(/\s+/g, ' ').trim();
+    const toggle = el.querySelector('button.exact-toggle');
+    const ul = el.querySelector('ul.stops.exact');
+    const stops = ul ? [...ul.querySelectorAll('li[data-station]')].map((li, index) => ({
+      index,
+      station: li.getAttribute('data-station'),
+      name: txt(li.querySelector('.stop-name')),
+      addWaypointOn: li.querySelector('button[aria-label^="Add a waypoint"]')?.getAttribute('aria-pressed') === 'true',
+      addStopOn: li.querySelector('button[aria-label^="Add a stop"]')?.getAttribute('aria-pressed') === 'true',
+    })) : [];
+    const vias = [...el.querySelectorAll('ul.stops li.via')].map((li, index) => ({
+      index,
+      label: txt(li.querySelector('.stop-name')),
+      canRemove: !!li.querySelector('button[aria-label="Remove waypoint"]'),
+    }));
+    const adding = txt(el.querySelector('ul.stops li.adding')) || null;
+    return {
+      hasToggle: !!toggle,
+      exact: toggle?.getAttribute('aria-pressed') === 'true',
+      editing: !!el.querySelector('#tool-notes') || !!el.querySelector('ul.stops button[aria-label^="Add a waypoint"]'),
+      stops,
+      vias,
+      adding,
+    };
+  },
+  /** T-5151: visible hover/build/refusal tags (.tool-tag) anywhere on the page */
+  tags: () => [...document.querySelectorAll('.tool-tag')].filter((el) => {
+    const s = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && el.innerText.trim().length > 0;
+  }).map((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      cls: el.className,
+      bad: el.classList.contains('bad') || !!el.querySelector('.bad'),
+      text: el.innerText.replace(/[ \t]+/g, ' ').trim(),
+      x: Math.round(r.left),
+      y: Math.round(r.top),
+    };
+  }),
+  /** T-5151: combined visible player feedback: tool notes, hover/refusal tags, open confirmation modal, snap ring */
+  feedback: () => {
+    const txt = (e) => (e?.innerText ?? '').replace(/[ \t]+/g, ' ').trim();
+    const notes = [...document.querySelectorAll('#tool-notes p')].map((p) => ({ text: txt(p), bad: p.classList.contains('bad') }));
+    const tags = [...document.querySelectorAll('.tool-tag')].filter((el) => {
+      const s = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && el.innerText.trim().length > 0;
+    }).map((el) => ({ cls: el.className, bad: el.classList.contains('bad') || !!el.querySelector('.bad'), text: txt(el) }));
+    const dlg = document.querySelector('dialog.confirmation[open]');
+    const ask = dlg ? {
+      title: txt(dlg.querySelector('#confirmation-title')),
+      text: txt(dlg.querySelector('#confirmation-text')),
+      buttons: [...dlg.querySelectorAll('button')].map(txt).filter(Boolean),
+    } : null;
+    const ringEl = document.querySelector('.snap-ring');
+    const ring = ringEl && getComputedStyle(ringEl).display !== 'none' ? {
+      cls: ringEl.className,
+      x: Math.round(ringEl.getBoundingClientRect().left),
+      y: Math.round(ringEl.getBoundingClientRect().top),
+    } : null;
+    return { notes, tags, ask, ring };
   },
 };
 
@@ -107,19 +282,244 @@ export const STATE = {
     const w = window.tw.world.value;
     return { lines: w.save.lines.length, stations: w.save.stations.length, edges: w.edges.length, nodes: w.nodes.size, trackKm: Math.round(w.edges.reduce((a, e) => a + e.lengthM, 0) / 100) / 10 };
   },
-  /** the edges from index `from` on: id, ends, tracks, kind, built or blueprint */
-  edgesFrom: ({ from = 0 }) => window.tw.world.value.edges.slice(from).map((e) => ({ id: e.id, a: e.a, b: e.b, tracks: e.tracks, kind: e.kind, built: e.built ?? null, join: e.join ?? 0, way: e.autoWay ?? e.oneWay ?? 0 })),
+  /** the edges from index `from` on: id, ends, tracks, kind, built or blueprint, plus 0.5 track-rework fields */
+  edgesFrom: ({ from = 0 }) => window.tw.world.value.edges.slice(from).map((e) => ({
+    id: e.id, a: e.a, b: e.b, tracks: e.tracks, kind: e.kind, built: e.built ?? null,
+    join: e.join ?? 0, way: e.autoWay ?? e.oneWay ?? 0,
+    hsr: !!e.hsr, level: e.level ?? null, spacing: e.spacing ?? null,
+    lengthM: e.lengthM != null ? Math.round(e.lengthM * 10) / 10 : null,
+    oneWay: e.oneWay ?? 0, setWay: e.setWay ?? 0,
+    purpose: e.purpose ? [...e.purpose] : null,
+    offsets: e.offsets ? [...e.offsets] : null,
+    plannedSlots: e.plannedSlots ?? null,
+  })),
   /** stations: id (num), name, lon/lat; `near` [lng, lat] sorts them by distance from it, `limit` caps the list */
   stations: ({ near = null, limit = 1e9 } = {}) => {
-    const all = window.tw.world.value.save.stations.map((s) => ({ id: s.num, name: s.name, lng: s.lng, lat: s.lat }));
+    const all = window.tw.world.value.save.stations.map((s) => ({ id: s.num, name: s.name, lng: s.lng, lat: s.lat, built: !!s.built, length: s.length ?? null, upgrades: s.upgrades ?? 0 }));
     if (near) { const k = Math.cos((near[1] * Math.PI) / 180); for (const s of all) s.m = Math.hypot((s.lng - near[0]) * k, s.lat - near[1]) * 111320; all.sort((a, b) => a.m - b.m); }
     return all.slice(0, limit);
   },
-  /** lines: number, id, name, stop ids, status, trains needed by level */
+  /** lines: number, id, name, stop ids, status, trains needed by level, exact-stop flag and waypoints */
   // `stops` the line's plan, as stop edits set it; `served` the part of it its trains run, where only part (T-3474)
-  lines: () => { const w = window.tw.world.value; return w.save.lines.map((l) => ({ num: l.num, id: l.id, name: l.name, stops: (l.planStops ?? l.stops).map(Number), ...(l.planStops ? { served: l.stops.map(Number) } : {}), status: w.lineStats[l.id]?.status ?? null, trains: w.lineStats[l.id]?.trainsNeeded ?? null })); },
+  lines: () => {
+    const w = window.tw.world.value;
+    return w.save.lines.map((l) => {
+      const st = w.lineStats[l.id];
+      return {
+        num: l.num, id: l.id, name: l.name,
+        stops: (l.planStops ?? l.stops).map(Number),
+        ...(l.planStops ? { served: l.stops.map(Number) } : {}),
+        status: st?.status ?? null,
+        trains: st?.trainsNeeded ?? null,
+        exact: !!st?.exact,
+        vias: (st?.vias ?? []).map((v) => ({ index: v.index, edge: v.edge, slot: v.slot, at: v.at, gap: v.gap })),
+      };
+    });
+  },
   /** the selection */
   selection: () => window.tw.selection.value ?? null,
+  /** T-5151: current blueprint/track selection (bpPicked) on dev Vite; null if unavailable */
+  picked: async () => {
+    try {
+      const bp = await import('/src/game/blueprintPick.ts');
+      const p = bp.bpPicked.peek();
+      return {
+        edges: [...(p.edges ?? [])],
+        stations: [...(p.stations ?? [])],
+        nodes: p.nodes ? [...p.nodes] : null,
+        built: !!p.built,
+        tracks: p.tracks ? p.tracks.map((t) => ({ edge: t.edge, slot: t.slot })) : null,
+      };
+    } catch { return null; }
+  },
+  /** T-5151: pending built moves (MovePlan), or null when none */
+  movePlan: () => {
+    const mp = window.tw.world.value?.movePlan;
+    if (!mp) return null;
+    return {
+      nodes: [...(mp.nodes?.keys?.() ?? [])],
+      anchors: [...(mp.anchors?.keys?.() ?? [])],
+      edges: [...(mp.edges?.keys?.() ?? [])],
+    };
+  },
+  /** T-5151: build sound log (snap, pop, knock, construct, station, chime); `knock` is the refusal bonk */
+  bonks: (arg) => {
+    const { since = 0 } = arg ?? {};
+    const log = window.tw.soundLog ?? [];
+    const slice = log.slice(Math.max(0, since));
+    return {
+      total: log.length,
+      knocks: slice.filter((s) => s === 'knock').length,
+      last: log.length ? log[log.length - 1] : null,
+      log: slice,
+    };
+  },
+  /** T-5151: read-only exact [lng, lat] aim point on edge `edge`, optional track `slot` (0..tracks-1, null = centreline),
+   * at `frac` (0..1) along the polyline, plus screen hit-test. Matches network.ts offsetsOf/left-normal math. */
+  trackPoint: (arg) => {
+    const { edge, slot = null, frac = 0.5 } = arg ?? {};
+    const tw = window.tw, w = tw.world.value, n = tw.tools?.pickNet ?? tw.renderer?.net;
+    const e = w?.edges.find((x) => x.id === edge);
+    const pts = n?.edgePts?.get(edge);
+    if (!e || !pts || pts.length < 6) return null;
+    const segs = [];
+    let total = 0;
+    for (let k = 0; k + 5 < pts.length; k += 3) {
+      const dx = pts[k + 3] - pts[k], dy = pts[k + 4] - pts[k + 1], l = Math.hypot(dx, dy);
+      segs.push({ k, l, dx, dy });
+      total += l;
+    }
+    const f = Math.max(0, Math.min(1, frac)), want = f * total;
+    let acc = 0, pick = segs[segs.length - 1], u = 1;
+    for (const s of segs) {
+      if (acc + s.l >= want || s === segs[segs.length - 1]) {
+        pick = s;
+        u = s.l > 0 ? Math.max(0, Math.min(1, (want - acc) / s.l)) : 0;
+        break;
+      }
+      acc += s.l;
+    }
+    let lx = pts[pick.k] + pick.dx * u, ly = pts[pick.k + 1] + pick.dy * u;
+    if (slot !== null && slot !== undefined && e.tracks >= 2) {
+      const sp = e.spacing ?? 4;
+      const offs = e.offsets?.length ? e.offsets : Array.from({ length: e.tracks * 3 }, (_, i) => (Math.floor(i / 3) - (e.tracks - 1) / 2) * sp);
+      const idx = Math.max(0, Math.min(e.tracks - 1, slot));
+      const off = f < 0.05 ? offs[idx * 3 + 1] : f > 0.95 ? offs[idx * 3 + 2] : offs[idx * 3];
+      const ul = pick.l || 1;
+      const [, lat0] = tw.toLngLat(lx, ly);
+      const k = 1 / Math.cos((lat0 * Math.PI) / 180);
+      lx += (pick.dy / ul) * off * k;
+      ly -= (pick.dx / ul) * off * k;
+    }
+    const lngLat = tw.toLngLat(lx, ly);
+    const m = tw.map, r = m.getContainer().getBoundingClientRect(), box = m.getCanvasContainer();
+    const p = m.project(lngLat), x = r.left + p.x, y = r.top + p.y;
+    const inView = p.x >= 0 && p.y >= 0 && p.x <= r.width && p.y <= r.height;
+    const top = inView ? document.elementFromPoint(x, y) : null;
+    const onMap = !!top && (top === m.getCanvas() || box.contains(top) || top.closest('.maplibregl-canvas-container, .tool-marks, .maplibregl-marker') !== null);
+    return { edge, slot, frac: f, tracks: e.tracks, lngLat, screen: { x, y, onMap } };
+  },
+  /** T-5151: read-only snap-target lngLat aim hints for nodes and edges (including per-slot coordinates for multi-track
+   * bundles, 2-click crossovers, rail waypoints, and splits). */
+  snapTargets: (arg) => {
+    const { edge = null, near = null, frac = 0.5, limit = 30 } = arg ?? {};
+    const tw = window.tw, w = tw.world.value, n = tw.tools?.pickNet ?? tw.renderer?.net;
+    if (!w) return { nodes: [], edges: [] };
+    const stByNum = new Map(w.save.stations.map((s) => [s.num, s]));
+    const sample = (pts, e, slot, f) => {
+      if (!pts || pts.length < 6) return null;
+      let total = 0;
+      const segs = [];
+      for (let k = 0; k + 5 < pts.length; k += 3) {
+        const dx = pts[k + 3] - pts[k], dy = pts[k + 4] - pts[k + 1], l = Math.hypot(dx, dy);
+        segs.push({ k, l, dx, dy });
+        total += l;
+      }
+      const want = Math.max(0, Math.min(1, f)) * total;
+      let acc = 0, pick = segs[segs.length - 1], u = 1;
+      for (const s of segs) {
+        if (acc + s.l >= want || s === segs[segs.length - 1]) {
+          pick = s;
+          u = s.l > 0 ? Math.max(0, Math.min(1, (want - acc) / s.l)) : 0;
+          break;
+        }
+        acc += s.l;
+      }
+      let lx = pts[pick.k] + pick.dx * u, ly = pts[pick.k + 1] + pick.dy * u;
+      if (slot !== null && e.tracks >= 2) {
+        const sp = e.spacing ?? 4;
+        const offs = e.offsets?.length ? e.offsets : Array.from({ length: e.tracks * 3 }, (_, i) => (Math.floor(i / 3) - (e.tracks - 1) / 2) * sp);
+        const off = f < 0.05 ? offs[slot * 3 + 1] : f > 0.95 ? offs[slot * 3 + 2] : offs[slot * 3];
+        const ul = pick.l || 1;
+        const [, lat0] = tw.toLngLat(lx, ly);
+        const k = 1 / Math.cos((lat0 * Math.PI) / 180);
+        lx += (pick.dy / ul) * off * k;
+        ly -= (pick.dx / ul) * off * k;
+      }
+      return tw.toLngLat(lx, ly);
+    };
+    const dist = (a, b) => {
+      const k = Math.cos((b[1] * Math.PI) / 180);
+      return Math.hypot((a[0] - b[0]) * k, a[1] - b[1]) * 111320;
+    };
+    let nodes = [];
+    for (const nd of w.nodes.values()) {
+      if (nd.bus || nd.port || nd.brtStation) continue;
+      const st = stByNum.get(nd.id);
+      const lngLat = [nd.lng, nd.lat];
+      nodes.push({
+        id: nd.id, lngLat, built: nd.builtPorts > 0 || !!st?.built, ports: nd.ports ?? 0,
+        station: st ? { id: st.id, name: st.name } : null,
+        movable: nd.builtPorts === 0 && !st?.built,
+        ...(near ? { m: Math.round(dist(lngLat, near)) } : {}),
+      });
+    }
+    if (near) nodes.sort((a, b) => a.m - b.m);
+    nodes = nodes.slice(0, limit);
+    let edges = [];
+    const wantEdges = edge !== null ? w.edges.filter((e) => e.id === edge) : w.edges;
+    for (const e of wantEdges) {
+      const pts = n?.edgePts?.get(e.id);
+      const center = sample(pts, e, null, frac);
+      if (!center) continue;
+      const slots = [];
+      for (let s = 0; s < e.tracks; s++) {
+        slots.push({
+          slot: s,
+          lngLat: sample(pts, e, e.tracks >= 2 ? s : null, frac),
+          atA: sample(pts, e, e.tracks >= 2 ? s : null, 0.15),
+          atB: sample(pts, e, e.tracks >= 2 ? s : null, 0.85),
+        });
+      }
+      edges.push({
+        id: e.id, a: e.a, b: e.b, tracks: e.tracks, built: !!e.built, kind: e.kind,
+        center, atA: sample(pts, e, null, 0.15), atB: sample(pts, e, null, 0.85), slots,
+        ...(near ? { m: Math.round(dist(center, near)) } : {}),
+      });
+    }
+    if (near) edges.sort((a, b) => a.m - b.m);
+    edges = edges.slice(0, limit);
+    return { nodes, edges };
+  },
+  /** T-5151: read-only probe of what the active tool's snap() (and viaTrack() in line tool) sees at [lng, lat] */
+  snapAt: (lngLat) => {
+    const tw = window.tw, t = tw.tools, m = tw.map;
+    if (!t || !m) return null;
+    const p = m.project(lngLat);
+    const savedAlts = t.alts;
+    let s = null, via = null;
+    try {
+      s = t.snap(p.x, p.y, { lng: lngLat[0], lat: lngLat[1] });
+      via = typeof t.viaTrack === 'function' ? t.viaTrack(p.x, p.y) : null;
+    } finally {
+      t.alts = savedAlts;
+    }
+    return {
+      kind: s?.kind ?? null,
+      node: s?.node ?? null,
+      edge: s?.edge ?? null,
+      lngLat: s?.lx !== undefined ? tw.toLngLat(s.lx, s.ly) : null,
+      joinLngLat: s?.join ? tw.toLngLat(s.join[0], s.join[1]) : null,
+      connect: !!s?.connect,
+      dot: s?.dot ?? null,
+      via: via ? { edge: via.edge, slot: via.slot, at: via.at } : null,
+    };
+  },
+  /** T-5151: read-only lngLat aim hints for currently visible draggable PI squares (.pi-mark) */
+  dragHandles: () => {
+    const m = window.tw.map, r = m.getContainer().getBoundingClientRect();
+    const pis = [...document.querySelectorAll('.pi-mark')].filter((el) => {
+      const s = getComputedStyle(el);
+      const b = el.getBoundingClientRect();
+      return s.display !== 'none' && b.width > 0 && b.height > 0;
+    }).map((el, index) => {
+      const b = el.getBoundingClientRect();
+      const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+      const p = m.unproject([cx - r.left, cy - r.top]);
+      return { index, px: [Math.round(cx), Math.round(cy)], lngLat: [p.lng, p.lat] };
+    });
+    return { pis };
+  },
   /** the track tool's state: a segment being placed, its start, whether the ghost asked for has landed, the street snap's phase */
   drawing: () => {
     const t = window.tw.tools;
