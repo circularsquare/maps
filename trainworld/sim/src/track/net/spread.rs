@@ -1453,4 +1453,58 @@ impl Network {
     pub fn spread_price(&self, n: u32) -> f64 {
         self.spread_split(n).0
     }
+
+    /// T-4998: the additional spread price (US$M) Construct will charge if the platform on `(piece, key)` of built
+    /// station `n` gets both sides (`FACE_SIDES`). 0 if `n` is not built, adding the edge moves no more track, or
+    /// there is no room.
+    pub fn edge_add_price(&self, n: u32, piece: u32, key: u8) -> f64 {
+        if !self.station_built(n) {
+            return 0.0;
+        }
+        let sn = self.spread_node(n);
+        let (nodes, mut plats) = self.station_plats(sn, true);
+        let Some(p) = plats.iter_mut().find(|p| p.0 == piece && p.1 == key) else {
+            return 0.0;
+        };
+        if p.4 == FACE_SIDES as u8 {
+            return 0.0;
+        }
+        p.4 = FACE_SIDES as u8;
+        let (all_nodes, all_plats, cluster) = self.expand_cluster(&nodes, plats, true);
+        let built_m: Vec<u32> = cluster.iter().copied().filter(|&m| self.station_built(m)).collect();
+        let mixed = built_m.len() < cluster.len();
+        let (before, built_before) = built_m.iter().fold((0.0, 0.0), |(a, b), &m| {
+            let (ma, mb) = self.spread_split(m);
+            (a + ma, b + mb)
+        });
+        let pushes = if !mixed {
+            let plen = all_plats.first().map_or(self.platform_len(sn) as f64, |p| p.3 * 2.0);
+            self.spread_groups_raw(sn, &all_nodes, &all_plats, plen, true, false)
+        } else {
+            let mut bnodes = vec![];
+            let mut bplats = vec![];
+            for &m in &built_m {
+                let (mn, mut mp) = self.station_plats(m, true);
+                if m == sn {
+                    if let Some(p) = mp.iter_mut().find(|p| p.0 == piece && p.1 == key) {
+                        p.4 = FACE_SIDES as u8;
+                    }
+                }
+                for x in mn {
+                    if !bnodes.contains(&x) {
+                        bnodes.push(x);
+                    }
+                }
+                bplats.extend(mp);
+            }
+            if built_m.len() > 1 {
+                bplats.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+            }
+            let plen = bplats.first().map_or(0.0, |p| p.3 * 2.0);
+            self.spread_groups_raw(built_m[0], &bnodes, &bplats, plen, true, true)
+        };
+        let Ok(pushes) = pushes else { return 0.0 };
+        let after = built_before.max(self.pushes_price(&pushes).0);
+        (after - before).max(0.0)
+    }
 }

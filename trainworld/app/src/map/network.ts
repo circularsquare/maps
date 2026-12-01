@@ -170,11 +170,11 @@ export interface NetworkBuffers {
   /** Per station, PLATFORM_POINTS x, y pairs (T-254): its track's centre line along the platform
    * from the node, local units (`PlatformShape.pts`). Absent: the arc of `stationShape`. */
   stationLine?: Float32Array;
-  /** T-5092: faint platform rectangles drawn inside zoomed-in station boxes, 4 floats each:
-   * `(stationIdx, mode, p0, p1)` — mode 0 island between tracks `p0..p1` (local units across),
-   * 1/2 single-sided inner platform beside track `p0`/`p1`, 3 outer side platform on a track-by-track
-   * piece (`p0` track offset, `p1` side +-1), 4 outer side platform on an unspread 1/2-track piece
-   * (`p0` 1 single / 0 double, `p1` side +-1). */
+  /** T-5092, T-4998: faint platform rectangles drawn inside zoomed-in station boxes, 4 floats each:
+   * `(stationIdx, mode | (use0 << 3) | (use1 << 5), p0, p1)` — mode 0 island between tracks `p0..p1` (local units
+   * across), 1/2 single-sided inner platform beside track `p0`/`p1`, 3 outer side platform on a track-by-track piece
+   * (`p0` track offset, `p1` side +-1), 4 outer side platform on an unspread 1/2-track piece (`p0` 1 single / 0 double,
+   * `p1` side +-1); `use0`/`use1` are the `y0`/`y1` edge uses (0 both/none, 1 boarding only, 2 disembarking only). */
   stationPlatforms?: Float32Array;
   /** T-3979: derived tapering wedge polygons connecting diverging anchors of one station */
   stationWedges?: WedgeDraw[];
@@ -4428,19 +4428,25 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
           const sl = n.faces[k];
           if (sl >= 0 && sl < nTracks) faceOf[sl] |= n.faces[k + 1];
         }
-        if (nTracks === 1 && faceOf[0] === 0) faceOf[0] = (flags & ST_ONE_NEG) !== 0 ? 1 : 2;
+        if (nTracks === 1 && (faceOf[0] & 3) === 0) {
+          const u = ((faceOf[0] >> 2) & 3) || ((faceOf[0] >> 4) & 3);
+          faceOf[0] = (flags & ST_ONE_NEG) !== 0 ? (1 | (u << 2)) : (2 | (u << 4));
+        }
         const each = drawnEach(pe0);
         const boxOff = stationsSeen.get(n.id)?.span?.off ?? 0;
         const perM = 1 / Math.cos(n.lat * Math.PI / 180);
         const yAt = (sl: number) => -(offs[sl] - boxOff) * perM;
-        if (faceOf[0] & 1) platOut.push(i, each ? 3 : 4, each ? yAt(0) : nTracks === 1 ? 1 : 0, -1);
+        const pack = (mode: number, u0: number, u1: number) => mode | ((u0 & 3) << 3) | ((u1 & 3) << 5);
+        if (faceOf[0] & 1) platOut.push(i, pack(each ? 3 : 4, 0, (faceOf[0] >> 2) & 3), each ? yAt(0) : nTracks === 1 ? 1 : 0, -1);
         for (let g = 1; g < nTracks; g++) {
           const hasA = (faceOf[g - 1] & 2) !== 0, hasB = (faceOf[g] & 1) !== 0;
           if (!hasA && !hasB) continue;
           const yA = yAt(g - 1), yB = yAt(g);
-          platOut.push(i, hasA && hasB ? 0 : hasA ? 1 : 2, yA, yB);
+          const u0 = hasA ? (faceOf[g - 1] >> 4) & 3 : 0;
+          const u1 = hasB ? (faceOf[g] >> 2) & 3 : 0;
+          platOut.push(i, pack(hasA && hasB ? 0 : hasA ? 1 : 2, u0, u1), yA, yB);
         }
-        if (faceOf[nTracks - 1] & 2) platOut.push(i, each ? 3 : 4, each ? yAt(nTracks - 1) : nTracks === 1 ? 1 : 0, 1);
+        if (faceOf[nTracks - 1] & 2) platOut.push(i, pack(each ? 3 : 4, (faceOf[nTracks - 1] >> 4) & 3, 0), each ? yAt(nTracks - 1) : nTracks === 1 ? 1 : 0, 1);
         continue;
       }
     }

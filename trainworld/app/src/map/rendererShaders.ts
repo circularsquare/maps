@@ -920,11 +920,16 @@ uniform highp sampler2D u_stline;
 in vec3 a_st;
 in vec2 a_axis;
 in vec4 a_shape;
-in vec4 a_plat;         // station index, mode (0-4), p0, p1
+in vec4 a_plat;         // station index, packed mode (0-4) | (use0 << 3) | (use1 << 5), p0, p1
 in float a_sel;
 out float v_u;
+out float v_s;
 flat out float v_w;
+flat out float v_len;
+flat out float v_dpr;
 flat out float v_alpha;
+flat out int v_mode;
+flat out ivec2 v_use;
 ${CENTRE_GLSL}
 void main() {
   if (a_sel < -0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -952,7 +957,8 @@ void main() {
   float gap = 0.75 * u_pixel;
   float rimGap = u_ring + 2.0 * u_pixel;
   float singleH = u_track_w.x, dblOut = u_track_w.y;
-  int mode = int(a_plat.y + 0.5);
+  int packed = int(a_plat.y + 0.5);
+  int mode = packed & 7;
   float y0 = 0.0, y1 = 0.0;
   if (mode == 0) {
     y0 = max(a_plat.z * perLoc + singleH + gap, -hw + rimGap);
@@ -1003,8 +1009,13 @@ void main() {
     pos -= tang * min(u_ring + 3.5 * u_pixel, 0.85 * seg);
   }
   v_u = float(side);
+  v_s = (float(idx) / float(${PLATFORM_POINTS - 1}) * 2.0 - 1.0) * (len / u_pixel);
   v_w = w;
+  v_len = len / u_pixel;
+  v_dpr = u_pixel;
   v_alpha = (flags & 8) != 0 ? 0.3 : 1.0;
+  v_mode = mode;
+  v_use = ivec2((packed >> 3) & 3, (packed >> 5) & 3);
   c.xy += (along * pos.x + across * pos.y) / half_vp * c.w;
   gl_Position = c;
 }`;
@@ -1014,12 +1025,53 @@ precision highp float;
 uniform vec3 u_rgb;
 uniform float u_alpha;
 in float v_u;
+in float v_s;
 flat in float v_w;
+flat in float v_len;
+flat in float v_dpr;
 flat in float v_alpha;
+flat in int v_mode;
+flat in ivec2 v_use;
 out vec4 o;
+// T-4998: chevron on a platform edge set to boarding only (toward track) or disembarking only (away)
+float chevronCov(float s, float y, float yC, float dir, float band, float lenCss, float dpr) {
+  float fade = smoothstep(2.2, 3.5, band);
+  if (fade <= 0.0) return 0.0;
+  float ch = clamp(band * 0.26, 1.0, 2.8);
+  float cw = ch * 1.65;
+  float th = clamp(ch * 0.34, 0.55, 0.95);
+  float stepS = max(24.0, cw * 5.0);
+  float xs = mod(s + 0.5 * stepS, stepS) - 0.5 * stepS;
+  if (abs(s - xs) + cw > lenCss - max(7.0, cw * 1.8)) return 0.0;
+  vec2 pa = vec2(abs(xs), (y - yC) * dir) - vec2(0.0, ch);
+  vec2 ba = vec2(cw, -2.0 * ch);
+  float t = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  float d = length(pa - ba * t);
+  return fade * clamp((th - d) * dpr + 0.5, 0.0, 1.0);
+}
 void main() {
   float aa = clamp(min(v_u, 1.0 - v_u) * v_w + 0.5, 0.0, 1.0);
   float a = u_alpha * v_alpha * aa;
+  if (v_use.x > 0 || v_use.y > 0) {
+    float W = v_w / v_dpr;
+    float y = v_u * W;
+    float band = v_mode == 0 ? 0.5 * W : W;
+    float cov = 0.0;
+    if (v_use.x > 0) {
+      float yC = v_mode == 0 ? 0.25 * W : 0.5 * W;
+      float dir = v_use.x == 1 ? -1.0 : 1.0;
+      cov = max(cov, chevronCov(v_s, y, yC, dir, band, v_len, v_dpr));
+    }
+    if (v_use.y > 0) {
+      float yC = v_mode == 0 ? 0.75 * W : 0.5 * W;
+      float dir = v_use.y == 1 ? 1.0 : -1.0;
+      cov = max(cov, chevronCov(v_s, y, yC, dir, band, v_len, v_dpr));
+    }
+    if (cov > 0.0) {
+      float markA = min(1.0, u_alpha * 4.5) * v_alpha * aa;
+      a = mix(a, markA, cov);
+    }
+  }
   o = vec4(u_rgb * a, a);
 }`;
 

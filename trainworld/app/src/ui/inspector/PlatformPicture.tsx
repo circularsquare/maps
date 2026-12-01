@@ -20,8 +20,8 @@ import { useRef, useState } from "preact/hooks";
 
 /** `edges` (T-3977): its platform's edge above the track (bits 0-1) and below it (bits 2-3), each 0 none, 1 boarding and disembarking,
  * 2 boarding only, 3 disembarking only, as Construct will leave them; `held` (T-4829): the edge above (bit 0) and below (bit 1)
- * that a constructed station lays or takes away only at Construct */
-interface Row { piece: number; key: number; way: 1 | 2 | 3; platform: number; x: number; y: number; edges: number; held: number; lines: number[] }
+ * that a constructed station lays or takes away only at Construct; `edgePrice` (T-4998): US$M Construct will add if the missing edge is added */
+interface Row { piece: number; key: number; way: 1 | 2 | 3; platform: number; x: number; y: number; edges: number; held: number; edgePrice: number; lines: number[] }
 /** `station` -1: none yet (the pair beside); `kind` 0 a station by its node's axis, 3 by track (shown only), 1 or 2
  * where a station would go (on node `id`, on piece `id`); `price` US$M a constructed station pays for its second
  * platform */
@@ -38,8 +38,8 @@ function parse(d: Float64Array): Picture | null {
     k += 5;
     for (let r = 0; r < n; r++) {
       const nl = d[k + 7];
-      group.rows.push({ piece: d[k], key: d[k + 1], way: d[k + 2] as 1 | 2 | 3, platform: d[k + 3], x: d[k + 4], y: d[k + 5], edges: d[k + 8] & 15, held: d[k + 8] >> 4, lines: Array.from(d.subarray(k + 9, k + 9 + nl)) });
-      k += 9 + nl;
+      group.rows.push({ piece: d[k], key: d[k + 1], way: d[k + 2] as 1 | 2 | 3, platform: d[k + 3], x: d[k + 4], y: d[k + 5], edges: d[k + 8] & 15, held: d[k + 8] >> 4, edgePrice: d[k + 9], lines: Array.from(d.subarray(k + 10, k + 10 + nl)) });
+      k += 10 + nl;
     }
     groups.push(group);
   }
@@ -164,8 +164,9 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   };
   const slotTip = (sl: Slot) => {
     const g = sl.group;
+    const addPrice = sl.edge === undefined ? g.price : sl.row.edgePrice;
     const tip = sl.edge !== undefined && sl.state ? [t(USE_TIP[sl.state - 1]), ...(canDrag(sl) ? [t("stationInspector.dragEdge")] : [])]
-      : !sl.on ? [t("stationInspector.addPlatform"), ...(g.price > 0 && sl.edge === undefined ? [t("stationUpgrades.costs", { price: money(g.price * 1e6) })] : [])]
+      : !sl.on ? [t("stationInspector.addPlatform"), ...(addPrice > 0 ? [t("stationUpgrades.costs", { price: money(addPrice * 1e6) })] : [])]
       : [g.station === s.num && platforms(g) === 1 ? t("stationInspector.needsPlatform") : t("stationInspector.removePlatform")];
     return [...tip, ...(isHeld(sl) ? [t("stationInspector.heldEdge")] : [])].join("\n");
   };

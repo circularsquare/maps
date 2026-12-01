@@ -253,8 +253,9 @@ export interface ClockNode {
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
   plannedSlots?: number[];
-  /** T-5092: an anchor's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit 0 left and bit 1
-   * right looking a to b (0 on legacy single track), for drawing faint platform rectangles on the map */
+  /** T-5092, T-4998: an anchor's platforms' laid faces, `(slot, faces)` pairs (`TrackApi.station_faces`), bit 0 left and
+   * bit 1 right looking a to b (0 on legacy single track), plus bits 2-3 (left edge) and 4-5 (right edge) for each laid
+   * edge's use (0 both, 1 board, 2 alight), for drawing platform strips and edge marks on the map */
   faces?: number[];
   /** T-3922: the upkeep a game day of its upgrades, its share of its passages and building, US$; only where some */
   upgradeUpkeep?: number;

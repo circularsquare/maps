@@ -434,7 +434,7 @@ fn edges_of(a: &TrackApi, n: u32) -> Vec<(u32, u8)> {
     let (mut k, mut out) = (7, vec![]);
     for _ in 0..v[6] as usize {
         out.push((v[k + 3] as u32, v[k + 8] as u8));
-        k += 9 + v[k + 7] as usize;
+        k += 10 + v[k + 7] as usize;
     }
     out
 }
@@ -970,7 +970,7 @@ fn t5024_older_built_old_quad_keeps_zero_spread_until_construct() {
             let mut rs = vec![];
             for _ in 0..n {
                 rs.push((v[k + 3] as u32, v[k + 8] as u8));
-                k += 9 + v[k + 7] as usize;
+                k += 10 + v[k + 7] as usize;
             }
             if st == m as f64 {
                 return rs;
@@ -1034,7 +1034,7 @@ fn t5024_older_use_only_beside_other_track_is_free_and_unspread() {
             let mut rs = vec![];
             for _ in 0..n {
                 rs.push((v[k + 3] as u32, v[k + 8] as u8));
-                k += 9 + v[k + 7] as usize;
+                k += 10 + v[k + 7] as usize;
             }
             if st == m as f64 {
                 return rs;
@@ -1522,4 +1522,52 @@ fn t4941_side_by_side_stations_on_parallel_pieces_share_one_strip() {
     assert_eq!(pc.pushes.len(), 2, "only outer two tracks move: {:?}", pc.pushes);
     assert!(pc.pushes.iter().any(|(_, p)| p.piece == c1 && near(p.d, 6.0)), "{:?}", pc.pushes);
     assert!(pc.pushes.iter().any(|(_, p)| p.piece == c2 && near(p.d, -6.0)), "{:?}", pc.pushes);
+}
+
+#[test]
+fn t4998_edge_add_price_and_station_faces_uses() {
+    use crate::track::net::{ALIGHT_ONLY, BOARD_ONLY, FACE_LEFT, FACE_RIGHT};
+    let row_prices = |a: &TrackApi, m: u32| -> Vec<f64> {
+        let v = a.station_picture(m);
+        let (mut k, mut out) = (7, vec![]);
+        for _ in 0..v[6] as usize {
+            out.push(v[k + 9]);
+            k += 10 + v[k + 7] as usize;
+        }
+        out
+    };
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    // Blueprint station: edge_price is 0
+    assert_eq!(row_prices(&a, m), vec![0.0, 0.0]);
+    // Construct -> built Side station: adding an inner edge on either track shows the exact spread cost Construct will charge
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let p_side = row_prices(&a, m);
+    assert!(p_side[0] > 0.0 && (p_side[0] - p_side[1]).abs() < 1e-6, "built Side edge prices: {p_side:?}");
+    let rows = edges_of(&a, m);
+    // Add inner edge on track 0 (held until Construct): quote matches hovered price, and track 1's inner edge now costs 0 (shared strip)
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 2, 3), 0, "{}", a.issues());
+    let quote = a.blueprint_cost();
+    assert!((quote - p_side[0]).abs() < 1e-6, "hovered {p_side:?} vs quote {quote}");
+    assert_eq!(row_prices(&a, m), vec![0.0, 0.0], "track 0 has both edges, track 1 shares strip");
+    // Before Construct, station_faces carries only the laid outer edge with its BOARD_ONLY use (not the held inner edge)
+    assert_eq!(
+        a.station_faces(m),
+        vec![0, (FACE_LEFT | (u16::from(BOARD_ONLY) << 2)) as u8, 1, FACE_RIGHT as u8],
+        "held inner edge not laid yet"
+    );
+    // Construct: now both edges of track 0 are laid with BOARD_ONLY left and ALIGHT_ONLY right
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(
+        a.station_faces(m),
+        vec![
+            0,
+            (FACE_LEFT | FACE_RIGHT | (u16::from(BOARD_ONLY) << 2) | (u16::from(ALIGHT_ONLY) << 4)) as u8,
+            1,
+            FACE_RIGHT as u8,
+        ],
+        "laid Spanish track uses in station_faces"
+    );
 }

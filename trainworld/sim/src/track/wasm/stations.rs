@@ -140,12 +140,13 @@ impl TrackApi {
         out
     }
 
-    /// T-5092: each track of anchor `node`'s piece that has a platform of `node`, as `(slot, faces)` pairs sorted by
-    /// slot from the left looking a to b: `faces` has `FACE_LEFT` (1) for a laid platform edge left of that track and
-    /// `FACE_RIGHT` (2) right of it (0 on legacy single track before faces, so the map uses its drawn side). Empty for
-    /// non-anchors, ports, BRT stations and single-track passing loops.
+    /// T-5092, T-4998: each track of anchor `node`'s piece that has a platform of `node`, as `(slot, faces)` pairs
+    /// sorted by slot from the left looking a to b: `faces` has `FACE_LEFT` (1) for a laid platform edge left of that
+    /// track and `FACE_RIGHT` (2) right of it (0 on legacy single track before faces, so the map uses its drawn side),
+    /// plus bits 2-3 (left edge) and 4-5 (right edge) for each laid edge's use (`face_use`: 0 both, 1 board, 2 alight).
+    /// Empty for non-anchors, ports, BRT stations and single-track passing loops.
     pub fn station_faces(&self, node: u32) -> Vec<u8> {
-        use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+        use crate::track::net::{face_use, with_face_use, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
         let net = &self.w.net;
         if !net.node_ok(node) || net.platform_len(node) == 0 || net.station_berth(node).is_some() || net.station_road(node).is_some() {
             return vec![];
@@ -162,12 +163,23 @@ impl TrackApi {
             }
             on_single += 1;
             let Some(slot) = recs.slot_of(key) else { continue };
+            let pf = net.face_on_piece(piece, mid, face);
             let f = if face & FACE_SIDES != 0 {
-                (net.face_on_piece(piece, mid, face) & FACE_SIDES) as u8
+                let sides = pf & FACE_SIDES;
+                let mut out = sides;
+                if sides & FACE_LEFT != 0 {
+                    out |= pf & 0x0c;
+                }
+                if sides & FACE_RIGHT != 0 {
+                    out |= pf & 0x30;
+                }
+                out as u8
             } else if n >= 2 {
-                (if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT }) as u8
+                let side = if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT };
+                let u = face_use(pf, false).max(face_use(pf, true));
+                with_face_use(side, side == FACE_RIGHT, u) as u8
             } else {
-                0
+                (pf & 0x3c) as u8
             };
             if let Some(x) = by_slot.iter_mut().find(|x| x.0 == slot) {
                 x.1 |= f;

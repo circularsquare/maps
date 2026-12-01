@@ -24,6 +24,9 @@ struct Row {
     /// T-4829: as Construct will leave them, plus 16 where the edge above is held until Construct (to be laid or taken
     /// away), 32 the one below.
     edges: u8,
+    /// T-4998: additional spread price (US$M) Construct will charge on a built station when the missing edge on this
+    /// track is added; 0 for none, a blueprint station, or no extra spread.
+    edge_price: f64,
     lines: Vec<u32>,
 }
 
@@ -81,7 +84,8 @@ impl TrackApi {
     /// track (up first): piece, track key, way (1 right, 2 left, 3 both), platform id (-1 none), x, y (world), across
     /// (m, up positive), line count, its platform's edges (T-3977: the one above the track's state, 0 none, 1 both
     /// ways, 2 boarding only, 3 disembarking only, plus 4 times the one below's; T-4829: as Construct will leave them, plus
-    /// 16 where the one above is held until Construct, 32 the one below) and the lines stopping beside it. A station on single track with a passing loop
+    /// 16 where the one above is held until Construct, 32 the one below), the additional spread price (US$M, T-4998)
+    /// Construct will charge on a built station when the missing edge on this track is added (0 for none), and the lines stopping beside it. A station on single track with a passing loop
     /// has two rows on its one track, one each way. Empty for no station, a port or a BRT station.
     pub fn station_picture(&self, node: u32) -> Vec<f64> {
         let net = &self.w.net;
@@ -127,7 +131,7 @@ impl TrackApi {
             let price = if st >= 0.0 && net.station_built(st as u32) { self.station_tracks_cost(st as u32) } else { 0.0 };
             out.extend([st, kind, id, price, rows.len() as f64]);
             for r in rows {
-                out.extend([r.piece as f64, r.key as f64, r.way as f64, r.platform, r.x, r.y, r.lat, r.lines.len() as f64, r.edges as f64]);
+                out.extend([r.piece as f64, r.key as f64, r.way as f64, r.platform, r.x, r.y, r.lat, r.lines.len() as f64, r.edges as f64, r.edge_price]);
                 out.extend(r.lines.iter().map(|&l| l as f64));
             }
         }
@@ -254,7 +258,7 @@ impl TrackApi {
                     WAY_AB => if ab_right { 1 } else { 2 },
                     _ => if ab_right { 2 } else { 1 },
                 };
-                Row { t, piece: e, key: tr.key, way, platform: -1.0, x, y, lat: lat(x, y), edges: 0, lines: vec![] }
+                Row { t, piece: e, key: tr.key, way, platform: -1.0, x, y, lat: lat(x, y), edges: 0, edge_price: 0.0, lines: vec![] }
             })
             .collect()
     }
@@ -291,7 +295,7 @@ impl TrackApi {
             for (way, side) in [(1u8, -1.0), (2, 1.0)] {
                 let side = if net.right_hand { side } else { -side };
                 let (x, y) = (r.x - right.sin() * side * 2.0 * k, r.y + right.cos() * side * 2.0 * k);
-                rows.push(Row { t: r.t, piece: r.piece, key: r.key, way, platform: by_axis(heading(way)), x, y, lat: lat(x, y), edges: 0, lines: vec![] });
+                rows.push(Row { t: r.t, piece: r.piece, key: r.key, way, platform: by_axis(heading(way)), x, y, lat: lat(x, y), edges: 0, edge_price: 0.0, lines: vec![] });
             }
         } else if rows.len() == 1 {
             rows[0].platform = along_id.or(against_id).unwrap_or(-1.0);
@@ -377,6 +381,9 @@ impl TrackApi {
                         face_plan(face) != 0 && (edge_state(f, right_side) == 0) != (edge_state(laid, right_side) == 0)
                     };
                     r.edges = edge_state(f, !up_is_left) + 4 * edge_state(f, up_is_left) + 16 * held(!up_is_left) as u8 + 32 * held(up_is_left) as u8;
+                    if net.station_built(n) && (shown_fixed & FACE_SIDES) != FACE_SIDES {
+                        r.edge_price = net.edge_add_price(n, piece, key);
+                    }
                 }
             }
         }

@@ -13,8 +13,8 @@ fn picture(a: &TrackApi, n: u32) -> (f64, Vec<(f64, f64, Vec<(u8, f64, Vec<u32>)
         let mut rs = vec![];
         for _ in 0..rows {
             let nl = v[k + 7] as usize;
-            rs.push((v[k + 2] as u8, v[k + 3], v[k + 9..k + 9 + nl].iter().map(|&l| l as u32).collect()));
-            k += 9 + nl;
+            rs.push((v[k + 2] as u8, v[k + 3], v[k + 10..k + 10 + nl].iter().map(|&l| l as u32).collect()));
+            k += 10 + nl;
         }
         groups.push((st, kind, rs));
     }
@@ -150,7 +150,7 @@ fn quad_station_and_its_twin() {
         }
         k += 5;
         for _ in 0..rows {
-            k += 9 + v[k + 7] as usize;
+            k += 10 + v[k + 7] as usize;
         }
     }
     let (kind, id, x, y) = at.unwrap();
