@@ -83,6 +83,11 @@ pub struct Graph {
     /// T-4514: per route node, its class's factor on the evenly spaced wait this period (`Network::gap_f`, the real
     /// gaps between its lines' departures), 1 or more; empty where every class's is 1.
     pub rn_gap: Shared<f32>,
+    /// T-3978: per route node, its island platform id (`Network::rn_island`, 0 for none); empty when no line stops at
+    /// an island.
+    pub rn_island: Shared<u32>,
+    /// T-3978: per station, whether any route node there stops at an island; empty when none does.
+    pub st_island: Vec<bool>,
 }
 
 impl Graph {
@@ -95,6 +100,16 @@ impl Graph {
     #[inline]
     pub fn change_f(&self, v: usize) -> f32 {
         change_f_of(&self.st_bld, v)
+    }
+    /// T-3978: the fixed minutes an island change at station `v` saves (0 inside a station building, where changes
+    /// already count `BUILDING_CHANGE`, or where no route node at `v` stops at an island).
+    #[inline]
+    pub fn island_margin(&self, v: usize, p: &Params) -> f32 {
+        if self.st_island.get(v).copied().unwrap_or(false) {
+            (self.change_f(v) - upgrades::BUILDING_CHANGE).max(0.0) * p.transfer_min
+        } else {
+            0.0
+        }
     }
 }
 
@@ -471,10 +486,23 @@ pub fn build_graph(net: &Network, p: &Params) -> Graph {
     } else {
         (vec![], vec![])
     };
+    let (rn_island, st_island) = if net.rn_island.len() == nr && net.rn_island.iter().any(|&v| v != 0) {
+        let mut st_isl = vec![false; s];
+        for (r, &isl) in net.rn_island.iter().enumerate() {
+            if isl != 0 {
+                st_isl[rn_station[r] as usize] = true;
+            }
+        }
+        (net.rn_island.clone(), st_isl)
+    } else {
+        (vec![], vec![])
+    };
     let rn_span: Shared<f32> = rn_span.into();
     Graph {
         rn_even: rn_even.into(),
         rn_gap: rn_gap.into(),
+        rn_island: rn_island.into(),
+        st_island,
         rn_in: rn_in.into(),
         rn_out: rn_out.into(),
         rn_left: rn_span.clone(),
@@ -1648,8 +1676,8 @@ pub(super) struct Search<'a> {
     pub(super) lone: Vec<u32>,
     /// Each route node's place among its station's boarding edges.
     pub(super) edge_ix: Vec<u32>,
-    /// The platforms (relative to the station) and frequencies a settling node boards (T-717).
-    pub(super) pool: Vec<(f32, f32, f32)>,
+    /// The platforms (relative to the station), island ids and frequencies a settling node boards (T-717, T-3978).
+    pub(super) pool: Vec<(f32, f32, u32, f32)>,
     /// Each station's cost as an inter-city trip's start (`entry_costs`).
     pub(super) entry: Vec<f32>,
     /// T-4041: the lines a node being joined accepts, (cost from boarding, departures an hour), its
@@ -2634,7 +2662,7 @@ impl Search<'_> {
                 let cost = self.join_cost(from, r, d);
                 self.next[from] = (self.s + r) as u32;
                 if cost < self.dist[from] {
-                    self.heap.push(cost, from as u32);
+                    self.heap.push(cost - g.island_margin(from, self.p), from as u32);
                 }
                 self.dist[from] = cost;
             }
@@ -2669,7 +2697,7 @@ impl Search<'_> {
             };
             let c = &mut self.cn[k];
             if cost < c.dist {
-                self.heap.push(cost, (self.n + self.nr + k) as u32);
+                self.heap.push(cost - g.island_margin(from, self.p), (self.n + self.nr + k) as u32);
             }
             c.dist = cost;
         }
@@ -3080,14 +3108,16 @@ impl Search<'_> {
             }
         }
         let spread = g.st_spread[v];
-        if spread {
+        let margin = g.island_margin(v, self.p);
+        if spread || margin > 0.0 {
             // by the departures' shares (`note_station`)
             self.pool.clear();
             let mut j = 0;
             for e in e0..e1 {
                 let r = g.adj_to[e] as usize - s;
                 if self.board[r >> 6] >> (r & 63) & 1 == 1 {
-                    self.pool.push((g.rn_dx[r], g.rn_dy[r], self.sh[j]));
+                    let isl = g.rn_island.get(r).copied().unwrap_or(0);
+                    self.pool.push((g.rn_dx[r], g.rn_dy[r], isl, self.sh[j]));
                     j += 1;
                 }
             }
@@ -3110,8 +3140,8 @@ impl Search<'_> {
                     self.feed.push((k as u32, j as u32));
                 }
                 None => {
-                    let walk = if spread { platform_walk(g, self.p, &self.pool, from, v) } else { 0.0 };
-                    self.relax(from, d + self.rev_cost[j] + walk, v as u32)
+                    let adj = if spread || margin > 0.0 { platform_adj(g, self.p, &self.pool, from, v, spread, margin) } else { 0.0 };
+                    self.relax(from, d + self.rev_cost[j] + adj, v as u32)
                 }
             }
         }
@@ -3158,7 +3188,7 @@ impl Search<'_> {
                 if !self.pl.is_empty() {
                     let cost = if self.pl.len() == 1 { self.one_cost(v, self.cand[0].1 as usize, self.cand[0].0) } else { self.pool_at(v) };
                     self.cn[k].dist = cost;
-                    self.heap.push(cost, (self.n + self.nr + k) as u32);
+                    self.heap.push(cost - margin, (self.n + self.nr + k) as u32);
                 }
             }
         }
@@ -3181,7 +3211,8 @@ impl Search<'_> {
             self.sh.resize(self.cn[k].n as usize, 1.0);
         }
         let spread = g.st_spread[v];
-        if spread {
+        let margin = g.island_margin(v, self.p);
+        if spread || margin > 0.0 {
             self.pool.clear();
             let (s, e0, b0) = (self.s, g.adj_off[v] as usize, self.cn[k].bits as usize);
             let mut j = 0;
@@ -3189,7 +3220,8 @@ impl Search<'_> {
                 let i = e - e0;
                 if self.cn_bits[b0 + i / 64] >> (i % 64) & 1 == 1 {
                     let r = g.adj_to[e] as usize - s;
-                    self.pool.push((g.rn_dx[r], g.rn_dy[r], self.sh[j]));
+                    let isl = g.rn_island.get(r).copied().unwrap_or(0);
+                    self.pool.push((g.rn_dx[r], g.rn_dy[r], isl, self.sh[j]));
                     j += 1;
                 }
             }
@@ -3198,8 +3230,8 @@ impl Search<'_> {
             let j = self.cn_feed[i] as usize;
             let from = g.rev_from[j] as usize;
             if self.done[from] { continue; }
-            let walk = if spread { platform_walk(g, self.p, &self.pool, from, v) } else { 0.0 };
-            self.relax(from, d + self.rev_cost[j] + walk, id);
+            let adj = if spread || margin > 0.0 { platform_adj(g, self.p, &self.pool, from, v, spread, margin) } else { 0.0 };
+            self.relax(from, d + self.rev_cost[j] + adj, id);
         }
     }
 
@@ -3565,18 +3597,27 @@ pub(crate) fn platform_walk_to(p: &Params, (x, y): (f32, f32), px: f32, py: f32)
 }
 
 /// A change at a station of several platforms walks from where the rider arrives to the platform
-/// of the train they take: over `pool` (platform, departures an hour), the expected walk as the
-/// first departure decides (T-717). Added to the arrival's cost rather than to each line's in the
-/// pool, so which lines join the station's strategy does not depend on the platform arrived at.
+/// of the train they take, and across an island saves `margin` fixed minutes (T-717, T-3978):
+/// over `pool` (platform, island id, share), the expected adjustment as the first departure
+/// decides. Added to the arrival's cost rather than to each line's in the pool, so which lines
+/// join the station's strategy does not depend on the platform arrived at.
 #[inline]
-pub(super) fn platform_walk(g: &Graph, p: &Params, pool: &[(f32, f32, f32)], from: usize, v: usize) -> f32 {
-    let at = arrival_at(g, from, v);
-    let (mut w, mut f) = (0.0, 0.0);
-    for &(px, py, fr) in pool {
-        w += fr * platform_walk_to(p, at, px, py);
+pub(super) fn platform_adj(g: &Graph, p: &Params, pool: &[(f32, f32, u32, f32)], from: usize, v: usize, spread: bool, margin: f32) -> f32 {
+    let r = from - g.n_st;
+    let own = g.rn_station[r] as usize == v;
+    let at = if own { (g.rn_dx[r], g.rn_dy[r]) } else { (0.0, 0.0) };
+    let isl = if own && margin > 0.0 { g.rn_island.get(r).copied().unwrap_or(0) } else { 0 };
+    let (mut w, mut save, mut f) = (0.0, 0.0, 0.0);
+    for &(px, py, pisl, fr) in pool {
+        if spread {
+            w += fr * platform_walk_to(p, at, px, py);
+        }
+        if isl != 0 && pisl == isl {
+            save += fr;
+        }
         f += fr;
     }
-    if f > 0.0 { w / f } else { 0.0 }
+    if f > 0.0 { (w - margin * save) / f } else { 0.0 }
 }
 
 /// The stations a commute can alight at: the walks of subzones with jobs (trips to work), and the
@@ -3622,11 +3663,12 @@ pub(super) struct SkimKey {
     pub(super) rn_out: Shared<f32>,
     pub(super) rn_even: Shared<u32>,
     pub(super) rn_gap: Shared<f32>,
+    pub(super) rn_island: Shared<u32>,
 }
 
 impl SkimKey {
     pub(super) fn of(g: &Graph, p: &Params) -> SkimKey {
-        SkimKey { n_st: g.n_st, n: g.n, adj_off: g.adj_off.clone(), adj_to: g.adj_to.clone(), adj_cost: g.adj_cost.clone(), rn_tph: g.rn_tph.clone(), rn_left: g.rn_left.clone(), rn_dx: g.rn_dx.clone(), rn_dy: g.rn_dy.clone(), transfer_min: p.change_min(), xfer_fare: g.xfer_fare, st_wait: g.st_wait.clone(), st_bld: g.st_bld.clone(), fare_curve: g.fare_curve.clone(), rn_km: g.rn_km.clone(), rn_kmw: g.rn_kmw.clone(), rn_base_mul: g.rn_base_mul.clone(), base_min: g.base_min, st_walk_to: g.st_walk_to.clone(), st_walk_min: g.st_walk_min.clone(), rn_in: g.rn_in.clone(), rn_out: g.rn_out.clone(), rn_even: g.rn_even.clone(), rn_gap: g.rn_gap.clone() }
+        SkimKey { n_st: g.n_st, n: g.n, adj_off: g.adj_off.clone(), adj_to: g.adj_to.clone(), adj_cost: g.adj_cost.clone(), rn_tph: g.rn_tph.clone(), rn_left: g.rn_left.clone(), rn_dx: g.rn_dx.clone(), rn_dy: g.rn_dy.clone(), transfer_min: p.change_min(), xfer_fare: g.xfer_fare, st_wait: g.st_wait.clone(), st_bld: g.st_bld.clone(), fare_curve: g.fare_curve.clone(), rn_km: g.rn_km.clone(), rn_kmw: g.rn_kmw.clone(), rn_base_mul: g.rn_base_mul.clone(), base_min: g.base_min, st_walk_to: g.st_walk_to.clone(), st_walk_min: g.st_walk_min.clone(), rn_in: g.rn_in.clone(), rn_out: g.rn_out.clone(), rn_even: g.rn_even.clone(), rn_gap: g.rn_gap.clone(), rn_island: g.rn_island.clone() }
     }
     pub(super) fn same(&self, g: &Graph, p: &Params) -> bool {
         self.n_st == g.n_st
@@ -3653,6 +3695,7 @@ impl SkimKey {
             && self.rn_out == g.rn_out
             && self.rn_even == g.rn_even
             && self.rn_gap == g.rn_gap
+            && self.rn_island == g.rn_island
     }
 }
 

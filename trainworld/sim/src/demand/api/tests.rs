@@ -101,6 +101,25 @@ fn gaps_reach_the_period_networks() {
     assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars).is_err());
 }
 
+/// T-3978: island platform ids reach each period's network, invalidate cached periods on change,
+/// and refuse a wrong length.
+#[test]
+fn islands_reach_the_period_networks() {
+    let nr = 68;
+    let (mut api, xy, n, stops, times, tph, cars) = small();
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    assert!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).rn_island.is_empty());
+    let mut isl = vec![0u32; nr];
+    isl[1] = 7;
+    isl[4] = 7;
+    api.set_islands(&isl);
+    api.set_network(&xy, &n, &stops, &times, &tph, &cars).unwrap();
+    assert_eq!(api.same, 0);
+    assert_eq!(DemandApi::period_net(api.svc.as_ref().unwrap(), 0).rn_island, isl);
+    api.set_islands(&[1u32; 5]);
+    assert!(api.set_network(&xy, &n, &stops, &times, &tph, &cars).is_err());
+}
+
 /// T-4048: stations within the merge distance are one demand station, unless the player separated them.
 #[test]
 fn separated_stations_are_never_merged() {

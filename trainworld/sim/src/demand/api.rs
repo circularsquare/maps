@@ -385,6 +385,8 @@ pub(crate) struct Service {
     pub(crate) span: Vec<f32>,
     /// `Network::gap_f` (T-4514), empty for 1 everywhere.
     pub(crate) gaps: Vec<f32>,
+    /// `Network::rn_island` (T-3978), empty for none.
+    pub(crate) islands: Vec<u32>,
     /// `Network::st_ups` (`demand_ups`, T-1281).
     pub(crate) ups: Vec<u8>,
     /// `Network::st_passage` (`demand_passages`, T-1281).
@@ -423,6 +425,7 @@ pub(crate) struct NetInputs<'a> {
     pub back: &'a [u32],
     pub span: &'a [f32],
     pub gaps: &'a [f32],
+    pub islands: &'a [u32],
 }
 
 impl NetInputs<'_> {
@@ -437,6 +440,7 @@ impl NetInputs<'_> {
             ("back stops", self.back.len(), self.stops, "stop"),
             ("span", self.span.len(), PERIODS * 2 * self.stops, "period and route node"),
             ("gaps", self.gaps.len(), PERIODS * 2 * self.stops, "period and route node"),
+            ("islands", self.islands.len(), 2 * self.stops, "route node"),
         ]
         .iter()
         .filter(|&&(_, got, want, _)| got != 0 && got != want)
@@ -462,6 +466,7 @@ pub(crate) struct SvcInputs<'a> {
     pub back: &'a [u32],
     pub span: &'a [f32],
     pub gaps: &'a [f32],
+    pub islands: &'a [u32],
 }
 
 impl Service {
@@ -489,9 +494,10 @@ impl Service {
         let street = pier_lines(&i.pier.1, nstops);
         let span = span_for(i.span, nstops);
         let gaps = gaps_for(i.gaps, nstops);
-        let (back, street, span, gaps) = match &fold {
-            Some(f) => (f.in_stops(&back), f.in_stops(&street), f.in_max(&span), f.in_max(&gaps)),
-            None => (back, street, span, gaps),
+        let islands = islands_for(i.islands, nstops);
+        let (back, street, span, gaps, islands) = match &fold {
+            Some(f) => (f.in_stops(&back), f.in_stops(&street), f.in_max(&span), f.in_max(&gaps), f.in_first_u32(&islands)),
+            None => (back, street, span, gaps, islands),
         };
         let (catches, st_bus) = demand_catches(&st_map, n, stops, i.bus.0, i.bus.1);
         Service {
@@ -516,6 +522,7 @@ impl Service {
             cars: cars.iter().enumerate().map(|(l, &c)| if i.tram.get(l).copied().unwrap_or(false) { c * TRAM_CARS } else { c }).collect(),
             span,
             gaps,
+            islands,
             fold,
         }
     }
@@ -535,6 +542,11 @@ pub(crate) fn span_for(span: &[f32], stops: usize) -> Vec<f32> {
 /// 1 or more.
 pub(crate) fn gaps_for(gaps: &[f32], stops: usize) -> Vec<f32> {
     if gaps.len() == PERIODS * 2 * stops && gaps.iter().any(|&v| v > 1.0) { gaps.iter().map(|&v| if v > 1.0 && v.is_finite() { v } else { 1.0 }).collect() } else { vec![] }
+}
+
+/// T-3978: `islands` if it is one per route node of `stops` stops with one non-zero, else empty.
+pub(crate) fn islands_for(islands: &[u32], stops: usize) -> Vec<u32> {
+    if islands.len() == 2 * stops && islands.iter().any(|&v| v != 0) { islands.to_vec() } else { vec![] }
 }
 
 /// Equal to the bit (T-124: a kept period must be exactly what a fresh solve would give).
@@ -563,6 +575,7 @@ impl Service {
             && self.back == o.back
             && self.pier == o.pier
             && self.street == o.street
+            && self.islands == o.islands
             && match (&self.fold, &o.fold) {
                 (None, None) => true,
                 (Some(a), Some(b)) => a.same(b),
@@ -833,6 +846,8 @@ pub struct DemandApi {
     span_in: Vec<f32>,
     /// The shared stretches' gaps of the next `set_network` (`set_gaps`, T-4514).
     gaps_in: Vec<f32>,
+    /// The island platform ids of the next `set_network` (`set_islands`, T-3978).
+    islands_in: Vec<u32>,
     /// set_bus (T-1464)
     bus_in: (Vec<u32>, Vec<f32>),
     /// Per line of the network `set_network` is given, 1 if it runs on tram track (`set_tram_lines`).
@@ -881,7 +896,7 @@ impl DemandApi {
         if let Some(s) = &self.sz {
             mem::subzones(s, r, at);
         }
-        r.add(format!("{at}stations (want, od_st, od_at), fares, inputs"), vb(&self.want) + vb(&self.od_st) + vb(&self.od_at) + vb(&self.fare_km) + vb(&self.fare_mul) + vb(&self.base_mul) + vb(&self.fare_curve) + vb(&self.complex_in) + vb(&self.ups_in) + vb(&self.passages_in) + vb(&self.apart_in) + vb(&self.span_in) + vb(&self.gaps_in) + vb(&self.bus_in.0) + vb(&self.bus_in.1) + vb(&self.tram_in) + vb(&self.back_in) + vb(&self.pier_in.0) + vb(&self.pier_in.1));
+        r.add(format!("{at}stations (want, od_st, od_at), fares, inputs"), vb(&self.want) + vb(&self.od_st) + vb(&self.od_at) + vb(&self.fare_km) + vb(&self.fare_mul) + vb(&self.base_mul) + vb(&self.fare_curve) + vb(&self.complex_in) + vb(&self.ups_in) + vb(&self.passages_in) + vb(&self.apart_in) + vb(&self.span_in) + vb(&self.gaps_in) + vb(&self.islands_in) + vb(&self.bus_in.0) + vb(&self.bus_in.1) + vb(&self.tram_in) + vb(&self.back_in) + vb(&self.pier_in.0) + vb(&self.pier_in.1));
         let (mut net, mut g, mut avg, mut od, mut sub, mut rest) = (0, 0, 0, 0, 0, 0);
         for p in self.per.iter().flatten() {
             net += mem::network(&p.net);
@@ -981,6 +996,7 @@ impl DemandApi {
             line_wrap: vec![false; nl],
             span: svc.span.clone(),
             gap_f: svc.gaps.clone(),
+            rn_island: svc.islands.clone(),
             st_ups: svc.ups.clone(),
             st_passage: svc.passages.clone(),
             st_apart: svc.apart.clone(),
@@ -1364,6 +1380,7 @@ impl DemandApi {
             apart_in: vec![],
             span_in: vec![],
             gaps_in: vec![],
+            islands_in: vec![],
             bus_in: (vec![], vec![]),
             tram_in: vec![],
             back_in: vec![],
@@ -1482,7 +1499,7 @@ impl DemandApi {
         let (home_k, work_k) = zone_trip_factors(&city, &z, &gr, gravity_from_pack);
         // read only above; z and gr hold what the solves need of it (T-1611)
         city.gravity = None;
-        Ok(DemandApi { city: Arc::new(city), z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fare_per_km: 0.0, fare_km: vec![], fare_mul: vec![], base_mul: vec![], fare_zones: FareZones::default(), fare_curve: vec![], open_ms: now_ms() - t0, complex_in: vec![], ups_in: vec![], passages_in: vec![], apart_in: vec![], span_in: vec![], gaps_in: vec![], bus_in: (vec![], vec![]), tram_in: vec![], back_in: vec![], pier_in: (vec![], vec![]), ferry: vec![], same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })
+        Ok(DemandApi { city: Arc::new(city), z: Arc::new(z), gr: Arc::new(gr), weights: None, base, nr, walk_all, walk_home_zone: ns.walk_home, walk_work_zone: ns.walk_work, unr_all, unr_home: ns.unr_home, unr_work: ns.unr_work, home_k, work_k, svc: None, sz: None, want: vec![], od_st: vec![], od_at: vec![], per: (0..PERIODS).map(|_| None).collect(), fare_per_km: 0.0, fare_km: vec![], fare_mul: vec![], base_mul: vec![], fare_zones: FareZones::default(), fare_curve: vec![], open_ms: now_ms() - t0, complex_in: vec![], ups_in: vec![], passages_in: vec![], apart_in: vec![], span_in: vec![], gaps_in: vec![], islands_in: vec![], bus_in: (vec![], vec![]), tram_in: vec![], back_in: vec![], pier_in: (vec![], vec![]), ferry: vec![], same: 0, layout_same: false, reusable: false, lod: Lod::of(lod::FINE)?, part: (0, 1), len_base: std::cell::OnceCell::new() })
     }
 
     /// `new` at a level of detail (T-1222, `lod::FINE` or `lod::COARSE`): the commute chunks
@@ -1540,6 +1557,12 @@ impl DemandApi {
     /// now on (`Network::gap_f`), per period and route node as `set_span`; empty for 1 everywhere.
     pub fn set_gaps(&mut self, gaps: &[f32]) {
         self.gaps_in = gaps.to_vec();
+    }
+
+    /// T-3978: per route node (`2 x stops`, each line's forward then reverse stops), its island platform id
+    /// (`Network::rn_island`, 0 for none); empty for none.
+    pub fn set_islands(&mut self, islands: &[u32]) {
+        self.islands_in = islands.to_vec();
     }
 
     /// The bus corridors of the networks `set_network` is given from now on (T-1464): per stop
@@ -1628,9 +1651,9 @@ impl DemandApi {
         if stops.iter().any(|&s| s as usize >= ns) {
             return Err("a stop names a station that is not in the list".into());
         }
-        NetInputs { stations: ns, lines: nl, stops: nstops, complex: &self.complex_in, ups: &self.ups_in, bus_n: &self.bus_in.0, tram: &self.tram_in, pier: &self.pier_in, back: &self.back_in, span: &self.span_in, gaps: &self.gaps_in }.check()?;
+        NetInputs { stations: ns, lines: nl, stops: nstops, complex: &self.complex_in, ups: &self.ups_in, bus_n: &self.bus_in.0, tram: &self.tram_in, pier: &self.pier_in, back: &self.back_in, span: &self.span_in, gaps: &self.gaps_in, islands: &self.islands_in }.check()?;
         let tram_line: Vec<bool> = if self.tram_in.len() == nl { self.tram_in.iter().map(|&f| f != 0).collect() } else { vec![] };
-        let inp = SvcInputs { complex: &self.complex_in, ups: &self.ups_in, passages: &self.passages_in, apart: &self.apart_in, bus: (&self.bus_in.0, &self.bus_in.1), tram: &tram_line, pier: &self.pier_in, back: &self.back_in, span: &self.span_in, gaps: &self.gaps_in };
+        let inp = SvcInputs { complex: &self.complex_in, ups: &self.ups_in, passages: &self.passages_in, apart: &self.apart_in, bus: (&self.bus_in.0, &self.bus_in.1), tram: &tram_line, pier: &self.pier_in, back: &self.back_in, span: &self.span_in, gaps: &self.gaps_in, islands: &self.islands_in };
         let mut svc = Service::build(st_xy, line_off, stops, times, tph, cars, &inp, (self.base.station_merge_m, self.base.bus_merge_m));
         if let Some(f) = svc.fold.as_mut() {
             let mass: Vec<f32> = self.city.pop.iter().zip(&self.city.jobs).map(|(a, b)| a + b).collect();

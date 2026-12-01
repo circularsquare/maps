@@ -56,6 +56,8 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     span: lines.some((l) => l.span) ? new Float32Array(PERIODS.length * 2 * nStops).fill(1) : new Float32Array(0),
     // T-4514: the shared stretches' gaps, only where one is past 1
     ...(lines.some((l) => l.gaps) ? { gaps: new Float32Array(PERIODS.length * 2 * nStops).fill(1) } : {}),
+    // T-3978: island platform ids per route node, only where some line stops at an island
+    ...(lines.some((l) => l.islands) ? { islands: new Uint32Array(2 * nStops) } : {}),
     // T-2196: the ferry fans' lines, only where there are any (`?perfOff=fans`: no fans, for timing)
     ...(lines.some((l) => l.ferry) && !perfOff("fans") ? { ferry: Uint8Array.from(lines, (l) => (l.ferry ? 1 : 0)) } : {}),
     // T-2926: tram lines, only where there are any (`DemandApi.set_tram_lines`)
@@ -137,6 +139,9 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
     }
     if (net.gaps && l.gaps?.length === PERIODS.length * 2 * n) {
       for (let q = 0; q < PERIODS.length; q++) for (let r = 0; r < 2 * n; r++) net.gaps[q * 2 * nStops + 2 * a + r] = l.gaps[q * 2 * n + r];
+    }
+    if (net.islands && l.islands?.length === 2 * n) {
+      for (let r = 0; r < 2 * n; r++) net.islands[2 * a + r] = l.islands[r];
     }
     a += n;
   }

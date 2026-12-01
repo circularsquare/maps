@@ -38,15 +38,15 @@ impl Report {
 pub(crate) fn network(n: &Network) -> usize {
     vb(&n.st_x) + vb(&n.st_y) + vb(&n.line_name) + n.line_name.iter().map(|s| s.capacity()).sum::<usize>() + vb(&n.line_off) + vb(&n.line_stops) + vb(&n.hop_min) + vb(&n.hop_back)
         + vb(&n.line_speed_kmh) + vb(&n.line_headway_min) + vb(&n.line_seats) + vb(&n.line_rated) + vb(&n.line_crush) + vb(&n.st_group) + vb(&n.stop_x) + vb(&n.stop_y)
-        + vb(&n.line_wrap) + vb(&n.span) + vb(&n.st_ups) + vb(&n.st_passage) + vb(&n.catches) + n.catches.iter().map(|c| vb(&c.pts)).sum::<usize>() + vb(&n.st_bus) + vb(&n.st_tram) + vb(&n.back_stops)
+        + vb(&n.line_wrap) + vb(&n.span) + vb(&n.rn_island) + vb(&n.st_ups) + vb(&n.st_passage) + vb(&n.catches) + n.catches.iter().map(|c| vb(&c.pts)).sum::<usize>() + vb(&n.st_bus) + vb(&n.st_tram) + vb(&n.back_stops)
 }
 
 /// A graph's arrays, those it shares with other graphs (`kernel::Shared`) by its share of them, so that
 /// every holder's together count each once.
 pub(crate) fn graph(g: &Graph) -> usize {
-    let u = [&g.rn_station, &g.rn_line, &g.st_walk_off, &g.st_walk_to, &g.rev_off, &g.rev_from, &g.rev_edge, &g.adj_off, &g.adj_to, &g.adj_seg, &g.rn_next, &g.rn_even].map(|v| v.heap_share()).iter().sum::<usize>();
+    let u = [&g.rn_station, &g.rn_line, &g.st_walk_off, &g.st_walk_to, &g.rev_off, &g.rev_from, &g.rev_edge, &g.adj_off, &g.adj_to, &g.adj_seg, &g.rn_next, &g.rn_even, &g.rn_island].map(|v| v.heap_share()).iter().sum::<usize>();
     let f = [&g.rn_ride, &g.rn_fare, &g.rn_tph, &g.rn_left, &g.rn_busw, &g.rn_span, &g.rn_in, &g.rn_out, &g.rn_dx, &g.rn_dy, &g.st_wait, &g.st_walk_min, &g.adj_cost, &g.rn_km, &g.rn_fare_mul, &g.rn_kmw, &g.rn_base_mul, &g.rn_gap].map(|v| v.heap_share()).iter().sum::<usize>();
-    u + f + vb(&g.st_spread) + vb(&g.st_bld)
+    u + f + vb(&g.st_spread) + vb(&g.st_bld) + vb(&g.st_island)
         + vb(&g.fare_curve.km) + vb(&g.fare_curve.min) + vb(&g.fare_curve.zones.st) + vb(&g.fare_curve.zones.off) + vb(&g.fare_curve.zones.min) + vb(&g.fare_curve.zones.dist) + vb(&g.fare_curve.zones.pass_off) + vb(&g.fare_curve.zones.pass)
 }
 

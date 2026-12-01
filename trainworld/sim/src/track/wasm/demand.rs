@@ -4,6 +4,8 @@
 use super::*;
 use crate::track::building;
 use crate::track::complexes::Complexes;
+use crate::track::net::{path_dir, path_edge, spread_face_swap, LoopKind, PlatformAt, PlatformId, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use std::collections::HashMap;
 
 /// Numbers per row of `demand_stations`.
 pub const DEMAND_ROW: usize = 7;
@@ -38,6 +40,149 @@ impl TrackApi {
         for (j, &s) in cx.stations.iter().enumerate() {
             let i = s as usize;
             out.extend([s as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.platform_len(s) as f64, cx.of[j] as f64, flags[j] as f64]);
+        }
+        out
+    }
+
+    /// T-3978 (decision 23): per running rail line and route node (`run * n + k`, as `line_span` numbers stops) that
+    /// stops at an island platform edge, flat triples `[line, place, island_id]`. Two tracks facing each other across
+    /// one island (adjacent lanes on a piece or side-by-side pieces, or a wedge pair) share a non-zero `island_id`.
+    /// Empty when no constructed station has an island platform.
+    pub fn demand_islands(&self) -> Vec<u32> {
+        let net = &self.w.net;
+        let any_faced = (0..net.node_count() as u32).any(|n| {
+            net.node_ok(n)
+                && net.station_built(n)
+                && net.node_platforms(n).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { face, .. }) if face & FACE_SIDES != 0))
+        });
+        if !any_faced {
+            return vec![];
+        }
+        let mut plat_island: HashMap<PlatformId, u32> = HashMap::new();
+        let mut next_id = 1u32;
+        for n in 0..net.node_count() as u32 {
+            if !net.node_ok(n) || !net.station_built(n) || net.anchor_of(n).is_none() || net.spread_node(n) != n {
+                continue;
+            }
+            let Some(sid) = net.station_of(n) else { continue };
+            let mut plats: Vec<(PlatformId, u32, u8, u8)> = vec![];
+            let mut anchors: Vec<(u32, f64, f64)> = vec![];
+            for &m in net.station_nodes(sid) {
+                if !net.station_built(m) {
+                    continue;
+                }
+                let Some((e, mid)) = net.anchor_of(m) else { continue };
+                if !net.edge_ok(e) {
+                    continue;
+                }
+                anchors.push((e, mid, net.platform_len(m) as f64));
+                for (pid, p) in net.node_platforms(m) {
+                    let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at else { continue };
+                    if piece == e && face & FACE_SIDES != 0 {
+                        plats.push((pid, piece, key, net.face_on_piece(piece, pm, face) & FACE_SIDES));
+                    }
+                }
+            }
+            if plats.is_empty() {
+                continue;
+            }
+            let mut seen_edges: Vec<u32> = vec![];
+            for (e, mid, plen) in anchors {
+                if seen_edges.contains(&e) {
+                    continue;
+                }
+                let (lanes, _) = net.lanes_around(e, mid, plen);
+                for l in &lanes {
+                    if !seen_edges.contains(&l.piece) {
+                        seen_edges.push(l.piece);
+                    }
+                }
+                let lane_p: Vec<Option<(PlatformId, u8)>> = lanes
+                    .iter()
+                    .map(|l| {
+                        plats
+                            .iter()
+                            .find(|p| p.1 == l.piece && p.2 == l.key)
+                            .map(|&(pid, _, _, f)| (pid, if l.turned { spread_face_swap(f) } else { f }))
+                    })
+                    .collect();
+                for g in 0..lane_p.len().saturating_sub(1) {
+                    if let (Some((pid_l, fl)), Some((pid_r, fr))) = (lane_p[g], lane_p[g + 1]) {
+                        if fl & FACE_RIGHT != 0 && fr & FACE_LEFT != 0 {
+                            let id = next_id;
+                            next_id += 1;
+                            plat_island.entry(pid_l).or_insert(id);
+                            plat_island.entry(pid_r).or_insert(id);
+                        }
+                    }
+                }
+            }
+        }
+        let slot_plat = |node: u32, slot: u32| -> Option<PlatformId> {
+            let (e, _) = net.anchor_of(node)?;
+            let key = net.edge_recs.get(e as usize)?.recs().get(slot as usize)?.key;
+            net.node_platforms(node)
+                .find(|(_, p)| matches!(p.at, Some(PlatformAt::On { piece, key: k, face, .. }) if piece == e && k == key && face & FACE_SIDES != 0))
+                .map(|(pid, _)| pid)
+        };
+        for w in self.station_wedges().chunks_exact(5) {
+            let (na, nb, sa, sb) = (w[0], w[1], w[3], w[4]);
+            if !net.station_built(na) || !net.station_built(nb) {
+                continue;
+            }
+            if let (Some(pa), Some(pb)) = (slot_plat(na, sa), slot_plat(nb, sb)) {
+                let id = next_id;
+                next_id += 1;
+                plat_island.entry(pa).or_insert(id);
+                plat_island.entry(pb).or_insert(id);
+            }
+        }
+        if plat_island.is_empty() {
+            return vec![];
+        }
+        let mut out = vec![];
+        for (l, ls) in self.w.svc.lines.iter().enumerate() {
+            if !ls.running || ls.is_bus() || ls.stale(net) {
+                continue;
+            }
+            let n = ls.stops.len();
+            let circle = ls.kind == LoopKind::Circle;
+            for r in 0..2 {
+                if r == 1 && ls.one_way {
+                    continue;
+                }
+                let run = &ls.runs[r];
+                if run.segs.is_empty() {
+                    continue;
+                }
+                let last = *run.segs.last().unwrap();
+                for (k, &idx) in run.stop_idx.iter().enumerate().take(n) {
+                    if run.passes(k) {
+                        continue;
+                    }
+                    let i = idx as usize;
+                    let Some(&node) = run.nodes.get(i) else { continue };
+                    let (side, x) = if i > 0 {
+                        (net.d_arrive_side(run.segs[i - 1]), run.segs[i - 1])
+                    } else if circle {
+                        (net.d_arrive_side(last), last)
+                    } else {
+                        let p = net.d_pentry(run.segs[0]);
+                        (net.port_side(path_edge(p), path_dir(p)), run.segs[0])
+                    };
+                    let side = if net.d_inner_to(x) { Some(0) } else { side };
+                    let sp = if i == 0 && !circle {
+                        net.first_stop_point(node, net.d_path_entry(x))
+                    } else {
+                        side.and_then(|sd| net.stop_point(node, sd, net.d_track(x.edge())))
+                    };
+                    if let Some(sp) = sp {
+                        if let Some(&isl) = plat_island.get(&sp.platform) {
+                            out.extend([l as u32, (r * n + k) as u32, isl]);
+                        }
+                    }
+                }
+            }
         }
         out
     }
@@ -100,6 +245,31 @@ mod tests {
         let flat = a.demand_stations();
         assert_eq!(flat.len(), 5 * DEMAND_ROW);
         assert_eq!(flat[0], s1 as f64);
+    }
+
+    /// T-3978: `demand_islands` gives both tracks of an island the same non-zero id, gives side platforms none,
+    /// and gives a 4-track two-island station two distinct ids.
+    #[test]
+    fn t3978_demand_islands_for_island_and_side() {
+        use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_cash(1e9);
+        let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station_as(2, e, 1000.0, 0.0, 200, "Side".into(), TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, 2500.0, 0.0).1 < 10.0).unwrap();
+        assert_eq!(a.add_station_as(2, e, 2500.0, 0.0, 200, "Island".into(), TEMPLATE_ISLAND, 2, 2500.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        let sts: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n)).collect();
+        assert_eq!(sts.len(), 2);
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &sts, 6, 4, 2, 30.0, 180.0, 4, 0xff0000, "L1".into()), 0, "{}", a.issues());
+        let isl = a.demand_islands();
+        // Side is stop 0 (fwd 0, rev 3 -> no island); Island is stop 1 (fwd 1, rev 2 -> same non-zero id)
+        assert_eq!(isl.len(), 6, "expected two island route nodes: {isl:?}");
+        assert_eq!((isl[0], isl[1], isl[3], isl[4]), (l, 1, l, 2));
+        assert!(isl[2] != 0 && isl[2] == isl[5], "both edges of the island share one non-zero id: {isl:?}");
     }
 }
 

@@ -74,6 +74,10 @@ pub struct Network {
     /// route node leaves on (`track::span::gaps`: the real gaps between its lines' departures), 1 or more. Empty: 1
     /// everywhere.
     pub gap_f: Vec<f32>,
+    /// T-3978: per route node (as `kernel::build_graph` numbers them), its island platform id (0 where the platform
+    /// has tracks on one edge only); a change between two route nodes with the same non-zero id counts 1 fixed minute
+    /// instead of 2 (decision 23). Empty: none.
+    pub rn_island: Vec<u32>,
     /// Each station's upgrades, `track::upgrades` bits (T-1281): park and ride cuts a ride's fixed
     /// cost (`access_options`), a waiting room the perceived wait (`build_graph`). Empty: none.
     pub st_ups: Vec<u8>,
@@ -288,6 +292,7 @@ pub fn synth_network() -> Network {
         line_wrap: vec![],
         span: vec![],
         gap_f: vec![],
+        rn_island: vec![],
         st_ups: vec![],
         st_passage: vec![],
         st_apart: vec![],

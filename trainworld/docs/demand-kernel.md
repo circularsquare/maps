@@ -311,7 +311,13 @@ levels:
    the snapshot upgrades of each building's members (game/buildings.ts, never saved), and a boarding
    at such a station pays 1 fixed minute (`Graph::change_f`; the first boarding's take-back alike;
    any transfer fare whole), and its waits count as in a waiting room (`wait_factor`, 0.8). Walks
-   are whole: cut too, they made a building's effect hang on which platforms its outline took in. The members stay separate demand stations joined by walk edges rather
+   are whole: cut too, they made a building's effect hang on which platforms its outline took in.
+   **Across an island platform** (T-3978, decision 23) a change between two route nodes carrying the
+   same non-zero island id (`TrackApi::demand_islands`, `Network::rn_island`, `Graph::rn_island`)
+   counts 1 fixed minute instead of 2 (`upgrades::BUILDING_CHANGE`, 0.5), without stacking with a
+   station building: the search subtracts the expected saving over the pooled departures by share
+   (`platform_adj`, pushing island stations by their `island_margin` so Dijkstra stays monotonic)
+   and the trip explorer shows each route's own. The members stay separate demand stations joined by walk edges rather
    than one merged station: each keeps its own catchment and position, a long link is not a free
    teleport, and transfers stay counted platform to platform for the complex map (T-176). The
    trip explorer shows such a change as a walk between the two stations. The 100 m merge is single

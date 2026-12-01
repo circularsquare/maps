@@ -766,6 +766,13 @@ impl Fold {
             }
         })
     }
+    /// The run's first route node's u32 (T-3978 island ids: buses have none, rail runs are length 1).
+    pub(crate) fn in_first_u32(&self, v: &[u32]) -> Vec<u32> {
+        if v.is_empty() {
+            return vec![];
+        }
+        (0..self.nd).map(|d| v[self.run(d)[0] as usize]).collect()
+    }
     /// The run's first route node's (a line's fare multipliers, the same along it).
     pub(crate) fn in_first(&self, v: &[f32]) -> Vec<f32> {
         self.in_blocks(v, |b, o| {

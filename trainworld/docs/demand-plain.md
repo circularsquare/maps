@@ -178,7 +178,7 @@ only reach stations on it. The city panel counts these trips as "No route" until
   walk at a bus stop or BRT station with no passage takes a minute more (T-4079). To calculate faster, a bus
   line's stops under 500 m apart that the same lines serve count as one stop for trips; every number shown is
   shared back out over the real stops by the people and jobs near each (T-4094, T-4158). Inside a station building the player drew,
-  the fixed 2 minutes count 1, and the wait counts as in a waiting room; the walk is as anywhere. Nobody changes onto a line going back the
+  the fixed 2 minutes count 1, and the wait counts as in a waiting room; the walk is as anywhere. Changing across an island platform also counts 1 fixed minute instead of 2 (it doesn't stack with a station building; T-3978). Nobody changes onto a line going back the
   way they came: on a full line people wait at their station. Where a line
   comes back through a station (a loop on a stalk), people may change there onto the same line
   heading somewhere else, like any change.

@@ -111,6 +111,9 @@ export interface SnapshotLine {
   /** T-4514: per period, run and stop as `span`, the factor on the evenly spaced wait of the shared stretch the stop
    * leaves on (`TrackApi.shared_gaps`: the real gaps between its lines' departures); absent when it is 1 everywhere */
   gaps?: number[];
+  /** T-3978: per run and stop (`run * n + k`, as `span` without periods), the island platform id (0 for none) from
+   * `TrackApi.demand_islands`; absent when no stop of the line is on an island */
+  islands?: number[];
 }
 
 // ---------- demand workers: a small pool per city (T-026), later one long-distance ----------

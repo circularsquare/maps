@@ -19,7 +19,7 @@ fn common_test_net(lines: &[&[u32]], tph: &[f32], ride: &[f32]) -> Network {
         hop_min: vec![], hop_back: vec![], line_speed_kmh: vec![0.0; lines.len()],
         line_headway_min: tph.iter().map(|t| [if *t > 0.0 { 60.0 / t } else { f32::INFINITY }; network::PERIODS]).collect(),
         line_seats: vec![100.0; lines.len()], line_rated: vec![], line_crush: vec![200.0; lines.len()],
-        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![], span: vec![], gap_f: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![], span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
     };
     for (l, stops) in lines.iter().enumerate() {
         net.line_stops.extend_from_slice(stops);
@@ -691,7 +691,7 @@ fn a_circle_rides_the_short_way_through_its_first_stop() {
             line_name: vec![String::new()], line_off: vec![0, 7], line_stops: stops.to_vec(),
             hop_min: ride, hop_back: back, line_speed_kmh: vec![0.0],
             line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![wrap], span: vec![], gap_f: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
+            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![wrap], span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
         }
     };
     let g = build_graph(&ring(true), &p);
@@ -749,7 +749,7 @@ fn a_passed_stop_boards_and_alights_nobody() {
         line_name: vec![String::new()], line_off: vec![0, 3], line_stops: vec![0, 1, 2],
         hop_min: vec![2.0, 2.0, 0.0], hop_back: vec![0.0, 1.5, 1.5], line_speed_kmh: vec![0.0],
         line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], gap_f: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
     };
     // route nodes: run 0 = 0..3 (stations 0, 1, 2), run 1 = 3..6 (2, 1, 0)
     net.span = (0..network::PERIODS).flat_map(|_| (0..6).map(|r| if r == 4 { -1.0 } else { 1.0 })).collect();
@@ -777,7 +777,7 @@ fn only_net(at_1: f32) -> Network {
         line_name: vec![String::new()], line_off: vec![0, 3], line_stops: vec![0, 1, 2],
         hop_min: vec![2.0, 2.0, 0.0], hop_back: vec![0.0, 2.0, 2.0], line_speed_kmh: vec![0.0],
         line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], gap_f: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
     };
     // route nodes: run 0 = 0..3 (stations 0, 1, 2), run 1 = 3..6 (2, 1, 0); stop 1 is 1 and 4
     net.span = (0..network::PERIODS).flat_map(|_| (0..6).map(move |r| if r == 1 || r == 4 { at_1 } else { 1.0 })).collect();
@@ -1511,7 +1511,7 @@ fn a_lollipop_line_changes_onto_itself_at_its_junction() {
             line_name: vec![String::new()], line_off: vec![0, n as u32], line_stops: stops,
             hop_min: (0..n).map(|k| if k + 1 < n { 2.0 } else { 0.0 }).collect(), hop_back: vec![], line_speed_kmh: vec![0.0],
             line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], gap_f: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
+            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
         }
     };
     let g = build_graph(&lolly(true), &p);
@@ -1573,7 +1573,7 @@ fn bent_line(gap: f32) -> Network {
         line_name: vec![String::new()], line_off: vec![0, 7], line_stops: (0..7).collect(),
         hop_min: vec![3.0, 6.0, 6.0, 6.0, 6.0, 3.0, 0.0], hop_back: vec![], line_speed_kmh: vec![0.0],
         line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], gap_f: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
+        st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![false], span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
     }
 }
 
@@ -1960,6 +1960,64 @@ fn a_walk_between_building_stations_is_whole() {
     let sk = skims(&g, &p);
     // 1 of the fixed 2, and 0.2 of the 5 minute wait at station 2
     assert!((plain.r[3] - sk.r[3] - 2.0).abs() < 1e-4, "{} {}", plain.r[3], sk.r[3]);
+}
+
+/// T-3978 (decision 23): a change between two edges of one island counts 1 fixed minute instead
+/// of 2 (side platforms stay 2); inside a station building it stays 1 (no stacking); a pooled
+/// departure saves in proportion to the matching lines' share; a local-to-express change that
+/// beats staying on the local only with the island saving is taken.
+#[test]
+fn island_change_counts_one_minute() {
+    let p = common_test_params();
+    // Line 0: 0 -> 1, Line 1: 1 -> 2 (route nodes: line 0 fwd 0,1 rev 2,3; line 1 fwd 4,5 rev 6,7)
+    let mut net = common_test_net(&[&[0, 1], &[1, 2]], &[12.0, 12.0], &[2.0, 2.0]);
+    let s = net.n_stations();
+    let side = skims(&build_graph(&net, &p), &p);
+    assert!((side.r[2] - (2.5 + 2.0 + 2.0 + 2.5 + 2.0)).abs() < 1e-4, "side: {}", side.r[2]);
+    // Same island at station 1 (arrival rn 1 and departure rn 4 share id 1)
+    net.rn_island = vec![0, 1, 1, 0, 1, 0, 0, 1];
+    let g = build_graph(&net, &p);
+    let isl = skims(&g, &p);
+    assert!((side.r[2] - isl.r[2] - 1.0).abs() < 1e-4, "island saves 1 min: side {} vs isl {}", side.r[2], isl.r[2]);
+    assert!((isl.r[s + 2] - side.r[s + 2]).abs() < 1e-4, "starting at the island station pays no change");
+    // Trip explorer shows 1.0 change minute and sums to the strategy cost
+    let legs = &super::super::trip::routes(&g, &isl, &p, 0, 2, 0.005)[0].1;
+    assert_eq!(legs.len(), 2);
+    assert!((legs[0].change - 0.0).abs() < 1e-6 && (legs[1].change - 1.0).abs() < 1e-6);
+    let total: f32 = legs.iter().map(|l| l.perc + l.wait_perc + l.change + l.ends).sum();
+    assert!((total - isl.r[2]).abs() < 1e-4, "legs {total} vs strategy {}", isl.r[2]);
+    // Different island ids at station 1: stays 2 minutes
+    let mut diff = net.clone();
+    diff.rn_island = vec![0, 1, 1, 0, 2, 0, 0, 2];
+    let dsk = skims(&build_graph(&diff, &p), &p);
+    assert!((dsk.r[2] - side.r[2]).abs() < 1e-4, "different islands: {}", dsk.r[2]);
+    // Inside a station building: stays 1 minute (building + island do not stack)
+    let mut bld_side = common_test_net(&[&[0, 1], &[1, 2]], &[12.0, 12.0], &[2.0, 2.0]);
+    bld_side.st_ups = vec![0, upgrades::IN_BUILDING, 0, 0];
+    let mut bld_isl = bld_side.clone();
+    bld_isl.rn_island = vec![0, 1, 1, 0, 1, 0, 0, 1];
+    let bs = skims(&build_graph(&bld_side, &p), &p);
+    let bi = skims(&build_graph(&bld_isl, &p), &p);
+    assert!((bs.r[2] - bi.r[2]).abs() < 1e-4, "no stacking in building: {} vs {}", bs.r[2], bi.r[2]);
+    // Pooled departures: two 6-tph lines from 1 -> 2, one on the same island as line 0 and one off it -> saves 0.5 min
+    let mut pool_side = common_test_net(&[&[0, 1], &[1, 2], &[1, 2]], &[12.0, 6.0, 6.0], &[2.0, 2.0, 2.0]);
+    pool_side = platform_apart(pool_side, 2, 0);
+    let ps = skims(&build_graph(&pool_side, &p), &p);
+    let mut pool_isl = pool_side.clone();
+    // rn: line 0 = 0..4 (arr at 1 is 1), line 1 = 4..8 (dep at 1 is 4), line 2 = 8..12 (dep at 1 is 8)
+    pool_isl.rn_island = vec![0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+    let pi = skims(&build_graph(&pool_isl, &p), &p);
+    assert!((ps.r[2] - pi.r[2] - 0.5).abs() < 1e-4, "half-share island pool saves 0.5: {} vs {}", ps.r[2], pi.r[2]);
+    // Local-to-express: local 0->1->2 (hop 2 is 4.0 min), express 1->2 (hop 0.5 min, 15 tph -> 2.0 min wait).
+    // Side change at 1 costs 0.5 + 2.0 + 2.0 = 4.5 > 4.0 (stay on local); island change costs 3.5 < 4.0 (change!).
+    let mut lx = common_test_net(&[&[0, 1, 2], &[1, 2]], &[12.0, 15.0], &[2.0, 0.5]);
+    lx.hop_min[1] = 4.0;
+    let lx_side = skims(&build_graph(&lx, &p), &p);
+    assert!((lx_side.r[2] - (2.5 + 2.0 + 4.0)).abs() < 1e-4, "stay on local with side platforms: {}", lx_side.r[2]);
+    // Line 0: 3 stops (rn 0..6, arrival at 1 is rn 1); Line 1: 2 stops (rn 6..10, departure at 1 is rn 6)
+    lx.rn_island = vec![0, 1, 0, 0, 0, 0, 1, 0, 0, 0];
+    let lx_isl = skims(&build_graph(&lx, &p), &p);
+    assert!((lx_isl.r[2] - (2.5 + 2.0 + 3.5)).abs() < 1e-4, "change to express across island: {}", lx_isl.r[2]);
 }
 
 /// T-161: stations of one complex are walking transfers whatever the distance, costed like any
@@ -2575,7 +2633,7 @@ fn leaf_stations_leave_every_strategy_as_it_was() {
             line_name: vec![String::new()], line_off: vec![0, 7], line_stops: vec![0, 1, 2, 3, 4, 5, 0],
             hop_min: (0..7).map(|k| if k < 6 { 2.0 } else if wrap { 0.5 } else { 0.0 }).collect(), hop_back: vec![], line_speed_kmh: vec![0.0],
             line_headway_min: vec![[5.0; network::PERIODS]], line_seats: vec![100.0], line_rated: vec![], line_crush: vec![200.0],
-            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![wrap], span: vec![], gap_f: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
+            st_group: vec![], stop_x: vec![], stop_y: vec![], line_wrap: vec![wrap], span: vec![], gap_f: vec![], rn_island: vec![], st_ups: vec![], st_passage: vec![], st_apart: vec![], catches: vec![], st_bus: vec![], st_tram: vec![], back_stops: vec![], line_pier: vec![], stop_street: vec![], bus_walks: None,
         }
     };
     let nets = [network::synth_network(), ring(true), ring(false), common_test_net(&[&[0, 1, 2, 3], &[0, 1, 2]], &[6.0, 12.0], &[2.0, 3.0])];

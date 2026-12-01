@@ -498,6 +498,9 @@ export function buildSnapshot(): NetworkSnapshot {
   // T-4514: per line, each stop past 1 on its shared stretch's factor (`TrackApi.shared_gaps`: line, place, factor)
   const gapAt = new Map<number, number[]>(), sg = a.shared_gaps();
   for (let k = 0; k + 2 < sg.length; k += 3) { const v = gapAt.get(sg[k]); if (v) v.push(sg[k + 1], sg[k + 2]); else gapAt.set(sg[k], [sg[k + 1], sg[k + 2]]); }
+  // T-3978: per line, each stop on an island platform (`TrackApi.demand_islands`: line, place, island_id)
+  const islAt = new Map<number, number[]>(), di = a.demand_islands();
+  for (let k = 0; k + 2 < di.length; k += 3) { const v = islAt.get(di[k]); if (v) v.push(di[k + 1], di[k + 2]); else islAt.set(di[k], [di[k + 1], di[k + 2]]); }
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i + 3] !== 1) continue; // running lines only
     const id = li[i];
@@ -514,6 +517,9 @@ export function buildSnapshot(): NetworkSnapshot {
     const back = own.length || !fwd.length ? own : listed, runStops = [...(fwd.length ? fwd : listed)];
     const gaps = gapList ? new Array<number>(PERIODS.length * 2 * runStops.length).fill(1) : null;
     if (gaps) for (let k = 0; k + 1 < gapList!.length; k += 2) gaps[gapList![k]] = gapList![k + 1];
+    const islList = islAt.get(id);
+    const islands = islList ? new Array<number>(2 * runStops.length).fill(0) : null;
+    if (islands) for (let k = 0; k + 1 < islList!.length; k += 2) islands[islList![k]] = islList![k + 1];
     for (let run = 0; run < 2; run++) {
       hopS.push([]);
       dwellS.push([]);
@@ -543,6 +549,7 @@ export function buildSnapshot(): NetworkSnapshot {
       ...(a.line_loop(id) === 1 ? { wrapS: Math.max(1, li[i + 19]) } : {}),
       ...(span.some((v) => v !== 1) ? { span: Array.from(span) } : {}),
       ...(gaps ? { gaps } : {}),
+      ...(islands ? { islands } : {}),
     });
   }
   if (keepOf) joinConnected(links, stations, keepOf);

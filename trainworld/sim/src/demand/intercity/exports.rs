@@ -43,6 +43,10 @@ impl IntercityApi {
     pub fn set_gaps(&mut self, gaps: &[f32]) {
         self.gaps_in = gaps.to_vec();
     }
+    /// `DemandApi::set_islands` (T-3978).
+    pub fn set_islands(&mut self, islands: &[u32]) {
+        self.islands_in = islands.to_vec();
+    }
     /// `DemandApi::set_back_stops` (T-3348).
     pub fn set_back_stops(&mut self, back: &[u32]) {
         self.back_in = back.to_vec();

@@ -2182,6 +2182,10 @@ impl EverydayApi {
     pub fn set_gaps(&mut self, gaps: &[f32]) {
         self.engine.set_gaps(gaps);
     }
+    /// `DemandApi::set_islands` (T-3978).
+    pub fn set_islands(&mut self, islands: &[u32]) {
+        self.engine.set_islands(islands);
+    }
     /// `DemandApi::set_bus` (T-1464).
     pub fn set_bus(&mut self, catch_n: &[u32], catch_xy: &[f32]) {
         self.engine.set_bus(catch_n, catch_xy);
