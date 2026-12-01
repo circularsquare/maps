@@ -698,8 +698,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   route's next point lies (for its end, the side its previous point lies), the branch leaving it
   away from the station. A plain joint within 8 m of that point takes the junction; a track end
   before it (a station's own piece of track ends 10 m past the platform) is carried on from. A
-  station at the end of its track is extended from its node, and from its platform when the route
-  heads out past that end; drawn back the other way it branches 20 m past the platform's far end.
+  station at the end of its track is extended from its node when the route heads out past that
+  end; drawn back toward its approach from either its node or its platform it branches 20 m past
+  the platform's far end into a Y (T-4860).
   Refused where a junction, another station's platform or a crossover is in the way
   (`BranchNoRoom`: "Track cannot branch off just past this platform, because a junction or another
   station is too close."), and on a ramp as any split is. The junction takes the track's level
@@ -1064,7 +1065,8 @@ its moves follow its way: one way, the same-way track nearest it (a single the o
 single's lead to the other track too, as a station at a branch's end makes it (T-3647). The drawn tracks sit toward the
 side the route leaves to (a single's join side), as far as the tracks across reach, so a double leaving 4 tracks
 A B A B to the left joins the two left ones and on A A B B one of them crosses the track between; of two equally
-near, the one toward that side, else nearer the running side. A plain joint keeps the rule below. **Into a wider end**
+near, the one toward that side, else nearer the running side. When two or more piece ends lie across the node (a
+4-port tangent X junction, T-4860), each drawn track pairs per piece end across. A plain joint keeps the rule below. **Into a wider end**
 (T-4674, stage G, `bundle_ends`, `Network::bundle_pick`): a route of k tracks drawn to a node where the one piece across has
 more than k (a single only onto 3 or more; at a double's end it keeps its join) takes k of its free tracks (connecting
 to nothing across the node as it stands), those nearest the pointer's join point (none, or zoomed out within 3 px of
@@ -1747,7 +1749,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   train plus 20 m at a bare end, each at most half the way to the next place a train stands), so
   it is drawn jumping once as it stops. A turn back at no stop is no stop: the profile stands the turnaround
   there (`Run::ends`) and leaves it out of the stop times, so riders through it pay the stand in
-  their ride. The stand is inside the run's duration, so the round trip, fleet
+  their ride. On 2+ track, a partway reversal at a stop gets an automatic blueprint turnback
+  crossover where room fits (within 200 m of the platform, `wasm/crossovers.rs`, T-4860), matching
+  termini. The stand is inside the run's duration, so the round trip, fleet
   and demand need nothing new; trains still enter and leave only at the two ends.
   **Loops** (T-798, notes/T-797.md): a line whose last stop is its first (three stops or more) is a
   loop; nothing else stores it. A **circle** carries straight on through its first stop A (its last

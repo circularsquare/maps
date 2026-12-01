@@ -42,6 +42,7 @@ pub struct NodeEnd {
 #[derive(Clone, Copy, Debug)]
 pub struct MeetEnd {
     pub id: u32,
+    pub port: u8,
     pub side: u8,
     pub pos: f64,
     pub arrive: bool,
@@ -401,7 +402,7 @@ impl Network {
                 let tr = self.track(x.track);
                 let slot = self.edge_recs[e as usize].slot_of(tr.key).map_or(0, |s| s as usize);
                 let onto = self.linked_onto(n, p, x.port as usize).is_some();
-                let at = MeetEnd { id: tr.end[w], side: p.side[x.port as usize], pos: x.pos as f64, arrive: x.arrive, leave: x.leave, loose: tr.loose[w], drawn: drawn.contains(&e), onto };
+                let at = MeetEnd { id: tr.end[w], port: x.port, side: p.side[x.port as usize], pos: x.pos as f64, arrive: x.arrive, leave: x.leave, loose: tr.loose[w], drawn: drawn.contains(&e), onto };
                 (at, e, slot, w)
             })
             .collect()
@@ -492,10 +493,11 @@ impl Network {
 /// nearest leaving, whatever way it runs itself, so the compile's moves follow its way as it is (one way: the same-way
 /// track nearest it, so a single carries on the one track its join picks) and as it may later be (two ways, as a station
 /// at a branch's end makes it: a single's lead to the other track too, wiki "Single-lead junctions"; a One way, a
-/// Reverse). Places across a side are read from each side's middle, the drawn tracks moved toward `lean` (+1 left, -1
-/// right, looking out along them; 0 none) as far as the tracks across reach, so a double leaving 4 tracks to the left
-/// takes the two left ones. Of two equally near, the one toward `lean`, else nearer the running side. Loose ends, and a
-/// crossover's single (`MeetEnd::onto`), take no pair.
+/// Reverse). When two or more piece ends (ports) lie across the node (e.g. a 4-port tangent X junction, T-4860), each
+/// drawn track pairs per port across. Places across a port are read from its middle, the drawn tracks moved toward
+/// `lean` (+1 left, -1 right, looking out along them; 0 none) as far as that port's tracks reach, so a double leaving 4
+/// tracks to the left takes the two left ones. Of two equally near, the one toward `lean`, else nearer the running side.
+/// Loose ends, and a crossover's single (`MeetEnd::onto`), take no pair.
 pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32, u32)> {
     let mut out = vec![];
     for side in 0..2u8 {
@@ -505,21 +507,28 @@ pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32,
             continue;
         }
         let span = |v: &[&MeetEnd]| v.iter().fold((f64::MAX, f64::MIN), |(lo, hi), x| (lo.min(x.pos), hi.max(x.pos)));
-        let ((ml, mh), (al, ah)) = (span(&mine), span(&across));
+        let (ml, mh) = span(&mine);
         // (`pos` grows to the left of the node's heading, along which side 1 leaves)
         let out_sign = if side == 1 { 1.0 } else { -1.0 };
-        let room = ((ah - al) - (mh - ml)).max(0.0) / 2.0;
-        let shift = (al + ah) / 2.0 - (ml + mh) / 2.0 + out_sign * lean * room;
         let prefer = out_sign * if lean != 0.0 { lean } else if right_hand { -1.0 } else { 1.0 };
-        for x in &mine {
-            let at = x.pos + shift;
-            let nearest = |fits: &dyn Fn(&MeetEnd) -> bool| {
-                across.iter().filter(|y| fits(y)).min_by(|a, b| {
-                    let (da, db) = ((a.pos - at).abs(), (b.pos - at).abs());
-                    if (da - db).abs() < 1e-3 { (b.pos * prefer).total_cmp(&(a.pos * prefer)) } else { da.total_cmp(&db) }
-                })
-            };
-            out.extend([nearest(&|y| y.leave), nearest(&|y| y.arrive)].into_iter().flatten().map(|y| pair(x.id, y.id)));
+        let mut ports: Vec<u8> = across.iter().map(|y| y.port).collect();
+        ports.sort_unstable();
+        ports.dedup();
+        for port in ports {
+            let group: Vec<&MeetEnd> = across.iter().copied().filter(|y| y.port == port).collect();
+            let (al, ah) = span(&group);
+            let room = ((ah - al) - (mh - ml)).max(0.0) / 2.0;
+            let shift = (al + ah) / 2.0 - (ml + mh) / 2.0 + out_sign * lean * room;
+            for x in &mine {
+                let at = x.pos + shift;
+                let nearest = |fits: &dyn Fn(&MeetEnd) -> bool| {
+                    group.iter().filter(|y| fits(y)).min_by(|a, b| {
+                        let (da, db) = ((a.pos - at).abs(), (b.pos - at).abs());
+                        if (da - db).abs() < 1e-3 { (b.pos * prefer).total_cmp(&(a.pos * prefer)) } else { da.total_cmp(&db) }
+                    })
+                };
+                out.extend([nearest(&|y| y.leave), nearest(&|y| y.arrive)].into_iter().flatten().map(|y| pair(x.id, y.id)));
+            }
         }
     }
     out.sort_unstable();

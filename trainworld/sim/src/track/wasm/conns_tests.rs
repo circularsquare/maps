@@ -784,3 +784,58 @@ fn t3969_aabb_end_pointer_on_side_takes_outer_pair() {
     let d = piece_to(&a, end, 5000.0, 0.0);
     assert_eq!((mates(&a, d, 0, end), mates(&a, d, 1, end)), (vec![id_of(&a, q, 1, end)], vec![id_of(&a, q, 2, end)]));
 }
+
+/// T-4860: snapping a 4th leg into a Y junction (making a 4-port tangent X) pairs it with every port across,
+/// supporting both single-track double-reversal X switchbacks (with a bare headshunt) and double-track X junctions.
+#[test]
+fn t4860_x_junction_connects_fourth_leg_to_both_across() {
+    // 1. Single-track tangent X: A (west) -- J -- B (east), branch J -- S (NE, side 1), 4th leg C -- J (SW, side 0).
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let main_e = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    // Branch S northeast from x=2000 (creates Y junction J)
+    assert_eq!(a.add_route(&ends([2.0, main_e as f64, 2000.0, 0.0, 0.0], free(3200.0, 600.0)), &[], 1, false), 0, "{}", a.issues());
+    let j = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.w.net.node_ports[j as usize].n, 3);
+    // 4th leg C (bare headshunt, shorter than A) snapping to J from southwest (side 0, alongside A)
+    assert_eq!(a.add_route(&ends(free(1200.0, -200.0), at_node(&a, j)), &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_ports[j as usize].n, 4);
+    let eb = piece_to(&a, j, 4000.0, 0.0);
+    let es = piece_to(&a, j, 3200.0, 600.0);
+    let nc = node_near(&a, 1200.0, -200.0);
+    let ec = piece(&a, nc, j);
+    let cm = mates(&a, ec, 0, j);
+    assert!(cm.contains(&id_of(&a, eb, 0, j)), "C connects to B across J: {cm:?}");
+    assert!(cm.contains(&id_of(&a, es, 0, j)), "C connects to S across J: {cm:?}");
+    assert!(crate::track::capacity::junction_crosses(&a.w.net, j), "X junction counts flat crossing");
+
+    // Double-reversal X switchback: A -> S [reverse] -> C (bare headshunt) [reverse] -> B
+    let na = node_near(&a, 0.0, 0.0);
+    let nb = node_near(&a, 4000.0, 0.0);
+    let ns = node_near(&a, 3200.0, 600.0);
+    assert_eq!(a.add_station(1, na, 0.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, nb, 0.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, ns, 0.0, 0.0, 120, "S".into()), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "X".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert_eq!(a.set_stops(l, &[na, ns, nb]), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    let revs: Vec<u32> = a.w.net.path_reversals(a.w.net.line_path(l)).into_iter().map(|k| a.w.net.path_nodes(a.w.net.line_path(l)[k]).0).collect();
+    assert_eq!(revs, vec![ns, nc], "reverses at stub station S then bare headshunt C");
+
+    // 2. Double-track tangent X: 4th leg C connects both of its tracks to both B and S across J.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let main_e = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+    assert_eq!(a.add_route(&ends([2.0, main_e as f64, 2000.0, 0.0, 0.0], free(3200.0, 600.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(free(800.0, -600.0), at_node(&a, j)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_ports[j as usize].n, 4);
+    let eb = piece_to(&a, j, 4000.0, 0.0);
+    let es = piece_to(&a, j, 3200.0, 600.0);
+    let ec = piece(&a, node_near(&a, 800.0, -600.0), j);
+    let c_all: Vec<u32> = [0, 1].into_iter().flat_map(|s| mates(&a, ec, s, j)).collect();
+    assert!(c_all.contains(&id_of(&a, eb, 0, j)) && c_all.contains(&id_of(&a, eb, 1, j)), "double C connects to both tracks of B: {c_all:?}");
+    assert!(c_all.contains(&id_of(&a, es, 0, j)) && c_all.contains(&id_of(&a, es, 1, j)), "double C connects to both tracks of S: {c_all:?}");
+}

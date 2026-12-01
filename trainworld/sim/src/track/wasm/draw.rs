@@ -3541,7 +3541,7 @@ fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<(End, Optio
         net.anchors_on(e).filter_map(move |m| net.anchor_of(m).map(|a| (m, (a.1 - s).abs()))).filter(|&(m, d)| d < net.platform_reach(m) + 1.0)
     };
     let n = match end {
-        End::Node(n) if station(n) && net.node_ports[n as usize].n >= 2 => n,
+        End::Node(n) if station(n) => n,
         End::Node(n) if net.node_ok(n) && net.platform_len(n) > 0 && net.anchor_of(n).is_some() => n,
         End::Edge { e, x, y } if net.edge_ok(e) => {
             let (s, _) = net.project(e, x, y);

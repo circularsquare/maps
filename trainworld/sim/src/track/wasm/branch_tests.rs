@@ -168,3 +168,32 @@ fn quad_and_high_speed_branch_past_the_platform() {
     let n = &a.w.net;
     assert!((0..n.edge_count()).filter(|&e| n.edge_ok(e as u32)).all(|e| n.edge_kind[e].is_hsr()), "the split keeps high speed");
 }
+
+/// T-4860: drawing from (or to) a dead-end station's node back toward its approach track slides the turnout clear of
+/// the platform into a Y switchback, while drawing out past the dead end still extends straight through.
+#[test]
+fn t4860_dead_end_station_node_branches_back_into_y() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let end = a.route_end();
+    assert_eq!(a.add_station(1, end, 0.0, 0.0, 200, "End".into()), 0, "{}", a.issues());
+
+    // Starting at the dead-end station's node and dragging back toward the approach: Y turnout clear of platform.
+    assert_eq!(a.add_route(&ends(node(end), free(2000.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = junctions(&a, end);
+    assert!(j.len() == 1 && (j[0].1 - (200.0 + BRANCH_CLEAR)).abs() < 0.5, "{j:?}");
+    assert_eq!(a.w.net.node_ports[end as usize].n, 1, "station stays a 1-port dead end");
+    assert_eq!(a.undo(), 0);
+
+    // Ending at the dead-end station's node from the approach side: same Y turnout clear of platform.
+    assert_eq!(a.add_route(&ends(free(2000.0, -700.0), node(end)), &[], 2, false), 0, "{}", a.issues());
+    let j = junctions(&a, end);
+    assert!(j.len() == 1 && (j[0].1 - (200.0 + BRANCH_CLEAR)).abs() < 0.5, "{j:?}");
+    assert_eq!(a.w.net.node_ports[end as usize].n, 1, "station stays a 1-port dead end");
+    assert_eq!(a.undo(), 0);
+
+    // Dragging out past the dead end still extends the station into a 2-port through station.
+    assert_eq!(a.add_route(&ends(node(end), free(3800.0, 300.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_ports[end as usize].n, 2);
+    assert!(junctions(&a, end).is_empty());
+}

@@ -948,3 +948,42 @@ fn t3975_via_on_unreachable_track_offers_and_applies_in_one_undo() {
     assert!(singles(&a).is_empty(), "crossovers undone");
     assert!(a.line_vias(l).is_empty(), "waypoint undone");
 }
+
+/// T-4860: a partway reversal at a switchback station on double track automatically gets a blueprint turnback
+/// crossover where room fits (within 200 m of the platform), and removing the line cleans it up.
+#[test]
+fn t4860_partway_switchback_gets_turnback_crossover() {
+    let mut a = api();
+    a.set_cash(1e9);
+    a.auto_turnbacks = true;
+    // Double-track Y switchback: A (0,0) -- J (1500,0) -- S (2500,0), branch J -- B (0,1200)
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2500.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let main_e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let na = node_near(&a, 0.0);
+    let ns = node_near(&a, 2500.0);
+    assert_eq!(a.add_route(&[[2.0, main_e as f64, 1500.0, 0.0, 0.0], free(0.0, 1200.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let nb = a.route_end();
+    assert_eq!(a.add_station(1, na, 0.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, nb, 0.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, ns, 0.0, 0.0, 120, "S".into()), 0, "{}", a.issues());
+
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[na, ns, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "SB".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert_eq!(a.w.net.path_reversals(a.w.net.line_path(l)).len(), 1, "reverses partway at S");
+    // Expect 3 turnback crossovers: termini A and B plus partway switchback station S.
+    let xos = a.line_turnback_crossovers(l);
+    assert_eq!(xos.len(), 3, "turnback crossovers at A, B and switchback S: {xos:?}");
+    let sx = a.w.net.node_x[ns as usize];
+    assert!(
+        xos.iter().any(|&xo| {
+            let mx = 0.5 * (a.w.net.node_x[a.w.net.edge_a[xo as usize] as usize] + a.w.net.node_x[a.w.net.edge_b[xo as usize] as usize]);
+            (mx - sx).abs() < 400.0
+        }),
+        "a turnback crossover lies beside switchback station S"
+    );
+
+    // Removing the line cleans up all 3 auto-placed blueprint turnback crossovers.
+    assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    assert!(singles(&a).is_empty(), "unused turnback crossovers removed: {:?}", singles(&a));
+}
