@@ -4872,6 +4872,63 @@
       "est_min": 60,
       "need_gb": 1,
       "note": "jobs short of the staff figure near the airport: 639 (before, packs today: BTU 253/891); notes/T-4876.md"
+    },
+    {
+      "id": "t3375-ua-plan",
+      "task": "T-3375",
+      "what": "Ukraine's zones planned again so metro_fill adds Kyiv's five dead Ivankiv hromadas (1,524 people) to kyi and sets kyi planned",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_plan.py",
+        "zones",
+        "--countries",
+        "UA"
+      ],
+      "cores": 1,
+      "writes": [
+        "plan"
+      ],
+      "when": "any",
+      "est_min": 5,
+      "note": "without --replan, all shipped Ukrainian zone rows stay untouched and only kyi grows by Yasnohorodska (509), Bohdanivska (273), Rovivska (335), Rudnie-Dymerska (250) and Liubymivska (157) (377 km2, 1,524 people; notes/T-3375.md); runs from main tree (needs citybrowser UCDB and writes extents.geojson)"
+    },
+    {
+      "id": "t3375-kyi",
+      "task": "T-3375",
+      "what": "Kyiv (kyi) rebuilt with its five metro_fill Ivankiv hromadas (1,524 people), then Ukraine's solve unit join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "kyi",
+        "--rebuild",
+        "T-3375",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry",
+        "plan"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3375-ua-plan"
+      ],
+      "est_min": 90,
+      "need_gb": 2,
+      "note": "world_run --rebuild accepts planned rows (REBUILD_FROM includes planned) so it backs up Ukraine's solve unit via backup.py even after t3375-ua-plan sets kyi planned; notes/T-3375.md"
     }
   ]
 }
