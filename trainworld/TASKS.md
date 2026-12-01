@@ -24,9 +24,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Stage 1 of 3 (notes/T-5041.md, Anita 11-30 yes): replace 2-axis + overflow platform storage with one flat per-track list in sim/, wire-compatible saves, fixing oneway track-removal platform drop.
   - Goal: Rust tests pass, NYC figures unchanged, old saves round-trip, removing a track from a 3-platform station keeps its other 2.
   - Other: artifacts/trainworld/gemini/placement-review.md sections 2 and 4
-- T-5066 [P1] {L:station-placement} Extra platforms added beside a built station land as blueprint (taking, 2026-12-01, agent added-plat-blueprint-fix3)
-  - Context: Your 11-30 on 8800 (94299f24): constructing a 2-platform station and adding another beside it charges nothing and constructs the new platforms immediately instead of placing them as blueprint.
-  - Goal: Adding platforms to a constructed station places them as a priced blueprint paid at Construct.
 - T-5062 [P1] {L:station-placement} {after:T-5041} Unified single-track station picking and placement
   - Context: Stage 2 of T-5041 (notes/T-5041.md): merge 1-track, 2-track, wide-track, and parallel-track station placement into one single-track path; respect T-5066/T-5067 merge-within-12% priced blueprint call.
   - Goal: Rust tests pass for single-track across parallel pieces, all 2-of-5 windows with spread, and adding disjoint platforms beside a station.
@@ -157,14 +154,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Both 11-28 fixes are on 8800 (807843551); no case found where a city in view waits minutes. Closes when you say on 8800 that a new city's bubbles show within seconds (no rail at first; rail at the first estimate, T-4640).
   - Goal: You say on 8800 that a city's bubbles show soon after building to it.
   - Other: Review: `reports.py show r-fe3793f0 --full`, Gemini's answer artifacts/trainworld/gemini/T-4501-gemini-out.md; notes/T-4501.md
-- T-4640 [P3] {L:edit-speed} A newly reached city's rail in under a minute
-  - Context: Your 11-28 yes, "doesnt have to be a super high priority... fine to do later": a quick stage for edits opening new cities, solving their trips with other places alone (Rust, more memory while it runs). Since T-4614 their figures show at the first estimate, 78 s on your Asia save on one core.
-  - Goal: A city a new line reaches shows its rail trips within a minute, on your Asia save on Auto.
-  - Other: notes/T-4614.md
-- T-4211 [P3] {L:loading} Loading time left steady through the load
-  - Context: Auto (3 workers) now stays close to the real wait on NYC and her Asia save; on 1 worker NYC still runs 1.2-1.6x high, since a round's price follows its dear first units.
-  - Goal: Time left within about 30% of the real wait on 1 worker too, on NYC.
-  - Other: notes/T-4209.md
 - T-4647 [P2] {L:region-redraws} Tashkent's Sergeli far denser than the centre
   - Context: The Uzbekistan census fix (11-28) is right; only the rebuild is left: t4647-uz-plan then t4647-uz, no longer behind Spain's rebuild, waiting for disk. Close with admin_totals.py shipped UZ UZ26 on the new packs: Tashkent's 12 districts within 0.80-1.25x.
   - Goal: Tashkent's districts at their published figures on 8800.
@@ -237,15 +226,15 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-4242 [P2] {L:timetables} {after:loads are faster} Weekend riders follow weekend trains
   - Context: You, 11-25: decide once loads are faster (it makes loads 45-55% longer where weekends differ). A player, 11-24: a short-turn copy with 0 weekday trains at midday and 2 on weekends runs, but almost nobody rides it. Weekend riders are scaled from the weekday solve (T-2335). You, 11-24: "p2 at least, its quite visible for some people."
   - Goal: A design for weekend riders that follow the weekend's own trains, with its cost in calculating time; to you before building.
-- T-4245 [P3] {L:timetables} Timetables for bus and ferry lines
-  - Context: A player request (tw-feedback, 11-24). You, 11-24: "should be easy i think". The schedule panel's timetable is rail only: the sim keeps no trip timetable for bus and ferry lines, so the sim has to work one out first.
-  - Goal: A bus or ferry line's schedule panel shows its timetable like a rail line's.
 - T-3572 [P4] {L:accounts-server} Money and costs much higher on another device
   - Context: Player report (Japanese, via your pad 2026-11-17): "別の端末で自分のアカウントにログインした際に資金がとても多くなり、建設費もとても高くなってしまうバグが発生しています。" (signing in on another device, their money became very large and building costs very high). Reach guess: players who switch devices; a currency shown differently per device. You, 2026-11-17: "we can store currency in save i guess yeah. but like p4 can do whenever".
   - Goal: The chosen currency is stored in each save, so every device shows a game in the currency it was saved in; old saves keep the device's choice (about 1-1.5 h).
 - T-3556 [P4] {L:checks} MCP server for outside agents, and Attach my game
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
+- T-5150 [P1] {L:checks} Fix agent_cargo tested permission error and lines help (taking, 2026-12-01, agent agent-cargo-tested-fix)
+  - Context: agent_cargo.py tested silently says never run when .git/worktrees is unreadable in sandbox, and figures docstring omits FILE after --lines causing demand_mem panic.
+  - Goal: tested surfaces PermissionError distinctly, Gemini worker tests reliably persist tw-sim-tested, and agent_cargo.py documents --lines FILE.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -276,8 +265,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
   - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
   - Other: notes/T-4328.md
-- T-3744 [P3] {L:fares} Fare per stop made
-  - Context: You, 2026-11-19, from players: a fare for each stop the train makes, so set below zero an express that stops less costs more; "i guess you'd probably always make this negative so maybe we flip the sign but then idk how we'd describe it"; floor the fare at the base fare. Unknown whether other games do it.
+- T-3744 [P3] {L:fares} {waits:Anita} Fare per stop made
+  - Need from Anita: Sign off on notes/T-3744.md (signed Fare per stop -$0.10..+$0.10, intermediate stops across modes/zones, base floor before transfers, under Transfer fare).
+  - Context: Design ready in notes/T-3744.md, waiting on Anita sign-off for signed Fare per stop, intermediate-stop count, base floor before transfers, and Transfer fare placement.
   - Goal: A short design (wording, sign, how a ride's stops are counted, other games) for you, then built in the advanced fares panel.
   - Other: notes/T-3739.md (section 2); research/fares-zones-2026-11-18.md
 - T-3738 [P2] {L:community} Deploy the share link path
@@ -338,10 +328,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Moscow keeps 106 of 361 lines and Saint Petersburg loses 28; frequencies default where OSM has no interval; some pinyin and tram colours are wrong.
   - Goal: Terminal layout keeps the suburban lines, with the smaller gaps fixed or filed.
   - Other: notes/T-3225.md section 6.
-- T-3256 [P4] {L:loading} Big real networks load slowly (taking, 2026-12-01, agent intercity-skim-cache)
-  - Context: Measured Moscow 128.1s (-20%), Berlin 134.0s (-17%), Osaka 142.1s (-12%) vs London 160.7s in notes/T-3256.md. Remaining: cut 33-36% IntercityApi SKIM_CACHE miss or precomputed initial demand for big-city cold loads.
-  - Goal: Big real networks load closer to London's time.
-  - Other: notes/T-3225.md.
 - T-3236 [P4] {L:real-networks} London's real save is fixed up on every load
   - Context: `stop_every_pass` adds a stop to line 150 on each load, costing one extra derive and settle.
   - Goal: realsave saves after `stop_every_pass`, so London loads without the fix-up.
@@ -395,16 +381,12 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Context: A `?roadgaps=1` overlay would ring unjoined street ends, so a gap you see can be checked against the street graph.
   - Goal: The overlay exists, and short alley links join streets.
   - Other: About half a day. notes/T-3034.md.
-- T-2586 [P3] {L:translations} Place names in the player's language
-  - Context: Localization stage 3, low priority and only if cheap: basemap name:ja and name:zh labels, the aliases Japan, China, Taiwan and Hong Kong already keep, zone names via Wikidata. Station names too: English for English speakers or non-local players (your idea 2026-11-09, T-2877); since T-3631 an English player still gets a CJK name where the data has no Latin one.
-  - Goal: Place names show in the player's language where we have them, with no world rebuild of place lists. A setting picks English or local station names.
-  - Other: Starts after T-2585. Traditional Chinese is Taiwan's (zh-TW).
 Anita's notes 2026-11-05 evening (verbatim in notes/todo-2026-11-05c.md; briefs quote it word for word):
 Anita's notes 2026-11-04 ~09:30 (verbatim in notes/todo-2026-11-04b.md; briefs quote it word for word):
 Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04i.md; briefs quote it word for word):
 Anita's notes 2026-11-05 late morning (verbatim in notes/todo-2026-11-05b.md; briefs quote it word for word):
 - T-2589 [P3] {L:schematic-speed} Network diagram sheet speed
-  - Context: Stage 3 (lsqr_solve WASM and sheetMap/chamfer) landed. NYC twSheet 11.7s, remaining msGrid/msThin WASM or lower caps, carry, and rubberSheet to hit Japan under 15s and NYC under 4s.
+  - Context: Stage 5 landed (NYC twSheet 11.7 s to ~5.3 s), remaining ~1.2 s each across setup, carry, layout, and sheetMap awaits Anita call on coarser grid caps or solver tolerance vs closing.
   - Goal: All Japan well under 15 s and New York under 4 s.
   - Other: Folded in T-2592 (Diagram sheet map step speed). Most of what is left is the layout on a country map, about 13 s of Japan's 41. notes/T-2589.md
 Anita's notes 2026-11-05 morning (verbatim in notes/todo-2026-11-05a.md; briefs quote it word for word):
@@ -421,7 +403,7 @@ Anita's notes 2026-11-04 evening (verbatim in notes/todo-2026-11-04f.md; briefs 
   - Goal: Thin regions rebuilt with `--coarse 1000`, tiny cells about halved (Barrie 12.6% to about 7%), 1-2 MB less per demand worker in the thinnest packs.
   - Other: notes/T-3505.md
 - T-2426 [P3] {L:islands} Untagged car ferries in OSM
-  - Context: China's Bohai ferries carry cars but lack the motor_vehicle tag, so Shanghai-Dalian now drives round by Beijing (0.87 to 1.60).
+  - Context: Code state and QLever/Overpass measurement steps written to notes/T-2426.md, needs Python/QLever session outside Gemini allowlist.
   - Goal: A rule for untagged ferries over 50 km, or a decision to leave it.
   - Other: notes/T-2424.md
 Anita's notes 2026-11-04 midday (verbatim in notes/todo-2026-11-04c.md; briefs quote it word for word):
@@ -444,10 +426,6 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: T-2132's hold keeps a ribbon across gaps up to 50 m at every zoom, so a close ribbon can sit up to 25 m off its track.
   - Goal: Mix a held and an unheld profile by line width on screen, if the offset shows.
   - Other: notes/T-2058.md section 3e
-- T-2150 [P3] {L:achievements} Sea crossing achievement
-  - Context: Stage 3 of achievements. The sim would report each line's longest unbroken water run in LineStats.
-  - Goal: A line crossing 10 km of unbroken water earns the Sea crossing. Needs its own worktree (WASM change).
-  - Other: notes/T-2150.md
 - T-2510 [P3] {L:world-rebuild} {after:next data batch} Japan's water masks miss big rivers
   - Context: Found in T-2497: the Tama, Sumida, Yodo and Arakawa are dry or wrong in the 25 m mask, so diagrams and track water pricing lack them.
   - Other: Likely the river-area multipolygons in pipeline/osm_water.py. Wait until no join runs. notes/T-2497.md
@@ -459,7 +437,7 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles.
   - Other: Folded in T-2518 (Diagram river drawing time). notes/T-2169.md
 Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026-11-03d.md, her shots in artifacts/trainworld/anita-2026-11-03d/):
-- T-2200 [P3] {L:achievements} {after:T-2150} Named crossings
+- T-2200 [P3] {L:achievements} Named crossings (taking, 2026-12-01, agent named-crossings)
   - Context: Your 2026-11-03: "ok we can do named crossings. perhaps have them hidden". A hand-made list of 20-30 straits and tunnels. Comes after T-2150.
   - Goal: Each is marked when a running line uses it, hidden until then.
   - Other: research/late-game-spending.md B
@@ -479,11 +457,7 @@ Anita's notes on build 827, 2026-11-03 late morning (verbatim in notes/todo-2026
   - Context: Your pad, 11-25: Mi Teleferico style. Straight spans only (waypoints allowed), very cheap to build, at or above grade, no slope limit, very short headways, small low-capacity cars drawn as little squircles. No terrain yet, so it will look a bit odd. Design answered 11-27; after monorail.
   - Goal: Players can build cable car lines: straight spans between stations, cabins of 10 as often as every 12 s, US$10M a km; stages T-4491 to T-4498.
   - Other: notes/T-4334.md
-- T-4479 [P3] {L:other-modes} {after:solve speed, memory and nudging} One list of modes for the gear
-  - Context: Stage G1 of T-4334. Each mode is written down once (name, icon, colour, key, what counts as having it), and today's eleven separate mode lists read from it.
-  - Goal: game/modes.ts with modesHad and modeShown, and the gear's setting kept per browser; nothing a player sees changes yet.
-  - Other: notes/T-4334.md
-- T-4480 [P3] {L:other-modes} {after:T-4479} The mode gear on the Build tab
+- T-4480 [P3] {L:other-modes} The mode gear on the Build tab
   - Context: Stage G2 of T-4334: the gear at the end of the Bus and Ferry row, a box per mode, Tram, Bus and Ferry ticked.
   - Goal: 1 screenshot of the open gear.
   - Other: notes/T-4334.md
@@ -578,12 +552,8 @@ Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
 Anita's TODO.md short term, filed 2026-10-28 (afternoon).
 Anita's TODO.md short term, filed 2026-10-27 (night).
-- T-1736 [P3] {L:solve-consistency} Last whole solve differs from a fresh solve
-  - Context: After 40 minutes of edits on Japan, Okayama differs by about 2e-9 of its figures.
-  - Goal: Find the carried-over state and make the solve equal to the bit.
-  - Other: notes/T-1736.md
 - T-1763 [P3] {L:frame-rate} Cull overlay stations and trains to the view
-  - Context: Stage 1 train culling landed (0-pixel diff on NYC, 21.7x fewer draws at z15). Remaining: Stage 2 station and platform culling (stationCull.ts, selected-only Pass 1) and Stage 3 bridges, stationAt picking, and docs.
+  - Context: Stage 2 station and platform culling landed (0-pixel diff, 8.4x fewer z15 station draws), remaining: Stage 3 bridges and connectors culling, stationAt() spatial picking, and docs.
   - Other: Also trims the 18-19% GPU use. notes/T-1644.md
 - T-1444 [P4] {L:real-networks} Real network as a rival game mode
   - Context: Design doc in notes/T-1444.md. Your 12-01 call: defer to P4 (long-term feature, like freight and player-built airports).
@@ -632,9 +602,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
-- T-4345 [P3] {L:fares} A fee to use a station's park and ride
-  - Context: You, 11-25: "i think there probably also are some people having issues with parking lots with non tram lines. but yeah we can just do this for now. can maybe file like charging a fee to use parking lot as a task, could be fun". A rail station's lot costs US$40k a day and earns nothing.
+- T-4345 [P3] {L:fares} {waits:Anita} A fee to use a station's park and ride
+  - Need from Anita: Sign off on notes/T-4345.md (network default plus station override, own Parking ledger row, daily per-car fee, home-end regional revenue).
+  - Context: Design ready in notes/T-4345.md, waiting on Anita sign-off for network default plus station override, own Parking ledger row, daily per-car fee, and home-end regional revenue.
   - Goal: A design for a parking fee that earns money and puts some drivers off, shown to you before it is built.
+  - Other: notes/T-4345.md
 - T-4248 [P3] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -661,9 +633,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3934, 11-21: mode choice runs over groups of homes, and every bus stop splits them (about 130 s of Tokyo's 1,050 s). Grouping by stretch of line instead of exact stop.
   - Goal: About 6% off Tokyo and 10-15% off Taipei's calculating time with riders per line within 1-2%. 2-3 h.
   - Other: notes/T-3934.md
-- T-3947 [P3] {L:schematic-layout} Schematic redraw that takes buses into account
-  - Context: Your scratch pad, 11-21: "bus-heavy maps do kinda come out looking like spaghetti on the schematic map. cuz we dont actually redraw taking bus routes into account. people request an option to manually start a redraw taking buses into account."
-  - Goal: A control that redraws the schematic with bus routes included in the layout, started manually.
 - T-3377 [P3] {L:open-source} Mod support beyond forks
   - Context: Level 1 (data open to any site) is done. Levels 2-4 are data-file mods, a JavaScript mod API, then city packs.
   - Goal: A design for you first: a small stable mod API, a modding how-to with example mods, loading a mod from a file or link; a loaded mod marks the save.
@@ -690,13 +659,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: A stop's pick is read only where its own node cannot serve that way (way_runs), so a tap on a second node serving the same way as the stop's own does nothing useful yet (T-4909). A pick naming a sister node would be read first; old saves' ignored picks would then count.
   - Goal: A tap on a second node serving a run's way picks it, NYC figures unchanged.
   - Other: notes/T-4909.md
-- T-4980 [P3] {L:track-rework} Last readers of ways from connections (taking, 2026-12-01, agent ways-from-tracks)
-  - Context: T-4775 left three: the station tool's one-platform pick by pointer reads the records (draw.rs own_way_pick), a vote sharing a way at an old junction station is refused instead of pinned (way_station_ops), and Use automatic way shows on every set track. notes/T-4775.md Left.
 - T-4998 [P3] {L:track-rework} Platform edges drawn on the map
   - Context: T-3977 stores what each platform edge is for and sets it in the station panel. The map draws no mark for it yet (after T-4828 draws the spread), and an edge added at a built station shows no price in its hover.
   - Goal: A mark on each edge in the map's station box; the added edge's price in its hover.
   - Other: notes/T-3977.md
-- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim-fix3)
+- T-5049 [P1] {L:track-rework} Turns run over turnback crossovers (taking, 2026-12-01, agent auto-crossovers-sim-level)
   - Context: Folds T-5120 and T-4863 (notes/T-5120.md, notes/T-3975-split.md): real loops only, 1-plat termini (2 + X scissors with Terminal), curvature-proof + gap budgeting, far-side/tail-track fallback, finalize API, old saves free.
   - Goal: NYC figures unchanged; a terminus line keeps its figures; deleting its crossover refuses by name; old saves load with built crossovers.
 - T-5052 [P1] {L:track-rework} {after:T-5049} Drawn turnback marks removed
@@ -715,23 +682,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5140 [P1] {L:track-rework} {after:T-5049} Flexible track directions with 2n exact-stop buttons and occupied-platform hints
   - Context: Your 12-01 playtest & call (after crossovers): keep unassigned track directions flexible and show all 2n green buttons; on platforms used by another line show small gray line symbols + arrow and gray out the opposite-direction bubble (allowed but discouraged); fix Run trains one way silent no-op (way=3) and add refusal bonk.
   - Goal: All unassigned tracks stay flexible with 2n exact-stop buttons, occupied platforms show small gray line/direction hints, and Run trains one way works or bonks with a reason.
-- T-5145 [P1] {L:track-rework} Single track branching off a double breaks continuous double (taking, 2026-12-01, agent branch-off-double-fix)
-  - Context: Your 12-01 playtest (screenshot): branching a single track off the outer track of a continuous curved double track splits and laterally staggers the double track with a stub instead of keeping the double continuous.
-  - Goal: Branching a single track off one outer track of a double leaves the original double track visually continuous and smooth.
-- T-5146 [P1] {L:track-rework} Draw removal ghost from rendered track polylines
-  - Context: Your 12-01 playtest (screenshot): toolDelete.ts:347 draws 1-track and unspread 2-track removal ghosts on raw centreline edgePts instead of the rendered EdgeEntry polylines (lpts/more/lane in network.ts:3171), causing the red ghost to diverge from offset tracks.
-  - Goal: Expose rendered track polylines on NetworkBuffers and trim them in drawGone so the red removal ghost never diverges from drawn tracks.
-- T-5147 [P1] {L:track-rework} Fix double-offset track extension ghost on outer tracks (taking, 2026-12-01, agent extension-ghost-offset)
-  - Context: Your 12-01 playtest (screenshot): extending a single track from an outer track of a 2-track station runs draw.rs:432 moved_left(route_shift) on a.pts without clearing route_join_out, so tools.ts:1921 ghostStrokes calls joinedGhost and offsets it a second time by HALF_GAP_M outside the handle.
-  - Goal: Clear route_join_out when route_shift shifts extension points (and audit cousin paths) so track extension ghosts align cleanly with the outer track handle.
+- T-5148 [P3] {L:track-rework} {after:T-5049} Rejoin split 3+ track with hand-set two-way
+  - Context: From T-5049 saves5 review: 3+ track with a track set two-way by hand stays split after turnback crossover cleanup (plus add quad test).
+  - Goal: 3+ track cleanup rejoins split pieces after reload even with a hand-set two-way track.
+  - Other: artifacts/trainworld/claude-reviews/auto-crossovers-sim-saves5.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-5116 [P3] {L:timetables} Schedule an exact daily count of individual trains (taking, 2026-12-01, agent exact-daily-trains-fix2)
-  - Context: Your 11-30 call from player asks (Discord/twfeedback): allow setting an exact small number of daily trains (e.g. 2 trains/day) and placing or nudging each train individually instead of faking long headways. Low priority, pairs with T-3346 Exact mode.
-  - Goal: A line can be set to an exact count of individual daily trains placed and nudged freely on the schedule.
-  - Other: notes/T-3346.md
 - T-4986 [P1] {L:quad-track} Line shares as hidden rows of one line
   - Context: From T-3970, in 0.5: a line on several tracks each way runs one share per track. Your 11-30 pick (option C): each share is a hidden line row the sim remakes at every edit, undo and load, never shown or in undo, saved only for its rates. Stages T-5001 to T-5005.
   - Goal: No second line the player ever sees; a 6-track line runs 3 shares; quad saves and NYC figures unchanged.
@@ -759,7 +717,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: T-3980's exact line has the order and stop points its two runs already have. Left: a line whose runs share no order (out by one route, back by another) packed for demand as two one-way lines, and stored stop points that a track edit refuses to move.
   - Goal: An exact line out by one route and back by another runs, and its trips are counted on both.
   - Other: notes/T-3980.md
-- T-4984 [P3] {L:stops} More rail waypoint controls
+- T-4984 [P3] {L:stops} More rail waypoint controls (taking, 2026-12-01, agent rail-waypoint-controls)
   - Context: Rail waypoints go on with a Shift click on track and come off with a click on the dot. Left: adding one by touch, dragging one, a via row in the stop list, and the removal question saying the line loses a waypoint.
   - Other: notes/T-4929.md
 
