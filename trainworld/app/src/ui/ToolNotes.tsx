@@ -1,7 +1,7 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, lineDraft, loopTap, platformButtons, selection, tool } from "../game/ui";
+import { ask, exactRowAdd, lineDraft, loopTap, platformButtons, selection, tool } from "../game/ui";
 import { linesByNum, notice, stationNames, stationsById, world } from "../game/world";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
@@ -93,7 +93,9 @@ function Notice() {
   const draftLine = tl === "line" && draft.line !== null && world.value ? linesByNum(world.value).get(draft.line) : undefined;
   // T-3118: with the Loop button on, what the next tap does
   const looping = loopTap.value;
+  const exactAdd = tl === "line" && exactRowAdd.value && exactRowAdd.value.line === draft.line ? exactRowAdd.value : null;
   const hint = looping ? t("toolNotes.loopTap", { what: tl === "bus" ? "point" : tl === "ferry" ? "port" : "stop" }) // i18n-ignore (select values)
+    : exactAdd ? t(exactAdd.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")
     : draftLine && world.value?.lineStats[draftLine.id]?.bus ? t("toolNotes.busHandHint", { touch })
     : tl === "line" && draft.stops.length === 1 ? t("toolNotes.lineNext", { touch })
     : tl === "trip" && sel?.kind === "trip" && !sel.to ? t("toolNotes.tripEnd", { touch })

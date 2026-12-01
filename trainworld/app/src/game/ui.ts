@@ -362,13 +362,15 @@ export function closeNetworkView() {
 export const ask = signal<{ text: string; yes: string; no: string; run: () => void; stay?: () => void; alt?: { label: string; run: () => void }; plain?: boolean; lines?: { line: number; text: string }[] } | null>(null);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
+/** T-5143: an exact-stops row waiting for a map click: a stop or waypoint added after row `index` (of `n` rows then). */
+export const exactRowAdd = signal<{ line: number; index: number; n: number; kind: "stop" | "waypoint"; place: number; run: number; node: number } | null>(null);
 /** Stop editing is on (T-233): the line tool with a line to edit. The map then hides the demand
  * views, dims the other lines and puts a toggle marker on every station (map/stopMarkers.ts). */
 export const stopEditing = computed(() => tool.value === "line" && lineDraft.value.line !== null);
 /** T-3118: the touch Loop button is on: the next tap on a stop, a route point or a port does a right click's work
  * (close, loop back or open a loop there), then it goes off. Off whenever the tool changes. */
 export const loopTap = signal(false);
-effect(() => { tool.value; lineDraft.value.line; loopTap.value = false; });
+effect(() => { tool.value; lineDraft.value.line; loopTap.value = false; exactRowAdd.value = null; });
 /** T-1899: the line whose first stops are being picked, from New line until its stop editing ends,
  * and the train type the stops last gave it: its clicks pick high-speed or ordinary trains by the
  * track and prefer stations no trains stop at. Null once the player sets the type by hand. */

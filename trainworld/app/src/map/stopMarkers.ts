@@ -21,7 +21,7 @@ import { levelLabel } from "../game/format";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
 import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
-import { lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
+import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import { world } from "../game/world";
 import { exactRows } from "../ui/inspector/ExactStops";
@@ -776,6 +776,16 @@ export class StopMarkers {
     return this.platStations.has(id);
   }
 
+  /** T-5143: whether station `id` cannot be added as a stop (cut off, tram track, ferry port) */
+  isRefused(id: string): boolean {
+    return NO_CLICK_TIERS.has(this.tierOf(id));
+  }
+
+  /** T-5143: dismiss any hover tag (called when a map click fulfills an armed row add) */
+  clearTag() {
+    this.hideTag();
+  }
+
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
   resetVias() {
     this.vias = (this.line && world.peek()?.lineStats[this.line.id]?.vias) || [];
@@ -906,7 +916,18 @@ export class StopMarkers {
       setToolHot(nextSt ? { stations: [nextSt], buses: [] } : null);
       this.place();
     }
-    // T-4929: over a waypoint's dot, its click; Shift held over track (or a circle in exact mode), the click that adds one (not on touch)
+    // T-4929, T-5143: over a waypoint's dot, its click; Shift held over track (or a circle in exact mode), or an armed
+    // exact-row waypoint button over any track, the click that adds one
+    const add = this.line && this.exact ? exactRowAdd.peek() : null;
+    const rowAdd = add && add.line === this.line?.num ? add : null;
+    if (rowAdd?.kind === "waypoint") {
+      const overTrack = onTrack();
+      this.map.getCanvas().style.cursor = overTrack ? "pointer" : "crosshair";
+      if (this.reasonFor !== null) this.hideTag();
+      if (overTrack) this.showTag(id !== null ? [this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")] : [t("ferryDraw.addWay")], px, py);
+      else this.hideTag();
+      return;
+    }
     const via = id === null && this.line ? this.viaAt(px, py) : null;
     const shiftVia = shift && !touchInput.peek() && this.line !== null && ((id === null && !via && onTrack()) || (id !== null && this.exact));
     this.map.getCanvas().style.cursor = id || via ? "pointer" : "crosshair";
@@ -919,6 +940,11 @@ export class StopMarkers {
     if (shiftVia) {
       if (this.reasonFor !== null) this.hideTag();
       this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("ferryDraw.addWay")], px, py);
+      return;
+    }
+    if (rowAdd?.kind === "stop" && !NO_CLICK_TIERS.has(this.tierOf(id))) {
+      if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
+      if (this.reasonFor === null) this.showTag([this.names.get(id) ?? t("stopMarkers.station"), t("exactStops.clickAddStop")], px, py);
       return;
     }
     // (a click there adds or takes out a stop: its path is read ahead, T-4147, T-4097)

@@ -1110,13 +1110,13 @@ function RailLineInspector({ id }: { id: string }) {
         {editingStops && st.hand && !st.exact && (
           <button class="btn text mini sort-stops" data-tip={tr("lineInspector.sortStopsTip")} onClick={sortStops}>{tr("lineInspector.sortStops")}</button>
         )}
-        {!renaming && <span class="right muted small">{tr("cityDetails.boardingsToday")}</span>}
+        {!renaming && !(editingStops && exact) && <span class="right muted small">{tr("cityDetails.boardingsToday")}</span>}
       </div>
       {renaming ? (
         <RenameStops colour={shown} onClose={() => setRenaming(false)}
           order={(turned ? turned.rows.map((row) => row.i) : flip ? l.stops.map((_, k) => nStops - 1 - k) : l.stops.map((_, i) => i)).map((i) => l.stops[i])} />
       ) : exact ? (
-        <ExactStops line={l.id} visits={exact} colour={shown} name={name} />
+        <ExactStops line={l.id} lineNum={l.num} visits={exact} colour={shown} name={name} editing={editingStops} partly={partly} />
       ) : related ? (
         <div class={orderClass + (turned ? " turned-rel" : "")} onDblClick={onListDblClick}>
           <RelatedStops l={l} stopS={st.stopS[0]} colour={shown} loop={loopOnce && !turned} flip={flip} rows={turned?.rows}

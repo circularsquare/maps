@@ -32,7 +32,8 @@ import { activeCity, worldFrameEpoch } from "../game/cities";
 import { demandView } from "../game/demand";
 import { settleNewLineColour } from "../game/lineColour";
 import { metresBetween } from "../game/walks";
-import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
+import { describeIssues } from "../game/issues";
+import { ask, autoRamp, buildLevel, buildPlatform, buildTramPlatform, buswayTrack, designSpeed, exactRowAdd, flyoverSpeed, highSpeed, inClickOrder, keepPlacing, lineDraft, moreTracks, newLine, quadTrack, selection, singleTrack, besideOn, snapping, snapMode, snapRealTram, snapRoads, snapStreets, stationKind, stationOnTram, stationTemplate, stationTracks, TEMPLATE_CODE, tool, trackSpacing, tramTrack } from "../game/ui";
 import { type Removable } from "../game/remove";
 import { loadPlacesAt } from "../game/placeList";
 import { warmStreetNames } from "./stationNames";
@@ -1186,7 +1187,8 @@ export class Tools {
     if (drawPlatformMode() && drawKey(this, e)) return true;
     if (e.key === "Escape") {
       dropClicks(this);
-      if (t === "track" && this.start) this.reset();
+      if (t === "line" && exactRowAdd.peek()) exactRowAdd.value = null;
+      else if (t === "track" && this.start) this.reset();
       else if (t === "station" && freeStarted()) {
         freeCancel(this);
         this.place();
@@ -1964,6 +1966,39 @@ export class Tools {
     if (this.busStops?.active) return this.busStops.click(e.point.x, e.point.y, e.originalEvent.ctrlKey || e.originalEvent.metaKey);
     const n = this.pickNet;
     if (!n) return;
+    // T-5143: an exact-stops row's Add a waypoint after / Add a stop after button is waiting for this click
+    const draftLine = lineDraft.peek().line;
+    const rowAdd = exactRowAdd.peek();
+    if (rowAdd && rowAdd.line === draftLine && this.stops?.isExact()) {
+      if (rowAdd.kind === "waypoint") {
+        const via = this.viaTrack(e.point.x, e.point.y);
+        if (via) {
+          exactRowAdd.value = null;
+          this.stops.clearTag();
+          this.addVia(via);
+          return;
+        }
+        say(tr("exactStops.addWaypointHint"));
+        return;
+      }
+      const m = this.stops.pick(e.point.x, e.point.y);
+      if (m) {
+        if (this.stops.isRefused(m)) return this.stops.activate(m, e.point.x, e.point.y, false);
+        exactRowAdd.value = null;
+        this.stops.clearTag();
+        this.addExactStopAfter(draftLine, rowAdd, Number(m));
+        return;
+      }
+      const stIdx = this.overlay.renderer.stationAt(e.point.x, e.point.y, (x, y) => this.screen(x, y), 7);
+      if (stIdx >= 0) {
+        exactRowAdd.value = null;
+        this.stops.clearTag();
+        this.addExactStopAfter(draftLine, rowAdd, Number(n.stationIds[stIdx]));
+        return;
+      }
+      say(tr("exactStops.addStopHint"));
+      return;
+    }
     // T-3981: in exact mode, Shift+click on a circle or track adds a waypoint there
     if (e.originalEvent.shiftKey && this.stops?.isExact() && !touchInput.peek()) {
       const via = this.viaTrack(e.point.x, e.point.y);
@@ -2044,6 +2079,36 @@ export class Tools {
     void queueStopEdit(go).catch(() => {
       if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
     });
+  }
+
+  /** T-5143: insert `station` into exact-stops line `id` right after the chosen row (`orderStops`), waiting its turn among stop edits. */
+  private addExactStopAfter(id: number, after: { place: number; run: number; node: number }, station: number) {
+    const game = gameStamp.peek();
+    const go = async () => {
+      if (game !== gameStamp.peek()) return;
+      const w = clickWorld();
+      const line = w?.save.lines.find((l) => Number(l.id) === id);
+      if (!line) return;
+      const before = planStopsOf(line).map(Number);
+      const base = after.place >= 0 && after.place < before.length ? after.place : before.indexOf(after.node);
+      const at = base < 0 ? before.length : after.run === 1 ? base : base + 1;
+      const stops = [...before.slice(0, at), station, ...before.slice(at)];
+      const a = await edit({ op: "orderStops", line: id, stops }, true, false, "rows", game);
+      if (game !== gameStamp.peek()) return;
+      if (a.ok) this.stopEdited(id);
+      else say(this.orderWhy(a.issues, !!w?.lineStats[line.id]?.tram), true);
+    };
+    void queueStopEdit(go).catch(() => {
+      if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
+    });
+  }
+
+  /** Why an exact-stops insertion order has no route (`StopOrder:<kind>:<from>:<to>`, T-2895, T-5143). */
+  private orderWhy(issues: string[], tram: boolean): string {
+    const f = issues.find((k) => k.startsWith("StopOrder:"))?.split(":").map(Number); // i18n-ignore
+    if (!f) return describeIssues(issues);
+    const name = (id: number) => clickWorld()?.save.stations.find((s) => s.num === id)?.name ?? "";
+    return tr(f[1] === 0 ? "lineInspector.orderNoTrack" : "lineInspector.orderJunction", { a: name(f[2]), b: name(f[3]), vehicle: tram ? "tram" : "train" });
   }
 
   /** Add the station as a stop, or take it out if the line stops there (T-233), every visit of it (T-3109: a click

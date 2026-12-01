@@ -116,6 +116,8 @@ export const Icon = {
   addTrack: () => <svg viewBox="0 0 16 16"><path d="M1.5 3h13M1.5 6h13M8 9v6M5 12h6" /></svg>,
   // T-2951: track with a square point on it, and a plus
   addPoint: () => <svg viewBox="0 0 16 16"><path d="M1.5 13.5l4.5-3M10 10.5l4.5 3M12 1.5v5M9.5 4h5" /><rect x="6" y="8.5" width="4" height="4" /></svg>,
+  // T-5143: a waypoint dot on a track with a plus
+  waypoint: () => <svg viewBox="0 0 16 16"><path d="M1.5 11.5h4M10.5 11.5h4M8 2v5M5.5 4.5h5" /><circle class="solid" cx="8" cy="11.5" r="2.2" /></svg>,
   bus: () => <svg viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="9" rx="2" /><path d="M3 7h10M5.5 11.5v2M10.5 11.5v2" /><circle class="solid" cx="5.5" cy="9.3" r=".7" /><circle class="solid" cx="10.5" cy="9.3" r=".7" /></svg>,
   // T-2194: a boat on waves
   /** T-3944, T-4010: a road's two edges with its lane line dashed (BRT) */

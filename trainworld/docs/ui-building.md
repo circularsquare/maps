@@ -1203,15 +1203,15 @@ a **Sort stops** button (hover "Put the stops in the order with the shortest rou
 `sort_stops`): the stops, each station once, go in again one at a time as clicks would add them, that
 order is taken when its route costs less, and the line follows the game's order again; one undo.
 
-**Exact stops** (T-4896, T-3981, T-5122; `ExactStops.tsx`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md): while a rail line's stops are
+**Exact stops** (T-4896, T-3981, T-5122, T-5143; `ExactStops.tsx`, `map/stopMarkers.ts`, `map/stopCircleLayout.ts`, `TrackApi::set_line_exact`, notes/T-3980.md, notes/T-3981.md, notes/T-5122.md, notes/T-5143.md): while a rail line's stops are
 edited, or while it is on exact stops, the Stops heading has a **Use exact stops** toggle (hover "Specify each stop in
 order"), one edit (`lineExact`) and one undo each way, which changes no run, path or
 figure. An exact line keeps its stop order as a line ordered by hand does, takes manual clicks only (no implicit
 auto-added opposite-direction stops when extending past a terminus, no auto-picked opposite-leg stations, no auto-added
 loop passes), and its list is a plain numbered list in running order (`line_visits`): the way out, then the way back,
 each simple terminus counting as one stop (the far turnaround and return to the start terminus merged), a stop a run
-goes by left out; a stop's boardings (both ways') on its first row; no related lines, flat junction marks, times, Sort
-stops or row edits (its stops are edited on the map). While editing an exact line's stops, the map shows a circle per
+goes by left out; a stop's boardings (both ways') on its first row when not editing; no related lines, flat junction marks, times, or Sort
+stops. While editing exact stops (T-5143), **Boardings today** and per-row boarding counts are hidden to make room for two per-row buttons: **Add a waypoint after {name}** (next click on track places a waypoint) and **Add a stop after {name}** (next click on a station or platform circle inserts that stop after the row via `orderStops`); Escape or clicking the active button again cancels. While editing an exact line's stops, the map shows a circle per
 stop point automatically (one per track; a Spanish station's two platform edges on one track share one circle), anchored
 on its track, pushed apart along its platform within its length (and across stacked or crossing stations), tinted by
 track level (`levelColour`, 25% on unchosen discs, 30% on chosen white rings) and drawn lower level first; chosen

@@ -1,12 +1,14 @@
 // T-4896: a rail line on exact stops (`TrackApi::set_line_exact`, notes/T-3980.md): the Stops heading's switch, and the
 // line's stops as a plain numbered list in running order, the way out and then the way back (`TrackApi::line_visits`).
 
+import { useEffect } from "preact/hooks";
 import { t as tr, tNumber } from "../../i18n";
 import { complexOf } from "../../game/complexView";
 import { shown as pendingShown } from "../../game/pending";
-import { selection } from "../../game/ui";
+import { exactRowAdd, selection } from "../../game/ui";
 import { setListHot } from "../../map/hovered";
 import type { EditOp } from "../../workers/protocol";
+import { Icon } from "../widgets";
 import { StopToday } from "./LineInspector";
 
 /** A row of the list: the run (0 out, 1 back), the stop's place in the line's stops (-1 where the way back stops at other
@@ -39,23 +41,64 @@ export function ExactToggle({ line, on, send }: { line: number; on: boolean; sen
   );
 }
 
-export function ExactStops({ line, visits, colour, name }: { line: string; visits: number[]; colour: string; name: ReadonlyMap<string, string> }) {
-  // a stop's boardings count both ways: they go on its first row
+export function ExactStops({ line, lineNum, visits, colour, name, editing, partly }: {
+  line: string; lineNum: number; visits: number[]; colour: string; name: ReadonlyMap<string, string>; editing: boolean; partly: boolean;
+}) {
+  const rows = exactRows(visits);
+  const adding = exactRowAdd.value;
+  const active = adding && adding.line === lineNum && adding.n === rows.length ? adding : null;
+  useEffect(() => {
+    const cur = exactRowAdd.peek();
+    if (cur && cur.line === lineNum && (!editing || partly || cur.n !== rows.length)) exactRowAdd.value = null;
+  }, [lineNum, editing, partly, rows.length]);
+  useEffect(() => () => { if (exactRowAdd.peek()?.line === lineNum) exactRowAdd.value = null; }, [lineNum]);
+  // a stop's boardings count both ways: they go on its first row (hidden while editing exact stops, T-5143)
   const counted = new Set<number>();
   return (
     <ul class="stops exact" style={{ "--c": colour }}>
-      {exactRows(visits).map((r, k) => {
+      {rows.map((r, k) => {
         const s = String(r.node);
-        const first = r.place >= 0 && !counted.has(r.place);
+        const label = name.get(s) ?? "";
+        const first = !editing && r.place >= 0 && !counted.has(r.place);
         if (first) counted.add(r.place);
+        const addWayOn = active?.index === k && active.kind === "waypoint";
+        const addStopOn = active?.index === k && active.kind === "stop";
+        const arm = (kind: "stop" | "waypoint") => {
+          exactRowAdd.value = active?.index === k && active.kind === kind
+            ? null
+            : { line: lineNum, index: k, n: rows.length, kind, place: r.place, run: r.run, node: r.node };
+        };
         return (
-          <li data-station={s} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
-            <span class="grow">
-              <span class="visit-n num">{tNumber(k + 1)}</span>
-              <span class="stop-name" onClick={() => { selection.value = { kind: "station", station: s }; }}>{name.get(s)}</span>
-            </span>
-            {first ? <StopToday line={line} i={r.place} /> : <span class="n" />}
-          </li>
+          <>
+            <li data-station={s} onMouseEnter={() => setListHot({ stations: complexOf(s) })} onMouseLeave={() => setListHot(null)}>
+              <span class="grow">
+                <span class="visit-n num">{tNumber(k + 1)}</span>
+                <span class="stop-name" onClick={() => { selection.value = { kind: "station", station: s }; }}>{label}</span>
+              </span>
+              {!editing && (first ? <StopToday line={line} i={r.place} /> : <span class="n" />)}
+              {editing && !partly && (
+                <>
+                  <button class={"btn icon mini" + (addWayOn ? " on" : "")} aria-pressed={addWayOn}
+                    data-tip={tr(addWayOn ? "exactStops.stopAdding" : "exactStops.addWaypoint", { name: label })}
+                    aria-label={tr("exactStops.addWaypoint", { name: label })}
+                    onClick={() => arm("waypoint")}>
+                    <Icon.waypoint />
+                  </button>
+                  <button class={"btn icon mini" + (addStopOn ? " on" : "")} aria-pressed={addStopOn}
+                    data-tip={tr(addStopOn ? "exactStops.stopAdding" : "exactStops.addStop", { name: label })}
+                    aria-label={tr("exactStops.addStop", { name: label })}
+                    onClick={() => arm("stop")}>
+                    <Icon.plus />
+                  </button>
+                </>
+              )}
+            </li>
+            {editing && !partly && active?.index === k && (
+              <li class="adding">
+                <span class="grow"><span class="stop-name">+ {tr(active.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")}</span></span>
+              </li>
+            )}
+          </>
         );
       })}
     </ul>
