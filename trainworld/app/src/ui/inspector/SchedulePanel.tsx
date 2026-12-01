@@ -431,9 +431,14 @@ export function SchedulePanel() {
         <Frame label={t("schedulePanel.label", { line: l.name })} title={<><Chip line={l} plain /><span class="sp-name">{l.name}</span></>}
           mode={!st.bus && !st.pairs ? <span class="sp-mode" data-tip={t("schedulePanel.exactTip")}><Segmented options={scheduleModes()} value={daily.isDaily ? "exact" : "simple"} onChange={switchMode} /></span> : undefined}
           actions={
-            <button type="button" class="btn text mini cp-switch" data-tip={t("crowdingPanel.open")}
-              onClick={() => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; crowdingShown.value = { line: l.id }; }}>
-              <Icon.crowding />{t("crowdingPanel.button")}
+            <button
+              type="button"
+              class="btn icon cp-switch"
+              aria-label={t("crowdingPanel.open")}
+              data-tip={t("crowdingPanel.open")}
+              onClick={() => { pickedTrain.value = null; dayKind.value = null; scheduleShown.value = null; crowdingShown.value = { line: l.id }; }}
+            >
+              <Icon.crowding />
             </button>
           }>
           {st.bus ? <BusBody l={l} st={st} /> : <LineBody l={l} st={st} daily={daily} />}

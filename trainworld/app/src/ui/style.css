@@ -283,10 +283,8 @@ svg .stroke2 { stroke-width: 2; }
 .sp-title .sp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-title .sp-word { color: var(--muted); font-weight: 400; font-size: 14px; }
 .sp-title .sp-mode { margin-left: 14px; }
-.sp-title .cp-switch { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; }
-.sp-title .cp-switch.icon { width: 28px; height: 28px; padding: 0; justify-content: center; }
-.sp-title .cp-switch svg { width: 14px; height: 14px; flex: none; }
-.sp-title .cp-switch.icon svg { width: 16px; height: 16px; }
+.sp-title .cp-switch { margin-left: auto; }
+.sp-title .cp-switch svg { width: 16px; height: 16px; flex: none; }
 .sp-title .sp-close { margin-left: auto; }
 .sp-title .cp-switch + .sp-close { margin-left: 8px; }
 

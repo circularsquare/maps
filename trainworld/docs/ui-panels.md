@@ -1648,8 +1648,8 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
 [T-3456, T-2198; `ui/inspector/CrowdingPanel.tsx`, `CrowdingUpgrades.tsx`, `game/upgradeEligibility.ts`, sim `TrackApi.line_crowding_detail`, `TrackApi.line_follow_segments`; notes/T-3456.md]
 
 - **Opening**: from the crowding icon beside the line panel's Schedule heading (rail, tram, bus, BRT, and ferry lines
-  with at least two stops and not broken), from the **Crowding** button in the schedule panel header (with a
-  **Schedule** button back), from any schedule row's crowding dot (pre-filtered to that row's day and period), or from
+  with at least two stops and not broken), from the crowding icon button in the schedule panel header (with a
+  schedule icon button back), from any schedule row's crowding dot (pre-filtered to that row's day and period), or from
   a crowding alert in the trouble list. A centred modal in the saved games panel's frame (up to 1320 px wide); Esc, the
   close button, or an outside click closes it, and Ctrl+Z / Ctrl+Y undo inside it.
 - **Day and time**: Day (`Current`, `Weekday`, `Weekend`, `Worst`; default `Current` — today's local day kind) and Time
