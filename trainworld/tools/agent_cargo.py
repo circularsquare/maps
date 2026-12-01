@@ -7,7 +7,7 @@ cores claimed in the ledger for the run and released after.
     python trainworld/tools/agent_cargo.py check   cargo check of everything the two suites and the two WASM modules compile (T-4996):
                                                    no code generation, so seconds after the first run; landing runs it when sim/ changed
     python trainworld/tools/agent_cargo.py figures <args>  the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
-                                                   figures --zones nyc --save <save_net.py output> --rounds 3 --lines (T-5046)
+                                                   figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046)
     python trainworld/tools/agent_cargo.py tested  whether the last full `test` passed on the sim/ as it is now; landing asks this (T-5045)
     python trainworld/tools/agent_cargo.py warm-seed [--force] [--bg] [--dry-run]
                                                    refresh .tw-trees/_seed/target for master's sim/ when stale (60 GB free-disk guard)
@@ -314,9 +314,9 @@ def sim_tree():
     env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
     try:
         for args in (["read-tree", "HEAD"], ["add", "-A", "--", "trainworld/sim"]):
-            subprocess.run(["git", "-C", TREE] + args, env=env, check=True, capture_output=True)
+            subprocess.run(["git", "-C", TREE] + args, env=env, check=True, capture_output=True, creationflags=CREATE_NO_WINDOW)
         out = subprocess.run(["git", "-C", TREE, "write-tree", "--prefix=trainworld/sim"], env=env, check=True,
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
         return out.stdout.strip() or None
     except (OSError, subprocess.CalledProcessError):
         return None
@@ -325,25 +325,79 @@ def sim_tree():
 
 
 def git_dir():
-    return subprocess.run(["git", "-C", TREE, "rev-parse", "--absolute-git-dir"], check=True, capture_output=True, text=True).stdout.strip()
+    try:
+        out = subprocess.run(
+            ["git", "-C", TREE, "rev-parse", "--absolute-git-dir"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout.strip()
+        return out or None
+    except (OSError, subprocess.CalledProcessError):
+        return None
 
 
 def tested_stamp():
     """In the tree's git dir (never copied to another tree, never committed): the sim/ hash the last full `test` passed on."""
-    return os.path.join(git_dir(), "tw-sim-tested")
+    gd = git_dir()
+    return os.path.join(gd, "tw-sim-tested") if gd else None
+
+
+def tested_fallback_stamp():
+    """Fallback stamp in gitignored sim/target/ when .git/worktrees is not writable (e.g. sandbox)."""
+    return os.path.join(SIM, "target", "tw-sim-tested")
+
+
+def write_tested(sim_hash):
+    """Write the passing sim/ hash to tw-sim-tested (git dir first, sim/target/ fallback on permission error)."""
+    if not sim_hash:
+        return False
+    primary = tested_stamp()
+    err = None
+    if primary:
+        try:
+            with open(primary, "w", encoding="utf-8") as f:
+                f.write(sim_hash + "\n")
+            return True
+        except OSError as e:
+            err = e
+    fallback = tested_fallback_stamp()
+    try:
+        os.makedirs(os.path.dirname(fallback), exist_ok=True)
+        with open(fallback, "w", encoding="utf-8") as f:
+            f.write(sim_hash + "\n")
+        if err is not None:
+            print(f"note: could not write {primary} ({err}); wrote stamp to {fallback}", file=sys.stderr)
+        return True
+    except OSError as e:
+        where = f"{primary} ({err}) or {fallback} ({e})" if primary else f"{fallback} ({e})"
+        print(f"warning: tests passed, but could not write tw-sim-tested stamp to {where}", file=sys.stderr)
+        return False
 
 
 def tested():
     """T-5045: exit 0 when the full test last passed on the sim/ as it is now; else says what to run."""
     now = sim_tree()
-    try:
-        with open(tested_stamp()) as f:
-            ok = f.read().strip() == now
-    except OSError:
-        ok = False
-    if now and ok:
+    if not now:
+        print("could not hash trainworld/sim/ (git failed or .git is unreadable); run\n"
+              "  python trainworld/tools/agent_cargo.py test\nonce git is readable, then land again (--skip-checks only for a test already failing on master).")
+        return 1
+    stamps = [p for p in (tested_stamp(), tested_fallback_stamp()) if p]
+    ok = False
+    unreadable = []
+    for p in stamps:
+        try:
+            with open(p, encoding="utf-8") as f:
+                if f.read().strip() == now:
+                    ok = True
+                    break
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            unreadable.append(f"{p}: {e}")
+    if ok:
         print("the full Rust tests passed on this sim/")
         return 0
+    if unreadable:
+        print(f"warning: could not read tw-sim-tested stamp ({'; '.join(unreadable)})", file=sys.stderr)
     print("the full Rust tests have not passed on this sim/ as it is now (never run, failed, or sim/ changed since). Run\n"
           "  python trainworld/tools/agent_cargo.py test\nin this tree, then land again (--skip-checks only for a test already failing on master).")
     return 1
@@ -606,9 +660,11 @@ def main():
                 rc = subprocess.call(["cargo", "test", "--profile", "agent"] + extra, cwd=SIM, env=env, shell=sh)
                 if rc:
                     break
-            if rc == 0 and tested_on:
-                with open(tested_stamp(), "w") as f:
-                    f.write(tested_on + "\n")
+            if rc == 0:
+                if tested_on:
+                    write_tested(tested_on)
+                else:
+                    print("warning: tests passed, but could not hash trainworld/sim/ to write tw-sim-tested", file=sys.stderr)
         elif sys.argv[1] == "check":
             for extra in CHECKS:
                 rc = subprocess.call(["cargo", "check", "--profile", "agent"] + extra + sys.argv[2:], cwd=SIM, env=env, shell=sh)

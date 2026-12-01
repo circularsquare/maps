@@ -107,7 +107,8 @@ def settings():
                 r"command(regex:node trainworld%schecks%splay\.mjs( %s*)?)" % (SEP, SEP, ARG),
                 "read_file(%s)" % MAPS.as_posix(),
             ],
-            "deny": agy_session.backstop_rules() + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
+            "deny": agy_session.backstop_rules() + [r"command(regex:cargo( .*)?)"]
+                    + ["write_file(%s)" % p for p in sorted(temp_dirs()) + PROTECTED],
         },
     }
 
@@ -122,7 +123,7 @@ This run:
     git status | diff | log | show | blame | ls-files | grep, with arguments (git grep is your search)
     Get-ChildItem (or ls, dir) to list folders; read files with your file tool
     npm run check --prefix trainworld/app        (the typecheck)
-    python trainworld/tools/agent_cargo.py test | wasm
+    python trainworld/tools/agent_cargo.py test | wasm   (never raw cargo test; this claims cores and writes tw-sim-tested)
     python trainworld/tools/changelog.py add | list | reword ...
     node trainworld/checks/<check>.mjs ...       (a Vite of your own on a port in 6100-6199, never 8800)
   Search for alternatives with several -e patterns or one pattern in double quotes: git grep -n -e "a" -e "b" dir/,

@@ -4,7 +4,7 @@
 //! five periods with crowding rounds, as `demand.worker.ts` does.
 //!
 //!   cargo run --release --features demand --bin demand_mem -- [--zones nyc,nhv,hfd,lck]
-//!       [--market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck] [--rounds 2] [--parts] [--net nyc] [--snapshot FILE]
+//!       [--market nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck] [--rounds 2] [--parts] [--net nyc] [--snapshot FILE] [--lines FILE]
 //!
 //! `--net tyo` reads `data/work/realnet/tyo_real_track.json` in Tokyo's frame (an empty `--market ""` is a phone's
 //! solve, which has no market).
@@ -56,7 +56,20 @@ impl Stage {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let get = |k: &str| args.iter().position(|a| a == k).map(|i| args[i + 1].clone());
+    let get = |k: &str| -> Option<String> {
+        let i = args.iter().position(|a| a == k)?;
+        match args.get(i + 1) {
+            Some(v) if !v.starts_with("--") => Some(v.clone()),
+            _ => {
+                let what = match k {
+                    "--lines" | "--save" | "--meta" | "--snapshot" => "a FILE argument",
+                    _ => "a value",
+                };
+                eprintln!("error: {k} requires {what}");
+                std::process::exit(2);
+            }
+        }
+    };
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
     // T-5046: `agent_cargo.py figures` points this at master's committed game json, so a tree's figures are master's (a tree's own copies
     // are the main tree's uncommitted world-run json, which moves the market's rows)
@@ -65,6 +78,9 @@ fn main() {
     let markets: Vec<String> = get("--market").unwrap_or("nyc,phl,pvd,nhv,spf,wor,hfd,lhg,lck".into()).split(',').filter(|s| !s.is_empty()).map(String::from).collect();
     let rounds: usize = get("--rounds").map_or(2, |v| v.parse().unwrap());
     let parts = args.iter().any(|a| a == "--parts");
+    let lines_out = get("--lines");
+    let meta_out = get("--meta");
+    let set_arg = get("--set");
     let mut st = Stage { last: alloc::current(), t: now_ms() };
     st.mark("start");
 
@@ -130,7 +146,7 @@ fn main() {
     // shared stretches' factors (`span::gaps`), and `--meta FILE` per line its track id, name and largest factor
     let from_save = get("--save").map(|p| save_net(&std::fs::read(p).unwrap(), args.iter().any(|a| a == "--gaps"), !args.iter().any(|a| a == "--no-gap"), args.iter().any(|a| a == "--auto-space")));
     let gaps: Vec<f32> = from_save.as_ref().map_or(vec![], |s| s.2.clone());
-    if let (Some(s), Some(path)) = (from_save.as_ref(), get("--meta")) {
+    if let (Some(s), Some(path)) = (from_save.as_ref(), meta_out.as_deref()) {
         std::fs::write(path, s.3.iter().map(|(id, name, f)| format!("{id}\t{name}\t{f}\n")).collect::<String>()).unwrap();
     }
     let (real, ll, catch_n, catch_ll) = if let Some((mut real, ll, _, _)) = from_save {
@@ -168,7 +184,7 @@ fn main() {
         }
         a.set_chunked(true);
         // T-921: `--set name=value,..` on the commutes' parameters (commute_chunk_day=0 is today's chunking)
-        if let Some(s) = get("--set") {
+        if let Some(s) = set_arg.as_deref() {
             for kv in s.split(',').filter(|x| !x.is_empty()) {
                 let (k, v) = kv.split_once('=').expect("--set name=value");
                 a.params_mut().set_extra(k, v.parse().unwrap()).unwrap();
@@ -317,7 +333,7 @@ fn main() {
         println!("market rail trips: longer {:.4} of {:.1}, commutes {:.4} of {:.1}, outings {:.4} of {:.1}", s[1], s[0], s[3], s[2], s[5], s[4]);
     }
     // `--lines FILE`: boardings by line over the five periods, line,commutes and everyday,market
-    if let Some(path) = get("--lines") {
+    if let Some(path) = lines_out {
         let mut of = vec![];
         for (l, &k) in real.line_n.iter().enumerate() {
             of.extend(std::iter::repeat(l).take(2 * k as usize));
