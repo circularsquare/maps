@@ -237,8 +237,8 @@ export class StopMarkers {
   private plats = new Map<string, Plat[]>();
   /** T-4749: the platform buttons, by `${station}/${side}/${place}` */
   private platMarks = new Map<string, Mark & { id: string; side: number; place: number }>();
-  /** T-4773: the keys of the buttons each station had at the last `place`, so those it no longer has are hidden */
-  private platKeys = new Map<string, string[]>();
+  /** T-5122: stations that currently show individual platform circles */
+  private platStations = new Set<string>();
   /** T-4749: a clicked platform drawn as the click leaves it, by line, station, side and place: `n` clicks out, and once none
    * is, the platforms asked after (`asked`), whose answer ends it */
   private platGuess = new Map<string, { on: boolean; n: number; asked: number }>();
@@ -314,7 +314,7 @@ export class StopMarkers {
         this.loopWait = null;
         this.tiers = new Map();
         this.plats = new Map();
-        this.platKeys.clear();
+        this.clearPlats();
         this.clearHot();
         this.hideTag();
         this.gapAsked++;
@@ -337,12 +337,15 @@ export class StopMarkers {
         this.vias = [];
         this.loopWait = null;
         this.plats = new Map();
-        this.platKeys.clear();
+        this.clearPlats();
         this.clearHot();
         this.hideTag();
         return;
       }
-      if (!sameLine) this.plats = new Map();
+      if (!sameLine) {
+        this.plats = new Map();
+        this.clearPlats();
+      }
       this.askPlats();
       const st = w.lineStats[this.line.id];
       this.colour = this.line.colour;
@@ -427,19 +430,11 @@ export class StopMarkers {
     }
   }
 
-  /** T-3981: hide any platform circles of station `id` that are no longer drawn (zoomed out or switched off) */
-  private hidePlats(id: string, keep?: Set<string>) {
-    const keys = this.platKeys.get(id);
-    if (!keys) return;
-    for (const key of keys) {
-      if (keep?.has(key)) continue;
-      const pm = this.platMarks.get(key);
-      if (pm?.shown) {
-        pm.el.style.display = "none";
-        pm.shown = false;
-      }
-    }
-    if (!keep?.size) this.platKeys.delete(id);
+  /** T-5141: remove all platform circle DOM nodes and clear their tracking sets */
+  private clearPlats() {
+    for (const pm of this.platMarks.values()) pm.el.remove();
+    this.platMarks.clear();
+    this.platStations.clear();
   }
 
   /** T-3981: set or hide the visit number inside a circle */
@@ -569,7 +564,6 @@ export class StopMarkers {
     // First pass: collect platform circles for stations where they fit, and draw plain/merged station markers for the rest
     const circleItems: CircleItem[] = [];
     const circleMeta = new Map<string, { id: string; p: Plat; heading: number; tier: StopTier }>();
-    const usedByStation = new Map<string, Set<string>>();
 
     for (const [id, tier] of this.tiers) {
       const i = this.index.get(id);
@@ -593,19 +587,14 @@ export class StopMarkers {
           const axisRad = (((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180);
           const lv = this.levels.get(id) ?? 0;
           const items = stationCircles(id, lv, plats, x, y, axisRad, lengthM, mPerPx, platD);
-          const used = new Set<string>();
           for (let k = 0; k < items.length; k++) {
             const item = items[k];
             const p = plats.find((q) => q.side === item.side && q.place === item.place)!;
             const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
             if (heading === null) continue;
-            used.add(item.key);
             circleItems.push(item);
             circleMeta.set(item.key, { id, p, heading, tier });
           }
-          usedByStation.set(id, used);
-          this.hidePlats(id, used);
-          this.platKeys.set(id, [...used]);
           if (m?.shown) {
             m.el.style.display = "none";
             m.shown = false;
@@ -614,7 +603,6 @@ export class StopMarkers {
         }
       }
 
-      this.hidePlats(id);
       if (!on) {
         if (m?.shown) {
           m.el.style.display = "none";
@@ -662,9 +650,11 @@ export class StopMarkers {
 
     // Second pass: push overlapping circles from different stations apart along their platforms, then place DOM
     resolveOverlaps(circleItems);
+    this.platStations.clear();
     for (const item of circleItems) {
       const meta = circleMeta.get(item.key)!;
       const { id, p, heading, tier } = meta;
+      this.platStations.add(id);
       let pm = this.platMarks.get(item.key);
       if (!pm) {
         const el = document.createElement("div");
@@ -712,9 +702,10 @@ export class StopMarkers {
       if (!this.tiers.has(m.id)) {
         m.el.remove();
         this.platMarks.delete(k);
+      } else if (!circleMeta.has(k) && m.shown) {
+        m.el.style.display = "none";
+        m.shown = false;
       }
-    for (const id of this.platKeys.keys())
-      if (!this.tiers.has(id)) this.platKeys.delete(id);
     this.placeVias(n, size);
   }
 
@@ -782,8 +773,7 @@ export class StopMarkers {
 
   /** T-5122: whether station `id` currently shows individual platform circles */
   hasPlats(id: string): boolean {
-    const keys = this.platKeys.get(id);
-    return !!keys?.some((k) => this.platMarks.get(k)?.shown);
+    return this.platStations.has(id);
   }
 
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
