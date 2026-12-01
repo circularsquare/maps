@@ -9,6 +9,7 @@ import { computed, effect, signal } from "@preact/signals";
 import { CITIES, cityById, type CityId } from "./cities";
 import { complexes } from "./complexView";
 import { continentLabel, continentOf } from "./continents";
+import { CROSSINGS, crossingsOnPath, type CrossingId } from "./crossings";
 import { AVERAGE_DAY, WEEKDAY_LONG } from "./days";
 import { mainDemandByDay, demandUpdating, lineFiguresIn, marketWaiting, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
 import { bigDistance, clockTime, dayOf, millions, money, shorten, speed } from "./format";
@@ -24,7 +25,7 @@ import { stationsById, world } from "./world";
 import { builtCitiesOf, RIDES_PER_PERSON, sumModes } from "./worldTotals";
 import { placeAt, zonesLoaded } from "./zones";
 import { modeOf } from "./vehicle";
-import type { LineInput, LineStats, StationInput, WorldView } from "./types";
+import type { LineInput, LineStats, StationInput, TrackEdge, WorldView } from "./types";
 import type { Complexes } from "./complexes";
 import { complexChanges } from "./complexBuilder";
 import { checkPatches, freshly, freshNow, PerLine, sameBuilt, worldDiff } from "./worldDiff";
@@ -61,7 +62,7 @@ export function tierText(id: TieredId, tier: number, a?: Achieved | Detail, toas
 export type CorridorId = "allJapan" | "orient" | "transcon" | "siberian" | "andean" | "cape" | "ghan" | "silk";
 export type NationCode = "JP" | "US" | "ES" | "GB" | "IT" | "DE" | "KR" | "TW" | "CN" | "ID" | "MX" | "BR" | "AU" | "TR";
 export type FirstId = "border" | "continents" | "sea" | "long" | "pearls" | "money" | "bullet" | "circle" | "change" | "city" | "busCity" | "tramCity" | "waterCity" | "intercity" | "yacht" | "sleeper" | "trainsfan"
-  | CorridorId | "europe" | `nation:${NationCode}`;
+  | CorridorId | "europe" | `nation:${NationCode}` | `crossing:${CrossingId}`;
 export interface First { id: FirstId; name: string; rule?: () => string; text: (a: Achieved | Detail) => string;
   /** the figure now, for the hover of a step not yet earned; "" while unknown */
   now?: () => string;
@@ -164,6 +165,8 @@ export const FIRSTS: First[] = [
   ...CORRIDORS.map((c): First => ({ id: c.id, hidden: true, get name() { return corridorName[c.id](); }, text: (a) => t("achievements.textCorridor", { from: cityShown(a.of), to: cityShown(a.in?.[0]) }) })),
   { id: "europe", hidden: true, get name() { return t("achievements.nameEurope"); }, text: (a) => t("achievements.textShare", { share: shareText(a.v), place: continentLabel("Europe") }) }, // i18n-ignore: code id
   ...NATIONS.map((n): First => ({ id: `nation:${n.cc}`, hidden: true, get name() { return t("achievements.nameNation", { cc: n.cc, country: tCountry(n.cc) }); }, text: (a) => t("achievements.textShare", { share: shareText(a.v), place: tCountry(n.cc) }) })),
+  // T-2200: named crossings, hidden until a running rail line crosses one
+  ...CROSSINGS.map((c): First => ({ id: `crossing:${c.id}`, hidden: true, get name() { return t("achievements.nameCrossing", { id: c.id }); }, text: (a) => t("achievements.textCrossing", { of: a.of }) })),
 ];
 
 /** "Monday, day 406, at 14:08" on the game clock. */
@@ -198,10 +201,10 @@ const achWorld = computed<AchWorld | null>(() => {
 });
 
 /** T-4150 stage 2: what one running line gives the network's figures, kept while neither it nor its stations change */
-type NetPart = { zones: CityId[]; countries: string[]; continents: string[]; top: number; circle: number };
+type NetPart = { zones: CityId[]; countries: string[]; continents: string[]; top: number; circle: number; crossings: CrossingId[] };
 const netParts = new PerLine<NetPart>();
 let netZl = NaN;
-function netPartOf(l: LineInput, st: LineStats, byId: Map<string, StationInput>): NetPart {
+function netPartOf(l: LineInput, st: LineStats, byId: Map<string, StationInput>, edgeById: ReadonlyMap<number, TrackEdge>, nodes: WorldView["nodes"]): NetPart {
   const zones = new Set<CityId>(), countries = new Set<string>(), continents = new Set<string>();
   for (const id of l.stops) {
     const s = byId.get(id);
@@ -218,19 +221,26 @@ function netPartOf(l: LineInput, st: LineStats, byId: Map<string, StationInput>)
   // T-3128: a whole circle only: no turnaround partway (a stem or a loop-back) and no stop visited twice
   const stops = l.stops.length - 1;
   const circle = st.loop === "circle" && !st.bus && !st.reversals?.length && new Set(l.stops).size === stops ? stops : 0;
-  return { zones: [...zones], countries: [...countries], continents: [...continents], top: Math.max(0, ...st.stretches.map((x) => x.reached)), circle };
+  return {
+    zones: [...zones], countries: [...countries], continents: [...continents],
+    top: Math.max(0, ...st.stretches.map((x) => x.reached)), circle,
+    crossings: crossingsOnPath(st.path, edgeById, nodes),
+  };
 }
 function netFigures(w: AchWorld, zl: number) {
   netParts.begin(w.w, zl === netZl);
   netZl = zl;
+  let edges: Map<number, TrackEdge> | null = null;
+  const edgeById = () => (edges ??= new Map(w.w.edges.map((e) => [e.id, e])));
   const served = new Set<CityId>();
   const firsts = new Map<FirstId, Detail>();
   let sea: Detail | null = null, long: Detail | null = null, bullet: Detail | null = null, circle: Detail | null = null;
   for (const { l, st } of w.running) {
-    const p = netParts.get(l.id, () => netPartOf(l, st, w.byId));
+    const p = netParts.get(l.id, () => netPartOf(l, st, w.byId, edgeById(), w.w.nodes));
     for (const z of p.zones) served.add(z);
     if (p.countries.length > 1 && !firsts.has("border")) firsts.set("border", { of: l.name, in: [...p.countries] });
     if (p.continents.length > 1 && !firsts.has("continents")) firsts.set("continents", { of: l.name, in: [...p.continents] });
+    for (const c of p.crossings) if (!firsts.has(`crossing:${c}`)) firsts.set(`crossing:${c}`, { of: l.name });
     if (st.waterM >= SEA_M && (!sea || st.waterM > sea.v!)) sea = { of: l.name, v: st.waterM };
     const m = st.km * 1000;
     if (m >= LONG_M && (!long || m > long.v!)) long = { of: l.name, v: m };

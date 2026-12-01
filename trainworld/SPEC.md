@@ -290,8 +290,8 @@ continents, crossing 10 km of open water, 1,000 km long, with $200M profit in a 
 change per trip, a city at 20% of its own trips and of its trips to other places by train, a rider 12
 hours on one train, a city where buses carry 10% of its trips, trams 10% or ferries 2%), then hidden ones, named for the countries' rail agencies where they are by country, shown only once earned: eight long corridors (Hokkaido to Shikoku, Paris to
 Istanbul, New York to San Francisco, western Europe to eastern Russia, Santiago to Buenos Aires, Cape Town to
-Cairo, Adelaide to Darwin, Istanbul to Xi'an) and a share of a region's rides by train in Europe and in fourteen
-countries [T-3037]. The achievements view's hovers give the share of players who have each [T-3038]. A small toast at the map's bottom left says each one earned; the medal at the
+Cairo, Adelaide to Darwin, Istanbul to Xi'an), a share of a region's rides by train in Europe and in fourteen
+countries [T-3037], and 26 named straits and Alpine passes crossed by a running rail line [T-2200]. The achievements view's hovers give the share of players who have each [T-3038]. A small toast at the map's bottom left says each one earned; the medal at the
 top of the Cities tab opens them. A sandbox earns none [T-2124; docs/ui-panels.md "Achievements"].
 
 Bus lines (T-1464, T-1465) need no track: the player clicks a route that follows the roads between
