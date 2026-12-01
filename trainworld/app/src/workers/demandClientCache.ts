@@ -256,10 +256,10 @@ export class DemandClientCache {
       const version = this.h.nextVersion();
       for (const w of this.h.workers) w.postMessage({ kind: "solve", version, ...(({ net, ids }) => ({ net, ids }))(packService(this.h.cur.svc)), rounds: ROUNDS, only: [] } satisfies ToDemand);
     }
+    demandUpdating.value = true;
     this.h.days = days;
     this.h.levels.lodShown(cities, cities.filter((id) => this.h.levels.levelFor(id) === LOD_COARSE));
     this.h.addBareViews();
-    demandUpdating.value = true;
     // T-2560: the card and the held clock go now, once the network is in (`cacheDone`)
     this.h.bars.progress();
     this.h.checkHold();

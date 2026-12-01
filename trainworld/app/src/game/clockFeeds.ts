@@ -9,10 +9,9 @@ import { lineShares, upkeepShares } from "./regionMoney";
 import { linePoints } from "./points";
 import { goalsDue } from "./goalRules";
 import { AVERAGE_DAY, AWAY_DAY, awaySoon, BACK_DAY, DAY_KINDS, OUT_DAY, rushSoon } from "./days";
-import { mainDemandByDay, demandView, marketIn, platformTransfers, zoneViews } from "./demand";
+import { mainDemandByDay, demandView, marketWaiting, platformTransfers, zoneViews } from "./demand";
 import { linesPending } from "./lineFigures";
 import { packArrivals, packRiders } from "./boarding";
-import { marketOff } from "./ui";
 import { world } from "./world";
 import { checkPatches, sameBuilt } from "./worldDiff";
 import { setDemandCostsSink } from "./openedZones";
@@ -150,10 +149,9 @@ export function attachClockFeeds(
   effect(() => {
     const m = moneyState.value;
     if (!m) return;
-    // (T-3509: the trips within the zone, those between its far-apart parts included, so never
-    // from figures before the market's result while the game has one)
+    // (T-3509, T-3699: wait for the market's result while one is coming; fall back to local figures if none will)
     const d = mainDemandByDay.value[AVERAGE_DAY];
-    if (!marketIn(d) && !marketOff()) return;
+    if (marketWaiting(d)) return;
     // T-4150: the zones' views once per day's figures, not again with every state's money
     let zv = d ? starViews.get(d.cities) : undefined;
     if (d && (!zv || zv.intercity !== d.intercity)) starViews.set(d.cities, zv = { intercity: d.intercity, views: zoneViews(d) });

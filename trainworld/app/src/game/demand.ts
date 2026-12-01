@@ -13,7 +13,8 @@ import { carryLoads, type StopKey } from "./carryLoads";
 import { DEMAND_DAYS, type DemandDay } from "./days";
 import type { TripLengths } from "./tripLengths";
 import type { Fares } from "./fareCurve";
-import { shownDay } from "./ui";
+import { marketOff, shownDay } from "./ui";
+import { figuresStopped } from "./figuresStopped";
 import type { PurposeFilter, PurposeKey } from "./purposes";
 import { splitOf, type ModeSplit } from "./types";
 
@@ -376,6 +377,13 @@ export function zoneView(d: DayDemand | undefined, id: CityId): DemandView | und
 /** T-3509: day `d` has the market's result (its corridor book), so `zoneView` holds the trips between
  * a zone's own parts. A load shows final local figures before it: a goal waits for it. */
 export const marketIn = (d: DayDemand | undefined): boolean => (d?.intercity?.corridors?.book.n ?? 0) > 0;
+/** T-3509, T-3699: wait for the market's result on day `d` before earning goals or achievements, while
+ * intercity trips are on and a solve with a market pack is still on its way; fall back to local figures
+ * once no market is coming (broken pack, stopped pool, hung solve, or a final solve finished without one). */
+export function marketWaiting(d: DayDemand | undefined): boolean {
+  if (marketIn(d) || marketOff()) return false;
+  return marketComing.value && demandUpdating.value && !figuresStopped.value;
+}
 /** `zoneView` of every zone with a view on day `d`. */
 export function zoneViews(d: DayDemand | undefined): Map<CityId, DemandView> {
   const out = new Map<CityId, DemandView>();

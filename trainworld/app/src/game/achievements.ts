@@ -10,7 +10,7 @@ import { CITIES, cityById, type CityId } from "./cities";
 import { complexes } from "./complexView";
 import { continentLabel, continentOf } from "./continents";
 import { AVERAGE_DAY, WEEKDAY_LONG } from "./days";
-import { mainDemandByDay, demandUpdating, lineFiguresIn, marketIn, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
+import { mainDemandByDay, demandUpdating, lineFiguresIn, marketWaiting, zoneViews, type Corridors, type DayDemand, type DemandView } from "./demand";
 import { bigDistance, clockTime, dayOf, millions, money, shorten, speed } from "./format";
 import { t, tCountry, tList, tNumber } from "../i18n";
 import { tPlace } from "../i18n/places";
@@ -18,7 +18,6 @@ import { tPlace } from "../i18n/places";
 import { stationZone } from "./listScope";
 import { playedSeconds, TRAINSFAN_HOURS, trainsfanReached } from "./hoursPlayed";
 import { moneyState } from "./money";
-import { marketOff } from "./ui";
 import { readToday, runningToday, upkeepToday } from "./today";
 import { weekdayOf } from "./days";
 import { stationsById, world } from "./world";
@@ -395,8 +394,8 @@ export const demandFigures = computed(() => {
   void zonesLoaded.value;
   const d = mainDemandByDay.value[AVERAGE_DAY];
   const v = d?.view;
-  // (T-3509: the zones' trips within wait for the market's result while the game has one)
-  if (!w || !net || !v?.final || (!marketIn(d) && !marketOff())) return null;
+  // (T-3509, T-3699: wait for the market's result while one is coming; fall back to local figures if none will)
+  if (!w || !net || !v?.final || marketWaiting(d)) return null;
   const cx = complexes.value;
   const out = demandFiguresOf(w, d, v, cx, net.zones);
   if (checkPatches() && !sameBuilt(out, freshly(() => demandFiguresOf(w, d, v, cx, net.zones)))) console.error("T-4150 check: the demand achievement figures kept per line differ from a whole build");

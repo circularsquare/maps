@@ -39,6 +39,7 @@ import {
   type DayDemand,
   demandStep,
   demandUpdating,
+  marketComing,
   networkWorld,
   finalWorld,
   demandBehindFrom,
@@ -978,6 +979,7 @@ class DemandClient {
 
   private settleIdle() {
     demandUpdating.value = false; // a waiting network stays: it is solved when the view or a station needs a pack
+    marketComing.value = false;
     finalWorld.value = networkWorld.peek(); // (T-2658: nothing in it to solve)
     this.uncovered = [];
     demandBehindFrom.value = null;
@@ -1181,6 +1183,7 @@ class DemandClient {
     if (!this.status.startsWith("failed")) this.statusBefore = this.status;
     this.status = "failed: " + why;
     demandUpdating.value = false;
+    marketComing.value = false;
 
     this.onOpen.splice(0).forEach(w => w.f(false));
     for (const q of this.pendingQueries.values()) q.done([]);
