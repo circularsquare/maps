@@ -1,0 +1,1159 @@
+// Pack downloading, opening, closing, reach calculation and failure retry (split from demandClient.ts, T-2374).
+
+import { t } from "../i18n";
+import { activeCity, CITIES, cityById, viewedZone, type CityId } from "../game/cities";
+import type { FrameSpec } from "../game/frame";
+import { makeFrame } from "../game/frame";
+import { marketOff, selection, tool } from "../game/ui";
+import { cityDemandViews, demandAskTurn, demandView, marketComing } from "../game/demand";
+import { refusedWhy } from "../game/loadText";
+import { demandIdle, gameLoadArmed, markAlive, markStep, startup, zoneFailures } from "../game/loading";
+import { perfOff } from "../perfFlags";
+import { marketZonesNear } from "./demandClusters";
+import { citiesReached, footprintOf, loadFootprints, REACH_M, zonesNearStations, type Footprint } from "./cityReach";
+import { nearbyZones, zoneAt, zonesLoadForView } from "../game/zones";
+import { packToLngLat } from "../game/coords";
+import { addOpened } from "../game/openedZones";
+import { memoryNeed, memoryRefusal } from "../game/memoryCheck";
+import { trackZones } from "../game/trackZones";
+import { viewCentre } from "../game/listScope";
+import type { BareFigures, OpenRejected, ToDemand } from "./demandProtocol";
+import { Holding, MARKET_UNIT, type RedealChange, type SavedCosts } from "./demandPlan";
+import { dataUrl } from "../game/dataBase";
+import { fetchMarketDrives } from "../game/marketRule";
+import { bordersJson } from "../game/borderTable";
+import { MARKET, sha256 } from "./demandCache";
+import { patientFetch } from "./patientFetch";
+import { periodsOfWorker } from "./demandPack";
+import { isMarket, lastLoad, marketItem, marketZone } from "./demandLoadModel";
+import { binGzOf, isGzip, unpackBin } from "./packZip";
+import type { DemandLod } from "./demandLodState";
+import type { DemandAside } from "./demandAside";
+import type { DemandProgress } from "./demandProgress";
+import type { DemandQueries } from "./demandQueries";
+import {
+  BROKEN_RETRY_MS,
+  CLOSE_MS,
+  fetchCorridorFile,
+  KEEP_SPARE,
+  MARKET_ROWS,
+  MEM_RETRY_MS,
+  MEM_WORKER,
+  RETRY_MS,
+  sameBytes,
+  type Download,
+  type LoadLog,
+  type Near,
+  type Service,
+  type Solve,
+} from "./demandClientCores";
+
+export interface PacksHost {
+  readonly workers: Worker[];
+  readonly computeN: number;
+  readonly auxShared: boolean;
+  readonly auxAt: number;
+  readonly holding: Holding | null;
+  readonly ready: number;
+  readonly failed: boolean;
+  readonly hold: { version?: number } | null;
+  readonly lastKey: string;
+  readonly newGame: boolean;
+  readonly log: Solve[];
+  readonly fetching: Set<string>;
+  readonly fetchingBare: Set<CityId>;
+  readonly fetchingUndecided: Set<CityId>;
+  readonly downloads: Map<string, Download>;
+  readonly acks: Map<string, number>;
+  readonly ackedBy: Set<string>[];
+  readonly pendingCloses: ({ ids: Map<CityId, number>; markets: Map<CityId, number> } | undefined)[];
+  readonly packAcks: Map<string, number>;
+  readonly opened: Set<string>;
+  readonly bareOpen: Map<CityId, BareFigures>;
+  readonly bareKept: Map<CityId, BareFigures>;
+  readonly unreadable: Map<CityId, number>;
+  readonly cityVersion: Map<CityId, number>;
+  readonly bytes: Map<string, number>;
+  onOpen: { item: string; f: (ok: boolean) => void }[];
+  readonly start: { loads: LoadLog[] };
+  readonly levels: DemandLod;
+  readonly asides: DemandAside;
+  readonly bars: DemandProgress;
+  readonly queries: DemandQueries;
+  mktOpenMs: number;
+  mktMem: number;
+  readonly cacheOn: boolean;
+  estUnitMem(unit: string): number;
+  planRoom(n: number): { room: number; totalRoom: number };
+  solvingHolders(item: string): number[];
+  holdersOf(item: string): number[];
+  holds(i: number, item: string): boolean;
+  fail(why: string, updated?: boolean): void;
+  capAhead(perWorker: number, auxWasm: number): void;
+  applyRedeal(changes: readonly RedealChange[], respawning: ReadonlySet<number>, deferAfter?: number): void;
+  latest(): Service | null;
+  idle(): boolean;
+  flush(force?: boolean): void;
+  checkHold(): void;
+  shownOf(id: CityId): number | undefined;
+  gone(id: CityId, version: number): boolean;
+  addBareViews(): void;
+  hashPack(id: string, parts: Uint8Array[]): void;
+  packHashOf(id: string): { p: Promise<string>; set: (h: string) => void };
+}
+
+export class DemandClientPacks {
+  /** T-351: zones opened in every worker ahead of a station (`prefetchViewed`, `stationsAhead`) */
+  private prefetched = new Set<CityId>();
+  /** `arrived`: the loaded game's network is in */
+  ahead: { svc: Service; markets: Set<CityId>; arrived?: boolean } | null = null;
+  /** T-899: a saved game's pick has not yet moved the camera to the save's own view, so the zone in view is
+   * only the page's default (New York): nothing loads for the view until the save's stations or network arrive
+   * (or after 10 s, if neither does). */
+  viewHeld: boolean;
+  private reach = new WeakMap<Service, Set<CityId>>();
+  private nearZones = new WeakMap<Service, Near>();
+  /** footprints being fetched for the reach test */
+  private fetchingFootprints = new Set<CityId>();
+  /** the last reach worked out, by its stations' positions (`nearOf`'s key); none kept while a
+   * footprint has failed, since it may load later and change the reach */
+  private reachLast: { key: string; reached: Set<CityId> } | null = null;
+  private nearLast: Near | null = null;
+  /** T-396, T-377, T-801: a zone's market pack is opened once the zone is reached, a station is
+   * within its riders' reach (`marketZonesNear`), or it is selected (a zone, or a bubble selection in
+   * it); never for viewing alone, since each is tens of MB in every solving worker. It closes as a
+   * city pack does (`sweep`). */
+  marketWanted: CityId[] = [];
+  /** T-301: when each open item was last needed, and the sweep's next timed run */
+  private lastNeeded = new Map<string, number>();
+  private closeTimer = 0;
+  /** T-4501: when each zone's bubbles were last drawn, as `sweep` saw */
+  private lastDrawn = new Map<string, number>();
+  /** what `sweep` last kept, and the zones it saw drawn */
+  private keptAtSweep = new Set<string>();
+  private drawnAtSweep = new Set<string>();
+  /**
+   * T-2579: zones opened in every worker before the reach was known (`fetchCity`: the zone in view as
+   * the page started, the last game's place while a save loads). In a game load's hold, once its network's
+   * reach is known, one it neither reaches nor views closes before the solve covers it: the load's
+   * figures, and the cache written from them, hold no zone that another load of the same network
+   * would not open.
+   */
+  unknownReach = new Set<CityId>();
+  oldGameSwept = false;
+  /** T-2756: when each pack download in flight started (before its headers came), for the status tag's slow-connection line */
+  private downloadsOpen = new Map<object, number>();
+  /** T-173: worker 0 opens a small synthetic everyday layer before it is ready, and the other
+   * solving workers get no city pack until then. With five workers opening New York's everyday
+   * layer at once from the browser's baseline WebAssembly code, the optimised code came seconds
+   * late (7-8 s in every worker instead of 1.5-2 s); compiled code is shared by a page's workers,
+   * so after one worker's warm-up they all open on optimised code. Null once released. */
+  held: (() => void)[] | null = [];
+  worker0Ready = false;
+  /** T-4583: the other solving workers' packs (and the markets) also wait for the clock worker's first whole state, so
+   * the map shows up sooner: they opened beside it took about twice as long (NYC, notes/T-4230.md). A timer ends the wait. */
+  stateHold = true;
+  private bareMiss = new Map<CityId, { tries: number; until: number }>();
+  /** T-889: a market pack downloaded while others still download waits for them, so the solving
+   * workers compose the market once for them all (1.5-3.5 s a time on a big game's markets). */
+  private marketsDownloading = new Set<CityId>();
+  private marketsHeld: { id: CityId; bytes: Uint8Array }[] = [];
+  private heldRows: Uint8Array | null = null;
+  /** T-776: the world market's rows, downloaded once, beside the first market pack (a fraction of
+   * its size, so in before it; preloading them with a zone's city pack cost a new game 0.2 s). */
+  private rows: Promise<Uint8Array> | null = null;
+  private rowsSent = false;
+  /** T-279: the routed drives (market-drives.bin), in with the rows and sent beside them; null
+   * where the file is missing, every drive then the rule's. T-2485: dropped once the workers have
+   * them (12 MB), downloaded again for a replacement worker; `drivesSha` keys the cache. */
+  private drives: Uint8Array | null = null;
+  private drivesSha: Promise<string> | null = null;
+  /** T-4199: the corridor file (about 420 KB), in with the rows, kept for a replacement worker */
+  corridorFile: Uint8Array | null = null;
+  /** Items (a city id or "market:<id>") whose download failed, with when to try again. Demand
+   * carries on without them: they are left out of what is needed, waited for and solved. */
+  broken = new Map<string, { tries: number; timer: number }>();
+  /** T-492: items a worker could not open, with how many times: the zone stays flagged until the
+   * item opens. The first failure is tried again once (the pack may have been rewritten while it
+   * downloaded); a second one is final, since a pack that downloads whole and does not open twice is
+   * broken, not caught mid-write. */
+  openFails = new Map<string, number>();
+  /** T-3628: each flagged zone's raw reason, for a feedback report */
+  failWhy = new Map<CityId, string>();
+  /** T-4051: the last market batch's time from its download to open in every worker, after the load (none before) */
+  marketOpenMs = 0;
+
+  constructor(private readonly h: PacksHost, savedGame: boolean) {
+    this.viewHeld = savedGame;
+  }
+
+  resetMarketRows() {
+    this.rows = null;
+    this.rowsSent = false;
+  }
+
+  clearReachCache(svc: Service) {
+    this.reach.delete(svc);
+    this.nearZones.delete(svc);
+  }
+
+  /**
+   * T-351: in a game with no station (a bare start), a building tool picked opens the viewed zone,
+   * open bare, in every worker too, so the first station's solve need not wait for it (about 2.4 s
+   * for New York in five workers). No solve covers it for that (`solveNeed`); it joins the solves
+   * once a station reaches it, as any zone. Not while a game load's card is up.
+   */
+  prefetchViewed() {
+    const t = tool.peek();
+    if (t !== "track" && t !== "station" && t !== "blueprint") return;
+    const svc = this.h.latest(), id = activeCity.peek();
+    if (this.h.hold || !svc || svc.stations.length || !viewedZone.peek() || this.h.failed) return;
+    if (!this.h.fetchingBare.has(id) || this.h.fetching.has(id) || this.h.fetchingUndecided.has(id)) return;
+    this.prefetched.add(id);
+    this.fetchCity(id, "full");
+  }
+
+  /**
+   * T-889: a save being loaded has these built stations (x, y in `frame`). Working its network out
+   * takes the clock worker several seconds on a big game (Japan's about 8), so the zones the stations
+   * reach and the markets `wantsMarket` will want for them start downloading and opening now, as
+   * `ensure` opens them once the network arrives. They count as prefetched, so no solve covers one
+   * the network turns out not to reach; a market it does not want is closed (`settleAhead`).
+   */
+  stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
+    // T-1223: a game loading: its fine set is made afresh, from the save's list if it has one
+    this.h.levels.lodReset(fine, built);
+    this.h.mktOpenMs = 0;
+    this.h.mktMem = 0;
+    this.h.holding?.seed(costs);
+    queueMicrotask(() => this.releaseView()); // after the camera's move to the save's view, which follows this call
+    if (this.h.failed || xy.length < 2) { this.ahead = null; return; }
+    this.h.asides.endFocus(); // (a game picked while another loaded)
+    this.h.asides.endAside();
+    this.h.asides.dropSide();
+    this.h.asides.startFocus();
+    const stations: Service["stations"] = [];
+    for (let k = 0; k + 1 < xy.length; k += 2) stations.push({ id: "", x: xy[k], y: xy[k + 1] });
+    const svc: Service = { frame, fare: { base: 0, perKm: 0 }, stations, lines: [] };
+    this.ahead = { svc, markets: new Set() };
+    void loadFootprints(this.nearOf(svc).near).then(() => {
+      const a = this.ahead;
+      if (a?.svc !== svc || this.h.failed) return;
+      const reached = this.reachedSet(svc);
+      if (!reached?.size) return;
+      // T-4744: the start menu judged the zones the stations are in; these are the zones the workers will hold
+      const refused = memoryRefusal([...reached]);
+      if (refused) return this.h.fail(refusedWhy(refused.text));
+      if (this.h.levels.lod === "auto" && !this.h.levels.lodZones) this.h.levels.initFine([...this.withoutBroken(new Set(reached))]);
+      // T-3373: a big save's pool is cut before its packs open, by their estimate
+      const need = memoryNeed([...reached]);
+      this.h.capAhead(need.wasmGB * 2 ** 30 + MEM_WORKER, need.auxGB * 2 ** 30);
+      // T-1533: the zone in view's pack first (T-2453: then the selected zone's), then the markets,
+      // then the other zones
+      const firsts = this.firstZones();
+      const rank = (id: CityId) => { const k = firsts.indexOf(id); return k < 0 ? firsts.length : k; };
+      const zones = [...this.withoutBroken(new Set(reached))].sort((x, y) => rank(x) - rank(y));
+      const mktZones = marketOff() ? [] : [...new Set([...reached, ...this.nearOf(svc).markets])];
+      // T-3373 B stage 8: plan the save's units (with copies of dominant cities / market) before packs open
+      if (this.h.holding && this.h.computeN > 1 && zones.length) {
+        const specs: { id: string; trips?: number; mem?: number }[] = zones.map((id) => ({ id, trips: cityById(id)?.localTrips ?? 1, mem: this.h.estUnitMem(id) }));
+        if (mktZones.length) specs.push({ id: MARKET_UNIT, mem: this.h.estUnitMem(MARKET_UNIT) });
+        const { room, totalRoom } = this.h.planRoom(this.h.computeN);
+        const changes = this.h.holding.planAll(specs, this.h.computeN, room, totalRoom, (w) => periodsOfWorker(w, this.h.computeN));
+        this.h.applyRedeal(changes, new Set());
+      }
+      const fetchZone = (id: CityId) => {
+        if (this.h.fetching.has(id) || this.h.fetchingUndecided.has(id)) return;
+        this.prefetched.add(id);
+        this.fetchCity(id, "full");
+      };
+      for (const id of zones) if (rank(id) < firsts.length) fetchZone(id);
+      for (const id of mktZones) {
+        const item = marketItem(id);
+        if (this.h.fetching.has(item) || this.broken.has(item)) continue;
+        a.markets.add(id);
+        this.fetchMarket(id);
+      }
+      for (const id of zones) fetchZone(id);
+      this.h.asides.focusSoon(); // (T-2533: the focus pool's pack too)
+      this.h.bars.progress();
+    });
+  }
+
+  /** T-889: the loaded game's network has arrived with its reach (`reached`): markets opened ahead
+   * that it does not want close, before a solve of it would count them. */
+  private settleAhead(reached: Set<CityId>) {
+    const a = this.ahead;
+    if (!a?.arrived) return;
+    this.ahead = null;
+    const want = reached.size ? this.marketZones(this.h.latest()) : new Set<CityId>();
+    const extra = [...a.markets].filter((id) => !want.has(id));
+    if (!extra.length) return;
+    console.warn("demand: markets opened ahead that the network does not want", extra);
+    const open = extra.filter((id) => this.h.opened.has(marketItem(id)));
+    if (open.length) this.closeFull([], open);
+  }
+
+  /** A whole-game load is in hand: its stations ahead have arrived, its hold is armed, or its solve's hold has not ended yet. */
+  inGameLoad(): boolean {
+    return !!this.h.hold || gameLoadArmed() || !!(this.ahead && !this.ahead.arrived);
+  }
+
+  /** T-276: nearby zones open for their bubbles only after the startup load and outside a loaded
+   * game's clock hold, so they never hold the clock; they show no loading bar and a solve never
+   * waits for them. T-325: they open bare unless a station reaches them. */
+  private nearbyOpen(): boolean {
+    return startup.peek() === "ready" && !this.inGameLoad();
+  }
+
+  // --- Loading only what is needed (T-149) -------------------------------------------------------
+
+  /** T-318: the viewed zone alone; empty over dead space, where nothing loads for the view, and
+   * (T-871) zoomed out past `ZONE_LOAD_ZOOM`. T-4533: there, a zone the player picked (`pickedZone`) is
+   * the one to open, else nothing is needed, the client sits idle and its market (the trips to other places) is
+   * never opened nor calculated. */
+  viewedSet(): Set<CityId> {
+    if (this.viewHeld) return new Set();
+    const inView = viewedZone.peek() && zonesLoadForView.peek();
+    const picked = inView ? null : this.pickedZone();
+    return this.withoutBroken(new Set(inView ? [activeCity.peek()] : picked ? [picked] : []));
+  }
+
+  /** The zone the selection is about: a city, the commuters of the zone in view, or a trip with an end in another
+   * zone (the market holds its trips, T-979). */
+  private pickedZone(): CityId | null {
+    const sel = selection.peek();
+    if (sel?.kind === "city") return sel.city as CityId;
+    const leaves = sel?.kind === "trip" && !!sel.to && (!!sel.far || [sel.from, sel.to].some(([x, y]) => zoneAt(...packToLngLat(x, y)) !== activeCity.peek()));
+    return sel?.kind === "commuters" || leaves ? activeCity.peek() : null;
+  }
+
+  releaseView() {
+    if (!this.viewHeld) return;
+    this.viewHeld = false;
+    this.ensure();
+    this.h.asides.focusSoon();
+  }
+
+  /** T-2453: the zone the city view shows (a city selection), when it is not the zone in view */
+  selectedZone(): CityId | null {
+    const sel = selection.peek();
+    return !perfOff("selected") && sel?.kind === "city" && sel.city !== activeCity.peek() ? (sel.city as CityId) : null;
+  }
+  /** T-1533, T-2453: the zones that go first through every queue, in order: the zone in view, then
+   * the zone the city view shows */
+  firstZones(): CityId[] {
+    const sel = this.selectedZone();
+    return sel ? [activeCity.peek(), sel] : [activeCity.peek()];
+  }
+
+  /** The cities a solve of `svc` needs open: the viewed one, and every one a built station reaches.
+   * Null while that is not known yet (the footprints are still loading). */
+  needed(svc: Service | null): Set<CityId> | null {
+    const out = this.viewedSet();
+    if (!svc) return this.withoutBroken(out);
+    const reached = this.reachedSet(svc);
+    if (!reached) return null;
+    for (const id of reached) out.add(id);
+    return this.withoutBroken(out);
+  }
+
+  /** The cities `svc`'s stations reach; null while that is not known (no network yet, or the
+   * footprints of zones whose boxes the stations come near still loading; T-404). A zone whose
+   * footprint failed counts as reached. */
+  reachedSet(svc: Service | null): Set<CityId> | null {
+    if (!svc) return null;
+    if (svc.stations.length === 0 && !svc.alone?.length) return new Set();
+    let reached = this.reach.get(svc);
+    if (reached) return reached;
+    const { ll, near, key } = this.nearOf(svc);
+    // (a timetable edit is a new service with the same stations)
+    if (this.reachLast?.key === key) {
+      this.reach.set(svc, this.reachLast.reached);
+      return this.reachLast.reached;
+    }
+    const missing = near.filter((id) => footprintOf(id) === undefined);
+    if (missing.length) {
+      const fresh = missing.filter((id) => !this.fetchingFootprints.has(id));
+      for (const id of fresh) this.fetchingFootprints.add(id);
+      if (fresh.length) void loadFootprints(fresh).then(() => {
+        for (const id of fresh) this.fetchingFootprints.delete(id);
+        this.ensure();
+      });
+      return null;
+    }
+    reached = new Set();
+    const fps: Footprint[] = [];
+    for (const id of near) {
+      const f = footprintOf(id);
+      if (f) fps.push(f);
+      else reached.add(id);
+    }
+    for (const id of citiesReached(fps, ll)) reached.add(id);
+    this.reach.set(svc, reached);
+    this.reachLast = fps.length === near.length ? { key, reached } : null;
+    return reached;
+  }
+
+  nearOf(svc: Service): Near {
+    let o = this.nearZones.get(svc);
+    if (!o) {
+      const at = [...svc.stations.map((s): [number, number] => [s.x, s.y]), ...(svc.alone ?? [])];
+      const key = `${JSON.stringify(svc.frame)}|${at.join(";")}`;
+      if (this.nearLast?.key === key) o = this.nearLast;
+      else {
+        const f = makeFrame(svc.frame), ll = new Float64Array(2 * at.length);
+        const markets = new Set<CityId>();
+        at.forEach(([x, y], k) => {
+          const [lon, lat] = f.toLonLat(x, y);
+          ll[2 * k] = lon; ll[2 * k + 1] = lat;
+          for (const id of marketZonesNear(lon, lat)) markets.add(id);
+        });
+        o = this.nearLast = { key, ll, near: zonesNearStations(ll, REACH_M), markets: [...markets] };
+      }
+      this.nearZones.set(svc, o);
+    }
+    return o;
+  }
+
+  /** T-325: the cities a solve of `svc` must cover: every one its stations reach, and every one
+   * opened in all workers (the viewed city at startup, before the reach was known). Null while
+   * the reach is not known. */
+  solveNeed(svc: Service | null): Set<CityId> | null {
+    const reached = this.reachedSet(svc);
+    if (!reached) return null;
+    const out = new Set(reached);
+    // (T-351: not a zone opened ahead of a station that does not reach it yet)
+    for (const id of this.h.fetching) if (!isMarket(id) && !this.prefetched.has(id as CityId)) out.add(id as CityId);
+    return this.withoutBroken(out);
+  }
+
+  /** Open in every worker, or bare in the aux worker (T-325). */
+  isOpen(item: string): boolean {
+    return this.h.opened.has(item) || this.h.bareOpen.has(item as CityId);
+  }
+
+  /** T-325: `city` is answered by the aux worker's bare copy: open bare, and the figures it shows are no solve's that
+   * covers it (`solvedShown`; a city reached since stays bare until one is). */
+  isBare(city: CityId): boolean {
+    return this.h.bareOpen.has(city) && !this.solvedShown(city);
+  }
+  /** T-4501: zone `id` shows the figures of a solve that covers it: the focus pool's (T-2045), its cluster's final
+   * (T-392) or the solve shown's */
+  solvedShown(id: CityId): boolean {
+    if (this.h.asides.fpool?.alive && this.h.asides.fshown.has(id)) return true;
+    if (this.h.unreadable.get(id) === this.h.shownOf(id)) return false;
+    if (this.h.cityVersion.has(id)) return true;
+    const v = demandView.peek()?.version;
+    return !!this.h.log.find((s) => s.version === v)?.cities.includes(id);
+  }
+
+  /** Every city in `need` and the market packs wanted are open in every worker. */
+  allOpen(need: Set<CityId>): boolean {
+    return this.h.ready === this.h.workers.length && this.marketWanted.every((id) => this.h.opened.has(marketItem(id))) && [...need].every((id) => this.h.opened.has(id));
+  }
+
+  marketZones(svc: Service | null): Set<CityId> {
+    // T-2802: a small device opens no market: the world's rows and a zone's pack took its one solving worker from 33 to 184 MB on a first line
+    if (marketOff()) return new Set();
+    // T-979: a trip with an end in another zone is read from the market too
+    const picked = this.pickedZone();
+    return new Set<CityId>([...(this.knownReach() ?? []), ...(svc ? this.nearOf(svc).markets : []), ...(picked ? [picked] : [])]);
+  }
+  wantsMarket(svc: Service | null): CityId[] {
+    const out = this.marketZones(svc);
+    this.marketWanted = CITIES.map((c) => c.id).filter((id) => out.has(id) && !this.broken.has(marketItem(id)));
+    return this.marketWanted;
+  }
+
+  /** Fetch whatever the newest service and the view need, the viewed city first; then solve if all is open. */
+  ensure() {
+    if (this.h.failed) return;
+    const known = this.needed(this.h.latest());
+    const need = known ?? this.viewedSet();
+    // T-318; T-889: not while a loaded game's network is on its way (the camera moving to its view
+    // may pass over dead space, which hid the card for a moment)
+    demandIdle.value = known?.size === 0 && !gameLoadArmed();
+    // T-325: a city no station reaches opens bare; while the reach is not known (startup), the
+    // viewed city's pack is fetched and decided once downloaded (T-351)
+    const reached = this.knownReach();
+    // T-1223: a game's first fine set before any of its packs is sent (not a loading save's before its
+    // network arrives: the reach known now is the last game's)
+    if (this.h.levels.lod === "auto" && !this.h.levels.lodZones && reached && (!this.ahead || this.ahead.arrived)) this.h.levels.initFine([...this.withoutBroken(new Set(reached))]);
+    // (the loaded network's reach can pass what its stations ahead gave: those zones are the load's
+    // too, coarse unless the first fine set has them or an edit made in the hold reached them)
+    else if (this.h.levels.lod === "auto" && this.h.levels.lodZones && reached && this.h.hold && (!this.ahead || this.ahead.arrived)) this.h.levels.reachedInLoad(reached);
+    // T-1533: the zone in view's pack first, ahead of the markets and the other zones
+    // (T-2453: then the selected zone's)
+    for (const id of this.firstZones()) if (need.has(id)) this.want(id, reached === null ? null : reached.has(id));
+    // over dead space with no station in reach there is nothing to open, the market included
+    if (need.size) for (const id of this.wantsMarket(this.h.latest())) if (!this.h.fetching.has(marketItem(id))) this.fetchMarket(id);
+    if (known) this.settleAhead(known);
+    // T-729: the save's list of zones reached
+    if (reached?.size) addOpened(reached);
+    for (const id of need) this.want(id, reached === null ? null : reached.has(id));
+    if (this.nearbyOpen()) for (const id of nearbyZones.peek()) this.want(id, !!reached?.has(id));
+    this.bareForBubbles();
+    this.openCrossed(reached);
+    this.h.flush();
+    this.h.bars.progress();
+    this.sweep();
+    this.noteMarkets();
+  }
+
+  /** T-4502: a wanted market pack is on its way into a solve (`marketComing`); none is solved while idle */
+  private noteMarkets() {
+    const on = !this.h.idle() && this.marketWanted.some((id) => this.h.fetching.has(marketItem(id)));
+    if (on !== marketComing.peek()) marketComing.value = on;
+  }
+
+  // --- Closing what is no longer needed (T-301) ---------------------------------------------------
+
+  /** What must stay open: the zones viewed, beside the view or reached (the load in hand holds only these), and the
+   * markets `marketZones` wants. Null while the reach is not known. */
+  private keepSet(): Set<string> | null {
+    const reached = this.knownReach();
+    if (!reached) return null;
+    const keep = new Set<string>([...this.viewedSet(), ...nearbyZones.peek(), ...reached]);
+    for (const id of this.marketZones(this.h.latest())) keep.add(marketItem(id));
+    return keep;
+  }
+
+  /** Close the packs no longer needed (CLOSE_MS, KEEP_SPARE), and bare copies the solves have made
+   * redundant. Not before startup has finished nor while a game is loading (`inGameLoad`); `?perfOff=close` never. */
+  sweep() {
+    clearTimeout(this.closeTimer);
+    this.closeTimer = 0;
+    if (perfOff("close") || this.h.failed || startup.peek() === "failed") return;
+    // (T-1366: tried again after, as nothing else may ask: a still view in a paused game, an earlier game's markets)
+    // (T-1634, T-4202: not while a save is loading ahead of its network or held, when `knownReach` is still the last game's)
+    if (this.h.ready < this.h.workers.length || this.held || startup.peek() !== "ready" || this.inGameLoad()) return void (this.closeTimer = setTimeout(() => this.sweep(), MEM_RETRY_MS) as unknown as number);
+    const keep = this.keepSet();
+    if (!keep) return;
+    const now = performance.now();
+    this.stillWanted(this.lastNeeded, this.keptAtSweep, keep, now);
+    this.keptAtSweep = keep;
+    const last = (id: string) => this.lastNeeded.get(id) ?? 0;
+    // a zone open bare and in every worker whose shown solve covers it: the bare copy answers nothing
+    const redundant = [...this.h.bareOpen.keys()].filter((id) => this.h.opened.has(id) && !this.isBare(id));
+    if (redundant.length) this.closeBare(redundant);
+    const inFlight = (id: CityId) => this.h.fetchingUndecided.has(id) || (this.h.fetching.has(id) && !this.h.opened.has(id)) || (this.h.fetchingBare.has(id) && !this.h.bareOpen.has(id));
+    const spare = CITIES.map((c) => c.id)
+      .filter((id) => !keep.has(id) && (this.h.opened.has(id) || this.h.bareOpen.has(id)) && !inFlight(id))
+      .sort((a, b) => last(b) - last(a));
+    const full: CityId[] = [], bare: CityId[] = [];
+    let next = Infinity;
+    spare.forEach((id, i) => {
+      if (i >= KEEP_SPARE || now - last(id) >= CLOSE_MS) (this.h.opened.has(id) ? full : bare).push(id);
+      else next = Math.min(next, last(id) + CLOSE_MS);
+    });
+    // T-4501: the bare copy of a zone open in every worker (`bubblesBare`, `bareFirst`) is kept while its bubbles are
+    // drawn, then closes as a spare zone's does: its zone, reached, is always kept
+    const drawn = new Set<string>(this.drawnZones());
+    this.stillWanted(this.lastDrawn, this.drawnAtSweep, drawn, now);
+    this.drawnAtSweep = drawn;
+    const drawnAt = (id: CityId) => this.lastDrawn.get(id) ?? 0;
+    [...this.h.bareOpen.keys()].filter((id) => this.h.opened.has(id) && keep.has(id) && !drawn.has(id)).sort((a, b) => drawnAt(b) - drawnAt(a)).forEach((id, i) => {
+      if (i >= KEEP_SPARE || now - drawnAt(id) >= CLOSE_MS) bare.push(id);
+      else next = Math.min(next, drawnAt(id) + CLOSE_MS);
+    });
+    const markets: CityId[] = [];
+    for (const item of this.h.opened) {
+      if (!isMarket(item) || keep.has(item) || (this.h.fetching.has(item) && !this.h.opened.has(item))) continue;
+      if (now - last(item) >= CLOSE_MS) markets.push(marketZone(item));
+      else next = Math.min(next, last(item) + CLOSE_MS);
+    }
+    if (bare.length) this.closeBare(bare);
+    if (full.length || markets.length) this.closeFull(full, markets);
+    if (next < Infinity) this.closeTimer = setTimeout(() => this.sweep(), Math.max(1000, next - now + 50)) as unknown as number;
+  }
+
+  /** The load log's last entry of `item` (open bare, or in every worker) closed now, or opened now
+   * unless it opened before. */
+  private logLoad(item: string, bare: boolean, at: "openedAt" | "closedAt") {
+    const log = lastLoad(this.h.start.loads, (l) => l.item === item && !!l.bare === bare);
+    if (log && (at === "closedAt" || log.openedAt === undefined)) log[at] = performance.now();
+  }
+
+  /** T-4433: the bare copies of zones solve `s` covers (a round of it is about to be shown) */
+  closeCovered(s: Solve) {
+    const ids = [...this.h.bareOpen.keys()].filter((id) => this.h.opened.has(id) && s.cities.includes(id));
+    if (ids.length) this.closeBare(ids);
+  }
+
+  /** `ids` are wanted now (`at`), and those wanted at the last sweep (`last`) were until now: the pan or edit that ends a
+   * want is what sweeps, and a zone in view for minutes with no sweep would otherwise close as soon as it is left */
+  private stillWanted(at: Map<string, number>, last: Set<string>, ids: Set<string>, now: number) {
+    for (const id of last) if (!ids.has(id)) at.set(id, now);
+    for (const id of ids) at.set(id, now);
+  }
+
+  /** Close zones open bare in the aux worker; their figures stay shown. */
+  private closeBare(ids: CityId[]) {
+    this.h.workers[this.h.auxAt].postMessage({ kind: "close", ids, bare: true } satisfies ToDemand);
+    for (const id of ids) {
+      this.h.bareKept.set(id, this.h.bareOpen.get(id)!);
+      this.h.bareOpen.delete(id);
+      this.h.fetchingBare.delete(id);
+      this.h.queries.dropCells(id);
+      this.logLoad(id, true, "closedAt");
+    }
+  }
+
+  /**
+   * Close packs open in every worker (and their bare copies). No station reaches them, so they carry
+   * no rider on any line and the shown figures stand: the solves stop counting them as covered, and
+   * the next solve leaves them out. A worker solving with one closes it when that solve ends.
+   */
+  private closeFull(ids: CityId[], markets: CityId[]) {
+    for (const w of this.h.workers) w.postMessage({ kind: "close", ids, ...(markets.length ? { markets } : {}) } satisfies ToDemand);
+    for (const p of this.h.pendingCloses) {
+      if (!p) continue;
+      for (const id of ids) p.ids.delete(id);
+      for (const id of markets) p.markets.delete(id);
+    }
+    const items: string[] = [...ids, ...markets.map(marketItem)];
+    for (const id of items) {
+      this.h.opened.delete(id);
+      this.unack(id);
+      this.h.packAcks.delete(id);
+      this.h.fetching.delete(id);
+      this.prefetched.delete(id as CityId);
+      this.h.cityVersion.delete(id as CityId);
+      this.h.levels.levelPosted.delete(id as CityId);
+      this.h.levels.releveling.delete(id as CityId);
+      this.h.queries.dropCells(id);
+      this.logLoad(id, false, "closedAt");
+    }
+    if (this.h.holding) {
+      for (const id of ids) this.h.holding.drop(id);
+      if (markets.length && ![...this.h.fetching].some(isMarket)) { this.h.holding.drop(MARKET_UNIT); this.h.mktOpenMs = 0; this.h.mktMem = 0; }
+    }
+    for (const s of this.h.log) {
+      s.cities = s.cities.filter((id) => !ids.includes(id));
+      s.markets = s.markets.filter((id) => !markets.includes(id));
+      if (s.plan) {
+        const cities = s.plan.cities.filter((c) => !ids.includes(c.id));
+        const market = s.markets.length ? s.plan.market : null;
+        const marketSolver = market !== null ? s.plan.marketSolver : undefined;
+        const active = [...new Set([...cities.flatMap((c) => c.solver ?? [c.by]), ...(market === null ? [] : marketSolver ?? [market])])].sort((a, b) => a - b);
+        s.plan = { cities, market, ...(marketSolver ? { marketSolver } : {}), active: active.length ? active : [0] };
+      }
+    }
+    const alsoBare = ids.filter((id) => this.h.bareOpen.has(id));
+    if (alsoBare.length) this.closeBare(alsoBare);
+    this.noteMarkets();
+  }
+
+  /** T-351: the reach as far as opening a pack goes. A new game's (`?new=1`) is known to be empty
+   * before its network arrives: it has no stations. */
+  knownReach(): Set<CityId> | null {
+    const svc = this.h.latest();
+    if (!svc && this.h.newGame && !this.h.lastKey) return new Set();
+    return this.reachedSet(svc);
+  }
+
+  /**
+   * T-1047: a zone built track crosses (game/trackZones.ts) that no station reaches opens bare, for
+   * the figures its bubble and city view show: no station is in reach of its people, so a solve would
+   * give it the same figures (T-149) at a pack in every worker. One at a time, nearest the view first,
+   * once nothing else is opening bare and outside a load, so the view's zones keep the aux worker
+   * first. Nothing keeps it open: it closes as a spare zone does and its figures stay (`bareKept`).
+   */
+  private openCrossed(reached: Set<CityId> | null) {
+    if (!reached || !this.nearbyOpen()) return;
+    const busy = (id: CityId) => this.h.fetchingUndecided.has(id) || (this.h.fetchingBare.has(id) && !this.h.bareOpen.has(id));
+    if ([...this.h.fetchingBare, ...this.h.fetchingUndecided].some(busy)) return;
+    const c = viewCentre.peek() ?? [0, 0], k = Math.cos((c[1] * Math.PI) / 180);
+    let best: CityId | null = null, bd = Infinity;
+    for (const id of trackZones.peek().built) {
+      if (reached.has(id) || this.broken.has(id) || this.isOpen(id) || this.h.bareKept.has(id) || this.h.fetching.has(id)) continue;
+      const z = cityById(id);
+      const d = z ? ((z.center[0] - c[0]) * k) ** 2 + (z.center[1] - c[1]) ** 2 : Infinity;
+      if (best === null || d < bd) { best = id; bd = d; }
+    }
+    if (best !== null) this.fetchCity(best, "bare");
+  }
+
+  /** Fetch `id` to open in every worker (`full`), bare in the aux worker (false), or (null: the
+   * reach is not known yet) either, decided once downloaded; unless already. */
+  private want(id: CityId, full: boolean | null) {
+    if (this.h.fetching.has(id) || this.h.fetchingUndecided.has(id) || this.broken.has(id)) return;
+    if (full) this.fetchCity(id, "full");
+    else if (full === null) this.fetchCity(id, this.h.fetchingBare.has(id) ? "full" : "undecided");
+    else if (!this.h.fetchingBare.has(id)) this.fetchCity(id, "bare");
+  }
+
+  /** Download one pack file, tried again after a failure (T-484: a server restarting or a pack
+   * being replaced fails a fetch for a moment). */
+  async download(file: string, high = false): Promise<Uint8Array> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.downloadOnce(file, high);
+      } catch (err) {
+        if (attempt >= RETRY_MS.length) throw err;
+        await new Promise((r) => setTimeout(r, RETRY_MS[attempt]));
+      }
+    }
+  }
+
+  /** A city pack's header and .bin from the same build of it: the header is read again after the
+   * .bin and they are fetched again if it changed meanwhile (T-484: a pack rewritten mid-load). */
+  async downloadPack(id: CityId): Promise<[Uint8Array, Uint8Array]> {
+    for (let attempt = 0; ; attempt++) {
+      // T-1533: the zone in view's pack ahead of the other downloads waiting for a connection
+      const high = id === activeCity.peek();
+      const [header, bin] = await Promise.all([this.download(`${id}.json`, high), this.download(`${id}.bin`, high)]);
+      const again = await this.download(`${id}.json`, high);
+      if (sameBytes(header, again)) {
+        // T-2486: a published pack's .bin is gzip members; the workers and the sim get the raw layout
+        const z = binGzOf(header);
+        // a packed .bin under a header without the index (from another upload) would never open: a failed load instead
+        if (!z && isGzip(bin)) throw new Error(`${id}.bin is packed but ${id}.json has no bin_gz`);
+        return [header, z ? await unpackBin(bin, z) : bin];
+      }
+      if (attempt >= RETRY_MS.length) throw new Error(`${id}.json kept changing while it loaded`);
+      await new Promise((r) => setTimeout(r, RETRY_MS[attempt]));
+    }
+  }
+
+  /** Download one pack file once, counting its bytes as they arrive. */
+  private async downloadOnce(file: string, high = false): Promise<Uint8Array> {
+    const token = {};
+    this.downloadsOpen.set(token, performance.now());
+    try {
+      return await this.fetchPackFile(file, high);
+    } finally {
+      this.downloadsOpen.delete(token);
+    }
+  }
+
+  /** the oldest pack download in flight's start, performance.now(), or null */
+  oldestDownload(): number | null {
+    let o: number | null = null;
+    for (const at of this.downloadsOpen.values()) if (o === null || at < o) o = at;
+    return o;
+  }
+
+  private async fetchPackFile(file: string, high: boolean): Promise<Uint8Array> {
+    const r = await patientFetch(file === MARKET_ROWS ? file : dataUrl(file), high ? { priority: "high" } as RequestInit : undefined);
+    if (!r.ok) throw new Error(`${r.status} ${r.url}`);
+    const d: Download = { got: 0, total: Number(r.headers.get("Content-Length")) || 0, at: performance.now() };
+    this.h.downloads.set(file, d);
+    if (!r.body) {
+      const b = new Uint8Array(await r.arrayBuffer());
+      d.got = d.total = b.length;
+      d.end = performance.now();
+      return b;
+    }
+    const reader = r.body.getReader(), chunks: Uint8Array[] = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      d.got += value.length;
+      markAlive();
+      markStep();
+      this.h.bars.progressSoon();
+    }
+    // a compressed response's length is not its body's: the body is what was downloaded
+    d.total = d.got;
+    d.end = performance.now();
+    if (chunks.length === 1) return chunks[0];
+    const out = new Uint8Array(d.got);
+    let o = 0;
+    for (const c of chunks) { out.set(c, o); o += c.length; }
+    return out;
+  }
+
+  /** Post an `open` to every worker (the last takes the original buffer, the others copies).
+   * T-173: until the first worker is ready, the other solving workers' city packs wait (`held`). */
+  private post(open: { pack?: { id: CityId; header: string; bin: ArrayBuffer; level?: number }; intercity?: { id: CityId; bytes: Uint8Array }[]; rows?: Uint8Array }) {
+    // T-776: the market's rows go with the first market pack, the same way as its bytes
+    const rows = open.intercity && !this.rowsSent ? open.rows : undefined;
+    if (rows) this.rowsSent = true;
+    // T-2045: the zone in view's pack to the focus pool as well, during a game load
+    const fp = this.h.asides.fpool;
+    if (open.pack && fp?.alive && open.pack.id === activeCity.peek() && !fp.holds(open.pack.id)) fp.post({ ...open.pack, bin: open.pack.bin.slice(0) });
+    // T-3373 B: to the item's holders and the aux worker (every worker unless `?split=1`); skip holders that already acked it (re-deal adding a copy)
+    const rawTo = this.h.holdersOf(open.pack ? open.pack.id : MARKET);
+    const need = (i: number) => {
+      if (open.pack) return !this.h.ackedBy[i]?.has(open.pack.id);
+      if (open.intercity) return open.intercity.some((m) => !this.h.ackedBy[i]?.has(marketItem(m.id)));
+      return true;
+    };
+    const filtered = this.h.holding ? rawTo.filter(need) : rawTo;
+    const to = filtered.length ? filtered : rawTo;
+    const lastSolving = to.filter((i) => i < this.h.computeN).pop();
+    const lastAll = to[to.length - 1];
+    this.h.workers.forEach((w, i) => {
+      if (!to.includes(i)) return;
+      const last = i === lastAll;
+      const pack = open.pack && { ...open.pack, bin: last ? open.pack.bin : open.pack.bin.slice(0) };
+      // T-180: a market pack as bytes, each solving worker its own copy (the last solving one the
+      // original), decoded there: decoding megabytes and cloning the text six times held the main
+      // thread up while the player could already pan. The aux worker never opens one: empty bytes.
+      const own = <T extends Uint8Array>(b: T) => (i === this.h.computeN ? new Uint8Array(0) : i === lastSolving ? b : b.slice());
+      const ms = open.intercity?.map((m) => ({ id: m.id, pack: own(m.bytes) })), r = rows && own(rows);
+      const dr = r?.byteLength && this.drives ? this.drives.slice() : undefined;
+      const cf = r?.byteLength && this.corridorFile ? this.corridorFile.slice() : undefined;
+      const msg: ToDemand = { kind: "open", packs: pack ? [pack] : [], ...(ms ? { intercity: ms } : {}), ...(r?.byteLength ? { rows: r, borders: bordersJson() } : {}), ...(dr ? { drives: dr } : {}), ...(cf ? { corridors: cf } : {}) };
+      const transfer: Transferable[] = pack ? [pack.bin] : [];
+      for (const m of ms ?? []) if (m.pack.byteLength) transfer.push(m.pack.buffer as ArrayBuffer);
+      if (r?.byteLength) transfer.push(r.buffer as ArrayBuffer);
+      if (dr) transfer.push(dr.buffer as ArrayBuffer);
+      if (cf) transfer.push(cf.buffer as ArrayBuffer);
+      // T-1533: the zone in view's pack as it is sent (a held one may go seconds later), T-2453: or the selected zone's
+      const send = () => w.postMessage(pack && this.firstZones().includes(pack.id) ? { ...msg, first: true } : msg, transfer);
+      if (pack && i > 0 && i < this.h.computeN && this.held) this.held.push(send);
+      else send();
+    });
+    if (rows) this.drives = null;
+  }
+
+  releaseHeld() {
+    if (!this.held || !this.worker0Ready || this.stateHold) return;
+    const held = this.held;
+    this.held = null;
+    held.forEach((send) => send());
+    this.postMarkets();
+  }
+
+  /** `full`: to every worker; `bare` (T-325): to the aux worker alone; `undecided` (T-351): either,
+   * by the reach known once it has downloaded. A pack opened bare and reached later is fetched
+   * again for every worker (the page keeps no copy). */
+  fetchCity(id: CityId, mode: "full" | "bare" | "undecided") {
+    if (mode === "full") { this.h.fetching.add(id); this.h.solvingHolders(id); } // (T-3373 B: placed in the order asked)
+    else if (mode === "bare") this.h.fetchingBare.add(id);
+    else this.h.fetchingUndecided.add(id);
+    const log: LoadLog = { item: id, requestedAt: performance.now(), ...(mode === "bare" ? { bare: true } : {}) };
+    this.h.start.loads.push(log);
+    this.downloadPack(id).then(([header, bin]) => {
+      log.downloadedAt = performance.now();
+      this.recovered(id);
+      // T-351: fetched before the reach was known: bare if it is known now and leaves the zone out,
+      // else in every worker (a save's network comes after its viewed pack, which then opens as before)
+      let bare = mode === "bare";
+      if (mode === "undecided") {
+        this.h.fetchingUndecided.delete(id);
+        const reached = this.knownReach();
+        bare = reached !== null && !reached.has(id) && !this.h.fetching.has(id);
+        if (bare) { log.bare = true; this.h.fetchingBare.add(id); }
+        else {
+          if (reached === null && !this.h.fetching.has(id)) this.unknownReach.add(id);
+          this.h.fetching.add(id);
+        }
+      }
+      this.h.bytes.set(id, bin.byteLength);
+      const own = bin.byteOffset === 0 && bin.byteLength === bin.buffer.byteLength ? bin.buffer as ArrayBuffer : bin.slice().buffer;
+      const pack = { id, header: new TextDecoder().decode(header), bin: own };
+      // T-328: hashed before the bytes go to the workers (WebCrypto copies them at the call)
+      if (!bare) this.h.hashPack(id, [header, bin]);
+      if (!bare) {
+        // T-4051: a zone with no figures shown opens bare in the aux worker first, ahead of its full open there, so
+        // the solve that covers it, sent once every worker has it, finds its view and takes the short path
+        // (`newZones` made it round by round: 125 s against 35 for Medellin on a big save)
+        if (this.bareFirst(id)) {
+          const copy = own.slice(0);
+          this.h.fetchingBare.add(id);
+          this.h.start.loads.push({ item: id, requestedAt: log.requestedAt, downloadedAt: log.downloadedAt, bare: true });
+          this.h.workers[this.h.auxAt].postMessage({ kind: "open", packs: [{ ...pack, bin: copy }], bare: true, ...(this.firstZones().includes(id) ? { first: true } : {}) } satisfies ToDemand, [copy]);
+        }
+        // T-1223: at the level the fine set gives it now
+        const level = this.h.levels.levelFor(id);
+        this.h.levels.levelPosted.set(id, level);
+        this.post({ pack: { ...pack, level } });
+        return this.postMarkets();
+      }
+      const msg: ToDemand = { kind: "open", packs: [pack], bare: true, ...(this.firstZones().includes(id) ? { first: true } : {}) };
+      this.h.workers[this.h.auxAt].postMessage(msg, [own]);
+    }).catch((err) => {
+      const why = `city pack ${id}: ${String(err)}`; // i18n-ignore: a developer diagnostic
+      if (mode === "bare" && this.h.fetching.has(id)) return this.bareMissed(id, why);
+      this.unreachable(id, id, why);
+      this.postMarkets();
+    });
+  }
+
+  /** A zone about to open in every worker that an edit's solve would find with no figures shown (`dispatch`), or one whose
+   * bubbles want a bare copy again (`bubblesBare`); never a loading save's, whose packs open ahead of its network and so
+   * of the load's hold (`stationsAhead`, T-4433) */
+  private bareFirst(id: CityId): boolean {
+    return (this.bareAfterFinal() && !cityDemandViews.peek().has(id) && !this.h.bareOpen.has(id) && !this.h.bareKept.has(id)) || this.bubblesBare(id);
+  }
+  /** outside a load, with a final result shown */
+  private bareAfterFinal(): boolean {
+    return !this.inGameLoad() && !!demandView.peek()?.final;
+  }
+
+  /** The zones whose bubbles are drawn: the zone in view and those beside it. */
+  private drawnZones(): CityId[] {
+    return [...this.viewedSet(), ...(this.nearbyOpen() ? nearbyZones.peek() : [])];
+  }
+
+  /** T-4625: zone `id`'s figures of solve `version` could not be drawn, though its newer solve is under way (`gone`): its
+   * bubbles come from a bare copy, no rail, until that solve lands */
+  markUnreadable(id: CityId, version: number) {
+    if (!this.h.gone(id, version) || this.h.unreadable.get(id) === this.h.shownOf(id)) return;
+    const shown = this.h.shownOf(id);
+    if (shown === undefined || shown !== version) return;
+    this.h.unreadable.set(id, shown);
+    if (this.bubblesBare(id)) this.fetchCity(id, "bare");
+    else if (this.h.bareOpen.has(id)) demandAskTurn.value++;
+  }
+  /**
+   * T-4501: zone `id`'s bubbles are drawn and a station reaches it whose figures shown are no solve's covering it
+   * (`solvedShown`), with no bare copy open: one opens again in the aux worker (`isBare`), as for a zone no station
+   * reaches, until they are.
+   * Its figures kept from a closed bare copy (`bareKept`) show meanwhile; its bubbles otherwise wait for that solve (after
+   * a restarted edit its final: minutes on a big save on one solving worker). `?perfOff=bubblesBare` off.
+   */
+  private bubblesBare(id: CityId): boolean {
+    if (perfOff("bubblesBare") || !this.bareAfterFinal() || this.h.bareOpen.has(id) || this.h.fetchingBare.has(id) || this.broken.has(id)) return false;
+    if ((this.bareMiss.get(id)?.until ?? 0) > performance.now()) return false;
+    return this.drawnZones().includes(id) && !this.solvedShown(id);
+  }
+  /** T-4501: a zone sent to every worker before it was drawn, or left out by the final just shown (one sent now takes its
+   * copy from the download, `bareFirst`) */
+  bareForBubbles() {
+    for (const id of this.drawnZones()) if (this.h.levels.levelPosted.has(id) && this.bubblesBare(id)) this.fetchCity(id, "bare");
+  }
+  /** T-4501: a bare copy wanted beside the zone's open in every worker (`bubblesBare`, `bareFirst`) could not be had:
+   * the zone stays as it is in every worker, its bubbles wait for the solve that covers it, and the copy is asked for
+   * again at the first `ensure` after BROKEN_RETRY_MS (each miss the next wait) */
+  private bareMissed(id: CityId, why: string) {
+    console.warn("demand:", why);
+    this.h.fetchingBare.delete(id);
+    const tries = (this.bareMiss.get(id)?.tries ?? 0) + 1;
+    this.bareMiss.set(id, { tries, until: performance.now() + BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1] });
+  }
+
+  /** T-377: a zone's market pack, to every solving worker. */
+  fetchMarket(id: CityId) {
+    const item = marketItem(id);
+    this.h.fetching.add(item);
+    const log: LoadLog = { item, requestedAt: performance.now() };
+    this.h.start.loads.push(log);
+    this.marketsDownloading.add(id);
+    Promise.all([this.download(`${id}.market.json`), this.marketRows()]).then(([bytes, rows]) => {
+      log.downloadedAt = performance.now();
+      this.recovered(item);
+      this.h.bytes.set(item, bytes.byteLength);
+      // T-279: the routed drives change the market's figures as its packs do
+      if (this.h.cacheOn) {
+        const h = this.h.packHashOf(item);
+        Promise.all([sha256(bytes as Uint8Array<ArrayBuffer>), this.drivesSha ?? ""]).then((hs) => h.set(hs.join("")), () => h.set("unhashed"));
+      }
+      this.marketsDownloading.delete(id);
+      this.marketsHeld.push({ id, bytes });
+      this.heldRows = rows;
+      this.postMarkets();
+    }).catch((err) => {
+      this.marketsDownloading.delete(id);
+      this.unreachable(item, id, `market pack ${id}: ${String(err)}`); // i18n-ignore
+      this.postMarkets();
+    });
+  }
+
+  postMarkets() {
+    if (this.marketsDownloading.size || !this.marketsHeld.length) return;
+    // T-1533: and after the city packs still downloading or held: a worker composing a big game's
+    // market (a minute for China's 370) would hold up the zone in view's pack and its rough solve
+    if (this.held?.length || this.stateHold || [...this.h.fetching].some((id) => !isMarket(id) && !this.h.bytes.has(id))) return;
+    // (one closed or given up on meanwhile is not sent)
+    const held = this.marketsHeld.filter((m) => this.h.fetching.has(marketItem(m.id)));
+    this.marketsHeld = [];
+    if (held.length) this.post({ intercity: held, rows: this.heldRows ?? undefined });
+  }
+
+  private marketRows(): Promise<Uint8Array> {
+    return (this.rows ??= Promise.all([this.download(MARKET_ROWS), fetchMarketDrives(), fetchCorridorFile()])
+      .then(([rows, drives, corridors]) => {
+        this.drives = drives;
+        this.corridorFile = corridors;
+        if (drives && this.h.cacheOn) this.drivesSha = sha256(drives as Uint8Array<ArrayBuffer>);
+        return rows;
+      })
+      .catch((err) => { this.rows = null; throw err; }));
+  }
+
+  // --- T-484: a pack that could not be downloaded --------------------------------------------------
+
+  /** `item` (of zone `zone`) could not be downloaded even after its retries: leave it out, say so for
+   * its zone, and try again later (BROKEN_RETRY_MS) if it is still needed then. */
+  private unreachable(item: string, zone: CityId, why: string, retry = true) {
+    if (this.h.failed) return;
+    console.warn("demand:", why);
+    this.h.fetching.delete(item);
+    this.h.fetchingBare.delete(item as CityId);
+    this.h.fetchingUndecided.delete(item as CityId);
+    this.prefetched.delete(item as CityId);
+    this.h.levels.releveling.delete(item as CityId);
+    this.h.onOpen = this.h.onOpen.filter((w) => (w.item === item ? (w.f(false), false) : true));
+    const tries = (this.broken.get(item)?.tries ?? 0) + 1;
+    const wait = BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1];
+    const timer = retry ? setTimeout(() => {
+      this.broken.delete(item);
+      this.ensure();
+    }, wait) as unknown as number : 0;
+    this.broken.set(item, { tries, timer });
+    const failures = new Map(zoneFailures.peek());
+    failures.set(zone, t("demandClient.zoneFailed", { why, retry }));
+    zoneFailures.value = failures;
+    this.failWhy.set(zone, why);
+    this.ensure();
+    // a game load's hold may have been waiting for this zone alone
+    this.h.checkHold();
+  }
+
+  /** A worker could not open a pack of the `open` it was sent: it is left out as a pack that could not
+   * be downloaded is. Every worker is told to drop it (another may have opened it), and the first
+   * worker's word is taken for all (the same pack fails the same way in each). */
+  openRejected(r: OpenRejected, bare: boolean) {
+    const item = r.market ? marketItem(r.id) : r.id;
+    if (this.broken.has(item)) return;
+    // (T-4501: a bare copy beside the zone's open in every worker: only the copy is missed; that open says for the pack)
+    if (bare && !r.market && this.h.fetching.has(r.id)) return this.bareMissed(r.id, `city pack ${r.id} would not open bare: ${r.error}`); // i18n-ignore
+    const fails = (this.openFails.get(item) ?? 0) + 1;
+    this.openFails.set(item, fails);
+    if (!bare) {
+      for (const w of this.h.workers) w.postMessage({ kind: "close", ids: r.market ? [] : [r.id], ...(r.market ? { markets: [r.id] } : {}) } satisfies ToDemand);
+      this.h.opened.delete(item);
+      this.unack(item);
+      this.h.packAcks.delete(item);
+    }
+    this.unreachable(item, r.id, `${r.market ? "market pack" : "city pack"} ${r.id} would not open: ${r.error}`, fails < 2); // i18n-ignore
+  }
+
+  /** `item` downloaded: whatever failed before for it is over, unless it also did not open. */
+  private recovered(item: string) {
+    const b = this.broken.get(item);
+    if (b) clearTimeout(b.timer);
+    this.broken.delete(item);
+    if (this.openFails.has(item)) return;
+    const zone = (isMarket(item) ? marketZone(item) : item) as CityId;
+    if (!zoneFailures.peek().has(zone) || this.broken.has(zone) || this.broken.has(marketItem(zone))) return;
+    const failures = new Map(zoneFailures.peek());
+    failures.delete(zone);
+    zoneFailures.value = failures;
+    this.failWhy.delete(zone);
+  }
+
+  /** T-3628: the page came back to the foreground or the browser went online: every pack waiting out its
+   * retry delay is tried now, once. One already downloading is not in `broken`, so it is left alone. */
+  retryBroken() {
+    let any = false;
+    for (const [item, b] of this.broken) {
+      if (!b.timer) continue; // a pack that would not open twice is final
+      clearTimeout(b.timer);
+      this.broken.delete(item);
+      any = true;
+    }
+    if (any) this.ensure();
+  }
+
+  /** `ids` without the zones whose pack is waiting to be tried again. */
+  withoutBroken(ids: Set<CityId>): Set<CityId> {
+    for (const id of ids) if (this.broken.has(id)) ids.delete(id);
+    return ids;
+  }
+
+  /** A worker opened `item`: once all have, waiting solves and queries may go. */
+  openedBy(item: string, i: number) {
+    if (this.broken.has(item)) return; // T-492: another worker could not open it
+    const by = (this.h.ackedBy[i] ??= new Set());
+    if (by.has(item)) return;
+    by.add(item);
+    if (!this.h.holds(i, item)) return; // (T-3373 B: a worker that no longer holds it, after a shrink)
+    const n = (this.h.acks.get(item) ?? 0) + 1;
+    this.h.acks.set(item, n);
+    if (n >= this.h.holdersOf(item).length) this.openEverywhere(item);
+  }
+
+  /** Every worker that should holds `item` (T-3373 B: its holders and the aux worker under `?split=1`). */
+  openEverywhere(item: string) {
+    this.h.opened.add(item);
+    // T-4051: a market pack opened after the load, from its download to every worker holding it (on a big save
+    // the workers finish the unit in hand and compose the market first, far past OPEN_MARKET_MS), so the next
+    // zone's bar expects as long
+    if (isMarket(item) && !this.h.hold && startup.peek() !== "loading") {
+      const log = lastLoad(this.h.start.loads, (l) => l.item === item && !l.bare);
+      if (log?.downloadedAt !== undefined && log.openedAt === undefined) this.marketOpenMs = performance.now() - log.downloadedAt;
+    }
+    if (this.h.levels.releveling.delete(item as CityId)) this.h.levels.lodShown();
+    if (this.openFails.delete(item)) this.recovered(item);
+    this.logLoad(item, false, "openedAt");
+    this.settleWaiters();
+  }
+
+  /** T-325: the aux worker opened zones bare: their figures and city views. */
+  bareOpened(figures: Record<CityId, BareFigures>) {
+    for (const [id, f] of Object.entries(figures)) {
+      this.h.bareOpen.set(id, f);
+      this.h.bareKept.delete(id);
+      this.bareMiss.delete(id);
+      if (this.openFails.delete(id)) this.recovered(id);
+      this.logLoad(id, true, "openedAt");
+    }
+    this.h.addBareViews();
+    // (T-4501: a zone reached since the solve shown, whose bubbles asked and found nothing, asks again)
+    if (this.drawnZones().some((id) => id in figures && (this.h.fetching.has(id) || this.h.unreadable.has(id)))) demandAskTurn.value++;
+    this.settleWaiters();
+    if (trackZones.peek().built.size) this.ensure(); // T-1047: the next zone track crosses
+  }
+
+  /** Resolve `whenOpen` waits for items now open (bare ones need only the aux worker). */
+  settleWaiters() {
+    const all = this.h.ready === this.h.workers.length;
+    this.h.onOpen = this.h.onOpen.filter((w) => ((this.h.opened.has(w.item) && all) || this.h.bareOpen.has(w.item) ? (w.f(true), false) : true));
+  }
+
+  /** `item` is open in no worker. */
+  unack(item: string) {
+    this.h.acks.delete(item);
+    for (const by of this.h.ackedBy) by?.delete(item);
+  }
+
+  /** Resolves when `item` is open in every worker, or bare in the aux worker (false if the pool
+   * failed). */
+  whenOpen(item: string): Promise<boolean> {
+    if (this.h.failed) return Promise.resolve(false);
+    if ((this.h.opened.has(item) && this.h.ready === this.h.workers.length) || this.h.bareOpen.has(item as CityId)) return Promise.resolve(true);
+    return new Promise((f) => this.h.onOpen.push({ item, f }));
+  }
+
+  closeStrays() {
+    if (!this.h.hold) return;
+    const reached = this.knownReach();
+    if (!reached) return;
+    this.closeOldGame(reached);
+    if (!this.unknownReach.size) return;
+    for (const id of this.unknownReach) if (reached.has(id) || !this.h.fetching.has(id)) this.unknownReach.delete(id);
+    const viewed = this.viewedSet();
+    const stray = [...this.unknownReach].filter((id) => !viewed.has(id) && this.h.opened.has(id) && !this.h.levels.releveling.has(id));
+    if (stray.length) this.closeFull(stray, []);
+  }
+
+  /**
+   * T-4505: the zones the game before a load left open (reached by its stations, or viewed) that the save's network
+   * neither reaches nor views: a solve covers every zone open in every worker, and `sweep` does not run in the hold,
+   * so each would carry its periods to the load's final. They carry no rider on the save's lines.
+   */
+  oldGameZones(reached: Set<CityId>): CityId[] {
+    const viewed = this.viewedSet();
+    return [...this.h.opened].filter((id): id is CityId => !isMarket(id) && !reached.has(id as CityId) && !viewed.has(id as CityId) && !this.h.levels.releveling.has(id as CityId));
+  }
+
+  /** Once per load, the first time its network's reach is known: its old game's zones, markets and bare copies close. */
+  private closeOldGame(reached: Set<CityId>) {
+    if (this.oldGameSwept) return;
+    this.oldGameSwept = true;
+    const zones = this.oldGameZones(reached);
+    const want = this.marketZones(this.h.latest());
+    const markets = [...this.h.opened].filter(isMarket).map(marketZone).filter((id) => !want.has(id));
+    if (zones.length || markets.length) this.closeFull(zones, markets);
+    const viewed = this.viewedSet(), near = nearbyZones.peek();
+    const bare = [...this.h.bareOpen.keys()].filter((id) => !reached.has(id) && !viewed.has(id) && !near.includes(id));
+    if (bare.length) this.closeBare(bare);
+  }
+}
