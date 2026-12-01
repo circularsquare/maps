@@ -1,6 +1,7 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-1776 [P3] {L:map-look} Train sounds when zoomed in (2026-12-01): Added subtle Web Audio train pass-by and acceleration sounds from zoom 14+, speed-scaled and respecting mute. notes/T-1776.md.
 - T-5006 [P3] {L:track-drawing} Removing one track of a double moves the other (2026-12-01): Tracks::keep_one sets TrackRec::off from slot_off_m so removing one track of a double keeps the survivor in place. notes/T-5006.md.
 - T-4808 [P3] {L:buses} Very long ferries place easily (2026-12-01): Added straight open-sea routing over 400 km and per-leg caching in ferryWater.worker.ts so clicks redraw only the new leg. notes/T-4808.md.
 - T-4651 [P2] {L:code-health} Country rules out of world_plan.py (2026-12-01): Extracted per-country tables to country_rules.py and split world_plan.py into plan_sources.py, plan_zones.py, and world_plan.py. notes/T-4651.md.

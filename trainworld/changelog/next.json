@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c212",
+      "text": "added subtle train pass-by and acceleration sounds when zoomed in",
+      "edited": null,
+      "hidden": false,
+      "task": "T-1776",
+      "by": "train-zoom-sounds",
+      "at": "2026-12-01T08:37:34Z",
+      "rev": 1,
+      "area": "other",
+      "fix": false
+    },
+    {
       "id": "c211",
       "text": "fixed removing one track of a double shifting the remaining track sideways",
       "edited": null,

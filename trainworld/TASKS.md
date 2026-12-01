@@ -692,8 +692,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4977 [P2] {L:passing-tracks} Lengthen a loop station's platform past its loop
   - Context: A platform made longer than its loop's double track (the platform plus 20 m past each end) is refused with PlatformJoint, as double track cannot join single mid-platform. Needs the loop extended into the single pieces beside it, in the same edit. Notes/T-3971.md.
   - Other: notes/T-3971.md
-- T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network (taking, 2026-12-01, agent realnet-abandoned-construction)
-  - Context: The All setting already shows and snaps to abandoned and freight rail (v0.4.0, v0.4.3). Players also want lines under construction, which the pipeline skips, and abandoned stations; some Japanese abandoned lines are missing (1795389654).
+- T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
+  - Context: Pipeline extraction (real_extra.py, realgraph.py) and app layers, snap, and extra stations landed. Remaining: rebuild and upload extra tiles and realgraph for Japan and existing regions, update settingsTab.realAllTip, add changelog.
   - Goal: Lines under construction and abandoned stations shown in All, and track snaps to them.
   - Other: research/track-requests-2026-11-29.md row 50
 - T-4345 [P3] {L:fares} A fee to use a station's park and ride
@@ -833,9 +833,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-4984 [P3] {L:stops} More rail waypoint controls
   - Context: Rail waypoints go on with a Shift click on track and come off with a click on the dot. Left: adding one by touch, dragging one, a via row in the stop list, and the removal question saying the line loses a waypoint.
   - Other: notes/T-4929.md
-- T-1776 [P3] {L:map-look} Train sounds when zoomed in (taking, 2026-12-01, agent train-zoom-sounds)
-  - Context: Your TODO: very light pass-by and acceleration sounds when zoomed in on trains, varied a little like the track placement sounds.
-  - Goal: A soft pass-by sound, pitch rising as it accelerates, shaped by playback speed.
 
 ## Held features
 
@@ -848,8 +845,8 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: You, 11-20: pack rather than drop, "we dont really have to do anything there til we get cloesr to the limit". Measured 11-20: 5.05 GB is 55% backups, 35% current saves, 9.5% pictures; the 16 GB cap fills Dec 5-10 at today's growth. A backup stored as a difference is 6-16% of its size; packing frees about 1.26 GB now.
   - Goal: Packing deployed, with the games cap raised to about 24 GB (safe on the disk), before the store reaches 12 GB.
   - Other: notes/T-3821.md, notes/T-3243.md "Games"
-- T-2374 [P3] {L:cleanup} Split the two demand files left (taking, 2026-12-01, agent split-demand-worker)
-  - Context: Split 11-20: the clock worker (5,298 to 1,295 lines plus ten files), the renderer (2,507 to 1,155 plus three) and tools.ts (2,406 to 1,359 plus five). Left: demandClient.ts about 5,500 lines and demand.worker.ts about 2,900; they wait on binzip (T-2486), which edits demandClient.
+- T-2374 [P3] {L:cleanup} Split the two demand files left
+  - Context: demand.worker.ts split from 4,255 to 172 lines across 9 modules (all under 1,500 lines and 400 lines/fn). Only demandClient.ts remains.
   - Goal: Moves only, one agent per file: demandClient under 3,000 lines, demand.worker under 1,500, every new part under 1,500, no function over 400 lines; typecheck and smoke pass.
   - Other: Pieces and seams in notes/review-cleanup-2026-11-20.md; demandClient and demand.worker from notes/T-2360.md stage 7.
 - T-2375 [P4] {L:cleanup} Move debug probes out of main.ts
@@ -868,7 +865,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: 11-30 track code survey (approved): tools.ts (2,086L) and renderer.ts (1,747L) regrew past 1,500 lines after T-2374.
   - Goal: Moves-only split of tools.ts (trackSnap, trackDraw, lineTool) and renderer.ts (rendererSelect, rendererHidden, rendererTrains) under 1,500 lines; typecheck and 1 game run pass.
   - Other: research/track-code-organization-2026-11-30.md
-- T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue (taking, 2026-12-01, agent stride-parity-rebase)
+- T-5113 [P2] {L:cleanup} Close track WASM stride parity traps and dead residue
   - Context: 11-30 track code survey items 9-10: centralize lines_info/edges_info/nodes_info/station_pick strides, deduplicate price/offset formulas, and remove dead tracksCost/crossoverTrack/stale ignored tests.
   - Goal: Shared stride/price helpers with Rust asserts, dead residue removed, Rust tests and typecheck pass.
   - Other: research/track-code-organization-2026-11-30.md
@@ -909,8 +906,8 @@ Tasks that land only when a pack or country is rebuilt, grouped by that rebuild,
 Also T-1344's Paris and London items if those metros are rebuilt.
 
 ### US replan (T-1189's US part)
-- T-203 [P3] {L:jobs-places} Hospitals mapped as multipolygons get medical trips (taking, 2026-12-01, agent medical-multipolygons)
-  - Context: enrich_medical.py asks Overpass for out geom tags, which leaves out a relation's members, so hospitals mapped as multipolygon relations are skipped in every pack, tier 0 too (overpass.polygon's note). Fixing the query lets each rebuild take them; the bed pool (hospital_beds.py pool) is redone after it (T-548).
+- T-203 [P3] {L:jobs-places} Hospitals mapped as multipolygons get medical trips
+  - Context: Stage 1 Overpass out geom query fix and unit tests landed in enrich_medical.py. Remaining: clear t142b medical caches, re-enrich 9 US metro packs, and re-run hospital_beds pool once rebuildq resumes.
   - Goal: Big hospital campuses mapped as relations draw their medical visits in each rebuilt pack; the nine US metro packs re-enriched.
   - Other: notes/someday.md
 T-203 re-enriches the nine US metro packs. Also T-1345's LODES lumps (T-043).
