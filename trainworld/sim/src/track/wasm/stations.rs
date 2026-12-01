@@ -1205,12 +1205,16 @@ impl TrackApi {
         // T-2683: a new name here is the player's (typed, or picked with the cycle button); the same
         // name sent back with a new platform keeps the flag as it was
         let named = old.named || name != old.name;
-        let op = self.lengthen_op(node, Op::Station { node, data: Some(StationData { platform, name, named, ..old.clone() }) });
-        if old.built && old.platform != platform {
+        let (op, fresh) = self.lengthen_op(node, Op::Station { node, data: Some(StationData { platform, name, named, ..old.clone() }) });
+        let r = if old.built && old.platform != platform {
             self.run_charged(op)
         } else {
             self.run(op)
+        };
+        if r != 0 {
+            self.release(&fresh.0, &fresh.1);
         }
+        r
     }
 
     /// T-3288: set a station's name without marking it the player's own, so the stations of its
@@ -1332,13 +1336,22 @@ impl TrackApi {
     /// `station` (an `Op::Station` on `node`) preceded by the joins a longer platform needs
     /// (T-3286): the pieces of track that only meet at a clicked corner become one edge under the
     /// platform's reach, as for a new station (`unjoin_near`); a junction, another station or a joint
-    /// that cannot be joined still stops it.
-    fn lengthen_op(&mut self, node: u32, station: Op) -> Op {
-        let net = &self.w.net;
-        let Op::Station { node: sn, data: Some(mut d) } = station.clone() else { return station };
-        if !net.node_alive[node as usize] || d.platform as f64 <= net.platform_len(node) as f64 {
-            return station;
+    /// that cannot be joined still stops it. T-4977: on a passing loop (`loops::on_loop`), extends
+    /// the loop's double track into the adjacent two-way single pieces in the same edit, keeping
+    /// `RUN_OUT_M` past each end of the platform. Also returns any fresh node and edge ids allocated,
+    /// for the caller to release if the edit fails or is a trial.
+    fn lengthen_op(&mut self, node: u32, station: Op) -> (Op, (Vec<u32>, Vec<u32>)) {
+        let none = (vec![], vec![]);
+        let Op::Station { node: sn, data: Some(mut d) } = station.clone() else { return (station, none) };
+        if !self.w.net.node_alive[node as usize] || d.platform as f64 <= self.w.net.platform_len(node) as f64 {
+            return (station, none);
         }
+        if crate::track::loops::on_loop(&self.w.net, node, false) {
+            if let Some(extended) = self.extend_loop_op(node, d.clone()) {
+                return extended;
+            }
+        }
+        let net = &self.w.net;
         let p = net.node_ports[node as usize];
         // T-4037: an anchor's platform reaches both ways along its piece from its middle
         let anchor = net.anchor_of(node);
@@ -1358,7 +1371,7 @@ impl TrackApi {
             }
         }
         if ops.is_empty() {
-            return station;
+            return (station, none);
         }
         // an anchor's platforms where the joins put them, each on its track (`unjoin_near` moves them with its piece)
         if let Some(at) = ops.iter().rev().find_map(|o| match o {
@@ -1368,7 +1381,248 @@ impl TrackApi {
             d.at = at;
         }
         ops.push(Op::Station { node: sn, data: Some(d) });
-        Op::Batch(ops)
+        (Op::Batch(ops), none)
+    }
+
+    /// T-4977: lengthen a passing-loop station `node` to `d.platform` by splitting and doubling the
+    /// adjacent two-way single-track pieces so the loop keeps `RUN_OUT_M` past each end of the
+    /// platform, rekeying lines on the doubled stretches, and joining them into the loop piece in
+    /// one edit. None when no extension is needed or the single track cannot be split and joined.
+    fn extend_loop_op(&mut self, node: u32, mut d: StationData) -> Option<(Op, (Vec<u32>, Vec<u32>))> {
+        use crate::track::loops::{self, LoopPlan, CUT_ROOM_M, MIN_WINDOW_M, RUN_OUT_M};
+        let net = &self.w.net;
+        let mut places: Vec<(u32, f64, f64)> = vec![];
+        let mut extends: Vec<(u32, u32, f64)> = vec![];
+        let spread_l = |e: u32| {
+            let (mut l0, mut l1) = (0.0f64, 0.0f64);
+            if let Ok(pushes) = net.station_spread(node) {
+                for p in pushes.iter().filter(|p| p.piece == e) {
+                    l0 = l0.max(p.l[0]);
+                    l1 = l1.max(p.l[1]);
+                }
+            }
+            (l0, l1)
+        };
+        match net.anchor_of(node) {
+            Some((e, mid)) => {
+                let len = net.edge_len[e as usize];
+                let half = d.platform as f64 / 2.0;
+                let (l0, l1) = spread_l(e);
+                let (want_a, want_b) = (half + l0 + RUN_OUT_M, half + l1 + RUN_OUT_M);
+                if want_a > mid {
+                    extends.push((e, 0, want_a - mid));
+                }
+                if want_b > len - mid {
+                    extends.push((e, 1, want_b - (len - mid)));
+                }
+                places.push((e, mid, want_a.max(want_b) + 2.0));
+            }
+            None => {
+                let p = net.node_ports[node as usize];
+                let reach = if p.n <= 1 { d.platform as f64 } else { d.platform as f64 / 2.0 };
+                for &c in p.ends() {
+                    let (e, which) = (c >> 1, c & 1);
+                    let len = net.edge_len[e as usize];
+                    let (l0, l1) = spread_l(e);
+                    let far = 1 - which;
+                    let want = reach + if far == 0 { l0 } else { l1 } + RUN_OUT_M;
+                    if want > len {
+                        extends.push((e, far, want - len));
+                    }
+                    places.push((e, if which == 0 { 0.0 } else { len }, want + 2.0));
+                }
+            }
+        }
+        if extends.is_empty() {
+            return None;
+        }
+        // Walk out along compatible two-way single-track pieces from each loop end that needs room.
+        let mut by_piece: Vec<(u32, Vec<(f64, f64)>, crate::track::tracks::Tracks, [bool; 2])> = vec![];
+        for &(e, side_k, need) in &extends {
+            let Some(ed) = net.edge_data(e) else { continue };
+            if !ed.thru.is_empty() || ed.tracks.n() != 2 {
+                continue;
+            }
+            let mut cur = e;
+            let mut cur_end = side_k as usize;
+            let mut cur_node = net.end_node(e, side_k);
+            let mut rem = need;
+            let mut seen = vec![e];
+            let mut prev: Option<(u32, usize)> = None;
+            while rem > 0.0 {
+                let Some((o, which, od)) = self.plain_joint(cur_node, cur) else { break };
+                if seen.contains(&o)
+                    || od.tracks.n() != 1
+                    || matches!(od.tracks.single_way(), 1 | 2)
+                    || loops::crossover(net, o)
+                    || od.kind == TrackKind::Busway
+                    || od.built != ed.built
+                    || od.off != ed.off
+                    || od.kind != ed.kind
+                    || od.limit != ed.limit
+                    || od.ramp != ed.ramp
+                    || net.edge_recs[cur as usize].apart_at(cur_end)
+                    || od.tracks.apart_at(which as usize)
+                {
+                    break;
+                }
+                let flip = (side_k == 0) == (which == 0);
+                let target = if flip { ed.tracks.reversed() } else { ed.tracks.clone() };
+                let o_len = net.edge_len[o as usize];
+                // Do not swallow an anchor station standing on the single piece.
+                let max_reach = net
+                    .anchors_on(o)
+                    .filter_map(|m| net.anchor_of(m).map(|(_, mm)| (if which == 0 { mm } else { o_len - mm }) - net.platform_len(m) as f64 / 2.0 - 1.0))
+                    .fold(f64::INFINITY, f64::min);
+                if max_reach < CUT_ROOM_M {
+                    break;
+                }
+                let (win, whole) = if rem >= o_len - CUT_ROOM_M && o_len <= max_reach {
+                    ((0.0, o_len), true)
+                } else {
+                    let take = rem.max(CUT_ROOM_M).min(max_reach);
+                    if take >= o_len - CUT_ROOM_M && o_len <= max_reach {
+                        ((0.0, o_len), true)
+                    } else {
+                        let w = if which == 0 { (0.0, take) } else { (o_len - take, o_len) };
+                        (w, false)
+                    }
+                };
+                if let Some((po, pfar)) = prev {
+                    if let Some(pe) = by_piece.iter_mut().find(|x| x.0 == po) {
+                        pe.3[pfar] = true;
+                    }
+                }
+                if let Some(entry) = by_piece.iter_mut().find(|x| x.0 == o) {
+                    entry.1.push(win);
+                    entry.3[which as usize] = true;
+                } else {
+                    let mut clear = [false; 2];
+                    clear[which as usize] = true;
+                    by_piece.push((o, vec![win], target, clear));
+                }
+                if !whole {
+                    break;
+                }
+                prev = Some((o, 1 - which as usize));
+                rem -= o_len;
+                seen.push(o);
+                cur = o;
+                cur_end = 1 - which as usize;
+                cur_node = net.end_node(o, 1 - which);
+            }
+        }
+        if by_piece.is_empty() {
+            return None;
+        }
+        let (mut splits, mut parts, mut fresh) = (vec![], vec![], (vec![], vec![]));
+        for (o, mut wins, target, clear) in by_piece {
+            let o_len = self.w.net.edge_len[o as usize];
+            wins.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut merged: Vec<(f64, f64)> = vec![];
+            for (a, b) in wins {
+                let (a, b) = (if a < CUT_ROOM_M { 0.0 } else { a }, if b > o_len - CUT_ROOM_M { o_len } else { b });
+                match merged.last_mut() {
+                    Some(k) if a < k.1 + MIN_WINDOW_M => k.1 = k.1.max(b),
+                    _ => merged.push((a, b)),
+                }
+            }
+            let plan = LoopPlan::new(o, merged);
+            let (s, q, f) = self.w.loop_splits(&plan);
+            splits.extend(s);
+            for part in q {
+                parts.push((part, target.clone(), clear));
+            }
+            fresh.0.extend(f.0);
+            fresh.1.extend(f.1);
+        }
+        if parts.is_empty() {
+            self.release(&fresh.0, &fresh.1);
+            return None;
+        }
+        let inv1 = if splits.is_empty() {
+            None
+        } else {
+            match self.w.sketch(Op::Batch(splits.clone()), false) {
+                Ok(inv) => Some(inv),
+                Err(_) => {
+                    self.release(&fresh.0, &fresh.1);
+                    return None;
+                }
+            }
+        };
+        let edges: Vec<Op> = parts
+            .iter()
+            .filter_map(|(p, target, clear)| {
+                let ed = self.w.net.edge_data(*p)?;
+                let tracks = loops::extend_tracks(&ed.tracks, target, *clear);
+                Some(Op::Edge { id: *p, data: Some(EdgeData { tracks, ..ed }) })
+            })
+            .collect();
+        let inv2 = if edges.len() != parts.len() {
+            None
+        } else {
+            self.w.sketch(Op::Batch(edges.clone()), false).ok()
+        };
+        let Some(inv2) = inv2 else {
+            if let Some(i) = inv1 {
+                self.w.unsketch(i);
+            }
+            self.release(&fresh.0, &fresh.1);
+            return None;
+        };
+        let part_ids: Vec<u32> = parts.iter().map(|x| x.0).collect();
+        let rekey = self.w.rekey_edges(&part_ids);
+        let inv3 = if rekey.is_empty() {
+            None
+        } else {
+            match self.w.sketch(Op::Batch(rekey.clone()), false) {
+                Ok(inv) => Some(inv),
+                Err(_) => {
+                    self.w.unsketch(inv2);
+                    if let Some(i) = inv1 {
+                        self.w.unsketch(i);
+                    }
+                    self.release(&fresh.0, &fresh.1);
+                    return None;
+                }
+            }
+        };
+        let (mut seen, mut joins) = (vec![], vec![]);
+        for (e, s, reach) in places {
+            if seen.contains(&e) || !self.w.net.edge_ok(e) {
+                continue;
+            }
+            seen.push(e);
+            if let Some((more, _)) = self.unjoin_near(e, s, reach) {
+                joins.extend(more);
+            }
+        }
+        if let Some(i) = inv3 {
+            self.w.unsketch(i);
+        }
+        self.w.unsketch(inv2);
+        if let Some(i) = inv1 {
+            self.w.unsketch(i);
+        }
+        // Every newly doubled stretch must have joined into the loop piece; otherwise leave the single track untouched.
+        let all_joined = part_ids.iter().all(|&p| joins.iter().any(|o| matches!(o, Op::Edge { id, data: None } if *id == p)));
+        if !all_joined {
+            self.release(&fresh.0, &fresh.1);
+            return None;
+        }
+        if let Some(at) = joins.iter().rev().find_map(|o| match o {
+            Op::Station { node: m, data: Some(x) } if *m == node => Some(x.at.clone()),
+            _ => None,
+        }) {
+            d.at = at;
+        }
+        let mut ops = splits;
+        ops.extend(edges);
+        ops.extend(rekey);
+        ops.extend(joins);
+        ops.push(Op::Station { node, data: Some(d) });
+        Some((Op::Batch(ops), fresh))
     }
 
     /// T-751: what lengthening these stations' platforms to `platform` m would charge now, US$M,
@@ -1381,8 +1635,9 @@ impl TrackApi {
             if !old.built || old.platform >= platform {
                 continue;
             }
-            let op = self.lengthen_op(node, Op::Station { node, data: Some(StationData { platform, ..old.clone() }) });
-            sum +=self.w.trial(op).map_or(0.0, |r| r.charge);
+            let (op, fresh) = self.lengthen_op(node, Op::Station { node, data: Some(StationData { platform, ..old.clone() }) });
+            sum += self.w.trial(op).map_or(0.0, |r| r.charge);
+            self.release(&fresh.0, &fresh.1);
         }
         sum
     }

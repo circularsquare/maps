@@ -350,16 +350,37 @@ fn a_blueprint_station_on_built_track_gets_a_loop_in_the_blueprint_on_load() {
     assert!(b.w.net.edge_recs[e as usize].n() == 2 && b.w.net.edge_recs[e as usize].any_planned(), "{:?}", b.w.net.edge_recs[e as usize].recs());
 }
 
-/// A platform lengthened within its loop's run-out is made; past it the edit is refused whole, nothing charged or changed
-/// (the loop is not extended: T-4977).
+/// T-4977: a platform lengthened past its loop extends the loop's double track into the adjacent single pieces in the
+/// same edit (keeping `RUN_OUT_M` past each end), charges for both platform and extra track as `platform_cost` quotes,
+/// keeps running lines intact, stays on its loop, and survives a save/reload round-trip.
 #[test]
-fn a_platform_lengthened_past_its_loop_is_refused_whole() {
+fn a_platform_lengthened_past_its_loop_extends_the_loop() {
     let (mut a, st) = single_run(false, true);
-    assert_eq!(a.set_station_props(st[1], 220, "S1".into()), 0, "{}", a.issue_kinds());
-    let (save, cash) = (a.save(), a.cash());
-    assert_ne!(a.set_station_props(st[1], 300, "S1".into()), 0);
-    assert_eq!(a.w.net.platform_len(st[1]), 220);
-    assert!(a.save() == save && (a.cash() - cash).abs() < 1e-9);
+    let l = line(&mut a, &st);
+    assert!(a.w.net.check_line(l).is_ok());
+    for target in [220u16, 300, 400] {
+        let quote = a.platform_cost(&[st[1]], target);
+        let cash = a.cash();
+        assert_eq!(a.set_station_props(st[1], target, "S1".into()), 0, "{target}: {}", a.issue_kinds());
+        let paid = cash - a.cash();
+        assert!((paid - quote).abs() < 1e-6, "{target}: paid {paid} != quote {quote}");
+        assert_eq!(a.w.net.platform_len(st[1]), target);
+        let (e, mid) = a.w.net.anchor_of(st[1]).expect("still an anchor");
+        let len = a.w.net.edge_len[e as usize];
+        assert_eq!(a.w.net.edge_recs[e as usize].n(), 2);
+        assert!((len - (target as f64 + 2.0 * RUN_OUT_M)).abs() < 2.5, "{target}: loop len {len}");
+        assert!((mid - len / 2.0).abs() < 2.5, "{target}: mid {mid} of {len}");
+        assert!(crate::track::loops::on_loop(&a.w.net, st[1], true) && a.w.net.one_platform(st[1]));
+        assert!(a.w.net.check_line(l).is_ok(), "{target}: line broken: {:?}", a.w.net.check_line(l));
+        kept_agrees(&mut a, "after loop extension");
+    }
+    let b = reload(&a);
+    let s1 = station_near(&b, 4000.0);
+    assert_eq!(b.w.net.platform_len(s1), 400);
+    let (e, _) = b.w.net.anchor_of(s1).unwrap();
+    assert!((b.w.net.edge_len[e as usize] - (400.0 + 2.0 * RUN_OUT_M)).abs() < 2.5);
+    assert!(crate::track::loops::on_loop(&b.w.net, s1, true) && b.w.net.one_platform(s1));
+    assert!(b.w.net.check_line(l).is_ok());
 }
 
 /// `costs()` (the kept totals) is `total_and_built_cost`.
@@ -700,4 +721,120 @@ fn t4932_passing_cuts_reserves_end_ids() {
             }
         }
     }
+}
+
+/// T-4977: lengthening a blueprint loop station extends the blueprint loop in one undoable edit; undo restores both
+/// platform and loop length.
+#[test]
+fn blueprint_loop_lengthen_undoes_whole() {
+    let (mut a, st) = single_run(false, false);
+    let (e0, _) = a.w.net.anchor_of(st[1]).unwrap();
+    let len0 = a.w.net.edge_len[e0 as usize];
+    assert_eq!(a.set_station_props(st[1], 340, "S1".into()), 0, "{}", a.issue_kinds());
+    let (e1, _) = a.w.net.anchor_of(st[1]).unwrap();
+    assert!((a.w.net.edge_len[e1 as usize] - (340.0 + 2.0 * RUN_OUT_M)).abs() < 2.5);
+    assert_eq!(a.w.net.platform_len(st[1]), 340);
+    assert_eq!(a.undo(), 0, "{}", a.issue_kinds());
+    let (e2, _) = a.w.net.anchor_of(st[1]).unwrap();
+    assert_eq!(a.w.net.platform_len(st[1]), 200);
+    assert!((a.w.net.edge_len[e2 as usize] - len0).abs() < 1e-6);
+}
+
+/// T-4977: a blueprint station on constructed single track (loop's second track planned/held) extends its planned loop
+/// cleanly when lengthened before Construct, and Construct lays both tracks.
+#[test]
+fn blueprint_station_on_built_track_extends_planned_loop() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 2000.0), 2000.0, 0.0, 200, "Mid".into()), 0, "{}", a.issues());
+    let m = station_near(&a, 2000.0);
+    let (_, b0) = a.w.net.total_and_built_cost();
+    assert_eq!(a.set_station_props(m, 340, "Mid".into()), 0, "{}", a.issue_kinds());
+    let (e, _) = a.w.net.anchor_of(m).unwrap();
+    assert!((a.w.net.edge_len[e as usize] - (340.0 + 2.0 * RUN_OUT_M)).abs() < 2.5);
+    assert!(a.w.net.edge_recs[e as usize].any_planned(), "extended loop still planned");
+    let (_, b1) = a.w.net.total_and_built_cost();
+    assert!((b1 - b0).abs() < 1e-9, "built cost unchanged before Construct: {b0} -> {b1}");
+    kept_agrees(&mut a, "planned loop extended");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (e, _) = a.w.net.anchor_of(m).unwrap();
+    assert!(!a.w.net.edge_recs[e as usize].any_planned());
+    assert_eq!(a.w.net.platform_len(m), 340);
+    kept_agrees(&mut a, "planned loop constructed");
+}
+
+/// T-4977: a loop station at a bare end of single track (node station, not anchor) extends its loop into the single
+/// track beyond its far end when lengthened.
+#[test]
+fn end_node_loop_station_extends_its_loop() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    let end = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.node_x[n as usize] == 0.0).unwrap();
+    assert_eq!(a.add_station(1, end, 0.0, 0.0, 200, "End".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.set_station_props(end, 340, "End".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.platform_len(end), 340);
+    let e = a.w.net.node_ports[end as usize].ends()[0] >> 1;
+    assert_eq!(a.w.net.edge_recs[e as usize].n(), 2);
+    assert!((a.w.net.edge_len[e as usize] - (340.0 + RUN_OUT_M)).abs() < 2.5);
+    assert!(crate::track::loops::on_loop(&a.w.net, end, true));
+    kept_agrees(&mut a, "end node loop extended");
+}
+
+/// T-4977: when a loop station cannot extend because a bare end (or junction) stops it, the edit is refused whole with
+/// nothing charged or changed.
+#[test]
+fn a_loop_blocked_by_an_end_is_refused_whole() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 260.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 130.0), 130.0, 0.0, 200, "Short".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station_near(&a, 130.0);
+    let (save, cash) = (a.save(), a.cash());
+    assert_ne!(a.set_station_props(m, 300, "Short".into()), 0);
+    assert_eq!(a.w.net.platform_len(m), 200);
+    assert!(a.save() == save && (a.cash() - cash).abs() < 1e-9);
+}
+
+/// T-4977: lengthening a loop whose ends have explicit end-id pairs from both loop tracks to the adjacent single
+/// track (as from Rebuild double to single or T-4932) still joins cleanly, and extending across consecutive single
+/// pieces with opposite orientations works too.
+#[test]
+fn loop_extends_across_paired_ends_and_reversed_single_pieces() {
+    // 1. Rebuild double to single leaves a loop whose two tracks both carry end ids paired with the single pieces.
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_station(2, piece_at(&a, 2000.0), 2000.0, 0.0, 200, "M".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let e0 = piece_at(&a, 2000.0);
+    assert_eq!(a.rebuild_pieces(&[e0], &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
+    let m = station_near(&a, 2000.0);
+    assert!(crate::track::loops::on_loop(&a.w.net, m, true));
+    assert_eq!(a.set_station_props(m, 340, "M".into()), 0, "rebuilt loop: {}", a.issue_kinds());
+    let (e, _) = a.w.net.anchor_of(m).unwrap();
+    assert!((a.w.net.edge_len[e as usize] - (340.0 + 2.0 * RUN_OUT_M)).abs() < 2.5);
+    kept_agrees(&mut a, "rebuilt loop extended");
+
+    // 2. Two consecutive single pieces on one side with opposite orientations (a short 25 m piece + a reversed piece).
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    b.set_cash(1e6);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2145.0, 0.0, 0.0], &[], 1, false), 0, "{}", b.issues());
+    let join_x = (0..b.w.net.node_count() as u32).find(|&n| b.w.net.node_ok(n) && (b.w.net.node_x[n as usize] - 2145.0).abs() < 1.0).unwrap();
+    // Draw from 4000.0 back to join_x so the second single piece runs opposite to the first.
+    assert_eq!(b.add_route(&[0.0, 0.0, 4000.0, 0.0, 0.0, 1.0, join_x as f64, 0.0, 0.0, 0.0], &[], 1, false), 0, "{}", b.issues());
+    assert_eq!(b.add_station(2, piece_at(&b, 2000.0), 2000.0, 0.0, 200, "M".into()), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let m = station_near(&b, 2000.0);
+    assert_eq!(b.set_station_props(m, 340, "M".into()), 0, "reversed pieces: {}", b.issue_kinds());
+    let (e, _) = b.w.net.anchor_of(m).unwrap();
+    assert!((b.w.net.edge_len[e as usize] - (340.0 + 2.0 * RUN_OUT_M)).abs() < 2.5);
+    kept_agrees(&mut b, "reversed single pieces extended");
 }

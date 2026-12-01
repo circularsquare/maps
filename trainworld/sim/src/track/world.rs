@@ -3702,8 +3702,13 @@ impl TrackWorld {
 
     /// T-4033: ops giving each rail line on a piece `der` laid again its entries' tracks again (`Network::rekeyed`).
     fn rekey_ops(&self, der: &super::net::Derived) -> Vec<Op> {
+        self.rekey_edges(&der.edges)
+    }
+
+    /// T-4033: `rekey_ops` for an explicit list of pieces (used when doubling single track inside a batch before joining).
+    pub(crate) fn rekey_edges(&self, edges: &[u32]) -> Vec<Op> {
         let net = &self.net;
-        let mut lines: Vec<u32> = der.edges.iter().flat_map(|&e| net.lines_on_edge(e).iter().copied()).collect();
+        let mut lines: Vec<u32> = edges.iter().flat_map(|&e| net.lines_on_edge(e).iter().copied()).collect();
         lines.sort_unstable();
         lines.dedup();
         lines

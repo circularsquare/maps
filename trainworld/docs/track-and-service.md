@@ -847,7 +847,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   until Construct (as Add a track, T-4520); the edit is priced as that track and a one-track station (a station on a loop, `loops::on_loop`, costs and pays upkeep as on one track; Anita 2026-11-30). A loop is a piece of
   double track no longer than the longest windows of its stations (`PLATFORM_MAX`), with single track beyond at least one
   end and nothing double or with a station at the other, so a shorter platform leaves it a loop; a new second track on a piece
-  beside it makes it double track again in the blueprint. A platform lengthened past its loop is refused (`PlatformJoint`). The platform
+  beside it makes it double track again in the blueprint. A platform lengthened past its loop extends the loop into the adjacent two-way single pieces in the same edit, keeping `RUN_OUT_M` past each end (T-4977; charged with the platform on a constructed station, and refused as usual where the single track cannot be extended). The platform
   switch to both tracks on single track lays it too (`set_station_tracks`). A saved station with its loop only drawn (from
   before) has it laid on load, free where the station is built (a blueprint station's second track waits in the blueprint with it;
   `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. Where a loop cannot be

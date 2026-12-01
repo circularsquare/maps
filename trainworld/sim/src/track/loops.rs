@@ -271,6 +271,23 @@ pub(crate) fn loop_link_ops(net: &Network, nodes: &[u32], doubled: &[u32]) -> Ve
     edges.into_iter().map(|(id, data)| Op::Edge { id, data: Some(data) }).chain(conns_ops).collect()
 }
 
+/// T-4977: piece `single`'s tracks doubled to match `target` (a loop piece's two tracks, already oriented along
+/// `single`), so the doubled stretch joins the loop slot-for-slot in `unjoin_near` (matching `planned`, `held`, `way`,
+/// `only`, `set`, `off`). `clear[w]` zeroes the old track's end id at end `w` (an end being absorbed into the loop,
+/// where the single track's end pair would otherwise clash with `joint_slot` on two tracks).
+pub(crate) fn extend_tracks(single: &Tracks, target: &Tracks, clear: [bool; 2]) -> Tracks {
+    let r = single.recs()[0];
+    let join = r.join.map(|j| if j.side().is_some() { Join::Auto } else { j });
+    let end = [if clear[0] { 0 } else { r.end[0] }, if clear[1] { 0 } else { r.end[1] }];
+    let key = if r.key == 0 { 1 } else { 0 };
+    let t = target.recs();
+    let old_slot = if t[1].planned && !t[0].planned { 0 } else { 1 };
+    let (to, tn) = (t[old_slot], t[1 - old_slot]);
+    let old = TrackRec { way: to.way, partner: Some(key), join, end, planned: to.planned, held: to.held, only: to.only, set: to.set, off: to.off, ..r };
+    let new = TrackRec { key, way: tn.way, partner: Some(r.key), join, end: [0; 2], planned: tn.planned, held: tn.held, only: tn.only, set: tn.set, off: tn.off };
+    if old_slot == 0 { Tracks::from_recs(vec![old, new]) } else { Tracks::from_recs(vec![new, old]) }
+}
+
 impl TrackWorld {
     /// The splits laying plan `p`'s loops, from the piece's far end so each split's chainage is still its own, the
     /// parts they leave that are made double (ids after the splits), and the node and edge ids handed out for them.
