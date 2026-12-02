@@ -76,6 +76,8 @@ export const Icon = {
   // the track tool's one and two tracks, side on to their direction (T-2931); More's is TracksMore
   tracks1: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M10 3v14" /></svg>,
   tracks2: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M6 3v14M14 3v14" /></svg>,
+  // T-5250: the Delete tool's All tracks button, four tracks side by side
+  tracksAll: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M4 3v14M8 3v14M12 3v14M16 3v14" /></svg>,
   // T-3963: the station templates, tracks with the platforms as blocks
   sidePlatforms: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M8 3v14M12 3v14" /><rect x="2.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /><rect x="14.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /></svg>,
   islandPlatform: () => <svg class="tracks" viewBox="0 0 20 20"><path d="M5 3v14M15 3v14" /><rect x="8.5" y="5" width="3" height="10" fill="currentColor" stroke="none" /></svg>,

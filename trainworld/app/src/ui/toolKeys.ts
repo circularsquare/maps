@@ -3,7 +3,7 @@
 import type { JSX } from "preact";
 import { MODE_KEYS } from "../game/modes";
 import { BASE_LEVELS, type Level } from "../game/types";
-import { closeNetworkView, inClickOrder, isBuildTool, tool, type Tab, type Tool } from "../game/ui";
+import { closeNetworkView, deleteMode, inClickOrder, isBuildTool, tool, type Tab, type Tool } from "../game/ui";
 import { live } from "../map/live";
 import { Icon } from "./widgets";
 import { t, type MessageKey } from "../i18n";
@@ -12,11 +12,11 @@ import { mobileDevice } from "../workers/deviceMemory";
 type ToolEntry = [Tool, string, () => JSX.Element, string, string, string];
 /** A tool's entry whose label (index 1), hover (index 4) and muted note (index 5) are read through `t`
  * each time they are used, so a list kept at module level still follows the language. */
-function toolEntry(id: Tool, icon: () => JSX.Element, key: string, label: MessageKey, tip: MessageKey, touchTip?: MessageKey, note?: MessageKey): ToolEntry {
+function toolEntry(id: Tool, icon: () => JSX.Element, key: string, label: MessageKey, tip: MessageKey, touchTip?: MessageKey, note?: MessageKey | (() => MessageKey)): ToolEntry {
   const e: ToolEntry = [id, "", icon, key, "", ""];
   Object.defineProperty(e, 1, { get: () => t(label), enumerable: true });
   Object.defineProperty(e, 4, { get: () => t(touchTip && mobileDevice() ? touchTip : tip), enumerable: true });
-  Object.defineProperty(e, 5, { get: () => (note ? t(note) : ""), enumerable: true });
+  Object.defineProperty(e, 5, { get: () => (note ? t(typeof note === "function" ? note() : note) : ""), enumerable: true });
   return e;
 }
 
@@ -25,7 +25,7 @@ function toolEntry(id: Tool, icon: () => JSX.Element, key: string, label: Messag
 export const TOOLS: ToolEntry[] = [
   toolEntry("track", Icon.track, "1", "toolKeys.track", "toolKeys.trackTip"),
   toolEntry("station", Icon.station, "2", "toolKeys.station", "toolKeys.stationTip"),
-  toolEntry("delete", Icon.bin, "3", "toolKeys.delete", "toolKeys.deleteTip", undefined, "toolKeys.deleteShift"),
+  toolEntry("delete", Icon.bin, "3", "toolKeys.delete", "toolKeys.deleteTip", undefined, () => (deleteMode.value === "one" ? "toolKeys.deleteCtrlAll" : "toolKeys.deleteShift")),
   toolEntry("blueprint", Icon.marquee, "4", "toolKeys.select", "toolKeys.selectTip", "toolKeys.selectTipTouch"),
 ];
 

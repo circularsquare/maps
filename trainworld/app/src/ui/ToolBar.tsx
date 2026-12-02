@@ -321,15 +321,19 @@ function SelectBar() {
   );
 }
 
-/** T-5123: the Delete tool's bar: remove all tracks in a segment between stations, or one track at a time. */
+/** T-5123, T-5250: the Delete tool's bar: remove all tracks in a segment between stations, or one track at a time. */
 function DeleteBar() {
   const m = deleteMode.value;
   return (
     <div class="tool-bar select-bar" role="group" aria-label={t("toolKeys.delete")} style={{ "--mode": CLICK_MODE_COLOURS.delete }}>
       <div class="tb-row">
         <div class="group tb-count">
-          <button class={"btn icon" + (m === "all" ? " on" : "")} aria-label={t("toolBar.deleteAllTracks")} aria-pressed={m === "all"} data-tip={t("toolBar.deleteAllTracks")} onClick={() => (deleteMode.value = "all")}><Icon.tracks2 /></button>
-          <button class={"btn icon" + (m === "one" ? " on" : "")} aria-label={t("toolBar.deleteOneTrack")} aria-pressed={m === "one"} data-tip={t("toolBar.deleteOneTrack")} onClick={() => (deleteMode.value = "one")}><Icon.tracks1 /></button>
+          <button class={"btn icon" + (m === "all" ? " on" : "")} aria-label={t("toolBar.deleteAllTracks")} aria-pressed={m === "all"}
+            data-tip={t("toolBar.deleteAllTracks") + (!mobileDevice() && m === "one" ? "\n" + t("toolBar.deleteAllCtrl") : "")}
+            onClick={() => (deleteMode.value = "all")}><Icon.tracksAll /></button>
+          <button class={"btn icon" + (m === "one" ? " on" : "")} aria-label={t("toolBar.deleteOneTrack")} aria-pressed={m === "one"}
+            data-tip={t("toolBar.deleteOneTrack") + (!mobileDevice() && m === "all" ? "\n" + t("toolBar.deleteOneCtrl") : "")}
+            onClick={() => (deleteMode.value = "one")}><Icon.tracks1 /></button>
         </div>
       </div>
     </div>
