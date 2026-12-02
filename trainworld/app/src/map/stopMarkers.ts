@@ -31,7 +31,7 @@ import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { headingChevron } from "./trackTagRows";
 import { slotLines } from "./trackStrokes";
-import { pointAlong } from "./stationSnap";
+import { fractionAlong, pointAlong } from "./stationSnap";
 import { queryClock } from "../workers/clockClient";
 import { GapFlash } from "./gapFlash";
 import { hoverStop } from "./lineToolAhead";
@@ -554,6 +554,47 @@ export class StopMarkers {
     }
   }
 
+  /** T-5189: total track count on the piece station `id` sits on (anchor piece, or widest incident piece). */
+  private stationTracks(id: string): number | undefined {
+    const w = world.peek();
+    if (!w) return undefined;
+    const num = Number(id);
+    const node = w.nodes.get(num);
+    if (node?.anchor !== undefined) {
+      const e = this.edgesOf?.by.get(node.anchor);
+      if (e) return e.tracks;
+    }
+    let max = 0;
+    for (const e of w.edges) {
+      if ((e.a === num || e.b === num) && e.tracks > max) max = e.tracks;
+    }
+    return max > 0 ? max : undefined;
+  }
+
+  /** T-5190: screen coordinates on each platform's drawn track line (`slotLines` with spread), for anchored stations. */
+  private platAnchors(
+    n: NonNullable<Overlay["renderer"]["net"]>,
+    id: string,
+    i: number,
+    plats: readonly Plat[],
+  ): Map<Plat, [number, number]> | undefined {
+    const w = world.peek();
+    const node = w?.nodes.get(Number(id));
+    if (node?.anchor === undefined) return undefined;
+    const e = this.edgesOf?.by.get(node.anchor);
+    const pts = n.edgePts.get(node.anchor);
+    if (!e || !pts || pts.length < 6) return undefined;
+    const lines = slotLines(pts, e);
+    const at = fractionAlong(pts, n.stations[i * 3], n.stations[i * 3 + 1]);
+    const out = new Map<Plat, [number, number]>();
+    for (const p of plats) {
+      if (p.place === 255 || !Number.isInteger(p.across) || p.across < 0 || p.across >= lines.length) continue;
+      const [lx, ly] = pointAlong(lines[p.across], at);
+      out.set(p, this.overlay.toScreen(lx, ly));
+    }
+    return out.size ? out : undefined;
+  }
+
   private tierOf(id: string): StopTier {
     return this.tiers.get(id) ?? "cut";
   }
@@ -649,30 +690,28 @@ export class StopMarkers {
       }
       const all = on ? this.buttonsFor(id, tier) : null;
       const lengthM = i !== undefined ? n.stationLength?.[i] ?? 200 : 200;
-      const plats = all && i !== undefined && platsFit(all.length, lengthM, mPerPx, platD, this.exact, all) ? all : null;
+      const ref = all && all.length ? (all.find((p) => p.side === 0) ?? all[0]) : null;
+      const refDeg = ref && i !== undefined ? headingOnScreen(this.overlay, n, id, ref.heading, this.index) : null;
+      const axisRad = ref && refDeg !== null ? ((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180 : undefined;
+      const anchors = all && i !== undefined && axisRad !== undefined ? this.platAnchors(n, id, i, all) : undefined;
+      const plats = all && i !== undefined && axisRad !== undefined && platsFit(all.length, lengthM, mPerPx, platD, this.exact, all, axisRad, x, y, anchors) ? all : null;
 
-      if (plats && plats.length) {
-        // Station axis from side 0's heading (or the first platform's)
-        const ref = plats.find((p) => p.side === 0) ?? plats[0];
-        const refDeg = headingOnScreen(this.overlay, n, id, ref.heading, this.index);
-        if (refDeg !== null) {
-          const axisRad = (((ref.side === 1 ? refDeg - 180 : refDeg) * Math.PI) / 180);
-          const lv = this.levels.get(id) ?? 0;
-          const items = stationCircles(id, lv, plats, x, y, axisRad, lengthM, mPerPx, platD);
-          for (let k = 0; k < items.length; k++) {
-            const item = items[k];
-            const p = plats.find((q) => q.side === item.side && q.place === item.place)!;
-            const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
-            if (heading === null) continue;
-            circleItems.push(item);
-            circleMeta.set(item.key, { id, p, heading, tier });
-          }
-          if (m?.shown) {
-            m.el.style.display = "none";
-            m.shown = false;
-          }
-          continue;
+      if (plats && plats.length && axisRad !== undefined) {
+        const lv = this.levels.get(id) ?? 0;
+        const items = stationCircles(id, lv, plats, x, y, axisRad, lengthM, mPerPx, platD, anchors, this.stationTracks(id));
+        for (let k = 0; k < items.length; k++) {
+          const item = items[k];
+          const p = plats.find((q) => q.side === item.side && q.place === item.place)!;
+          const heading = headingOnScreen(this.overlay, n, id, p.heading, this.index);
+          if (heading === null) continue;
+          circleItems.push(item);
+          circleMeta.set(item.key, { id, p, heading, tier });
         }
+        if (m?.shown) {
+          m.el.style.display = "none";
+          m.shown = false;
+        }
+        continue;
       }
 
       if (!on) {
@@ -750,12 +789,13 @@ export class StopMarkers {
         pm.el.style.display = "";
         pm.shown = true;
       }
-      const z = isHot ? 999 : 10 + Math.round((item.level + 30) * 2) + (isOn ? 1 : 0);
+      // Hit-test priority (`pm.z`) uses level only so nearby circles of the same station always pick the nearest one
+      const baseZ = 10 + Math.round((item.level + 30) * 2);
       pm.x = item.x;
       pm.y = item.y;
       pm.d = item.d;
-      pm.z = z;
-      pm.el.style.zIndex = String(z);
+      pm.z = baseZ;
+      pm.el.style.zIndex = String(isHot ? 999 : baseZ + (isOn ? 1 : 0));
       pm.el.style.setProperty("--pd", item.d.toFixed(1) + "px");
       pm.el.style.setProperty("--lv", levelColour(item.level));
       pm.el.style.transform = `translate(${Math.round(item.x)}px, ${Math.round(item.y)}px)`;
@@ -947,7 +987,7 @@ export class StopMarkers {
     const p = allPlats?.find((q) => q.side === side && q.place === place);
     if (p && allPlats) {
       const lv = this.levels.get(id) ?? 0;
-      const num = trackNumber(p, allPlats);
+      const num = trackNumber(p, allPlats, this.stationTracks(id));
       const track = t("blueprint.withLevel", {
         what: t("stopMarkers.platformTrack", { num, bound: compass(p.heading) }),
         level: t("widgets.level", { level: levelLabel(lv) }),
@@ -956,8 +996,11 @@ export class StopMarkers {
       const key = `${id}/${p.side}/${p.place}`;
       const sameUsers = this.exact ? (this.platUsers.get(key) ?? []) : [];
       const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
-      const oppNote = this.exact && !this.platOn(id, p) && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
-      return [name, track, ...oppNote, t(this.platOn(id, p) ? "stopMarkers.platformOff" : "stopMarkers.platformOn"), ...loop];
+      const isOn = this.platOn(id, p);
+      const oppNote = this.exact && !isOn && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
+      const movesPick = !isOn && allPlats.some((q) => q.side === p.side && q !== p && this.platOn(id, q));
+      const action = isOn ? "stopMarkers.platformOff" : movesPick ? "stopMarkers.platformMove" : "stopMarkers.platformOn";
+      return [name, track, ...oppNote, t(action), ...loop];
     }
     // T-3711: the shift-click, a stop between the ends of an open line served one way or both ways again
     const ends = this.line ? planStopsOf(this.line) : [];

@@ -2507,6 +2507,7 @@
   "stopMarkers.shiftBothWays": "Shift click to stop both ways",
   "stopMarkers.removeWaypoint": "Click to remove the waypoint",
   "stopMarkers.platformOn": "Add a stop at this platform",
+  "stopMarkers.platformMove": "Move the stop to this platform",
   "stopMarkers.platformOff": "Remove the stop at this platform",
   "stopMarkers.oppositeUsed": "Used in the opposite direction",
   "stopMarkers.platformTrack": "Track {num}, {bound, select, east {Eastbound} west {Westbound} north {Northbound} south {Southbound} other {Two way}}",
