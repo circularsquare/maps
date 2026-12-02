@@ -19,7 +19,7 @@ import { rgb } from "../../game/palette";
 import { linesByNum, stationNames, stopsById, world } from "../../game/world";
 import type { LineInput, LineStats } from "../../game/types";
 import { live } from "../../map/live";
-import type { NetworkBuffers } from "../../map/network";
+import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
 import { useClockQuery } from "../useClockQuery";
 import { clipPath, gradePasses, sharedStretches, type Pass, type Shared } from "./mareyShare";

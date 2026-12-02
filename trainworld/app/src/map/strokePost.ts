@@ -14,8 +14,8 @@
 // network's arrays are views of the same buffers: so the write waits until the page draws the new
 // network (`netIn`, map/network.ts), and the last network is not read after that (`planStrokes`).
 
-import { BAND_STRIDE } from "./lineBands";
-import type { Strokes, TrackStrokes } from "./network";
+import { BAND_STRIDE } from "./bandConstants";
+import type { Strokes, TrackStrokes } from "./networkTypes";
 
 export type StrokeKind = "track" | "lines";
 export type StrokeMode = "whole" | "same" | "patch";

@@ -19,7 +19,7 @@ import { buildMode } from "../game/buildMode";
 import { dataUrl } from "../game/dataBase";
 import { regionsJson } from "./regionsJson";
 import type { Overlay } from "./overlay";
-import { strokesFromPreview } from "./network";
+import { strokesFromPreview } from "./trackStrokes";
 import { realReach } from "./realNetwork";
 import { inRing, nearRing, ringBox } from "../game/rings";
 import { toLocal, unitPerPxAt } from "./geo";

@@ -1,0 +1,734 @@
+// Worker-only station platform shapes, station boxes, wedges, planned platform boxes,
+// station buildings, car parks/waiting rooms, and passages/bridges. Extracted from `network.ts`.
+
+import { BOX_TOUCH_M, DEMAND_MERGE_M, offsetsReach, polylineGap } from "../game/complexes";
+import { hasUpgrade, UPGRADE } from "../game/upgrades";
+import type { ClockEdge, ClockState } from "../workers/protocol";
+import { buildingsDrawn, type BuildingDraw, type EdgeBoxes } from "./buildingNet";
+import { placeFacilities, type FacilityCache } from "./facilityPlace";
+import { toLocal } from "./geo";
+import {
+  StrokeLog,
+  leadStrokes,
+  netWork,
+  sameArray,
+  sameCalls,
+  stationTrust,
+  type EdgeDiff,
+  type EdgeSide,
+  type EdgesBuildResult,
+  type LoopKept,
+  type StrokeAdd,
+} from "./networkEdges";
+import { platformShapeAt } from "./networkEval";
+import type { LinesBuildResult } from "./networkLines";
+import type { NetPatch, Strokes, WedgeDraw } from "./networkTypes";
+import { fault } from "./selfTest";
+import {
+  PLATFORM_POINTS,
+  ST_BUFFER,
+  ST_BUILDING,
+  ST_ONE,
+  ST_ONE_MID,
+  ST_ONE_NEG,
+  ST_PARK,
+  ST_ROOM,
+  ST_SINGLE,
+  ST_SPAN,
+  ST_TERMINAL,
+  ST_TRAM,
+  bridgeEnds,
+  platformPoints,
+  platformShape,
+  reversed,
+  spanBox,
+  waysThrough,
+  type PlatformShape,
+  type PlatformSpan,
+} from "./stationGeometry";
+import { stationOutside } from "./stationSide";
+import type { singleSplitEnds } from "./terminalBays";
+import {
+  StrokeBuilder,
+  anchorAt,
+  anchorSpan,
+  drawnEach,
+  oneSideAlong,
+  slotOffsets,
+} from "./trackStrokes";
+
+export type NodeRow = ClockState["nodes"][number];
+
+/** a complex's joins as last worked out (`complexPassages`): its members' ids, station pieces and
+ * places, its passages' station ids in pairs, and the joins as member positions in pairs */
+export interface PassageEntry { ids: number[]; pieces: object[]; xy: number[]; links: number[]; cut: number[]; joins: number[] }
+
+/** T-4153: the node ids whose rows differ from `was`'s, came or went (null with no `was`), and each id's index in `now`
+ * (`wasIdx`: in `was`) */
+export function nodeChanges(was: readonly NodeRow[] | undefined, wasIdx: Int32Array | undefined, now: readonly NodeRow[], oldSlots: Map<number, number>): { changed: Set<number> | null; idx: Int32Array; slots: Map<number, number> } {
+  let slots = oldSlots;
+  const out = new Set<number>();
+  if (was && wasIdx) {
+    if (was === now) return { changed: out, idx: wasIdx, slots };
+    if (was.length === now.length) {
+      let i = 0;
+      for (; i < now.length; i++) {
+        const w = was[i], n = now[i];
+        if (w === n) continue;
+        if (w.id !== n.id) break;
+        out.add(n.id);
+      }
+      if (i === now.length) return { changed: out, idx: wasIdx, slots };
+      out.clear();
+    }
+  }
+  // (node ids can be far apart: each has a slot of its own, `slots`, kept with the cache, and `idx` is by slot; slots of
+  // nodes long gone are dropped by numbering the live ones again, `wasIdx` then read through the old numbers)
+  const compact = !!wasIdx && slots.size > 2 * now.length + 64;
+  if (compact) slots = new Map();
+  const slotOf = (id: number) => {
+    let k = slots.get(id);
+    if (k === undefined) slots.set(id, (k = slots.size));
+    return k;
+  };
+  const ks = new Int32Array(now.length);
+  for (let i = 0; i < now.length; i++) ks[i] = slotOf(now[i].id);
+  const idx = new Int32Array(slots.size).fill(-1);
+  let matched = 0;
+  for (let i = 0; i < now.length; i++) {
+    const n = now[i], s = ks[i], ws = compact ? oldSlots.get(n.id) : s, j = wasIdx && ws !== undefined && ws < wasIdx.length ? wasIdx[ws] : -1, w = j >= 0 ? was![j] : undefined;
+    idx[s] = i;
+    if (w) matched++;
+    if (w !== n) out.add(n.id);
+  }
+  if (!was || !wasIdx) return { changed: null, idx, slots };
+  if (matched < was.length) for (const w of was) { const k = slots.get(w.id); if (k === undefined || idx[k] < 0) out.add(w.id); }
+  return { changed: out, idx, slots };
+}
+
+/** The passages drawn without being built (T-1859): a complex's members whose boxes do not touch
+ * are joined like the player's passages (T-217), by the shortest joins between platforms that
+ * connect the complex, with boxes that touch and the player's own passages (`links`, station index
+ * pairs) counting as joined already. Station index pairs. `cache` (T-2403): each complex's joins, kept
+ * while its members, their station pieces (`NetCache.stations`, which hold their platform lines),
+ * places and passages stay; a complex's joins depend on those alone, the player's passages joining
+ * members of one complex (else everything is worked out again). */
+export function complexPassages(st: readonly { id: number; lat: number }[], stations: Float32Array, stationLine: Float32Array, complexOf: ArrayLike<number>, links: readonly number[], pieces?: readonly object[], cache?: Map<number, PassageEntry>, apartIds: readonly number[] = []): number[] {
+  const groups = new Map<number, number[]>();
+  st.forEach((n, i) => {
+    const c = complexOf[n.id];
+    if (c === undefined || c === 0xffffffff) return;
+    const g = groups.get(c);
+    if (g) g.push(i);
+    else groups.set(c, [i]);
+  });
+  const of = (i: number) => complexOf[st[i].id];
+  const linksIn = new Map<number, number[]>();
+  let apart = false;
+  for (let k = 0; k + 1 < links.length; k += 2) {
+    const c = of(links[k]);
+    if (c === undefined || c === 0xffffffff || c !== of(links[k + 1])) apart = true;
+    else {
+      const v = linksIn.get(c);
+      if (v) v.push(links[k], links[k + 1]);
+      else linksIn.set(c, [links[k], links[k + 1]]);
+    }
+  }
+  // T-4260: pairs the player separated are no join of a complex's tree (one rejoined another way would draw a bridge
+  // across them that no button can remove); per complex, so its cached joins stay for the same pairs
+  const cutIn = new Map<number, number[]>(), cut = new Set<string>();
+  for (let k = 0; k + 1 < apartIds.length; k += 2) {
+    const x = apartIds[k], y = apartIds[k + 1], c = complexOf[x];
+    if (c === undefined || c === 0xffffffff || c !== complexOf[y]) continue;
+    cut.add(x < y ? `${x}|${y}` : `${y}|${x}`);
+    const v = cutIn.get(c);
+    if (v) v.push(x, y);
+    else cutIn.set(c, [x, y]);
+  }
+  if (apart || !pieces || !cache) cache = undefined;
+  const parent = Int32Array.from({ length: st.length }, (_, i) => i);
+  const find = (i: number) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  const union = (i: number, j: number) => { parent[find(i)] = find(j); };
+  for (let k = 0; k + 1 < links.length; k += 2) union(links[k], links[k + 1]);
+  const line = (i: number) => stationLine.subarray(i * 2 * PLATFORM_POINTS, (i + 1) * 2 * PLATFORM_POINTS);
+  const out: number[] = [];
+  const seen = new Map<number, PassageEntry>();
+  for (const [c, m] of groups) {
+    if (m.length < 2) continue;
+    const ln = linksIn.get(c) ?? [], ct = cutIn.get(c) ?? [];
+    let hit: PassageEntry | undefined;
+    if (cache) {
+      const e = cache.get(st[m[0]].id);
+      if (e && e.ids.length === m.length && e.links.length === ln.length && e.cut.length === ct.length && e.cut.every((x, k) => x === ct[k]) && m.every((i, a) => e.ids[a] === st[i].id && e.pieces[a] === pieces![i] && e.xy[a * 2] === stations[i * 3] && e.xy[a * 2 + 1] === stations[i * 3 + 1]) && ln.every((i, k) => e.links[k] === st[i].id)) hit = e;
+    }
+    if (hit) {
+      for (const a of hit.joins) out.push(m[a]);
+      seen.set(st[m[0]].id, hit);
+      continue;
+    }
+    const from = out.length;
+    const reach = m.map((i) => offsetsReach(line(i)));
+    const joins: [number, number, number][] = [];
+    for (let a = 0; a < m.length; a++)
+      for (let b = a + 1; b < m.length; b++) {
+        const i = m[a], j = m[b], perM = 1 / Math.cos(st[i].lat * Math.PI / 180);
+        const ix = stations[i * 3], iy = stations[i * 3 + 1], jx = stations[j * 3], jy = stations[j * 3 + 1];
+        // every pair the complex rule links is nearer than this
+        if (Math.hypot(ix - jx, iy - jy) > reach[a] + reach[b] + DEMAND_MERGE_M * perM) continue;
+        const gap = polylineGap(ix, iy, line(i), jx, jy, line(j));
+        if (gap <= BOX_TOUCH_M * perM) union(i, j);
+        else if (!cut.has(st[i].id < st[j].id ? `${st[i].id}|${st[j].id}` : `${st[j].id}|${st[i].id}`)) joins.push([gap, i, j]);
+      }
+    joins.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
+    for (const [, i, j] of joins) if (find(i) !== find(j)) { union(i, j); out.push(i, j); }
+    if (cache) {
+      const pos = new Map(m.map((i, a) => [i, a]));
+      seen.set(st[m[0]].id, {
+        ids: m.map((i) => st[i].id), pieces: m.map((i) => pieces![i]), xy: m.flatMap((i) => [stations[i * 3], stations[i * 3 + 1]]),
+        links: ln.map((i) => st[i].id), cut: ct, joins: out.slice(from).map((i) => pos.get(i)!),
+      });
+    }
+  }
+  if (cache) {
+    cache.clear();
+    for (const [k, e] of seen) cache.set(k, e);
+  }
+  return out;
+}
+
+export interface StationCacheEntry {
+  platform: number;
+  lat: number;
+  first: number;
+  ways: number[];
+  at?: [number, number];
+  span?: PlatformSpan;
+  ax: number;
+  ay: number;
+  shape: [number, number, number, number];
+  line: ArrayLike<number>;
+}
+
+export interface StationOutsideCache {
+  side: EdgeSide;
+  ways: Map<number, number[]>;
+  c: unknown;
+  rh: boolean | undefined;
+  v: number;
+  edges: number[];
+  nodes: number[];
+}
+
+export interface StationArrCache {
+  st: readonly ClockState["nodes"][number][];
+  index: Map<number, number>;
+  rh: boolean | undefined;
+  stations: Float32Array;
+  axis: Float32Array;
+  shape: Float32Array;
+  line: Float32Array;
+}
+
+export interface StationsCacheView {
+  stations: Map<number, StationCacheEntry>;
+  passages: Map<number, PassageEntry>;
+  facilities: FacilityCache;
+  ways: { side: EdgeSide; counts: Map<number, number>; ways: Map<number, number[]> } | null;
+  lined: { side: EdgeSide; counts: Map<number, number>; lined: Set<number> } | null;
+  bldBoxes: EdgeBoxes;
+  turnStrokes: { calls: StrokeAdd[]; strokes: Strokes } | null;
+  outside: Map<number, StationOutsideCache>;
+  stArr: StationArrCache | null;
+  nodes: { rows: readonly ClockState["nodes"][number][]; idx?: Int32Array; st?: ClockState["nodes"][number][]; jn?: ClockState["nodes"][number][]; stationIds?: string[] } | null;
+}
+
+export interface StationsBuildResult {
+  lined: Set<number>;
+  waysAt: Map<number, number[]>;
+  st: NodeRow[];
+  stationIds: string[];
+  stations: Float32Array;
+  stationAxis: Float32Array;
+  stationShape: Float32Array;
+  stationLine: Float32Array;
+  stationPlatforms: Float32Array;
+  stationWedges: WedgeDraw[];
+  plannedStations?: { count: number; st: Float32Array; axis: Float32Array; shape: Float32Array; line: Float32Array };
+  turnStrokes: { calls: StrokeAdd[]; strokes: Strokes };
+  turnbacks: Strokes;
+  stIndex: Map<number, number>;
+  stationsSeen: Map<number, StationCacheEntry>;
+  outsideSeen: Map<number, StationOutsideCache>;
+  stArr: StationArrCache;
+  stPatch: NetPatch["stations"];
+  nodeLocal: { get: (id: number) => readonly [number, number] | undefined };
+}
+
+/** Build or incrementally patch station shapes, boxes, wedges, planned platforms, and turnback leads (`networkSteps` stations stage). */
+export function buildStations(
+  s: ClockState,
+  cache: StationsCacheView,
+  side: EdgeSide,
+  prevSide: EdgeSide | null,
+  kept0: LoopKept | null,
+  diff: EdgeDiff | null,
+  nodeDiff: Set<number> | null,
+  nodesSame: boolean,
+  splits: ReturnType<typeof singleSplitEnds>,
+  eb: EdgesBuildResult,
+  lb: LinesBuildResult,
+  lap: (k: string) => void,
+): StationsBuildResult {
+  const { at: nodeEnds, edgeEnds } = side;
+  const { edgePts, fresh, gone, rowsNew, keptEdge } = eb;
+  const { countsWas, counted } = lb;
+  const onEdge = counted.counts;
+  const served = counted.served;
+
+  // whether a line runs through each node, so a station's box covers it (one line width since T-190)
+  // (T-4153: patched at the nodes whose edges changed and the ends of edges whose count of lines did; `linedNew` the nodes
+  // that changed, null when worked out whole)
+  const kl = cache.lined;
+  let lined: Set<number>, linedNew: Set<number> | null = new Set();
+  if (kl && kl.side === side && kl.counts === onEdge) lined = kl.lined;
+  else if (kl && counted.edges && kl.counts === countsWas && (kl.side === side || side.from === kl.side)) {
+    const ln = (lined = new Set(kl.lined)), changed = linedNew!;
+    const look = (n: number) => {
+      const v = nodeEnds.get(n)?.ids, has = !!v && v.some((id) => !!onEdge.get(id));
+      if (has === ln.has(n)) return;
+      if (has) ln.add(n);
+      else ln.delete(n);
+      changed.add(n);
+    };
+    if (kl.side !== side) for (const n of side.touched!) look(n);
+    if (fault !== "lined") for (const e of counted.edges) {
+      const x = edgeEnds.get(e);
+      if (x) { look(x.a); look(x.b); }
+    }
+  } else {
+    lined = new Set<number>();
+    linedNew = null;
+    for (const e of s.edges) if (onEdge.get(e.id)) lined.add(e.a).add(e.b);
+  }
+  const st = nodesSame && cache.nodes!.st ? cache.nodes!.st : s.nodes.filter((n) => n.platform > 0);
+  const stationIds = cache.nodes?.stationIds && cache.nodes.st === st ? cache.nodes.stationIds : st.map((n) => String(n.id));
+  const stations = new Float32Array(st.length * 3);
+  const stationAxis = new Float32Array(st.length * 2);
+  const stationShape = new Float32Array(st.length * 4);
+  const stationLine = new Float32Array(st.length * 2 * PLATFORM_POINTS);
+  // Most lines first, then edge id: junction platform direction is stable across rebuilds. (T-4153: each node's own
+  // edges sorted, the same order as one sort of every edge, without it)
+  // (T-4153: kept while the edges are, sorted again only at the ends of edges whose count of lines changed)
+  const linesAt = (id: number) => onEdge.get(id) ?? 0;
+  const wayBefore = (a: number, b: number) => linesAt(b) - linesAt(a) || a - b;
+  // (the node's own list when it is in that order already, as most are)
+  const sortWays = (v: number[]) => {
+    for (let k = 1; k < v.length; k++) if (wayBefore(v[k - 1], v[k]) > 0) return v.slice().sort(wayBefore);
+    return v;
+  };
+  const kw = cache.ways;
+  let waysAt: Map<number, number[]>;
+  /** T-4153: the nodes whose ways may differ from the last finished build's (null: any may) */
+  let waysNew: Set<number> | null = new Set();
+  if (kw && kw.side === side && kw.counts === onEdge) waysAt = kw.ways;
+  else if (kw && (kw.side === side || side.from === kw.side)) {
+    const wa = (waysAt = new Map(kw.ways)), changed = waysNew!;
+    const resortAt = (n: number) => {
+      const v = nodeEnds.get(n)?.ids;
+      if (v) wa.set(n, sortWays(v));
+      else wa.delete(n);
+      if (wa.get(n) !== kw.ways.get(n)) changed.add(n);
+    };
+    const resort = (e: number) => { const x = edgeEnds.get(e); if (x) { resortAt(x.a); resortAt(x.b); } };
+    if (kw.side !== side) for (const n of side.touched!) resortAt(n);
+    if (kw.counts !== onEdge) {
+      // (T-4153: the edges whose count changed, when the counts were patched from those `kw` was sorted by)
+      if (counted.edges && kw.counts === countsWas) for (const e of counted.edges) resort(e);
+      else {
+        for (const [e, v] of onEdge) if (kw.counts.get(e) !== v) resort(e);
+        for (const e of kw.counts.keys()) if (!onEdge.has(e)) resort(e);
+      }
+    }
+  } else {
+    waysNew = null;
+    waysAt = new Map();
+    for (const [n, v] of nodeEnds) waysAt.set(n, sortWays(v.ids));
+  }
+  const platformEdge = { get: (node: number) => waysAt.get(node)?.[0] };
+  lap("stations.ways");
+  /** the track leaving `node` along edge `id`, starting at the node */
+  const way = (node: number, id: number) => {
+    const p = edgePts.get(id), e = edgeEnds.get(id);
+    return !p || !e ? new Float32Array(0) : e.a === node ? p : reversed(p);
+  };
+  // T-3955, T-5052: single-lead links (`ClockState.leads`) alone (turnback crossovers are real track);
+  // drawn again each build (they are few), keeping the last build's strokes when the calls match
+  const leadLog = new StrokeLog();
+  leadStrokes(leadLog as unknown as StrokeBuilder, s.leads, edgeEnds, way);
+  side.leads = prevSide?.leads && sameCalls(prevSide.leads, leadLog.calls) ? prevSide.leads : leadLog.calls;
+  let turnStrokes = cache.turnStrokes;
+  if (!turnStrokes || turnStrokes.calls !== side.leads) {
+    const b = new StrokeBuilder();
+    for (const a of side.leads) b.add(...a);
+    turnStrokes = { calls: side.leads, strokes: b.build() };
+  }
+  const turnbacks = turnStrokes.strokes;
+  lap("stations.turnbacks");
+  // The station dot sits on the track: its node position, from the local polyline of an edge
+  // that ends there (exact), else converted from lng/lat by the label code.
+  // (T-4153: the last edge in order to end at a node gives its place, as when each wrote over the one before; kept as
+  // numbers, a pair made only when asked for)
+  const nodeLocal = {
+    get: (id: number): readonly [number, number] | undefined => {
+      const a = nodeEnds.get(id);
+      if (!a) return undefined;
+      if (!a.xy) {
+        const e = a.last, p = edgePts.get(e.id)!, k = e.b === id ? p.length - 3 : 0;
+        a.xy = [p[k], p[k + 1]];
+      }
+      return a.xy;
+    },
+  };
+  const edgesOf = (node: number) => (waysAt.get(node) ?? []).map((id) => edgeEnds.get(id)!);
+  // T-4153: the stations whose numbers may differ from the last finished build's (`NetCache.stArr`): those at a node whose
+  // row, edges, ways, lines through it or stops changed, at an end of a piece of track made again, whose split changed,
+  // and single-track ones whose way out to a join read an edge or node that changed; null: every one
+  const ka = cache.stArr;
+  let stDirty: Set<number> | null = null;
+  if (ka && nodeDiff && diff && kept0 && waysNew && linedNew && counted.stops && ka.rh === s.rightHand && (side === prevSide || side.touched)) {
+    const d = (stDirty = new Set(nodeDiff));
+    const endsOf = (id: number) => { const x = edgeEnds.get(id); if (x && !stationTrust) d.add(x.a).add(x.b); };
+    if (side !== prevSide) for (const n of side.touched!) d.add(n);
+    for (const id of fresh) endsOf(id);
+    for (const id of rowsNew) endsOf(id);
+    for (const e of diff.removed) d.add(e.a).add(e.b);
+    for (const n of waysNew) d.add(n);
+    if (fault !== "st-lined") for (const n of linedNew) d.add(n);
+    if (!stationTrust) for (const n of counted.stops) d.add(n);
+    if (splits !== kept0.splits) {
+      for (const n of splits.stations) if (!kept0.splits.stations.has(n)) d.add(n);
+      for (const n of kept0.splits.stations) if (!splits.stations.has(n)) d.add(n);
+    }
+    const rowMoved = (e: number) => rowsNew.has(e) || gone.has(e);
+    // (a station inside a piece is drawn along it)
+    for (const n of st) if (n.anchor !== undefined && (fresh.has(n.anchor) || rowMoved(n.anchor))) d.add(n.id);
+    const atMoved = (n: number) => waysNew!.has(n) || (side !== prevSide && side.touched!.has(n));
+    for (const [id, k] of cache.outside) if (!d.has(id) && (k.edges.some(rowMoved) || k.nodes.some(atMoved))) d.add(id);
+  }
+  const stIndex = ka && ka.st === st ? ka.index : new Map(st.map((n, i) => [n.id, i]));
+  const stationsSeen = stDirty ? new Map(cache.stations) : new Map<number, StationCacheEntry>();
+  const outsideSeen = stDirty ? new Map(cache.outside) : new Map<number, StationOutsideCache>();
+  const oneStation = (n: NodeRow, i: number): boolean => {
+    const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
+    // T-4037: a station inside a piece has no track end at it; its one way is the piece it stands in
+    const piece = n.anchor !== undefined && edgeEnds.has(n.anchor) ? n.anchor : undefined;
+    const ids = piece !== undefined ? [piece] : waysAt.get(n.id) ?? [];
+    // (the platform's edge is the first of its ways)
+    const first = 0;
+    const prevC = cache.stations.get(n.id);
+    let c = prevC;
+    // T-4857: on a piece of 3 tracks or more, over the tracks it has platforms on
+    const pe0 = piece !== undefined ? edgeEnds.get(piece) : undefined;
+    const span = piece !== undefined ? anchorSpan(pe0, n.slots, anchorAt(pe0, edgePts.get(piece), p[0], p[1])) : null;
+    if (!c || n.brtStation || c.platform !== n.platform || c.lat !== n.lat || c.first !== first || (c.ways !== ids && !sameArray(c.ways, ids)) || !ids.every(keptEdge) || (piece !== undefined && (c.at?.[0] !== p[0] || c.at[1] !== p[1])) || c.span?.off !== span?.off || c.span?.half !== span?.half) {
+      netWork.stations++;
+      // the platform along its track, curved as it is (T-189); local units are metres / cos(lat)
+      const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+      const sh0: PlatformShape = piece !== undefined
+        ? platformShape(waysThrough(edgePts.get(piece) ?? [], p[0], p[1]), first, n.platform / 2 * perM)
+        : ids.length
+        ? platformShape(ids.map((id) => way(n.id, id)), first, n.platform / 2 * perM)
+        // T-3378: a BRT station along its road (`heading` counter-clockwise from east; local y runs south)
+        : { mx: 0, my: 0, ax: Math.cos(n.brtStation ? n.heading : 0) * n.platform / 2 * perM, ay: -Math.sin(n.brtStation ? n.heading : 0) * n.platform / 2 * perM, phi: 0 };
+      const { sh, half } = spanBox(sh0, perM, span);
+      c = { platform: n.platform, lat: n.lat, first, ways: ids, ...(piece !== undefined ? { at: [p[0], p[1]] as [number, number] } : {}), ...(span ? { span } : {}), ax: sh.ax, ay: sh.ay, shape: [sh.mx, sh.my, sh.phi, half], line: platformPoints(sh) };
+    }
+    // T-3332: a one-track station on double track: the half of the box on its track's side (one over its own tracks
+    // is drawn there whole, T-4857)
+    const oneSide = n.one === 1 && n.oneHeading !== undefined && !c.span ? oneSideAlong(n.oneHeading, s.rightHand === false, c.ax, c.ay) : 0;
+    // T-3540: a station on single track with no passing loop has one platform, on its outside; one whose track
+    // splits round a loop keeps a platform each side, each way's trains stopping on their own track (T-3564)
+    const pe = edgeEnds.get(piece ?? platformEdge.get(n.id) ?? -1);
+    const split = splits.stations.has(n.id);
+    const singleTrack = !oneSide && !split && !!pe && ids.every((id) => edgeEnds.get(id)?.tracks === 1);
+    // T-5159: a single-track anchor with laid faces (`n.faces`) draws its box on its laid side(s), not `stationOutside`
+    const singleFace = singleTrack && piece !== undefined && n.faces && n.faces.length >= 2 ? (n.faces[1] & 3) : 0;
+    const single = singleTrack && singleFace !== 3;
+    // (T-4153: kept while the edges, the stations' ways and its own piece are)
+    let out = 0;
+    if (!oneSide && single) {
+      if (singleFace === 1 || singleFace === 2) {
+        out = singleFace === 1 ? -1 : 1;
+        if (stDirty) outsideSeen.delete(n.id);
+      } else {
+        const k = cache.outside.get(n.id), same = !!k && k.side === side && k.ways === waysAt && k.c === c && k.rh === s.rightHand;
+        if (same) {
+          out = k!.v;
+          outsideSeen.set(n.id, k!);
+        } else {
+          // (T-4153: with the edges and nodes its way out read, so an edit that changes one marks it)
+          const edgesRead: number[] = [], nodesRead: number[] = [];
+          const at = (m: number, own?: ClockEdge[]) => {
+            nodesRead.push(m);
+            const v = own ?? edgesOf(m);
+            for (const e of v) edgesRead.push(e.id);
+            return v;
+          };
+          // (an anchor's one way out goes towards the piece's a end, as if the piece ended at it)
+          const atHere = piece === undefined ? at : (m: number) => (m === n.id ? at(m, [pe!]) : at(m));
+          const wayHere = piece === undefined ? way : (m: number, id: number) => (m === n.id ? waysThrough(edgePts.get(piece) ?? [], p[0], p[1])[1] : way(m, id));
+          out = stationOutside(n.id, pe, atHere, wayHere, c.ax, c.ay, s.rightHand === false);
+          outsideSeen.set(n.id, { side, ways: waysAt, c, rh: s.rightHand, v: out, edges: edgesRead, nodes: nodesRead });
+        }
+      }
+    } else if (stDirty) outsideSeen.delete(n.id);
+    const sideOf = oneSide || out;
+    stationsSeen.set(n.id, c);
+    stationAxis[i * 2] = c.ax;
+    stationAxis[i * 2 + 1] = c.ay;
+    stationShape.set(c.shape, i * 4);
+    stationLine.set(c.line, i * 2 * PLATFORM_POINTS);
+    stations.set([p[0], p[1], ((served.get(n.id) ?? 0) > 1 ? 1 : 0) | (n.stationBuilt ? 0 : 2) | (lined.has(n.id) ? 4 : 0) | (n.stationOff ? 8 : 0) | ((pe?.tracks === 2 && !oneSide) || split ? 16 : 0) | (sideOf ? ST_ONE | (sideOf < 0 ? ST_ONE_NEG : 0) : 0) | (single ? ST_SINGLE | ST_ONE_MID : 0) | (c.span ? ST_SPAN : 0) | (n.kind || n.brtStation ? ST_TRAM : 0) | (hasUpgrade(n.upgrades, UPGRADE.waitingRoom) ? ST_ROOM : 0) | (hasUpgrade(n.upgrades, UPGRADE.parkRide) ? ST_PARK : 0) | (hasUpgrade(n.upgrades, UPGRADE.terminal) ? ST_TERMINAL | (ids.length === 1 && piece === undefined ? ST_BUFFER : 0) : 0)], i * 3);
+    return c !== prevC;
+  };
+  let stPatch: NetPatch["stations"];
+  if (!stDirty) st.forEach(oneStation);
+  else {
+    const was = ka!, PP = 2 * PLATFORM_POINTS;
+    const stChanged: number[] = [];
+    if (was.st === st) {
+      stations.set(was.stations);
+      stationAxis.set(was.axis);
+      stationShape.set(was.shape);
+      stationLine.set(was.line);
+      for (const id of stDirty) { const i = stIndex.get(id); if (i !== undefined && oneStation(st[i], i)) stChanged.push(i); }
+      stPatch = { runs: null, changed: stChanged };
+    } else {
+      // (a station came or went: the others copied from where they were, a run of them at a time)
+      const runs: number[] = [];
+      const copyRun = (i0: number, j0: number, n: number) => {
+        if (!n) return;
+        runs.push(i0, j0, n);
+        stations.set(was.stations.subarray(j0 * 3, (j0 + n) * 3), i0 * 3);
+        stationAxis.set(was.axis.subarray(j0 * 2, (j0 + n) * 2), i0 * 2);
+        stationShape.set(was.shape.subarray(j0 * 4, (j0 + n) * 4), i0 * 4);
+        stationLine.set(was.line.subarray(j0 * PP, (j0 + n) * PP), i0 * PP);
+      };
+      let ri = 0, rj = 0, rn = 0;
+      for (let i = 0; i < st.length; i++) {
+        const n = st[i], j = was.index.get(n.id);
+        if (j === undefined || stDirty.has(n.id)) { copyRun(ri, rj, rn); rn = 0; oneStation(n, i); stChanged.push(i); continue; }
+        if (rn && i === ri + rn && j === rj + rn) { rn++; continue; }
+        copyRun(ri, rj, rn);
+        (ri = i), (rj = j), (rn = 1);
+      }
+      copyRun(ri, rj, rn);
+      for (const id of stDirty) if (!stIndex.has(id)) { stationsSeen.delete(id); outsideSeen.delete(id); }
+      stPatch = { runs: new Int32Array(runs), changed: stChanged };
+    }
+  }
+  // (as the loop left them, before the buildings and facilities mark them; copies, as the post can hand the arrays on)
+  const stArr: StationArrCache = { st, index: stIndex, rh: s.rightHand, stations: stations.slice(), axis: stationAxis.slice(), shape: stationShape.slice(), line: stationLine.slice() };
+  // T-5092: faint platform rectangles matching each station's actual side/island layout (4 floats per strip)
+  const platOut: number[] = [];
+  for (let i = 0; i < st.length; i++) {
+    const n = st[i];
+    if (n.brtStation || n.port) continue;
+    const flags = Math.round(stations[i * 3 + 2]);
+    const piece = n.anchor !== undefined && edgeEnds.has(n.anchor) ? n.anchor : undefined;
+    const pe0 = piece !== undefined ? edgeEnds.get(piece) : undefined;
+    if (pe0 && n.faces?.length) {
+      const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
+      const offs = slotOffsets(pe0, anchorAt(pe0, edgePts.get(piece!), p[0], p[1]));
+      const nTracks = offs.length;
+      if (nTracks > 0) {
+        const faceOf = new Uint8Array(nTracks);
+        for (let k = 0; k + 1 < n.faces.length; k += 2) {
+          const sl = n.faces[k];
+          if (sl >= 0 && sl < nTracks) faceOf[sl] |= n.faces[k + 1];
+        }
+        if (nTracks === 1 && (faceOf[0] & 3) === 0) {
+          const u = ((faceOf[0] >> 2) & 3) || ((faceOf[0] >> 4) & 3);
+          faceOf[0] = (flags & ST_ONE_NEG) !== 0 ? (1 | (u << 2)) : (2 | (u << 4));
+        }
+        const each = drawnEach(pe0);
+        const boxOff = stationsSeen.get(n.id)?.span?.off ?? 0;
+        const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+        const yAt = (sl: number) => -(offs[sl] - boxOff) * perM;
+        const pack = (mode: number, u0: number, u1: number) => mode | ((u0 & 3) << 3) | ((u1 & 3) << 5);
+        if (faceOf[0] & 1) platOut.push(i, pack(each ? 3 : 4, 0, (faceOf[0] >> 2) & 3), each ? yAt(0) : nTracks === 1 ? 1 : 0, -1);
+        for (let g = 1; g < nTracks; g++) {
+          const hasA = (faceOf[g - 1] & 2) !== 0, hasB = (faceOf[g] & 1) !== 0;
+          if (!hasA && !hasB) continue;
+          const yA = yAt(g - 1), yB = yAt(g);
+          const u0 = hasA ? (faceOf[g - 1] >> 4) & 3 : 0;
+          const u1 = hasB ? (faceOf[g] >> 2) & 3 : 0;
+          platOut.push(i, pack(hasA && hasB ? 0 : hasA ? 1 : 2, u0, u1), yA, yB);
+        }
+        if (faceOf[nTracks - 1] & 2) platOut.push(i, pack(each ? 3 : 4, (faceOf[nTracks - 1] >> 4) & 3, 0), each ? yAt(nTracks - 1) : nTracks === 1 ? 1 : 0, 1);
+        continue;
+      }
+    }
+    if ((flags & 16) !== 0) {
+      platOut.push(i, 4, 0, -1, i, 4, 0, 1);
+    } else if ((flags & ST_ONE) !== 0) {
+      platOut.push(i, 4, (flags & ST_SINGLE) !== 0 ? 1 : 0, (flags & ST_ONE_NEG) !== 0 ? -1 : 1);
+    }
+  }
+  const stationPlatforms = new Float32Array(platOut);
+  // T-3979: derived tapering wedge polygons between diverging anchors of one station
+  const stationWedges: WedgeDraw[] = [];
+  if (s.wedges?.length) {
+    const PP = PLATFORM_POINTS;
+    const legPts = (idx: number, rev: boolean): Float32Array => {
+      const ox = stations[idx * 3], oy = stations[idx * 3 + 1], base = idx * 2 * PP;
+      const out = new Float32Array(2 * PP);
+      for (let k = 0; k < PP; k++) {
+        const j = rev ? PP - 1 - k : k;
+        out[k * 2] = ox + stationLine[base + j * 2];
+        out[k * 2 + 1] = oy + stationLine[base + j * 2 + 1];
+      }
+      return out;
+    };
+    const trackShiftM = (idx: number, slot: number): number => {
+      const n = st[idx];
+      const pe = n.anchor !== undefined ? edgeEnds.get(n.anchor) : undefined;
+      if (!pe) return 0;
+      const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
+      const offs = slotOffsets(pe, anchorAt(pe, edgePts.get(n.anchor!), p[0], p[1]));
+      if (slot < 0 || slot >= offs.length) return 0;
+      const boxOff = stationsSeen.get(n.id)?.span?.off ?? 0;
+      return offs[slot] - boxOff;
+    };
+    for (let k = 0; k + 4 < s.wedges.length; k += 5) {
+      const ia = stIndex.get(s.wedges[k]), ib = stIndex.get(s.wedges[k + 1]);
+      if (ia === undefined || ib === undefined) continue;
+      const turned = s.wedges[k + 2] === 1, slotA = s.wedges[k + 3], slotB = s.wedges[k + 4];
+      const pa = legPts(ia, false), pb = legPts(ib, turned);
+      const outer = new Float32Array(4 * PP), inner = new Float32Array(4 * PP);
+      const perM = 1 / Math.cos(st[ia].lat * Math.PI / 180);
+      const insetA = (Math.abs(trackShiftM(ia, slotA)) + 2.2) * perM;
+      const insetB = (Math.abs(trackShiftM(ib, slotB)) + 2.2) * perM;
+      for (let i = 0; i < PP; i++) {
+        const ax = pa[i * 2], ay = pa[i * 2 + 1], bx = pb[i * 2], by = pb[i * 2 + 1];
+        outer[i * 2] = ax; outer[i * 2 + 1] = ay;
+        outer[(2 * PP - 1 - i) * 2] = bx; outer[(2 * PP - 1 - i) * 2 + 1] = by;
+        const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy) || 1;
+        const tA = Math.min(0.4, insetA / d), tB = Math.min(0.4, insetB / d);
+        inner[i * 2] = ax + dx * tA; inner[i * 2 + 1] = ay + dy * tA;
+        inner[(2 * PP - 1 - i) * 2] = bx - dx * tB; inner[(2 * PP - 1 - i) * 2 + 1] = by - dy * tB;
+      }
+      stationWedges.push({ a: ia, b: ib, outer, inner, flags: Math.round(stations[ia * 3 + 2]) });
+    }
+  }
+  // T-5066: blueprint boxes for platforms added beside a constructed station (`ClockNode.plannedSlots`), one box per contiguous run of slots
+  const planBoxes: { lx: number; ly: number; flag: number; sh: PlatformShape; half: number }[] = [];
+  for (const n of st) {
+    if (!n.plannedSlots?.length || n.anchor === undefined) continue;
+    const pe0 = edgeEnds.get(n.anchor);
+    if (!pe0) continue;
+    const p = nodeLocal.get(n.id) ?? toLocal(n.lng, n.lat);
+    const pts = edgePts.get(n.anchor) ?? [];
+    const at = anchorAt(pe0, pts, p[0], p[1]);
+    const perM = 1 / Math.cos(n.lat * Math.PI / 180);
+    const sh0 = platformShape(waysThrough(pts, p[0], p[1]), 0, n.platform / 2 * perM);
+    let run: number[] = [];
+    const flush = () => {
+      if (!run.length) return;
+      const span = anchorSpan(pe0, run, at);
+      if (span) {
+        const { sh, half } = spanBox(sh0, perM, span);
+        planBoxes.push({ lx: p[0], ly: p[1], flag: 2 | ST_SPAN | (n.kind || n.brtStation ? ST_TRAM : 0), sh, half });
+      }
+      run = [];
+    };
+    for (const sl of n.plannedSlots) {
+      if (run.length && sl !== run[run.length - 1] + 1) flush();
+      run.push(sl);
+    }
+    flush();
+  }
+  const plannedStations = planBoxes.length ? (() => {
+    const count = planBoxes.length, P2 = 2 * PLATFORM_POINTS;
+    const pst = new Float32Array(count * 3), axis = new Float32Array(count * 2), shape = new Float32Array(count * 4), line = new Float32Array(count * P2);
+    planBoxes.forEach((b, i) => {
+      pst.set([b.lx, b.ly, b.flag], i * 3);
+      axis.set([b.sh.ax, b.sh.ay], i * 2);
+      shape.set([b.sh.mx, b.sh.my, b.sh.phi, b.half], i * 4);
+      line.set(platformPoints(b.sh), i * P2);
+    });
+    return { count, st: pst, axis, shape, line };
+  })() : undefined;
+
+  return {
+    lined, waysAt, st, stationIds, stations, stationAxis, stationShape, stationLine,
+    stationPlatforms, stationWedges, plannedStations, turnStrokes, turnbacks, stIndex,
+    stationsSeen, outsideSeen, stArr, stPatch, nodeLocal,
+  };
+}
+
+export interface StationsRestResult {
+  lots: Float32Array;
+  buildings: BuildingDraw[];
+  linkIdx: number[];
+  linkEnds: number[];
+}
+
+/** Build station buildings, car parks/waiting rooms, and passage bridges (`networkSteps` post-yield rest stage). */
+export function buildStationsRest(
+  s: ClockState,
+  cache: StationsCacheView,
+  side: EdgeSide,
+  eb: EdgesBuildResult,
+  lb: LinesBuildResult,
+  sb: StationsBuildResult,
+  lap: (k: string) => void,
+): StationsRestResult {
+  const { edgeEnds } = side;
+  const { edgePts } = eb;
+  const { changed } = lb;
+  const { waysAt, st, stations, stationAxis, stationShape, stationLine, stIndex, stationsSeen } = sb;
+
+  // T-2219: the station buildings' members as drawn (their boxes join the floor), which car parks stay out of
+  const outlines = buildingsDrawn(s.buildings, s.buildingLL, st, stations, stationLine, edgePts, false);
+  lap("rest.buildings1");
+  for (let i = 0; i < st.length; i++) if (outlines.memberOf[i] >= 0) stations[i * 3 + 2] += ST_BUILDING;
+  // T-1528: one waiting room and one car park per complex
+  // (T-3803: kept per complex between the clock worker's builds)
+  // (T-4671: a station inside a piece has the piece for its one way, as its box is drawn along it)
+  const anchored = new Map<number, number[]>();
+  for (const n of st) if (n.anchor !== undefined && edgeEnds.has(n.anchor)) anchored.set(n.id, [n.anchor]);
+  const stationWays = anchored.size ? { get: (id: number) => anchored.get(id) ?? waysAt.get(id) } : waysAt;
+  const lots = placeFacilities(st, stations, stationLine, stationShape, edgePts, stationWays, s.complexOf, outlines.draw, cache.facilities, changed);
+  lap("rest.facilities");
+  // their insides, which leave room for the waiting rooms just placed
+  const bld = outlines.draw.length ? buildingsDrawn(s.buildings, s.buildingLL, st, stations, stationLine, edgePts, true, cache.bldBoxes, changed) : outlines;
+  lap("rest.buildings2");
+  // the player's links as bridges between the two platforms' nearest points (T-217)
+  const stationIndex = stIndex;
+  const shapeAt = (i: number) => platformShapeAt({ stationShape, stationAxis, stationLine }, i);
+  const linkIdx: number[] = [], linkEnds: number[] = [];
+  // none between two stations of one building: its floor joins them (T-2219)
+  const oneFloor = (i: number, j: number) => bld.memberOf[i] >= 0 && bld.memberOf[i] === bld.memberOf[j];
+  for (let k = 0; k + 1 < (s.links?.length ?? 0); k += 2) {
+    const i = stationIndex.get(s.links[k]), j = stationIndex.get(s.links[k + 1]);
+    if (i === undefined || j === undefined || oneFloor(i, j)) continue;
+    linkIdx.push(i, j);
+    linkEnds.push(...bridgeEnds(stations[i * 3], stations[i * 3 + 1], shapeAt(i), stations[j * 3], stations[j * 3 + 1], shapeAt(j)));
+  }
+  if (s.complexOf) {
+    const auto = complexPassages(st, stations, stationLine, s.complexOf, linkIdx, st.map((n) => stationsSeen.get(n.id)!), cache.passages, s.apart);
+    for (let k = 0; k + 1 < auto.length; k += 2) {
+      const i = auto[k], j = auto[k + 1];
+      // T-4079: a BRT station's join with no passage is the bus layer's dashed line (`brtJoins`)
+      if (oneFloor(i, j) || st[i].brtStation || st[j].brtStation) continue;
+      linkIdx.push(i, j);
+      linkEnds.push(...bridgeEnds(stations[i * 3], stations[i * 3 + 1], shapeAt(i), stations[j * 3], stations[j * 3 + 1], shapeAt(j)));
+    }
+  }
+  lap("rest.links");
+  return { lots, buildings: bld.draw, linkIdx, linkEnds };
+}

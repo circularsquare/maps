@@ -8,7 +8,9 @@ import { planStopsOf, type StationInput } from "../game/types";
 import type { EditOp, StationBox } from "../workers/protocol";
 import { live } from "./live";
 import { edgesWithoutEnd } from "./lineAhead";
-import { anchorAt, anchorSpan, stationIndexOf, type NetworkBuffers } from "./network";
+import { stationIndexOf } from "./networkEval";
+import type { NetworkBuffers } from "./networkTypes";
+import { anchorAt, anchorSpan } from "./trackStrokes";
 import { reversed, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM } from "./stationGeometry";
 
 /** the network's station flag for a blueprint station */

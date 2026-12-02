@@ -29,7 +29,7 @@ import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
 import { isNodeInMovePlan, plannedNodeLocal, plannedNodePack } from "./movePlan";
-import { drawnEach, previewStrokes, slotLines, strokesFromEdges } from "./network";
+import { drawnEach, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";

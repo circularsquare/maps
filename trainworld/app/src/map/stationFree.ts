@@ -12,7 +12,7 @@ import { buildLevel, buildPlatform, buildTramPlatform, stationOnTram, trackType 
 import { buildMode } from "../game/buildMode";
 import { edit, say, world } from "../game/world";
 import type { StationAt } from "../workers/protocol";
-import { slotOffsets, strokesFromParts, strokesFromPieces, strokesFromPreviewTracks } from "./network";
+import { slotOffsets, strokesFromParts, strokesFromPieces, strokesFromPreviewTracks } from "./trackStrokes";
 import { platformSpan, type PlatformSpan } from "./stationGeometry";
 import { toLngLat, toLocal } from "./geo";
 import { playBuild } from "./buildSound";

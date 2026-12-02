@@ -21,7 +21,7 @@ import { linesByNum, stationNames, stopsById, world } from "../../game/world";
 import { t } from "../../i18n";
 import { profileLine, profileRun } from "../../map/profiles";
 import { live } from "../../map/live";
-import type { NetworkBuffers } from "../../map/network";
+import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
 import { useClockQuery } from "../useClockQuery";
 import { Chip, Segmented } from "../widgets";

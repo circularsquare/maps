@@ -11,7 +11,7 @@ import { world } from "../game/world";
 import { edgeOf } from "../game/worldDiff";
 import { kAtY } from "./geo";
 import { live } from "./live";
-import { slotLines } from "./network";
+import { slotLines } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 
 export type TrackAsk = "whole" | "piece";

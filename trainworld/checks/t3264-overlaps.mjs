@@ -71,7 +71,7 @@ try {
   collectErrors(page, errors);
 
   const install = () => page.evaluate(async () => {
-    const net = await import('/src/map/network.ts');
+    const net = await import('/src/map/networkEval.ts');
     const { laneState } = await import('/src/map/renderer.ts');
     const tw = window.tw, r = tw.renderer, m = tw.map;
     // the train shader's width (renderer TRAIN_PX, narrowing to 3 m as double track parts, T-658)

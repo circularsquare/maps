@@ -23,7 +23,7 @@ import { restHolds } from "./hoverRest";
 import { markAt, markTip } from "./gradeMarks";
 import { hoverHeld } from "../ui/blurHold";
 import { live } from "./live";
-import { F_FADED, levelAtStart, type NetworkBuffers } from "./network";
+import { F_FADED, levelAtStart, type NetworkBuffers } from "./networkTypes";
 import { circleTip, stationTip, trainTip, upgradeTip, type TipLine } from "./networkTips";
 import { busLineTip, busStopTip } from "./busLayer";
 import { busPlaceOf } from "../game/busLinks";

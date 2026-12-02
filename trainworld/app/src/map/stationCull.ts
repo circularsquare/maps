@@ -4,7 +4,7 @@
 // -> gathered into small DYNAMIC_DRAW VAOs (StationGather, PlatGather, BridgeGather) with 0-byte static uploads
 // while the camera is still. Exact ascending canonical order preserved for 0-pixel diff.
 
-import type { NetworkBuffers } from "./network";
+import type { NetworkBuffers } from "./networkTypes";
 import { EARTH_C, type Anchor } from "./geo";
 import { clipToCss, mercToCss, type Camera, type LocalCamera } from "./gl";
 import { PLATFORM_POINTS, ST_ROOM } from "./stationGeometry";

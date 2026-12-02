@@ -9,8 +9,9 @@ import { anchor, anchorPsi, EARTH_C, kAtY, localToMercMatrix, mul4, pxPerUnitAt,
 import { clipToCss, interp, localCamera, mercToCss, setCamera, viewCentreMerc, type Camera, type LocalCamera } from "./gl";
 import { StrokeCache } from "./strokeCache";
 import { STENCIL_BIT } from "./buildingFloors";
-import { backBaseOf, type NetworkBuffers } from "./network";
-import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./lineBands";
+import { backBaseOf } from "./networkEval";
+import type { NetworkBuffers } from "./networkTypes";
+import { BAND_GAP_PX, BAND_M_RANGE, BAND_RANGE } from "./bandConstants";
 import { profileLine } from "./profiles";
 import { drawnCars, TrainGather, type TrainCpu } from "./trainCull";
 import { BridgeGather, PlatGather, StationGather } from "./stationCull";

@@ -12,7 +12,8 @@
 import { signal } from "@preact/signals";
 import type { EdgeLook, EditOp, EditWord, StationBox } from "../workers/protocol";
 import { TRAITS } from "../workers/editTraits";
-import { strokesFromPieces, type NetworkBuffers, type Strokes } from "../map/network";
+import type { NetworkBuffers, Strokes } from "../map/networkTypes";
+import { strokesFromPieces } from "../map/trackStrokes";
 import type { RawStations } from "../map/lineAhead";
 import type { BusAhead } from "../map/busAhead";
 

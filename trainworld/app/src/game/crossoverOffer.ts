@@ -8,7 +8,7 @@ import { refreshBlueprintQuote } from "./quotes";
 import { ask } from "./ui";
 import { live } from "../map/live";
 import { toLocal } from "../map/geo";
-import { strokesFromParts } from "../map/network";
+import { strokesFromParts } from "../map/trackStrokes";
 import { clearCrossoverOffer, type EditAnswer } from "../workers/clockClient";
 import type { CrossoverOffer } from "../workers/protocol";
 

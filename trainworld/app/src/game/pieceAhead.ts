@@ -4,7 +4,7 @@
 // the model did.
 
 import { live } from "../map/live";
-import type { NetworkBuffers, Strokes } from "../map/network";
+import type { NetworkBuffers, Strokes } from "../map/networkTypes";
 import { drawnEdgesOf, type RawStations } from "../map/lineAhead";
 import { PLATFORM_POINTS } from "../map/stationGeometry";
 import type { EdgeLook, EditOp } from "../workers/protocol";

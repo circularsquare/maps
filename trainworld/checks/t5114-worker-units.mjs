@@ -422,7 +422,10 @@ const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs
 // 5. map/lineBands sweep & incremental BandState splice/reuse
 // ---------------------------------------------------------------------------
 {
-  const lb = await import(pathToFileURL(path.join(APP_SRC, "map/lineBands.ts")).href);
+  const lb = {
+    ...(await import(pathToFileURL(path.join(APP_SRC, "map/lineBands.ts")).href)),
+    ...(await import(pathToFileURL(path.join(APP_SRC, "map/bandConstants.ts")).href)),
+  };
 
   // Build a Y-junction:
   //   edge 0: node 0 (0,0) -> node 1 (1000,0)  [shared trunk]

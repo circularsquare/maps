@@ -20,7 +20,7 @@ import { type ClockEdge, type ClockNode, type RoadStationAt, type StationBox } f
 import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "../workers/infoRows";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
-import { anchorAt, anchorSpan, oneSideAlong, slotOffsets } from "./network";
+import { anchorAt, anchorSpan, oneSideAlong, slotOffsets } from "./trackStrokes";
 import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";

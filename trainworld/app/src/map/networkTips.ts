@@ -21,7 +21,7 @@ import type { LineInput, WorldView } from "../game/types";
 import { nameBeforeNoun, vehicleCars, vehicleOf } from "../game/vehicle";
 import { hasUpgrade, UPGRADE, UPGRADE_TEXT } from "../game/upgrades";
 import { display, purposeFilter, shownDayPhrase } from "../game/ui";
-import { tripAt } from "./network";
+import { tripAt } from "./networkEval";
 import type { Overlay } from "./overlay";
 import { circleColour, circleColours, circleList, stationCircles, type Circle } from "./stationCircles";
 import { factRow, lineBullet, lineBullets } from "./trackTagRows";

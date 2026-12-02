@@ -30,7 +30,7 @@ import { placeAt } from "../game/zones";
 import { addFinder } from "./demandHover";
 import { toLngLat, toLocal, unitPerPxAt } from "./geo";
 import { fitSparse } from "./gl";
-import type { NetworkBuffers } from "./network";
+import type { NetworkBuffers } from "./networkTypes";
 import type { Overlay } from "./overlay";
 import { pick } from "./pick";
 

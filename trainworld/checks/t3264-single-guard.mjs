@@ -71,7 +71,7 @@ registerHooks({
 });
 
 const { TrainGuard, LAG_DROPPED } = await import(pathToFileURL(path.join(APP_SRC, "map/trainGuard.ts")).href);
-const { profileS } = await import(pathToFileURL(path.join(APP_SRC, "map/network.ts")).href);
+const { profileS } = await import(pathToFileURL(path.join(APP_SRC, "map/networkEval.ts")).href);
 const { META_PER_LINE, profileOf } = await import(pathToFileURL(path.join(APP_SRC, "map/profiles.ts")).href);
 
 let passed = 0;

@@ -36,7 +36,7 @@ import type { LineInput, LineStats, WorldView } from "../game/types";
 import { anchor, kAtY, pxPerUnitAt, toLocal, type Anchor } from "./geo";
 import { compile, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import type { Overlay } from "./overlay";
-import { SPEED_LEVEL, speedAt } from "./network";
+import { SPEED_LEVEL, speedAt } from "./networkEval";
 import { topSeg } from "./pick";
 import { hidden } from "./visibility";
 import { headingAtPlane } from "./halfDot";

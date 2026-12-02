@@ -30,7 +30,7 @@ import { exactRows } from "../ui/inspector/ExactStops";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { headingChevron } from "./trackTagRows";
-import { slotLines } from "./network";
+import { slotLines } from "./trackStrokes";
 import { pointAlong } from "./stationSnap";
 import { queryClock } from "../workers/clockClient";
 import { GapFlash } from "./gapFlash";

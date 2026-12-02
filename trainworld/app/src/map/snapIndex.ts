@@ -11,7 +11,7 @@ import { timed } from "../game/stepTimes";
 import type { WorldView } from "../game/types";
 import { CellLevels } from "./cellIndex";
 import { anchor, toLocal } from "./geo";
-import type { NetworkBuffers } from "./network";
+import type { NetworkBuffers } from "./networkTypes";
 
 type Node = WorldView["nodes"] extends Map<number, infer N> ? N : never;
 

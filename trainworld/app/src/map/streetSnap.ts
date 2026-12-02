@@ -16,7 +16,7 @@ import type { FromRouter, ToRouter } from "../workers/realRoute.worker";
 import type { Level } from "../game/types";
 import { getWorldFrame } from "../game/cities";
 import type { Overlay } from "./overlay";
-import { strokesFromPreview } from "./network";
+import { strokesFromPreview } from "./trackStrokes";
 import { toLocal, unitPerPxAt } from "./geo";
 import { BusRoads, railRoad, type BusRefusal } from "./busRoads";
 import { buswaysOf } from "./buswayLines";

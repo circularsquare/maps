@@ -13,7 +13,7 @@ import { periodAt, PERIODS } from "../../game/periods";
 import type { LineDemand } from "../../game/demand";
 import type { LineInput } from "../../game/types";
 import { linesAtMap, stationNames, world } from "../../game/world";
-import { profileS } from "../../map/network";
+import { profileS } from "../../map/networkEval";
 import { complexes } from "../../game/complexView";
 import { membersOf } from "../../game/complexes";
 import { Chip } from "../widgets";

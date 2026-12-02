@@ -7,7 +7,7 @@ import type { Loan } from "../game/loan";
 import type { FareArea } from "../game/fareCurve";
 import type { Vehicle } from "../game/vehicle";
 import type { Achieved, DayLedger, GameMode, GuideSave, HourLedger, NewHeadways, SaveSlot, SlotBackup } from "./saveFile";
-import type { NetworkBuffers } from "../map/network";
+import type { NetworkBuffers } from "../map/networkTypes";
 import type { PlatformSpan } from "../map/stationGeometry";
 import type { RunRows } from "../map/runRows";
 import type { DiagramGraph } from "../diagram/graph";

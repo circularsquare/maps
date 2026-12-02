@@ -5,9 +5,9 @@
 // player hid). An edge with a new look: its network strokes not drawn (the per-edge texture) and redrawn from the same
 // segments with the look changed. Station boxes are drawn by the station shader from `standInStations`.
 
-import { BAND_STRIDE } from "./lineBands";
+import { BAND_STRIDE } from "./bandConstants";
 import { levelsCode } from "./levelCode";
-import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./network";
+import { F_BLUEPRINT, F_BUSWAY, F_FADED, F_HSR, F_OFF, F_SPLIT, F_TRAM, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { CHEVRON_STRIDE, oneWayTrackRuns, type OneWayEdge } from "./oneWayMarks";
 import { platformPoints, platformShape, PLATFORM_POINTS, spanBox, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM } from "./stationGeometry";
 import type { EdgeLook, StationBox } from "../workers/protocol";

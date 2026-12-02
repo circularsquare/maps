@@ -5,7 +5,7 @@ import { BUS_CARS, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/b
 import { BOATS } from "../game/boats";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./lineBands";
+import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE, F_MEMBER } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";

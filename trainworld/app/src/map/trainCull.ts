@@ -2,7 +2,8 @@
 // Two-level culling: per-network line AABBs (cached while camera is still) -> active-time +
 // 16-sample LineBlocks (shared with pick.ts) -> gathered into one interleaved DYNAMIC_DRAW VAO.
 
-import { backBaseOf, carsOf, profileS, trainFrameInto, type NetworkBuffers } from "./network";
+import { backBaseOf, profileS, trainFrameInto } from "./networkEval";
+import { carsOf, type NetworkBuffers } from "./networkTypes";
 import { profileLine } from "./profiles";
 import { LAG_DROPPED } from "./trainGuard";
 import { EARTH_C, kAtY, type Anchor } from "./geo";

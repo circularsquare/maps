@@ -30,7 +30,8 @@
 // only draws where it is spent. The two meet at a station, drawn there as on two tracks
 // (terminalBays.ts `singleSplitEnds`, its track split there, T-3212, and `terminalEnds` for a line's ends). `?perfOff=singleWait` turns it off.
 
-import { TRAM_MARK, arriveS, carsOf, profileS, trainFrame, trainFrameInto, type NetworkBuffers } from "./network";
+import { arriveS, profileS, trainFrame, trainFrameInto } from "./networkEval";
+import { TRAM_MARK, carsOf, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE, TURNBACK_M, bayP } from "./terminalBays";
 
 /** T-2980: the place a trip leaving a dead end starts from, as arriving trains number them (its own

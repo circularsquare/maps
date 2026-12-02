@@ -3,7 +3,7 @@
 // train guard's); and where trains of other routes cross the chart line's path at grade, from the
 // train guard's conflicts (`TrackApi.guard_conflicts`: flat crossings, and junction moves that cross).
 
-import type { NetworkBuffers } from "../../map/network";
+import type { NetworkBuffers } from "../../map/networkTypes";
 
 /** as the train guard's: a move's key from its arriving and leaving path entries */
 const MOVE_KEY = 2 ** 26;

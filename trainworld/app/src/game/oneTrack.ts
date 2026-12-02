@@ -5,7 +5,7 @@
 import type { TrackEdge, WorldView } from "./types";
 import { rightHand } from "./world";
 import type { OneTrack } from "../map/trackPick";
-import { slotOffsets } from "../map/network";
+import { slotOffsets } from "../map/trackStrokes";
 
 /** A compass word for a way along a piece: where trains running a to b (`dir` 0) or b to a head, by its ends. */
 export type Bound = "east" | "west" | "north" | "south";

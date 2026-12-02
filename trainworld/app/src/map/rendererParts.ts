@@ -6,9 +6,10 @@ import { STATION_BOX_ZOOM } from "./stationGeometry";
 import { kAtY, pxPerUnitAt } from "./geo";
 import { type ChunkBoxes } from "./strokeLod";
 import { perfOff } from "../perfFlags";
-import { type Strokes } from "./network";
+import { type Strokes } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
-import { LINE_VIEW_WIDTH, type TrafficBands } from "./lineBands";
+import { LINE_VIEW_WIDTH } from "./bandConstants";
+import type { TrafficBands } from "./trafficBands";
 import { LANE_SHARE, SEL_SET_MAX } from "./rendererShaders";
 
 /** The render epoch moves to the start of each game hour. */

@@ -15,7 +15,7 @@ import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
 import { clickWorld } from "./clickMap";
 import { toLocal } from "./geo";
-import { drawnEach, offsetLaneLine, slotLines, strokesFromDrawn } from "./network";
+import { drawnEach, offsetLaneLine, slotLines, strokesFromDrawn } from "./trackStrokes";
 import { fractionAlong } from "./stationSnap";
 import { touchInput } from "./touch";
 import { buildingAtPack } from "../game/buildingView";

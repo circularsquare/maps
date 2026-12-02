@@ -12,7 +12,7 @@ import { display } from "../game/ui";
 import { language, type Lang } from "../i18n";
 import { countryNativeLang, isLatin, nativeCompass, nativeLang, nativeNumbered, nativeStation, readable, stationForm, type NativeLang } from "../i18n/nativeNames";
 import { toLngLat, toLocal } from "./geo";
-import type { NetworkBuffers } from "./network";
+import type { NetworkBuffers } from "./networkTypes";
 import { edgesNear } from "./snapIndex";
 import { whenIdle } from "./cellIndex";
 import { realStationName } from "./realStations";

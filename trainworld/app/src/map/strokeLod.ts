@@ -3,8 +3,8 @@
 // them by less than a fraction of a pixel; closer in, only the chunks whose box touches the view are
 // drawn. Both keep the segments' order, which decides which line is drawn over which (T-190).
 
-import { BAND_STRIDE } from "./lineBands";
-import { F_EASE, type Strokes } from "./network";
+import { BAND_STRIDE } from "./bandConstants";
+import { F_EASE, type Strokes } from "./networkTypes";
 
 /** whether segment b's band differs from a's, or a's changes along it (an ease, T-1799) */
 function bandDiffers(bd: Int16Array, a: number, b: number): boolean {

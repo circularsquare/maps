@@ -10,12 +10,13 @@
 import { clock } from "../game/clock";
 import { world } from "../game/world";
 import type { Selection } from "../game/types";
-import { carsOf, F_BLUEPRINT, profileS, trainCarAt, trainFrame, tripAt, type NetworkBuffers } from "./network";
+import { profileS, trainCarAt, trainFrame, tripAt } from "./networkEval";
+import { carsOf, F_BLUEPRINT, type NetworkBuffers } from "./networkTypes";
 import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { LOT_STRIDE } from "./facilityPlace";
-import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE } from "./lineBands";
+import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE } from "./bandConstants";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";

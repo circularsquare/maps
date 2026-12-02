@@ -2,7 +2,8 @@
 // account's hour for the renderer's crowd fills (map/renderer.ts) and the hover tags.
 
 import { platformRoom, QUEUE_STRIDE, waitingAt, type BoardHour } from "../game/boarding";
-import { lineAt, type NetworkBuffers } from "./network";
+import { lineAt } from "./networkEval";
+import type { NetworkBuffers } from "./networkTypes";
 import type { Hall } from "./buildingFloors";
 
 export class PlatformCrowds {

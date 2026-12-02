@@ -4,7 +4,7 @@
 
 import { LINE_PALETTE, rgb } from "../game/palette";
 import { MERC_K } from "./geo";
-import type { NetworkBuffers, Strokes } from "./network";
+import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { META_PER_LINE, profileOf } from "./profiles";
 
 function mulberry32(seed: number) {

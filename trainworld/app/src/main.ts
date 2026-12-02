@@ -34,7 +34,7 @@ import { stationsById, world } from "./game/world";
 import { aheadMapMoved } from "./map/aheadShow"; // T-4145: draws the edits waiting to show (game/pending.ts)
 import { pendingNetIn, pendingTaken } from "./game/pending";
 import { drawnEdgesOf } from "./map/lineAhead";
-import type { NetworkBuffers } from "./map/network";
+import type { NetworkBuffers } from "./map/networkTypes";
 import { buildMovePlanDraw } from "./map/movePlan";
 import { hiddenLevels, hiddenLines, hiddenModes, hideBlueprints, hideBlueprintsView, levelBits, modeBits, stationModes, trackModes } from "./game/lineVisibility";
 import { modeOf } from "./game/vehicle";
@@ -59,7 +59,7 @@ import { startRealmOverlay } from "./map/realmOverlay";
 import { openedZones } from "./game/openedZones";
 import { startZoneFocus } from "./map/zoneFocus";
 import { StationLabels } from "./map/stationLabels";
-import { stationIndexOf, tripAt } from "./map/network";
+import { stationIndexOf, tripAt } from "./map/networkEval";
 import { cityOverview } from "./map/intercityView";
 import { Overlay } from "./map/overlay";
 import { carryGrids, pick } from "./map/pick";

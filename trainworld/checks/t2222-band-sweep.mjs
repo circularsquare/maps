@@ -28,7 +28,7 @@ const line = (ok, name, info) => { if (!ok) failed++; console.log(`${ok ? 'PASS'
 // in the page: the checks on what is drawn now (Line or Traffic view as set)
 const sweep = async ({ zooms, at }) => {
   const tw = window.tw, r = tw.renderer, src = r.net.lines;
-  const { BAND_RANGE, BAND_M_RANGE, BAND_STRIDE } = await import('/src/map/lineBands.ts');
+  const { BAND_RANGE, BAND_M_RANGE, BAND_STRIDE } = await import('/src/map/bandConstants.ts');
   const S = BAND_RANGE / 32767, M = BAND_M_RANGE / 32767, bd = src.band, n = src.count, wm = r.trafficWidths ? r.linesWmul : null;
   const ll = (x, y) => { const p = tw.toLngLat(x, y); return [+(p.lng ?? p[0]).toFixed(5), +(p.lat ?? p[1]).toFixed(5)]; };
   const frame = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
@@ -75,7 +75,7 @@ const sweep = async ({ zooms, at }) => {
 // in the page: line and track segments shorter than MIN_SEG_M that are not all of their edge's stroke
 const short = async () => {
   const tw = window.tw, net = tw.renderer.net;
-  const { MIN_SEG_M } = await import('/src/map/network.ts');
+  const { MIN_SEG_M } = await import('/src/map/networkTypes.ts');
   const out = {};
   for (const name of ['lines', 'track']) {
     const S = net[name], n = S.count, at = [];

@@ -2,7 +2,7 @@
 // a set by ranges (strokeLod.ts) rebinds its ten attribute buffers for every range, in every pass, and
 // zoomed in that is hundreds of ranges a pass. Gathered, a pass is one draw of a few thousand instances.
 
-import { BAND_STRIDE } from "./lineBands";
+import { BAND_STRIDE } from "./bandConstants";
 
 /** one stroke set's per-instance values, as its attribute buffers hold them; `wmul` and `full` null: all 1 and all 0 */
 export interface StrokeCpu {

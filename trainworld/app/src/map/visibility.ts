@@ -6,7 +6,7 @@
 import { LEVEL_MAX, type Level } from "../game/types";
 import { levelOfCode } from "./levelCode";
 import type { TransitMode } from "../game/transitModes";
-import { F_BUSWAY, F_HSR, F_TRAM } from "./network";
+import { F_BUSWAY, F_HSR, F_TRAM } from "./networkTypes";
 
 /** T-4400: a kind of line and track's bit in `hidden.modes`. */
 export const MODE_BIT: Readonly<Record<TransitMode, number>> = { train: 1, hsr: 2, tram: 4, bus: 8, ferry: 16 };

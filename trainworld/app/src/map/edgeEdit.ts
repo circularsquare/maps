@@ -22,7 +22,7 @@ import type { PiInput } from "../workers/protocol";
 import type { Level } from "../game/types";
 import { toLocal } from "./geo";
 import { live } from "./live";
-import { strokesFromPreview } from "./network";
+import { strokesFromPreview } from "./trackStrokes";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { trackAt } from "./pick";

@@ -6,9 +6,9 @@
 // stop or station. Both are drawn in the passes the stroke cache keeps (renderer.ts), so a frame
 // that redraws nothing draws none of them.
 
-import type { Strokes } from "./network";
+import type { Strokes } from "./networkTypes";
 import { kAtY } from "./geo";
-import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE } from "./lineBands";
+import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE } from "./bandConstants";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 
 /** A run of one-way track whose marks all sit nearer a stop than this, ground metres, gets one mark that ignores stop clearance. */

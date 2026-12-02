@@ -10,7 +10,7 @@ import { legibleOn, SPEED_STOPS, speedColour } from "../../game/palette";
 import { display, shade } from "../../game/ui";
 import { t } from "../../i18n";
 import { live } from "../../map/live";
-import { profileTop, profileV } from "../../map/network";
+import { profileTop, profileV } from "../../map/networkEval";
 import { LAG_DECAY } from "../../map/trainGuard";
 
 /** The dial, CSS px: its width, the rim's outer and inner radius, the centre circle's and the needle's reach. */

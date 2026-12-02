@@ -8,7 +8,7 @@
 
 import { QUEUE_STRIDE, type BoardHour } from "../game/boarding";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
-import type { NetworkBuffers } from "./network";
+import type { NetworkBuffers } from "./networkTypes";
 
 /** Floats per bubble: from x, y, to x, y; set off, arrival (s from the hour's epoch), riders, line. */
 const STRIDE = 8;

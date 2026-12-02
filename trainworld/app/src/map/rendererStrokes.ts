@@ -5,8 +5,8 @@ import { F_HOLE, forPieces, planPatch, slotRanges, slotShare, wholeItems, wholeL
 import { pxPerUnitAt } from "./geo";
 import { chunkBoxes, mergeRanges, patchSignificance, patchSimplified, significance, simplified, simplifiedLater, visibleRanges, type ChunkBoxes } from "./strokeLod";
 import { StrokeGather } from "./strokeGather";
-import { type Strokes } from "./network";
-import { BAND_STRIDE } from "./lineBands";
+import { type Strokes } from "./networkTypes";
+import { BAND_STRIDE } from "./bandConstants";
 import { shownSpeed, StrokeVao, plainWmul, fullAttr, STROKE_ATTRIBS, LOD_TOP_ZOOM, GATHER_MAX, cullLevel, StrokeLodState, StrokeBand, LOD_TOL_PX, CULL_ZOOM, CULL_MARGIN_PX, RANGE_GAP } from "./rendererParts";
 import type { NetworkRenderer } from "./renderer";
 

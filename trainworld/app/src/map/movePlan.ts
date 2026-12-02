@@ -5,7 +5,9 @@ import { packToLngLat } from "../game/coords";
 import type { MovePlanAnchor, MovePlanEdge, MovePlanNode, MovePlanView, TrackEdge, TrackNode, WorldView } from "../game/types";
 import { toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
-import { anchorAt, anchorSpan, platformShapeAt, strokesFromRows, type NetworkBuffers, type Strokes } from "./network";
+import { platformShapeAt } from "./networkEval";
+import type { NetworkBuffers, Strokes } from "./networkTypes";
+import { anchorAt, anchorSpan, strokesFromRows } from "./trackStrokes";
 import { insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */

@@ -13,11 +13,12 @@ import { PERIODS } from "../game/periods";
 import type { StopKey } from "../game/carryLoads";
 import type { PurposeFilter } from "../game/purposes";
 import type { WorldView } from "../game/types";
-import type { NetworkBuffers } from "./network";
+import type { NetworkBuffers } from "./networkTypes";
 import type { NetworkLayers } from "./renderer";
-import { LINE_VIEW_WIDTH, trafficBands, type TrafficBands, type TrafficBandsCache } from "./lineBands";
+import { LINE_VIEW_WIDTH } from "./bandConstants";
+import { trafficBands, type TrafficBands, type TrafficBandsCache } from "./trafficBands";
 import { checkPatches, freshly, freshNow, PerRecord, sameBuilt } from "../game/worldDiff";
-import { backBaseOf, strokeSpans } from "./network";
+import { backBaseOf, strokeSpans } from "./networkEval";
 import { rowKey } from "./trainSlots";
 import { stepSince, timed } from "../game/stepTimes";
 /** two float arrays bit for bit (NaN as NaN) */

@@ -2,7 +2,8 @@
 
 import { TrackApi } from "../wasm/track/sim"; // the track model only (T-051)
 import { anchor, EARTH_C, makeAnchor, toMerc01, type Anchor } from "../map/geo";
-import { drawSetSince, pointsSetSince, writesOf, type DrawnEdge, type NetworkBuffers } from "../map/network";
+import { drawSetSince, pointsSetSince, writesOf } from "../map/network";
+import type { DrawnEdge, NetworkBuffers } from "../map/networkTypes";
 import { fault } from "../map/selfTest";
 import { besideSamples } from "../map/corridors";
 import { sameCorridor } from "../map/lineBands";

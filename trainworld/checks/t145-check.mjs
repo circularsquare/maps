@@ -1,7 +1,7 @@
 // Run from maps: node trainworld/checks/t145-check.mjs
 import assert from 'node:assert/strict';
 import {loadApp} from './lib.mjs';
-const {strokesFromPreview,F_BLUEPRINT,F_BAD,F_PLACEMENT}=await loadApp('src/map/network.ts');
+const {strokesFromPreview,F_BLUEPRINT,F_BAD,F_PLACEMENT}=await loadApp("export { strokesFromPreview } from '@app/src/map/trackStrokes.ts'; export { F_BLUEPRINT, F_BAD, F_PLACEMENT } from '@app/src/map/networkTypes.ts';");
 const points=new Float32Array([0,0,0,50,0,8,100,50,16]);
 const speeds=new Float32Array([160,75]);
 const original=points.slice(),ghost=strokesFromPreview(points,false,speeds,true);

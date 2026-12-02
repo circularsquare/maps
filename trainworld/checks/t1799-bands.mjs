@@ -32,7 +32,8 @@ for (const [name, file] of SAVES) {
     // the Settings checkbox "Lines side by side" is off by default (T-1886): on, as the bands are what this checks
     tw.renderer.lineBands = true;
     tw.overlay.invalidate();
-    const { lineBands, BAND_RANGE, BAND_M_RANGE, BAND_STRIDE: S } = await import('/src/map/lineBands.ts');
+    const { lineBands } = await import('/src/map/lineBands.ts');
+    const { BAND_RANGE, BAND_M_RANGE, BAND_STRIDE: S } = await import('/src/map/bandConstants.ts');
     const t0 = performance.now();
     const b = lineBands(lines, edges, n.edgePts);
     const ms = performance.now() - t0;

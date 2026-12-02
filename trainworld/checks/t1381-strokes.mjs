@@ -10,7 +10,7 @@
 import { loadApp } from './lib.mjs';
 
 const { StrokeSender, mergeStrokes, planStrokes, strokesOfPieces, strokeRuns, mergeNet, netIn } = await loadApp(
-  "export { StrokeSender, mergeStrokes, planStrokes, strokesOfPieces } from '@app/src/map/strokePost.ts'; export { strokeRuns, mergeNet, netIn } from '@app/src/map/network.ts';");
+  "export { StrokeSender, mergeStrokes, planStrokes, strokesOfPieces } from '@app/src/map/strokePost.ts'; export { strokeRuns, mergeNet, netIn } from '@app/src/map/networkEval.ts';");
 
 const SEEDS = Number(process.argv[2] ?? 40);
 let fails = 0, steps = 0;

@@ -10,7 +10,7 @@
 import type { Map as MlMap } from "maplibre-gl";
 import type { TrackEdge, TrackNode, WorldView } from "../game/types";
 import { checkPatches, worldDiff, type WorldDiff } from "../game/worldDiff";
-import type { NetworkBuffers } from "./network";
+import type { NetworkBuffers } from "./networkTypes";
 import { display, selection, tool } from "../game/ui";
 import { world } from "../game/world";
 import { effect } from "@preact/signals";

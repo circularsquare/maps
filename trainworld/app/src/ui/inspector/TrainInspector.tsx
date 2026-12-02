@@ -9,7 +9,7 @@ import { lowerWord, t } from "../../i18n";
 import type { LineInput } from "../../game/types";
 import { linesById, stationNames, world } from "../../game/world";
 import { live } from "../../map/live";
-import { tripAt } from "../../map/network";
+import { tripAt } from "../../map/networkEval";
 import { capacity, tripLoad } from "../../game/boarding";
 import { nameBeforeNoun, vehicleCars, vehicleOf, type Vehicle } from "../../game/vehicle";
 import { following, toggleFollow } from "../../map/cameraFollow";

@@ -134,7 +134,7 @@ try {
   // run 0]; a trip's profile is ((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + var (map/profiles.ts)
   await page.evaluate(async () => {
     const tw = window.tw, r = tw.renderer;
-    const nw = await import('/src/map/network.ts');
+    const nw = await import('/src/map/networkEval.ts');
     window.__frames = [];
     window.__mark = '';
     window.__on = false;

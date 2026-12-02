@@ -23,7 +23,7 @@ import { waitToward, type ComplexNow } from "../../game/complexLive";
 import { live } from "../../map/live";
 import { t as tr, tSeries } from "../../i18n";
 import { anchor, EARTH_C } from "../../map/geo";
-import { stationIndexOf } from "../../map/network";
+import { stationIndexOf } from "../../map/networkEval";
 import { STATION_BOX_ZOOM } from "../../map/stationGeometry";
 
 /** Riders on a line's trains at its `k`th stop a day, both directions: in each direction the

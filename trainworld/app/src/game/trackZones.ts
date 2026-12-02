@@ -13,7 +13,7 @@ import { addOpened } from "./openedZones";
 import { zoneRealm } from "./realms";
 import { coarseOutlinesNow, ensureRealmOutlines, inOutline, inOutlineBox, onOutlinesUpdate } from "../map/coarseOutlines";
 import { anchor, toLngLat } from "../map/geo";
-import type { NetworkBuffers } from "../map/network";
+import type { NetworkBuffers } from "../map/networkTypes";
 
 /** ground metres between the points tested along the track */
 const STEP_M = 1000;

@@ -27,7 +27,7 @@ import { drawTangent, endHeading } from "./curveCircle";
 import { toLngLat, toLocal } from "./geo";
 import { live } from "./live";
 import { isNodeInMovePlan, plannedNodeLocal, plannedNodePack } from "./movePlan";
-import { previewStrokes } from "./network";
+import { previewStrokes } from "./trackStrokes";
 import type { Overlay } from "./overlay";
 import { marksLayer, placeAt } from "./screenPlace";
 import { nodeOff, stationOff } from "./visibility";

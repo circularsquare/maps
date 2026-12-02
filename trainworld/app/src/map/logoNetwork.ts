@@ -11,7 +11,7 @@
 
 import { LINE_PALETTE, rgb } from "../game/palette";
 import { makeAnchor, pxPerUnitAt, unitPerPxAt } from "./geo";
-import type { NetworkBuffers, Strokes } from "./network";
+import type { NetworkBuffers, Strokes } from "./networkTypes";
 import { PLATFORM_HALF_M, platformPoints, platformShape } from "./stationGeometry";
 import { META_PER_LINE, profileOf } from "./profiles";
 

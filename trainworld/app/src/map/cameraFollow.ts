@@ -10,7 +10,7 @@ import { display, selection } from "../game/ui";
 import type { Selection } from "../game/types";
 import { toLngLat } from "./geo";
 import { live } from "./live";
-import { tripAt } from "./network";
+import { tripAt } from "./networkEval";
 
 export const following = signal(false);
 

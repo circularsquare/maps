@@ -3,7 +3,7 @@
 import { world } from "../game/world";
 import { clickWorld, openUnder } from "./clickMap";
 import { edgeOf } from "../game/worldDiff";
-import { strokesFromRows } from "./network";
+import { strokesFromRows } from "./trackStrokes";
 import { setAheadSink, setCashSource, setOpGuess, setUndoSource, type Composed } from "../game/pending";
 import { liveMoney, moneyState } from "../game/money";
 import { editGuess } from "../game/editGuess";
