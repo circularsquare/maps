@@ -133,7 +133,18 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
       }
     }
   }
-  if (hit) return tk.withJoin(hit, fx, fy);
+  const singleTrackDraw = !station && tool.peek() === "track" && singleTrack.peek();
+  const startSlots = singleTrackDraw && tk.start ? bundleStartSlots(tk, w) : null;
+  if (hit) {
+    const res = tk.withJoin(hit, fx, fy);
+    if (!singleTrackDraw) return res;
+    const multiNode = hit.kind === "node" && (wideByNode?.get(hit.node) ?? []).some((e) => e.tracks >= 2);
+    const blocked =
+      res.kind !== "free" && res.pick
+        ? startSlots?.has(res.pick.piece) && Math.abs(res.pick.slot - startSlots.get(res.pick.piece)!) !== 1
+        : multiNode && (startSlots !== null || (laneL?.t ?? 0) > 0);
+    if (!blocked) return res;
+  }
   // T-3560, T-4400, T-4407: hidden track (blueprint hidden, wholly on hidden levels, or of a hidden kind) is no snap target
   const offEdges = hidden.levels || hidden.modes || hidden.blueprints ? new Set(w.edges.filter(edgeOff).map((e) => e.id)) : null;
   // each edge's nearest point within reach, px squared
@@ -163,14 +174,18 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     if (eh) near.push({ d: Math.max(0, Math.sqrt(eb) - outerPx), hit: eh });
   }
   if (!near.length) return { kind: "free", lx: fx, ly: fy };
-  // T-5121: when drawing track over an existing crossover, prefer its 2+ track host piece over the collinear full-S single.
+  // T-5121 / T-5201: when drawing track over a parallel bundle with an existing crossover, ignore the collinear
+  // full-S crossover single (the sim refuses splitting it anyway, and it must never win or catch rejected bundle hits).
   const byId = !station ? tk.edgeById(w) : null;
   const isXo = (hit: Snap) => {
     if (!byId || hit.kind !== "edge") return false;
     const e = byId.get(hit.edge);
     return !!e && e.tracks === 1 && !!e.offsets && isFullS(e.offsets);
   };
-  near.sort((a, b) => {
+  const hasMulti = byId ? near.some((c) => c.hit.kind === "edge" && (byId.get(c.hit.edge)?.tracks ?? 0) >= 2) : false;
+  const candidates = hasMulti ? near.filter((c) => !isXo(c.hit)) : near;
+  if (!candidates.length) return { kind: "free", lx: fx, ly: fy };
+  candidates.sort((a, b) => {
     const dd = a.d - b.d;
     if (byId && Math.abs(dd) < 0.5) {
       const xa = isXo(a.hit) ? 1 : 0, xb = isXo(b.hit) ? 1 : 0;
@@ -178,7 +193,22 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     }
     return dd;
   });
-  if (!station) return tk.withJoin(near[0].hit, fx, fy);
+  if (!station) {
+    if (!singleTrackDraw) return tk.withJoin(candidates[0].hit, fx, fy);
+    for (const c of candidates) {
+      const e = c.hit.kind === "edge" ? byId!.get(c.hit.edge) : undefined;
+      const res = tk.withJoin(c.hit, fx, fy);
+      if (e && e.tracks >= 2) {
+        if (res.kind !== "free" && res.pick) {
+          if (startSlots?.has(res.pick.piece) && Math.abs(res.pick.slot - startSlots.get(res.pick.piece)!) !== 1) continue;
+          return res;
+        }
+        if (startSlots !== null || (laneL?.t ?? 0) > 0) continue;
+      }
+      return res;
+    }
+    return { kind: "free", lx: fx, ly: fy };
+  }
   // T-469, T-671: what a click can place, in the order it is tried: the tracks within 4 px of the
   // nearest in orderOverlapping's order, then the rest by distance
   const close = near.filter((c) => c.d <= near[0].d + OVERLAP_PX);
@@ -224,9 +254,10 @@ export function joinPoint(tk: Tools, hit: Spot, px: number, py: number): { pick?
   }
   if (hit.kind === "edge") return tk.edgeTrackJoin(w, n, hit, px, py, lanes);
   const doubles = tk.doubleEnds(w);
-  // T-5171 / T-5172: pick the nearest drawn track end (`slotLines` via `trackEndPts`) across all 2+ track pieces at `hit.node`
+  // T-5171 / T-5172 / T-5201: pick the nearest drawn track end (`slotLines` via `trackEndPts`) across all 2+ track pieces at `hit.node`
   const atNode = tk.nodeWideEdges(w).get(hit.node) ?? [];
-  let best: { d: number; tx: number; ty: number; ux: number; uy: number; tracks: number; pick: RouteTrackPick } | null = null;
+  const [qx, qy] = tk.screen(px, py);
+  let best: { d: number; tx: number; ty: number; sx: number; sy: number; ux: number; uy: number; tracks: number; edge: TrackEdge; pick: RouteTrackPick } | null = null;
   for (const edge of atNode) {
     if (edge.tracks < 2) continue;
     const pts = n.edgePts.get(edge.id);
@@ -235,19 +266,27 @@ export function joinPoint(tk: Tools, hit: Spot, px: number, py: number): { pick?
     const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1];
     if (!(Math.hypot(ux, uy) > 0)) continue;
     for (const end of tk.trackEndPts(n, edge, hit.node)) {
-      const d = Math.hypot(end.x - px, end.y - py);
-      if (!best || d < best.d) best = { d, tx: end.x, ty: end.y, ux, uy, tracks: edge.tracks, pick: { piece: edge.id, slot: end.slot, s: end.s } };
+      const [sx, sy] = tk.screen(end.x, end.y);
+      const d = Math.hypot(sx - qx, sy - qy);
+      if (!best || d < best.d) best = { d, tx: end.x, ty: end.y, sx, sy, ux, uy, tracks: edge.tracks, edge, pick: { piece: edge.id, slot: end.slot, s: end.s } };
     }
   }
   if (!best) return undefined;
   const loose = doubles.loose.has(hit.node);
   const ul = Math.hypot(best.ux, best.uy);
-  const [fx, fy] = tk.screen(hit.lx, hit.ly), [ex, ey] = tk.screen(hit.lx + 1, hit.ly);
-  const across = (Math.abs(best.ux * (py - hit.ly) - best.uy * (px - hit.lx)) / ul) * Math.hypot(ex - fx, ey - fy);
+  const [fx, fy] = tk.screen(hit.lx, hit.ly);
   const laneOff = (lanes.gap * t) / 2, half = (lanes.share * lanes.gap) / 2;
-  const pick = t > 0 || loose ? true : across > Math.max(DEAD_PX, laneOff - half);
-  if (!pick) return undefined;
-  const [dx, dy] = tk.screen(best.tx, best.ty), dl = Math.hypot(dx - fx, dy - fy);
+  if (!loose) {
+    let second: { d: number; sx: number; sy: number } | null = null;
+    for (const end of tk.trackEndPts(n, best.edge, hit.node)) {
+      if (end.slot === best.pick.slot) continue;
+      const [sx, sy] = tk.screen(end.x, end.y);
+      const d = Math.hypot(sx - qx, sy - qy);
+      if (!second || d < second.d) second = { d, sx, sy };
+    }
+    if (second && inTrackGap(qx, qy, best.sx, best.sy, second.sx, second.sy, half)) return undefined;
+  }
+  const dx = best.sx, dy = best.sy, dl = Math.hypot(dx - fx, dy - fy);
   const px0 = Math.max(dl, best.tracks === 2 ? Math.max(laneOff, DOT_MIN_PX) : DOT_MIN_PX);
   let dot: [number, number];
   if (dl > 0.5) {
@@ -271,8 +310,66 @@ export function edgeById(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>
   return tk.edgeById_.map;
 }
 
-/** T-5121 / T-5172 (Slice 4): with single track picked mid-piece on any 2+ track piece, hit-test `slotLines`
- * (base + end easing + station spread) to send exact `(piece, slot, chainage)` and place `dot` on that track. */
+/** T-5201: true when pointer (qx, qy) lies in the empty space between its nearest rail (bx, by) and the
+ * adjacent rail (sx, sy), or within DEAD_PX of their midpoint when zoomed out before the rails part. */
+function inTrackGap(qx: number, qy: number, bx: number, by: number, sx: number, sy: number, half: number): boolean {
+  const vx = sx - bx, vy = sy - by, pairGap = Math.hypot(vx, vy);
+  if (!(pairGap > 1e-3)) return false;
+  const dot = (qx - bx) * vx + (qy - by) * vy;
+  if (dot > 0) {
+    const midDist = pairGap / 2 - dot / pairGap;
+    return midDist <= Math.max(DEAD_PX, pairGap / 2 - half);
+  }
+  if (pairGap < 2 * DEAD_PX) {
+    return Math.hypot(qx - (bx + sx) / 2, qy - (by + sy) / 2) <= DEAD_PX;
+  }
+  return false;
+}
+
+/** T-5201: when drawing a single track from a 2+ track piece, map every piece on that continuous parallel bundle
+ * chain (across plain joints and crossover nodes, up to 8 hops) to the start slot on that piece (or NaN if the
+ * start had no track pick). Null when `tk.start` is not on a 2+ track bundle. */
+function bundleStartSlots(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>): Map<number, number> | null {
+  const st = tk.start;
+  if (!st) return null;
+  const byId = tk.edgeById(w);
+  let startEdge: TrackEdge | undefined;
+  let startSlot = NaN;
+  if (st.pick) {
+    startEdge = byId.get(st.pick.piece);
+    startSlot = st.pick.slot;
+  } else if (st.end.kind === "edge") {
+    startEdge = byId.get(st.end.edge);
+  } else if (st.end.kind === "node") {
+    startEdge = (tk.nodeWideEdges(w).get(st.end.node) ?? []).find((e) => e.tracks >= 2);
+  }
+  if (!startEdge || startEdge.tracks < 2) return null;
+  const nTracks = startEdge.tracks;
+  const map = new Map<number, number>([[startEdge.id, startSlot]]);
+  const wideByNode = tk.nodeWideEdges(w);
+  const walk = (edge: TrackEdge, node: number, slot: number) => {
+    let cur = edge, curNode = node, curSlot = slot;
+    for (let hop = 0; hop < 8; hop++) {
+      if ((w.nodes.get(curNode)?.platform ?? 0) > 0) break;
+      const peers = (wideByNode.get(curNode) ?? []).filter((e) => e.id !== cur.id && e.tracks === nTracks);
+      if (peers.length !== 1) break;
+      const next = peers[0];
+      if (map.has(next.id)) break;
+      const flipped = (cur.a === curNode) === (next.a === curNode);
+      curSlot = Number.isNaN(curSlot) ? NaN : flipped ? nTracks - 1 - curSlot : curSlot;
+      map.set(next.id, curSlot);
+      curNode = next.a === curNode ? next.b : next.a;
+      cur = next;
+    }
+  };
+  walk(startEdge, startEdge.a, startSlot);
+  if (startEdge.b !== startEdge.a) walk(startEdge, startEdge.b, startSlot);
+  return map;
+}
+
+/** T-5121 / T-5172 / T-5201: with single track picked mid-piece on any 2+ track piece, hit-test `slotLines`
+ * (base + end easing + station spread) to send exact `(piece, slot, chainage)` and place `dot` on that track,
+ * rejecting the empty space between parallel tracks. */
 export function edgeTrackJoin(
   tk: Tools,
   w: NonNullable<ReturnType<typeof world.peek>>,
@@ -290,15 +387,23 @@ export function edgeTrackJoin(
   if (lines.length !== edge.tracks) return undefined;
   const [fx, fy] = tk.screen(hit.lx, hit.ly), [qx, qy] = tk.screen(px, py);
   const t = lanes.t, laneOff = (lanes.gap * t) / 2, half = (lanes.share * lanes.gap) / 2;
-  if (!(t > 0 || Math.hypot(qx - fx, qy - fy) > Math.max(DEAD_PX, laneOff - half))) return undefined;
-  let best: { d: number; tx: number; ty: number; slot: number } | null = null;
+  let best: { d: number; tx: number; ty: number; sx: number; sy: number; slot: number } | null = null;
+  let second: { d: number; sx: number; sy: number } | null = null;
   for (let slot = 0; slot < lines.length; slot++) {
-    const [tx, ty, d] = nearestPoint(lines[slot], px, py);
-    if (!best || d < best.d) best = { d, tx, ty, slot };
+    const [tx, ty] = nearestPoint(lines[slot], px, py);
+    const [sx, sy] = tk.screen(tx, ty);
+    const d = Math.hypot(qx - sx, qy - sy);
+    if (!best || d < best.d) {
+      if (best) second = best;
+      best = { d, tx, ty, sx, sy, slot };
+    } else if (!second || d < second.d) {
+      second = { d, sx, sy };
+    }
   }
   if (!best) return undefined;
+  if (second && inTrackGap(qx, qy, best.sx, best.sy, second.sx, second.sy, half)) return undefined;
   const s = fractionAlong(pts, hit.lx, hit.ly) * edge.lengthM;
-  const [dx, dy] = tk.screen(best.tx, best.ty), dl = Math.hypot(dx - fx, dy - fy);
+  const dx = best.sx, dy = best.sy, dl = Math.hypot(dx - fx, dy - fy);
   let dot: [number, number];
   if (Math.hypot(best.tx - hit.lx, best.ty - hit.ly) <= 1e-3 * kAtY(hit.ly)) {
     dot = [0, 0];
