@@ -7,6 +7,7 @@ workers_dev = false
 # A share link is its own path, so the route takes that path only: the game's page and files never reach this Worker.
 routes = [
   { pattern = "anita.garden/trainsworld/s/*", zone_name = "anita.garden" },
+  { pattern = "anita.garden/trainsworld/beta/s/*", zone_name = "anita.garden" },
 ]
 
 [vars]

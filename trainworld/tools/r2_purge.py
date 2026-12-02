@@ -5,8 +5,9 @@
 
 Refuses, whatever is asked:
 - anything that is not a dated version (YYYY-MM-DD with an optional letter), so never terrain-world or the root;
-- the version the live page reads (the tw-data meta in the website repo's trainsworld/index.html, and the one on
-  https://anita.garden/trainsworld/ if it answers), so a purge can't break the game players have open;
+- the versions the live and beta pages read (the tw-data meta in the website repo's trainsworld/index.html and
+  trainsworld/beta/index.html, and on https://anita.garden/trainsworld/ and /trainsworld/beta/ if they answer), so a
+  purge can't break the game players have open;
 - the KEEP newest versions on R2, so a tab opened on a recent hotfix keeps its data;
 - a version not on R2 (a typo).
 This is the one way to delete from R2; the permission rule allows this script, never a bare `rclone purge`.
@@ -20,8 +21,14 @@ import urllib.request
 
 MAPS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REMOTE = "r2:anitamaps/trainworld"
-SITE_PAGE = os.path.join(MAPS, "..", "website", "trainsworld", "index.html")
-LIVE_URL = "https://anita.garden/trainsworld/"
+SITE_PAGES = (
+    os.path.join(MAPS, "..", "website", "trainsworld", "index.html"),
+    os.path.join(MAPS, "..", "website", "trainsworld", "beta", "index.html"),
+)
+LIVE_URLS = (
+    "https://anita.garden/trainsworld/",
+    "https://anita.garden/trainsworld/beta/",
+)
 KEEP = 3
 DATED = re.compile(r"^\d{4}-\d{2}-\d{2}[a-z]?$")
 META = re.compile(r'<meta name="tw-data" content="[^"]*/trainworld/([^/"]+)/"')
@@ -29,15 +36,19 @@ META = re.compile(r'<meta name="tw-data" content="[^"]*/trainworld/([^/"]+)/"')
 
 def live_versions():
     found = set()
-    try:
-        found.update(META.findall(open(SITE_PAGE, encoding="utf-8").read()))
-    except OSError:
-        pass
-    try:
-        req = urllib.request.Request(LIVE_URL, headers={"User-Agent": "r2-purge-check"})
-        found.update(META.findall(urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "ignore")))
-    except Exception as e:  # the repo copy alone still guards
-        print(f"   (live page not read: {e})")
+    for page in SITE_PAGES:
+        try:
+            with open(page, encoding="utf-8") as f:
+                found.update(META.findall(f.read()))
+        except OSError:
+            pass
+    for url in LIVE_URLS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "r2-purge-check"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                found.update(META.findall(resp.read().decode("utf-8", "ignore")))
+        except Exception as e:  # the repo copy alone still guards
+            print(f"   (live page {url} not read: {e})")
     return found
 
 

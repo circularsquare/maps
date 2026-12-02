@@ -84,6 +84,9 @@ TERRAIN_PREFIX = "terrain-world/v2"
 # T-1707: the game lives at /trainsworld/; the old /trainworld/ folder keeps only redirect pages
 SITE_DIR = "trainsworld"
 OLD_DIR = "trainworld"
+CHANNEL_LIVE = "live"
+CHANNEL_BETA = "beta"
+CHANNELS = (CHANNEL_LIVE, CHANNEL_BETA)
 # T-3707: the build's stamp (app/vite.config.ts), and the site's list of published ones the account server reads
 BUILD_FILE = "build.json"
 BUILDS_FILE = "builds.json"
@@ -255,9 +258,17 @@ def preflight(dist, allow_dirty, app=None, r2_version=None):
     return problems, warnings, {"commit": head, "repo": repo, "app": app, "zones": len(ids), "site": site, "data": data, "frozen": frozen}
 
 
-def summary(info):
+def site_dir_for(channel):
+    return SITE_DIR if channel == CHANNEL_LIVE else f"{SITE_DIR}/beta"
+
+
+def page_url_for(channel):
+    return PAGE if channel == CHANNEL_LIVE else f"{PAGE}beta/"
+
+
+def summary(info, channel=CHANNEL_LIVE, data_prefix="<version>"):
     fz = info.get("frozen")
-    print(f"build of {info['commit']} in {info['repo']}, {info['zones']} zones"
+    print(f"build of {info['commit']} in {info['repo']}, {info['zones']} zones (channel {channel})"
           + (f", data from freeze {fz['stamp']} ({fz['label'] or 'no label'})" if fz else ", data from data/packs at build time") + "\n")
     groups = {}
     for r, s in info["data"]:
@@ -266,12 +277,14 @@ def summary(info):
         g[0] += 1
         g[1] += s
         g[2] += 0 if is_gz(r) or ("/" not in r and r.endswith(".bin")) else s  # T-2486: top-level .bin go up packed
-    print(f"R2 {REMOTE}/<version>/  ({PUBLIC}/<version>/)")
+    print(f"R2 {REMOTE}/{data_prefix}/  ({PUBLIC}/{data_prefix}/)")
     for k, (n, s, raw) in sorted(groups.items(), key=lambda x: -x[1][1]):
         print(f"   {k:20s} {n:5d} files {s / MB:8.1f} MB  {'raw' if raw else 'gzipped'}")
     tot = sum(s for _, s in info["data"])
     print(f"   {'total':20s} {len(info['data']):5d} files {tot / MB:8.1f} MB\n")
-    print(f"website {WEBSITE}{os.sep}{SITE_DIR}{os.sep}  (and {OLD_DIR}{os.sep} becomes redirects)")
+    site_rel = site_dir_for(channel).replace("/", os.sep)
+    extra = f"  (and {OLD_DIR}{os.sep} becomes redirects)" if channel == CHANNEL_LIVE else "  (live untouched)"
+    print(f"website {WEBSITE}{os.sep}{site_rel}{os.sep}{extra}")
     groups = {}
     for r, s in info["site"]:
         k = r.split("/")[0]
@@ -338,13 +351,16 @@ def remote_versions():
     return [l.strip("/") for l in r.stdout.split()]
 
 
-def page_html(dist, base):
+def page_html(dist, base, channel=CHANNEL_LIVE):
     src = open(os.path.join(dist, "index.html"), encoding="utf-8").read()
     anchor = '<meta charset="utf-8" />'
     if anchor not in src:
         raise SystemExit("index.html has no <meta charset> to put the tw-data meta after")
     terrain = f"{PUBLIC}/{TERRAIN_PREFIX}/"
-    return src.replace(anchor, anchor + f'\n    <meta name="tw-data" content="{base}" />\n    <meta name="tw-terrain" content="{terrain}" />', 1)
+    metas = f'\n    <meta name="tw-data" content="{base}" />\n    <meta name="tw-terrain" content="{terrain}" />'
+    if channel == CHANNEL_BETA:
+        metas += '\n    <meta name="tw-channel" content="beta" />'
+    return src.replace(anchor, anchor + metas, 1)
 
 
 def build_stamp(dist):
@@ -365,13 +381,13 @@ def stamp_time(b):
     return t if 1.5e9 < t < 4e9 else None
 
 
-def published_builds(dest, stamp, now=None):
+def published_builds(dest, stamp, now=None, key="builds"):
     """T-3707: the site's list of published builds with `stamp` first: the account server takes a score only from a
     build on it (shonei-server trainworld_builds.go). T-4570: the builds before it stay while they are under
     BUILDS_DAYS old, so tabs open across several publishes still count, and the newest BUILDS_MIN stay regardless."""
     now = time.time() if now is None else now
     try:
-        old = json.load(open(os.path.join(dest, BUILDS_FILE), encoding="utf-8")).get("builds") or []
+        old = json.load(open(os.path.join(dest, BUILDS_FILE), encoding="utf-8")).get(key) or []
     except (OSError, ValueError, AttributeError):
         old = []
     out = [stamp]
@@ -401,12 +417,19 @@ def record_release(dist, app, dry):
     print(f"   feedback-inbox/builds.json: {stamp} = {release}" + (" (dry run)" if dry else "" if done else " (already listed)"))
 
 
-def copy_site(dist, dest, base, dry):
-    """dist minus packs/ into dest (the website's trainsworld/), index.html wrapped for Jekyll, and the published
-    builds list with this build first."""
-    print(f"   {dist} -> {dest}  (index.html with tw-data = {base})")
-    builds = published_builds(dest, build_stamp(dist))
-    print(f"   {BUILDS_FILE}: {', '.join(builds)}")
+def copy_site(dist, dest, base, dry, channel=CHANNEL_LIVE):
+    """dist minus packs/ into dest (the website's trainsworld/ or trainsworld/beta/), index.html wrapped for Jekyll,
+    and builds.json (live keeps ranked builds; beta marks builds unranked and leaves live builds.json untouched)."""
+    print(f"   {dist} -> {dest}  (index.html with tw-data = {base}, channel = {channel})")
+    stamp = build_stamp(dist)
+    if channel == CHANNEL_BETA:
+        unranked = published_builds(dest, stamp, key="unranked")
+        builds_payload = {"builds": [], "unranked": unranked}
+        print(f"   {BUILDS_FILE}: unranked ({', '.join(unranked)})")
+    else:
+        builds = published_builds(dest, stamp)
+        builds_payload = {"builds": builds}
+        print(f"   {BUILDS_FILE}: {', '.join(builds)}")
     if dry:
         return
     os.makedirs(dest, exist_ok=True)
@@ -424,9 +447,9 @@ def copy_site(dist, dest, base, dry):
     # (Anita, 2026-10-29, T-1833), so web_wrap.wrap, which adds it, is not used here.
     page = os.path.join(dest, "index.html")
     fm = web_wrap.existing_front_matter(page) or "---\nsitemap: false\n---\n"
-    open(page, "w", encoding="utf-8", newline="").write(fm + page_html(dist, base))
+    open(page, "w", encoding="utf-8", newline="").write(fm + page_html(dist, base, channel))
     with open(os.path.join(dest, BUILDS_FILE), "w", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps({"builds": builds}) + "\n")
+        f.write(json.dumps(builds_payload) + "\n")
 
 
 REDIRECT = """{fm}<!doctype html>
@@ -531,9 +554,11 @@ def range_through_members(base, zid="nyc", name="water_row"):
     return got == raw[s:e] and len(got) == e - s, f"{name}, {e - s} bytes from {len(ks)} member(s), {z1 - z0} fetched"
 
 
-def verify(version, page):
+def verify(version, page, channel=CHANNEL_LIVE):
     ok = True
     base = f"{PUBLIC}/{version}/"
+    page_url = page_url_for(channel)
+    site_path = os.path.join(WEBSITE, *site_dir_for(channel).split("/"))
     terrain = f"{PUBLIC}/{TERRAIN_PREFIX}/index.bin"
     checks = [
         ("the terrain blocks' index is on R2, immutable, with CORS", terrain, {"Origin": "https://anita.garden"},
@@ -548,7 +573,7 @@ def verify(version, page):
          lambda c, h: c == 200 and not h.get("Content-Encoding")),
     ]
     if page:
-        checks.append(("the page carries this version", PAGE, {}, None))
+        checks.append(("the page carries this version", page_url, {}, None))
     for name, url, hd, test in checks:
         try:
             c, h, body = fetch(url, hd)
@@ -573,33 +598,40 @@ def verify(version, page):
     if page:
         # module workers and WASM need the right types from Pages
         try:
-            _, _, body = fetch(PAGE, {})
+            _, _, body = fetch(page_url, {})
             html = body.decode("utf-8", "ignore")
+            if channel == CHANNEL_BETA:
+                has_meta = 'name="tw-channel" content="beta"' in html
+                print(f"   {'PASS' if has_meta else 'FAIL'} beta page has tw-channel=beta meta")
+                ok &= has_meta
             js = html.split('src="./assets/')[1].split('"')[0]
-            c, h, _ = fetch(PAGE + "assets/" + js, {})
+            c, h, _ = fetch(page_url + "assets/" + js, {})
             print(f"   {'PASS' if 'javascript' in (h.get('Content-Type') or '') else 'FAIL'} entry script type {h.get('Content-Type')}")
         except Exception as e:  # noqa: BLE001
             print(f"   FAIL entry script: {e}")
             ok = False
         # T-3707: the account server keeps scores only from a build on the live list
         try:
-            want = json.load(open(os.path.join(WEBSITE, SITE_DIR, BUILDS_FILE), encoding="utf-8"))["builds"][0]
-            _, _, body = fetch(PAGE + f"{BUILDS_FILE}?t={int(datetime.datetime.now().timestamp())}", {})
-            good = json.loads(body.decode("utf-8")).get("builds", [None])[0] == want
-            print(f"   {'PASS' if good else 'FAIL'} {BUILDS_FILE} lists this build ({want}) first")
+            key = "unranked" if channel == CHANNEL_BETA else "builds"
+            want = json.load(open(os.path.join(site_path, BUILDS_FILE), encoding="utf-8"))[key][0]
+            _, _, body = fetch(page_url + f"{BUILDS_FILE}?t={int(datetime.datetime.now().timestamp())}", {})
+            data = json.loads(body.decode("utf-8"))
+            good = data.get(key, [None])[0] == want and (channel != CHANNEL_BETA or data.get("builds") == [])
+            print(f"   {'PASS' if good else 'FAIL'} {BUILDS_FILE} lists this build ({want}) under {key}")
             ok &= good
         except Exception as e:  # noqa: BLE001
             print(f"   FAIL {BUILDS_FILE}: {e}")
             ok = False
-        # T-1707: the old address is a redirect page into the new one
-        try:
-            _, _, body = fetch(OLD_PAGE, {})
-            good = f"../{SITE_DIR}/" in body.decode("utf-8", "ignore")
-            print(f"   {'PASS' if good else 'FAIL'} {OLD_PAGE} redirects to {PAGE}")
-            ok &= good
-        except Exception as e:  # noqa: BLE001
-            print(f"   FAIL old address: {e}")
-            ok = False
+        # T-1707: the old address is a redirect page into the new one (live channel only)
+        if channel == CHANNEL_LIVE:
+            try:
+                _, _, body = fetch(OLD_PAGE, {})
+                good = f"../{SITE_DIR}/" in body.decode("utf-8", "ignore")
+                print(f"   {'PASS' if good else 'FAIL'} {OLD_PAGE} redirects to {PAGE}")
+                ok &= good
+            except Exception as e:  # noqa: BLE001
+                print(f"   FAIL old address: {e}")
+                ok = False
     return ok
 
 
@@ -624,15 +656,18 @@ def upload_terrain_world(dist, dry, root=None):
 
 
 def main():
+    env_ch = os.environ.get("TW_CHANNEL")
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--channel", choices=CHANNELS, default=env_ch if env_ch in CHANNELS else CHANNEL_LIVE, help="publish channel: live (/trainsworld/) or beta (/trainsworld/beta/)")
     ap.add_argument("--version", default=datetime.date.today().isoformat(), help="the R2 prefix, new for every upload (default today)")
+    ap.add_argument("--data-prefix", help="R2 prefix under trainworld/ to reuse or upload packs to (defaults to --version)")
     ap.add_argument("--dist", default=DIST, help="the build to publish (default the 8800 snapshot's)")
     ap.add_argument("--app", help="the app folder the build came from, for its commit and registry (default the dist's parent)")
     ap.add_argument("--smoked", action="store_true", help="smoke passed on this build (checks/smoke.mjs against 8800)")
     ap.add_argument("--allow-dirty", action="store_true")
     ap.add_argument("--resume", action="store_true", help="upload into a version already on R2 (an interrupted upload)")
-    ap.add_argument("--skip-data", action="store_true", help="only the website half (the data at --version is already up)")
+    ap.add_argument("--skip-data", action="store_true", help="only the website half (the data at --version / --data-prefix is already up)")
     ap.add_argument("--jobs", type=int, default=4, help="processes packing the .bin files (claim them in cores.py)")
     ap.add_argument("--verify", action="store_true")
     ap.add_argument("--page", action="store_true", help="with --verify: also check the pushed page")
@@ -642,16 +677,19 @@ def main():
     ap.add_argument("--terrain-dir", help="with --terrain-world: upload this folder of blocks instead of the build's")
     a = ap.parse_args()
     v = a.version
+    data_v = (a.data_prefix or v).strip("/")
+    if not data_v:
+        sys.exit("--data-prefix must not be empty")
 
     if a.terrain_world:
         sys.exit(upload_terrain_world(a.dist, a.dry_run, a.terrain_dir))
 
     if a.verify:
-        sys.exit(0 if verify(v, a.page) else 1)
+        sys.exit(0 if verify(data_v, a.page, a.channel) else 1)
 
-    problems, warnings, info = preflight(a.dist, a.allow_dirty or bool(a.stage), a.app, a.version if a.skip_data else None)
+    problems, warnings, info = preflight(a.dist, a.allow_dirty or bool(a.stage), a.app, data_v if a.skip_data else None)
     if info:
-        summary(info)
+        summary(info, a.channel, data_v)
     for w in warnings:
         print("warning: " + w)
     if problems:
@@ -661,9 +699,11 @@ def main():
         sys.exit(1)
     print("preflight ok\n")
 
+    site_rel = site_dir_for(a.channel)
     if a.stage:
-        copy_site(a.dist, os.path.join(a.stage, SITE_DIR), a.data_base or f"{PUBLIC}/{v}/", False)
-        write_redirects(os.path.join(a.stage, OLD_DIR), False)
+        copy_site(a.dist, os.path.join(a.stage, *site_rel.split("/")), a.data_base or f"{PUBLIC}/{data_v}/", False, a.channel)
+        if a.channel == CHANNEL_LIVE:
+            write_redirects(os.path.join(a.stage, OLD_DIR), False)
         return
 
     if not a.dry_run and not a.smoked:
@@ -679,15 +719,15 @@ def main():
             sys.exit(1)
     else:
         print(f"on R2 now: {', '.join(have) or 'no versions'}")
-        if v in have and not (a.resume or a.skip_data):
-            print(f"version {v} is already on R2: pick a new --version, or --resume an interrupted upload")
+        if data_v in have and not (a.resume or a.skip_data):
+            print(f"version {data_v} is already on R2: pick a new --version/--data-prefix, or --resume an interrupted upload")
             if not a.dry_run:
                 sys.exit(1)
-        if v in have and a.resume and not a.skip_data:
+        if data_v in have and a.resume and not a.skip_data:
             built = sorted(f[:-4] for f in os.listdir(os.path.join(a.dist, "packs")) if f.endswith(".bin") and os.path.exists(os.path.join(a.dist, "packs", f[:-4] + ".json")))
-            why = raw_headers_on_r2(v, ["nyc"] + (built[::max(1, len(built) // 8)] if built else []))
+            why = raw_headers_on_r2(data_v, ["nyc"] + (built[::max(1, len(built) // 8)] if built else []))
             if why:
-                print(f"version {v} cannot be resumed: {why}. Packed .bin would sit beside raw headers mid-upload; pick a new --version")
+                print(f"version {data_v} cannot be resumed: {why}. Packed .bin would sit beside raw headers mid-upload; pick a new --version/--data-prefix")
                 if not a.dry_run:
                     sys.exit(1)
 
@@ -700,16 +740,16 @@ def main():
             sys.exit(1)
 
     packs = os.path.join(a.dist, "packs")
-    dest = f"{REMOTE}/{v}"
+    dest = f"{REMOTE}/{data_v}"
     if not a.skip_data:
         print(f"\ndata -> {dest}")
         # T-2486: the top-level .bin go up packed, with no Content-Encoding (the game inflates them itself)
         if a.dry_run:
             nb = sum(1 for r, _ in files_under(packs) if "/" not in r and r.endswith(".bin"))
-            print(f"   (would pack {nb} .bin files into {os.path.join(STAGE, v, 'bin')})")
-            packed = os.path.join(STAGE, v, "bin")
+            print(f"   (would pack {nb} .bin files into {os.path.join(STAGE, data_v, 'bin')})")
+            packed = os.path.join(STAGE, data_v, "bin")
         else:
-            packed = stage_bins(packs, v, a.jobs)
+            packed = stage_bins(packs, data_v, a.jobs)
         rc = run(RCLONE + ["copy", packed, dest, "--filter", "+ /*.bin", "--filter", "- *"], a.dry_run)
         if rc:
             sys.exit(f"rclone exited {rc}: a 403 naming CreateBucket is a missing --s3-no-check-bucket, SignatureDoesNotMatch a bad secret")
@@ -719,28 +759,32 @@ def main():
             sys.exit(f"rclone exited {rc}")
         if a.dry_run:
             n = sum(1 for r, _ in files_under(packs) if is_gz(r))
-            print(f"   (would compress {n} JSON files into {os.path.join(STAGE, v, 'gz')}, the packed packs' headers from {packed})")
-            gz = os.path.join(STAGE, v, "gz")
+            print(f"   (would compress {n} JSON files into {os.path.join(STAGE, data_v, 'gz')}, the packed packs' headers from {packed})")
+            gz = os.path.join(STAGE, data_v, "gz")
         else:
-            gz = stage_gz(packs, v, packed)
+            gz = stage_gz(packs, data_v, packed)
         rc = run(RCLONE + GZ + ["copy", gz, dest], a.dry_run)
         if rc:
             sys.exit(f"rclone exited {rc}")
 
     print("\nwebsite")
-    copy_site(a.dist, os.path.join(WEBSITE, SITE_DIR), f"{PUBLIC}/{v}/", a.dry_run)
-    write_redirects(os.path.join(WEBSITE, OLD_DIR), a.dry_run)
+    copy_site(a.dist, os.path.join(WEBSITE, *site_rel.split("/")), f"{PUBLIC}/{data_v}/", a.dry_run, a.channel)
+    if a.channel == CHANNEL_LIVE:
+        write_redirects(os.path.join(WEBSITE, OLD_DIR), a.dry_run)
     record_release(a.dist, info["app"], a.dry_run)
 
     if not a.dry_run and not a.skip_data:
         print("\nverifying the data")
-        verify(v, False)
+        verify(data_v, False, a.channel)
     print("\nNOT COMMITTED. In the website repo:")
-    print(f"   git -C ../website add {SITE_DIR}/ {OLD_DIR}/")
+    add_dirs = f"{SITE_DIR}/ {OLD_DIR}/" if a.channel == CHANNEL_LIVE else f"{site_rel}/"
+    print(f"   git -C ../website add {add_dirs}")
     print('   git -C ../website commit -m "anitabuilder"')
     print("   git -C ../website push")
-    print(f"Then, once Pages has built: python trainworld/tools/deploy.py --verify --page --version {v}")
-    print(f"and {PAGE}")
+    ch_flag = f" --channel {a.channel}" if a.channel != CHANNEL_LIVE else ""
+    dp_flag = f" --data-prefix {data_v}" if data_v != v else ""
+    print(f"Then, once Pages has built: python trainworld/tools/deploy.py --verify --page --version {v}{dp_flag}{ch_flag}")
+    print(f"and {page_url_for(a.channel)}")
 
 
 if __name__ == "__main__":

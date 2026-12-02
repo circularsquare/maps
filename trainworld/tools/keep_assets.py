@@ -21,6 +21,7 @@ import time
 
 MANIFEST = "build-files.json"
 DIRS = ("assets", "fonts")
+PROTECTED_PREFIXES = ("beta/",)
 KEEP_DAYS = 2
 
 
@@ -29,7 +30,9 @@ def present(root):
     for d in DIRS:
         for r, _, fs in os.walk(os.path.join(root, d)):
             for f in fs:
-                out.add(os.path.relpath(os.path.join(r, f), root).replace(os.sep, "/"))
+                rel = os.path.relpath(os.path.join(r, f), root).replace(os.sep, "/")
+                if not rel.startswith(PROTECTED_PREFIXES):
+                    out.add(rel)
     return out
 
 

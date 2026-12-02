@@ -7,8 +7,7 @@
 // The picture is painted by shonei-server (trainworld_community_preview.go); the card is its public
 // GET /trainworld/community/<id>. Notes and deploy steps: trainworld/notes/T-3738.md.
 
-const SHARE_PATH = /^\/trainsworld\/s\/([a-z2-9]{8})\/?$/;
-const GAME = "/trainsworld/";
+const SHARE_PATH = /^\/trainsworld\/(beta\/)?s\/([a-z2-9]{8})\/?$/;
 /** how long a previewer waits on us for the server's card before the stub goes out with the game's own tags */
 const CARD_TIMEOUT_MS = 1500;
 /** the card is cached at the edge this long; a share stopped meanwhile still 404s its picture */
@@ -38,12 +37,12 @@ async function getCard(api, id) {
 }
 
 /** the game's address for a share: only the id and the preview flag are carried over, so nothing in the link reaches the page */
-function gameAddress(url, id) {
-  return `${GAME}?share=${id}${url.searchParams.has("community") ? "&community" : ""}`;
+function gameAddress(url, game, id) {
+  return `${game}?share=${id}${url.searchParams.has("community") ? "&community" : ""}`;
 }
 
 /** the game's page as a stub: its meta tags (with the share's in them), a redirect, and nothing else */
-function stub(page, card, id, go, api, site) {
+function stub(page, card, game, id, go, api, site) {
   const set = (value) => ({ element(e) { e.setAttribute("content", value); } });
   const gone = { element(e) { e.remove(); } };
   let r = new HTMLRewriter()
@@ -51,7 +50,7 @@ function stub(page, card, id, go, api, site) {
     .on('meta[http-equiv="Content-Security-Policy"]', gone) // its script-src would stop the redirect below
     .on("body", { element(e) { e.setInnerContent(""); } })
     .on("head", { element(e) { e.append(`<script>location.replace(${JSON.stringify(go)})</script><noscript><meta http-equiv="refresh" content="0;url=${go}"></noscript>`, { html: true }); } })
-    .on('meta[property="og:url"]', set(`${site}/trainsworld/s/${id}`));
+    .on('meta[property="og:url"]', set(`${site}${game}s/${id}`));
   if (card) {
     const { title, description } = tagsFor(card);
     const image = `${api}/trainworld/community/${id}/${card.rev}/preview.png`;
@@ -71,18 +70,18 @@ export default {
     const url = new URL(request.url);
     const m = SHARE_PATH.exec(url.pathname);
     if (!m || (request.method !== "GET" && request.method !== "HEAD")) return fetch(request);
-    const id = m[1], go = gameAddress(url, id);
+    const game = `/trainsworld/${m[1] || ""}`, id = m[2], go = gameAddress(url, game, id);
     const api = (env.SHARE_API || "https://market.anita.garden").replace(/\/$/, "");
     const site = (env.SITE || "https://anita.garden").replace(/\/$/, "");
     // any failure below sends the player on to the game, which is all the link has to do
     const toGame = () => Response.redirect(new URL(go, url).href, 302);
     try {
-      const pending = fetch(new URL(GAME, site), { headers: { accept: "text/html" } });
+      const pending = fetch(new URL(game, site), { headers: { accept: "text/html" } });
       let card = null;
       try { card = await getCard(api, id); } catch { /* slow, down or not JSON: the game's own tags */ }
       const page = await pending;
       if (!page.ok || !(page.headers.get("content-type") ?? "").includes("text/html")) return toGame();
-      const out = stub(page, card, id, go, api, site);
+      const out = stub(page, card, game, id, go, api, site);
       return new Response(out.body, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": card ? "public, max-age=300" : "no-store" } });
     } catch { return toGame(); }
   },
