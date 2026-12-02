@@ -350,14 +350,27 @@ export class BusRoads {
     if (!this.need(x0, y0, x1, y1)) return none(false);
     this.fresh();
     const t0 = performance.now();
-    // the nearest streets by each end (the nearest alone can be a stub joined to nothing)
-    // (one a road: a segment touching one taken, as a curved road's next one does, is skipped)
+    // the nearest streets by each end (the nearest alone can be a stub joined to nothing);
+    // skip only a continuation of the same road at a shared node, keeping perpendicular cross-streets
+    const cosSame = Math.cos(minTurn);
     const near = (x: number, y: number) => {
-      const out: Snap[] = [], seen = new Set<number>(), g = this.graph;
+      const out: Snap[] = [], seen = new Map<number, [number, number][]>(), g = this.graph;
+      const sameAt = (n: number, ux: number, uy: number) =>
+        seen.get(n)?.some(([vx, vy]) => Math.abs(ux * vx + uy * vy) >= cosSame) ?? false;
+      const mark = (n: number, ux: number, uy: number) => {
+        const list = seen.get(n);
+        if (list) list.push([ux, uy]);
+        else seen.set(n, [[ux, uy]]);
+      };
       for (const s of g.snapsWithin(x, y, SNAP_M / mpu, !motorways)) {
-        const a = g.ea[s.edge], b = g.eb[s.edge], touches = seen.has(a) || seen.has(b);
-        seen.add(a).add(b);
-        if (touches) continue;
+        const a = g.ea[s.edge], b = g.eb[s.edge];
+        const dx = g.gx[b] - g.gx[a], dy = g.gy[b] - g.gy[a], l = Math.hypot(dx, dy);
+        if (l === 0) continue;
+        const ux = dx / l, uy = dy / l;
+        const same = sameAt(a, ux, uy) || sameAt(b, ux, uy);
+        mark(a, ux, uy);
+        mark(b, ux, uy);
+        if (same) continue;
         out.push(s);
         if (out.length >= TRAM_ALTS) break;
       }
