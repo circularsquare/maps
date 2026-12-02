@@ -221,7 +221,7 @@ function StationBar() {
   const tram = stationOnTram.value;
   const len = tram ? buildTramPlatform : buildPlatform;
   const kind = stationChoice.value;
-  const applies = stationKind.value === "rail" || stationKind.value === "tram";
+  const applies = kind === "auto" || stationKind.value === "rail" || stationKind.value === "tram";
   const [open, setOpen] = useState(false);
   const visible = allStationKinds().filter(([k]) => stationKindShown(k));
   const hasKinds = visible.length > 1;
@@ -241,7 +241,7 @@ function StationBar() {
         {hasKinds && kinds((k) => (stationChoice.value = k), " tb-wide")}
         {/* on a phone the kind is one button that opens the choices above the bar, as the track type; hidden when only Train is left (T-4481) */}
         {hasKinds && <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: KIND_COLOUR[kind] }} onClick={() => setOpen(!open)}><KindIcon /></button>}
-        {/* T-5033: under a kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move */}
+        {/* T-5033, T-5251: under an explicit kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move; Auto keeps them active */}
         <>
           <span class={"tb-wide" + (applies && stationTemplate.value !== "draw" ? "" : " dim")}>{t("toolBar.platformLength")}</span>
           <Stepper value={carsText(Math.round(len.value / CAR_M))} wide disabled={!applies || stationTemplate.value === "draw"} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
@@ -278,7 +278,7 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
           <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} disabled={disabled} onClick={() => (stationTemplate.value = k)}><I /></button>
         ))}
       </div>
-      {on !== "single" && on !== "draw" && wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
+      {wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled || on === "single" || on === "draw"} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
         const to = Math.max(2, Math.min(MAX_TRACKS, n + s));
         if (to === n) return false;
         stationTracksManual = true;

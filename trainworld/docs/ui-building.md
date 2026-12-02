@@ -171,8 +171,8 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   both legs when the narrow-tip centre-to-centre gap is at least 6 m; **Draw platform** is gated off for v0.5 via `DRAW_PLATFORM_ENABLED = false`, T-5162 / T-5166), and
   with Side platforms or Island platform picked, once the game has a piece of 3 or more tracks, the track count stepper
   (**2 tracks** to 16, hover "Tracks the station covers"; `build.stationTracks`, T-4774; picking 3 or more tracks in the
-  track bar sets it to that count until stepped manually, T-5160). They apply
-  to a train station or tram stop; under BRT station or Port (or Auto over one) they stay in place, greyed [T-5033]. Each
+  track bar sets it to that count until stepped manually, T-5160); under **Single platform** (once shown) it stays in place, greyed [T-5251]. They apply
+  to a train station or tram stop (and stay active under **Auto** [T-5251]); under BRT station or Port they stay in place, greyed [T-5033]. Each
   kind places only its own: a train station snaps to train track only (never tram track), a tram stop to tram track only,
   and on open ground a train station brings regular or high-speed track (the track bar's high speed) and a tram stop tram
   track, whatever type the track tool has picked [T-4010]. Tram stops and train stations each keep their own length (tram
