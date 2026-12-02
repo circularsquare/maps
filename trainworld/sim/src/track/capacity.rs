@@ -1130,17 +1130,26 @@ pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
     out
 }
 
-/// Whether any ok rail line's live runs use `track` on piece `piece`.
+/// Whether rail line `l` is actively running (constructed, ok, non-bus, with tph > 0 in some slot).
+pub fn line_active_rail(net: &Network, l: usize, ls: &LineSvc) -> bool {
+    ls.ok
+        && ls.running
+        && !ls.is_bus()
+        && (net.line_tph.get(l).is_some_and(|t| t.iter().any(|&v| v > 0.0))
+            || net.line_tph_rest.get(l).is_some_and(|t| t.iter().any(|&v| v > 0.0)))
+}
+
+/// Whether any actively running rail line's live runs use `track` on piece `piece`.
 pub fn track_in_use(net: &Network, lines: &[LineSvc], piece: u32, track: TrackId) -> bool {
     net.lines_on_edge(piece).iter().any(|&l| {
-        let Some(ls) = lines.get(l as usize).filter(|ls| ls.ok && !ls.is_bus()) else { return false };
+        let Some(ls) = lines.get(l as usize).filter(|ls| line_active_rail(net, l as usize, ls)) else { return false };
         ls.runs.iter().take(ls.live_runs()).any(|run| run.segs.iter().any(|&p| net.d_live(p.edge()) && net.d_track(p.edge()) == track))
     })
 }
 
-/// T-5121 (Stage 4): append `crossings_info` rows (`[x, y, kind, level, built, trams]`) for every
-/// crossover diamond crossing, using the same visibility and loose-crossing rules as `net.crossings`
-/// (with per-track usage) and deduplicating coincident diamonds at the same point.
+/// T-5121 (Stage 4), T-5204: append `crossings_info` rows (`[x, y, kind, level, built, trams]`) for
+/// every crossover diamond crossing where active running rail lines use BOTH crossed tracks,
+/// deduplicating coincident diamonds at the same point.
 pub fn append_diamond_crossings(net: &Network, lines: &[LineSvc], out: &mut Vec<f64>) {
     let diamonds = crossover_diamonds(net);
     if diamonds.is_empty() {
@@ -1149,20 +1158,12 @@ pub fn append_diamond_crossings(net: &Network, lines: &[LineSvc], out: &mut Vec<
     let mut rows: Vec<[f64; 6]> = vec![];
     for d in diamonds {
         let built = net.edge_built[d.e1 as usize] && net.edge_built[d.e2 as usize];
-        let (u1, u2) = if built { (track_in_use(net, lines, d.e1, d.track1), track_in_use(net, lines, d.e2, d.track2)) } else { (false, false) };
-        let kind = if built && u1 != u2 { 2.0 } else { 0.0 };
-        if built && kind == 0.0 && !(u1 && u2) {
+        if !built || !track_in_use(net, lines, d.e1, d.track1) || !track_in_use(net, lines, d.e2, d.track2) {
             continue;
         }
-        let row = [d.x, d.y, kind, d.level, built as u8 as f64, net.crossing_trams(d.e1, d.e2) as f64];
+        let row = [d.x, d.y, 0.0, d.level, 1.0, net.crossing_trams(d.e1, d.e2) as f64];
         let near = 0.5 * net.k_at(d.y);
-        if let Some(prev) = rows.iter_mut().find(|r| (r[0] - row[0]).abs() <= near && (r[1] - row[1]).abs() <= near && (r[3] - row[3]).abs() <= 1e-3) {
-            // Prefer blueprint (loud, built=0) over built; among built, prefer active (kind=0) over loose (kind=2).
-            let better = (row[4] < prev[4]) || (row[4] == prev[4] && row[2] < prev[2]);
-            if better {
-                *prev = row;
-            }
-        } else {
+        if !rows.iter().any(|r| (r[0] - row[0]).abs() <= near && (r[1] - row[1]).abs() <= near && (r[3] - row[3]).abs() <= 1e-3) {
             rows.push(row);
         }
     }
@@ -1238,14 +1239,13 @@ fn build_crossover_diamonds(
     }
 }
 
-/// T-1966: the junction moves that cross at the same level (the pairs `build_nodes` loads each
-/// other's junction resource with), over every line that is ok, running or not, for the map's
-/// train guard: per pair, the node and each move's arriving and leaving path entries as its run
-/// lists them.
+/// T-1966, T-5204: the junction moves that cross at the same level (the pairs `build_nodes` loads
+/// each other's junction resource with), over actively running rail lines: per pair, the node and
+/// each move's arriving and leaving path entries as its run lists them.
 pub fn move_conflicts(net: &Network, lines: &[LineSvc]) -> Vec<(u32, [PathEntry; 4])> {
     let mut moves: Vec<(u32, f64, f64, PathEntry, PathEntry)> = vec![]; // node, pA, pB, in entry, out entry
-    for ls in lines {
-        if !ls.ok || ls.is_bus() {
+    for (l, ls) in lines.iter().enumerate() {
+        if !line_active_rail(net, l, ls) {
             continue;
         }
         for run in ls.runs.iter().take(ls.live_runs()) {
@@ -1291,11 +1291,14 @@ pub fn conflict_nodes(net: &Network, lines: &[LineSvc]) -> Vec<u32> {
     nodes
 }
 
-/// T-3745: the edges some rail line (ok, not a bus) runs over, sorted. A flat crossing needs a line
-/// on both its edges to hold anything.
+/// T-3745, T-5204: the edges some actively running rail line runs over, sorted. A flat crossing
+/// needs active running lines on both its edges to hold anything.
 pub fn edges_in_use(net: &Network, lines: &[LineSvc]) -> Vec<u32> {
     let mut edges: Vec<u32> = vec![];
-    for ls in lines.iter().filter(|l| l.ok && !l.is_bus()) {
+    for (l, ls) in lines.iter().enumerate() {
+        if !line_active_rail(net, l, ls) {
+            continue;
+        }
         for run in ls.runs.iter().take(ls.live_runs()) {
             edges.extend(run.segs.iter().filter(|p| net.d_live(p.edge())).map(|&p| net.d_piece(p.edge())));
         }

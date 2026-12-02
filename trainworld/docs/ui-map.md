@@ -445,18 +445,15 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   (built):
   - A **flat crossing** (an X) and a **flat junction** (a fork, a node with three or more track ends
     and no station, not a flyover, where two moves through it can cross at its level by the rule of
-    track-and-service.md 6.2: T-3103, `capacity::junction_crosses`, so no badge where every move merges or diverges; on built track also none until two moves lines run cross there, or, for a crossing, until a line is on an edge: T-3745, `capacity::conflict_nodes`, `edges_in_use`, and with a line on one edge only the X is amber, hover "Only one of these tracks has a line", since no train waits there and the player may not have meant the crossing: T-2761, `crossings_info` kind 2, `M_LOOSE`; blueprint marks and the drawing preview always show) in a round badge with a thin ring. On blueprint track and in the
-    drawing tool's preview (the crossings and junctions the new track would make, from the track
-    model) the badge is big: radius 7 px at zoom 9, 11 at 12, 15 at 15. On built track it is small
+    track-and-service.md 6.2: T-3103, `capacity::junction_crosses`, so no badge where every move merges or diverges; shown only when active running rail lines actually use both crossing or merging tracks so the junction restricts capacity: T-5204, `capacity::line_active_rail`, `conflict_nodes`, `edges_in_use`, `track_in_use`; unused, blueprint-only, single-line and drawing-preview flat crossings and junctions are hidden) in a round badge with a thin ring. On built track it is small
     and quiet from zoom 11, at 85% opacity: 7.5 px at zoom 14, following the square root of the
     map's scale as the ridership circles do (halved two zoom levels out), held between 4.5 and 9.5
     px (`quietBadgeRadius`, T-1772). Its ring and glyph are in the
-    Elevation colour of the level the meeting is on [T-673]. A junction is built once three of its ends are, a crossing
-    once both tracks are. A crossing the model refuses (on a ramp, the tracks less than a level
+    Elevation colour of the level the meeting is on [T-673]. A crossing the model refuses (on a ramp, the tracks less than a level
     apart; [track-and-service.md](track-and-service.md) "The graph") is a red X, hover "Tracks cross
     on a ramp less than a level apart" [T-2226]. Where tram track crosses rail, the X's tram stroke stops short
     either side of the rail's, and where two tram tracks cross both stop short of the centre (hover "Trams yield
-    here"), on built track and in the drawing tool's preview alike (`Network::crossing_trams`) [T-3062, T-3535].
+    here") (`Network::crossing_trams`) [T-3062, T-3535].
   - **One-way track no train can use** [T-3164, `Network::node_unusable`]: at a node with no station
     and two or more track ends, one-way single track pointing in with no move on, or pointing out
     with no move into it, gets a red badge with two arrows, pointing at each other or apart, sized

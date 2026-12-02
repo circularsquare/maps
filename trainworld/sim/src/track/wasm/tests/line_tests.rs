@@ -176,38 +176,97 @@ fn stops_at_one_station_make_a_one_stop_line() {
 fn crossing_and_junction_marks() {
     let mut a = api();
     let line = |x0: f64, y0: f64, x1: f64, y1: f64| -> Vec<f64> { free(x0, y0).iter().chain(free(x1, y1).iter()).copied().collect() };
+    let node_crosses = |a: &mut TrackApi, id: u32| -> bool {
+        let ni = a.nodes_info_of(&[id]);
+        ni.len() >= 10 && ((ni[6] as u8) & 2) != 0
+    };
+    let construct_all = |a: &mut TrackApi| {
+        let es: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize]).collect();
+        let ns: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0 && !a.w.net.station_built(n)).collect();
+        if !es.is_empty() || !ns.is_empty() {
+            assert_eq!(a.construct(&es, &ns), 0, "{}", a.issues());
+        }
+    };
+    let station_at = |a: &mut TrackApi, x: f64, y: f64, name: &str| -> u32 {
+        let n = (0..a.w.net.node_count() as u32)
+            .find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - x).hypot(a.w.net.node_y[n as usize] - y) < 5.0)
+            .unwrap();
+        assert_eq!(a.add_station(1, n, x, y, 200, name.into()), 0, "{}", a.issues());
+        n
+    };
+    let add_line = |a: &mut TrackApi, name: &str, stops: &[u32], trains: u32| -> u32 {
+        let id = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(id, stops, trains, trains, trains, 30.0, 120.0, 6, 0xe00000, name.into()), 0, "{}", a.issues());
+        id
+    };
+
+    // --- Part 1: Flat crossing (X) ---
     assert_eq!(a.add_route(&line(0.0, 0.0, 1000.0, 0.0), &[], 2, false), 0);
-    // a route across it: the preview names the crossing, nothing is made
+    // T-5204: preview across bare track emits no X badge
     assert_eq!(a.preview_route(&line(500.0, -300.0, 500.0, 300.0), &[], 2, false)[0], 1.0);
-    let m = a.preview_marks();
-    assert_eq!(m.len(), 4, "{m:?}");
-    assert!((m[0] - 500.0).abs() < 1.0 && m[1].abs() < 1.0 && m[2] == 0.0 && m[3] == 0.0, "rail over rail: no trams {m:?}");
-    assert!(a.crossings_info().is_empty());
+    assert!(a.preview_marks().is_empty(), "accepted preview emits no X mark");
     assert_eq!(a.add_route(&line(500.0, -300.0, 500.0, 300.0), &[], 2, false), 0);
+    // Blueprint crossing with no lines: hidden
+    assert!(a.crossings_info().is_empty(), "blueprint crossing is hidden");
+    assert!(a.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
+
+    // Place 4 stations at the ends of the two crossing tracks, still blueprint
+    let w = station_at(&mut a, 0.0, 0.0, "W");
+    let e = station_at(&mut a, 1000.0, 0.0, "E");
+    let s = station_at(&mut a, 500.0, -300.0, "S");
+    let n = station_at(&mut a, 500.0, 300.0, "N");
+    // Two blueprint lines crossing: still hidden because neither is running
+    let l1 = add_line(&mut a, "EW", &[w, e], 4);
+    let l2 = add_line(&mut a, "NS", &[s, n], 4);
+    assert!(a.crossings_info().is_empty(), "blueprint lines emit no X mark");
+    assert!(a.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
+
+    // Construct everything: both lines now actively running -> X mark shows (kind=0, built=1)
+    construct_all(&mut a);
     let c = a.crossings_info();
-    assert_eq!(c.len(), 6);
-    assert_eq!(&c[2..], &[0.0, 0.0, 0.0, 0.0], "a flat crossing at level 0, not built, no trams");
-    // T-3535: tram track across rail: the preview's crossing counts the tram as the placed one does
-    a.set_route_kind(TrackKind::Tram as u8);
-    assert_eq!(a.preview_route(&line(800.0, -300.0, 800.0, 300.0), &[], 2, false)[0], 1.0, "{}", a.issues());
-    let m = a.preview_marks();
-    assert!(m.chunks(4).any(|r| (r[0] - 800.0).abs() < 1.0 && r[2] == 0.0 && r[3] == 1.0), "tram over rail: one tram {m:?}");
-    assert_eq!(a.add_route(&line(800.0, -300.0, 800.0, 300.0), &[], 2, false), 0, "{}", a.issues());
-    assert!(a.crossings_info().chunks(6).any(|r| (r[0] - 800.0).abs() < 1.0 && r[5] == 1.0), "placed: one tram");
-    // tram across tram: two
-    assert_eq!(a.preview_route(&line(700.0, 150.0, 900.0, 150.0), &[], 2, false)[0], 1.0, "{}", a.issues());
-    assert!(a.preview_marks().chunks(4).any(|r| (r[0] - 800.0).abs() < 1.0 && r[3] == 2.0), "tram over tram: two");
-    a.set_route_kind(TrackKind::Regular as u8);
-    // rail track across tram: one
-    assert_eq!(a.preview_route(&line(700.0, 200.0, 900.0, 200.0), &[], 2, false)[0], 1.0, "{}", a.issues());
-    assert!(a.preview_marks().chunks(4).any(|r| (r[0] - 800.0).abs() < 1.0 && r[3] == 1.0), "rail over tram: one");
-    // a route leaving the first track: a flat junction at its start, flying none
-    let e = a.edges_info()[0];
-    let from_edge = [2.0, e, 200.0, 0.0, 0.0];
-    let ends: Vec<f64> = from_edge.iter().chain(free(200.0, -600.0).iter()).copied().collect();
-    assert_eq!(a.preview_route(&ends, &[], 2, false)[0], 1.0);
-    let m = a.preview_marks();
-    assert!(m.chunks(4).any(|r| r[2] == 1.0 && (r[0] - 200.0).abs() < 1.0), "{m:?}");
+    assert_eq!(c.len(), 6, "two active crossing lines show one X mark: {c:?}");
+    assert_eq!(&c[2..], &[0.0, 0.0, 1.0, 0.0], "active flat crossing at level 0, built, no trams");
+    assert!(a.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
+
+    // Set one line to 0 trains: only 1 active line -> X mark hides
+    assert_eq!(a.set_line_with_trains(l2, &[s, n], 0, 0, 0, 30.0, 120.0, 6, 0x0000e0, "NS".into()), 0);
+    assert!(a.crossings_info().is_empty(), "crossing with 0-train line on one side is hidden");
+    assert!(a.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
+    let _ = l1;
+
+    // --- Part 2: Flat Y junction (Y) ---
+    let mut b = api();
+    assert_eq!(b.add_route(&line(0.0, 0.0, 2000.0, 0.0), &[], 2, false), 0);
+    let trunk_e = b.edges_info()[0];
+    let from_edge = [2.0, trunk_e, 1000.0, 0.0, 0.0];
+    let branch_ends: Vec<f64> = from_edge.iter().chain(free(2000.0, -600.0).iter()).copied().collect();
+    // Preview of branch emits no Y badge
+    assert_eq!(b.preview_route(&branch_ends, &[], 2, false)[0], 1.0);
+    assert!(b.preview_marks().is_empty(), "accepted branch preview emits no Y mark");
+    assert_eq!(b.add_route(&branch_ends, &[], 2, false), 0);
+    let j = (0..b.w.net.node_count() as u32)
+        .find(|&id| b.w.net.node_ok(id) && b.w.net.node_ports[id as usize].n >= 3)
+        .unwrap();
+    // Bare blueprint Y junction: hidden
+    assert!(!node_crosses(&mut b, j), "blueprint Y junction is hidden");
+
+    let st_t = station_at(&mut b, 0.0, 0.0, "Trunk");
+    let st_a = station_at(&mut b, 2000.0, 0.0, "Main");
+    let st_b = station_at(&mut b, 2000.0, -600.0, "Branch");
+    construct_all(&mut b);
+    // Built Y junction with 0 lines: hidden
+    assert!(!node_crosses(&mut b, j), "built unused Y junction is hidden");
+    // 1 active line on main trunk only: hidden
+    let _la = add_line(&mut b, "A", &[st_t, st_a], 4);
+    assert!(!node_crosses(&mut b, j), "single-line Y junction is hidden");
+    // 2nd active line on branch: crossing moves at Y -> Y mark shows!
+    let lb = add_line(&mut b, "B", &[st_t, st_b], 4);
+    assert!(node_crosses(&mut b, j), "two active merging/crossing lines show Y mark");
+    assert!(b.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
+    // Set 2nd line to 0 trains: Y mark hides again!
+    assert_eq!(b.set_line_with_trains(lb, &[st_t, st_b], 0, 0, 0, 30.0, 120.0, 6, 0x00e000, "B".into()), 0);
+    assert!(!node_crosses(&mut b, j), "Y junction with 0-train 2nd line is hidden");
+    assert!(b.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
 }
 
 #[test]

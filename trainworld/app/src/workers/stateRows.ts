@@ -392,17 +392,19 @@ export class StateRows {
     };
     for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
       const id = li[i], ok = li[i + 2] === 1, running = li[i + 3] === 1;
+      const active = ok && running && (li[i + 5] > 0 || li[i + 6] > 0 || li[i + 7] > 0);
       const isBus = a.is_bus(id) || a.is_ferry(id);
       bus.set(id, isBus);
       const prev = this.lineKept.get(id);
-      if (!(linesAll || !prev || dirty.has(id) || prev.row.ok !== ok || prev.row.running !== running)) continue;
+      const prevActive = !!prev && prev.row.ok && prev.row.running && prev.row.tph.some((v) => v > 0);
+      if (!(linesAll || !prev || dirty.has(id) || prev.row.ok !== ok || prev.row.running !== running || prevActive !== active)) continue;
       fresh.add(id);
       const h = readHeavy(a, id, ok);
       heavies.set(id, h);
-      // (a line that stops or starts counting, ok or running, moves what its track derives from the lines, such as a
+      // (a line that stops or starts counting, ok, running, or active tph, moves what its track derives from the lines, such as a
       // junction's crossing moves, with no entry of its path moving: its whole track is read again. T-4291: so does one
       // whose trains start or stop running back (one way, a loop), which takes or gives its own way back's moves)
-      const flip = !!prev && (prev.row.ok !== ok || prev.row.running !== running || (!isBus && (prev.row.oneWay !== a.line_one_way(id) || prev.row.oneWayByTrack !== a.line_one_way_by_track(id) || prev.row.loopKind !== a.line_loop(id))));
+      const flip = !!prev && (prev.row.ok !== ok || prev.row.running !== running || prevActive !== active || (!isBus && (prev.row.oneWay !== a.line_one_way(id) || prev.row.oneWayByTrack !== a.line_one_way_by_track(id) || prev.row.loopKind !== a.line_loop(id))));
       if (!isBus) {
         const prevBack = prev ? backPathOf(prev.heavy.runRows) : undefined, curBack = backPathOf(h.runRows);
         for (const [oldP, newP] of [[prev?.heavy.path, h.path], [prev?.heavy.planPath, h.planPath], [prevBack, curBack]] as const) {

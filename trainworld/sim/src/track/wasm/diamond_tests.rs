@@ -104,11 +104,8 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     assert!((d.x - 1000.0).abs() < 1.0, "diamond x near 1000: {}", d.x);
     assert!((d.y - 2.0 * a.w.net.k_at(0.0)).abs() < 0.5, "diamond y on slot 1 (+2 m): {}", d.y);
 
-    // Blueprint diamond shows as kind 0 (built=0) X mark even with no lines.
-    let cx_bp = a.crossings_info();
-    assert_eq!(cx_bp.len(), 6, "one blueprint X mark: {cx_bp:?}");
-    assert_eq!(cx_bp[2], 0.0);
-    assert_eq!(cx_bp[4], 0.0);
+    // T-5204: blueprint diamond emits no X mark until active running lines use both crossed tracks.
+    assert!(a.crossings_info().is_empty(), "blueprint diamond mark is hidden");
     kept_ok(&mut a);
 
     // Construct track: with no lines, built diamond mark is hidden.
@@ -157,11 +154,9 @@ fn t5121_s4_non_adjacent_crossover_conflicts_only_crossed_slot() {
     let uses_xo = a.w.svc.lines[l_xo as usize].runs[0].segs.iter().any(|&p| a.w.net.d_piece(p.edge()) == xo);
     assert!(uses_xo, "North-South line must use crossover single {xo}");
 
-    // With only the crossover line running (no line on slot 1), built mark is kind=2 (loose amber X),
+    // T-5204: with only the crossover line running (no line on slot 1), diamond mark is hidden,
     // and there is NO Crossing capacity resource yet.
-    let cx_one = a.crossings_info();
-    assert_eq!(cx_one.len(), 6, "one loose X mark when only crossover has a line: {cx_one:?}");
-    assert_eq!(cx_one[2], 2.0, "kind 2 (loose) when only one side has a line");
+    assert!(a.crossings_info().is_empty(), "single-side diamond mark is hidden");
     assert!(!a.w.svc.cap.res.iter().any(|r| r.kind == ResKind::Crossing), "no crossing resource with only one side used");
     kept_ok(&mut a);
 
@@ -224,7 +219,7 @@ fn t5121_s4_outer_to_outer_crossover_makes_two_diamonds() {
     ys.sort_by(|a, b| a.total_cmp(b));
     assert!((ys[0] - (-2.0)).abs() < 0.3 && (ys[1] - 2.0).abs() < 0.3, "diamonds on +2 m and -2 m: {ys:?}");
     assert!((diamonds[0].x - diamonds[1].x).abs() > 30.0, "two diamonds at distinct x along S-curve: {diamonds:?}");
-    assert_eq!(a.crossings_info().len(), 12, "two distinct blueprint X marks");
+    assert!(a.crossings_info().is_empty(), "blueprint diamonds emit no X marks (T-5204)");
     kept_ok(&mut a);
 }
 
@@ -245,7 +240,7 @@ fn t5121_s4_multi_piece_crossover_makes_one_diamond_no_duplicate() {
     let diamonds = crossover_diamonds(&a.w.net);
     assert_eq!(diamonds.len(), 1, "exactly one diamond even when crossing falls on plain joint: {diamonds:?}");
     assert!((diamonds[0].x - 500.0).abs() < 1.0, "diamond x at 500: {}", diamonds[0].x);
-    assert_eq!(a.crossings_info().len(), 6);
+    assert!(a.crossings_info().is_empty(), "blueprint diamond emits no X mark (T-5204)");
     kept_ok(&mut a);
 }
 
@@ -263,7 +258,7 @@ fn t5121_s4_scissors_crossover_diamond_and_parallel_non_crossing() {
     assert_eq!(diamonds.len(), 1, "scissors must create 1 diamond between xo1 and xo2: {diamonds:?}");
     assert_eq!((diamonds[0].e1, diamonds[0].e2), (xo1, xo2));
     assert!((diamonds[0].x - 500.0).abs() < 1.0 && diamonds[0].y.abs() < 0.5, "scissors diamond at centre: {:?}", diamonds[0]);
-    assert_eq!(a.crossings_info().len(), 6, "one blueprint X mark for scissors");
+    assert!(a.crossings_info().is_empty(), "blueprint scissors diamond emits no X mark (T-5204)");
     let gc = a.guard_conflicts();
     assert_eq!(gc[0], 1.0, "scissors included in guard_conflicts: {gc:?}");
     kept_ok(&mut a);

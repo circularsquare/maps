@@ -45,10 +45,11 @@ fn y_junction(a: &mut TrackApi, y: f64, main: u8, branch: u8) -> u32 {
 #[test]
 fn t3103_badge_only_where_moves_cross() {
     let mut a = api();
-    // double track splitting: one direction's branch move crosses the other's main track
+    // double track splitting: one direction's branch move crosses the other's main track,
+    // but with no active running lines the map badge flag stays 0 (T-5204)
     let j = y_junction(&mut a, 0.0, 2, 2);
     assert!(junction_crosses(&a.w.net, j));
-    assert_eq!(flags(&a, j), 2);
+    assert_eq!(flags(&a, j), 0);
     // T-3137: a single stub off double track joins the track on its own side, so runs one way and
     // crosses nothing; a station at its end makes it a two-way branch, whose trains back cross
     let j = y_junction(&mut a, 3000.0, 2, 1);
@@ -92,9 +93,9 @@ fn t3103_preview_marks_only_crossing_junctions() {
         assert_eq!(a.add_route(&ends(free(0.0, y), free(3000.0, y)), &[], tracks, false), 0, "{}", a.issues());
         let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, y).1 < 1.0).unwrap();
         assert_eq!(a.preview_route(&ends([2.0, e as f64, 1000.0, y, 0.0], free(2000.0, y - 600.0)), &[], tracks, false)[0], 1.0, "{}", a.issues());
+        // T-5204: accepted route previews emit no geometric Y badges
         let m = a.preview_marks();
-        let marked = m.chunks(4).any(|r| r[2] == 1.0 && (r[0] - 1000.0).abs() < 1.0);
-        assert_eq!(marked, tracks == 2, "tracks {tracks}: {m:?}");
+        assert!(!m.chunks(4).any(|r| r[2] == 1.0), "tracks {tracks}: no preview Y badge: {m:?}");
     }
 }
 
@@ -389,7 +390,7 @@ fn t3092_no_room_falls_back_flat() {
     let to = ends([2.0, e as f64, 1000.0, 0.0, 0.0], free(1250.0, 150.0));
     assert_eq!(a.preview_route(&to, &[], 2, true)[0], 1.0, "{}", a.issues());
     assert_eq!(a.route_flyovers_flat(), 1);
-    assert!(a.preview_marks().chunks(4).any(|r| r[2] == 1.0), "the flat badge shows");
+    assert!(!a.preview_marks().chunks(4).any(|r| r[2] == 1.0), "no geometric preview Y badge (T-5204)");
     assert_eq!(a.add_route(&to, &[], 2, true), 0, "{}", a.issues());
     assert_eq!(a.route_flyovers_flat(), 1);
     let js = junctions(&a);

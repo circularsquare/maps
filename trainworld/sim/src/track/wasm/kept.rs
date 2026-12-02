@@ -299,11 +299,12 @@ fn line_units(w: &TrackWorld, l: usize, weight: f64) -> LineK {
     }
     let road = if ok && n.is_bus(l as u32) { n.bus_road_m(l as u32) } else { f64::NAN };
     let s = &svc[l];
-    let mut used: Vec<u32> = if s.ok && !s.is_bus() { s.runs.iter().take(s.live_runs()).flat_map(|r| r.segs.iter().filter(|p| n.d_live(p.edge())).map(|&p| n.d_piece(p.edge()))).collect() } else { vec![] };
+    let active = crate::track::capacity::line_active_rail(n, l, s);
+    let mut used: Vec<u32> = if active { s.runs.iter().take(s.live_runs()).flat_map(|r| r.segs.iter().filter(|p| n.d_live(p.edge())).map(|&p| n.d_piece(p.edge()))).collect() } else { vec![] };
     used.sort_unstable();
     used.dedup();
     let mut moves = vec![];
-    if s.ok && !s.is_bus() {
+    if active {
         for run in s.runs.iter().take(s.live_runs()) {
             for k in 1..run.nodes.len().saturating_sub(1) {
                 let (p, q) = (run.segs[k - 1], run.segs[k]);
@@ -387,7 +388,8 @@ fn units_key(w: &TrackWorld, l: usize, weight: f64) -> u64 {
     let (n, s) = (&w.net, &w.svc.lines[l]);
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     let mut add = |x: u64| h = (h.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
-    add(s.ok as u64 | (s.is_bus() as u64) << 1 | (s.one_way as u64) << 2 | (s.part.is_some() as u64) << 3 | ((weight > 0.0) as u64) << 4);
+    let active = crate::track::capacity::line_active_rail(n, l, s);
+    add(s.ok as u64 | (s.is_bus() as u64) << 1 | (s.one_way as u64) << 2 | (s.part.is_some() as u64) << 3 | ((weight > 0.0) as u64) << 4 | (active as u64) << 5);
     if l < n.line_count() {
         add(n.line_ok(l as u32) as u64);
         let path = n.line_path(l as u32);
@@ -678,9 +680,18 @@ impl Kept {
     /// the crossing pairs at `nodes` from the moves through them (`capacity::move_conflicts`, node by node)
     fn pairs_at(&mut self, n: &Network, nodes: &[u32]) {
         for &v in nodes {
+            let was_busy = self.pairs.contains_key(&v);
             self.pairs.remove(&v);
-            let Some(m) = self.node_moves.get(&v) else { continue };
+            let Some(m) = self.node_moves.get(&v) else {
+                if was_busy {
+                    self.flag_nodes.push(v);
+                }
+                continue;
+            };
             if !n.node_ok(v) || n.node_ports[v as usize].n < 3 || n.node_flying[v as usize] {
+                if was_busy {
+                    self.flag_nodes.push(v);
+                }
                 continue;
             }
             // as `move_conflicts`: each move on its tracks' whole entries, in the order of the app's entries
@@ -702,6 +713,9 @@ impl Kept {
             }
             if !out.is_empty() {
                 self.pairs.insert(v, out);
+            }
+            if self.pairs.contains_key(&v) != was_busy {
+                self.flag_nodes.push(v);
             }
         }
     }
@@ -1311,9 +1325,8 @@ impl Kept {
                 CrossKind::Overlap => continue,
             };
             let built = n.edge_built[c.e1 as usize] && n.edge_built[c.e2 as usize];
-            // T-3745: a built flat crossing shows only with a line on an edge; kind 2 (T-2761) where only one has
-            let kind = if built && kind == 0.0 && used(c.e1) != used(c.e2) { 2.0 } else { kind };
-            if built && kind == 0.0 && !(used(c.e1) && used(c.e2)) {
+            // T-5204: flat crossings show only when active running lines use BOTH crossing tracks
+            if kind == 0.0 && !(built && used(c.e1) && used(c.e2)) {
                 continue;
             }
             out.extend([c.x, c.y, kind, level, built as u8 as f64, n.crossing_trams(c.e1, c.e2) as f64]);

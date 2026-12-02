@@ -388,23 +388,18 @@ impl TrackApi {
         // T-3027: the shape is fitted with the ramps it was laid with
         let kind = self.route_kind_of(tracks);
         let _ramps = geom::ramps_scope(Ramps::of(self.route_ramp_m, kind));
-        // T-3103: a junction's flat badge only where two moves through it can cross; on a refused
-        // edit, every junction it would make
-        let js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
         let pieces = self.route_pieces.clone();
         let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
         // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
         // unified evaluator (`preview_route_pieces`), matching built track with zero drift.
         let fallback = (!all_pieces.is_empty()).then(|| op.clone());
         let r = self.w.trial_light(op, |w| {
-            let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
             let ways = pieces.iter().map(|&e| w.net.edge_way(e)).collect::<Vec<u8>>();
             let drawn = (!all_pieces.is_empty()).then(|| preview_route_pieces(&w.net, &all_pieces));
-            (crosses, ways, drawn)
+            (ways, drawn)
         });
-        let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
-        self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .1.clone());
-        let mut route_drawn = r.as_ref().ok().and_then(|v| v.1 .2.clone());
+        self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .0.clone());
+        let mut route_drawn = r.as_ref().ok().and_then(|v| v.1 .1.clone());
         let r = r.map(|v| v.0);
         if route_drawn.is_none() {
             if let Some(op) = fallback {
@@ -438,9 +433,7 @@ impl TrackApi {
                 self.preview_member = member;
             }
         }
-        for (j, _) in self.route_junctions.iter().zip(&crosses).filter(|c| *c.1) {
-            self.preview_marks.extend([j.1[0], j.1[1], 1.0, 0.0]);
-        }
+        // T-5204: no geometric Y preview badges while drawing track (shown only with active crossing lines)
         if !self.route_express.is_empty() && out.len() > 5 {
             // T-711: the multiplier over both pairs' track, as the price is
             let kind = self.route_kind_of(tracks);

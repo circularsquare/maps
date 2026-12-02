@@ -219,10 +219,9 @@ impl TrackApi {
                 CrossKind::Overlap => continue,
             };
             let built = n.edge_built[c.e1 as usize] && n.edge_built[c.e2 as usize];
-            // T-3745: a built flat crossing shows only with a line on an edge; kind 2 (T-2761) where only one has
+            // T-5204: flat crossings show only when active running lines use BOTH crossing tracks
             let (u1, u2) = (used.binary_search(&c.e1).is_ok(), used.binary_search(&c.e2).is_ok());
-            let kind = if built && kind == 0.0 && u1 != u2 { 2.0 } else { kind };
-            if built && kind == 0.0 && !(u1 && u2) {
+            if kind == 0.0 && !(built && u1 && u2) {
                 continue;
             }
             out.extend([c.x, c.y, kind, level, built as u8 as f64, n.crossing_trams(c.e1, c.e2) as f64]);
@@ -705,8 +704,8 @@ impl TrackApi {
             return;
         }
         let i = k as usize;
-        // T-3745: a built junction shows only where two moves some line runs cross; a blueprint one always
-        let crosses = crate::track::capacity::junction_crosses(n, k) && (n.built_ports(k) < 3 || busy(k));
+        // T-5204: a flat junction shows only where active running lines have crossing moves through it
+        let crosses = crate::track::capacity::junction_crosses(n, k) && busy(k);
         let flags = n.node_flying[i] as u8 | (crosses as u8) << 1 | n.node_unusable(k) << 2;
         let row: [f64; NODE_INFO_STRIDE] = [k as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.node_ports[i].n as f64, n.built_ports(k) as f64, flags as f64, n.platform_len(k) as f64, n.station_built(k) as u8 as f64, n.node_heading[i]];
         out.extend(row);
