@@ -755,8 +755,8 @@ fn t3969_flying_split_at_quad_end() {
     assert!(crate::track::capacity::junction_crosses(&a.w.net, end), "flat fallback counts as a flat crossing");
 }
 
-/// T-3969: a double branching mid-way off a 4-track A A B B piece with the ramp switch on flies its crossing leg over
-/// all four tracks onto the far outer track, leaving zero flat crossings at both junctions.
+/// T-5246 (superseding T-3969's mid-way 4-track auto-flyover): a double branching mid-way off a 4-track A A B B piece
+/// stays flat even with the ramp switch on (automatic flyovers trigger only for 2-track from 2-track branches).
 #[test]
 fn t3969_branch_off_aabb_quad_flies_over() {
     for (rh, side) in [(true, 1.0), (true, -1.0), (false, 1.0), (false, -1.0)] {
@@ -773,14 +773,7 @@ fn t3969_branch_off_aabb_quad_flies_over() {
         assert_eq!(a.route_flyovers_flat(), 0, "rh {rh}, side {side}");
         let j = node_near(&a, 1000.0, 0.0);
         let singles: Vec<u32> = pieces_at(&a, j).into_iter().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
-        assert_eq!(singles.len(), 2, "rh {rh}, side {side}: two one-way legs");
-        assert!(singles.iter().any(|&e| a.w.net.edge_vert(e).iter().any(|v| v[1] >= LEVEL_H - 0.01)), "rh {rh}, side {side}: ramped");
-        let j3 = {
-            let e = singles[0] as usize;
-            if a.w.net.edge_a[e] == j { a.w.net.edge_b[e] } else { a.w.net.edge_a[e] }
-        };
-        assert!(!crate::track::capacity::junction_crosses(&a.w.net, j), "rh {rh}, side {side}: no crossing at J");
-        assert!(!crate::track::capacity::junction_crosses(&a.w.net, j3), "rh {rh}, side {side}: no crossing at J3");
+        assert!(singles.is_empty(), "rh {rh}, side {side}: no auto-flyover off 4-track main: {singles:?}");
     }
 }
 
