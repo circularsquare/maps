@@ -1865,3 +1865,57 @@ fn t5176_one_platform_terminus_orients_crossover_onto_served_platform() {
         }
     }
 }
+
+/// T-5169: auto-turnback lookup and placement walk per track via saved links — on a 4-track line running on pair
+/// `[2, 3]`, a branch on slot 2 at joint M stops W's arrival-side search at M (falling back to W's far side), while a
+/// branch on slot 0 at M lets `[2, 3]` walk straight through M onto the piece beyond for its arrival-side crossover,
+/// and `line_turnback_crossovers` finds it across M.
+#[test]
+fn t5169_turnback_walks_past_branch_on_other_tracks() {
+    let run_scene = |branch_y_m: f64| -> (TrackApi, u32, Vec<u32>) {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        // 4-track A (0..1000) -> M (1000) -> short M2 (1000..1060) -> B (1060..3000), single branch off M
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(1000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+        let p_a = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        let m = a.w.net.edge_b[p_a as usize];
+        assert_eq!(a.add_route(&[[1.0, m as f64, 1000.0, 0.0, 0.0], free(1060.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+        let p_m = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != p_a).unwrap();
+        let m2 = a.w.net.edge_b[p_m as usize];
+        assert_eq!(a.add_route(&[[1.0, m2 as f64, 1060.0, 0.0, 0.0], free(3000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+        let p_b = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != p_a && e != p_m).unwrap();
+        // Make slot 2 the sole westbound track so the line runs on paired slots [2, 3] (2 ^ 1 == 3).
+        assert_eq!(a.set_tracks_way(&[p_a, p_m, p_b], &[0, 0, 0], &[1, 1, 1]), 0, "{}", a.issues());
+        let k = a.w.net.k_at(0.0);
+        a.set_route_join(&[1000.0, branch_y_m * k, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&[[1.0, m as f64, 1000.0, 0.0, 0.0], free(1080.0, 160.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+        let branch = singles(&a)[0];
+        assert_eq!(a.add_station(3, p_a, 880.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, p_b, 2500.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+        let (w, es) = (node_near(&a, 880.0), node_near(&a, 2500.0));
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert!(!a.line_broken(l));
+        let xos: Vec<u32> = singles(&a).into_iter().filter(|&s| s != branch && a.w.net.is_crossover_single(s)).collect();
+        (a, l, xos)
+    };
+
+    // 1. Branch on slot 2 (-2 m): pair [2, 3] stops at M and falls back to W's far side (x < 880).
+    let (a, l1, xos1) = run_scene(-2.0);
+    assert_eq!(xos1.len(), 2, "two turnbacks laid: {xos1:?}");
+    let w_xo1 = xos1.iter().copied().find(|&s| a.w.net.node_x[nodes_of(&a, s).0 as usize] < 1800.0).expect("W turnback");
+    assert!(a.w.net.node_x[nodes_of(&a, w_xo1).0 as usize] < 880.0, "branch on slot 2 forces W turnback to far side");
+    assert_eq!(a.line_turnback_crossovers(l1).len(), 2, "line_turnback_crossovers finds both crossovers");
+
+    // 2. Branch on slot 0 (+6 m): pair [2, 3] walks right through M and M2 onto B (x > 1060).
+    let (b, l2, xos2) = run_scene(6.5);
+    assert_eq!(xos2.len(), 2, "two turnbacks laid: {xos2:?}");
+    let w_xo2 = xos2.iter().copied().find(|&s| b.w.net.node_x[nodes_of(&b, s).0 as usize] < 1800.0).expect("W turnback");
+    assert!(
+        b.w.net.node_x[nodes_of(&b, w_xo2).0 as usize] > 1060.0,
+        "branch on slot 0 lets [2, 3] place W's arrival-side turnback on B past M (got x={})",
+        b.w.net.node_x[nodes_of(&b, w_xo2).0 as usize]
+    );
+    assert_eq!(b.line_turnback_crossovers(l2).len(), 2, "line_turnback_crossovers finds W's crossover across M");
+}

@@ -490,40 +490,94 @@ impl Network {
         (!wrong).then_some(beside)
     }
 
-    /// T-4940 / T-5168: where track `slot` of piece `e` runs on past its end `end`: the unique same-width piece across
-    /// the node (a plain joint, or a turnout/crossover node whose extra ports all have fewer tracks), which of its ends
-    /// is at the node, and the track's slot on it (`joint_slot`). None where the track stops: a station node, a loose
-    /// end on either side, a same-width Y-junction, or a joint it does not carry on through slot to slot.
-    pub fn track_on(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
-        let node = self.end_node(e, end as u32);
-        if !self.node_ok(node) || self.platform_len(node) > 0 {
+    /// T-5169: whether track `slot` of piece `e` (its end `end`, 0 a, 1 b) connects to any track across the node there
+    /// (`connector`). False at a dead end, a loose end, or a track with no saved partner across a converted node.
+    pub fn has_track_partner(&self, e: u32, end: usize, slot: usize) -> bool {
+        if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
+            return false;
+        }
+        let n = self.end_node(e, end as u32);
+        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+            return false;
+        }
+        let p = &self.node_ports[n as usize];
+        let ends = self.node_ends(n);
+        let Some(mine) = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot) else {
+            return false;
+        };
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let connect = self.connector(n, p, &at, true);
+        (0..ends.len()).any(|y| connect(mine, y))
+    }
+
+    fn track_partner_inner(&self, e: u32, end: usize, slot: usize, skip_xo: bool) -> Option<(u32, usize, usize)> {
+        if !self.edge_ok(e) || slot >= self.edge_recs[e as usize].recs().len() {
             return None;
         }
-        let p = &self.node_ports[node as usize];
-        let mine = p.find(e, end as u32)?;
-        let my_side = p.side[mine];
-        let m = self.edge_recs[e as usize].n();
-        let mut other: Option<(u32, usize)> = None;
-        for j in 0..p.n as usize {
-            if j == mine {
-                continue;
-            }
-            let (q, qw) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
-            if !self.edge_ok(q) {
-                return None;
-            }
-            let qn = self.edge_recs[q as usize].n();
-            if qn >= m {
-                if p.side[j] == my_side || qn != m || other.is_some() || self.end_node(q, 1 - qw as u32) == node {
+        let n = self.end_node(e, end as u32);
+        if !self.node_ok(n) || self.node_ports[n as usize].n < 2 {
+            return None;
+        }
+        let p = &self.node_ports[n as usize];
+        let ends = self.node_ends(n);
+        let mine = ends.iter().position(|x| x.edge == e && x.w == end && x.slot == slot)?;
+        let at: Vec<EndAt> = ends.iter().map(|x| x.at).collect();
+        let connect = self.connector(n, p, &at, true);
+        let skip = |idx: usize| skip_xo && ends[idx].edge != e && self.is_crossover_single(ends[idx].edge);
+        let mut partner: Option<usize> = None;
+        for y in 0..ends.len() {
+            if !skip(y) && connect(mine, y) {
+                if partner.is_some() {
                     return None;
                 }
-                other = Some((q, qw));
+                partner = Some(y);
             }
         }
-        let (o, which) = other?;
-        let s = self.joint_slot(e, end, o, which, slot)?;
-        let loose = |p: u32, w: usize, s: usize| self.edge_recs[p as usize].recs()[s].join[w] == crate::track::tracks::Join::Loose;
-        (!loose(e, end, slot) && !loose(o, which, s)).then_some((o, which, s))
+        let other = partner?;
+        // Mutual 1-to-1: a trailing merge onto `other` is also a turnout on this track.
+        for z in 0..ends.len() {
+            if z != mine && !skip(z) && connect(other, z) {
+                return None;
+            }
+        }
+        let x = ends[other];
+        if x.edge == e || self.end_node(x.edge, 1 - x.w as u32) == n {
+            return None;
+        }
+        Some((x.edge, x.w, x.slot))
+    }
+
+    /// T-5169: where track `slot` of piece `e` (its end `end`, 0 a, 1 b) carries on across the node there onto a single
+    /// mutual partner on the opposite side, read from the node's saved track-to-track connections (or `Auto`'s rule where
+    /// an end has no id). Does not stop at a station at the node (`track_on` does).
+    pub fn track_partner(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
+        self.track_partner_inner(e, end, slot, false)
+    }
+
+    /// T-4940 / T-5169: where track `slot` of piece `e` runs on past its end `end`: its unique mutual partner across
+    /// the node there (`track_partner`), provided no station sits at that node.
+    pub fn track_on(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
+        if !self.edge_ok(e) {
+            return None;
+        }
+        let n = self.end_node(e, end as u32);
+        if !self.node_ok(n) || self.platform_len(n) > 0 {
+            return None;
+        }
+        self.track_partner_inner(e, end, slot, false)
+    }
+
+    /// T-5169: `track_on` ignoring crossover singles (`is_crossover_single`) at the node, so crossover placement and
+    /// lookup can trace a track straight through an existing crossover's split nodes onto its host or far piece.
+    pub fn track_on_past_crossover(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
+        if !self.edge_ok(e) {
+            return None;
+        }
+        let n = self.end_node(e, end as u32);
+        if !self.node_ok(n) || self.platform_len(n) > 0 {
+            return None;
+        }
+        self.track_partner_inner(e, end, slot, true)
     }
 }
 

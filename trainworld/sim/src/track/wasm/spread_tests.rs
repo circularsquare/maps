@@ -1571,3 +1571,61 @@ fn t4998_edge_add_price_and_station_faces_uses() {
         "laid Spanish track uses in station_faces"
     );
 }
+
+/// T-5169: station spread traces each track individually across joints via saved track-to-track links:
+/// 1. When a 4-track piece splits at M with slots 0-1 forking into a 2-track Y-junction while slots 2-3 carry 1-to-1
+///    into a 2-track continuation, slot 0's S shortens before M while slot 3 runs full length onto its 2-track piece.
+/// 2. A 4-track piece narrowing to a 2-track piece (slots 0-1 linked, slots 2-3 dead-end) carries slot 0's S onto the
+///    2-track piece while slot 3 treats the dead-end node as loose and stays pushed open to it.
+#[test]
+fn t5169_spread_continues_per_track_past_branch_and_narrowing() {
+    let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
+    let ends = |p: [f64; 5], q: [f64; 5]| -> Vec<f64> { p.iter().chain(q.iter()).copied().collect() };
+
+    // 1. 4-track A (0..2000) -> M (2000): slots 0-1 fork onto two 2-track pieces (d1, d1_alt) while slots 2-3 carry
+    // 1-to-1 onto 2-track d2. Side platforms on middle two tracks (slots 1-2) centred at x = 1800 (span 1700..1900,
+    // 100 m to M): pushes slot 0 (+6 m) and slot 3 (-6 m). Full 160 km/h S for 6 m is ~208 m; 40 km/h least is ~52 m.
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let p_a = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let m_node = a.w.net.edge_b[p_a as usize];
+    a.set_route_join(&[2000.0, 4.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends([1.0, m_node as f64, 2000.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let p_d1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != p_a).unwrap();
+    a.set_route_join(&[2000.0, -4.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends([1.0, m_node as f64, 2000.0, 0.0, 0.0], free(4000.0, -600.0)), &[], 2, false), 0, "{}", a.issues());
+    let p_d2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != p_a && e != p_d1).unwrap();
+    a.set_route_join(&[2000.0, 4.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends([1.0, m_node as f64, 2000.0, 0.0, 0.0], free(4000.0, 600.0)), &[], 2, false), 0, "{}", a.issues());
+    let p_d1_alt = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != p_a && e != p_d1 && e != p_d2).unwrap();
+    assert_eq!(place(&mut a, p_a, 1800.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let pushes = a.w.net.station_spread(station(&a)).unwrap();
+    let key0 = a.w.net.edge_recs[p_a as usize].recs()[0].key;
+    let key3 = a.w.net.edge_recs[p_a as usize].recs()[3].key;
+    let p0 = pushes.iter().find(|p| p.piece == p_a && p.key == key0).expect("slot 0 pushed on A");
+    let p3 = pushes.iter().find(|p| p.piece == p_a && p.key == key3).expect("slot 3 pushed on A");
+    assert!(near(p0.l[1], 80.0), "slot 0 S shortened to 80 m before Y-fork on slots 0-1: {p0:?}");
+    assert!(near(p3.l[1], s160(6.0)), "slot 3 S runs full length past Y-fork on slots 0-1: {p3:?}");
+    assert!(pushes.iter().any(|p| p.piece == p_d2 && near(p.d, -6.0)), "slot 3 push carries onto d2: {pushes:?}");
+    assert!(!pushes.iter().any(|p| (p.piece == p_d1 || p.piece == p_d1_alt) && p.d > 0.0), "slot 0 push stops before d1/d1_alt: {pushes:?}");
+
+    // 2. 4-track A (0..2000) narrowing to 2-track B (2000..4000, linked to slots 0-1; slots 2-3 dead-end at M).
+    // Side platforms on middle two tracks centred at x = 1850 (span 1750..1950, 50 m to M < 52 m + 20 m):
+    // slot 0 carries its full S onto 2-track B, while slot 3 sees M as a loose end and stays pushed open to M.
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", b.issues());
+    let q_a = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    let m2 = b.w.net.edge_b[q_a as usize];
+    b.set_route_join(&[2000.0, 4.0, f64::NAN, f64::NAN]);
+    assert_eq!(b.add_route(&ends([1.0, m2 as f64, 2000.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let q_b = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && e != q_a).unwrap();
+    assert_eq!(place(&mut b, q_a, 1850.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    let pb = b.w.net.station_spread(station(&b)).unwrap();
+    let k0 = b.w.net.edge_recs[q_a as usize].recs()[0].key;
+    let k3 = b.w.net.edge_recs[q_a as usize].recs()[3].key;
+    let q0 = pb.iter().find(|p| p.piece == q_a && p.key == k0).expect("slot 0 pushed on A");
+    let q3 = pb.iter().find(|p| p.piece == q_a && p.key == k3).expect("slot 3 pushed on A");
+    assert!(near(q0.l[1], s160(6.0)), "slot 0 runs full S into 2-track B: {q0:?}");
+    assert!(pb.iter().any(|p| p.piece == q_b && near(p.d, 6.0)), "slot 0 push emitted on 2-track B: {pb:?}");
+    assert!(near(q3.l[1], 0.0) && near(q3.s[1], 2000.0), "dead-ended slot 3 stays open to M: {q3:?}");
+}

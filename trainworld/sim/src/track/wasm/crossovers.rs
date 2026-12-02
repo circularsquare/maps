@@ -12,8 +12,8 @@ use crate::track::net::{entry, extract_virtual_hops, path_dir, path_edge, path_k
 
 /// How far from a platform's end a turnback crossover's nearer turnout may sit, m (`05-sim.md` 3).
 pub(super) const TURNBACK_REACH_M: f64 = 200.0;
-/// Most pieces walked through plain joints from a turning stop when looking for a crossover or a free spot.
-const WALK_LEGS: usize = 8;
+/// Most pieces walked from a turning stop along `Network::track_on` when looking for a crossover or a free spot.
+const WALK_LEGS: usize = 16;
 
 /// Result of planning a crossover on one piece (`TrackApi::plan_crossover`).
 pub(super) struct PlannedCrossover {
@@ -189,27 +189,24 @@ pub(super) fn free_spans(net: &Network, e: u32) -> Vec<(f64, f64)> {
     out
 }
 
-/// Map a slot across a 2-port plain joint from piece `e` (end `w`) to the piece across (`other`, end `ow`),
-/// returning `(other, ow, mapped_slot)` when both pieces have the same track count and no station sits at the joint.
-fn across_joint(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
-    let m = net.end_node(e, w);
-    if !net.node_ok(m) || net.platform_len(m) > 0 || net.node_ports[m as usize].n != 2 {
-        return None;
+/// Whether piece `e` is the split middle host piece of an existing crossover single spanning its two endpoints.
+fn is_crossover_host(net: &Network, e: u32) -> bool {
+    if !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 {
+        return false;
     }
-    let p = &net.node_ports[m as usize];
-    let c = e << 1 | w;
-    let oc = if p.end[0] == c { p.end[1] } else if p.end[1] == c { p.end[0] } else { return None };
-    let (oe, ow) = (oc >> 1, oc & 1);
-    if oe == e || !net.edge_ok(oe) {
-        return None;
-    }
-    let n = net.edge_recs[e as usize].n() as usize;
-    if net.edge_recs[oe as usize].n() as usize != n {
-        return None;
-    }
-    // Same end bit (a-to-a or b-to-b) means pieces run opposite ways, so slots mirror across the joint.
-    let map = |s: usize| if ow == w { n - 1 - s } else { s };
-    Some((oe, ow, [map(slots[0]), map(slots[1])]))
+    let (n1, n2) = (net.edge_a[e as usize], net.edge_b[e as usize]);
+    net.node_ports[n1 as usize].ends().iter().any(|&c| {
+        let s = c >> 1;
+        s != e && net.edge_tracks[s as usize] == 1 && net.end_node(s, 1 - (c & 1)) == n2 && net.is_crossover_single(s)
+    })
+}
+
+/// Step a pair of tracks `slots` of piece `e` across end `w` via `Network::track_on_past_crossover`, succeeding when
+/// both tracks continue onto the same piece and end.
+fn pair_on(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
+    let (oe0, ow0, s0) = net.track_on_past_crossover(e, w as usize, slots[0])?;
+    let (oe1, ow1, s1) = net.track_on_past_crossover(e, w as usize, slots[1])?;
+    (oe0 == oe1 && ow0 == ow1).then_some((oe0, ow0 as u32, [s0, s1]))
 }
 
 /// Whether node `m` (reached at end `w` of piece `e`) has an existing crossover single joining `slots[0]` and `slots[1]`
@@ -217,44 +214,25 @@ fn across_joint(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32
 /// `Some(true)` matches facing (`slot_out` on `e` -> `slot_in` on far), `None` matches either.
 fn crossover_at_node_dir(net: &Network, e: u32, w: u32, slots: [usize; 2], facing: Option<bool>) -> Option<u32> {
     let m = net.end_node(e, w);
-    if !net.node_ok(m) {
+    if !net.node_ok(m) || net.node_ports[m as usize].n < 3 {
         return None;
     }
-    let p = &net.node_ports[m as usize];
-    if p.n < 3 {
+    let (mid_e, mid_w, mid_slots) = pair_on(net, e, w, slots)?;
+    if !is_crossover_host(net, mid_e) {
         return None;
     }
-    let n = net.edge_recs[e as usize].n() as usize;
-    let ce = e << 1 | w;
-    // Find the middle half across `m` (another n-track piece linked slot-to-slot with `e`).
-    let mid = p.ends().iter().copied().find(|&c| {
-        let q = c >> 1;
-        q != e && net.edge_ok(q) && net.edge_recs[q as usize].n() as usize == n
-    });
-    let cmid = mid?;
-    let (mid_e, mid_w) = (cmid >> 1, cmid & 1);
     let mid_other_w = 1 - mid_w;
     let m2 = net.end_node(mid_e, mid_other_w);
     if !net.node_ok(m2) || m2 == m {
         return None;
     }
-    let map_mid = |s: usize| if mid_w == w { n - 1 - s } else { s };
-    // Find the far outer half at `m2` (another n-track piece across `m2` from `mid_e`).
-    let far = net.node_ports[m2 as usize].ends().iter().copied().find(|&c| {
-        let q = c >> 1;
-        q != mid_e && net.edge_ok(q) && net.edge_recs[q as usize].n() as usize == n
-    });
-    let cfar = far?;
-    let (_far_e, far_w) = (cfar >> 1, cfar & 1);
-    let map_far = |s: usize| {
-        let sm = map_mid(s);
-        if far_w == mid_other_w { n - 1 - sm } else { sm }
-    };
-    let far_slots = [map_far(slots[0]), map_far(slots[1])];
-    // Any single-track edge between `m` and `m2` linked to one of `slots` on `e` and the other on `far_e` serves.
-    for &c in p.ends() {
+    let ce = e << 1 | w;
+    let far_0 = net.linked_ends(mid_e << 1 | mid_other_w, mid_slots[0]);
+    let far_1 = net.linked_ends(mid_e << 1 | mid_other_w, mid_slots[1]);
+    // Any crossover single between `m` and `m2` linked to one of `slots` on `e` and the other's continuation at `m2` serves.
+    for &c in net.node_ports[m as usize].ends() {
         let s = c >> 1;
-        if net.edge_tracks[s as usize] != 1 {
+        if !net.is_crossover_single(s) {
             continue;
         }
         let sw = c & 1;
@@ -263,8 +241,8 @@ fn crossover_at_node_dir(net: &Network, e: u32, w: u32, slots: [usize; 2], facin
         }
         let at_m = net.linked_ends(s << 1 | sw, 0);
         let at_m2 = net.linked_ends(s << 1 | (1 - sw), 0);
-        let has_01 = at_m.contains(&(ce, slots[0])) && at_m2.contains(&(cfar, far_slots[1]));
-        let has_10 = at_m.contains(&(ce, slots[1])) && at_m2.contains(&(cfar, far_slots[0]));
+        let has_01 = at_m.contains(&(ce, slots[0])) && at_m2.iter().any(|x| far_1.contains(x));
+        let has_10 = at_m.contains(&(ce, slots[1])) && at_m2.iter().any(|x| far_0.contains(x));
         let ok = match facing {
             Some(false) => has_01,
             Some(true) => has_10,
@@ -275,47 +253,6 @@ fn crossover_at_node_dir(net: &Network, e: u32, w: u32, slots: [usize; 2], facin
         }
     }
     None
-}
-
-/// Step across a crossover node `m` (at end `w` of `edge`) onto the far outer half `far_e` across the middle half,
-/// returning `(far_e, far_w, mid_e, [mid_s0, mid_s1], mid_len, mapped_slots)` so `spot_on_side_budget` and
-/// `crossover_on_side_dir` can see or place a 2nd crossover (Terminal X scissors or quad twin pair) beside an existing crossover.
-fn across_crossover(net: &Network, edge: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, u32, [usize; 2], f64, [usize; 2])> {
-    let m = net.end_node(edge, w);
-    if !net.node_ok(m) || net.platform_len(m) > 0 || net.node_ports[m as usize].n < 3 {
-        return None;
-    }
-    let n = net.edge_recs[edge as usize].n() as usize;
-    let p = &net.node_ports[m as usize];
-    let cmid = p.ends().iter().copied().find(|&c| {
-        let q = c >> 1;
-        q != edge && net.edge_ok(q) && net.edge_recs[q as usize].n() as usize == n
-    })?;
-    let (mid_e, mid_w) = (cmid >> 1, cmid & 1);
-    let mid_other_w = 1 - mid_w;
-    let m2 = net.end_node(mid_e, mid_other_w);
-    if !net.node_ok(m2) || m2 == m || net.platform_len(m2) > 0 {
-        return None;
-    }
-    let has_xo = p.ends().iter().any(|&c| {
-        let s = c >> 1;
-        net.edge_tracks[s as usize] == 1 && net.end_node(s, 1 - (c & 1)) == m2
-    });
-    if !has_xo {
-        return None;
-    }
-    let cfar = net.node_ports[m2 as usize].ends().iter().copied().find(|&c| {
-        let q = c >> 1;
-        q != mid_e && net.edge_ok(q) && net.edge_recs[q as usize].n() as usize == n
-    })?;
-    let (far_e, far_w) = (cfar >> 1, cfar & 1);
-    let map_mid = |s: usize| if mid_w == w { n - 1 - s } else { s };
-    let mid_slots = [map_mid(slots[0]), map_mid(slots[1])];
-    let map_far = |s: usize| {
-        let sm = map_mid(s);
-        if far_w == mid_other_w { n - 1 - sm } else { sm }
-    };
-    Some((far_e, far_w, mid_e, mid_slots, net.edge_len[mid_e as usize], [map_far(slots[0]), map_far(slots[1])]))
 }
 
 /// Nearest anchor station (other than `skip`) on piece `e` ahead of `start_s` in direction `fwd`, returning the chainage
@@ -632,6 +569,7 @@ impl TrackApi {
         let net = &self.w.net;
         let mut dist = 0.0;
         let mut reach = TURNBACK_REACH_M;
+        let mut seen = vec![edge];
         for _ in 0..WALK_LEGS {
             if anchor_obstacle(net, edge, start_s, fwd, station).is_some() {
                 return None;
@@ -639,28 +577,27 @@ impl TrackApi {
             let len = net.edge_len[edge as usize];
             let step = if fwd { len - start_s } else { start_s };
             dist += step;
-            if dist > reach + 1e-6 {
+            let host = is_crossover_host(net, edge);
+            if host {
+                reach = reach.max(dist + TURNBACK_REACH_M);
+            } else if dist > reach + 1e-6 {
                 return None;
             }
             let w = fwd as u32;
             if let Some(s) = crossover_at_node_dir(net, edge, w, slots, facing) {
                 return Some(s);
             }
-            if let Some((oe, ow, nslots)) = across_joint(net, edge, w, slots) {
-                edge = oe;
-                fwd = ow == 0;
-                start_s = if fwd { 0.0 } else { net.edge_len[oe as usize] };
-                slots = nslots;
-            } else if let Some((far_e, far_w, _mid_e, _mid_slots, mid_len, nslots)) = across_crossover(net, edge, w, slots) {
-                dist += mid_len;
-                reach = reach.max(dist + TURNBACK_REACH_M);
-                edge = far_e;
-                fwd = far_w == 0;
-                start_s = if fwd { 0.0 } else { net.edge_len[far_e as usize] };
-                slots = nslots;
-            } else {
+            let Some((oe, ow, nslots)) = pair_on(net, edge, w, slots) else {
+                return None;
+            };
+            if seen.contains(&oe) {
                 return None;
             }
+            seen.push(oe);
+            edge = oe;
+            fwd = ow == 0;
+            start_s = if fwd { 0.0 } else { net.edge_len[oe as usize] };
+            slots = nslots;
         }
         None
     }
@@ -683,8 +620,8 @@ impl TrackApi {
         out
     }
 
-    /// Walk out from `(edge, start_s, fwd)` up to `TURNBACK_REACH_M` through plain joints to find the nearest free spot
-    /// for a turnback crossover between `slots[0]` (arriving) and `slots[1]` (leaving).
+    /// Walk out from `(edge, start_s, fwd)` up to `TURNBACK_REACH_M` along continuing tracks (`pair_on`) to find the
+    /// nearest free spot for a turnback crossover between `slots[0]` (arriving) and `slots[1]` (leaving).
     fn spot_on_side_budget(
         &self,
         station: u32,
@@ -698,74 +635,78 @@ impl TrackApi {
         let mut dist = 0.0;
         let mut reach = TURNBACK_REACH_M;
         let mut tail: Vec<(u32, usize, usize)> = vec![];
+        let mut seen = vec![edge];
         for _ in 0..WALK_LEGS {
             let len = net.edge_len[edge as usize];
             let obs = anchor_obstacle(net, edge, start_s, fwd, station);
-            let window = if fwd {
-                (start_s, obs.unwrap_or(len))
-            } else {
-                (obs.unwrap_or(0.0), start_s)
-            };
-            let remain = (reach - dist).max(0.0);
-            let near_limit = Some(if fwd { start_s + remain } else { start_s - remain });
-            if let Some(span) = self.spot_on_piece_budget(edge, window, slots, !fwd, near_limit, want_cap) {
-                return Some(TurnbackSpot {
-                    edge,
-                    span,
-                    slots,
-                    toward_hi: !fwd,
-                    buffer_tail: tail,
-                });
+            let host = is_crossover_host(net, edge);
+            if !host {
+                let window = if fwd {
+                    (start_s, obs.unwrap_or(len))
+                } else {
+                    (obs.unwrap_or(0.0), start_s)
+                };
+                let remain = (reach - dist).max(0.0);
+                let near_limit = Some(if fwd { start_s + remain } else { start_s - remain });
+                if let Some(span) = self.spot_on_piece_budget(edge, window, slots, !fwd, near_limit, want_cap) {
+                    return Some(TurnbackSpot {
+                        edge,
+                        span,
+                        slots,
+                        toward_hi: !fwd,
+                        buffer_tail: tail,
+                    });
+                }
             }
             if obs.is_some() {
                 return None;
             }
             let step = if fwd { len - start_s } else { start_s };
             dist += step;
-            if dist > reach + 1e-6 {
+            if host {
+                reach = reach.max(dist + TURNBACK_REACH_M);
+            } else if dist > reach + 1e-6 {
                 return None;
             }
             let w = fwd as u32;
-            if let Some((oe, ow, nslots)) = across_joint(net, edge, w, slots) {
-                tail.push((edge, slots[0], slots[1]));
-                edge = oe;
-                fwd = ow == 0;
-                start_s = if fwd { 0.0 } else { net.edge_len[oe as usize] };
-                slots = nslots;
-            } else if let Some((far_e, far_w, mid_e, mid_slots, mid_len, nslots)) = across_crossover(net, edge, w, slots) {
-                // Step past an existing crossover to place a 2nd crossover (Terminal X scissors or twin pair).
-                dist += mid_len;
-                reach = reach.max(dist + TURNBACK_REACH_M);
-                tail.push((edge, slots[0], slots[1]));
-                tail.push((mid_e, mid_slots[0], mid_slots[1]));
-                edge = far_e;
-                fwd = far_w == 0;
-                start_s = if fwd { 0.0 } else { net.edge_len[far_e as usize] };
-                slots = nslots;
-            } else {
+            let Some((oe, ow, nslots)) = pair_on(net, edge, w, slots) else {
+                return None;
+            };
+            if seen.contains(&oe) {
                 return None;
             }
+            seen.push(oe);
+            tail.push((edge, slots[0], slots[1]));
+            edge = oe;
+            fwd = ow == 0;
+            start_s = if fwd { 0.0 } else { net.edge_len[oe as usize] };
+            slots = nslots;
         }
         None
     }
 
-    /// T-5049: walk from `(edge, w)` along plain joints to collect pieces reaching a bare track end (`turn_end`),
+    /// T-5049: walk from `(edge, w)` along `Network::track_on` to collect pieces reaching a bare track end (`turn_end`),
     /// returning `(pieces, reaches_bare_end)` for far-side tail-track turnbacks.
     fn far_tail_pieces(&self, mut edge: u32, mut w: u32, mut slot: usize) -> (Vec<(u32, usize)>, bool) {
         let net = &self.w.net;
         let mut out = vec![];
+        let mut seen = vec![edge];
         for _ in 0..WALK_LEGS {
             let m = net.end_node(edge, w);
             if net.node_ok(m) && net.turn_end(m) {
                 return (out, true);
             }
-            let Some((oe, ow, nslots)) = across_joint(net, edge, w, [slot, slot]) else {
+            let Some((oe, ow, nslot)) = net.track_on(edge, w as usize, slot) else {
                 return (out, false);
             };
-            out.push((oe, nslots[0]));
+            if seen.contains(&oe) {
+                return (out, false);
+            }
+            seen.push(oe);
+            out.push((oe, nslot));
             edge = oe;
-            w = 1 - ow;
-            slot = nslots[0];
+            w = 1 - ow as u32;
+            slot = nslot;
         }
         (out, false)
     }
@@ -808,19 +749,15 @@ impl TrackApi {
         let arr_fwd = w == 0;
         let arr_s = if arr_fwd { reach.min(len) } else { (len - reach).max(0.0) };
         let mut out = vec![(e, arr_s, arr_fwd, slots)];
-        // Through node station (2 ports, same track count): far side is the piece across the node
-        let p = &net.node_ports[need.station as usize];
-        if p.n == 2 {
-            let c = e << 1 | w;
-            let oc = if p.end[0] == c { p.end[1] } else { p.end[0] };
-            let (oe, ow) = (oc >> 1, oc & 1);
-            let n = net.edge_recs[e as usize].n() as usize;
-            if oe != e && net.edge_ok(oe) && net.edge_recs[oe as usize].n() as usize == n {
-                let map = |s: usize| if ow == w { n - 1 - s } else { s };
-                let far_fwd = ow == 0;
-                let olen = net.edge_len[oe as usize];
+        // Through node station: far side is the piece both tracks carry on onto across the node (`track_partner`)
+        if let (Some((oe0, ow0, s0)), Some((oe1, ow1, s1))) =
+            (net.track_partner(e, w as usize, slots[0]), net.track_partner(e, w as usize, slots[1]))
+        {
+            if oe0 == oe1 && ow0 == ow1 {
+                let far_fwd = ow0 == 0;
+                let olen = net.edge_len[oe0 as usize];
                 let far_s = if far_fwd { reach.min(olen) } else { (olen - reach).max(0.0) };
-                out.push((oe, far_s, far_fwd, [map(slots[0]), map(slots[1])]));
+                out.push((oe0, far_s, far_fwd, [s0, s1]));
             }
         }
         out
@@ -1128,19 +1065,22 @@ impl TrackApi {
                     }
                     if n >= 3 {
                         let e_recs = net.edge_recs[e as usize].recs();
-                        for s in 0..n {
-                            let ms = if flip { n - 1 - s } else { s };
-                            if s != slot
-                                && (!mid_recs[ms].set || mid_is_frozen(ms))
-                                && e_recs[s].set
-                                && ways[s] == flip_way(mid_ways[ms], flip)
-                                && !walk.iter().any(|&(pe, ps, _, _)| pe == e && ps == s)
-                            {
-                                walk.push((e, s, 0, false));
+                        if e_recs.len() == n {
+                            for s in 0..n {
+                                let ms = if flip { n - 1 - s } else { s };
+                                if s != slot
+                                    && (!mid_recs[ms].set || mid_is_frozen(ms))
+                                    && e_recs[s].set
+                                    && ways[s] == flip_way(mid_ways[ms], flip)
+                                    && !walk.iter().any(|&(pe, ps, _, _)| pe == e && ps == s)
+                                {
+                                    walk.push((e, s, 0, false));
+                                }
                             }
                         }
                     }
                 };
+                let mut seen = vec![cur_e];
                 for _ in 0..WALK_LEGS {
                     let cur_ways = net.edge_recs[cur_e as usize].ways(rh);
                     if cur_ways.get(cur_slot).copied() != Some(3) {
@@ -1175,44 +1115,21 @@ impl TrackApi {
                         reached_end = true;
                         break;
                     }
-                    if let Some((next_e, next_w, [next_s, _])) = across_joint(net, cur_e, 1 - cur_w, [cur_slot, cur_slot]) {
-                        if net.edge_recs[next_e as usize].n() as usize == n {
-                            if next_w == (1 - cur_w) {
-                                cur_flip = !cur_flip;
-                                cur_old_way = flip_way(cur_old_way, true);
-                            }
-                            cur_e = next_e;
-                            cur_w = next_w;
-                            cur_slot = next_s;
-                            continue;
-                        }
-                    } else if let Some((far_e, far_w, xmid_e, [xmid_s, _], _, [far_s, _])) =
-                        across_crossover(net, cur_e, 1 - cur_w, [cur_slot, cur_slot])
-                    {
-                        // Step across an existing crossover (Terminal X scissors or quad twin pair) the way `spot_on_side_budget` does.
-                        if xmid_e == mid {
-                            break;
-                        }
-                        let xmid_w = if net.edge_a[xmid_e as usize] == far_node { 0 } else { 1 };
-                        let xmid_flip = cur_flip ^ (xmid_w == (1 - cur_w));
-                        let xmid_old_way = flip_way(cur_old_way, xmid_w == (1 - cur_w));
-                        let xmid_ways = net.edge_recs[xmid_e as usize].ways(rh);
-                        if xmid_ways.get(xmid_s).copied() != Some(3) {
-                            break;
-                        }
-                        record_piece(&mut walk, xmid_e, xmid_s, xmid_flip, xmid_old_way, &xmid_ways);
-                        if net.anchors_on(xmid_e).next().is_some() {
-                            reached_end = true;
-                            break;
-                        }
-                        cur_flip = xmid_flip ^ (far_w == (1 - xmid_w));
-                        cur_old_way = flip_way(xmid_old_way, far_w == (1 - xmid_w));
-                        cur_e = far_e;
-                        cur_w = far_w;
-                        cur_slot = far_s;
-                        continue;
+                    let Some((next_e, next_w, next_s)) = net.track_on_past_crossover(cur_e, (1 - cur_w) as usize, cur_slot) else {
+                        break;
+                    };
+                    if next_e == mid || seen.contains(&next_e) {
+                        break;
                     }
-                    break;
+                    let next_w = next_w as u32;
+                    if next_w == (1 - cur_w) {
+                        cur_flip = !cur_flip;
+                        cur_old_way = flip_way(cur_old_way, true);
+                    }
+                    seen.push(next_e);
+                    cur_e = next_e;
+                    cur_w = next_w;
+                    cur_slot = next_s;
                 }
                 if reached_end {
                     for entry in walk {

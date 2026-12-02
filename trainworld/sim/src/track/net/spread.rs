@@ -468,19 +468,17 @@ impl Network {
         0.0
     }
 
-    /// T-5089: whether track `slot` of `piece` terminates in a loose (dead) end at `end` (0 a, 1 b), with no station
-    /// at that node and no connected track across it.
+    /// T-5089 / T-5169: whether track `slot` of `piece` terminates in a loose (dead) end at `end` (0 a, 1 b), with no
+    /// station at that node and no connected track across it.
     fn is_loose_end(&self, piece: u32, end: usize, slot: usize) -> bool {
         let n = self.end_node(piece, end as u32);
-        if self.platform_len(n) > 0 {
+        if !self.node_ok(n) || self.platform_len(n) > 0 {
             return false;
         }
         if self.node_ports[n as usize].n <= 1 {
             return true;
         }
-        let r = &self.edge_recs[piece as usize].recs()[slot];
-        r.join[end] == crate::track::tracks::Join::Loose
-            || (r.join[end] == crate::track::tracks::Join::Link && self.linked_ends(piece << 1 | end as u32, slot).is_empty())
+        !self.has_track_partner(piece, end, slot)
     }
 
     /// T-4991: `station_spread` for the platforms `plats` (`(piece, key, mid, faces as that piece's own left and right)`)
@@ -674,9 +672,14 @@ impl Network {
             } else {
                 let way = own_way.get_or_insert_with(|| {
                     let mut v = vec![e];
-                    for fwd in [false, true] {
-                        v.extend(self.way_out(e, 0, mid, fwd, reach).0.iter().skip(1).map(|g| g.piece));
+                    let n_e = self.edge_recs[e as usize].recs().len();
+                    for slot in 0..n_e {
+                        for fwd in [false, true] {
+                            v.extend(self.way_out(e, slot, mid, fwd, reach).0.iter().skip(1).map(|g| g.piece));
+                        }
                     }
+                    v.sort_unstable();
+                    v.dedup();
                     v
                 });
                 let (x, y, _) = geom::pos_at(self.edge_pieces(p), c);
@@ -947,8 +950,50 @@ impl Network {
         true
     }
 
-    /// T-4940: the way out along track `slot` of piece `e` from chainage `s`, toward its b end (`fwd`) or its a end,
-    /// piece after piece through plain joints the track carries on through (`Network::track_on`), for `reach` m; and
+    /// T-5168 / T-5169: per-track continuation for station spread `way_out`. Uses `Network::track_on` (mutual 1-to-1
+    /// via saved links, handling plain joints, unaffected parallel tracks, and track-count changes); while spreads are
+    /// still re-derived on every edit (until stored spreads land), also steps through a turnout or crossover node onto
+    /// a unique same-width continuing piece across the node when all extra ports have fewer tracks (preserving T-5168
+    /// branches and manual crossovers inside S-curves while same-width Y-junctions still stop spreads).
+    fn spread_track_on(&self, e: u32, end: usize, slot: usize) -> Option<(u32, usize, usize)> {
+        if let Some(next) = self.track_on(e, end, slot) {
+            return Some(next);
+        }
+        let node = self.end_node(e, end as u32);
+        if !self.node_ok(node) || self.platform_len(node) > 0 {
+            return None;
+        }
+        let p = &self.node_ports[node as usize];
+        let mine = p.find(e, end as u32)?;
+        let my_side = p.side[mine];
+        let m = self.edge_recs[e as usize].n();
+        let mut other: Option<(u32, usize)> = None;
+        for j in 0..p.n as usize {
+            if j == mine {
+                continue;
+            }
+            let (q, qw) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
+            if !self.edge_ok(q) {
+                return None;
+            }
+            let qn = self.edge_recs[q as usize].n();
+            if qn >= m {
+                if p.side[j] == my_side || qn != m || other.is_some() || self.end_node(q, 1 - qw as u32) == node {
+                    return None;
+                }
+                other = Some((q, qw));
+            }
+        }
+        let (o, which) = other?;
+        let s = self.joint_slot(e, end, o, which, slot)?;
+        let loose = |piece: u32, w: usize, sl: usize| {
+            self.edge_recs[piece as usize].recs()[sl].join[w] == crate::track::tracks::Join::Loose
+        };
+        (!loose(e, end, slot) && !loose(o, which, s)).then_some((o, which, s))
+    }
+
+    /// T-4940 / T-5169: the way out along track `slot` of piece `e` from chainage `s`, toward its b end (`fwd`) or its
+    /// a end, piece after piece through joints the track carries on through (`spread_track_on`), for `reach` m; and
     /// whether it stops sooner.
     fn way_out(&self, e: u32, slot: usize, s: f64, fwd: bool, reach: f64) -> (Vec<Leg>, bool) {
         let mut legs: Vec<Leg> = vec![];
@@ -959,7 +1004,7 @@ impl Network {
             if at + len >= reach {
                 return (legs, false);
             }
-            let next = self.track_on(p, fwd as usize, slot).filter(|&(o, _, _)| legs.len() < WAY_LEGS && !legs.iter().any(|g| g.piece == o));
+            let next = self.spread_track_on(p, fwd as usize, slot).filter(|&(o, _, _)| legs.len() < WAY_LEGS && !legs.iter().any(|g| g.piece == o));
             let Some((o, which, s)) = next else { return (legs, true) };
             at += len;
             (p, slot, fwd) = (o, s, which == 0);
@@ -1058,10 +1103,8 @@ impl Network {
         let (lanes, _) = self.lanes_around(e, mid, self.platform_len(n) as f64);
         let mut pieces = vec![e];
         for l in &lanes {
-            if l.slot == 0 || !lanes.iter().any(|m| m.piece == l.piece && m.slot < l.slot) {
-                for fwd in [false, true] {
-                    pieces.extend(self.way_out(l.piece, l.slot, l.chain, fwd, SPREAD_LOOK_M).0.iter().map(|g| g.piece));
-                }
+            for fwd in [false, true] {
+                pieces.extend(self.way_out(l.piece, l.slot, l.chain, fwd, SPREAD_LOOK_M).0.iter().map(|g| g.piece));
             }
         }
         pieces.sort_unstable();

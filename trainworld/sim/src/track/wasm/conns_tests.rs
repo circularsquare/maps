@@ -1016,3 +1016,97 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     assert_eq!(a.set_edge_oneway(s, 2), 0, "{}", a.issues());
     assert_eq!(mates(&a, s, 0, end), vec![q3], "linked end keeps its pair");
 }
+
+/// T-5169: `track_on` traces each track individually across a node via saved track-to-track links:
+/// - a branch on slot 0 stops slot 0 in both directions (mutual 1-to-1) while slots 1..3 carry straight through;
+/// - mixed track counts (4-track narrowing to 2-track, or splitting cleanly into two 2-track pieces) carry each
+///   linked track onto its unique partner, and dead-ended tracks report `has_track_partner == false`;
+/// - a node station stops `track_on` while `track_partner` still reads the continuing track;
+/// - a crossover stops `track_on` only on the turnout track while `track_on_past_crossover` passes straight through.
+#[test]
+fn t5169_track_on_traces_each_track_via_saved_links() {
+    // 1. 4-track with a single-track branch on slot 0 at x = 1500
+    let (mut a, q) = four();
+    a.set_route_join(&[1500.0, 6.5, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends([2.0, q as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1500.0, 0.0);
+    let w = piece(&a, node_near(&a, 0.0, 0.0), j);
+    let e = piece(&a, j, node_near(&a, 3000.0, 0.0));
+    let (ww, ew) = ((a.w.net.edge_b[w as usize] == j) as usize, (a.w.net.edge_b[e as usize] == j) as usize);
+    let net = &a.w.net;
+    assert_eq!(net.track_on(w, ww, 0), None, "slot 0 stops at branch turnout (facing)");
+    assert_eq!(net.track_on(e, ew, 0), None, "slot 0 stops at branch turnout (trailing, mutual 1-to-1)");
+    assert!(net.has_track_partner(w, ww, 0) && net.has_track_partner(e, ew, 0), "turnout is not a loose end");
+    for s in 1..4 {
+        let (oe, ow, os) = net.track_on(w, ww, s).unwrap_or_else(|| panic!("slot {s} carries on past branch on slot 0"));
+        assert_eq!((oe, ow), (e, ew));
+        assert_eq!(net.track_on(e, ew, os), Some((w, ww, s)), "slot {s} symmetric");
+    }
+
+    // 2. 4-track narrowing to 2-track (slots 0-1 linked, slots 2-3 dead-end) and then splitting into two 2-track pieces
+    let (mut b, q4) = four();
+    let end = node_near(&b, 3000.0, 0.0);
+    b.set_route_join(&[3000.0, 4.0, f64::NAN, f64::NAN]);
+    assert_eq!(b.add_route(&ends(at_node(&b, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let d1 = piece_to(&b, end, 5000.0, 0.0);
+    let q4w = (b.w.net.edge_b[q4 as usize] == end) as usize;
+    let d1w = (b.w.net.edge_b[d1 as usize] == end) as usize;
+    {
+        let net = &b.w.net;
+        for s in 0..2 {
+            let (oe, ow, os) = net.track_on(q4, q4w, s).unwrap_or_else(|| panic!("slot {s} continues into 2-track"));
+            assert_eq!((oe, ow), (d1, d1w));
+            assert_eq!(net.track_on(d1, d1w, os), Some((q4, q4w, s)));
+        }
+        for s in 2..4 {
+            assert_eq!(net.track_on(q4, q4w, s), None, "dead-ended slot {s} stops");
+            assert!(!net.has_track_partner(q4, q4w, s), "dead-ended slot {s} has no partner");
+        }
+    }
+    // Add a second 2-track piece on slots 2-3: now all 4 tracks carry cleanly onto their respective double
+    b.set_route_join(&[3000.0, -4.0, f64::NAN, f64::NAN]);
+    assert_eq!(b.add_route(&ends(at_node(&b, end), free(5000.0, -600.0)), &[], 2, false), 0, "{}", b.issues());
+    let d2 = piece_to(&b, end, 5000.0, -600.0);
+    let d2w = (b.w.net.edge_b[d2 as usize] == end) as usize;
+    {
+        let net = &b.w.net;
+        for s in 0..2 {
+            assert_eq!(net.track_on(q4, q4w, s).map(|x| (x.0, x.1)), Some((d1, d1w)));
+        }
+        for s in 2..4 {
+            assert_eq!(net.track_on(q4, q4w, s).map(|x| (x.0, x.1)), Some((d2, d2w)));
+        }
+    }
+
+    // 3. Node station stops `track_on` but `track_partner` still finds the continuing track across it
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let m = node_near(&c, 2000.0, 0.0);
+    assert_eq!(c.add_route(&ends(at_node(&c, m), free(4000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let (p1, p2) = (piece(&c, node_near(&c, 0.0, 0.0), m), piece(&c, m, node_near(&c, 4000.0, 0.0)));
+    assert_eq!(c.add_station(1, m, 2000.0, 0.0, 120, "M".into()), 0, "{}", c.issues());
+    let p1w = (c.w.net.edge_b[p1 as usize] == m) as usize;
+    let p2w = (c.w.net.edge_b[p2 as usize] == m) as usize;
+    assert_eq!(c.w.net.track_on(p1, p1w, 0), None, "node station stops track_on");
+    assert_eq!(c.w.net.track_partner(p1, p1w, 0).map(|x| (x.0, x.1)), Some((p2, p2w)), "track_partner steps across node station");
+
+    // 4. Crossover on slots 0-1 of a 4-track piece: `track_on` stops on slot 0 at its turnout node while slots 1..3
+    // continue, and `track_on_past_crossover` steps straight through on all 4 slots.
+    let (mut d, q4) = four();
+    d.set_route_join(&[1400.0, 6.0, 1600.0, 2.0]);
+    assert_eq!(d.add_route(&ends([2.0, q4 as f64, 1400.0, 6.0, 0.0], [2.0, q4 as f64, 1600.0, 2.0, 0.0]), &[], 1, false), 0, "{}", d.issues());
+    let n1 = node_near(&d, 1400.0, 0.0);
+    let n2 = node_near(&d, 1600.0, 0.0);
+    let left = piece(&d, node_near(&d, 0.0, 0.0), n1);
+    let mid = piece(&d, n1, n2);
+    let lw = (d.w.net.edge_b[left as usize] == n1) as usize;
+    let mw = (d.w.net.edge_b[mid as usize] == n1) as usize;
+    let net = &d.w.net;
+    assert_eq!(net.track_on(left, lw, 0), None, "crossover turnout stops slot 0 at n1");
+    for s in 1..4 {
+        assert_eq!(net.track_on(left, lw, s).map(|x| (x.0, x.1)), Some((mid, mw)), "slot {s} carries through n1");
+    }
+    for s in 0..4 {
+        assert_eq!(net.track_on_past_crossover(left, lw, s).map(|x| (x.0, x.1)), Some((mid, mw)), "slot {s} passes crossover node");
+    }
+}
