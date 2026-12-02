@@ -216,7 +216,7 @@ export class Tools {
     });
     effect(() => { buildPlatform.value; buildTramPlatform.value; stationKind.value; stationTemplate.value; stationTracks.value; if (tool.value === "station") this.place(); });
     // T-3999: an open-ground station's first end goes with the tool or the kind
-    effect(() => { if (tool.value !== "station" || (stationKind.value !== "rail" && stationKind.value !== "tram") || stationTemplate.value === "draw") freeCancel(this); });
+    effect(() => { if (tool.value !== "station" || (stationKind.value !== "rail" && stationKind.value !== "tram") || stationTemplate.value === "draw") this.cancelFreeStation(); });
     // T-3979: drop an in-progress drawn platform polygon when leaving Draw platform mode
     effect(() => {
       if (tool.value !== "station" || stationTemplate.value !== "draw" || (stationKind.value !== "rail" && stationKind.value !== "tram")) drawCancel(this);
