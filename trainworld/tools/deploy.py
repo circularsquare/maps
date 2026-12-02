@@ -90,6 +90,7 @@ CHANNELS = (CHANNEL_LIVE, CHANNEL_BETA)
 # T-3707: the build's stamp (app/vite.config.ts), and the site's list of published ones the account server reads
 BUILD_FILE = "build.json"
 BUILDS_FILE = "builds.json"
+BETA_FILE = "beta.json"
 # T-4570: a build stays listed 14 days (its stamp is Date.now() in base 36, so the stamp holds its build time), and the
 # newest 3 stay whatever their age; the server accepts at most 100 (shonei-server trainworld_builds.go)
 BUILDS_DAYS = 14
@@ -426,6 +427,7 @@ def copy_site(dist, dest, base, dry, channel=CHANNEL_LIVE):
         unranked = published_builds(dest, stamp, key="unranked")
         builds_payload = {"builds": [], "unranked": unranked}
         print(f"   {BUILDS_FILE}: unranked ({', '.join(unranked)})")
+        print(f"   {BETA_FILE}: active")
     else:
         builds = published_builds(dest, stamp)
         builds_payload = {"builds": builds}
@@ -450,6 +452,9 @@ def copy_site(dist, dest, base, dry, channel=CHANNEL_LIVE):
     open(page, "w", encoding="utf-8", newline="").write(fm + page_html(dist, base, channel))
     with open(os.path.join(dest, BUILDS_FILE), "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(builds_payload) + "\n")
+    if channel == CHANNEL_BETA:
+        with open(os.path.join(dest, BETA_FILE), "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"active": True}) + "\n")
 
 
 REDIRECT = """{fm}<!doctype html>
@@ -622,6 +627,15 @@ def verify(version, page, channel=CHANNEL_LIVE):
         except Exception as e:  # noqa: BLE001
             print(f"   FAIL {BUILDS_FILE}: {e}")
             ok = False
+        if channel == CHANNEL_BETA:
+            try:
+                _, _, body = fetch(page_url + f"{BETA_FILE}?t={int(datetime.datetime.now().timestamp())}", {})
+                good = json.loads(body.decode("utf-8")).get("active") is True
+                print(f"   {'PASS' if good else 'FAIL'} {BETA_FILE} marks beta active")
+                ok &= good
+            except Exception as e:  # noqa: BLE001
+                print(f"   FAIL {BETA_FILE}: {e}")
+                ok = False
         # T-1707: the old address is a redirect page into the new one (live channel only)
         if channel == CHANNEL_LIVE:
             try:

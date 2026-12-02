@@ -31,7 +31,7 @@ import { DeleteAsk, pickSaveFile, SlotFacts, SlotThumb, SlotTitle, useBackups, V
 import { Icon } from "./widgets";
 import { Changelog } from "./Changelog";
 import { CommunityButton } from "./Community";
-import { dismissUpdate, updateToShow } from "./updates";
+import { checkBetaActive, dismissBetaBanner, dismissUpdate, updateToShow } from "./updates";
 import { account04Only, accountBackupFile, accountList, accountOnly, cardOf, damagedAccount, deleteOwed, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, fetchAccountGame, pinnedFile, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
 import { t } from "../i18n";
 import { takeOpenFailNotice } from "../game/openFailures";
@@ -111,6 +111,23 @@ function UpdateRow({ onChangelog }: { onChangelog: () => void }) {
   return <div class="start-update">
     <span class="start-update-line">{t(update.line)}</span>
     <button class="btn" onClick={onChangelog}>{t("startMenu.changelog")}</button>
+    <button class="btn icon mini" aria-label={t("startMenu.hideUpdate")} data-tip={t("startMenu.hideUpdate")} onClick={hide}><Icon.cross /></button>
+  </div>;
+}
+
+/** T-5217: opt-in banner for the 0.5 beta on live 0.4, gated by beta/beta.json. */
+function BetaOptInRow() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const ctl = new AbortController();
+    void checkBetaActive(ctl.signal).then((active) => { if (!ctl.signal.aborted && active) setShow(true); });
+    return () => ctl.abort();
+  }, []);
+  if (!show) return null;
+  const hide = () => { dismissBetaBanner(); setShow(false); };
+  return <div class="start-update start-beta-optin">
+    <span class="start-update-line">{t("beta.optInLine")}</span>
+    <a class="btn" href="beta/">{t("beta.optInButton")}</a>
     <button class="btn icon mini" aria-label={t("startMenu.hideUpdate")} data-tip={t("startMenu.hideUpdate")} onClick={hide}><Icon.cross /></button>
   </div>;
 }
@@ -406,7 +423,7 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
         </ul>
       </>}
     </div>}
-    <StartFoot update={!sheet && <UpdateRow onChangelog={() => setChangelog(true)} />} />
+    <StartFoot update={!sheet && <><BetaOptInRow /><UpdateRow onChangelog={() => setChangelog(true)} /></>} />
     <Changelog open={changelog} onClose={() => setChangelog(false)} />
   </div>;
 }

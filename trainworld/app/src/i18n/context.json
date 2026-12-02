@@ -3605,5 +3605,7 @@
   "beta.copyFrom04Tip": "Hover tooltip on a 0.4 save in the Copy from 0.4 list explaining that cloning leaves the original 0.4 save untouched.",
   "beta.copyFromBeta": "Section heading in the live game's start menu and saves panel shown when the browser also has saves from the beta channel.",
   "beta.copyFromBetaTip": "Hover tooltip on a beta save in the Copy from beta list explaining that cloning leaves the original beta save untouched.",
-  "beta.copyOpen": "Button on a save card in the saves panel's Copy from 0.4 or Copy from beta section that clones the save into the current channel and opens it."
+  "beta.copyOpen": "Button on a save card in the saves panel's Copy from 0.4 or Copy from beta section that clones the save into the current channel and opens it.",
+  "beta.optInLine": "Short casual lowercase line in the start menu's opt-in banner on 0.4 announcing the 0.5 beta and noting that 0.4 saves stay separate.",
+  "beta.optInButton": "Button in the start menu's opt-in banner on 0.4 that opens the 0.5 beta."
 }

@@ -3632,5 +3632,7 @@
   "beta.copyFrom04Tip": "Opens a copy in the beta, leaving your 0.4 save as is",
   "beta.copyFromBeta": "Copy from beta",
   "beta.copyFromBetaTip": "Opens a copy here, leaving your beta save as is",
-  "beta.copyOpen": "Copy and open"
+  "beta.copyOpen": "Copy and open",
+  "beta.optInLine": "0.5 beta is out, saves stay separate from 0.4",
+  "beta.optInButton": "Try the 0.5 beta"
 }
