@@ -549,7 +549,7 @@ export function today(): Float64Array {
   // T-2793: while the account works through new riders a line can have a new account for one kind of day and none yet
   // for yesterday's, and its past 24 hours would read only today so far: the last answer stands until it has finished
   if (todayLast && api!.boarding_step(0)) return todayLast.data.slice();
-  const data = packDays(foldTwinDays(api!, pastDays(now)));
+  const data = packDays(foldShareDays(api!, pastDays(now)));
   todayLast = { key, data };
   return data.slice();
 }
@@ -604,10 +604,10 @@ function addStopBoardings(out: Map<number, number>, stops: Uint32Array, block: A
   for (let k = 0; k < n; k++) out.set(stops[k], (out.get(stops[k]) ?? 0) + block[s + k]);
 }
 
-function foldTwinDays(a: TrackApi, days: LineDay[]): LineDay[] {
+function foldShareDays(a: TrackApi, days: LineDay[]): LineDay[] {
   let at: Map<number, number> | null = null, gone: Set<number> | null = null;
   for (const b of days) {
-    const p = a.line_twin_of(b.id);
+    const p = a.line_share_of(b.id);
     if (p < 0) continue;
     at ??= new Map(days.map((d, k) => [d.id, k]));
     (gone ??= new Set()).add(b.id);

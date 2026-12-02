@@ -380,19 +380,20 @@ function PlainStops({ looks, colour, loop, ends, order, onDblClick, children }: 
 
 /** Train length (T-733): 1 car up to what the line's shortest platform fits. At the cap the line
  * stores 0, the most that fits, so it follows the platforms as a new line does. */
-/** T-3333: the switch that runs the line's trains on both pairs of quad track, shown where it can or
- * while it is on, and why it runs on one pair while the switch is on and it cannot. */
+/** T-3333, T-4986: the switch that runs the line's trains on every parallel track, shown where it
+ * can or while it is on, and why it runs on fewer tracks while the switch is on. */
 function LinePairs({ l, st }: { l: LineInput; st: LineStats }) {
   const w = world.value;
   const ans = useClockQuery({ what: "linePairs", line: l.num }, [l.num, w?.version], (d) => ({ ok: d[0] === 1, why: d.length >= 3 ? [d[1], d[2]] as const : null }));
   if (!w || (!st.pairs && !ans?.ok)) return null;
   const name = (k: number) => stationNames(w).get(l.stops[k]) ?? "";
-  const why = st.pairs === 2 && ans?.why;
+  const why = st.pairs && ans?.why;
+  const n = 1 + (st.shareStopS?.length ?? 0);
   const notice = !why ? null
-    : why[0] === 1 ? tr("lineInspector.pairsStop", { station: name(why[1]) })
-    : why[0] === 2 ? tr("lineInspector.pairsHop", { from: name(why[1]), to: name(why[1] + 1) })
-    : why[0] === 4 ? tr("lineInspector.pairsUnbuilt")
-    : tr("lineInspector.pairsRoute");
+    : why[0] === 1 ? tr("lineInspector.pairsStop", { n, station: name(why[1]) })
+    : why[0] === 2 ? tr("lineInspector.pairsHop", { n, from: name(why[1]), to: name(why[1] + 1) })
+    : why[0] === 4 ? tr("lineInspector.pairsUnbuilt", { n })
+    : tr("lineInspector.pairsRoute", { n });
   return (
     <>
       <ul class="rows">

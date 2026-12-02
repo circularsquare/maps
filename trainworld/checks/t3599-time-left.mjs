@@ -51,7 +51,6 @@ try {
       const st = new Map(w.save.stations.map((s) => [s.id, s]));
       let best = null, bd = Infinity;
       for (const l of w.save.lines) {
-        if (l.twinOf) continue;
         for (const id of l.stops) { const s = st.get(id); if (!s) continue; const d = Math.hypot((s.lng - lng) * k, s.lat - lat); if (d < bd) { bd = d; best = l; } }
       }
       const had = w.lineStats[best.id]?.trainsNeeded ?? [0, 0, 0];

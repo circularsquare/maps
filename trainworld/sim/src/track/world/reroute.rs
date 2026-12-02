@@ -127,14 +127,6 @@ impl TrackWorld {
                 return Err(vec![issue]);
             }
         }
-        // T-3333: lines run on both pairs follow the edit in it, as the reroutes do
-        let ops = if rerouted && !self.net.shares_on { self.twin_ops() } else { vec![] };
-        if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
-                merge_derived(&mut t, &mut der, t2, der2);
-                inv = Op::Batch(vec![inv2, inv]);
-            }
-        }
         // T-3960: a stored pick the edit took away (its station gone, or no longer serving that way) is picked again
         let ops = if rerouted { self.pick_ops() } else { vec![] };
         if !ops.is_empty() {
@@ -168,20 +160,18 @@ impl TrackWorld {
                 inv = Op::Batch(vec![inv2, inv]);
             }
         }
-        // T-5003: when `shares_on`, rescale player lines whose share count changed (in undo history),
+        // T-4986: rescale player lines whose share count changed (in undo history),
         // then make/update/remove derived share slots outside undo history (on edits, undo and redo alike)
-        if self.net.shares_on {
-            if rerouted {
-                let ops = self.share_rescale_ops();
-                if !ops.is_empty() {
-                    if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
-                        merge_derived(&mut t, &mut der, t2, der2);
-                        inv = Op::Batch(vec![inv2, inv]);
-                    }
+        if rerouted {
+            let ops = self.share_rescale_ops();
+            if !ops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
                 }
             }
-            self.sync_shares(Some((&mut t, &mut der)), false);
         }
+        self.sync_shares(Some((&mut t, &mut der)), false);
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
         // near again later join as any two stations do
         if rerouted && !self.net.apart.is_empty() {
@@ -273,7 +263,7 @@ impl TrackWorld {
         lines.sort_unstable();
         lines.dedup();
         let mut ops = vec![];
-        for l in lines.into_iter().filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l))) {
+        for l in lines.into_iter().filter(|&l| net.line_ok(l) && !net.is_share(l)) {
             let path = net.line_path(l);
             let new: Vec<PathEntry> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
             if new != path {
@@ -297,7 +287,7 @@ impl TrackWorld {
     fn pick_ops(&self) -> Vec<Op> {
         let net = &self.net;
         (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && !net.line_exact[l as usize] && !net.line_picks(l).is_empty())
+            .filter(|&l| net.line_ok(l) && !net.is_share(l) && !net.line_exact[l as usize] && !net.line_picks(l).is_empty())
             .filter_map(|l| {
                 let gone = net.picks_gone(l);
                 if gone.is_empty() {
@@ -321,7 +311,7 @@ impl TrackWorld {
         let net = &self.net;
         self.edit_lines(t, der)
             .into_iter()
-            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
+            .filter(|&l| net.line_ok(l) && !net.is_share(l))
             .filter_map(|l| {
                 if net.exact_asymmetric(l) {
                     if net.kept_back(l).is_some() {
@@ -417,7 +407,7 @@ impl TrackWorld {
         let net = &self.net;
         let mut out = vec![];
         for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l) || (net.shares_on && net.is_share(l)) || !net.line_exact[l as usize] || net.line_broken[l as usize] || net.is_bus(l) || net.is_ferry(l) || net.line_path(l).is_empty() {
+            if !net.line_ok(l) || net.is_share(l) || !net.line_exact[l as usize] || net.line_broken[l as usize] || net.is_bus(l) || net.is_ferry(l) || net.line_path(l).is_empty() {
                 continue;
             }
             let (expected_plats, plats_changed) = match op_line_data(op, l) {
@@ -506,7 +496,7 @@ impl TrackWorld {
         let net = &self.net;
         lines
             .iter()
-            .filter(|&&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
+            .filter(|&&l| net.line_ok(l) && !net.is_share(l))
             .filter_map(|&l| {
                 let now = net.plats_now(l);
                 if now == net.line_plats(l) {
@@ -525,7 +515,7 @@ impl TrackWorld {
         let net = &self.net;
         lines
             .iter()
-            .filter(|&&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && !net.line_vias(l).is_empty())
+            .filter(|&&l| net.line_ok(l) && !net.is_share(l) && !net.line_vias(l).is_empty())
             .filter_map(|&l| {
                 let now = net.vias_now(l);
                 if now == net.line_vias(l) {
@@ -538,75 +528,11 @@ impl TrackWorld {
             .collect()
     }
 
-    /// T-3333: ops keeping each line run on both pairs of quad track in step with its hidden twin
-    /// (`twin.rs`): a parent that can run on both is split into one pair's trains and its twin made
-    /// or brought up to date; one that can no longer runs alone with the whole line's trains and loses
-    /// its twin; a twin whose parent is gone or switched off goes.
-    pub(super) fn twin_ops(&self) -> Vec<Op> {
-        let net = &self.net;
-        if net.line_twin.iter().all(|t| *t == Twin::None) {
-            return vec![];
-        }
-        let mut ops = vec![];
-        let mut kept: Vec<u32> = vec![];
-        let mut made = 0;
-        for l in 0..net.line_count() as u32 {
-            let Twin::Parent { split } = net.line_twin_of(l) else { continue };
-            let Some(mut d) = net.line_data(l) else { continue };
-            let twin = net.twin_line(l);
-            match net.twin_plan(l) {
-                Ok((stops, path, plats)) => {
-                    if !split {
-                        super::twin::halve(&mut d);
-                        d.twin = Twin::Parent { split: true };
-                        ops.push(Op::Line { id: l, data: Some(d.clone()) });
-                    }
-                    let was = twin.and_then(|t| net.line_data(t));
-                    let mut want = super::twin::twin_data(l, &d, stops, path, plats, was.as_ref().filter(|_| split));
-                    match twin {
-                        Some(t) => {
-                            kept.push(t);
-                            if let Some(w) = &was {
-                                want.day = w.day;
-                            }
-                            // T-3521: a change of weekends alone is a weekend edit, which settles only them
-                            if was.as_ref().is_some_and(|w| *w != want && LineData { weekend: want.weekend, ..w.clone() } == want) {
-                                ops.push(Op::Weekend { id: t, weekend: want.weekend });
-                            } else if was.as_ref() != Some(&want) {
-                                ops.push(Op::Line { id: t, data: Some(want) });
-                            }
-                        }
-                        None => {
-                            let id = net.spare_line_ids(made + 1)[made];
-                            made += 1;
-                            ops.push(Op::Line { id, data: Some(want) });
-                        }
-                    }
-                }
-                Err(_) if split => {
-                    super::twin::double(&mut d);
-                    d.twin = Twin::Parent { split: false };
-                    ops.push(Op::Line { id: l, data: Some(d) });
-                }
-                Err(_) => {}
-            }
-        }
-        for t in 0..net.line_count() as u32 {
-            if net.line_ok(t) && net.is_twin(t) && !kept.contains(&t) {
-                ops.push(Op::Line { id: t, data: None });
-            }
-        }
-        ops
-    }
-
-    /// T-5003: ops rescaling any player line whose share count changed in this edit (in the edit's undo batch
+    /// T-4986: ops rescaling any player line whose share count changed in this edit (in the edit's undo batch
     /// so undo restores the line's counts and `line_share_count` together; share rows themselves are made
     /// outside undo history by `sync_shares`).
     pub(super) fn share_rescale_ops(&self) -> Vec<Op> {
         let net = &self.net;
-        if !net.shares_on {
-            return vec![];
-        }
         let mut ops = vec![];
         for l in 0..net.line_count() as u32 {
             if !net.line_ok(l) || net.is_share(l) {
@@ -621,8 +547,7 @@ impl TrackWorld {
             let new_p = (1 + plan.routes.len()).min(u8::MAX as usize) as u8;
             let stored_count = net.line_share_count.get(l as usize).copied().unwrap_or(0);
             if new_p != old_p {
-                super::twin::rescale_shares(&mut d, old_p, new_p);
-                d.twin = Twin::Parent { split: new_p > 1 };
+                super::shares::rescale_shares(&mut d, old_p, new_p);
                 ops.push(Op::Line { id: l, data: Some(d) });
                 ops.push(Op::LineShares { id: l, shares: new_p });
             } else if stored_count != new_p {
@@ -659,7 +584,7 @@ impl TrackWorld {
         let mut ops = vec![];
         for l in lines {
             let li = l as usize;
-            if !net.line_ok(l) || (net.shares_on && net.is_share(l)) || !net.line_broken[li] || broken.get(li).copied().unwrap_or(false) || net.is_bus(l) || net.is_ferry(l) || !net.line_path(l).iter().all(|&p| net.edge_ok(path_edge(p))) {
+            if !net.line_ok(l) || net.is_share(l) || !net.line_broken[li] || broken.get(li).copied().unwrap_or(false) || net.is_bus(l) || net.is_ferry(l) || !net.line_path(l).iter().all(|&p| net.edge_ok(path_edge(p))) {
                 continue;
             }
             let stops = net.line_stops(l);
@@ -747,7 +672,7 @@ pub(super) fn same_issue(a: &Issue, b: &Issue) -> bool {
 }
 
 pub(super) fn lines_using(n: &Network, e: u32) -> Vec<u32> {
-    (0..n.line_count() as u32).filter(|&l| n.line_ok(l) && !(n.shares_on && n.is_share(l)) && n.line_path(l).iter().any(|&p| path_edge(p) == e)).collect()
+    (0..n.line_count() as u32).filter(|&l| n.line_ok(l) && !n.is_share(l) && n.line_path(l).iter().any(|&p| path_edge(p) == e)).collect()
 }
 
 /// T-4897: pre-edit snapshot of a live exact rail line's stored stop points.

@@ -1166,7 +1166,7 @@ impl TrackApi {
 
         // Lines stopping at a removed station: reroute on the remaining track (never adding reversals, T-797).
         let users: Vec<_> = (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok()))
+            .filter(|&l| net.line_ok(l) && !net.is_share(l) && net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok()))
             .filter_map(|l| net.line_data(l).filter(|d| d.ferry.is_none() && d.bus.is_none()).map(|d| (l, net.turn_count(&d.stops, &d.path), d)))
             .collect();
         if !users.is_empty() {
@@ -1196,7 +1196,7 @@ impl TrackApi {
         let net = &self.w.net;
         let mut cuts: Vec<(u32, u32)> = st.iter().filter_map(|&n| net.cut_at(n)).filter(|c| gone.binary_search(&c.0).is_err()).collect();
         cuts.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-        for l in (0..net.line_count() as u32).filter(|&l| !cuts.is_empty() && net.line_ok(l) && !(net.shares_on && net.is_share(l))) {
+        for l in (0..net.line_count() as u32).filter(|&l| !cuts.is_empty() && net.line_ok(l) && !net.is_share(l)) {
             let i = ops.iter().rposition(|o| matches!(o, Op::Line { id, data: Some(_) } if *id == l));
             let Some(mut d) = (match i.map(|i| &ops[i]) {
                 Some(Op::Line { data, .. }) => data.clone(),

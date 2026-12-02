@@ -45,7 +45,7 @@ pub(crate) fn ones_flipped(net: &Network, ops: &mut Vec<Op>, flipped: impl Fn(u3
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its
 /// other changes stay, else in an op of its own after the rest where `rename` changed it.
 fn lines_renamed(net: &Network, ops: &mut Vec<Op>, has: impl Fn(u32) -> bool, rename: impl Fn(&mut LineData) -> bool) {
-    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && has(l)) {
+    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l) && has(l)) {
         match last_line_mut(ops, l) {
             Some(Some(d)) => {
                 rename(d);

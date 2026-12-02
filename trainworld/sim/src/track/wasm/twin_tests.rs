@@ -1,7 +1,9 @@
 //! T-3333: a line run on both pairs of quad track through a hidden twin.
 
 use super::*;
-use crate::track::twin::Twin;
+fn share1(a: &TrackApi, l: u32) -> i32 {
+    a.w.net.line_shares(l).get(1).map_or(-1, |&t| t as i32)
+}
 
 fn live(a: &TrackApi) -> Vec<u32> {
     (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect()
@@ -48,12 +50,12 @@ fn t3333_a_line_runs_on_both_pairs_once_every_stop_has_a_twin() {
     let west = station(&mut a, 500.0, QUAD_SPACING, "x");
     let mid = station(&mut a, 2000.0, QUAD_SPACING, "x");
     assert_eq!(a.line_pairs_why(l), vec![1.0, 2.0], "East next");
-    assert_eq!(a.line_twin(l), -1);
+    assert_eq!(share1(&a, l), -1);
     let east = station(&mut a, 3500.0, QUAD_SPACING, "x");
     // the station's own edit split the line and made its twin
     assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
-    let t = a.line_twin(l) as u32;
-    assert_eq!(a.line_twin_of(t), l as i32);
+    let t = share1(&a, l) as u32;
+    assert_eq!(a.line_share_of(t), l as i32);
     assert_eq!(a.w.net.line_stops(t), &[west, mid, east]);
     assert_eq!(a.w.net.line_stops(l), &stops[..], "the line keeps its own stops");
     assert_eq!(trains(&a, l), [3, 2, 1], "one pair's trains");
@@ -80,24 +82,24 @@ fn t3333_a_line_runs_on_both_pairs_once_every_stop_has_a_twin() {
     assert_eq!(a.remove_station(mid), 0, "{}", a.issues());
     assert_eq!(a.line_pairs(l), 2);
     assert_eq!(a.line_pairs_why(l), vec![1.0, 1.0], "Mid has nothing beside it");
-    assert_eq!(a.line_twin(l), -1, "the twin goes");
-    assert!(!(0..a.w.net.line_count() as u32).any(|x| a.w.net.line_ok(x) && a.w.net.is_twin(x)));
+    assert_eq!(share1(&a, l), -1, "the twin goes");
+    assert!(!(0..a.w.net.line_count() as u32).any(|x| a.w.net.line_ok(x) && a.w.net.is_share(x)));
     assert_eq!(trains(&a, l), [6, 4, 2]);
     assert_eq!(a.undo(), 0);
     assert_eq!(a.line_pairs(l), 1);
-    assert_eq!(a.line_twin(l), t as i32, "undo brings the same twin back");
+    assert_eq!(share1(&a, l), t as i32, "undo brings the same twin back");
     assert_eq!(trains(&a, l), [3, 2, 1]);
     // off: the twin goes and the line runs the whole line's trains
     assert_eq!(a.set_line_pairs(l, false), 0, "{}", a.issues());
-    assert_eq!((a.line_pairs(l), a.line_twin(l)), (0, -1));
+    assert_eq!((a.line_pairs(l), share1(&a, l)), (0, -1));
     assert_eq!(trains(&a, l), [6, 4, 2]);
     assert_eq!(a.undo(), 0);
-    assert_eq!(a.line_twin(l), t as i32);
+    assert_eq!(share1(&a, l), t as i32);
     // removing the line takes its twin with it
     assert_eq!(a.remove_line(l), 0, "{}", a.issues());
     assert!(!a.w.net.line_ok(t));
     assert_eq!(a.undo(), 0);
-    assert!(a.w.net.line_ok(t) && a.line_twin(l) == t as i32);
+    assert!(a.w.net.line_ok(t) && share1(&a, l) == t as i32);
 }
 
 #[test]
@@ -108,7 +110,7 @@ fn t3333_headways_and_saves() {
     }
     assert_eq!(a.set_auto_headway(l, 300, 600, 0), 0, "{}", a.issues());
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     assert_eq!(a.w.net.line_auto[l as usize], Some([600, 1200, 0]), "each pair every 10 minutes");
     assert_eq!(a.w.net.line_auto[t as usize], Some([600, 1200, 0]));
     assert_eq!(a.set_auto_headway(l, 240, 600, 0), 0);
@@ -116,17 +118,17 @@ fn t3333_headways_and_saves() {
     let bytes = save::encode(&a.w.net);
     let (net, unread) = save::decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);
-    assert_eq!(net.line_twin_of(l), Twin::Parent { split: true });
-    assert_eq!(net.line_twin_of(t), Twin::Of(l));
+    assert_eq!(net.line_share_n(l), 2);
+    assert_eq!(net.line_share_of(t), Some((l, 1)));
     let mut b = TrackApi::new(-73.985, 40.758, true);
     assert!(b.load(&bytes));
-    assert_eq!((b.line_pairs(l), b.line_twin(l)), (1, t as i32));
+    assert_eq!((b.line_pairs(l), share1(&b, l)), (1, t as i32));
     // a save without the block has no line on two pairs
     let mut c = TrackApi::new(-73.985, 40.758, true);
     let (mut a2, l2, _) = quad_line();
-    assert!(!save::encode(&a2.w.net).windows(4).any(|w| w == b"LTW1"));
+    assert!(!save::encode(&a2.w.net).windows(4).any(|w| w == b"LTW2"));
     assert_eq!(a2.set_line_pairs(l2, true), 0);
-    assert!(save::encode(&a2.w.net).windows(4).any(|w| w == b"LTW1"), "on alone is kept too");
+    assert!(save::encode(&a2.w.net).windows(4).any(|w| w == b"LTW2"), "on alone is kept too");
     assert!(c.load(&save::encode(&a2.w.net)));
     assert_eq!(c.line_pairs(l2), 2);
 }
@@ -145,7 +147,7 @@ fn t3333_built_line_waits_for_the_other_pair() {
     assert_eq!(a.line_pairs_why(l), vec![4.0, 0.0]);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
-    assert_eq!(a.w.net.line_stops(a.line_twin(l) as u32), &twins[..]);
+    assert_eq!(a.w.net.line_stops(share1(&a, l) as u32), &twins[..]);
 }
 
 /// T-3297: a game turned over to the other running side keeps its line on both pairs.
@@ -156,9 +158,9 @@ fn t3333_a_flip_keeps_both_pairs() {
         station(&mut a, x, QUAD_SPACING, "x");
     }
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     a.flip_right_hand();
-    assert_eq!((a.line_pairs(l), a.line_twin(l)), (1, t as i32), "{:?}", a.line_pairs_why(l));
+    assert_eq!((a.line_pairs(l), share1(&a, l)), (1, t as i32), "{:?}", a.line_pairs_why(l));
     assert!(a.w.svc.lines[l as usize].ok && a.w.svc.lines[t as usize].ok);
 }
 
@@ -180,7 +182,7 @@ fn t3356_stations_beside_are_the_complex_on_the_other_pair() {
     assert_eq!(a.w.net.station_beside(stops[2]), Some(far), "linked into East's complex");
     assert!(a.line_pairs_ok(l));
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     assert_eq!(a.w.net.line_stops(t), &[west, mid, far]);
     // a station of the complex on the same pair is never beside
     let (mut b, _, s2) = quad_line();
@@ -301,7 +303,7 @@ fn t3333_weekend_counts_split_with_the_line() {
         station(&mut a, x, QUAD_SPACING, "x");
     }
     assert_eq!(a.line_pairs(l), 1);
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     assert_eq!(a.line_weekend(l)[2..5], [8.0, 4.0, 2.0], "the whole line's, as set");
     assert_eq!(a.w.net.line_weekend[t as usize], a.w.net.line_weekend[l as usize], "the twin runs the other pair's");
     // set on both pairs: half each
@@ -324,7 +326,7 @@ fn t3333_weekend_trains_take_even_turns() {
     a.cash = 1e9;
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     assert_eq!(a.set_train_counts(l, 8, 4, 2), 0, "{}", a.issues());
     assert_eq!(a.set_line_weekend_counts(l, 4, 4, 2), 0, "{}", a.issues());
     let (lp, tp) = (a.w.svc.lattice(&a.w.net, l as usize).expect("runs"), a.w.svc.lattice(&a.w.net, t as usize).expect("runs"));
@@ -368,8 +370,8 @@ fn t3973_a_twin_runs_on_track_kept_for_its_parent() {
     assert_eq!(a.set_tracks_purpose(&edges, &slots, &[l], false), 0, "{}", a.issues());
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
     assert_eq!(a.line_pairs(l), 1, "on both pairs: {:?}", a.line_pairs_why(l));
-    let t = a.line_twin(l) as u32;
-    assert!(a.w.net.is_twin(t));
+    let t = share1(&a, l) as u32;
+    assert!(a.w.net.is_share(t));
     assert_eq!((a.w.net.rule_line(t), a.w.net.rule_line(l)), (l, l), "a twin is its parent for the tracks it may run on");
     assert_eq!(a.w.net.line_rules(t).line, Some(l));
 }
@@ -399,10 +401,10 @@ fn t3970_a_line_on_a_one_piece_quad_runs_half_its_trains_on_each_pair() {
     }
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0xff0000, "Q".into()), 0, "{}", a.issues());
-    assert!(a.line_pairs_ok(l), "{:?}", a.w.net.twin_plan(l).err());
+    assert!(a.line_pairs_ok(l), "{:?}", a.w.net.share_plan(l).why);
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
     assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     let apart = |a: &TrackApi| {
         let n = &a.w.net;
         assert_eq!(n.line_stops(t), n.line_stops(l), "the same stations");
@@ -436,7 +438,7 @@ fn t3970_a_line_on_a_one_piece_quad_runs_half_its_trains_on_each_pair() {
     let bytes = save::encode(&a.w.net);
     let mut b = TrackApi::new(-73.985, 40.758, true);
     assert!(b.load(&bytes));
-    assert_eq!((b.line_pairs(l), b.line_twin(l)), (1, t as i32));
+    assert_eq!((b.line_pairs(l), share1(&b, l)), (1, t as i32));
     assert_eq!(b.w.net.line_plats(t), a.w.net.line_plats(t));
     apart(&b);
     assert_eq!(save::encode(&b.w.net), bytes);
@@ -514,7 +516,7 @@ fn rounded(v: impl IntoIterator<Item = f64>) -> String {
 /// trains an hour, its weekends, its upkeep, and its day so far.
 fn app_figures(a: &mut TrackApi, l: u32) -> String {
     use crate::track::boarding::DAY;
-    let t = a.line_twin(l);
+    let t = share1(&a, l);
     let mut out = vec![];
     let totals = a.line_totals(l);
     // the line's own row and its twin's, added by hand, are what the total is
@@ -581,7 +583,7 @@ fn day_of(d: &[f64], id: u32) -> Option<Day> {
 
 /// The figures to hold the exports to (T-5001): the line's, with its twin's added in.
 fn digest_of(mut a: TrackApi, l: u32, label: &str) -> String {
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     a.set_cash(1e9);
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(a.w.svc.lines[l as usize].running && a.w.svc.lines[t as usize].running, "built and running");
@@ -672,7 +674,7 @@ fn t5001_a_line_on_both_pairs_gives_its_whole_figures() {
 #[test]
 fn t5001_lines_info_stays_one_row_a_line() {
     let (mut a, l) = beside_line();
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     let info = a.lines_info();
     let own = |id: u32| info.chunks(22).find(|c| c[0] as u32 == id).unwrap()[13..16].to_vec();
     assert_eq!(own(l), vec![3.0, 2.0, 1.0], "one pair's trains");
@@ -708,9 +710,9 @@ fn t5001_an_old_save_loads_to_the_same_figures() {
     for (name, bytes) in SAVES {
         let mut a = TrackApi::new(-73.985, 40.758, true);
         assert!(a.load(bytes), "{name}");
-        let l = (0..a.w.net.line_count() as u32).find(|&l| a.w.net.line_ok(l) && !a.w.net.is_twin(l)).unwrap();
+        let l = (0..a.w.net.line_count() as u32).find(|&l| a.w.net.line_ok(l) && !a.w.net.is_share(l)).unwrap();
         assert_eq!(a.line_pairs(l), 1, "{name}: {:?}", a.line_pairs_why(l));
-        assert!(a.line_twin(l) >= 0);
+        assert!(share1(&a, l) >= 0);
         assert_eq!(digest_of(a, l, name), if name == "beside" { BESIDE_DIGEST } else { PIECE_DIGEST }, "{name}");
     }
 }
@@ -719,7 +721,7 @@ fn t5001_an_old_save_loads_to_the_same_figures() {
 fn t3335_panel_exports_cover_all_shares() {
     for (name, (mut a, l)) in [("beside", beside_line()), ("piece", piece_line())] {
         assert_eq!(a.construct_all(), 0, "{name}: {}", a.issues());
-        let t = a.line_twin(l) as u32;
+        let t = share1(&a, l) as u32;
         let stride = a.line_trip_stride() as usize;
         let t0 = 2.0 * 86400.0 + 8.0 * 3600.0;
         let t1 = t0 + 3600.0;
@@ -767,7 +769,7 @@ fn t3335_panel_exports_cover_all_shares() {
     // piece_line has capacity delay at high demand: line_delays averages across shares rather than doubling
     let (mut a, l) = piece_line();
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    let t = a.line_twin(l) as u32;
+    let t = share1(&a, l) as u32;
     let dl = a.line_delays(l, 0);
     let dt = a.line_delays(t, 0);
     assert!(!dl.is_empty() && !dt.is_empty(), "piece line has delays");
@@ -783,7 +785,7 @@ fn t3335_panel_exports_cover_all_shares() {
 fn t5002_share_exports_hide_twin_identity() {
     for (name, (mut a, l)) in [("beside", beside_line()), ("piece", piece_line())] {
         assert_eq!(a.construct_all(), 0, "{name}: {}", a.issues());
-        let t = a.line_twin(l) as u32;
+        let t = share1(&a, l) as u32;
 
         // line_tph_by_period sums both shares' tph
         let tph_l = a.line_tph_by_period(l);
@@ -829,7 +831,6 @@ fn multi_track_line(tracks: u8, mid_plats: u8) -> (TrackApi, u32, Vec<u32>, u32)
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
     a.set_route_tangent(true);
-    a.w.net.shares_on = true;
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], tracks, false), 0, "{}", a.issues());
     let e = track_at(&a, 2000.0, 0.0);
@@ -853,36 +854,33 @@ fn multi_track_line(tracks: u8, mid_plats: u8) -> (TrackApi, u32, Vec<u32>, u32)
 /// and both stored `LTW1` saves produce the exact same digests as with `shares_on = false`.
 #[test]
 fn t5003_digests_match_with_shares_on_and_off() {
-    // 1) Old two-pair quad built with shares_on = true
+    // 1) Old two-pair quad
     let (mut a, l, _) = quad_line();
-    a.w.net.shares_on = true;
     for x in [500.0, 2000.0, 3500.0] {
         station(&mut a, x, QUAD_SPACING, "x");
     }
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
     assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
-    let t = a.line_twin(l) as u32;
-    assert!(a.w.net.is_share(t) && a.w.net.line_twin_of(t) == Twin::None, "derived share slot, not Twin::Of");
+    let t = share1(&a, l) as u32;
+    assert!(a.w.net.is_share(t), "derived share slot");
     assert_eq!(digest_of(a, l, "beside"), BESIDE_DIGEST);
 
-    // 2) One-piece 4-track quad built with shares_on = true
+    // 2) One-piece 4-track quad
     let (mut a, l, _, _) = multi_track_line(4, 4);
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
     assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
-    let t = a.line_twin(l) as u32;
-    assert!(a.w.net.is_share(t) && a.w.net.line_twin_of(t) == Twin::None);
+    let t = share1(&a, l) as u32;
+    assert!(a.w.net.is_share(t));
     assert_eq!(digest_of(a, l, "piece"), PIECE_DIGEST);
 
-    // 3) Stored old-format LTW1 saves loaded with shares_on = true
+    // 3) Stored old-format LTW1 saves
     for (name, bytes) in SAVES {
         let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.w.net.shares_on = true;
         assert!(a.load(bytes), "{name}");
-        assert!(a.w.net.shares_on, "shares_on preserved across load");
         let l = a.w.net.player_lines().next().unwrap();
         assert_eq!(a.line_pairs(l), 1, "{name}: {:?}", a.line_pairs_why(l));
-        let t = a.line_twin(l) as u32;
-        assert!(a.w.net.is_share(t) && a.w.net.line_twin_of(t) == Twin::None, "{name}: adopted into line_share");
+        let t = share1(&a, l) as u32;
+        assert!(a.w.net.is_share(t), "{name}: adopted into line_share");
         assert_eq!(digest_of(a, l, name), if name == "beside" { BESIDE_DIGEST } else { PIECE_DIGEST }, "{name}");
     }
 }
@@ -902,8 +900,8 @@ fn t5003_six_track_line_runs_three_shares_third_headway_apart() {
     let (s1, s2) = (shares[1], shares[2]);
     assert_eq!(a.w.net.line_share_of(s1), Some((l, 1)));
     assert_eq!(a.w.net.line_share_of(s2), Some((l, 2)));
-    assert_eq!(a.line_twin_of(s1), l as i32);
-    assert_eq!(a.line_twin_of(s2), l as i32);
+    assert_eq!(a.line_share_of(s1), l as i32);
+    assert_eq!(a.line_share_of(s2), l as i32);
     assert_eq!(a.w.net.player_lines().collect::<Vec<_>>(), vec![l]);
 
     // All 3 shares on completely disjoint tracks and distinct platforms at every stop
@@ -1011,7 +1009,6 @@ fn three_piece_six_track(trains_l: [u32; 3]) -> (TrackApi, u32, u32, Vec<u32>, u
     let mut a = TrackApi::new(-73.985, 40.758, true);
     a.set_cash(1e9);
     a.set_route_tangent(true);
-    a.w.net.shares_on = true;
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4500.0, 0.0, 0.0], &[], 6, false), 0, "{}", a.issues());
     let e0 = track_at(&a, 1000.0, 0.0);
     let (n1, e_mid) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
@@ -1051,7 +1048,7 @@ fn t5003_call3_fewer_shares_when_one_hop_blocks_third() {
     let plan = a.w.net.share_plan(l);
     assert_eq!(plan.most, 3, "every stop still has 3 open platforms each way");
     assert_eq!(plan.routes.len(), 1, "2 shares total can get through");
-    assert_eq!(plan.why, Some(crate::track::twin::Why::Hop(1)), "reports hop 1 as why not 3");
+    assert_eq!(plan.why, Some(crate::track::shares::Why::Hop(1)), "reports hop 1 as why not 3");
 
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
     assert_eq!(a.line_pairs(l), 1, "running on 2 shares");
@@ -1135,7 +1132,6 @@ fn t5003_multi_node_station_counts_all_stop_nodes() {
     a.set_cash(1e9);
     a.old_quads = true;
     a.set_route_tangent(true);
-    a.w.net.shares_on = true;
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
     let k = a.w.net.k_at(0.0);
     let local = track_at(&a, 2000.0, 0.0);
@@ -1171,16 +1167,15 @@ fn t5004_old_ltw1_saves_load_as_shares_and_round_trip_to_ltw2() {
     for (name, old_bytes) in SAVES {
         assert!(old_bytes.windows(4).any(|w| w == b"LTW1"), "{name}: fixture uses LTW1");
         assert!(!old_bytes.windows(4).any(|w| w == b"LTW2"), "{name}: fixture has no LTW2");
+        assert_eq!(TrackApi::save_unread(old_bytes), 0, "{name}: old LTW1 save read whole");
 
         let mut a = TrackApi::new(-73.985, 40.758, true);
-        a.w.net.shares_on = true;
         assert!(a.load(old_bytes), "{name}: load old LTW1 save");
         let l = a.w.net.player_lines().next().unwrap();
         let shares_a = a.w.net.line_shares(l);
         assert_eq!(shares_a.len(), 2, "{name}: 2 shares");
         let t = shares_a[1];
         assert_eq!(a.w.net.line_share_of(t), Some((l, 1)), "{name}: legacy twin converted to share 1");
-        assert_eq!(a.w.net.line_twin_of(t), Twin::None, "{name}: Twin::Of cleared");
         assert_eq!(a.w.net.line_share_n(l), 2, "{name}: parent share count 2");
 
         // Saving writes LTW2 (no LTW1) and omits share 1's route from the file
@@ -1196,7 +1191,6 @@ fn t5004_old_ltw1_saves_load_as_shares_and_round_trip_to_ltw2() {
 
         // Loading the LTW2 save rebuilds share 1's route, keeps the exact slot id, and re-saves byte-for-byte
         let mut b = TrackApi::new(-73.985, 40.758, true);
-        b.w.net.shares_on = true;
         assert!(b.load(&saved1), "{name}: load LTW2 save");
         assert_eq!(b.w.net.line_shares(l), shares_a, "{name}: share slot id preserved across save/load");
         assert_eq!(b.w.net.line_stops(t), a.w.net.line_stops(t), "{name}: share stops rebuilt");
@@ -1247,7 +1241,6 @@ fn t5004_six_track_three_shares_save_load_save_byte_identical() {
     assert!(saved_mix.windows(4).any(|w| w == b"LPD1") && saved_mix.windows(4).any(|w| w == b"LTW2"));
     assert_eq!(TrackApi::save_unread(&saved_mix), 0);
     let mut bm = TrackApi::new(-73.985, 40.758, true);
-    bm.w.net.shares_on = true;
     assert!(bm.load(&saved_mix));
     assert_eq!(bm.w.net.line_tph[s1 as usize], a.w.net.line_tph[s1 as usize], "3-row share slots 0..5 preserved in 5-row game");
     assert_eq!(bm.w.net.line_tph[s2 as usize], a.w.net.line_tph[s2 as usize]);
@@ -1296,7 +1289,6 @@ fn t5004_six_track_three_shares_save_load_save_byte_identical() {
     assert_eq!(save::encode(&decoded), net_bytes);
 
     let mut b = TrackApi::new(-73.985, 40.758, true);
-    b.w.net.shares_on = true;
     assert!(b.load(&saved1), "load LTW2 save");
     assert_eq!(b.w.net.line_shares(l), shares, "share slot ids preserved");
     assert_eq!(b.line_pairs(l), 1);
@@ -1329,7 +1321,6 @@ fn t5004_six_track_three_shares_save_load_save_byte_identical() {
     assert!(saved_hw1.windows(4).any(|w| w == b"LAU1") && saved_hw1.windows(4).any(|w| w == b"LTW2"));
     assert_eq!(TrackApi::save_unread(&saved_hw1), 0);
     let mut c = TrackApi::new(-73.985, 40.758, true);
-    c.w.net.shares_on = true;
     assert!(c.load(&saved_hw1));
     assert_eq!(c.w.net.line_shares(l).len(), 3);
     for k in 0..3 {

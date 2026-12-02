@@ -285,7 +285,7 @@ impl TrackApi {
         let weekend = Weekend { share: share.clamp(WEEKEND_SHARE_MIN, WEEKEND_SHARE_MAX) as u16, counts: None, headways: [0; 3] };
         let net = &self.w.net;
         let ops: Vec<Op> = (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && !net.is_twin(l) && net.line_weekend[l as usize] != weekend)
+            .filter(|&l| net.line_ok(l) && !net.is_share(l) && net.line_weekend[l as usize] != weekend)
             .map(|id| Op::Weekend { id, weekend })
             .collect();
         if ops.is_empty() { return 0; }
@@ -343,7 +343,7 @@ impl TrackApi {
     /// T-3542: set line `id`'s own rows (3 to 5; 0 to follow the game's) as `set_game_periods`.
     pub fn set_line_periods(&mut self, id: u32, rows: u32) -> u32 {
         let net = &self.w.net;
-        if !net.line_ok(id) || net.is_twin(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
+        if !net.line_ok(id) || net.is_share(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
         if rows != 0 && !(ROWS_MIN..=ROWS_MAX).contains(&(rows as usize)) { return self.refuse(Issue::LineSchedule { line: id }) }
         match self.w.rows_ops(Some(id), rows as u8) { Some(op) => self.run(op), None => 0 }
     }
@@ -461,7 +461,7 @@ impl TrackApi {
     /// T-3542: set line `id`'s own hours as `set_game_hours` (empty: the game's).
     pub fn set_line_hours(&mut self, id: u32, cuts: Vec<u32>) -> u32 {
         let net = &self.w.net;
-        if !net.line_ok(id) || net.is_twin(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
+        if !net.line_ok(id) || net.is_share(id) { return self.refuse(Issue::NoSuchLine { line: id }) }
         let c = if cuts.is_empty() { Some([0; 5]) } else { cuts_of(&cuts).filter(|&c| cuts_ok(c)) };
         match c {
             Some(c) => if c == net.line_x[id as usize].hours { 0 } else { self.run(Op::Hours { line: Some(id), cuts: c }) },
@@ -629,7 +629,7 @@ impl TrackApi {
     pub fn set_line_daily_mode(&mut self, id: u32, on: bool) -> u32 {
         let net = &self.w.net;
         let l = id as usize;
-        if !net.line_ok(id) || net.is_twin(id) || net.line_share_n(id) > 0 || net.is_bus(id) || net.is_ferry(id) {
+        if !net.line_ok(id) || net.is_share(id) || net.line_share_n(id) > 0 || net.is_bus(id) || net.is_ferry(id) {
             return self.refuse(Issue::NoSuchLine { line: id });
         }
         if !on {
@@ -659,7 +659,7 @@ impl TrackApi {
     pub fn set_line_daily_count(&mut self, id: u32, count: u32, weekend: bool) -> u32 {
         let net = &self.w.net;
         let l = id as usize;
-        if !net.line_ok(id) || net.is_twin(id) || net.line_share_n(id) > 0 || net.is_bus(id) || net.is_ferry(id) {
+        if !net.line_ok(id) || net.is_share(id) || net.line_share_n(id) > 0 || net.is_bus(id) || net.is_ferry(id) {
             return self.refuse(Issue::NoSuchLine { line: id });
         }
         let one_way = self.w.svc.lines.get(l).is_some_and(|ls| ls.one_way);

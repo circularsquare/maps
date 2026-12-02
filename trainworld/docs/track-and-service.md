@@ -1562,38 +1562,27 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   too, the lower holds. The track panel's "Slowest curve" and the curve labels leave it out. A split keeps it on
   both halves; pieces join under a new station only where their limits match (`unjoin_near`, as for one-way track).
   Saved in the `LPS1` block (count, then edge index and km/h), save level 20; old saves load with none.
-- **Both pairs of quad track** (T-3333, Anita 2026-11-12; notes/T-3333.md; `track/twin.rs`, `wasm/twin.rs`): a rail
-  line can run its trains on both pairs of quad track, a switch in its panel ("Run trains on two pairs of tracks",
-  `set_line_pairs`), offered only where it can (`line_pairs_ok`) or while it is on. It can where every stop has a
-  station beside it on another track (`station_beside`, T-3356, Anita: "if they are connected at all in a station
-  complex its fine"): the nearest station of the stop's complex (`complex_of`, the rule demand's complexes come from,
-  `complexes.rs`:
-  centres within 100 m, platforms within 50 m, the player's links, one station building; any level) of its family,
-  whose node lies on a track beside the stop's (4 to 16 m off it and parallel there, looked for up to 8 pieces either
-  way), serving the same ways (`Network::served_ways`: a one-track station its one way, an anchor on two tracks running
-  one way that way only), not a stop of the line; and those stations, joined in order the way any line's stops are
-  (`route_hops`), make a route that `check_route` accepts, turns back as often as the line's, and is built wherever the
-  line is (`twin_plan`). The route may share track with the line's own where the pairs meet (orchestrator's call), and
-  capacity counts both there. The sim then keeps a **hidden twin**: an ordinary line (`LineData::twin`, `Twin::Of`) on
-  those stations with the line's look, cars, train kind, speed limit, dwell and turnaround, made, brought up to date or
-  removed inside every checked edit (`TrackWorld::twin_ops`, after the way reroutes; undo restores both). Each runs one
-  pair's trains: on the switch the line's counts halve (an odd count rounds up, so the two pairs' together are even),
-  its headways double and its rates halve (`Twin::Parent { split: true }`); `set_train_counts` and
-  `set_auto_headway` take the whole line's figures and store one pair's. The twin's departures leave half a headway
-  after the line's at every level (`pin_twin_phases`, after the spacing). When an edit leaves the line unable to run on
-  both (a stop's station beside removed, the other pair unbuilt), the switch stays on, the twin goes and the line runs
-  the whole line's trains on its own pair (`split: false`), and its panel says why (`line_pairs_why`: the stop with no
-  station beside it, the stops no track joins on the other pair, a route that turns elsewhere, an unbuilt pair) until
-  an edit lets it run on both again. Off: the twin goes and the line takes the whole line's trains. Capacity,
-  timetables, boarding, money and demand see two lines; demand's stations within 100 m are one, so riders see one line
-  at the combined frequency. The app keeps both rows and leaves the twin out of every list
-  (`listedLines`); a click on its train or track selects the line. The line's figures arrive as the whole line's: its trains
-  and trains an hour (`line_totals`), headways (`line_auto`), rows' trains and trains an hour (`line_rows`) and upkeep
-  (`line_upkeep_periods`) are the two pairs' added up in the sim, and the clock worker adds the twin's past 24 hours and fares
-  into the line's (`foldTwinDays`); `lines_info` stays one row a line, as demand, boarding and the timetable read it. Only the
-  running cost is still added in the app (`runningToday`: it comes from each pair's own length and solved service). Saved in the `LTW1` block
-  (count, then line index and kind: 1 on one pair for now, 2 on both, 3 a twin with its line's index), save level 17;
-  old saves load with none.
+- **Line shares on parallel tracks** (T-3333, T-4986; notes/T-4986.md; `track/shares.rs`, `wasm/shares.rs`): a rail
+  line can run equal shares of its trains on every parallel track, a switch in its panel ("Run trains on every track",
+  `set_line_pairs`), offered only where it can (`line_pairs_ok`) or while it is on. How many tracks it can use at most
+  (`most`) is the fewest open platforms serving the line's way at any of its stops across every stop node of the
+  station (T-4827) or, on an old two-pair quad, a station beside it (`station_beside`, T-3356: nearest station of the
+  stop's complex and family on a track 4 to 16 m off and parallel within 8 pieces, serving the same ways); tracks
+  closed to the line by track purpose are skipped (T-3973). Share 0 is the line itself (steered by its own platform
+  picks); share `k` (`1..`) takes the `k`-th platform after it in slot order (or the station beside on an old quad) and
+  routes through its stops (`share_plan`, `route_hops`), turning back as often as the line and built wherever the line
+  is. When some shares cannot get through, the line runs on as many tracks as can (`1 + routes.len()`) and its panel
+  says why not all (`line_pairs_why`: a stop with no more platforms their way, a hop with no other track, a route that
+  turns elsewhere, or unbuilt tracks). The sim keeps `P - 1` derived service rows (`Network::line_share`,
+  `TrackWorld::sync_shares`) outside the undo history, remade at the end of every edit, undo, redo, load and flip; the
+  player line stores its share count (`Network::line_share_count`, `Op::LineShares`) and one share's counts, rates and
+  headways, rescaled on `P` changes (`rescale_shares`, counts rounded up to a multiple of `P`, inside the edit's undo
+  batch). Share `k` leaves `k / P` of a headway after the line (`pin_share_phases`, weekdays and weekends). Capacity,
+  timetables, boarding, money and demand see ordinary service lines; exports sum them back (`line_totals`, `line_auto`,
+  `line_rows`, `line_upkeep_periods`, `line_trips`, `line_held`, `line_delays`, `line_waits`, `station_wait`,
+  `demandSums.ts`, `foldShareDays`) and the main thread sees only the player's lines (`ClockLine.shares` carries extra
+  shares' geometry). Saved in `LTW2` (switched player lines' share counts and share rows' `(parent, k)`, with share
+  routes omitted and rebuilt on load, save level 66); legacy `LTW1` twins decode directly as share 1.
 - **Lines**: ordered stops, plus the exact path between them stored as edges with a direction, so
   new track never reroutes a line by itself. Splitting an edge rewrites the paths through it;
   deleting one reroutes by the fastest path, unless that path reverses where the old one did not

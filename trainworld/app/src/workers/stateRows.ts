@@ -939,15 +939,15 @@ export class StateRows {
       Object.assign(r, {
         auto: a.line_auto(id), fast: a.line_fast(id), tram: a.line_tram(id), loopKind: a.line_loop(id), oneWay: a.line_one_way(id), oneWayByTrack: a.line_one_way_by_track(id), limit: a.line_limit(id), fareDist: a.line_fare_dist(id), weekend: weekendOf(w[0]), restTph: [...a.line_tph_rest(id)], totals: [...a.line_totals(id)], shift: a.line_shift(id),
         ...periodsOf(a, id, w[1]),
-        pairs: r.bus ? 0 : a.line_pairs(id), twinOf: r.bus ? -1 : a.line_twin_of(id),
+        pairs: r.bus ? 0 : a.line_pairs(id), shareOf: r.bus ? -1 : a.line_share_of(id),
       } satisfies Omit<LineOwn, "busRow">);
     }
     if (this.busKept.size) for (const id of this.busKept.keys()) if (!seen.has(id) || !busOf.get(id)) this.busKept.delete(id);
     for (const r of read) {
-      const { i, id, ok, running, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, totals, shift, upkeep, pairs, twinOf, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
+      const { i, id, ok, running, prev, fresh, heavy, auto, fast, tram, loopKind, oneWay, oneWayByTrack, limit, fareDist, weekend, restTph, totals, shift, upkeep, pairs, shareOf, tphP, periods, periodsOwn, hours, hoursOwn, rows } = r;
       // the numbers behind the cheap fields: when all are as kept (and the heavy parts are), the row is the kept one
       const raw = li.slice(i, i + LINE_INFO_STRIDE);
-      const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, oneWayByTrack ? 1 : 0, limit, fareDist ? 1 : 0, shift, pairs, twinOf, ...auto, weekend.length, ...weekend, ...restTph, ...totals,
+      const extra = [upkeep, fast ? 1 : 0, tram ? 1 : 0, loopKind, oneWay ? 1 : 0, oneWayByTrack ? 1 : 0, limit, fareDist ? 1 : 0, shift, pairs, shareOf, ...auto, weekend.length, ...weekend, ...restTph, ...totals,
         ...tphP, periods, periodsOwn, ...hours, hoursOwn ? 1 : 0, ...(rows ? [rows.figs.length, ...rows.figs, rows.set.length, ...rows.set, rows.auto?.length ?? -1, ...(rows.auto ?? []), rows.weekend.length, ...rows.weekend] : [])];
       const { i: _i, id: _id, ok: _ok, running: _running, bus: _bus, prev: _prev, fresh: _fresh, heavy: _heavy, upkeep: _upkeep, ...own } = r;
       if (!fresh && prev && prev.row.bus === r.busRow && sameNumbers(raw, prev.raw) && sameNumbers(extra, prev.extra)) {
@@ -997,11 +997,11 @@ export class StateRows {
       kept.set(id, { row, raw, heavy, extra, own });
       out[i / LINE_INFO_STRIDE] = row;
     }
-    // T-5002: fold share rows (twinOf >= 0) onto their parent player line's `shares`, so ClockState.lines
+    // T-5002: fold share rows (shareOf >= 0) onto their parent player line's `shares`, so ClockState.lines
     // carries player lines only while `lineKept` still caches every sim line row by id.
     const sharesByParent = new Map<number, ClockLine[]>();
     for (let k = 0; k < out.length; k++) {
-      const r = out[k], tw = kept.get(r.id)?.own.twinOf ?? -1;
+      const r = out[k], tw = kept.get(r.id)?.own.shareOf ?? -1;
       if (tw >= 0) {
         let list = sharesByParent.get(tw);
         if (!list) sharesByParent.set(tw, (list = []));
@@ -1024,7 +1024,7 @@ export class StateRows {
     });
     for (let k = 0; k < out.length; k++) {
       const r = out[k];
-      if ((kept.get(r.id)?.own.twinOf ?? -1) >= 0) continue;
+      if ((kept.get(r.id)?.own.shareOf ?? -1) >= 0) continue;
       playerSeen.add(r.id);
       const sh = sharesByParent.get(r.id) ?? [];
       const prev = this.playerKept.get(r.id);

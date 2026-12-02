@@ -827,7 +827,7 @@ impl TrackApi {
         // T-4827: a line an earlier anchor of the same edit cut (`prior`) is cut again from that
         let over = |p: &[PathEntry]| p.iter().any(|&p| crate::track::net::path_edge(p) == e);
         let lines = (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
+            .filter(|&l| net.line_ok(l) && !net.is_share(l))
             .filter_map(|l| {
                 let earlier = prior.iter().rev().find_map(|o| match o {
                     Op::Line { id, data: Some(d) } if *id == l => Some(d.clone()),

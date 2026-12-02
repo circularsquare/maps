@@ -320,10 +320,10 @@ fn a_station_making_a_twin_goes_the_whole_way() {
             assert!(a.owes(), "no twin yet: nothing set");
             a.settle_owed();
         }
-        assert_eq!(a.line_twin(l), -1);
+        assert_eq!(a.w.net.line_shares(l).len(), 1);
         assert_eq!(quad_station(&mut a, 3500.0, QUAD_SPACING), 0, "{}", a.issues());
         assert_eq!(quad_station(&mut b, 3500.0, QUAD_SPACING), 0, "{}", b.issues());
-        assert!(a.line_twin(l) >= 0, "the station's own edit made the twin");
+        assert!(a.w.net.line_shares(l).len() >= 2, "the station's own edit made the share");
         assert!(!a.owes(), "worked out before its answer");
         assert_eq!((seen(&a), rates(&a)), (seen(&b), rates(&b)), "headway {headway}");
         for k in 0..3 {

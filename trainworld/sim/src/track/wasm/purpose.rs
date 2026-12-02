@@ -91,7 +91,7 @@ impl TrackApi {
     /// `way_lines` over the pieces.
     fn purpose_plan(&mut self, edges: &[u32], slots: &[u8], lines: &[u32], any: bool) -> Result<WayPlan, Issue> {
         // a line that is gone or a hidden twin has no purpose of its own, and its id would open the track to the next line made
-        if let Some(&line) = lines.iter().find(|&&l| !any && (!self.w.net.line_ok(l) || self.w.net.is_twin(l))) {
+        if let Some(&line) = lines.iter().find(|&&l| !any && (!self.w.net.line_ok(l) || self.w.net.is_share(l))) {
             return Err(Issue::NoSuchLine { line });
         }
         let only = if any { 0 } else { self.w.net.only_id(lines) };

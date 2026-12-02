@@ -62,7 +62,7 @@ try {
   // a running count line with trains at every level, no twin
   const pick = await S(({ tw }) => {
     const w = tw.world.value;
-    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.twin && !l.twinOf && !st.autoS && st.status === 'running' && l.stops.length >= 4 && st.trainsNeeded.every((n) => n >= 3); };
+    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.shareStopS?.length && !st.autoS && st.status === 'running' && l.stops.length >= 4 && st.trainsNeeded.every((n) => n >= 3); };
     const l = w.save.lines.filter(ok).sort((a, b) => b.trainsNeeded?.[0] - a.trainsNeeded?.[0])[0];
     return l ? { id: l.id, num: l.num, name: l.name, trains: w.lineStats[l.id].trainsNeeded } : null;
   });
@@ -129,8 +129,8 @@ try {
   check(/70%/.test(ask), `the question: ${ask}`);
   await page.screenshot({ path: join(OUT, 't3521_ask.png') });
   await page.click('dialog.confirmation .btn.danger');
-  await settle(() => { const w = window.tw.world.value; return w.save.lines.filter((l) => !l.twinOf && w.lineStats[l.id]?.status === 'running').every((l) => w.lineStats[l.id].weekend?.[0] === 70 && w.lineStats[l.id].weekend[1] === 0); }, null, 120000).catch(() => {});
-  const all = await S(({ tw }) => { const w = tw.world.value; const ls = w.save.lines.filter((l) => !l.twinOf && w.lineStats[l.id]?.status === 'running'); return { n: ls.length, at70: ls.filter((l) => w.lineStats[l.id].weekend?.[0] === 70 && w.lineStats[l.id].weekend[1] === 0).length }; });
+  await settle(() => { const w = window.tw.world.value; return w.save.lines.filter((l) => w.lineStats[l.id]?.status === 'running').every((l) => w.lineStats[l.id].weekend?.[0] === 70 && w.lineStats[l.id].weekend[1] === 0); }, null, 120000).catch(() => {});
+  const all = await S(({ tw }) => { const w = tw.world.value; const ls = w.save.lines.filter((l) => w.lineStats[l.id]?.status === 'running'); return { n: ls.length, at70: ls.filter((l) => w.lineStats[l.id].weekend?.[0] === 70 && w.lineStats[l.id].weekend[1] === 0).length }; });
   check(all.n > 0 && all.at70 === all.n, `every running line at 70%: ${all.at70}/${all.n}`);
   await page.waitForTimeout(800);
   await (await page.$('dialog.sched-panel .sp-left'))?.screenshot({ path: join(OUT, 't3521_after_all.png') });
@@ -156,7 +156,7 @@ try {
   });
   const solves0 = await page.evaluate(() => window.twDemand.log.length);
   await S(({ w }) => w.setWeekendShareAll(50));
-  await settle(() => { const w = window.tw.world.value; return w.save.lines.filter((l) => !l.twinOf && w.lineStats[l.id]?.status === 'running').every((l) => w.lineStats[l.id].weekend?.[0] === 50 && w.lineStats[l.id].weekend[1] === 0); }, null, 120000).catch(() => {});
+  await settle(() => { const w = window.tw.world.value; return w.save.lines.filter((l) => w.lineStats[l.id]?.status === 'running').every((l) => w.lineStats[l.id].weekend?.[0] === 50 && w.lineStats[l.id].weekend[1] === 0); }, null, 120000).catch(() => {});
   await page.waitForTimeout(5000);
   const solves1 = await page.evaluate(() => window.twDemand.log.length);
   check(solves1 === solves0, `weekend edits start no demand solve (${solves0} solves before, ${solves1} after)`);
@@ -217,7 +217,7 @@ try {
   // 10/13/20); the panel's Weekends rows show it
   const hl = await S(({ tw }) => {
     const w = tw.world.value;
-    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.twin && !l.twinOf && st.status === 'running' && st.trainsNeeded.every((n) => n >= 4); };
+    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.shareStopS?.length && st.status === 'running' && st.trainsNeeded.every((n) => n >= 4); };
     const l = w.save.lines.filter(ok)[6];
     return l ? { id: l.id, num: l.num } : null;
   });

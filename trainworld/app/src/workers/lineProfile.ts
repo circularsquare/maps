@@ -126,7 +126,7 @@ export async function lineProfile(api: TrackApi, line: number, lngLat: (x: numbe
     const id = info[i];
     if (!(await pause())) return none;
     if (api.is_bus(id)) continue;
-    const owner = api.line_twin_of(id);
+    const owner = api.line_share_of(id);
     const shown = owner >= 0 ? owner : id;
     if (shown === line) continue;
     for (const p of api.line_path(id)) {

@@ -1016,7 +1016,7 @@ fn family_ops(net: &Network, cand: &[u32], w: Want) -> Vec<Op> {
     // `Network::tram_stop` once the pieces have changed
     let stop_after = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && !net.trackless(n) && tram_after(net, cand, w, n);
     for l in 0..net.line_count() as u32 {
-        if !net.line_ok(l) || (net.shares_on && net.is_share(l)) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || !net.line_path(l).iter().any(|&p| moved(crate::track::net::path_edge(p))) {
+        if !net.line_ok(l) || net.is_share(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || !net.line_path(l).iter().any(|&p| moved(crate::track::net::path_edge(p))) {
             continue;
         }
         let Some(mut d) = net.line_data(l) else { continue };

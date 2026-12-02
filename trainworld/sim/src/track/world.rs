@@ -9,12 +9,11 @@ use super::lv::Lv;
 use super::moves::Move;
 use super::params::*;
 use super::service::{Service, ServiceDirty};
-use super::twin::Twin;
 
 // the track-level modules the methods name as `super::x`, now one level down
 use super::{
     bus, cost, frame, geom, legacy, moves, net, nudge, overtake, params, perdir,
-    roads, service, spacing, timing, twin, upgrades,
+    roads, service, shares, spacing, timing, upgrades,
 };
 
 mod history;
@@ -385,7 +384,7 @@ pub struct TrackWorld {
     owed_done: Option<Dirty>,
     /// T-4442: the last `Owed::run` given out
     runs: u64,
-    /// T-5003: saved derived share slots across nested `sketch_with_twins` / `unsketch` calls.
+    /// T-5003: saved derived share slots across nested `sketch_with_shares` / `unsketch` calls.
     #[cfg(feature = "track-api")]
     sketch_shares: Vec<Option<Vec<ShareSlotSnap>>>,
 }

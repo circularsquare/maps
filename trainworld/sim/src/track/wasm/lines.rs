@@ -16,7 +16,7 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
         let make_data = |stops: Vec<u32>, path: Vec<PathEntry>, name: String| {
-            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] };
+            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] };
             // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
             d.x = Extra::of_high(&d);
             d
@@ -147,7 +147,7 @@ impl TrackApi {
     /// has (`LineData::keeps_order`). 0 done, 1 already so, otherwise refused (a bus or ferry line, or a twin).
     pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() || self.w.net.is_twin(id) {
+        if d.bus.is_some() || d.ferry.is_some() || self.w.net.is_share(id) {
             return self.refuse(Issue::LinePath { line: id });
         }
         if d.exact == on {
@@ -172,7 +172,7 @@ impl TrackApi {
     pub fn set_exact_back_stops(&mut self, id: u32, back_stops: &[u32]) -> u32 {
         let net = &self.w.net;
         let Some(d) = net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if !d.exact || d.bus.is_some() || d.ferry.is_some() || matches!(d.twin, crate::track::twin::Twin::Of(_)) || net.line_runs_once(id) {
+        if !d.exact || d.bus.is_some() || d.ferry.is_some() || net.is_share(id) || net.line_runs_once(id) {
             return self.refuse(Issue::LinePath { line: id });
         }
         if back_stops.len() < 2 {
@@ -195,7 +195,7 @@ impl TrackApi {
     pub fn set_exact_runs(&mut self, id: u32, fwd_stops: &[u32], back_stops: &[u32]) -> u32 {
         let net = &self.w.net;
         let Some(mut d) = net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if !d.exact || d.bus.is_some() || d.ferry.is_some() || matches!(d.twin, crate::track::twin::Twin::Of(_)) {
+        if !d.exact || d.bus.is_some() || d.ferry.is_some() || net.is_share(id) {
             return self.refuse(Issue::LinePath { line: id });
         }
         if fwd_stops.len() < 2 || back_stops.len() < 2 {

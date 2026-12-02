@@ -576,9 +576,6 @@ pub struct LineData {
     pub one_way: bool,
     /// T-2987: the player's speed limit for the line's trains, km/h; 0 none. Applies to rail lines only.
     pub limit: u16,
-    /// T-3333: the line runs on both pairs of quad track (`Parent`), or is the hidden twin that runs
-    /// the other pair for one (`Of`).
-    pub twin: super::twin::Twin,
     /// T-3521: the line's trains on weekends (`params::WEEKEND`). Saved in `LWE1`.
     pub weekend: Weekend,
     /// T-3542: the rows the line sets its trains in (3, 4 or 5), 0 for the game's (`Network::rows`).
@@ -1226,14 +1223,10 @@ pub struct Network {
     pub rest_solved: bool,
     /// `settle_kept` of the weekend settle.
     pub settle_kept_rest: Vec<(u32, usize, u32, u64, u32)>,
-    /// T-3333: `LineData::twin`.
-    pub line_twin: Vec<super::twin::Twin>,
-    /// T-5003 (stage 4 of T-4986): run line shares in place of `twin_ops`, off by default.
-    pub shares_on: bool,
-    /// T-5003: per line slot, `Some((parent, k))` when this slot is derived share `k` (`1..`) of player line `parent`.
+    /// T-4986: per line slot, `Some((parent, k))` when this slot is derived share `k` (`1..`) of player line `parent`.
     /// Made outside the undo history at the end of every edit, undo, redo, load and flip; never in `LineData`.
     pub line_share: Vec<Option<(u32, u8)>>,
-    /// T-5003: per player line, how many shares its stored figures are split over (0 off, 1 running alone, P >= 2 split).
+    /// T-4986: per player line, how many shares its stored figures are split over (0 off, 1 running alone, P >= 2 split).
     /// Changed via `Op::LineShares` so undo restores it with the line's `LineData`.
     pub line_share_count: Vec<u8>,
     pub line_name: Vec<String>,
@@ -1618,7 +1611,7 @@ pub fn match_stops(nodes: &[u32], stops: &[u32], must: &[usize]) -> Option<Vec<u
 }
 
 // the track-level modules the methods name as `super::x`, now one level down
-use super::{building, bus, ferry, frame, streets, twin, upgrades};
+use super::{building, bus, ferry, frame, streets, upgrades};
 
 mod service;
 mod store;

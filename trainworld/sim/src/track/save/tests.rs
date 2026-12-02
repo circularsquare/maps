@@ -17,7 +17,7 @@ fn sample() -> Vec<u8> {
     net.set_edge(e, Some(EdgeData { a: 0, b: 1, tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind: TrackKind::Regular, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() })).unwrap();
     let l = net.alloc_line();
     let path = vec![net.entry_for(e, 0)];
-    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] })).unwrap();
+    net.set_line(l, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 1], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] })).unwrap();
     encode(&net)
 }
 
@@ -215,7 +215,7 @@ fn stored_picks_read_back_and_a_later_code_is_unread() {
     let mut net = varied(FrameKind::Merc, true);
     let l = net.alloc_line();
     let path = vec![net.entry_for(0, 0), net.entry_for(1, 0)];
-    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] };
+    let d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([2, 2, 1]), auto: None, name: "A".into(), colour: 0xff0000, stops: vec![0, 2], path, tph: [0.0; 3], dwell_s: 30.0, turnaround_s: 120.0, cars: 4, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] };
     net.set_line(l, Some(d)).unwrap();
     let none = encode(&net);
     net.line_picks[l as usize] = vec![(2, 7)];
@@ -760,14 +760,10 @@ fn saves_from_before_the_boarding_only_block_load() {
 #[test]
 fn ltw2_round_trips_and_omits_share_routes() {
     use super::super::net::{pack_only, RoutedBack};
-    use super::super::twin::Twin;
-
     let mut net = decode(&sample()).unwrap();
-    net.shares_on = true;
     let base_line = net.line_data(0).unwrap();
     // Line 0: switched player line with 3 shares; lines 1 and 2: share slots (0, 1) and (0, 2); line 3: switched alone (shares = 1)
     let mut p0 = base_line.clone();
-    p0.twin = Twin::Parent { split: true };
     p0.only = vec![(0, pack_only(BOARD_ONLY, 0))];
     p0.ones = vec![(1, 0)];
     net.set_line(0, Some(p0)).unwrap();
@@ -788,7 +784,6 @@ fn ltw2_round_trips_and_omits_share_routes() {
     let alone = net.alloc_line();
     let mut p3 = base_line.clone();
     p3.name = "Alone".into();
-    p3.twin = Twin::Parent { split: false };
     net.set_line(alone, Some(p3)).unwrap();
     net.set_line_shares(alone, 1).unwrap();
 
@@ -833,10 +828,6 @@ fn ltw2_round_trips_and_omits_share_routes() {
     assert_eq!(unread, 0);
     assert_eq!(back.line_share_count, vec![3, 0, 0, 1]);
     assert_eq!(back.line_share, vec![None, Some((0, 1)), Some((0, 2)), None]);
-    assert_eq!(back.line_twin_of(0), Twin::Parent { split: true });
-    assert_eq!(back.line_twin_of(1), Twin::None);
-    assert_eq!(back.line_twin_of(2), Twin::None);
-    assert_eq!(back.line_twin_of(3), Twin::Parent { split: false });
 
     // Share routes omitted from the file; player line routes kept
     assert_eq!(back.line_stops(0), &[0, 1]);
@@ -1159,7 +1150,6 @@ fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
     let plain = net.alloc_node();
     net.set_node(plain, Some(NodeData { x: 250.0, y: 200.0, level: Lv::of(0), flying: false })).unwrap();
     // Add a switched share row (line 1 = share 1 of line 0) so we test LPF2 rejecting share rows after LTW2.
-    net.shares_on = true;
     net.set_line_shares(0, 2).unwrap();
     let share = net.alloc_line();
     if net.line_share.len() <= share as usize {
@@ -1212,4 +1202,86 @@ fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
         }
     }
     assert!(decode_read(&valid[..valid.len() - 1]).is_err(), "truncated LPF2 refused");
+}
+
+/// T-5005: a legacy `LTW1` + `LPF2` save from a build with a line on both pairs at 4-track stations
+/// (where `LPF2` contains picks for both the parent line and its hidden twin row) decodes with
+/// `save_unread == 0`, converts the twin to share 1, preserves the parent's picks, and rebuilds
+/// the share's picks on load.
+#[test]
+fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
+    use crate::track::wasm::TrackApi;
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.set_route_tangent(true);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issue_kinds());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let mut stops = vec![];
+    for (k, x) in [300.0, 1500.0, 2700.0].into_iter().enumerate() {
+        let before: Vec<u32> = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.is_station(n)).collect();
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, format!("S{k}"), 0, 4, x, 0.0), 0, "{}", a.issue_kinds());
+        let s = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.is_station(n) && !before.contains(&n)).unwrap();
+        stops.push(s);
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issue_kinds());
+    let shares = a.w.net.line_shares(l);
+    assert_eq!(shares.len(), 2, "line runs on both pairs");
+    let t = shares[1];
+    let want_l_plats = a.w.net.line_plats(l).to_vec();
+    let want_t_plats = a.w.net.line_plats(t).to_vec();
+    assert!(!want_l_plats.is_empty(), "parent has platform picks on the 4-track stations");
+    assert!(!want_t_plats.is_empty(), "share has platform picks on the other pair");
+
+    // Build the exact byte shape written by pre-T-5005 builds: both lines encoded with their
+    // stops/paths and `LPF2` picks, plus an `LTW1` block marking `l` as Both (2) and `t` as Twin(l) (3).
+    a.w.net.line_share_count.clear();
+    a.w.net.line_share.clear();
+    let raw = encode(&a.w.net);
+    assert!(raw.windows(4).any(|w| w == b"LPF2"), "LPF2 written for both lines");
+    assert!(!raw.windows(4).any(|w| w == b"LTW1" || w == b"LTW2"));
+    let post = BLOCKS.iter().position(|&b| b == b"LTW1").unwrap() + 1;
+    let cut = BLOCKS[post..]
+        .iter()
+        .filter_map(|tag| raw.windows(4).position(|w| w == *tag))
+        .min()
+        .expect("post-LTW1 block present");
+    let mut ltw1 = W(Vec::new());
+    ltw1.0.extend_from_slice(b"LTW1");
+    ltw1.u(2);
+    ltw1.u(l as u64);
+    ltw1.u(2);
+    ltw1.u(t as u64);
+    ltw1.u(3);
+    ltw1.u(l as u64);
+    let mut old_bytes = Vec::with_capacity(raw.len() + ltw1.0.len());
+    old_bytes.extend_from_slice(&raw[..cut]);
+    old_bytes.extend_from_slice(&ltw1.0);
+    old_bytes.extend_from_slice(&raw[cut..]);
+    assert!(old_bytes.windows(4).any(|w| w == b"LTW1") && old_bytes.windows(4).any(|w| w == b"LPF2"));
+
+    // Must decode with 0 unread so clockSaveOpen accepts the save.
+    assert_eq!(TrackApi::save_unread(&old_bytes), 0, "LTW1 + LPF2 save has 0 unread");
+    let (decoded, unread) = decode_read(&old_bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(decoded.line_share_n(l), 2);
+    assert_eq!(decoded.line_share_of(t), Some((l, 1)));
+    assert_eq!(decoded.line_plats(l), &want_l_plats[..]);
+    assert!(decoded.line_plats(t).is_empty(), "legacy twin LPF2 picks dropped on decode");
+
+    // Full load keeps the shares and parent picks, and rebuilds the share's picks on the other pair.
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&old_bytes), "TrackApi::load succeeds");
+    assert_eq!(b.w.net.line_shares(l), shares);
+    assert_eq!(b.w.net.line_share_n(l), 2);
+    assert_eq!(b.w.net.line_plats(l), &want_l_plats[..]);
+    assert_eq!(b.w.net.line_plats(t), &want_t_plats[..]);
+
+    // Re-saving writes LTW2 (no LTW1) and has 0 unread.
+    let resaved = b.save();
+    assert!(resaved.windows(4).any(|w| w == b"LTW2"));
+    assert!(!resaved.windows(4).any(|w| w == b"LTW1"));
+    assert_eq!(TrackApi::save_unread(&resaved), 0);
 }

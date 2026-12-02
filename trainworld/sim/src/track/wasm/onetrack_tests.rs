@@ -261,10 +261,10 @@ fn a_twin_serves_the_same_way() {
     assert_eq!(a.station_one(mid), 1);
     assert!(a.station_one_heading(mid).cos() < -0.99);
     assert_eq!(a.line_pairs_why(l), vec![1.0, 1.0], "Mid's station beside serves the other way");
-    assert_eq!(a.line_twin(l), -1);
+    assert_eq!(a.w.net.line_shares(l).len(), 1);
     assert_eq!(a.reverse_station(mid), 0, "{}", a.issue_kinds());
     assert_eq!(a.line_pairs(l), 1, "the same way now: {:?}", a.line_pairs_why(l));
-    assert!(a.line_twin(l) >= 0);
+    assert!(a.w.net.line_shares(l).len() >= 2);
 }
 
 /// Anita 2026-11-13: a station with one platform track (a one way station, or a stop on single track with no

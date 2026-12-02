@@ -200,15 +200,17 @@ fn exact_entries_that_name_no_rail_line_are_unread() {
         station(&mut a, x, QUAD_SPACING, "x");
     }
     assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
-    let t = a.line_twin(l) as u32;
-    assert!(a.w.net.is_twin(t));
+    let t = a.w.net.line_shares(l)[1];
+    assert!(a.w.net.is_share(t));
     let base = save::encode(&a.w.net);
     assert!(!base.windows(4).any(|w| w == b"LXS1"));
+    let split = base.windows(4).position(|w| w == b"LTW2").unwrap_or(base.len());
     let with = |ids: &[u8]| {
-        let mut v = base.clone();
+        let mut v = base[..split].to_vec();
         v.extend_from_slice(b"LXS1");
         v.push(ids.len() as u8);
         v.extend_from_slice(ids);
+        v.extend_from_slice(&base[split..]);
         v
     };
     let (net, unread) = save::decode_read(&with(&[l as u8])).unwrap();

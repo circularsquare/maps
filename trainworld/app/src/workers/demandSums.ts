@@ -422,7 +422,7 @@ export interface DayInput {
   version: number;
   round: number;
   final: boolean;
-  layout: { id: string; o: number; n: number; stops: string[]; back?: string[]; twinOf?: string; backOf?: string }[];
+  layout: { id: string; o: number; n: number; stops: string[]; back?: string[]; shareOf?: string; backOf?: string }[];
   res: DayResult[];
   dayTable: number[];
   peakHourFactor: number[];
@@ -435,13 +435,13 @@ export interface DayInput {
 /** T-3335: shares (twins) whose stop count matches their parent are folded into their parent's line entry;
  * their unfolded boarding arrays are kept in `DemandView.shareBoard` for the boarding account. */
 function foldedLayout(layout: DayInput["layout"]): { shown: DayInput["layout"]; shares: DayInput["layout"] } {
-  if (!layout.some((x) => x.twinOf || x.backOf)) return { shown: layout, shares: [] };
+  if (!layout.some((x) => x.shareOf || x.backOf)) return { shown: layout, shares: [] };
   const byId = new Map(layout.map((x) => [x.id, x]));
   const folded = new Set<string>(), parents = new Set<string>();
   for (const x of layout) {
-    if (x.twinOf && byId.get(x.twinOf)?.n === x.n) {
+    if (x.shareOf && byId.get(x.shareOf)?.n === x.n) {
       folded.add(x.id);
-      parents.add(x.twinOf);
+      parents.add(x.shareOf);
     } else if (x.backOf && byId.has(x.backOf)) {
       folded.add(x.id);
     }
@@ -449,7 +449,7 @@ function foldedLayout(layout: DayInput["layout"]): { shown: DayInput["layout"]; 
   if (!folded.size) return { shown: layout, shares: [] };
   return {
     shown: layout.filter((x) => !folded.has(x.id)),
-    shares: layout.filter((x) => (x.twinOf && folded.has(x.id)) || parents.has(x.id)),
+    shares: layout.filter((x) => (x.shareOf && folded.has(x.id)) || parents.has(x.id)),
   };
 }
 
@@ -519,9 +519,9 @@ function purposeDemand(layout: DayInput["layout"], res: DayResult[]): Map<Purpos
       lines.set(id, { ridersPerDay: boardings.reduce((x, y) => x + y, 0), boardings, loads });
     }
     // T-3335: fold each quad share into its parent line (stop k to stop k); stations already counted each share at its own stops
-    for (const { id, twinOf } of layout) {
-      if (!twinOf) continue;
-      const p = lines.get(twinOf), s = lines.get(id);
+    for (const { id, shareOf } of layout) {
+      if (!shareOf) continue;
+      const p = lines.get(shareOf), s = lines.get(id);
       if (!p || !s || p.boardings.length !== s.boardings.length) continue;
       p.ridersPerDay += s.ridersPerDay;
       for (let k = 0; k < p.boardings.length; k++) p.boardings[k] += s.boardings[k];
@@ -733,13 +733,13 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
   // T-3335: fold each quad share into its parent line (stop k to stop k), keeping unfolded per-share boarding arrays
   // in `shareBoard` for the boarding account; `stations` already counted each share at its own stations.
   let shareBoard: Map<string, ShareBoard> | undefined;
-  for (const { id, twinOf } of input.layout) {
-    if (!twinOf) continue;
-    const p = lines.get(twinOf), s = lines.get(id);
+  for (const { id, shareOf } of input.layout) {
+    if (!shareOf) continue;
+    const p = lines.get(shareOf), s = lines.get(id);
     if (!p || !s || p.boardings.length !== s.boardings.length) continue;
     shareBoard ??= new Map();
-    if (!shareBoard.has(twinOf)) {
-      shareBoard.set(twinOf, { board: p.board!, alight: p.alight!, arrive: p.arrive });
+    if (!shareBoard.has(shareOf)) {
+      shareBoard.set(shareOf, { board: p.board!, alight: p.alight!, arrive: p.arrive });
       p.board = p.board!.map((v) => v.slice());
       p.alight = p.alight!.map((v) => v.slice());
       p.arrive = p.arrive?.map((v) => v.slice());

@@ -215,8 +215,8 @@ export class DemandClientPublish {
       }
       // T-5002: add each share's solved tph into its parent's so runningToday / points read whole-line tph
       for (const l of layout) {
-        if (!l.twinOf) continue;
-        const p = v.view?.lines.get(l.twinOf), sl = service.get(l.id);
+        if (!l.shareOf) continue;
+        const p = v.view?.lines.get(l.shareOf), sl = service.get(l.id);
         if (p?.tph && sl) for (let k = 0; k < p.tph.length && k < sl.tph.length; k++) p.tph[k] += sl.tph[k];
       }
       if (fares) for (const d of v.view?.lines.values() ?? []) d.solvedFares = fares;

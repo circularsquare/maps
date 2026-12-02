@@ -71,11 +71,11 @@ export function cityFares(f: { byCity?: unknown; cityScales?: unknown }): Pick<F
 export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
   const own = { ...fares.lines }, v = tidyLineFare(mul), li = a.lines_info();
   let found = false;
-  // the hidden twins of the line (T-3333), run on its other pair of tracks, charge as it does
-  const twins: number[] = [];
+  // the shares of the line (T-4986), run on its other parallel tracks, charge as it does
+  const shares: number[] = [];
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
     if (li[i] === line) found = true;
-    else if (a.line_twin_of(li[i]) === line) twins.push(li[i]);
+    else if (a.line_share_of(li[i]) === line) shares.push(li[i]);
   }
   if (!found) return false;
   // T-4253: refuse a higher multiple that pushes the line's base fare over FARE_MAX (old saves keep theirs on load)
@@ -83,7 +83,7 @@ export function setLineFare(a: TrackApi, line: number, mul: number): boolean {
   const p = lineFirstStops.get(line);
   const base = baseFareIn(fares, p ? cityWithin(p[0], p[1]) : null);
   if (v > cur && base * v > FARE_MAX + 1e-6) return false;
-  for (const id of [line, ...twins]) { if (v === 1) delete own[String(id)]; else own[String(id)] = v; }
+  for (const id of [line, ...shares]) { if (v === 1) delete own[String(id)]; else own[String(id)] = v; }
   const { lines: _, ...rest } = fares;
   putFares(Object.keys(own).length ? { ...rest, lines: own } : rest);
   return true;
@@ -95,7 +95,7 @@ export function tidyLineFares(a: TrackApi): void {
   if (!fares.lines && !goneLineFares.size) return;
   const li = a.lines_info(), own: Record<string, number> = {}, had = fares.lines ?? {};
   for (let i = 0; i < li.length; i += LINE_INFO_STRIDE) {
-    const id = li[i], key = String(a.line_twin_of(id) >= 0 ? a.line_twin_of(id) : id), v = had[key] ?? goneLineFares.get(key);
+    const id = li[i], parent = a.line_share_of(id), key = String(parent >= 0 ? parent : id), v = had[key] ?? goneLineFares.get(key);
     if (v !== undefined) own[String(id)] = v;
   }
   // T-3581: a deleted line's multiple stays in hand for an undo that brings the line back

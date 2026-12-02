@@ -2449,7 +2449,7 @@ impl TrackApi {
     /// and/or `back` (from `path.last()`) so trains physically run over the turnback crossovers in a continuous loop.
     fn reroute_share_real_loop(&self, share: u32) -> Vec<Op> {
         let net = &self.w.net;
-        if !net.line_ok(share) || net.is_bus(share) || net.is_ferry(share) {
+        if !net.line_ok(share) || net.is_share(share) || net.is_bus(share) || net.is_ferry(share) {
             return vec![];
         }
         let stops = net.line_stops(share);
@@ -2614,10 +2614,11 @@ impl TrackApi {
         };
         // Pre-check before sketching: skip sketch/unsketch entirely when nothing is removed, added, or rerouted.
         let mut kept_xos = vec![];
-        let mut needs_lay = enabled
-            && d.bus.is_none()
-            && d.ferry.is_none()
-            && matches!(d.twin, crate::track::twin::Twin::Parent { .. });
+        let will_have_shares = match &extra {
+            Some(Op::LineShares { id: sid, shares }) if *sid == id => *shares > 0,
+            _ => self.w.net.line_share_n(id) > 0,
+        };
+        let mut needs_lay = enabled && d.bus.is_none() && d.ferry.is_none() && will_have_shares;
         for need in &needs {
             let sides = self.turnback_sides(need);
             if sides.is_empty() {
@@ -2684,7 +2685,7 @@ impl TrackApi {
         if !needs_lay && !needs_clean {
             return if had_pre { self.run_free(base_op, false) } else { self.run(base_op) };
         }
-        let Ok(base_inv) = self.w.sketch_with_twins(base_op.clone()) else {
+        let Ok(base_inv) = self.w.sketch_with_shares(base_op.clone()) else {
             return self.run(base_op);
         };
         let mut sketched = vec![base_inv];
@@ -2832,7 +2833,7 @@ impl TrackApi {
         if !needs_clean {
             return self.run(base_op);
         }
-        let Ok(base_inv) = self.w.sketch_with_twins(base_op.clone()) else {
+        let Ok(base_inv) = self.w.sketch_with_shares(base_op.clone()) else {
             return self.run(base_op);
         };
         let mut sketched = vec![base_inv];
@@ -3801,7 +3802,7 @@ impl TrackApi {
         }
         if tb_enabled {
             let base_op = if line_ops.len() == 1 { line_ops[0].clone() } else { Op::Batch(line_ops.clone()) };
-            if let Ok(base_inv) = self.w.sketch_with_twins(base_op) {
+            if let Ok(base_inv) = self.w.sketch_with_shares(base_op) {
                 sketched.push(base_inv);
                 all_ops.extend(line_ops);
                 self.sketch_cleanup_turnbacks(&old_xos, None, &mut sketched, &mut all_ops);

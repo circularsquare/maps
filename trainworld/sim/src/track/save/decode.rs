@@ -9,7 +9,6 @@ use super::super::net::{
     PlatformsAt, StationData, Tracks, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
 };
 use super::super::params::*;
-use super::super::twin::Twin;
 use super::{
     file_tracks, is_newer_magic, is_old_model, join_in, keyed_piece, one_way_default, plat_place, resolve_place,
     tracks_in, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, LEVEL, MAGIC_TWT7, NEWER_FORMAT,
@@ -129,7 +128,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         } else {
             None
         };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, twin: Default::default(), weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] })).map_err(|e| format!("{e:?}"))?;
         net.line_back[id as usize] = back;
     }
     net.next_line_number = n_lines as u32 + 1;
@@ -384,18 +383,35 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         net.line_pace = pace;
         net.pace_from_save = net.rates_from_save;
     }
+    let mut ltw1_twins: Vec<usize> = vec![];
     if r.0.get(r.1..r.1 + 4) == Some(b"LTW1") {
         r.1 += 4;
+        if net.line_share.len() < n_lines {
+            net.line_share.resize(n_lines, None);
+        }
+        if net.line_share_count.len() < n_lines {
+            net.line_share_count.resize(n_lines, 0);
+        }
         for _ in 0..r.u()? {
             let i = r.ux()?;
             let kind = r.u()?;
-            let t = match kind {
-                1 | 2 => Twin::Parent { split: kind == 2 },
-                3 => Twin::Of(r.u32()?),
+            match kind {
+                1 | 2 => {
+                    if i < n_lines {
+                        net.line_share_count[i] = kind as u8;
+                    }
+                }
+                3 => {
+                    let p = r.u32()?;
+                    if i < n_lines && (p as usize) < n_lines && i != p as usize {
+                        net.line_share[i] = Some((p, 1));
+                        ltw1_twins.push(i);
+                    }
+                }
                 _ => return Err(format!("LTW1: kind {kind}")),
-            };
-            if i < n_lines { net.line_twin[i] = t; }
+            }
         }
+        net.refresh_mix();
     }
     if r.0.get(r.1..r.1 + 4) == Some(b"LPS1") {
         r.1 += 4;
@@ -776,8 +792,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
-            // a rail line that is there and no hidden twin; any other index is data this build cannot place
-            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_twin(i as u32) {
+            // a rail line that is there and no share; any other index is data this build cannot place
+            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_share(i as u32) {
                 net.line_exact[i] = true;
             } else {
                 unknown += 1;
@@ -790,8 +806,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             let i = r.ux()?;
             for _ in 0..r.u()? {
                 let (e, slot, dm, k) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
-                // a rail line that is there and no hidden twin, a live piece's track and two stops side by side
-                let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_twin(i as u32);
+                // a rail line that is there and no share, a live piece's track and two stops side by side
+                let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_share(i as u32);
                 let hop = rail.then(|| k.checked_add(2).and_then(|end| net.line_stops(i as u32).get(k..end)).map(|w| (w[0], w[1]))).flatten();
                 let e = u32::try_from(e).ok().filter(|&e| net.edge_ok(e));
                 let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
@@ -949,7 +965,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             } else {
                 None
             };
-            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && net.line_twin_of(i as u32) == crate::track::twin::Twin::None {
+            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && net.line_share_n(i as u32) == 0 && !net.is_share(i as u32) {
                 let mut d = crate::track::daily::DailySchedule { deps, weekend };
                 d.normalize(net.line_one_way[i]);
                 net.set_daily(i, Some(std::rc::Rc::new(d)));
@@ -962,7 +978,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
-            let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_twin(i as u32);
+            let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_share(i as u32);
             let back_stops: Vec<u32> = if rail {
                 net.line_back[i]
                     .as_ref()
@@ -1002,7 +1018,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             if ok {
                 let n = n as u8;
                 net.line_share_count[i] = n;
-                net.line_twin[i] = Twin::Parent { split: n > 1 };
                 if net.daily_of(i).is_some() {
                     net.set_daily(i, None);
                     unknown += 1;
@@ -1029,7 +1044,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 && !net.line_share.iter().any(|s| *s == Some((p as u32, k as u8)));
             if ok {
                 net.line_share[i] = Some((p as u32, k as u8));
-                net.line_twin[i] = Twin::None;
                 if net.line_exact[i] || !net.line_vias[i].is_empty() || net.daily_of(i).is_some() {
                     net.line_exact[i] = false;
                     net.line_vias[i].clear();
@@ -1088,13 +1102,19 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         r.1 += 4;
         for _ in 0..r.u()? {
             let i = r.ux()?;
-            let rail = i < n_lines
+            let live_rail = i < n_lines
                 && net.line_ok(i as u32)
                 && net.line_bus[i].is_none()
-                && net.line_ferry[i].is_none()
-                && !net.is_share(i as u32);
+                && net.line_ferry[i].is_none();
+            let legacy_twin = live_rail && ltw1_twins.contains(&i);
+            let rail = live_rail && !net.is_share(i as u32);
             for _ in 0..r.u()? {
                 let (node, side, slot) = (r.u()?, r.u()?, r.u()?);
+                if legacy_twin {
+                    // T-5005: legacy LTW1 saves wrote LPF2 picks for hidden twin rows before they
+                    // became shares; drop them without counting unread (`sync_shares` rebuilds them).
+                    continue;
+                }
                 // T-4910: a rail line's stop, stand-in (`line_picks`), or exact return stop (`line_back`),
                 // on side 0 or 1, its place on a track there, the first for that station and side.
                 let s = rail

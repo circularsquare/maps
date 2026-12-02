@@ -382,7 +382,7 @@ impl Network {
                 self.line_cars[i] = d.cars;
                 self.line_fast[i] = d.fast;
                 self.line_hand[i] = d.hand && d.bus.is_none() && d.ferry.is_none();
-                let is_share = matches!(d.twin, super::twin::Twin::Of(_)) || self.is_share(id);
+                let is_share = self.is_share(id);
                 self.line_exact[i] = d.exact && d.bus.is_none() && d.ferry.is_none() && !is_share;
                 self.line_vias[i] = if d.bus.is_some() || d.ferry.is_some() || is_share { vec![] } else { d.vias };
                 self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| d.stops.contains(&x.0)).collect() };
@@ -406,7 +406,6 @@ impl Network {
                 self.line_limit[i] = d.limit;
                 self.line_fare_dist[i] = d.fare_dist;
                 self.line_weekend[i] = d.weekend;
-                self.line_twin[i] = if d.bus.is_some() || d.ferry.is_some() { Default::default() } else { d.twin };
                 if d.bus.is_some() || d.ferry.is_some() {
                     self.line_share_count[i] = 0;
                 }
@@ -449,7 +448,6 @@ impl Network {
                 self.line_weekend[i] = Weekend::default();
                 self.set_autospace(i, false);
                 self.set_daily(i, None);
-                self.line_twin[i] = Default::default();
                 self.line_share[i] = None;
                 self.line_share_count[i] = 0;
                 self.line_rows[i] = 0;

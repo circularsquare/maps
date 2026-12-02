@@ -64,8 +64,8 @@ export interface SnapshotLine {
   /** T-3348: run 1's stations in `stops` order, where a stop's way back is at a platform beside it
    * (`TrackApi.line_back_stops`, one-way track); absent where every stop is the same both ways */
   backStops?: number[];
-  /** T-3335: a hidden quad-track share/twin, the line it belongs to (`TrackApi.line_twin_of`) */
-  twinOf?: number;
+  /** T-3335, T-4986: a derived share row, the player line it belongs to (`TrackApi.line_share_of`) */
+  shareOf?: number;
   /** trains an hour in each demand period (`PERIODS`, T-3542; SPEC 6.3) */
   tph: number[];
   /**

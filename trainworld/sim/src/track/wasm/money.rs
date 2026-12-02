@@ -325,7 +325,7 @@ impl TrackApi {
                 return None;
             }
             let id = c[0] as u32;
-            (net.line_ok(id) && net.is_twin(id)).then(|| (net.line_parent(id) as f64, c[1]))
+            (net.line_ok(id) && net.is_share(id)).then(|| (net.line_parent(id) as f64, c[1]))
         }).collect();
         for (parent, share) in twins {
             match out.chunks_mut(2).find(|c| c[0] == parent) {

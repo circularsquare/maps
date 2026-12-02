@@ -373,7 +373,7 @@ fn t4798_quad_terminus_crosses_tracks_and_keeps_bundle_ways() {
     assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
     assert_eq!(singles(&a).len(), 2, "turnback crossovers at both ends of quad");
-    assert!(a.line_pairs_ok(l), "bundle ways untouched: {:?}", a.w.net.twin_plan(l).err());
+    assert!(a.line_pairs_ok(l), "bundle ways untouched: {:?}", a.w.net.share_plan(l).why);
     // Non-adjacent slots (0 to 3, 12 m apart) on a 4-track piece via generalized `plan_crossover`
     let mid = (0..a.w.net.edge_count() as u32)
         .filter(|&q| a.w.net.edge_ok(q) && a.w.net.edge_recs[q as usize].n() == 4)

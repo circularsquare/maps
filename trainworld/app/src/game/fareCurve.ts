@@ -42,7 +42,7 @@ export interface Fares {
   /** T-3915: the fare multiplier on BRT lines in place of the bus one; absent for `BRT_FARE` */
   brt?: number;
   /** T-3567: each line's own fare multiplier, by line id, on top of the kind's above; only lines set off 1,
-   * absent while none is. A quad-track twin carries its line's (the clock worker keeps it so). */
+   * absent while none is. A line's shares carry its fare multiple (the clock worker keeps it so). */
   lines?: Record<string, number>;
   /** T-1801: the transfer fare, paid on each boarding after a trip's first, in the curve's units
    * (times a country's scale where charged); absent for 0 */

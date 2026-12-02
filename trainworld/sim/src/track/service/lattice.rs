@@ -632,8 +632,8 @@ impl Service {
             return Some(self.joined(net, l, week));
         }
         let rest_off = std::array::from_fn(|lev| if net.slot_worked(lev) { off_at(lev, rest_tph[lev], &split_r, &spare_r) } else { 0.0 });
-        // T-3333, T-5003: a twin or share's phase is pinned k / n of its parent's headway on
-        // (`pin_twin_phases`), which another headway turns into any other share: on weekends it is k / n of theirs
+        // T-3333, T-5003: a share's phase is pinned k / n of its parent's headway on
+        // (`pin_share_phases`), which another headway turns into any other share: on weekends it is k / n of theirs
         let share_of = net.share_slot_of(l as u32);
         let rest_phase: [f64; SLOTS] = std::array::from_fn(|lev| {
             let t = rest_tph[lev];

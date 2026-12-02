@@ -59,11 +59,8 @@ impl TrackWorld {
         if !self.net.spreads_known {
             self.net.init_legacy_spreads();
         }
-        // T-5003: make/update derived share slots on load/reload when `shares_on` is enabled
-        if self.net.shares_on {
-            self.adopt_twins_to_shares();
-            self.sync_shares_on_load();
-        }
+        // T-4986: make/update derived share slots on load/reload
+        self.sync_shares_on_load();
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.pace_in.clear();
@@ -83,7 +80,7 @@ impl TrackWorld {
         if !self.net.phases_placed {
             let all: Vec<u32> = (0..self.net.line_count() as u32).collect();
             self.place_departures(&all);
-            self.pin_twin_phases();
+            self.pin_share_phases();
             self.net.phases_placed = true;
         }
         // T-3735: the weekends' too, where a save carried none (`LWP1`)
@@ -230,7 +227,7 @@ impl TrackWorld {
             let game = if line.is_none() { rows } else { net.rows_default };
             (if own == 0 { game } else { own } as usize).clamp(ROWS_MIN, ROWS_MAX)
         };
-        let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_twin(l) && match line {
+        let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l) && match line {
             None => net.line_rows[l as usize] == 0,
             Some(id) => l == id,
         }).collect();
@@ -314,8 +311,8 @@ impl TrackWorld {
         let (mut phase, mut split) = (vec![], vec![]);
         copy(&self.net, &own, &mut phase, &mut split, &before);
         let todo: Vec<u32> = lines.iter().copied().filter(|&l| own.get(l as usize) == Some(&true)).collect();
-        let twins = (0..n).any(|t| self.net.is_twin(t as u32) && own.get(t) == Some(&true));
-        if !todo.is_empty() || twins {
+        let shares = (0..n).any(|t| self.net.is_share(t as u32) && own.get(t) == Some(&true));
+        if !todo.is_empty() || shares {
             let counts = self.weekend_own();
             let week = self.swap_in_weekend(&counts);
             std::mem::swap(&mut self.net.line_tph, &mut self.net.line_tph_rest);
@@ -328,7 +325,7 @@ impl TrackWorld {
             self.net.placing_rest = true;
             self.place_departures(&todo);
             self.net.placing_rest = false;
-            self.pin_twin_phases();
+            self.pin_share_phases();
             self.net.rest_solved = true;
             std::mem::swap(&mut self.net.line_phase, &mut phase);
             std::mem::swap(&mut self.net.line_split, &mut split);
@@ -452,42 +449,9 @@ impl TrackWorld {
         moved
     }
 
-    /// T-5003: adopt any `LTW1` `Twin::Of` slots into `Network::line_share` and initialize
-    /// `line_share_count` for `Twin::Parent` lines (on load/reload when `shares_on` is enabled).
-    fn adopt_twins_to_shares(&mut self) {
-        let n = self.net.line_count();
-        if self.net.line_share.len() < n {
-            self.net.line_share.resize(n, None);
-        }
-        if self.net.line_share_count.len() < n {
-            self.net.line_share_count.resize(n, 0);
-        }
-        let mut counts: std::collections::HashMap<u32, u8> = Default::default();
-        for l in 0..n as u32 {
-            if !self.net.line_ok(l) {
-                continue;
-            }
-            match self.net.line_twin_of(l) {
-                Twin::Of(p) => {
-                    let k = counts.entry(p).or_insert(0);
-                    *k += 1;
-                    self.net.line_share[l as usize] = Some((p, *k));
-                    self.net.line_twin[l as usize] = Twin::None;
-                }
-                Twin::Parent { split } if self.net.line_share_count[l as usize] == 0 => {
-                    self.net.line_share_count[l as usize] = if split { 2 } else { 1 };
-                }
-                _ => {}
-            }
-        }
-    }
-
-    /// T-5003: on load/reload (outside undo history), rescale any switched player line whose share count
+    /// T-4986: on load/reload (outside undo history), rescale any switched player line whose share count
     /// changed and sync all derived share slots before services are built.
     fn sync_shares_on_load(&mut self) {
-        if !self.net.shares_on {
-            return;
-        }
         let mut rescaled = false;
         for l in 0..self.net.line_count() as u32 {
             if !self.net.line_ok(l) || self.net.is_share(l) {
@@ -501,8 +465,7 @@ impl TrackWorld {
             let new_p = (1 + plan.routes.len()).min(u8::MAX as usize) as u8;
             if new_p != old_p {
                 if let Some(mut d) = self.net.line_data(l) {
-                    super::twin::rescale_shares(&mut d, old_p, new_p);
-                    d.twin = Twin::Parent { split: new_p > 1 };
+                    super::shares::rescale_shares(&mut d, old_p, new_p);
                     if self.net.set_line(l, Some(d)).is_ok() {
                         let _ = self.net.set_line_shares(l, new_p);
                         rescaled = true;
@@ -517,12 +480,9 @@ impl TrackWorld {
         self.sync_shares(None, self.net.rates_from_save);
     }
 
-    /// T-5003: make, update or remove derived share slots (`Network::line_share`) for every player line
+    /// T-4986: make, update or remove derived share slots (`Network::line_share`) for every player line
     /// with the switch on, outside the undo history. Called at the end of every edit, undo, redo, load and flip.
     pub(super) fn sync_shares(&mut self, out: Option<(&mut super::net::Touch, &mut super::net::Derived)>, preserve_rates: bool) {
-        if !self.net.shares_on {
-            return;
-        }
         let has_any = self.net.line_share.iter().any(|s| s.is_some())
             || (0..self.net.line_count() as u32).any(|l| self.net.line_ok(l) && !self.net.is_share(l) && self.net.line_share_n(l) > 0);
         if !has_any {
@@ -537,7 +497,7 @@ impl TrackWorld {
                 Some((p, k, s))
             })
             .collect();
-        let mut plans: Vec<(u32, Vec<super::twin::ShareRoute>)> = vec![];
+        let mut plans: Vec<(u32, Vec<super::shares::ShareRoute>)> = vec![];
         for l in 0..self.net.line_count() as u32 {
             if !self.net.line_ok(l) || self.net.is_share(l) || self.net.line_share_n(l) == 0 {
                 continue;
@@ -557,7 +517,7 @@ impl TrackWorld {
                 let k = (idx + 1) as u8;
                 let slot = existing.iter().find(|x| x.0 == l && x.1 == k).map(|x| x.2);
                 let was = slot.and_then(|s| self.net.line_data(s));
-                let mut want = super::twin::share_data(l, &d, route.stops, route.path, route.plats, was.as_ref().filter(|_| same_count));
+                let mut want = super::shares::share_data(&d, route.stops, route.path, route.plats, was.as_ref().filter(|_| same_count));
                 match slot {
                     Some(s) => {
                         kept.push(s);
@@ -628,12 +588,9 @@ impl TrackWorld {
         }
     }
 
-    /// T-5003: snapshot live derived share slots before a trial, checked edit or sketch so a rollback
-    /// restores them bit for bit (none when `shares_on` is off).
+    /// T-4986: snapshot live derived share slots before a trial, checked edit or sketch so a rollback
+    /// restores them bit for bit.
     pub(super) fn snapshot_shares(&self) -> Option<Vec<ShareSlotSnap>> {
-        if !self.net.shares_on {
-            return None;
-        }
         let n = &self.net;
         let z = [0.0; SLOTS];
         let mut out = vec![];
@@ -755,12 +712,12 @@ impl TrackWorld {
         out
     }
 
-    /// T-3333, T-5003: each twin or share's departures `k / n` of a headway after its parent's, level by
-    /// level, so the parallel tracks' trains take even turns (the spacing places them as separate lines,
-    /// which share nothing).
-    pub(super) fn pin_twin_phases(&mut self) {
+    /// T-4986: each share's departures `k / n` of a headway after its parent's, level by level, so
+    /// the parallel tracks' trains take even turns (the spacing places them as separate lines, which
+    /// share nothing).
+    pub(super) fn pin_share_phases(&mut self) {
         let n = self.net.line_count();
-        if !self.net.line_twin.iter().any(|t| matches!(t, Twin::Of(_))) && !self.net.line_share.iter().any(|s| s.is_some()) {
+        if !self.net.line_share.iter().any(|s| s.is_some()) {
             return;
         }
         self.net.line_phase.resize(self.net.line_phase.len().max(n), [0.0; SLOTS]);
@@ -810,7 +767,7 @@ impl TrackWorld {
         // T-4033: a double's tracks swap ways with the side, so each entry takes the track that runs its way now
         let mut rekeyed = false;
         for l in 0..self.net.line_count() as u32 {
-            if self.net.shares_on && self.net.is_share(l) {
+            if self.net.is_share(l) {
                 continue;
             }
             let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
@@ -832,7 +789,7 @@ impl TrackWorld {
         let net = &self.net;
         for l in 0..net.line_count() as u32 {
             let li = l as usize;
-            if !net.line_ok(l) || (net.shares_on && net.is_share(l)) || !net.line_broken[li] || was_broken.get(li).copied().unwrap_or(false) {
+            if !net.line_ok(l) || net.is_share(l) || !net.line_broken[li] || was_broken.get(li).copied().unwrap_or(false) {
                 continue;
             }
             let stops = net.line_stops(l);
@@ -857,22 +814,13 @@ impl TrackWorld {
             self.undo.clear();
             self.redo.clear();
         }
-        // T-3333, T-5003: lines on parallel tracks follow the flip, as after any edit
-        if self.net.shares_on {
-            let has_shares = self.net.line_share.iter().any(|s| s.is_some())
-                || (0..self.net.line_count() as u32).any(|l| self.net.line_ok(l) && !self.net.is_share(l) && self.net.line_share_n(l) > 0);
-            if has_shares {
-                self.reload();
-                self.undo.clear();
-                self.redo.clear();
-            }
-        } else {
-            let tw = self.twin_ops();
-            if !tw.is_empty() && self.apply_and_derive(Op::Batch(tw)).is_ok() {
-                self.reload();
-                self.undo.clear();
-                self.redo.clear();
-            }
+        // T-4986: lines on parallel tracks follow the flip, as after any edit
+        let has_shares = self.net.line_share.iter().any(|s| s.is_some())
+            || (0..self.net.line_count() as u32).any(|l| self.net.line_ok(l) && !self.net.is_share(l) && self.net.line_share_n(l) > 0);
+        if has_shares {
+            self.reload();
+            self.undo.clear();
+            self.redo.clear();
         }
         (reversed, moved, broken)
     }

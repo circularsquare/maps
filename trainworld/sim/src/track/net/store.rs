@@ -118,8 +118,6 @@ impl Network {
             line_tph_rest: vec![],
             rest_solved: false,
             settle_kept_rest: vec![],
-            line_twin: vec![],
-            shares_on: false,
             line_share: vec![],
             line_share_count: vec![],
             line_name: vec![],
@@ -510,7 +508,6 @@ impl Network {
         self.line_limit.push(0);
         self.line_fare_dist.push(false);
         self.line_weekend.push(Weekend::default());
-        self.line_twin.push(Default::default());
         self.line_share.push(None);
         self.line_share_count.push(0);
         self.line_rows.push(0);
@@ -625,7 +622,6 @@ impl Network {
                 only: self.line_only[i].clone(),
                 one_way: self.line_one_way[i],
                 limit: self.line_limit[i],
-                twin: self.line_twin[i],
                 weekend: self.line_weekend[i],
                 rows: self.line_rows[i],
                 x: Extra { tph: self.extra_of(self.line_tph[i]), ..self.line_x[i] },

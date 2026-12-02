@@ -330,30 +330,20 @@ impl TrackWorld {
         })
     }
     #[cfg(feature = "track-api")]
-    /// T-4798: `sketch` (unchecked) followed by `twin_ops` (or share rescale + sync when `shares_on`), so turnback
-    /// planning and cleanup see any created, updated, or removed hidden twin / share line.
-    pub(crate) fn sketch_with_twins(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
+    /// T-4798, T-4986: `sketch` (unchecked) followed by share rescale + sync, so turnback
+    /// planning and cleanup see any created, updated, or removed derived share line.
+    pub(crate) fn sketch_with_shares(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
         let shares_snap = self.snapshot_shares();
         let (mut inv, _, _) = self.apply_and_derive(op)?;
         self.sketch_shares.push(shares_snap);
-        if self.net.shares_on {
-            let ops = self.share_rescale_ops();
-            if !ops.is_empty() {
-                if let Ok((inv2, _, _)) = self.apply_and_derive(Op::Batch(ops)) {
-                    inv = Op::Batch(vec![inv2, inv]);
-                }
+        let ops = self.share_rescale_ops();
+        if !ops.is_empty() {
+            if let Ok((inv2, _, _)) = self.apply_and_derive(Op::Batch(ops)) {
+                inv = Op::Batch(vec![inv2, inv]);
             }
-            self.sync_shares(None, false);
-            return Ok(inv);
         }
-        let ops = self.twin_ops();
-        if ops.is_empty() {
-            return Ok(inv);
-        }
-        Ok(match self.apply_and_derive(Op::Batch(ops)) {
-            Ok((inv2, _, _)) => Op::Batch(vec![inv2, inv]),
-            Err(_) => inv,
-        })
+        self.sync_shares(None, false);
+        Ok(inv)
     }
     #[cfg(feature = "track-api")]
     pub(crate) fn unsketch(&mut self, inv: Op) {
@@ -1213,7 +1203,7 @@ impl TrackWorld {
         direct.dedup();
         // T-1925: the lines the edit changed take departure slots among the others
         self.place_departures(&direct);
-        self.pin_twin_phases();
+        self.pin_share_phases();
         // T-3735: and on weekends, with the lines whose weekends alone the edit changed
         let mut weekend = direct.clone();
         weekend.extend_from_slice(&t.weekend);

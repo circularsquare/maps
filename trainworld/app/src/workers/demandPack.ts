@@ -72,7 +72,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
       span: oneWaySpan(n0, l.span), gaps: oneWayGaps(n0, l.gaps), islands: oneWayIslands(n0, l.islands),
     });
     lines.push({
-      ...l, id: `${l.id}:back`, backOf: l.id, stops: br.stops, back: undefined, backRun: undefined, twinOf: undefined, wrapS: undefined,
+      ...l, id: `${l.id}:back`, backOf: l.id, stops: br.stops, back: undefined, backRun: undefined, shareOf: undefined, wrapS: undefined,
       hopS: [br.hopS, zeroHops(n1)], dwellS: [br.dwellS, zeroDwell(n1)],
       hopKm: [br.hopKm, new Array<number>(n1 - 1).fill(0)],
       ...(br.passFares ? { passFares: [br.passFares, []] } : { passFares: undefined }),
@@ -154,7 +154,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   for (const l of lines) {
     const n = l.stops.length;
     const back = net.back ? backOf(l) : null;
-    layout.push({ id: l.id, o: 2 * a, n, stops: l.stops, ...(back ? { back } : {}), ...(l.twinOf ? { twinOf: l.twinOf } : {}), ...(l.backOf ? { backOf: l.backOf } : {}) });
+    layout.push({ id: l.id, o: 2 * a, n, stops: l.stops, ...(back ? { back } : {}), ...(l.shareOf ? { shareOf: l.shareOf } : {}), ...(l.backOf ? { backOf: l.backOf } : {}) });
     l.stops.forEach((s, k) => (net.stops[a + k] = index.get(s)!));
     if (net.back) (back ?? l.stops).forEach((s, k) => (net.back![a + k] = index.get(s)!));
     // T-3542: per demand period

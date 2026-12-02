@@ -578,9 +578,9 @@ export function buildSnapshot(): NetworkSnapshot {
         ...(bIsl?.some((v) => v !== 0) ? { islands: bIsl } : {}),
       };
     }
-    const twinOf = !bus && !ferry ? a.line_twin_of(id) : -1;
+    const shareOf = !bus && !ferry ? a.line_share_of(id) : -1;
     lines.push({
-      id, name: a.line_name(id), stops: runStops, ...(!asymBackStops && back.length ? { backStops: [...back] } : {}), ...(twinOf >= 0 ? { twinOf } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
+      id, name: a.line_name(id), stops: runStops, ...(!asymBackStops && back.length ? { backStops: [...back] } : {}), ...(shareOf >= 0 ? { shareOf } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
       hopKm,
       ...(!bus && !ferry && a.line_fast(id) ? { fast: true } : {}),
       ...(ferry ? { ferry: true } : {}),

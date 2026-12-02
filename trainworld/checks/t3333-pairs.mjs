@@ -14,7 +14,7 @@ let fail = 0;
 const check = (ok, what, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${what}${detail ? `  (${detail})` : ''}`); if (!ok) fail++; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const RC = [-73.93, 40.675];
-const SWITCH = 'Run trains on two pairs of tracks';
+const SWITCH = 'Run trains on every track';
 
 const chrome = await launchChrome({ prefix: 'tw-t3333-', size: [1400, 900], deviceScaleFactor: 1 });
 const page = await chrome.ctx.newPage();
@@ -113,16 +113,15 @@ try {
   await page.locator('label.check', { hasText: SWITCH }).click();
   await wait(1200);
   const on = await page.evaluate((l) => {
-    const w = window.tw.world.value, st = w.lineStats[l], twin = st.twin, ts = twin && w.lineStats[twin];
+    const w = window.tw.world.value, st = w.lineStats[l];
     const rows = [...document.querySelectorAll('.line-row, .lines-tab li, [data-line]')].length;
-    return { pairs: st.pairs, twin, twinOf: ts?.twinOf, own: st.trainsNeeded, other: ts?.trainsNeeded, listed: w.save.lines.filter((x) => !x.twinOf).length, all: w.save.lines.length, twinStops: twin ? w.save.lines.find((x) => x.id === twin)?.stops : null, rows };
+    return { pairs: st.pairs, shares: st.shareStopS?.length ?? 0, trains: st.trainsNeeded, all: w.save.lines.length, rows };
   }, L);
-  check(on.pairs === 1 && on.twin && on.twinOf === L, 'ticked: the line runs on both pairs through a hidden twin', JSON.stringify(on));
-  check(JSON.stringify(on.twinStops) === JSON.stringify(twins.map(String)), 'the twin stops at the stations beside the stops', `${JSON.stringify(on.twinStops)} vs ${JSON.stringify(twins)}`);
-  check(on.listed === 1 && on.all === 2, 'one line listed, two in the world', JSON.stringify(on));
-  check(on.own.every((x, k) => x === Math.ceil(before[k] / 2) && on.other[k] === x), 'each pair runs half the trains', `${before} -> ${on.own} + ${on.other}`);
+  check(on.pairs === 1 && on.shares === 1, 'ticked: the line runs on both pairs via a share', JSON.stringify(on));
+  check(on.all === 1, 'one player line in the world', JSON.stringify(on));
+  check(on.trains.every((x, k) => x === 2 * Math.ceil(before[k] / 2)), 'the line runs half the trains on each pair', `${before} -> ${on.trains}`);
   const high = await page.evaluate(() => [...document.querySelectorAll('tr')].find((r) => r.firstElementChild?.textContent.trim() === 'High')?.textContent.replace(/\s+/g, ' ').trim() ?? '');
-  const want = on.own[0] + on.other[0];
+  const want = on.trains[0];
   check(high.startsWith(`High${want}`), 'the panel shows the two pairs\' trains together', high);
   await shot('1-on');
   // built and running: trains on both pairs, half a headway apart
@@ -141,28 +140,22 @@ try {
   // a stop's station beside it taken away: switch on, one pair, a notice naming the stop
   const r = await edit({ op: 'removeStation', node: twins[1] });
   await wait(1000);
-  const off = await page.evaluate((l) => { const st = window.tw.world.value.lineStats[l]; return { pairs: st.pairs, twin: st.twin ?? null, trains: st.trainsNeeded }; }, L);
+  const off = await page.evaluate((l) => { const st = window.tw.world.value.lineStats[l]; return { pairs: st.pairs, shares: st.shareStopS?.length ?? 0, trains: st.trainsNeeded }; }, L);
   const notice = await page.evaluate(() => [...document.querySelectorAll('.alerts')].map((x) => x.textContent).join(' | '));
-  check(r?.ok !== false && off.pairs === 2 && off.twin === null, 'a missing station beside a stop: on, one pair, no twin', JSON.stringify(off));
-  check(/Trains run on one pair of tracks\. .+ has no platform on the other pair\./.test(notice), 'the notice names the stop', notice);
+  check(r?.ok !== false && off.pairs === 2 && off.shares === 0, 'a missing station beside a stop: on, one pair, no extra share', JSON.stringify(off));
+  check(/Trains run on one track each way\. .+ has no more platforms their way\./.test(notice), 'the notice names the stop', notice);
   check(await page.evaluate((s) => [...document.querySelectorAll('label.check')].find((x) => x.textContent.includes(s))?.querySelector('input')?.checked === true, SWITCH), 'the switch stays ticked');
   await shot('2-one-pair');
   await edit({ op: 'undo' });
   await wait(1000);
-  const back = await page.evaluate((l) => { const st = window.tw.world.value.lineStats[l]; return { pairs: st.pairs, twin: st.twin ?? null }; }, L);
-  check(back.pairs === 1 && back.twin === on.twin, 'undo brings the twin back', JSON.stringify(back));
-
-  // a click on the twin selects the line
-  await page.evaluate(async (t) => { (await import('/src/game/ui.ts')).selection.value = { kind: 'line', line: t }; }, on.twin);
-  await wait(300);
-  const sel = await page.evaluate(async () => (await import('/src/game/ui.ts')).selection.value);
-  check(sel?.kind === 'line' && sel.line === L, 'selecting the twin shows the line', JSON.stringify(sel));
+  const back = await page.evaluate((l) => { const st = window.tw.world.value.lineStats[l]; return { pairs: st.pairs, shares: st.shareStopS?.length ?? 0 }; }, L);
+  check(back.pairs === 1 && back.shares === 1, 'undo brings the second pair back', JSON.stringify(back));
 
   // off: one pair, the whole line's trains
   await page.locator('label.check', { hasText: SWITCH }).click();
   await wait(1000);
-  const unset = await page.evaluate((l) => { const w = window.tw.world.value, st = w.lineStats[l]; return { pairs: st.pairs ?? 0, twin: st.twin ?? null, trains: st.trainsNeeded, lines: w.save.lines.length }; }, L);
-  check(unset.pairs === 0 && unset.twin === null && unset.lines === 1, 'unticked: one line, no twin', JSON.stringify(unset));
+  const unset = await page.evaluate((l) => { const w = window.tw.world.value, st = w.lineStats[l]; return { pairs: st.pairs ?? 0, shares: st.shareStopS?.length ?? 0, trains: st.trainsNeeded, lines: w.save.lines.length }; }, L);
+  check(unset.pairs === 0 && unset.shares === 0 && unset.lines === 1, 'unticked: one line, no extra share', JSON.stringify(unset));
 
   const bad = errors.filter((e) => !/favicon|404/.test(String(e)));
   check(bad.length === 0, 'no console errors', bad.slice(0, 3).join(' | '));

@@ -71,7 +71,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`). T
 - `timing.rs`, `timing/check.rs`: train-by-train local waits, express timing and check mode
 - `trace.rs`: corner fitting for real-network snapping
 - `tracks.rs`: per-piece track records and joins
-- `twin.rs`: hidden twin lines on quad track
+- `shares.rs`: derived line shares on parallel tracks (4, 6+ tracks)
 - `upgrades.rs`: station upgrades and passages
 - `vias.rs`: rail line waypoints and routed hops
 - `ways.rs`: inferred single-track ways and side flips
@@ -129,7 +129,7 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`). T
 - `stroke.rs`: stroke cutting, tram splits, quad offsets
 - `touched.rs`: dirty ids since last state read
 - `trip_memo.rs`: per-line cached hourly trips
-- `twin.rs`: quad-track twin switch and queries
+- `shares.rs`: parallel-track shares switch and queries
 - `upgrades.rs`: station upgrade purchase exports
 - `vias.rs`: rail waypoint placement and removal
 - `wedge.rs`: tapering wedge and drawn platforms

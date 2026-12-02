@@ -6,7 +6,6 @@ use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{path_dir, path_edge, path_key};
 use crate::track::perdir::pick_of;
-use crate::track::twin::Twin;
 
 /// The side of a station's only platform (`Network::way_limited`): a one-way station's or a one-track station's.
 const ONLY: u8 = 2;
@@ -312,10 +311,7 @@ impl TrackApi {
         if !d.exact || d.bus.is_some() || d.ferry.is_some() || closed(&d.stops) {
             return vec![];
         }
-        let my_root = match net.line_twin_of(line) {
-            Twin::Of(p) => p,
-            _ => line,
-        };
+        let my_root = net.line_parent(line);
         let mut seen: std::collections::HashSet<(u32, u8, u8, u32)> = Default::default();
         let mut out: Vec<f64> = vec![];
         let mut push = |s: u32, side: u8, place: u8, vis: u32| {
@@ -327,10 +323,7 @@ impl TrackApi {
             if !net.line_ok(other) || net.is_bus(other) || net.is_ferry(other) {
                 continue;
             }
-            let vis = match net.line_twin_of(other) {
-                Twin::Of(p) => p,
-                _ => other,
-            };
+            let vis = net.line_parent(other);
             if vis == my_root {
                 continue;
             }

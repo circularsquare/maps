@@ -234,7 +234,7 @@ export function runningToday(l: LineInput, st: LineStats): number {
   return cost * lineRunFactor(l.num);
 }
 
-/** A line's share of upkeep a day, US$: a line run on both pairs has its hidden twin's in (the sim adds it). */
+/** A line's share of upkeep a day, US$: a line run on parallel tracks has its shares' in (the sim adds it). */
 export const upkeepToday = (_l: LineInput, st: LineStats): number => st.upkeep;
 
 /** T-2536: whether a line's profit has been worked out: it runs trains (or buses, boats) and a demand

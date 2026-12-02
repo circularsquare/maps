@@ -192,7 +192,7 @@ const runPrices = computed<RunPrices | null>(() => {
 
 /** T-3657: each running line's cover, by line number: its fare income on the forecast weekday over its running cost
  * that day, at the trains and cars its riders were solved with (the running cost the line's money chart counts, no
- * upkeep), at most 1; 1 with no running cost. A line run on both pairs of quad track and its hidden twin share one,
+ * upkeep), at most 1; 1 with no running cost. A line run on parallel tracks and its shares share one,
  * from the two together. */
 export const lineCover = computed<Map<number, number>>(() => {
   const w = moneyWorld.value, r = runPrices.value, inc = incomeByDay.value[0], dv = mainDemandByDay.value[0]?.view;

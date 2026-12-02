@@ -67,7 +67,7 @@ try {
   // 1. a line: running rail, no twin, the most stops up to 30; and the running line sharing most of its track
   const pick = await S(({ tw, live, share }) => {
     const w = tw.world.value, net = live.live.overlay.renderer.net;
-    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.twin && !l.twinOf && st.status === 'running' && l.stops.length >= 4 && l.stops.length <= 30 && st.trainsNeeded.some((n) => n > 0); };
+    const ok = (l) => { const st = w.lineStats[l.id]; return st && !st.bus && !st.shareStopS?.length && st.status === 'running' && l.stops.length >= 4 && l.stops.length <= 30 && st.trainsNeeded.some((n) => n > 0); };
     const ls = w.save.lines.filter(ok).sort((a, b) => b.stops.length - a.stops.length);
     const byNum = new Map(w.save.lines.map((l) => [l.num, l]));
     let best = null, seen = 0;

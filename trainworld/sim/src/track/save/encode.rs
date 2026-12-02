@@ -6,7 +6,6 @@ use super::super::geom::Lv;
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{path_dir, path_edge, EdgeData, GroupLook, Join, Network, OuterGroup, PathEntry, PlatformAt, PlatformPlace, TrackRec, DAY_UNKNOWN};
 use super::super::params::*;
-use super::super::twin::Twin;
 use super::{
     edge_kind_bits, file_tracks, keyed_piece, one_way_default, plat_slot, put_place, W, BODY_LEVEL, CONNS_BODY_LEVEL,
     CONNS_ID_BIT, FIFTHS_BODY, MAGIC, MAGIC_TWT5, MAGIC_TWT6, MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP,
@@ -83,8 +82,6 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     } else {
         body_at(&mut w, net, &nodes, &edges, &node_id, level, auto_xos);
     }
-    let use_ltw2 = net.shares_on
-        || lines.iter().any(|&l| net.is_share(l) || net.line_share_count.get(l as usize).copied().unwrap_or(0) > 0);
     w.u(lines.len() as u64);
     for &l in &lines {
         let d = net.line_data(l).unwrap();
@@ -422,24 +419,6 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
         for (i, p) in paced {
             w.u(i as u64);
             for x in p { w.u(x.to_bits() as u64); }
-        }
-    }
-    // T-3333: lines run on both pairs and their twins (superseded by LTW2 when line shares are used, T-5004)
-    if !use_ltw2 {
-        let index_of = |l: u32| lines.iter().position(|&x| x == l);
-        let twins: Vec<(usize, u64, usize)> = lines.iter().enumerate().filter_map(|(i, &l)| match net.line_twin_of(l) {
-            Twin::None => None,
-            Twin::Parent { split } => Some((i, 1 + split as u64, 0)),
-            Twin::Of(p) => index_of(p).map(|j| (i, 3, j)),
-        }).collect();
-        if !twins.is_empty() {
-            w.0.extend_from_slice(b"LTW1");
-            w.u(twins.len() as u64);
-            for (i, kind, j) in twins {
-                w.u(i as u64);
-                w.u(kind);
-                if kind == 3 { w.u(j as u64); }
-            }
         }
     }
     let limited: Vec<(usize, u16)> = edges.iter().enumerate().filter(|(_, &e)| net.edge_limit[e as usize] > 0).map(|(i, &e)| (i, net.edge_limit[e as usize])).collect();
@@ -1102,42 +1081,40 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
-    // T-5004: after LRW2, when line shares are used: each switched player line's share count (`shares >= 1`),
-    // then each derived share row's index, parent player line index and share index `k >= 1`.
-    if use_ltw2 {
-        let share_parents: Vec<(usize, u8)> = lines
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &l)| {
-                if net.is_share(l) {
-                    return None;
-                }
-                let n = net.line_share_n(l);
-                (n > 0).then_some((i, n))
-            })
-            .collect();
-        let share_rows: Vec<(usize, usize, u8)> = lines
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &l)| {
-                let (p, k) = net.line_share_of(l)?;
-                let j = index.get(p as usize).copied().filter(|&j| j != u32::MAX)? as usize;
-                Some((i, j, k))
-            })
-            .collect();
-        if !share_parents.is_empty() || !share_rows.is_empty() {
-            w.0.extend_from_slice(b"LTW2");
-            w.u(share_parents.len() as u64);
-            for (i, n) in share_parents {
-                w.u(i as u64);
-                w.u(n as u64);
+    // T-5004: after LRW2, each switched player line's share count (`shares >= 1`), then each derived
+    // share row's index, parent player line index and share index `k >= 1`.
+    let share_parents: Vec<(usize, u8)> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &l)| {
+            if net.is_share(l) {
+                return None;
             }
-            w.u(share_rows.len() as u64);
-            for (i, p, k) in share_rows {
-                w.u(i as u64);
-                w.u(p as u64);
-                w.u(k as u64);
-            }
+            let n = net.line_share_n(l);
+            (n > 0).then_some((i, n))
+        })
+        .collect();
+    let share_rows: Vec<(usize, usize, u8)> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &l)| {
+            let (p, k) = net.line_share_of(l)?;
+            let j = index.get(p as usize).copied().filter(|&j| j != u32::MAX)? as usize;
+            Some((i, j, k))
+        })
+        .collect();
+    if !share_parents.is_empty() || !share_rows.is_empty() {
+        w.0.extend_from_slice(b"LTW2");
+        w.u(share_parents.len() as u64);
+        for (i, n) in share_parents {
+            w.u(i as u64);
+            w.u(n as u64);
+        }
+        w.u(share_rows.len() as u64);
+        for (i, p, k) in share_rows {
+            w.u(i as u64);
+            w.u(p as u64);
+            w.u(k as u64);
         }
     }
     // T-5170: after LTW2, stored station spread pushes (`Station::spread`), written whenever spreads are known and

@@ -10,7 +10,7 @@
 use super::*;
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
-/// The most the headings of two pieces side by side may differ by (sin), as `twin::BESIDE_SIN`.
+/// The most the headings of two pieces side by side may differ by (sin), as `shares::BESIDE_SIN`.
 const LANE_SIN: f64 = 0.1;
 /// The widest gap between neighbouring tracks that still counts as one station's tracks side by side, ground m: the
 /// 8 m `beside_spacing` keeps between the nearest tracks of two pieces drawn beside each other, and a little more.

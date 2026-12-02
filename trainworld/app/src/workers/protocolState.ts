@@ -298,7 +298,7 @@ export interface ClockLine {
   ok: boolean;
   running: boolean;
   broken: boolean;
-  /** trains an hour per level; a line on both pairs of quad track has its hidden twin's added (`TrackApi::line_totals`, T-5001) */
+  /** trains an hour per level; a line on parallel tracks has its shares' added (`TrackApi::line_totals`, T-5001) */
   tph: [number, number, number];
   cars: number;
   /** the train length the player set, cars, 0 for the most its shortest platform fits (T-733) */
@@ -334,7 +334,7 @@ export interface ClockLine {
   fast: boolean;
   /** a line on tram track (T-2926) */
   tram: boolean;
-  /** its share of the upkeep of the track and stations it uses, US$M a game day (T-867), its hidden twin's with it */
+  /** its share of the upkeep of the track and stations it uses, US$M a game day (T-867), its shares' with it */
   upkeep: number;
   /** per stretch between stops of run 0: top speed reached, the limit there (km/h), what sets
    * the limit (`TrackApi::line_stretch_speeds`, T-817) */
