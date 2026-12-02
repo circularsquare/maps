@@ -255,6 +255,33 @@ fn crossover_at_node_dir(net: &Network, e: u32, w: u32, slots: [usize; 2], facin
     None
 }
 
+/// Trace `slot` on `te` back to the matching slot on `mid` across plain joints and crossover nodes.
+fn mid_slot_for(net: &Network, te: u32, slot: usize, mid: u32) -> Option<usize> {
+    if te == mid {
+        return Some(slot);
+    }
+    for start_w in 0..2usize {
+        let (mut cur_e, mut cur_w, mut cur_s) = (te, start_w, slot);
+        let mut seen = vec![te];
+        for _ in 0..WALK_LEGS {
+            let Some((ne, nw, ns)) = net.track_on_past_crossover(cur_e, cur_w, cur_s) else {
+                break;
+            };
+            if ne == mid {
+                return Some(ns);
+            }
+            if seen.contains(&ne) {
+                break;
+            }
+            seen.push(ne);
+            cur_e = ne;
+            cur_w = 1 - nw;
+            cur_s = ns;
+        }
+    }
+    None
+}
+
 /// Nearest anchor station (other than `skip`) on piece `e` ahead of `start_s` in direction `fwd`, returning the chainage
 /// bound (`mid - clear` if `fwd`, `mid + clear` if `!fwd`) where its platform clearance begins.
 fn anchor_obstacle(net: &Network, e: u32, start_s: f64, fwd: bool, skip: u32) -> Option<f64> {
@@ -1182,6 +1209,9 @@ impl TrackApi {
             ops_out.extend(del_ops);
             if let Some(rec) = rec {
                 let rh = self.w.net.right_hand;
+                let mid_ways = mid
+                    .filter(|&m| self.w.net.edge_ok(m) && self.w.net.edge_tracks[m as usize] >= 3)
+                    .map(|m| (m, self.w.net.edge_recs[m as usize].ways(rh)));
                 let mut restore_ops = vec![];
                 let mut done_edges = vec![];
                 for &(te, _, _, _) in &rec.buffer_ways {
@@ -1199,10 +1229,15 @@ impl TrackApi {
                     if !has_two_way {
                         continue;
                     }
+                    // T-5148: only count a way-3 slot as another crossover's stub if the middle piece's matching slot is
+                    // not two-way (a track set two-way by hand runs through `mid` too).
                     let other_two_way = n >= 3
                         && (0..n).any(|s| {
                             td.tracks.ways(rh).get(s).copied() == Some(3)
                                 && !rec.buffer_ways.iter().any(|&(e, ts, _, _)| e == te && ts == s)
+                                && !mid_ways.as_ref().is_some_and(|&(m, ref mw)| {
+                                    mid_slot_for(&self.w.net, te, s, m).and_then(|ms| mw.get(ms).copied()) == Some(3)
+                                })
                         });
                     let mut changed = false;
                     for &(e, tslot, old_way, old_set) in &rec.buffer_ways {

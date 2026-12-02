@@ -1749,6 +1749,59 @@ fn t5049_cleanup_after_reload_quad_twin_crossover() {
     assert!(!b.w.net.edge_recs[quads_after[0] as usize].own_ways(), "frozen 4-track ways must be restored");
 }
 
+/// T-5148: on quad track with a track set two-way by hand, cleaning up turnback crossovers on another pair
+/// unfreezes the stub's other slots and rejoins the split host piece, both live and after save/reload.
+#[test]
+fn t5148_cleanup_quad_with_hand_two_way_rejoins() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    // Set slot 0 two-way by hand; a line turning back on the other pair still lays auto-crossovers and freezes unset slots.
+    assert_eq!(a.set_tracks_way(&[e], &[0], &[3]), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 500.0, 0.0, 200, "W".into(), TEMPLATE_SIDE, 4, 500.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 3500.0, 0.0, 200, "E".into(), TEMPLATE_SIDE, 4, 3500.0, 0.0), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 500.0), node_near(&a, 3500.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2, "turnback crossovers laid on quad track");
+
+    let check_rejoined = |api: &TrackApi, label: &str| {
+        assert_eq!(singles(api).len(), 0, "{label}: crossovers should be cleaned up");
+        let quads: Vec<u32> = (0..api.w.net.edge_count() as u32)
+            .filter(|&e| api.w.net.edge_ok(e) && api.w.net.edge_tracks[e as usize] == 4)
+            .collect();
+        assert_eq!(quads.len(), 1, "{label}: split 4-track pieces must rejoin into 1, got {quads:?}");
+        let rh = api.w.net.right_hand;
+        let recs = api.w.net.edge_recs[quads[0] as usize].recs();
+        let ways = api.w.net.edge_recs[quads[0] as usize].ways(rh);
+        assert_eq!(ways[0], 3, "{label}: hand-set slot 0 must stay two-way");
+        assert!(recs[0].set, "{label}: hand-set slot 0 must stay marked player-set");
+        for s in 1..4 {
+            assert!(!recs[s].set, "{label}: frozen slot {s} must be unfrozen after cleanup");
+            assert_eq!(ways[s], crate::track::compile::default_way(4, s, rh), "{label}: slot {s} must restore default way");
+        }
+    };
+
+    // Live cleanup: removing the line rejoins the split host piece while keeping slot 0 two-way.
+    assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    check_rejoined(&a, "live");
+
+    // Re-add the line, save and reload, then remove the line: cleanup after reload must also rejoin cleanly.
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "Q2".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2, "turnback crossovers re-laid before save");
+    let bytes = a.save();
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_load_level(crate::track::save::LEVEL);
+    assert!(b.load(&bytes));
+    assert_eq!(b.remove_line(l2), 0, "{}", b.issues());
+    check_rejoined(&b, "after reload");
+}
+
 /// T-5176: a 1-platform terminus on double track (south track at `stops[0]`, south track at `stops.last()` in both
 /// stop orders, and both ends 1-platform on opposite tracks) orients its auto-crossover into the served platform track,
 /// sets only the served platform slot two-way, routes trains continuously over the real crossover edge, and emits
