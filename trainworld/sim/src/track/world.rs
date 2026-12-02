@@ -3826,9 +3826,61 @@ impl TrackWorld {
             .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
             .filter_map(|l| {
                 let back = net.back_to_keep(l);
+                // T-4863: keep an explicitly routed continuous far-side tail return (`reroute_share_real_loop`) when
+                // `back_to_keep` would overwrite it with `None` (partner lookup) or a non-continuous return.
+                if let Some(kept) = &net.line_back[l as usize] {
+                    if Self::keep_continuous_back(net, l, kept, back.as_ref()) {
+                        return None;
+                    }
+                }
                 (back != net.line_back[l as usize]).then_some(Op::Back { id: l, back })
             })
             .collect()
+    }
+
+    /// T-4863: whether `kept` is a live, valid return run for open rail line `l` that connects continuously at both
+    /// termini (`move_ok || turn_ok`) while `cand` (or `partner_back` when `cand` is `None`) does not.
+    fn keep_continuous_back(net: &Network, l: u32, kept: &super::net::RoutedBack, cand: Option<&super::net::RoutedBack>) -> bool {
+        if net.is_bus(l) || net.is_ferry(l) {
+            return false;
+        }
+        let (stops, path) = (net.line_stops(l), net.line_path(l));
+        if stops.len() < 2 || stops[0] == stops[stops.len() - 1] || path.is_empty() || kept.path.is_empty() {
+            return false;
+        }
+        let rules = net.line_rules(l);
+        let rs: Vec<u32> = stops.iter().rev().copied().collect();
+        let mut own = net.way_stops(stops, path, rules, net.line_picks(l)).map_or_else(|| stops.to_vec(), |w| w.1);
+        own.reverse();
+        if kept.stops != own && kept.stops != rs {
+            return false;
+        }
+        let continuous = |b: &[PathEntry]| -> bool {
+            let (Some(&p0), Some(&plast), Some(&b0), Some(&blast)) = (path.first(), path.last(), b.first(), b.last()) else {
+                return false;
+            };
+            (net.move_ok(plast, b0) || net.turn_ok(plast, b0)) && (net.move_ok(blast, p0) || net.turn_ok(blast, p0))
+        };
+        if !continuous(&kept.path) {
+            return false;
+        }
+        let cand_cont = match cand {
+            Some(b) => continuous(&b.path),
+            None => net
+                .partner_back(stops, path, rules, net.line_picks(l))
+                .ok()
+                .is_some_and(|(_, b)| continuous(&b)),
+        };
+        if cand_cont {
+            return false;
+        }
+        if !kept.path.iter().all(|&p| net.track_of(p).is_some() && net.open_to(p, rules.line))
+            || !kept.path.windows(2).all(|w| net.move_ok(w[0], w[1]) || net.turn_ok(w[0], w[1]))
+        {
+            return false;
+        }
+        let sn = net.stop_nodes_for(&kept.path, &kept.stops);
+        net.match_run(&sn.nodes, &kept.stops, &net.stop_turns(&sn, &kept.path), rules, &kept.path).is_some()
     }
 
     /// The lines an edit may have changed the runs of: those it set, those on track it touched or stopping at a station

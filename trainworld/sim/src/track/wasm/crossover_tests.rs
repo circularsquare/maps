@@ -2106,3 +2106,115 @@ fn t5156_refuses_crossover_inside_built_or_blueprint_4_track_station() {
     assert_ne!(b.add_route(&[on(e, 3.0, 2.0), on(e, 180.0, -2.0)].concat(), &[], 1, false), 0);
     assert!(b.issue_kinds().contains("CrossoverOnPlatform"), "end-node station: {}", b.issue_kinds());
 }
+
+/// T-4863: a 1-track tail stub drawn past a 2-track terminus lets the line turn on that tail track without laying an
+/// arrival-side crossover, even when the arrival side has plenty of room, at either or both ends of the line.
+#[test]
+fn t4863_single_track_tail_stub_turns_without_arrival_crossover() {
+    for both_ends in [false, true] {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        let (w, es) = (a.w.net.edge_a[main as usize], a.w.net.edge_b[main as usize]);
+        assert_eq!(a.add_station(1, w, 0.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(1, es, 2000.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+        // 1-track tail stub past E (2000..2400)
+        assert_eq!(a.add_route(&[[1.0, es as f64, 2000.0, 0.0, 0.0], free(2400.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+        let tail_e = singles(&a)[0];
+        let tail_w = if both_ends {
+            assert_eq!(a.add_route(&[[1.0, w as f64, 0.0, 0.0, 0.0], free(-400.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+            Some(singles(&a).into_iter().find(|&s| s != tail_e).unwrap())
+        } else {
+            None
+        };
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert!(!a.line_broken(l), "both_ends={both_ends}");
+        let xos: Vec<u32> = singles(&a).into_iter().filter(|&s| a.w.net.is_crossover_single(s)).collect();
+        let want_xos = if both_ends { 0 } else { 1 };
+        assert_eq!(xos.len(), want_xos, "both_ends={both_ends}: unexpected crossovers {xos:?}");
+        if !both_ends {
+            let (n1, n2) = nodes_of(&a, xos[0]);
+            let mid_x = (a.w.net.node_x[n1 as usize] + a.w.net.node_x[n2 as usize]) * 0.5;
+            assert!(mid_x < 1000.0, "only W gets an arrival-side crossover, got x={mid_x}");
+        }
+        let path = a.w.net.line_path(l).to_vec();
+        let back = a.w.net.back_path(l).expect("return path");
+        assert!(back.iter().any(|&p| crate::track::net::path_edge(p) == tail_e), "return runs over E's 1-track tail stub");
+        if let Some(tw) = tail_w {
+            assert!(path.iter().any(|&p| crate::track::net::path_edge(p) == tw), "forward runs over W's 1-track tail stub");
+            assert!(!back.iter().any(|&p| crate::track::net::path_edge(p) == tw), "return does not re-enter W's tail stub");
+        }
+        let (p0, plast) = (*path.first().unwrap(), *path.last().unwrap());
+        let (b0, blast) = (*back.first().unwrap(), *back.last().unwrap());
+        assert!(a.w.net.move_ok(plast, b0) || a.w.net.turn_ok(plast, b0), "continuous E turnback");
+        assert!(a.w.net.move_ok(blast, p0) || a.w.net.turn_ok(blast, p0), "continuous W turnback");
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+    }
+}
+
+/// T-4863: a crossover manually drawn on a non-station double-track tail stub past a terminus (trailing or facing) is
+/// honored even when the arrival side also has room, without laying a redundant arrival-side crossover.
+#[test]
+fn t4863_drawn_far_side_crossover_on_double_tail_honored_even_with_arrival_room() {
+    for (y0, y1) in [(-2.0, 2.0), (2.0, -2.0)] {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, e, 3000.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+        let (w, es) = (node_near(&a, 800.0), node_near(&a, 3000.0));
+        // Manually draw a crossover on E's far-side double-track tail stub (3200..3350).
+        a.set_route_join(&[3200.0, y0, 3350.0, y1]);
+        assert_eq!(a.add_route(&[on(e, 3200.0, y0), on(e, 3350.0, y1)].concat(), &[], 1, false), 0, "{}", a.issues());
+        let far_xo = singles(&a)[0];
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        assert!(!a.line_broken(l), "({y0},{y1})");
+        let xos = singles(&a);
+        assert_eq!(xos.len(), 2, "({y0},{y1}): W's arrival crossover + E's drawn far-side crossover only: {xos:?}");
+        assert!(xos.contains(&far_xo), "drawn far-side crossover kept");
+        let other_xo = xos.into_iter().find(|&s| s != far_xo).unwrap();
+        let (n1, n2) = nodes_of(&a, other_xo);
+        let mid_x = (a.w.net.node_x[n1 as usize] + a.w.net.node_x[n2 as usize]) * 0.5;
+        assert!(mid_x < 1500.0, "({y0},{y1}): no redundant arrival-side crossover laid near E (got x={mid_x})");
+        let path = a.w.net.line_path(l).to_vec();
+        let back = a.w.net.back_path(l).expect("return path");
+        assert!(back.iter().any(|&p| crate::track::net::path_edge(p) == far_xo), "({y0},{y1}): return uses drawn far-side crossover");
+        let (p0, plast) = (*path.first().unwrap(), *path.last().unwrap());
+        let (b0, blast) = (*back.first().unwrap(), *back.last().unwrap());
+        assert!(a.w.net.move_ok(plast, b0) || a.w.net.turn_ok(plast, b0), "({y0},{y1}): continuous E turnback");
+        assert!(a.w.net.move_ok(blast, p0) || a.w.net.turn_ok(blast, p0), "({y0},{y1}): continuous W turnback");
+    }
+}
+
+/// T-4863: when the arrival side lacks room, far-side fallback lays crossovers past both termini and routes both
+/// `path` (at `stops[0]`) and `back` (at `stops.last()`) continuously over those far-side tail tracks.
+#[test]
+fn t4863_far_side_fallback_routes_both_ends_continuously() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 1800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 1960.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 1800.0), node_near(&a, 1960.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    let xs = singles(&a);
+    assert_eq!(xs.len(), 2, "far-side crossovers laid: {xs:?}");
+    let path = a.w.net.line_path(l).to_vec();
+    let back = a.w.net.back_path(l).expect("return path");
+    let (p0, plast) = (*path.first().unwrap(), *path.last().unwrap());
+    let (b0, blast) = (*back.first().unwrap(), *back.last().unwrap());
+    assert!(a.w.net.move_ok(plast, b0) || a.w.net.turn_ok(plast, b0), "continuous E far-side turnback");
+    assert!(a.w.net.move_ok(blast, p0) || a.w.net.turn_ok(blast, p0), "continuous W far-side turnback");
+    assert!(xs.iter().any(|&xo| path.iter().any(|&p| crate::track::net::path_edge(p) == xo)), "path uses W's far-side crossover");
+    assert!(xs.iter().any(|&xo| back.iter().any(|&p| crate::track::net::path_edge(p) == xo)), "back uses E's far-side crossover");
+}
