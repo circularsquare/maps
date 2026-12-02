@@ -172,6 +172,14 @@ struct PlannedTurnback {
     record: TurnbackRecord,
 }
 
+/// Minimum S-curve crossover length (m) for lateral track spacing `d` and track kind's minimum curve radius `r_min`.
+fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
+    if d <= 2.0 * r_min { (4.0 * d * r_min - d * d).max(0.0).sqrt() } else { d }
+}
+
+/// Aggressive turnback platform clearance (m), just above `check_station` / `check_anchor`'s 1.0 m validator floor.
+const AGGRESSIVE_PLAT_CLEAR: f64 = 1.5;
+
 /// A free spot for a turnback crossover on piece `edge` between `slots[0]` (arriving) and `slots[1]` (leaving).
 #[derive(Clone, Debug)]
 pub(super) struct TurnbackSpot {
@@ -186,6 +194,8 @@ pub(super) struct TurnbackSpot {
     pub buffer_tail: Vec<(u32, usize, usize)>,
     /// T-5181: true when reusing an existing 4+ track crossover host piece for a parallel crossover on a disjoint track pair.
     pub parallel_host: bool,
+    /// T-5208: true when fitted aggressively (down to `min_radius`, ignoring `BRANCH_CLEAR` / flat crossings).
+    pub aggressive: bool,
 }
 
 /// Where a line's run turns back at a stop on a piece of 2+ tracks.
@@ -340,10 +350,53 @@ pub(super) fn busy_spans(net: &Network, e: u32, slots: Option<[usize; 2]>, for_a
     busy
 }
 
+/// T-5208: tight forbidden chainage spans on piece `e` for aggressive turnback crossover fitting: only own-track
+/// platforms (+ `AGGRESSIVE_PLAT_CLEAR`), `SPLIT_ROOM` at non-station end nodes (when `with_split_ends`), and ramps.
+/// Flat crossings and other-track platform spans are allowed (split points still obey `split_blocked_by_other_platform`).
+fn busy_spans_aggressive(net: &Network, e: u32, slots: Option<[usize; 2]>, with_split_ends: bool) -> Vec<(f64, f64)> {
+    let len = net.edge_len[e as usize];
+    let mut busy = vec![];
+    for w in 0..2u32 {
+        let m = net.end_node(e, w);
+        let clear = if net.platform_len(m) > 0 {
+            slots_hit_station(net, m, e, slots).then(|| net.platform_reach(m) + AGGRESSIVE_PLAT_CLEAR)
+        } else if with_split_ends {
+            Some(SPLIT_ROOM)
+        } else {
+            None
+        };
+        if let Some(c) = clear {
+            busy.push(if w == 0 { (0.0, c) } else { (len - c, len) });
+        }
+    }
+    for m in net.anchors_on(e) {
+        if slots_hit_station(net, m, e, slots) {
+            if let Some((_, mid)) = net.anchor_of(m) {
+                let c = net.platform_reach(m) + AGGRESSIVE_PLAT_CLEAR;
+                busy.push((mid - c, mid + c));
+            }
+        }
+    }
+    if with_split_ends {
+        for (a, b) in net.ramp_spans(e) {
+            busy.push((a - 2.0, b + 2.0));
+        }
+    }
+    busy
+}
+
 /// Disjoint obstacle-free chainage intervals `(a, b)` on piece `e` where an auto-placed crossover may sit.
 pub(super) fn free_spans(net: &Network, e: u32, slots: Option<[usize; 2]>) -> Vec<(f64, f64)> {
+    free_spans_ex(net, e, slots, false)
+}
+
+fn free_spans_ex(net: &Network, e: u32, slots: Option<[usize; 2]>, aggressive: bool) -> Vec<(f64, f64)> {
     let len = net.edge_len[e as usize];
-    let mut busy = busy_spans(net, e, slots, true);
+    let mut busy = if aggressive {
+        busy_spans_aggressive(net, e, slots, true)
+    } else {
+        busy_spans(net, e, slots, true)
+    };
     busy.retain(|&(a, b)| b > 0.0 && a < len && b > a);
     busy.sort_by(|x, y| x.0.total_cmp(&y.0));
     let mut out = vec![];
@@ -385,7 +438,7 @@ fn pair_on(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32
 /// T-5181: whether existing crossover host `mid_e` (4+ tracks) can host another parallel crossover single between
 /// `slots` on the same `(n1, n2)` nodes without overlapping or sharing any track with existing crossover singles there.
 /// Returns `((outer_a, outer_a_w, oa_slots), (outer_b, outer_b_w, ob_slots))` when eligible.
-fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2]) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
+fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2], aggressive: bool) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
     if !net.edge_ok(mid_e) || !is_crossover_host(net, mid_e) {
         return None;
     }
@@ -410,7 +463,11 @@ fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2]) -> Opti
     let d01 = (net.track_off_at(mid_e, k1, len_mid) - net.track_off_at(mid_e, k0, 0.0)).abs();
     let d10 = (net.track_off_at(mid_e, k1, 0.0) - net.track_off_at(mid_e, k0, len_mid)).abs();
     let d = d01.max(d10);
-    let least = geom::s_len(d, S_LEAST_V.min(net.v_cap(mid_e)));
+    let least = if aggressive {
+        min_radius_s_len(d, net.edge_kind[mid_e as usize].spec().min_radius)
+    } else {
+        geom::s_len(d, S_LEAST_V.min(net.v_cap(mid_e)))
+    };
     if len_mid < least - 1e-6 {
         return None;
     }
@@ -540,13 +597,25 @@ fn mid_slot_for(net: &Network, te: u32, slot: usize, mid: u32) -> Option<usize> 
 /// bound (`mid - clear` if `fwd`, `mid + clear` if `!fwd`) where its platform clearance begins (per-track when `slots`
 /// is given: `PLAT_TURNOUT_CLEAR` on a track's own platform, `1.0` m on other tracks of the same piece).
 fn anchor_obstacle(net: &Network, e: u32, start_s: f64, fwd: bool, skip: u32, slots: Option<[usize; 2]>) -> Option<f64> {
+    anchor_obstacle_ex(net, e, start_s, fwd, skip, slots, false)
+}
+
+fn anchor_obstacle_ex(net: &Network, e: u32, start_s: f64, fwd: bool, skip: u32, slots: Option<[usize; 2]>, aggressive: bool) -> Option<f64> {
     let mut best: Option<f64> = None;
     for m in net.anchors_on(e) {
         if m == skip {
             continue;
         }
         let Some((_, mid)) = net.anchor_of(m) else { continue };
-        let margin = if slots_hit_station(net, m, e, slots) { PLAT_TURNOUT_CLEAR } else { 1.0 };
+        let hits = slots_hit_station(net, m, e, slots);
+        if aggressive && !hits {
+            continue;
+        }
+        let margin = if hits {
+            if aggressive { AGGRESSIVE_PLAT_CLEAR } else { PLAT_TURNOUT_CLEAR }
+        } else {
+            1.0
+        };
         let clear = net.platform_reach(m) + margin;
         if fwd && mid > start_s {
             let b = (mid - clear).max(start_s);
@@ -560,11 +629,10 @@ fn anchor_obstacle(net: &Network, e: u32, start_s: f64, fwd: bool, skip: u32, sl
 }
 
 impl TrackApi {
-    /// T-3974 / T-4798: validate chainages `clicks` on piece `e` for a crossover between `slots[0]` and `slots[1]`.
-    /// Refused (`SplitPoint`) where an end is within `SPLIT_ROOM` of the piece's end or overlaps a ramp, and
-    /// (`NoRoomForCrossover`) where it overlaps a station platform (+ `BRANCH_CLEAR`), a spread S zone (+ `SPREAD_CLEAR_M`),
-    /// or the splits leave it shorter than the 40 km/h S (`S_LEAST_V`) for the tracks' spacing.
-    pub(super) fn crossover_span(&self, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> Result<[f64; 2], Issue> {
+    /// T-3974 / T-4798 / T-5208: validate chainages `clicks` on piece `e` for a crossover between `slots[0]` and
+    /// `slots[1]`. With `aggressive = true`, allows curvature down to the track kind's `min_radius` and platform
+    /// clearance down to `AGGRESSIVE_PLAT_CLEAR`.
+    fn crossover_span_ex(&self, e: u32, clicks: [f64; 2], slots: [usize; 2], aggressive: bool) -> Result<[f64; 2], Issue> {
         let net = &self.w.net;
         let (refuse, no_room) = (Issue::SplitPoint { edge: e }, Issue::NoRoomForCrossover { edge: e });
         if !net.edge_ok(e) {
@@ -576,7 +644,11 @@ impl TrackApi {
         }
         let recs = net.edge_recs[e as usize].recs();
         let d = (net.track_off_at(e, recs[slots[1]].key, clicks[1]) - net.track_off_at(e, recs[slots[0]].key, clicks[0])).abs();
-        let least = geom::s_len(d, S_LEAST_V);
+        let least = if aggressive {
+            min_radius_s_len(d, net.edge_kind[e as usize].spec().min_radius)
+        } else {
+            geom::s_len(d, S_LEAST_V)
+        };
         let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
         let len = net.edge_len[e as usize];
         if lo < SPLIT_ROOM || hi > len - SPLIT_ROOM {
@@ -592,7 +664,11 @@ impl TrackApi {
         if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
             return Err(refuse);
         }
-        let busy = busy_spans(net, e, Some(slots), false);
+        let busy = if aggressive {
+            busy_spans_aggressive(net, e, Some(slots), false)
+        } else {
+            busy_spans(net, e, Some(slots), false)
+        };
         if busy.iter().any(|&(a, b)| (a < hi && lo < b) || (a < hi_at && lo_at < b)) {
             return Err(no_room);
         }
@@ -654,7 +730,11 @@ impl TrackApi {
     /// `clicks[1]` on `slots[1]`. `way` sets the single's `TrackRec::way` (0 automatic, 1 a->b, 2 b->a, 3 two-way);
     /// `built` sets whether the single is built (false for blueprint). Centred at the two tracks' midpoint (`TrackRec::off`).
     pub(super) fn plan_crossover(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2], way: u8, built: bool) -> Result<PlannedCrossover, Issue> {
-        let s = self.crossover_span(e, clicks, slots)?;
+        self.plan_crossover_ex(e, clicks, slots, way, built, false)
+    }
+
+    fn plan_crossover_ex(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2], way: u8, built: bool, aggressive: bool) -> Result<PlannedCrossover, Issue> {
+        let s = self.crossover_span_ex(e, clicks, slots, aggressive)?;
         let (lo, hi) = (s[0].min(s[1]), s[0].max(s[1]));
         let (nd, _, _) = self.w.net.split_plan(e, lo)?;
         let lo_at = self.w.net.project(e, nd.x, nd.y).0;
@@ -877,7 +957,7 @@ impl TrackApi {
             return Err(Issue::NoRoomForCrossover { edge: e_first });
         }
         let r_min = req.segs.iter().map(|s| net.edge_kind[s.edge as usize].spec().min_radius).fold(0.0f64, f64::max);
-        let least = if d <= 2.0 * r_min { (4.0 * d * r_min - d * d).max(0.0).sqrt() } else { d };
+        let least = min_radius_s_len(d, r_min);
         if total_len < least - 1e-6 {
             return Err(Issue::NoRoomForCrossover { edge: e_first });
         }
@@ -1111,6 +1191,22 @@ impl TrackApi {
         near_limit: Option<f64>,
         want_cap: Option<f64>,
     ) -> Option<[f64; 2]> {
+        self.spot_on_piece_ex(e, window, slots, near_hi, near_limit, want_cap, false)
+    }
+
+    /// T-5208: `spot_on_piece_budget` with `aggressive = true` shrinking down to the track kind's `min_radius`
+    /// and ignoring `BRANCH_CLEAR` / flat crossings / other-track platform spans (split points still obey `SPLIT_ROOM`
+    /// and `split_blocked_by_other_platform`).
+    fn spot_on_piece_ex(
+        &self,
+        e: u32,
+        window: (f64, f64),
+        slots: [usize; 2],
+        near_hi: bool,
+        near_limit: Option<f64>,
+        want_cap: Option<f64>,
+        aggressive: bool,
+    ) -> Option<[f64; 2]> {
         let net = &self.w.net;
         if !net.edge_ok(e) {
             return None;
@@ -1123,8 +1219,13 @@ impl TrackApi {
         let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
         let base_d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
         let v_cap = net.v_cap(e);
+        let r_min = net.edge_kind[e as usize].spec().min_radius;
         let full_want = geom::s_len(base_d, v_cap);
-        let least = geom::s_len(base_d, S_LEAST_V.min(v_cap));
+        let least = if aggressive {
+            min_radius_s_len(base_d, r_min)
+        } else {
+            geom::s_len(base_d, S_LEAST_V.min(v_cap))
+        };
         let want = want_cap.map_or(full_want, |c| c.clamp(least, full_want));
         let has_spread = net.spread_all().pieces.contains(&e);
         let want_in = |a: f64, b: f64| -> f64 {
@@ -1135,7 +1236,11 @@ impl TrackApi {
             let (lo0, hi0) = if near_hi { (b - s0, b) } else { (a, a + s0) };
             let d_true = (net.track_off_at(e, k1, hi0) - net.track_off_at(e, k0, lo0)).abs().max(base_d);
             let w_true = geom::s_len(d_true, v_cap);
-            let l_true = geom::s_len(d_true, S_LEAST_V.min(v_cap));
+            let l_true = if aggressive {
+                min_radius_s_len(d_true, r_min)
+            } else {
+                geom::s_len(d_true, S_LEAST_V.min(v_cap))
+            };
             want_cap.map_or(w_true, |c| c.clamp(l_true, w_true))
         };
         let len = net.edge_len[e as usize];
@@ -1143,7 +1248,7 @@ impl TrackApi {
         if w1 - w0 < least {
             return None;
         }
-        let mut free = free_spans(net, e, Some(slots));
+        let mut free = free_spans_ex(net, e, Some(slots), aggressive);
         if near_hi {
             free.reverse();
         }
@@ -1167,7 +1272,7 @@ impl TrackApi {
                     return false;
                 }
             }
-            self.crossover_span(e, [lo, hi], slots).is_ok()
+            self.crossover_span_ex(e, [lo, hi], slots, aggressive).is_ok()
         };
         let mut fit_pieces: Option<Vec<(f64, f64)>> = None;
         for (fa, fb) in free {
@@ -1196,6 +1301,20 @@ impl TrackApi {
                 for cand in [ps0, ps1] {
                     if cand >= a && cand <= b {
                         anchors.push(cand);
+                    }
+                }
+            }
+            if aggressive {
+                for m in net.anchors_on(e) {
+                    if !slots_hit_station(net, m, e, Some(slots)) {
+                        if let Some((_, mid)) = net.anchor_of(m) {
+                            let c = net.platform_reach(m) + 1.5;
+                            for cand in [mid - c, mid + c] {
+                                if cand >= a && cand <= b {
+                                    anchors.push(cand);
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1316,7 +1435,7 @@ impl TrackApi {
 
     /// Walk out from `(edge, start_s, fwd)` up to `TURNBACK_REACH_M` along continuing tracks (`pair_on`) to find the
     /// nearest free spot for a turnback crossover between `slots[0]` (arriving) and `slots[1]` (leaving).
-    fn spot_on_side_budget(
+    fn spot_on_side_ex(
         &self,
         station: u32,
         mut edge: u32,
@@ -1324,6 +1443,7 @@ impl TrackApi {
         mut fwd: bool,
         mut slots: [usize; 2],
         want_cap: Option<f64>,
+        aggressive: bool,
     ) -> Option<TurnbackSpot> {
         let net = &self.w.net;
         let mut dist = 0.0;
@@ -1333,7 +1453,7 @@ impl TrackApi {
         let mut parallel_cand: Option<TurnbackSpot> = None;
         for _ in 0..WALK_LEGS {
             let len = net.edge_len[edge as usize];
-            let obs = anchor_obstacle(net, edge, start_s, fwd, station, Some(slots));
+            let obs = anchor_obstacle_ex(net, edge, start_s, fwd, station, Some(slots), aggressive);
             let host = is_crossover_host(net, edge);
             if !host {
                 let window = if fwd {
@@ -1343,7 +1463,7 @@ impl TrackApi {
                 };
                 let remain = (reach - dist).max(0.0);
                 let near_limit = Some(if fwd { start_s + remain } else { start_s - remain });
-                if let Some(span) = self.spot_on_piece_budget(edge, window, slots, !fwd, near_limit, want_cap) {
+                if let Some(span) = self.spot_on_piece_ex(edge, window, slots, !fwd, near_limit, want_cap, aggressive) {
                     return Some(TurnbackSpot {
                         edge,
                         span,
@@ -1351,11 +1471,12 @@ impl TrackApi {
                         toward_hi: !fwd,
                         buffer_tail: tail,
                         parallel_host: false,
+                        aggressive,
                     });
                 }
             } else if parallel_cand.is_none()
                 && dist <= reach + 1e-6
-                && parallel_host_slot_free(net, edge, slots).is_some()
+                && parallel_host_slot_free(net, edge, slots, aggressive).is_some()
             {
                 parallel_cand = Some(TurnbackSpot {
                     edge,
@@ -1364,6 +1485,7 @@ impl TrackApi {
                     toward_hi: !fwd,
                     buffer_tail: tail.clone(),
                     parallel_host: true,
+                    aggressive,
                 });
             }
             if obs.is_some() {
@@ -1528,6 +1650,53 @@ impl TrackApi {
                         visited.push(q);
                         queue.push_back((q, depth + 1));
                     }
+                }
+            }
+        }
+        false
+    }
+
+    /// T-5208: whether a train arriving at `need.station` can physically continue past the terminus — even past
+    /// intermediate stations — to turn around farther down the track (via a distant crossover + two-way stub, loop,
+    /// wye, or bare end) and return to `need.station` onto the opposite track. Used only as a fallback after
+    /// aggressive short-turn crossover fitting finds no room, so adding a mid-corridor terminus never refuses with
+    /// `NoRoomForCrossovers` when the line can already turn around farther down the track.
+    fn has_distant_turnback(&self, need: &TurnNeed) -> bool {
+        let net = &self.w.net;
+        let Some((arrive_p, leave_p)) = self.turn_arrive_leave(need) else {
+            return false;
+        };
+        const MAX_VISITED: usize = 4096;
+        let mut queue: std::collections::VecDeque<PathEntry> = std::collections::VecDeque::new();
+        let mut visited: HashSet<PathEntry> = HashSet::new();
+        for (q, _) in net.moves_from(arrive_p) {
+            if visited.insert(q) {
+                queue.push_back(q);
+            }
+        }
+        while let Some(st) = queue.pop_front() {
+            let (node, _) = net.arrive_at(st);
+            if node == need.station {
+                if net.move_ok(st, leave_p) {
+                    return true;
+                }
+                continue;
+            }
+            if visited.len() >= MAX_VISITED {
+                continue;
+            }
+            for (q, _) in net.moves_from(st) {
+                if visited.insert(q) {
+                    queue.push_back(q);
+                }
+            }
+            let bare = net.bare_end(node);
+            for (q, _) in net.turns_from(st) {
+                let same_track = path_edge(q) == path_edge(st)
+                    && path_key(q) == path_key(st)
+                    && path_dir(q) == 1 - path_dir(st);
+                if (bare || same_track) && visited.insert(q) {
+                    queue.push_back(q);
                 }
             }
         }
@@ -2152,8 +2321,9 @@ impl TrackApi {
         from_hi: bool,
         way: u8,
         built: bool,
+        aggressive: bool,
     ) -> Option<(Vec<Op>, Vec<u32>, (u32, u32))> {
-        let ((oa, oaw, oas), (ob, obw, obs)) = parallel_host_slot_free(&self.w.net, mid_e, slots)?;
+        let ((oa, oaw, oas), (ob, obw, obs)) = parallel_host_slot_free(&self.w.net, mid_e, slots, aggressive)?;
         let mid_data = self.w.net.edge_data(mid_e)?;
         let (n1, n2) = (mid_data.a, mid_data.b);
         let end_n1 = self.w.net.edge_recs[oa as usize].recs()[oas[if from_hi { 1 } else { 0 }]].end[oaw];
@@ -2235,30 +2405,53 @@ impl TrackApi {
             if self.has_physical_tail_turn(need) || self.existing_far_tail_crossover(need).is_some() {
                 return None;
             }
-            if sides.len() > 1 && self.spot_on_side_budget(need.station, e0, s0, fwd0, slots0, want_cap).is_none() {
+            if sides.len() > 1
+                && self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, false).is_none()
+                && self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, true).is_none()
+            {
                 let (e1, s1, fwd1, slots1) = sides[1];
                 if self.crossover_on_side_dir(need.station, e1, s1, fwd1, slots1, Some(false)).is_some() {
                     return None;
                 }
             }
         }
-        // Arrival side first; far-side fallback only for the primary turnback (`!want_facing`) per T-4863.
+        // Arrival side normal -> bare-tail far side normal (clean tail turnback) -> arrival side aggressive
+        // -> continuing far side normal -> far side aggressive (T-4863 / T-5208).
+        let (e0, s0, fwd0, slots0) = sides[0];
         let mut is_far = false;
-        let spot = if let Some(sp) = {
-            let (e, s, fwd, slots) = sides[0];
-            self.spot_on_side_budget(need.station, e, s, fwd, slots, want_cap)
-        } {
-            sp
-        } else if !want_facing && sides.len() > 1 {
-            let (e, s, fwd, slots) = sides[1];
-            is_far = true;
-            let sp = self.spot_on_side_budget(need.station, e, s, fwd, slots, want_cap)?;
-            if sp.parallel_host {
+        let far_is_bare_tail = !want_facing && sides.len() > 1 && {
+            let (e1, s1, fwd1, slots1) = sides[1];
+            anchor_obstacle(&self.w.net, e1, s1, fwd1, need.station, Some(slots1)).is_none()
+                && self.far_tail_bare_pieces(e1, fwd1 as u32, slots1[1]).1
+        };
+        let try_far = |this: &Self, aggressive: bool| -> Option<TurnbackSpot> {
+            if want_facing || sides.len() <= 1 {
                 return None;
             }
+            let (e1, s1, fwd1, slots1) = sides[1];
+            let sp = this.spot_on_side_ex(need.station, e1, s1, fwd1, slots1, want_cap, aggressive)?;
+            (!sp.parallel_host).then_some(sp)
+        };
+        let spot = if let Some(sp) = self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, false) {
+            sp
+        } else if far_is_bare_tail {
+            if let Some(sp) = try_far(self, false) {
+                is_far = true;
+                sp
+            } else if let Some(sp) = self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, true) {
+                sp
+            } else {
+                is_far = true;
+                try_far(self, true)?
+            }
+        } else if let Some(sp) = self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, true) {
+            sp
+        } else if let Some(sp) = try_far(self, false) {
+            is_far = true;
             sp
         } else {
-            return None;
+            is_far = true;
+            try_far(self, true)?
         };
         // Two-way (`way = 3`): never votes a one-way direction onto a 3+ track bundle (T-4775), and serves turns either way.
         // When `built` is true (old-save migration), match the host piece so blueprint track never gets free built crossovers.
@@ -2291,7 +2484,7 @@ impl TrackApi {
         };
         if spot.parallel_host {
             let from_hi = want_facing != spot.toward_hi;
-            let (mut ops, edges, key) = self.plan_parallel_crossover(spot.edge, spot.slots, from_hi, 3, xo_built)?;
+            let (mut ops, edges, key) = self.plan_parallel_crossover(spot.edge, spot.slots, from_hi, 3, xo_built, spot.aggressive)?;
             for &(te, tslot_in, tslot_out) in &spot.buffer_tail {
                 let ts = if want_facing { tslot_out } else { tslot_in };
                 if let Some(mut td) = self.w.net.edge_data(te) {
@@ -2326,7 +2519,7 @@ impl TrackApi {
         } else {
             [lo, hi]
         };
-        let mut plan = self.plan_crossover(spot.edge, clicks, spot.slots, 3, xo_built).ok()?;
+        let mut plan = self.plan_crossover_ex(spot.edge, clicks, spot.slots, 3, xo_built, spot.aggressive).ok()?;
         let mut ops = plan.ops;
         if !is_far {
             // T-5049 / T-5176: 1-platform terminus by default (both buffer-stop and through stations): set the served
@@ -2492,7 +2685,7 @@ impl TrackApi {
                                 .flatten()
                         });
                     if let Some(new_path) = routed {
-                        if new_path != cur_path && !new_path.is_empty() && non_bare_revs(&new_path) <= cur_revs {
+                        if new_path != cur_path && !new_path.is_empty() && non_bare_revs(&new_path) <= cur_revs + usize::from(start_needs) {
                             d.path = new_path.clone();
                             cur_path = new_path;
                             ops.push(Op::Line { id: share, data: Some(d.clone()) });
@@ -2523,7 +2716,7 @@ impl TrackApi {
                     rev_stops = d.stops.iter().rev().copied().collect();
                 }
                 if let Ok(phys_back) = net.route_hops_from(&rev_stops, rules.for_run(1), tram, crate::track::net::Arrived::On(fwd_last)) {
-                    if !phys_back.is_empty() && non_bare_revs(&phys_back) <= non_bare_revs(&cur_path) {
+                    if !phys_back.is_empty() && non_bare_revs(&phys_back) <= non_bare_revs(&cur_path) + usize::from(start_broken) {
                         ops.push(Op::Back {
                             id: share,
                             back: Some(crate::track::net::RoutedBack { stops: rev_stops, path: phys_back }),
@@ -2643,7 +2836,8 @@ impl TrackApi {
                 kept_xos.push(far_xo);
                 needs_lay = true;
             } else if sides.len() > 1
-                && self.spot_on_side_budget(need.station, e0, s0, fwd0, slots0, cap).is_none()
+                && self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, cap, false).is_none()
+                && self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, cap, true).is_none()
                 && {
                     let (e1, s1, fwd1, slots1) = sides[1];
                     if let Some(existing) = self.crossover_on_side_dir(need.station, e1, s1, fwd1, slots1, Some(false)) {
@@ -2732,7 +2926,9 @@ impl TrackApi {
                             }
                         } else if sides.len() > 1 {
                             let (e0, s0, fwd0, slots0) = sides[0];
-                            if self.spot_on_side_budget(need.station, e0, s0, fwd0, slots0, cap).is_none() {
+                            if self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, cap, false).is_none()
+                                && self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, cap, true).is_none()
+                            {
                                 let (e1, s1, fwd1, slots1) = sides[1];
                                 if self.crossover_on_side_dir(need.station, e1, s1, fwd1, slots1, Some(false)).is_some() {
                                     has_primary = true;
@@ -2755,11 +2951,16 @@ impl TrackApi {
                                 }
                             },
                             None => {
-                                // T-5049 / T-4863: refuse only when neither arrival side nor far side fits, no
-                                // physical turn exists already on `slot_in`, and this terminus was not already unfixed.
+                                // T-5049 / T-4863 / T-5208: refuse only when neither arrival side nor far side fits
+                                // (even aggressively), no physical turn exists already on `slot_in`, no distant
+                                // turnback exists farther down the track, and this terminus was not already unfixed.
                                 let already_two_way = self.w.net.edge_ok(need.edge)
                                     && self.w.net.slot_ways(need.edge).get(need.slot_in).copied() == Some(3);
-                                if !already_two_way && !old_unfixed.contains(&need.station) && no_room_station.is_none() {
+                                if !already_two_way
+                                    && !old_unfixed.contains(&need.station)
+                                    && !self.has_distant_turnback(&need)
+                                    && no_room_station.is_none()
+                                {
                                     no_room_station = Some(need.station);
                                 }
                             }
@@ -3637,6 +3838,9 @@ impl TrackApi {
                 tn.edge = ae;
             }
             let Some(pt) = self.plan_turnback_ops(&tn, false, false, None) else {
+                if self.has_distant_turnback(&tn) {
+                    continue;
+                }
                 self.unsketch_crossovers(sc);
                 return PlacerOutcome::NoRoom { from: tn.station, to: tn.station };
             };

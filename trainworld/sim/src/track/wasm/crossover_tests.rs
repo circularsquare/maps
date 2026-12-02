@@ -305,18 +305,21 @@ fn t4798_far_side_used_when_arrival_side_blocked() {
     assert!(mids.iter().any(|&x| x < 1800.0) && mids.iter().any(|&x| x > 1960.0), "both on far sides: {mids:?}");
 }
 
-/// T-4798 / T-5049: where neither arrival side nor far side has room for even a 40 km/h S, the edit refuses
-/// (`NoRoomForCrossovers`) rather than silently teleporting across tracks.
+/// T-4798 / T-5049 / T-5208: where neither arrival side nor far side has room for even a `min_radius` S (19.6 m on
+/// Regular 4 m pitch) and no distant turnback exists, the edit refuses (`NoRoomForCrossovers`) rather than silently
+/// teleporting across tracks.
 #[test]
 fn t4798_tight_spot_falls_back_cleanly() {
     let mut a = api();
     a.auto_turnbacks = true;
     a.set_cash(1e9);
-    assert_eq!(a.add_route(&[free(0.0, 0.0), free(400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    // 280 m double track: W at 75 (platform 15..135) and E at 205 (platform 145..265) leave 15 m on each outer end
+    // and 10 m between platforms — shorter than min_radius S (~19.6 m) on every side.
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(280.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
-    assert_eq!(a.add_station(3, e, 120.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
-    assert_eq!(a.add_station(3, e, 280.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
-    let (w, es) = (node_near(&a, 120.0), node_near(&a, 280.0));
+    assert_eq!(a.add_station(3, e, 75.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 205.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 75.0), node_near(&a, 205.0));
     let l = a.new_line_id();
     assert_ne!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0);
     assert!(a.issue_kinds().starts_with("NoRoomForCrossovers:"), "{}", a.issue_kinds());
@@ -2577,4 +2580,93 @@ fn t5121_auto_plan_crossover_sets_midpoint_offset() {
         assert_eq!(a.w.net.edge_recs[plan.single as usize].recs()[0].off, want_cm, "{clicks:?}: midpoint off");
         assert!(a.w.net.is_crossover_single(plan.single));
     }
+}
+
+/// T-5208: aggressive auto-turnback fitting shrinks down to `min_radius` (~19.6 m on Regular 4 m pitch) and ignores
+/// `BRANCH_CLEAR` at piece ends / flat crossings when normal 40 km/h placement does not fit.
+#[test]
+fn t5208_aggressive_turnback_fits_tight_and_near_crossing() {
+    // 1. Tight 400 m piece with W at 120 (60..180) and E at 280 (220..340): previously refused under 40 km/h + BRANCH_CLEAR.
+    let mut a = api();
+    a.auto_turnbacks = true;
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 120.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 280.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 120.0), node_near(&a, 280.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+    assert!(!singles(&a).is_empty(), "tight termini get aggressive auto-crossover");
+
+    // 2. Flat crossing right outside the arrival side of a buffer-stop terminus (only 45 m to crossing, 55 m total):
+    // normal auto-crossover banned ±20 m around the crossing, leaving 25 m < 42.2 m; aggressive fits overlapping it.
+    let mut b = api();
+    b.auto_turnbacks = true;
+    b.set_cash(1e9);
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(1000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(b.add_station(3, eb, 300.0, 0.0, 120, "A".into()), 0, "{}", b.issues());
+    let end_e = node_near(&b, 1000.0);
+    assert_eq!(b.add_station(1, end_e, 1000.0, 0.0, 120, "B".into()), 0, "{}", b.issues());
+    // Cross the corridor with a flat crossing at x = 860 (20 m west of B's platform end at 880) and x = 810
+    assert_eq!(b.add_route(&[free(860.0, -200.0), free(860.0, 200.0)].concat(), &[], 1, false), 0, "{}", b.issues());
+    assert_eq!(b.add_route(&[free(810.0, -200.0), free(810.0, 200.0)].concat(), &[], 1, false), 0, "{}", b.issues());
+    let na = node_near(&b, 300.0);
+    let lb = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(lb, &[na, end_e], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
+    assert!(!b.line_broken(lb));
+    let xos: Vec<u32> = singles(&b).into_iter().filter(|&s| b.w.net.is_crossover_single(s)).collect();
+    assert_eq!(xos.len(), 2, "aggressive crossover fits through flat crossings: {xos:?}");
+}
+
+/// T-5208: a mid-corridor terminus sandwiched with zero room for a crossover never refuses with `NoRoomForCrossovers`
+/// when the line can already turn around farther down the track past intermediate stations; and when tight room DOES
+/// exist at the mid-corridor terminus, it still builds a short-turn crossover aggressively.
+#[test]
+fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
+    // 1. Zero room around C (B at 1000, C at 1130, D at 1260 -> 10 m between platforms, < 19.6 m),
+    // while Line 1 already turns around at E (2500) past intermediate station D.
+    let mut a = api();
+    a.auto_turnbacks = true;
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 400.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 1000.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 1130.0, 0.0, 120, "C".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 1260.0, 0.0, 120, "D".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 2500.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (na, nc, ne) = (node_near(&a, 400.0), node_near(&a, 1130.0), node_near(&a, 2500.0));
+    let l1 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 2, "L1 lays crossovers at A and E");
+
+    // Line 2 terminates at C (sandwiched tightly between B and D): must succeed via distant turnback at E!
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l2));
+    assert_eq!(singles(&a).len(), 2, "no crossover crammed into 10 m gap; reuses distant turnback at E");
+
+    // 2. When C DOES have tight room (30 m between B and C: B at 1000, C at 1150, D at 1280) AND E has a distant
+    // turnback, Line 2 still aggressively builds a short-turn crossover on C's arrival side!
+    let mut b = api();
+    b.auto_turnbacks = true;
+    b.set_cash(1e9);
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(b.add_station(3, eb, 400.0, 0.0, 120, "A".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, eb, 1000.0, 0.0, 120, "B".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, eb, 1150.0, 0.0, 120, "C".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, eb, 1280.0, 0.0, 120, "D".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, eb, 2500.0, 0.0, 120, "E".into()), 0, "{}", b.issues());
+    let (na, nc, ne) = (node_near(&b, 400.0), node_near(&b, 1150.0), node_near(&b, 2500.0));
+    let l1 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", b.issues());
+    assert_eq!(singles(&b).len(), 2);
+    let l2 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
+    assert!(!b.line_broken(l2));
+    assert_eq!(singles(&b).len(), 3, "aggressive short-turn crossover built in 30 m gap before C");
 }
