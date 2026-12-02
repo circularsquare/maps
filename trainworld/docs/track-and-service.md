@@ -276,13 +276,12 @@ Full design, numbers and sources: `notes/T-008.md`.
   track for both directions unless it runs one way (below), with sections split at stations; a
   station on it with a platform each way stands on its passing loop, real double track ("Station templates", T-3971), and a one-track
   station is a stop where trains cannot pass. Built or blueprint single track can be rebuilt as double ("Rebuilding constructed track", 6.4).
-- **Single track meeting double track** (T-3137, notes/T-3137.md "C2 as built"): where a single-track
+- **Single track meeting double track** (T-3137, notes/T-3137.md "C2 as built"; T-5172): where a single-track
   piece's end meets double track at a junction, it **joins one of the double's two tracks**
-  (`EdgeData.join` per end: 0 none, 1 the left track looking out from the node along the piece, 2 the
-  right; saves hold it in edge flag bits 13-14 and 15-16, older saves read 0, which joins neither and
-  behaves as before joins). A join counts only at a node of three or more ends, or the loose end of the double track itself (two ends, T-3190), with double track on the
-  end's other side (`Network::join_away`); one left at a node that stops qualifying is kept and ignored.
-  The drawing tool sets it: `set_route_join` names a point on the track to join at each end (the track
+  (`Join::Link` plus a track-to-track `Op::Conns` pair on new joins; older saves keep legacy `EdgeData.join`
+  1 left / 2 right in edge flag bits 13-14 and 15-16, or 0 for none). A join counts only at a node of three or more ends, or the loose end of the double track itself (two ends, T-3190), with double track on the
+  end's other side (`Network::join_away` / `Join::Link` pairs); one left at a node that stops qualifying is kept and ignored.
+  The drawing tool sets it: `set_route_pick` names the picked track identity `(piece, slot, chainage[, slot2])` at each end (the track
   nearer the pointer while double track is drawn as two, ui-building.md "Drawing track"), else the route
   takes the track beside it, the one it meets without crossing the
   other (on its side of the double track it leaves, or of the other single track there). Where only single

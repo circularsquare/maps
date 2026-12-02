@@ -339,17 +339,17 @@ fn t3137_hand_made_flyover_runs_one_way_with_no_badge() {
     assert_eq!(a.add_route(&ends(free(3500.0, 1500.0), free(6000.0, 3500.0)), &[], 2, false), 0, "{}", a.issues());
     let j3 = node_near(&a, 3500.0, 1500.0);
     assert_eq!(a.add_route(&ends(on_edge(&a, 1000.0, 0.0), at_node(&a, j3)), &[], 1, false), 0, "{}", a.issues());
-    // T-3956: at the branch's loose end too, the track that carries the leg's way (before, both: the automatic merge)
-    assert_eq!(a.w.net.join_codes(*a.route_pieces.first().unwrap())[0], 1, "the north track, looking out along it, at start");
-    assert_eq!(a.w.net.join_codes(*a.route_pieces.last().unwrap())[1], 2, "the north track, looking out along it, at end");
+    // T-3956 / T-5172: at both the main and the branch's loose end, linked track-to-track (`Join::Link`)
+    assert_eq!(a.w.net.end_join(*a.route_pieces.first().unwrap() << 1), Join::Link, "linked to the north track at start");
+    assert_eq!(a.w.net.end_join(*a.route_pieces.last().unwrap() << 1 | 1), Join::Link, "linked to the north track at end");
     let north: Vec<u32> = singles(&a);
     let j = node_near(&a, 1000.0, 0.0);
     a.set_route_ramp(true);
     let r = a.add_route(&ends(at_node(&a, j), at_node(&a, j3)), &[2000.0, -300.0, 0.0, 0.0, 2800.0, 300.0, 0.0, 0.0], 1, false);
     a.set_route_ramp(false);
     assert_eq!(r, 0, "{}", a.issues());
-    assert_eq!(a.w.net.join_codes(*a.route_pieces.first().unwrap())[0], 2, "the south track at J");
-    assert_eq!(a.w.net.join_codes(*a.route_pieces.last().unwrap())[1], 1, "the left of the two singles at J3");
+    assert_eq!(a.w.net.end_join(*a.route_pieces.first().unwrap() << 1), Join::Link, "linked to the south track at J");
+    assert_eq!(a.w.net.end_join(*a.route_pieces.last().unwrap() << 1 | 1), Join::Link, "linked at J3");
     let net = &a.w.net;
     for e in singles(&a) {
         // the north leg was drawn from J, so runs b to a, into the main; the south one a to b
@@ -479,15 +479,15 @@ fn t3137_terminus_branch_stays_two_way_with_its_badge() {
         assert!(!junction_crosses(&a.w.net, j));
         stations_at_ends(&mut a);
         assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) == 0));
-        assert!(singles(&a).iter().any(|&e| a.w.net.join_codes(e) != [0; 2]), "the join is kept");
+        assert!(singles(&a).iter().any(|&e| (0..2u32).any(|k| a.w.net.end_join(e << 1 | k) == Join::Link)), "the link is kept");
         // T-5121: no automatic single-lead crossover when drawing single off double
         assert!(!junction_crosses(&a.w.net, j));
-        assert_eq!(a.w.net.oneway_of(stub[0]), 0, "nothing stored but the join");
+        assert_eq!(a.w.net.oneway_of(stub[0]), 0, "nothing stored but the link");
     }
 }
 
-/// Setting a stub's way moves its join at the junction to the track that carries it; pinning both ways
-/// and going back to automatic leave the joins, and the way then follows them.
+/// Setting a stub's way moves its track-to-track link at the junction to the track that carries it; pinning both ways
+/// and going back to automatic leave the link, and the way then follows it.
 #[test]
 fn t3137_setting_a_way_moves_the_join() {
     for right_hand in [true, false] {
@@ -498,24 +498,24 @@ fn t3137_setting_a_way_moves_the_join() {
         let end = (0..2u32).find(|&k| a.w.net.join_applies(s << 1 | k)).expect("one end at the junction");
         let was = a.edge_way(s);
         assert!(was != 0);
-        let toward = |a: &TrackApi| a.w.net.join_away(s << 1 | end).unwrap();
-        let away_was = toward(&a);
+        let slot_of = |a: &TrackApi| a.w.net.linked_ends(s << 1 | end, 0)[0].1;
+        let slot_was = slot_of(&a);
         // the other way
         assert_eq!(a.set_edge_oneway(s, 3 - was), 0, "{}", a.issues());
         assert_eq!(a.edge_way(s), 3 - was);
-        assert_eq!(toward(&a), !away_was, "the join moved to the other track");
-        // pinned both ways: joins stay, way 0, stored 3
+        assert_ne!(slot_of(&a), slot_was, "the link moved to the other track");
+        // pinned both ways: link stays, way 0, stored 3
         assert_eq!(a.set_edge_oneway(s, 3), 0, "{}", a.issues());
         assert_eq!((a.edge_oneway(s), a.edge_way(s)), (3, 0));
-        assert_eq!(toward(&a), !away_was);
-        // automatic: nothing stored, the way follows the moved join
+        assert_ne!(slot_of(&a), slot_was);
+        // automatic: nothing stored, the way follows the moved link
         assert_eq!(a.set_edge_oneway(s, 0), 0, "{}", a.issues());
         assert_eq!((a.edge_oneway(s), a.edge_way(s)), (0, 3 - was));
         // and back
         assert_eq!(a.set_edge_oneway(s, was), 0, "{}", a.issues());
-        assert_eq!(toward(&a), away_was);
+        assert_eq!(slot_of(&a), slot_was);
         assert_eq!(a.undo(), 0);
-        assert_eq!(toward(&a), !away_was);
+        assert_ne!(slot_of(&a), slot_was);
     }
 }
 
@@ -527,9 +527,9 @@ fn t3137_inconsistent_joins_run_both_ways() {
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
     assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(6000.0, 3000.0)), &[], 2, false), 0);
     assert_eq!(a.add_route(&ends(on_edge(&a, 1500.0, 0.0), on_edge(&a, 4500.0, 3000.0)), &[], 1, false), 0, "{}", a.issues());
-    let j0 = a.w.net.join_codes(*a.route_pieces.first().unwrap())[0];
-    let j1 = a.w.net.join_codes(*a.route_pieces.last().unwrap())[1];
-    assert!(j0 != 0 && j1 != 0, "[{j0}, {j1}]");
+    let j0 = a.w.net.end_join(*a.route_pieces.first().unwrap() << 1);
+    let j1 = a.w.net.end_join(*a.route_pieces.last().unwrap() << 1 | 1);
+    assert!(j0 == Join::Link && j1 == Join::Link, "[{j0:?}, {j1:?}]");
     assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) == 0));
     for j in junctions(&a) {
         // T-5121: no automatic single-lead crossover at either junction
@@ -547,41 +547,31 @@ fn t3137_inconsistent_joins_run_both_ways() {
 #[test]
 fn t3137_a_way_change_reroutes_a_line() {
     let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(8000.0, 0.0)), &[], 2, false), 0);
-    // L: single from the main north to N, then double on east from N (a plain joint: both ways)
-    assert_eq!(a.add_route(&ends(on_edge(&a, 1000.0, 0.0), free(2000.0, 1500.0)), &[], 1, false), 0, "{}", a.issues());
-    let n = node_near(&a, 2000.0, 1500.0);
-    assert_eq!(a.add_route(&ends(at_node(&a, n), free(7000.0, 1500.0)), &[], 2, false), 0, "{}", a.issues());
+    // Double W -> J, double N -> E, with a single `leg` drawn straight between their bare ends (unjoined: both ways)
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0);
+    assert_eq!(a.add_route(&ends(free(4000.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
+    let (j, n) = (node_near(&a, 1000.0, 0.0), node_near(&a, 4000.0, 0.0));
+    assert_eq!(a.add_route(&ends(at_node(&a, j), at_node(&a, n)), &[], 1, false), 0, "{}", a.issues());
     let leg = singles(&a);
     assert!(leg.iter().all(|&e| a.w.net.edge_way(e) == 0));
-    // T-5121: single off double connects only to its picked track; connect both tracks at the main junction so L can carry eastbound too before the way change
-    let j = node_near(&a, 1000.0, 0.0);
-    let mut conns = a.w.net.conns_at(j).to_vec();
-    let leg_id = a.w.net.node_ends(j).into_iter().find(|x| leg.contains(&x.edge)).unwrap().at.id;
-    for x in a.w.net.node_ends(j) {
-        if !leg.contains(&x.edge) && a.w.net.node_x[a.w.net.end_node(x.edge, 1 - x.w as u32) as usize] < 1000.0 {
-            conns.push((leg_id.min(x.at.id), leg_id.max(x.at.id)));
-        }
-    }
-    assert_eq!(a.run(Op::Conns { node: j, conns }), 0, "{}", a.issues());
     stations_at_ends(&mut a);
-    let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 7000.0, 1500.0));
+    let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let was = a.w.net.line_path(l).to_vec();
     assert!(was.iter().any(|&p| leg.contains(&path_edge(p))), "the line runs over L");
-    // K: a double link further east, another way between the stations
-    assert_eq!(a.add_route(&ends(on_edge(&a, 4000.0, 0.0), near_track(&a, 6000.0, 1500.0)), &[], 2, false), 0, "{}", a.issues());
+    // K: a double link further north, another way between the stations
+    assert_eq!(a.add_route(&ends(on_edge(&a, 500.0, 0.0), on_edge(&a, 5000.0, 0.0)), &[2750.0, 1200.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
     let was = a.w.net.line_path(l).to_vec();
     assert!(was.iter().any(|&p| leg.contains(&path_edge(p))), "no way changed: the line stays on L");
-    // a stub from N on L's side makes N a junction: L joins the track beside it there, which runs
-    // into L, so L runs one way, from N to the main, against the line
-    assert_eq!(a.add_route(&ends(at_node(&a, n), free(2500.0, 300.0)), &[], 1, false), 0, "{}", a.issues());
+    // A second single from J to N curving south splits J and N: `leg` links to the north (westbound) track at both
+    // ends, so `leg` runs one way (b->a, westbound) against L's eastbound run -> L reroutes off `leg` onto K / new leg
+    assert_eq!(a.add_route(&ends(at_node(&a, j), at_node(&a, n)), &[2500.0, -500.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
     let net = &a.w.net;
     assert!(leg.iter().all(|&e| net.edge_way(e) == 2), "{:?}", leg.iter().map(|&e| net.edge_way(e)).collect::<Vec<_>>());
     assert!(!net.line_broken[l as usize]);
     let now = net.line_path(l).to_vec();
-    assert!(now.iter().all(|&p| !leg.contains(&path_edge(p))), "rerouted by K: {now:?}");
+    assert!(now.iter().all(|&p| !leg.contains(&path_edge(p))), "rerouted off westbound leg: {now:?}");
     // one edit: undo puts the line back
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_path(l), &was[..]);
@@ -598,19 +588,20 @@ fn t3137_save_keeps_joins() {
     // (its track ends at the click, its centre line 2 m off it: T-4727)
     let s = *singles(&a).iter().find(|&&e| a.w.net.project(e, 5500.0, -1500.0).1 < 3.0).unwrap();
     assert_eq!(a.set_edge_oneway(s, 3), 0, "{}", a.issues());
+    let jcode = |j: Join| match j { Join::Auto => 0u8, Join::Left => 1, Join::Right => 2, Join::Loose => 3, Join::Link => 4 };
     let key = |n: &Network| -> Vec<([u8; 2], u8, u8)> {
-        let mut v: Vec<_> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).map(|e| (n.join_codes(e), n.oneway_of(e), n.edge_way(e))).collect();
+        let mut v: Vec<_> = (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).map(|e| ([jcode(n.end_join(e << 1)), jcode(n.end_join(e << 1 | 1))], n.oneway_of(e), n.edge_way(e))).collect();
         v.sort();
         v
     };
     let net = &a.w.net;
-    assert_eq!(singles(&a).iter().filter(|&&e| net.join_codes(e) != [0; 2]).count(), 2);
+    assert_eq!(singles(&a).iter().filter(|&&e| (0..2u32).any(|k| net.end_join(e << 1 | k) == Join::Link)).count(), 2);
     let back = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(net)).unwrap()).net;
     assert_eq!(key(&back), key(net));
     assert!(key(net).iter().any(|k| k.1 == 3) && key(net).iter().any(|k| k.2 != 0));
     unjoin(&mut a);
     let old = crate::track::world::TrackWorld::new(crate::track::save::decode(&crate::track::save::encode(&a.w.net)).unwrap()).net;
-    assert!(key(&old).iter().all(|k| k.0 == [0; 2] && k.2 == 0));
+    assert!(key(&old).iter().all(|k| k.0 == [0, 0] && k.2 == 0));
 }
 
 /// T-3092's flyovers set their legs one way and join them at J and J3: the way the joins give by
@@ -712,7 +703,8 @@ fn t3190_single_track_from_a_loose_end_joins_one_track() {
                 assert!(a.w.net.edge_way(s) != 0, "the way follows the join");
                 ways.push(a.w.net.edge_way(s));
             } else {
-                assert_eq!(a.w.net.join_codes(s)[k as usize], 1, "the track on the side it bends to");
+                assert_eq!(a.w.net.end_join(s << 1 | k), Join::Link, "linked to the track on the side it bends to");
+                assert_eq!(a.w.net.linked_ends(s << 1 | k, 0)[0].1, 0, "north slot");
                 assert_eq!(a.w.net.edge_way(s), ways[0]);
             }
         }
@@ -793,18 +785,7 @@ fn t3647_an_old_save_keeps_its_station_runs_both_ways() {
     assert!(singles(&b).iter().all(|&e| b.w.net.oneway_of(e) == 0 && b.w.net.edge_way(e) != 0));
     // from before 0.4: no saved node_conns (`Auto` connections); the north leg's pieces pinned both ways, the south leg (no station) keeps its way
     let mut old_a = split_with_a_station(true);
-    for n in 0..old_a.w.net.node_count() as u32 {
-        if old_a.w.net.node_ok(n) && !old_a.w.net.conns_at(n).is_empty() {
-            old_a.w.net.set_conns(n, vec![]);
-        }
-    }
-    for e in 0..old_a.w.net.edge_count() as u32 {
-        if old_a.w.net.edge_ok(e) {
-            for r in old_a.w.net.edge_recs[e as usize].recs_mut() {
-                r.end = [0, 0];
-            }
-        }
-    }
+    super::conns_tests::as_old_save(&mut old_a);
     let old_bytes = old_a.save();
     let mut c = api(true);
     c.set_load_level(18);
@@ -866,7 +847,8 @@ fn t3344_double_after_a_one_way_single_joins_the_track_of_its_way() {
             let (net, c) = (&a.w.net, end_at(&a, s, n));
             assert!(net.join_applies(c));
             assert_eq!(a.edge_oneway(s), way, "the set way stays");
-            assert_eq!(net.join_away(c), Some(!into), "right hand {right_hand}, into {into}");
+            assert_eq!(net.end_join(c), Join::Link, "right hand {right_hand}, into {into}");
+            assert_eq!(net.linked_ends(c, 0).len(), 1, "paired with one matching track");
             assert_eq!(net.edge_way(s), way);
         }
     }
@@ -893,8 +875,9 @@ fn t3344_second_single_after_the_double_joins_both_tracks() {
         assert_eq!(a.add_route(&ends(at_node(&a, n), free(500.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
         let s = singles(&a);
         let net = &a.w.net;
-        let j: Vec<u8> = s.iter().map(|&e| net.join_codes(e)[(net.end_node(e, 1) == n) as usize]).collect();
-        assert!(j.iter().all(|&j| j != 0) && j[0] != j[1], "right hand {right_hand}: joins {j:?}");
+        let j: Vec<Join> = s.iter().map(|&e| net.end_join(end_at(&a, e, n))).collect();
+        let slots: Vec<usize> = s.iter().map(|&e| net.linked_ends(end_at(&a, e, n), 0)[0].1).collect();
+        assert!(j.iter().all(|&j| j == Join::Link) && slots[0] != slots[1], "right hand {right_hand}: joins {j:?} slots {slots:?}");
         let ways: Vec<u8> = s.iter().map(|&e| net.edge_way(e)).collect();
         assert!(ways.iter().all(|&w| w != 0), "ways {ways:?}");
     }
@@ -914,7 +897,7 @@ fn t3609_singles_between_two_doubles_both_run_one_way() {
         let first = singles(&a)[0];
         assert_eq!(a.add_route(&ends(at_node(&a, j), at_node(&a, k)), &[-600.0, -1500.0, 0.0, 0.0], 1, false), 0, "{}", a.issues());
         let net = &a.w.net;
-        assert!(net.join_codes(first).iter().all(|&x| x != 0), "right hand {right_hand}: joins {:?}", net.join_codes(first));
+        assert!((0..2u32).all(|w| net.end_join(first << 1 | w) == Join::Link), "right hand {right_hand}: joins {:?}", net.edge_recs[first as usize].recs()[0].join);
         let ways: Vec<u8> = singles(&a).iter().map(|&e| net.edge_way(e)).collect();
         assert!(ways.iter().all(|&w| w != 0), "right hand {right_hand}: ways {ways:?}");
         assert!(!junction_crosses(net, j) && !junction_crosses(net, k));
@@ -973,8 +956,9 @@ fn t3353_second_single_from_slanted_double_end_to_close_target() {
                     );
                     let s = singles(&a);
                     let net = &a.w.net;
-                    let j: Vec<u8> = s.iter().map(|&e| net.join_codes(e)[(net.end_node(e, 1) == n) as usize]).collect();
-                    assert!(j.iter().all(|&x| x != 0) && j[0] != j[1], "joins {j:?}");
+                    let j: Vec<Join> = s.iter().map(|&e| net.end_join(end_at(&a, e, n))).collect();
+                    let slots: Vec<usize> = s.iter().map(|&e| net.linked_ends(end_at(&a, e, n), 0)[0].1).collect();
+                    assert!(j.iter().all(|&x| x == Join::Link) && slots[0] != slots[1], "joins {j:?} slots {slots:?}");
                     let ways: Vec<u8> = s.iter().map(|&e| net.edge_way(e)).collect();
                     assert!(ways.iter().all(|&w| w != 0), "ways {ways:?}");
                 }

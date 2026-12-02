@@ -326,7 +326,16 @@ pub(super) fn edge_flags(n: &Network, e: u32) -> [u32; 6] {
         return [0; 6];
     }
     let i = e as usize;
-    let counted = |which: u32| if n.join_away(e << 1 | which).is_some() { n.end_join(e << 1 | which).code() as u32 } else { 0 };
+    let counted = |which: u32| {
+        let c = e << 1 | which;
+        if n.join_away(c).is_some() {
+            n.end_join(c).code() as u32
+        } else if n.end_join(c) == Join::Link && n.join_applies(c) {
+            3
+        } else {
+            0
+        }
+    };
     let join = if n.edge_tracks[i] == 1 { counted(0) | counted(1) << 2 } else { 0 };
     [n.edge_off[i] as u32, n.edge_hsr(e) as u32, n.edge_way(e) as u32, join, n.edge_limit[i] as u32, n.edge_ramp[i] as u32]
 }

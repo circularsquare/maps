@@ -34,12 +34,20 @@ impl TrackApi {
         (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e) && n.edge_way(e) != 0).flat_map(|e| [e, n.edge_way(e) as u32]).collect()
     }
 
-    /// T-3137: single track's joins that count (`Network::join_away`), as pairs: edge, its end a's
-    /// join plus 4 x its end b's (`TrackRec::join`, `Join::code`: 1 the left track looking out along the piece,
-    /// 2 the right).
+    /// T-3137 / T-5172: single track's joins that count (`Network::join_away`, or `Join::Link` meeting 2+ tracks),
+    /// as pairs: edge, its end a's code plus 4 x its end b's (1 left, 2 right, 3 linked).
     pub fn join_edges(&self) -> Vec<u32> {
         let n = &self.w.net;
-        let counted = |e: u32, which: u32| if n.join_away(e << 1 | which).is_some() { n.end_join(e << 1 | which).code() as u32 } else { 0 };
+        let counted = |e: u32, which: u32| {
+            let c = e << 1 | which;
+            if n.join_away(c).is_some() {
+                n.end_join(c).code() as u32
+            } else if n.end_join(c) == Join::Link && n.join_applies(c) {
+                3
+            } else {
+                0
+            }
+        };
         (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] == 1).map(|e| (e, counted(e, 0) | counted(e, 1) << 2)).filter(|x| x.1 != 0).flat_map(|(e, j)| [e, j]).collect()
     }
 
@@ -222,7 +230,7 @@ impl TrackApi {
         let net = &self.w.net;
         let rh = net.right_hand;
         let mut changed: Vec<(u32, u32)> = vec![];
-        let mut moved_singles: Vec<(u32, u32, usize, u32, bool)> = vec![];
+        let mut moved_singles: Vec<(u32, u32, usize, u32, bool, bool)> = vec![];
         for op in ops {
             let Op::Edge { id, data: Some(d) } = op else { continue };
             if !net.edge_ok(*id) || d.tracks.n() != net.edge_recs[*id as usize].n() {
@@ -232,10 +240,10 @@ impl TrackApi {
                 let rec = d.tracks.recs()[0];
                 if matches!(rec.way, 1 | 2) {
                     for w in 0..2usize {
-                        if rec.end[w] != 0 && !rec.join[w].apart() && net.join_applies(*id << 1 | w as u32) {
+                        if rec.end[w] != 0 && rec.join[w] != Join::Loose && net.join_applies(*id << 1 | w as u32) {
                             let node = net.end_node(*id, w as u32);
                             let away = (rec.way == 1) == (w == 0);
-                            moved_singles.push((node, *id, w, rec.end[w], away));
+                            moved_singles.push((node, *id, w, rec.end[w], away, rec.join[w] == Join::Link));
                         }
                     }
                 }
@@ -281,14 +289,17 @@ impl TrackApi {
                     }
                 }
             }
-            for &(_, edge, w, end_id, away) in moved_singles.iter().filter(|x| x.0 == node) {
+            for &(_, edge, w, end_id, away, is_link) in moved_singles.iter().filter(|x| x.0 == node) {
+                if is_link && net.is_crossover_single(edge) {
+                    continue;
+                }
                 let Some(mine_port) = p.find(edge, w as u32) else { continue };
                 let my_side = p.side[mine_port];
                 let mut pieces: Vec<u32> = ends
                     .iter()
                     .filter(|x| {
                         p.side[x.at.port as usize] != my_side
-                            && net.edge_tracks[x.edge as usize] >= 2
+                            && (if is_link { net.edge_tracks[x.edge as usize] == 2 && !x.at.linked } else { net.edge_tracks[x.edge as usize] >= 2 })
                             && x.at.id != 0
                             && conns.contains(&(end_id.min(x.at.id), end_id.max(x.at.id)))
                     })

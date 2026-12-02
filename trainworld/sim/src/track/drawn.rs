@@ -307,13 +307,6 @@ impl Network {
         (x - th.sin() * o, y + th.cos() * o, th)
     }
 
-    /// How far from its centre line the track a single's Left or Right join names lies on `pieces` (the double track
-    /// across, `Join::Left`): their outermost track's offset, m, else half the pitch.
-    pub fn join_reach(&self, pieces: impl Iterator<Item = u32>) -> f64 {
-        let h = pieces.flat_map(|e| self.piece_tracks(e)).map(|u| self.track(u).off.abs()).fold(0.0f32, f32::max) as f64;
-        if h > 0.0 { h } else { TRACK_PITCH_M / 2.0 }
-    }
-
     /// Per track id, the offset it is drawn at where it meets the node at its piece's end a and end b (its own
     /// offset where nothing moves it; `f32::NAN` for an id no live piece holds), and the single-lead links.
     pub fn drawn_tracks(&self) -> (Vec<[f32; 2]>, Vec<Lead>) {
@@ -488,14 +481,35 @@ impl Network {
             } else if self.track(t).way != WAY_AB | WAY_BA && k >= 3 || self.track(t).linked[end(j)] {
                 // (T-3209: a leg carrying straight on as single track, a double branching there, stays on its line)
                 let reached = links(x);
-                let Some(q) = straightest(j, &mut reached.iter().map(|&y| nt.ends[y].port as usize)) else { continue };
-                if !double(q) {
-                    continue;
-                }
-                let mut on_q = reached.iter().filter(|&&y| nt.ends[y].port as usize == q);
-                if let (Some(&y), None) = (on_q.next(), on_q.next()) {
-                    at.set(t, end(j), sign(j) * sign(q) * eff_off(q, nt.ends[y].track) - push_of(j, t));
-                    moved[j] = true;
+                if let Some(q) = straightest(j, &mut reached.iter().map(|&y| nt.ends[y].port as usize)).filter(|&q| double(q)) {
+                    let mut on_q = reached.iter().filter(|&&y| nt.ends[y].port as usize == q);
+                    if let (Some(&y), None) = (on_q.next(), on_q.next()) {
+                        at.set(t, end(j), sign(j) * sign(q) * eff_off(q, nt.ends[y].track) - push_of(j, t));
+                        moved[j] = true;
+                    }
+                } else if self.track(t).linked[end(j)] {
+                    // T-5172: a Join::Link single paired with one track across (even if ways temporarily oppose)
+                    // still draws onto its paired track rather than collapsing onto the centre line.
+                    let linked_ports: Vec<(usize, TrackId)> = self
+                        .linked_ends(c, 0)
+                        .into_iter()
+                        .filter_map(|(o, slot)| {
+                            let q = p.find(o >> 1, o & 1)?;
+                            if !double(q) {
+                                return None;
+                            }
+                            let key = self.edge_recs[(o >> 1) as usize].recs().get(slot)?.key;
+                            let u = self.piece_tracks(o >> 1).find(|&u| self.track(u).key == key)?;
+                            Some((q, u))
+                        })
+                        .collect();
+                    if let Some(q) = straightest(j, &mut linked_ports.iter().map(|&(q, _)| q)) {
+                        let mut on_q = linked_ports.iter().filter(|&&(qq, _)| qq == q);
+                        if let (Some(&(_, u)), None) = (on_q.next(), on_q.next()) {
+                            at.set(t, end(j), sign(j) * sign(q) * eff_off(q, u) - push_of(j, t));
+                            moved[j] = true;
+                        }
+                    }
                 }
             }
         }

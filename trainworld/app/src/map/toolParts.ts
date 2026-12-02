@@ -3,7 +3,7 @@
 import { t as tr } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 import { distance } from "../game/format";
-import { type RouteEnd } from "../workers/protocol";
+import { type RouteEnd, type RouteTrackPick } from "../workers/protocol";
 import { toLngLat } from "./geo";
 
 /** the touch control bar's gap from the point it serves, so the finger does not cover it (px) */
@@ -29,12 +29,11 @@ export const BESIDE_PX = 40;
 /** tracks this much further from the pointer than the nearest still count as overlapping it (T-469) */
 export const OVERLAP_PX = 4;
 
-/** `join` (T-3137): with single track picked, the point (local units) on the track of double track there that the
- * pointer picks (`Tools.joinPoint`); `connect` (T-4067): that track ends there connected to nothing, and a single
- * drawn from or to it is connected to it alone */
+/** `pick` (T-5172): exact track identity under the pointer (`Tools.joinPoint`); `connect` (T-4067): that track ends
+ * there connected to nothing, and a single drawn from or to it is connected to it alone */
 export type Snap =
-  | { kind: "node"; node: number; lx: number; ly: number; join?: [number, number]; dot?: [number, number]; connect?: true }
-  | { kind: "edge"; edge: number; lx: number; ly: number; join?: [number, number]; dot?: [number, number] }
+  | { kind: "node"; node: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number]; connect?: true }
+  | { kind: "edge"; edge: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number] }
   | { kind: "free"; lx: number; ly: number };
 
 export type Spot = Exclude<Snap, { kind: "free" }>;
@@ -73,8 +72,8 @@ export interface Placed {
   ring: [number, number] | null;
   /** the piece of track the start is beside (T-1685), or null */
   beside?: number | null;
-  /** T-3137: the track of double track the start joins (`Snap.join`) */
-  join?: [number, number];
+  /** T-5172: the exact track identity picked at the start (`Snap.pick`) */
+  pick?: RouteTrackPick;
   /** T-3260: the way track leaves here (local units, unit length), for Ctrl's straight line: the end's heading
    * of the segment placed last, else the first leg of a ghost from here; none from a start on open ground */
   dir?: [number, number];

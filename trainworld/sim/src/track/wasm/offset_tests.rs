@@ -166,7 +166,8 @@ fn t4727_no_join_point_and_a_bare_node() {
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(1030.0, 2.0)), &[], 1, false), 0, "{}", a.issues());
     let s = single_near(&a, 1030.0, 0.0);
     assert_eq!(a.w.net.edge_recs[s as usize].recs()[0].off, Some(200));
-    assert_eq!(a.w.net.join_codes(s)[0], 1, "joined to the north track, left looking out");
+    assert_eq!(a.w.net.end_join(s << 1), Join::Link, "linked to the north track, left looking out");
+    assert_eq!(a.w.net.linked_ends(s << 1, 0)[0].1, 0, "linked to slot 0");
     // a bare node: the route ends on it, unshifted
     let bare = a.w.net.alloc_node();
     a.w.apply(Op::Node { id: bare, data: Some(NodeData { x: 2000.0, y: 300.0, level: Lv::of(0), flying: false }) }).unwrap();
@@ -504,8 +505,8 @@ fn t5147_t5171_unified_preview_matches_built_track() {
     assert_eq!(st.add_free_station(&ends(free(0.0, 0.0), free(220.0, 0.0)), 2, 200, "Free".into()), 0, "{}", st.issues());
     let sj = node_near(&st, 220.0, 0.0);
     let sk = st.w.net.k_at(0.0);
-    let sj_edges: Vec<u32> = st.w.net.node_ports[sj as usize].ends().iter().map(|&c| c >> 1).collect();
-    let north_m = st.w.net.join_reach(sj_edges.into_iter());
+    let sj_edge = st.w.net.node_ports[sj as usize].ends()[0] >> 1;
+    let north_m = st.w.net.slot_offs_at(sj_edge, st.w.net.edge_len[sj_edge as usize]).into_iter().map(f64::abs).fold(0.0, f64::max);
     st.set_route_join(&[220.0, north_m * sk, f64::NAN, f64::NAN]);
     let pv_st = st.preview_route(&ends(at_node(&st, sj), free(420.0, north_m * sk)), &[], 1, false);
     assert_eq!(pv_st[0], 1.0, "station preview ok: {}", st.issues());
@@ -607,4 +608,64 @@ fn t5171_draw_params_and_golden_vectors() {
         let want = eased_off_at(1, tr.off as f64, drawn[t.0 as usize][0] as f64, drawn[t.0 as usize][1] as f64, len * 0.25, len);
         assert!((q - want).abs() < 1e-6, "crossover ({y0}->{y1}) quarter off {q} vs {want}");
     }
+}
+
+/// T-5172 (Slices 4 & 5): exact track identity via `set_route_pick` (piece, slot, chainage) and `Join::Link` + saved
+/// connections for standard doubles, manual crossovers, splayed island stations, and legacy Left/Right save loading.
+#[test]
+fn t5172_set_route_pick_identity_and_standard_double_link() {
+    // 1. Standard double mid-piece branch via `set_route_pick` -> Join::Link + Op::Conns + exact slot
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    a.set_route_pick(&[main as f64, 0.0, 1500.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(a.add_route(&ends([2.0, main as f64, 1500.0, 0.0, 0.0], free(2500.0, 800.0)), &[], 1, false), 0, "{}", a.issues());
+    let br = a.route_pieces[0];
+    assert_eq!(a.w.net.end_join(br << 1), Join::Link, "standard double branch uses Join::Link");
+    assert_eq!(a.w.net.linked_ends(br << 1, 0).len(), 1, "paired with picked track alone");
+    assert_eq!(a.w.net.linked_ends(br << 1, 0)[0].1, 0, "paired with slot 0");
+    assert_eq!(a.w.net.edge_recs[br as usize].recs()[0].off, Some(200), "shifted onto north rail");
+
+    // 2. Manual crossover on standard double via `set_route_pick` (slot 0 -> slot 1, no point-to-slot guessing)
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let e = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    b.set_route_pick(&[e as f64, 0.0, 800.0, -1.0, e as f64, 1.0, 1000.0, -1.0]);
+    assert_eq!(b.add_route(&ends([2.0, e as f64, 800.0, 0.0, 0.0], [2.0, e as f64, 1000.0, 0.0, 0.0]), &[], 1, false), 0, "{}", b.issues());
+    let xo = b.route_pieces[0];
+    assert!(b.w.net.is_crossover_single(xo), "crossover built via exact identity");
+    assert_eq!(b.w.net.linked_ends(xo << 1, 0)[0].1, 0);
+    assert_eq!(b.w.net.linked_ends(xo << 1 | 1, 0)[0].1, 1);
+
+    // 3. Splayed island station S-curve branch via `set_route_pick` -> preview & built end match `track_off_at`
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let m = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    assert_eq!(c.add_station_as(2, m, 1500.0, 0.0, 200, "Island".into(), 1, 2, 1500.0, 0.0), 0, "{}", c.issues());
+    let s_pick = 1650.0;
+    let key0 = c.w.net.edge_recs[m as usize].recs()[0].key;
+    let off_before = c.w.net.track_off_at(m, key0, s_pick);
+    assert!(off_before > 2.2, "inside spread S-curve: {off_before}");
+    c.set_route_pick(&[m as f64, 0.0, s_pick, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    let pv = c.preview_route(&ends([2.0, m as f64, s_pick, 0.0, 0.0], free(2400.0, 600.0)), &[], 1, false);
+    assert_eq!(pv[0], 1.0, "S-curve branch preview ok: {}", c.issues());
+    c.set_route_pick(&[m as f64, 0.0, s_pick, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(c.add_route(&ends([2.0, m as f64, s_pick, 0.0, 0.0], free(2400.0, 600.0)), &[], 1, false), 0, "{}", c.issues());
+    let sb = c.route_pieces[0];
+    assert_eq!(c.w.net.end_join(sb << 1), Join::Link);
+    let pv_pts = &pv[5 + 4 * pv[3] as usize..];
+    let (bx, by, _) = c.w.net.track_pos_at(sb, c.w.net.edge_recs[sb as usize].recs()[0].key, 0.0);
+    assert!((pv_pts[0] - bx).hypot(pv_pts[1] - by) < 0.05, "preview start matches built spread rail");
+
+    // 4. Legacy save with `Join::Left`/`Join::Right` still loads, infers way, and draws cleanly
+    super::conns_tests::as_old_save(&mut a);
+    assert_eq!(a.w.net.end_join(br << 1), Join::Left, "legacy save holds Join::Left");
+    let bytes = a.save();
+    let mut loaded = api();
+    assert!(loaded.load(&bytes), "legacy Left/Right save loads");
+    assert_eq!(loaded.w.net.end_join(br << 1), Join::Left);
+    assert_ne!(loaded.w.net.edge_way(br), 0, "legacy Left/Right still infers one-way");
+    let (drawn, _) = loaded.w.net.drawn_tracks();
+    let t = loaded.w.net.piece_tracks(br).next().unwrap();
+    assert!((drawn[t.0 as usize][0] - 2.0).abs() < 1e-3, "legacy Left/Right still draws at +2 m");
 }

@@ -48,6 +48,11 @@ export type RoadStationAt = { kind: "brt"; x: number; y: number; heading: number
 /** The most tracks side by side one piece, station or tool covers (the sim's `MAX_TRACKS`). */
 export const MAX_TRACKS = 16;
 
+/** T-5172 (Slice 4): exact track identity picked under the pointer at a route end (`TrackApi::set_route_pick`):
+ * the piece, its track slot from the left looking a to b, chainage in ground metres from the piece's end a, and
+ * optional second slot `slot2` when a multi-track pick hovers the gap between two neighbouring rails. */
+export interface RouteTrackPick { piece: EdgeId; slot: number; s: number; slot2?: number }
+
 /** A route turning at the clicked points `pis`; a junction it makes is flat (T-080). `tracks`: 1 to 16 side by side
  * (T-3968; a busway is always 2). `through` (T-418): a route with no PIs from a heading to open ground is one tangent
  * arc. `design` (T-817): the design speed its curves are laid out for, km/h; 160 when absent. */
@@ -67,9 +72,8 @@ export interface RouteAsk {
   streetLine?: number[];
   ramp?: boolean;
   beside?: [number, number];
-  /** T-3137: which of double track's two tracks single track joins at its start and end: a point (pack units) on that
-   * track, start x, y, end x, y (`TrackApi::set_route_join`); null for the track beside the route there */
-  join?: [number | null, number | null, number | null, number | null];
+  /** T-5172 (Slice 4): exact track identity picked at the route's start and end (`TrackApi::set_route_pick`); null for automatic */
+  pick?: [RouteTrackPick | null, RouteTrackPick | null];
   /** T-3169: the flyover target max speed, km/h (`TrackApi::set_flyover_speed`); 80 when absent */
   flyover?: number;
   /** T-4865: centre-to-centre spacing between parallel tracks, m (`TrackApi::set_track_spacing`); 4 when absent */

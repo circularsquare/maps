@@ -425,7 +425,7 @@ impl Network {
         }
         for (c, start) in ends {
             let other = if start { ends[1].0 } else { ends[0].0 };
-            let vote = if self.merged_leg(c, other) { Vote::None } else { self.end_vote(c, read_bundles, ignore) };
+            let vote = if self.merged_leg(c, other, read_bundles, ignore) { Vote::None } else { self.end_vote(c, read_bundles, ignore) };
             match vote {
                 Vote::None => {}
                 Vote::Both => return 0,
@@ -441,13 +441,22 @@ impl Network {
         way
     }
 
+    /// T-5172: whether run end `c` joins one track of a multi-track piece (either legacy `Join::Left`/`Right`
+    /// or `Join::Link`), and whether trains leave the node into the run (`true`) or arrive from it (`false`).
+    fn end_joined_away(&self, c: u32, read_bundles: bool, ignore: &std::collections::HashSet<(u32, usize)>) -> Option<bool> {
+        match self.end_vote(c, read_bundles, ignore) {
+            Vote::Joined(away) => Some(away),
+            _ => None,
+        }
+    }
+
     /// T-3956: run end `c` is where two singles carried on from a double's two tracks merge again (her merge made
     /// manually, notes/T-3956.md): a `single_junction` where another run comes in on the same side, and that run and
     /// this one (whose other end is `other`) are joined at one node to tracks running opposite ways. Such an end says
     /// nothing, so each leg keeps its track's way: trains leave on one and come back on the other.
-    fn merged_leg(&self, c: u32, other: u32) -> bool {
+    fn merged_leg(&self, c: u32, other: u32, read_bundles: bool, ignore: &std::collections::HashSet<(u32, usize)>) -> bool {
         let n = self.end_node(c >> 1, c & 1);
-        let Some(mine) = self.join_away(other) else { return false };
+        let Some(mine) = self.end_joined_away(other, read_bundles, ignore) else { return false };
         if !self.single_junction(n) {
             return false;
         }
@@ -462,7 +471,7 @@ impl Network {
             if closed {
                 return false;
             }
-            Self::run_ends(&run).iter().any(|&(o, _)| o != p.end[k] && self.end_node(o >> 1, o & 1) == m && self.join_away(o) == Some(!mine))
+            Self::run_ends(&run).iter().any(|&(o, _)| o != p.end[k] && self.end_node(o >> 1, o & 1) == m && self.end_joined_away(o, read_bundles, ignore) == Some(!mine))
         })
     }
 

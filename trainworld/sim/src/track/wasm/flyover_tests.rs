@@ -64,7 +64,7 @@ fn t3103_badge_only_where_moves_cross() {
     let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, 15000.0).1 < 1.0).unwrap();
     a.set_route_join(&[1000.0, 15002.0, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends([2.0, e as f64, 1000.0, 15000.0, 0.0], free(2000.0, 14400.0)), &[], 1, false), 0, "{}", a.issues());
-    assert_eq!(a.w.net.join_codes(a.route_pieces[0])[0], 1, "the left track looking out along the branch");
+    assert_eq!(a.w.net.end_join(a.route_pieces[0] << 1), Join::Link, "linked to the north track");
     assert!(junction_crosses(&a.w.net, junction_near(&a, 1000.0, 15000.0)));
     // single track throughout: every move shares the one track; merges only
     let j = y_junction(&mut a, 6000.0, 1, 1);

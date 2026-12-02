@@ -1341,7 +1341,7 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
 
 /** T-4847: the tracks of `offs` (`offsetsOf`, the sim's id order) by slot, from the left looking a to b (TWT7's order,
  * as `OneTrack.slot` and `TrackEdge.ways` count them): the left one has the largest offset. */
-const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
+export const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.length / 3 }, (_, t) => t).sort((p, q) => offs[q * 3] - offs[p * 3]);
 
 /** T-4847: each track's offset from piece `e`'s centre line, m left looking a to b, by slot from the left; T-4828: `at`
  * (a share of the piece from a) where its stations push them aside (`ClockEdge.spread`), else their own. */

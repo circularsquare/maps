@@ -238,9 +238,35 @@ fn t4826_unjoin_reads_each_joint_by_its_own_ends() {
     }
 }
 
-/// The network as a save from before T-4826 holds it: no track end ids, no pairs, every node `Auto`'s.
+/// The network as a save from before T-4826 holds it: no track end ids, no pairs, every node `Auto`'s
+/// (with `Join::Link` single ends onto doubles converted back to legacy `Join::Left`/`Join::Right`).
 pub(super) fn as_old_save(a: &mut TrackApi) {
+    use crate::track::compile::{WAY_AB, WAY_BA};
     let live: Vec<usize> = (0..a.w.net.edge_count()).filter(|&p| a.w.net.edge_ok(p as u32)).collect();
+    let rh = a.w.net.right_hand;
+    let mut legacy_joins: Vec<(usize, usize, Join)> = vec![];
+    for &p in &live {
+        if a.w.net.edge_recs[p].n() != 1 {
+            continue;
+        }
+        for w in 0..2usize {
+            if a.w.net.edge_recs[p].recs()[0].join[w] != Join::Link {
+                continue;
+            }
+            let linked = a.w.net.linked_ends((p as u32) << 1 | w as u32, 0);
+            if let Some(&(o, slot)) = linked.iter().find(|&&(o, _)| a.w.net.edge_recs[(o >> 1) as usize].n() == 2) {
+                let way = a.w.net.laid_ways(o >> 1)[slot];
+                let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+                let away = (way & arrive != 0) && (way & leave == 0);
+                legacy_joins.push((p, w, crate::track::ways::join_for(away, rh)));
+            } else {
+                legacy_joins.push((p, w, Join::Auto));
+            }
+        }
+    }
+    for (p, w, j) in legacy_joins {
+        a.w.net.edge_recs[p].recs_mut()[0].join[w] = j;
+    }
     for p in live {
         for t in a.w.net.edge_recs[p].recs_mut() {
             t.end = [0; 2];
@@ -865,7 +891,7 @@ fn t4914_flyover_on_double_keeps_end_ids_and_pairs() {
     for &s in &singles {
         let w = usize::from(a.w.net.edge_a[s as usize] != j);
         let jn = a.w.net.edge_recs[s as usize].recs()[0].join[w];
-        assert!(matches!(jn, Join::Left | Join::Right), "keeps Left/Right join, got {jn:?}");
+        assert_eq!(jn, Join::Link, "flyover legs link track-to-track, got {jn:?}");
         let ms = mates(&a, s, 0, j);
         assert_eq!(ms.len(), 1, "each leg paired with its one matching track: {ms:?}");
         assert!(back_ids.contains(&ms[0]), "paired with back: {ms:?}");

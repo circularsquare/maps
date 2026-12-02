@@ -23,9 +23,9 @@ pub const CUT_ROOM_M: f64 = 7.0;
 /// T-4518: a stretch left this short between two kept ones, m, goes with them.
 pub const MIN_WINDOW_M: f64 = 10.0;
 
-/// Piece `e` is a crossover's single: an end of it is linked onto a track across (T-3974).
+/// Piece `e` is a crossover's single: linked at both ends alongside a 2+ track piece to the same two nodes (T-3974 / T-5172).
 pub(crate) fn crossover(net: &Network, e: u32) -> bool {
-    net.edge_recs[e as usize].recs().iter().any(|r| r.join.iter().any(|j| j.is_link()))
+    net.is_crossover_single(e)
 }
 
 /// Station `n` stands on two-way single track with a platform each way: its loop is only drawn.

@@ -353,11 +353,11 @@ fn a_one_way_join_keeps_the_main_double_a_two_way_one_does_not() {
     assert_eq!(a.add_station(1, end, x, y, 200, "B".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert!(branch.iter().all(|&e| a.w.net.edge_way(e) == 0));
-    let joined = |a: &TrackApi| branch.iter().any(|&e| (0..2u32).any(|k| a.w.net.join_away(e << 1 | k).is_some()));
+    let joined = |a: &TrackApi| branch.iter().any(|&e| (0..2u32).any(|k| a.w.net.end_join(e << 1 | k) == Join::Link && a.w.net.join_applies(e << 1 | k)));
     assert!(joined(&a));
     assert_eq!(a.rebuild_pieces(&main, &[], 99.0, 0, 1), 0, "{}", a.issue_kinds());
     assert!(tracks_of(&a, &main).iter().all(|&t| t == 1));
-    assert!(!joined(&a) && branch.iter().any(|&e| a.w.net.join_codes(e) != [0; 2]), "the join is kept, not counted");
+    assert!(!joined(&a) && branch.iter().any(|&e| (0..2u32).any(|k| a.w.net.end_join(e << 1 | k) == Join::Link)), "the join is kept, not counted");
     assert_eq!(a.rebuild_pieces(&main, &[], 99.0, 0, 2), 0, "{}", a.issue_kinds());
     assert!(joined(&a), "and counts again");
 }

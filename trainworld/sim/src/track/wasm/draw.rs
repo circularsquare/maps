@@ -34,7 +34,7 @@ impl TrackApi {
             End::Free { x, y, level } => {
                 let node = self.w.net.alloc_node();
                 nodes.push(node);
-                Ok(Resolved { node, x, y, level, dirs: vec![], new_junction: false, double: false, ops: vec![Op::Node { id: node, data: Some(NodeData { x, y, level, flying: false }) }] })
+                Ok(Resolved { node, x, y, level, dirs: vec![], new_junction: false, ops: vec![Op::Node { id: node, data: Some(NodeData { x, y, level, flying: false }) }] })
             }
             End::Node(n) => {
                 if !net.node_ok(n) {
@@ -49,7 +49,7 @@ impl TrackApi {
                     1 => vec![if p.side[0] == 1 { h + PI } else { h }],
                     _ => vec![h, h + PI],
                 };
-                Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.platform_len(i as u32) == 0, double: p.ends().iter().any(|&c| net.edge_tracks[(c >> 1) as usize] == 2), ops: vec![] })
+                Ok(Resolved { node: n, x: net.node_x[i], y: net.node_y[i], level: net.node_level[i], dirs, new_junction: p.n == 2 && net.platform_len(i as u32) == 0, ops: vec![] })
             }
             End::Edge { e, x, y } => {
                 if !net.edge_ok(e) {
@@ -73,7 +73,6 @@ impl TrackApi {
                         }
                     }
                 }
-                let double = net.edge_tracks[e as usize] == 2;
                 let node = self.w.net.alloc_node();
                 let new_edge = self.w.net.alloc_edge();
                 nodes.push(node);
@@ -82,7 +81,7 @@ impl TrackApi {
                     // The first end's split created edges[0] (its new half).
                     target = edges[0];
                 }
-                Ok(Resolved { node, x: nd.x, y: nd.y, level: nd.level, dirs: vec![heading, heading + PI], new_junction: true, double, ops: vec![Op::Split { edge: target, s, node, new_edge }] })
+                Ok(Resolved { node, x: nd.x, y: nd.y, level: nd.level, dirs: vec![heading, heading + PI], new_junction: true, ops: vec![Op::Split { edge: target, s, node, new_edge }] })
             }
         }
     }
@@ -570,12 +569,38 @@ impl TrackApi {
         self.route_beside = (to_edge != u32::MAX).then_some(to_edge);
     }
 
-    /// T-3137: which of double track's two tracks the next single-track route (preview or add)
-    /// joins at its start and its end: `p` = start x, y, end x, y, a point on the track to join
-    /// (the pointer); NaN for the track beside the route there, which it meets without crossing the
-    /// other (`end_joins`). Used once.
-    pub fn set_route_join(&mut self, p: &[f64]) {
-        self.route_join = (p.len() >= 4).then(|| [p[0], p[1], p[2], p[3]]);
+    /// T-5172 (Slice 4): exact track identity picked under the pointer at the start and end of the next
+    /// route (preview or add): 8 numbers `[piece0, slot0, chainage0, slot0b, piece1, slot1, chainage1, slot1b]`
+    /// (or 6 numbers `[piece0, slot0, chainage0, piece1, slot1, chainage1]` with no `slot_b`).
+    /// `piece < 0` or non-finite for none; `slot` in piece a->b slot order, resolved to `TrackRec::key`;
+    /// `slot_b >= 0` optional second rail when a multi-track pick sits between two rails; `chainage` in ground m.
+    /// Used once.
+    pub fn set_route_pick(&mut self, p: &[f64]) {
+        let mut out = [None; 2];
+        let stride = if p.len() >= 8 { 4 } else if p.len() >= 6 { 3 } else { 0 };
+        if stride > 0 {
+            let net = &self.w.net;
+            for k in 0..2 {
+                let (pe, sl, s) = (p[stride * k], p[stride * k + 1], p[stride * k + 2]);
+                let sl2 = if stride == 4 { p[stride * k + 3] } else { -1.0 };
+                if pe.is_finite() && pe >= 0.0 && sl.is_finite() && sl >= 0.0 {
+                    let piece = pe as u32;
+                    let slot = sl as usize;
+                    if net.edge_ok(piece) {
+                        let recs = net.edge_recs[piece as usize].recs();
+                        if let Some(rec) = recs.get(slot) {
+                            let key2 = (sl2.is_finite() && sl2 >= 0.0)
+                                .then(|| recs.get(sl2 as usize).map(|r| r.key))
+                                .flatten()
+                                .filter(|&k2| k2 != rec.key);
+                            let chainage = if s.is_finite() { s.clamp(0.0, net.edge_len[piece as usize]) } else { f64::NAN };
+                            out[k] = Some(TrackPick { piece, key: rec.key, key2, chainage });
+                        }
+                    }
+                }
+            }
+        }
+        self.route_pick = Some(out);
     }
 
     /// T-3137 / T-5171: per piece of the last route (preview or add) in the order drawn, its way after the edit:
@@ -707,91 +732,6 @@ pub(super) const BRANCH_CLEAR: f64 = 20.0;
 
 /// T-1155: a route end on a station's node or on track within its platform, as the end the route
 /// takes instead, with the station's position when the route branches off (so it leaves away
-/// from the station). A station node takes no junction, so the route leaves the track
-/// `BRANCH_CLEAR` past the platform's end on the side `toward` lies (or a plain joint within
-/// `JOINT_SNAP` of that), or carries on from a track end short of it. A station at the end of its
-/// track, clicked on its node or with `toward` out past that end, is extended as it is. Any other
-/// end is unchanged.
-/// T-3137: the joins (`TrackRec::join`, `Join::code`) a route makes at its end `r` (`out` its corners from there)
-/// with double track there. Its own, where it is `single`: the track on `at`'s side of double track's
-/// centre line, or with `at` NaN the track beside it, which it meets without crossing the other: on
-/// its side of the double track it leaves on its side, else of the other single track there. And
-/// where it makes a junction of a plain joint, single track's end there takes the track beside it
-/// the same way, as (edge end, join). Every lateral position is 200 m out, as `derive_node` ranks ends.
-pub(super) fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), single: bool) -> (u8, Vec<(u32, u8)>) {
-    // T-3344: a double drawn at a node of single ends joins those with a set way (`ends_before_double`)
-    let singles_first = !single && !r.double;
-    if !(r.double || singles_first) || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
-        return (0, vec![]);
-    }
-    let (th, mine) = leaving(net, r, out);
-    let left_of = |x: f64, y: f64| th.cos() * (y - r.y) - th.sin() * (x - r.x);
-    // the ends there already: (edge end, lateral, double, on the route's side); a split's halves
-    // run along the centre line
-    let split = r.ops.iter().any(|o| matches!(o, Op::Split { .. }));
-    let there: Vec<(u32, f64, bool, bool)> = if split {
-        vec![(u32::MAX, 0.0, true, true), (u32::MAX, 0.0, true, false)]
-    } else {
-        net.node_ports[r.node as usize]
-            .ends()
-            .iter()
-            .filter_map(|&c| {
-                let (e, which) = (c >> 1, c & 1);
-                let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
-                if pcs.is_empty() {
-                    return None;
-                }
-                let d = len.min(200.0);
-                let (h, (x, y, _)) = if which == 0 { (geom::pos_at(pcs, 0.0).2, geom::pos_at(pcs, d)) } else { (geom::pos_at(pcs, len).2 + PI, geom::pos_at(pcs, len - d)) };
-                Some((c, left_of(x, y), net.edge_tracks[e as usize] == 2, (h - th).cos() > 0.0))
-            })
-            .collect()
-    };
-    let beside = |me: f64, others: &[(f64, bool)]| -> u8 {
-        match others.iter().find(|o| o.1) {
-            Some(d) => if me > d.0 { 1 } else { 2 },
-            None if !others.is_empty() && others.iter().all(|o| me > o.0) => 1,
-            None if !others.is_empty() && others.iter().all(|o| me < o.0) => 2,
-            None => 0,
-        }
-    };
-    let same: Vec<(f64, bool)> = there.iter().filter(|t| t.3).map(|t| (t.1, t.2)).collect();
-    let geometric = beside(mine, &same);
-    // T-3609: where double track splits into singles (only singles on the route's side), the single takes
-    // the track on its own side whatever the pointer: the far one would cross the other single's leg
-    let split_into_singles = !same.is_empty() && same.iter().all(|o| !o.1) && geometric != 0;
-    // T-3956: single track carries on one track of the double across, never both (the automatic merge is gone): the
-    // pointer's track, else the one on its side, else the one on the side the route bends to. A route dead straight
-    // with no point named stays unjoined for the next single there to join by place (T-3609); the tool always names
-    // one (`Tools.joinPoint`).
-    let side = |l: f64, dead: f64| if l > dead { 1 } else if l < -dead { 2 } else { 0 };
-    let own = if !single || !there.iter().any(|t| !t.3 && t.2) {
-        0
-    } else {
-        let picked = if at.0.is_finite() && at.1.is_finite() && !split_into_singles { side(left_of(at.0, at.1), 0.0) } else { geometric };
-        if picked != 0 { picked } else { side(mine, STRAIGHT_ON_M) }
-    };
-    let mut theirs = vec![];
-    if !split && !singles_first && r.new_junction && there.iter().any(|t| !t.3 && t.2) {
-        for t in there.iter().filter(|t| t.3) {
-            let e = (t.0 >> 1) as usize;
-            if net.edge_tracks[e] != 1 || net.end_join(t.0) != Join::Auto {
-                continue;
-            }
-            let mut others: Vec<(f64, bool)> = there.iter().filter(|u| u.3 && u.0 != t.0).map(|u| (u.1, u.2)).collect();
-            others.push((mine, !single));
-            let j = beside(t.1, &others);
-            if j != 0 {
-                theirs.push((t.0, j));
-            }
-        }
-    }
-    if singles_first && !split {
-        theirs = ends_before_double(net, &there);
-    }
-    (own, theirs)
-}
-
 /// T-4994 / T-5168 / T-5171: the ghost polylines, per-segment km/h, `Strokes.lane` values, and `F_MEMBER` flag of
 /// the pieces `pieces` laid by a route plan, read from the trial network `net` via the unified rail position evaluator
 /// (`track_off_with_held`: base + end easing/hold + station spread), matching `network.ts::trackPoints`. Consecutive
@@ -987,31 +927,39 @@ pub(super) struct SingleTarget {
     pub split: bool,
 }
 
-/// T-5121: whether piece `e` is a double track whose ways differ from the running side's standard opposite pair.
-pub(super) fn custom_way_double(net: &Network, e: u32) -> bool {
-    net.edge_recs[e as usize].n() == 2 && net.edge_recs[e as usize].ways(net.right_hand) != Tracks::new(2).ways(net.right_hand)
+/// T-5172: lateral offset (m left looking along `th`) of picked track `pk` at `node`.
+fn pick_aim_at_node(net: &Network, node: u32, th: f64, pk: TrackPick) -> Option<f64> {
+    if !net.edge_ok(pk.piece) || !net.node_ok(node) {
+        return None;
+    }
+    let len = net.edge_len[pk.piece as usize];
+    let pcs = net.edge_pieces(pk.piece);
+    if pcs.is_empty() {
+        return None;
+    }
+    let w = if net.edge_a[pk.piece as usize] == node && net.edge_b[pk.piece as usize] == node {
+        if pk.chainage.is_finite() && pk.chainage > len * 0.5 { 1 } else { 0 }
+    } else if net.edge_a[pk.piece as usize] == node {
+        0
+    } else if net.edge_b[pk.piece as usize] == node {
+        1
+    } else {
+        return None;
+    };
+    let s_end = if w == 0 { 0.0 } else { len };
+    let off_m = match pk.key2 {
+        Some(k2) => (net.track_off_at(pk.piece, pk.key, s_end) + net.track_off_at(pk.piece, k2, s_end)) * 0.5,
+        None => net.track_off_at(pk.piece, pk.key, s_end),
+    };
+    let h_ab = geom::pos_at(pcs, s_end).2;
+    Some(off_m * (th - h_ab).cos().signum())
 }
 
-/// T-5145: whether piece `e` is a double track whose tracks are shifted off the centre line (asymmetric midpoint),
-/// so `Join::Left`/`Join::Right` (`join_reach`) cannot name its individual tracks accurately.
-pub(super) fn shifted_double(net: &Network, e: u32) -> bool {
-    let recs = &net.edge_recs[e as usize];
-    recs.n() == 2 && (recs.slot_off_m(0) + recs.slot_off_m(1)).abs() > 1e-3
-}
-
-/// T-5168: whether piece `e` is a double track pushed aside by an active station spread at chainage `s`,
-/// so single-track branches use explicit `Join::Link` + `preview_bundle_pieces` at the exact spread offset.
-pub(super) fn spread_double_at(net: &Network, e: u32, s: f64) -> bool {
-    let recs = net.edge_recs[e as usize].recs();
-    recs.len() == 2 && recs.iter().any(|r| net.spread_push_at(e, r.key, s, &[]).abs() > 1e-4)
-}
-
-/// T-4674: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners from there): aimed at the
-/// pointer's join point `at` (m left of the node looking out along the route; none: `None`), leaning to the side the
-/// route bends to.
-pub(super) fn end_pick(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64), k: usize) -> Option<crate::track::net::conns::BundlePick> {
+/// T-4674 / T-5172: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners from there):
+/// aimed at the picked track's drawn offset (`pick`: exact `(piece, key, chainage)`), leaning to the side the route bends to.
+pub(super) fn end_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>, k: usize) -> Option<crate::track::net::conns::BundlePick> {
     let (th, mine) = leaving(net, r, out);
-    let aim = (at.0.is_finite() && at.1.is_finite()).then(|| (th.cos() * (at.1 - r.y) - th.sin() * (at.0 - r.x)) / kk(net.frame().scaled(), r.y));
+    let aim = pick.and_then(|pk| pick_aim_at_node(net, r.node, th, pk));
     let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
     net.bundle_pick(r.node, th, k, aim, lean)
 }
@@ -1113,76 +1061,51 @@ pub(super) fn leaving(net: &Network, r: &Resolved, out: &[Pi]) -> (f64, f64) {
     (th, mine)
 }
 
-/// T-4067: the track end across the node at route end `r` (an existing node; `out` the route's corners from there)
-/// nearest the pointer's join point `at` (none without one), where it connects to nothing (`Join::Loose`) or is
-/// linked by hand (`Join::Link`): as (piece end code, slot). Each track end lies at the node's point, its
-/// offset off its piece's centre line, as the map draws it. None where the nearest is any other.
-pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64)) -> Option<(u32, usize)> {
-    if !(at.0.is_finite() && at.1.is_finite()) || r.dirs.is_empty() || out.len() < 2 || !r.ops.is_empty() || !net.node_ok(r.node) {
+/// T-4067 / T-5172: the picked track end across the node at route end `r` (an existing node; `out` the route's corners
+/// from there), where it connects to nothing (`Join::Loose`) or is linked by hand (`Join::Link`): as (piece end code, slot).
+pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>) -> Option<(u32, usize)> {
+    let pk = pick?;
+    if r.dirs.is_empty() || out.len() < 2 || !r.ops.is_empty() || !net.node_ok(r.node) || !net.edge_ok(pk.piece) {
         return None;
     }
     let (dx, dy) = (out[1].x - r.x, out[1].y - r.y);
     let along = |th: f64| th.cos() * dx + th.sin() * dy;
     let th = if r.dirs.len() == 1 || along(r.dirs[0]) >= along(r.dirs[1]) { r.dirs[0] } else { r.dirs[1] };
-    let k = kk(net.frame().scaled(), r.y);
-    let mut best: Option<(f64, u32, usize, Join)> = None;
     let p = &net.node_ports[r.node as usize];
+    let recs = net.edge_recs[pk.piece as usize].recs();
+    let slot = recs.iter().position(|q| q.key == pk.key)?;
+    let (pcs, len) = (net.edge_pieces(pk.piece), net.edge_len[pk.piece as usize]);
+    if pcs.is_empty() {
+        return None;
+    }
+    let mut best: Option<(f64, u32)> = None;
     for (j, &c) in p.ends().iter().enumerate() {
-        if net.linked_onto(r.node, p, j).is_some() {
+        if (c >> 1) != pk.piece || net.linked_onto(r.node, p, j).is_some() {
             continue;
         }
-        let (e, which) = (c >> 1, c & 1);
-        let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
-        if pcs.is_empty() {
-            continue;
-        }
-        // its heading leaving the node, and its a to b heading there
+        let which = c & 1;
         let h = if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + PI };
         if (h - th).cos() > 0.0 {
             continue;
         }
-            let ab = if which == 0 { h } else { h - PI };
         let s_end = if which == 0 { 0.0 } else { len };
-        let recs = net.edge_recs[e as usize].recs();
-        for t in net.piece_tracks(e) {
-            let tr = net.track(t);
-            let Some(slot) = recs.iter().position(|q| q.key == tr.key) else { continue };
-            // (metres to the frame's units there)
-            let off = net.track_off_at(e, tr.key, s_end) * k;
-            let (x, y) = (r.x - off * ab.sin(), r.y + off * ab.cos());
-            let d = (x - at.0).hypot(y - at.1);
-            if best.as_ref().map_or(true, |b| d < b.0) {
-                best = Some((d, c, slot, recs[slot].join[which as usize]));
-            }
+        let d = if pk.chainage.is_finite() { (pk.chainage - s_end).abs() } else { 0.0 };
+        if best.is_none_or(|b| d < b.0) {
+            best = Some((d, c));
         }
     }
-    match best? {
-        (_, c, slot, Join::Loose | Join::Link) => Some((c, slot)),
-        _ => None,
-    }
+    let (_, c) = best?;
+    let which = (c & 1) as usize;
+    matches!(recs[slot].join[which], Join::Loose | Join::Link).then_some((c, slot))
 }
 
-/// T-3956: a route this few metres off its start's heading 200 m out runs straight on (`end_joins`).
+/// T-3956: a route this few metres off its start's heading 200 m out runs straight on.
 pub(super) const STRAIGHT_ON_M: f64 = 1.0;
 
-/// A double drawn out of a node where single ends already are: each single on the far side whose
-/// way the player set joins the track that carries it, as `set_edge_oneway` does, so the double
-/// does not send trains against the way. An end with no way stays unjoined; the next single drawn
-/// there joins it by lateral place (`end_joins`' `theirs`).
-fn ends_before_double(net: &Network, there: &[(u32, f64, bool, bool)]) -> Vec<(u32, u8)> {
-    there
-        .iter()
-        .filter(|t| {
-            let e = (t.0 >> 1) as usize;
-            !t.3 && !t.2 && net.edge_tracks[e] == 1 && net.end_join(t.0) == Join::Auto
-        })
-        .filter_map(|t| match net.oneway_of(t.0 >> 1) {
-            w @ 1..=2 => Some((t.0, crate::track::ways::join_for((w == 1) == (t.0 & 1 == 0), net.right_hand).code())),
-            _ => None,
-        })
-        .collect()
-}
-
+/// T-5172: `branch_end` — a station node takes no junction, so the route leaves the track `BRANCH_CLEAR` past the
+/// platform's end on the side `toward` lies (or a plain joint within `JOINT_SNAP` of that), or carries on from a track
+/// end short of it. A station at the end of its track, clicked on its node or with `toward` out past that end, is
+/// extended as it is. Any other end is unchanged.
 pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<(End, Option<(f64, f64)>), Issue> {
     let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
     // T-4037: the anchors on piece `e` whose platform reaches within 1 m of chainage `s`, with how far their middle is

@@ -3,12 +3,13 @@
 
 use super::bridges::{lift_end, ramp_tries, set_node_level, Ramp};
 use super::draw::{
-    back_on_bare, bare_end, branch_end, custom_way_double, end_joins, end_pick, end_widen,
+    back_on_bare, bare_end, branch_end, end_pick, end_widen,
     leave_away, leaving, link_pick, moved_left, on_ramp_end, on_track, route_min_radius,
-    set_end_id, set_end_join, shifted_double, split_room, spread_double_at, SingleTarget,
+    set_end_id, set_end_join, split_room, SingleTarget,
     BRANCH_CLEAR, STRAIGHT_ON_M,
 };
 use super::*;
+use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::conns::{nearest_pairs, MeetEnd};
 
 /// T-3969: a double-track parting at a bundle's end deferred from `bundle_ends` so `with_flyovers` can lay the
@@ -56,6 +57,28 @@ impl TrackApi {
                 return Err(Issue::PendingMove);
             }
         }
+        self.pick_at = self.route_pick.take().unwrap_or([None; 2]);
+        #[cfg(test)]
+        if let Some(at) = self.test_join.take() {
+            let parsed_pis = pis_from(pis);
+            let e_ends = [end_from(&ends[0..5]), end_from(&ends[5..10])];
+            for k in 0..2 {
+                if self.pick_at[k].is_none() && at[2 * k].is_finite() && at[2 * k + 1].is_finite() {
+                    let other = e_ends[1 - k];
+                    let other_pt = match other {
+                        End::Free { x, y, .. } | End::Edge { x, y, .. } => (x, y),
+                        End::Node(n) if self.w.net.node_ok(n) => (self.w.net.node_x[n as usize], self.w.net.node_y[n as usize]),
+                        End::Node(_) => (0.0, 0.0),
+                    };
+                    let toward = if k == 0 {
+                        parsed_pis.first().map_or(other_pt, |p| (p.x, p.y))
+                    } else {
+                        parsed_pis.last().map_or(other_pt, |p| (p.x, p.y))
+                    };
+                    self.pick_at[k] = self.test_pick_from_point(e_ends[k], [at[2 * k], at[2 * k + 1]], toward);
+                }
+            }
+        }
         let kind = self.route_kind_of(tracks);
         let tries = ramp_tries(self.route_kmh, kind);
         for (k, &len) in tries.iter().enumerate() {
@@ -89,7 +112,6 @@ impl TrackApi {
         self.route_flyover_edges.clear();
         self.flyover_fell_back = 0;
         self.route_flying = flying;
-        self.join_at = self.route_join.take().unwrap_or([f64::NAN; 4]);
         (self.route_pieces, self.route_shift) = (vec![], 0.0);
         self.preview_dots.clear();
         let beside = self.route_beside;
@@ -213,11 +235,12 @@ impl TrackApi {
         self.route_op_ramped(ends, pis, tracks)
     }
 
-    /// T-3974 / T-5156: single track drawn with no corners from one track of a piece of two or more to the track beside
-    /// it, both ends inside that piece, is a crossover (`crossover_ops`). Each end's track is the one under the pointer's
-    /// join point (`set_route_join`), else under the click. Also refuses same-slot duplicate overlays on the same piece
-    /// (`CrossingOverlap`) and crossover attempts overlapping a station platform on that piece (`CrossoverOnPlatform`),
-    /// including when a click inside a station snaps to its station node or lands free inside its platform box.
+    /// T-3974 / T-5156 / T-5172: single track drawn with no corners from one track of a piece of two or more to the
+    /// track beside it, both ends inside that piece, is a crossover (`crossover_ops`). Each end's track comes directly
+    /// from its `TrackPick` (`set_route_pick`). Also refuses same-slot or unpicked (zoomed-out) duplicate overlays on
+    /// the same piece (`CrossingOverlap`) and crossover attempts overlapping a station platform on that piece
+    /// (`CrossoverOnPlatform`), including when a click inside a station snaps to its station node or lands free inside
+    /// its platform box.
     fn drawn_crossover(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Option<Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>> {
         if tracks != 1 || !pis.is_empty() {
             return None;
@@ -255,25 +278,37 @@ impl TrackApi {
         };
         match (ea, eb) {
             (End::Edge { e, x: xa, y: ya }, End::Edge { e: e2, x: xb, y: yb }) if e == e2 && net.edge_ok(e) => {
-                let n = net.edge_recs[e as usize].n();
-                let at = self.join_at;
-                let slot = |k: usize, x: f64, y: f64| {
-                    let s = net.project(e, x, y).0;
-                    let has_join = at[2 * k].is_finite() && at[2 * k + 1].is_finite();
-                    let pt = if has_join { [at[2 * k], at[2 * k + 1]] } else { [x, y] };
-                    // Project `pt` onto `e` so tight-curve sagitta between `(x, y)` and `pt` never biases the picked slot.
-                    let s_pt = if has_join { net.project(e, pt[0], pt[1]).0 } else { s };
-                    (s, self.pointer_slot(e, s_pt, pt).round().clamp(0.0, n as f64 - 1.0) as usize)
+                let recs = &net.edge_recs[e as usize];
+                let n = recs.n();
+                let pick = |k: usize, x: f64, y: f64| -> (f64, Option<usize>) {
+                    let s_proj = net.project(e, x, y).0;
+                    match self.pick_at[k] {
+                        Some(pk) if pk.piece == e => {
+                            let s = if pk.chainage.is_finite() {
+                                pk.chainage.clamp(0.0, net.edge_len[e as usize])
+                            } else {
+                                s_proj
+                            };
+                            (s, recs.slot_of(pk.key).map(|sl| sl as usize))
+                        }
+                        _ => (s_proj, None),
+                    }
                 };
-                let ((sa, from), (sb, to)) = (slot(0, xa, ya), slot(1, xb, yb));
+                let ((sa, from), (sb, to)) = (pick(0, xa, ya), pick(1, xb, yb));
                 let (lo, hi) = (sa.min(sb), sa.max(sb));
-                if n >= 2 && from.abs_diff(to) == 1 {
-                    return Some(self.crossover_ops(e, [sa, sb], [from, to]));
+                if let (Some(a), Some(b)) = (from, to) {
+                    if n >= 2 && a.abs_diff(b) == 1 {
+                        return Some(self.crossover_ops(e, [sa, sb], [a, b]));
+                    }
                 }
                 if super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| a < hi && lo < b) {
                     return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
                 }
-                if from == to {
+                let same_or_unpicked = match (from, to) {
+                    (Some(a), Some(b)) => a == b,
+                    _ => true,
+                };
+                if same_or_unpicked {
                     if (sa - sb).abs() < 1e-6 {
                         return Some(Err(Issue::EdgeLoop { edge: e }));
                     }
@@ -738,33 +773,8 @@ impl TrackApi {
                 }
             }
         }
-        // T-3137: which track of double track single track meets at each end
         let seen = laid.unwrap_or_else(|| verts.clone());
-        let (at, back) = (self.join_at, seen.iter().rev().copied().collect::<Vec<Pi>>());
-        let mut join_out = [0u8; 2];
-        for (k, (r, other, out, at)) in [(&ra, &rb, &seen, (at[0], at[1])), (&rb, &ra, &back, (at[2], at[3]))].into_iter().enumerate() {
-            let (own, mut theirs) = end_joins(&self.w.net, r, out, at, tracks == 1);
-            // T-4668, T-5121: a single linked to a track end (`link_ends` or `single_track_pick`) leaves other singles
-            // at the node as they are
-            if tracks == 1 && (link_pick(&self.w.net, r, out, at).is_some() || self.single_track_pick(r, other, out, at).is_some()) {
-                theirs.clear();
-            }
-            join_out[k] = own;
-            let piece = if k == 0 { self.route_pieces.first() } else { self.route_pieces.last() };
-            if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, .. } if Some(id) == piece)) {
-                d.tracks.set_join(k, Join::of_code(own).unwrap_or_default());
-            }
-            for (c, j) in theirs {
-                // T-3609: a piece joined at both its ends by one route (a pair of singles between two
-                // doubles) takes both joins in one op
-                if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == c >> 1)) {
-                    d.tracks.set_join((c & 1) as usize, Join::of_code(j).unwrap_or_default());
-                } else if let Some(mut d) = self.w.net.edge_data(c >> 1) {
-                    d.tracks.set_join((c & 1) as usize, Join::of_code(j).unwrap_or_default());
-                    ops.push(Op::Edge { id: c >> 1, data: Some(d) });
-                }
-            }
-        }
+        let back: Vec<Pi> = seen.iter().rev().copied().collect();
         self.route_bridged = bridged.unwrap_or_default();
         let mut express = vec![];
         if quad {
@@ -825,11 +835,12 @@ impl TrackApi {
             }
             express = ex_bridged.unwrap_or(ex);
         }
-        // T-4067: a single drawn from a loose track end (or one already linked) across its node links to that end alone;
-        // T-4913: the route's other ends at track get their connections saved track to track
+        // T-4067 / T-5172: a single drawn from a loose track end (or one already linked) across its node links to that
+        // end alone; every other end meeting 2+ tracks links track-to-track (`Join::Link` + `Op::Conns`).
         let mut ids = self.w.net.next_end;
-        let linked = if tracks == 1 { self.link_ends(&mut ops, [(&ra, &seen, (at[0], at[1])), (&rb, &back, (at[2], at[3]))], &mut ids) } else { [false; 2] };
-        // T-4674 / T-4993: the ends meeting a wider or narrower piece across join track to track
+        let picks = self.pick_at;
+        let linked = if tracks == 1 { self.link_ends(&mut ops, [(&ra, &seen, picks[0]), (&rb, &back, picks[1])], &mut ids) } else { [false; 2] };
+        // T-4674 / T-4993 / T-5172: ends meeting a wider, standard double, or narrower piece across join track to track
         let bundled = if quad {
             [false; 2]
         } else {
@@ -841,7 +852,7 @@ impl TrackApi {
                 }
             }
         };
-        self.pair_route_ends(&mut ops, [(&ra, &seen), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, [linked[0] || bundled[0], linked[1] || bundled[1]], join_out);
+        self.pair_route_ends(&mut ops, [(&ra, &seen), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, [linked[0] || bundled[0], linked[1] || bundled[1]]);
         self.route_junctions.clear();
         for r in [&ra, &rb] {
             if r.new_junction {
@@ -865,29 +876,71 @@ impl TrackApi {
         })
     }
 
-    /// T-5121: unified single-track target picker at route end `r` (`other` the route's other end, `out` corners out
-    /// from `r`, `at` pointer join point). Handles both mid-piece splits (`Op::Split`) and existing nodes (bare ends,
-    /// plain joints, junctions, crossover nodes) on 3+ track bundles and custom-way doubles; returns `None` for single
-    /// track and standard `A B` doubles (which keep `end_joins` / `pair_route_ends`).
-    fn single_track_pick(&self, r: &Resolved, other: &Resolved, out: &[Pi], at: (f64, f64)) -> Option<SingleTarget> {
+    /// T-5172 (Slices 4 & 5): resolve a picked track `(pk.piece, pk.key)` onto piece `target_e` across a shared node
+    /// (e.g. when clicking a node station slid `branch_end` onto the neighbouring piece, or clicking a plain joint
+    /// picked the same-side piece before dragging).
+    fn carry_pick_across(net: &Network, pk: TrackPick, target_e: u32, node: u32) -> Option<usize> {
+        if !net.edge_ok(pk.piece) || !net.edge_ok(target_e) || !net.node_ok(node) {
+            return None;
+        }
+        let p = &net.node_ports[node as usize];
+        let pk_slot = net.edge_recs[pk.piece as usize].slot_of(pk.key)? as usize;
+        let ends = net.node_ends(node);
+        let at: Vec<_> = ends.iter().map(|x| x.at).collect();
+        let connect = net.connector(node, p, &at, true);
+        let mine = ends.iter().position(|x| x.edge == pk.piece && x.slot == pk_slot)?;
+        if let Some(other) = (0..ends.len()).find(|&y| ends[y].edge == target_e && connect(mine, y)) {
+            return Some(ends[other].slot);
+        }
+        // Fallback when not connected: match lateral offset at `node`.
+        let w_pk = ends[mine].w;
+        let s_pk = if w_pk == 0 { 0.0 } else { net.edge_len[pk.piece as usize] };
+        let h_pk = geom::pos_at(net.edge_pieces(pk.piece), s_pk).2;
+        let off_pk = net.track_off_at(pk.piece, pk.key, s_pk);
+        let target_end = ends.iter().find(|x| x.edge == target_e)?;
+        let s_t = if target_end.w == 0 { 0.0 } else { net.edge_len[target_e as usize] };
+        let h_t = geom::pos_at(net.edge_pieces(target_e), s_t).2;
+        let sign = (h_t - h_pk).cos().signum();
+        let want = off_pk * sign;
+        let recs = net.edge_recs[target_e as usize].recs();
+        (0..recs.len()).min_by(|&a, &b| {
+            let da = (net.track_off_at(target_e, recs[a].key, s_t) - want).abs();
+            let db = (net.track_off_at(target_e, recs[b].key, s_t) - want).abs();
+            da.total_cmp(&db)
+        })
+    }
+
+    /// T-5121 / T-5172 (Slices 4 & 5): unified single-track target picker at route end `r` (`other` the route's other
+    /// end, `out` corners out from `r`, `pick` exact track identity from the map). Handles ALL 2+ track pieces —
+    /// standard doubles, custom-way doubles, shifted doubles, spread doubles, and 3+ bundles — both mid-piece splits
+    /// and existing nodes; returns `None` only for single track or a dead-straight unpicked single off a bare double.
+    fn single_track_pick(&self, r: &Resolved, other: &Resolved, out: &[Pi], pick: Option<TrackPick>) -> Option<SingleTarget> {
         let net = &self.w.net;
         if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
             return None;
         }
-        let is_bundle = |e: u32, s: f64| net.edge_recs[e as usize].n() >= 3 || custom_way_double(net, e) || shifted_double(net, e) || spread_double_at(net, e, s);
         if let Some(orig_e) = Self::split_orig(net, r, other) {
-            let s_orig = net.project(orig_e, r.x, r.y).0.clamp(0.0, net.edge_len[orig_e as usize]);
-            if !is_bundle(orig_e, s_orig) {
-                return None;
-            }
             let recs = &net.edge_recs[orig_e as usize];
             let n = recs.n() as usize;
+            if n < 2 {
+                return None;
+            }
+            let s_orig = net.project(orig_e, r.x, r.y).0.clamp(0.0, net.edge_len[orig_e as usize]);
             let (th, mine) = leaving(net, r, out);
             let h_ab = geom::pos_at(net.edge_pieces(orig_e), s_orig).2;
             let along = (h_ab - th).cos() >= 0.0;
-            let slot = if at.0.is_finite() && at.1.is_finite() {
-                self.pointer_slot(orig_e, s_orig, [at.0, at.1]).round().clamp(0.0, (n - 1) as f64) as usize
-            } else {
+            let picked_slot = pick.and_then(|pk| {
+                if pk.piece == orig_e {
+                    recs.slot_of(pk.key).map(|s| s as usize)
+                } else {
+                    // Station click slid onto neighbouring piece `orig_e`: carry identity across the shared node.
+                    let shared = [net.edge_a[orig_e as usize], net.edge_b[orig_e as usize]]
+                        .into_iter()
+                        .find(|&nd| net.edge_ok(pk.piece) && (net.edge_a[pk.piece as usize] == nd || net.edge_b[pk.piece as usize] == nd))?;
+                    Self::carry_pick_across(net, pk, orig_e, shared)
+                }
+            });
+            let slot = picked_slot.unwrap_or_else(|| {
                 let left = if mine > STRAIGHT_ON_M {
                     true
                 } else if mine < -STRAIGHT_ON_M {
@@ -896,7 +949,7 @@ impl TrackApi {
                     !net.right_hand
                 };
                 if left == along { 0 } else { n - 1 }
-            };
+            });
             let off_ab = net.track_off_at(orig_e, recs.recs()[slot].key, s_orig);
             let offset_m = if along { off_ab } else { -off_ab };
             return Some(SingleTarget { edge: orig_e, w: if along { 1 } else { 0 }, slot, offset_m, split: true });
@@ -904,50 +957,103 @@ impl TrackApi {
         if !r.ops.is_empty() || !net.node_ok(r.node) {
             return None;
         }
-        if at.0.is_finite() && at.1.is_finite() {
-            let (th, _) = leaving(net, r, out);
-            let k = kk(net.frame().scaled(), r.y);
-            let p = &net.node_ports[r.node as usize];
-            let mut best: Option<(f64, u32, usize, usize, f64, f64)> = None;
-            for (j, &c) in p.ends().iter().enumerate() {
-                if net.linked_onto(r.node, p, j).is_some() {
-                    continue;
-                }
-                let (e, which) = (c >> 1, (c & 1) as usize);
-                let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
-                if pcs.is_empty() {
-                    continue;
-                }
-                let h = if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + PI };
-                if (h - th).cos() > 0.0 {
-                    continue;
-                }
-                let ab = if which == 0 { h } else { h - PI };
-                let s_end = if which == 0 { 0.0 } else { len };
-                let recs = net.edge_recs[e as usize].recs();
-                for t in net.piece_tracks(e) {
-                    let tr = net.track(t);
-                    let Some(slot) = recs.iter().position(|q| q.key == tr.key) else { continue };
-                    let off_m = net.track_off_at(e, tr.key, s_end);
-                    let off = off_m * k;
-                    let (x, y) = (r.x - off * ab.sin(), r.y + off * ab.cos());
-                    let d = (x - at.0).hypot(y - at.1);
-                    if best.as_ref().map_or(true, |b| d < b.0) {
-                        let offset_m = if which == 1 { off_m } else { -off_m };
-                        best = Some((d, e, which, slot, offset_m, s_end));
-                    }
-                }
+        let (th, mine) = leaving(net, r, out);
+        let p = &net.node_ports[r.node as usize];
+        let mut across_multi: Vec<(u32, usize, f64)> = vec![];
+        let mut same_side: Vec<(u32, usize, f64, bool)> = vec![];
+        let left_of = |x: f64, y: f64| th.cos() * (y - r.y) - th.sin() * (x - r.x);
+        for (j, &c) in p.ends().iter().enumerate() {
+            if net.linked_onto(r.node, p, j).is_some() {
+                continue;
             }
-            let (_, e, w, slot, offset_m, s_end) = best?;
-            return is_bundle(e, s_end).then_some(SingleTarget { edge: e, w, slot, offset_m, split: false });
+            let (e, which) = (c >> 1, (c & 1) as usize);
+            let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
+            if pcs.is_empty() {
+                continue;
+            }
+            let h = if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + PI };
+            let cos = (h - th).cos();
+            if cos <= 0.0 {
+                if net.edge_recs[e as usize].n() >= 2 {
+                    across_multi.push((e, which, -cos));
+                }
+            } else {
+                let d = len.min(200.0);
+                let (x, y, _) = if which == 0 { geom::pos_at(pcs, d) } else { geom::pos_at(pcs, len - d) };
+                same_side.push((e, which, left_of(x, y), net.edge_recs[e as usize].n() >= 2));
+            }
         }
-        let pick = end_pick(net, r, out, at, 1)?;
-        let s_end = if pick.w == 0 { 0.0 } else { net.edge_len[pick.edge as usize] };
-        if !is_bundle(pick.edge, s_end) {
+        if across_multi.is_empty() {
             return None;
         }
-        let (slot, offset_m) = *pick.slots.first()?;
-        Some(SingleTarget { edge: pick.edge, w: pick.w, slot, offset_m, split: false })
+        let target_of = |e: u32, w: usize, slot: usize| -> SingleTarget {
+            let s_end = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
+            let recs = &net.edge_recs[e as usize];
+            let key = recs.recs()[slot].key;
+            // T-3609 / T-5172: a double that currently tapers into an unjoined single draws both tracks at 0 at the
+            // node, but untapers to its own track offsets once a second single splits it.
+            let off_m = if recs.n() == 2
+                && (net.track_off_at(e, recs.recs()[0].key, s_end) - net.track_off_at(e, recs.recs()[1].key, s_end)).abs() < 1e-3
+            {
+                recs.slot_off_m(slot)
+            } else {
+                net.track_off_at(e, key, s_end)
+            };
+            let offset_m = if w == 1 { off_m } else { -off_m };
+            SingleTarget { edge: e, w, slot, offset_m, split: false }
+        };
+        // T-3609: where double track splits into singles (only singles on the route's side), the single takes
+        // the track on its own side whatever the pointer: the far one would cross the other single's leg.
+        if across_multi.len() == 1 && !same_side.is_empty() && same_side.iter().all(|s| !s.3) {
+            let (e_d, w_d, _) = across_multi[0];
+            if net.edge_recs[e_d as usize].n() == 2 {
+                let want_left = if same_side.iter().all(|s| mine > s.2) {
+                    Some(true)
+                } else if same_side.iter().all(|s| mine < s.2) {
+                    Some(false)
+                } else {
+                    None
+                };
+                if let Some(left) = want_left {
+                    let t0 = target_of(e_d, w_d, 0);
+                    let t1 = target_of(e_d, w_d, 1);
+                    let pick_t = if (t0.offset_m >= t1.offset_m) == left { t0 } else { t1 };
+                    return Some(pick_t);
+                }
+            }
+        }
+        if let Some(pk) = pick {
+            if let Some(&(e, w, _)) = across_multi.iter().find(|&&(e, _, _)| e == pk.piece) {
+                let w = if net.edge_a[e as usize] == r.node && net.edge_b[e as usize] == r.node && pk.chainage.is_finite() {
+                    let len = net.edge_len[e as usize];
+                    if pk.chainage > len * 0.5 { 1 } else { 0 }
+                } else {
+                    w
+                };
+                let slot = net.edge_recs[e as usize].slot_of(pk.key)? as usize;
+                return Some(target_of(e, w, slot));
+            }
+            // Pick named a piece on the route's own side at this node (e.g. clicking a plain joint before dragging):
+            // carry identity across the node to the straightest multi-track piece across.
+            if let Some(&(e, w, _)) = across_multi.iter().max_by(|a, b| a.2.total_cmp(&b.2)) {
+                if let Some(slot) = Self::carry_pick_across(net, pk, e, r.node) {
+                    return Some(target_of(e, w, slot));
+                }
+            }
+        }
+        // T-3609 / T-3956: a route drawn dead straight with no track picked from a bare double end stays unjoined
+        // (`Join::Auto`) for a second single drawn beside it to split cleanly.
+        if pick.is_none()
+            && mine.abs() <= STRAIGHT_ON_M
+            && p.n == 1
+            && across_multi.len() == 1
+            && net.edge_recs[across_multi[0].0 as usize].n() == 2
+        {
+            return None;
+        }
+        let bp = end_pick(net, r, out, None, 1)?;
+        let (slot, offset_m) = *bp.slots.first()?;
+        Some(SingleTarget { edge: bp.edge, w: bp.w, slot, offset_m, split: false })
     }
 
     /// T-4727, T-5091: how far left of a route's centre line, m looking from its start `ra` to its end `rb` (`pis` the
@@ -958,10 +1064,10 @@ impl TrackApi {
         let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
         out.extend_from_slice(pis);
         out.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
-        let at = self.join_at;
-        let a = (!free[0]).then(|| self.end_track_off(ra, rb, &out, (at[0], at[1]), tracks));
+        let picks = self.pick_at;
+        let a = (!free[0]).then(|| self.end_track_off(ra, rb, &out, picks[0], tracks));
         out.reverse();
-        let b = (!free[1]).then(|| -self.end_track_off(rb, ra, &out, (at[2], at[3]), tracks));
+        let b = (!free[1]).then(|| -self.end_track_off(rb, ra, &out, picks[1], tracks));
         match (a, b) {
             (Some(a), Some(b)) if (a - b).abs() > 0.005 => 0.0,
             (Some(s), _) | (None, Some(s)) => s,
@@ -969,14 +1075,13 @@ impl TrackApi {
         }
     }
 
-    /// T-4727, T-5091: where across its node, m left looking out along the route (`out` its corners from there, `at`
-    /// the pointer's join point), the tracks lie that a `tracks`-track route drawn from route end `r` carries on:
-    /// for single track, the track end it links to (`link_pick`), the track of a piece of 3 or more (or custom-way
-    /// double) it joins (`single_track_pick`, mid-piece or at a node), the track of double track its join names
-    /// (`end_joins`), or a shifted single's base offset; for 2 or more tracks, the midpoint of adjacent tracks picked
-    /// on a wider piece (`bundle_ends`) or of an already shifted piece of the same track count; 0 for none or a
-    /// non-adjacent split.
-    fn end_track_off(&self, r: &Resolved, other: &Resolved, out: &[Pi], at: (f64, f64), tracks: u8) -> f64 {
+    /// T-4727, T-5091, T-5172: where across its node, m left looking out along the route (`out` its corners from there,
+    /// `pick` the picked track identity), the tracks lie that a `tracks`-track route drawn from route end `r` carries on:
+    /// for single track, the track end it links to (`link_pick`), the track of any 2+ track piece it joins
+    /// (`single_track_pick`, mid-piece or at a node), or a shifted single's base offset; for 2 or more tracks, the
+    /// midpoint of adjacent tracks picked on a wider piece (`bundle_ends`) or of an already shifted piece of the same
+    /// track count; 0 for none or a non-adjacent split.
+    fn end_track_off(&self, r: &Resolved, other: &Resolved, out: &[Pi], pick: Option<TrackPick>, tracks: u8) -> f64 {
         let net = &self.w.net;
         if r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
             return 0.0;
@@ -989,15 +1094,15 @@ impl TrackApi {
                 let off = net.track_off_at(e, key, s_end);
                 if w == 1 { off } else { -off }
             };
-            if let Some((c, slot)) = link_pick(net, r, out, at) {
+            if let Some((c, slot)) = link_pick(net, r, out, pick) {
                 return across(c >> 1, net.edge_recs[(c >> 1) as usize].recs()[slot].key, c & 1);
             }
-            if let Some(target) = self.single_track_pick(r, other, out, at) {
+            if let Some(target) = self.single_track_pick(r, other, out, pick) {
                 return target.offset_m;
             }
         }
         if k >= 2 && r.ops.is_empty() && net.node_ok(r.node) {
-            if let Some(p) = end_pick(net, r, out, at, k) {
+            if let Some(p) = end_pick(net, r, out, pick, k) {
                 let adjacent = p.slots.windows(2).all(|w| w[0].0.abs_diff(w[1].0) == 1);
                 return if adjacent && !p.slots.is_empty() { (p.slots[0].1 + p.slots[p.slots.len() - 1].1) / 2.0 } else { 0.0 };
             }
@@ -1024,18 +1129,6 @@ impl TrackApi {
             None => vec![],
         };
         if k == 1 {
-            let own = end_joins(net, r, out, at, true).0;
-            if own == 1 || own == 2 {
-                return ends
-                    .iter()
-                    .filter(|x| x.3 && net.edge_tracks[x.0 as usize] >= 2)
-                    .flat_map(|&(e, s, h, _)| {
-                        let dir = (th - h).cos().signum();
-                        net.edge_recs[e as usize].recs().iter().map(move |rec| net.track_off_at(e, rec.key, s) * dir)
-                    })
-                    .reduce(|a, b| if own == 1 { a.max(b) } else { a.min(b) })
-                    .unwrap_or(if own == 1 { TRACK_PITCH_M / 2.0 } else { -TRACK_PITCH_M / 2.0 });
-            }
             // single track with a base offset or spread: the route starts on its drawn rail
             return ends
                 .iter()
@@ -1065,25 +1158,25 @@ impl TrackApi {
             .unwrap_or(0.0)
     }
 
-    /// T-4067: a single route's ends (start, end: its resolved end, its corners out from there, the pointer's join
-    /// point) each linked by hand (`Join::Link`) to the track end across its node the pointer picks where that one
-    /// connects to nothing (`Join::Loose`) or is linked already (a second single then pairs with it too, a turnout): the route's end piece and that track's record in `ops`, the node converted first
-    /// (`Network::convert_node`, T-4826), its pairs set with the new end's. Other ends are left as `end_joins` made them.
-    /// Takes new ids from `ids` on; returns which of the two ends it linked.
-    fn link_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &Vec<Pi>, (f64, f64)); 2], ids: &mut u32) -> [bool; 2] {
+    /// T-4067 / T-5172: a single route's ends (start, end: its resolved end, its corners out from there, the picked
+    /// track identity) each linked by hand (`Join::Link`) to the track end across its node where that one connects to
+    /// nothing (`Join::Loose`) or is linked already (a second single then pairs with it too, a turnout): the route's
+    /// end piece and that track's record in `ops`, the node converted first (`Network::convert_node`, T-4826), its
+    /// pairs set with the new end's. Takes new ids from `ids` on; returns which of the two ends it linked.
+    fn link_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &Vec<Pi>, Option<TrackPick>); 2], ids: &mut u32) -> [bool; 2] {
         let mut next = *ids;
         let mut linked = [false; 2];
         let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![];
-        for (k, (r, out, at)) in ends.into_iter().enumerate() {
+        for (k, (r, out, pick)) in ends.into_iter().enumerate() {
             let net = &self.w.net;
-            let Some((c, slot)) = link_pick(net, r, out, at) else { continue };
+            let Some((c, slot)) = link_pick(net, r, out, pick) else { continue };
             // (a piece this route splits is laid again by the split: leave it unlinked)
             if ops.iter().any(|o| matches!(o, Op::Split { edge, .. } if *edge == c >> 1)) {
                 continue;
             }
             let (e, end) = (c >> 1, (c & 1) as usize);
             let node = net.end_node(e, end as u32);
-            // (both ends of a route linked at one node: the first holds, the second stays as `end_joins` made it)
+            // (both ends of a route linked at one node: the first holds, the second stays as `bundle_ends` made it)
             if conns.iter().any(|x| x.0 == node) {
                 continue;
             }
@@ -1135,16 +1228,13 @@ impl TrackApi {
         linked
     }
 
-    /// T-4913 (notes/T-4913.md): the route's ends where it meets track across them, other than those `link_ends` linked
-    /// (`skip`), get their connections saved track to track: a split's halves carry on slot to slot, a node's own ends
-    /// keep what they connected before (`Network::convert_node`), and each drawn track (`drawn`, the route's pieces)
-    /// joins the nearest track across each way (`nearest_pairs`), a single toward its Left or Right join
-    /// (`route_join_out`). That is at a split, at a node of two piece ends or more, and for a single picking a track of
-    /// a double's end; a plain joint is left to `Auto`'s slot by slot, a wider or narrower piece's end to stage G
-    /// (T-4674). Each end without an id gets one from `ids` on; the records are written as the edit leaves them, after
-    /// its other ops.
+    /// T-4913 / T-5172: the route's ends where it meets track across them, other than those `link_ends` or `bundle_ends`
+    /// already joined (`skip`), get their connections saved track to track: a split's halves carry on slot to slot, a
+    /// node's own ends keep what they connected before (`Network::convert_node`), and each drawn track (`drawn`, the
+    /// route's pieces) joins the nearest track across each way (`nearest_pairs`). Each end without an id gets one from
+    /// `ids` on; a single paired with a 2+ track piece across takes `Join::Link`.
     #[allow(clippy::too_many_arguments)]
-    fn pair_route_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], drawn: &[u32], tracks: u8, ids: &mut u32, skip: [bool; 2], join_out: [u8; 2]) {
+    fn pair_route_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], drawn: &[u32], tracks: u8, ids: &mut u32, skip: [bool; 2]) {
         struct Meet {
             node: u32,
             split: bool,
@@ -1159,18 +1249,16 @@ impl TrackApi {
             }
             let split = r.ops.iter().any(|o| matches!(o, Op::Split { node, .. } if *node == r.node));
             let ports = if net.node_ok(r.node) { net.node_ports[r.node as usize].n } else { 0 };
-            let own = if tracks == 1 { join_out[k] } else { 0 };
-            if !split && ports < 2 && !(ports == 1 && matches!(own, 1 | 2)) {
+            if !split && ports < 2 {
                 continue;
             }
-            // (looking out along the route: its Left or Right join, else the side it bends to)
             let (_, mine) = leaving(net, r, out);
-            let lean = match own {
-                1 => 1.0,
-                2 => -1.0,
-                _ if mine > STRAIGHT_ON_M => 1.0,
-                _ if mine < -STRAIGHT_ON_M => -1.0,
-                _ => 0.0,
+            let lean = if mine > STRAIGHT_ON_M {
+                1.0
+            } else if mine < -STRAIGHT_ON_M {
+                -1.0
+            } else {
+                0.0
             };
             // what the node's own ends connect before the route is there
             let mut base = net.conns_at(r.node).to_vec();
@@ -1196,14 +1284,14 @@ impl TrackApi {
         // the ends as the edit leaves them
         let Ok(inv) = self.w.sketch(Op::Batch(ops.clone()), false) else { return };
         let net = &self.w.net;
-        let mut fresh: Vec<(u32, usize, usize, u32)> = vec![];
+        let mut fresh: Vec<(u32, usize, usize, u32, Option<Join>)> = vec![];
         let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![];
         for m in meets {
             let mut at = net.meet_ends(m.node, drawn);
             for (x, e, slot, w) in at.iter_mut() {
                 if x.id == 0 {
                     (x.id, *ids) = (*ids, *ids + 1);
-                    fresh.push((*e, *slot, *w, x.id));
+                    fresh.push((*e, *slot, *w, x.id, None));
                 }
             }
             let mut pairs = m.base;
@@ -1215,17 +1303,32 @@ impl TrackApi {
                 }
             }
             let ends: Vec<MeetEnd> = at.iter().map(|t| t.0).collect();
-            pairs.extend(nearest_pairs(&ends, m.lean, net.right_hand));
+            let added = nearest_pairs(&ends, m.lean, net.right_hand);
+            if tracks == 1 {
+                for &(x, e, slot, w) in at.iter().filter(|t| t.0.drawn) {
+                    let links_multi = added.iter().any(|&(a, b)| {
+                        let other = if a == x.id { Some(b) } else if b == x.id { Some(a) } else { None };
+                        other.is_some_and(|oid| at.iter().any(|t| !t.0.drawn && t.0.id == oid && net.edge_recs[t.1 as usize].n() >= 2))
+                    });
+                    if links_multi {
+                        fresh.push((e, slot, w, x.id, Some(Join::Link)));
+                    }
+                }
+            }
+            pairs.extend(added);
             conns.push((m.node, pairs));
         }
         let mut laid: Vec<(u32, EdgeData)> = vec![];
-        for &(e, slot, w, id) in &fresh {
+        for &(e, slot, w, id, join) in &fresh {
             if !laid.iter().any(|l| l.0 == e) {
                 let Some(d) = net.edge_data(e) else { continue };
                 laid.push((e, d));
             }
             if let Some(l) = laid.iter_mut().find(|l| l.0 == e) {
                 l.1.tracks.recs_mut()[slot].end[w] = id;
+                if let Some(j) = join {
+                    l.1.tracks.recs_mut()[slot].join[w] = j;
+                }
             }
         }
         self.w.unsketch(inv);
@@ -1236,8 +1339,11 @@ impl TrackApi {
                 for o in ops.iter_mut() {
                     if let Op::Edge { id, data: Some(od) } = o {
                         if *id == e {
-                            for &(_, slot, w, id) in fresh.iter().filter(|f| f.0 == e) {
+                            for &(_, slot, w, id, join) in fresh.iter().filter(|f| f.0 == e) {
                                 od.tracks.recs_mut()[slot].end[w] = id;
+                                if let Some(j) = join {
+                                    od.tracks.recs_mut()[slot].join[w] = j;
+                                }
                             }
                         }
                     }
@@ -1278,10 +1384,10 @@ impl TrackApi {
                 continue;
             };
             let node = r.node;
-            let at_pt = (self.join_at[2 * end_k], self.join_at[2 * end_k + 1]);
-            // T-5121: single track branching/merging mid-piece on a 3+ bundle (or custom-way double)
+            let pick_end = self.pick_at[end_k];
+            // T-5121 / T-5172: single track branching/merging mid-piece on any 2+ track piece
             if k == 1 {
-                if let Some(target) = self.single_track_pick(r, other, out, at_pt).filter(|t| t.split) {
+                if let Some(target) = self.single_track_pick(r, other, out, pick_end).filter(|t| t.split) {
                     let th = leaving(net, r, out).0;
                     let ks = kk(net.frame().scaled(), r.y);
                     self.preview_dots.extend([r.x - th.sin() * target.offset_m * ks, r.y + th.cos() * target.offset_m * ks, end_k as f64]);
@@ -1310,13 +1416,13 @@ impl TrackApi {
             let pick = if shifted.is_some() {
                 None
             } else if k == 1 {
-                self.single_track_pick(r, other, out, at_pt).map(|t| crate::track::net::conns::BundlePick {
+                self.single_track_pick(r, other, out, pick_end).map(|t| crate::track::net::conns::BundlePick {
                     edge: t.edge,
                     w: t.w,
                     slots: vec![(t.slot, t.offset_m)],
                 })
             } else {
-                end_pick(net, r, out, at_pt, k)
+                end_pick(net, r, out, pick_end, k)
             };
             if let Some(pick) = pick {
                 // T-4994: the picked tracks' positions at the node, recorded before parting so even a short-stroke refusal shows them
@@ -1344,6 +1450,28 @@ impl TrackApi {
                         }
                     }
                     base = cv.conns;
+                }
+                // T-5172: ensure every track end of `pick.edge` at `pick.w` has a nonzero id (even at a bare end
+                // where `convert_node` returns None), so later edits such as One way can move pairs to another track.
+                for s in 0..net.edge_recs[pick.edge as usize].n() as usize {
+                    let has_id = ops
+                        .iter()
+                        .rev()
+                        .find_map(|o| match o {
+                            Op::Edge { id, data: Some(d) } if *id == pick.edge => Some(d.tracks.recs()[s].end[pick.w]),
+                            _ => None,
+                        })
+                        .unwrap_or_else(|| net.edge_recs[pick.edge as usize].recs()[s].end[pick.w]);
+                    if has_id == 0 {
+                        let new_id = *ids;
+                        *ids += 1;
+                        set_end_id(ops, net, pick.edge, s, pick.w, new_id);
+                        for (i, &(ps, _)) in pick.slots.iter().enumerate() {
+                            if ps == s {
+                                target_ids[i] = new_id;
+                            }
+                        }
+                    }
                 }
                 for (i, &(s, _)) in pick.slots.iter().enumerate() {
                     if target_ids[i] == 0 {
@@ -1375,6 +1503,55 @@ impl TrackApi {
                             let rec = &mut d.tracks.recs_mut()[slot(i, k)];
                             (rec.end[w], rec.join[w]) = (id, Join::Link);
                             pairs.push((id.min(target), id.max(target)));
+                        }
+                    }
+                    // T-3344 / T-3609 / T-5172: when a second single splits off a double at a node where an existing
+                    // `Join::Auto` single already leaves on the route's own side (only singles on that side), pair that
+                    // earlier single exclusively with the double's other track (`Join::Link`) so both legs run cleanly
+                    // without crossing.
+                    if k == 1 && net.edge_recs[pick.edge as usize].n() == 2 {
+                        let p = &net.node_ports[node as usize];
+                        let same_side: Vec<(u32, usize)> = p
+                            .ends()
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(j, &c)| {
+                                if net.linked_onto(node, p, j).is_some() {
+                                    return None;
+                                }
+                                let (e, ww) = (c >> 1, (c & 1) as usize);
+                                let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
+                                if pcs.is_empty() {
+                                    return None;
+                                }
+                                let h = if ww == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + PI };
+                                ((h - th).cos() > 0.0).then_some((e, ww))
+                            })
+                            .collect();
+                        if !same_side.is_empty() && same_side.iter().all(|&(e, _)| net.edge_recs[e as usize].n() == 1) {
+                            let end_id_now = |ops: &[Op], e: u32, s: usize, ww: usize| {
+                                ops.iter()
+                                    .rev()
+                                    .find_map(|o| match o {
+                                        Op::Edge { id, data: Some(d) } if *id == e => Some(d.tracks.recs()[s].end[ww]),
+                                        _ => None,
+                                    })
+                                    .unwrap_or_else(|| net.edge_recs[e as usize].recs()[s].end[ww])
+                            };
+                            let other_slot = 1 - pick.slots[0].0;
+                            let other_target = end_id_now(ops, pick.edge, other_slot, pick.w);
+                            let taken = target_ids[0];
+                            for (se, sw) in same_side {
+                                if net.edge_recs[se as usize].recs()[0].join[sw] != Join::Auto {
+                                    continue;
+                                }
+                                let sid = end_id_now(ops, se, 0, sw);
+                                if sid != 0 && other_target != 0 && pairs.contains(&(sid.min(other_target), sid.max(other_target))) {
+                                    let drop_pair = (sid.min(taken), sid.max(taken));
+                                    pairs.retain(|&pr| pr != drop_pair);
+                                    set_end_join(ops, net, se, 0, sw, Join::Link);
+                                }
+                            }
                         }
                     }
                     ops.push(Op::Conns { node, conns: pairs });
@@ -1438,6 +1615,94 @@ impl TrackApi {
                 }
                 ops.push(Op::Conns { node, conns: base });
                 done[end_k] = true;
+            } else if k == 2 && shifted.is_none() && net.node_ok(node) {
+                // T-3344 / T-5172: a double drawn out of a node where one-way single ends already sit across links each
+                // such `Join::Auto` single (`Join::Link` + `Op::Conns`) to the track of the new double that carries its
+                // way; two-way singles stay unjoined (`Join::Auto`).
+                let (th, _) = leaving(net, r, out);
+                let p = &net.node_ports[node as usize];
+                let oneway_singles: Vec<(u32, usize, u8)> = p
+                    .ends()
+                    .iter()
+                    .filter_map(|&c| {
+                        let (e, sw) = (c >> 1, (c & 1) as usize);
+                        if net.edge_recs[e as usize].n() != 1 || net.end_join(c) != Join::Auto {
+                            return None;
+                        }
+                        let ow = net.oneway_of(e);
+                        if !matches!(ow, 1 | 2) {
+                            return None;
+                        }
+                        let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
+                        if pcs.is_empty() {
+                            return None;
+                        }
+                        let h = if sw == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + PI };
+                        ((h - th).cos() < 0.0).then_some((e, sw, ow))
+                    })
+                    .collect();
+                if !oneway_singles.is_empty() {
+                    let mut base = net.conns_at(node).to_vec();
+                    if let Some(cv) = net.convert_node(node, ids) {
+                        for (pe, t) in &cv.edges {
+                            for (s, rec) in t.recs().iter().enumerate() {
+                                for ww in 0..2 {
+                                    if rec.end[ww] != 0 && net.edge_recs[*pe as usize].recs()[s].end[ww] == 0 {
+                                        set_end_id(ops, net, *pe, s, ww, rec.end[ww]);
+                                    }
+                                }
+                            }
+                        }
+                        base = cv.conns;
+                    }
+                    let mut drawn_ids = [0u32; 2];
+                    let mut drawn_ways = [0u8; 2];
+                    if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == piece)) {
+                        let ways = d.tracks.ways(net.right_hand);
+                        for s in 0..2 {
+                            let id = *ids;
+                            *ids += 1;
+                            d.tracks.recs_mut()[s].end[w] = id;
+                            drawn_ids[s] = id;
+                            drawn_ways[s] = ways[s];
+                        }
+                    }
+                    let end_id_now = |ops: &[Op], e: u32, sw: usize| {
+                        ops.iter()
+                            .rev()
+                            .find_map(|o| match o {
+                                Op::Edge { id, data: Some(d) } if *id == e => Some(d.tracks.recs()[0].end[sw]),
+                                _ => None,
+                            })
+                            .unwrap_or_else(|| net.edge_recs[e as usize].recs()[0].end[sw])
+                    };
+                    for &(se, sw, ow) in &oneway_singles {
+                        let mut sid = end_id_now(ops, se, sw);
+                        if sid == 0 {
+                            sid = *ids;
+                            *ids += 1;
+                            set_end_id(ops, net, se, 0, sw, sid);
+                        }
+                        set_end_join(ops, net, se, 0, sw, Join::Link);
+                        // Trains enter `se` from `node` when `(ow == 1) == (sw == 0)` -> need the double track arriving at `node`.
+                        let into_single = (ow == 1) == (sw == 0);
+                        let need = if into_single {
+                            if w == 0 { WAY_BA } else { WAY_AB }
+                        } else if w == 0 {
+                            WAY_AB
+                        } else {
+                            WAY_BA
+                        };
+                        if let Some(ds) = (0..2).find(|&s| drawn_ways[s] & need != 0) {
+                            let did = drawn_ids[ds];
+                            base.push((sid.min(did), sid.max(did)));
+                        }
+                    }
+                    ops.push(Op::Conns { node, conns: base });
+                    if p.n as usize == oneway_singles.len() {
+                        done[end_k] = true;
+                    }
+                }
             }
         }
         if !split_picks.is_empty() {
@@ -1611,5 +1876,99 @@ impl TrackApi {
         ops.push(Op::Conns { node: p, conns: at_p });
         ops.push(Op::Conns { node, conns: at_q });
         Ok(())
+    }
+
+    /// T-5172: test-only adapter keeping pre-Slice-4 point-based `set_route_join` calls working by resolving each
+    /// test point to exact `TrackPick` identity before entering the production pipeline.
+    #[cfg(test)]
+    pub fn set_route_join(&mut self, p: &[f64]) {
+        self.test_join = (p.len() >= 4).then(|| [p[0], p[1], p[2], p[3]]);
+    }
+
+    #[cfg(test)]
+    fn test_pick_from_point(&self, end: End, pt: [f64; 2], toward: (f64, f64)) -> Option<TrackPick> {
+        let net = &self.w.net;
+        match end {
+            End::Edge { e, x, y } if net.edge_ok(e) => {
+                let recs = net.edge_recs[e as usize].recs();
+                if recs.is_empty() {
+                    return None;
+                }
+                let s = net.project(e, x, y).0.clamp(0.0, net.edge_len[e as usize]);
+                // Project `pt` onto `e` so tight-curve sagitta between `(x, y)` and `pt` never biases the picked slot.
+                let s_pt = net.project(e, pt[0], pt[1]).0.clamp(0.0, net.edge_len[e as usize]);
+                let slot = self.pointer_slot(e, s_pt, pt).round().clamp(0.0, (recs.len() - 1) as f64) as usize;
+                Some(TrackPick { piece: e, key: recs[slot].key, key2: None, chainage: s })
+            }
+            End::Node(n) if net.node_ok(n) => {
+                if let Some((e, mid)) = net.anchor_of(n) {
+                    let recs = net.edge_recs[e as usize].recs();
+                    if recs.is_empty() {
+                        return None;
+                    }
+                    let slot = self.pointer_slot(e, mid, pt).round().clamp(0.0, (recs.len() - 1) as f64) as usize;
+                    return Some(TrackPick { piece: e, key: recs[slot].key, key2: None, chainage: mid });
+                }
+                let (nx, ny) = (net.node_x[n as usize], net.node_y[n as usize]);
+                let (dx, dy) = (toward.0 - nx, toward.1 - ny);
+                let has_dir = dx.hypot(dy) > 1e-6;
+                let dir_to = dy.atan2(dx);
+                let k = kk(net.frame().scaled(), ny);
+                let p = &net.node_ports[n as usize];
+                let mut best: Option<(f64, bool, bool, u8, TrackPick)> = None;
+                for (j, &c) in p.ends().iter().enumerate() {
+                    if net.linked_onto(n, p, j).is_some() {
+                        continue;
+                    }
+                    let (e, which) = (c >> 1, (c & 1) as usize);
+                    let (pcs, len) = (net.edge_pieces(e), net.edge_len[e as usize]);
+                    if pcs.is_empty() {
+                        continue;
+                    }
+                    let h = if which == 0 { geom::pos_at(pcs, 0.0).2 } else { geom::pos_at(pcs, len).2 + PI };
+                    let across = !has_dir || (h - dir_to).cos() <= 0.0;
+                    let ab = if which == 0 { h } else { h - PI };
+                    let s_end = if which == 0 { 0.0 } else { len };
+                    let recs = net.edge_recs[e as usize].recs();
+                    let n_tr = recs.len() as u8;
+                    let mut on_piece: Vec<(f64, u8, f64, bool)> = recs
+                        .iter()
+                        .map(|rec| {
+                            let off_m = net.track_off_at(e, rec.key, s_end);
+                            let off = off_m * k;
+                            let (x, y) = (nx - off * ab.sin(), ny + off * ab.cos());
+                            ((x - pt[0]).hypot(y - pt[1]), rec.key, off_m, matches!(rec.join[which], Join::Loose | Join::Link))
+                        })
+                        .collect();
+                    on_piece.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    if let Some(&(d, key, off0, apart)) = on_piece.first() {
+                        let key2 = on_piece.get(1).and_then(|&(d1, k1, off1, _)| {
+                            let gap = (off0 - off1).abs() * k;
+                            (gap > 1e-3 && (d1 - d).abs() < 0.5 * gap).then_some(k1)
+                        });
+                        let pk = TrackPick { piece: e, key, key2, chainage: s_end };
+                        let better = match best {
+                            None => true,
+                            Some((bd, ba, bap, bn, _)) => {
+                                if (d - bd).abs() > 1e-3 {
+                                    d < bd
+                                } else if across != ba {
+                                    across
+                                } else if apart != bap {
+                                    apart
+                                } else {
+                                    n_tr > bn
+                                }
+                            }
+                        };
+                        if better {
+                            best = Some((d, across, apart, n_tr, pk));
+                        }
+                    }
+                }
+                best.map(|b| b.4)
+            }
+            _ => None,
+        }
     }
 }

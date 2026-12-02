@@ -29,6 +29,16 @@ use std::f64::consts::PI;
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
 
+/// T-5172 (Slice 4): exact track identity picked under the pointer at a route end.
+/// `key2` is set when a multi-track pick hovers the gap between two neighbouring rails (`(off(key) + off(key2)) / 2`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct TrackPick {
+    pub piece: u32,
+    pub key: u8,
+    pub key2: Option<u8>,
+    pub chainage: f64,
+}
+
 #[wasm_bindgen]
 pub struct TrackApi {
     pub(crate) w: TrackWorld,
@@ -146,13 +156,15 @@ pub struct TrackApi {
     /// T-4442: owed train work begun (`pay_owed_step`): the trains running then, each line's cars' value, the game time and
     /// the run (`TrackWorld::owed_run`)
     owed_from: Option<(crate::track::service::Before, Vec<f64>, f64, u64)>,
-    /// T-3137: the points the next route's ends join double track nearest (`set_route_join`), and
-    /// while one is laid out (`route_op`) the ones it uses; NaN for the nearer track.
-    route_join: Option<[f64; 4]>,
+    /// T-5172 (Slice 4): exact track identity picked under the pointer for the next route's ends (`set_route_pick`),
+    /// and while one is laid out (`route_op`) the picks it uses.
+    route_pick: Option<[Option<TrackPick>; 2]>,
     /// T-3332: the next station placed is a one-track one, its platform on the track nearer this
     /// point (`set_station_one`); None for platforms on both tracks.
     station_one: Option<[f64; 2]>,
-    join_at: [f64; 4],
+    pick_at: [Option<TrackPick>; 2],
+    #[cfg(test)]
+    test_join: Option<[f64; 4]>,
     /// T-4727: how far left of its centre line, m looking from its start, the last single route's track runs (its pieces'
     /// base offset, `TrackRec::off`), for its preview vertices (`verts`) to sit on that rail.
     route_shift: f64,
@@ -310,8 +322,6 @@ struct Resolved {
     dirs: Vec<f64>,
     /// The route turns it into a junction (it had two edge ends, or it splits track).
     new_junction: bool,
-    /// Double track meets it there (T-3137: single track drawn from it joins one of the two).
-    double: bool,
     /// Ops creating it (a split or a new node), applied before the edge.
     ops: Vec<Op>,
 }
@@ -381,9 +391,11 @@ impl TrackApi {
             route_beside: None,
             bare_slide: false,
             join: false,
-            route_join: None,
+            route_pick: None,
             station_one: None,
-            join_at: [f64::NAN; 4],
+            pick_at: [None; 2],
+            #[cfg(test)]
+            test_join: None,
             route_shift: 0.0,
             route_pieces: vec![],
             route_ways: vec![],

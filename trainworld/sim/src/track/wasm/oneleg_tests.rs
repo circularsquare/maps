@@ -751,8 +751,11 @@ fn t3672_side_platforms_with_a_bypass() {
     }
 }
 
-/// Clear explicit `node_conns` and end IDs so a test network reflects a pre-T-4826/pre-T-5121 `Auto`-connected save.
+/// Clear explicit `node_conns` and end IDs (converting `Join::Link` single ends onto doubles back to legacy
+/// `Join::Left`/`Join::Right`) so a test network reflects a pre-T-4826/pre-T-5121 `Auto`-connected save.
 fn legacy_auto_conns(a: &mut TrackApi) {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    let rh = a.w.net.right_hand;
     let mut ops = vec![];
     for n in 0..a.w.net.node_count() as u32 {
         if a.w.net.node_ok(n) && !a.w.net.conns_at(n).is_empty() {
@@ -760,8 +763,23 @@ fn legacy_auto_conns(a: &mut TrackApi) {
         }
     }
     for e in 0..a.w.net.edge_count() as u32 {
-        if a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].recs().iter().any(|r| r.end != [0, 0]) {
+        if a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].recs().iter().any(|r| r.end != [0, 0] || r.join.iter().any(|j| j.is_link())) {
             let mut d = a.w.net.edge_data(e).unwrap();
+            if d.tracks.n() == 1 {
+                for w in 0..2usize {
+                    if d.tracks.recs()[0].join[w] == Join::Link {
+                        let linked = a.w.net.linked_ends(e << 1 | w as u32, 0);
+                        d.tracks.recs_mut()[0].join[w] = if let Some(&(o, slot)) = linked.iter().find(|&&(o, _)| a.w.net.edge_recs[(o >> 1) as usize].n() == 2) {
+                            let way = a.w.net.laid_ways(o >> 1)[slot];
+                            let (arrive, leave) = if o & 1 == 1 { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+                            let away = (way & arrive != 0) && (way & leave == 0);
+                            crate::track::ways::join_for(away, rh)
+                        } else {
+                            Join::Auto
+                        };
+                    }
+                }
+            }
             for r in d.tracks.recs_mut() {
                 r.end = [0, 0];
             }

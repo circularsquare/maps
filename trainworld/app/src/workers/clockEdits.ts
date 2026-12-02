@@ -9,7 +9,7 @@ import { cloneName, cloneSymbol } from "../game/cloneNames";
 import { capTransfer, faresOf, FERRY_FARE_KEYS, kindFares, MEDIUM, tidyHsr, tidyTransfer } from "../game/fareCurve";
 import { FARE_BASELINE, FARE_E, keepOwn } from "../game/income";
 import { type Clip, type SaveHeader } from "./saveFile";
-import { MAX_TRACKS, type CrossoverFinalize, type EditOp, type PaidFor, type PiInput, type RouteAsk, type RouteEnd, type StationAt } from "./protocol";
+import { MAX_TRACKS, type CrossoverFinalize, type EditOp, type PaidFor, type PiInput, type RouteAsk, type RouteEnd, type RouteTrackPick, type StationAt } from "./protocol";
 
 /** `add_station`'s kind for a station placed on an edge, the click and its ghost alike: 2 places it off the track as an
  * anchor, the edge left whole (T-4037); 4 would split the edge, as stations were placed before. */
@@ -824,7 +824,8 @@ export function routeArgs(a: TrackApi, r: RouteAsk): [Float64Array, Float64Array
   a.set_route_hsr(!!r.hsr);
   a.set_route_ramp(!!r.ramp);
   a.set_route_beside(...besideOf(r));
-  a.set_route_join(new Float64Array((r.join ?? [null, null, null, null]).map((v) => v ?? NaN)));
+  const pk = (p?: RouteTrackPick | null): [number, number, number, number] => (p ? [p.piece, p.slot, p.s, p.slot2 ?? -1] : [-1, -1, NaN, -1]);
+  a.set_route_pick(new Float64Array([...pk(r.pick?.[0]), ...pk(r.pick?.[1])]));
   // T-3092: with ramps on, new junctions on double track are laid as flyovers
   return [new Float64Array([...endArr(r.from), ...endArr(r.to)]), pisArr(r.pis), r.busway ? 2 : r.tracks, !!r.ramp]; // (T-3378: a busway is always double)
 }

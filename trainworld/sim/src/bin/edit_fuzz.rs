@@ -284,7 +284,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
             a.set_route_hsr(v[11] == 4.0);
             a.set_route_ramp(v[11] == 2.0);
             a.set_route_beside(u32::MAX, u32::MAX);
-            a.set_route_join(&[f64::NAN; 4]);
+            a.set_route_pick(&[-1.0; 6]);
             let ends = &v[..10];
             if op.k == "route" {
                 a.add_route(ends, &[], v[10] as u8, v[11] == 2.0);
