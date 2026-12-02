@@ -702,6 +702,11 @@ impl TrackApi {
             out.extend([c.e1 as f64, at(c.e1, c.s1), c.e2 as f64, at(c.e2, c.s2)]);
             out[0] += 1.0;
         }
+        for d in crate::track::capacity::crossover_diamonds(net).into_iter().filter(|d| net.edge_recs[d.e2 as usize].n() == 1) {
+            let at = |e: u32, s: f64| (s / net.edge_len[e as usize].max(1e-9)).clamp(0.0, 1.0);
+            out.extend([d.e1 as f64, at(d.e1, d.s1), d.e2 as f64, at(d.e2, d.s2)]);
+            out[0] += 1.0;
+        }
         let pairs = crate::track::capacity::move_conflicts(net, &self.w.svc.lines);
         out.push(pairs.len() as f64);
         for p in pairs {
@@ -797,6 +802,35 @@ impl TrackApi {
             if let Some((s, lines)) = best {
                 let (g, f) = place(s);
                 marks.push((s, [5.0, g as f64, f, c.x, c.y], lines));
+            }
+        }
+        for d in crate::track::capacity::crossover_diamonds(net) {
+            let mut best: Option<(f64, Vec<f64>)> = None;
+            for (own, s_own, t_own, other, t_other) in [
+                (d.e1, d.s1, d.track1, d.e2, d.track2),
+                (d.e2, d.s2, d.track2, d.e1, d.track1),
+            ] {
+                let Some((j, a)) = run.segs.iter().enumerate().find_map(|(j, &p)| {
+                    if net.d_piece(p.edge()) == own && net.d_track(p.edge()) == t_own {
+                        net.d_along(p, s_own).map(|a| (j, a))
+                    } else {
+                        None
+                    }
+                }) else {
+                    continue;
+                };
+                if !crate::track::capacity::track_in_use(net, &svc.lines, other, t_other) {
+                    continue;
+                }
+                let s = run.seg_off[j] + a;
+                if s <= stop_s[0] || s >= stop_s[stop_s.len() - 1] || best.as_ref().is_some_and(|b| b.0 <= s) {
+                    continue;
+                }
+                best = Some((s, others(&|r| r.segs.iter().any(|&p| net.d_live(p.edge()) && net.d_track(p.edge()) == t_other))));
+            }
+            if let Some((s, lines)) = best {
+                let (g, f) = place(s);
+                marks.push((s, [5.0, g as f64, f, d.x, d.y], lines));
             }
         }
         marks.sort_by(|a, b| a.0.total_cmp(&b.0));

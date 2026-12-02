@@ -1280,6 +1280,11 @@ impl Kept {
             out.extend([c.e1 as f64, at(c.e1, c.s1), c.e2 as f64, at(c.e2, c.s2)]);
             out[0] += 1.0;
         }
+        for d in crate::track::capacity::crossover_diamonds(net).into_iter().filter(|d| net.edge_recs[d.e2 as usize].n() == 1) {
+            let at = |e: u32, s: f64| (s / net.edge_len[e as usize].max(1e-9)).clamp(0.0, 1.0);
+            out.extend([d.e1 as f64, at(d.e1, d.s1), d.e2 as f64, at(d.e2, d.s2)]);
+            out[0] += 1.0;
+        }
         let k = out.len();
         out.push(0.0);
         for p in self.pairs.values().flatten() {
@@ -1313,6 +1318,7 @@ impl Kept {
             }
             out.extend([c.x, c.y, kind, level, built as u8 as f64, n.crossing_trams(c.e1, c.e2) as f64]);
         }
+        crate::track::capacity::append_diamond_crossings(n, &w.svc.lines, &mut out);
         out
     }
 

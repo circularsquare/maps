@@ -147,6 +147,10 @@ mod t1071_tests;
 #[path = "branch_tests.rs"]
 mod branch_tests;
 
+/// T-5121 (Stage 4): per-track crossover diamond conflicts and map X marks.
+#[path = "diamond_tests.rs"]
+mod diamond_tests;
+
 /// T-1273: stop edits leave a line's ends as termini.
 #[path = "stop_edit_tests.rs"]
 mod stop_edit_tests;

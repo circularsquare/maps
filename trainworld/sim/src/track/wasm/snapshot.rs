@@ -227,6 +227,7 @@ impl TrackApi {
             }
             out.extend([c.x, c.y, kind, level, built as u8 as f64, n.crossing_trams(c.e1, c.e2) as f64]);
         }
+        crate::track::capacity::append_diamond_crossings(n, &self.w.svc.lines, &mut out);
         out
     }
     /// Where the last route, edge or node-move preview makes a crossing or a flat junction:

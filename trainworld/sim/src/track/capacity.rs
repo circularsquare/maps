@@ -9,6 +9,7 @@
 //! the global pass, and re-solves them and the resources a rescheduled line uses. The result is
 //! the global pass's, in another order (tests below check it on random edit sequences).
 
+use super::compile::TrackId;
 use super::geom;
 use super::derived::DEntry;
 use super::net::{app_entry, path_dir, path_edge, path_part, CrossKind, Crossing, LoopKind, Network, PathEntry};
@@ -942,6 +943,301 @@ fn build_crossings(net: &Network, lines: &[LineSvc], cand: &[u32], sel: &dyn Fn(
     }
 }
 
+/// T-5121 (Stage 4): a flat diamond crossing made by a crossover single (`e1`, `track1`) crossing
+/// either an intermediate track of its host bundle (`e2`, `track2`) or a second crossover single
+/// (`e2`, `track2`, scissors).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CrossoverDiamond {
+    pub e1: u32,
+    pub s1: f64,
+    pub track1: TrackId,
+    pub e2: u32,
+    pub s2: f64,
+    pub track2: TrackId,
+    pub x: f64,
+    pub y: f64,
+    pub level: f64,
+}
+
+#[inline]
+fn smooth_unit(u: f64) -> f64 {
+    let t = u.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn inv_smooth_unit(target: f64) -> f64 {
+    let (mut lo, mut hi) = (0.0, 1.0);
+    for _ in 0..24 {
+        let mid = 0.5 * (lo + hi);
+        if smooth_unit(mid) < target { lo = mid; } else { hi = mid; }
+    }
+    0.5 * (lo + hi)
+}
+
+/// T-5121 (Stage 4): every per-track diamond crossing formed by manual/auto crossover singles
+/// crossing intermediate host-bundle tracks or crossing another crossover single (scissors).
+/// Adjacent non-scissors crossovers return nothing; networks without `Join::Link` singles return
+/// immediately after an O(edges) scan.
+pub fn crossover_diamonds(net: &Network) -> Vec<CrossoverDiamond> {
+    struct Span {
+        m: u32,
+        same_dir: bool,
+        s0: f64,
+        s1: f64,
+    }
+    struct Xover {
+        e: u32,
+        track: TrackId,
+        e_len: f64,
+        off_a: f64,
+        off_b: f64,
+        chain_len: f64,
+        spans: Vec<Span>,
+    }
+
+    let mut xovers: Vec<Xover> = vec![];
+    for e in 0..net.edge_count() as u32 {
+        if !net.edge_ok(e) {
+            continue;
+        }
+        let [r] = net.edge_recs[e as usize].recs() else { continue };
+        if !r.join[0].is_link() || !r.join[1].is_link() {
+            continue;
+        }
+        let Some(chain) = net.crossover_host_chain(e) else { continue };
+        let Some(track) = net.piece_tracks(e).next() else { continue };
+        let mut off = [0.0; 2];
+        let mut ok = true;
+        for w in 0..2u32 {
+            let Some(&(o, slot)) = net.linked_ends(e << 1 | w, 0).first() else { ok = false; break };
+            let oe = o >> 1;
+            let left = net.edge_recs[oe as usize].slot_off_m(slot);
+            off[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
+        }
+        if !ok {
+            continue;
+        }
+        let mut cur = net.edge_a[e as usize];
+        let mut cum = 0.0;
+        let mut spans = Vec::with_capacity(chain.len());
+        for m in chain {
+            let same_dir = if net.edge_a[m as usize] == cur {
+                true
+            } else if net.edge_b[m as usize] == cur {
+                false
+            } else {
+                ok = false;
+                break;
+            };
+            let ml = net.edge_len[m as usize];
+            spans.push(Span { m, same_dir, s0: cum, s1: cum + ml });
+            cum += ml;
+            cur = if same_dir { net.edge_b[m as usize] } else { net.edge_a[m as usize] };
+        }
+        if !ok || cum <= 0.0 || net.edge_len[e as usize] <= 0.0 {
+            continue;
+        }
+        xovers.push(Xover { e, track, e_len: net.edge_len[e as usize], off_a: off[0], off_b: off[1], chain_len: cum, spans });
+    }
+    if xovers.is_empty() {
+        return vec![];
+    }
+
+    let point_at = |e: u32, s: f64, off_m: f64| -> (f64, f64, f64) {
+        let (cx, cy, th) = geom::pos_at(net.edge_pieces(e), s);
+        let lat = off_m * net.k_at(cy);
+        let x = cx - th.sin() * lat;
+        let y = cy + th.cos() * lat;
+        let x = if net.frame().scaled() { super::frame::canon_x(x) } else { x };
+        let level = super::cost::level_of(geom::height_at(net.edge_vert(e), s)).levels();
+        (x, y, level)
+    };
+
+    let mut out = vec![];
+    // 1. Intermediate host-bundle tracks strictly between off_a and off_b
+    for c in &xovers {
+        let lo = c.off_a.min(c.off_b);
+        let hi = c.off_a.max(c.off_b);
+        if hi - lo <= 1.0 {
+            continue;
+        }
+        for (idx, h) in c.spans.iter().enumerate() {
+            let recs = &net.edge_recs[h.m as usize];
+            let m_len = net.edge_len[h.m as usize];
+            for t in net.piece_tracks(h.m) {
+                let Some(slot) = recs.slot_of(net.track(t).key) else { continue };
+                let raw = recs.slot_off_m(slot as usize);
+                let off_t = if h.same_dir { raw } else { -raw };
+                if off_t <= lo + 0.5 || off_t >= hi - 0.5 {
+                    continue;
+                }
+                let target = (off_t - c.off_a) / (c.off_b - c.off_a);
+                let u = inv_smooth_unit(target);
+                let s_chain = u * c.chain_len;
+                let in_span = (idx == 0 || s_chain >= h.s0) && (idx + 1 == c.spans.len() || s_chain < h.s1);
+                if !in_span {
+                    continue;
+                }
+                let s1 = u * c.e_len;
+                let d = (s_chain - h.s0).clamp(0.0, m_len);
+                let s2 = if h.same_dir { d } else { m_len - d };
+                let (x, y, level) = point_at(c.e, s1, off_t);
+                out.push(CrossoverDiamond { e1: c.e, s1, track1: c.track, e2: h.m, s2, track2: t, x, y, level });
+            }
+        }
+    }
+
+    // 2. Scissors crossings between pairs of crossovers sharing at least one host piece
+    for i in 0..xovers.len() {
+        let c1 = &xovers[i];
+        for c2 in &xovers[i + 1..] {
+            let shared = c1.spans.iter().find_map(|h1| c2.spans.iter().find(|h2| h2.m == h1.m).map(|h2| (h1, h2)));
+            let Some((h1, h2)) = shared else { continue };
+            let same_dir = h1.same_dir == h2.same_dir;
+            let c2_start = if same_dir { h1.s0 - h2.s0 } else { h1.s0 - (c2.chain_len - h2.s1) };
+            let c2_end = c2_start + c2.chain_len;
+            let a = 0.0_f64.max(c2_start);
+            let b = c1.chain_len.min(c2_end);
+            if b - a <= 1.0 {
+                continue;
+            }
+            let off1 = |s: f64| c1.off_a + (c1.off_b - c1.off_a) * smooth_unit(s / c1.chain_len);
+            let s2_of = |s: f64| if same_dir { s - c2_start } else { c2_end - s };
+            let off2 = |s: f64| {
+                let raw = c2.off_a + (c2.off_b - c2.off_a) * smooth_unit(s2_of(s) / c2.chain_len);
+                if same_dir { raw } else { -raw }
+            };
+            let da = off1(a) - off2(a);
+            let db = off1(b) - off2(b);
+            if da * db >= -0.25 {
+                continue;
+            }
+            let (mut lo, mut hi) = (a, b);
+            for _ in 0..24 {
+                let mid = 0.5 * (lo + hi);
+                let dm = off1(mid) - off2(mid);
+                if (da > 0.0) == (dm > 0.0) { lo = mid; } else { hi = mid; }
+            }
+            let sc = 0.5 * (lo + hi);
+            let u1 = (sc / c1.chain_len).clamp(0.0, 1.0);
+            let u2 = (s2_of(sc) / c2.chain_len).clamp(0.0, 1.0);
+            let s1 = u1 * c1.e_len;
+            let s2 = u2 * c2.e_len;
+            let (x, y, level) = point_at(c1.e, s1, off1(sc));
+            out.push(CrossoverDiamond { e1: c1.e, s1, track1: c1.track, e2: c2.e, s2, track2: c2.track, x, y, level });
+        }
+    }
+    out
+}
+
+/// Whether any ok rail line's live runs use `track` on piece `piece`.
+pub fn track_in_use(net: &Network, lines: &[LineSvc], piece: u32, track: TrackId) -> bool {
+    net.lines_on_edge(piece).iter().any(|&l| {
+        let Some(ls) = lines.get(l as usize).filter(|ls| ls.ok && !ls.is_bus()) else { return false };
+        ls.runs.iter().take(ls.live_runs()).any(|run| run.segs.iter().any(|&p| net.d_live(p.edge()) && net.d_track(p.edge()) == track))
+    })
+}
+
+/// T-5121 (Stage 4): append `crossings_info` rows (`[x, y, kind, level, built, trams]`) for every
+/// crossover diamond crossing, using the same visibility and loose-crossing rules as `net.crossings`
+/// (with per-track usage) and deduplicating coincident diamonds at the same point.
+pub fn append_diamond_crossings(net: &Network, lines: &[LineSvc], out: &mut Vec<f64>) {
+    let diamonds = crossover_diamonds(net);
+    if diamonds.is_empty() {
+        return;
+    }
+    let mut rows: Vec<[f64; 6]> = vec![];
+    for d in diamonds {
+        let built = net.edge_built[d.e1 as usize] && net.edge_built[d.e2 as usize];
+        let (u1, u2) = if built { (track_in_use(net, lines, d.e1, d.track1), track_in_use(net, lines, d.e2, d.track2)) } else { (false, false) };
+        let kind = if built && u1 != u2 { 2.0 } else { 0.0 };
+        if built && kind == 0.0 && !(u1 && u2) {
+            continue;
+        }
+        let row = [d.x, d.y, kind, d.level, built as u8 as f64, net.crossing_trams(d.e1, d.e2) as f64];
+        let near = 0.5 * net.k_at(d.y);
+        if let Some(prev) = rows.iter_mut().find(|r| (r[0] - row[0]).abs() <= near && (r[1] - row[1]).abs() <= near && (r[3] - row[3]).abs() <= 1e-3) {
+            // Prefer blueprint (loud, built=0) over built; among built, prefer active (kind=0) over loose (kind=2).
+            let better = (row[4] < prev[4]) || (row[4] == prev[4] && row[2] < prev[2]);
+            if better {
+                *prev = row;
+            }
+        } else {
+            rows.push(row);
+        }
+    }
+    for r in rows {
+        out.extend_from_slice(&r);
+    }
+}
+
+/// T-5121 (Stage 4): per-track flat-crossing resources for crossover diamonds (`sel` accepts),
+/// loading only the crossed track(s) and never uncrossed tracks of the host bundle.
+fn build_crossover_diamonds(
+    net: &Network,
+    lines: &[LineSvc],
+    diamonds: &[CrossoverDiamond],
+    cand: &[u32],
+    sel: &dyn Fn(&CrossoverDiamond) -> bool,
+    cap: &mut Capacity,
+) {
+    let mut on_edge: Vec<(u32, u32, u32, u8, u32, u32)> = vec![]; // piece, dir, line, run, seg index, track
+    for &l in cand {
+        let ls = &lines[l as usize];
+        if !ls.running || ls.is_bus() {
+            continue;
+        }
+        for (r, run) in ls.runs.iter().enumerate().take(ls.live_runs()) {
+            for (i, &p) in run.segs.iter().enumerate() {
+                on_edge.push((net.d_piece(p.edge()), p.dir(), l, r as u8, i as u32, net.d_track(p.edge()).0));
+            }
+        }
+    }
+    on_edge.sort_unstable();
+    let on = |e: u32| {
+        let a = on_edge.partition_point(|o| o.0 < e);
+        let b = on_edge.partition_point(|o| o.0 <= e);
+        &on_edge[a..b]
+    };
+    let mut users = vec![];
+    for d in diamonds {
+        if !sel(d) {
+            continue;
+        }
+        for (own, s_own, t_own, other, s_other, t_other) in [
+            (d.e1, d.s1, d.track1.0, d.e2, d.s2, d.track2.0),
+            (d.e2, d.s2, d.track2.0, d.e1, d.s1, d.track1.0),
+        ] {
+            let along = |o: &(u32, u32, u32, u8, u32, u32), s: f64| net.d_along(lines[o.2 as usize].runs[o.3 as usize].segs[o.4 as usize], s);
+            let (fam_own, fam_other) = (net.edge_kind[own as usize].spec().family, net.edge_kind[other as usize].spec().family);
+            if fam_own == 0 && fam_other != 0 {
+                continue;
+            }
+            let yields = fam_own != 0 && fam_other == 0;
+            let (conflict, other_conflict) = (net.edge_conflict_s(own), net.edge_conflict_s(other));
+            if !on(other).iter().any(|o| o.5 == t_other && along(o, s_other).is_some()) {
+                continue;
+            }
+            for dir in 0..2 {
+                users.clear();
+                for o in on(own).iter().filter(|o| o.1 == dir && o.5 == t_own) {
+                    let Some(a) = along(o, s_own) else { continue };
+                    let run = &lines[o.2 as usize].runs[o.3 as usize];
+                    let at = run.seg_off[o.4 as usize] + a - hold_back(lines, o.2 as usize);
+                    users.push(User { line: o.2, run: o.3, owner: true, occ: conflict, at, stop: -1 });
+                }
+                if users.is_empty() {
+                    continue;
+                }
+                for o in on(other).iter().filter(|o| o.5 == t_other && along(o, s_other).is_some()) {
+                    users.push(User { line: o.2, run: o.3, owner: false, occ: other_conflict, at: 0.0, stop: -1 });
+                }
+                push_res(cap, ResKind::Crossing, d.x, d.y, u32::MAX, own, &users, Tag::Crossing { other, yields });
+            }
+        }
+    }
+}
+
 /// T-1966: the junction moves that cross at the same level (the pairs `build_nodes` loads each
 /// other's junction resource with), over every line that is ok, running or not, for the map's
 /// train guard: per pair, the node and each move's arriving and leaving path entries as its run
@@ -1516,6 +1812,10 @@ pub fn build(net: &Network, lines: &[LineSvc]) -> Capacity {
     build_sections(net, lines, &all, &|_| true, &mut cap);
     build_nodes(net, lines, &all, &|_| true, &mut cap);
     build_crossings(net, lines, &all, &|_| true, &mut cap);
+    let diamonds = crossover_diamonds(net);
+    if !diamonds.is_empty() {
+        build_crossover_diamonds(net, lines, &diamonds, &all, &|_| true, &mut cap);
+    }
     build_follow(net, lines, &all, &mut cap);
     cap
 }
@@ -1711,7 +2011,7 @@ impl Capacity {
                     }
                 }
                 Tag::Node | Tag::Platform { .. } => flag(&dn, self.res[r].node),
-                Tag::Crossing { other, .. } => flag(&de, self.res[r].edge) || flag(&de, other),
+                Tag::Crossing { other, .. } => flag(&he, self.res[r].edge) || flag(&he, other),
                 Tag::Follow { line } | Tag::Wait { line, .. } => flag(&follow, line) || !lines.get(line as usize).is_some_and(|l| l.running),
             };
             if dead {
@@ -1763,9 +2063,15 @@ impl Capacity {
         build_sections(net, lines, &c, &|k| kk.get(net.d_slot(k)).copied().unwrap_or(false), self);
         let c = cand(&mut dn_list.iter().flat_map(|&n| net.node_ports[n as usize].ends().iter().map(|&c| c >> 1)));
         build_nodes(net, lines, &c, &|n| flag(&dn, n), self);
-        let sel = |x: &Crossing| flag(&de, x.e1) || flag(&de, x.e2);
+        let sel = |x: &Crossing| flag(&he, x.e1) || flag(&he, x.e2);
         let c = cand(&mut net.crossings.iter().filter(|x| matches!(x.kind, CrossKind::Flat(_)) && sel(x)).flat_map(|x| [x.e1, x.e2]));
         build_crossings(net, lines, &c, &sel, self);
+        let diamonds = crossover_diamonds(net);
+        if !diamonds.is_empty() {
+            let dsel = |d: &CrossoverDiamond| flag(&he, d.e1) || flag(&he, d.e2);
+            let c = cand(&mut diamonds.iter().filter(|d| dsel(d)).flat_map(|d| [d.e1, d.e2]));
+            build_crossover_diamonds(net, lines, &diamonds, &c, &dsel, self);
+        }
         let owners: Vec<u32> = (0..lines.len() as u32).filter(|&l| follow[l as usize]).collect();
         build_follow(net, lines, &owners, self);
         // a plan the edit left as it was keeps what it worked out (a rebuilt following loss of a line far from the edit);
