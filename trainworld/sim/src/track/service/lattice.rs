@@ -632,16 +632,16 @@ impl Service {
             return Some(self.joined(net, l, week));
         }
         let rest_off = std::array::from_fn(|lev| if net.slot_worked(lev) { off_at(lev, rest_tph[lev], &split_r, &spare_r) } else { 0.0 });
-        // T-3333: a twin's phase is pinned half its parent's headway on (`pin_twin_phases`), which
-        // another headway turns into any other share: on weekends it is half their own
-        let twin_of = match net.line_twin_of(l as u32) { crate::track::twin::Twin::Of(p) => Some(p as usize), _ => None };
+        // T-3333, T-5003: a twin or share's phase is pinned k / n of its parent's headway on
+        // (`pin_twin_phases`), which another headway turns into any other share: on weekends it is k / n of theirs
+        let share_of = net.share_slot_of(l as u32);
         let rest_phase: [f64; SLOTS] = std::array::from_fn(|lev| {
             let t = rest_tph[lev];
-            match twin_of {
-                Some(q) if t > 0.0 => {
-                    let pt = net.line_tph_on(q, WEEKEND, lev);
-                    let qp = net.weekend_phase_of(q as u32);
-                    let pp = qp[lev] as f64 + if pt > 0.0 { 1800.0 / pt as f64 } else { 0.0 };
+            match share_of {
+                Some((q, k, n)) if t > 0.0 => {
+                    let pt = net.line_tph_on(q as usize, WEEKEND, lev);
+                    let qp = net.weekend_phase_of(q);
+                    let pp = qp[lev] as f64 + if pt > 0.0 { (3600.0 * k as f64 / n as f64) / pt as f64 } else { 0.0 };
                     pp.rem_euclid(3600.0 / t as f64)
                 }
                 _ => phase_in(&p_r, lev, t),

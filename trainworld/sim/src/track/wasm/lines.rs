@@ -147,7 +147,7 @@ impl TrackApi {
     /// has (`LineData::keeps_order`). 0 done, 1 already so, otherwise refused (a bus or ferry line, or a twin).
     pub fn set_line_exact(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
-        if d.bus.is_some() || d.ferry.is_some() || matches!(d.twin, crate::track::twin::Twin::Of(_)) {
+        if d.bus.is_some() || d.ferry.is_some() || self.w.net.is_twin(id) {
             return self.refuse(Issue::LinePath { line: id });
         }
         if d.exact == on {

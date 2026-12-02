@@ -1197,6 +1197,14 @@ pub struct Network {
     pub settle_kept_rest: Vec<(u32, usize, u32, u64, u32)>,
     /// T-3333: `LineData::twin`.
     pub line_twin: Vec<super::twin::Twin>,
+    /// T-5003 (stage 4 of T-4986): run line shares in place of `twin_ops`, off by default.
+    pub shares_on: bool,
+    /// T-5003: per line slot, `Some((parent, k))` when this slot is derived share `k` (`1..`) of player line `parent`.
+    /// Made outside the undo history at the end of every edit, undo, redo, load and flip; never in `LineData`.
+    pub line_share: Vec<Option<(u32, u8)>>,
+    /// T-5003: per player line, how many shares its stored figures are split over (0 off, 1 running alone, P >= 2 split).
+    /// Changed via `Op::LineShares` so undo restores it with the line's `LineData`.
+    pub line_share_count: Vec<u8>,
     pub line_name: Vec<String>,
     pub line_symbol: Vec<String>,
     pub next_line_number: u32,

@@ -633,11 +633,11 @@ impl TrackApi {
         ops.extend(conns);
         let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
-        let rail = |l: u32| net.line_ok(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
+        let rail = |l: u32| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
         // lines whose return run goes round other one-way track may now go round this
         let mut hit: Vec<u32> = (0..net.line_count() as u32).filter(|&l| rail(l) && net.line_path(l).iter().any(|&p| edges.contains(&path_edge(p)))).collect();
         edges.sort_unstable();
-        hit.extend(net.back_watch(&edges));
+        hit.extend(net.back_watch(&edges).into_iter().filter(|&l| rail(l)));
         hit.sort_unstable();
         hit.dedup();
         let lines: Vec<(u32, Vec<u32>, Vec<PathEntry>, bool, Vec<(u32, u8)>)> = hit.iter().map(|&l| (l, net.line_stops(l).to_vec(), net.line_path(l).to_vec(), net.line_runs_once(l), net.line_ones(l).to_vec())).collect();

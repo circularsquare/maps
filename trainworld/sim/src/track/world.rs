@@ -65,6 +65,8 @@ pub enum Op {
     AutoSpace { id: u32, on: bool },
     /// T-5116: set or clear line `id`'s exact daily schedule (`Network::line_daily`); its inverse restores the previous one.
     DailySchedule { id: u32, daily: Option<std::rc::Rc<super::daily::DailySchedule>> },
+    /// T-5003: set line `id`'s stored share count (`Network::line_share_count`); its inverse restores the previous count.
+    LineShares { id: u32, shares: u8 },
     /// T-4864: replace the pending geometry move plan for constructed track and stations (`Network::move_plan`).
     MovePlan(super::net::MovePlan),
     Batch(Vec<Op>),
@@ -492,7 +494,7 @@ pub(crate) fn ones_flipped(net: &Network, ops: &mut Vec<Op>, flipped: impl Fn(u3
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its
 /// other changes stay, else in an op of its own after the rest where `rename` changed it.
 fn lines_renamed(net: &Network, ops: &mut Vec<Op>, has: impl Fn(u32) -> bool, rename: impl Fn(&mut LineData) -> bool) {
-    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && has(l)) {
+    for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && has(l)) {
         match last_line_mut(ops, l) {
             Some(Some(d)) => {
                 rename(d);
@@ -556,6 +558,7 @@ pub(crate) fn merge_dirty(d: &mut Dirty, n: Dirty) {
 fn sets_rates(net: &Network, inv: &Op) -> bool {
     match inv {
         Op::Batch(v) => v.iter().any(|o| sets_rates(net, o)),
+        Op::LineShares { .. } => true,
         Op::Line { id, data } => {
             match (data, net.line_data(*id)) {
                 (Some(was), Some(now)) => !was.same_service(&now),
@@ -715,6 +718,27 @@ pub struct TrackWorld {
     /// recomputing spreads on both apply and rollback.
     #[cfg(feature = "track-api")]
     sketch_spreads: Vec<Option<std::sync::Arc<super::net::Spreads>>>,
+    /// T-5003: saved derived share slots across nested `sketch_with_twins` / `unsketch` calls.
+    #[cfg(feature = "track-api")]
+    sketch_shares: Vec<Option<Vec<ShareSlotSnap>>>,
+}
+
+/// T-5003: snapshot of a derived share slot for rollback of trials, refused edits and sketches (never on the undo stack).
+#[derive(Clone)]
+struct ShareSlotSnap {
+    id: u32,
+    share: (u32, u8),
+    data: LineData,
+    tph: [f32; SLOTS],
+    tph_rest: [f32; SLOTS],
+    phase: [f32; SLOTS],
+    split: [f32; SLOTS],
+    pace: [f32; SLOTS],
+    phase_rest: [f32; SLOTS],
+    split_rest: [f32; SLOTS],
+    pace_rest: [f32; SLOTS],
+    back: Option<super::net::RoutedBack>,
+    moves: Vec<Move>,
 }
 
 /// Why an edit that changes what is constructed was refused.
@@ -736,7 +760,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, #[cfg(feature = "track-api")] sketch_spreads: vec![] };
+        let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, #[cfg(feature = "track-api")] sketch_spreads: vec![], #[cfg(feature = "track-api")] sketch_shares: vec![] };
         w.reload_with(merge, true);
         w
     }
@@ -777,6 +801,11 @@ impl TrackWorld {
         }
         // T-4772: each line's platform picks as its path and return stop (a save from before them, or one they drifted in)
         self.net.keep_plats();
+        // T-5003: make/update derived share slots on load/reload when `shares_on` is enabled
+        if self.net.shares_on {
+            self.adopt_twins_to_shares();
+            self.sync_shares_on_load();
+        }
         self.svc.update_all(&self.net);
         self.weekend_as_saved = self.net.rates_from_save && self.net.rest_solved;
         self.pace_in.clear();
@@ -1027,7 +1056,7 @@ impl TrackWorld {
         let (mut phase, mut split) = (vec![], vec![]);
         copy(&self.net, &own, &mut phase, &mut split, &before);
         let todo: Vec<u32> = lines.iter().copied().filter(|&l| own.get(l as usize) == Some(&true)).collect();
-        let twins = self.net.line_twin.iter().enumerate().any(|(t, x)| matches!(x, Twin::Of(_)) && own.get(t) == Some(&true));
+        let twins = (0..n).any(|t| self.net.is_twin(t as u32) && own.get(t) == Some(&true));
         if !todo.is_empty() || twins {
             let counts = self.weekend_own();
             let week = self.swap_in_weekend(&counts);
@@ -2372,6 +2401,7 @@ impl TrackWorld {
     /// shared real network), so the result's `dirty` has no lines, resources or service.
     pub fn trial(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
         let saved = self.net.spread_cache_cloned();
+        let shares_snap = self.snapshot_shares();
         let (r, inv) = match self.commit_with(op, true, false) {
             Ok(v) => v,
             Err(e) => {
@@ -2383,6 +2413,7 @@ impl TrackWorld {
         // whole network twice for a result nobody reads
         // T-5124: skip eager spread recompute on rollback and restore the pre-trial spread cache.
         let _ = self.apply_and_derive_with(inv, false);
+        self.restore_shares(shares_snap);
         self.net.restore_spread_cache(saved);
         Ok(r)
     }
@@ -2391,6 +2422,7 @@ impl TrackWorld {
     /// track that lines run on (T-3059).
     pub fn trial_light<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
         let saved = self.net.spread_cache_cloned();
+        let shares_snap = self.snapshot_shares();
         let (r, inv) = match self.commit_with(op, true, false) {
             Ok(v) => v,
             Err(e) => {
@@ -2400,6 +2432,7 @@ impl TrackWorld {
         };
         let value = inspect(self);
         let _ = self.apply_and_derive_with(inv, false);
+        self.restore_shares(shares_snap);
         self.net.restore_spread_cache(saved);
         Ok((r, value))
     }
@@ -2408,6 +2441,7 @@ impl TrackWorld {
     /// then roll back and restore the pre-trial spread cache (for fast hover previews that ignore cost).
     pub fn trial_check<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<T, Vec<Issue>> {
         let saved = self.net.spread_cache_cloned();
+        let shares_snap = self.snapshot_shares();
         let (inv, _t, _der) = match self.apply_checked(op, true) {
             Ok(v) => v,
             Err(e) => {
@@ -2417,6 +2451,7 @@ impl TrackWorld {
         };
         let value = inspect(self);
         let _ = self.apply_and_derive_with(inv, false);
+        self.restore_shares(shares_snap);
         self.net.restore_spread_cache(saved);
         Ok(value)
     }
@@ -2461,6 +2496,7 @@ impl TrackWorld {
         };
         let issues = if checked { self.check(&t, &der) } else { vec![] };
         self.sketch_spreads.push(saved);
+        self.sketch_shares.push(None);
         if issues.is_empty() {
             return Ok(inv);
         }
@@ -2479,6 +2515,7 @@ impl TrackWorld {
             }
         };
         self.sketch_spreads.push(saved);
+        self.sketch_shares.push(None);
         Ok((inv, der))
     }
     #[cfg(feature = "track-api")]
@@ -2494,6 +2531,7 @@ impl TrackWorld {
             }
         };
         self.sketch_spreads.push(saved);
+        self.sketch_shares.push(None);
         let ops = self.anchor_follow_ops(&der, planned);
         if ops.is_empty() {
             return Ok(inv);
@@ -2504,11 +2542,12 @@ impl TrackWorld {
         })
     }
     #[cfg(feature = "track-api")]
-    /// T-4798: `sketch` (unchecked) followed by `twin_ops`, so turnback planning and cleanup see any created, updated,
-    /// or removed hidden twin line.
+    /// T-4798: `sketch` (unchecked) followed by `twin_ops` (or share rescale + sync when `shares_on`), so turnback
+    /// planning and cleanup see any created, updated, or removed hidden twin / share line.
     pub(crate) fn sketch_with_twins(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
         let saved = self.net.spread_cache_cloned();
-        let (inv, _, _) = match self.apply_and_derive_with(op, false) {
+        let shares_snap = self.snapshot_shares();
+        let (mut inv, _, _) = match self.apply_and_derive_with(op, false) {
             Ok(v) => v,
             Err(e) => {
                 self.net.restore_spread_cache(saved);
@@ -2516,6 +2555,17 @@ impl TrackWorld {
             }
         };
         self.sketch_spreads.push(saved);
+        self.sketch_shares.push(shares_snap);
+        if self.net.shares_on {
+            let ops = self.share_rescale_ops();
+            if !ops.is_empty() {
+                if let Ok((inv2, _, _)) = self.apply_and_derive_with(Op::Batch(ops), false) {
+                    inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
+            self.sync_shares(false, None);
+            return Ok(inv);
+        }
         let ops = self.twin_ops();
         if ops.is_empty() {
             return Ok(inv);
@@ -2528,6 +2578,9 @@ impl TrackWorld {
     #[cfg(feature = "track-api")]
     pub(crate) fn unsketch(&mut self, inv: Op) {
         let _ = self.apply_and_derive_with(inv, false);
+        if let Some(shares_snap) = self.sketch_shares.pop() {
+            self.restore_shares(shares_snap);
+        }
         if let Some(saved) = self.sketch_spreads.pop() {
             self.net.restore_spread_cache(saved);
         }
@@ -2588,9 +2641,11 @@ impl TrackWorld {
     pub fn commit_local(&mut self, op: Op) -> Result<Local, Vec<Issue>> {
         debug_assert!(self.owed_rejoins(), "a click owed with train work it cannot begin again (`owed_rejoins`)");
         let (cost_before, built_before) = self.net.total_and_built_cost();
+        let shares_snap = self.snapshot_shares();
         let (inv, t, der) = self.apply_checked(op, true)?;
         if !t.schedules.is_empty() || !t.weekend.is_empty() || sets_rates(&self.net, &inv) {
             let _ = self.apply_and_derive(inv);
+            self.restore_shares(shares_snap);
             return Ok(Local::Whole);
         }
         let trains = !self.moves_no_train(&t, &der);
@@ -3137,6 +3192,7 @@ impl TrackWorld {
     /// already there (an old save under a newer water mask, say) must not block fixing things nearby.
     fn apply_checked(&mut self, op: Op, checked: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let saved = self.net.spread_cache_cloned();
+        let shares_snap = self.snapshot_shares();
         let again = op.clone();
         let (inv, t, der) = self.apply_rerouted(op, checked)?;
         let issues = if checked { self.check(&t, &der) } else { vec![] };
@@ -3146,6 +3202,7 @@ impl TrackWorld {
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
         let der2 = self.net.derive_with(&t2, false);
+        self.restore_shares(shares_snap);
         self.net.restore_spread_cache(saved);
         self.note_lines(&t2, &der2);
         let before = self.check(&t, &der);
@@ -3579,7 +3636,7 @@ impl TrackWorld {
             }
         }
         // T-3333: lines run on both pairs follow the edit in it, as the reroutes do
-        let ops = if rerouted { self.twin_ops() } else { vec![] };
+        let ops = if rerouted && !self.net.shares_on { self.twin_ops() } else { vec![] };
         if !ops.is_empty() {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
                 merge_derived(&mut t, &mut der, t2, der2);
@@ -3618,6 +3675,20 @@ impl TrackWorld {
                 merge_derived(&mut t, &mut der, t2, der2);
                 inv = Op::Batch(vec![inv2, inv]);
             }
+        }
+        // T-5003: when `shares_on`, rescale player lines whose share count changed (in undo history),
+        // then make/update/remove derived share slots outside undo history (on edits, undo and redo alike)
+        if self.net.shares_on {
+            if rerouted {
+                let ops = self.share_rescale_ops();
+                if !ops.is_empty() {
+                    if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                        merge_derived(&mut t, &mut der, t2, der2);
+                        inv = Op::Batch(vec![inv2, inv]);
+                    }
+                }
+            }
+            self.sync_shares(true, Some((&mut t, &mut der)));
         }
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
         // near again later join as any two stations do
@@ -3716,7 +3787,7 @@ impl TrackWorld {
         lines.dedup();
         lines
             .into_iter()
-            .filter(|&l| net.line_ok(l))
+            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
             .filter_map(|l| {
                 let path = net.line_path(l);
                 let new: Vec<PathEntry> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
@@ -3735,7 +3806,7 @@ impl TrackWorld {
     fn pick_ops(&self) -> Vec<Op> {
         let net = &self.net;
         (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && !net.line_picks(l).is_empty())
+            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && !net.line_picks(l).is_empty())
             .filter_map(|l| {
                 let gone = net.picks_gone(l);
                 if gone.is_empty() {
@@ -3758,7 +3829,7 @@ impl TrackWorld {
         let net = &self.net;
         self.edit_lines(t, der)
             .into_iter()
-            .filter(|&l| net.line_ok(l))
+            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
             .filter_map(|l| {
                 let back = net.back_to_keep(l);
                 (back != net.line_back[l as usize]).then_some(Op::Back { id: l, back })
@@ -3790,7 +3861,7 @@ impl TrackWorld {
         let net = &self.net;
         lines
             .iter()
-            .filter(|&&l| net.line_ok(l))
+            .filter(|&&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
             .filter_map(|&l| {
                 let now = net.plats_now(l);
                 if now == net.line_plats(l) {
@@ -3809,7 +3880,7 @@ impl TrackWorld {
         let net = &self.net;
         lines
             .iter()
-            .filter(|&&l| net.line_ok(l) && !net.line_vias(l).is_empty())
+            .filter(|&&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && !net.line_vias(l).is_empty())
             .filter_map(|&l| {
                 let now = net.vias_now(l);
                 if now == net.line_vias(l) {
@@ -3883,6 +3954,294 @@ impl TrackWorld {
         ops
     }
 
+    /// T-5003: ops rescaling any player line whose share count changed in this edit (in the edit's undo batch
+    /// so undo restores the line's counts and `line_share_count` together; share rows themselves are made
+    /// outside undo history by `sync_shares`).
+    fn share_rescale_ops(&self) -> Vec<Op> {
+        let net = &self.net;
+        if !net.shares_on {
+            return vec![];
+        }
+        let mut ops = vec![];
+        for l in 0..net.line_count() as u32 {
+            if !net.line_ok(l) || net.is_share(l) {
+                continue;
+            }
+            let old_p = net.line_share_n(l);
+            if old_p == 0 {
+                continue;
+            }
+            let Some(mut d) = net.line_data(l) else { continue };
+            let plan = net.share_plan(l);
+            let new_p = (1 + plan.routes.len()).min(u8::MAX as usize) as u8;
+            let stored_count = net.line_share_count.get(l as usize).copied().unwrap_or(0);
+            if new_p != old_p {
+                super::twin::rescale_shares(&mut d, old_p, new_p);
+                d.twin = Twin::Parent { split: new_p > 1 };
+                ops.push(Op::Line { id: l, data: Some(d) });
+                ops.push(Op::LineShares { id: l, shares: new_p });
+            } else if stored_count != new_p {
+                ops.push(Op::LineShares { id: l, shares: new_p });
+            }
+        }
+        ops
+    }
+
+    /// T-5003: adopt any `LTW1` `Twin::Of` slots into `Network::line_share` and initialize
+    /// `line_share_count` for `Twin::Parent` lines (on load/reload when `shares_on` is enabled).
+    fn adopt_twins_to_shares(&mut self) {
+        let n = self.net.line_count();
+        if self.net.line_share.len() < n {
+            self.net.line_share.resize(n, None);
+        }
+        if self.net.line_share_count.len() < n {
+            self.net.line_share_count.resize(n, 0);
+        }
+        let mut counts: std::collections::HashMap<u32, u8> = Default::default();
+        for l in 0..n as u32 {
+            if !self.net.line_ok(l) {
+                continue;
+            }
+            match self.net.line_twin_of(l) {
+                Twin::Of(p) => {
+                    let k = counts.entry(p).or_insert(0);
+                    *k += 1;
+                    self.net.line_share[l as usize] = Some((p, *k));
+                    self.net.line_twin[l as usize] = Twin::None;
+                }
+                Twin::Parent { split } if self.net.line_share_count[l as usize] == 0 => {
+                    self.net.line_share_count[l as usize] = if split { 2 } else { 1 };
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// T-5003: on load/reload (outside undo history), rescale any switched player line whose share count
+    /// changed and sync all derived share slots before services are built.
+    fn sync_shares_on_load(&mut self) {
+        if !self.net.shares_on {
+            return;
+        }
+        let mut rescaled = false;
+        for l in 0..self.net.line_count() as u32 {
+            if !self.net.line_ok(l) || self.net.is_share(l) {
+                continue;
+            }
+            let old_p = self.net.line_share_n(l);
+            if old_p == 0 {
+                continue;
+            }
+            let plan = self.net.share_plan(l);
+            let new_p = (1 + plan.routes.len()).min(u8::MAX as usize) as u8;
+            if new_p != old_p {
+                if let Some(mut d) = self.net.line_data(l) {
+                    super::twin::rescale_shares(&mut d, old_p, new_p);
+                    d.twin = Twin::Parent { split: new_p > 1 };
+                    if self.net.set_line(l, Some(d)).is_ok() {
+                        let _ = self.net.set_line_shares(l, new_p);
+                        rescaled = true;
+                    }
+                }
+            }
+        }
+        if rescaled {
+            let t = self.net.take_touch();
+            self.net.derive(&t);
+        }
+        self.sync_shares(true, None);
+    }
+
+    /// T-5003: make, update or remove derived share slots (`Network::line_share`) for every player line
+    /// with the switch on, outside the undo history. Called at the end of every edit, undo, redo, load and flip.
+    fn sync_shares(&mut self, eager_spread: bool, out: Option<(&mut super::net::Touch, &mut super::net::Derived)>) {
+        if !self.net.shares_on {
+            return;
+        }
+        let has_any = self.net.line_share.iter().any(|s| s.is_some())
+            || (0..self.net.line_count() as u32).any(|l| self.net.line_ok(l) && !self.net.is_share(l) && self.net.line_share_n(l) > 0);
+        if !has_any {
+            return;
+        }
+        let existing: Vec<(u32, u8, u32)> = (0..self.net.line_count() as u32)
+            .filter_map(|s| {
+                if !self.net.line_ok(s) {
+                    return None;
+                }
+                let (p, k) = self.net.line_share_of(s)?;
+                Some((p, k, s))
+            })
+            .collect();
+        let mut plans: Vec<(u32, Vec<super::twin::ShareRoute>)> = vec![];
+        for l in 0..self.net.line_count() as u32 {
+            if !self.net.line_ok(l) || self.net.is_share(l) || self.net.line_share_n(l) == 0 {
+                continue;
+            }
+            let plan = self.net.share_plan(l);
+            if !plan.routes.is_empty() {
+                plans.push((l, plan.routes));
+            }
+        }
+        let mut kept: Vec<u32> = vec![];
+        let mut changed = false;
+        for (l, routes) in plans {
+            let Some(d) = self.net.line_data(l) else { continue };
+            let old_share_count = existing.iter().filter(|x| x.0 == l).count();
+            let same_count = old_share_count == routes.len();
+            for (idx, route) in routes.into_iter().enumerate() {
+                let k = (idx + 1) as u8;
+                let slot = existing.iter().find(|x| x.0 == l && x.1 == k).map(|x| x.2);
+                let was = slot.and_then(|s| self.net.line_data(s));
+                let mut want = super::twin::share_data(l, &d, route.stops, route.path, route.plats, was.as_ref().filter(|_| same_count));
+                match slot {
+                    Some(s) => {
+                        kept.push(s);
+                        if let Some(w) = &was {
+                            want.day = w.day;
+                        }
+                        if was.as_ref().is_some_and(|w| *w != want && LineData { weekend: want.weekend, ..w.clone() } == want) {
+                            if self.net.set_weekend(s, want.weekend).is_ok() {
+                                changed = true;
+                            }
+                        } else if was.as_ref() != Some(&want) {
+                            if self.net.set_line(s, Some(want)).is_ok() {
+                                changed = true;
+                                let back = self.net.back_to_keep(s);
+                                let _ = self.net.set_back(s, back);
+                            }
+                        } else {
+                            let back = self.net.back_to_keep(s);
+                            if self.net.line_back.get(s as usize).cloned().flatten() != back {
+                                let _ = self.net.set_back(s, back);
+                                changed = true;
+                            }
+                        }
+                    }
+                    None => {
+                        let s = self.net.alloc_line();
+                        if self.net.line_share.len() <= s as usize {
+                            self.net.line_share.resize(s as usize + 1, None);
+                        }
+                        self.net.line_share[s as usize] = Some((l, k));
+                        if !self.net.stored_moves(s as usize).is_empty() {
+                            self.set_moves(s as usize, vec![]);
+                        }
+                        if self.net.set_line(s, Some(want)).is_ok() {
+                            kept.push(s);
+                            changed = true;
+                            let back = self.net.back_to_keep(s);
+                            let _ = self.net.set_back(s, back);
+                        } else {
+                            self.net.line_share[s as usize] = None;
+                        }
+                    }
+                }
+            }
+        }
+        // Remove obsolete share slots in reverse id order so `line_free` hands back the same ids on undo
+        let mut gone: Vec<u32> = existing.into_iter().map(|x| x.2).filter(|s| !kept.contains(s)).collect();
+        gone.sort_unstable();
+        for s in gone.into_iter().rev() {
+            if !self.net.stored_moves(s as usize).is_empty() {
+                self.set_moves(s as usize, vec![]);
+            }
+            if self.net.set_line(s, None).is_ok() {
+                changed = true;
+            }
+        }
+        if changed {
+            let t2 = self.net.take_touch();
+            let der2 = self.net.derive_with(&t2, eager_spread);
+            self.note_lines(&t2, &der2);
+            if let Some((t, der)) = out {
+                merge_derived(t, der, t2, der2);
+            }
+        }
+    }
+
+    /// T-5003: snapshot live derived share slots before a trial, checked edit or sketch so a rollback
+    /// restores them bit for bit (none when `shares_on` is off).
+    fn snapshot_shares(&self) -> Option<Vec<ShareSlotSnap>> {
+        if !self.net.shares_on {
+            return None;
+        }
+        let n = &self.net;
+        let z = [0.0; SLOTS];
+        let mut out = vec![];
+        for id in 0..n.line_count() as u32 {
+            if !n.line_ok(id) {
+                continue;
+            }
+            let Some(share) = n.line_share_of(id) else { continue };
+            let Some(data) = n.line_data(id) else { continue };
+            let i = id as usize;
+            out.push(ShareSlotSnap {
+                id,
+                share,
+                data,
+                tph: n.line_tph.get(i).copied().unwrap_or(z),
+                tph_rest: n.line_tph_rest.get(i).copied().unwrap_or(z),
+                phase: n.line_phase.get(i).copied().unwrap_or(z),
+                split: n.line_split.get(i).copied().unwrap_or(SPLIT_NONE),
+                pace: n.line_pace.get(i).copied().unwrap_or(z),
+                phase_rest: n.line_phase_rest.get(i).copied().unwrap_or(z),
+                split_rest: n.line_split_rest.get(i).copied().unwrap_or(SPLIT_NONE),
+                pace_rest: n.line_pace_rest.get(i).copied().unwrap_or(z),
+                back: n.line_back.get(i).cloned().flatten(),
+                moves: n.stored_moves(i).to_vec(),
+            });
+        }
+        Some(out)
+    }
+
+    /// T-5003: restore derived share slots from `snapshot_shares` after rolling back a trial, refused edit or sketch.
+    fn restore_shares(&mut self, snap: Option<Vec<ShareSlotSnap>>) {
+        let Some(want) = snap else { return };
+        if want.is_empty() && !self.net.line_share.iter().any(|s| s.is_some()) {
+            return;
+        }
+        let want_ids: Vec<u32> = want.iter().map(|s| s.id).collect();
+        let mut gone: Vec<u32> = (0..self.net.line_count() as u32)
+            .filter(|&id| self.net.line_ok(id) && self.net.is_share(id) && !want_ids.contains(&id))
+            .collect();
+        gone.sort_unstable();
+        let mut changed = false;
+        for s in gone.into_iter().rev() {
+            if !self.net.stored_moves(s as usize).is_empty() {
+                self.set_moves(s as usize, vec![]);
+            }
+            if self.net.set_line(s, None).is_ok() {
+                changed = true;
+            }
+        }
+        for s in want {
+            let i = s.id as usize;
+            if self.net.line_share.len() <= i {
+                self.net.line_share.resize(i + 1, None);
+            }
+            self.net.line_share[i] = Some(s.share);
+            let _ = self.net.set_line(s.id, Some(s.data));
+            self.net.line_tph[i] = s.tph;
+            put_at(&mut self.net.line_tph_rest, i, s.tph_rest, [0.0; SLOTS]);
+            put_at(&mut self.net.line_phase, i, s.phase, [0.0; SLOTS]);
+            put_at(&mut self.net.line_split, i, s.split, SPLIT_NONE);
+            put_at(&mut self.net.line_pace, i, s.pace, [0.0; SLOTS]);
+            put_at(&mut self.net.line_phase_rest, i, s.phase_rest, [0.0; SLOTS]);
+            put_at(&mut self.net.line_split_rest, i, s.split_rest, SPLIT_NONE);
+            put_at(&mut self.net.line_pace_rest, i, s.pace_rest, [0.0; SLOTS]);
+            let _ = self.net.set_back(s.id, s.back);
+            if !s.moves.is_empty() || i < self.net.line_moves.len() {
+                self.set_moves(i, s.moves);
+            }
+            changed = true;
+        }
+        if changed {
+            let t2 = self.net.take_touch();
+            let der2 = self.net.derive_with(&t2, false);
+            self.note_lines(&t2, &der2);
+        }
+    }
+
     /// T-4547: per line a nudge moves the phase of (or whose parent's it does, for a twin), its stored moves before and as they
     /// stand once the nudge has moved their departures: a move of a departure in a slot whose phase moves by `d` has its key
     /// moved by `d` (the 7:32 stays the 7:32 the row now runs). Moves of a departure no slot of the nudge sets, and moves
@@ -3895,8 +4254,7 @@ impl TrackWorld {
             if d.abs() < 1e-6 {
                 continue;
             }
-            let twins = (0..self.net.line_count() as u32).filter(|&t| self.net.line_ok(t) && self.net.line_twin_of(t) == Twin::Of(x.line));
-            for t in std::iter::once(x.line).chain(twins) {
+            for t in self.net.line_shares(x.line) {
                 let l = t as usize;
                 let i = match out.iter().position(|o| o.0 == t) {
                     Some(i) => i,
@@ -3928,22 +4286,24 @@ impl TrackWorld {
         out
     }
 
-    /// T-3333: each twin's departures half a headway after its parent's, level by level, so the two
-    /// pairs' trains take even turns (the spacing places them as separate lines, which share nothing).
+    /// T-3333, T-5003: each twin or share's departures `k / n` of a headway after its parent's, level by
+    /// level, so the parallel tracks' trains take even turns (the spacing places them as separate lines,
+    /// which share nothing).
     fn pin_twin_phases(&mut self) {
         let n = self.net.line_count();
-        if !self.net.line_twin.iter().any(|t| matches!(t, Twin::Of(_))) {
+        if !self.net.line_twin.iter().any(|t| matches!(t, Twin::Of(_))) && !self.net.line_share.iter().any(|s| s.is_some()) {
             return;
         }
         self.net.line_phase.resize(self.net.line_phase.len().max(n), [0.0; SLOTS]);
         for t in 0..n {
-            let Twin::Of(p) = self.net.line_twin_of(t as u32) else { continue };
+            let Some((p, k, total)) = self.net.share_slot_of(t as u32) else { continue };
             if !self.net.line_ok(t as u32) || !self.net.line_ok(p) {
                 continue;
             }
             let pp = self.net.line_phase_of(p);
             let tph = self.net.line_tph[p as usize];
-            self.net.line_phase[t] = std::array::from_fn(|lev| if tph[lev] > 0.0 { pp[lev] + 1800.0 / tph[lev] } else { pp[lev] });
+            let frac = (3600.0 * k as f64 / total as f64) as f32;
+            self.net.line_phase[t] = std::array::from_fn(|lev| if tph[lev] > 0.0 { pp[lev] + frac / tph[lev] } else { pp[lev] });
         }
     }
 
@@ -3981,6 +4341,9 @@ impl TrackWorld {
         // T-4033: a double's tracks swap ways with the side, so each entry takes the track that runs its way now
         let mut rekeyed = false;
         for l in 0..self.net.line_count() as u32 {
+            if self.net.shares_on && self.net.is_share(l) {
+                continue;
+            }
             let Some(mut d) = self.net.line_data(l).filter(|_| self.net.line_ok(l)) else { continue };
             let path: Vec<PathEntry> = d.path.iter().map(|&p| self.net.rekeyed(p).unwrap_or(p)).collect();
             if path != d.path {
@@ -4000,7 +4363,7 @@ impl TrackWorld {
         let net = &self.net;
         for l in 0..net.line_count() as u32 {
             let li = l as usize;
-            if !net.line_ok(l) || !net.line_broken[li] || was_broken.get(li).copied().unwrap_or(false) {
+            if !net.line_ok(l) || (net.shares_on && net.is_share(l)) || !net.line_broken[li] || was_broken.get(li).copied().unwrap_or(false) {
                 continue;
             }
             let stops = net.line_stops(l);
@@ -4025,12 +4388,22 @@ impl TrackWorld {
             self.undo.clear();
             self.redo.clear();
         }
-        // T-3333: lines on both pairs follow the flip, as after any edit
-        let tw = self.twin_ops();
-        if !tw.is_empty() && self.apply_and_derive(Op::Batch(tw)).is_ok() {
-            self.reload();
-            self.undo.clear();
-            self.redo.clear();
+        // T-3333, T-5003: lines on parallel tracks follow the flip, as after any edit
+        if self.net.shares_on {
+            let has_shares = self.net.line_share.iter().any(|s| s.is_some())
+                || (0..self.net.line_count() as u32).any(|l| self.net.line_ok(l) && !self.net.is_share(l) && self.net.line_share_n(l) > 0);
+            if has_shares {
+                self.reload();
+                self.undo.clear();
+                self.redo.clear();
+            }
+        } else {
+            let tw = self.twin_ops();
+            if !tw.is_empty() && self.apply_and_derive(Op::Batch(tw)).is_ok() {
+                self.reload();
+                self.undo.clear();
+                self.redo.clear();
+            }
         }
         (reversed, moved, broken)
     }
@@ -4062,7 +4435,7 @@ impl TrackWorld {
         let mut ops = vec![];
         for l in lines {
             let li = l as usize;
-            if !net.line_ok(l) || !net.line_broken[li] || broken.get(li).copied().unwrap_or(false) || net.is_bus(l) || net.is_ferry(l) || !net.line_path(l).iter().all(|&p| net.edge_ok(path_edge(p))) {
+            if !net.line_ok(l) || (net.shares_on && net.is_share(l)) || !net.line_broken[li] || broken.get(li).copied().unwrap_or(false) || net.is_bus(l) || net.is_ferry(l) || !net.line_path(l).iter().all(|&p| net.edge_ok(path_edge(p))) {
                 continue;
             }
             let stops = net.line_stops(l);
@@ -4186,6 +4559,8 @@ impl TrackWorld {
                 // T-5116: preserve an Exact daily timetable across deletion (undo restores it) and swap
                 // directions when a two-way line's stops are reversed
                 let was_daily = self.net.daily_of(id as usize).cloned();
+                // T-5003: preserve stored share count across line deletion so undo restores it
+                let was_shares = if gone { self.net.line_share_count.get(id as usize).copied().unwrap_or(0) } else { 0 };
                 let swapped_daily = if reversed {
                     was_daily.as_ref().filter(|_| !data.as_ref().is_some_and(|d| d.one_way)).map(|d| {
                         let mut next = (**d).clone();
@@ -4217,6 +4592,9 @@ impl TrackWorld {
                 if gone {
                     if let Some(daily) = was_daily {
                         back.push(Op::DailySchedule { id, daily: Some(daily) });
+                    }
+                    if was_shares > 0 {
+                        back.push(Op::LineShares { id, shares: was_shares });
                     }
                 } else if let Some(next) = swapped_daily {
                     let prev = self.net.set_daily(id as usize, Some(next));
@@ -4260,6 +4638,7 @@ impl TrackWorld {
                 }
                 Op::DailySchedule { id, daily: n.set_daily(id as usize, daily) }
             }
+            Op::LineShares { id, shares } => Op::LineShares { id, shares: n.set_line_shares(id, shares)? },
             Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },
             Op::TrainCounts { id, trains, tph } => {
@@ -4484,7 +4863,7 @@ fn same_issue(a: &Issue, b: &Issue) -> bool {
 }
 
 fn lines_using(n: &Network, e: u32) -> Vec<u32> {
-    (0..n.line_count() as u32).filter(|&l| n.line_ok(l) && n.line_path(l).iter().any(|&p| path_edge(p) == e)).collect()
+    (0..n.line_count() as u32).filter(|&l| n.line_ok(l) && !(n.shares_on && n.is_share(l)) && n.line_path(l).iter().any(|&p| path_edge(p) == e)).collect()
 }
 
 #[cfg(test)]

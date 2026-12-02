@@ -2,19 +2,36 @@
 //! app asks to show one line for the two.
 
 use super::*;
-use crate::track::twin::{double, Twin};
+use crate::track::twin::{double, rescale_shares, Twin};
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// Switch line `line`'s trains onto both pairs of quad track, or back onto one. On: the switch
-    /// is stored, and where the line can run on both its hidden twin is made in the same edit, the
-    /// line keeping one pair's trains; off: the twin goes and the line takes the whole line's back.
-    /// One undoable edit.
+    /// Switch line `line`'s trains onto both pairs of quad track (or every parallel track when `shares_on`),
+    /// or back onto one. On: the switch is stored, and where the line can run on multiple tracks its hidden
+    /// twin / share slots are made in the same edit, the line keeping one share's trains; off: the shares go
+    /// and the line takes the whole line's back. One undoable edit.
     pub fn set_line_pairs(&mut self, line: u32, on: bool) -> u32 {
         let net = &self.w.net;
         let Some(mut d) = net.line_data(line).filter(|d| d.bus.is_none() && d.ferry.is_none() && !net.is_twin(line) && (!on || net.daily_of(line as usize).is_none())) else {
             return self.refuse(Issue::NoSuchLine { line });
         };
+        if net.shares_on {
+            let n = net.line_share_n(line);
+            match (n > 0, on) {
+                (true, true) | (false, false) => return 0,
+                (true, false) => {
+                    if n > 1 {
+                        rescale_shares(&mut d, n, 1);
+                    }
+                    d.twin = Twin::None;
+                    return self.run_line_turnbacks(line, d, Some(Op::LineShares { id: line, shares: 0 }));
+                }
+                (false, true) => {
+                    d.twin = Twin::Parent { split: false };
+                    return self.run_line_turnbacks(line, d, Some(Op::LineShares { id: line, shares: 1 }));
+                }
+            }
+        }
         match (d.twin, on) {
             (Twin::Parent { .. }, true) | (Twin::None, false) => return 0,
             (Twin::Parent { split }, false) => {
@@ -28,9 +45,16 @@ impl TrackApi {
         self.run_line_turnbacks(line, d, None)
     }
 
-    /// 0 the switch off, 1 the line runs on both pairs, 2 the switch is on and it runs on one pair
+    /// 0 the switch off, 1 the line runs on multiple tracks, 2 the switch is on and it runs on one track
     /// for now (`line_pairs_why`).
     pub fn line_pairs(&self, line: u32) -> u32 {
+        if self.w.net.shares_on {
+            return match self.w.net.line_share_n(line) {
+                0 => 0,
+                1 => 2,
+                _ => 1,
+            };
+        }
         match self.w.net.line_twin_of(line) {
             Twin::Parent { split: true } => 1,
             Twin::Parent { split: false } => 2,
@@ -38,10 +62,15 @@ impl TrackApi {
         }
     }
 
-    /// Whether line `line` could run on both pairs now (the app offers the switch only then, or while
+    /// Whether line `line` could run on multiple tracks now (the app offers the switch only then, or while
     /// it is on).
     pub fn line_pairs_ok(&self, line: u32) -> bool {
         let net = &self.w.net;
+        if net.shares_on {
+            return !net.is_twin(line)
+                && net.daily_of(line as usize).is_none()
+                && (net.line_share_n(line) > 1 || !net.share_plan(line).routes.is_empty());
+        }
         !net.is_twin(line) && net.daily_of(line as usize).is_none() && (net.line_twin_of(line) == (Twin::Parent { split: true }) || net.twin_plan(line).is_ok())
     }
 
@@ -79,11 +108,12 @@ impl TrackApi {
         out
     }
 
-    /// The line a hidden twin runs the other pair for, else -1.
+    /// The line a hidden twin or derived share runs for, else -1.
     pub fn line_twin_of(&self, line: u32) -> i32 {
-        match self.w.net.line_twin_of(line) {
-            Twin::Of(p) if self.w.net.line_ok(line) => p as i32,
-            _ => -1,
+        if self.w.net.line_ok(line) && self.w.net.is_twin(line) {
+            self.w.net.line_parent(line) as i32
+        } else {
+            -1
         }
     }
 }

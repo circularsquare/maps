@@ -13,7 +13,6 @@ use super::loops::{LoopPlan, CUT_ROOM_M, RUN_OUT_M};
 use super::net::{EdgeData, Issue, Network, PlatformAt, PlatformsAt, StationData, FACE_LEFT, FACE_RIGHT};
 use super::params::{TrackKind, SPREAD_CLEAR_M};
 use super::tracks::{Join, TrackRec, Tracks, MAX_TRACKS};
-use super::twin::Twin;
 use super::upgrades;
 use super::world::{Op, TrackWorld};
 
@@ -471,7 +470,7 @@ impl TrackWorld {
                 let _ = self.apply_and_derive(Op::Station { node: n, data: Some(d) });
             }
         }
-        let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && self.net.line_twin_of(l) == Twin::None).map(|l| (l, self.net.line_tph[l as usize])).collect();
+        let rates: Vec<(u32, _)> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && !self.net.is_twin(l) && self.net.line_share_n(l) == 0).map(|l| (l, self.net.line_tph[l as usize])).collect();
         let mut laid = 0;
         for n in stations {
             let ran: Vec<u32> = (0..self.net.line_count() as u32).filter(|&l| self.net.line_ok(l) && self.net.check_line(l).is_ok()).collect();
@@ -493,7 +492,7 @@ impl TrackWorld {
             }
         }
         for (l, r) in rates {
-            if self.net.line_ok(l) && self.net.line_twin_of(l) == Twin::None {
+            if self.net.line_ok(l) && !self.net.is_twin(l) && self.net.line_share_n(l) == 0 {
                 self.net.line_tph[l as usize] = r;
             }
         }

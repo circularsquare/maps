@@ -796,7 +796,7 @@ impl TrackApi {
         }
         for l in 0..net.line_count() as u32 {
             let on_forward = |piece: u32| forward.iter().any(|f| f.0 == piece);
-            if !net.line_ok(l) || !(net.line_path(l).iter().any(|&p| on_forward(crate::track::net::path_edge(p))) || net.line_vias(l).iter().any(|v| on_forward(v.piece))) {
+            if !net.line_ok(l) || (net.shares_on && net.is_share(l)) || !(net.line_path(l).iter().any(|&p| on_forward(crate::track::net::path_edge(p))) || net.line_vias(l).iter().any(|v| on_forward(v.piece))) {
                 continue;
             }
             let mut ld = net.line_data(l)?;

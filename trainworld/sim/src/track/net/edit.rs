@@ -378,8 +378,9 @@ impl Network {
                 self.line_cars[i] = d.cars;
                 self.line_fast[i] = d.fast;
                 self.line_hand[i] = d.hand && d.bus.is_none() && d.ferry.is_none();
-                self.line_exact[i] = d.exact && d.bus.is_none() && d.ferry.is_none() && !matches!(d.twin, super::twin::Twin::Of(_));
-                self.line_vias[i] = if d.bus.is_some() || d.ferry.is_some() || matches!(d.twin, super::twin::Twin::Of(_)) { vec![] } else { d.vias };
+                let is_share = matches!(d.twin, super::twin::Twin::Of(_)) || self.is_share(id);
+                self.line_exact[i] = d.exact && d.bus.is_none() && d.ferry.is_none() && !is_share;
+                self.line_vias[i] = if d.bus.is_some() || d.ferry.is_some() || is_share { vec![] } else { d.vias };
                 self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| d.stops.contains(&x.0)).collect() };
                 self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &d.ones) };
                 self.line_plats[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { super::tidy_plats(&d.plats, &d.stops) };
@@ -395,6 +396,9 @@ impl Network {
                 self.line_fare_dist[i] = d.fare_dist;
                 self.line_weekend[i] = d.weekend;
                 self.line_twin[i] = if d.bus.is_some() || d.ferry.is_some() { Default::default() } else { d.twin };
+                if d.bus.is_some() || d.ferry.is_some() {
+                    self.line_share_count[i] = 0;
+                }
                 self.line_bus[i] = d.bus;
                 if let Some(r) = self.line_bus[i].as_mut() {
                     r.only.retain(|x| super::only_valid(x.1));
@@ -435,6 +439,8 @@ impl Network {
                 self.set_autospace(i, false);
                 self.set_daily(i, None);
                 self.line_twin[i] = Default::default();
+                self.line_share[i] = None;
+                self.line_share_count[i] = 0;
                 self.line_rows[i] = 0;
                 self.line_x[i] = Extra::default();
                 self.line_bus[i] = None;
@@ -516,10 +522,10 @@ impl Network {
             Some(id) if !self.line_ok(id) => return Err(Issue::NoSuchLine { line: id }),
             _ => return Err(Issue::LineSchedule { line: line.unwrap_or(u32::MAX) }),
         };
-        // a twin follows its line (`rows`)
+        // a twin or share follows its line (`rows`)
         let moved: Vec<u32> = (0..self.line_count() as u32).filter(|&l| self.line_ok(l) && match line {
             None => true,
-            Some(id) => l == id || self.line_twin_of(l) == super::twin::Twin::Of(id),
+            Some(id) => self.line_parent(l) == id,
         }).collect();
         self.touch.schedules.extend(moved);
         Ok(old)
@@ -536,6 +542,22 @@ impl Network {
         let old = std::mem::replace(&mut self.line_x[id as usize], x);
         self.touch.schedules.push(id);
         self.touch.weekend.push(id);
+        Ok(old)
+    }
+
+    /// T-5003: set line `id`'s stored share count (`line_share_count`); returns the old value.
+    pub fn set_line_shares(&mut self, id: u32, shares: u8) -> Result<u8, Issue> {
+        if !self.line_ok(id) {
+            return Err(Issue::NoSuchLine { line: id });
+        }
+        let i = id as usize;
+        if self.line_share_count.len() <= i {
+            self.line_share_count.resize(i + 1, 0);
+        }
+        let old = std::mem::replace(&mut self.line_share_count[i], shares);
+        if old != shares {
+            self.touch.lines.push(id);
+        }
         Ok(old)
     }
 

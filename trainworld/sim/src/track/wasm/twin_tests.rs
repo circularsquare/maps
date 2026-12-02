@@ -819,3 +819,344 @@ fn t5002_share_exports_hide_twin_identity() {
         assert!(rel.is_empty(), "{name}: own twin is not returned by line_related: {rel:?}");
     }
 }
+
+// ---- T-5003: line shares in the sim behind `Network::shares_on` (stage 4 of T-4986)
+
+/// A 4 km stretch of `tracks` tracks as one piece, with 3 stations (West, Mid, East), `mid_plats`
+/// platforms at Mid and `tracks` at West and East, with `shares_on = true`.
+fn multi_track_line(tracks: u8, mid_plats: u8) -> (TrackApi, u32, Vec<u32>, u32) {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.set_route_tangent(true);
+    a.w.net.shares_on = true;
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], tracks, false), 0, "{}", a.issues());
+    let e = track_at(&a, 2000.0, 0.0);
+    assert_eq!(a.w.net.edge_recs[e as usize].n(), tracks, "one piece of {tracks}");
+    let mut stops = vec![];
+    for (x, name, plats) in [(500.0, "West", tracks), (2000.0, "Mid", mid_plats), (3500.0, "East", tracks)] {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, plats, x, 0.0), 0, "{}", a.issues());
+        a.settle_owed();
+        let n = &a.w.net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize]);
+        let s = (0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.platform_len(k) > 0).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap();
+        assert_eq!(n.node_platforms(s).count(), plats as usize, "{name}: {plats} platforms");
+        stops.push(s);
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0xff0000, "S".into()), 0, "{}", a.issues());
+    (a, l, stops, e)
+}
+
+/// T-5003: with `shares_on = true`, both baseline fixtures (old two-pair beside and one-piece quad)
+/// and both stored `LTW1` saves produce the exact same digests as with `shares_on = false`.
+#[test]
+fn t5003_digests_match_with_shares_on_and_off() {
+    // 1) Old two-pair quad built with shares_on = true
+    let (mut a, l, _) = quad_line();
+    a.w.net.shares_on = true;
+    for x in [500.0, 2000.0, 3500.0] {
+        station(&mut a, x, QUAD_SPACING, "x");
+    }
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
+    let t = a.line_twin(l) as u32;
+    assert!(a.w.net.is_share(t) && a.w.net.line_twin_of(t) == Twin::None, "derived share slot, not Twin::Of");
+    assert_eq!(digest_of(a, l, "beside"), BESIDE_DIGEST);
+
+    // 2) One-piece 4-track quad built with shares_on = true
+    let (mut a, l, _, _) = multi_track_line(4, 4);
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
+    let t = a.line_twin(l) as u32;
+    assert!(a.w.net.is_share(t) && a.w.net.line_twin_of(t) == Twin::None);
+    assert_eq!(digest_of(a, l, "piece"), PIECE_DIGEST);
+
+    // 3) Stored old-format LTW1 saves loaded with shares_on = true
+    for (name, bytes) in SAVES {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.w.net.shares_on = true;
+        assert!(a.load(bytes), "{name}");
+        assert!(a.w.net.shares_on, "shares_on preserved across load");
+        let l = a.w.net.player_lines().next().unwrap();
+        assert_eq!(a.line_pairs(l), 1, "{name}: {:?}", a.line_pairs_why(l));
+        let t = a.line_twin(l) as u32;
+        assert!(a.w.net.is_share(t) && a.w.net.line_twin_of(t) == Twin::None, "{name}: adopted into line_share");
+        assert_eq!(digest_of(a, l, name), if name == "beside" { BESIDE_DIGEST } else { PIECE_DIGEST }, "{name}");
+    }
+}
+
+/// T-5003: a 6-track station line runs 3 shares a third of a headway apart on disjoint tracks (weekdays
+/// and weekends), rounds counts up to a multiple of 3 (call 2), survives a running-side flip, and
+/// removes/restores all shares on line delete + undo.
+#[test]
+fn t5003_six_track_line_runs_three_shares_third_headway_apart() {
+    let (mut a, l, _, _) = multi_track_line(6, 6);
+    assert!(a.line_pairs_ok(l), "{:?}", a.w.net.share_plan(l));
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
+    assert!(a.line_pairs_why(l).is_empty());
+    let shares = a.w.net.line_shares(l);
+    assert_eq!(shares.len(), 3, "3 shares on 6 tracks: {shares:?}");
+    let (s1, s2) = (shares[1], shares[2]);
+    assert_eq!(a.w.net.line_share_of(s1), Some((l, 1)));
+    assert_eq!(a.w.net.line_share_of(s2), Some((l, 2)));
+    assert_eq!(a.line_twin_of(s1), l as i32);
+    assert_eq!(a.line_twin_of(s2), l as i32);
+    assert_eq!(a.w.net.player_lines().collect::<Vec<_>>(), vec![l]);
+
+    // All 3 shares on completely disjoint tracks and distinct platforms at every stop
+    for i in 0..3 {
+        assert!(a.w.net.check_line(shares[i]).is_ok() && a.w.svc.lines[shares[i] as usize].ok);
+        for j in (i + 1)..3 {
+            let (pi, pj) = (a.w.net.line_path(shares[i]), a.w.net.line_path(shares[j]));
+            assert!(pi.iter().all(|p| !pj.contains(p)), "shares {i} and {j} must use disjoint tracks");
+            let (pli, plj) = (a.w.net.line_plats(shares[i]), a.w.net.line_plats(shares[j]));
+            assert_eq!(pli.len(), 4);
+            for &(s, side, place) in pli {
+                let other = plj.iter().find(|x| (x.0, x.1) == (s, side)).map(|x| x.2);
+                assert!(other.is_some_and(|o| o != place), "shares {i} and {j} collide at station {s} side {side}");
+            }
+        }
+    }
+
+    // [6, 4, 2] split over 3 shares -> [2, 2, 1] each -> whole [6, 6, 3]
+    for &s in &shares {
+        assert_eq!(trains(&a, s), [2, 2, 1]);
+    }
+    assert_eq!(a.line_totals(l)[..3], [6.0, 6.0, 3.0]);
+
+    // Departures a third of a headway apart at every active demand level (HIGH, MEDIUM, LOW)
+    let (p0, p1, p2) = (a.w.net.line_phase_of(l), a.w.net.line_phase_of(s1), a.w.net.line_phase_of(s2));
+    let tph = a.w.net.line_tph[l as usize];
+    for lev in [HIGH, MEDIUM, LOW] {
+        assert!(tph[lev] > 0.0, "slot {lev}: {tph:?}");
+        let h = 3600.0 / tph[lev] as f64;
+        let d1 = (p1[lev] as f64 - p0[lev] as f64).rem_euclid(h);
+        let d2 = (p2[lev] as f64 - p0[lev] as f64).rem_euclid(h);
+        assert!((d1 - h / 3.0).abs() < 1.0, "level {lev} share 1: {d1} of {h}");
+        assert!((d2 - 2.0 * h / 3.0).abs() < 1.0, "level {lev} share 2: {d2} of {h}");
+    }
+
+    // Call 2: 7 trains on 3 tracks round up to 3 + 3 + 3 = 9
+    assert_eq!(a.set_train_counts(l, 7, 4, 2), 0, "{}", a.issues());
+    for &s in &shares {
+        assert_eq!(trains(&a, s), [3, 2, 1]);
+    }
+    assert_eq!(a.line_totals(l)[..3], [9.0, 6.0, 3.0]);
+    assert!(a.step_is_service(false), "share rows stay out of undo history");
+
+    // Weekends: third of a headway apart too, and whole-line weekend rates sum all 3 shares
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.set_line_weekend_counts(l, 6, 3, 3), 0, "{}", a.issues());
+    assert!(a.step_is_service(false));
+    assert_eq!(a.line_weekend(l)[2..5], [6.0, 3.0, 3.0]);
+    let l0 = a.w.svc.lattice(&a.w.net, l as usize).unwrap();
+    let l1 = a.w.svc.lattice(&a.w.net, s1 as usize).unwrap();
+    let l2 = a.w.svc.lattice(&a.w.net, s2 as usize).unwrap();
+    let wh = 3600.0 / l0.rest_tph[HIGH] as f64;
+    assert!(((l1.rest_phase[HIGH] - l0.rest_phase[HIGH]).rem_euclid(wh) - wh / 3.0).abs() < 1.0);
+    assert!(((l2.rest_phase[HIGH] - l0.rest_phase[HIGH]).rem_euclid(wh) - 2.0 * wh / 3.0).abs() < 1.0);
+    let rest = a.line_tph_rest(l);
+    assert!((rest[HIGH] - (l0.rest_tph[HIGH] + l1.rest_tph[HIGH] + l2.rest_tph[HIGH])).abs() < 1e-3);
+
+    // Deleting the line removes all shares; undo restores all 3 shares with the same ids
+    assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+    assert!(!a.w.net.line_ok(l) && !a.w.net.line_ok(s1) && !a.w.net.line_ok(s2));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l), vec![l, s1, s2]);
+    assert!(a.w.svc.lines[s1 as usize].ok && a.w.svc.lines[s2 as usize].ok);
+
+    // Running-side flip keeps all 3 shares valid
+    a.flip_right_hand();
+    assert_eq!(a.w.net.line_shares(l).len(), 3);
+    assert_eq!(a.line_pairs(l), 1, "{:?}", a.line_pairs_why(l));
+    for s in a.w.net.line_shares(l) {
+        assert!(a.w.net.check_line(s).is_ok() && a.w.svc.lines[s as usize].ok);
+    }
+}
+
+/// T-5003: a stop with only 2 platforms its way caps shares at 2 (g6), and a track whose purpose
+/// closes it to the line is skipped (T-3973).
+#[test]
+fn t5003_stop_platforms_and_track_purpose_cap_shares() {
+    // Mid has 4 platforms (2 its way) while West & East have 6 -> 2 shares, no refusal reason
+    let (mut a, l, _, _) = multi_track_line(6, 4);
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l).len(), 2);
+    assert_eq!(a.line_pairs(l), 1);
+    assert!(a.line_pairs_why(l).is_empty(), "fewest platforms at any stop is 2, not a refusal");
+
+    // 6-track line where one eastbound track not used by `l` is reserved for another line -> 2 shares
+    let (mut a, l, stops, e) = multi_track_line(6, 6);
+    let other = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(other, &stops, 2, 2, 2, 30.0, 180.0, 0, 0x00ff00, "O".into()), 0, "{}", a.issues());
+    let used_keys: Vec<u8> = a.w.net.line_path(l).iter().map(|&p| crate::track::net::path_key(p)).collect();
+    let unused_slot = (0..6u8).find(|&s| {
+        let key = a.w.net.edge_recs[e as usize].recs()[s as usize].key;
+        !used_keys.contains(&key) && a.w.net.slot_ways(e)[s as usize] == crate::track::compile::WAY_AB
+    }).unwrap();
+    assert_eq!(a.set_tracks_purpose(&[e], &[unused_slot], &[other], false), 0, "{}", a.issues());
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l).len(), 2, "closed track skipped: 2 shares");
+    assert_eq!(a.line_pairs(l), 1);
+    assert!(a.line_pairs_why(l).is_empty());
+}
+
+/// Three connected 6-track pieces (`0..2000`, `2000..3000`, `3000..4500`) made by splitting one piece
+/// so `e_mid` stays a separate stationless section between Mid and East.
+fn three_piece_six_track(trains_l: [u32; 3]) -> (TrackApi, u32, u32, Vec<u32>, u32, u32, u32) {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.set_route_tangent(true);
+    a.w.net.shares_on = true;
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4500.0, 0.0, 0.0], &[], 6, false), 0, "{}", a.issues());
+    let e0 = track_at(&a, 1000.0, 0.0);
+    let (n1, e_mid) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+    a.w.apply(Op::Split { edge: e0, s: 2000.0, node: n1, new_edge: e_mid }).unwrap();
+    let (n2, e2) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
+    a.w.apply(Op::Split { edge: e_mid, s: 1000.0, node: n2, new_edge: e2 }).unwrap();
+    assert!(e0 != e_mid && e_mid != e2, "three distinct 6-track pieces");
+    let mut stops = vec![];
+    for (edge, x, name) in [(e0, 500.0, "West"), (e0, 1500.0, "Mid"), (e2, 3750.0, "East")] {
+        assert_eq!(a.add_station_as(3, edge, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 6, x, 0.0), 0, "{}", a.issues());
+        a.settle_owed();
+        let n = &a.w.net;
+        let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize]);
+        stops.push((0..n.node_count() as u32).filter(|&k| n.node_ok(k) && n.platform_len(k) > 0).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap());
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, trains_l[0], trains_l[1], trains_l[2], 30.0, 180.0, 0, 0xff0000, "S6".into()), 0, "{}", a.issues());
+    let other = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(other, &stops, 2, 2, 2, 30.0, 180.0, 0, 0x00ff00, "O".into()), 0, "{}", a.issues());
+    (a, l, other, stops, e0, e_mid, e2)
+}
+
+/// T-5003 (call 3): when all stops have 3 platforms each way (`most == 3`) but one hop blocks the
+/// third share, the line runs on the 2 shares that can reach every stop and reports why not 3.
+#[test]
+fn t5003_call3_fewer_shares_when_one_hop_blocks_third() {
+    let (mut a, l, other, _, _, e_mid, _) = three_piece_six_track([6, 4, 2]);
+
+    // Close one eastbound track on the stationless bridge piece `e_mid` (hop 1: Mid -> East) to `l`
+    let used_keys: Vec<u8> = a.w.net.line_path(l).iter().filter(|&&p| crate::track::net::path_edge(p) == e_mid).map(|&p| crate::track::net::path_key(p)).collect();
+    let block_slot = (0..6u8).find(|&s| {
+        let key = a.w.net.edge_recs[e_mid as usize].recs()[s as usize].key;
+        !used_keys.contains(&key) && a.w.net.slot_ways(e_mid)[s as usize] == crate::track::compile::WAY_AB
+    }).unwrap();
+    assert_eq!(a.set_tracks_purpose(&[e_mid], &[block_slot], &[other], false), 0, "{}", a.issues());
+
+    let plan = a.w.net.share_plan(l);
+    assert_eq!(plan.most, 3, "every stop still has 3 open platforms each way");
+    assert_eq!(plan.routes.len(), 1, "2 shares total can get through");
+    assert_eq!(plan.why, Some(crate::track::twin::Why::Hop(1)), "reports hop 1 as why not 3");
+
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(l), 1, "running on 2 shares");
+    assert_eq!(a.w.net.line_shares(l).len(), 2);
+    assert_eq!(a.line_pairs_why(l), vec![2.0, 1.0], "panel told why not 3");
+    assert_eq!(trains(&a, l), [3, 2, 1], "split over the 2 running shares, not 3");
+}
+
+/// T-5003: P changing 3 -> 2 -> 3 keeps whole-line counts; undo and redo restore both older `LineData`
+/// (with `shares` count) and exact settled rates/phases on every share slot.
+#[test]
+fn t5003_p_change_and_undo_redo_restore_share_rates() {
+    let (mut a, l, other, _, _, e_mid, _) = three_piece_six_track([6, 6, 3]);
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let shares0 = a.w.net.line_shares(l);
+    assert_eq!(shares0.len(), 3);
+    let (s1, s2) = (shares0[1], shares0[2]);
+    let snap = |a: &TrackApi| -> Vec<([f32; crate::track::params::SLOTS], [f32; crate::track::params::SLOTS], [u32; 3])> {
+        vec![l, s1, s2].into_iter().map(|id| (a.w.net.line_tph[id as usize], a.w.net.line_phase_of(id), trains(a, id))).collect()
+    };
+    let orig = snap(&a);
+    assert_eq!(orig[0].2, [2, 2, 1]);
+
+    // A) Edit counts -> share rows update -> undo restores older LineData & share rows & exact settled rates -> redo restores edit's rates
+    assert_eq!(a.set_train_counts(l, 9, 6, 3), 0, "{}", a.issues());
+    let edited = snap(&a);
+    assert_eq!(edited[0].2, [3, 2, 1]);
+    assert_eq!(edited[1].2, [3, 2, 1]);
+    assert_eq!(edited[2].2, [3, 2, 1]);
+    assert_ne!(edited[1].0, orig[1].0, "share 1's settled rate moved");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(snap(&a), orig, "undo restores older LineData, share rows, settled rates and phases");
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert_eq!(snap(&a), edited, "redo restores edited rates and phases");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(snap(&a), orig);
+
+    // B) P drops 3 -> 2 -> 3 keeps whole-line count (6 high -> 3x2 -> 2x3 = 6), and undo restores 3 shares + rates
+    let s2_keys: Vec<u8> = a.w.net.line_path(s2).iter().filter(|&&p| crate::track::net::path_edge(p) == e_mid).map(|&p| crate::track::net::path_key(p)).collect();
+    let block_slot = (0..6u8).find(|&s| {
+        let key = a.w.net.edge_recs[e_mid as usize].recs()[s as usize].key;
+        s2_keys.contains(&key) && a.w.net.slot_ways(e_mid)[s as usize] == crate::track::compile::WAY_AB
+    }).unwrap();
+    assert_eq!(a.set_tracks_purpose(&[e_mid], &[block_slot], &[other], false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l), vec![l, s1]);
+    assert_eq!(a.w.net.line_share_n(l), 2);
+    assert_eq!(trains(&a, l), [3, 3, 2], "whole [6, 6, 3] rescaled to 2 shares -> [3, 3, 2]");
+    assert_eq!(trains(&a, s1), [3, 3, 2]);
+    assert_eq!(a.line_totals(l)[..2], [6.0, 6.0], "whole high and medium counts kept");
+    // Open the track back up: P goes 2 -> 3
+    assert_eq!(a.set_tracks_purpose(&[e_mid], &[block_slot], &[], true), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l), vec![l, s1, s2]);
+    assert_eq!(a.w.net.line_share_n(l), 3);
+    assert_eq!(trains(&a, l), [2, 2, 2], "whole [6, 6, 4] rescaled to 3 shares -> [2, 2, 2]");
+    assert_eq!(a.line_totals(l)[..2], [6.0, 6.0], "whole high and medium counts still 6");
+    // Undo twice back to before P dropped 3 -> 2: restores exact [2, 2, 1] and original settled rates!
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l), vec![l, s1]);
+    assert_eq!(trains(&a, l), [3, 3, 2]);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l), vec![l, s1, s2]);
+    assert_eq!(a.w.net.line_share_n(l), 3);
+    assert_eq!(snap(&a), orig, "undo back across 3->2 puts back LineData, shares=3, and exact share rates");
+
+    // C) Switch OFF then undo restores all 3 shares and their settled rates
+    assert_eq!(a.set_line_pairs(l, false), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l), vec![l]);
+    assert_eq!(trains(&a, l), [6, 6, 3]);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l), vec![l, s1, s2]);
+    assert_eq!(snap(&a), orig);
+}
+
+/// T-5003: a single station spanning multiple pieces (T-4827 stage S) counts platforms across every
+/// stop node of the station.
+#[test]
+fn t5003_multi_node_station_counts_all_stop_nodes() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.old_quads = true;
+    a.set_route_tangent(true);
+    a.w.net.shares_on = true;
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issues());
+    let k = a.w.net.k_at(0.0);
+    let local = track_at(&a, 2000.0, 0.0);
+    let mut stops = vec![];
+    for (x, name) in [(500.0, "West"), (2000.0, "Mid"), (3500.0, "East")] {
+        assert_eq!(a.add_station_as(3, local, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 4, x, 4.0 * k), 0, "{}", a.issues());
+        a.settle_owed();
+        let n = &a.w.net;
+        let s = (0..n.node_count() as u32)
+            .filter(|&m| n.node_ok(m) && n.anchor_of(m).is_some_and(|(e, _)| e == local) && n.platform_len(m) > 0)
+            .min_by(|&p, &q| (n.node_x[p as usize] - x).abs().total_cmp(&(n.node_x[q as usize] - x).abs()))
+            .unwrap();
+        let st = n.station_of(s).unwrap();
+        assert_eq!(n.station_nodes(st).len(), 2, "{name}: one station across both pairs");
+        stops.push(s);
+    }
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &stops, 6, 4, 2, 30.0, 180.0, 0, 0xff0000, "A".into()), 0, "{}", a.issues());
+    assert!(a.line_pairs_ok(l), "{:?}", a.w.net.share_plan(l));
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_shares(l).len(), 2);
+    assert_eq!(a.line_pairs(l), 1);
+    assert!(a.line_pairs_why(l).is_empty());
+}
