@@ -325,7 +325,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `mapView.ts`, `basemap.ts`, `openMapTiles.ts`, `styleReady.ts`, `moving.ts`: MapLibre map, Positron repaint, mirrors, context-loss guard, move throttle
 - `overlay.ts`, `gl.ts`: WebGL2 overlay canvas, frame loop, flat/globe projection
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
-- `renderer.ts`, `rendererParts.ts`, `rendererDraw.ts`, `rendererShaders.ts`, `rendererStrokes.ts`: WebGL2 track/station/train renderer, passes, shaders, strokes
+- `renderer.ts`, `rendererParts.ts`, `rendererDraw.ts`, `rendererShaders.ts`, `rendererStrokes.ts`, `rendererSelect.ts`, `rendererHidden.ts`, `rendererTrains.ts`: WebGL2 track/station/train renderer, passes, shaders, strokes, selection/picking, visibility, train tables/trips
 - `strokeSlots.ts`, `strokeCache.ts`, `strokeLod.ts`, `strokeGather.ts`, `strokePost.ts`: GPU stroke slots, cache, LOD, gather, incremental posting
 - `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge
@@ -355,7 +355,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 #### Tools, trains and overlays
 
 - `tools.ts`: `Tools` class for track, station, line interaction
-- `toolParts.ts`, `toolDelete.ts`, `toolMarks.ts`, `toolTouch.ts`, `toolWait.ts`, `touch.ts`: split `Tools` helpers, touch and pending clicks
+- `toolParts.ts`, `toolDelete.ts`, `toolMarks.ts`, `toolTouch.ts`, `toolWait.ts`, `touch.ts`, `trackSnap.ts`, `trackDraw.ts`, `lineTool.ts`: split `Tools` helpers, snapping, track drawing, line stop/waypoint editing, touch and pending clicks
 - `clickMap.ts`, `pick.ts`, `trackPick.ts`, `cellIndex.ts`, `snapIndex.ts`: patched pick map and spatial pick/snap grids
 - `ghostLocal.ts`, `lineAhead.ts`, `aheadShow.ts`, `lineToolAhead.ts`, `stationAhead.ts`: local tangent ghost and ahead-of-worker strokes
 - `stationTool.ts`, `stationAuto.ts`, `stationSnap.ts`, `stationFree.ts`, `stationPort.ts`, `stationDraw.ts`: station tool modes (auto, snap, open ground, port, polygon draw)

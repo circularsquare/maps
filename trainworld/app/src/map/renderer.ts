@@ -12,11 +12,9 @@
 
 import { levelColour, rgbf } from "../game/palette";
 import { LEVELS } from "../game/types";
-import { levelOfCode } from "./levelCode";
-import { ANNEX_ROOM, stationAnnexes, stationCoords, ST_BUFFER, ST_BUILDING, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_TRAM, ST_ROOM, ST_SPAN, ST_TERMINAL, TERMINAL_CAP, BOX_WIDTH_ZOOM, bridgeShape, connectorHalfPx, insideStation, PLATFORM_POINTS, platformPoints, pointInPoly, STATIONS_ZOOM, TRAINS_ZOOM, stationMarginPx, stationRadii, stationReachPx, stationRing, stationShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
+import { ST_ROOM, BOX_WIDTH_ZOOM, PLATFORM_POINTS, platformPoints, STATIONS_ZOOM, TRAINS_ZOOM, stationRadii, stationRing, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 import { shadeColours } from "../game/shades";
-import { readBoardHour, trainStands, type BoardHour, type CrowdedStretch } from "../game/boarding";
-import { UPGRADE } from "../game/upgrades";
+import type { BoardHour, CrowdedStretch } from "../game/boarding";
 import { stepSince, timed } from "../game/stepTimes";
 import { checkPatches } from "../game/worldDiff";
 import { PlatformCrowds } from "./platformCrowds";
@@ -34,40 +32,24 @@ import { perfOff } from "../perfFlags";
 import { ParkingLots } from "./parkingLots";
 import { BuildingFloors } from "./buildingFloors";
 import { TrainGuard } from "./trainGuard";
-import { LOT_BLUEPRINT, LOT_STRIDE } from "./facilityPlace";
-import { backBaseOf, netIn, platformShapeAt, sampleValue, stationIndexOf, strokeSpans } from "./networkEval";
-import { F_BLUEPRINT, type NetPatch, type NetworkBuffers, type Strokes } from "./networkTypes";
-import { BEND_LIMIT, PHASE_ROOM, bendRows, blankSlots, checkSlots, phaseRows, phasesFromFirst, planSlots, putSlots, sampleRows, slottedLineTable, slottedMeta, trainNamesTest, type SlotLayout, type SlotNames, type SlotSrc, type SlotTex } from "./trainSlots";
+import { netIn, platformShapeAt, stationIndexOf } from "./networkEval";
+import { F_BLUEPRINT, type NetworkBuffers, type Strokes } from "./networkTypes";
+import { phaseRows, phasesFromFirst, type SlotLayout, type SlotNames, type SlotTex } from "./trainSlots";
 import type { EditTouched, StationBox } from "../workers/protocol";
 import { aheadChevrons, aheadEmpty, aheadParts, joinStations, noAhead, standInStations, type AheadModel, type RawStations } from "./lineAhead";
-import { BAY_STRIDE } from "./terminalBays";
 import { BAND_RANGE } from "./bandConstants";
 import { TRAFFIC_PICK_DIV, type TrafficBands } from "./trafficBands";
-import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, PROBE_FS, PROBE_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
-import { codeHidden, hidden as vis, levelShown, lotOff, modesHidden, pickSkip, stationOff, strokeMode } from "./visibility";
-import { edgesNear } from "./snapIndex";
-import { MARK_STRIDE } from "./markData";
-import { EPOCH_S, STAGE_WAIT_MS, TripArgs, LINE_PX, noBays, BAYS, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type StrokeBand } from "./rendererParts";
+import { BRIDGE_VS, HOT_STATIONS, LINES_W, PLATFORM_FS, PLATFORM_VS, SEL_FS, SEL_MAX, SEL_STRIDE, SEL_VS, STATION_FS, STATION_VS, STROKE_FS, STROKE_VS, TEX_W, TRAIN_FS, TRAIN_VS, WEDGE_FILL_FS, WEDGE_FILL_VS, WEDGE_RIM_FS, WEDGE_RIM_VS } from "./rendererShaders";
+import { TripArgs, LINE_PX, noBays, StationGroups, DrawOptions, StrokeVao, TexName, plainWmul, fullAttr, STROKE_ATTRIBS, STILL_MAX_MS, StrokeLodState, NetworkLayers, TRAIN_MAX_MPS, CROWD_STEP_S, type StrokeBand } from "./rendererParts";
 export { EPOCH_S, laneState, CROWD_ZOOM, CONFLICT_ZOOM } from "./rendererParts";
 export type { StationGroups, DrawOptions, NetworkLayers } from "./rendererParts";
-import { texture, buffer, attrib, rewrite, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
-import { drawFrame, bindTrainTextures } from "./rendererDraw";
+import { texture, buffer, attrib, strokes, checkStrokes, checkFull, checkTextures, carryLod, dropLodOf, keptBoxes, keepTexture, changedRows, unchangedRuns, writeSegs, writeSegRange, type KeptTex, type TexKind } from "./rendererStrokes";
+import { drawFrame } from "./rendererDraw";
 import { updateTrainSounds } from "./trainSound";
-
-// WebGL2 network renderer: track and line strokes (one instanced quad per polyline segment, a
-// casing under the colour, the theme's (T-039); blueprint solid, lighter and without casing, T-311), stations (platforms along the track, or
-// dots zoomed out, T-189), the drawing tool's preview,
-// and instanced trains positioned on the GPU from keyframes (shared phase tables, notes/T-040.md)
-// and a time uniform. Per frame the CPU sets uniforms and issues a handful of draw calls, whatever
-// the train count (notes/T-002.md).
-//
-// Time precision (T-016, SPEC 7): trip departures are relative to a render epoch at the start of
-// the current game hour, so the float32 time uniform stays under 3600 s. The clock worker sends
-// each hour's trips (and the next hour's, ahead); when the hour turns, only that buffer is
-// re-uploaded. Phase tables change only on edits.
-
-/** T-4400: a mark is on a track that passes within this many local units of it (marks sit on their track's points) */
-const MARK_ON_TRACK = 1.5;
+import { annexesOf, drawnSelected, drawnShapeOf, extraShapeOf, flushCrowdBuf, flushStationSelBuf, hotPairs, lotAt, sameWords, selectedBridges, selectedDrawn, selectedShapes, selectedStationAt, stationAt, stationReachNow, stationReachStep, stationShapeOf, syncExtraSel, upgradeAt, type StationReach } from "./rendererSelect";
+export { reachTest, reachWork, stationReachStep, type StationReach } from "./rendererSelect";
+import { applyHidden, hideStations, lotHidden, sampleLevels, shownColours, stationHidden, tripOnOffLevel } from "./rendererHidden";
+import { blankFill, checkTrains, flushLagBuf, flushStaged, freshFill, probe, putLane, putLevels, putStaged, putTrain, putTrips, releaseStaged, setService, setTrips, stage, sync, tripIndex, tripLag, uploadTrainTables, type SlotName } from "./rendererTrains";
 
 export class NetworkRenderer {
   gl!: WebGL2RenderingContext;
@@ -120,23 +102,13 @@ export class NetworkRenderer {
   /** T-1763: `guard.lag` changed since `lagBuf` was last uploaded (deferred while `trainGather` is used) */
   lagBufStale = false;
   /** Upload `guard.lag` into `lagBuf` if deferred (needed before full `trainVao` or `probe()`). */
-  flushLagBuf() {
-    if (!this.lagBufStale) return;
-    this.lagBufStale = false;
-    if (this.guard.lag.length !== this.tripCount || !this.tripCount || !this.lagBuf) return;
-    const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.lagBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.guard.lag);
-    gl.bindBuffer(gl.ARRAY_BUFFER, null);
-  }
+  flushLagBuf() { flushLagBuf(this); }
   /** T-1965: trains on the same track drawn one behind the other, never through each other; off
    * with `?perfOff=follow` or live */
   guard = new TrainGuard();
   follow = !perfOff("follow");
   /** game seconds trip `i` of the buffer is drawn behind its timetable (T-1965) */
-  tripLag(i: number): number {
-    return this.follow && i >= 0 ? this.guard.lag[i] ?? 0 : 0;
-  }
+  tripLag(i: number): number { return tripLag(this, i); }
   /** the hour's loads (T-164), replaced with the trips; kept apart from `res`, like the trips */
   loadTex: WebGLTexture | null = null;
   /** T-2420: the Profit view's figure per edge id, and how many ids it holds */
@@ -150,11 +122,7 @@ export class NetworkRenderer {
   crowdBuf: WebGLBuffer | null = null;
   dotCrowdBuf: WebGLBuffer | null = null;
   /** the trip buffer's index of a trip (profile, departure - epoch), for the train inspector */
-  tripIndex(profile: number, depRel: number): number {
-    const d = this.trips;
-    for (let i = 0; i < d.length; i += 2) if (d[i] === profile && Math.abs(d[i + 1] - depRel) < 0.01) return i / 2;
-    return -1;
-  }
+  tripIndex(profile: number, depRel: number): number { return tripIndex(this, profile, depRel); }
   /** whether the last draw drew platform crowds (on, riders known, zoomed in to CROWD_ZOOM), for
    * the crowd hover */
   crowdsShown = false;
@@ -233,259 +201,22 @@ export class NetworkRenderer {
   selU: Record<string, WebGLUniformLocation | null> = {};
   selTex: WebGLTexture | null = null;
   selData = new Float32Array(SEL_MAX * SEL_STRIDE * 4);
-  /** Station `i` on screen as the last draw drew it (stationGeometry.ts): its platform, or zoomed
-   * out its own dot (T-313). */
-  drawnShapeOf(i: number, project: Project): StationShape {
-    return this.stationShapeOf(i, project);
-  }
-  /** The bridges between linked stations (T-217) drawn selected, on screen: both their stations
-   * are; zoomed out, the connectors between selected dots (T-313). */
-  selectedBridges(project: Project): StationShape[] {
-    const n = this.net;
-    if (!n) return [];
-    const out: StationShape[] = [];
-    if (!this.stationStyle.boxes) {
-      const p = this.connPairs, c = this.connEnds, half = connectorHalfPx(this.stationStyle);
-      for (let k = 0; k < p.length / 2; k++) {
-        if (!this.drawnSelected(p[k * 2]) || !this.drawnSelected(p[k * 2 + 1])) continue;
-        const b = bridgeShape(c[k * 4], c[k * 4 + 1], c[k * 4 + 2], c[k * 4 + 3], project, this.stationStyle);
-        if (b) out.push({ ...b, halfWidth: half });
-      }
-      return out;
-    }
-    const idx = n.stationLinkIdx, ends = n.stationLinks;
-    if (!idx || !ends) return out;
-    for (let k = 0; k < idx.length / 2; k++) {
-      if (!this.drawnSelected(idx[k * 2]) || !this.drawnSelected(idx[k * 2 + 1])) continue;
-      const b = bridgeShape(ends[k * 4], ends[k * 4 + 1], ends[k * 4 + 2], ends[k * 4 + 3], project, this.stationStyle);
-      if (b) out.push(b);
-    }
-    return out;
-  }
-  /** Station `i` on screen as a platform or its own dot (stationGeometry.ts). */
-  stationShapeOf(i: number, project: Project, plain = false): StationShape {
-    const n = this.net!;
-    const flag = Math.round(n.stations[i * 3 + 2]);
-    const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
-    return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, this.stationStyle, (flag & 1) !== 0, plain ? 0 : one, { tram: (flag & ST_TRAM) !== 0, mid: (flag & ST_ONE_MID) !== 0, span: (flag & ST_SPAN) !== 0 });
-  }
-  /** T-5063: extra platform box `k` of `net.extraBoxes` on screen (`boxes` mode only). */
-  extraShapeOf(k: number, project: Project): StationShape {
-    const eb = this.net!.extraBoxes!;
-    const flag = Math.round(eb.st[k * 3 + 2]), P2 = 2 * PLATFORM_POINTS;
-    const sh = { mx: eb.shape[k * 4], my: eb.shape[k * 4 + 1], ax: eb.axis[k * 2], ay: eb.axis[k * 2 + 1], phi: eb.shape[k * 4 + 2], pts: eb.line.subarray(k * P2, (k + 1) * P2) };
-    return stationShape(eb.st[k * 3], eb.st[k * 3 + 1], sh, eb.shape[k * 4 + 3], project, this.stationStyle, (flag & 1) !== 0, 0, { tram: (flag & ST_TRAM) !== 0, span: (flag & ST_SPAN) !== 0 });
-  }
+  drawnShapeOf(i: number, project: Project): StationShape { return drawnShapeOf(this, i, project); }
+  selectedBridges(project: Project): StationShape[] { return selectedBridges(this, project); }
+  stationShapeOf(i: number, project: Project, plain = false): StationShape { return stationShapeOf(this, i, project, plain); }
+  extraShapeOf(k: number, project: Project): StationShape { return extraShapeOf(this, k, project); }
   hotList = new Int32Array(HOT_STATIONS);
-  /** The bridge program's hovered instances (T-730): the pairs in `pairs` (station indices, two
-   * an instance) with both stations hovered. */
-  hotPairs(bu: Record<string, WebGLUniformLocation | null>, pairs: Int32Array, hot: number[]) {
-    let k = 0;
-    this.hotList.fill(-1);
-    if (hot.length > 1) for (let j = 0; j * 2 < pairs.length && k < HOT_STATIONS; j++) {
-      if (hot.includes(pairs[j * 2]) && hot.includes(pairs[j * 2 + 1])) this.hotList[k++] = j;
-    }
-    this.gl.uniform1iv(bu.u_hot_st, this.hotList);
-    this.gl.uniform1i(bu.u_hot_n, k);
-  }
-
-  /** Whether station `i` is drawn selected: the selected station, or in complex view its complex. */
-  drawnSelected(i: number) {
-    return i === this.selectedStation || this.selectedAlso.has(i);
-  }
-  /** The topmost station drawn at a point, with a small pointer tolerance; demand halos are not
-   * targets. Selected stations are drawn last (T-189), so they come first; zoomed far out they are
-   * the only ones drawn (T-205). Zoomed out each dot gives its own station (T-313): of dots that
-   * overlap, the one whose centre is nearest. */
-  stationAt(px: number, py: number, project: Project, padding = 7): number {
-    const n = this.net;
-    if (!n || this.stationsOff) return -1;
-    const dots = !this.stationStyle.boxes;
-    const hit = (i: number) => {
-      const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
-      const s = this.drawnShapeOf(i, project);
-      return insideStation(s, px, py, padding) || (annexed && this.annexesOf(i, s).some((x) => insideStation(x.shape, px, py, padding))) ? s : null;
-    };
-    const wedgesFor = (sel: boolean): number => {
-      if (!dots && n.stationWedges?.length) {
-        for (const w of n.stationWedges) {
-          if (this.drawnSelected(w.a) !== sel || this.stationHidden(w.a)) continue;
-          if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
-        }
-      }
-      return -1;
-    };
-    const extrasFor = (sel: boolean): number => {
-      if (!dots && n.extraBoxes?.count) {
-        const eb = n.extraBoxes;
-        for (let k = eb.count - 1; k >= 0; k--) {
-          const i = eb.owner[k];
-          if (this.drawnSelected(i) !== sel || this.stationHidden(i)) continue;
-          if (insideStation(this.extraShapeOf(k, project), px, py, padding)) return i;
-        }
-      }
-      return -1;
-    };
-    const [ox, oy] = project(0, 0), [ex, ey] = project(1000, 0), [nx, ny] = project(0, 1000), [fx, fy] = project(1000, 1000);
-    const a = (ex - ox) / 1000, c = (ey - oy) / 1000, b = (nx - ox) / 1000, e = (ny - oy) / 1000;
-    const flat = Math.abs(fx - (ex + nx - ox)) + Math.abs(fy - (ey + ny - oy)) < 0.01;
-    if (this.stationCull) {
-      // T-1763 Stage 3: test only selectedDrawn() for sel=true and StationIndex spatial candidates
-      // for sel=false (O(log N + K) on both flat and globe cameras, preserving exact descending order).
-      const selList = this.selectedDrawn();
-      if (selList.length > 1) selList.sort((x, y) => y - x);
-      let best = -1, bestD = Infinity;
-      for (let k = 0; k < selList.length; k++) {
-        const i = selList[k];
-        if (this.stationHidden(i)) continue;
-        const s = hit(i);
-        if (!s) continue;
-        if (!dots) return i;
-        const d = Math.hypot(px - s.x, py - s.y);
-        if (d < bestD) [best, bestD] = [i, d];
-      }
-      if (best >= 0) return best;
-      const es = extrasFor(true);
-      if (es >= 0) return es;
-      const ws = wedgesFor(true);
-      if (ws >= 0) return ws;
-      if (this.stationStyle.hidden) return -1;
-      const margin = stationMarginPx(this.stationStyle, padding);
-      const { idx, count } = this.stationIndex.queryPoint(n, px, py, project, margin, flat ? [ox, oy, a, b, c, e] : null);
-      const reach = flat ? this.stationReachNow(n) : null;
-      const perLoc = reach ? 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e)) : 0;
-      const extra = reach ? stationReachPx(this.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
-      for (let k = 0; k < count; k++) {
-        const i = idx[k];
-        if (this.drawnSelected(i) || this.stationHidden(i)) continue;
-        if (reach) {
-          const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
-          const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);
-          const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
-          if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
-        }
-        const s = hit(i);
-        if (!s) continue;
-        if (!dots) return i;
-        const d = Math.hypot(px - s.x, py - s.y);
-        if (d < bestD) [best, bestD] = [i, d];
-      }
-      if (best >= 0) return best;
-      const ef = extrasFor(false);
-      if (ef >= 0) return ef;
-      return wedgesFor(false);
-    }
-    // T-724: on a flat camera, a station whose node is further from the pointer than its platform
-    // and shape reach is skipped before its shape is worked out (same answers)
-    const reach = flat ? this.stationReachNow(n) : null;
-    const perLoc = 1.01 * Math.max(Math.hypot(a, c), Math.hypot(b, e));
-    const extra = reach ? stationReachPx(this.stationStyle, reach.halfWidth, perLoc) + padding + 2 : 0;
-    for (const sel of this.stationStyle.hidden ? [true] : [true, false]) {
-      let best = -1, bestD = Infinity;
-      for (let i = n.stationCount - 1; i >= 0; i--) {
-        if (this.drawnSelected(i) !== sel || this.stationHidden(i)) continue;
-        const annexed = !dots && (n.stations[i * 3 + 2] & ST_ROOM) !== 0;
-        if (reach) {
-          // an annex reaches about two box widths past the box (T-1416)
-          const x = n.stations[i * 3], y = n.stations[i * 3 + 1], r = reach.r[i] * perLoc + extra * (annexed ? 3 : 1);
-          const sx = ox + a * x + b * y, sy = oy + c * x + e * y;
-          if (Math.abs(sx - px) > r || Math.abs(sy - py) > r) continue;
-        }
-        const s = hit(i);
-        if (!s) continue;
-        if (!dots) return i;
-        const d = Math.hypot(px - s.x, py - s.y);
-        if (d < bestD) [best, bestD] = [i, d];
-      }
-      if (best >= 0) return best;
-      const ex = extrasFor(sel);
-      if (ex >= 0) return ex;
-      const w = wedgesFor(sel);
-      if (w >= 0) return w;
-    }
-    return -1;
-  }
+  hotPairs(bu: Record<string, WebGLUniformLocation | null>, pairs: Int32Array, hot: number[]) { hotPairs(this, bu, pairs, hot); }
+  drawnSelected(i: number) { return drawnSelected(this, i); }
+  stationAt(px: number, py: number, project: Project, padding = 7): number { return stationAt(this, px, py, project, padding); }
   reachOf: StationReach | null = null;
-  /** Per station, local units from its node to the farthest point of its platform's centre line,
-   * and the widest true half width of any (stationAt's skip, T-724); worked out when first asked
-   * for, a few ms where scanning every station's shape cost Japan's network 100 ms a move (T-1020). */
-  stationReachNow(n: NetworkBuffers): { r: Float32Array; halfWidth: number } {
-    if (this.reachOf?.net === n) return this.reachOf;
-    return timed("station.reach", () => (this.reachOf = stationReachStep(n, this.reachOf, this.checkPatch || checkPatches())));
-  }
-  /** The selected stations drawn, by index: the selected one, or its complex in complex view. */
-  selectedDrawn(): number[] {
-    const n = this.net;
-    if (!n) return [];
-    const out = new Set<number>();
-    for (const i of [this.selectedStation, ...this.selectedAlso]) if (i >= 0 && i < n.stationCount) out.add(i);
-    return [...out];
-  }
-  /** The selected stations as drawn, with the bridges or connectors between them (T-217, T-313):
-   * the outline and glow go round them, and the demand bubbles are cut away round them so they
-   * show above (T-189). */
-  selectedShapes(project: Project, offFloors = false): StationShape[] {
-    const out: StationShape[] = [];
-    const sel = this.selectedDrawn();
-    for (const i of sel) {
-      // a station building's members: its floor's outline goes round them (T-2219)
-      if (offFloors && Math.round(this.net!.stations[i * 3 + 2]) & ST_BUILDING) continue;
-      const s = this.drawnShapeOf(i, project);
-      out.push(s, ...this.annexesOf(i, s).map((x) => x.shape));
-    }
-    if (this.stationStyle.boxes && this.net?.extraBoxes?.count && sel.length) {
-      const eb = this.net.extraBoxes, selSet = new Set(sel);
-      for (let k = 0; k < eb.count; k++) {
-        const i = eb.owner[k];
-        if (!selSet.has(i) || (offFloors && (Math.round(this.net.stations[i * 3 + 2]) & ST_BUILDING))) continue;
-        out.push(this.extraShapeOf(k, project));
-      }
-    }
-    return out.concat(this.selectedBridges(project));
-  }
-  /** Station `i`'s annexes on screen (T-1416), `s` its shape as drawn: none zoomed out. */
-  annexesOf(i: number, s: StationShape) {
-    return this.stationStyle.boxes ? stationAnnexes(s, Math.round(this.net!.stations[i * 3 + 2]), this.stationStyle.ringPx) : [];
-  }
-  /** The upgrade drawn at a point on station `i` (T-1416), its UPGRADE bit, or 0: the waiting room,
-   * a terminal's thick end, or the car park whose hover names station `i` (T-1528). */
-  upgradeAt(i: number, px: number, py: number, project: Project): number {
-    const n = this.net;
-    if (!n || this.stationsOff || !this.stationStyle.boxes || i < 0 || i >= n.stationCount) return 0;
-    const s = this.drawnShapeOf(i, project);
-    for (const x of this.annexesOf(i, s)) if (insideStation(x.shape, px, py, 1) && x.kind === ANNEX_ROOM) return UPGRADE.waitingRoom;
-    const flags = Math.round(n.stations[i * 3 + 2]);
-    if ((flags & ST_TERMINAL) && (flags & ST_BUFFER) && insideStation(s, px, py, 2)) {
-      const [a] = stationCoords(s, px, py);
-      if (a < TERMINAL_CAP * this.stationStyle.ringPx + 2 - s.halfLength) return UPGRADE.terminal;
-    }
-    if (!insideStation(s, px, py, 2)) {
-      const k = this.lotAt(px, py, project);
-      if (k >= 0 && this.lots.lots[k * LOT_STRIDE + 8] === i) return UPGRADE.parkRide;
-    }
-    return 0;
-  }
-  /** The car park drawn under a point (T-1528), its index in `lots.lots`, or -1: drawn from
-   * STATION_BOX_ZOOM in. */
-  lotAt(px: number, py: number, project: Project): number {
-    return this.stationStyle.boxes && !this.stationsOff ? this.lots.at(px, py, project, (k) => this.lotHidden(k)) : -1;
-  }
-  /** A selected station drawn at a point, or -1 (picking: it is above the demand bubbles). */
-  selectedStationAt(px: number, py: number, project: Project, padding = 2): number {
-    if (this.stationsOff) return -1;
-    for (const i of this.selectedDrawn()) {
-      if (this.stationHidden(i)) continue;
-      const s = this.drawnShapeOf(i, project);
-      if (s && insideStation(s, px, py, padding)) return i;
-    }
-    if (this.stationStyle.boxes && this.net?.stationWedges?.length) {
-      for (const w of this.net.stationWedges) {
-        if (!this.drawnSelected(w.a) || this.stationHidden(w.a)) continue;
-        if (pointInPoly(w.outer, px, py, project, padding)) return w.a;
-      }
-    }
-    return -1;
-  }
+  stationReachNow(n: NetworkBuffers): { r: Float32Array; halfWidth: number } { return stationReachNow(this, n); }
+  selectedDrawn(): number[] { return selectedDrawn(this); }
+  selectedShapes(project: Project, offFloors = false): StationShape[] { return selectedShapes(this, project, offFloors); }
+  annexesOf(i: number, s: StationShape) { return annexesOf(this, i, s); }
+  upgradeAt(i: number, px: number, py: number, project: Project): number { return upgradeAt(this, i, px, py, project); }
+  lotAt(px: number, py: number, project: Project): number { return lotAt(this, px, py, project); }
+  selectedStationAt(px: number, py: number, project: Project, padding = 2): number { return selectedStationAt(this, px, py, project, padding); }
   /** called when a draw drew a different selected station or complex (the demand canvas cuts the
    * selected stations out of its bubbles, T-189) */
   onSelectionDrawn: () => void = () => {};
@@ -628,43 +359,9 @@ export class NetworkRenderer {
   /** station and bridge/connector instances the last station pass drew (checks read them) */
   stationInstances = 0;
   bridgeInstances = 0;
-  /** T-5063: upload `stationSelFlags` into `extraSelBuf` and `extraPlatSelBuf` (always small, synced immediately). */
-  syncExtraSel() {
-    const eb = this.net?.extraBoxes, flags = this.stationSelFlags;
-    if (eb && this.extraSelBuf && this.extraCount > 0) {
-      const ef = new Float32Array(this.extraCount);
-      for (let k = 0; k < this.extraCount; k++) ef[k] = flags[eb.owner[k]];
-      rewrite(this, this.extraSelBuf, ef);
-    }
-    if (this.extraPlatSelBuf && this.extraPlatCount > 0) {
-      const pf = new Float32Array(this.extraPlatCount);
-      for (let k = 0; k < this.extraPlatCount; k++) pf[k] = flags[this.extraPlatOwners[k]];
-      rewrite(this, this.extraPlatSelBuf, pf);
-    }
-  }
-  /** Upload `stationSelFlags`, `bridgeFlags` and `connFlags` to full buffers if deferred (before full VAO draw). */
-  flushStationSelBuf() {
-    if (!this.selBufStale || !this.net) return;
-    this.selBufStale = false;
-    const n = this.net, flags = this.stationSelFlags;
-    if (this.stationSelBuf) rewrite(this, this.stationSelBuf, flags.subarray(0, Math.max(1, n.stationCount)));
-    if (this.platSelBuf && this.platCount > 0) {
-      const pf = new Float32Array(this.platCount);
-      for (let k = 0; k < this.platCount; k++) pf[k] = flags[this.platStations[k]];
-      rewrite(this, this.platSelBuf, pf);
-    }
-    this.syncExtraSel();
-    const idx = n.stationLinkIdx;
-    if (idx?.length && this.bridgeFlagBuf) rewrite(this, this.bridgeFlagBuf, this.bridgeFlags.subarray(0, Math.max(2, idx.length)));
-    if (this.connPairs.length && this.connFlagBuf) rewrite(this, this.connFlagBuf, this.connFlags.subarray(0, Math.max(2, this.connPairs.length)));
-  }
-  /** Upload `crowds` to full `crowdBuf` / `dotCrowdBuf` if deferred (before full VAO draw). */
-  flushCrowdBuf() {
-    if (!this.crowdBufStale) return;
-    this.crowdBufStale = false;
-    if (this.crowdBuf) rewrite(this, this.crowdBuf, this.crowds.crowds);
-    if (this.dotCrowdBuf) rewrite(this, this.dotCrowdBuf, this.crowds.dotCrowds);
-  }
+  syncExtraSel() { syncExtraSel(this); }
+  flushStationSelBuf() { flushStationSelBuf(this); }
+  flushCrowdBuf() { flushCrowdBuf(this); }
   /** T-1799: lines sharing track side by side; T-1886: the Settings switch, off by default (main.ts) */
   lineBands = false;
   trafficWidths = false;
@@ -1019,29 +716,7 @@ export class NetworkRenderer {
       this.putTexture(name, ...make());
     };
     // T-4274: the trains' tables in slots of their own (trainSlots.ts), written only where a line's moved or changed
-    const tt = performance.now();
-    const keep = this.keepGl, was0 = this.sampleSlots, bendsWere = this.bendSlots, base = backBaseOf(n.lineTable, n.meta);
-    const rows = sampleRows(n.lineTable, base);
-    this.sampleSlots = planSlots(keep ? was0 : null, rows, TEX_W);
-    if (!(keep && this.bendSlots && this.sampleSlots === was0 && same.has("sampleBend") && same.has("bends")))
-      this.bendSlots = planSlots(keep ? this.bendSlots : null, n.sampleBend ? bendRows(n.sampleBend, rows) : [], TEX_W, BEND_LIMIT);
-    const phasesWere = this.phaseSlots;
-    if (!(keep && phasesWere && same.has("meta"))) this.phaseSlots = this.planPhases(n.meta);
-    // T-4280: each table written where the worker names a line changed since the network before (or its slot moved)
-    const names = patch && was && touched && !touched.all ? trainNames(was, n, touched, patch, bendsWere, this.bendSlots!) : null;
-    this.trainNamed = names ? { paths: touched!.paths.length, phases: touched!.phases.length, stretches: patch!.stretches.length, lanes: patch!.lanes.length } : null;
-    for (const name of ["samples", "bendAt", "bends", "phases", "stretch"] as const) this.putTrain(name, n, names?.[name]);
-    const sw = this.slotTex.samples!.wrote, tw = this.slotTex.stretch!.wrote, stale = this.fillStale ? this.trainsWrote : null;
-    // (two networks before a frame, as two staged states due at once: the lines either wrote)
-    this.trainsWrote = sw === "all" || tw === "all" || stale === "all" ? "all" : new Set([...(stale ?? []), ...sw, ...tw]);
-    put("lines", null, () => [slottedLineTable(n.lineTable.length ? n.lineTable : new Float32Array(4), base, this.sampleSlots!), "rgba32f", LINES_W]);
-    if (!(this.phaseSlots === phasesWere && same.has("meta") && this.tex.meta)) this.putTexture("meta", slottedMeta(n.meta.length ? n.meta : new Float32Array(4), this.phaseSlots!), "rgba32f", TEX_W);
-    // the Traffic view's bands were the last network's
-    this.trafficBands = null;
-    this.putLane(n, names?.lane);
-    // T-4034: where trains run on pieces drawn track by track, in the same slots as the lane table
-    this.putTrain("track", n);
-    this.trainMs = performance.now() - tt;
+    uploadTrainTables(this, n, was, patch, touched, same, put);
     put("colours", "lineColours", () => [this.shownColours(n), "rgba8", LINES_W]);
     this.hiddenFor = null;
     // the demand views' fill (T-084) is `setLayers`'s, which follows each network; T-4262: until it comes, the last
@@ -1356,35 +1031,11 @@ export class NetworkRenderer {
     this.uploads++;
   }
 
-  /** the stations on a hidden level or of hidden kinds only (T-4400), a blueprint the player hid, or hidden ahead of
-   * the network (T-4145) */
-  private hideStations(n: NetworkBuffers) {
-    this.stationHid = new Uint8Array(n.stationCount);
-    if (vis.levels || vis.modes || vis.blueprints) {
-      for (let i = 0; i < n.stationCount; i++) if (stationOff(n.stationIds[i], (n.stations[i * 3 + 2] & 2) === 0)) this.stationHid[i] = 1;
-    }
-    for (const id of this.ahead.hideStations) {
-      const i = stationIndexOf(n, String(id));
-      if (i >= 0) this.stationHid[i] = 1;
-    }
-    this.lots.setShown(vis.levels || vis.modes || vis.blueprints || this.ahead.hideStations.size ? (k) => this.lotHidden(k) : null);
-    this.selDrawnKey = "";
-  }
+  private hideStations(n: NetworkBuffers) { hideStations(this, n); }
 
   /** Only the service changed (a train count, T-229): the run profiles' phase tables and meta are
    * replaced and every other buffer kept, rather than uploading the whole network again. */
-  setService(phases: Float32Array, meta: Float32Array, touched?: EditTouched | null) {
-    const n = this.net;
-    if (!n) return;
-    // (T-4280: the lines whose tables the worker names as changed since the last it posted)
-    const named = touched && !touched.all ? { keys: namedKeys(touched.phases, false), from: [n.phases] } : null;
-    n.phases = phases;
-    n.meta = meta;
-    this.phaseSlots = this.planPhases(meta);
-    this.putTrain("phases", n, named);
-    if (this.checkPatch && this.keepGl) this.checkTrains(["phases"], n);
-    this.putTexture("meta", slottedMeta(meta.length ? meta : new Float32Array(4), this.phaseSlots), "rgba32f", TEX_W);
-  }
+  setService(phases: Float32Array, meta: Float32Array, touched?: EditTouched | null) { setService(this, phases, meta, touched); }
 
   /** T-4274: the trains' tables' layouts (trainSlots.ts): per line's run its samples' slot and its bend points', per line
    * its phases'; and the tables written through them */
@@ -1406,108 +1057,22 @@ export class NetworkRenderer {
   trainMs = 0;
   layersMs = 0;
   /** the demand views' fill last given (`setLayers`), null: blank */
-  private fillSrc: ReadonlyMap<number, Float32Array> | null = null;
-  private stretchFor: { n: NetworkBuffers; v: Float32Array } | null = null;
+  fillSrc: ReadonlyMap<number, Float32Array> | null = null;
+  stretchFor: { n: NetworkBuffers; v: Float32Array } | null = null;
 
-  private planPhases(meta: Float32Array): SlotLayout {
-    return planSlots(this.keepGl ? this.phaseSlots : null, phaseRows(meta), TEX_W, Infinity, PHASE_ROOM);
-  }
-  /** T-4274: train table `name`'s kind, layout and sources for network `n` */
-  private trainSrc(name: SlotName, n: NetworkBuffers): [TexKind, SlotLayout, SlotSrc] | null {
-    const S = this.sampleSlots, B = this.bendSlots, P = this.phaseSlots;
-    if (!S || !B || !P) return null;
-    switch (name) {
-      case "samples": return ["rg32f", S, { srcs: [n.samples], per: [2] }];
-      case "bendAt": return ["r32f", S, { srcs: [n.sampleBend], per: [1], shift: (k) => (B.at.get(k) ?? 0) - (B.first.get(k) ?? 0) }];
-      case "bends": return ["rg32f", B, { srcs: [n.bends], per: [2] }];
-      case "phases": return ["rgba32f", P, { srcs: [n.phases], per: [4] }];
-      case "stretch": return ["r32f", S, { srcs: [this.stretchOf(n)], per: [1] }];
-      case "lane": {
-        const lane = n.sampleLane?.length ? n.sampleLane : undefined, band = this.trafficBands?.sample ?? n.sampleBand;
-        return ["rgba32f", S, { srcs: [lane, band], per: [1, 2], pack: (out, f, c) => packLane(out, f, c, lane, band) }];
-      }
-      case "fill": return ["rg32f", S, { srcs: [], per: [2], rowMap: this.fillSrc ?? EMPTY_FILL_ROWS, fillVal: -1 }];
-      case "slevel": return ["r32f", S, { srcs: [this.sampleLv ?? undefined], per: [1] }];
-      case "track": return ["rgba32f", S, { srcs: [n.sampleTrack], per: [4] }];
-    }
-  }
-  /** T-4274: train table `name` written for network `n` through its layout */
-  private putTrain(name: SlotName, n: NetworkBuffers, named?: SlotNames | null) {
-    const t = this.trainSrc(name, n);
-    if (!t) return;
-    const u0 = this.gpuBytes.up;
-    const k = putSlots(this, this.slotTex[name] ?? null, t[0], TEX_W, t[1], t[2], named);
-    if (k.compared) this.trainCompares[name] = (this.trainCompares[name] ?? 0) + 1;
-    this.slotTex[name] = k;
-    this.tex[name] = k.tex;
-    this.texSent[name] = (this.texSent[name] ?? 0) + this.gpuBytes.up - u0;
-  }
-  /** `?patch=check` (T-4274): train tables `names` read back, each line's slot against the network's values */
-  private checkTrains(names: SlotName[], n: NetworkBuffers) {
-    const bad: string[] = [];
-    for (const name of names) {
-      const k = this.slotTex[name], t = this.trainSrc(name, n);
-      if (!k || !t) continue;
-      const keys = checkSlots(this, k, TEX_W, t[1], t[2]);
-      if (keys.length) bad.push(`${name} (${keys.length} slots, keys ${keys.slice(0, 4).join(" ")})`); // i18n-ignore: diagnostics, not shown to players
-    }
-    if (bad.length) console.error(`T-4274 check: the trains' tables in slots differ from the network's: ${bad.join(", ")}`);
-  }
-  /** each train sample's stop-to-stop stretch (run 0's numbering), where a trip's loads are looked up (T-164) */
-  private stretchOf(n: NetworkBuffers): Float32Array {
-    if (n.sampleStretch) return n.sampleStretch;
-    if (this.stretchFor?.n === n) return this.stretchFor.v;
-    const nSamples = Math.max(1, n.samples.length / 2);
-    const stretch = new Float32Array(nSamples).fill(-1);
-    // (a sample's stroke is its line's own, its slot's base added: T-4153)
-    const spans = n.sampleStroke && n.lines.stretch ? strokeSpans(n) : null;
-    for (let x = 0; spans && x < spans.length; x += 3)
-      for (let k = spans[x], ke = Math.min(nSamples, k + spans[x + 1]); k < ke; k++) {
-        const i = n.sampleStroke![k];
-        if (i >= 0) stretch[k] = n.lines.stretch![i + spans[x + 2]];
-      }
-    this.stretchFor = { n, v: stretch };
-    return stretch;
-  }
-  /** T-3420: per sample its height in levels, for the cars on a hidden level (null: none hidden) */
-  putLevels(lv: Float32Array | null) {
-    this.sampleLv = lv;
-    if (lv && this.net) this.putTrain("slevel", this.net);
-    else if (this.tex.slevel) this.dropTexture("slevel");
-  }
+  private putTrain(name: SlotName, n: NetworkBuffers, named?: SlotNames | null) { putTrain(this, name, n, named); }
+  private checkTrains(names: SlotName[], n: NetworkBuffers) { checkTrains(this, names, n); }
+  putLevels(lv: Float32Array | null) { putLevels(this, lv); }
 
   /** each network texture's GL object, freed when it is replaced (T-1028: kept across edits while its
    * data is the same) */
   texRes: Partial<Record<TexName, { del: () => void }[]>> = {};
-  /** per sample: how far apart its tracks are (T-658) and its line's band's shift as drawn (T-1799),
-   * line widths and metres (T-2132) */
-  putLane(n: NetworkBuffers, named?: SlotNames | null) {
-    this.putTrain("lane", n, named);
-  }
+  putLane(n: NetworkBuffers, named?: SlotNames | null) { putLane(this, n, named); }
   /** T-4262: the demand views' fill is the last network's until `setLayers` puts this one's (`freshFill`) */
   fillStale = false;
-  private blank: Float32Array | null = null;
-  /** per train sample, no fill known (-1), for `m` samples: one array while `m` stays */
-  blankFill(m: number): Float32Array {
-    if (this.blank?.length !== m * 2) this.blank = new Float32Array(m * 2).fill(-1);
-    return this.blank;
-  }
-  /** Before a frame draws: a network's fill blank while `setLayers` has not put one (T-4262). */
-  freshFill() {
-    const S = this.sampleSlots;
-    if (!this.fillStale || !this.net || !S) return;
-    this.fillStale = false;
-    // T-4274: blank where the last network's fill is not this one's (a line written or moved since the fill was), else blank whole
-    const k = this.slotTex.fill, w = this.trainsWrote;
-    if (!k || !this.keepGl || w === "all" || k.layout.base !== S.base || k.rows < Math.ceil(S.cap / TEX_W)) {
-      this.fillSrc = null;
-      this.putTrain("fill", this.net);
-      return;
-    }
-    const keys: number[] = [];
-    for (const [key, a] of S.at) if (w.has(key) || k.layout.at.get(key) !== a || k.layout.count.get(key) !== S.count.get(key)) keys.push(key);
-    if (keys.length) blankSlots(this, k, TEX_W, S, keys, -1);
-  }
+  blank: Float32Array | null = null;
+  blankFill(m: number): Float32Array { return blankFill(this, m); }
+  freshFill() { freshFill(this); }
 
   /** T-4262: the network textures kept from one network to the next (`keepTexture`) */
   keptTex: Partial<Record<TexName, KeptTex>> = {};
@@ -1588,120 +1153,13 @@ export class NetworkRenderer {
   hiddenV = -1;
   /** per station: hidden (`hideStations`) */
   stationHid = new Uint8Array(0);
-  /** T-3420: the line colours with a hidden line's alpha 0 (the stroke and train shaders read it) */
-  shownColours(n: NetworkBuffers): Uint8Array {
-    // T-4114: a line deleted and not yet out of the network too; T-4145: a line's colour ahead of the network
-    const gone = [...this.ahead.lines].filter(([, a]) => !a.edges).map(([l]) => l);
-    if (!vis.lines.size && !gone.length && !this.ahead.colours.size) return n.lineColours;
-    // a new line (a copy) has an id past the network's colours, or a slot it left unused (alpha 0, not drawn)
-    let top = n.lineColours.length;
-    for (const l of this.ahead.colours.keys()) top = Math.max(top, l * 4 + 4);
-    const c = new Uint8Array(top);
-    c.set(n.lineColours);
-    for (const [l, rgb] of this.ahead.colours) {
-      c.set(rgb, l * 4);
-      if (!c[l * 4 + 3]) c[l * 4 + 3] = 255;
-      const shs = n.shareSlots?.get(l);
-      if (shs) for (const sh of shs) if (sh * 4 + 3 < c.length) { c.set(rgb, sh * 4); if (!c[sh * 4 + 3]) c[sh * 4 + 3] = 255; }
-    }
-    for (const l of [...vis.lines, ...gone]) {
-      if (l * 4 + 3 < c.length) c[l * 4 + 3] = 0;
-      const shs = n.shareSlots?.get(l);
-      if (shs) for (const sh of shs) if (sh * 4 + 3 < c.length) c[sh * 4 + 3] = 0;
-    }
-    return c;
-  }
-  /** Whether station `i` is hidden (T-3420, T-4407). */
-  stationHidden(i: number): boolean {
-    const n = this.net;
-    if (n && (this.hiddenFor !== n || this.hiddenV !== vis.v)) {
-      return stationOff(n.stationIds[i], (n.stations[i * 3 + 2] & 2) === 0) || this.ahead.hideStations.has(Number(n.stationIds[i]));
-    }
-    return this.stationHid[i] === 1;
-  }
-  /** Whether Park and Ride lot `k` is hidden (T-4407). */
-  lotHidden(k: number): boolean {
-    const n = this.net, l = this.lots.lots, o = k * LOT_STRIDE;
-    if (!n || o + 8 >= l.length) return false;
-    const s = l[o + 8];
-    return this.stationHidden(s) || lotOff(n.stationIds[s], (l[o + 7] & LOT_BLUEPRINT) === 0);
-  }
+  shownColours(n: NetworkBuffers): Uint8Array { return shownColours(this, n); }
+  stationHidden(i: number): boolean { return stationHidden(this, i); }
+  lotHidden(k: number): boolean { return lotHidden(this, k); }
   sampleLv: Float32Array | null = null;
-  /** T-3560: whether a train (as `tripAt` places it) is on a hidden level, not drawn or pickable */
-  tripOnOffLevel(at: { geo: number; gr: number; s: number }): boolean {
-    const n = this.net;
-    if (!vis.levels || !this.sampleLv || !n) return false;
-    const d = at.gr === 0 ? at.s : n.lineTable[at.geo * 4 + 2] - at.s;
-    return levelShown(sampleValue(n, this.sampleLv, at.geo, d)) < 0.5;
-  }
-  /** T-3420: per train sample, its height in levels (its line stroke's start), for the cars on a hidden level */
-  sampleLevels(n: NetworkBuffers): Float32Array {
-    const m = Math.max(1, n.samples.length / 2), out = new Float32Array(m), s = n.sampleStroke;
-    // (a sample's stroke is its line's own, its slot's base added: T-4153; samples between slots keep the last level)
-    const spans = s ? strokeSpans(n) : new Int32Array(0);
-    let last = 0, k = 0;
-    for (let x = 0; x < spans.length; x += 3) {
-      for (; k < spans[x] && k < m; k++) out[k] = last;
-      for (const ke = Math.min(m, spans[x] + spans[x + 1]); k < ke; k++) {
-        const rel = s![k], i = rel + spans[x + 2];
-        if (rel >= 0 && i < n.lines.count) last = levelOfCode(n.lines.level[i], 0);
-        out[k] = last;
-      }
-    }
-    for (; k < m; k++) out[k] = last;
-    return out;
-  }
-  /** T-3420: what the player hid, put into the line colours, the station flags, the picks and the trains' heights */
-  applyHidden(n: NetworkBuffers) {
-    this.hiddenFor = n;
-    this.hiddenV = vis.v;
-    if (this.tex.colours) this.putTexture("colours", this.shownColours(n), "rgba8", LINES_W);
-    this.hideStations(n);
-    this.putLevels(vis.levels ? this.sampleLevels(n) : null);
-    const L = n.lines, T = n.track;
-    if (vis.lines.size || vis.levels || vis.modes || vis.blueprints) {
-      const bp = vis.blueprints, modes = vis.modes;
-      pickSkip.set(L.seg, (i) => vis.lines.has(L.colour[i]) || codeHidden(L.level[i]) || (bp && (L.flags[i] & F_BLUEPRINT) !== 0));
-      if (vis.levels || modes || bp) pickSkip.set(T.seg, (i) => codeHidden(T.level[i]) || (modes & strokeMode(T.flags[i])) !== 0 || (bp && (T.flags[i] & F_BLUEPRINT) !== 0));
-      else pickSkip.delete(T.seg);
-    } else {
-      pickSkip.delete(L.seg);
-      pickSkip.delete(T.seg);
-    }
-    this.hideMarks(n);
-  }
-  /** T-4400: the junction, crossing and ramp marks that lie on track of hidden kinds only, not drawn or picked */
-  private hideMarks(n: NetworkBuffers) {
-    const mk = n.marks;
-    if (!mk) return;
-    if (!vis.modes) {
-      pickSkip.delete(mk);
-      this.marks.setShown(mk);
-      return;
-    }
-    const off = new Set<number>(), R = MARK_ON_TRACK;
-    for (let i = 0; i < mk.length; i += MARK_STRIDE) {
-      const x = mk[i], y = mk[i + 1];
-      let bits = 0;
-      for (const { edge, pts, ks } of edgesNear(n, x, y, R) ?? []) {
-        for (const k of ks) {
-          const ax = pts[k], ay = pts[k + 1], dx = pts[k + 3] - ax, dy = pts[k + 4] - ay, l2 = dx * dx + dy * dy;
-          const u = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
-          if ((ax + u * dx - x) ** 2 + (ay + u * dy - y) ** 2 <= R * R) { bits |= vis.edgeModes(edge); break; }
-        }
-      }
-      if (modesHidden(bits)) off.add(i);
-    }
-    if (!off.size) {
-      pickSkip.delete(mk);
-      this.marks.setShown(mk);
-      return;
-    }
-    pickSkip.set(mk, (i) => off.has(i));
-    const kept: number[] = [];
-    for (let i = 0; i < mk.length; i += MARK_STRIDE) if (!off.has(i)) for (let k = 0; k < MARK_STRIDE; k++) kept.push(mk[i + k]);
-    this.marks.setShown(new Float32Array(kept));
-  }
+  tripOnOffLevel(at: { geo: number; gr: number; s: number }): boolean { return tripOnOffLevel(this, at); }
+  sampleLevels(n: NetworkBuffers): Float32Array { return sampleLevels(n); }
+  applyHidden(n: NetworkBuffers) { applyHidden(this, n); }
   dropPlaced() {
     this.uncached(() => { for (const r of this.placedRes) r.del(); });
     this.placedRes = [];
@@ -1870,111 +1328,15 @@ export class NetworkRenderer {
    * ones with them, or goes in with a newer state due (the worker sends those under the newest version). */
   staged: { version: number; at: number; since: number; apply: () => void; trips: TripArgs[]; loads: boolean }[] = [];
 
-  /** Draw a state (`apply` puts it in) from game time `at`, once its trips have come (`loads`: with their loads). */
-  stage(version: number, at: number, apply: () => void, loads = false) {
-    this.staged.push({ version, at, since: performance.now(), apply, trips: [], loads });
-  }
-
-  /** Put in every staged state now: a state drawn at once comes after them. */
-  flushStaged() {
-    while (this.staged.length) this.putStaged(this.staged.shift()!);
-  }
-
+  stage(version: number, at: number, apply: () => void, loads = false) { stage(this, version, at, apply, loads); }
+  flushStaged() { flushStaged(this); }
   /** when the last staged state took effect (checks/t1071-train-count.mjs) */
   stagedAt = NaN;
-
-  putStaged(s: (typeof this.staged)[number]) {
-    this.stagedAt = s.at;
-    s.apply();
-    for (const t of s.trips) this.putTrips(...t);
-  }
-
-  /** Put in the staged states due at `time`, in order. */
-  releaseStaged(time: number) {
-    const now = performance.now();
-    const due = (i: number): boolean => {
-      const s = this.staged[i];
-      if (time < s.at) return false;
-      // trips that never come (the worker restarted) hold a state up no longer than this
-      if (now - s.since > STAGE_WAIT_MS) return true;
-      if (!s.loads) return s.trips.length > 0;
-      return s.trips.some((t) => t[3]) || (i + 1 < this.staged.length && due(i + 1));
-    };
-    while (this.staged.length && due(0)) this.putStaged(this.staged.shift()!);
-  }
-
-  /** Trips for the hour starting at `epoch` (from the worker); those of a staged state wait with it. */
-  setTrips(...t: TripArgs) {
-    const version = t[1];
-    for (let i = this.staged.length - 1; i >= 0; i--) {
-      if (this.staged[i].version <= version) {
-        this.staged[i].trips.push(t);
-        return;
-      }
-    }
-    this.putTrips(...t);
-  }
-
-  putTrips(epoch: number, version: number, data: Float32Array, board?: Float32Array, ends?: Float32Array, nexts?: Float32Array, bays?: Float32Array) {
-    const old = this.tripsBy.get(epoch);
-    if (old && old.version > version) return;
-    const hour = board ? readBoardHour(epoch, board) : undefined;
-    this.tripsBy.set(epoch, { version, data, ends: ends && ends.length === data.length / 2 ? ends : undefined, nexts: nexts && nexts.length === data.length / 2 ? nexts : undefined, bays: BAYS && bays && bays.length === (data.length / 2) * BAY_STRIDE ? bays : undefined, board: hour && hour.trips === data.length / 2 ? hour : undefined });
-    if (epoch === this.tripEpoch) this.tripVersion = -1; // re-upload on the next draw
-  }
-
-  /** Make the trip buffer hold the trips of the hour `time` is in, when they are here. */
-  sync(time: number): number {
-    const epoch = Math.floor(time / EPOCH_S) * EPOCH_S;
-    if (epoch !== this.epoch) {
-      this.epoch = epoch;
-      this.rebases++;
-      for (const k of this.tripsBy.keys()) if (k < epoch) this.tripsBy.delete(k);
-      this.onEpoch(epoch);
-    }
-    const t = this.tripsBy.get(epoch);
-    if (t && (this.tripEpoch !== epoch || this.tripVersion !== t.version)) {
-      const gl = this.gl;
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.tripBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, t.data.length ? t.data : new Float32Array(2), gl.DYNAMIC_DRAW);
-      // when each is drawn until (T-206); without them, the end of its run and turnaround
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.endBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, t.ends?.length ? t.ends : new Float32Array(Math.max(1, t.data.length / 2)).fill(-1e9), gl.DYNAMIC_DRAW);
-      // each trip's place in the boarding account's loads (T-164), -1 without one
-      const offs = t.board ? t.board.offs : null;
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.loadBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, offs?.length ? offs : new Float32Array(Math.max(1, t.data.length / 2) * 2).fill(-1), gl.DYNAMIC_DRAW);
-      const stands = t.board ? trainStands(t.board, t.data, t.nexts ?? null) : null;
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.standBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, stands?.length ? stands : new Float32Array(Math.max(1, t.data.length / 2) * 4).fill(-1), gl.DYNAMIC_DRAW);
-      // where each stands at its ends (T-2980), -1 none
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.bayBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, t.bays?.length ? t.bays : noBays(t.data.length / 2), gl.DYNAMIC_DRAW);
-      // every train on its timetable until the guard says otherwise (it keeps each trip's lag)
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.lagBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(Math.max(1, t.data.length / 2)), gl.DYNAMIC_DRAW);
-      this.lagDirty = true;
-      this.lagBufStale = false;
-      gl.bindBuffer(gl.ARRAY_BUFFER, null);
-      if (t.board?.loads.length) {
-        if (this.loadTex) gl.deleteTexture(this.loadTex);
-        this.loadTex = texture(this, t.board.loads, "r32f", TEX_W, []);
-      }
-      this.board = t.board ?? null;
-      if (this.fullTraffic) this.writeFull();
-      this.tripEpoch = epoch;
-      this.tripVersion = t.version;
-      this.tripCount = t.data.length / 2;
-      this.trips = t.data;
-      this.tripEnds = t.ends ?? null;
-      this.tripNexts = t.nexts ?? null;
-      this.tripBays = t.bays ?? null;
-      this.tripLoads = offs;
-      this.tripStands = stands;
-    }
-    // Until the new hour's trips arrive, the last hour's keep running on their own epoch.
-    return time - this.tripEpoch;
-  }
+  putStaged(s: (typeof this.staged)[number]) { putStaged(this, s); }
+  releaseStaged(time: number) { releaseStaged(this, time); }
+  setTrips(...t: TripArgs) { setTrips(this, ...t); }
+  putTrips(epoch: number, version: number, data: Float32Array, board?: Float32Array, ends?: Float32Array, nexts?: Float32Array, bays?: Float32Array) { putTrips(this, epoch, version, data, board, ends, nexts, bays); }
+  sync(time: number): number { return sync(this, time); }
 
   /** The epoch the trip buffer is relative to. */
   get tripsEpoch() {
@@ -2021,98 +1383,7 @@ export class NetworkRenderer {
     return this.crowdsShown && !this.stationStyle.boxes ? this.crowds.dot(i) : null;
   }
 
-  /**
-   * GPU positions (local units, x/y pairs; 1e9 when off the track) of every trip in the buffer at
-   * game time `time`, read back by transform feedback. For precision checks; changes GL state
-   * freely, so only call it on a renderer with a context of its own.
-   */
-  probe(time: number): Float32Array {
-    const gl = this.gl;
-    if (!this.probeProg) {
-      this.probeProg = compile(gl, PROBE_VS, PROBE_FS, ["v_pos"]);
-      this.probeU = uniforms(gl, this.probeProg, ["u_time", "u_phases", "u_meta", "u_samples", "u_bend_at", "u_bends", "u_lines", "u_back_base"]);
-    }
-    this.releaseStaged(time);
-    const uTime = this.sync(time);
-    this.flushLagBuf();
-    const n = this.tripCount;
-    if (!this.probeVao) {
-      this.probeVao = gl.createVertexArray()!;
-      gl.bindVertexArray(this.probeVao);
-      attrib(this, this.probeProg, "a_trip", this.tripBuf!, 2, gl.FLOAT, 0);
-      attrib(this, this.probeProg, "a_end", this.endBuf!, 1, gl.FLOAT, 0);
-      attrib(this, this.probeProg, "a_lag", this.lagBuf!, 1, gl.FLOAT, 0);
-      gl.bindVertexArray(null);
-    }
-    const out = buffer(this, new Float32Array(Math.max(1, n) * 2), []);
-    gl.useProgram(this.probeProg);
-    gl.uniform1f(this.probeU.u_time, uTime);
-    bindTrainTextures(this, this.probeU);
-    gl.bindVertexArray(this.probeVao);
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, out);
-    gl.enable(gl.RASTERIZER_DISCARD);
-    gl.beginTransformFeedback(gl.POINTS);
-    gl.drawArrays(gl.POINTS, 0, n);
-    gl.endTransformFeedback();
-    gl.disable(gl.RASTERIZER_DISCARD);
-    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
-    gl.bindVertexArray(null);
-    const res = new Float32Array(n * 2);
-    gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, out);
-    gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, res);
-    gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
-    gl.deleteBuffer(out);
-    return res;
-  }
-}
-
-/** the lane texture's four numbers of `count` samples from `first` into `v` from 0 (`putLane`) */
-function packLane(v: Float32Array, first: number, count: number, lane?: Float32Array, band?: Float32Array) {
-  for (let i = 0; i < count; i++) {
-    const k = first + i;
-    v[i * 4] = lane ? lane[k] ?? 1 : 1;
-    v[i * 4 + 1] = band?.[k * 2] ?? 0;
-    v[i * 4 + 2] = band?.[k * 2 + 1] ?? 0;
-    v[i * 4 + 3] = 0;
-  }
-}
-
-/** T-4280: per line id its keys in the per-sample tables (`runs`: its run 0 and its return run's own way back, trainSlots.ts
- * `sampleRows`), else its phase tables' (its id) */
-function namedKeys(ids: readonly number[], runs: boolean): Set<number> {
-  const out = new Set<number>();
-  for (const id of ids) if (runs) out.add(id * 2).add(id * 2 + 1); else out.add(id);
-  if (trainNamesTest.drop) for (const k of out) { out.delete(k); break; }
-  return out;
-}
-
-/** T-4280: the lists the trains' tables are written by, against network `was`'s own arrays: the samples and bends of the
- * lines whose drawn runs changed (`touched.paths`; `bendAt` also where a line's bend points moved slot, since its codes
- * point at them), the phase tables of `touched.phases`, the stretches and lanes of the patch's `stretches` and `lanes` */
-function trainNames(was: NetworkBuffers, n: NetworkBuffers, touched: EditTouched, patch: NetPatch, bendsWere: SlotLayout | null, bends: SlotLayout): Partial<Record<SlotName, SlotNames>> {
-  const paths = namedKeys(touched.paths, true), bendAt = new Set(paths);
-  if (bends !== bendsWere) for (const [k, a] of bends.at) if (bendsWere?.at.get(k) !== a) bendAt.add(k);
-  const lane = namedKeys(patch.lanes, true);
-  // (near the bend points a code can hold, the clock worker draws the runs past it straight, wherever they lie: compared)
-  const cut = Math.max(was.bends?.length ?? 0, n.bends?.length ?? 0) / 2 + 32 >= BEND_LIMIT;
-  return {
-    samples: { keys: paths, from: [was.samples] },
-    ...(cut ? {} : { bendAt: { keys: bendAt, from: [was.sampleBend] }, bends: { keys: paths, from: [was.bends] } }),
-    phases: { keys: namedKeys(touched.phases, false), from: [was.phases] },
-    stretch: { keys: namedKeys(patch.stretches, true), from: [was.sampleStretch] },
-    lane: { keys: lane, from: [was.sampleLane?.length ? was.sampleLane : undefined, was.sampleBand] },
-  };
-}
-
-/** the trains' tables kept in slots (trainSlots.ts) */
-type SlotName = "samples" | "bendAt" | "bends" | "phases" | "stretch" | "lane" | "fill" | "slevel" | "track";
-
-/** two float arrays bit for bit */
-function sameWords(a: Float32Array, b: Float32Array): boolean {
-  if (a.length !== b.length) return false;
-  const x = new Uint32Array(a.buffer, a.byteOffset, a.length), y = new Uint32Array(b.buffer, b.byteOffset, b.length);
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
-  return true;
+  probe(time: number): Float32Array { return probe(this, time); }
 }
 
 /** widths that draw as the plain ones: every width 1, no band shift */
@@ -2139,100 +1410,6 @@ function writeWmul(rnd: NetworkRenderer, v: StrokeVao, wm: Float32Array | null):
   for (let i = 0; i + 1 < rows.length; i += 2) writeSegRange(rnd, v, wm, 3, rows[i] * WMUL_ROW, Math.min(v.count, (rows[i] + rows[i + 1]) * WMUL_ROW) - rows[i] * WMUL_ROW);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
   return true;
-}
-
-const EMPTY_FILL_ROWS: ReadonlyMap<number, Float32Array> = new Map();
-
-export interface StationReach { net: NetworkBuffers; r: Float32Array; halfWidth: number; maxHwAt: number }
-
-/** T-4314: work counters for the stations' reach pass (last call and totals) */
-export const reachWork = { calls: 0, patched: 0, whole: 0, lastStations: 0, stations: 0 };
-
-/** `?reachTest=drop` (checks): skips the first named station in `patch.stations.changed`, which `?patch=check` must catch */
-export const reachTest = { drop: typeof location !== "undefined" && new URLSearchParams(location.search).get("reachTest") === "drop" };
-
-function stationReachAt(n: NetworkBuffers, i: number): number {
-  const sh = platformShapeAt(n, i);
-  const q = platformPoints(sh);
-  let m = Math.hypot(sh.mx, sh.my) + Math.hypot(sh.ax, sh.ay);
-  for (let j = 0; j + 1 < q.length; j += 2) m = Math.max(m, Math.hypot(q[j], q[j + 1]));
-  return m;
-}
-
-function stationReachWhole(n: NetworkBuffers): StationReach {
-  const r = new Float32Array(n.stationCount), s = n.stationShape;
-  let halfWidth = 0, maxHwAt = -1;
-  for (let i = 0; i < n.stationCount; i++) {
-    const hw = s?.[i * 4 + 3] ?? 0;
-    if (hw > halfWidth) { halfWidth = hw; maxHwAt = i; }
-    r[i] = stationReachAt(n, i);
-  }
-  return { net: n, r, halfWidth, maxHwAt };
-}
-
-/** T-4314: stations' reach for `n`, patched from `prev` using `n.patch.stations` (touching only the named stations)
- * when `prev` is `n.patch.base`, else built whole; under `check`, compared against a fresh whole build. */
-export function stationReachStep(n: NetworkBuffers, prev: StationReach | null, check: boolean): StationReach {
-  const sp = prev && n.patch?.stations && prev.net.serial === n.patch.base ? n.patch.stations : null;
-  let out: StationReach;
-  let touched = 0;
-  if (sp) {
-    const s = n.stationShape;
-    const changed = reachTest.drop && sp.changed.length ? sp.changed.slice(1) : sp.changed;
-    let r: Float32Array;
-    let halfWidth = 0, maxHwAt = -1;
-    if (sp.runs === null && changed.length === 0) {
-      r = prev!.r;
-      halfWidth = prev!.halfWidth;
-      maxHwAt = prev!.maxHwAt;
-    } else {
-      if (sp.runs === null) {
-        r = prev!.r.slice();
-        if (prev!.maxHwAt >= 0 && !changed.includes(prev!.maxHwAt)) {
-          halfWidth = prev!.halfWidth;
-          maxHwAt = prev!.maxHwAt;
-        }
-      } else {
-        r = new Float32Array(n.stationCount);
-        for (let k = 0; k + 2 < sp.runs.length; k += 3) {
-          const i0 = sp.runs[k], j0 = sp.runs[k + 1], count = sp.runs[k + 2];
-          r.set(prev!.r.subarray(j0, j0 + count), i0);
-          if (maxHwAt < 0 && prev!.maxHwAt >= j0 && prev!.maxHwAt < j0 + count) {
-            halfWidth = prev!.halfWidth;
-            maxHwAt = i0 + (prev!.maxHwAt - j0);
-          }
-        }
-      }
-      for (const i of changed) {
-        r[i] = stationReachAt(n, i);
-        touched++;
-        if (maxHwAt >= 0) {
-          const hw = s?.[i * 4 + 3] ?? 0;
-          if (hw > halfWidth) { halfWidth = hw; maxHwAt = i; }
-        }
-      }
-      if (maxHwAt < 0 && n.stationCount > 0) {
-        for (let i = 0; i < n.stationCount; i++) {
-          const hw = s?.[i * 4 + 3] ?? 0;
-          if (hw > halfWidth) { halfWidth = hw; maxHwAt = i; }
-        }
-      }
-    }
-    out = { net: n, r, halfWidth, maxHwAt };
-    reachWork.patched++;
-    if (check) timed("dev.check.reach", () => {
-      const whole = stationReachWhole(n);
-      if (!sameWords(whole.r, r) || whole.halfWidth !== halfWidth) console.error("T-4314 check: the stations' reach patched from the last network differs from a whole build");
-    });
-  } else {
-    out = stationReachWhole(n);
-    touched = n.stationCount;
-    reachWork.whole++;
-  }
-  reachWork.calls++;
-  reachWork.lastStations = touched;
-  reachWork.stations += touched;
-  return out;
 }
 
 /** `[0, 1, ..., n - 1]` (or `[0]` when `n === 0`) for static station/bridge VAOs' `a_idx` attribute (T-1763). */
