@@ -40,6 +40,7 @@ impl TrackApi {
         if self.port_clash(&d, stops) {
             return self.refuse(Issue::PortStop { line: id });
         }
+        drop_promoted_end_ones(&d.stops, stops, &mut d.ones);
         let Some((stops, path)) = edited_stops(&self.w.net, stops, d.keeps_order(), d.rules(id)) else {
             let mut cand = d;
             cand.stops = distinct_stops(stops);
@@ -344,6 +345,7 @@ impl TrackApi {
     fn drop_stops(&mut self, id: u32, lo: usize, hi: usize) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let Some((stops, path)) = dropped(&self.w.net, id, &d, lo, hi) else { return self.refuse(Issue::LinePath { line: id }) };
+        drop_promoted_end_ones(&d.stops, &stops, &mut d.ones);
         d.stops = stops;
         d.path = path;
         if !settle_stops(&self.w.net, id, &mut d, None) {
@@ -458,7 +460,9 @@ impl TrackApi {
             return vec![];
         }
         let mut memo = HopMemo::new();
-        let Some((stops, path)) = edited_stops_memo(net, &without_stop(&d.stops, station), d.keeps_order(), d.rules(line), &mut memo) else { return vec![] };
+        let next_stops = without_stop(&d.stops, station);
+        drop_promoted_end_ones(&d.stops, &next_stops, &mut d.ones);
+        let Some((stops, path)) = edited_stops_memo(net, &next_stops, d.keeps_order(), d.rules(line), &mut memo) else { return vec![] };
         (d.stops, d.path) = (stops, path);
         if !settle_ones(net, line, &mut d) {
             return vec![];
@@ -1154,6 +1158,17 @@ fn one_way_insert(net: &Network, id: u32, station: u32) -> Option<(Vec<u32>, u8)
     best.map(|b| (b.2, b.3))
 }
 
+/// T-5199: when an interior one-way stop becomes an end stop because stops past it were removed, drop its stale
+/// interior-only `ones` entry so it does not force the newly-exposed terminus onto the opposite track.
+fn drop_promoted_end_ones(old_stops: &[u32], new_stops: &[u32], ones: &mut Vec<(u32, u8)>) {
+    if old_stops.len() < 3 || new_stops.len() < 2 || closed(new_stops) {
+        return;
+    }
+    let old_inner = &old_stops[1..old_stops.len() - 1];
+    let ends = [new_stops[0], new_stops[new_stops.len() - 1]];
+    ones.retain(|x| !(ends.contains(&x.0) && old_inner.contains(&x.0)));
+}
+
 /// T-3711: each one-way stop of `d` the player set (a shift-click) is served the way that makes
 /// sense: of its two ways, the one whose line turns back fewer times (both runs); on a tie the way it
 /// has, or for one just set, the way the line goes there now (run 0 on `d.path`, in the stop list's
@@ -1162,6 +1177,12 @@ fn one_way_insert(net: &Network, id: u32, station: u32) -> Option<(Vec<u32>, u8)
 /// it has no route yet a new one waits. Stops no longer on the line drop out. False when neither
 /// way has a route.
 fn settle_ones(net: &Network, id: u32, d: &mut LineData) -> bool {
+    settle_ones_locked(net, id, d, None)
+}
+
+/// T-5199: `settle_ones` keeping `lock`'s explicit platform side (as well as every exact-mode or terminus `ones`
+/// entry whose side is already set) from ever being flipped to `1 - now`.
+fn settle_ones_locked(net: &Network, id: u32, d: &mut LineData, lock: Option<u32>) -> bool {
     let stops = d.stops.clone();
     d.ones.retain(|x| stops.contains(&x.0));
     for k in 0..d.ones.len() {
@@ -1179,7 +1200,8 @@ fn settle_ones(net: &Network, id: u32, d: &mut LineData) -> bool {
             at.and_then(|at| if at > 0 { net.arrive_side(sn.arr[at - 1]) } else { net.leave_side(p[0]).map(|x| 1 - x) }).unwrap_or(0)
         };
         let mut best: Option<(usize, LineData)> = None;
-        let sides: &[u8] = if d.exact && w < 2 { &[now] } else { &[now, 1 - now] };
+        let is_end = stops.first() == Some(&s) || stops.last() == Some(&s);
+        let sides: &[u8] = if (d.exact || is_end || lock == Some(s)) && w < 2 { &[now] } else { &[now, 1 - now] };
         for &side in sides {
             let mut t = d.clone();
             t.ones[k].1 = side;
@@ -1203,7 +1225,12 @@ fn settle_ones(net: &Network, id: u32, d: &mut LineData) -> bool {
 /// A stop edit's one-way stops (`settle_ones`) and then its picks (`settle_picks`) settled on `d`, line `id` as it
 /// stands before the edit. False when the one-way stops have no route.
 pub(super) fn settle_stops(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>) -> bool {
-    if !settle_ones(net, id, d) {
+    settle_stops_locked(net, id, d, force, None)
+}
+
+/// T-5199: `settle_stops` locking `lock`'s explicit platform side in `settle_ones_locked`.
+pub(super) fn settle_stops_locked(net: &Network, id: u32, d: &mut LineData, force: Option<(u32, bool)>, lock: Option<u32>) -> bool {
+    if !settle_ones_locked(net, id, d, lock) {
         return false;
     }
     settle_picks(net, id, d, force);

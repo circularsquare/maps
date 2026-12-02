@@ -169,7 +169,8 @@ fn route_plain_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: Sto
                 (carry, plain) => plain.or(carry),
             }
         } else {
-            memo.hop(net, (w[0], w[1], arrived, None, tram, ends))
+            let plain_want = net.hop_want_side(stops, k, rules, closes, Arrived::None);
+            memo.hop(net, (w[0], w[1], arrived, plain_want, tram, ends))
         };
         let (p, _) = hop?;
         path.extend_from_slice(p);

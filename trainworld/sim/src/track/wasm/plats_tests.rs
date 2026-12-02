@@ -365,12 +365,83 @@ fn t5195_platform_reach_matches_platform_stop_on_four_tracks() {
     assert!(reach.iter().any(|r| !r.2), "wrong-side platforms at future end are unreachable");
     for (side, place, ok) in reach {
         let code = a.platform_stop(l, s[1], side as u32, place as u32);
-        let accepted = code == 0 || code == 3;
+        let offered = a.crossover_offer.is_some();
+        let accepted = code == 0 || offered;
         assert_eq!(accepted, ok, "side={side} place={place} reach={ok} but platform_stop returned {code} ({})", a.issues());
         if code == 0 {
             assert_eq!(a.undo(), 0, "{}", a.issues());
-        } else if code == 3 {
+        } else if offered {
             a.clear_crossover_offer();
         }
     }
+}
+
+/// T-5199: clicking an explicit platform (exact mode OR Pick platforms) must stay on that exact side/platform
+/// (never silently snapping back onto the opposite track) or refuse / offer a crossover when unreachable.
+#[test]
+fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
+    use crate::track::tests::{edge, node, station, world};
+
+    // 1. 2-track corridor e0 - A - B - C - e1 (tail past C allows arriving at C on the opposite side via turnback).
+    // Removing terminus C and clicking C's opposite platform must arrive on that opposite side in both Pick platforms
+    // (!exact) and Exact mode (exact), never snapping back to the incoming side.
+    for exact in [false, true] {
+        let mut w = world();
+        let e0 = node(&mut w, 0.0, 0.0, 0);
+        let na = node(&mut w, 1000.0, 0.0, 0);
+        let nb = node(&mut w, 2000.0, 0.0, 0);
+        let nc = node(&mut w, 3000.0, 0.0, 0);
+        let e1 = node(&mut w, 4000.0, 0.0, 0);
+        for (u, v) in [(e0, na), (na, nb), (nb, nc)] {
+            edge(&mut w, u, v, &[], 0).unwrap();
+        }
+        let e_tail = edge(&mut w, nc, e1, &[], 0).unwrap();
+        for s in [na, nb, nc] {
+            station(&mut w, s, 200);
+        }
+        let mut a = api();
+        a.set_cash(1e9);
+        a.w = w;
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        if exact {
+            assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        }
+        let orig_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+        let opp_side = 1 - orig_side;
+
+        // Without a crossover on the tail, clicking C's opposite platform must NOT snap back to orig_side;
+        // it offers a crossover (NeedCrossovers) instead.
+        assert_eq!(a.take_stop(l, nc), 0, "{}", a.issues());
+        assert_ne!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: unreachable without crossover must not snap back");
+        assert!(!a.w.net.line_stops(l).contains(&nc), "exact={exact}: C was not silently added on orig_side");
+        a.clear_crossover_offer();
+
+        // With a crossover on the tail past C, clicking C's opposite platform succeeds and stays on opp_side.
+        TrackApi::lay_test_turnback(&mut a.w, e_tail, false);
+        assert_eq!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: {}", a.issues());
+        let got_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+        assert_eq!(got_side, opp_side, "exact={exact}: terminus C must stay on clicked opposite side, not snap back");
+        assert!(a.w.net.line_ones(l).contains(&(nc, opp_side)), "exact={exact}: ones keeps clicked side");
+        if exact {
+            let on: Vec<u8> = a.line_platforms(l).chunks(6).filter(|c| c[0] as u32 == nc && c[3] == 1.0).map(|c| c[1] as u8).collect();
+            assert_eq!(on, vec![opp_side], "exact: only clicked opposite platform lit at terminus C");
+            // Clicking the original side directly on an existing exact terminus moves it back cleanly
+            assert_eq!(a.platform_stop(l, nc, orig_side as u32, 255), 0, "{}", a.issues());
+            assert_eq!(a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()), Some(orig_side));
+        }
+    }
+
+    // 2. Exact mode on 4-track with no crossovers between s[0] and s[1]: clicking s[1]'s other platform must NOT
+    // silently clear/shift s[0]'s platform pick (must refuse or offer a crossover instead).
+    let (mut a, w, s) = quad_stations(&[800.0, 1500.0]);
+    let l = line(&mut a, &[w, s[0], s[1]]);
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    let side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+    let was = pick_at(&a, l, s[1], side).unwrap();
+    assert_eq!(pick_at(&a, l, s[0], side), Some(was));
+    let to = plat_rows(&a, l, s[1]).iter().find(|r| r.2 != was).unwrap().2;
+    let r = a.platform_stop(l, s[1], side as u32, to as u32);
+    assert_ne!(r, 0, "exact mode must not silently shift s[0]'s pick to reach s[1]'s other platform");
+    assert_eq!(pick_at(&a, l, s[0], side), Some(was), "s[0]'s pick stays untouched");
 }

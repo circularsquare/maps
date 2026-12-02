@@ -796,7 +796,7 @@ impl Network {
             let want = if closes && k + 2 == stops.len() {
                 first_entry.and_then(|f| self.leave_side(f).map(|s| 1 - s))
             } else {
-                self.one_stop_side(rules.ones, w[1])
+                self.hop_want_side(stops, k, rules, closes, Arrived::None)
             };
             let must_stop = k + 2 == stops.len() || ends.to.iter().any(|p| p.is_some()) || want.is_some();
             let (p, _) = self.find_hop_relaxed(w[0], w[1], arrived, want, tram, ends, must_stop).ok_or(k)?;
@@ -1088,6 +1088,24 @@ impl Network {
         self.route_hops_from(stops, rules, tram, Arrived::None)
     }
 
+    /// T-5199: arrival side required by `rules.ones` for hop `k` (`stops[k] -> stops[k + 1]`) of an open line
+    /// (`!closes`). At the far terminus (`k + 2 == stops.len()`), applies on `run == 0` so an explicit platform pick
+    /// at a terminus is never ignored by `find_hop`. At interior stops, applies when routing from scratch
+    /// (`first_arrived == Arrived::None`), not when `routed_back`'s turnback continuation passes run 0's stops.
+    pub(crate) fn hop_want_side(&self, stops: &[u32], k: usize, rules: StopRules, closes: bool, first_arrived: Arrived) -> Option<u8> {
+        if closes {
+            return None;
+        }
+        let to = stops[k + 1];
+        if k + 2 == stops.len() {
+            (rules.run == 0).then(|| self.one_stop_side(rules.ones, to)).flatten()
+        } else if first_arrived == Arrived::None {
+            self.one_stop_side(rules.ones, to)
+        } else {
+            None
+        }
+    }
+
     /// T-5049: `route_hops_plain_t` starting the first hop with `first_arrived` (e.g. `Arrived::On(last)` for a
     /// physical turnback reversal or tail-track continuation from the previous run's arrival).
     pub fn route_hops_from(&self, stops: &[u32], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<PathEntry>, usize> {
@@ -1101,7 +1119,8 @@ impl Network {
             let ends = HopEnds::of(rules, w[0], w[1], k, path.is_empty());
             let want = if closes && k + 2 == stops.len() { self.carry_on_side(&path) } else { None };
             let carry = want.and_then(|side| self.closing_hop(w[0], w[1], &path, arrived, side, tram, ends));
-            let plain = self.find_hop(w[0], w[1], arrived, None, tram, ends);
+            let plain_want = self.hop_want_side(stops, k, rules, closes, first_arrived);
+            let plain = self.find_hop(w[0], w[1], arrived, plain_want, tram, ends);
             let (p, _) = match (carry, plain) {
                 (Some(c), Some(p)) => if self.carry_worth(&path, &c.0, &p.0) { c } else { p },
                 (c, p) => c.or(p).ok_or(k)?,
