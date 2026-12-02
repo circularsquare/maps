@@ -281,19 +281,20 @@ svg .stroke2 { stroke-width: 2; }
 .stt-board .sp-heads > .sp-row:last-child { border-bottom: 0; }
 .stt-min { font-weight: 700; cursor: pointer; }
 .stt-min:hover { text-decoration: underline; }
-/* T-5224: split by line, the window widens to fit the boards up to the schedule panel's width, then they scroll
-   sideways past the hour column. Minutes wrap rather than widen it (contain), the heads still fit their text. */
-.saves-panel.sched-panel.station-tt:has(.stt-split) { width: fit-content; min-width: min(680px, calc(100vw - 40px)); max-width: min(1320px, calc(100vw - 40px)); }
-.stt-split { --stt-col: 116px; }
-.stt-split .sp-grid { min-width: calc(26px + var(--runs) * var(--stt-col)); }
-.stt-split .sp-row { grid-template-columns: 26px repeat(var(--runs), minmax(var(--stt-col), 1fr)); column-gap: 0; }
-.stt-split .sp-row > :not(.sp-hour) { padding-inline-start: 8px; }
-.stt-split .sp-hour { position: sticky; inset-inline-start: 0; }
-.stt-split .sp-heads .sp-hour { background: var(--bg); }
-.stt-split .sp-mins { contain: inline-size; }
-.stt-split .stt-first { border-inline-start: 1px solid var(--rule); }
+/* T-5224, T-5239: in boards (by line, or a complex's stations), the window widens to fit them up to the schedule panel's
+   width, then they scroll sideways past the hour column. Minutes wrap rather than widen it (contain), the heads still fit their text. */
+.saves-panel.sched-panel.station-tt:has(.stt-boards) { width: fit-content; min-width: min(680px, calc(100vw - 40px)); max-width: min(1320px, calc(100vw - 40px)); }
+.stt-boards { --stt-col: 116px; }
+.stt-boards .sp-grid { min-width: calc(26px + var(--runs) * var(--stt-col)); }
+.stt-boards .sp-row { grid-template-columns: 26px repeat(var(--runs), minmax(var(--stt-col), 1fr)); column-gap: 0; }
+.stt-boards .sp-row > :not(.sp-hour) { padding-inline-start: 8px; }
+.stt-boards .sp-hour { position: sticky; inset-inline-start: 0; }
+.stt-boards .sp-heads .sp-hour { background: var(--bg); }
+.stt-boards .sp-mins { contain: inline-size; }
+.stt-boards .stt-first { border-inline-start: 1px solid var(--rule); }
 .stt-board-name { display: flex; align-items: center; gap: 4px; min-width: 0; padding-block: 3px; font-weight: 700; white-space: nowrap; overflow: hidden; }
 .stt-board-name > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.stt-place { font-weight: 400; color: var(--muted); }
 .dep-counts { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; font-variant-numeric: tabular-nums; }
 .dep-item { display: inline-flex; align-items: center; gap: 4px; }
 .dep-sep { color: var(--muted); }

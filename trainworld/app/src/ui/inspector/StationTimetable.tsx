@@ -2,7 +2,8 @@
 // Reuses the line departures board layout (`.sp-board` / `.sp-grid` / `.sp-row`) with colour-coded
 // minutes, a 2-column dominant-axis direction split, optional mode visibility toggles, and a
 // Weekdays/Weekends switch when any serving line has a distinct weekend schedule. T-5224: split by line,
-// each line gets its own direction columns under its name, side by side past a fixed hour column.
+// each line gets its own direction columns under its name, side by side past a fixed hour column. T-5239: a
+// complex of differently named stations gets those columns again for each name, under it.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock } from "../../game/clock";
@@ -18,7 +19,7 @@ import { transitName, type TransitMode } from "../../game/transitModes";
 import { onlyFor, type LineInput, type LineStats, type WorldView } from "../../game/types";
 import { display, setDisplay, shade as uiShade } from "../../game/ui";
 import { modeOf } from "../../game/vehicle";
-import { linesByNum, stationNames, stationsById, stopLabel, world } from "../../game/world";
+import { linesByNum, stationsById, stationsByNum, stopLabel, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
 import { tipBullet } from "../tip";
 import { useClockQuery } from "../useClockQuery";
@@ -109,14 +110,21 @@ interface StDep {
   node: number;
   dep: number;
 }
-type Dep = StDep & { l: LineInput; st: LineStats; mode: TransitMode };
+/** `place`: the name of the complex station it leaves from, "" when the board has no boards by station */
+type Dep = StDep & { l: LineInput; st: LineStats; mode: TransitMode; place: string };
 type Cell = Dep & { min: string; hhmm: string };
-/** A board column: one direction, or with the timetable split by line one line's direction (`first`: its line's first). */
+/** A board column: one direction of every departure, or of one board's (`first`: that board's first column). */
 interface Col {
-  l: LineInput | null;
-  dir: 0 | 1;
+  deps: Dep[];
   head: string;
   first: boolean;
+}
+/** Columns under one heading: a line's (split by line), a station's (a complex of differently named stations), or both. */
+interface Board {
+  key: string;
+  l: LineInput | null;
+  place: string;
+  span: number;
 }
 
 function decodeTimetable(d: Float64Array): { axis: number; deps: StDep[] } {
@@ -195,13 +203,18 @@ export function StationTimetableBody({
   const [hiddenLines, setHiddenLines] = useState<ReadonlySet<string>>(() => new Set());
 
   const byNum = linesByNum(w);
-  const names = stationNames(w);
-  const byNodeNum = useMemo(() => new Map(w.save.stations.map((st) => [st.num, st])), [w]);
-  const distinctComplexNames = useMemo(() => {
-    if (!complex) return false;
-    const set = new Set(members.map((m) => names.get(m) ?? "").filter(Boolean));
-    return set.size > 1;
-  }, [complex, members, names]);
+  const byNodeNum = stationsByNum(w);
+  const placeOf = (node: number) => {
+    const st = byNodeNum.get(node);
+    return st ? stopLabel(w, st.id) : "";
+  };
+  // A line can stop at two stations of a complex, so its trains would show twice with nothing on the board saying
+  // which station each is from: differently named stations each get a board under their name (busiest first).
+  const places = useMemo(() => {
+    if (!complex) return null;
+    const out = [...new Set(nodes.map(placeOf))];
+    return out.length > 1 ? out : null;
+  }, [complex, nodes, w]);
 
   // Mode and per-line counts from the fetched timetable (exact match with board departures).
   const { counts, lineList, filtered } = useMemo(() => {
@@ -218,14 +231,14 @@ export function StationTimetableBody({
       const cur = lineCounts.get(l.id);
       if (cur) cur.count++;
       else lineCounts.set(l.id, { l, mode, count: 1 });
-      if (!hiddenLines.has(l.id)) filtered.push({ ...d, l, st, mode });
+      if (!hiddenLines.has(l.id)) filtered.push({ ...d, l, st, mode, place: places ? placeOf(d.node) : "" });
     }
     const modeRank = new Map<TransitMode, number>(SHOW_MODES.map(([m], i) => [m, i]));
     const lineList = [...lineCounts.values()].sort(
       (a, b) => (modeRank.get(a.mode) ?? 9) - (modeRank.get(b.mode) ?? 9) || a.l.name.localeCompare(b.l.name, undefined, { numeric: true }),
     );
     return { counts, lineList, filtered };
-  }, [data, byNum, w, hiddenLines]);
+  }, [data, byNum, w, hiddenLines, places]);
 
   const presentModes = SHOW_MODES.filter(([m]) => (counts.get(m) ?? 0) > 0);
   const multiMode = presentModes.length > 1;
@@ -254,48 +267,56 @@ export function StationTimetableBody({
   const toggleAll = () => setHiddenLines(allHidden ? new Set() : new Set(lineList.map((x) => x.l.id)));
   const split = display.value.timetableByLine && lineList.length > 1;
 
-  // Departures in 24 operational-day hour rows, a column per direction; split by line, a column per line and direction.
+  // Departures in 24 operational-day hour rows, a column per direction; split by line, and in a complex by station
+  // name, a column per board (line, station or both) and direction.
   const { cols, boards, rows } = useMemo(() => {
     const axis = data?.axis ?? 0;
     const headOf = (deps: Dep[], dir: 0 | 1) => {
       // one station or one line: the direction every departure in the column shares, when they share one
-      if (!complex || split) {
+      if (!complex || split || places) {
         const first = depDirection(w, deps[0].l, deps[0].st, deps[0].run, deps[0].k);
         if (deps.every((d) => depDirection(w, d.l, d.st, d.run, d.k) === first)) return first;
       }
       return t("stationTimetable.bound", { bound: compass(dir === 0 ? axis : axis + Math.PI) });
     };
-    const owners = split ? lineList.filter((x) => !hiddenLines.has(x.l.id)).map((x) => x.l) : [null];
+    const ownerKey = (l: LineInput | null, place: string) => `${l?.id ?? ""}:${place}`;
+    const byCol = new Map<string, Dep[]>();
+    for (const d of filtered) {
+      const k = `${ownerKey(split ? d.l : null, d.place)}:${d.dir}`;
+      (byCol.get(k) ?? byCol.set(k, []).get(k)!).push(d);
+    }
+    const grouped = split || !!places;
     const cols: Col[] = [];
-    const boards: { l: LineInput; span: number }[] = [];
-    const colAt = new Map<string, number>();
-    for (const l of owners) {
-      for (const dir of [0, 1] as const) {
-        const deps = filtered.filter((d) => d.dir === dir && (!l || d.l === l));
-        if (!deps.length) continue;
-        colAt.set(`${l?.id ?? ""}:${dir}`, cols.length);
-        const first = !!l && boards[boards.length - 1]?.l !== l;
-        if (l && first) boards.push({ l, span: 0 });
-        if (l) boards[boards.length - 1].span++;
-        cols.push({ l, dir, head: headOf(deps, dir), first: first && cols.length > 0 });
+    const boards: Board[] = [];
+    for (const l of split ? lineList.map((x) => x.l) : [null]) {
+      for (const place of places ?? [""]) {
+        const key = ownerKey(l, place);
+        for (const dir of [0, 1] as const) {
+          const deps = byCol.get(`${key}:${dir}`);
+          if (!deps) continue;
+          const first = grouped && boards[boards.length - 1]?.key !== key;
+          if (first) boards.push({ key, l, place, span: 0 });
+          if (grouped) boards[boards.length - 1].span++;
+          cols.push({ deps, head: headOf(deps, dir), first: first && cols.length > 0 });
+        }
       }
     }
 
     const grid = Array.from({ length: 24 }, (_, i) => ({ hour: (DAY_START_H + i) % 24, cols: cols.map(() => [] as Cell[]) }));
-    for (const d of filtered) {
-      const c = colAt.get(`${split ? d.l.id : ""}:${d.dir}`);
-      if (c === undefined) continue;
-      const local = (((d.at + shift) % DAY) + DAY) % DAY;
-      const h = Math.floor(local / HOUR);
-      const min = String(Math.floor((local % HOUR) / 60)).padStart(2, "0");
-      const hhmm = `${String(h).padStart(2, "0")}:${min}`;
-      grid[(h - DAY_START_H + 24) % 24].cols[c].push({ ...d, min, hhmm });
-    }
+    cols.forEach((c, i) => {
+      for (const d of c.deps) {
+        const local = (((d.at + shift) % DAY) + DAY) % DAY;
+        const h = Math.floor(local / HOUR);
+        const min = String(Math.floor((local % HOUR) / 60)).padStart(2, "0");
+        const hhmm = `${String(h).padStart(2, "0")}:${min}`;
+        grid[(h - DAY_START_H + 24) % 24].cols[i].push({ ...d, min, hhmm });
+      }
+    });
     const used = grid.map((r) => r.cols.some((c) => c.length > 0));
     const a = used.indexOf(true), b = used.lastIndexOf(true);
     const rows = a < 0 ? [] : grid.slice(a, b + 1);
     return { cols, boards, rows };
-  }, [filtered, shift, data?.axis, complex, w, split, lineList, hiddenLines]);
+  }, [filtered, shift, data?.axis, complex, w, split, lineList, places]);
 
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;
@@ -320,7 +341,6 @@ export function StationTimetableBody({
     const stObj = byNodeNum.get(d.node);
     const only = stObj ? onlyFor(d.st.stopOnly?.[stObj.id], d.run as 0 | 1) : 0;
     const metaParts = [d.hhmm];
-    if (distinctComplexNames && stObj?.name) metaParts.push(stObj.name);
     if (only) metaParts.push(t(ONLY_TIP[only]));
     return (
       <span
@@ -427,18 +447,19 @@ export function StationTimetableBody({
         </div>
       )}
 
-      <div class={"sp-board stt-board" + (split ? " stt-split" : "")} ref={body} style={{ "--runs": Math.max(1, cols.length) }}>
+      <div class={"sp-board stt-board" + (boards.length ? " stt-boards" : "")} ref={body} style={{ "--runs": Math.max(1, cols.length) }}>
         {data && !rows.length && !allHidden && <p class="muted">{t("schedulePanel.noDepartures")}</p>}
         {rows.length > 0 && (
           <div class="sp-grid">
             <div class="sp-heads">
-              {split && (
+              {boards.length > 0 && (
                 <div class="sp-row">
                   <span class="sp-hour" />
-                  {boards.map(({ l, span }, i) => (
-                    <span key={l.id} class={"stt-board-name" + (i > 0 ? " stt-first" : "")} style={{ gridColumn: `span ${span}` }}>
-                      <Chip line={l} size="sm" plain />
-                      <span>{l.name}</span>
+                  {boards.map(({ key, l, place, span }, i) => (
+                    <span key={key} class={"stt-board-name" + (i > 0 ? " stt-first" : "")} style={{ gridColumn: `span ${span}` }}>
+                      {l && <Chip line={l} size="sm" plain />}
+                      {l && <span>{l.name}</span>}
+                      {place && <span class={l ? "stt-place" : undefined}>{place}</span>}
                     </span>
                   ))}
                 </div>
