@@ -55,7 +55,7 @@ import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
 import type { Strokes } from "./networkTypes";
-import { ghostChevrons, offsetsOf, slotLines, slotOrder, spreadMost, strokesFromPreview } from "./trackStrokes";
+import { ghostChevrons, isFullS, offsetsOf, slotLines, slotOrder, spreadMost, strokesFromPreview } from "./trackStrokes";
 import { nearestPoint } from "./trackPick";
 import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
@@ -435,11 +435,11 @@ export class Tools {
     if (station) this.alts = [];
     if (!w || !n || (this.freeClick && tool.peek() === "track")) return { kind: "free", lx: fx, ly: fy };
     const edgePx = station ? SNAP_EDGE_PX : TRACK_EDGE_PX;
-    // T-4682: a station goes on any track of a piece drawn track by track, so the reach is the pointer's usual one beyond
-    // the piece's outermost track (6 m from the centre line on 4 tracks, more than the usual reach once zoomed in)
-    const wide = station ? this.outerTracks(w) : null;
+    // T-4682 / T-5121: stations and single-track drawing snap across the full width of wide/spread pieces
+    // (6 m from the centre line on 4 tracks, more than TRACK_EDGE_PX once zoomed in)
+    const wide = station || (tool.peek() === "track" && singleTrack.peek()) ? this.outerTracks(w) : null;
     // T-5091: with the track tool, any track end of a wide or shifted piece at a node is within snap reach
-    const nodeWide = !station && nodes && tool.peek() === "track" ? this.outerTracks(w) : null;
+    const nodeWide = !station && nodes && tool.peek() === "track" ? (wide ?? this.outerTracks(w)) : null;
     const mPx = wide?.max || nodeWide?.max ? this.pxPerMetre(fx, fy) : 0;
     // T-3162: single track picked beside double track drawn as two tracks: each of the two is a branch point across
     // its whole drawn width, so the pair's outer edge is the reach there
@@ -454,7 +454,7 @@ export class Tools {
     nodes &&= !station;
     // T-3889: tram track joins train track, so every track is a snap target whichever is picked
     const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], (TRACK_NODE_PX + (nodeWide?.max ?? 0) * mPx) * at[2]) : null;
-    const nearEdges = at ? edgesNear(n, at[0], at[1], (station ? edgePx + (wide?.max ?? 0) * mPx : laneReach) * at[2]) : null;
+    const nearEdges = at ? edgesNear(n, at[0], at[1], Math.max(laneReach, edgePx + (wide?.max ?? 0) * mPx) * at[2]) : null;
     const wideByNode = nodeWide ? this.nodeWideEdges(w) : null;
     for (const node of nodes ? nearNodes ?? w.nodes.values() : []) {
       if (node.bus || node.port || node.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no track to build on (T-1464)
@@ -539,7 +539,7 @@ export class Tools {
       // a busway holds no station: the pointer on one is a BRT station beside it (Auto picks the bus kind)
       if (buswayOf?.has(edge)) continue;
       const outerPx = (wide?.byEdge.get(edge) ?? 0) * mPx;
-      const er = doubleIds?.has(edge) ? laneReach : edgePx + outerPx;
+      const er = doubleIds?.has(edge) ? Math.max(laneReach, edgePx + outerPx) : edgePx + outerPx;
       let eb = er * er, eh: Snap | null = null;
       for (let j = 0, k = ks ? ks[0] : 0; ks ? j < ks.length : k + 5 < pts.length; j++, k = ks ? ks[j] : k + 3) {
         const [x0, y0] = this.screen(pts[k], pts[k + 1]);
@@ -556,7 +556,21 @@ export class Tools {
       if (eh) near.push({ d: Math.max(0, Math.sqrt(eb) - outerPx), hit: eh });
     }
     if (!near.length) return { kind: "free", lx: fx, ly: fy };
-    near.sort((a, b) => a.d - b.d);
+    // T-5121: when drawing track over an existing crossover, prefer its 2+ track host piece over the collinear full-S single.
+    const byId = !station ? this.edgeById(w) : null;
+    const isXo = (hit: Snap) => {
+      if (!byId || hit.kind !== "edge") return false;
+      const e = byId.get(hit.edge);
+      return !!e && e.tracks === 1 && !!e.offsets && isFullS(e.offsets);
+    };
+    near.sort((a, b) => {
+      const dd = a.d - b.d;
+      if (byId && Math.abs(dd) < 0.5) {
+        const xa = isXo(a.hit) ? 1 : 0, xb = isXo(b.hit) ? 1 : 0;
+        if (xa !== xb) return xa - xb;
+      }
+      return dd;
+    });
     if (!station) return this.withJoin(near[0].hit, fx, fy);
     // T-469, T-671: what a click can place, in the order it is tried: the tracks within 4 px of the
     // nearest in orderOverlapping's order, then the rest by distance

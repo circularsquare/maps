@@ -321,9 +321,29 @@ impl Network {
         self.node_ports[i] = p;
     }
 
+    /// T-5121: true when `(e, f)` is a crossover single against one of its 2+ track host pieces, or two crossover
+    /// singles sharing a host piece (scissors / overlapping crossovers), so centreline overlaps between them are skipped.
+    fn crossover_pair_exempt(&self, e: u32, f: u32) -> bool {
+        let ce = self.crossover_host_chain(e);
+        if ce.as_ref().is_some_and(|ch| ch.contains(&f)) {
+            return true;
+        }
+        let cf = self.crossover_host_chain(f);
+        if cf.as_ref().is_some_and(|ch| ch.contains(&e)) {
+            return true;
+        }
+        match (ce, cf) {
+            (Some(ch_e), Some(ch_f)) => ch_e.iter().any(|x| ch_f.contains(x)),
+            _ => false,
+        }
+    }
+
     pub(super) fn find_crossings(&mut self, e: u32, f: u32, changed: &mut Vec<[f64; 3]>) {
         let (ie, i_f) = (e as usize, f as usize);
         if self.edge_sep[ie] && self.edge_sep[i_f] {
+            return;
+        }
+        if e != f && self.crossover_pair_exempt(e, f) {
             return;
         }
         let mut hits = vec![];

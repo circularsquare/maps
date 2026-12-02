@@ -724,23 +724,129 @@ impl Network {
         })
     }
 
-    /// T-3974 / T-3969: `linked_target` for a crossover's end only (a single running alongside a 2+ track piece to the
-    /// same other node): a parted double's single or linked branch keeps its own port rank so crossing tracks between
-    /// is counted as a flat junction.
+    /// T-5121: the contiguous chain of 2+ track host pieces running alongside crossover single `e` from `edge_a[e]`
+    /// to `edge_b[e]` (1 piece for a single-piece crossover, 2+ across plain joints or intermediate crossover nodes).
+    /// Returns `None` for any edge that is not a single-track crossover linking two distinct tracks along a host chain.
+    pub(crate) fn crossover_host_chain(&self, e: u32) -> Option<Vec<u32>> {
+        if !self.edge_ok(e) {
+            return None;
+        }
+        let [r] = self.edge_recs[e as usize].recs() else { return None };
+        if !r.join[0].is_link() || !r.join[1].is_link() {
+            return None;
+        }
+        let (n_a, n_b) = (self.edge_a[e as usize], self.edge_b[e as usize]);
+        if n_a == n_b || !self.node_ok(n_a) || !self.node_ok(n_b) {
+            return None;
+        }
+        // Require both ends linked to 2+ track pieces across their nodes at distinct lateral offsets
+        // so a same-slot collinear overlay is never misclassified as a crossover.
+        let mut off = [0.0; 2];
+        for w in 0..2u32 {
+            let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
+            let oe = o >> 1;
+            if self.edge_recs[oe as usize].n() < 2 {
+                return None;
+            }
+            let left = self.edge_recs[oe as usize].slot_off_m(slot);
+            off[w as usize] = if (o & 1 == 1) == (w == 0) { left } else { -left };
+        }
+        if (off[1] - off[0]).abs() <= 0.5 {
+            return None;
+        }
+        let pa = &self.node_ports[n_a as usize];
+        let pb = &self.node_ports[n_b as usize];
+        let (j_a, j_b) = (pa.find(e, 0)?, pb.find(e, 1)?);
+        let e_len = self.edge_len[e as usize];
+        let e_pcs = self.edge_pieces(e);
+        if e_pcs.is_empty() || e_len <= 0.0 {
+            return None;
+        }
+        let (mx, my, _) = super::geom::pos_at(e_pcs, e_len * 0.5);
+        let k_mid = self.k_at(my);
+        let len_tol = (0.01 * e_len).max(0.5);
+
+        // Fast path: 1-hop single host piece between n_a and n_b on the same side as e.
+        for q in 0..pa.n as usize {
+            if q == j_a || pa.side[q] != pa.side[j_a] {
+                continue;
+            }
+            let (m, mw) = (pa.end[q] >> 1, pa.end[q] & 1);
+            if self.edge_recs[m as usize].n() >= 2
+                && self.end_node(m, 1 - mw) == n_b
+                && (self.edge_len[m as usize] - e_len).abs() <= len_tol
+                && self.project(m, mx, my).1 <= 0.5 * k_mid
+            {
+                return Some(vec![m]);
+            }
+        }
+
+        // Multi-hop path: walk continuing 2+ track host pieces lying along e up to 16 hops.
+        let starts_along = |m: u32, mw: u32| -> bool {
+            let l = self.edge_len[m as usize];
+            if l <= 0.0 {
+                return false;
+            }
+            let d = l.min(10.0) * 0.5;
+            let s = if mw == 0 { d } else { l - d };
+            let (px, py, _) = super::geom::pos_at(self.edge_pieces(m), s);
+            self.project(e, px, py).1 <= 0.5 * self.k_at(py)
+        };
+        for q in 0..pa.n as usize {
+            if q == j_a || pa.side[q] != pa.side[j_a] {
+                continue;
+            }
+            let (m, mw) = (pa.end[q] >> 1, pa.end[q] & 1);
+            if self.edge_recs[m as usize].n() < 2 || self.end_node(m, 1 - mw) == n_b || !starts_along(m, mw) {
+                continue;
+            }
+            let mut chain = vec![m];
+            let mut sum_len = self.edge_len[m as usize];
+            let mut cur_e = m;
+            let mut cur_out_w = 1 - mw;
+            while chain.len() < 16 && sum_len <= e_len + len_tol {
+                let next_n = self.end_node(cur_e, cur_out_w);
+                if next_n == n_b {
+                    if pb.find(cur_e, cur_out_w).is_some_and(|qb| pb.side[qb] == pb.side[j_b])
+                        && (sum_len - e_len).abs() <= len_tol
+                        && chain.iter().any(|&ce| self.project(ce, mx, my).1 <= 0.5 * k_mid)
+                    {
+                        return Some(chain);
+                    }
+                    break;
+                }
+                if !self.node_ok(next_n) {
+                    break;
+                }
+                let pn = &self.node_ports[next_n as usize];
+                let Some(in_q) = pn.find(cur_e, cur_out_w) else { break };
+                let next = (0..pn.n as usize)
+                    .filter(|&k| pn.side[k] != pn.side[in_q])
+                    .map(|k| (pn.end[k] >> 1, pn.end[k] & 1))
+                    .find(|&(ne, nw)| ne != cur_e && !chain.contains(&ne) && self.edge_recs[ne as usize].n() >= 2 && starts_along(ne, nw));
+                let Some((ne, nw)) = next else { break };
+                chain.push(ne);
+                sum_len += self.edge_len[ne as usize];
+                cur_e = ne;
+                cur_out_w = 1 - nw;
+            }
+        }
+        None
+    }
+
+    /// T-3974 / T-3969 / T-5121: `linked_target` for a crossover's end only (a single running alongside a 2+ track
+    /// host piece or chain to the same other node): a parted double's single or linked branch keeps its own port rank
+    /// so crossing tracks between is counted as a flat junction.
     pub(crate) fn linked_onto(&self, n: u32, p: &Ports, j: usize) -> Option<(usize, f64)> {
-        let (e, w) = (p.end[j] >> 1, p.end[j] & 1);
-        let other = self.end_node(e, 1 - w);
-        let along = (0..p.n as usize).any(|q| {
-            q != j
-                && p.side[q] == p.side[j]
-                && self.edge_recs[(p.end[q] >> 1) as usize].n() >= 2
-                && self.end_node(p.end[q] >> 1, 1 - (p.end[q] & 1)) == other
-        });
-        along.then(|| self.linked_target(n, p, j)).flatten()
+        let e = p.end[j] >> 1;
+        if self.edge_recs[e as usize].n() != 1 {
+            return None;
+        }
+        self.crossover_host_chain(e).and_then(|_| self.linked_target(n, p, j))
     }
 
     /// T-5121: `e` is a crossover single (single-track piece with both ends `Join::Link` running alongside a 2+ track
-    /// piece to the same two nodes, `linked_onto` at both ends).
+    /// host piece or chain between its two nodes, `linked_onto` at both ends).
     pub(crate) fn is_crossover_single(&self, e: u32) -> bool {
         if !self.edge_ok(e) {
             return false;

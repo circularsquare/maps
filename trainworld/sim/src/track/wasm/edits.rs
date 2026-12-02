@@ -586,6 +586,33 @@ impl TrackApi {
         Some((o, which, net.edge_data(o)?))
     }
 
+    /// Join the vertex lists (each paired with its fitted radii) of consecutive pieces into one vertex list,
+    /// dropping collinear level-matching joints and freezing any corner radius that re-fitting would shift.
+    pub(super) fn concat_part_pis(net: &Network, parts: Vec<(Vec<Pi>, Vec<f64>)>) -> Vec<Pi> {
+        let mut verts: Vec<(Pi, f64)> = vec![];
+        let last = parts.len() - 1;
+        let mut before: Option<Pi> = None;
+        for (p, (v, r)) in parts.into_iter().enumerate() {
+            if let Some(prev) = before {
+                if !(prev.level == v[0].level && v[0].level == v[1].level) || !geom::near_straight(prev, v[0], v[1]) {
+                    verts.push((v[0], 0.0));
+                }
+            }
+            let keep = if p == last { v.len() } else { v.len() - 1 };
+            before = v.len().checked_sub(2).map(|k| v[k]);
+            verts.extend(v.into_iter().zip(r).take(keep).skip(1.min(p)));
+        }
+        let mut pis: Vec<Pi> = verts.iter().map(|v| v.0).collect();
+        let f = net.fit(&pis);
+        for j in 1..pis.len() - 1 {
+            let want = verts[j].1;
+            if want > 0.0 && (f.radius[j] - want).abs() > 0.01 {
+                pis[j].radius = quant(want);
+            }
+        }
+        pis
+    }
+
     /// The PIs of edge `own` joined with the pieces in `sides` (`unjoin_near`): the shape unchanged,
     /// each corner keeping its radius, a joint dropped as a vertex where it can be.
     fn joined_pis(&self, own: &[Pi], sides: &[Vec<(u32, u32, EdgeData)>; 2]) -> Vec<Pi> {
@@ -610,28 +637,7 @@ impl TrackApi {
         // at up to twice the heading tolerance (T-1964); dropping such a joint moves the track by at
         // most `JOINT_KINK_M`, where a corner kept there would slow trains and squeeze the curves
         // beside it.
-        let mut verts: Vec<(Pi, f64)> = vec![];
-        let last = parts.len() - 1;
-        let mut before: Option<Pi> = None;
-        for (p, (v, r)) in parts.into_iter().enumerate() {
-            if let Some(prev) = before {
-                if !(prev.level == v[0].level && v[0].level == v[1].level) || !geom::near_straight(prev, v[0], v[1]) {
-                    verts.push((v[0], 0.0));
-                }
-            }
-            let keep = if p == last { v.len() } else { v.len() - 1 };
-            before = v.len().checked_sub(2).map(|k| v[k]);
-            verts.extend(v.into_iter().zip(r).take(keep).skip(1.min(p)));
-        }
-        let mut pis: Vec<Pi> = verts.iter().map(|v| v.0).collect();
-        let f = net.fit(&pis);
-        for j in 1..pis.len() - 1 {
-            let want = verts[j].1;
-            if want > 0.0 && (f.radius[j] - want).abs() > 0.01 {
-                pis[j].radius = quant(want);
-            }
-        }
-        pis
+        Self::concat_part_pis(net, parts)
     }
 
     /// Whether the joined shape `pis` of edge `e` and the pieces in `sides` has the heights those

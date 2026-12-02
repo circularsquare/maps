@@ -2305,3 +2305,279 @@ fn t5181_four_track_terminal_local_and_express_plain_click() {
         assert_eq!(fin_t[0], 3.0, "{label}: Third finalize should build its 3 crossovers, got {fin_t:?}");
     }
 }
+
+// -----------------------------------------------------------------------------
+// T-5121 Stage 3: Non-adjacent, multi-piece, and scissors manual crossovers
+// -----------------------------------------------------------------------------
+
+fn node_end(n: u32, x: f64, y: f64) -> [f64; 5] {
+    [1.0, n as f64, x, y, 0.0]
+}
+
+fn overlap_count(a: &TrackApi) -> usize {
+    a.w.net.crossings.iter().filter(|c| matches!(c.kind, crate::track::net::CrossKind::Overlap | crate::track::net::CrossKind::Bad)).count()
+}
+
+/// T-5121 Stage 3: non-adjacent manual crossovers on a 4-track bundle (`0->2`, `2->0`, `0->3`, `3->0`, `1->3`),
+/// setting midpoint `TrackRec::off`, aligning ghost `crossover_s` vertices & speeds, limiting by curvature (reusing
+/// `NoRoomForCrossover` with no 40 km/h floor), carrying a line across, and surviving save/load & undo.
+#[test]
+fn t5121_non_adjacent_manual_crossovers_and_curvature_limit() {
+    for (s_from, y_from, s_to, y_to, want_cm, d_m) in [
+        (0usize, 6.0, 2usize, -2.0, Some(200), 8.0),
+        (2, -2.0, 0, 6.0, Some(-200), 8.0),
+        (0, 6.0, 3, -6.0, None, 12.0),
+        (3, -6.0, 0, 6.0, None, 12.0),
+        (1, 2.0, 3, -6.0, Some(-200), 8.0),
+    ] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+        let before = a.save();
+        let (x0, x1): (f64, f64) = if s_from < s_to { (1500.0, 1620.0) } else { (1620.0, 1500.0) };
+        let len = (x1 - x0).abs();
+        let want_kmh = geom::curve_speed(geom::s_radius(len, d_m)).min(160.0 / 3.6) * 3.6;
+
+        // Ghost preview aligns start/end rails and curve speed.
+        a.set_route_join(&[x0, y_from, x1, y_to]);
+        let pv = a.preview_route(&[on(e, x0, y_from), on(e, x1, y_to)].concat(), &[], 1, false);
+        assert_eq!((pv[0], pv[3]), (1.0, 4.0), "{s_from}->{s_to}: {}", a.issues());
+        let r0 = &pv[5..9];
+        let r1 = &pv[9..13];
+        let r3 = &pv[17..21];
+        assert!((r0[0] - x0).abs() < 0.2 && (r0[1] - y_from).abs() < 0.2, "{s_from}->{s_to}: start {r0:?}");
+        assert!((r3[0] - x1).abs() < 0.2 && (r3[1] - y_to).abs() < 0.2, "{s_from}->{s_to}: end {r3:?}");
+        assert!((r1[3] - want_kmh).abs() < 1.5, "{s_from}->{s_to}: curve km/h {} vs {want_kmh}", r1[3]);
+
+        // Build and verify crossover single invariants.
+        a.set_route_join(&[x0, y_from, x1, y_to]);
+        assert_eq!(a.add_route(&[on(e, x0, y_from), on(e, x1, y_to)].concat(), &[], 1, false), 0, "{s_from}->{s_to}: {}", a.issues());
+        let xo = singles(&a)[0];
+        assert!(a.w.net.is_crossover_single(xo), "{s_from}->{s_to}: is_crossover_single");
+        assert_eq!(a.w.net.edge_recs[xo as usize].recs()[0].off, want_cm, "{s_from}->{s_to}: midpoint off");
+        assert_eq!(overlap_count(&a), 0, "{s_from}->{s_to}: zero overlaps");
+        let (drawn, _) = a.w.net.drawn_tracks();
+        let tid = a.w.net.piece_tracks(xo).next().unwrap();
+        let own = a.w.net.track(tid).off;
+        let [ea, eb] = drawn[tid.0 as usize];
+        assert!((ea - own) * (eb - own) < -1.0, "{s_from}->{s_to}: full-S ends ({ea}, {eb}) straddle own ({own})");
+        assert!((a.w.net.v_cap(xo) * 3.6 - want_kmh).abs() < 1.0, "{s_from}->{s_to}: v_cap {} vs {want_kmh}", a.w.net.v_cap(xo) * 3.6);
+
+        // Save/load preserves speed and crossover identity; undo restores original network.
+        let t_built = a.w.net.edge_time[xo as usize];
+        let mut b = api();
+        assert!(b.load(&a.save()));
+        let xo_b = singles(&b)[0];
+        assert!(b.w.net.is_crossover_single(xo_b));
+        assert!((b.w.net.edge_time[xo_b as usize] - t_built).abs() < 1e-9);
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "{s_from}->{s_to}: undo");
+    }
+
+    // Curvature-based length limit (r_min = 25 m on regular rail):
+    // d = 8 m (0->2): least = sqrt(4*8*25 - 64) = 27.13 m -> 25 m refused, 28 m allowed (below 40 km/h ~60 m).
+    // d = 12 m (0->3): least = sqrt(4*12*25 - 144) = 32.50 m -> 30 m refused, 34 m allowed.
+    for (y1, bad_len, ok_len) in [(-2.0, 25.0, 28.0), (-6.0, 30.0, 34.0)] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+        a.set_route_join(&[1500.0, 6.0, 1500.0 + bad_len, y1]);
+        assert_ne!(a.add_route(&[on(e, 1500.0, 6.0), on(e, 1500.0 + bad_len, y1)].concat(), &[], 1, false), 0, "len={bad_len} refused");
+        assert!(a.issue_kinds().contains("NoRoomForCrossover"), "len={bad_len}: {}", a.issue_kinds());
+        a.set_route_join(&[1500.0, 6.0, 1500.0 + ok_len, y1]);
+        assert_eq!(a.add_route(&[on(e, 1500.0, 6.0), on(e, 1500.0 + ok_len, y1)].concat(), &[], 1, false), 0, "len={ok_len}: {}", a.issues());
+        assert!(a.w.net.is_crossover_single(singles(&a)[0]));
+    }
+}
+
+/// T-5121 Stage 3: multi-piece manual crossovers spanning plain joints (mixed built/blueprint, opposite-oriented
+/// halves, curved segments, and `Node -> Edge` / `Edge -> Node`), plus refusal when spanning an intermediate station.
+#[test]
+fn t5121_multi_piece_manual_crossovers_and_node_ends() {
+    // 1. Mixed built + blueprint 4-track pieces across plain joint J at x=1500, non-adjacent 0->2 (1400..1600).
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(1500.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e0 = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+    let j = node_near(&a, 1500.0);
+    assert_eq!(a.construct(&[e0], &[]), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[node_end(j, 1500.0, 0.0), free(3000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e1 = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q) && q != e0).unwrap();
+    let before = a.save();
+
+    a.set_route_join(&[1400.0, 6.0, 1600.0, -2.0]);
+    let pv = a.preview_route(&[on(e0, 1400.0, 6.0), on(e1, 1600.0, -2.0)].concat(), &[], 1, false);
+    assert_eq!((pv[0], pv[3]), (1.0, 4.0), "multi-piece ghost: {}", a.issues());
+    assert!((pv[2] - 200.0).abs() < 1.0, "multi-piece ghost len {}", pv[2]);
+    assert!((pv[5] - 1400.0).abs() < 0.2 && (pv[6] - 6.0).abs() < 0.2, "ghost start");
+    assert!((pv[17] - 1600.0).abs() < 0.2 && (pv[18] + 2.0).abs() < 0.2, "ghost end");
+
+    a.set_route_join(&[1400.0, 6.0, 1600.0, -2.0]);
+    assert_eq!(a.add_route(&[on(e0, 1400.0, 6.0), on(e1, 1600.0, -2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let xo = singles(&a)[0];
+    assert!(a.w.net.is_crossover_single(xo), "multi-piece is_crossover_single");
+    assert_eq!(a.w.net.crossover_host_chain(xo).map(|c| c.len()), Some(2), "2-piece host chain");
+    assert_eq!(a.w.net.edge_recs[xo as usize].recs()[0].off, Some(200), "midpoint +2 m");
+    assert_eq!(overlap_count(&a), 0, "zero overlaps");
+    assert!((a.w.net.edge_len[xo as usize] - 200.0).abs() < 0.5);
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    assert!(b.w.net.is_crossover_single(singles(&b)[0]));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before, "undo restores mixed built/blueprint halves");
+
+    // 2. Node -> Edge and Edge -> Node starting/ending directly on plain joint J.
+    a.set_route_join(&[1500.0, 6.0, 1680.0, -2.0]);
+    assert_eq!(a.add_route(&[node_end(j, 1500.0, 0.0), on(e1, 1680.0, -2.0)].concat(), &[], 1, false), 0, "Node->Edge: {}", a.issues());
+    assert!(a.w.net.is_crossover_single(singles(&a)[0]));
+    assert_eq!(overlap_count(&a), 0);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), before);
+
+    a.set_route_join(&[1320.0, 6.0, 1500.0, -2.0]);
+    assert_eq!(a.add_route(&[on(e0, 1320.0, 6.0), node_end(j, 1500.0, 0.0)].concat(), &[], 1, false), 0, "Edge->Node: {}", a.issues());
+    assert!(a.w.net.is_crossover_single(singles(&a)[0]));
+    assert_eq!(overlap_count(&a), 0);
+    assert_eq!(a.undo(), 0);
+
+    // 3. Opposite-oriented pieces meeting at plain joint J (e0 eastbound 0->1500, e1 drawn westbound 3000->1500).
+    let mut c = api();
+    c.set_cash(1e9);
+    assert_eq!(c.add_route(&[free(0.0, 0.0), free(1500.0, 0.0)].concat(), &[], 2, false), 0, "{}", c.issues());
+    let ce0 = (0..c.w.net.edge_count() as u32).find(|&q| c.w.net.edge_ok(q)).unwrap();
+    let cj = node_near(&c, 1500.0);
+    assert_eq!(c.add_route(&[free(3000.0, 0.0), node_end(cj, 1500.0, 0.0)].concat(), &[], 2, false), 0, "{}", c.issues());
+    let ce1 = (0..c.w.net.edge_count() as u32).find(|&q| c.w.net.edge_ok(q) && q != ce0).unwrap();
+    assert_eq!(c.w.net.edge_b[ce0 as usize], cj);
+    assert_eq!(c.w.net.edge_b[ce1 as usize], cj, "e1 runs opposite to e0");
+    c.set_route_join(&[1420.0, 2.0, 1580.0, -2.0]);
+    assert_eq!(c.add_route(&[on(ce0, 1420.0, 2.0), on(ce1, 1580.0, -2.0)].concat(), &[], 1, false), 0, "opposite-oriented: {}", c.issues());
+    let cxo = singles(&c)[0];
+    assert!(c.w.net.is_crossover_single(cxo));
+    assert_eq!(overlap_count(&c), 0);
+    assert_eq!(c.w.net.edge_recs[cxo as usize].recs()[0].off, None, "symmetric +2 -> -2 midpoint is 0");
+
+    // 4. Spanning an intermediate node station is refused with CrossoverOnPlatform.
+    let mut d = api();
+    d.set_cash(1e9);
+    assert_eq!(d.add_route(&[free(0.0, 0.0), free(1500.0, 0.0)].concat(), &[], 2, false), 0, "{}", d.issues());
+    let de0 = (0..d.w.net.edge_count() as u32).find(|&q| d.w.net.edge_ok(q)).unwrap();
+    let st = node_near(&d, 1500.0);
+    assert_eq!(d.add_route(&[node_end(st, 1500.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", d.issues());
+    let de1 = (0..d.w.net.edge_count() as u32).find(|&q| d.w.net.edge_ok(q) && q != de0).unwrap();
+    assert_eq!(d.add_station(1, st, 1500.0, 0.0, 120, "Mid".into()), 0, "{}", d.issues());
+    d.set_route_join(&[1350.0, 2.0, 1650.0, -2.0]);
+    assert_ne!(d.add_route(&[on(de0, 1350.0, 2.0), on(de1, 1650.0, -2.0)].concat(), &[], 1, false), 0, "across station refused");
+    assert!(d.issue_kinds().contains("CrossoverOnPlatform"), "got {}", d.issue_kinds());
+}
+
+/// T-5121 Stage 3: manual scissors (double) crossovers — both shared-node X (`Node -> Node` on 2-track and 4-track
+/// bundles, with duplicate & same-slot refusal and independent deletion) and overlapping/staggered scissors splitting
+/// an existing crossover's host piece.
+#[test]
+fn t5121_scissors_manual_crossovers_shared_and_overlapping() {
+    // 1. Shared-node X scissors on a 2-track double (1500..1700) and a 4-track non-adjacent X (0->2 + 2->0).
+    for (tracks, y_a, y_b, want_cm1, want_cm2) in [(2u8, 2.0, -2.0, None, None), (4u8, 6.0, -2.0, Some(200), Some(200))] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], tracks, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+        // First diagonal: y_a (1500) -> y_b (1700)
+        a.set_route_join(&[1500.0, y_a, 1700.0, y_b]);
+        assert_eq!(a.add_route(&[on(e, 1500.0, y_a), on(e, 1700.0, y_b)].concat(), &[], 1, false), 0, "{}", a.issues());
+        let s1 = singles(&a)[0];
+        let (n1, n2) = nodes_of(&a, s1);
+        let nodes_before = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).count();
+
+        // Ghost preview of second diagonal on shared nodes [n1, n2]: y_b (1500) -> y_a (1700)
+        a.set_route_join(&[1500.0, y_b, 1700.0, y_a]);
+        let pv = a.preview_route(&[node_end(n1, 1500.0, 0.0), node_end(n2, 1700.0, 0.0)].concat(), &[], 1, false);
+        assert_eq!((pv[0], pv[3]), (1.0, 4.0), "tracks={tracks} scissors ghost: {}", a.issues());
+        assert!((pv[6] - y_b).abs() < 0.2 && (pv[18] - y_a).abs() < 0.2, "scissors ghost start/end rails");
+
+        // Build second diagonal on shared nodes [n1, n2]
+        a.set_route_join(&[1500.0, y_b, 1700.0, y_a]);
+        assert_eq!(a.add_route(&[node_end(n1, 1500.0, 0.0), node_end(n2, 1700.0, 0.0)].concat(), &[], 1, false), 0, "tracks={tracks} scissors: {}", a.issues());
+        let xs = singles(&a);
+        assert_eq!(xs.len(), 2, "tracks={tracks}: two crossover singles");
+        let s2 = xs.into_iter().find(|&s| s != s1).unwrap();
+        let nodes_after = (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).count();
+        assert_eq!(nodes_after, nodes_before, "tracks={tracks}: shared nodes reused, no extra splits");
+        assert!(a.w.net.is_crossover_single(s1) && a.w.net.is_crossover_single(s2), "tracks={tracks}: both crossover singles");
+        assert_eq!(a.w.net.edge_recs[s1 as usize].recs()[0].off, want_cm1);
+        assert_eq!(a.w.net.edge_recs[s2 as usize].recs()[0].off, want_cm2);
+        assert_eq!(overlap_count(&a), 0, "tracks={tracks}: zero overlaps");
+
+        // Duplicate diagonal (either direction) and same-slot overlay on [n1, n2] are both refused.
+        for (lbl, j) in [
+            ("dup fwd", [1500.0, y_a, 1700.0, y_b]),
+            ("dup rev", [1700.0, y_b, 1500.0, y_a]),
+            ("same slot", [1500.0, y_a, 1700.0, y_a]),
+        ] {
+            let ends = if lbl == "dup rev" {
+                [node_end(n2, 1700.0, 0.0), node_end(n1, 1500.0, 0.0)].concat()
+            } else {
+                [node_end(n1, 1500.0, 0.0), node_end(n2, 1700.0, 0.0)].concat()
+            };
+            a.set_route_join(&j);
+            assert_ne!(a.add_route(&ends, &[], 1, false), 0, "tracks={tracks} {lbl} refused");
+            assert!(a.issue_kinds().contains("CrossingOverlap"), "tracks={tracks} {lbl}: {}", a.issue_kinds());
+        }
+
+        // Save/load preserves both diagonals; deleting s1 leaves s2 valid; deleting s2 clears all links.
+        let mut b = api();
+        assert!(b.load(&a.save()));
+        assert_eq!(singles(&b).len(), 2);
+        assert!(singles(&b).into_iter().all(|s| b.w.net.is_crossover_single(s)));
+        assert_eq!(a.delete_edge(s1), 0, "{}", a.issues());
+        assert!(a.w.net.is_crossover_single(s2), "s2 stays valid after deleting s1");
+        assert_eq!(a.delete_edge(s2), 0, "{}", a.issues());
+        assert!(singles(&a).is_empty());
+    }
+
+    // 2. Overlapping/staggered scissors: s1 on 1400..1600 (0->1), s2 on 1500..1700 (1->0) splits s1's host piece.
+    let mut a = api();
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+    a.set_route_join(&[1400.0, 2.0, 1600.0, -2.0]);
+    assert_eq!(a.add_route(&[on(e, 1400.0, 2.0), on(e, 1600.0, -2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let s1 = singles(&a)[0];
+    let (n1, n3) = nodes_of(&a, s1);
+    let mid = half_at(&a, n1, false);
+    let east = half_at(&a, n3, false);
+    let before_s2 = a.save();
+
+    a.set_route_join(&[1500.0, -2.0, 1700.0, 2.0]);
+    assert_eq!(a.add_route(&[on(mid, 1500.0, -2.0), on(east, 1700.0, 2.0)].concat(), &[], 1, false), 0, "overlapping scissors: {}", a.issues());
+    let xs = singles(&a);
+    assert_eq!(xs.len(), 2);
+    let s2 = xs.into_iter().find(|&s| s != s1).unwrap();
+    assert!(a.w.net.is_crossover_single(s1) && a.w.net.is_crossover_single(s2), "both overlapping crossovers valid");
+    assert_eq!(a.w.net.crossover_host_chain(s1).map(|c| c.len()), Some(2), "s1 host split into 2 pieces");
+    assert_eq!(a.w.net.crossover_host_chain(s2).map(|c| c.len()), Some(2), "s2 spans 2 host pieces");
+    assert_eq!(overlap_count(&a), 0, "zero overlaps");
+    let mut b = api();
+    assert!(b.load(&a.save()));
+    assert!(singles(&b).into_iter().all(|s| b.w.net.is_crossover_single(s)));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before_s2, "undo restores s1 single-piece host");
+}
+
+/// T-5121 Stage 3: `plan_crossover` sets the midpoint `TrackRec::off` on off-centre 3+ bundle crossovers, matching
+/// manual crossovers via the shared `crossover_single_data` helper.
+#[test]
+fn t5121_auto_plan_crossover_sets_midpoint_offset() {
+    for (clicks, want_cm) in [([1500.0, 1700.0], Some(400)), ([1700.0, 1500.0], Some(-400))] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+        let plan = a.plan_crossover(e, clicks, [0, 1], 3, false).expect("plan_crossover 0->1");
+        assert_eq!(a.run(Op::Batch(plan.ops)), 0, "{}", a.issues());
+        assert_eq!(a.w.net.edge_recs[plan.single as usize].recs()[0].off, want_cm, "{clicks:?}: midpoint off");
+        assert!(a.w.net.is_crossover_single(plan.single));
+    }
+}

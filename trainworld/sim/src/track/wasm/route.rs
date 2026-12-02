@@ -235,12 +235,67 @@ impl TrackApi {
         self.route_op_ramped(ends, pis, tracks)
     }
 
-    /// T-3974 / T-5156 / T-5172: single track drawn with no corners from one track of a piece of two or more to the
-    /// track beside it, both ends inside that piece, is a crossover (`crossover_ops`). Each end's track comes directly
-    /// from its `TrackPick` (`set_route_pick`). Also refuses same-slot or unpicked (zoomed-out) duplicate overlays on
-    /// the same piece (`CrossingOverlap`) and crossover attempts overlapping a station platform on that piece
-    /// (`CrossoverOnPlatform`), including when a click inside a station snaps to its station node or lands free inside
-    /// its platform box.
+    /// T-5121 Stage 3: step a full `n`-track bundle (`n >= 2`) from `(e, w)` across its endpoint node onto the unique
+    /// continuing `n`-track piece of the same family (through plain joints and existing crossover nodes, skipping
+    /// crossover singles and stopping at stations or junctions). Returns `(next_e, next_w, slot_map)` where
+    /// `slot_map[s]` is the slot on `next_e` that slot `s` of `e` continues onto.
+    fn bundle_step(net: &Network, e: u32, w: u32) -> Option<(u32, u32, Vec<usize>)> {
+        if !net.edge_ok(e) {
+            return None;
+        }
+        let n = net.edge_recs[e as usize].n() as usize;
+        if n < 2 {
+            return None;
+        }
+        let node = net.end_node(e, w);
+        if !net.node_ok(node) || net.platform_len(node) > 0 {
+            return None;
+        }
+        let fam = net.edge_kind[e as usize].spec().family;
+        let mut target: Option<(u32, u32)> = None;
+        let mut map = Vec::with_capacity(n);
+        let mut seen = vec![false; n];
+        for s in 0..n {
+            let (oe, ow, os) = net.track_on_past_crossover(e, w as usize, s)?;
+            if oe == e || !net.edge_ok(oe) || net.edge_recs[oe as usize].n() as usize != n || net.edge_kind[oe as usize].spec().family != fam || os >= n || seen[os] {
+                return None;
+            }
+            match target {
+                None => target = Some((oe, ow as u32)),
+                Some((te, tw)) if te == oe && tw == ow as u32 => {}
+                _ => return None,
+            }
+            seen[os] = true;
+            map.push(os);
+        }
+        target.map(|(oe, ow)| (oe, ow, map))
+    }
+
+    /// T-5121 Stage 3: if `(e, w)` meets a through station node, find the continuing same-count piece on the opposite
+    /// side (used solely to refuse a crossover dragged across a station with `CrossoverOnPlatform`).
+    fn station_step(net: &Network, e: u32, w: u32) -> Option<(u32, u32)> {
+        let node = net.end_node(e, w);
+        if !net.node_ok(node) || net.platform_len(node) == 0 {
+            return None;
+        }
+        let n = net.edge_recs[e as usize].n();
+        let p = &net.node_ports[node as usize];
+        let j = p.find(e, w)?;
+        (0..p.n as usize).find_map(|q| {
+            if p.side[q] == p.side[j] {
+                return None;
+            }
+            let (oe, ow) = (p.end[q] >> 1, p.end[q] & 1);
+            (oe != e && net.edge_ok(oe) && net.edge_recs[oe as usize].n() == n).then_some((oe, ow))
+        })
+    }
+
+    /// T-3974 / T-5121 / T-5156 / T-5172: single track drawn with no corners between two distinct tracks of a
+    /// contiguous 2+ track bundle chain (same piece, non-adjacent slots, multi-piece across plain joints or existing
+    /// crossover nodes, or shared/existing nodes for scissors crossovers) is laid as a manual crossover
+    /// (`plan_manual_crossover`). Each end's track comes directly from its `TrackPick` (`set_route_pick`).
+    /// Also refuses same-slot or unpicked (zoomed-out) duplicate overlays (`CrossingOverlap`) and crossover attempts
+    /// overlapping a station platform (`CrossoverOnPlatform`).
     fn drawn_crossover(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Option<Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>> {
         if tracks != 1 || !pis.is_empty() {
             return None;
@@ -276,29 +331,94 @@ impl TrackApi {
             let (min_o, max_o) = offs.iter().copied().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), o| (lo.min(o), hi.max(o)));
             min_o.is_finite() && left >= min_o - TRACK_PITCH_M && left <= max_o + TRACK_PITCH_M
         };
+
+        // 1. Free-end and station-node platform-overlap guards (T-5156).
         match (ea, eb) {
-            (End::Edge { e, x: xa, y: ya }, End::Edge { e: e2, x: xb, y: yb }) if e == e2 && net.edge_ok(e) => {
-                let recs = &net.edge_recs[e as usize];
-                let n = recs.n();
-                let pick = |k: usize, x: f64, y: f64| -> (f64, Option<usize>) {
-                    let s_proj = net.project(e, x, y).0;
-                    match self.pick_at[k] {
-                        Some(pk) if pk.piece == e => {
-                            let s = if pk.chainage.is_finite() {
-                                pk.chainage.clamp(0.0, net.edge_len[e as usize])
-                            } else {
-                                s_proj
-                            };
-                            (s, recs.slot_of(pk.key).map(|sl| sl as usize))
-                        }
-                        _ => (s_proj, None),
+            (End::Edge { e, .. }, other @ End::Free { .. }) | (other @ End::Free { .. }, End::Edge { e, .. })
+                if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 =>
+            {
+                return free_on_platform(other, e).then_some(Err(Issue::CrossoverOnPlatform { edge: e }));
+            }
+            (End::Node(n), other @ End::Free { .. }) | (other @ End::Free { .. }, End::Node(n)) if net.node_ok(n) => {
+                for &c in net.node_ports[n as usize].ends() {
+                    let e = c >> 1;
+                    if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 && free_on_platform(other, e) {
+                        return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
                     }
-                };
-                let ((sa, from), (sb, to)) = (pick(0, xa, ya), pick(1, xb, yb));
+                }
+                return None;
+            }
+            (End::Free { .. }, _) | (_, End::Free { .. }) => return None,
+            (End::Edge { e, .. }, other) | (other, End::Edge { e, .. }) if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 && station_on(other, e) => {
+                return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+            }
+            (End::Node(na), End::Node(nb)) if na != nb && net.node_ok(na) && net.node_ok(nb) => {
+                for (st, other) in [(na, nb), (nb, na)] {
+                    if net.platform_len(st) == 0 {
+                        continue;
+                    }
+                    if let Some((e, _)) = net.anchor_of(st) {
+                        if net.edge_ok(e)
+                            && net.edge_recs[e as usize].n() >= 2
+                            && (net.edge_a[e as usize] == other || net.edge_b[e as usize] == other || net.anchor_of(other).is_some_and(|(oe, _)| oe == e))
+                        {
+                            return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        let pick_on_edge = |k: usize, e: u32, x: f64, y: f64| -> (f64, Option<usize>) {
+            let s_proj = net.project(e, x, y).0.clamp(0.0, net.edge_len[e as usize]);
+            let recs = &net.edge_recs[e as usize];
+            match self.pick_at[k] {
+                Some(pk) if pk.piece == e => {
+                    let s = if pk.chainage.is_finite() {
+                        pk.chainage.clamp(0.0, net.edge_len[e as usize])
+                    } else {
+                        s_proj
+                    };
+                    (s, recs.slot_of(pk.key).map(|sl| sl as usize))
+                }
+                _ => (s_proj, None),
+            }
+        };
+        let pick_on_node = |k: usize, host_e: u32, outer_e: u32, outer_to_host: &[usize]| -> Option<usize> {
+            let pk = self.pick_at[k]?;
+            if pk.piece == host_e {
+                net.edge_recs[host_e as usize].slot_of(pk.key).map(|s| s as usize)
+            } else if pk.piece == outer_e {
+                net.edge_recs[outer_e as usize].slot_of(pk.key).and_then(|os| outer_to_host.get(os as usize).copied())
+            } else {
+                None
+            }
+        };
+        let invert_map = |m: &[usize]| -> Vec<usize> {
+            let mut inv = vec![0usize; m.len()];
+            for (i, &j) in m.iter().enumerate() {
+                inv[j] = i;
+            }
+            inv
+        };
+
+        // 2. Fast path: both clicks mid-piece on the exact same 2+ track piece (adjacent or non-adjacent).
+        if let (End::Edge { e, x: xa, y: ya }, End::Edge { e: e2, x: xb, y: yb }) = (ea, eb) {
+            if e == e2 && net.edge_ok(e) {
+                let n = net.edge_recs[e as usize].n();
+                let ((sa, from), (sb, to)) = (pick_on_edge(0, e, xa, ya), pick_on_edge(1, e, xb, yb));
                 let (lo, hi) = (sa.min(sb), sa.max(sb));
                 if let (Some(a), Some(b)) = (from, to) {
-                    if n >= 2 && a.abs_diff(b) == 1 {
-                        return Some(self.crossover_ops(e, [sa, sb], [a, b]));
+                    if n >= 2 && a != b {
+                        let req = super::crossovers::ManualCrossoverReq {
+                            segs: vec![super::crossovers::ChainSeg { edge: e, fwd: sa <= sb, s0: lo, s1: hi }],
+                            ends: [
+                                super::crossovers::XoEnd::Split { edge: e, s: sa, slot: a },
+                                super::crossovers::XoEnd::Split { edge: e, s: sb, slot: b },
+                            ],
+                        };
+                        return Some(self.crossover_ops(&req));
                     }
                 }
                 if super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| a < hi && lo < b) {
@@ -315,167 +435,237 @@ impl TrackApi {
                     let (mx, my, _) = geom::pos_at(net.edge_pieces(e), (lo + hi) * 0.5);
                     return Some(Err(Issue::Crossing { e1: e, e2: e, x: mx, y: my, overlap: true }));
                 }
-                None
+                return None;
             }
-            (End::Edge { e, .. }, other) | (other, End::Edge { e, .. }) if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 => {
-                if station_on(other, e) || free_on_platform(other, e) {
-                    return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+        }
+
+        // 3. General chain walk across plain joints and existing crossover nodes (multi-piece, node-end, scissors).
+        const MAX_XO_HOPS: usize = 8;
+        #[derive(Clone)]
+        enum StartKind {
+            Split { edge: u32, s: f64, slot: Option<usize> },
+            Node { node: u32, outer_e: u32, outer_w: u32, host_to_outer: Vec<usize>, outer_to_host: Vec<usize>, slot: Option<usize> },
+        }
+        let mut starts: Vec<(u32, bool, f64, StartKind)> = vec![];
+        match ea {
+            End::Edge { e, x, y } if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 => {
+                let (sa, sl0) = pick_on_edge(0, e, x, y);
+                let len = net.edge_len[e as usize];
+                starts.push((e, true, len - sa, StartKind::Split { edge: e, s: sa, slot: sl0 }));
+                starts.push((e, false, sa, StartKind::Split { edge: e, s: sa, slot: sl0 }));
+            }
+            End::Node(na) if net.node_ok(na) && net.platform_len(na) == 0 => {
+                for &c in net.node_ports[na as usize].ends() {
+                    let (e, w) = (c >> 1, c & 1);
+                    let Some((outer_e, outer_w, host_to_outer)) = Self::bundle_step(net, e, w) else { continue };
+                    let outer_to_host = invert_map(&host_to_outer);
+                    let sl0 = pick_on_node(0, e, outer_e, &outer_to_host);
+                    starts.push((
+                        e,
+                        w == 0,
+                        net.edge_len[e as usize],
+                        StartKind::Node { node: na, outer_e, outer_w, host_to_outer, outer_to_host, slot: sl0 },
+                    ));
                 }
-                None
             }
-            (End::Node(n), other @ End::Free { .. }) | (other @ End::Free { .. }, End::Node(n)) if net.node_ok(n) => {
-                for &c in net.node_ports[n as usize].ends() {
-                    let e = c >> 1;
-                    if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 && free_on_platform(other, e) {
-                        return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
-                    }
+            _ => return None,
+        }
+
+        struct Candidate {
+            total_len: f64,
+            segs: Vec<super::crossovers::ChainSeg>,
+            end0: Option<super::crossovers::XoEnd>,
+            end1: Option<super::crossovers::XoEnd>,
+            mapped_slot0: Option<usize>,
+            slot1: Option<usize>,
+        }
+        let mut best: Option<Candidate> = None;
+        let mut station_err: Option<u32> = None;
+
+        for (start_e, start_fwd, first_len, start_kind) in starts {
+            let (first_s0, first_s1, mut cur_slot0) = match &start_kind {
+                StartKind::Split { s, slot, .. } => {
+                    let len = net.edge_len[start_e as usize];
+                    if start_fwd { (*s, len, *slot) } else { (0.0, *s, *slot) }
                 }
-                None
-            }
-            (End::Node(na), End::Node(nb)) if na != nb && net.node_ok(na) && net.node_ok(nb) => {
-                for (st, other) in [(na, nb), (nb, na)] {
-                    if net.platform_len(st) == 0 {
-                        continue;
+                StartKind::Node { slot, .. } => (0.0, net.edge_len[start_e as usize], *slot),
+            };
+            let mut segs = vec![super::crossovers::ChainSeg { edge: start_e, fwd: start_fwd, s0: first_s0, s1: first_s1 }];
+            let mut seen = vec![start_e];
+            let mut cur_e = start_e;
+            let mut cur_fwd = start_fwd;
+            let mut acc_len = first_len;
+            let mut hit_station = false;
+            let mut station_hops = 0usize;
+
+            for _ in 0..MAX_XO_HOPS {
+                // Check if `cur_e` reaches `eb`.
+                let mut reached: Option<(f64, Option<super::crossovers::XoEnd>, Option<usize>)> = None;
+                match eb {
+                    End::Edge { e: e_end, x, y } if cur_e == e_end => {
+                        if hit_station {
+                            station_err.get_or_insert(start_e);
+                            break;
+                        }
+                        let (sb, sl1) = pick_on_edge(1, e_end, x, y);
+                        let len = net.edge_len[e_end as usize];
+                        let single_seg = segs.len() == 1;
+                        let last_seg = segs.last_mut().unwrap();
+                        let seg_len = if single_seg {
+                            // Node -> Edge on the same piece
+                            if cur_fwd {
+                                last_seg.s0 = 0.0;
+                                last_seg.s1 = sb;
+                                sb
+                            } else {
+                                last_seg.s0 = sb;
+                                last_seg.s1 = len;
+                                len - sb
+                            }
+                        } else if cur_fwd {
+                            last_seg.s0 = 0.0;
+                            last_seg.s1 = sb;
+                            acc_len - len + sb
+                        } else {
+                            last_seg.s0 = sb;
+                            last_seg.s1 = len;
+                            acc_len - sb
+                        };
+                        let end1 = sl1.map(|slot| super::crossovers::XoEnd::Split { edge: e_end, s: sb, slot });
+                        reached = Some((seg_len, end1, sl1));
                     }
-                    if let Some((e, _)) = net.anchor_of(st) {
-                        if net.edge_ok(e)
-                            && net.edge_recs[e as usize].n() >= 2
-                            && (net.edge_a[e as usize] == other || net.edge_b[e as usize] == other || net.anchor_of(other).is_some_and(|(oe, _)| oe == e))
-                        {
-                            return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+                    End::Node(nb) if net.end_node(cur_e, cur_fwd as u32) == nb => {
+                        if hit_station || net.platform_len(nb) > 0 {
+                            station_err.get_or_insert(start_e);
+                            break;
+                        }
+                        if let Some((outer1, outer1_w, host_to_outer1)) = Self::bundle_step(net, cur_e, cur_fwd as u32) {
+                            let outer1_to_host = invert_map(&host_to_outer1);
+                            let sl1 = pick_on_node(1, cur_e, outer1, &outer1_to_host);
+                            let end1 = sl1.map(|s1| super::crossovers::XoEnd::Node {
+                                node: nb,
+                                outer_edge: outer1,
+                                outer_w: outer1_w,
+                                outer_slot: host_to_outer1[s1],
+                                slot_map: outer1_to_host,
+                            });
+                            reached = Some((acc_len, end1, sl1));
+                        } else {
+                            break;
                         }
                     }
+                    _ => {}
                 }
-                None
+                if let Some((total_len, end1, slot1)) = reached {
+                    let end0 = match &start_kind {
+                        StartKind::Split { edge, s, slot } => slot.map(|sl| super::crossovers::XoEnd::Split { edge: *edge, s: *s, slot: sl }),
+                        StartKind::Node { node, outer_e, outer_w, host_to_outer, outer_to_host, slot } => slot.map(|sl| super::crossovers::XoEnd::Node {
+                            node: *node,
+                            outer_edge: *outer_e,
+                            outer_w: *outer_w,
+                            outer_slot: host_to_outer[sl],
+                            slot_map: outer_to_host.clone(),
+                        }),
+                    };
+                    if best.as_ref().is_none_or(|b| total_len < b.total_len) {
+                        best = Some(Candidate { total_len, segs, end0, end1, mapped_slot0: cur_slot0, slot1 });
+                    }
+                    break;
+                }
+
+                // Step to next piece across `exit_w`.
+                let exit_w = cur_fwd as u32;
+                if !hit_station {
+                    if let Some((ne, nw, map)) = Self::bundle_step(net, cur_e, exit_w) {
+                        if seen.contains(&ne) {
+                            break;
+                        }
+                        seen.push(ne);
+                        cur_slot0 = cur_slot0.map(|s| map[s]);
+                        let len = net.edge_len[ne as usize];
+                        cur_e = ne;
+                        cur_fwd = nw == 0;
+                        acc_len += len;
+                        segs.push(super::crossovers::ChainSeg { edge: ne, fwd: cur_fwd, s0: 0.0, s1: len });
+                        continue;
+                    }
+                    if let Some((ne, nw)) = Self::station_step(net, cur_e, exit_w) {
+                        if seen.contains(&ne) {
+                            break;
+                        }
+                        seen.push(ne);
+                        hit_station = true;
+                        station_hops = 1;
+                        let len = net.edge_len[ne as usize];
+                        cur_e = ne;
+                        cur_fwd = nw == 0;
+                        acc_len += len;
+                        continue;
+                    }
+                    break;
+                } else {
+                    if station_hops >= 2 {
+                        break;
+                    }
+                    if let Some((ne, nw, _)) = Self::bundle_step(net, cur_e, exit_w) {
+                        if seen.contains(&ne) {
+                            break;
+                        }
+                        seen.push(ne);
+                        station_hops += 1;
+                        cur_e = ne;
+                        cur_fwd = nw == 0;
+                        continue;
+                    }
+                    break;
+                }
             }
-            _ => None,
         }
+
+        if let Some(cand) = best {
+            if let (Some(a), Some(b), Some(end0), Some(end1)) = (cand.mapped_slot0, cand.slot1, cand.end0, cand.end1) {
+                if a != b {
+                    let req = super::crossovers::ManualCrossoverReq { segs: cand.segs, ends: [end0, end1] };
+                    return Some(self.crossover_ops(&req));
+                }
+                // Same track along the bundle: refuse if it overlaps a station platform or lies collinearly along the bundle.
+                for seg in &cand.segs {
+                    if super::crossovers::busy_spans(net, seg.edge, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
+                        return Some(Err(Issue::CrossoverOnPlatform { edge: seg.edge }));
+                    }
+                }
+                let pt_of = |end: End| match end {
+                    End::Edge { x, y, .. } | End::Free { x, y, .. } => (x, y),
+                    End::Node(n) => (net.node_x[n as usize], net.node_y[n as usize]),
+                };
+                let (p0, p1) = (pt_of(ea), pt_of(eb));
+                let chord = crate::track::frame::wrap_dx(p1.0 - p0.0).hypot(p1.1 - p0.1) / net.k_at((p0.1 + p1.1) * 0.5);
+                if cand.total_len <= 1e-6 || chord >= 0.99 * cand.total_len {
+                    let e0 = cand.segs[0].edge;
+                    let mid = (cand.segs[0].s0 + cand.segs[0].s1) * 0.5;
+                    let (mx, my, _) = geom::pos_at(net.edge_pieces(e0), mid);
+                    return Some(Err(Issue::Crossing { e1: e0, e2: cand.segs.last().unwrap().edge, x: mx, y: my, overlap: true }));
+                }
+            }
+            return None;
+        }
+        if let Some(e) = station_err {
+            return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+        }
+        None
     }
 
-    /// T-5121 / T-5156: validate chainages `clicks` on piece `e` for a manually drawn crossover between `slots[0]` and
-    /// `slots[1]`. Tightness is bounded only by the piece kind's minimum curve radius (`min_radius`), unlike auto-placed
-    /// crossovers (`crossover_span`), which keep `S_LEAST_V` (40 km/h) and prefer full track speed.
-    fn manual_crossover_span(&self, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> Result<[f64; 2], Issue> {
-        let net = &self.w.net;
-        let (refuse, no_room) = (Issue::SplitPoint { edge: e }, Issue::NoRoomForCrossover { edge: e });
-        if !net.edge_ok(e) {
-            return Err(refuse);
-        }
-        let n = net.edge_recs[e as usize].n() as usize;
-        if n < 2 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
-            return Err(no_room);
-        }
-        let recs = net.edge_recs[e as usize].recs();
-        let d = (net.track_off_at(e, recs[slots[1]].key, clicks[1]) - net.track_off_at(e, recs[slots[0]].key, clicks[0])).abs();
-        let r_min = net.edge_kind[e as usize].spec().min_radius;
-        let least = (4.0 * d * r_min - d * d).max(0.0).sqrt();
-        let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
-        let len = net.edge_len[e as usize];
-        let busy = super::crossovers::busy_spans(net, e, false);
-        if busy.iter().any(|&(a, b)| a < hi && lo < b) {
-            return Err(Issue::CrossoverOnPlatform { edge: e });
-        }
-        if lo < SPLIT_ROOM || hi > len - SPLIT_ROOM {
-            return Err(refuse);
-        }
-        // the splits snap to a piece's boundary within 2 m: validate post-snap chainages too
-        let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
-        let (lo_at, hi_at) = (at(lo)?, at(hi)?);
-        if busy.iter().any(|&(a, b)| a < hi_at && lo_at < b) {
-            return Err(Issue::CrossoverOnPlatform { edge: e });
-        }
-        if lo_at < SPLIT_ROOM - 1e-6 || hi_at > len - SPLIT_ROOM + 1e-6 {
-            return Err(refuse);
-        }
-        let (span_lo, span_hi) = (lo.min(lo_at), hi.max(hi_at));
-        if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
-            return Err(refuse);
-        }
-        if (hi_at - lo_at) < least - 1e-6 {
-            return Err(no_room);
-        }
-        Ok(clicks)
-    }
-
-    /// T-3974 / T-5121: the ops laying a manually drawn crossover on piece `e` from chainage `clicks[0]` on `slots[0]`
-    /// to `clicks[1]` on `slots[1]`, curvature-limited (`manual_crossover_span`) and centred at the two tracks' midpoint
-    /// (`TrackRec::off`) so long off-centre crossovers render as a monotonic smooth S.
-    fn crossover_ops(&mut self, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
-        let s = self.manual_crossover_span(e, clicks, slots)?;
-        let (lo, hi) = (s[0].min(s[1]), s[0].max(s[1]));
-        let (nd, _, _) = self.w.net.split_plan(e, lo)?;
-        let lo_at = self.w.net.project(e, nd.x, nd.y).0;
-        let net = &mut self.w.net;
-        let (n1, e1, n2, e2, single) = (net.alloc_node(), net.alloc_edge(), net.alloc_node(), net.alloc_edge(), net.alloc_edge());
-        let (nodes, edges) = (vec![n1, n2], vec![e1, e2, single]);
-        let (ka, kb) = if s[0] <= s[1] { (0, 1) } else { (1, 0) };
-        let splits = vec![Op::Split { edge: e, s: lo, node: n1, new_edge: e1 }, Op::Split { edge: e1, s: hi - lo_at, node: n2, new_edge: e2 }];
-        let read = match self.w.sketch(Op::Batch(splits.clone()), false) {
-            Ok(inv) => {
-                let net = &self.w.net;
-                let (key0, key1) = (net.edge_recs[e as usize].recs()[slots[0]].key, net.edge_recs[e as usize].recs()[slots[1]].key);
-                let (e_a, s_a) = if ka == 0 { (e, net.edge_len[e as usize]) } else { (e2, 0.0) };
-                let (e_b, s_b) = if ka == 0 { (e2, 0.0) } else { (e, net.edge_len[e as usize]) };
-                let offs = [net.track_off_at(e_a, key0, s_a), net.track_off_at(e_b, key1, s_b)];
-                let got = ([e, e1, e2].map(|q| net.edge_data(q)), [n1, n2].map(|m| net.node_data(m)), offs);
-                self.w.unsketch(inv);
-                Some(got)
-            }
-            Err(_) => None,
-        };
-        let Some(([Some(h0), Some(h1), Some(h2)], [Some(m1), Some(m2)], [off0, off1])) = read else {
-            self.release(&nodes, &edges);
-            return Err(Issue::SplitPoint { edge: e });
-        };
-        let mut halves = [h0, h1, h2];
-        let n = halves[0].tracks.n() as usize;
-        let base = self.w.net.next_end;
-        let id = |end: usize, slot: usize| base + (end * n + slot) as u32;
-        for slot in 0..n {
-            halves[0].tracks.recs_mut()[slot].join[1] = Join::Link;
-            halves[0].tracks.recs_mut()[slot].end[1] = id(0, slot);
-            halves[1].tracks.recs_mut()[slot].join = [Join::Link; 2];
-            halves[1].tracks.recs_mut()[slot].end = [id(1, slot), id(2, slot)];
-            halves[2].tracks.recs_mut()[slot].join[0] = Join::Link;
-            halves[2].tracks.recs_mut()[slot].end[0] = id(3, slot);
-        }
-        let mut conns: Vec<(u32, Vec<(u32, u32)>)> = vec![(n1, (0..n).map(|s| (id(0, s), id(1, s))).collect()), (n2, (0..n).map(|s| (id(2, s), id(3, s))).collect())];
-        let single_id = base + (4 * n) as u32;
-        let at = [(n1, m1), (n2, m2)];
-        let (a, b) = (&at[ka], &at[kb]);
-        let mut pis = halves[1].pis.clone();
-        if ka == 1 {
-            pis.reverse();
-        }
-        let mut tracks = Tracks::new(1);
-        tracks.set_join(0, Join::Link);
-        tracks.set_join(1, Join::Link);
-        tracks.recs_mut()[0].way = 0;
-        tracks.recs_mut()[0].end = [single_id, single_id + 1];
-        let mid_cm = ((if ka == 0 { 1.0 } else { -1.0 }) * (off0 + off1) * 50.0).round() as i16;
-        tracks.recs_mut()[0].off = (mid_cm != 0).then_some(mid_cm);
-        for (k, kk, slot) in [(0usize, ka, slots[0]), (1, kb, slots[1])] {
-            let across = if kk == 0 { id(0, slot) } else { id(3, slot) };
-            conns[kk].1.push((across, single_id + k as u32));
-        }
-        let kind = match halves[1].kind {
-            k if k.spec().family != 0 => k,
-            _ => TrackKind::Regular,
-        };
-        let data = EdgeData { a: a.0, b: b.0, tracks, pis, built: false, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: halves[1].ramp, bundle: Default::default() };
-        let mut ops = splits;
-        ops.extend([e, e1, e2].into_iter().zip(halves).map(|(id, d)| Op::Edge { id, data: Some(d) }));
-        ops.push(Op::Edge { id: single, data: Some(data) });
-        ops.extend(conns.into_iter().map(|(node, conns)| Op::Conns { node, conns }));
-        let verts = self.crossover_s(e, [(a.1.x, a.1.y, a.1.level), (b.1.x, b.1.y, b.1.level)], slots, n);
-        self.route_pieces = vec![single];
-        self.route_junctions = vec![(a.0, [a.1.x, a.1.y]), (b.0, [b.1.x, b.1.y])];
-        self.route_end = b.0;
+    /// T-3974 / T-5121: lay a manually drawn crossover via `plan_manual_crossover` and populate route-tool state.
+    fn crossover_ops(&mut self, req: &super::crossovers::ManualCrossoverReq) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
+        let plan = self.plan_manual_crossover(req)?;
+        self.route_pieces = vec![plan.single];
+        self.route_junctions = plan.ends.to_vec();
+        self.route_end = plan.ends[1].0;
         self.route_arc.clear();
         self.route_bridged.clear();
         self.route_express.clear();
         self.bridge_refused = false;
-        Ok((Op::Batch(ops), verts, nodes, edges))
+        Ok((Op::Batch(plan.ops), plan.verts, plan.nodes, plan.edges))
     }
 
     fn route_op_ramped(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
