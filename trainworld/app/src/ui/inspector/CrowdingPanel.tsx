@@ -129,11 +129,15 @@ function piePath(cx: number, cy: number, r: number, share: number): string {
 
 const COL_W = 42;
 const HALF_W = COL_W / 2;
-const TAIL_W = 112;
+const TAIL_W = 16;
 const BUBBLE_R = 7;
 const PIE_R = 4.5;
+const PILL_PAD = 16;
 const CROWD_GRAY = "#a4a19d";
 const EMPTY_GROUPS: RelatedGroup[] = [];
+
+const pillWidth = (nBars: number) =>
+  nBars > ROUND_MAX ? Math.max(BUBBLE_R * 2, (nBars - 1) * PITCH + LINE + 2 * BUBBLE_R) : BUBBLE_R * 2;
 
 const PERIOD_ICONS = [
   Icon.periodMorning,
@@ -388,23 +392,23 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   }, [stopOrder, w, l, bus, ferry, isLoop, n, endName]);
 
   // Horizontal related-lines layout (same algorithm as RelatedStops, transposed to horizontal).
-  const lay = useMemo(() => {
+  // Stations with wide multi-line bubbles get expanded columns, so re-run layout with their centres when needed.
+  const { lay, crossBars, colWidths, colCx, totalColW } = useMemo(() => {
     const stopS = st.stopS?.[0]?.length === n ? st.stopS[0] : Array.from({ length: n }, (_, i) => i * 1000);
-    return relatedLayout(relGroups, {
-      line: l.num,
-      stopS,
-      width: 340,
-      loop: false,
-      flip,
-      sideStop: () => false,
-      rowY: (i) => HALF_W + i * COL_W,
-      lineName: (num) => byLineNum.get(num)?.name ?? "",
-      stopName: (_ln, idx) => columns[flip ? n - 1 - idx : idx]?.name ?? "",
-    });
-  }, [relGroups, l.num, st.stopS, n, flip, byLineNum, columns]);
-
-  const crossBars = useMemo(() => {
-    return lay.rows.map((r, c) => {
+    const makeLayout = (rowY: (i: number) => number) =>
+      relatedLayout(relGroups, {
+        line: l.num,
+        stopS,
+        width: 340,
+        loop: false,
+        flip,
+        sideStop: () => false,
+        rowY,
+        lineName: (num) => byLineNum.get(num)?.name ?? "",
+        stopName: (_ln, idx) => columns[flip ? n - 1 - idx : idx]?.name ?? "",
+      });
+    const baseLay = makeLayout((i) => HALF_W + i * COL_W);
+    const bars = baseLay.rows.map((r, c) => {
       const drawn = new Set(r.drawn);
       const col = columns[c];
       const lines = col
@@ -412,7 +416,16 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
         : r.cross.slice(0, ROUND_MAX);
       return lines.slice(0, lines.length > ROUND_MAX ? TALL_MAX : ROUND_MAX);
     });
-  }, [lay.rows, columns]);
+    const widths = columns.map((_, c) => Math.max(COL_W, Math.ceil((pillWidth(bars[c]?.length ?? 0) + PILL_PAD) / 2) * 2));
+    const cx: number[] = [];
+    let x = 0;
+    for (const cw of widths) {
+      cx.push(x + cw / 2);
+      x += cw;
+    }
+    const finalLay = widths.some((cw) => cw > COL_W) ? makeLayout((i) => cx[i] ?? HALF_W + i * COL_W) : baseLay;
+    return { lay: finalLay, crossBars: bars, colWidths: widths, colCx: cx, totalColW: x };
+  }, [relGroups, l.num, st.stopS, n, flip, byLineNum, columns]);
 
   // Live waiting riders per column (includes quad shares of `l`).
   const waitingByCol = useMemo(() => {
@@ -570,7 +583,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     </>
   );
 
-  const svgW = n * COL_W + TAIL_W;
+  const svgW = totalColW + TAIL_W;
   const minSvgH = 38;
   const padY = Math.max(4, Math.ceil((minSvgH - lay.width) / 2));
   const svgH = Math.max(minSvgH, Math.ceil(lay.width) + padY * 2);
@@ -581,8 +594,9 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     if (!p.passed) spinePillByRow.set(p.row, p);
   }
 
+  const colTracks = colWidths.map((cw) => `${cw / 2}px ${cw / 2}px`).join(" ");
   const gridStyle = {
-    "--cols": `192px repeat(${n}, ${HALF_W}px ${HALF_W}px) ${TAIL_W}px`,
+    "--cols": `192px ${colTracks} ${TAIL_W}px`,
     "--c": l.colour,
   };
 
@@ -683,8 +697,8 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
               {/* Main continuous line spine (no gaps between stations) */}
               {n >= 2 && (
                 <line
-                  x1={HALF_W}
-                  x2={HALF_W + (n - 1) * COL_W}
+                  x1={colCx[0]}
+                  x2={colCx[n - 1]}
                   y1={spineY}
                   y2={spineY}
                   stroke={l.colour}
@@ -694,10 +708,10 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
 
               {/* Station bubbles / shared pills + waiting gray pie chart */}
               {columns.map((col, c) => {
-                const cx = HALF_W + c * COL_W;
+                const cx = colCx[c];
                 const sp = spinePillByRow.get(c);
                 const nBars = crossBars[c]?.length ?? 0;
-                const pillW = nBars > ROUND_MAX ? Math.max(BUBBLE_R * 2, (nBars - 1) * PITCH + LINE + 2 * BUBBLE_R) : BUBBLE_R * 2;
+                const pillW = pillWidth(nBars);
                 const y0 = (sp ? sp.x0 : lay.spineX) + padY;
                 const y1 = (sp ? sp.x1 : lay.spineX) + padY;
                 const pillH = y1 - y0 + BUBBLE_R * 2;
@@ -733,7 +747,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
             </svg>
           </div>
 
-          {/* Row C: Diagonal station names */}
+          {/* Row C: Vertical station names */}
           <div class="cp-sticky cp-row-label" />
           {columns.map((col, c) => (
             <div key={`stn-${c}`} class="cp-st-name-cell">

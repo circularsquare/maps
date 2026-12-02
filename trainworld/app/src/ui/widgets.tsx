@@ -148,12 +148,12 @@ export const Icon = {
   timetable: () => <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1" /><path d="M2.5 5.5h11M5.5 5.5v8M7.5 8h4M7.5 10.5h3" /></svg>,
   // T-3456: line crowding and upgrades panel, three segment load bars on a baseline
   crowding: () => <svg viewBox="0 0 16 16"><path d="M1.5 13.5h13" /><rect x="2.5" y="7.5" width="2.5" height="6" rx=".5" /><rect x="6.75" y="3.5" width="2.5" height="10" rx=".5" /><rect x="11" y="5.5" width="2.5" height="8" rx=".5" /></svg>,
-  // T-5144: period-of-day icons (sunrise with up arrow, midday sun, sunset with down arrow, evening crescent, moon)
-  periodMorning: () => <svg viewBox="0 0 16 16"><path d="M1.5 13h13M4.5 13a3.5 3.5 0 017 0M8 7V2M5.7 4.3L8 2l2.3 2.3M2.8 8.8l1.1.8M13.2 8.8l-1.1.8" /></svg>,
-  periodMidday: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="6.2" r="2.5" /><path d="M8 1.5v1.1M4.3 3.2l.8.8M11.7 3.2l-.8.8M3 6.2h1.1M11.9 6.2H13M1.5 12.2c1.1-.7 2.1-.7 3.2 0s2.1.7 3.3 0 2.1-.7 3.2 0 2.1.7 3.3 0" /></svg>,
-  periodEveningPeak: () => <svg viewBox="0 0 16 16"><path d="M1.5 13h13M4.5 13a3.5 3.5 0 017 0M8 2v5M5.7 4.7L8 7l2.3-2.3M2.8 8.8l1.1.8M13.2 8.8l-1.1.8" /></svg>,
+  // T-5144, T-5221: period-of-day icons (sun over hill, sun, sun over flat water, evening crescent, night crescent)
+  periodMorning: () => <svg viewBox="0 0 16 16"><path d="M1.5 14Q8 9.2 14.5 14M4.2 12.4a4.4 4.4 0 117.6 0M8 1.8v1.6M2.5 4.8l1.1 1.1M13.5 4.8l-1.1 1.1" /></svg>,
+  periodMidday: () => <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" /><path d="M8 1.6v1.4M8 13v1.4M1.6 8H3M13 8h1.4M3.5 3.5l1 1M12.5 3.5l-1 1M3.5 12.5l1-1M12.5 12.5l-1-1" /></svg>,
+  periodEveningPeak: () => <svg viewBox="0 0 16 16"><path d="M1.5 11h13M4.5 13.6h7M3.6 11a4.4 4.4 0 018.8 0M8 2.4v1.6M2.6 5.6l1.1 1.1M13.4 5.6l-1.1 1.1" /></svg>,
   periodEvening: () => <svg viewBox="0 0 16 16"><path d="M9.6 3a3.6 3.6 0 103.1 5.5A3 3 0 019.6 3zM2 12.8h12" /></svg>,
-  periodNight: () => <svg viewBox="0 0 16 16"><path d="M10.8 2.8a5.2 5.2 0 102.4 9.5A4.4 4.4 0 0110.8 2.8z" /></svg>,
+  periodNight: () => <svg viewBox="0 0 16 16"><path d="M8.4 2.7a5.1 5.1 0 104.3 7.8A4.3 4.3 0 018.4 2.7z" /></svg>,
   // the Lines and Stations tabs' scope toggle (the viewed place, the whole world)
   calendar: () => <svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="11.5" rx="1" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" /></svg>,
   // a long holiday's going-out and coming-back days (T-1373), the sky's arrows: out to the right
