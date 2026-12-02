@@ -113,8 +113,12 @@ export function setModeChecked(m: GearMode, on: boolean): void {
   buildModes.value = { ...buildModes.peek(), [m]: on };
 }
 
+/** Whether the Build tab's mode gear (and its mode-hiding) is shown (hidden for v0.5, T-5256). */
+export const SHOW_MODES_GEAR = false;
+
 /** Whether mode `m` is shown in build and setup UI: always for non-gear modes, otherwise ticked in the gear or present in `w`. */
 export function modeShown(m: TransitMode, w: WorldView | null | undefined = world.value): boolean {
+  if (!SHOW_MODES_GEAR) return true;
   const spec = MODE_BY_ID[m];
   if (spec.gear === undefined) return true;
   if (buildModes.value[m as GearMode] ?? spec.gear) return true;

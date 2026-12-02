@@ -2,7 +2,7 @@
 // map while the tool is on (ToolBar.tsx, T-2282).
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { GEAR_MODES, modeChecked, modesHad, modeShown, setModeChecked } from "../game/modes";
+import { GEAR_MODES, modeChecked, modesHad, modeShown, setModeChecked, SHOW_MODES_GEAR } from "../game/modes";
 import { tool } from "../game/ui";
 import { world } from "../game/world";
 import { t } from "../i18n";
@@ -88,7 +88,7 @@ export function BuildTab() {
                 <span class="key muted">{FERRY_KEY.toUpperCase()}</span>
               </button>
             )}
-            <ModesGear />
+            {SHOW_MODES_GEAR && <ModesGear />}
           </div>
         </div>
         <BlueprintPick />
