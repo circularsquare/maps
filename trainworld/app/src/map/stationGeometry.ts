@@ -182,6 +182,22 @@ export const SPAN_RIM_M = 4;
  * width floor (T-4874), so zoomed out it stays a visible band. STATION_VS uses the same number. */
 export const SPAN_MIN_EXTRA_PX = 1;
 
+/** T-5191: one station box spanning contiguous slots `[a .. b]` of `bySlot` (m left of the piece's centre line,
+ * ordered left to right). Outer sides keep the full `SPAN_RIM_M` margin; any side facing an adjacent track in
+ * `bySlot` (bare or another box) is clamped to half the gap so bare tracks stay clear of the box edge. */
+export function spanForRun(bySlot: readonly number[], a: number, b: number): PlatformSpan {
+  const rimHi = a > 0 ? Math.min(SPAN_RIM_M, Math.abs(bySlot[a - 1] - bySlot[a]) / 2) : SPAN_RIM_M;
+  const rimLo = b + 1 < bySlot.length ? Math.min(SPAN_RIM_M, Math.abs(bySlot[b] - bySlot[b + 1]) / 2) : SPAN_RIM_M;
+  let lo = bySlot[a], hi = lo;
+  for (let s = a + 1; s <= b; s++) {
+    const o = bySlot[s];
+    if (o < lo) lo = o;
+    if (o > hi) hi = o;
+  }
+  const top = hi + rimHi, bot = lo - rimLo;
+  return { off: (bot + top) / 2, half: (top - bot) / 2 };
+}
+
 /** T-4857, T-5063: boxes over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m
  * left of its centre line (`slotOffsets`), one box per contiguous run of slots so uncovered middle tracks stay bare. */
 export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined): PlatformSpan[] {
@@ -191,21 +207,17 @@ export function platformSpans(bySlot: readonly number[], slots: readonly number[
   if (!valid.length) return [];
   valid.sort((a, b) => a - b);
   const out: PlatformSpan[] = [];
-  let lo = bySlot[valid[0]], hi = lo, prev = valid[0];
+  let start = valid[0], prev = valid[0];
   for (let i = 1; i < valid.length; i++) {
     const s = valid[i];
     if (s === prev) continue;
-    const o = bySlot[s];
     if (s !== prev + 1) {
-      out.push({ off: (lo + hi) / 2, half: (hi - lo) / 2 + SPAN_RIM_M });
-      lo = hi = o;
-    } else {
-      lo = Math.min(lo, o);
-      hi = Math.max(hi, o);
+      out.push(spanForRun(bySlot, start, prev));
+      start = s;
     }
     prev = s;
   }
-  out.push({ off: (lo + hi) / 2, half: (hi - lo) / 2 + SPAN_RIM_M });
+  out.push(spanForRun(bySlot, start, prev));
   return out;
 }
 

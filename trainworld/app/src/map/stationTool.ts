@@ -25,7 +25,7 @@ import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { PLATFORM_POINTS, platformPoints, platformShape, platformSpans, reversed, shiftedPlatform, SPAN_RIM_M, spanBox, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { PLATFORM_POINTS, platformPoints, platformShape, platformSpans, reversed, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -516,9 +516,7 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
     if (st !== 1 && st !== 2) { a++; continue; }
     let b = a;
     while (b + 1 < states.length && states[b + 1] === st) b++;
-    const hi = useOffs[a] + (a > 0 && states[a - 1] > 0 ? Math.min(SPAN_RIM_M, Math.abs(useOffs[a - 1] - useOffs[a]) / 2) : SPAN_RIM_M);
-    const lo = useOffs[b] - (b + 1 < states.length && states[b + 1] > 0 ? Math.min(SPAN_RIM_M, Math.abs(useOffs[b] - useOffs[b + 1]) / 2) : SPAN_RIM_M);
-    out.push({ span: { off: (lo + hi) / 2, half: (hi - lo) / 2 }, have: st === 2 });
+    out.push({ span: spanForRun(useOffs, a, b), have: st === 2 });
     a = b + 1;
   }
   return out;

@@ -557,9 +557,9 @@ number) and shows n as its symbol.
   tracks are shifted or pushed apart by station spread), and its ghost, lie over the tracks it has platforms on (would
   have, for the ghost), drawing one separate box per contiguous run of covered tracks so uncovered middle tracks stay
   bare (e.g. tracks 1-2 and 4-5 on a 5-track piece leave track 3 visible, keeping one station label, dot, and click
-  target; T-5063): each box is shifted off the centre line to the middle of its run's offsets and is only as wide as
-  those tracks plus 4 m past its outer two's centres, with no minimum width and no tram share (`station_slots`,
-  `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857, T-4874); on screen never narrower than the rim plus 1 px. Any other
+  target; T-5063): each box spans its run's track offsets plus 4 m past an outer side's track centre, or at most half
+  the gap to an adjacent uncovered track so bare tracks stay clear of the box edge (`SPAN_RIM_M`, `spanForRun`, T-5191),
+  with no minimum width and no tram share (`station_slots`, `platformSpans`, `anchorSpans`, `ST_SPAN`, T-4857, T-4874); on screen never narrower than the rim plus 1 px. Any other
   box's width is fixed on the ground
   like its length from zoom 15 (`BOX_WIDTH_ZOOM`): 1.125 times a plain line and its rim
   there (11.25 px, about 24 m at New York's latitude; `BOX_NARROW`, T-652), so its shape never changes with zoom and it is
