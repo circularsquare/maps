@@ -109,6 +109,8 @@ export const Icon = {
   routeMarks: () => <svg viewBox="0 0 16 16"><path d="M8 1.5v3.3M8 11.2v3.3M8 4.8L11.2 8 8 11.2 4.8 8z" /></svg>,
   // T-4510: two arrows pointing opposite ways, one set off the other: the schedule's offset column
   shift: () => <svg viewBox="0 0 16 16"><path d="M1.5 5.5h10M9 3l2.5 2.5L9 8M14.5 10.5h-10M7 8l-2.5 2.5L7 13" /></svg>,
+  // T-5224: the station timetable split by line, three boards side by side
+  byLine: () => <svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="3.5" height="11" rx=".5" /><rect x="6.25" y="2.5" width="3.5" height="11" rx=".5" /><rect x="11" y="2.5" width="3.5" height="11" rx=".5" /><path d="M1.5 5.5h3.5M6.25 5.5h3.5M11 5.5h3.5" /></svg>,
   // T-4259: names in a list, with the text cursor
   rename: () => <svg viewBox="0 0 16 16"><path d="M1.5 4.5h6M1.5 8h6M1.5 11.5h6M12 2.5v11M10.5 2.5h3M10.5 13.5h3" /></svg>,
   // two parallel tracks with an express pair added beside them

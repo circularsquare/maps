@@ -271,9 +271,29 @@ svg .stroke2 { stroke-width: 2; }
 .stt-line-btn:hover { opacity: 0.8; }
 .stt-line-btn.on { opacity: 1; background: color-mix(in srgb, var(--lc) 14%, var(--bg)); border-color: color-mix(in srgb, var(--lc) 50%, var(--bg)); color: var(--text); }
 .stt-line-btn.on:hover { background: color-mix(in srgb, var(--lc) 24%, var(--bg)); }
+.stt-line-tools { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.stt-line-tools .btn { height: 24px; padding: 0 7px; font-size: 11px; }
+.stt-line-tools .btn.icon.mini { width: 24px; min-width: 24px; height: 24px; padding: 0; color: var(--muted); }
+.stt-line-tools .btn.icon.mini.on { background: var(--tint); color: var(--text); }
+.stt-line-tools .btn.icon.mini svg { width: 15px; height: 15px; }
 .stt-board { max-height: min(62vh, 520px); }
+.stt-board .sp-heads { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--rule); }
+.stt-board .sp-heads > .sp-row:last-child { border-bottom: 0; }
 .stt-min { font-weight: 700; cursor: pointer; }
 .stt-min:hover { text-decoration: underline; }
+/* T-5224: split by line, the window widens to fit the boards up to the schedule panel's width, then they scroll
+   sideways past the hour column. Minutes wrap rather than widen it (contain), the heads still fit their text. */
+.saves-panel.sched-panel.station-tt:has(.stt-split) { width: fit-content; min-width: min(680px, calc(100vw - 40px)); max-width: min(1320px, calc(100vw - 40px)); }
+.stt-split { --stt-col: 116px; }
+.stt-split .sp-grid { min-width: calc(26px + var(--runs) * var(--stt-col)); }
+.stt-split .sp-row { grid-template-columns: 26px repeat(var(--runs), minmax(var(--stt-col), 1fr)); column-gap: 0; }
+.stt-split .sp-row > :not(.sp-hour) { padding-inline-start: 8px; }
+.stt-split .sp-hour { position: sticky; inset-inline-start: 0; }
+.stt-split .sp-heads .sp-hour { background: var(--bg); }
+.stt-split .sp-mins { contain: inline-size; }
+.stt-split .stt-first { border-inline-start: 1px solid var(--rule); }
+.stt-board-name { display: flex; align-items: center; gap: 4px; min-width: 0; padding-block: 3px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+.stt-board-name > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .dep-counts { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; font-variant-numeric: tabular-nums; }
 .dep-item { display: inline-flex; align-items: center; gap: 4px; }
 .dep-sep { color: var(--muted); }

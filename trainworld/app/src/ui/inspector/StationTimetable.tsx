@@ -1,7 +1,8 @@
 // T-3780: Station and complex departures board and scheduled departures totals row.
 // Reuses the line departures board layout (`.sp-board` / `.sp-grid` / `.sp-row`) with colour-coded
 // minutes, a 2-column dominant-axis direction split, optional mode visibility toggles, and a
-// Weekdays/Weekends switch when any serving line has a distinct weekend schedule.
+// Weekdays/Weekends switch when any serving line has a distinct weekend schedule. T-5224: split by line,
+// each line gets its own direction columns under its name, side by side past a fixed hour column.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { clock } from "../../game/clock";
@@ -15,13 +16,13 @@ import { compass } from "../../game/oneTrack";
 import { inkOn, legibleOn } from "../../game/palette";
 import { transitName, type TransitMode } from "../../game/transitModes";
 import { onlyFor, type LineInput, type LineStats, type WorldView } from "../../game/types";
-import { shade as uiShade } from "../../game/ui";
+import { display, setDisplay, shade as uiShade } from "../../game/ui";
 import { modeOf } from "../../game/vehicle";
 import { linesByNum, stationNames, stationsById, stopLabel, world } from "../../game/world";
 import { t, tNumber } from "../../i18n";
 import { tipBullet } from "../tip";
 import { useClockQuery } from "../useClockQuery";
-import { Chip, Row, Segmented, SHOW_MODES } from "../widgets";
+import { Chip, Icon, Row, Segmented, SHOW_MODES } from "../widgets";
 import { ONLY_TIP } from "./stopOnly";
 import { dayKind, pickedTrain } from "./trainPick";
 
@@ -107,6 +108,15 @@ interface StDep {
   dir: 0 | 1;
   node: number;
   dep: number;
+}
+type Dep = StDep & { l: LineInput; st: LineStats; mode: TransitMode };
+type Cell = Dep & { min: string; hhmm: string };
+/** A board column: one direction, or with the timetable split by line one line's direction (`first`: its line's first). */
+interface Col {
+  l: LineInput | null;
+  dir: 0 | 1;
+  head: string;
+  first: boolean;
 }
 
 function decodeTimetable(d: Float64Array): { axis: number; deps: StDep[] } {
@@ -197,7 +207,7 @@ export function StationTimetableBody({
   const { counts, lineList, filtered } = useMemo(() => {
     const counts = new Map<TransitMode, number>();
     const lineCounts = new Map<string, { l: LineInput; mode: TransitMode; count: number }>();
-    const filtered: (StDep & { l: LineInput; st: LineStats; mode: TransitMode })[] = [];
+    const filtered: Dep[] = [];
     if (!data) return { counts, lineList: [] as { l: LineInput; mode: TransitMode; count: number }[], filtered };
     for (const d of data.deps) {
       const l = byNum.get(d.line);
@@ -240,45 +250,52 @@ export function StationTimetableBody({
       return next;
     });
   };
+  const allHidden = lineList.length > 0 && lineList.every((x) => hiddenLines.has(x.l.id));
+  const toggleAll = () => setHiddenLines(allHidden ? new Set() : new Set(lineList.map((x) => x.l.id)));
+  const split = display.value.timetableByLine && lineList.length > 1;
 
-  // Group filtered departures into 24 operational-day hour rows, split into dir 0 and dir 1.
-  const { dirs, heads, rows } = useMemo(() => {
-    const grid = Array.from({ length: 24 }, (_, i) => ({
-      hour: (DAY_START_H + i) % 24,
-      cols: [[], []] as (StDep & { l: LineInput; st: LineStats; mode: TransitMode; min: string; hhmm: string })[][],
-    }));
-    const dirPresent: [boolean, boolean] = [false, false];
+  // Departures in 24 operational-day hour rows, a column per direction; split by line, a column per line and direction.
+  const { cols, boards, rows } = useMemo(() => {
+    const axis = data?.axis ?? 0;
+    const headOf = (deps: Dep[], dir: 0 | 1) => {
+      // one station or one line: the direction every departure in the column shares, when they share one
+      if (!complex || split) {
+        const first = depDirection(w, deps[0].l, deps[0].st, deps[0].run, deps[0].k);
+        if (deps.every((d) => depDirection(w, d.l, d.st, d.run, d.k) === first)) return first;
+      }
+      return t("stationTimetable.bound", { bound: compass(dir === 0 ? axis : axis + Math.PI) });
+    };
+    const owners = split ? lineList.filter((x) => !hiddenLines.has(x.l.id)).map((x) => x.l) : [null];
+    const cols: Col[] = [];
+    const boards: { l: LineInput; span: number }[] = [];
+    const colAt = new Map<string, number>();
+    for (const l of owners) {
+      for (const dir of [0, 1] as const) {
+        const deps = filtered.filter((d) => d.dir === dir && (!l || d.l === l));
+        if (!deps.length) continue;
+        colAt.set(`${l?.id ?? ""}:${dir}`, cols.length);
+        const first = !!l && boards[boards.length - 1]?.l !== l;
+        if (l && first) boards.push({ l, span: 0 });
+        if (l) boards[boards.length - 1].span++;
+        cols.push({ l, dir, head: headOf(deps, dir), first: first && cols.length > 0 });
+      }
+    }
+
+    const grid = Array.from({ length: 24 }, (_, i) => ({ hour: (DAY_START_H + i) % 24, cols: cols.map(() => [] as Cell[]) }));
     for (const d of filtered) {
+      const c = colAt.get(`${split ? d.l.id : ""}:${d.dir}`);
+      if (c === undefined) continue;
       const local = (((d.at + shift) % DAY) + DAY) % DAY;
       const h = Math.floor(local / HOUR);
       const min = String(Math.floor((local % HOUR) / 60)).padStart(2, "0");
       const hhmm = `${String(h).padStart(2, "0")}:${min}`;
-      grid[(h - DAY_START_H + 24) % 24].cols[d.dir].push({ ...d, min, hhmm });
-      dirPresent[d.dir] = true;
+      grid[(h - DAY_START_H + 24) % 24].cols[c].push({ ...d, min, hhmm });
     }
-    const dirs: (0 | 1)[] = [];
-    if (dirPresent[0]) dirs.push(0);
-    if (dirPresent[1]) dirs.push(1);
-
-    const axis = data?.axis ?? 0;
-    const heads = dirs.map((dir) => {
-      if (!complex) {
-        // Single station: if every departure in this column shares the same direction label, show it.
-        const colDeps = filtered.filter((d) => d.dir === dir);
-        if (colDeps.length > 0) {
-          const first = depDirection(w, colDeps[0].l, colDeps[0].st, colDeps[0].run, colDeps[0].k);
-          if (colDeps.every((d) => depDirection(w, d.l, d.st, d.run, d.k) === first)) return first;
-        }
-      }
-      const bound = compass(dir === 0 ? axis : axis + Math.PI);
-      return t("stationTimetable.bound", { bound });
-    });
-
-    const used = grid.map((r) => r.cols[0].length + r.cols[1].length > 0);
+    const used = grid.map((r) => r.cols.some((c) => c.length > 0));
     const a = used.indexOf(true), b = used.lastIndexOf(true);
     const rows = a < 0 ? [] : grid.slice(a, b + 1);
-    return { dirs, heads, rows };
-  }, [filtered, shift, data?.axis, complex, w]);
+    return { cols, boards, rows };
+  }, [filtered, shift, data?.axis, complex, w, split, lineList, hiddenLines]);
 
   const dark = uiShade.value === "dark";
   const now = clock.minute.value * 60;
@@ -288,12 +305,37 @@ export function StationTimetableBody({
   useLayoutEffect(() => {
     const el = body.current, row = el?.querySelector<HTMLElement>(".sp-row.now");
     if (el && row) el.scrollTop = row.offsetTop - el.offsetTop - (el.querySelector<HTMLElement>(".sp-heads")?.offsetHeight ?? 0);
-  }, [nodeKey, !!data, viewingOther]);
+  }, [nodeKey, !!data, viewingOther, split]);
 
-  const clickDep = (d: StDep & { l: LineInput; st: LineStats }) => {
+  const clickDep = (d: Dep) => {
     pickedTrain.value = { line: d.l.num, run: d.run, dep: d.dep };
     onOpenLine(d.l.id);
   };
+  const minutes = (cells: Cell[]) => cells.map((d, idx) => {
+    const line1 = t("stationTimetable.depTip", {
+      bullet: tipBullet(d.l.letter, d.l.colour, shapeOf(d.l.id)),
+      line: d.l.name,
+      direction: depDirection(w, d.l, d.st, d.run, d.k),
+    });
+    const stObj = byNodeNum.get(d.node);
+    const only = stObj ? onlyFor(d.st.stopOnly?.[stObj.id], d.run as 0 | 1) : 0;
+    const metaParts = [d.hhmm];
+    if (distinctComplexNames && stObj?.name) metaParts.push(stObj.name);
+    if (only) metaParts.push(t(ONLY_TIP[only]));
+    return (
+      <span
+        key={idx}
+        class="stt-min"
+        style={{ color: legibleOn(d.l.colour, dark) }}
+        data-tip={line1}
+        data-tip-muted={metaParts.join(" · ")}
+        onClick={() => clickDep(d)}
+      >
+        {d.min}
+      </span>
+    );
+  });
+  const splitTip = t(split ? "stationTimetable.together" : "stationTimetable.byLine");
 
   return (
     <div class="stt-body">
@@ -365,49 +407,51 @@ export function StationTimetableBody({
               </button>
             );
           })}
+          {lineList.length > 1 && (
+            <span class="stt-line-tools">
+              <button type="button" class="btn" onClick={toggleAll}>
+                {t(allHidden ? "stationTimetable.showAll" : "stationTimetable.hideAll")}
+              </button>
+              <button
+                type="button"
+                class={"btn icon mini" + (split ? " on" : "")}
+                aria-pressed={split}
+                aria-label={splitTip}
+                data-tip={splitTip}
+                onClick={() => setDisplay("timetableByLine", !split)}
+              >
+                <Icon.byLine />
+              </button>
+            </span>
+          )}
         </div>
       )}
 
-      <div class="sp-board stt-board" ref={body} style={{ "--runs": Math.max(1, dirs.length) }}>
-        {data && !rows.length && <p class="muted">{t("schedulePanel.noDepartures")}</p>}
+      <div class={"sp-board stt-board" + (split ? " stt-split" : "")} ref={body} style={{ "--runs": Math.max(1, cols.length) }}>
+        {data && !rows.length && !allHidden && <p class="muted">{t("schedulePanel.noDepartures")}</p>}
         {rows.length > 0 && (
           <div class="sp-grid">
-            <div class="sp-row sp-heads">
-              <span class="sp-hour" />
-              {heads.map((h, i) => <span key={i} class="sp-dir">{h}</span>)}
+            <div class="sp-heads">
+              {split && (
+                <div class="sp-row">
+                  <span class="sp-hour" />
+                  {boards.map(({ l, span }, i) => (
+                    <span key={l.id} class={"stt-board-name" + (i > 0 ? " stt-first" : "")} style={{ gridColumn: `span ${span}` }}>
+                      <Chip line={l} size="sm" plain />
+                      <span>{l.name}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div class="sp-row">
+                <span class="sp-hour" />
+                {cols.map((c, i) => <span key={i} class={"sp-dir" + (c.first ? " stt-first" : "")}>{c.head}</span>)}
+              </div>
             </div>
             {rows.map((r) => (
               <div key={r.hour} class={"sp-row" + (r.hour === hourNow ? " now" : "")}>
                 <span class="sp-hour">{r.hour}</span>
-                {dirs.map((dir) => (
-                  <span key={dir} class="sp-mins">
-                    {r.cols[dir].map((d, idx) => {
-                      const dirText = depDirection(w, d.l, d.st, d.run, d.k);
-                      const line1 = t("stationTimetable.depTip", {
-                        bullet: tipBullet(d.l.letter, d.l.colour, shapeOf(d.l.id)),
-                        line: d.l.name,
-                        direction: dirText,
-                      });
-                      const stObj = byNodeNum.get(d.node);
-                      const only = stObj ? onlyFor(d.st.stopOnly?.[stObj.id], d.run as 0 | 1) : 0;
-                      const metaParts = [d.hhmm];
-                      if (distinctComplexNames && stObj?.name) metaParts.push(stObj.name);
-                      if (only) metaParts.push(t(ONLY_TIP[only]));
-                      return (
-                        <span
-                          key={idx}
-                          class="stt-min"
-                          style={{ color: legibleOn(d.l.colour, dark) }}
-                          data-tip={line1}
-                          data-tip-muted={metaParts.join(" · ")}
-                          onClick={() => clickDep(d)}
-                        >
-                          {d.min}
-                        </span>
-                      );
-                    })}
-                  </span>
-                ))}
+                {r.cols.map((cells, i) => <span key={i} class={"sp-mins" + (cols[i].first ? " stt-first" : "")}>{minutes(cells)}</span>)}
               </div>
             ))}
           </div>

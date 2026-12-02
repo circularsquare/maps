@@ -144,6 +144,8 @@ export interface DisplaySettings {
   chartOtherLines: boolean;
   /** T-4510: the schedule window's Offset column, for nudging a row's departures; off by default */
   scheduleOffsets: boolean;
+  /** T-5224: the station timetable shows each line's departures on its own board, side by side */
+  timetableByLine: boolean;
   /** the line panel's stops diagram marks its flat junctions and crossings (T-629) */
   stopMarks: boolean;
   /** T-4712: the dock's tab area and inspector side by side (the phone layout) instead of one over the other; off by default (ui/Dock.tsx) */
@@ -217,6 +219,7 @@ const DEFAULT_DISPLAY: DisplaySettings = {
   trackLevels: "three",
   chartOtherLines: true,
   scheduleOffsets: false,
+  timetableByLine: false,
   stopMarks: true,
   sideBySide: false,
   intercityTrips: !mobileDevice(),
