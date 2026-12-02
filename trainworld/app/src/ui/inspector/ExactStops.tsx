@@ -13,21 +13,37 @@ import { Icon } from "../widgets";
 import { StopToday } from "./LineInspector";
 
 /** A row of the list: the run (0 out, 1 back), the stop's place in the line's stops (-1 where the way back stops at other
- * stations than the way out), the station the run stops at there */
-export interface Visit { run: number; place: number; node: number }
+ * stations than the way out), the station the run stops at there, and the exact hop `(afterRun, afterHop, afterFrom, afterTo)` that follows it */
+export interface Visit { run: number; place: number; node: number; afterRun: number; afterHop: number; afterFrom: number; afterTo: number }
 
 /** `line_visits` (four numbers a visit) as the list's rows: only where trains stop, and each simple terminus
  * once, since the way back starts at the far terminus and ends back at the first */
 export function exactRows(v: ArrayLike<number>): Visit[] {
   const out: Visit[] = [];
+  const runStops: [number[], number[]] = [[], []];
   for (let k = 0; k + 3 < v.length; k += 4) {
+    const run = v[k];
+    if (run !== 0 && run !== 1) continue;
+    const idx = runStops[run].length;
+    const node = v[k + 2];
+    runStops[run].push(node);
     if (v[k + 3] !== 1) continue;
-    const row = { run: v[k], place: v[k + 1], node: v[k + 2] };
+    const row: Visit = { run, place: v[k + 1], node, afterRun: run, afterHop: idx, afterFrom: node, afterTo: -1 };
     const last = out[out.length - 1];
-    if (row.run === 1 && last?.run === 0 && last.node === row.node) continue;
+    if (row.run === 1 && last?.run === 0 && last.node === row.node) {
+      last.afterRun = 1;
+      last.afterHop = idx;
+      last.afterFrom = node;
+      continue;
+    }
     out.push(row);
   }
   if (out.length > 1 && out[out.length - 1].node === out[0].node) out.pop();
+  for (const r of out) {
+    const stops = runStops[r.afterRun];
+    r.afterFrom = stops?.[r.afterHop] ?? r.node;
+    r.afterTo = stops?.[r.afterHop + 1] ?? -1;
+  }
   return out;
 }
 
@@ -67,7 +83,7 @@ export function ExactStops({ line, lineNum, visits, colour, name, editing, partl
         const arm = (kind: "stop" | "waypoint") => {
           exactRowAdd.value = active?.index === k && active.kind === kind
             ? null
-            : { line: lineNum, index: k, n: rows.length, kind, place: r.place, run: r.run, node: r.node };
+            : { line: lineNum, index: k, n: rows.length, kind, place: r.place, run: r.run, node: r.node, afterRun: r.afterRun, afterHop: r.afterHop, afterFrom: r.afterFrom, afterTo: r.afterTo };
         };
         return (
           <>
@@ -99,7 +115,7 @@ export function ExactStops({ line, lineNum, visits, colour, name, editing, partl
                 <span class="grow"><span class="stop-name">+ {tr(active.kind === "waypoint" ? "exactStops.addWaypointHint" : "exactStops.addStopHint")}</span></span>
               </li>
             )}
-            {r.run === 0 && r.place >= 0 && (vias ?? []).filter((v) => v.gap === r.place).map((v) => (
+            {(vias ?? []).filter((v) => v.run === r.afterRun && v.gap === r.afterHop).map((v) => (
               <li class="via" key={`via-${v.index}`}>
                 <span class="grow">
                   <span class="stop-name" onClick={() => { selection.value = { kind: "track", edge: v.edge }; }}>{tr("lineInspector.waypoint")}</span>

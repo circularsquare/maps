@@ -239,10 +239,11 @@ export type EditOp =
   | { op: "finalizeLineCrossovers"; line: number }
   /** T-5054: accept the pending manual crossover offer and apply its line edit in one undoable edit (`TrackApi::accept_crossover_offer`) */
   | { op: "acceptCrossoverOffer" }
-  /** T-4929, T-4984, a shift click on track in the line tool: a waypoint on the track in `slot` of piece `edge`, `at` its share
-   * of the way along it, which the rail line passes without stopping (`TrackApi::add_line_via`); refused with "ViaRoute"
-   * where no route passes it. `dropVia`: the waypoint at `index` among the line's (`line_vias`) taken out; `moveVia`: moved as one edit */
-  | { op: "lineVia"; line: number; edge: number; slot: number; at: number }
+  /** T-4929, T-4984, T-5175: a shift click on track in the line tool (or Exact stops "Add waypoint after"): a waypoint on
+   * the track in `slot` of piece `edge`, `at` its share of the way along it, optionally pinned to exact `(run, after)` hop
+   * (`TrackApi::add_line_via` / `add_line_via_at`); refused with "ViaRoute" where no route passes it. `dropVia`: the
+   * waypoint at `index` among the line's (`line_vias`) taken out; `moveVia`: moved as one edit */
+  | { op: "lineVia"; line: number; edge: number; slot: number; at: number; run?: number; after?: number; from?: number; to?: number }
   | { op: "dropVia"; line: number; index: number }
   | { op: "moveVia"; line: number; index: number; edge: number; slot: number; at: number }
   /** T-3021: the line's end turned round the loop past `station`, the stop before the branch, run one way (`TrackApi::turn_end`); `openLoop` makes a loop line open again: a circle less its closing stop, a turned line less its way back (`open_loop`). Refused with "LinePath" */

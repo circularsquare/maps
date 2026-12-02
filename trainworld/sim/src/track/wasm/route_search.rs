@@ -117,7 +117,7 @@ pub(super) fn route_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules
 }
 
 fn route_hops_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules, tram: bool) -> Option<Vec<PathEntry>> {
-    if let Some(p) = net.route_legs_with(stops, rules, |s| route_plain_memo(net, s, memo, rules, tram)) {
+    if let Some(p) = net.route_legs_with(stops, rules, |s, run| route_plain_memo(net, s, memo, rules.for_run(run), tram)) {
         return Some(p);
     }
     route_plain_memo(net, stops, memo, rules, tram)
@@ -129,12 +129,13 @@ pub(super) fn back_run_memo(net: &Network, stops: &[u32], path: &[PathEntry], me
         Ok(b) => Some(b),
         Err(own) => {
             let rs: Vec<u32> = stops.iter().rev().copied().collect();
+            let back_rules = rules.for_run(1);
             let tram = net.stops_tram(stops) || net.path_tram(path);
-            if let Some(p) = route_hops_memo(net, &own, memo, rules, tram) {
+            if let Some(p) = route_hops_memo(net, &own, memo, back_rules, tram) {
                 return Some((own, p));
             }
             if own != rs {
-                if let Some(p) = route_hops_memo(net, &rs, memo, rules, tram) {
+                if let Some(p) = route_hops_memo(net, &rs, memo, back_rules, tram) {
                     return Some((rs, p));
                 }
             }
@@ -144,14 +145,14 @@ pub(super) fn back_run_memo(net: &Network, stops: &[u32], path: &[PathEntry], me
 }
 
 fn route_plain_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules, tram: bool) -> Option<Vec<PathEntry>> {
-    // T-4929: each waypoint on a hop of these stops, as `Network::route_hops_plain_t`
-    let vias = net.hop_vias(stops, rules.vias);
+    // T-4929, T-5175: each waypoint resolved to an exact hop of these stops for `rules.run`
+    let vias = net.hop_vias(stops, rules.vias, rules.run);
     let rules = StopRules { vias: &vias, ..rules };
     let mut path = vec![];
     let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
     for (k, w) in stops.windows(2).enumerate() {
         let arrived = Arrived::after(&path);
-        let ends = HopEnds::of(rules, w[0], w[1], path.is_empty());
+        let ends = HopEnds::of(rules, w[0], w[1], k, path.is_empty());
         let want = if closes && k + 2 == stops.len() { net.carry_on_side(&path) } else { None };
         let hop = if let Some(side) = want {
             // T-4772: the closing hop arrives on the platform the loop leaves from (`Network::closing_hop`)
@@ -287,14 +288,14 @@ fn turned(net: &Network, line: u32, stops: Vec<u32>, branch: u32, old: f64, turn
 /// first stop if that is it.
 pub(super) fn route_plain_close(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: StopRules) -> Option<Vec<PathEntry>> {
     let n = stops.len();
-    // T-4929: the waypoints of the closing hop are for that hop alone, not for the open part before it
-    let vias = net.hop_vias(stops, rules.vias);
-    let open: Vec<crate::track::vias::Via> = vias.iter().filter(|v| v.hop != (stops[n - 2], stops[n - 1])).copied().collect();
+    // T-4929, T-5175: the waypoints of the closing hop are for that hop alone, not for the open part before it
+    let vias = net.hop_vias(stops, rules.vias, rules.run);
+    let open: Vec<crate::track::vias::Via> = vias.iter().filter(|v| v.hop_idx != (n - 2) as u32).copied().collect();
     let mut path = route_memo(net, &stops[..n - 1], memo, StopRules { vias: &open, ..rules })?;
     let arrived = Arrived::after(&path);
     let tram = memo.tram_for(net, stops);
     let rules = StopRules { vias: &vias, ..rules };
-    let hop = memo.hop(net, (stops[n - 2], stops[n - 1], arrived, None, tram, HopEnds::of(rules, stops[n - 2], stops[n - 1], false)))?.0.clone();
+    let hop = memo.hop(net, (stops[n - 2], stops[n - 1], arrived, None, tram, HopEnds::of(rules, stops[n - 2], stops[n - 1], n - 2, false)))?.0.clone();
     path.extend_from_slice(&hop);
     Some(path)
 }

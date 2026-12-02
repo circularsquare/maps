@@ -347,11 +347,11 @@ impl Network {
 
     /// `route_legs` for a tram line or a train line (`tram`, T-3889).
     pub fn route_legs_t(&self, stops: &[u32], rules: StopRules, tram: bool) -> Option<Vec<PathEntry>> {
-        self.route_legs_with(stops, rules, |stops| self.route_hops_plain_t(stops, rules, tram).ok())
+        self.route_legs_with(stops, rules, |stops, run| self.route_hops_plain_t(stops, rules.for_run(run), tram).ok())
     }
 
     pub(crate) fn route_legs_with(
-        &self, stops: &[u32], rules: StopRules, mut route: impl FnMut(&[u32]) -> Option<Vec<PathEntry>>,
+        &self, stops: &[u32], rules: StopRules, mut route: impl FnMut(&[u32], u8) -> Option<Vec<PathEntry>>,
     ) -> Option<Vec<PathEntry>> {
         let mut legs = self.legs(stops, rules.ones);
         let matched = |p: &[PathEntry], stops: &[u32]| {
@@ -361,20 +361,21 @@ impl Network {
         let n = stops.len();
         let rs: Vec<u32> = stops.iter().rev().copied().collect();
         let on = |p: &[PathEntry], s: u32| self.path_serves_at(p, s, rules);
+        let opp = 1 - rules.run;
         while legs.contains(&true) {
             let through: Vec<u32> = (0..n).filter(|&j| !legs[j]).map(|j| stops[j]).collect();
-            let mut base = route(&through).filter(|p| !p.is_empty())?;
+            let mut base = route(&through, rules.run).filter(|p| !p.is_empty())?;
             let back: Vec<u32> = through.iter().rev().copied().collect();
-            let mut back = route(&back).filter(|p| !p.is_empty())?;
+            let mut back = route(&back, opp).filter(|p| !p.is_empty())?;
             // the ones served once that neither run passes yet, which a run then takes where it can
             let off: Vec<bool> = (0..n).map(|j| legs[j] && !on(&base, stops[j]) && !on(&back, stops[j])).collect();
             if off.contains(&true) {
-                base = self.leg_run(stops, &legs, &off, rules, base, &mut route);
+                base = self.leg_run(stops, &legs, &off, rules, base, |s| route(s, rules.run));
                 let roff: Vec<bool> = off.iter().rev().copied().collect();
                 let rlegs: Vec<bool> = legs.iter().rev().copied().collect();
                 let still: Vec<bool> = (0..n).map(|j| roff[j] && !on(&base, stops[n - 1 - j])).collect();
                 if still.contains(&true) {
-                    back = self.leg_run(&rs, &rlegs, &still, rules, back, &mut route);
+                    back = self.leg_run(&rs, &rlegs, &still, rules, back, |s| route(s, opp));
                 }
             }
             let (_, fwd) = matched(&base, stops)?;
@@ -400,7 +401,7 @@ impl Network {
     /// would stop there.
     fn leg_run(
         &self, stops: &[u32], legs: &[bool], want: &[bool], rules: StopRules, mut path: Vec<PathEntry>,
-        route: &mut impl FnMut(&[u32]) -> Option<Vec<PathEntry>>,
+        mut route: impl FnMut(&[u32]) -> Option<Vec<PathEntry>>,
     ) -> Vec<PathEntry> {
         let mut keep: Vec<bool> = legs.iter().map(|&l| !l).collect();
         let kept = |keep: &[bool]| -> Vec<u32> { stops.iter().zip(keep).filter(|x| *x.1).map(|x| *x.0).collect() };
@@ -437,15 +438,19 @@ impl Network {
         &self, stops: &[u32], extra: &[u32], rules: StopRules,
         mut find_hop: impl FnMut(u32, u32, Arrived, HopEnds) -> Option<Vec<PathEntry>>,
     ) -> Option<(Vec<u32>, Vec<PathEntry>)> {
-        let mut hop = |a: u32, b: u32, arrived: Arrived| find_hop(a, b, arrived, HopEnds::of(rules, a, b, arrived == Arrived::None));
+        let mut hop = |a: u32, b: u32, k: usize, r: StopRules, arrived: Arrived| {
+            find_hop(a, b, arrived, HopEnds::of(r, a, b, k, arrived == Arrived::None))
+        };
         // `route_hops_plain` hop by hop (stops here are never a loop's), each hop's path and the side
         // it arrives on, so a slot reroutes only its own two hops and, where it arrives otherwise,
         // the hops after it
-        let hops_from = |stops: &[u32], from: usize, arrived: Arrived, hop: &mut dyn FnMut(u32, u32, Arrived) -> Option<Vec<PathEntry>>| -> Option<Vec<Vec<PathEntry>>> {
+        let hops_from = |stops: &[u32], from: usize, arrived: Arrived, hop: &mut dyn FnMut(u32, u32, usize, StopRules, Arrived) -> Option<Vec<PathEntry>>| -> Option<Vec<Vec<PathEntry>>> {
+            let vias = if rules.vias.is_empty() { vec![] } else { self.hop_vias(stops, rules.vias, rules.run) };
+            let r = StopRules { vias: &vias, ..rules };
             let mut arrived = arrived;
             let mut out = vec![];
-            for w in stops[from..].windows(2) {
-                let h = hop(w[0], w[1], arrived)?;
+            for (off, w) in stops[from..].windows(2).enumerate() {
+                let h = hop(w[0], w[1], from + off, r, arrived)?;
                 arrived = Arrived::after(&h);
                 out.push(h);
             }
@@ -467,8 +472,17 @@ impl Network {
             let mut best: Option<(f64, usize, Vec<Vec<PathEntry>>)> = None;
             for slot in 1..stops.len() {
                 let arrived = if slot >= 2 { Arrived::after(&hops[slot - 2]) } else { Arrived::None };
-                let Some(a) = hop(stops[slot - 1], s, arrived) else { continue };
-                let Some(b) = hop(s, stops[slot], Arrived::after(&a)) else { continue };
+                let (tvias, trial_stops) = if rules.vias.is_empty() {
+                    (vec![], vec![])
+                } else {
+                    let mut ts = stops.clone();
+                    ts.insert(slot, s);
+                    let tv = self.hop_vias(&ts, rules.vias, rules.run);
+                    (tv, ts)
+                };
+                let tr = if rules.vias.is_empty() { rules } else { StopRules { vias: &tvias, ..rules } };
+                let Some(a) = hop(stops[slot - 1], s, slot - 1, tr, arrived) else { continue };
+                let Some(b) = hop(s, stops[slot], slot, tr, Arrived::after(&a)) else { continue };
                 let mut t: Vec<Vec<PathEntry>> = hops[..slot - 1].to_vec();
                 // the rest of the hops stand where this one arrives as the one it replaces did
                 let same = b.last() == hops[slot - 1].last();
@@ -478,7 +492,12 @@ impl Network {
                 if same {
                     t.extend(hops[slot..].iter().cloned());
                 } else {
-                    let Some(rest) = hops_from(&stops, slot, arrived, &mut hop) else { continue };
+                    let rest = if trial_stops.is_empty() {
+                        hops_from(&stops, slot, arrived, &mut hop)
+                    } else {
+                        hops_from(&trial_stops, slot + 1, arrived, &mut hop)
+                    };
+                    let Some(rest) = rest else { continue };
                     t.extend(rest);
                 }
                 let p = joined(&t);
@@ -810,7 +829,7 @@ impl Network {
     }
 
     /// Run 1's own stop nodes in its order: run 1's `way_stops`, reversed.
-    fn back_own(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Vec<u32> {
+    pub(crate) fn back_own(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Vec<u32> {
         let mut own = self.way_stops(stops, path, rules, picks).map_or_else(|| stops.to_vec(), |w| w.1);
         own.reverse();
         own
@@ -846,7 +865,29 @@ impl Network {
                 let missed = self.platform_misses(&own, &back, rules);
                 missed.is_empty() || { let fwd = self.platform_misses(stops, path, rules); missed.iter().all(|s| fwd.contains(s)) }
             };
-            if fits && self.run_at_picks(&own, &back, rules) && on_platforms() {
+            // T-5175: explicit return-run waypoints (`run == 1`) must be passed in their own hops, else route run 1.
+            let back_vias_ok = || {
+                if !rules.vias.iter().any(|v| v.run == 1 && self.via_live(v)) {
+                    return true;
+                }
+                if own.len() < 2 || back.is_empty() {
+                    return false;
+                }
+                let sn = self.stop_nodes_for(&back, &own);
+                let Some((at, _)) = self.match_run(&sn.nodes, &own, &self.stop_turns(&sn, &back), rules.for_run(1), &sn.arr) else {
+                    return false;
+                };
+                rules.vias.iter().filter(|v| v.run == 1 && self.via_live(v)).all(|v| {
+                    let k = v.hop_idx as usize;
+                    if k + 1 >= own.len() {
+                        return false;
+                    }
+                    let target = self.via_target(v.hop_via());
+                    let (a, b) = (at[k].min(back.len()), at[k + 1].min(back.len()));
+                    back[a..b].iter().any(|&p| self.via_hits(target, p))
+                })
+            };
+            if fits && self.run_at_picks(&own, &back, rules) && on_platforms() && back_vias_ok() {
                 return Ok((own, back));
             }
         }
@@ -854,15 +895,17 @@ impl Network {
     }
 
     /// T-4772 (b2): a line's return run over `stops` and `path` is its path's partners (`partner_back`): every entry
-    /// has one, and where the line has platform picks, the lookup stops at run 1's.
+    /// has one, and where the line has platform picks or return-run waypoints, the lookup satisfies them.
     pub fn partner_return(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> bool {
-        path.iter().all(|&p| self.partner_entry(p).is_some_and(|q| self.open_to(q, rules.line))) && (rules.plats.is_empty() || self.partner_back(stops, path, rules, picks).is_ok())
+        path.iter().all(|&p| self.partner_entry(p).is_some_and(|q| self.open_to(q, rules.line)))
+            && ((rules.plats.is_empty() && !rules.vias.iter().any(|v| v.run == 1)) || self.partner_back(stops, path, rules, picks).is_ok())
     }
 
     /// The return run routed through the network where the partner lookup fails (`own`: run 1's stops in its order):
     /// the route through them, else through the line's own stops reversed.
     fn routed_back(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, own: Vec<u32>) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         let rs: Vec<u32> = stops.iter().rev().copied().collect();
+        let back_rules = rules.for_run(1);
         // T-3889: a tram line's, or a stretch of one on tram track
         let tram = self.stops_tram(stops) || self.path_tram(path);
         // T-5049: for an open line whose forward run's last entry can physically reverse (`way == 3`), route the
@@ -873,13 +916,13 @@ impl Network {
             if let Some(&last) = path.last() {
                 if self.turns_from(last).next().is_some() {
                     let fwd_revs = self.path_reversals(path).len();
-                    if let Ok(p) = self.route_hops_from(&own, rules, tram, crate::track::net::Arrived::On(last)) {
+                    if let Ok(p) = self.route_hops_from(&own, back_rules, tram, crate::track::net::Arrived::On(last)) {
                         if self.path_reversals(&p).len() <= fwd_revs {
                             return Some((own, p));
                         }
                     }
                     if own != rs {
-                        if let Ok(p) = self.route_hops_from(&rs, rules, tram, crate::track::net::Arrived::On(last)) {
+                        if let Ok(p) = self.route_hops_from(&rs, back_rules, tram, crate::track::net::Arrived::On(last)) {
                             if self.path_reversals(&p).len() <= fwd_revs {
                                 return Some((rs, p));
                             }
@@ -888,11 +931,11 @@ impl Network {
                 }
             }
         }
-        if let Ok(p) = self.route_hops_t(&own, rules, tram) {
+        if let Ok(p) = self.route_hops_t(&own, back_rules, tram) {
             return Some((own, p));
         }
         if own != rs {
-            if let Ok(p) = self.route_hops_t(&rs, rules, tram) {
+            if let Ok(p) = self.route_hops_t(&rs, back_rules, tram) {
                 return Some((rs, p));
             }
         }

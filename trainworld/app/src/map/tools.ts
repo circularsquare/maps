@@ -1936,7 +1936,7 @@ export class Tools {
         if (via) {
           exactRowAdd.value = null;
           this.stops.clearTag();
-          this.addVia(via);
+          this.addVia(via, rowAdd.afterRun, rowAdd.afterHop, rowAdd.afterFrom, rowAdd.afterTo);
           return;
         }
         say(tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() }), true);
@@ -2015,12 +2015,15 @@ export class Tools {
 
   /** T-4929: the waypoint put on the line being edited; it waits its turn among the stop edits, as the route it makes
    * depends on the stops before it */
-  addVia(at: { edge: number; slot: number; at: number }) {
+  addVia(at: { edge: number; slot: number; at: number }, afterRun?: number, afterHop?: number, afterFrom?: number, afterTo?: number) {
     const id = lineDraft.peek().line, game = gameStamp.peek();
     if (id === null) return;
     const go = async () => {
       if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-      const a = await edit({ op: "lineVia", line: id, ...at }, false, false, "rows", game);
+      const pin = afterHop !== undefined
+        ? { run: afterRun ?? 0, after: afterHop, ...(afterFrom !== undefined && afterTo !== undefined && afterFrom >= 0 && afterTo >= 0 ? { from: afterFrom, to: afterTo } : {}) }
+        : {};
+      const a = await edit({ op: "lineVia", line: id, ...at, ...pin }, false, false, "rows", game);
       if (game !== gameStamp.peek()) return;
       if (a.ok) this.stopEdited(id);
       else if (!a.issues.length) say(tr("issues.viaRoute"), true);

@@ -215,7 +215,7 @@ impl Network {
         }
         // the line's one-way stops at the stations the twin shares; no waypoints (`set_line` strips a twin's)
         let ones: Vec<(u32, u8)> = self.line_ones(l).iter().copied().filter(|x| twin.contains(&x.0)).collect();
-        let rules = StopRules { ones: &ones, plats: &plats, vias: &[], line: Some(l) };
+        let rules = StopRules { ones: &ones, plats: &plats, vias: &[], line: Some(l), run: 0 };
         let path = self.route_hops(&twin, rules).map_err(Why::Hop)?;
         let once = self.line_runs_once(l);
         if self.check_route_with(l, &twin, &path, once, rules, &[]).is_err() {

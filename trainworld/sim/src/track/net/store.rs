@@ -962,7 +962,7 @@ impl Network {
     }
     /// T-4771: a line's one-way stops and platform picks as routing reads them (`StopRules`).
     pub fn line_rules(&self, l: u32) -> super::StopRules<'_> {
-        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(self.rule_line(l)) }
+        super::StopRules { ones: self.line_ones(l), plats: self.line_plats(l), vias: self.line_vias(l), line: Some(self.rule_line(l)), run: 0 }
     }
     /// T-3973: the line whose track purposes line `l` runs by: a hidden twin's parent, else itself. For `LineData::rules`,
     /// which takes the id its caller decided.

@@ -31,9 +31,9 @@ pub struct HopEnds {
 }
 
 impl HopEnds {
-    /// The ends of a hop from `from` to `to` by `rules`' picks; `start`: the hop starts the run.
-    pub fn of(rules: StopRules, from: u32, to: u32, start: bool) -> HopEnds {
-        HopEnds { from: if start { picks_at(rules, from) } else { [None; 2] }, to: picks_at(rules, to), line: rules.line, vias: super::vias::hop_vias_of(rules.vias, from, to) }
+    /// The ends of hop `hop_idx` from `from` to `to` by `rules`' picks; `start`: the hop starts the run.
+    pub fn of(rules: StopRules, from: u32, to: u32, hop_idx: usize, start: bool) -> HopEnds {
+        HopEnds { from: if start { picks_at(rules, from) } else { [None; 2] }, to: picks_at(rules, to), line: rules.line, vias: super::vias::hop_vias_of(rules.vias, hop_idx as u32) }
     }
 }
 

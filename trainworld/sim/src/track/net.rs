@@ -571,8 +571,9 @@ pub struct LineData {
     /// as stop points in running order (`TrackApi::line_visits`). It keeps the order it has (`keeps_order`) and the
     /// stop each way stops at (`picks`, `plats`, `ones`), which are its stop points. Saved in `LXS1`.
     pub exact: bool,
-    /// T-4929: the points the line passes through without stopping, in running order, each on one single track and in
-    /// one hop (`track/vias.rs`). A rail line's alone, a hidden twin none. Saved in `LRW1`.
+    /// T-4929, T-5175: the points the line passes through without stopping, in running order, each on one single track
+    /// and bound to an exact hop and run (`track/vias.rs`). A rail line's alone, a hidden twin none. Forward-run
+    /// waypoints saved in `LRW1`, return-run waypoints in `LRW2`.
     pub vias: Vec<super::vias::Via>,
 }
 
@@ -623,7 +624,7 @@ impl LineData {
 
     /// T-4771: its `StopRules`, as line `line`'s (T-3973: which tracks it may run on).
     pub fn rules(&self, line: u32) -> StopRules<'_> {
-        StopRules { ones: &self.ones, plats: &self.plats, vias: &self.vias, line: Some(line) }
+        StopRules { ones: &self.ones, plats: &self.plats, vias: &self.vias, line: Some(line), run: 0 }
     }
 }
 
@@ -639,14 +640,20 @@ pub struct StopRules<'a> {
     /// is its parent). None: a line that does not exist yet, which no such track is open to.
     pub line: Option<u32>,
     pub vias: &'a [super::vias::Via],
+    /// T-5175: which run is being routed (0 = forward along `stops`, 1 = return along `back_run`).
+    pub run: u8,
 }
 
 impl<'a> StopRules<'a> {
     /// A line that does not exist yet: none of them.
-    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[], vias: &[], line: None };
+    pub const NONE: StopRules<'static> = StopRules { ones: &[], plats: &[], vias: &[], line: None, run: 0 };
     /// These for line `line`.
     pub fn for_line(self, line: u32) -> StopRules<'a> {
         StopRules { line: Some(line), ..self }
+    }
+    /// These for run `run` (0 = forward, 1 = return).
+    pub fn for_run(self, run: u8) -> StopRules<'a> {
+        StopRules { run, ..self }
     }
     /// These with `ones` for the one-way stops (a stop edit's, before it is made).
     pub fn with_ones(self, ones: &'a [(u32, u8)]) -> StopRules<'a> {

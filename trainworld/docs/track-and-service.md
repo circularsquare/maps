@@ -1715,15 +1715,23 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   panel switches it and lists the visits (T-4896, ui-building.md "Exact stops"). Left for later (T-3981, T-4897, T-2920):
   clicks on a stop point's circle, two runs that share no order (demand packs them as two one-way lines), a station
   stopped at twice.
-- **Waypoints** (T-4929, notes/T-4929.md; `track/vias.rs`, `LineData::vias`): a rail line may hold points it passes through
-  without stopping, each on one single track (a piece's track at a place along it) and in one hop between two stops, at
-  most 4 a hop. A fresh route of that hop goes through them in order, each the first arrival on its track or that track's
-  partner (so on a pair the run the other way takes the track itself), never turning back at one but at a bare track end;
-  one no train reaches, or whose track is gone, is passed over. A stop put in or taken out of its hop moves it to the hop
-  after its first stop or before its second, or between the two to the hop it adds least straight distance to; after every
-  edit each takes the hop its stored path passes it in, and one the path no longer passes goes. Free; no dwell, riders or
-  departures. No bus, ferry or hidden twin line has any. Saved in `LRW1` (save level 53). The line tool puts one with a Shift click on
-  track and takes it out with a click on its dot (ui-building.md "Making and editing lines").
+- **Waypoints** (T-4929, T-5175, notes/T-4929.md, notes/T-5175.md; `track/vias.rs`, `LineData::vias`): a rail line may
+  hold points it passes through without stopping, each on one single track (a piece's track at a place along it) and
+  bound to an exact hop index and run (`hop_idx`, `run`: `0` forward along `stops`, `1` return along `back_run`), at
+  most 4 a hop. A fresh route of that hop goes through them in order without repeating a directed `(piece, part, dir)`
+  segment across sub-legs, each the first arrival on its track or that track's partner, never turning back at one but at
+  a bare track end; one no loop-free route reaches, or whose track is gone, is passed over. A forward waypoint on a
+  two-way or paired track flips onto the return run's mirror hop unless the return run holds explicit waypoints there; a
+  one-way track with no partner is never flipped onto the opposite run, and an explicit return-run waypoint (`run == 1`)
+  is never flipped onto the forward run. Unpinned placement (`add_line_via`) searches both runs (trying forward first on
+  two-way/paired tracks so symmetric corridors move both ways together, and both runs on unpaired one-way tracks); Exact
+  Stops "Add waypoint" (`add_line_via_at`) pins `(run, hop_idx)` directly. A stop put in or taken out keeps each
+  waypoint on its own occurrence (nearest forward `(a, b)` span to `(hop_idx, hop_idx + 1)` before falling back to an
+  adjacent stop or nearest hop); after every edit each takes the hop its run's path passes it in, and one its run's path
+  no longer passes goes. Free; no dwell, riders or departures. No bus, ferry or hidden twin line has any. Forward-run
+  waypoints are saved in `LRW1` (save level 53) and return-run waypoints in `LRW2` (after `LEX1`,
+  `save-levels/T-5175.level`). The line tool puts one with a Shift click on track and takes it out with a click on its
+  dot (ui-building.md "Making and editing lines").
 - **Boarding-only and disembarking-only stops** (T-4013, T-4333; `LineData::only`, `BusRoute::only`,
   `TrackApi::set_stop_only`, notes/T-4013.md, notes/T-4333.md): a stop of a rail line (train or tram) or a bus line can
   be kept to boarding only (riders board, never disembark) or disembarking only (disembark, never board), independently

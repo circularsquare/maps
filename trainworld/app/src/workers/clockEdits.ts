@@ -477,7 +477,9 @@ function applyInner(op: EditOp): Applied {
     case "acceptCrossoverOffer":
       return { r: a.accept_crossover_offer() };
     case "lineVia": {
-      const r = a.add_line_via(op.line, op.edge, op.slot, op.at);
+      const r = op.after !== undefined
+        ? a.add_line_via_at(op.line, op.edge, op.slot, op.at, op.run ?? 0, op.after, op.from ?? -1, op.to ?? -1)
+        : a.add_line_via(op.line, op.edge, op.slot, op.at);
       if (r === 0) return { r: 0 };
       const k = a.issue_kinds();
       return { r: k.includes("NeedCrossovers:") || k.includes("NoRoomForCrossovers:") ? 1 : VIA_REFUSED };

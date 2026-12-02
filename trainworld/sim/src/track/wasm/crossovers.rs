@@ -2204,9 +2204,16 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
             }
             // T-5049: drop any stale platform pick at the waypoint hop's destination so arriving on the waypoint's track succeeds.
             d.plats.retain(|&(st, _, _)| st != relocated.hop.1);
-            let path = net.route(&d.stops, d.rules(*id))?;
+            let rules = d.rules(*id);
+            let path = net.route(&d.stops, rules)?;
             let target = net.via_target(relocated.hop_via());
-            if !path.iter().any(|&p| net.via_hits(target, p)) {
+            let hit = if relocated.run == 0 {
+                net.path_hits_via_in_hop(&d.stops, &path, rules, relocated.hop_idx, target)
+            } else {
+                net.back_run_with(&d.stops, &path, rules, &d.picks)
+                    .is_some_and(|(bs, bp)| net.path_hits_via_in_hop(&bs, &bp, rules.for_run(1), relocated.hop_idx, target))
+            };
+            if !hit {
                 return None;
             }
             d.path = path;
@@ -2236,9 +2243,9 @@ impl TrackApi {
             let Ok(fwd_hops) = net.route_hops_relaxed(&d.stops, rules, tram) else {
                 return PlacerOutcome::Unreachable;
             };
-            if let Some(v) = via_opt {
+            if let Some(v) = via_opt.filter(|v| v.run == 0) {
                 let target = net.via_target(v.hop_via());
-                if !fwd_hops.iter().any(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
+                if !fwd_hops.get(v.hop_idx as usize).is_some_and(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
                     return PlacerOutcome::Unreachable;
                 }
             }
@@ -2293,10 +2300,16 @@ impl TrackApi {
             let mut rev_needs: Vec<PlacerNeed> = vec![];
             if !(closed(&d.stops) && d.one_way) {
                 let rev_stops: Vec<u32> = d.stops.iter().rev().copied().collect();
-                // T-5049: keep `vias` for the return run too so `hop_vias` on a waypoint's partner track plans any
-                // return crossover needed to rejoin the line's platforms (matches `routed_back`).
-                match net.route_hops_relaxed(&rev_stops, rules, tram) {
+                // T-5049, T-5175: keep `vias` for the return run (`run = 1`) so `hop_vias` plans return crossovers for
+                // both paired forward waypoints and explicit return-run waypoints (matches `routed_back`).
+                match net.route_hops_relaxed(&rev_stops, rules.for_run(1), tram) {
                     Ok(rev_hops) => {
+                        if let Some(v) = via_opt.filter(|v| v.run == 1) {
+                            let target = net.via_target(v.hop_via());
+                            if !rev_hops.get(v.hop_idx as usize).is_some_and(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
+                                return PlacerOutcome::Unreachable;
+                            }
+                        }
                         for (from_stop, to_stop, hop_path) in &rev_hops {
                             for vh in extract_virtual_hops(hop_path) {
                                 rev_needs.push(PlacerNeed {
@@ -2309,9 +2322,11 @@ impl TrackApi {
                             }
                         }
                     }
-                    Err(_) if !closed(&d.stops) => return PlacerOutcome::Unreachable,
+                    Err(_) if !closed(&d.stops) || via_opt.is_some_and(|v| v.run == 1) => return PlacerOutcome::Unreachable,
                     Err(_) => {}
                 }
+            } else if via_opt.is_some_and(|v| v.run == 1) {
+                return PlacerOutcome::Unreachable;
             }
             // Merge opposite-direction needs on the same piece/part/tracks into one two-way crossover (`05-sim.md` 5).
             let mut merged: Vec<PlacerNeed> = vec![];

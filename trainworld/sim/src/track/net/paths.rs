@@ -562,15 +562,66 @@ impl Network {
         if ends.vias[0].is_none() {
             return self.hop_to(from, to, arrived, want, tram, ends, true);
         }
+        let live: Vec<_> = ends.vias.iter().flatten().copied().filter(|&v| self.hop_via_live(v)).collect();
+        if live.is_empty() {
+            return self.hop_to(from, to, arrived, want, tram, HopEnds { vias: Default::default(), ..ends }, true);
+        }
+        if let Some(r) = self.find_hop_vias(from, to, arrived, want, tram, ends, &live) {
+            return Some(r);
+        }
+        // T-4929 / T-5175: a waypoint no loop-free route reaches is passed over so a track edit never breaks a live
+        // line (`vias_now` drops it; `via_slot` verifies the new waypoint was hit in its hop so adding one is refused).
+        if live.len() > 1 {
+            for i in (0..live.len()).rev() {
+                let mut sub = live.clone();
+                sub.remove(i);
+                if let Some(r) = self.find_hop_vias(from, to, arrived, want, tram, ends, &sub) {
+                    return Some(r);
+                }
+            }
+        }
+        self.hop_to(from, to, arrived, want, tram, HopEnds { vias: Default::default(), ..ends }, true)
+    }
+
+    /// T-5175: route one hop through `live` waypoints in order without repeating any directed `(piece, part, dir)`
+    /// segment across sub-legs, so a wrong-way 1-way bypass waypoint never forces a giant loop.
+    #[allow(clippy::too_many_arguments)]
+    fn find_hop_vias(
+        &self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, live: &[crate::track::vias::HopVia],
+    ) -> Option<(Vec<PathEntry>, u8)> {
         let (mut path, mut at, mut arr, mut picks, mut turn) = (vec![], from, arrived, ends.from, true);
-        let live: Vec<_> = ends.vias.iter().flatten().filter(|&&v| self.hop_via_live(v)).collect();
-        for (k, &&v) in live.iter().enumerate() {
+        let mut avoid: std::collections::HashSet<(u32, u32, u32)> = std::collections::HashSet::new();
+        let mut prev_via: Option<crate::track::vias::HopVia> = None;
+        for (k, &v) in live.iter().enumerate() {
             let target = self.via_target(v);
-            let (s, hit) = self.search_hop(at, arr, tram, picks, ends.line, turn, |_, st, _, _| self.via_hits(target, st));
-            // (one no train reaches from here is passed over too, so it never stops the line being routed: `vias_now` drops it)
-            let Some((st, side)) = hit else { continue };
-            path.extend(s.path_to(st));
+            let already_on = match (arr, prev_via) {
+                (Arrived::On(st), Some(pv)) if self.via_hits(target, st) && pv.0 == v.0 => {
+                    if path_dir(st) == 0 { v.2 >= pv.2 } else { v.2 <= pv.2 }
+                }
+                _ => false,
+            };
+            if already_on {
+                prev_via = Some(v);
+                if at == to && k + 1 == live.len() {
+                    if let Arrived::On(st) = arr {
+                        let side = self.arrive_side(st).unwrap_or(0);
+                        if Aim::new(self, to, want, ends.to).takes(self, side, st) {
+                            return Some((path, side));
+                        }
+                    }
+                }
+                continue;
+            }
+            let avoid_opt = (!avoid.is_empty()).then_some(&avoid);
+            let (s, hit) = self.search_hop_in::<false>(at, arr, tram, picks, ends.line, turn, avoid_opt, |_, st, _, _| self.via_hits(target, st));
+            let (st, side) = hit?;
+            let seg = s.path_to(st);
+            for &p in &seg {
+                avoid.insert((path_edge(p), path_part(p), path_dir(p)));
+            }
+            path.extend(seg);
             at = self.arrive_at(st).0;
+            prev_via = Some(v);
             // arrived at `to` on its last waypoint: the hop ends there if `to`'s platform and side are the ones aimed at, else
             // (or with waypoints still to pass) it goes on and comes back
             if at == to && k + 1 == live.len() && Aim::new(self, to, want, ends.to).takes(self, side, st) {
@@ -578,7 +629,8 @@ impl Network {
             }
             (arr, picks, turn) = (Arrived::On(st), [None; 2], self.turn_end(at));
         }
-        let (rest, side) = self.hop_to(at, to, arr, want, tram, HopEnds { from: picks, to: ends.to, line: ends.line, vias: Default::default() }, turn)?;
+        let avoid_opt = (!avoid.is_empty()).then_some(&avoid);
+        let (rest, side) = self.hop_to_avoid(at, to, arr, want, tram, HopEnds { from: picks, to: ends.to, line: ends.line, vias: Default::default() }, turn, avoid_opt)?;
         path.extend(rest);
         Some((path, side))
     }
@@ -586,8 +638,13 @@ impl Network {
     /// `find_hop` straight to `to`; `turn`: a train arrived on a path entry (`Arrived::On`) may turn back where it stands.
     #[allow(clippy::too_many_arguments)]
     fn hop_to(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, turn: bool) -> Option<(Vec<PathEntry>, u8)> {
+        self.hop_to_avoid(from, to, arrived, want, tram, ends, turn, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn hop_to_avoid(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, turn: bool, avoid: Option<&std::collections::HashSet<(u32, u32, u32)>>) -> Option<(Vec<PathEntry>, u8)> {
         let mut aim = Aim::new(self, to, want, ends.to);
-        let (s, _) = self.search_hop(from, arrived, tram, ends.from, ends.line, turn, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
+        let (s, _) = self.search_hop_in::<false>(from, arrived, tram, ends.from, ends.line, turn, avoid, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
         let (end, side) = aim.finish(self)?;
         Some((s.path_to(PathEntry::from_raw(end)), side))
     }
@@ -600,13 +657,39 @@ impl Network {
             return self.hop_to_relaxed(from, to, arrived, want, tram, ends, true, must_stop);
         }
         let (mut path, mut at, mut arr, mut picks, mut turn) = (vec![], from, arrived, ends.from, true);
-        let live: Vec<_> = ends.vias.iter().flatten().filter(|&&v| self.hop_via_live(v)).collect();
-        for (k, &&v) in live.iter().enumerate() {
+        let live: Vec<_> = ends.vias.iter().flatten().copied().filter(|&v| self.hop_via_live(v)).collect();
+        let mut avoid: std::collections::HashSet<(u32, u32, u32)> = std::collections::HashSet::new();
+        let mut prev_via: Option<crate::track::vias::HopVia> = None;
+        for (k, &v) in live.iter().enumerate() {
             let target = self.via_target(v);
-            let (s, hit) = self.search_hop_in::<true>(at, arr, tram, picks, ends.line, turn, |_, st, _, _| self.via_hits(target, st));
+            let already_on = match (arr, prev_via) {
+                (Arrived::On(st), Some(pv)) if self.via_hits(target, st) && pv.0 == v.0 => {
+                    if path_dir(st) == 0 { v.2 >= pv.2 } else { v.2 <= pv.2 }
+                }
+                _ => false,
+            };
+            if already_on {
+                prev_via = Some(v);
+                if at == to && k + 1 == live.len() {
+                    if let Arrived::On(st) = arr {
+                        let side = self.arrive_side(st).unwrap_or(0);
+                        if Aim::new_strict(self, to, want, ends.to, must_stop).takes(self, side, st) {
+                            return Some((path, side));
+                        }
+                    }
+                }
+                continue;
+            }
+            let avoid_opt = (!avoid.is_empty()).then_some(&avoid);
+            let (s, hit) = self.search_hop_in::<true>(at, arr, tram, picks, ends.line, turn, avoid_opt, |_, st, _, _| self.via_hits(target, st));
             let (st, side) = hit?;
-            path.extend(s.path_to(st));
+            let seg = s.path_to(st);
+            for &p in &seg {
+                avoid.insert((path_edge(p), path_part(p), path_dir(p)));
+            }
+            path.extend(seg);
             at = self.arrive_at(st).0;
+            prev_via = Some(v);
             if at == to && k + 1 == live.len() {
                 if Aim::new_strict(self, to, want, ends.to, must_stop).takes(self, side, st) {
                     return Some((path, side));
@@ -645,15 +728,21 @@ impl Network {
             }
             (arr, picks, turn) = (Arrived::On(st), [None; 2], self.turn_end(at));
         }
-        let (rest, side) = self.hop_to_relaxed(at, to, arr, want, tram, HopEnds { from: picks, to: ends.to, line: ends.line, vias: Default::default() }, turn, must_stop)?;
+        let avoid_opt = (!avoid.is_empty()).then_some(&avoid);
+        let (rest, side) = self.hop_to_relaxed_avoid(at, to, arr, want, tram, HopEnds { from: picks, to: ends.to, line: ends.line, vias: Default::default() }, turn, must_stop, avoid_opt)?;
         path.extend(rest);
         Some((path, side))
     }
 
     #[allow(clippy::too_many_arguments)]
     fn hop_to_relaxed(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, turn: bool, must_stop: bool) -> Option<(Vec<PathEntry>, u8)> {
+        self.hop_to_relaxed_avoid(from, to, arrived, want, tram, ends, turn, must_stop, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn hop_to_relaxed_avoid(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, turn: bool, must_stop: bool, avoid: Option<&std::collections::HashSet<(u32, u32, u32)>>) -> Option<(Vec<PathEntry>, u8)> {
         let mut aim = Aim::new_strict(self, to, want, ends.to, must_stop);
-        let (s, _) = self.search_hop_in::<true>(from, arrived, tram, ends.from, ends.line, turn, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
+        let (s, _) = self.search_hop_in::<true>(from, arrived, tram, ends.from, ends.line, turn, avoid, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
         let (end, side) = aim.finish(self)?;
         Some((s.path_to(PathEntry::from_raw(end)), side))
     }
@@ -663,7 +752,7 @@ impl Network {
         if stops.len() < 2 || stops.iter().any(|&s| !self.node_ok(s) || self.platform_len(s) == 0) {
             return Err(0);
         }
-        let vias = self.hop_vias(stops, rules.vias);
+        let vias = self.hop_vias(stops, rules.vias, rules.run);
         let rules = StopRules { vias: &vias, ..rules };
         let mut hops: Vec<(u32, u32, Vec<PathEntry>)> = vec![];
         let mut prev_last: Option<PathEntry> = None;
@@ -671,7 +760,7 @@ impl Network {
         let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
         for (k, w) in stops.windows(2).enumerate() {
             let arrived = prev_last.map_or(Arrived::None, Arrived::On);
-            let ends = HopEnds::of(rules, w[0], w[1], prev_last.is_none());
+            let ends = HopEnds::of(rules, w[0], w[1], k, prev_last.is_none());
             let want = if closes && k + 2 == stops.len() {
                 first_entry.and_then(|f| self.leave_side(f).map(|s| 1 - s))
             } else {
@@ -716,12 +805,18 @@ impl Network {
     /// None) leaves from the platforms `picks` name at `from` where it can (`first_stop_point`). A train arrived on an entry
     /// turns back there only with `turn` (T-4929: never at a waypoint, `find_hop`).
     fn search_hop(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>, turn: bool, done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
-        self.search_hop_in::<false>(from, arrived, tram, picks, line, turn, done)
+        self.search_hop_in::<false>(from, arrived, tram, picks, line, turn, None, done)
     }
 
-    fn search_hop_in<const RELAXED: bool>(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>, turn: bool, mut done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
-        // (T-3973: and a track open only to other lines, as tram track is barred to a train: `line` None is a line in no set)
-        let barred = |p: PathEntry| self.edge_barred(path_edge(p), tram) || !self.open_to(p, line);
+    #[allow(clippy::too_many_arguments)]
+    fn search_hop_in<const RELAXED: bool>(&self, from: u32, arrived: Arrived, tram: bool, picks: [Option<u8>; 2], line: Option<u32>, turn: bool, avoid: Option<&std::collections::HashSet<(u32, u32, u32)>>, mut done: impl FnMut(u32, PathEntry, u8, f64) -> bool) -> (Search<'_>, Option<(PathEntry, u8)>) {
+        // (T-3973: and a track open only to other lines, as tram track is barred to a train: `line` None is a line in no set;
+        // T-5175: and directed segments already traversed in earlier waypoint sub-legs of this hop)
+        let barred = |p: PathEntry| {
+            self.edge_barred(path_edge(p), tram)
+                || !self.open_to(p, line)
+                || avoid.is_some_and(|a| a.contains(&(path_edge(p), path_part(p), path_dir(p))))
+        };
         let mut s = Search::new(self);
         let on = match arrived {
             Arrived::On(p) => self.entry_d(p).filter(|_| self.arrive_at(p).0 == from).map(|d| (p, d)),
@@ -964,14 +1059,14 @@ impl Network {
     /// T-5049: `route_hops_plain_t` starting the first hop with `first_arrived` (e.g. `Arrived::On(last)` for a
     /// physical turnback reversal or tail-track continuation from the previous run's arrival).
     pub fn route_hops_from(&self, stops: &[u32], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<PathEntry>, usize> {
-        // T-4929: each waypoint on a hop of these stops
-        let vias = self.hop_vias(stops, rules.vias);
+        // T-4929, T-5175: each waypoint resolved to an exact hop of these stops for `rules.run`
+        let vias = self.hop_vias(stops, rules.vias, rules.run);
         let rules = StopRules { vias: &vias, ..rules };
         let mut path: Vec<PathEntry> = vec![];
         let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
         for (k, w) in stops.windows(2).enumerate() {
             let arrived = if path.is_empty() { first_arrived } else { Arrived::after(&path) };
-            let ends = HopEnds::of(rules, w[0], w[1], path.is_empty());
+            let ends = HopEnds::of(rules, w[0], w[1], k, path.is_empty());
             let want = if closes && k + 2 == stops.len() { self.carry_on_side(&path) } else { None };
             let carry = want.and_then(|side| self.closing_hop(w[0], w[1], &path, arrived, side, tram, ends));
             let plain = self.find_hop(w[0], w[1], arrived, None, tram, ends);

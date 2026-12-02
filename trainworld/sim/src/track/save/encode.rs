@@ -854,9 +854,8 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
         w.u(exact.len() as u64);
         for i in exact { w.u(i as u64); }
     }
-    // T-4929: last, after LXS1, only where a rail line has waypoints: count, then per such line its index, its count and per
-    // waypoint its piece (as paths write it), its track's slot, its chainage in decimetres and its hop's place in the line's
-    // stops; one on a piece or track no longer there, or whose hop is no two stops side by side, is left out
+    // T-4929, T-5175: after LXS1, forward-run (`run == 0`) rail waypoints: count, then per line its index, count, and
+    // per waypoint `[piece, slot, dm, hop_idx]`; return-run (`run == 1`) waypoints follow in `LRW2`.
     let vias: Vec<(usize, Vec<[u64; 4]>)> = lines
         .iter()
         .enumerate()
@@ -865,10 +864,16 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             let v: Vec<[u64; 4]> = net
                 .line_vias(l)
                 .iter()
+                .filter(|v| v.run == 0)
                 .filter_map(|v| {
                     let e = edge_id.get(v.piece as usize).copied().filter(|&e| e != u32::MAX && net.edge_ok(v.piece))?;
                     let slot = net.edge_recs[v.piece as usize].slot_of(v.key)?;
-                    let k = st.windows(2).position(|w| (w[0], w[1]) == v.hop)?;
+                    let idx = v.hop_idx as usize;
+                    let k = if idx + 1 < st.len() && (st[idx], st[idx + 1]) == v.hop {
+                        idx
+                    } else {
+                        st.windows(2).position(|w| (w[0], w[1]) == v.hop)?
+                    };
                     Some([e as u64, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, k as u64])
                 })
                 .collect();
@@ -1055,6 +1060,52 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
                         w.u(s as u64);
                     }
                 }
+            }
+        }
+    }
+    // T-5175: after LEX1, return-run (`run == 1`) rail waypoints: count, then per line its index, count, and per
+    // waypoint `[piece, slot, dm, hop_idx]` (in the return run's stop list).
+    let back_vias: Vec<(usize, Vec<[u64; 4]>)> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &l)| {
+            if !net.line_vias(l).iter().any(|v| v.run == 1) {
+                return None;
+            }
+            let back_stops: Vec<u32> = net.line_back[l as usize]
+                .as_ref()
+                .map(|b| b.stops.clone())
+                .unwrap_or_else(|| net.line_stops(l).iter().rev().copied().collect());
+            let v: Vec<[u64; 4]> = net
+                .line_vias(l)
+                .iter()
+                .filter(|v| v.run == 1)
+                .filter_map(|v| {
+                    let e = edge_id.get(v.piece as usize).copied().filter(|&e| e != u32::MAX && net.edge_ok(v.piece))?;
+                    let slot = net.edge_recs[v.piece as usize].slot_of(v.key)?;
+                    let idx = v.hop_idx as usize;
+                    // `back_stops` and `back_own` have matching length and positions even when `line_back` is `None`
+                    // and a return stop uses a picked stand-in station (`M` vs `S`), so write `idx` by position
+                    // whenever it is in range and keep the pair search only as an out-of-range fallback.
+                    let k = if idx + 1 < back_stops.len() {
+                        idx
+                    } else {
+                        back_stops.windows(2).position(|w| (w[0], w[1]) == v.hop)?
+                    };
+                    Some([e as u64, slot as u64, (v.s.max(0.0) * 10.0).round() as u64, k as u64])
+                })
+                .collect();
+            (!v.is_empty()).then_some((i, v))
+        })
+        .collect();
+    if !back_vias.is_empty() {
+        w.0.extend_from_slice(b"LRW2");
+        w.u(back_vias.len() as u64);
+        for (i, v) in back_vias {
+            w.u(i as u64);
+            w.u(v.len() as u64);
+            for x in v {
+                x.iter().for_each(|&n| w.u(n));
             }
         }
     }

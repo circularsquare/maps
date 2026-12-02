@@ -794,7 +794,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 let e = u32::try_from(e).ok().filter(|&e| net.edge_ok(e));
                 let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
                 match (hop, e.zip(key)) {
-                    (Some(hop), Some((piece, key))) => net.line_vias[i].push(super::super::vias::Via { piece, key, s: dm as f32 / 10.0, hop }),
+                    (Some(hop), Some((piece, key))) => net.line_vias[i].push(super::super::vias::Via { piece, key, s: dm as f32 / 10.0, hop, hop_idx: k as u32, run: 0 }),
                     _ => unknown += 1,
                 }
             }
@@ -953,6 +953,31 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 net.set_daily(i, Some(std::rc::Rc::new(d)));
             } else {
                 unknown += 1;
+            }
+        }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LRW2") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            let rail = i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && !net.is_twin(i as u32);
+            let back_stops: Vec<u32> = if rail {
+                net.line_back[i]
+                    .as_ref()
+                    .map(|b| b.stops.clone())
+                    .unwrap_or_else(|| net.line_stops(i as u32).iter().rev().copied().collect())
+            } else {
+                vec![]
+            };
+            for _ in 0..r.u()? {
+                let (e, slot, dm, k) = (r.ux()?, r.ux()?, r.u()?, r.ux()?);
+                let hop = rail.then(|| k.checked_add(2).and_then(|end| back_stops.get(k..end)).map(|w| (w[0], w[1]))).flatten();
+                let e = u32::try_from(e).ok().filter(|&e| net.edge_ok(e));
+                let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(slot).map(|t| t.key));
+                match (hop, e.zip(key)) {
+                    (Some(hop), Some((piece, key))) => net.line_vias[i].push(super::super::vias::Via { piece, key, s: dm as f32 / 10.0, hop, hop_idx: k as u32, run: 1 }),
+                    _ => unknown += 1,
+                }
             }
         }
     }

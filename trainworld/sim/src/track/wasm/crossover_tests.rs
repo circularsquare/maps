@@ -958,7 +958,7 @@ fn t3975_via_on_unreachable_track_offers_and_applies_in_one_undo() {
     assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
     assert!(!singles(&a).is_empty());
-    assert_eq!(a.line_vias(l).len(), 5, "one waypoint stored");
+    assert_eq!(a.line_vias(l).len(), 6, "one waypoint stored");
 
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert!(singles(&a).is_empty(), "crossovers undone");

@@ -1053,7 +1053,7 @@ function RailLineInspector({ id }: { id: string }) {
   // T-646, T-4984: after stop `i`, the line's waypoints in this hop (always) and, while stops are edited, the stations
   // the line passes before the next
   const afterStop = (i: number, inArc = false) => {
-    const viasHere = (st.vias ?? []).filter((v) => v.gap === i);
+    const viasHere = (st.vias ?? []).filter((v) => (v.run === 0 && v.gap === i) || (v.run === 1 && nStops >= 2 && nStops - 2 - v.gap === i));
     if (flip && viasHere.length > 1) viasHere.reverse();
     const viaRows = viasHere.map((v) => (
       <li class="via" key={`via-${v.index}`}>
