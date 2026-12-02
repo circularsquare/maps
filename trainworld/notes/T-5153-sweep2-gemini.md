@@ -1,0 +1,42 @@
+# T-5153 Playtest Sweep 2 (Gemini — `playtest-sweep-g2`)
+
+Playtest sweep on `nyc` (paused, `:6189`, fresh reloads between scenarios) at `25a083d32` (including `T-5121` S4, `T-5184`, `T-5185`, `T-5189..T-5192`). No `app/` or `sim/` code was edited. Screenshots live in `artifacts/trainworld/t5153-g2-*.png`.
+
+**Zero page errors** occurred across all 3 scenarios (including `Use exact stops`, crossovers, curved 6-track stations, undo/redo, and 2 game hours of Express + Local service).
+
+## Prioritized Findings
+
+| # | Severity | Area | Repro steps | Observed vs Expected | Screenshot(s) |
+|---|---|---|---|---|---|
+| 1 | **High** | `T-5185` per-slot snap rejoin at multi-track ends | Build a level-0 double-track stub (`[-73.884, 40.750]` → `[-73.876, 40.750]`). Pick `Regular` `Single track` and draw two single-track legs into the clean west end (`node 2`) or east end (`node 3`) at zoom 16.5, aiming leg 1 at `slot 0` and leg 2 at `slot 1`. | **Observed**: `.slot-target` arrow badges render and `snap.pick.slot` toggles (`0` vs `1`, `dot: [0, -10]` vs `[0, +10]`), **but** both placed legs attach to the **same slot and direction** (`node 2`: both `offsets: [-2,-2,-2], way: 1`; `node 3`: both `offsets: [2,2,2], way: 2`), leaving the opposite rail unserved. (Also seen on tram double-track end after an interior split.) **Expected**: Each leg connects to its picked slot and matching travel direction. | `t5153-g2-s3-01-t5185-per-slot-rejoin.png`, `t5153-g2-s3-06-t5185-east-end.png`, `t5153-g2-s1-03-tram-merge.png` |
+| 2 | **Medium** | Line stop editing / `Pick platforms` on 4-track stations | Build a 4-track straight trunk with 3 stations (`48th St`, `56th St`, `69th St`, no crossover between pairs 1–2 and 3–4). Create a line (`Local`) clicking `48th St`, `56th St`, then hover and click `69th St`'s center at zoom 15.5–16.0. | **Observed**: Hovering `69th St` center highlights `Track 3, Westbound` with positive tooltip `"Add a stop at this platform"`, even though `Local` is on Tracks 1–2 and Track 3 is unreachable. Clicking knocks with `"No track joins these stations in this order."` Zooming out to 14.5 adds `69th St` cleanly. **Expected**: Unreachable platforms should not promise `"Add a stop at this platform"`, or adding a new stop should pick a reachable platform. | `t5153-g2-s3-04-69th-hover.png` |
+| 3 | **Medium** | Street-snapped tram over water / divided bridge approaches | Draw `Tram` `Double track` `Level 0` with `Snap to streets: ON` from LIC (`[-73.9535, 40.7420]` → `[-73.9535, 40.7395]`) across Newtown Creek to Greenpoint (`[-73.9545, 40.7355]`). | **Observed**: Routes across Pulaski Bridge automatically, then loops around a full city block (`Manhattan Ave` → `Box St` → `McGuinness Blvd`) at the south divided approach, creating a self-crossing pretzel with a green `X` diamond. **Expected**: Clean continuation onto the south street without a self-intersecting block loop. | `t5153-g2-s1-04-tram-water.png` |
+| 4 | **Low** | Tram track bar / grade separation over rail | Select `Track` → `Tram` → `Level 0` and cross a ground-level regular rail corridor (`[-73.954, 40.7465]` → `[-73.938, 40.7465]`). | **Observed**: Tram track bar has no `"Ramp over track you cross"` toggle; level-0 crossing always builds a flat diamond. Manually ramping `0 → +1` on a ~220 m approach knocks silently with no refusal reason in `#tool-notes`. **Expected**: Either expose `"Ramp over track you cross"` for off-street trams or show why a short manual ramp was refused. | `t5153-g2-s1-01-crossings-bp.png` |
+| 5 | **Low** | Dual-pair tail-track crossovers on 4-track trunk | On a 4-track straight west tail (`[-73.922, 40.750]` west of `48th St`), draw crossover `slot 0 → slot 1` (`frac 0.04 → 0.12`), then `slot 2 → slot 3` at the same `frac 0.04 → 0.12`. | **Observed**: First crossover (`edge 6`) placed with `offsets: [4.06, -2, 10.11]` and a green `X` icon; second crossover (`slot 2 → slot 3`) was silently refused. **Expected**: Independent pair turnback crossovers (`0→1` and `2→3`) should either both place on their own pairs or report a refusal reason. | `t5153-g2-s3-02-tail-turnbacks.png` |
+| 6 | **Nit** | Built flat-crossing `X` icons | Build level-0 crossings (Regular×Regular, Tram×Regular, Tram×Tram) and click `Construct blueprints`. | **Observed**: Green `X` diamond icons show cleanly in blueprint mode, then vanish after construction in `Line` view even with the `Track` tool still open. **Expected**: Confirm whether hiding built `X` icons outside blueprint/traffic views is intended. | `t5153-g2-s1-01-crossings-bp.png`, `t5153-g2-s1-02-crossings-built.png` |
+
+---
+
+## Scenario Details & What Passed Cleanly
+
+### Scenario 1: Tram vs Rail & Level Crossings / Ramps
+- **Flat crossings**: Regular×Regular, off-street Tram×Regular, and off-street Tram×Tram all placed cleanly at level 0 with green `X` diamond icons in blueprint mode (`t5153-g2-s1-01-crossings-bp.png`, `t5153-g2-s1-02-crossings-built.png`).
+- **Off-street tram over open water**: Level-0 off-street tram across Newtown Creek (`[-73.9575, 40.7395]` → `[-73.9575, 40.7355]`) automatically bridged at `+1 → 0` (`Water +2.5x`, `$34.3M`) with crisp ramp arrows; Level `+1` stayed elevated (`$40.8M`, `t5153-g2-s1-05-offstreet-water.png`).
+- **Street tram vs off-street tram**: `Snap beside track` hides automatically when `Snap to streets` is enabled. Pulaski Bridge street-snap crossed the creek automatically but looped on the south approach (Finding #3).
+
+### Scenario 2: 6-Track Trunks & Curved Multi-Track Stations (`T-5184`, `T-5189..T-5192`)
+- **Curved 6-track station ghost & placement**: `Side platforms` (`60th St`) and `Island platform` (`30th Av`) on medium and tight 6-track curves matched their curved ghosts cleanly and spread all 6 tracks symmetrically (`t5153-g2-s2-01-6track-curve-ghost.png`, `t5153-g2-s2-02-6track-curve-placed.png`, `t5153-g2-s2-03-6track-island-curve.png`).
+- **Near-end inward slide (`T-5192`)**: Clicking ~20 m from the 6-track dead end (`frac 0.02`) slid inward (`82.8 m`) and placed `43rd St` (6-track Island) cleanly with zero refusal.
+- **Subset & split boxes with bare middle track (`T-5184`, `T-5191`)**: Placed a 4-track Island station (`48th St`) on the 6-track trunk (Tracks 1 & 6 bare), then dragged Track 4's edge onto Track 6 (`11:4` → `11:6`), leaving Tracks 1 and 4 bare. Map drew two separate boxes with clean white margin around bare Track 4 and outer platform strips to the rim (`t5153-g2-s2-04-6track-subset-before.png`, `t5153-g2-s2-05-6track-split-bare-middle.png`).
+- **Zoom 16 & 19 `Pick platforms` (`T-5189`, `T-5190`)**: On curved 6-track `60th St` and `30th Av`, all 6 markers staggered without overlap at zoom 16 and sat centered on rails at zoom 19. Hover tooltips matched the station panel's canonical track numbering (`Track 1, Westbound` .. `Track 4, Eastbound`) with wording `"Move the stop to this platform"`. Clicking an alternate platform at zoom 16 switched the pick cleanly (`stops: 3 → 3`, putting the line into `Planned` for the new pair's crossovers, `t5153-g2-s2-06`..`10`).
+
+### Scenario 3: Passing / Overtake, Loop / Switchback, Undo / Redo & `T-5185`
+- **Express + Local service**: `Local` (`48th → 56th → 69th`, 4 trains) and `Express` (`48th → 69th`, 2 trains) shared the 4-track terminus stations on separate pairs and ran cleanly for 2+ game hours (`58 trips/hr`, zero alerts or deadlocks, `t5153-g2-s3-05-running-express-local.png`).
+- **Exact stops & loop-back**: Toggling `Use exact stops` ON/OFF on the 4-track corridor produced **zero `T-4214` page errors** and ordered stops starting at `48th St`. Right-clicking an intermediate stop gave a clear refusal: `"Right click the first or last stop to close a loop"`.
+- **Undo / Redo (`Control+Z` / `Control+Y`)**:
+  - Crossover edit: `19 edges / 19 nodes → 22 / 21 → Undo 19 / 19 → Redo 22 / 21` — clean, zero errors.
+  - Station platform edit (`56th St` drag `5:0 → 5:1`): `["5:0","5:2","5:2","5:4"] → ["5:1",...] → Undo ["5:0",...] → Redo ["5:1",...]` — clean, zero errors.
+- **`T-5185` per-slot rejoin**: Failed to connect the two single-track legs to distinct slots despite `snap.pick.slot` switching cleanly (Finding #1).
+
+## Recommendation
+Keep **T-5153** open (or file follow-up tasks from Findings #1–#3, especially **Finding #1** on `T-5185` multi-track end slot rejoin ignoring `pick.slot` and **Finding #2** on unreachable platform tooltips during stop editing).
