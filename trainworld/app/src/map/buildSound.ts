@@ -30,7 +30,7 @@ function soundOf(i: Intent): BuildSound | null {
       return s && s.length !== i.platform ? "pop" : null;
     }
     case "setTrainCount": case "setHeadway": case "lineCars": case "lineFast": case "lineOneWay": case "lineExact": case "linePairs": case "lineLimit":
-    case "setStops": case "insertStop": case "toggleStop": case "oneWayStop": case "lineVia": case "dropVia": case "moveVia": case "platformStop": case "dropStop": case "endLineAt": case "stopPassed": case "orderStops": case "sortStops": case "turnEnd": case "openLoop": case "removeLine": case "copyLine": case "lineGroup": case "groupMembers":
+    case "setStops": case "insertStop": case "toggleStop": case "oneWayStop": case "platformStop": case "dropStop": case "endLineAt": case "stopPassed": case "orderStops": case "sortStops": case "turnEnd": case "openLoop": case "removeLine": case "copyLine": case "lineGroup": case "groupMembers":
     case "busSpacing": case "busHand": case "busHandStop": case "busBrt": // T-2940: a bus line's stops, as a train line's
     case "addTrack": case "addPoint": case "edgeLevel": case "edgesLevel": case "edgesKind": case "edgesTracks": case "flying": case "discardMoveGroup":
       return "pop";
@@ -39,6 +39,11 @@ function soundOf(i: Intent): BuildSound | null {
       return null;
   }
 }
+
+/** T-5203: waypoint snapshot before a via edit, so "pop" only plays when the worker confirms a waypoint changed. */
+const viaBefore = new Map<number, string>();
+const viasSig = (vias?: readonly { edge: number; slot: number; at: number; run: number; gap: number }[]): string =>
+  (vias ?? []).map((v) => `${v.edge}:${v.slot}:${Math.round(v.at * 1e4)}:${v.run}:${v.gap}`).join("|");
 
 /** T-1683: a construct and a built station upgrade or passage sound once the worker has accepted
  * them; one added only to the blueprint (no charge) gets the quiet pop. */
@@ -54,12 +59,23 @@ function afterEditSound(op: EditOp, a: EditAnswer) {
       // T-3332: a built station's change is construction, whatever it charges; a blueprint's is a pop
       playBuild(world.peek()?.save.stations.find((x) => x.num === op.node)?.built ? "construct" : "pop");
       break;
+    case "lineVia": case "dropVia": case "moveVia": {
+      const prev = viaBefore.get(op.line);
+      viaBefore.delete(op.line);
+      if (!a.ok) break;
+      const now = viasSig(world.peek()?.lineStats[String(op.line)]?.vias);
+      if (prev === undefined || now !== prev) playBuild("pop");
+      break;
+    }
   }
 }
 
 /** Plays the building sounds as the player's edits are sent. */
 export function startBuildSounds() {
   setBeforeEdit((i) => {
+    if (i.op === "lineVia" || i.op === "dropVia" || i.op === "moveVia") {
+      viaBefore.set(i.line, viasSig(world.peek()?.lineStats[String(i.line)]?.vias));
+    }
     const k = soundOf(i);
     if (k) playBuild(k);
   });

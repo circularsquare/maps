@@ -73,29 +73,81 @@ impl TrackApi {
         };
         match found {
             Ok((mut d, vias, path, placed)) => {
+                let via_xy = self.w.net.via_xy(&placed);
+                let prev_matches = self.count_matching_vias(id, replace, placed.key, via_xy);
+                let tb_before = self.placed_turnbacks.clone();
                 (d.vias, d.path) = (vias, path);
                 let d_backup = d.clone();
                 let r = self.run_line_turnbacks(id, d, None);
-                if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
-                    let xy = self.w.net.via_xy(&placed);
-                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d_backup, via: placed, xy });
+                if r == 0 {
+                    return self.verify_via_placed(id, placed.key, via_xy, prev_matches, tb_before);
+                }
+                if self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
+                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: d_backup, via: placed, xy: via_xy });
                     if let Some(code) = self.finish_placer(id, outcome) {
-                        return code;
+                        return if code == 0 {
+                            self.verify_via_placed(id, placed.key, via_xy, prev_matches, tb_before)
+                        } else {
+                            code
+                        };
                     }
                 }
                 r
             }
             Err((issue, relaxed)) => {
                 if let Some((cand, via)) = relaxed {
-                    let xy = self.w.net.via_xy(&via);
-                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: cand, via, xy });
+                    let via_xy = self.w.net.via_xy(&via);
+                    let prev_matches = self.count_matching_vias(id, replace, via.key, via_xy);
+                    let tb_before = self.placed_turnbacks.clone();
+                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Via { id, data: cand, via, xy: via_xy });
                     if let Some(code) = self.finish_placer(id, outcome) {
-                        return code;
+                        return if code == 0 {
+                            self.verify_via_placed(id, via.key, via_xy, prev_matches, tb_before)
+                        } else {
+                            code
+                        };
                     }
                 }
                 self.refuse(issue)
             }
         }
+    }
+
+    /// T-5203: count waypoints on line `id` (excluding `skip`, if moving one) matching track `key` within 2 m of `xy`.
+    fn count_matching_vias(&self, id: u32, skip: Option<u32>, key: u8, xy: (f64, f64)) -> usize {
+        let net = &self.w.net;
+        net.line_vias(id)
+            .iter()
+            .enumerate()
+            .filter(|&(i, v)| {
+                skip != Some(i as u32)
+                    && v.key == key
+                    && {
+                        let p = net.via_xy(v);
+                        (p.0 - xy.0).hypot(p.1 - xy.1) < 2.0
+                    }
+            })
+            .count()
+    }
+
+    /// T-5203: verify the newly placed/moved waypoint survived `run_line_turnbacks` and `vias_now`; if it was stripped,
+    /// roll back the edit and refuse so the caller gets an issue instead of a silent drop.
+    fn verify_via_placed(
+        &mut self,
+        id: u32,
+        key: u8,
+        xy: (f64, f64),
+        prev_matches: usize,
+        tb_before: std::collections::HashMap<(u32, u32), crossovers::TurnbackRecord>,
+    ) -> u32 {
+        if self.count_matching_vias(id, None, key, xy) > prev_matches {
+            return 0;
+        }
+        let _ = self.step(false);
+        self.w.clear_redo();
+        self.placed_turnbacks = tb_before;
+        self.crossover_offer = None;
+        self.refuse(Issue::LinePath { line: id })
     }
 
     /// T-4929: line `id`'s waypoint `k` (its place in `line_vias`) taken out, and the line routed again through its

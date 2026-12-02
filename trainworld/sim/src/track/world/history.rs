@@ -8,6 +8,10 @@ impl TrackWorld {
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
+    #[cfg(feature = "track-api")]
+    pub(crate) fn clear_redo(&mut self) {
+        self.redo.clear();
+    }
     /// T-1073: whether the edit an undo (or redo) would apply changes only train counts or headways.
     pub fn step_is_service(&self, redo: bool) -> bool {
         fn only_counts(op: &Op) -> bool {

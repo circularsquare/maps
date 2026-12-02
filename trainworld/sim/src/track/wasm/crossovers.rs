@@ -2522,7 +2522,7 @@ impl TrackApi {
                 if rev_stops.first().copied() != d.stops.last().copied() {
                     rev_stops = d.stops.iter().rev().copied().collect();
                 }
-                if let Ok(phys_back) = net.route_hops_from(&rev_stops, rules, tram, crate::track::net::Arrived::On(fwd_last)) {
+                if let Ok(phys_back) = net.route_hops_from(&rev_stops, rules.for_run(1), tram, crate::track::net::Arrived::On(fwd_last)) {
                     if !phys_back.is_empty() && non_bare_revs(&phys_back) <= non_bare_revs(&cur_path) {
                         ops.push(Op::Back {
                             id: share,
@@ -3876,6 +3876,21 @@ impl TrackApi {
         if r != 0 {
             self.release(&alloc_nodes, &alloc_edges);
             return r;
+        }
+        // T-5203: if a crossover-assisted waypoint edit committed but `vias_now` stripped the waypoint, roll back and refuse.
+        if let PendingLineEdit::Via { id, via, xy, .. } = &offer.edit {
+            let survived = self.w.net.line_vias(*id).iter().any(|v| {
+                v.key == via.key && {
+                    let p = self.w.net.via_xy(v);
+                    (p.0 - xy.0).hypot(p.1 - xy.1) < 2.0
+                }
+            });
+            if !survived {
+                let _ = self.step(false);
+                self.w.clear_redo();
+                self.crossover_offer = None;
+                return self.refuse(Issue::LinePath { line: *id });
+            }
         }
         for (k, rec) in placed_tb {
             self.placed_turnbacks.insert(k, rec);

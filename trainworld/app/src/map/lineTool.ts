@@ -65,10 +65,12 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
     say(tr("exactStops.addStopHint"), true);
     return;
   }
-  // T-3981: in exact mode, Shift+click on a circle or track adds a waypoint there
+  // T-3981, T-5203: in exact mode, Shift+click on a circle or track adds a waypoint there; a miss refuses instead of falling through
   if (e.originalEvent.shiftKey && tk.stops?.isExact() && !touchInput.peek()) {
     const via = tk.viaTrack(e.point.x, e.point.y);
     if (via) return tk.addVia(via);
+    say(tr("toolNotes.exactWaypointHint", { touch: false }), true);
+    return;
   }
   // a toggle marker (T-233, map/stopMarkers.ts) is on top of the station
   const marker = tk.stops?.pick(e.point.x, e.point.y);
