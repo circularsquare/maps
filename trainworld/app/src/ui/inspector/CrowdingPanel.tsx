@@ -127,12 +127,12 @@ function piePath(cx: number, cy: number, r: number, share: number): string {
   return `M${cx},${cy} L${cx},${cy - r} A${r},${r} 0 ${large} 1 ${ex.toFixed(2)},${ey.toFixed(2)} Z`;
 }
 
-const COL_W = 42;
+const COL_W = 34;
 const HALF_W = COL_W / 2;
-const TAIL_W = 16;
+const TAIL_W = 12;
 const BUBBLE_R = 7;
 const PIE_R = 4.5;
-const PILL_PAD = 16;
+const PILL_PAD = 12;
 const CROWD_GRAY = "#a4a19d";
 const EMPTY_GROUPS: RelatedGroup[] = [];
 
@@ -584,7 +584,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   );
 
   const svgW = totalColW + TAIL_W;
-  const minSvgH = 38;
+  const minSvgH = 32;
   const padY = Math.max(4, Math.ceil((minSvgH - lay.width) / 2));
   const svgH = Math.max(minSvgH, Math.ceil(lay.width) + padY * 2);
   const spineY = lay.spineX + padY;
@@ -596,7 +596,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
 
   const colTracks = colWidths.map((cw) => `${cw / 2}px ${cw / 2}px`).join(" ");
   const gridStyle = {
-    "--cols": `192px ${colTracks} ${TAIL_W}px`,
+    "--cols": `148px ${colTracks} ${TAIL_W}px`,
     "--c": l.colour,
   };
 
@@ -624,7 +624,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
           {twoWay && renderBarRow(dirReverseRun, `← ${leftEndName}`, true)}
 
           {/* Row B: Continuous track line + cross & parallel lines + station bubbles with waiting pie chart */}
-          <div class="cp-sticky cp-row-label">{t("crowdingPanel.stationsRow")}</div>
+          <div class="cp-sticky cp-row-label"><span class="cp-dir-text">{t("crowdingPanel.stationsRow")}</span></div>
           <div class="cp-diagram-cell" style={{ gridColumn: "2 / -1" }}>
             <svg class="cp-diagram-svg" width={svgW} height={svgH}>
               {/* Crossing lines (vertical bars): 9px outer halo behind exact-lane 5px hit + visible stroke */}
