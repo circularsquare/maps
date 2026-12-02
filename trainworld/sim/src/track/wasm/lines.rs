@@ -154,12 +154,78 @@ impl TrackApi {
             return 1;
         }
         d.exact = on;
+        let drop_asym = !on && self.w.net.exact_asymmetric(id);
         // a simple line's stops are the order a load gives it (`legs::straighten_legs`); stop edits made while exact may have
         // left another, which the player's order now is
-        if !on && !d.hand && super::legs::straightened(&self.w.net, id).is_some() {
+        if !on && !d.hand && (drop_asym || super::legs::straightened(&self.w.net, id).is_some()) {
             d.hand = true;
         }
-        self.run(Op::Line { id, data: Some(d) })
+        if drop_asym {
+            self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: None }]))
+        } else {
+            self.run(Op::Line { id, data: Some(d) })
+        }
+    }
+    /// T-4897: set an exact rail line's return run (`line_back`) to an explicit stop sequence in run 1's travel order,
+    /// leaving its forward run (`stops`, `path`) untouched. One undoable edit; refused if the line is not exact, runs
+    /// one way, or has no route through `back_stops`.
+    pub fn set_exact_back_stops(&mut self, id: u32, back_stops: &[u32]) -> u32 {
+        let net = &self.w.net;
+        let Some(d) = net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        if !d.exact || d.bus.is_some() || d.ferry.is_some() || matches!(d.twin, crate::track::twin::Twin::Of(_)) || net.line_runs_once(id) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        if back_stops.len() < 2 {
+            return self.refuse(Issue::LineStops { line: id });
+        }
+        if let Some(&s) = back_stops.iter().find(|&&s| !net.node_ok(s) || net.platform_len(s) == 0) {
+            return self.refuse(Issue::StopNotStation { line: id, node: s });
+        }
+        if let Some(w) = back_stops.windows(2).find(|w| w[0] == w[1]) {
+            return self.refuse(Issue::StopTwice { line: id, node: w[0] });
+        }
+        let tram = net.stops_tram(&d.stops) || net.stops_tram(back_stops) || net.path_tram(&d.path);
+        let Ok(path) = net.route_hops_t(back_stops, d.rules(id).for_run(1), tram) else {
+            return self.refuse(Issue::NoWayBack { line: id });
+        };
+        self.run(Op::Back { id, back: Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path }) })
+    }
+    /// T-4897: set both runs of an exact rail line (`fwd_stops` out, `back_stops` back in run 1's travel order) in one
+    /// undoable edit, supporting runs with no common stop order.
+    pub fn set_exact_runs(&mut self, id: u32, fwd_stops: &[u32], back_stops: &[u32]) -> u32 {
+        let net = &self.w.net;
+        let Some(mut d) = net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        if !d.exact || d.bus.is_some() || d.ferry.is_some() || matches!(d.twin, crate::track::twin::Twin::Of(_)) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        if fwd_stops.len() < 2 || back_stops.len() < 2 {
+            return self.refuse(Issue::LineStops { line: id });
+        }
+        if let Some(&s) = fwd_stops.iter().chain(back_stops).find(|&&s| !net.node_ok(s) || net.platform_len(s) == 0) {
+            return self.refuse(Issue::StopNotStation { line: id, node: s });
+        }
+        for list in [fwd_stops, back_stops] {
+            if let Some(w) = list.windows(2).find(|w| w[0] == w[1]) {
+                return self.refuse(Issue::StopTwice { line: id, node: w[0] });
+            }
+        }
+        if d.one_way && closed(fwd_stops) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        let tram = net.stops_tram(fwd_stops) || net.stops_tram(back_stops);
+        d.stops = fwd_stops.to_vec();
+        d.ones.retain(|x| fwd_stops.contains(&x.0));
+        d.picks.retain(|x| fwd_stops.contains(&x.0) && !fwd_stops.contains(&x.1));
+        let rules = d.rules(id);
+        let Ok(fwd_path) = net.route_hops_t(fwd_stops, rules.for_run(0), tram) else {
+            return self.refuse(Issue::LinePath { line: id });
+        };
+        let Ok(back_path) = net.route_hops_t(back_stops, rules.for_run(1), tram) else {
+            return self.refuse(Issue::NoWayBack { line: id });
+        };
+        d.path = fwd_path;
+        let back = Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path: back_path });
+        self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back }]))
     }
     /// T-3980: a rail line's stops as stop points in running order, out and back, four numbers each: the run (0 out,
     /// 1 back), the stop's place in `line_stops` (-1 where the way back stops at other stations than the way out), the
@@ -169,13 +235,14 @@ impl TrackApi {
     pub fn line_visits(&self, id: u32) -> Vec<f64> {
         let Some(ls) = self.svc_line(id).filter(|l| l.bus.is_none()) else { return vec![] };
         let n = ls.stops.len();
+        let asym = ls.asymmetric;
         let mut out = vec![];
         for run in 0..ls.live_runs().min(2) {
             let r = &ls.runs[run];
             let m = r.stop_idx.len();
             for k in 0..m {
                 let Some(node) = ls.stop_node(run, k) else { continue };
-                let place = match (run, m == n) {
+                let place = match (run, !asym && m == n) {
                     (0, _) => k as f64,
                     (_, true) => (n - 1 - k) as f64,
                     _ => -1.0,
@@ -337,6 +404,11 @@ impl TrackApi {
             ops.push(Op::Line { id: source, data: Some(s) });
         }
         ops.push(Op::Line { id, data: Some(d) });
+        if self.w.net.exact_asymmetric(source) {
+            if let Some(back) = self.w.net.line_back[source as usize].clone() {
+                ops.push(Op::Back { id, back: Some(back) });
+            }
+        }
         let r = self.run(if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) });
         if r == 0 { self.w.net.next_line_number = self.w.net.next_line_number.saturating_add(1); }
         r

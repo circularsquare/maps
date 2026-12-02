@@ -515,11 +515,27 @@ export function buildSnapshot(): NetworkSnapshot {
     // demand reads each run's own stations, the way back's then always given
     const fwd = a.line_fwd_stops(id), listed = a.line_run_stops(id), own = a.line_back_stops(id);
     const back = own.length || !fwd.length ? own : listed, runStops = [...(fwd.length ? fwd : listed)];
-    const gaps = gapList ? new Array<number>(PERIODS.length * 2 * runStops.length).fill(1) : null;
-    if (gaps) for (let k = 0; k + 1 < gapList!.length; k += 2) gaps[gapList![k]] = gapList![k + 1];
+    // T-4897: an exact line whose return run shares no common order (`line_visits` marks run 1 with place -1)
+    let asymBackStops: number[] | null = null;
+    if (!bus && !ferry && a.line_exact(id)) {
+      const v = a.line_visits(id);
+      const bs: number[] = [];
+      let asym = false;
+      for (let k = 0; k + 3 < v.length; k += 4) {
+        if (v[k] === 1) {
+          bs.push(v[k + 2]);
+          if (v[k + 1] < 0) asym = true;
+        }
+      }
+      if (asym && bs.length >= 2) asymBackStops = bs;
+    }
+    const n0 = runStops.length, n1 = asymBackStops ? asymBackStops.length : n0;
+    const spanStride = n0 + n1;
+    const gapsRaw = gapList ? new Array<number>(PERIODS.length * spanStride).fill(1) : null;
+    if (gapsRaw) for (let k = 0; k + 1 < gapList!.length; k += 2) gapsRaw[gapList![k]] = gapList![k + 1];
     const islList = islAt.get(id);
-    const islands = islList ? new Array<number>(2 * runStops.length).fill(0) : null;
-    if (islands) for (let k = 0; k + 1 < islList!.length; k += 2) islands[islList![k]] = islList![k + 1];
+    const islandsRaw = islList ? new Array<number>(spanStride).fill(0) : null;
+    if (islandsRaw) for (let k = 0; k + 1 < islList!.length; k += 2) islandsRaw[islList![k]] = islList![k + 1];
     for (let run = 0; run < 2; run++) {
       hopS.push([]);
       dwellS.push([]);
@@ -530,10 +546,42 @@ export function buildSnapshot(): NetworkSnapshot {
         dwellS[run].push(Array.from(arr, (t, k) => (k === 0 || k === arr.length - 1 ? 0 : dep[k] - t)));
       }
     }
+    const hopKm = [0, 1].map((run) => { const s = a.line_stop_s(id, run); return Array.from({ length: s.length - 1 }, (_, k) => (s[k + 1] - s[k]) / 1000); });
+    const passFaresObj = fares.zones && !bus && !ferry ? passFaresOf(a, id) : {};
+    let spanOut: number[] | undefined = span.some((v) => v !== 1) ? Array.from(span) : undefined;
+    let gapsOut: number[] | undefined = gapsRaw ?? undefined;
+    let islandsOut: number[] | undefined = islandsRaw ?? undefined;
+    let backRun: NetworkSnapshot["lines"][number]["backRun"];
+    if (asymBackStops) {
+      const slicePer = (src: ArrayLike<number>, off: number, len: number) => {
+        const out = new Array<number>(PERIODS.length * len);
+        for (let q = 0; q < PERIODS.length; q++) for (let k = 0; k < len; k++) out[q * len + k] = src[q * spanStride + off + k];
+        return out;
+      };
+      const fSpan = span.length === PERIODS.length * spanStride ? slicePer(span, 0, n0) : undefined;
+      const bSpan = span.length === PERIODS.length * spanStride ? slicePer(span, n0, n1) : undefined;
+      const fGaps = gapsRaw ? slicePer(gapsRaw, 0, n0) : undefined;
+      const bGaps = gapsRaw ? slicePer(gapsRaw, n0, n1) : undefined;
+      const fIsl = islandsRaw ? islandsRaw.slice(0, n0) : undefined;
+      const bIsl = islandsRaw ? islandsRaw.slice(n0, n0 + n1) : undefined;
+      spanOut = fSpan?.some((v) => v !== 1) ? fSpan : undefined;
+      gapsOut = fGaps?.some((v) => v !== 1) ? fGaps : undefined;
+      islandsOut = fIsl?.some((v) => v !== 0) ? fIsl : undefined;
+      backRun = {
+        stops: asymBackStops,
+        hopS: hopS[1],
+        dwellS: dwellS[1],
+        hopKm: hopKm[1],
+        ...(passFaresObj.passFares?.[1] ? { passFares: passFaresObj.passFares[1] } : {}),
+        ...(bSpan?.some((v) => v !== 1) ? { span: bSpan } : {}),
+        ...(bGaps?.some((v) => v !== 1) ? { gaps: bGaps } : {}),
+        ...(bIsl?.some((v) => v !== 0) ? { islands: bIsl } : {}),
+      };
+    }
     const twinOf = !bus && !ferry ? a.line_twin_of(id) : -1;
     lines.push({
-      id, name: a.line_name(id), stops: runStops, ...(back.length ? { backStops: [...back] } : {}), ...(twinOf >= 0 ? { twinOf } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
-      hopKm: [0, 1].map((run) => { const s = a.line_stop_s(id, run); return Array.from({ length: s.length - 1 }, (_, k) => (s[k + 1] - s[k]) / 1000); }),
+      id, name: a.line_name(id), stops: runStops, ...(!asymBackStops && back.length ? { backStops: [...back] } : {}), ...(twinOf >= 0 ? { twinOf } : {}), tph: Array.from(a.line_demand_tph(id)), hopS, dwellS,
+      hopKm,
       ...(!bus && !ferry && a.line_fast(id) ? { fast: true } : {}),
       ...(ferry ? { ferry: true } : {}),
       ...(boat !== MEDIUM ? { boat: boat as 0 | 2 } : {}),
@@ -542,14 +590,15 @@ export function buildSnapshot(): NetworkSnapshot {
       ...(!bus && !ferry && a.line_tram(id) ? { tram: true } : {}),
       // T-3758: what fare zones read, only while the fares have areas
       ...(fares.zones && a.line_fare_dist(id) ? { fareDist: true } : {}),
-      ...(fares.zones && !bus && !ferry ? passFaresOf(a, id) : {}),
+      ...passFaresObj,
       turnaroundS: li[i + 20], cars: bus ? BUS_DEMAND_CARS : ferry ? BOATS[boat].cars : li[i + 21],
       ...(bus ? { catches: bus } : {}),
       // T-798: a circle's riders ride on round through its first stop, standing the dwell there
       ...(a.line_loop(id) === 1 ? { wrapS: Math.max(1, li[i + 19]) } : {}),
-      ...(span.some((v) => v !== 1) ? { span: Array.from(span) } : {}),
-      ...(gaps ? { gaps } : {}),
-      ...(islands ? { islands } : {}),
+      ...(spanOut ? { span: spanOut } : {}),
+      ...(gapsOut ? { gaps: gapsOut } : {}),
+      ...(islandsOut ? { islands: islandsOut } : {}),
+      ...(backRun ? { backRun } : {}),
     });
   }
   if (keepOf) joinConnected(links, stations, keepOf);

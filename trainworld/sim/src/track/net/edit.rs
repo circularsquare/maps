@@ -383,7 +383,14 @@ impl Network {
                 self.line_vias[i] = if d.bus.is_some() || d.ferry.is_some() || is_share { vec![] } else { d.vias };
                 self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| d.stops.contains(&x.0)).collect() };
                 self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &d.ones) };
-                self.line_plats[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { super::tidy_plats(&d.plats, &d.stops) };
+                self.line_plats[i] = if d.bus.is_some() || d.ferry.is_some() {
+                    vec![]
+                } else if let Some(b) = self.line_back[i].as_ref().filter(|_| self.line_exact[i]) {
+                    let all: Vec<u32> = d.stops.iter().chain(&b.stops).copied().collect();
+                    super::tidy_plats(&d.plats, &all)
+                } else {
+                    super::tidy_plats(&d.plats, &d.stops)
+                };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]
                 } else if d.bus.is_some() {

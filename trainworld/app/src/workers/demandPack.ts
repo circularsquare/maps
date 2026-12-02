@@ -33,7 +33,52 @@ export function periodsOfWorker(i: number, n: number): number[] {
 export function packService(svc: Service): { net: DemandNetwork; layout: Solve["layout"]; ids: { lines: string[]; stations: string[] } } {
   const index = new Map(svc.stations.map((s, i) => [s.id, i]));
   const street = new Set(svc.stations.filter((s) => s.street).map((s) => s.id));
-  const lines = svc.lines.filter((l) => l.stops.length >= 2 && l.stops.every((s) => index.has(s)));
+  // T-4897: an asymmetric exact line (`backRun`) expands into two one-way lines (dir 1 disabled via SPAN_PASS = -1)
+  type PackedLine = (typeof svc.lines)[number] & { backOf?: string };
+  const SPAN_PASS = -1;
+  const lines: PackedLine[] = [];
+  for (const l of svc.lines) {
+    if (l.stops.length < 2 || !l.stops.every((s) => index.has(s))) continue;
+    const br = l.backRun;
+    if (!br || br.stops.length < 2 || !br.stops.every((s) => index.has(s))) {
+      lines.push(l);
+      continue;
+    }
+    const n0 = l.stops.length, n1 = br.stops.length;
+    const zeroHops = (n: number) => Array.from({ length: PERIODS.length }, () => new Array<number>(n - 1).fill(0));
+    const zeroDwell = (n: number) => Array.from({ length: PERIODS.length }, () => new Array<number>(n).fill(0));
+    const oneWaySpan = (n: number, src?: number[]) => {
+      const out = new Array<number>(PERIODS.length * 2 * n).fill(SPAN_PASS);
+      for (let q = 0; q < PERIODS.length; q++) for (let k = 0; k < n; k++) out[q * 2 * n + k] = src ? src[q * n + k] : 1;
+      return out;
+    };
+    const oneWayGaps = (n: number, src?: number[]) => {
+      if (!src) return undefined;
+      const out = new Array<number>(PERIODS.length * 2 * n).fill(1);
+      for (let q = 0; q < PERIODS.length; q++) for (let k = 0; k < n; k++) out[q * 2 * n + k] = src[q * n + k];
+      return out;
+    };
+    const oneWayIslands = (n: number, src?: number[]) => {
+      if (!src) return undefined;
+      const out = new Array<number>(2 * n).fill(0);
+      for (let k = 0; k < n; k++) out[k] = src[k];
+      return out;
+    };
+    lines.push({
+      ...l, back: undefined, backRun: undefined, wrapS: undefined,
+      hopS: [l.hopS[0], zeroHops(n0)], dwellS: [l.dwellS[0], zeroDwell(n0)],
+      ...(l.hopKm ? { hopKm: [l.hopKm[0], new Array<number>(n0 - 1).fill(0)] } : {}),
+      ...(l.passFares ? { passFares: [l.passFares[0], []] } : {}),
+      span: oneWaySpan(n0, l.span), gaps: oneWayGaps(n0, l.gaps), islands: oneWayIslands(n0, l.islands),
+    });
+    lines.push({
+      ...l, id: `${l.id}:back`, backOf: l.id, stops: br.stops, back: undefined, backRun: undefined, twinOf: undefined, wrapS: undefined,
+      hopS: [br.hopS, zeroHops(n1)], dwellS: [br.dwellS, zeroDwell(n1)],
+      hopKm: [br.hopKm, new Array<number>(n1 - 1).fill(0)],
+      ...(br.passFares ? { passFares: [br.passFares, []] } : { passFares: undefined }),
+      span: oneWaySpan(n1, br.span), gaps: oneWayGaps(n1, br.gaps), islands: oneWayIslands(n1, br.islands),
+    });
+  }
   const nStops = lines.reduce((a, l) => a + l.stops.length, 0);
   const net: DemandNetwork = {
     frame: svc.frame,
@@ -109,7 +154,7 @@ export function packService(svc: Service): { net: DemandNetwork; layout: Solve["
   for (const l of lines) {
     const n = l.stops.length;
     const back = net.back ? backOf(l) : null;
-    layout.push({ id: l.id, o: 2 * a, n, stops: l.stops, ...(back ? { back } : {}), ...(l.twinOf ? { twinOf: l.twinOf } : {}) });
+    layout.push({ id: l.id, o: 2 * a, n, stops: l.stops, ...(back ? { back } : {}), ...(l.twinOf ? { twinOf: l.twinOf } : {}), ...(l.backOf ? { backOf: l.backOf } : {}) });
     l.stops.forEach((s, k) => (net.stops[a + k] = index.get(s)!));
     if (net.back) (back ?? l.stops).forEach((s, k) => (net.back![a + k] = index.get(s)!));
     // T-3542: per demand period

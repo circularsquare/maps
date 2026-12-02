@@ -3606,6 +3606,13 @@ impl TrackWorld {
             None
         };
         let broken = rerouted.then(|| self.net.line_broken.clone());
+        // T-4897: snapshot live unbroken exact lines' stored stop points before any track/station edit
+        // so the edit refuses (`ExactStopInUse`) instead of silently dropping or moving them.
+        let exact_snap = if rerouted && has_track_or_station_op(&op) {
+            self.snapshot_exact_stops(&op)
+        } else {
+            vec![]
+        };
         let (mut inv, mut t, mut der) = self.apply_and_derive(op)?;
         // T-4037: an anchor on a piece the edit laid again (reshaped, joined, levelled) keeps its platforms' middle, by
         // chainage; its node goes to where that is now, in the same edit
@@ -3633,6 +3640,16 @@ impl TrackWorld {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
                 merge_derived(&mut t, &mut der, t2, der2);
                 inv = Op::Batch(vec![inv2, inv]);
+            }
+        }
+        // T-4897: refuse a track/station edit that drops or moves an exact line's stored stop point.
+        if !exact_snap.is_empty() {
+            if let Some(issue) = self.check_exact_stops(&exact_snap, &t) {
+                let _ = self.apply_raw(inv);
+                let t2 = self.net.take_touch();
+                let der2 = self.net.derive_with(&t2, false);
+                self.note_lines(&t2, &der2);
+                return Err(vec![issue]);
             }
         }
         // T-3333: lines run on both pairs follow the edit in it, as the reroutes do
@@ -3777,30 +3794,35 @@ impl TrackWorld {
     pub(crate) fn rekey_edges(&self, edges: &[u32]) -> Vec<Op> {
         let net = &self.net;
         let mut lines: Vec<u32> = edges.iter().flat_map(|&e| net.lines_on_edge(e).iter().copied()).collect();
+        lines.extend(net.back_watch(edges));
         lines.sort_unstable();
         lines.dedup();
-        lines
-            .into_iter()
-            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
-            .filter_map(|l| {
-                let path = net.line_path(l);
-                let new: Vec<PathEntry> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
-                if new == path {
-                    return None;
+        let mut ops = vec![];
+        for l in lines.into_iter().filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l))) {
+            let path = net.line_path(l);
+            let new: Vec<PathEntry> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
+            if new != path {
+                if let Some(mut d) = net.line_data(l) {
+                    d.path = new;
+                    ops.push(Op::Line { id: l, data: Some(d) });
                 }
-                let mut d = net.line_data(l)?;
-                d.path = new;
-                Some(Op::Line { id: l, data: Some(d) })
-            })
-            .collect()
+            }
+            if let Some(b) = net.line_back.get(l as usize).and_then(|b| b.as_ref()) {
+                let bnew: Vec<PathEntry> = b.path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
+                if bnew != b.path {
+                    ops.push(Op::Back { id: l, back: Some(super::net::RoutedBack { stops: b.stops.clone(), path: bnew }) });
+                }
+            }
+        }
+        ops
     }
 
     /// T-3960: ops picking again each rail line's stored picks that no longer serve (`Network::picks_gone`): those
-    /// stops alone, by smart allocation (`smart_picks`), the rest kept.
+    /// stops alone, by smart allocation (`smart_picks`), the rest kept. Exact lines never silently re-pick (T-4897).
     fn pick_ops(&self) -> Vec<Op> {
         let net = &self.net;
         (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && !net.line_picks(l).is_empty())
+            .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)) && !net.line_exact[l as usize] && !net.line_picks(l).is_empty())
             .filter_map(|l| {
                 let gone = net.picks_gone(l);
                 if gone.is_empty() {
@@ -3819,12 +3841,23 @@ impl TrackWorld {
     /// T-3954 (05-sim section 6): ops keeping each return run an edit may have changed (the lines it set, those on
     /// track it touched or stopping at a station it touched, and `Network::back_watch`'s) as `back_to_keep` routes it
     /// now. A return no edit near it touched stays as kept: new track elsewhere never moves it, as for forward paths.
+    /// T-4897: an asymmetric exact line keeps its own return stop list (`b.stops`), re-routing only if its path broke.
     fn back_ops(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<Op> {
         let net = &self.net;
         self.edit_lines(t, der)
             .into_iter()
             .filter(|&l| net.line_ok(l) && !(net.shares_on && net.is_share(l)))
             .filter_map(|l| {
+                if net.exact_asymmetric(l) {
+                    if net.kept_back(l).is_some() {
+                        return None;
+                    }
+                    let b = net.line_back[l as usize].as_ref()?;
+                    let tram = net.stops_tram(net.line_stops(l)) || net.stops_tram(&b.stops) || net.path_tram(net.line_path(l));
+                    let path = net.route_hops_t(&b.stops, net.line_rules(l).for_run(1), tram).ok()?;
+                    let back = Some(super::net::RoutedBack { stops: b.stops.clone(), path });
+                    return (back != net.line_back[l as usize]).then_some(Op::Back { id: l, back });
+                }
                 let back = net.back_to_keep(l);
                 // T-4863: keep an explicitly routed continuous far-side tail return (`reroute_share_real_loop`) when
                 // `back_to_keep` would overwrite it with `None` (partner lookup) or a non-continuous return.
@@ -3893,11 +3926,102 @@ impl TrackWorld {
         }
         lines.extend(net.back_watch(&der.edges));
         if !t.stations.is_empty() {
-            lines.extend((0..net.line_count() as u32).filter(|&l| net.line_ok(l) && net.line_stops(l).iter().any(|s| t.stations.binary_search(s).is_ok())));
+            lines.extend((0..net.line_count() as u32).filter(|&l| {
+                net.line_ok(l)
+                    && (net.line_stops(l).iter().any(|s| t.stations.binary_search(s).is_ok())
+                        || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|s| t.stations.binary_search(s).is_ok())))
+            }));
         }
         lines.sort_unstable();
         lines.dedup();
         lines
+    }
+
+    /// T-4897: snapshot live, unbroken exact rail lines' stored stop points before a track/station edit.
+    fn snapshot_exact_stops(&self, op: &Op) -> Vec<ExactStopSnap> {
+        let net = &self.net;
+        let mut out = vec![];
+        for l in 0..net.line_count() as u32 {
+            if !net.line_ok(l) || (net.shares_on && net.is_share(l)) || !net.line_exact[l as usize] || net.line_broken[l as usize] || net.is_bus(l) || net.is_ferry(l) || net.line_path(l).is_empty() {
+                continue;
+            }
+            let (expected_plats, plats_changed) = match op_line_data(op, l) {
+                Some(None) => continue,
+                Some(Some(d)) => {
+                    let Some(old) = net.line_data(l) else { continue };
+                    if d.stops != old.stops || d.ones != old.ones || d.picks != old.picks || d.exact != old.exact || d.vias != old.vias {
+                        continue;
+                    }
+                    (d.plats.clone(), d.plats != old.plats)
+                }
+                None => (net.line_plats(l).to_vec(), false),
+            };
+            let picks = net.line_picks(l).to_vec();
+            let places = if plats_changed { vec![] } else { net.line_places(l) };
+            let stopped = if plats_changed { vec![] } else { exact_non_by_track_stopped(net, l) };
+            if picks.is_empty() && expected_plats.is_empty() && places.is_empty() && stopped.is_empty() {
+                continue;
+            }
+            out.push(ExactStopSnap { line: l, picks, expected_plats, places, stopped });
+        }
+        out
+    }
+
+    /// T-4897: check whether any snapshotted exact line lost or moved a stored stop point; returns the first issue.
+    fn check_exact_stops(&self, snap: &[ExactStopSnap], t: &super::net::Touch) -> Option<Issue> {
+        let net = &self.net;
+        for s in snap {
+            let l = s.line;
+            if !net.line_ok(l)
+                || !net.line_path(l).iter().all(|&p| net.edge_ok(path_edge(p)))
+                || !net.line_stops(l).iter().all(|&st| net.node_ok(st))
+                || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| !b.path.iter().all(|&p| net.edge_ok(path_edge(p))))
+            {
+                continue;
+            }
+            if !s.picks.is_empty() {
+                if let Some(&gone) = net.picks_gone(l).first() {
+                    return Some(Issue::ExactStopInUse { line: l, node: gone });
+                }
+            }
+            let open = net.line_rules(l).line;
+            let mut now_places = net.run_places(net.line_stops(l), net.line_path(l), net.line_rules(l));
+            if !net.line_runs_once(l) {
+                if let Some((own, bp)) = net.back_run(l) {
+                    now_places.extend(net.run_places(&own, &bp, net.line_rules(l)));
+                }
+            }
+            for &(st, side, place) in &s.expected_plats {
+                let ok = net.node_ok(st)
+                    && net.is_station(st)
+                    && net.side_places(st, side).contains(&place)
+                    && net.anchor_of(st).map_or(true, |(e, _)| net.key_open_to(e, place, open))
+                    && now_places.contains(&(st, side, place));
+                if !ok {
+                    return Some(Issue::ExactStopInUse { line: l, node: st });
+                }
+            }
+            for &(st, side, _place) in &s.places {
+                if s.expected_plats.iter().any(|x| x.0 == st && x.1 == side) {
+                    continue;
+                }
+                let ok = net.node_ok(st)
+                    && net.is_station(st)
+                    && now_places.iter().any(|x| x.0 == st && x.1 == side);
+                if !ok {
+                    return Some(Issue::ExactStopInUse { line: l, node: st });
+                }
+            }
+            if !s.stopped.is_empty() && !t.stations.is_empty() {
+                let now_stopped = exact_non_by_track_stopped(net, l);
+                for &(run, st) in &s.stopped {
+                    if t.stations.binary_search(&st).is_ok() && !now_stopped.contains(&(run, st)) {
+                        return Some(Issue::ExactStopInUse { line: l, node: st });
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// T-4772 (notes/T-4758.md "The path wins"): ops setting each of `lines`' platform picks to where its path and return
@@ -4914,6 +5038,63 @@ fn same_issue(a: &Issue, b: &Issue) -> bool {
 
 fn lines_using(n: &Network, e: u32) -> Vec<u32> {
     (0..n.line_count() as u32).filter(|&l| n.line_ok(l) && !(n.shares_on && n.is_share(l)) && n.line_path(l).iter().any(|&p| path_edge(p) == e)).collect()
+}
+
+/// T-4897: pre-edit snapshot of a live exact rail line's stored stop points.
+struct ExactStopSnap {
+    line: u32,
+    picks: Vec<(u32, u32)>,
+    expected_plats: Vec<(u32, u8, u8)>,
+    places: Vec<(u32, u8, u8)>,
+    stopped: Vec<(u8, u32)>,
+}
+
+fn has_track_or_station_op(op: &Op) -> bool {
+    match op {
+        Op::Edge { .. } | Op::Station { .. } | Op::DeleteEdge { .. } | Op::Split { .. } | Op::Conns { .. } => true,
+        Op::Batch(v) => v.iter().any(has_track_or_station_op),
+        _ => false,
+    }
+}
+
+fn op_line_data<'a>(op: &'a Op, line: u32) -> Option<Option<&'a LineData>> {
+    match op {
+        Op::Line { id, data } if *id == line => Some(data.as_ref()),
+        Op::Batch(v) => v.iter().rev().find_map(|o| op_line_data(o, line)),
+        _ => None,
+    }
+}
+
+/// T-4897: for an exact rail line's non-`by_track` stops, each `(run, station)` where that run stops (does not pass).
+fn exact_non_by_track_stopped(net: &Network, l: u32) -> Vec<(u8, u32)> {
+    let mut out = vec![];
+    let (stops, path, rules) = (net.line_stops(l), net.line_path(l), net.line_rules(l));
+    if path.is_empty() {
+        return out;
+    }
+    let circle = net.loop_kind(stops, path) == super::net::LoopKind::Circle;
+    let check_run = |run: u8, rs: &[u32], rp: &[PathEntry], out: &mut Vec<(u8, u32)>| {
+        if rp.is_empty() || !rs.iter().any(|&s| net.node_ok(s) && !net.by_track(s)) {
+            return;
+        }
+        let sn = net.stop_nodes_for(rp, rs);
+        let Some((at, stopped)) = net.match_run(&sn.nodes, rs, &net.stop_turns(&sn, rp), rules, &sn.arr) else { return };
+        let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
+        let pass = net.run_passes(&sn.arr, &idx, circle);
+        for (j, &s) in rs.iter().enumerate() {
+            if net.node_ok(s) && !net.by_track(s) && stopped[j] && !pass.get(j).copied().unwrap_or(false) {
+                out.push((run, s));
+            }
+        }
+    };
+    let fwd = net.fwd_stops_of(stops, path, rules, net.line_picks(l));
+    check_run(0, &fwd, path, &mut out);
+    if !net.line_runs_once(l) {
+        if let Some((rs, bp)) = net.back_run(l) {
+            check_run(1, &rs, &bp, &mut out);
+        }
+    }
+    out
 }
 
 #[cfg(test)]

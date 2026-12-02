@@ -972,6 +972,8 @@ pub enum Issue {
     NoRoomForCrossovers { line: u32, from: u32, to: u32 },
     /// T-5049: deleting a crossover still needed by line `line` to turn around.
     CrossoverInUse { line: u32 },
+    /// T-4897: a track or platform edit would drop or move a stored stop point of exact line `line` at `node`.
+    ExactStopInUse { line: u32, node: u32 },
     /// A route end that would branch off a ramp: a node has one level, so a ramp is not split.
     SplitRamp { edge: u32 },
     /// A node or PI nearer the poles than 85 degrees or past the antimeridian (Mercator frame,

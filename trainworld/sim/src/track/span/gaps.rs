@@ -57,8 +57,7 @@ pub struct Group {
 /// layout): from its weekday departures (demand's day), the departure nearest the period's middle and its headway.
 /// None at a stop the run passes or only lets riders off at, at its last stop, and in a period it does not run.
 pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
-    let n = ls.stops.len();
-    let mut out = vec![None; PERIODS * 2 * n];
+    let mut out = vec![None; ls.span_len()];
     let lat = Lattice { rest_on: false, cal: Cal::NONE, ..lat.clone() };
     let (mut deps, mut mdeps) = (vec![], vec![]);
     for r in 0..2 {
@@ -71,6 +70,7 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
             mdeps.sort_by(|a, b| a.0.total_cmp(&b.0));
         }
         let run = &ls.runs[r];
+        let nr = ls.run_stop_count(r);
         for q in 0..PERIODS {
             let (h0, h1) = PERIOD_HOURS[q];
             let (a, b) = (DAY + h0 * 3600.0, DAY + h1 * 3600.0);
@@ -78,7 +78,7 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
             let span = b - a;
             let win = |d: &[Dep], want: f64| -> std::ops::Range<usize> { d.partition_point(|x| x.0 < want - span)..d.partition_point(|x| x.0 < want + span) };
             let p = &run.prof[lat.period_slot[q]];
-            let m = p.dep.len().min(p.arr.len()).min(n);
+            let m = p.dep.len().min(p.arr.len()).min(nr);
             for k in 0..m.saturating_sub(1) {
                 let only = ls.stop_only_at(r, k);
                 if run.passes(k) || only == ALIGHT_ONLY {
@@ -103,7 +103,7 @@ pub fn stop_pats(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<Option<Pat>> {
                 let deps = moved.then(|| {
                     ds[win(ds, want)].iter().filter_map(|x| Some(x.0 + run.prof[x.1 as usize].dep.get(k)? - lat.shift)).collect::<Vec<f64>>().into()
                 });
-                out[(q * 2 + r) * n + k] = Some(Pat { hw, t: t - lat.shift, ride, deps });
+                out[ls.span_slot(q, r, k)] = Some(Pat { hw, t: t - lat.shift, ride, deps });
             }
         }
     }
@@ -168,8 +168,8 @@ fn members_now(members: &[Member], q: usize, pats: &HashMap<u32, Vec<Option<Pat>
     members
         .iter()
         .filter_map(|m| {
-            let n = svc.lines.get(m.line as usize)?.stops.len();
-            pats.get(&m.line)?.get((q * 2 + m.run as usize) * n + m.k as usize).cloned().flatten()
+            let ls = svc.lines.get(m.line as usize)?;
+            pats.get(&m.line)?.get(ls.span_slot(q, m.run as usize, m.k as usize)).cloned().flatten()
         })
         .collect()
 }
@@ -184,7 +184,7 @@ pub fn shared_hops(svc: &Service) -> HashMap<(u32, u32), u32> {
     for l in 0..svc.lines.len() {
         let Some(ls) = svc.lines.get(l).filter(|ls| ls.running && !ls.is_bus() && !ls.ferry) else { continue };
         for r in 0..2 {
-            for k in 0..ls.stops.len().saturating_sub(1) {
+            for k in 0..ls.run_stop_count(r).saturating_sub(1) {
                 let (Some(a), Some(b)) = (ls.stop_node(r, k), ls.stop_node(r, k + 1)) else { continue };
                 let h = hops.entry((a, b)).or_insert(l as u32);
                 if *h != l as u32 {
@@ -209,9 +209,8 @@ pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
     let mut by: Vec<(u8, u32, u32, f64, Member)> = vec![];
     for l in 0..svc.lines.len() as u32 {
         let Some(ls) = rail(l as usize) else { continue };
-        let n = ls.stops.len();
         let hop = |r: usize, k: usize| Some((ls.stop_node(r, k)?, ls.stop_node(r, k + 1)?)).filter(|h| hops.get(h) == Some(&SHARED));
-        if !(0..2).any(|r| (0..n.saturating_sub(1)).any(|k| hop(r, k).is_some())) {
+        if !(0..2).any(|r| (0..ls.run_stop_count(r).saturating_sub(1)).any(|k| hop(r, k).is_some())) {
             continue;
         }
         let v = line_pats(net, svc, l);
@@ -220,8 +219,8 @@ pub fn groups(net: &Network, svc: &Service) -> Vec<Group> {
         }
         for q in 0..PERIODS {
             for r in 0..2 {
-                for k in 0..n {
-                    let Some(p) = &v[(q * 2 + r) * n + k] else { continue };
+                for k in 0..ls.run_stop_count(r) {
+                    let Some(p) = &v[ls.span_slot(q, r, k)] else { continue };
                     let Some((a, b)) = hop(r, k) else { continue };
                     by.push((q as u8, a, b, p.ride, Member { line: l, run: r as u8, k: k as u32 }));
                 }
@@ -328,8 +327,8 @@ impl Sent {
                 continue;
             }
             for m in &g.members {
-                let n = svc.lines[m.line as usize].stops.len();
-                out.extend([m.line as f32, ((g.q as usize * 2 + m.run as usize) * n + m.k as usize) as f32, f]);
+                let ls = &svc.lines[m.line as usize];
+                out.extend([m.line as f32, ls.span_slot(g.q as usize, m.run as usize, m.k as usize) as f32, f]);
             }
         }
         out

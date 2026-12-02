@@ -473,3 +473,157 @@ pub fn route_nodes(st_xy: &[f32], line_n: &[u32], stops: &[u32]) -> (Vec<usize>,
     }
     (rn_st, rn_line, hop_km)
 }
+
+/// T-4897: running rail lines of a `track::Network` + `track::Service` packed for `DemandApi::set_network`
+/// (`set_span`, `set_back_stops`). Symmetric lines pack as one line; an asymmetric exact line (`LineSvc::asymmetric`,
+/// whose two runs share no common stop order) packs as two one-way lines (dir 1 marked `SPAN_PASS`) so demand counts
+/// trips on both runs.
+#[derive(Clone, Debug, Default)]
+pub struct PackedTrack {
+    pub st_xy: Vec<f32>,
+    pub st_nodes: Vec<u32>,
+    pub line_n: Vec<u32>,
+    pub stops: Vec<u32>,
+    pub back: Vec<u32>,
+    pub times: Vec<f32>,
+    pub tph: Vec<f32>,
+    pub cars: Vec<f32>,
+    pub span: Vec<f32>,
+    /// Per packed demand line: `(track_line_id, kind)` where 0 = symmetric, 1 = asymmetric run 0, 2 = asymmetric run 1.
+    pub owners: Vec<(u32, u8)>,
+}
+
+/// Pack running rail lines of `(net, svc)` for `DemandApi`.
+pub fn pack_track_for_demand(net: &crate::track::net::Network, svc: &crate::track::service::Service) -> PackedTrack {
+    use crate::track::span::{line_span, SPAN_PASS};
+    let slot = net.period_slot();
+    let mut node_st: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+    let mut out = PackedTrack::default();
+    let mut back_raw: Vec<u32> = vec![];
+    let mut any_back = false;
+    // Per packed demand line: (n, span_per_period: Vec<Vec<f32>> of length PERIODS, each 2*n).
+    let mut line_spans: Vec<(usize, Vec<Vec<f32>>)> = vec![];
+    let mut st_idx = |node: u32, st_xy: &mut Vec<f32>, st_nodes: &mut Vec<u32>| -> u32 {
+        *node_st.entry(node).or_insert_with(|| {
+            let idx = st_nodes.len() as u32;
+            st_nodes.push(node);
+            st_xy.push(net.node_x[node as usize] as f32);
+            st_xy.push(net.node_y[node as usize] as f32);
+            idx
+        })
+    };
+    for l in 0..svc.lines.len() {
+        let ls = &svc.lines[l];
+        if !ls.running || ls.is_bus() || ls.ferry || !net.line_ok(l as u32) || ls.stops.len() < 2 {
+            continue;
+        }
+        let raw_span = svc.lattice(net, l).map(|lat| line_span(ls, &lat, &svc.moves_of(l)));
+        let dtph = svc.demand_tph(net, l);
+        let cars = ls.cars as f32;
+        if ls.asymmetric {
+            for r in 0..2usize {
+                let nr = ls.run_stop_count(r);
+                if nr < 2 {
+                    continue;
+                }
+                let run_nodes: Vec<u32> = (0..nr).filter_map(|k| ls.stop_node(r, k)).collect();
+                if run_nodes.len() != nr {
+                    continue;
+                }
+                for &s in &run_nodes {
+                    let idx = st_idx(s, &mut out.st_xy, &mut out.st_nodes);
+                    out.stops.push(idx);
+                    back_raw.push(idx);
+                }
+                let mut t = vec![0.0f32; 2 * PERIODS * nr];
+                for q in 0..PERIODS {
+                    let p = &ls.runs[r].prof[slot[q]];
+                    for j in 0..nr.min(p.arr.len()).saturating_sub(1) {
+                        let dwell = if j == 0 { 0.0 } else { p.dep[j] - p.arr[j] };
+                        t[q * nr + j] = (p.arr[j + 1] - p.dep[j] + dwell) as f32;
+                    }
+                }
+                out.times.extend(t);
+                out.tph.extend(dtph);
+                out.cars.push(cars);
+                out.line_n.push(nr as u32);
+                out.owners.push((l as u32, (r + 1) as u8));
+                let mut per_q = Vec::with_capacity(PERIODS);
+                for q in 0..PERIODS {
+                    let mut row = vec![SPAN_PASS; 2 * nr];
+                    for k in 0..nr {
+                        row[k] = raw_span.as_ref().map_or(1.0, |sp| sp[ls.span_slot(q, r, k)]);
+                    }
+                    per_q.push(row);
+                }
+                line_spans.push((nr, per_q));
+            }
+            continue;
+        }
+        let n = ls.stops.len();
+        let fwd_nodes: Vec<u32> = (0..n).map(|k| ls.stop_node(0, k).unwrap_or(ls.stops[k])).collect();
+        let back_nodes: Vec<u32> = if !ls.one_way && ls.runs[1].stop_idx.len() == n {
+            (0..n).rev().map(|k| ls.stop_node(1, k).unwrap_or(ls.stops[n - 1 - k])).collect()
+        } else {
+            fwd_nodes.clone()
+        };
+        if back_nodes != fwd_nodes {
+            any_back = true;
+        }
+        for (&fs, &bs) in fwd_nodes.iter().zip(&back_nodes) {
+            let fi = st_idx(fs, &mut out.st_xy, &mut out.st_nodes);
+            let bi = st_idx(bs, &mut out.st_xy, &mut out.st_nodes);
+            out.stops.push(fi);
+            back_raw.push(bi);
+        }
+        let mut t = vec![0.0f32; 2 * PERIODS * n];
+        let wrap = ls.kind == crate::track::net::LoopKind::Circle;
+        let wrap_s = (net.line_dwell[l] as f32).max(1.0);
+        for r in 0..2 {
+            for q in 0..PERIODS {
+                let p = &ls.runs[r].prof[slot[q]];
+                for j in 0..n.min(p.arr.len()).saturating_sub(1) {
+                    let dwell = if j == 0 { 0.0 } else { p.dep[j] - p.arr[j] };
+                    let k = if r == 0 { j } else { n - 1 - j };
+                    t[(r * PERIODS + q) * n + k] = (p.arr[j + 1] - p.dep[j] + dwell) as f32;
+                }
+                if wrap {
+                    t[q * n + n - 1] = wrap_s;
+                    t[(PERIODS + q) * n] = wrap_s;
+                }
+            }
+        }
+        out.times.extend(t);
+        out.tph.extend(dtph);
+        out.cars.push(cars);
+        out.line_n.push(n as u32);
+        out.owners.push((l as u32, 0));
+        let mut per_q = Vec::with_capacity(PERIODS);
+        for q in 0..PERIODS {
+            let mut row = vec![1.0f32; 2 * n];
+            if let Some(sp) = &raw_span {
+                for r in 0..2 {
+                    for k in 0..n {
+                        row[r * n + k] = sp[ls.span_slot(q, r, k)];
+                    }
+                }
+            }
+            per_q.push(row);
+        }
+        line_spans.push((n, per_q));
+    }
+    if any_back {
+        out.back = back_raw;
+    }
+    let total_stops = out.stops.len();
+    let mut flat_span = Vec::with_capacity(PERIODS * 2 * total_stops);
+    for q in 0..PERIODS {
+        for (_, per_q) in &line_spans {
+            flat_span.extend_from_slice(&per_q[q]);
+        }
+    }
+    if flat_span.iter().any(|&v| v != 1.0) {
+        out.span = flat_span;
+    }
+    out
+}

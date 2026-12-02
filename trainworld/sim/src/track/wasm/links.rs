@@ -1237,6 +1237,19 @@ impl TrackApi {
                 self.plan_ops(wp)?.0
             };
             if !shifts.is_empty() {
+                if !break_ok {
+                    let net = &self.w.net;
+                    for l in 0..net.line_count() as u32 {
+                        if !net.line_ok(l) || !net.line_exact[l as usize] || net.line_broken[l as usize] {
+                            continue;
+                        }
+                        for &(m, _, place) in net.line_plats(l) {
+                            if shifts.iter().any(|x| x.0 == m && x.1.contains(&place)) {
+                                return Err(Issue::ExactStopInUse { line: l, node: m });
+                            }
+                        }
+                    }
+                }
                 crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
                     Some((_, went)) if went.contains(&place) => (2, place),
                     Some((_, went)) => (side, place - went.iter().filter(|&&r| r < place).count() as u8),

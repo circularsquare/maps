@@ -422,7 +422,7 @@ export interface DayInput {
   version: number;
   round: number;
   final: boolean;
-  layout: { id: string; o: number; n: number; stops: string[]; back?: string[]; twinOf?: string }[];
+  layout: { id: string; o: number; n: number; stops: string[]; back?: string[]; twinOf?: string; backOf?: string }[];
   res: DayResult[];
   dayTable: number[];
   peakHourFactor: number[];
@@ -435,19 +435,21 @@ export interface DayInput {
 /** T-3335: shares (twins) whose stop count matches their parent are folded into their parent's line entry;
  * their unfolded boarding arrays are kept in `DemandView.shareBoard` for the boarding account. */
 function foldedLayout(layout: DayInput["layout"]): { shown: DayInput["layout"]; shares: DayInput["layout"] } {
-  if (!layout.some((x) => x.twinOf)) return { shown: layout, shares: [] };
+  if (!layout.some((x) => x.twinOf || x.backOf)) return { shown: layout, shares: [] };
   const byId = new Map(layout.map((x) => [x.id, x]));
   const folded = new Set<string>(), parents = new Set<string>();
   for (const x of layout) {
     if (x.twinOf && byId.get(x.twinOf)?.n === x.n) {
       folded.add(x.id);
       parents.add(x.twinOf);
+    } else if (x.backOf && byId.has(x.backOf)) {
+      folded.add(x.id);
     }
   }
   if (!folded.size) return { shown: layout, shares: [] };
   return {
     shown: layout.filter((x) => !folded.has(x.id)),
-    shares: layout.filter((x) => folded.has(x.id) || parents.has(x.id)),
+    shares: layout.filter((x) => (x.twinOf && folded.has(x.id)) || parents.has(x.id)),
   };
 }
 
@@ -524,6 +526,23 @@ function purposeDemand(layout: DayInput["layout"], res: DayResult[]): Map<Purpos
       p.ridersPerDay += s.ridersPerDay;
       for (let k = 0; k < p.boardings.length; k++) p.boardings[k] += s.boardings[k];
       for (let q = 0; q < p.loads.length; q++) for (let j = 0; j < p.loads[q].length; j++) p.loads[q][j] += s.loads[q][j];
+      lines.delete(id);
+    }
+    // T-4897: fold each asymmetric exact line's return one-way line into its parent line
+    const byIdP = new Map(layout.map((x) => [x.id, x]));
+    for (const { id, stops, backOf } of layout) {
+      if (!backOf) continue;
+      const p = lines.get(backOf), s = lines.get(id), pl = byIdP.get(backOf);
+      if (!p || !s || !pl) continue;
+      p.ridersPerDay += s.ridersPerDay;
+      for (let j = 0; j < stops.length; j++) {
+        const k = pl.stops.indexOf(stops[j]);
+        if (k >= 0) p.boardings[k] += s.boardings[j];
+      }
+      if (pl.n === stops.length) {
+        const segN = pl.n - 1;
+        for (let q = 0; q < p.loads.length; q++) for (let j = 0; j < segN; j++) p.loads[q][segN + j] = s.loads[q][j];
+      }
       lines.delete(id);
     }
     out.set(key, { lines, stations });
@@ -735,6 +754,33 @@ function dayViewsOf(input: DayInput, day: DemandDay, res: DayResult[]): DayViews
         p.board![q][j] += s.board![q][j];
         p.alight![q][j] += s.alight![q][j];
         if (p.arrive && s.arrive) p.arrive[q][j] += s.arrive[q][j];
+      }
+      if (p.fareX && s.fareX) p.fareX[q] += s.fareX[q];
+      if (p.baseX && s.baseX) p.baseX[q] += s.baseX[q];
+    }
+    lines.delete(id);
+  }
+  // T-4897: fold each asymmetric exact line's return one-way line into its parent line
+  const byIdL = new Map(input.layout.map((x) => [x.id, x]));
+  for (const { id, stops, backOf } of input.layout) {
+    if (!backOf) continue;
+    const p = lines.get(backOf), s = lines.get(id), pl = byIdL.get(backOf);
+    if (!p || !s || !pl) continue;
+    p.ridersPerDay += s.ridersPerDay;
+    p.fullestPct = Math.max(p.fullestPct, s.fullestPct);
+    for (let j = 0; j < stops.length; j++) {
+      const k = pl.stops.indexOf(stops[j]);
+      if (k >= 0) p.boardings[k] += s.boardings[j];
+    }
+    for (let q = 0; q < p.loads.length; q++) {
+      if (pl.n === stops.length) {
+        const n0 = pl.n, segN = n0 - 1;
+        for (let j = 0; j < segN; j++) p.loads[q][segN + j] = s.loads[q][j];
+        for (let j = 0; j < n0; j++) {
+          p.board![q][n0 + j] = s.board![q][j];
+          p.alight![q][n0 + j] = s.alight![q][j];
+          if (p.arrive && s.arrive) p.arrive[q][n0 + j] = s.arrive[q][j];
+        }
       }
       if (p.fareX && s.fareX) p.fareX[q] += s.fareX[q];
       if (p.baseX && s.baseX) p.baseX[q] += s.baseX[q];

@@ -396,3 +396,337 @@ fn t5140_flexible_2n_exact_buttons_and_occupied_hints() {
     assert!(c_users.contains(&ca) && c_users.contains(&cb), "reached stations A and B reported");
     assert!(!c_users.contains(&cc), "unreached anchor station C on same piece not falsely reported");
 }
+
+/// Diamond corridor for T-4897: A - JA, north branch JA - N1 - N2 - JB, south branch JA - S1 - S2 - JB, JB - B.
+/// All double track, constructed.
+fn diamond() -> (TrackApi, [u32; 6]) {
+    let mut w = world();
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let ja = node(&mut w, 1000.0, 0.0, 0);
+    let n1 = node(&mut w, 2500.0, 1200.0, 0);
+    let n2 = node(&mut w, 4500.0, 1200.0, 0);
+    let s1 = node(&mut w, 2500.0, -1200.0, 0);
+    let s2 = node(&mut w, 4500.0, -1200.0, 0);
+    let jb = node(&mut w, 6000.0, 0.0, 0);
+    let b = node(&mut w, 7000.0, 0.0, 0);
+    let ea = edge(&mut w, a, ja, &[], 0).unwrap();
+    let eb = edge(&mut w, jb, b, &[], 0).unwrap();
+    edge(&mut w, ja, n1, &[(1500.0, 0.0), (1500.0, 1200.0)], 0).unwrap();
+    edge(&mut w, n1, n2, &[], 0).unwrap();
+    edge(&mut w, n2, jb, &[(5500.0, 1200.0), (5500.0, 0.0)], 0).unwrap();
+    edge(&mut w, ja, s1, &[(1500.0, 0.0), (1500.0, -1200.0)], 0).unwrap();
+    edge(&mut w, s1, s2, &[], 0).unwrap();
+    edge(&mut w, s2, jb, &[(5500.0, -1200.0), (5500.0, 0.0)], 0).unwrap();
+    for st in [a, n1, n2, s1, s2, b] {
+        station(&mut w, st, 200);
+    }
+    for st in [a, b] {
+        let mut sd = w.net.station_data(st).unwrap();
+        sd.at = crate::track::net::PlatformsAt::from(vec![
+            crate::track::net::PlatformAt::Slot(0),
+            crate::track::net::PlatformAt::Slot(1),
+        ]);
+        w.apply(Op::Station { node: st, data: Some(sd) }).unwrap();
+    }
+    let rh = w.net.right_hand;
+    for e in [ea, eb] {
+        let mut d = w.net.edge_data(e).unwrap();
+        d.tracks.set_slot_way(0, 3, rh);
+        d.tracks.set_slot_way(1, 3, rh);
+        w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+    }
+    let mut t = api();
+    t.set_cash(1e9);
+    t.w = w;
+    (t, [a, n1, n2, s1, s2, b])
+}
+
+/// T-4897: an exact line out by one route and back by another (different stop counts, different stations, or
+/// non-reversed order) runs, lists visits on both runs, builds spans for both, round-trips through save/load and
+/// copy_line, refuses deleting a return-only station, and switches cleanly back to simple with undo.
+#[test]
+fn t4897_asymmetric_exact_runs_save_copy_and_switch() {
+    let (mut t, [a, n1, n2, s1, s2, b]) = diamond();
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, n1, n2, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Asym".into()), 0, "{}", t.issues());
+    // Refused while still simple
+    assert_ne!(t.set_exact_back_stops(l, &[b, s1, a]), 0, "simple line refuses asymmetric back stops");
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    assert!(!t.line_exact_asymmetric(l));
+
+    // Different stop count: out [A, N1, N2, B] (4), back [B, S1, A] (3)
+    assert_eq!(t.set_exact_back_stops(l, &[b, s1, a]), 0, "{}", t.issues());
+    assert!(t.line_exact_asymmetric(l));
+    assert!(!t.line_broken(l));
+    assert!(t.w.net.line_constructed(l));
+    assert_eq!(t.line_run_stops(l), vec![a, n1, n2, b]);
+    assert_eq!(t.line_back_run_stops(l), vec![b, s1, a]);
+    assert!(t.line_back_stops(l).is_empty(), "asymmetric line uses back_run_stops, not parallel back_stops");
+
+    let visits: Vec<(u32, i32, u32, u32)> = t.line_visits(l).chunks_exact(4).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32, c[3] as u32)).collect();
+    assert_eq!(visits, vec![(0, 0, a, 1), (0, 1, n1, 1), (0, 2, n2, 1), (0, 3, b, 1), (1, -1, b, 1), (1, -1, s1, 1), (1, -1, a, 1)]);
+
+    let span = t.line_span(l);
+    assert_eq!(span.len(), crate::track::params::PERIOD_HOURS.len() * (4 + 3), "span carries n0 + n1 per period");
+    assert!(span.iter().all(|&v| v > 0.0), "all stops served on both runs: {span:?}");
+
+    // Return-only station S1 cannot be removed while the exact line stops there
+    assert_ne!(t.remove_station(s1), 0, "return-only station is in use");
+    assert!(t.issue_kinds().contains("StationInUse"), "{}", t.issue_kinds());
+
+    // Save / load round-trip preserves exact asymmetric runs
+    let bytes = t.save();
+    let mut loaded = api();
+    assert!(loaded.load(&bytes));
+    assert!(loaded.line_exact(l) && loaded.line_exact_asymmetric(l));
+    assert_eq!(loaded.line_run_stops(l), vec![a, n1, n2, b]);
+    assert_eq!(loaded.line_back_run_stops(l), vec![b, s1, a]);
+    assert_eq!(loaded.line_visits(l), t.line_visits(l));
+
+    // Copy preserves both runs
+    let copy = t.new_line_id();
+    assert_eq!(t.copy_line(l, copy, "Asym copy".into()), 0, "{}", t.issues());
+    assert!(t.line_exact(copy) && t.line_exact_asymmetric(copy));
+    assert_eq!(t.line_back_run_stops(copy), vec![b, s1, a]);
+
+    // Switching back to simple drops the asymmetric return; one undo restores both exact and asymmetric return
+    assert_eq!(t.set_line_exact(l, false), 0, "{}", t.issues());
+    assert!(!t.line_exact(l) && !t.line_exact_asymmetric(l));
+    assert_eq!(t.line_back_run_stops(l), vec![b, n2, n1, a]);
+    assert_eq!(t.undo(), 0, "{}", t.issues());
+    assert!(t.line_exact(l) && t.line_exact_asymmetric(l));
+    assert_eq!(t.line_back_run_stops(l), vec![b, s1, a]);
+
+    // Same count (4 vs 4), completely different intermediate stations: out [A, N1, N2, B], back [B, S2, S1, A]
+    assert_eq!(t.set_exact_runs(l, &[a, n1, n2, b], &[b, s2, s1, a]), 0, "{}", t.issues());
+    assert!(t.line_exact_asymmetric(l));
+    assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
+    let visits4: Vec<(u32, i32, u32)> = t.line_visits(l).chunks_exact(4).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32)).collect();
+    assert!(visits4.iter().filter(|v| v.0 == 1).all(|v| v.1 == -1), "same-count asymmetric back visits have place -1");
+
+    // Same stations in non-reversed order: out [A, N1, N2, B], back [B, N1, N2, A] (no common order!)
+    // (reachable via reversals at N1/N2 or direct loop)
+    assert_eq!(t.set_exact_runs(l, &[a, n1, n2, b], &[b, n1, n2, a]), 0, "{}", t.issues());
+    assert!(t.line_exact_asymmetric(l), "non-reversed same stations share no common order");
+    assert_eq!(t.line_back_run_stops(l), vec![b, n1, n2, a]);
+}
+
+/// T-4897: an asymmetric exact line packs for demand as two one-way lines (dir 1 marked `SPAN_PASS`) so trips are
+/// counted on both the outward route and the return route, while a symmetric exact line packs as one line.
+#[cfg(feature = "demand")]
+#[test]
+fn t4897_asymmetric_exact_line_packs_as_two_one_way_lines_for_demand() {
+    use crate::demand::api::DemandApi;
+    use crate::demand::network::{pack_track_for_demand, PERIODS};
+    use crate::demand::pack::{write, City};
+    use crate::track::span::SPAN_PASS;
+
+    let (mut t, [a, n1, n2, s1, _s2, b]) = diamond();
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, n1, n2, b], 10, 8, 6, 30.0, 180.0, 6, 0xff0000, "Asym".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+
+    // While symmetric: packs as ONE line, identical to simple
+    let sym = pack_track_for_demand(&t.w.net, &t.w.svc);
+    assert_eq!(sym.owners, vec![(l, 0)], "symmetric exact line packs as one line");
+    assert_eq!(sym.line_n, vec![4]);
+
+    // Switch to asymmetric: out [A, N1, N2, B] (4 stops), back [B, S1, A] (3 stops)
+    assert_eq!(t.set_exact_back_stops(l, &[b, s1, a]), 0, "{}", t.issues());
+    assert!(t.line_exact_asymmetric(l));
+
+    let packed = pack_track_for_demand(&t.w.net, &t.w.svc);
+    assert_eq!(packed.owners, vec![(l, 1), (l, 2)], "asymmetric exact line packs as two one-way lines");
+    assert_eq!(packed.line_n, vec![4, 3]);
+    assert_eq!(packed.stops.len(), 7);
+    assert_eq!(packed.tph.len(), 2 * PERIODS);
+    assert_eq!(packed.cars.len(), 2);
+
+    // Check span: dir 0 active (> 0), dir 1 disabled (SPAN_PASS) on BOTH one-way lines in every period
+    let nr = 2 * packed.stops.len(); // 2 * (4 + 3) = 14
+    assert_eq!(packed.span.len(), PERIODS * nr);
+    for q in 0..PERIODS {
+        let base = q * nr;
+        // Line 0 (4 stops): dir 0 = [0..4], dir 1 = [4..8]
+        assert!(packed.span[base..base + 4].iter().all(|&v| v > 0.0), "line 0 dir 0 active");
+        assert!(packed.span[base + 4..base + 8].iter().all(|&v| v == SPAN_PASS), "line 0 dir 1 disabled");
+        // Line 1 (3 stops): dir 0 = [8..11], dir 1 = [11..14]
+        assert!(packed.span[base + 8..base + 11].iter().all(|&v| v > 0.0), "line 1 dir 0 active");
+        assert!(packed.span[base + 11..base + 14].iter().all(|&v| v == SPAN_PASS), "line 1 dir 1 disabled");
+    }
+
+    // Build a small synthetic city with homes and jobs right at A, N1, N2, S1, B and solve commutes in DemandApi
+    let pts = [a, n1, n2, s1, b];
+    let city = City {
+        name: "diamond".into(),
+        h3: (0..pts.len() as u64).map(|i| 0x892a10000000000 + i).collect(),
+        x: pts.iter().map(|&st| t.w.net.node_x[st as usize] as f32).collect(),
+        y: pts.iter().map(|&st| t.w.net.node_y[st as usize] as f32).collect(),
+        pop: vec![40_000.0; pts.len()],
+        jobs: vec![40_000.0; pts.len()],
+        region: vec![],
+        gravity: None,
+    };
+    let (h, bin) = write(&city);
+    let mut d = DemandApi::new(&h, &bin).unwrap();
+    d.set_span(&packed.span);
+    d.set_network(&packed.st_xy, &packed.line_n, &packed.stops, &packed.times, &packed.tph, &packed.cars).unwrap();
+    assert!(d.solve(0), "demand solve succeeded");
+    let board = d.board(0);
+    let alight = d.alight(0);
+    assert_eq!(board.len(), nr);
+    assert_eq!(alight.len(), nr);
+
+    // Line 0 (outward A -> N1 -> N2 -> B): dir 0 carries riders; dir 1 carries NONE
+    let fwd_board: f32 = board[0..4].iter().sum();
+    let fwd_rev_board: f32 = board[4..8].iter().sum();
+    let fwd_rev_alight: f32 = alight[4..8].iter().sum();
+    assert!(fwd_board > 0.0, "outward run counts trips: {board:?}");
+    assert!(board[1] > 0.0 && alight[1] > 0.0, "north intermediate stop N1 has boardings & alightings: b={board:?} a={alight:?}");
+    assert!(board[2] > 0.0 && alight[2] > 0.0, "north intermediate stop N2 has boardings & alightings: b={board:?} a={alight:?}");
+    assert_eq!((fwd_rev_board, fwd_rev_alight), (0.0, 0.0), "outward one-way line's reverse dir carries zero riders");
+
+    // Line 1 (return B -> S1 -> A): dir 0 carries riders; dir 1 carries NONE
+    let back_board: f32 = board[8..11].iter().sum();
+    let back_rev_board: f32 = board[11..14].iter().sum();
+    let back_rev_alight: f32 = alight[11..14].iter().sum();
+    assert!(back_board > 0.0, "return run counts trips: {board:?}");
+    assert!(board[9] > 0.0 && alight[9] > 0.0, "south intermediate stop S1 has boardings & alightings: b={board:?} a={alight:?}");
+    assert_eq!((back_rev_board, back_rev_alight), (0.0, 0.0), "return one-way line's reverse dir carries zero riders");
+}
+
+/// T-4897: track and station edits refuse (`ExactStopInUse`) to drop or move an exact line's stored stop points
+/// (platform picks on 4-track, stand-in picks on split legs, and 2-track stations switched to 1-track), while simple
+/// lines re-pick as before and unrelated track edits still succeed.
+#[test]
+fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
+    use super::draw::TEMPLATE_SIDE;
+    use crate::track::compile::{WAY_AB, WAY_BA};
+
+    // Helper: 4-track corridor with 3 anchor stations A, B, C and a line stopping on inner eastbound track.
+    let make_quad = |exact: bool| -> (TrackApi, u32, u32, u32, u8) {
+        let mut b = api();
+        b.set_cash(1e9);
+        assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", b.issues());
+        let e4 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+        for (x, name) in [(600.0, "A"), (2000.0, "B"), (3400.0, "C")] {
+            assert_eq!(b.add_station_as(3, e4, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", b.issues());
+        }
+        let st_near = |api: &TrackApi, x: f64| {
+            let net = &api.w.net;
+            (0..net.node_count() as u32)
+                .filter(|&n| net.node_ok(n) && net.is_station(n))
+                .min_by(|&p, &q| (net.node_x[p as usize] - x).abs().total_cmp(&(net.node_x[q as usize] - x).abs()))
+                .unwrap()
+        };
+        let (sa, sb, sc) = (st_near(&b, 600.0), st_near(&b, 2000.0), st_near(&b, 3400.0));
+        // Add crossovers on both sides of B so a simple line CAN reroute to the other eastbound track
+        let e_mid = b.w.net.anchor_of(sb).unwrap().0;
+        let east_slots: Vec<u8> = b.w.net.slot_ways(e_mid).iter().enumerate().filter(|(_, &w)| w & WAY_AB != 0).map(|(s, _)| s as u8).collect();
+        assert_eq!(east_slots.len(), 2);
+        let l = b.new_line_id();
+        assert_eq!(b.set_line_with_trains(l, &[sa, sb, sc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+        let picked_place = b.w.net.line_plats(l).iter().find(|x| x.0 == sb && x.1 == 0).expect("stored eastbound pick at B").2;
+        let picked_slot = b.w.net.edge_recs[e_mid as usize].slot_of(picked_place).unwrap();
+        if exact {
+            assert_eq!(b.set_line_exact(l, true), 0, "{}", b.issues());
+        }
+        (b, l, sb, e_mid, picked_slot)
+    };
+
+    // 1. Flipping the exact line's picked track on 4-track refuses with ExactStopInUse
+    let (mut ex, l, _sb, e_mid, picked_slot) = make_quad(true);
+    let before = ex.save();
+    assert_ne!(ex.set_tracks_way(&[e_mid], &[picked_slot], &[2]), 0, "flipping exact line's track refused");
+    assert_eq!(ex.issue_kinds(), format!("ExactStopInUse:{l}"), "{}", ex.issue_kinds());
+    assert_eq!(ex.save(), before, "state unchanged after refusal");
+
+    // 2. Restricting the exact line's picked track's purpose away from it refuses with ExactStopInUse
+    let other = ex.new_line_id();
+    assert_eq!(ex.set_line_with_trains(other, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Other".into()), 0, "{}", ex.issues());
+    let before_p = ex.save();
+    assert_ne!(ex.set_tracks_purpose(&[e_mid], &[picked_slot], &[other], false), 0, "purpose barring exact line's platform refused");
+    assert_eq!(ex.issue_kinds(), format!("ExactStopInUse:{l}"), "{}", ex.issue_kinds());
+    assert_eq!(ex.save(), before_p, "state unchanged after purpose refusal");
+
+    // 3. Deleting the exact line's picked track refuses with ExactStopInUse
+    let before_d = ex.save();
+    assert_ne!(ex.delete_tracks(&[e_mid], &[picked_slot]), 0, "deleting exact line's picked track refused");
+    assert_eq!(ex.issue_kinds(), format!("ExactStopInUse:{l}"), "{}", ex.issue_kinds());
+    assert_eq!(ex.save(), before_d, "state unchanged after delete refusal");
+
+    // 4. Making an unused track two-way and deleting an unused track both SUCCEED without moving `l`'s stop points
+    let used_keys: Vec<u8> = ex.w.net.line_plats(l).iter().map(|x| x.2).collect();
+    let unused_slot = ex.w.net.edge_recs[e_mid as usize]
+        .recs()
+        .iter()
+        .enumerate()
+        .find(|(_, r)| !used_keys.contains(&r.key))
+        .expect("unused slot")
+        .0 as u8;
+    let plats_before = ex.w.net.line_plats(l).to_vec();
+    assert_eq!(ex.set_tracks_way(&[e_mid], &[unused_slot], &[3]), 0, "editing unrelated track way succeeds: {}", ex.issues());
+    assert_eq!(ex.w.net.line_plats(l), plats_before.as_slice(), "exact line's stored stop points unchanged");
+    assert_eq!(ex.delete_tracks(&[e_mid], &[unused_slot]), 0, "deleting unrelated track succeeds: {}", ex.issues());
+    assert!(!ex.line_broken(l));
+    assert_eq!(ex.w.net.line_plats(l), plats_before.as_slice(), "exact line's stored stop points still unchanged");
+
+    // Contrast: on a simple line, flipping its track moves it onto the other eastbound track instead of refusing
+    let (mut sm, ls, _, e_mid_s, slot_s) = make_quad(false);
+    assert_eq!(sm.set_tracks_way(&[e_mid_s], &[slot_s], &[2]), 0, "simple line reroutes to other eastbound track: {}", sm.issues());
+    assert!(!sm.line_broken(ls));
+
+    // 6. Split one-way legs with stored stand-in pick (N -> S): exact line refuses flipping S's leg or removing S,
+    // while a simple line lets remove_station(S) drop the pick via pick_ops.
+    let (mut pe, [e0, e1, n, s]) = super::oneleg_tests::pair(true, 40.0);
+    let me = super::oneleg_tests::new_line(&mut pe, &[e0, n, e1]);
+    assert_eq!(pe.w.net.line_picks(me), &[(n, s)], "stand-in pick stored");
+    assert_eq!(pe.set_line_exact(me, true), 0, "{}", pe.issues());
+    let s_edge = pe.w.net.anchor_of(s).map(|a| a.0).unwrap_or_else(|| pe.w.net.node_ports[s as usize].end[0] >> 1);
+    let cur_way = pe.edge_way(s_edge);
+    let flip_way = if cur_way == 1 { 2 } else { 1 };
+    let before_s = pe.save();
+    assert_ne!(pe.set_edge_oneway(s_edge, flip_way), 0, "flipping stand-in leg refused on exact line");
+    assert_eq!(pe.issue_kinds(), format!("ExactStopInUse:{me}"), "{}", pe.issue_kinds());
+    assert_eq!(pe.save(), before_s);
+    assert_ne!(pe.remove_station(s), 0, "removing stand-in station refused on exact line");
+    assert_eq!(pe.issue_kinds(), format!("ExactStopInUse:{me}"), "{}", pe.issue_kinds());
+    assert_eq!(pe.save(), before_s);
+
+    let (mut ps, [e0s, e1s, ns, ss]) = super::oneleg_tests::pair(true, 40.0);
+    let ms = super::oneleg_tests::new_line(&mut ps, &[e0s, ns, e1s]);
+    assert_eq!(ps.w.net.line_picks(ms), &[(ns, ss)]);
+    assert_eq!(ps.remove_station(ss), 0, "simple line drops stand-in pick when station removed: {}", ps.issues());
+    assert!(ps.w.net.line_picks(ms).is_empty());
+
+    // 7. 2-track station switched to 1-track: refused on an exact line stopping both ways, allowed on a simple line.
+    let make_two = |exact: bool| -> (TrackApi, u32, u32) {
+        let mut w = world();
+        let a_n = node(&mut w, 0.0, 0.0, 0);
+        let m_n = node(&mut w, 1500.0, 0.0, 0);
+        let b_n = node(&mut w, 3000.0, 0.0, 0);
+        edge(&mut w, a_n, m_n, &[], 0).unwrap();
+        edge(&mut w, m_n, b_n, &[], 0).unwrap();
+        for st in [a_n, m_n, b_n] {
+            station(&mut w, st, 200);
+        }
+        let mut t = api();
+        t.set_cash(1e9);
+        t.w = w;
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &[a_n, m_n, b_n], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+        if exact {
+            assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        }
+        (t, l, m_n)
+    };
+    let (mut te, le, me_node) = make_two(true);
+    let before_2 = te.save();
+    assert_ne!(te.set_station_tracks(me_node, true), 0, "switching 2-track station to 1-track refused on exact line");
+    assert_eq!(te.issue_kinds(), format!("ExactStopInUse:{le}"), "{}", te.issue_kinds());
+    assert_eq!(te.save(), before_2);
+
+    let (mut ts, _ls, ms_node) = make_two(false);
+    assert_eq!(ts.set_station_tracks(ms_node, true), 0, "simple line allows switching station to 1-track: {}", ts.issues());
+    let _ = WAY_BA;
+}

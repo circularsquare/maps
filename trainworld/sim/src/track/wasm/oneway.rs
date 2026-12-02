@@ -566,6 +566,15 @@ impl TrackApi {
         hit.dedup();
         let lines: Vec<(u32, Vec<u32>, Vec<PathEntry>, bool, Vec<(u32, u8)>)> = hit.iter().map(|&l| (l, net.line_stops(l).to_vec(), net.line_path(l).to_vec(), net.line_runs_once(l), net.line_ones(l).to_vec())).collect();
         let was: Vec<Option<Vec<PathEntry>>> = lines.iter().map(|x| net.back_path(x.0)).collect();
+        // T-4897: capture asymmetric exact lines' return stop lists and exact lines' stored stop points before sketching.
+        let asym_back: Vec<Option<Vec<u32>>> = lines
+            .iter()
+            .map(|x| net.exact_asymmetric(x.0).then(|| net.line_back[x.0 as usize].as_ref().unwrap().stops.clone()))
+            .collect();
+        let exact_was: Vec<Option<(Vec<(u32, u32)>, Vec<(u32, u8, u8)>, Vec<(u32, u8, u8)>)>> = lines
+            .iter()
+            .map(|x| net.line_exact[x.0 as usize].then(|| (net.line_picks(x.0).to_vec(), net.line_plats(x.0).to_vec(), net.line_places(x.0))))
+            .collect();
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
         // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
         let broken: Vec<bool> = lines.iter().map(|x| net.line_broken.get(x.0 as usize).copied().unwrap_or(false)).collect();
@@ -574,29 +583,104 @@ impl TrackApi {
         let net = &self.w.net;
         let mut rows = vec![];
         let mut moves = vec![];
+        let mut exact_err: Option<Issue> = None;
         for (k, (l, stops, path, once, ones)) in lines.into_iter().enumerate() {
             // (T-3973: and on no track open only to other lines)
-            let open = net.line_rules(l).line;
+            let rules = net.line_rules(l).with_ones(&ones);
+            let open = rules.line;
             let fwd_ok = path.iter().all(|&p| net.dir_ok(p) && net.open_to(p, open));
-            let new = if fwd_ok { Some(path.clone()) } else { net.route_hops(&stops, net.line_rules(l).with_ones(&ones)).ok() };
+            let new = if fwd_ok { Some(path.clone()) } else { net.route_hops(&stops, rules).ok() };
+            let back_after = |np: &[PathEntry]| -> Option<(Vec<u32>, Vec<PathEntry>)> {
+                if let Some(bs) = &asym_back[k] {
+                    if let Some(kb) = net.kept_back(l) {
+                        return Some((kb.stops.clone(), kb.path.clone()));
+                    }
+                    let tram = net.stops_tram(&stops) || net.stops_tram(bs) || net.path_tram(np);
+                    return net.route_hops_t(bs, rules.for_run(1), tram).ok().map(|bp| (bs.clone(), bp));
+                }
+                net.back_run_with(&stops, np, rules, net.line_picks(l))
+            };
             // (a loop the edit leaves no way back round runs one way, T-3835)
-            let new = new.filter(|np| once || net.runs_once(l, &stops, np) || net.back_path_of(&stops, np, net.line_rules(l).with_ones(&ones)).is_some());
+            let new = new.filter(|np| once || net.runs_once(l, &stops, np) || back_after(np).is_some());
             // T-3662: and it still passes every check a line does (a one-way station's place among its stops), or it
             // would go broken quietly: kept as it is, as the line is checked (its kept return too); rerouted, its
             // new path
-            let new = new.filter(|np| if *np == path { net.check_line(l).is_ok() } else { net.check_route(l, &stops, np, once || net.runs_once(l, &stops, np)).is_ok() });
+            let new = new.filter(|np| {
+                if asym_back[k].is_some() {
+                    if *np == path && net.kept_back(l).is_some() {
+                        net.check_line(l).is_ok()
+                    } else {
+                        back_after(np).is_some()
+                    }
+                } else if *np == path {
+                    net.check_line(l).is_ok()
+                } else {
+                    net.check_route(l, &stops, np, once || net.runs_once(l, &stops, np)).is_ok()
+                }
+            });
+            // T-4897: an exact line's stored stop points refuse a track edit that would drop or move them.
+            if !broken[k] {
+                if let Some((was_picks, was_plats, was_places)) = &exact_was[k] {
+                    if !was_picks.is_empty() {
+                        if let Some(&gone) = net.picks_gone(l).first() {
+                            exact_err = Some(Issue::ExactStopInUse { line: l, node: gone });
+                            break;
+                        }
+                    }
+                    let now_places = new.as_ref().map(|np| {
+                        let mut out = net.run_places(&stops, np, rules);
+                        if !(once || net.runs_once(l, &stops, np)) {
+                            if let Some((own, bp)) = back_after(np) {
+                                out.extend(net.run_places(&own, &bp, rules));
+                            }
+                        }
+                        out
+                    });
+                    for &(st, side, place) in was_plats {
+                        if !keep && net.anchor_of(st).is_none() {
+                            continue;
+                        }
+                        let still_serves = net.node_ok(st)
+                            && net.is_station(st)
+                            && net.side_places(st, side).contains(&place)
+                            && net.anchor_of(st).map_or(true, |(e, _)| net.key_open_to(e, place, open));
+                        let still_stops = now_places.as_ref().is_some_and(|p| p.contains(&(st, side, place)));
+                        if !still_serves || !still_stops {
+                            exact_err = Some(Issue::ExactStopInUse { line: l, node: st });
+                            break;
+                        }
+                    }
+                    if exact_err.is_some() {
+                        break;
+                    }
+                    for &(st, side, _place) in was_places {
+                        if was_plats.iter().any(|x| x.0 == st && x.1 == side) {
+                            continue;
+                        }
+                        let still_stops = net.node_ok(st)
+                            && net.is_station(st)
+                            && now_places.as_ref().is_some_and(|p| p.iter().any(|x| x.0 == st && x.1 == side));
+                        if !still_stops {
+                            exact_err = Some(Issue::ExactStopInUse { line: l, node: st });
+                            break;
+                        }
+                    }
+                    if exact_err.is_some() {
+                        break;
+                    }
+                }
+            }
             if new.is_none() && broken[k] {
                 continue;
             }
             if let (Some(np), Some(was)) = (&new, &plats[k]) {
-                let rules = net.line_rules(l).with_ones(&ones);
-                let back = if once { None } else { net.back_run_with(&stops, np, rules, net.line_picks(l)) };
+                let back = if once { None } else { back_after(np) };
                 if let Some(s) = net.stops_at(&stops, np, rules, net.line_picks(l), back).and_then(|now| was.moved_at(&now)) {
                     moves.push((l, s));
                 }
             }
             let moved = match &new {
-                Some(np) => *np != path || (!once && net.back_path_of(&stops, np, net.line_rules(l).with_ones(&ones)) != was[k]),
+                Some(np) => *np != path || (!once && back_after(np).map(|b| b.1) != was[k]),
                 None => true,
             };
             if moved {
@@ -604,6 +688,9 @@ impl TrackApi {
             }
         }
         self.w.unsketch(inv);
+        if let Some(err) = exact_err {
+            return Err(err);
+        }
         Ok((op, rows, moves))
     }
 

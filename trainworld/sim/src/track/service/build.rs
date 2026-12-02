@@ -297,9 +297,11 @@ fn build_on(net: &Network, l: u32, stops: &[u32], path: &[PathEntry], running: b
     }
     ls.kind = net.loop_kind(stops, path);
     ls.one_way = net.runs_once(l, stops, path);
+    ls.asymmetric = !ls.one_way && stops == net.line_stops(l) && path == net.line_path(l) && net.exact_asymmetric(l);
     // T-3348: the platforms each run stops at
     let ways = net.way_stops(stops, path, net.line_rules(l), net.line_picks(l)).unwrap_or_default();
-    let min_plat = stops.iter().chain(&ways.0).chain(&ways.1).map(|&s| net.platform_len(s)).min().unwrap_or(0) as f64;
+    let back_st: &[u32] = if ls.asymmetric { net.line_back.get(l as usize).and_then(|b| b.as_ref()).map_or(&[], |b| &b.stops) } else { &[] };
+    let min_plat = stops.iter().chain(&ways.0).chain(&ways.1).chain(back_st).map(|&s| net.platform_len(s)).min().unwrap_or(0) as f64;
     let fit = (min_plat / CAR_LEN).floor().max(1.0) as u32;
     let want = net.line_cars[l as usize] as u32;
     ls.cars = if want == 0 { fit } else { want.min(fit) };

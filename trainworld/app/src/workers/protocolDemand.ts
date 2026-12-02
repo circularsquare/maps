@@ -114,6 +114,9 @@ export interface SnapshotLine {
   /** T-3978: per run and stop (`run * n + k`, as `span` without periods), the island platform id (0 for none) from
    * `TrackApi.demand_islands`; absent when no stop of the line is on an island */
   islands?: number[];
+  /** T-4897: for an exact line whose two runs share no common stop order, run 1 in its travel order, packed by
+   * demand as a second one-way line so trips are counted on both runs; absent for symmetric lines */
+  backRun?: { stops: number[]; hopS: number[][]; dwellS: number[][]; hopKm: number[]; passFares?: number[][]; span?: number[]; gaps?: number[]; islands?: number[] };
 }
 
 // ---------- demand workers: a small pool per city (T-026), later one long-distance ----------

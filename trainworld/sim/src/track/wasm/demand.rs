@@ -145,7 +145,7 @@ impl TrackApi {
             if !ls.running || ls.is_bus() || ls.stale(net) {
                 continue;
             }
-            let n = ls.stops.len();
+            let n0 = ls.run_stop_count(0);
             let circle = ls.kind == LoopKind::Circle;
             for r in 0..2 {
                 if r == 1 && ls.one_way {
@@ -155,8 +155,9 @@ impl TrackApi {
                 if run.segs.is_empty() {
                     continue;
                 }
+                let nr = ls.run_stop_count(r);
                 let last = *run.segs.last().unwrap();
-                for (k, &idx) in run.stop_idx.iter().enumerate().take(n) {
+                for (k, &idx) in run.stop_idx.iter().enumerate().take(nr) {
                     if run.passes(k) {
                         continue;
                     }
@@ -178,7 +179,8 @@ impl TrackApi {
                     };
                     if let Some(sp) = sp {
                         if let Some(&isl) = plat_island.get(&sp.platform) {
-                            out.extend([l as u32, (r * n + k) as u32, isl]);
+                            let place = if r == 0 { k } else { n0 + k };
+                            out.extend([l as u32, place as u32, isl]);
                         }
                     }
                 }

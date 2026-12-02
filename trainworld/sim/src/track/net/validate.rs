@@ -402,18 +402,40 @@ impl Network {
         let circle = self.loop_kind(stops, path) == LoopKind::Circle;
         let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
         let fwd = self.run_passes(path, &idx, circle);
-        let rev = match back {
+        let rev_raw = match back {
             Some((rs, b)) => {
                 let nodes: Vec<u32> = std::iter::once(self.path_nodes(b[0]).0).chain(b.iter().map(|&p| self.path_nodes(p).1)).collect();
                 let ra = self.match_run(&nodes, rs, &self.stop_reversals(b), rules, b).map(|m| m.0).ok_or(Issue::LinePath { line: l })?;
-                let mut r = self.run_passes(b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle);
-                r.reverse();
-                Some(r)
+                Some((rs, self.run_passes(b, &ra.into_iter().map(|k| k as u32).collect::<Vec<_>>(), circle)))
             }
             None => None,
         };
         let n = stops.len();
         let turns = self.path_reversals(path);
+        if rev_raw.as_ref().is_some_and(|(rs, _)| rs.len() != n) || self.exact_asymmetric(l) {
+            for j in 0..n {
+                let end = j == 0 || j + 1 == n || turns.contains(&at[j]);
+                let back_stops_here = rev_raw.as_ref().is_some_and(|(rs, r)| rs.iter().zip(r).any(|(&s, &p)| s == stops[j] && !p));
+                if (fwd[j] && !back_stops_here) || (end && fwd[j]) {
+                    return Err(Issue::OneTrackStop { line: l, node: stops[j] });
+                }
+            }
+            if let Some((rs, r)) = &rev_raw {
+                let rn = rs.len();
+                for k in 0..rn {
+                    let end = k == 0 || k + 1 == rn;
+                    let fwd_stops_here = stops.iter().zip(&fwd).any(|(&s, &p)| s == rs[k] && !p);
+                    if (r[k] && !fwd_stops_here) || (end && r[k]) {
+                        return Err(Issue::OneTrackStop { line: l, node: rs[k] });
+                    }
+                }
+            }
+            return Ok(());
+        }
+        let rev = rev_raw.map(|(_, mut r)| {
+            r.reverse();
+            r
+        });
         for j in 0..n {
             // a turn back partway arrives on the same track both ways
             let end = j == 0 || j + 1 == n || turns.contains(&at[j]);

@@ -125,6 +125,9 @@ pub struct LineSvc {
     pub kind: LoopKind,
     /// T-2981: a loop run one way: run 1 carries no trains (`Lattice::off` infinite).
     pub one_way: bool,
+    /// T-4897: an exact rail line whose two runs share no common stop order (`Network::exact_asymmetric`),
+    /// packed for demand as two one-way lines so trips are counted on both runs.
+    pub asymmetric: bool,
     pub runs: [Run; 2],
     pub cars: u32,
     pub train_len: f64,
@@ -179,11 +182,47 @@ impl LineSvc {
     pub fn is_bus(&self) -> bool {
         self.bus.is_some()
     }
+    /// T-4897: number of stops on run `r` (equals `stops.len()` for every symmetric line, bus and ferry;
+    /// may differ on run 1 of an asymmetric exact line).
+    #[inline]
+    pub fn run_stop_count(&self, r: usize) -> usize {
+        if self.is_bus() {
+            self.stops.len()
+        } else {
+            let m = self.runs.get(r).map_or(0, |run| run.stop_idx.len());
+            if m > 0 { m } else { self.stops.len() }
+        }
+    }
+    /// T-4897: flat index into `line_span` / `shared_gaps` for period `q`, run `r`, stop `k`.
+    /// Equals `(q * 2 + r) * n + k` whenever both runs have `n` stops.
+    #[inline]
+    pub fn span_slot(&self, q: usize, r: usize, k: usize) -> usize {
+        let n0 = self.run_stop_count(0);
+        let n1 = self.run_stop_count(1);
+        q * (n0 + n1) + if r == 0 { 0 } else { n0 } + k
+    }
+    /// T-4897: total entries in `line_span` across all periods (`PERIOD_HOURS.len() * (n0 + n1)`).
+    #[inline]
+    pub fn span_len(&self) -> usize {
+        PERIOD_HOURS.len() * (self.run_stop_count(0) + self.run_stop_count(1))
+    }
     /// T-4013, T-4333: what riders may do at run `r`'s `k`-th stop (in run `r`'s travel order):
     /// 0 both, `BOARD_ONLY` (1), or `ALIGHT_ONLY` (2).
     #[inline]
     pub fn stop_only_at(&self, r: usize, k: usize) -> u8 {
-        let idx = if r == 0 { k } else { self.stops.len().saturating_sub(1).saturating_sub(k) };
+        if self.only.is_empty() {
+            return 0;
+        }
+        let idx = if r == 0 {
+            k
+        } else if self.asymmetric {
+            match self.stop_node(1, k).and_then(|s| self.stops.iter().position(|&x| x == s)) {
+                Some(i) => i,
+                None => return 0,
+            }
+        } else {
+            self.stops.len().saturating_sub(1).saturating_sub(k)
+        };
         let packed = self.only.get(idx).copied().unwrap_or(0);
         if r == 0 { packed & 3 } else { (packed >> 2) & 3 }
     }

@@ -458,10 +458,21 @@ impl TrackApi {
     /// T-3348: the stations the return run stops at, first stop to last (the order of `line_stops`),
     /// where one is not the line's own stop (a platform on its own track beside it); else empty.
     pub fn line_back_stops(&self, id: u32) -> Vec<u32> {
-        let Some(ls) = self.svc_line(id).filter(|l| !l.is_bus()) else { return vec![] };
+        let Some(ls) = self.svc_line(id).filter(|l| !l.is_bus() && !l.asymmetric) else { return vec![] };
         let n = ls.runs[1].stop_idx.len();
         let back: Vec<u32> = (0..n).rev().filter_map(|k| ls.stop_node(1, k)).collect();
         if back.len() != ls.stops.len() || back == ls.stops { vec![] } else { back }
+    }
+    /// T-4897: whether exact rail line `id` has two runs with no common stop order (`LineSvc::asymmetric`),
+    /// packed for demand as two one-way lines.
+    pub fn line_exact_asymmetric(&self, id: u32) -> bool {
+        self.svc_line(id).map_or_else(|| self.w.net.exact_asymmetric(id), |ls| ls.asymmetric)
+    }
+    /// T-4897: run 1's stop stations in run 1's travel order (`LineSvc::stop_node`), for asymmetric exact lines;
+    /// empty for a bus, ferry or one-way line.
+    pub fn line_back_run_stops(&self, id: u32) -> Vec<u32> {
+        let Some(ls) = self.svc_line(id).filter(|l| !l.is_bus() && !l.one_way) else { return vec![] };
+        (0..ls.runs[1].stop_idx.len()).filter_map(|k| ls.stop_node(1, k)).collect()
     }
     /// T-3960: the stations the forward run stops at, first stop to last, where one is not the line's own stop (a
     /// stored pick: the other leg of a split, or the station beside a one-track station, T-3348); else empty. As

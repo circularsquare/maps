@@ -290,7 +290,7 @@ pub fn stop_phi(deps: &[f64]) -> [f32; PERIODS] {
 pub fn stop_deps(ls: &LineSvc, lat: &Lattice, mv: &[Move], r: usize) -> Vec<Vec<f64>> {
     let mut first = vec![];
     lattice_deps_local_moved(lat, mv, r, DAY, 2.0 * DAY, &mut first);
-    (0..ls.stops.len())
+    (0..ls.run_stop_count(r))
         .map(|k| {
             let mut deps: Vec<f64> = first.iter().map(|&(d, lev, _, _)| (d + ls.runs[r].prof[lev as usize].dep.get(k).copied().unwrap_or(0.0)).rem_euclid(DAY)).collect();
             deps.sort_by(f64::total_cmp);
@@ -299,20 +299,19 @@ pub fn stop_deps(ls: &LineSvc, lat: &Lattice, mv: &[Move], r: usize) -> Vec<Vec<
         .collect()
 }
 
-/// A line's `phi`, `[(period * 2 + run) * n + stop]` with each run's stops in its travel order (the
-/// boarding account's layout), from its steady pattern `lat`, with demand's marks
-/// (`demand::network::stop_span`): `SPAN_PASS` at a stop the run passes on the other track (T-3332),
-/// where demand boards and alights nobody; at a stop of `LineSvc::only` (T-4013) `SPAN_NO_BOARD`, or
-/// `SPAN_NO_ALIGHT` plus the share.
+/// A line's `phi`, `[(period * 2 + run) * n + stop]` (or `period * (n0 + n1) + run_off + stop` for
+/// an asymmetric exact line, T-4897) with each run's stops in its travel order (the boarding account's
+/// layout), from its steady pattern `lat`, with demand's marks (`demand::network::stop_span`):
+/// `SPAN_PASS` at a stop the run passes on the other track (T-3332), where demand boards and alights
+/// nobody; at a stop of `LineSvc::only` (T-4013) `SPAN_NO_BOARD`, or `SPAN_NO_ALIGHT` plus the share.
 pub fn line_span(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> Vec<f32> {
     use crate::track::net::{ALIGHT_ONLY, BOARD_ONLY};
-    let n = ls.stops.len();
-    let mut out = vec![0.0f32; PERIODS * 2 * n];
+    let mut out = vec![0.0f32; ls.span_len()];
     for r in 0..2 {
         for (k, deps) in stop_deps(ls, lat, mv, r).iter().enumerate() {
             let only = ls.stop_only_at(r, k);
             for (q, phi) in stop_phi(deps).into_iter().enumerate() {
-                out[(q * 2 + r) * n + k] = match only {
+                out[ls.span_slot(q, r, k)] = match only {
                     _ if ls.runs[r].passes(k) => SPAN_PASS,
                     ALIGHT_ONLY => SPAN_NO_BOARD,
                     BOARD_ONLY => SPAN_NO_ALIGHT + phi,
@@ -335,6 +334,9 @@ pub fn span_key(ls: &LineSvc, lat: &Lattice, mv: &[Move]) -> u64 {
         }
     };
     add(ls.stops.len() as u64);
+    if ls.asymmetric {
+        add(ls.run_stop_count(1) as u64 | (1 << 42));
+    }
     for lev in 0..SLOTS {
         add(lat.tph[lev].to_bits() as u64);
         add(lat.off[lev].to_bits());
