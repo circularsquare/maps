@@ -9,7 +9,7 @@ use crate::track::net::PathEntry;
 use std::f64::consts::PI;
 
 use super::compile::{WAY_AB, WAY_BA};
-use super::net::{match_stops, path_dir, path_edge, Arrived, Network, RoutedBack, StopRules};
+use super::net::{entry, match_stops, path_dir, path_edge, path_key, path_part, with_part, Arrived, Network, RoutedBack, StopRules};
 use super::platgoal::HopEnds;
 
 /// Riders change on foot between stations up to this far apart (demand `Params::xfer_walk_m`),
@@ -901,6 +901,74 @@ impl Network {
             && ((rules.plats.is_empty() && !rules.vias.iter().any(|v| v.run == 1)) || self.partner_back(stops, path, rules, picks).is_ok())
     }
 
+    /// T-5181: when `partner_back` falls back to `routed_back` on a 3+ track line (e.g. because one terminus already has a
+    /// `way = 3` turnback stub whose paired slot lost `Track::partner`), prefer the forward path's partner track at every
+    /// stop that has no valid platform pick on its return side, so `Aim::tied`'s running-side tie-break never jumps the
+    /// return run across tracks onto the opposite outer pair.
+    fn back_partner_plats(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, ret_stops: &[u32]) -> Vec<(u32, u8, u8)> {
+        if path.is_empty() || !ret_stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
+            return vec![];
+        }
+        let mut out: Vec<(u32, u8, u8)> = rules
+            .plats
+            .iter()
+            .copied()
+            .filter(|&(s, side, p)| self.node_ok(s) && side < 2 && self.side_places(s, side).contains(&p))
+            .collect();
+        let sn = self.stop_nodes_for(path, stops);
+        let Some((at, _)) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr) else {
+            return vec![];
+        };
+        let first_ret = ret_stops.first().copied();
+        let mut added = false;
+        for (j, &s) in stops.iter().enumerate() {
+            if !self.node_ok(s) || !self.by_track(s) || !ret_stops.contains(&s) {
+                continue;
+            }
+            let k = at[j];
+            let is_start = Some(s) == first_ret;
+            let p_fwd = if is_start {
+                if k > 0 { sn.arr[k - 1] } else { path[0] }
+            } else if k < sn.arr.len() {
+                sn.arr[k]
+            } else {
+                path[0]
+            };
+            let e = path_edge(p_fwd);
+            if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 {
+                continue;
+            }
+            let dir_ret = 1 - path_dir(p_fwd);
+            let ret_entry = self.partner_entry(p_fwd).or_else(|| {
+                let recs = &self.edge_recs[e as usize];
+                let s0 = recs.slot_of(path_key(p_fwd))? as usize;
+                let ways = self.slot_ways(e);
+                let want_bit = if dir_ret == 0 { WAY_AB } else { WAY_BA };
+                let cand = (ways.len() % 2 == 0)
+                    .then_some(s0 ^ 1)
+                    .filter(|&x| x < ways.len() && ways[x] & want_bit != 0)
+                    .or_else(|| (0..ways.len()).filter(|&x| x != s0 && ways[x] == (WAY_AB | WAY_BA)).min_by_key(|&x| x.abs_diff(s0)));
+                let mate = cand?;
+                Some(with_part(entry(e, recs.recs()[mate].key, dir_ret), path_part(p_fwd)))
+            });
+            let Some(ret) = ret_entry else { continue };
+            let got = if is_start {
+                self.leave_side(ret)
+                    .and_then(|side| Some((side, self.platform_place(s, self.first_stop_point(s, ret)?.platform)?)))
+            } else {
+                self.arrive_side(ret)
+                    .and_then(|side| Some((side, self.arrive_place(s, side, self.track_of(ret)?)?)))
+            };
+            let Some((side, place)) = got else { continue };
+            let places = self.side_places(s, side);
+            if places.len() > 1 && places.contains(&place) && !out.iter().any(|x| x.0 == s && x.1 == side) {
+                out.push((s, side, place));
+                added = true;
+            }
+        }
+        if added { out } else { vec![] }
+    }
+
     /// The return run routed through the network where the partner lookup fails (`own`: run 1's stops in its order):
     /// the route through them, else through the line's own stops reversed.
     fn routed_back(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, own: Vec<u32>) -> Option<(Vec<u32>, Vec<PathEntry>)> {
@@ -908,6 +976,31 @@ impl Network {
         let back_rules = rules.for_run(1);
         // T-3889: a tram line's, or a stretch of one on tram track
         let tram = self.stops_tram(stops) || self.path_tram(path);
+        let paired_own = self.back_partner_plats(stops, path, rules, &own);
+        let paired_rs = if own != rs { self.back_partner_plats(stops, path, rules, &rs) } else { vec![] };
+        let try_from = |ret_stops: &[u32], paired: &[(u32, u8, u8)], last: PathEntry, fwd_revs: usize| -> Option<Vec<PathEntry>> {
+            if !paired.is_empty() {
+                if let Ok(p) = self.route_hops_from(ret_stops, StopRules { plats: paired, ..back_rules }, tram, crate::track::net::Arrived::On(last)) {
+                    if self.path_reversals(&p).len() <= fwd_revs {
+                        return Some(p);
+                    }
+                }
+            }
+            if let Ok(p) = self.route_hops_from(ret_stops, back_rules, tram, crate::track::net::Arrived::On(last)) {
+                if self.path_reversals(&p).len() <= fwd_revs {
+                    return Some(p);
+                }
+            }
+            None
+        };
+        let try_plain = |ret_stops: &[u32], paired: &[(u32, u8, u8)]| -> Option<Vec<PathEntry>> {
+            if !paired.is_empty() {
+                if let Ok(p) = self.route_hops_t(ret_stops, StopRules { plats: paired, ..back_rules }, tram) {
+                    return Some(p);
+                }
+            }
+            self.route_hops_t(ret_stops, back_rules, tram).ok()
+        };
         // T-5049: for an open line whose forward run's last entry can physically reverse (`way == 3`), route the
         // return from that arrival so trains run over the real turnback crossover. Never applies to closed circle loops
         // (whose return runs the opposite way round the circle). Far-side tail-track turnbacks are stored explicitly in
@@ -916,26 +1009,22 @@ impl Network {
             if let Some(&last) = path.last() {
                 if self.turns_from(last).next().is_some() {
                     let fwd_revs = self.path_reversals(path).len();
-                    if let Ok(p) = self.route_hops_from(&own, back_rules, tram, crate::track::net::Arrived::On(last)) {
-                        if self.path_reversals(&p).len() <= fwd_revs {
-                            return Some((own, p));
-                        }
+                    if let Some(p) = try_from(&own, &paired_own, last, fwd_revs) {
+                        return Some((own, p));
                     }
                     if own != rs {
-                        if let Ok(p) = self.route_hops_from(&rs, back_rules, tram, crate::track::net::Arrived::On(last)) {
-                            if self.path_reversals(&p).len() <= fwd_revs {
-                                return Some((rs, p));
-                            }
+                        if let Some(p) = try_from(&rs, &paired_rs, last, fwd_revs) {
+                            return Some((rs, p));
                         }
                     }
                 }
             }
         }
-        if let Ok(p) = self.route_hops_t(&own, back_rules, tram) {
+        if let Some(p) = try_plain(&own, &paired_own) {
             return Some((own, p));
         }
         if own != rs {
-            if let Ok(p) = self.route_hops_t(&rs, back_rules, tram) {
+            if let Some(p) = try_plain(&rs, &paired_rs) {
                 return Some((rs, p));
             }
         }

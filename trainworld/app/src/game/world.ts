@@ -58,6 +58,10 @@ const TURNBACK_OPS = new Set<EditOp["op"]>([
   "dropStop", "endLineAt", "orderStops", "sortStops", "lineExact",
   "lineVia", "dropVia", "turnEnd", "openLoop", "stopPassed", "linePairs", "stopPick",
 ]);
+/** Stop/route edits whose success supersedes any prior error notice in `ToolNotes` (T-5181). */
+const CLEAR_BAD_OPS = new Set<EditOp["op"]>([
+  ...TURNBACK_OPS, "moveVia", "busHandStop", "acceptCrossoverOffer", "finalizeLineCrossovers",
+]);
 
 /** T-1659: told of every refusal (map/buildSound.ts plays the knock). */
 let onRefuse: (() => void) | null = null;
@@ -73,6 +77,11 @@ export function knock() {
 export function say(text: string, bad = false) {
   if (bad) onRefuse?.();
   notice.value = { text, bad, at: performance.now() };
+}
+
+/** Clear a stale error notice (e.g. once a stop edit succeeds or the player leaves Edit stops, T-5181). */
+export function clearBadNotice() {
+  if (notice.peek()?.bad) notice.value = null;
 }
 
 /** Edits sent other than fares, undo and redo: a fare change is the last action while this holds
@@ -192,6 +201,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
     return !!(ctx && ctxBefore?.editingLine !== lineId && ctx.editingLine !== lineId && (stamp === undefined || ctx.game === stamp));
   };
   if (a.crossoverOffer && (!a.ok || (a.crossoverOffer.savedS ?? 0) > 0)) {
+    clearBadNotice();
     const offer = a.crossoverOffer;
     if (a.ok && !silent) afterEdit?.(op, a);
     // Defer outside-Edit-stops finalization until after the player answers so `finalizeLineCrossovers` cannot clear the pending offer.
@@ -216,10 +226,14 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
     if (!quiet) {
       if (a.crossovers.unpaid > 0) say(t("crossovers.notEnoughMoney", { count: a.crossovers.unpaid, price: money(a.crossovers.unpaidCost * 1e6) }), true);
       else if (a.ok && a.crossovers.built > 0) say(t("crossovers.built", { count: a.crossovers.built, price: money(a.crossovers.cost * 1e6) }));
+      else if (a.ok) clearBadNotice();
     }
     if (a.ok && !silent) afterEdit?.(op, a);
   } else if (!a.ok && !quiet && a.issues.length) say(describeIssues(a.issues, buysOf(op), lineVehicle((op as { line?: number }).line)), true);
-  else if (a.ok && !silent) afterEdit?.(op, a);
+  else if (a.ok) {
+    if (CLEAR_BAD_OPS.has(op.op)) clearBadNotice();
+    if (!silent) afterEdit?.(op, a);
+  }
   if (!a.crossoverOffer && shouldFinalizeOutside()) {
     const ctx = editContext?.();
     if (ctx) await edit({ op: "finalizeLineCrossovers", line: (op as { line: number }).line }, quiet, false, false, ctx.game);

@@ -2218,3 +2218,90 @@ fn t4863_far_side_fallback_routes_both_ends_continuously() {
     assert!(xs.iter().any(|&xo| path.iter().any(|&p| crate::track::net::path_edge(p) == xo)), "path uses W's far-side crossover");
     assert!(xs.iter().any(|&xo| back.iter().any(|&p| crate::track::net::path_edge(p) == xo)), "back uses E's far-side crossover");
 }
+
+/// T-5181: on a 4-track tunnel with an Island Terminal (82nd St, ~230 m east tail), building Local stop-by-stop
+/// (`52nd -> +65th -> +82nd`) keeps its return run on its paired track `[2, 3]` (3 crossovers, never jumping onto
+/// `[3, 0]` across all 4 tracks), and ending Express at 82nd St with a plain click succeeds on `[0, 1]` both with
+/// ample room (`x65 = 1500`) and when Local's Terminal scissors fill the arrival throat (`x65 = 1750`, using parallel
+/// disjoint-pair crossovers on Local's host pieces), plus clean save/reload/removal and a 3rd line reusing `[2, 3]`.
+#[test]
+fn t5181_four_track_terminal_local_and_express_plain_click() {
+    use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
+    use crate::track::net::{path_edge, path_key};
+
+    for (label, x65) in [("roomy", 1500.0), ("tight-parallel-host", 1750.0)] {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e10);
+        let p0 = [0.0, 0.0, 0.0, 0.0, -1.0];
+        let p1 = [0.0, 0.0, 2950.0, 0.0, -1.0];
+        assert_eq!(a.add_route(&[p0, p1].concat(), &[], 4, false), 0, "{label}: {}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station_as(3, e, 350.0, 0.0, 200, "52nd St".into(), TEMPLATE_ISLAND, 4, 350.0, 0.0), 0, "{label} 52: {}", a.issues());
+        assert_eq!(a.add_station_as(3, e, x65, 0.0, 200, "65th St".into(), TEMPLATE_SIDE, 4, x65, 0.0), 0, "{label} 65: {}", a.issues());
+        assert_eq!(a.add_station_as(3, e, 2620.0, 0.0, 200, "82nd St".into(), TEMPLATE_ISLAND, 4, 2620.0, 0.0), 0, "{label} 82: {}", a.issues());
+        let (s52, s65, s82) = (node_near(&a, 350.0), node_near(&a, x65), node_near(&a, 2620.0));
+        assert_eq!(a.set_station_upgrade(&[s82], crate::track::upgrades::TERMINAL, true), 0, "{label} term: {}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{label} construct: {}", a.issues());
+
+        // 1. Build Local stop-by-stop as in real play: 52nd -> +65th -> +82nd, then finalize.
+        let local = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(local, &[s52], 6, 4, 2, 30.0, 180.0, 0, 0, "Local".into()), 0, "{label} l1: {}", a.issues());
+        assert_eq!(a.add_stop(local, s65), 0, "{label} l2: {}", a.issues());
+        assert_eq!(a.add_stop(local, s82), 0, "{label} l3: {}", a.issues());
+        let fin_l = a.finalize_line_crossovers(local);
+        assert_eq!(fin_l[0], 3.0, "{label}: Local should build exactly 3 crossovers (1 at 52nd + 2 scissors at 82nd), got {fin_l:?}");
+        assert_eq!(singles(&a).len(), 3, "{label}: interim 65th crossover must be cleaned up");
+        let (st82_e, _) = a.w.net.anchor_of(s82).unwrap();
+        assert_eq!(a.w.net.slot_ways(st82_e), vec![2, 1, 3, 3], "{label}: Local must keep pair [2, 3] at 82nd St");
+
+        // 2. Plain-click Express: 52nd -> +82nd must succeed without refusal (reusing Local's 2-platform Terminal
+        //    scissors on pair [2, 3], taking the unused 2nd platform track 2 at 82nd St and adding 0 new crossovers).
+        let exp = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(exp, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "Express".into()), 0, "{label} e0: {}", a.issues());
+        assert_eq!(a.add_stop(exp, s52), 0, "{label} e1: {}", a.issues());
+        assert_eq!(a.add_stop(exp, s82), 0, "{label} e2: {} ({})", a.issues(), a.issue_kinds());
+        assert!(!a.line_broken(exp), "{label}: Express must not be broken");
+        assert_eq!(singles(&a).len(), 3, "{label}: Express reuses Local's [2, 3] scissors without adding crossovers");
+        let exp_fwd = a.w.net.line_path(exp).to_vec();
+        let (_, exp_back) = a.w.net.back_run(exp).expect("Express return run");
+        assert!(a.w.net.turn_ok(*exp_fwd.last().unwrap(), exp_back[0]), "{label}: Express physical turn at 82nd");
+        assert!(a.w.net.turn_ok(*exp_back.last().unwrap(), exp_fwd[0]), "{label}: Express physical turn at 52nd");
+        let _ = a.finalize_line_crossovers(exp);
+
+        // 3. Plain-click a 3rd line (52nd -> +82nd): both [2, 3] platforms at 82nd are now used, so it routes onto
+        //    pair [0, 1] and lays its own turnbacks (west of Local on roomy, or parallel on Local's hosts on tight).
+        let third = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(third, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "Third".into()), 0, "{label} t0: {}", a.issues());
+        assert_eq!(a.add_stop(third, s52), 0, "{label} t1: {}", a.issues());
+        assert_eq!(a.add_stop(third, s82), 0, "{label} t2: {} ({})", a.issues(), a.issue_kinds());
+        assert!(!a.line_broken(third), "{label}: Third must not be broken");
+        let (st82_e2, _) = a.w.net.anchor_of(s82).unwrap();
+        assert_eq!(a.w.net.slot_ways(st82_e2), vec![3, 3, 3, 3], "{label}: both pairs two-way at 82nd Terminal");
+        let t_fwd = a.w.net.line_path(third).to_vec();
+        let (_, t_back) = a.w.net.back_run(third).expect("Third return run");
+        assert!(a.w.net.turn_ok(*t_fwd.last().unwrap(), t_back[0]), "{label}: Third physical turn at 82nd");
+        assert!(a.w.net.turn_ok(*t_back.last().unwrap(), t_fwd[0]), "{label}: Third physical turn at 52nd");
+        let t_last_slot = a.w.net.edge_recs[path_edge(*t_fwd.last().unwrap()) as usize].slot_of(path_key(*t_fwd.last().unwrap()));
+        assert!(matches!(t_last_slot, Some(0) | Some(1)), "{label}: Third should use pair [0, 1], got {t_last_slot:?}");
+        assert_eq!(a.line_turnback_crossovers(third).len(), 3, "{label}: Third should find all 3 of its turnback crossovers");
+        assert_eq!(singles(&a).len(), 6, "{label}: 3 crossovers on [2, 3] + 3 crossovers on [0, 1]");
+
+        // 4. Save & reload before finalizing Third, then remove Third: its blueprint crossovers clean up cleanly
+        //    while Local's and Express's built [2, 3] scissors stay intact.
+        let bytes = a.save();
+        let mut b = api();
+        b.set_auto_crossovers(true);
+        b.set_load_level(crate::track::save::LEVEL);
+        assert!(b.load(&bytes), "{label}: reload failed");
+        assert_eq!(b.remove_line(third), 0, "{label} rm third: {}", b.issues());
+        assert_eq!(singles(&b).len(), 3, "{label}: Third blueprint crossovers must clean up after reload");
+        let (st82_b, _) = b.w.net.anchor_of(s82).unwrap();
+        assert_eq!(b.w.net.slot_ways(st82_b), vec![2, 1, 3, 3], "{label}: Local/Express [2, 3] stub ways must remain intact");
+        assert!(!b.line_broken(local) && !b.line_broken(exp), "{label}: Local and Express must stay intact");
+
+        // 5. Finalize Third on `a`: builds its 3 crossovers on built track.
+        let fin_t = a.finalize_line_crossovers(third);
+        assert_eq!(fin_t[0], 3.0, "{label}: Third finalize should build its 3 crossovers, got {fin_t:?}");
+    }
+}

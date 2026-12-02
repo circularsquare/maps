@@ -43,7 +43,7 @@ import { edgesNear, nodesNear } from "./snapIndex";
 import { clickNet, clickWorld, patchFresh } from "./clickMap";
 import { edgeOf } from "../game/worldDiff";
 import { edgeOff, hidden, nodeOff } from "./visibility";
-import { afterStopEdits, edit, queueStopEdit, say, sendStopEdit, stopsQueued, world } from "../game/world";
+import { afterStopEdits, clearBadNotice, edit, queueStopEdit, say, sendStopEdit, stopsQueued, world } from "../game/world";
 import { hideBusy, showBusy } from "../game/busy";
 import { type PiInput, type RouteEnd, type RouteTrackPick } from "../workers/protocol";
 import { gameStamp, onRoadsLanded, type ClockClient, type PreviewAnswer } from "../workers/clockClient";
@@ -338,6 +338,7 @@ export class Tools {
         this.editingLine = active;
         // T-5049: finalize auto-placed blueprint crossovers on built track when leaving Edit stops
         if (prev !== null) {
+          clearBadNotice();
           const game = gameStamp.peek();
           void afterStopEdits().then(() => {
             if (game === gameStamp.peek() && this.editingLine !== prev) void edit({ op: "finalizeLineCrossovers", line: prev }, false, false, false, game);
@@ -1176,6 +1177,7 @@ export class Tools {
   }
 
   exitNow() {
+    clearBadNotice();
     const d = lineDraft.peek();
     if (tool.peek() === "line" && d.line !== null) selection.value = { kind: "line", line: String(d.line) };
     this.reset();

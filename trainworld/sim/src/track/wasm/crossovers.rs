@@ -63,6 +63,8 @@ pub(super) struct TurnbackSpot {
     pub toward_hi: bool,
     /// Pieces between the split piece and the turning station (each `(piece, slot_in, slot_out)`), empty unless past a plain joint or crossover.
     pub buffer_tail: Vec<(u32, usize, usize)>,
+    /// T-5181: true when reusing an existing 4+ track crossover host piece for a parallel crossover on a disjoint track pair.
+    pub parallel_host: bool,
 }
 
 /// Where a line's run turns back at a stop on a piece of 2+ tracks.
@@ -210,6 +212,77 @@ fn pair_on(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32
     let (oe0, ow0, s0) = net.track_on_past_crossover(e, w as usize, slots[0])?;
     let (oe1, ow1, s1) = net.track_on_past_crossover(e, w as usize, slots[1])?;
     (oe0 == oe1 && ow0 == ow1).then_some((oe0, ow0 as u32, [s0, s1]))
+}
+
+/// T-5181: whether existing crossover host `mid_e` (4+ tracks) can host another parallel crossover single between
+/// `slots` on the same `(n1, n2)` nodes without overlapping or sharing any track with existing crossover singles there.
+/// Returns `((outer_a, outer_a_w, oa_slots), (outer_b, outer_b_w, ob_slots))` when eligible.
+fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2]) -> Option<((u32, usize, [usize; 2]), (u32, usize, [usize; 2]))> {
+    if !net.edge_ok(mid_e) || !is_crossover_host(net, mid_e) {
+        return None;
+    }
+    let recs = &net.edge_recs[mid_e as usize];
+    let n = recs.n() as usize;
+    if n < 4 || slots[0] == slots[1] || slots[0] >= n || slots[1] >= n {
+        return None;
+    }
+    if net.edge_pieces(mid_e).len() != 1 || !net.ramp_spans(mid_e).is_empty() {
+        return None;
+    }
+    let (n1, n2) = (net.edge_a[mid_e as usize], net.edge_b[mid_e as usize]);
+    if !net.node_ok(n1)
+        || !net.node_ok(n2)
+        || net.node_ports[n1 as usize].n as usize >= crate::track::net::MAX_PORTS
+        || net.node_ports[n2 as usize].n as usize >= crate::track::net::MAX_PORTS
+    {
+        return None;
+    }
+    let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
+    let least = geom::s_len(d, S_LEAST_V.min(net.v_cap(mid_e)));
+    if net.edge_len[mid_e as usize] < least - 1e-6 {
+        return None;
+    }
+    let (oa, oaw, oas) = pair_on(net, mid_e, 0, slots)?;
+    let (ob, obw, obs) = pair_on(net, mid_e, 1, slots)?;
+    let (oaw, obw) = (oaw as usize, obw as usize);
+    let end_ok = |e: u32, w: usize, s: usize| {
+        net.edge_recs[e as usize]
+            .recs()
+            .get(s)
+            .is_some_and(|r| r.join[w].is_link() && r.end[w] != 0)
+    };
+    if !end_ok(oa, oaw, oas[0]) || !end_ok(oa, oaw, oas[1]) || !end_ok(ob, obw, obs[0]) || !end_ok(ob, obw, obs[1]) {
+        return None;
+    }
+    let (nlo, nhi) = (slots[0].min(slots[1]), slots[0].max(slots[1]));
+    let map_to_mid = |s: u32, sw: u32, mid_w: u32| -> Option<usize> {
+        let mid_c = mid_e << 1 | mid_w;
+        for (ce, oslot) in net.linked_ends(s << 1 | sw, 0) {
+            for (mc, mslot) in net.linked_ends(ce, oslot) {
+                if mc == mid_c {
+                    return Some(mslot);
+                }
+            }
+        }
+        None
+    };
+    for &c in net.node_ports[n1 as usize].ends() {
+        let s = c >> 1;
+        if s == mid_e || !net.is_crossover_single(s) {
+            continue;
+        }
+        let sw = c & 1;
+        if net.end_node(s, 1 - sw) != n2 {
+            continue;
+        }
+        let ma = map_to_mid(s, sw, 0)?;
+        let mb = map_to_mid(s, 1 - sw, 1)?;
+        let (elo, ehi) = (ma.min(mb), ma.max(mb));
+        if !(nhi < elo || nlo > ehi) {
+            return None;
+        }
+    }
+    Some(((oa, oaw, oas), (ob, obw, obs)))
 }
 
 /// Whether node `m` (reached at end `w` of piece `e`) has an existing crossover single joining `slots[0]` and `slots[1]`
@@ -686,6 +759,7 @@ impl TrackApi {
         let mut reach = TURNBACK_REACH_M;
         let mut tail: Vec<(u32, usize, usize)> = vec![];
         let mut seen = vec![edge];
+        let mut parallel_cand: Option<TurnbackSpot> = None;
         for _ in 0..WALK_LEGS {
             let len = net.edge_len[edge as usize];
             let obs = anchor_obstacle(net, edge, start_s, fwd, station);
@@ -705,25 +779,38 @@ impl TrackApi {
                         slots,
                         toward_hi: !fwd,
                         buffer_tail: tail,
+                        parallel_host: false,
                     });
                 }
+            } else if parallel_cand.is_none()
+                && dist <= reach + 1e-6
+                && parallel_host_slot_free(net, edge, slots).is_some()
+            {
+                parallel_cand = Some(TurnbackSpot {
+                    edge,
+                    span: [0.0, len],
+                    slots,
+                    toward_hi: !fwd,
+                    buffer_tail: tail.clone(),
+                    parallel_host: true,
+                });
             }
             if obs.is_some() {
-                return None;
+                return parallel_cand;
             }
             let step = if fwd { len - start_s } else { start_s };
             dist += step;
             if host {
                 reach = reach.max(dist + TURNBACK_REACH_M);
             } else if dist > reach + 1e-6 {
-                return None;
+                return parallel_cand;
             }
             let w = fwd as u32;
             let Some((oe, ow, nslots)) = pair_on(net, edge, w, slots) else {
-                return None;
+                return parallel_cand;
             };
             if seen.contains(&oe) {
-                return None;
+                return parallel_cand;
             }
             seen.push(oe);
             tail.push((edge, slots[0], slots[1]));
@@ -732,7 +819,7 @@ impl TrackApi {
             start_s = if fwd { 0.0 } else { net.edge_len[oe as usize] };
             slots = nslots;
         }
-        None
+        parallel_cand
     }
 
     /// T-5049: walk from `(edge, w)` along `Network::track_on` to collect pieces reaching a bare track end (`turn_end`),
@@ -1493,6 +1580,70 @@ impl TrackApi {
         }
     }
 
+    /// T-5181: lay a parallel crossover single alongside existing 4+ track crossover host `mid_e` on a disjoint
+    /// track pair (`slots`) between `mid_e`'s existing endpoints without splitting `mid_e`.
+    fn plan_parallel_crossover(
+        &mut self,
+        mid_e: u32,
+        slots: [usize; 2],
+        from_hi: bool,
+        way: u8,
+        built: bool,
+    ) -> Option<(Vec<Op>, Vec<u32>, (u32, u32))> {
+        let ((oa, oaw, oas), (ob, obw, obs)) = parallel_host_slot_free(&self.w.net, mid_e, slots)?;
+        let mid_data = self.w.net.edge_data(mid_e)?;
+        let (n1, n2) = (mid_data.a, mid_data.b);
+        let end_n1 = self.w.net.edge_recs[oa as usize].recs()[oas[if from_hi { 1 } else { 0 }]].end[oaw];
+        let end_n2 = self.w.net.edge_recs[ob as usize].recs()[obs[if from_hi { 0 } else { 1 }]].end[obw];
+        let single_id = self.w.net.next_end;
+        let single = self.w.net.alloc_edge();
+        let (a_node, b_node) = if from_hi { (n2, n1) } else { (n1, n2) };
+        let mut pis = mid_data.pis.clone();
+        if from_hi {
+            pis.reverse();
+        }
+        let mut tracks = Tracks::new(1);
+        tracks.set_join(0, Join::Link);
+        tracks.set_join(1, Join::Link);
+        tracks.recs_mut()[0].way = way;
+        tracks.recs_mut()[0].end = [single_id, single_id + 1];
+        let kind = match mid_data.kind {
+            k if k.spec().family != 0 => k,
+            _ => TrackKind::Regular,
+        };
+        let day = if built { DAY_UNKNOWN } else { 0 };
+        let data = EdgeData {
+            a: a_node,
+            b: b_node,
+            tracks,
+            pis,
+            built,
+            off: false,
+            thru: vec![],
+            kind,
+            sep: false,
+            day,
+            limit: 0,
+            ramp: mid_data.ramp,
+            bundle: Default::default(),
+        };
+        let mut conns1 = self.w.net.conns_at(n1).to_vec();
+        let mut conns2 = self.w.net.conns_at(n2).to_vec();
+        if from_hi {
+            conns2.push((end_n2, single_id));
+            conns1.push((end_n1, single_id + 1));
+        } else {
+            conns1.push((end_n1, single_id));
+            conns2.push((end_n2, single_id + 1));
+        }
+        let ops = vec![
+            Op::Edge { id: single, data: Some(data) },
+            Op::Conns { node: n1, conns: conns1 },
+            Op::Conns { node: n2, conns: conns2 },
+        ];
+        Some((ops, vec![single], (single, single_id)))
+    }
+
     /// Plan ops for one turnback crossover at `need`, or `None` if one already exists or none fits.
     /// `want_facing`: false for the primary 1-platform trailing crossover (arrival side first, far-side tail fallback),
     /// true for the 2nd facing crossover of a `TERMINAL` X scissors (arrival side only).
@@ -1538,10 +1689,72 @@ impl TrackApi {
         } else if !want_facing && sides.len() > 1 {
             let (e, s, fwd, slots) = sides[1];
             is_far = true;
-            self.spot_on_side_budget(need.station, e, s, fwd, slots, want_cap)?
+            let sp = self.spot_on_side_budget(need.station, e, s, fwd, slots, want_cap)?;
+            if sp.parallel_host {
+                return None;
+            }
+            sp
         } else {
             return None;
         };
+        // Two-way (`way = 3`): never votes a one-way direction onto a 3+ track bundle (T-4775), and serves turns either way.
+        // When `built` is true (old-save migration), match the host piece so blueprint track never gets free built crossovers.
+        let xo_built = built && self.w.net.edge_built[spot.edge as usize];
+        let mut record = TurnbackRecord::default();
+        let rh = self.w.net.right_hand;
+        let set_slot_preserving = |tracks: &mut Tracks, edge: u32, slot: usize, record: &mut TurnbackRecord| -> bool {
+            let cur_ways = tracks.ways(rh);
+            if cur_ways.get(slot).copied() == Some(3) {
+                return false;
+            }
+            let n = tracks.n() as usize;
+            // T-5049: on 3+ track pieces, freeze other unset slots to their current effective ways so
+            // `bundle_ways` doesn't flip remaining pairs (preserving quad `twin_plan`).
+            if n >= 3 {
+                for s in 0..n {
+                    if s != slot {
+                        let r = tracks.recs()[s];
+                        if !r.set {
+                            record.buffer_ways.push((edge, s, r.way, r.set));
+                            tracks.set_slot_way(s, cur_ways[s], rh);
+                        }
+                    }
+                }
+            }
+            let r = tracks.recs()[slot];
+            record.buffer_ways.push((edge, slot, r.way, r.set));
+            tracks.set_slot_way(slot, 3, rh);
+            true
+        };
+        if spot.parallel_host {
+            let from_hi = want_facing != spot.toward_hi;
+            let (mut ops, edges, key) = self.plan_parallel_crossover(spot.edge, spot.slots, from_hi, 3, xo_built)?;
+            for &(te, tslot_in, tslot_out) in &spot.buffer_tail {
+                let ts = if want_facing { tslot_out } else { tslot_in };
+                if let Some(mut td) = self.w.net.edge_data(te) {
+                    if set_slot_preserving(&mut td.tracks, te, ts, &mut record) {
+                        ops.push(Op::Edge { id: te, data: Some(td) });
+                    }
+                }
+            }
+            if need.is_buffer && !self.w.net.by_track(need.station) && self.w.net.anchor_of(need.station).is_none() {
+                if let Some(&(stub_edge, _, _)) = spot.buffer_tail.first() {
+                    let n = self.w.net.edge_recs[spot.edge as usize].n() as usize;
+                    if let (Some(mut sd), Some(at)) = (self.w.net.station_data(need.station), self.pinned_at(need.station, &[n], |s| s)) {
+                        record.pinned_stations.push((need.station, sd.at.clone(), stub_edge));
+                        sd.at = at;
+                        ops.push(Op::Station { node: need.station, data: Some(sd) });
+                    }
+                }
+            }
+            return Some(PlannedTurnback {
+                ops,
+                nodes: vec![],
+                edges,
+                key,
+                record,
+            });
+        }
         let [lo, hi] = spot.span;
         let clicks = if want_facing {
             if spot.toward_hi { [lo, hi] } else { [hi, lo] }
@@ -1550,13 +1763,8 @@ impl TrackApi {
         } else {
             [lo, hi]
         };
-        // Two-way (`way = 3`): never votes a one-way direction onto a 3+ track bundle (T-4775), and serves turns either way.
-        // When `built` is true (old-save migration), match the host piece so blueprint track never gets free built crossovers.
-        let xo_built = built && self.w.net.edge_built[spot.edge as usize];
         let mut plan = self.plan_crossover(spot.edge, clicks, spot.slots, 3, xo_built).ok()?;
         let mut ops = plan.ops;
-        let mut record = TurnbackRecord::default();
-        let rh = self.w.net.right_hand;
         if !is_far {
             // T-5049 / T-5176: 1-platform terminus by default (both buffer-stop and through stations): set the served
             // platform stub (`spot.slots[0]`) between the crossover and the station to two-way (`way = 3`), with the
@@ -1564,30 +1772,6 @@ impl TrackApi {
             let stub_idx = if spot.toward_hi { 2 } else { 0 };
             let stub_edge = plan.halves[stub_idx];
             let stub_slot = if want_facing { spot.slots[1] } else { spot.slots[0] };
-            let set_slot_preserving = |tracks: &mut Tracks, edge: u32, slot: usize, record: &mut TurnbackRecord| -> bool {
-                let cur_ways = tracks.ways(rh);
-                if cur_ways.get(slot).copied() == Some(3) {
-                    return false;
-                }
-                let n = tracks.n() as usize;
-                // T-5049: on 3+ track pieces, freeze other unset slots to their current effective ways so
-                // `bundle_ways` doesn't flip remaining pairs (preserving quad `twin_plan`).
-                if n >= 3 {
-                    for s in 0..n {
-                        if s != slot {
-                            let r = tracks.recs()[s];
-                            if !r.set {
-                                record.buffer_ways.push((edge, s, r.way, r.set));
-                                tracks.set_slot_way(s, cur_ways[s], rh);
-                            }
-                        }
-                    }
-                }
-                let r = tracks.recs()[slot];
-                record.buffer_ways.push((edge, slot, r.way, r.set));
-                tracks.set_slot_way(slot, 3, rh);
-                true
-            };
             if set_slot_preserving(&mut plan.halves_data[stub_idx].tracks, stub_edge, stub_slot, &mut record) {
                 for op in &mut ops {
                     if let Op::Edge { id, data: Some(ref mut d) } = op {
@@ -1634,10 +1818,7 @@ impl TrackApi {
             let tail_end_w = if spot.toward_hi { 0 } else { 1 };
             let (more_tail, reaches_bare) = self.far_tail_pieces(spot.edge, tail_end_w, tail_slot);
             if reaches_bare {
-                if plan.halves_data[tail_idx].tracks.ways(rh).get(tail_slot).copied() != Some(3) {
-                    let r = plan.halves_data[tail_idx].tracks.recs()[tail_slot];
-                    record.buffer_ways.push((tail_edge, tail_slot, r.way, r.set));
-                    plan.halves_data[tail_idx].tracks.set_slot_way(tail_slot, 3, rh);
+                if set_slot_preserving(&mut plan.halves_data[tail_idx].tracks, tail_edge, tail_slot, &mut record) {
                     for op in &mut ops {
                         if let Op::Edge { id, data: Some(ref mut d) } = op {
                             if *id == tail_edge {
@@ -1648,10 +1829,7 @@ impl TrackApi {
                 }
                 for (te, ts) in more_tail {
                     if let Some(mut td) = self.w.net.edge_data(te) {
-                        if td.tracks.ways(rh).get(ts).copied() != Some(3) {
-                            let r = td.tracks.recs()[ts];
-                            record.buffer_ways.push((te, ts, r.way, r.set));
-                            td.tracks.set_slot_way(ts, 3, rh);
+                        if set_slot_preserving(&mut td.tracks, te, ts, &mut record) {
                             ops.push(Op::Edge { id: te, data: Some(td) });
                         }
                     }
@@ -1918,6 +2096,18 @@ impl TrackApi {
             }
         }
         let needs_clean = old_xos.iter().any(|&xo| !kept_xos.contains(&xo) && self.is_blueprint_turnback(xo));
+        // T-5181: when a line reuses existing crossovers (no new lay/clean), still run `reroute_share_real_loop` if
+        // its forward/return runs are not yet physically connected through the existing turnback crossover(s).
+        if !needs_lay && !needs_clean && !needs.is_empty() && !closed(&d.stops) {
+            let net = &self.w.net;
+            if let Some((_, back)) = net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks) {
+                if let (Some(&f0), Some(&fl), Some(&b0), Some(&bl)) = (d.path.first(), d.path.last(), back.first(), back.last()) {
+                    if !(net.turn_ok(bl, f0) || net.move_ok(bl, f0)) || !(net.turn_ok(fl, b0) || net.move_ok(fl, b0)) {
+                        needs_lay = true;
+                    }
+                }
+            }
+        }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
         }
