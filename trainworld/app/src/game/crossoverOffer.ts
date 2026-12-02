@@ -1,8 +1,8 @@
-// T-5054: manual "Build crossovers" offer modal + blueprint S-curve preview when Auto-build crossovers is off.
+// T-5054 / T-5055: "Build crossovers" offer modal + blueprint S-curve preview (manual unreachable offer and long-way-around detour offer).
 
 import { t } from "../i18n";
 import { getWorldFrame } from "./cities";
-import { money } from "./format";
+import { minutesText, money } from "./format";
 import { shownLine } from "./issues";
 import { refreshBlueprintQuote } from "./quotes";
 import { ask } from "./ui";
@@ -76,22 +76,28 @@ function setOfferPreview(verts: readonly number[] | null) {
   ov.invalidate();
 }
 
-/** Show the blueprint S-curve preview on the map and open the manual "Build crossovers" offer modal. */
-export function showCrossoverOffer(offer: CrossoverOffer, accept: () => Promise<EditAnswer>) {
+/** Show the blueprint S-curve preview on the map and open the "Build crossovers" offer modal (manual unreachable or detour). */
+export function showCrossoverOffer(offer: CrossoverOffer, accept: () => Promise<EditAnswer>, decline?: () => void) {
   setOfferPreview(offer.verts);
   const line = shownLine(offer.line)?.name ?? "";
-  const text = offer.price > 0
-    ? t("crossovers.offerPromptPrice", { line, count: offer.count, price: money(offer.price * 1e6) })
-    : t("crossovers.offerPrompt", { line, count: offer.count });
+  const detour = (offer.savedS ?? 0) > 0;
+  const text = detour
+    ? (offer.price > 0
+      ? t("crossovers.detourPromptPrice", { line, count: offer.count, time: minutesText(offer.savedS! / 60), price: money(offer.price * 1e6) })
+      : t("crossovers.detourPrompt", { line, count: offer.count, time: minutesText(offer.savedS! / 60) }))
+    : (offer.price > 0
+      ? t("crossovers.offerPromptPrice", { line, count: offer.count, price: money(offer.price * 1e6) })
+      : t("crossovers.offerPrompt", { line, count: offer.count }));
   ask.value = {
     plain: true,
     safe: true,
     text,
     yes: t("crossovers.buildAction", { count: offer.count }),
-    no: t("toolNotes.cancel"),
+    no: detour ? t("crossovers.keepThisWay") : t("toolNotes.cancel"),
     stay: () => {
       setOfferPreview(null);
       clearCrossoverOffer();
+      decline?.();
     },
     run: () => {
       setOfferPreview(null);

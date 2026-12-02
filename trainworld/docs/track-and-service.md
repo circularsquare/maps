@@ -643,6 +643,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   speed. A direct single-track draw with no corners whose ends fall on the same track of the same piece is refused
   (`CrossingOverlap`) instead of laying an overlapping rail; non-adjacent tracks outside stations fall back as before. On double track whose
   tracks run opposite ways no through line takes one (it leads against the other track's way).
+- **Crossover offers** (T-3975, T-5054, T-5055; `wasm/crossovers.rs`, `wasm/detour.rs`, `app/src/game/crossoverOffer.ts`): when a rail line's own stop, platform or waypoint edit fails to reach a track without a crossover (`Auto-build crossovers` off) or routes a changed hop on 2+ track pieces `>= 1.5x` as long or `>= 2` minutes slower than a direct crossover route, the game previews the planned S-curve crossover(s) and offers to build them (with the minutes saved on a detour, and `Keep this way` to decline). Detour offers are never auto-built and never run during non-line track edits.
 - **Old crossovers** (T-338, design notes/T-334.md; gone with T-3974): the tool that made two diagonals between two
   parallel tracks (edge flag 32, a flag the game no longer writes) is removed, and so is `EdgeData.crossover`. A save that
   holds them loads each diagonal as a plain piece of its own track count with a 50 km/h piece limit (`save::OLD_CROSSOVER_KMH`),

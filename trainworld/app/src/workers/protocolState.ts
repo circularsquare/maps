@@ -716,7 +716,9 @@ export interface EditWord {
 /** T-5054: counts and US$M costs returned by `finalize_line_crossovers`. */
 export interface CrossoverFinalize { built: number; cost: number; unpaid: number; unpaidCost: number }
 /** T-5054: pending manual crossover offer returned when a line edit needs crossovers with auto-build off. */
-export interface CrossoverOffer { line: number; count: number; price: number; verts: number[] }
+/** T-5054 / T-5055: pending crossover offer with blueprint S-curve vertices (`[x, y, radius, level]` x 4 per crossover).
+ * `savedS > 0` indicates a detour offer (line edit already succeeded); omitted for unreachable-track offers. */
+export interface CrossoverOffer { line: number; count: number; price: number; verts: number[]; savedS?: number }
 
 export type FromClock =
   | { kind: "ready"; initMs: number; frame: FrameSpec; drawParams?: number[] }

@@ -661,11 +661,14 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const op = msg.op, seq = msg.seq;
   // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
   const editIssues = r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(); // i18n-ignore
-  // T-5054: capture pending manual crossover offer synchronously when auto-build is off
-  let crossoverOffer: { line: number; count: number; price: number; verts: number[] } | undefined;
-  if (r !== 0 && editIssues.some((k) => k.startsWith("NeedCrossovers:"))) {
+  // T-5054 / T-5055: capture pending crossover offer synchronously (manual unreachable offer when r !== 0, or detour offer when r === 0)
+  let crossoverOffer: { line: number; count: number; price: number; verts: number[]; savedS?: number } | undefined;
+  if ((r !== 0 && editIssues.some((k) => k.startsWith("NeedCrossovers:"))) || r === 0) {
     const info = a.crossover_offer_info();
-    if (info.length >= 3) crossoverOffer = { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()) };
+    const savedS = a.crossover_offer_saved_s();
+    if (info.length >= 3 && (r !== 0 || savedS > 0)) {
+      crossoverOffer = { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()), ...(savedS > 0 ? { savedS } : {}) };
+    }
   }
   const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, picked, pasted, crossovers, crossoverOffer, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
   if (r !== 0 && !dirty) return answer();

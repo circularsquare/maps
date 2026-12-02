@@ -47,9 +47,9 @@ let editContext: (() => { editingLine: number | null; game: number }) | null = n
 export function setEditContext(f: () => { editingLine: number | null; game: number }) {
   editContext = f;
 }
-let crossoverOfferHandler: ((offer: CrossoverOffer, accept: () => Promise<EditAnswer>) => void) | null = null;
-/** workers/clockClient.ts supplies the manual "Build crossovers" modal + preview handler (T-5054). */
-export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () => Promise<EditAnswer>) => void) {
+let crossoverOfferHandler: ((offer: CrossoverOffer, accept: () => Promise<EditAnswer>, decline?: () => void) => void) | null = null;
+/** workers/clockClient.ts supplies the "Build crossovers" modal + preview handler (T-5054 / T-5055). */
+export function setCrossoverOfferHandler(f: (offer: CrossoverOffer, accept: () => Promise<EditAnswer>, decline?: () => void) => void) {
   crossoverOfferHandler = f;
 }
 /** Ops that run `run_line_turnbacks` and may leave auto-placed blueprint crossovers (T-5049). */
@@ -184,8 +184,34 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
   const ctxBefore = editContext?.();
   const stamp = game ?? ctxBefore?.game;
   const a = await asRun(run, () => sink!(op, early, game));
-  if (!a.ok && a.crossoverOffer) {
-    crossoverOfferHandler?.(a.crossoverOffer, () => edit({ op: "acceptCrossoverOffer" }, quiet, silent, false, stamp));
+  const wantFinalize = a.ok && early !== "rows" && TURNBACK_OPS.has(op.op) && "line" in op && typeof op.line === "number";
+  const shouldFinalizeOutside = () => {
+    if (!wantFinalize) return false;
+    const ctx = editContext?.();
+    const lineId = (op as { line: number }).line;
+    return !!(ctx && ctxBefore?.editingLine !== lineId && ctx.editingLine !== lineId && (stamp === undefined || ctx.game === stamp));
+  };
+  if (a.crossoverOffer && (!a.ok || (a.crossoverOffer.savedS ?? 0) > 0)) {
+    const offer = a.crossoverOffer;
+    if (a.ok && !silent) afterEdit?.(op, a);
+    // Defer outside-Edit-stops finalization until after the player answers so `finalizeLineCrossovers` cannot clear the pending offer.
+    const finalizeAfter = shouldFinalizeOutside();
+    const finalizeNow = () => {
+      const ctx = editContext?.();
+      if (ctx && ctx.editingLine !== offer.line && (stamp === undefined || ctx.game === stamp)) {
+        return edit({ op: "finalizeLineCrossovers", line: offer.line }, quiet, false, false, ctx.game);
+      }
+      return undefined;
+    };
+    crossoverOfferHandler?.(
+      offer,
+      async () => {
+        const res = await edit({ op: "acceptCrossoverOffer" }, quiet, silent, false, stamp);
+        if (res.ok && finalizeAfter) await finalizeNow();
+        return res;
+      },
+      finalizeAfter ? () => { void finalizeNow(); } : undefined,
+    );
   } else if (op.op === "finalizeLineCrossovers" && a.crossovers) {
     if (!quiet) {
       if (a.crossovers.unpaid > 0) say(t("crossovers.notEnoughMoney", { count: a.crossovers.unpaid, price: money(a.crossovers.unpaidCost * 1e6) }), true);
@@ -194,11 +220,9 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
     if (a.ok && !silent) afterEdit?.(op, a);
   } else if (!a.ok && !quiet && a.issues.length) say(describeIssues(a.issues, buysOf(op), lineVehicle((op as { line?: number }).line)), true);
   else if (a.ok && !silent) afterEdit?.(op, a);
-  if (a.ok && early !== "rows" && TURNBACK_OPS.has(op.op) && "line" in op && typeof op.line === "number") {
+  if (!a.crossoverOffer && shouldFinalizeOutside()) {
     const ctx = editContext?.();
-    if (ctx && ctxBefore?.editingLine !== op.line && ctx.editingLine !== op.line && (stamp === undefined || ctx.game === stamp)) {
-      await edit({ op: "finalizeLineCrossovers", line: op.line }, quiet, false, false, ctx.game);
-    }
+    if (ctx) await edit({ op: "finalizeLineCrossovers", line: (op as { line: number }).line }, quiet, false, false, ctx.game);
   }
   return a;
 }

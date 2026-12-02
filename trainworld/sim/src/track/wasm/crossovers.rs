@@ -10,6 +10,9 @@ use super::lines::{edited_stops, settle_stops};
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{entry, extract_virtual_hops, path_dir, path_edge, path_key, path_part, with_part, PathEntry, VirtualHop, DAY_UNKNOWN};
 
+#[path = "detour.rs"]
+mod detour;
+
 /// How far from a platform's end a turnback crossover's nearer turnout may sit, m (`05-sim.md` 3).
 pub(super) const TURNBACK_REACH_M: f64 = 200.0;
 /// Most pieces walked from a turning stop along `Network::track_on` when looking for a crossover or a free spot.
@@ -1598,12 +1601,24 @@ impl TrackApi {
     /// now-unused blueprint turnback crossovers at former termini, laying blueprint turnback crossovers (1-platform by
     /// default, 2-platform X scissors with `TERMINAL`, far-side/tail-track fallback) and routing trains over them in one
     /// undoable edit without charging construction. Refuses with `NoRoomForCrossovers` when neither side fits.
+    /// T-5055: after a rail line edit succeeds, checks changed hops for a long way around (`>= 1.5x` length or `>= 2 min`
+    /// slower) and stores a detour crossover offer when one fits.
     pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData, extra: Option<Op>) -> u32 {
         self.run_line_turnbacks_pre(id, d, extra, vec![])
     }
 
-    /// T-5140: `run_line_turnbacks` with prerequisite track-way ops (`pre_ops`) committed atomically in the same undoable batch.
-    pub(super) fn run_line_turnbacks_pre(&mut self, id: u32, mut d: LineData, extra: Option<Op>, pre_ops: Vec<Op>) -> u32 {
+    /// T-5140 / T-5055: `run_line_turnbacks` with prerequisite track-way ops (`pre_ops`) committed atomically in the same undoable batch.
+    pub(super) fn run_line_turnbacks_pre(&mut self, id: u32, d: LineData, extra: Option<Op>, pre_ops: Vec<Op>) -> u32 {
+        let is_rail = d.bus.is_none() && d.ferry.is_none();
+        let before_hops = if is_rail { self.snapshot_line_hops(id) } else { HashSet::new() };
+        let r = self.run_line_turnbacks_inner(id, d, extra, pre_ops);
+        if r == 0 && is_rail {
+            self.check_detour_offer(id, &before_hops);
+        }
+        r
+    }
+
+    fn run_line_turnbacks_inner(&mut self, id: u32, mut d: LineData, extra: Option<Op>, pre_ops: Vec<Op>) -> u32 {
         let pre_inv = if pre_ops.is_empty() {
             None
         } else {
@@ -2003,9 +2018,15 @@ pub(super) enum PendingLineEdit {
         /// World coordinates of `via` before crossovers split its piece, so `build_pending_line` relocates it.
         xy: (f64, f64),
     },
+    /// T-5055: re-route an already-committed line onto newly built detour crossovers, relocating any split vias.
+    Detour {
+        id: u32,
+        data: LineData,
+        via_xys: Vec<Option<(f64, f64)>>,
+    },
 }
 
-/// T-3975: a pending crossover offer ready for preview (`crossover_offer_info` / `crossover_offer_verts`)
+/// T-3975 / T-5055: a pending crossover offer ready for preview (`crossover_offer_info` / `crossover_offer_verts`)
 /// and single-undo apply (`accept_crossover_offer`).
 #[derive(Clone, Debug)]
 pub(super) struct CrossoverOffer {
@@ -2018,6 +2039,8 @@ pub(super) struct CrossoverOffer {
     pub edit: PendingLineEdit,
     /// T-5140: prerequisite flexible track-way ops committed before laying crossovers and applying `edit`.
     pub pre_ops: Vec<Op>,
+    /// T-5055: running time saved (s) when this is a detour offer (`None` for unreachable-track offers).
+    pub saved_s: Option<f64>,
 }
 
 /// Result of `TrackApi::plan_crossovers_for_line`.
@@ -2219,16 +2242,283 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
             d.path = path;
             Some((*id, d, None))
         }
+        PendingLineEdit::Detour { id, data, via_xys } => {
+            let mut d = data.clone();
+            for (v, xy_opt) in d.vias.iter_mut().zip(via_xys.iter()) {
+                let Some((x, y)) = *xy_opt else { continue };
+                if net.edge_ok(v.piece) && net.edge_recs[v.piece as usize].slot_of(v.key).is_some() {
+                    let (s, dist) = net.project(v.piece, x, y);
+                    if dist < 2.0 {
+                        v.s = s as f32;
+                        continue;
+                    }
+                }
+                let mut best: Option<(f64, u32, f32)> = None;
+                for e in 0..net.edge_count() as u32 {
+                    if !net.edge_ok(e) || net.edge_recs[e as usize].slot_of(v.key).is_none() {
+                        continue;
+                    }
+                    let (s, dist) = net.project(e, x, y);
+                    if dist < 2.0 && best.as_ref().map_or(true, |b| dist < b.0) {
+                        best = Some((dist, e, s as f32));
+                    }
+                }
+                if let Some((_, e, s)) = best {
+                    v.piece = e;
+                    v.s = s;
+                }
+            }
+            let path = net.route(&d.stops, d.rules(*id))?;
+            d.path = path;
+            if !settle_stops(net, *id, &mut d, None) {
+                return None;
+            }
+            Some((*id, d, Some(Op::Back { id: *id, back: None })))
+        }
     }
 }
 
+/// Merge opposite-direction crossover needs on the same piece/part/tracks into one two-way crossover (`05-sim.md` 5).
+fn merge_placer_needs(fwd_needs: Vec<PlacerNeed>, rev_needs: Vec<PlacerNeed>) -> Vec<PlacerNeed> {
+    let mut merged: Vec<PlacerNeed> = vec![];
+    for n in fwd_needs {
+        if !merged.iter().any(|m| {
+            m.vh.piece == n.vh.piece
+                && m.vh.part == n.vh.part
+                && m.vh.dir == n.vh.dir
+                && m.vh.from_key == n.vh.from_key
+                && m.vh.to_key == n.vh.to_key
+        }) {
+            merged.push(n);
+        }
+    }
+    for rn in rev_needs {
+        if let Some(m) = merged.iter_mut().find(|m| {
+            m.vh.piece == rn.vh.piece
+                && m.vh.part == rn.vh.part
+                && m.vh.dir == 1 - rn.vh.dir
+                && m.vh.from_key == rn.vh.to_key
+                && m.vh.to_key == rn.vh.from_key
+        }) {
+            m.two_way = true;
+        } else if !merged.iter().any(|m| {
+            m.vh.piece == rn.vh.piece
+                && m.vh.part == rn.vh.part
+                && m.vh.dir == rn.vh.dir
+                && m.vh.from_key == rn.vh.from_key
+                && m.vh.to_key == rn.vh.to_key
+        }) {
+            merged.push(rn);
+        }
+    }
+    merged
+}
+
+/// For a waypoint on the crossover's piece, place the crossover strictly before the waypoint (when entering its
+/// track) or strictly after it (when leaving its track / partner track on the return run) so the split node
+/// never sits on the waypoint's coordinates and `build_pending_line` relocates it onto the right half.
+fn clamp_cands_for_via(net: &Network, v: crate::track::vias::Via, cands: &mut [Vec<BackCand>]) {
+    let partner_key = net.edge_ok(v.piece).then(|| {
+        let recs = &net.edge_recs[v.piece as usize];
+        let s = recs.slot_of(v.key)? as usize;
+        recs.recs().get(s)?.partner
+    }).flatten();
+    for cs in cands {
+        for c in cs.iter_mut() {
+            if c.piece != v.piece {
+                continue;
+            }
+            let vs = v.s as f64;
+            let hits_to = c.to_key == v.key || partner_key == Some(c.to_key);
+            let hits_from = c.from_key == v.key || partner_key == Some(c.from_key);
+            if hits_to {
+                if c.dir == 0 && vs > c.window.0 + 1.0 && vs < c.window.1 {
+                    c.window.1 = vs - 1.0;
+                } else if c.dir == 1 && vs > c.window.0 && vs < c.window.1 - 1.0 {
+                    c.window.0 = vs + 1.0;
+                }
+            } else if hits_from {
+                if c.dir == 0 && vs > c.window.0 && vs < c.window.1 - 1.0 {
+                    c.window.0 = vs + 1.0;
+                } else if c.dir == 1 && vs > c.window.0 + 1.0 && vs < c.window.1 {
+                    c.window.1 = vs - 1.0;
+                }
+            }
+        }
+    }
+}
+
+/// Sketched crossover placements kept alive until verification finishes and `unsketch_crossovers` cleans them up.
+struct SketchedCrossovers {
+    sketched: Vec<Op>,
+    alloc_nodes: Vec<u32>,
+    alloc_edges: Vec<u32>,
+    previews: Vec<Vec<Pi>>,
+    specs: Vec<CrossoverSpec>,
+    singles: Vec<u32>,
+}
+
 impl TrackApi {
+    fn unsketch_crossovers(&mut self, sc: SketchedCrossovers) {
+        for inv in sc.sketched.into_iter().rev() {
+            self.w.unsketch(inv);
+        }
+        self.release(&sc.alloc_nodes, &sc.alloc_edges);
+    }
+
+    /// T-5049 / T-5055: gap-budget and sketch planned crossovers on `self.w` without committing; on `NoRoom`,
+    /// unsketches partial work and returns `(from_stop, to_stop)`.
+    fn sketch_planned_needs(&mut self, needs: &[PlacerNeed], cands_per_need: &[Vec<BackCand>]) -> Result<SketchedCrossovers, (u32, u32)> {
+        // Multi-crossover gap budgeting — group needs that share a candidate free span `(orig_piece, span_idx)`
+        // so `k >= 2` crossovers (e.g. triple-track staggered 1-2 / 2-3 / 1-2) share the span at the highest equal speed
+        // instead of the first crossover greedily taking full speed and starving the second.
+        let mut span_budgets: HashMap<(u32, usize), f64> = HashMap::new();
+        {
+            let net = &self.w.net;
+            let mut groups: HashMap<(u32, usize), (usize, f64)> = HashMap::new();
+            for cands in cands_per_need {
+                'cand_loop: for cand in cands {
+                    if !net.edge_ok(cand.piece) {
+                        continue;
+                    }
+                    let recs = &net.edge_recs[cand.piece as usize];
+                    let (Some(sf), Some(st)) = (recs.slot_of(cand.from_key), recs.slot_of(cand.to_key)) else {
+                        continue;
+                    };
+                    let d = (recs.slot_off_m(st as usize) - recs.slot_off_m(sf as usize)).abs();
+                    let least = geom::s_len(d, S_LEAST_V.min(net.v_cap(cand.piece)));
+                    let spans = free_spans(net, cand.piece);
+                    let iter: Vec<(usize, (f64, f64))> = if cand.dir == 0 {
+                        spans.into_iter().enumerate().rev().collect()
+                    } else {
+                        spans.into_iter().enumerate().collect()
+                    };
+                    for (si, (fa, fb)) in iter {
+                        let a = fa.max(cand.window.0);
+                        let b = fb.min(cand.window.1);
+                        if b - a >= least {
+                            let entry = groups.entry((cand.piece, si)).or_insert((0, b - a));
+                            entry.0 += 1;
+                            entry.1 = entry.1.min(b - a);
+                            break 'cand_loop;
+                        }
+                    }
+                }
+            }
+            for ((piece, si), (k, avail)) in groups {
+                if k >= 2 {
+                    let budget = (avail - (k as f64 - 1.0) * (BRANCH_CLEAR + 2.0)) / k as f64;
+                    span_budgets.insert((piece, si), budget);
+                }
+            }
+        }
+        let orig_free: HashMap<u32, Vec<(f64, f64)>> = cands_per_need
+            .iter()
+            .flat_map(|cs| cs.iter().map(|c| c.piece))
+            .filter(|&p| self.w.net.edge_ok(p))
+            .map(|p| (p, free_spans(&self.w.net, p)))
+            .collect();
+
+        let mut split_pieces: HashMap<u32, Vec<(f64, f64, u32)>> = HashMap::new();
+        let mut sc = SketchedCrossovers {
+            sketched: vec![],
+            alloc_nodes: vec![],
+            alloc_edges: vec![],
+            previews: vec![],
+            specs: vec![],
+            singles: vec![],
+        };
+
+        for (need, cands) in needs.iter().zip(cands_per_need.iter()) {
+            let mut placed = false;
+            for cand in cands {
+                let subs = split_pieces
+                    .entry(cand.piece)
+                    .or_insert_with(|| vec![(0.0, self.w.net.edge_len[cand.piece as usize], cand.piece)])
+                    .clone();
+                let near_hi = cand.dir == 0;
+                let order: Vec<usize> = if near_hi { (0..subs.len()).rev().collect() } else { (0..subs.len()).collect() };
+                for idx in order {
+                    let (sa, sb, sub_e) = subs[idx];
+                    if sb <= cand.window.0 + 1e-6 || sa >= cand.window.1 - 1e-6 || !self.w.net.edge_ok(sub_e) {
+                        continue;
+                    }
+                    let (Some(sf), Some(st)) = (
+                        self.w.net.edge_recs[sub_e as usize].slot_of(cand.from_key),
+                        self.w.net.edge_recs[sub_e as usize].slot_of(cand.to_key),
+                    ) else {
+                        continue;
+                    };
+                    let (sf, st) = (sf as usize, st as usize);
+                    if sf == st {
+                        continue;
+                    }
+                    let local_win = ((cand.window.0 - sa).max(0.0), (cand.window.1 - sa).min(sb - sa));
+                    let want_cap = orig_free.get(&cand.piece).and_then(|spans| {
+                        let (wa, wb) = (sa.max(cand.window.0), sb.min(cand.window.1));
+                        spans.iter().enumerate().find_map(|(si, &(fa, fb))| {
+                            (fb > wa + 1e-6 && fa < wb - 1e-6).then(|| span_budgets.get(&(cand.piece, si)).copied()).flatten()
+                        })
+                    });
+                    let Some([lo, hi]) = self.spot_on_piece_budget(sub_e, local_win, [sf, st], near_hi, None, want_cap) else {
+                        continue;
+                    };
+                    let clicks = if cand.dir == 0 { [lo, hi] } else { [hi, lo] };
+                    let way = if need.two_way { 3 } else { 1 };
+                    let Ok(plan) = self.plan_crossover(sub_e, clicks, [sf, st], way, false) else {
+                        continue;
+                    };
+                    match self.w.sketch(Op::Batch(plan.ops.clone()), false) {
+                        Ok(inv) => {
+                            let l0 = self.w.net.edge_len[plan.halves[0] as usize];
+                            let l1 = self.w.net.edge_len[plan.halves[1] as usize];
+                            let list = split_pieces.get_mut(&cand.piece).unwrap();
+                            list.splice(
+                                idx..=idx,
+                                [
+                                    (sa, sa + l0, plan.halves[0]),
+                                    (sa + l0, sa + l0 + l1, plan.halves[1]),
+                                    (sa + l0 + l1, sb, plan.halves[2]),
+                                ],
+                            );
+                            sc.sketched.push(inv);
+                            sc.alloc_nodes.extend(plan.nodes);
+                            sc.alloc_edges.extend(plan.edges);
+                            sc.previews.push(plan.verts);
+                            sc.specs.push(CrossoverSpec {
+                                ends: [plan.ends[0].1, plan.ends[1].1],
+                                keys: [cand.from_key, cand.to_key],
+                                way,
+                            });
+                            sc.singles.push(plan.single);
+                            placed = true;
+                            break;
+                        }
+                        Err(_) => {
+                            self.release(&plan.nodes, &plan.edges);
+                        }
+                    }
+                }
+                if placed {
+                    break;
+                }
+            }
+            if !placed {
+                let (from, to) = (need.from_stop, need.to_stop);
+                self.unsketch_crossovers(sc);
+                return Err((from, to));
+            }
+        }
+        Ok(sc)
+    }
+
     /// T-3975: plan crossovers for a failing line edit (`edit`) using relaxed Dijkstra on both runs, walking back from
     /// each virtual hop to the previous stop with `spot_on_piece`. Stores `self.crossover_offer` on success.
     pub(super) fn plan_crossovers_for_edit(&mut self, edit: PendingLineEdit) -> PlacerOutcome {
         let (id, d, via_opt) = match &edit {
             PendingLineEdit::Line { id, data, .. } => (*id, data, None),
             PendingLineEdit::Via { id, data, via, .. } => (*id, data, Some(*via)),
+            PendingLineEdit::Detour { id, data, .. } => (*id, data, None),
         };
         if d.bus.is_some() || d.ferry.is_some() || d.stops.len() < 2 {
             return PlacerOutcome::Unreachable;
@@ -2328,224 +2618,21 @@ impl TrackApi {
             } else if via_opt.is_some_and(|v| v.run == 1) {
                 return PlacerOutcome::Unreachable;
             }
-            // Merge opposite-direction needs on the same piece/part/tracks into one two-way crossover (`05-sim.md` 5).
-            let mut merged: Vec<PlacerNeed> = vec![];
-            for n in fwd_needs {
-                if !merged.iter().any(|m| {
-                    m.vh.piece == n.vh.piece
-                        && m.vh.part == n.vh.part
-                        && m.vh.dir == n.vh.dir
-                        && m.vh.from_key == n.vh.from_key
-                        && m.vh.to_key == n.vh.to_key
-                }) {
-                    merged.push(n);
-                }
-            }
-            for rn in rev_needs {
-                if let Some(m) = merged.iter_mut().find(|m| {
-                    m.vh.piece == rn.vh.piece
-                        && m.vh.part == rn.vh.part
-                        && m.vh.dir == 1 - rn.vh.dir
-                        && m.vh.from_key == rn.vh.to_key
-                        && m.vh.to_key == rn.vh.from_key
-                }) {
-                    m.two_way = true;
-                } else if !merged.iter().any(|m| {
-                    m.vh.piece == rn.vh.piece
-                        && m.vh.part == rn.vh.part
-                        && m.vh.dir == rn.vh.dir
-                        && m.vh.from_key == rn.vh.from_key
-                        && m.vh.to_key == rn.vh.to_key
-                }) {
-                    merged.push(rn);
-                }
-            }
+            let merged = merge_placer_needs(fwd_needs, rev_needs);
             if merged.is_empty() && v_turns.is_empty() {
                 return PlacerOutcome::Unreachable;
             }
             let mut cands: Vec<Vec<BackCand>> = merged.iter().map(|n| back_walk_candidates(net, n, rules.line)).collect();
-            // For a waypoint on the crossover's piece, place the crossover strictly before the waypoint (when entering its
-            // track) or strictly after it (when leaving its track / partner track on the return run) so the split node
-            // never sits on the waypoint's coordinates and `build_pending_line` relocates it onto the right half.
             if let Some(v) = via_opt {
-                let partner_key = net.edge_ok(v.piece).then(|| {
-                    let recs = &net.edge_recs[v.piece as usize];
-                    let s = recs.slot_of(v.key)? as usize;
-                    recs.recs().get(s)?.partner
-                }).flatten();
-                for cs in &mut cands {
-                    for c in cs.iter_mut() {
-                        if c.piece != v.piece {
-                            continue;
-                        }
-                        let vs = v.s as f64;
-                        let hits_to = c.to_key == v.key || partner_key == Some(c.to_key);
-                        let hits_from = c.from_key == v.key || partner_key == Some(c.from_key);
-                        if hits_to {
-                            if c.dir == 0 && vs > c.window.0 + 1.0 && vs < c.window.1 {
-                                c.window.1 = vs - 1.0;
-                            } else if c.dir == 1 && vs > c.window.0 && vs < c.window.1 - 1.0 {
-                                c.window.0 = vs + 1.0;
-                            }
-                        } else if hits_from {
-                            if c.dir == 0 && vs > c.window.0 && vs < c.window.1 - 1.0 {
-                                c.window.0 = vs + 1.0;
-                            } else if c.dir == 1 && vs > c.window.0 + 1.0 && vs < c.window.1 {
-                                c.window.1 = vs - 1.0;
-                            }
-                        }
-                    }
-                }
+                clamp_cands_for_via(net, v, &mut cands);
             }
             (merged, cands, v_turns)
         };
 
-        // T-5049: multi-crossover gap budgeting — group needs that share a candidate free span `(orig_piece, span_idx)`
-        // so `k >= 2` crossovers (e.g. triple-track staggered 1-2 / 2-3 / 1-2) share the span at the highest equal speed
-        // instead of the first crossover greedily taking full speed and starving the second.
-        let mut span_budgets: HashMap<(u32, usize), f64> = HashMap::new();
-        {
-            let net = &self.w.net;
-            let mut groups: HashMap<(u32, usize), (usize, f64)> = HashMap::new();
-            for cands in &cands_per_need {
-                'cand_loop: for cand in cands {
-                    if !net.edge_ok(cand.piece) {
-                        continue;
-                    }
-                    let recs = &net.edge_recs[cand.piece as usize];
-                    let (Some(sf), Some(st)) = (recs.slot_of(cand.from_key), recs.slot_of(cand.to_key)) else {
-                        continue;
-                    };
-                    let d = (recs.slot_off_m(st as usize) - recs.slot_off_m(sf as usize)).abs();
-                    let least = geom::s_len(d, S_LEAST_V.min(net.v_cap(cand.piece)));
-                    let spans = free_spans(net, cand.piece);
-                    let iter: Vec<(usize, (f64, f64))> = if cand.dir == 0 {
-                        spans.into_iter().enumerate().rev().collect()
-                    } else {
-                        spans.into_iter().enumerate().collect()
-                    };
-                    for (si, (fa, fb)) in iter {
-                        let a = fa.max(cand.window.0);
-                        let b = fb.min(cand.window.1);
-                        if b - a >= least {
-                            let entry = groups.entry((cand.piece, si)).or_insert((0, b - a));
-                            entry.0 += 1;
-                            entry.1 = entry.1.min(b - a);
-                            break 'cand_loop;
-                        }
-                    }
-                }
-            }
-            for ((piece, si), (k, avail)) in groups {
-                if k >= 2 {
-                    let budget = (avail - (k as f64 - 1.0) * (BRANCH_CLEAR + 2.0)) / k as f64;
-                    span_budgets.insert((piece, si), budget);
-                }
-            }
-        }
-        let orig_free: HashMap<u32, Vec<(f64, f64)>> = cands_per_need
-            .iter()
-            .flat_map(|cs| cs.iter().map(|c| c.piece))
-            .filter(|&p| self.w.net.edge_ok(p))
-            .map(|p| (p, free_spans(&self.w.net, p)))
-            .collect();
-
-        // Track live sub-pieces of each original piece as earlier crossovers split it.
-        let mut split_pieces: HashMap<u32, Vec<(f64, f64, u32)>> = HashMap::new();
-        let mut sketched: Vec<Op> = vec![];
-        let mut alloc_nodes: Vec<u32> = vec![];
-        let mut alloc_edges: Vec<u32> = vec![];
-        let mut previews: Vec<Vec<Pi>> = vec![];
-        let mut specs: Vec<CrossoverSpec> = vec![];
-        let mut singles: Vec<u32> = vec![];
-
-        let cleanup = |this: &mut Self, sketched: Vec<Op>, alloc_nodes: Vec<u32>, alloc_edges: Vec<u32>| {
-            for inv in sketched.into_iter().rev() {
-                this.w.unsketch(inv);
-            }
-            this.release(&alloc_nodes, &alloc_edges);
+        let mut sc = match self.sketch_planned_needs(&needs, &cands_per_need) {
+            Ok(sc) => sc,
+            Err((from, to)) => return PlacerOutcome::NoRoom { from, to },
         };
-
-        for (need, cands) in needs.iter().zip(cands_per_need.iter()) {
-            let mut placed = false;
-            for cand in cands {
-                let subs = split_pieces
-                    .entry(cand.piece)
-                    .or_insert_with(|| vec![(0.0, self.w.net.edge_len[cand.piece as usize], cand.piece)])
-                    .clone();
-                let near_hi = cand.dir == 0;
-                let order: Vec<usize> = if near_hi { (0..subs.len()).rev().collect() } else { (0..subs.len()).collect() };
-                for idx in order {
-                    let (sa, sb, sub_e) = subs[idx];
-                    if sb <= cand.window.0 + 1e-6 || sa >= cand.window.1 - 1e-6 || !self.w.net.edge_ok(sub_e) {
-                        continue;
-                    }
-                    let (Some(sf), Some(st)) = (
-                        self.w.net.edge_recs[sub_e as usize].slot_of(cand.from_key),
-                        self.w.net.edge_recs[sub_e as usize].slot_of(cand.to_key),
-                    ) else {
-                        continue;
-                    };
-                    let (sf, st) = (sf as usize, st as usize);
-                    if sf == st {
-                        continue;
-                    }
-                    let local_win = ((cand.window.0 - sa).max(0.0), (cand.window.1 - sa).min(sb - sa));
-                    let want_cap = orig_free.get(&cand.piece).and_then(|spans| {
-                        let (wa, wb) = (sa.max(cand.window.0), sb.min(cand.window.1));
-                        spans.iter().enumerate().find_map(|(si, &(fa, fb))| {
-                            (fb > wa + 1e-6 && fa < wb - 1e-6).then(|| span_budgets.get(&(cand.piece, si)).copied()).flatten()
-                        })
-                    });
-                    let Some([lo, hi]) = self.spot_on_piece_budget(sub_e, local_win, [sf, st], near_hi, None, want_cap) else {
-                        continue;
-                    };
-                    let clicks = if cand.dir == 0 { [lo, hi] } else { [hi, lo] };
-                    let way = if need.two_way { 3 } else { 1 };
-                    let Ok(plan) = self.plan_crossover(sub_e, clicks, [sf, st], way, false) else {
-                        continue;
-                    };
-                    match self.w.sketch(Op::Batch(plan.ops.clone()), false) {
-                        Ok(inv) => {
-                            let l0 = self.w.net.edge_len[plan.halves[0] as usize];
-                            let l1 = self.w.net.edge_len[plan.halves[1] as usize];
-                            let list = split_pieces.get_mut(&cand.piece).unwrap();
-                            list.splice(
-                                idx..=idx,
-                                [
-                                    (sa, sa + l0, plan.halves[0]),
-                                    (sa + l0, sa + l0 + l1, plan.halves[1]),
-                                    (sa + l0 + l1, sb, plan.halves[2]),
-                                ],
-                            );
-                            sketched.push(inv);
-                            alloc_nodes.extend(plan.nodes);
-                            alloc_edges.extend(plan.edges);
-                            previews.push(plan.verts);
-                            specs.push(CrossoverSpec {
-                                ends: [plan.ends[0].1, plan.ends[1].1],
-                                keys: [cand.from_key, cand.to_key],
-                                way,
-                            });
-                            singles.push(plan.single);
-                            placed = true;
-                            break;
-                        }
-                        Err(_) => {
-                            self.release(&plan.nodes, &plan.edges);
-                        }
-                    }
-                }
-                if placed {
-                    break;
-                }
-            }
-            if !placed {
-                let (from, to) = (need.from_stop, need.to_stop);
-                cleanup(self, sketched, alloc_nodes, alloc_edges);
-                return PlacerOutcome::NoRoom { from, to };
-            }
-        }
 
         // T-5049: lay any virtual partway turnback crossovers needed for switchbacks (refreshing `edge` after splits).
         for tn in &v_turns {
@@ -2554,19 +2641,19 @@ impl TrackApi {
                 tn.edge = ae;
             }
             let Some(pt) = self.plan_turnback_ops(&tn, false, false, None) else {
-                cleanup(self, sketched, alloc_nodes, alloc_edges);
+                self.unsketch_crossovers(sc);
                 return PlacerOutcome::NoRoom { from: tn.station, to: tn.station };
             };
             match self.w.sketch(Op::Batch(pt.ops.clone()), false) {
                 Ok(inv) => {
-                    sketched.push(inv);
-                    alloc_nodes.extend(pt.nodes);
-                    alloc_edges.extend(pt.edges);
-                    singles.push(pt.key.0);
+                    sc.sketched.push(inv);
+                    sc.alloc_nodes.extend(pt.nodes);
+                    sc.alloc_edges.extend(pt.edges);
+                    sc.singles.push(pt.key.0);
                 }
                 Err(_) => {
                     self.release(&pt.nodes, &pt.edges);
-                    cleanup(self, sketched, alloc_nodes, alloc_edges);
+                    self.unsketch_crossovers(sc);
                     return PlacerOutcome::NoRoom { from: tn.station, to: tn.station };
                 }
             }
@@ -2583,12 +2670,17 @@ impl TrackApi {
             self.w.sketch(op, true).ok()
         });
         let Some(line_inv) = verified else {
-            cleanup(self, sketched, alloc_nodes, alloc_edges);
+            self.unsketch_crossovers(sc);
             return PlacerOutcome::Unreachable;
         };
-        let price: f64 = singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
+        let price: f64 = sc.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
         self.w.unsketch(line_inv);
-        cleanup(self, sketched, alloc_nodes, alloc_edges);
+        let SketchedCrossovers { previews, specs, .. } = {
+            let previews = std::mem::take(&mut sc.previews);
+            let specs = std::mem::take(&mut sc.specs);
+            self.unsketch_crossovers(sc);
+            SketchedCrossovers { sketched: vec![], alloc_nodes: vec![], alloc_edges: vec![], previews, specs, singles: vec![] }
+        };
 
         self.crossover_offer = Some(CrossoverOffer {
             line: id,
@@ -2598,6 +2690,7 @@ impl TrackApi {
             turnbacks: v_turns,
             edit,
             pre_ops: vec![],
+            saved_s: None,
         });
         PlacerOutcome::Offer
     }
@@ -2906,6 +2999,12 @@ impl TrackApi {
     pub fn crossover_offer_info(&self) -> Vec<f64> {
         let Some(o) = &self.crossover_offer else { return vec![] };
         vec![o.line as f64, o.specs.len() as f64, o.price]
+    }
+
+    /// T-5055: running time saved (s) by the pending detour crossover offer, or 0 when none is pending or it is an
+    /// unreachable-track offer (`T-5054`).
+    pub fn crossover_offer_saved_s(&self) -> f64 {
+        self.crossover_offer.as_ref().and_then(|o| o.saved_s).unwrap_or(0.0)
     }
 
     /// T-3975: preview S-curve vertices of the pending crossover offer: 4 vertices `[x, y, radius, level]` per

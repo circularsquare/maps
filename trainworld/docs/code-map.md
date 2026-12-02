@@ -88,7 +88,8 @@ Tests: `cargo test --manifest-path sim/Cargo.toml` (or `agent_cargo.py test`). T
 - `bus.rs`: bus line exports
 - `copy.rs`: copy/paste network clips
 - `crossings.rs`: grade crossing and junction queries
-- `crossovers.rs`: crossover geometry, free spots, turnbacks
+- `crossovers.rs`: crossover geometry, free spots, turnbacks, crossover offer
+- `detour.rs`: long-way-around detour crossover detection and offer (T-5055)
 - `crowding.rs`: hourly crowding and slow-segment queries
 - `demand.rs`: constructed station rows for demand
 - `draw.rs`: draw-tool previews, settings, tracing
