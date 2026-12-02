@@ -278,7 +278,7 @@ impl Capacity {
         let mut cand: Vec<(u32, usize, usize)> = vec![];
         for r in (0..self.res.len()).filter(|&r| self.res[r].kind == ResKind::Terminus) {
             for lev in net.slots().filter(|&s| self.worked[s] && self.rho[r][s] >= TURN_LIMIT_RHO) {
-                for u in self.users_of(r).iter().filter(|u| partway(u.line, u.run, self.res[r].node)) {
+                for u in self.users_of(r).iter().filter(|u| u.owner && partway(u.line, u.run, self.res[r].node)) {
                     if !cand.contains(&(u.line, lev, r)) {
                         cand.push((u.line, lev, r));
                     }
@@ -727,12 +727,14 @@ pub(super) fn turn_places(net: &Network, n: u32) -> u8 {
 }
 
 type PlatUse = (u32, u8, u32, u8, i32, f64, f64, bool);
-type TermUse = (u32, u32, u8, f64, f64);
-/// What a train of line `l`'s run `r` turning at node `n` holds (SPEC 6.2), approaching from `at`:
-/// the pooled turnaround over `turn_places`, the same at a dead end and at a through station.
-fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, term: &mut Vec<TermUse>) {
+type TermUse = (u32, u32, u8, f64, f64, Option<u8>);
+/// What a train of line `l`'s run `r` turning at node `n` holds (SPEC 6.2), approaching from `at` over
+/// `arrive`: the pooled turnaround over `turn_places`, the same at a dead end and at a through station,
+/// and the platform track it arrives at.
+fn turn_at(net: &Network, n: u32, l: usize, r: u8, at: f64, arrive: Option<DEntry>, running: bool, term: &mut Vec<TermUse>) {
     let turn = net.line_turn[l] as f64;
-    term.push((n, l as u32, r, at, upgrades::pooled_turn_s(turn, TERMINUS_MARGIN_S, turn_places(net, n) as f64)));
+    let track = arrive.and_then(|p| net.stop_point_as(n, net.d_arrive_side(p).unwrap_or(0), net.d_track(p.edge()), running)).map(|sp| sp.key);
+    term.push((n, l as u32, r, at, upgrades::pooled_turn_s(turn, TERMINUS_MARGIN_S, turn_places(net, n) as f64), track));
 }
 
 /// Platforms, termini and junction moves at the nodes `in_n` accepts, from the runs of `cand`
@@ -769,7 +771,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                     };
                     let reach = net.platform_len(n) as f64;
                     let at = stand - reach.max(ls.train_len) - HOLD_MARGIN_M;
-                    turn_at(net, n, l, r as u8, at, &mut term);
+                    turn_at(net, n, l, r as u8, at, Some(run.segs[k - 1]), ls.running, &mut term);
                     continue;
                 }
                 let side_in = net.d_arrive_side(run.segs[k - 1]).unwrap_or(0);
@@ -813,7 +815,7 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
             } else if in_n(n) {
                 let reach = net.platform_len(n) as f64;
                 let at = run.stop_s.last().unwrap() - reach.max(ls.train_len) - HOLD_MARGIN_M;
-                turn_at(net, n, l, r as u8, at, &mut term);
+                turn_at(net, n, l, r as u8, at, run.segs.last().copied(), ls.running, &mut term);
             }
         }
     }
@@ -842,8 +844,16 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
     while i < term.len() {
         let end = term[i..].partition_point(|x| x.0 == term[i].0) + i;
         users = term[i..end].iter().map(|x| User { line: x.1, run: x.2, owner: true, occ: x.4, at: x.3, stop: -1 }).collect();
-        let n = term[i].0 as usize;
-        push_res(cap, ResKind::Terminus, net.node_x[n], net.node_y[n], n as u32, u32::MAX, &users, Tag::Node);
+        let n = term[i].0;
+        // T-5228: trains running through stand on the same platform tracks as the turning ones (any of them with a
+        // terminal, else the tracks the turning trains arrive on), so their holds there fill the places too. The
+        // places limit both alike; only the turning trains, the owners, wait for them.
+        let any = net.station_upgrades(n) & upgrades::TERMINAL != 0;
+        let places = turn_places(net, n) as f64;
+        let here = &plat[plat.partition_point(|x| x.0 < n)..plat.partition_point(|x| x.0 <= n)];
+        let turns = &term[i..end];
+        users.extend(here.iter().filter(|x| any || turns.iter().any(|t| t.5 == Some(x.1))).map(|x| User { line: x.2, run: x.3, owner: false, occ: x.6 / places, at: x.5, stop: -1 }));
+        push_res(cap, ResKind::Terminus, net.node_x[n as usize], net.node_y[n as usize], n, u32::MAX, &users, Tag::Node);
         i = end;
     }
     moves.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)).then((a.3, a.4).cmp(&(b.3, b.4))));

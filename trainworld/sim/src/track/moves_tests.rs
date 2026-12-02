@@ -34,8 +34,12 @@ fn t4544_one_departure_moves_and_nothing_else() {
     // the key of a departure: its time of day plus the line's lead (T-4547), so the move holds on every day
     let lat0 = w.svc.lattice(&w.net, c).unwrap();
     let key = |d: f64| moves::key_of(d, lat0.shift + lat0.lead);
-    // a move whose key no departure is within half a headway of waits: it moves no trip, to the bit
-    w.set_moves(c, vec![own(0, key(target + 0.5 * base[0][k].hw), 60.0)]);
+    // a move whose key no departure is within half a headway of waits: it moves no trip, to the bit (in the widest gap
+    // between departures: halfway between two a headway apart is a tie, which rounding may break either way)
+    let i = (0..base[0].len() - 1).max_by(|&x, &y| (base[0][x + 1].dep - base[0][x].dep).total_cmp(&(base[0][y + 1].dep - base[0][y].dep))).unwrap();
+    let (p, q) = (&base[0][i], &base[0][i + 1]);
+    assert!(q.dep - p.dep > p.hw.max(q.hw) + 2.0, "a gap wider than a headway: {} after {}", q.dep - p.dep, p.hw.max(q.hw));
+    w.set_moves(c, vec![own(0, key(0.5 * (p.dep + q.dep)), 60.0)]);
     for r in 0..2 {
         assert_eq!(format!("{:?}", trips(&w, c, r, a, b)), format!("{:?}", base[r]), "a waiting move moves no one");
     }

@@ -84,26 +84,32 @@ fn turnback_fixture(single: bool, pass: bool) -> (TrackWorld, u32, u32, u32) {
     (w, b, through, short)
 }
 
-/// The turn pool at node `n` (T-3107): its one resource and its hold per train, always kind 3.
+/// The turn pool at node `n` (T-3107): its one resource and its hold per turning train, always kind 3.
 fn turn_pool(w: &TrackWorld, n: u32) -> (usize, f64) {
     let cap = &w.svc.cap;
     let r = cap.res.iter().enumerate().find(|(r, x)| x.node == n && x.kind == ResKind::Terminus && cap.wire_kind(*r) == 3).unwrap().0;
-    let occ = cap.users_of(r).iter().map(|u| u.occ).fold(f64::NAN, |_, o| o);
-    assert!(cap.users_of(r).iter().all(|u| u.occ == occ));
+    let occ = cap.users_of(r).iter().filter(|u| u.owner).map(|u| u.occ).fold(f64::NAN, |_, o| o);
+    assert!(cap.users_of(r).iter().filter(|u| u.owner).all(|u| u.occ == occ));
     assert_eq!(cap.res.iter().enumerate().filter(|(r, x)| x.node == n && x.kind == ResKind::Terminus && cap.wire_kind(*r) != 3).count(), 0, "no other turning kind");
     (r, occ)
 }
 
+/// T-5228: without a terminal a short turn stands on the platform it arrives at, which the through trains
+/// arriving the same way stop at too: their stops fill its one place, and only the turning line waits there.
 #[test]
-fn a_short_turn_at_a_through_station_holds_no_platform_and_crosses_nothing() {
+fn a_short_turn_at_a_through_station_shares_its_arrival_platform_and_crosses_nothing() {
     let (mut w, b, through, short) = turnback_fixture(false, false);
     let (r, occ) = turn_pool(&w, b);
     let cap = &w.svc.cap;
     assert_eq!(occ, 180.0 + TERMINUS_MARGIN_S, "one platform to turn on without a terminal");
-    assert_eq!(cap.users_of(r).len(), 1);
-    assert_eq!(cap.users_of(r)[0].line, short, "turnaround counted once per train");
+    let owners: Vec<u32> = cap.users_of(r).iter().filter(|u| u.owner).map(|u| u.line).collect();
+    assert_eq!(owners, vec![short], "turnaround counted once per train");
+    let others: Vec<&User> = cap.users_of(r).iter().filter(|u| !u.owner).collect();
+    assert_eq!(others.len(), 1, "only the through direction arriving as the short turn does: {others:?}");
+    assert_eq!((others[0].line, others[0].occ), (through, 30.0 + PLATFORM_MARGIN_S));
     let rate = w.net.line_tph[short as usize][HIGH] as f64;
-    assert!((cap.rho[r][0] - rate * occ / 3600.0).abs() < 1e-12);
+    let thru = w.net.line_tph[through as usize][HIGH] as f64;
+    assert!((cap.rho[r][0] - (rate * occ + thru * (30.0 + PLATFORM_MARGIN_S)) / 3600.0).abs() < 1e-12);
     for run in 0..2 {
         assert_eq!(w.svc.lines[through as usize].runs[run].stop_holds[0][1], 0.0, "through direction {run} does not wait at the turn");
     }
@@ -606,7 +612,8 @@ fn set_terminal(w: &mut TrackWorld, n: u32, on: bool) {
 }
 
 /// T-1281, T-3107: a terminal at a through station pools its turns over two platforms: 30 an
-/// hour at a 3-minute turnaround, and the turn holds no platform and crosses nothing.
+/// hour at a 3-minute turnaround, and the turn holds no platform and crosses nothing. T-5228 (Fulton,
+/// playtest 12-02): the through trains stop on both of those platforms, so their stops fill the places too.
 #[test]
 fn a_terminal_at_a_through_station_doubles_its_turns() {
     let (mut w, b, through, short) = turnback_fixture(false, false);
@@ -615,9 +622,21 @@ fn a_terminal_at_a_through_station_doubles_its_turns() {
     let (r, occ) = turn_pool(&w, b);
     let cap = &w.svc.cap;
     let u = cap.users_of(r);
-    assert_eq!(u.len(), 1);
-    assert_eq!((u[0].line, occ), (short, (180.0 + TERMINUS_MARGIN_S) / 2.0));
-    assert!((cap.rho[r][HIGH] - w.net.line_tph[short as usize][HIGH] as f64 / 30.0).abs() < 1e-12, "30 an hour fill it");
+    let owners: Vec<&User> = u.iter().filter(|u| u.owner).collect();
+    assert_eq!(owners.len(), 1);
+    assert_eq!((owners[0].line, occ), (short, (180.0 + TERMINUS_MARGIN_S) / 2.0));
+    let mut others: Vec<(u32, u8, f64)> = u.iter().filter(|u| !u.owner).map(|u| (u.line, u.run, u.occ)).collect();
+    others.sort_by_key(|x| x.1);
+    let half = (30.0 + PLATFORM_MARGIN_S) / 2.0;
+    assert_eq!(others, vec![(through, 0, half), (through, 1, half)], "both through directions, over both places");
+    let (rate, thru) = (w.net.line_tph[short as usize][HIGH] as f64, w.net.line_tph[through as usize][HIGH] as f64);
+    assert!((cap.rho[r][HIGH] - rate / 30.0 - 2.0 * thru * half / 3600.0).abs() < 1e-12, "30 an hour fill it, less the through stops");
+    let mut most = f64::NAN;
+    cap.each_limit(&w.net, &w.net.line_tph, false, |l, lev, m, rr| if rr == r && lev == HIGH && l == short { most = m });
+    assert!((most - 30.0 * (1.0 - 2.0 * thru * half / 3600.0)).abs() < 1e-9, "the turning line gets what the through trains leave: {most}");
+    for run in 0..2 {
+        assert_eq!(w.svc.lines[through as usize].runs[run].stop_holds[0][1], 0.0, "through direction {run} does not wait at the turn");
+    }
     let platforms: Vec<usize> = (0..cap.res.len()).filter(|&r| cap.res[r].node == b && cap.res[r].kind == ResKind::Platform).collect();
     assert_eq!(platforms.len(), 2);
     for &p in &platforms {

@@ -212,7 +212,9 @@ fn t4036_rerouted_to_anchor_as_split() {
         }
         let cut = out.pop().unwrap();
         let split = out.pop().unwrap();
-        same(&what, &split, &cut, e, m, if curved { 2e-5 } else { 1e-12 });
+        // (curved, the twins' run times differ in their last digits; the line ending at the station waits at its turn for
+        // the lines running through (T-5228), and that wait carries the difference on into its following loss)
+        same(&what, &split, &cut, e, m, if curved { 1e-4 } else { 1e-12 });
     }
 }
 

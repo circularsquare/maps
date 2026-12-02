@@ -93,7 +93,8 @@ fn a_train_keeps_clear_of_its_lines_neighbours() {
     let (mut w, h, _) = corridor(3);
     let t = pick(&w, h);
     let r = w.move_range(h as u32, t.run, t.dep).unwrap();
-    assert!(matches!(r.hi_why, Why::Close { .. }) && matches!(r.lo_why, Why::Close { .. }), "{r:?}");
+    // (earlier it may meet its own arrival first, where the line stands its spare time at the other end)
+    assert!(matches!(r.hi_why, Why::Close { .. }) && matches!(r.lo_why, Why::Close { .. } | Why::Arrives { .. }), "{r:?}");
     let (mut steps, shape0) = (0, shape(&w, h));
     let (up, why) = walk(&mut w, h as u32, &t, 45.0, &mut steps);
     assert_eq!(shape(&w, h), shape0, "no train enters or leaves service on a headway line either");
@@ -103,7 +104,7 @@ fn a_train_keeps_clear_of_its_lines_neighbours() {
     by_dep.sort_by(|a, b| a.dep.total_cmp(&b.dep));
     assert!(by_dep.windows(2).all(|p| p[1].draw - p[0].draw >= 60.0), "the order and a minute between hold");
     let (down, why) = walk(&mut w, h as u32, &t, -45.0, &mut steps);
-    assert!(matches!(why, Why::Close { .. }) && (down - r.lo).abs() < 1e-3, "{down} {why:?}");
+    assert!(std::mem::discriminant(&why) == std::mem::discriminant(&r.lo_why) && (down - r.lo).abs() < 1e-3, "{down} {why:?}");
     assert_eq!(shape(&w, h), shape0);
 }
 
