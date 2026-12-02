@@ -7,7 +7,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { pidAlive, mergeChangelogJson, rebaseOnto } from './agent-tree.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -204,6 +204,51 @@ test('rebaseOnto auto-settles next.json UU conflict, parkChangelog revert, and e
     const dupCl = JSON.parse(fs.readFileSync(path.join(tmp, 'trainworld', 'changelog', 'next.json'), 'utf8'));
     assert.deepEqual(dupCl.items.map((i) => i.id), ['c002', 'c001']);
   } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// --- 4. waitWasm never holds landing.lock while waiting on wasm-rebuild markers (T-5269) ---
+await testAsync('waitWasm releases landing.lock before waiting on a live wasm-rebuild marker', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5269-'));
+  const wasmDir = path.join(tmp, 'wasm-rebuild');
+  const lockFile = path.join(tmp, 'landing.lock');
+  fs.mkdirSync(wasmDir, { recursive: true });
+  const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore', windowsHide: true });
+  const marker = path.join(wasmDir, `${holder.pid}.json`);
+  try {
+    fs.writeFileSync(marker, JSON.stringify({ pid: holder.pid, t: Date.now(), since: new Date().toISOString() }));
+    const agentTreeUrl = pathToFileURL(path.join(HERE, 'agent-tree.mjs')).href;
+    const childCode = [
+      `import fs from 'node:fs';`,
+      `import assert from 'node:assert/strict';`,
+      `import { holdLanding, waitWasm } from ${JSON.stringify(agentTreeUrl)};`,
+      `holdLanding(['tree-a']);`,
+      `assert.equal(fs.existsSync(${JSON.stringify(lockFile)}), true, 'landing.lock must exist after holdLanding');`,
+      `waitWasm('tree-b', 50);`,
+      `console.log('WAIT_DONE');`,
+    ].join('\n');
+    const child = spawn(process.execPath, ['--input-type=module', '-e', childCode], {
+      cwd: MAPS,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, TW_AGENT_TREE_WORK_DIR: tmp },
+    });
+    let out = '', err = '';
+    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
+    const deadline = Date.now() + 10000;
+    while (!out.includes('waiting for the main tree') && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.ok(out.includes('waiting for the main tree'), `expected waitWasm to start waiting; stdout=${out} stderr=${err}`);
+    assert.equal(fs.existsSync(lockFile), false, 'landing.lock must be released while waitWasm waits on wasm-rebuild marker');
+    fs.rmSync(marker, { force: true });
+    const code = await new Promise((resolve) => child.on('exit', resolve));
+    assert.equal(code, 0, `child exited ${code}: stdout=${out} stderr=${err}`);
+    assert.ok(out.includes('WAIT_DONE'), `expected WAIT_DONE; stdout=${out}`);
+  } finally {
+    try { holder.kill(); } catch { /* exited */ }
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

@@ -941,7 +941,8 @@ function landTree(dir, branch, message, { coauthors = [], skipChecks = false, sk
 // never interleave. A queued landing waits for it as long as its holder lives; a dead holder's, or one 45 minutes old, is taken over.
 // Gates and rebuildq wait for it on the same terms. A merge window (hold) is the same file with no pid, a tree and an until: other
 // trees' landings refuse until that tree lands or the time is up. Gates don't wait for a window: master stands still.
-const landingLock = path.join(maps, 'trainworld', 'data', 'work', 'landing.lock');
+const workDir = process.env.TW_AGENT_TREE_WORK_DIR || path.join(maps, 'trainworld', 'data', 'work');
+const landingLock = path.join(workDir, 'landing.lock');
 const LOCK_STALE_MIN = 45;
 // T-5149: on Windows, process.kill(pid, 0) uses OpenProcess without checking GetExitCodeProcess, so an exited process
 // whose handle another process still holds reports alive and stalls locks. Fast-path self and ESRCH/EPERM, then ask
@@ -1038,7 +1039,7 @@ function rebuildWasm() {
 // wait while a marker lives: a world run's gate copy and corridor step and freeze.py build of the main tree (shared_lock.wait_app,
 // the same rule in Python), and here a landing whose typecheck takes the main tree's bindings. Markers build oldest first, one at a
 // time; built.json holds master's sim/ tree as read before the last good build, so a turn an earlier build already covered is skipped.
-const wasmDir = path.join(maps, 'trainworld', 'data', 'work', 'wasm-rebuild');
+const wasmDir = path.join(workDir, 'wasm-rebuild');
 const wasmStamp = path.join(wasmDir, 'built.json');
 const myMarker = path.join(wasmDir, `${process.pid}.json`);
 // The live markers, oldest first: owner alive, refreshed within LOCK_STALE_MIN; one being written (unreadable, under 10 s old) counts.
@@ -1077,17 +1078,19 @@ function dropMarker() {
 }
 const touchMarker = () => { if (!owing) return; try { const now = new Date(); fs.utimesSync(myMarker, now, now); } catch { /* gone */ } };
 // Waits, holding no landing.lock, while another process owes the main tree a rebuild (never for this process's own marker).
-function waitWasm(name) {
+function waitWasm(name, pollMs = 3000) {
+  releaseLanding();
   let said = false;
   while (othersRebuilding()) {
     if (!said) { tell(`waiting for the main tree's WASM rebuild before landing ${name} (its app/ typecheck takes those bindings): ${markerText(wasmMarkers())}`); said = true; }
     touchMarker();
-    sleepMs(3000);
+    sleepMs(pollMs);
   }
   if (said) tell(`the main tree's WASM is rebuilt: landing ${name}`);
 }
 // This process's rebuild in its turn, after the markers older than its own; the marker goes whatever happens. Says what was done.
-function payWasm() {
+function payWasm(pollMs = 3000) {
+  releaseLanding();
   try {
     let said = false;
     for (;;) {
@@ -1095,7 +1098,7 @@ function payWasm() {
       if (!ahead.length) break;
       if (!said) { tell(`the main tree's WASM: waiting for the rebuild ahead of this one (${markerText(ahead)})`); said = true; }
       touchMarker();
-      sleepMs(3000);
+      sleepMs(pollMs);
     }
     touchMarker();
     // read before the build: a later commit's sim/ that the build happens to take in still gets its own turn
@@ -1426,7 +1429,7 @@ function finishRound(specs) {
   process.exit(1);
 }
 
-export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto };
+export { pidAlive, mergeChangelogJson, settleChangelog, rebaseOnto, holdLanding, releaseLanding, waitWasm };
 
 function main() {
 pinSelf();
