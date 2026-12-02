@@ -1,9 +1,13 @@
 """Agents' fast Rust builds (T-3664): the `agent` cargo profile (sim/Cargo.toml: no LTO, incremental), with the
 cores claimed in the ledger for the run and released after.
 
-    python trainworld/tools/agent_cargo.py test    both suites: cargo test --profile agent, then with --features demand --lib
-    python trainworld/tools/agent_cargo.py wasm    the tree's two WASM modules (npm run wasm:agent); stamps app/src/wasm/.sim-tree
-                                                   with the sim/ they came from, so agent-tree.mjs knows when they are stale
+    python trainworld/tools/agent_cargo.py test [--demand|--all-features]
+                                                   cargo test --profile agent; also --features demand --lib when
+                                                   sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features)
+    python trainworld/tools/agent_cargo.py wasm [--demand|--all]
+                                                   the tree's WASM bindings (only needed when running the game or typechecking
+                                                   app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
+                                                   stamps app/src/wasm/.sim-tree so agent-tree.mjs knows when they are stale
     python trainworld/tools/agent_cargo.py check   cargo check of everything the two suites and the two WASM modules compile (T-4996):
                                                    no code generation, so seconds after the first run; landing runs it when sim/ changed
     python trainworld/tools/agent_cargo.py figures <args>  the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
@@ -462,6 +466,123 @@ def _test_cmd(extra, jobs):
     return ["cargo", "test", "--profile", "agent"] + list(extra) + ["--", f"--test-threads={jobs}"]
 
 
+def sim_changed_files(tree=None, base_ref="master"):
+    """Changed and untracked paths under trainworld/sim/ vs merge-base(base_ref, HEAD), or None if git fails."""
+    root = tree or TREE
+    try:
+        base = subprocess.run(
+            ["git", "-C", root, "merge-base", base_ref, "HEAD"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout.strip()
+        if not base:
+            return None
+        diff = subprocess.run(
+            ["git", "-C", root, "-c", "core.quotepath=false", "diff", "--name-only", base, "--", "trainworld/sim"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout
+        untracked = subprocess.run(
+            ["git", "-C", root, "-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard", "--", "trainworld/sim"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    files = set()
+    for out in (diff, untracked):
+        for line in out.splitlines():
+            p = line.strip().replace("\\", "/")
+            if p:
+                files.add(p)
+    return sorted(files)
+
+
+def demand_files_touched(paths):
+    """True when any changed path touches sim/src/demand or sim/Cargo.toml (or when paths is None, fail-safe)."""
+    if paths is None:
+        return True
+    for raw in paths:
+        p = raw.strip().replace("\\", "/").lstrip("./")
+        if (
+            p == "trainworld/sim/Cargo.toml"
+            or p == "trainworld/sim/src/demand"
+            or p.startswith("trainworld/sim/src/demand/")
+        ):
+            return True
+    return False
+
+
+def parse_test_args(argv):
+    """Parse `agent_cargo.py test` options; returns force_demand bool or raises ValueError."""
+    force_demand = False
+    for a in argv:
+        if a in ("--demand", "--all-features"):
+            force_demand = True
+        else:
+            raise ValueError(
+                f"unknown test option: {a} (use --demand or --all-features; for filtered tests use agent_cargo.py cargo test ...)"
+            )
+    return force_demand
+
+
+def test_suites(force_demand, changed_files):
+    """Return (suites, skip_note) for `agent_cargo.py test`."""
+    if force_demand or demand_files_touched(changed_files):
+        return (([], ["--features", "demand", "--lib"]), None)
+    return (
+        ([],),
+        "skipping --features demand tests (sim/src/demand and sim/Cargo.toml untouched; use --demand to run demand tests)",
+    )
+
+
+def parse_wasm_args(argv):
+    """Parse `agent_cargo.py wasm` options; returns force_demand bool or raises ValueError."""
+    force_demand = False
+    for a in argv:
+        if a in ("--demand", "--all", "--all-features"):
+            force_demand = True
+        else:
+            raise ValueError(f"unknown wasm option: {a} (use --demand or --all to build both WASM modules)")
+    return force_demand
+
+
+def demand_wasm_fresh(tree=None, app_dir=None, base_ref="master"):
+    """True when app/src/wasm/demand/ exists and is at least as new as merge-base's last demand/Cargo.toml commit."""
+    root = tree or TREE
+    app = app_dir or APP
+    wasm_bin = os.path.join(app, "src", "wasm", "demand", "sim_bg.wasm")
+    wasm_dts = os.path.join(app, "src", "wasm", "demand", "sim.d.ts")
+    try:
+        bin_mtime = os.stat(wasm_bin).st_mtime
+        os.stat(wasm_dts)
+    except OSError:
+        return False
+    try:
+        base = subprocess.run(
+            ["git", "-C", root, "merge-base", base_ref, "HEAD"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout.strip()
+        if not base:
+            return False
+        ts_out = subprocess.run(
+            ["git", "-C", root, "log", "-1", "--format=%ct", base, "--", "trainworld/sim/src/demand", "trainworld/sim/Cargo.toml"],
+            check=True, capture_output=True, text=True, creationflags=CREATE_NO_WINDOW,
+        ).stdout.strip()
+        if not ts_out:
+            return False
+        return bin_mtime >= float(ts_out)
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return False
+
+
+def wasm_script(force_demand, changed_files, demand_fresh):
+    """Return (npm_script, skip_note) for `agent_cargo.py wasm`."""
+    if force_demand or demand_files_touched(changed_files) or not demand_fresh:
+        return ("wasm:agent", None)
+    return (
+        "wasm:agent:track",
+        "skipping demand WASM build (sim/src/demand and sim/Cargo.toml untouched; use --demand to build both)",
+    )
+
+
 def warm_seed(argv):
     """Refresh .tw-trees/_seed/target to match master's sim/ safely (concurrency-safe, 60 GB disk guard)."""
     win_pin.pin_self()
@@ -664,6 +785,19 @@ def main():
         sys.exit(tested())
     if sys.argv[1] == "warm-seed":
         sys.exit(warm_seed(sys.argv[2:]))
+    force_demand = False
+    if sys.argv[1] == "test":
+        try:
+            force_demand = parse_test_args(sys.argv[2:])
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            sys.exit(2)
+    elif sys.argv[1] == "wasm":
+        try:
+            force_demand = parse_wasm_args(sys.argv[2:])
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            sys.exit(2)
     name = "rust-" + os.path.basename(TREE)
     seed_target()
     jobs = claim(name)
@@ -674,7 +808,10 @@ def main():
     try:
         if sys.argv[1] == "test":
             tested_on = sim_tree()   # before the run: sim/ edited while it runs leaves a stamp that no longer matches
-            for extra in ([], ["--features", "demand", "--lib"]):
+            suites, skip_note = test_suites(force_demand, sim_changed_files())
+            if skip_note:
+                print(skip_note)
+            for extra in suites:
                 rc = subprocess.call(_test_cmd(extra, jobs), cwd=SIM, env=env, shell=sh)
                 if rc:
                     break
@@ -690,7 +827,10 @@ def main():
                     break
         elif sys.argv[1] == "wasm":
             built_from = sim_tree()   # before the build: sim/ edited while it runs leaves a stamp that no longer matches
-            rc = subprocess.call(["npm", "run", "wasm:agent", "--prefix", APP], env=env, shell=sh)
+            script, skip_note = wasm_script(force_demand, sim_changed_files(), demand_wasm_fresh())
+            if skip_note:
+                print(skip_note)
+            rc = subprocess.call(["npm", "run", script, "--prefix", APP], env=env, shell=sh)
             if rc == 0 and built_from:
                 with open(os.path.join(APP, "src", "wasm", ".sim-tree"), "w") as f:
                     f.write(built_from + "\n")

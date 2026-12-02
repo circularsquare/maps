@@ -124,7 +124,7 @@ This run:
     git status | diff | log | show | blame | ls-files | grep, with arguments (git grep is your search)
     Get-ChildItem (or ls, dir) to list folders; read files with your file tool
     npm run check --prefix trainworld/app        (the typecheck)
-    python trainworld/tools/agent_cargo.py test | wasm   (never raw cargo test; this claims cores and writes tw-sim-tested)
+    python trainworld/tools/agent_cargo.py test | wasm   (never raw cargo test; test claims cores and writes tw-sim-tested; wasm only when app/ or game checks need it)
     python trainworld/tools/changelog.py add | list | reword ...
     node trainworld/checks/<check>.mjs ...       (a Vite of your own on a port in 6100-6199, never 8800)
   Search for alternatives with several -e patterns or one pattern in double quotes: git grep -n -e "a" -e "b" dir/,

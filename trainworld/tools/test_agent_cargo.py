@@ -1,0 +1,130 @@
+"""Unit tests for agent_cargo.py changed-file detection and demand/WASM build trimming (T-5180).
+
+Run from the maps root:
+    venv\\Scripts\\python.exe -m unittest trainworld/tools/test_agent_cargo.py
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+TOOLS = Path(__file__).resolve().parent
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+
+import agent_cargo  # noqa: E402
+
+
+class DemandTouchedTests(unittest.TestCase):
+    def test_fail_safe_on_none(self):
+        self.assertTrue(agent_cargo.demand_files_touched(None))
+
+    def test_empty_and_track_only(self):
+        self.assertFalse(agent_cargo.demand_files_touched([]))
+        self.assertFalse(
+            agent_cargo.demand_files_touched([
+                "trainworld/sim/src/track/net/conns.rs",
+                "trainworld/sim/src/diagram.rs",
+                "trainworld/sim/src/demand_helper.rs",
+            ])
+        )
+
+    def test_demand_dir_and_cargo_toml(self):
+        self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/demand/api.rs"]))
+        self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/src/demand/sub/new.rs"]))
+        self.assertTrue(agent_cargo.demand_files_touched(["trainworld/sim/Cargo.toml"]))
+        self.assertTrue(agent_cargo.demand_files_touched([r"trainworld\sim\src\demand\api.rs"]))
+
+
+class TestPlanTests(unittest.TestCase):
+    def test_parse_test_args(self):
+        self.assertFalse(agent_cargo.parse_test_args([]))
+        self.assertTrue(agent_cargo.parse_test_args(["--demand"]))
+        self.assertTrue(agent_cargo.parse_test_args(["--all-features"]))
+        with self.assertRaises(ValueError):
+            agent_cargo.parse_test_args(["--lib"])
+
+    def test_test_suites_skips_demand_for_track_only(self):
+        suites, note = agent_cargo.test_suites(False, ["trainworld/sim/src/track/edit.rs"])
+        self.assertEqual(suites, ([],))
+        self.assertIsNotNone(note)
+        self.assertIn("use --demand to run demand tests", note)
+
+    def test_test_suites_runs_both_when_needed_or_forced(self):
+        both = ([], ["--features", "demand", "--lib"])
+        self.assertEqual(agent_cargo.test_suites(True, ["trainworld/sim/src/track/edit.rs"]), (both, None))
+        self.assertEqual(agent_cargo.test_suites(False, ["trainworld/sim/src/demand/api.rs"]), (both, None))
+        self.assertEqual(agent_cargo.test_suites(False, ["trainworld/sim/Cargo.toml"]), (both, None))
+        self.assertEqual(agent_cargo.test_suites(False, None), (both, None))
+
+
+class WasmPlanTests(unittest.TestCase):
+    def test_parse_wasm_args(self):
+        self.assertFalse(agent_cargo.parse_wasm_args([]))
+        self.assertTrue(agent_cargo.parse_wasm_args(["--demand"]))
+        self.assertTrue(agent_cargo.parse_wasm_args(["--all"]))
+        self.assertTrue(agent_cargo.parse_wasm_args(["--all-features"]))
+        with self.assertRaises(ValueError):
+            agent_cargo.parse_wasm_args(["--bogus"])
+
+    def test_wasm_script_selection(self):
+        script, note = agent_cargo.wasm_script(False, ["trainworld/sim/src/track/edit.rs"], True)
+        self.assertEqual(script, "wasm:agent:track")
+        self.assertIsNotNone(note)
+        self.assertIn("use --demand to build both", note)
+
+        self.assertEqual(agent_cargo.wasm_script(False, ["trainworld/sim/src/track/edit.rs"], False), ("wasm:agent", None))
+        self.assertEqual(agent_cargo.wasm_script(False, ["trainworld/sim/src/demand/api.rs"], True), ("wasm:agent", None))
+        self.assertEqual(agent_cargo.wasm_script(True, ["trainworld/sim/src/track/edit.rs"], True), ("wasm:agent", None))
+        self.assertEqual(agent_cargo.wasm_script(False, None, True), ("wasm:agent", None))
+
+
+class GitHelperTests(unittest.TestCase):
+    def test_sim_changed_files_combines_diff_and_untracked(self):
+        outputs = [
+            mock.Mock(stdout="abc123\n"),
+            mock.Mock(stdout="trainworld/sim/src/track/a.rs\n"),
+            mock.Mock(stdout="trainworld/sim/src/demand/new.rs\ntrainworld/sim/src/track/a.rs\n"),
+        ]
+        with mock.patch.object(agent_cargo.subprocess, "run", side_effect=outputs):
+            got = agent_cargo.sim_changed_files(tree="C:/fake")
+        self.assertEqual(got, ["trainworld/sim/src/demand/new.rs", "trainworld/sim/src/track/a.rs"])
+
+    def test_sim_changed_files_returns_none_on_git_error(self):
+        err = subprocess.CalledProcessError(128, ["git"])
+        with mock.patch.object(agent_cargo.subprocess, "run", side_effect=err):
+            self.assertIsNone(agent_cargo.sim_changed_files(tree="C:/fake"))
+
+    def test_demand_wasm_fresh_checks_files_and_mtime(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app_dir = Path(tmp) / "app"
+            demand_dir = app_dir / "src" / "wasm" / "demand"
+            demand_dir.mkdir(parents=True)
+            self.assertFalse(agent_cargo.demand_wasm_fresh(tree=tmp, app_dir=str(app_dir)))
+
+            wasm_bin = demand_dir / "sim_bg.wasm"
+            wasm_dts = demand_dir / "sim.d.ts"
+            wasm_bin.write_bytes(b"\0asm")
+            wasm_dts.write_text("export {};\n", encoding="utf-8")
+            os.utime(wasm_bin, (1000, 1000))
+
+            with mock.patch.object(
+                agent_cargo.subprocess,
+                "run",
+                side_effect=[mock.Mock(stdout="abc123\n"), mock.Mock(stdout="900\n")],
+            ):
+                self.assertTrue(agent_cargo.demand_wasm_fresh(tree=tmp, app_dir=str(app_dir)))
+
+            with mock.patch.object(
+                agent_cargo.subprocess,
+                "run",
+                side_effect=[mock.Mock(stdout="abc123\n"), mock.Mock(stdout="1200\n")],
+            ):
+                self.assertFalse(agent_cargo.demand_wasm_fresh(tree=tmp, app_dir=str(app_dir)))
+
+
+if __name__ == "__main__":
+    unittest.main()
