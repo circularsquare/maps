@@ -578,7 +578,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       const stVao = pass === 0 ? p0Vao : p1Vao;
       const stCount = pass === 0 ? p0Count : p1Count;
       const stAnnexes = pass === 0 ? p0Annexes : p1Annexes;
-      const hasExtra = pass === 0 && (rnd.standCount > 0 || rnd.movePlanStCount > 0 || rnd.planCount > 0 || rnd.heldCount > 0);
+      const hasExtra = (boxes && rnd.extraCount > 0) || (pass === 0 && (rnd.standCount > 0 || rnd.movePlanStCount > 0 || rnd.planCount > 0 || rnd.heldCount > 0));
       if (stCount > 0 || hasExtra) {
         gl.useProgram(rnd.stationProg);
         gl.uniform1i(su.u_pass, pass);
@@ -588,6 +588,31 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, stCount);
           rnd.stationInstances += stCount;
         }
+      }
+      // T-5063: additional platform boxes for stations with non-adjacent slot runs (`boxes` mode only; both passes)
+      if (boxes && rnd.extraCount && rnd.extraVao && n.extraBoxes) {
+        const eb = n.extraBoxes;
+        let hn = 0;
+        if (hotSt.length) {
+          rnd.hotList.fill(-1);
+          for (let k = 0; k < eb.count && hn < HOT_STATIONS; k++) if (hotSt.includes(eb.owner[k])) rnd.hotList[hn++] = k;
+          gl.uniform1iv(su.u_hot_st, rnd.hotList);
+        }
+        gl.uniform1i(su.u_hot_n, hn);
+        gl.activeTexture(gl.TEXTURE11);
+        gl.bindTexture(gl.TEXTURE_2D, rnd.extraLineTex);
+        gl.bindVertexArray(rnd.extraVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, rnd.extraCount);
+        rnd.stationInstances += rnd.extraCount;
+        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
+        gl.activeTexture(gl.TEXTURE0);
+        if (hotSt.length) {
+          rnd.hotList.fill(-1);
+          hotSt.slice(0, HOT_STATIONS).forEach((i, k) => (rnd.hotList[k] = i));
+          gl.uniform1iv(su.u_hot_st, rnd.hotList);
+        }
+        gl.uniform1i(su.u_hot_n, Math.min(hotSt.length, HOT_STATIONS));
+        if (stCount > 0) gl.bindVertexArray(stVao);
       }
       // T-4145: station boxes drawn ahead of the network, their centre lines from their own texture, never hovered
       if (rnd.standCount && rnd.standVao && pass === 0) {
@@ -718,13 +743,14 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
       const pVao = stPass === 0 ? p0PlatVao : p1PlatVao;
       const pCount = stPass === 0 ? p0PlatCount : p1PlatCount;
       const hasPlats = pCount > 0 && pVao && rnd.platProg;
+      const hasExtraPlats = rnd.extraPlatCount > 0 && rnd.extraPlatVao && rnd.platProg;
       const hasWedges = rnd.wedgeCount > 0 && rnd.wedgePlatVao && n.stationWedges;
-      if (!hasPlats && !hasWedges) return;
+      if (!hasPlats && !hasExtraPlats && !hasWedges) return;
       const pu = rnd.platU;
       gl.enable(gl.STENCIL_TEST);
       gl.stencilFunc(gl.EQUAL, stPass + 1, ~STENCIL_BIT & 0xff);
       gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-      if (hasPlats) {
+      if (hasPlats || hasExtraPlats) {
         gl.useProgram(rnd.platProg);
         setCamera(gl, pu, lc);
         gl.uniform2f(pu.u_viewport, vp[0], vp[1]);
@@ -736,14 +762,26 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
         gl.uniform1i(pu.u_no_bp, vis.blueprints ? 1 : 0);
         gl.uniform1f(pu.u_pixel, dpr);
         gl.uniform2f(pu.u_track_w, singleHalf, doubleOuter);
-        gl.activeTexture(gl.TEXTURE11);
-        gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
         gl.uniform1i(pu.u_stline, 11);
-        gl.activeTexture(gl.TEXTURE0);
         gl.uniform3f(pu.u_rgb, 0, 0, 0);
         gl.uniform1f(pu.u_alpha, platAlpha);
-        gl.bindVertexArray(pVao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, pCount);
+        if (hasPlats) {
+          gl.activeTexture(gl.TEXTURE11);
+          gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindVertexArray(pVao);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, pCount);
+        }
+        if (hasExtraPlats) {
+          gl.activeTexture(gl.TEXTURE11);
+          gl.bindTexture(gl.TEXTURE_2D, rnd.extraLineTex);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindVertexArray(rnd.extraPlatVao);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * PLATFORM_POINTS, rnd.extraPlatCount);
+          gl.activeTexture(gl.TEXTURE11);
+          gl.bindTexture(gl.TEXTURE_2D, rnd.tex.stationLine);
+          gl.activeTexture(gl.TEXTURE0);
+        }
       }
       if (hasWedges) {
         const vertsPer = (PLATFORM_POINTS - 1) * 6;
@@ -766,7 +804,7 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     // shape with one outline (T-217), then the crowds and the track through them (T-236)
     for (const pass of [0, 1]) {
       if (pass === 0 && hidden) continue;
-      if (pass === 0 && p0Culled && p0Count === 0 && !rnd.standCount && !rnd.movePlanStCount && !rnd.planCount && !rnd.heldCount && !p0BridgeCount && !p0ConnCount && !rnd.wedgeCount) continue;
+      if (pass === 0 && p0Culled && p0Count === 0 && !(boxes && rnd.extraCount) && !rnd.standCount && !rnd.movePlanStCount && !rnd.planCount && !rnd.heldCount && !p0BridgeCount && !p0ConnCount && !rnd.wedgeCount) continue;
       if (pass === 1) {
         const shapes = rnd.selectedShapes(project);
         if (!shapes.length) break;
@@ -1193,6 +1231,7 @@ export function syncSelection(rnd: NetworkRenderer, n: NetworkBuffers) {
   if (idx?.length) rnd.bridgeFlags = fillPairFlags(idx, rnd.bridgeFlags);
   if (rnd.connPairs.length) rnd.connFlags = fillPairFlags(rnd.connPairs, rnd.connFlags);
   rnd.selVersion++;
+  rnd.syncExtraSel();
   if (rnd.stationCull) {
     rnd.selBufStale = true;
   } else {

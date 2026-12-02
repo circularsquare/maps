@@ -182,6 +182,15 @@ export class NetworkRenderer {
   planVao: WebGLVertexArrayObject | null = null;
   planLineTex: WebGLTexture | null = null;
   planCount = 0;
+  /** T-5063: additional platform boxes for stations with non-adjacent slot runs (`NetworkBuffers.extraBoxes`). */
+  extraVao: WebGLVertexArrayObject | null = null;
+  extraLineTex: WebGLTexture | null = null;
+  extraSelBuf: WebGLBuffer | null = null;
+  extraCount = 0;
+  extraPlatVao: WebGLVertexArrayObject | null = null;
+  extraPlatSelBuf: WebGLBuffer | null = null;
+  extraPlatOwners = new Int32Array(0);
+  extraPlatCount = 0;
   /** T-5159: blueprint preview boxes for constructed stations with pending held platform-face edits. */
   heldVao: WebGLVertexArrayObject | null = null;
   heldLineTex: WebGLTexture | null = null;
@@ -260,6 +269,13 @@ export class NetworkRenderer {
     const one = (flag & ST_ONE) === 0 ? 0 : (flag & ST_ONE_NEG) !== 0 ? -1 : 1;
     return stationShape(n.stations[i * 3], n.stations[i * 3 + 1], platformShapeAt(n, i), n.stationShape?.[i * 4 + 3] ?? 0, project, this.stationStyle, (flag & 1) !== 0, plain ? 0 : one, { tram: (flag & ST_TRAM) !== 0, mid: (flag & ST_ONE_MID) !== 0, span: (flag & ST_SPAN) !== 0 });
   }
+  /** T-5063: extra platform box `k` of `net.extraBoxes` on screen (`boxes` mode only). */
+  extraShapeOf(k: number, project: Project): StationShape {
+    const eb = this.net!.extraBoxes!;
+    const flag = Math.round(eb.st[k * 3 + 2]), P2 = 2 * PLATFORM_POINTS;
+    const sh = { mx: eb.shape[k * 4], my: eb.shape[k * 4 + 1], ax: eb.axis[k * 2], ay: eb.axis[k * 2 + 1], phi: eb.shape[k * 4 + 2], pts: eb.line.subarray(k * P2, (k + 1) * P2) };
+    return stationShape(eb.st[k * 3], eb.st[k * 3 + 1], sh, eb.shape[k * 4 + 3], project, this.stationStyle, (flag & 1) !== 0, 0, { tram: (flag & ST_TRAM) !== 0, span: (flag & ST_SPAN) !== 0 });
+  }
   hotList = new Int32Array(HOT_STATIONS);
   /** The bridge program's hovered instances (T-730): the pairs in `pairs` (station indices, two
    * an instance) with both stations hovered. */
@@ -299,6 +315,17 @@ export class NetworkRenderer {
       }
       return -1;
     };
+    const extrasFor = (sel: boolean): number => {
+      if (!dots && n.extraBoxes?.count) {
+        const eb = n.extraBoxes;
+        for (let k = eb.count - 1; k >= 0; k--) {
+          const i = eb.owner[k];
+          if (this.drawnSelected(i) !== sel || this.stationHidden(i)) continue;
+          if (insideStation(this.extraShapeOf(k, project), px, py, padding)) return i;
+        }
+      }
+      return -1;
+    };
     const [ox, oy] = project(0, 0), [ex, ey] = project(1000, 0), [nx, ny] = project(0, 1000), [fx, fy] = project(1000, 1000);
     const a = (ex - ox) / 1000, c = (ey - oy) / 1000, b = (nx - ox) / 1000, e = (ny - oy) / 1000;
     const flat = Math.abs(fx - (ex + nx - ox)) + Math.abs(fy - (ey + ny - oy)) < 0.01;
@@ -318,6 +345,8 @@ export class NetworkRenderer {
         if (d < bestD) [best, bestD] = [i, d];
       }
       if (best >= 0) return best;
+      const es = extrasFor(true);
+      if (es >= 0) return es;
       const ws = wedgesFor(true);
       if (ws >= 0) return ws;
       if (this.stationStyle.hidden) return -1;
@@ -342,6 +371,8 @@ export class NetworkRenderer {
         if (d < bestD) [best, bestD] = [i, d];
       }
       if (best >= 0) return best;
+      const ef = extrasFor(false);
+      if (ef >= 0) return ef;
       return wedgesFor(false);
     }
     // T-724: on a flat camera, a station whose node is further from the pointer than its platform
@@ -367,6 +398,8 @@ export class NetworkRenderer {
         if (d < bestD) [best, bestD] = [i, d];
       }
       if (best >= 0) return best;
+      const ex = extrasFor(sel);
+      if (ex >= 0) return ex;
       const w = wedgesFor(sel);
       if (w >= 0) return w;
     }
@@ -393,11 +426,20 @@ export class NetworkRenderer {
    * show above (T-189). */
   selectedShapes(project: Project, offFloors = false): StationShape[] {
     const out: StationShape[] = [];
-    for (const i of this.selectedDrawn()) {
+    const sel = this.selectedDrawn();
+    for (const i of sel) {
       // a station building's members: its floor's outline goes round them (T-2219)
       if (offFloors && Math.round(this.net!.stations[i * 3 + 2]) & ST_BUILDING) continue;
       const s = this.drawnShapeOf(i, project);
       out.push(s, ...this.annexesOf(i, s).map((x) => x.shape));
+    }
+    if (this.stationStyle.boxes && this.net?.extraBoxes?.count && sel.length) {
+      const eb = this.net.extraBoxes, selSet = new Set(sel);
+      for (let k = 0; k < eb.count; k++) {
+        const i = eb.owner[k];
+        if (!selSet.has(i) || (offFloors && (Math.round(this.net.stations[i * 3 + 2]) & ST_BUILDING))) continue;
+        out.push(this.extraShapeOf(k, project));
+      }
     }
     return out.concat(this.selectedBridges(project));
   }
@@ -586,6 +628,20 @@ export class NetworkRenderer {
   /** station and bridge/connector instances the last station pass drew (checks read them) */
   stationInstances = 0;
   bridgeInstances = 0;
+  /** T-5063: upload `stationSelFlags` into `extraSelBuf` and `extraPlatSelBuf` (always small, synced immediately). */
+  syncExtraSel() {
+    const eb = this.net?.extraBoxes, flags = this.stationSelFlags;
+    if (eb && this.extraSelBuf && this.extraCount > 0) {
+      const ef = new Float32Array(this.extraCount);
+      for (let k = 0; k < this.extraCount; k++) ef[k] = flags[eb.owner[k]];
+      rewrite(this, this.extraSelBuf, ef);
+    }
+    if (this.extraPlatSelBuf && this.extraPlatCount > 0) {
+      const pf = new Float32Array(this.extraPlatCount);
+      for (let k = 0; k < this.extraPlatCount; k++) pf[k] = flags[this.extraPlatOwners[k]];
+      rewrite(this, this.extraPlatSelBuf, pf);
+    }
+  }
   /** Upload `stationSelFlags`, `bridgeFlags` and `connFlags` to full buffers if deferred (before full VAO draw). */
   flushStationSelBuf() {
     if (!this.selBufStale || !this.net) return;
@@ -597,6 +653,7 @@ export class NetworkRenderer {
       for (let k = 0; k < this.platCount; k++) pf[k] = flags[this.platStations[k]];
       rewrite(this, this.platSelBuf, pf);
     }
+    this.syncExtraSel();
     const idx = n.stationLinkIdx;
     if (idx?.length && this.bridgeFlagBuf) rewrite(this, this.bridgeFlagBuf, this.bridgeFlags.subarray(0, Math.max(2, idx.length)));
     if (this.connPairs.length && this.connFlagBuf) rewrite(this, this.connFlagBuf, this.connFlags.subarray(0, Math.max(2, this.connPairs.length)));
@@ -1047,6 +1104,54 @@ export class NetworkRenderer {
       attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(ps.count)), 1, gl.FLOAT, 1);
       this.planLineTex = texture(this, ps.line.length >= P2 ? ps.line : new Float32Array(2), "rg32f", TEX_W);
       this.planCount = ps.count;
+    }
+    this.extraVao = null;
+    this.extraLineTex = null;
+    this.extraSelBuf = null;
+    this.extraCount = 0;
+    this.extraPlatVao = null;
+    this.extraPlatSelBuf = null;
+    this.extraPlatOwners = new Int32Array(0);
+    this.extraPlatCount = 0;
+    if (n.extraBoxes?.count) {
+      const eb = n.extraBoxes;
+      this.extraVao = gl.createVertexArray()!;
+      const ev = this.extraVao;
+      this.res.push({ del: () => gl.deleteVertexArray(ev) });
+      gl.bindVertexArray(ev);
+      attrib(this, this.stationProg, "a_st", buffer(this, eb.st), 3, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_axis", buffer(this, eb.axis), 2, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_shape", buffer(this, eb.shape), 4, gl.FLOAT, 1);
+      this.extraSelBuf = buffer(this, new Float32Array(eb.count));
+      attrib(this, this.stationProg, "a_sel", this.extraSelBuf, 1, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_dcrowd", buffer(this, new Float32Array(eb.count * 2)), 2, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_crowd", buffer(this, new Float32Array(eb.count * 4)), 4, gl.FLOAT, 1);
+      attrib(this, this.stationProg, "a_idx", buffer(this, seqFloats(eb.count)), 1, gl.FLOAT, 1);
+      this.extraLineTex = texture(this, eb.line.length >= P2 ? eb.line : new Float32Array(2), "rg32f", TEX_W);
+      this.extraCount = eb.count;
+      if (eb.plats?.length) {
+        const epc = Math.floor(eb.plats.length / 4);
+        this.extraPlatCount = epc;
+        this.extraPlatOwners = new Int32Array(epc);
+        this.extraPlatVao = gl.createVertexArray()!;
+        const epv = this.extraPlatVao;
+        this.res.push({ del: () => gl.deleteVertexArray(epv) });
+        gl.bindVertexArray(epv);
+        const pst = new Float32Array(epc * 3), pax = new Float32Array(epc * 2), psh = new Float32Array(epc * 4);
+        for (let k = 0; k < epc; k++) {
+          const ei = Math.round(eb.plats[k * 4]);
+          this.extraPlatOwners[k] = eb.owner[ei];
+          pst.set(eb.st.subarray(ei * 3, ei * 3 + 3), k * 3);
+          pax.set(eb.axis.subarray(ei * 2, ei * 2 + 2), k * 2);
+          psh.set(eb.shape.subarray(ei * 4, ei * 4 + 4), k * 4);
+        }
+        attrib(this, this.platProg, "a_st", buffer(this, pst), 3, gl.FLOAT, 1);
+        attrib(this, this.platProg, "a_axis", buffer(this, pax), 2, gl.FLOAT, 1);
+        attrib(this, this.platProg, "a_shape", buffer(this, psh), 4, gl.FLOAT, 1);
+        attrib(this, this.platProg, "a_plat", buffer(this, eb.plats), 4, gl.FLOAT, 1);
+        this.extraPlatSelBuf = buffer(this, new Float32Array(epc));
+        attrib(this, this.platProg, "a_sel", this.extraPlatSelBuf, 1, gl.FLOAT, 1);
+      }
     }
     if (this.heldStations.size) {
       let pruned = false;

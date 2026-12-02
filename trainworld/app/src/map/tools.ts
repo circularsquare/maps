@@ -2215,7 +2215,7 @@ export class Tools {
   // ---------------------------------------------------------------- markers
 
   /** T-2763: the box of the ghost last drawn, kept for a click to stand in for the station it places */
-  lastBox: { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid: boolean; span: PlatformSpan | null } | null = null;
+  lastBox: { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid: boolean; span: PlatformSpan | null; spans?: readonly PlatformSpan[] } | null = null;
   /** T-4214 stage E: the spot `lastBox` was laid at (a station clicked before its ghost's verdict is drawn from it) */
   lastBoxAt: Snap | null = null;
   /** T-2763: stations clicked and not yet in the world (the worker takes 0.3 to 3 s on a big network),

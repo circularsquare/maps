@@ -182,17 +182,31 @@ export const SPAN_RIM_M = 4;
  * width floor (T-4874), so zoomed out it stays a visible band. STATION_VS uses the same number. */
 export const SPAN_MIN_EXTRA_PX = 1;
 
-/** T-4857: the box over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m left of
- * its centre line (network.ts `slotOffsets`); null for none. */
-export function platformSpan(bySlot: readonly number[], slots: readonly number[] | undefined): PlatformSpan | null {
-  let lo = Infinity, hi = -Infinity;
-  for (const s of slots ?? []) {
+/** T-4857, T-5063: boxes over the tracks `slots` (from the left looking a to b) of a piece whose tracks lie `bySlot` m
+ * left of its centre line (`slotOffsets`), one box per contiguous run of slots so uncovered middle tracks stay bare. */
+export function platformSpans(bySlot: readonly number[], slots: readonly number[] | undefined): PlatformSpan[] {
+  if (!slots?.length) return [];
+  const valid: number[] = [];
+  for (const s of slots) if (bySlot[s] !== undefined) valid.push(s);
+  if (!valid.length) return [];
+  valid.sort((a, b) => a - b);
+  const out: PlatformSpan[] = [];
+  let lo = bySlot[valid[0]], hi = lo, prev = valid[0];
+  for (let i = 1; i < valid.length; i++) {
+    const s = valid[i];
+    if (s === prev) continue;
     const o = bySlot[s];
-    if (o === undefined) continue;
-    lo = Math.min(lo, o);
-    hi = Math.max(hi, o);
+    if (s !== prev + 1) {
+      out.push({ off: (lo + hi) / 2, half: (hi - lo) / 2 + SPAN_RIM_M });
+      lo = hi = o;
+    } else {
+      lo = Math.min(lo, o);
+      hi = Math.max(hi, o);
+    }
+    prev = s;
   }
-  return lo > hi ? null : { off: (lo + hi) / 2, half: (hi - lo) / 2 + SPAN_RIM_M };
+  out.push({ off: (lo + hi) / 2, half: (hi - lo) / 2 + SPAN_RIM_M });
+  return out;
 }
 
 /** T-4857: platform `sh` moved `by` local units to the left of its axis (local y runs south, so left of (ux, uy) is

@@ -258,12 +258,17 @@ export function aheadParts(n: NetworkBuffers, m: AheadModel): { lines: Strokes |
 /** T-4145: station boxes in the station buffers' form (network.ts's `stations`, `stationAxis`, `stationShape`,
  * `stationLine`), for a second draw of the station shader */
 export function standInStations(boxes: readonly StationBox[]): RawStations {
-  const m = boxes.length, P2 = 2 * PLATFORM_POINTS;
+  const flat: { b: StationBox; span: NonNullable<StationBox["span"]> | null }[] = [];
+  for (const b of boxes) {
+    if (b.spans?.length) for (const span of b.spans) flat.push({ b, span });
+    else flat.push({ b, span: b.span ?? null });
+  }
+  const m = flat.length, P2 = 2 * PLATFORM_POINTS;
   const st = new Float32Array(Math.max(1, m) * 3), axis = new Float32Array(Math.max(1, m) * 2), shape = new Float32Array(Math.max(1, m) * 4), line = new Float32Array(Math.max(1, m) * P2);
-  boxes.forEach((b, i) => {
-    const { sh, half } = spanBox(platformShape(b.ways, 0, b.plat / 2 * b.perM), b.perM, b.span);
+  flat.forEach(({ b, span }, i) => {
+    const { sh, half } = spanBox(platformShape(b.ways, 0, b.plat / 2 * b.perM), b.perM, span);
     // as network.ts flags a station: 2 blueprint, 4 a line through it
-    st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | (b.mid ? ST_ONE_MID : 0) | (b.tram ? ST_TRAM : 0) | (b.span ? ST_SPAN : 0)], i * 3);
+    st.set([b.lx, b.ly, (b.built ? 0 : 2) | 4 | (b.side ? ST_ONE | (b.side < 0 ? ST_ONE_NEG : 0) : 0) | (b.mid ? ST_ONE_MID : 0) | (b.tram ? ST_TRAM : 0) | (span ? ST_SPAN : 0)], i * 3);
     axis.set([sh.ax, sh.ay], i * 2);
     shape.set([sh.mx, sh.my, sh.phi, half], i * 4);
     line.set(platformPoints(sh), i * P2);

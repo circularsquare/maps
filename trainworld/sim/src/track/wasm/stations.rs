@@ -116,10 +116,9 @@ impl TrackApi {
         }
     }
 
-    /// T-4857: the slots (from the left looking a to b, `station_pick`'s order) of the tracks an anchor's platforms are
-    /// on, ascending, where its piece has 3 tracks or more, or it is one stop node of a station across pieces with platforms on some of its tracks only
-    /// (T-4827), or its platforms push its tracks apart (T-4828), or it has added blueprint platforms (T-5066); empty for any other node. The map draws its box over them, taking each slot's
-    /// offset from the piece's row (map/network.ts `platformSpan`).
+    /// T-4857, T-5063: the slots (from the left looking a to b, `station_pick`'s order) of the tracks an anchor's
+    /// non-blueprint platforms are on, ascending; empty for non-anchors. The map draws one box per contiguous run of
+    /// slots (`anchorSpans` / `platformSpans`).
     pub fn station_slots(&self, node: u32) -> Vec<u8> {
         let net = &self.w.net;
         let Some((e, _)) = net.anchor_of(node) else { return vec![] };
@@ -130,15 +129,6 @@ impl TrackApi {
         }).collect();
         out.sort_unstable();
         out.dedup();
-        // (a one-track station on a double keeps its whole-piece box, as before; T-4828: one whose platforms push its tracks
-        // apart is drawn over them, as wide as they are)
-        let across = net.station_of(node).is_some_and(|s| net.station_nodes(s).len() > 1);
-        let spread = || net.station_faced(node) && net.station_spread(node).is_ok_and(|p| !p.is_empty());
-        let wide = recs.recs().iter().any(|r| r.off.is_some());
-        let planned = || net.has_blueprint_platforms(node);
-        if recs.n() < 3 && !(across && out.len() < recs.n() as usize) && !spread() && !wide && !planned() {
-            return vec![];
-        }
         out
     }
 

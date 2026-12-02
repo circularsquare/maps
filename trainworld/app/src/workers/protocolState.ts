@@ -247,8 +247,8 @@ export interface ClockNode {
   onePlatform?: true;
   /** T-4037: a station inside a piece of track (no track end at it): the piece, which its platform is drawn along */
   anchor?: number;
-  /** T-4857: an anchor on a piece of 3 tracks or more: the slots its platforms are on, from the left looking a to b
-   * (`TrackApi.station_slots`), which its box is drawn over (map/network.ts `anchorSpan`) */
+  /** T-4857, T-5063: an anchor's non-blueprint platform slots, from the left looking a to b (`TrackApi.station_slots`),
+   * drawn as one box per contiguous run (`anchorSpans` / `platformSpans`) */
   slots?: number[];
   /** T-5066: on a constructed anchor, the slots of platforms added as blueprint (`TrackApi.station_planned_slots`),
    * drawn as blueprint boxes beside the built station until Construct */
@@ -672,7 +672,7 @@ export type PaidFor = { line?: number; nodes?: number[]; edges?: number[] };
  * the track leaving it each way (local polylines from the node), local units a metre, platform metres, which side of
  * single track (0 both), tram, a one-track station's box centred; built: drawn as built, else as blueprint; span: over which
  * tracks of a piece of 3 or more (T-4857) */
-export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid?: boolean; built?: boolean; span?: PlatformSpan | null }
+export interface StationBox { lx: number; ly: number; ways: ArrayLike<number>[]; perM: number; plat: number; side: number; tram: boolean; mid?: boolean; built?: boolean; span?: PlatformSpan | null; spans?: readonly PlatformSpan[] }
 /** T-4145: how an edge is drawn ahead: built (blueprint no more), switched off or on, its level at each end, its track count */
 export interface EdgeLook {
   built?: boolean; off?: boolean; level?: [number, number]; tracks?: number;

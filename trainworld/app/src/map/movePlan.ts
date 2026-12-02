@@ -7,7 +7,7 @@ import { toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
-import { anchorAt, anchorSpan, strokesFromRows } from "./trackStrokes";
+import { anchorAt, anchorSpans, strokesFromRows } from "./trackStrokes";
 import { insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
@@ -218,18 +218,19 @@ export function buildMovePlanDraw(w: WorldView | null, net: NetworkBuffers | nul
         : { mx: 0, my: 0, ax: Math.cos(heading) * (platformLen / 2) * perM, ay: -Math.sin(heading) * (platformLen / 2) * perM, phi: 0 };
     }
 
-    const plannedSpread = piece !== undefined ? (plan.spreads.get(piece) ?? laidEdge?.spread) : undefined;
-    const span = laidEdge
-      ? anchorSpan({ offsets: laidEdge.offsets, tracks: laidEdge.tracks, spread: plannedSpread, lengthM: laidEdge.lengthM }, laidNode?.slots, anchorAt({ spread: plannedSpread }, edgePts, lx, ly))
-      : null;
-    const { sh, half } = spanBox(sh0, perM, span);
-
     // Carry tram / one-track / passing style bits from the laid station if present
     const idx = existingIdx.get(id);
     const oldFlag = idx !== undefined && net ? Math.round(net.stations[idx * 3 + 2]) : 0;
     const carry = oldFlag & (ST_TRAM | ST_ONE | ST_ONE_NEG | ST_ONE_MID);
-    const flag = 2 | 4 | (off ? ST_OFF : 0) | carry | (span ? ST_SPAN : 0);
-    stEntries.push({ id, lx, ly, flag, sh, half });
+    const plannedSpread = piece !== undefined ? (plan.spreads.get(piece) ?? laidEdge?.spread) : undefined;
+    const spans = laidEdge
+      ? anchorSpans({ offsets: laidEdge.offsets, tracks: laidEdge.tracks, spread: plannedSpread, lengthM: laidEdge.lengthM }, laidNode?.slots, anchorAt({ spread: plannedSpread }, edgePts, lx, ly), (oldFlag & ST_SPAN) !== 0)
+      : [];
+    for (const span of spans.length ? spans : [null]) {
+      const { sh, half } = spanBox(sh0, perM, span);
+      const flag = 2 | 4 | (off ? ST_OFF : 0) | (span ? (carry & ST_TRAM) | ST_SPAN : carry);
+      stEntries.push({ id, lx, ly, flag, sh, half });
+    }
   };
 
   const seenStations = new Set<number>();

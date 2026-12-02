@@ -866,7 +866,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   charged at Construct for the added tracks and any spread; trains on them wait for Construct too. The ghost previews the
   tracks along the platform, each with a chevron its way (`station_pick`), snapped to the existing station's
   position while within the 12% merge window (`mergeSpot`): newly added platforms in blue and already-placed platforms
-  joining the merged station in a lighter blue (T-5069).
+  joining the merged station in a lighter blue (T-5069), drawing one separate box per contiguous run of covered tracks on
+  both the ghost and the placed station so uncovered middle tracks remain visible (T-5063).
   **Across pieces** (T-4827, T-5062, `wasm/across.rs`): the window runs over every track side by side at the click, not the piece's alone:
   the live pieces parallel there (within 0.1 in sine, level, of the same kind, long enough for the platform), chained outward
   while the gap between neighbouring tracks is at most 8.5 m (an old two-pair quad's pairs, a double drawn beside a double,

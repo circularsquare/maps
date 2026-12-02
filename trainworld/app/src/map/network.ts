@@ -379,6 +379,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     stationIds: sb.stationIds,
     stationCount: sb.st.length,
     ...(sb.plannedStations ? { plannedStations: sb.plannedStations } : {}),
+    ...(sb.extraBoxes ? { extraBoxes: sb.extraBoxes } : {}),
     stationLength: new Float32Array(sb.st.map((n) => n.platform)),
     stationLinkIdx: new Int32Array(srb.linkIdx),
     stationLinks: new Float32Array(srb.linkEnds),

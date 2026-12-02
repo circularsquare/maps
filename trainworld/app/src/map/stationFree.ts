@@ -13,7 +13,7 @@ import { buildMode } from "../game/buildMode";
 import { edit, say, world } from "../game/world";
 import type { StationAt } from "../workers/protocol";
 import { slotOffsets, strokesFromParts, strokesFromPieces, strokesFromPreviewTracks } from "./trackStrokes";
-import { platformSpan, type PlatformSpan } from "./stationGeometry";
+import { platformSpans, type PlatformSpan } from "./stationGeometry";
 import { toLngLat, toLocal } from "./geo";
 import { playBuild } from "./buildSound";
 import { touchInput } from "./touch";
@@ -99,7 +99,7 @@ function piece(h: Free, phi: number) {
   const ways = [new Float32Array([mx, my, z, bx, by, z]), new Float32Array([mx, my, z, ax, ay, z])];
   // T-4776: with More (T-3968: any count), one piece of that many tracks with a platform on each, as the track model lays
   // it; the box over them all
-  const span: PlatformSpan | null = tracks > 2 ? platformSpan(slotOffsets({ tracks }), Array.from({ length: tracks }, (_, k) => k)) : null;
+  const span: PlatformSpan | null = tracks > 2 ? (platformSpans(slotOffsets({ tracks }), Array.from({ length: tracks }, (_, k) => k))[0] ?? null) : null;
   /** the piece's track as the preview (`ghost`) or drawn ahead of the network */
   const track = (ghost: boolean, bad = false) =>
     tracks > 2 ? (ghost ? strokesFromPreviewTracks(line, tracks, bad) : strokesFromPieces([{ edge: 0xffffffff, pts: line, tracks, kind: 0 }])) : strokesFromParts([line], bad, ghost);

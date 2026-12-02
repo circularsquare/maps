@@ -25,7 +25,7 @@ import {
   type TrackStrokes,
 } from "./networkTypes";
 import { oneWayTrackChevrons } from "./oneWayMarks";
-import { platformSpan, type PlatformSpan } from "./stationGeometry";
+import { platformSpans, type PlatformSpan } from "./stationGeometry";
 import { fractionAlong } from "./stationSnap";
 import { F_MEMBER } from "./strokeSlots";
 
@@ -681,11 +681,33 @@ export function slotOffsets(e: { offsets?: number[]; tracks: number; spread?: nu
   return slotOrder(offs).map((t) => offs[t * 3] + (sp ? spreadAt(sp, t, at! * len, len) : 0));
 }
 
-/** T-4857: where an anchor's box lies across its piece `e` (`platformSpan`), over the slots its row names
- * (`ClockNode.slots`); null for none. T-4828: `at`, the anchor's share of the way along the piece from a, where its
- * tracks are pushed apart for its platforms (`anchorAt`). */
-export const anchorSpan = (e: Pick<ClockEdge, "offsets" | "tracks" | "spread" | "lengthM"> | undefined, slots: readonly number[] | undefined, at?: number): PlatformSpan | null =>
-  e && slots?.length ? platformSpan(slotOffsets(e, at), slots) : null;
+/** Whether piece `e` (with < 3 tracks) has non-standard track offsets (shifted single track, or double track not
+ * symmetric at ±2 m). Shared by `anchorSpans` and `stationTool.ts` `pickSpans`. */
+export function isWideNarrowEdge(e: Pick<ClockEdge, "offsets" | "tracks">): boolean {
+  if (!e.offsets?.length || e.tracks >= 3) return false;
+  return e.tracks === 1
+    ? Math.abs(e.offsets[0]) > 0.01
+    : Math.abs(e.offsets[0] + e.offsets[3]) > 0.01 || Math.abs(Math.abs(e.offsets[0] - e.offsets[3]) - 4) > 0.01;
+}
+
+/** T-4857, T-5063: where an anchor's box(es) lie across its piece `e` (`platformSpans`), one per contiguous run of
+ * `slots` (`ClockNode.slots`); empty for plain 1-track and unspread, unshifted 2-track anchors (which use the standard
+ * station box / one-track bar) unless `force` is set (e.g. blueprint additions beside a built station, or `plannedSlots`).
+ * T-4828: `at`, the anchor's share of the way along the piece from a, where its tracks are pushed apart (`anchorAt`). */
+export function anchorSpans(
+  e: Pick<ClockEdge, "offsets" | "tracks" | "spread" | "lengthM"> | undefined,
+  slots: readonly number[] | undefined,
+  at?: number,
+  force = false,
+): PlatformSpan[] {
+  if (!e || !slots?.length) return [];
+  const curOffs = slotOffsets(e, at);
+  if (!force && e.tracks < 3) {
+    const spread = !!e.spread?.length && at !== undefined && slotOffsets(e).some((o, i) => Math.abs(o - curOffs[i]) > 0.01);
+    if (!spread && !isWideNarrowEdge(e)) return [];
+  }
+  return platformSpans(curOffs, slots);
+}
 
 /** T-4828: an anchor at local point (x, y)'s share of the way along its piece `e` from a (`anchorSpan`), where the piece
  * is pushed apart at stations; undefined where it is not (the share would change nothing). */

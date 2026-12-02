@@ -120,6 +120,20 @@ export interface DrawnEdge {
   lane: number | Uint8Array;
 }
 
+/** T-5063: additional platform boxes for stations whose platforms span non-adjacent slot runs (`spans.slice(1)`):
+ * same per-instance layout as `stations`, plus `owner[k]` = canonical station index `0..stationCount-1` so drawing,
+ * selection, hover, hiding, and picking stay tied to that one station. */
+export interface ExtraStationBoxes {
+  count: number;
+  owner: Int32Array;
+  st: Float32Array;
+  axis: Float32Array;
+  shape: Float32Array;
+  line: Float32Array;
+  /** Platform strips inside the extra boxes (same 4-float layout as `stationPlatforms`, indexed by extra box `0..count-1`). */
+  plats?: Float32Array;
+}
+
 export interface NetworkBuffers {
   track: Strokes;
   lines: Strokes;
@@ -159,6 +173,8 @@ export interface NetworkBuffers {
   stationCount: number;
   /** T-5066: blueprint boxes for platforms added beside a constructed station (`ClockNode.plannedSlots`), drawn with `stationProg`. */
   plannedStations?: { count: number; st: Float32Array; axis: Float32Array; shape: Float32Array; line: Float32Array };
+  /** T-5063: additional boxes for stations whose platforms span non-adjacent slot runs (`spans.slice(1)`). */
+  extraBoxes?: ExtraStationBoxes;
   /** Per station: its platform's length, m (the room riders have to wait on it, T-219). */
   stationLength?: Float32Array;
   /** The player's links (T-197) drawn as bridges (T-217): per link its two stations' indices here. */
