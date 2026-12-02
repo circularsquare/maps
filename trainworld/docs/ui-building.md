@@ -170,7 +170,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   **Island platform** in a Y between diverging tracks of the same family and level auto-snaps a tapering wedge across
   both legs when the narrow-tip centre-to-centre gap is at least 6 m; **Draw platform** is gated off for v0.5 via `DRAW_PLATFORM_ENABLED = false`, T-5162 / T-5166), and
   with Side platforms or Island platform picked, once the game has a piece of 3 or more tracks, the track count stepper
-  (**2 tracks** to 16, hover "Tracks the station covers"; `build.stationTracks`, T-4774; picking 3 or more tracks in the
+  (**2 platforms** to 16, hover "Platforms the station covers"; `build.stationTracks`, T-4774; picking 3 or more tracks in the
   track bar sets it to that count until stepped manually, T-5160); under **Single platform** (once shown) it stays in place, greyed [T-5251]. They apply
   to a train station or tram stop (and stay active under **Auto** [T-5251]); under BRT station or Port they stay in place, greyed [T-5033]. Each
   kind places only its own: a train station snaps to train track only (never tram track), a tram stop to tram track only,
