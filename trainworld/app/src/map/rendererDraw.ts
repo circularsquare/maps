@@ -219,7 +219,7 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     }
   }
   // `cap` > 0: the track drawn through station boxes (T-236), no wider than that and no casing
-  const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0) => {
+  const stroke = (s0: StrokeVao | null, kind: number, width: number, sel: boolean, cap = 0, phase: "all" | "under" | "over" = "all") => {
     if (!s0 || !s0.count) return;
     const { vao: s, ranges } = picked.get(s0) ?? { vao: s0, ranges: null };
     gl.uniform1i(u.u_kind, kind);
@@ -248,12 +248,15 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // T-5130: built track draws double track's two tracks apart down to G = 4 px (lanes.grow > 0)
     const strokeModes = kind === 0 && lanes.grow > 0 ? [1, 2, 3] : modes;
     for (const [cas, only, full] of passes) {
+      if (phase === "over" && cas > 0) continue;
       gl.uniform1f(u.u_casing, cas);
       gl.uniform1i(u.u_only_sel, only);
       gl.uniform1i(u.u_full_pass, full);
       for (const mode of strokeModes) {
         if (cap > 0 && mode === 1) continue;
         if (full && mode > 1) continue;
+        if (phase === "under" && (kind === 1 ? mode !== 1 : cas === 0 && mode > 1)) continue;
+        if (phase === "over" && mode <= 1) continue;
         gl.uniform1i(u.u_lane_mode, mode);
         drawAll();
       }
@@ -265,30 +268,46 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
   // Colour by height: the track itself, at line width, and no line strokes over it. Blueprint
   // track and the lines planned on it go over built track and its lines (T-695).
   const trackStrokes = (cap = 0) => {
+    const byOverlay = opt.byLevel || opt.bySpeed || opt.byProfit;
+    const trackW = byOverlay ? wLine : wTrack;
+    const selTrack = opt.selEdge >= 0;
+    const selLine = opt.selLine >= 0 || !!opt.selLines?.length;
+    const drawTrack = (c: number, phase: "all" | "under" | "over") => {
+      stroke(rnd.track, 0, trackW, selTrack, c, phase);
+      // T-4145: track drawn ahead of the network
+      if (rnd.aheadTrackVao) {
+        gl.uniform1i(u.u_ahead, 1);
+        stroke(rnd.aheadTrackVao, 0, trackW, selTrack, c, phase);
+        gl.uniform1i(u.u_ahead, 0);
+      }
+    };
+    const drawLines = (c: number, phase: "all" | "under" | "over") => {
+      stroke(rnd.lines, 1, wLine, selLine, c, phase);
+      // T-4114: lines drawn ahead of the network, over the others
+      if (rnd.aheadVao) {
+        gl.uniform1i(u.u_ahead, 1);
+        stroke(rnd.aheadVao, 1, wLine, selLine, c, phase);
+        gl.uniform1i(u.u_ahead, 0);
+      }
+    };
     for (const part of rnd.hasBlueprint ? (vis.blueprints ? [1] : [1, 2]) : [0]) {
       gl.uniform1i(u.u_bp_part, part);
       // through a station's box blueprint track is drawn whole (rails and middle) over a blueprint box
       const c = part === 2 ? 0 : cap;
-      stroke(rnd.track, 0, opt.byLevel || opt.bySpeed || opt.byProfit ? wLine : wTrack, opt.selEdge >= 0, c);
-      // T-4145: track drawn ahead of the network
-      if (rnd.aheadTrackVao) {
-        gl.uniform1i(u.u_ahead, 1);
-        stroke(rnd.aheadTrackVao, 0, opt.byLevel || opt.bySpeed || opt.byProfit ? wLine : wTrack, opt.selEdge >= 0, c);
-        gl.uniform1i(u.u_ahead, 0);
-      }
-      if (!opt.byLevel && !opt.bySpeed && !opt.byProfit) {
-        stroke(rnd.lines, 1, wLine, opt.selLine >= 0 || !!opt.selLines?.length, c);
-        // T-4114: lines drawn ahead of the network, over the others
-        if (rnd.aheadVao) {
-          gl.uniform1i(u.u_ahead, 1);
-          stroke(rnd.aheadVao, 1, wLine, opt.selLine >= 0 || !!opt.selLines?.length, c);
-          gl.uniform1i(u.u_ahead, 0);
-        }
+      // T-5198: built track strokes draw above inter-track corridor fill (mode 1) and below line tracks (modes 2, 3)
+      if (!byOverlay && lanes.t > 0 && c === 0 && part !== 2) {
+        drawTrack(c, "under");
+        drawLines(c, "under");
+        drawTrack(c, "over");
+        drawLines(c, "over");
+      } else {
+        drawTrack(c, "all");
+        if (!byOverlay) drawLines(c, "all");
       }
       // T-4864: pending built-track moves (`MovePlan`) drawn in blueprint blue over laid track and lines
       if (rnd.movePlan && !vis.blueprints && (part === 2 || part === 0)) {
         gl.uniform1i(u.u_ahead, 1);
-        stroke(rnd.movePlan, 0, opt.byLevel || opt.bySpeed || opt.byProfit ? wLine : wTrack, opt.selEdge >= 0, 0);
+        stroke(rnd.movePlan, 0, trackW, selTrack, 0);
         gl.uniform1i(u.u_ahead, 0);
       }
     }
