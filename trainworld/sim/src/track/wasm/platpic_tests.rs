@@ -164,3 +164,65 @@ fn quad_station_and_its_twin() {
     assert_eq!(a.w.net.station_name(twin.0 as u32), a.w.net.station_name(mid), "named alike");
     assert_eq!(twin.2.iter().filter(|r| r.1 >= 0.0).count(), 1, "one platform: {:?}", twin.2);
 }
+
+/// T-5183: moving platforms of a 2-track station window on a 4-track piece to the outer tracks (outer side platforms)
+/// clears the inner spread, keeps working on a constructed station, undoes cleanly, and refuses occupied/invalid keys.
+#[test]
+fn t5183_move_platform_to_outer_four_track_faces() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), 2000.0);
+    // 2-track Side platforms window near the middle of 4 tracks places platforms on inner slots 1 and 2
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "Local".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap();
+    assert_eq!(a.station_slots(m), vec![1, 2]);
+    assert!(!a.spreads().is_empty(), "inner side platforms spread the outer tracks");
+
+    let parse_rows = |a: &TrackApi| -> (f64, Vec<(u8, f64, u8)>) {
+        let v = a.station_picture(m);
+        let right = v[0];
+        let mut k = 7;
+        let n = v[6] as usize;
+        let mut out = vec![];
+        for _ in 0..n {
+            let nl = v[k + 7] as usize;
+            out.push((v[k + 1] as u8, v[k + 3], v[k + 8] as u8));
+            k += 10 + nl;
+        }
+        (right, out)
+    };
+
+    let (right, rows) = parse_rows(&a);
+    assert_eq!(rows.len(), 4);
+    assert!(rows[0].1 < 0.0 && rows[1].1 >= 0.0 && rows[2].1 >= 0.0 && rows[3].1 < 0.0, "{rows:?}");
+    let (k0, p1, p2, k3) = (rows[0].0, rows[1].1 as u32, rows[2].1 as u32, rows[3].0);
+
+    // Refuses moving onto an already-occupied track or a nonexistent key
+    assert_ne!(a.move_platform(m, p1, rows[2].0, right, 1, 0), 0);
+    assert!(a.issue_kinds().contains("PlatformsThere"), "{}", a.issue_kinds());
+    assert_ne!(a.move_platform(m, p1, 250, right, 1, 0), 0);
+    assert!(a.issue_kinds().contains("PlatformOffTrack"), "{}", a.issue_kinds());
+
+    // Move inner platforms to outer faces (slot 0 up, slot 3 down)
+    assert_eq!(a.move_platform(m, p1, k0, right, 1, 0), 0, "{}", a.issues());
+    assert_eq!(a.move_platform(m, p2, k3, right, 0, 1), 0, "{}", a.issues());
+    assert_eq!(a.station_slots(m), vec![0, 3]);
+    assert!(a.spreads().is_empty(), "outer side platforms take no spread");
+    let (_, rows) = parse_rows(&a);
+    assert_eq!(rows.iter().map(|r| (r.1 >= 0.0, r.2)).collect::<Vec<_>>(), vec![(true, 1), (false, 0), (false, 0), (true, 4)]);
+
+    // Undo restores inner slots, then construct and move again on a built station
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.station_slots(m), vec![1, 2]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (right, rows) = parse_rows(&a);
+    let (k0, p1, p2, k3) = (rows[0].0, rows[1].1 as u32, rows[2].1 as u32, rows[3].0);
+    assert_eq!(a.move_platform(m, p1, k0, right, 1, 0), 0, "{}", a.issues());
+    assert_eq!(a.move_platform(m, p2, k3, right, 0, 1), 0, "{}", a.issues());
+    assert_eq!(a.station_slots(m), vec![0, 3]);
+    assert!(a.spreads().is_empty(), "built station outer side platforms take no spread");
+}

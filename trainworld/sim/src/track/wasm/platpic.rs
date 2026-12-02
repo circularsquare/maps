@@ -148,6 +148,20 @@ impl TrackApi {
     /// which lays it and charges its spread; sides set back to those laid drop the plan. Always an undoable edit, uncharged.
     /// No rule reads what an edge is for yet (decision 22).
     pub fn set_platform_edges(&mut self, node: u32, platform: u32, right: f64, up: u8, down: u8) -> u32 {
+        self.edit_platform_edges(node, platform, None, right, up, down)
+    }
+
+    /// T-5183: move platform `platform` of stop node `node` to another track `key` on the same piece with edges
+    /// `up`/`down` in the picture's `right` frame (as `set_platform_edges`). Refused where `key` is not a track of the
+    /// piece, already has a platform of `node`, or is a single-track passing loop. On a constructed station, moving a
+    /// laid platform to another track is charged as any station edit (`run_charged`); a blueprint platform stays held.
+    pub fn move_platform(&mut self, node: u32, platform: u32, key: u8, right: f64, up: u8, down: u8) -> u32 {
+        self.edit_platform_edges(node, platform, Some(key), right, up, down)
+    }
+}
+
+impl TrackApi {
+    fn edit_platform_edges(&mut self, node: u32, platform: u32, target_key: Option<u8>, right: f64, up: u8, down: u8) -> u32 {
         let net = &self.w.net;
         let id = PlatformId(platform);
         let (Some(old), Some(p)) = (net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()), net.platform(id).filter(|p| p.node == node)) else {
@@ -162,6 +176,16 @@ impl TrackApi {
         if up > 3 || down > 3 || up + down == 0 {
             return self.refuse(Issue::NoSuchNode { node });
         }
+        let next_key = target_key.unwrap_or(key);
+        let moved_track = next_key != key;
+        if moved_track {
+            if net.edge_recs[piece as usize].slot_of(next_key).is_none() {
+                return self.refuse(Issue::PlatformOffTrack { node });
+            }
+            if old.at.all().any(|q| matches!(q, PlatformAt::On { piece: pe, key: pk, .. } if *pe == piece && *pk == next_key)) {
+                return self.refuse(Issue::PlatformsThere { node });
+            }
+        }
         // the platform's own piece: up is its left where it runs the picture's way
         let (left, right_edge) = if up_is_piece_left(net, piece, mid, right) { (up, down) } else { (down, up) };
         let mut new = 0;
@@ -174,10 +198,10 @@ impl TrackApi {
         // (the face is kept against the fixed axis, the piece's left and right where it runs that way)
         let new = net.face_on_piece(piece, mid, new);
         let idx = net.node_platforms(node).position(|x| x.0 == id);
-        let with_face = |base: &StationData, f: u16| -> Option<StationData> {
+        let with_face = |base: &StationData, k: u8, f: u16| -> Option<StationData> {
             let i = idx?;
             let mut d = base.clone();
-            *d.at.get_mut(i)? = PlatformAt::On { piece, key, mid, face: f };
+            *d.at.get_mut(i)? = PlatformAt::On { piece, key: k, mid, face: f };
             Some(d)
         };
         let hold = |laid: u16| {
@@ -194,6 +218,8 @@ impl TrackApi {
         // never shifts before Construct; back to its drawn side drops any plan.
         let new = if face_blueprint(face) {
             hold(FACE_BLUEPRINT)
+        } else if moved_track {
+            new
         } else {
             let had_sides = face & FACE_SIDES != 0;
             let drawn = if had_sides {
@@ -212,14 +238,18 @@ impl TrackApi {
                 new
             }
         };
-        if new == face {
+        if !moved_track && new == face {
             return 0;
         }
-        let Some(d) = with_face(&old, new) else {
+        let Some(d) = with_face(&old, next_key, new) else {
             return self.refuse(Issue::NoSuchNode { node });
         };
-        // (nothing moves until Construct on a constructed station, which pays the spread then)
-        self.run(Op::Station { node, data: Some(d) })
+        if moved_track && old.built && !face_blueprint(face) {
+            self.run_charged(Op::Station { node, data: Some(d) })
+        } else {
+            // (nothing moves until Construct on a constructed station, which pays the spread then)
+            self.run(Op::Station { node, data: Some(d) })
+        }
     }
 }
 

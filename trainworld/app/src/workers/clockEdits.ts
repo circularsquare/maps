@@ -267,7 +267,7 @@ function applyInner(op: EditOp): Applied {
     case "stationWay":
       return { r: a.set_station_way(op.node, op.heading) };
     case "platformEdges":
-      return { r: a.set_platform_edges(op.node, op.platform, op.right, op.up, op.down) };
+      return { r: op.key !== undefined ? a.move_platform(op.node, op.platform, op.key, op.right, op.up, op.down) : a.set_platform_edges(op.node, op.platform, op.right, op.up, op.down) };
     case "reverseStation":
       return { r: a.reverse_station(op.node) };
     case "stationProps": {
