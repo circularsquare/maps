@@ -199,6 +199,11 @@ impl TrackApi {
     pub fn line_autospace(&self, id: u32) -> bool {
         self.w.net.autospace(id as usize)
     }
+    /// T-5223: after turning auto-space on for line `id`, empty if it moved at least one train,
+    /// else a reason code (`"noTrains"`, `"noShared"`, `"allFixed"`, `"packed"`, `"even"`).
+    pub fn autospace_noop_reason(&self, id: u32) -> String {
+        self.w.autospace_noop_reason(id).to_string()
+    }
     /// T-4612: take every train the player moved on line `id` (and its shares, T-5002) back to its pattern, as one undoable
     /// service edit (`TrackWorld::reset_moves_op`). 0 when it went ahead or there was nothing to reset.
     pub fn reset_moves(&mut self, id: u32) -> u32 {

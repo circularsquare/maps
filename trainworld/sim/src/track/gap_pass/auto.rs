@@ -354,3 +354,89 @@ impl Model {
         }
     }
 }
+
+impl crate::track::world::TrackWorld {
+    /// T-5223: when auto-space is turned on for line `id`, return `""` if it moved at least one train,
+    /// or a short reason code (`"noTrains"`, `"noShared"`, `"allFixed"`, `"packed"`, `"even"`) explaining why it did nothing.
+    pub(crate) fn autospace_noop_reason(&self, id: u32) -> &'static str {
+        if !self.gap_on {
+            return "";
+        }
+        let l = id as usize;
+        if self.svc.moves_of(l).iter().any(|m| m.kind == MoveKind::Auto) {
+            return "";
+        }
+        if !self.svc.lines.get(l).is_some_and(|ls| ls.running && !ls.is_bus() && !ls.ferry) {
+            return "noTrains";
+        }
+        if self.svc.lattice(&self.net, l).is_none() || self.net.trains_of(l).is_some_and(|t| t.iter().all(|&n| n == 0)) {
+            return "noTrains";
+        }
+        let hops = super::shared_hops(&self.svc);
+        let comps = super::components(&self.svc, &hops);
+        let Some((lines, pairs)) = comps.lines.iter().zip(&comps.pairs).find(|(ls, _)| ls.contains(&id)) else {
+            return "noShared";
+        };
+        let occ = self.occ_table();
+        let mut any_line_train = false;
+        let mut any_shared = false;
+        let mut any_unfixed = false;
+        let mut any_room = false;
+        for row in 0..crate::track::params::DAY_ROWS {
+            let mut model = self.build_row(row, &hops, &occ, &[], lines, pairs);
+            let mut row_has_room = false;
+            for t in 0..model.trs.len() as u32 {
+                let tr = &model.trs[t as usize];
+                if tr.line != id {
+                    continue;
+                }
+                any_line_train = true;
+                if tr.stops.is_empty() {
+                    continue;
+                }
+                let has_other = tr.stops.iter().any(|&(h, off)| {
+                    let at = tr.draw + off;
+                    let list = &model.hops[h as usize];
+                    let i = list.partition_point(|x| x.0 < at - GAP_CAP_S);
+                    list[i..].iter().take_while(|x| x.0 <= at + GAP_CAP_S).any(|x| model.trs[x.1 as usize].line != id)
+                });
+                if !has_other {
+                    continue;
+                }
+                any_shared = true;
+                let g: Vec<u32> = if tr.partner.is_none() { vec![t] } else { model.group(t) };
+                if g.iter().any(|&u| model.trs[u as usize].fixed) {
+                    continue;
+                }
+                any_unfixed = true;
+                if let Some((lo, hi)) = model.range(&g) {
+                    let (lo, hi) = (lo.max(-REACH_S), hi.min(REACH_S));
+                    // `auto_space` tries multiples of STEP_S (15 s); a train has room if at least one non-zero step fits.
+                    if lo <= -STEP_S + 1e-4 || hi >= STEP_S - 1e-4 {
+                        any_room = true;
+                        row_has_room = true;
+                    }
+                }
+            }
+            if row_has_room {
+                model.auto_space();
+                if model.trs.iter().any(|tr| tr.line == id && tr.home.abs() >= MIN_SHIFT_S) {
+                    return "";
+                }
+            }
+        }
+        if !any_line_train {
+            return "noTrains";
+        }
+        if !any_shared {
+            return "noShared";
+        }
+        if !any_unfixed {
+            return "allFixed";
+        }
+        if !any_room {
+            return "packed";
+        }
+        "even"
+    }
+}

@@ -24,7 +24,7 @@ import { live } from "../../map/live";
 import type { NetworkBuffers } from "../../map/networkTypes";
 import { queryClock } from "../../workers/clockClient";
 import { useClockQuery } from "../useClockQuery";
-import { Chip, Segmented } from "../widgets";
+import { Alert, Chip, Segmented } from "../widgets";
 import { GUTTER, MareyBody, PAD_R, type Links } from "./MareyChart";
 import { lineTrips, type MovedBy } from "./lineTrips";
 import { movedText, TrainMove } from "./TrainMove";
@@ -468,8 +468,8 @@ export function dayViewStart(l: LineInput, st: LineStats): number | null {
 /** The timetable of `axis` (its stops as rows), or with `others` (a group's, T-4276) every station of theirs too
  * laid out by `groupLook`; `related`'s trains behind on the axis line's rows while other lines are shown
  * (T-3818), and the chart of `axis` under it. `tools` sit at the end of its direction choice. */
-export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, exact = false, adding = false, onAddAt, onDragMove, onRemove }: {
-  axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren;
+export function TrainTable({ axis, st, others = [], related = [], links, group, plotH, tools, alert, exact = false, adding = false, onAddAt, onDragMove, onRemove }: {
+  axis: LineInput; st: LineStats; others?: readonly LineInput[]; related?: readonly Related[]; links: Links | null; group?: ReadonlySet<number>; plotH: number; tools?: ComponentChildren; alert?: string | null;
   exact?: boolean; adding?: boolean; onAddAt?: (run: number, localSec: number, weekend: boolean) => void; onDragMove?: (run: number, fromLocalSec: number, toLocalSec: number, weekend: boolean) => void; onRemove?: (run: number, localSec: number, weekend: boolean) => void;
 }) {
   const w = world.value!;
@@ -817,6 +817,7 @@ export function TrainTable({ axis, st, others = [], related = [], links, group, 
         )}
         {tools}
       </div>
+      {alert && <ul class="alerts" role="status"><Alert>{alert}</Alert></ul>}
       <div class="tt-scroll" ref={scroller} onScroll={onScroll} {...grab} style={{ marginRight: PAD_R + "px", maxHeight: `min(${rowsH + HEAD + 14}px, 44vh)` }}>
         <div class="tt-inner" style={{ width: GUTTER + width + "px", height: HEAD + rowsH + "px" }} onPointerOver={onOver} onPointerLeave={onOut}>
           <div class="tt-head" style={{ height: HEAD + "px" }} data-tip="" onPointerMove={lanes ? undefined : onHeadMove}>

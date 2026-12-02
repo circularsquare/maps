@@ -54,7 +54,7 @@ async function send(m: MoveTarget, key: string): Promise<boolean> {
     if (Math.abs(by) < 0.5) break;
     // In Exact daily mode the train's identity is its stored departure time, which shifts by each landed step.
     const dep = m.exact ? m.at + p.sent : m.at;
-    const a = await edit({ op: "moveTrain", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep, by }, true, true);
+    const a = await edit({ op: "moveTrain", line: m.line, ...(m.share ? { share: m.share } : {}), run: m.run, dep, by }, true, false);
     if (!a.ok) {
       moveLimit.value = moveLimitOf(key, Math.sign(by), a.issues[0] ?? "");
       knock();

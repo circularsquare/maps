@@ -2,8 +2,8 @@
 // or later than its row puts it (game/trainMove.ts). At a limit the step knocks and the arrow's hover names the reason.
 
 import { useEffect } from "preact/hooks";
-import { t, tList } from "../../i18n";
-import { edit, world } from "../../game/world";
+import { t, tList, type MessageKey } from "../../i18n";
+import { edit, knock, world } from "../../game/world";
 import type { LineInput } from "../../game/types";
 import { useClockQuery } from "../useClockQuery";
 import { moveKey, moveLimit, movesSeen, pendingMove, stepMove, type MoveLimit, type MoveTarget } from "../../game/trainMove";
@@ -56,21 +56,41 @@ export function ResetMoves({ l }: { l: LineInput }) {
   const n = useClockQuery({ what: "lineMoveCount", line: l.num }, [l.num, w?.version], (d) => d[0] ?? 0) ?? 0;
   if (n <= 0) return null;
   return (
-    <button type="button" class="btn text mini" onClick={() => { pendingMove.value = null; void edit({ op: "resetMoves", line: l.num }, false, true); }}>
+    <button type="button" class="btn text mini" onClick={() => { pendingMove.value = null; void edit({ op: "resetMoves", line: l.num }); }}>
       {t("trainMove.reset", { count: n })}
     </button>
   );
 }
 
+const AUTO_SPACE_WHY: Record<string, MessageKey> = {
+  noTrains: "trainMove.autoSpaceNoTrains",
+  noShared: "trainMove.autoSpaceNoShared",
+  allFixed: "trainMove.autoSpaceAllFixed",
+  packed: "trainMove.autoSpacePacked",
+  even: "trainMove.autoSpaceEven",
+};
+
 /** T-4558: the timetable tool that turns line `l`'s auto-space on or off (the sim moves its trains to even out the waits at the stops it
  * shares): one edit, one undo. Only for a line that shares a stop (`shares`), a rail line that runs a timetable (no circle or balloon). */
-export function AutoSpace({ l, shares }: { l: LineInput; shares: boolean }) {
+export function AutoSpace({ l, shares, onAlert }: { l: LineInput; shares: boolean; onAlert?: (text: string | null) => void }) {
   const w = world.value;
   const on = useClockQuery({ what: "lineAutospace", line: l.num }, [l.num, w?.version], (d) => (d[0] ?? 0) > 0) ?? false;
   const st = w?.lineStats[l.id];
   if (!shares || st?.loop) return null;
   return (
-    <Check checked={on} tip={t("trainMove.autoSpaceTip")} onChange={(v) => { pendingMove.value = null; void edit({ op: "autoSpace", line: l.num, on: v }, false, true); }}>
+    <Check checked={on} tip={t("trainMove.autoSpaceTip")} onChange={(v) => {
+      pendingMove.value = null;
+      onAlert?.(null);
+      void edit({ op: "autoSpace", line: l.num, on: v }, false, false).then((a) => {
+        if (a.ok && v && a.autoSpaceWhy) {
+          const key = AUTO_SPACE_WHY[a.autoSpaceWhy];
+          if (key) {
+            knock();
+            onAlert?.(t(key));
+          }
+        }
+      });
+    }}>
       {t("trainMove.autoSpace")}
     </Check>
   );

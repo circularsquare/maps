@@ -95,7 +95,7 @@ export function clearBadNotice() {
 export const editsSent = signal(0);
 
 /** What the player's click is about to do; a click behind folded or pasted edits names only the op. */
-export type Intent = EditOp | { op: "setTrainCount" | "setHeadway" | "lineCars" };
+export type Intent = EditOp | { op: "setTrainCount" | "setHeadway" | "lineCars" | "nudgeRow" };
 
 /** Told of every edit the player makes the moment they make it, before the worker answers
  * (map/buildSound.ts, T-1474): its sound plays at the click. Checks that send edits to the client

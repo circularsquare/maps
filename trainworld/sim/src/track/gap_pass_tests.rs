@@ -364,3 +364,49 @@ fn weekend_gaps_are_worked_out_against_the_weekends_trains() {
     auto(&mut w, b, false);
     assert_eq!((on_day(&w, 2.0), on_day(&w, 6.0)), (tuesday, saturday), "off puts every train back to the bit");
 }
+
+/// T-5223: turning auto-space on says why it moved nothing. "packed" and "allFixed" have no case here: a small world that
+/// leaves every shared train under one 15 s step of room, with the window-edge trains not masking it, took longer to tune than
+/// the branch is worth.
+#[test]
+fn autospace_noop_reason_reports_why_nothing_moved() {
+    // 1. Succeeds when 11-min and 14-min lines share a corridor
+    let (mut w, _a, b) = eleven_and_fourteen();
+    w.gap_on = true;
+    w.retime();
+    auto(&mut w, b, true);
+    assert_eq!(w.autospace_noop_reason(b), "");
+
+    // 2. Two identical-headway lines already evenly spaced (half a headway apart, 5 min) -> "even"
+    let mut w_even = world();
+    let n: Vec<u32> = (0..2).map(|k| node(&mut w_even, k as f64 * 1500.0, 0.0, 0)).collect();
+    edge(&mut w_even, n[0], n[1], &[], 0).unwrap();
+    for &x in &n {
+        station(&mut w_even, x, 200);
+    }
+    terminals_at_dead_ends(&mut w_even);
+    let _l1 = headway_line(&mut w_even, &n, [6.0; 3]); // 10 min all day
+    let l2 = headway_line(&mut w_even, &n, [6.0, 0.0, 0.0]); // 10 min rush only, already centred between l1's trains
+    w_even.gap_on = true;
+    w_even.retime();
+    auto(&mut w_even, l2, true);
+    assert_eq!(w_even.autospace_noop_reason(l2), "even", "moves={:?}", w_even.svc.moves_of(l2 as usize));
+
+    // 3. No shared consecutive stops (two lines meet only at s1) -> "noShared"
+    let mut w_solo = world();
+    let s0 = node(&mut w_solo, 0.0, 0.0, 0);
+    let s1 = node(&mut w_solo, 1500.0, 0.0, 0);
+    let s2 = node(&mut w_solo, 3000.0, 0.0, 0);
+    edge(&mut w_solo, s0, s1, &[], 0).unwrap();
+    edge(&mut w_solo, s1, s2, &[], 0).unwrap();
+    for x in [s0, s1, s2] {
+        station(&mut w_solo, x, 200);
+    }
+    terminals_at_dead_ends(&mut w_solo);
+    let solo = headway_line(&mut w_solo, &[s0, s1], [6.0; 3]);
+    let _other = headway_line(&mut w_solo, &[s1, s2], [6.0; 3]);
+    w_solo.gap_on = true;
+    w_solo.retime();
+    auto(&mut w_solo, solo, true);
+    assert_eq!(w_solo.autospace_noop_reason(solo), "noShared");
+}

@@ -56,7 +56,7 @@ function hsrShare(a: TrackApi, line: number): number {
   return all > 0 ? fast / all : 0;
 }
 
-export type Applied = { r: number; noop?: boolean; dirty?: boolean; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize };
+export type Applied = { r: number; noop?: boolean; dirty?: boolean; fault?: number[]; line?: number; node?: number; skipped?: number; charge?: number; trainCharge?: number; why?: string[]; picked?: number[]; /** T-1447 */ pasted?: number[]; /** T-5054 */ crossovers?: CrossoverFinalize; /** T-5223 */ autoSpaceWhy?: string };
 
 /** T-4608: after an edit of picked parts, the pieces they came to (`TrackApi::last_cut_pick`), the pick after it */
 const cutPick = (a: TrackApi, r: number, parts: number[] | undefined) => (r === 0 && parts?.length ? Array.from(a.last_cut_pick()) : undefined);
@@ -530,8 +530,11 @@ function applyInner(op: EditOp): Applied {
       return { r: a.nudge_row(op.line, op.row, op.by, !!op.weekend) };
     case "resetMoves":
       return { r: a.reset_moves(op.line) };
-    case "autoSpace":
-      return { r: a.set_line_autospace(op.line, op.on) };
+    case "autoSpace": {
+      const r = a.set_line_autospace(op.line, op.on);
+      const autoSpaceWhy = r === 0 && op.on ? a.autospace_noop_reason(op.line) : "";
+      return autoSpaceWhy ? { r, autoSpaceWhy } : { r };
+    }
     case "setDailyMode":
       return { r: a.set_line_daily_mode(op.line, op.on) };
     case "setDailyCount":

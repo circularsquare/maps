@@ -137,6 +137,8 @@ export interface EditAnswer {
   crossovers?: CrossoverFinalize;
   /** T-5054: pending manual crossover offer when `NeedCrossovers` is emitted */
   crossoverOffer?: CrossoverOffer;
+  /** T-5223: why turning auto-space on moved no trains */
+  autoSpaceWhy?: string;
 }
 
 /** T-5054: discard any pending manual crossover offer in the track model. */
@@ -1254,7 +1256,7 @@ export class ClockClient {
         // (an early answer's world comes with its state, T-1407)
         if (msg.ok && msg.charge > 0 && msg.early) this.earlyShares = { seq: msg.seq, line: msg.line, paid: msg.paid };
         else if (msg.ok && msg.charge > 0 && world.value) this.post({ kind: "chargeShares", seq: msg.seq, ...chargeShares(this.worldBefore, world.value, msg.line, msg.paid) });
-        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer });
+        f?.({ ok: msg.ok, issues: msg.issues, charge: msg.charge, line: msg.line, node: msg.node, skipped: msg.skipped, picked: msg.picked, early: msg.early, pasted: msg.pasted, crossovers: msg.crossovers, crossoverOffer: msg.crossoverOffer, autoSpaceWhy: msg.autoSpaceWhy });
         break;
       }
       case "preview": {

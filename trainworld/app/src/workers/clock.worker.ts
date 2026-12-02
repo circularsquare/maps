@@ -639,7 +639,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   // T-4272: trains owed services needed, bought as the edit began (their services worked out first)
   bookTrains(a.take_trains_bought());
   const moved = a.take_service_moved();
-  const { r, noop, dirty, fault, line, node, skipped, charge: charged, trainCharge, why, picked, pasted, crossovers } = applied;
+  const { r, noop, dirty, fault, line, node, skipped, charge: charged, trainCharge, why, picked, pasted, crossovers, autoSpaceWhy } = applied;
   if (noop) {
     refusedLast = -1;
     a.set_edit_lead(0);
@@ -674,7 +674,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
       crossoverOffer = { line: info[0], count: info[1], price: info[2], verts: Array.from(a.crossover_offer_verts()), ...(savedS > 0 ? { savedS } : {}) };
     }
   }
-  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, picked, pasted, crossovers, crossoverOffer, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
+  const answer = (early?: boolean) => send({ kind: "edited", seq, ok: r === 0, issues: editIssues, charge, line, node, paid: paidFor(op), skipped, picked, pasted, crossovers, crossoverOffer, autoSpaceWhy, ms: { apply: tB - tA, ...timing, ...forced, ...waited, total: performance.now() - tA }, early }); // i18n-ignore
   if (r !== 0 && !dirty) return answer();
   placedNameless(a, msg.op, game);
   // T-4145: what the page can show of the edit, before its rows and network (a stop click's line path, T-4114)

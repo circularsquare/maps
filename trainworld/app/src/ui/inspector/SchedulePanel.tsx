@@ -305,7 +305,13 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
   const w = world.value!;
   const rv = vehicleOf(st);
   const [adding, setAdding] = useState(false);
-  useEffect(() => { setAdding(false); }, [l.num, daily.isDaily]);
+  const [autoSpaceAlert, setAutoSpaceAlert] = useState<string | null>(null);
+  useEffect(() => { setAdding(false); setAutoSpaceAlert(null); }, [l.num, daily.isDaily]);
+  useEffect(() => {
+    if (!autoSpaceAlert) return;
+    const timer = setTimeout(() => setAutoSpaceAlert(null), 7000);
+    return () => clearTimeout(timer);
+  }, [autoSpaceAlert]);
   const limits = useClockQuery({ what: "lineHeld", line: l.num, rows: true }, [l.num, w.version, rv], (d) => limitsFrom(d, rv)) ?? NO_LIMITS;
   if (limits !== NO_LIMITS) noteHeadwayLimits(l.id, limits.map((x) => x?.s ?? 0));
   // the weekends' own: with every other line's weekend rate (T-4728)
@@ -323,14 +329,14 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
         <Board key={l.num} l={l} st={st} />
       </div>
       <div class="sp-right">
-        <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H}
+        <TrainTable axis={l} st={st} related={related} links={links} plotH={PLOT_H} alert={autoSpaceAlert}
           exact={daily.isDaily} adding={daily.isDaily && adding}
           onAddAt={daily.isDaily ? (run, sec, weekend) => { setAdding(false); void edit({ op: "addDailyTrain", line: l.num, run, sec, weekend: weekend && daily.hasWeekend }); } : undefined}
           onDragMove={daily.isDaily ? (run, fromSec, toSec, weekend) => { void edit({ op: "moveDailyTrain", line: l.num, run, fromSec, toSec, weekend: weekend && daily.hasWeekend }); } : undefined}
           onRemove={daily.isDaily ? (run, sec, weekend) => { void edit({ op: "removeDailyTrain", line: l.num, run, sec, weekend: weekend && daily.hasWeekend }); } : undefined}
           tools={daily.isDaily
             ? <><button type="button" class={"btn text mini" + (adding ? " on" : "")} aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? t("schedulePanel.addingTrain") : t("schedulePanel.addTrain")}</button><OthersToggle any={any} /></>
-            : <><AutoSpace l={l} shares={any} /><ResetMoves l={l} /><OthersToggle any={any} /></>} />
+            : <><AutoSpace l={l} shares={any} onAlert={setAutoSpaceAlert} /><ResetMoves l={l} /><OthersToggle any={any} /></>} />
       </div>
     </div>
   );

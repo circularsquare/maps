@@ -759,6 +759,8 @@ export type FromClock =
       crossovers?: CrossoverFinalize;
       /** T-5054: pending manual crossover offer when `NeedCrossovers` is emitted */
       crossoverOffer?: CrossoverOffer;
+      /** T-5223: why turning auto-space on moved no trains (`TrackApi.autospace_noop_reason`) */
+      autoSpaceWhy?: string;
     }
   | {
       kind: "preview";
