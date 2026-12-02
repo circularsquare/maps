@@ -464,6 +464,9 @@ pub struct Station {
     pub fare: u32,
     pub own: String,
     pub road: Option<f64>,
+    /// T-5170: stored spread pushes laid for this station (`LSS1`). Computed and updated only on platform edits
+    /// (and carried along by splits and joins).
+    pub spread: Vec<spread::Push>,
 }
 
 /// T-3959 (01-model "Platform"), T-5041: a platform edge of a station, on one track (`PlatformPlace::Track`), or by its
@@ -1056,6 +1059,9 @@ pub struct Touch {
     /// T-4249: each node's ends as the last `derive` left them, and how many were constructed, kept at the first
     /// `set_edge` that changes them: what `derive` compares to tell the ends whose lines see a change
     pub ports_before: std::collections::HashMap<u32, (Ports, usize)>,
+    /// T-5170: pieces whose stored station spreads changed since the last derive (old and new push pieces), so lines
+    /// running on them are re-timed.
+    pub spread_edges: Vec<u32>,
 }
 
 /// What `derive` rebuilt.
@@ -1406,8 +1412,11 @@ pub struct Network {
     busways: std::cell::RefCell<Option<(u64, std::sync::Arc<super::bus::busway::Busways>)>>,
     /// T-3378: set while the blueprint is priced, so the busways still to be built count as built (`built_busways`).
     busways_planned: std::cell::Cell<bool>,
-    /// T-4828: every station's spread (`spread_all`), worked out when first asked after a derive, which drops it.
-    spread_cache: std::cell::RefCell<Option<std::sync::Arc<spread::Spreads>>>,
+    /// T-5170: flat index over stored `Station::spread` pushes (`spread_all`), rebuilt lazily in O(pushes).
+    spread_index: std::cell::RefCell<Option<std::sync::Arc<spread::Spreads>>>,
+    /// T-5170: whether stored station spreads are populated (true for new networks and saves with `LSS1`; false for
+    /// older saves until `init_legacy_spreads` computes them once on load).
+    pub spreads_known: bool,
     /// T-4864: pending geometry moves for constructed track and stations, held until Construct (`LMP1`).
     pub move_plan: move_plan::MovePlan,
 }

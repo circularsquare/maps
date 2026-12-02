@@ -172,6 +172,10 @@ use encode::body;
 /// per stop node with a platform that has one its node index, its count and per such platform its track's slot on the
 /// anchor's piece and its faces; without it no platform has one (every platform from before takes no room). Level 57 (T-3977)
 /// gives the byte's bits 2 to 5 a meaning, what each edge is for (`face_use`); the block's bytes are as before.
+/// A trailing `LSS1` block (T-5170, after `LTW2`) gives each station's stored spread pushes (`Station::spread`): written
+/// whenever spreads are known and at least one live station is faced or has pushes (even with count 0, so a Side
+/// station with track later drawn beside it stays unspread across reload); without it, older saves auto-compute
+/// spreads once on load (`Network::init_legacy_spreads`).
 /// Level 44 (T-3953) also writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
 /// own changes go by its body level (`BODY_LEVEL`), not this one.
 /// TWT7 body level 3 and up (T-3959) holds stations' platforms as records.
@@ -269,7 +273,7 @@ pub fn is_newer_magic(bytes: &[u8]) -> bool {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 59] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1", b"LFC1", b"LMP1", b"LBO2", b"LEX1", b"LRW2", b"LTW2"];
+pub const BLOCKS: [&[u8; 4]; 60] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1", b"LFC1", b"LMP1", b"LBO2", b"LEX1", b"LRW2", b"LTW2", b"LSS1"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
@@ -358,6 +362,10 @@ impl W {
     fn tenth(&mut self, v: f32) {
         self.u((v as f64 * 10.0).round().max(0.0) as u64);
     }
+    fn f64(&mut self, v: f64) {
+        let v = if v == 0.0 { 0.0 } else { v };
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
 }
 
 struct R<'a>(&'a [u8], usize);
@@ -400,6 +408,11 @@ impl R<'_> {
     }
     fn tenth(&mut self) -> Result<f32, String> {
         Ok((self.u()? as f64 / 10.0) as f32)
+    }
+    fn f64(&mut self) -> Result<f64, String> {
+        let b = self.0.get(self.1..self.1 + 8).ok_or("truncated")?;
+        self.1 += 8;
+        Ok(f64::from_le_bytes(b.try_into().unwrap()))
     }
 }
 

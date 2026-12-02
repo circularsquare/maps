@@ -69,6 +69,15 @@ pub enum Op {
     LineShares { id: u32, shares: u8 },
     /// T-4864: replace the pending geometry move plan for constructed track and stations (`Network::move_plan`).
     MovePlan(super::net::MovePlan),
+    /// T-5170: replace station `node`'s stored spread pushes (`Station::spread`); inverse restores the previous list.
+    Spread { node: u32, pushes: Vec<super::net::Push> },
+    /// T-5170: carry stored spread pushes from joined pieces onto `target` at apply time (so multiple joins in one
+    /// batch compose sequentially instead of overwriting each other); inverse restores each changed station via `Op::Spread`.
+    JoinSpread {
+        target: u32,
+        /// `(old_piece, flip, old_len, offset_on_target, key_map: Vec<(old_key, new_key)>)`
+        parts: Vec<(u32, bool, f64, f64, Vec<(u8, u8)>)>,
+    },
     Batch(Vec<Op>),
 }
 
@@ -714,10 +723,6 @@ pub struct TrackWorld {
     owed_done: Option<Dirty>,
     /// T-4442: the last `Owed::run` given out
     runs: u64,
-    /// T-5124: saved `spread_cache` stack across nested `sketch` / `unsketch` calls so temporary sketches avoid
-    /// recomputing spreads on both apply and rollback.
-    #[cfg(feature = "track-api")]
-    sketch_spreads: Vec<Option<std::sync::Arc<super::net::Spreads>>>,
     /// T-5003: saved derived share slots across nested `sketch_with_twins` / `unsketch` calls.
     #[cfg(feature = "track-api")]
     sketch_shares: Vec<Option<Vec<ShareSlotSnap>>>,
@@ -760,7 +765,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, #[cfg(feature = "track-api")] sketch_spreads: vec![], #[cfg(feature = "track-api")] sketch_shares: vec![] };
+        let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, #[cfg(feature = "track-api")] sketch_shares: vec![] };
         w.reload_with(merge, true);
         w
     }
@@ -801,6 +806,10 @@ impl TrackWorld {
         }
         // T-4772: each line's platform picks as its path and return stop (a save from before them, or one they drifted in)
         self.net.keep_plats();
+        // T-5170: older saves without `LSS1` compute and store every faced station's spread once on load
+        if !self.net.spreads_known {
+            self.net.init_legacy_spreads();
+        }
         // T-5003: make/update derived share slots on load/reload when `shares_on` is enabled
         if self.net.shares_on {
             self.adopt_twins_to_shares();
@@ -2400,59 +2409,34 @@ impl TrackWorld {
     /// services are left as they are (T-1779: rebuilding a long line's took 0.4-0.8 s each way on a
     /// shared real network), so the result's `dirty` has no lines, resources or service.
     pub fn trial(&mut self, op: Op) -> Result<EditResult, Vec<Issue>> {
-        let saved = self.net.spread_cache_cloned();
         let shares_snap = self.snapshot_shares();
-        let (r, inv) = match self.commit_with(op, true, false) {
-            Ok(v) => v,
-            Err(e) => {
-                self.net.restore_spread_cache(saved);
-                return Err(e);
-            }
-        };
+        let (r, inv) = self.commit_with(op, true, false)?;
         // T-2700: the rollback as `commit_with(inv, false, false)` did it, without pricing the
         // whole network twice for a result nobody reads
-        // T-5124: skip eager spread recompute on rollback and restore the pre-trial spread cache.
-        let _ = self.apply_and_derive_with(inv, false);
+        let _ = self.apply_and_derive(inv);
         self.restore_shares(shares_snap);
-        self.net.restore_spread_cache(saved);
         Ok(r)
     }
 
     /// `trial_with` without the services (as `trial`): for a planner that tries many edits, on
     /// track that lines run on (T-3059).
     pub fn trial_light<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<(EditResult, T), Vec<Issue>> {
-        let saved = self.net.spread_cache_cloned();
         let shares_snap = self.snapshot_shares();
-        let (r, inv) = match self.commit_with(op, true, false) {
-            Ok(v) => v,
-            Err(e) => {
-                self.net.restore_spread_cache(saved);
-                return Err(e);
-            }
-        };
+        let (r, inv) = self.commit_with(op, true, false)?;
         let value = inspect(self);
-        let _ = self.apply_and_derive_with(inv, false);
+        let _ = self.apply_and_derive(inv);
         self.restore_shares(shares_snap);
-        self.net.restore_spread_cache(saved);
         Ok((r, value))
     }
 
     /// Validate `op` against all track rules without pricing the whole network before and after,
-    /// then roll back and restore the pre-trial spread cache (for fast hover previews that ignore cost).
+    /// then roll back (for fast hover previews that ignore cost).
     pub fn trial_check<T>(&mut self, op: Op, inspect: impl FnOnce(&TrackWorld) -> T) -> Result<T, Vec<Issue>> {
-        let saved = self.net.spread_cache_cloned();
         let shares_snap = self.snapshot_shares();
-        let (inv, _t, _der) = match self.apply_checked(op, true) {
-            Ok(v) => v,
-            Err(e) => {
-                self.net.restore_spread_cache(saved);
-                return Err(e);
-            }
-        };
+        let (inv, _t, _der) = self.apply_checked(op, true)?;
         let value = inspect(self);
-        let _ = self.apply_and_derive_with(inv, false);
+        let _ = self.apply_and_derive(inv);
         self.restore_shares(shares_snap);
-        self.net.restore_spread_cache(saved);
         Ok(value)
     }
 
@@ -2486,16 +2470,8 @@ impl TrackWorld {
     /// with problems is rolled back.
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch(&mut self, op: Op, checked: bool) -> Result<Op, Vec<Issue>> {
-        let saved = self.net.spread_cache_cloned();
-        let (inv, t, der) = match self.apply_and_derive_with(op, false) {
-            Ok(v) => v,
-            Err(e) => {
-                self.net.restore_spread_cache(saved);
-                return Err(e);
-            }
-        };
+        let (inv, t, der) = self.apply_and_derive(op)?;
         let issues = if checked { self.check(&t, &der) } else { vec![] };
-        self.sketch_spreads.push(saved);
         self.sketch_shares.push(None);
         if issues.is_empty() {
             return Ok(inv);
@@ -2506,15 +2482,7 @@ impl TrackWorld {
     /// T-4980: unchecked `sketch`, also returning its `Derived` (for callers reading derived ways before unsketching).
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch_der(&mut self, op: Op) -> Result<(Op, super::net::Derived), Vec<Issue>> {
-        let saved = self.net.spread_cache_cloned();
-        let (inv, _, der) = match self.apply_and_derive_with(op, false) {
-            Ok(v) => v,
-            Err(e) => {
-                self.net.restore_spread_cache(saved);
-                return Err(e);
-            }
-        };
-        self.sketch_spreads.push(saved);
+        let (inv, _, der) = self.apply_and_derive(op)?;
         self.sketch_shares.push(None);
         Ok((inv, der))
     }
@@ -2522,21 +2490,13 @@ impl TrackWorld {
     /// T-4628: `sketch` (unchecked) with the anchors on the pieces it lays again moved as the edit itself moves them
     /// (`anchor_follow_ops`, `planned` as there), so a plan made on it sees their platforms where they will be.
     pub(crate) fn sketch_followed(&mut self, op: Op, planned: bool) -> Result<Op, Vec<Issue>> {
-        let saved = self.net.spread_cache_cloned();
-        let (inv, _, der) = match self.apply_and_derive_with(op, false) {
-            Ok(v) => v,
-            Err(e) => {
-                self.net.restore_spread_cache(saved);
-                return Err(e);
-            }
-        };
-        self.sketch_spreads.push(saved);
+        let (inv, _, der) = self.apply_and_derive(op)?;
         self.sketch_shares.push(None);
         let ops = self.anchor_follow_ops(&der, planned);
         if ops.is_empty() {
             return Ok(inv);
         }
-        Ok(match self.apply_and_derive_with(Op::Batch(ops), false) {
+        Ok(match self.apply_and_derive(Op::Batch(ops)) {
             Ok((inv2, _, _)) => Op::Batch(vec![inv2, inv]),
             Err(_) => inv,
         })
@@ -2545,44 +2505,33 @@ impl TrackWorld {
     /// T-4798: `sketch` (unchecked) followed by `twin_ops` (or share rescale + sync when `shares_on`), so turnback
     /// planning and cleanup see any created, updated, or removed hidden twin / share line.
     pub(crate) fn sketch_with_twins(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
-        let saved = self.net.spread_cache_cloned();
         let shares_snap = self.snapshot_shares();
-        let (mut inv, _, _) = match self.apply_and_derive_with(op, false) {
-            Ok(v) => v,
-            Err(e) => {
-                self.net.restore_spread_cache(saved);
-                return Err(e);
-            }
-        };
-        self.sketch_spreads.push(saved);
+        let (mut inv, _, _) = self.apply_and_derive(op)?;
         self.sketch_shares.push(shares_snap);
         if self.net.shares_on {
             let ops = self.share_rescale_ops();
             if !ops.is_empty() {
-                if let Ok((inv2, _, _)) = self.apply_and_derive_with(Op::Batch(ops), false) {
+                if let Ok((inv2, _, _)) = self.apply_and_derive(Op::Batch(ops)) {
                     inv = Op::Batch(vec![inv2, inv]);
                 }
             }
-            self.sync_shares(false, None, false);
+            self.sync_shares(None, false);
             return Ok(inv);
         }
         let ops = self.twin_ops();
         if ops.is_empty() {
             return Ok(inv);
         }
-        Ok(match self.apply_and_derive_with(Op::Batch(ops), false) {
+        Ok(match self.apply_and_derive(Op::Batch(ops)) {
             Ok((inv2, _, _)) => Op::Batch(vec![inv2, inv]),
             Err(_) => inv,
         })
     }
     #[cfg(feature = "track-api")]
     pub(crate) fn unsketch(&mut self, inv: Op) {
-        let _ = self.apply_and_derive_with(inv, false);
+        let _ = self.apply_and_derive(inv);
         if let Some(shares_snap) = self.sketch_shares.pop() {
             self.restore_shares(shares_snap);
-        }
-        if let Some(saved) = self.sketch_spreads.pop() {
-            self.net.restore_spread_cache(saved);
         }
     }
 
@@ -3191,19 +3140,20 @@ impl TrackWorld {
     /// The edit applied and derived; `checked`: refused for the problems it adds, nothing changed then. Problems
     /// already there (an old save under a newer water mask, say) must not block fixing things nearby.
     fn apply_checked(&mut self, op: Op, checked: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        let saved = self.net.spread_cache_cloned();
         let shares_snap = self.snapshot_shares();
         let again = op.clone();
-        let (inv, t, der) = self.apply_rerouted(op, checked)?;
-        let issues = if checked { self.check(&t, &der) } else { vec![] };
+        let (inv, t, der, spread_issues) = self.apply_rerouted_checked(op, checked)?;
+        let mut issues = if checked { self.check(&t, &der) } else { vec![] };
+        if checked {
+            issues.extend(spread_issues);
+        }
         if issues.is_empty() {
             return Ok((inv, t, der));
         }
         let _ = self.apply_raw(inv);
         let t2 = self.net.take_touch();
-        let der2 = self.net.derive_with(&t2, false);
+        let der2 = self.net.derive(&t2);
         self.restore_shares(shares_snap);
-        self.net.restore_spread_cache(saved);
         self.note_lines(&t2, &der2);
         let before = self.check(&t, &der);
         let added: Vec<Issue> = issues.into_iter().filter(|i| !before.iter().any(|b| same_issue(i, b))).collect();
@@ -3543,10 +3493,6 @@ impl TrackWorld {
     }
 
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        self.apply_and_derive_with(op, true)
-    }
-
-    fn apply_and_derive_with(&mut self, op: Op, eager_spread: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let inv = match self.apply_raw(op) {
             Ok(i) => i,
             Err(e) => {
@@ -3556,7 +3502,7 @@ impl TrackWorld {
             }
         };
         let t = self.net.take_touch();
-        let der = self.net.derive_with(&t, eager_spread);
+        let der = self.net.derive(&t);
         self.note_lines(&t, &der);
         Ok((inv, t, der))
     }
@@ -3565,6 +3511,11 @@ impl TrackWorld {
     /// (T-3137), the lines it left running against that way, which it did not break otherwise,
     /// moved through their same stops in the same edit (`way_reroutes`).
     pub(crate) fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        let (inv, t, der, _) = self.apply_rerouted_checked(op, rerouted)?;
+        Ok((inv, t, der))
+    }
+
+    fn apply_rerouted_checked(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>), Vec<Issue>> {
         fn has_move_plan_op(op: &Op) -> bool {
             match op {
                 Op::MovePlan(_) => true,
@@ -3572,6 +3523,7 @@ impl TrackWorld {
                 _ => false,
             }
         }
+        let spread_plan = rerouted.then(|| plan_spread_edits(&self.net, &op));
         let mp_snap = if rerouted && !self.net.move_plan.is_empty() {
             let has_mp = has_move_plan_op(&op);
             let off_items = self.net.move_plan.off_items(&self.net);
@@ -3617,12 +3569,26 @@ impl TrackWorld {
         // T-4037: an anchor on a piece the edit laid again (reshaped, joined, levelled) keeps its platforms' middle, by
         // chainage; its node goes to where that is now, in the same edit
         let ops = if rerouted { self.anchor_follow_ops(&der, false) } else { vec![] };
+        let followed_stations: Vec<u32> = ops
+            .iter()
+            .filter_map(|o| match o {
+                Op::Station { node, .. } => Some(*node),
+                _ => None,
+            })
+            .collect();
         if !ops.is_empty() {
             if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
                 merge_derived(&mut t, &mut der, t2, der2);
                 inv = Op::Batch(vec![inv2, inv]);
             }
         }
+        // T-5170: compute and store station spreads ONLY on forward edits (`rerouted`) when platforms were placed or
+        // edited (or track count changed on a piece already carrying a spread). Undo, redo, and rollbacks (`!rerouted`)
+        // restore exact stored spreads via recorded `Op::Spread` ops without recalculating.
+        let spread_issues = match spread_plan {
+            Some(plan) => self.apply_spread_updates(plan, &followed_stations, true, &mut inv, &mut t, &mut der),
+            None => vec![],
+        };
         // T-4033: a line's entries on a piece whose tracks were laid again (single doubled, a double made single, the
         // running side flipped) take the track that now runs their way, in the same edit
         let ops = if rerouted { self.rekey_ops(&der) } else { vec![] };
@@ -3647,7 +3613,7 @@ impl TrackWorld {
             if let Some(issue) = self.check_exact_stops(&exact_snap, &t) {
                 let _ = self.apply_raw(inv);
                 let t2 = self.net.take_touch();
-                let der2 = self.net.derive_with(&t2, false);
+                let der2 = self.net.derive(&t2);
                 self.note_lines(&t2, &der2);
                 return Err(vec![issue]);
             }
@@ -3705,7 +3671,7 @@ impl TrackWorld {
                     }
                 }
             }
-            self.sync_shares(true, Some((&mut t, &mut der)), false);
+            self.sync_shares(Some((&mut t, &mut der)), false);
         }
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
         // near again later join as any two stations do
@@ -3752,7 +3718,302 @@ impl TrackWorld {
                 }
             }
         }
-        Ok((inv, t, der))
+        Ok((inv, t, der, spread_issues))
+    }
+
+    /// T-5170: recompute and store station spreads for platform edits in `plan` (refreshing affected already-spread
+    /// neighbors' S lengths on their existing pieces only, never re-spreading them against newly drawn track). Returns
+    /// `NoRoomToSpread` issues only for real platform edits (and nearby stations' held-until-Construct spreads).
+    fn apply_spread_updates(
+        &mut self,
+        plan: SpreadPlan,
+        followed_stations: &[u32],
+        validate: bool,
+        inv: &mut Op,
+        t: &mut super::net::Touch,
+        der: &mut super::net::Derived,
+    ) -> Vec<Issue> {
+        let mut spread_issues = vec![];
+        let mut soft: Vec<u32> = followed_stations.to_vec();
+        soft.extend_from_slice(&plan.surviving_nodes);
+        let mut resized_refresh: Vec<u32> = vec![];
+        for &e in &plan.resized_edges {
+            if self.net.edge_ok(e) {
+                for m in self.net.anchors_on(e) {
+                    if !self.net.stored_spread(m).is_empty() {
+                        resized_refresh.push(m);
+                    }
+                }
+            }
+        }
+        if plan.laid_validate.is_empty()
+            && soft.is_empty()
+            && plan.old_partners.is_empty()
+            && plan.s_refresh.is_empty()
+            && resized_refresh.is_empty()
+            && plan.planned_validate.is_empty()
+            && plan.planned_neighbors.is_empty()
+        {
+            return spread_issues;
+        }
+        // Existing stations whose stored spread on a track is overlapped by any newly placed/edited station's platform
+        // (including S + SPREAD_CLEAR_M): after storing the new station's spread, strictly refresh these neighbors' S
+        // lengths on their existing pieces so their facing S can shorten (or seam) cleanly, or refuse with NoRoomToSpread.
+        let mut hit_others: Vec<u32> = vec![];
+        if !plan.laid_validate.is_empty() {
+            let mut val_roots: Vec<u32> = plan
+                .laid_validate
+                .iter()
+                .filter(|&&n| self.net.node_ok(n))
+                .map(|&n| self.net.spread_node(n))
+                .collect();
+            val_roots.sort_unstable();
+            val_roots.dedup();
+            let mut plats: Vec<(u32, u8, f64, f64)> = vec![];
+            for &sn in &val_roots {
+                let nodes: Vec<u32> = match self.net.station_of(sn) {
+                    Some(s) => self.net.station_nodes(s).to_vec(),
+                    None => vec![sn],
+                };
+                for m in nodes {
+                    let h = self.net.platform_len(m) as f64 / 2.0;
+                    for (_, p) in self.net.node_platforms(m) {
+                        if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
+                            if self.net.edge_ok(piece) && !super::net::face_blueprint(face) {
+                                plats.push((piece, key, mid - h, mid + h));
+                            }
+                        }
+                    }
+                }
+            }
+            if !plats.is_empty() {
+                for st in self.net.stations.iter().flatten() {
+                    if st.spread.is_empty() {
+                        continue;
+                    }
+                    let Some(&leader) = st.nodes.first() else { continue };
+                    if val_roots.binary_search(&leader).is_ok() {
+                        continue;
+                    }
+                    let hits = st.spread.iter().any(|q| {
+                        let qlo = q.s[0] - q.l[0] - super::params::SPREAD_CLEAR_M;
+                        let qhi = q.s[1] + q.l[1] + super::params::SPREAD_CLEAR_M;
+                        plats.iter().any(|&(pe, pk, lo, hi)| q.piece == pe && q.key == pk && hi > qlo + 1e-6 && lo < qhi - 1e-6)
+                    });
+                    if hits {
+                        hit_others.push(leader);
+                    }
+                }
+            }
+        }
+        let mut done: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let mut spread_ops: Vec<Op> = vec![];
+        let mut seamed_neighbors: Vec<u32> = vec![];
+
+        let record_result = |net: &Network,
+                             sn: u32,
+                             cluster: Vec<u32>,
+                             res: Result<Vec<super::net::Push>, Issue>,
+                             seamed: Vec<u32>,
+                             strict: bool,
+                             done: &mut std::collections::HashSet<u32>,
+                             ops: &mut Vec<Op>,
+                             seamed_out: &mut Vec<u32>,
+                             issues: &mut Vec<Issue>| {
+            match res {
+                Ok(pushes) => {
+                    let leader = cluster.first().copied().unwrap_or(sn);
+                    if net.stored_spread(leader) != pushes.as_slice() {
+                        ops.push(Op::Spread { node: leader, pushes });
+                    }
+                    for &m in cluster.iter().skip(1) {
+                        if !net.stored_spread(m).is_empty() {
+                            ops.push(Op::Spread { node: m, pushes: vec![] });
+                        }
+                    }
+                    for &m in &cluster {
+                        done.insert(m);
+                    }
+                    seamed_out.extend(seamed);
+                }
+                Err(i) => {
+                    if strict {
+                        issues.push(i);
+                    }
+                    done.insert(sn);
+                }
+            }
+        };
+
+        let process_full = |net: &Network, nodes: &[u32], strict: bool, skip_clear: &[u32], done: &mut std::collections::HashSet<u32>, ops: &mut Vec<Op>, seamed_out: &mut Vec<u32>, issues: &mut Vec<Issue>| {
+            let mut roots: Vec<u32> = nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| net.spread_node(n)).collect();
+            roots.sort_unstable();
+            roots.dedup();
+            for sn in roots {
+                if done.contains(&sn) || !net.node_ok(sn) {
+                    continue;
+                }
+                if !net.station_faced(sn) {
+                    if !net.stored_spread(sn).is_empty() {
+                        ops.push(Op::Spread { node: sn, pushes: vec![] });
+                    }
+                    done.insert(sn);
+                    continue;
+                }
+                let (cluster, res, seamed) = net.compute_station_spread_excluding(sn, false, skip_clear);
+                record_result(net, sn, cluster, res, seamed, strict, done, ops, seamed_out, issues);
+            }
+        };
+
+        let process_s_only = |net: &Network, nodes: &[u32], strict: bool, done: &mut std::collections::HashSet<u32>, ops: &mut Vec<Op>, seamed_out: &mut Vec<u32>, issues: &mut Vec<Issue>| {
+            let mut roots: Vec<u32> = nodes.iter().filter(|&&n| net.node_ok(n)).map(|&n| net.spread_node(n)).collect();
+            roots.sort_unstable();
+            roots.dedup();
+            for sn in roots {
+                if done.contains(&sn) || !net.node_ok(sn) {
+                    continue;
+                }
+                if !net.station_faced(sn) {
+                    if !net.stored_spread(sn).is_empty() {
+                        ops.push(Op::Spread { node: sn, pushes: vec![] });
+                    }
+                    done.insert(sn);
+                    continue;
+                }
+                let (cluster, res, seamed) = net.refresh_stored_spread_s(sn, &[]);
+                record_result(net, sn, cluster, res, seamed, strict, done, ops, seamed_out, issues);
+            }
+        };
+
+        process_full(&self.net, &plan.laid_validate, validate, &hit_others, &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
+        process_full(&self.net, &soft, false, &[], &mut done, &mut spread_ops, &mut seamed_neighbors, &mut spread_issues);
+
+        if !spread_ops.is_empty() {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(spread_ops)) {
+                merge_derived(t, der, t2, der2);
+                *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
+            }
+        }
+        // Second pass (after edited stations' spreads are stored): refresh overlapped neighbors (strict, S-only),
+        // former cluster partners (restricted to old cluster pieces), shortened/seamed/resized neighbors (S-only),
+        // and stations newly seamed onto (S-only). None of these pull in parallel track drawn since.
+        if spread_issues.is_empty()
+            && (!hit_others.is_empty()
+                || !plan.old_partners.is_empty()
+                || !plan.s_refresh.is_empty()
+                || !resized_refresh.is_empty()
+                || !seamed_neighbors.is_empty())
+        {
+            let mut adj_ops = vec![];
+            let mut extra_seamed = vec![];
+            if !hit_others.is_empty() {
+                process_s_only(&self.net, &hit_others, validate, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
+            }
+            if spread_issues.is_empty() {
+                for (m, old_pieces) in &plan.old_partners {
+                    if !self.net.node_ok(*m) {
+                        continue;
+                    }
+                    let sm = self.net.spread_node(*m);
+                    if done.contains(&sm) || !self.net.station_faced(sm) {
+                        continue;
+                    }
+                    let (cluster, res, seamed) = self.net.compute_station_spread_in(sm, old_pieces, &[]);
+                    record_result(&self.net, sm, cluster, res, seamed, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
+                }
+                if !plan.s_refresh.is_empty() {
+                    process_s_only(&self.net, &plan.s_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
+                }
+                if !resized_refresh.is_empty() {
+                    process_s_only(&self.net, &resized_refresh, false, &mut done, &mut adj_ops, &mut extra_seamed, &mut spread_issues);
+                }
+                seamed_neighbors.extend(extra_seamed);
+                seamed_neighbors.sort_unstable();
+                seamed_neighbors.dedup();
+                if !seamed_neighbors.is_empty() {
+                    let mut ignored = vec![];
+                    process_s_only(&self.net, &seamed_neighbors, false, &mut done, &mut adj_ops, &mut ignored, &mut spread_issues);
+                }
+            }
+            if !adj_ops.is_empty() && spread_issues.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(adj_ops)) {
+                    merge_derived(t, der, t2, der2);
+                    *inv = Op::Batch(vec![inv2, std::mem::replace(inv, Op::Batch(vec![]))]);
+                }
+            }
+        }
+        // Held platform-side changes on constructed stations (`face_plan` / `FACE_BLUEPRINT`): validate both edited
+        // stations' planned spreads (including laid-edited stations that still have held sides) and nearby neighbors'
+        // existing held spreads so Construct isn't refused later.
+        if validate && spread_issues.is_empty() && (!plan.laid_validate.is_empty() || !plan.planned_validate.is_empty() || !plan.planned_neighbors.is_empty()) {
+            let mut pv_roots: Vec<u32> = plan
+                .planned_validate
+                .iter()
+                .chain(&plan.laid_validate)
+                .filter(|&&n| self.net.node_ok(n))
+                .map(|&n| self.net.spread_node(n))
+                .filter(|&sn| self.net.station_planned(sn))
+                .collect();
+            pv_roots.sort_unstable();
+            pv_roots.dedup();
+            let mut pn_roots: Vec<u32> = plan
+                .planned_neighbors
+                .iter()
+                .filter(|&&n| self.net.node_ok(n))
+                .map(|&n| self.net.spread_node(n))
+                .filter(|sn| pv_roots.binary_search(sn).is_err())
+                .collect();
+            pn_roots.sort_unstable();
+            pn_roots.dedup();
+
+            let mut pv_res: Vec<(u32, Vec<u32>, Vec<u32>, Vec<super::net::Push>)> = vec![];
+            for sn in pv_roots {
+                let (cluster, res, seamed) = self.net.compute_station_spread_full(sn, true);
+                match res {
+                    Ok(pushes) => pv_res.push((sn, cluster, seamed, pushes)),
+                    Err(i) => spread_issues.push(i),
+                }
+            }
+            let mut pn_res: Vec<(u32, Vec<u32>, Vec<u32>, Vec<super::net::Push>)> = vec![];
+            if spread_issues.is_empty() {
+                for sn in pn_roots {
+                    if self.net.node_ok(sn) && self.net.station_planned(sn) {
+                        let (cluster, res, seamed) = self.net.compute_station_spread_full(sn, true);
+                        match res {
+                            Ok(pushes) => pn_res.push((sn, cluster, seamed, pushes)),
+                            Err(i) => spread_issues.push(i),
+                        }
+                    }
+                }
+            }
+            // Pairwise clearance when an edited station's held plan meets another station's held plan.
+            if spread_issues.is_empty() && !pv_res.is_empty() && pv_res.len() + pn_res.len() > 1 {
+                for (i, (sn, cluster, seamed, pushes)) in pv_res.iter().enumerate() {
+                    if pushes.is_empty() {
+                        continue;
+                    }
+                    let mut bad = false;
+                    for (om, ocluster, oseamed, opushes) in pv_res.iter().skip(i + 1).chain(pn_res.iter()) {
+                        if opushes.is_empty()
+                            || cluster.contains(om)
+                            || ocluster.contains(sn)
+                            || seamed.contains(om)
+                            || oseamed.contains(sn)
+                        {
+                            continue;
+                        }
+                        if !self.net.spread_clear_pushes(pushes, opushes) {
+                            bad = true;
+                            break;
+                        }
+                    }
+                    if bad {
+                        spread_issues.push(Issue::NoRoomToSpread { node: *sn });
+                    }
+                }
+            }
+        }
+        spread_issues
     }
 
     /// T-4037: ops moving each anchor on a piece `der` derived again to its platforms' middle on the piece as it is now
@@ -4219,12 +4480,12 @@ impl TrackWorld {
             let t = self.net.take_touch();
             self.net.derive(&t);
         }
-        self.sync_shares(true, None, self.net.rates_from_save);
+        self.sync_shares(None, self.net.rates_from_save);
     }
 
     /// T-5003: make, update or remove derived share slots (`Network::line_share`) for every player line
     /// with the switch on, outside the undo history. Called at the end of every edit, undo, redo, load and flip.
-    fn sync_shares(&mut self, eager_spread: bool, out: Option<(&mut super::net::Touch, &mut super::net::Derived)>, preserve_rates: bool) {
+    fn sync_shares(&mut self, out: Option<(&mut super::net::Touch, &mut super::net::Derived)>, preserve_rates: bool) {
         if !self.net.shares_on {
             return;
         }
@@ -4325,7 +4586,7 @@ impl TrackWorld {
         }
         if changed {
             let t2 = self.net.take_touch();
-            let der2 = self.net.derive_with(&t2, eager_spread);
+            let der2 = self.net.derive(&t2);
             self.note_lines(&t2, &der2);
             if let Some((t, der)) = out {
                 merge_derived(t, der, t2, der2);
@@ -4411,7 +4672,7 @@ impl TrackWorld {
         }
         if changed {
             let t2 = self.net.take_touch();
-            let der2 = self.net.derive_with(&t2, false);
+            let der2 = self.net.derive(&t2);
             self.note_lines(&t2, &der2);
         }
     }
@@ -4666,9 +4927,66 @@ impl TrackWorld {
         let n = &mut self.net;
         Ok(match op {
             Op::Node { id, data } => Op::Node { id, data: n.set_node(id, data)? },
-            Op::Edge { id, data } => Op::Edge { id, data: n.set_edge(id, data)? },
+            Op::Edge { id, data } => {
+                // T-5170: prune stored spread pushes referencing a deleted edge or removed track key (so reused IDs
+                // never inherit stale pushes, and undo restores them cleanly).
+                let pruned: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = match &data {
+                    None => n
+                        .stations
+                        .iter()
+                        .flatten()
+                        .filter_map(|st| {
+                            if !st.spread.iter().any(|p| p.piece == id) {
+                                return None;
+                            }
+                            let &leader = st.nodes.first()?;
+                            let next: Vec<_> = st.spread.iter().copied().filter(|p| p.piece != id).collect();
+                            Some((leader, st.spread.clone(), next))
+                        })
+                        .collect(),
+                    Some(d) => n
+                        .stations
+                        .iter()
+                        .flatten()
+                        .filter_map(|st| {
+                            if !st.spread.iter().any(|p| p.piece == id && d.tracks.slot_of(p.key).is_none()) {
+                                return None;
+                            }
+                            let &leader = st.nodes.first()?;
+                            let next: Vec<_> = st
+                                .spread
+                                .iter()
+                                .copied()
+                                .filter(|p| p.piece != id || d.tracks.slot_of(p.key).is_some())
+                                .collect();
+                            Some((leader, st.spread.clone(), next))
+                        })
+                        .collect(),
+                };
+                let old = n.set_edge(id, data)?;
+                if pruned.is_empty() {
+                    Op::Edge { id, data: old }
+                } else {
+                    let mut back = vec![Op::Edge { id, data: old }];
+                    for (leader, was, next) in pruned {
+                        n.set_station_spread(leader, next);
+                        back.push(Op::Spread { node: leader, pushes: was });
+                    }
+                    Op::Batch(back)
+                }
+            }
             Op::Station { node, data } => {
                 let gone = data.is_none();
+                // T-5170: if this op frees `node`'s station (removed, or leaving a 1-node station to join another),
+                // capture its stored spread so undo restores it after recreating the station.
+                let leaving_last = n.station(node).is_some_and(|st| {
+                    st.nodes.len() == 1
+                        && match &data {
+                            None => true,
+                            Some(d) => d.platform == 0 || d.id.is_some_and(|s| Some(s) != n.station_of(node)),
+                        }
+                });
+                let was_spread = if leaving_last { n.stored_spread(node).to_vec() } else { vec![] };
                 // T-4043: a node joining another station sets that station's fields, so the undo puts them back
                 let joined = match &data {
                     Some(StationData { id: Some(s), .. }) if n.station_of(node) != Some(*s) => n.station_nodes(*s).first().and_then(|&m| Some((m, n.station_data(m)?))),
@@ -4688,10 +5006,13 @@ impl TrackWorld {
                 } else {
                     vec![]
                 };
-                if links.is_empty() && apart.is_empty() && cut.is_empty() {
+                if links.is_empty() && apart.is_empty() && cut.is_empty() && was_spread.is_empty() {
                     inv
                 } else {
                     let mut back = vec![inv];
+                    if !was_spread.is_empty() {
+                        back.push(Op::Spread { node, pushes: was_spread });
+                    }
                     back.extend(links.into_iter().map(|pair| Op::Link { pair, on: true }));
                     back.extend(apart.into_iter().map(|pair| Op::Apart { pair, on: true }));
                     for k in cut {
@@ -4814,6 +5135,76 @@ impl TrackWorld {
             }
             Op::LineShares { id, shares } => Op::LineShares { id, shares: n.set_line_shares(id, shares)? },
             Op::MovePlan(plan) => Op::MovePlan(std::mem::replace(&mut n.move_plan, plan)),
+            Op::Spread { node, pushes } => Op::Spread { node, pushes: n.set_station_spread(node, pushes) },
+            Op::JoinSpread { target, parts } => {
+                let mut changes: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = vec![];
+                for st in n.stations.iter().flatten() {
+                    if !st.spread.iter().any(|p| parts.iter().any(|x| x.0 == p.piece)) {
+                        continue;
+                    }
+                    let Some(&leader) = st.nodes.first() else { continue };
+                    let mut next: Vec<super::net::Push> = Vec::with_capacity(st.spread.len());
+                    for &p in &st.spread {
+                        let Some((_, flip, len_q, off, key_map)) = parts.iter().find(|x| x.0 == p.piece) else {
+                            next.push(p);
+                            continue;
+                        };
+                        let key = key_map.iter().find(|&&(ok, _)| ok == p.key).map_or(p.key, |&(_, nk)| nk);
+                        let np = if !*flip {
+                            super::net::Push { piece: target, key, s: [*off + p.s[0], *off + p.s[1]], d: p.d, l: p.l, v: p.v }
+                        } else {
+                            super::net::Push {
+                                piece: target,
+                                key,
+                                s: [*off + (*len_q - p.s[1]), *off + (*len_q - p.s[0])],
+                                d: -p.d,
+                                l: [p.l[1], p.l[0]],
+                                v: [p.v[1], p.v[0]],
+                            }
+                        };
+                        let dup = next.iter().any(|q| {
+                            q.piece == np.piece
+                                && q.key == np.key
+                                && (q.s[0] - np.s[0]).abs() < 0.5
+                                && (q.s[1] - np.s[1]).abs() < 0.5
+                                && (q.d - np.d).abs() < 1e-3
+                                && (q.l[0] - np.l[0]).abs() < 0.5
+                                && (q.l[1] - np.l[1]).abs() < 0.5
+                        });
+                        if !dup {
+                            // Merge adjacent zero-S halves across a dissolved loose-end joint into one continuous push.
+                            if let Some(q) = next.iter_mut().find(|q| {
+                                q.piece == np.piece
+                                    && q.key == np.key
+                                    && (q.d - np.d).abs() < 1e-3
+                                    && (((q.s[1] - np.s[0]).abs() < 0.5 && q.l[1] == 0.0 && np.l[0] == 0.0)
+                                        || ((np.s[1] - q.s[0]).abs() < 0.5 && np.l[1] == 0.0 && q.l[0] == 0.0))
+                            }) {
+                                if (q.s[1] - np.s[0]).abs() < 0.5 {
+                                    q.s[1] = np.s[1];
+                                    q.l[1] = np.l[1];
+                                    q.v[1] = np.v[1];
+                                } else {
+                                    q.s[0] = np.s[0];
+                                    q.l[0] = np.l[0];
+                                    q.v[0] = np.v[0];
+                                }
+                            } else {
+                                next.push(np);
+                            }
+                        }
+                    }
+                    if next != st.spread {
+                        changes.push((leader, st.spread.clone(), next));
+                    }
+                }
+                let mut back = Vec::with_capacity(changes.len());
+                for (leader, was, next) in changes {
+                    n.set_station_spread(leader, next);
+                    back.push(Op::Spread { node: leader, pushes: was });
+                }
+                Op::Batch(back)
+            }
             Op::Keep { id, data } => Op::Keep { id, data: n.set_keep(id, data)? },
             Op::TrainCounts { id, trains, tph } => {
                 let old = n.line_data(id).ok_or(Issue::NoSuchLine { line: id })?;
@@ -4842,10 +5233,15 @@ impl TrackWorld {
                 second.a = node;
                 // T-4037: the anchors on the piece by their records (a batch's ops before this one are not derived)
                 let anchors = n.anchors_by_record(edge);
+                let has_spread = n.stations.iter().flatten().any(|st| st.spread.iter().any(|p| p.piece == edge));
                 // where the split falls on the piece (its geometry does not change; lengths are derived later)
-                // (from the pieces as the vertices fit them: after an earlier op of the batch on this piece, such as a join,
-                // the stored pieces are the old ones)
-                let len1 = if anchors.is_empty() { n.project(edge, nd.x, nd.y).0 } else { n.project_fitted(edge, nd.x, nd.y).0 };
+                // (from the pieces as the vertices fit them: after an earlier op of the batch on this piece, such as a join
+                // or an earlier split in the same batch, the stored pieces are the old ones or empty)
+                let len1 = if anchors.is_empty() && !has_spread && !n.edge_pieces(edge).is_empty() {
+                    n.project(edge, nd.x, nd.y).0
+                } else {
+                    n.project_fitted(edge, nd.x, nd.y).0
+                };
                 let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
@@ -4860,6 +5256,30 @@ impl TrackWorld {
                         }
                     }
                     ops.push(Op::Station { node: m, data: Some(d) });
+                }
+                // T-5170: carry stored spread pushes across the split onto the first and/or second half without re-deriving
+                if has_spread {
+                    for st in n.stations.iter().flatten() {
+                        if !st.spread.iter().any(|p| p.piece == edge) {
+                            continue;
+                        }
+                        let Some(&leader) = st.nodes.first() else { continue };
+                        let mut next = Vec::with_capacity(st.spread.len() + 2);
+                        for &p in &st.spread {
+                            if p.piece != edge {
+                                next.push(p);
+                                continue;
+                            }
+                            let (lo, hi) = (p.s[0] - p.l[0], p.s[1] + p.l[1]);
+                            if lo < len1 - 1e-6 && hi > 1e-6 {
+                                next.push(p);
+                            }
+                            if hi > len1 + 1e-6 {
+                                next.push(super::net::Push { piece: new_edge, s: [p.s[0] - len1, p.s[1] - len1], ..p });
+                            }
+                        }
+                        ops.push(Op::Spread { node: leader, pushes: next });
+                    }
                 }
                 for l in lines_using(n, edge) {
                     let mut d = n.line_data(l).unwrap();
@@ -4898,7 +5318,23 @@ impl TrackWorld {
                 let users = lines_using(n, id);
                 // a reroute never adds a reversal the player did not choose (T-797)
                 let turns: Vec<usize> = users.iter().map(|&l| n.turn_count(n.line_stops(l), n.line_path(l))).collect();
+                let pruned: Vec<(u32, Vec<super::net::Push>, Vec<super::net::Push>)> = n
+                    .stations
+                    .iter()
+                    .flatten()
+                    .filter_map(|st| {
+                        if !st.spread.iter().any(|p| p.piece == id) {
+                            return None;
+                        }
+                        let &leader = st.nodes.first()?;
+                        let next: Vec<_> = st.spread.iter().copied().filter(|p| p.piece != id).collect();
+                        Some((leader, st.spread.clone(), next))
+                    })
+                    .collect();
                 let mut inv = vec![Op::Edge { id, data: n.set_edge(id, None)? }];
+                for (leader, _, next) in &pruned {
+                    self.net.set_station_spread(*leader, next.clone());
+                }
                 for (l, turns) in users.into_iter().zip(turns) {
                     let mut d = self.net.line_data(l).unwrap();
                     if let Some(path) = self.net.route(&d.stops, d.rules(self.net.rule_line(l))).filter(|p| self.net.turn_count(&d.stops, p) <= turns && self.net.route_runs(l, &d.stops, p)) {
@@ -4912,6 +5348,9 @@ impl TrackWorld {
                     }
                 }
                 inv.reverse();
+                for (leader, was, _) in pruned {
+                    inv.push(Op::Spread { node: leader, pushes: was });
+                }
                 Op::Batch(inv)
             }
             Op::Batch(ops) => {
@@ -5016,7 +5455,7 @@ fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Derived, t2: s
     recut.sort_unstable();
     recut.dedup();
     der.recut_only = recut;
-    for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved)] {
+    for (v, w) in [(&mut t.nodes, t2.nodes), (&mut t.edges, t2.edges), (&mut t.stations, t2.stations), (&mut t.lines, t2.lines), (&mut t.schedules, t2.schedules), (&mut t.weekend, t2.weekend), (&mut t.backs, t2.backs), (&mut t.spread_edges, t2.spread_edges), (&mut der.edges, der2.edges), (&mut der.nodes, der2.nodes), (&mut der.ways, der2.ways), (&mut der.moved, der2.moved)] {
         v.extend(w);
         v.sort_unstable();
         v.dedup();
@@ -5027,6 +5466,273 @@ fn merge_derived(t: &mut super::net::Touch, der: &mut super::net::Derived, t2: s
     t.station_places.extend(t2.station_places);
     t.bus_routes.extend(t2.bus_routes);
     der.crossings.extend(der2.crossings);
+}
+
+/// T-5170: pre-edit classification of which stations in an `Op` had platform edits vs pure track/join-carry ops.
+#[derive(Default)]
+struct SpreadPlan {
+    laid_validate: Vec<u32>,
+    planned_validate: Vec<u32>,
+    /// Existing stations with held `face_plan` near edited stations whose pre-edit planned spread was valid;
+    /// re-validated after the edit so Construct won't later fail with `NoRoomToSpread`.
+    planned_neighbors: Vec<u32>,
+    resized_edges: Vec<u32>,
+    /// Surviving stop nodes of a multi-node station that lost a stop node (full recompute).
+    surviving_nodes: Vec<u32>,
+    /// Former coordinated cluster partners `(partner_spread_node, old_cluster_pieces)` when a cluster member is
+    /// deleted or platform-edited (refreshed on `old_cluster_pieces` + partner's own pieces, not newly drawn lanes).
+    old_partners: Vec<(u32, Vec<u32>)>,
+    /// Already-spread neighboring stations whose stored S-curve was shortened, seamed, or span-extended by a
+    /// deleted or platform-edited station (refreshed S-lengths only, never grabbing newly drawn lanes).
+    s_refresh: Vec<u32>,
+}
+
+fn plan_spread_edits(net: &Network, op: &Op) -> SpreadPlan {
+    use super::net::{face_blueprint, face_plan, MovePlan, PlatformsAt, StationId, FACE_SIDES};
+    let mut final_stations: std::collections::BTreeMap<u32, Option<StationData>> = Default::default();
+    let mut new_node_pos: std::collections::HashMap<u32, (f64, f64)> = Default::default();
+    let mut has_edge_delete = false;
+    let mut has_geom = false;
+    let mut next_mp: Option<&MovePlan> = None;
+    let mut resized_edges: Vec<u32> = vec![];
+    #[allow(clippy::too_many_arguments)]
+    fn walk<'a>(
+        net: &Network,
+        op: &'a Op,
+        final_stations: &mut std::collections::BTreeMap<u32, Option<StationData>>,
+        new_node_pos: &mut std::collections::HashMap<u32, (f64, f64)>,
+        has_edge_delete: &mut bool,
+        has_geom: &mut bool,
+        next_mp: &mut Option<&'a MovePlan>,
+        resized_edges: &mut Vec<u32>,
+    ) {
+        match op {
+            Op::Batch(v) => v.iter().for_each(|o| walk(net, o, final_stations, new_node_pos, has_edge_delete, has_geom, next_mp, resized_edges)),
+            Op::Node { id, data } => {
+                *has_geom = true;
+                if let Some(d) = data {
+                    new_node_pos.insert(*id, (d.x, d.y));
+                }
+            }
+            Op::Edge { id, data } => {
+                *has_geom = true;
+                match data {
+                    None => *has_edge_delete = true,
+                    Some(d) => {
+                        if net.edge_ok(*id) && d.tracks.n() != net.edge_recs[*id as usize].n() {
+                            resized_edges.push(*id);
+                        }
+                    }
+                }
+            }
+            Op::DeleteEdge { .. } => {
+                *has_geom = true;
+                *has_edge_delete = true;
+            }
+            Op::Station { node, data } => {
+                *has_geom = true;
+                final_stations.insert(*node, data.clone());
+            }
+            Op::MovePlan(p) => *next_mp = Some(p),
+            _ => {}
+        }
+    }
+    walk(net, op, &mut final_stations, &mut new_node_pos, &mut has_edge_delete, &mut has_geom, &mut next_mp, &mut resized_edges);
+    resized_edges.sort_unstable();
+    resized_edges.dedup();
+    let has_move_plan_apply = has_geom && next_mp.is_some() && !net.move_plan.is_empty();
+
+    let mut plan = SpreadPlan { resized_edges, ..Default::default() };
+
+    if has_move_plan_apply {
+        if let Some(next) = next_mp {
+            for &e in net.move_plan.edges.keys() {
+                if !next.edges.contains_key(&e) && net.edge_ok(e) {
+                    for m in net.anchors_on(e) {
+                        plan.laid_validate.push(m);
+                    }
+                }
+            }
+            for &m in net.move_plan.anchors.keys() {
+                if !next.anchors.contains_key(&m) && net.node_ok(m) {
+                    plan.laid_validate.push(m);
+                }
+            }
+        }
+    }
+
+    let laid_sig = |at: &PlatformsAt| -> Vec<(u8, u32, u8, i64, u16)> {
+        at.all()
+            .filter_map(|p| match *p {
+                PlatformAt::Slot(s) => Some((0, 0, s, 0, 0)),
+                PlatformAt::On { piece, key, mid, face } if !face_blueprint(face) => {
+                    Some((1, piece, key, (mid * 1000.0).round() as i64, face & FACE_SIDES))
+                }
+                PlatformAt::On { .. } => None,
+            })
+            .collect()
+    };
+    let planned_sig = |at: &PlatformsAt| -> Vec<(u8, u32, u8, i64, u16, bool)> {
+        at.all()
+            .map(|p| match *p {
+                PlatformAt::Slot(s) => (0, 0, s, 0, 0, false),
+                PlatformAt::On { piece, key, mid, face } => {
+                    (1, piece, key, (mid * 1000.0).round() as i64, face_plan(face), face_blueprint(face))
+                }
+            })
+            .collect()
+    };
+    let face_sides_only = |at: &PlatformsAt| -> Vec<(u16, u16, bool)> {
+        at.all()
+            .map(|p| match *p {
+                PlatformAt::Slot(_) => (0, 0, false),
+                PlatformAt::On { face, .. } => (face & FACE_SIDES, face_plan(face), face_blueprint(face)),
+            })
+            .collect()
+    };
+    let record_neighbors = |plan: &mut SpreadPlan, node: u32, old_sid: Option<StationId>, lost_node: bool| {
+        if lost_node {
+            if let Some(sid) = old_sid {
+                for &m in net.station_nodes(sid) {
+                    if m != node {
+                        plan.surviving_nodes.push(m);
+                    }
+                }
+            }
+        }
+        let sn = net.spread_node(node);
+        let mut group_members: Vec<u32> = vec![sn];
+        if net.station_faced(node) {
+            let (owner, members) = net.stored_spread_group(sn);
+            if members.len() > 1 {
+                let mut old_cluster_pieces: Vec<u32> = net.live_stored_spread(owner).iter().map(|p| p.piece).collect();
+                for &m in &members {
+                    let nodes: Vec<u32> = match net.station_of(m) {
+                        Some(s) => net.station_nodes(s).to_vec(),
+                        None => vec![m],
+                    };
+                    for mn in nodes {
+                        for (_, p) in net.node_platforms(mn) {
+                            if let Some(PlatformAt::On { piece, .. }) = p.at() {
+                                if net.edge_ok(piece) {
+                                    old_cluster_pieces.push(piece);
+                                }
+                            }
+                        }
+                    }
+                }
+                old_cluster_pieces.sort_unstable();
+                old_cluster_pieces.dedup();
+                for &m in &members {
+                    if m != sn {
+                        plan.old_partners.push((m, old_cluster_pieces.clone()));
+                    }
+                }
+                group_members = members;
+            }
+        }
+        let mut b_plats: Vec<(u32, u8, f64, f64)> = vec![];
+        let b_nodes: Vec<u32> = match net.station_of(sn) {
+            Some(s) => net.station_nodes(s).to_vec(),
+            None => vec![sn],
+        };
+        for m in b_nodes {
+            let h = net.platform_len(m) as f64 / 2.0;
+            for (_, p) in net.node_platforms(m) {
+                if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
+                    if net.edge_ok(piece) && !face_blueprint(face) {
+                        b_plats.push((piece, key, mid - h, mid + h));
+                    }
+                }
+            }
+        }
+        if !b_plats.is_empty() {
+            let b_pushes = net.station_spread(sn).unwrap_or_default();
+            for st in net.stations.iter().flatten() {
+                if st.spread.is_empty() {
+                    continue;
+                }
+                let Some(&leader) = st.nodes.first() else { continue };
+                if group_members.contains(&leader) {
+                    continue;
+                }
+                if net.spread_affected_by(leader, &b_plats, &b_pushes) {
+                    plan.s_refresh.push(leader);
+                }
+            }
+        }
+    };
+
+    for (node, final_data) in final_stations {
+        let old = net.station_data(node);
+        let old_sid: Option<StationId> = net.station_of(node);
+        match (old, final_data.filter(|d| d.platform > 0)) {
+            (None, Some(_)) => {
+                plan.laid_validate.push(node);
+            }
+            (Some(_), None) => {
+                record_neighbors(&mut plan, node, old_sid, true);
+            }
+            (Some(o), Some(d)) => {
+                let re_stationed = d.id.is_some() && d.id != old_sid;
+                let join_carry = has_edge_delete
+                    && !has_move_plan_apply
+                    && o.platform == d.platform
+                    && o.one == d.one
+                    && !re_stationed
+                    && face_sides_only(&o.at) == face_sides_only(&d.at);
+                if join_carry {
+                    continue;
+                }
+                let laid_changed = o.platform != d.platform || o.one != d.one || re_stationed || laid_sig(&o.at) != laid_sig(&d.at);
+                let planned_changed = planned_sig(&o.at) != planned_sig(&d.at);
+                if laid_changed {
+                    plan.laid_validate.push(node);
+                    record_neighbors(&mut plan, node, old_sid, re_stationed);
+                }
+                if planned_changed {
+                    plan.planned_validate.push(node);
+                }
+            }
+            (None, None) => {}
+        }
+    }
+
+    // T-5170: record nearby stations with valid held `face_plan` spreads before `op` so station placement/edits
+    // re-validate them and refuse before Construct would fail with `NoRoomToSpread`.
+    if !plan.laid_validate.is_empty() || !plan.planned_validate.is_empty() {
+        let mut edited_pos: Vec<(f64, f64)> = vec![];
+        let mut edited_roots: Vec<u32> = vec![];
+        for &n in plan.laid_validate.iter().chain(&plan.planned_validate) {
+            if let Some(&pos) = new_node_pos.get(&n) {
+                edited_pos.push(pos);
+            } else if net.node_ok(n) {
+                edited_pos.push((net.node_x[n as usize], net.node_y[n as usize]));
+            }
+            let root = if net.node_ok(n) { net.spread_node(n) } else { n };
+            if !plan.surviving_nodes.contains(&root) {
+                edited_roots.push(root);
+            }
+        }
+        edited_roots.sort_unstable();
+        edited_roots.dedup();
+        if !edited_pos.is_empty() {
+            for st in net.stations.iter().flatten() {
+                let Some(&leader) = st.nodes.first() else { continue };
+                if !net.node_ok(leader) || edited_roots.binary_search(&leader).is_ok() || !net.station_planned(leader) {
+                    continue;
+                }
+                let (lx, ly) = (net.node_x[leader as usize], net.node_y[leader as usize]);
+                let reach = 1000.0 * net.k_at(ly);
+                if edited_pos.iter().any(|&(ex, ey)| super::frame::wrap_dx(lx - ex).hypot(ly - ey) <= reach)
+                    && net.compute_station_spread_full(leader, true).1.is_ok()
+                {
+                    plan.planned_neighbors.push(leader);
+                }
+            }
+        }
+    }
+    plan
 }
 
 fn same_issue(a: &Issue, b: &Issue) -> bool {

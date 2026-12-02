@@ -35,6 +35,7 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     };
     let mut out = Network::new_in(to, net.origin_lon, net.origin_lat, net.right_hand);
     out.bundles_known = net.bundles_known;
+    out.spreads_known = net.spreads_known;
     for n in 0..net.node_count() as u32 {
         let id = out.alloc_node();
         if !net.node_ok(n) {
@@ -87,6 +88,31 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         }
         if moved {
             out.set_station(n, Some(d)).map_err(|e| format!("{e:?}"))?;
+        }
+    }
+    // T-5170: stored station spread pushes scale along each piece by its new length ratio in the target frame.
+    if net.spreads_known {
+        for n in 0..net.node_count() as u32 {
+            if !net.node_ok(n) || net.spread_node(n) != n {
+                continue;
+            }
+            let src = net.stored_spread(n);
+            if src.is_empty() {
+                continue;
+            }
+            let pushes: Vec<crate::track::net::Push> = src
+                .iter()
+                .filter_map(|&p| {
+                    if !net.edge_ok(p.piece) || !out.edge_ok(p.piece) {
+                        return None;
+                    }
+                    let was = net.fit_edge(p.piece, &net.edge_vertices(p.piece)).len;
+                    let now = out.fit_edge(p.piece, &out.edge_vertices(p.piece)).len;
+                    let r = if was > 0.0 { now / was } else { 1.0 };
+                    Some(crate::track::net::Push { s: [p.s[0] * r, p.s[1] * r], l: [p.l[0] * r, p.l[1] * r], ..p })
+                })
+                .collect();
+            out.set_station_spread(n, pushes);
         }
     }
     for l in 0..net.line_count() as u32 {

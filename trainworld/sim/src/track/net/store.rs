@@ -204,7 +204,8 @@ impl Network {
             brt_lanes: Default::default(),
             busways: Default::default(),
             busways_planned: Default::default(),
-            spread_cache: Default::default(),
+            spread_index: Default::default(),
+            spreads_known: true,
             move_plan: MovePlan::default(),
         }
     }

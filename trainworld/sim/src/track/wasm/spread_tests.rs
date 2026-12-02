@@ -1695,3 +1695,1000 @@ fn t5062_all_two_of_five_windows_with_spread() {
     let pick = b.station_pick(e2, 2000.0, 0.0, 200, TEMPLATE_SINGLE, 1, 2000.0, off1 * k);
     assert_eq!(pick[2..].chunks(7).map(|r| r[5]).collect::<Vec<_>>(), vec![2.0, 1.0]);
 }
+
+/// T-5170 (Rules 1 & 4): station spreads are computed and stored once on platform edits.
+/// 1. Drawing parallel track beside an existing Side platform station never spreads it or refuses with NoRoomToSpread,
+///    even where spreading would have no room, and stays unspread across save/reload.
+/// 2. Branching off a spread station's S-curve or deleting that branch never re-validates, shifts, or refuses the station's spread.
+#[test]
+fn t5170_drawing_branching_and_deleting_never_spreads_or_shifts_existing_stations() {
+    use crate::track::net::push_at;
+    // 1. Side platform station near a junction (no room to spread if it tried) + parallel track drawn 8 m away
+    let mut a = api();
+    let e = route(&mut a, 2);
+    let j = a.w.net.edge_a[e as usize];
+    assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -2000.0, 600.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 150.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    assert!(a.w.net.station_spread(m).unwrap().is_empty());
+    let built_before = a.costs()[1];
+    let k = a.w.net.k_at(0.0);
+    // Draw parallel double track 8 m south (4 m between inner tracks — would spread if re-derived, and fail at x=150)
+    assert_eq!(
+        a.add_route(&[0.0, 0.0, 0.0, -8.0 * k, 0.0, 0.0, 0.0, 4000.0, -8.0 * k, 0.0], &[], 2, false),
+        0,
+        "drawing beside a Side platform must not spread or refuse: {}",
+        a.issues()
+    );
+    assert!(a.w.net.station_spread(m).unwrap().is_empty(), "Side station stays unspread");
+    assert!((a.costs()[1] - built_before).abs() < 1e-6, "built cost unchanged");
+    // Reload keeps Side station unspread (LSS1 written with count 0)
+    let saved = crate::track::save::encode(&a.w.net);
+    assert!(saved.windows(4).any(|w| w == b"LSS1"), "LSS1 written for known empty spread");
+    let reloaded = crate::track::world::TrackWorld::new(crate::track::save::decode(&saved).unwrap());
+    let rm = (0..reloaded.net.node_count() as u32).find(|&n| reloaded.net.node_ok(n) && reloaded.net.anchor_of(n).is_some()).unwrap();
+    assert!(reloaded.net.station_spread(rm).unwrap().is_empty(), "reloaded Side station stays unspread beside parallel track");
+
+    // 2. Branching inside an Island station's right S-curve never refuses or shifts its stored spread
+    let mut b = api();
+    let eb = route(&mut b, 2);
+    assert_eq!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+    let mb = station(&b);
+    let before_pushes = b.w.net.station_spread(mb).unwrap();
+    assert_eq!(before_pushes.len(), 2);
+    let key0 = b.w.net.edge_recs[eb as usize].recs()[0].key;
+    let len0 = b.w.net.edge_len[eb as usize];
+    let orig_p0 = *before_pushes.iter().find(|p| p.key == key0).unwrap();
+    let price_before = b.w.net.spread_price(mb);
+    // Branch off eb at x = 2160 (well inside the 2100..2246.8 right S-curve)
+    assert_eq!(
+        b.add_route(&[2.0, eb as f64, 2160.0, 0.0, 0.0, 0.0, 0.0, 3200.0, 600.0, 0.0], &[], 2, false),
+        0,
+        "branching inside S-curve must not refuse with NoRoomToSpread: {}",
+        b.issues()
+    );
+    let after_pushes = b.w.net.station_spread(mb).unwrap();
+    assert!(after_pushes.len() >= 4, "stored pushes split across the junction: {after_pushes:?}");
+    let price_after = b.w.net.spread_price(mb);
+    assert!((price_after - price_before).abs() < 1e-4, "spread price preserved across branch: {price_before} vs {price_after}");
+    // Sample continuous push_at across both halves of eb
+    let split_len = b.w.net.edge_len[eb as usize];
+    let second = (0..b.w.net.edge_count() as u32)
+        .find(|&e| b.w.net.edge_ok(e) && e != eb && b.w.net.edge_a[e as usize] == b.w.net.edge_b[eb as usize] && (b.w.net.node_y[b.w.net.edge_b[e as usize] as usize]).abs() < 1.0)
+        .expect("continuation piece after split");
+    let p_left = after_pushes.iter().find(|p| p.piece == eb && p.key == key0).unwrap();
+    let p_right = after_pushes.iter().find(|p| p.piece == second && p.key == key0).unwrap();
+    for s in [1900.0, 2000.0, 2100.0, 2130.0, split_len - 1.0] {
+        assert!(near(push_at(p_left, s, split_len), push_at(&orig_p0, s, len0)), "left half s={s}");
+    }
+    let len_r = b.w.net.edge_len[second as usize];
+    for s in [split_len + 1.0, 2200.0, 2240.0, 2300.0] {
+        assert!(near(push_at(p_right, s - split_len, len_r), push_at(&orig_p0, s, len0)), "right half s={s}");
+    }
+    // Undo restores exact original pushes
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(b.w.net.station_spread(mb).unwrap(), before_pushes);
+}
+
+/// T-5170: `Op::Split` and `unjoin_near` carry stored spread pushes continuously across a split inside the S-curve,
+/// preserving exact `push_at`, exact `spread_price`, and exact undo.
+#[test]
+fn t5170_split_and_unjoin_carry_stored_spread_continuously() {
+    use crate::track::net::push_at;
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    let orig = a.w.net.station_spread(m).unwrap();
+    assert_eq!(orig.len(), 2);
+    let orig_price = a.w.net.spread_price(m);
+    let len0 = a.w.net.edge_len[e as usize];
+    let key0 = a.w.net.edge_recs[e as usize].recs()[0].key;
+    let orig_p0 = *orig.iter().find(|p| p.key == key0).unwrap();
+
+    // Split inside the right S-curve at s = 2150
+    let split_node = a.w.net.node_count() as u32;
+    let new_edge = a.w.net.edge_count() as u32;
+    assert_eq!(
+        a.run(crate::track::world::Op::Split { edge: e, s: 2150.0, node: split_node, new_edge }),
+        0,
+        "{}",
+        a.issues()
+    );
+    let split_pushes = a.w.net.station_spread(m).unwrap();
+    assert_eq!(split_pushes.len(), 4, "both tracks carried onto both halves: {split_pushes:?}");
+    let l1 = a.w.net.edge_len[e as usize];
+    let l2 = a.w.net.edge_len[new_edge as usize];
+    let p1 = split_pushes.iter().find(|p| p.piece == e && p.key == key0).unwrap();
+    let p2 = split_pushes.iter().find(|p| p.piece == new_edge && p.key == key0).unwrap();
+    assert!(near(push_at(p1, l1, l1), push_at(p2, 0.0, l2)), "continuous at split seam");
+    assert!(near(push_at(p1, l1, l1), push_at(&orig_p0, l1, len0)), "seam matches original S");
+    assert!((a.w.net.spread_price(m) - orig_price).abs() < 1e-4, "price preserved across split");
+
+    // Rejoin via unjoin_near: collapses back to 2 continuous pushes on `e`
+    let (ops, _) = a.unjoin_near(e, l1, 20.0).expect("unjoin_near dissolves split joint");
+    assert_eq!(a.run(crate::track::world::Op::Batch(ops)), 0, "{}", a.issues());
+    let joined = a.w.net.station_spread(m).unwrap();
+    assert_eq!(joined.len(), 2, "deduplicated back to 2 pushes: {joined:?}");
+    let pj = joined.iter().find(|p| p.piece == e && p.key == key0).unwrap();
+    assert!(near(pj.s[0], orig_p0.s[0]) && near(pj.s[1], orig_p0.s[1]) && near(pj.l[0], orig_p0.l[0]) && near(pj.l[1], orig_p0.l[1]) && near(pj.d, orig_p0.d), "{pj:?} vs {orig_p0:?}");
+    assert!((a.w.net.spread_price(m) - orig_price).abs() < 1e-4, "price preserved after unjoin");
+
+    // Undo unjoin -> split pushes; undo split -> exact original pushes
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(m).unwrap(), split_pushes);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(m).unwrap(), orig);
+}
+
+/// T-5170 review Finding 1: undo and redo restore exact stored spreads via recorded `Op::Spread` ops instead of
+/// recalculating against track drawn in the meantime.
+#[test]
+fn t5170_undo_and_redo_restore_stored_spreads_without_recalculating() {
+    let mut a = api();
+    let e1 = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e1, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    let orig_spread = a.w.net.station_spread(m).unwrap();
+    assert_eq!(orig_spread.len(), 2, "only e1's two tracks spread initially: {orig_spread:?}");
+    let built_before = a.costs()[1];
+
+    // Draw a parallel double track 8 m south of e1 (Rule 1: does not touch m's stored spread).
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(
+        a.add_route(&[0.0, 0.0, 0.0, -8.0 * k, 0.0, 0.0, 0.0, 4000.0, -8.0 * k, 0.0], &[], 2, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    let e2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e1).unwrap();
+    assert_eq!(a.w.net.station_spread(m).unwrap(), orig_spread);
+
+    // Delete station m, then undo: must restore exact `orig_spread` (NOT push `e2` aside!).
+    assert_eq!(a.remove_station(m), 0, "{}", a.issues());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(
+        a.w.net.station_spread(m).unwrap(),
+        orig_spread,
+        "undo must restore exact stored spread without pushing new parallel track e2"
+    );
+    assert!(
+        !a.w.net.spread_all().pieces.contains(&e2),
+        "e2 must remain unpushed after undoing station delete"
+    );
+    assert!(
+        (a.costs()[1] - built_before).abs() < 1e-6,
+        "built cost restored on undo: {} vs {built_before}",
+        a.costs()[1]
+    );
+
+    // Redo deletes m cleanly; undo again restores exact `orig_spread`.
+    assert_eq!(a.redo(), 0, "{}", a.issues());
+    assert!(!a.w.net.node_ok(m));
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(m).unwrap(), orig_spread);
+
+    // Undo of a platform edit on a blueprint station made after nearby track was drawn restores exact pre-edit spread.
+    let mut b = api();
+    let be1 = route(&mut b, 2);
+    assert_eq!(place(&mut b, be1, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+    let bm = station(&b);
+    let b_orig = b.w.net.station_spread(bm).unwrap();
+    let bk = b.w.net.k_at(0.0);
+    assert_eq!(
+        b.add_route(&[0.0, 0.0, 0.0, -8.0 * bk, 0.0, 0.0, 0.0, 4000.0, -8.0 * bk, 0.0], &[], 2, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    let be2 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && e != be1).unwrap();
+    assert_eq!(b.set_station_props(bm, 240, "S".into()), 0, "{}", b.issues());
+    assert!(
+        b.w.net.station_spread(bm).unwrap().iter().any(|p| p.piece == be2),
+        "platform edit recomputes spread against be2"
+    );
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(
+        b.w.net.station_spread(bm).unwrap(),
+        b_orig,
+        "undo of platform edit restores pre-edit stored spread"
+    );
+    assert!(
+        !b.w.net.spread_all().pieces.contains(&be2),
+        "be2 must remain unpushed after undoing platform edit"
+    );
+}
+
+/// T-5170 review Finding 2: `spread_room` computes the post-passing-track spread on the sketched piece instead of
+/// reading the stale pre-upgrade stored spread (so Side stations get a full S-curve window, and stations without room
+/// are skipped by `add_passing_tracks` instead of failing the whole batch at commit).
+#[test]
+fn t5170_passing_tracks_spread_room_computes_new_spread_and_skips_tight_station() {
+    // 1. Side-platform station on double track (stored spread is empty before passing tracks, becomes two islands
+    //    pushing the two new outer tracks by +-6 m after passing tracks).
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let m = station(&a);
+    assert!(a.w.net.station_spread(m).unwrap().is_empty(), "Side station starts unspread");
+    assert_eq!(a.add_passing_tracks(&[m]), 0, "{}", a.issues());
+    let pushes = a.w.net.station_spread(m).unwrap();
+    assert_eq!(pushes.len(), 2, "both outer passing tracks spread +-6 m: {pushes:?}");
+    let want_s = s160(6.0);
+    for p in &pushes {
+        assert!(
+            near(p.l[0], want_s) && near(p.l[1], want_s),
+            "passing-track window must fit full 160 km/h S ({want_s} m), got {p:?}"
+        );
+    }
+
+    // 2. Multi-station `add_passing_tracks` batch: a Side station close to a junction (valid as 2-track Side with 0
+    //    spread, but no room for the 4-track passing-track spread) is skipped by `passing_plan` while the second
+    //    station succeeds in the same batch.
+    let mut b = api();
+    let eb = route(&mut b, 2);
+    let j = b.w.net.edge_a[eb as usize];
+    assert_eq!(b.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", b.issues());
+    assert_eq!(b.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -2000.0, 600.0, 0.0], &[], 2, false), 0, "{}", b.issues());
+    // Tight Side station at x = 150 (only 50 m to junction j < least S ~52 m + 20 m clearance) and roomy Side station at x = 2500.
+    assert_eq!(place(&mut b, eb, 150.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    let tight = station_on(&b, eb);
+    assert_eq!(place(&mut b, eb, 2500.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    let roomy = (0..b.w.net.node_count() as u32)
+        .find(|&n| b.w.net.node_ok(n) && b.w.net.anchor_of(n).is_some() && n != tight)
+        .unwrap();
+    assert_eq!(
+        b.add_passing_tracks(&[tight, roomy]),
+        0,
+        "tight station must be skipped so roomy station succeeds: {}",
+        b.issues()
+    );
+    assert_eq!(b.station_passing_state(tight), 0, "tight station skipped");
+    assert_eq!(b.station_passing_state(roomy), 1, "roomy station got passing tracks");
+}
+
+/// T-5170 review Finding 3: `spread_split` prices each stored spread by its true owner (so independent stations
+/// bridged into one live cluster keep their own spread costs) and excludes switched-off blueprint cluster partners.
+#[test]
+fn t5170_spread_pricing_uses_stored_owner_and_excludes_off_partners() {
+    // 1. Two independent built Island stations on parallel doubles 16 m apart (> LANE_GAP_M). Drawing a bridging
+    //    blueprint double midway between them puts both into one live `spread_cluster`, yet neither's stored spread
+    //    may drop from built cost, and deleting the blueprint bridge may not charge money.
+    let mut a = api();
+    let k = a.w.net.k_at(0.0);
+    let e1 = route(&mut a, 2);
+    assert_eq!(
+        a.add_route(&[0.0, 0.0, 0.0, -16.0 * k, 0.0, 0.0, 0.0, 4000.0, -16.0 * k, 0.0], &[], 2, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    let e3 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e1).unwrap();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    // Place Island stations at x=2000 on both e1 and e3, plus another faced station on each piece so the multi-station
+    // check runs.
+    assert_eq!(place(&mut a, e1, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e1, 3000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(
+        a.add_station_as(3, e3, 2000.0, -16.0 * k, 200, "S3".into(), TEMPLATE_ISLAND, 2, 2000.0, -16.0 * k),
+        0,
+        "{}",
+        a.issues()
+    );
+    assert_eq!(
+        a.add_station_as(3, e3, 3000.0, -16.0 * k, 200, "S4".into(), TEMPLATE_ISLAND, 2, 3000.0, -16.0 * k),
+        0,
+        "{}",
+        a.issues()
+    );
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let built_before = a.costs()[1];
+    let cash_before = a.cash();
+
+    // Draw blueprint bridge midway at y = -8 m (4 m gaps on both sides -> live `spread_cluster` merges e1 & e3 stations).
+    assert_eq!(
+        a.add_route(&[0.0, 0.0, 0.0, -8.0 * k, 0.0, 0.0, 0.0, 4000.0, -8.0 * k, 0.0], &[], 2, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    let e2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e1 && e != e3).unwrap();
+    assert!(
+        (a.costs()[1] - built_before).abs() < 1e-6,
+        "bridging blueprint track must not drop built spread cost: {} vs {built_before}",
+        a.costs()[1]
+    );
+    kept_same(&mut a, "bridged independent built islands");
+
+    // Deleting the blueprint bridge must leave built cost and cash unchanged (no surprise charge!).
+    assert_eq!(a.delete_edge(e2), 0, "{}", a.issues());
+    assert!(
+        (a.costs()[1] - built_before).abs() < 1e-6,
+        "deleting bridge must keep built cost unchanged: {} vs {built_before}",
+        a.costs()[1]
+    );
+    assert!((a.cash() - cash_before).abs() < 1e-6, "no charge on blueprint bridge draw/delete");
+    kept_same(&mut a, "bridge removed");
+
+    // 2. Mixed built + blueprint side-by-side cluster: switching the blueprint partner OFF must not increase built cost
+    //    or charge for the OFF partner's spread.
+    let mut b = api();
+    let (q1, q2) = quad(&mut b);
+    let (top, bot) = if b.w.net.node_y[b.w.net.edge_a[q1 as usize] as usize] >= b.w.net.node_y[b.w.net.edge_a[q2 as usize] as usize] {
+        (q1, q2)
+    } else {
+        (q2, q1)
+    };
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let place_on = |api: &mut TrackApi, e: u32, x: f64, tpl: u8| {
+        let y0 = api.w.net.node_y[api.w.net.edge_a[e as usize] as usize];
+        let ky = api.w.net.k_at(y0);
+        let recs = api.w.net.edge_recs[e as usize].recs();
+        let shift: f64 = recs.iter().map(|r| api.pushed_at(e, r.key, x)).sum::<f64>() / recs.len() as f64;
+        api.add_station_as(3, e, x, y0, 200, "S".into(), tpl, 2, x, y0 + shift * ky)
+    };
+    assert_eq!(place_on(&mut b, top, 2000.0, TEMPLATE_SIDE), 0, "{}", b.issues());
+    let _s1 = station_on(&b, top);
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let built_s1 = b.costs()[1];
+    let cash_s1 = b.cash();
+    // Place blueprint partner s2 beside s1 (cluster stored on s1).
+    assert_eq!(place_on(&mut b, bot, 2030.0, TEMPLATE_SIDE), 0, "{}", b.issues());
+    let s2 = station_on(&b, bot);
+    assert!((b.costs()[1] - built_s1).abs() < 1e-6, "blueprint s2 must not change built cost");
+    // Switch s2 OFF: built cost and cash must stay identical to s1 alone (must NOT charge for s2's spread!).
+    assert_eq!(b.set_blueprint_off(&[], &[s2], true), 0, "{}", b.issues());
+    assert!(
+        (b.costs()[1] - built_s1).abs() < 1e-6,
+        "switching blueprint partner off must not increase built cost: {} vs {built_s1}",
+        b.costs()[1]
+    );
+    assert!((b.cash() - cash_s1).abs() < 1e-6, "switching partner off must not charge cash");
+    let active_items: f64 = b.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    assert!(active_items.abs() < 1e-6, "nothing active in blueprint when s2 is off: {active_items}");
+    kept_same(&mut b, "mixed cluster with off blueprint partner");
+    // Switch s2 back ON and Construct All: quote == charge.
+    assert_eq!(b.set_blueprint_off(&[], &[s2], false), 0, "{}", b.issues());
+    let (quote, charge) = paid(&mut b);
+    assert!((quote - charge).abs() < 1e-6, "quoted {quote}, charged {charge}");
+    kept_same(&mut b, "both built after re-enabling");
+
+    // 3. All-blueprint side-by-side cluster with one partner switched OFF: Construct All charges exact active quote
+    //    for the ON station alone (excluding the OFF partner's spread).
+    let mut c = api();
+    let (cq1, cq2) = quad(&mut c);
+    let (ctop, cbot) = if c.w.net.node_y[c.w.net.edge_a[cq1 as usize] as usize] >= c.w.net.node_y[c.w.net.edge_a[cq2 as usize] as usize] {
+        (cq1, cq2)
+    } else {
+        (cq2, cq1)
+    };
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    assert_eq!(place_on(&mut c, ctop, 2000.0, TEMPLATE_SIDE), 0, "{}", c.issues());
+    let _cs1 = station_on(&c, ctop);
+    assert_eq!(place_on(&mut c, cbot, 2030.0, TEMPLATE_SIDE), 0, "{}", c.issues());
+    let cs2 = station_on(&c, cbot);
+    assert_eq!(c.set_blueprint_off(&[], &[cs2], true), 0, "{}", c.issues());
+    kept_same(&mut c, "all-blueprint cluster with off partner");
+    let quote_c: f64 = c.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum();
+    let cash_c = c.cash();
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    let charge_c = cash_c - c.cash();
+    assert!((quote_c - charge_c).abs() < 1e-6, "quoted {quote_c}, charged {charge_c}");
+    kept_same(&mut c, "constructed on-partner only");
+}
+
+/// T-5170 review Finding 4: multiple `unjoin_near` joins in one batch compose sequentially at apply time instead of
+/// overwriting each other's carried spread pushes.
+#[test]
+fn t5170_multiple_joins_in_one_batch_compose_carried_spreads() {
+    use crate::track::net::push_at;
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    let key0 = a.w.net.edge_recs[e as usize].recs()[0].key;
+    let len0 = a.w.net.edge_len[e as usize];
+    let orig_p0 = *a.w.net.station_spread(m).unwrap().iter().find(|p| p.key == key0).unwrap();
+
+    // Split inside BOTH the left S-curve (s = 1840) and the right S-curve (s = 2160) so m's spread spans 3 pieces:
+    // left piece (e), middle piece (mid, holding m), and right piece (right).
+    let n_l = a.w.net.node_count() as u32;
+    let mid = a.w.net.edge_count() as u32;
+    assert_eq!(a.run(crate::track::world::Op::Split { edge: e, s: 1840.0, node: n_l, new_edge: mid }), 0, "{}", a.issues());
+    let len_l = a.w.net.edge_len[e as usize];
+    let n_r = a.w.net.node_count() as u32;
+    let right = a.w.net.edge_count() as u32;
+    assert_eq!(
+        a.run(crate::track::world::Op::Split { edge: mid, s: 2160.0 - len_l, node: n_r, new_edge: right }),
+        0,
+        "{}",
+        a.issues()
+    );
+    // Split once more on the left piece (s = 1800) and on the right piece (s = 40) so two separate disjoint joins can
+    // run in ONE batch — one on each side of `mid` — both touching `m`'s spread!
+    let n_l2 = a.w.net.node_count() as u32;
+    let e_l2 = a.w.net.edge_count() as u32;
+    assert_eq!(a.run(crate::track::world::Op::Split { edge: e, s: 1800.0, node: n_l2, new_edge: e_l2 }), 0, "{}", a.issues());
+    let len_l1 = a.w.net.edge_len[e as usize];
+    let n_r2 = a.w.net.node_count() as u32;
+    let e_r2 = a.w.net.edge_count() as u32;
+    assert_eq!(a.run(crate::track::world::Op::Split { edge: right, s: 40.0, node: n_r2, new_edge: e_r2 }), 0, "{}", a.issues());
+    let len_r1 = a.w.net.edge_len[right as usize];
+    let before_joins = a.w.net.station_spread(m).unwrap();
+
+    // Plan BOTH disjoint joins BEFORE applying either, then run them in ONE batch (exact `station_joins` pattern).
+    let (mut ops, _) = a.unjoin_near(e, len_l1, 5.0).expect("left join");
+    let (ops_r, _) = a.unjoin_near(right, len_r1, 5.0).expect("right join");
+    ops.extend(ops_r);
+    assert_eq!(a.run(crate::track::world::Op::Batch(ops)), 0, "{}", a.issues());
+
+    let after = a.w.net.station_spread(m).unwrap();
+    // Both left (`e`) and right (`right`) pieces must carry `m`'s pushes (neither overwritten or pointing at deleted e_l2/e_r2).
+    assert!(!after.iter().any(|p| p.piece == e_l2 || p.piece == e_r2), "no stale deleted edge ids: {after:?}");
+    let pl = after.iter().find(|p| p.piece == e && p.key == key0).expect("left joined piece carries push");
+    let pr = after.iter().find(|p| p.piece == right && p.key == key0).expect("right joined piece carries push");
+    let new_len_l = a.w.net.edge_len[e as usize];
+    let new_len_r = a.w.net.edge_len[right as usize];
+    let mid_len = a.w.net.edge_len[mid as usize];
+    assert!(near(push_at(pl, 1820.0, new_len_l), push_at(&orig_p0, 1820.0, len0)), "left S preserved");
+    assert!(
+        near(push_at(pr, 2200.0 - new_len_l - mid_len, new_len_r), push_at(&orig_p0, 2200.0, len0)),
+        "right S preserved"
+    );
+    // Undo restores exact pre-batch pushes.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(m).unwrap(), before_joins);
+}
+
+/// T-5170 review Finding 6: deleting a spread station on a piece must not silently spread an unspread Side station
+/// on the same piece into parallel track drawn beside it.
+#[test]
+fn t5170_deleting_nearby_station_does_not_spread_unspread_side_station() {
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 1000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let s_side = station_on(&a, e);
+    assert_eq!(place(&mut a, e, 2500.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let s_isl = (0..a.w.net.node_count() as u32)
+        .find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some() && n != s_side)
+        .unwrap();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.net.station_spread(s_side).unwrap().is_empty());
+
+    // Draw parallel track 8 m south of e (Rule 1: s_side stays unspread).
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(
+        a.add_route(&[0.0, 0.0, 0.0, -8.0 * k, 0.0, 0.0, 0.0, 4000.0, -8.0 * k, 0.0], &[], 2, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    assert!(a.w.net.station_spread(s_side).unwrap().is_empty());
+
+    // Delete s_isl on the same piece e: s_side must STAY unspread!
+    assert_eq!(a.remove_station(s_isl), 0, "{}", a.issues());
+    assert!(
+        a.w.net.station_spread(s_side).unwrap().is_empty(),
+        "deleting s_isl must not silently spread unspread Side station s_side"
+    );
+}
+
+/// T-5170 r2 fix 1: legacy saves written without `LSS1` that have a branch or manual crossover inside a station's
+/// S-curve keep their spread, built cost, and S-curve speed caps on load.
+#[test]
+fn t5170_r2_legacy_save_keeps_spreads_across_branch_and_crossover_in_s() {
+    use crate::track::world::TrackWorld;
+
+    // 1. Single-track branch 50 m past an island station's platform end (exact T-5168 branch_tests layout)
+    let mut a = api();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(place(&mut a, e, 1500.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let st = station(&a);
+    let key0 = a.w.net.edge_recs[e as usize].recs()[0].key;
+    let (jx, jy, _) = a.w.net.track_pos_at(e, key0, 1650.0);
+    a.set_route_join(&[jx, jy, f64::NAN, f64::NAN]);
+    assert_eq!(
+        a.add_route(&[2.0, e as f64, 1650.0, 0.0, 0.0, 0.0, 0.0, 2200.0, 400.0, 0.0], &[], 1, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let built_before = a.costs()[1];
+    let orig_pushes = a.w.net.station_spread(st).unwrap();
+    assert!(orig_pushes.len() >= 4, "spread spans both split halves: {orig_pushes:?}");
+
+    // Strip LSS1 to simulate a pre-T-5170 save written on master / 8800
+    let bytes = crate::track::save::encode(&a.w.net);
+    let lss_pos = bytes.windows(4).position(|w| w == b"LSS1").expect("LSS1 written");
+    let legacy = bytes[..lss_pos].to_vec();
+    let old_net = crate::track::save::decode(&legacy).unwrap();
+    assert!(!old_net.spreads_known, "legacy save has no LSS1");
+    let w_old = TrackWorld::new(old_net);
+    assert!(w_old.net.spreads_known);
+    let st_old = (0..w_old.net.node_count() as u32)
+        .find(|&n| w_old.net.node_ok(n) && w_old.net.anchor_of(n).is_some())
+        .unwrap();
+    let loaded = w_old.net.station_spread(st_old).unwrap();
+    assert!(loaded.len() >= 4, "legacy branch-in-S spread must survive load: {loaded:?}");
+    assert!(
+        (w_old.net.total_and_built_cost().1 - built_before).abs() < 1e-4,
+        "built cost preserved across legacy load: {} vs {built_before}",
+        w_old.net.total_and_built_cost().1
+    );
+    assert!(
+        !w_old.net.spread_all().slow.is_empty(),
+        "S-curve speed caps preserved across legacy load"
+    );
+
+    // 2. Manual crossover inside an island station's S-curve
+    let mut b = api();
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(place(&mut b, eb, 1500.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+    let stb = station(&b);
+    let recs = b.w.net.edge_recs[eb as usize].recs();
+    let (k0, k1) = (recs[0].key, recs[1].key);
+    let (p0x, p0y, _) = b.w.net.track_pos_at(eb, k0, 1635.0);
+    let (p1x, p1y, _) = b.w.net.track_pos_at(eb, k1, 1715.0);
+    b.set_route_join(&[p0x, p0y, p1x, p1y]);
+    assert_eq!(
+        b.add_route(&[2.0, eb as f64, 1635.0, 0.0, 0.0, 2.0, eb as f64, 1715.0, 0.0, 0.0], &[], 1, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let built_b = b.costs()[1];
+    let orig_b = b.w.net.station_spread(stb).unwrap();
+    assert!(orig_b.len() >= 6, "crossover splits S into 3 pieces (6 pushes): {orig_b:?}");
+
+    let bytes_b = crate::track::save::encode(&b.w.net);
+    let lss_b = bytes_b.windows(4).position(|w| w == b"LSS1").expect("LSS1 written");
+    let old_b = crate::track::save::decode(&bytes_b[..lss_b]).unwrap();
+    assert!(!old_b.spreads_known);
+    let wb = TrackWorld::new(old_b);
+    assert!(wb.net.spreads_known);
+    let st_wb = (0..wb.net.node_count() as u32)
+        .find(|&n| wb.net.node_ok(n) && wb.net.anchor_of(n).is_some())
+        .unwrap();
+    let loaded_b = wb.net.station_spread(st_wb).unwrap();
+    assert!(loaded_b.len() >= 6, "legacy crossover-in-S spread must survive load: {loaded_b:?}");
+    assert!(
+        (wb.net.total_and_built_cost().1 - built_b).abs() < 1e-4,
+        "crossover-in-S built cost preserved: {} vs {built_b}",
+        wb.net.total_and_built_cost().1
+    );
+}
+
+/// T-5170 r2 fix 2 (Rule 1/4): deleting, editing, or placing one station must NEVER re-spread neighbouring
+/// already-spread stations against parallel track drawn since (unrelated neighbours stay untouched, while
+/// shortened/seamed neighbours and cluster survivors refresh S lengths / existing pieces only).
+#[test]
+fn t5170_r2_deleting_or_editing_station_never_respreads_neighbors_into_new_track() {
+    // 1. Two far islands A (x=1000) and B (x=3000) on one double, parallel double e2 drawn 8 m south.
+    //    Editing B and deleting B must leave A's spread and price untouched, and e2 unpushed at A.
+    let mut a = api();
+    let e1 = route(&mut a, 2);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e1, 1000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let sa = station_on(&a, e1);
+    assert_eq!(place(&mut a, e1, 3000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", a.issues());
+    let sb = (0..a.w.net.node_count() as u32)
+        .find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some() && n != sa)
+        .unwrap();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let sa_orig = a.w.net.station_spread(sa).unwrap();
+    let sa_price_orig = a.w.net.spread_split(sa);
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(
+        a.add_route(&[0.0, 0.0, 0.0, -8.0 * k, 0.0, 0.0, 0.0, 4000.0, -8.0 * k, 0.0], &[], 2, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    let e2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e1).unwrap();
+    assert_eq!(a.w.net.station_spread(sa).unwrap(), sa_orig);
+    assert!(!a.w.net.spread_all().pieces.contains(&e2));
+
+    // Edit B's platform length (recomputes B against e2, must NOT touch A!)
+    assert_eq!(a.set_station_props(sb, 240, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(sa).unwrap(), sa_orig, "editing B must not touch A's spread");
+    assert_eq!(a.w.net.spread_split(sa), sa_price_orig, "editing B must not change A's price");
+
+    // Delete B: A must remain untouched and e2 completely unpushed!
+    assert_eq!(a.remove_station(sb), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_spread(sa).unwrap(), sa_orig, "deleting B must not re-spread A against e2");
+    assert_eq!(a.w.net.spread_split(sa), sa_price_orig, "deleting B must not change A's price");
+    assert!(!a.w.net.spread_all().pieces.contains(&e2), "e2 must stay completely unpushed after deleting B");
+
+    // 2. Seamed close islands A (x=1000) and B (x=1250) on e1, parallel double e2 drawn 8 m south.
+    //    Deleting B must close A's right S to full 160 km/h on e1 ONLY, never pushing e2!
+    let mut b = api();
+    let be1 = route(&mut b, 2);
+    assert_eq!(place(&mut b, be1, 1000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+    let bsa = station_on(&b, be1);
+    assert_eq!(place(&mut b, be1, 1250.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", b.issues());
+    let bsb = (0..b.w.net.node_count() as u32)
+        .find(|&n| b.w.net.node_ok(n) && b.w.net.anchor_of(n).is_some() && n != bsa)
+        .unwrap();
+    assert!(b.w.net.station_spread(bsa).unwrap().iter().all(|p| p.l[1] == 0.0), "A seamed to B");
+    let bk = b.w.net.k_at(0.0);
+    assert_eq!(
+        b.add_route(&[0.0, 0.0, 0.0, -8.0 * bk, 0.0, 0.0, 0.0, 4000.0, -8.0 * bk, 0.0], &[], 2, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    let be2 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && e != be1).unwrap();
+    assert_eq!(b.remove_station(bsb), 0, "{}", b.issues());
+    let bsa_after = b.w.net.station_spread(bsa).unwrap();
+    assert_eq!(bsa_after.len(), 2, "A pushes only be1, never be2: {bsa_after:?}");
+    assert!(bsa_after.iter().all(|p| p.piece == be1 && near(p.l[1], s160(3.0))), "A's right S recovered full length: {bsa_after:?}");
+    assert!(!b.w.net.spread_all().pieces.contains(&be2), "be2 stays unpushed");
+
+    // 3. Shortened neighbour A (x=1000) and B (x=1300, shortening A's right S to 80 m) on e1, parallel e2 8 m south.
+    //    Deleting B must lengthen A's right S back to full 160 km/h on e1 ONLY, never pushing e2!
+    let mut c = api();
+    let ce1 = route(&mut c, 2);
+    assert_eq!(place(&mut c, ce1, 1000.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
+    let csa = station_on(&c, ce1);
+    assert_eq!(place(&mut c, ce1, 1300.0, TEMPLATE_ISLAND, 2, 0.0), 0, "{}", c.issues());
+    let csb = (0..c.w.net.node_count() as u32)
+        .find(|&n| c.w.net.node_ok(n) && c.w.net.anchor_of(n).is_some() && n != csa)
+        .unwrap();
+    assert!(c.w.net.station_spread(csa).unwrap().iter().all(|p| near(p.l[1], 80.0)), "A's right S shortened to 80 m");
+    let ck = c.w.net.k_at(0.0);
+    assert_eq!(
+        c.add_route(&[0.0, 0.0, 0.0, -8.0 * ck, 0.0, 0.0, 0.0, 4000.0, -8.0 * ck, 0.0], &[], 2, false),
+        0,
+        "{}",
+        c.issues()
+    );
+    let ce2 = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e) && e != ce1).unwrap();
+    assert_eq!(c.remove_station(csb), 0, "{}", c.issues());
+    let csa_after = c.w.net.station_spread(csa).unwrap();
+    assert_eq!(csa_after.len(), 2, "A pushes only ce1: {csa_after:?}");
+    assert!(csa_after.iter().all(|p| p.piece == ce1 && near(p.l[1], s160(3.0))), "A's right S restored: {csa_after:?}");
+    assert!(!c.w.net.spread_all().pieces.contains(&ce2), "ce2 stays unpushed");
+
+    // 4. Side-by-side cluster (S1 on top, S2 on bot), then parallel double e3 drawn 8 m south of bot.
+    //    Deleting S1 updates S2 on {top, bot} ONLY, never pushing e3!
+    let mut d = api();
+    let (q1, q2) = quad(&mut d);
+    let (top, bot) = if d.w.net.node_y[d.w.net.edge_a[q1 as usize] as usize] >= d.w.net.node_y[d.w.net.edge_a[q2 as usize] as usize] {
+        (q1, q2)
+    } else {
+        (q2, q1)
+    };
+    let place_on = |api: &mut TrackApi, e: u32, x: f64, tpl: u8| {
+        let y0 = api.w.net.node_y[api.w.net.edge_a[e as usize] as usize];
+        let ky = api.w.net.k_at(y0);
+        let recs = api.w.net.edge_recs[e as usize].recs();
+        let shift: f64 = recs.iter().map(|r| api.pushed_at(e, r.key, x)).sum::<f64>() / recs.len() as f64;
+        api.add_station_as(3, e, x, y0, 200, "S".into(), tpl, 2, x, y0 + shift * ky)
+    };
+    assert_eq!(place_on(&mut d, top, 2000.0, TEMPLATE_SIDE), 0, "{}", d.issues());
+    let s1 = station_on(&d, top);
+    assert_eq!(place_on(&mut d, bot, 2030.0, TEMPLATE_SIDE), 0, "{}", d.issues());
+    let y_bot = d.w.net.node_y[d.w.net.edge_a[bot as usize] as usize];
+    let dk = d.w.net.k_at(y_bot);
+    let y_e3 = y_bot - 8.0 * dk;
+    assert_eq!(d.add_route(&[0.0, 0.0, 0.0, y_e3, 0.0, 0.0, 0.0, 4000.0, y_e3, 0.0], &[], 2, false), 0, "{}", d.issues());
+    let e3 = (0..d.w.net.edge_count() as u32).find(|&e| d.w.net.edge_ok(e) && e != top && e != bot).unwrap();
+    assert_eq!(d.remove_station(s1), 0, "{}", d.issues());
+    let solo = d.w.net.spread_all();
+    assert!(!solo.pieces.contains(&e3), "cluster survivor must not push newly drawn e3: {:?}", solo.pushes);
+    assert!(solo.pushes.iter().all(|(_, p)| p.piece == top && near(p.d, 6.0)), "{:?}", solo.pushes);
+}
+
+/// T-5170 r2 fix 3: station placement and held platform edits check neighbours' held-until-Construct spreads so
+/// Construct All is never refused later for a station the player didn't touch.
+#[test]
+fn t5170_r2_station_placement_and_edit_check_neighbors_held_spreads() {
+    // 1. Built Side station A at x=1000 has a held change to Island.
+    //    Placing blueprint station B inside A's future S zone (x=1220 -> 20 m gap < 37 m + 20 m) must be REFUSED.
+    //    Placing B with enough room (x=1300 -> 80 m S) is ACCEPTED, and Construct All then succeeds cleanly.
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 1000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    let sa = station(&a);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let rows = edges_of(&a, sa);
+    assert_eq!(a.set_platform_edges(sa, rows[0].0, 0.0, 0, 1), 0, "{}", a.issues());
+    assert_eq!(a.set_platform_edges(sa, rows[1].0, 0.0, 1, 0), 0, "{}", a.issues());
+    assert!(a.w.net.station_planned(sa), "A has held Island change waiting for Construct");
+
+    // B inside A's future S zone: refused immediately!
+    assert_ne!(
+        place(&mut a, e, 1220.0, TEMPLATE_SIDE, 2, 0.0),
+        0,
+        "placing B inside A's held S zone must be refused"
+    );
+    assert!(a.issues().contains("NoRoomToSpread"), "expected NoRoomToSpread, got: {}", a.issues());
+
+    // B at x=1300 (100 m gap -> 80 m S >= 37 m): accepted, and Construct All succeeds!
+    assert_eq!(place(&mut a, e, 1300.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "Construct All must succeed after accepted placement: {}", a.issues());
+    assert!(
+        a.w.net.station_spread(sa).unwrap().iter().all(|p| near(p.l[1], 80.0)),
+        "A laid its held spread cleanly with shortened 80 m right S"
+    );
+
+    // 2. Parallel doubles 13 m apart (9 m gap between inner rails, > LANE_GAP_M = 8.5 m so separate runs):
+    //    Built Side A on e1 (y=0) has held change to Island (will push e1 south rail -3 m from -2 to -5 m).
+    //    Placing blueprint Island B on e2 (y=-13 m, pushes e2 north rail +3 m from -11 to -8 m -> 3 m < 3.9 m!) must be REFUSED.
+    let mut b = api();
+    let bk = b.w.net.k_at(0.0);
+    let e1 = route(&mut b, 2);
+    assert_eq!(
+        b.add_route(&[0.0, 0.0, 0.0, -13.0 * bk, 0.0, 0.0, 0.0, 4000.0, -13.0 * bk, 0.0], &[], 2, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    let e2 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && e != e1).unwrap();
+    assert_eq!(place(&mut b, e1, 1500.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    let bsa = station_on(&b, e1);
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let brows = edges_of(&b, bsa);
+    assert_eq!(b.set_platform_edges(bsa, brows[0].0, 0.0, 0, 1), 0, "{}", b.issues());
+    assert_eq!(b.set_platform_edges(bsa, brows[1].0, 0.0, 1, 0), 0, "{}", b.issues());
+    assert_ne!(
+        b.add_station_as(3, e2, 1500.0, -13.0 * bk, 200, "B".into(), TEMPLATE_ISLAND, 2, 1500.0, -13.0 * bk),
+        0,
+        "placing blueprint Island on parallel track colliding with A's held spread must be refused"
+    );
+    assert!(b.issues().contains("NoRoomToSpread"), "expected NoRoomToSpread, got: {}", b.issues());
+
+    // 3. Two built Side stations on parallel doubles 13 m apart: A takes a held change to Island, then B trying to
+    //    take a colliding held change to Island must also be REFUSED so Construct All cannot fail later.
+    let mut c = api();
+    let ck = c.w.net.k_at(0.0);
+    let ce1 = route(&mut c, 2);
+    assert_eq!(
+        c.add_route(&[0.0, 0.0, 0.0, -13.0 * ck, 0.0, 0.0, 0.0, 4000.0, -13.0 * ck, 0.0], &[], 2, false),
+        0,
+        "{}",
+        c.issues()
+    );
+    let ce2 = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e) && e != ce1).unwrap();
+    assert_eq!(place(&mut c, ce1, 1500.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", c.issues());
+    assert_eq!(
+        c.add_station_as(3, ce2, 1500.0, -13.0 * ck, 200, "B".into(), TEMPLATE_SIDE, 2, 1500.0, -13.0 * ck),
+        0,
+        "{}",
+        c.issues()
+    );
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    let csa = station_on(&c, ce1);
+    let csb = station_on(&c, ce2);
+    let crows_a = edges_of(&c, csa);
+    assert_eq!(c.set_platform_edges(csa, crows_a[0].0, 0.0, 0, 1), 0, "{}", c.issues());
+    let crows_b = edges_of(&c, csb);
+    assert_ne!(
+        c.set_platform_edges(csb, crows_b[0].0, 0.0, 0, 1),
+        0,
+        "held island on B colliding with A's held island must be refused"
+    );
+    assert!(c.issues().contains("NoRoomToSpread"), "expected NoRoomToSpread, got: {}", c.issues());
+}
+
+/// T-5170 r2 fix 4: mixed built/blueprint cluster pricing derives from stored spreads (cluster pieces only, never
+/// recomputing against newly drawn parallel track or failing on later turnouts), so drawing/constructing parallel
+/// track or branching in an S never drifts built cost or surprises Construct charges.
+#[test]
+fn t5170_r2_mixed_cluster_pricing_derives_from_stored_spread_without_drift() {
+    let place_on = |api: &mut TrackApi, e: u32, x: f64, tpl: u8| {
+        let y0 = api.w.net.node_y[api.w.net.edge_a[e as usize] as usize];
+        let ky = api.w.net.k_at(y0);
+        let recs = api.w.net.edge_recs[e as usize].recs();
+        let shift: f64 = recs.iter().map(|r| api.pushed_at(e, r.key, x)).sum::<f64>() / recs.len() as f64;
+        api.add_station_as(3, e, x, y0, 200, "S".into(), tpl, 2, x, y0 + shift * ky)
+    };
+
+    // 1. Mixed built + blueprint cluster (s1 built on top, s2 blueprint on bot).
+    //    Draw parallel doubles e3 (8 m south of bot — where s1's solo -6 m push would cross e3!) and e4 (8 m north of top),
+    //    then construct e3 and e4 while s2 stays blueprint: s1's built cost must stay exact (no drift, no drop to 0, no surprise charge).
+    let mut a = api();
+    let (q1, q2) = quad(&mut a);
+    let (top, bot) = if a.w.net.node_y[a.w.net.edge_a[q1 as usize] as usize] >= a.w.net.node_y[a.w.net.edge_a[q2 as usize] as usize] {
+        (q1, q2)
+    } else {
+        (q2, q1)
+    };
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(place_on(&mut a, top, 2000.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+    let s1 = station_on(&a, top);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let built_s1 = a.costs()[1];
+    let s1_spread_built = a.w.net.spread_split(s1).1;
+    assert!(s1_spread_built > 0.0);
+
+    // Place blueprint partner s2 beside s1 (mixed cluster)
+    assert_eq!(place_on(&mut a, bot, 2030.0, TEMPLATE_SIDE), 0, "{}", a.issues());
+    let s2 = station_on(&a, bot);
+    assert!((a.costs()[1] - built_s1).abs() < 1e-6);
+    let s2_quote_before = a.w.net.spread_split(s2).0;
+
+    // Draw parallel double e3 8 m south of bot AND e4 8 m north of top
+    let y_bot = a.w.net.node_y[a.w.net.edge_a[bot as usize] as usize];
+    let y_top = a.w.net.node_y[a.w.net.edge_a[top as usize] as usize];
+    let k = a.w.net.k_at(y_bot);
+    let y_e3 = y_bot - 8.0 * k;
+    let y_e4 = y_top + 8.0 * k;
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y_e3, 0.0, 0.0, 0.0, 4000.0, y_e3, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e3 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != top && e != bot).unwrap();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, y_e4, 0.0, 0.0, 0.0, 4000.0, y_e4, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e4 = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && e != top && e != bot && e != e3)
+        .unwrap();
+
+    assert!(
+        (a.w.net.spread_split(s1).1 - s1_spread_built).abs() < 1e-6,
+        "drawing e3/e4 must not drift s1 built spread: {} vs {s1_spread_built}",
+        a.w.net.spread_split(s1).1
+    );
+    assert!(
+        (a.w.net.spread_split(s2).0 - s2_quote_before).abs() < 1e-6,
+        "drawing e3/e4 must not drift s2 quote: {} vs {s2_quote_before}",
+        a.w.net.spread_split(s2).0
+    );
+    kept_same(&mut a, "mixed cluster with parallel blueprint e3/e4");
+
+    // Construct e3 and e4 while s2 remains an active blueprint station in the mixed cluster!
+    let e34_cost = a.w.net.edge_cost[e3 as usize] + a.w.net.edge_cost[e4 as usize];
+    let cash_before = a.cash();
+    assert_eq!(a.construct(&[e3, e4], &[]), 0, "{}", a.issues());
+    let charge_e34 = cash_before - a.cash();
+    assert!(
+        (charge_e34 - e34_cost).abs() < 1e-6,
+        "constructing e3/e4 beside mixed cluster must charge only e3/e4 ({e34_cost}), got {charge_e34}"
+    );
+    assert!(
+        (a.w.net.spread_split(s1).1 - s1_spread_built).abs() < 1e-6,
+        "s1 built spread unchanged after constructing e3/e4: {} vs {s1_spread_built}",
+        a.w.net.spread_split(s1).1
+    );
+    kept_same(&mut a, "mixed cluster with constructed e3/e4");
+
+    // Switch s2 OFF and verify s1 built spread STILL does not drift against constructed e3/e4
+    assert_eq!(a.set_blueprint_off(&[], &[s2], true), 0, "{}", a.issues());
+    assert!((a.w.net.spread_split(s1).1 - s1_spread_built).abs() < 1e-6);
+    kept_same(&mut a, "mixed cluster with s2 off beside constructed e3/e4");
+
+    // Switch s2 back ON and Construct All: quote == charge!
+    assert_eq!(a.set_blueprint_off(&[], &[s2], false), 0, "{}", a.issues());
+    let (quote, charge) = paid(&mut a);
+    assert!((quote - charge).abs() < 1e-6, "quoted {quote}, charged {charge}");
+    kept_same(&mut a, "mixed cluster fully built beside e3/e4");
+
+    // 2. Branch drawn inside the S-curve of a mixed cluster (50 m past s2 on bot) must NOT drop s1's built price to 0.
+    let mut b = api();
+    let (bq1, bq2) = quad(&mut b);
+    let (btop, bbot) = if b.w.net.node_y[b.w.net.edge_a[bq1 as usize] as usize] >= b.w.net.node_y[b.w.net.edge_a[bq2 as usize] as usize] {
+        (bq1, bq2)
+    } else {
+        (bq2, bq1)
+    };
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert_eq!(place_on(&mut b, btop, 2000.0, TEMPLATE_SIDE), 0, "{}", b.issues());
+    let bs1 = station_on(&b, btop);
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let bs1_spread_built = b.w.net.spread_split(bs1).1;
+    assert_eq!(place_on(&mut b, bbot, 2030.0, TEMPLATE_SIDE), 0, "{}", b.issues());
+    let bkey1 = b.w.net.edge_recs[bbot as usize].recs()[1].key;
+    let (jx, jy, _) = b.w.net.track_pos_at(bbot, bkey1, 2180.0);
+    b.set_route_join(&[jx, jy, f64::NAN, f64::NAN]);
+    assert_eq!(
+        b.add_route(&[2.0, bbot as f64, 2180.0, 0.0, 0.0, 0.0, 0.0, 2700.0, -400.0, 0.0], &[], 1, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    assert!(
+        (b.w.net.spread_split(bs1).1 - bs1_spread_built).abs() < 1e-4,
+        "branch in mixed-cluster S must not drop s1 built spread: {} vs {bs1_spread_built}",
+        b.w.net.spread_split(bs1).1
+    );
+    kept_same(&mut b, "mixed cluster with branch in S");
+    let (quote_b, charge_b) = paid(&mut b);
+    assert!((quote_b - charge_b).abs() < 1e-6, "quoted {quote_b}, charged {charge_b}");
+    kept_same(&mut b, "mixed cluster with branch in S constructed");
+}
+
+/// T-5170 r3 fix: lengthening or otherwise laid-editing a built station that has held platform sides (`face_plan`)
+/// validates its own held spread (and pairwise against nearby neighbors' held spreads) so Construct All is never
+/// refused later with `NoRoomToSpread`.
+#[test]
+fn t5170_r3_laid_edit_of_station_with_held_sides_checks_held_plan() {
+    // 1. Built Side station A at x=1000 and built Side station B at x=1300 (100 m gap).
+    //    A takes a held change to Island (needs >= 37 m S + 20 m clearance = 57 m gap, so 100 m passes).
+    //    Lengthening A to 340 m (shrinks gap to 30 m < 57 m) must be REFUSED immediately with NoRoomToSpread,
+    //    even though A's laid Side platforms have no spread.
+    //    Lengthening A to 240 m (80 m gap -> 60 m S >= 37 m) is ACCEPTED, and Construct All then succeeds.
+    let mut a = api();
+    let e = route(&mut a, 2);
+    assert_eq!(place(&mut a, e, 1000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(place(&mut a, e, 1300.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let mut nodes: Vec<u32> = (0..a.w.net.node_count() as u32)
+        .filter(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n))
+        .collect();
+    nodes.sort_by(|&u, &v| a.w.net.node_x[u as usize].total_cmp(&a.w.net.node_x[v as usize]));
+    let sa = nodes[0];
+    let rows = edges_of(&a, sa);
+    assert_eq!(a.set_platform_edges(sa, rows[0].0, 0.0, 0, 1), 0, "{}", a.issues());
+    assert_eq!(a.set_platform_edges(sa, rows[1].0, 0.0, 1, 0), 0, "{}", a.issues());
+    assert!(a.w.net.station_planned(sa), "A has held Island change waiting for Construct");
+
+    assert_ne!(
+        a.set_station_props(sa, 340, "A".into()),
+        0,
+        "lengthening A into B's clearance zone must be refused because of A's held Island spread"
+    );
+    assert!(a.issues().contains("NoRoomToSpread"), "expected NoRoomToSpread, got: {}", a.issues());
+    assert_eq!(a.w.net.platform_len(sa), 200, "refused lengthen leaves A at 200 m");
+
+    assert_eq!(a.set_station_props(sa, 240, "A".into()), 0, "lengthening A to 240 m still leaves room: {}", a.issues());
+    assert_eq!(a.construct_all(), 0, "Construct All must succeed after accepted lengthen: {}", a.issues());
+    assert!(
+        a.w.net.station_spread(sa).unwrap().iter().all(|p| near(p.l[1], 60.0)),
+        "A laid its held Island spread with shortened 60 m right S: {:?}",
+        a.w.net.station_spread(sa)
+    );
+
+    // 2. Pairwise held-against-held: two built Side stations on parallel doubles 13 m apart, staggered in x
+    //    (A at x=1500, B at x=1830 -> 130 m gap). Both take a held change to Island (clear at 200 m).
+    //    Lengthening A to 400 m ([1300, 1700]) shrinks the gap to 30 m, bringing A's held Island spread into
+    //    collision with B's held Island spread on the parallel track (even though neither has a laid spread) ->
+    //    must be REFUSED with NoRoomToSpread.
+    //    Lengthening A to 240 m ([1380, 1620], 110 m gap) keeps them clear -> ACCEPTED, and Construct All succeeds.
+    let mut b = api();
+    let bk = b.w.net.k_at(0.0);
+    let e1 = route(&mut b, 2);
+    assert_eq!(
+        b.add_route(&[0.0, 0.0, 0.0, -13.0 * bk, 0.0, 0.0, 0.0, 4000.0, -13.0 * bk, 0.0], &[], 2, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    let e2 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && e != e1).unwrap();
+    assert_eq!(place(&mut b, e1, 1500.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    assert_eq!(
+        b.add_station_as(3, e2, 1830.0, -13.0 * bk, 200, "B".into(), TEMPLATE_SIDE, 2, 1830.0, -13.0 * bk),
+        0,
+        "{}",
+        b.issues()
+    );
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let bsa = station_on(&b, e1);
+    let bsb = station_on(&b, e2);
+    let rows_a = edges_of(&b, bsa);
+    assert_eq!(b.set_platform_edges(bsa, rows_a[0].0, 0.0, 0, 1), 0, "{}", b.issues());
+    assert_eq!(b.set_platform_edges(bsa, rows_a[1].0, 0.0, 1, 0), 0, "{}", b.issues());
+    let rows_b = edges_of(&b, bsb);
+    assert_eq!(b.set_platform_edges(bsb, rows_b[0].0, 0.0, 0, 1), 0, "{}", b.issues());
+    assert_eq!(b.set_platform_edges(bsb, rows_b[1].0, 0.0, 1, 0), 0, "{}", b.issues());
+
+    assert_ne!(
+        b.set_station_props(bsa, 400, "A".into()),
+        0,
+        "lengthening A so its held Island spread collides with B's held Island spread must be refused"
+    );
+    assert!(b.issues().contains("NoRoomToSpread"), "expected NoRoomToSpread, got: {}", b.issues());
+
+    assert_eq!(b.set_station_props(bsa, 240, "A".into()), 0, "lengthening A to 240 m stays clear: {}", b.issues());
+    assert_eq!(b.construct_all(), 0, "Construct All must succeed after accepted lengthen: {}", b.issues());
+}

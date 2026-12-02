@@ -70,6 +70,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
     let picks = body >= 3;
     // T-3949: until `LBN1` says otherwise, a save from before bundles
     net.bundles_known = false;
+    // T-5170: until `LSS1` says otherwise, a save from before stored station spreads
+    net.spreads_known = false;
     let n_lines = r.ux()?;
     let (mut dead_node, mut dead_edge) = (None, None);
     for _ in 0..n_lines {
@@ -1039,6 +1041,48 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
         net.refresh_mix();
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LSS1") {
+        r.1 += 4;
+        net.spreads_known = true;
+        for _ in 0..r.ux()? {
+            let node = u32::try_from(r.u()?).ok();
+            let count = r.ux()?;
+            let mut pushes = Vec::with_capacity(count.min(64));
+            for _ in 0..count {
+                let piece = u32::try_from(r.u()?).ok();
+                let slot = usize::try_from(r.u()?).ok();
+                let (s0, s1, d, l0, l1, v0, v1) = (r.f64()?, r.f64()?, r.f64()?, r.f64()?, r.f64()?, r.f64()?, r.f64()?);
+                if !s0.is_finite()
+                    || !s1.is_finite()
+                    || s0 > s1
+                    || !d.is_finite()
+                    || d.abs() > 200.0
+                    || !l0.is_finite()
+                    || l0 < 0.0
+                    || !l1.is_finite()
+                    || l1 < 0.0
+                    || !v0.is_finite()
+                    || v0 < 0.0
+                    || !v1.is_finite()
+                    || v1 < 0.0
+                {
+                    return Err("LSS1: bad push".into());
+                }
+                let key = piece
+                    .filter(|&e| net.edge_ok(e))
+                    .and_then(|e| slot.and_then(|sl| net.edge_recs[e as usize].recs().get(sl).map(|t| (e, t.key))));
+                match key {
+                    Some((e, k)) => pushes.push(crate::track::net::Push { piece: e, key: k, s: [s0, s1], d, l: [l0, l1], v: [v0, v1] }),
+                    None => unknown += 1,
+                }
+            }
+            if let Some(n) = node.filter(|&n| net.node_ok(n) && net.station(n).is_some()) {
+                net.set_station_spread(n, pushes);
+            } else {
+                unknown += 1;
+            }
+        }
     }
     for l in manual {
         fold_manual(&mut net, l);

@@ -924,3 +924,76 @@ fn ltw2_malformed_entries_are_counted_unread_and_truncated_refused() {
     let valid = with_ltw2(&[(0, 2)], &[(1, 0, 1)]);
     assert!(decode_read(&valid[..valid.len() - 1]).is_err(), "truncated LTW2 refused");
 }
+
+/// T-5170: stored station spreads (`LSS1`) round-trip bit-exactly, distinguish known-empty spreads (count 0) from
+/// older saves without `LSS1` (which auto-compute once on load in `TrackWorld::new`), and reject malformed pushes.
+#[test]
+fn t5170_stored_spreads_lss1_round_trip_legacy_load_and_rejects_bad() {
+    use crate::track::wasm::TrackApi;
+    use crate::track::world::TrackWorld;
+
+    let mut api = TrackApi::new(-74.0, 40.7, true);
+    api.set_cash(1e9);
+    assert_eq!(api.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", api.issue_kinds());
+    let e = (0..api.w.net.edge_count() as u32).find(|&e| api.w.net.edge_ok(e)).unwrap();
+    assert_eq!(api.add_station_as(3, e, 2000.0, 0.0, 200, "Island".into(), 1, 2, 2000.0, 0.0), 0, "{}", api.issue_kinds());
+    let m = (0..api.w.net.node_count() as u32).find(|&n| api.w.net.node_ok(n) && api.w.net.anchor_of(n).is_some()).unwrap();
+    let orig = api.w.net.station_spread(m).unwrap();
+    assert_eq!(orig.len(), 2);
+
+    // 1. Round-trip with LSS1
+    let bytes = encode(&api.w.net);
+    let lss_pos = bytes.windows(4).position(|w| w == b"LSS1").expect("LSS1 written");
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert!(back.spreads_known);
+    assert_eq!(encode(&back), bytes, "bit-exact LSS1 round-trip");
+    let w = TrackWorld::new(back);
+    let wm = (0..w.net.node_count() as u32).find(|&n| w.net.node_ok(n) && w.net.anchor_of(n).is_some()).unwrap();
+    assert_eq!(w.net.station_spread(wm).unwrap().len(), 2);
+
+    // 2. Older save without LSS1: decodes with spreads_known = false, auto-computes once on load in TrackWorld::new
+    let legacy = bytes[..lss_pos].to_vec();
+    let (old_net, unread) = decode_read_at(&legacy, LEVEL - 1).unwrap();
+    assert_eq!(unread, 0);
+    assert!(!old_net.spreads_known);
+    assert_eq!(encode(&old_net), legacy, "legacy decode without TrackWorld does not invent LSS1");
+    let w_old = TrackWorld::new(old_net);
+    assert!(w_old.net.spreads_known);
+    let om = (0..w_old.net.node_count() as u32).find(|&n| w_old.net.node_ok(n) && w_old.net.anchor_of(n).is_some()).unwrap();
+    let legacy_spread = w_old.net.station_spread(om).unwrap();
+    assert_eq!(legacy_spread.len(), 2);
+    assert!((legacy_spread[0].d.abs() - 3.0).abs() < 1e-6 && (legacy_spread[0].l[0] - orig[0].l[0]).abs() < 1e-6);
+
+    // 3. Malformed LSS1 pushes are refused
+    let craft = |s0: f64, s1: f64, d: f64, l0: f64, l1: f64, v0: f64, v1: f64| -> Vec<u8> {
+        let mut out = legacy.clone();
+        out.extend_from_slice(b"LSS1");
+        let mut w = super::W(vec![]);
+        w.u(1); // 1 station
+        w.u(0); // node 0
+        w.u(1); // 1 push
+        w.u(0); // edge 0
+        w.u(0); // slot 0
+        w.f64(s0);
+        w.f64(s1);
+        w.f64(d);
+        w.f64(l0);
+        w.f64(l1);
+        w.f64(v0);
+        w.f64(v1);
+        out.extend_from_slice(&w.0);
+        out
+    };
+    assert!(decode(&craft(100.0, 300.0, 3.0, 100.0, 100.0, 40.0, 40.0)).is_ok());
+    for (what, bad) in [
+        ("NaN s0", craft(f64::NAN, 300.0, 3.0, 100.0, 100.0, 40.0, 40.0)),
+        ("s0 > s1", craft(400.0, 300.0, 3.0, 100.0, 100.0, 40.0, 40.0)),
+        ("huge d", craft(100.0, 300.0, 250.0, 100.0, 100.0, 40.0, 40.0)),
+        ("negative l0", craft(100.0, 300.0, 3.0, -1.0, 100.0, 40.0, 40.0)),
+        ("negative v1", craft(100.0, 300.0, 3.0, 100.0, 100.0, 40.0, -1.0)),
+        ("truncated", craft(100.0, 300.0, 3.0, 100.0, 100.0, 40.0, 40.0)[..legacy.len() + 12].to_vec()),
+    ] {
+        assert!(decode(&bad).is_err(), "LSS1 must reject {what}");
+    }
+}

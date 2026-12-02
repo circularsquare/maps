@@ -1165,6 +1165,49 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
+    // T-5170: after LTW2, stored station spread pushes (`Station::spread`), written whenever spreads are known and
+    // at least one live station is faced or has pushes (count 0 marks spreads known with no active pushes).
+    let has_faced_or_spread = net.spreads_known
+        && nodes
+            .iter()
+            .any(|&n| net.spread_node(n) == n && (net.station_faced(n) || !net.stored_spread(n).is_empty()));
+    if has_faced_or_spread {
+        let spreads: Vec<(u32, Vec<(u32, u8, crate::track::net::Push)>)> = nodes
+            .iter()
+            .filter_map(|&n| {
+                if net.spread_node(n) != n {
+                    return None;
+                }
+                let ps: Vec<(u32, u8, crate::track::net::Push)> = net
+                    .stored_spread(n)
+                    .iter()
+                    .filter_map(|&p| {
+                        let ei = edge_id.get(p.piece as usize).copied().filter(|&id| id != u32::MAX && net.edge_ok(p.piece))?;
+                        let slot = net.edge_recs[p.piece as usize].slot_of(p.key)?;
+                        Some((ei, slot, p))
+                    })
+                    .collect();
+                (!ps.is_empty()).then(|| (node_id[n as usize], ps))
+            })
+            .collect();
+        w.0.extend_from_slice(b"LSS1");
+        w.u(spreads.len() as u64);
+        for (nid, ps) in spreads {
+            w.u(nid as u64);
+            w.u(ps.len() as u64);
+            for (ei, slot, p) in ps {
+                w.u(ei as u64);
+                w.u(slot as u64);
+                w.f64(p.s[0]);
+                w.f64(p.s[1]);
+                w.f64(p.d);
+                w.f64(p.l[0]);
+                w.f64(p.l[1]);
+                w.f64(p.v[0]);
+                w.f64(p.v[1]);
+            }
+        }
+    }
     w.0
 }
 

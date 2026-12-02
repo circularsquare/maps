@@ -245,15 +245,15 @@ impl TrackWorld {
 
     /// T-3972: how far past station `n`'s platforms its passing tracks must run for the S of its spread with them and
     /// `SPREAD_CLEAR_M` past that (g4 b: the turnouts go outside the S), m: worked out with the tracks laid on its whole
-    /// piece (`station_spread`); 0 where its platforms take no room or it stands on a node. Refused where the spread has no
-    /// room on the whole piece.
+    /// piece (`compute_station_spread_full`); 0 where its platforms take no room or it stands on a node. Refused where
+    /// the spread has no room on the whole piece.
     fn spread_room(&mut self, n: u32, free: bool) -> Result<f64, Issue> {
         let Some((e, _)) = self.net.anchor_of(n).filter(|_| self.net.station_faced(n)) else { return Ok(0.0) };
         // (the checks `passing_windows` makes come first)
         passing_windows(&self.net, n, 0.0)?;
         let ops = self.passing_parts(n, &[e], free)?;
         let (inv, _, _) = self.apply_and_derive(Op::Batch(ops)).map_err(|v| v.into_iter().next().unwrap_or(Issue::PassingHere { node: n }))?;
-        let spread = self.net.station_spread(n);
+        let spread = self.net.compute_station_spread_full(n, false).1;
         let _ = self.apply_and_derive(inv);
         Ok(spread?.iter().map(|p| p.l[0].max(p.l[1]) + SPREAD_CLEAR_M + 1.0).fold(0.0, f64::max))
     }

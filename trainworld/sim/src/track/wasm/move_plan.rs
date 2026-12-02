@@ -598,30 +598,49 @@ impl TrackApi {
         self.try_with_planned_view(true, |this| {
             let net = &this.w.net;
             let mut out = vec![];
-            for &(n, p) in &net.spread_all().pushes {
-                let hit = touched_edges.contains(&p.piece)
-                    || touched_anchors.contains(&n)
+            let mut done: BTreeSet<u32> = BTreeSet::new();
+            for n in 0..net.node_count() as u32 {
+                if !net.node_ok(n) || net.anchor_of(n).is_none() || net.spread_node(n) != n || !net.station_faced(n) || done.contains(&n) {
+                    continue;
+                }
+                let touched = touched_anchors.contains(&n)
                     || touched_nodes.contains(&n)
-                    || net.anchor_of(n).is_some_and(|(e, _)| touched_edges.contains(&e));
-                if !hit {
+                    || net.anchor_of(n).is_some_and(|(e, _)| touched_edges.contains(&e))
+                    || net.stored_spread(n).iter().any(|p| touched_edges.contains(&p.piece));
+                if !touched {
                     continue;
                 }
-                let len = net.edge_len[p.piece as usize];
-                let Some(t) = net.piece_tracks(p.piece).position(|t| net.track(t).key == p.key) else { continue };
-                if len <= 0.0 {
-                    continue;
+                let (cluster, res, _) = net.compute_station_spread_full(n, false);
+                let leader = cluster.first().copied().unwrap_or(n);
+                for &m in &cluster {
+                    done.insert(m);
                 }
-                out.extend([
-                    n as f64,
-                    p.piece as f64,
-                    t as f64,
-                    p.s[0] / len,
-                    p.s[1] / len,
-                    p.d,
-                    p.l[0] / len,
-                    p.l[1] / len,
-                    0.0, // planned overlay (drawn as blueprint)
-                ]);
+                let Ok(pushes) = res else { continue };
+                for p in pushes {
+                    let hit = touched_edges.contains(&p.piece)
+                        || touched_anchors.contains(&leader)
+                        || touched_nodes.contains(&leader)
+                        || net.anchor_of(leader).is_some_and(|(e, _)| touched_edges.contains(&e));
+                    if !hit {
+                        continue;
+                    }
+                    let len = net.edge_len[p.piece as usize];
+                    let Some(t) = net.piece_tracks(p.piece).position(|t| net.track(t).key == p.key) else { continue };
+                    if len <= 0.0 {
+                        continue;
+                    }
+                    out.extend([
+                        leader as f64,
+                        p.piece as f64,
+                        t as f64,
+                        p.s[0] / len,
+                        p.s[1] / len,
+                        p.d,
+                        p.l[0] / len,
+                        p.l[1] / len,
+                        0.0, // planned overlay (drawn as blueprint)
+                    ]);
+                }
             }
             Ok(out)
         })

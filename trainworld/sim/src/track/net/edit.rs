@@ -288,6 +288,7 @@ impl Network {
             }
         }
         self.touch.edges.push(id);
+        *self.spread_index.borrow_mut() = None;
         if old.as_ref().is_some_and(|o| o.kind.is_busway()) || self.edge_alive[id as usize] && self.edge_kind[id as usize].is_busway() {
             self.touch.busways = true;
         }

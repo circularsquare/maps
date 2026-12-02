@@ -89,9 +89,14 @@ impl Network {
             r.nodes.clone()
         });
         if rest.is_empty() {
-            self.stations[i] = None;
+            if let Some(old) = self.stations[i].take() {
+                for p in &old.spread {
+                    self.touch.spread_edges.push(p.piece);
+                }
+            }
             self.station_free.push(s.0);
         }
+        *self.spread_index.borrow_mut() = None;
         rest
     }
     /// Stop node `n`'s platforms with their ids (T-4517, T-5041: in list order; legacy by-axis stations hold along
@@ -792,13 +797,14 @@ impl Network {
                     nodes.extend(self.leave_station(node));
                 }
                 self.claim_station(s);
-                let mut members = self.stations[s as usize].take().map_or(vec![], |r| r.nodes);
+                let (mut members, spread) = self.stations[s as usize].take().map_or((vec![], vec![]), |r| (r.nodes, r.spread));
                 if let Err(k) = members.binary_search(&node) {
                     members.insert(k, node);
                 }
                 nodes.extend(members.iter().copied());
-                self.stations[s as usize] = Some(Station { nodes: members, name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road });
+                self.stations[s as usize] = Some(Station { nodes: members, name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road, spread });
                 self.node_station[i] = s;
+                *self.spread_index.borrow_mut() = None;
                 // (a middle to the mm, as the save holds it)
                 let round = |a: PlatformAt| match a {
                     PlatformAt::On { piece, key, mid, face } => PlatformAt::On { piece, key, mid: (mid * 1000.0).round() / 1000.0, face },
@@ -842,6 +848,23 @@ impl Network {
             self.touch_node(n);
         }
         Ok(old)
+    }
+
+    /// T-5170: replace station `node`'s stored spread pushes (`Station::spread`), recording old and new push pieces
+    /// in `touch.spread_edges` so lines running on them are re-timed; returns the previous pushes.
+    pub fn set_station_spread(&mut self, node: u32, pushes: Vec<Push>) -> Vec<Push> {
+        let Some(st) = self.station_mut(node) else { return vec![] };
+        if st.spread == pushes {
+            return st.spread.clone();
+        }
+        let new_pieces: Vec<u32> = pushes.iter().map(|p| p.piece).collect();
+        let old = std::mem::replace(&mut st.spread, pushes);
+        for p in &old {
+            self.touch.spread_edges.push(p.piece);
+        }
+        self.touch.spread_edges.extend(new_pieces);
+        *self.spread_index.borrow_mut() = None;
+        old
     }
 
     /// How far a station's platform reaches along each of its edges.
@@ -954,31 +977,8 @@ impl Network {
                 }
             }
         }
-        // T-3976: room to push the tracks apart for its platforms between them (T-4829: as laid now and as Construct will
-        // lay them, so Construct never meets a spread with no room it took on)
-        let own_spread = match self.station_spread(n) {
-            Ok(laid) => {
-                if self.station_planned(n) {
-                    match self.station_spread_as(n, true) {
-                        Ok(planned) => Some((laid, Some(planned))),
-                        Err(i) => {
-                            out.push(i);
-                            None
-                        }
-                    }
-                } else {
-                    Some((laid, None))
-                }
-            }
-            Err(i) => {
-                out.push(i);
-                None
-            }
-        };
-        // and not so as to take it from a station near it: a platform in another station's S zone leaves that spread no room
-        if !self.edge_vert(e).is_empty() && self.edge_ok(e) && self.spread_blocked_with(n, e, mid, own_spread) {
-            out.push(Issue::NoRoomToSpread { node: n });
-        }
+        // T-5170: station spreads are computed and validated only on platform edits (`TrackWorld::apply_rerouted`),
+        // never re-validated by unrelated track edits touching this piece.
         let half = self.platform_len(n) as f64 / 2.0;
         let (a, b) = (mid - half, mid + half);
         let len = self.edge_len[e as usize];

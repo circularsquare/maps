@@ -790,6 +790,16 @@ impl TrackApi {
                 }
             }
         }
+        // T-5170: carry stored spread pushes across the joined pieces onto `e` at apply time (so multiple joins in one
+        // batch compose sequentially without overwriting each other).
+        let parts: Vec<(u32, bool, f64, f64, Vec<(u8, u8)>)> = order
+            .iter()
+            .map(|&(p, flip, recs, off, _)| {
+                let map = recs.recs().iter().map(|r| (r.key, joined_key(recs, r.key, flip))).collect();
+                (p, flip, net.edge_len[p as usize], off, map)
+            })
+            .collect();
+        ops.push(Op::JoinSpread { target: e, parts });
         for &(o, which, _) in sides.iter().flatten() {
             ops.push(Op::Edge { id: o, data: None });
             ops.push(Op::Node { id: net.end_node(o, which), data: None });

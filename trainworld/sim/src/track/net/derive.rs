@@ -21,7 +21,7 @@ impl Network {
 
     pub fn take_touch(&mut self) -> Touch {
         let mut t = std::mem::take(&mut self.touch);
-        for v in [&mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.schedules, &mut t.weekend, &mut t.backs] {
+        for v in [&mut t.nodes, &mut t.edges, &mut t.stations, &mut t.lines, &mut t.schedules, &mut t.weekend, &mut t.backs, &mut t.spread_edges] {
             v.sort_unstable();
             v.dedup();
         }
@@ -42,24 +42,9 @@ impl Network {
     /// Rebuild what the touched inputs feed: edge geometry and grid, node ports, crossings, the
     /// edge-to-lines index and broken flags. `t` is the touch record (from `take_touch`).
     pub fn derive(&mut self, t: &Touch) -> Derived {
-        self.derive_with(t, true)
-    }
-
-    /// T-5124: `derive`, with `eager_spread` false skipping `spread_all()` (for temporary sketches and rollbacks
-    /// whose callers discard `Derived::moved` and restore the previous `spread_cache`).
-    pub fn derive_with(&mut self, t: &Touch, eager_spread: bool) -> Derived {
         let mut d = Derived::default();
-        // (T-4828: any edit can move a station's spread: its platforms, its pieces or those beside them)
-        let spread_was = self.spread_cache.get_mut().take();
-        let track_box = eager_spread && spread_was.is_some();
-        let (mut bx0, mut by0, mut bx1, mut by1, mut k_max) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, 1.0f64);
-        let mut add_box = |b: [f64; 4], k: f64| {
-            bx0 = bx0.min(b[0]);
-            by0 = by0.min(b[1]);
-            bx1 = bx1.max(b[2]);
-            by1 = by1.max(b[3]);
-            k_max = k_max.max(k);
-        };
+        // T-5170: drop flat spread index so it rebuilds from stored `Station::spread` when next queried.
+        *self.spread_index.get_mut() = None;
         let mut edges = t.edges.clone();
         for &n in &t.nodes {
             if (n as usize) < self.node_count() {
@@ -79,12 +64,6 @@ impl Network {
             let mut was = None;
             if old.len > 0 {
                 let p = self.pieces.get(old).to_vec();
-                if track_box {
-                    for pc in &p {
-                        let b = pc.bbox_part(0.0, pc.plen);
-                        add_box(b, self.k_at((b[1] + b[3]) * 0.5));
-                    }
-                }
                 self.grid.remove(e, &p);
                 was = Some((p, self.verts.get(self.edge_vert[i]).to_vec(), self.edge_len[i], self.edge_time[i]));
             }
@@ -105,12 +84,6 @@ impl Network {
                 continue;
             }
             let f = self.fit_edge(e, &self.edge_vertices(e));
-            if track_box {
-                for pc in &f.pieces {
-                    let b = pc.bbox_part(0.0, pc.plen);
-                    add_box(b, self.k_at((b[1] + b[3]) * 0.5));
-                }
-            }
             let (wet, ground, cross) = self.ground_along(&f, self.edge_kind[i].spec().road_crossings);
             self.edge_len[i] = f.len;
             self.edge_cost[i] = self.edge_price(i, &f.vert, &wet, &ground, &cross);
@@ -288,53 +261,11 @@ impl Network {
             }
         }
         self.maybe_compact();
-        // T-4940: a line on a track whose S moved runs other times. The spread is worked out now wherever one may have
-        // changed, so the next edit has the one before it (none was ever asked for: every spread counts as new).
-        // T-5124: update incrementally from `spread_was` so untouched stations keep their cached spreads; skip entirely
-        // when `!eager_spread` (temporary sketches and rollbacks).
-        if eager_spread {
-            let any_new = t.stations.iter().chain(&nodes).any(|&n| self.node_ok(n) && self.station_faced(n));
-            if let Some(prev) = spread_was {
-                if !prev.by_node.is_empty() || any_new {
-                    if track_box {
-                        for &e in &recut {
-                            if self.edge_ok(e) {
-                                for pc in self.edge_pieces(e) {
-                                    let b = pc.bbox_part(0.0, pc.plen);
-                                    add_box(b, self.k_at((b[1] + b[3]) * 0.5));
-                                }
-                            }
-                        }
-                        for &n in nodes.iter().chain(&t.stations) {
-                            if (n as usize) < self.node_count() {
-                                let (x, y) = (self.node_x[n as usize], self.node_y[n as usize]);
-                                add_box([x, y, x, y], self.k_at(y));
-                            }
-                        }
-                    }
-                    let region = bx0.is_finite().then(|| {
-                        let pad = 1500.0 * k_max;
-                        ((bx0 + bx1) * 0.5, (by0 + by1) * 0.5, (bx1 - bx0) * 0.5 + pad, (by1 - by0) * 0.5 + pad)
-                    });
-                    let mut touched_nodes = nodes.clone();
-                    touched_nodes.extend_from_slice(&t.stations);
-                    touched_nodes.sort_unstable();
-                    touched_nodes.dedup();
-                    let now = self.spread_update(prev.clone(), &edges, &touched_nodes, region);
-                    if !std::sync::Arc::ptr_eq(&prev, &now) {
-                        d.moved.extend(spread::changed_pieces(&prev, &now));
-                        d.moved.sort_unstable();
-                        d.moved.dedup();
-                    }
-                } else {
-                    self.restore_spread_cache(Some(prev));
-                }
-            } else {
-                let now = self.spread_all();
-                d.moved.extend(spread::changed_pieces(&Default::default(), &now));
-                d.moved.sort_unstable();
-                d.moved.dedup();
-            }
+        // T-5170: pieces whose stored station spreads changed need lines on them re-timed.
+        if !t.spread_edges.is_empty() {
+            d.moved.extend_from_slice(&t.spread_edges);
+            d.moved.sort_unstable();
+            d.moved.dedup();
         }
         d.edges = edges;
         d.nodes = nodes;
