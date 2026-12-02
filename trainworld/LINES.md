@@ -9,7 +9,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - quad-track | AA/BB quad track | Splitting a double into a four-track stretch and back, and choosing which pair a line stops on. Stage 1 (per-direction stops) landed 2026-11-16; the rest is paused until the track rework (T-3444) is discussed. | update:track-stations
 - track-kinds | What single, double and quad mean | One clear picture of single, double and quad track and where crossovers come from, for players and for us. Her answers are recorded and it is parked until she reopens it. | update:track-stations
 - single-track | Single and double track fixes | Bugs and rough edges on single and one-way track, and on doubling up, mostly from player reports. | update:track-stations | done:2026-11-30
-- stops | Stops and stop order | Which stations a line stops at and in what order: stopping twice at one station, reordering, waypoints. | update:track-stations
+- stops | Stops and stop order | Which stations a line stops at and in what order: stopping twice at one station, reordering, waypoints. | update:track-stations | done:2026-12-02
 - station-placement | Station placement | Placing stations: room on ramps, snapping to a good spot, clearer refusals, the name a new station shows. | update:track-stations
 - track-drawing | Track drawing tool | Drawing and dragging track: curves, ramps, bridges, snapping, and copying blueprints. | update:track-stations
 - track-rework | Track rework | Tracks, platforms and stations rebuilt as records: every track its own, stations that don't cut track, any count of tracks, on the tw/track branch (T-3444). | update:track-stations
@@ -25,7 +25,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 - timetables | Timetables | Timetables and better scheduling: the schedule panel, weekend and rush hour service, trains meeting on single track. | update:scheduling-fares
 - passing-tracks | Passing and overtakes | Expresses passing locals: passing loops, holds that line up both ways, three-speed lines. | update:scheduling-fares
-- trains-drawn | Trains drawn sensibly | Trains on the map should never pass through each other or run far behind their timetable. | update:scheduling-fares
+- trains-drawn | Trains drawn sensibly | Trains on the map should never pass through each other or run far behind their timetable. | update:scheduling-fares | done:2026-12-01
 - line-rates | Line rates | How a line's trains an hour settle when lines share track, and the bugs where that drifts. | done:2026-11-29
 - fares | Fares | Fare levels and fare controls, starting with high-speed lines losing money. | update:scheduling-fares
 - money | Money history | Money over time: per-line history, bus money by region, and how much of it a save keeps.
@@ -52,7 +52,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 - schematic | Better schematic | The schematic map as a whole: layout on big maps, city centres, buses and ferries, settings. | done:2026-12-01
 - schematic-rivers | Schematic rivers and water | Rivers drawn as one course on the right side of stations, and sea where it really is. Paused by her.
 - schematic-layout | Schematic layout fixes | Smaller layout faults: crossings and parallel lines lost, stations on the wrong side, names at busy stations.
-- schematic-speed | Schematic speed | How long the schematic takes to draw on big maps like all of Japan.
+- schematic-speed | Schematic speed | How long the schematic takes to draw on big maps like all of Japan. | done:2026-12-01
 
 ## Community and accounts {area:community}
 
@@ -83,7 +83,7 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 
 ## Ops and code health {area:ops}
 
-- board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-11-28
+- board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-12-01
 - code-health | Code health | Findings of the weekly code health review (docs/code-health.md) worth fixing. | done:2026-12-01
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
