@@ -78,3 +78,14 @@ meanwhile.
 - Her words: 11-30 21:18 (on `905cf088`): "double track seems to now be drawn differently from other track. like double track still gets thickening as we zoom out. would rather have its appearance match, say, how quad track looks when we zoom out. im talking about bare track, no lines or anyhting on it. on level/speed/profit mode actually it seems to be reversed, double track gets less thickening while individual tracks of a quad track are thick. would rather have them both look thin."
 - Claimed fixes: `T-4704`, `T-5068` (11-30), `T-5130` (`098c0437d` + `1773bbea6`, 12-01). **Closed 12-01** — Anita confirmed on `8800` (`b3c985c0`): "5130 looks great now".
 - Why `T-5068` missed: only removed `G + 1.0` floor on `F_MEMBER` (3+ tracks/`apart`), leaving normal bare double on the old solid-pair path, and reversed on Level/Speed/Profit (`wLine`). `T-5130` unified `bareOpen` tracks down to `G = 4 px` in `rendererDraw.ts` and `rendererShaders.ts`.
+
+## Waypoint placement silently does nothing and plays success pop sound
+
+- Her words: 12-02 15:20Z: "also sometimes waypoint placement still just doesnt place the waypoint, though it doesnt show a rejection / reason why, and it makes the success 'pop' sound. we shouldn't play the sucess sound if it didn't actually place a waypoint.."
+- Prior fix: `T-5158` (2026-12-01, "Show refusal notes for silent line, waypoint, and crossover knocks").
+- Current task: `T-5203` [P1] (why `T-5158` missed it: `buildSound.ts` plays `"pop"` synchronously in `beforeEdit` before the worker responds; `vias.rs` `put_line_via`/`vias_now` can silently drop a newly placed waypoint after `run_line_turnbacks` while returning `r === 0`; exact-mode Shift+click fallthrough).
+
+## Exact stops force-redirecting clicked platform to opposite track (T-5199 repeat)
+- Prior fix: `T-5199` (2026-12-02, "Never override picked platform in Exact stops and Pick platforms mode", `fb961cfa4`).
+- Her words: 12-02 15:24 (on `7bfc30af5`, Tallinn Line 4): clicking south platform at `Bastioni käigud` or `Madara` in exact stops still force-redirects to the north platform (and at `Bastioni käigud` causes double track / double stop at `Kaubamaja`; `Madara` north says `"no track joins it to this line"`).
+- Filed: `T-5244`.

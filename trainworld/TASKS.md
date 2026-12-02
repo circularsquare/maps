@@ -24,17 +24,21 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Repeat (notes/repeats.md; prior T-4870, T-4991, T-5067, T-5090). Anita 11-30 on 905cf088: ghost of station box still is not consistently aligned with the track it will be on, neither are the arrows.
   - Goal: Station ghost box and platform arrows consistently align with the exact target tracks and spread; verified by Anita on 8800.
   - Other: notes/repeats.md
-- T-5186 [P2] {L:station-placement} {waits:Anita} Default 4-track direction pairing W,W,E,E vs W,E,W,E
-  - Need from Anita: Should default 4-track directions pair W,W,E,E (same-direction local/express cross-platform transfer, recommended) or keep W,E,W,E, and should 2-track Island on 4 tracks still place 2:2?
-  - Context: Sweep 1 (notes/T-5153-sweep1.md #11): T-5160 fixed 4-track Island to place two islands (2:1+2:3), while default 4-track directions remain W,E,W,E rather than W,W,E,E.
-  - Goal: Implement Anita's chosen default 4-track direction pairing and 2-track Island behavior on 4-track bundles.
-  - Other: notes/T-5153-sweep1.md
+- T-5249 [P1] {L:station-placement} Allow removing a station platform with stopping lines
+  - Context: Anita 12-02 playtest on 7bfc30af5: removing a platform is currently refused when a line stops there; it should be allowed and simply remove that stop from the line.
+  - Goal: Permit removing a platform that lines stop at, dropping affected stops cleanly (or re-assigning to another platform at the station if appropriate) and keeping undo intact.
+- T-5253 [P1] {L:station-placement} Unify station ghosts with plain rectangles and faint platforms
+  - Context: Anita 12-02 playtest on 582968fbb (Koidu & Lillekula shots): station ghost flips top/bottom vs actual placement on 4-track side platform, middle-third thicker cap is confusing, and refused red ghost jumps to center/default width.
+  - Goal: Draw unified sim-driven plain-rectangle station ghosts with faint gray platforms, matching actual side placement and preserving hovered shape/track when refused red.
+- T-5254 [P1] {L:station-placement} Allow outer single-platform station without spreading on wider bundles (taking, 2026-12-02, agent outer-single-platform)
+  - Context: Anita 12-02 playtest on 582968fbb (Lillekula shot): placing a 1-platform station on the outside of the outermost track of a 4-track bundle with a middle island refuses with No room to spread out tracks here despite requiring zero spreading.
+  - Goal: Allow gluing a single-platform station directly onto the outside of an outermost track without triggering spread checks or NoRoomToSpread.
+- T-5258 [P1] {L:station-placement} Offer legacy station redraw modal only once per save (taking, 2026-12-02, agent legacy-redraw-once)
+  - Context: Anita 12-02 playtest on 582968fbb: after clicking Redraw all (with 3 legacy stations unable to fit), reloading the save pops up the Redraw legacy stations modal again for the remaining 3.
+  - Goal: Remember per save once the player has answered or attempted the legacy station redraw prompt so it is offered at most once.
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
   - Other: notes/track-single-unit.md; notes/T-4758.md "Single track is the only real unit"
-- T-4830 [P1] {L:track-rework} Rules left keyed on track count
-  - Context: After the 0.5 track stages: a read-only pass over master for rules still branching on a piece's count or on which piece a track is on. Each one left is a listed exception or a new task.
-  - Other: notes/T-4758.md "The test, for every brief"
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
   - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
@@ -241,6 +245,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
   - Other: notes/T-4373.md
+- T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
+  - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
+  - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
   - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
   - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
@@ -527,6 +534,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
 - T-3858 [P4] {L:map-look} Station logo or paint
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
+- T-5234 [P1] {L:map-look} {after:T-5223} Play construct sound when stop edits build auto-crossovers
+  - Context: Playtest 12-02 pm #19: finishing a line stop edit that constructs auto-built crossovers plays no build sound.
+  - Goal: Trigger construct sound in afterEditSound whenever finalizeLineCrossovers builds one or more crossovers.
+  - Other: notes/playtest-2026-12-02-pm.md
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -544,26 +555,19 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5193 [P3] {L:track-drawing} Name one-way direction mismatch in unreachable branch message
-  - Context: Sweep 2 (sweep2-8800.md #6): branching onto an opposite one-way track refuses with 'The track doesn't go there' instead of blaming direction.
-  - Goal: Opposite-direction branch refusals explain the one-way direction mismatch.
-  - Other: artifacts/trainworld/claude-play/sweep2-8800.md
-- T-5194 [P1] {L:track-drawing} Join each single-track leg to its picked multi-track slot
-  - Context: Sweep 2 Gemini (notes/T-5153-sweep2-gemini.md #1): aiming at slot 0 then slot 1 at a double-track end toggles snap.pick.slot in UI, yet both placed legs attach to the same slot and direction.
-  - Goal: Rejoining two single-track legs into a multi-track end connects each leg to its selected slot.
-  - Other: notes/T-5153-sweep2-gemini.md
-- T-5196 [P3] {L:track-drawing} Fix street-snapped tram water loop and dual-pair tail crossovers
-  - Context: Sweep 2 Gemini (notes/T-5153-sweep2-gemini.md #3, #4, #5): street-snapped tram loops a full city block across Pulaski Bridge, tram bar omits ramp toggle, and dual-pair 4-track tail crossover silently refuses.
-  - Goal: Street tram crosses bridges directly and dual-pair tail crossovers or tram ramp messages behave cleanly.
-  - Other: notes/T-5153-sweep2-gemini.md
+- T-5235 [P1] {L:track-drawing} Fix broken zoomed-out line segments over crossovers (taking, 2026-12-02, agent zoomed-out-crossover-lines)
+  - Context: Anita 12-02 13:25 screenshot (Tallinn Manufaktuuri): when zoomed out, colored line segments look broken and clunky where lines cross over crossovers.
+  - Goal: Draw smooth unbroken line segments across crossovers at zoomed-out zoom levels without visual gaps or kinks.
+- T-5245 [P1] {L:track-drawing} Show X and Y flat-junction markers while placing track (taking, 2026-12-02, agent flat-junction-marks-placing-fix)
+  - Context: Anita 12-02 playtest on 7bfc30af5: bring back always-visible flat-junction X and Y markers specifically while placing track, while keeping active-running-lines-only visibility outside track placement.
+  - Goal: Show all flat-crossing X and merge Y markers while a track-placement tool is active, plus active-line-restricted junctions at all times.
+- T-5262 [P1] {L:track-drawing} Systematically detect and fix line-drawing jumps across junctions
+  - Context: Anita 12-02 playtest on 582968fbb: olive line visually jumps off a merged diagonal single rail; given repeated line-jump bugs, build a systematic detector for rendered polyline discontinuities and fix the underlying causes generally.
+  - Goal: Add a check detecting rendered line polyline jumps across junctions/merges/offset tracks and fix the general line-drawing discontinuity causes.
 - T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward
   - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
   - Other: Design notes/T-3373-B-plan.md (9 stages, 24-40 h); C (shared memory, 60-100 h) only if it would help noticeably. notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
-- T-4042 [P3] {L:solve-consistency} Drop the compose-afresh on a replaced worker
-  - Context: From T-1354: each worker now rebuilds its corridor book whenever the open market packs change, so T-1174's compose-afresh on a replaced worker is no longer needed.
-  - Goal: The compose-afresh removed, with a late-pack load still equal to a normal one.
-  - Other: notes/T-1354.md
 - T-3523 [P3] {L:open-source} Make the public repo the real one
   - Context: Your pad, 2026-11-17: with many pull requests, applying them is clunky, and contributors can't see what we're already working on. You chose 2026-11-17: "lets work on making the public repo the real one. we can do it some time after 0.4 publish." About 1-2 days: private notes and tooling split out, every commit public.
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it. The design goes to you before it is built.
@@ -594,22 +598,53 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Repeat fix landed (dead-end double-track island stations now anchor and part tracks). Waiting for Anita to confirm on 8800 (notes/repeats.md).
   - Goal: Island station placed at the dead end of a double track spreads the tracks around the island; verified by Anita on 8800.
   - Other: notes/repeats.md
-- T-5195 [P2] {L:track-rework} Match Pick platforms hover promise to reachable track check
-  - Context: Sweep 2 Gemini (notes/T-5153-sweep2-gemini.md #2): on a 4-track trunk with unlinked pairs, hovering an unreachable platform promises Add a stop at this platform then knocks on click.
-  - Goal: Platform pick hovers refuse or select a reachable platform rather than promising an unreachable add.
-  - Other: notes/T-5153-sweep2-gemini.md
+- T-5213 [P1] {L:track-rework} Build opt-in 0.5 beta channel with cloned saves
+  - Context: Anita (12-02) approved all 5 choices: `/trainsworld/beta/`, on-demand 0.4 save cloning under fresh cloud IDs (kept separate at 0.5 launch so nobody loses progress), shared UI settings, unranked beta, and 0.4.7.2 changelog opt-in banner via `beta.json`. Split into T-5214..T-5217.
+  - Goal: Players can opt into `/trainsworld/beta/` from 0.4 with 0.4 saves safely cloned and untouched, plus beta-tagged feedback.
+  - Other: notes/T-4706.md; DECISIONS.md 2026-12-02
+- T-5217 [P2] {L:track-rework} Prepare 0.4.7.2 changelog opt-in banner gated by beta.json (taking, 2026-12-02, agent beta-opt-in-banner)
+  - Context: Stage 4 of T-5213 (DECISIONS 12-02): prepare tiny 0.4.7.2 hotfix on origin/tw/hotfix471 adding a v0.5 Beta opt-in banner in Changelog and StartMenu (explaining on-demand save cloning) gated by /trainsworld/beta.json, plus Open-in-beta link on newer Community shares. Hold publish until Anita says beta is ready.
+  - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
+  - Other: notes/T-4706.md; notes/T-5217.md
+- T-5228 [P1] {L:track-rework} Fix intermediate terminal pooling when through lines share track (taking, 2026-12-02, agent fulton-terminal-pooling)
+  - Context: Playtest 12-02 pm #11 (Fulton Complex): N1 runs through tracks 1-2 while N and N2 turn on track 2 only; verify whether terminal capacity pooling drops when through lines share track and 3rd-track bay turnbacks.
+  - Goal: Ensure intermediate terminal capacity pooling handles shared through lines correctly and verify easy 3rd-track bay turnback behavior.
+  - Other: notes/playtest-2026-12-02-pm.md
+- T-5232 [P1] {L:track-rework} Allow Delete and Branch on bare track beside staggered stations
+  - Context: Playtest 12-02 pm #15: staggered station on lower tracks blocks Delete and Branch on bare northern tracks and shows Only the track at the platform alert.
+  - Goal: Scope station anchor checks per slot, allow bare-track Delete/Branch, and remove the alert so clicking a platform deletes it.
+  - Other: notes/playtest-2026-12-02-pm.md
+- T-5238 [P1] {L:track-rework} Fix unsolicited terminal crossover, tram ramp marker, and target speed
+  - Context: Claude playtest sweep3 (sweep3-ddb26f1f.md) Bugs 4, 6 and Nit 1 on 8800: terminal creates an unsolicited crossover blueprint, deleting tram leaves ramp marker behind, and tram Advanced defaults Target max speed to 160 km/h while limit reads 75 km/h.
+  - Goal: Stop unsolicited terminal crossover blueprints, remove ramp markers on tram delete, and default tram Advanced target max speed to tram limit.
+  - Other: artifacts/trainworld/claude-play/sweep3-ddb26f1f.md
+- T-5240 [P1] {L:track-rework} Allow Add a track beside stations without shifting existing tracks
+  - Context: Anita 12-02 playtest on 8800: Add a track refuses with additional track cant fit at a double-track station even with open space on the sides; adding a track should always succeed on the outside clear of the station box.
+  - Goal: Place added track offset clear of the station platform box without moving existing tracks, allowing same-level track overlap as flat crossings.
+- T-5244 [P1] {L:track-rework} Fix exact-stop south-to-north redirect, double Kaubamaja stop, and Madara refusal (taking, 2026-12-02, agent exact-stops-stage1)
+  - Context: Anita 12-02 playtest on 7bfc30af5 (repeat of T-5199, Tallinn save): clicking Bastioni kaigud south platform in exact stops force-redirects to north, runs the same track twice and stops twice at one-way Kaubamaja; Madara north says no track joins while south redirects to north.
+  - Goal: Exact-stop clicks never reassign to the opposite platform, never double-route/double-stop Kaubamaja, and accept reachable Madara north platform.
+  - Other: notes/repeats.md
+- T-5255 [P1] {L:track-rework} Fix 4-track double extension dots, outer-pair gating, and refusal messages
+  - Context: Anita 12-02 playtest on 582968fbb: hovering 4-track loose end shows 1 dot instead of 2; outer-pair parting pinches tracks together even at 16 m spacing, overrides normal adjacent double extension, and gives vague 'Draw a longer segment to reach those tracks' on slopes.
+  - Goal: Show 2 yellow dots on hover, lock chosen adjacent tracks on click, gate outer-pair parting off by default, and separate slope vs S-curve refusal text.
+- T-5260 [P1] {L:track-rework} Allow manual crossovers right next to stations across spread tapers
+  - Context: Anita 12-02 playtest on 582968fbb: drawing a manual crossover right past an island station end refuses with 'The new track would run on top of existing track' instead of fitting a crossover across the station taper.
+  - Goal: Always allow fitting a manual crossover right next to a station (including across end nodes and spread tapers) without false track-overlap refusals.
+- T-5261 [P1] {L:track-rework} Allow 1-segment single-track tail merge without teleporting blueprint
+  - Context: Anita 12-02 playtest on 582968fbb: drawing a single track from an island station's left rail to merge onto a single tail track on the right teleports the existing bottom blueprint onto the left rail instead of merging cleanly in one segment.
+  - Goal: Never redraw or teleport already placed track blueprints when drawing new track, and allow merging a second single track into a tail track in one segment.
+- T-5263 [P1] {L:track-rework} Enforce Exact stops rules and fix duplicate or numberless bubbles
+  - Context: Anita 12-02 playtest on 582968fbb (Kiuru shots): exact stops showed a filled dot with chevron and no number, refused removing it ('no track joins these stations in this order'), showed stop 3 twice, and auto-added duplicate same-platform stops.
+  - Goal: Always allow removing stops, never auto-add or auto-remove in Exact mode, ban duplicate same-platform stops except explicit Add-a-stop-after, and ensure unique numbered active bubbles.
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
   - Other: Stage 4 reuses the sim parts of GabrielMoraez's PR 13 (per-line calendar, crowding and running cost per kind of day, fleets sized to the busiest day, tests), credited; the PR itself is not merged (notes/pr-survey-2026-11-16.md). notes/T-3346.md
-- T-4986 [P1] {L:quad-track} Line shares as hidden rows of one line
-  - Context: From T-3970, in 0.5: a line on several tracks each way runs one share per track. Your 11-30 pick (option C): each share is a hidden line row the sim remakes at every edit, undo and load, never shown or in undo, saved only for its rates. Stages T-5001 to T-5005.
-  - Goal: No second line the player ever sees; a 6-track line runs 3 shares; quad saves and NYC figures unchanged.
-  - Other: notes/T-3970.md
-- T-5005 [P1] {L:quad-track} Shares on and the hidden twin removed
-  - Context: Stage 6 of T-4986. Shares on by default; twin_ops, twin_data, pin_twin_phases, the Twin type and the switch's two-pairs wording go (new wording yours to check, notes call 4); docs and wiki follow.
-  - Goal: No twin left in sim or app; baseline and NYC figures identical; a 6-track line runs 3 shares.
-  - Other: notes/T-4986.md "Stages"
+- T-5223 [P1] {L:timetables} Add auto-space alert and schedule edit pop sounds (taking, 2026-12-02, agent schedule-sound-alerts-opus)
+  - Context: Playtest 12-02 pm #5: Space trains evenly with other lines does nothing silently when already spaced or no overlap, and offset/auto-space adjustments lack pop sound.
+  - Goal: Alert explains why when auto-space cannot change anything, and pop sound plays on auto-space, offset nudge, and train shift edits.
+  - Other: notes/playtest-2026-12-02-pm.md
 - T-3320 [P4] {L:real-networks} Berlin RE5 dropped off the graph
   - Context: After T-3285, hop 3 of 8 routes 7.1 km off the relation's shape, so RE5 falls to a straight line.
   - Other: notes/T-3265.md.
@@ -625,6 +660,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: The tsconfig part is done (T-3443). Left: about 125 lines of ?debug probes in main.ts, URL parameters read in 28 files, ten unused CSS classes.
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
+- T-5211 [P2] {L:cleanup} {after:0.5 track rework} Run pre-0.5 text and translation sweep across all locales
+  - Context: Anita (12-02): before the 0.5 release (and as standard practice before every big update), run a full text and translation sweep so no new strings, context keys, or locale translations are missed.
+  - Goal: Zero i18n.mjs faults, all new 0.5 UI strings translated across all 16 locales, and player-facing wording audited.
+  - Other: DECISIONS.md 2026-12-02
+- T-5212 [P3] {L:cleanup} Investigate localized CJK font selection for Chinese text
+  - Context: Anita (12-02): Max Xiong on Discord suggested localized CJK fonts and pointed out issues with the current Chinese font rendering (check Discord for exact font/character details before designing).
+  - Goal: Chinese, Japanese, and Korean locales render with proper localized CJK font glyphs rather than mismatched fallback variants.
+  - Other: notes/T-5212.md
+- T-5218 [P3] {L:cleanup} {after:0.5 publish} Approximate cross-border fare proration across countries
+  - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
+  - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
+  - Other: DECISIONS.md T-3753
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe
@@ -960,9 +1007,9 @@ Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no da
   - Context: On the real save's bundles of overlapping lines, 11 of 80 slides along them still make the ghost jump; the worker refuses some spots for reasons the page cannot see (T-691).
   - Goal: Fewer than 1 in 20 slides jump.
   - Other: notes/T-695.md (Left).
-- T-5166 [P4] {L:station-placement} Rework and re-enable draw-platform tool
-  - Context: Anita 12-01 disabled draw-platform for v0.5 (T-5162) and deferred it to P4 because it only drew rectangle station boxes. Revisit after v0.5 with a clearer design.
-  - Goal: Re-enable draw-platform once redesigned for real platform drawing.
+- T-5166 [P2] {L:station-placement} Join facing side-platform stations into island platform with 0-min transfer
+  - Context: Anita 12-02: replaces draw-platform; ideally in 0.5. When connecting two facing side-platform stations on separate tracks, offer joining into one trapezoidal/tapering island platform (min 5 m width, lengthwise overlap with standard side width on overhangs) giving 0-min cross-platform transfer.
+  - Goal: Join facing side-platform stations into a curved/trapezoidal island platform (min 5 m wide, overhangs allowed) with 0-min cross-platform transfer time.
   - Other: T-3979, T-5162
 - T-755 [P4] {L:track-drawing} No ramp room at Lake Hamana
   - Context: The traced Tokaido Shinkansen has no room for ramps there.

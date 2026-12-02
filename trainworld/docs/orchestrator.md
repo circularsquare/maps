@@ -43,7 +43,7 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 - **Track rework in parallel** (her 11-30): when landings keep conflicting, run fewer track rework agents at once and keep one or two agents on work unrelated to it.
 - **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
   feature brief until a moves-only split lands (figures to the bit).
-- **How many** (her 12-01, lowered from 4 during v0.5 feature freeze): aim for 3-10 agents running, mostly by how many cores are free. Start one when fewer than 3 run, **whatever the cores are doing**
+- **How many** (her 12-02, raised back from 3 to 4): aim for 4-10 agents running, mostly by how many cores are free. Start one when fewer than 4 run, **whatever the cores are doing**
   (agents queue on core claims, so free cores and a busy machine never stop a start), or when more than 6 cores are free in
   `cores.py list` and fewer than 8 run (her 11-29). 10 is the most without asking her. The count is the board's (`tasks.py`
   `start_candidates`, the same one the watch uses). When that rule says start and Up next has a startable task, the Stop
@@ -173,7 +173,8 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
   bench that moves when the batch didn't touch speed is noted, not chased.
 - **Never wait for Gemini during development**; quota out, skip it, and a saves review falls back to Sonnet.
 - **Release prep** (the `publish` skill): one Gemini adversarial pass over everything since the last publish, split by
-  area, given each change's Goal (not the builders' reports) and `notes/release-findings.md`; one fix round; then the
+  area, given each change's Goal (not the builders' reports) and `notes/release-findings.md`; one fix round; one full
+  text and translation sweep across all locales (Anita 12-02, `i18n.mjs` + player wording); then the
   skill's checks. Clear the list after the publish.
 
 1. **Smoke only on master** (11-24): after a batch lands (fix or revert a commit that breaks master), with 1 NYC

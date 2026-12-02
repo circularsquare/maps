@@ -19,6 +19,16 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-02 (T-5228): Through trains fill a turning platform's places and can be limited by them, though only turning trains wait there; updates T-3107.
+- 2026-12-02 (Anita): The only real track collision rules are no track overlapping a station platform at the same level, and no tracks intersecting strictly between 0 and 1 level apart. Adding a track always succeeds on the outside clear of the station box without moving existing tracks.
+- 2026-12-02 (Anita): Placed tracks (built or blueprint) never shift position when adding or deleting track; only station platform auto-spacing may move tracks, and only to make room for platform edits.
+- 2026-12-02 (Anita): Auto-built turnback crossovers should fit aggressively (tight as needed, allowing overlap with nearby track rather than refusing "No room"), and never block adding a stop when the line can already turn around farther down the track.
+- 2026-12-02 (Anita): Tram tracks share train track-building rules and controls, including showing the Advanced track-count option when placing tram track.
+- 2026-12-02 (Anita): Auto-flyovers only trigger when merging or splitting 2-track from 2-track (never off 3+ track bundles, where guessing outer pairs breaks branching off inner/side tracks; supersedes T-5220 G4). Hovering adjacent tracks of a 4-track end always extends those exact tracks; non-adjacent outer-pair parting stays off by default.
+- 2026-12-02 (Anita): Hide "Choose modes" for v0.5 (tram/ferry filtering is incomplete; polish post-0.5). Station placement ghosts use plain rectangles with faint gray platforms (drop middle-third cap), keep previous color across async preview updates to prevent flicker, and show refused ghosts at the hovered shape/track.
+- 2026-12-02 (Anita): Show flat-crossing (X) and merge (Y) markers both whenever placing track and whenever active running lines actually cross or merge at the junction (replaces hiding them during track placement).
+- 2026-12-02 (Anita): Manual crossover and branch snapping targets adjacent parallel tracks or does not snap at all; never snap to overlapping track or the empty space between tracks.
+- 2026-12-02 (Anita, T-5186): Bare 4-track defaults to W,W,E,E; merging two double tracks into a quad keeps their directions (side-by-side W,E,W,E; inner+outer W,W,E,E). A 2-track Island on a 4-track bundle places on whichever 2 tracks (side or middle) are hovered. notes/T-5153-sweep1.md
 - 2026-12-01 (Anita, T-4858, T-2240): Skip a manual per-station "Always hold locals here" toggle; rely on automatic outer-platform passing and per-track Only for. Keep shared-track and terminus queues on overtake pairs so T-2231 times stay continuous. notes/T-4858.md
 - 2026-12-01 (T-3972): Passing tracks are real outer tracks laid with platforms, cut past platforms by 20 m or spread S + 20 m; a train can be passed where another same-way track splits before the station and rejoins after. notes/T-3972.md
 - 2026-11-30 (Anita, T-5120, T-4863, T-5049): Terminal upgrades auto-build an X scissors crossover; unpaid crossovers fall back to blueprint with notice. Tail tracks are in 0.5: termini may place turnback crossovers past the station when the arrival side lacks room. notes/T-5120.md
@@ -94,6 +104,8 @@ artifacts/trainworld/T-4120/.
 - 2026-10-23 (Anita, T-1020): Snapped routes take any length (T-816's detour limit dropped) and the snap search weighs high-speed chains at 0.8 of their length (Anita: "like 20% shorter"); a free-drawn piece is capped at 500 km. notes/T-839.md
 
 ## Stations
+- 2026-12-02 (Anita): Removing a platform that a line stops at is allowed and removes that stop from the line (instead of refusing).
+- 2026-12-02 (Anita, T-5166): Same-platform island transfers take 0 minutes (replacing 2 minutes) to reward complex layouts. Connecting two facing side-platform stations may join them into one trapezoidal/tapering island platform (min 5 m width, lengthwise overlap with standard side width on overhangs), replacing the disabled draw-platform tool.
 - 2026-11-30 (Anita, T-5066, T-5067, T-5063): Side-by-side station clicks snap and merge only when aligned within 12% of platform length (otherwise staying separate), adding extra platforms on a built station as priced blueprints paid at Construct; non-adjacent platform groups draw separate boxes so bare middle tracks stay visible. notes/T-5041.md
 - 2026-11-30 (T-5034): A station click overlapping a station along the tracks side by side (one piece or pieces beside) joins it, level with its middle, rather than placing a second station beside it: separate side-by-side stations would spread twice (T-4941), need matching middles and lengths, and break the one-anchor-per-stretch order of a piece. Separate ones wait for her word. notes/T-5034.md
 - 2026-11-30 (T-4940): A spread's S runs on through plain joints where its track carries on, rather than the station joining the pieces as for its platforms (T-418): room is worked out on every state, whatever edit made it, and pieces stay one per drawn segment. notes/T-4940.md
@@ -122,6 +134,9 @@ artifacts/trainworld/T-4120/.
 - 2026-10-16 (Anita, T-534): A neighbourhood can name a station if within 3.5 km of its nearest fellow (Anita, was 3 km), so Harlem, Williamsburg and Midtown qualify; Manhattan (12 km) does not.
 
 ## Lines and scheduling
+- 2026-12-02 (Anita): In Exact stops mode, never automatically add or remove stops, always allow manually removing any stop, and disallow stopping at the same platform twice (same station on different platforms is fine; same platform twice only via explicit "Add a stop after"). Active bubbles always show a unique stop number.
+- 2026-12-02 (Anita, T-5233): Dropped loop-length slack heuristics (`CARRY_SLACK_S`, `TURN_SLACK_S`) and the 600 s terminus reversal penalty (`Arrived::Terminus`), so default routing picks the fastest path and prefers turnback crossovers over far end loops (use waypoints or exact stops for slower loops). Replaces T-3021. notes/T-5233.md
+- 2026-12-02 (Anita): In Pick platforms (exact mode), never override or shift a player's clicked platform to another track or platform; either accept the exact platform chosen or refuse with a clear reason.
 - 2026-11-30 (Anita, T-4986): A line's shares over several tracks are hidden line rows the sim remakes at every edit, undo and load (option C), never shown or saved beyond their rates. Later, not in 0.5, short-turning trains and other small variants of a line may use the same hidden rows. notes/T-4986.md
 - 2026-11-30 (Anita, T-4559): Single-train moves, the 90 s gap and auto-space went live with the real-gap waits for everyone: "switching on means spacing between trains is worked out realistically". Belgrade rail trips -3.8%, her yes; NYC's real save to the bit. notes/T-4559.md
 - 2026-11-30 (T-4552): Where two lines' trains are under 90 s apart at a shared stop, the train of the line that runs less often moves (a shift costs its own line's wait least); the player's moves and their partners stay. One 90 s for trains and trams. notes/T-4511.md
@@ -284,6 +299,7 @@ artifacts/trainworld/T-4120/.
 - 2026-11-04 (Anita, T-2450): Ferries run 32 km/h in open water (was 25), on Anita's "a little faster lol": harbour ferries a little faster than real slow ones, well under real fast ferries. Old saves' routes move to the new curve.
 
 ## Map and UI
+- 2026-12-02 (Anita): Always draw track strokes above inter-track corridor fill (including in Color track by line mode) so crossovers and branching tracks are never hidden.
 - 2026-12-01 (T-4334, T-4479..T-4482): Build tab mode gear checkboxes (Tram, Bus, Ferry; all ticked by default) live per browser in `saved.build.modes`; any world holding track, station, or line of an unticked mode keeps that mode visible everywhere so players are never stranded. notes/T-4482.md
 - 2026-12-01 (Anita): Always represent lines with line bullets (never bare line names) wherever UI lists lines for picking or filtering.
 - 2026-12-01 (Anita, T-3398): Add no new game languages after Polish and Arabic unless Anita asks, since every language multiplies ongoing translation work for future features.
@@ -505,6 +521,9 @@ artifacts/trainworld/T-4120/.
 - 2026-10-09 (Anita, T-044, T-013): Blocks are spread over their polygon by land area on 50 m pixels, replacing all at the centroid (202k New York cells, recompute 12% slower). Grain matters most in centres; adaptive cells only if performance needs it (Anita). notes/archive/t0001-0499/T-013.md
 
 ## Tooling and process
+- 2026-12-02 (Anita, T-5213): Ship v0.5 first as opt-in beta at `/trainsworld/beta/` (0.4.7.2 banner gated by `beta.json`): on-demand save cloning with fresh cloud IDs (kept separate at 0.5 launch), shared UI settings, unranked leaderboards, Community features disabled, beta-tagged feedback. notes/T-4706.md
+- 2026-12-02 (Anita): Run a general text and translation sweep (all locales, missing/stale keys, i18n check, and player-facing wording) as standard pre-release prep before every big update.
+- 2026-12-02 (Anita): Use Neon for most track rework implementation (there isn't much left and it handles the complexity best), Hydrogen for well-scoped easy tasks (small UI, wording, tooling), and Claude Opus for adversarial reviews, occasional MCP playtests, and non-track UI/design work.
 - 2026-12-01 (Anita, T-5168..T-5173, T-5164): Stations are the only things that spread tracks; track placement never moves existing track. Branches and crossovers are allowed anywhere (including S-curves) via true rail position and min-radius checks. Delete tool: Ctrl = one track only (Shift stays no-confirm); removing a platform track keeps a 4 m stub.
 - 2026-12-01 (Anita): v0.5 feature freeze: stop adding independent features unless Anita explicitly asks for them in v0.5; restrict scope to track rework and testing (playtest tools/sweeps).
 - 2026-12-01 (Anita, T-3556, T-5151): Promoted 0.5 track playtest tools, local MCP for outside agents, and Gemini/Claude real-world track playtest sweeps to P1 before 0.5; hosted MCP stays P4. notes/T-3556.md

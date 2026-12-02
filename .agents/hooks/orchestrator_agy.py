@@ -47,7 +47,7 @@ def session_start(orch, data):
     return {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
 
 
-_AGENT_START_RE = re.compile(r"\bgemini_agent\.py\s+(?:start|run)\b", re.I)
+_AGENT_START_RE = re.compile(r"\b(?:gemini_agent|claude_agent)\.py\s+(?:start|run)\b", re.I)
 
 # Hard-denied commands for every orchestrator call (GEMINI.md hard rules).
 _HARD_DENY_RE = re.compile(
@@ -66,7 +66,7 @@ _ORCH_ALLOW_RE = re.compile(
     r"(?:"
     r"cores\.py\s+(?:list|claim|release)\b|"
     r"serve\.py\b|"
-    r"trainworld[/\\]tools[/\\](?:gemini_agent|claude_audit|claude_play|handoff|tasks|reports|asks|brief|verdict|changelog|rebuildq|agent_cargo|agent_tokens|wiki_build|tell)\.py\b|"
+    r"trainworld[/\\]tools[/\\](?:gemini_agent|gemini_audit|claude_agent|claude_audit|claude_play|handoff|tasks|reports|asks|brief|verdict|changelog|rebuildq|agent_cargo|agent_tokens|wiki_build|tell)\.py\b|"
     r"\.tw-trees[/\\][a-zA-Z0-9_-]+[/\\]trainworld[/\\]tools[/\\]agent_cargo\.py\b|"
     r"trainworld[/\\]tools[/\\]ops[/\\](?:snap8800|check_resources|restart_serve|feedback|discord_reader|next_gemini_orch)\.py\b|"
     r"trainworld[/\\]board[/\\](?:watch|requests)\.py\b"
