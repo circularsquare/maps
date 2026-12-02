@@ -362,17 +362,19 @@ impl Network {
         // every rule starts from single track, a track linked onto one of a wider piece (T-4674), or two pieces of the
         // same count with different track spacing meeting end to end (T-4865)
         let linked = |j: usize| self.piece_tracks(piece(j)).any(|t| self.track(t).linked[end(j)]);
+        let spreads = self.spread_all();
         let spaced = k == 2
             && p.side[0] != p.side[1]
             && self.edge_tracks[piece(0) as usize] >= 2
             && self.edge_tracks[piece(0) as usize] == self.edge_tracks[piece(1) as usize]
             && (self.edge_recs[piece(0) as usize].recs().iter().any(|r| r.off.is_some())
-                || self.edge_recs[piece(1) as usize].recs().iter().any(|r| r.off.is_some()));
+                || self.edge_recs[piece(1) as usize].recs().iter().any(|r| r.off.is_some())
+                || spreads.pieces.contains(&piece(0))
+                || spreads.pieces.contains(&piece(1)));
         let any_active = (0..k).any(|j| single(j) || linked(j));
         if !any_active && !spaced {
             return;
         }
-        let spreads = self.spread_all();
         let push_of = |j: usize, t: TrackId| -> f32 {
             let e = piece(j);
             if !spreads.pieces.contains(&e) {
@@ -396,9 +398,18 @@ impl Network {
                 let (v0, v1) = (side_tracks(0), side_tracks(1));
                 for ((t0, o0), (t1, o1)) in v0.iter().zip(&v1) {
                     if (o0 - o1).abs() > 1e-3 {
-                        let mid = (o0 + o1) / 2.0;
-                        at.set(*t0, end(0), sign(0) * mid - push_of(0, *t0));
-                        at.set(*t1, end(1), sign(1) * mid - push_of(1, *t1));
+                        let p0 = push_of(0, *t0);
+                        let p1 = push_of(1, *t1);
+                        // Keep a spread station track fixed and ease only the unspread side to meet it (T-5230).
+                        if p0.abs() > 1e-3 && p1.abs() <= 1e-3 {
+                            at.set(*t1, end(1), sign(1) * *o0);
+                        } else if p1.abs() > 1e-3 && p0.abs() <= 1e-3 {
+                            at.set(*t0, end(0), sign(0) * *o1);
+                        } else {
+                            let mid = (o0 + o1) / 2.0;
+                            at.set(*t0, end(0), sign(0) * mid - p0);
+                            at.set(*t1, end(1), sign(1) * mid - p1);
+                        }
                     }
                 }
             }

@@ -732,3 +732,100 @@ fn t5219_held_clearance_uses_outer_track_span_for_3plus_bundles() {
     let ho = crate::track::drawn::hold_off(&held, 0.0, ends, 40.0, len, x, y, k);
     assert!(ho.abs() > 3.0, "expected 4-track outer-rail clearance (>3 m) at s=40 m, got {ho:.2} m");
 }
+
+/// T-5230: extending a spread 4-track station end auto-matches the spread track positions (and continues matching on
+/// subsequent extensions), deleting an outer track preserves every surviving track's position, and connecting a spread
+/// end to an unspread end never shifts the spread station tracks.
+#[test]
+fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
+    let mut a = api();
+    // 1. 4-track station near dead end (400, 0) with TEMPLATE_ISLAND = 2 -> asymmetric spread [12.0, 8.0, -2.0, -6.0]
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let e1 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    // TEMPLATE_ISLAND = 2 on all 4 tracks at x = 290 (platforms 190..390, 10 m from dead end 400)
+    assert_eq!(a.add_station_as(3, e1, 290.0, 0.0, 200, "S".into(), 2, 4, 290.0, 0.0), 0, "{}", a.issues());
+    let len1 = a.w.net.edge_len[e1 as usize];
+    let spread_offs = a.w.net.slot_offs_at(e1, len1);
+    assert_eq!(spread_offs.len(), 4);
+    assert!(
+        (spread_offs[0] - 12.0).abs() < 0.05 && (spread_offs[1] - 8.0).abs() < 0.05 && (spread_offs[2] + 2.0).abs() < 0.05 && (spread_offs[3] + 6.0).abs() < 0.05,
+        "expected spread [+12, +8, -2, -6] at dead end, got {spread_offs:?}"
+    );
+
+    // 2. Extend a 4-track piece e2 from the spread dead end: e1 stays fixed and e2 auto-matches [+12, +8, -2, -6]
+    let j1 = node_near(&a, 400.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j1), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let e2 = a.route_pieces[0];
+    let e1_after = a.w.net.slot_offs_at(e1, len1);
+    let e2_start = a.w.net.slot_offs_at(e2, 0.0);
+    let e2_end = a.w.net.slot_offs_at(e2, a.w.net.edge_len[e2 as usize]);
+    for (got, want) in e1_after.iter().zip(&spread_offs) {
+        assert!((got - want).abs() < 0.02, "e1 shifted: {e1_after:?} vs {spread_offs:?}");
+    }
+    for (got, want) in e2_start.iter().zip(&spread_offs) {
+        assert!((got - want).abs() < 0.02, "e2 start mismatch: {e2_start:?} vs {spread_offs:?}");
+    }
+    for (got, want) in e2_end.iter().zip(&spread_offs) {
+        assert!((got - want).abs() < 0.02, "e2 end mismatch: {e2_end:?} vs {spread_offs:?}");
+    }
+    let e2_stored: Vec<Option<i16>> = a.w.net.edge_recs[e2 as usize].recs().iter().map(|r| r.off).collect();
+    assert_eq!(e2_stored, vec![Some(1200), Some(800), None, None], "e2 stores spread offsets");
+
+    // 3. Continuing a 2nd 4-track piece e3 from e2's far end keeps the same spread offsets
+    let j2 = node_near(&a, 1000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, j2), free(1600.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let e3 = a.route_pieces[0];
+    assert_eq!(a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), e2_stored, "e3 continues spread offsets");
+
+    // 4. Delete the outermost north track (slot 0, +12 m) of e3: surviving 3 tracks stay at [+8, -2, -6] (zero shift)
+    assert_eq!(a.delete_tracks(&[e3], &[0]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_tracks[e3 as usize], 3);
+    assert_eq!(
+        a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(),
+        vec![Some(800), Some(-200), Some(-600)],
+        "outer delete keeps remaining 3 tracks' offsets"
+    );
+    let e3_drawn = a.w.net.slot_offs_at(e3, 0.0);
+    for (got, want) in e3_drawn.iter().zip([8.0, -2.0, -6.0]) {
+        assert!((got - want).abs() < 0.02, "e3 remaining 3 shifted: {e3_drawn:?}");
+    }
+    let e2_after_del = a.w.net.slot_offs_at(e2, a.w.net.edge_len[e2 as usize]);
+    for (got, want) in e2_after_del.iter().zip(&spread_offs) {
+        assert!((got - want).abs() < 0.02, "e2 shifted after deleting e3 outer track: {e2_after_del:?}");
+    }
+
+    // 5. Save/load round-trip preserves both spread-matched quad and 3-track remainder
+    let bytes = a.save();
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&bytes));
+    assert_eq!(b.save(), bytes, "spread quad + outer-deleted 3-track save round-trip");
+
+    // 6. Default 4-track piece [+6, +2, -2, -6]: deleting slot 0 keeps [+2, -2, -6], deleting [0, 3] returns [None, None]
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
+    let q = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    assert_eq!(c.delete_tracks(&[q], &[0]), 0, "{}", c.issues());
+    assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), vec![Some(200), Some(-200), Some(-600)]);
+    assert_eq!(c.delete_tracks(&[q], &[2]), 0, "{}", c.issues());
+    assert_eq!(c.w.net.edge_recs[q as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), vec![None, None]);
+
+    // 7. Connecting a spread 4-track station end to an existing unspread 4-track end never shifts the spread station tracks
+    let mut d = api();
+    assert_eq!(d.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 4, false), 0, "{}", d.issues());
+    let ds = (0..d.w.net.edge_count() as u32).find(|&e| d.w.net.edge_ok(e)).unwrap();
+    assert_eq!(d.add_station_as(3, ds, 290.0, 0.0, 200, "S".into(), 2, 4, 290.0, 0.0), 0, "{}", d.issues());
+    assert_eq!(d.add_route(&ends(free(1000.0, 0.0), free(1600.0, 0.0)), &[], 4, false), 0, "{}", d.issues());
+    let ds_offs_before = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
+    let na = node_near(&d, 400.0, 0.0);
+    let nb = node_near(&d, 1000.0, 0.0);
+    assert_eq!(d.add_route(&ends(at_node(&d, na), at_node(&d, nb)), &[], 4, false), 0, "{}", d.issues());
+    let conn = d.route_pieces[0];
+    let ds_offs_after = d.w.net.slot_offs_at(ds, d.w.net.edge_len[ds as usize]);
+    let conn_start = d.w.net.slot_offs_at(conn, 0.0);
+    for (got, want) in ds_offs_after.iter().zip(&ds_offs_before) {
+        assert!((got - want).abs() < 0.02, "spread station shifted on connect: {ds_offs_after:?} vs {ds_offs_before:?}");
+    }
+    for (got, want) in conn_start.iter().zip(&ds_offs_before) {
+        assert!((got - want).abs() < 0.02, "connecting piece did not ease to spread station end: {conn_start:?} vs {ds_offs_before:?}");
+    }
+}

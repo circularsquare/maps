@@ -531,12 +531,26 @@ impl Tracks {
         Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }]))
     }
 
-    /// T-4797: these tracks with the ones in slots `gone` taken out, two or more left: each keeps its record, key, joins
-    /// and the way it runs now (the running side's defaults change with the count, so every way is its own until
-    /// `repair` gives them back where they are the defaults), and the partners are paired again.
+    /// T-4797, T-5230: these tracks with the ones in slots `gone` taken out, two or more left: each keeps its record,
+    /// key, joins, base offset (`TrackRec::off`, so surviving tracks never shift), and the way it runs now (the running
+    /// side's defaults change with the count, so every way is its own until `repair` gives them back where they are the
+    /// defaults), and the partners are paired again.
     pub fn without(&self, gone: &[u8], right_hand: bool) -> Tracks {
         let ways = self.ways(right_hand);
-        let mut t = Tracks(self.0.iter().zip(ways).enumerate().filter(|(s, _)| !gone.contains(&(*s as u8))).map(|(_, (r, way))| TrackRec { way, ..*r }).collect());
+        let kept: Vec<(usize, &TrackRec, u8)> = self.0.iter().zip(ways).enumerate().filter(|(s, _)| !gone.contains(&(*s as u8))).map(|(s, (r, w))| (s, r, w)).collect();
+        let m = kept.len();
+        let half = (m.saturating_sub(1) as f64) / 2.0;
+        let mut t = Tracks(
+            kept.into_iter()
+                .enumerate()
+                .map(|(new_s, (old_s, r, way))| {
+                    let cm = (self.slot_off_m(old_s) * 100.0).round() as i16;
+                    let def = ((half - new_s as f64) * super::params::TRACK_PITCH_M * 100.0).round() as i16;
+                    let off = (cm != def).then_some(cm);
+                    TrackRec { way, off, ..*r }
+                })
+                .collect(),
+        );
         t.repair(right_hand);
         t
     }
