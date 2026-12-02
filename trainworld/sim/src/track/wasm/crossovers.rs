@@ -3208,6 +3208,7 @@ pub(super) enum PendingLineEdit {
         id: u32,
         data: LineData,
         pick: Option<(u32, u8, u8)>,
+        req_side: Option<(u32, u8)>,
         force: Option<(u32, bool)>,
         drop_back: bool,
     },
@@ -3387,15 +3388,20 @@ pub(super) fn relaxed_insert_stops(net: &Network, old: &[u32], station: u32, rul
 /// Build and route `LineData` for `edit` on the current (sketched or live) network.
 fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, LineData, Option<Op>)> {
     match edit {
-        PendingLineEdit::Line { id, data, pick, force, drop_back } => {
+        PendingLineEdit::Line { id, data, pick, req_side, force, drop_back } => {
             let mut d = data.clone();
             let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules(*id))?;
             (d.stops, d.path) = (stops, path);
-            if !settle_stops(net, *id, &mut d, *force) {
+            if !super::lines::settle_stops_locked(net, *id, &mut d, *force, req_side.map(|(st, _)| st)) {
                 return None;
             }
             if let Some((st, side, pl)) = *pick {
-                if !super::platforms::stops_at_pick(net, *id, &d, st, side, pl) {
+                if !d.path.is_empty() && !super::platforms::stops_at_pick(net, *id, &d, st, side, pl) {
+                    return None;
+                }
+            }
+            if let Some((st, side)) = *req_side {
+                if !d.path.is_empty() && !super::platforms::stops_at_side(net, *id, &d, st, side) {
                     return None;
                 }
             }

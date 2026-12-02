@@ -471,3 +471,166 @@ fn t5199_explicit_platform_pick_never_overrides_terminus_or_other_picks() {
     assert_ne!(r, 0, "exact mode must not silently shift s[0]'s pick to reach s[1]'s other platform");
     assert_eq!(pick_at(&a, l, s[0], side), Some(was), "s[0]'s pick stays untouched");
 }
+
+/// T-5244 (Stage 1): interior `ones` stops belong to whichever run naturally arrives on that side; `hop_want_side`
+/// must never force the outbound run to detour or fail when the return run serves the clicked platform.
+#[test]
+fn t5244_interior_return_side_ones_never_forces_outbound_run() {
+    // 1. Madara shape (no turnaround loop) & 2. Kaubamaja shape (one-way turnaround loop past E).
+    // Straight 2-track bypass W - X - Y - E is faster than bowed 2-track branch X - M - Y, so `route_legs_with`
+    // puts interior station M in `off` and tries `leg_run` on run 0 before run 1.
+    for with_loop in [false, true] {
+        for exact in [false, true] {
+            let mut a = api();
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            for k in 1..4 {
+                let from = node_near(&a, 2000.0 * k as f64, 0.0);
+                assert_eq!(a.add_route(&ends(at_node(&a, from), free(2000.0 * (k + 1) as f64, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            }
+            let [nw, nx, _, ny, ne] = [0, 1, 2, 3, 4].map(|k| node_near(&a, 2000.0 * k as f64, 0.0));
+            let edges_before = a.w.net.edge_count() as u32;
+            assert_eq!(a.add_route(&ends(at_node(&a, nx), at_node(&a, ny)), &[4000.0, 400.0, 0.0, 0.0], 2, false), 0, "{}", a.issues());
+            let branch_e = (edges_before..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+            let branch_mid = a.w.net.edge_len[branch_e as usize] * 0.5;
+            let nm = anchor(&mut a, branch_e, branch_mid);
+            for n in [nw, ne] {
+                station(&mut a, n);
+            }
+
+            let nk = if with_loop {
+                // One-way turnaround loop past E around K, letting a train reverse direction without a switchback
+                // if `hop_want_side` forced run 0 to arrive at M on the return side.
+                let e_start = a.w.net.edge_count() as u32;
+                assert_eq!(a.add_route(&ends(at_node(&a, ne), free(9000.0, 500.0)), &[], 1, false), 0, "{}", a.issues());
+                let k1 = node_near(&a, 9000.0, 500.0);
+                assert_eq!(
+                    a.add_route(&ends(at_node(&a, k1), at_node(&a, ne)), &[9600.0, 0.0, 0.0, 0.0, 9000.0, -500.0, 0.0, 0.0], 1, false),
+                    0,
+                    "{}",
+                    a.issues()
+                );
+                for e in e_start..a.w.net.edge_count() as u32 {
+                    if a.w.net.edge_ok(e) {
+                        let mut d = a.w.net.edge_data(e).unwrap();
+                        d.tracks = crate::track::tracks::Tracks::single(1, Default::default());
+                        a.w.apply(Op::Edge { id: e, data: Some(d) }).unwrap();
+                    }
+                }
+                station(&mut a, k1);
+                Some(k1)
+            } else {
+                None
+            };
+
+            let l = line(&mut a, &[nw, ne]);
+            if exact {
+                assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+            }
+
+            // Determine M's return-direction arrival side (heading E -> Y -> M -> X -> W).
+            let ret_path = a.w.net.route(&[ne, nm, nw], StopRules::NONE).unwrap();
+            let ret_entry = *ret_path.iter().find(|&&p| a.w.net.path_nodes(p).1 == nm).unwrap();
+            let ret_side = a.w.net.arrive_side(ret_entry).unwrap();
+
+            assert_eq!(
+                a.platform_stop(l, nm, ret_side as u32, 255),
+                0,
+                "with_loop={with_loop} exact={exact}: clicking interior return-side platform must succeed: {}",
+                a.issues()
+            );
+            assert!(a.w.net.line_ones(l).contains(&(nm, ret_side)), "with_loop={with_loop} exact={exact}: ones keeps return side");
+
+            // Run 0 must stay on the straight bypass (never detouring around the loop to reach M from the return side).
+            let fwd = a.w.net.line_path(l);
+            assert!(
+                !fwd.iter().any(|&p| a.w.net.path_nodes(p).1 == nm),
+                "with_loop={with_loop} exact={exact}: outbound run must not detour through return-only interior stop M"
+            );
+            if let Some(k) = nk {
+                let k_visits = fwd.iter().filter(|&&p| a.w.net.path_nodes(p).1 == k).count();
+                assert_eq!(k_visits, 0, "exact={exact}: outbound run must not loop through Kaubamaja");
+            }
+
+            // Run 1 must serve M on the clicked return side.
+            let (_, back) = a.w.net.back_run_with(a.w.net.line_stops(l), fwd, a.w.net.line_rules(l), a.w.net.line_picks(l)).expect("return run");
+            assert!(
+                a.w.net.path_serves(&back, nm, &[(nm, ret_side)]),
+                "with_loop={with_loop} exact={exact}: return run must serve M on clicked side {ret_side}"
+            );
+        }
+    }
+}
+
+/// T-5244 (Stage 1): `build_pending_line` must verify `stops_at_side` on 2-track stations so a crossover offer never
+/// silently lands on the opposite platform of a clicked side.
+#[test]
+fn t5244_build_pending_line_enforces_stops_at_side_on_two_track() {
+    use crate::track::tests::{edge, node, station, world};
+
+    for exact in [false, true] {
+        // 1. Dead-end terminus C with no tail past it: clicking C's opposite side must refuse cleanly with no offer.
+        {
+            let mut w = world();
+            let e0 = node(&mut w, 0.0, 0.0, 0);
+            let na = node(&mut w, 1000.0, 0.0, 0);
+            let nb = node(&mut w, 2000.0, 0.0, 0);
+            let nc = node(&mut w, 3000.0, 0.0, 0);
+            for (u, v) in [(e0, na), (na, nb), (nb, nc)] {
+                edge(&mut w, u, v, &[], 0).unwrap();
+            }
+            for s in [na, nb, nc] {
+                station(&mut w, s, 200);
+            }
+            let mut a = api();
+            a.set_cash(1e9);
+            a.w = w;
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            if exact {
+                assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+            }
+            let orig_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+            let opp_side = 1 - orig_side;
+
+            assert_eq!(a.take_stop(l, nc), 0, "{}", a.issues());
+            assert_ne!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: unreachable opposite terminus must refuse");
+            assert!(a.crossover_offer.is_none(), "exact={exact}: must not offer a crossover that lands on orig_side");
+            assert!(!a.w.net.line_stops(l).contains(&nc), "exact={exact}: C must not be silently added on orig_side");
+        }
+
+        // 2. Terminus C with a tail past it and no crossover yet: clicking C's opposite side offers a crossover whose
+        // accepted route arrives on `opp_side`, never `orig_side`.
+        {
+            let mut w = world();
+            let e0 = node(&mut w, 0.0, 0.0, 0);
+            let na = node(&mut w, 1000.0, 0.0, 0);
+            let nb = node(&mut w, 2000.0, 0.0, 0);
+            let nc = node(&mut w, 3000.0, 0.0, 0);
+            let e1 = node(&mut w, 4000.0, 0.0, 0);
+            for (u, v) in [(e0, na), (na, nb), (nb, nc), (nc, e1)] {
+                edge(&mut w, u, v, &[], 0).unwrap();
+            }
+            for s in [na, nb, nc] {
+                station(&mut w, s, 200);
+            }
+            let mut a = api();
+            a.set_cash(1e9);
+            a.w = w;
+            let l = a.new_line_id();
+            assert_eq!(a.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+            if exact {
+                assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+            }
+            let orig_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+            let opp_side = 1 - orig_side;
+
+            assert_eq!(a.take_stop(l, nc), 0, "{}", a.issues());
+            assert_ne!(a.platform_stop(l, nc, opp_side as u32, 255), 0, "exact={exact}: needs crossover offer");
+            if a.crossover_offer.is_some() {
+                assert_eq!(a.accept_crossover_offer(), 0, "exact={exact}: accept offer failed: {}", a.issues());
+                let got_side = a.w.net.arrive_side(*a.w.net.line_path(l).last().unwrap()).unwrap();
+                assert_eq!(got_side, opp_side, "exact={exact}: accepted crossover offer must land on opp_side");
+            }
+        }
+    }
+}

@@ -574,6 +574,7 @@ impl TrackApi {
                     id,
                     data: cand,
                     pick: None,
+                    req_side: req_side.map(|w| (station, w)),
                     force: None,
                     drop_back: end,
                 });
@@ -598,7 +599,7 @@ impl TrackApi {
         }
         unsketch(self, &mut pre_inv);
         let extra = (!on && end).then_some(Op::Back { id, back: None });
-        self.run_line_or_offer_pre(id, d, extra, None, None, pre_ops)
+        self.run_line_or_offer_pre(id, d, extra, None, req_side.map(|w| (station, w)), None, pre_ops)
     }
 
     /// T-4749: `station` put in line `id`'s stops as itself (`best_insert_exact`), a one-way stop the player set served
@@ -617,7 +618,7 @@ impl TrackApi {
                 if let Some(inv) = pre_inv.take() {
                     self.w.unsketch(inv);
                 }
-                self.run_line_or_offer_pre(id, d, None, pick.map(|(s, p)| (station, s, p)), force, pre_ops)
+                self.run_line_or_offer_pre(id, d, None, pick.map(|(s, p)| (station, s, p)), side.filter(|&w| w < 2).map(|w| (station, w)), force, pre_ops)
             }
             Err(no_insert) => {
                 if no_insert && self.train_kept_off(&before.stops, station) {
@@ -718,6 +719,7 @@ impl TrackApi {
                 id,
                 data: cand,
                 pick: None,
+                req_side: req_side.map(|w| (station, w)),
                 force: None,
                 drop_back: end,
             });
@@ -756,6 +758,7 @@ impl TrackApi {
                 id,
                 data: d,
                 pick: pick.map(|(s, p)| (station, s, p)),
+                req_side: side.filter(|&w| w < 2).map(|w| (station, w)),
                 force,
                 drop_back: false,
             });
@@ -773,6 +776,8 @@ impl TrackApi {
         if try_move_pick(&self.w.net, id, &d0, station, side, place, on).is_some() {
             return PlatReach::Ok;
         }
+        let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
+        let req_side = (side < 2 && (!end || d0.exact)).then_some((station, side));
         let mut no_room = None;
         let keeps: &[bool] = if d0.exact { &[true] } else { &[true, false] };
         for &keep in keeps {
@@ -780,6 +785,7 @@ impl TrackApi {
                 id,
                 data: move_pick_cand(&d0, station, side, place, on, keep),
                 pick: Some((station, side, place)),
+                req_side,
                 force: None,
                 drop_back: true,
             });
@@ -824,6 +830,7 @@ impl TrackApi {
                 id,
                 data: d,
                 pick: pick.map(|(s, p)| (station, s, p)),
+                req_side: side.filter(|&w| w < 2).map(|w| (station, w)),
                 force,
                 drop_back: false,
             });
@@ -863,6 +870,8 @@ impl TrackApi {
             }
             return self.refuse(Issue::NoSuchLine { line: id });
         };
+        let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
+        let req_side = (side < 2 && (!end || d0.exact)).then_some((station, side));
         let Some(d) = try_move_pick(&self.w.net, id, &d0, station, side, place, on) else {
             let keeps: &[bool] = if d0.exact { &[true] } else { &[true, false] };
             let mut no_room: Option<(u32, u32)> = None;
@@ -871,6 +880,7 @@ impl TrackApi {
                     id,
                     data: move_pick_cand(&d0, station, side, place, on, keep),
                     pick: Some((station, side, place)),
+                    req_side,
                     force: None,
                     drop_back: true,
                 });
@@ -908,7 +918,7 @@ impl TrackApi {
         if let Some(inv) = pre_inv.take() {
             self.w.unsketch(inv);
         }
-        self.run_line_or_offer_pre(id, d, Some(Op::Back { id, back: None }), Some((station, side, place)), None, pre_ops)
+        self.run_line_or_offer_pre(id, d, Some(Op::Back { id, back: None }), Some((station, side, place)), req_side, None, pre_ops)
     }
 }
 
@@ -1069,7 +1079,7 @@ fn try_move_pick(net: &Network, id: u32, d0: &LineData, station: u32, side: u8, 
 
 /// T-5199: whether line data `d`'s trains actually stop at `station` on `side` (0 or 1): at an end stop of an open
 /// line, matches `exact_end_side`; at an interior stop, either run arrives at `station` on `side`.
-fn stops_at_side(net: &Network, id: u32, d: &LineData, station: u32, side: u8) -> bool {
+pub(super) fn stops_at_side(net: &Network, id: u32, d: &LineData, station: u32, side: u8) -> bool {
     if d.stops.len() <= 1 || d.path.is_empty() {
         return d.ones.contains(&(station, side));
     }

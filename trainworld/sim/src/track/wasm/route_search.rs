@@ -169,7 +169,7 @@ fn route_plain_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: Sto
                 (carry, plain) => plain.or(carry),
             }
         } else {
-            let plain_want = net.hop_want_side(stops, k, rules, closes, Arrived::None);
+            let plain_want = net.hop_want_side(stops, k, rules, closes);
             memo.hop(net, (w[0], w[1], arrived, plain_want, tram, ends))
         };
         let (p, _) = hop?;
