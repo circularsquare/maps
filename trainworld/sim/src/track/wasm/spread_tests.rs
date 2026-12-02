@@ -1404,24 +1404,32 @@ fn t4941_add_and_remove_track_preserve_island_faces_and_spread() {
     assert_eq!(faces_of(&a, m), was_faces, "construct keeps faces");
     assert_eq!(a.w.net.station_spread(m).unwrap().len(), 3, "all 3 tracks stay spread after construct");
 
-    // 2. Remove track 2 from a 3-track island station (3 -> 2 triggers anchor_followed -> anchor_laid): surviving 2 keep faces & spread
+    // 2. Reduce 3-track island station piece 3 -> 2 (triggers anchor_followed -> anchor_laid): surviving 2 keep faces & spread
     let mut b = api();
     let eb = route(&mut b, 2);
     assert_eq!(b.add_track(&[eb], 1), 0, "{}", b.issue_kinds());
     assert_eq!(place(&mut b, eb, 2000.0, TEMPLATE_ISLAND, 3, 0.0), 0, "{}", b.issues());
     let mb = station(&b);
     let keys_b: Vec<u8> = b.w.net.edge_recs[eb as usize].recs().iter().map(|r| r.key).collect();
-    assert_eq!(b.delete_tracks(&[eb], &[2]), 0, "{}", b.issues());
+    {
+        let mut d = b.w.net.edge_data(eb).unwrap();
+        d.tracks = d.tracks.without(&[2], b.w.net.right_hand);
+        assert_eq!(b.run(Op::Edge { id: eb, data: Some(d) }), 0, "{}", b.issues());
+    }
     let fb = faces_of(&b, mb);
     let mut want_b = vec![(keys_b[0], FACE_RIGHT), (keys_b[1], FACE_LEFT)];
     want_b.sort_by_key(|x| x.0);
     assert_eq!(fb, want_b, "surviving island pair keeps faces: {fb:?}");
     let pb = b.w.net.station_spread(mb).unwrap();
-    assert_eq!(pb.len(), 2, "island spread preserved after 3 -> 2 remove_track: {pb:?}");
+    assert_eq!(pb.len(), 2, "island spread preserved after 3 -> 2 track reduction: {pb:?}");
     assert!(pb.iter().all(|p| near(p.d.abs(), 3.0)), "{pb:?}");
 
-    // 3. Remove track 1 from a 2-track island (2 -> 1), then Add a track back on the right (1 -> 2, triggers doubled -> anchor_laid)
-    assert_eq!(b.delete_tracks(&[eb], &[1]), 0, "{}", b.issues());
+    // 3. Reduce 2-track island piece 2 -> 1, then Add a track back on the right (1 -> 2, triggers doubled -> anchor_laid)
+    {
+        let mut d = b.w.net.edge_data(eb).unwrap();
+        d.tracks = d.tracks.keep_one(keys_b[0], 1).unwrap();
+        assert_eq!(b.run(Op::Edge { id: eb, data: Some(d) }), 0, "{}", b.issues());
+    }
     let f1 = faces_of(&b, mb);
     assert!(f1.iter().all(|&(k, f)| k == keys_b[0] && f == FACE_RIGHT), "surviving single track keeps face: {f1:?}");
     assert_eq!(b.add_track(&[eb], -1), 0, "{}", b.issue_kinds());

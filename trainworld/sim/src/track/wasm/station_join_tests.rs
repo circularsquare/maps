@@ -448,10 +448,15 @@ fn t5066_delete_blueprint_track_keeps_built_face0_platform_across_reload() {
     assert_eq!(a.set_line_with_trains(l1, &[sa, sm, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
     assert!(a.w.net.line_constructed(l1) && a.w.svc.lines[l1 as usize].running);
 
-    // Add a blueprint Single platform on track 0 (slot 1 holds the built face-0 platform), then delete track 0
+    // Add a blueprint Single platform on track 0 (slot 1 holds the built face-0 platform), then reduce e to slot 1
     assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "M2".into(), TEMPLATE_SINGLE, 2, 2020.0, 2.0 * k), 0, "{}", a.issues());
     assert!(a.w.net.has_blueprint_platforms(sm));
-    assert_eq!(a.delete_tracks(&[e], &[0]), 0, "{}", a.issues());
+    {
+        let mut d = a.w.net.edge_data(e).unwrap();
+        let keep_key = d.tracks.recs()[1].key;
+        d.tracks = d.tracks.keep_one(keep_key, 3).unwrap();
+        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    }
     assert!(!a.w.net.has_blueprint_platforms(sm), "built track must not inherit deleted track's blueprint face");
     assert!(!a.w.net.station_planned(sm));
     assert!(a.station_planned_slots(sm).is_empty());

@@ -74,13 +74,13 @@ fn named(i: &Issue) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
     use Issue::*;
     match *i {
         Geom { edge, .. } | GroundOverWater { edge, .. } | WaterTooLong { edge } | NoSuchEdge { edge } | StationTrack { edge } | EdgeLoop { edge }
-        | Tracks { edge } | BuswayTrack { edge } | SplitPoint { edge } | NoRoomForCrossover { edge } | SplitRamp { edge }        | Alongside { edge } | NoSingle { edge, .. } | NodeHeading { edge, .. } => (vec![edge], vec![], vec![]),
+        | Tracks { edge } | BuswayTrack { edge } | SplitPoint { edge } | NoRoomForCrossover { edge } | CrossoverOnPlatform { edge } | SplitRamp { edge } | Alongside { edge } | NoSingle { edge, .. } | NodeHeading { edge, .. } => (vec![edge], vec![], vec![]),
         Crossing { e1, e2, .. } => (vec![e1, e2], vec![], vec![]),
         NoSuchNode { node } | TooManyPorts { node } | NodeOneSided { node } | NodeLevel { node } | NodeInUse { node } | StationPorts { node }
         | StationFamily { node } | BuswayJoin { node } | BuswayStation { node } | StationJunction { node } | PlatformLength { node }
         | PlatformTooLong { node } | PlatformStation { node } | PlatformJunction { node } | PlatformJoint { node } | PlatformNotLevel { node }
         | PlatformCrossing { node } | StationGroundOverWater { node } | OneTrackHere { node } | PassingHere { node } | BranchNoRoom { node } | NotAtPort { node }
-        | PortBerth { node } | NotAtBrtStation { node } => (vec![], vec![node], vec![]),
+        | PortBerth { node } | NotAtBrtStation { node } | StrokeTooShort { node } => (vec![], vec![node], vec![]),
         NoSuchLine { line } | LineStops { line } | StopTwice { line, .. } | StopNotStation { line, .. } | StopsOffPath { line } | LinePath { line }
         | TramTrack { line } | PortStop { line } | NoWayBack { line } | OneWayNoWay { line } | PurposeLine { line } | OneTrackStop { line, .. } | LineSchedule { line }
         | NeedCrossovers { line } | NoRoomForCrossovers { line, .. } | CrossoverInUse { line }

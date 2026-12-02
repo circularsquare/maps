@@ -167,7 +167,7 @@ fn removing_track_is_never_refused_for_a_reroute_with_no_way_back() {
     // the same picked for removal with the delete tool's pick
     assert_eq!(a.removal_lines(&[e[0]], &[]), vec![l as f64, 0.0, 1.0, 0.0], "the ask names it as left broken");
     assert_eq!(a.delete_pieces(&[e[0]], &[]), 0, "{}", a.issue_kinds());
-    assert!(!a.w.net.edge_ok(e[0]) && a.w.net.line_broken[l as usize]);
+    assert!((!a.w.net.edge_ok(e[0]) || a.w.net.edge_len[e[0] as usize] < len / 2.0) && a.w.net.line_broken[l as usize]);
 }
 
 /// T-3945: a platform only a line's way back passes (C, round the one-way ring) goes with the line

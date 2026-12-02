@@ -469,7 +469,7 @@ fn t4674_a_parting_with_no_room_is_refused() {
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let before = a.save();
     assert_ne!(a.add_route(&ends(at_node(&a, end), free(3050.0, 10.0)), &[], 2, false), 0);
-    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+    assert!(a.issues().contains("StrokeTooShort"), "{}", a.issues());
     assert_eq!(a.save(), before);
 }
 
@@ -674,10 +674,10 @@ fn t4994_ghost_shows_parting_and_picked_dots() {
     let dots: Vec<f64> = a.preview_dots().chunks_exact(3).map(|d| d[2]).collect();
     assert_eq!(dots, vec![1.0, 1.0], "end_k = 1 when joining at the destination");
 
-    // short stroke refused with NoRoomToSpread still reports the picked tracks' dots
+    // short stroke refused with StrokeTooShort still reports the picked tracks' dots
     let pv = a.preview_route(&ends(at_node(&a, end), free(3050.0, 10.0)), &[], 2, false);
     assert_eq!(pv[0], 0.0);
-    assert!(a.issues().contains("NoRoomToSpread"), "{}", a.issues());
+    assert!(a.issues().contains("StrokeTooShort"), "{}", a.issues());
     assert_eq!(a.preview_dots().len(), 6, "2 dots still reported on short-stroke refusal");
 }
 

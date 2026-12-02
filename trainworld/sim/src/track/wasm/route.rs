@@ -266,7 +266,7 @@ impl TrackApi {
             return Err(refuse);
         }
         if super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| a < hi && lo < b) {
-            return Err(no_room);
+            return Err(Issue::CrossoverOnPlatform { edge: e });
         }
         // the splits snap to a piece's boundary within 2 m: the length is the one they leave
         let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
@@ -1449,7 +1449,7 @@ impl TrackApi {
     pub(super) fn part_route(&mut self, ops: &mut Vec<Op>, (piece, w, node): (u32, usize, u32), places: &[(usize, f64)], targets: &[u32], runs: &[(usize, usize)], base: Vec<(u32, u32)>, ids: &mut u32, nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<(), Issue> {
         let k = places.len();
         let slot = |i: usize, n: usize| if w == 0 { i } else { n - 1 - i };
-        let refuse = || Issue::NoRoomToSpread { node };
+        let refuse = || Issue::StrokeTooShort { node };
         // each run's S: from the drawn tracks' places to the picked tracks', at the route's speed
         let drawn_at = |i: usize| ((k as f64 - 1.0) / 2.0 - i as f64) * self.route_pitch;
         let shift = |&(i0, i1): &(usize, usize)| ((i0..i1).map(|i| places[i].1 - drawn_at(i)).sum::<f64>() / (i1 - i0) as f64).abs();

@@ -178,9 +178,12 @@ export class Tools {
   constructor(readonly map: MlMap, readonly overlay: Overlay, readonly client: ClockClient) {
     for (const k of ["keydown", "keyup"] as const) window.addEventListener(k, (e) => this.noSnapFrom(e));
     window.addEventListener("blur", () => this.noSnapFrom({ ctrlKey: false, metaKey: false }));
-    // T-4871: Shift pressed or let go over a track the delete tool shows changes what it shows, with no pointer move
+    // T-4871, T-5164: Ctrl pressed or let go over a track the delete tool shows toggles one-track preview, with no pointer move
     for (const k of ["keydown", "keyup", "blur"] as const) window.addEventListener(k, (e) => {
-      if (tool.peek() === "delete" && this.delHover && !touchInput.peek()) deleteHover(this, ...this.delAt, k !== "blur" && (e as KeyboardEvent).shiftKey);
+      if (tool.peek() === "delete" && this.delHover && !touchInput.peek()) {
+        const ke = e as KeyboardEvent;
+        deleteHover(this, ...this.delAt, k !== "blur" && (ke.ctrlKey || ke.metaKey));
+      }
     });
     this.box = marksLayer(map);
     this.tag = document.createElement("div");
@@ -1042,7 +1045,7 @@ export class Tools {
   move(e: MapMouseEvent) {
     const t = tool.peek();
     if (t === "select") return;
-    if (t === "delete") return deleteHover(this, e.point.x, e.point.y, !!e.originalEvent?.shiftKey);
+    if (t === "delete") return deleteHover(this, e.point.x, e.point.y, !!(e.originalEvent?.ctrlKey || e.originalEvent?.metaKey));
     if (t === "bus") return this.bus.move(e);
     if (t === "ferry") return this.ferry.move(e);
     if (t === "building") return this.building.move(e);

@@ -296,9 +296,9 @@ fn t4520_a_way_set_on_built_track_is_free() {
     assert_eq!(a.cash(), cash, "single track's way too");
 }
 
-/// T-4765: a station at M whose platforms name their tracks by slot, both pieces there losing a track: it goes by the
-/// axis, both platforms on the one track, where it was refused (`Tracks`: the slot it named gone); undo gives back
-/// every byte.
+/// T-4765, T-5164: a station at M whose platforms name their tracks by slot, both pieces there losing a track:
+/// under the unified per-track removal rule, M keeps its platform tracks on a 4 m stub each side while the outer
+/// track drops to single track; undo gives back every byte.
 #[test]
 fn t4765_a_station_by_slot_keeps_its_platforms_when_a_track_goes() {
     use crate::track::net::{PlatformAt, StationData};
@@ -310,7 +310,12 @@ fn t4765_a_station_by_slot_keeps_its_platforms_when_a_track_goes() {
     assert!(a.w.net.by_track(m));
     let before = a.save();
     assert_eq!(a.delete_tracks(&[xm, my], &[0, 0]), 0, "{}", a.issues());
-    assert_eq!((a.w.net.by_track(m), a.w.net.node_platforms(m).count()), (false, 2), "by the axis, both platforms kept");
+    assert_eq!((a.w.net.by_track(m), a.w.net.node_platforms(m).count()), (true, 2), "both platforms kept on 2-track stub");
+    for &c in a.w.net.node_ports[m as usize].ends() {
+        let e = c >> 1;
+        assert_eq!(a.w.net.edge_tracks[e as usize], 2, "stub at M stays 2-track");
+        assert!((a.w.net.edge_len[e as usize] - 104.0).abs() < 3.0, "stub length ~104 m: {}", a.w.net.edge_len[e as usize]);
+    }
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.save(), before);
 }
@@ -618,15 +623,41 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
         let was = keys(&a, xm);
         assert_eq!(a.delete_tracks(&[xm, my], &[gone, gone]), 0, "slot {gone}: {}", a.issues());
         let left: Vec<_> = was.iter().enumerate().filter(|x| x.0 != gone as usize).map(|x| *x.1).collect();
-        assert_eq!((keys(&a, xm), keys(&a, my)), (left.clone(), left), "slot {gone}: the other tracks kept");
-        let at = a.w.net.station_data(m).unwrap().at;
-        assert_eq!(a.w.net.node_platforms(m).count(), 3, "slot {gone}: {at:?}");
-        assert!(at.all().all(|p| matches!(p, PlatformAt::Slot(s) if *s < 3)), "slot {gone}: {at:?}");
-        let mut slots: Vec<u8> = at.all().map(|p| p.place()).collect();
-        slots.sort();
-        assert_eq!(slots, [0, 1, 2], "slot {gone}: one platform on each track left: {at:?}");
+        // T-5164: M has platforms on all 4 tracks, so M keeps 4-track stubs (+4 m) and all 4 platforms, while the
+        // outer stretches drop to 3 tracks with the remaining keys.
+        let outer: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 3).collect();
+        assert_eq!(outer.len(), 2, "slot {gone}: both outer stretches drop to 3 tracks");
+        for e in outer {
+            assert_eq!(keys(&a, e), left, "slot {gone}: outer stretch keeps the other 3 tracks");
+        }
+        assert_eq!(a.w.net.node_platforms(m).count(), 4, "slot {gone}: all 4 platforms kept on stub");
+        for &c in a.w.net.node_ports[m as usize].ends() {
+            assert_eq!(a.w.net.edge_tracks[(c >> 1) as usize], 4, "slot {gone}: stub at M stays 4-track");
+        }
         assert_eq!(a.undo(), 0, "{}", a.issues());
         assert_eq!(a.save(), before, "slot {gone}: undone");
+    }
+    // T-5164: a bare track (without a platform at M) removed on both sides goes straight through M, shifting slots down
+    {
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let from = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let (x, m, y) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
+        let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
+        for e in [xm, my] {
+            let mut d = a.w.net.edge_data(e).unwrap();
+            d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+            assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+        }
+        let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![] };
+        let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+        assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+        assert_eq!(a.delete_tracks(&[xm, my], &[1, 1]), 0, "bare track 1 goes straight through: {}", a.issues());
+        assert_eq!((a.w.net.edge_tracks[xm as usize], a.w.net.edge_tracks[my as usize]), (3, 3), "no splits");
+        let mut slots: Vec<u8> = a.w.net.station_data(m).unwrap().at.all().map(|p| p.place()).collect();
+        slots.sort();
+        assert_eq!(slots, [0, 2], "slot 3 shifted down to slot 2");
     }
     // two at once, the station and the pieces still valid
     let mut a = api(true);

@@ -102,15 +102,18 @@ impl TrackApi {
         self.delete_track_parts(edges, slots, &[])
     }
 
-    /// T-5123: `delete_tracks` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,
-    /// `u32::MAX` or none the whole piece): each part is cut out clear of its stations (`windows`) and only that
-    /// stretch loses the track in `slots[k]`, leaving stations and other segments intact.
+    /// T-5123, T-5164: `delete_tracks` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,
+    /// `u32::MAX` or none the whole piece), using the unified per-track removal planner (`plan_removal`).
     pub fn delete_track_parts(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> u32 {
-        match self.track_delete_parts_plan(edges, slots, parts) {
-            Ok((ops, _, (nn, ne))) => {
-                let r = self.run(Op::Batch(ops));
+        let targets = match self.track_remove_targets(edges, slots, parts) {
+            Ok(t) => t,
+            Err(i) => return self.refuse(i),
+        };
+        match self.plan_removal(&targets, &[], false, false) {
+            Ok(plan) => {
+                let r = self.run(Op::Batch(plan.ops));
                 if r != 0 {
-                    self.release(&nn, &ne);
+                    self.release(&plan.fresh.0, &plan.fresh.1);
                 }
                 r
             }
@@ -118,14 +121,21 @@ impl TrackApi {
         }
     }
 
-    /// T-5123: the track `delete_track_parts` would remove, for the delete tool's ghost: flat (piece, from, to)
+    /// T-5123, T-5164: the track `delete_track_parts` would remove, for the delete tool's ghost: flat (piece, from, to)
     /// triples in metres along each piece; empty when refused (`issue_kinds` says why).
     pub fn track_removal_spans(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Vec<f64> {
         self.issues.clear();
-        match self.track_delete_parts_plan(edges, slots, parts) {
-            Ok((_, spans, (nn, ne))) => {
-                self.release(&nn, &ne);
-                spans
+        let targets = match self.track_remove_targets(edges, slots, parts) {
+            Ok(t) => t,
+            Err(i) => {
+                self.refuse(i);
+                return vec![];
+            }
+        };
+        match self.plan_removal(&targets, &[], false, false) {
+            Ok(plan) => {
+                self.release(&plan.fresh.0, &plan.fresh.1);
+                plan.spans
             }
             Err(i) => {
                 self.refuse(i);
@@ -539,151 +549,6 @@ impl TrackApi {
         Ok((ops, der_ways))
     }
 
-    /// T-3956, T-4797: the tracks in slots `set` (piece, slot) taken out of their pieces, each piece keeping at least one
-    /// track. Left with one, a piece is single track running the other track's way, set as the player's
-    /// (`TrackRec::way`), its ends joined to that track's side where they meet double track, and keeping its slot's
-    /// offset (`TrackRec::off`, T-5006); left with more, its tracks keep their keys, ways and joins (`Tracks::without`).
-    /// Lines on a removed track take another way through their stops, as a way change sends them (`way_lines`). T-4765: a
-    /// station at an end of a piece left single whose platforms name their tracks by slot goes by its node's axis, as a
-    /// station on single track does (both its platforms on the one track, a passing place). T-4797: where pieces keep
-    /// two tracks or more, the slots past a removed one move down one (`removed_slot_stations`); a removed track's
-    /// platform goes, an extra platform taking the place of a removed one of the node's two where one serves its way. Also
-    /// the stations whose slots moved, with the slots (as the node counts them) that went, for the line picks.
-    pub(super) fn track_delete_plan(&mut self, set: &[(u32, u8)]) -> Result<(WayPlan, Vec<(u32, Vec<u8>)>), Issue> {
-        let net = &self.w.net;
-        let mut pieces: Vec<(u32, Vec<u8>)> = vec![];
-        for &(edge, slot) in set {
-            net.edge_data(edge).filter(|_| net.edge_ok(edge)).ok_or(Issue::NoSuchEdge { edge })?;
-            match pieces.iter_mut().find(|x| x.0 == edge) {
-                Some(x) if x.1.contains(&slot) => return Err(Issue::Tracks { edge }),
-                Some(x) => x.1.push(slot),
-                None => pieces.push((edge, vec![slot])),
-            }
-        }
-        let (mut ops, mut edges, mut ends, mut kept) = (vec![], vec![], vec![], vec![]);
-        for (edge, gone) in &pieces {
-            let mut d = net.edge_data(*edge).ok_or(Issue::NoSuchEdge { edge: *edge })?;
-            let n = d.tracks.n() as usize;
-            if n < 2 || gone.iter().any(|&s| s as usize >= n) || gone.len() >= n {
-                return Err(Issue::Tracks { edge: *edge });
-            }
-            if n - gone.len() == 1 {
-                // the kept track keeps its record (its key) and its way, which may be its own (T-4038)
-                let other = (0..n).find(|&s| !gone.contains(&(s as u8))).unwrap_or(0);
-                let key = d.tracks.recs()[other].key;
-                let way = match net.slot_ways(*edge)[other] {
-                    WAY_AB => 1,
-                    WAY_BA => 2,
-                    _ => 3,
-                };
-                d.tracks = d.tracks.keep_one(key, way).ok_or(Issue::Tracks { edge: *edge })?;
-                set_way(net, *edge, &mut d, way);
-                ends.extend([d.a, d.b]);
-            } else {
-                d.tracks = d.tracks.without(gone, net.right_hand);
-                kept.push((*edge, gone.clone()));
-            }
-            ops.push(Op::Edge { id: *edge, data: Some(d) });
-            edges.push(*edge);
-        }
-        axis_relay_ops(net, ends.clone(), &mut ops);
-        let shifts = self.removed_slot_stations(&kept, &ends, &mut ops)?;
-        Ok((self.way_lines(ops, edges, false, false)?, shifts))
-    }
-
-    fn plan_track_delete(&mut self, set: &[(u32, u8)]) -> Result<Vec<Op>, Issue> {
-        let (p, shifts) = self.track_delete_plan(set)?;
-        let (mut ops, _) = self.plan_ops(p)?;
-        // T-4797: a line's platform pick at a station whose slots moved follows its platform; one on a removed track's
-        // is dropped (side 2, which `tidy_plats` takes out)
-        if !shifts.is_empty() {
-            crate::track::world::plats_renamed(&self.w.net, &mut ops, |m, side, place| match shifts.iter().find(|x| x.0 == m) {
-                Some((_, went)) if went.contains(&place) => (2, place),
-                Some((_, went)) => (side, place - went.iter().filter(|&&r| r < place).count() as u8),
-                None => (side, place),
-            });
-        }
-        Ok(ops)
-    }
-
-    /// T-5123: plan `delete_track_parts` and its removed spans `(piece, s0, s1)`: without parts, `plan_track_delete`
-    /// directly; with parts between anchor stations, `windows` cuts each part clear of its stations and removes the
-    /// named slot(s) from the cut stretch only. Returns the ops, the spans along the original pieces, and any fresh
-    /// node/edge ids allocated by the cuts.
-    fn track_delete_parts_plan(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Result<(Vec<Op>, Vec<f64>, (Vec<u32>, Vec<u32>)), Issue> {
-        let partial = edges.iter().enumerate().any(|(k, &e)| {
-            let p = parts.get(k).copied().unwrap_or(super::rebuild::WHOLE);
-            p != super::rebuild::WHOLE && self.w.net.edge_ok(e) && !self.w.net.anchors_by_record(e).is_empty()
-        });
-        if !partial {
-            let set: Vec<(u32, u8)> = edges.iter().copied().zip(slots.iter().copied()).collect();
-            if set.is_empty() {
-                return Err(Issue::NoSuchEdge { edge: u32::MAX });
-            }
-            let ops = self.plan_track_delete(&set)?;
-            let mut seen: Vec<u32> = vec![];
-            let mut spans = vec![];
-            for &e in edges {
-                if !seen.contains(&e) && self.w.net.edge_ok(e) {
-                    seen.push(e);
-                    spans.extend([e as f64, 0.0, self.w.net.edge_len[e as usize]]);
-                }
-            }
-            return Ok((ops, spans, (vec![], vec![])));
-        }
-        let win = self.windows(edges, parts, &[], None, Some(1));
-        if !win.empty.is_empty() {
-            self.release(&win.fresh.0, &win.fresh.1);
-            return Err(Issue::StationTrack { edge: win.empty[0] });
-        }
-        let cut_map: Vec<(u32, u32, f64, f64)> = win
-            .picked
-            .iter()
-            .map(|&cut_id| match self.cuts.0.chunks_exact(6).find(|c| c[0] as u32 == cut_id) {
-                Some(c) => (cut_id, c[1] as u32, c[2], c[3]),
-                None => (cut_id, cut_id, 0.0, self.w.net.edge_len[cut_id as usize]),
-            })
-            .collect();
-        let mut cut_set: Vec<(u32, u8)> = vec![];
-        for &(cut_id, orig, _, _) in &cut_map {
-            for (&e, &s) in edges.iter().zip(slots) {
-                if e == orig {
-                    cut_set.push((cut_id, s));
-                }
-            }
-        }
-        if cut_set.is_empty() {
-            self.release(&win.fresh.0, &win.fresh.1);
-            return Err(Issue::NoSuchEdge { edge: edges.first().copied().unwrap_or(u32::MAX) });
-        }
-        let inv = if win.splits.is_empty() {
-            None
-        } else {
-            match self.w.sketch(Op::Batch(win.splits.clone()), false) {
-                Ok(inv) => Some(inv),
-                Err(mut v) => {
-                    self.release(&win.fresh.0, &win.fresh.1);
-                    return Err(v.swap_remove(0));
-                }
-            }
-        };
-        let res = self.plan_track_delete(&cut_set);
-        if let Some(inv) = inv {
-            self.w.unsketch(inv);
-        }
-        match res {
-            Ok(ops) => {
-                let all_ops = if win.splits.is_empty() { ops } else { [win.splits, ops].concat() };
-                let spans: Vec<f64> = cut_map.iter().flat_map(|&(_, orig, s0, s1)| [orig as f64, s0, s1]).collect();
-                Ok((all_ops, spans, win.fresh))
-            }
-            Err(i) => {
-                self.release(&win.fresh.0, &win.fresh.1);
-                Err(i)
-            }
-        }
-    }
-
     /// T-4797: the station ops for tracks taken out of pieces that keep two or more (`kept`: piece, the slots gone, `ops`
     /// holding the pieces as the edit leaves them). A stop node at their ends whose platforms name their tracks by slot
     /// (not an anchor, whose platforms name keys, and not one `axis_relay_ops` lays by the axis, `single`): the slots past
@@ -870,7 +735,7 @@ pub(super) fn spread_ways(net: &crate::track::net::Network, set: &[(u32, u8, u8)
 
 /// Single track `edge`'s data `d` set to run `dir` (`TrackRec::way`); the ends joined to a double's track move to
 /// the track that carries the set way (T-3137 C4).
-fn set_way(net: &crate::track::net::Network, edge: u32, d: &mut EdgeData, dir: u8) {
+pub(super) fn set_way(net: &crate::track::net::Network, edge: u32, d: &mut EdgeData, dir: u8) {
     d.tracks.set_way(dir);
     if dir == 1 || dir == 2 {
         for end in 0..2u32 {

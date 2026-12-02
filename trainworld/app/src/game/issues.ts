@@ -38,6 +38,7 @@ const TEXT: Record<string, () => string> = {
   // T-3963: the station tool's templates
   IslandHere: () => t("issues.islandHere"),
   NoRoomToSpread: () => t("issues.noRoomToSpread"),
+  StrokeTooShort: () => t("issues.strokeTooShort"),
   PlatformsThere: () => t("issues.platformsThere"),
   StationJunction: () => t("issues.stationOnJunction"),
   PlatformJunction: () => t("issues.stationOnJunction"),
@@ -62,6 +63,7 @@ const TEXT: Record<string, () => string> = {
   StationCurveTight: () => t("issues.stationCurveTight"),
   SplitPoint: () => t("issues.splitPoint"),
   NoRoomForCrossover: () => t("issues.noRoomForCrossover"),
+  CrossoverOnPlatform: () => t("issues.crossoverOnPlatform"),
   SplitRamp: () => t("issues.splitRamp"),
   NodeInUse: () => t("issues.nodeInUse"),
   NoSuchEdge: () => t("issues.noSuchEdge"),

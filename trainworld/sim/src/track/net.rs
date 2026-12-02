@@ -996,6 +996,10 @@ pub enum Issue {
     PassageTooLong { a: u32, b: u32 },
     /// T-4864: drawing a branch from or placing a station on a node/edge with a pending `MovePlan`.
     PendingMove,
+    /// T-5164: a manual crossover would overlap a station platform.
+    CrossoverOnPlatform { edge: u32 },
+    /// T-5164: a drawn stroke joining non-adjacent tracks at `node` is too short for the S-curves to reach them.
+    StrokeTooShort { node: u32 },
 }
 
 /// What the raw setters touched since the last `take_touch`.

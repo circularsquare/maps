@@ -805,17 +805,12 @@ Full design, numbers and sources: `notes/T-008.md`.
   station's node moves back to the platform's middle, keeping its id, and the new track starts
   from a plain node 2 m past the old end, so the platform clears it (T-1667,
   `end_station_shift`; where that split is refused the station centres on the old end as
-  before). Removing the piece on one side of a through station keeps the track to its
-  platform's end (half the platform and 4 m past the node; both stations' when the piece runs
-  between two), so the station stays where it was rather than turning into a dead end half a
-  platform back (T-1161, `station_trim_ops`). Wherever else removal (one piece or a pick of
-  several) takes track from a station that stays, the station keeps a straight piece for each end
-  it loses, along that end's old direction from the node, its platform reach plus 10 m long (less
-  where the removed piece was shorter, never short of the platform), of the removed piece's kind,
-  level and state, so a station is never off track and keeps its place and orientation (T-1699,
-  `keep_under_stations`). Removing the station too takes all of it. A removal is never refused for
-  the track it keeps or joins (T-1895): where that track would be refused (a curve, a crossing), the
-  removal goes without it, the trim, the kept pieces and the joins at removed stations left out.
+  before). **Track removal** (`TrackApi::plan_removal`, T-5164) follows one unified per-track rule
+  for node stations and mid-piece (anchor) stations, whether removing one track or all tracks:
+  over the targeted stretch, any track with a platform keeps the platform plus a 4 m stub
+  (`STATION_TRIM_MARGIN_M`), while any track without a platform goes straight through (matching
+  cross-node track count across a staying `by_track` node station). A removal is refused with
+  `StationTrack` only when nothing would be removed; removing the station too takes all of it.
   The map draws it there, at its true length and bent as the track is, from
   zoom 14 ([ui-map.md](ui-map.md) "Stations"). Platform length caps train length (20 m cars).
   Platform tracks = the route's tracks, unless the station is a one-track station (below). Riders change between stations up to 300 m apart on foot,

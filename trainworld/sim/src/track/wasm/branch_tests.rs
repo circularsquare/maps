@@ -654,7 +654,7 @@ fn t5168_manual_crossover_in_spread_s_matches_track_off_at() {
     let (p1x, p1y, _) = a.w.net.track_pos_at(e, k1, 1700.0);
     a.set_route_join(&[p0x, p0y, p1x, p1y]);
     assert_ne!(a.add_route(&ends([2.0, e as f64, 1580.0, 0.0, 0.0], [2.0, e as f64, 1700.0, 0.0, 0.0]), &[], 1, false), 0);
-    assert!(a.issues().contains("NoRoomForCrossover"), "platform clearance still enforced: {}", a.issues());
+    assert!(a.issues().contains("CrossoverOnPlatform"), "platform clearance still enforced: {}", a.issues());
 
     // Crossover inside S-curve too short for min_radius given the wider spread gap (d ~ 9.2 m -> least ~ 28.9 m,
     // whereas unspread d = 4 m would only require 19.6 m): 24 m span must be refused

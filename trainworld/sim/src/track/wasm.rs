@@ -250,9 +250,6 @@ pub struct TrackApi {
     clip_left: u32,
     /// T-1447: what the last `paste` added and left out (`last_paste`).
     pasted: Vec<u32>,
-    /// T-4870: the track the last `keep_under_stations` laid back, per removed piece's end (the piece, whether at its a
-    /// end, how long), which `removal_spans` leaves out of what goes.
-    under_kept: Vec<(u32, bool, f64)>,
 }
 
 // T-2820: the last panic's message, as the demand module's (`demand::wasm`), for the clock worker's
@@ -439,7 +436,6 @@ impl TrackApi {
             owed_from: None,
             clip_left: 0,
             pasted: vec![],
-            under_kept: vec![],
         }
     }
 }

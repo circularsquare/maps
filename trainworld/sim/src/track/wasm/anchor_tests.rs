@@ -575,3 +575,125 @@ fn t5123_removal_stops_at_stations_and_single_track() {
     }
     assert_eq!(bytes(&a), start, "all three single-track removals undone to the bit");
 }
+
+/// T-5164: unified per-track removal rule on a 4-track piece with a 2-platform anchor station (tracks 0 & 3 have
+/// platforms, tracks 1 & 2 are bare): bare tracks go straight through with zero splits; platform tracks keep a 4 m
+/// stub; deleting all tracks leaves a 2-track stub of only platform tracks; deleting that stub refuses with StationTrack.
+#[test]
+fn t5164_unified_per_track_removal_bare_vs_platform_and_stub() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let piece = pieces(&a)[0];
+    let len = a.w.net.edge_len[piece as usize];
+    assert_eq!(a.add_station(3, piece, 2000.0, 0.0, 200, "S".into()), 0, "{}", a.issues());
+    let m = anchors(&a)[0];
+    assert_eq!(a.w.net.node_platforms(m).count(), 2, "platforms on outer tracks 0 and 3");
+    let start = bytes(&a);
+
+    // (a) Bare track 1 goes straight through S with zero splits
+    let bare_spans = a.track_removal_spans(&[piece], &[1], &[]);
+    assert_eq!(bare_spans.len(), 3, "single unbroken span: {bare_spans:?}");
+    assert!(bare_spans[1] < 1.0 && (bare_spans[2] - len).abs() < 1.0, "full piece: {bare_spans:?}");
+    assert_eq!(a.delete_tracks(&[piece], &[1]), 0, "{}", a.issues());
+    assert_eq!(pieces(&a).len(), 1, "zero splits for bare track");
+    assert_eq!(a.w.net.edge_tracks[piece as usize], 3);
+    assert_eq!(a.w.net.node_platforms(m).count(), 2, "station platforms intact");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "bare track removal undone to the bit");
+
+    // (b) Platform track 0 keeps S + 4 m stub (208 m) as 4-track, outer stretches become 3-track
+    let plat_spans = a.track_removal_spans(&[piece], &[0], &[]);
+    assert_eq!(plat_spans.len(), 6, "two outer spans around stub: {plat_spans:?}");
+    assert!((plat_spans[2] - 1896.0).abs() < 4.0 && (plat_spans[4] - 2104.0).abs() < 4.0, "4 m stub: {plat_spans:?}");
+    assert_eq!(a.delete_tracks(&[piece], &[0]), 0, "{}", a.issues());
+    let (stub, _) = a.w.net.anchor_of(m).expect("station still anchored");
+    assert_eq!(a.w.net.edge_tracks[stub as usize], 4, "stub keeps 4 tracks");
+    assert!((a.w.net.edge_len[stub as usize] - 208.0).abs() < 5.0, "stub length ~208 m: {}", a.w.net.edge_len[stub as usize]);
+    assert_eq!(pieces(&a).iter().filter(|&&e| a.w.net.edge_tracks[e as usize] == 3).count(), 2, "both outer stretches 3-track");
+    // Platform track on stub alone is refused with StationTrack; bare track on stub succeeds!
+    assert_eq!(a.delete_tracks(&[stub], &[0]), 1, "platform track on stub refused");
+    assert_eq!(a.issue_kinds(), "StationTrack");
+    assert_eq!(a.delete_tracks(&[stub], &[1]), 0, "bare track on stub succeeds: {}", a.issues());
+    assert_eq!(a.w.net.edge_tracks[stub as usize], 3);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "undone to the bit");
+
+    // (c) Delete ALL tracks leaves a 2-track stub of ONLY platform tracks; deleting that stub refuses with StationTrack
+    assert_eq!(a.delete_edge(piece), 0, "{}", a.issues());
+    assert_eq!(pieces(&a).len(), 1, "only the stub remains");
+    let (stub, _) = a.w.net.anchor_of(m).expect("station still anchored on stub");
+    assert_eq!(a.w.net.edge_tracks[stub as usize], 2, "bare tracks dropped, only 2 platform tracks kept");
+    assert!((a.w.net.edge_len[stub as usize] - 208.0).abs() < 5.0, "stub length ~208 m: {}", a.w.net.edge_len[stub as usize]);
+    assert_eq!(a.delete_edge(stub), 1, "only platform tracks left: refused");
+    assert_eq!(a.issue_kinds(), "StationTrack");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "all-track delete undone to the bit");
+}
+
+/// T-5164: single-track removal next to a spread island station trims to a 4 m stub (inside the old S-curve) without
+/// NoRoomToSpread or StationTrack, both for part removal and whole-piece removal, and undoes to the bit.
+#[test]
+fn t5164_single_track_removal_at_island_spread_station() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = pieces(&a)[0];
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "Isl".into(), super::stations::TEMPLATE_ISLAND, 2, 2000.0, 0.0), 0, "{}", a.issues());
+    let m = anchors(&a)[0];
+    assert!(!a.w.net.station_spread(m).unwrap().is_empty(), "station has an island spread");
+    let start = bytes(&a);
+
+    // Part 1 (east of island): keeps 4 m stub past platform (inside old S-curve), reduces east stretch to single track
+    let spans = a.track_removal_spans(&[e], &[0], &[1]);
+    assert_eq!(spans.len(), 3, "{spans:?}");
+    assert!((spans[1] - 2104.0).abs() < 4.0, "starts 4 m past platform end, not past S-curve: {spans:?}");
+    assert_eq!(a.delete_track_parts(&[e], &[0], &[1]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_platforms(m).count(), 2, "island keeps both platforms");
+    assert_eq!(pieces(&a).iter().filter(|&&p| a.w.net.edge_tracks[p as usize] == 1).count(), 1, "east stretch is single track");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "part removal undone to the bit");
+
+    // Whole piece single-track removal: keeps 208 m 2-track stub at island, both sides become single track
+    assert_eq!(a.delete_tracks(&[e], &[0]), 0, "{}", a.issues());
+    let (stub, _) = a.w.net.anchor_of(m).expect("island still anchored");
+    assert_eq!(a.w.net.edge_tracks[stub as usize], 2);
+    assert!((a.w.net.edge_len[stub as usize] - 208.0).abs() < 5.0, "stub ~208 m: {}", a.w.net.edge_len[stub as usize]);
+    assert_eq!(pieces(&a).iter().filter(|&&p| a.w.net.edge_tracks[p as usize] == 1).count(), 2);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "whole removal undone to the bit");
+}
+
+/// T-5164: removing one track on ONLY one side of a 4-track `by_track` node station keeps a 4 m stub at the node
+/// (matching the opposite side's track count) instead of failing with `Tracks` ("Track has to be single or double.").
+#[test]
+fn t5164_single_track_removal_one_side_of_node_station() {
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks};
+    use crate::track::tracks::TrackRec;
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let all = pieces(&a);
+    assert_eq!(all.len(), 2);
+    for &e in &all {
+        let mut d = a.w.net.edge_data(e).unwrap();
+        d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    }
+    let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![] };
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+    let start = bytes(&a);
+    let e1 = all[0];
+
+    for slot in [0u8, 1u8] {
+        assert_eq!(a.delete_tracks(&[e1], &[slot]), 0, "slot {slot} on one side of node station: {}", a.issues());
+        for &c in a.w.net.node_ports[m as usize].ends() {
+            assert_eq!(a.w.net.edge_tracks[(c >> 1) as usize], 4, "both sides of M stay 4-track");
+        }
+        assert_eq!(pieces(&a).iter().filter(|&&e| a.w.net.edge_tracks[e as usize] == 3).count(), 1, "outer stretch dropped to 3 tracks");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(bytes(&a), start, "undone to the bit");
+    }
+}
