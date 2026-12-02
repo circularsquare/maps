@@ -254,7 +254,16 @@ impl TrackApi {
         let faces = if !pick.room {
             vec![0u16; c]
         } else if pick.template == TEMPLATE_SINGLE {
-            vec![single_face(first, u)]
+            // T-5254: on 3+ track bundles, outer tracks face outward so a single platform places without spreading;
+            // inner tracks and 2-track bundles keep the pointer's side.
+            let face = if lanes.len() >= 3 && first == 0 {
+                FACE_LEFT
+            } else if lanes.len() >= 3 && first + 1 == lanes.len() {
+                FACE_RIGHT
+            } else {
+                single_face(first, u)
+            };
+            vec![face]
         } else {
             template_faces(pick.template, c)
         };

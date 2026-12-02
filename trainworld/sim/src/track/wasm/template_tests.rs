@@ -459,3 +459,74 @@ fn t5186_two_track_island_on_4_track_follows_hover() {
         assert_eq!(faces, vec![FACE_RIGHT, FACE_LEFT], "{label}: island faces inward between the 2 tracks");
     }
 }
+
+/// T-5254: on 3+ track bundles (single piece or parallel pieces), `TEMPLATE_SINGLE` on an outer track always faces
+/// outward so it places without spreading (including on short pieces with no room for an S), while inner tracks and
+/// 2-track bundles keep pointer-side facing.
+#[test]
+fn t5254_outer_single_platform_on_wider_bundles_avoids_spread() {
+    use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+
+    // 1. 3-track and 4-track pieces: clicking slightly inside, on, or outside either outer track faces outward with no spread.
+    for (tracks, left_cases, right_cases) in [
+        (3u8, vec![3.0, 4.0, 5.0], vec![-3.0, -4.0, -5.0]),
+        (4u8, vec![5.0, 6.0, 7.0], vec![-5.0, -6.0, -7.0]),
+    ] {
+        for (side_label, want_slot, want_face, offsets) in [
+            ("outer left", 0usize, FACE_LEFT, left_cases),
+            ("outer right", tracks as usize - 1, FACE_RIGHT, right_cases),
+        ] {
+            for left_m in offsets {
+                let mut a = api();
+                let e = route(&mut a, tracks);
+                let (x, y, px, py) = beside(&a, e, left_m);
+                assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{tracks}t {side_label} ({left_m}m): {}", a.issues());
+                let m = anchors(&a)[0];
+                assert_eq!(slots(&a, m, e), vec![want_slot], "{tracks}t {side_label} ({left_m}m)");
+                let PlatformAt::On { piece, mid, face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+                assert_eq!(a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES, want_face, "{tracks}t {side_label} ({left_m}m): outward face");
+                assert!(a.w.net.station_spread(m).unwrap().is_empty(), "{tracks}t {side_label} ({left_m}m): no spread");
+            }
+        }
+    }
+
+    // 2. Short 4-track piece bounded by junctions (no room for an S-curve: 240 m long, 200 m platform): outer single
+    //    platforms succeed even when hovering slightly inside the outer tracks, and both outer tracks can join one
+    //    station without spreading, while an inner track still needs room to spread and refuses with NoRoomToSpread.
+    let mut s = api();
+    assert_eq!(s.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 240.0, 0.0, 0.0], &[], 4, false), 0, "{}", s.issues());
+    let es = (0..s.w.net.edge_count() as u32).find(|&e| s.w.net.edge_ok(e)).unwrap();
+    let (na, nb) = (s.w.net.edge_a[es as usize], s.w.net.edge_b[es as usize]);
+    // Extend straight and branch at both ends so na and nb are junctions (hard spread obstacles, not loose ends).
+    assert_eq!(s.add_route(&[1.0, na as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -400.0, 0.0, 0.0], &[], 4, false), 0, "{}", s.issues());
+    assert_eq!(s.add_route(&[1.0, na as f64, 0.0, 0.0, 0.0, 0.0, 0.0, -400.0, 250.0, 0.0], &[], 2, false), 0, "{}", s.issues());
+    assert_eq!(s.add_route(&[1.0, nb as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 640.0, 0.0, 0.0], &[], 4, false), 0, "{}", s.issues());
+    assert_eq!(s.add_route(&[1.0, nb as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 640.0, 250.0, 0.0], &[], 2, false), 0, "{}", s.issues());
+    let (x, y, px_in, py_in) = beside(&s, es, 1.5);
+    assert_ne!(s.add_station_as(3, es, x, y, 200, "In".into(), TEMPLATE_SINGLE, 1, px_in, py_in), 0);
+    assert!(s.issues().contains("NoRoomToSpread"), "inner track on short 4t needs spread: {}", s.issues());
+    let (_, _, px_l, py_l) = beside(&s, es, 5.0);
+    assert_eq!(s.add_station_as(3, es, x, y, 200, "Out".into(), TEMPLATE_SINGLE, 1, px_l, py_l), 0, "outer left on short 4t: {}", s.issues());
+    let (_, _, px_r, py_r) = beside(&s, es, -5.0);
+    assert_eq!(s.add_station_as(3, es, x, y, 200, "Out".into(), TEMPLATE_SINGLE, 1, px_r, py_r), 0, "outer right joins on short 4t: {}", s.issues());
+    let m = anchors(&s)[0];
+    assert_eq!(slots(&s, m, es), vec![0, 3], "outer local station on both outer tracks");
+    assert!(s.w.net.station_spread(m).unwrap().is_empty(), "no spread for outer local station");
+
+    // 3. Parallel 2-track pieces forming a 4-track bundle (second piece reversed / turned = true):
+    //    hovering slightly inside the bundle's outer left track still faces outward in the bundle frame with no spread.
+    let mut p = api();
+    let local = route(&mut p, 2);
+    let k = p.w.net.k_at(0.0);
+    assert_eq!(p.add_route(&[0.0, 0.0, 4000.0, 8.0 * k, 0.0, 0.0, 0.0, 0.0, 8.0 * k, 0.0], &[], 2, false), 0, "{}", p.issues());
+    let express = (0..p.w.net.edge_count() as u32).find(|&e| p.w.net.edge_ok(e) && e != local).unwrap();
+    // Express sits at +10 m and +6 m; hovering +9.0 m (slightly inside the +10 m outer track) picks express's outer track facing outward.
+    let (x, y, px, py) = beside(&p, local, 9.0);
+    assert_eq!(p.add_station_as(3, local, x, y, 200, "Par".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{}", p.issues());
+    let mp = anchors(&p)[0];
+    assert_eq!(p.w.net.anchor_of(mp).unwrap().0, express);
+    let PlatformAt::On { piece, mid, face, .. } = p.w.net.station_data(mp).unwrap().at[0] else { panic!("anchor plat") };
+    // express runs east-to-west (turned), so outward left of local is FACE_RIGHT in express's own frame.
+    assert_eq!(p.w.net.face_on_piece(piece, mid, face) & FACE_SIDES, FACE_RIGHT, "outward face on reversed parallel outer piece");
+    assert!(p.w.net.station_spread(mp).unwrap().is_empty(), "no spread on outer parallel track");
+}
