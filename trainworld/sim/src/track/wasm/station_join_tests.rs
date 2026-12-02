@@ -107,7 +107,8 @@ fn t5034_a_single_platform_on_a_doubles_other_track_joins_the_station() {
     let k = a.w.net.k_at(0.0);
     assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "A".into(), TEMPLATE_SINGLE, 2, 2000.0, 2.0 * k), 0, "{}", a.issues());
     assert_eq!(slots(&a, anchors(&a)[0]), vec![0]);
-    assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "B".into(), TEMPLATE_SINGLE, 2, 2020.0, -2.0 * k), 0, "{}", a.issues());
+    // Track 0's inner platform pushes track 1 from -2 m to -8 m (T-5062: Single reads drawn spread offsets on 2 tracks too)
+    assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "B".into(), TEMPLATE_SINGLE, 2, 2020.0, -8.0 * k), 0, "{}", a.issues());
     let m = anchors(&a);
     assert_eq!(m.len(), 1);
     assert_eq!(slots(&a, m[0]), vec![0, 1]);
@@ -242,7 +243,7 @@ fn t5066_a_single_platform_added_to_a_built_one_track_station_lands_as_blueprint
     assert!(a.w.net.one_platform(m));
     let cash_before = a.cash();
 
-    assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "B".into(), TEMPLATE_SINGLE, 2, 2020.0, -2.0 * k), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "B".into(), TEMPLATE_SINGLE, 2, 2020.0, -8.0 * k), 0, "{}", a.issues());
     assert!((a.cash() - cash_before).abs() < 1e-9);
     assert!(a.w.net.one_platform(m), "upkeep stays one-platform until Construct");
     assert_eq!(a.station_slots(m), vec![0]);
@@ -284,8 +285,8 @@ fn t5066_blueprint_platform_does_not_ground_existing_line_on_one_way_station() {
     let pass_before = (svc_before.runs[0].passes(1), svc_before.runs[1].passes(1));
     assert_eq!(pass_before.0 ^ pass_before.1, true, "one direction stops at M, the other passes: {pass_before:?}");
 
-    // Add a free blueprint platform on the other track of M
-    assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "M2".into(), TEMPLATE_SINGLE, 2, 2020.0, -2.0 * k), 0, "{}", a.issues());
+    // Add a free blueprint platform on the other track of M (pushed to -8 m by M's inner platform)
+    assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "M2".into(), TEMPLATE_SINGLE, 2, 2020.0, -8.0 * k), 0, "{}", a.issues());
     assert!(a.w.net.has_blueprint_platforms(sm));
     assert!(a.w.net.line_constructed(l1), "L1 must stay constructed when blueprint platform is added beside M");
     let svc_mid = &a.w.svc.lines[l1 as usize];
@@ -323,7 +324,7 @@ fn t5066_face_blueprint_distinct_from_prefaces_and_preserved_by_anchor_followed(
     assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "A".into(), TEMPLATE_SINGLE, 2, 2000.0, 2.0 * k), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let m = anchors(&a)[0];
-    assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "B".into(), TEMPLATE_SINGLE, 2, 2020.0, -2.0 * k), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "B".into(), TEMPLATE_SINGLE, 2, 2020.0, -8.0 * k), 0, "{}", a.issues());
     let mut at = a.w.net.station_data(m).unwrap().at;
     let bp_idx = at.iter().position(|p| matches!(*p, PlatformAt::On { face, .. } if face_blueprint(face))).expect("blueprint platform");
     // Simulate the other platform's track disappearing so anchor_followed drops it and keeps the blueprint platform
@@ -404,8 +405,8 @@ fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
     assert!(stops_before.iter().any(|s| s.contains(&m2)), "other direction uses partner M2: {stops_before:?}");
     assert!(a.w.svc.lines[l1 as usize].runs.iter().all(|r| r.pass.iter().all(|&p| !p)), "no direction passes its stop");
 
-    // Add a free blueprint platform on M1's other track
-    assert_eq!(a.add_station_as(3, e, 1900.0, 0.0, 100, "M1b".into(), TEMPLATE_SINGLE, 2, 1900.0, -2.0 * k), 0, "{}", a.issues());
+    // Add a free blueprint platform on M1's other track (pushed to -8 m by M1's inner platform)
+    assert_eq!(a.add_station_as(3, e, 1900.0, 0.0, 100, "M1b".into(), TEMPLATE_SINGLE, 2, 1900.0, -8.0 * k), 0, "{}", a.issues());
     assert!(a.w.net.has_blueprint_platforms(m1));
     assert!(a.w.net.way_limited(m1), "way_limited must stay true before Construct");
     assert!(a.w.net.one_track(m1), "one_track must stay true before Construct");
@@ -473,4 +474,53 @@ fn t5066_delete_blueprint_track_keeps_built_face0_platform_across_reload() {
     let bm = bms[1];
     assert!(back.net.station_built(bm) && !back.net.has_blueprint_platforms(bm) && !back.net.station_planned(bm));
     assert!(back.net.line_constructed(l1) && back.svc.lines[l1 as usize].running, "L1 must stay running after reload");
+}
+
+/// T-5062 (Call a-2026-11-30-19): on a 5-track piece with a built station on `[0, 1]`, clicking free tracks `[3, 4]`
+/// within 12% adds priced blueprint platforms to that same station (T-5066/T-5067), while clicking `[3, 4]` past 12%
+/// creates a separate station on those disjoint tracks (`check_anchor` per-track overlap).
+#[test]
+fn t5062_five_tracks_adding_right_pair_beside_built_left_pair() {
+    // 1. Within 12% (20 m on 200 m platforms): merges onto the built station as priced blueprint platforms.
+    let mut a = api();
+    let e = route(&mut a, 5, 0.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(side(&mut a, e, 2000.0, 6.0, "Left"), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = anchors(&a)[0];
+    assert_eq!(slots(&a, m), vec![0, 1]);
+    let cash_before = a.cash();
+    // Spread pushes tracks 2, 3, 4 right by 6 m to -6, -10, -14 m; midpoint of drawn [3, 4] is -12 m.
+    assert_eq!(states(&a, e, 2020.0, -12.0), vec![2.0, 2.0, 0.0, 1.0, 1.0]);
+    assert_eq!(side(&mut a, e, 2020.0, -12.0, "Right"), 0, "{}", a.issues());
+    assert_eq!(anchors(&a), vec![m], "merged into same station within 12%");
+    assert!((a.cash() - cash_before).abs() < 1e-9, "free at placement");
+    assert_eq!(a.station_slots(m), vec![0, 1]);
+    assert_eq!(a.station_planned_slots(m), vec![3, 4]);
+    let quote = a.blueprint_cost();
+    assert!(quote > 1.0, "priced blueprint platforms: {quote}");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!((cash_before - a.cash() - quote).abs() < 1e-6, "Construct charges exact quote");
+    assert_eq!(a.station_slots(m), vec![0, 1, 3, 4], "track 2 remains uncovered");
+    assert!(a.station_planned_slots(m).is_empty());
+
+    // 2. Past 12% (30 m > 24 m): creates a separate station on [3, 4] beside built [0, 1].
+    let mut b = api();
+    let e = route(&mut b, 5, 0.0);
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert_eq!(side(&mut b, e, 2000.0, 6.0, "Left"), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let m1 = anchors(&b)[0];
+    let k = b.w.net.k_at(0.0);
+    let x_out = 2000.0 + 30.0 * k;
+    let pick = b.station_pick(e, x_out, 0.0, 200, TEMPLATE_SIDE, 2, x_out, -12.0 * k);
+    assert_eq!(pick[0], -1.0, "past 12% does not merge");
+    assert_eq!(pick[2..].chunks(7).map(|r| r[5]).collect::<Vec<_>>(), vec![0.0, 0.0, 0.0, 1.0, 1.0]);
+    assert_eq!(b.add_station_as(3, e, x_out, 0.0, 200, "Right".into(), TEMPLATE_SIDE, 2, x_out, -12.0 * k), 0, "{}", b.issues());
+    let ms = anchors(&b);
+    assert_eq!(ms.len(), 2, "separate station on disjoint tracks [3, 4]");
+    let m2 = *ms.iter().find(|&&n| n != m1).unwrap();
+    assert_ne!(b.w.net.station_of(m1), b.w.net.station_of(m2));
+    assert_eq!(slots(&b, m1), vec![0, 1]);
+    assert_eq!(slots(&b, m2), vec![3, 4]);
 }

@@ -231,7 +231,7 @@ fn t4774_track_count() {
     let (_, _, ox, oy) = beside(&a, e, 30.0);
     assert_eq!(picked(&a.station_pick(e, x, y, 200, TEMPLATE_SIDE, 4, ox, oy)), [0, 1, 2, 3]);
 
-    // a station on 4: the axis two serve their ways, the other two are extras, all kept through Construct
+    // a station on 4: platforms stored flat per track serving both ways, all kept through Construct
     let mut b = api();
     assert!(b.load(&bytes(&a)));
     assert_eq!(b.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SIDE, 4, px, py), 0, "{}", b.issues());
@@ -242,9 +242,11 @@ fn t4774_track_count() {
     let (ways, recs) = (b.w.net.slot_ways(e), b.w.net.edge_recs[e as usize].recs().to_vec());
     let along = crate::track::net::one_for_travel(geom::pos_at(b.w.net.edge_pieces(e), b.w.net.anchor_of(m).unwrap().1).2);
     for k in 0..2 {
-        let PlatformAt::On { key, .. } = d.at[k] else { panic!("no platform {k}") };
-        let s = recs.iter().position(|r| r.key == key).unwrap();
-        assert!(ways[s] & Network::platform_way(along, k) != 0, "platform {k} on slot {s} of {ways:?}");
+        let need = Network::platform_way(along, k);
+        assert!(
+            d.at.iter().any(|p| matches!(p, PlatformAt::On { key, .. } if recs.iter().position(|r| r.key == *key).is_some_and(|s| ways[s] & need != 0))),
+            "way {k} served among {ways:?}"
+        );
     }
     let (_, mid) = b.w.net.anchor_of(m).unwrap();
     assert!(b.w.net.anchor_followed(e, mid, 0, &d.at, true).is_none(), "settled");
@@ -353,4 +355,76 @@ fn t5163_preview_station_pick_matches_preview_and_station_pick() {
     let got = a.preview_station_pick(e4, 10.0, 0.0, 200, TEMPLATE_SIDE, 2, 10.0, 0.0);
     assert!(got.is_empty());
     assert_eq!(a.issue_kinds(), want_issues);
+}
+
+/// T-5062: `TEMPLATE_SINGLE` uses the same spread-aware `lanes_around` + `lane_window` (`count = 1`) path as
+/// multi-track templates, picking across parallel pieces; parallel single-track pieces also accept Island while
+/// standalone single track keeps `IslandHere` refusal and two-way passing loops.
+#[test]
+fn t5062_single_template_across_parallel_pieces() {
+    use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+
+    // 1. Two parallel 2-track pieces: local along y = 0 (+2, -2), express along y = +8 m (+10, +6).
+    let mut a = api();
+    let local = route(&mut a, 2);
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 8.0 * k, 0.0, 0.0, 0.0, 4000.0, 8.0 * k, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let express = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != local).unwrap();
+
+    // Hovering `local` with pointer over `express` slot 1 (+6 m, slightly left at +6.5 m -> FACE_LEFT):
+    let (x, y, px, py) = beside(&a, local, 6.5);
+    let pick = a.station_pick(local, x, y, 200, TEMPLATE_SINGLE, 1, px, py);
+    assert_eq!(pick[1], 4.0, "across-pieces single pick returns all 4 parallel lanes");
+    assert_eq!(picked(&pick), vec![1], "picks express slot 1 (lane 1 of 4)");
+    let psp = a.preview_station_pick(local, x, y, 200, TEMPLATE_SINGLE, 1, px, py);
+    assert_eq!(psp.len(), 1 + pick.len());
+    for (g, w) in psp[1..].iter().zip(&pick) {
+        assert!((g - w).abs() < 1e-9, "preview_station_pick matches station_pick: {g} vs {w}");
+    }
+    assert_eq!(a.add_station_as(3, local, x, y, 200, "S".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{}", a.issues());
+    let m = anchors(&a)[0];
+    assert_eq!(a.w.net.anchor_of(m).unwrap().0, express, "placed on parallel piece express");
+    assert_eq!(slots(&a, m, express), vec![1], "placed on express slot 1");
+    let PlatformAt::On { piece, mid, face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+    assert_eq!(a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES, FACE_LEFT, "pointer left of track -> FACE_LEFT");
+
+    // Hovering `local` with pointer over `local` slot 1 (-2.5 m -> FACE_RIGHT) stays on `local`:
+    assert_eq!(a.undo(), 0);
+    let (x, y, px, py) = beside(&a, local, -2.5);
+    let pick = a.station_pick(local, x, y, 200, TEMPLATE_SINGLE, 1, px, py);
+    assert_eq!(pick[1], 2.0, "wholly on local -> 2 rows");
+    assert_eq!(picked(&pick), vec![1]);
+    assert_eq!(a.add_station_as(3, local, x, y, 200, "L".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{}", a.issues());
+    let m = anchors(&a)[0];
+    assert_eq!(a.w.net.anchor_of(m).unwrap().0, local);
+    assert_eq!(slots(&a, m, local), vec![1]);
+    let PlatformAt::On { piece, mid, face, .. } = a.w.net.station_data(m).unwrap().at[0] else { panic!("anchor plat") };
+    assert_eq!(a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES, FACE_RIGHT, "pointer right of track -> FACE_RIGHT");
+
+    // 2. Two parallel 1-track pieces (s0 at y = 0, s1 at y = +6 m): Single picks across, Island succeeds across both.
+    let mut b = api();
+    let s0 = route(&mut b, 1);
+    let k = b.w.net.k_at(0.0);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 6.0 * k, 0.0, 0.0, 0.0, 4000.0, 6.0 * k, 0.0], &[], 1, false), 0, "{}", b.issues());
+    let s1 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && e != s0).unwrap();
+    let (x, y, px, py) = beside(&b, s0, 6.0);
+    assert_eq!(b.add_station_as(3, s0, x, y, 200, "P1".into(), TEMPLATE_SINGLE, 1, px, py), 0, "{}", b.issues());
+    assert_eq!(b.w.net.anchor_of(anchors(&b)[0]).unwrap().0, s1, "Single hovering s0 with pointer on s1 places on s1");
+    assert_eq!(b.undo(), 0);
+    let (x, y, px, py) = beside(&b, s0, 3.0);
+    assert_eq!(b.add_station_as(3, s0, x, y, 200, "Isl".into(), TEMPLATE_ISLAND, 2, px, py), 0, "{}", b.issues());
+    let ms = anchors(&b);
+    assert_eq!(ms.len(), 2, "Island across parallel single-track pieces places an anchor on each");
+    assert_eq!(b.w.net.station_of(ms[0]), b.w.net.station_of(ms[1]), "one station");
+
+    // 3. Standalone 1-track piece (`lanes.len() == 1`): Island still refuses `IslandHere`, Side builds passing loop.
+    let mut c = api();
+    let e1 = route(&mut c, 1);
+    let (x, y, px, py) = beside(&c, e1, 0.0);
+    assert_ne!(c.add_station_as(3, e1, x, y, 200, "No".into(), TEMPLATE_ISLAND, 2, px, py), 0);
+    assert!(c.issues().contains("IslandHere"), "{}", c.issues());
+    assert_eq!(c.add_station_as(3, e1, x, y, 200, "Loop".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", c.issues());
+    let lm = anchors(&c)[0];
+    assert_eq!(c.w.net.node_platforms(lm).count(), 2, "two-way single track Side builds passing loop");
+    assert_eq!(c.w.net.edge_recs[c.w.net.anchor_of(lm).unwrap().0 as usize].n(), 2, "passing loop doubled");
 }

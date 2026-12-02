@@ -131,7 +131,7 @@ impl TrackApi {
     /// track when hovering near the centreline). Returns `TooNarrow` when a diverging leg exists but the narrow tip is
     /// tighter than `WEDGE_MIN_GAP_M` (6 m).
     pub(in super::super) fn wedge_parts(&self, e: u32, s: f64, platform: u16, pick: Pick) -> Option<WedgePick> {
-        let pt = pick.pt.filter(|_| pick.template == TEMPLATE_ISLAND && pick.mask == 0)?;
+        let pt = pick.pt.filter(|_| pick.template == TEMPLATE_ISLAND)?;
         let net = &self.w.net;
         if !net.edge_ok(e) {
             return None;
@@ -238,7 +238,6 @@ impl TrackApi {
         let mut joined = -1.0;
         let mut plan: Vec<(u32, f64, u16, Vec<u8>, Vec<u8>)> = vec![];
         for &(p, sp, mask, faces) in parts {
-            let pk = Pick { mask, faces, ..pick };
             let (mid, plat, have) = match self.anchor_joined(p, sp, platform) {
                 Some(m) => {
                     let Some((d, mid)) = net.station_data(m).zip(net.anchor_of(m).map(|x| x.1)) else { return vec![] };
@@ -249,7 +248,7 @@ impl TrackApi {
                 }
                 None => (sp, platform, vec![]),
             };
-            let want = self.template_at(p, mid, 0, pk).all().filter_map(key_of).collect();
+            let want = self.part_to_planned((p, mid, mask, faces), pick.room).2.iter().filter_map(key_of).collect();
             plan.push((p, mid, plat, have, want));
         }
 
@@ -512,8 +511,9 @@ impl TrackApi {
             at: Default::default(),
             id: None,
         };
-        let pick = Pick { template: TEMPLATE_SIDE, count: 2, pt: None, mask: 0, faces: 0, room: true };
-        self.station_across(&parts, &st, dry, pick)
+        let pick = Pick { template: TEMPLATE_SIDE, count: 2, pt: None, room: true };
+        let planned = self.parts_to_planned(&parts, pick.room);
+        self.place_planned(&planned, &st, dry, false, pick)
     }
 }
 
@@ -537,7 +537,7 @@ impl TrackApi {
         if parts.is_empty() {
             return vec![];
         }
-        let pick = Pick { template: TEMPLATE_SIDE, count: 2, pt: None, mask: 0, faces: 0, room: true };
+        let pick = Pick { template: TEMPLATE_SIDE, count: 2, pt: None, room: true };
         let (e0, s0, _, _) = parts[0];
         let mut rows = self.station_pick_wedge(e0, s0, platform, &parts, pick);
         if !rows.is_empty() {

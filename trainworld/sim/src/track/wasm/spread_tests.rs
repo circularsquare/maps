@@ -1637,3 +1637,61 @@ fn t5169_spread_continues_per_track_past_branch_and_narrowing() {
     assert!(pb.iter().any(|p| p.piece == q_b && near(p.d, 6.0)), "slot 0 push emitted on 2-track B: {pb:?}");
     assert!(near(q3.l[1], 0.0) && near(q3.s[1], 2000.0), "dead-ended slot 3 stays open to M: {q3:?}");
 }
+
+/// T-5062: on a 5-track piece spread by an existing station on `[0, 1]`, hovering the drawn midpoints of every
+/// 2-of-5 window (`[0,1]`, `[1,2]`, `[2,3]`, `[3,4]`) picks that exact window via `lane_window`, both when merging
+/// within 12% and when placing a separate station past 12%.
+#[test]
+fn t5062_all_two_of_five_windows_with_spread() {
+    let mut a = api();
+    let e = route(&mut a, 5);
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    // Built Island on left pair [0, 1] spreads all 5 tracks: base [+8, +4, 0, -4, -8] -> [+11, +1, -3, -7, -11].
+    assert_eq!(place(&mut a, e, 2000.0, TEMPLATE_ISLAND, 2, 6.0 * k), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station(&a);
+    let drawn_at = |a: &TrackApi, s: f64| -> Vec<f64> {
+        a.w.net.edge_recs[e as usize]
+            .recs()
+            .iter()
+            .map(|r| a.w.net.track_off_at(e, r.key, s))
+            .collect()
+    };
+
+    // 1. Within 12% (x = 2000): states mark existing [0, 1] as 2.0 and newly covered tracks of [w, w+1] as 1.0.
+    let cur0 = drawn_at(&a, 2000.0);
+    assert!((cur0[0] - cur0[1] - 10.0).abs() < 0.05, "island gap widened to 10 m: {cur0:?}");
+    for w in 0..4usize {
+        let hover_y = (cur0[w] + cur0[w + 1]) * 0.5 * k;
+        let pick = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, hover_y);
+        assert_eq!(pick[0], m as f64, "window [{w},{}] merges with m", w + 1);
+        let states: Vec<f64> = pick[2..].chunks(7).map(|r| r[5]).collect();
+        let want: Vec<f64> = (0..5)
+            .map(|i| if i < 2 { 2.0 } else if i == w || i == w + 1 { 1.0 } else { 0.0 })
+            .collect();
+        assert_eq!(states, want, "merged window [{w},{}] with spread (cur={cur0:?})", w + 1);
+    }
+
+    // 2. Past 12% (x = 2030, still inside the existing spread span): every 2-of-5 window [0,1]..[3,4] is picked cleanly.
+    let x_out = 2030.0 * k;
+    let cur1 = drawn_at(&a, 2030.0);
+    for w in 0..4usize {
+        let hover_y = (cur1[w] + cur1[w + 1]) * 0.5 * k;
+        let pick = a.station_pick(e, x_out, 0.0, 200, TEMPLATE_SIDE, 2, x_out, hover_y);
+        assert_eq!(pick[0], -1.0, "window [{w},{}] past 12% does not merge", w + 1);
+        let states: Vec<f64> = pick[2..].chunks(7).map(|r| r[5]).collect();
+        let want: Vec<f64> = (0..5).map(|i| if i == w || i == w + 1 { 1.0 } else { 0.0 }).collect();
+        assert_eq!(states, want, "separate window [{w},{}] with spread (cur={cur1:?})", w + 1);
+    }
+
+    // 3. Single template on a spread 2-track piece reads drawn (pushed) positions too: inner face on track 0
+    // (+1.5 m -> FACE_RIGHT) pushes track 1 from -2 m to -8 m; Single hovering -8 m picks track 1 cleanly.
+    let mut b = api();
+    let e2 = route(&mut b, 2);
+    assert_eq!(place(&mut b, e2, 2000.0, TEMPLATE_SINGLE, 1, 1.5 * k), 0, "{}", b.issues());
+    let off1 = b.w.net.track_off_at(e2, b.w.net.edge_recs[e2 as usize].recs()[1].key, 2000.0);
+    assert!((off1 + 8.0).abs() < 0.05, "inner single platform pushes track 1 to -8 m: {off1}");
+    let pick = b.station_pick(e2, 2000.0, 0.0, 200, TEMPLATE_SINGLE, 1, 2000.0, off1 * k);
+    assert_eq!(pick[2..].chunks(7).map(|r| r[5]).collect::<Vec<_>>(), vec![2.0, 1.0]);
+}

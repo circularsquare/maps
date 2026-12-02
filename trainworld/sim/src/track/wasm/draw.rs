@@ -8,7 +8,7 @@ use crate::track::net::{PlatformAt, PlatformsAt};
 pub(super) use super::bridges::{flat_spans, stored_ramp, Ramp};
 pub(super) use super::route::PendingSplit;
 pub(super) use super::stations::{
-    template_faces, window_axis, Pick, TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE,
+    template_faces, Pick, TEMPLATE_ISLAND, TEMPLATE_SIDE, TEMPLATE_SINGLE,
 };
 
 /// T-4877: pieces a station's move joined into another (`clear_station_ops`): the piece that went, the one it joined, and

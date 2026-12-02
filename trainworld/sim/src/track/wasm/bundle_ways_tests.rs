@@ -238,8 +238,8 @@ fn t4775_a_single_linked_into_a_new_track_feeds_it() {
     }
 }
 
-/// T-4980: on a 4 made A A B B by connections (default records), placing one platform by pointer picks the track under
-/// the pointer and its voted way (`own_way_pick` gates on `piece_own_ways`, not records' `own_ways`).
+/// T-4980, T-5062: on a 4 made A A B B by connections (default records), placing one platform by pointer picks the
+/// track under the pointer directly (`lane_window`) and derives `station_one` from its voted way.
 #[test]
 fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
     for rh in [true, false] {
@@ -252,10 +252,6 @@ fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
             let off_y = a.w.net.edge_recs[q as usize].slot_off_m(slot) * k;
             let key = a.w.net.edge_recs[q as usize].recs()[slot].key;
             let along = crate::track::net::one_for_travel(0.0);
-            let (c, got_key) = a.own_way_pick(q, mid, [x, y + off_y]).expect("own_way_pick on voted quad");
-            assert_eq!(got_key, key, "rh {rh} slot {slot}: own_way_pick key");
-            assert_eq!(a.one_at(q, mid, [x, y + off_y]), Some(c), "rh {rh} slot {slot}: one_at matches own_way_pick");
-            assert_ne!(fed[slot] & Network::platform_way(along, (c - 1) as usize), 0, "rh {rh} slot {slot}: own_way_pick way matches voted way {}", fed[slot]);
             let before = a.w.net.node_count() as u32;
             assert_eq!(a.add_station_as(3, q, x, y, 200, format!("P{slot}"), super::stations::TEMPLATE_SINGLE, 1, x, y + off_y), 0, "rh {rh} slot {slot}: {}", a.issues());
             let st = (before..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n)).unwrap();
@@ -263,6 +259,8 @@ fn t4980_one_platform_pick_on_voted_quad_reads_voted_way() {
             let plats: Vec<_> = sd.at.all().collect();
             assert_eq!(plats.len(), 1, "rh {rh} slot {slot}: single platform only");
             assert!(matches!(plats[0], PlatformAt::On { piece, key: k, .. } if *piece == q && *k == key), "rh {rh} slot {slot}: picked track {key}, got {:?}", plats[0]);
+            assert_ne!(sd.one, 0, "rh {rh} slot {slot}: derived one-track way");
+            assert_ne!(fed[slot] & Network::platform_way(along, (sd.one - 1) as usize), 0, "rh {rh} slot {slot}: derived way {} matches voted way {}", sd.one, fed[slot]);
         }
     }
 }

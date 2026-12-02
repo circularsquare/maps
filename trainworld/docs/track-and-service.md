@@ -832,10 +832,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   Riders change between any two stations of a complex on foot, however far apart (4.4, T-161),
   through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a BRT station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
-- **Station templates** (T-3963, notes/T-3963.md; `TrackApi::add_station_as`, `template_at` in `wasm/draw.rs`): the
+- **Station templates** (T-3963, notes/T-3963.md; `TrackApi::add_station_as`, `pick_plan` in `wasm/across.rs`): the
   station bar picks **Side platforms** (the default), **Island platform** or **Single platform** (remembered in the browser; **Draw platform** is gated off for v0.5 by `DRAW_PLATFORM_ENABLED = false`, T-5162 / T-5166).
   On single and double track (each pair of quad) side platforms and an island both put a platform on each track
-  (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on two-way single track
+  (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on standalone two-way single track
   lay a **passing loop** in the same edit (T-3971, notes/T-3971.md; `track/loops.rs`): the platform and `RUN_OUT_M` (20 m)
   past each end become a piece of double track split from the single track, which joins both its tracks at each end by
   explicit track end ids and saved node pairs (T-4932, notes/T-4932.md; laid by `loop_link_ops`, and on load for old
@@ -850,33 +850,32 @@ Full design, numbers and sources: `notes/T-008.md`.
   before) has it laid on load, free where the station is built (a blueprint station's second track waits in the blueprint with it;
   `TrackWorld::lay_old_loops`, after `pin_station_runs` too), its lines keeping their rates. Where a loop cannot be
   laid (a cut on a ramp, or a line that ran would break), the station keeps the drawn loop: one platform track both ways,
-  the single-track section cut there. An island there is refused (`IslandHere`); a single platform is the one-track station below.
-  On one-way single track every template places one platform (T-4675). On 3 or more tracks of one piece the pointer
-  picks the tracks, a track still in the blueprint counting as built (T-4849: its platform waits for Construct, is
-  never laid onto a blueprint track by an edit, and is charged then): side platforms and an island cover the bar's track count of tracks side by side (2 to
-  16, T-4774), centred on the pointer and kept inside the piece, every track where the count is more (count 2 is the
-  track under the pointer and its neighbour nearer it, the two either side of the gap under it); a single platform the
-  track under it. The pointer is read where it is, against the tracks as drawn there, pushed aside at stations (T-5034). The two the axis names are those `anchor_laid_on` would lay inside
-  the window, the rest extras (T-4517). The platforms keep those tracks through Construct, a longer platform and saves.
+  the single-track section cut there. An island on standalone single track (`lanes.len() == 1`, no parallel track or diverging Y leg) is refused (`IslandHere`); a single platform is the one-track station below.
+  On standalone one-way single track every template places one platform (T-4675). For all track counts and parallel
+  bundles (T-4774, T-5062), `lane_window` picks `count` tracks side by side (`1` for Single, `2..=16` for Side and
+  Island), centred on the pointer and kept inside the bundle, a track still in the blueprint counting as built (T-4849:
+  its platform waits for Construct, is never laid onto a blueprint track by an edit, and is charged then). The pointer
+  is read where it is, against the tracks as drawn there (base + end easing + smooth station spread, T-5034 / T-5168).
+  Platforms are stored flat per track (T-5041) and keep their tracks through Construct, a longer platform and saves.
   A placement aligned within 12% of platform length (`STATION_MERGE_ALIGN`, T-5067) with a station on its piece, on any
-  track count (T-5034), snaps and adds platforms to it on the tracks it lacks, at its middle, an empty axis place first (a
+  track count (T-5034), snaps and appends platforms to it on the tracks it lacks (`join_op`), at its middle (a
   one-track station so becomes a two-way one), refused where it has them all (`PlatformsThere`); further offset stays a
   separate station (disjoint tracks of the same piece may overlap lengthwise, `check_anchor`). On a constructed station
   (T-5066) those added platforms land as blueprint (`face_blueprint`: planned sides in `face_plan` with no sides laid yet),
   undoable and free to place, drawn as blueprint boxes beside the built station (`station_planned_slots`), quoted and
   charged at Construct for the added tracks and any spread; trains on them wait for Construct too. The ghost previews the
-  piece's tracks along the platform, each with a chevron its way (`station_pick`), snapped to the existing station's
+  tracks along the platform, each with a chevron its way (`station_pick`), snapped to the existing station's
   position while within the 12% merge window (`mergeSpot`): newly added platforms in blue and already-placed platforms
   joining the merged station in a lighter blue (T-5069).
-  **Across pieces** (T-4827, `wasm/across.rs`): the window runs over every track side by side at the click, not the piece's alone:
+  **Across pieces** (T-4827, T-5062, `wasm/across.rs`): the window runs over every track side by side at the click, not the piece's alone:
   the live pieces parallel there (within 0.1 in sine, level, of the same kind, long enough for the platform), chained outward
-  while the gap between neighbouring tracks is at most 8.5 m (an old two-pair quad's pairs, a double drawn beside a double),
-  left to right in the clicked piece's direction, the window's start read between the tracks' offsets as drawn. A window not wholly
-  on the piece clicked puts one anchor on each covered piece (each with its part of the window, one platform where it is on one
-  track, on the axis place of the way that track runs), all stop nodes of one station, one edit. A covered piece with a
+  while the gap between neighbouring tracks is at most 8.5 m (an old two-pair quad's pairs, a double drawn beside a double,
+  or parallel single tracks), left to right in the clicked piece's direction, the window's start read between the tracks'
+  offsets as drawn (for Single template too). A window covering another piece puts one anchor on each covered piece, all
+  stop nodes of one station, one edit. A covered piece with a
   station aligned within 12% of platform length takes its platforms on the tracks it lacks and the new anchors join that
   station while it is a blueprint with no upgrades, else they are a station of their own named alike; a window whose
-  every track has a platform is refused (`PlatformsThere`). A window inside one piece is placed as above; T-5034, T-5067:
+  every track has a platform is refused (`PlatformsThere`). A window wholly on the clicked piece is placed on it as above; T-5034, T-5067:
   one aligned within 12% of platform length with a station on another piece of the tracks side by side, and none on its
   own, is placed level with that station's middle, a stop of it on the same rule (`beside_level`, `joining`), so a
   second click on any free tracks of a bundle joins the station there; further offset stays a separate station.
