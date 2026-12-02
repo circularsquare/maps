@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5191 [P3] {L:station-placement} Keep bare middle track clear of split station box margin (2026-12-02): Added spanForRun in stationGeometry.ts clamping split-box margins facing adjacent bare tracks to half gap, typecheck and NYC check pass. notes/T-5191.md.
+- T-5192 [P3] {L:station-placement} Slide near-end station clicks inward and punctuate refusal (2026-12-02): Added NoRoomToSpread to ROOM_ISSUES in stationSnap.ts and ROOM in issues.ts, typecheck, t671 check, and NYC run pass. notes/T-5192.md.
+- T-5190 [P2] {L:track-rework} Separate overlapping pick markers and fix move-pick wording (2026-12-02): Fixed canonical track numbering, spread-aware platform circle positions, level-only hit priority, and move-pick hover wording in stopCircleLayout and stopMarkers, typecheck and NYC check pass. notes/T-5189.md.
+- T-5189 [P2] {L:track-rework} Fix canonical track numbering in pick platform markers (2026-12-02): Fixed canonical track numbering, spread-aware platform circle positions, level-only hit priority, and move-pick hover wording in stopCircleLayout and stopMarkers, typecheck and NYC check pass. notes/T-5189.md.
 - T-5185 [P3] {L:track-drawing} Per-slot snap targets when merging into multi-track ends (2026-12-02): Added fan-out per-slot snap targets at multi-track ends with direction match/conflict cues in trackSnap and toolMarks, typecheck and NYC check pass. notes/T-5185.md.
 - T-5184 [P2] {L:station-placement} Align 3-track Side platforms map box with PlatformPicture (2026-12-02): Fixed networkStations.ts platform strip gate (spans?.length) so single-run subset boxes emit outer strips matching PlatformPicture, typecheck and NYC check pass. notes/T-5184.md.
 - T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere (2026-12-02): Implemented per-track and scissors diamond conflicts in capacity.rs, flat-crossing X icons in kept/snapshot/service, and 5 diamond tests, 1,444 tests pass. notes/T-5121.md.

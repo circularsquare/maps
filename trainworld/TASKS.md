@@ -29,14 +29,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Sweep 1 (notes/T-5153-sweep1.md #11): T-5160 fixed 4-track Island to place two islands (2:1+2:3), while default 4-track directions remain W,E,W,E rather than W,W,E,E.
   - Goal: Implement Anita's chosen default 4-track direction pairing and 2-track Island behavior on 4-track bundles.
   - Other: notes/T-5153-sweep1.md
-- T-5191 [P3] {L:station-placement} Keep bare middle track clear of split station box margin (taking, 2026-12-02, agent split-box-margin)
-  - Context: Sweep 2 (sweep2-8800.md #3): on a 5-track station with bare middle track 3, the ~4 m outer box margin touches track 3's centreline.
-  - Goal: Bare middle tracks stay visually clear outside split platform box margins.
-  - Other: artifacts/trainworld/claude-play/sweep2-8800.md
-- T-5192 [P3] {L:station-placement} Slide near-end station clicks inward and punctuate refusal (taking, 2026-12-02, agent near-end-station-slide)
-  - Context: Sweep 2 (sweep2-8800.md #5): clicking Island ~17 m from a double-track dead end refuses with two unpunctuated sentences instead of sliding inward onto the piece like an end click.
-  - Goal: Near-end double-track clicks either slide inward cleanly or show punctuated refusal text.
-  - Other: artifacts/trainworld/claude-play/sweep2-8800.md
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
   - Other: notes/track-single-unit.md; notes/T-4758.md "Single track is the only real unit"
@@ -220,7 +212,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
 - T-5153 [P1] {L:checks} Gemini and Claude track-setup playtest sweeps
-  - Context: Sweep 1 UI ghost edge case fixed and unfixed findings triaged, post-rebuild Claude and Gemini playtest sweeps remain.
+  - Context: Claude and Gemini Sweep 2 done (T-5189..T-5193 fixes landed or active, new findings T-5194..T-5196 filed). Remaining: post-fix verification sweep.
   - Goal: Multi-perspective playtest notes filed and friction/missing interactions patched before 0.5.
   - Other: notes/T-3556.md
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
@@ -552,10 +544,18 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5193 [P3] {L:track-drawing} Name one-way direction mismatch in unreachable branch message (taking, 2026-12-02, agent oneway-branch-msg)
+- T-5193 [P3] {L:track-drawing} Name one-way direction mismatch in unreachable branch message
   - Context: Sweep 2 (sweep2-8800.md #6): branching onto an opposite one-way track refuses with 'The track doesn't go there' instead of blaming direction.
   - Goal: Opposite-direction branch refusals explain the one-way direction mismatch.
   - Other: artifacts/trainworld/claude-play/sweep2-8800.md
+- T-5194 [P1] {L:track-drawing} Join each single-track leg to its picked multi-track slot
+  - Context: Sweep 2 Gemini (notes/T-5153-sweep2-gemini.md #1): aiming at slot 0 then slot 1 at a double-track end toggles snap.pick.slot in UI, yet both placed legs attach to the same slot and direction.
+  - Goal: Rejoining two single-track legs into a multi-track end connects each leg to its selected slot.
+  - Other: notes/T-5153-sweep2-gemini.md
+- T-5196 [P3] {L:track-drawing} Fix street-snapped tram water loop and dual-pair tail crossovers
+  - Context: Sweep 2 Gemini (notes/T-5153-sweep2-gemini.md #3, #4, #5): street-snapped tram loops a full city block across Pulaski Bridge, tram bar omits ramp toggle, and dual-pair 4-track tail crossover silently refuses.
+  - Goal: Street tram crosses bridges directly and dual-pair tail crossovers or tram ramp messages behave cleanly.
+  - Other: notes/T-5153-sweep2-gemini.md
 - T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward
   - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
@@ -594,14 +594,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Repeat fix landed (dead-end double-track island stations now anchor and part tracks). Waiting for Anita to confirm on 8800 (notes/repeats.md).
   - Goal: Island station placed at the dead end of a double track spreads the tracks around the island; verified by Anita on 8800.
   - Other: notes/repeats.md
-- T-5189 [P2] {L:track-rework} Fix canonical track numbering in pick platform markers (taking, 2026-12-02, agent pick-markers-layout)
-  - Context: Sweep 2 (sweep2-8800.md #1): on a 4-track island (W, E, W, E), Track 3 Westbound reads Track 2 because stopCircleLayout.ts::trackNumber counts only the direction's served platforms.
-  - Goal: Pick marker tooltips show canonical station track numbers across all tracks.
-  - Other: artifacts/trainworld/claude-play/sweep2-8800.md
-- T-5190 [P2] {L:track-rework} Separate overlapping pick markers and fix move-pick wording (taking, 2026-12-02, agent pick-markers-layout)
-  - Context: Sweep 2 (sweep2-8800.md #2, #8): two same-way pick markers overlap around zoom 16 where clicking to switch can remove the stop, and unpicked markers say Add a stop instead of moving the pick.
-  - Goal: Same-way pick markers stay distinct around zoom 16 and unpicked markers invite moving the pick.
-  - Other: artifacts/trainworld/claude-play/sweep2-8800.md
+- T-5195 [P2] {L:track-rework} Match Pick platforms hover promise to reachable track check
+  - Context: Sweep 2 Gemini (notes/T-5153-sweep2-gemini.md #2): on a 4-track trunk with unlinked pairs, hovering an unreachable platform promises Add a stop at this platform then knocks on click.
+  - Goal: Platform pick hovers refuse or select a reachable platform rather than promising an unreachable add.
+  - Other: notes/T-5153-sweep2-gemini.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -610,7 +606,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: From T-3970, in 0.5: a line on several tracks each way runs one share per track. Your 11-30 pick (option C): each share is a hidden line row the sim remakes at every edit, undo and load, never shown or in undo, saved only for its rates. Stages T-5001 to T-5005.
   - Goal: No second line the player ever sees; a 6-track line runs 3 shares; quad saves and NYC figures unchanged.
   - Other: notes/T-3970.md
-- T-5005 [P1] {L:quad-track} Shares on and the hidden twin removed (taking, 2026-12-02, agent shares-on-drop-twins)
+- T-5005 [P1] {L:quad-track} Shares on and the hidden twin removed
   - Context: Stage 6 of T-4986. Shares on by default; twin_ops, twin_data, pin_twin_phases, the Twin type and the switch's two-pairs wording go (new wording yours to check, notes call 4); docs and wiki follow.
   - Goal: No twin left in sim or app; baseline and NYC figures identical; a 6-track line runs 3 shares.
   - Other: notes/T-4986.md "Stages"

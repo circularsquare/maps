@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c274",
+      "text": "fixed island stations near track ends refusing instead of sliding inward to fit",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5192",
+      "by": "near-end-station-slide",
+      "at": "2026-12-02T08:06:51Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c273",
+      "text": "fixed platform pick markers showing wrong track numbers, overlapping at medium zoom, or sitting off-track",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5189",
+      "by": "pick-markers-layout",
+      "at": "2026-12-02T08:04:48Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c272",
       "text": "added per-slot snap targets with direction match at multi-track ends",
       "edited": null,
