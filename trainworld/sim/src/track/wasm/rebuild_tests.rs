@@ -967,6 +967,10 @@ fn t5220_track_count_edits_beyond_two() {
     assert_eq!(q4[1] as usize, 1);
     assert_eq!(b.rebuild_parts(&[e], &[], &[], 99.0, 0, 4), 0, "{}", b.issue_kinds());
     assert_eq!(b.w.net.edge_tracks[e as usize], 4);
+    // T-5229: the double keeps its ways and place in the middle, one new track each side: the plain W W E E bundle
+    let recs = b.w.net.edge_recs[e as usize].recs();
+    assert!(recs.iter().all(|r| r.off.is_none() && r.way == 0), "{recs:?}");
+    assert_eq!([recs[1].key, recs[2].key], [0, 1], "{recs:?}");
     assert!(!b.w.net.line_broken[l as usize] && b.w.net.check_line(l).is_ok());
     let q6 = b.rebuild_parts_quote(&[e], &[], &[], 99.0, 0, 6);
     assert!(q6[0] > 0.0);

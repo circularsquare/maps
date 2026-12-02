@@ -852,17 +852,11 @@ fn edge_op(net: &Network, w: Want, e: u32) -> Option<Op> {
         if d.tracks.n() == 1 {
             d.tracks = Tracks::new(target);
         } else {
-            let mut recs = d.tracks.recs().to_vec();
-            for r in &mut recs {
+            d.tracks = d.tracks.widened(target, net.right_hand);
+            // (the joints are paired again, `keep_rebuild_conns`)
+            for r in d.tracks.recs_mut() {
                 r.end = [0; 2];
-                r.off = None;
             }
-            while recs.len() < target as usize {
-                let key = (0..crate::track::tracks::MAX_TRACKS as u8).find(|k| !recs.iter().any(|r| r.key == *k)).unwrap_or(0);
-                recs.push(crate::track::tracks::TrackRec { key, way: 0, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None });
-            }
-            d.tracks = Tracks::from_recs(recs);
-            d.tracks.repair(net.right_hand);
         }
         changed = true;
     } else if fewer {

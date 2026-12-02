@@ -1036,6 +1036,7 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     // 3. T-5219 (G3): A `Join::Link` single connected to an unlinked 4-track piece re-pairs to its partner when
     // One way reverses it (matching 2-track pieces); when the 4-track end itself is explicitly linked, it stays pinned.
     let (mut a, q) = four();
+    assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     let end = node_near(&a, 3000.0, 0.0);
     a.set_route_join(&[3000.0, -6.5, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, -500.0)), &[], 1, false), 0, "{}", a.issues());

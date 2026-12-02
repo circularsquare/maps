@@ -268,7 +268,7 @@ fn t4774_track_count() {
         v.sort();
         v
     };
-    let (x, y, px, py) = beside(&c, e, (3.0 - p as f64) * TRACK_PITCH_M);
+    let (x, y, px, py) = beside(&c, e, c.w.net.edge_recs[e as usize].slot_off_m(p));
     assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SIDE, 2, px, py)), sorted(vec![p, inward(0)]));
     assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SIDE, 3, px, py)), sorted(vec![p, inward(0), inward(1)]));
     assert_eq!(picked(&c.station_pick(e, x, y, 200, TEMPLATE_SINGLE, 2, px, py)), [p]);

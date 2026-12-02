@@ -169,8 +169,8 @@ export type EditOp =
   /** T-3332: a station's platforms on one track (`one`) or both; a constructed one pays the difference to both, nothing back to one */
   | { op: "stationTracks"; node: NodeId; one: boolean }
   | { op: "stationWay"; node: NodeId; heading: number }
-  /** T-3977, T-5183: what a platform's two edges are for (the station panel's picture: `right` its first number, `up` and `down` each 0 no
-   * edge, 1 boarding and disembarking, 2 boarding only, 3 disembarking only); `key` moves the platform to another track on the same piece */
+  /** T-3977, T-5183, T-5229: what a platform's two edges are for (the station panel's picture: `right` its first number, `up` and `down` each 0 no
+   * edge, 1 boarding and disembarking, 2 boarding only, 3 disembarking only); `key` moves the platform to another track on the same piece, or adds a new platform on `key` when `platform < 0` */
   | { op: "platformEdges"; node: NodeId; platform: number; right: number; up: number; down: number; key?: number }
   /** T-3332: a one-track station on double track turned round, its platform on the other track */
   | { op: "reverseStation"; node: NodeId }

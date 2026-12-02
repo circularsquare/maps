@@ -286,19 +286,11 @@ impl TrackApi {
             all.insert(s, new_way);
             let key = (0..MAX_TRACKS as u8).find(|k| d.tracks.slot_of(*k).is_none()).unwrap_or(0);
             let join = [end(d.a), end(d.b)].map(|loose| if loose { Join::Loose } else { Join::Auto });
-            let has_off = d.tracks.recs().iter().any(|r| r.off.is_some());
-            let mid = if has_off { (d.tracks.slot_off_m(0) + d.tracks.slot_off_m(n - 1)) / 2.0 } else { 0.0 };
-            let pitch = if n >= 2 && has_off { (d.tracks.slot_off_m(0) - d.tracks.slot_off_m(n - 1)).abs() / (n - 1) as f64 } else { TRACK_PITCH_M };
-            let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), off: None, ..*r }).collect();
+            let mut recs: Vec<TrackRec> = d.tracks.recs().iter().map(|r| TrackRec { join: r.join.map(|j| if j.side().is_some() && n == 1 { Join::Auto } else { j }), ..*r }).collect();
             // T-4085: on constructed track it waits in the blueprint for Construct
             recs.insert(s, TrackRec { key, way: 0, partner: None, join, end: [0; 2], planned: d.built, held: false, only: 0, set: false, off: None });
-            if has_off && ((pitch - TRACK_PITCH_M).abs() > 1e-3 || mid.abs() > 1e-3) {
-                let half = n as f64 / 2.0;
-                for (i, r) in recs.iter_mut().enumerate() {
-                    let def = ((half - i as f64) * TRACK_PITCH_M * 100.0).round() as i16;
-                    let cm = (((half - i as f64) * pitch + mid) * 100.0).round() as i16;
-                    r.off = (cm != def).then_some(cm);
-                }
+            for (r, off) in recs.iter_mut().zip(d.tracks.offs_widened(usize::from(s == 0), usize::from(s != 0))) {
+                r.off = off;
             }
             for (r, &w) in recs.iter_mut().zip(&all) {
                 r.way = w;

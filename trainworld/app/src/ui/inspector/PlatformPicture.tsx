@@ -7,7 +7,7 @@
 import { t } from "../../i18n";
 import { compass } from "../../game/oneTrack";
 import { money } from "../../game/format";
-import { platformRefusal, shownLine } from "../../game/issues";
+import { describeIssues, platformRefusal, shownLine } from "../../game/issues";
 import { removeThing } from "../../game/remove";
 import { stationNodes } from "../../game/links";
 import { selection } from "../../game/ui";
@@ -15,6 +15,7 @@ import type { LineInput, StationInput } from "../../game/types";
 import { edit, say, world } from "../../game/world";
 import { refreshBlueprintQuote } from "../../game/quotes";
 import type { EditOp } from "../../workers/protocol";
+import { useAddTrack } from "../TrackPicture";
 import { useClockQuery } from "../useClockQuery";
 import { Chip } from "../widgets";
 import { useRef, useState } from "preact/hooks";
@@ -100,6 +101,21 @@ async function change(op: EditOp): Promise<void> {
   else if (a.issues.length) say(platformRefusal(a.issues), true);
 }
 
+/** T-5229: "+" button above or below a station group's tracks to add a track on that side. */
+function AddTrackButton({ piece, side }: { piece: number; side: -1 | 1 }) {
+  const a = useAddTrack([piece], side);
+  return (
+    <button class="btn icon pp-add-track" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
+      onClick={async () => {
+        const res = await edit({ op: "addTrack", edges: [piece], side }, true);
+        if (res.ok) refreshBlueprintQuote();
+        else say(describeIssues(res.issues) || t("blueprintPick.addNone"), true);
+      }}>
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
+    </button>
+  );
+}
+
 export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   const w = world.value;
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -122,12 +138,12 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     const one = { x: sl.row.x, y: sl.row.y };
     void change({ op: "addStation", at: g.kind === 1 ? { kind: "node", node: g.id, one } : { kind: "edge", edge: g.id, x: sl.row.x, y: sl.row.y, one }, platform: s.length, name: "" }); // i18n-ignore: change op kinds
   };
-  // T-3977: an edge's block steps through what it is for (both, boarding only, disembarking only), then goes where the platform's
-  // other edge is there; a dashed box takes the edge
+  // T-3977, T-5229: an edge's block steps through what it is for (both, boarding only, disembarking only), then goes where the platform's
+  // other edge is there; a dashed box takes the edge (or adds a platform on an unplatformed track when `platform < 0`)
   const setEdges = (sl: Slot, edge: 0 | 1, state: number) => {
     const have = [sl.row.edges & 3, sl.row.edges >> 2];
     have[edge] = state;
-    void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, right: p.right, up: have[0], down: have[1] });
+    void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, ...(sl.row.platform < 0 ? { key: sl.row.key } : {}), right: p.right, up: have[0], down: have[1] });
   };
   const stepEdge = (sl: Slot) => setEdges(sl, sl.edge!, sl.state! < 3 ? sl.state! + 1 : (sl.row.edges >> (2 * (1 - sl.edge!))) & 3 ? 0 : 1);
   // T-4829, T-5183: an edge's block dragged across its track or onto any empty track of the same piece (e.g. outer side
@@ -223,6 +239,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     }
     // a platform's place: above the upper half's tracks, below the lower half's
     const n = g.rows.length;
+    const hasEdges = g.rows.some((r) => r.edges > 0);
     const slots: (Slot | null)[][] = g.rows.map(() => [null, null]);
     g.rows.forEach((r, i) => {
       const side = n === 1 ? 0 : i < n / 2 ? 0 : 1;
@@ -231,8 +248,27 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
         slots[i][0] = { group: g, row: r, on: (r.edges & 3) > 0, edge: 0, state: r.edges & 3 };
         slots[i][1] = { group: g, row: r, on: r.edges >> 2 > 0, edge: 1, state: r.edges >> 2 };
       } else if (r.platform >= 0) slots[i][side] = { group: g, row: r, on: true };
-      else if (!fixed && (g.station < 0 || n === 2)) slots[i][side] = { group: g, row: r, on: false };
+      else if (g.station >= 0 && fixed) {
+        if (hasEdges) {
+          slots[i][0] = { group: g, row: r, on: false, edge: 0, state: 0 };
+          slots[i][1] = { group: g, row: r, on: false, edge: 1, state: 0 };
+        } else {
+          slots[i][side] = { group: g, row: r, on: false, edge: side, state: 0 };
+        }
+      } else if (!fixed && (g.station < 0 || n === 2)) slots[i][side] = { group: g, row: r, on: false };
     });
+    // T-5229: "+" controls above and below each station group to add a track on that side
+    const piece = g.station >= 0 && n > 0 ? g.rows[0].piece : -1;
+    const edge = piece >= 0 ? w.edges.find((e) => e.id === piece) : undefined;
+    const canAddTrack = !!edge && edge.kind !== 4 && edge.kind !== 2;
+    const upSide: -1 | 1 = (() => {
+      if (!edge) return 1;
+      const a = w.nodes.get(edge.a), b = w.nodes.get(edge.b);
+      if (!a || !b) return 1;
+      const dx = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), dy = b.lat - a.lat;
+      return dx * Math.cos(p.right) + dy * Math.sin(p.right) >= 0 ? 1 : -1;
+    })();
+    if (canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:up`} piece={piece} side={upSide} />, <span key={`${g.station}:add:upx`} />);
     // a stop on single track takes its second platform with a passing loop
     if (n === 1 && !fixed && g.rows[0].platform >= 0) slots[0][1] = { group: g, row: g.rows[0], on: false };
     // T-4829: two edges facing each other across a gap are one island, drawn as one block
@@ -283,6 +319,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       );
       if (i === n - 1 || slots[i][1]) out.push(slotEl(slots[i][1], `${g.station}:${i}:down`, i, true), <span key={`${g.station}:${i}:downx`} />);
     });
+    if (canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:down`} piece={piece} side={(upSide === 1 ? -1 : 1) as -1 | 1} />, <span key={`${g.station}:add:downx`} />);
   }
   return <div class="platform-picture" role="group" aria-label={t("stationInspector.platformPicture")}>{out}</div>;
 }

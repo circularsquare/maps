@@ -42,6 +42,21 @@ fn up_is_piece_left(net: &Network, piece: u32, mid: f64, right: f64) -> bool {
     net.up_is_piece_left(piece, mid, right)
 }
 
+/// Convert `up`/`down` edge states from the picture's `right` frame into a piece-axis face mask.
+fn face_from_picture(net: &Network, piece: u32, mid: f64, right: f64, up: u8, down: u8) -> u16 {
+    let (left, right_edge) = if up_is_piece_left(net, piece, mid, right) { (up, down) } else { (down, up) };
+    let mut new = 0;
+    for (right_side, state) in [(false, left), (true, right_edge)] {
+        if state > 0 {
+            new |= if right_side { FACE_RIGHT } else { FACE_LEFT };
+            new = with_face_use(new, right_side, state - 1);
+        }
+    }
+    net.face_on_piece(piece, mid, new)
+}
+
+/// T-5024: the side a platform from before faces (`face & FACE_SIDES == 0`) is drawn on in the picture (above the
+/// upper half's tracks, below the lower half's), stored against the fixed axis.
 fn drawn_face(net: &Network, piece: u32, key: u8, mid: f64, right: f64) -> Option<u16> {
     net.drawn_face(piece, key, mid, right)
 }
@@ -135,6 +150,59 @@ impl TrackApi {
     pub fn move_platform(&mut self, node: u32, platform: u32, key: u8, right: f64, up: u8, down: u8) -> u32 {
         self.edit_platform_edges(node, platform, Some(key), right, up, down)
     }
+
+    /// T-5229: add a platform to stop node `node` on track `key` of its piece with edges `up`/`down` in the picture's
+    /// `right` frame (as `set_platform_edges`). On a constructed anchor station the new platform lands as a blueprint
+    /// (`FACE_BLUEPRINT` + planned sides, laid and charged at Construct); on a blueprint station it lands directly.
+    /// On a by-track node station (`PlatformAt::Slot`), appends its slot (charged if built).
+    pub fn add_station_platform(&mut self, node: u32, key: u8, right: f64, up: u8, down: u8) -> u32 {
+        let net = &self.w.net;
+        let Some(old) = net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()) else {
+            return self.refuse(Issue::NoSuchNode { node });
+        };
+        if up > 3 || down > 3 || up + down == 0 {
+            return self.refuse(Issue::NoSuchNode { node });
+        }
+        if let Some((piece, mid)) = net.anchor_of(node) {
+            if !net.edge_ok(piece) {
+                return self.refuse(Issue::NoSuchNode { node });
+            }
+            if net.edge_recs[piece as usize].slot_of(key).is_none() {
+                return self.refuse(Issue::PlatformOffTrack { node });
+            }
+            if old.at.all().any(|q| matches!(q, PlatformAt::On { piece: pe, key: pk, .. } if *pe == piece && *pk == key)) {
+                return self.refuse(Issue::PlatformsThere { node });
+            }
+            let new = face_from_picture(net, piece, mid, right, up, down);
+            let face = if old.built {
+                with_face_plan(FACE_BLUEPRINT | (new & !FACE_SIDES), new & FACE_SIDES)
+            } else {
+                new
+            };
+            let mut at = old.at.clone();
+            at.push(PlatformAt::On { piece, key, mid, face });
+            return self.run(Op::Station { node, data: Some(StationData { at, one: 0, ..old }) });
+        }
+        if net.by_track(node) {
+            let Some((piece, _)) = self.node_place(node) else {
+                return self.refuse(Issue::NoSuchNode { node });
+            };
+            let Some(t) = net.piece_tracks(piece).find(|&t| net.track(t).key == key) else {
+                return self.refuse(Issue::PlatformOffTrack { node });
+            };
+            let Some(slot) = net.axis_slot(node, t) else {
+                return self.refuse(Issue::PlatformOffTrack { node });
+            };
+            if old.at.all().any(|q| matches!(q, PlatformAt::Slot(s) if *s == slot)) {
+                return self.refuse(Issue::PlatformsThere { node });
+            }
+            let mut at = old.at.clone();
+            at.push(PlatformAt::Slot(slot));
+            let op = Op::Station { node, data: Some(StationData { at, one: 0, ..old }) };
+            return if old.built { self.run_charged(op) } else { self.run(op) };
+        }
+        self.refuse(Issue::NoSuchNode { node })
+    }
 }
 
 impl TrackApi {
@@ -163,17 +231,7 @@ impl TrackApi {
                 return self.refuse(Issue::PlatformsThere { node });
             }
         }
-        // the platform's own piece: up is its left where it runs the picture's way
-        let (left, right_edge) = if up_is_piece_left(net, piece, mid, right) { (up, down) } else { (down, up) };
-        let mut new = 0;
-        for (right_side, state) in [(false, left), (true, right_edge)] {
-            if state > 0 {
-                new |= if right_side { FACE_RIGHT } else { FACE_LEFT };
-                new = with_face_use(new, right_side, state - 1);
-            }
-        }
-        // (the face is kept against the fixed axis, the piece's left and right where it runs that way)
-        let new = net.face_on_piece(piece, mid, new);
+        let new = face_from_picture(net, piece, mid, right, up, down);
         let idx = net.node_platforms(node).position(|x| x.0 == id);
         let with_face = |base: &StationData, k: u8, f: u16| -> Option<StationData> {
             let i = idx?;

@@ -434,7 +434,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
       }
     }
     // (left of travel)
-    if (track) band[band.length - 1] -= (reverse ? -1 : 1) * offsetAlong(track.offs, track.t, len > 0 ? (m / len) * track.len : 0, track.len, track.spread);
+    if (track) band[q3 + 2] -= (reverse ? -1 : 1) * offsetAlong(track.offs, track.t, len > 0 ? (m / len) * track.len : 0, track.len, track.spread);
   };
   push(p[0], p[1], p[2], 0, laneAt(0));
   let ci = 0;

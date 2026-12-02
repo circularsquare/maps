@@ -391,6 +391,54 @@ impl Tracks {
         (0..self.0.len()).map(|s| self.slot_off_m(s).abs()).fold(0.0, f64::max)
     }
 
+    /// T-5229: each slot's `TrackRec::off` once `left` more tracks are laid outside slot 0 and `right` more outside the
+    /// last slot, in the new slot order. Adding track never shifts a placed one: each track here keeps its exact offset,
+    /// and each new one lies a pitch (this piece's spacing, else `TRACK_PITCH_M`) beyond the one inside it. None where
+    /// that is the new slot's default.
+    pub fn offs_widened(&self, left: usize, right: usize) -> Vec<Option<i16>> {
+        let n = self.0.len();
+        let old: Vec<f64> = (0..n).map(|s| self.slot_off_m(s)).collect();
+        let pitch = if n >= 2 { (old[0] - old[n - 1]).abs() / (n - 1) as f64 } else { super::params::TRACK_PITCH_M };
+        let (first, last) = (old.first().copied().unwrap_or(0.0), old.last().copied().unwrap_or(0.0));
+        let m = n + left + right;
+        (1..=left)
+            .rev()
+            .map(|k| first + k as f64 * pitch)
+            .chain(old.iter().copied())
+            .chain((1..=right).map(|k| last - k as f64 * pitch))
+            .enumerate()
+            .map(|(s, off)| {
+                let def = (((m - 1) as f64 / 2.0 - s as f64) * super::params::TRACK_PITCH_M * 100.0).round() as i16;
+                let cm = (off * 100.0).round() as i16;
+                (cm != def).then_some(cm)
+            })
+            .collect()
+    }
+
+    /// T-5220, T-5229: these two or more tracks widened to `m`, the new ones laid outside them, half each side (an odd
+    /// one past the last slot). Each track here keeps its way and its place (`offs_widened`), so no line on it loses
+    /// its way; each new one takes its slot's default way. `repair` then gives them all back to the running side where
+    /// those are its defaults, so a double widened to four is the plain bundle.
+    pub fn widened(&self, m: u8, right_hand: bool) -> Tracks {
+        let (n, m) = (self.0.len(), m as usize);
+        if n < 2 || m <= n {
+            return self.clone();
+        }
+        let left = (m - n) / 2;
+        let offs = self.offs_widened(left, m - n - left);
+        let mut keys = (0..MAX_TRACKS as u8).filter(|&k| self.slot_of(k).is_none());
+        let mut fresh = |slot: usize| TrackRec { key: keys.next().unwrap_or(0), way: default_way(m, slot, right_hand), partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None };
+        let mut recs: Vec<TrackRec> = (0..left).map(&mut fresh).collect();
+        recs.extend(self.0.iter().zip(self.ways(right_hand)).map(|(t, way)| TrackRec { way, ..*t }));
+        recs.extend((left + n..m).map(&mut fresh));
+        for (r, off) in recs.iter_mut().zip(offs) {
+            r.off = off;
+        }
+        let mut t = Tracks(recs);
+        t.repair(right_hand);
+        t
+    }
+
     /// The slot of the track keyed `key`.
     pub fn slot_of(&self, key: u8) -> Option<u8> {
         self.0.iter().position(|t| t.key == key).map(|s| s as u8)

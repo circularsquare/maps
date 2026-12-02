@@ -213,7 +213,7 @@ fn t4865_track_spacing() {
     assert_eq!(offs_d, vec![Some(300), Some(-300)], "6 m double offsets");
     assert_eq!(a.add_track(&[d6], 0), 0, "{}", a.issues());
     let offs_3: Vec<Option<i16>> = a.w.net.edge_recs[d6 as usize].recs().iter().map(|r| r.off).collect();
-    assert_eq!(offs_3, vec![Some(600), None, Some(-600)], "Add a track keeps 6 m spacing");
+    assert_eq!(offs_3, vec![Some(900), Some(300), Some(-300)], "Add a track keeps 6 m spacing without shifting existing tracks");
     // Station passing loop on a shifted single (T-4727, off = +200) clears off so both tracks don't overlap
     let mut b = api();
     assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
@@ -312,11 +312,12 @@ fn t5091_extend_adjacent_tracks_from_wider_bundle() {
     }
 }
 
-/// T-5117: Add a track on a shifted bundle (T-5091) or shifted single (T-4727) keeps the existing midpoint and
-/// spacing, keeps `Some(0)` where a shifted track sits on the centre line, and round-trips through save/load.
+/// T-5117, T-5229: Add a track on a shifted bundle (T-5091) or shifted single (T-4727) keeps existing tracks at their
+/// exact offsets (standing invariant: adding a track never shifts placed tracks), places the new track one pitch
+/// outside, keeps `Some(0)` where a shifted track sits on the centre line, and round-trips through save/load.
 #[test]
 fn t5117_add_track_preserves_shifted_bundle_offset() {
-    // 1. 5->2 outer north (+800, +400, mid +600) -> 3 tracks (+1000, +600, +200)
+    // 1. 5->2 outer north (+800, +400) -> 3 tracks on left (+1200, +800, +400)
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 5, false), 0, "{}", a.issues());
     let j = node_near(&a, 1000.0, 0.0);
@@ -325,7 +326,7 @@ fn t5117_add_track_preserves_shifted_bundle_offset() {
     let d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
     assert_eq!(a.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), vec![Some(800), Some(400)]);
     assert_eq!(a.add_track(&[d], 0), 0, "{}", a.issue_kinds());
-    let want3 = vec![Some(1000), Some(600), Some(200)];
+    let want3 = vec![Some(1200), Some(800), Some(400)];
     assert_eq!(a.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), want3);
     let bytes = a.save();
     let mut b = TrackApi::new(-73.985, 40.758, true);
@@ -333,7 +334,7 @@ fn t5117_add_track_preserves_shifted_bundle_offset() {
     assert_eq!(b.save(), bytes, "5->2+1 save round-trip");
     assert_eq!(b.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), want3);
 
-    // 2. 5->2 inner north (+400, 0, mid +200) -> 3 tracks (+600, +200, -200) -> 4 tracks (+800, +400, 0, -400)
+    // 2. 5->2 inner north (+400, 0) -> +1 left (+800, +400, 0) -> +1 left (+1200, +800, +400, 0)
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 5, false), 0, "{}", a.issues());
     let j = node_near(&a, 1000.0, 0.0);
@@ -341,9 +342,9 @@ fn t5117_add_track_preserves_shifted_bundle_offset() {
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(1200.0, 2.0)), &[], 2, false), 0, "{}", a.issues());
     let d = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2).unwrap();
     assert_eq!(a.add_track(&[d], 0), 0, "{}", a.issue_kinds());
-    assert_eq!(a.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), vec![Some(600), Some(200), Some(-200)]);
+    assert_eq!(a.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), vec![Some(800), Some(400), Some(0)]);
     assert_eq!(a.add_track(&[d], 0), 0, "{}", a.issue_kinds());
-    let want4 = vec![Some(800), Some(400), Some(0), Some(-400)];
+    let want4 = vec![Some(1200), Some(800), Some(400), Some(0)];
     assert_eq!(a.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), want4);
     let bytes = a.save();
     let mut b = TrackApi::new(-73.985, 40.758, true);
@@ -351,7 +352,7 @@ fn t5117_add_track_preserves_shifted_bundle_offset() {
     assert_eq!(b.save(), bytes, "5->2+2 (with Some(0)) save round-trip");
     assert_eq!(b.w.net.edge_recs[d as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), want4);
 
-    // 3. T-4727 shifted single (+200) -> 2 tracks (+400, 0)
+    // 3. T-4727 shifted single (+200) -> +1 left (+600, +200)
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let j = node_near(&a, 1000.0, 0.0);
@@ -360,7 +361,7 @@ fn t5117_add_track_preserves_shifted_bundle_offset() {
     let s = single_near(&a, 1200.0, 0.0);
     assert_eq!(a.w.net.edge_recs[s as usize].recs()[0].off, Some(200));
     assert_eq!(a.add_track(&[s], 0), 0, "{}", a.issue_kinds());
-    let want2 = vec![Some(400), Some(0)];
+    let want2 = vec![Some(600), Some(200)];
     assert_eq!(a.w.net.edge_recs[s as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), want2);
     let bytes = a.save();
     let mut b = TrackApi::new(-73.985, 40.758, true);

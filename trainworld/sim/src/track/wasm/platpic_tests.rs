@@ -226,3 +226,62 @@ fn t5183_move_platform_to_outer_four_track_faces() {
     assert_eq!(a.station_slots(m), vec![0, 3]);
     assert!(a.spreads().is_empty(), "built station outer side platforms take no spread");
 }
+
+/// T-5229: adding a platform to an unplatformed 3rd track on a blueprint or constructed anchor station.
+#[test]
+fn t5229_add_platform_on_third_track() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), 2000.0);
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap();
+
+    // Add a 3rd track on the right (south): existing 2 tracks keep their [+200, -200] offsets
+    assert_eq!(a.add_track(&[e], -1), 0, "{}", a.issues());
+    assert_eq!(a.w.net.edge_recs[e as usize].recs().iter().map(|r| (a.w.net.edge_recs[e as usize].slot_off_m(a.w.net.edge_recs[e as usize].slot_of(r.key).unwrap() as usize) * 100.0).round() as i16).collect::<Vec<_>>(), vec![200, -200, -600]);
+
+    let parse_rows = |a: &TrackApi| -> (f64, Vec<(u8, f64, u8)>) {
+        let v = a.station_picture(m);
+        let right = v[0];
+        let mut k = 7;
+        let n = v[6] as usize;
+        let mut out = vec![];
+        for _ in 0..n {
+            let nl = v[k + 7] as usize;
+            out.push((v[k + 1] as u8, v[k + 3], v[k + 8] as u8));
+            k += 10 + nl;
+        }
+        (right, out)
+    };
+
+    let (right, rows) = parse_rows(&a);
+    assert_eq!(rows.len(), 3);
+    assert!(rows[0].1 >= 0.0 && rows[1].1 >= 0.0 && rows[2].1 < 0.0, "{rows:?}");
+    let k2 = rows[2].0;
+
+    // Refuses adding onto an already-platformed track or nonexistent key
+    assert_ne!(a.add_station_platform(m, rows[0].0, right, 1, 0), 0);
+    assert!(a.issue_kinds().contains("PlatformsThere"), "{}", a.issue_kinds());
+    assert_ne!(a.add_station_platform(m, 250, right, 1, 0), 0);
+    assert!(a.issue_kinds().contains("PlatformOffTrack"), "{}", a.issue_kinds());
+
+    // Blueprint station: adding a platform below track 3 lands directly (not held)
+    assert_eq!(a.add_station_platform(m, k2, right, 0, 1), 0, "{}", a.issues());
+    let (_, rows) = parse_rows(&a);
+    assert!(rows[2].1 >= 0.0 && rows[2].2 == 4, "blueprint platform on track 3 bottom edge: {rows:?}");
+
+    // Undo, construct 2-track station + 3rd track, then add platform on track 3: lands held until Construct
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (right, rows) = parse_rows(&a);
+    assert!(rows[2].1 < 0.0, "track 3 unplatformed after undo + construct: {rows:?}");
+    assert_eq!(a.add_station_platform(m, rows[2].0, right, 0, 1), 0, "{}", a.issues());
+    let (_, rows) = parse_rows(&a);
+    assert!(rows[2].1 >= 0.0 && (rows[2].2 & 15) == 4 && (rows[2].2 >> 4) == 2, "built station platform held on track 3: {rows:?}");
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (_, rows) = parse_rows(&a);
+    assert!(rows[2].1 >= 0.0 && rows[2].2 == 4, "laid after construct: {rows:?}");
+}
