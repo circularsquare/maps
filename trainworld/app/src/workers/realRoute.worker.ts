@@ -622,7 +622,7 @@ function apiIn(f: FrameSpec): TrackApi {
   return a;
 }
 
-async function traceLatest(seq: number, line: Float64Array, tol: number, tracks: number, level: number, kind = -1, frame: FrameSpec | null = null, rail: { design: number; hsr: boolean; tracks: number; spacing?: number } | null = null): Promise<Float64Array | null> {
+async function traceLatest(seq: number, line: Float64Array, tol: number, tracks: number, level: number, kind = -1, frame: FrameSpec | null = null, rail: { design: number; hsr: boolean; tracks: number; spacing?: number } | null = null, spacing = 4): Promise<Float64Array | null> {
   let t;
   if (rail) {
     const a = apiIn(frame ?? NEW_GAME_FRAME);
@@ -631,7 +631,7 @@ async function traceLatest(seq: number, line: Float64Array, tol: number, tracks:
     t = a.trace_road(line, tol, rail.hsr, rail.tracks, level);
   } else if (kind >= 0) {
     const a = apiIn(frame ?? NEW_GAME_FRAME);
-    a.set_track_spacing(4);
+    a.set_track_spacing(spacing);
     t = a.trace_kind(line, tol, kind, tracks, level);
   } else {
     t = api!.trace_start(line, tol, tracks, level);
@@ -717,7 +717,7 @@ async function handle(m: ToRouter) {
     if (m.mode === "tram") {
       // T-3069: tram track's own curves (`trace_kind`, down to its 18 m), close to the rail first
       for (const tol of TRAM_TOLS) {
-        out = await traceLatest(m.seq, line, tol, m.tracks, m.level, TRAM_KIND, m.frame);
+        out = await traceLatest(m.seq, line, tol, m.tracks, m.level, TRAM_KIND, m.frame, null, m.spacing ?? 4);
         if (!out || out.length >= 3) break;
       }
     } else {

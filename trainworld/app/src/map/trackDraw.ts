@@ -281,7 +281,7 @@ export async function takeBackSegment(tk: Tools) {
 
 export function routeReq(tk: Tools, to: RouteEnd, by: { edge: number } | null = tk.hoverBeside, at: Snap | null = tk.hover) {
   const beside: { beside?: [number, number] } = by && to.kind === "free" ? { beside: [tk.start!.beside ?? 0xffffffff, by.edge] } : {};
-  return { from: tk.start!.end, to, pis: [], tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !tramTrack.peek(), ...beside, ...tk.joinReq(at) };
+  return { from: tk.start!.end, to, pis: [], tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...beside, ...tk.joinReq(at) };
 }
 
 /** T-5172 (Slice 4): a route's `RouteAsk.pick`, from the start's and `at`'s `Snap.pick`; nothing when neither has one */
@@ -310,7 +310,7 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const to = at && at.kind !== "free" ? tk.endOf(at) : free(r.last);
   // T-3129: rail on roads is an ordinary route through the fitted corners, as the real snap's
-  if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...tk.joinReq(at) };
+  if (!tramTrack.peek()) return { from: tk.start!.end, to, pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: false, ramp: autoRamp.peek(), ...tk.joinReq(at) };
   return { from: tk.start!.end, to, pis: r.pis, tracks: singleTrack.peek() ? 1 : 2, through: true, design: designSpeed.peek(), hsr: false, tram: true, street: true, streetLine: r.line, ramp: false, ...tk.joinReq(at) };
 }
 
@@ -319,7 +319,7 @@ export function streetReq(tk: Tools, r: StreetRoute, at: Snap | null = tk.hover)
 export function realReq(tk: Tools, r: RealRoute, at: Snap | null = tk.hover) {
   const free = ([lng, lat]: [number, number]): RouteEnd => ({ kind: "free", ...lngLatToPack(lng, lat), level: tk.freeLevel() });
   const se = tk.start!.end;
-  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !tramTrack.peek(), ...tk.joinReq(at) };
+  return { from: se.kind === "free" ? free(r.first) : se, to: at && at.kind !== "free" ? tk.endOf(at) : free(r.last), pis: r.pis, tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...tk.joinReq(at) };
 }
 
 /** Ask for the ghost of a segment from the start to the pointer; true if asked. */
