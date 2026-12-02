@@ -32,7 +32,8 @@ import { headingOnScreen } from "./stopHeading";
 import { headingChevron } from "./trackTagRows";
 import { slotLines } from "./trackStrokes";
 import { fractionAlong, pointAlong } from "./stationSnap";
-import { queryClock } from "../workers/clockClient";
+import { editsSentCount } from "../game/pending";
+import { gameStamp, queryClock } from "../workers/clockClient";
 import { GapFlash } from "./gapFlash";
 import { hoverStop } from "./lineToolAhead";
 import { tagLines } from "./labelLayout";
@@ -271,6 +272,12 @@ export class StopMarkers {
    * is, the platforms asked after (`asked`), whose answer ends it */
   private platGuess = new Map<string, { on: boolean; n: number; asked: number }>();
   private platAsked = 0;
+  /** T-5195: per-platform reachability (`TrackApi::platform_reach`), keyed by `${station}/${side}/${place}`, for the
+   * current `(game, after, line)` so hover never promises an unreachable add/move. */
+  private platReach = new Map<string, boolean>();
+  private platReachAsked = new Set<string>();
+  private platReachStamp = "";
+  private hoverPlat: { id: string; side: number; place: number; px: number; py: number } | null = null;
 
   /** T-4929: the line's waypoints (`LineStats.vias`), each drawn as a dot on its track, and the piece rows they lie on */
   private vias: LineVia[] = [];
@@ -472,6 +479,45 @@ export class StopMarkers {
     for (const pm of this.platMarks.values()) pm.el.remove();
     this.platMarks.clear();
     this.platStations.clear();
+    this.platReach.clear();
+    this.platReachAsked.clear();
+    this.platReachStamp = "";
+    this.hoverPlat = null;
+  }
+
+  /** T-5195: keep `platReach` scoped to the current game, edit count and line. */
+  private syncPlatReach(): string {
+    const stamp = this.line ? `${gameStamp.peek()}:${editsSentCount()}:${this.line.num}` : "";
+    if (stamp !== this.platReachStamp) {
+      this.platReachStamp = stamp;
+      this.platReach.clear();
+      this.platReachAsked.clear();
+    }
+    return stamp;
+  }
+
+  private platReachOf(id: string, side: number, place: number): boolean | undefined {
+    this.syncPlatReach();
+    return this.platReach.get(`${id}/${side}/${place}`);
+  }
+
+  private askPlatReach(id: string) {
+    if (!this.line) return;
+    const stamp = this.syncPlatReach();
+    if (this.platReachAsked.has(id)) return;
+    this.platReachAsked.add(id);
+    const line = this.line.num;
+    void queryClock({ what: "platformReach", line, station: Number(id) }).then((d) => {
+      if (!d || this.platReachStamp !== stamp || this.line?.num !== line) return;
+      for (let i = 0; i + 2 < d.length; i += 3) {
+        this.platReach.set(`${id}/${d[i]}/${d[i + 1]}`, d[i + 2] === 1);
+      }
+      this.place();
+      const hp = this.hoverPlat;
+      if (hp && hp.id === id && this.reasonFor === null) {
+        this.showTag(this.words(hp.id, hp.side, hp.place), hp.px, hp.py);
+      }
+    });
   }
 
   /** T-5140: small gray line symbols + direction arrow on an occupied platform bubble in exact mode */
@@ -784,8 +830,10 @@ export class StopMarkers {
       const discouraged = this.exact && !isOn && oppUsers.length > 0 && sameUsers.length === 0;
       // Highlight only the hovered circle when hovering on the map, or all circles of a station hovered from the list
       const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
-      const tierCls = !isOn && (tier === "reroute" || tier === "reverse") ? " " + tier : "";
-      const cls = "plat-btn" + (isOn ? " on" : "") + (discouraged ? " discouraged" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
+      const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
+      const unreachable = reach === false;
+      const tierCls = !isOn && (unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "");
+      const cls = "plat-btn" + (isOn ? " on" : "") + (discouraged && !unreachable ? " discouraged" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
       if (pm.cls !== cls) pm.el.className = pm.cls = cls;
       if (!pm.shown) {
         pm.el.style.display = "";
@@ -999,10 +1047,17 @@ export class StopMarkers {
       const sameUsers = this.exact ? (this.platUsers.get(key) ?? []) : [];
       const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
       const isOn = this.platOn(id, p);
-      const oppNote = this.exact && !isOn && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
+      const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
+      const oppNote = this.exact && !isOn && reach !== false && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
       const movesPick = !isOn && allPlats.some((q) => q.side === p.side && q !== p && this.platOn(id, q));
-      const action = isOn ? "stopMarkers.platformOff" : movesPick ? "stopMarkers.platformMove" : "stopMarkers.platformOn";
-      return [name, track, ...oppNote, t(action), ...loop];
+      const action = isOn
+        ? [t("stopMarkers.platformOff")]
+        : reach === false
+          ? [t("stopMarkers.noTrack")]
+          : reach === true
+            ? [t(movesPick ? "stopMarkers.platformMove" : "stopMarkers.platformOn")]
+            : [];
+      return [name, track, ...oppNote, ...action, ...loop];
     }
     // T-3711: the shift-click, a stop between the ends of an open line served one way or both ways again
     const ends = this.line ? planStopsOf(this.line) : [];
@@ -1038,11 +1093,13 @@ export class StopMarkers {
   private hideTag() {
     this.tag.style.display = "none";
     this.reasonFor = null;
+    this.hoverPlat = null;
     window.clearTimeout(this.reasonTimer);
   }
 
   /** The pointer moved over the map: the hover tag, and the pointer cursor over a marker. */
   hover(px: number, py: number, shift = false, onTrack: () => boolean = () => false) {
+    this.hoverPlat = null;
     const h = this.hit(px, py), id = h?.id ?? null;
     // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
     const nextPlat = h && h.side !== null ? `${h.id}/${h.side}/${h.place}` : null;
@@ -1092,6 +1149,8 @@ export class StopMarkers {
     // (a click there adds or takes out a stop: its path is read ahead, T-4147, T-4097)
     if (this.line && h?.side === null && !NO_CLICK_TIERS.has(this.tierOf(id))) hoverStop(this.line.num, Number(id));
     if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
+    this.hoverPlat = h && h.side !== null ? { id, side: h.side, place: h.place, px, py } : null;
+    if (this.line && h && h.side !== null) this.askPlatReach(id);
     if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null, h?.place ?? 0), px, py);
   }
 
@@ -1139,6 +1198,16 @@ export class StopMarkers {
     // T-4749: a platform button turns its platform alone
     const h = this.hit(px, py);
     if (h?.id === id && h.side !== null) {
+      const p = this.plats.get(id)?.find((q) => q.side === h.side && q.place === h.place);
+      if (p && !this.platOn(id, p) && this.platReachOf(id, h.side, h.place) === false) {
+        const msg = t("stopMarkers.noTrack");
+        this.hideTag();
+        this.reasonFor = id;
+        this.showTag([this.names.get(id) ?? t("stopMarkers.station"), msg], px, py, true);
+        this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+        say(msg, true);
+        return;
+      }
       this.guessPlat(id, h.side, h.place);
       this.platform(Number(id), h.side, h.place);
       return;

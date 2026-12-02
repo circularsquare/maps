@@ -21,6 +21,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   stopTiers: (a, q) => a.stop_tiers(q.line),
   linePlatforms: (a, q) => a.line_platforms(q.line),
   linePlatformUsers: (a, q) => new Float64Array(a.line_platform_users(q.line)),
+  platformReach: (a, q) => new Float64Array(a.platform_reach(q.line, q.station)),
   stopGap: (a, q) => a.stop_gap(q.line, q.station),
   passedStations: (a, q) => a.passed_stations(q.line),
   orderGaps: (a, q) => a.order_gaps(q.line, q.from),

@@ -2106,6 +2106,9 @@ html.no-blueprints .stn-label.plan { display: none; }
 .plat-btn.discouraged { background: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.62; }
 .plat-btn.discouraged > .heading-chevron { color: var(--mk-reroute-ring); }
 .plat-btn.discouraged.hot { opacity: 0.92; }
+.plat-btn.cut { background: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.5; }
+.plat-btn.cut > .heading-chevron { color: var(--mk-cut-ring); }
+.plat-btn.cut.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--mk-cut-ring); opacity: 0.85; }
 .plat-btn.on { background: var(--c); border-color: color-mix(in srgb, var(--lv, #fff) 30%, #fff);
   box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
 .plat-btn.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c); z-index: 999; }

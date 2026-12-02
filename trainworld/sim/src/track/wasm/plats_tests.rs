@@ -348,3 +348,29 @@ fn t4773_a_pick_the_line_s_other_stops_leave_no_way_to_takes_them_along() {
     assert_eq!((pick_at(&a, l, s[1], side), pick_at(&a, l, s[0], side)), (Some(to), Some(to)), "both on the clicked track");
     assert!(runs(&a, l));
 }
+
+/// T-5195: `platform_reach` matches whether `platform_stop` accepts or refuses each platform of an unvisited
+/// 4-track station past the end of a line (no false "Add a stop at this platform" promise on unreachable platforms).
+#[test]
+fn t5195_platform_reach_matches_platform_stop_on_four_tracks() {
+    let (mut a, w, s) = quad_stations(&[600.0, 1400.0]);
+    let l = line(&mut a, &[w, s[0]]);
+    let reach: Vec<(u8, u8, bool)> = a
+        .platform_reach(l, s[1])
+        .chunks_exact(3)
+        .map(|c| (c[0] as u8, c[1] as u8, c[2] == 1.0))
+        .collect();
+    assert!(!reach.is_empty(), "4-track station lists platforms");
+    assert!(reach.iter().any(|r| r.2), "at least one arriving platform is reachable");
+    assert!(reach.iter().any(|r| !r.2), "wrong-side platforms at future end are unreachable");
+    for (side, place, ok) in reach {
+        let code = a.platform_stop(l, s[1], side as u32, place as u32);
+        let accepted = code == 0 || code == 3;
+        assert_eq!(accepted, ok, "side={side} place={place} reach={ok} but platform_stop returned {code} ({})", a.issues());
+        if code == 0 {
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+        } else if code == 3 {
+            a.clear_crossover_offer();
+        }
+    }
+}

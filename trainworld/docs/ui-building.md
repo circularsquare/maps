@@ -1292,7 +1292,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   along it. The one the line stops at is in its colour, a click on another moves the line there. They show where the row
   fits the platform on screen (n x (d + 2) at most its length plus d + 2, so 4 tracks from about zoom 15, 6 from 16;
   two always), else the plain marker. Its tag reads "Add a
-  stop at this platform" or "Remove the stop at this platform" under the station's name, then the
+  stop at this platform", "Move the stop to this platform", "Remove the stop at this platform", or "No track joins it to
+  this line" when the platform is unreachable for the line (dimmed and refused on click, `TrackApi::platform_reach`)
+  under the station's name, then the
   marker's right-click row. A loop, a station the line can't reach, and a station with neither (a dead end) keep the
   plain marker; the right click works on a button as on the marker.
   A **right click** (or a finger held 500 ms on the marker, moving up to 8 px; the lift adds nothing) closes, opens
