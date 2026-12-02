@@ -2391,6 +2391,7 @@
   "stationInspector.useBoard": "Boarding only",
   "stationInspector.useAlight": "Disembarking only",
   "stationInspector.dragEdge": "Drag to the other side of its track to move it",
+  "stationInspector.dragWrongGap": "A platform can only move to the other side of its own track.",
   "stationInspector.heldEdge": "Changes when constructed",
   "stationInspector.joinStation": "Join to station",
   "stationInspector.copyLayout": "Copy layout",

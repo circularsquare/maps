@@ -1219,7 +1219,8 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 .platform-picture .pp-platform.add:hover { background: var(--tint); }
 .platform-picture .pp-platform.fixed { cursor: default; }
 .platform-picture .pp-platform { display: flex; align-items: center; justify-content: center; }
-.platform-picture .pp-use { display: block; overflow: visible; }
+/* global svg { width: 16px; height: 16px } would otherwise overflow the 7px platform bar and steal hits from the island half above */
+.platform-picture .pp-use { display: block; width: 24px; height: 7px; overflow: visible; pointer-events: none; }
 .platform-picture .pp-use path { fill: none; stroke: var(--bg); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 /* a taller place to tap than the 7 px block */
 .platform-picture .pp-platform { position: relative; }
@@ -1244,6 +1245,8 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 .platform-picture .pp-slot.drop.over { background: color-mix(in srgb, var(--text) 25%, var(--bg)); }
 .platform-picture .pp-platform.isl-a { align-self: flex-end; height: 7.5px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .platform-picture .pp-platform.isl-b { align-self: flex-start; height: 7.5px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.platform-picture .pp-platform.isl-a::after { inset: -3px 0 0; }
+.platform-picture .pp-platform.isl-b::after { inset: 0 0 -3px; }
 .platform-picture .pp-head { display: flex; justify-content: flex-end; margin-bottom: 2px; }
 .platform-picture .pp-head .btn.icon.mini svg { width: 14px; height: 14px; }
 /* T-3962: the track chip after a stop's name, and its list of each way's choices */

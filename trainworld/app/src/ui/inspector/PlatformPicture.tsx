@@ -70,7 +70,7 @@ interface Slot { group: Group; row: Row; on: boolean; edge?: 0 | 1; state?: numb
 
 /** T-4829: a platform edge's block being dragged: its slot, the gap across its track it may go to (`gapKey`), where the
  * pointer went down, whether it has moved far enough to be a drag, and whether it is over that gap. */
-interface Drag { sl: Slot; to: string; x: number; y: number; moved: boolean; over: boolean }
+interface Drag { sl: Slot; from: string; to: string; x: number; y: number; moved: boolean; over: boolean }
 /** A drag starts this far from where the pointer went down, px, so a click still steps the edge's use. */
 const DRAG_PX = 4;
 /** The gap above track `row` of the group of stop node `station` (row count: the gap below the last). */
@@ -137,7 +137,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   const grab = (sl: Slot, row: number) => (e: PointerEvent) => {
     if (e.button !== 0) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    setDrag({ sl, to: gapKey(sl.group.station, sl.edge === 0 ? row + 1 : row), x: e.clientX, y: e.clientY, moved: false, over: false });
+    setDrag({ sl, from: gapKey(sl.group.station, sl.edge === 0 ? row : row + 1), to: gapKey(sl.group.station, sl.edge === 0 ? row + 1 : row), x: e.clientX, y: e.clientY, moved: false, over: false });
   };
   const pull = (e: PointerEvent) => {
     if (!drag) return;
@@ -148,11 +148,16 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   const drop = (e: PointerEvent) => {
     if (!drag) return;
     dragged.current = drag.moved;
-    if (drag.moved && gapAt(e.clientX, e.clientY) === drag.to) {
-      const sl = drag.sl, have = [sl.row.edges & 3, sl.row.edges >> 2];
-      have[1 - sl.edge!] = have[sl.edge!];
-      have[sl.edge!] = 0;
-      void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, right: p.right, up: have[0], down: have[1] });
+    if (drag.moved) {
+      const at = gapAt(e.clientX, e.clientY);
+      if (at === drag.to) {
+        const sl = drag.sl, have = [sl.row.edges & 3, sl.row.edges >> 2];
+        have[1 - sl.edge!] = have[sl.edge!];
+        have[sl.edge!] = 0;
+        void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, right: p.right, up: have[0], down: have[1] });
+      } else if (at && at !== drag.from) {
+        say(t("stationInspector.dragWrongGap"), true);
+      }
     }
     setDrag(null);
   };
