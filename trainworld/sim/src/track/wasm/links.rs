@@ -1203,13 +1203,31 @@ impl TrackApi {
                 _ => net.line_data(l),
             }) else { continue };
             let path = cuts.iter().fold(d.path.clone(), |p, &(e, k)| net.uncut_path(&p, e, k));
-            if path != d.path {
+            let fwd_changed = path != d.path;
+            let back = net.line_back.get(l as usize).and_then(|b| b.as_ref());
+            let keep_back = back.filter(|b| {
+                !b.stops.iter().any(|s| st.binary_search(s).is_ok()) && (d.stops == net.line_stops(l) || net.exact_asymmetric(l))
+            });
+            let mut restore_plats = None;
+            if fwd_changed {
                 d.path = path;
+                if d.exact && keep_back.is_some() && d.plats.iter().any(|p| !d.stops.contains(&p.0)) {
+                    restore_plats = Some(d.clone());
+                }
                 let op = Op::Line { id: l, data: Some(d) };
                 match i {
                     Some(i) => ops[i] = op,
                     None => ops.push(op),
                 }
+            }
+            if let Some(b) = keep_back {
+                let bpath = cuts.iter().fold(b.path.clone(), |p, &(e, k)| net.uncut_path(&p, e, k));
+                if bpath != b.path || fwd_changed {
+                    ops.push(Op::Back { id: l, back: Some(crate::track::net::RoutedBack { stops: b.stops.clone(), path: bpath }) });
+                }
+            }
+            if let Some(d) = restore_plats {
+                ops.push(Op::Line { id: l, data: Some(d) });
             }
         }
         ops.extend(st.iter().map(|&node| Op::Station { node, data: None }));

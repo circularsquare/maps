@@ -732,3 +732,124 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(ts.set_station_tracks(ms_node, true), 0, "simple line allows switching station to 1-track: {}", ts.issues());
     let _ = WAY_BA;
 }
+
+/// T-5197: splitting bare track (`Op::Split` via branching or crossovers) and cutting/uncutting anchors
+/// preserve `line_back` for exact-stop and asymmetric-return lines — whether the split edge is on the forward
+/// run only, both runs, or the return run only — with exact undo/redo symmetry.
+#[test]
+fn t5197_split_and_anchor_preserve_line_back() {
+    use super::draw::TEMPLATE_SIDE;
+
+    // 1. Diamond: exact asymmetric line out [A, N1, N2, B], back [B, S2, S1, A].
+    //    - N1-N2 is forward-only (line_back does not use it, but Op::Line would clear line_back)
+    //    - S1-S2 is return-only (only line_back uses it; lines_using does not even see the line)
+    //    - A-JA is shared by both forward and return runs
+    let (mut t, [a, n1, n2, s1, s2, b]) = diamond();
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, n1, n2, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Asym".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    assert_eq!(t.set_exact_back_stops(l, &[b, s2, s1, a]), 0, "{}", t.issues());
+    assert!(t.line_exact_asymmetric(l));
+    assert!(!t.line_broken(l));
+
+    let edge_between = |api: &TrackApi, u: u32, v: u32| -> u32 {
+        (0..api.w.net.edge_count() as u32)
+            .find(|&e| api.w.net.edge_ok(e) && ((api.w.net.edge_a[e as usize] == u && api.w.net.edge_b[e as usize] == v) || (api.w.net.edge_a[e as usize] == v && api.w.net.edge_b[e as usize] == u)))
+            .expect("edge between nodes")
+    };
+
+    // 1a. Branch off forward-only edge N1-N2 (midpoint x=3500, y=1200) -> Op::Split must keep line_back intact
+    let e_fwd = edge_between(&t, n1, n2);
+    let snap0 = t.save();
+    assert_eq!(t.add_route(&[2.0, e_fwd as f64, 3500.0, 1200.0, 0.0, 0.0, 0.0, 4500.0, 2200.0, 0.0], &[], 2, false), 0, "branch off fwd-only edge: {}", t.issues());
+    assert!(!t.line_broken(l), "line unbroken after splitting fwd-only edge");
+    assert!(t.line_exact_asymmetric(l), "still asymmetric after splitting fwd-only edge");
+    assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
+    let snap1 = t.save();
+    assert_eq!(t.undo(), 0, "{}", t.issues());
+    assert_eq!(t.save(), snap0, "undo restores pre-split state (fwd-only)");
+    assert_eq!(t.redo(), 0, "{}", t.issues());
+    assert_eq!(t.save(), snap1, "redo restores post-split state (fwd-only)");
+
+    // 1b. Branch off return-only edge S1-S2 (midpoint x=3500, y=-1200) -> Op::Split must split line_back
+    let e_back = edge_between(&t, s1, s2);
+    let back_len_before = t.w.net.line_back[l as usize].as_ref().unwrap().path.len();
+    assert_eq!(t.add_route(&[2.0, e_back as f64, 3500.0, -1200.0, 0.0, 0.0, 0.0, 4500.0, -2200.0, 0.0], &[], 2, false), 0, "branch off back-only edge: {}", t.issues());
+    assert!(!t.line_broken(l), "line unbroken after splitting back-only edge");
+    assert!(t.line_exact_asymmetric(l), "still asymmetric after splitting back-only edge");
+    assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
+    assert!(t.w.net.line_back[l as usize].as_ref().unwrap().path.len() > back_len_before, "return path split across new edge");
+    let snap2 = t.save();
+    assert_eq!(t.undo(), 0, "{}", t.issues());
+    assert_eq!(t.save(), snap1, "undo restores pre-split state (back-only)");
+    assert_eq!(t.redo(), 0, "{}", t.issues());
+    assert_eq!(t.save(), snap2, "redo restores post-split state (back-only)");
+
+    // 1c. Place and remove an anchor station on return-only edge & forward-only edge (anchor_plan + links.rs uncut)
+    let e_back_half = (0..t.w.net.edge_count() as u32)
+        .find(|&e| t.w.net.edge_ok(e) && (t.w.net.edge_a[e as usize] == s1 || t.w.net.edge_b[e as usize] == s1) && t.w.net.edge_len[e as usize] > 600.0)
+        .expect("south leg half");
+    let (mx, my, _) = crate::track::geom::pos_at(t.w.net.edge_pieces(e_back_half), t.w.net.edge_len[e_back_half as usize] * 0.5);
+    assert_eq!(t.add_station_as(3, e_back_half, mx, my, 120, "MidS".into(), TEMPLATE_SIDE, 2, mx, my), 0, "anchor on back-only edge: {}", t.issues());
+    assert!(!t.line_broken(l), "line unbroken after placing anchor on back-only edge");
+    assert!(t.line_exact_asymmetric(l));
+    assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
+    let mid_s = (0..t.w.net.node_count() as u32)
+        .find(|&n| t.w.net.node_ok(n) && t.w.net.is_station(n) && t.w.net.station_name(n) == "MidS")
+        .expect("MidS anchor");
+    assert_eq!(t.remove_station(mid_s), 0, "removing anchor on back-only edge: {}", t.issues());
+    assert!(!t.line_broken(l), "line unbroken after removing anchor on back-only edge");
+    assert!(t.line_exact_asymmetric(l));
+    assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
+
+    // 2. Shared-corridor exact asymmetric line: 2-track corridor with anchor stations A, B, C,
+    //    out [A, B, C], back [C, A] (skips B on return). Branch AND crossover outside station boxes succeed.
+    let mut c = api();
+    c.set_cash(1e9);
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", c.issues());
+    let e2 = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(400.0, "A"), (2000.0, "B"), (3600.0, "C")] {
+        assert_eq!(c.add_station_as(3, e2, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", c.issues());
+    }
+    let st_near = |api: &TrackApi, x: f64| {
+        let net = &api.w.net;
+        (0..net.node_count() as u32)
+            .filter(|&n| net.node_ok(n) && net.is_station(n))
+            .min_by(|&p, &q| (net.node_x[p as usize] - x).abs().total_cmp(&(net.node_x[q as usize] - x).abs()))
+            .unwrap()
+    };
+    let (sa, sb, sc) = (st_near(&c, 400.0), st_near(&c, 2000.0), st_near(&c, 3600.0));
+    let lc = c.new_line_id();
+    assert_eq!(c.set_line_with_trains(lc, &[sa, sb, sc], 6, 4, 2, 30.0, 180.0, 0, 0, "SkipB".into()), 0, "{}", c.issues());
+    assert_eq!(c.set_line_exact(lc, true), 0, "{}", c.issues());
+    assert_eq!(c.set_exact_back_stops(lc, &[sc, sa]), 0, "{}", c.issues());
+    assert!(c.line_exact_asymmetric(lc));
+
+    // Branch off bare track at x=1200 (between A and B, outside both station boxes)
+    let e_cor = c.w.net.anchor_of(sa).unwrap().0;
+    let c_before = c.save();
+    assert_eq!(c.add_route(&[2.0, e_cor as f64, 1200.0, 0.0, 0.0, 0.0, 0.0, 1800.0, 1000.0, 0.0], &[], 2, false), 0, "branch on shared corridor: {}", c.issues());
+    assert!(!c.line_broken(lc), "shared-corridor exact line unbroken after branch");
+    assert!(c.line_exact_asymmetric(lc));
+    assert_eq!(c.line_back_run_stops(lc), vec![sc, sa]);
+    let c_after_branch = c.save();
+    assert_eq!(c.undo(), 0, "{}", c.issues());
+    assert_eq!(c.save(), c_before, "undo branch restores exact bytes");
+    assert_eq!(c.redo(), 0, "{}", c.issues());
+    assert_eq!(c.save(), c_after_branch, "redo branch restores exact bytes");
+
+    // Crossover outside station box at x=2800 (between B and C)
+    let e_right = c.w.net.anchor_of(sc).unwrap().0;
+    let s_xo = c.w.net.project(e_right, 2800.0, 0.0).0;
+    let c_before_xo = c.save();
+    let plan = c.plan_crossover(e_right, [s_xo - 40.0, s_xo + 40.0], [0, 1], 3, false).expect("crossover planned");
+    assert_eq!(c.run(Op::Batch(plan.ops)), 0, "crossover outside station box: {}", c.issues());
+    assert!(!c.line_broken(lc), "shared-corridor exact line unbroken after crossover");
+    assert!(c.line_exact_asymmetric(lc));
+    assert_eq!(c.line_back_run_stops(lc), vec![sc, sa]);
+    let c_after_xo = c.save();
+    assert_eq!(c.undo(), 0, "{}", c.issues());
+    assert_eq!(c.save(), c_before_xo, "undo crossover restores exact bytes");
+    assert_eq!(c.redo(), 0, "{}", c.issues());
+    assert_eq!(c.save(), c_after_xo, "redo crossover restores exact bytes");
+}

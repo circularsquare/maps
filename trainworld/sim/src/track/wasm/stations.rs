@@ -790,10 +790,10 @@ impl TrackApi {
         if let Some(inv) = inv {
             self.w.unsketch(inv);
         }
-        let (nd, data, lines) = plan?;
+        let (nd, data, line_ops) = plan?;
         let node = self.w.net.alloc_node();
         let mut ops = vec![Op::Node { id: node, data: Some(nd) }, Op::Station { node, data: Some(data) }];
-        ops.extend(lines.into_iter().map(|(id, d)| Op::Line { id, data: Some(d) }));
+        ops.extend(line_ops);
         Ok((node, ops))
     }
 
@@ -801,7 +801,7 @@ impl TrackApi {
     /// boundary within 2 m, refused on a ramp), so the figures are a split station's. Its platforms are `want`
     /// (from `pick_plan`, updated to `mid`), or planned on `e` via `pick_plan` where `want` is None (`free_station`,
     /// `anchor_clear_of`).
-    fn anchor_plan(&self, e: u32, s: f64, st: &StationData, prior: &[Op], pick: Pick, want: Option<(&[PlatformAt], bool)>) -> Result<(NodeData, StationData, Vec<(u32, LineData)>), Issue> {
+    fn anchor_plan(&self, e: u32, s: f64, st: &StationData, prior: &[Op], pick: Pick, want: Option<(&[PlatformAt], bool)>) -> Result<(NodeData, StationData, Vec<Op>), Issue> {
         let net = &self.w.net;
         let (nd, _, _) = net.split_plan(e, s)?;
         let mid = (net.project(e, nd.x, nd.y).0 * 1000.0).round() / 1000.0;
@@ -824,27 +824,47 @@ impl TrackApi {
         };
         let data = StationData { at: PlatformsAt(plats), one: 0, ..st.clone() };
         let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
-        // T-4827: a line an earlier anchor of the same edit cut (`prior`) is cut again from that
+        // T-4827: a line an earlier anchor of the same edit cut (`prior`) is cut again from that.
+        // T-5197: cut and restore `line_back` alongside forward `path` (including lines using `e` only on return).
         let over = |p: &[PathEntry]| p.iter().any(|&p| crate::track::net::path_edge(p) == e);
-        let lines = (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && !net.is_share(l))
-            .filter_map(|l| {
-                let earlier = prior.iter().rev().find_map(|o| match o {
-                    Op::Line { id, data: Some(d) } if *id == l => Some(d.clone()),
-                    _ => None,
-                });
-                let mut d = match earlier {
-                    Some(d) => d,
-                    None => over(net.line_path(l)).then(|| net.line_data(l)).flatten()?,
-                };
-                if !over(&d.path) {
-                    return None;
+        let mut line_ops: Vec<Op> = vec![];
+        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l)) {
+            let earlier_line = prior.iter().rev().find_map(|o| match o {
+                Op::Line { id, data: Some(d) } if *id == l => Some(d.clone()),
+                _ => None,
+            });
+            let earlier_back = prior.iter().rev().find_map(|o| match o {
+                Op::Back { id, back } if *id == l => Some(back.clone()),
+                _ => None,
+            });
+            let fwd_d = earlier_line.or_else(|| net.line_data(l));
+            let back = earlier_back.unwrap_or_else(|| net.line_back.get(l as usize).cloned().flatten());
+            let fwd_over = fwd_d.as_ref().is_some_and(|d| over(&d.path));
+            let back_over = back.as_ref().is_some_and(|b| over(&b.path));
+            if !fwd_over && !back_over {
+                continue;
+            }
+            let mut restore_plats = None;
+            if fwd_over {
+                if let Some(mut d) = fwd_d {
+                    d.path = net.cut_path(&d.path, e, k);
+                    if d.exact && back.is_some() && d.plats.iter().any(|p| !d.stops.contains(&p.0)) {
+                        restore_plats = Some(d.clone());
+                    }
+                    line_ops.push(Op::Line { id: l, data: Some(d) });
                 }
-                d.path = net.cut_path(&d.path, e, k);
-                Some((l, d))
-            })
-            .collect();
-        Ok((nd, data, lines))
+            }
+            if let Some(mut b) = back {
+                if back_over {
+                    b.path = net.cut_path(&b.path, e, k);
+                }
+                line_ops.push(Op::Back { id: l, back: Some(b) });
+            }
+            if let Some(d) = restore_plats {
+                line_ops.push(Op::Line { id: l, data: Some(d) });
+            }
+        }
+        Ok((nd, data, line_ops))
     }
 
     /// T-3332: the next station placed has its platform on one track, the one nearer `p` (x, y) on

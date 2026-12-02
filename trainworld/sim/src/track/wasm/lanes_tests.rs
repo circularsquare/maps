@@ -442,11 +442,18 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     // undo puts the kept one back
     let leg = *north.iter().find(|&&e| kept.path.iter().any(|&p| path_edge(p) == e)).unwrap();
     let path = a.w.net.line_path(l).to_vec();
-    // a split of that leg sketched (no edit's re-route): the kept return no longer runs, so it counts for nothing
-    // and the return is worked out meanwhile; the line is never read as broken
+    // T-5197: a split of that leg sketched splits `line_back` in place so the kept return still runs;
+    // unsketching restores the original kept return.
     let (node, new_edge) = (a.w.net.alloc_node(), a.w.net.alloc_edge());
     let s = a.w.net.edge_len[leg as usize] / 2.0;
     let inv = a.w.sketch(Op::Split { edge: leg, s, node, new_edge }, false).unwrap();
+    assert_eq!(a.w.net.kept_back(l).map(|b| b.path.len()), Some(kept.path.len() + 1));
+    assert!(!a.w.net.line_broken[l as usize] && a.w.net.back_run(l).is_some());
+    a.w.unsketch(inv);
+    assert_eq!(a.w.net.kept_back(l), Some(&kept));
+    // T-3954: a stale kept return that no longer runs counts for nothing and the return is worked out meanwhile.
+    let stale = crate::track::net::RoutedBack { stops: kept.stops.clone(), path: vec![kept.path[0]] };
+    let inv = a.w.sketch(Op::Back { id: l, back: Some(stale) }, false).unwrap();
     assert!(a.w.net.line_back[l as usize].is_some() && a.w.net.kept_back(l).is_none());
     assert!(!a.w.net.line_broken[l as usize] && a.w.net.back_run(l).is_some());
     a.w.unsketch(inv);

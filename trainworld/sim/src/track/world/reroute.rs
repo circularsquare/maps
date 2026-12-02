@@ -266,17 +266,26 @@ impl TrackWorld {
         for l in lines.into_iter().filter(|&l| net.line_ok(l) && !net.is_share(l)) {
             let path = net.line_path(l);
             let new: Vec<PathEntry> = path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
-            if new != path {
+            let fwd_changed = new != path;
+            let back = net.line_back.get(l as usize).and_then(|b| b.as_ref());
+            let mut restore_plats = None;
+            if fwd_changed {
                 if let Some(mut d) = net.line_data(l) {
                     d.path = new;
+                    if d.exact && back.is_some() && d.plats.iter().any(|p| !d.stops.contains(&p.0)) {
+                        restore_plats = Some(d.clone());
+                    }
                     ops.push(Op::Line { id: l, data: Some(d) });
                 }
             }
-            if let Some(b) = net.line_back.get(l as usize).and_then(|b| b.as_ref()) {
+            if let Some(b) = back {
                 let bnew: Vec<PathEntry> = b.path.iter().map(|&p| net.rekeyed(p).unwrap_or(p)).collect();
-                if bnew != b.path {
+                if bnew != b.path || fwd_changed {
                     ops.push(Op::Back { id: l, back: Some(super::net::RoutedBack { stops: b.stops.clone(), path: bnew }) });
                 }
+            }
+            if let Some(d) = restore_plats {
+                ops.push(Op::Line { id: l, data: Some(d) });
             }
         }
         ops
