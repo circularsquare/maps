@@ -1205,26 +1205,6 @@ impl TrackApi {
             let offset_m = if w == 1 { off_m } else { -off_m };
             SingleTarget { edge: e, w, slot, offset_m, split: false }
         };
-        // T-3609: where double track splits into singles (only singles on the route's side), the single takes
-        // the track on its own side whatever the pointer: the far one would cross the other single's leg.
-        if across_multi.len() == 1 && !same_side.is_empty() && same_side.iter().all(|s| !s.3) {
-            let (e_d, w_d, _) = across_multi[0];
-            if net.edge_recs[e_d as usize].n() == 2 {
-                let want_left = if same_side.iter().all(|s| mine > s.2) {
-                    Some(true)
-                } else if same_side.iter().all(|s| mine < s.2) {
-                    Some(false)
-                } else {
-                    None
-                };
-                if let Some(left) = want_left {
-                    let t0 = target_of(e_d, w_d, 0);
-                    let t1 = target_of(e_d, w_d, 1);
-                    let pick_t = if (t0.offset_m >= t1.offset_m) == left { t0 } else { t1 };
-                    return Some(pick_t);
-                }
-            }
-        }
         if let Some(pk) = pick {
             if let Some(&(e, w, _)) = across_multi.iter().find(|&&(e, _, _)| e == pk.piece) {
                 let w = if net.edge_a[e as usize] == r.node && net.edge_b[e as usize] == r.node && pk.chainage.is_finite() {
@@ -1241,6 +1221,26 @@ impl TrackApi {
             if let Some(&(e, w, _)) = across_multi.iter().max_by(|a, b| a.2.total_cmp(&b.2)) {
                 if let Some(slot) = Self::carry_pick_across(net, pk, e, r.node) {
                     return Some(target_of(e, w, slot));
+                }
+            }
+        }
+        // T-3609 / T-5194: when no track slot was explicitly picked and double track splits into singles
+        // (only singles on the route's side), take the track on the route's own side so the legs don't cross.
+        if across_multi.len() == 1 && !same_side.is_empty() && same_side.iter().all(|s| !s.3) {
+            let (e_d, w_d, _) = across_multi[0];
+            if net.edge_recs[e_d as usize].n() == 2 {
+                let want_left = if same_side.iter().all(|s| mine > s.2) {
+                    Some(true)
+                } else if same_side.iter().all(|s| mine < s.2) {
+                    Some(false)
+                } else {
+                    None
+                };
+                if let Some(left) = want_left {
+                    let t0 = target_of(e_d, w_d, 0);
+                    let t1 = target_of(e_d, w_d, 1);
+                    let pick_t = if (t0.offset_m >= t1.offset_m) == left { t0 } else { t1 };
+                    return Some(pick_t);
                 }
             }
         }

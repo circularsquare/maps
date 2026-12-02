@@ -904,32 +904,50 @@ fn t3609_singles_between_two_doubles_both_run_one_way() {
     }
 }
 
-/// T-3609: where double track splits into two singles, the second single pressed on the double's far
-/// track still takes the track on its own side, so with the first single a terminus (both ways) no
-/// move crosses at the split. Off a double that carries on, the pointer still picks.
+/// T-3609 / T-5194: where double track splits into two singles with no slot picked, the second single
+/// takes the track on its own side so no move crosses at the split. When a slot is explicitly picked
+/// (`set_route_pick`, T-5185), each single-track leg joins its picked slot even across from the first leg.
 #[test]
-fn t3609_split_into_singles_ignores_a_far_track_press() {
+fn t3609_split_into_singles_side_fallback_and_t5194_explicit_slot_pick() {
     for right_hand in [true, false] {
-        for far in [-3.0, 3.0] {
-            let mut a = api(right_hand);
-            assert_eq!(a.add_route(&ends(free(0.0, 2000.0), free(0.0, 0.0)), &[], 2, false), 0);
-            let j = node_near(&a, 0.0, 0.0);
-            assert_eq!(a.add_route(&ends(at_node(&a, j), free(0.0, -2000.0)), &[], 1, false), 0, "{}", a.issues());
-            // the branch heads west; `far` east is the far track, west its own
-            a.set_route_join(&[far, 0.0, f64::NAN, f64::NAN]);
-            assert_eq!(a.add_route(&ends(at_node(&a, j), free(-1500.0, -1500.0)), &[], 1, false), 0, "{}", a.issues());
-            let n = node_near(&a, 0.0, -2000.0);
-            let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
-            assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
-            assert!(!junction_crosses(&a.w.net, j), "right hand {right_hand}, press at {far}");
-        }
-        // a single off a double that carries on: the press picks the far track, whose trains cross the near one
+        // Unpicked second single takes its own side without crossing
         let mut a = api(right_hand);
-        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
+        assert_eq!(a.add_route(&ends(free(0.0, 2000.0), free(0.0, 0.0)), &[], 2, false), 0);
+        let j = node_near(&a, 0.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(0.0, -2000.0)), &[], 1, false), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(-1500.0, -1500.0)), &[], 1, false), 0, "{}", a.issues());
+        let n = node_near(&a, 0.0, -2000.0);
+        let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+        assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
+        assert!(!junction_crosses(&a.w.net, j), "right hand {right_hand}, unpicked");
+
+        // T-5194: explicit slot picks on two single legs rejoining a double-track end connect each leg to its picked slot
+        let mut b = api(right_hand);
+        assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0);
+        let double_e = (0..b.w.net.edge_tracks.len() as u32).find(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 2).unwrap();
+        let east = node_near(&b, 1000.0, 0.0);
+        let len = b.w.net.edge_len[double_e as usize];
+        // Leg 1 approaches from south-east, explicitly picking slot 0 (north)
+        b.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, double_e as f64, 0.0, len, -1.0]);
+        assert_eq!(b.add_route(&ends(free(1500.0, -100.0), at_node(&b, east)), &[], 1, false), 0, "{}", b.issues());
+        // Leg 2 approaches from north-east, explicitly picking slot 1 (south)
+        b.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, double_e as f64, 1.0, len, -1.0]);
+        assert_eq!(b.add_route(&ends(free(1500.0, 100.0), at_node(&b, east)), &[], 1, false), 0, "{}", b.issues());
+        let s = singles(&b);
+        assert_eq!(s.len(), 2);
+        let net = &b.w.net;
+        let slots: Vec<usize> = s.iter().map(|&e| net.linked_ends(end_at(&b, e, east), 0)[0].1).collect();
+        assert_eq!(slots, vec![0, 1], "right hand {right_hand}: expected each leg on its picked slot, got {slots:?}");
+        let ways: Vec<u8> = s.iter().map(|&e| net.edge_way(e)).collect();
+        assert_ne!(ways[0], ways[1], "right hand {right_hand}: expected opposite travel directions, got {ways:?}");
+
+        // a single off a double that carries on: the press picks the far track, whose trains cross the near one
+        let mut c = api(right_hand);
+        assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
         // the branch heads south: the north track is the far one
-        a.set_route_join(&[2000.0, 3.0, f64::NAN, f64::NAN]);
-        assert_eq!(a.add_route(&ends(on_edge(&a, 2000.0, 0.0), free(3500.0, -1500.0)), &[], 1, false), 0, "{}", a.issues());
-        assert!(junction_crosses(&a.w.net, junctions(&a)[0]), "right hand {right_hand}: the far track's join stays");
+        c.set_route_join(&[2000.0, 3.0, f64::NAN, f64::NAN]);
+        assert_eq!(c.add_route(&ends(on_edge(&c, 2000.0, 0.0), free(3500.0, -1500.0)), &[], 1, false), 0, "{}", c.issues());
+        assert!(junction_crosses(&c.w.net, junctions(&c)[0]), "right hand {right_hand}: the far track's join stays");
     }
 }
 
