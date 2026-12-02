@@ -3,6 +3,7 @@
 import { t as tr, tNumber } from "../i18n";
 import { type MapMouseEvent } from "maplibre-gl";
 import { EARTH_R } from "../game/frame";
+import { packToLngLat } from "../game/coords";
 import { describeIssues } from "../game/issues";
 import { count, length, unitMetres, unitShort } from "../game/format";
 import { activeCity, getWorldFrame, worldFrameEpoch } from "../game/cities";
@@ -123,17 +124,24 @@ export function roadUnder(tk: Tools, lng: number, lat: number, ferry = false): b
 
 /** T-4989: whether the sim would take a BRT station or a port at `at`, for its ghost: the worker tries the click's own edit and
  * rolls it back (`TrackApi::preview_brt_station`, `preview_port`). `ok` is null until the answer for this spot is in. */
-let roadAsked = "", roadAns: { key: string; ok: boolean; why: string } | null = null;
+let roadAsked = "", roadAns: { key: string; kind: RoadStationAt["kind"]; ver: number | undefined; x: number; y: number; ok: boolean; why: string } | null = null;
 export function roadCheck(tk: Tools, at: RoadStationAt): { ok: boolean | null; why: string } {
-  const key = `${JSON.stringify(at)}:${world.peek()?.version}`;
+  const ver = world.peek()?.version;
+  const key = `${JSON.stringify(at)}:${ver}`;
   if (roadAsked !== key) {
     roadAsked = key;
     tk.client.checkStation(at, 0, (ok, issues) => {
-      roadAns = { key, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace") };
+      roadAns = { key, kind: at.kind, ver, x: at.x, y: at.y, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace") };
       if (tool.peek() === "station") tk.place();
     });
   }
-  return roadAns?.key === key ? roadAns : { ok: null, why: "" };
+  if (roadAns?.key === key) return roadAns;
+  if (roadAns && !roadAns.ok && roadAns.kind === at.kind && roadAns.ver === ver) {
+    const [ax, ay] = tk.screen(...toLocal(...packToLngLat(roadAns.x, roadAns.y)));
+    const [bx, by] = tk.screen(...toLocal(...packToLngLat(at.x, at.y)));
+    if (Math.hypot(ax - bx, ay - by) <= PICK_KEEP_PX) return { ok: false, why: roadAns.why };
+  }
+  return { ok: null, why: "" };
 }
 
 /** T-3378: where a click at `lng, lat` places a BRT station: T-3999: beside the nearest bus route within
@@ -833,17 +841,24 @@ function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Ver
   const g=likelyFirst(spots,(s)=>likely(s)||layoutIssues(cand(s),platform,lay),roomOf);
   const pe=g.spot?pickEntryAt(g.spot):undefined;
   const guess:Verdict={key,spot:g.spot??spots[0],ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick,pickAt:pe?[pe.lx,pe.ly]:undefined};
-  if (spots.length<HOLD_AT || (g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) return guess;
+  const nearShown = (maxPx: number) => {
+    const at = was?.spot;
+    if (!at || !h) return false;
+    const [ax, ay] = tk.screen(at.lx, at.ly), [bx, by] = tk.screen(h.lx, h.ly);
+    return Math.hypot(ax - bx, ay - by) <= maxPx;
+  };
+  const was=tk.shown, h=tk.hover;
+  if (spots.length<HOLD_AT || (g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) {
+    // Keep a prior refusal red while sliding along an unconfirmed spot so the ghost does not flicker blue-red between worker replies.
+    if (guess.ok && g.spot && likely(g.spot)===undefined && was && !was.ok && nearShown(PICK_KEEP_PX)) {
+      return {...guess,ok:false,why:was.why,held:true};
+    }
+    return guess;
+  }
   // a bundle of tracks where the worker has not yet confirmed the guess: there it is often
   // refused for what the page cannot see, so the ghost stays as it was until the answer (if it
   // was by the pointer; else none)
-  const was=tk.shown, at=was?.spot, h=tk.hover;
-  let near=false;
-  if (at && h) {
-    const [ax,ay]=tk.screen(at.lx,at.ly), [bx,by]=tk.screen(h.lx,h.ly);
-    near=Math.hypot(ax-bx,ay-by)<=SNAP_EDGE_PX;
-  }
-  return near&&was ? {...was,key,held:true} : {key,spot:null,ok:true,why:"",held:true};
+  return nearShown(SNAP_EDGE_PX)&&was ? {...was,key,held:true} : {key,spot:null,ok:true,why:"",held:true};
 }
 
 export function checkGhost(tk: Tools) {

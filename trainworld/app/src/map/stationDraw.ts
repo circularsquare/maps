@@ -226,8 +226,9 @@ export function drawTouchState(): TouchCtl | null {
   if (!touchInput.peek() || !pts.length) return null;
   const list = previewPts();
   const a = list && ans?.key === previewKey(list) ? ans : null;
+  const staleBad = !a && !!list && !!ans && !ans.ok;
   return {
-    confirm: pts.length >= 3 && !busy ? a?.ok !== false : null,
+    confirm: pts.length >= 3 && !busy ? (a ? a.ok !== false : !staleBad) : null,
     confirmTip: tr("tools.placeStation"),
     back: true,
     stopTip: tr("tools.cancelStation"),
@@ -249,7 +250,8 @@ export function drawPlace(tk: Tools, showTag: ShowTag) {
   const f = (v: number) => v.toFixed(1);
   const list = previewPts();
   const a = list && ans?.key === previewKey(list) ? ans : null;
-  const bad = !!a && !a.ok;
+  const staleBad = !a && !!list && !!ans && !ans.ok;
+  const bad = (!!a && !a.ok) || staleBad;
   const edge = bad ? "var(--bad, #d33)" : ink;
   const parts: string[] = [];
 
@@ -328,6 +330,8 @@ export function drawPlace(tk: Tools, showTag: ShowTag) {
       rows.push(row(tr("stationDraw.summary", { length: length(a.pick[0]), tracks: served || Math.round(a.pick[1]), cost: moneyShort(a.cost * 1e6) })));
       if (pts.length >= 3 && !nearFirst) rows.push(row(tr("stationDraw.closeHint")));
     }
+  } else if (staleBad) {
+    rows.push(row(ans!.why, true));
   }
   if (rows.length) showTag(rows, rows.every((r) => r.className === "bad"), atPx[0], atPx[1]);
   else tk.tag.style.display = "none";

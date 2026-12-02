@@ -40,7 +40,7 @@ const firstAt = (): Free | null => {
 };
 let lastHeading = 0;
 /** the worker's answer for the last piece asked about, and the piece drawn as the track preview (its key) */
-let ans: { key: string; ok: boolean; why: string; cost: number } | null = null;
+let ans: { key: string; plat: number; ver: number | undefined; ok: boolean; why: string; cost: number } | null = null;
 let asked = "";
 let drawn = "";
 
@@ -53,12 +53,16 @@ export const freeOk = () => (ans && ans.key === asked ? ans.ok : null);
 export function freeStart(tk: Tools, h: Free) {
   const [lng, lat] = toLngLat(h.lx, h.ly);
   first = { lng, lat };
+  ans = null;
+  asked = "";
   tk.place();
 }
 
 /** Drop the first end and the piece's preview. */
 export function freeCancel(tk: Tools) {
   first = null;
+  ans = null;
+  asked = "";
   clearPreview(tk);
 }
 
@@ -115,14 +119,17 @@ export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLi
   const freeAt = firstAt();
   if (!freeAt) return null;
   const p = piece(freeAt, heading(tk, freeAt));
+  const ver = world.peek()?.version;
   if (asked !== p.key) {
     asked = p.key;
     tk.client.checkStation(p.stationAt, p.plat, (ok, issues, cost) => {
-      ans = { key: p.key, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace"), cost };
+      ans = { key: p.key, plat: p.plat, ver, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || tr("tools.cannotPlace"), cost };
       if (first) tk.place();
     });
   }
-  const a = ans?.key === p.key ? ans : null, bad = a?.ok === false;
+  const a = ans?.key === p.key ? ans : null;
+  const staleBad = !a && !!ans && !ans.ok && ans.plat === p.plat && ans.ver === ver;
+  const bad = a?.ok === false || staleBad;
   const d = `${p.key}:${bad}`;
   if (drawn !== d) {
     drawn = d;
@@ -130,7 +137,7 @@ export function freeGhost(tk: Tools, box: (lx: number, ly: number, ways: ArrayLi
     tk.overlay.invalidate();
   }
   box(p.mid.lx, p.mid.ly, p.ways, p.perM, bad, p.plat, tram(), p.span);
-  return { ok: a ? a.ok : null, why: a?.why ?? "", text: a?.ok ? tr("tools.freePiece", { track: length(p.lengthM), cost: moneyShort(a.cost * 1e6) }) : "", mid: p.mid };
+  return { ok: a ? a.ok : staleBad ? false : null, why: a ? a.why : staleBad ? ans!.why : "", text: a?.ok ? tr("tools.freePiece", { track: length(p.lengthM), cost: moneyShort(a.cost * 1e6) }) : "", mid: p.mid };
 }
 
 /** The instruction for the next click on open ground. */
@@ -144,6 +151,8 @@ export async function freeClick(tk: Tools, e: MapMouseEvent, nameLater: (px: num
   const phi = heading(tk, h), p = piece(h, phi), bad = ans?.key === p.key && ans.ok === false;
   if (!bad) playBuild("station");
   first = null;
+  ans = null;
+  asked = "";
   lastHeading = phi;
   clearPreview(tk);
   // T-4146: the station and its piece drawn at the click, gone again if refused

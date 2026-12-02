@@ -33,6 +33,7 @@ import { t } from "../i18n";
 import { signal } from "@preact/signals";
 import type { Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { lngLatToPack } from "../game/coords";
+import { PICK_KEEP_PX } from "./toolParts";
 import { distance, moneyShort } from "../game/format";
 import { describeIssues } from "../game/issues";
 import { newFerryLine, nextFreeColour } from "../game/lineActions";
@@ -149,7 +150,7 @@ export class FerryDraw {
   private probed: { at: Pt; reach: number; snap: PortSnap } | null = null;
   /** T-5011: the sim's preview of a new port at `landing`/`berth` (`preview_port`, as `stationPort.ts`) */
   private portAsked = "";
-  private portAns: { key: string; ok: boolean; why: string } | null = null;
+  private portAns: { key: string; ver: number | undefined; lng: number; lat: number; ok: boolean; why: string } | null = null;
   private portWait: (() => void) | null = null;
   private line: number | null = null;
   private dirty = false;
@@ -501,13 +502,18 @@ export class FerryDraw {
   /** T-5011: whether the sim would take a new port here, for its ghost (`ok` null until answered). */
   private portCheck(landing: Pt, berth: Pt): { ok: boolean | null; why: string } {
     const { at, key } = this.portSpec(landing, berth);
+    const ver = world.peek()?.version;
     if (this.portAns?.key === key) return this.portAns;
     if (!this.busy && this.portAsked !== key) {
       this.portAsked = key;
       checkStation(at, 0, (ok, issues) => {
-        this.portAns = { key, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || t("tools.cannotPlace") };
+        this.portAns = { key, ver, lng: landing.lng, lat: landing.lat, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || t("tools.cannotPlace") };
         if (this.active) this.place();
       });
+    }
+    if (this.portAns && !this.portAns.ok && this.portAns.ver === ver) {
+      const a = this.map.project([this.portAns.lng, this.portAns.lat]), b = this.map.project([landing.lng, landing.lat]);
+      if (Math.hypot(a.x - b.x, a.y - b.y) <= PICK_KEEP_PX) return { ok: false, why: this.portAns.why };
     }
     return { ok: null, why: "" };
   }
@@ -515,6 +521,7 @@ export class FerryDraw {
   /** T-5011: wait for the sim's preview of a new port on click or tap, reusing the hover's answer if it matches. */
   private checkPortNow(landing: Pt, berth: Pt): Promise<{ ok: boolean; why: string }> {
     const { at, key } = this.portSpec(landing, berth);
+    const ver = world.peek()?.version;
     if (this.portAns?.key === key) return Promise.resolve(this.portAns);
     return new Promise((resolve) => {
       let done = false;
@@ -528,7 +535,7 @@ export class FerryDraw {
       this.portWait = cancel;
       this.portAsked = key;
       if (!checkStation(at, 0, (ok, issues) => {
-        const ans = { key, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || t("tools.cannotPlace") };
+        const ans = { key, ver, lng: landing.lng, lat: landing.lat, ok, why: ok ? "" : describeIssues(issues, undefined, undefined, true) || t("tools.cannotPlace") };
         this.portAns = ans;
         finish(ans);
       })) finish({ ok: true, why: "" });
