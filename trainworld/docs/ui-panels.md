@@ -1670,7 +1670,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
     with `StationUpgrades.tsx` (plain bus stops render no button and plain bus lines omit the section; ferry ports show
     `Waiting room` only; BRT stations show built-in `Waiting room` and legacy removable `Parking lot` only; one-track,
     non-double-track, and two-platforms-a-way passing restrictions match the station panel; loop closing stops are
-    blank and deduplicated). Each row's sticky left cell holds **Build all** (showing immediate total price when built
+    blank and deduplicated). Each row's sticky left cell holds **Build all** (**Build at ends** for `Terminal`, building at the line's end stations; showing immediate total price when built
     stations are included) and **Remove all** buttons; both confirm via `ask.value` by default (`Shift+click` skips
     confirmation) and execute as one `stationUpgrade` edit (one payment or one blueprint undo step).
 

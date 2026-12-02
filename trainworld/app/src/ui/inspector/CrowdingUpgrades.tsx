@@ -72,6 +72,8 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
     }
   };
 
+  const buildLabel = u.bit === UPGRADE.terminal ? t("crowdingPanel.buildEnds") : t("crowdingPanel.buildAll");
+
   const onBuildClick = (shiftKey: boolean) => {
     if (!toBuild.length) return;
     if (shiftKey) { void runBuild(); return; }
@@ -87,7 +89,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
         hasUpkeep: priced && builtUpkeep > 0,
         upkeep: money(builtUpkeep),
       }),
-      yes: t("crowdingPanel.buildAll"),
+      yes: buildLabel,
       no: t("toolNotes.cancel"),
       run: () => void runBuild(),
     };
@@ -133,7 +135,7 @@ function UpgradeMatrixRow({ u, shownCols, toBuild, toRemove, stateOf, priceOf, h
             onClick={(e) => onBuildClick(e.shiftKey)}
             onAnimationEnd={() => buildBtn.current?.classList.remove("shake")}
           >
-            {t("crowdingPanel.buildAll")}
+            {buildLabel}
             {builtCost > 1e-9 && <small class="cp-bulk-price">{money(builtCost * 1e6)}</small>}
           </button>
           <button
@@ -236,12 +238,22 @@ export function CrowdingUpgrades({ w, columns }: { w: WorldView; columns: Upgrad
   const visibleRows = UPGRADE_TEXT.filter((u) => uniqueStations.some((s) => stateOf(s, u.bit) !== "ineligible"));
   if (!visibleRows.length) return null;
 
+  const isLoop = shownCols.some((c) => c.loopClose);
+  const endStations = isLoop || !shownCols.length
+    ? []
+    : oneEach(
+        [shownCols[0].station, shownCols[shownCols.length - 1].station].filter(
+          (s): s is StationInput => !!s,
+        ),
+      );
+
   return (
     <>
       <div class="cp-sticky cp-upg-section">{t("crowdingPanel.upgradesHeading")}</div>
       <div class="cp-upg-rule" style={{ gridColumn: "2 / -1" }} />
       {visibleRows.map((u) => {
-        const toBuild = uniqueStations.filter((s) => stateOf(s, u.bit) === "available");
+        const buildPool = u.bit === UPGRADE.terminal ? endStations : uniqueStations;
+        const toBuild = buildPool.filter((s) => stateOf(s, u.bit) === "available");
         const toRemove = uniqueStations.filter((s) => stateOf(s, u.bit) === "on");
         return (
           <UpgradeMatrixRow

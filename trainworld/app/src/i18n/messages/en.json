@@ -2144,6 +2144,7 @@
   "crowdingPanel.stopNum": "Stop {n}",
   "crowdingPanel.upgradesHeading": "Station upgrades",
   "crowdingPanel.buildAll": "Build all",
+  "crowdingPanel.buildEnds": "Build at ends",
   "crowdingPanel.removeAll": "Remove all",
   "crowdingPanel.buildAllTip": "Build {name} at {count, plural, one {# station} other {# stations}}",
   "crowdingPanel.removeAllTip": "Remove {name} from {count, plural, one {# station} other {# stations}}",

@@ -2119,6 +2119,7 @@
   "crowdingPanel.stopNum": "Fallback name for an unnamed intermediate bus stop in the Line crowding and upgrades panel. n: 2.",
   "crowdingPanel.upgradesHeading": "Sticky left section heading above the per-station upgrade rows in the Line crowding and upgrades panel.",
   "crowdingPanel.buildAll": "Compact button in the Line crowding and upgrades panel to build one upgrade at every eligible station on the line.",
+  "crowdingPanel.buildEnds": "Compact button in the Line crowding and upgrades panel on the Terminal row to build a terminal at the line's eligible end stations.",
   "crowdingPanel.removeAll": "Compact button in the Line crowding and upgrades panel to remove one upgrade from every station on the line that has it.",
   "crowdingPanel.buildAllTip": "First hover line of Build all in the Line crowding and upgrades panel. name: upgrade name, \"Parking lot\"; count: number of stations.",
   "crowdingPanel.removeAllTip": "First hover line of Remove all in the Line crowding and upgrades panel. name: upgrade name, \"Parking lot\"; count: number of stations.",
