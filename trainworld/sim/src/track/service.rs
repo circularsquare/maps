@@ -68,6 +68,10 @@ pub struct Run {
     /// the train's middle stands on arrival and how far on it leaves from, as `stop_s`/`jump`.
     /// Not stops: the profile stands the turnaround there and leaves them out of `arr`/`dep`.
     pub ends: Vec<(u32, f64, f64)>,
+    /// T-5200: on a non-exact open line whose run leaves its starting terminus without a crossover
+    /// and passes back through that terminus on its opposite platform before the next stop,
+    /// `(node_idx, stop_s)` where the train also stops for `dwell` on the return pass.
+    pub end_back: Option<(u32, f64)>,
     /// Speed-limit breakpoints `[s, v]`, widened by half the train length.
     pub limits: Vec<[f64; 2]>,
     /// The hops between stops and ends with no holds (`run_profile`).

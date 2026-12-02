@@ -5,6 +5,7 @@ use crate::track::capacity;
 use crate::track::derived::DEntry;
 use crate::track::geom;
 use crate::track::net::{LoopKind, Network, PathEntry};
+use crate::track::compile::TrackId;
 use crate::track::params::*;
 use crate::track::profile::{self, Hold, Profile};
 
@@ -133,9 +134,33 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     let reversals: Vec<usize> = net.path_reversals(&psegs);
     let stops_at: Vec<u32> = (0..stops.len()).filter(|&j| !run.away.iter().any(|x| x.0 as usize == j)).map(|j| run.stop_idx[j]).collect();
     let bare: Vec<usize> = reversals.iter().copied().filter(|&k| !stops_at.contains(&(k as u32))).collect();
+    // T-5200: a non-exact open line leaving its starting terminus without a crossover (so it turns
+    // past the terminus and passes back through its opposite platform before the next stop) stops
+    // on that opposite platform too.
+    if !net.line_exact[l as usize] && !on.circle && run.stop_idx.len() >= 2 && run.stop_idx[0] == 0 {
+        let start_node = run.nodes[0];
+        let next_idx = run.stop_idx[1] as usize;
+        if let Some(leave_side) = net.leave_side(psegs[0]) {
+            let has_plat = |p: PathEntry| {
+                if !net.by_track(start_node) && net.one_side(start_node).is_none() {
+                    return true;
+                }
+                let t = net.track_of(p).unwrap_or(TrackId(u32::MAX));
+                net.stop_point_as(start_node, leave_side, t, on.running).is_some()
+            };
+            if let Some(k) = (1..next_idx).find(|&k| {
+                run.nodes[k] == start_node
+                    && !reversals.contains(&k)
+                    && net.arrive_side(psegs[k - 1]) == Some(leave_side)
+                    && has_plat(psegs[k - 1])
+            }) {
+                run.end_back = Some((k as u32, run.node_s[k]));
+            }
+        }
+    }
     // Where trains stand still, in path order: a reversal's train takes at most half the gap to
     // its neighbours on each side.
-    let mut marks: Vec<f64> = node_s.iter().copied().chain(bare.iter().map(|&k| run.node_s[k])).collect();
+    let mut marks: Vec<f64> = node_s.iter().copied().chain(bare.iter().map(|&k| run.node_s[k])).chain(run.end_back.map(|(_, s)| s)).collect();
     marks.sort_by(f64::total_cmp);
     let room = |at: f64| {
         let i = marks.partition_point(|&m| m < at);
@@ -181,32 +206,32 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
     run.limits = profile::widen(&raw, run.len, train_len / 2.0);
     let turn = net.line_turn[l as usize] as f64;
     let dw = stand_times(&run, dwell, turn);
-    run.hops = match with_ends(&run, &dw, turn) {
+    run.hops = match with_ends(&run, &dw, dwell, turn) {
         None => profile::hops(&run.limits, &run.stop_s, &run.jump, run.brake()),
         Some((s, jump, ..)) => profile::hops(&run.limits, &s, &jump, run.brake()),
     };
-    run.free = run_profile(&run, &dw, turn, &[]);
+    run.free = run_profile(&run, &dw, dwell, turn, &[]);
     Some(run)
 }
 
 /// `profile::run` over a run's stops and the bare track ends it reverses at, standing `turn` at
 /// each end, leaving out the stops it passes (T-3332); `arr`/`dep` keep every stop, a passed one
 /// timed as the train goes by.
-fn run_profile(run: &Run, dw: &[f64], turn: f64, holds: &[Hold]) -> Profile {
-    run_profile_planned(run, dw, turn, &hold_plan(run, holds, &mut profile::PlanMemo::default()))
+fn run_profile(run: &Run, dw: &[f64], dwell: f64, turn: f64, holds: &[Hold]) -> Profile {
+    run_profile_planned(run, dw, dwell, turn, &hold_plan(run, holds, &mut profile::PlanMemo::default()))
 }
 
 /// What `holds` do on a run's hops (`profile::plan_holds`), the same for every timetable of it.
 pub(crate) fn hold_plan(run: &Run, holds: &[Hold], memo: &mut profile::PlanMemo) -> profile::HoldPlan {
-    match with_ends(run, &[], 0.0) {
+    match with_ends(run, &[], 0.0, 0.0) {
         None => profile::plan_holds(&run.limits, &run.stop_s, &run.jump, holds, run.brake(), memo),
         Some((s, jump, ..)) => profile::plan_holds(&run.limits, &s, &jump, holds, run.brake(), memo),
     }
 }
 
 /// `run_profile` with the holds planned.
-fn run_profile_planned(run: &Run, dw: &[f64], turn: f64, plan: &profile::HoldPlan) -> Profile {
-    let Some((s, jump, stand, keep)) = with_ends(run, dw, turn) else {
+fn run_profile_planned(run: &Run, dw: &[f64], dwell: f64, turn: f64, plan: &profile::HoldPlan) -> Profile {
+    let Some((s, jump, stand, keep)) = with_ends(run, dw, dwell, turn) else {
         return profile::run_planned(&run.limits, &run.stop_s, &run.jump, dw, plan, &run.hops, run.brake());
     };
     let mut p = profile::run_planned(&run.limits, &s, &jump, &stand, plan, &run.hops, run.brake());
@@ -230,21 +255,36 @@ fn run_profile_planned(run: &Run, dw: &[f64], turn: f64, plan: &profile::HoldPla
 /// neither. T-4810: a run's first and last stops stay in, passed or not (a line's end at a one-way station, T-4748):
 /// its train stands there at the end of the other run, so its profile always runs from its first stop to its last.
 #[allow(clippy::type_complexity)]
-fn with_ends(run: &Run, dw: &[f64], turn: f64) -> Option<(Vec<f64>, Vec<f64>, Vec<f64>, Vec<Option<usize>>)> {
-    if run.ends.is_empty() && run.pass.is_empty() {
+fn with_ends(run: &Run, dw: &[f64], dwell: f64, turn: f64) -> Option<(Vec<f64>, Vec<f64>, Vec<f64>, Vec<Option<usize>>)> {
+    if run.ends.is_empty() && run.pass.is_empty() && run.end_back.is_none() {
         return None;
     }
     let last = run.stop_s.len().saturating_sub(1);
-    let n = run.stop_s.len() + run.ends.len();
+    let n = run.stop_s.len() + run.ends.len() + usize::from(run.end_back.is_some());
     let (mut s, mut jump, mut stand, mut keep) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
     let mut e = 0;
+    let mut eb = run.end_back;
     for j in 0..run.stop_s.len() {
         while e < run.ends.len() && run.ends[e].0 < run.stop_idx[j] {
+            if let Some((_, es)) = eb.filter(|&(ek, _)| ek < run.ends[e].0) {
+                s.push(es);
+                jump.push(0.0);
+                stand.push(dwell);
+                keep.push(None);
+                eb = None;
+            }
             s.push(run.ends[e].1);
             jump.push(run.ends[e].2);
             stand.push(turn);
             keep.push(None);
             e += 1;
+        }
+        if let Some((_, es)) = eb.filter(|&(ek, _)| ek < run.stop_idx[j]) {
+            s.push(es);
+            jump.push(0.0);
+            stand.push(dwell);
+            keep.push(None);
+            eb = None;
         }
         if run.passes(j) && j != 0 && j != last {
             continue;
@@ -500,12 +540,13 @@ fn profile_with(net: &Network, l: u32, run: &Run, stop_holds: &[f64], holds: &[H
 
 /// `profile_with` for holds already planned (`hold_plan`).
 pub(crate) fn profile_with_plan(net: &Network, l: u32, run: &Run, stop_holds: &[f64], plan: &profile::HoldPlan) -> Profile {
+    let dwell = net.line_dwell[l as usize] as f64;
     let turn = net.line_turn[l as usize] as f64;
-    let mut dw = stand_times(run, net.line_dwell[l as usize] as f64, turn);
+    let mut dw = stand_times(run, dwell, turn);
     for (d, h) in dw.iter_mut().zip(stop_holds) {
         *d += h;
     }
-    let mut p = run_profile_planned(run, &dw, turn, plan);
+    let mut p = run_profile_planned(run, &dw, dwell, turn, plan);
     p.hold += stop_holds.iter().sum::<f64>();
     p
 }

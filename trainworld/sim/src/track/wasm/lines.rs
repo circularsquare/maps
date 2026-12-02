@@ -1359,13 +1359,14 @@ fn two_way_stop_ways(net: &Network, ls: &crate::track::service::LineSvc) -> Vec<
         let mut at: Vec<(u32, Option<f64>)> = vec![];
         for (r, run) in ls.runs.iter().enumerate() {
             let j = if r == 0 { k } else { n - 1 - k };
-            if run.passes(j) {
+            if run.passes(j) && !(j == 0 && run.end_back.is_some()) {
                 continue;
             }
             let Some(&i) = run.stop_idx.get(j) else { continue };
             let Some(&node) = run.nodes.get(i as usize) else { continue };
             let turn = run.turn.get(j).copied().unwrap_or(false);
-            at.push((node, if turn { None } else { stop_heading(net, &paths[r], i as usize, node) }));
+            let at_idx = if j == 0 { run.end_back.map_or(i as usize, |(ek, _)| ek as usize) } else { i as usize };
+            at.push((node, if turn { None } else { stop_heading(net, &paths[r], at_idx, node) }));
         }
         let one = at.first().and_then(|x| x.1).filter(|&h| at.iter().all(|x| x.1.is_some_and(|g| (g - h).cos() > 0.0)));
         for &(node, h) in &at {

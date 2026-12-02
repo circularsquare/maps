@@ -357,3 +357,59 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(a.w.net.line_ones(id), &ones[..]);
 }
+
+/// T-5200: a non-exact open line terminating at a mid-corridor station without a crossover (so run 0
+/// arrives west and run 1 leaves west to turn around past the terminus before returning east through
+/// it) stops on the opposite platform on its return pass (`end_back`) and is served both ways
+/// (omitted from `line_stop_ways`, rendering a full stop dot rather than a half-dot). Exact lines and
+/// one-track stations without an opposite platform stay untouched.
+#[test]
+fn t5200_mid_corridor_terminus_without_crossover_stops_both_ways() {
+    let mut a = api(world());
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    // Double-track corridor 0..4000 with stations at 1800 (B) and 1960 (E): too close for an
+    // arrival-side crossover between them, so both ends turn on the far side and pass back through
+    // the opposite platform.
+    let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e_id = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e_id, 1800.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e_id, 1960.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let near = |a: &TrackApi, x: f64| {
+        (0..a.w.net.node_count() as u32)
+            .filter(|&n| a.w.net.node_ok(n) && a.w.net.is_station(n))
+            .min_by(|&p, &q| (a.w.net.node_x[p as usize] - x).abs().total_cmp(&(a.w.net.node_x[q as usize] - x).abs()))
+            .unwrap()
+    };
+    let (b, e) = (near(&a, 1800.0), near(&a, 1960.0));
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[e, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let ls = &a.w.svc.lines[id as usize];
+    assert!(ls.ok && ls.running);
+    let r1 = &ls.runs[1];
+    let (ek, eb_s) = r1.end_back.expect("run 1 should stop on B's eastbound platform on the return pass");
+    assert_eq!(r1.nodes[ek as usize], b);
+    assert!(eb_s > 0.0 && eb_s < r1.len, "eb_s={eb_s}, len={}", r1.len);
+    // Train actually comes to a halt and dwells for 30s at eb_s on run 1's profile
+    let dwell_at_eb = r1.free.phases.windows(2).any(|p| {
+        (p[0].s - eb_s).abs() < 1e-3 && p[0].v == 0.0 && p[0].a == 0.0 && (p[1].t - p[0].t - 30.0).abs() < 1e-3
+    });
+    assert!(dwell_at_eb, "expected 30s dwell at eb_s={eb_s}, phases={:?}", r1.free.phases);
+    // Full two-way stop dot at B (and E): neither is in line_stop_ways
+    let ways = a.line_stop_ways(id);
+    assert!(ways.is_empty(), "expected both E and B two-way, got {ways:?}");
+
+    // Exact mode does not inject end_back
+    let mut d = a.w.net.line_data(id).unwrap();
+    d.exact = true;
+    assert_eq!(a.run(Op::Line { id, data: Some(d) }), 0, "{}", a.issues());
+    assert!(a.w.svc.lines[id as usize].runs[1].end_back.is_none(), "exact line should not auto-add end_back");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+
+    // One-track station at B: only one track has a platform, so B stays one-way in line_stop_ways
+    assert_eq!(a.set_station_tracks(b, true), 0, "{}", a.issues());
+    let ways_one: Vec<u32> = a.line_stop_ways(id).chunks_exact(2).map(|c| c[0] as u32).collect();
+    assert!(ways_one.contains(&b), "one-track B should stay one-way: {ways_one:?}");
+}

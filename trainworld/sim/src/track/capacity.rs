@@ -779,11 +779,15 @@ fn build_nodes(net: &Network, lines: &[LineSvc], cand: &[u32], in_n: &dyn Fn(u32
                     // T-3972: a stopping train holds its own platform track; one that does not stop runs past on
                     // another track its way where one parts from its own and meets it again (passing tracks,
                     // `overtake::passing_at`), else through the platform track
+                    let end_back = run.end_back.filter(|&(ek, _)| ek as usize == k);
                     let (stop, at, occ) = match run.stop_idx.iter().position(|&s| s as usize == k) {
                         Some(j) => (j as i32, run.stop_s[j], dwell + net.node_margin_s(n as u32)),
-                        None => (-1, run.node_s[k] - hold_back(lines, l), PASSING_S),
+                        None => match end_back {
+                            Some((_, es)) => (-1, es, dwell + net.node_margin_s(n as u32)),
+                            None => (-1, run.node_s[k] - hold_back(lines, l), PASSING_S),
+                        },
                     };
-                    if stop >= 0 || !overtake::passing_at(net, n, run.segs[k - 1]) {
+                    if stop >= 0 || end_back.is_some() || !overtake::passing_at(net, n, run.segs[k - 1]) {
                         plat.push((n, track, l as u32, r as u8, stop, at, occ, false));
                     }
                 }
