@@ -1276,7 +1276,9 @@ running line's trains stop at then wins over one they do; then the nearest.
   under the pointer (`viaTrack`'s slot, its share along the piece), a point the line passes without stopping. On touch, the
   **Waypoint** button beside Loop in the editing bar arms the next tap on a track, or holding a finger 500 ms on a track
   places one. It waits its turn among the stop edits. The worker keeps the route through the stops that passes it at least cost;
-  a refusal says "No route passes this track." (no route passes it, or the stretch holds 4 already). Each waypoint is a dot in the
+  a refusal says "No route passes this track." (no route passes it, or the stretch holds 4 already), or the worker's own
+  reason, in the notice and, red, in the tag at the click for four seconds in place of "Add waypoint" (T-5237; a refused
+  removal or move too). Each waypoint is a dot in the
   line's colour on its track, at its share along the track as drawn (`map/stopMarkers.ts` `placeVias`); over it the tag says
   "Click to remove the waypoint" and "Drag to move". A click or tap takes it out (the dot goes at once, the route is made again
   through the rest), and dragging it (mouse or touch) onto another track moves it as one undoable edit (dropped off track or
@@ -1295,8 +1297,10 @@ running line's trains stop at then wins over one they do; then the nearest.
   along it. The one the line stops at is in its colour, a click on another moves the line there. They show where the row
   fits the platform on screen (n x (d + 2) at most its length plus d + 2, so 4 tracks from about zoom 15, 6 from 16;
   two always), else the plain marker. Its tag reads "Add a
-  stop at this platform", "Move the stop to this platform", "Remove the stop at this platform", or "No track joins it to
-  this line" when the platform is unreachable for the line (dimmed and refused on click, `TrackApi::platform_reach`)
+  stop at this platform", "Move the stop to this platform", "Remove the stop at this platform", or, where the click
+  would be refused (dimmed and refused on click with the same words, `TrackApi::platform_reach`, T-5237), the click's
+  own reason: no room for the crossovers it needs (as a stop click's refusal names the stations), "Trains can't run on
+  tram track", else "No route to this platform" (no route arrives there that way, even with new crossovers)
   under the station's name, then the
   marker's right-click row. A loop, a station the line can't reach, and a station with neither (a dead end) keep the
   plain marker; the right click works on a button as on the marker.

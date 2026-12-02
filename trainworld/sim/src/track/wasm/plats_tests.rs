@@ -351,28 +351,54 @@ fn t4773_a_pick_the_line_s_other_stops_leave_no_way_to_takes_them_along() {
 
 /// T-5195: `platform_reach` matches whether `platform_stop` accepts or refuses each platform of an unvisited
 /// 4-track station past the end of a line (no false "Add a stop at this platform" promise on unreachable platforms).
+/// T-5237: and a refused one names the click's own reason.
 #[test]
 fn t5195_platform_reach_matches_platform_stop_on_four_tracks() {
     let (mut a, w, s) = quad_stations(&[600.0, 1400.0]);
     let l = line(&mut a, &[w, s[0]]);
-    let reach: Vec<(u8, u8, bool)> = a
-        .platform_reach(l, s[1])
-        .chunks_exact(3)
-        .map(|c| (c[0] as u8, c[1] as u8, c[2] == 1.0))
-        .collect();
+    let reach = reach_rows(&mut a, l, s[1]);
     assert!(!reach.is_empty(), "4-track station lists platforms");
-    assert!(reach.iter().any(|r| r.2), "at least one arriving platform is reachable");
-    assert!(reach.iter().any(|r| !r.2), "wrong-side platforms at future end are unreachable");
-    for (side, place, ok) in reach {
-        let code = a.platform_stop(l, s[1], side as u32, place as u32);
-        let offered = a.crossover_offer.is_some();
-        let accepted = code == 0 || offered;
-        assert_eq!(accepted, ok, "side={side} place={place} reach={ok} but platform_stop returned {code} ({})", a.issues());
-        if code == 0 {
-            assert_eq!(a.undo(), 0, "{}", a.issues());
-        } else if offered {
-            a.clear_crossover_offer();
+    assert!(reach.iter().any(|r| r.2 == 1), "at least one arriving platform is reachable");
+    assert!(reach.iter().any(|r| r.2 != 1), "wrong-side platforms at future end are unreachable");
+    for row in reach {
+        assert_click_meets(&mut a, l, s[1], row);
+    }
+    // and in Exact stops, every platform of the line's end and of the station past it (sweep3 bug 2: an end's
+    // platforms of the other way, reached only by turning back past the station)
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    for st in [s[0], s[1]] {
+        let on: Vec<(u8, u8)> = a.line_platforms(l).chunks_exact(6).filter(|c| c[0] as u32 == st && c[3] == 1.0).map(|c| (c[1] as u8, c[4] as u8)).collect();
+        let rows: Vec<_> = reach_rows(&mut a, l, st).into_iter().filter(|r| !on.contains(&(r.0, r.1))).collect();
+        assert!(!rows.is_empty(), "exact rows at {st}");
+        for row in rows {
+            assert_click_meets(&mut a, l, st, row);
         }
+    }
+}
+
+/// T-5237: `platform_reach` rows of line `l` at station `s`: `(side, place, why, from, to)`.
+fn reach_rows(a: &mut TrackApi, l: u32, s: u32) -> Vec<(u8, u8, u8, u32, u32)> {
+    a.platform_reach(l, s).chunks_exact(5).map(|c| (c[0] as u8, c[1] as u8, c[2] as u8, c[3] as u32, c[4] as u32)).collect()
+}
+
+/// T-5237: a click on platform `(side, place)` of `s` is taken exactly where `platform_reach` said 1, and refused with
+/// the reason it named otherwise; the world is left as it was.
+fn assert_click_meets(a: &mut TrackApi, l: u32, s: u32, (side, place, why, from, to): (u8, u8, u8, u32, u32)) {
+    let code = a.platform_stop(l, s, side as u32, place as u32);
+    let offered = a.crossover_offer.is_some();
+    let kinds = a.issue_kinds();
+    let at = format!("side={side} place={place} why={why} but platform_stop returned {code} ({kinds})");
+    match why {
+        1 => assert!(code == 0 || offered, "{at}"),
+        0 => assert!(code != 0 && !offered && (code == 2 || kinds.starts_with("LinePath")), "{at}"),
+        2 => assert!(code != 0 && kinds.starts_with("NoRoomForCrossovers:") && kinds.ends_with(&format!(":{from}:{to}")), "{at}"),
+        3 => assert!(code != 0 && kinds.starts_with("TramTrack"), "{at}"),
+        _ => panic!("{at}"),
+    }
+    if code == 0 {
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+    } else if offered {
+        a.clear_crossover_offer();
     }
 }
 

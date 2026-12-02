@@ -74,9 +74,15 @@ export function knock() {
   onRefuse?.();
 }
 
+/** T-5237: every notice said, newest last, as checks read it (`tw.noticeLog`): a probe that looks after a notice's
+ * 7 s still finds it */
+export const noticeLog: { text: string; bad: boolean; at: number }[] = [];
+
 export function say(text: string, bad = false) {
   if (bad) onRefuse?.();
   notice.value = { text, bad, at: performance.now() };
+  noticeLog.push(notice.value);
+  if (noticeLog.length > 50) noticeLog.shift();
 }
 
 /** Clear a stale error notice (e.g. once a stop edit succeeds or the player leaves Edit stops, T-5181). */
@@ -209,7 +215,7 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
     const finalizeNow = () => {
       const ctx = editContext?.();
       if (ctx && ctx.editingLine !== offer.line && (stamp === undefined || ctx.game === stamp)) {
-        return edit({ op: "finalizeLineCrossovers", line: offer.line }, quiet, false, false, ctx.game);
+        return edit({ op: "finalizeLineCrossovers", line: offer.line }, false, false, false, ctx.game);
       }
       return undefined;
     };
@@ -229,16 +235,23 @@ export async function edit(op: EditOp, quiet = false, silent = false, early: boo
       else if (a.ok) clearBadNotice();
     }
     if (a.ok && !silent) afterEdit?.(op, a);
-  } else if (!a.ok && !quiet && a.issues.length) say(describeIssues(a.issues, buysOf(op), lineVehicle((op as { line?: number }).line)), true);
+  } else if (!a.ok && !quiet && a.issues.length) say(refusalText(op, a.issues), true);
   else if (a.ok) {
     if (CLEAR_BAD_OPS.has(op.op)) clearBadNotice();
     if (!silent) afterEdit?.(op, a);
   }
+  // T-5237: never quiet, as `quiet` is the edit's own refusal, which its caller words: the crossovers this builds and
+  // charges for are news to that caller too (a stop dragged in the line panel built them without a word)
   if (!a.crossoverOffer && shouldFinalizeOutside()) {
     const ctx = editContext?.();
-    if (ctx) await edit({ op: "finalizeLineCrossovers", line: (op as { line: number }).line }, quiet, false, false, ctx.game);
+    if (ctx) await edit({ op: "finalizeLineCrossovers", line: (op as { line: number }).line }, false, false, false, ctx.game);
   }
   return a;
+}
+
+/** A refused edit's issues in plain words, as its notice says them (T-5237: and a tag at the pointer). */
+export function refusalText(op: EditOp, issues: string[]): string {
+  return describeIssues(issues, buysOf(op), lineVehicle((op as { line?: number }).line));
 }
 
 /** What a refused-for-money edit would have paid for: line edits cost trains only, track edits construction. */

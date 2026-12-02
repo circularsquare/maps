@@ -2530,6 +2530,7 @@
   "stopMarkers.reverseAt": "{tram, select, true {Click to add a stop. Trams reverse at {name}} other {Click to add a stop. Trains reverse at {name}}}",
   "stopMarkers.reverseSome": "{tram, select, true {Click to add a stop. Trams reverse at a stop} other {Click to add a stop. Trains reverse at a station}}",
   "stopMarkers.noTrack": "No track joins it to this line",
+  "stopMarkers.platNoRoute": "No route to this platform",
   "stopMarkers.wrongWay": "One-way track runs the wrong way",
   "stopMarkers.thatStation": "That station",
   "stopMarkers.cutOff": "{name} is not on track this line can reach.",

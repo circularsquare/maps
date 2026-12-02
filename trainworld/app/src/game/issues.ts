@@ -137,6 +137,18 @@ export function platformRefusal(kinds: string[]): string {
   return line ? t("issues.noPlatform", { line: line.name }) : describeIssues(kinds, "construction");
 }
 
+/** T-5049: no room for the crossovers a line edit needs between stations `fromId` and `toId` (the same one: a turnback);
+ * T-5237: also a platform button's hover */
+export function noRoomForCrossovers(fromId: number, toId: number): string {
+  const w = world.peek();
+  const name = (id: number) => w?.save.stations.find((s) => Number(s.id) === id)?.name ?? "";
+  const from = name(fromId);
+  const to = name(toId);
+  if (fromId === toId && from) return t("issues.noRoomForTurnback", { station: from });
+  if (from && to) return t("issues.noRoomForCrossoversBetween", { from, to });
+  return t("issues.noRoomForCrossover");
+}
+
 /** What a refused edit would have bought (T-1696): the money refusal names it. */
 export type Buys = "trains" | "construction";
 
@@ -158,13 +170,7 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   if (kind.startsWith("NeedCrossovers:")) return t("issues.needCrossovers", { line: shownLine(Number(kind.split(":")[1]))?.name ?? "" });
   if (kind.startsWith("NoRoomForCrossovers:")) {
     const [, , fromId, toId] = kind.split(":").map(Number);
-    const w = world.peek();
-    const name = (id: number) => w?.save.stations.find((s) => Number(s.id) === id)?.name ?? "";
-    const from = name(fromId);
-    const to = name(toId);
-    if (fromId === toId && from) return t("issues.noRoomForTurnback", { station: from });
-    if (from && to) return t("issues.noRoomForCrossoversBetween", { from, to });
-    return t("issues.noRoomForCrossover");
+    return noRoomForCrossovers(fromId, toId);
   }
   // T-3964: the sim names the line; outside the station panel the stop's own text
   if (kind.startsWith("OneTrackStop:")) return t("issues.oneTrackStop");

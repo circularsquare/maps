@@ -24,6 +24,7 @@ import { inkOn, levelColour } from "../game/palette";
 import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
 import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
+import { noRoomForCrossovers } from "../game/issues";
 import { say, world } from "../game/world";
 import { bulletNode } from "../ui/bullet";
 import { exactRows } from "../ui/inspector/ExactStops";
@@ -273,11 +274,14 @@ export class StopMarkers {
   private platGuess = new Map<string, { on: boolean; n: number; asked: number }>();
   private platAsked = 0;
   /** T-5195: per-platform reachability (`TrackApi::platform_reach`), keyed by `${station}/${side}/${place}`, for the
-   * current `(game, after, line)` so hover never promises an unreachable add/move. */
-  private platReach = new Map<string, boolean>();
+   * current `(game, after, line)` so hover never promises an unreachable add/move. T-5237: `[why, from, to]`, why 1
+   * taken, 0 no route, 2 no room for crossovers between stations `from` and `to`, 3 tram track. */
+  private platReach = new Map<string, [number, number, number]>();
   private platReachAsked = new Set<string>();
   private platReachStamp = "";
   private hoverPlat: { id: string; side: number; place: number; px: number; py: number } | null = null;
+  /** T-5237: where the pointer last was on the map (CSS px), for a refused waypoint's reason */
+  private pointer: { px: number; py: number } | null = null;
 
   /** T-4929: the line's waypoints (`LineStats.vias`), each drawn as a dot on its track, and the piece rows they lie on */
   private vias: LineVia[] = [];
@@ -498,7 +502,14 @@ export class StopMarkers {
 
   private platReachOf(id: string, side: number, place: number): boolean | undefined {
     this.syncPlatReach();
-    return this.platReach.get(`${id}/${side}/${place}`);
+    const r = this.platReach.get(`${id}/${side}/${place}`);
+    return r && r[0] === 1;
+  }
+
+  /** T-5237: why a click on a platform `platform_reach` refuses is refused, as the click itself would say it */
+  private platWhy(id: string, side: number, place: number): string {
+    const r = this.platReach.get(`${id}/${side}/${place}`);
+    return r?.[0] === 2 ? noRoomForCrossovers(r[1], r[2]) : r?.[0] === 3 ? t("issues.tramTrack") : t("stopMarkers.platNoRoute");
   }
 
   private askPlatReach(id: string) {
@@ -509,8 +520,8 @@ export class StopMarkers {
     const line = this.line.num;
     void queryClock({ what: "platformReach", line, station: Number(id) }).then((d) => {
       if (!d || this.platReachStamp !== stamp || this.line?.num !== line) return;
-      for (let i = 0; i + 2 < d.length; i += 3) {
-        this.platReach.set(`${id}/${d[i]}/${d[i + 1]}`, d[i + 2] === 1);
+      for (let i = 0; i + 4 < d.length; i += 5) {
+        this.platReach.set(`${id}/${d[i]}/${d[i + 1]}`, [d[i + 2], d[i + 3], d[i + 4]]);
       }
       this.place();
       const hp = this.hoverPlat;
@@ -958,6 +969,17 @@ export class StopMarkers {
     this.hideTag();
   }
 
+  /** T-5237: a refused waypoint click's reason at the pointer, as a refused stop click's is, in place of the tag that
+   * offered it ("Add waypoint"); it stays until the pointer reaches a marker or `REASON_MS` passes */
+  refuseAt(text: string) {
+    const p = this.pointer;
+    if (!p) return;
+    this.hideTag();
+    this.reasonFor = "";
+    this.showTag([text], p.px, p.py, true);
+    this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+  }
+
   /** T-4929: the waypoints as the world holds them again, after a click that took one out was refused */
   resetVias() {
     this.vias = (this.line && world.peek()?.lineStats[this.line.id]?.vias) || [];
@@ -1053,7 +1075,7 @@ export class StopMarkers {
       const action = isOn
         ? [t("stopMarkers.platformOff")]
         : reach === false
-          ? [t("stopMarkers.noTrack")]
+          ? [this.platWhy(id, p.side, p.place)]
           : reach === true
             ? [t(movesPick ? "stopMarkers.platformMove" : "stopMarkers.platformOn")]
             : [];
@@ -1100,6 +1122,7 @@ export class StopMarkers {
   /** The pointer moved over the map: the hover tag, and the pointer cursor over a marker. */
   hover(px: number, py: number, shift = false, onTrack: () => boolean = () => false) {
     this.hoverPlat = null;
+    this.pointer = { px, py };
     const h = this.hit(px, py), id = h?.id ?? null;
     // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
     const nextPlat = h && h.side !== null ? `${h.id}/${h.side}/${h.place}` : null;
@@ -1200,7 +1223,7 @@ export class StopMarkers {
     if (h?.id === id && h.side !== null) {
       const p = this.plats.get(id)?.find((q) => q.side === h.side && q.place === h.place);
       if (p && !this.platOn(id, p) && this.platReachOf(id, h.side, h.place) === false) {
-        const msg = t("stopMarkers.noTrack");
+        const msg = this.platWhy(id, h.side, h.place);
         this.hideTag();
         this.reasonFor = id;
         this.showTag([this.names.get(id) ?? t("stopMarkers.station"), msg], px, py, true);
@@ -1315,6 +1338,7 @@ export class StopMarkers {
         if (!at) return;
         this.swallow = true;
         navigator.vibrate?.(15);
+        this.pointer = { px: x, py: y };
         this.addVia(at);
       }, LONG_PRESS_MS);
       this.press = { kind: "via", x, y, timer };

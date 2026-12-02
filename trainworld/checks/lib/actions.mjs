@@ -543,7 +543,9 @@ export function actions(d) {
       } else {
         await pressAt(pt, { shift: true });
       }
-      const ok = await until(d, () => see('exactStops'), (x) => (x?.vias?.length ?? 0) > beforeVias, { timeout, what: 'waypoint to be added' }).then(() => true, () => false);
+      // T-5237: a refusal (the knock) ends the wait too, while its notice still shows
+      const got = await until(d, async () => ({ vias: (await see('exactStops'))?.vias?.length ?? 0, knocks: (await state('bonks', { since: b0.total })).knocks }), (x) => x.vias > beforeVias || x.knocks > 0, { timeout, what: 'waypoint to be added' }).catch(() => null);
+      const ok = !!got && got.vias > beforeVias;
       return { ok, exactStops: await see('exactStops'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
     },
 
@@ -564,7 +566,8 @@ export function actions(d) {
       const pt = await resolvePoint(stationAt);
       if (zoom !== null) await act.camera(pt, zoom);
       await pressAt(pt);
-      const ok = await until(d, () => see('exactStops'), (x) => (x?.stops?.length ?? 0) > before, { timeout, what: `exact stop after ${afterStop}` }).then(() => true, () => false);
+      const got = await until(d, async () => ({ stops: (await see('exactStops'))?.stops?.length ?? 0, knocks: (await state('bonks', { since: b0.total })).knocks }), (x) => x.stops > before || x.knocks > 0, { timeout, what: `exact stop after ${afterStop}` }).catch(() => null);
+      const ok = !!got && got.stops > before;
       return { ok, exactStops: await see('exactStops'), feedback: await see('feedback'), bonks: await state('bonks', { since: b0.total }) };
     },
 

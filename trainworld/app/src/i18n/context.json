@@ -2505,6 +2505,7 @@
   "stopMarkers.reverseAt": "Hover tag row over a station that adds a stop where trains would turn around at another station. name: \"Canal St\". tram: true for a tram stop or tram track, otherwise a train's.",
   "stopMarkers.reverseSome": "Hover tag row, as stopMarkers.reverseAt when that station's name is not known. tram: true for a tram stop or tram track, otherwise a train's.",
   "stopMarkers.noTrack": "Hover tag row over a station the line cannot reach.",
+  "stopMarkers.platNoRoute": "Hover tag row, and the refusal on click, over one platform button (one track, one direction) of a station that the line's trains have no route to, even with new crossovers. The station itself may be on the line.",
   "stopMarkers.wrongWay": "Hover tag row over a station joined by track that one-way direction prevents this line from reaching.",
   "stopMarkers.thatStation": "Stands for a station with no name in stopMarkers.cutOff and stopMarkers.oneWayBlocked.",
   "stopMarkers.cutOff": "Notice tag after clicking a station the line cannot reach. name: \"Canal St\".",

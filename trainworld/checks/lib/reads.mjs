@@ -218,8 +218,12 @@ export const SEE = {
       y: Math.round(r.top),
     };
   }),
-  /** T-5151: combined visible player feedback: tool notes, hover/refusal tags, open confirmation modal, snap ring */
+  /** T-5151: combined visible player feedback: tool notes, hover/refusal tags, open confirmation modal, snap ring.
+   * T-5237: `said`, the notices of the last 15 s with their age in s, gone ones too: a notice shows 7 s, and one that
+   * came while a probe waited (a refusal) or after it read (crossovers built on leaving Edit stops) was missed */
   feedback: () => {
+    const now = performance.now();
+    const said = (window.tw?.noticeLog ?? []).filter((n) => now - n.at < 15000).map((n) => ({ text: n.text, bad: n.bad, ago: Math.round((now - n.at) / 100) / 10 }));
     const txt = (e) => (e?.innerText ?? '').replace(/[ \t]+/g, ' ').trim();
     const notes = [...document.querySelectorAll('#tool-notes p')].map((p) => ({ text: txt(p), bad: p.classList.contains('bad') }));
     const tags = [...document.querySelectorAll('.tool-tag')].filter((el) => {
@@ -239,7 +243,7 @@ export const SEE = {
       x: Math.round(ringEl.getBoundingClientRect().left),
       y: Math.round(ringEl.getBoundingClientRect().top),
     } : null;
-    return { notes, tags, ask, ring };
+    return { notes, tags, ask, ring, said };
   },
 };
 

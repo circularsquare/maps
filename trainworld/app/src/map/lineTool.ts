@@ -9,8 +9,9 @@ import { exactRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgesNear } from "./snapIndex";
 import { clickWorld } from "./clickMap";
-import { edit, queueStopEdit, say, sendStopEdit } from "../game/world";
-import { gameStamp } from "../workers/clockClient";
+import { edit, queueStopEdit, refusalText, say, sendStopEdit } from "../game/world";
+import { gameStamp, type EditAnswer } from "../workers/clockClient";
+import type { EditOp } from "../workers/protocol";
 import { planStopsOf } from "../game/types";
 import { slotLines } from "./trackStrokes";
 import { type StopTier } from "./stopMarkers";
@@ -130,10 +131,11 @@ export function addVia(tk: Tools, at: { edge: number; slot: number; at: number }
     const pin = afterHop !== undefined
       ? { run: afterRun ?? 0, after: afterHop, ...(afterFrom !== undefined && afterTo !== undefined && afterFrom >= 0 && afterTo >= 0 ? { from: afterFrom, to: afterTo } : {}) }
       : {};
-    const a = await edit({ op: "lineVia", line: id, ...at, ...pin }, false, false, "rows", game);
+    const op: EditOp = { op: "lineVia", line: id, ...at, ...pin };
+    const a = await edit(op, false, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
-    else if (!a.issues.length) say(tr("issues.viaRoute"), true);
+    else viaRefused(tk, op, a);
   };
   void queueStopEdit(go).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
@@ -146,11 +148,12 @@ export function dropVia(tk: Tools, index: number) {
   if (id === null) return;
   const go = async () => {
     if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const a = await edit({ op: "dropVia", line: id, index }, false, false, "rows", game);
+    const op: EditOp = { op: "dropVia", line: id, index };
+    const a = await edit(op, false, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
     else {
-      if (!a.issues.length) say(tr("issues.viaRoute"), true);
+      viaRefused(tk, op, a);
       tk.stops?.resetVias();
     }
   };
@@ -165,17 +168,27 @@ export function moveVia(tk: Tools, index: number, at: { edge: number; slot: numb
   if (id === null) return;
   const go = async () => {
     if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const a = await edit({ op: "moveVia", line: id, index, ...at }, false, false, "rows", game);
+    const op: EditOp = { op: "moveVia", line: id, index, ...at };
+    const a = await edit(op, false, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
     else {
-      if (!a.issues.length) say(tr("issues.viaRoute"), true);
+      viaRefused(tk, op, a);
       tk.stops?.resetVias();
     }
   };
   void queueStopEdit(go).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
   });
+}
+
+/** T-5237: a refused waypoint edit's reason at the pointer as well as in the notice (whose words `edit` gave unless the
+ * worker had none), so the tag there no longer offers "Add waypoint"; an offer of crossovers asks instead */
+function viaRefused(tk: Tools, op: EditOp, a: EditAnswer) {
+  if (a.crossoverOffer) return;
+  const why = a.issues.length ? refusalText(op, a.issues) : tr("issues.viaRoute");
+  if (!a.issues.length) say(why, true);
+  tk.stops?.refuseAt(why);
 }
 
 /** T-5143: insert `station` into exact-stops line `id` right after the chosen row (`orderStops`), waiting its turn among stop edits. */
@@ -253,10 +266,12 @@ export function platformStop(tk: Tools, station: number, side: number, place: nu
   if (id === null) return;
   const go = async () => {
     if (game !== gameStamp.peek() || !clickWorld()?.save.lines.some((l) => Number(l.id) === id)) return;
-    const a = await edit({ op: "platformStop", line: id, station, side, place, autoFast: tk.autoFast(id) }, false, false, "rows", game);
+    const op: EditOp = { op: "platformStop", line: id, station, side, place, autoFast: tk.autoFast(id) };
+    const a = await edit(op, true, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
-    else if (!a.issues.length) say(tr("issues.insertStop"), true);
+    // T-5237: in the platform's words, as its hover gives them (`StopMarkers.platWhy`): the station is on the line
+    else if (!a.crossoverOffer) say(a.issues.every((k) => k === "LinePath" || k === "InsertStop") ? tr("stopMarkers.platNoRoute") : refusalText(op, a.issues), true); // i18n-ignore
   };
   void queueStopEdit(go).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
