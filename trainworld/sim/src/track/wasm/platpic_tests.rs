@@ -38,20 +38,46 @@ fn run_at(tracks: u8, h: f64, at: [f64; 3]) -> (TrackApi, [u32; 3]) {
     let mut st = [0; 3];
     for (i, d) in at.into_iter().enumerate() {
         let (x, y) = (d * c, d * s);
-        let edge = (0..a.w.net.edge_count() as u32)
-            .filter(|&e| a.w.net.edge_ok(e))
-            .min_by(|&e, &f| a.w.net.project(e, x, y).1.total_cmp(&a.w.net.project(f, x, y).1))
-            .unwrap();
-        assert_eq!(a.add_station(2, edge, x, y, 200, ["S0", "Mid", "S1"][i].into()), 0, "{}", a.issues());
-        st[i] = (0..a.w.net.node_count() as u32)
-            .filter(|&n| a.w.net.platform_len(n) > 0)
-            .min_by(|&n, &m| {
-                let dist = |k: u32| (a.w.net.node_x[k as usize] - x).hypot(a.w.net.node_y[k as usize] - y);
-                dist(n).total_cmp(&dist(m))
-            })
-            .unwrap();
+        st[i] = station(&mut a, x, y, 200, ["S0", "Mid", "S1"][i]);
     }
     (a, st)
+}
+
+/// A station of `platform` m on the piece nearest (x, y), and its stop node.
+fn station(a: &mut TrackApi, x: f64, y: f64, platform: u16, name: &str) -> u32 {
+    let near = |a: &TrackApi, x: f64, y: f64| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).min_by(|&e, &f| a.w.net.project(e, x, y).1.total_cmp(&a.w.net.project(f, x, y).1)).unwrap();
+    assert_eq!(a.add_station(2, near(a, x, y), x, y, platform, name.into()), 0, "{}", a.issues());
+    (0..a.w.net.node_count() as u32)
+        .filter(|&n| a.w.net.platform_len(n) > 0)
+        .min_by(|&n, &m| {
+            let dist = |k: u32| (a.w.net.node_x[k as usize] - x).hypot(a.w.net.node_y[k as usize] - y);
+            dist(n).total_cmp(&dist(m))
+        })
+        .unwrap()
+}
+
+/// Where the picture of `n` would place a twin on the pair beside: its place kind and id, and its first row's x, y.
+fn twin_place(a: &TrackApi, n: u32) -> Option<(u32, f64, f64, f64)> {
+    let v = a.station_picture(n);
+    let mut k = 2;
+    for _ in 0..v[1] as usize {
+        let (st, kind, id, rows) = (v[k], v[k + 1], v[k + 2], v[k + 4] as usize);
+        if st < 0.0 {
+            return Some((kind as u32, id, v[k + 5 + 4], v[k + 5 + 5]));
+        }
+        k += 5;
+        for _ in 0..rows {
+            k += 10 + v[k + 7] as usize;
+        }
+    }
+    None
+}
+
+/// The stations a picture shows, ascending.
+fn shown(a: &TrackApi, n: u32) -> Vec<u32> {
+    let mut s: Vec<u32> = picture(a, n).1.iter().filter(|g| g.0 >= 0.0).map(|g| g.0 as u32).collect();
+    s.sort_unstable();
+    s
 }
 
 fn line(a: &mut TrackApi, stops: &[u32]) -> u32 {
@@ -139,21 +165,8 @@ fn quad_station_and_its_twin() {
     let other = g.iter().find(|x| x.0 != mid as f64).unwrap();
     assert_eq!((other.0, other.1 > 0.0, other.2.len()), (-1.0, true, 2));
     assert!(other.2.iter().all(|r| r.1 < 0.0));
-    let v = a.station_picture(mid);
     // place a station where the picture says, on the track of the first row
-    let mut k = 2;
-    let mut at = None;
-    for _ in 0..v[1] as usize {
-        let (st, kind, id, rows) = (v[k], v[k + 1], v[k + 2], v[k + 4] as usize);
-        if st < 0.0 {
-            at = Some((kind as u32, id, v[k + 5 + 4], v[k + 5 + 5]));
-        }
-        k += 5;
-        for _ in 0..rows {
-            k += 10 + v[k + 7] as usize;
-        }
-    }
-    let (kind, id, x, y) = at.unwrap();
+    let (kind, id, x, y) = twin_place(&a, mid).unwrap();
     a.set_station_one(&[x, y]);
     assert_eq!(a.add_station(kind, id as u32, x, y, 200, String::new()), 0, "{}", a.issues());
     a.set_station_one(&[]);
@@ -163,6 +176,55 @@ fn quad_station_and_its_twin() {
     assert!(twin.0 >= 0.0 && twin.1 == 0.0, "a station by its axis: {g:?}");
     assert_eq!(a.w.net.station_name(twin.0 as u32), a.w.net.station_name(mid), "named alike");
     assert_eq!(twin.2.iter().filter(|r| r.1 >= 0.0).count(), 1, "one platform: {:?}", twin.2);
+}
+
+/// T-5227: a twin on quad with a shorter platform, its middle off Mid's but within Mid's platform: each station's
+/// picture holds both, and is the same picture.
+#[test]
+fn t5227_short_twin_off_middle_shows_one_picture() {
+    let (mut a, [_, mid, _]) = run(4);
+    let (_, _, x, y) = twin_place(&a, mid).unwrap();
+    // on the piece beside 60 m along: within half Mid's 200 m, beyond half its own 100 m
+    let x = x + 60.0 * a.w.net.k_at(y);
+    a.set_station_one(&[x, y]);
+    let twin = station(&mut a, x, y, 100, "");
+    a.set_station_one(&[]);
+    let mut both = vec![mid, twin];
+    both.sort_unstable();
+    assert_eq!(shown(&a, mid), both);
+    assert_eq!(a.station_picture(mid), a.station_picture(twin));
+}
+
+/// T-5227 (E Houston St): a third pair drawn beside quad shares its slot with the far pair, so the middle pair has two
+/// pairs across, the empty one listed first. A station on an outer pair and its twin on the middle one show one
+/// picture of the two, with no empty pair in it.
+#[test]
+fn t5227_twin_on_middle_of_three_pairs_shows_one_picture() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e6);
+    let k = a.w.net.k_at(0.0);
+    let pitch = QUAD_SPACING * k;
+    let mut pairs = vec![];
+    for i in 0..3 {
+        let y = i as f64 * pitch;
+        let ends = [0.0, 0.0, 0.0, y, 0.0, 0.0, 0.0, 3000.0, y, 0.0];
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+        pairs.push((0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).max().unwrap());
+    }
+    let b = a.w.net.new_bundle();
+    for (p, slot) in [(pairs[2], 0), (pairs[0], 0), (pairs[1], 1)] {
+        a.w.net.set_bundle_of(p, Bundle { id: b, slot });
+    }
+    a.set_station_one(&[1500.0, -10.0]);
+    let q = station(&mut a, 1500.0, 0.0, 200, "Q");
+    a.set_station_one(&[1500.0, pitch + 10.0]);
+    let six = station(&mut a, 1500.0, pitch, 200, "6");
+    a.set_station_one(&[]);
+    let mut both = vec![q, six];
+    both.sort_unstable();
+    assert_eq!(shown(&a, six), both);
+    assert!(twin_place(&a, six).is_none(), "no empty pair beside a station with a twin");
+    assert_eq!(a.station_picture(q), a.station_picture(six));
 }
 
 /// T-5183: moving platforms of a 2-track station window on a 4-track piece to the outer tracks (outer side platforms)

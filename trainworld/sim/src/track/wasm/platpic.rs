@@ -79,39 +79,38 @@ impl TrackApi {
     /// 16 where the one above is held until Construct, 32 the one below), the additional spread price (US$M, T-4998)
     /// Construct will charge on a built station when the missing edge on this track is added (0 for none), and the lines stopping beside it. A station on single track with a passing loop
     /// has two rows on its one track, one each way. Empty for no station, a port or a BRT station.
+    /// T-5227: every station of `level_set` draws the same picture, turned by its first node.
     pub fn station_picture(&self, node: u32) -> Vec<f64> {
         let net = &self.w.net;
-        if !net.node_ok(node) || net.platform_len(node) == 0 || net.station_berth(node).is_some() || net.station_road(node).is_some() {
+        if !Self::pictured(net, node) {
             return vec![];
         }
-        let right = right_of(net.node_heading[node as usize]);
-        let (sx, sy) = (net.node_x[node as usize], net.node_y[node as usize]);
+        let set = self.level_set(node);
+        let first = set[0];
+        let right = right_of(net.node_heading[first as usize]);
+        let (sx, sy) = (net.node_x[first as usize], net.node_y[first as usize]);
         let k = net.k_at(sy);
         let up = (-right.sin(), right.cos());
         let lat = |x: f64, y: f64| ((x - sx) * up.0 + (y - sy) * up.1) / k;
         let kind = |m: u32| if net.by_track(m) { 3.0 } else { 0.0 };
-        let mut groups: Vec<(f64, f64, f64, Vec<Row>)> = vec![(node as f64, kind(node), node as f64, self.station_rows(node, right, &lat))];
-        // T-3964: a joined station's other stop nodes, a group each
-        let members = net.station_of(node).map_or(&[][..], |s| net.station_nodes(s));
-        for &m in members.iter().filter(|&&m| m != node) {
-            groups.push((m as f64, kind(m), m as f64, self.station_rows(m, right, &lat)));
-        }
-        if let Some((e, s)) = self.station_place(node) {
-            let beside = self.station_beside(e, s).filter(|&m| m != node);
-            if let Some(twin) = beside {
-                // (a twin joined to this station is one of its groups already)
-                if !members.contains(&twin) {
-                    groups.push((twin as f64, kind(twin), twin as f64, self.station_rows(twin, right, &lat)));
-                }
-            } else if let Some((f, fs)) = self.pair_beside(e, s) {
-                let rows = if f == u32::MAX {
-                    let m = fs as u32;
-                    self.node_place(m).map_or(vec![], |(g, gs)| self.piece_rows(g, gs, right, &lat))
-                } else {
-                    self.piece_rows(f, fs, right, &lat)
-                };
-                if !rows.is_empty() {
-                    groups.push((-1.0, if f == u32::MAX { 1.0 } else { 2.0 }, if f == u32::MAX { fs } else { f as f64 }, rows));
+        // (this stop node first, so it leads a joined station's groups on the same tracks; the sort below is stable)
+        let order = std::iter::once(node).chain(set.iter().copied().filter(|&m| m != node));
+        let mut groups: Vec<(f64, f64, f64, Vec<Row>)> = order.map(|m| (m as f64, kind(m), m as f64, self.station_rows(m, right, &lat))).collect();
+        // with no station level with it, the pair beside it, where one would go
+        let own = net.station_of(node);
+        let alone = set.iter().all(|&m| m == node || (own.is_some() && net.station_of(m) == own));
+        if let Some((e, s)) = self.station_place(first).filter(|_| alone) {
+            if self.station_beside(e, s).is_none() {
+                if let Some((f, fs)) = self.pair_beside(e, s) {
+                    let rows = if f == u32::MAX {
+                        let m = fs as u32;
+                        self.node_place(m).map_or(vec![], |(g, gs)| self.piece_rows(g, gs, right, &lat))
+                    } else {
+                        self.piece_rows(f, fs, right, &lat)
+                    };
+                    if !rows.is_empty() {
+                        groups.push((-1.0, if f == u32::MAX { 1.0 } else { 2.0 }, if f == u32::MAX { fs } else { f as f64 }, rows));
+                    }
                 }
             }
         }
@@ -289,6 +288,64 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// Whether stop node `n` has a platform picture: a station, not a port or a BRT station.
+    fn pictured(net: &Network, n: u32) -> bool {
+        net.node_ok(n) && net.platform_len(n) > 0 && net.station_berth(n).is_none() && net.station_road(n).is_none()
+    }
+
+    /// T-5227: station `n`'s stop nodes, the stations `level` with them on the other pairs of their bundles, and those
+    /// level with these in turn, ascending. The same set from any of them, so a station and its twin show one picture
+    /// (the nearest pair beside is not mutual: beside a middle pair of three the nearest may be the empty outer one).
+    fn level_set(&self, n: u32) -> Vec<u32> {
+        let net = &self.w.net;
+        let joined = |m: u32| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec());
+        let mut set = joined(n);
+        if !set.contains(&n) {
+            set.push(n);
+        }
+        let mut i = 0;
+        while i < set.len() {
+            let m = set[i];
+            i += 1;
+            // an anchor's piece, or every piece at a node station (one of them may be outside the bundle)
+            let pieces: Vec<u32> = match net.anchor_of(m) {
+                Some((e, _)) => vec![e],
+                None => net.node_ports[m as usize].ends().iter().map(|&c| c >> 1).collect(),
+            };
+            for f in pieces.into_iter().flat_map(move |p| net.across(p)) {
+                for c in [net.edge_a[f as usize], net.edge_b[f as usize]].into_iter().chain(net.anchors_on(f)) {
+                    if set.contains(&c) || !Self::pictured(net, c) || !self.level(m, c) {
+                        continue;
+                    }
+                    for j in joined(c).into_iter().chain([c]) {
+                        if !set.contains(&j) {
+                            set.push(j);
+                        }
+                    }
+                }
+            }
+        }
+        set.sort_unstable();
+        set
+    }
+
+    /// T-5227: stations `a` and `b` stand level across their bundle: at most `LEVEL_WITH_M` apart across the track, and
+    /// either one's middle beside the other's platform. The same both ways round.
+    fn level(&self, a: u32, b: u32) -> bool {
+        let net = &self.w.net;
+        let (i, j) = (a as usize, b as usize);
+        let (ha, mut hb) = (net.node_heading[i], net.node_heading[j]);
+        if (ha - hb).cos() < 0.0 {
+            hb += PI;
+        }
+        let h = (ha.sin() + hb.sin()).atan2(ha.cos() + hb.cos());
+        let (dx, dy) = (crate::track::frame::wrap_dx(net.node_x[j] - net.node_x[i]), net.node_y[j] - net.node_y[i]);
+        let k = net.k_at((net.node_y[i] + net.node_y[j]) / 2.0);
+        let along = (dx * h.cos() + dy * h.sin()).abs() / k;
+        let across = (dy * h.cos() - dx * h.sin()).abs() / k;
+        across <= LEVEL_WITH_M && along <= net.platform_len(a).max(net.platform_len(b)) as f64 / 2.0
+    }
+
     /// The piece a station stands on and its chainage there: an anchor's, else its first piece end's.
     fn station_place(&self, n: u32) -> Option<(u32, f64)> {
         self.w.net.anchor_of(n).or_else(|| self.node_place(n))

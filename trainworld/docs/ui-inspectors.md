@@ -957,7 +957,10 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   (`stationTracks`, `stationWay`, T-3332's): a refusal names the line that needs the platform ("B has no platform
   on its track here."); the station's last platform stays ("A station needs one platform."). On quad the pair
   beside shows too, under a small gap: its twin's tracks and platforms (its last platform removes the twin, asking
-  as Remove station does), or dashed boxes that place a twin with that one platform, named alike. A complex that is
+  as Remove station does), or dashed boxes that place a twin with that one platform, named alike. A twin is any
+  station on another pair of the bundle level with it (at most 15 m across, either middle within the longer platform's
+  half length), and the twins of those in turn (T-5227): the station and each twin show the one picture, turned by the
+  same station. Dashed boxes show only for a station with no twin. A complex that is
   just a station and its twin shows the picture under a "Platforms" heading. A station whose platforms name their
   tracks (T-4035, as the station tool places them) is shown with no clicks, except on a platform that has edges (T-3977, including older platforms on a piece from before T-3976, which start on their drawn side, T-5024): its place is above or below its track by the side each edge is on, a chevron in the block towards the track where riders board,
   away from it where they disembark, both where they do both (hovers "Boarding and disembarking", "Boarding only", "Disembarking only");

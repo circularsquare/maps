@@ -309,7 +309,7 @@ pub const QUAD_SPACING: f64 = 8.0;
 /// T-3949: a point of a bundle's track has its neighbour across (`TrackApi::pair_beside`), or a loose end the other
 /// pair's beside it (`bundle_end_beside`), only this near, ground m: 1.25 x track drawn beside track's 12 m, as the
 /// geometry rule before bundles found them.
-const LEVEL_WITH_M: f64 = 15.0;
+pub(super) const LEVEL_WITH_M: f64 = 15.0;
 /// How much nearer the drawn track an express curve may come where its concentric radius would
 /// be under `MIN_RADIUS` and it is widened to it instead, m (T-1678).
 const QUAD_EASE_TOL: f64 = 0.5;
