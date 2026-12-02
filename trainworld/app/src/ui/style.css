@@ -2091,6 +2091,9 @@ html.no-blueprints .stn-label.plan { display: none; }
   border: 2px solid var(--mk-route-ring); z-index: 2; display: flex; align-items: center; justify-content: center; }
 .plat-btn.reroute { border-color: var(--mk-reroute-ring); opacity: 0.8; }
 .plat-btn.reverse { border: 2px dashed var(--mk-reroute-ring); opacity: 0.85; }
+.plat-btn.discouraged { background: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.62; }
+.plat-btn.discouraged > .heading-chevron { color: var(--mk-reroute-ring); }
+.plat-btn.discouraged.hot { opacity: 0.92; }
 .plat-btn.on { background: var(--c); border-color: color-mix(in srgb, var(--lv, #fff) 30%, #fff);
   box-shadow: 0 0 0 1px var(--net-ink); z-index: 3; }
 .plat-btn.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c); z-index: 999; }
@@ -2098,6 +2101,19 @@ html.no-blueprints .stn-label.plan { display: none; }
   color: var(--mk-route-ring); }
 .plat-btn.on > .heading-chevron { color: var(--ct, #fff); }
 .plat-btn.on.numbered > .heading-chevron { color: var(--c); filter: drop-shadow(0 0 1.5px var(--map-casing, #fff)); }
+/* T-5140: small gray line symbols + direction arrow on occupied exact-stop platforms */
+.plat-hint { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); display: inline-flex;
+  align-items: center; gap: 1px; padding: 1px 2px; border-radius: 7px; pointer-events: none; white-space: nowrap;
+  background: color-mix(in srgb, var(--map-casing, #fff) 86%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk-route-ring) 35%, transparent); }
+.plat-hint-chip { display: inline-flex; align-items: center; transform: scale(0.72); transform-origin: 50% 50%; margin: -2px -2px; }
+.plat-hint-chip svg rect, .plat-hint-chip svg path { fill: var(--mk-route-ring); stroke: var(--mk-route-ring); }
+.plat-hint-chip.ring svg rect.ring { fill: none; stroke: var(--mk-route-ring); }
+.plat-hint-chip svg text { fill: #fff; font-weight: 700; font-size: 12px; }
+.plat-hint-chip.ring svg text { fill: var(--mk-route-ring); }
+.plat-hint-more { font-size: 9px; font-weight: 700; color: var(--mk-route-ring); margin-left: 1px; }
+.plat-hint-arrow { width: 11px; height: 11px; color: var(--mk-route-ring); }
+.plat-hint-arrow svg { width: 11px; height: 11px; }
 .plat-btn > .visit-num, .stop-mark > .visit-num { font-size: calc(var(--pd, var(--ms)) * 0.52); font-weight: 700;
   line-height: 1; color: var(--ct, #fff); letter-spacing: -0.03em; pointer-events: none; white-space: nowrap; }
 .plat-btn > .visit-num.tight, .stop-mark > .visit-num.tight { font-size: calc(var(--pd, var(--ms)) * 0.38); }

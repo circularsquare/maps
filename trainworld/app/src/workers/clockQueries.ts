@@ -20,6 +20,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   clickPath: (a, q) => a.click_path(q.line, q.station),
   stopTiers: (a, q) => a.stop_tiers(q.line),
   linePlatforms: (a, q) => a.line_platforms(q.line),
+  linePlatformUsers: (a, q) => new Float64Array(a.line_platform_users(q.line)),
   stopGap: (a, q) => a.stop_gap(q.line, q.station),
   passedStations: (a, q) => a.passed_stations(q.line),
   orderGaps: (a, q) => a.order_gaps(q.line, q.from),

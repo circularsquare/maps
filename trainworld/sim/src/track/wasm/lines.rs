@@ -850,11 +850,27 @@ impl TrackApi {
     /// T-3975: run a rail line edit via `run_line_turnbacks`; if it fails with `OneTrackStop` or `NoWayBack`,
     /// try planning crossovers before returning the original refusal.
     pub(super) fn run_line_or_offer(&mut self, id: u32, d: LineData, extra: Option<Op>, pick: Option<(u32, u8, u8)>, force: Option<(u32, bool)>) -> u32 {
+        self.run_line_or_offer_pre(id, d, extra, pick, force, vec![])
+    }
+
+    /// T-5140: `run_line_or_offer` with prerequisite flexible track-way ops (`pre_ops`) committed atomically.
+    pub(super) fn run_line_or_offer_pre(&mut self, id: u32, d: LineData, extra: Option<Op>, pick: Option<(u32, u8, u8)>, force: Option<(u32, bool)>, pre_ops: Vec<Op>) -> u32 {
         let drop_back = matches!(extra, Some(Op::Back { .. }));
         let d_backup = d.clone();
-        let r = self.run_line_turnbacks(id, d, extra);
+        let r = self.run_line_turnbacks_pre(id, d, extra, pre_ops.clone());
         if r != 0 && self.issues.iter().any(|i| matches!(i, Issue::OneTrackStop { .. } | Issue::NoWayBack { .. })) {
+            let pre_inv = if pre_ops.is_empty() {
+                None
+            } else {
+                self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
+            };
             let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d_backup, pick, force, drop_back });
+            if let Some(offer) = self.crossover_offer.as_mut() {
+                offer.pre_ops = pre_ops;
+            }
+            if let Some(inv) = pre_inv {
+                self.w.unsketch(inv);
+            }
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }

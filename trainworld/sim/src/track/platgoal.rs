@@ -260,6 +260,25 @@ impl Network {
         out
     }
 
+    /// T-5140: all distinct platform places at `by_track` station `n` (one per served track, regardless of current
+    /// track direction), sorted by slot across the station. Empty for by-axis stations.
+    pub fn station_places(&self, n: u32) -> Vec<u8> {
+        let mut out: Vec<u8> = vec![];
+        if !self.node_ok(n) || !self.by_track(n) {
+            return out;
+        }
+        for (_, p) in self.node_platforms(n) {
+            if let Some(a) = p.at {
+                let place = a.place();
+                if !out.contains(&place) {
+                    out.push(place);
+                }
+            }
+        }
+        out.sort_by_key(|&p| self.place_slot(n, p));
+        out
+    }
+
     /// The lines whose picks stop at platform `place` of station `n` for trains arriving from `side`.
     pub fn plat_users(&self, n: u32, side: u8, place: u8) -> usize {
         (0..self.line_count() as u32).filter(|&l| self.line_ok(l) && self.line_plats(l).contains(&(n, side, place))).count()
@@ -388,8 +407,21 @@ impl Network {
     }
 
     /// Line `l`'s platform picks as its path and its return run stop now (`run_plats`), run 0's first: what the
-    /// reconcile after an edit and a load sets (notes/T-4758.md "The path wins").
+    /// reconcile after an edit and a load sets (notes/T-4758.md "The path wins"). On a 1-stop line with no path yet,
+    /// keep valid picks for that stop (T-5140: picking a track on stop #1 of an exact line sticks).
     pub fn plats_now(&self, l: u32) -> Vec<(u32, u8, u8)> {
+        if self.line_ok(l) && self.line_stops(l).len() == 1 && self.line_path(l).is_empty() && !self.line_plats(l).is_empty() {
+            let kept: Vec<(u32, u8, u8)> = self
+                .line_plats(l)
+                .iter()
+                .copied()
+                .filter(|&(s, side, place)| {
+                    let sp = self.side_places(s, side);
+                    sp.len() > 1 && sp.contains(&place)
+                })
+                .collect();
+            return super::net::tidy_plats(&kept, self.line_stops(l));
+        }
         let out: Vec<(u32, u8, u8)> = self.line_places(l).into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect();
         super::net::tidy_plats(&out, self.line_stops(l))
     }

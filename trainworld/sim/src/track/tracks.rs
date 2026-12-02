@@ -147,13 +147,21 @@ impl Default for Tracks {
 
 impl Tracks {
     /// `n` tracks (1 to 16) with the defaults: keys in slot order, every way unset and every join `Auto`, partners
-    /// as `default_way` lays the ways (doubles side by side from the right, an odd leftmost track its own).
+    /// as `default_way` lays the ways (doubles side by side, and for odd `n >= 3` the middle track its own partner).
     pub fn new(n: u8) -> Tracks {
-        let odd = n % 2;
         let partner = |k: u8| match n {
             1 => None,
-            _ if odd == 1 && k == 0 => Some(0),
-            _ => Some(((k - odd) ^ 1) + odd),
+            _ if n % 2 == 1 => {
+                let mid = n / 2;
+                if k == mid {
+                    Some(mid)
+                } else {
+                    let idx = if k > mid { k - 1 } else { k };
+                    let pidx = idx ^ 1;
+                    Some(if pidx >= mid { pidx + 1 } else { pidx })
+                }
+            }
+            _ => Some(k ^ 1),
         };
         Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }).collect())
     }
@@ -260,6 +268,26 @@ impl Tracks {
             t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
             t.set = way != 0 && n >= 3;
             // T-4520: a way the player sets runs from now
+            t.held = false;
+        }
+    }
+
+    /// T-5140: adjust track `slot`'s way automatically for a flexible exact-stop click without marking it
+    /// player-pinned (`TrackRec::set` unchanged, unless `pin` is true to keep `bundle_ways` from overriding it).
+    pub fn set_slot_way_auto(&mut self, slot: usize, way: u8, right_hand: bool, pin: bool) {
+        let n = self.0.len();
+        if n < 2 {
+            return;
+        }
+        let ways = self.ways(right_hand);
+        for (t, &w) in self.0.iter_mut().zip(&ways) {
+            t.way = w;
+        }
+        if let Some(t) = self.0.get_mut(slot) {
+            t.way = if way == 0 { default_way(n, slot, right_hand) } else { way };
+            if pin && n >= 3 {
+                t.set = true;
+            }
             t.held = false;
         }
     }
@@ -523,15 +551,16 @@ mod tests {
         assert_eq!(laid(&[a, b, a]), [Some(1), Some(0), None]);
         assert_eq!(laid(&[3, a, b]), [Some(0), Some(2), Some(1)]);
         assert_eq!(laid(&[a, a]), [None, None], "one track of a double flipped: no pair");
-        // the defaults, by the running side, keep today's pairs
+        // the defaults, by the running side, keep today's pairs (T-5140: 3-track puts two-way in the middle)
         for rh in [true, false] {
-            let mut t = Tracks::new(2);
-            t.repair(rh);
-            assert_eq!(t, Tracks::new(2));
-            let mut t = Tracks::new(5);
-            t.repair(rh);
-            assert_eq!(t, Tracks::new(5));
+            for n in [2, 3, 5, 7] {
+                let mut t = Tracks::new(n);
+                t.repair(rh);
+                assert_eq!(t, Tracks::new(n), "n={n} rh={rh}");
+            }
         }
+        assert_eq!(Tracks::new(3).ways(true), vec![WAY_BA, WAY_AB | WAY_BA, WAY_AB]);
+        assert_eq!(Tracks::new(3).ways(false), vec![WAY_AB, WAY_AB | WAY_BA, WAY_BA]);
         // a pair kept while it still runs opposite ways, though the bracket rule alone would pair otherwise
         let mut t = Tracks::new(4);
         for (r, w) in t.recs_mut().iter_mut().zip([a, b, a, b]) {

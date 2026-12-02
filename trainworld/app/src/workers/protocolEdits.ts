@@ -564,6 +564,7 @@ export type ToClock =
         | { what: "clickPath"; line: number; station: number }
         | { what: "stopTiers"; line: number }
         | { what: "linePlatforms"; line: number }
+        | { what: "linePlatformUsers"; line: number }
         | { what: "stopGap"; line: number; station: number }
         | { what: "passedStations"; line: number }
         | { what: "orderGaps"; line: number; from: number }

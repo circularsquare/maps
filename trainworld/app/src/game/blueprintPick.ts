@@ -373,13 +373,16 @@ function trackWays(tracks: readonly OneTrack[]) {
   return tracks.flatMap((o) => { const e = rows.get(o.edge); return e ? [{ o, dir: trackDir(e, o.slot) }] : []; });
 }
 
-/** T-4038: the one-way switch for picked tracks of double track: all one way makes them two-way, else those running
- * both ways go back to the way the running side gives them. One confirmation, one undo. */
+/** T-4038, T-5140: the one-way switch for picked tracks of double/multi-track: all one way makes them two-way, else those
+ * running both ways go to one way (their running-side default, or a-to-b where that default is two-way). One confirmation, one undo. */
 export function oneWayTracks(tracks: readonly OneTrack[]) {
   const ts = trackWays(tracks);
   if (ts.every((x) => x.dir !== null)) return setTrackWays(ts.map((x) => ({ ...x.o, way: 3 })), false, true);
   const n = (edge: number) => world.peek()?.edges.find((e) => e.id === edge)?.tracks;
-  return setTrackWays(ts.filter((x) => x.dir === null).map((x) => ({ ...x.o, way: defaultWay(x.o.slot, n(x.o.edge)) })));
+  return setTrackWays(ts.filter((x) => x.dir === null).map((x) => {
+    const w = defaultWay(x.o.slot, n(x.o.edge));
+    return { ...x.o, way: w === 3 ? 1 : w };
+  }));
 }
 
 /** T-4038: Reverse for picked tracks of double track that run one way, each turned around. */

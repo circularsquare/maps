@@ -111,18 +111,20 @@ pub struct Compiled {
 }
 
 /// The way of the track in slot `slot` (from the left looking a to b) of a piece of `n >= 2` tracks whose record
-/// sets none (`TrackRec::way` 0): 01-model's default A B A B in doubles side by side from the right, each double's
-/// right track carrying a to b with right-hand running, and an odd last track (the leftmost) both ways.
+/// sets none (`TrackRec::way` 0): doubles side by side (`left, right` with right-hand running), and for odd `n >= 3`
+/// the middle track (`n / 2`) runs both ways (T-5140: `[Westbound, Two-way, Eastbound]` on 3-track).
 pub fn default_way(n: usize, slot: usize, right_hand: bool) -> u8 {
     let (right, left) = if right_hand { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
-    let s = n - 1 - slot;
-    if s + 1 == n && n % 2 == 1 {
-        WAY_AB | WAY_BA
-    } else if s % 2 == 0 {
-        right
-    } else {
-        left
+    if n % 2 == 1 {
+        let mid = n / 2;
+        if slot == mid {
+            return WAY_AB | WAY_BA;
+        }
+        let idx = if slot > mid { slot - 1 } else { slot };
+        return if idx % 2 == 0 { left } else { right };
     }
+    let s = n - 1 - slot;
+    if s % 2 == 0 { right } else { left }
 }
 
 /// The tracks of a piece whose slots run `ways` (from the left looking a to b), in id order (a to b first, then

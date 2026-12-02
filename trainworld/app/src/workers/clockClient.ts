@@ -76,7 +76,7 @@ export function workerText(s: string | undefined): string | undefined {
 const PANEL_READS = new Set(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineFollowSegments", "lineAccount"]);
 const PANEL_HOLD_MS = 250;
 /** T-2766: the line tool's reads of the track model's lines, which pass while a stop click is out */
-const STOP_READS = new Set(["stopTiers", "linePlatforms", "stopGap", "insertStop", "clickPath", "passedStations", "orderGaps"]);
+const STOP_READS = new Set(["stopTiers", "linePlatforms", "linePlatformUsers", "stopGap", "insertStop", "clickPath", "passedStations", "orderGaps"]);
 type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 /** T-3801: the panels' reads, asked again as the clock, the network or the account moves (docs/architecture.md
  * "Workers"). The worker answers in turn, so an edit waits behind every one sent before it: they wait on the page

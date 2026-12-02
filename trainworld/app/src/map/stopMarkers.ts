@@ -18,12 +18,14 @@ import { t } from "../i18n";
 import { effect } from "@preact/signals";
 import type { Map as MlMap } from "maplibre-gl";
 import { levelLabel } from "../game/format";
+import { shapeOf } from "../game/lineShapeState";
 import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
 import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
 import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
 import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import { say, world } from "../game/world";
+import { bulletNode } from "../ui/bullet";
 import { exactRows } from "../ui/inspector/ExactStops";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
@@ -173,6 +175,9 @@ interface Mark {
   chev?: HTMLElement;
   /** T-3981: visit number(s) inside a chosen circle on an exact line */
   num?: HTMLSpanElement;
+  /** T-5140: small gray line symbols + direction arrow on an occupied platform */
+  hint?: HTMLSpanElement;
+  hintKey?: string;
   /** T-3981: level-ordered draw priority for hit testing overlapping circles */
   z?: number;
 }
@@ -191,6 +196,21 @@ function platsFrom(d: Float64Array, w: WorldView): Map<string, Plat[]> {
     const id = byNum.get(d[i]);
     if (id === undefined) continue;
     (out.get(id) ?? out.set(id, []).get(id)!).push({ side: d[i + 1], heading: d[i + 2], on: d[i + 3] === 1, place: d[i + 4], across: d[i + 5] });
+  }
+  return out;
+}
+
+/** T-5140: other rail lines occupying each platform (`TrackApi::line_platform_users`), keyed by `${station}/${side}/${place}`. */
+function platUsersFrom(d: Float64Array, w: WorldView): Map<string, number[]> {
+  const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
+  const out = new Map<string, number[]>();
+  for (let i = 0; i + 3 < d.length; i += 4) {
+    const id = byNum.get(d[i]);
+    if (id === undefined) continue;
+    const key = `${id}/${d[i + 1]}/${d[i + 2]}`;
+    const list = out.get(key) ?? out.set(key, []).get(key)!;
+    const lineNum = d[i + 3];
+    if (!list.includes(lineNum)) list.push(lineNum);
   }
   return out;
 }
@@ -238,6 +258,9 @@ export class StopMarkers {
   private guessKey = (line: number, id: string) => `${line}:${id}`;
   /** T-4749: per station, its platforms for the line being edited, the worker's last word */
   private plats = new Map<string, Plat[]>();
+  /** T-5140: other rail lines occupying each platform `${station}/${side}/${place}` in exact mode */
+  private platUsers = new Map<string, number[]>();
+  private linesByNum = new Map<number, LineInput>();
   /** T-4749: the platform buttons, by `${station}/${side}/${place}` */
   private platMarks = new Map<string, Mark & { id: string; side: number; place: number }>();
   /** T-5122: stations that currently show individual platform circles */
@@ -315,6 +338,7 @@ export class StopMarkers {
         this.loopWait = null;
         this.tiers = new Map();
         this.plats = new Map();
+        this.platUsers = new Map();
         this.clearPlats();
         this.clearHot();
         this.hideTag();
@@ -339,6 +363,7 @@ export class StopMarkers {
         this.vias = [];
         this.loopWait = null;
         this.plats = new Map();
+        this.platUsers = new Map();
         this.clearPlats();
         this.clearHot();
         this.hideTag();
@@ -347,9 +372,9 @@ export class StopMarkers {
       if (!sameLine) {
         this.cancelViaDrag();
         this.plats = new Map();
+        this.platUsers = new Map();
         this.clearPlats();
       }
-      this.askPlats();
       const st = w.lineStats[this.line.id];
       this.colour = this.line.colour;
       this.tram = !!st?.tram;
@@ -358,6 +383,8 @@ export class StopMarkers {
       this.oneWay = new Map(Object.entries(st?.oneWayAt ?? {}));
       this.oneStops = new Set(st?.oneStops ?? []);
       this.vias = st?.vias ?? [];
+      this.linesByNum = new Map(w.save.lines.map((l) => [l.num, l]));
+      this.askPlats();
       this.box.style.setProperty("--c", this.colour);
       this.box.style.setProperty("--ct", inkOn(this.colour));
       this.box.classList.toggle("exact", this.exact);
@@ -401,14 +428,19 @@ export class StopMarkers {
     });
   }
 
-  /** T-4749: the line's platforms from the worker; its answer ends the guesses settled before it was asked */
+  /** T-4749, T-5140: the line's platforms (and occupied-platform hints in exact mode) from the worker; its answer ends the guesses settled before it was asked */
   private askPlats() {
     const line = this.line?.num, w = world.peek();
     if (line === undefined || !w) return;
     const asked = ++this.platAsked;
-    void queryClock({ what: "linePlatforms", line }).then((d) => {
+    const wantUsers = this.exact;
+    void Promise.all([
+      queryClock({ what: "linePlatforms", line }),
+      wantUsers ? queryClock({ what: "linePlatformUsers", line }) : Promise.resolve(null),
+    ]).then(([d, u]) => {
       if (!d || asked !== this.platAsked || world.peek() !== w || this.line?.num !== line) return;
       this.plats = platsFrom(d, w);
+      this.platUsers = u ? platUsersFrom(u, w) : new Map();
       for (const [k, g] of this.platGuess) if (k.startsWith(`${line}:`) && g.n === 0 && g.asked <= asked) this.platGuess.delete(k);
       this.place();
     });
@@ -438,6 +470,43 @@ export class StopMarkers {
     for (const pm of this.platMarks.values()) pm.el.remove();
     this.platMarks.clear();
     this.platStations.clear();
+  }
+
+  /** T-5140: small gray line symbols + direction arrow on an occupied platform bubble in exact mode */
+  private setPlatHint(m: Mark, users: readonly number[], heading: number) {
+    if (!this.exact || !users.length) {
+      if (m.hint) m.hint.style.display = "none";
+      return;
+    }
+    const key = `${users.join(",")}|${Math.round(heading / 5)}`;
+    if (!m.hint) {
+      m.hint = document.createElement("span");
+      m.hint.className = "plat-hint";
+      m.el.append(m.hint);
+    }
+    if (m.hintKey !== key) {
+      m.hintKey = key;
+      m.hint.replaceChildren();
+      const shown = users.slice(0, 3);
+      for (const num of shown) {
+        const l = this.linesByNum.get(num);
+        if (!l) continue;
+        const wrap = document.createElement("span");
+        wrap.className = "plat-hint-chip" + (shapeOf(l.id) === "outline" ? " ring" : "");
+        wrap.append(bulletNode(l.letter, "sm", shapeOf(l.id)));
+        m.hint.append(wrap);
+      }
+      if (users.length > shown.length) {
+        const more = document.createElement("span");
+        more.className = "plat-hint-more num";
+        more.textContent = `+${users.length - shown.length}`;
+        m.hint.append(more);
+      }
+      const arrow = headingChevron("", heading);
+      arrow.className = "heading-chevron plat-hint-arrow";
+      m.hint.append(arrow);
+    }
+    m.hint.style.display = "";
   }
 
   /** T-3981: set or hide the visit number inside a circle */
@@ -560,7 +629,7 @@ export class StopMarkers {
             if (si === undefined) return null;
             return runHeadingAt(n, st, run, nodeId, n.stations[si * 3], n.stations[si * 3 + 1], this.edgesOf.by);
           },
-          (id) => hasUpgrade(this.upgrades.get(id), UPGRADE.terminal) || (this.plats.get(id)?.length ?? 0) > 2,
+          (id) => hasUpgrade(this.upgrades.get(id), UPGRADE.terminal) || new Set(this.plats.get(id)?.map((p) => p.across)).size > 2,
         )
       : null;
 
@@ -580,7 +649,7 @@ export class StopMarkers {
       }
       const all = on ? this.buttonsFor(id, tier) : null;
       const lengthM = i !== undefined ? n.stationLength?.[i] ?? 200 : 200;
-      const plats = all && i !== undefined && platsFit(all.length, lengthM, mPerPx, platD, this.exact) ? all : null;
+      const plats = all && i !== undefined && platsFit(all.length, lengthM, mPerPx, platD, this.exact, all) ? all : null;
 
       if (plats && plats.length) {
         // Station axis from side 0's heading (or the first platform's)
@@ -669,10 +738,13 @@ export class StopMarkers {
       }
       const isOn = this.platOn(id, p);
       const label = isOn && this.exact ? labels?.plat.get(item.key) : undefined;
+      const sameUsers = this.exact ? (this.platUsers.get(item.key) ?? []) : [];
+      const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
+      const discouraged = this.exact && !isOn && oppUsers.length > 0 && sameUsers.length === 0;
       // Highlight only the hovered circle when hovering on the map, or all circles of a station hovered from the list
       const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
       const tierCls = !isOn && (tier === "reroute" || tier === "reverse") ? " " + tier : "";
-      const cls = "plat-btn" + (isOn ? " on" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
+      const cls = "plat-btn" + (isOn ? " on" : "") + (discouraged ? " discouraged" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
       if (pm.cls !== cls) pm.el.className = pm.cls = cls;
       if (!pm.shown) {
         pm.el.style.display = "";
@@ -688,6 +760,7 @@ export class StopMarkers {
       pm.el.style.setProperty("--lv", levelColour(item.level));
       pm.el.style.transform = `translate(${Math.round(item.x)}px, ${Math.round(item.y)}px)`;
       this.setNum(pm, label);
+      this.setPlatHint(pm, sameUsers, heading);
       if (label) {
         pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) translateX(${(item.d / 2 + 5).toFixed(1)}px) scale(${(item.d / 24).toFixed(2)})`;
       } else {
@@ -880,7 +953,11 @@ export class StopMarkers {
         level: t("widgets.level", { level: levelLabel(lv) }),
       });
       const loop = this.tierOf(id) === "turn" ? [t("stopMarkers.rightLoopBack")] : this.tierOf(id) === "unturn" ? [t("stopMarkers.rightStopLooping")] : this.tierOf(id) === "close" ? [t("stopMarkers.rightClose")] : [];
-      return [name, track, t(this.platOn(id, p) ? "stopMarkers.platformOff" : "stopMarkers.platformOn"), ...loop];
+      const key = `${id}/${p.side}/${p.place}`;
+      const sameUsers = this.exact ? (this.platUsers.get(key) ?? []) : [];
+      const oppUsers = this.exact && p.side < 2 ? (this.platUsers.get(`${id}/${1 - p.side}/${p.place}`) ?? []) : [];
+      const oppNote = this.exact && !this.platOn(id, p) && oppUsers.length > 0 && sameUsers.length === 0 ? [t("stopMarkers.oppositeUsed")] : [];
+      return [name, track, ...oppNote, t(this.platOn(id, p) ? "stopMarkers.platformOff" : "stopMarkers.platformOn"), ...loop];
     }
     // T-3711: the shift-click, a stop between the ends of an open line served one way or both ways again
     const ends = this.line ? planStopsOf(this.line) : [];

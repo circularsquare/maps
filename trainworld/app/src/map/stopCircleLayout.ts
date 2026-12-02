@@ -48,11 +48,28 @@ export interface CircleItem {
 }
 
 /** Whether a station's platform circles fit along its platform on screen (notes/T-3444-design/04-stops.md):
- * a row of n fits when n * (d + 2) <= lengthM / mPerPx + d + 2. In exact mode a single circle always fits;
- * in simple Pick platforms mode two always fit (T-4773). */
-export function platsFit(count: number, lengthM: number, mPerPx: number, d: number, exact: boolean): boolean {
+ * a row of n fits when n * (d + 2) <= lengthM / mPerPx + d + 2. T-5140: when distinct tracks clear each other across
+ * the platform (`plats`), only the max circles per track (at most 2) need to fit along its length. */
+export function platsFit(count: number, lengthM: number, mPerPx: number, d: number, exact: boolean, plats?: readonly CirclePlat[]): boolean {
   if (count <= (exact ? 1 : 2)) return true;
-  return count * (d + GAP_PX) <= lengthM / mPerPx + d + GAP_PX;
+  const step = d + GAP_PX;
+  let alongCount = count;
+  if (plats && plats.length === count) {
+    const byAcross = new Map<number, number>();
+    for (const p of plats) byAcross.set(p.across, (byAcross.get(p.across) ?? 0) + 1);
+    const tracks = [...byAcross.keys()].sort((a, b) => a - b);
+    if (tracks.length > 1) {
+      let clear = true;
+      for (let i = 1; i < tracks.length; i++) {
+        if ((tracks[i] - tracks[i - 1]) * (TRACK_PITCH_M / mPerPx) < step) {
+          clear = false;
+          break;
+        }
+      }
+      if (clear) alongCount = Math.max(...byAcross.values());
+    }
+  }
+  return alongCount * step <= lengthM / mPerPx + step;
 }
 
 /** Anchor a station's circles on their tracks and push overlapping ones apart along the platform axis. */
@@ -75,7 +92,8 @@ export function stationCircles(
   const halfLen = (lengthM / mPerPx) / 2;
   const step = d + GAP_PX;
 
-  const sorted = [...plats].sort((a, b) => a.across - b.across || a.side - b.side || a.place - b.place);
+  // T-5140: on the same track, place side 1 (-axis) before side 0 (+axis) so paired direction chevrons point outward (< >)
+  const sorted = [...plats].sort((a, b) => a.across - b.across || b.side - a.side || a.place - b.place);
   const items: CircleItem[] = sorted.map((p) => {
     const acrossPx = (p.across - mid) * (TRACK_PITCH_M / mPerPx);
     return {
@@ -99,18 +117,34 @@ export function stationCircles(
   });
 
   if (items.length > 1) {
-    // Check if adjacent tracks already clear each other across the station (very high zoom)
-    let needsAlong = false;
-    for (let i = 1; i < items.length; i++) {
-      if (Math.abs(items[i].acrossPx - items[i - 1].acrossPx) < step) {
-        needsAlong = true;
+    // Check if distinct tracks clear each other across the station (high zoom): if so, each track lays its own 1-2 buttons along it
+    const distinctTracks = [...new Set(items.map((it) => it.across))].sort((a, b) => a - b);
+    let tracksClear = true;
+    for (let i = 1; i < distinctTracks.length; i++) {
+      if ((distinctTracks[i] - distinctTracks[i - 1]) * (TRACK_PITCH_M / mPerPx) < step) {
+        tracksClear = false;
         break;
       }
     }
-    if (needsAlong) {
+    if (tracksClear) {
+      let i = 0;
+      while (i < items.length) {
+        let j = i + 1;
+        while (j < items.length && items[j].across === items[i].across) j++;
+        const m = j - i;
+        if (m > 1) {
+          for (let k = 0; k < m; k++) {
+            const raw = (k - (m - 1) / 2) * step;
+            items[i + k].along = Math.max(-halfLen, Math.min(halfLen, raw));
+            items[i + k].x = sx + nx * items[i + k].acrossPx + ax * items[i + k].along;
+            items[i + k].y = sy + ny * items[i + k].acrossPx + ay * items[i + k].along;
+          }
+        }
+        i = j;
+      }
+    } else {
       const n = items.length;
       for (let i = 0; i < n; i++) {
-        // Minimum along-step needed given the across separation between neighbours
         const raw = (i - (n - 1) / 2) * step;
         items[i].along = Math.max(-halfLen, Math.min(halfLen, raw));
         items[i].x = sx + nx * items[i].acrossPx + ax * items[i].along;

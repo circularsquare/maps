@@ -1563,7 +1563,20 @@ impl TrackApi {
     /// now-unused blueprint turnback crossovers at former termini, laying blueprint turnback crossovers (1-platform by
     /// default, 2-platform X scissors with `TERMINAL`, far-side/tail-track fallback) and routing trains over them in one
     /// undoable edit without charging construction. Refuses with `NoRoomForCrossovers` when neither side fits.
-    pub(super) fn run_line_turnbacks(&mut self, id: u32, mut d: LineData, extra: Option<Op>) -> u32 {
+    pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData, extra: Option<Op>) -> u32 {
+        self.run_line_turnbacks_pre(id, d, extra, vec![])
+    }
+
+    /// T-5140: `run_line_turnbacks` with prerequisite track-way ops (`pre_ops`) committed atomically in the same undoable batch.
+    pub(super) fn run_line_turnbacks_pre(&mut self, id: u32, mut d: LineData, extra: Option<Op>, pre_ops: Vec<Op>) -> u32 {
+        let pre_inv = if pre_ops.is_empty() {
+            None
+        } else {
+            match self.w.sketch(Op::Batch(pre_ops.clone()), false) {
+                Ok(inv) => Some(inv),
+                Err(mut v) => return self.refuse(v.swap_remove(0)),
+            }
+        };
         self.w.net.fit_kind(id, &mut d);
         let enabled = self.turnbacks_enabled();
         let old_xos = if enabled && self.w.net.line_ok(id) {
@@ -1628,13 +1641,18 @@ impl TrackApi {
             }
         }
         let needs_clean = old_xos.iter().any(|&xo| !kept_xos.contains(&xo) && self.is_blueprint_turnback(xo));
-        let mut base_ops = vec![Op::Line { id, data: Some(d) }];
+        if let Some(inv) = pre_inv {
+            self.w.unsketch(inv);
+        }
+        let had_pre = !pre_ops.is_empty();
+        let mut base_ops = pre_ops;
+        base_ops.push(Op::Line { id, data: Some(d) });
         if let Some(op) = extra {
             base_ops.push(op);
         }
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
         if !needs_lay && !needs_clean {
-            return self.run(base_op);
+            return if had_pre { self.run_free(base_op, false) } else { self.run(base_op) };
         }
         let Ok(base_inv) = self.w.sketch_with_twins(base_op.clone()) else {
             return self.run(base_op);
@@ -1963,6 +1981,8 @@ pub(super) struct CrossoverOffer {
     /// T-5049: virtual partway turnbacks needed so the relaxed route's switchback works without teleports.
     pub turnbacks: Vec<TurnNeed>,
     pub edit: PendingLineEdit,
+    /// T-5140: prerequisite flexible track-way ops committed before laying crossovers and applying `edit`.
+    pub pre_ops: Vec<Op>,
 }
 
 /// Result of `TrackApi::plan_crossovers_for_line`.
@@ -2527,6 +2547,7 @@ impl TrackApi {
             specs,
             turnbacks: v_turns,
             edit,
+            pre_ops: vec![],
         });
         PlacerOutcome::Offer
     }
@@ -2566,6 +2587,16 @@ impl TrackApi {
             this.release(&alloc_nodes, &alloc_edges);
             this.refuse(Issue::LinePath { line: offer.line })
         };
+
+        if !offer.pre_ops.is_empty() {
+            match self.w.sketch(Op::Batch(offer.pre_ops.clone()), false) {
+                Ok(inv) => {
+                    sketched.push(inv);
+                    all_ops.extend(offer.pre_ops);
+                }
+                Err(_) => return abort(self, sketched, alloc_nodes, alloc_edges),
+            }
+        }
 
         for spec in &offer.specs {
             let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) else {

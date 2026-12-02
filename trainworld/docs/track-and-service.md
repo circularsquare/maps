@@ -387,7 +387,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   double or a set track by its way as laid, a fork both bringing and taking trains nothing, stations nothing (placing one
   changes no way). All agreeing sets the unit's way, else each track keeps the way it was laid. Single track reads such a
   track as saying nothing (`link_vote`), so the ways follow from the records alone, whatever the order of edits. Doubles
-  keep the running side's (a way set on one holds no flag). Prices and the saved ways and partners stay as laid; the compile pairs the ways it
+  keep the running side's (a way set on one holds no flag); odd `n >= 3` bundles default to the middle track (`n / 2`) running both ways (`[Westbound, Two-way, Eastbound]` on 3-track, T-5140). Prices and the saved ways and partners stay as laid; the compile pairs the ways it
   lays by the bracket rule. A save below TWT7 body level 11 sets each 3+ track a single is linked to and each that would
   now take another way (`pin_old_bundle_ways`), so it runs as it did.
   Route searches
@@ -1688,7 +1688,7 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   starts from this). The kept return goes, so it is routed to the pick. A line's end has buttons only on the side its
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
-  turn back more is served by the other.
+  turn back more is served by the other. T-5140: in exact stops mode, `by_track` through stations on multi-track bundles keep unassigned tracks flexible with `2n` buttons (`platform_sides_for`, `exact_places_for_side`); clicking an unassigned opposite-direction button adjusts that track along its corridor (`corridor_trace`, flipping when unoccupied and another track carries the opposite way, else upgrading to two-way) atomically in the same undoable edit, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
 - **Platform picks** (T-4772, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
   their tracks, a line keeps, per stop and side its trains arrive by where two or more platforms serve that way, the
   platform they stop at (`LineData::plats`, saved in `LPF1`). Its stored path wins: after every edit, a load and a

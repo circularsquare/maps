@@ -60,7 +60,8 @@ async function confirmWays(effects: Promise<Float64Array | null>, spreadTo: Prom
   const lengthM = reach ? [...reach].reduce((m, e) => m + (lengths.get(e) ?? 0), 0) : 0;
   const go = async () => {
     const a = await edit(op);
-    if (a.ok && spread) say(t("oneWay.spread", { how, length: distance(lengthM) }));
+    if (!a.ok && !a.issues.length) say(t("oneWay.noChange"), true);
+    else if (a.ok && spread) say(t("oneWay.spread", { how, length: distance(lengthM) }));
   };
   if (!rows.length) return go();
   const byNum = linesByNum(w), stations = stationsByNum(w);

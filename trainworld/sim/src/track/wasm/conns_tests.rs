@@ -581,8 +581,8 @@ fn t4993_quad_off_a_double_joint_keeps_the_doubles_moves() {
     assert_eq!(now.iter().filter(|m| m.0 .0 == q || m.1 .0 == q).count(), 4, "all 4 tracks of the quad connect");
 }
 
-/// T-4993: 3 tracks drawn on from a double's end: the double's two tracks carry on into two adjacent tracks, and the
-/// third (two-way) track pairs with both tracks of the double, keeping its two-way way.
+/// T-4993 / T-5140: 3 tracks drawn on from a double's end: the double's two tracks carry on into two adjacent tracks,
+/// and the third (outer Westbound under T-5140's `[W, Both, E]` 3-track default) pairs with the matching-way track.
 #[test]
 fn t4993_triple_drawn_from_a_doubles_end() {
     let mut a = api();
@@ -591,8 +591,8 @@ fn t4993_triple_drawn_from_a_doubles_end() {
     let d = piece(&a, node_near(&a, 0.0, 0.0), end);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 3, false), 0, "{}", a.issues());
     let t = piece_to(&a, end, 5000.0, 0.0);
-    assert_eq!(a.w.net.slot_ways(t), vec![WAY_AB | WAY_BA, WAY_BA, WAY_AB]);
-    let mut want = vec![((t, 0), (d, 0)), ((d, 1), (t, 0)), ((t, 1), (d, 0)), ((d, 1), (t, 2))];
+    assert_eq!(a.w.net.slot_ways(t), vec![WAY_BA, WAY_BA, WAY_AB]);
+    let mut want = vec![((t, 0), (d, 0)), ((t, 1), (d, 0)), ((d, 1), (t, 2))];
     want.sort();
     assert_eq!(moves(&a, end), want);
 }

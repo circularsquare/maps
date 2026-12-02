@@ -218,7 +218,7 @@ impl TrackApi {
     ///   across that `Auto` connects there (ways aside, as `convert_node` pairs).
     /// - Singles (T-4914): where One way moves a single track's join to the other track of a 2+ track piece across a
     ///   converted node, move that end's pair to the partner/matching-way track on that piece too.
-    fn way_conns(&self, ops: &[Op]) -> Vec<Op> {
+    pub(super) fn way_conns(&self, ops: &[Op]) -> Vec<Op> {
         let net = &self.w.net;
         let rh = net.right_hand;
         let mut changed: Vec<(u32, u32)> = vec![];
@@ -432,7 +432,7 @@ impl TrackApi {
     /// where it cannot (`pinned_at`) and a piece there runs two tracks one way. A one-track station keeps its platform on
     /// its track (choice 3), named for the way that track runs where it now runs only the other (as `flip_one` names it),
     /// so `anchor_followed` leaves it there. Also returns `der.ways` (all pieces whose derived ways changed).
-    fn way_station_ops(&mut self, edge_ops: &[Op], edited: &[u32]) -> Result<(Vec<Op>, Vec<u32>), Issue> {
+    pub(super) fn way_station_ops(&mut self, edge_ops: &[Op], edited: &[u32]) -> Result<(Vec<Op>, Vec<u32>), Issue> {
         if edge_ops.is_empty() {
             return Ok((vec![], vec![]));
         }

@@ -289,3 +289,110 @@ fn t5122_exact_manual_rules_and_simple_termini() {
     assert_eq!(p.one_way_stop(m, n), 0, "{}", p.issues());
     assert_eq!(p.w.net.line_picks(m), &[(n, s)], "explicit shift-click adds the opposite-leg pick");
 }
+
+/// T-5140: unassigned tracks stay flexible with 2n exact-stop buttons; occupied platforms report other lines + direction;
+/// clicking an opposite-direction flexible track flips it when unoccupied (or upgrades to two-way when occupied) in one
+/// undoable edit; default 3-track puts the two-way track in the middle slot.
+#[test]
+fn t5140_flexible_2n_exact_buttons_and_occupied_hints() {
+    use super::draw::TEMPLATE_SIDE;
+    use crate::track::compile::{WAY_AB, WAY_BA};
+    let mut a = api();
+    a.set_cash(1e9);
+    // 3-track default: [Westbound, Two-way, Eastbound] and turning the middle track one-way works
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 2000.0, 0.0, 0.0, 0.0, 2000.0, 2000.0, 0.0], &[], 3, false), 0, "{}", a.issues());
+    let e3 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_recs[e as usize].n() == 3).unwrap();
+    assert_eq!(a.w.net.slot_ways(e3), vec![WAY_BA, WAY_AB | WAY_BA, WAY_AB], "3-track default puts two-way in middle");
+    assert_eq!(a.set_tracks_way(&[e3], &[1], &[1]), 0, "{}", a.issues());
+    assert_eq!(a.w.net.slot_ways(e3), vec![WAY_BA, WAY_AB, WAY_AB], "middle two-way track can be set one-way");
+
+    // 4-track corridor with 3 full-width anchor stations A, B, C
+    let mut b = api();
+    b.set_cash(1e9);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", b.issues());
+    let e4 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(600.0, "A"), (2000.0, "B"), (3400.0, "C")] {
+        assert_eq!(b.add_station_as(3, e4, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", b.issues());
+    }
+    let st_near = |api: &TrackApi, x: f64| {
+        let net = &api.w.net;
+        (0..net.node_count() as u32)
+            .filter(|&n| net.node_ok(n) && net.is_station(n))
+            .min_by(|&p, &q| (net.node_x[p as usize] - x).abs().total_cmp(&(net.node_x[q as usize] - x).abs()))
+            .unwrap()
+    };
+    let (sa, sb, sc) = (st_near(&b, 600.0), st_near(&b, 2000.0), st_near(&b, 3400.0));
+
+    // Line 1 (Local) occupies outer tracks (Westbound slot 0, Eastbound slot 3)
+    let l1 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l1, &[sa, sb, sc], 4, 2, 0, 30.0, 180.0, 0, 0, "Local".into()), 0, "{}", b.issues());
+    assert!(!b.line_broken(l1));
+
+    // Line 2 (Express) on exact stops: sees all 2n = 8 buttons at each 4-track station
+    let l2 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l2, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Express".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_exact(l2, true), 0, "{}", b.issues());
+    for s in [sa, sb, sc] {
+        let count = b.line_platforms(l2).chunks_exact(6).filter(|c| c[0] as u32 == s).count();
+        assert_eq!(count, 8, "2n = 8 exact-stop buttons at 4-track station {s}");
+    }
+
+    // Occupied-platform hints report l1 (and never l2 itself)
+    let users: Vec<(u32, u8, u8, u32)> = b
+        .line_platform_users(l2)
+        .chunks_exact(4)
+        .map(|c| (c[0] as u32, c[1] as u8, c[2] as u8, c[3] as u32))
+        .collect();
+    assert!(users.iter().all(|u| u.3 == l1), "only other line l1 reported: {users:?}");
+    let l1_east_place = users.iter().find(|u| u.0 == sb && u.1 == 0).expect("l1 eastbound at B").2;
+    let l1_west_place = users.iter().find(|u| u.0 == sb && u.1 == 1).expect("l1 westbound at B").2;
+
+    // Pick unoccupied tracks (slots 0 & 1; l1 uses the right-hand pair slots 2 & 3) in opposite directions for l2
+    let key0 = b.w.net.edge_recs[e4 as usize].recs()[0].key;
+    let key1 = b.w.net.edge_recs[e4 as usize].recs()[1].key;
+    assert_eq!(b.w.net.slot_ways(e4)[0], WAY_BA, "slot 0 starts Westbound");
+    assert_eq!(b.w.net.slot_ways(e4)[1], WAY_AB, "slot 1 starts Eastbound");
+    assert_eq!(b.platform_stop(l2, sa, 1, key1 as u32), 0, "{}", b.issues());
+    assert_eq!(b.w.net.slot_ways(e4)[1], WAY_BA, "unoccupied slot 1 flipped cleanly to Westbound");
+    assert!(!b.w.net.edge_recs[e4 as usize].recs()[1].set, "auto-flipped slot 1 stays unassigned/flexible");
+    assert_eq!(b.platform_stop(l2, sc, 0, key0 as u32), 0, "{}", b.issues());
+    // Main corridor through interior station B flipped unoccupied slot 0 to Eastbound; one undo restores it
+    let e_mid = b.w.net.anchor_of(sb).unwrap().0;
+    assert_eq!(b.w.net.slot_ways(e_mid)[0], WAY_AB, "unoccupied slot 0 flipped cleanly to Eastbound");
+    assert_eq!(b.w.net.slot_ways(e_mid)[1], WAY_BA, "unoccupied slot 1 stays Westbound");
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    let e_after_undo = b.w.net.anchor_of(sb).unwrap().0;
+    assert_eq!(b.w.net.slot_ways(e_after_undo)[0], WAY_BA, "one undo restores slot 0 way");
+
+    // Clicking the grayed-out opposite-direction bubble on l1's occupied Eastbound platform upgrades it to two-way without breaking l1
+    let l3 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l3, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Counter".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_exact(l3, true), 0, "{}", b.issues());
+    let e_now = b.w.net.anchor_of(sb).unwrap().0;
+    let opp_slot = b.w.net.edge_recs[e_now as usize].slot_of(l1_east_place).unwrap() as usize;
+    assert_ne!(l1_east_place, l1_west_place);
+    assert_eq!(b.platform_stop(l3, sc, 1, l1_east_place as u32), 0, "{}", b.issues());
+    assert_eq!(b.platform_stop(l3, sb, 1, l1_east_place as u32), 0, "{}", b.issues());
+    let e_opp = b.w.net.anchor_of(sb).unwrap().0;
+    assert_eq!(b.w.net.slot_ways(e_opp)[opp_slot], WAY_AB | WAY_BA, "occupied platform upgraded to two-way");
+    assert!(!b.line_broken(l1), "existing line l1 stays unbroken");
+    assert!(!b.line_broken(l3), "new line l3 runs in opposite direction on occupied platform");
+
+    // Unreached anchor on the same corridor is not falsely reported as occupied
+    let mut c = api();
+    c.set_cash(1e9);
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", c.issues());
+    let ec = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(600.0, "A"), (2000.0, "B"), (3400.0, "C")] {
+        assert_eq!(c.add_station_as(3, ec, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", c.issues());
+    }
+    let (ca, cb, cc) = (st_near(&c, 600.0), st_near(&c, 2000.0), st_near(&c, 3400.0));
+    let lshort = c.new_line_id();
+    assert_eq!(c.set_line_with_trains(lshort, &[ca, cb], 4, 2, 0, 30.0, 180.0, 0, 0, "Short".into()), 0, "{}", c.issues());
+    let lexact = c.new_line_id();
+    assert_eq!(c.set_line_with_trains(lexact, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "Exact".into()), 0, "{}", c.issues());
+    assert_eq!(c.set_line_exact(lexact, true), 0, "{}", c.issues());
+    let c_users: Vec<u32> = c.line_platform_users(lexact).chunks_exact(4).map(|r| r[0] as u32).collect();
+    assert!(c_users.contains(&ca) && c_users.contains(&cb), "reached stations A and B reported");
+    assert!(!c_users.contains(&cc), "unreached anchor station C on same piece not falsely reported");
+}
