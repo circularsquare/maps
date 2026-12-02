@@ -44,8 +44,57 @@ class TestPlanTests(unittest.TestCase):
         self.assertFalse(agent_cargo.parse_test_args([]))
         self.assertTrue(agent_cargo.parse_test_args(["--demand"]))
         self.assertTrue(agent_cargo.parse_test_args(["--all-features"]))
+        self.assertEqual(agent_cargo.parse_test_opts([]), (False, False))
+        self.assertEqual(agent_cargo.parse_test_opts(["-q"]), (False, False))
+        self.assertEqual(agent_cargo.parse_test_opts(["--quiet"]), (False, False))
+        self.assertEqual(agent_cargo.parse_test_opts(["--verbose"]), (False, True))
+        self.assertEqual(agent_cargo.parse_test_opts(["-v", "--demand"]), (True, True))
         with self.assertRaises(ValueError):
             agent_cargo.parse_test_args(["--lib"])
+
+    def test_summarize_test_output_pass(self):
+        raw = "\n".join([
+            "   Compiling sim v0.1.0",
+            "warning: unused variable: `x`",
+            "  --> src/lib.rs:10:9",
+            "warning: `sim` (lib) generated 1 warning",
+            "test a::one ... ok",
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+        ])
+        got = agent_cargo.summarize_test_output(raw, 0)
+        self.assertEqual(
+            got,
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n"
+            "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n"
+            "compiler warnings: 1",
+        )
+
+    def test_summarize_test_output_fail_and_compile_err(self):
+        fail_raw = "\n".join([
+            "test a::ok ... ok",
+            "test a::bad ... FAILED",
+            "",
+            "failures:",
+            "",
+            "---- a::bad stdout ----",
+            "thread 'a::bad' panicked at src/lib.rs:5:9:",
+            "assertion failed: false",
+            "",
+            "failures:",
+            "    a::bad",
+            "",
+            "test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+        ])
+        got_fail = agent_cargo.summarize_test_output(fail_raw, 101)
+        self.assertIn("---- a::bad stdout ----", got_fail)
+        self.assertIn("assertion failed: false", got_fail)
+        self.assertIn("    a::bad", got_fail)
+        self.assertIn("test result: FAILED.", got_fail)
+        self.assertNotIn("test a::ok ... ok", got_fail)
+
+        compile_raw = "error[E0425]: cannot find value `nope` in this scope\n"
+        self.assertEqual(agent_cargo.summarize_test_output(compile_raw, 101), compile_raw.rstrip())
 
     def test_test_suites_skips_demand_for_track_only(self):
         suites, note = agent_cargo.test_suites(False, ["trainworld/sim/src/track/edit.rs"])

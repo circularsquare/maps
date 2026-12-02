@@ -73,7 +73,7 @@ def task_info(live, tid, out_root):
     if os.path.exists(os.path.join(live, own)):
         return title, own
     m = re.search(r"notes/[\w.-]+\.md", other)
-    return title, (m.group(0) if m else f"{own} (new)")
+    return title, (m.group(0) if m else f"{own} (create if needed)")
 
 
 def todo_item(live, needle):

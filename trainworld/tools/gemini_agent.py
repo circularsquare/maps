@@ -1,7 +1,7 @@
 """Run a Gemini code agent (Antigravity CLI, agy) on a brief in its own worktree, the way a Claude subagent works (T-4252).
 
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py start <name> --brief <file> [--task T-1234] [--tree <tree>]
-        [--new-tree] [--timeout 90] [--model gemini-4-neon-medium] [--trial]
+        [--new-tree] [--timeout 90] [--model gemini-4-neon-medium] [--effort low|medium|high] [--trial]
         [--game <city|file.save>]
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py list
     venv\Scripts\python.exe trainworld/tools/gemini_agent.py stop <name>
@@ -76,8 +76,8 @@ ANS_MARK = "END OF ANSWER"
 AGENT = "trainworld-coder"
 TOOLS = ["view_file", "write_to_file", "replace_file_content", "run_command", "command_status"]
 AGENT_BODY = """You are a code agent working unattended in a git worktree of Anita's maps repository, for the trainworld
-orchestrator. Your rules are GEMINI.md and trainworld/CLAUDE.md in your working directory; the user message gives the
-task and what this run allows. Work carefully, change only what the task needs, and finish with the report asked for."""
+orchestrator. Follow the worker rules and command limits in the user prompt. Work carefully, change only what the task
+needs, and finish with the report asked for."""
 PROTECTED = ["trainworld/TASKS.md", "trainworld/DECISIONS.md", "trainworld/ARCHIVE.md",
              "trainworld/ARCHIVE-to-2026-10-19.md", "trainworld/LINES.md", "trainworld/TODO.md",
              "trainworld/notes/handoff.md", "trainworld/notes/asks.json", "trainworld/CLAUDE.md", "CLAUDE.md",
@@ -115,11 +115,16 @@ def settings():
 
 
 PROMPT = """You are Gemini agent "{name}", one of the trainworld orchestrator's code agents, running unattended.
-Read GEMINI.md and then trainworld/CLAUDE.md in full first: they are your rules (where they say "agent", that is you).
+
+Worker rules (read `trainworld/CLAUDE.md` sections, `SPEC.md`, `docs/`, or `wiki/` only on demand for what your task touches):
+- Verify before claiming: only report file paths, symbols, behaviour, and test/command results you directly observed after your final edit.
+- Your working directory is your own git worktree, {tree} (branch tw/{tree_name}). Edit files only inside it and leave changes uncommitted (the orchestrator lands them). Before editing, check `git status` and leave other agents' files alone.
+- Never commit, push, stash, reset, checkout, `git clean`, or run `aws` / anything reaching an AWS account.
+- Grep `TASKS.md` for your task id rather than reading it; exclude `i18n/` when grepping (`git grep ... -- ':!trainworld/app/src/i18n'`).
+- One copy per rule; comments only for *why* (not *what* or history); nothing may open a window on Anita's screen (`CREATE_NO_WINDOW` / `windowsHide: true`).
+- If changing player-facing text, read `trainworld/CLAUDE.md` "Player text" and "Changelog" on demand.
 
 This run:
-- Your working directory is your own git worktree, {tree} (branch tw/{tree_name}). Edit files only inside it and
-  leave your changes uncommitted: the orchestrator lands them.
 - These commands run, one per call (no chaining with ; && |, no redirection), from the working directory:
     git status | diff | log | show | blame | ls-files | grep, with arguments (git grep is your search)
     Get-ChildItem (or ls, dir) to list folders; read files with your file tool
@@ -129,16 +134,14 @@ This run:
     node trainworld/checks/<check>.mjs ...       (a Vite of your own on a port in 6100-6199, never 8800)
   Search for alternatives with several -e patterns or one pattern in double quotes: git grep -n -e "a" -e "b" dir/,
   git grep -n -E "a|b" dir/ (single quotes work too; a | outside quotes is a pipe and is refused).
-  Anything else is refused, and a refused command ends your turn; you will be told to carry on. Never commit, push,
-  stash, reset or check out anything.
+  Anything else is refused, and a refused command ends your turn; you will be told to carry on.
 {game}
 - Cargo runs, checks and the test game claim their cores when they run, and wait when none are free. Don't run cores.py, tasks.py or handoff.py.
 - The file tools can't write to TASKS.md, DECISIONS.md, ARCHIVE.md, LINES.md, TODO.md, notes/handoff.md,
   notes/asks.json or the CLAUDE.md and GEMINI.md files: say in your report what should change there. Detail goes
-  in trainworld/notes/{note} in your tree.
-- When you're done, reply with your report: at most 15 lines (trainworld/CLAUDE.md "Talking to Anita"): what you
-  changed and where, check results, every in-game string you added or changed (old -> new), anything for Anita.
-  End the reply with the line {mark}.
+  in trainworld/notes/{note} in your tree (create if needed).
+- When you're done, reply with your report: at most 15 lines (what you changed and where, check results, every in-game
+  string you added or changed as old -> new, anything for Anita). End the reply with the line {mark}.
 
 The brief:
 
@@ -365,7 +368,8 @@ def run(a):
                                  TOOLS, AGENT_BODY)
         prompt = PROMPT.format(name=a.name, tree=tree, tree_name=a.tree, mark=MARK, brief=brief, game=game_text,
                                note=(a.task + ".md") if a.task else "T-xxxx.md")
-        sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT, settings=settings_path,
+        sess = agy_session.Session(tree, run_dir / "agy.log", model=a.model, agent=AGENT,
+                                   effort=a.effort or None, settings=settings_path,
                                    cli_log=run_dir / "agy-cli.log")
         state["agy_pid"] = sess.start()
         save_json(state_path, state)
@@ -441,6 +445,8 @@ def start(a):
             "--run-dir", str(run_dir)]
     if a.task:
         args += ["--task", a.task]
+    if a.effort:
+        args += ["--effort", a.effort]
     if a.new_tree:
         args.append("--new-tree")
     if a.trial:
@@ -492,6 +498,8 @@ def main():
         s.add_argument("--new-tree", action="store_true")
         s.add_argument("--timeout", type=int, default=90, help="minutes")
         s.add_argument("--model", default="gemini-4-neon-medium")
+        s.add_argument("--effort", default="", choices=("", "low", "medium", "high"),
+                       help="reasoning effort (omitted unless passed)")
         s.add_argument("--trial", action="store_true", help="a test run: not counted as a round")
         s.add_argument("--game", help="a city id (nyc) or .save path: a game is opened for the agent before the run (play.mjs)")
         s.add_argument("--run-dir", help=argparse.SUPPRESS)

@@ -18,7 +18,7 @@ grouping the game shows and uses her order within each area. A hidden item stays
     python trainworld/tools/changelog.py highlight c002 [--off]     (a top-level item or a group)
     python trainworld/tools/changelog.py move c002 [--before c005] [--under c010|none]   (no --before: last; --under
                                                           puts it in a group, none takes it out; default: as it is)
-    python trainworld/tools/changelog.py list
+    python trainworld/tools/changelog.py list [--last N | --all]
     python trainworld/tools/changelog.py line "update v0.3.6: <the start menu's line, 80 characters at most>"
     python trainworld/tools/changelog.py publish --version v0.3.6 [--at 2026-11-17T15:00:00Z] [--dry-run]
 
@@ -423,7 +423,9 @@ def main():
     mv.add_argument("id")
     mv.add_argument("--before")
     mv.add_argument("--under", help="a group's id, or none for the top level")
-    sub.add_parser("list")
+    ls = sub.add_parser("list")
+    ls.add_argument("--last", type=int, default=20, help="show only the N newest items (default 20)")
+    ls.add_argument("--all", action="store_true", help="show all items")
     l = sub.add_parser("line")
     l.add_argument("text")
     p = sub.add_parser("publish")
@@ -480,13 +482,18 @@ def main():
             raise SystemExit("not moved (%d): the ids need to exist, --under must be a group (an item, not a group, "
                              "goes in one), and --before must sit in the item's new place" % code)
     elif r.cmd == "list":
+        if not r.all and r.last < 0:
+            raise SystemExit("--last must be >= 0")
         d = read()
         print("line: %s" % (d.get("line") or "(none)"))
-        for i in d["items"]:
+        items = d["items"] if r.all else d["items"][:r.last]
+        for i in items:
             print("%s%s%s %s %s%s %s%s%s" % (
                 i["id"], " [hidden]" if i["hidden"] else "", " [highlight]" if i.get("highlight") else "", i.get("area") or "(no area)", "fix " if i.get("fix") else "",
                 i.get("task") or "-", "  " if i.get("parent") else "", "[group] " if i.get("group") else "", shown(i))
                 + ("  (edited)" if i["edited"] else "  (reworded)" if i.get("reworded") else ""))
+        if len(d["items"]) > len(items):
+            print("... showing %d of %d items (use --all or --last N for more)" % (len(items), len(d["items"])))
     elif r.cmd == "line":
         try:
             set_line(r.text)

@@ -1,9 +1,11 @@
 """Agents' fast Rust builds (T-3664): the `agent` cargo profile (sim/Cargo.toml: no LTO, incremental), with the
 cores claimed in the ledger for the run and released after.
 
-    python trainworld/tools/agent_cargo.py test [--demand|--all-features]
+    python trainworld/tools/agent_cargo.py test [--demand|--all-features] [--verbose|-v|-q|--quiet]
                                                    cargo test --profile agent; also --features demand --lib when
-                                                   sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features)
+                                                   sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
+                                                   summarizes passing output by default (full output in target/agent-test.log;
+                                                   --verbose/-v streams full output)
     python trainworld/tools/agent_cargo.py wasm [--demand|--all]
                                                    the tree's WASM bindings (only needed when running the game or typechecking
                                                    app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
@@ -27,6 +29,7 @@ builds in its own folder; they are never shared (see agent-tree.mjs for why). TW
 from datetime import datetime, timezone
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -510,17 +513,60 @@ def demand_files_touched(paths):
     return False
 
 
-def parse_test_args(argv):
-    """Parse `agent_cargo.py test` options; returns force_demand bool or raises ValueError."""
+def parse_test_opts(argv):
+    """Parse `agent_cargo.py test` options; returns (force_demand, verbose) or raises ValueError."""
     force_demand = False
+    verbose = False
     for a in argv:
         if a in ("--demand", "--all-features"):
             force_demand = True
+        elif a in ("--verbose", "-v"):
+            verbose = True
+        elif a in ("-q", "--quiet"):
+            verbose = False
         else:
             raise ValueError(
-                f"unknown test option: {a} (use --demand or --all-features; for filtered tests use agent_cargo.py cargo test ...)"
+                f"unknown test option: {a} (use --demand, --all-features, --verbose/-v, or -q/--quiet; "
+                "for filtered tests use agent_cargo.py cargo test ...)"
             )
-    return force_demand
+    return force_demand, verbose
+
+
+def parse_test_args(argv):
+    """Parse `agent_cargo.py test` options; returns force_demand bool or raises ValueError."""
+    return parse_test_opts(argv)[0]
+
+
+_CARGO_WARN_SUMMARY = re.compile(r"^warning:\s+`[^`]+`\s+\([^)]+\)\s+generated\s+\d+\s+warnings?")
+
+
+def summarize_test_output(output, rc):
+    """Return compact summary for passing `cargo test` runs, or failure/compile details on non-zero exit."""
+    lines = output.splitlines()
+    warnings = sum(
+        1 for line in lines if line.startswith("warning:") and not _CARGO_WARN_SUMMARY.match(line)
+    )
+    results = [line for line in lines if line.startswith("test result:")]
+    if rc == 0:
+        if not results:
+            return output.rstrip()
+        out = list(results)
+        out.append(f"compiler warnings: {warnings}")
+        return "\n".join(out)
+
+    # Failure: keep every `failures:` block (panic output + failing test names + `test result: FAILED...`).
+    kept = []
+    in_failures = False
+    for line in lines:
+        if line.strip() == "failures:":
+            in_failures = True
+        if in_failures:
+            kept.append(line)
+            if line.startswith("test result:"):
+                in_failures = False
+    if not kept:
+        return output.rstrip()
+    return "\n".join(kept)
 
 
 def test_suites(force_demand, changed_files):
@@ -786,9 +832,10 @@ def main():
     if sys.argv[1] == "warm-seed":
         sys.exit(warm_seed(sys.argv[2:]))
     force_demand = False
+    verbose = False
     if sys.argv[1] == "test":
         try:
-            force_demand = parse_test_args(sys.argv[2:])
+            force_demand, verbose = parse_test_opts(sys.argv[2:])
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
@@ -811,10 +858,38 @@ def main():
             suites, skip_note = test_suites(force_demand, sim_changed_files())
             if skip_note:
                 print(skip_note)
-            for extra in suites:
-                rc = subprocess.call(_test_cmd(extra, jobs), cwd=SIM, env=env, shell=sh)
-                if rc:
-                    break
+            if verbose:
+                for extra in suites:
+                    rc = subprocess.call(_test_cmd(extra, jobs), cwd=SIM, env=env, shell=sh)
+                    if rc:
+                        break
+            else:
+                chunks = []
+                for extra in suites:
+                    proc = subprocess.run(
+                        _test_cmd(extra, jobs),
+                        cwd=SIM,
+                        env=env,
+                        shell=sh,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                    )
+                    chunks.append(proc.stdout or "")
+                    rc = proc.returncode
+                    if rc:
+                        break
+                combined = "\n".join(chunks)
+                log_path = os.path.join(SIM, "target", "agent-test.log")
+                os.makedirs(os.path.dirname(log_path), exist_ok=True)
+                with open(log_path, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(combined)
+                summary = summarize_test_output(combined, rc)
+                if summary:
+                    print(summary)
+                print(f"full output: {os.path.relpath(log_path, TREE)}")
             if rc == 0:
                 if tested_on:
                     write_tested(tested_on)
