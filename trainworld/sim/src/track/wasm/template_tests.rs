@@ -428,3 +428,34 @@ fn t5062_single_template_across_parallel_pieces() {
     assert_eq!(c.w.net.node_platforms(lm).count(), 2, "two-way single track Side builds passing loop");
     assert_eq!(c.w.net.edge_recs[c.w.net.anchor_of(lm).unwrap().0 as usize].n(), 2, "passing loop doubled");
 }
+
+/// T-5186: placing a 2-track Island station on a 4-track bundle (W,W,E,E) follows cursor hover:
+/// hovering the left/north side places the island between slots 0 and 1, hovering the middle places it between
+/// slots 1 and 2, and hovering the right/south side places it between slots 2 and 3.
+#[test]
+fn t5186_two_track_island_on_4_track_follows_hover() {
+    use crate::track::net::{FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+    for (label, left_m, want) in [("north side", 4.0, vec![0usize, 1]), ("middle", 0.0, vec![1, 2]), ("south side", -4.0, vec![2, 3])] {
+        let mut a = api();
+        let e = route(&mut a, 4);
+        let (x, y, px, py) = beside(&a, e, left_m);
+        let pick = a.station_pick(e, x, y, 200, TEMPLATE_ISLAND, 2, px, py);
+        assert_eq!(picked(&pick), want, "{label}: preview picks {want:?}");
+        assert_eq!(a.add_station_as(3, e, x, y, 200, label.into(), TEMPLATE_ISLAND, 2, px, py), 0, "{label}: {}", a.issues());
+        let m = anchors(&a)[0];
+        assert_eq!(slots(&a, m, e), want, "{label}: placed on {want:?}");
+        let faces: Vec<u16> = a
+            .w
+            .net
+            .station_data(m)
+            .unwrap()
+            .at
+            .all()
+            .map(|p| match *p {
+                PlatformAt::On { piece, mid, face, .. } => a.w.net.face_on_piece(piece, mid, face) & FACE_SIDES,
+                _ => 0,
+            })
+            .collect();
+        assert_eq!(faces, vec![FACE_RIGHT, FACE_LEFT], "{label}: island faces inward between the 2 tracks");
+    }
+}

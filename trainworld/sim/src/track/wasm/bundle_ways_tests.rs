@@ -64,6 +64,12 @@ fn quad(rh: bool) -> (TrackApi, [u32; 5], u32) {
         let (x, y) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
         assert_eq!(a.add_station(1, n, x, y, 200, "S".into()), 0, "{}", a.issues());
     }
+    // Reverse the feeding doubles so their ways differ from the 4-track default (A A B B -> voted A B A B).
+    let (w0, w1) = if rh { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
+    for (u, v) in [(ns[0], ns[1]), (ns[2], ns[3]), (ns[3], ns[4])] {
+        let d_e = piece(&a, u, v);
+        assert_eq!(a.set_tracks_way(&[d_e, d_e], &[0, 1], &[w0, w1]), 0, "{}", a.issues());
+    }
     let q = piece(&a, ns[1], ns[2]);
     let mut d = a.w.net.edge_data(q).unwrap();
     let mut t = Tracks::new(4);
@@ -86,7 +92,7 @@ fn t4775_a_double_into_the_middle_two_of_4_makes_it_b_b_a_a() {
         let wx = net.slot_ways(piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0)));
         let want = vec![default_way(4, 0, rh), wx[0], wx[1], default_way(4, 3, rh)];
         assert_eq!(net.slot_ways(q), want, "rh {rh}");
-        assert_eq!(want[0], want[1], "rh {rh}: A A B B, not the running side's A B A B");
+        assert_ne!(want[0], want[1], "rh {rh}: A B A B voted from feeding double, not default A A B B");
         assert!(net.edge_recs[q as usize].recs().iter().all(|r| !r.set && r.way == 0), "no way set: {:?}", net.edge_recs[q as usize].recs());
         let partner = |s: usize| {
             let key = net.edge_recs[q as usize].recs()[s].key;
@@ -94,7 +100,7 @@ fn t4775_a_double_into_the_middle_two_of_4_makes_it_b_b_a_a() {
             let p = net.track(net.track(t).partner.unwrap()).key;
             net.edge_recs[q as usize].slot_of(p).unwrap() as usize
         };
-        assert_eq!([partner(0), partner(1), partner(2), partner(3)], [3, 2, 1, 0], "rh {rh}: pairs 1-2 and 0-3");
+        assert_eq!([partner(0), partner(1), partner(2), partner(3)], [1, 0, 3, 2], "rh {rh}: pairs 0-1 and 2-3");
         assert!(net.piece_own_ways(q), "drawn with its arrows as they run");
         let l = a.new_line_id();
         assert_eq!(a.set_line_with_trains(l, &[w, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
@@ -148,6 +154,7 @@ fn t4775_setting_every_track_clears_the_entry_and_a_double_holds_no_flag() {
         assert_eq!(a.w.net.slot_ways(q), (0..4).map(|s| default_way(4, s, rh)).collect::<Vec<_>>());
         same_after_load(&a, rh, "every track set");
         let d = piece(&a, w, x);
+        assert_eq!(a.set_tracks_way(&[d, d], &[0, 1], &[default_way(2, 0, rh), default_way(2, 1, rh)]), 0, "{}", a.issues());
         let before = a.save();
         let own = default_way(2, 0, rh);
         assert_eq!(a.set_tracks_way(&[d], &[0], &[own]), 0, "{}", a.issues());

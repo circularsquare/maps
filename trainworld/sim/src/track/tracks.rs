@@ -147,10 +147,12 @@ impl Default for Tracks {
 
 impl Tracks {
     /// `n` tracks (1 to 16) with the defaults: keys in slot order, every way unset and every join `Auto`, partners
-    /// as `default_way` lays the ways (doubles side by side, and for odd `n >= 3` the middle track its own partner).
+    /// as `default_way` lays the ways (doubles side by side, 4 tracks 0-3 and 1-2 for `left, left, right, right`, and
+    /// for odd `n >= 3` the middle track its own partner).
     pub fn new(n: u8) -> Tracks {
         let partner = |k: u8| match n {
             1 => None,
+            4 => Some(3 - k),
             _ if n % 2 == 1 => {
                 let mid = n / 2;
                 if k == mid {
@@ -223,7 +225,21 @@ impl Tracks {
                 }
             }
         }
-        for s in 0..n {
+        Self::finish_pairs(ways, &mut pair);
+        pair
+    }
+
+    /// T-5186: bracket-match pairing from `ways` alone without keeping prior default partners.
+    pub fn bracket_pairs(ways: &[u8]) -> Vec<Option<usize>> {
+        let both = WAY_AB | WAY_BA;
+        let mut pair: Vec<Option<usize>> = ways.iter().enumerate().map(|(s, &w)| (w == both).then_some(s)).collect();
+        Self::finish_pairs(ways, &mut pair);
+        pair
+    }
+
+    fn finish_pairs(ways: &[u8], pair: &mut [Option<usize>]) {
+        let both = WAY_AB | WAY_BA;
+        for s in 0..ways.len() {
             if pair[s].is_none() {
                 if let Some(o) = (0..s).rev().find(|&o| pair[o].is_none() && ways[o] != both && ways[o] != ways[s]) {
                     pair[s] = Some(o);
@@ -231,7 +247,6 @@ impl Tracks {
                 }
             }
         }
-        pair
     }
 
     /// Whether some way has more than one track on this piece (more than one track runs a to b, or b to a). Never on
@@ -269,6 +284,17 @@ impl Tracks {
             t.set = way != 0 && n >= 3;
             // T-4520: a way the player sets runs from now
             t.held = false;
+        }
+        // T-5186: flipping a 4-track piece into alternating A B A B drops nested 0-3/1-2 default partners so
+        // `repair` pairs the adjacent doubles 0-1 and 2-3.
+        if n == 4 {
+            let w = self.ways(right_hand);
+            let both = WAY_AB | WAY_BA;
+            if w.iter().all(|&x| x != both) && w[0] != w[1] && w[1] != w[2] && w[2] != w[3] {
+                for t in &mut self.0 {
+                    t.partner = None;
+                }
+            }
         }
     }
 

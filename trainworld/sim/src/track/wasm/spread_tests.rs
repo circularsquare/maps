@@ -1596,6 +1596,7 @@ fn t5169_spread_continues_per_track_past_branch_and_narrowing() {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let p_a = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[p_a, p_a], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     let m_node = a.w.net.edge_b[p_a as usize];
     a.set_route_join(&[2000.0, 4.0, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends([1.0, m_node as f64, 2000.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
@@ -1623,6 +1624,7 @@ fn t5169_spread_continues_per_track_past_branch_and_narrowing() {
     let mut b = api();
     assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 4, false), 0, "{}", b.issues());
     let q_a = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(b.set_tracks_way(&[q_a, q_a], &[1, 2], &[1, 2]), 0, "{}", b.issues());
     let m2 = b.w.net.edge_b[q_a as usize];
     b.set_route_join(&[2000.0, 4.0, f64::NAN, f64::NAN]);
     assert_eq!(b.add_route(&ends([1.0, m2 as f64, 2000.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());

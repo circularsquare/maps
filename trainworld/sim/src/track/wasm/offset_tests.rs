@@ -376,6 +376,8 @@ fn t5128_quad_side_and_shifted_double_preview() {
     let mut a = api();
     a.set_route_ramp(true);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, true), 0, "quad: {}", a.issues());
+    let q = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     let q_end = node_near(&a, 1000.0, 0.0);
 
     // 1. Previewing adjacent double off quad side (valid and refused tight curve) stays aligned at y = +4 m

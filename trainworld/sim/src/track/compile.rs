@@ -111,8 +111,9 @@ pub struct Compiled {
 }
 
 /// The way of the track in slot `slot` (from the left looking a to b) of a piece of `n >= 2` tracks whose record
-/// sets none (`TrackRec::way` 0): doubles side by side (`left, right` with right-hand running), and for odd `n >= 3`
-/// the middle track (`n / 2`) runs both ways (T-5140: `[Westbound, Two-way, Eastbound]` on 3-track).
+/// sets none (`TrackRec::way` 0): doubles side by side (`left, right` with right-hand running), for 4 tracks grouped by
+/// direction (`left, left, right, right`, T-5186), and for odd `n >= 3` the middle track (`n / 2`) runs both ways
+/// (T-5140: `[Westbound, Two-way, Eastbound]` on 3-track).
 pub fn default_way(n: usize, slot: usize, right_hand: bool) -> u8 {
     let (right, left) = if right_hand { (WAY_AB, WAY_BA) } else { (WAY_BA, WAY_AB) };
     if n % 2 == 1 {
@@ -122,6 +123,9 @@ pub fn default_way(n: usize, slot: usize, right_hand: bool) -> u8 {
         }
         let idx = if slot > mid { slot - 1 } else { slot };
         return if idx % 2 == 0 { left } else { right };
+    }
+    if n == 4 {
+        return if slot < 2 { left } else { right };
     }
     let s = n - 1 - slot;
     if s % 2 == 0 { right } else { left }
@@ -541,8 +545,11 @@ impl Network {
         let recs = self.edge_recs[i].recs().to_vec();
         // the id of the track in slot `s`
         let id_at = |s: usize| tracks.iter().position(|t| t.0 == s).map(|k| TrackId(first + k as u32));
-        // T-4775: ways taken from connections pair by the ways laid out here; elsewhere the records' partners
-        let pairs: Option<Vec<Option<usize>>> = self.voted_ways(e).map(|_| self.edge_recs[i].pairs(&ways));
+        // T-4775, T-5186: ways taken from connections pair by the ways laid out here (fresh bracket match when the
+        // piece's own ways are defaults, so a side-by-side merge to A B A B pairs 0-1 and 2-3 rather than 0-3 and 1-2).
+        let pairs: Option<Vec<Option<usize>>> = self.voted_ways(e).map(|_| {
+            if self.edge_recs[i].own_ways() { self.edge_recs[i].pairs(&ways) } else { super::tracks::Tracks::bracket_pairs(&ways) }
+        });
         for k in 0..size as usize {
             self.dg.tracks[first as usize + k] = match tracks.get(k) {
                 Some(&(slot, off)) => {

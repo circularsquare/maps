@@ -313,7 +313,7 @@ fn t5121_single_siding_dual_split_on_same_4_track_piece() {
     assert_eq!(net.linked_ends(last << 1 | 1, 0)[0].1, 1, "end linked to slot 1");
     // Same offset at both ends -> siding keeps base offset +2 m
     assert_eq!(net.edge_recs[first as usize].recs()[0].off, Some(200));
-    assert_eq!(net.edge_way(first), 1, "eastbound siding inherits slot 1's eastbound way");
+    assert_eq!(net.edge_way(first), 2, "westbound siding inherits slot 1's westbound way");
 }
 
 /// T-5121 Stage 2: merging a second single onto an already-connected track at a 4-track bundle end works when aimed
@@ -346,22 +346,24 @@ fn t5121_merge_second_single_onto_connected_bundle_track() {
 fn t5121_pass3_way_inheritance_is_order_independent() {
     use crate::track::compile::{WAY_AB, WAY_BA};
     let mut a = api();
-    // 4-track bundle (RHT default A B A B: slot 0=BA, 1=AB, 2=BA, 3=AB)
+    // 4-track bundle (RHT default W,W,E,E: slot 0=BA, 1=BA, 2=AB, 3=AB)
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let q = edge_over(&a, 1500.0);
     let east_end = a.route_end();
     let k = a.w.net.k_at(0.0);
-    // Draw a single track branching off slot 1 (currently AB / eastbound)
+    // Draw a single track branching off slot 1 (currently BA / westbound)
     a.set_route_join(&[1500.0, 2.0 * k, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends([2.0, q as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
     let s = a.route_pieces[0];
-    assert_eq!(a.w.net.edge_way(s), 1, "initially inherits eastbound (WAY_AB) from slot 1");
+    assert_eq!(a.w.net.edge_way(s), 2, "initially inherits westbound (WAY_BA) from slot 1");
 
-    // Now connect a double track to the east end of the 4-track bundle (middle two slots 1 & 2 become BA & AB -> B B A A)
+    // Now connect a reversed double track (E, W) to the east end of the 4-track bundle (middle two slots 1 & 2 flip to AB & BA -> W,E,W,E)
     assert_eq!(a.add_route(&ends(node(east_end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let d_east = edge_over(&a, 4000.0);
+    assert_eq!(a.set_tracks_way(&[d_east, d_east], &[0, 1], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     let q_west = edge_over(&a, 500.0);
-    assert_eq!(a.w.net.slot_ways(q_west), vec![WAY_BA, WAY_BA, WAY_AB, WAY_AB], "bundle flipped to B B A A");
-    assert_eq!(a.w.net.edge_way(s), 2, "single flipped to westbound (WAY_BA) with slot 1");
+    assert_eq!(a.w.net.slot_ways(q_west), vec![WAY_BA, WAY_AB, WAY_BA, WAY_AB], "bundle flipped to W,E,W,E");
+    assert_eq!(a.w.net.edge_way(s), 1, "single flipped to eastbound (WAY_AB) with slot 1");
 
     // Reload from scratch must give the exact same ways
     let bytes = a.save();
@@ -406,6 +408,8 @@ fn t5145_single_branch_off_shifted_curved_double_keeps_double_continuous() {
     for (slot, off_m, target_y) in [(0usize, 6.0, 900.0), (1, 2.0, -500.0)] {
         let mut a = api();
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q = edge_over(&a, 500.0);
+        assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[1, 2]), 0, "{}", a.issues());
         let q_end = a.route_end();
         let k = a.w.net.k_at(0.0);
         // Extend a shifted curved double (+6 m, +2 m) from the north pair of the 4-track bundle

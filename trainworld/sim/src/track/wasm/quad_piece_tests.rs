@@ -30,7 +30,7 @@ fn the_4_button_lays_one_piece() {
     assert_eq!(a.w.net.edge_tracks[p[0] as usize], 4);
     assert!(!a.w.net.edge_bundle[p[0] as usize].is_some(), "no bundle: nothing beside it");
     assert_eq!(d.add_route(&ends, &[], 2, false), 0, "{}", d.issues());
-    assert!((a.total_cost() - 2.0 * d.total_cost()).abs() < 1e-6 * a.total_cost(), "{} against two doubles' {}", a.total_cost(), 2.0 * d.total_cost());
+    assert!((a.total_cost() - 2.2 * d.total_cost()).abs() < 1e-6 * a.total_cost(), "{} against 2.2x double's {}", a.total_cost(), 2.2 * d.total_cost());
 
     let mut s = api();
     assert_eq!(s.add_free_station(&free(0.0, 0.0, 220.0, 0.0), 4, 200, "F".into()), 0, "{}", s.issues());

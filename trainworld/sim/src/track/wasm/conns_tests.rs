@@ -299,9 +299,9 @@ fn four() -> (TrackApi, u32) {
 fn t4913_a_double_off_4_tracks_joins_the_two_nearest() {
     // (where it goes, the slots it joins from the left looking east: the one running west, then east)
     for (to_y, [west, east]) in [(700.0, [0usize, 1]), (-700.0, [2, 3])] {
-        let (mut a, _) = four();
+        let (mut a, e) = four();
+        assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
         let before = a.save();
-        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
         assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, to_y)), &[], 2, false), 0, "{}", a.issues());
         let j = node_near(&a, 1500.0, 0.0);
         let (w, x, b) = (piece(&a, node_near(&a, 0.0, 0.0), j), piece(&a, j, node_near(&a, 3000.0, 0.0)), piece_to(&a, j, 2500.0, to_y));
@@ -468,6 +468,7 @@ fn t4674_a_double_into_the_middle_two_then_the_outer_two() {
 #[test]
 fn t4674_the_pointer_picks_the_tracks() {
     let (mut a, q) = four();
+    assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     let end = node_near(&a, 3000.0, 0.0);
     a.set_route_join(&[3000.0, 5.0, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
@@ -547,7 +548,6 @@ fn t4993_quad_drawn_from_a_doubles_end() {
         let q = piece_to(&a, end, 5000.0, 0.0);
         let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
         assert_eq!(a.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: grouped by direction");
-        assert!(a.w.net.piece_own_ways(q), "rh {rh}: drawn with its voted arrows");
         assert!(a.w.net.edge_recs[q as usize].recs().iter().all(|r| !r.set), "rh {rh}: no way set");
         let mut want = if rh {
             vec![((q, 0), (d, 0)), ((q, 1), (d, 0)), ((d, 1), (q, 2)), ((d, 1), (q, 3))]
@@ -644,7 +644,8 @@ fn t4993_quad_drawn_from_a_doubles_station_end() {
 /// refusal still reports the picked tracks' dots.
 #[test]
 fn t4994_ghost_shows_parting_and_picked_dots() {
-    let (mut a, _) = four();
+    let (mut a, q) = four();
+    assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     let end = node_near(&a, 3000.0, 0.0);
     // side-by-side pick with pointer north: slots 0 (+6 m) and 1 (+2 m), centre shifted to +4 m at the node
     a.set_route_join(&[3000.0, 5.0, f64::NAN, f64::NAN]);
@@ -913,6 +914,7 @@ fn t4914_flyover_on_double_keeps_end_ids_and_pairs() {
 #[test]
 fn t4914_rebuild_double_to_single_keeps_converted_pairs() {
     let (mut a, e) = four();
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
     let j = node_near(&a, 1500.0, 0.0);
     let w = piece(&a, node_near(&a, 0.0, 0.0), j);
@@ -1017,6 +1019,7 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
 
     // 2. Unlinked (`Join::Auto`) single paired with only slot 0 (westbound) of 4 tracks (A B A B): One way eastbound moves its pair to slot 1 (partner, not slot 3).
     let (mut a, q) = four();
+    assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends([2.0, q as f64, 1500.0, 0.0, 0.0], free(2500.0, 700.0)), &[], 1, false), 0, "{}", a.issues());
     let j = node_near(&a, 1500.0, 0.0);
     let w = piece(&a, node_near(&a, 0.0, 0.0), j);
@@ -1071,6 +1074,7 @@ fn t5169_track_on_traces_each_track_via_saved_links() {
 
     // 2. 4-track narrowing to 2-track (slots 0-1 linked, slots 2-3 dead-end) and then splitting into two 2-track pieces
     let (mut b, q4) = four();
+    assert_eq!(b.set_tracks_way(&[q4, q4], &[1, 2], &[WAY_AB, WAY_BA]), 0, "{}", b.issues());
     let end = node_near(&b, 3000.0, 0.0);
     b.set_route_join(&[3000.0, 4.0, f64::NAN, f64::NAN]);
     assert_eq!(b.add_route(&ends(at_node(&b, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
@@ -1134,5 +1138,47 @@ fn t5169_track_on_traces_each_track_via_saved_links() {
     }
     for s in 0..4 {
         assert_eq!(net.track_on_past_crossover(left, lw, s).map(|x| (x.0, x.1)), Some((mid, mw)), "slot {s} passes crossover node");
+    }
+}
+
+/// T-5186: bare drawn 4-track bundles default to W,W,E,E (same-direction local/express pairs); merging two double
+/// tracks into a quad track preserves the incoming tracks' directions (side-by-side -> W,E,W,E; inner+outer -> W,W,E,E).
+#[test]
+fn t5186_bare_quad_defaults_wwee_and_double_merges_preserve_directions() {
+    for rh in [true, false] {
+        let (left_w, right_w) = if rh { (WAY_BA, WAY_AB) } else { (WAY_AB, WAY_BA) };
+
+        // 1. Bare 4-track defaults to [left, left, right, right] with partners 0-3 and 1-2.
+        let mut a = TrackApi::new(-73.985, 40.758, rh);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 3000.0, 0.0));
+        assert_eq!(a.w.net.slot_ways(q), vec![left_w, left_w, right_w, right_w], "rh {rh}: bare 4-track default");
+        let partners: Vec<Option<u8>> = a.w.net.edge_recs[q as usize].recs().iter().map(|r| r.partner).collect();
+        assert_eq!(partners, vec![Some(3), Some(2), Some(1), Some(0)], "rh {rh}: partners 0-3 and 1-2");
+
+        // 2. Side-by-side merge of two double tracks into a 4-track bundle preserves W,E,W,E (no flat crossings).
+        let mut b = TrackApi::new(-73.985, 40.758, rh);
+        b.set_cash(1e9);
+        assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+        let d1 = piece(&b, node_near(&b, 0.0, 0.0), node_near(&b, 4000.0, 0.0));
+        assert_eq!(b.add_route(&ends(free(0.0, -500.0), [2.0, d1 as f64, 2000.0, 0.0, 0.0]), &[], 2, false), 0, "{}", b.issues());
+        let j = node_near(&b, 2000.0, 0.0);
+        let d1_east = piece_to(&b, j, 4000.0, 0.0);
+        assert_eq!(b.delete_edge(d1_east), 0, "{}", b.issues());
+        assert_eq!(b.add_route(&ends(at_node(&b, j), free(4500.0, 0.0)), &[], 4, false), 0, "{}", b.issues());
+        let q_side = piece_to(&b, j, 4500.0, 0.0);
+        assert_eq!(b.w.net.slot_ways(q_side), vec![left_w, right_w, left_w, right_w], "rh {rh}: side-by-side merge preserves W,E,W,E");
+        assert!(!has_crossing_move(&b, j), "rh {rh}: side-by-side merge has no flat crossings");
+
+        // 3. Inner + outer merge of two doubles onto a 4-track end preserves W,W,E,E.
+        let mut c = TrackApi::new(-73.985, 40.758, rh);
+        c.set_cash(1e9);
+        assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", c.issues());
+        let q_io = piece(&c, node_near(&c, 0.0, 0.0), node_near(&c, 3000.0, 0.0));
+        let end = node_near(&c, 3000.0, 0.0);
+        assert_eq!(c.add_route(&ends(at_node(&c, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+        assert_eq!(c.add_route(&ends(at_node(&c, end), free(5000.0, 700.0)), &[], 2, false), 0, "{}", c.issues());
+        assert_eq!(c.w.net.slot_ways(q_io), vec![left_w, left_w, right_w, right_w], "rh {rh}: inner+outer merge keeps W,W,E,E");
     }
 }

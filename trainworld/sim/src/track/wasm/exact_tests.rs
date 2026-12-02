@@ -349,22 +349,24 @@ fn t5140_flexible_2n_exact_buttons_and_occupied_hints() {
     let l1_east_place = users.iter().find(|u| u.0 == sb && u.1 == 0).expect("l1 eastbound at B").2;
     let l1_west_place = users.iter().find(|u| u.0 == sb && u.1 == 1).expect("l1 westbound at B").2;
 
-    // Pick unoccupied tracks (slots 0 & 1; l1 uses the right-hand pair slots 2 & 3) in opposite directions for l2
-    let key0 = b.w.net.edge_recs[e4 as usize].recs()[0].key;
-    let key1 = b.w.net.edge_recs[e4 as usize].recs()[1].key;
-    assert_eq!(b.w.net.slot_ways(e4)[0], WAY_BA, "slot 0 starts Westbound");
-    assert_eq!(b.w.net.slot_ways(e4)[1], WAY_AB, "slot 1 starts Eastbound");
-    assert_eq!(b.platform_stop(l2, sa, 1, key1 as u32), 0, "{}", b.issues());
-    assert_eq!(b.w.net.slot_ways(e4)[1], WAY_BA, "unoccupied slot 1 flipped cleanly to Westbound");
-    assert!(!b.w.net.edge_recs[e4 as usize].recs()[1].set, "auto-flipped slot 1 stays unassigned/flexible");
-    assert_eq!(b.platform_stop(l2, sc, 0, key0 as u32), 0, "{}", b.issues());
-    // Main corridor through interior station B flipped unoccupied slot 0 to Eastbound; one undo restores it
+    // Pick unoccupied tracks (one Westbound, one Eastbound under W,W,E,E default) in opposite directions for l2
+    let free_w = [0usize, 1].into_iter().find(|&s| b.w.net.edge_recs[e4 as usize].recs()[s].key != l1_west_place).unwrap();
+    let free_e = [2usize, 3].into_iter().find(|&s| b.w.net.edge_recs[e4 as usize].recs()[s].key != l1_east_place).unwrap();
+    let key_w = b.w.net.edge_recs[e4 as usize].recs()[free_w].key;
+    let key_e = b.w.net.edge_recs[e4 as usize].recs()[free_e].key;
+    assert_eq!(b.w.net.slot_ways(e4)[free_w], WAY_BA, "unoccupied west track starts Westbound");
+    assert_eq!(b.w.net.slot_ways(e4)[free_e], WAY_AB, "unoccupied east track starts Eastbound");
+    assert_eq!(b.platform_stop(l2, sa, 1, key_e as u32), 0, "{}", b.issues());
+    assert_eq!(b.w.net.slot_ways(e4)[free_e], WAY_BA, "unoccupied east slot flipped cleanly to Westbound");
+    assert!(!b.w.net.edge_recs[e4 as usize].recs()[free_e].set, "auto-flipped slot stays unassigned/flexible");
+    assert_eq!(b.platform_stop(l2, sc, 0, key_w as u32), 0, "{}", b.issues());
+    // Main corridor through interior station B flipped unoccupied west slot to Eastbound; one undo restores it
     let e_mid = b.w.net.anchor_of(sb).unwrap().0;
-    assert_eq!(b.w.net.slot_ways(e_mid)[0], WAY_AB, "unoccupied slot 0 flipped cleanly to Eastbound");
-    assert_eq!(b.w.net.slot_ways(e_mid)[1], WAY_BA, "unoccupied slot 1 stays Westbound");
+    assert_eq!(b.w.net.slot_ways(e_mid)[free_w], WAY_AB, "unoccupied west slot flipped cleanly to Eastbound");
+    assert_eq!(b.w.net.slot_ways(e_mid)[free_e], WAY_BA, "unoccupied east slot stays Westbound");
     assert_eq!(b.undo(), 0, "{}", b.issues());
     let e_after_undo = b.w.net.anchor_of(sb).unwrap().0;
-    assert_eq!(b.w.net.slot_ways(e_after_undo)[0], WAY_BA, "one undo restores slot 0 way");
+    assert_eq!(b.w.net.slot_ways(e_after_undo)[free_w], WAY_BA, "one undo restores slot way");
 
     // Clicking the grayed-out opposite-direction bubble on l1's occupied Eastbound platform upgrades it to two-way without breaking l1
     let l3 = b.new_line_id();

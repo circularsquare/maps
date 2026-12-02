@@ -28,9 +28,9 @@ export function trackDir(e: TrackEdge, slot: number): 0 | 1 | null {
   return way === 1 ? 0 : way === 2 ? 1 : null;
 }
 
-/** T-4038, T-4024, T-5140: the way (`TrackApi::set_tracks_way`: 1 a to b, 2 b to a, 3 both) track `slot` of a piece of `n`
- * tracks runs by the running side (the sim's `compile::default_way`): doubles side by side, and for odd `n >= 3` the
- * middle track (`Math.floor(n / 2)`) runs both ways (`[Westbound, Two-way, Eastbound]` on 3-track). */
+/** T-4038, T-4024, T-5140, T-5186: the way (`TrackApi::set_tracks_way`: 1 a to b, 2 b to a, 3 both) track `slot` of a
+ * piece of `n` tracks runs by the running side (the sim's `compile::default_way`): doubles side by side, 4 tracks
+ * grouped by direction (`[W, W, E, E]`), and for odd `n >= 3` the middle track (`Math.floor(n / 2)`) runs both ways. */
 export function defaultWay(slot: number, n = 2): 1 | 2 | 3 {
   const right: 1 | 2 = rightHand.peek() ? 1 : 2;
   const left: 1 | 2 = right === 1 ? 2 : 1;
@@ -40,6 +40,7 @@ export function defaultWay(slot: number, n = 2): 1 | 2 | 3 {
     const idx = slot > mid ? slot - 1 : slot;
     return idx % 2 === 0 ? left : right;
   }
+  if (n === 4) return slot < 2 ? left : right;
   const s = n - 1 - slot;
   return s % 2 === 0 ? right : left;
 }

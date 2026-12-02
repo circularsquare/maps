@@ -113,7 +113,7 @@ fn t4024_double_to_four_tracks_in_two_adds() {
         for p in [xm, my] {
             let t = &a.w.net.edge_recs[p as usize];
             assert_eq!(t.n(), 4);
-            assert!(!t.own_ways(), "A B A B is the running side's 4: the ways go back to 0");
+            assert!(t.own_ways(), "A B A B differs from the running side's A A B B 4-track default (T-5186)");
             let by_key = |k: u8| t.recs().iter().find(|r| r.key == k).unwrap().partner;
             assert_eq!((by_key(0), by_key(1)), (Some(1), Some(0)), "the old pair kept");
             assert_eq!((by_key(2), by_key(3)), (Some(3), Some(2)), "the new tracks pair up");

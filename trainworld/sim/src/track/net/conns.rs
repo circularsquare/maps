@@ -607,6 +607,18 @@ pub fn nearest_pairs(ends: &[MeetEnd], lean: f64, right_hand: bool) -> Vec<(u32,
         let mut ports: Vec<u8> = across.iter().map(|y| y.port).collect();
         ports.sort_unstable();
         ports.dedup();
+        // T-5186: merging multiple pieces side by side into a bundle of equal total tracks (e.g. two doubles into a
+        // 4-track bundle) pairs them 1-to-1 in lateral order so incoming directions are preserved without crossings.
+        if mine.len() >= 3 && ports.len() >= 2 && across.len() == mine.len() {
+            let mut m = mine;
+            let mut a = across;
+            m.sort_by(|x, y| x.pos.total_cmp(&y.pos));
+            a.sort_by(|x, y| x.pos.total_cmp(&y.pos));
+            for (x, y) in m.iter().zip(a.iter()) {
+                out.push(pair(x.id, y.id));
+            }
+            continue;
+        }
         for port in ports {
             let group: Vec<&MeetEnd> = across.iter().copied().filter(|y| y.port == port).collect();
             let (al, ah) = span(&group);

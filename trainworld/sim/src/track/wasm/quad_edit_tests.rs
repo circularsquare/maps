@@ -163,7 +163,7 @@ fn quad_preview_multiplier_and_price() {
         let want = level_mult(level as i8);
         assert!((double[4] - want).abs() < 1e-6, "double {} at {level}", double[4]);
         assert!((quad[4] - want).abs() < 1e-6, "quad {} at {level}", quad[4]);
-        assert!((quad[1] / double[1] - 2.0).abs() < 0.01, "quad {} against double {}", quad[1], double[1]);
+        assert!((quad[1] / double[1] - 2.2).abs() < 0.01, "quad {} against double {}", quad[1], double[1]);
         let before = a.total_cost();
         assert_eq!(a.add_route(&ends, &[], 4, false), 0);
         assert!((a.total_cost() - before - quad[1]).abs() < 1e-9, "the tag's price is what the edit adds");

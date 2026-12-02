@@ -776,6 +776,7 @@ fn t3975_far_track_pick_platforms_offers_and_applies() {
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     // A (x=600) and C (x=3400) cover the south pair (slots 2, 3); B (x=2000) covers all 4 tracks (slots 0..=3).
     let y_south = (slot_y(&a, 4, 2) + slot_y(&a, 4, 3)) * 0.5;
     assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 600.0, y_south), 0, "{}", a.issues());
@@ -830,6 +831,7 @@ fn t3975_return_run_needs_plans_crossover_for_return() {
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     let y_south = (slot_y(&a, 4, 2) + slot_y(&a, 4, 3)) * 0.5;
     assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 600.0, y_south), 0, "{}", a.issues());
     assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 4, 2000.0, 0.0), 0, "{}", a.issues());
@@ -871,6 +873,7 @@ fn t3975_purpose_barred_track_is_skipped() {
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     let y_south = (slot_y(&a, 4, 2) + slot_y(&a, 4, 3)) * 0.5;
     assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 600.0, y_south), 0, "{}", a.issues());
     assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 4, 2000.0, 0.0), 0, "{}", a.issues());
@@ -936,6 +939,7 @@ fn t3975_via_on_unreachable_track_offers_and_applies_in_one_undo() {
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     let y_south = (slot_y(&a, 4, 2) + slot_y(&a, 4, 3)) * 0.5;
     assert_eq!(a.add_station_as(3, e, 600.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 600.0, y_south), 0, "{}", a.issues());
     assert_eq!(a.add_station_as(3, e, 1600.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 2, 1600.0, y_south), 0, "{}", a.issues());
@@ -1938,7 +1942,8 @@ fn t5169_turnback_walks_past_branch_on_other_tracks() {
         let m2 = a.w.net.edge_b[p_m as usize];
         assert_eq!(a.add_route(&[[1.0, m2 as f64, 1060.0, 0.0, 0.0], free(3000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
         let p_b = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != p_a && e != p_m).unwrap();
-        // Make slot 2 the sole westbound track so the line runs on paired slots [2, 3] (2 ^ 1 == 3).
+        // Set A B A B so [2, 3] are paired, then make slot 2 the sole westbound track so the line runs on [2, 3].
+        assert_eq!(a.set_tracks_way(&[p_a, p_a, p_m, p_m, p_b, p_b], &[1, 2, 1, 2, 1, 2], &[1, 2, 1, 2, 1, 2]), 0, "{}", a.issues());
         assert_eq!(a.set_tracks_way(&[p_a, p_m, p_b], &[0, 0, 0], &[1, 1, 1]), 0, "{}", a.issues());
         let k = a.w.net.k_at(0.0);
         a.set_route_join(&[1000.0, branch_y_m * k, f64::NAN, f64::NAN]);
@@ -2237,6 +2242,7 @@ fn t5181_four_track_terminal_local_and_express_plain_click() {
         let p1 = [0.0, 0.0, 2950.0, 0.0, -1.0];
         assert_eq!(a.add_route(&[p0, p1].concat(), &[], 4, false), 0, "{label}: {}", a.issues());
         let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{label}: {}", a.issues());
         assert_eq!(a.add_station_as(3, e, 350.0, 0.0, 200, "52nd St".into(), TEMPLATE_ISLAND, 4, 350.0, 0.0), 0, "{label} 52: {}", a.issues());
         assert_eq!(a.add_station_as(3, e, x65, 0.0, 200, "65th St".into(), TEMPLATE_SIDE, 4, x65, 0.0), 0, "{label} 65: {}", a.issues());
         assert_eq!(a.add_station_as(3, e, 2620.0, 0.0, 200, "82nd St".into(), TEMPLATE_ISLAND, 4, 2620.0, 0.0), 0, "{label} 82: {}", a.issues());

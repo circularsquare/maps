@@ -388,6 +388,7 @@ fn t3970_a_line_on_a_one_piece_quad_runs_half_its_trains_on_each_pair() {
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
     let e = track_at(&a, 2000.0, 0.0);
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_recs[e as usize].n(), 4, "one piece of four");
     let mut stops = vec![];
     for (x, name) in [(500.0, "West"), (2000.0, "Mid"), (3500.0, "East")] {
@@ -460,6 +461,7 @@ fn piece_line() -> (TrackApi, u32) {
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 4, false), 0, "{}", a.issues());
     let e = track_at(&a, 2000.0, 0.0);
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     let mut stops = vec![];
     for (x, name) in [(500.0, "West"), (2000.0, "Mid"), (3500.0, "East")] {
         assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", a.issues());
@@ -835,6 +837,9 @@ fn multi_track_line(tracks: u8, mid_plats: u8) -> (TrackApi, u32, Vec<u32>, u32)
     assert_eq!(a.add_route(&ends, &[], tracks, false), 0, "{}", a.issues());
     let e = track_at(&a, 2000.0, 0.0);
     assert_eq!(a.w.net.edge_recs[e as usize].n(), tracks, "one piece of {tracks}");
+    if tracks == 4 {
+        assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
+    }
     let mut stops = vec![];
     for (x, name, plats) in [(500.0, "West", tracks), (2000.0, "Mid", mid_plats), (3500.0, "East", tracks)] {
         assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, plats, x, 0.0), 0, "{}", a.issues());
