@@ -1692,9 +1692,10 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   trains arrive by, as it holds one pick. A buffer-stop terminal with several platforms has them too. The side is
   weighed again on later edits as any one-way stop the player set (above), so a platform whose trains would have to
   turn back more is served by the other. T-5140: in exact stops mode, `by_track` through stations on multi-track bundles keep unassigned tracks flexible with `2n` buttons (`platform_sides_for`, `exact_places_for_side`); clicking an unassigned opposite-direction button adjusts that track along its corridor (`corridor_trace`, flipping when unoccupied and another track carries the opposite way, else upgrading to two-way) atomically in the same undoable edit, and `line_platform_users` reports other rail lines stopping at or passing through each platform direction.
-- **Platform picks** (T-4772, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
-  their tracks, a line keeps, per stop and side its trains arrive by where two or more platforms serve that way, the
-  platform they stop at (`LineData::plats`, saved in `LPF1`). Its stored path wins: after every edit, a load and a
+- **Platform picks** (T-4772, T-4910, stage 2b of notes/T-4758.md; `track/platgoal.rs`): at a station whose platforms name
+  their tracks, a line keeps, per stop (or stand-in in `LineData::picks`, or exact return stop) and side its trains arrive
+  by where two or more platforms serve that way, the platform they stop at (`LineData::plats`, saved by dense node id in
+  `LPF2` after `LSS1`; legacy `LPF1` stays decoded for older saves). Its stored path wins: after every edit, a load and a
   running-side switch the picks are set again from where the path and the return run stop (`plat_ops`,
   `keep_plats`), so a pick follows its line, and one whose platform no longer serves that way goes. A pick steers
   only a fresh route (a stop edit, a reroute): each hop arrives on a track with a platform serving the way it comes

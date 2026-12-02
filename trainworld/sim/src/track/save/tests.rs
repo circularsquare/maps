@@ -997,3 +997,219 @@ fn t5170_stored_spreads_lss1_round_trip_legacy_load_and_rejects_bad() {
         assert!(decode(&bad).is_err(), "LSS1 must reject {what}");
     }
 }
+
+/// T-4910: a platform pick at a stand-in node with 2 platforms a side is kept by `plats_now`/`tidy_plats`,
+/// movable with `platform_stop`, saved by dense node id in `LPF2` (after `LSS1`), survives load and frame
+/// conversion, and round-trips save -> load -> save byte for byte.
+#[test]
+fn t4910_standin_platform_pick_survives_save_load_and_round_trips() {
+    use crate::track::wasm::TrackApi;
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    a.set_route_tangent(true);
+    // Double-track eastbound/westbound main piece at y = 0, and parallel piece at y = 60 widened to 4 tracks
+    // between 3-piece junctions so both westbound tracks reach hub_w and hub_e.
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issue_kinds());
+    let e_main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (a0, b0) = (a.w.net.edge_a[e_main as usize], a.w.net.edge_b[e_main as usize]);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 60.0, 0.0, 0.0, 0.0, 4000.0, 60.0, 0.0], &[], 2, false), 0, "{}", a.issue_kinds());
+    let e_quad = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e_main).unwrap();
+    let (a1, b1) = (a.w.net.edge_a[e_quad as usize], a.w.net.edge_b[e_quad as usize]);
+    let join = |a: &mut TrackApi, node: u32, to: [f64; 5], tracks: u8| {
+        let ends = [1.0, node as f64, 0.0, 0.0, 0.0, to[0], to[1], to[2], to[3], to[4]];
+        assert_eq!(a.add_route(&ends, &[], tracks, false), 0, "{}", a.issue_kinds());
+        a.route_end()
+    };
+    let hub_w = join(&mut a, a0, [0.0, 0.0, -500.0, 30.0, 0.0], 2);
+    let _ = join(&mut a, a1, [1.0, hub_w as f64, 0.0, 0.0, 0.0], 2);
+    let _ = join(&mut a, a1, [0.0, 0.0, -300.0, 400.0, 0.0], 1);
+    let t0 = join(&mut a, hub_w, [0.0, 0.0, -1300.0, 30.0, 0.0], 2);
+    let hub_e = join(&mut a, b0, [0.0, 0.0, 4500.0, 30.0, 0.0], 2);
+    let _ = join(&mut a, b1, [1.0, hub_e as f64, 0.0, 0.0, 0.0], 2);
+    let _ = join(&mut a, b1, [0.0, 0.0, 4300.0, 400.0, 0.0], 1);
+    let t1 = join(&mut a, hub_e, [0.0, 0.0, 5300.0, 30.0, 0.0], 2);
+    let mut qd = a.w.net.edge_data(e_quad).unwrap();
+    qd.tracks = Tracks::new(4);
+    a.w.apply(crate::track::world::Op::Edge { id: e_quad, data: Some(qd) }).unwrap();
+    for t in [t0, t1] {
+        assert_eq!(a.add_station(1, t, 0.0, 0.0, 200, format!("T{t}")), 0, "{}", a.issue_kinds());
+    }
+    // Single-track station (TEMPLATE_SINGLE = 2) on e_main serving only eastbound (side 0), and 4-platform station on e_quad (2 per side).
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(a.add_station_as(3, e_main, 2000.0, 0.0, 200, "East".into(), 2, 1, 2000.0, -2.0 * k), 0, "{}", a.issue_kinds());
+    let s_east = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.anchor_of(n).is_some_and(|x| x.0 == e_main)).unwrap();
+    assert_eq!(a.add_station_as(3, e_quad, 2000.0, 60.0, 200, "StandIn".into(), 0, 4, 2000.0, 60.0), 0, "{}", a.issue_kinds());
+    let stand_in = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.anchor_of(n).is_some_and(|x| x.0 == e_quad)).unwrap();
+    assert_eq!(a.w.net.side_places(stand_in, 1).len(), 2, "stand-in has 2 westbound platforms");
+    assert_eq!(a.w.net.side_places(s_east, 0).len(), 1, "s_east serves eastbound");
+    assert!(a.w.net.side_places(s_east, 1).is_empty(), "s_east does not serve westbound");
+
+    // Create a line stopping at [t0, s_east, t1]: run 1 uses `stand_in` as stand-in on side 1.
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[t0, s_east, t1], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.line_stops(l), &[t0, s_east, t1]);
+    assert_eq!(a.w.net.line_picks(l), &[(s_east, stand_in)]);
+    let places = a.w.net.side_places(stand_in, 1);
+    assert_eq!(places.len(), 2);
+    let initial = a.w.net.line_plats(l).iter().find(|x| x.0 == stand_in && x.1 == 1).map(|x| x.2);
+    let first_place = initial.expect("stand-in platform pick kept by plats_now");
+    let other_place = *places.iter().find(|&&p| p != first_place).unwrap();
+
+    // Move the stand-in's platform pick to the other westbound platform via platform_stop.
+    assert_eq!(a.platform_stop(l, stand_in, 1, other_place as u32), 0, "{}", a.issue_kinds());
+    assert!(a.w.net.line_plats(l).contains(&(stand_in, 1, other_place)), "pick moved on stand-in: {:?}", a.w.net.line_plats(l));
+
+    // Encode writes LPF2 (after LSS1) and no LPF1, decodes cleanly with 0 unread, and round-trips bit-for-bit.
+    let raw = encode(&a.w.net);
+    assert!(raw.windows(4).any(|w| w == b"LPF2"), "LPF2 written");
+    assert!(!raw.windows(4).any(|w| w == b"LPF1"), "LPF1 not written");
+    if let Some(lss) = raw.windows(4).position(|w| w == b"LSS1") {
+        let lpf2 = raw.windows(4).position(|w| w == b"LPF2").unwrap();
+        assert!(lss < lpf2, "LPF2 follows LSS1");
+    }
+    let (decoded, unread) = decode_read(&raw).unwrap();
+    assert_eq!(unread, 0);
+    assert!(decoded.line_plats(l).contains(&(stand_in, 1, other_place)));
+    assert_eq!(encode(&decoded), raw, "decode -> encode bit-identical");
+
+    // Full TrackApi save -> load -> save parity, preserving the chosen stand-in platform.
+    let saved = a.save();
+    assert_eq!(TrackApi::save_unread(&saved), 0);
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    assert!(b.load(&saved));
+    assert!(b.w.net.line_plats(l).contains(&(stand_in, 1, other_place)), "stand-in pick survived load: {:?}", b.w.net.line_plats(l));
+    assert_eq!(b.save(), saved, "save -> load -> save parity");
+
+    // Frame conversion preserves the stand-in pick too.
+    let lcc = convert_frame(&raw, FrameKind::Lcc).unwrap();
+    let (lcc_net, lcc_unread) = decode_read(&lcc).unwrap();
+    assert_eq!(lcc_unread, 0);
+    assert!(lcc_net.line_plats(l).contains(&(stand_in, 1, other_place)));
+}
+
+/// T-4910: an older save with `LPF1` (stops-index format) still decodes with 0 unread at both its old level and the
+/// current `LEVEL` (as `save_unread` calls it), restores its platform picks, and re-encodes cleanly to `LPF2`.
+#[test]
+fn t4910_legacy_lpf1_decodes_and_upgrades_to_lpf2() {
+    use crate::track::wasm::TrackApi;
+
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issue_kinds());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(500.0, "W"), (2000.0, "Mid"), (3500.0, "E")] {
+        assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), 0, 4, x, 0.0), 0, "{}", a.issue_kinds());
+    }
+    let find_st = |name: &str| (0..a.w.net.node_count() as u32).find(|&n| a.w.net.anchor_of(n).is_some() && a.w.net.station_name(n) == name).unwrap();
+    let (t0, mid, t1) = (find_st("W"), find_st("Mid"), find_st("E"));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[t0, mid, t1], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issue_kinds());
+    let want = a.w.net.line_plats(l).to_vec();
+    assert!(!want.is_empty());
+
+    // Strip LPF2 and splice a legacy LPF1 block right before LFC1 (after LPX1), keyed by stop index in `stops`.
+    let new_bytes = encode(&a.w.net);
+    let lpf2_pos = new_bytes.windows(4).position(|w| w == b"LPF2").expect("LPF2 written");
+    let before_lfc1 = new_bytes.windows(4).position(|w| w == b"LFC1").unwrap_or(lpf2_pos);
+    let mut legacy = W(new_bytes[..before_lfc1].to_vec());
+    legacy.0.extend_from_slice(b"LPF1");
+    legacy.u(1); // 1 line
+    legacy.u(0); // dense line 0
+    legacy.u(want.len() as u64);
+    let stops = a.w.net.line_stops(l);
+    for &(s, side, place) in &want {
+        let stop_idx = stops.iter().position(|&x| x == s).unwrap();
+        let slot = super::plat_slot(&a.w.net, s, place).unwrap();
+        legacy.u(stop_idx as u64);
+        legacy.u(side as u64);
+        legacy.u(slot as u64);
+    }
+    legacy.0.extend_from_slice(&new_bytes[before_lfc1..lpf2_pos]);
+    let old_bytes = legacy.0;
+    assert!(old_bytes.windows(4).any(|w| w == b"LPF1") && !old_bytes.windows(4).any(|w| w == b"LPF2"));
+
+    for lv in [67, LEVEL] {
+        let (back, unread) = decode_read_at(&old_bytes, lv).unwrap();
+        assert_eq!(unread, 0, "legacy LPF1 unread at level {lv}");
+        assert_eq!(back.line_plats(l), &want[..], "legacy LPF1 picks restored at level {lv}");
+        assert_eq!(encode(&back), new_bytes, "re-encodes to LPF2 identically at level {lv}");
+    }
+}
+
+/// T-4910: malformed `LPF2` entries (out-of-range line, share row, non-station node, u32 overflow, station not on the
+/// line, side >= 2, bad slot, duplicate) are counted unread without corrupting `line_plats`, and a truncated `LPF2`
+/// block is refused.
+#[test]
+fn t4910_lpf2_malformed_entries_counted_unread_and_truncated_refused() {
+    use crate::track::net::{PlatformAt, PlatformsAt};
+
+    let mut net = decode(&sample()).unwrap();
+    // Give station 0 explicit platform slots 0 and 1 so `plat_place` resolves slots 0/1 and rejects slot 9.
+    let mut s0 = net.station_data(0).unwrap();
+    s0.at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(1)]);
+    net.set_station(0, Some(s0)).unwrap();
+    // Add a third station not on line 0 and a plain track junction node.
+    let extra_st = net.alloc_node();
+    net.set_node(extra_st, Some(NodeData { x: 500.0, y: 200.0, level: Lv::of(0), flying: false })).unwrap();
+    let mut sd = net.station_data(0).unwrap();
+    sd.id = None;
+    sd.name = "Off".into();
+    net.set_station(extra_st, Some(sd)).unwrap();
+    let plain = net.alloc_node();
+    net.set_node(plain, Some(NodeData { x: 250.0, y: 200.0, level: Lv::of(0), flying: false })).unwrap();
+    // Add a switched share row (line 1 = share 1 of line 0) so we test LPF2 rejecting share rows after LTW2.
+    net.shares_on = true;
+    net.set_line_shares(0, 2).unwrap();
+    let share = net.alloc_line();
+    if net.line_share.len() <= share as usize {
+        net.line_share.resize(share as usize + 1, None);
+    }
+    net.line_share[share as usize] = Some((0, 1));
+    let d0 = net.line_data(0).unwrap();
+    net.set_line(share, Some(d0)).unwrap();
+
+    let base = encode(&net);
+    assert!(!base.windows(4).any(|w| w == b"LPF2"));
+    let with_lpf2 = |entries: &[(u64, &[(u64, u64, u64)])]| -> Vec<u8> {
+        let mut w = W(base.clone());
+        w.0.extend_from_slice(b"LPF2");
+        w.u(entries.len() as u64);
+        for &(line, picks) in entries {
+            w.u(line);
+            w.u(picks.len() as u64);
+            for &(node, side, slot) in picks {
+                w.u(node);
+                w.u(side);
+                w.u(slot);
+            }
+        }
+        w.0
+    };
+    // Valid pick on station 0 (node 0, side 0, slot 0)
+    let valid = with_lpf2(&[(0, &[(0, 0, 0)])]);
+    let (ok_net, ok_unread) = decode_read(&valid).unwrap();
+    assert_eq!(ok_unread, 0);
+    assert_eq!(ok_net.line_plats(0), &[(0, 0, 0)]);
+
+    for (what, bytes, want_unread) in [
+        ("line out of range", with_lpf2(&[(5, &[(0, 0, 0)])]), 1),
+        ("share row line", with_lpf2(&[(1, &[(0, 0, 0)])]), 1),
+        ("node > u32::MAX", with_lpf2(&[(0, &[(1u64 << 32, 0, 0)])]), 1),
+        ("node out of range", with_lpf2(&[(0, &[(99, 0, 0)])]), 1),
+        ("non-station node", with_lpf2(&[(0, &[(plain as u64, 0, 0)])]), 1),
+        ("station not on line", with_lpf2(&[(0, &[(extra_st as u64, 0, 0)])]), 1),
+        ("side >= 2", with_lpf2(&[(0, &[(0, 2, 0)])]), 1),
+        ("slot with no platform", with_lpf2(&[(0, &[(0, 0, 9)])]), 1),
+        ("duplicate (node, side)", with_lpf2(&[(0, &[(0, 0, 0), (0, 0, 1)])]), 1),
+    ] {
+        let (back, unread) = decode_read(&bytes).unwrap();
+        assert_eq!(unread, want_unread, "{what}");
+        if what == "duplicate (node, side)" {
+            assert_eq!(back.line_plats(0), &[(0, 0, 0)], "{what}: first kept");
+        } else {
+            assert!(back.line_plats(0).is_empty(), "{what}: no pick stored");
+        }
+    }
+    assert!(decode_read(&valid[..valid.len() - 1]).is_err(), "truncated LPF2 refused");
+}

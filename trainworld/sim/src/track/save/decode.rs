@@ -1084,6 +1084,34 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LPF2") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            let rail = i < n_lines
+                && net.line_ok(i as u32)
+                && net.line_bus[i].is_none()
+                && net.line_ferry[i].is_none()
+                && !net.is_share(i as u32);
+            for _ in 0..r.u()? {
+                let (node, side, slot) = (r.u()?, r.u()?, r.u()?);
+                // T-4910: a rail line's stop, stand-in (`line_picks`), or exact return stop (`line_back`),
+                // on side 0 or 1, its place on a track there, the first for that station and side.
+                let s = rail
+                    .then(|| u32::try_from(node).ok().filter(|&n| (n as usize) < n_nodes && net.is_station(n)))
+                    .flatten()
+                    .filter(|&n| {
+                        net.line_stops(i as u32).contains(&n)
+                            || net.line_picks(i as u32).iter().any(|x| x.1 == n)
+                            || (net.line_exact[i] && net.line_back[i].as_ref().is_some_and(|b| b.stops.contains(&n)))
+                    });
+                match s.filter(|_| side < 2).and_then(|s| Some((s, plat_place(&net, s, slot)?))) {
+                    Some((s, place)) if !net.line_plats[i].iter().any(|x| (x.0, x.1) == (s, side as u8)) => net.line_plats[i].push((s, side as u8, place)),
+                    _ => unknown += 1,
+                }
+            }
+        }
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }

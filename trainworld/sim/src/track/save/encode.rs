@@ -836,32 +836,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
-    // T-4771: last, after LPX1, only where a line has a platform pick: count, then per such line its index, its count and
-    // per pick its stop's place in the line's stops, the side and the platform's slot (at an anchor its track's slot on
-    // the piece, as tracks are written); a pick on a track no longer there is left out
-    let plats: Vec<(usize, Vec<(usize, u8, u8)>)> = lines
-        .iter()
-        .enumerate()
-        .filter(|(_, &l)| !net.is_share(l))
-        .filter_map(|(i, &l)| {
-            let st = net.line_stops(l);
-            let v: Vec<(usize, u8, u8)> = net.line_plats(l).iter().filter_map(|&(s, side, place)| Some((st.iter().position(|&x| x == s)?, side, plat_slot(net, s, place)?))).collect();
-            (!v.is_empty()).then_some((i, v))
-        })
-        .collect();
-    if !plats.is_empty() {
-        w.0.extend_from_slice(b"LPF1");
-        w.u(plats.len() as u64);
-        for (i, v) in plats {
-            w.u(i as u64);
-            w.u(v.len() as u64);
-            for (j, side, slot) in v {
-                w.u(j as u64);
-                w.u(side as u64);
-                w.u(slot as u64);
-            }
-        }
-    }
+    // T-4771's LPF1 is superseded by LPF2 (T-4910) after LSS1 (keyed by dense node id so stand-ins survive).
     // T-3980: last, after LPF1, only where a rail line is on exact stops: count, then the indices
     let exact: Vec<usize> = lines.iter().enumerate().filter(|(_, &l)| !net.is_share(l) && net.line_exact[l as usize]).map(|(i, _)| i).collect();
     if !exact.is_empty() {
@@ -1205,6 +1180,43 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
                 w.f64(p.l[1]);
                 w.f64(p.v[0]);
                 w.f64(p.v[1]);
+            }
+        }
+    }
+    // T-4910: after LSS1, only where a rail line has a platform pick (replaces LPF1, keying each pick by its station's
+    // dense node id so picks at stand-ins and asymmetric exact return stops survive): count, then per such line its
+    // index, its count and per pick its station's dense node id, the side and the platform's slot (at an anchor its
+    // track's slot on the piece, as tracks are written); a pick on a node or track no longer there is left out.
+    let plats: Vec<(usize, Vec<(u32, u8, u8)>)> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, &l)| !net.is_share(l) && net.line_bus[l as usize].is_none() && net.line_ferry[l as usize].is_none())
+        .filter_map(|(i, &l)| {
+            let st = net.line_stops(l);
+            let picks = net.line_picks(l);
+            let back = net.line_exact[l as usize].then(|| net.line_back[l as usize].as_ref()).flatten();
+            let v: Vec<(u32, u8, u8)> = net
+                .line_plats(l)
+                .iter()
+                .filter_map(|&(s, side, place)| {
+                    let on_line = st.contains(&s) || picks.iter().any(|x| x.1 == s) || back.is_some_and(|b| b.stops.contains(&s));
+                    let nid = on_line.then(|| node_id.get(s as usize).copied().filter(|&v| v != u32::MAX && net.is_station(s))).flatten()?;
+                    Some((nid, side, plat_slot(net, s, place)?))
+                })
+                .collect();
+            (!v.is_empty()).then_some((i, v))
+        })
+        .collect();
+    if !plats.is_empty() {
+        w.0.extend_from_slice(b"LPF2");
+        w.u(plats.len() as u64);
+        for (i, v) in plats {
+            w.u(i as u64);
+            w.u(v.len() as u64);
+            for (nid, side, slot) in v {
+                w.u(nid as u64);
+                w.u(side as u64);
+                w.u(slot as u64);
             }
         }
     }

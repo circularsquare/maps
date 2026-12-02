@@ -559,10 +559,10 @@ pub struct LineData {
     /// one each way. A stop with none is served at its own platform, a run its platform does not serve passing it.
     /// Only stations among `stops`, none naming a stop of the line; saved per stop in the line's stops.
     pub picks: Vec<(u32, u32)>,
-    /// T-4771 (stage 2a of notes/T-4758.md): per stop station and side (its port side, as `ones`) where two or more
-    /// platforms serve that side, the platform its trains stop at, by the place its record names its track
-    /// (`PlatformAt::place`). Renamed with its platform (`PlatformsAt::slots_moved`, `plats_moved`); one per station and
-    /// side, only stations among `stops`, a rail line's alone (`tidy_plats`). Nothing sets one yet. Saved in `LPF1`.
+    /// T-4771, T-4910 (stage 2a of notes/T-4758.md): per stop station (or stand-in in `picks`, or exact return stop)
+    /// and side (its port side, as `ones`) where two or more platforms serve that side, the platform its trains stop at,
+    /// by the place its record names its track (`PlatformAt::place`). Renamed with its platform (`PlatformsAt::slots_moved`,
+    /// `plats_moved`); one per station and side, a rail line's alone (`tidy_plats`). Saved in `LPF2` (legacy `LPF1`).
     pub plats: Vec<(u32, u8, u8)>,
     /// T-4013, T-4333: the stops where riders may only board (`BOARD_ONLY`) or only disembark
     /// (`ALIGHT_ONLY`), packed per direction (`pack_only(run0, run1)`); trains and buses still stop
@@ -682,12 +682,15 @@ impl<'a> StopRules<'a> {
     }
 }
 
-/// T-4771: platform picks (`LineData::plats`) as a line keeps them: a stop station's, on a side 0 or 1, the first for
-/// each station and side.
-pub fn tidy_plats(plats: &[(u32, u8, u8)], stops: &[u32]) -> Vec<(u32, u8, u8)> {
+/// T-4771, T-4910: platform picks (`LineData::plats`) as a line keeps them: a stop station's or one of its stand-ins'
+/// (`picks`), on a side 0 or 1, the first for each station and side.
+pub fn tidy_plats(plats: &[(u32, u8, u8)], stops: &[u32], picks: &[(u32, u32)]) -> Vec<(u32, u8, u8)> {
     let mut out: Vec<(u32, u8, u8)> = vec![];
     for &(s, side, place) in plats {
-        if side < 2 && stops.contains(&s) && !out.iter().any(|x| (x.0, x.1) == (s, side)) {
+        if side < 2
+            && (stops.contains(&s) || picks.iter().any(|x| x.1 == s && stops.contains(&x.0)))
+            && !out.iter().any(|x| (x.0, x.1) == (s, side))
+        {
             out.push((s, side, place));
         }
     }

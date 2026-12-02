@@ -348,7 +348,7 @@ impl Network {
             return None;
         }
         let (fwd, back_stops) = self.way_stops(stops, path, rules, picks)?;
-        let mut plats = self.run_plats(stops, path, rules);
+        let mut plats = self.run_plats(&fwd, path, rules);
         if let Some((own, b)) = back {
             plats.extend(self.run_plats(&own, &b, rules).into_iter().map(|(s, side, p)| (s, side + 2, p)));
         }
@@ -410,6 +410,7 @@ impl Network {
     /// reconcile after an edit and a load sets (notes/T-4758.md "The path wins"). On a 1-stop line with no path yet,
     /// keep valid picks for that stop (T-5140: picking a track on stop #1 of an exact line sticks).
     pub fn plats_now(&self, l: u32) -> Vec<(u32, u8, u8)> {
+        let picks = self.line_picks(l);
         if self.line_ok(l) && self.line_stops(l).len() == 1 && self.line_path(l).is_empty() && !self.line_plats(l).is_empty() {
             let kept: Vec<(u32, u8, u8)> = self
                 .line_plats(l)
@@ -420,16 +421,16 @@ impl Network {
                     sp.len() > 1 && sp.contains(&place)
                 })
                 .collect();
-            return super::net::tidy_plats(&kept, self.line_stops(l));
+            return super::net::tidy_plats(&kept, self.line_stops(l), picks);
         }
         let out: Vec<(u32, u8, u8)> = self.line_places(l).into_iter().filter(|&(s, side, _)| self.side_places(s, side).len() > 1).collect();
         if self.exact_asymmetric(l) {
             if let Some(b) = self.line_back.get(l as usize).and_then(|b| b.as_ref()) {
                 let all: Vec<u32> = self.line_stops(l).iter().chain(&b.stops).copied().collect();
-                return super::net::tidy_plats(&out, &all);
+                return super::net::tidy_plats(&out, &all, picks);
             }
         }
-        super::net::tidy_plats(&out, self.line_stops(l))
+        super::net::tidy_plats(&out, self.line_stops(l), picks)
     }
 
     /// Where rail line `l`'s path and its return run stop at stations whose platforms name their tracks (`run_places`),
@@ -438,12 +439,14 @@ impl Network {
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) {
             return vec![];
         }
-        let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
+        let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
         let back_by_track = self.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)));
-        if !back_by_track && !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
+        let pick_by_track = picks.iter().any(|&(_, m)| self.node_ok(m) && self.by_track(m));
+        if !back_by_track && !pick_by_track && !stops.iter().any(|&s| self.node_ok(s) && self.by_track(s)) {
             return vec![];
         }
-        let mut out = self.run_places(stops, path, rules);
+        let fwd_stops = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
+        let mut out = self.run_places(fwd_stops.as_deref().unwrap_or(stops), path, rules);
         if !self.runs_once(l, stops, path) {
             if let Some((own, back)) = self.back_run(l) {
                 for x in self.run_places(&own, &back, rules) {

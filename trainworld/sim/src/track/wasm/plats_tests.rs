@@ -96,21 +96,21 @@ fn t4771_add_a_track_shifts_picks_with_their_platforms() {
 }
 
 /// Picks at an anchor on X - M, whose keys are out of slot order since Add a track (the new track slot 0, key 2), and
-/// at M by slot: saved by slot, loaded on the same tracks, and written again byte for byte; a game with none writes no
-/// `LPF1`.
+/// at M by slot: saved by slot in `LPF2`, loaded on the same tracks, and written again byte for byte; a game with none
+/// writes no `LPF2`.
 #[test]
 fn t4771_picks_save_by_slot_and_load_on_the_same_tracks() {
     let (mut a, [w, x, m, _, e], _) = by_slot();
     let xm = piece(&a, x, m);
     let s = anchor(&mut a, xm, 1000.0);
     let l = line(&mut a, &[w, s, m, e]);
-    assert!(!save::encode(&a.w.net).windows(4).any(|x| x == b"LPF1"), "none: no block");
+    assert!(!save::encode(&a.w.net).windows(4).any(|x| x == b"LPF2"), "none: no block");
     let keys = places(&a, s);
     let recs = &a.w.net.edge_recs[xm as usize];
     assert!(keys.iter().any(|&k| recs.slot_of(k) != Some(k)), "a key out of slot order: {keys:?} on {recs:?}");
     a.w.net.line_plats[l as usize] = vec![(s, 0, keys[0]), (s, 1, keys[1]), (m, 1, places(&a, m)[1])];
     let bytes = save::encode(&a.w.net);
-    assert!(bytes.windows(4).any(|x| x == b"LPF1"));
+    assert!(bytes.windows(4).any(|x| x == b"LPF2"));
     let (back, unread) = save::decode_read(&bytes).unwrap();
     assert_eq!(unread, 0);
     let slots = |net: &crate::track::net::Network| -> Vec<(u32, u8, Option<u8>)> {

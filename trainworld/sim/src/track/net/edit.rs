@@ -388,9 +388,9 @@ impl Network {
                     vec![]
                 } else if let Some(b) = self.line_back[i].as_ref().filter(|_| self.line_exact[i]) {
                     let all: Vec<u32> = d.stops.iter().chain(&b.stops).copied().collect();
-                    super::tidy_plats(&d.plats, &all)
+                    super::tidy_plats(&d.plats, &all, &self.line_picks[i])
                 } else {
-                    super::tidy_plats(&d.plats, &d.stops)
+                    super::tidy_plats(&d.plats, &d.stops, &self.line_picks[i])
                 };
                 self.line_only[i] = if d.ferry.is_some() {
                     vec![]

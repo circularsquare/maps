@@ -499,9 +499,13 @@ impl TrackApi {
         let n = d.stops.len();
         let places = if side < 2 { net.side_places(station, side) } else { vec![] };
         let want = u8::try_from(place).ok().filter(|p| places.len() > 1 && places.contains(p)).map(|p| (side, p));
-        if let (Some((_, p)), true) = (want, d.stops.contains(&station)) {
-            if !on || !d.plats.contains(&(station, side, p)) {
-                return self.move_pick(id, station, side, p, on, pre_ops, pre_inv);
+        if let Some((_, p)) = want {
+            if d.stops.contains(&station) {
+                if !on || !d.plats.contains(&(station, side, p)) {
+                    return self.move_pick(id, station, side, p, on, pre_ops, pre_inv);
+                }
+            } else if on && d.picks.iter().any(|x| x.1 == station) && !d.plats.contains(&(station, side, p)) {
+                return self.move_pick(id, station, side, p, true, pre_ops, pre_inv);
             }
         }
         let Some(k) = d.stops.iter().position(|&x| x == station) else {
@@ -797,8 +801,9 @@ impl TrackApi {
 /// partner lookup where it stops at the picks, else routed to them).
 pub(super) fn stops_at_pick(net: &Network, id: u32, d: &LineData, station: u32, side: u8, place: u8) -> bool {
     let rules = d.rules(id);
-    let mut now = net.run_plats(&d.stops, &d.path, rules);
-    if let Some((own, back)) = net.back_run_of(&d.stops, &d.path, rules) {
+    let fwd_stops = (!d.picks.is_empty()).then(|| net.way_stops(&d.stops, &d.path, rules, &d.picks).map(|(fwd, _)| fwd)).flatten();
+    let mut now = net.run_plats(fwd_stops.as_deref().unwrap_or(&d.stops), &d.path, rules);
+    if let Some((own, back)) = net.back_run_with(&d.stops, &d.path, rules, &d.picks) {
         for x in net.run_plats(&own, &back, rules) {
             if !now.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
                 now.push(x);

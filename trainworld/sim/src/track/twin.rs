@@ -359,7 +359,7 @@ impl Network {
                 }
             }
         }
-        Ok(super::net::tidy_plats(&out, stops))
+        Ok(super::net::tidy_plats(&out, stops, &[]))
     }
 
     /// Why line `l`, its switch on, runs on fewer tracks than its stops allow; None when all shares
