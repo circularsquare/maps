@@ -1160,3 +1160,180 @@ fn t5003_multi_node_station_counts_all_stop_nodes() {
     assert_eq!(a.line_pairs(l), 1);
     assert!(a.line_pairs_why(l).is_empty());
 }
+
+// ---- T-5004: saves with line shares (`LTW2`) and legacy `LTW1` twin conversion (stage 5 of T-4986)
+
+/// T-5004: the stored Stage 1 `LTW1` saves (`beside.save`, `piece.save`) load with `shares_on = true`
+/// converting the legacy twin to share 1, match `BESIDE_DIGEST` / `PIECE_DIGEST`, write `LTW2` (no `LTW1`)
+/// with share routes omitted, and round-trip save -> load -> save byte for byte.
+#[test]
+fn t5004_old_ltw1_saves_load_as_shares_and_round_trip_to_ltw2() {
+    for (name, old_bytes) in SAVES {
+        assert!(old_bytes.windows(4).any(|w| w == b"LTW1"), "{name}: fixture uses LTW1");
+        assert!(!old_bytes.windows(4).any(|w| w == b"LTW2"), "{name}: fixture has no LTW2");
+
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.w.net.shares_on = true;
+        assert!(a.load(old_bytes), "{name}: load old LTW1 save");
+        let l = a.w.net.player_lines().next().unwrap();
+        let shares_a = a.w.net.line_shares(l);
+        assert_eq!(shares_a.len(), 2, "{name}: 2 shares");
+        let t = shares_a[1];
+        assert_eq!(a.w.net.line_share_of(t), Some((l, 1)), "{name}: legacy twin converted to share 1");
+        assert_eq!(a.w.net.line_twin_of(t), Twin::None, "{name}: Twin::Of cleared");
+        assert_eq!(a.w.net.line_share_n(l), 2, "{name}: parent share count 2");
+
+        // Saving writes LTW2 (no LTW1) and omits share 1's route from the file
+        let saved1 = a.save();
+        assert!(saved1.windows(4).any(|w| w == b"LTW2"), "{name}: writes LTW2");
+        assert!(!saved1.windows(4).any(|w| w == b"LTW1"), "{name}: does not write LTW1");
+        assert_eq!(TrackApi::save_unread(&saved1), 0, "{name}: LTW2 save read whole");
+        let (net_bytes, _) = super::saves::split_eras(&saved1);
+        let (decoded, unread) = save::decode_read(net_bytes).unwrap();
+        assert_eq!(unread, 0, "{name}");
+        assert!(decoded.line_stops(t).is_empty() && decoded.line_path(t).is_empty(), "{name}: share route omitted in LTW2");
+        assert_eq!(save::encode(&decoded), net_bytes, "{name}: decode->encode byte-identical");
+
+        // Loading the LTW2 save rebuilds share 1's route, keeps the exact slot id, and re-saves byte-for-byte
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        b.w.net.shares_on = true;
+        assert!(b.load(&saved1), "{name}: load LTW2 save");
+        assert_eq!(b.w.net.line_shares(l), shares_a, "{name}: share slot id preserved across save/load");
+        assert_eq!(b.w.net.line_stops(t), a.w.net.line_stops(t), "{name}: share stops rebuilt");
+        assert_eq!(b.w.net.line_path(t), a.w.net.line_path(t), "{name}: share path rebuilt");
+        assert_eq!(b.w.net.line_plats(t), a.w.net.line_plats(t), "{name}: share plats rebuilt");
+        assert_eq!(b.w.net.line_back[t as usize], a.w.net.line_back[t as usize], "{name}: share return rebuilt");
+        let saved2 = b.save();
+        assert_eq!(saved2, saved1, "{name}: save -> load -> save byte for byte");
+
+        // Digest matches Stage 1 baseline identically
+        assert_eq!(digest_of(b, l, name), if name == "beside" { BESIDE_DIGEST } else { PIECE_DIGEST }, "{name}: digest parity");
+    }
+}
+
+/// T-5004: a 6-track 3-share line (plus an interleaved line and a `shares = 1` switched-alone line) with
+/// rates (`LRT1`), phases (`LPH1`), weekends (`LWE1`/`LWP1`), 5 rows + custom hours (`LPD1`/`LHR1`),
+/// held offsets (`LOF1`), moved trains on all 3 shares (`LMV1`), boarding-only stops (`LBO2`), platform picks
+/// (`LPF1`), headways (`LAU1`), and build days (`LBD1`) round-trips save -> load -> save byte for byte.
+#[test]
+fn t5004_six_track_three_shares_save_load_save_byte_identical() {
+    use crate::track::params::HIGH;
+
+    let (mut a, l, stops, _) = multi_track_line(6, 6);
+    a.set_game_day(5);
+    // Add an interleaved normal line and a second 2-track stretch with a switched-alone line (`shares = 1`)
+    let other = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(other, &stops, 2, 2, 2, 30.0, 180.0, 0, 0x00ff00, "O".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 400.0, 0.0, 0.0, 0.0, 2000.0, 400.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let s_a = station(&mut a, 500.0, 400.0, "AloneA");
+    let s_b = station(&mut a, 1500.0, 400.0, "AloneB");
+    let alone = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(alone, &[s_a, s_b], 4, 2, 2, 30.0, 180.0, 0, 0x0000ff, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_pairs(alone, true), 0, "{}", a.issues());
+    assert_eq!(a.line_pairs(alone), 2, "alone runs on 1 share");
+    assert_eq!(a.w.net.line_share_n(alone), 1);
+
+    // Turn shares ON for the 6-track line (creates 2 share slots after `alone`: interleaved IDs!)
+    assert_eq!(a.set_line_pairs(l, true), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let shares = a.w.net.line_shares(l);
+    assert_eq!(shares.len(), 3, "3 shares on 6 tracks: {shares:?}");
+    let (s1, s2) = (shares[1], shares[2]);
+    assert!(s1 > alone && s2 > s1, "share slots interleaved after other lines");
+
+    // First test 3-row shared line in a 5-row game (LPD1 extra slots preserved across share route rebuild on load)
+    assert_eq!(a.set_line_periods(other, 5), 0, "{}", a.issues());
+    let saved_mix = a.save();
+    assert!(saved_mix.windows(4).any(|w| w == b"LPD1") && saved_mix.windows(4).any(|w| w == b"LTW2"));
+    assert_eq!(TrackApi::save_unread(&saved_mix), 0);
+    let mut bm = TrackApi::new(-73.985, 40.758, true);
+    bm.w.net.shares_on = true;
+    assert!(bm.load(&saved_mix));
+    assert_eq!(bm.w.net.line_tph[s1 as usize], a.w.net.line_tph[s1 as usize], "3-row share slots 0..5 preserved in 5-row game");
+    assert_eq!(bm.w.net.line_tph[s2 as usize], a.w.net.line_tph[s2 as usize]);
+    assert_eq!(bm.save(), saved_mix, "3-row share in 5-row game save->load->save byte-identical");
+
+    // Exercise LWE1/LWP1, LPD1/LHR1, LBO2, LPF1, LOF1, LMV1, LBD1
+    assert_eq!(a.set_line_periods(l, 5), 0, "{}", a.issues());
+    assert_eq!(a.set_line_hours(l, vec![6, 10, 15, 20, 23]), 0, "{}", a.issues());
+    assert_eq!(a.set_line_weekend_counts(l, 6, 3, 3), 0, "{}", a.issues());
+    assert_eq!(a.set_stop_only(l, stops[0], crate::track::net::pack_only(crate::track::net::BOARD_ONLY, 0)), 0, "{}", a.issues());
+    // Move one train on each of share 0, share 1 and share 2
+    let stride = a.line_trip_stride() as usize;
+    let t0 = 2.0 * 86400.0 + 8.0 * 3600.0;
+    let t1 = t0 + 3600.0;
+    let trips = a.line_trips(l, t0, t1);
+    let p_per_line = (2 * crate::track::params::SLOTS * crate::track::timing::PROFILE_VARS) as u32;
+    let p_per_run = (crate::track::params::SLOTS * crate::track::timing::PROFILE_VARS) as u32;
+    for (k, &slot_id) in shares.iter().enumerate() {
+        let trip = trips.chunks(stride).find(|c| (c[0] as u32) / p_per_line == slot_id).expect("share trip");
+        let run = ((trip[0] as u32) / p_per_run) % 2;
+        let dep = trip[4];
+        let delta = [20.0, 30.0, -25.0][k];
+        assert_eq!(a.move_train_share(l, k as u32, run, dep, delta), 0, "move share {k}: {}", a.move_refusal_share(l, k as u32, run, dep, delta));
+    }
+    assert_eq!(a.line_move_count(l), 3, "moves stored on all 3 shares");
+    // Held weekday & weekend offsets on parent and share slots
+    a.w.net.line_offset.resize(a.w.net.line_count(), [None; crate::track::params::SLOTS]);
+    a.w.net.line_offset_rest.resize(a.w.net.line_count(), [None; crate::track::params::SLOTS]);
+    a.w.net.line_hold_rest.resize(a.w.net.line_count(), [0.0; crate::track::params::SLOTS]);
+    a.w.net.line_offset[s1 as usize][HIGH] = Some(12.5);
+    a.w.net.line_offset_rest[s2 as usize][HIGH] = Some(-18.0);
+    a.w.net.line_hold_rest[s2 as usize][HIGH] = 60.0;
+
+    let saved1 = a.save();
+    for tag in [b"LTW2", b"LRT1", b"LPH1", b"LOF1", b"LMV1", b"LWE1", b"LWP1", b"LPD1", b"LHR1", b"LBO2", b"LBD1"] {
+        assert!(saved1.windows(4).any(|w| w == tag), "expected block {}", std::str::from_utf8(tag).unwrap());
+    }
+    assert!(!saved1.windows(4).any(|w| w == b"LTW1"), "no LTW1 when shares_on");
+    assert_eq!(TrackApi::save_unread(&saved1), 0, "saved1 read whole");
+
+    let (net_bytes, _) = super::saves::split_eras(&saved1);
+    let (decoded, unread) = save::decode_read(net_bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert!(decoded.line_stops(s1).is_empty() && decoded.line_path(s1).is_empty());
+    assert!(decoded.line_stops(s2).is_empty() && decoded.line_path(s2).is_empty());
+    assert_eq!(save::encode(&decoded), net_bytes);
+
+    let mut b = TrackApi::new(-73.985, 40.758, true);
+    b.w.net.shares_on = true;
+    assert!(b.load(&saved1), "load LTW2 save");
+    assert_eq!(b.w.net.line_shares(l), shares, "share slot ids preserved");
+    assert_eq!(b.line_pairs(l), 1);
+    assert_eq!(b.line_pairs(alone), 2);
+    assert_eq!(b.w.net.line_share_n(alone), 1);
+    assert_eq!(b.line_move_count(l), 3, "all 3 share moves preserved");
+    for &s in &shares {
+        assert_eq!(b.w.net.line_stops(s), a.w.net.line_stops(s), "stops for {s}");
+        assert_eq!(b.w.net.line_path(s), a.w.net.line_path(s), "path for {s}");
+        assert_eq!(b.w.net.line_plats(s), a.w.net.line_plats(s), "plats for {s}");
+        assert_eq!(b.w.net.line_back[s as usize], a.w.net.line_back[s as usize], "back for {s}");
+        assert_eq!(b.w.net.line_tph[s as usize], a.w.net.line_tph[s as usize], "tph for {s}");
+        assert_eq!(b.w.net.line_tph_rest[s as usize], a.w.net.line_tph_rest[s as usize], "rest tph for {s}");
+        assert_eq!(b.w.net.line_phase_of(s), a.w.net.line_phase_of(s), "phase for {s}");
+        assert_eq!(b.w.net.line_phase_rest_of(s), a.w.net.line_phase_rest_of(s), "rest phase for {s}");
+        assert_eq!(b.w.net.stored_moves(s as usize), a.w.net.stored_moves(s as usize), "moves for {s}");
+    }
+    assert_eq!(b.w.net.offset_at(s1, HIGH), Some(12.5));
+    assert_eq!(b.w.net.offset_rest_at(s2, HIGH), Some(-18.0));
+    assert_eq!(b.w.net.line_hold_rest[s2 as usize][HIGH], 60.0);
+    assert_eq!(b.line_totals(l), a.line_totals(l));
+    assert_eq!(b.line_rows(l), a.line_rows(l));
+    assert_eq!(b.line_tph_rest(l), a.line_tph_rest(l));
+    assert_eq!(b.save(), saved1, "save -> load -> save byte for byte (count mode)");
+
+    // Headway mode (LAU1) + deleting an earlier line (dense renumbering) -> save -> load -> save byte for byte
+    assert_eq!(b.set_auto_headway(l, 300, 600, 1200), 0, "{}", b.issues());
+    assert_eq!(b.remove_line(other), 0, "{}", b.issues());
+    let saved_hw1 = b.save();
+    assert!(saved_hw1.windows(4).any(|w| w == b"LAU1") && saved_hw1.windows(4).any(|w| w == b"LTW2"));
+    assert_eq!(TrackApi::save_unread(&saved_hw1), 0);
+    let mut c = TrackApi::new(-73.985, 40.758, true);
+    c.w.net.shares_on = true;
+    assert!(c.load(&saved_hw1));
+    assert_eq!(c.w.net.line_shares(l).len(), 3);
+    for k in 0..3 {
+        assert!((c.line_totals(l)[3 + k] - b.line_totals(l)[3 + k]).abs() < 1e-9);
+    }
+    assert_eq!(c.save(), saved_hw1, "save -> load -> save byte for byte (headway + renumbered ids)");
+}

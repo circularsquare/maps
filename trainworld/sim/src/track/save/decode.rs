@@ -981,6 +981,65 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LTW2") {
+        r.1 += 4;
+        if net.line_share.len() < n_lines {
+            net.line_share.resize(n_lines, None);
+        }
+        if net.line_share_count.len() < n_lines {
+            net.line_share_count.resize(n_lines, 0);
+        }
+        for _ in 0..r.u()? {
+            let (i, n) = (r.ux()?, r.u()?);
+            let ok = i < n_lines
+                && net.line_ok(i as u32)
+                && net.line_bus[i].is_none()
+                && net.line_ferry[i].is_none()
+                && (1..=u8::MAX as u64).contains(&n)
+                && net.line_share_count[i] == 0;
+            if ok {
+                let n = n as u8;
+                net.line_share_count[i] = n;
+                net.line_twin[i] = Twin::Parent { split: n > 1 };
+                if net.daily_of(i).is_some() {
+                    net.set_daily(i, None);
+                    unknown += 1;
+                }
+            } else {
+                unknown += 1;
+            }
+        }
+        for _ in 0..r.u()? {
+            let (i, p, k) = (r.ux()?, r.ux()?, r.u()?);
+            let ok = i < n_lines
+                && p < n_lines
+                && i != p
+                && net.line_ok(i as u32)
+                && net.line_ok(p as u32)
+                && net.line_bus[i].is_none()
+                && net.line_ferry[i].is_none()
+                && net.line_bus[p].is_none()
+                && net.line_ferry[p].is_none()
+                && net.line_share_count[i] == 0
+                && net.line_share_count[p] > 0
+                && (1..net.line_share_count[p] as u64).contains(&k)
+                && net.line_share[i].is_none()
+                && !net.line_share.iter().any(|s| *s == Some((p as u32, k as u8)));
+            if ok {
+                net.line_share[i] = Some((p as u32, k as u8));
+                net.line_twin[i] = Twin::None;
+                if net.line_exact[i] || !net.line_vias[i].is_empty() || net.daily_of(i).is_some() {
+                    net.line_exact[i] = false;
+                    net.line_vias[i].clear();
+                    net.set_daily(i, None);
+                    unknown += 1;
+                }
+            } else {
+                unknown += 1;
+            }
+        }
+        net.refresh_mix();
+    }
     for l in manual {
         fold_manual(&mut net, l);
     }

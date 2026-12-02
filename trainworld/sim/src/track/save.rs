@@ -73,7 +73,11 @@ use encode::body;
 /// keeps that pacing, and without the block it paces them again (T-2973).
 /// A trailing `LTW1` block (T-3333) gives the lines run on both pairs of quad track and their hidden
 /// twins (count, then index and kind: 1 a line on one pair for now, 2 on both, 3 a twin, then its
-/// line's index); without it no line has one.
+/// line's index); without it no line has one. Superseded when line shares are used by `LTW2`
+/// (T-5004, after `LRW2`): count and `(index, shares)` for each switched player line (`shares >= 1`),
+/// then count and `(index, parent, k)` for each derived share row (`k >= 1`); share rows omit
+/// stops, picks, path, return run and stop-indexed blocks (rebuilt on load) while keeping their
+/// rates, phases, offsets, weekends and moved trains in the existing per-line blocks.
 /// A trailing `LPS1` block (T-3405) gives the pieces of track with a speed limit of their own (count,
 /// then edge index and km/h); without it none has one.
 /// A trailing `LWE1` block (T-3521) gives the lines whose weekends are other than the default
@@ -265,7 +269,7 @@ pub fn is_newer_magic(bytes: &[u8]) -> bool {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 58] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1", b"LFC1", b"LMP1", b"LBO2", b"LEX1", b"LRW2"];
+pub const BLOCKS: [&[u8; 4]; 59] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1", b"LFC1", b"LMP1", b"LBO2", b"LEX1", b"LRW2", b"LTW2"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer

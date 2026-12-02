@@ -104,6 +104,8 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     }
     // T-3954: kept returns name the same ids
     out.line_back = net.line_back.clone();
+    out.line_share = net.line_share.clone();
+    out.line_share_count = net.line_share_count.clone();
     out.only_sets = net.only_sets.clone();
     out.next_line_number = net.next_line_number;
     out.links = net.links.clone();

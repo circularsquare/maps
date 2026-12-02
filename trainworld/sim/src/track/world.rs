@@ -2563,7 +2563,7 @@ impl TrackWorld {
                     inv = Op::Batch(vec![inv2, inv]);
                 }
             }
-            self.sync_shares(false, None);
+            self.sync_shares(false, None, false);
             return Ok(inv);
         }
         let ops = self.twin_ops();
@@ -3688,7 +3688,7 @@ impl TrackWorld {
                     }
                 }
             }
-            self.sync_shares(true, Some((&mut t, &mut der)));
+            self.sync_shares(true, Some((&mut t, &mut der)), false);
         }
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
         // near again later join as any two stations do
@@ -4043,12 +4043,12 @@ impl TrackWorld {
             let t = self.net.take_touch();
             self.net.derive(&t);
         }
-        self.sync_shares(true, None);
+        self.sync_shares(true, None, self.net.rates_from_save);
     }
 
     /// T-5003: make, update or remove derived share slots (`Network::line_share`) for every player line
     /// with the switch on, outside the undo history. Called at the end of every edit, undo, redo, load and flip.
-    fn sync_shares(&mut self, eager_spread: bool, out: Option<(&mut super::net::Touch, &mut super::net::Derived)>) {
+    fn sync_shares(&mut self, eager_spread: bool, out: Option<(&mut super::net::Touch, &mut super::net::Derived)>, preserve_rates: bool) {
         if !self.net.shares_on {
             return;
         }
@@ -4098,7 +4098,11 @@ impl TrackWorld {
                                 changed = true;
                             }
                         } else if was.as_ref() != Some(&want) {
+                            let saved_tph = self.net.line_tph[s as usize];
                             if self.net.set_line(s, Some(want)).is_ok() {
+                                if preserve_rates && same_count {
+                                    self.net.line_tph[s as usize] = saved_tph;
+                                }
                                 changed = true;
                                 let back = self.net.back_to_keep(s);
                                 let _ = self.net.set_back(s, back);

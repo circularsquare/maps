@@ -753,3 +753,174 @@ fn saves_from_before_the_boarding_only_block_load() {
     assert_eq!(net.line_only(l), &[(a, k)]);
     assert_eq!(net.station_data(st).unwrap().road, Some(0.5f32 as f64));
 }
+
+/// T-5004: `LTW2` stores each switched player line's share count and each share row's `(parent, k)`.
+/// Share rows omit their route (`stops`, `picks`, `path`, `line_back`, `LPF1`, `LOS1`, `LBO2`) while
+/// preserving rates, phases, splits, pacing, weekends, offsets and moved trains through the per-line blocks.
+#[test]
+fn ltw2_round_trips_and_omits_share_routes() {
+    use super::super::net::{pack_only, RoutedBack};
+    use super::super::twin::Twin;
+
+    let mut net = decode(&sample()).unwrap();
+    net.shares_on = true;
+    let base_line = net.line_data(0).unwrap();
+    // Line 0: switched player line with 3 shares; lines 1 and 2: share slots (0, 1) and (0, 2); line 3: switched alone (shares = 1)
+    let mut p0 = base_line.clone();
+    p0.twin = Twin::Parent { split: true };
+    p0.only = vec![(0, pack_only(BOARD_ONLY, 0))];
+    p0.ones = vec![(1, 0)];
+    net.set_line(0, Some(p0)).unwrap();
+    net.set_line_shares(0, 3).unwrap();
+
+    for k in 1..=2u8 {
+        let s = net.alloc_line();
+        if net.line_share.len() <= s as usize {
+            net.line_share.resize(s as usize + 1, None);
+        }
+        net.line_share[s as usize] = Some((0, k));
+        let mut sd = base_line.clone();
+        sd.only = vec![(0, pack_only(BOARD_ONLY, 0))];
+        sd.ones = vec![(1, 0)];
+        net.set_line(s, Some(sd)).unwrap();
+        net.line_back[s as usize] = Some(RoutedBack { stops: vec![1, 0], path: vec![net.entry_for(0, 1)] });
+    }
+    let alone = net.alloc_line();
+    let mut p3 = base_line.clone();
+    p3.name = "Alone".into();
+    p3.twin = Twin::Parent { split: false };
+    net.set_line(alone, Some(p3)).unwrap();
+    net.set_line_shares(alone, 1).unwrap();
+
+    // Populate per-line blocks on share slots 1 and 2 (LRT1, LPH1, LSP1, LPC1, LWE1, LWP1, LOF1, LMV1)
+    net.rates_settled = true;
+    net.rest_solved = true;
+    net.line_tph[1] = net.rows_in([6.25, 4.5, 2.0], 0.0);
+    net.line_tph[2] = net.rows_in([6.0, 4.25, 1.75], 0.0);
+    net.line_tph_rest[1] = net.rows_in([3.5, 2.5, 1.5], 0.0);
+    net.line_tph_rest[2] = net.rows_in([3.25, 2.25, 1.25], 0.0);
+    net.line_weekend[0].counts = Some([2, 2, 1]);
+    net.line_weekend[1].counts = Some([2, 2, 1]);
+    net.line_weekend[2].counts = Some([2, 2, 1]);
+    net.line_phase = vec![[0.0; SLOTS]; 4];
+    net.line_phase[1] = net.rows_in([120.0, 240.0, 360.0], 0.0);
+    net.line_phase[2] = net.rows_in([240.0, 480.0, 720.0], 0.0);
+    net.line_split = vec![[0.5; SLOTS]; 4];
+    net.line_split[1] = net.rows_in([0.4, 0.5, 0.6], 0.5);
+    net.line_pace = vec![[0.0; SLOTS]; 4];
+    net.line_pace[2] = net.rows_in([300.0, 0.0, 0.0], 0.0);
+    net.line_phase_rest = net.line_phase.clone();
+    net.line_phase_rest[1][HIGH] = 150.0;
+    net.line_split_rest = net.line_split.clone();
+    net.line_pace_rest = net.line_pace.clone();
+    net.line_offset = vec![[None; SLOTS]; 4];
+    net.line_offset[1][HIGH] = Some(15.0);
+    net.line_offset_rest = vec![[None; SLOTS]; 4];
+    net.line_hold_rest = vec![[0.0; SLOTS]; 4];
+    net.line_offset_rest[2][HIGH] = Some(-20.0);
+    net.line_hold_rest[2][HIGH] = 45.0;
+    let m1 = vec![Move::new(0, 8.0 * 3600.0, 30.0, MoveKind::Own, WEEKDAYS as u8)];
+    let m2 = vec![Move::new(1, 9.5 * 3600.0, -45.0, MoveKind::With, WEEKEND as u8)];
+    net.set_stored_moves(1, m1.clone());
+    net.set_stored_moves(2, m2.clone());
+    net.line_autospace = vec![false, true, false, false];
+
+    let bytes = encode(&net);
+    assert!(bytes.windows(4).any(|w| w == b"LTW2"), "LTW2 written");
+    assert!(!bytes.windows(4).any(|w| w == b"LTW1"), "LTW1 not written when shares are used");
+
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.line_share_count, vec![3, 0, 0, 1]);
+    assert_eq!(back.line_share, vec![None, Some((0, 1)), Some((0, 2)), None]);
+    assert_eq!(back.line_twin_of(0), Twin::Parent { split: true });
+    assert_eq!(back.line_twin_of(1), Twin::None);
+    assert_eq!(back.line_twin_of(2), Twin::None);
+    assert_eq!(back.line_twin_of(3), Twin::Parent { split: false });
+
+    // Share routes omitted from the file; player line routes kept
+    assert_eq!(back.line_stops(0), &[0, 1]);
+    assert!(!back.line_path(0).is_empty());
+    assert_eq!(back.line_only(0), net.line_only(0));
+    assert_eq!(back.line_ones(0), net.line_ones(0));
+    for s in [1u32, 2] {
+        assert!(back.line_stops(s).is_empty(), "share {s} stops omitted");
+        assert!(back.line_path(s).is_empty(), "share {s} path omitted");
+        assert!(back.line_plats(s).is_empty(), "share {s} plats omitted");
+        assert!(back.line_ones(s).is_empty(), "share {s} ones omitted");
+        assert!(back.line_only(s).is_empty(), "share {s} only omitted");
+        assert!(back.line_back[s as usize].is_none(), "share {s} return omitted");
+    }
+
+    // Per-line blocks preserved on share slots
+    assert_eq!(back.line_tph[1], net.line_tph[1]);
+    assert_eq!(back.line_tph[2], net.line_tph[2]);
+    assert_eq!(back.line_tph_rest[1], net.line_tph_rest[1]);
+    assert_eq!(back.line_tph_rest[2], net.line_tph_rest[2]);
+    assert_eq!(back.line_phase[1], net.line_phase[1]);
+    assert_eq!(back.line_phase[2], net.line_phase[2]);
+    assert_eq!(back.line_split[1], net.line_split[1]);
+    assert_eq!(back.line_pace[2], net.line_pace[2]);
+    assert_eq!(back.line_phase_rest[1][HIGH], 150.0);
+    assert_eq!(back.offset_at(1, HIGH), Some(15.0));
+    assert_eq!(back.offset_rest_at(2, HIGH), Some(-20.0));
+    assert_eq!(back.line_hold_rest[2][HIGH], 45.0);
+    assert_eq!(&*back.stored_moves(1), &*m1);
+    assert_eq!(&*back.stored_moves(2), &*m2);
+    assert!(back.autospace(1) && !back.autospace(2));
+
+    // Re-encoding the decoded network (even with shares_on = false) is byte-for-byte identical
+    assert_eq!(encode(&back), bytes);
+
+    // Frame conversion preserves LTW2
+    let lcc = convert_frame(&bytes, FrameKind::Lcc).unwrap();
+    let (lcc_net, lcc_unread) = decode_read(&lcc).unwrap();
+    assert_eq!(lcc_unread, 0);
+    assert_eq!(lcc_net.line_share_count, back.line_share_count);
+    assert_eq!(lcc_net.line_share, back.line_share);
+}
+
+/// T-5004: malformed `LTW2` records are counted as unread rather than corrupting share invariants,
+/// and a truncated `LTW2` block is refused.
+#[test]
+fn ltw2_malformed_entries_are_counted_unread_and_truncated_refused() {
+    let mut net = decode(&sample()).unwrap();
+    let d = net.line_data(0).unwrap();
+    let l1 = net.alloc_line();
+    net.set_line(l1, Some(d)).unwrap();
+    let base = encode(&net);
+    let with_ltw2 = |parents: &[(u64, u64)], shares: &[(u64, u64, u64)]| {
+        let mut w = W(base.clone());
+        w.0.extend_from_slice(b"LTW2");
+        w.u(parents.len() as u64);
+        for &(i, n) in parents {
+            w.u(i);
+            w.u(n);
+        }
+        w.u(shares.len() as u64);
+        for &(i, p, k) in shares {
+            w.u(i);
+            w.u(p);
+            w.u(k);
+        }
+        w.0
+    };
+    assert_eq!(decode_read(&with_ltw2(&[(0, 2)], &[(1, 0, 1)])).unwrap().1, 0, "valid");
+    for (what, bytes) in [
+        ("shares == 0", with_ltw2(&[(0, 0)], &[])),
+        ("shares > u8::MAX", with_ltw2(&[(0, 256)], &[])),
+        ("parent out of range", with_ltw2(&[(5, 2)], &[])),
+        ("duplicate parent", with_ltw2(&[(0, 2), (0, 2)], &[])),
+        ("share k == 0", with_ltw2(&[(0, 2)], &[(1, 0, 0)])),
+        ("share k >= shares", with_ltw2(&[(0, 2)], &[(1, 0, 2)])),
+        ("share self-parent", with_ltw2(&[(0, 2)], &[(0, 0, 1)])),
+        ("share parent not switched", with_ltw2(&[], &[(1, 0, 1)])),
+        ("share index out of range", with_ltw2(&[(0, 2)], &[(5, 0, 1)])),
+        ("share also a parent", with_ltw2(&[(0, 2), (1, 1)], &[(1, 0, 1)])),
+        ("duplicate (parent, k)", with_ltw2(&[(0, 3)], &[(1, 0, 1), (1, 0, 1)])),
+    ] {
+        assert!(decode_read(&bytes).unwrap().1 > 0, "{what}");
+    }
+    let valid = with_ltw2(&[(0, 2)], &[(1, 0, 1)]);
+    assert!(decode_read(&valid[..valid.len() - 1]).is_err(), "truncated LTW2 refused");
+}

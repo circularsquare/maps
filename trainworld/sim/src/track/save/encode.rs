@@ -83,9 +83,12 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     } else {
         body_at(&mut w, net, &nodes, &edges, &node_id, level, auto_xos);
     }
+    let use_ltw2 = net.shares_on
+        || lines.iter().any(|&l| net.is_share(l) || net.line_share_count.get(l as usize).copied().unwrap_or(0) > 0);
     w.u(lines.len() as u64);
     for &l in &lines {
         let d = net.line_data(l).unwrap();
+        let share = net.is_share(l);
         w.s(&d.name);
         w.u(d.colour as u64);
         for t in if d.trains.is_some() { [0.0; 3] } else { d.tph } {
@@ -96,6 +99,15 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
         w.tenth(d.dwell_s);
         w.tenth(d.turnaround_s);
         w.u(d.cars as u64);
+        // T-5004: a derived share row's stops, picks, path and return run are rebuilt from its parent on load.
+        if share {
+            w.u(0);
+            w.u(0);
+            if !old {
+                w.u(0);
+            }
+            continue;
+        }
         w.u(d.stops.len() as u64);
         let mut prev = 0i64;
         for &s in &d.stops {
@@ -412,20 +424,22 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             for x in p { w.u(x.to_bits() as u64); }
         }
     }
-    // T-3333: lines run on both pairs and their twins
-    let index_of = |l: u32| lines.iter().position(|&x| x == l);
-    let twins: Vec<(usize, u64, usize)> = lines.iter().enumerate().filter_map(|(i, &l)| match net.line_twin_of(l) {
-        Twin::None => None,
-        Twin::Parent { split } => Some((i, 1 + split as u64, 0)),
-        Twin::Of(p) => index_of(p).map(|j| (i, 3, j)),
-    }).collect();
-    if !twins.is_empty() {
-        w.0.extend_from_slice(b"LTW1");
-        w.u(twins.len() as u64);
-        for (i, kind, j) in twins {
-            w.u(i as u64);
-            w.u(kind);
-            if kind == 3 { w.u(j as u64); }
+    // T-3333: lines run on both pairs and their twins (superseded by LTW2 when line shares are used, T-5004)
+    if !use_ltw2 {
+        let index_of = |l: u32| lines.iter().position(|&x| x == l);
+        let twins: Vec<(usize, u64, usize)> = lines.iter().enumerate().filter_map(|(i, &l)| match net.line_twin_of(l) {
+            Twin::None => None,
+            Twin::Parent { split } => Some((i, 1 + split as u64, 0)),
+            Twin::Of(p) => index_of(p).map(|j| (i, 3, j)),
+        }).collect();
+        if !twins.is_empty() {
+            w.0.extend_from_slice(b"LTW1");
+            w.u(twins.len() as u64);
+            for (i, kind, j) in twins {
+                w.u(i as u64);
+                w.u(kind);
+                if kind == 3 { w.u(j as u64); }
+            }
         }
     }
     let limited: Vec<(usize, u16)> = edges.iter().enumerate().filter(|(_, &e)| net.edge_limit[e as usize] > 0).map(|(i, &e)| (i, net.edge_limit[e as usize])).collect();
@@ -471,7 +485,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
         }
     }
     // T-3711: after LWE1; each one-way stop as its place in the line's stops, so no node ids
-    let ones: Vec<(usize, Vec<(usize, u8)>)> = lines.iter().enumerate().filter_map(|(i, &l)| {
+    let ones: Vec<(usize, Vec<(usize, u8)>)> = lines.iter().enumerate().filter(|(_, &l)| !net.is_share(l)).filter_map(|(i, &l)| {
         let st = net.line_stops(l);
         let v: Vec<(usize, u8)> = net.line_ones(l).iter().filter_map(|&(s, w)| st.iter().position(|&x| x == s).map(|j| (j, w))).collect();
         (!v.is_empty()).then_some((i, v))
@@ -828,6 +842,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     let plats: Vec<(usize, Vec<(usize, u8, u8)>)> = lines
         .iter()
         .enumerate()
+        .filter(|(_, &l)| !net.is_share(l))
         .filter_map(|(i, &l)| {
             let st = net.line_stops(l);
             let v: Vec<(usize, u8, u8)> = net.line_plats(l).iter().filter_map(|&(s, side, place)| Some((st.iter().position(|&x| x == s)?, side, plat_slot(net, s, place)?))).collect();
@@ -848,7 +863,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
         }
     }
     // T-3980: last, after LPF1, only where a rail line is on exact stops: count, then the indices
-    let exact: Vec<usize> = lines.iter().enumerate().filter(|(_, &l)| net.line_exact[l as usize]).map(|(i, _)| i).collect();
+    let exact: Vec<usize> = lines.iter().enumerate().filter(|(_, &l)| !net.is_share(l) && net.line_exact[l as usize]).map(|(i, _)| i).collect();
     if !exact.is_empty() {
         w.0.extend_from_slice(b"LXS1");
         w.u(exact.len() as u64);
@@ -859,6 +874,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     let vias: Vec<(usize, Vec<[u64; 4]>)> = lines
         .iter()
         .enumerate()
+        .filter(|(_, &l)| !net.is_share(l))
         .filter_map(|(i, &l)| {
             let st = net.line_stops(l);
             let v: Vec<[u64; 4]> = net
@@ -1000,7 +1016,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     }
     // T-4333: after LMP1, only where some rail or bus line has per-direction boarding-only or disembarking-only stops:
     // count, then per line its index, its count and per stop its place in the line's stops (or bus plan) and packed kind
-    let only2: Vec<(usize, Vec<(usize, u8)>)> = lines.iter().enumerate().filter_map(|(i, &l)| {
+    let only2: Vec<(usize, Vec<(usize, u8)>)> = lines.iter().enumerate().filter(|(_, &l)| !net.is_share(l)).filter_map(|(i, &l)| {
         let lo = net.line_only(l);
         if net.line_ferry[l as usize].is_some() {
             return None;
@@ -1039,6 +1055,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     let daily: Vec<(usize, &crate::track::daily::DailySchedule)> = lines
         .iter()
         .enumerate()
+        .filter(|(_, &l)| !net.is_share(l))
         .filter_map(|(i, &l)| net.daily_of(l as usize).map(|d| (i, d.as_ref())))
         .collect();
     if !daily.is_empty() {
@@ -1068,6 +1085,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     let back_vias: Vec<(usize, Vec<[u64; 4]>)> = lines
         .iter()
         .enumerate()
+        .filter(|(_, &l)| !net.is_share(l))
         .filter_map(|(i, &l)| {
             if !net.line_vias(l).iter().any(|v| v.run == 1) {
                 return None;
@@ -1106,6 +1124,44 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.u(v.len() as u64);
             for x in v {
                 x.iter().for_each(|&n| w.u(n));
+            }
+        }
+    }
+    // T-5004: after LRW2, when line shares are used: each switched player line's share count (`shares >= 1`),
+    // then each derived share row's index, parent player line index and share index `k >= 1`.
+    if use_ltw2 {
+        let share_parents: Vec<(usize, u8)> = lines
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &l)| {
+                if net.is_share(l) {
+                    return None;
+                }
+                let n = net.line_share_n(l);
+                (n > 0).then_some((i, n))
+            })
+            .collect();
+        let share_rows: Vec<(usize, usize, u8)> = lines
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &l)| {
+                let (p, k) = net.line_share_of(l)?;
+                let j = index.get(p as usize).copied().filter(|&j| j != u32::MAX)? as usize;
+                Some((i, j, k))
+            })
+            .collect();
+        if !share_parents.is_empty() || !share_rows.is_empty() {
+            w.0.extend_from_slice(b"LTW2");
+            w.u(share_parents.len() as u64);
+            for (i, n) in share_parents {
+                w.u(i as u64);
+                w.u(n as u64);
+            }
+            w.u(share_rows.len() as u64);
+            for (i, p, k) in share_rows {
+                w.u(i as u64);
+                w.u(p as u64);
+                w.u(k as u64);
             }
         }
     }
