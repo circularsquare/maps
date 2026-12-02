@@ -229,11 +229,6 @@ fn round_guess(net: &Network, line: u32, stops: &[u32], path: &[PathEntry]) -> f
     }
 }
 
-/// How much longer a turn's round trip may be than the line's now (T-3021).
-fn turn_allowance(old: f64) -> f64 {
-    (0.1 * old).max(TURN_SLACK_S)
-}
-
 /// The open line `stops`/`path` turned round a loop past its last stop: out to the end, round the
 /// loop, and back over the stops before the point it rejoins, closing at the first stop.
 fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: &mut HopMemo) -> Option<Turn> {
@@ -242,7 +237,7 @@ fn turn_last(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo: 
         return None;
     }
     let old = round_guess(net, line, stops, path);
-    let (_, k) = net.loop_back(path, true, path.len() + 1, old + turn_allowance(old), net.line_tram(line), net.line_rules(line).line)?;
+    let (_, k) = net.loop_back(path, true, path.len() + 1, old, net.line_tram(line), net.line_rules(line).line)?;
     // (on the stop nodes, a stop may be an anchor; `k` is a piece node)
     let sn = net.stop_nodes_for(path, stops);
     let k = sn.at[k];
@@ -260,7 +255,7 @@ fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo:
     let sn = net.stop_nodes_for(path, stops);
     let at = net.match_run(&sn.nodes, stops, &net.stop_turns(&sn, path), net.line_rules(line).with_ones(&[]), &sn.arr)?.0;
     let old = round_guess(net, line, stops, path);
-    let (_, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old + turn_allowance(old), net.line_tram(line), net.line_rules(line).line)?;
+    let (_, k) = net.loop_back(path, false, sn.path_from(at[open_prefix(stops)]), old, net.line_tram(line), net.line_rules(line).line)?;
     let k = sn.at[k];
     let mut new: Vec<u32> = (1..n).filter(|&i| at[i] > k).map(|i| stops[i]).collect();
     let &first = new.first()?;
@@ -269,12 +264,12 @@ fn turn_first(net: &Network, line: u32, stops: &[u32], path: &[PathEntry], memo:
 }
 
 /// A turn's stops routed, kept when they make a loop with no more reversals than before and a round
-/// trip within the allowance; its stops at every pass (`every_pass`).
+/// trip no slower than the line's now; its stops at every pass (`every_pass`).
 fn turned(net: &Network, line: u32, stops: Vec<u32>, branch: u32, old: f64, turns: usize, memo: &mut HopMemo) -> Option<Turn> {
     if !closed(&stops) || stops.windows(2).any(|w| w[0] == w[1]) {
         return None;
     }
-    let ok = |s: &[u32], path: &[PathEntry]| net.path_reversals(path).len() == turns && net.loop_kind(s, path) != LoopKind::None && round_guess(net, line, s, path) <= old + turn_allowance(old);
+    let ok = |s: &[u32], path: &[PathEntry]| net.path_reversals(path).len() == turns && net.loop_kind(s, path) != LoopKind::None && round_guess(net, line, s, path) <= old;
     // the closing hop may carry on round a loop at the first stop's end too; if that is too long,
     // the turn alone (a balloon) is offered
     let take = |path: Vec<PathEntry>| {

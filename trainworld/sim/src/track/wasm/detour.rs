@@ -163,13 +163,14 @@ fn search_hop_detour<'a>(
 ) -> (DetourSearch<'a>, Option<(PathEntry, u8)>) {
     let barred = |p: PathEntry| net.edge_barred(path_edge(p), tram) || !net.open_to(p, line);
     let mut s = DetourSearch::new(net);
-    let on = match arrived {
-        Arrived::On(p) => net.entry_d(p).filter(|_| net.arrive_at(p).0 == from).map(|d| (p, d)),
-        _ => None,
+    let (on, rev_cost) = match arrived {
+        Arrived::On(p) => (net.entry_d(p).filter(|_| net.arrive_at(p).0 == from).map(|d| (p, d)), REVERSAL_SEARCH_S),
+        Arrived::Terminus(p) => (net.entry_d(p).filter(|_| net.arrive_at(p).0 == from).map(|d| (p, d)), 0.0),
+        _ => (None, REVERSAL_SEARCH_S),
     };
     if let Some((p, d)) = on {
         let fwd = net.table_from(p, d, false).chain(net.cut_from(p, d, false)).map(|m| (m, 0.0));
-        let turns = net.table_from(p, d, true).chain(net.cut_from(p, d, true)).filter(|_| turn).map(|m| (m, REVERSAL_SEARCH_S));
+        let turns = net.table_from(p, d, true).chain(net.cut_from(p, d, true)).filter(|_| turn).map(|m| (m, rev_cost));
         for ((nst, _, nd), extra) in fwd.chain(turns) {
             if !barred(nst) {
                 s.reach(nst, nd, net.entry_d_time(nst, nd) + extra, None);
@@ -179,7 +180,7 @@ fn search_hop_detour<'a>(
         let arrived = match arrived {
             Arrived::None => None,
             Arrived::Side(x) => Some(x),
-            Arrived::On(p) => net.arrive_side(p),
+            Arrived::On(p) | Arrived::Terminus(p) => net.arrive_side(p),
         };
         let mut seeds: Vec<(PathEntry, u8)> = vec![];
         if let Some((e, k)) = net.cut_at(from) {
@@ -214,7 +215,7 @@ fn search_hop_detour<'a>(
         }
         for (st, side) in seeds {
             if !barred(st) {
-                s.start(st, if arrived == Some(side) { REVERSAL_SEARCH_S } else { 0.0 });
+                s.start(st, if arrived == Some(side) { rev_cost } else { 0.0 });
             }
         }
     }
@@ -494,7 +495,7 @@ fn back_first_arrived(net: &Network, stops: &[u32], fwd_path: &[PathEntry], back
         return Arrived::None;
     };
     if net.turn_ok(fwd_last, b0) || net.move_ok(fwd_last, b0) {
-        Arrived::On(fwd_last)
+        Arrived::Terminus(fwd_last)
     } else {
         Arrived::None
     }

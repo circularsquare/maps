@@ -572,9 +572,22 @@ impl TrackApi {
             .iter()
             .map(|x| net.exact_asymmetric(x.0).then(|| net.line_back[x.0 as usize].as_ref().unwrap().stops.clone()))
             .collect();
-        let exact_was: Vec<Option<(Vec<(u32, u32)>, Vec<(u32, u8, u8)>, Vec<(u32, u8, u8)>)>> = lines
+        // T-5202: (has picks, picks already gone, platforms that held, places), so stop points already stale before the
+        // edit are never blamed on it
+        type ExactWas = (bool, Vec<u32>, Vec<(u32, u8, u8)>, Vec<(u32, u8, u8)>);
+        let exact_was: Vec<Option<ExactWas>> = lines
             .iter()
-            .map(|x| net.line_exact[x.0 as usize].then(|| (net.line_picks(x.0).to_vec(), net.line_plats(x.0).to_vec(), net.line_places(x.0))))
+            .map(|x| {
+                let l = x.0;
+                net.line_exact[l as usize].then(|| {
+                    let has_picks = !net.line_picks(l).is_empty();
+                    let gone = if has_picks { net.picks_gone(l) } else { vec![] };
+                    let places = net.line_places(l);
+                    let open = net.line_rules(l).line;
+                    let held = net.line_plats(l).iter().copied().filter(|&p| net.exact_plat_held(p, open, &places)).collect();
+                    (has_picks, gone, held, places)
+                })
+            })
             .collect();
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
         // switch in the game, the one that would mend it included); it runs again if the edit gives it a way
@@ -621,9 +634,9 @@ impl TrackApi {
             });
             // T-4897: an exact line's stored stop points refuse a track edit that would drop or move them.
             if !broken[k] {
-                if let Some((was_picks, was_plats, was_places)) = &exact_was[k] {
-                    if !was_picks.is_empty() {
-                        if let Some(&gone) = net.picks_gone(l).first() {
+                if let Some((has_picks, was_gone, was_plats, was_places)) = &exact_was[k] {
+                    if *has_picks {
+                        if let Some(&gone) = net.picks_gone(l).iter().find(|g| !was_gone.contains(g)) {
                             exact_err = Some(Issue::ExactStopInUse { line: l, node: gone });
                             break;
                         }
@@ -637,17 +650,12 @@ impl TrackApi {
                         }
                         out
                     });
-                    for &(st, side, place) in was_plats {
-                        if !keep && net.anchor_of(st).is_none() {
+                    for &x in was_plats {
+                        if !keep && net.anchor_of(x.0).is_none() {
                             continue;
                         }
-                        let still_serves = net.node_ok(st)
-                            && net.is_station(st)
-                            && net.side_places(st, side).contains(&place)
-                            && net.anchor_of(st).map_or(true, |(e, _)| net.key_open_to(e, place, open));
-                        let still_stops = now_places.as_ref().is_some_and(|p| p.contains(&(st, side, place)));
-                        if !still_serves || !still_stops {
-                            exact_err = Some(Issue::ExactStopInUse { line: l, node: st });
+                        if !net.exact_plat_held(x, open, now_places.as_deref().unwrap_or(&[])) {
+                            exact_err = Some(Issue::ExactStopInUse { line: l, node: x.0 });
                             break;
                         }
                     }

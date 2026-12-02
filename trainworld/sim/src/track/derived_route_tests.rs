@@ -341,10 +341,10 @@ fn t4036_loop_tools_and_related_at_anchor_as_split() {
     let mut out = vec![];
     let mut related = vec![];
     for w in [split, cut] {
-        let (a0, b) = (at(&w, -4000.0, 0.0), at(&w, -2000.0, 0.0));
+        let (a0, b, k) = (at(&w, -4000.0, 0.0), at(&w, -2000.0, 0.0), at(&w, 2000.0, 750.0));
         let mut api = api_of(w);
         let id = api.world_mut().net.alloc_line();
-        assert_eq!(api.set_line_with_trains(id, &[a0, b, m], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", api.issue_text());
+        assert_eq!(api.set_line_with_trains(id, &[a0, b, m, k], 4, 2, 1, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", api.issue_text());
         // the end turned round the loop past it: out over the stem, round, and back to A0
         assert_eq!(api.turn_end(id, m), 0, "{}", api.issue_text());
         let stops = api.world_mut().net.line_stops(id).to_vec();

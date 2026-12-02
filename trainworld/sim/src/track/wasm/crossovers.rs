@@ -1611,26 +1611,29 @@ impl TrackApi {
             .then_some((arrive_p, leave_p))
     }
 
-    /// T-4863: whether a train arriving at `need.station` can already continue past the terminus onto a non-station
-    /// tail track (e.g. a 1-track tail stub, a 2-track tail with a drawn crossover and two-way stub, or a balloon loop)
-    /// and physically return to `need.station` onto the opposite track without crossing any other station.
+    /// T-4863 / T-5233: whether a train arriving at `need.station` can already continue past the terminus onto a
+    /// non-station tail track (1-track tail stub or 2-track tail with a drawn crossover and two-way bare end) or a
+    /// compact turnaround loop (at most 600 m around) and physically return to `need.station` onto the opposite track
+    /// without crossing any other station. Long unstationed end loops are excluded so a faster arrival-side crossover
+    /// is built instead.
     fn has_physical_tail_turn(&self, need: &TurnNeed) -> bool {
+        const COMPACT_LOOP_MAX_M: f64 = 600.0;
         let net = &self.w.net;
         let Some((arrive_p, leave_p)) = self.turn_arrive_leave(need) else {
             return false;
         };
-        let mut queue: std::collections::VecDeque<(PathEntry, usize)> = std::collections::VecDeque::new();
+        let mut queue: std::collections::VecDeque<(PathEntry, usize, f64, bool)> = std::collections::VecDeque::new();
         let mut visited: Vec<PathEntry> = vec![];
         for (q, _) in net.moves_from(arrive_p) {
             if !visited.contains(&q) {
                 visited.push(q);
-                queue.push_back((q, 1));
+                queue.push_back((q, 1, net.entry_len(q), false));
             }
         }
-        while let Some((st, depth)) = queue.pop_front() {
+        while let Some((st, depth, len_m, used_bare)) = queue.pop_front() {
             let (node, _) = net.arrive_at(st);
             if node == need.station {
-                if net.move_ok(st, leave_p) {
+                if net.move_ok(st, leave_p) && (used_bare || len_m <= COMPACT_LOOP_MAX_M) {
                     return true;
                 }
                 continue;
@@ -1641,14 +1644,14 @@ impl TrackApi {
             for (q, _) in net.moves_from(st) {
                 if !visited.contains(&q) {
                     visited.push(q);
-                    queue.push_back((q, depth + 1));
+                    queue.push_back((q, depth + 1, len_m + net.entry_len(q), used_bare));
                 }
             }
             if net.bare_end(node) {
                 for (q, _) in net.turns_from(st) {
                     if !visited.contains(&q) {
                         visited.push(q);
-                        queue.push_back((q, depth + 1));
+                        queue.push_back((q, depth + 1, len_m + net.entry_len(q), true));
                     }
                 }
             }
@@ -2677,7 +2680,7 @@ impl TrackApi {
                         .unwrap_or_else(|| d.stops.clone());
                     let cur_revs = non_bare_revs(&cur_path);
                     let routed = net
-                        .route_hops_from(&fwd_stops, d.rules(share), tram, crate::track::net::Arrived::On(back_last))
+                        .route_hops_from(&fwd_stops, d.rules(share), tram, crate::track::net::Arrived::Terminus(back_last))
                         .ok()
                         .or_else(|| {
                             end_needs
@@ -2715,7 +2718,7 @@ impl TrackApi {
                 if rev_stops.first().copied() != d.stops.last().copied() {
                     rev_stops = d.stops.iter().rev().copied().collect();
                 }
-                if let Ok(phys_back) = net.route_hops_from(&rev_stops, rules.for_run(1), tram, crate::track::net::Arrived::On(fwd_last)) {
+                if let Ok(phys_back) = net.route_hops_from(&rev_stops, rules.for_run(1), tram, crate::track::net::Arrived::Terminus(fwd_last)) {
                     if !phys_back.is_empty() && non_bare_revs(&phys_back) <= non_bare_revs(&cur_path) + usize::from(start_broken) {
                         ops.push(Op::Back {
                             id: share,

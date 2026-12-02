@@ -10,27 +10,27 @@ fn api(w: TrackWorld) -> TrackApi {
     a
 }
 
-/// A stem A - B - M - J along x and a loop at J through K (`balloon_fixture`'s at half size, about
-/// 7 km round), leaving J on its east side both ways. With `west`, the same loop mirrored at Jw
-/// past A, with no station on it.
+/// A stem A - B - M - J along x and a compact turning loop at J through K (~3.5 km round, faster
+/// than a 180 s turnaround), leaving J on its east side both ways. With `west`, the same loop
+/// mirrored at Jw past A, with no station on it.
 pub(super) fn teardrop(west: bool) -> (TrackWorld, [u32; 5]) {
     let mut w = world();
     let a = node(&mut w, -4000.0, 0.0, 0);
     let b = node(&mut w, -2000.0, 0.0, 0);
     let m = node(&mut w, 0.0, 0.0, 0);
-    let j = node(&mut w, 1000.0, 0.0, 0);
-    let k = node(&mut w, 2000.0, 750.0, 0);
+    let j = node(&mut w, 500.0, 0.0, 0);
+    let k = node(&mut w, 1000.0, 375.0, 0);
     edge(&mut w, a, b, &[], 0).unwrap();
     edge(&mut w, b, m, &[], 0).unwrap();
     edge(&mut w, m, j, &[], 0).unwrap();
-    edge(&mut w, j, k, &[(1200.0, 0.0)], 0).unwrap();
-    edge(&mut w, k, j, &[(2800.0, 1500.0), (3500.0, -750.0), (1400.0, 0.0)], 0).unwrap();
+    edge(&mut w, j, k, &[(600.0, 0.0)], 0).unwrap();
+    edge(&mut w, k, j, &[(1400.0, 750.0), (1750.0, -375.0), (700.0, 0.0)], 0).unwrap();
     if west {
-        let jw = node(&mut w, -5000.0, 0.0, 0);
-        let x = node(&mut w, -6000.0, 750.0, 0);
+        let jw = node(&mut w, -4500.0, 0.0, 0);
+        let x = node(&mut w, -5000.0, 375.0, 0);
         edge(&mut w, jw, a, &[], 0).unwrap();
-        edge(&mut w, jw, x, &[(-5200.0, 0.0)], 0).unwrap();
-        edge(&mut w, x, jw, &[(-6800.0, 1500.0), (-7500.0, -750.0), (-5400.0, 0.0)], 0).unwrap();
+        edge(&mut w, jw, x, &[(-4600.0, 0.0)], 0).unwrap();
+        edge(&mut w, x, jw, &[(-5400.0, 750.0), (-5750.0, -375.0), (-4700.0, 0.0)], 0).unwrap();
     }
     for n in [a, b, m, k] {
         station(&mut w, n, 200);
@@ -60,7 +60,7 @@ fn a_loop_at_the_end_turns_the_line_one_way_round_it() {
     assert_eq!((a.line_loop(id), a.line_one_way(id)), (2, true));
     assert!(a.line_reversals(id).is_empty());
     let ls = &a.w.svc.lines[id as usize];
-    assert!(ls.round_trip[0] <= before + 120.0, "{} against {before}", ls.round_trip[0]);
+    assert!(ls.round_trip[0] <= before, "{} against {before}", ls.round_trip[0]);
     // only run 0 runs: the stem both ways, the loop one way
     let cap = &a.w.svc.cap;
     let runs: Vec<u8> = (0..cap.res.len()).flat_map(|r| cap.users_of(r)).filter(|u| u.line == id).map(|u| u.run).collect();
@@ -145,11 +145,15 @@ fn both_ends_turn() {
     // the west loop is past A, so A is the stop before it; the east one's is M
     assert_eq!((tier_of(&a, id, m), tier_of(&a, id, a0)), (7, 7));
     assert_eq!(a.turn_end(id, m), 0, "{}", a.issues());
-    // the closing hop carries on round the west loop: both ends at once, a circle
+    // T-5233: without CARRY_SLACK_S, turning the east end stays a balloon; turning its west branch (B) then closes into a circle
+    assert_eq!(a.line_loop(id), 2);
+    assert_eq!(tier_of(&a, id, b), 7);
+    assert_eq!(a.turn_end(id, b), 0, "{}", a.issues());
     let stops = a.w.net.line_stops(id).to_vec();
     assert_eq!(a.line_loop(id), 1, "{stops:?}");
     assert!(a.line_reversals(id).is_empty());
-    assert_eq!(stops.iter().filter(|&&s| s == b).count(), 2, "{stops:?}");
+    assert_eq!(stops[..stops.len() - 1].iter().filter(|&&s| s == b).count(), 2, "{stops:?}");
+    assert_eq!(a.undo(), 0);
     assert_eq!(a.undo(), 0);
     // turned at the west end first, then the east
     assert_eq!(a.turn_end(id, a0), 0, "{}", a.issues());
@@ -160,6 +164,32 @@ fn both_ends_turn() {
         assert_eq!(a.line_loop(id), 1);
     }
     assert!(a.line_reversals(id).is_empty());
+}
+
+/// T-5233: a medium loop (~7 km, slower than a 180 s turnaround but within the old 120 s slack) is no longer
+/// offered as an end turn by default.
+#[test]
+fn a_slower_end_loop_is_not_offered() {
+    let mut w = world();
+    let a0 = node(&mut w, -4000.0, 0.0, 0);
+    let b = node(&mut w, -2000.0, 0.0, 0);
+    let m = node(&mut w, 0.0, 0.0, 0);
+    let j = node(&mut w, 1000.0, 0.0, 0);
+    let k = node(&mut w, 2000.0, 750.0, 0);
+    edge(&mut w, a0, b, &[], 0).unwrap();
+    edge(&mut w, b, m, &[], 0).unwrap();
+    edge(&mut w, m, j, &[], 0).unwrap();
+    edge(&mut w, j, k, &[(1200.0, 0.0)], 0).unwrap();
+    edge(&mut w, k, j, &[(2800.0, 1500.0), (3500.0, -750.0), (1400.0, 0.0)], 0).unwrap();
+    for n in [a0, b, m, k] {
+        station(&mut w, n, 200);
+    }
+    terminals_at_dead_ends(&mut w);
+    let mut a = api(w);
+    let id = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(id, &[a0, b, m], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert_eq!(tier_of(&a, id, m), 0);
+    assert_ne!(a.turn_end(id, m), 0);
 }
 
 #[test]

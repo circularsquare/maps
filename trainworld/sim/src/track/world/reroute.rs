@@ -435,13 +435,7 @@ impl TrackWorld {
             let places = if plats_changed { vec![] } else { exact_run_places(net, l) };
             if !plats_changed {
                 let open = net.line_rules(l).line;
-                expected_plats.retain(|&(st, side, place)| {
-                    net.node_ok(st)
-                        && net.is_station(st)
-                        && net.side_places(st, side).contains(&place)
-                        && net.anchor_of(st).map_or(true, |(e, _)| net.key_open_to(e, place, open))
-                        && places.contains(&(st, side, place))
-                });
+                expected_plats.retain(|&x| net.exact_plat_held(x, open, &places));
             }
             let stopped = if plats_changed { vec![] } else { exact_non_by_track_stopped(net, l) };
             if picks.is_empty() && expected_plats.is_empty() && places.is_empty() && stopped.is_empty() {
@@ -474,14 +468,9 @@ impl TrackWorld {
             }
             let open = net.line_rules(l).line;
             let now_places = exact_run_places(net, l);
-            for &(st, side, place) in &s.expected_plats {
-                let ok = net.node_ok(st)
-                    && net.is_station(st)
-                    && net.side_places(st, side).contains(&place)
-                    && net.anchor_of(st).map_or(true, |(e, _)| net.key_open_to(e, place, open))
-                    && now_places.contains(&(st, side, place));
-                if !ok {
-                    return Some(Issue::ExactStopInUse { line: l, node: st });
+            for &x in &s.expected_plats {
+                if !net.exact_plat_held(x, open, &now_places) {
+                    return Some(Issue::ExactStopInUse { line: l, node: x.0 });
                 }
             }
             for &(st, side, _place) in &s.places {

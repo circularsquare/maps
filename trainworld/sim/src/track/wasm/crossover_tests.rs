@@ -2676,3 +2676,53 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
     assert!(!b.line_broken(l2));
     assert_eq!(singles(&b).len(), 3, "aggressive short-turn crossover built in 30 m gap before C");
 }
+
+/// T-5233: a 2-stop line whose termini get auto-built crossovers must reverse over those crossovers rather than
+/// detouring around a faster-than-600s far end loop (both with and without an intermediate station before the loop).
+#[test]
+fn t5233_terminus_crossover_beats_far_end_loop() {
+    for with_mid_station in [true, false] {
+        let mut a = api();
+        a.auto_turnbacks = true;
+        a.set_cash(1e9);
+        // Double-track stem from 0 to 3000, with a ~2 km loop off the east end (node at 3000)
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        let j = a.w.net.edge_b[e as usize];
+        // Attach a 2-track loop off J: J -> (3600, 500) -> (4200, 0) -> (3600, -500) -> J
+        let loop_pts = [
+            node_end(j, 3000.0, 0.0),
+            free(3600.0, 500.0),
+            free(4200.0, 0.0),
+            free(3600.0, -500.0),
+            node_end(j, 3000.0, 0.0),
+        ]
+        .concat();
+        assert_eq!(a.add_route(&loop_pts, &[], 2, false), 0, "loop: {}", a.issues());
+        assert_eq!(a.add_station(3, e, 400.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, e, 1400.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+        if with_mid_station {
+            assert_eq!(a.add_station(3, e, 2400.0, 0.0, 120, "Madara".into()), 0, "{}", a.issues());
+        }
+        let (na, nb) = (node_near(&a, 400.0), node_near(&a, 1400.0));
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "L4".into()), 0, "{}", a.issues());
+        assert!(!a.line_broken(l), "with_mid={with_mid_station}: line must not be broken");
+        assert_eq!(singles(&a).len(), 2, "with_mid={with_mid_station}: crossovers built at both termini");
+        let fwd = a.w.net.line_path(l).to_vec();
+        let (_, back) = a.w.net.back_run(l).expect("return run");
+        assert!(
+            a.w.net.turn_ok(*fwd.last().unwrap(), back[0]),
+            "with_mid={with_mid_station}: return must reverse at B over crossover, not continue around far end loop"
+        );
+        assert!(
+            a.w.net.turn_ok(*back.last().unwrap(), fwd[0]),
+            "with_mid={with_mid_station}: forward must reverse at A over crossover"
+        );
+        let back_len: f64 = back.iter().map(|&p| a.w.net.entry_len(p)).sum();
+        assert!(
+            back_len < 1500.0,
+            "with_mid={with_mid_station}: return path should be ~1 km via crossover, not around far loop (got {back_len:.0} m)"
+        );
+    }
+}

@@ -76,19 +76,29 @@ impl Drop for Search<'_> {
 }
 
 /// How the train of a hop (`find_hop`) stands at its first stop: none arrived (a line's first stop), by a side of the
-/// node (`find_path`'s side test, which seeds every leaving track on the other side), or on a path entry (a line's
-/// hop after the first: its track end's moves and turns).
+/// node (`find_path`'s side test, which seeds every leaving track on the other side), on a path entry mid-run (a
+/// line's hop after the first: reversing in-place pays `REVERSAL_SEARCH_S`), or standing at a terminus (`Terminus`:
+/// reversing in-place is the normal terminus turnaround with no mid-run reversal penalty, so a faster turnback
+/// crossover beats detouring around a far end loop).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Arrived {
     None,
     Side(u8),
     On(PathEntry),
+    Terminus(PathEntry),
 }
 
 impl Arrived {
     /// The arrival after a hop whose path is `p`.
     pub fn after(p: &[PathEntry]) -> Arrived {
         p.last().map_or(Arrived::None, |&q| Arrived::On(q))
+    }
+    /// The path entry the train arrived on, if any (`On` or `Terminus`).
+    pub fn entry(self) -> Option<PathEntry> {
+        match self {
+            Arrived::On(p) | Arrived::Terminus(p) => Some(p),
+            Arrived::None | Arrived::Side(_) => None,
+        }
     }
 }
 
@@ -626,8 +636,8 @@ impl Network {
         let mut prev_via: Option<crate::track::vias::HopVia> = None;
         for (k, &v) in live.iter().enumerate() {
             let target = self.via_target(v);
-            let already_on = match (arr, prev_via) {
-                (Arrived::On(st), Some(pv)) if self.via_hits(target, st) && pv.0 == v.0 => {
+            let already_on = match (arr.entry(), prev_via) {
+                (Some(st), Some(pv)) if self.via_hits(target, st) && pv.0 == v.0 => {
                     if path_dir(st) == 0 { v.2 >= pv.2 } else { v.2 <= pv.2 }
                 }
                 _ => false,
@@ -635,7 +645,7 @@ impl Network {
             if already_on {
                 prev_via = Some(v);
                 if at == to && k + 1 == live.len() {
-                    if let Arrived::On(st) = arr {
+                    if let Some(st) = arr.entry() {
                         let side = self.arrive_side(st).unwrap_or(0);
                         if Aim::new(self, to, want, ends.to).takes(self, side, st) {
                             return Some((path, side));
@@ -694,8 +704,8 @@ impl Network {
         let mut prev_via: Option<crate::track::vias::HopVia> = None;
         for (k, &v) in live.iter().enumerate() {
             let target = self.via_target(v);
-            let already_on = match (arr, prev_via) {
-                (Arrived::On(st), Some(pv)) if self.via_hits(target, st) && pv.0 == v.0 => {
+            let already_on = match (arr.entry(), prev_via) {
+                (Some(st), Some(pv)) if self.via_hits(target, st) && pv.0 == v.0 => {
                     if path_dir(st) == 0 { v.2 >= pv.2 } else { v.2 <= pv.2 }
                 }
                 _ => false,
@@ -703,7 +713,7 @@ impl Network {
             if already_on {
                 prev_via = Some(v);
                 if at == to && k + 1 == live.len() {
-                    if let Arrived::On(st) = arr {
+                    if let Some(st) = arr.entry() {
                         let side = self.arrive_side(st).unwrap_or(0);
                         if Aim::new_strict(self, to, want, ends.to, must_stop).takes(self, side, st) {
                             return Some((path, side));
@@ -850,13 +860,14 @@ impl Network {
                 || avoid.is_some_and(|a| a.contains(&(path_edge(p), path_part(p), path_dir(p))))
         };
         let mut s = Search::new(self);
-        let on = match arrived {
-            Arrived::On(p) => self.entry_d(p).filter(|_| self.arrive_at(p).0 == from).map(|d| (p, d)),
-            _ => None,
+        let (on, rev_cost) = match arrived {
+            Arrived::On(p) => (self.entry_d(p).filter(|_| self.arrive_at(p).0 == from).map(|d| (p, d)), REVERSAL_SEARCH_S),
+            Arrived::Terminus(p) => (self.entry_d(p).filter(|_| self.arrive_at(p).0 == from).map(|d| (p, d)), 0.0),
+            _ => (None, REVERSAL_SEARCH_S),
         };
         if let Some((p, d)) = on {
             let on = self.table_from(p, d, false).chain(self.cut_from(p, d, false)).map(|m| (m, 0.0));
-            let turns = self.table_from(p, d, true).chain(self.cut_from(p, d, true)).filter(|_| turn).map(|m| (m, REVERSAL_SEARCH_S));
+            let turns = self.table_from(p, d, true).chain(self.cut_from(p, d, true)).filter(|_| turn).map(|m| (m, rev_cost));
             for (nst, k, nd) in on.chain(turns).map(|((q, _, nd), c)| (q, c, nd)) {
                 if !barred(nst) {
                     s.reach(nst, nd, self.entry_d_time(nst, nd) + k, None);
@@ -891,7 +902,7 @@ impl Network {
                             .zip(recs.slot_of(tr2.key))
                             .map_or(TRACK_PITCH_M, |(s1, s2)| s1.abs_diff(s2) as f64 * TRACK_PITCH_M);
                         let s_time = geom::s_len(dist_m, v_cap) / v_cap;
-                        s.reach(st2, d2, self.entry_d_time(st2, d2) + REVERSAL_SEARCH_S + s_time + CROSSOVER_PENALTY_S, None);
+                        s.reach(st2, d2, self.entry_d_time(st2, d2) + rev_cost + s_time + CROSSOVER_PENALTY_S, None);
                     }
                 }
             }
@@ -899,7 +910,7 @@ impl Network {
             let arrived = match arrived {
                 Arrived::None => None,
                 Arrived::Side(x) => Some(x),
-                Arrived::On(p) => self.arrive_side(p),
+                Arrived::On(p) | Arrived::Terminus(p) => self.arrive_side(p),
             };
             // the entries leaving `from`, each by a side: by its ports, or from an anchor's cut both ways along its piece on
             // every track (carrying straight on leaves by the other side from the one arrived on); at a stop the turn
@@ -938,7 +949,7 @@ impl Network {
             }
             for (st, side) in seeds {
                 if !barred(st) {
-                    s.start(st, if arrived == Some(side) { REVERSAL_SEARCH_S } else { 0.0 });
+                    s.start(st, if arrived == Some(side) { rev_cost } else { 0.0 });
                 }
             }
         }
@@ -1187,11 +1198,9 @@ impl Network {
     }
 
     /// Whether a loop's closing hop that carries on round (`carry`) is taken over the plain one,
-    /// which may turn back at the first stop (`plain`), both leaving the end of `before`: when it is
-    /// at most `CARRY_SLACK_S` slower, so a closing never runs a long way round the network to avoid a
-    /// turn (T-3021). A plain hop that turns back on the way more often (where it leaves, or at a track
-    /// end) goes back over the line's own track and makes no loop at all: the carry is taken however
-    /// long, as a long stretch with no stops before the first stop would otherwise never close (T-4223).
+    /// which may turn back at the first stop (`plain`), both leaving the end of `before`: when `carry`
+    /// is at least as fast as `plain` (fastest route; no loop-length slack, T-5233), or when `plain`
+    /// turns back on the way more often (back over the line's own track, making no loop at all, T-4223).
     pub fn carry_worth(&self, before: &[PathEntry], carry: &[PathEntry], plain: &[PathEntry]) -> bool {
         let turns = |hop: &[PathEntry]| {
             let mut p: Vec<PathEntry> = before.last().copied().into_iter().collect();
@@ -1199,7 +1208,7 @@ impl Network {
             self.path_reversals(&p).len()
         };
         let t = |p: &[PathEntry]| p.iter().map(|&x| self.entry_time(x)).sum::<f64>();
-        turns(plain) > turns(carry) || t(carry) <= t(plain) + CARRY_SLACK_S
+        turns(plain) > turns(carry) || t(carry) <= t(plain)
     }
 
     /// T-3021: the quickest way on from a path's last node, round a loop of track and back onto the

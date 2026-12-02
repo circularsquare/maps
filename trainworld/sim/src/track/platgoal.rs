@@ -459,6 +459,16 @@ impl Network {
         out
     }
 
+    /// T-4897, T-5202: whether an exact line's stored stop point `(station, side, place)` holds: the platform still
+    /// serves that side, open to the line (`open`), and the line's runs stop there (`places`).
+    pub fn exact_plat_held(&self, (st, side, place): (u32, u8, u8), open: Option<u32>, places: &[(u32, u8, u8)]) -> bool {
+        self.node_ok(st)
+            && self.is_station(st)
+            && self.side_places(st, side).contains(&place)
+            && self.anchor_of(st).map_or(true, |(e, _)| self.key_open_to(e, place, open))
+            && places.contains(&(st, side, place))
+    }
+
     /// Every rail line's picks set to `plats_now`, with no undo (a load, a running-side switch): whether any changed.
     pub fn keep_plats(&mut self) -> bool {
         let mut any = false;

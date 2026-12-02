@@ -1804,22 +1804,24 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   loop; nothing else stores it. A **circle** carries straight on through its first stop A (its last
   path entry and first are a through move); a **balloon** turns back there (e.g. out along a stem,
   around a loop, back down the stem). The route search's closing hop arrives on the side that carries
-  on round when that takes at most `CARRY_SLACK_S` (300 s) more track time than the quickest way in,
-  else the quickest way (a balloon, T-3021); but when the quickest way turns back on the way more often
+  on round when that is at least as fast as the quickest way in (fastest route, no loop-length slack,
+  T-5233), else the quickest way (a balloon); but when the quickest way turns back on the way more often
   (where it leaves the last stop, or at a track end: back over the line's own track, no loop at all) the
   way round is taken however long, so a ring whose stretch from the last stop to the first has no stop
   closes (`Network::carry_worth`, T-4223). A reroute after a deletion never turns a circle into a
   balloon (the closing turn counts as a reversal).
-  **Turning around a loop at an end** (T-3021, notes/T-2988.md): where track leads on from an end
+  **Turning around a loop at an end** (T-3021, T-5233, notes/T-2988.md): where track leads on from an end
   stop, never turning back, round and onto the line's own path headed back toward the other end, the
   line can be turned around it (`TrackApi::turn_end`, one edit): its stops become the way out, then
   the stops at or before the point it rejoins again in reverse (the end stop not repeated), closing
   at the first stop, set one way. So the loop runs one way and the stem both ways. From an open line
-  either end may be turned (the line is reversed for its first end); the closing hop may then carry
-  on around a loop at the other end too, a circle; a balloon's first stop's end can be turned later
-  the same way, its stops from the first after the rejoin. Offered only when a rough round trip
-  (track time, dwells and turnarounds) comes out at most `TURN_SLACK_S` (120 s) or 10% longer than
-  the line's now, with no more reversals; the search is one Dijkstra per end, cut off at that budget.
+  either end may be turned (the line is reversed for its first end); a balloon's first stop's end can
+  be turned later the same way, its stops from the first after the rejoin. Offered only when a rough
+  round trip (track time, dwells and turnarounds) is no slower than the line's now, with no more
+  reversals; the search is one Dijkstra per end, cut off at that budget. At an open line's terminus,
+  reversing in-place on a turnback crossover pays no mid-run reversal penalty (`Arrived::Terminus`),
+  so a faster crossover always beats detouring around a far end loop (players who want a slower end
+  loop can add a waypoint or exact stop).
   **Only the right click turns an end** (T-3140, `TrackApi::add_stop`, the line tool's click): a click puts
   the station in where `insert_stop` puts it and never turns the line around a loop or sets it one way, so
   a line clicked onto a loop runs out onto it and back (both ways). A balloon's stem still grows past its

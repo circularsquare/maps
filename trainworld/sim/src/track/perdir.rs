@@ -980,13 +980,13 @@ impl Network {
         let paired_rs = if own != rs { self.back_partner_plats(stops, path, rules, &rs) } else { vec![] };
         let try_from = |ret_stops: &[u32], paired: &[(u32, u8, u8)], last: PathEntry, fwd_revs: usize| -> Option<Vec<PathEntry>> {
             if !paired.is_empty() {
-                if let Ok(p) = self.route_hops_from(ret_stops, StopRules { plats: paired, ..back_rules }, tram, crate::track::net::Arrived::On(last)) {
+                if let Ok(p) = self.route_hops_from(ret_stops, StopRules { plats: paired, ..back_rules }, tram, crate::track::net::Arrived::Terminus(last)) {
                     if self.path_reversals(&p).len() <= fwd_revs {
                         return Some(p);
                     }
                 }
             }
-            if let Ok(p) = self.route_hops_from(ret_stops, back_rules, tram, crate::track::net::Arrived::On(last)) {
+            if let Ok(p) = self.route_hops_from(ret_stops, back_rules, tram, crate::track::net::Arrived::Terminus(last)) {
                 if self.path_reversals(&p).len() <= fwd_revs {
                     return Some(p);
                 }
