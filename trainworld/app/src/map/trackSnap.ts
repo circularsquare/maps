@@ -49,7 +49,8 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   nodes &&= !station;
   // T-3889: tram track joins train track, so every track is a snap target whichever is picked
   const singleEndFan = !station && nodes && tool.peek() === "track" && singleTrack.peek();
-  const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], (TRACK_NODE_PX + Math.max((nodeWide?.max ?? 0) * mPx, singleEndFan ? 60 : 0)) * at[2]) : null;
+  // (slot targets lie on the drawn track ends, pushed apart by up to a few SLOT_MIN_GAP_PX where tracks lie close)
+  const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], (TRACK_NODE_PX + (nodeWide?.max ?? 0) * mPx + (singleEndFan ? 3 * SLOT_MIN_GAP_PX : 0)) * at[2]) : null;
   const nearEdges = at ? edgesNear(n, at[0], at[1], Math.max(laneReach, edgePx + (wide?.max ?? 0) * mPx) * at[2]) : null;
   const wideByNode = nodeWide ? tk.nodeWideEdges(w) : null;
   const startNodeId = tk.start ? endNode(tk.start.end) : undefined;
@@ -61,13 +62,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     let d = (x - px) ** 2 + (y - py) ** 2;
     if (singleEndFan && startNodeId !== node.id) {
       const st = slotTargetsAt(tk, w, n, node.id, false);
-      if (st && st.slots.length >= 2) {
-        const a = st.slots[0], b = st.slots[st.slots.length - 1];
-        const dx = b.sx - a.sx, dy = b.sy - a.sy, l2 = dx * dx + dy * dy;
-        const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - a.sx) * dx + (py - a.sy) * dy) / l2)) : 0;
-        const ds = (a.sx + t * dx - px) ** 2 + (a.sy + t * dy - py) ** 2;
-        if (ds < d) d = ds;
-      }
+      if (st) d = Math.min(d, stripDist2(st.slots, px, py));
     }
     if (wideByNode) {
       const atNode = wideByNode.get(node.id);
@@ -141,7 +136,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     const multiNode = hit.kind === "node" && (wideByNode?.get(hit.node) ?? []).some((e) => e.tracks >= 2);
     const blocked =
       res.kind !== "free" && res.pick
-        ? startSlots?.has(res.pick.piece) && Math.abs(res.pick.slot - startSlots.get(res.pick.piece)!) !== 1
+        ? notBesideStart(startSlots, res.pick)
         : multiNode && (startSlots !== null || (laneL?.t ?? 0) > 0);
     if (!blocked) return res;
   }
@@ -200,7 +195,7 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
       const res = tk.withJoin(c.hit, fx, fy);
       if (e && e.tracks >= 2) {
         if (res.kind !== "free" && res.pick) {
-          if (startSlots?.has(res.pick.piece) && Math.abs(res.pick.slot - startSlots.get(res.pick.piece)!) !== 1) continue;
+          if (notBesideStart(startSlots, res.pick)) continue;
           return res;
         }
         if (startSlots !== null || (laneL?.t ?? 0) > 0) continue;
@@ -339,6 +334,12 @@ function inTrackGap(qx: number, qy: number, bx: number, by: number, sx: number, 
     return Math.hypot(qx - (bx + sx) / 2, qy - (by + sy) / 2) <= DEAD_PX;
   }
   return false;
+}
+
+/** T-5201: on the bundle a single track is drawn from (`bundleStartSlots`), only the track beside the start's is a
+ * join (a crossover); the start's own track and the ones past its neighbours are not */
+function notBesideStart(startSlots: Map<number, number> | null, pick: RouteTrackPick): boolean {
+  return !!startSlots?.has(pick.piece) && Math.abs(pick.slot - startSlots.get(pick.piece)!) !== 1;
 }
 
 /** T-5201: when drawing a single track from a 2+ track piece, map every piece on that continuous parallel bundle
@@ -679,8 +680,8 @@ export function onStart(tk: Tools, px: number, py: number, s: Snap): boolean {
 /** T-5185: minimum screen spacing (px) between adjacent per-slot snap targets at a multi-track end node. */
 export const SLOT_MIN_GAP_PX = 20;
 
-/** T-5185: one selectable track slot at a multi-track end node, positioned in screen px (fanned out along the
- * node normal when the physical rails are closer than `SLOT_MIN_GAP_PX`). */
+/** T-5185 / T-5231: one selectable track slot at a multi-track end node, in screen px: on its drawn track end, moved
+ * along the node normal only as far as keeps `SLOT_MIN_GAP_PX` between neighbours (`spreadApart`). */
 export interface SlotTarget {
   slot: number;
   pick: RouteTrackPick;
@@ -709,7 +710,9 @@ export interface NodeSlotTargets {
 }
 
 /** T-5185: per-slot screen-space snap targets at a multi-track end node (single multi-track piece ending at `node`,
- * or a multi-track piece with loose slots there). Null at single-track ends and mid-corridor equal-width joints. */
+ * or a multi-track piece with loose slots there). Null at single-track ends and mid-corridor equal-width joints.
+ * T-5231: on the bundle the single track starts from, only the slots `notBesideStart` lets it join (null if none),
+ * so the targets shown are the ones the pointer can pick and the node keeps its hover across all of them. */
 export function slotTargetsAt(
   tk: Tools,
   w: NonNullable<ReturnType<typeof world.peek>>,
@@ -750,19 +753,14 @@ export function slotTargetsAt(
     const [sx, sy] = tk.screen(end.x, end.y);
     return { end, sx, sy, proj: (sx - nx) * lxN + (sy - ny) * lyN };
   });
-  let minGap = Infinity;
-  for (let i = 1; i < raw.length; i++) minGap = Math.min(minGap, Math.abs(raw[i - 1].proj - raw[i].proj));
-  const fan = !(minGap >= SLOT_MIN_GAP_PX);
-  const midProj = (raw[0].proj + raw[raw.length - 1].proj) / 2;
+  // left first, as spreadApart takes them (slot order where the ends all but coincide, as on a double tapered to one track)
+  if (raw[raw.length - 1].proj > raw[0].proj + 0.5) raw.reverse();
+  const at = spreadApart(raw.map((r) => r.proj), SLOT_MIN_GAP_PX);
   const incoming = withMatch ? incomingSingleFlow(tk, w, n, nlx, nly) : null;
   const looseBit = fromA ? 0 : 1;
+  const startSlots = tk.start ? bundleStartSlots(tk, w) : null;
   const slots: SlotTarget[] = raw.map((r, i) => {
-    let sx = r.sx, sy = r.sy;
-    if (fan) {
-      const off = midProj + ((raw.length - 1) / 2 - i) * SLOT_MIN_GAP_PX;
-      sx = nx + lxN * off;
-      sy = ny + lyN * off;
-    }
+    const sx = r.sx + lxN * (at[i] - r.proj), sy = r.sy + lyN * (at[i] - r.proj);
     const dir = trackDir(edge!, r.end.slot);
     const flow: "into" | "out" | "both" = dir === null ? "both" : (dir === 0) === fromA ? "into" : "out";
     const deg = dir === 1 ? degAB + 180 : degAB;
@@ -781,8 +779,35 @@ export function slotTargetsAt(
       loose,
       match,
     };
-  });
-  return { node, edge, nx, ny, slots };
+  }).filter((s) => !notBesideStart(startSlots, s.pick));
+  return slots.length ? { node, edge, nx, ny, slots } : null;
+}
+
+/** T-5231: positions along a node normal for track ends ordered left first (`proj` where each is drawn): as near
+ * those as can be (least squares) with each at least `gap` left of the next. Pool-adjacent-violators on
+ * `proj[i] + i * gap`, which the gap rule makes non-increasing. */
+function spreadApart(proj: number[], gap: number): number[] {
+  const sums: number[] = [], counts: number[] = [];
+  for (let i = 0; i < proj.length; i++) {
+    let s = proj[i] + i * gap, c = 1;
+    while (sums.length && sums[sums.length - 1] / counts[counts.length - 1] < s / c) (s += sums.pop()!), (c += counts.pop()!);
+    sums.push(s), counts.push(c);
+  }
+  const out: number[] = [];
+  for (let b = 0; b < sums.length; b++) for (let j = 0; j < counts[b]; j++) out.push(sums[b] / counts[b] - out.length * gap);
+  return out;
+}
+
+/** squared screen distance from (px, py) to the slot targets and the line joining them in order */
+function stripDist2(slots: SlotTarget[], px: number, py: number): number {
+  let best = Infinity;
+  for (let i = 0; i < slots.length; i++) {
+    const a = slots[i], b = slots[Math.min(i + 1, slots.length - 1)];
+    const dx = b.sx - a.sx, dy = b.sy - a.sy, l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - a.sx) * dx + (py - a.sy) * dy) / l2)) : 0;
+    best = Math.min(best, (a.sx + t * dx - px) ** 2 + (a.sy + t * dy - py) ** 2);
+  }
+  return best;
 }
 
 /** T-5185: travel direction of the single-track segment being drawn (`tk.start`) relative to its target node:

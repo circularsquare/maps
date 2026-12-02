@@ -294,7 +294,10 @@ Track is drawn through points, double and quad alike [T-418, T-422, T-423]. The 
   are (`joinedGhost`, from the answer's `route_joins`), with
   chevrons where every piece it lays would run one way, and the flat badge only where a move through the
   junction would cross. The real-network snap's ghost and a placed segment's stand-in stay on the centre
-  line.
+  line. At a multi-track end, each track single track may join there gets a yellow bubble with its direction
+  arrow (green or red once the track drawn runs one way: the same way or the other), on its drawn track end and
+  moved along the end only as far as keeps 20 px between neighbours; drawing from a track of the same bundle, only
+  the tracks beside it get one, and the pointer anywhere across the end takes the nearest [T-5185, T-5231].
 
 - **Clicks**: the first click is the start, the second places a segment ending at it at once (one
   undo step), the track passing through the click, at the level selected. A click with Shift held
