@@ -449,7 +449,7 @@ impl Network {
                 continue;
             }
             let c = p.end[j];
-            if self.join_away(c).is_some() {
+            if self.side_join_applies(c) {
                 // 1 the track to the left looking out from the node along the piece, which runs b to a at end b
                 let left = self.end_join(c) == crate::track::net::Join::Left;
                 let side_j = if p.side[j] == 1 { 1.0f32 } else { -1.0 };
@@ -539,7 +539,7 @@ impl Network {
             let mut to: Vec<usize> = mine.iter().flat_map(|&x| links(x)).map(|y| nt.ends[y].port as usize).collect();
             to.sort_unstable();
             to.dedup();
-            if to.is_empty() || !to.iter().all(|&q| single(q) && !moved[q] && self.join_away(p.end[q]).is_none()) {
+            if to.is_empty() || !to.iter().all(|&q| single(q) && !moved[q] && !self.side_join_applies(p.end[q])) {
                 continue;
             }
             // onto the single track's line (several: between them, on the centre line)

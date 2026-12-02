@@ -821,3 +821,171 @@ fn t5041_removing_track_at_double_track_anchor_keeps_passing_place() {
     };
     assert_eq!(a.w.net.set_station(s, Some(bad)), Err(Issue::OneTrackHere { node: s }));
 }
+
+/// T-4039: a legacy `Join::Left`/`Join::Right` single joined to a double reads the joined track's real way
+/// (`join_away`), not the running side alone: flipping the joined track reverses the single's inferred way, making it
+/// two-way makes the single infer two-way while keeping `side_join_applies` true (still drawn joined and listed in
+/// `join_edges`), and `set_edge_oneway` on a single meeting a mirrored double moves its join to the track that
+/// actually carries the set way (`join_for_end`).
+#[test]
+fn t4039_legacy_joined_single_follows_doubles_own_ways() {
+    use crate::track::net::Join;
+    for rh in [true, false] {
+        let mut a = api(rh);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let x = node_near(&a, 2000.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, x), free(4000.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
+        let wx = piece(&a, node_near(&a, 0.0, 0.0), x, 2);
+        let s = piece(&a, x, node_near(&a, 4000.0, 400.0), 1);
+        // Convert to a legacy pre-T-4826 save with `Join::Left` on `s`'s end at X (the north track, slot 0 of WX).
+        super::conns_tests::as_old_save(&mut a);
+        assert_eq!(a.w.net.end_join(s << 1), Join::Left, "rh {rh}: north track is left looking east out of X");
+        // Slot 0 of WX runs west (WAY_BA) when rh=true, east (WAY_AB) when rh=false.
+        let init_away = !rh;
+        let init_way = if init_away { 1 } else { 2 };
+        assert_eq!(a.w.net.join_away(s << 1), Some(init_away), "rh {rh}");
+        assert_eq!(a.w.net.edge_way(s), init_way, "rh {rh}");
+        let before = a.save();
+
+        // 1. Flip slot 0 of WX: the single's inferred way reverses in the same edit, and undo restores it.
+        let opp_slot0 = if rh { WAY_AB } else { WAY_BA };
+        assert_eq!(a.set_tracks_way(&[wx], &[0], &[opp_slot0]), 0, "rh {rh}: {}", a.issues());
+        assert_eq!(a.w.net.join_away(s << 1), Some(!init_away), "rh {rh}: flipped join_away");
+        assert_eq!(a.w.net.edge_way(s), 3 - init_way, "rh {rh}: single inferred way flipped");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before, "rh {rh}: undo exact");
+
+        // 2. Make slot 0 of WX two-way: single infers two-way, while `side_join_applies` and `join_edges` stay true.
+        assert_eq!(a.set_tracks_way(&[wx], &[0], &[3]), 0, "rh {rh}: {}", a.issues());
+        assert_eq!(a.w.net.join_away(s << 1), None, "rh {rh}: two-way joined track gives no one-way vote");
+        assert_eq!(a.w.net.edge_way(s), 0, "rh {rh}: single infers two-way");
+        assert!(a.w.net.side_join_applies(s << 1), "rh {rh}: still joined for drawing and join_edges");
+        assert!(a.join_edges().chunks(2).any(|c| c[0] == s && c[1] == 1), "rh {rh}: join_edges still lists Left");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+
+        // 3. Mirror WX (swap both tracks' ways): `set_edge_oneway` moves `s`'s join to the track carrying the set way.
+        let opp_slot1 = if rh { WAY_BA } else { WAY_AB };
+        assert_eq!(a.set_tracks_way(&[wx], &[0], &[opp_slot0]), 0, "{}", a.issues());
+        assert_eq!(a.set_tracks_way(&[wx], &[1], &[opp_slot1]), 0, "{}", a.issues());
+        // Now slot 0 (Left) carries east (away = true) when rh=true, and slot 1 (Right) carries east when rh=false.
+        assert_eq!(a.set_edge_oneway(s, 1), 0, "rh {rh}: {}", a.issues());
+        let want_join = if rh { Join::Left } else { Join::Right };
+        assert_eq!(a.w.net.end_join(s << 1), want_join, "rh {rh}: join_for_end picks the mirrored track carrying east");
+    }
+}
+
+/// T-4039: flipping a double's track that changes a joined single's inferred way checks lines on that single in the
+/// same edit (`way_lines`): `track_way_effects` names them, `set_tracks_way` refuses with `OneWayNoWay` when a line
+/// has no other way (leaving nothing changed), and reroutes it when another way exists. Tested for both legacy
+/// `Join::Left`/`Join::Right` and modern `Join::Link`, on both running sides.
+#[test]
+fn t4039_flip_double_checks_lines_on_joined_single() {
+    for legacy in [false, true] {
+        for rh in [true, false] {
+            let mut a = api(rh);
+            // Double D: W(0, 0) - X(4000, 0)
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let (w, x) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
+            let d = piece(&a, w, x, 2);
+            // Single loop S joining D's north track (slot 0) from outside at both W (west side) and X (east side):
+            // X -> (5000, 1000) -> N(2000, 1500) -> (-1000, 1000) -> W
+            assert_eq!(
+                a.add_route(&ends(at_node(&a, x), free(2000.0, 1500.0)), &[5000.0, 1000.0, 0.0, 0.0], 1, false),
+                0,
+                "{}",
+                a.issues()
+            );
+            let n = node_near(&a, 2000.0, 1500.0);
+            assert_eq!(
+                a.add_route(&ends(at_node(&a, n), at_node(&a, w)), &[-1000.0, 1000.0, 0.0, 0.0], 1, false),
+                0,
+                "{}",
+                a.issues()
+            );
+            let s_xn = piece(&a, x, n, 1);
+            let s_nw = piece(&a, n, w, 1);
+            if legacy {
+                super::conns_tests::as_old_save(&mut a);
+            }
+            // Slot 0 of D runs b->a (X->W) when rh=true, so S infers W->N->X (way 2 on s_xn and s_nw).
+            // When rh=false, slot 0 runs a->b (W->X), so S infers X->N->W (way 1 on s_xn and s_nw).
+            let init_s_way = if rh { 2 } else { 1 };
+            assert_eq!(a.w.net.edge_way(s_xn), init_s_way, "legacy {legacy} rh {rh}");
+            assert_eq!(a.w.net.edge_way(s_nw), init_s_way, "legacy {legacy} rh {rh}");
+
+            // Stations on S at N and on D (anchor at 2000 m), and a line running between them.
+            assert_eq!(a.add_station(1, n, 2000.0, 1500.0, 200, "N".into()), 0, "{}", a.issues());
+            let at = a.w.net.anchor_at(d, 2000.0, 0);
+            let st_d = anchor(&mut a, d, 2000.0, 0, at);
+            // A second station on S (anchor on s_nw) so a line running N -> st_s2 runs on S alone.
+            let at_s2 = a.w.net.anchor_at(s_nw, 1000.0, 0);
+            let st_s2 = anchor(&mut a, s_nw, 1000.0, 0, at_s2);
+            let l = line(&mut a, &[n, st_d]);
+            assert!(runs(&a, l), "legacy {legacy} rh {rh}");
+            assert!(a.w.net.line_path(l).iter().any(|&p| path_edge(p) == s_xn || path_edge(p) == s_nw));
+
+            // Flipping slot 0 of D makes D A A (both tracks the same way) AND flips S the opposite way.
+            // First check a line that only runs between N and st_s2 (Wait: N -> st_d -> N is a one-way loop that can
+            // reverse direction on D+S!). To force a refusal, add a second pinned-one-way bypass only going the old way,
+            // or pin D's OTHER track so flipping slot 0 leaves no return!
+            // Here: D has slot 0 (old way) and slot 1 (opposite way). Flipping slot 0 to match slot 1 leaves BOTH
+            // tracks of D running the same way, and S running the opposite way — so the loop N <-> st_d STILL has a
+            // way (just reversed!), meaning `track_way_effects` names `l` as rerouted (1.0) and `set_tracks_way`
+            // reroutes `l` in the same edit!
+            let opp_slot0 = if rh { WAY_AB } else { WAY_BA };
+            let before = a.save();
+            let fx = a.track_way_effects(&[d], &[0], &[opp_slot0]);
+            let named: Vec<(u32, f64)> = fx.chunks(3).map(|c| (c[0] as u32, c[1])).collect();
+            assert!(named.contains(&(l, 1.0)), "legacy {legacy} rh {rh}: line on S named as moved: {named:?}");
+            assert_eq!(a.set_tracks_way(&[d], &[0], &[opp_slot0]), 0, "legacy {legacy} rh {rh}: {}", a.issues());
+            assert_eq!(a.w.net.edge_way(s_xn), 3 - init_s_way, "legacy {legacy} rh {rh}: S flipped");
+            assert_eq!(a.w.net.edge_way(s_nw), 3 - init_s_way, "legacy {legacy} rh {rh}: S flipped");
+            assert!(runs(&a, l), "legacy {legacy} rh {rh}: line rerouted and still runs");
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+            assert_eq!(a.save(), before, "legacy {legacy} rh {rh}: undo restores exact bytes");
+
+            // Now pin D's slot 1 to match slot 0's OLD way first (so D is A A running old way, S runs opposite),
+            // then test a line N -> st_s2 -> st_d -> N (3 stops in order, so reversing the loop would visit them
+            // out of order? No, it can still go round the other way through N -> st_d -> st_s2? Let's make a
+            // 1-way refusal by deleting st_d's line and adding a pinned one-way piece on D's other track? No,
+            // simpler: pin s_nw to `init_s_way`? No, we want S's INFERRED way to cause the refusal!).
+            // Make a refusal where S's inferred way alone breaks the line: remove `l`, put a line on [n, st_s2]
+            // where `s_xn` is NOT used? No, [n, st_s2] loops via D! If D's slot 1 is ALSO flipped to two-way?
+            // No: if `l_refuse` is [n, st_s2, st_d] and `s_nw` is pinned? No, `l_refuse` has 3 stops [n, st_s2, st_d]:
+            // with D A A (slot 0 flipped to slot 1's way) and S flipped, a loop CAN still visit [n, st_s2, st_d] by
+            // going round twice. Instead, test refusal by setting `n` to a one-way station? No, even simpler:
+            // keep `l` on [n, st_d], and make `D` have a third piece? No: if `D`'s slot 1 is closed to `l`, or if
+            // `l` has only S's old way to return: delete `st_s2` and add a second single `S2` from W to X pinned to
+            // `init_s_way` — wait, `S` flipping while `D` is A A leaves `D` running the OTHER way from `S` so the
+            // loop STILL works! To have NO way when `S` flips, put `S` on a branch where `S`'s OTHER end is joined
+            // to a second double that is NOT flipped? No, then `S` becomes two-way.
+            // To have NO way when `S` flips: `D` has slot 1 set to `init_s_way`'s direction... wait: when `D` is
+            // already A A (`slot 0 == slot 1 == WAY_BA`), `S` runs `W->N->X` (`WAY_AB` along loop), and `D` runs
+            // `X->W` (`WAY_BA`). Now flip BOTH tracks of `D`? Still a loop!
+            // What breaks when a one-way track flips? A line that goes from a one-way piece `P` (pinned `W -> N`)
+            // into `S` (`N -> X`): when `S` flips to `X -> N`, `P` and `S` collide head-on at `N`!
+            // Let's test that! Pin `s_xn` to `init_s_way` (leaving `s_nw` automatic, joined to `D` at `W`!).
+            // Before flip: `s_xn` is pinned `init_s_way`, `s_nw` infers `init_s_way` from `D` at `W` (and at `N`,
+            // `s_xn` is a 2-end single node, so `s_nw` and `s_xn` are one run, with `s_xn` pinned and `s_nw` auto!).
+            // When `D` slot 0 flips: `s_nw` infers `3 - init_s_way`, colliding head-on with pinned `s_xn` at `N`!
+            // So `l` (which passes through `N`) has NO way through `N` -> refused with `OneWayNoWay`!
+            assert_eq!(a.set_edge_oneway(s_xn, init_s_way), 0, "{}", a.issues());
+            // (spread_ways sets both s_xn and s_nw; reset s_nw back to auto so only s_xn is pinned)
+            {
+                let mut dn = a.w.net.edge_data(s_nw).unwrap();
+                dn.tracks.set_way(0);
+                assert_eq!(a.run(Op::Edge { id: s_nw, data: Some(dn) }), 0, "{}", a.issues());
+            }
+            assert_eq!(a.w.net.oneway_of(s_nw), 0);
+            assert_eq!(a.w.net.edge_way(s_nw), init_s_way);
+            let before_refuse = a.save();
+            let fx_ref = a.track_way_effects(&[d], &[0], &[opp_slot0]);
+            assert_eq!(fx_ref, [l as f64, 0.0, 0.0], "legacy {legacy} rh {rh}: refused naming l");
+            assert_ne!(a.set_tracks_way(&[d], &[0], &[opp_slot0]), 0, "legacy {legacy} rh {rh}: must refuse");
+            assert!(a.issues().contains(&format!("OneWayNoWay {{ line: {l} }}")), "legacy {legacy} rh {rh}: {}", a.issues());
+            assert_eq!(a.save(), before_refuse, "legacy {legacy} rh {rh}: nothing changed on refusal");
+            assert!(runs(&a, l));
+            let _ = st_s2;
+        }
+    }
+}

@@ -328,7 +328,7 @@ pub(super) fn edge_flags(n: &Network, e: u32) -> [u32; 6] {
     let i = e as usize;
     let counted = |which: u32| {
         let c = e << 1 | which;
-        if n.join_away(c).is_some() {
+        if n.side_join_applies(c) {
             n.end_join(c).code() as u32
         } else if n.end_join(c) == Join::Link && n.join_applies(c) {
             3

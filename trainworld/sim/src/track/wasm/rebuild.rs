@@ -529,7 +529,7 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
             }
             if net.one_way_single(f)
                 && p.side[k] != p.side[me]
-                && (net.join_away(c).is_some()
+                && (net.side_join_applies(c)
                     || net.end_join(c) == Join::Link && net.linked_ends(c, 0).iter().any(|&(o, _)| o >> 1 == e))
             {
                 return Some("OneWay");

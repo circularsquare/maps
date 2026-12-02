@@ -40,7 +40,7 @@ impl TrackApi {
         let n = &self.w.net;
         let counted = |e: u32, which: u32| {
             let c = e << 1 | which;
-            if n.join_away(c).is_some() {
+            if n.side_join_applies(c) {
                 n.end_join(c).code() as u32
             } else if n.end_join(c) == Join::Link && n.join_applies(c) {
                 3
@@ -753,7 +753,7 @@ pub(super) fn set_way(net: &crate::track::net::Network, edge: u32, d: &mut EdgeD
             // T-4031: a loose end stays loose; T-4067: a linked one linked
             if net.join_applies(edge << 1 | end) && !d.tracks.single_join(end as usize).apart() {
                 let away = (dir == 1) == (end == 0);
-                d.tracks.set_join(end as usize, crate::track::ways::join_for(away, net.right_hand));
+                d.tracks.set_join(end as usize, net.join_for_end(edge << 1 | end, away));
             }
         }
     }
