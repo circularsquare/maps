@@ -484,7 +484,7 @@ impl Network {
     /// (`way_stops`, its stored pick, which an edit near may take away, `TrackWorld::pick_ops`), and an edit anywhere
     /// near may add or take one: such a line's runs are rebuilt after every edit.
     pub fn way_beside(&self, l: u32) -> bool {
-        self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s))
+        !self.line_picks(l).is_empty() || self.line_stops(l).iter().any(|&s| self.node_ok(s) && self.way_limited(s))
     }
 
     /// T-3474: `line_runs_once` for the part of the plan its trains run: a loop's built arc runs

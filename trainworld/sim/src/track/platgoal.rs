@@ -344,7 +344,7 @@ impl Network {
     /// has one; None where no stop could move to another station or platform (none way-limited, none whose platforms name
     /// their tracks), as `way_stops`' fast path.
     pub fn stops_at(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)], back: Option<(Vec<u32>, Vec<PathEntry>)>) -> Option<StopsAt> {
-        if !stops.iter().any(|&s| self.node_ok(s) && (self.way_limited(s) || self.by_track(s))) {
+        if !stops.iter().any(|&s| self.node_ok(s) && (self.way_limited(s) || self.by_track(s) || self.has_sister_pick(picks, stops, s))) {
             return None;
         }
         let (fwd, back_stops) = self.way_stops(stops, path, rules, picks)?;

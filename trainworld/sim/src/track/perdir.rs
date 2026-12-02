@@ -503,16 +503,35 @@ impl Network {
     /// run 0's order (reversed, run 1's own). A stop between the ends that a run cannot stop at its
     /// way (its platform on the other track, or its track not running that way; a one-way station the
     /// run does not pass) is that run's stored pick (`picks`, T-3960) where it still serves that way and
-    /// is no stop of the line; run 0's only where the forward path passes it. Ends, and stops where
-    /// trains turn back, keep theirs. None when the stops do not match the path.
+    /// is no stop of the line; T-4938: a stored pick naming a sister node of the stop's own station
+    /// overrides the stop's own node even when the own node also serves that way; run 0's only where
+    /// the forward path passes it. Ends, and stops where trains turn back, keep theirs. None when the
+    /// stops do not match the path.
     pub fn way_stops(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Option<(Vec<u32>, Vec<u32>)> {
-        self.way_runs(stops, path, rules, |s, th| self.pick_for(picks, s, th).filter(|m| !stops.contains(m)))
+        self.way_runs(stops, path, rules, picks, |s, th| self.pick_for(picks, s, th).filter(|m| !stops.contains(m)))
+    }
+
+    /// T-4938: whether `m` is another stop node of `s`'s own station.
+    fn sister_of(&self, s: u32, m: u32) -> bool {
+        s != m && self.node_ok(m) && self.station_of(s).is_some() && self.station_of(s) == self.station_of(m)
+    }
+
+    /// T-4938: a stored pick of stop `s` naming a sister node of the same station that serves heading `th`
+    /// (not itself a stop of the line).
+    fn sister_pick(&self, picks: &[(u32, u32)], stops: &[u32], s: u32, th: f64) -> Option<u32> {
+        picks.iter().find(|&&(a, b)| a == s && !stops.contains(&b) && self.sister_of(s, b) && self.serves_heading(b, th)).map(|x| x.1)
+    }
+
+    /// T-4938: whether `picks` has any pick for stop `s` naming a sister node of the same station.
+    pub(crate) fn has_sister_pick(&self, picks: &[(u32, u32)], stops: &[u32], s: u32) -> bool {
+        picks.iter().any(|&(a, b)| a == s && !stops.contains(&b) && self.sister_of(s, b))
     }
 
     /// `way_stops` with `pick(stop, heading)` naming the station a run heading `heading` (radians, world frame)
     /// stops at in place of `stop`; a one-way station's other run asks only where `pick` may name one for it.
-    fn way_runs(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, mut pick: impl FnMut(u32, f64) -> Option<u32>) -> Option<(Vec<u32>, Vec<u32>)> {
-        if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && self.way_limited(s)) {
+    /// `sister`: stored picks whose sister-node entries override even a stop whose own node serves that way (T-4938).
+    fn way_runs(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, sister: &[(u32, u32)], mut pick: impl FnMut(u32, f64) -> Option<u32>) -> Option<(Vec<u32>, Vec<u32>)> {
+        if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && (self.way_limited(s) || self.has_sister_pick(sister, stops, s))) {
             return Some((stops.to_vec(), stops.to_vec()));
         }
         // T-4036: on the stop nodes, so a stop may be an anchor
@@ -535,7 +554,8 @@ impl Network {
                 }
                 continue;
             }
-            if !stopped[j] || !self.node_ok(s) || !self.way_limited(s) || k == 0 || k >= last || rev.contains(&k) {
+            let has_sister = self.has_sister_pick(sister, stops, s);
+            if !stopped[j] || !self.node_ok(s) || (!self.way_limited(s) && !has_sister) || k == 0 || k >= last || rev.contains(&k) {
                 continue;
             }
             let (pin, pout) = (sn.arr[k - 1], sn.arr[k]);
@@ -548,13 +568,18 @@ impl Network {
             // own track has one
             let anchor = self.by_track(s);
             let has = |p: PathEntry| self.track_of(p).is_some_and(|t| self.platform_on_as(s, t, true).is_some());
-            if if anchor { !has(pin) } else { one.is_some_and(|w| w != side) } {
+            let fwd_miss = if anchor { !has(pin) } else { one.is_some_and(|w| w != side) };
+            if let Some(m) = self.sister_pick(sister, stops, s, th).filter(|m| sn.nodes.contains(m)) {
+                fwd[j] = m;
+            } else if fwd_miss {
                 if let Some(m) = pick(s, th) {
                     fwd[j] = m;
                 }
             }
             let back_ok = self.partner_entry(pout).is_some() && self.partner_entry(pin).is_some() && if anchor { has(self.reverse_entry(pout)) } else { one.map_or(true, |w| arrive(self.reverse_entry(pout)) == Some(w)) };
-            if !back_ok {
+            if let Some(m) = self.sister_pick(sister, stops, s, th + PI) {
+                back[j] = m;
+            } else if !back_ok {
                 if let Some(m) = pick(s, th + PI) {
                     back[j] = m;
                 }
@@ -572,7 +597,7 @@ impl Network {
     /// group's, `way_group`, none a stop of the line or another stop's pick).
     pub fn stop_ways(&self, l: u32) -> Vec<StopWay> {
         let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
-        if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && self.way_limited(s)) {
+        if path.is_empty() || !stops.iter().any(|&s| self.node_ok(s) && (self.way_limited(s) || self.has_sister_pick(picks, stops, s))) {
             return vec![];
         }
         let Some((fwd, back)) = self.way_stops(stops, path, rules, picks) else { return vec![] };
@@ -589,7 +614,7 @@ impl Network {
                 let Some(h) = self.leg_heading(s).filter(|_| !rules.ones.iter().any(|x| x.0 == s)) else { continue };
                 if stopped[j] { h } else { h + PI }
             } else {
-                if !stopped[j] || !self.way_limited(s) || k == 0 || k >= last || rev.contains(&k) {
+                if !stopped[j] || (!self.way_limited(s) && !self.has_sister_pick(picks, stops, s)) || k == 0 || k >= last || rev.contains(&k) {
                     continue;
                 }
                 let Some(side) = self.arrive_side(sn.arr[k - 1]) else { continue };
@@ -663,8 +688,9 @@ impl Network {
             let (along, against) = (self.serves_heading(m, th), self.serves_heading(m, th + PI));
             return match (along, against) {
                 (false, false) => None,
-                // run 1 alone: its pick, where its stop's own platform does not serve that way (a pick is read only there)
-                (false, true) if !self.serves_heading(s, th + PI) => Some(StandIn::Pick { stop: s, heading: th + PI }),
+                // run 1 alone: its pick (T-4938: a sister-node pick overrides `s` even when `s` serves that way too;
+                // a player-set one-way stop keeps no picks, `tidy_picks`)
+                (false, true) if !rules.ones.iter().any(|x| x.0 == s) => Some(StandIn::Pick { stop: s, heading: th + PI }),
                 (false, true) => None,
                 _ => Some(StandIn::Swap(s)),
             };
@@ -702,7 +728,7 @@ impl Network {
     /// that run's trains pass on their own track, none a stop of the line.
     pub fn old_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<(u32, u32)> {
         let mut out: Vec<(u32, u32)> = vec![];
-        let _ = self.way_runs(stops, path, rules, |s, th| {
+        let _ = self.way_runs(stops, path, rules, &[], |s, th| {
             if self.leg_heading(s).is_some() {
                 return None;
             }
@@ -722,7 +748,7 @@ impl Network {
     /// track, none a stop of the line or another stop's pick; any other stop keeps none.
     pub fn smart_picks(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, held: &[(u32, u32)], fresh: impl Fn(u32) -> bool) -> Vec<(u32, u32)> {
         let mut out: Vec<(u32, u32)> = held.iter().copied().filter(|x| stops.contains(&x.0)).collect();
-        let _ = self.way_runs(stops, path, rules, |s, th| {
+        let _ = self.way_runs(stops, path, rules, &[], |s, th| {
             if let Some(m) = self.pick_for(&out, s, th) {
                 return Some(m);
             }
@@ -746,7 +772,7 @@ impl Network {
             return gone;
         }
         let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
-        let _ = self.way_runs(stops, path, rules, |s, th| {
+        let _ = self.way_runs(stops, path, rules, &[], |s, th| {
             pick_of(picks, s)?;
             let m = self.pick_for(picks, s, th);
             if m.is_none() && !gone.contains(&s) {
