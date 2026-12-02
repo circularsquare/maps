@@ -853,3 +853,92 @@ fn t5197_split_and_anchor_preserve_line_back() {
     assert_eq!(c.redo(), 0, "{}", c.issues());
     assert_eq!(c.save(), c_after_xo, "redo crossover restores exact bytes");
 }
+
+/// T-5202: exact-stop protection is scoped to lines affected by the edit and newly broken stop points.
+/// An unrelated exact line with pre-existing stale `line_plats` or `line_picks` must never block a track split
+/// or crossover on another corridor, while real exact-stop lines on the edited track remain protected.
+#[test]
+fn t5202_exact_stop_check_scoped_to_affected_lines() {
+    use super::draw::TEMPLATE_SIDE;
+
+    let mut t = api();
+    t.set_cash(1e9);
+
+    // Corridor 1 (y = 0): 4-track with anchor stations A1, B1, C1 and exact line l1
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", t.issues());
+    let e1 = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(500.0, "A1"), (2000.0, "B1"), (3500.0, "C1")] {
+        assert_eq!(t.add_station_as(3, e1, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", t.issues());
+    }
+
+    // Corridor 2 (y = 2000): completely separate 4-track with anchor stations A2, B2, C2 and exact line l2
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 2000.0, 0.0, 0.0, 0.0, 4000.0, 2000.0, 0.0], &[], 4, false), 0, "{}", t.issues());
+    let e2 = (0..t.w.net.edge_count() as u32)
+        .find(|&e| t.w.net.edge_ok(e) && (t.w.net.node_y[t.w.net.edge_a[e as usize] as usize] - 2000.0).abs() < 10.0)
+        .unwrap();
+    for (x, name) in [(500.0, "A2"), (2000.0, "B2"), (3500.0, "C2")] {
+        assert_eq!(t.add_station_as(3, e2, x, 2000.0, 120, name.into(), TEMPLATE_SIDE, 4, x, 2000.0), 0, "{}", t.issues());
+    }
+
+    let st_by_name = |api: &TrackApi, name: &str| {
+        (0..api.w.net.node_count() as u32)
+            .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
+            .unwrap()
+    };
+    let (a1, b1, c1) = (st_by_name(&t, "A1"), st_by_name(&t, "B1"), st_by_name(&t, "C1"));
+    let (a2, b2, c2) = (st_by_name(&t, "A2"), st_by_name(&t, "B2"), st_by_name(&t, "C2"));
+
+    let l1 = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l1, &[a1, b1, c1], 6, 4, 2, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l1, true), 0, "{}", t.issues());
+
+    let l2 = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l2, &[a2, b2, c2], 6, 4, 2, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l2, true), 0, "{}", t.issues());
+
+    // Inject pre-existing stale/mismatched exact stop data on unrelated Line l1:
+    // a bogus platform key at B1 and a stale stand-in pick referencing a dead node.
+    t.w.net.line_plats[l1 as usize].push((b1, 0, 99));
+    t.w.net.line_picks[l1 as usize].push((a1, 9999));
+
+    // 1. Placing a crossover on Corridor 2 (between B2 and C2) MUST succeed despite l1's stale stop points.
+    let e2_cor = t.w.net.anchor_of(c2).unwrap().0;
+    let s_xo2 = t.w.net.project(e2_cor, 2800.0, 2000.0).0;
+    let plan2 = t.plan_crossover(e2_cor, [s_xo2 - 40.0, s_xo2 + 40.0], [0, 1], 3, false).expect("crossover planned on corridor 2");
+    assert_eq!(t.run(Op::Batch(plan2.ops)), 0, "crossover on unrelated corridor must not be blocked by l1: {}", t.issues());
+    assert!(!t.line_broken(l2));
+
+    // 2. Branching off bare track on Corridor 2 (between A2 and B2) MUST also succeed.
+    let e2_left = t.w.net.anchor_of(a2).unwrap().0;
+    assert_eq!(
+        t.add_route(&[2.0, e2_left as f64, 1200.0, 2000.0, 0.0, 0.0, 0.0, 1200.0, 2800.0, 0.0], &[], 2, false),
+        0,
+        "branch on unrelated corridor must not be blocked by l1: {}",
+        t.issues()
+    );
+
+    // 3. Even on Corridor 1 itself, placing a crossover on bare track (between B1 and C1) succeeds:
+    // pre-existing stale entries on l1 are not blamed on this edit.
+    let e1_cor = t.w.net.anchor_of(c1).unwrap().0;
+    let s_xo1 = t.w.net.project(e1_cor, 2800.0, 0.0).0;
+    let plan1 = t.plan_crossover(e1_cor, [s_xo1 - 40.0, s_xo1 + 40.0], [0, 1], 3, false).expect("crossover planned on corridor 1");
+    assert_eq!(t.run(Op::Batch(plan1.ops)), 0, "bare-track crossover on l1 must not be blocked by pre-existing stale plat: {}", t.issues());
+
+    // 4. Real exact-stop protection on Corridor 2 is still intact: flipping l2's active track at B2 refuses with ExactStopInUse:l2.
+    let e2_b2 = t.w.net.anchor_of(b2).unwrap().0;
+    let picked_place2 = t.w.net.line_plats(l2).iter().find(|x| x.0 == b2 && x.1 == 0).expect("l2 eastbound plat at B2").2;
+    let picked_slot2 = t.w.net.edge_recs[e2_b2 as usize].slot_of(picked_place2).unwrap();
+    let before_refuse = t.save();
+    assert_ne!(t.set_tracks_way(&[e2_b2], &[picked_slot2], &[2]), 0, "flipping l2's active platform track must still refuse");
+    assert_eq!(t.issue_kinds(), format!("ExactStopInUse:{l2}"), "{}", t.issue_kinds());
+    assert_eq!(t.save(), before_refuse, "state unchanged after refusal");
+
+    // 5. Real exact-stop protection on Corridor 1 is also still intact for l1's valid platform at B1.
+    let e1_b1 = t.w.net.anchor_of(b1).unwrap().0;
+    let picked_place1 = t.w.net.line_plats(l1).iter().find(|x| x.0 == b1 && x.1 == 0 && x.2 != 99).expect("l1 valid eastbound plat at B1").2;
+    let picked_slot1 = t.w.net.edge_recs[e1_b1 as usize].slot_of(picked_place1).unwrap();
+    let before_refuse1 = t.save();
+    assert_ne!(t.set_tracks_way(&[e1_b1], &[picked_slot1], &[2]), 0, "flipping l1's valid active platform track must still refuse");
+    assert_eq!(t.issue_kinds(), format!("ExactStopInUse:{l1}"), "{}", t.issue_kinds());
+    assert_eq!(t.save(), before_refuse1, "state unchanged after refusal");
+}

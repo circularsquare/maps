@@ -119,7 +119,7 @@ impl TrackWorld {
         }
         // T-4897: refuse a track/station edit that drops or moves an exact line's stored stop point.
         if !exact_snap.is_empty() {
-            if let Some(issue) = self.check_exact_stops(&exact_snap, &t) {
+            if let Some(issue) = self.check_exact_stops(&exact_snap, &t, &der) {
                 let _ = self.apply_raw(inv);
                 let t2 = self.net.take_touch();
                 let der2 = self.net.derive(&t2);
@@ -419,7 +419,7 @@ impl TrackWorld {
             if !net.line_ok(l) || net.is_share(l) || !net.line_exact[l as usize] || net.line_broken[l as usize] || net.is_bus(l) || net.is_ferry(l) || net.line_path(l).is_empty() {
                 continue;
             }
-            let (expected_plats, plats_changed) = match op_line_data(op, l) {
+            let (mut expected_plats, plats_changed) = match op_line_data(op, l) {
                 Some(None) => continue,
                 Some(Some(d)) => {
                     let Some(old) = net.line_data(l) else { continue };
@@ -431,21 +431,35 @@ impl TrackWorld {
                 None => (net.line_plats(l).to_vec(), false),
             };
             let picks = net.line_picks(l).to_vec();
-            let places = if plats_changed { vec![] } else { net.line_places(l) };
+            let was_gone = if picks.is_empty() { vec![] } else { net.picks_gone(l) };
+            let places = if plats_changed { vec![] } else { exact_run_places(net, l) };
+            if !plats_changed {
+                let open = net.line_rules(l).line;
+                expected_plats.retain(|&(st, side, place)| {
+                    net.node_ok(st)
+                        && net.is_station(st)
+                        && net.side_places(st, side).contains(&place)
+                        && net.anchor_of(st).map_or(true, |(e, _)| net.key_open_to(e, place, open))
+                        && places.contains(&(st, side, place))
+                });
+            }
             let stopped = if plats_changed { vec![] } else { exact_non_by_track_stopped(net, l) };
             if picks.is_empty() && expected_plats.is_empty() && places.is_empty() && stopped.is_empty() {
                 continue;
             }
-            out.push(ExactStopSnap { line: l, picks, expected_plats, places, stopped });
+            out.push(ExactStopSnap { line: l, picks, was_gone, expected_plats, places, stopped });
         }
         out
     }
 
-    /// T-4897: check whether any snapshotted exact line lost or moved a stored stop point; returns the first issue.
-    fn check_exact_stops(&self, snap: &[ExactStopSnap], t: &super::net::Touch) -> Option<Issue> {
+    /// T-4897, T-5202: check whether any affected snapshotted exact line newly lost or moved a stored stop point.
+    fn check_exact_stops(&self, snap: &[ExactStopSnap], t: &super::net::Touch, der: &super::net::Derived) -> Option<Issue> {
         let net = &self.net;
         for s in snap {
             let l = s.line;
+            if !exact_line_affected(net, s, t, der) {
+                continue;
+            }
             if !net.line_ok(l)
                 || !net.line_path(l).iter().all(|&p| net.edge_ok(path_edge(p)))
                 || !net.line_stops(l).iter().all(|&st| net.node_ok(st))
@@ -454,17 +468,12 @@ impl TrackWorld {
                 continue;
             }
             if !s.picks.is_empty() {
-                if let Some(&gone) = net.picks_gone(l).first() {
+                if let Some(&gone) = net.picks_gone(l).iter().find(|g| !s.was_gone.contains(g)) {
                     return Some(Issue::ExactStopInUse { line: l, node: gone });
                 }
             }
             let open = net.line_rules(l).line;
-            let mut now_places = net.run_places(net.line_stops(l), net.line_path(l), net.line_rules(l));
-            if !net.line_runs_once(l) {
-                if let Some((own, bp)) = net.back_run(l) {
-                    now_places.extend(net.run_places(&own, &bp, net.line_rules(l)));
-                }
-            }
+            let now_places = exact_run_places(net, l);
             for &(st, side, place) in &s.expected_plats {
                 let ok = net.node_ok(st)
                     && net.is_station(st)
@@ -688,9 +697,49 @@ pub(super) fn lines_using(n: &Network, e: u32) -> Vec<u32> {
 struct ExactStopSnap {
     line: u32,
     picks: Vec<(u32, u32)>,
+    was_gone: Vec<u32>,
     expected_plats: Vec<(u32, u8, u8)>,
     places: Vec<(u32, u8, u8)>,
     stopped: Vec<(u8, u32)>,
+}
+
+/// T-5202: whether an exact line or any of its stops, picks, platforms, or paths was touched by the edit.
+fn exact_line_affected(net: &Network, s: &ExactStopSnap, t: &super::net::Touch, der: &super::net::Derived) -> bool {
+    let l = s.line;
+    if t.lines.binary_search(&l).is_ok() || t.backs.binary_search(&l).is_ok() {
+        return true;
+    }
+    let edge_hit = |e: u32| t.edges.binary_search(&e).is_ok() || der.edges.binary_search(&e).is_ok();
+    if net.line_path(l).iter().any(|&p| edge_hit(path_edge(p))) {
+        return true;
+    }
+    if net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.path.iter().any(|&p| edge_hit(path_edge(p)))) {
+        return true;
+    }
+    let node_hit = |n: u32| {
+        t.stations.binary_search(&n).is_ok()
+            || t.nodes.binary_search(&n).is_ok()
+            || der.nodes.binary_search(&n).is_ok()
+            || net.anchor_of(n).is_some_and(|(e, _)| edge_hit(e))
+    };
+    net.line_stops(l).iter().any(|&n| node_hit(n))
+        || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|&n| node_hit(n)))
+        || s.picks.iter().any(|&(a, b)| node_hit(a) || node_hit(b))
+        || s.expected_plats.iter().any(|&(st, _, _)| node_hit(st))
+        || s.places.iter().any(|&(st, _, _)| node_hit(st))
+        || s.stopped.iter().any(|&(_, st)| node_hit(st))
+}
+
+fn exact_run_places(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
+    let (stops, path, rules, picks) = (net.line_stops(l), net.line_path(l), net.line_rules(l), net.line_picks(l));
+    let fwd_stops = (!picks.is_empty()).then(|| net.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
+    let mut out = net.run_places(fwd_stops.as_deref().unwrap_or(stops), path, rules);
+    if !net.line_runs_once(l) {
+        if let Some((own, bp)) = net.back_run(l) {
+            out.extend(net.run_places(&own, &bp, rules));
+        }
+    }
+    out
 }
 
 fn has_track_or_station_op(op: &Op) -> bool {
