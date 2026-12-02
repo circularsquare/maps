@@ -246,8 +246,9 @@ function strokeDraws(rnd: NetworkRenderer, c: Ctx2) {
     // (T-2184's red edges of bands with riders waiting are drawn by the colour pass, in the line's order, T-2347)
     if (kind === 1 && fullPass && cap === 0) passes.unshift([casing, 0, 2], [casing, 0, 1]);
     if (sel) passes.push(...(cap > 0 ? [[0, 1, 0]] as [number, number, number][] : [[casing, 1, 0], [0, 1, 0]] as [number, number, number][]));
-    // T-5130: built track draws double track's two tracks apart down to G = 4 px (lanes.grow > 0)
-    const strokeModes = kind === 0 && lanes.grow > 0 ? [1, 2, 3] : modes;
+    // T-5130, T-5265: built track draws double track's two tracks apart until they touch (G <= eachCore)
+    const barePartPx = (opt.byLevel || opt.bySpeed || opt.byProfit ? 0.5 : 1) * SINGLE_WIDTH * width;
+    const strokeModes = kind === 0 && G > barePartPx ? [1, 2, 3] : modes;
     for (const [cas, only, full] of passes) {
       if (phase === "over" && cas > 0) continue;
       gl.uniform1f(u.u_casing, cas);
@@ -326,16 +327,18 @@ function rampEndSizes(c: Ctx3) {
   const { wLine, lanes, G, bpMid, bpRail, dpr, zoom } = c;
   const kS = SINGLE_WIDTH + (1 - SINGLE_WIDTH) * lanes.grow, kD = DOUBLE_WIDTH + (1 - DOUBLE_WIDTH) * lanes.grow;
   const pair = G * (1 + lanes.share);
-  const dBuilt = Math.max(wLine * kD, pair);
+  const sCore = wLine * kS, sEach = Math.max(0.5 * sCore, sCore - G);
+  const sBuilt = sEach + (lanes.share * G - sEach) * lanes.t;
+  const dBuilt = Math.max(sCore, sBuilt + G);
   // slots: variant (rail, tram, high speed) * 4 + built single, blueprint single, built double, blueprint double
-  const rail = [wLine * kS, bpMid * kS + 2 * bpRail, dBuilt, Math.max(bpMid * kD + 2 * bpRail, pair)];
+  const rail = [sBuilt, bpMid * kS + 2 * bpRail, dBuilt, Math.max(bpMid * kD + 2 * bpRail, pair)];
   // tram track is a fixed share of a line's width with no single/double narrowing; double grows to the pair's outer edges
   const tc = wLine * TRAM_WIDTH, tb = bpMid * TRAM_WIDTH + 2 * bpRail;
   const grow = (core: number, lt: number) => core + lanes.grow * Math.max(0, G + lt - core);
   const tram = [tc, tb, grow(tc, lanes.share * G * TRAM_WIDTH), grow(tb, lanes.share * G)];
   // high-speed built track is wider by u_hsr.x as one stroke; blueprint is drawn as rail
   const h = interp(zoom, HSR_WIDTH);
-  const hsr = [wLine * kS * h, rail[1], wLine * kD * h + lanes.grow * Math.max(0, G * (1 + lanes.share) - wLine * kD), rail[3]];
+  const hsr = [sBuilt * h, rail[1], Math.max(sCore * h, sBuilt * h + G), rail[3]];
   return { w: [...rail, ...tram, ...hsr], thick: Math.max(dpr, dBuilt / 8) };
 }
 

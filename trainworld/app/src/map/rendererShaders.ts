@@ -238,13 +238,15 @@ void main() {
   // (Anita: no thickening before the tracks show); further out it is single track's width
   bool split = (flags & 8192) != 0;
   float lfw = split ? lfm * t : lfm;
-  // T-4704, T-5068: one track of a piece drawn track by track: bare track takes double's width scale
-  // and pixel floor far out (never single's), so neighbouring tracks meet smoothly around G = 4 px
-  // without jumping into a solid block as zoom decreases through G = 10..7 px.
-  // T-5235: line strokes on multi-track pieces and crossovers also take double's width scale zoomed out.
-  bool member = (flags & ${F_MEMBER}) != 0 && ((u_kind == 0 && (ghost || !placement)) || u_kind == 1);
-  float lfd = member ? 1.0 : lfw;
   bool bpShape = bpTrack || bpLine || ghost;
+  // T-4704, T-5068: one track of a piece drawn track by track: ghost/bp track takes double's width
+  // scale and pixel floor far out (never single's), so neighbouring tracks meet smoothly around G = 4 px.
+  // T-5235: line strokes on multi-track pieces and crossovers also take double's width scale zoomed out.
+  // T-5130, T-5265: built track draws single, double and multi-track pieces at single track's width
+  // scale and floor, parting down to where the tracks touch (eachCore) so single branches and bundles match.
+  bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !split && !busway;
+  bool member = (flags & ${F_MEMBER}) != 0 && ((u_kind == 0 && (ghost || !placement)) || u_kind == 1);
+  float lfd = bareOpen ? 0.0 : (member ? 1.0 : lfw);
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
@@ -280,9 +282,6 @@ void main() {
   float fs = a_full.x < 0.0 ? 1.0 : a_full.x > 0.0 ? ${FULL_FLOOR.toFixed(3)} + ${(1 - FULL_FLOOR).toFixed(3)} * clamp((a_full.x - ${CROWD_LOAD_FROM.toFixed(3)}) / ${(CROWD_LOAD_STRONG - CROWD_LOAD_FROM).toFixed(3)}, 0.0, 1.0) : 0.0;
   float cas = full ? u_casing + u_full_px + ${FULL_WIDTH_SHARE} * u_width.x * wmul + (fullOut ? u_full_out : 0.0) : u_casing;
   float w, lane_off = 0.0;
-  // T-5130: built track draws double and multi-track pieces identically (individual tracks at ±0.5 G
-  // down to G = 4 px, then merging smoothly); non-bareOpen strokes stay one stroke while t == 0
-  bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !split && !busway;
   bool byOverlay = u_by_level == 1 || u_by_speed == 1 || u_by_profit == 1;
   if (u_lane_mode != 0 && t <= 0.0 && !bareOpen && u_lane_mode != 2) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int lm = u_lane_mode != 0 && t <= 0.0 && !bareOpen ? 0 : u_lane_mode;

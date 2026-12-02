@@ -138,7 +138,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   to 1.6 m while the outline stays the same, each track half of what is left, until the tracks'
   centres are 4 m apart and each is 2.4 m wide; from 10 px on everything is to scale, except that
   from 10 to 16 px each track narrows to 1.92 m (80%; `LANE_NARROW`, T-713) so the riders waiting
-  behind show, the pair and its band narrowing with it. Built bare track (`u_kind == 0`, T-5130) instead draws double track's two tracks apart at ±2 m down to 4 m = 4 px with the same per-track width as 3+ track bundles (`mix(eachCore, lt, t)`), merging smoothly at `core + G` below 4 px; in Level/Speed/Profit overlays, where `core` is line-width, each individual track takes `max(0.5 * core, core - G)` so both double and quad tracks stay thin when parted and match far out. A station on double track then has a
+  behind show, the pair and its band narrowing with it. Built bare track (`u_kind == 0`, T-5130, T-5265) instead draws single, double, and multi-track pieces at single track's width scale (`SINGLE_WIDTH`) and 1 px floor, parting double track's two tracks at ±2 m down to where they touch (`G <= eachCore`) with the same per-track width as 3+ track bundles (`mix(eachCore, lt, t)`), merging smoothly at `eachCore + G` below that; in Level/Speed/Profit overlays, where `core` is line-width, each individual track takes `max(0.5 * core, core - G)` so single branches, double tracks, and bundles share the same thin per-track width across zooms. A station on double track then has a
   platform each side ("Stations").
 - **Each track at its own offset** [T-3955, `trackPoints` in `map/network.ts`]: each track is drawn at its own
   offset from its piece's centre line, and at each end at the offset where the sim says it meets the node
@@ -156,8 +156,8 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   Two tracks of a piece are drawn as one stroke
   at their middle with their gap as its lanes, unless they run ways of their own (T-4038, `ClockEdge.ways`,
   `Network::drawn_by_track`: one track of the double reversed or two-way) or a station pushes them apart; such a double, and a piece of more tracks,
-  draws each on its own (bare track, `F_MEMBER`, T-4704, T-5068: far out taking double track's width scale and pixel floor,
-  then easing smoothly to its parted width `lt` so neighbouring tracks thicken gently and merge around 4 m = 4 px rather than
+  draws each on its own (bare track, `F_MEMBER`, T-4704, T-5068, T-5265: using single track's width scale and 1 px floor,
+  then easing smoothly to its parted width `lt` so neighbouring tracks match single branches and merge cleanly without
   jumping into a solid block), and there each line's ribbon
   and its trains are on the track its path names (T-4034, `TrackApi::line_path_tracks`, `line_back_tracks`): the
   ribbon along that track's stroke (and along its return run's track, where that is another), the trains off the
