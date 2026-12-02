@@ -3621,12 +3621,12 @@
   "settingsSearch.aliasAbout": "credits, licence, license, attribution, sources, version, updates",
   "settingsSearch.aliasStations": "hide stations, hide stops, platforms",
   "beta.badge": "0.5 beta",
-  "beta.topTip": "0.5 beta (unranked). Saves are kept separate from 0.4.",
+  "beta.topTip": "0.5 beta. Saves are kept separate from 0.4.",
   "beta.returnTo04": "Return to 0.4",
   "beta.saveAndReturnTo04": "Save and return to 0.4",
   "beta.copyFrom04": "Copy from 0.4",
-  "beta.copyFrom04Tip": "Opens a copy in the beta; your 0.4 save stays untouched",
+  "beta.copyFrom04Tip": "Opens a copy in the beta, leaving your 0.4 save as is",
   "beta.copyFromBeta": "Copy from beta",
-  "beta.copyFromBetaTip": "Opens a copy here; your beta save stays untouched",
+  "beta.copyFromBetaTip": "Opens a copy here, leaving your beta save as is",
   "beta.copyOpen": "Copy and open"
 }

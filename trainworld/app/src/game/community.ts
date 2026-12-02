@@ -15,6 +15,7 @@ import { copyFromShare, CopyRefused, forShare, MAX_SHARED_SAVE } from "./sharedS
 import { t, tDate } from "../i18n";
 import { accountList } from "./accountGames";
 import { playedText } from "./gameTime";
+import { BETA_BUILD } from "./trackBuild";
 
 /** T-3132: Random, Biggest (`top`, by points) and Most liked; T-3652: Newest, shown only when the server says it has it */
 export type ShareView = "random" | "newest" | "top" | "liked" | "bookmarked";
@@ -61,8 +62,9 @@ export const sharePhase = signal<"" | "drawing" | "sending">("");
 
 // A server in preview (SHONEI_COMMUNITY=preview) says `trainworldCommunityPreview` instead, and Community shows only
 // on a page opened with `?community` in its address; the server takes writes from its tester accounts alone.
+// T-5243: beta builds disable Community and sharing so beta saves/drawings stay out of live Community.
 const FLAG = /[?&]community(?:[=&]|$)/.test(location.search);
-const available = (c: typeof accountConfig.value) => c?.trainworldCommunity === true || (FLAG && c?.trainworldCommunityPreview === true);
+const available = (c: typeof accountConfig.value) => !BETA_BUILD && (c?.trainworldCommunity === true || (FLAG && c?.trainworldCommunityPreview === true));
 export const communityOn = () => accountState.value === "on" && available(accountConfig.value);
 const on = () => accountState.peek() === "on" && available(accountConfig.peek());
 const communityLive = on;
