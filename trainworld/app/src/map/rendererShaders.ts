@@ -240,8 +240,9 @@ void main() {
   float lfw = split ? lfm * t : lfm;
   // T-4704, T-5068: one track of a piece drawn track by track: bare track takes double's width scale
   // and pixel floor far out (never single's), so neighbouring tracks meet smoothly around G = 4 px
-  // without jumping into a solid block as zoom decreases through G = 10..7 px
-  bool member = (flags & ${F_MEMBER}) != 0 && u_kind == 0 && (ghost || !placement);
+  // without jumping into a solid block as zoom decreases through G = 10..7 px.
+  // T-5235: line strokes on multi-track pieces and crossovers also take double's width scale zoomed out.
+  bool member = (flags & ${F_MEMBER}) != 0 && ((u_kind == 0 && (ghost || !placement)) || u_kind == 1);
   float lfd = member ? 1.0 : lfw;
   bool bpShape = bpTrack || bpLine || ghost;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);

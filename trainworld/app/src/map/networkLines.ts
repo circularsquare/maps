@@ -48,10 +48,12 @@ import {
   NO_TRACKS,
   StrokeBuilder,
   drawnLenM,
+  isFullS,
   offsetAlong,
   trackLane,
   type LanePoints,
 } from "./trackStrokes";
+import { F_MEMBER } from "./strokeSlots";
 
 export type LineRow = ClockState["lines"][number];
 
@@ -1011,15 +1013,30 @@ export function buildLines(
   const lenOf = new Map<number, number>();
   const drawnLen = (e: number, pts: Float32Array) => lenOf.get(e) ?? lenOf.set(e, drawnLenM(pts)).get(e)!;
   for (const l of allLines) lineColours.set([...rgb(l.colour), 255], l.id * 4);
-  /** T-4034 / T-4814: per entry of `path`, its track's offset (m, left looking a to b) where its piece is drawn track by
-   * track (`trackLane`), else NaN; null when no entry of `path` is on a by-track piece */
-  const rowOffsets = (path: readonly number[], entries: readonly EntryRow[], at: number): number[] | undefined => {
+  /** T-4034 / T-4814 / T-5235: per entry of `path`, its mean track offset (m, left looking a to b) on 3+ track pieces
+   * drawn track by track, else NaN. Two-way lines average all tracks they take on the piece (so nested outer/inner pairs
+   * share center 0 and don't invert at turnback crossovers), and single-track turnback stubs return NaN to keep corridor order. */
+  const rowOffsets = (path: readonly number[], entries: readonly EntryRow[], at: number, lr: LineRows, twoWay: boolean, mirror: boolean): number[] | undefined => {
     let any = false;
-    for (let k = 0; k < path.length; k++) if (edgesSeen.get(path[k] >> 1)?.more?.length) { any = true; break; }
+    for (let k = 0; k < path.length; k++) {
+      const e = edgesSeen.get(path[k] >> 1);
+      if (e?.more?.length && e.offs.length > 6) { any = true; break; }
+    }
     if (!any) return undefined;
     return path.map((p, k) => {
-      const e = edgesSeen.get(p >> 1), t = entries[k + at]?.track;
-      return e?.more?.length && t !== undefined && t <= e.more.length ? e.offs[t * 3] : NaN;
+      const id = p >> 1, e = edgesSeen.get(id), en = entries[k + at], t = en?.track;
+      if (!e?.more?.length || e.offs.length <= 6 || t === undefined || t > e.more.length) return NaN;
+      if (!twoWay) return e.offs[t * 3];
+      if (mirror) return en.pair >= 0 && en.pair <= e.more.length && en.pair !== t ? (e.offs[t * 3] + e.offs[en.pair * 3]) * 0.5 : NaN;
+      const nt = e.offs.length / 3;
+      let sum = 0, cnt = 0;
+      for (let ti = 0; ti < nt; ti++) {
+        if (lr.taken.has((id * 64 + ti) * 2) || lr.taken.has((id * 64 + ti) * 2 + 1)) {
+          sum += e.offs[ti * 3];
+          cnt++;
+        }
+      }
+      return cnt >= 2 ? sum / cnt : NaN;
     });
   };
   // T-4814: match each line's rows once before `lineBands`, so both `lineBands` (tracks and return-run legs) and the line
@@ -1039,8 +1056,9 @@ export function buildLines(
   const bandIn = allLines.map((l) => {
     if (!l.ok || l.bus) return l;
     const lr = lrByLine.get(l.id) ?? null, back = backPathOf(l.runRows);
-    const tracks = lr ? rowOffsets(l.path, lr.entries, l.pathStart ?? 0) : undefined;
-    const backTracks = lr && back.length ? rowOffsets(back, lr.back, 0) : undefined;
+    const twoWay = !l.oneWay && !l.oneWayByTrack, mirror = !!l.runRows?.mirror;
+    const tracks = lr ? rowOffsets(l.path, lr.entries, l.pathStart ?? 0, lr, twoWay, mirror) : undefined;
+    const backTracks = lr && back.length ? rowOffsets(back, lr.back, 0, lr, twoWay, mirror) : undefined;
     if (!tracks && !back.length) return l;
     return { ...l, ...(tracks ? { tracks } : {}), ...(back.length ? { back } : {}), ...(backTracks ? { backTracks } : {}) };
   });
@@ -1252,6 +1270,27 @@ export function buildLines(
       const old = c, bits = new Uint8Array(planPath.length);
       const was = old?.bits ? alikeEntries(old.path, planPath) : null, oldEnd = was ? strokeEnds(old!) : null;
       let stretch = 0, next = 1;
+      const isCrossoverEdge = (e: number) => {
+        const ec = edgesSeen.get(e);
+        return !!ec && isFullS(ec.offs);
+      };
+      const lineFlags = (e: number, served: boolean) =>
+        (l.running && served ? 0 : F_FADED | (builtEdge.get(e) ? 0 : F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0)))
+        | (l.fast && hsrEdge.has(e) ? F_HSR : 0)
+        | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
+        | (splitEdge.has(e) ? F_SPLIT : 0)
+        | ((edgeEnds.get(e)?.tracks ?? 0) >= 2 || isCrossoverEdge(e) ? F_MEMBER : 0);
+      // T-4034 / T-5235: measure ribbon middle from the drawn track rather than the piece's centre line —
+      // including single-track crossovers / shifted singles whose lpts already carry their S-curve offset.
+      const bandTrack = (e: number, own: boolean, t: number | undefined) => {
+        const ec = edgesSeen.get(e);
+        if (!ec) return undefined;
+        if (own && t !== undefined) return { offs: ec.offs, t, len: drawnLen(e, ec.pts), spread: ec.spread };
+        if (!own && ec.offs.length === 3 && (ec.offs[0] !== 0 || ec.offs[1] !== 0 || ec.offs[2] !== 0 || ec.spread.length > 0)) {
+          return { offs: ec.offs, t: 0, len: drawnLen(e, ec.pts), spread: ec.spread };
+        }
+        return undefined;
+      };
       /** plan entry `k`'s stroke along `dr`, its piece's points or (T-4034, `own`) track `t` of a piece drawn track by
        * track; `at` its distance along; the next distance */
       const addEntry = (k: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretchOf: number, win?: readonly [number, number]): number => {
@@ -1262,15 +1301,13 @@ export function buildLines(
           if (k === lastK && te1) (w0 -= te1.extLo), (w1 += te1.extHi);
         }
         const served = k >= runStart && k < runEnd;
-        const flags = (l.running && served ? 0 : F_FADED | (builtEdge.get(e) ? 0 : F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0))) | (l.fast && hsrEdge.has(e) ? F_HSR : 0) | (l.tram && tramEdge.has(e) ? F_TRAM : 0) | (splitEdge.has(e) ? F_SPLIT : 0);
+        const flags = lineFlags(e, served);
         if (band && served && dr.lpts.length >= 6) {
-          // (T-4034: its ribbon's middle measured from its own track, not the piece's centre line)
-          const ec = own ? edgesSeen.get(e) : undefined;
-          const bp = bandPoints(dr, (p & 1) === 1, band, k - runStart, ec && t !== undefined ? { offs: ec.offs, t, len: drawnLen(e, ec.pts), spread: ec.spread } : undefined);
+          const bp = bandPoints(dr, (p & 1) === 1, band, k - runStart, bandTrack(e, own, t));
           // T-3158: a line alone on single track keeps a line's width; a ribbon beside it (a flyover's leg by
           // its main) only moves it sideways, as its return leg, which has no band, is drawn; T-4034: and alone
-          // on a piece drawn track by track
-          if ((edgeEnds.get(e)?.tracks === 1 || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
+          // on a piece drawn track by track. T-5235: crossovers sit inside the bundle's ribbon, so keep ribbon width.
+          if (((edgeEnds.get(e)?.tracks === 1 && !isCrossoverEdge(e)) || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
           const wp = windowPoints(bp.pts, bp.lane, w0, w1, bp.band, bp.ease);
           return lines.add(wp.pts, drawId, e, flags, (p & 1) === 1, at, stretchOf, wp.lane, wp.band, wp.ease);
         }
@@ -1313,7 +1350,7 @@ export function buildLines(
         if (dr) {
           // (-1 off the part its trains run: no riders' stretch there)
           const e = p >> 1;
-          const flags = (l.running && served ? 0 : F_FADED | (builtEdge.get(e) ? 0 : F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0))) | (l.fast && hsrEdge.has(e) ? F_HSR : 0) | (l.tram && tramEdge.has(e) ? F_TRAM : 0) | (splitEdge.has(e) ? F_SPLIT : 0);
+          const flags = lineFlags(e, served);
           // (a line with no rows counts the stops it reaches at the ends of its entries)
           const stretchOf = parts ? parts[0] : served ? Math.max(0, Math.min(stretch - stopStart, lastStretch)) : -1;
           stretchAt[k] = parts ?? [stretchOf];
@@ -1322,7 +1359,7 @@ export function buildLines(
             firstStroke[k] = lines.count;
             const banded = !!band && served;
             // T-3158: a line alone on single track keeps a line's width (`addEntry`); T-4034: and alone on a piece drawn track by track
-            const zero = banded && (ends?.tracks === 1 || !!own) && (bands.order.get(e)?.length ?? 0) < 2;
+            const zero = banded && ((ends?.tracks === 1 && !isCrossoverEdge(e)) || !!own) && (bands.order.get(e)?.length ?? 0) < 2;
             const how = (banded ? BITS_BANDED : 0) | (zero ? BITS_ZEROED : 0), ko = was ? was[k] : -1;
             const a0 = ko >= 0 ? old!.firstStroke[ko] : -1;
             const termTouch = (k === 0 || k === lastK) && (termKey.length > 0 || (old?.termExt.length ?? 0) > 0);
@@ -1347,11 +1384,10 @@ export function buildLines(
       // by-track piece), its stretch counted from the far end, banded on its own legs with `backBand`
       const addBackEntry = (j: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretchOf: number, lo: number, hi: number): number => {
         const p = backPath[j], e = p >> 1, rev = (p & 1) === 1;
-        const flags = (l.running ? 0 : F_FADED | (builtEdge.get(e) ? 0 : F_BLUEPRINT | (offEdge.has(e) ? F_OFF : 0))) | (l.fast && hsrEdge.has(e) ? F_HSR : 0) | (l.tram && tramEdge.has(e) ? F_TRAM : 0) | (splitEdge.has(e) ? F_SPLIT : 0);
+        const flags = lineFlags(e, true);
         if (backBand && dr.lpts.length >= 6) {
-          const ec = own ? edgesSeen.get(e) : undefined;
-          const bp = bandPoints(dr, rev, backBand, j, ec && t !== undefined ? { offs: ec.offs, t, len: drawnLen(e, ec.pts), spread: ec.spread } : undefined);
-          if ((edgeEnds.get(e)?.tracks === 1 || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
+          const bp = bandPoints(dr, rev, backBand, j, bandTrack(e, own, t));
+          if (((edgeEnds.get(e)?.tracks === 1 && !isCrossoverEdge(e)) || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
           const wp = windowPoints(bp.pts, bp.lane, lo, hi, bp.band, bp.ease);
           return lines.add(wp.pts, drawId, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease);
         }
@@ -1454,7 +1490,7 @@ export function buildLines(
         if (!te || te.stubEdge < 0) return;
         const served = k >= runStart && k < runEnd;
         const e2 = te.stubEdge;
-        const flags = (l.running && served ? 0 : F_FADED | (builtEdge.get(e2) ? 0 : F_BLUEPRINT | (offEdge.has(e2) ? F_OFF : 0))) | (l.fast && hsrEdge.has(e2) ? F_HSR : 0) | (l.tram && tramEdge.has(e2) ? F_TRAM : 0) | (splitEdge.has(e2) ? F_SPLIT : 0);
+        const flags = lineFlags(e2, served);
         const stOf = isStart ? stretchAt[k][0] : stretchAt[k][stretchAt[k].length - 1];
         const piece1 = drawn.get(te.fromEdge), side = sides.length ? sides[k] : -1, t = side >= 0 ? side : lr?.entries[k]?.track;
         const isOwn = side >= 0 || !!(piece1 && trackLane(piece1, t));
