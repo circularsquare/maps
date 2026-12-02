@@ -70,6 +70,7 @@ export interface MemoryHost {
   status: string;
   readonly failed: boolean;
   readonly cur: Solve | null;
+  refreshing: boolean;
   waiting: { svc: Service; arrivedAt: number } | null;
   readonly job: LoadJob | null;
   readonly hold: { version?: number } | null;
@@ -124,8 +125,6 @@ export class DemandClientMemory {
   respawns = 0;
   /** T-3492: questions waiting for the solve that follows a replacement to be sent (`reopening`) */
   respawnWaits: (() => void)[] = [];
-  /** the next solve has every worker make its market parts afresh (`reopened`, `shrink`) */
-  freshParts = false;
   private scriptTries: number[] = [];
   private reopenBusy = 0;
   private reopenQueue: (() => void)[] = [];
@@ -307,9 +306,7 @@ export class DemandClientMemory {
     if (this.h.ready < this.h.workers.length) return;
     this.h.status = "ready";
     this.h.settleWaiters();
-    // the replacement composed its market once from every pack, where the others may still hold
-    // parts of older compositions (their corridor tables then differ): all make theirs afresh
-    this.freshParts = true;
+    this.h.refreshing = true;
     if (this.h.waiting) this.h.flush(true);
     // (T-4199: a game load's network on its way is solved when it comes, as `flush` sends nothing until then)
     else if (gameLoadArmed()) { for (const r of this.respawn.values()) r.held = true; this.releaseRespawnWaits(); }
@@ -570,7 +567,7 @@ export class DemandClientMemory {
       this.applyRedeal(this.h.holding.redealPlan(n, room, totalRoom, (w) => periodsOfWorker(w, n)), respawning);
     }
     this.h.endQueries();
-    this.freshParts = true;
+    this.h.refreshing = true;
     this.poolChangedAt = performance.now();
     this.grew = true;
   }
@@ -710,7 +707,7 @@ export class DemandClientMemory {
     setSolveWaves(Math.ceil(PERIODS.length / n));
     this.h.periodsOf.forEach((periods, i) => this.h.workers[i].postMessage({ kind: "periods", periods, ...(i < n ? this.h.marketsMsg(i) : {}), ...(i === n ? { groups: this.h.auxGroups() } : {}) } satisfies ToDemand));
     this.h.endQueries();
-    this.freshParts = true;
+    this.h.refreshing = true;
     // T-3373 B: what only the stopped workers held goes to a survivor, downloaded again (unless respawning); the next solve waits for it
     if (this.h.holding) this.applyRedeal(this.h.holding.shrinkPlan(n), respawning);
     // T-3868: only a game already solved is solved again; a load's cut (`capAhead` on every big save) frees nothing

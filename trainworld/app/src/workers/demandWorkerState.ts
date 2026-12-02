@@ -438,8 +438,6 @@ export let asideCities = new Set<CityId>();
 export function putAsideCities(v: Set<CityId>) { asideCities = v; }
 /** a zone the job in hand solves: a close of it, or an open at another level, waits for the job to end */
 export const inHand = (id: CityId) => busy && (jobCities.has(id) || asideCities.has(id));
-export let freshCarry = false;
-export function putFreshCarry(v: boolean) { freshCarry = v; }
 
 export function sendMessage(msg: FromDemand, transfer: Transferable[] = []) {
   postMessage(msg, { transfer });
@@ -469,8 +467,6 @@ export const heap = (): Heap => [wasm_heap_bytes(), wasm_heap_peak(false)];
  * kept is trusted after (a period dealt anew was never solved here) */
 export let dealt: Extract<ToDemand, { kind: "periods" }> | null = null;
 export function putDealt(v: Extract<ToDemand, { kind: "periods" }> | null) { dealt = v; }
-export let solvedOnce = false;
-export function putSolvedOnce(v: boolean) { solvedOnce = v; }
 export function deal() {
   mine = dealt!.periods;
   mkt = dealt!.markets ?? mine;

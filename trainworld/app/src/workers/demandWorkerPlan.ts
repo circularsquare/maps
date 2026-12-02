@@ -11,7 +11,7 @@ import { dropSpareParts, forget, recompose } from "./demandWorkerPacks";
 import { assignParts } from "./demandWorkerMarket";
 import { answerWaiting } from "./demandWorkerQuery";
 import { jobTools, type JobCtx, type LocalBooks } from "./demandWorkerTools";
-import { bordersHeld, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, freshCarry, groupOf, held, heldOn, heldQ, inbox, intercity, jobClusters, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketPacks, marketParts, marketZones, maskOf, mine, mkt, passByRound, passMs, passPrior, pending, putBordersHeld, putCurrent, putFreshCarry, putIntercity, putJobCities, putJobClusters, putJobNodes, putMarketZones, putPlanKinds, putStageGroup, putStageRound, putUnits, putWake, putWork, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, shareMarkets, solvedOnce, sumsByRound, trail, units, versions, viewDay, viewOf, work, Work, zonesIn, KEEP_VERSIONS, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
+import { bordersHeld, boxes, capRatio, cities, CITY_ORDER, cityOn, everyday, factsIn, groupOf, held, heldOn, heldQ, inbox, intercity, jobClusters, keptIn, LOCAL, LOCAL_SHARE_MAX, marketFare, marketNet, marketOn, marketPacks, marketParts, marketZones, maskOf, mine, mkt, passByRound, passMs, passPrior, pending, putBordersHeld, putCurrent, putIntercity, putJobCities, putJobClusters, putJobNodes, putMarketZones, putPlanKinds, putStageGroup, putStageRound, putUnits, putWake, putWork, ready, ROUND_DECAY, roundsHeld, sendMessage, sharedMkt, sharedParts, shareMarkets, sumsByRound, trail, units, versions, viewDay, viewOf, work, Work, zonesIn, KEEP_VERSIONS, type Agreed, type FareOf, type JobCluster, type Population, type Reader, type ShownIn, type Side, type SolveJob, type Sums } from "./demandWorkerState";
 
 export type EditInfo = {
   fresh: Population[];
@@ -32,6 +32,7 @@ export interface PreparedJob {
   n: DemandNetwork;
   ctx: JobCtx;
   only: Set<CityId> | null;
+  newBorders: boolean;
   allP: number[];
   mSolver: number[] | null;
   jobLocal: [CityId, DemandApi][];
@@ -109,9 +110,6 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
   if (job.split) job = { ...job, part: undefined, noPreview: true, ...(job.only ? { barrier: true, fresh: true } : {}) };
   const sp = job.split ?? null;
   putPlanKinds(new Map((sp?.cities ?? []).map((c) => [c.id, c.kinds])));
-  // (a worker's fresh market parts are for the next whole solve, not a rough one)
-  if (job.only && job.freshParts) { putFreshCarry(true); job = { ...job, freshParts: false }; }
-  else if (!job.only && freshCarry) { putFreshCarry(false); job = { ...job, freshParts: true }; }
   const n = job.net;
   remapKept(job.ids ? { lines: job.ids.lines, stations: job.ids.stations, lineN: n.lineN, stops: n.stops, tph: n.tph, times: n.times } : null);
   setWorldFrame(n.frame);
@@ -132,10 +130,6 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
   const jobEveryday = byRegistry([...everyday].filter(([id]) => cities.has(id) && (!only || only.has(id)) && (!mineSp || mineSp.has(id))));
   const jc = new Set(jobLocal.map(([id]) => id));
   putJobCities(jc);
-  // T-1174: after a worker is replaced, every worker composes its market afresh from the packs
-  // open now, as the replacement did, so all hold the same market and corridor table
-  // (T-1205: not in a worker started since, whose one composition is already from every pack open:
-  // a second, fresh corridors and all, left a replacement's memory about 30% above its need)
   // T-4632: another border table: every market part made afresh under it, whatever the worker solved before. Read
   // from the job's network, so a job superseded or a rough one in between cannot lose it.
   const borders = job.net.borders ?? "";
@@ -143,16 +137,12 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
   if (newBorders) {
     marketPacks!.set_borders(borders || "{}");
     putBordersHeld(borders);
-    job = { ...job, freshParts: true };
-  }
-  if (job.freshParts && marketPacks && (solvedOnce || newBorders) && !only) {
     dropSpareParts();
     const old = [...new Set([...marketParts.values(), ...(intercity ? [intercity] : [])])];
     marketParts.clear();
     putIntercity(null);
     putMarketZones(null);
     forget(old);
-    marketPacks.forget_corridors();
     recompose();
   }
   const regional = only || (sp && (!mSolver || !mSolver.includes(sp.me))) ? null : intercity;
@@ -184,7 +174,7 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
   }
   const clusterCities = sp ? sp.cities.map((c) => ({ id: c.id, box: (cities.has(c.id) ? boxes.get(c.id) : c.box) ?? null })) : jobLocal.map(([id]) => ({ id, box: boxes.get(id) ?? null }));
   const split = splitClusters(n, clusterCities, zones, job.rounds, job.whole, job.oneMarket);
-  const keepSpare = !job.barrier && !job.fresh && !job.freshParts && !job.refresh && !only;
+  const keepSpare = !job.barrier && !job.fresh && !newBorders && !job.refresh && !only;
   const prevByKey = regional ? assignParts(regional, split, keepSpare) : new Map<string, IntercityApi>();
   const partOf = (c: Cluster) => (c.market && regional ? [marketParts.get(c.marketKey)!] : []);
   const jClusters: JobCluster[] = split.map((c) => ({ ...c, part: partOf(c)[0] ?? null, pops: [
@@ -275,7 +265,7 @@ export async function prepareJob(rawJob: SolveJob): Promise<PreparedJob | null> 
   const aliasPopMask = (from: Population, to: Population) => { if (sp && popMask.has(from)) popMask.set(to, popMask.get(from)!); };
   const unaliasPopMask = (p: Population) => { if (sp) popMask.delete(p); };
   const tools = jobTools(ctx);
-  return { job, sp, n, ctx, only, allP, mSolver, jobLocal, regional, sharing, marketQs, zones, solverByCity, solvesQ, maskOfPop, solversOf, othersOf, allOthersOf, activeQ, spPart, localHeld, holdNet, getFareNow, tools, prevOf, aliasPopMask, unaliasPopMask };
+  return { job, sp, n, ctx, only, newBorders, allP, mSolver, jobLocal, regional, sharing, marketQs, zones, solverByCity, solvesQ, maskOfPop, solversOf, othersOf, allOthersOf, activeQ, spPart, localHeld, holdNet, getFareNow, tools, prevOf, aliasPopMask, unaliasPopMask };
 }
 
 /** T-3373 B stage 6: under the split no holder decides alone what a cluster keeps or solves locally, since one
@@ -384,11 +374,11 @@ async function agreeSplit(
 }
 
 export async function planJob(r: PreparedJob): Promise<PlannedJob | null> {
-  const { job, sp, only, allP, sharing, marketQs, solvesQ, maskOfPop, othersOf, localHeld, getFareNow, prevOf } = r;
+  const { job, sp, only, newBorders, allP, sharing, marketQs, solvesQ, maskOfPop, othersOf, localHeld, getFareNow, prevOf } = r;
   // T-1862: a cluster whose populations hold it whole-solved on the same shape, its run times and
   // trains an hour within noise of those it was solved on, is re-keyed to this network unsolved
   // (one last solved sharing stays dirty below, kept apart by T-1733's path with nothing fresh)
-  const noisy = !job.exactKeep && !job.fresh && !job.freshParts && !sharing && !only && mine.length > 0;
+  const noisy = !job.exactKeep && !job.fresh && !newBorders && !sharing && !only && mine.length > 0;
   const near = new Map<DemandNetwork, boolean>();
   const noiseOk = (c: JobCluster) => {
     const was = c.pops.length ? held.get(c.pops[0]) : undefined;

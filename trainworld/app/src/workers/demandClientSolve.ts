@@ -76,7 +76,6 @@ export interface SolveHost {
   readonly cacheSolve: Service | null;
   readonly doneBy: Set<number>;
   refreshing: boolean;
-  freshParts: boolean;
   readonly respawn: Map<number, { left: Set<string> | null; solving: boolean; planned: boolean; held?: boolean }>;
   readonly mem: { wasm: number; heap: Heap | null; solvePeak: number }[];
   readonly restarted: ({ wasm: number; need: number } | undefined)[];
@@ -295,7 +294,6 @@ export class DemandClientSolve {
     this.h.capPool();
     this.h.doneBy.clear();
     this.h.clearRefreshTimer();
-    if (this.h.freshParts) this.h.refreshing = true;
     const { net, layout, ids } = packService(svc);
     const version = this.h.nextVersion();
     if (this.h.hold) this.h.hold.version = version;
@@ -355,9 +353,8 @@ export class DemandClientSolve {
     // cluster goes ahead of it
     const focused = barrier && next.length > 0 && !perfOff("focusAhead") && this.h.asides.focusSolves(svc, activeCity.peek());
     if (focused) this.h.cur.focused = true;
-    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("clusters") ? { whole: true } : {}), ...(perfOff("oneMarket") ? { oneMarket: true } : {}), ...(perfOff("reach") ? { wide: true } : {}), ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("farChunks") ? { nearChunks: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(this.h.freshParts ? { freshParts: true } : {}), ...(perfOff("noise") ? { exactKeep: true } : {}), ...(perfOff("steps") ? { oneSend: true } : {}), ...(perfOff("wholeSteps") ? { roundFirst: true } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
+    const msg: ToDemand = { kind: "solve", version, net, ids, rounds: ROUNDS, barrier, ...(barrier ? { later: loadPace().later } : {}), first: activeCity.peek(), ...(next.length ? { next } : {}), ...(focused ? { focused } : {}), ...(perfOff("clusters") ? { whole: true } : {}), ...(perfOff("oneMarket") ? { oneMarket: true } : {}), ...(perfOff("reach") ? { wide: true } : {}), ...(perfOff("chunks") ? { exactMarket: true } : {}), ...(perfOff("farChunks") ? { nearChunks: true } : {}), ...(perfOff("periods") ? { fresh: true } : {}), ...(perfOff("estimate") ? { exact0: true } : {}), ...(perfOff("noise") ? { exactKeep: true } : {}), ...(perfOff("steps") ? { oneSend: true } : {}), ...(perfOff("wholeSteps") ? { roundFirst: true } : {}), ...(noPreview ? { noPreview } : {}), ...(LOCAL_SHARE ? { localShare: LOCAL_SHARE } : {}), ...(refresh ? { refresh } : {}) };
     if (!barrier && this.snapOn()) msg.snap = this.h.cur.snap = true;
-    this.h.freshParts = false;
     this.postSolve(msg);
     if (barrier) this.h.askTurn();
     this.h.bars.progress(); // T-243: a held game's solve shows its progress even with nothing to load

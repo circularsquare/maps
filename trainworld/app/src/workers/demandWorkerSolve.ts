@@ -11,7 +11,7 @@ import { closeDeferred, dropSpareParts, roughReady, setRough } from "./demandWor
 import { answerWaiting } from "./demandWorkerQuery";
 import { sideJob, snapPops } from "./demandWorkerAside";
 import { planJob, prepareJob, setupWork, type RunState } from "./demandWorkerPlan";
-import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, dealt, endLocalGo, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, jobClusters, jobNodes, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, mine, newSum, onSide, oomNow, oomPanic, panicInSolve, passMs, pending, putBusy, putFreshCarry, putPanicInSolve, putPending, putSolvedOnce, putStageGroup, putStageRound, putStallInSolve, putWake, putWork, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, stallInSolve, started, termOf, trail, unitMsLast, units, viewOf, viewZones, wholeEarly, wholeGo, WHOLE_WAIT_MS, windowShown, work, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
+import { addPass, asF32, boardsOf, boxes, capRatio, cities, cityOn, dead, deal, dealt, endLocalGo, everyday, factsIn, failed, goAllows, heap, held, heldOn, heldQ, heldSum, inbox, jobClusters, jobNodes, keepCapRatio, keepSums, keepTrail, keepTrails, LOCAL, marketOn, marketSt, maskOf, mine, newSum, onSide, oomNow, oomPanic, panicInSolve, passMs, pending, putBusy, putPanicInSolve, putPending, putStageGroup, putStageRound, putStallInSolve, putWake, putWork, ready, roundsHeld, sendMessage, sharedMkt, sharedParts, sharedTrail, shownIntact, stallInSolve, started, termOf, trail, unitMsLast, units, viewOf, viewZones, wholeEarly, wholeGo, WHOLE_WAIT_MS, windowShown, work, yieldNow, type HeldLocal, type JobCluster, type PartSum, type Population, type Reader, type Side } from "./demandWorkerState";
 
 function setUp(r: RunState, c: JobCluster) {
   const { job, sp, ctx, allP, marketQs, solvesQ, sideOf, tools: { setUpOrder, setUpPops } } = r;
@@ -862,7 +862,6 @@ async function runBarrier(r: RunState) {
 
 function finishJob(r: RunState) {
   const { job, sp, ctx, only, allP, mSolver, jobLocal, regional, sharing, solvesQ, localHeld, dirty, shared, freshCities, refined } = r;
-  putSolvedOnce(true);
   for (const c of jobClusters) if (c.part) windowShown.delete(c.part); // (T-4220: the final shows no window)
   // T-1733: a shared period's market loads from the other side, for a local solve after an edit
   if (sharing) jobClusters.forEach((c, i) => {
@@ -918,7 +917,6 @@ export async function run() {
       // T-4220 stage 4: a side job solves none of this worker's own clusters (`sideJob`); none of what follows is its
       const side = job.aside;
       if (side) {
-        if (job.freshParts) putFreshCarry(true);
         await sideJob({ ...job, aside: side });
         continue;
       }

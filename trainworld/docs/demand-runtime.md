@@ -532,7 +532,7 @@ zones and joins them by track the same way (`set_network_ll_beside`, T-2878), el
 nothing. **After a market recompose** (T-4640, notes/T-4640.md): when an edit opens new market
 packs so the market is composed again, `assignParts` keeps any solved old-composition part whose
 6 km zone gids match a newly assigned cluster key 1-to-1 in `spareParts` through the local stage
-(freeing it before the whole solve begins, or on `dropMarkets` / `freshParts`, while keeping it
+(freeing it before the whole solve begins, or on `dropMarkets` / a border-table change, while keeping it
 across a superseded local stage). The local solve freezes that old part (`c.part` swapped
 temporarily) while running the T-1735 window on the new composition, translating window zone
 indices between compositions through each 6 km zone's global id (`zone_boxes`) and mapping station

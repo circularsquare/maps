@@ -314,9 +314,6 @@ export type ToDemand =
        * its origins, every period estimated from each part, sent as `result`s with `part` that the
        * page adds up */
       part?: [number, number];
-      /** T-1174: every market part made afresh from the newest composition, as a worker started
-       * now has them (sent after a worker is replaced, so all workers' parts are alike again) */
-      freshParts?: boolean;
       /** T-1862 `?perfOff=noise`: a cluster keeps its result only on exactly the network it solved */
       exactKeep?: boolean;
       /** T-2624 `?perfOff=steps`: a local result's periods sent together once all are solved, not each as it ends */

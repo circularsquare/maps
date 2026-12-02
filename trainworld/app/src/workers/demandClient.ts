@@ -308,7 +308,7 @@ class DemandClient {
   private editAt = 0;
   /** solving workers that have sent `done` for the solve in hand */
   private doneBy = new Set<number>();
-  /** a solve after a worker change (`freshParts`) has not published its final yet: questions wait
+  /** a solve after a worker change has not published its final yet: questions wait
    * for it, since the new worker holds no earlier result (`target`) */
   private refreshing = false;
   /** T-3313: the last worker panic or replacement, for a feedback report */
@@ -515,6 +515,8 @@ class DemandClient {
     set status(s) { me.status = s; },
     get failed() { return me.failed; },
     get cur() { return me.cur; },
+    get refreshing() { return me.refreshing; },
+    set refreshing(v) { me.refreshing = v; },
     get waiting() { return me.waiting; },
     set waiting(w) { me.waiting = w; },
     get job() { return me.job; },
@@ -713,8 +715,6 @@ class DemandClient {
     get doneBy() { return me.doneBy; },
     get refreshing() { return me.refreshing; },
     set refreshing(v) { me.refreshing = v; },
-    get freshParts() { return me.memCtrl.freshParts; },
-    set freshParts(v) { me.memCtrl.freshParts = v; },
     get respawn() { return me.memCtrl.respawn; },
     get mem() { return me.memCtrl.mem; },
     get restarted() { return me.memCtrl.restarted; },
