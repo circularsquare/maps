@@ -9,7 +9,7 @@ import { describeIssues } from "../game/issues";
 import { queryClock } from "../workers/clockClient";
 import type { WorldView } from "../game/types";
 import { describeRemovable, removeThing, stationStub, type Removable } from "../game/remove";
-import { pointerLocal } from "./pick";
+import { pointerLocal, trackAt } from "./pick";
 import { edgesNear, nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
@@ -45,6 +45,15 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false):
     return d < slop ? d : Infinity;
   };
   const at = pointerLocal(tk.overlay, px, py);
+  const ll = tk.map.unproject([px, py]);
+  const [plx, ply] = at ? [at[0], at[1]] : toLocal(ll.lng, ll.lat);
+  // T-5206: hit-test the drawn track strokes (`n.track.seg`, blueprint-first) like `trackHover`,
+  // so outer/shifted tracks off the unshifted centerline are pickable too.
+  const drawnTrack = (): number => {
+    const edge = trackAt(tk.overlay, px, py);
+    const ed = edge >= 0 ? edgeOf(w, edge) : undefined;
+    return ed && !edgeOff(ed) ? edge : -1;
+  };
   if (!oneTrack) {
     let best = Infinity, hit: (Removable & { lx: number; ly: number }) | null = null;
     const station = timed("hover.stationAt", () => tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 5));
@@ -53,9 +62,11 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false):
       // T-3629: track under the box that is not the station's own platform stretch (a siding) is the pick
       const node = Number(n.stationIds[station]);
       // (T-4988: a station inside a piece owns the piece's tracks its platforms are on)
-      const s = tk.snap(px, py, tk.map.unproject([px, py]));
-      const e = s.kind === "edge" ? edgeOf(w, s.edge) : undefined;
-      if (s.kind === "edge" && !(e && (e.a === node || e.b === node)) && !onPlatform(w.nodes.get(node), s.edge, s.lx, s.ly)) return { kind: "track", edge: s.edge, lx: s.lx, ly: s.ly };
+      const drawn = drawnTrack();
+      const s = drawn >= 0 ? null : tk.snap(px, py, ll);
+      const hitEdge = drawn >= 0 ? drawn : s?.kind === "edge" ? s.edge : -1;
+      const e = hitEdge >= 0 ? edgeOf(w, hitEdge) : undefined;
+      if (hitEdge >= 0 && !(e && (e.a === node || e.b === node)) && !onPlatform(w.nodes.get(node), hitEdge, plx, ply)) return { kind: "track", edge: hitEdge, lx: plx, ly: ply };
       const [lx, ly] = stationMiddle(n, station);
       return { kind: "station", node, lx, ly };
     }
@@ -77,12 +88,17 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false):
     }
     if (hit) return hit;
   }
-  const s = tk.snap(px, py, tk.map.unproject([px, py]));
+  const drawn = drawnTrack();
+  if (oneTrack && drawn >= 0) return { kind: "track", edge: drawn, lx: plx, ly: ply };
+  const s = tk.snap(px, py, ll);
   if (!oneTrack) {
-    const under = stationUnder(tk, s);
+    const under =
+      (s.kind === "node" && stationUnder(tk, s)) ||
+      (drawn >= 0 ? stationUnder(tk, { kind: "edge", edge: drawn, lx: plx, ly: ply }) : s.kind === "edge" ? stationUnder(tk, { ...s, lx: plx, ly: ply }) : null);
     if (under) return under;
   }
-  if (s.kind === "edge") return { kind: "track", edge: s.edge, lx: s.lx, ly: s.ly };
+  if (drawn >= 0) return { kind: "track", edge: drawn, lx: plx, ly: ply };
+  if (s.kind === "edge") return { kind: "track", edge: s.edge, lx: plx, ly: ply };
   if (s.kind === "node") {
     // a plain node (track end, junction): the stretch nearest to the pointer there
     let e = -1, bd = Infinity;
@@ -98,7 +114,7 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false):
     } else {
       for (const [edge, pts] of n.edgePts) for (let k = 0; k < pts.length; k += 3) tryPoint(edge, pts, k);
     }
-    if (e >= 0) return { kind: "track", edge: e, lx: s.lx, ly: s.ly };
+    if (e >= 0) return { kind: "track", edge: e, lx: plx, ly: ply };
   }
   if (oneTrack) return null;
   // a bus line has no track: under the rail, so only where no rail is (T-1513)
@@ -110,7 +126,7 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false):
   }
   // T-2218: a station building's floor, under everything else
   if (!BuildingFloors.shownAt(tk.map.getZoom())) return null;
-  const ll = tk.map.unproject([px, py]), q = lngLatToPack(ll.lng, ll.lat), b = buildingAtPack(q.x, q.y);
+  const q = lngLatToPack(ll.lng, ll.lat), b = buildingAtPack(q.x, q.y);
   const here = b && tk.overlay.screenToLocal(px, py);
   if (b && here) return { kind: "building", id: b.id, lx: here[0], ly: here[1] };
   return null;
