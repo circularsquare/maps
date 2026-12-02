@@ -1304,9 +1304,13 @@ impl TrackApi {
 
 }
 
-/// A preview segment's `Strokes.lane` for a track count: 0 single, 255 double (T-3134).
+/// A preview segment's `Strokes.lane` for a track count: 0 single, 255 double, or `tracks` (`3..=16`) for 3+ tracks (T-3134, T-5219).
 pub(super) fn lane_of(tracks: u8) -> u8 {
-    if tracks == 1 { 0 } else { 255 }
+    match tracks {
+        1 => 0,
+        2 => 255,
+        n => n,
+    }
 }
 
 /// How far a ramp may sit from where it was after pieces join, m (`heights_kept`).

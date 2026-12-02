@@ -1033,17 +1033,25 @@ fn t4914_oneway_moves_single_pair_at_converted_junction() {
     assert_eq!(a.set_edge_oneway(s, 1), 0, "{}", a.issues());
     assert_eq!(mates(&a, s, 0, j), vec![w1], "pair moved to partner slot 1, not slot 3");
 
-    // 3. A `Join::Link` single keeps its linked pair when One way runs.
+    // 3. T-5219 (G3): A `Join::Link` single connected to an unlinked 4-track piece re-pairs to its partner when
+    // One way reverses it (matching 2-track pieces); when the 4-track end itself is explicitly linked, it stays pinned.
     let (mut a, q) = four();
     let end = node_near(&a, 3000.0, 0.0);
     a.set_route_join(&[3000.0, -6.5, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, -500.0)), &[], 1, false), 0, "{}", a.issues());
     let s = piece_to(&a, end, 5000.0, -500.0);
     assert_eq!(a.w.net.edge_recs[s as usize].recs()[0].join[0], Join::Link);
-    let q3 = id_of(&a, q, 3, end);
+    let (q2, q3) = (id_of(&a, q, 2, end), id_of(&a, q, 3, end));
     assert_eq!(mates(&a, s, 0, end), vec![q3]);
     assert_eq!(a.set_edge_oneway(s, 2), 0, "{}", a.issues());
-    assert_eq!(mates(&a, s, 0, end), vec![q3], "linked end keeps its pair");
+    assert_eq!(mates(&a, s, 0, end), vec![q2], "linked single on unlinked 4-track end re-pairs to partner slot 2");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    // Pin q's slot 3 end as Join::Link -> reversing keeps its pair
+    let mut qd = a.w.net.edge_data(q).unwrap();
+    qd.tracks.recs_mut()[3].join[1] = Join::Link;
+    assert_eq!(a.run(Op::Edge { id: q, data: Some(qd) }), 0, "{}", a.issues());
+    assert_eq!(a.set_edge_oneway(s, 2), 0, "{}", a.issues());
+    assert_eq!(mates(&a, s, 0, end), vec![q3], "mutually linked 4-track end keeps its pair");
 }
 
 /// T-5169: `track_on` traces each track individually across a node via saved track-to-track links:

@@ -299,7 +299,8 @@ impl TrackApi {
                     .iter()
                     .filter(|x| {
                         p.side[x.at.port as usize] != my_side
-                            && (if is_link { net.edge_tracks[x.edge as usize] == 2 && !x.at.linked } else { net.edge_tracks[x.edge as usize] >= 2 })
+                            && net.edge_tracks[x.edge as usize] >= 2
+                            && (!is_link || !x.at.linked)
                             && x.at.id != 0
                             && conns.contains(&(end_id.min(x.at.id), end_id.max(x.at.id)))
                     })

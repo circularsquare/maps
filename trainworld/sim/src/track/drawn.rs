@@ -66,7 +66,7 @@ pub fn eased_off_at(n_tracks: usize, own: f64, end_a: f64, end_b: f64, s: f64, l
 #[derive(Clone, Debug)]
 pub(crate) struct HeldNear {
     pts: Vec<[f64; 2]>,
-    double: bool,
+    tracks: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -102,7 +102,7 @@ pub(crate) fn hold_off(held: &Held, own: f64, ends: [f32; 2], s: f64, len: f64, 
         let mut m = 0.0f64;
         for q in near {
             let g = dist_to_xy(&q.pts, x, y) / k;
-            m = m.max(if q.double { half_gap - g } else { half_gap - g / 2.0 });
+            m = m.max(if q.tracks >= 2 { (q.tracks - 1) as f64 * half_gap - g } else { half_gap - g / 2.0 });
         }
         let t = ((LEG_REACH_M - d) / (0.2 * LEG_REACH_M)).clamp(0.0, 1.0);
         let far = if len > 0.0 && len < LEG_REACH_M { smooth_unit((d / len - 0.5) / 0.5) } else { 0.0 };
@@ -191,7 +191,7 @@ impl Network {
                 if if out_left { cross >= -1e-6 } else { cross <= 1e-6 } {
                     continue;
                 }
-                out[end].push(HeldNear { pts: from_node(other, w == 0), double: self.edge_tracks[other as usize] == 2 });
+                out[end].push(HeldNear { pts: from_node(other, w == 0), tracks: self.edge_tracks[other as usize] });
                 any = true;
             }
         }

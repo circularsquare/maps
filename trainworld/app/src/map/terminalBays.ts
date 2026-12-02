@@ -92,7 +92,7 @@ function stationSplit(s: ClockNode, at: (node: number) => readonly ClockEdge[], 
         cur = ne;
         continue;
       }
-      if (ne && ne.tracks === 2 && !joinedAt(cur, far)) {
+      if (ne && ne.tracks >= 2 && !joinedAt(cur, far)) {
         all = true;
         out.full.push(far);
         break;
@@ -277,7 +277,7 @@ export function terminalEnds(edges: readonly ClockEdge[], nodes: readonly ClockN
       const edge = edgeOf.get(entry >> 1);
       if (!node || !node.platform || !edge) return null;
       const dead = endCount.get(node.id) === 1;
-      if (edge.tracks !== 2 && (l.bus || !splitsAt(edge, edge.a === node.id ? 0 : 1, node))) return dead ? null : { group: -1, kind: 0, p: node.platform / 2, thru: true, cross: false };
+      if (edge.tracks < 2 && (l.bus || !splitsAt(edge, edge.a === node.id ? 0 : 1, node))) return dead ? null : { group: -1, kind: 0, p: node.platform / 2, thru: true, cross: false };
       const key = `${node.id}|${edge.id}`;
       let group = groups.get(key);
       if (group === undefined) groups.set(key, (group = groups.size));

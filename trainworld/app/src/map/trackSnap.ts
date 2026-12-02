@@ -598,11 +598,11 @@ export function doubleEnds(tk: Tools, w: NonNullable<ReturnType<typeof world.pee
     for (const e of w.edges) {
       for (const k of [e.a, e.b]) ends.set(k, (ends.get(k) ?? 0) + 1);
       if (e.tracks === 1) singles.add(e.id);
-      if (e.tracks !== 2) continue;
+      if (e.tracks < 2) continue;
       ids.add(e.id);
       for (const k of [e.a, e.b]) byNode.set(k, [...(byNode.get(k) ?? []), e.id]);
     }
-    // T-3190: nodes where a double piece just ends
+    // T-3190 / T-5219: nodes where a 2+ track piece just ends
     const loose = new Map<number, { edge: number; fromA: boolean }>();
     for (const [node, es] of byNode) if (es.length === 1 && ends.get(node) === 1) loose.set(node, { edge: es[0], fromA: w.edges.find((e) => e.id === es[0])!.a === node });
     tk.doubleIndex = { edges: w.edges, ids, byNode, loose, singles };

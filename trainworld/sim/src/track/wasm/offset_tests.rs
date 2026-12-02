@@ -708,3 +708,26 @@ fn t5207_shifted_single_connecting_curve_has_no_kink() {
     let min_kmh2 = a.w.net.edge_limits(conn2, a.w.net.v_cap(conn2)).iter().map(|l| l.v * 3.6).fold(f64::INFINITY, f64::min);
     assert!(min_kmh2 > 40.0, "connecting curve must be smooth: min_kmh2={min_kmh2:.1}");
 }
+
+/// T-5219 (G2): held-offset lateral clearance alongside a 4-track piece uses the 4-track outer rail offset
+/// (`(tracks - 1) * half_gap - g = 6.0 - g`), not single-track clearance (`2.0 - g / 2.0`).
+#[test]
+fn t5219_held_clearance_uses_outer_track_span_for_3plus_bundles() {
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let main = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let k = a.w.net.k_at(0.0);
+    // Shallow single-track branch leaving the outer north rail (+6 m) at ~3 deg north of east
+    a.set_route_pick(&[main as f64, 0.0, 1500.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(a.add_route(&ends([2.0, main as f64, 1500.0, 0.0, 0.0], free(2500.0, 50.0)), &[], 1, false), 0, "{}", a.issues());
+    let br = a.route_pieces[0];
+    // Unshifted single (`own = 0.0`) whose start end meets the 4-track outer north rail (`+6.0 m`).
+    let ends = [6.0f32, 0.0f32];
+    let held = a.w.net.held_for(br, 0.0, ends).expect("branch beside 4-track main must be held");
+    // At s = 40 m, branch centreline is ~2 m north of main centreline (still 4 m inside the +6 m outer rail).
+    // With 4-track clearance (6 - g ~ 4 m), hold_off is ~4 m; the old single-track fallback gave only ~1 m.
+    let len = a.w.net.edge_len[br as usize];
+    let (x, y, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(br), 40.0);
+    let ho = crate::track::drawn::hold_off(&held, 0.0, ends, 40.0, len, x, y, k);
+    assert!(ho.abs() > 3.0, "expected 4-track outer-rail clearance (>3 m) at s=40 m, got {ho:.2} m");
+}

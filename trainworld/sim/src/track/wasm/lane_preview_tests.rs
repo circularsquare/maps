@@ -71,15 +71,15 @@ fn flyover_preview_has_single_legs_on_a_double_route() {
 
 #[test]
 fn edge_and_node_previews_carry_their_edge_lanes() {
-    for (tracks, want) in [(1u8, 0u8), (2, 255)] {
+    for (tracks, want) in [(1u8, 0u8), (2, 255), (3, 3), (4, 4)] {
         let mut a = api();
         assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], tracks, false), 0);
         let e = alive(&a)[0];
         assert_eq!(a.preview_edge(e, &[1000.0, 300.0, 0.0, 0.0])[0], 1.0, "{}", a.issues());
         aligned(&a);
-        assert!(a.preview_render_lanes().iter().all(|&l| l == want));
+        assert!(a.preview_render_lanes().iter().all(|&l| l == want), "tracks={tracks}: {:?}", a.preview_render_lanes());
         let node = a.w.net.end_node(e, 0);
         assert_eq!(a.preview_move_node(node, 0.0, 200.0)[0], 1.0, "{}", a.issues());
-        assert_eq!(a.preview_part_lanes(), vec![want]);
+        assert_eq!(a.preview_part_lanes(), vec![want], "tracks={tracks}");
     }
 }

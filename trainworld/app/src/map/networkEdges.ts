@@ -187,7 +187,7 @@ export function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly A
       // on the ground's right of the way out (local y runs south); strictly non-collinear and only on the side it moves away from (T-5171)
       const cross = me.dx * d.dy - me.dy * d.dx;
       if (outLeft ? cross <= 1e-6 : cross >= -1e-6) continue;
-      out[end].push({ pts: fromNode(parts[x.i], x.fromA), double: edges[x.i].tracks === 2 });
+      out[end].push({ pts: fromNode(parts[x.i], x.fromA), tracks: edges[x.i].tracks });
       any = true;
     }
   }
@@ -195,7 +195,7 @@ export function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly A
 }
 
 /** `Held` as a cache key. */
-export const heldKey = (h: Held | null) => (h ? h.map((n) => n.map((q) => `${+q.double}:${q.pts.length}:${q.pts[2]}:${q.pts[3]}:${q.pts[q.pts.length - 2]}`).join(";")).join("|") : "");
+export const heldKey = (h: Held | null) => (h ? h.map((n) => n.map((q) => `${q.tracks}:${q.pts.length}:${q.pts[2]}:${q.pts[3]}:${q.pts[q.pts.length - 2]}`).join(";")).join("|") : "");
 
 /**
  * T-3212: single track's points with its splits at stations (`singleSplitEnds`), the edge `lenM`

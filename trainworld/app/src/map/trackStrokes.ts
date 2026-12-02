@@ -265,9 +265,9 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
 
 /** T-4776, T-4865: a route preview of one piece of 3 or more tracks (or a wide double) (`PreviewAnswer.tracks`): each track at its offset
  * (`offsetsOf`), drawn as a built piece of that many is (F_MEMBER, T-4704); `speed` per segment of `pts` */
-export function strokesFromPreviewTracks(pts: Float32Array, tracks: number, bad: boolean, speed?: Float32Array, simMarks?: ArrayLike<number>, hsr = false, tram = false, spacing?: number): Strokes {
+export function strokesFromPreviewTracks(pts: Float32Array, tracks: number, bad: boolean, speed?: Float32Array, simMarks?: ArrayLike<number>, hsr = false, tram = false, spacing?: number, placement = true): Strokes {
   const b = new StrokeBuilder();
-  const flags = F_BLUEPRINT | F_PLACEMENT | F_MEMBER | (bad ? F_BAD : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
+  const flags = F_BLUEPRINT | (placement ? F_PLACEMENT : 0) | F_MEMBER | (bad ? F_BAD : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
   const tp = trackPoints(pts, offsetsOf({ tracks, spacing }), undefined, true);
   const sp: number[] = [];
   for (const t of [{ pts: tp.lpts, src: tp.src }, ...(tp.more ?? [])]) {
@@ -288,7 +288,14 @@ export function previewStrokes(a: PreviewAnswer, hsr = false): Strokes | null {
   for (let k = 0; k + 1 < parts.length; k++) {
     const pts = a.pts.subarray(parts[k] * 3, parts[k + 1] * 3);
     // the track model's crossings and junctions belong to the whole preview: given to the first part
-    if (pts.length >= 6) all.push(strokesFromPreview(pts, !a.ok, undefined, false, all.length ? undefined : a.marks, a.partLanes?.[k] ?? 255, hsr));
+    const lane = a.partLanes?.[k] ?? 255;
+    if (pts.length >= 6) {
+      all.push(
+        lane > 0 && lane < 255
+          ? strokesFromPreviewTracks(pts, lane, !a.ok, undefined, all.length ? undefined : a.marks, hsr, false, undefined, false)
+          : strokesFromPreview(pts, !a.ok, undefined, false, all.length ? undefined : a.marks, lane, hsr),
+      );
+    }
   }
   if (!all.length) return null;
   if (all.length === 1) return all[0];
@@ -448,7 +455,7 @@ export const ownAt = (o: readonly number[], ends: readonly number[]) => o.map((v
 /** T-3120: per end (a, b), the tracks leaving that node beside a single track's shifted end, on the side it moves
  * away from: each its points from the node out (x, y pairs, local units, as far as LEG_REACH_M and a half) and whether
  * it is double track. */
-export type Held = [{ pts: number[]; double: boolean }[], { pts: number[]; double: boolean }[]];
+export type Held = [{ pts: number[]; tracks: number }[], { pts: number[]; tracks: number }[]];
 
 /** The distance from (x, y) to the polyline `xy` (x, y pairs). */
 export function distTo(xy: readonly number[], x: number, y: number): number {
@@ -590,7 +597,7 @@ export function trackPoints(pts: Float32Array, offs: readonly number[], held?: H
       const d = end === 0 ? s : len - s, e = offs[1 + end] - offs[0];
       if (!near?.length || !e || d > LEG_REACH_M) continue;
       let m = 0;
-      for (const q of near) { const g = distTo(q.pts, x, y) / kk; m = Math.max(m, q.double ? HALF_GAP_M - g : HALF_GAP_M - g / 2); }
+      for (const q of near) { const g = distTo(q.pts, x, y) / kk; m = Math.max(m, q.tracks >= 2 ? (q.tracks - 1) * HALF_GAP_M - g : HALF_GAP_M - g / 2); }
       const t = Math.max(0, Math.min(1, (LEG_REACH_M - d) / (0.2 * LEG_REACH_M)));
       const far = len < LEG_REACH_M ? smooth((d / len - 0.5) / 0.5) : 0;
       o += Math.sign(e) * Math.min(Math.abs(e), Math.max(0, m) * smooth(t) * (1 - far));

@@ -23,7 +23,7 @@ import type { Level, TrackEdge } from "../game/types";
 import { kAtY, toLocal } from "./geo";
 import { live } from "./live";
 import { plannedNodeLocal } from "./movePlan";
-import { strokesFromPreview } from "./trackStrokes";
+import { strokesFromPreview, strokesFromPreviewTracks } from "./trackStrokes";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { trackAt } from "./pick";
@@ -63,6 +63,13 @@ export function parseEdgePis(d: Float64Array): EdgePis {
 }
 
 const toInput = (p: EdgePi): PiInput => ({ x: p.x, y: p.y, level: p.level as Level, radius: p.radius });
+
+function edgePreviewStrokes(a: PreviewAnswer, bad: boolean, d: TrackEdge | undefined) {
+  const l0 = a.lanes?.[0];
+  const tracks = l0 && l0 < 255 ? l0 : d?.tracks ?? 2;
+  if (tracks >= 3) return strokesFromPreviewTracks(a.pts, tracks, bad, undefined, a.marks, !!d?.hsr, !!d?.kind, undefined, false);
+  return strokesFromPreview(a.pts, bad, undefined, false, a.marks, a.lanes ?? (tracks === 1 ? 0 : 255), !!d?.hsr, !!d?.kind);
+}
 
 export class EdgeEditor {
   private box: HTMLDivElement;
@@ -193,7 +200,7 @@ export class EdgeEditor {
       if (!this.drag || this.edge !== edge) return;
       this.preview = a;
       const d = world.peek()?.edges.find((x) => x.id === edge);
-      this.overlay.renderer.setPreview(a.pts.length >= 6 ? strokesFromPreview(a.pts, !a.ok, undefined, false, a.marks, a.lanes ?? (d?.tracks === 1 ? 0 : 255), !!d?.hsr, !!d?.kind) : null);
+      this.overlay.renderer.setPreview(a.pts.length >= 6 ? edgePreviewStrokes(a, !a.ok, d) : null);
       this.overlay.invalidate();
       this.place();
     });
@@ -207,7 +214,7 @@ export class EdgeEditor {
     const edge = this.edge;
     if (d.moved && edge >= 0) {
       const pv = this.preview, e = world.peek()?.edges.find((x) => x.id === edge);
-      const strokes = pv?.ok && pv.pts.length >= 6 ? strokesFromPreview(pv.pts, false, undefined, false, pv.marks, pv.lanes ?? (e?.tracks === 1 ? 0 : 255), !!e?.hsr, !!e?.kind) : null;
+      const strokes = pv?.ok && pv.pts.length >= 6 ? edgePreviewStrokes(pv, false, e) : null;
       await dragAhead(strokes, e?.built ? [] : [edge], () => edit({ op: "edgePis", edge, pis: this.shape.pis.map(toInput), design: designSpeed.peek(), hsr: highSpeed.peek() }));
     }
     this.endPreview();
