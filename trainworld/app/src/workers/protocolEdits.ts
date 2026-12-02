@@ -413,6 +413,8 @@ export type ToClock =
   | { kind: "guide"; guide: GuideSave }
   /** T-2395: the game's home, a zone id or `WORLD_HOME`; null for none */
   | { kind: "home"; home: string | null }
+  /** T-5258: the legacy station redraw modal has been offered for this save */
+  | { kind: "legacyAsked" }
   /** T-1029: the client could not take a state as changes to the last: post the next whole */
   | { kind: "wholeState" }
   /** T-2159: the network diagram is shown (its graph follows every network state) or hidden */

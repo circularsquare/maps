@@ -16,6 +16,7 @@ import { touchInput } from "../map/touch";
 import { useModalDialog } from "./Modal";
 import { Chip, Icon } from "./widgets";
 import { AchievementToasts } from "./Achievements";
+import { markLegacyAsked } from "../workers/clockClient";
 import { t } from "../i18n";
 
 // The build tools carry no hint (Anita, T-1159); the line and trip tools do (toolNotes.lineHint, tripHint).
@@ -195,13 +196,15 @@ function Notice() {
 }
 
 export function ToolNotes() {
+  const pending = legacyPromptPending.value;
+  const ready = startup.value === "ready" && !choosing.value && !savesOpen.value && !ask.value;
+  const w = world.value;
   useEffect(() => {
-    if (VIDEO || !legacyPromptPending.value || startup.value !== "ready" || choosing.value || savesOpen.value || ask.value) return;
-    const w = world.value;
-    if (!w) return;
+    if (VIDEO || !pending || !ready || !w) return;
     legacyPromptPending.value = false;
     const count = w.save.stations.filter((s) => s.legacy).length;
     if (count === 0) return;
+    markLegacyAsked();
     ask.value = {
       text: t("stationInspector.legacyLoadAsk", { count }),
       yes: t("stationInspector.legacyLoadYes"),
@@ -219,7 +222,7 @@ export function ToolNotes() {
         });
       },
     };
-  }, [legacyPromptPending.value, startup.value, choosing.value, savesOpen.value, ask.value, world.value]);
+  }, [pending, ready, w]);
   return (
     <div id="tools">
       <AchievementToasts />

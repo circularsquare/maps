@@ -221,6 +221,10 @@ export function setHome(place: string | null) {
   home.value = place;
   current.post({ kind: "home", home: place });
 }
+/** T-5258: remember that this save has been offered the legacy station redraw modal. */
+export function markLegacyAsked() {
+  current?.post({ kind: "legacyAsked" });
+}
 /** T-2124: achievement steps met (game/achievements.ts); the worker keeps each from the first time. */
 export function postAchievements(got: Record<string, Omit<import("./saveFile").Achieved, "at">>) {
   current?.post({ kind: "achieve", got });
@@ -1121,7 +1125,7 @@ export class ClockClient {
         this.loadedInto = msg.error ? "" : msg.slot ?? "";
         this.fitState = this.fitNext && msg.from !== "new" && !msg.error;
         this.fitNext = false;
-        this.checkLegacyState = msg.from !== "new" && !msg.error;
+        this.checkLegacyState = msg.from !== "new" && !msg.error && msg.reason !== "rebuilt" && !msg.legacyAsked;
         if (!this.checkLegacyState) legacyPromptPending.value = false;
         if (msg.error) {
           // T-2820: a panic's message goes in the notice and the console

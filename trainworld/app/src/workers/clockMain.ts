@@ -22,7 +22,7 @@ import { moneyState } from "./clockMoney";
 import { keep } from "./clockPanic";
 import { patchOutside } from "./clockPatch";
 import { checkRows, checkShift, DiagramIn, diagramOn, keepPosted, netForPost, NO_PHASES, patchMode, postDiagram, posted, postState, postWhole, SAME_FIELDS, sameBytes } from "./clockPost";
-import { anchorSpec, api, applyRunFactors, clk, diagramCities, frame, frameSpec, freezeCheckpoint, hiddenLines, home, hourShape, lineShapes, midLoad, newLineHeadway, opened, packLngLat, packLocal, partCost, partHour, pinDayShift, placeLineCountries, putClk, putFirstBuiltAt, putIncomePerHour, putLineFirstStops, putLineIncome, putLinePoints, putLineRides, putMidLoad, putMoneyLag, putPartCost, putPartFare, putPartHour, putPiece, putRidesPerHour, putSettledT, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, timing, wallNow } from "./clockState";
+import { anchorSpec, api, applyRunFactors, clk, diagramCities, frame, frameSpec, freezeCheckpoint, hiddenLines, home, hourShape, legacyAsked, lineShapes, midLoad, newLineHeadway, opened, packLngLat, packLocal, partCost, partHour, pinDayShift, placeLineCountries, putClk, putFirstBuiltAt, putIncomePerHour, putLineFirstStops, putLineIncome, putLinePoints, putLineRides, putMidLoad, putMoneyLag, putPartCost, putPartFare, putPartHour, putPiece, putRidesPerHour, putSettledT, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, timing, wallNow } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
@@ -685,7 +685,7 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   send({ kind: "hiddenLines", lines: [...hiddenLines] });
   send({ kind: "diagramCities", cities: diagramCities });
   send({ kind: "newHeadway", seconds: newLineHeadway });
-  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason });
+  send({ kind: "loaded", from, clock: t, frame: frameSpec(), converted: convertedOnLoad || undefined, game, slot: saves.loadingInto ?? saves.activeSlot, reason, ...(legacyAsked ? { legacyAsked: true as const } : {}) });
   // T-3734: a game started in the active slot itself is that slot's now, and the page hears so
   if (saves.loadingInto === null) { saves.slotGame = game; void publishSlots(); }
   convertedOnLoad = false;

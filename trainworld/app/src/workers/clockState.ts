@@ -227,6 +227,8 @@ export let guide: GuideSave | undefined;
 export let guideWanted = false;
 /** T-2395: where the game opens (`SaveHeader.home`); undefined: none */
 export let home: string | undefined;
+/** T-5258: whether the legacy station redraw modal has already been offered for this save */
+export let legacyAsked = false;
 /** T-3413: this game's lineage (`SaveHeader.lineage`): random origin id, ancestor Community shares, optional real id */
 export let lineage: SaveLineage | undefined;
 /** T-3115, T-3413: the immediate Community share this game is a copy of (derived from `lineage.hops`); undefined: the player's own */
@@ -448,6 +450,7 @@ export function putGuideWanted(v: typeof guideWanted) { guideWanted = v; }
 export function putHiddenLines(v: typeof hiddenLines) { hiddenLines = v; }
 export function putHolidaysSent(v: typeof holidaysSent) { holidaysSent = v; }
 export function putHome(v: typeof home) { home = v; }
+export function putLegacyAsked(v: boolean) { legacyAsked = v; }
 export function putHourLedger(v: typeof hourLedger) { hourLedger = v; }
 export function putIncomePerHour(v: typeof incomePerHour) { incomePerHour = v; }
 export function putInitIncoming(v: typeof initIncoming) { initIncoming = v; }
