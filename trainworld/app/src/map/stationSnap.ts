@@ -277,8 +277,8 @@ function joinThrough(e0: SnapEdge, node: number, gap: number, reach: number, lay
 }
 
 /** The refusals for want of room along the track: the platform would reach a loose end, another
- * station, a junction or a joint, or lie on a ramp, or the split would be within 5 m of a node. */
-const ROOM_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformNotLevel", "SplitPoint"]);
+ * station, a junction or a joint, or lie on a ramp, or have no room to spread, or the split would be within 5 m of a node. */
+const ROOM_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformNotLevel", "SplitPoint", "NoRoomToSpread"]);
 
 /** A refusal only for want of room along the track. */
 export function onlyRoomIssues(issues: readonly string[]): boolean {

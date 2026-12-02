@@ -55,6 +55,8 @@ assert.equal(onlyRoomIssues(['PlatformJoint']), true);
 assert.equal(onlyRoomIssues(['PlatformTooLong', 'GroundOverWater']), false, 'another refusal keeps refusing');
 assert.equal(onlyRoomIssues([]), false);
 assert.equal(onlyRoomIssues(['PlatformStation', 'PlatformJunction', 'SplitPoint']), true, 'T-1870: a station, a junction, a split by a node');
+assert.equal(onlyRoomIssues(['PlatformTooLong', 'NoRoomToSpread']), true, 'T-5192: spreading station near a dead end still slides');
+assert.equal(onlyRoomIssues(['NoRoomToSpread', 'StationGroundOverWater']), false, 'T-5192: non-room refusal still blocks slide');
 
 const pts = [0, 0, 0, 100, 0, 0, 100, 100, 0];
 assert.equal(fractionAlong(pts, 10, 0), 0.05);

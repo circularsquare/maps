@@ -171,8 +171,8 @@ export function describeIssue(kind: string, buys?: Buys, vehicle: Vehicle = "tra
   return text ? text() : t("issues.fallback");
 }
 
-/** a platform short of room at both ends says only the first of these it meets (T-1870) */
-const ROOM = ["PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformTooLong"]; // i18n-ignore
+/** a platform short of room at both ends says only the first of these it meets (T-1870, T-5192) */
+const ROOM = ["PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformTooLong", "NoRoomToSpread"]; // i18n-ignore
 
 /** `station`: the issues of a station trial, which draws no track: a too-tight curve there is one the split piece keeps from the track (an imported curve) */
 export function describeIssues(kinds: string[], buys?: Buys, vehicle: Vehicle = "train", station = false): string {
