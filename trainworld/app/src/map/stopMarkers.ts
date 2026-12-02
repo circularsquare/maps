@@ -832,7 +832,7 @@ export class StopMarkers {
       const isHot = this.hotPlat !== null ? this.hotPlat === item.key : lit.has(id);
       const reach = isOn ? true : this.platReachOf(id, p.side, p.place);
       const unreachable = reach === false;
-      const tierCls = !isOn && (unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "");
+      const tierCls = isOn ? "" : unreachable ? " cut" : tier === "reroute" || tier === "reverse" ? " " + tier : "";
       const cls = "plat-btn" + (isOn ? " on" : "") + (discouraged && !unreachable ? " discouraged" : "") + tierCls + (label ? " numbered" : "") + (isHot ? " hot" : "");
       if (pm.cls !== cls) pm.el.className = pm.cls = cls;
       if (!pm.shown) {
