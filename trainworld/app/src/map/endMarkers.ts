@@ -269,16 +269,18 @@ export class EndMarkers {
 
   /** T-663: a blueprint junction's fork badge is its own handle, and the square would cover it. The
    * badges' places in cells of BADGE_CELL, found again when the network's marks are replaced. */
-  private badges: { marks: Float32Array | undefined; cells: Set<string> } = { marks: undefined, cells: new Set() };
+  private badges: { marks: Float32Array | undefined; placing: boolean; cells: Set<string> } = { marks: undefined, placing: false, cells: new Set() };
   private badged(lx: number, ly: number): boolean {
-    const marks = this.overlay.renderer.net?.marks;
+    const marks = this.overlay.renderer.net?.marks, placing = tool.peek() === "track";
     if (!marks || !display.peek().flatMarks) return false;
-    if (marks !== this.badges.marks) {
+    if (marks !== this.badges.marks || placing !== this.badges.placing) {
       const cells = new Set<string>();
       for (let i = 0; i < marks.length; i += MARK_STRIDE) {
-        if (marks[i + 2] === M_JUNCTION && marks[i + 4] > 0.5) cells.add(`${Math.round(marks[i] / BADGE_CELL)},${Math.round(marks[i + 1] / BADGE_CELL)}`);
+        if (marks[i + 2] === M_JUNCTION && (Math.round(marks[i + 4]) & 1) === 1 && (marks[i + 4] < 1.5 || placing)) {
+          cells.add(`${Math.round(marks[i] / BADGE_CELL)},${Math.round(marks[i + 1] / BADGE_CELL)}`);
+        }
       }
-      this.badges = { marks, cells };
+      this.badges = { marks, placing, cells };
     }
     const cx = Math.round(lx / BADGE_CELL), cy = Math.round(ly / BADGE_CELL);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (this.badges.cells.has(`${cx + dx},${cy + dy}`)) return true;

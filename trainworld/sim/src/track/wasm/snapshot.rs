@@ -207,6 +207,11 @@ impl TrackApi {
         self.kept_now();
         self.kept.crossings(&self.w)
     }
+    /// T-5245: inactive/blueprint flat crossings (`[x, y, kind=0, level, built, trams]`), shown while placing track.
+    pub fn inactive_crossings_info(&mut self) -> Vec<f64> {
+        self.kept_now();
+        self.kept.inactive_crossings(&self.w)
+    }
     /// `crossings_info` worked out whole (before T-4299), for `kept_check`.
     pub(super) fn crossings_whole(&self) -> Vec<f64> {
         let n = &self.w.net;
@@ -704,9 +709,11 @@ impl TrackApi {
             return;
         }
         let i = k as usize;
-        // T-5204: a flat junction shows only where active running lines have crossing moves through it
-        let crosses = crate::track::capacity::junction_crosses(n, k) && busy(k);
-        let flags = n.node_flying[i] as u8 | (crosses as u8) << 1 | n.node_unusable(k) << 2;
+        let geom_crosses = crate::track::capacity::junction_crosses(n, k);
+        // T-5204: a flat junction shows always only where active running lines have crossing moves through it;
+        // T-5245: bit 4 carries the geometric flat-junction flag so the map can also show inactive ones while placing track
+        let crosses = geom_crosses && busy(k);
+        let flags = n.node_flying[i] as u8 | (crosses as u8) << 1 | n.node_unusable(k) << 2 | (geom_crosses as u8) << 4;
         let row: [f64; NODE_INFO_STRIDE] = [k as f64, n.node_x[i], n.node_y[i], n.node_level[i].levels(), n.node_ports[i].n as f64, n.built_ports(k) as f64, flags as f64, n.platform_len(k) as f64, n.station_built(k) as u8 as f64, n.node_heading[i]];
         out.extend(row);
     }

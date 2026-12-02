@@ -228,6 +228,8 @@ export interface ClockNode {
   flying: boolean;
   /** two moves through it can cross at its level (T-3103): the flat-junction badge */
   crosses?: true;
+  /** T-5245: geometric flat junction even when no active running lines cross; shown while placing track */
+  geomCrosses?: true;
   /** T-3164: one-way single track no train can use: 1 pointing in with no way on, 2 pointing out
    * with no way in, 3 both */
   unusable?: 1 | 2 | 3;
@@ -613,7 +615,7 @@ export interface ClockState {
   buildingLL?: number[][];
   render: ClockRender;
   /** where two tracks cross at one height (T-629), 5 numbers each: x, y (local units), kind (0
-   * flat, 1 bad, 2 flat with a line on one of its tracks only: T-2761), level, built (1 when both tracks are) */
+   * flat, 1 bad, 2 flat with a line on one of its tracks only: T-2761, 3 inactive flat: T-5245), level, built (1 when both tracks are) */
   crossings?: Float32Array;
   /** T-1966: the flat crossings and crossing junction moves trains are held at on screen
    * (`TrackApi.guard_conflicts`) */

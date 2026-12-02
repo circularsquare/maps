@@ -445,7 +445,7 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   (built):
   - A **flat crossing** (an X) and a **flat junction** (a fork, a node with three or more track ends
     and no station, not a flyover, where two moves through it can cross at its level by the rule of
-    track-and-service.md 6.2: T-3103, `capacity::junction_crosses`, so no badge where every move merges or diverges; shown only when active running rail lines actually use both crossing or merging tracks so the junction restricts capacity: T-5204, `capacity::line_active_rail`, `conflict_nodes`, `edges_in_use`, `track_in_use`; unused, blueprint-only, single-line and drawing-preview flat crossings and junctions are hidden) in a round badge with a thin ring. On built track it is small
+    track-and-service.md 6.2: T-3103, `capacity::junction_crosses`, so no badge where every move merges or diverges; on placed track shown only when active running rail lines actually use both crossing or merging tracks so the junction restricts capacity: T-5204, `capacity::line_active_rail`, `conflict_nodes`, `edges_in_use`, `track_in_use`; unused, blueprint-only, and single-line flat crossings and junctions are hidden once placed, while the drawing tool's preview shows the crossings and junctions the new track would make: T-5245) in a round badge with a thin ring. In the drawing tool's preview the badge is big: radius 7 px at zoom 9, 11 at 12, 15 at 15. On built track it is small
     and quiet from zoom 11, at 85% opacity: 7.5 px at zoom 14, following the square root of the
     map's scale as the ridership circles do (halved two zoom levels out), held between 4.5 and 9.5
     px (`quietBadgeRadius`, T-1772). Its ring and glyph are in the

@@ -202,12 +202,13 @@ fn crossing_and_junction_marks() {
 
     // --- Part 1: Flat crossing (X) ---
     assert_eq!(a.add_route(&line(0.0, 0.0, 1000.0, 0.0), &[], 2, false), 0);
-    // T-5204: preview across bare track emits no X badge
+    // T-5245: preview across bare track emits X badge while placing
     assert_eq!(a.preview_route(&line(500.0, -300.0, 500.0, 300.0), &[], 2, false)[0], 1.0);
-    assert!(a.preview_marks().is_empty(), "accepted preview emits no X mark");
+    assert!(a.preview_marks().chunks(4).any(|r| r[2] == 0.0), "accepted preview emits X mark");
     assert_eq!(a.add_route(&line(500.0, -300.0, 500.0, 300.0), &[], 2, false), 0);
-    // Blueprint crossing with no lines: hidden
+    // Blueprint crossing with no lines: hidden from always-shown crossings, present in inactive crossings
     assert!(a.crossings_info().is_empty(), "blueprint crossing is hidden");
+    assert_eq!(a.inactive_crossings_info().len(), 6, "blueprint crossing is in inactive_crossings_info");
     assert!(a.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
 
     // Place 4 stations at the ends of the two crossing tracks, still blueprint
@@ -226,11 +227,13 @@ fn crossing_and_junction_marks() {
     let c = a.crossings_info();
     assert_eq!(c.len(), 6, "two active crossing lines show one X mark: {c:?}");
     assert_eq!(&c[2..], &[0.0, 0.0, 1.0, 0.0], "active flat crossing at level 0, built, no trams");
+    assert!(a.inactive_crossings_info().is_empty(), "active crossing is not in inactive_crossings_info");
     assert!(a.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
 
-    // Set one line to 0 trains: only 1 active line -> X mark hides
+    // Set one line to 0 trains: only 1 active line -> X mark hides from always-shown, moves to inactive
     assert_eq!(a.set_line_with_trains(l2, &[s, n], 0, 0, 0, 30.0, 120.0, 6, 0x0000e0, "NS".into()), 0);
     assert!(a.crossings_info().is_empty(), "crossing with 0-train line on one side is hidden");
+    assert_eq!(a.inactive_crossings_info().len(), 6, "0-train crossing is in inactive_crossings_info");
     assert!(a.kept_check(&[4.0, 6.0, 4.0, 6.0, 4.0]).is_empty());
     let _ = l1;
 
@@ -240,15 +243,16 @@ fn crossing_and_junction_marks() {
     let trunk_e = b.edges_info()[0];
     let from_edge = [2.0, trunk_e, 1000.0, 0.0, 0.0];
     let branch_ends: Vec<f64> = from_edge.iter().chain(free(2000.0, -600.0).iter()).copied().collect();
-    // Preview of branch emits no Y badge
+    // T-5245: preview of branch emits Y badge while placing
     assert_eq!(b.preview_route(&branch_ends, &[], 2, false)[0], 1.0);
-    assert!(b.preview_marks().is_empty(), "accepted branch preview emits no Y mark");
+    assert!(b.preview_marks().chunks(4).any(|r| r[2] == 1.0), "accepted branch preview emits Y mark");
     assert_eq!(b.add_route(&branch_ends, &[], 2, false), 0);
     let j = (0..b.w.net.node_count() as u32)
         .find(|&id| b.w.net.node_ok(id) && b.w.net.node_ports[id as usize].n >= 3)
         .unwrap();
-    // Bare blueprint Y junction: hidden
+    // Bare blueprint Y junction: hidden from always-shown (bit 1 = 0), geometric flag set (bit 4 = 16)
     assert!(!node_crosses(&mut b, j), "blueprint Y junction is hidden");
+    assert_ne!(b.nodes_info().chunks(10).find(|c| c[0] == j as f64).unwrap()[6] as u8 & 16, 0, "blueprint Y has geom flag");
 
     let st_t = station_at(&mut b, 0.0, 0.0, "Trunk");
     let st_a = station_at(&mut b, 2000.0, 0.0, "Main");

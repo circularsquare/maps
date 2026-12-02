@@ -1335,6 +1335,26 @@ impl Kept {
         out
     }
 
+    /// Inactive/blueprint flat crossings (T-5245: shown while placing track).
+    pub(super) fn inactive_crossings(&self, w: &TrackWorld) -> Vec<f64> {
+        let n = &w.net;
+        let used = |e: u32| self.in_use.get(e as usize).is_some_and(|&c| c > 0);
+        let mut out = vec![];
+        for c in &n.crossings {
+            let level = match c.kind {
+                CrossKind::Flat(l) => l.levels(),
+                CrossKind::Bad | CrossKind::Overlap => continue,
+            };
+            let built = n.edge_built[c.e1 as usize] && n.edge_built[c.e2 as usize];
+            if built && used(c.e1) && used(c.e2) {
+                continue;
+            }
+            out.extend([c.x, c.y, 0.0, level, built as u8 as f64, n.crossing_trams(c.e1, c.e2) as f64]);
+        }
+        crate::track::capacity::append_inactive_diamond_crossings(n, &w.svc.lines, &mut out);
+        out
+    }
+
     pub(super) fn upgrade_upkeep(&self) -> Vec<f64> {
         self.up.iter().flat_map(|(&n, &u)| [n as f64, u]).collect()
     }

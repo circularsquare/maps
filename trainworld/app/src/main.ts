@@ -344,6 +344,7 @@ const overlay = new Overlay(map, renderer, () => {
       ...(n ? bpPicked.value.stations.map((id) => stationIndexOf(n, String(id))) : []),
     ],
     flatMarks: d.flatMarks,
+    allFlatMarks: tool.peek() === "track",
     rampMarks: d.rampMarks,
     groups: dotGroups.peek(), // zoomed out, the stations the distance rule groups are one dot (T-217, T-225)
     hotLine: hot().line,

@@ -478,11 +478,11 @@ export function nodeOwnOf(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<nu
 
 /** a node's row from its `nodes_info` numbers at `ni[i]`, before names are folded (T-4214: the one place a row is made) */
 export function nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<number>, i: number, f: NodeFields, o: NodeOwn): ClockNode {
-  const flying = (ni[i + 6] & 1) === 1, crosses = (ni[i + 6] & 2) === 2, unusable = ((ni[i + 6] >> 2) & 3) as 0 | 1 | 2 | 3;
+  const flying = (ni[i + 6] & 1) === 1, crosses = (ni[i + 6] & 2) === 2, geomCrosses = (ni[i + 6] & 16) === 16, unusable = ((ni[i + 6] >> 2) & 3) as 0 | 1 | 2 | 3;
   const { stationOff, upgrades, name, named, own, one, onePlatform, fare, upgradeUpkeep } = f, { port, brtStation, kind, oneHeading, anchor, slots, plannedSlots, faces, legacy, line } = o;
   const [lng, lat] = env.lngLat(ni[i + 1], ni[i + 2]);
   const berth = port ? a.port_berth(id) : null;
-  return { id, x: ni[i + 1], y: ni[i + 2], lng, lat, level: ni[i + 3], ports: ni[i + 4], builtPorts: ni[i + 5], flying, ...(crosses ? { crosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + 7], stationBuilt: ni[i + 8] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + 9], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(kind ? { kind } : {}),
+  return { id, x: ni[i + 1], y: ni[i + 2], lng, lat, level: ni[i + 3], ports: ni[i + 4], builtPorts: ni[i + 5], flying, ...(crosses ? { crosses: true as const } : {}), ...(geomCrosses ? { geomCrosses: true as const } : {}), ...(unusable ? { unusable } : {}), platform: ni[i + 7], stationBuilt: ni[i + 8] === 1, stationOff, upgrades, ...(fare ? { fare } : {}), name, heading: ni[i + 9], ...(named ? { named: true as const } : {}), ...(own ? { own } : {}), ...(line ? { line } : {}), ...(kind ? { kind } : {}),
     ...(one ? { one } : {}), ...(oneHeading !== undefined ? { oneHeading } : {}), ...(onePlatform ? { onePlatform: true as const } : {}), ...(anchor !== undefined ? { anchor } : {}), ...(slots ? { slots } : {}), ...(plannedSlots ? { plannedSlots } : {}), ...(faces ? { faces } : {}), ...(legacy ? { legacy: true as const } : {}), ...(upgradeUpkeep ? { upgradeUpkeep } : {}),
     ...(berth && berth.length === 2 ? { port: env.lngLat(berth[0], berth[1]) } : {}), ...(brtStation ? { brtStation: true as const } : {}) };
 }
@@ -490,7 +490,7 @@ export function nodeRow(a: TrackApi, env: RowEnv, id: number, ni: ArrayLike<numb
 /** whether kept row `r` is what `nodeRow` would make now from these */
 export function nodeSame(r: ClockNode, ni: ArrayLike<number>, i: number, f: NodeFields, o: NodeOwn): boolean {
   const flags = ni[i + 6];
-  return r.x === ni[i + 1] && r.y === ni[i + 2] && r.level === ni[i + 3] && r.ports === ni[i + 4] && r.builtPorts === ni[i + 5] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2)
+  return r.x === ni[i + 1] && r.y === ni[i + 2] && r.level === ni[i + 3] && r.ports === ni[i + 4] && r.builtPorts === ni[i + 5] && r.flying === ((flags & 1) === 1) && !!r.crosses === ((flags & 2) === 2) && !!r.geomCrosses === ((flags & 16) === 16)
     && (r.unusable ?? 0) === ((flags >> 2) & 3) && r.platform === ni[i + 7] && r.stationBuilt === (ni[i + 8] === 1) && r.stationOff === f.stationOff && r.upgrades === f.upgrades && r.name === f.name && !!r.named === f.named
     && (r.own ?? "") === f.own && Object.is(r.heading, ni[i + 9]) && r.line === o.line && !!r.port === o.port && !!r.brtStation === o.brtStation && (r.kind ?? 0) === o.kind && (r.one ?? 0) === f.one
     && r.oneHeading === o.oneHeading && r.anchor === o.anchor && sameNumbers(r.slots ?? NO_OFFSETS, o.slots ?? NO_OFFSETS) && sameNumbers(r.plannedSlots ?? NO_OFFSETS, o.plannedSlots ?? NO_OFFSETS) && sameNumbers(r.faces ?? NO_OFFSETS, o.faces ?? NO_OFFSETS) && !!r.legacy === o.legacy && !!r.onePlatform === f.onePlatform && (r.fare ?? 0) === f.fare && (r.upgradeUpkeep ?? 0) === f.upgradeUpkeep;

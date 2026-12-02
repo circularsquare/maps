@@ -83,7 +83,10 @@ export function buildMarks(
   // the marks (T-629): a junction where moves cross at one level (T-3103) is built once three of
   // its tracks are; a crossing once both of its are
   jn.forEach((n, i) => {
-    if (n.crosses) marks.push(junctions[i * 2], junctions[i * 2 + 1], M_JUNCTION, 0, n.builtPorts >= 3 ? 0 : 1, n.level);
+    if (n.crosses || n.geomCrosses) {
+      const tier = (n.builtPorts >= 3 ? 0 : 1) + (n.crosses ? 0 : 2);
+      marks.push(junctions[i * 2], junctions[i * 2 + 1], M_JUNCTION, 0, tier, n.level);
+    }
   });
   // T-3164: one-way track no train can use, at any node but a station; pointing in wins where both
   for (const n of s.nodes) {
@@ -92,7 +95,12 @@ export function buildMarks(
     marks.push(p[0], p[1], n.unusable & 1 ? M_CONVERGE : M_DIVERGE, 0, n.builtPorts >= n.ports ? 0 : 1, n.level);
   }
   const cx = s.crossings;
-  if (cx) for (let k = 0; k + 4 < cx.length; k += 5) marks.push(cx[k], cx[k + 1], cx[k + 2] === 1 ? M_BAD : cx[k + 2] === 2 ? M_LOOSE : M_CROSSING, 0, cx[k + 4] === 1 ? 0 : 1, cx[k + 3]);
+  if (cx) for (let k = 0; k + 4 < cx.length; k += 5) {
+    const kind = cx[k + 2];
+    const shape = kind === 1 ? M_BAD : kind === 2 ? M_LOOSE : M_CROSSING;
+    const tier = (cx[k + 4] === 1 ? 0 : 1) + (kind === 3 ? 2 : 0);
+    marks.push(cx[k], cx[k + 1], shape, 0, tier, cx[k + 3]);
+  }
   // T-3562: a loop at the first piece a line's run goes over twice in the same direction, at the piece's middle
   // (T-3966: looked for again only on a line whose row changed)
   const repeatsSeen = new Map<number, RepeatCacheEntry>();

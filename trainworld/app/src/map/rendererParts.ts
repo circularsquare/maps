@@ -145,6 +145,8 @@ export interface DrawOptions {
   selStations?: number[];
   /** the marks on flat crossings and junctions (T-673); absent: shown */
   flatMarks?: boolean;
+  /** T-5245: also show inactive/blueprint flat crossings and junctions (while placing track) */
+  allFlatMarks?: boolean;
   /** the marks on ramps and portals (T-3048); absent: shown */
   rampMarks?: boolean;
   /** the stations the complex rule's distances group (T-313): zoomed out their dots are joined by

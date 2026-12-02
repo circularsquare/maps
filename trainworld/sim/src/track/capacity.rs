@@ -1165,24 +1165,38 @@ pub fn track_in_use(net: &Network, lines: &[LineSvc], piece: u32, track: TrackId
 /// every crossover diamond crossing where active running rail lines use BOTH crossed tracks,
 /// deduplicating coincident diamonds at the same point.
 pub fn append_diamond_crossings(net: &Network, lines: &[LineSvc], out: &mut Vec<f64>) {
+    append_diamond_crossings_where(net, lines, true, out);
+}
+
+/// T-5245: inactive/blueprint crossover diamond crossings (shown while placing track),
+/// skipping any point that already has an active diamond crossing.
+pub fn append_inactive_diamond_crossings(net: &Network, lines: &[LineSvc], out: &mut Vec<f64>) {
+    append_diamond_crossings_where(net, lines, false, out);
+}
+
+fn append_diamond_crossings_where(net: &Network, lines: &[LineSvc], active: bool, out: &mut Vec<f64>) {
     let diamonds = crossover_diamonds(net);
     if diamonds.is_empty() {
         return;
     }
-    let mut rows: Vec<[f64; 6]> = vec![];
+    let mut rows: Vec<([f64; 6], bool)> = vec![];
     for d in diamonds {
         let built = net.edge_built[d.e1 as usize] && net.edge_built[d.e2 as usize];
-        if !built || !track_in_use(net, lines, d.e1, d.track1) || !track_in_use(net, lines, d.e2, d.track2) {
-            continue;
-        }
-        let row = [d.x, d.y, 0.0, d.level, 1.0, net.crossing_trams(d.e1, d.e2) as f64];
+        let is_active = built && track_in_use(net, lines, d.e1, d.track1) && track_in_use(net, lines, d.e2, d.track2);
+        let row = [d.x, d.y, 0.0, d.level, built as u8 as f64, net.crossing_trams(d.e1, d.e2) as f64];
         let near = 0.5 * net.k_at(d.y);
-        if !rows.iter().any(|r| (r[0] - row[0]).abs() <= near && (r[1] - row[1]).abs() <= near && (r[3] - row[3]).abs() <= 1e-3) {
-            rows.push(row);
+        if let Some(existing) = rows.iter_mut().find(|(r, _)| (r[0] - row[0]).abs() <= near && (r[1] - row[1]).abs() <= near && (r[3] - row[3]).abs() <= 1e-3) {
+            if is_active {
+                *existing = (row, true);
+            }
+        } else {
+            rows.push((row, is_active));
         }
     }
-    for r in rows {
-        out.extend_from_slice(&r);
+    for (r, is_active) in rows {
+        if is_active == active {
+            out.extend_from_slice(&r);
+        }
     }
 }
 

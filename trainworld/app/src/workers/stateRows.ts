@@ -634,7 +634,7 @@ export class StateRows {
     for (let i = 0; i < ni.length; i += NODE_INFO_STRIDE) {
       const id = ni[i];
       const platform = ni[i + 7];
-      const stationBuilt = ni[i + 8] === 1, stationOff = offStations.has(id), upgrades = ups.get(id) ?? 0, flying = (ni[i + 6] & 1) === 1, crosses = (ni[i + 6] & 2) === 2;
+      const stationBuilt = ni[i + 8] === 1, stationOff = offStations.has(id), upgrades = ups.get(id) ?? 0, flying = (ni[i + 6] & 1) === 1, crosses = (ni[i + 6] & 2) === 2, geomCrosses = (ni[i + 6] & 16) === 16;
       const unusable = ((ni[i + 6] >> 2) & 3) as 0 | 1 | 2 | 3;
       const name = platform > 0 ? this.name(a, id) : "";
       const named = platform > 0 && namedStations.has(id);
@@ -644,7 +644,7 @@ export class StateRows {
       let r = kept.get(id);
       // T-4113: the node's own calls where the read takes it again, or anything bulk about it moved
       const was = this.nodeOwn.get(id);
-      const deep = !r || !was || sc.all || sc.nodes.has(id) || (r.x !== ni[i + 1] || r.y !== ni[i + 2] || r.level !== ni[i + 3] || r.ports !== ni[i + 4] || r.builtPorts !== ni[i + 5] || r.flying !== flying || !!r.crosses !== crosses || (r.unusable ?? 0) !== unusable || r.platform !== platform
+      const deep = !r || !was || sc.all || sc.nodes.has(id) || (r.x !== ni[i + 1] || r.y !== ni[i + 2] || r.level !== ni[i + 3] || r.ports !== ni[i + 4] || r.builtPorts !== ni[i + 5] || r.flying !== flying || !!r.crosses !== crosses || !!r.geomCrosses !== geomCrosses || (r.unusable ?? 0) !== unusable || r.platform !== platform
         || r.stationBuilt !== stationBuilt || r.stationOff !== stationOff || r.upgrades !== upgrades || r.name !== name || !!r.named !== named || (r.own ?? "") !== own || !Object.is(r.heading, ni[i + 9]) || (r.one ?? 0) !== one || !!r.onePlatform !== onePlatform || (r.fare ?? 0) !== fare || (r.upgradeUpkeep ?? 0) !== upgradeUpkeep);
       let o: NodeOwn;
       if (deep) {
