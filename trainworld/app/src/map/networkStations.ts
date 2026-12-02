@@ -594,7 +594,10 @@ export function buildStations(
           }
           if (faceOf[hi] & 2) target.push(boxIdx, pack(each ? 3 : 4, (faceOf[hi] >> 4) & 3, 0), each ? yAt(hi) : nTracks === 1 ? 1 : 0, 1);
         };
-        if (spans && spans.length > 1 && n.slots?.length) {
+        // T-5063, T-5184: emit each span's platform strips over its own covered slot run [lo, hi],
+        // so single-run subsets (e.g. slots [1, 2] on 3-track) draw outer faces to their box rim (mode 3)
+        // rather than as inter-track half-gaps against an uncovered track outside the box.
+        if (spans?.length && n.slots?.length) {
           const valid = n.slots.filter((sl) => sl >= 0 && sl < nTracks).sort((a, b) => a - b);
           const runs: [number, number][] = [];
           for (const sl of valid) {
