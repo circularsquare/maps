@@ -233,8 +233,8 @@ impl TrackApi {
         let (op, verts, mut nn, mut ne) = r;
         let pending = std::mem::take(&mut self.pending_splits);
         let mut js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
-        // T-3170: regular and high-speed double track
-        if tracks != 2 || self.route_kind_of(2).spec().family != 0 || (js.is_empty() && pending.is_empty()) {
+        // T-3170, T-5220: regular and high-speed 2+ track rail
+        if tracks < 2 || self.route_kind_of(tracks).spec().family != 0 || (js.is_empty() && pending.is_empty()) {
             return Ok((op, verts, nn, ne));
         }
         let mut ops = match op {
@@ -372,7 +372,7 @@ impl TrackApi {
         let fwd = ends.iter().enumerate().find(|(k, e)| *k != r && e.1 == rside)?.1 .0;
         let back = ends.iter().enumerate().find(|(k, e)| *k != r && e.1 != rside)?.1 .0;
         let rail = |e: u32, min_tracks: u8| net.edge_tracks[e as usize] >= min_tracks && net.edge_kind[e as usize].spec().family == 0;
-        if net.edge_tracks[re as usize] != 2 || !rail(re, 2) || !rail(fwd, 2) || !rail(back, 2) {
+        if !rail(re, 2) || !rail(fwd, 2) || !rail(back, 2) {
             return None;
         }
         let link = Some(LinkJoin::Back { back });
@@ -642,14 +642,19 @@ impl TrackApi {
         } else {
             (0, 0)
         };
-        let (plain_j3_id, leg_j3_id, far_id0, far_id1) = (*ids, *ids + 1, *ids + 2, *ids + 3);
-        *ids += 4;
+        let (plain_j3_id, leg_j3_id) = (*ids, *ids + 1);
+        *ids += 2;
         let mut ops = vec![Op::Split { edge: e3, s: t3, node: j3, new_edge: e3b }];
         (first3.b, second3.a) = (j3, j3);
         let (far_edge, far_w, mut far_d) = if fwd3 { (e3b, 0usize, second3.clone()) } else { (e3, 1usize, first3.clone()) };
-        if far_d.tracks.n() >= 2 {
-            far_d.tracks.recs_mut()[0].end[far_w] = far_id0;
-            far_d.tracks.recs_mut()[1].end[far_w] = far_id1;
+        let n_far = far_d.tracks.n() as usize;
+        let mut far_ids = Vec::with_capacity(n_far);
+        if n_far >= 2 {
+            for r in far_d.tracks.recs_mut() {
+                r.end[far_w] = *ids;
+                far_ids.push(*ids);
+                *ids += 1;
+            }
             ops.push(Op::Edge { id: far_edge, data: Some(far_d.clone()) });
         }
         for &(e, from, _) in route.segs.iter().filter(|x| x.2 < d3) {
@@ -688,19 +693,32 @@ impl TrackApi {
             conns.push((leg_id.min(lt), leg_id.max(lt)));
             ops.push(Op::Conns { node: j, conns });
         }
-        if far_d.tracks.n() >= 2 {
-            let ways = far_d.tracks.ways(net.right_hand);
-            let plain_need = if plain_out {
-                if far_w == 0 { WAY_AB } else { WAY_BA }
-            } else if far_w == 0 {
-                WAY_BA
+        if n_far >= 2 {
+            let mut conns = Vec::with_capacity(n_far);
+            if n_far == 2 {
+                let ways = far_d.tracks.ways(net.right_hand);
+                let plain_need = if plain_out {
+                    if far_w == 0 { WAY_AB } else { WAY_BA }
+                } else if far_w == 0 {
+                    WAY_BA
+                } else {
+                    WAY_AB
+                };
+                let plain_slot = (0..2).find(|&s| ways[s] & plain_need != 0).unwrap_or(0);
+                let (fp, fl) = (far_ids[plain_slot], far_ids[1 - plain_slot]);
+                conns.push((plain_j3_id.min(fp), plain_j3_id.max(fp)));
+                conns.push((leg_j3_id.min(fl), leg_j3_id.max(fl)));
             } else {
-                WAY_AB
-            };
-            let plain_slot = (0..2).find(|&s| ways[s] & plain_need != 0).unwrap_or(0);
-            let far_ids = [far_id0, far_id1];
-            let (fp, fl) = (far_ids[plain_slot], far_ids[1 - plain_slot]);
-            ops.push(Op::Conns { node: j3, conns: vec![(plain_j3_id.min(fp), plain_j3_id.max(fp)), (leg_j3_id.min(fl), leg_j3_id.max(fl))] });
+                // T-5220: partition 3+ far tracks by geometric side at J3 so plain_leg and crossing_leg never cross;
+                // bundle_ways votes each half's direction from its connected leg.
+                let plain_first = left == fwd3;
+                let mid = n_far / 2;
+                for (s, &fid) in far_ids.iter().enumerate() {
+                    let leg_end = if (s < mid) == plain_first { plain_j3_id } else { leg_j3_id };
+                    conns.push((leg_end.min(fid), leg_end.max(fid)));
+                }
+            }
+            ops.push(Op::Conns { node: j3, conns });
         }
         Some((ops, vec![j3], vec![e3b, leg], shape))
     }

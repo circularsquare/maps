@@ -635,8 +635,8 @@ export function TrackCountButtons({ value, onPick, onMore, moreCount = 4, single
         disabled={fewerOff} onClick={() => onPick(1)}><Icon.tracks1 /></button>}
       <button class={"btn icon" + (value === 2 ? " on" : "")} aria-label={t("toolBar.doubleTrack")} aria-pressed={value === 2} data-tip={t("toolBar.doubleTrack")}
         disabled={fewerOff} onClick={() => onPick(2)}><Icon.tracks2 /></button>
-      {onMore && <button class={"btn icon" + (value !== null && value > 2 ? " on" : "")} aria-label={more} aria-pressed={value !== null && value > 2} data-tip={more}
-        onClick={onMore}><TracksMore n={moreCount} /></button>}
+      {onMore && <button class={"btn icon" + (value === moreCount ? " on" : "")} aria-label={more} aria-pressed={value === moreCount} data-tip={more}
+        disabled={fewerOff} onClick={onMore}><TracksMore n={moreCount} /></button>}
     </div>
   );
 }

@@ -111,11 +111,11 @@ export type EditOp =
    * `skipped`, and the answer's issues then say why. T-4518: `parts[k]`, where given, the part of `edges[k]` between the
    * stations on it (`TrackApi::part_at`; 2^32 - 1 the whole piece), cut out of it in the same edit; `parts` on edgesLevel, edgesKind and
    * rebuild the same */
-  | { op: "edgesTracks"; edges: EdgeId[]; tracks: 1 | 2; parts?: number[] }
+  | { op: "edgesTracks"; edges: EdgeId[]; tracks: number; parts?: number[] }
   /** constructed track and stations changed in place to `level` (null: kept), a track type (0 kept, 1 regular,
-   * 2 high speed, 3 tram: T-3088) and a track count (0 kept, 1 single and free: T-3321, 2 double: T-3296), final and
+   * 2 high speed, 3 tram: T-3088) and a track count (0 kept, 1..=16 tracks: T-5220), final and
    * paid at the full new price (T-3059); pieces the track model refuses are left as they are, counted in `skipped` */
-  | { op: "rebuild"; edges: EdgeId[]; stations: NodeId[]; level: Level | null; kind: 0 | 1 | 2 | 3; tracks: 0 | 1 | 2; parts?: number[] }
+  | { op: "rebuild"; edges: EdgeId[]; stations: NodeId[]; level: Level | null; kind: 0 | 1 | 2 | 3; tracks: number; parts?: number[] }
   /** remove several pieces at once (T-829): undoable when all blueprint, else final. T-4627: `parts` as on edgesTracks,
    * only the track of those parts going */
   | { op: "removePieces"; edges: EdgeId[]; stations: NodeId[]; parts?: number[] }

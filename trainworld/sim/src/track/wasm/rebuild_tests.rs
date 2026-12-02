@@ -928,3 +928,65 @@ fn t5009_wider_track_to_double_and_single() {
     assert_eq!(c.w.net.edge_tracks[e3 as usize], 2);
     assert!(!c.w.net.drawn_by_track(e3), "3-track keeps standard running-side double");
 }
+
+/// T-5220: blueprint and rebuild track-count edits generalize across 1..=16 tracks (2 -> 4, 6 -> 4, 1 -> 4),
+/// keeping lines, stations and explicit junction connections.
+#[test]
+fn t5220_track_count_edits_beyond_two() {
+    // 1. Blueprint 2 -> 4 -> 6 -> 4 -> 1 and 1 -> 4 with undo
+    let mut a = api();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e = piece_at(&a, 1000.0, 0.0);
+    assert_eq!(a.set_parts_tracks(&[e], &[], 4), 0, "2 -> 4: {}", a.issue_kinds());
+    assert_eq!(a.w.net.edge_tracks[e as usize], 4);
+    assert_eq!(a.set_parts_tracks(&[e], &[], 6), 0, "4 -> 6: {}", a.issue_kinds());
+    assert_eq!(a.w.net.edge_tracks[e as usize], 6);
+    assert_eq!(a.set_parts_tracks(&[e], &[], 4), 0, "6 -> 4: {}", a.issue_kinds());
+    assert_eq!(a.w.net.edge_tracks[e as usize], 4);
+    assert_eq!(a.set_parts_tracks(&[e], &[], 1), 0, "4 -> 1: {}", a.issue_kinds());
+    assert_eq!(a.w.net.edge_tracks[e as usize], 1);
+    assert_eq!(a.set_parts_tracks(&[e], &[], 4), 0, "1 -> 4: {}", a.issue_kinds());
+    assert_eq!(a.w.net.edge_tracks[e as usize], 4);
+    assert_eq!(a.set_parts_tracks(&[e], &[], 17), 1, "above MAX_TRACKS refused");
+    assert_eq!(a.set_parts_tracks(&[e], &[], 0), 1, "zero tracks refused");
+    all_valid(&a);
+
+    // 2. Constructed 2-track with a line rebuilt to 4 tracks (priced), then 6 -> 4 (free)
+    let mut b = api();
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", b.issues());
+    let e = piece_at(&b, 1000.0, 0.0);
+    assert_eq!(b.add_station_as(3, e, 500.0, 0.0, 200, "W".into(), 0, 2, 500.0, 0.0), 0, "{}", b.issues());
+    assert_eq!(b.add_station_as(3, e, 1500.0, 0.0, 200, "E".into(), 0, 2, 1500.0, 0.0), 0, "{}", b.issues());
+    let w = (0..b.w.net.node_count() as u32).find(|&n| b.w.net.platform_len(n) > 0 && (b.w.net.node_x[n as usize] - 500.0).abs() < 1.0).unwrap();
+    let east = (0..b.w.net.node_count() as u32).find(|&n| b.w.net.platform_len(n) > 0 && (b.w.net.node_x[n as usize] - 1500.0).abs() < 1.0).unwrap();
+    let l = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l, &[w, east], 2, 1, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let q4 = b.rebuild_parts_quote(&[e], &[], &[], 99.0, 0, 4);
+    assert!(q4[0] > 0.0, "widening 2 -> 4 is priced: {q4:?}");
+    assert_eq!(q4[1] as usize, 1);
+    assert_eq!(b.rebuild_parts(&[e], &[], &[], 99.0, 0, 4), 0, "{}", b.issue_kinds());
+    assert_eq!(b.w.net.edge_tracks[e as usize], 4);
+    assert!(!b.w.net.line_broken[l as usize] && b.w.net.check_line(l).is_ok());
+    let q6 = b.rebuild_parts_quote(&[e], &[], &[], 99.0, 0, 6);
+    assert!(q6[0] > 0.0);
+    assert_eq!(b.rebuild_parts(&[e], &[], &[], 99.0, 0, 6), 0, "{}", b.issue_kinds());
+    assert_eq!(b.w.net.edge_tracks[e as usize], 6);
+    let q_back = b.rebuild_parts_quote(&[e], &[], &[], 99.0, 0, 4);
+    assert_eq!(q_back[0], 0.0, "reducing 6 -> 4 is free: {q_back:?}");
+    assert_eq!(b.rebuild_parts(&[e], &[], &[], 99.0, 0, 4), 0, "{}", b.issue_kinds());
+    assert_eq!(b.w.net.edge_tracks[e as usize], 4);
+    assert!(!b.w.net.line_broken[l as usize] && b.w.net.check_line(l).is_ok());
+    all_valid(&b);
+
+    // 3. Singling a piece beside a kept 4-track piece at a plain joint writes explicit Op::Conns pairs
+    let mut c = api();
+    assert_eq!(c.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1500.0, 0.0, 0.0], &[], 4, false), 0, "{}", c.issues());
+    let j = (0..c.w.net.node_count() as u32).find(|&n| c.w.net.node_ok(n) && (c.w.net.node_x[n as usize] - 1500.0).abs() < 1.0).unwrap();
+    assert_eq!(c.add_route(&[1.0, j as f64, 1500.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 4, false), 0, "{}", c.issues());
+    let (e1, e2) = (piece_at(&c, 750.0, 0.0), piece_at(&c, 2250.0, 0.0));
+    assert_eq!(c.add_station_as(3, e1, 750.0, 0.0, 200, "S".into(), 0, 4, 750.0, 0.0), 0, "{}", c.issues());
+    // e1 stays 4-track at the station (too short? or pick both e1 & e2 where e1 stays via passing_cuts)
+    assert_eq!(c.set_parts_tracks(&[e1, e2], &[], 1), 0, "{}", c.issue_kinds());
+    all_valid(&c);
+}

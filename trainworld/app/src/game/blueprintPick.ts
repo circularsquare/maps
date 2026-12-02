@@ -409,7 +409,7 @@ export function tracksOneWay(tracks: readonly OneTrack[]): { all: boolean; some:
 
 /** What the picked pieces are now: how many are switched off, their track's length, and the one
  * elevation all of it is on (null when mixed or ramped). */
-const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0, fours: 0, many: 0, places: 0, placeM: 0 };
+const NOTHING_PICKED = { edges: 0, stations: 0, off: 0, on: 0, built: false, lengthM: 0, level: null as Level | null, tracks: null as number | null, hsr: 0, regular: 0, tram: 0, ones: 0, twos: 0, fours: 0, many: 0, places: 0, placeM: 0 };
 export const pickedState = computed(() => {
   const w = world.value, p = bpPicked.value;
   // (T-4150 stage 2: with nothing picked, nothing of the world is read)
@@ -440,6 +440,7 @@ export const pickedState = computed(() => {
   const stations = stationsByNum(w);
   let off = 0, on = 0, lengthM = 0, hsr = 0, regular = 0, tram = 0, ones = 0, twos = 0, many = 0;
   let level: Level | null | undefined;
+  let tracks: number | null | undefined;
   for (const id of p.edges) {
     const e = edges.get(id);
     if (!e) continue;
@@ -447,13 +448,14 @@ export const pickedState = computed(() => {
     lengthM += lengthOf(e);
     const l = e.levelMin === e.levelMax ? e.levelMin : null;
     level = level === undefined || level === l ? l : null;
+    tracks = tracks === undefined || tracks === e.tracks ? e.tracks : null;
     if (canBeHsr(e)) e.hsr ? hsr++ : regular++;
     else if (e.kind && e.kind !== 4) tram++; // T-3378: a busway is never retyped
     e.tracks === 1 ? ones++ : twos++;
     if (e.tracks > 2) many++; // T-4024: pieces of three or more tracks
   }
   for (const id of p.stations) (stations.get(id)?.off ? off++ : on++);
-  return { edges: p.edges.length, stations: p.stations.length, off, on, built: !!p.built, lengthM, level: level ?? null, hsr, regular, tram, ones, twos, fours, many, places, placeM };
+  return { edges: p.edges.length, stations: p.stations.length, off, on, built: !!p.built, lengthM, level: level ?? null, tracks: tracks ?? null, hsr, regular, tram, ones, twos, fours, many, places, placeM };
 });
 
 /** T-1898: track that can be high-speed or regular (`TrackApi::set_edges_kind`, and T-3059's rebuild for built track): double, no crossover.
@@ -541,14 +543,18 @@ export async function kindPicked(kind: "regular" | "hsr" | "tram") {
 
 const TO = { regular: "blueprintPick.toRegular", hsr: "blueprintPick.toHsr", tram: "blueprintPick.toTram" } as const;
 
-/** T-3296, T-3321: the picked blueprint track made single or double track, one undoable edit and free
+/** T-5220: how a target track count reads in blueprint/rebuild notices ("single track", "double track", "4 tracks"). */
+export const tracksToLabel = (tracks: number) =>
+  tracks === 1 ? t("blueprintPick.toSingle") : tracks === 2 ? t("blueprintPick.toDouble") : t("toolBar.moreTracks", { count: tracks });
+
+/** T-3296, T-3321, T-5220: the picked blueprint track changed to `tracks` (1..=16), one undoable edit and free
  * (`TrackApi::set_edges_tracks`). Pieces that cannot stay and are counted, with why where the track model says. */
-export async function tracksPicked(tracks: 1 | 2) {
+export async function tracksPicked(tracks: number) {
   const p = await pickNow();
   if (p.built || !p.edges.length) return;
   const a = await edit({ op: "edgesTracks", ...partsOp(p.edges, p.parts), tracks }, true);
   pickAfterCut(p, a.picked);
-  const n = p.edges.length, skipped = a.skipped ?? 0, to = t(tracks === 1 ? "blueprintPick.toSingle" : "blueprintPick.toDouble");
+  const n = p.edges.length, skipped = a.skipped ?? 0, to = tracksToLabel(tracks);
   const why = describeIssues(a.issues);
   if (!a.ok) {
     say(why || t("blueprintPick.cannotGo", { n, to }), true);

@@ -476,9 +476,9 @@ impl TrackApi {
         self.set_parts_tracks(ids, &[], tracks)
     }
 
-    /// T-4518: `set_edges_tracks` with parts of pieces picked between stations, as `set_parts_kind`.
+    /// T-4518, T-5220: `set_edges_tracks` with parts of pieces picked between stations, as `set_parts_kind`.
     pub fn set_parts_tracks(&mut self, ids: &[u32], parts: &[u32], tracks: u8) -> u32 {
-        if tracks != 1 && tracks != 2 {
+        if !(1..=crate::track::tracks::MAX_TRACKS as u8).contains(&tracks) {
             self.issues = vec![];
             return 1;
         }

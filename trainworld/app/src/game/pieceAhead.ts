@@ -129,7 +129,7 @@ export function pieceGuess(op: EditOp): Show | null {
       return edges.size ? { edges } : null;
     }
     case "edgesTracks": {
-      const b = byId(), edges = new Map<number, { tracks: 1 | 2 }>();
+      const b = byId(), edges = new Map<number, { tracks: number }>();
       for (const id of wholeOf(op)) { const e = b.get(id); if (e && !e.built) edges.set(id, { tracks: op.tracks }); }
       return edges.size ? { edges } : null;
     }

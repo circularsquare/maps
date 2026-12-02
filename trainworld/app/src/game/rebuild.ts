@@ -7,7 +7,7 @@
 import { computed, effect, signal, untracked } from "@preact/signals";
 import { queryClock } from "../workers/clockClient";
 import { distance, levelLabel, money } from "./format";
-import { bpPicked, pickedState, pickNow, pickAfterCut } from "./blueprintPick";
+import { bpPicked, pickedState, pickNow, pickAfterCut, tracksToLabel } from "./blueprintPick";
 import { partsOp, type PickPart } from "./pickParts";
 import { heightRunLength, noteHeight } from "./deleteHint";
 import type { Level } from "./types";
@@ -24,8 +24,8 @@ export type RebuildKind = "regular" | "hsr" | "tram";
 /** The level and track type chosen for the built pick; null keeps what the pieces have. */
 export const rebuildLevel = signal<Level | null>(null);
 export const rebuildKind = signal<RebuildKind | null>(null);
-/** The track count chosen for the built pick: 2 makes single track double (T-3296), 1 double track single (T-3321); null keeps. */
-export const rebuildTracks = signal<1 | 2 | null>(null);
+/** The track count chosen for the built pick (1..=16, T-5220); null keeps. */
+export const rebuildTracks = signal<number | null>(null);
 
 export interface RebuildQuote {
   /** what it would cost, US$M: the full price of what changes, built new */
@@ -65,10 +65,10 @@ const version = computed(() => world.value?.version);
 /** What to rebuild (built pieces and stations) and what to: the selection bar's pick and choices. A null choice
  * keeps what the pieces have. */
 export interface RebuildTarget { edges: number[]; stations: number[]; parts?: PickPart[] }
-export interface RebuildChoice { level: Level | null; kind: RebuildKind | null; tracks: 1 | 2 | null }
+export interface RebuildChoice { level: Level | null; kind: RebuildKind | null; tracks: number | null }
 
 const opOf = (p: RebuildTarget, c: RebuildChoice) =>
-  ({ ...partsOp(p.edges, p.parts), stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: c.tracks ?? 0 as const });
+  ({ ...partsOp(p.edges, p.parts), stations: p.stations, level: c.level, kind: c.kind ? KIND[c.kind] : 0 as const, tracks: c.tracks ?? 0 });
 
 /** The track model's quote for rebuilding `p` to `c`; null when the clock has no answer. */
 export async function fetchRebuildQuote(p: RebuildTarget, c: RebuildChoice): Promise<RebuildQuote | null> {
@@ -152,11 +152,11 @@ effect(() => {
 });
 
 /** What the pick would become, in words: "level +1 and high-speed track". */
-export function rebuildTo(level: Level | null, kind: RebuildKind | null, tracks: 1 | 2 | null = null): string {
+export function rebuildTo(level: Level | null, kind: RebuildKind | null, tracks: number | null = null): string {
   return tList([
     level === null ? "" : t("blueprintPick.levelTo", { level: levelLabel(level) }),
     kind === null ? "" : t(kind === "hsr" ? "blueprintPick.toHsr" : kind === "tram" ? "blueprintPick.toTram" : "blueprintPick.toRegular"),
-    tracks === null ? "" : t(tracks === 1 ? "blueprintPick.toSingle" : "blueprintPick.toDouble"),
+    tracks === null ? "" : tracksToLabel(tracks),
   ].filter(Boolean));
 }
 

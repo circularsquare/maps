@@ -469,3 +469,30 @@ fn t3352_a_hand_built_high_speed_flyover_leg() {
     assert!(b.load(&bytes), "{}", b.issues());
     assert_eq!(b.save(), bytes);
 }
+
+/// T-5220: automatic flyovers trigger for 3+ track branches (e.g. 3 and 4 tracks) off 2-track and 4-track mains,
+/// on both sides and both running hands, with no flat crossing at either junction.
+#[test]
+fn t5220_flyover_on_three_plus_track_branch() {
+    for (main_tracks, branch_tracks) in [(2u8, 4u8), (4, 4), (2, 3), (4, 3)] {
+        for right_hand in [true, false] {
+            for side in [1.0f64, -1.0] {
+                let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+                a.set_cash(1e9);
+                assert_eq!(a.add_route(&ends(free(-3000.0, 0.0), free(5000.0, 0.0)), &[], main_tracks, false), 0, "{}", a.issues());
+                let e = *alive(&a).iter().find(|&&e| a.w.net.project(e, 1000.0, 0.0).1 < 1.0).unwrap();
+                a.set_route_ramp(true);
+                let to = ends([2.0, e as f64, 1000.0, 0.0, 0.0], free(3500.0, 1500.0 * side));
+                assert_eq!(a.add_route(&to, &[], branch_tracks, true), 0, "main {main_tracks} branch {branch_tracks} rh {right_hand} side {side}: {}", a.issues());
+                assert_eq!(a.route_flyovers_flat(), 0, "main {main_tracks} branch {branch_tracks} rh {right_hand} side {side}: fell back flat");
+                let js = junctions(&a);
+                assert_eq!(js.len(), 2, "main {main_tracks} branch {branch_tracks} rh {right_hand} side {side}: {js:?}");
+                for &j in &js {
+                    assert!(!junction_crosses(&a.w.net, j), "main {main_tracks} branch {branch_tracks} rh {right_hand} side {side}: crossing at {j}");
+                }
+                let far = alive(&a).into_iter().find(|&id| a.w.net.edge_tracks[id as usize] == branch_tracks && a.w.net.project(id, 3000.0, 1200.0 * side).1 < 200.0);
+                assert!(far.is_some(), "main {main_tracks} branch {branch_tracks}: far branch piece present");
+            }
+        }
+    }
+}
