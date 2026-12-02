@@ -1020,6 +1020,41 @@ impl Network {
                 }
             }
         }
+        // T-5209: for a closed circle loop, seed the return run leaving `stops[0]` opposite to `path[0]` so asymmetric
+        // or 2-stop loops (including those with crossover-touched tracks) route the opposite way round instead of taking
+        // the shorter forward arc and failing `back_laps`.
+        if self.loop_kind(stops, path) == crate::track::net::LoopKind::Circle {
+            if let Some(side) = path.first().and_then(|&p0| self.leave_side(p0)) {
+                let fwd_revs = self.path_reversals(path).len();
+                let arr = crate::track::net::Arrived::Side(side);
+                let try_opp = |ret_stops: &[u32], paired: &[(u32, u8, u8)]| -> Option<Vec<PathEntry>> {
+                    if ret_stops.first() != stops.first() {
+                        return None;
+                    }
+                    if !paired.is_empty() {
+                        if let Ok(p) = self.route_hops_from(ret_stops, StopRules { plats: paired, ..back_rules }, tram, arr) {
+                            if self.path_reversals(&p).len() <= fwd_revs {
+                                return Some(p);
+                            }
+                        }
+                    }
+                    if let Ok(p) = self.route_hops_from(ret_stops, back_rules, tram, arr) {
+                        if self.path_reversals(&p).len() <= fwd_revs {
+                            return Some(p);
+                        }
+                    }
+                    None
+                };
+                if let Some(p) = try_opp(&own, &paired_own) {
+                    return Some((own, p));
+                }
+                if own != rs {
+                    if let Some(p) = try_opp(&rs, &paired_rs) {
+                        return Some((rs, p));
+                    }
+                }
+            }
+        }
         if let Some(p) = try_plain(&own, &paired_own) {
             return Some((own, p));
         }

@@ -243,6 +243,7 @@ fn run_hop_cands(run: u8, stops_r: &[u32], visit_stops: &[u32], after: Option<(u
 fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32, Option<(u32, u32)>)>, prefer: Option<(u8, u32)>) -> Option<(Vec<Via>, Vec<PathEntry>, Via)> {
     let target = net.via_target(v.hop_via());
     let one_way_loop = closed(&d.stops) && d.one_way;
+    let had_back = !one_way_loop && (net.loop_kind(&d.stops, &d.path) == LoopKind::None || !net.runs_once(id, &d.stops, &d.path));
     let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !d.picks.is_empty())
         .then(|| net.fwd_stops_of(&d.stops, &d.path, d.rules(id), &d.picks));
     let back_stops: Vec<u32> = if one_way_loop {
@@ -258,8 +259,8 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
             net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks).map_or(0, |(_, bp)| net.path_reversals(&bp).len())
         };
     let has_partner = net.via_has_partner(&v);
-    let mut best: Option<(f64, usize, Vec<Via>, Vec<PathEntry>, Via)> = None;
-    let try_cands = |cands: Vec<(u8, u32, (u32, u32))>, best: &mut Option<(f64, usize, Vec<Via>, Vec<PathEntry>, Via)>| {
+    let mut best: Option<(bool, f64, usize, Vec<Via>, Vec<PathEntry>, Via)> = None;
+    let try_cands = |cands: Vec<(u8, u32, (u32, u32))>, best: &mut Option<(bool, f64, usize, Vec<Via>, Vec<PathEntry>, Via)>| {
         for (run, hop_idx, hop) in cands {
             let held: Vec<usize> = d.vias.iter().enumerate().filter(|x| x.1.run == run && x.1.hop_idx == hop_idx).map(|x| x.0).collect();
             if held.len() >= MAX_HOP_VIAS {
@@ -289,7 +290,7 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 } else {
                     match net.back_run_with(&d.stops, &path, rules, &d.picks) {
                         Some(b) => Some(b),
-                        None if loop_k == LoopKind::None || run == 1 => continue,
+                        None if loop_k == LoopKind::None || run == 1 || had_back => continue,
                         None => None,
                     }
                 };
@@ -301,10 +302,11 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
                 if !hit || net.check_route_with(id, &d.stops, &path, once, rules, &d.picks).is_err() {
                     continue;
                 }
+                let keeps_back = once || loop_k == LoopKind::None || (back.is_some() && net.back_laps(&d.stops, &path, rules, &d.picks));
                 let c = order_cost(net, &path) + back.as_ref().map_or(0.0, |(_, bp)| order_cost(net, bp));
                 let revs = net.path_reversals(&path).len() + back.as_ref().map_or(0, |(_, bp)| net.path_reversals(bp).len());
-                if best.as_ref().map_or(true, |b| c < b.0 - 0.001) {
-                    *best = Some((c, revs, vias, path, placed));
+                if best.as_ref().map_or(true, |b| (keeps_back && !b.0) || (keeps_back == b.0 && c < b.1 - 0.001)) {
+                    *best = Some((keeps_back, c, revs, vias, path, placed));
                 }
             }
         }
@@ -314,11 +316,11 @@ fn via_slot(net: &Network, id: u32, d: &LineData, v: Via, after: Option<(u8, u32
         && (after.is_some_and(|a| a.0 == 1)
             || !has_partner
             || prefer.is_some_and(|p| p.0 == 1)
-            || best.as_ref().map_or(true, |b| b.1 > base_revs));
+            || best.as_ref().map_or(true, |b| (had_back && !b.0) || b.2 > base_revs));
     if try_return {
         try_cands(run_hop_cands(1, &back_stops, &back_stops, after, prefer), &mut best);
     }
-    best.map(|b| (b.2, b.3, b.4))
+    best.map(|b| (b.3, b.4, b.5))
 }
 
 /// T-3975, T-5175: `via_slot` over the relaxed graph, searching forward and return hops and scoring full out+back
@@ -327,6 +329,7 @@ fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via, after: Option<
     let target = net.via_target(v.hop_via());
     let tram = net.stops_tram(&d.stops);
     let one_way_loop = closed(&d.stops) && d.one_way;
+    let had_back = !one_way_loop && (net.loop_kind(&d.stops, &d.path) == LoopKind::None || !net.runs_once(id, &d.stops, &d.path));
     let fwd_visits: Option<Vec<u32>> = (after.is_some_and(|a| a.0 == 0 && a.2.is_some()) && !d.picks.is_empty())
         .then(|| net.fwd_stops_of(&d.stops, &d.path, d.rules(id), &d.picks));
     let back_stops: Vec<u32> = if one_way_loop {
@@ -366,7 +369,7 @@ fn via_slot_relaxed(net: &Network, id: u32, d: &LineData, v: Via, after: Option<
                 } else {
                     match net.route_hops_relaxed(&back_stops, rules.for_run(1), tram) {
                         Ok(h) => Some(h),
-                        Err(_) if !closed(&d.stops) || run == 1 => continue,
+                        Err(_) if !closed(&d.stops) || run == 1 || had_back => continue,
                         Err(_) => None,
                     }
                 };

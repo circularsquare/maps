@@ -686,3 +686,105 @@ fn exact_stops_add_via_at_refinds_shifted_hop_or_refuses_stale() {
     assert_ne!(t.add_line_via_at(l, far, 0, 0.5, 0, 0, a as i32, b as i32), 0, "gone hop (A, B) must refuse");
     assert!(t.w.net.line_vias(l).is_empty(), "refused stale edit adds no waypoint");
 }
+
+/// Helper: unpack `[flags, n0, rows0..., n1, rows1..., nf, rowsf...]` from `line_run_rows` into `(flags, own_edges, back_edges)`.
+fn run_row_edges(rows: &[f64]) -> (u32, Vec<u32>, Vec<u32>) {
+    let flags = rows[0] as u32;
+    let n0 = rows[1] as usize;
+    let o0 = 2;
+    let own = (0..n0).map(|i| rows[o0 + i * runrows::ROW] as u32).collect();
+    let n1_at = o0 + n0 * runrows::ROW;
+    let n1 = rows[n1_at] as usize;
+    let o1 = n1_at + 1;
+    let back = (0..n1).map(|i| rows[o1 + i * runrows::ROW] as u32).collect();
+    (flags, own, back)
+}
+
+/// T-5209: placing an unpinned waypoint on a 1-way eastbound passaround loop off a double-track corridor keeps the
+/// straight westbound return path running and displayed on linear lines, asymmetric 3-stop loops (`dist(A,C) > dist(A,B)+dist(B,C)`),
+/// and 2-stop circle loops (`[A, B, A]`) — never flipping a two-way loop one-way or erasing `back` in `line_run_rows`.
+#[test]
+fn one_way_passaround_via_keeps_straight_return_on_linear_and_loop_lines() {
+    let mut w = world();
+    // South straight double-track corridor: A (0,0) - JA (1000,0) - JB (5000,0) - B (6000,0)
+    // Passaround (1-way eastbound single track): JA -> P1 (2000,-1000) -> P2 (4000,-1000) -> JB
+    // Asymmetric north return arc for loops: B -> C (6800, 1500) -> (6800, 8000) -> (-800, 8000) -> A
+    // so dist(A, C) via north arc (~16 km) >> dist(A, B) + dist(B, C) (~8 km).
+    let a = node(&mut w, 0.0, 0.0, 0);
+    let ja = node(&mut w, 1000.0, 0.0, 0);
+    let jb = node(&mut w, 5000.0, 0.0, 0);
+    let b = node(&mut w, 6000.0, 0.0, 0);
+    let c = node(&mut w, 6800.0, 1500.0, 0);
+    let p1 = node(&mut w, 2000.0, -1000.0, 0);
+    let p2 = node(&mut w, 4000.0, -1000.0, 0);
+    edge(&mut w, a, ja, &[], 0).unwrap();
+    let straight = edge(&mut w, ja, jb, &[], 0).unwrap();
+    edge(&mut w, jb, b, &[], 0).unwrap();
+    let d1 = single_edge(&mut w, ja, p1, &[(1500.0, 0.0), (1500.0, -1000.0)]);
+    let pass = single_edge(&mut w, p1, p2, &[]);
+    let d3 = single_edge(&mut w, p2, jb, &[(4500.0, -1000.0), (4500.0, 0.0)]);
+    edge(&mut w, b, c, &[(6800.0, 0.0)], 0).unwrap();
+    edge(&mut w, c, a, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)], 0).unwrap();
+    for n in [a, b, c] {
+        station(&mut w, n, 200);
+    }
+    let mut t = TrackApi::new(-73.985, 40.758, true);
+    t.set_cash(1e9);
+    t.w = w;
+    assert_eq!(t.set_edges_oneway(&[d1, pass, d3], &[1, 1, 1]), 0, "{}", t.issues());
+
+    // 1. Linear line A -> B (eastbound forward): run 0 takes passaround, run 1 stays on straight westbound track.
+    let l_lin = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l_lin, &[a, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Lin".into()), 0, "{}", t.issues());
+    assert_eq!(t.add_line_via(l_lin, pass, 0, 0.5), 0, "{}", t.issues());
+    assert!(on(&t, l_lin, pass) && !on(&t, l_lin, straight), "linear forward takes passaround");
+    let (_, back_lin) = t.w.net.back_run(l_lin).expect("linear return");
+    assert!(back_lin.iter().any(|&p| path_edge(p) == straight) && !back_lin.iter().any(|&p| path_edge(p) == pass), "linear return stays on straight track");
+    let (flags, own_e, back_e) = run_row_edges(&t.line_run_rows(l_lin));
+    assert_eq!(flags & 1, 0, "not mirror");
+    assert!(own_e.contains(&pass) && back_e.contains(&straight), "run rows carry straight return");
+    assert!(!t.line_back_path(l_lin).is_empty());
+
+    // 2. Asymmetric 3-stop loop [A, B, C, A] (eastbound forward on A -> B): stays two-way with straight westbound return.
+    let l_cw = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l_cw, &[a, b, c, a], 6, 4, 2, 30.0, 180.0, 0, 0, "CW".into()), 0, "{}", t.issues());
+    assert!(!t.line_one_way(l_cw) && !t.line_one_way_by_track(l_cw), "starts two-way");
+    assert_eq!(t.add_line_via(l_cw, pass, 0, 0.5), 0, "{}", t.issues());
+    assert!(!t.line_one_way(l_cw) && !t.line_one_way_by_track(l_cw), "asymmetric loop must NOT flip one-way");
+    assert!(!t.w.svc.lines[l_cw as usize].one_way && t.w.svc.lines[l_cw as usize].ok);
+    assert!(on(&t, l_cw, pass) && !on(&t, l_cw, straight), "loop forward takes passaround");
+    let (_, back_cw) = t.w.net.back_run(l_cw).expect("loop return");
+    assert!(back_cw.iter().any(|&p| path_edge(p) == straight) && !back_cw.iter().any(|&p| path_edge(p) == pass), "loop return stays on straight westbound track");
+    assert!(t.w.net.path_reversals(&back_cw).is_empty(), "loop return has zero reversals");
+    let (flags, own_e, back_e) = run_row_edges(&t.line_run_rows(l_cw));
+    assert_eq!(flags & 1, 0);
+    assert!(own_e.contains(&pass) && back_e.contains(&straight), "loop run rows send straight return");
+    assert!(!t.line_back_path(l_cw).is_empty());
+
+    // 3. Asymmetric 3-stop loop [C, B, A, C] (westbound forward on B -> A, eastbound return on A -> B): binds run = 1.
+    let l_ccw = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l_ccw, &[c, b, a, c], 6, 4, 2, 30.0, 180.0, 0, 0, "CCW".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l_ccw, true), 0, "{}", t.issues());
+    assert_eq!(t.order_stops(l_ccw, &[c, b, a, c]), 0, "{}", t.issues());
+    assert_eq!(t.add_line_via(l_ccw, pass, 0, 0.5), 0, "{}", t.issues());
+    assert!(!t.line_one_way(l_ccw) && !t.line_one_way_by_track(l_ccw), "CCW loop stays two-way");
+    assert_eq!(t.w.net.line_vias(l_ccw)[0].run, 1, "binds to eastbound return run");
+    assert!(on(&t, l_ccw, straight) && !on(&t, l_ccw, pass), "CCW forward stays straight westbound");
+    let (_, back_ccw) = t.w.net.back_run(l_ccw).expect("CCW return");
+    assert!(back_ccw.iter().any(|&p| path_edge(p) == pass) && !back_ccw.iter().any(|&p| path_edge(p) == straight), "CCW return takes eastbound passaround");
+    assert!(t.w.net.path_reversals(&back_ccw).is_empty(), "CCW return has zero reversals");
+
+    // 4. 2-stop circle loop [A, B, A]: forward takes eastbound passaround + north arc; return runs counterclockwise via north arc + straight westbound.
+    let l_two = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l_two, &[a, b, a], 6, 4, 2, 30.0, 180.0, 0, 0, "Two".into()), 0, "{}", t.issues());
+    assert!(!t.line_one_way(l_two));
+    assert_eq!(t.add_line_via(l_two, pass, 0, 0.5), 0, "{}", t.issues());
+    assert!(!t.line_one_way(l_two) && !t.line_one_way_by_track(l_two), "2-stop circle stays two-way");
+    let (_, back_two) = t.w.net.back_run(l_two).expect("2-stop circle return");
+    assert!(back_two.iter().any(|&p| path_edge(p) == straight) && !back_two.iter().any(|&p| path_edge(p) == pass));
+    // Verify straight edge is traversed westbound (dir == 1, jb -> ja), not eastbound!
+    let straight_dir = back_two.iter().find(|&&p| path_edge(p) == straight).map(|&p| crate::track::net::path_dir(p));
+    assert_eq!(straight_dir, Some(1), "2-stop circle return traverses straight track westbound");
+    let (_, own_e, back_e) = run_row_edges(&t.line_run_rows(l_two));
+    assert!(own_e.contains(&pass) && back_e.contains(&straight));
+}
