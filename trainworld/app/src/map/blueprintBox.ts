@@ -28,8 +28,8 @@ import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient } from "../workers/clockClient";
 import { effect } from "@preact/signals";
 import { toLocal } from "./geo";
-import { isNodeInMovePlan, plannedNodeLocal, plannedNodePack } from "./movePlan";
-import { drawnEach, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
+import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
+import { drawnEach, isWideNarrowEdge, previewStrokes, slotLines, strokesFromEdges } from "./trackStrokes";
 import { edgeOf } from "../game/worldDiff";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
@@ -134,12 +134,17 @@ export class BlueprintBox {
     const nodes = w && tool.peek() === "blueprint" && this.map.getZoom() >= MARKS_ZOOM ? this.movable() : [];
     const m = this.move?.moved ? this.move : null;
     const cw = this.overlay.cssW, ch = this.overlay.cssH;
+    const pickedEdges = w ? bpPicked.peek().edges.map((id) => edgeOf(w, id)).filter((e): e is NonNullable<typeof e> => !!e) : [];
+    const net = this.overlay.renderer.net;
     let k = 0;
     for (const id of nodes) {
       const n = w!.nodes.get(id);
       if (!n) continue;
+      const [bx, by] = plannedNodeLocal(w!.movePlan, id, n);
+      const [hx, hy] = nodeHandleLocal(w!, net, id, n, pickedEdges);
       const base = m ? plannedNodePack(w!.movePlan, id, n) : null;
-      const [x, y] = this.overlay.toScreen(...(base ? toLocal(...packToLngLat(base.x + m!.dx, base.y + m!.dy)) : plannedNodeLocal(w!.movePlan, id, n)));
+      const [lx, ly] = base ? toLocal(...packToLngLat(base.x + m!.dx, base.y + m!.dy)) : [bx, by];
+      const [x, y] = this.overlay.toScreen(lx + (hx - bx), ly + (hy - by));
       if (!onScreen(x, y, cw, ch, 8)) continue;
       if (k >= MAX_SQUARES) break;
       const sq = this.square(k++);
@@ -193,9 +198,11 @@ export class BlueprintBox {
   private grabAt(x: number, y: number): number[] | null {
     const w = world.peek(), nodes = this.movable();
     if (!w || !nodes.length) return null;
+    const pickedEdges = bpPicked.peek().edges.map((id) => edgeOf(w, id)).filter((e): e is NonNullable<typeof e> => !!e);
+    const net = this.overlay.renderer.net;
     for (const id of nodes) {
       const n = w.nodes.get(id)!;
-      const [sx, sy] = this.overlay.toScreen(...plannedNodeLocal(w.movePlan, id, n));
+      const [sx, sy] = this.overlay.toScreen(...nodeHandleLocal(w, net, id, n, pickedEdges));
       if ((sx - x) ** 2 + (sy - y) ** 2 < NODE_HIT_PX * NODE_HIT_PX) return nodes;
     }
     const under = this.under(x, y).edges[0];
@@ -213,10 +220,12 @@ export class BlueprintBox {
     const w = world.peek();
     if (!w || this.map.getZoom() < MARKS_ZOOM) return null;
     let best = NODE_HIT_PX * NODE_HIT_PX, hit: number | null = null;
+    const pickedEdges = bpPicked.peek().edges.map((id) => edgeOf(w, id)).filter((e): e is NonNullable<typeof e> => !!e);
+    const net = this.overlay.renderer.net;
     for (const id of this.movable()) {
       const n = w.nodes.get(id);
       if (!n) continue;
-      const [sx, sy] = this.overlay.toScreen(...plannedNodeLocal(w.movePlan, id, n));
+      const [sx, sy] = this.overlay.toScreen(...nodeHandleLocal(w, net, id, n, pickedEdges));
       const d = (sx - x) ** 2 + (sy - y) ** 2;
       if (d < best) [best, hit] = [d, id];
     }
@@ -273,7 +282,7 @@ export class BlueprintBox {
         const a = n.edgePts.get(e), s = side.get(e), part = parts.get(e), row = wv && edgeOf(wv, e);
         if (!a) continue;
         const cut = (l: Float32Array) => (part ? spanOf(l, part.s0, part.s1, part.len) : l);
-        const each = row && (s !== undefined || drawnEach(row)) ? slotLines(a, row) : null;
+        const each = row && (s !== undefined || row.tracks === 1 || drawnEach(row) || isWideNarrowEdge(row)) ? slotLines(a, row) : null;
         if (each && s !== undefined) ones.push(cut(each[s] ?? a));
         else if (each) for (const l of each) ones.push(cut(l));
         else pts.push(cut(a));
@@ -602,7 +611,7 @@ export class BlueprintBox {
         const node = w.nodes.get(id);
         if (!node) v = false;
         else {
-          const [x, y] = this.overlay.toScreen(...toLocal(node.lng, node.lat));
+          const [x, y] = this.overlay.toScreen(...nodeHandleLocal(w, n, id, node));
           v = x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
         }
         held.set(id, v);

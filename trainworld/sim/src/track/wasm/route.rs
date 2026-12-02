@@ -863,28 +863,60 @@ impl TrackApi {
         design_radii(&mut verts, &made, cap, scaled);
         // (the route as laid on its track, which each end's join and pick below read, as `route_shift_of` did)
         let mut laid = None;
+        let mut first_click = first_click;
         if shift != 0.0 {
-            let Some(mut moved) = moved_left(&verts, -shift, scaled) else {
-                self.release(&new_nodes, &new_edges);
-                return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::Reversal(1) });
-            };
-            let last = moved.len() - 1;
-            for (r, i, free) in [(&mut ra, 0, lift[0]), (&mut rb, last, lift[1])] {
-                if free {
-                    // (an end on open ground moves with the centre line, so the track ends where it was clicked)
-                    (r.x, r.y) = (moved[i].x, moved[i].y);
-                    for o in r.ops.iter_mut() {
-                        if let Op::Node { id, data: Some(d) } = o {
-                            if *id == r.node {
-                                (d.x, d.y) = (r.x, r.y);
+            let moved_ok = moved_left(&verts, -shift, scaled).filter(|moved| {
+                let last = moved.len() - 1;
+                // Reject if forcing a fixed end back onto its node would jump sideways or collapse its lead-in leg.
+                let bad_a = !lift[0]
+                    && ((moved[0].x - ra.x).hypot(moved[0].y - ra.y) > 0.05
+                        || (lead_a.is_some()
+                            && sa.dirs.first().is_some_and(|&d| (moved[1].x - ra.x) * d.cos() + (moved[1].y - ra.y) * d.sin() < 0.5)));
+                let bad_b = !lift[1]
+                    && ((moved[last].x - rb.x).hypot(moved[last].y - rb.y) > 0.05
+                        || (lead_b.is_some()
+                            && sb.dirs.first().is_some_and(|&d| (moved[last - 1].x - rb.x) * d.cos() + (moved[last - 1].y - rb.y) * d.sin() < 0.5)));
+                !bad_a && !bad_b
+            });
+            if let Some(mut moved) = moved_ok {
+                let last = moved.len() - 1;
+                for (r, i, free) in [(&mut ra, 0, lift[0]), (&mut rb, last, lift[1])] {
+                    if free {
+                        // (an end on open ground moves with the centre line, so the track ends where it was clicked)
+                        (r.x, r.y) = (moved[i].x, moved[i].y);
+                        for o in r.ops.iter_mut() {
+                            if let Op::Node { id, data: Some(d) } = o {
+                                if *id == r.node {
+                                    (d.x, d.y) = (r.x, r.y);
+                                }
                             }
                         }
+                    } else {
+                        (moved[i].x, moved[i].y) = (r.x, r.y);
                     }
-                } else {
-                    (moved[i].x, moved[i].y) = (r.x, r.y);
                 }
+                laid = Some(std::mem::replace(&mut verts, moved));
+            } else if !lift[0] && !lift[1] && pis.is_empty() && tram_leads.is_none() {
+                // Re-lay directly between the pinned end nodes so forcing moved[i] = r cannot kink a lead-in.
+                let pa = Resolved { dirs: sa.dirs.clone(), ..ra.clone() };
+                let pb = Resolved { dirs: sb.dirs.clone(), ..rb.clone() };
+                let (la, lb) = end_leads(|t| plain(&pa, t), |t| plain(&pb, t), (pa.x, pa.y), (pb.x, pb.y), &[]);
+                let mut direct = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
+                if let Some(p) = la {
+                    direct.push(p);
+                }
+                first_click = direct.len();
+                if let Some(p) = lb {
+                    direct.push(p);
+                }
+                direct.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
+                let made: Vec<usize> = (1..direct.len() - 1).collect();
+                design_radii(&mut direct, &made, cap, scaled);
+                laid = Some(std::mem::replace(&mut verts, direct));
+            } else {
+                self.release(&new_nodes, &new_edges);
+                return Err(Issue::Geom { edge: u32::MAX, issue: GeomIssue::Reversal(1) });
             }
-            laid = Some(std::mem::replace(&mut verts, moved));
         }
         let mut ops = ra.ops.clone();
         ops.extend(rb.ops.clone());

@@ -26,7 +26,7 @@ import { MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
 import { drawTangent, endHeading } from "./curveCircle";
 import { toLngLat, toLocal } from "./geo";
 import { live } from "./live";
-import { isNodeInMovePlan, plannedNodeLocal, plannedNodePack } from "./movePlan";
+import { isNodeInMovePlan, nodeHandleLocal, plannedNodeLocal, plannedNodePack } from "./movePlan";
 import { previewStrokes } from "./trackStrokes";
 import type { Overlay } from "./overlay";
 import { marksLayer, placeAt } from "./screenPlace";
@@ -100,16 +100,22 @@ export class NodeDrag {
     if (!w || (t !== "select" && t !== "track")) return null;
     let best = NODE_HIT_PX * NODE_HIT_PX, hit: Hit | null = null;
     const stByNum = stationsByNum(w);
+    const s = selection.peek();
+    const selEdge = s?.kind === "track" ? w.edges.find((x) => x.id === s.edge) : undefined;
+    const net = this.overlay.renderer.net;
     for (const n of w.nodes.values()) {
       if (n.bus || n.port || n.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no node of the track (T-1464)
       const st = n.platform > 0 ? stByNum.get(n.id) : undefined;
       if (st ? stationOff(st.id, st.built) : nodeOff(n.id, n.builtPorts)) continue;
-      const [x, y] = this.overlay.toScreen(...plannedNodeLocal(w.movePlan, n.id, n));
+      const [px0, py0] = plannedNodeLocal(w.movePlan, n.id, n);
+      const [hx, hy] = nodeHandleLocal(w, net, n.id, n, selEdge ? [selEdge] : undefined);
+      const [x, y] = this.overlay.toScreen(hx, hy);
       const d = (x - px) ** 2 + (y - py) ** 2;
       if (d < best) {
         best = d;
+        const shifted = Math.hypot(hx - px0, hy - py0) > 1e-3;
         // T-4864: built nodes and stations drag into MovePlan when selected; unselected still pans
-        hit = { node: n.id, movable: (n.builtPorts === 0 && !st?.built) || this.selected(n.id) };
+        hit = { node: n.id, movable: (n.builtPorts === 0 && !st?.built) || this.selected(n.id), ...(shifted ? { end: { x, y } } : {}) };
       }
     }
     if (hit || this.map.getZoom() < MARKS_ZOOM) return hit;

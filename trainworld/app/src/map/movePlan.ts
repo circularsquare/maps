@@ -7,7 +7,7 @@ import { toLocal } from "./geo";
 import type { RawStations } from "./lineAhead";
 import { platformShapeAt } from "./networkEval";
 import type { NetworkBuffers, Strokes } from "./networkTypes";
-import { anchorAt, anchorSpans, strokesFromRows } from "./trackStrokes";
+import { anchorAt, anchorSpans, slotLines, strokesFromRows } from "./trackStrokes";
 import { insideStation, PLATFORM_POINTS, platformPoints, platformShape, spanBox, stationShape, waysThrough, ST_ONE, ST_ONE_MID, ST_ONE_NEG, ST_SPAN, ST_TRAM, type PlatformShape, type Project, type StationShape, type StationStyle } from "./stationGeometry";
 
 /** Blueprint switched-off flag in `stations[i * 3 + 2]` (same bit as `pieceAhead.ts`). */
@@ -99,6 +99,79 @@ export function plannedNodeLocal(plan: MovePlanView | undefined, id: number, lai
   const n = plan?.nodes.get(id);
   if (n) return toLocal(...packToLngLat(n.x, n.y));
   return toLocal(laid.lng, laid.lat);
+}
+
+const handleEdgeCache = new WeakMap<readonly TrackEdge[], { shifted: Set<number>; byNode: Map<number, TrackEdge[]> }>();
+
+function handleEdgeIndex(edges: readonly TrackEdge[]) {
+  let idx = handleEdgeCache.get(edges);
+  if (!idx) {
+    const shifted = new Set<number>();
+    for (const e of edges) {
+      if (e.tracks === 1 && (e.offsets?.length || e.spread?.length)) {
+        shifted.add(e.a);
+        shifted.add(e.b);
+      }
+    }
+    const byNode = new Map<number, TrackEdge[]>();
+    if (shifted.size) {
+      for (const e of edges) {
+        for (const node of e.a === e.b ? [e.a] : [e.a, e.b]) {
+          if (!shifted.has(node)) continue;
+          const list = byNode.get(node);
+          if (list) list.push(e);
+          else byNode.set(node, [e]);
+        }
+      }
+    }
+    idx = { shifted, byNode };
+    handleEdgeCache.set(edges, idx);
+  }
+  return idx;
+}
+
+/** Visual local position `[lx, ly]` of a track node's handle (square or loose-end ring): when the
+ * node belongs only to shifted single-track piece(s) (`prefer`, or all drawn incident edges at the
+ * node), place the handle on the drawn rail endpoint (`slotLines`) plus any MovePlan delta; else
+ * `plannedNodeLocal`. */
+export function nodeHandleLocal(
+  w: Pick<WorldView, "movePlan" | "edges"> | undefined,
+  net: Pick<NetworkBuffers, "edgePts"> | null | undefined,
+  id: number,
+  laid: TrackNode,
+  prefer?: readonly TrackEdge[],
+): [number, number] {
+  const base = plannedNodeLocal(w?.movePlan, id, laid);
+  if (!w || !net || laid.platform > 0 || laid.bus || laid.port || laid.brtStation) return base;
+  const idx = handleEdgeIndex(w.edges);
+  if (!prefer?.length && !idx.shifted.has(id)) return base;
+  const cand: TrackEdge[] = [];
+  if (prefer?.length) {
+    for (const e of prefer) {
+      if ((e.a === id || e.b === id) && net.edgePts.has(e.id)) cand.push(e);
+    }
+  }
+  if (!cand.length) {
+    for (const e of idx.byNode.get(id) ?? []) {
+      if (net.edgePts.has(e.id)) cand.push(e);
+    }
+  }
+  if (!cand.length || cand.some((e) => e.tracks !== 1)) return base;
+  let sx = 0, sy = 0, count = 0;
+  for (const e of cand) {
+    if (!e.offsets?.length && !e.spread?.length) continue;
+    const pts = net.edgePts.get(e.id);
+    if (!pts || pts.length < 6) continue;
+    const line = slotLines(pts, e)[0];
+    if (!line || line.length < 6) continue;
+    const k = e.a === id ? 0 : line.length - 3;
+    sx += line[k];
+    sy += line[k + 1];
+    count++;
+  }
+  if (!count) return base;
+  const [lx0, ly0] = toLocal(laid.lng, laid.lat);
+  return [sx / count + (base[0] - lx0), sy / count + (base[1] - ly0)];
 }
 
 /** Convert a pack-metres `(x, y, z)` polyline into local units `(lx, ly, z)`. */

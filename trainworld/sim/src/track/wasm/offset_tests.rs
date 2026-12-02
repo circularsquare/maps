@@ -669,3 +669,40 @@ fn t5172_set_route_pick_identity_and_standard_double_link() {
     let t = loaded.w.net.piece_tracks(br).next().unwrap();
     assert!((drawn[t.0 as usize][0] - 2.0).abs() < 1e-3, "legacy Left/Right still draws at +2 m");
 }
+
+/// T-5207: connecting a curve from a shifted single track's loose end to another double track's rail
+/// (including near-perpendicular mid-edge splits where `on_track` and `end_leads` could otherwise flip)
+/// lays a smooth curve without a 25 m / 18 km/h kink at `lead_b`.
+#[test]
+fn t5207_shifted_single_connecting_curve_has_no_kink() {
+    let mut a = api();
+    // Double track D1 east along y = 0, and D2 north-south / parallel at y = 200
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(free(1000.0, 200.0), free(2000.0, 200.0)), &[], 2, false), 0, "{}", a.issues());
+    let j = node_near(&a, 1000.0, 0.0);
+    // Shifted single off D1's north rail (+2 m) to loose end f at (1200, 0)
+    a.set_route_join(&[1000.0, 2.0, f64::NAN, f64::NAN]);
+    assert_eq!(a.add_route(&ends(at_node(&a, j), free(1200.0, 2.0)), &[], 1, false), 0, "{}", a.issues());
+    let s1 = single_near(&a, 1200.0, 0.0);
+    let f = a.w.net.edge_b[s1 as usize];
+    assert_eq!(a.w.net.edge_recs[s1 as usize].recs()[0].off, Some(200));
+    // Connect f (shifted +2 m) curving into D2's north rail (+2 m) at (1210, 200) — nearly due north of f
+    // so `ra` is west of `rb` while `lead_a` extends east of `rb` (the 2-dir flip trap).
+    let d2 = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2 && a.w.net.project(e, 1210.0, 200.0).1 < 1.0)
+        .unwrap();
+    a.set_route_join(&[f64::NAN; 4]);
+    a.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, d2 as f64, 0.0, 210.0, -1.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, f), [2.0, d2 as f64, 1210.0, 200.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+    let conn = a.route_pieces[0];
+    let min_kmh = a.w.net.edge_limits(conn, a.w.net.v_cap(conn)).iter().map(|l| l.v * 3.6).fold(f64::INFINITY, f64::min);
+    assert!(min_kmh > 22.0, "near-perpendicular connecting curve must not have an 18 km/h kink: min_kmh={min_kmh:.1}");
+    // Undo and connect smoothly at (1500, 200) -> wide curve well above 60 km/h
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    a.set_route_join(&[f64::NAN; 4]);
+    a.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, d2 as f64, 0.0, 500.0, -1.0]);
+    assert_eq!(a.add_route(&ends(at_node(&a, f), [2.0, d2 as f64, 1500.0, 200.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+    let conn2 = a.route_pieces[0];
+    let min_kmh2 = a.w.net.edge_limits(conn2, a.w.net.v_cap(conn2)).iter().map(|l| l.v * 3.6).fold(f64::INFINITY, f64::min);
+    assert!(min_kmh2 > 40.0, "connecting curve must be smooth: min_kmh2={min_kmh2:.1}");
+}

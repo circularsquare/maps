@@ -973,7 +973,8 @@ pub(super) fn on_track(r: &Resolved, e: f64, toward: (f64, f64), scaled: bool) -
     match nearer_dir(r, toward) {
         Some(dir) if e != 0.0 => {
             let k = e * kk(scaled, r.y);
-            Resolved { x: r.x - dir.sin() * k, y: r.y + dir.cos() * k, ..r.clone() }
+            // Pin dirs to the heading we shifted across so end_leads never picks the opposite way.
+            Resolved { x: r.x - dir.sin() * k, y: r.y + dir.cos() * k, dirs: vec![dir], ..r.clone() }
         }
         _ => r.clone(),
     }

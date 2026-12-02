@@ -19,9 +19,10 @@ import { dragAhead } from "../game/pieceAhead";
 import type { ClockClient, PreviewAnswer } from "../workers/clockClient";
 import { queryClock } from "../workers/clockClient";
 import type { PiInput } from "../workers/protocol";
-import type { Level } from "../game/types";
-import { toLocal } from "./geo";
+import type { Level, TrackEdge } from "../game/types";
+import { kAtY, toLocal } from "./geo";
 import { live } from "./live";
+import { plannedNodeLocal } from "./movePlan";
 import { strokesFromPreview } from "./trackStrokes";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
@@ -72,7 +73,7 @@ export class EdgeEditor {
   private version = -1;
   private loading = false;
   private shape: EdgePis = { legacy: false, pis: [] };
-  private drag: { i: number; moved: boolean; from: EdgePi } | null = null;
+  private drag: { i: number; moved: boolean; from: EdgePi; ox: number; oy: number } | null = null;
   private preview: PreviewAnswer | null = null;
 
   constructor(private map: MlMap, private overlay: Overlay, private client: ClockClient) {
@@ -144,11 +145,37 @@ export class EdgeEditor {
     return toLocal(lng, lat);
   }
 
+  /** Local position of interior PI `i` on `ed`: offset onto the drawn rail for shifted single tracks. */
+  private piLocal(ed: TrackEdge | undefined, pis: EdgePi[], i: number): [number, number] {
+    const cur = this.local(pis[i]);
+    if (!ed || ed.tracks !== 1 || !ed.offsets?.length || Math.abs(ed.offsets[0]) <= 0.01) return cur;
+    const w = world.peek(), na = w?.nodes.get(ed.a), nb = w?.nodes.get(ed.b);
+    if (!na || !nb) return cur;
+    const prev = i === 0 ? plannedNodeLocal(w!.movePlan, ed.a, na) : this.local(pis[i - 1]);
+    const next = i === pis.length - 1 ? plannedNodeLocal(w!.movePlan, ed.b, nb) : this.local(pis[i + 1]);
+    const dx0 = cur[0] - prev[0], dy0 = cur[1] - prev[1], l0 = Math.hypot(dx0, dy0);
+    const dx1 = next[0] - cur[0], dy1 = next[1] - cur[1], l1 = Math.hypot(dx1, dy1);
+    if (!(l0 > 1e-9 && l1 > 1e-9)) return cur;
+    // Left normal in local coords (y south) is (+dy/l, -dx/l), matching trackStrokes.ts.
+    const nx0 = dy0 / l0, ny0 = -dx0 / l0, nx1 = dy1 / l1, ny1 = -dx1 / l1;
+    const c = 1 + nx0 * nx1 + ny0 * ny1;
+    if (c <= 1e-3) return cur;
+    let mx = (nx0 + nx1) / c, my = (ny0 + ny1) / c;
+    const ml = Math.hypot(mx, my);
+    if (ml > 4) (mx *= 4 / ml), (my *= 4 / ml);
+    const o = ed.offsets[0] * kAtY(cur[1]);
+    return [cur[0] + mx * o, cur[1] + my * o];
+  }
+
   private onDown(i: number, e: PointerEvent) {
     if (this.loading || this.target() !== this.edge) return;
     e.preventDefault();
     e.stopPropagation();
-    this.drag = { i, moved: false, from: { ...this.shape.pis[i] } };
+    const r = this.map.getContainer().getBoundingClientRect();
+    const ll = this.map.unproject([e.clientX - r.left, e.clientY - r.top]);
+    const down = lngLatToPack(ll.lng, ll.lat);
+    const from = { ...this.shape.pis[i] };
+    this.drag = { i, moved: false, from, ox: from.x - down.x, oy: from.y - down.y };
     this.map.dragPan.disable();
     setGrabbing(true);
   }
@@ -159,7 +186,7 @@ export class EdgeEditor {
     const ll = this.map.unproject([e.clientX - r.left, e.clientY - r.top]);
     const p = lngLatToPack(ll.lng, ll.lat);
     const pis = this.shape.pis;
-    pis[this.drag.i] = { ...pis[this.drag.i], x: p.x, y: p.y };
+    pis[this.drag.i] = { ...pis[this.drag.i], x: p.x + this.drag.ox, y: p.y + this.drag.oy };
     this.drag.moved = true;
     const edge = this.edge;
     this.client.previewEdge(edge, pis.map(toInput), (a) => {
@@ -213,7 +240,7 @@ export class EdgeEditor {
     const on = !this.loading && !!ed && this.target() === this.edge && !live.nodeDrag?.dragging && !edgeOff(ed);
     const pis = on ? this.shape.pis : [];
     for (let i = 0; i < pis.length; i++) {
-      const [x, y] = this.overlay.toScreen(...this.local(pis[i]));
+      const [x, y] = this.overlay.toScreen(...this.piLocal(ed, pis, i));
       const m = this.mark(i);
       // the game's own tag (ui/tip.ts, T-210), set only when it changes as this runs every frame
       const tip = t("edgeEdit.dragCorner", { num: i + 1 });
@@ -238,7 +265,7 @@ export class EdgeEditor {
               }));
     this.labels.place(labels, (x, y) => this.overlay.toScreen(x, y), this.overlay.cssW, this.overlay.cssH);
     if (pv && !pv.ok && this.drag) {
-      const [x, y] = this.overlay.toScreen(...this.local(pis[this.drag.i]));
+      const [x, y] = this.overlay.toScreen(...this.piLocal(ed, pis, this.drag.i));
       this.tag.className = "tool-tag bad";
       this.tag.textContent = describeIssues(pv.issues) || t("edgeEdit.cannotMove");
       this.tag.style.display = "";

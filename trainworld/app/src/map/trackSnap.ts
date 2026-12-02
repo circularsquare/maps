@@ -12,7 +12,7 @@ import { type RouteTrackPick } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
 import { laneState } from "./renderer";
 import { type TrackEdge } from "../game/types";
-import { isFullS, offsetsOf, slotLines, slotOrder, spreadMost } from "./trackStrokes";
+import { isFullS, isWideNarrowEdge, offsetsOf, slotLines, slotOrder, spreadMost } from "./trackStrokes";
 import { trackDir } from "../game/oneTrack";
 import { nearestPoint } from "./trackPick";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
@@ -271,7 +271,22 @@ export function joinPoint(tk: Tools, hit: Spot, px: number, py: number): { pick?
       if (!best || d < best.d) best = { d, tx: end.x, ty: end.y, sx, sy, ux, uy, tracks: edge.tracks, edge, pick: { piece: edge.id, slot: end.slot, s: end.s } };
     }
   }
-  if (!best) return undefined;
+  if (!best) {
+    // Shifted single-track end: place the snap ring directly on the drawn rail endpoint.
+    let sBest: { d: number; sx: number; sy: number } | null = null;
+    for (const edge of atNode) {
+      if (edge.tracks !== 1) continue;
+      for (const end of tk.trackEndPts(n, edge, hit.node)) {
+        const [sx, sy] = tk.screen(end.x, end.y);
+        const d = Math.hypot(sx - qx, sy - qy);
+        if (!sBest || d < sBest.d) sBest = { d, sx, sy };
+      }
+    }
+    if (!sBest) return undefined;
+    const [fx, fy] = tk.screen(hit.lx, hit.ly);
+    const dx = sBest.sx - fx, dy = sBest.sy - fy;
+    return Math.hypot(dx, dy) > 0.5 ? { dot: [dx, dy] } : undefined;
+  }
   const loose = doubles.loose.has(hit.node);
   const ul = Math.hypot(best.ux, best.uy);
   const [fx, fy] = tk.screen(hit.lx, hit.ly);
@@ -378,11 +393,21 @@ export function edgeTrackJoin(
   px: number,
   py: number,
   lanes: ReturnType<typeof laneState>,
-): { pick: RouteTrackPick; dot: [number, number] } | undefined {
+): { pick?: RouteTrackPick; dot: [number, number] } | undefined {
   const edge = tk.edgeById(w).get(hit.edge);
-  if (!edge || edge.tracks < 2) return undefined;
+  if (!edge) return undefined;
   const pts = n.edgePts.get(hit.edge);
   if (!pts || pts.length < 6) return undefined;
+  if (edge.tracks === 1) {
+    if (!isWideNarrowEdge(edge) && !edge.spread?.length) return undefined;
+    const line = slotLines(pts, edge)[0];
+    if (!line || line.length < 6) return undefined;
+    const [tx, ty] = nearestPoint(line, px, py);
+    const [fx, fy] = tk.screen(hit.lx, hit.ly), [sx, sy] = tk.screen(tx, ty);
+    const dx = sx - fx, dy = sy - fy;
+    return Math.hypot(dx, dy) > 0.5 ? { dot: [dx, dy] } : undefined;
+  }
+  if (edge.tracks < 2) return undefined;
   const lines = slotLines(pts, edge);
   if (lines.length !== edge.tracks) return undefined;
   const [fx, fy] = tk.screen(hit.lx, hit.ly), [qx, qy] = tk.screen(px, py);

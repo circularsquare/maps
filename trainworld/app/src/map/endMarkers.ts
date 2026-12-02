@@ -16,7 +16,7 @@ import { world } from "../game/world";
 import { effect } from "@preact/signals";
 import { anchor } from "./geo";
 import { live } from "./live";
-import { plannedNodeLocal } from "./movePlan";
+import { nodeHandleLocal } from "./movePlan";
 import { hidden, nodeOff, onBlueprintsHidden } from "./visibility";
 import { M_JUNCTION, MARK_STRIDE } from "./markData";
 import { MARKS_ZOOM, NODE_HIT_PX, stationEnds } from "./dragHandles";
@@ -95,15 +95,17 @@ export class EndMarkers {
     const w = world.peek(), s = selection.peek();
     if (!w || !s) return out;
     let ids: number[] = [];
+    let selEdge: TrackEdge | undefined;
     if (s.kind === "junction") ids = [s.node];
     else if (s.kind === "track") {
-      const e = w.edges.find((x) => x.id === s.edge);
-      if (e) ids = e.a === e.b ? [e.a] : [e.a, e.b];
+      selEdge = w.edges.find((x) => x.id === s.edge);
+      if (selEdge) ids = selEdge.a === selEdge.b ? [selEdge.a] : [selEdge.a, selEdge.b];
     }
+    const net = this.overlay.renderer.net;
     for (const id of ids) {
       const n = w.nodes.get(id);
       if (!n || n.builtPorts === 0 || n.platform > 0 || n.bus || n.port || n.brtStation || nodeOff(n.id, n.builtPorts)) continue;
-      const [x, y] = this.overlay.toScreen(...plannedNodeLocal(w.movePlan, n.id, n));
+      const [x, y] = this.overlay.toScreen(...nodeHandleLocal(w, net, n.id, n, selEdge ? [selEdge] : undefined));
       out.push({ x, y, cls: "pi-mark" });
     }
     return out;
@@ -229,7 +231,7 @@ export class EndMarkers {
     // T-1534: not the end of a blueprint that is switched off, which is drawn grey and faint
     if (loose && !e.built && (e.off || hidden.blueprints)) loose = false;
     if (!square && !loose) return null;
-    const [lx, ly] = plannedNodeLocal(world.peek()?.movePlan, n.id, n);
+    const [lx, ly] = nodeHandleLocal(world.peek() ?? undefined, net, n.id, n);
     if (square) return { lx, ly, cls: loose ? "pi-mark loose" : "pi-mark" };
     return { lx, ly, cls: "end-mark", stub: net?.edgePts.get(e.id) };
   }
