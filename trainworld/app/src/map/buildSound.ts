@@ -62,6 +62,9 @@ function afterEditSound(op: EditOp, a: EditAnswer) {
     case "upgradeAllLegacyStations":
       playBuild("construct");
       break;
+    case "finalizeLineCrossovers":
+      if (a.ok && (a.crossovers?.built ?? 0) > 0) playBuild("construct");
+      break;
     case "lineVia": case "dropVia": case "moveVia": {
       const prev = viaBefore.get(op.line);
       viaBefore.delete(op.line);
