@@ -22,7 +22,8 @@ import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageR
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
 import { stampAll } from "./cloud";
 import { loadFailKey } from "../game/loadText";
-import { autosave, bindSlots, CLOUD_RETRY_MS, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
+import { autosave, bindSlots, CLOUD_RETRY_MS, initSlotChannel, notePasted, stay, cloudFlush, cloudKick, cloudUp, heldFrom, heldNew, hold, intoNewSlot, intoView, leave, letGoSlot, manageSlot, markEdited, noteUnsaved, pendingGame, publishSlots, saveConverted, saves } from "./slots";
+import { setBetaChannel } from "../game/trackBuild";
 import { rowsFirst } from "./clockWordLines";
 import { TRAITS } from "./editTraits";
 import { bookCharge, buildSnapshot, editSteps, nameOnly, putPreviewAt, putXferSet, sameFloats, scheduleSnapshot, sendTrips, snapStations, stationsKey, stepBoarding, turnHour, xferSet } from "./clockDemand";
@@ -204,6 +205,8 @@ function applyWorkerOutlines(p: Parameters<typeof readOutlinesForPlaces>[0] | nu
 async function processMessage(msg: ToClock) {
   msgBegan = wallNow();
   if (msg.kind === "init") {
+    if (msg.beta !== undefined) setBetaChannel(msg.beta);
+    initSlotChannel();
     if (msg.patch) putPatchMode(msg.patch);
     setBandCheck(patchMode === "check");
     setNetCheck(patchMode === "check");

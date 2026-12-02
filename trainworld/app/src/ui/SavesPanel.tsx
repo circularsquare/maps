@@ -15,14 +15,16 @@ import { useThumbIn } from "./thumbShade";
 import { lastSaved } from "../game/money";
 import { storageKept } from "../game/saveSafety";
 import { choosing } from "../game/loading";
-import { exportGame, exportSlot, importGame, leaveToMenu, newGame, manageSaveSlot, savedByHand, saveSlotsState } from "../workers/clockClient";
-import { deleteClipsOf, listBackups, WHOLE_PANEL, type SaveSlot, type SlotBackup } from "../workers/saveFile";
+import { exportGame, exportSlot, importGame, leaveToMenu, newGame, manageSaveSlot, savedByHand, saveSlotsState, saveThen } from "../workers/clockClient";
+import { deleteClipsOf, listBackups, listOtherDbCloudIds, listOtherDbSlots, readOtherDbSlot, slotName, WHOLE_PANEL, writeClonedSlot, type SaveSlot, type SlotBackup } from "../workers/saveFile";
+import { BETA_BUILD, OTHER_SAVE_DB } from "../game/trackBuild";
 import { copying, copyPickTo } from "../game/clips";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
-import { accountList, accountOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
+import { account04Only, accountList, accountOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, fetchAccountGame, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
+import { saveRefusal } from "../game/memoryCheck";
 import { estimateGB, gbText, overBudget } from "../game/memoryEstimate";
 import { useMemoryGuard } from "./MemoryWarn";
-import { tiedTo, whyText, WHY_DAMAGED, WHY_NEWER, type CloudContext } from "../workers/cloud";
+import { tiedTo, whyText, WHY_DAMAGED, WHY_NEWER, type AccountGame, type CloudContext } from "../workers/cloud";
 import { groupHeads, groupVersions, isLastGood, type GameGroup, type Version } from "../workers/versions";
 import { Icon } from "./widgets";
 import { startAtPicked } from "./locate";
@@ -445,9 +447,22 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
     manageSaveSlot("create", undefined, copyName(saves.slots.find((s) => s.key === saves.active)?.name));
   };
   const shownNow = Math.max(now, at);
+  // T-5215: saves from the other channel's DB (0.4 in beta, beta in live) + 0.4 account games for on-demand cloning;
+  // in live, gate accountOnly on the fast sync: id scan so synced beta games never flash as account-only cards
+  const [otherSlots, setOtherSlots] = useState<SaveSlot[]>([]);
+  const [otherIds, setOtherIds] = useState<ReadonlySet<string> | null>(() => OTHER_SAVE_DB && !BETA_BUILD ? null : new Set());
+  useEffect(() => {
+    if (!OTHER_SAVE_DB) return;
+    let live = true;
+    if (!BETA_BUILD) {
+      void listOtherDbCloudIds(OTHER_SAVE_DB).then((ids) => { if (live) setOtherIds(ids); }, () => { if (live) setOtherIds(new Set()); });
+    }
+    void listOtherDbSlots(OTHER_SAVE_DB).then((s) => { if (live) setOtherSlots(s); }, () => {});
+    return () => { live = false; };
+  }, []);
   // T-2037: one card per game
   const backups = useBackups(saves.slots.map((s) => s.key), Math.floor(Math.max(0, ...saves.slots.map((s) => s.at)) / 60_000));
-  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots) : [], backups, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value);
+  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots, otherIds) : [], backups, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value);
   const shut = () => { savesOpen.value = false; return ""; };
   const actions = (g: GameGroup): VersionActions => ({
     open: async (v) => {
@@ -474,8 +489,17 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
     return why;
   };
   const removeGroup = async (g: GameGroup) => { setRemoved(await removeVersions(groupHeads(g))); void deleteClipsOf(g.origin); };
+  const otherAccount04 = ctx ? account04Only(otherSlots) : [];
   return (
     <>
+      {BETA_BUILD && <div class="beta-bar">
+        <span class="beta-badge" data-tip={t("beta.topTip")}>{t("beta.badge")}</span>
+        <a class="start-link beta-back" href="../" onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          saveThen(() => location.assign("../"));
+        }}>{t("beta.saveAndReturnTo04")}</a>
+      </div>}
       {!saves.writable && saves.reason && !saves.viewing && <p class="callout bad">{saves.reason}</p>}
       {saves.error && <p class="callout bad">{saves.error}</p>}
       {removed && <p class="callout bad save-delete-failed">{removed}</p>}
@@ -507,8 +531,90 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
           </li>;
         })}
       </ul>
+      {(otherSlots.length > 0 || otherAccount04.length > 0) && <>
+        <h3 class="save-other-head">{t(BETA_BUILD ? "beta.copyFrom04" : "beta.copyFromBeta")}</h3>
+        <ul class="save-slots save-other-slots">
+          {otherSlots.map((s) => <OtherSlotItem key={"other:" + s.key} slot={s} now={shownNow} />)}
+          {otherAccount04.map((g) => <OtherAccountItem key={"other-acct:" + g.id} game={g} now={shownNow} />)}
+        </ul>
+      </>}
     </>
   );
+}
+
+/** T-5215: a save from the other channel's DB, checked for memory then cloned on demand into the current channel. */
+function OtherSlotItem({ slot, now }: { slot: SaveSlot; now: number }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const guard = useMemoryGuard(slot.stations);
+  const open = () => guard.ask(async () => {
+    if (!OTHER_SAVE_DB || busy) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      const stored = await readOtherDbSlot(OTHER_SAVE_DB, slot.key);
+      if (!stored) { setMsg(t("savesPanel.readFailed")); return; }
+      const why = await saveRefusal({ bytes: stored.bytes, cities: stored.cities }, false);
+      if (why) { setMsg(why.text); return; }
+      const key = await writeClonedSlot(slotName(slot.key, stored), stored, session.peek()?.account.id);
+      manageSaveSlot("open", key);
+      savesOpen.value = false;
+    } finally { setBusy(false); }
+  });
+  return <li data-other-slot={slot.key}>
+    <div class="save-card">
+      <SlotThumb slot={slot} />
+      <div class="save-info">
+        <div class="save-slot-title"><span class="save-name"><SlotTitle slot={slot} /></span></div>
+        <SlotFacts slot={slot} now={now} />
+      </div>
+    </div>
+    <div class="save-versions"><div class="save-foot">
+      <div class="save-actions">
+        {msg && <span class="small bad">{msg}</span>}
+        <button class="btn text save-open" disabled={busy} data-tip={t(BETA_BUILD ? "beta.copyFrom04Tip" : "beta.copyFromBetaTip")} onClick={open}>{t("beta.copyOpen")}</button>
+      </div>
+      {guard.warning}
+    </div></div>
+  </li>;
+}
+
+/** T-5215: a 0.4 game on the account (in beta only), cloned on demand with a fresh id/origin and no delete button. */
+function OtherAccountItem({ game, now }: { game: AccountGame; now: number }) {
+  const slot = cardOf(game);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const guard = useMemoryGuard(game.facts?.stations);
+  const open = () => guard.ask(async () => {
+    if (busy) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      const got = await fetchAccountGame(game);
+      if (!got) { setMsg(downloadFailure(game.id, t("savesPanel.downloadFailed"))); return; }
+      const why = await saveRefusal({ bytes: got.stored.bytes, cities: got.stored.cities }, false);
+      if (why) { setMsg(why.text); return; }
+      const key = await writeClonedSlot(game.name, got.stored, session.peek()?.account.id);
+      manageSaveSlot("open", key);
+      savesOpen.value = false;
+    } finally { setBusy(false); }
+  });
+  return <li data-other-account={game.id}>
+    <div class="save-card">
+      <SlotThumb slot={slot} />
+      <div class="save-info">
+        <div class="save-slot-title"><span class="save-name"><SlotTitle slot={slot} /></span></div>
+        <SlotFacts slot={slot} now={now} />
+      </div>
+    </div>
+    <div class="save-versions"><div class="save-foot">
+      <div class="save-actions">
+        {msg && <span class="small bad">{msg}</span>}
+        <button class="btn text save-open" disabled={busy} data-tip={t("beta.copyFrom04Tip")} onClick={open}>{t("beta.copyOpen")}</button>
+      </div>
+      {guard.warning}
+    </div></div>
+  </li>;
 }
 
 /** T-988: a game on the account and not in this browser; Open downloads it into a new slot. */
@@ -556,7 +662,14 @@ function CopyTo() {
   const ctx = useGamesOn();
   void accountList.value;
   const now = Date.now();
-  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots) : [], {}, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value)
+  const [otherIds, setOtherIds] = useState<ReadonlySet<string> | null>(() => OTHER_SAVE_DB && !BETA_BUILD ? null : new Set());
+  useEffect(() => {
+    if (!OTHER_SAVE_DB || BETA_BUILD) return;
+    let live = true;
+    void listOtherDbCloudIds(OTHER_SAVE_DB).then((ids) => { if (live) setOtherIds(ids); }, () => { if (live) setOtherIds(new Set()); });
+    return () => { live = false; };
+  }, []);
+  const groups = groupVersions(saves.slots, ctx ? accountOnly(saves.slots, otherIds) : [], {}, saves.active, ctx ? accountList.value?.games ?? [] : [], damagedAccount.value)
     .filter((g) => !(g.top.kind === "slot" && g.top.slot.key === saves.active));
   return (
     <>

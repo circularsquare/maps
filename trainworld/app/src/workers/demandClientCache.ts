@@ -18,6 +18,7 @@ import { isMarket, marketItem, marketZone, ROUNDS } from "./demandLoadModel";
 import type { ToDemand } from "./demandProtocol";
 import type { NetworkSnapshot } from "./protocol";
 import { readDemandAhead, readDemandCache, readDemandNet, writeDemandCache } from "./saveFile";
+import { BETA_BUILD } from "../game/trackBuild";
 import { saveSlotsState } from "./clockClient";
 import { netDigest, netDiff, type NetDigest } from "./netDigest";
 import {
@@ -344,7 +345,7 @@ export class DemandClientCache {
     const id = ++this.cacheWriteId;
     return new Promise((resolve) => {
       this.cacheWriteWaits.set(id, resolve);
-      this.cacheWriter!.postMessage({ id, slot, hash, value: { ...v, days, ...(rows ? { rows } : {}) } }, transfer);
+      this.cacheWriter!.postMessage({ id, slot, hash, value: { ...v, days, ...(rows ? { rows } : {}) }, beta: BETA_BUILD }, transfer);
     });
   }
 

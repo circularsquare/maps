@@ -34,6 +34,7 @@ import { manageSaveSlot, saveSlotsState } from "../workers/clockClient";
 import { START_CASH } from "../workers/saveFile";
 import { CACHE_VERSION } from "../workers/demandCache";
 import { savesOpen } from "./SavesPanel";
+import { BETA_BUILD } from "../game/trackBuild";
 
 const NO_CLOCK = perfOff("clock");
 
@@ -375,6 +376,7 @@ export function TopBar() {
     <><header id="topbar" translate={false}>
       {/* T-1108: the name takes what it needs up to a cap, on two lines at most, the whole name on hover */}
       {far ? <CityName id={null} name={t("topBar.world")} tip={worldTip} /> : <CityName id={city?.id ?? null} name={cityName} />}
+      {BETA_BUILD && <span class="beta-badge beta-top" data-tip={t("beta.topTip")}>{t("beta.badge")}</span>}
       <div class="split">
         <div data-tip={total ? worldShareTip(total, dayPhrase, note, shares) : splitTable(where, known, rides, city ? lengthsOf(city.id) : null, note, shares)} class={"split-row" + (viewUpdating.value ? " updating" : "")}
           onPointerEnter={() => setOver(true)} onPointerLeave={() => setOver(false)}>

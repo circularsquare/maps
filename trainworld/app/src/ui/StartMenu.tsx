@@ -11,7 +11,10 @@ import { choosing, diedSlot } from "../game/loading";
 import { display, dropMarket } from "../game/ui";
 import { FeedbackOpen } from "./FeedbackPanel";
 import { CoarseDemandCheck, CoresRow, IntercityCheck, UiScaleStepper } from "./SettingsTab";
-import { deleteClipsOf, failLists, listSlots, newGameName, StorageReadError, type SaveSlot } from "../workers/saveFile";
+import { deleteClipsOf, failLists, listOtherDbCloudIds, listOtherDbSlots, listSlots, newGameName, readOtherDbSlot, slotName, StorageReadError, writeClonedSlot, type SaveSlot } from "../workers/saveFile";
+import type { AccountGame } from "../workers/cloud";
+import { BETA_BUILD, OTHER_SAVE_DB } from "../game/trackBuild";
+import { session } from "../game/account";
 import { backupChoice, CHOICE_PARAMS, exportSlot, fileChoice, type GameChoice } from "../workers/clockClient";
 import { groupHeads, groupVersions, type GameGroup, type Version } from "../workers/versions";
 import { saveRefusal } from "../game/memoryCheck";
@@ -29,7 +32,7 @@ import { Icon } from "./widgets";
 import { Changelog } from "./Changelog";
 import { CommunityButton } from "./Community";
 import { dismissUpdate, updateToShow } from "./updates";
-import { accountBackupFile, accountList, accountOnly, cardOf, damagedAccount, deleteOwed, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, pinnedFile, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
+import { account04Only, accountBackupFile, accountList, accountOnly, cardOf, damagedAccount, deleteOwed, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, fetchAccountGame, pinnedFile, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
 import { t } from "../i18n";
 import { takeOpenFailNotice } from "../game/openFailures";
 
@@ -163,6 +166,15 @@ function StartFoot({ update }: { update: ComponentChildren }) {
   </div>;
 }
 
+/** T-5215: discreet beta channel badge and link back to live 0.4. */
+function BetaBar() {
+  if (!BETA_BUILD) return null;
+  return <div class="beta-bar">
+    <span class="beta-badge" data-tip={t("beta.topTip")}>{t("beta.badge")}</span>
+    <a class="start-link beta-back" href="../">{t("beta.returnTo04")}</a>
+  </div>;
+}
+
 function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { slots: SaveSlot[]; unread: boolean; pick: (c: GameChoice) => void; settling: Promise<void> }) {
   // T-3630: a game opened here has intercity trips as the foot's setting says; the warning's lite button unticks it
   const pick = (c: GameChoice, lite = false) => { if (lite) dropMarket(); pickGame(c); };
@@ -170,10 +182,11 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
   // T-2810: out in the menu's own element, away from the card's zoom
   const [changelog, setChangelog] = useState(false);
   // T-1612: Load from file is for someone who has played here: a saved game, or a game played before
-  // (the slot opened last is remembered even once its save is deleted)
-  const [returning] = useState(() => first0.length + accountOnly(first0).length > 0 || playedBefore() || unread0);
+  // (the slot opened last is remembered even once its save is deleted); T-5215: or saves from the other channel
+  const [hadAny] = useState(() => first0.length + accountOnly(first0).length > 0 || playedBefore() || unread0);
   // T-1441: a first visit, with no saved game to pick, opens on the new game sheet
-  const [sheet, setSheet] = useState(!returning);
+  const [sheet, setSheet] = useState(!hadAny);
+  const manualSheet = useRef(false);
   useEffect(() => { if (!sheet) first.current?.focus(); }, [sheet]);
   // T-988: the slots again once the account has settled them (downloads, deletions, forks)
   const [slots, setSlotsOnly] = useState(first0);
@@ -182,6 +195,28 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
   const setSlots = (s: SaveSlot[]) => { setSlotsOnly(s); setUnread(false); };
   const changed = slotsChanged.value;
   useEffect(() => { if (changed) void listSlots().then(setSlots, () => {}); }, [changed]);
+  // T-5215: load the other channel's slots after render so the menu never blocks on reading the other DB, and refresh on
+  // slotsChanged so sign-out-and-remove clears deleted cards immediately; in live, gate accountOnly on sync: ids first
+  const [otherSlots, setOtherSlots] = useState<SaveSlot[]>([]);
+  const [otherIds, setOtherIds] = useState<ReadonlySet<string> | null>(() => OTHER_SAVE_DB && !BETA_BUILD ? null : new Set());
+  useEffect(() => {
+    if (!OTHER_SAVE_DB) return;
+    let live = true;
+    if (!BETA_BUILD) {
+      void listOtherDbCloudIds(OTHER_SAVE_DB).then((ids) => {
+        if (!live) return;
+        setOtherIds(ids);
+        if (accountOnly(slots, ids).length > 0 && !manualSheet.current) setSheet(false);
+      }, () => { if (live) setOtherIds(new Set()); });
+    }
+    void listOtherDbSlots(OTHER_SAVE_DB, true).then((s) => {
+      if (!live) return;
+      setOtherSlots(s);
+      if (s.length > 0 && !manualSheet.current) setSheet(false);
+    }, () => {});
+    return () => { live = false; };
+  }, [changed]);
+  const returning = hadAny || otherSlots.length > 0 || account04Only(otherSlots).length > 0 || (!BETA_BUILD && accountOnly(slots, otherIds).length > 0);
   // T-1197: a saved game too big for this device is refused with the reason
   // T-3773: or why the game the page went to did not open (it came back here)
   const [refused, setRefused] = useState<string | null>(takeOpenFailNotice);
@@ -193,6 +228,7 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
   // T-3940: the saved game whose load last died here asks before it opens, whatever its size
   const [died] = useState(diedSlot);
   const open = async (key: string) => {
+    if (cloningRef.current) return;
     await Promise.race([settling, new Promise((r) => setTimeout(r, SETTLE_WAIT_MS))]);
     // T-988: an account game is downloaded into a new slot first
     const g = key.startsWith("account:") ? accountList.peek()?.games.find((x) => "account:" + x.id === key) : null;
@@ -205,6 +241,49 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
     setRefused(why && !why.soft ? why.text : null);
     setWarned(why?.soft ? { text: why.text, go: (lite) => pick({ slot: key }, lite) } : null);
     if (!why) pick({ slot: key });
+  };
+  // T-5215: clone a save from the other channel's DB (or a 0.4 account game) on demand after checking memory
+  const [cloning, setCloning] = useState<string | null>(null);
+  const cloningRef = useRef<string | null>(null);
+  const cloneAfterCheck = async (cloneKey: string, name: string, stored: { bytes: Uint8Array; cities?: string[] } & import("../workers/saveFile").StoredSave) => {
+    const why = await saveRefusal({ bytes: stored.bytes, cities: stored.cities }, true);
+    const go = async (lite?: boolean) => {
+      if (cloningRef.current && cloningRef.current !== cloneKey) return;
+      const owned = !cloningRef.current;
+      if (owned) { cloningRef.current = cloneKey; setCloning(cloneKey); }
+      try {
+        const key = await writeClonedSlot(name, stored, session.peek()?.account.id);
+        pick({ slot: key }, lite);
+      } finally {
+        if (owned) { cloningRef.current = null; setCloning(null); }
+      }
+    };
+    setRefused(why && !why.soft ? why.text : null);
+    setWarned(why?.soft ? { text: why.text, go: (lite) => { void go(lite); } } : null);
+    if (!why) await go();
+  };
+  const openOther = async (sourceKey: string) => {
+    if (!OTHER_SAVE_DB || cloningRef.current) return;
+    cloningRef.current = sourceKey;
+    setCloning(sourceKey);
+    try {
+      await Promise.race([settling, new Promise((r) => setTimeout(r, SETTLE_WAIT_MS))]);
+      const stored = await readOtherDbSlot(OTHER_SAVE_DB, sourceKey);
+      if (!stored) { setRefused(t("savesPanel.readFailed")); return; }
+      await cloneAfterCheck(sourceKey, slotName(sourceKey, stored), stored);
+    } finally { cloningRef.current = null; setCloning(null); }
+  };
+  const openOtherAccount = async (g: AccountGame) => {
+    const cloneKey = "account:" + g.id;
+    if (cloningRef.current) return;
+    cloningRef.current = cloneKey;
+    setCloning(cloneKey);
+    try {
+      await Promise.race([settling, new Promise((r) => setTimeout(r, SETTLE_WAIT_MS))]);
+      const got = await fetchAccountGame(g);
+      if (!got) { setRefused(downloadFailure(g.id, t("startMenu.downloadFailed"))); return; }
+      await cloneAfterCheck(cloneKey, g.name, got.stored);
+    } finally { cloningRef.current = null; setCloning(null); }
   };
   // T-1612: the card whose delete is being asked about
   const [removing, setRemoving] = useState<string | null>(null);
@@ -227,7 +306,8 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
   const now = Date.now();
   // T-2037: one card per game, its version with the latest player change on top
   const backups = useBackups(slots.map((s) => s.key), slots.length);
-  const groups = groupVersions(slots, accountOnly(slots), backups, "", accountList.value?.games ?? [], damagedAccount.value);
+  const groups = groupVersions(slots, accountOnly(slots, otherIds), backups, "", accountList.value?.games ?? [], damagedAccount.value);
+  const otherAccount04 = account04Only(otherSlots);
   const wait = () => Promise.race([settling, new Promise((r) => setTimeout(r, SETTLE_WAIT_MS))]);
   const chose = (c: GameChoice | string | { warn: string }) => { if (typeof c === "string") return c; if ("warn" in c) return c.warn; pick(c); return ""; };
   const actions = (g: GameGroup): VersionActions => ({
@@ -253,12 +333,14 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
     {LOGO && <StartLogo />}
     {/* T-2753, T-3630: the language is in the foot, the same place on the menu and the sheet */}
     {sheet ? <div class="start-box new-game-box">
+      <BetaBar />
       <div class="start-titlebar"><h1 id="start-title" class="big">{t("startMenu.newGame")}</h1><div class="start-top"><AccountButton kind="start" /></div></div>
       <NewGameSheet heading={false} onBack={() => setSheet(false)} onStart={(game) => pick({ newGame: true, newSlot: newGameName(slots, game), game })} />
     </div> : <div class="start-box">
+      <BetaBar />
       {!LOGO && <h1 id="start-title" class="big">{t("startMenu.welcome")}</h1>}
       <div class="save-files">
-        <button ref={first} class="btn start-new" onClick={() => setSheet(true)}>{t("startMenu.newGame")}</button>
+        <button ref={first} class="btn start-new" onClick={() => { manualSheet.current = true; setSheet(true); }}>{t("startMenu.newGame")}</button>
         {returning && <button class="btn start-file" onClick={load}>{t("startMenu.loadFile")}</button>}
         <div class="start-top"><AccountButton kind="start" /><CommunityButton start /></div>
       </div>
@@ -288,6 +370,37 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
               {removing === g.origin && <div class="callout bad">
                 <DeleteAsk group={g} yesLabel={t("startMenu.deleteSave")} keepLabel={t("startMenu.keepIt")} yesClass="start-delete-yes" onYes={() => { void remove(groupHeads(g)).then(() => deleteClipsOf(g.origin)); }} onKeep={() => setRemoving(null)} />
               </div>}
+            </li>;
+          })}
+        </ul>
+      </>}
+      {(otherSlots.length > 0 || otherAccount04.length > 0) && <>
+        <h2 class="start-head">{t(BETA_BUILD ? "beta.copyFrom04" : "beta.copyFromBeta")}</h2>
+        <ul class="start-saves start-other-saves">
+          {otherSlots.map((s) => {
+            const memKey = "other:" + s.key;
+            return <li key={memKey} data-other-slot={s.key}>
+              <div class="start-slot">
+                <button class="start-save" disabled={cloning !== null} data-tip={t(BETA_BUILD ? "beta.copyFrom04Tip" : "beta.copyFromBetaTip")}
+                  onClick={() => { if (overBudget(s.stations)) setMemWarn({ key: memKey, stations: s.stations ?? 0 }); else void openOther(s.key); }}>
+                  <SlotThumb slot={s} />
+                  <span class="save-info"><SlotTitle slot={s} /><SlotFacts slot={s} now={now} /></span>
+                </button>
+              </div>
+              {memWarn?.key === memKey && <MemoryWarn stations={memWarn.stations} died={false} onGo={() => { setMemWarn(null); void openOther(s.key); }} onCancel={() => setMemWarn(null)} />}
+            </li>;
+          })}
+          {otherAccount04.map((g) => {
+            const s = cardOf(g), memKey = "other-acct:" + g.id;
+            return <li key={memKey} data-other-account={g.id}>
+              <div class="start-slot">
+                <button class="start-save" disabled={cloning !== null} data-tip={t("beta.copyFrom04Tip")}
+                  onClick={() => { if (overBudget(s.stations)) setMemWarn({ key: memKey, stations: s.stations ?? 0 }); else void openOtherAccount(g); }}>
+                  <SlotThumb slot={s} />
+                  <span class="save-info"><SlotTitle slot={s} /><SlotFacts slot={s} now={now} /></span>
+                </button>
+              </div>
+              {memWarn?.key === memKey && <MemoryWarn stations={memWarn.stations} died={false} onGo={() => { setMemWarn(null); void openOtherAccount(g); }} onCancel={() => setMemWarn(null)} />}
             </li>;
           })}
         </ul>

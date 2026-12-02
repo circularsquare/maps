@@ -29,7 +29,7 @@ import { onAccountGone, postAccount, saveSlotsState } from "../workers/clockClie
 import { listGames, newGameId, onTokenGone, type CloudContext } from "../workers/cloud";
 import { listSlots, writeSync } from "../workers/saveFile";
 import { t } from "../i18n";
-import { TRACK_BUILD } from "./trackBuild";
+import { BETA_BUILD, TRACK_BUILD } from "./trackBuild";
 import { patientFetch, CLOUD_STALL_MS } from "../workers/patientFetch";
 
 export interface AccountView {
@@ -508,6 +508,7 @@ const BUILD = typeof __TW_BUILD__ === "string" ? __TW_BUILD__ : "dev";
 let sending = false;
 /** Send the playing game's figures if they changed and the gap has passed (`now` skips the gap). */
 export async function sendScores(now = false): Promise<void> {
+  if (BETA_BUILD) return; // T-5215: beta sessions are unranked and never submit leaderboard scores
   const s = session.peek(), slot = playingSlot(), m = moneyState.peek();
   // T-3687: while a load is under way the money can be the incoming game's and the slot still the one before; a
   // sandbox or a copy opened from a normal game would latch that game for good. T-3734: so both must be one game's.

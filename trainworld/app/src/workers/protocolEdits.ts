@@ -401,7 +401,9 @@ export type ToClock =
        * memory refuses them, "big" those of 1 MB or more, "all" every one, until the page has made room ("roomMade") */
       saveRoom?: "big" | "all";
       /** T-2802: the least the WASM memory grows by, bytes (`heapStep` in deviceMemory.ts) */
-      heapStep?: number }
+      heapStep?: number;
+      /** T-5215: true when the page is running the beta channel (detected via TW_CHANNEL, <meta>, or ?channel=beta in dev) */
+      beta?: boolean }
   /** T-3869: the page has replaced its demand workers for a save that found no memory (answering "room"), outside
    * the queue */
   | { kind: "roomMade" }

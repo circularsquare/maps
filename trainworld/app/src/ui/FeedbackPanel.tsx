@@ -19,6 +19,7 @@ import { acceptedType, dropImage, imageField, ImageTooBig, MAX_IMAGES, prepareIm
 import { diedLoadReport, loadFailure } from "../game/loading";
 import { stateReport } from "../game/diagnostics";
 import { saveStateReport } from "../game/saveState";
+import { BETA_BUILD } from "../game/trackBuild";
 import { saveSlotsState } from "../workers/clockClient";
 import { display } from "../game/ui";
 import { graphicsReport } from "../map/graphicsInfo";
@@ -71,6 +72,7 @@ async function reportContext(): Promise<Record<string, string>> {
     memory: typeof dm === "number" ? dm + " GB" : "not reported", // i18n-ignore: sent in a report
     language: language.peek(),
   };
+  if (BETA_BUILD) ctx.channel = "beta";
   const failure = loadFailure.peek();
   if (failure) ctx.lastFailure = failure.slice(0, 1000);
   // T-3927: which game was loading when the last load in this tab died

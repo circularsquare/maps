@@ -14,6 +14,7 @@ import { CITIES, cityById, zoneCountry } from "../game/cities";
 import { ALL_COUNTRIES, REGION_REALMS, isRegionRealm, realmName, regionOf } from "../game/realms";
 import { CONTINENT_IDS, continentEnglishName, continentId, continentIdLabel, continentOf, type ContinentId } from "../game/continents";
 import { accountConfig, accountOpen, accountState, boardSetting, boards, boardsOpen, fetchBoards, scoresRefused, session, setBoard, type BoardRow } from "../game/account";
+import { BETA_BUILD } from "../game/trackBuild";
 import { exact, money, moneyExact } from "../game/format";
 import { t, tCountry } from "../i18n";
 import { countryName } from "../i18n/intl";
@@ -76,7 +77,8 @@ function Join({ top }: { top?: boolean }) {
   return <div class={top ? "lb-foot lb-join" : "lb-foot"}>
     {moneyState.value?.mode === "sandbox" && <p class="small muted">{t("leaderboard.sandbox")}</p>}
     {moneyState.value?.mode !== "sandbox" && moneyState.value?.modded && <p class="small muted">{t("leaderboard.modded")}</p>}
-    {!moneyState.value?.modded && moneyState.value?.mode !== "sandbox" && scoresRefused.value && <p class="small muted">{t("leaderboard.unpublished")}</p>}
+    {!moneyState.value?.modded && moneyState.value?.mode !== "sandbox" && BETA_BUILD && <p class="small muted">{t("leaderboard.beta")}</p>}
+    {!moneyState.value?.modded && moneyState.value?.mode !== "sandbox" && !BETA_BUILD && scoresRefused.value && <p class="small muted">{t("leaderboard.unpublished")}</p>}
     {!session.value
       ? <button class="btn text" onClick={() => { boardsOpen.value = false; accountOpen.value = true; }}>{t("leaderboard.signIn")}</button>
       : b?.on

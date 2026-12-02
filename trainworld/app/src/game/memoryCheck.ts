@@ -95,12 +95,12 @@ export function zonesOf(header: SaveHeader | null, cities?: string[]): string[] 
 }
 
 /** T-1197: why the save in `bytes` (a file) or slot `key` will not fit here; null if it will or cannot be read. */
-export async function saveRefusal(src: { bytes: Uint8Array } | { key: string }, soft = false): Promise<Refusal | null> {
+export async function saveRefusal(src: { bytes: Uint8Array; cities?: string[] } | { key: string }, soft = false): Promise<Refusal | null> {
   try {
     const stored = "key" in src ? await readStored(src.key) : null;
     const bytes = "bytes" in src ? src.bytes : stored?.bytes;
     if (!bytes) return null;
     const { header } = await decodeSave(bytes);
-    return memoryRefusal(zonesOf(header, stored?.cities), soft);
+    return memoryRefusal(zonesOf(header, "bytes" in src ? src.cities : stored?.cities), soft);
   } catch { return null; }
 }

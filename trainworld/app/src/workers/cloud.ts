@@ -11,6 +11,7 @@ import { backupBeforeReplace, changeCloudDeletes, checkSave, checkSlot, deleteSl
 export { newGameId };
 import { accountEditOf, assignOrigins, editOf, syncedEditOf, withoutForkTime } from "./versions";
 import { patientFetch, CLOUD_STALL_MS } from "./patientFetch";
+import { isBetaChannel } from "../game/trackBuild";
 
 /** What a page needs to reach the account: the server, the session and this browser's device id.
  * `on`: the server keeps games (`/noritetsu/config`'s `trainworldGames`); records are still tied
@@ -27,6 +28,16 @@ export interface GameFacts {
   /** T-4014: the save level of the build that sent it (`SAVE_LEVEL`), so an older build knows not to write over it
    * even from a server that does not say (`AccountGame.level`) */
   level?: number;
+  /** T-5215: set on uploads from the beta channel so beta games are never mistaken for 0.4 games */
+  channel?: "beta";
+}
+
+/** T-4706 / T-5215: 0.4's fixed save level; account games at or below this belong to 0.4 and are never modified or deleted by beta. */
+export const LEGACY_04_LEVEL = 41;
+/** True when an account game belongs to 0.4 (level <= 41 and not uploaded by beta). */
+export function is04AccountGame(g: AccountGame): boolean {
+  if (g.facts?.channel === "beta") return false;
+  return Math.max(g.level ?? 0, g.facts?.level ?? 0) <= LEGACY_04_LEVEL;
 }
 /** One of a game's account backups (newest first in `backups`): no picture or facts, only its bytes. */
 export interface AccountBackup { rev: number; savedAt: number; bytes: number; writer: string; /** T-3395 */ check?: string }
@@ -190,9 +201,19 @@ export async function takeInto(ctx: CloudContext, key: string, g: AccountGame): 
   return got.stored;
 }
 
-/** An account game not in this browser, downloaded into a new slot; its key, or null. */
+/** An account game not in this browser, downloaded into a new slot; its key, or null.
+ * T-5215: in beta, a 0.4 account game (`is04AccountGame`) is cloned with a fresh origin and gameId so saving in beta
+ * never overwrites the 0.4 copy on the server, while beta account games keep their id across save-level bumps. */
 export async function downloadGame(ctx: CloudContext, g: AccountGame, list: AccountList | null = null): Promise<string | null> {
   const key = "slot-" + crypto.randomUUID();
+  if (isBetaChannel() && is04AccountGame(g)) {
+    const got = await fetchGame(ctx, g);
+    if (!got) return null;
+    const now = Date.now();
+    await writeSlot(key, { ...got.stored, at: now, origin: newGameId(), edit: now });
+    await writeSync(key, { id: newGameId(), acct: ctx.acct, rev: 0, syncedAt: 0 });
+    return key;
+  }
   if (!await takeInto(ctx, key, g)) return null;
   await stampAll(list); // T-2037: a game from before T-2037 joins its card's origin
   return key;
@@ -335,7 +356,7 @@ export async function upload(ctx: CloudContext, key: string, force = false): Pro
     }
     const fd = new FormData();
     // i18n-ignore: a stored name or a developer diagnostic
-    fd.append("meta", JSON.stringify({ name: clip(stored.name || "Saved game"), facts: { ...factsOf(stored), level: SAVE_LEVEL }, baseRev: rec.rev, device: ctx.device, force, level: SAVE_LEVEL }));
+    fd.append("meta", JSON.stringify({ name: clip(stored.name || "Saved game"), facts: { ...factsOf(stored), level: SAVE_LEVEL, ...(isBetaChannel() ? { channel: "beta" as const } : {}) }, baseRev: rec.rev, device: ctx.device, force, level: SAVE_LEVEL }));
     fd.append("save", new Blob([stored.bytes as BlobPart], { type: "application/octet-stream" }), "game.save");
     const pic = pictureOf(stored.thumb);
     if (pic) fd.append("picture", pic, "game.png");

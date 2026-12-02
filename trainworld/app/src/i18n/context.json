@@ -1310,6 +1310,7 @@
   "leaderboard.sandbox": "Note at the foot of the leaderboards while a sandbox game is being played.",
   "leaderboard.modded": "Note at the foot of the leaderboards while a modded game is being played: one saved by a mod or by a copy of the game hosted elsewhere. Such a game never ranks.",
   "leaderboard.unpublished": "Note at the foot of the leaderboards when the server refused this page's scores because it is not the published version of the game, usually a tab left open since an update.",
+  "leaderboard.beta": "Note at the foot of the leaderboards when playing on the beta channel, where scores are not submitted.",
   "leaderboard.signIn": "Button at the foot of the leaderboards, for a signed-out player, that opens the account panel.",
   "leaderboard.leave": "Button at the foot of the leaderboards that removes the player's name from them.",
   "leaderboard.name": "Placeholder and screen-reader label of the box where the player types the name shown on the leaderboards.",
@@ -3586,5 +3587,14 @@
   "settingsSearch.aliasAccount": "Never shown. Search keywords, comma-separated, that find the Account section and button in Settings. The English list is always searched too.",
   "settingsSearch.aliasFeedback": "Never shown. Search keywords, comma-separated, that find the Submit feedback button in Settings. The English list is always searched too.",
   "settingsSearch.aliasAbout": "Never shown. Search keywords, comma-separated, that find the About this game link and the changelog at the foot of Settings. The English list is always searched too.",
-  "settingsSearch.aliasStations": "Never shown. Search keywords, comma-separated, that find the Stations checkbox in Settings (draw or hide stations on the map). The English list is always searched too."
+  "settingsSearch.aliasStations": "Never shown. Search keywords, comma-separated, that find the Stations checkbox in Settings (draw or hide stations on the map). The English list is always searched too.",
+  "beta.badge": "Short badge shown in the beta channel's start menu, saves panel and top bar identifying the 0.5 beta build.",
+  "beta.topTip": "Hover tooltip on the beta badge in the top bar, start menu and saves panel.",
+  "beta.returnTo04": "Link in the beta channel's start menu that goes back to the live 0.4 version.",
+  "beta.saveAndReturnTo04": "Link in the beta channel's in-game saves panel that saves the running game first and then goes back to the live 0.4 version.",
+  "beta.copyFrom04": "Section heading in the beta channel's start menu and saves panel listing 0.4 saves that can be copied into the beta.",
+  "beta.copyFrom04Tip": "Hover tooltip on a 0.4 save in the Copy from 0.4 list explaining that cloning leaves the original 0.4 save untouched.",
+  "beta.copyFromBeta": "Section heading in the live game's start menu and saves panel shown when the browser also has saves from the beta channel.",
+  "beta.copyFromBetaTip": "Hover tooltip on a beta save in the Copy from beta list explaining that cloning leaves the original beta save untouched.",
+  "beta.copyOpen": "Button on a save card in the saves panel's Copy from 0.4 or Copy from beta section that clones the save into the current channel and opens it."
 }
