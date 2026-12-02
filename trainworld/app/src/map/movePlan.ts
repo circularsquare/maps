@@ -103,12 +103,29 @@ export function plannedNodeLocal(plan: MovePlanView | undefined, id: number, lai
 
 const handleEdgeCache = new WeakMap<readonly TrackEdge[], { shifted: Set<number>; byNode: Map<number, TrackEdge[]> }>();
 
+/** Whether piece `e`'s drawn centre is shifted off its geometric centreline in the body, at either end, or by station spread. */
+function edgeHasShift(e: Pick<TrackEdge, "offsets" | "tracks" | "spread">): boolean {
+  if (e.spread?.length) return true;
+  const o = e.offsets;
+  if (!o?.length) return false;
+  if (e.tracks === 1) return Math.abs(o[0]) > 0.01 || Math.abs(o[1]) > 0.01 || Math.abs(o[2]) > 0.01;
+  for (let slot = 0; slot < 3; slot++) {
+    let lo = Infinity, hi = -Infinity;
+    for (let k = slot; k < o.length; k += 3) {
+      if (o[k] < lo) lo = o[k];
+      if (o[k] > hi) hi = o[k];
+    }
+    if (Number.isFinite(lo) && Math.abs((lo + hi) * 0.5) > 0.01) return true;
+  }
+  return false;
+}
+
 function handleEdgeIndex(edges: readonly TrackEdge[]) {
   let idx = handleEdgeCache.get(edges);
   if (!idx) {
     const shifted = new Set<number>();
     for (const e of edges) {
-      if (e.tracks === 1 && (e.offsets?.length || e.spread?.length)) {
+      if (edgeHasShift(e)) {
         shifted.add(e.a);
         shifted.add(e.b);
       }
@@ -130,10 +147,9 @@ function handleEdgeIndex(edges: readonly TrackEdge[]) {
   return idx;
 }
 
-/** Visual local position `[lx, ly]` of a track node's handle (square or loose-end ring): when the
- * node belongs only to shifted single-track piece(s) (`prefer`, or all drawn incident edges at the
- * node), place the handle on the drawn rail endpoint (`slotLines`) plus any MovePlan delta; else
- * `plannedNodeLocal`. */
+/** Visual local position `[lx, ly]` of a track node's handle (square or loose-end ring): centred on
+ * the drawn track endpoint(s) (`slotLines` outermost midpoint) of the widest incident edge(s) (or
+ * `prefer` when given) plus any MovePlan delta; else `plannedNodeLocal`. */
 export function nodeHandleLocal(
   w: Pick<WorldView, "movePlan" | "edges"> | undefined,
   net: Pick<NetworkBuffers, "edgePts"> | null | undefined,
@@ -156,21 +172,34 @@ export function nodeHandleLocal(
       if (net.edgePts.has(e.id)) cand.push(e);
     }
   }
-  if (!cand.length || cand.some((e) => e.tracks !== 1)) return base;
+  if (!cand.length) return base;
+  let maxTracks = 0;
+  for (const e of cand) if (e.tracks > maxTracks) maxTracks = e.tracks;
+  let anyShifted = false;
+  for (const e of cand) if (e.tracks === maxTracks && edgeHasShift(e)) { anyShifted = true; break; }
+  if (!anyShifted) return base;
+  const [lx0, ly0] = toLocal(laid.lng, laid.lat);
   let sx = 0, sy = 0, count = 0;
   for (const e of cand) {
-    if (!e.offsets?.length && !e.spread?.length) continue;
+    if (e.tracks !== maxTracks) continue;
+    if (!edgeHasShift(e)) {
+      sx += lx0;
+      sy += ly0;
+      count++;
+      continue;
+    }
     const pts = net.edgePts.get(e.id);
     if (!pts || pts.length < 6) continue;
-    const line = slotLines(pts, e)[0];
-    if (!line || line.length < 6) continue;
-    const k = e.a === id ? 0 : line.length - 3;
-    sx += line[k];
-    sy += line[k + 1];
+    const lines = slotLines(pts, e);
+    if (!lines.length || lines[0].length < 6) continue;
+    const a = lines[0], b = lines[lines.length - 1];
+    const ka = e.a === id ? 0 : a.length - 3;
+    const kb = e.a === id ? 0 : b.length - 3;
+    sx += (a[ka] + b[kb]) * 0.5;
+    sy += (a[ka + 1] + b[kb + 1]) * 0.5;
     count++;
   }
   if (!count) return base;
-  const [lx0, ly0] = toLocal(laid.lng, laid.lat);
   return [sx / count + (base[0] - lx0), sy / count + (base[1] - ly0)];
 }
 

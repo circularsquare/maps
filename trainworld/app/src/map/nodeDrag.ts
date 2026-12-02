@@ -108,7 +108,7 @@ export class NodeDrag {
       const st = n.platform > 0 ? stByNum.get(n.id) : undefined;
       if (st ? stationOff(st.id, st.built) : nodeOff(n.id, n.builtPorts)) continue;
       const [px0, py0] = plannedNodeLocal(w.movePlan, n.id, n);
-      const [hx, hy] = nodeHandleLocal(w, net, n.id, n, selEdge ? [selEdge] : undefined);
+      const [hx, hy] = nodeHandleLocal(w, net, n.id, n, n.builtPorts > 0 && selEdge ? [selEdge] : undefined);
       const [x, y] = this.overlay.toScreen(hx, hy);
       const d = (x - px) ** 2 + (y - py) ** 2;
       if (d < best) {

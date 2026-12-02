@@ -26,6 +26,7 @@ import {
   NO_TRACKS,
   StrokeBuilder,
   TAPER_M,
+  centerLineOf,
   isFullS,
   offsetsOf,
   ownAt,
@@ -591,7 +592,7 @@ export function buildEdges(
         if (segFlags) while (segFlags.length < b.count) segFlags.push(flagsOf(j + 1));
       }
       const ramps: number[] = [];
-      rampMarks(ownPts, e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
+      rampMarks(centerLineOf(tp, offs), e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
       c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags, offs, apart, spread, planned: plannedKey, held: hk, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
     }

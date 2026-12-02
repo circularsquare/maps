@@ -23,7 +23,7 @@ import type { Level, TrackEdge } from "../game/types";
 import { kAtY, toLocal } from "./geo";
 import { live } from "./live";
 import { plannedNodeLocal } from "./movePlan";
-import { strokesFromPreview, strokesFromPreviewTracks } from "./trackStrokes";
+import { centerOffsetM, strokesFromPreview, strokesFromPreviewTracks } from "./trackStrokes";
 import { endDrag, setGrabbing } from "./nodeDrag";
 import type { Overlay } from "./overlay";
 import { trackAt } from "./pick";
@@ -152,10 +152,11 @@ export class EdgeEditor {
     return toLocal(lng, lat);
   }
 
-  /** Local position of interior PI `i` on `ed`: offset onto the drawn rail for shifted single tracks. */
+  /** Local position of interior PI `i` on `ed`: centred on the drawn track(s) for offset segments. */
   private piLocal(ed: TrackEdge | undefined, pis: EdgePi[], i: number): [number, number] {
     const cur = this.local(pis[i]);
-    if (!ed || ed.tracks !== 1 || !ed.offsets?.length || Math.abs(ed.offsets[0]) <= 0.01) return cur;
+    const shift = centerOffsetM(ed);
+    if (!ed || Math.abs(shift) <= 0.01) return cur;
     const w = world.peek(), na = w?.nodes.get(ed.a), nb = w?.nodes.get(ed.b);
     if (!na || !nb) return cur;
     const prev = i === 0 ? plannedNodeLocal(w!.movePlan, ed.a, na) : this.local(pis[i - 1]);
@@ -170,7 +171,7 @@ export class EdgeEditor {
     let mx = (nx0 + nx1) / c, my = (ny0 + ny1) / c;
     const ml = Math.hypot(mx, my);
     if (ml > 4) (mx *= 4 / ml), (my *= 4 / ml);
-    const o = ed.offsets[0] * kAtY(cur[1]);
+    const o = shift * kAtY(cur[1]);
     return [cur[0] + mx * o, cur[1] + my * o];
   }
 

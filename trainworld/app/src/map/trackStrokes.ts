@@ -254,8 +254,8 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
   }
   part(from, pts.length / 3 - 1);
   const strokes = b.build();
-  // T-5171: compute ramp marks per contiguous part (never across `-1.0` breaks); parallel `member` tracks share one profile so mark only the first
-  strokes.marks = previewMarks(member ? parts[0] ?? pts : parts, simMarks);
+  // T-5171, T-5247: compute ramp marks per contiguous part (never across `-1.0` breaks); parallel `member` tracks share one profile so mark their centre
+  strokes.marks = previewMarks(member ? centerOfParts(parts) ?? pts : parts, simMarks);
   if (speed) {
     if (speed.length !== strokes.count) throw new Error("Preview speed/segment length mismatch");
     strokes.speed = speed;
@@ -686,6 +686,56 @@ export const slotOrder = (offs: readonly number[]) => Array.from({ length: offs.
 export function slotOffsets(e: { offsets?: number[]; tracks: number; spread?: number[]; lengthM?: number }, at?: number): number[] {
   const offs = offsetsOf(e), sp = at !== undefined && e.spread?.length ? e.spread : null, len = e.lengthM || 1;
   return slotOrder(offs).map((t) => offs[t * 3] + (sp ? spreadAt(sp, t, at! * len, len) : 0));
+}
+
+/** T-5247: centre polyline of parallel `member` preview parts (midpoint of all tracks when equal length). */
+function centerOfParts(parts: readonly Float32Array[]): Float32Array | undefined {
+  if (!parts.length) return undefined;
+  if (parts.length === 1) return parts[0];
+  const n = parts[0].length;
+  if (n < 6 || parts.some((p) => p.length !== n)) return parts[0];
+  const out = new Float32Array(n);
+  const inv = 1 / parts.length;
+  for (let k = 0; k < n; k += 3) {
+    let x = 0, y = 0;
+    for (const p of parts) {
+      x += p[k];
+      y += p[k + 1];
+    }
+    out[k] = x * inv;
+    out[k + 1] = y * inv;
+    out[k + 2] = parts[0][k + 2];
+  }
+  return out;
+}
+
+/** T-5247: drawn centre polyline of a piece's `trackPoints` (`tp.lpts` when single or paired stroke; midpoint of
+ * outermost slots when drawn track-by-track). */
+export function centerLineOf(tp: LanePoints, offs: readonly number[]): Float32Array {
+  if (!tp.more?.length) return tp.lpts;
+  const order = slotOrder(offs);
+  const a = order[0] === 0 ? tp.lpts : tp.more[order[0] - 1].pts;
+  const b = order[order.length - 1] === 0 ? tp.lpts : tp.more[order[order.length - 1] - 1].pts;
+  if (a === b || a.length !== b.length) return a;
+  const out = new Float32Array(a.length);
+  for (let k = 0; k < a.length; k += 3) {
+    out[k] = (a[k] + b[k]) * 0.5;
+    out[k + 1] = (a[k + 1] + b[k + 1]) * 0.5;
+    out[k + 2] = a[k + 2];
+  }
+  return out;
+}
+
+/** T-5247: centre offset (m, left looking from a to b) of a piece's tracks in its body, or 0 if unshifted. */
+export function centerOffsetM(e: Pick<ClockEdge, "offsets" | "tracks"> | undefined): number {
+  const o = e?.offsets;
+  if (!o?.length) return 0;
+  let lo = Infinity, hi = -Infinity;
+  for (let k = 0; k < o.length; k += 3) {
+    if (o[k] < lo) lo = o[k];
+    if (o[k] > hi) hi = o[k];
+  }
+  return Number.isFinite(lo) ? (lo + hi) * 0.5 : 0;
 }
 
 /** Whether piece `e` (with < 3 tracks) has non-standard track offsets (shifted single track, or double track not
