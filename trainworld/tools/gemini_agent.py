@@ -270,9 +270,26 @@ def _play_error(out, vite_log):
     return (head + vite_err)[:400]
 
 
+def _resolve_game(tree, what):
+    """Resolve a .save path against tree, MAPS, and trainworld/ so bare names like T-007-real-nyc.save work in worktrees."""
+    if not what or not what.lower().endswith(".save"):
+        return what
+    p = Path(what)
+    if p.is_absolute():
+        return str(p)
+    candidates = [tree / what, MAPS / what]
+    if len(p.parts) == 1:
+        candidates += [tree / "trainworld" / what, MAPS / "trainworld" / what]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate.resolve())
+    return what
+
+
 def open_game(tree, what, timeout_min, run_dir, say):
     """T-4261: agy's job object ends everything a tool call starts, so the harness (outside that job) starts the agent's Vite
     and its play.mjs game, and close_game stops them. Returns {port, vite_pid}."""
+    target = _resolve_game(tree, what)
     port = free_port()
     vite_log = run_dir / "vite.log"
     log = open(vite_log, "w", encoding="utf-8")
@@ -293,7 +310,7 @@ def open_game(tree, what, timeout_min, run_dir, say):
                 if time.time() - t0 > 120:
                     raise RuntimeError("Vite not answering after 120 s")
                 time.sleep(1)
-        code, out = sh(["node", "trainworld/checks/play.mjs", "start", what, "--port", str(port), "--cores", "1",
+        code, out = sh(["node", "trainworld/checks/play.mjs", "start", target, "--port", str(port), "--cores", "1",
                         "--idle", str(timeout_min), "--timeout", "150"], cwd=tree, timeout=240)
         summary_out = out.strip().splitlines()[0][:240] if out.strip() else "(no output)"
         say("play.mjs start: exit %d %s" % (code, summary_out))

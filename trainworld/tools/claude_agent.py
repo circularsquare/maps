@@ -8,7 +8,8 @@
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py stop <name>
 
 Invokes `claude -p` inside maps/.tw-trees/<tree> using normal edit/bash tools allowed by `.claude/settings.json`
-(--permission-mode acceptEdits, never --dangerously-skip-permissions). Reuses `claude_audit.clean_env` (--account 2
+and `--allowedTools` (`dev-nowatch.mjs`, `play.mjs`, `i18n.mjs`, `agent_cargo.py`, `npm run check`), with
+--permission-mode acceptEdits (never --dangerously-skip-permissions). Reuses `claude_audit.clean_env` (--account 2
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
 `reports.py add` (kind "claude"). Stdlib only.
@@ -36,6 +37,24 @@ TREES = MAPS / ".tw-trees"
 RUNS = MAPS / "artifacts" / "trainworld" / "claude" / "agents"
 PY = MAPS / "venv" / "Scripts" / "python.exe"
 MARK = "END OF REPORT"
+
+_PY_PREFIXES = (
+    "python",
+    "python3",
+    "py",
+    "venv/Scripts/python.exe",
+    r"venv\Scripts\python.exe",
+    f"{MAPS.as_posix()}/venv/Scripts/python.exe",
+    f"'{MAPS.as_posix()}/venv/Scripts/python.exe'",
+)
+
+ALLOWED_TOOLS = [
+    "Bash(node trainworld/checks/dev-nowatch.mjs:*)",
+    "Bash(node trainworld/checks/play.mjs:*)",
+    "Bash(node trainworld/checks/i18n.mjs:*)",
+    *[f"Bash({py} trainworld/tools/agent_cargo.py:*)" for py in _PY_PREFIXES],
+    "Bash(npm run check:*)",
+]
 
 DISALLOWED_TOOLS = ["Agent", "WebFetch", "WebSearch"]
 
@@ -90,6 +109,7 @@ def build_claude_cmd(claude_bin, model, effort=""):
         "-p",
         "--model", model,
         "--permission-mode", "acceptEdits",
+        "--allowedTools", *ALLOWED_TOOLS,
         "--disallowedTools", *DISALLOWED_TOOLS,
         "--append-system-prompt", SYSTEM_PROMPT,
         "--output-format", "json",
