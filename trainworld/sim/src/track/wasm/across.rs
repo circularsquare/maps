@@ -48,17 +48,50 @@ pub(super) fn slots_of(mask: u32) -> Vec<usize> {
 impl TrackApi {
     fn pick_spread_inputs(&self, joined: Option<u32>, new: &[PlatformAt], platform: u16) -> (Vec<u32>, Vec<(u32, u8, f64, u8)>, f64) {
         let net = &self.w.net;
-        let nodes: Vec<u32> = joined.map(|m| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec())).unwrap_or_default();
+        let mut nodes: Vec<u32> = joined.map(|m| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec())).unwrap_or_default();
         let mut plats = vec![];
-        let all = nodes.iter().flat_map(|&m| net.node_platforms(m).filter_map(|(_, p)| p.at())).chain(new.iter().copied());
-        for p in all {
+        let mut push_plat = |p: PlatformAt| {
             if let PlatformAt::On { piece, key, mid, face } = p {
                 if net.edge_ok(piece) {
                     plats.push((piece, key, mid, (net.face_on_piece(piece, mid, face_planned(face)) & FACE_SIDES) as u8));
                 }
             }
+        };
+        for &m in &nodes {
+            if net.is_legacy_station(m) {
+                if let Some(d) = net.legacy_upgrade_data(m) {
+                    for &p in d.at.all() {
+                        push_plat(p);
+                    }
+                    continue;
+                }
+            }
+            for (_, p) in net.node_platforms(m) {
+                if let Some(at) = p.at() {
+                    push_plat(at);
+                }
+            }
         }
+        let mut spans: Vec<(u32, f64, f64)> = vec![];
         let plen = joined.map(|m| net.platform_len(m)).filter(|&l| l > 0).unwrap_or(platform) as f64;
+        for &p in new {
+            push_plat(p);
+            if let PlatformAt::On { piece, mid, .. } = p {
+                spans.push((piece, mid, plen));
+            }
+        }
+        // T-5226: preview the spread with any adjacent overlapping legacy stations auto-upgraded, matching `station_ops_with`.
+        for lm in net.legacy_cluster_around_spans(&spans) {
+            if nodes.contains(&lm) {
+                continue;
+            }
+            nodes.push(lm);
+            if let Some(d) = net.legacy_upgrade_data(lm) {
+                for &p in d.at.all() {
+                    push_plat(p);
+                }
+            }
+        }
         (nodes, plats, plen)
     }
 

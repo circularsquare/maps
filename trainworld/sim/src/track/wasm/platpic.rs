@@ -5,7 +5,6 @@
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
-use std::f64::consts::PI;
 
 /// One track across the picture.
 struct Row {
@@ -35,42 +34,20 @@ fn edge_state(face: u16, right: bool) -> u8 {
     if face & if right { FACE_RIGHT } else { FACE_LEFT } == 0 { 0 } else { 1 + face_use(face, right) }
 }
 
-/// The way trains head where they run right in the picture (the station's heading or its reverse, whichever is east
-/// or north by the nearest of the four compass words, as the app's `compass`), so up is north on track running more
-/// east-west and west on track running more north-south.
 pub(super) fn right_of(h: f64) -> f64 {
-    let a = h.rem_euclid(2.0 * PI);
-    if a < 0.75 * PI || a >= 1.75 * PI { a } else { (a + PI).rem_euclid(2.0 * PI) }
+    Network::picture_right(h)
 }
 
-/// T-3977: the picture's up is the left of the piece at `mid` (looking a to b) where the piece runs the picture's way.
 fn up_is_piece_left(net: &Network, piece: u32, mid: f64, right: f64) -> bool {
-    let th = geom::pos_at(net.edge_pieces(piece), mid.clamp(0.0, net.edge_len[piece as usize])).2;
-    (th - right).cos() > 0.0
+    net.up_is_piece_left(piece, mid, right)
 }
 
-/// T-5024: the side a platform from before faces (`face & FACE_SIDES == 0`) is drawn on in the picture (above the
-/// upper half's tracks, below the lower half's), stored against the fixed axis.
 fn drawn_face(net: &Network, piece: u32, key: u8, mid: f64, right: f64) -> Option<u16> {
-    if !net.edge_ok(piece) {
-        return None;
-    }
-    let recs = &net.edge_recs[piece as usize];
-    let n = recs.recs().len();
-    let slot = recs.slot_of(key)? as usize;
-    let up_is_left = up_is_piece_left(net, piece, mid, right);
-    let row_i = if up_is_left { slot } else { n - 1 - slot };
-    let drawn_up = 2 * row_i < n;
-    let on_piece = if drawn_up == up_is_left { FACE_LEFT } else { FACE_RIGHT };
-    Some(net.face_on_piece(piece, mid, on_piece))
+    net.drawn_face(piece, key, mid, right)
 }
 
-/// T-5024: whether `node` is a single-track anchor with both platforms on its one track (a drawn passing loop, not
-/// two real tracks).
 fn is_looped_single(net: &Network, node: u32, piece: u32, key: u8) -> bool {
-    net.edge_ok(piece)
-        && net.edge_recs[piece as usize].recs().len() == 1
-        && net.node_platforms(node).filter(|(_, q)| matches!(q.at(), Some(PlatformAt::On { piece: pe, key: pk, .. }) if pe == piece && pk == key)).count() > 1
+    net.is_looped_single(node, piece, key)
 }
 
 #[wasm_bindgen]

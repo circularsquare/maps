@@ -209,6 +209,85 @@ impl TrackApi {
         out
     }
 
+    /// T-5226: whether `node` is a legacy unfaced anchor station whose platforms can be upgraded to take up space.
+    pub fn station_legacy(&self, node: u32) -> bool {
+        self.w.net.is_legacy_station(node)
+    }
+
+    /// T-5226: number of legacy unfaced anchor stations in the network.
+    pub fn legacy_station_count(&self) -> u32 {
+        self.w.net.legacy_station_count()
+    }
+
+    /// T-5226: upgrade legacy station `node` (and any overlapping side-by-side legacy partners in its `lanes_around`
+    /// cluster) to modern faced platforms that take up space, for free. 0 on success; otherwise `issue_kinds()` says why.
+    pub fn upgrade_legacy_station(&mut self, node: u32) -> u32 {
+        if !self.w.net.is_legacy_station(node) {
+            return 0;
+        }
+        let cluster = self.w.net.legacy_cluster_of(node);
+        let ops: Vec<Op> = cluster
+            .into_iter()
+            .filter_map(|m| self.w.net.legacy_upgrade_data(m).map(|d| Op::Station { node: m, data: Some(d) }))
+            .collect();
+        if ops.is_empty() {
+            return 0;
+        }
+        self.unrefused(|a| a.run_free(Op::Batch(ops), false))
+    }
+
+    /// T-5226: upgrade every legacy unfaced anchor station that has room to spread, for free, in one undoable edit;
+    /// stations without room are skipped. Returns `[upgraded, failed]` station counts.
+    pub fn upgrade_all_legacy_stations(&mut self) -> Vec<u32> {
+        self.pay_owed();
+        let roots: Vec<u32> = (0..self.w.net.node_count() as u32)
+            .filter(|&n| self.w.net.node_ok(n) && self.w.net.spread_node(n) == n && self.w.net.is_legacy_station(n))
+            .collect();
+        if roots.is_empty() {
+            return vec![0, 0];
+        }
+        let mut visited: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let mut invs: Vec<Op> = vec![];
+        let mut good_ops: Vec<Op> = vec![];
+        let (mut upgraded, mut failed) = (0u32, 0u32);
+        for root in roots {
+            if visited.contains(&root) || !self.w.net.is_legacy_station(root) {
+                continue;
+            }
+            let cluster = self.w.net.legacy_cluster_of(root);
+            let mut cluster_roots: Vec<u32> = cluster.iter().map(|&m| self.w.net.spread_node(m)).collect();
+            cluster_roots.sort_unstable();
+            cluster_roots.dedup();
+            for &r in &cluster_roots {
+                visited.insert(r);
+            }
+            let ops: Vec<Op> = cluster
+                .into_iter()
+                .filter_map(|m| self.w.net.legacy_upgrade_data(m).map(|d| Op::Station { node: m, data: Some(d) }))
+                .collect();
+            if ops.is_empty() {
+                continue;
+            }
+            match self.w.sketch_spread(Op::Batch(ops.clone())) {
+                Ok(inv) => {
+                    invs.push(inv);
+                    good_ops.extend(ops);
+                    upgraded += cluster_roots.len() as u32;
+                }
+                Err(_) => {
+                    failed += cluster_roots.len() as u32;
+                }
+            }
+        }
+        for inv in invs.into_iter().rev() {
+            self.w.unsketch(inv);
+        }
+        if !good_ops.is_empty() && self.unrefused(|a| a.run_free(Op::Batch(good_ops), false)) != 0 {
+            return vec![0, upgraded + failed];
+        }
+        vec![upgraded, failed]
+    }
+
     /// Whether `add_station` with these arguments would succeed, without doing it (T-311): the
     /// placement ghost's colour. The same code as `add_station` with the edit tried and rolled
     /// back, so the ghost and the click agree on every check and on the construction price
@@ -454,6 +533,7 @@ impl TrackApi {
         let (mut nodes, mut edges, mut made) = (vec![], vec![], vec![]);
         let mut failed = None;
         let mut may_loop = route.is_some();
+        let mut placed_spans: Vec<(u32, f64, f64)> = vec![];
         for (e, s, plats) in planned {
             let (e, s) = (*e, *s);
             // T-3740: a new station takes its neighbours' fare zone, in the same edit (one Ctrl+Z)
@@ -480,8 +560,11 @@ impl TrackApi {
                         }
                     }
                 };
-                match self.join_op(m, &want) {
+                match self.join_op(m, &want, pick.room) {
                     Ok(op) => {
+                        if let Some((me, mm)) = self.w.net.anchor_of(m) {
+                            placed_spans.push((me, mm, self.w.net.platform_len(m) as f64));
+                        }
                         ops.push(op);
                         made.push(m);
                         continue;
@@ -591,6 +674,7 @@ impl TrackApi {
             may_loop |= self.w.net.edge_recs[e as usize].n() == 1 && !matches!(self.w.net.edge_way(e), 1 | 2) && (plats.is_empty() || plats.len() >= 2);
             match self.anchor_ops(e, s, &st, &more, &ops, pick, want) {
                 Ok((node, placed)) => {
+                    placed_spans.push((e, s, st.platform as f64));
                     nodes.push(node);
                     made.push(node);
                     ops.extend(more);
@@ -599,6 +683,17 @@ impl TrackApi {
                 Err(i) => {
                     failed = Some(i);
                     break;
+                }
+            }
+        }
+        // T-5226: auto-upgrade any adjacent overlapping legacy stations so the new station spreads cleanly with them.
+        if failed.is_none() && pick.room && anchor && !placed_spans.is_empty() {
+            for lm in self.w.net.legacy_cluster_around_spans(&placed_spans) {
+                if ops.iter().any(|o| matches!(o, Op::Station { node, .. } if *node == lm)) {
+                    continue;
+                }
+                if let Some(d) = self.w.net.legacy_upgrade_data(lm) {
+                    ops.push(Op::Station { node: lm, data: Some(d) });
                 }
             }
         }
@@ -1077,9 +1172,10 @@ impl TrackApi {
     /// T-3963, T-5062: anchor `m` with the platforms of `want` on tracks it lacks appended at `m`'s middle; refused
     /// where `m` already has a platform on every one of those tracks (`PlatformsThere`). On a constructed station
     /// (T-5066) added platforms land as priced blueprints (`FACE_BLUEPRINT` + planned sides, paid at Construct).
-    fn join_op(&self, m: u32, want: &[PlatformAt]) -> Result<Op, Issue> {
+    fn join_op(&self, m: u32, want: &[PlatformAt], room: bool) -> Result<Op, Issue> {
         let net = &self.w.net;
         let (Some(old), Some((_, mid))) = (net.station_data(m), net.anchor_of(m)) else { return Err(Issue::NoSuchNode { node: m }) };
+        let old = if room && net.is_legacy_station(m) { net.legacy_upgrade_data(m).unwrap_or(old) } else { old };
         let have: Vec<u8> = old.at.all().filter_map(across::key_of).collect();
         let mut new: Vec<PlatformAt> = want
             .iter()

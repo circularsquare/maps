@@ -140,7 +140,15 @@ fn t4827_joins_the_station_on_a_covered_piece() {
         let m = anchors(&a);
         assert_eq!(m.len(), 2, "built {built}");
         let new = *m.iter().find(|&&n| n != old).unwrap();
-        assert_eq!(a.w.net.station_data(old).unwrap().at, before.at, "the old anchor as it was");
+        // T-5226: placing a faced station beside a legacy unfaced anchor auto-upgrades its faces while keeping its platforms
+        let tracks_of = |at: &crate::track::net::PlatformsAt| -> Vec<_> {
+            at.all().map(|p| match *p {
+                crate::track::net::PlatformAt::On { piece, key, mid, .. } => (piece, key, mid),
+                other => panic!("expected On, got {other:?}"),
+            }).collect()
+        };
+        assert_eq!(tracks_of(&a.w.net.station_data(old).unwrap().at), tracks_of(&before.at), "the old anchor kept its platforms");
+        assert!(a.w.net.station_faced(old), "legacy anchor auto-upgraded to faced");
         assert_eq!(on(&a, new).len(), 2);
         assert!(on(&a, new).iter().all(|p| p.0 == express));
         assert_eq!(a.w.net.station_of(old) == a.w.net.station_of(new), !built, "built {built}");

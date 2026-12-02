@@ -2694,3 +2694,121 @@ fn t5170_r3_laid_edit_of_station_with_held_sides_checks_held_plan() {
     assert_eq!(b.set_station_props(bsa, 240, "A".into()), 0, "lengthening A to 240 m stays clear: {}", b.issues());
     assert_eq!(b.construct_all(), 0, "Construct All must succeed after accepted lengthen: {}", b.issues());
 }
+
+#[test]
+fn t5226_beside_snap_auto_spreads_legacy_station() {
+    let mut a = api();
+    let k = a.w.net.k_at(0.0);
+    let e1 = route(&mut a, 2);
+    assert_eq!(
+        a.add_route(&[0.0, 0.0, 0.0, -12.0 * k, 0.0, 0.0, 0.0, 4000.0, -12.0 * k, 0.0], &[], 2, false),
+        0,
+        "{}",
+        a.issues()
+    );
+    let e2 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && e != e1).unwrap();
+    assert_eq!(place(&mut a, e1, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station_on(&a, e1);
+    strip_faces(&mut a, m);
+    assert!(a.station_legacy(m) && a.legacy_station_count() == 1);
+
+    let cash_before = a.cash();
+    // Preview beside the legacy station must succeed (not refuse NoRoomToSpread and slide away).
+    let pick = a.preview_station_pick(e2, 2005.0, -12.0 * k, 200, TEMPLATE_SIDE, 2, 2005.0, -12.0 * k);
+    assert!(!pick.is_empty(), "preview beside legacy station failed: {}", a.issues());
+
+    // Placing beside the legacy station snaps level with m and auto-upgrades + spreads m with the new station.
+    assert_eq!(
+        a.add_station_as(3, e2, 2005.0, -12.0 * k, 200, "Orange".into(), TEMPLATE_SIDE, 2, 2005.0, -12.0 * k),
+        0,
+        "place beside legacy station failed: {}",
+        a.issues()
+    );
+    let s2 = station_on(&a, e2);
+    assert!((a.w.net.node_x[s2 as usize] - a.w.net.node_x[m as usize]).abs() < 1.0, "snapped level with m");
+    assert!(a.w.net.station_faced(m) && !a.station_legacy(m), "legacy station auto-upgraded");
+    assert_eq!(a.legacy_station_count(), 0);
+    assert!(!a.w.net.station_spread(m).unwrap().is_empty(), "spread laid across parallel pairs");
+    assert!(near(a.cash(), cash_before), "placing beside legacy station charges no cash");
+
+    // Undo restores the legacy station to unfaced.
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.station_legacy(m) && !a.w.net.station_faced(m));
+}
+
+#[test]
+fn t5226_free_legacy_station_upgrade_single_and_all() {
+    // 1. Single built 4-track legacy station upgrades for free and spreads its tracks.
+    let mut a = api();
+    let e4 = route(&mut a, 4);
+    assert_eq!(place(&mut a, e4, 2000.0, TEMPLATE_SIDE, 4, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let m = station_on(&a, e4);
+    strip_faces(&mut a, m);
+    assert!(a.station_legacy(m) && a.legacy_station_count() == 1);
+    let cash_before = a.cash();
+    assert_eq!(a.upgrade_legacy_station(m), 0, "{}", a.issues());
+    assert!(a.w.net.station_faced(m) && !a.station_legacy(m) && a.legacy_station_count() == 0);
+    assert!(!a.w.net.station_spread(m).unwrap().is_empty(), "4-track legacy station now takes up space");
+    assert!(near(a.cash(), cash_before), "upgrade is free");
+    assert!(a.blueprint_cost() < 1e-6, "built station upgrade adds no blueprint cost");
+    kept_same(&mut a, "after free single legacy upgrade");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert!(a.station_legacy(m) && !a.w.net.station_faced(m));
+
+    // 2. Bulk upgrade_all_legacy_stations: coordinated 2-pair quad cluster upgrades together,
+    //    while a station with no room to spread is skipped without blocking the rest.
+    let mut b = api();
+    let k = b.w.net.k_at(0.0);
+    let p1 = route(&mut b, 2);
+    assert_eq!(
+        b.add_route(&[0.0, 0.0, 0.0, -12.0 * k, 0.0, 0.0, 0.0, 4000.0, -12.0 * k, 0.0], &[], 2, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    let p2 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && e != p1).unwrap();
+    assert_eq!(place(&mut b, p1, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    assert_eq!(
+        b.add_station_as(3, p2, 2000.0, -12.0 * k, 200, "Pair2".into(), TEMPLATE_SIDE, 2, 2000.0, -12.0 * k),
+        0,
+        "{}",
+        b.issues()
+    );
+    // Add a tight 4-track piece with a branch right next to a station so spreading has no room.
+    assert_eq!(
+        b.add_route(&[0.0, 0.0, 0.0, 500.0 * k, 0.0, 0.0, 0.0, 1000.0, 500.0 * k, 0.0], &[], 4, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    let tight = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e) && e != p1 && e != p2).unwrap();
+    assert_eq!(b.add_station_as(3, tight, 300.0, 500.0 * k, 200, "Tight".into(), TEMPLATE_SIDE, 4, 300.0, 500.0 * k), 0, "{}", b.issues());
+    // Branch right at x=410 (10 m past the 200 m platform [200, 400]) blocks S-curve room after stripping faces.
+    let n_tight = station_on(&b, tight);
+    strip_faces(&mut b, n_tight);
+    assert_eq!(
+        b.add_route(&[2.0, tight as f64, 410.0, 500.0 * k, 0.0, 0.0, 0.0, 800.0, 700.0 * k, 0.0], &[], 2, false),
+        0,
+        "{}",
+        b.issues()
+    );
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let s1 = station_on(&b, p1);
+    let s2 = station_on(&b, p2);
+    strip_faces(&mut b, s1);
+    strip_faces(&mut b, s2);
+    assert_eq!(b.legacy_station_count(), 3);
+
+    let cash_b = b.cash();
+    let res = b.upgrade_all_legacy_stations();
+    assert_eq!(res, vec![2, 1], "2-pair quad cluster upgrades (2), tight station fails (1): {res:?}");
+    assert!(b.w.net.station_faced(s1) && b.w.net.station_faced(s2), "quad pair upgraded together");
+    assert!(!b.w.net.station_spread(s1).unwrap().is_empty(), "quad pair spread laid");
+    assert!(b.station_legacy(n_tight), "tight station stayed legacy");
+    assert!(near(b.cash(), cash_b), "bulk upgrade is free");
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(b.legacy_station_count(), 3, "undo restores all upgraded stations");
+}

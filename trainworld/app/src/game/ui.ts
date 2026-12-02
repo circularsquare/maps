@@ -371,6 +371,8 @@ export function closeNetworkView() {
  * constructed): `run` on the yes button, `stay` (if any) on the no button or Esc. `lines`: a row each
  * under the text, after the line's bullet (T-859: what a removal does to lines). */
 export const ask = signal<{ text: string; yes: string; no: string; run: () => void; stay?: () => void; alt?: { label: string; run: () => void }; plain?: boolean; safe?: boolean; lines?: { line: number; text: string }[] } | null>(null);
+/** T-5226: a loaded save has legacy unfaced anchor stations; once the game is ready, offer to update them for free. */
+export const legacyPromptPending = signal(false);
 /** The selected line whose stops the map tool is editing. */
 export const lineDraft = signal<{ line: number | null; stops: number[] }>({ line: null, stops: [] });
 /** T-5143, T-5175: an exact-stops row waiting for a map click: a stop or waypoint added after row `index` (of `n` rows then), targeting `(afterRun, afterHop, afterFrom, afterTo)`. */

@@ -24,7 +24,7 @@ import { lastSaved, liveMoney, setMoneyState } from "../game/money";
 import { chargeShares } from "../game/regionMoney";
 import { accountVersion } from "../game/boarding";
 import { demandUpdating } from "../game/demand";
-import { designSpeed, display, guideFinished, highSpeed, levelReach, lineDraft, selection, tool } from "../game/ui";
+import { designSpeed, display, guideFinished, highSpeed, legacyPromptPending, levelReach, lineDraft, selection, tool } from "../game/ui";
 import { modelStopped } from "../game/modelStopped";
 import { afterStopEdits, flipSites, rightHand, say, setCrossoverOfferHandler, setEditContext, setEditSink, stopsQueued, wideTrack, world, worldIsRows } from "../game/world";
 import { showCrossoverOffer } from "../game/crossoverOffer";
@@ -585,6 +585,7 @@ export class ClockClient {
   /** T-895: the next game loaded was opened by the player, so the camera fits its network (`fitView`) */
   private fitNext = false;
   private fitState = false;
+  private checkLegacyState = false;
   fitNextGame() { this.fitNext = true; }
   /** the game loading now was opened by the player (T-1539: its built stations fit the camera ahead) */
   get fitPending() { return this.fitNext; }
@@ -959,6 +960,10 @@ export class ClockClient {
       this.fitState = false;
       fitView.value++;
     }
+    if (this.checkLegacyState && !msg.state.rows && world.value) {
+      this.checkLegacyState = false;
+      legacyPromptPending.value = world.value.save.stations.some((s) => s.legacy);
+    }
   }
 
   private receive(msg: FromClock) {
@@ -1115,6 +1120,8 @@ export class ClockClient {
         this.loadedInto = msg.error ? "" : msg.slot ?? "";
         this.fitState = this.fitNext && msg.from !== "new" && !msg.error;
         this.fitNext = false;
+        this.checkLegacyState = msg.from !== "new" && !msg.error;
+        if (!this.checkLegacyState) legacyPromptPending.value = false;
         if (msg.error) {
           // T-2820: a panic's message goes in the notice and the console
           if (msg.why) console.error("clock worker: a game did not open:", msg.why); // i18n-ignore

@@ -1758,4 +1758,182 @@ impl Network {
         let after = built_before.max(self.pushes_price(&pushes).0);
         (after - before).max(0.0)
     }
+
+    /// The way trains head where they run right in the station panel's picture (the station's heading or its reverse,
+    /// whichever is east or north by the nearest of the four compass words).
+    pub(crate) fn picture_right(h: f64) -> f64 {
+        let a = h.rem_euclid(2.0 * std::f64::consts::PI);
+        if a < 0.75 * std::f64::consts::PI || a >= 1.75 * std::f64::consts::PI {
+            a
+        } else {
+            (a + std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI)
+        }
+    }
+
+    /// T-3977: the picture's up is the left of `piece` at `mid` (looking a to b) where the piece runs the picture's way.
+    pub(crate) fn up_is_piece_left(&self, piece: u32, mid: f64, right: f64) -> bool {
+        let th = geom::pos_at(self.edge_pieces(piece), mid.clamp(0.0, self.edge_len[piece as usize])).2;
+        (th - right).cos() > 0.0
+    }
+
+    /// T-5024: the side a platform from before faces (`face & FACE_SIDES == 0`) is drawn on in the picture (above the
+    /// upper half's tracks, below the lower half's), stored against the fixed axis.
+    pub(crate) fn drawn_face(&self, piece: u32, key: u8, mid: f64, right: f64) -> Option<u16> {
+        if !self.edge_ok(piece) {
+            return None;
+        }
+        let recs = &self.edge_recs[piece as usize];
+        let n = recs.recs().len();
+        let slot = recs.slot_of(key)? as usize;
+        let up_is_left = self.up_is_piece_left(piece, mid, right);
+        let row_i = if up_is_left { slot } else { n - 1 - slot };
+        let drawn_up = 2 * row_i < n;
+        let on_piece = if drawn_up == up_is_left { FACE_LEFT } else { FACE_RIGHT };
+        Some(self.face_on_piece(piece, mid, on_piece))
+    }
+
+    /// T-5024: whether `node` is a single-track anchor with both platforms on its one track (a drawn passing loop).
+    pub(crate) fn is_looped_single(&self, node: u32, piece: u32, key: u8) -> bool {
+        self.edge_ok(piece)
+            && self.edge_recs[piece as usize].recs().len() == 1
+            && self.node_platforms(node).filter(|(_, q)| matches!(q.at(), Some(PlatformAt::On { piece: pe, key: pk, .. }) if pe == piece && pk == key)).count() > 1
+    }
+
+    /// T-5226: whether station `n` is a legacy unfaced anchor station whose platforms can be upgraded to take up space.
+    pub fn is_legacy_station(&self, n: u32) -> bool {
+        if !self.node_ok(n) || self.platform_len(n) == 0 || self.trackless(n) || self.station_faced(n) {
+            return false;
+        }
+        let nodes = match self.station_of(n) {
+            Some(s) => self.station_nodes(s),
+            None => std::slice::from_ref(&n),
+        };
+        nodes.iter().any(|&m| {
+            self.node_ok(m)
+                && self.anchor_of(m).is_some()
+                && self.node_platforms(m).any(|(_, p)| {
+                    matches!(p.at(), Some(PlatformAt::On { piece, key, face, .. })
+                        if self.edge_ok(piece)
+                            && (face & FACE_SIDES) == 0
+                            && face_plan(face) == 0
+                            && !face_blueprint(face)
+                            && !self.is_looped_single(m, piece, key))
+                })
+        })
+    }
+
+    /// T-5226: number of unique legacy unfaced anchor stations in the network (counted by `spread_node`).
+    pub fn legacy_station_count(&self) -> u32 {
+        (0..self.node_count() as u32)
+            .filter(|&n| self.node_ok(n) && self.spread_node(n) == n && self.is_legacy_station(n))
+            .count() as u32
+    }
+
+    /// T-5226: `StationData` for stop node `m` with every unfaced non-looped `PlatformAt::On` promoted to its drawn face
+    /// (preserving any `face_use`), or `None` if no platform changes.
+    pub(crate) fn legacy_upgrade_data(&self, m: u32) -> Option<StationData> {
+        let mut d = self.station_data(m)?;
+        let right = Self::picture_right(self.node_heading[m as usize]);
+        let mut changed = false;
+        for p in d.at.all_mut() {
+            let PlatformAt::On { piece, key, mid, face } = p else { continue };
+            if !self.edge_ok(*piece)
+                || (*face & FACE_SIDES) != 0
+                || face_plan(*face) != 0
+                || face_blueprint(*face)
+                || self.is_looped_single(m, *piece, *key)
+            {
+                continue;
+            }
+            let Some(drawn) = self.drawn_face(*piece, *key, *mid, right) else { continue };
+            let pf = self.face_on_piece(*piece, *mid, *face);
+            let u = face_use(pf, false).max(face_use(pf, true));
+            let side_piece = self.face_on_piece(*piece, *mid, drawn) & FACE_SIDES;
+            let piece_face = with_face_use(side_piece, side_piece == FACE_RIGHT, u);
+            *face = self.face_on_piece(*piece, *mid, piece_face);
+            changed = true;
+        }
+        changed.then_some(d)
+    }
+
+    /// T-5226: sorted, deduplicated stop nodes of all legacy stations overlapping `spans` (`(piece, mid, platform_len)`)
+    /// on parallel lanes (`lanes_around`), expanded transitively across overlapping side-by-side legacy stations so a
+    /// coordinated quad or multi-pair cluster upgrades together.
+    pub(crate) fn legacy_cluster_around_spans(&self, spans: &[(u32, f64, f64)]) -> Vec<u32> {
+        let mut queue: Vec<(u32, f64, f64)> = spans.to_vec();
+        let mut seen_roots: Vec<u32> = vec![];
+        let mut out_nodes: Vec<u32> = vec![];
+        let mut cursor = 0usize;
+        while cursor < queue.len() {
+            let (e, mid, plen) = queue[cursor];
+            cursor += 1;
+            if !self.edge_ok(e) || self.edge_vert(e).is_empty() || plen <= 0.0 {
+                continue;
+            }
+            let half = plen / 2.0;
+            let (lanes, _) = self.lanes_around(e, mid, plen);
+            let mut lane_pieces: Vec<u32> = lanes.iter().map(|l| l.piece).collect();
+            lane_pieces.sort_unstable();
+            lane_pieces.dedup();
+            for p in lane_pieces {
+                for m in self.anchors_on(p) {
+                    let sm = self.spread_node(m);
+                    if seen_roots.contains(&sm) || !self.is_legacy_station(sm) {
+                        continue;
+                    }
+                    let m_nodes: Vec<u32> = match self.station_of(sm) {
+                        Some(s) => self.station_nodes(s).to_vec(),
+                        None => vec![sm],
+                    };
+                    let overlaps = m_nodes.iter().any(|&mn| {
+                        let mh = self.platform_len(mn) as f64 / 2.0;
+                        self.node_platforms(mn).any(|(_, pl)| {
+                            matches!(pl.at(), Some(PlatformAt::On { piece: mp, key: mk, mid: mm, .. })
+                                if lanes.iter().any(|l| l.piece == mp && l.key == mk && mm - mh < l.chain + half - 1e-6 && mm + mh > l.chain - half + 1e-6))
+                        })
+                    });
+                    if !overlaps {
+                        continue;
+                    }
+                    seen_roots.push(sm);
+                    for &mn in &m_nodes {
+                        if !out_nodes.contains(&mn) {
+                            out_nodes.push(mn);
+                        }
+                        if let Some((mp, mm)) = self.anchor_of(mn) {
+                            queue.push((mp, mm, self.platform_len(mn) as f64));
+                        }
+                    }
+                }
+            }
+        }
+        out_nodes.sort_unstable();
+        out_nodes
+    }
+
+    /// T-5226: `legacy_cluster_around_spans` seeded from legacy station `n` itself.
+    pub(crate) fn legacy_cluster_of(&self, n: u32) -> Vec<u32> {
+        if !self.is_legacy_station(n) {
+            return vec![];
+        }
+        let sn = self.spread_node(n);
+        let nodes: Vec<u32> = match self.station_of(sn) {
+            Some(s) => self.station_nodes(s).to_vec(),
+            None => vec![sn],
+        };
+        let mut spans = vec![];
+        for &mn in &nodes {
+            if let Some((mp, mm)) = self.anchor_of(mn) {
+                spans.push((mp, mm, self.platform_len(mn) as f64));
+            }
+        }
+        let mut out = self.legacy_cluster_around_spans(&spans);
+        for mn in nodes {
+            if !out.contains(&mn) {
+                out.push(mn);
+            }
+        }
+        out.sort_unstable();
+        out
+    }
 }

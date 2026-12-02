@@ -257,6 +257,8 @@ export interface ClockNode {
    * bit 1 right looking a to b (0 on legacy single track), plus bits 2-3 (left edge) and 4-5 (right edge) for each laid
    * edge's use (0 both, 1 board, 2 alight), for drawing platform strips and edge marks on the map */
   faces?: number[];
+  /** T-5226: legacy unfaced anchor station whose platforms can be upgraded to take up space */
+  legacy?: true;
   /** T-3922: the upkeep a game day of its upgrades, its share of its passages and building, US$; only where some */
   upgradeUpkeep?: number;
   /** the name it shows (T-3759, `StateRows.foldNames`): its own while unbound, else its complex's */

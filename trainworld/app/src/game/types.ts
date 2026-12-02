@@ -82,6 +82,8 @@ export interface StationInput {
   oneHeading?: number;
   /** one platform track: pays a share of the station upkeep (`MoneyState.upkeepOnePlatform`) */
   onePlatform?: true;
+  /** T-5226: legacy unfaced anchor station whose platforms can be upgraded to take up space */
+  legacy?: true;
   /** T-3922: the upkeep a game day of its upgrades and its share of its passages and building, US$ */
   upgradeUpkeep?: number;
 }

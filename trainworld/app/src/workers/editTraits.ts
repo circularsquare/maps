@@ -89,6 +89,8 @@ export const TRAITS: Record<OpName, Traits> = {
   stationWay: {},
   platformEdges: {},
   reverseStation: {},
+  upgradeLegacyStation: {},
+  upgradeAllLegacyStations: {},
   removeStation: { replayable: true },
   construct: { ...BUILD, snapshot: "paid" },
   // buses and ferries

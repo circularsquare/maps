@@ -270,6 +270,12 @@ function applyInner(op: EditOp): Applied {
       return { r: op.key !== undefined ? a.move_platform(op.node, op.platform, op.key, op.right, op.up, op.down) : a.set_platform_edges(op.node, op.platform, op.right, op.up, op.down) };
     case "reverseStation":
       return { r: a.reverse_station(op.node) };
+    case "upgradeLegacyStation":
+      return { r: a.upgrade_legacy_station(op.node) };
+    case "upgradeAllLegacyStations": {
+      const res = a.upgrade_all_legacy_stations();
+      return { r: 0, noop: res[0] === 0, skipped: res[1] };
+    }
     case "stationProps": {
       // the name a station shows is not always its stored one (T-3288, T-3759): sent back as shown, it is
       // no rename; another name with the platform as it is renames as the station panel does
@@ -678,7 +684,7 @@ export function paidFor(op: EditOp): PaidFor | undefined {
   const nodes: number[] = [], edges: number[] = [];
   switch (op.op) {
     case "stationUpgrade": case "moveNodes": nodes.push(...op.nodes); break;
-    case "flying": case "stationTracks": case "stationWay": case "platformEdges": case "reverseStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
+    case "flying": case "stationTracks": case "stationWay": case "platformEdges": case "reverseStation": case "upgradeLegacyStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
     case "edgeLevel": case "edgePis": edges.push(op.edge); break;
     case "edgesLevel": case "edgesKind": case "edgesTracks": case "addTrack": edges.push(...op.edges); break;
     case "rebuild": edges.push(...op.edges); nodes.push(...op.stations); break;

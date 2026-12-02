@@ -1,8 +1,10 @@
 // Tool hints/messages at the map's bottom left; confirmations in a centered modal.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ask, exactRowAdd, lineDraft, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap } from "../game/ui";
-import { linesByNum, notice, stationNames, stationsById, world } from "../game/world";
+import { ask, exactRowAdd, legacyPromptPending, lineDraft, loopTap, platformButtons, selection, tool, trackGhostRefusal, viaTap, VIDEO } from "../game/ui";
+import { edit, linesByNum, notice, say, stationNames, stationsById, world } from "../game/world";
+import { choosing, startup } from "../game/loading";
+import { savesOpen } from "./SavesPanel";
 import { cancelLink, fromBusStop, joining, linking } from "../game/links";
 import { live } from "../map/live";
 import { clickColour, clickMode, type ClickMode } from "./ToolBar";
@@ -193,6 +195,31 @@ function Notice() {
 }
 
 export function ToolNotes() {
+  useEffect(() => {
+    if (VIDEO || !legacyPromptPending.value || startup.value !== "ready" || choosing.value || savesOpen.value || ask.value) return;
+    const w = world.value;
+    if (!w) return;
+    legacyPromptPending.value = false;
+    const count = w.save.stations.filter((s) => s.legacy).length;
+    if (count === 0) return;
+    ask.value = {
+      text: t("stationInspector.legacyLoadAsk", { count }),
+      yes: t("stationInspector.legacyLoadYes"),
+      no: t("stationInspector.legacyLoadNo"),
+      plain: true,
+      safe: true,
+      run: () => {
+        void edit({ op: "upgradeAllLegacyStations" }, true).then((a) => {
+          const after = world.peek()?.save.stations.filter((s) => s.legacy).length ?? 0;
+          const upgraded = Math.max(0, count - after);
+          const failed = a.skipped ?? after;
+          if (upgraded > 0 && failed === 0) say(t("stationInspector.legacyLoadDone", { count: upgraded }));
+          else if (upgraded > 0 && failed > 0) say(t("stationInspector.legacyLoadPartial", { upgraded, failed }));
+          else say(t("stationInspector.legacyLoadNone"), true);
+        });
+      },
+    };
+  }, [legacyPromptPending.value, startup.value, choosing.value, savesOpen.value, ask.value, world.value]);
   return (
     <div id="tools">
       <AchievementToasts />

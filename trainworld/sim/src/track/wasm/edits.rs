@@ -1314,7 +1314,7 @@ const RAMP_KEPT_M: f64 = 0.5;
 
 impl TrackApi {
     /// T-4272: `f` with no limit on what it may spend: a station or a track delete is never refused for money.
-    fn unrefused(&mut self, f: impl FnOnce(&mut Self) -> u32) -> u32 {
+    pub(super) fn unrefused(&mut self, f: impl FnOnce(&mut Self) -> u32) -> u32 {
         let was = std::mem::replace(&mut self.unlimited, true);
         let r = f(self);
         self.unlimited = was;

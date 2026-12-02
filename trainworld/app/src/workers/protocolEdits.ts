@@ -174,6 +174,10 @@ export type EditOp =
   | { op: "platformEdges"; node: NodeId; platform: number; right: number; up: number; down: number; key?: number }
   /** T-3332: a one-track station on double track turned round, its platform on the other track */
   | { op: "reverseStation"; node: NodeId }
+  /** T-5226: free upgrade of a legacy unfaced anchor station (and its side-by-side legacy partners) to faced platforms */
+  | { op: "upgradeLegacyStation"; node: NodeId }
+  /** T-5226: free upgrade of all legacy unfaced anchor stations that have room to spread */
+  | { op: "upgradeAllLegacyStations" }
   | { op: "removeStation"; node: NodeId }
   /** `buses` (T-1464): bus lines whose routes to construct */
   | { op: "construct"; edges: EdgeId[]; stations: NodeId[]; buses?: number[] }

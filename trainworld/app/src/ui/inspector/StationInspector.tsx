@@ -23,6 +23,7 @@ import { selection, TRAM_PLATFORM } from "../../game/ui";
 import { TRAM_STOP_UPKEEP } from "../../game/trackKinds";
 import { vehicleOf } from "../../game/vehicle";
 import { edit, linesAt, say, stationNames, stationsById, stopLabel, world } from "../../game/world";
+import { platformRefusal } from "../../game/issues";
 import { live } from "../../map/live";
 import { removeThing } from "../../game/remove";
 import { heldPlatformVersion, refreshBlueprintQuote } from "../../game/quotes";
@@ -278,12 +279,33 @@ export function StationInspector({ id }: { id: string }) {
       say(tr("stationInspector.constructed", { name: (world.peek() && stationNames(world.peek()!).get(s.id)) || s.name, price: money(a.charge * 1e6) }));
     }
   };
+  const byId = stationsById(w);
+  const legacyTargets = asComplex ? members.map((m) => byId.get(m)).filter((x): x is StationInput => !!x?.legacy) : (s.legacy ? [s] : []);
+  const upgradeLegacy = async () => {
+    let anyOk = false;
+    let lastIssues: string[] = [];
+    for (const target of legacyTargets) {
+      const cur = world.peek();
+      if (cur && !stationsById(cur).get(target.id)?.legacy) {
+        anyOk = true;
+        continue;
+      }
+      const a = await edit({ op: "upgradeLegacyStation", node: target.num }, true);
+      if (a.ok) anyOk = true;
+      else if (a.issues.length) lastIssues = a.issues;
+    }
+    if (anyOk) {
+      refreshBlueprintQuote();
+      say(tr("stationInspector.legacyUpdated"));
+    } else if (lastIssues.length) {
+      say(platformRefusal(lastIssues), true);
+    }
+  };
   // T-3780: timetable button shown whenever at least one running line stops here (or in the complex)
   const scopeIds = new Set((asComplex ? members : [id]).flatMap((m) => stationNodes(m)));
   const hasRunning = w.save.lines.some((l) => l.stops.some((stId) => scopeIds.has(stId)) && w.lineStats[l.id]?.status === "running");
   const shift = shiftAt(s.lng, s.lat);
   // T-4864: pending geometry move touching this station (or any of its stop nodes)
-  const byId = stationsById(w);
   const nodeNums = nodes.map((m) => byId.get(m)?.num).filter((n): n is number => n !== undefined);
   const movePlan = !asComplex && s.built ? movePlanRootForNodes(w.movePlan, nodeNums) : null;
   // constructed: asks first above the bottom bar (T-096)
@@ -335,6 +357,7 @@ export function StationInspector({ id }: { id: string }) {
       {!asComplex && !s.built && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
       {!asComplex && s.built && movePlan && <MovePlanActions root={movePlan.root} />}
       {!asComplex && s.built && !movePlan && hasFacePlan && <Actions><button class="btn text" onClick={construct}>{tr(s.port ? "stationInspector.constructPort" : "stationInspector.constructStation")}</button></Actions>}
+      {legacyTargets.length > 0 && <Actions><button class="btn text" onClick={() => void upgradeLegacy()}>{tr("stationInspector.updateLegacy")}</button></Actions>}
       {/* T-3419: a port takes the waiting room only; in a complex view its upgrades are the complex's */}
       {(!s.port || !asComplex) && <div class="h">{tr("stationUpgrades.group")}</div>}
       {(!s.port || !asComplex) && <StationUpgrades s={s} members={asComplex ? members : undefined} />}

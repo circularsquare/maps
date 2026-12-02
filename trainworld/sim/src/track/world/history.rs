@@ -311,6 +311,23 @@ impl TrackWorld {
         self.unsketch(inv);
         Err(issues)
     }
+    /// T-5226: checked `sketch` that also computes, validates, and stores station spreads so sequential
+    /// trials (e.g. bulk legacy station upgrade) validate against previously accepted spreads.
+    #[cfg(feature = "track-api")]
+    pub(crate) fn sketch_spread(&mut self, op: Op) -> Result<Op, Vec<Issue>> {
+        let plan = super::ops::plan_spread_edits(&self.net, &op);
+        let (mut inv, mut t, mut der) = self.apply_and_derive(op)?;
+        self.sketch_shares.push(None);
+        let mut issues = self.apply_spread_updates(plan, &[], true, &mut inv, &mut t, &mut der);
+        if issues.is_empty() {
+            issues = self.check(&t, &der);
+        }
+        if issues.is_empty() {
+            return Ok(inv);
+        }
+        self.unsketch(inv);
+        Err(issues)
+    }
     /// T-4980: unchecked `sketch`, also returning its `Derived` (for callers reading derived ways before unsketching).
     #[cfg(feature = "track-api")]
     pub(crate) fn sketch_der(&mut self, op: Op) -> Result<(Op, super::net::Derived), Vec<Issue>> {
