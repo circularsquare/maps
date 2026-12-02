@@ -941,6 +941,8 @@ pub enum Issue {
     PortStop { line: u32 },
     /// A line's return run has no track to come back on: one-way track runs against it (T-3094).
     NoWayBack { line: u32 },
+    /// T-5193: track joins the station to the line, but one-way track direction prevents reaching it.
+    OneWayReach { line: u32 },
     /// T-4877: a way set or a track added would leave two tracks running the same way into station `node` where
     /// pieces of different track counts meet, whose platforms cannot be tied to their tracks there: planning asks for
     /// the station to move onto `piece` (`TrackApi::with_clear`), and says it so; never shown to the player.

@@ -343,3 +343,40 @@ fn a_terminus_past_a_one_way_loop_goes_as_its_stop_would() {
     assert_eq!(a.w.net.line_stops(l), &[s0, pb, pa]);
     assert!(a.w.net.check_line(l).is_ok() && !a.w.net.line_broken[l as usize]);
 }
+
+/// T-5193: a station joined to the line by track that one-way direction prevents reaching gets
+/// stop tier 11 (`oneWay`) and `Issue::OneWayReach` rather than tier 3 (`cut` / "No track joins").
+#[test]
+fn t5193_one_way_branch_tier_and_refusal() {
+    let mut a = api();
+    // Double-track east-west corridor: w (0,0) -- j (1500,0) -- e (3000,0)
+    let w = node(&mut a.w, 0.0, 0.0, 0);
+    let j = node(&mut a.w, 1500.0, 0.0, 0);
+    let e = node(&mut a.w, 3000.0, 0.0, 0);
+    edge(&mut a.w, w, j, &[], 0).unwrap();
+    edge(&mut a.w, j, e, &[], 0).unwrap();
+    station(&mut a.w, e, 200);
+    // Single-track branch from j going east (converging into westbound track)
+    let b = node(&mut a.w, 2600.0, 400.0, 0);
+    let e_br = edge(&mut a.w, j, b, &[(2000.0, 0.0)], 0).unwrap();
+    {
+        let mut d = a.w.net.edge_data(e_br).unwrap();
+        d.tracks = crate::track::tracks::Tracks::new(1);
+        a.w.apply(Op::Edge { id: e_br, data: Some(d) }).unwrap();
+    }
+    station(&mut a.w, b, 200);
+    // Make the branch one-way westbound (b -> j)
+    assert_eq!(a.set_edge_oneway(e_br, 2), 0, "{}", a.issues());
+    // Disconnected station
+    let iso_a = node(&mut a.w, 0.0, 2000.0, 0);
+    let iso_b = node(&mut a.w, 1000.0, 2000.0, 0);
+    edge(&mut a.w, iso_a, iso_b, &[], 0).unwrap();
+    station(&mut a.w, iso_a, 200);
+    // Line starting at the branch station
+    let l = line(&mut a.w, &[b], [0.0; 3]);
+    let tiers: std::collections::HashMap<u32, f64> = a.stop_tiers(l).chunks(3).map(|c| (c[0] as u32, c[1])).collect();
+    assert_eq!(tiers.get(&e), Some(&11.0), "station east of westbound branch should be tier 11 (oneWay), got {:?}", tiers.get(&e));
+    assert_eq!(tiers.get(&iso_a), Some(&3.0), "disconnected station should stay tier 3 (cut), got {:?}", tiers.get(&iso_a));
+    assert_ne!(a.add_stop(l, e), 0, "adding east station should be refused");
+    assert_eq!(a.issue_kinds(), "OneWayReach");
+}

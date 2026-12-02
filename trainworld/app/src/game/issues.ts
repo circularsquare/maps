@@ -81,6 +81,7 @@ const TEXT: Record<string, () => string> = {
   "NoSingle:Flyover": () => t("issues.singleFlyover"),
   // T-3332: one-track stations
   NoWayBack: () => t("issues.noWayBack"),
+  OneWayReach: () => t("issues.oneWayReach"),
   OneTrackStop: () => t("issues.oneTrackStop"),
   OneTrackHere: () => t("issues.oneTrackHere"),
   PassingHere: () => t("issues.passingHere"),

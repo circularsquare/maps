@@ -527,6 +527,9 @@ impl TrackApi {
                 if self.train_kept_off(&d.stops, station) {
                     return self.refuse(Issue::TramTrack { line: id });
                 }
+                if self.one_way_blocks(id, &d.stops, station) {
+                    return self.refuse(Issue::OneWayReach { line: id });
+                }
                 self.issues.clear();
                 self.money_short = None;
                 return 2;
@@ -647,7 +650,8 @@ impl TrackApi {
     /// first or last stop, where a click closes the line into a circle (T-3203), 6 a loop's first stop, where a click
     /// opens it (T-798), 7 the stop before a loop at an end of the line, where a click turns the
     /// line round it (`turn_end`), 8 that stop on a line so turned, where a click opens it again
-    /// (`open_loop`, T-3021), 9 a train line reaches it only over tram track (T-3889), 10 a ferry port (T-3911). Worked out with
+    /// (`open_loop`, T-3021), 9 a train line reaches it only over tram track (T-3889), 10 a ferry port (T-3911),
+    /// 11 track joins it to the line but one-way track direction blocks it (T-5193). Worked out with
     /// `insert_stop`'s own search, so the markers say what a click does. Empty if the line is not there.
     pub fn stop_tiers(&self, line: u32) -> Vec<f64> {
         let net = &self.w.net;
@@ -697,6 +701,7 @@ impl TrackApi {
                 memo.try_station(n);
                 match best_insert(net, line, n, memo) {
                     None if self.train_kept_off(stops, n) => (9.0, -1.0),
+                    None if self.one_way_blocks(line, stops, n) => (11.0, -1.0),
                     None => (3.0, -1.0),
                     Some((_, path)) => match turn_nodes(net, &path).into_iter().find(|t| !old_turns.contains(t)) {
                         Some(t) => (4.0, t as f64),
@@ -894,6 +899,9 @@ impl TrackApi {
                     return code;
                 }
             }
+            if self.one_way_blocks(id, &before.stops, station) {
+                return self.refuse(Issue::OneWayReach { line: id });
+            }
             self.issues.clear();
             self.money_short = None;
             return 2;
@@ -956,7 +964,116 @@ impl TrackApi {
     fn no_route(&mut self, id: u32, stops: &[u32]) -> u32 {
         let net = &self.w.net;
         let kept_off = !net.stops_tram(stops) && stops.first().is_some_and(|&a| stops[1..].iter().any(|&b| net.node_ok(a) && net.node_ok(b) && !net.joined_by(a, b, false) && net.joined(a, b)));
-        self.refuse(if kept_off { Issue::TramTrack { line: id } } else { Issue::LinePath { line: id } })
+        if kept_off {
+            return self.refuse(Issue::TramTrack { line: id });
+        }
+        if stops.len() >= 2 && stops[1..].iter().any(|&b| self.one_way_blocks(id, &[stops[0]], b)) {
+            return self.refuse(Issue::OneWayReach { line: id });
+        }
+        self.refuse(Issue::LinePath { line: id })
+    }
+
+    /// T-5193: whether `station` is joined to `stops` at the track level when one-way track
+    /// directions are ignored (and at least one reached track is one-way), so a failed route search
+    /// is due to one-way direction rather than missing track or missing crossovers.
+    pub(super) fn one_way_blocks(&self, line: u32, stops: &[u32], station: u32) -> bool {
+        use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
+        use crate::track::net::PlatformAt;
+        let net = &self.w.net;
+        if stops.is_empty() || !net.node_ok(station) || !net.any_one_way() {
+            return false;
+        }
+        let tram = net.stops_tram(stops) || net.tram_stop(station);
+        let track_ok = |t: TrackId| -> bool {
+            let tr = net.track(t);
+            tr.piece != u32::MAX && !net.edge_barred(tr.piece, tram) && net.key_open_to(tr.piece, tr.key, Some(line))
+        };
+        let serves = |node: u32, t: TrackId| -> bool {
+            if !track_ok(t) {
+                return false;
+            }
+            if !net.by_track(node) {
+                return true;
+            }
+            let tr = net.track(t);
+            net.node_platforms(node).any(|(_, p)| match p.at() {
+                Some(PlatformAt::On { piece, key, .. }) => piece == tr.piece && key == tr.key,
+                None => true,
+                _ => false,
+            })
+        };
+        let station_tracks = |node: u32| -> Vec<TrackId> {
+            if !net.node_ok(node) {
+                return vec![];
+            }
+            if let Some((e, _)) = net.anchor_of(node) {
+                net.piece_tracks(e).filter(|&t| serves(node, t)).collect()
+            } else {
+                let mut out: Vec<TrackId> = net.node_compiled(node).ends.iter().map(|x| x.track).filter(|&t| serves(node, t)).collect();
+                out.sort_unstable();
+                out.dedup();
+                out
+            }
+        };
+        let targets = station_tracks(station);
+        if targets.is_empty() {
+            return false;
+        }
+        let mut seen = vec![false; net.track_id_count()];
+        let mut queue: Vec<TrackId> = vec![];
+        for &s in stops {
+            for t in station_tracks(s) {
+                if !seen[t.0 as usize] {
+                    seen[t.0 as usize] = true;
+                    queue.push(t);
+                }
+            }
+        }
+        let mut hit = false;
+        let mut has_one_way = false;
+        while let Some(t) = queue.pop() {
+            let tr = net.track(t);
+            if tr.way != WAY_AB | WAY_BA {
+                has_one_way = true;
+            }
+            if targets.contains(&t) {
+                hit = true;
+            }
+            if hit && has_one_way {
+                return true;
+            }
+            let e = tr.piece;
+            for u in [net.edge_a[e as usize], net.edge_b[e as usize]] {
+                let nt = net.node_compiled(u);
+                for &(a, b) in &nt.moves {
+                    let ta = nt.ends[a as usize].track;
+                    let tb = nt.ends[b as usize].track;
+                    let next = if ta == t { Some(tb) } else if tb == t { Some(ta) } else { None };
+                    if let Some(ntk) = next {
+                        if !seen[ntk.0 as usize] && track_ok(ntk) {
+                            seen[ntk.0 as usize] = true;
+                            queue.push(ntk);
+                        }
+                    }
+                }
+                if net.node_unusable(u) != 0 {
+                    let p = &net.node_ports[u as usize];
+                    for x in nt.ends.iter().filter(|x| x.track == t) {
+                        for y in &nt.ends {
+                            if p.side[y.port as usize] != p.side[x.port as usize]
+                                && (net.one_way_single(p.end[x.port as usize] >> 1) || net.one_way_single(p.end[y.port as usize] >> 1))
+                                && !seen[y.track.0 as usize]
+                                && track_ok(y.track)
+                            {
+                                seen[y.track.0 as usize] = true;
+                                queue.push(y.track);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        hit && has_one_way
     }
 
     /// T-3889: `station` would join a train line with `stops` (neither has a tram stop) only over

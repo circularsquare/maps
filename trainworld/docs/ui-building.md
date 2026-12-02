@@ -1307,8 +1307,10 @@ running line's trains stop at then wins over one they do; then the nearest.
 - Hover says "Click to add a stop", "Click to add a stop and change the route", "Click to add a
   stop. Trains reverse at <station>" (`stop_tiers` gives tier 4 with the station; "at the end of
   the track" for a bare track end), "Click to remove
-  the stop" or "No track joins it to this line", under the station's name; a click on the last says
-  why in its own tag for four seconds.
+  the stop", "One-way track runs the wrong way" (tier 11, T-5193: track joins the station to the
+  line at the track level when one-way direction is ignored, so a click names one-way track and
+  does not flash a missing-track gap), or "No track joins it to this line", under the station's
+  name; a click on the last two says why in its own tag for four seconds.
 - **The gap** (T-1896; `map/gapFlash.ts`, `TrackApi::stop_gap`): that click also draws where the
   track is missing for about five seconds (4.2 s full, then a 0.8 s fade), in the trip explorer's
   look for a straight line (a dotted ink line on a casing band, an open ring at each end). The two

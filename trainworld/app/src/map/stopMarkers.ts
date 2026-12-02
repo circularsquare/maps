@@ -58,6 +58,8 @@ export type StopTier =
   | "tram"
   /** a ferry port, which only ferry lines stop at (T-3911) */
   | "port"
+  /** track joins it to the line, but one-way track direction blocks it (T-5193) */
+  | "oneWay"
   /** adding it makes the line's trains reverse at a station where they did not (T-797) */
   | "reverse"
   /** the first stop, where a right click closes the line into a loop (T-798) */
@@ -83,7 +85,7 @@ const REASON_MS = 4000;
 const LONG_PRESS_MS = 500;
 const PRESS_SLOP_PX = 8;
 /** the tiers a plain click refuses */
-const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set(["cut", "tram", "port"]);
+const NO_CLICK_TIERS: ReadonlySet<StopTier> = new Set(["cut", "tram", "port", "oneWay"]);
 /** the tiers whose right click does something */
 const LOOP_TIERS: ReadonlySet<StopTier> = new Set(["close", "open", "turn", "unturn"]);
 
@@ -100,12 +102,12 @@ export function sizeAt(zoom: number): number {
 
 /**
  * The tiers as the clock worker works them out (`TrackApi::stop_tiers`, T-237): per station node
- * its tier, 0 on, 1 route, 2 reroute, 3 cut, 4 reverse, 5 close, 6 open, 7 turn, 8 unturn, 9 tram, 10 port, and for 4
+ * its tier, 0 on, 1 route, 2 reroute, 3 cut, 4 reverse, 5 close, 6 open, 7 turn, 8 unturn, 9 tram, 10 port, 11 oneWay, and for 4
  * the station trains would reverse at (T-797), from the same search a click makes, so a station past
  * an end that the line can carry on to is on route.
  */
 function tiersFrom(d: Float64Array, w: WorldView, revAt: Map<string, string>): Map<string, StopTier> {
-  const names: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port"];
+  const names: StopTier[] = ["on", "route", "reroute", "cut", "reverse", "close", "open", "turn", "unturn", "tram", "port", "oneWay"];
   const byNum = new Map(w.save.stations.map((s) => [s.num, s.id]));
   const out = new Map<string, StopTier>();
   revAt.clear();
@@ -216,7 +218,7 @@ function platUsersFrom(d: Float64Array, w: WorldView): Map<string, number[]> {
 }
 
 /** In the order a click prefers when markers overlap: the stops, then the ones that can be added. */
-const RANK: Record<StopTier, number> = { on: 3, close: 3, open: 3, turn: 3, unturn: 3, route: 2, reroute: 1, reverse: 1, cut: 0, tram: 0, port: 0 };
+const RANK: Record<StopTier, number> = { on: 3, close: 3, open: 3, turn: 3, unturn: 3, route: 2, reroute: 1, reverse: 1, cut: 0, tram: 0, port: 0, oneWay: 0 };
 
 export class StopMarkers {
   private box: HTMLDivElement;
@@ -731,7 +733,7 @@ export class StopMarkers {
       // a stop that closes, opens or turns a loop is drawn as the stop it is
       const stop = tier === "on" || tier === "close" || tier === "open" || tier === "turn" || tier === "unturn";
       const label = stop && this.exact ? labels?.station.get(id) : undefined;
-      const cls = "stop-mark " + (stop ? "on" : tier === "tram" || tier === "port" ? "cut" : tier)
+      const cls = "stop-mark " + (stop ? "on" : NO_CLICK_TIERS.has(tier) ? "cut" : tier)
         + (this.exact ? " tinted" : "") + (label ? " numbered" : "") + (lit.has(id) ? " hot" : "");
       if (m.cls !== cls) {
         m.cls = cls;
@@ -1021,6 +1023,7 @@ export class StopMarkers {
       }
       case "tram": return [name, t("issues.tramTrack")];
       case "port": return [name, t("issues.portStop")];
+      case "oneWay": return [name, t("stopMarkers.wrongWay")];
       default: return [name, t("stopMarkers.noTrack")];
     }
   }
@@ -1111,7 +1114,17 @@ export class StopMarkers {
       say(msg, true);
       return;
     }
-    if (this.tierOf(id) === "cut") {
+    if (refused === "oneWay") {
+      const name = this.names.get(id) ?? t("stopMarkers.thatStation");
+      const blocked = t("stopMarkers.oneWayBlocked", { name }), hint = t("stopMarkers.oneWayHint");
+      this.hideTag();
+      this.reasonFor = id;
+      this.showTag([blocked, hint], px, py, true);
+      this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+      say(`${blocked} ${hint}`, true);
+      return;
+    }
+    if (refused === "cut") {
       const name = this.names.get(id) ?? t("stopMarkers.thatStation");
       const cut = t("stopMarkers.cutOff", { name }), draw = t("stopMarkers.drawFirst");
       this.hideTag();
