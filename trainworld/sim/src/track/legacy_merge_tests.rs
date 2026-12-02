@@ -20,16 +20,17 @@ fn same_as_anchor(what: &str, merged: &TrackWorld, cut: &TrackWorld, m: u32, rel
     }
     assert_eq!(merged.net.node_ports[m as usize].n, 0, "{what}: the station is off the track");
     // the platforms where a station placed on the piece puts them, at the twin's place to the millimetre
-    let (a, b) = (merged.net.station_platforms(m).map(|p| p.and_then(|p| p.at)), cut.net.station_platforms(m).map(|p| p.and_then(|p| p.at)));
+    let (a, b) = (merged.net.station_data(m).unwrap().at, cut.net.station_data(m).unwrap().at);
     let (e, mid) = merged.net.anchor_of(m).unwrap();
     assert_eq!(a, merged.net.anchor_at(e, mid, merged.net.station_one(m)), "{what}: the platforms' tracks");
-    for (x, y) in a.iter().zip(&b) {
+    assert_eq!(a.len(), b.len(), "{what}: the platforms");
+    for (x, y) in a.iter().zip(b.iter()) {
         match (x, y) {
-            (Some(PlatformAt::On { piece: p, mid: s, .. }), Some(PlatformAt::On { piece: q, mid: t, .. })) => {
+            (PlatformAt::On { piece: p, mid: s, .. }, PlatformAt::On { piece: q, mid: t, .. }) => {
                 assert_eq!(p, q, "{what}: the platform's piece");
                 assert!((s - t).abs() < 1e-3, "{what}: {s} against {t}");
             }
-            _ => assert_eq!(x.is_some(), y.is_some(), "{what}: the platforms"),
+            _ => assert_eq!(x, y, "{what}: the platforms"),
         }
     }
     agree(&format!("runs, {what}"), &run_figures(merged), &run_figures(cut), rel);

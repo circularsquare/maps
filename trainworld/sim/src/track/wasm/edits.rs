@@ -1025,7 +1025,7 @@ impl TrackApi {
         let (mut lo, mut hi) = (half + reach(0) + 1.002, net.edge_len[e as usize] - half - reach(1) - 1.002);
         let keys: Vec<u8> = net
             .node_platforms(node)
-            .filter_map(|(_, p)| match p.at {
+            .filter_map(|(_, p)| match p.at() {
                 Some(crate::track::net::PlatformAt::On { piece, key, .. }) if piece == e => Some(key),
                 _ => None,
             })
@@ -1033,7 +1033,7 @@ impl TrackApi {
         for m in net.anchors_on(e).filter(|&m| m != node) {
             let Some((_, at)) = net.anchor_of(m) else { continue };
             let shares = net.node_platforms(m).any(|(_, p)| {
-                matches!(p.at, Some(crate::track::net::PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key))
+                matches!(p.at(), Some(crate::track::net::PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key))
             });
             if !shares {
                 continue;

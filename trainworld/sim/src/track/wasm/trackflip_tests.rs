@@ -304,8 +304,8 @@ fn t4765_a_station_by_slot_keeps_its_platforms_when_a_track_goes() {
     use crate::track::net::{PlatformAt, StationData};
     let Scene { mut a, xm, my, .. } = scene(true);
     let m = node_near(&a, 4000.0, 0.0);
-    let at = [WAY_AB, WAY_BA].map(|w| Some(PlatformAt::Slot(slot(&a, xm, w))));
-    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
+    let at: crate::track::net::PlatformsAt = [WAY_AB, WAY_BA].into_iter().map(|w| PlatformAt::Slot(slot(&a, xm, w))).collect();
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
     assert!(a.w.net.by_track(m));
     let before = a.save();
@@ -321,11 +321,11 @@ fn t4765_a_station_by_slot_keeps_its_platforms_when_a_track_goes() {
 }
 
 /// The anchor at `mid` on piece `e`, its platforms at `at` (`one` as `StationData::one`).
-fn anchor(a: &mut TrackApi, e: u32, mid: f64, one: u8, at: [Option<crate::track::net::PlatformAt>; 2]) -> u32 {
+fn anchor(a: &mut TrackApi, e: u32, mid: f64, one: u8, at: crate::track::net::PlatformsAt) -> u32 {
     let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), mid);
     let s = a.w.net.alloc_node();
     assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: Lv::of(0), flying: false }) }), 0);
-    let st = crate::track::net::StationData { platform: 200, name: "S".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
+    let st = crate::track::net::StationData { platform: 200, name: "S".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
     s
 }
@@ -343,7 +343,7 @@ fn t4765_an_aa_anchor_takes_passing_tracks() {
     assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
     assert!(a.w.net.any_one_way(), "a double running east on both tracks");
     let keys: Vec<u8> = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).collect();
-    let s = anchor(&mut a, xm, 1000.0, 0, [0, 1].map(|k| Some(PlatformAt::On { piece: xm, key: keys[k], mid: 1000.0, face: 0 })));
+    let s = anchor(&mut a, xm, 1000.0, 0, [0, 1].into_iter().map(|k| PlatformAt::On { piece: xm, key: keys[k], mid: 1000.0, face: 0 }).collect());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     assert_eq!((a.w.net.served_ways(s), a.w.net.two_platforms_a_way(s)), (1, true), "east only, at both platforms");
     assert!(a.station_upgrade_cost(s, PASSING) > 0.0, "offered");
@@ -357,19 +357,19 @@ fn t4765_an_aa_anchor_takes_passing_tracks() {
 /// platform lengthened over the joint (X - M and M - Y joined): the platform stays on its track.
 #[test]
 fn t4765_a_lengthened_anchor_keeps_its_track() {
-    use crate::track::net::PlatformAt;
+    use crate::track::net::{PlatformAt, PlatformsAt};
     let Scene { mut a, xm, .. } = scene(true);
     assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
     let mid = 1850.0;
-    let laid = match a.w.net.anchor_at(xm, mid, 1)[0] {
-        Some(PlatformAt::On { key, .. }) => key,
+    let laid = match a.w.net.anchor_at(xm, mid, 1).first() {
+        Some(PlatformAt::On { key, .. }) => *key,
         x => panic!("{x:?}"),
     };
     let key = a.w.net.edge_recs[xm as usize].recs().iter().map(|r| r.key).find(|&k| k != laid).unwrap();
-    let s = anchor(&mut a, xm, mid, 1, [Some(PlatformAt::On { piece: xm, key, mid, face: 0 }), None]);
+    let s = anchor(&mut a, xm, mid, 1, PlatformsAt(vec![PlatformAt::On { piece: xm, key, mid, face: 0 }]));
     assert_eq!(a.set_station_props(s, 400, "S".into()), 0, "{}", a.issues());
     assert!(a.w.net.edge_len[xm as usize] > 3900.0, "joined over M");
-    assert_eq!(a.w.net.station_data(s).unwrap().at.axis, [Some(PlatformAt::On { piece: xm, key, mid, face: 0 }), None]);
+    assert_eq!(a.w.net.station_data(s).unwrap().at, PlatformsAt(vec![PlatformAt::On { piece: xm, key, mid, face: 0 }]));
 }
 
 /// A by-axis station at M, the joint of X - M - Y, with what each of its platforms serves.
@@ -410,13 +410,13 @@ fn t4770_a_way_change_pins_a_node_station_and_undo_gives_it_back() {
 fn t4770_aa_through_an_anchor_with_a_two_way_line() {
     let Scene { mut a, w, e, xm, .. } = scene(true);
     let at = a.w.net.anchor_at(xm, 1000.0, 0);
-    let s = anchor(&mut a, xm, 1000.0, 0, at);
+    let s = anchor(&mut a, xm, 1000.0, 0, at.clone());
     let l = line(&mut a, &[w, s, e]);
     assert!(runs(&a, l) && !a.w.net.leg_stop(s));
     assert_eq!(a.set_tracks_way(&[xm], &[slot(&a, xm, WAY_BA)], &[WAY_AB]), 0, "{}", a.issues());
     assert!(runs(&a, l), "the line still runs");
     assert!(a.w.net.leg_stop(s) && a.w.net.way_limited(s), "every track east: a one-way station");
-    assert_eq!(a.w.net.station_data(s).unwrap().at.axis, at, "both platforms where they were");
+    assert_eq!(a.w.net.station_data(s).unwrap().at, at, "both platforms where they were");
 }
 
 /// T-4770 (choice 3): a one-track station on the westbound track, at M by the axis and as an anchor, that track
@@ -440,7 +440,7 @@ fn t4770_a_one_track_platform_stays_through_a_way_change() {
         assert_eq!(d.one, 1, "{kind}: named for the way its track runs");
         assert_eq!(a.w.net.served_ways(s), 1, "{kind}: east");
         assert_eq!(a.w.net.node_platforms(s).map(|x| x.0).collect::<Vec<_>>(), before, "{kind}: the same platform");
-        assert!(matches!(d.at.axis, [Some(PlatformAt::On { .. } | PlatformAt::Slot(_)), None]), "{kind}: {:?}", d.at);
+        assert!(matches!(d.at.as_slice(), [PlatformAt::On { .. } | PlatformAt::Slot(_)]), "{kind}: {:?}", d.at);
         let t = a.w.net.piece_tracks(xm).find(|&t| a.w.net.track(t).key == west_key).unwrap();
         assert_eq!(a.w.net.platform_on(s, t), Some(before[0]), "{kind}: on its track");
     }
@@ -614,7 +614,7 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
             d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
             assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
         }
-        let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![PlatformAt::Slot(1), PlatformAt::Slot(2)] };
+        let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3), PlatformAt::Slot(1), PlatformAt::Slot(2)]);
         let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
         assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
         assert_eq!(a.w.net.node_platforms(m).count(), 4);
@@ -650,7 +650,7 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
             d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
             assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
         }
-        let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![] };
+        let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3)]);
         let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
         assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
         assert_eq!(a.delete_tracks(&[xm, my], &[1, 1]), 0, "bare track 1 goes straight through: {}", a.issues());
@@ -669,4 +669,155 @@ fn t4797_one_track_of_four_removed_a_station_keeps_the_rest() {
     assert_eq!(a.delete_tracks(&[e, e], &[0, 2]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_recs[e as usize].recs().len(), 2);
     assert_ne!(a.delete_tracks(&[e, e], &[0, 0]), 0, "the same track twice is refused");
+}
+
+/// T-5041: removing the sole reverse-direction track from a 3-platform station (pinned node station and anchor) keeps
+/// both surviving platforms instead of dropping the second one (old `at.extra.clear()` bug), round-trips through save,
+/// and undoes to the bit.
+#[test]
+fn t5041_removing_track_from_three_platform_station_keeps_other_two() {
+    use crate::track::net::{Join, PlatformAt, PlatformsAt, StationData, Tracks};
+    use crate::track::tracks::TrackRec;
+    // 1. Pinned node station on 3 tracks [WAY_AB, WAY_AB, WAY_BA]: removing slot 2 (the only WAY_BA track) keeps slots 0 & 1
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let from = node_near(&a, 2000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, from), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let (x, m, y) = (node_near(&a, 0.0, 0.0), node_near(&a, 2000.0, 0.0), node_near(&a, 4000.0, 0.0));
+    let (xm, my) = (piece(&a, x, m, 2), piece(&a, m, y, 2));
+    for e in [xm, my] {
+        let mut d = a.w.net.edge_data(e).unwrap();
+        d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    }
+    let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(2), PlatformAt::Slot(1)]);
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_platforms(m).count(), 3);
+    let before = a.save();
+    {
+        let mut ops: Vec<Op> = [xm, my]
+            .into_iter()
+            .map(|e| {
+                let mut d = a.w.net.edge_data(e).unwrap();
+                d.tracks = d.tracks.without(&[2], a.w.net.right_hand);
+                Op::Edge { id: e, data: Some(d) }
+            })
+            .collect();
+        a.removed_slot_stations(&[(xm, vec![2]), (my, vec![2])], &[], &mut ops).unwrap();
+        assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
+    }
+    assert_eq!(a.w.net.node_platforms(m).count(), 2, "both surviving platforms kept");
+    let mut slots: Vec<u8> = a.w.net.station_data(m).unwrap().at.iter().map(|p| p.place()).collect();
+    slots.sort();
+    assert_eq!(slots, [0, 1]);
+    let saved = a.save();
+    let (back, unread) = crate::track::save::decode_read(&saved).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.node_platforms(m).count(), 2);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before);
+
+    // 2. Anchor station on 3 tracks [WAY_AB, WAY_AB, WAY_BA]: removing slot 2 keeps the other 2 platforms
+    let mut b = api(true);
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+    let e = piece(&b, node_near(&b, 0.0, 0.0), node_near(&b, 4000.0, 0.0), 2);
+    let mut d = b.w.net.edge_data(e).unwrap();
+    d.tracks = Tracks::from_recs((0..3).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+    assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
+    let s = anchor(&mut b, e, 2000.0, 0, PlatformsAt((0..3).map(|k| PlatformAt::On { piece: e, key: k, mid: 2000.0, face: 0 }).collect()));
+    assert_eq!(b.w.net.node_platforms(s).count(), 3);
+    let before = b.save();
+    {
+        let mut d = b.w.net.edge_data(e).unwrap();
+        d.tracks = d.tracks.without(&[2], b.w.net.right_hand);
+        assert_eq!(b.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", b.issues());
+    }
+    assert_eq!(b.w.net.node_platforms(s).count(), 2, "anchor keeps both surviving platforms");
+    let mut keys: Vec<u8> = b.w.net.station_data(s).unwrap().at.iter().map(|p| p.place()).collect();
+    keys.sort();
+    assert_eq!(keys, [0, 1]);
+    let saved = b.save();
+    let (back, unread) = crate::track::save::decode_read(&saved).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.node_platforms(s).count(), 2);
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(b.save(), before);
+}
+
+/// T-5041: removing one track at a double-track anchor station keeps it as a passing place (two platforms on the
+/// surviving single track, `!no_passing`, matching node stations), adding a track back spreads platforms onto both
+/// tracks again, and a 1-platform anchor stays non-passing. Also checks `set_station` refuses `one != 0` with 2+ tracks.
+#[test]
+fn t5041_removing_track_at_double_track_anchor_keeps_passing_place() {
+    use crate::track::net::{Issue, PlatformAt, PlatformsAt, StationData};
+    // 1. Double-track anchor: removing 1 track leaves 2 platforms on the surviving track (passing place); adding a track back restores 2 distinct tracks
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0), 2);
+    let at = a.w.net.anchor_at(e, 2000.0, 0);
+    let s = anchor(&mut a, e, 2000.0, 0, at);
+    assert_eq!(a.w.net.node_platforms(s).count(), 2);
+    assert_eq!(a.w.net.station_one(s), 0);
+    let before = a.save();
+
+    {
+        let mut d = a.w.net.edge_data(e).unwrap();
+        let kept_key = d.tracks.recs()[0].key;
+        d.tracks = d.tracks.keep_one(kept_key, 3).unwrap();
+        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+    }
+    assert_eq!(a.w.net.node_tracks(s), 1);
+    assert_eq!(a.w.net.node_platforms(s).count(), 2, "double-track anchor keeps two platforms on surviving single track");
+    assert_eq!(a.w.net.station_one(s), 0);
+    assert!(!a.w.net.no_passing(s), "anchor stays a passing place");
+    let kept_key = a.w.net.edge_recs[e as usize].recs()[0].key;
+    let keys_single: Vec<u8> = a.w.net.station_data(s).unwrap().at.iter().map(|p| p.place()).collect();
+    assert_eq!(keys_single, vec![kept_key, kept_key]);
+    // Save/load round-trips as a passing place
+    let saved = a.save();
+    let (back, unread) = crate::track::save::decode_read(&saved).unwrap();
+    assert_eq!(unread, 0);
+    assert_eq!(back.node_platforms(s).count(), 2);
+    assert!(!back.no_passing(s));
+    // Adding a track back spreads the passing loop onto both tracks
+    assert_eq!(a.add_track(&[e], 1), 0, "{}", a.issue_kinds());
+    let mut keys_double: Vec<u8> = a.w.net.station_data(s).unwrap().at.iter().map(|p| p.place()).collect();
+    keys_double.sort();
+    let mut rec_keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
+    rec_keys.sort();
+    assert_eq!(keys_double, rec_keys, "adding track back restores platforms on both tracks");
+    // Undo twice restores bit-exact pre-delete state
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.save(), before);
+
+    // 2. Single-platform anchor on double track: removing either track leaves a 1-platform non-passing stop
+    for del_slot in [0u8, 1] {
+        let mut b = api(true);
+        assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", b.issues());
+        let eb = piece(&b, node_near(&b, 0.0, 0.0), node_near(&b, 4000.0, 0.0), 2);
+        let at1 = b.w.net.anchor_at(eb, 2000.0, 1);
+        assert_eq!(at1.len(), 1);
+        let sb = anchor(&mut b, eb, 2000.0, 1, at1);
+        {
+            let mut d = b.w.net.edge_data(eb).unwrap();
+            let kept_key = d.tracks.recs()[1 - del_slot as usize].key;
+            d.tracks = d.tracks.keep_one(kept_key, 3).unwrap();
+            assert_eq!(b.run(Op::Edge { id: eb, data: Some(d) }), 0, "slot {del_slot}: {}", b.issues());
+        }
+        assert_eq!(b.w.net.node_platforms(sb).count(), 1, "slot {del_slot}: 1-track anchor keeps 1 platform");
+        assert!(b.w.net.no_passing(sb), "slot {del_slot}: 1-track anchor stays non-passing");
+    }
+
+    // 3. `set_station` refuses a non-zero `one` when `at` lists more than one platform
+    let bad = StationData {
+        at: PlatformsAt(vec![
+            PlatformAt::On { piece: e, key: 0, mid: 2000.0, face: 0 },
+            PlatformAt::On { piece: e, key: 1, mid: 2000.0, face: 0 },
+        ]),
+        one: 1,
+        ..a.w.net.station_data(s).unwrap()
+    };
+    assert_eq!(a.w.net.set_station(s, Some(bad)), Err(Issue::OneTrackHere { node: s }));
 }

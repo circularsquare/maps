@@ -44,13 +44,14 @@ fn anchor(a: &mut TrackApi, e: u32, mid: f64) -> u32 {
     let s = a.w.net.alloc_node();
     assert_eq!(a.run(Op::Node { id: s, data: Some(crate::track::net::NodeData { x: px, y: py, level: Lv::of(0), flying: false }) }), 0);
     let at = a.w.net.anchor_at(e, mid, 0);
-    let st = StationData { platform: 200, name: "A".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
+    let st = StationData { platform: 200, name: "A".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: s, data: Some(st) }), 0, "{}", a.issues());
     s
 }
-/// The places stop node `n`'s two axis platforms name.
+/// The places stop node `n`'s two platforms name.
 fn places(a: &TrackApi, n: u32) -> [u8; 2] {
-    a.w.net.station_data(n).unwrap().at.axis.map(|p| p.expect("both platforms").place())
+    let at = a.w.net.station_data(n).unwrap().at;
+    [at[0].place(), at[1].place()]
 }
 
 /// Doubles W (0, 0) - X - M - Y - E (8000, 0), 2 km each, stations at W, M and E, single track X - Y bowed north (so X
@@ -140,8 +141,8 @@ fn t4771_pieces_joined_rename_an_anchor_s_picks() {
     let (mut ops, _) = a.unjoin_near(wm, 1990.0, 50.0).expect("W - M and C - M join across M");
     let planned = crate::track::world::last_line_mut(&mut ops, l).and_then(|d| d.clone()).map(|d| d.plats);
     assert_eq!(a.run(Op::Batch(ops)), 0, "{}", a.issues());
-    let joined = a.w.net.station_data(s).unwrap().at.axis;
-    assert!(joined.iter().all(|p| matches!(p, Some(PlatformAt::On { piece, .. }) if *piece == wm)), "on the joined piece: {joined:?}");
+    let joined = a.w.net.station_data(s).unwrap().at;
+    assert!(joined.iter().all(|p| matches!(p, PlatformAt::On { piece, .. } if *piece == wm)), "on the joined piece: {joined:?}");
     let now = places(&a, s);
     // (T-4772: the edit then sets the picks from where the line stops, here none: a way has one platform at S)
     assert_eq!(planned, Some(vec![(s, 1, now[0]), (s, 0, now[1])]), "from {picks:?}");
@@ -178,9 +179,9 @@ pub(super) fn anchor_on_every_track(a: &mut TrackApi, e: u32, mid: f64) -> u32 {
     let s = anchor(a, e, mid);
     let mut d = a.w.net.station_data(s).unwrap();
     let held: Vec<u8> = d.at.all().map(|p| p.place()).collect();
-    let mid = match d.at.axis[0] { Some(PlatformAt::On { mid, .. }) => mid, _ => mid };
+    let mid = match d.at.first() { Some(PlatformAt::On { mid, .. }) => *mid, _ => mid };
     let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
-    d.at.extra = keys.into_iter().filter(|k| !held.contains(k)).map(|key| PlatformAt::On { piece: e, key, mid, face: 0 }).collect();
+    d.at.extend(keys.into_iter().filter(|k| !held.contains(k)).map(|key| PlatformAt::On { piece: e, key, mid, face: 0 }));
     assert_eq!(a.run(Op::Station { node: s, data: Some(d) }), 0, "{}", a.issues());
     assert_eq!(a.w.net.node_platforms(s).count(), a.w.net.edge_recs[e as usize].n() as usize, "a platform on every track");
     s

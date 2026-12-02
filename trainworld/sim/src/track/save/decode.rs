@@ -6,7 +6,7 @@ use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{
     app_entry, face_valid, EdgeData, GroupLook, Join, LineData, Network, NodeData, OuterGroup, PathEntry, PlatformAt,
-    StationData, Tracks, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
+    PlatformsAt, StationData, Tracks, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
 };
 use super::super::params::*;
 use super::super::twin::Twin;
@@ -747,8 +747,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 }
             }
             match node.and_then(|n| net.station_data(n).map(|d| (n, d))) {
-                Some((node, mut d)) if d.one == 0 && !extra.is_empty() => {
-                    d.at.extra = extra;
+                Some((node, mut d)) if !extra.is_empty() => {
+                    d.at.extend(extra);
                     net.set_station(node, Some(d)).map_err(|e| format!("{e:?}"))?;
                 }
                 _ => unknown += 1,
@@ -1384,6 +1384,7 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
             }
         }
     }
+    let mut by_node: Vec<(u32, Vec<PlatformAt>)> = vec![];
     for (k, which, bundle, slot, mm) in places {
         let node = station_nodes[k] as u32;
         let at = if bundle == 0 {
@@ -1391,12 +1392,19 @@ fn read_body(bytes: &[u8], r: &mut R, unknown: &mut usize, body: &mut u32) -> Re
         } else {
             edge_ids.get(bundle as usize - 1).and_then(|&e| net.edge_recs[e as usize].recs().get(slot as usize).map(|t| PlatformAt::On { piece: e, key: t.key, mid: mm as f64 / 1000.0, face: 0 }))
         };
-        match (at, net.station_data(node)) {
-            (Some(at), Some(mut d)) if d.one == 0 || d.one as usize == which + 1 => {
-                d.at.axis[which] = Some(at);
-                net.set_station(node, Some(d)).map_err(|e| format!("{e:?}"))?;
-            }
+        let one = net.station_one(node);
+        match at {
+            Some(at) if one == 0 || one as usize == which + 1 => match by_node.last_mut().filter(|x| x.0 == node) {
+                Some(x) => x.1.push(at),
+                None => by_node.push((node, vec![at])),
+            },
             _ => *unknown += 1,
+        }
+    }
+    for (node, list) in by_node {
+        if let Some(mut d) = net.station_data(node) {
+            d.at = PlatformsAt(list);
+            net.set_station(node, Some(d)).map_err(|e| format!("{e:?}"))?;
         }
     }
     Ok((net, n_nodes, n_edges, old_links))

@@ -340,7 +340,7 @@ fn t4819_a_one_way_stop_keeps_its_way_when_its_piece_joins_the_other_way() {
     terminals_at_dead_ends(&mut w);
     let (px, py, _) = crate::track::geom::pos_at(w.net.edge_pieces(cm), 1000.0);
     let s = node(&mut w, px, py, 0);
-    let st = crate::track::net::StationData { platform: 200, name: "A".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: w.net.anchor_at(cm, 1000.0, 0).into(), id: None };
+    let st = crate::track::net::StationData { platform: 200, name: "A".into(), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at: w.net.anchor_at(cm, 1000.0, 0), id: None };
     w.apply(Op::Station { node: s, data: Some(st) }).unwrap();
     let mut a = api(w);
     let id = clicked(&mut a, &[wn, s, c]);

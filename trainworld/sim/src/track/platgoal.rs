@@ -214,7 +214,7 @@ impl Network {
     /// The key a line's pick names platform `id` of station `n` by (`PlatformAt::place`); None where its record names no
     /// track (a station by the node's axis, where a way has one platform).
     pub fn platform_place(&self, n: u32, id: PlatformId) -> Option<u8> {
-        self.node_platforms(n).find(|x| x.0 == id).and_then(|x| x.1.at).map(|a| a.place())
+        self.node_platforms(n).find(|x| x.0 == id).and_then(|x| x.1.at()).map(|a| a.place())
     }
 
     /// The key of the platform a train arriving at station `n` from `side` on track `t` stops at, where `n`'s platforms
@@ -268,7 +268,7 @@ impl Network {
             return out;
         }
         for (_, p) in self.node_platforms(n) {
-            if let Some(a) = p.at {
+            if let Some(a) = p.at() {
                 let place = a.place();
                 if !out.contains(&place) {
                     out.push(place);

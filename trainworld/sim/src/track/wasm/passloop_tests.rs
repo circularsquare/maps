@@ -44,7 +44,7 @@ fn drawn_loops(a: &mut TrackApi, st: &[u32]) {
         let mut d = a.w.net.station_data(m).unwrap();
         let (e, mid) = a.w.net.anchor_of(m).unwrap();
         d.one = 0;
-        d.at.axis = a.w.net.anchor_at(e, mid, 0);
+        d.at = a.w.net.anchor_at(e, mid, 0);
         assert_eq!(a.run(Op::Station { node: m, data: Some(d) }), 0, "{}", a.issues());
         assert!(wants_loop(&a.w.net, m));
     }
@@ -85,7 +85,7 @@ fn the_station_tool_lays_the_loop() {
         assert_eq!(net.edge_recs[e as usize].n(), 2, "two tracks");
         assert!((len - (200.0 + 2.0 * RUN_OUT_M)).abs() < 2.5, "platform and run-out: {len}");
         assert!((mid - len / 2.0).abs() < 2.5, "{mid} of {len}");
-        let keys: Vec<u8> = net.station_data(m).unwrap().at.axis.iter().flatten().map(|p| p.place()).collect();
+        let keys: Vec<u8> = net.station_data(m).unwrap().at.all().map(|p| p.place()).collect();
         assert!(keys.len() == 2 && keys[0] != keys[1], "a platform on each track: {keys:?}");
         assert!(!wants_loop(net, m));
     }
@@ -110,7 +110,7 @@ fn on_built_track_the_loop_waits_for_construct() {
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let (e, _) = a.w.net.anchor_of(m).unwrap();
     assert!(!a.w.net.edge_recs[e as usize].any_planned());
-    let keys: Vec<u8> = a.w.net.station_data(m).unwrap().at.axis.iter().flatten().map(|p| p.place()).collect();
+    let keys: Vec<u8> = a.w.net.station_data(m).unwrap().at.all().map(|p| p.place()).collect();
     assert!(keys.len() == 2 && keys[0] != keys[1], "{keys:?}");
 }
 

@@ -411,7 +411,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
             }
         }
     }
-    let extra = net.node_platforms(n).any(|x| x.1.way == super::net::PlatformWay::Extra);
+    let extra = net.node_platforms(n).count() > 2;
     if extra || d.tracks.n() == 1 && (net.station_upgrades(n) & PASSING != 0 || net.node_platforms(n).count() > 1) {
         return Err(Unmerged::Platforms);
     }
@@ -469,7 +469,7 @@ pub fn merge_ops(net: &Network, m: &Merge) -> Vec<Op> {
         }
     }
     if let Some(mut sd) = net.station_data(n) {
-        sd.at.axis = net.anchor_laid_on(&m.joined.tracks, m.th, keep, m.mid, sd.one, false);
+        sd.at = net.anchor_laid_on(&m.joined.tracks, m.th, keep, m.mid, sd.one, false);
         ops.push(Op::Station { node: n, data: Some(sd) });
     }
     // the part of the joined piece an old entry's part is: along its own piece's direction, then the joined one's;

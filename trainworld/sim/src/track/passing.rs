@@ -296,7 +296,7 @@ impl TrackWorld {
                     let face = if !faced { 0 } else if island { toward } else { (FACE_LEFT | FACE_RIGHT) ^ toward };
                     extra.push(PlatformAt::On { piece: e, key, mid, face: net.face_on_piece(e, mid, face) });
                 }
-                at.extra.extend(extra);
+                at.extend(extra);
             }
             None => {
                 // by the node's axis today: each platform onto the slot of the track it serves, moved past a track added on
@@ -312,22 +312,24 @@ impl TrackWorld {
                     let s = if as_is { a as usize } else { old - 1 - a as usize };
                     axis(s + *left as usize)
                 };
-                let slots = net.axis_platform_slots(n);
                 let fresh: Vec<PlatformAt> = keys.iter().map(|&(_, s)| PlatformAt::Slot(axis(s))).collect();
-                if slots.iter().any(|s| s.is_none()) {
-                    return Err(here);
-                }
-                let mut extra: Vec<PlatformAt> = sd
-                    .at
-                    .extra
-                    .iter()
-                    .map(|p| match *p {
-                        PlatformAt::Slot(a) => PlatformAt::Slot(moved(a)),
-                        other => other,
-                    })
-                    .collect();
-                extra.extend(fresh);
-                at = PlatformsAt { axis: slots.map(|s| s.map(|a| PlatformAt::Slot(moved(a)))), extra };
+                let mut list: Vec<PlatformAt> = if !sd.at.is_empty() {
+                    sd.at
+                        .iter()
+                        .map(|p| match *p {
+                            PlatformAt::Slot(a) => PlatformAt::Slot(moved(a)),
+                            other => other,
+                        })
+                        .collect()
+                } else {
+                    let slots = net.axis_platform_slots(n);
+                    if slots.iter().any(|s| s.is_none()) {
+                        return Err(here);
+                    }
+                    slots.into_iter().flatten().map(|a| PlatformAt::Slot(moved(a))).collect()
+                };
+                list.extend(fresh);
+                at = PlatformsAt(list);
                 let (old_c, cnt, l) = (old, *count, *left);
                 super::world::plats_renamed(net, &mut ops, |m, side, s| {
                     if m != n {

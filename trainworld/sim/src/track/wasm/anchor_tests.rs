@@ -80,7 +80,7 @@ fn t4037_anchor_placed_stops_turns_and_undoes() {
     let (on, mid) = net.anchor_of(m).unwrap();
     assert!(on == piece && (mid - 2000.0).abs() < 2.1, "{mid}");
     assert_eq!(net.node_tracks(m), 2);
-    assert_eq!(net.station_platforms(m).iter().flatten().count(), 2, "a platform on each track");
+    assert_eq!(net.node_platforms(m).count(), 2, "a platform on each track");
     assert_eq!(parts_on(net.line_path(l), piece), [0, 1], "the line over it in parts");
     assert!(line_ok(&a, l));
     assert_eq!(a.add_stop(l, m), 0, "{}", a.issues());
@@ -355,7 +355,7 @@ fn t4517_two_islands_on_four_tracks_keep_every_platform() {
 
     let on = |i: usize| PlatformAt::On { piece: e, key: keys[i], mid, face: 0 };
     let d = a.w.net.station_data(m).unwrap();
-    let at = PlatformsAt { axis: [Some(on(0)), Some(on(1))], extra: vec![on(2), on(3)] };
+    let at = PlatformsAt(vec![on(0), on(1), on(2), on(3)]);
     assert_eq!(a.run(Op::Station { node: m, data: Some(StationData { at: at.clone(), ..d }) }), 0, "{}", a.issues());
     let net = &a.w.net;
     let ids: Vec<u32> = net.node_platforms(m).map(|x| x.0 .0).collect();
@@ -395,9 +395,6 @@ fn t4517_two_islands_on_four_tracks_keep_every_platform() {
     assert_eq!(a.redo(), 0);
     assert_eq!(bytes(&a), four);
     assert_eq!(a.w.net.station_data(m).unwrap().at, at);
-    // one platform through the station's own way takes the rest away
-    let d = a.w.net.station_data(m).unwrap();
-    assert!(a.w.net.set_station(m, Some(StationData { one: 1, ..d })).is_err(), "more platforms and one way: refused");
 }
 
 /// T-4517 review: a built anchor of four platforms on four tracks (axis pair, then two extra) on a piece, its keys and middle.
@@ -421,7 +418,7 @@ fn four_platform_anchor() -> (TrackApi, u32, u32, f64, Vec<u8>) {
     let keys: Vec<u8> = a.w.net.edge_recs[e as usize].recs().iter().map(|r| r.key).collect();
     let on = |i: usize| PlatformAt::On { piece: e, key: keys[i], mid, face: 0 };
     let d = a.w.net.station_data(m).unwrap();
-    let at = PlatformsAt { axis: [Some(on(0)), Some(on(1))], extra: vec![on(2), on(3)] };
+    let at = PlatformsAt(vec![on(0), on(1), on(2), on(3)]);
     assert_eq!(a.run(Op::Station { node: m, data: Some(StationData { at, ..d }) }), 0, "{}", a.issues());
     (a, m, e, mid, keys)
 }
@@ -485,7 +482,7 @@ fn t4517_a_platform_place_that_does_not_resolve_is_unread() {
     four[p + 8] = 100; // the first place's slot: no such track
     let (net, unread) = crate::track::save::decode_read(&four).unwrap();
     assert_eq!(unread, 1);
-    assert_eq!(net.station_data(m).unwrap().at.extra.len(), 1);
+    assert_eq!(net.station_data(m).unwrap().at.len(), 3);
 }
 
 /// T-4870: the delete tool's ghost (`removal_spans`) is what its click removes. On the anchor's piece (whole, or picked
@@ -681,7 +678,7 @@ fn t5164_single_track_removal_one_side_of_node_station() {
         d.tracks = Tracks::from_recs((0..4).map(|s| TrackRec { key: s as u8, way: [WAY_AB, WAY_AB, WAY_BA, WAY_BA][s], partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
         assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
     }
-    let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(3))], extra: vec![] };
+    let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(3)]);
     let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own: String::new(), road: None, at, id: None };
     assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
     let start = bytes(&a);

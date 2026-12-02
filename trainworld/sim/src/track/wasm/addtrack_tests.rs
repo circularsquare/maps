@@ -410,26 +410,23 @@ fn anchor_on_built_single() -> (TrackApi, u32, u32, u32) {
     (a, p, m, l)
 }
 
-fn platform_keys(a: &TrackApi, m: u32) -> [Option<u8>; 2] {
-    a.w.net.station_data(m).unwrap().at.axis.map(|x| match x { Some(PlatformAt::On { key, .. }) => Some(key), _ => None })
+fn platform_keys(a: &TrackApi, m: u32) -> Vec<u8> {
+    a.w.net.station_data(m).unwrap().at.all().filter_map(|x| match x { PlatformAt::On { key, .. } => Some(*key), _ => None }).collect()
 }
 
-/// T-4628 (release findings, T-4520): a one-track anchor on built single track keeps its platform on the one track
-/// through Add a track, and at Construct takes the track running the way its trains go (`anchor_at`), whichever side
-/// the new track went.
+/// T-4628, T-5041: a one-track anchor on built single track keeps its platform on its original track through Add a track
+/// and Construct, and its derived `station_one` matches that track's new way, whichever side the new track went.
 #[test]
 fn t4628_a_one_track_anchor_takes_the_track_of_its_way_at_construct() {
     for side in [1, -1] {
         let (mut a, p, m, l) = anchor_on_built_single();
-        let one = a.w.net.station_data(m).unwrap().one;
-        assert_eq!(platform_keys(&a, m), if one == 1 { [Some(0), None] } else { [None, Some(0)] });
+        assert_eq!(platform_keys(&a, m), vec![0]);
         assert_eq!(a.add_track(&[p], side), 0, "side {side}: {}", a.issue_kinds());
         assert_eq!(a.construct_all(), 0, "side {side}: {}", a.issue_kinds());
-        let (e, mid) = a.w.net.anchor_of(m).unwrap();
-        assert_eq!(a.w.net.station_data(m).unwrap().at.axis, a.w.net.anchor_at(e, mid, one), "side {side}");
-        // platform 0 carries trains along the station's axis: on the track running that way
-        let key = platform_keys(&a, m).into_iter().flatten().next().unwrap();
-        let slot = a.w.net.edge_recs[p as usize].slot_of(key).unwrap() as usize;
+        let keys = platform_keys(&a, m);
+        assert_eq!(keys, vec![0], "side {side}: platform stays on its original track");
+        let one = a.w.net.station_one(m);
+        let slot = a.w.net.edge_recs[p as usize].slot_of(keys[0]).unwrap() as usize;
         let along = (a.w.net.node_heading[m as usize].cos() > 0.0) == (one == 1);
         assert_eq!(a.w.net.slot_ways(p)[slot], if along { WAY_AB } else { WAY_BA }, "side {side}");
         assert!(a.w.svc.lines[l as usize].running && runs(&a, l), "side {side}");

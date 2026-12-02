@@ -53,7 +53,7 @@ impl TrackApi {
         let any_faced = (0..net.node_count() as u32).any(|n| {
             net.node_ok(n)
                 && net.station_built(n)
-                && net.node_platforms(n).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { face, .. }) if face & FACE_SIDES != 0))
+                && net.node_platforms(n).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { face, .. }) if face & FACE_SIDES != 0))
         });
         if !any_faced {
             return vec![];
@@ -77,7 +77,7 @@ impl TrackApi {
                 }
                 anchors.push((e, mid, net.platform_len(m) as f64));
                 for (pid, p) in net.node_platforms(m) {
-                    let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at else { continue };
+                    let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at() else { continue };
                     if piece == e && face & FACE_SIDES != 0 {
                         plats.push((pid, piece, key, net.face_on_piece(piece, pm, face) & FACE_SIDES));
                     }
@@ -122,7 +122,7 @@ impl TrackApi {
             let (e, _) = net.anchor_of(node)?;
             let key = net.edge_recs.get(e as usize)?.recs().get(slot as usize)?.key;
             net.node_platforms(node)
-                .find(|(_, p)| matches!(p.at, Some(PlatformAt::On { piece, key: k, face, .. }) if piece == e && k == key && face & FACE_SIDES != 0))
+                .find(|(_, p)| matches!(p.at(), Some(PlatformAt::On { piece, key: k, face, .. }) if piece == e && k == key && face & FACE_SIDES != 0))
                 .map(|(pid, _)| pid)
         };
         for w in self.station_wedges().chunks_exact(5) {

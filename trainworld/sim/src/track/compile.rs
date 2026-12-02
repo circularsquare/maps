@@ -284,6 +284,33 @@ impl Network {
         ways
     }
 
+    /// Way (`WAY_*`) of one `slot` on piece `e` (`slot_ways(e)[slot]` without allocating).
+    pub fn slot_way(&self, e: u32, slot: usize) -> u8 {
+        let t = &self.edge_recs[e as usize];
+        let recs = t.recs();
+        let n = recs.len();
+        if slot >= n {
+            return 0;
+        }
+        if n == 1 {
+            return match self.edge_way(e) {
+                1 => WAY_AB,
+                2 => WAY_BA,
+                _ => WAY_AB | WAY_BA,
+            };
+        }
+        if t.holds(slot) {
+            return WAY_AB | WAY_BA;
+        }
+        let r = &recs[slot];
+        if !r.set {
+            if let Some(v) = self.voted_ways(e) {
+                return v[slot];
+            }
+        }
+        if r.way != 0 { r.way } else { default_way(n, slot, self.right_hand) }
+    }
+
     /// `slot_ways` from the records alone, as laid (no way taken from connections): what prices, saves and the ways pass
     /// itself read (T-4775). The ways as laid, held ones their own, are `Tracks::ways`.
     pub fn laid_ways(&self, e: u32) -> Vec<u8> {

@@ -175,7 +175,7 @@ impl TrackApi {
         let net = &self.w.net;
         let Some((e, _)) = net.anchor_of(node) else { return vec![] };
         let recs = &net.edge_recs[e as usize];
-        let mut out: Vec<u8> = net.node_platforms(node).filter_map(|(_, p)| match p.at {
+        let mut out: Vec<u8> = net.node_platforms(node).filter_map(|(_, p)| match p.at() {
             Some(PlatformAt::On { piece, key, face, .. }) if piece == e && !crate::track::net::face_blueprint(face) => recs.slot_of(key),
             _ => None,
         }).collect();
@@ -202,7 +202,7 @@ impl TrackApi {
         }
         let Some((e, _)) = net.anchor_of(node) else { return vec![] };
         let recs = &net.edge_recs[e as usize];
-        let mut out: Vec<u8> = net.node_platforms(node).filter_map(|(_, p)| match p.at {
+        let mut out: Vec<u8> = net.node_platforms(node).filter_map(|(_, p)| match p.at() {
             Some(PlatformAt::On { piece, key, face, .. }) if piece == e && crate::track::net::face_blueprint(face) => recs.slot_of(key),
             _ => None,
         }).collect();
@@ -228,7 +228,7 @@ impl TrackApi {
         let mut by_slot: Vec<(u8, u8)> = vec![];
         let mut on_single = 0usize;
         for (_, p) in net.node_platforms(node) {
-            let Some(PlatformAt::On { piece, key, mid, face }) = p.at else { continue };
+            let Some(PlatformAt::On { piece, key, mid, face }) = p.at() else { continue };
             if piece != e || crate::track::net::face_blueprint(face) {
                 continue;
             }
@@ -1051,7 +1051,7 @@ impl TrackApi {
             return self.part_platforms(e, mid, &across::slots_of(pick.mask), pick.faces).0;
         }
         let net = &self.w.net;
-        let Some(pt) = pick.pt.filter(|_| net.edge_ok(e)) else { return net.anchor_at(e, mid, one).into() };
+        let Some(pt) = pick.pt.filter(|_| net.edge_ok(e)) else { return net.anchor_at(e, mid, one) };
         let recs = net.edge_recs[e as usize].recs();
         let n = recs.len();
         // (T-5034: read where the pointer is, not at the platforms' middle, which a join takes from the station)
@@ -1071,14 +1071,12 @@ impl TrackApi {
         };
         // T-4691: one platform on a piece with ways of its own is on the track under the pointer (`one_at` chose `one` so)
         if pick.template == TEMPLATE_SINGLE {
-            if let Some((c, key)) = self.own_way_pick(e, mid, pt).filter(|x| x.0 == one) {
-                let mut at = [None; 2];
-                at[c as usize - 1] = Some(PlatformAt::On { piece: e, key, mid, face: 0 });
-                return faced(at.into(), 0, 1);
+            if let Some((_, key)) = self.own_way_pick(e, mid, pt).filter(|x| x.0 == one) {
+                return faced(PlatformsAt(vec![PlatformAt::On { piece: e, key, mid, face: 0 }]), 0, 1);
             }
         }
         if n < 3 {
-            return faced(net.anchor_at(e, mid, one).into(), 0, n);
+            return faced(net.anchor_at(e, mid, one), 0, n);
         }
         let c = if pick.template == TEMPLATE_SINGLE { 1 } else { (pick.count as usize).clamp(2, MAX_TRACKS) }.min(n);
         let first = ((u + 1.0 - c as f64 / 2.0).floor().max(0.0) as usize).min(n - c);
@@ -1086,7 +1084,8 @@ impl TrackApi {
         let th = geom::pos_at(net.edge_pieces(e), mid.clamp(0.0, net.edge_len[e as usize])).2;
         let axis = window_axis(&window, &net.slot_ways(e), crate::track::net::one_for_travel(th), net.right_hand);
         let on = |s: usize| PlatformAt::On { piece: e, key: recs[s].key, mid, face: 0 };
-        faced(PlatformsAt { axis: axis.map(|s| s.map(on)), extra: window.iter().copied().filter(|&s| !axis.contains(&Some(s))).map(on).collect() }, first, c)
+        let list: Vec<PlatformAt> = axis.into_iter().flatten().chain(window.iter().copied().filter(|&s| !axis.contains(&Some(s)))).map(on).collect();
+        faced(PlatformsAt(list), first, c)
     }
 
     /// T-3976: `at` with each platform on piece `e` given `face(slot)` (its track's slot, the piece's own left and right),
@@ -1186,13 +1185,7 @@ impl TrackApi {
             }
         }
         let mut at = old.at.clone();
-        for k in 0..2 {
-            if at.axis[k].is_none() && !new.is_empty() {
-                let i = want.axis[k].and_then(|w| new.iter().position(|p| key_of(p) == key_of(&w))).unwrap_or(0);
-                at.axis[k] = Some(new.remove(i));
-            }
-        }
-        at.extra.extend(new);
+        at.extend(new);
         Ok(Op::Station { node: m, data: Some(StationData { at, one: 0, ..old }) })
     }
 

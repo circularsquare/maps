@@ -44,18 +44,10 @@ fn fixture(single: bool, curved: bool) -> (TrackWorld, u32, f64) {
 /// (at most two) with their middle at chainage `mid`. T-4037: in the same edit the paths of the lines over the piece
 /// are written in parts at the new cut (`cut_path`), as a split rewrites them.
 pub(crate) fn anchor(w: &mut TrackWorld, m: u32, e: u32, mid: f64, keys: &[u8], len: u16) -> Result<(), String> {
-    use crate::track::net::{path_edge, PlatformAt, StationData};
-    let mut at = [None; 2];
-    for (k, &key) in keys.iter().enumerate() {
-        at[k] = Some(PlatformAt::On { piece: e, key, mid, face: 0 });
-    }
-    // one track: the way that track serves (`anchor_at`), else eastward
-    let on = |o: u8| w.net.anchor_at(e, mid, o)[o as usize - 1] == at[0];
-    let one = if keys.len() == 1 { if on(1) || !on(2) { 1 } else { 2 } } else { 0 };
-    if one == 2 {
-        at = [None, at[0]];
-    }
-    let data = StationData { platform: len, name: format!("S{m}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: at.into(), id: None };
+    use crate::track::net::{path_edge, PlatformAt, PlatformsAt, StationData};
+    let at: Vec<PlatformAt> = keys.iter().map(|&key| PlatformAt::On { piece: e, key, mid, face: 0 }).collect();
+    let one = if keys.len() == 1 { 1 } else { 0 };
+    let data = StationData { platform: len, name: format!("S{m}"), named: false, built: true, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: PlatformsAt(at), id: None };
     let net = &w.net;
     let k = net.anchors_on(e).filter(|&a| net.anchor_of(a).is_some_and(|x| x.1 < mid)).count() as u32;
     let mut ops = vec![Op::Station { node: m, data: Some(data) }];
@@ -352,7 +344,7 @@ fn t4035_anchor_saved_and_loaded() {
     assert_eq!(unread, 0, "nothing unread");
     let mut back = TrackWorld::new(net);
     back.reload();
-    assert_eq!(back.net.station_platforms(m).map(|p| p.and_then(|p| p.at)), cut.net.station_platforms(m).map(|p| p.and_then(|p| p.at)));
+    assert_eq!(back.net.station_data(m).map(|d| d.at), cut.net.station_data(m).map(|d| d.at));
     assert_eq!(exact(&back), exact(&cut));
     assert_eq!(super::super::save::encode(&back.net), bytes);
 }

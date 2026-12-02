@@ -325,14 +325,14 @@ fn t5066_face_blueprint_distinct_from_prefaces_and_preserved_by_anchor_followed(
     let m = anchors(&a)[0];
     assert_eq!(a.add_station_as(3, e, 2020.0, 0.0, 200, "B".into(), TEMPLATE_SINGLE, 2, 2020.0, -2.0 * k), 0, "{}", a.issues());
     let mut at = a.w.net.station_data(m).unwrap().at;
-    let bp_axis = at.axis.iter().position(|p| matches!(*p, Some(PlatformAt::On { face, .. }) if face_blueprint(face))).expect("blueprint in axis slot");
-    // Simulate the other axis slot's track disappearing so anchor_followed re-lays axis via anchor_laid
-    let other = 1 - bp_axis;
-    if let Some(PlatformAt::On { key, .. }) = &mut at.axis[other] {
+    let bp_idx = at.iter().position(|p| matches!(*p, PlatformAt::On { face, .. } if face_blueprint(face))).expect("blueprint platform");
+    // Simulate the other platform's track disappearing so anchor_followed drops it and keeps the blueprint platform
+    let other = 1 - bp_idx;
+    if let PlatformAt::On { key, .. } = &mut at[other] {
         *key = 99;
     }
     let followed = a.w.net.anchor_followed(e, 2000.0, 0, &at, false).expect("re-laid");
-    assert!(matches!(followed.axis[bp_axis], Some(PlatformAt::On { face, .. }) if face_blueprint(face)), "blueprint bit preserved: {:?}", followed.axis);
+    assert!(followed.iter().any(|p| matches!(*p, PlatformAt::On { face, .. } if face_blueprint(face))), "blueprint bit preserved: {:?}", followed);
 }
 
 /// T-5066 (review #2 finding 3): `add_station` (`old_pick`, `room == false`, `face == 0`) beside a constructed station
@@ -355,7 +355,7 @@ fn t5066_old_pick_add_station_on_built_station_lands_as_blueprint() {
     assert_eq!(a.station_slots(m), vec![0]);
     assert_eq!(a.station_planned_slots(m), vec![1]);
     for (_, p) in a.w.net.node_platforms(m) {
-        if let Some(PlatformAt::On { face, .. }) = p.at {
+        if let Some(PlatformAt::On { face, .. }) = p.at() {
             assert!(face_valid(face), "face must satisfy face_valid: {face:#x}");
             if face_blueprint(face) {
                 assert_ne!(face_plan(face), 0, "blueprint platform must have a planned side");
@@ -441,7 +441,7 @@ fn t5066_delete_blueprint_track_keeps_built_face0_platform_across_reload() {
     assert_eq!(a.set_station_tracks(sm, true), 0, "{}", a.issues());
     assert_eq!(a.set_tracks_way(&[e], &[1], &[3]), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
-    assert!(matches!(a.w.net.station_data(sm).unwrap().at.axis, [Some(PlatformAt::On { face: 0, .. }), None]));
+    assert!(matches!(a.w.net.station_data(sm).unwrap().at.as_slice(), [PlatformAt::On { face: 0, .. }]));
 
     // Line stopping at A, M, B
     let l1 = a.new_line_id();

@@ -265,9 +265,10 @@ pub struct StationData {
     pub berth: Option<[f64; 2]>,
     /// T-2871: when first constructed, as `EdgeData::day`.
     pub day: u32,
-    /// T-3332: a platform on one track only, 0 for both. On double track it serves one way, 1 trains
-    /// running along the node's axis (`Network::axis`), 2 against it, and trains the other way run past;
-    /// on single track (either value) it is a stop with no passing loop.
+    /// T-3332, T-5041: a platform on one track only, 0 for two or more. Stored only for legacy by-axis stations
+    /// (`at` empty: 1 along the fixed axis, 2 against it; on single track either value is a stop with no passing
+    /// loop). For by-track stations (`at` non-empty), derived by `Network::station_one` from the single platform's
+    /// track; `set_station` refuses a non-zero `one` when `at` has more than one platform (`Issue::OneTrackHere`).
     pub one: u8,
     /// T-3740: its fare zone, set by the player: 0 none, else the fare area's id (the fares'
     /// `zones`, the app's) << 8 | the zone number, 1-255.
@@ -278,8 +279,7 @@ pub struct StationData {
     /// T-3378: a BRT station: on no track, beside a road running on this heading (plane radians, the
     /// platform's axis). Only BRT lines stop there (`bus::reach`). None for every other station.
     pub road: Option<f64>,
-    /// T-4035: where each of its platforms lies by track, None for by the node's axis (`Platform::at`). T-4517: the two
-    /// the axis names (`one` says which exist) and any more, each by track.
+    /// T-4035, T-5041: where each of its platforms lies by track (flat list, empty for a legacy station by its node's axis).
     pub at: PlatformsAt,
     /// T-4043: the station the node is a stop node of. None: the node keeps the station it has, or a new one; Some: that
     /// station, made again if it is gone, the node leaving any other (a join, or an undo putting an id back). Only
@@ -293,18 +293,33 @@ pub struct StationData {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StationId(pub u32);
 
-/// T-4517: where a stop node's platforms lie (`StationData::at`): the two the node's axis names, along it then against
-/// it (None for one by the axis, or one it has none of), then the rest. A platform past the two always names its track,
-/// and a stop node has them only where it has both of the two (`one` 0): a one-track station is the one platform.
+/// T-4517, T-5041: where a stop node's platforms lie (`StationData::at`), one entry per platform track (flat list;
+/// empty for a legacy station stored by its node's axis).
 #[derive(Clone, Debug, PartialEq, Default)]
-pub struct PlatformsAt {
-    pub axis: [Option<PlatformAt>; 2],
-    pub extra: Vec<PlatformAt>,
+pub struct PlatformsAt(pub Vec<PlatformAt>);
+
+impl std::ops::Deref for PlatformsAt {
+    type Target = Vec<PlatformAt>;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
-impl From<[Option<PlatformAt>; 2]> for PlatformsAt {
-    fn from(axis: [Option<PlatformAt>; 2]) -> Self {
-        PlatformsAt { axis, extra: vec![] }
+impl std::ops::DerefMut for PlatformsAt {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl From<Vec<PlatformAt>> for PlatformsAt {
+    fn from(v: Vec<PlatformAt>) -> Self {
+        PlatformsAt(v)
+    }
+}
+
+impl FromIterator<PlatformAt> for PlatformsAt {
+    fn from_iter<T: IntoIterator<Item = PlatformAt>>(iter: T) -> Self {
+        PlatformsAt(iter.into_iter().collect())
     }
 }
 
@@ -331,13 +346,13 @@ impl PlatformsAt {
             }
         }
     }
-    /// Every place a platform names, the two first.
-    pub fn all(&self) -> impl Iterator<Item = &PlatformAt> {
-        self.axis.iter().flatten().chain(self.extra.iter())
+    /// Every place a platform names.
+    pub fn all(&self) -> std::slice::Iter<'_, PlatformAt> {
+        self.0.iter()
     }
     /// `all`, to change them (a piece cut, a track added, a frame converted).
-    pub fn all_mut(&mut self) -> impl Iterator<Item = &mut PlatformAt> {
-        self.axis.iter_mut().flatten().chain(self.extra.iter_mut())
+    pub fn all_mut(&mut self) -> std::slice::IterMut<'_, PlatformAt> {
+        self.0.iter_mut()
     }
 }
 
@@ -451,29 +466,32 @@ pub struct Station {
     pub road: Option<f64>,
 }
 
-/// T-3959 (01-model "Platform"): a platform edge of a station, on one track (an island is two, one on each track it
-/// serves; nothing tells it from side platforms yet). It lies centred on its stop node (from the node along its one
-/// piece at a track end), over `len` m, beside the track at that node that carries trains along the node's axis
-/// (`one_for_travel`), or against it: a double-track station has both, a one-track station (T-3332) one, a station on
-/// single track both (its passing loop, drawn, not yet track) or one (a stop where trains cannot pass). Naming its
-/// track by the axis holds only while a node has at most one track each way; where a way has more, `at` names the
-/// track (T-4035). T-4517: its id is its own (`PlatformId`), the node it stands at is `node`, and a station on 4
-/// tracks has four of them.
+/// T-3959 (01-model "Platform"), T-5041: a platform edge of a station, on one track (`PlatformPlace::Track`), or by its
+/// node's axis (`PlatformPlace::Axis`) for unpinned legacy node stations, ports, BRT stations, and stations without
+/// track. Its id is its own (`PlatformId`), the node it stands at is `node`, and a station on 4 tracks has four of them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Platform {
     pub node: u32,
     pub len: u16,
-    pub way: PlatformWay,
-    pub at: Option<PlatformAt>,
+    pub place: PlatformPlace,
 }
 
-/// T-4517: which of a stop node's platforms: the one beside the track along its axis, the one against it (the two a
-/// `StationData::one` names), or one of the rest, which always has `Platform::at`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum PlatformWay {
-    Along,
-    Against,
-    Extra,
+/// T-5041: where a platform stands: on a named track (`Track`), or by its node's axis (`Axis(false)` along the axis,
+/// `Axis(true)` against it) for unpinned legacy node stations, ports, BRT stations, and stations whose track was removed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PlatformPlace {
+    Track(PlatformAt),
+    Axis(bool),
+}
+
+impl Platform {
+    /// Its named track, or None for a legacy by-axis platform.
+    pub fn at(&self) -> Option<PlatformAt> {
+        match self.place {
+            PlatformPlace::Track(at) => Some(at),
+            PlatformPlace::Axis(_) => None,
+        }
+    }
 }
 
 /// T-3954: a line's return run routed through the network, kept with the line (`Network::line_back`): run 1's stop

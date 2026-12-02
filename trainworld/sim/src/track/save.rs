@@ -449,7 +449,7 @@ fn join_in(c: u64, unknown: &mut usize) -> Join {
 /// T-4771: the piece whose track keys stop node `n`'s platforms name (an anchor's), from its records alone, since a load's
 /// network is not derived yet.
 fn keyed_piece(net: &Network, n: u32) -> Option<u32> {
-    net.node_platforms(n).find_map(|x| match x.1.at {
+    net.node_platforms(n).find_map(|x| match x.1.at() {
         Some(PlatformAt::On { piece, .. }) => Some(piece),
         _ => None,
     })
@@ -469,7 +469,7 @@ fn plat_slot(net: &Network, n: u32, place: u8) -> Option<u8> {
 fn plat_place(net: &Network, n: u32, slot: u64) -> Option<u8> {
     match keyed_piece(net, n) {
         Some(e) => net.edge_ok(e).then(|| net.edge_recs[e as usize].recs().get(usize::try_from(slot).ok()?).map(|t| t.key)).flatten(),
-        None => u8::try_from(slot).ok().filter(|&s| net.node_platforms(n).any(|x| matches!(x.1.at, Some(PlatformAt::Slot(p)) if p == s))),
+        None => u8::try_from(slot).ok().filter(|&s| net.node_platforms(n).any(|x| matches!(x.1.at(), Some(PlatformAt::Slot(p)) if p == s))),
     }
 }
 

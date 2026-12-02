@@ -38,7 +38,7 @@ fn anchors(a: &TrackApi) -> Vec<u32> {
 fn anchor_faces(a: &TrackApi, m: u32) -> Vec<(u32, u16)> {
     let net = &a.w.net;
     net.node_platforms(m)
-        .filter_map(|(_, p)| match p.at {
+        .filter_map(|(_, p)| match p.at() {
             Some(PlatformAt::On { piece, mid, face, .. }) => Some((piece, net.face_on_piece(piece, mid, face) & FACE_SIDES)),
             _ => None,
         })

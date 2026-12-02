@@ -18,7 +18,7 @@ impl TrackApi {
             return 0;
         }
         if !one {
-            return self.station_one_op(node, StationData { one: 0, ..old });
+            return self.station_one_op(node, self.station_for_one(node, &old, 0));
         }
         if !self.one_fits(node) {
             return self.refuse(Issue::OneTrackHere { node });
@@ -26,18 +26,16 @@ impl TrackApi {
         if self.joined_keeps_both(node, &old) {
             return self.refuse(Issue::OneTrackJoined { node });
         }
-        // (one platform is no station with more, T-4517: the trials below take the one way as `station_one_op` leaves it)
-        let mut d = StationData { upgrades: old.upgrades & !upgrades::TERMINAL, ..old };
-        d.at.extra.clear();
+        let d = StationData { upgrades: old.upgrades & !upgrades::TERMINAL, ..old };
         if self.w.net.node_tracks(node) == 1 {
-            return self.station_one_op(node, StationData { one: 1, ..d });
+            return self.station_one_op(node, self.station_for_one(node, &d, 1));
         }
         // the way a trial takes without refusal, else the first way's refusal
-        let first = StationData { one: 1, ..d.clone() };
+        let first = self.station_for_one(node, &d, 1);
         if self.w.trial(Op::Station { node, data: Some(first.clone()) }).is_ok() {
             return self.station_one_op(node, first);
         }
-        let second = StationData { one: 2, ..d };
+        let second = self.station_for_one(node, &d, 2);
         if self.w.trial(Op::Station { node, data: Some(second.clone()) }).is_ok() {
             return self.station_one_op(node, second);
         }
@@ -59,7 +57,8 @@ impl TrackApi {
         if self.joined_keeps_both(node, &old) {
             return self.refuse(Issue::OneTrackJoined { node });
         }
-        self.station_one_op(node, StationData { one: way, upgrades: old.upgrades & !upgrades::TERMINAL, ..old })
+        let d = StationData { upgrades: old.upgrades & !upgrades::TERMINAL, ..old };
+        self.station_one_op(node, self.station_for_one(node, &d, way))
     }
 
     /// T-3332: turn a one-track station on double track round: its platform to the other track, so its
@@ -70,7 +69,8 @@ impl TrackApi {
         if self.w.net.one_side(node).is_none() {
             return 0;
         }
-        self.station_one_op(node, StationData { one: 3 - old.one, ..old })
+        let way = 3 - old.one;
+        self.station_one_op(node, self.station_for_one(node, &old, way))
     }
 
     /// T-3332: what a constructed one-track station pays, US$M, going to platforms on both tracks (the
@@ -122,21 +122,56 @@ impl TrackApi {
 }
 
 impl TrackApi {
+    /// `old` with its platforms set for `one` (0 both tracks, 1 along axis, 2 against it): anchors re-lay via
+    /// `anchor_at` keeping surviving faces; pinned node stations update their slot list; by-axis stations set `one`.
+    fn station_for_one(&self, node: u32, old: &StationData, one: u8) -> StationData {
+        use crate::track::net::{PlatformAt, PlatformsAt};
+        if let Some((e, mid)) = self.w.net.anchor_of(node) {
+            let mut at = self.w.net.anchor_at(e, mid, one);
+            crate::track::net::Network::keep_faces(&old.at, &mut at);
+            return StationData { one, at, ..old.clone() };
+        }
+        if !old.at.is_empty() {
+            let at = if one == 0 {
+                if self.w.net.node_tracks(node) == 2 {
+                    let mut list = old.at.0.clone();
+                    for s in 0..2u8 {
+                        if !list.contains(&PlatformAt::Slot(s)) {
+                            list.push(PlatformAt::Slot(s));
+                        }
+                    }
+                    PlatformsAt(list)
+                } else {
+                    PlatformsAt::default()
+                }
+            } else {
+                let side = if (one == 1) == self.w.net.axis_along_heading(node) { 0 } else { 1 };
+                let p = &self.w.net.node_ports[node as usize];
+                let slot = (0..2u8)
+                    .find(|&s| {
+                        (0..p.n as usize).any(|k| {
+                            if p.side[k] != side {
+                                return false;
+                            }
+                            let (c, e) = (p.end[k], p.end[k] >> 1);
+                            let n_tr = self.w.net.edge_recs[e as usize].recs().len();
+                            let as_is = (p.side[k] == 1) == (c & 1 == 0);
+                            let ps = if as_is { s as usize } else { n_tr.wrapping_sub(1 + s as usize) };
+                            let inn = if c & 1 == 0 { crate::track::compile::WAY_BA } else { crate::track::compile::WAY_AB };
+                            self.w.net.slot_ways(e).get(ps).is_some_and(|&w| w & inn != 0)
+                        })
+                    })
+                    .unwrap_or_else(|| if (side == 0) == self.w.net.right_hand { 1 } else { 0 });
+                PlatformsAt(vec![PlatformAt::Slot(slot)])
+            };
+            return StationData { one, at, ..old.clone() };
+        }
+        StationData { one, ..old.clone() }
+    }
+
     /// A station change from the panel: charged when constructed (going to both tracks costs the
     /// difference; to one, nothing back).
-    fn station_one_op(&mut self, node: u32, mut d: StationData) -> u32 {
-        let was = d.at.clone();
-        // (one platform is no station with more, T-4517: a node by slots as much as an anchor)
-        if d.one != 0 {
-            d.at.extra.clear();
-        }
-        // T-4037: an anchor's platforms go where its new way puts them on its piece
-        if let Some((e, mid)) = self.w.net.anchor_of(node) {
-            if d.at.extra.is_empty() {
-                d.at.axis = self.w.net.anchor_at(e, mid, d.one);
-                crate::track::net::Network::keep_faces(&was, &mut d.at.axis);
-            }
-        }
+    fn station_one_op(&mut self, node: u32, d: StationData) -> u32 {
         let op = Op::Station { node, data: Some(d.clone()) };
         // T-3971: a platform each way on two-way single track takes its passing loop in the edit
         let (op, fresh) = match d.one {

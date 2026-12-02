@@ -3761,13 +3761,7 @@ impl TrackWorld {
                 // tracks trains run on, so one in the blueprint gets a platform once built)
                 let Some(d) = net.station_data(m) else { continue };
                 if let Some(at) = net.anchor_followed(e, mid, d.one, &d.at, planned) {
-                    // (T-4770: one of the two gone alone leaves a one-track station)
-                    let one = match at.axis {
-                        [Some(_), None] => 1,
-                        [None, Some(_)] => 2,
-                        _ => d.one,
-                    };
-                    ops.push(Op::Station { node: m, data: Some(StationData { at, one, ..d }) });
+                    ops.push(Op::Station { node: m, data: Some(StationData { at, ..d }) });
                 }
             }
         }

@@ -1132,8 +1132,8 @@ impl TrackApi {
                                 .any(|q| q != cur_e && net.edge_ok(q) && net.edge_recs[q as usize].own_ways());
                             if !other_own
                                 && net.station_data(far_node).is_some_and(|sd| {
-                                    sd.at.extra.is_empty()
-                                        && sd.at.axis.iter().all(|a| !matches!(a, Some(crate::track::net::PlatformAt::On { .. })))
+                                    sd.at.len() <= 2
+                                        && sd.at.all().all(|a| !matches!(a, crate::track::net::PlatformAt::On { .. }))
                                 })
                             {
                                 pin_cand = Some((far_node, cur_e));

@@ -1271,7 +1271,7 @@ fn anchor_has_slot(net: &Network, m: u32, e: u32, slot: u8) -> bool {
     let Some(key) = net.edge_recs.get(e as usize).and_then(|t| t.recs().get(slot as usize)).map(|r| r.key) else {
         return false;
     };
-    net.node_platforms(m).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { piece, key: k, .. }) if piece == e && k == key))
+    net.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { piece, key: k, .. }) if piece == e && k == key))
 }
 
 fn node_station_has_slot(net: &Network, m: u32, e: u32, which: u32, slot: u8) -> bool {
@@ -1284,7 +1284,7 @@ fn node_station_has_slot(net: &Network, m: u32, e: u32, which: u32, slot: u8) ->
     if net.by_track(m) {
         let as_is = (p.side[k] == 1) == (which == 0);
         let axis_s = if as_is { slot } else { (n - 1) as u8 - slot };
-        return net.node_platforms(m).any(|(_, q)| matches!(q.at, Some(PlatformAt::Slot(s)) if s == axis_s));
+        return net.node_platforms(m).any(|(_, q)| matches!(q.at(), Some(PlatformAt::Slot(s)) if s == axis_s));
     }
     let one = net.station_one(m);
     if one == 0 || n == 1 {

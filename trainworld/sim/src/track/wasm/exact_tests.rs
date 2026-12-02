@@ -28,9 +28,9 @@ fn detour() -> (TrackApi, [u32; 4]) {
     }
     for n in [a, b] {
         let mut sd = w.net.station_data(n).unwrap();
-        sd.at = crate::track::net::PlatformsAt::from([
-            Some(crate::track::net::PlatformAt::Slot(0)),
-            Some(crate::track::net::PlatformAt::Slot(1)),
+        sd.at = crate::track::net::PlatformsAt(vec![
+            crate::track::net::PlatformAt::Slot(0),
+            crate::track::net::PlatformAt::Slot(1),
         ]);
         w.apply(Op::Station { node: n, data: Some(sd) }).unwrap();
     }

@@ -372,7 +372,7 @@ impl TrackApi {
         if (0..2).any(|k| has(k) && !fits(k)) {
             return None;
         }
-        Some(PlatformsAt { axis: [0, 1].map(|k| slots[k].filter(|_| has(k)).map(PlatformAt::Slot)), extra: vec![] })
+        Some(PlatformsAt((0..2).filter(|&k| has(k)).filter_map(|k| slots[k].map(PlatformAt::Slot)).collect()))
     }
 
     /// T-4024: refused (`AddTrack` "Tight") where a curve of piece `e` would be under `min_r` on the inside of the

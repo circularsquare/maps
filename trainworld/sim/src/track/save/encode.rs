@@ -4,7 +4,7 @@ use super::super::bus::keep::KeepLink;
 use super::super::frame::FrameKind;
 use super::super::geom::Lv;
 use super::super::moves::{self, Move, MoveKind};
-use super::super::net::{path_dir, path_edge, EdgeData, GroupLook, Join, Network, OuterGroup, PathEntry, PlatformAt, PlatformWay, TrackRec, DAY_UNKNOWN};
+use super::super::net::{path_dir, path_edge, EdgeData, GroupLook, Join, Network, OuterGroup, PathEntry, PlatformAt, PlatformPlace, TrackRec, DAY_UNKNOWN};
 use super::super::params::*;
 use super::super::twin::Twin;
 use super::{
@@ -807,7 +807,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     let more: Vec<(u32, Vec<PlatformAt>)> = nodes
         .iter()
         .filter_map(|&n| {
-            let at: Vec<PlatformAt> = net.node_platforms(n).filter(|x| x.1.way == PlatformWay::Extra).filter_map(|x| x.1.at).filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !net.edge_ok(*piece))).collect();
+            let at: Vec<PlatformAt> = net.node_platforms(n).skip(2).filter_map(|x| x.1.at()).filter(|a| !matches!(a, PlatformAt::On { piece, .. } if !net.edge_ok(*piece))).collect();
             (!at.is_empty()).then(|| (node_id[n as usize], at))
         })
         .collect();
@@ -899,7 +899,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             let e = keyed_piece(net, n).filter(|&e| net.edge_ok(e))?;
             let v: Vec<(u8, u16)> = net
                 .node_platforms(n)
-                .filter_map(|x| match x.1.at {
+                .filter_map(|x| match x.1.at() {
                     Some(PlatformAt::On { piece, key, face, .. }) if piece == e && face != 0 => Some((net.edge_recs[e as usize].slot_of(key)?, face)),
                     _ => None,
                 })
@@ -1228,7 +1228,18 @@ fn body_at(w: &mut W, net: &Network, nodes: &[u32], edges: &[u32], node_id: &[u3
     let platforms: Vec<(u32, bool, u16, Option<PlatformAt>)> = stations
         .iter()
         .enumerate()
-        .flat_map(|(k, &i)| net.station_platforms(nodes[i as usize]).into_iter().zip([false, true]).filter_map(move |(p, against)| p.map(|p| (k as u32, against, p.len, p.at))))
+        .flat_map(|(k, &i)| {
+            let n = nodes[i as usize];
+            let ps: Vec<_> = net.node_platforms(n).take(2).map(|x| *x.1).collect();
+            let one = if ps.len() == 1 { net.station_one(n) } else { 0 };
+            ps.into_iter().enumerate().map(move |(j, p)| {
+                let against = match p.place {
+                    PlatformPlace::Axis(a) => a,
+                    PlatformPlace::Track(_) => if one != 0 { one == 2 } else { j == 1 },
+                };
+                (k as u32, against, p.len, p.at())
+            })
+        })
         .collect();
     w.u(platforms.len() as u64);
     let mut prev = 0u32;

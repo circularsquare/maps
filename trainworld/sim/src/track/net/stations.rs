@@ -8,26 +8,23 @@ use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
 
 impl Network {
     /// T-4941: preserve each surviving track's platform face (laid sides, edge uses, planned sides) when an anchor's
-    /// axis platforms are re-laid (`anchor_followed`, `station_one_op`).
-    pub(crate) fn keep_faces(was: &PlatformsAt, axis: &mut [Option<PlatformAt>; 2]) {
-        for (k, slot) in axis.iter_mut().enumerate() {
-            let Some(PlatformAt::On { piece, key, face, .. }) = slot else { continue };
+    /// platforms are re-laid (`anchor_followed`, `station_one_op`), and carry the blueprint bit onto a platform re-laid
+    /// onto a track that was not already in `was`.
+    pub(crate) fn keep_faces(was: &PlatformsAt, to: &mut PlatformsAt) {
+        for (k, slot) in to.iter_mut().enumerate() {
+            let PlatformAt::On { piece, key, face, .. } = slot else { continue };
             if *face != 0 {
                 continue;
             }
-            let old = match was.axis[k] {
-                Some(PlatformAt::On { piece: op, key: ok, face: of, .. }) if op == *piece && ok == *key && of != 0 => Some(of),
-                _ => was.all().find_map(|a| match *a {
-                    PlatformAt::On { piece: op, key: ok, face: of, .. } if op == *piece && ok == *key && of != 0 => Some(of),
-                    _ => None,
-                }),
-            };
-            if let Some(of) = old {
+            if let Some(of) = was.iter().find_map(|a| match *a {
+                PlatformAt::On { piece: op, key: ok, face: of, .. } if op == *piece && ok == *key && of != 0 => Some(of),
+                _ => None,
+            }) {
                 *face = of;
-            } else if !was.all().any(|a| matches!(*a, PlatformAt::On { piece: op, key: ok, .. } if op == *piece && ok == *key)) {
-                if let Some(PlatformAt::On { face: wf, .. }) = was.axis[k] {
-                    if face_blueprint(wf) {
-                        *face = wf;
+            } else if !was.iter().any(|a| matches!(*a, PlatformAt::On { piece: op, key: ok, .. } if op == *piece && ok == *key)) {
+                if let Some(PlatformAt::On { face: wf, .. }) = was.get(k) {
+                    if face_blueprint(*wf) {
+                        *face = *wf;
                     }
                 }
             }
@@ -97,7 +94,8 @@ impl Network {
         }
         rest
     }
-    /// Stop node `n`'s platforms with their ids: along its axis, against it, then the rest (T-4517).
+    /// Stop node `n`'s platforms with their ids (T-4517, T-5041: in list order; legacy by-axis stations hold along
+    /// then against).
     pub fn node_platforms(&self, n: u32) -> impl Iterator<Item = (PlatformId, &Platform)> {
         self.node_platforms.get(n as usize).map_or(&[][..], |v| v.as_slice()).iter().filter_map(|&p| Some((PlatformId(p), self.platforms.get(p as usize)?.as_ref()?)))
     }
@@ -105,15 +103,10 @@ impl Network {
     pub fn platform(&self, p: PlatformId) -> Option<&Platform> {
         self.platforms.get(p.0 as usize).and_then(|x| x.as_ref())
     }
-    /// Stop node `n`'s two platforms the node's axis names: along it, then against it, None where it has none there.
-    pub fn station_platforms(&self, n: u32) -> [Option<&Platform>; 2] {
-        let by = |w| self.node_platforms(n).map(|x| x.1).find(|p| p.way == w);
-        [by(PlatformWay::Along), by(PlatformWay::Against)]
-    }
-    /// `station_platforms`' ids.
+    /// Stop node `n`'s legacy axis platforms: along its axis (`Axis(false)`), then against it (`Axis(true)`).
     pub fn axis_platform_ids(&self, n: u32) -> [Option<PlatformId>; 2] {
-        let by = |w| self.node_platforms(n).find(|x| x.1.way == w).map(|x| x.0);
-        [by(PlatformWay::Along), by(PlatformWay::Against)]
+        let by = |against| self.node_platforms(n).find(|x| x.1.place == PlatformPlace::Axis(against)).map(|x| x.0);
+        [by(false), by(true)]
     }
     /// Its platform length, m; 0 where node `n` has no station.
     pub fn platform_len(&self, n: u32) -> u16 {
@@ -143,22 +136,96 @@ impl Network {
     pub fn station_upgrades(&self, n: u32) -> u8 {
         self.station(n).map_or(0, |s| s.upgrades)
     }
-    /// `StationData::one`, from its platforms: 0 on both tracks (or none), 1 only along its node's axis, 2 only
-    /// against it.
+    /// `StationData::one`, from its platforms: 0 on two or more tracks (or none), 1 only along the fixed axis, 2 only
+    /// against it. For by-track stations, derived from having one platform and the way its track runs.
     pub fn station_one(&self, n: u32) -> u8 {
-        match self.station_platforms(n) {
-            [Some(_), None] => 1,
-            [None, Some(_)] => 2,
-            _ => 0,
-        }
+        self.one_way_of(n, false)
     }
     /// `station_one`, ignoring platforms still in the blueprint (`face_blueprint`, T-5066).
     pub fn station_one_built(&self, n: u32) -> u8 {
-        let built = |p: Option<&Platform>| p.is_some_and(|p| !matches!(p.at, Some(PlatformAt::On { face, .. }) if face_blueprint(face)));
-        match self.station_platforms(n).map(built) {
-            [true, false] => 1,
-            [false, true] => 2,
-            _ => 0,
+        self.one_way_of(n, true)
+    }
+    fn one_way_of(&self, n: u32, skip_blueprint: bool) -> u8 {
+        let mut it = self.node_platforms(n).map(|x| x.1).filter(|p| {
+            !(skip_blueprint && matches!(p.at(), Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
+        });
+        let Some(first) = it.next() else { return 0 };
+        if it.next().is_some() {
+            return 0;
+        }
+        match first.place {
+            PlatformPlace::Axis(false) => 1,
+            PlatformPlace::Axis(true) => 2,
+            PlatformPlace::Track(at) => self.platform_one_way(n, at),
+        }
+    }
+    /// The `StationData::one` way (1 along the fixed axis, 2 against it) for a single by-track platform `at` at node `n`,
+    /// read from track records so it holds before `derive()` too.
+    fn platform_one_way(&self, n: u32, at: PlatformAt) -> u8 {
+        match at {
+            PlatformAt::On { piece, key, mid, .. } => {
+                if !self.edge_ok(piece) {
+                    return 1;
+                }
+                let recs = &self.edge_recs[piece as usize];
+                let Some(slot) = recs.slot_of(key).map(usize::from) else { return 1 };
+                let pieces = self.edge_pieces(piece);
+                let th = if pieces.is_empty() {
+                    let (a, b) = (self.edge_a[piece as usize] as usize, self.edge_b[piece as usize] as usize);
+                    (self.node_y[b] - self.node_y[a]).atan2(self.node_x[b] - self.node_x[a])
+                } else {
+                    geom::pos_at(pieces, mid.clamp(0.0, self.edge_len[piece as usize])).2
+                };
+                let along = one_for_travel(th);
+                let w = self.slot_way(piece, slot);
+                match (w & WAY_AB != 0, w & WAY_BA != 0) {
+                    (true, false) => along,
+                    (false, true) => 3 - along,
+                    _ => {
+                        let k = recs.recs().len();
+                        if k >= 2 {
+                            if (2 * slot >= k) == self.right_hand { along } else { 3 - along }
+                        } else {
+                            1
+                        }
+                    }
+                }
+            }
+            PlatformAt::Slot(s) => {
+                let p = &self.node_ports[n as usize];
+                if p.n == 0 {
+                    return 1;
+                }
+                let mut ways = 0u8;
+                for k in 0..p.n as usize {
+                    let c = p.end[k];
+                    let e = c >> 1;
+                    if !self.edge_ok(e) {
+                        continue;
+                    }
+                    let n_tr = self.edge_recs[e as usize].recs().len();
+                    let as_is = (p.side[k] == 1) == (c & 1 == 0);
+                    let slot = if as_is { s as usize } else { n_tr.wrapping_sub(1 + s as usize) };
+                    let inn = if c & 1 == 0 { WAY_BA } else { WAY_AB };
+                    if self.slot_way(e, slot) & inn != 0 {
+                        ways |= 1 << (self.one_for_side(n, p.side[k]) - 1);
+                    }
+                }
+                match ways {
+                    1 => 1,
+                    2 => 2,
+                    _ => {
+                        let c = p.end[0];
+                        let n_tr = if self.edge_ok(c >> 1) { self.edge_recs[(c >> 1) as usize].recs().len() } else { 1 };
+                        if n_tr >= 2 {
+                            let along_side = (2 * s as usize >= n_tr) == self.right_hand;
+                            self.one_for_side(n, if along_side { 0 } else { 1 })
+                        } else {
+                            1
+                        }
+                    }
+                }
+            }
         }
     }
     pub fn station_fare(&self, n: u32) -> u32 {
@@ -196,20 +263,22 @@ impl Network {
         }
     }
     /// A one-track station's platform to the node's other track (T-3332: the running side flipped, so its track now
-    /// carries the other way).
+    /// carries the other way). Only legacy by-axis platforms flip here; by-track platforms stay on their track.
     pub(crate) fn flip_one(&mut self, n: u32) {
         let ids = self.node_platforms[n as usize].clone();
         for p in ids {
             if let Some(x) = self.platforms[p as usize].as_mut() {
-                x.way = match x.way {
-                    PlatformWay::Along => PlatformWay::Against,
-                    PlatformWay::Against => PlatformWay::Along,
-                    w => w,
-                };
+                if let PlatformPlace::Axis(against) = &mut x.place {
+                    *against = !*against;
+                }
             }
         }
         let platforms = &self.platforms;
-        self.node_platforms[n as usize].sort_by_key(|&p| platforms[p as usize].as_ref().map(|x| x.way));
+        self.node_platforms[n as usize].sort_by_key(|&p| match platforms[p as usize].as_ref().map(|x| x.place) {
+            Some(PlatformPlace::Axis(false)) => 0u8,
+            Some(PlatformPlace::Axis(true)) => 1,
+            _ => 2,
+        });
     }
 
     pub fn station_data(&self, n: u32) -> Option<StationData> {
@@ -219,7 +288,7 @@ impl Network {
     }
     /// Where stop node `n`'s platforms lie, as `set_station` takes them.
     fn platforms_at(&self, n: u32) -> PlatformsAt {
-        PlatformsAt { axis: self.station_platforms(n).map(|p| p.and_then(|p| p.at)), extra: self.node_platforms(n).filter(|x| x.1.way == PlatformWay::Extra).filter_map(|x| x.1.at).collect() }
+        PlatformsAt(self.node_platforms(n).filter_map(|x| x.1.at()).collect())
     }
     /// Tracks at a station (2 if any of its edges is double); an anchor's, its piece's.
     pub fn node_tracks(&self, n: u32) -> u8 {
@@ -262,9 +331,9 @@ impl Network {
             // (every platform, in any order: a platform past the two can name a track an earlier one does)
             let mut keys: Vec<Option<PlatformAt>> = vec![];
             for p in self.node_platforms(n).map(|x| x.1).filter(|p| {
-                !p.at.is_some_and(|a| self.on_planned(a) || (skip_blueprint && matches!(a, PlatformAt::On { face, .. } if face_blueprint(face))))
+                !p.at().is_some_and(|a| self.on_planned(a) || (skip_blueprint && matches!(a, PlatformAt::On { face, .. } if face_blueprint(face))))
             }) {
-                let k = p.at.map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0, face: 0 }, s => s });
+                let k = p.at().map(|a| match a { PlatformAt::On { piece, key, .. } => PlatformAt::On { piece, key, mid: 0.0, face: 0 }, s => s });
                 if !keys.contains(&k) {
                     keys.push(k);
                 }
@@ -289,12 +358,12 @@ impl Network {
 
     /// T-5066: whether stop node `n` has any platform still in the blueprint (`face_blueprint`).
     pub fn has_blueprint_platforms(&self, n: u32) -> bool {
-        self.node_platforms(n).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
+        self.node_platforms(n).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
     }
 
     /// Station `n`'s platforms name their tracks (`PlatformAt`), not the node's axis.
     pub fn by_track(&self, n: u32) -> bool {
-        self.node_platforms(n).any(|x| x.1.at.is_some())
+        self.node_platforms(n).any(|x| x.1.at().is_some())
     }
     /// T-4035: station `n` is an anchor (a station off the track: no ports, its platforms on a piece's tracks): that
     /// piece and the platforms' middle there, m.
@@ -302,26 +371,26 @@ impl Network {
         if self.node_ports.get(n as usize).map_or(true, |p| p.n != 0) {
             return None;
         }
-        self.node_platforms(n).find_map(|x| match x.1.at {
+        self.node_platforms(n).find_map(|x| match x.1.at() {
             Some(PlatformAt::On { piece, mid, .. }) => Some((piece, mid)),
             _ => None,
         })
     }
     /// T-4037: where an anchor's platforms go on piece `e`, their middle at `mid`, for `one` (`StationData::one`):
-    /// platform 0 carries trains along the node's axis, 1 against it (`set_station`), as at a node station: each on
+    /// one platform for trains along the fixed axis and one against it (`one` 0 both, 1 along, 2 against), each on
     /// the outer track trains run that way on (slots run from the left looking from a to b), on single track both on
-    /// its one track (a passing place, its loop drawn); a one-track station's only the one its way names. None each
-    /// where `e` is not live. T-4520: on the tracks trains run on, so none on a track still in the blueprint, which gets
-    /// its platform once built (`anchor_follow_ops`) unless the station tool put one there (T-4849, `template_at`).
-    pub fn anchor_at(&self, e: u32, mid: f64, one: u8) -> [Option<PlatformAt>; 2] {
+    /// its one track (a passing place, its loop drawn). Empty where `e` is not live. T-4520: on the tracks trains run
+    /// on, so none on a track still in the blueprint, which gets its platform once built (`anchor_follow_ops`) unless
+    /// the station tool put one there (T-4849, `template_at`).
+    pub fn anchor_at(&self, e: u32, mid: f64, one: u8) -> PlatformsAt {
         self.anchor_laid(e, mid, one, false)
     }
-    /// T-4037, T-4517: where anchor stands on piece `e` (middle `mid`, platforms `at` for `one`) its platforms go when the piece is
-    /// laid again, or None where they stay. The two the axis names go where its way puts them on the tracks there now
-    /// (`anchor_laid`) when one's track is gone, no longer runs its trains' way, or both are on one built track where
-    /// trains have more (`planned` counts the tracks still in the blueprint as built for that, as Construct will leave
-    /// them). T-4849: a platform on a track in the blueprint stays there, and none is laid onto one. A platform past the
-    /// two goes with its track: one whose track is gone is dropped, and so is one on a track the two now take. (`TrackWorld::anchor_follow_ops` makes the edit; `station_tracks` prices what Construct leaves.)
+    /// T-4037, T-4517, T-5041: where an anchor on piece `e` (middle `mid`, platforms `at` for `one`) puts its platforms
+    /// when the piece is laid again, or None where they stay. Surviving tracks keep their platforms and faces; a drawn
+    /// passing loop (two platforms on one built track) spreads onto two tracks once more usable tracks exist (`planned`
+    /// counts blueprint tracks as built for Construct pricing); a multi-platform station reduced to one usable track
+    /// becomes a passing place on that track (`anchor_laid` with `one = 0`, matching node stations); if no platform's
+    /// track survives, re-lays with `anchor_laid`.
     pub(crate) fn anchor_followed(&self, e: u32, mid: f64, one: u8, at: &PlatformsAt, planned: bool) -> Option<PlatformsAt> {
         if !self.edge_ok(e) {
             return None;
@@ -329,57 +398,65 @@ impl Network {
         let recs = self.edge_recs[e as usize].recs();
         let usable = |i: usize| planned || !recs[i].planned;
         let at_i = |key: u8| recs.iter().position(|r| r.key == key);
-        let ways = self.slot_ways(e);
-        let s = mid.clamp(0.0, self.edge_len[e as usize]);
-        let along = one_for_travel(geom::pos_at(self.edge_pieces(e), s).2);
-        // platform k serves trains along the node's axis (0) or against it (`anchor_laid`): one way of the piece
-        let need = |k: usize| Self::platform_way(along, k);
-        let keys: Vec<(usize, u8)> = at.axis.iter().enumerate().filter_map(|(k, a)| match a { Some(PlatformAt::On { key, .. }) => Some((k, *key)), _ => None }).collect();
-        // a platform whose track is gone, a one-track station's whose track no longer runs the way its trains go (a
-        // held track given its own way at Construct), both on one built track where trains have more
-        let gone = |key: u8| at_i(key).is_none();
-        let off = keys.iter().any(|&(k, key)| at_i(key).map_or(true, |i| one != 0 && ways.get(i).map_or(true, |&w| (w & need(k)) == 0)));
         let usable_n = (0..recs.len()).filter(|&i| usable(i)).count();
-        let doubled = usable_n > 1 && keys.len() == 2 && keys[0].1 == keys[1].1 && at_i(keys[0].1).is_some_and(usable);
-        let live = |a: &PlatformAt| matches!(a, PlatformAt::On { key, .. } if at_i(*key).is_some());
-        if !(off || doubled || !at.extra.iter().all(live)) {
+        let live = |a: &PlatformAt| matches!(a, PlatformAt::On { piece, key, .. } if *piece == e && at_i(*key).is_some());
+        let doubled = usable_n > 1
+            && at.len() == 2
+            && match (at[0], at[1]) {
+                (PlatformAt::On { key: k0, .. }, PlatformAt::On { key: k1, .. }) => k0 == k1 && at_i(k0).is_some_and(usable),
+                _ => false,
+            };
+        let all_live = at.iter().all(live);
+        let has_dup = usable_n > 1 && {
+            let mut seen = vec![];
+            at.iter().any(|a| match *a {
+                PlatformAt::On { key, .. } if seen.contains(&key) => true,
+                PlatformAt::On { key, .. } => {
+                    seen.push(key);
+                    false
+                }
+                _ => false,
+            })
+        };
+        if all_live && !doubled && !has_dup {
             return None;
         }
-        let was = at;
-        let mut at = was.clone();
-        if doubled || (off && usable_n <= 2) {
-            at.axis = self.anchor_laid(e, mid, one, planned);
-            Self::keep_faces(was, &mut at.axis);
-        } else if off {
-            // T-4770 (T-4758 b7): on three tracks or more the two are never laid again on the running side's outer
-            // tracks: one whose track is gone goes alone, a live extra taking its place, else the other stays as a
-            // one-track station (`anchor_follow_ops`); a one-track station's track running the other way keeps it
-            // (its way changes with the track's, `way_station_ops`)
-            for &(k, _) in keys.iter().filter(|x| gone(x.1)) {
-                let taken: Vec<u8> = at.axis.iter().flatten().filter_map(|a| match a { PlatformAt::On { key, .. } if !gone(*key) => Some(*key), _ => None }).collect();
-                let pick = at.extra.iter().position(|a| live(a) && !matches!(a, PlatformAt::On { key, .. } if taken.contains(key)));
-                at.axis[k] = pick.map(|i| at.extra.remove(i));
+        let out = if doubled {
+            let mut laid = self.anchor_laid(e, mid, 0, planned);
+            Self::keep_faces(at, &mut laid);
+            laid
+        } else {
+            let mut kept: Vec<PlatformAt> = at.iter().copied().filter(live).collect();
+            if usable_n > 1 {
+                let mut seen = vec![];
+                kept.retain(|a| match *a {
+                    PlatformAt::On { key, .. } if !seen.contains(&key) => {
+                        seen.push(key);
+                        true
+                    }
+                    _ => false,
+                });
             }
-            if at.axis.iter().all(|a| a.is_none()) {
-                at.axis = self.anchor_laid(e, mid, one, planned);
-                Self::keep_faces(was, &mut at.axis);
+            if kept.is_empty() {
+                let mut laid = self.anchor_laid(e, mid, one, planned);
+                Self::keep_faces(at, &mut laid);
+                laid
+            } else if usable_n == 1 && at.len() >= 2 && kept.len() < 2 {
+                // Multi-platform station reduced to one usable track: keep it as a passing place (both platforms on
+                // the surviving track, matching node stations' `axis_relay_ops`).
+                let mut laid = self.anchor_laid(e, mid, 0, planned);
+                Self::keep_faces(at, &mut laid);
+                laid
+            } else {
+                PlatformsAt(kept)
             }
-        }
-        // (the two may now stand on a track an extra does, and an extra does not repeat a track)
-        let mut taken: Vec<u8> = at.axis.iter().flatten().filter_map(|a| match a { PlatformAt::On { key, .. } => Some(*key), _ => None }).collect();
-        at.extra.retain(|a| match a {
-            PlatformAt::On { key, .. } if live(a) && !taken.contains(key) => {
-                taken.push(*key);
-                true
-            }
-            _ => false,
-        });
-        (at != *was).then_some(at)
+        };
+        (&out != at).then_some(out)
     }
     /// `anchor_at`, with `planned` over every track of `e` as Construct leaves them (those still in the blueprint too).
-    pub fn anchor_laid(&self, e: u32, mid: f64, one: u8, planned: bool) -> [Option<PlatformAt>; 2] {
+    pub fn anchor_laid(&self, e: u32, mid: f64, one: u8, planned: bool) -> PlatformsAt {
         if !self.edge_ok(e) {
-            return [None; 2];
+            return PlatformsAt::default();
         }
         let th = geom::pos_at(self.edge_pieces(e), mid.clamp(0.0, self.edge_len[e as usize])).2;
         self.anchor_laid_on(&self.edge_recs[e as usize], th, e, mid, one, planned)
@@ -388,12 +465,12 @@ impl Network {
     /// old-save converter lays them on a piece not yet recorded). On a piece with ways of its own (T-4038) the running
     /// side's track may run the other way, so a platform goes on the track running its way nearest the running side's
     /// (the running side's own where it does), and on the running side's where no track runs that way.
-    pub fn anchor_laid_on(&self, tracks: &super::super::tracks::Tracks, th: f64, e: u32, mid: f64, one: u8, planned: bool) -> [Option<PlatformAt>; 2] {
-        let mut at = [None; 2];
+    pub fn anchor_laid_on(&self, tracks: &super::super::tracks::Tracks, th: f64, e: u32, mid: f64, one: u8, planned: bool) -> PlatformsAt {
+        let mut at = vec![];
         let recs: Vec<&super::super::tracks::TrackRec> = tracks.recs().iter().filter(|r| planned || !r.planned).collect();
         let n = recs.len();
         if n == 0 {
-            return at;
+            return PlatformsAt(at);
         }
         let ab = if self.right_hand { n - 1 } else { 0 };
         let along = one_for_travel(th);
@@ -410,10 +487,10 @@ impl Network {
                 // platform k carries trains along the node's axis (0) or against it
                 let need = Self::platform_way(along, k);
                 let i = (0..n).filter(|&j| runs(recs[j]) & need != 0).min_by_key(|&j| (j.abs_diff(d), j)).unwrap_or(d);
-                at[k] = Some(PlatformAt::On { piece: e, key: recs[i].key, mid, face: 0 });
+                at.push(PlatformAt::On { piece: e, key: recs[i].key, mid, face: 0 });
             }
         }
-        at
+        PlatformsAt(at)
     }
     /// T-4037: the anchors on piece `e` by their records, not the compiled cuts (which an edit's batch has not derived
     /// yet), in chainage order: (node, middle).
@@ -423,7 +500,7 @@ impl Network {
             .iter()
             .filter_map(|p| {
                 let p = p.as_ref()?;
-                match p.at {
+                match p.at() {
                     Some(PlatformAt::On { piece, mid, .. }) if piece == e && self.node_ports.get(p.node as usize).is_some_and(|x| x.n == 0) => Some((p.node, mid)),
                     _ => None,
                 }
@@ -458,8 +535,8 @@ impl Network {
         let tr = self.track(t);
         let at = self.axis_slot(n, t);
         self.node_platforms(n).find(|x| {
-            !(built_only && matches!(x.1.at, Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
-                && match x.1.at {
+            !(built_only && matches!(x.1.at(), Some(PlatformAt::On { face, .. }) if face_blueprint(face)))
+                && match x.1.at() {
                     Some(PlatformAt::Slot(s)) => at == Some(s),
                     Some(PlatformAt::On { piece, key, .. }) => piece == tr.piece && key == tr.key,
                     None => false,
@@ -519,9 +596,9 @@ impl Network {
                     continue;
                 }
                 let Some(sp) = net.stop_point(m, p.side[k], t) else { continue };
-                let i = match net.platform(sp.platform).map(|p| p.way) {
-                    Some(PlatformWay::Along) => 0,
-                    Some(PlatformWay::Against) => 1,
+                let i = match net.platform(sp.platform).map(|p| p.place) {
+                    Some(PlatformPlace::Axis(false)) => 0,
+                    Some(PlatformPlace::Axis(true)) => 1,
                     _ => continue,
                 };
                 if out[i].is_none() {
@@ -552,16 +629,22 @@ impl Network {
             [1u8, 2].iter().any(|&w| v.iter().filter(|x| x.1 & w != 0).count() > 1)
         }
     }
-    /// T-3332: a station with its platform on one track only (`StationData::one`, ignoring blueprint platforms).
+    /// T-3332: a station with its platform on one track only (ignoring blueprint platforms).
     pub fn one_track(&self, n: u32) -> bool {
-        self.node_ok(n) && self.platform_len(n) > 0 && self.station_one_built(n) != 0
+        if !self.node_ok(n) || self.platform_len(n) == 0 {
+            return false;
+        }
+        let mut it = self.node_platforms(n).filter(|(_, p)| {
+            !matches!(p.at(), Some(PlatformAt::On { face, .. }) if face_blueprint(face))
+        });
+        it.next().is_some() && it.next().is_none()
     }
     /// A station whose platform is on one track: a one way station, or any stop on single track, a passing loop
     /// station (`loops::on_loop`) included, as it is priced. It pays `UPKEEP_ONE_PLATFORM_SHARE` of the upkeep.
     pub fn one_platform(&self, n: u32) -> bool {
         self.node_ok(n)
             && self.platform_len(n) > 0
-            && (self.station_one_built(n) != 0 || self.node_tracks(n) == 1 || crate::track::loops::on_loop(self, n, self.station_built(n)))
+            && (self.one_track(n) || self.node_tracks(n) == 1 || crate::track::loops::on_loop(self, n, self.station_built(n)))
     }
     /// T-3332: a one-track station where trains cannot pass: on single track. A tram stop is the
     /// same (T-3563): one placed as a passing station is a loop its trams meet at.
@@ -600,7 +683,7 @@ impl Network {
         stop_idx.iter().enumerate().map(|(j, &k)| {
             let k = k as usize;
             let n = node_at(k);
-            if self.one_side(n).is_none() && !self.by_track(n) {
+            if !self.by_track(n) && self.one_side(n).is_none() {
                 return false;
             }
             let (side, p) = if k > 0 { (arrive(segs[k - 1]), segs[k - 1]) } else if circle { (segs.last().and_then(|&p| arrive(p)), *segs.last().unwrap()) } else { (self.leave_side(segs[0]), segs[0]) };
@@ -645,7 +728,7 @@ impl Network {
     }
     /// Gives stop node `n` exactly `want` as its platforms, all `len` m long: its own ids reused in order, more taken
     /// from the free list, any left over freed so the next ones come back in the same order.
-    fn set_node_platforms(&mut self, n: u32, len: u16, want: Vec<(PlatformWay, Option<PlatformAt>)>) {
+    fn set_node_platforms(&mut self, n: u32, len: u16, want: Vec<PlatformPlace>) {
         let mut ids = std::mem::take(&mut self.node_platforms[n as usize]);
         let surplus = ids.split_off(want.len().min(ids.len()));
         for &p in &surplus {
@@ -655,8 +738,8 @@ impl Network {
         while ids.len() < want.len() {
             ids.push(self.alloc_platform());
         }
-        for (&p, (way, at)) in ids.iter().zip(want) {
-            self.platforms[p as usize] = Some(Platform { node: n, len, way, at });
+        for (&p, place) in ids.iter().zip(want) {
+            self.platforms[p as usize] = Some(Platform { node: n, len, place });
         }
         self.node_platforms[n as usize] = ids;
     }
@@ -694,8 +777,8 @@ impl Network {
                 self.set_node_platforms(node, 0, vec![]);
             }
             Some(d) => {
-                // (a platform past the two the axis names has its own track, and the one-track way names one of the two)
-                if d.one != 0 && !d.at.extra.is_empty() {
+                // (a one-track station has at most one platform; refuse a conflicting non-zero `one` with 2+ tracks)
+                if d.one != 0 && d.at.len() > 1 {
                     return Err(Issue::OneTrackHere { node });
                 }
                 let day = self.day_for(d.built, d.day, old.as_ref().map_or(0, |o| o.day));
@@ -716,20 +799,23 @@ impl Network {
                 nodes.extend(members.iter().copied());
                 self.stations[s as usize] = Some(Station { nodes: members, name: d.name, named: d.named, built: d.built, off: d.off && !d.built, upgrades, berth: d.berth, day, fare: d.fare, own: d.own, road: d.road });
                 self.node_station[i] = s;
-                // `one`: 0 a platform on each track, 1 only along the node's axis, 2 only against it
-                let one = d.one.min(2);
                 // (a middle to the mm, as the save holds it)
                 let round = |a: PlatformAt| match a {
                     PlatformAt::On { piece, key, mid, face } => PlatformAt::On { piece, key, mid: (mid * 1000.0).round() / 1000.0, face },
                     slot => slot,
                 };
-                let mut want: Vec<(PlatformWay, Option<PlatformAt>)> = [PlatformWay::Along, PlatformWay::Against]
-                    .into_iter()
-                    .enumerate()
-                    .filter(|&(k, _)| one == 0 || one as usize == k + 1)
-                    .map(|(k, w)| (w, d.at.axis[k].map(round)))
-                    .collect();
-                want.extend(d.at.extra.iter().map(|&a| (PlatformWay::Extra, Some(round(a)))));
+                let want: Vec<PlatformPlace> = if !d.at.is_empty() {
+                    d.at.iter().map(|&a| PlatformPlace::Track(round(a))).collect()
+                } else {
+                    // Legacy by-axis station: `one` 0 both sides, 1 only along the node's axis, 2 only against it
+                    let one = d.one.min(2);
+                    [false, true]
+                        .into_iter()
+                        .enumerate()
+                        .filter(|&(k, _)| one == 0 || one as usize == k + 1)
+                        .map(|(_, against)| PlatformPlace::Axis(against))
+                        .collect()
+                };
                 self.set_node_platforms(node, d.platform, want);
             }
         }
@@ -852,7 +938,7 @@ impl Network {
     /// length on the piece clear of the stations at its ends and of other anchors' platforms, level, with no flat
     /// crossing. (No tool places one yet, so the issues are the station tool's: `Tracks` for a track not there.)
     fn check_anchor(&self, n: u32, out: &mut Vec<Issue>) {
-        let ps: Vec<PlatformAt> = self.node_platforms(n).filter_map(|x| x.1.at).collect();
+        let ps: Vec<PlatformAt> = self.node_platforms(n).filter_map(|x| x.1.at()).collect();
         let Some(PlatformAt::On { piece: e, mid, .. }) = ps.first().copied() else {
             out.push(Issue::PlatformTooLong { node: n });
             return;
@@ -915,7 +1001,7 @@ impl Network {
         for m in self.anchors_on(e).filter(|&m| m != n) {
             let Some((_, mm)) = self.anchor_of(m) else { continue };
             // T-5067: single track is the only real unit; anchors on disjoint tracks of the same piece may overlap lengthwise
-            let shares = self.node_platforms(m).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key)));
+            let shares = self.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key)));
             if shares && (mm - mid).abs() < half + self.platform_len(m) as f64 / 2.0 {
                 out.push(Issue::PlatformStation { node: n });
             }
@@ -1080,7 +1166,7 @@ mod tests {
         }
         station(&mut w, n[1], 200);
         let d = w.net.station_data(n[1]).unwrap();
-        let at = PlatformsAt { axis: [Some(PlatformAt::Slot(0)), Some(PlatformAt::Slot(1))], extra: vec![PlatformAt::Slot(0)] };
+        let at = PlatformsAt(vec![PlatformAt::Slot(0), PlatformAt::Slot(1), PlatformAt::Slot(0)]);
         w.net.set_station(n[1], Some(StationData { at, ..d })).unwrap();
         assert_eq!(w.net.node_platforms(n[1]).count(), 3);
         assert_eq!(w.net.platform_tracks_now(n[1]), 2);

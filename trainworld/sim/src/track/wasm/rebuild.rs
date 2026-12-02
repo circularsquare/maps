@@ -538,7 +538,7 @@ fn single_refusal(net: &Network, e: u32, _kind: TrackKind) -> Option<&'static st
 /// T-3339: the stretches of double piece `e` that its stations keep double going single (`loops::station_windows`):
 /// T-3971: a station with a platform each way, which on single track stands on a passing loop.
 fn passing_keep(net: &Network, e: u32) -> Vec<(f64, f64)> {
-    let keeps = |m: u32| !net.one_track(m) && net.axis_platform_ids(m).iter().all(|p| p.is_some());
+    let keeps = |m: u32| !net.one_track(m) && net.node_platforms(m).count() >= 2;
     crate::track::loops::station_windows(net, e, &keeps)
 }
 
@@ -941,6 +941,18 @@ fn culprits(net: &Network, cand: &[u32], issues: &[Issue], flats: &[(u32, u32)],
 /// both tracks (on double track made single it stays one-track: a stop where trains cannot pass). Put into
 /// `ops`' own op for the station where it has one.
 fn one_track_ops(net: &Network, cand: &[u32], w: Want, ops: &mut Vec<Op>) {
+    let double = Tracks::new(2);
+    let to_both = |n: u32, s: &mut StationData| {
+        s.one = 0;
+        if let Some((ae, mid)) = net.anchor_of(n) {
+            let th = geom::pos_at(net.edge_pieces(ae), mid.clamp(0.0, net.edge_len[ae as usize])).2;
+            let mut at = net.anchor_laid_on(&double, th, ae, mid, 0, false);
+            Network::keep_faces(&s.at, &mut at);
+            s.at = at;
+        } else if !s.at.is_empty() {
+            s.at.clear();
+        }
+    };
     for &e in cand {
         let Some(d) = net.edge_data(e).filter(|d| single_ok(d, w)) else { continue };
         for n in [d.a, d.b].into_iter().chain(net.anchors_by_record(e).into_iter().map(|a| a.0)) {
@@ -951,14 +963,15 @@ fn one_track_ops(net: &Network, cand: &[u32], w: Want, ops: &mut Vec<Op>) {
             for op in ops.iter_mut() {
                 if let Op::Station { node, data: Some(s) } = op {
                     if *node == n {
-                        s.one = 0;
+                        to_both(n, s);
                         found = true;
                     }
                 }
             }
             if !found {
-                if let Some(s) = net.station_data(n) {
-                    ops.push(Op::Station { node: n, data: Some(StationData { one: 0, ..s }) });
+                if let Some(mut s) = net.station_data(n) {
+                    to_both(n, &mut s);
+                    ops.push(Op::Station { node: n, data: Some(s) });
                 }
             }
         }

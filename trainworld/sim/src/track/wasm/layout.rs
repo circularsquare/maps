@@ -24,7 +24,7 @@ impl TrackApi {
         let (mut plats, mut first, mut by_node) = (vec![], None, 0usize);
         for &m in &nodes {
             for (_, p) in net.node_platforms(m) {
-                match p.at {
+                match p.at() {
                     Some(PlatformAt::On { piece, key, mid, face }) if net.edge_ok(piece) => {
                         first = first.or(Some((piece, mid)));
                         plats.push((piece, key, net.face_on_piece(piece, mid, face_planned(face))));

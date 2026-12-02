@@ -378,7 +378,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   station on such a joint does the same. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a one-way station (`leg_heading`),
   served once a round trip. A single track joined to such a double still takes its way from the running side
-  (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps them, slots past the removed one moving down and the removed track's platform going (an extra one serving its way takes the place of a removed one of the node's two, else the station is a one-track station on the other; one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
+  (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps every surviving platform, slots past the removed one moving down and the removed track's platform going (one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
   **3+ tracks from what they connect to** (T-4775, `bundle_ways.rs`): a track of a piece of 3 or more the player gave no
   way (`TrackRec::set` off; the switch, Reverse and an old save's pin set it, way 0 "Use automatic way" clears it) takes
   its way from its connections. Its unit carries on through each node onto the one such track of another 3+ piece it
@@ -1149,19 +1149,20 @@ off, an upgrade (refused if any stop node is one-track and it is a terminal); on
 one track is refused while the station has a terminal (`OneTrackJoined`), and separating two stop
 nodes of one station keeps nothing apart; the app's complexes take a station's
 stop nodes as linked (`station_stop_joins`). The save lists the stop nodes after a station's first in `LSJ1`. A stop node holds any number of platform edges, each on one
-track with an id of its own (`PlatformId`, T-4517, not saved): the two its axis names (`one` says which exist) and, only
-where both exist, more that always name their tracks, so a station of two islands on 4 tracks has four (`StationData::at`
-`axis` and `extra`, saved in `LPX1`). A one-track station is the one platform. An anchor is a node with no ports at its platforms' middle, where the compile cuts every
+track with an id of its own (`PlatformId`, T-4517, not saved): either a flat list of per-track platforms (`StationData::at`, `PlatformPlace::Track`, T-5041; any past the first two saved in `LPX1`), or for a legacy node station by its node's axis (`PlatformPlace::Axis`, where `one` says which of the two exist). A one-track station is a single platform (for by-track stations `station_one` is derived from that track's way). An anchor is a node with no ports at its platforms' middle, where the compile cuts every
 track of its piece (`derived.rs`). The station tool places one inside a piece (`add_station` kind 2, `STATION_KIND` in
 clockEdits.ts; kind 4 splits the piece, as stations were placed before T-4037), and a station on open ground is one on
 its own new piece (`add_free_station`): at the node a split would make, platforms on every track of single or double
 track, on three or more the two outer ones, a one-track station's on the track nearer the point, with every line over
 the piece written in parts at the new cut in the same edit. A split of its piece moves the anchors past it to the far
 half and renumbers the parts; a join carries them onto the joined piece at the same place; an edit that lays the
-piece again (a drag, a level) keeps each anchor's middle by chainage and moves its node there, and its platforms go
-where `anchor_at` lays them (each on a track running its way, the running side's where that does, else the nearest that does; T-4691) when one's track is gone, both stand on one built track of more, or a
-one-track station's track no longer runs its trains' way (Construct giving a held track its own way); Add a track,
-Construct and a way change plan their lines with the platforms moved so (`way_lines`, T-4628). Removing one makes the
+piece again (a drag, a level) keeps each anchor's middle by chainage and moves its node there; surviving platforms stay
+on their tracks (including a one-track anchor's platform through Add a track and Construct, T-5041, where its derived
+way follows its track), and platforms are laid with `anchor_at` (each on a track running its way, the running side's
+where that does, else the nearest that does; T-4691) when two stand on one built track of more (a passing loop
+spreading onto two tracks), a multi-platform station is reduced to one usable track (staying a passing place with both
+platforms on the remaining track, matching node stations), or no platform's track survives; Add a track, Construct and
+a way change plan their lines with the platforms moved so (`way_lines`, T-4628). Removing one makes the
 two parts either side one again on every line over the piece, and removing a piece removes its anchors. Dragged
 alone, an anchor slides along its piece to the nearest point, never past another station on it nor nearer the
 piece's ends than a platform may come; a constructed one stays. An edit that would leave a platform off its piece's

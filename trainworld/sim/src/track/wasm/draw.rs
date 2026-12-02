@@ -203,27 +203,17 @@ impl TrackApi {
         let keys: Vec<u8> = net.edge_recs[w as usize].recs().iter().map(|r| r.key).collect();
         // slot as the node counts it (looking along its axis, from the left) to the piece's
         let as_is = (p.side[kw] == 1) == (wend == 0);
-        let by_slot = sd.at.axis.iter().any(|a| a.is_some());
+        let by_slot = !sd.at.is_empty();
         if by_slot {
             let on = |a: &PlatformAt| match a {
                 PlatformAt::Slot(s) => keys.get(if as_is { *s as usize } else { keys.len().wrapping_sub(1 + *s as usize) }).map(|&key| PlatformAt::On { piece: w, key, mid, face: 0 }),
                 _ => None,
             };
             let off = Issue::PlatformOffTrack { node: m };
-            let mut axis = [None, None];
-            for k in 0..2 {
-                axis[k] = match &sd.at.axis[k] {
-                    Some(a) => Some(on(a).ok_or(off.clone())?),
-                    None => None,
-                };
-            }
-            if flipped {
-                axis.swap(0, 1);
-            }
-            let extra: Option<Vec<PlatformAt>> = sd.at.extra.iter().map(on).collect();
-            sd.at = PlatformsAt { axis, extra: extra.ok_or(off)? };
+            let list: Option<Vec<PlatformAt>> = sd.at.iter().map(on).collect();
+            sd.at = PlatformsAt(list.ok_or(off)?);
         } else {
-            sd.at = net.anchor_at(w, mid, sd.one).into();
+            sd.at = net.anchor_at(w, mid, sd.one);
         }
         for d in [&mut ow, &mut ov] {
             if d.a == m {

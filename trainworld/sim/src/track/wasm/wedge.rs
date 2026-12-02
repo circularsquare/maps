@@ -571,7 +571,7 @@ impl TrackApi {
                 let recs = &net.edge_recs[e as usize];
                 let mut sf: Vec<(usize, u16)> = vec![];
                 for (_, p) in net.node_platforms(m) {
-                    let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at else { continue };
+                    let Some(PlatformAt::On { piece, key, mid: pm, face }) = p.at() else { continue };
                     if piece != e {
                         continue;
                     }

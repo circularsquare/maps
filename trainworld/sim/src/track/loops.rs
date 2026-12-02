@@ -34,7 +34,7 @@ pub fn wants_loop(net: &Network, n: u32) -> bool {
         return false;
     }
     let Some(d) = net.station_data(n) else { return false };
-    if d.berth.is_some() || d.road.is_some() || net.axis_platform_ids(n).iter().any(|p| p.is_none()) {
+    if d.berth.is_some() || d.road.is_some() || net.node_platforms(n).count() < 2 {
         return false;
     }
     let single = |e: u32| net.edge_ok(e) && net.edge_recs[e as usize].n() == 1;

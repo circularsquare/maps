@@ -862,9 +862,9 @@ fn line_water_run_counts_unbroken_water_at_any_level() {
     station(&mut w, a, 120);
     station(&mut w, pier, 120);
     let mut sd = w.net.station_data(pier).unwrap();
-    sd.at = crate::track::net::PlatformsAt::from([
-        Some(crate::track::net::PlatformAt::Slot(0)),
-        Some(crate::track::net::PlatformAt::Slot(1)),
+    sd.at = crate::track::net::PlatformsAt(vec![
+        crate::track::net::PlatformAt::Slot(0),
+        crate::track::net::PlatformAt::Slot(1),
     ]);
     w.apply(Op::Station { node: pier, data: Some(sd) }).unwrap();
     crate::track::wasm::TrackApi::lay_test_turnback(&mut w, e_pier, false);
@@ -1588,9 +1588,9 @@ pub fn reversal_fixture_with(x_station: bool) -> (TrackWorld, [u32; 5]) {
     for n in [x, t] {
         if w.net.is_station(n) {
             let mut sd = w.net.station_data(n).unwrap();
-            sd.at = crate::track::net::PlatformsAt::from([
-                Some(crate::track::net::PlatformAt::Slot(0)),
-                Some(crate::track::net::PlatformAt::Slot(1)),
+            sd.at = crate::track::net::PlatformsAt(vec![
+                crate::track::net::PlatformAt::Slot(0),
+                crate::track::net::PlatformAt::Slot(1),
             ]);
             w.apply(Op::Station { node: n, data: Some(sd) }).unwrap();
         }
@@ -1792,9 +1792,9 @@ fn a_line_reversing_at_a_bare_track_end_runs() {
             fare: 0,
             own: String::new(),
             road: None,
-            at: crate::track::net::PlatformsAt::from([
-                Some(crate::track::net::PlatformAt::Slot(0)),
-                Some(crate::track::net::PlatformAt::Slot(1)),
+            at: crate::track::net::PlatformsAt(vec![
+                crate::track::net::PlatformAt::Slot(0),
+                crate::track::net::PlatformAt::Slot(1),
             ]),
             id: None,
         }),

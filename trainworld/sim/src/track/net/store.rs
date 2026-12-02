@@ -769,7 +769,7 @@ impl Network {
         if self.by_track(n as u32) {
             // platforms by slot beside a planned track: priced on the slots whose track is constructed, the rest paid on Construct
             let p = &self.node_ports[n];
-            let slots: Option<Vec<u8>> = self.node_platforms(n as u32).map(|(_, q)| match q.at {
+            let slots: Option<Vec<u8>> = self.node_platforms(n as u32).map(|(_, q)| match q.at() {
                 Some(crate::track::net::PlatformAt::Slot(s)) => Some(s),
                 _ => None,
             }).collect();

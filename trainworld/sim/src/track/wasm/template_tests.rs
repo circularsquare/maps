@@ -86,7 +86,7 @@ fn t4691_station_on_own_way_piece_takes_the_track_under_it() {
             let at = a.w.net.anchor_at(e, mid, 0);
             let recs = a.w.net.edge_recs[e as usize].recs().to_vec();
             for k in 0..2 {
-                let Some(PlatformAt::On { key, .. }) = at[k] else { panic!("no platform {k}") };
+                let PlatformAt::On { key, .. } = at[k] else { panic!("no platform {k}") };
                 let s = recs.iter().position(|r| r.key == key).unwrap();
                 let need = if along as usize == k + 1 { WAY_AB } else { WAY_BA };
                 if ways.iter().any(|&w| w & need != 0) {
@@ -238,11 +238,11 @@ fn t4774_track_count() {
     let m = anchors(&b)[0];
     assert_eq!(slots(&b, m, e), [1, 2, 3, 4]);
     let d = b.w.net.station_data(m).unwrap();
-    assert_eq!((d.one, d.at.extra.len()), (0, 2));
+    assert_eq!((d.one, d.at.len()), (0, 4));
     let (ways, recs) = (b.w.net.slot_ways(e), b.w.net.edge_recs[e as usize].recs().to_vec());
     let along = crate::track::net::one_for_travel(geom::pos_at(b.w.net.edge_pieces(e), b.w.net.anchor_of(m).unwrap().1).2);
     for k in 0..2 {
-        let Some(PlatformAt::On { key, .. }) = d.at.axis[k] else { panic!("no platform {k}") };
+        let PlatformAt::On { key, .. } = d.at[k] else { panic!("no platform {k}") };
         let s = recs.iter().position(|r| r.key == key).unwrap();
         assert!(ways[s] & Network::platform_way(along, k) != 0, "platform {k} on slot {s} of {ways:?}");
     }
@@ -299,7 +299,7 @@ fn t4774_track_count() {
     assert_eq!(s.construct_all(), 0, "{}", s.issues());
     let one = s.w.net.station_data(m).unwrap();
     assert_ne!(one.one, 0, "still one-track on 4");
-    let kept = one.at.axis[one.one as usize - 1];
+    let kept = one.at[0];
     let had = slots(&s, m, e);
     assert_eq!(had.len(), 1);
     let (x, y, _, _) = beside(&s, e, 0.0);
@@ -312,7 +312,7 @@ fn t4774_track_count() {
     let d = s.w.net.station_data(m).unwrap();
     assert_eq!(anchors(&s), [m], "no second station");
     assert_eq!(d.one, 0, "two-way now");
-    assert_eq!(d.at.axis[one.one as usize - 1], kept, "its platform in its place");
+    assert_eq!(d.at[0], kept, "its platform in its place");
     assert_eq!(slots(&s, m, e).len(), 3);
     assert_eq!(s.undo(), 0);
     assert_eq!(s.w.net.station_data(m).unwrap().one, one.one, "undone");

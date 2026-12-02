@@ -883,9 +883,9 @@ fn t3711_one_way_stop_at_a_two_way_platform() {
         for st in [p, q] {
             let e = a.w.net.node_ports[st as usize].end[0] >> 1;
             let mut sd = a.w.net.station_data(st).unwrap();
-            sd.at = crate::track::net::PlatformsAt::from([
-                Some(crate::track::net::PlatformAt::Slot(0)),
-                Some(crate::track::net::PlatformAt::Slot(1)),
+            sd.at = crate::track::net::PlatformsAt(vec![
+                crate::track::net::PlatformAt::Slot(0),
+                crate::track::net::PlatformAt::Slot(1),
             ]);
             assert_eq!(a.run(Op::Station { node: st, data: Some(sd) }), 0, "{}", a.issues());
             let near_a = a.w.net.edge_a[e as usize] == st;

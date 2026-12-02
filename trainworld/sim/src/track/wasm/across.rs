@@ -39,7 +39,7 @@ impl TrackApi {
         let net = &self.w.net;
         let nodes: Vec<u32> = joined.map(|m| net.station_of(m).map_or(vec![m], |s| net.station_nodes(s).to_vec())).unwrap_or_default();
         let mut plats = vec![];
-        let all = nodes.iter().flat_map(|&m| net.node_platforms(m).filter_map(|(_, p)| p.at)).chain(new.iter().copied());
+        let all = nodes.iter().flat_map(|&m| net.node_platforms(m).filter_map(|(_, p)| p.at())).chain(new.iter().copied());
         for p in all {
             if let PlatformAt::On { piece, key, mid, face } = p {
                 if net.edge_ok(piece) {
@@ -147,12 +147,11 @@ impl TrackApi {
         if let [j] = *window {
             let w = ways.get(j).copied().unwrap_or(0);
             let k = (0..2).find(|&k| w & Network::platform_way(along, k) != 0).unwrap_or(0);
-            let mut axis = [None; 2];
-            axis[k] = Some(on(j));
-            return (axis.into(), k as u8 + 1);
+            return (PlatformsAt(vec![on(j)]), k as u8 + 1);
         }
         let axis = draw::window_axis(window, &ways, along, net.right_hand);
-        (PlatformsAt { axis: axis.map(|s| s.map(on)), extra: window.iter().copied().filter(|&s| !axis.contains(&Some(s))).map(on).collect() }, 0)
+        let list: Vec<PlatformAt> = axis.into_iter().flatten().chain(window.iter().copied().filter(|&s| !axis.contains(&Some(s)))).map(on).collect();
+        (PlatformsAt(list), 0)
     }
     /// T-4827: one station across the pieces of `parts` (`across_parts`): an anchor on each, platforms on the tracks of its part, all
     /// stops of one station. Where a covered piece has a station there already its platforms are added to it

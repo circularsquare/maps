@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::track::compile::{TrackId, WAY_AB, WAY_BA};
-use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, PlatformWay, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
+use crate::track::net::{face_blueprint, face_plan, face_planned, face_use, path_dir, path_edge, with_face_plan, with_face_use, LoopKind, PlatformAt, PlatformId, FACE_BLUEPRINT, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use std::f64::consts::PI;
 
 /// One track across the picture.
@@ -70,7 +70,7 @@ fn drawn_face(net: &Network, piece: u32, key: u8, mid: f64, right: f64) -> Optio
 fn is_looped_single(net: &Network, node: u32, piece: u32, key: u8) -> bool {
     net.edge_ok(piece)
         && net.edge_recs[piece as usize].recs().len() == 1
-        && net.node_platforms(node).filter(|(_, q)| matches!(q.at, Some(PlatformAt::On { piece: pe, key: pk, .. }) if pe == piece && pk == key)).count() > 1
+        && net.node_platforms(node).filter(|(_, q)| matches!(q.at(), Some(PlatformAt::On { piece: pe, key: pk, .. }) if pe == piece && pk == key)).count() > 1
 }
 
 #[wasm_bindgen]
@@ -153,7 +153,7 @@ impl TrackApi {
         let (Some(old), Some(p)) = (net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()), net.platform(id).filter(|p| p.node == node)) else {
             return self.refuse(Issue::NoSuchNode { node });
         };
-        let Some(PlatformAt::On { piece, key, mid, face }) = p.at else {
+        let Some(PlatformAt::On { piece, key, mid, face }) = p.at() else {
             return self.refuse(Issue::NoSuchNode { node });
         };
         if !net.edge_ok(piece) || (face & FACE_SIDES == 0 && !face_blueprint(face) && is_looped_single(net, node, piece, key)) {
@@ -173,17 +173,11 @@ impl TrackApi {
         }
         // (the face is kept against the fixed axis, the piece's left and right where it runs that way)
         let new = net.face_on_piece(piece, mid, new);
-        let way = p.way;
-        let extra = net.node_platforms(node).filter(|x| x.1.way == PlatformWay::Extra).position(|x| x.0 == id);
+        let idx = net.node_platforms(node).position(|x| x.0 == id);
         let with_face = |base: &StationData, f: u16| -> Option<StationData> {
+            let i = idx?;
             let mut d = base.clone();
-            let at = PlatformAt::On { piece, key, mid, face: f };
-            match (way, extra) {
-                (PlatformWay::Along, _) => d.at.axis[0] = Some(at),
-                (PlatformWay::Against, _) => d.at.axis[1] = Some(at),
-                (PlatformWay::Extra, Some(i)) if i < d.at.extra.len() => d.at.extra[i] = at,
-                _ => return None,
-            }
+            *d.at.get_mut(i)? = PlatformAt::On { piece, key, mid, face: f };
             Some(d)
         };
         let hold = |laid: u16| {
@@ -268,8 +262,12 @@ impl TrackApi {
         let net = &self.w.net;
         let Some((e, s)) = self.station_place(n) else { return vec![] };
         let mut rows = self.piece_rows(e, s, right, lat);
-        let [along_id, against_id] = net.axis_platform_ids(n).map(|p| p.map(|p| p.0 as f64));
-        let (along, against) = (along_id.is_some(), against_id.is_some());
+        let [along_id, against_id] = if net.by_track(n) {
+            let mut it = net.node_platforms(n).map(|x| x.0 .0 as f64);
+            [it.next(), it.next()]
+        } else {
+            net.axis_platform_ids(n).map(|p| p.map(|p| p.0 as f64))
+        };
         let axis = net.node_heading[n as usize];
         // the platform by the node's axis that trains heading `h` stop at (`StationData::one`'s fixed axis)
         let by_axis = |h: f64| -> f64 {
@@ -283,7 +281,7 @@ impl TrackApi {
         };
         let heading = |way: u8| if way == 1 { right } else { right + PI };
         // (an anchor on single track has both platforms on its one track: a passing loop as at a node)
-        let looped = rows.len() == 1 && along && against;
+        let looped = rows.len() == 1 && net.node_platforms(n).count() >= 2;
         if net.by_track(n) && !looped {
             for r in &mut rows {
                 r.platform = net.platform_on(n, r.t).map_or(-1.0, |p| p.0 as f64);
@@ -362,7 +360,7 @@ impl TrackApi {
         // not a single-track passing loop) takes its drawn side.
         if !looped {
             for r in &mut rows {
-                let at = net.platform(PlatformId(r.platform.max(0.0) as u32)).filter(|_| r.platform >= 0.0).and_then(|p| match p.at {
+                let at = net.platform(PlatformId(r.platform.max(0.0) as u32)).filter(|_| r.platform >= 0.0).and_then(|p| match p.at() {
                     Some(PlatformAt::On { piece, key, mid, face }) => Some((piece, key, mid, face)),
                     _ => None,
                 });

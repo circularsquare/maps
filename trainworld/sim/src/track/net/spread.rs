@@ -327,7 +327,7 @@ impl Network {
         for &m in &nodes {
             let half = self.platform_len(m) as f64 / 2.0;
             for (_, p) in self.node_platforms(m) {
-                if let Some(PlatformAt::On { piece, key, mid, face }) = p.at {
+                if let Some(PlatformAt::On { piece, key, mid, face }) = p.at() {
                     if self.edge_ok(piece) && (planned || !face_blueprint(face)) {
                         let f = if planned { face_planned(face) } else { face };
                         plats.push((piece, key, mid, half, (self.face_on_piece(piece, mid, f) & FACE_SIDES) as u8));
@@ -655,7 +655,7 @@ impl Network {
                 for m in self.anchors_on(p).filter(|m| !nodes.contains(m) && (!built_only || self.station_built(*m))) {
                     let hm = self.platform_len(m) as f64 / 2.0;
                     for (_, plat) in self.node_platforms(m) {
-                        if let Some(PlatformAt::On { piece, key: pk, mid: mm, .. }) = plat.at {
+                        if let Some(PlatformAt::On { piece, key: pk, mid: mm, .. }) = plat.at() {
                             if piece == p && pk == l.key && mm - hm < span[1] - 1e-6 && mm + hm > span[0] + 1e-6 {
                                 span[0] = span[0].min(mm - hm);
                                 span[1] = span[1].max(mm + hm);
@@ -1054,7 +1054,7 @@ impl Network {
             for m in self.anchors_on(g.piece).filter(|m| !own.contains(m) && (!built_only || self.station_built(*m))) {
                 let h = self.platform_len(m) as f64 / 2.0;
                 for (_, p) in self.node_platforms(m) {
-                    if let Some(PlatformAt::On { piece, key: k, mid, .. }) = p.at {
+                    if let Some(PlatformAt::On { piece, key: k, mid, .. }) = p.at() {
                         if piece == g.piece && k == key && mid + h > lo + 1e-6 && mid - h < hi - 1e-6 {
                             let d_st = first(mid - h, mid + h);
                             if d_st < soft.dist() {
@@ -1420,7 +1420,7 @@ impl Network {
     }
 
     fn station_faces_any(&self, n: u32, hit: impl Fn(u16) -> bool) -> bool {
-        let any = |m: u32| self.node_platforms(m).any(|(_, p)| matches!(p.at, Some(PlatformAt::On { face, .. }) if hit(face)));
+        let any = |m: u32| self.node_platforms(m).any(|(_, p)| matches!(p.at(), Some(PlatformAt::On { face, .. }) if hit(face)));
         match self.station_of(n) {
             Some(s) => self.station_nodes(s).iter().any(|&m| any(m)),
             None => any(n),
