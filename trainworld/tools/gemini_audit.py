@@ -2,10 +2,12 @@
 
     venv\Scripts\python.exe trainworld/tools/gemini_audit.py "Audit ..."
     venv\Scripts\python.exe trainworld/tools/gemini_audit.py --brief trainworld/notes/audit-brief.md --out trainworld/research/audit.md
+    venv\Scripts\python.exe trainworld/tools/gemini_audit.py --no-tools --brief artifacts/trainworld/gemini/railfan-brief.md
     venv\Scripts\python.exe trainworld/tools/gemini_audit.py --resume <conv-id> "Follow-up question..."
 
 Gemini runs as the custom agent trainworld-reader: it reads files (anything under the maps root) and runs only commands
-that read, git status, diff, log, show, blame, ls-files and grep, and Get-ChildItem (agy_session.read_rules). It can't
+that read, git status, diff, log, show, blame, ls-files and grep, and Get-ChildItem (agy_session.read_rules). With
+--no-tools it runs as trainworld-blind with no file or shell tools, so it sees only the prompt/brief text. It can't
 write files or start subagents. It works from --cwd (default: the current folder). A diff it should review goes in a file under artifacts/trainworld/gemini/, named in the brief.
 Its reply has to end with a closing line; a turn that stops before it gets a nudge to carry on (at most 6). Until
 T-4252 audits ran in plan mode with --sandbox: --sandbox does nothing on Windows 10, and a shell command Gemini tried
@@ -33,6 +35,9 @@ BODY = """You are a careful reviewer reading Anita's maps repository for the tra
 with your file tool and search with git grep, git ls-files and Get-ChildItem, one command per call (no pipes or
 chaining; any other command is refused and ends your turn). You change nothing. Answer from the code, with file paths
 and line numbers, and say when you are unsure."""
+BLIND_AGENT = "trainworld-blind"
+BLIND_BODY = """You are a careful reviewer answering strictly from the prompt text provided to you. You have no file or
+shell tools and must not attempt to read files or run commands. Say when something in the provided text is unclear."""
 MARK = "END OF ANSWER"
 
 
@@ -54,6 +59,7 @@ def main():
     ap.add_argument("--model", default="gemini-4-neon-medium", help="agy model (default Gemini 4 Neon medium, her 11-24)")
     ap.add_argument("--timeout", default="30m", type=minutes, help="whole run, e.g. 30m (default)")
     ap.add_argument("--cwd", help="Working directory (defaults to current directory)")
+    ap.add_argument("--no-tools", action="store_true", help="Blind review: no file or shell tools (sees only the prompt/brief)")
     ap.add_argument("--json", action="store_true", help="Print agy's final result event as JSON instead of the text")
     a = ap.parse_args()
 
@@ -65,13 +71,21 @@ def main():
         ap.error("provide a prompt or --brief <file>")
     prompt += f"\n\nWhen your answer is complete, end it with the line {MARK}."
 
-    agy_session.ensure_agent(AGENT, "Read-only reviewer for trainworld/tools/gemini_audit.py", TOOLS, BODY)
-    settings = {"agentMode": "", "toolPermission": "request-review",
-                "permissions": {"allow": agy_session.read_rules() + ["read_file(%s)" % MAPS.as_posix()],
-                                "deny": agy_session.backstop_rules()}}
+    if a.no_tools:
+        agent = BLIND_AGENT
+        agy_session.ensure_agent(BLIND_AGENT, "Tool-less blind reviewer for trainworld/tools/gemini_audit.py", [], BLIND_BODY)
+        settings = {"agentMode": "", "toolPermission": "request-review",
+                    "permissions": {"allow": [],
+                                    "deny": agy_session.backstop_rules() + ["read_file(*)", r"command(regex:.*)"]}}
+    else:
+        agent = AGENT
+        agy_session.ensure_agent(AGENT, "Read-only reviewer for trainworld/tools/gemini_audit.py", TOOLS, BODY)
+        settings = {"agentMode": "", "toolPermission": "request-review",
+                    "permissions": {"allow": agy_session.read_rules() + ["read_file(%s)" % MAPS.as_posix()],
+                                    "deny": agy_session.backstop_rules()}}
     LOGS.mkdir(parents=True, exist_ok=True)
     log = LOGS / ("audit-%s-%d.log" % (time.strftime("%Y%m%d-%H%M%S"), os.getpid()))
-    sess = agy_session.Session(a.cwd or Path.cwd(), log, model=a.model, agent=AGENT, effort=a.effort,
+    sess = agy_session.Session(a.cwd or Path.cwd(), log, model=a.model, agent=agent, effort=a.effort,
                                settings=json.dumps(settings), conversation=a.resume)
     sess.start()
     try:

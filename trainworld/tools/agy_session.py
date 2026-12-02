@@ -107,8 +107,9 @@ def find_agy():
 def ensure_agent(name, description, tools, body):
     """Write the custom agent ~/.gemini/config/agents/<name>.md (selected with --agent). Its tools list is the only
     set of tools the agent gets; a name agy doesn't know can hang the run (agy docs), so use names from the init event."""
-    text = "---\nname: %s\ndescription: %s\ntools:\n%s\nmainAgent: true\nsubagent: false\n---\n\n%s\n" % (
-        name, description, "\n".join("  - " + t for t in tools), body.strip())
+    tools_yaml = ("tools:\n" + "\n".join("  - " + t for t in tools)) if tools else "tools: []"
+    text = "---\nname: %s\ndescription: %s\n%s\nmainAgent: true\nsubagent: false\n---\n\n%s\n" % (
+        name, description, tools_yaml, body.strip())
     path = AGENTS_DIR / (name + ".md")
     try:
         if path.read_text(encoding="utf-8") == text:

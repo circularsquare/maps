@@ -1150,27 +1150,45 @@ const readPending = (dir) => { try { return JSON.parse(fs.readFileSync(pendingFi
 function parkChangelog(dir, cl) {
   const parked = readPending(dir);
   // an item reworded inside the tree moves with its new wording
-  const fresh = cl.items.map((i) => ({ text: itemText(i), area: i.area ?? 'other', ...(i.fix ? { fix: true } : {}), ...(i.task ? { task: i.task } : {}), ...(i.by ? { by: i.by } : {}) }))
+  const fresh = cl.items.map((i) => ({
+    text: itemText(i),
+    area: i.area ?? 'other',
+    ...(i.fix ? { fix: true } : {}),
+    ...(i.task ? { task: i.task } : {}),
+    ...(i.by ? { by: i.by } : {}),
+    ...(i.note ? { note: i.note } : {}),
+    ...(i.group ? { group: true } : {}),
+    ...(i.collapsed !== undefined ? { collapsed: Boolean(i.collapsed) } : {}),
+    ...(i.parent ? { parent: i.parent } : {}),
+  }))
     .filter((i) => !parked.some((p) => sameItem(p, i)));
   if (cl.baseText === null) { fs.rmSync(path.join(dir, CHANGELOG), { force: true }); try { git(dir, 'rm', '-q', '--cached', '--', CHANGELOG); } catch { /* untracked */ } }
   else gitLoud(dir, 'checkout', cl.base, '--', CHANGELOG);
   fs.writeFileSync(pendingFile(dir), JSON.stringify([...parked, ...fresh], null, 2));
 }
-// The parked items into the main tree's next.json (changelog.py add); returns them with the ids the main tree gave, and how many
+// The parked items into the main tree's next.json (changelog.py add/group); returns them with the ids the main tree gave, and how many
 // were there already.
 function moveChangelog(dir) {
   const parked = readPending(dir);
   const mainFile = path.join(maps, CHANGELOG);
   const have = fs.existsSync(mainFile) ? readJsonText(fs.readFileSync(mainFile, 'utf8')).items ?? [] : [];
   const moved = [];
-  for (const it of parked) {
+  const ordered = [...parked.filter((p) => p.group), ...parked.filter((p) => !p.group)];
+  for (const it of ordered) {
     if (have.some((h) => sameItem(h, it))) continue;
-    const a2 = [path.join(maps, 'trainworld', 'tools', 'changelog.py'), 'add', it.text, '--area', it.area ?? 'other'];
+    const a2 = [path.join(maps, 'trainworld', 'tools', 'changelog.py'), it.group ? 'group' : 'add', it.text, '--area', it.area ?? 'other'];
     if (it.fix) a2.push('--fix');
-    if (it.task) a2.push('--task', it.task);
+    if (it.group) {
+      if (it.collapsed === true) a2.push('--collapsed');
+      else if (it.collapsed === false) a2.push('--expanded');
+    } else {
+      if (it.parent) a2.push('--under', it.parent);
+      if (it.task) a2.push('--task', it.task);
+    }
+    if (it.note) a2.push('--note', it.note);
     if (it.by) a2.push('--by', it.by);
     const out = run(pythonExe(), a2, { cwd: maps });
-    moved.push({ ...it, finalId: (/added (c\d+)/.exec(out) ?? [])[1] });   // the id the main tree gave it: the one to quote
+    moved.push({ ...it, finalId: (/added (?:group )?(c\d+)/.exec(out) ?? [])[1] });   // the id the main tree gave it: the one to quote
     fs.writeFileSync(pendingFile(dir), JSON.stringify(parked.filter((p) => !moved.some((m) => sameItem(m, p))), null, 2));
   }
   fs.rmSync(pendingFile(dir), { force: true });
