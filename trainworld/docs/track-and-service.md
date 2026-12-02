@@ -376,8 +376,9 @@ Full design, numbers and sources: `notes/T-008.md`.
   stand over join it first, and its lines stop at it as before (a line that cannot is refused, `OneWayNoWay`). Placing a
   station on such a joint does the same. A one-track station keeps its platform on its track, its way (`StationData::one`) turned where the track
   now runs only the other way. A station whose every track runs the same one way is a one-way station (`leg_heading`),
-  served once a round trip. A single track joined to such a double still takes its way from the running side
-  (`join_away`), not from the joined track's own way. Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps every surviving platform, slots past the removed one moving down and the removed track's platform going (one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
+  served once a round trip. A single track joined to such a double reads the joined track's real way (`join_away` /
+  `link_vote`, and `join_for_end` when set one way), with `way_lines` checking lines on affected singles in the same
+  edit (T-4039). Removing one track names it by slot and keeps the other's way; a station at an end whose platforms named their tracks by slot goes by its node's axis, both platforms on the one track (T-4765), as it does where Rebuild makes the piece single (T-4770). T-4797, T-5041: on a piece of 3 or more (or taking 2 out at once) the others keep their keys, ways and joins (`Tracks::without`); a station at an end whose platforms name their slots keeps every surviving platform, slots past the removed one moving down and the removed track's platform going (one left with none takes a platform on the nearest track), and a line's platform pick follows its platform or is dropped (`removed_slot_stations`).
   **3+ tracks from what they connect to** (T-4775, `bundle_ways.rs`): a track of a piece of 3 or more the player gave no
   way (`TrackRec::set` off; the switch, Reverse and an old save's pin set it, way 0 "Use automatic way" clears it) takes
   its way from its connections. Its unit carries on through each node onto the one such track of another 3+ piece it
@@ -634,11 +635,13 @@ Full design, numbers and sources: `notes/T-008.md`.
   linked to the track it was drawn from, and every track of the parts is linked to its own across the node, so trains
   change track there only by the single; removing it takes those links off, leaving plain joints. It runs between the two
   clicks, each end where it was clicked, whatever the length; refused where an end or the stretch between (before or
-  after split-point snapping) overlaps a station's platform (+20 m clearance, `CrossoverOnPlatform` — including when an
-  end snaps to the station node or lands free inside its platform box), is on a ramp or within 5 m of the piece's end
-  (`SplitPoint`), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`). Its speed
-  is its S's, the highest it allows up to its kind's cap: two equal curves from the one track to the other, d apart (4 m) over
-  its length L, radius (L^2 + d^2) / 4d (160 km/h from about 170 m), which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'
+  after split-point snapping) overlaps the target track's own platform or any crossed intermediate track's platform (+5 m
+  clearance, `PLAT_TURNOUT_CLEAR`, `CrossoverOnPlatform` — including when an end snaps to the station node or lands
+  within 1 m of a non-platformed track's piece anchor), is on a ramp or within 5 m of the piece's end
+  (`SplitPoint`), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`); spread S-zones carry
+  no blanket ban (`T-5173`). Its speed is its S's, the highest it allows up to its kind's cap: two equal curves from the
+  one track to the other, `d` apart (spread-aware via `track_off_at` / `spread_push_at`, `s_cap`) over its length L,
+  radius (L^2 + d^2) / 4d (160 km/h from about 170 m), which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'
   speed. A direct single-track draw with no corners whose ends fall on the same track of the same piece is refused
   (`CrossingOverlap`) instead of laying an overlapping rail; non-adjacent tracks outside stations fall back as before. On double track whose
   tracks run opposite ways no through line takes one (it leads against the other track's way).
@@ -699,16 +702,17 @@ Full design, numbers and sources: `notes/T-008.md`.
   ([ui-building.md](ui-building.md)), which gives its price and the waiting it saves per train at
   the demand level in force, paid at once on a constructed junction, else added to the blueprint,
   where it can be removed again.
-- **Branching from a station** (T-1155, `branch_end` in `wasm/draw.rs`): a station's node takes
+- **Branching from a station** (T-1155, T-5173, `branch_end` in `wasm/draw.rs`): a station's node takes
   no junction (`StationPorts`) and no junction may sit in a platform, so a route starting or
-  ending on a through station's node, or on track within any station's platform, leaves the track
-  20 m (`BRANCH_CLEAR`) past the platform's end instead: a new flat junction there, on the side the
+  ending on a through station's node, or on track within that track's platform, leaves the track
+  5 m (`PLAT_TURNOUT_CLEAR`) past the track's own platform end instead (1 m past the piece anchor on a non-platformed
+  track; no blanket S-zone ban): a new flat junction there, on the side the
   route's next point lies (for its end, the side its previous point lies), the branch leaving it
   away from the station. A plain joint within 8 m of that point takes the junction; a track end
   before it (a station's own piece of track ends 10 m past the platform) is carried on from. A
   station at the end of its track is extended from its node when the route heads out past that
-  end; drawn back toward its approach from either its node or its platform it branches 20 m past
-  the platform's far end into a Y (T-4860).
+  end; drawn back toward its approach from either its node or its platform it branches 5 m (`PLAT_TURNOUT_CLEAR`) past
+  the track's own platform far end into a Y (T-4860, T-5173).
   Refused where a junction, another station's platform or a crossover is in the way
   (`BranchNoRoom`: "Track cannot branch off just past this platform, because a junction or another
   station is too close."), and on a ramp as any split is. The junction takes the track's level

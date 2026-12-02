@@ -1,6 +1,15 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5185 [P3] {L:track-drawing} Per-slot snap targets when merging into multi-track ends (2026-12-02): Added fan-out per-slot snap targets at multi-track ends with direction match/conflict cues in trackSnap and toolMarks, typecheck and NYC check pass. notes/T-5185.md.
+- T-5184 [P2] {L:station-placement} Align 3-track Side platforms map box with PlatformPicture (2026-12-02): Fixed networkStations.ts platform strip gate (spans?.length) so single-run subset boxes emit outer strips matching PlatformPicture, typecheck and NYC check pass. notes/T-5184.md.
+- T-5121 [P1] {L:track-drawing} Manual crossovers and single-track branch or merge anywhere (2026-12-02): Implemented per-track and scissors diamond conflicts in capacity.rs, flat-crossing X icons in kept/snapshot/service, and 5 diamond tests, 1,444 tests pass. notes/T-5121.md.
+- T-5108 [P1] {L:cleanup} Re-split map tools.ts and renderer.ts under 1,500 lines (2026-12-02): Moves-only split of tools.ts (911L) and renderer.ts (1,420L) into 6 submodules, typecheck and NYC run pass. notes/T-5108.md.
+- T-5173 [P1] {L:track-rework} Allow branches and crossovers anywhere outside platforms (2026-12-02): Replaced 20 m and S-zone bans with per-track 5 m platform clearance and spread-aware spacing/speed, 1,434 tests and NYC check pass. notes/T-5173.md.
+- T-4039 [P3] {L:track-rework} Singles joined to a double with its own ways (2026-12-02): Updated join_away, side_join_applies, and join_for_end to read joined track laid_ways with line checks, 1,435 tests pass. notes/T-4039.md.
+- T-4910 [P3] {L:track-rework} Platform picks at stand-ins saved (2026-12-02): Added LPF2 trailing block (level 68) keying platform picks by node id and widened tidy_plats/platform_stop for stand-ins, Opus saves review PASS and 1,431 tests pass. notes/T-4910.md.
+- T-5063 [P1] {L:station-placement} Separate platform boxes for non-adjacent station tracks (2026-12-02): Separate platform boxes per contiguous track span in stationGeometry, trackStrokes, renderer, and stations.rs, 1,433 tests and NYC check pass. notes/T-5063.md.
+- T-5105 [P1] {L:cleanup} Split sim world.rs into moves-only modules (2026-12-02): Moves-only split of world.rs (6,213 lines) into 7 files under 1,500 lines each, 1,429 tests pass and wiki links updated. notes/T-5105.md.
 - T-5183 [P2] {L:station-placement} Outer side platforms on 4-track stations (2026-12-02): Added TrackApi::move_platform and PlatformPicture dragTargets for empty track gaps including 4-track outer :0/:4. notes/T-5183.md.
 - T-5107 [P1] {L:cleanup} Split map network.ts and lineBands.ts to stop bundle leak (2026-12-02): Split network.ts (4,644L to 335L) and lineBands.ts into worker vs main-thread modules with 0 leaks. notes/T-5107.md.
 - T-5170 [P1] {L:track-rework} Store station spreads once on platform edits (2026-12-02): Stored station track spreads explicitly in LSS1 saves (LEVEL 67) with legacy reconstruction and held-until-Construct validation (Opus r4 PASS) notes/T-5170.md.

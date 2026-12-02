@@ -3,6 +3,55 @@
   "line": "",
   "items": [
     {
+      "id": "c272",
+      "text": "added per-slot snap targets with direction match at multi-track ends",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5185",
+      "by": "per-slot-snap-targets",
+      "at": "2026-12-02T07:57:27Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c271",
+      "text": "manual crossovers can now cross multiple tracks or form scissors, with single-track branches anywhere",
+      "edited": null,
+      "hidden": true,
+      "task": "T-5121",
+      "by": "manual-crossovers-s4",
+      "at": "2026-12-02T07:43:13Z",
+      "rev": 2,
+      "area": "track",
+      "fix": false,
+      "changed": "2026-12-02T07:44:35Z"
+    },
+    {
+      "id": "c270",
+      "text": "allowed branches and crossovers anywhere outside platforms, including inside station spread curves",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5173",
+      "by": "spread-anywhere",
+      "at": "2026-12-02T07:20:02Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
+      "id": "c269",
+      "text": "stations on non-adjacent tracks now draw separate platform boxes leaving middle tracks visible",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5063",
+      "by": "separate-platform-boxes",
+      "at": "2026-12-02T06:53:51Z",
+      "rev": 1,
+      "area": "track",
+      "fix": false
+    },
+    {
       "id": "c268",
       "text": "fixed dragging platforms onto empty tracks in the station panel, including 4-track outer side platforms",
       "edited": null,
@@ -708,11 +757,11 @@
       "task": "T-5121",
       "by": "manual-crossovers-s1",
       "at": "2026-12-01T08:19:43Z",
-      "rev": 3,
+      "rev": 4,
       "area": "track",
       "fix": false,
-      "reworded": "manual crossovers follow curvature limits, and single tracks branch or merge anywhere on bundles",
-      "changed": "2026-12-01T12:03:32Z"
+      "reworded": "manual crossovers now cross multiple tracks or form scissors, and single tracks branch anywhere without auto-crossovers",
+      "changed": "2026-12-02T07:44:31Z"
     },
     {
       "id": "c209",
