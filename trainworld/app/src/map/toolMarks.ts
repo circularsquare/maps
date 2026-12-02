@@ -40,7 +40,7 @@ export function curveCircle(tk: Tools, pv: PreviewAnswer | null) {
 
 export function curveTangent(tk: Tools, pv: PreviewAnswer | null) {
   const straightFromFree = tk.start?.end.kind === "free" && !(pv?.arc && pv.arc.length >= 3 && pv.arc[2] > 0);
-  const h = pv && !straightFromFree ? endHeading(pv.verts, pv.pts, pv.arc, toLngLat, toLocal) : null;
+  const h = pv && !straightFromFree ? endHeading(pv.verts, pv.pts, pv.arc, toLngLat, toLocal, pv.speeds) : null;
   if (!h) {
     if (tk.tangent) tk.tangent.style.display = "none";
     return;

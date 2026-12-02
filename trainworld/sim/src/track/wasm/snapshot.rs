@@ -235,10 +235,19 @@ impl TrackApi {
     pub fn preview_marks(&self) -> Vec<f64> {
         self.preview_marks.clone()
     }
-    /// Per segment of the last route or edge preview polyline (the segments `preview_render_speeds` has), its
+    /// Per rendered segment of the last route or edge preview polyline (the segments `preview_render_speeds` has), its
     /// track: 0 single, 255 double (T-3134).
     pub fn preview_render_lanes(&self) -> Vec<u8> {
         self.preview_lanes.clone()
+    }
+    /// T-5171: whether the last route preview drew individual tracks of a 3+ track or wide/spread double piece
+    /// (`F_MEMBER`, matching `network.ts`).
+    pub fn preview_member(&self) -> bool {
+        self.preview_member
+    }
+    /// T-5171: shared rail-drawing geometry constants from `params.rs`: `[TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]`.
+    pub fn draw_params() -> Vec<f64> {
+        vec![TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]
     }
     /// Per edge of the last node-move preview, its track: 0 single, 255 double (T-3134).
     pub fn preview_part_lanes(&self) -> Vec<u8> {

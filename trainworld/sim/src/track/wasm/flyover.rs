@@ -277,7 +277,8 @@ impl TrackApi {
                 if laid {
                     ops = all;
                     nn.extend(pn);
-                    ne.extend(pe);
+                    ne.extend(&pe);
+                    self.route_flyover_edges.extend(pe);
                     self.route_legs.push(leg);
                     self.route_junctions.retain(|x| x.0 != sp.node);
                     ok = true;
@@ -320,7 +321,8 @@ impl TrackApi {
             if laid {
                 ops = all;
                 nn.extend(pn);
-                ne.extend(pe);
+                ne.extend(&pe);
+                self.route_flyover_edges.extend(pe);
                 self.route_legs.push(leg);
                 self.route_junctions.retain(|x| x.0 != j);
             } else {

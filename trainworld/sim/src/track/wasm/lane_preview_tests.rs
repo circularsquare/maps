@@ -23,13 +23,23 @@ fn aligned(a: &TrackApi) {
 #[test]
 fn route_preview_lanes_follow_the_track_count() {
     let mut a = api();
-    for (tracks, want) in [(1u8, 0u8), (2, 255), (4, 255)] {
+    for (tracks, want) in [(1u8, 0u8), (2, 255)] {
         let out = a.preview_route(&ends(free(0.0, 0.0), free(2000.0, 300.0)), &[], tracks, false);
         assert_eq!(out[0], 1.0, "{}", a.issues());
         aligned(&a);
         let lanes = a.preview_render_lanes();
         assert!(!lanes.is_empty() && lanes.iter().zip(a.preview_render_speeds()).all(|(&l, s)| s < 0.0 || l == want), "{tracks}: {lanes:?}");
+        assert!(!a.preview_member(), "{tracks}: not drawn track-by-track");
     }
+    // T-5171 (Slice 3): 4-track piece emits 4 individual track polylines (lane 0 each, 3 `-1.0` breaks, `preview_member()`)
+    let out = a.preview_route(&ends(free(0.0, 0.0), free(2000.0, 300.0)), &[], 4, false);
+    assert_eq!(out[0], 1.0, "{}", a.issues());
+    aligned(&a);
+    let speeds = a.preview_render_speeds();
+    let lanes = a.preview_render_lanes();
+    assert_eq!(speeds.iter().filter(|&&s| s < 0.0).count(), 3, "4 parallel tracks = 3 breaks");
+    assert!(lanes.iter().all(|&l| l == 0), "each track of a 4-track piece is drawn single-width: {lanes:?}");
+    assert!(a.preview_member(), "4-track preview sets F_MEMBER");
 }
 
 #[test]
@@ -42,13 +52,18 @@ fn flyover_preview_has_single_legs_on_a_double_route() {
     assert_eq!(a.preview_route(&to, &[], 2, true)[0], 1.0, "{}", a.issues());
     aligned(&a);
     let (lanes, speeds) = (a.preview_render_lanes(), a.preview_render_speeds());
-    let gap = speeds.iter().position(|&s| s < 0.0).expect("the crossing leg follows a step");
-    assert!(lanes[gap + 1..].iter().all(|&l| l == 0), "the crossing leg is single");
-    let main = &lanes[..gap];
-    assert!(main.contains(&0) && main.contains(&255), "the route is single from the junction to J3, then double: {main:?}");
-    // the single stretch is one run, at the route's junction end
-    let ones = main.iter().filter(|&&l| l == 0).count();
-    assert!(main[..ones].iter().all(|&l| l == 0) || main[main.len() - ones..].iter().all(|&l| l == 0));
+    let mut parts = vec![];
+    let mut from = 0;
+    for (i, &s) in speeds.iter().enumerate() {
+        if s < 0.0 {
+            parts.push(&lanes[from..i]);
+            from = i + 1;
+        }
+    }
+    parts.push(&lanes[from..]);
+    let singles = parts.iter().filter(|p| !p.is_empty() && p.iter().all(|&l| l == 0)).count();
+    let doubles = parts.iter().filter(|p| !p.is_empty() && p.iter().all(|&l| l == 255)).count();
+    assert_eq!((singles, doubles), (2, 1), "2 single legs (plain + crossing) and 1 double branch: {parts:?}");
     // flat: the whole route is double
     a.preview_route(&to, &[], 2, false);
     assert!(a.preview_render_lanes().iter().all(|&l| l == 255));

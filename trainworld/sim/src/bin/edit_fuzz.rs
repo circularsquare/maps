@@ -290,7 +290,7 @@ fn apply(a: &mut TrackApi, op: &Op, now: f64) {
                 a.add_route(ends, &[], v[10] as u8, v[11] == 2.0);
             } else {
                 a.preview_route(ends, &[], v[10] as u8, v[11] == 2.0);
-                let _ = (a.preview_marks(), a.preview_leg_curves(), a.route_joins(), a.route_arc(), a.route_flyovers_flat(), a.preview_ground());
+                let _ = (a.preview_marks(), a.preview_leg_curves(), a.route_ways(), a.route_arc(), a.route_flyovers_flat(), a.preview_ground());
             }
         }
         "stationEdge" => {

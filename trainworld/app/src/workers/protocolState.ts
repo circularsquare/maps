@@ -719,7 +719,7 @@ export interface CrossoverFinalize { built: number; cost: number; unpaid: number
 export interface CrossoverOffer { line: number; count: number; price: number; verts: number[] }
 
 export type FromClock =
-  | { kind: "ready"; initMs: number; frame: FrameSpec }
+  | { kind: "ready"; initMs: number; frame: FrameSpec; drawParams?: number[] }
   /** an edit's answer; `issues` are the track model's problem kinds (`TrackApi.issue_kinds`);
    * `ms`: the worker's time on the edit by step (T-229, for `?debug=1`); `node` after addBuilding: the building's id */
   /** T-4145: an edit applied, sent before anything else it sends (rows, state, answer): what the map and panels can
@@ -781,16 +781,12 @@ export type FromClock =
       speeds?: Float32Array;
       /** T-3134: its track per segment, as `speeds`: 0 single, 255 double */
       lanes?: Uint8Array;
-      /** T-4776, T-4865: the tracks of the one piece a route lays, where 3 or more or a double with custom spacing (`TrackApi::route_tracks`) */
-      tracks?: number;
-      /** T-4865: the track spacing of the route where not 4 m (`TrackApi::route_pitch`) */
-      spacing?: number;
+      /** T-5171: whether the route preview drew individual tracks of a 3+ track or wide/spread double piece (`F_MEMBER`) */
+      member?: true;
       /** T-3134: a node drag's track per part: 0 single, 255 double */
       partLanes?: Uint8Array;
-      /** T-3137: a route's `TrackApi::route_joins`: the track of double track its start and end join (0 none, 1
-       * left, 2 right, looking out from that end along the route; T-4067: 3 linked to the track at the end's join
-       * point), then per piece in order drawn its way (0 both, 1 along the drawing, 2 against) */
-      joins?: Uint8Array;
+      /** T-3137 / T-5171: per piece of the route in order drawn, its way (0 both, 1 along the drawing, 2 against) for one-way chevrons */
+      ways?: Uint8Array;
       /** several alignments (a node drag moves every edge there, T-093): where each starts in
        * `pts`, in triples, and the end; absent = one */
       parts?: Uint32Array;

@@ -15,7 +15,7 @@ import { M_PER_DEG } from "../game/frame";
 import { PERIODS } from "../game/periods";
 import { strengths } from "../game/moneyTiming";
 import { setBandCheck, setBandMode } from "../map/lineBands";
-import { setNetCheck } from "../map/network";
+import { setDrawParams, setNetCheck } from "../map/network";
 import { readOutlinesForPlaces } from "../map/coarseOutlines";
 import { isBorderPair, isNewerError, SAVE_LEVEL, readStored, failReads, StorageReadError, START_CLOCK, writeStored, listSlots, leaseSlot, ORIGINAL_SLOT, SAVE_DAMAGED, NO_CITIES, isDamagedError, unreadableKey, setNetworkCheck, markDamaged, rescueGood, BACKUP_STEPS, newGameName, slotName, backupSlot, takePending, sweepDeleted, readClip, writeClip, deleteClips, refuseSaveBuffers } from "./saveFile";
 import type { EditOp, RouteAsk, StationAt, ToClock } from "./protocol";
@@ -230,10 +230,12 @@ async function processMessage(msg: ToClock) {
       loadHolidays(sendTrips);
       putEmptyTrack(model.save());
       putPrices(pricesOf(model.money_params()));
+      const drawParams = Array.from(TrackApi.draw_params());
+      setDrawParams(drawParams);
       void viewMasks(); // the view sent before the track model was up
       void worldWaterIntoModel();
       void terrainIndexIntoModel();
-      send({ kind: "ready", initMs: performance.now() - t0, frame: frameSpec() });
+      send({ kind: "ready", initMs: performance.now() - t0, frame: frameSpec(), drawParams });
       // The last game, unless the page asked for a new one (T-029).
       saves.testPage = !!(msg.fresh || msg.testPage);
       putGuideWanted(msg.guide === true);
@@ -787,9 +789,8 @@ async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "pre
   const marks = previewMarkRows(a.preview_marks());
   const ground = msg.kind === "preview" ? Array.from(a.preview_ground()) : undefined;
   const flatJunctions = msg.kind === "preview" ? a.route_flyovers_flat() : 0;
-  const joins = msg.kind === "preview" ? a.route_joins() : undefined;
-  const tracks = msg.kind === "preview" ? a.route_tracks() : 0;
-  const spacing = msg.kind === "preview" ? a.route_pitch() : 4;
+  const ways = msg.kind === "preview" ? a.route_ways() : undefined;
+  const member = msg.kind === "preview" && a.preview_member();
   // T-3168: each flyover leg's slowest curve, labelled on the map beside the route's own
   const legRows = msg.kind === "preview" ? a.preview_leg_curves() : new Float64Array(0);
   const legs = new Float64Array(legRows.length);
@@ -811,8 +812,7 @@ async function handlePreviewTrack(msg: Extract<ToClock, { kind: "preview" | "pre
     const [x, y] = packLocal(dotRows[k], dotRows[k + 1]);
     dots.set([x, y, dotRows[k + 2]], k);
   }
-  const spaced = Math.abs(spacing - 4) > 1e-3;
-  send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(joins ? { joins } : {}), ...(tracks > 2 || (tracks === 2 && spaced) ? { tracks, ...(spaced ? { spacing } : {}) } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}), ...(dots.length ? { dots } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
+  send({ kind: "preview", seq: msg.seq, ok, cost: out[1], lengthM: out[2], mult: out[4], ground, issues: ok ? [] : issues(), verts, pts, speeds, lanes, arc, anchor: anchor().version, marks, ...(ways ? { ways } : {}), ...(member ? { member: true as const } : {}), ...(flatJunctions > 0 ? { noFlyover: true } : {}), ...(legs.length ? { legs } : {}), ...(ramps.length ? { ramps } : {}), ...(dots.length ? { dots } : {}) }, [verts.buffer, pts.buffer, speeds.buffer, lanes.buffer, marks.buffer]);
 }
 
 type MessageHandlers = {

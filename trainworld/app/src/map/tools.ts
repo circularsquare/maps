@@ -54,7 +54,7 @@ import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, setRunBreak, type Ahead, type Show } from "../game/pending";
 import { ghostTangent, LOCAL_PX, sameLine, warmGhostLocal, type TangentSpec } from "./ghostLocal";
-import { ghostChevrons, joinedGhost, offsetAlong, offsetsOf, slotLines, spreadMost, strokesFromPreview, strokesFromPreviewTracks, TAPER_M, type Strokes } from "./network";
+import { ghostChevrons, offsetAlong, offsetsOf, slotLines, spreadMost, strokesFromPreview, type Strokes } from "./network";
 import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
@@ -71,7 +71,7 @@ import { startBuildingFloors } from "./buildingFloors";
 import { playBuild } from "./buildSound";
 import { perfOff } from "../perfFlags";
 import { guessRow, settleRow } from "../ui/inspector/stopRowGuess";
-import { type LngLatish, SNAP_EDGE_PX, TRACK_NODE_PX, TRACK_EDGE_PX, DEAD_PX, DOT_MIN_PX, HELD_NEAR_PX, HELD_START_PX, BESIDE_PX, OVERLAP_PX, type Snap, type Spot, type Verdict, besideSpacingM, LANE_HALF_M, type Placed, MAX_PIECE_KM, WAIT_MS, tooFarText, placedAt, standInPts } from "./toolParts";
+import { type LngLatish, SNAP_EDGE_PX, TRACK_NODE_PX, TRACK_EDGE_PX, DEAD_PX, DOT_MIN_PX, HELD_NEAR_PX, HELD_START_PX, BESIDE_PX, OVERLAP_PX, type Snap, type Spot, type Verdict, besideSpacingM, type Placed, MAX_PIECE_KM, WAIT_MS, tooFarText, placedAt, standInPts } from "./toolParts";
 import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch } from "./toolTouch";
 import { autoPick } from "./stationAuto";
 import { checkGhost, nameAhead, stationClick, askLegs, placePending, layout } from "./stationTool";
@@ -459,23 +459,19 @@ export class Tools {
       if (wideByNode) {
         const atNode = wideByNode.get(node.id);
         if (atNode) {
-          const k = kAtY(ly);
           for (const e of atNode) {
-            const pts = n.edgePts.get(e.id);
-            if (!pts || pts.length < 6) continue;
-            const fromA = e.a === node.id, i = fromA ? 0 : pts.length - 6;
-            const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
-            if (!(ul > 0)) continue;
-            const offs = offsetsOf(e);
-            let lo = Infinity, hi = -Infinity;
-            for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
-              const o = offs[3 * tk + (fromA ? 1 : 2)];
-              if (o < lo) lo = o;
-              if (o > hi) hi = o;
+            const ends = this.trackEndPts(n, e, node.id, lx, ly);
+            if (!ends.length) continue;
+            // All track ends lie on the node normal; take the two endpoints farthest apart
+            let a = ends[0], b = ends[0], maxD2 = 0;
+            for (const p of ends) {
+              for (const q of ends) {
+                const d2 = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2;
+                if (d2 > maxD2) { maxD2 = d2; a = p; b = q; }
+              }
             }
-            if (!(lo <= hi)) continue;
-            const [x0, y0] = this.screen(lx + (uy / ul) * lo * k, ly - (ux / ul) * lo * k);
-            const [x1, y1] = hi === lo ? [x0, y0] : this.screen(lx + (uy / ul) * hi * k, ly - (ux / ul) * hi * k);
+            const [x0, y0] = this.screen(a[0], a[1]);
+            const [x1, y1] = maxD2 > 0 ? this.screen(b[0], b[1]) : [x0, y0];
             const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
             const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)) : 0;
             const ds = (x0 + t * dx - px) ** 2 + (y0 + t * dy - py) ** 2;
@@ -597,38 +593,40 @@ export class Tools {
     if (hit.kind === "edge") return this.edgeTrackJoin(w, n, hit, px, py, lanes);
     const doubles = this.doubleEnds(w);
     const edges = doubles.byNode.get(hit.node) ?? [];
-    // the double's centre line at the hit: per edge its segment through it, of those the one nearest the pointer
-    let best: { d: number; x: number; y: number; ux: number; uy: number } | null = null;
-    for (const e of edges) {
-      const pts = n.edgePts.get(e);
-      if (!pts) continue;
-      let seg: { dh: number; d: number; x: number; y: number; ux: number; uy: number } | null = null;
-      for (let k = 0; k + 5 < pts.length; k += 3) {
-        const ux = pts[k + 3] - pts[k], uy = pts[k + 4] - pts[k + 1], l2 = ux * ux + uy * uy;
-        if (!(l2 > 0)) continue;
-        const f = Math.max(0, Math.min(1, ((hit.lx - pts[k]) * ux + (hit.ly - pts[k + 1]) * uy) / l2));
-        const dh = Math.hypot(pts[k] + ux * f - hit.lx, pts[k + 1] + uy * f - hit.ly);
-        const g = Math.max(0, Math.min(1, ((px - pts[k]) * ux + (py - pts[k + 1]) * uy) / l2));
-        const d = Math.hypot(pts[k] + ux * g - px, pts[k + 1] + uy * g - py);
-        if (!seg || dh < seg.dh - 1e-6 || (dh <= seg.dh + 1e-6 && d < seg.d)) seg = { dh, d, x: pts[k], y: pts[k + 1], ux, uy };
+    // T-5171: pick the drawn track end at `hit.node` (base + end easing + spread via `trackEndPts`) nearest the pointer
+    const byId = this.edgeById(w);
+    let best: { d: number; tx: number; ty: number; x: number; y: number; ux: number; uy: number } | null = null;
+    for (const eid of edges) {
+      const edge = byId.get(eid), pts = n.edgePts.get(eid);
+      if (!edge || !pts || pts.length < 6) continue;
+      const fromA = edge.a === hit.node, i = fromA ? 0 : pts.length - 6;
+      const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1];
+      if (!(Math.hypot(ux, uy) > 0)) continue;
+      for (const [tx, ty] of this.trackEndPts(n, edge, hit.node, hit.lx, hit.ly)) {
+        const d = Math.hypot(tx - px, ty - py);
+        if (!best || d < best.d) best = { d, tx, ty, x: hit.lx, y: hit.ly, ux, uy };
       }
-      if (seg && (!best || seg.d < best.d)) best = seg;
     }
     // T-4674: at the end of 3 or more tracks, the pointer, as for 2 or more
     if (!best) return hit.kind === "node" && this.wideEnds(w).has(hit.node) ? this.pointerJoin(hit, px, py) : undefined;
     const loose = hit.kind === "node" && doubles.loose.has(hit.node);
-    // (at a loose end even a pointer dead on the centre line names a track, so nothing merges)
-    const ul = Math.hypot(best.ux, best.uy), side = Math.sign(best.ux * (py - best.y) - best.uy * (px - best.x)) || (loose ? 1 : 0);
-    // the pointer's distance from the centre line, screen px
+    const ul = Math.hypot(best.ux, best.uy);
     const [fx, fy] = this.screen(hit.lx, hit.ly), [ex, ey] = this.screen(hit.lx + 1, hit.ly);
     const across = (Math.abs(best.ux * (py - best.y) - best.uy * (px - best.x)) / ul) * Math.hypot(ex - fx, ey - fy);
     const laneOff = (lanes.gap * t) / 2, half = (lanes.share * lanes.gap) / 2;
-    const pick = !side ? false : t > 0 || loose ? true : across > Math.max(DEAD_PX, laneOff - half);
+    const pick = t > 0 || loose ? true : across > Math.max(DEAD_PX, laneOff - half);
     if (!pick) return undefined;
-    const off = (LANE_HALF_M * (t > 0 ? t : 1) * kAtY(hit.ly) * side) / ul;
-    const near = this.screen(hit.lx - best.uy * (0.01 * side) / ul, hit.ly + best.ux * (0.01 * side) / ul), nl = Math.hypot(near[0] - fx, near[1] - fy) || 1;
-    const px0 = Math.max(laneOff, DOT_MIN_PX);
-    return { join: [hit.lx - best.uy * off, hit.ly + best.ux * off], dot: [((near[0] - fx) / nl) * px0, ((near[1] - fy) / nl) * px0] };
+    const [dx, dy] = this.screen(best.tx, best.ty), dl = Math.hypot(dx - fx, dy - fy);
+    const px0 = Math.max(dl, Math.max(laneOff, DOT_MIN_PX));
+    let dot: [number, number];
+    if (dl > 0.5) {
+      dot = [((dx - fx) / dl) * px0, ((dy - fy) / dl) * px0];
+    } else {
+      const sgn = Math.sign(best.ux * (best.ty - hit.ly) - best.uy * (best.tx - hit.lx)) || 1;
+      const near = this.screen(hit.lx - best.uy * (0.01 * sgn) / ul, hit.ly + best.ux * (0.01 * sgn) / ul), nl = Math.hypot(near[0] - fx, near[1] - fy) || 1;
+      dot = [((near[0] - fx) / nl) * px0, ((near[1] - fy) / nl) * px0];
+    }
+    return { join: [best.tx, best.ty], dot };
   }
 
   edgeById_: { edges: unknown; map: Map<number, TrackEdge> } | null = null;
@@ -677,15 +675,7 @@ export class Tools {
     const laneOff = (lanes.gap * t) / 2, half = (lanes.share * lanes.gap) / 2;
     if (!(t > 0 || across > Math.max(DEAD_PX, laneOff - half))) return undefined;
     const k = kAtY(hit.ly), sM = best.sLocal / k, lenM = lenLocal / k;
-    let offs: readonly number[] | undefined = edge.offsets?.length ? edge.offsets : undefined;
-    if (!offs) {
-      const def: number[] = [], halfN = (edge.tracks - 1) / 2;
-      for (let i = 0; i < edge.tracks; i++) {
-        const o = (halfN - i) * (2 * LANE_HALF_M);
-        def.push(o, o, o);
-      }
-      offs = def;
-    }
+    const offs = offsetsOf(edge);
     const spread = edge.spread ?? [];
     let pick: { d: number; tx: number; ty: number; offM: number } | null = null;
     for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
@@ -757,17 +747,18 @@ export class Tools {
     return this.nodeWideEdges_.at;
   }
 
-  /** T-5091: each track end of piece `e` at node `(lx, ly)` as drawn where it meets the node, local units */
+  /** T-5091 / T-5171: each track end of piece `e` at node `(lx, ly)` as drawn where it meets the node (`offsetAlong`,
+   * station spread included), local units, in `offsetsOf` order. */
   trackEndPts(n: NonNullable<Tools["pickNet"]>, e: TrackEdge, node: number, lx: number, ly: number): [number, number][] {
     const pts = n.edgePts.get(e.id);
     if (!pts || pts.length < 6) return [];
     const fromA = e.a === node, i = fromA ? 0 : pts.length - 6;
     const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
     if (!(ul > 0)) return [];
-    const k = kAtY(ly), offs = offsetsOf(e);
+    const k = kAtY(ly), offs = offsetsOf(e), lenM = e.lengthM || 1, sM = fromA ? 0 : lenM, spread = e.spread;
     const out: [number, number][] = [];
     for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
-      const o = offs[3 * tk + (fromA ? 1 : 2)] * k;
+      const o = offsetAlong(offs, tk, sM, lenM, spread) * k;
       out.push([lx + (uy / ul) * o, ly - (ux / ul) * o]);
     }
     return out;
@@ -782,24 +773,6 @@ export class Tools {
       this.wideEnds_ = { edges: w.edges, nodes };
     }
     return this.wideEnds_.nodes;
-  }
-
-  /** T-3171: whether the track at (x, y) is single track with no double track there (a double may narrow to it) */
-  onlySingle(n: NonNullable<Tools["overlay"]["renderer"]["net"]>, w: NonNullable<ReturnType<typeof world.peek>>, x: number, y: number): boolean {
-    const { ids: doubles, singles } = this.doubleEnds(w);
-    let single = false;
-    const reach = 3 * kAtY(y);
-    for (const { edge, pts, ks } of edgesNear(n, x, y, reach) ?? []) {
-      // the candidates are the cells' segments: only those within reach
-      const near = (ks ?? []).some((k) => {
-        const dx = pts[k + 3] - pts[k], dy = pts[k + 4] - pts[k + 1], l2 = dx * dx + dy * dy, f = l2 ? Math.max(0, Math.min(1, ((x - pts[k]) * dx + (y - pts[k + 1]) * dy) / l2)) : 0;
-        return Math.hypot(pts[k] + dx * f - x, pts[k + 1] + dy * f - y) <= reach;
-      });
-      if (!near) continue;
-      if (doubles.has(edge)) return false;
-      if (singles.has(edge)) single = true;
-    }
-    return single;
   }
 
   /**
@@ -821,20 +794,12 @@ export class Tools {
   nearestEnd(w: NonNullable<ReturnType<typeof world.peek>>, n: NonNullable<Tools["pickNet"]>, node: number, lx: number, ly: number, px: number, py: number): { d: number; x: number; y: number; loose: boolean } | null {
     const at = this.looseIndex(w).get(node);
     if (!at) return null;
-    const hit = { lx, ly, node }, k = kAtY(ly);
     let best: { d: number; x: number; y: number; loose: boolean } | null = null;
     for (const e of at) {
-      const pts = n.edgePts.get(e.id);
-      if (!pts || pts.length < 6) continue;
-      const fromA = e.a === hit.node, i = fromA ? 0 : pts.length - 6;
-      // its a to b direction at the node
-      const ux = pts[i + 3] - pts[i], uy = pts[i + 4] - pts[i + 1], ul = Math.hypot(ux, uy);
-      if (!(ul > 0)) continue;
-      const offs = offsetsOf(e);
-      for (let tk = 0; 3 * tk + 2 < offs.length; tk++) {
-        // where it meets the node, left of a to b (left on the ground is the local frame's right: local y runs south)
-        const o = offs[3 * tk + (fromA ? 1 : 2)] * k;
-        const x = hit.lx + (uy / ul) * o, y = hit.ly - (ux / ul) * o, d = Math.hypot(x - px, y - py);
+      const fromA = e.a === node;
+      const ends = this.trackEndPts(n, e, node, lx, ly);
+      for (let tk = 0; tk < ends.length; tk++) {
+        const [x, y] = ends[tk], d = Math.hypot(x - px, y - py);
         if (!best || d < best.d) best = { d, x, y, loose: (((e.loose?.[tk] ?? 0) >> (fromA ? 0 : 1)) & 1) === 1 };
       }
     }
@@ -1471,7 +1436,7 @@ export class Tools {
     const st = placedAt(end, ex, ey, rc?.kind === "route" ? rc.route.last : snapping.peek() ? this.real.ring(e.point.x, e.point.y) : null);
     st.beside = by?.edge ?? null; // a run beside track carries on beside it
     // T-4210: the heading (and bare end) the ghost from the click took, so nothing jumps as the answer lands
-    const eh = !ow?.dir && p ? endHeading(p.verts, p.pts, p.arc, toLngLat, toLocal) : null;
+    const eh = !ow?.dir && p ? endHeading(p.verts, p.pts, p.arc, toLngLat, toLocal, p.speeds) : null;
     st.dir = ow?.dir ?? (eh ? [eh.ux, eh.uy] : undefined);
     st.tangent = ow?.tangent;
     st.z = ow?.z;
@@ -1621,7 +1586,7 @@ export class Tools {
   /** T-4210: the drawing tool's settings for a ghost laid on the page; null for the track it does not lay (quad, tram,
    * busway) */
   tangentSpec(): TangentSpec | null {
-    if (quadTrack.peek() || tramTrack.peek() || buswayTrack.peek()) return null;
+    if (quadTrack.peek() || tramTrack.peek() || buswayTrack.peek() || buildMode(true).count > 2 || Math.abs(trackSpacing.peek() - 4) > 1e-3) return null;
     return { level: this.freeLevel(), design: designSpeed.peek(), hsr: highSpeed.peek(), single: singleTrack.peek() };
   }
   /** T-4210: the tangent segment from a run's bare end `o` (local units, its heading and level) to open ground `h`, laid
@@ -1690,7 +1655,7 @@ export class Tools {
     this.bent = null;
     // the heading the next start takes (segmentClick), so the ghost keeps its shape when the answer lands: the laid
     // segment's end (the track model's own), else the answer's or the ghost's as shown
-    const eh = laid ? { ux: laid.end[0], uy: laid.end[1] } : (q ?? shown) ? endHeading((q ?? shown)!.verts, (q ?? shown)!.pts, (q ?? shown)!.arc, toLngLat, toLocal) : null;
+    const eh = laid ? { ux: laid.end[0], uy: laid.end[1] } : (q ?? shown) ? endHeading((q ?? shown)!.verts, (q ?? shown)!.pts, (q ?? shown)!.arc, toLngLat, toLocal, (q ?? shown)!.speeds) : null;
     const { lx, ly } = s, [lng, lat] = toLngLat(lx, ly);
     // the click on open ground is the new segment's bare end, so the next one from it is a tangent route too
     const sp = bare ? this.tangentSpec() : null;
@@ -1921,50 +1886,11 @@ export class Tools {
     return { ...a, pts: moved(a.pts, 3)!, verts: moved(a.verts, 4)!, arc, marks: moved(a.marks, 3), legs: moved(a.legs, 4), ramps: moved(a.ramps, 3) };
   }
 
-  /** T-4067: how far join point `at` (local units) lies left of a ghost's drawing (`pts` triples) at its start
-   * (`end` 0) or its end, in metres, as `joinedGhost` takes a linked end's offset; 0 without one */
-  linkedOff(pts: Float32Array, end: 0 | 1, at?: [number, number]): number {
-    const m = pts.length / 3;
-    if (!at || m < 2) return 0;
-    const i = end === 0 ? 0 : m - 1, j = end === 0 ? 1 : m - 2;
-    const s = end === 0 ? 1 : -1, ux = s * (pts[j * 3] - pts[i * 3]), uy = s * (pts[j * 3 + 1] - pts[i * 3 + 1]), ul = Math.hypot(ux, uy);
-    if (!(ul > 0)) return 0;
-    // left on the ground is the local frame's right (local y runs south)
-    return ((at[0] - pts[i * 3]) * uy - (at[1] - pts[i * 3 + 1]) * ux) / ul / kAtY(pts[i * 3 + 1]);
-  }
-
-  /** A route preview's ghost: single track as one track close in, double and quad as two each (T-658), as the sim
-   * says per segment (T-3134); T-3137: single track's ends on the track of double track they join, as built track's
-   * are drawn, and chevrons where it would run one way. */
+  /** T-5171 (Slice 3): every route preview comes from the sim's unified trial-network evaluator (`preview_route_pieces`),
+   * carrying exact per-track polylines, end easing/tapering, spreads, and `member` flags, plus one-way chevrons (`ways`). */
   ghostStrokes(a: PreviewAnswer) {
-    const multi = !!a.speeds?.some((v) => v < 0);
-    // T-4776, T-4865: one piece of 3 or more tracks, or a double with custom spacing, track by track (skipped where the sim already emitted per-piece polylines, T-4994)
-    if (a.tracks && (a.tracks > 2 || (a.tracks === 2 && a.spacing)) && !multi) return strokesFromPreviewTracks(a.pts, a.tracks, !a.ok, a.speeds, a.marks, highSpeed.peek(), tramTrack.peek(), a.spacing);
-    let pts = a.pts, speeds = a.speeds, lanes: number | Uint8Array = a.lanes ?? 255;
-    const n = this.pickNet, w = clickWorld(), j = a.joins;
-    if (j && (j[0] || j[1]) && speeds && !multi) {
-      const sh = joinedGhost(pts, j, [this.linkedOff(pts, 0, this.start?.join), this.linkedOff(pts, 1, this.hover?.kind === "node" ? this.hover.join : undefined)]);
-      if (sh) {
-        const sp = speeds, ln = lanes;
-        pts = sh.pts;
-        speeds = Float32Array.from(sh.src, (k) => sp[k]);
-        if (typeof ln !== "number") lanes = Uint8Array.from(sh.src, (k) => ln[k]);
-      }
-    }
-    // T-3171: double track leaving or reaching only single track narrows to it over TAPER_M, as built track does
-    const taper = n && w && !singleTrack.peek() && !multi ? [0, pts.length / 3 - 1].map((k) => this.onlySingle(n, w, pts[k * 3], pts[k * 3 + 1])) : null;
-    if (taper && (taper[0] || taper[1]) && (typeof lanes !== "number" || lanes > 0)) {
-      const m = pts.length / 3, at = new Float64Array(m), sg = Uint8Array.from({ length: m - 1 }, (_, k) => (typeof lanes === "number" ? lanes : lanes[Math.min(k, lanes.length - 1)]));
-      for (let k = 1; k < m; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
-      const L = Math.min(TAPER_M * kAtY(pts[1]), at[m - 1] / (taper[0] && taper[1] ? 2 : 1)) || 1;
-      for (let k = 0; k < m - 1; k++) {
-        const f = Math.max(0, Math.min(1, taper[0] ? at[k] / L : 1, taper[1] ? (at[m - 1] - at[k + 1]) / L : 1));
-        sg[k] = Math.round(sg[k] * f);
-      }
-      lanes = sg;
-    }
-    const s = strokesFromPreview(pts, !a.ok, speeds, true, a.marks, lanes, highSpeed.peek(), tramTrack.peek());
-    s.chevrons = ghostChevrons(s, j);
+    const s = strokesFromPreview(a.pts, !a.ok, a.speeds, true, a.marks, a.lanes ?? 255, highSpeed.peek(), tramTrack.peek(), !!a.member);
+    s.chevrons = ghostChevrons(s, a.ways);
     return s;
   }
 

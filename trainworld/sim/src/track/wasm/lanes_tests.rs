@@ -340,14 +340,16 @@ fn t3137_hand_made_flyover_runs_one_way_with_no_badge() {
     let j3 = node_near(&a, 3500.0, 1500.0);
     assert_eq!(a.add_route(&ends(on_edge(&a, 1000.0, 0.0), at_node(&a, j3)), &[], 1, false), 0, "{}", a.issues());
     // T-3956: at the branch's loose end too, the track that carries the leg's way (before, both: the automatic merge)
-    assert_eq!(a.route_joins()[..2], [1, 2], "the north track, looking out along it, at both ends");
+    assert_eq!(a.w.net.join_codes(*a.route_pieces.first().unwrap())[0], 1, "the north track, looking out along it, at start");
+    assert_eq!(a.w.net.join_codes(*a.route_pieces.last().unwrap())[1], 2, "the north track, looking out along it, at end");
     let north: Vec<u32> = singles(&a);
     let j = node_near(&a, 1000.0, 0.0);
     a.set_route_ramp(true);
     let r = a.add_route(&ends(at_node(&a, j), at_node(&a, j3)), &[2000.0, -300.0, 0.0, 0.0, 2800.0, 300.0, 0.0, 0.0], 1, false);
     a.set_route_ramp(false);
     assert_eq!(r, 0, "{}", a.issues());
-    assert_eq!(a.route_joins()[..2], [2, 1], "the south track at J; the left of the two singles at J3");
+    assert_eq!(a.w.net.join_codes(*a.route_pieces.first().unwrap())[0], 2, "the south track at J");
+    assert_eq!(a.w.net.join_codes(*a.route_pieces.last().unwrap())[1], 1, "the left of the two singles at J3");
     let net = &a.w.net;
     for e in singles(&a) {
         // the north leg was drawn from J, so runs b to a, into the main; the south one a to b
@@ -525,8 +527,9 @@ fn t3137_inconsistent_joins_run_both_ways() {
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 2, false), 0);
     assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(6000.0, 3000.0)), &[], 2, false), 0);
     assert_eq!(a.add_route(&ends(on_edge(&a, 1500.0, 0.0), on_edge(&a, 4500.0, 3000.0)), &[], 1, false), 0, "{}", a.issues());
-    let joins = a.route_joins();
-    assert!(joins[0] != 0 && joins[1] != 0, "{joins:?}");
+    let j0 = a.w.net.join_codes(*a.route_pieces.first().unwrap())[0];
+    let j1 = a.w.net.join_codes(*a.route_pieces.last().unwrap())[1];
+    assert!(j0 != 0 && j1 != 0, "[{j0}, {j1}]");
     assert!(singles(&a).iter().all(|&e| a.w.net.edge_way(e) == 0));
     for j in junctions(&a) {
         // T-5121: no automatic single-lead crossover at either junction

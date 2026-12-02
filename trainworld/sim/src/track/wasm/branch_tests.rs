@@ -217,7 +217,6 @@ fn t5121_single_branch_mid_piece_on_4_track_bundle() {
         let before = a.save();
         a.set_route_join(&[1500.0, off_m * k, f64::NAN, f64::NAN]);
         assert_eq!(a.add_route(&ends([2.0, q as f64, 1500.0, 0.0, 0.0], free(2500.0, target_y)), &[], 1, false), 0, "{}", a.issues());
-        assert_eq!(a.route_joins()[0], 3, "slot {slot}: Join::Link");
         let s = a.route_pieces[0];
         let net = &a.w.net;
         let j = net.edge_a[s as usize];

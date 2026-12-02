@@ -86,10 +86,11 @@ impl TrackApi {
     /// `route_op` with the ramps the scope lays (`geom::with_ramps`).
     fn route_op_at(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue> {
         self.route_legs.clear();
+        self.route_flyover_edges.clear();
         self.flyover_fell_back = 0;
         self.route_flying = flying;
         self.join_at = self.route_join.take().unwrap_or([f64::NAN; 4]);
-        (self.route_join_out, self.route_pieces, self.route_bundle, self.route_shift) = ([0; 2], vec![], false, 0.0);
+        (self.route_pieces, self.route_shift) = (vec![], 0.0);
         self.preview_dots.clear();
         let beside = self.route_beside;
         let first = self.route_op_plain(ends, pis, tracks);
@@ -349,7 +350,6 @@ impl TrackApi {
         self.route_pieces = vec![single];
         self.route_junctions = vec![(a.0, [a.1.x, a.1.y]), (b.0, [b.1.x, b.1.y])];
         self.route_end = b.0;
-        self.route_join_out = [3, 3];
         self.route_arc.clear();
         self.route_bridged.clear();
         self.route_express.clear();
@@ -655,6 +655,7 @@ impl TrackApi {
         // T-3137: which track of double track single track meets at each end
         let seen = laid.unwrap_or_else(|| verts.clone());
         let (at, back) = (self.join_at, seen.iter().rev().copied().collect::<Vec<Pi>>());
+        let mut join_out = [0u8; 2];
         for (k, (r, other, out, at)) in [(&ra, &rb, &seen, (at[0], at[1])), (&rb, &ra, &back, (at[2], at[3]))].into_iter().enumerate() {
             let (own, mut theirs) = end_joins(&self.w.net, r, out, at, tracks == 1);
             // T-4668, T-5121: a single linked to a track end (`link_ends` or `single_track_pick`) leaves other singles
@@ -662,7 +663,7 @@ impl TrackApi {
             if tracks == 1 && (link_pick(&self.w.net, r, out, at).is_some() || self.single_track_pick(r, other, out, at).is_some()) {
                 theirs.clear();
             }
-            self.route_join_out[k] = own;
+            join_out[k] = own;
             let piece = if k == 0 { self.route_pieces.first() } else { self.route_pieces.last() };
             if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, .. } if Some(id) == piece)) {
                 d.tracks.set_join(k, Join::of_code(own).unwrap_or_default());
@@ -754,7 +755,7 @@ impl TrackApi {
                 }
             }
         };
-        self.pair_route_ends(&mut ops, [(&ra, &seen), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, [linked[0] || bundled[0], linked[1] || bundled[1]]);
+        self.pair_route_ends(&mut ops, [(&ra, &seen), (&rb, &back)], &new_edges[first_piece..], tracks, &mut ids, [linked[0] || bundled[0], linked[1] || bundled[1]], join_out);
         self.route_junctions.clear();
         for r in [&ra, &rb] {
             if r.new_junction {
@@ -1035,7 +1036,6 @@ impl TrackApi {
                 d.tracks.set_join(k, Join::Link);
                 d.tracks.recs_mut()[0].end[k] = fresh;
             }
-            self.route_join_out[k] = 3;
             linked[k] = true;
             if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().rev().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e)) {
                 d.tracks.recs_mut()[slot].join[end] = Join::Link;
@@ -1057,7 +1057,8 @@ impl TrackApi {
     /// a double's end; a plain joint is left to `Auto`'s slot by slot, a wider or narrower piece's end to stage G
     /// (T-4674). Each end without an id gets one from `ids` on; the records are written as the edit leaves them, after
     /// its other ops.
-    fn pair_route_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], drawn: &[u32], tracks: u8, ids: &mut u32, skip: [bool; 2]) {
+    #[allow(clippy::too_many_arguments)]
+    fn pair_route_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], drawn: &[u32], tracks: u8, ids: &mut u32, skip: [bool; 2], join_out: [u8; 2]) {
         struct Meet {
             node: u32,
             split: bool,
@@ -1072,7 +1073,7 @@ impl TrackApi {
             }
             let split = r.ops.iter().any(|o| matches!(o, Op::Split { node, .. } if *node == r.node));
             let ports = if net.node_ok(r.node) { net.node_ports[r.node as usize].n } else { 0 };
-            let own = if tracks == 1 { self.route_join_out[k] } else { 0 };
+            let own = if tracks == 1 { join_out[k] } else { 0 };
             if !split && ports < 2 && !(ports == 1 && matches!(own, 1 | 2)) {
                 continue;
             }
@@ -1175,7 +1176,6 @@ impl TrackApi {
     fn bundle_ends(&mut self, ops: &mut Vec<Op>, ends: [(&Resolved, &[Pi]); 2], tracks: u8, ids: &mut u32, skip: [bool; 2], nodes: &mut Vec<u32>, edges: &mut Vec<u32>) -> Result<[bool; 2], Issue> {
         let k = tracks as usize;
         let mut done = [false; 2];
-        self.route_bundle = false;
         self.preview_dots.clear();
         let mut split_picks: Vec<(usize, u32, u32, usize, SingleTarget)> = vec![];
         for (end_k, (r, out)) in ends.into_iter().enumerate() {
@@ -1200,8 +1200,6 @@ impl TrackApi {
                     let ks = kk(net.frame().scaled(), r.y);
                     self.preview_dots.extend([r.x - th.sin() * target.offset_m * ks, r.y + th.cos() * target.offset_m * ks, end_k as f64]);
                     split_picks.push((end_k, node, piece, w, target));
-                    self.route_join_out[end_k] = 3;
-                    self.route_bundle = true;
                     done[end_k] = true;
                     continue;
                 }
@@ -1305,10 +1303,6 @@ impl TrackApi {
                 } else {
                     self.part_route(ops, (piece, w, node), &pick.slots, &target_ids, &runs, base, ids, nodes, edges)?;
                 }
-                if k == 1 {
-                    self.route_join_out[end_k] = 3;
-                }
-                self.route_bundle = true;
                 done[end_k] = true;
             } else if let Some(mut widen) = end_widen(net, r, out, k, w, shifted.map_or(node, |s| s.2)) {
                 // T-4993: the narrower end's tracks carry on into the nearest drawn tracks, the rest start from the

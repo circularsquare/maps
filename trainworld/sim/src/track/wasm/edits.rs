@@ -426,6 +426,7 @@ impl TrackApi {
         }
         self.preview_speeds.clear();
         self.preview_lanes.clear();
+        self.preview_member = false;
         self.preview_marks.clear();
         self.preview_ramps.clear();
         // T-3027: the piece's ramps as its own are laid

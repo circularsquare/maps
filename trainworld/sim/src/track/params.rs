@@ -79,6 +79,8 @@ pub const EASE_M: f64 = 80.0;
 pub const TAPER_M: f64 = 40.0;
 /// T-3955 / T-5168: polyline sampling step where track offsets vary (easing, tapering, or station spread S-curves), m (`network.ts::OFFSET_STEP_M`).
 pub const OFFSET_STEP_M: f64 = 5.0;
+/// T-3120 / T-5171: how far from a junction a single track's shifted end may be held off its line beside a neighbouring track, m (`network.ts::LEG_REACH_M`).
+pub const LEG_REACH_M: f64 = 300.0;
 
 // ---- levels (SPEC 6.1) ----
 

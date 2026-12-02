@@ -2,6 +2,7 @@
 // the segment arrives at its end (T-1895).
 
 import { EARTH_R } from "../game/frame";
+import { kAtY } from "./geo";
 import { placeAt } from "./screenPlace";
 
 /**
@@ -37,12 +38,23 @@ export function endHeading(
   arc: ArrayLike<number> | undefined,
   toLngLat: (lx: number, ly: number) => [number, number],
   toLocal: (lng: number, lat: number) => [number, number],
+  speeds?: ArrayLike<number>,
 ): { x: number; y: number; ux: number; uy: number } | null {
   if (verts.length < 8 || pts.length < 6) return null;
   const x = verts[verts.length - 4], y = verts[verts.length - 3];
   let k = -1;
   for (let i = 3; i + 2 < pts.length; i += 3) {
+    if (speeds && speeds[i / 3 - 1] < 0) continue;
     if (Math.hypot(pts[i] - x, pts[i + 1] - y) < 0.5) { k = i; break; }
+  }
+  // T-5171: multi-track / wide-double previews emit individual offset tracks instead of a centreline; take the nearest track end
+  if (k < 3) {
+    let best = 100 * kAtY(y);
+    for (let i = 3; i + 2 < pts.length; i += 3) {
+      if (speeds && speeds[i / 3 - 1] < 0) continue;
+      const d = Math.hypot(pts[i] - x, pts[i + 1] - y);
+      if (d < best) { best = d; k = i; }
+    }
   }
   if (k < 3) return null;
   let ux = pts[k] - pts[k - 3], uy = pts[k + 1] - pts[k - 2];

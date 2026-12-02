@@ -22,7 +22,7 @@
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::geom;
 use super::net::{push_at, Network};
-use super::params::{EASE_M, TAPER_M, TRACK_PITCH_M};
+use super::params::{EASE_M, LEG_REACH_M, TAPER_M, TRACK_PITCH_M};
 
 /// T-5168: smoothstep on [0, 1], matching `network.ts::smoothUnit`.
 #[inline]
@@ -61,6 +61,56 @@ pub fn eased_off_at(n_tracks: usize, own: f64, end_a: f64, end_b: f64, s: f64, l
     }
 }
 
+/// T-3120 / T-5171: neighbouring piece geometry holding a single track's shifted end off its centre line near a
+/// shallow junction (`LEG_REACH_M`), matching `network.ts::heldAt`.
+#[derive(Clone, Debug)]
+pub(crate) struct HeldNear {
+    pts: Vec<[f64; 2]>,
+    double: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Held {
+    ends: [Vec<HeldNear>; 2],
+}
+
+fn dist_to_xy(pts: &[[f64; 2]], x: f64, y: f64) -> f64 {
+    let mut best = f64::INFINITY;
+    for w in pts.windows(2) {
+        let (ax, ay) = (w[0][0], w[0][1]);
+        let (dx, dy) = (w[1][0] - ax, w[1][1] - ay);
+        let l2 = dx * dx + dy * dy;
+        let t = if l2 > 0.0 { (((x - ax) * dx + (y - ay) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        best = best.min((ax + dx * t - x).hypot(ay + dy * t - y));
+    }
+    best
+}
+
+/// T-3120 / T-5171: how far a single track's shifted end is held off its base offset `own` at `(x, y)`, chainage `s`
+/// along a piece `len` m long (`k = net.k_at(y)`), matching `network.ts::holdAt`.
+pub(crate) fn hold_off(held: &Held, own: f64, ends: [f32; 2], s: f64, len: f64, x: f64, y: f64, k: f64) -> f64 {
+    let half_gap = TRACK_PITCH_M / 2.0;
+    let mut o = 0.0;
+    for end in 0..2 {
+        let near = &held.ends[end];
+        let d = if end == 0 { s } else { len - s };
+        let ea = if ends[end].is_finite() { ends[end] as f64 } else { own };
+        let e = ea - own;
+        if near.is_empty() || e.abs() <= 1e-9 || d > LEG_REACH_M {
+            continue;
+        }
+        let mut m = 0.0f64;
+        for q in near {
+            let g = dist_to_xy(&q.pts, x, y) / k;
+            m = m.max(if q.double { half_gap - g } else { half_gap - g / 2.0 });
+        }
+        let t = ((LEG_REACH_M - d) / (0.2 * LEG_REACH_M)).clamp(0.0, 1.0);
+        let far = if len > 0.0 && len < LEG_REACH_M { smooth_unit((d / len - 0.5) / 0.5) } else { 0.0 };
+        o += e.signum() * e.abs().min(m.max(0.0) * smooth_unit(t) * (1.0 - far));
+    }
+    o
+}
+
 /// A drawn single-lead link: along `piece`, from its end `end` (0 a, 1 b) at `node`, from the track at offset `from`
 /// at the node to the one at `to` (metres, `Track::off`); `single` the single track's piece it serves.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -74,6 +124,80 @@ pub struct Lead {
 }
 
 impl Network {
+    /// T-3120 / T-5171: neighbouring tracks leaving the same node within 60° on the side a single track's shifted end
+    /// eases toward (`network.ts::heldAt`), skipped for full-S crossovers/partings and strictly excluding collinear edges.
+    pub(crate) fn held_for(&self, e: u32, own: f64, ends: [f32; 2]) -> Option<Held> {
+        if !self.edge_ok(e) || self.edge_tracks[e as usize] != 1 || self.edge_kind[e as usize].is_busway() {
+            return None;
+        }
+        let ea = if ends[0].is_finite() { ends[0] as f64 } else { own };
+        let eb = if ends[1].is_finite() { ends[1] as f64 } else { own };
+        if ((ea - own).abs() <= 1e-9 && (eb - own).abs() <= 1e-9) || is_full_s(1, own, ea, eb) {
+            return None;
+        }
+        let dir_of = |edge: u32, from_a: bool| -> Option<(f64, f64)> {
+            let pcs = self.edge_pieces(edge);
+            let len = self.edge_len[edge as usize];
+            if pcs.is_empty() || len <= 1e-9 {
+                return None;
+            }
+            let (s0, s1) = if from_a { (0.0, len.min(20.0)) } else { (len, (len - 20.0).max(0.0)) };
+            let (x0, y0, _) = geom::pos_at(pcs, s0);
+            let (x1, y1, _) = geom::pos_at(pcs, s1);
+            let d = (x1 - x0).hypot(y1 - y0);
+            (d > 1e-9).then_some(((x1 - x0) / d, (y1 - y0) / d))
+        };
+        let from_node = |edge: u32, from_a: bool| -> Vec<[f64; 2]> {
+            let pcs = self.edge_pieces(edge);
+            let len = self.edge_len[edge as usize];
+            let reach = (1.5 * LEG_REACH_M).min(len);
+            let steps = (reach / 10.0).ceil().max(1.0) as usize;
+            (0..=steps)
+                .map(|j| {
+                    let d = reach * j as f64 / steps as f64;
+                    let s = if from_a { d } else { (len - d).max(0.0) };
+                    let (x, y, _) = geom::pos_at(pcs, s);
+                    [x, y]
+                })
+                .collect()
+        };
+        let mut out = [vec![], vec![]];
+        let mut any = false;
+        let shifts = [ea - own, eb - own];
+        let nodes = [self.edge_a[e as usize], self.edge_b[e as usize]];
+        let cos60 = (std::f64::consts::PI / 3.0).cos();
+        for end in 0..2 {
+            let shift = shifts[end];
+            if shift.abs() <= 1e-9 {
+                continue;
+            }
+            let Some(me) = dir_of(e, end == 0) else { continue };
+            let out_left = if end == 0 { shift > 0.0 } else { shift < 0.0 };
+            let node = nodes[end];
+            if !self.node_ok(node) {
+                continue;
+            }
+            for &c in self.node_ports[node as usize].ends() {
+                let (other, w) = (c >> 1, (c & 1) as usize);
+                if other == e || !self.edge_ok(other) {
+                    continue;
+                }
+                let Some(d) = dir_of(other, w == 0) else { continue };
+                if d.0 * me.0 + d.1 * me.1 <= cos60 {
+                    continue;
+                }
+                // World coords have y north: `cross < 0` is strictly to the ground's right of `me`, `cross > 0` strictly left.
+                let cross = me.0 * d.1 - me.1 * d.0;
+                if if out_left { cross >= -1e-6 } else { cross <= 1e-6 } {
+                    continue;
+                }
+                out[end].push(HeldNear { pts: from_node(other, w == 0), double: self.edge_tracks[other as usize] == 2 });
+                any = true;
+            }
+        }
+        any.then_some(Held { ends: out })
+    }
+
     /// T-5168: how far active station spreads (other than `exclude`) push track `key` of piece `e` aside
     /// at chainage `s` (ground m, left looking a to b), following each S-curve smoothly (`push_at`).
     pub fn spread_push_at(&self, e: u32, key: u8, s: f64, exclude: &[u32]) -> f64 {
@@ -94,10 +218,10 @@ impl Network {
             .sum()
     }
 
-    /// T-5168: the exact visually drawn lateral offset (ground m, left looking a to b) of compiled track `t`
-    /// on piece `e` at chainage `s`, given its precomputed drawn end offsets `ends`: base + end easing + station spread,
-    /// matching `network.ts::offsetAlong`.
-    pub fn track_off_with(&self, e: u32, t: TrackId, ends: [f32; 2], s: f64) -> f64 {
+    /// T-5168 / T-5171: the exact visually drawn lateral offset (ground m, left looking a to b) of compiled track `t`
+    /// on piece `e` at chainage `s`, given its precomputed drawn end offsets `ends` and optional shallow-junction
+    /// `held`: base + end easing (or hold) + station spread, matching `network.ts::offsetAlong` / `trackPoints`.
+    pub(crate) fn track_off_with_held(&self, e: u32, t: TrackId, ends: [f32; 2], held: Option<&Held>, s: f64) -> f64 {
         let tr = self.track(t);
         let len = self.edge_len[e as usize];
         let sc = s.clamp(0.0, len);
@@ -105,7 +229,26 @@ impl Network {
         let own = tr.off as f64;
         let ea = if ends[0].is_finite() { ends[0] as f64 } else { own };
         let eb = if ends[1].is_finite() { ends[1] as f64 } else { own };
-        eased_off_at(n, own, ea, eb, sc, len) + self.spread_push_at(e, tr.key, sc, &[])
+        let eased = eased_off_at(n, own, ea, eb, sc, len);
+        let base = if let Some(h) = held {
+            let (x, y, _) = geom::pos_at(self.edge_pieces(e), sc);
+            let k = self.k_at(y);
+            let a = eased - own;
+            let ho = hold_off(h, own, ends, sc, len, x, y, k);
+            own + if ho.abs() > a.abs() { ho } else { a }
+        } else {
+            eased
+        };
+        base + self.spread_push_at(e, tr.key, sc, &[])
+    }
+
+    /// T-5168 / T-5171: the exact visually drawn lateral offset (ground m, left looking a to b) of compiled track `t`
+    /// on piece `e` at chainage `s`, given its precomputed drawn end offsets `ends`: base + end easing (with
+    /// shallow-junction hold) + station spread, matching `network.ts::trackPoints`.
+    pub fn track_off_with(&self, e: u32, t: TrackId, ends: [f32; 2], s: f64) -> f64 {
+        let own = self.track(t).off as f64;
+        let held = self.held_for(e, own, ends);
+        self.track_off_with_held(e, t, ends, held.as_ref(), s)
     }
 
     /// T-5168: the exact visually drawn lateral offset (ground m, left looking a to b) of track `key`

@@ -776,18 +776,21 @@ function countsOf(kept: LineCounts | null, lines: readonly LineRow[]): LineCount
 }
 
 /** `lane`: as `Strokes.lane`, 0 for single track (T-658), or per segment like `speed` (T-3134: the sim's
- * answer, `PreviewAnswer.lanes`); `hsr`: high-speed track's look (T-817) */
-export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Float32Array, placement = false, simMarks?: ArrayLike<number>, lane: number | ArrayLike<number> = 255, hsr = false, tram = false): Strokes {
+ * answer, `PreviewAnswer.lanes`); `hsr`: high-speed track's look (T-817); `member`: individual tracks of a 3+ track or
+ * wide/spread double piece (`F_MEMBER`, T-5171). */
+export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Float32Array, placement = false, simMarks?: ArrayLike<number>, lane: number | ArrayLike<number> = 255, hsr = false, tram = false, member = false): Strokes {
   const b = new StrokeBuilder();
-  const flags = F_BLUEPRINT | (bad ? F_BAD : 0) | (placement ? F_PLACEMENT : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
+  const flags = F_BLUEPRINT | (bad ? F_BAD : 0) | (placement ? F_PLACEMENT : 0) | (member ? F_MEMBER : 0) | (hsr ? F_HSR : 0) | (tram ? F_TRAM : 0);
+  const parts: Float32Array[] = [];
   // the points `from` to `to` with their lanes: each point takes its own segment's, the last its segment before
   const part = (from: number, to: number) => {
     const p = pts.subarray(from * 3, (to + 1) * 3);
+    parts.push(p);
     if (typeof lane === "number" || !lane.length) return b.add(p, TRACK, 0xffffffff, flags, false, 0, undefined, typeof lane === "number" ? lane : 255);
     const l = Uint8Array.from({ length: to - from + 1 }, (_, i) => lane[Math.min(from + i, to - 1, lane.length - 1)]);
     return b.add(p, TRACK, 0xffffffff, flags, false, 0, undefined, l);
   };
-  // a negative speed is a step with no track (between quad's two pairs' own ends, T-423): not drawn
+  // a negative speed is a step with no track (between parallel tracks, parted pieces, quad pairs, or flyover legs): not drawn
   let from = 0;
   if (speed) {
     for (let k = 0; k < speed.length; k++) {
@@ -799,7 +802,8 @@ export function strokesFromPreview(pts: Float32Array, bad: boolean, speed?: Floa
   }
   part(from, pts.length / 3 - 1);
   const strokes = b.build();
-  strokes.marks = previewMarks(pts, simMarks);
+  // T-5171: compute ramp marks per contiguous part (never across `-1.0` breaks); parallel `member` tracks share one profile so mark only the first
+  strokes.marks = previewMarks(member ? parts[0] ?? pts : parts, simMarks);
   if (speed) {
     if (speed.length !== strokes.count) throw new Error("Preview speed/segment length mismatch");
     strokes.speed = speed;
@@ -937,9 +941,11 @@ export function strokesFromEdges(lines: Float32Array[], singles = 0): Strokes {
 /** A preview's marks (T-629): the ramps and portals of its track, then the crossings and flat
  * junctions the track model found (`sim`: x, y, then 1 for a junction or a crossing's packed level,
  * which carries its tram tracks, T-3535), all in the blueprint tier. */
-export function previewMarks(pts: ArrayLike<number>, sim?: ArrayLike<number>): Float32Array | undefined {
+export function previewMarks(pts: ArrayLike<number> | readonly ArrayLike<number>[], sim?: ArrayLike<number>): Float32Array | undefined {
   const m: number[] = [];
-  rampMarks(pts, 1, m);
+  if (Array.isArray(pts)) {
+    for (const p of pts) rampMarks(p, 1, m);
+  } else rampMarks(pts as ArrayLike<number>, 1, m);
   if (sim) for (let k = 0; k + 2 < sim.length; k += 3) m.push(sim[k], sim[k + 1], sim[k + 2] === 1 ? M_JUNCTION : M_CROSSING, 0, 1, sim[k + 2] === 1 ? 0 : sim[k + 2]);
   return m.length ? new Float32Array(m) : undefined;
 }
@@ -975,14 +981,25 @@ const sameBand = (a: Float32Array, b: Float32Array) => {
   return true;
 };
 
-/** Half the gap between double track's two tracks, m (renderer.ts `LANE_M`): `Strokes.lane` 255. */
-const HALF_GAP_M = 2;
-/** T-3191: how far a single track's end eases from where it meets the node back to its own offset, m. */
-const EASE_M = 80;
-/** Where double track's tracks close to meet single track, m (T-658); the ghost's too. */
-export const TAPER_M = 40;
-/** Points every this many m where a track's drawn offset changes. */
-const OFFSET_STEP_M = 5;
+/** Shared rail-drawing constants owned by `sim/src/track/params.rs` (`TrackApi.draw_params`, T-5171). */
+let HALF_GAP_M = 2;
+let EASE_M = 80;
+export let TAPER_M = 40;
+let OFFSET_STEP_M = 5;
+let LEG_REACH_M = 300;
+
+/** T-5171: sync the app's rail-drawing constants from WASM (`TrackApi.draw_params()`). */
+export function setDrawParams(p: ArrayLike<number>) {
+  if (p.length < 5) return;
+  HALF_GAP_M = p[0] / 2;
+  EASE_M = p[1];
+  TAPER_M = p[2];
+  OFFSET_STEP_M = p[3];
+  LEG_REACH_M = p[4];
+}
+
+/** T-5171: the active rail-drawing constants `[TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]`. */
+export const drawParams = () => [2 * HALF_GAP_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M];
 
 /** An edge's points as drawn, with their `Strokes.lane` values; `src`, when points were added: per
  * segment, the edge's own segment it lies on. `more`: a piece of more than two tracks' further tracks, each its own
@@ -1006,9 +1023,6 @@ const offsetsMove = (o: readonly number[]) => {
 /** `offsets` with the tracks of `ends` (0 a, 1 b) at their own offsets there: a station where single track splits
  * (T-3212) draws its own way into the double, so the double keeps its tracks apart there. */
 const ownAt = (o: readonly number[], ends: readonly number[]) => o.map((v, k) => (k % 3 === 1 && ends.includes(0)) || (k % 3 === 2 && ends.includes(1)) ? o[k - (k % 3)] : v);
-
-/** T-3120: how far from a junction a single track's shifted end may be held off its line, m. */
-const LEG_REACH_M = 300;
 
 /** T-3120: per end (a, b), the tracks leaving that node beside a single track's shifted end, on the side it moves
  * away from: each its points from the node out (x, y pairs, local units, as far as LEG_REACH_M and a half) and whether
@@ -1034,7 +1048,7 @@ function distTo(xy: readonly number[], x: number, y: number): number {
  */
 function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly ArrayLike<number>[], at: { get(node: number): readonly { i: number; fromA: boolean }[] | undefined }): Held | null {
   const e = edges[i], o = e.offsets;
-  if (e.tracks !== 1 || !o || o.length !== 3) return null;
+  if (e.tracks !== 1 || !o || o.length !== 3 || isFullS(o)) return null;
   const out: Held = [[], []];
   let any = false;
   const dir = (pts: ArrayLike<number>, fromA: boolean) => {
@@ -1072,9 +1086,9 @@ function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly ArrayLik
       if (x.i === i) continue;
       const d = dir(parts[x.i], x.fromA);
       if (!d || d.dx * me.dx + d.dy * me.dy <= Math.cos(Math.PI / 3)) continue;
-      // on the ground's right of the way out (local y runs south); held only by what it moves away from
-      const right = me.dx * d.dy - me.dy * d.dx > 0;
-      if (right !== outLeft) continue;
+      // on the ground's right of the way out (local y runs south); strictly non-collinear and only on the side it moves away from (T-5171)
+      const cross = me.dx * d.dy - me.dy * d.dx;
+      if (outLeft ? cross <= 1e-6 : cross >= -1e-6) continue;
       out[end].push({ pts: fromNode(parts[x.i], x.fromA), double: edges[x.i].tracks === 2 });
       any = true;
     }
@@ -1254,13 +1268,14 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
   };
   // where the offsets change, m from a (T-4828: and each S of a station's push, `zones` with the platforms' ends after
   // them, which get a point of their own so the track runs straight along the platforms)
+  const moves = offsetsMove(offs);
   const reach = tracks === 1 ? (held ? Math.min(LEG_REACH_M, len) : Ls) : Lt;
   const zones = spread.length ? spreadZones(spread, len) : NO_TRACKS;
   const inS = (s: number) => {
     for (let z = 0; z + 3 < zones.length; z += 4) if ((s > zones[z] && s < zones[z + 1]) || (s > zones[z + 2] && s < zones[z + 3])) return true;
     return false;
   };
-  const varies = (s: number) => s < reach || s > len - reach || (zones.length > 0 && inS(s));
+  const varies = (s: number) => (moves && (s < reach || s > len - reach)) || (zones.length > 0 && inS(s));
   /** whether an S starts or ends strictly between s0 and s1 m from a */
   const zoneIn = (s0: number, s1: number) => zones.some((z) => z > s0 + 1e-6 && z < s1 - 1e-6);
   /** one stroke's points: `place(s, x, y)` its shift left of a to b (m) at s m from a, the centre line's point (x, y),
@@ -1270,8 +1285,8 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
     const put = (k: number, f: number) => {
       const s = (at[k] + (at[k + 1] - at[k]) * f) / kk;
       const dx = pts[k * 3 + 3] - pts[k * 3], dy = pts[k * 3 + 4] - pts[k * 3 + 1], d = Math.hypot(dx, dy) || 1;
-      // left on the ground is the local frame's right (local y runs south)
-      const x = pts[k * 3] + dx * f, y = pts[k * 3 + 1] + dy * f, o = place(s, x, y) * kk;
+      // left on the ground is the local frame's right (local y runs south); scale by kAtY(y) matching sim's track_pos_at (T-5171)
+      const x = pts[k * 3] + dx * f, y = pts[k * 3 + 1] + dy * f, o = place(s, x, y) * kAtY(y);
       out.push(x + (dy / d) * o, y - (dx / d) * o, pts[k * 3 + 2] + (pts[k * 3 + 5] - pts[k * 3 + 2]) * f);
       if (laneOf) lane.push(laneOf(s));
       src.push(k);
@@ -1287,7 +1302,12 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
         const s0 = at[k] / kk, ds: number[] = [];
         for (let d = OFFSET_STEP_M; d < seg - 1e-6; d += OFFSET_STEP_M) if (varies(s0 + d)) ds.push(d);
         for (const z of zones) if (z > s0 + 1e-6 && z < s0 + seg - 1e-6) ds.push(z - s0);
-        if (zones.length) ds.sort((x, y) => x - y);
+        if (zones.length) {
+          ds.sort((x, y) => x - y);
+          let w = 0;
+          for (let j = 0; j < ds.length; j++) if (w === 0 || ds[j] - ds[w - 1] > 1e-6) ds[w++] = ds[j];
+          ds.length = w;
+        }
         for (const d of ds) put(k, d / seg);
       }
     }
@@ -1296,8 +1316,16 @@ function trackPoints(pts: Float32Array, offs: readonly number[], held?: Held, ap
     return { pts: new Float32Array(out), lane: laneOf ? Uint8Array.from(lane) : 0, src };
   };
   if (tracks === 1) {
-    // the ease or the hold, whichever is further off the line
-    const s = stroke(held ? (d, x, y) => { const a = offAt(0, d) - offs[0], h = holdAt(d, x, y); return offs[0] + (Math.abs(h) > Math.abs(a) ? h : a); } : (d) => offAt(0, d), null);
+    // the ease or the hold, whichever is further off the line, plus any station spread (`drawn.rs::track_off_with_held`)
+    const s = stroke(
+      held
+        ? (d, x, y) => {
+            const a = easedAlong(offs, 0, d, len) - offs[0], h = holdAt(d, x, y);
+            return offs[0] + (Math.abs(h) > Math.abs(a) ? h : a) + (spread.length ? spreadAt(spread, 0, d, len) : 0);
+          }
+        : (d) => offAt(0, d),
+      null,
+    );
     return { lpts: s.pts, lane: 0, src: s.src };
   }
   if (tracks === 2 && !apart) {
@@ -1352,45 +1380,30 @@ export function slotLines(pts: Float32Array, e: Pick<ClockEdge, "offsets" | "tra
   return lines;
 }
 
-/**
- * T-3137: a single-track ghost (`pts`, x, y, z triples) with each end drawn on the track of double track it joins
- * (`PreviewAnswer.joins`, its first two: 1 the track left looking out from the node along it, 2 the right), as built
- * track's ends are (`trackPoints`); null when neither joins. Per segment, the segment of `pts` it lies on. T-4067: an
- * end linked to the track at its join point (3) meets it there, `linked`'s offset at that end (m, left of the
- * drawing), as drawn.rs draws it.
- */
-export function joinedGhost(pts: Float32Array, joins: ArrayLike<number>, linked: [number, number] = [0, 0]): { pts: Float32Array; src: number[] } | null {
-  const side = (j: number) => (j === 1 ? HALF_GAP_M : j === 2 ? -HALF_GAP_M : 0);
-  const ea = joins[0] === 3 ? linked[0] : side(joins[0] ?? 0), eb = joins[1] === 3 ? linked[1] : -side(joins[1] ?? 0);
-  if (pts.length < 6 || (!ea && !eb)) return null;
-  const d = trackPoints(pts, [0, ea, eb]);
-  return { pts: d.lpts, src: d.src ?? Array.from({ length: pts.length / 3 - 1 }, (_, k) => k) };
-}
-
-/** T-3137: a route ghost's chevrons (`s`) where every piece it lays would run one way, the same way
- * (`PreviewAnswer.joins` after the first two: 1 along the drawing, 2 against); else none. */
-export function ghostChevrons(s: Strokes, joins: ArrayLike<number> | undefined): Float32Array | undefined {
-  const ways = joins ? Array.from(joins).slice(2) : [];
-  if (!ways.length || !ways[0] || ways.some((w) => w !== ways[0])) return undefined;
+/** T-3137 / T-5171: a route ghost's chevrons (`s`) where every piece it lays would run one way, the same way
+ * (`PreviewAnswer.ways`: 1 along the drawing, 2 against); else none. */
+export function ghostChevrons(s: Strokes, ways: ArrayLike<number> | undefined): Float32Array | undefined {
+  if (!ways?.length || !ways[0]) return undefined;
+  for (let k = 1; k < ways.length; k++) if (ways[k] !== ways[0]) return undefined;
   const out: number[] = [];
   oneWayTrackChevrons(s, ways[0] as 1 | 2, [], out);
   return out.length ? new Float32Array(out) : undefined;
 }
 
-/** T-4148, T-4214: a piece drawn ahead of the network, before the sim's track rows come: double track as one stroke at its
- * plain gap, single track on its centre line */
-const plainLane = (pts: Float32Array, double: boolean): LanePoints => ({ lpts: pts, lane: double ? 255 : 0, src: null });
-
-/** T-4776: a piece drawn ahead of the network (`strokesFromPieces`, `strokesFromRows`) into `b`: single track or a double
- * as one stroke, a piece of 3 or more track by track at its offsets (`offsetsOf`), as the network draws it (F_MEMBER, T-4704) */
+/** T-4776 / T-5171: a piece drawn ahead of the network (`strokesFromPieces`, `strokesFromRows`) into `b`, using the
+ * same `trackPoints` pipeline as built track (single/double/3+/wide/spread/eased). */
 function addPiece(b: StrokeBuilder, pts: Float32Array, edge: number, flags: number, e: { offsets?: number[]; tracks: number; kind?: number; spread?: number[] }) {
-  if ((e.tracks > 2 || !!e.spread?.length) && e.kind !== 4) {
-    const tp = trackPoints(pts, offsetsOf(e), undefined, true, e.spread);
-    for (const t of [tp.lpts, ...(tp.more ?? []).map((m) => m.pts)]) b.add(t, TRACK, edge, flags | F_MEMBER, false, 0, undefined, 0);
+  if (e.kind === 4) {
+    b.add(pts, TRACK, edge, flags, false, 0, undefined, 0);
     return;
   }
-  const lp = plainLane(pts, e.tracks === 2 && e.kind !== 4);
-  b.add(lp.lpts, TRACK, edge, flags, false, 0, undefined, lp.lane);
+  const spread = e.spread ?? NO_TRACKS;
+  const wide = e.tracks === 2 && e.offsets?.length === 6 && Math.abs(Math.abs(e.offsets[0] - e.offsets[3]) - 2 * HALF_GAP_M) > 1e-3;
+  const apart = e.tracks === 2 && (spread.length > 0 || wide);
+  const tp = trackPoints(pts, offsetsOf(e), undefined, apart, spread);
+  const member = e.tracks > 2 || apart;
+  b.add(tp.lpts, TRACK, edge, flags | (member ? F_MEMBER : 0), false, 0, undefined, tp.lane);
+  for (const m of tp.more ?? []) b.add(m.pts, TRACK, edge, flags | F_MEMBER, false, 0, undefined, 0);
 }
 
 /**

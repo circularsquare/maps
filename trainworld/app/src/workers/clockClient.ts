@@ -35,7 +35,7 @@ import type { WorldView } from "../game/types";
 import type { ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
 import { anchorVersion } from "../map/anchorVersion";
-import { mergeNet, type NetworkBuffers } from "../map/network";
+import { mergeNet, setDrawParams, type NetworkBuffers } from "../map/network";
 import { bandTry } from "../perfFlags";
 import { anchor, anchorWanted, EARTH_C, HOME_ANCHOR, makeAnchor, setAnchor, type Anchor } from "../map/geo";
 import { noteOpenFailure, openedFine } from "../game/openFailures";
@@ -988,6 +988,7 @@ export class ClockClient {
         this.wasmReady = true;
         noteClockStep("track model ready"); // i18n-ignore
         setWorldFrame(msg.frame);
+        if (msg.drawParams) setDrawParams(msg.drawParams);
         break;
       case "loadStep":
         noteClockStep(msg.step);
@@ -1259,7 +1260,7 @@ export class ClockClient {
           if (msg.legs) this.toCurrentAnchor(msg.anchor, msg.legs, new Float32Array(0));
           if (msg.ramps) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.ramps);
           if (msg.dots) this.toCurrentAnchor(msg.anchor, new Float64Array(0), msg.dots);
-          cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, partLanes: msg.partLanes, parts: msg.parts, arc: msg.arc, marks: msg.marks, joins: msg.joins, tracks: msg.tracks, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps, dots: msg.dots });
+          cb?.({ ok: msg.ok, cost: msg.cost, lengthM: msg.lengthM, mult: msg.mult, ground: msg.ground, issues: msg.issues, verts: msg.verts, pts: msg.pts, speeds: msg.speeds, lanes: msg.lanes, member: msg.member, partLanes: msg.partLanes, parts: msg.parts, arc: msg.arc, marks: msg.marks, ways: msg.ways, noFlyover: msg.noFlyover, legs: msg.legs, ramps: msg.ramps, dots: msg.dots });
         }, (q, cb) => this.ask(q, cb));
         break;
       }

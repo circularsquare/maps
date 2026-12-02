@@ -385,6 +385,7 @@ impl TrackApi {
     pub fn preview_route(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> Vec<f64> {
         self.preview_lanes.clear();
         self.preview_speeds.clear();
+        self.preview_member = false;
         self.preview_marks.clear();
         self.preview_ramps.clear();
         self.preview_dots.clear();
@@ -402,25 +403,24 @@ impl TrackApi {
         // edit, every junction it would make
         let js: Vec<u32> = self.route_junctions.iter().map(|j| j.0).collect();
         let pieces = self.route_pieces.clone();
-        // T-4994, T-5128: where the route joined a wider piece (`bundle_ends`), draw the laid pieces (parted singles,
-        // shifted ends) from the same plan. Adjacent tracks shifted onto their own line (`route_shift != 0` with one
-        // piece) already match `moved_left(&verts, route_shift)` in `preview_out`, so skip the extra draw and fallback sketch.
-        let bundle = self.route_bundle && self.route_express.is_empty() && !(self.route_shift != 0.0 && pieces.len() == 1);
-        let fallback = bundle.then(|| op.clone());
+        let all_pieces: Vec<u32> = pieces.iter().chain(&self.route_flyover_edges).copied().collect();
+        // T-5171 (Slice 3): every route preview reads its laid pieces' polylines from the trial network via the
+        // unified evaluator (`preview_route_pieces`), matching built track with zero drift.
+        let fallback = (!all_pieces.is_empty()).then(|| op.clone());
         let r = self.w.trial_light(op, |w| {
             let crosses = js.iter().map(|&n| crate::track::capacity::junction_crosses(&w.net, n)).collect::<Vec<_>>();
             let ways = pieces.iter().map(|&e| w.net.edge_way(e)).collect::<Vec<u8>>();
-            let drawn = bundle.then(|| preview_bundle_pieces(&w.net, &pieces, kind));
+            let drawn = (!all_pieces.is_empty()).then(|| preview_route_pieces(&w.net, &all_pieces));
             (crosses, ways, drawn)
         });
         let crosses = r.as_ref().map_or_else(|_| vec![true; js.len()], |v| v.1 .0.clone());
         self.route_ways = r.as_ref().map_or_else(|_| vec![], |v| v.1 .1.clone());
-        let mut bundle_drawn = r.as_ref().ok().and_then(|v| v.1 .2.clone());
+        let mut route_drawn = r.as_ref().ok().and_then(|v| v.1 .2.clone());
         let r = r.map(|v| v.0);
-        if bundle_drawn.is_none() {
+        if route_drawn.is_none() {
             if let Some(op) = fallback {
                 if let Ok(inv) = self.w.sketch(op, false) {
-                    bundle_drawn = Some(preview_bundle_pieces(&self.w.net, &pieces, kind));
+                    route_drawn = Some(preview_route_pieces(&self.w.net, &all_pieces));
                     self.w.unsketch(inv);
                 }
             }
@@ -428,58 +428,29 @@ impl TrackApi {
         self.release(&nn, &ne);
         let r = if self.bridge_refused { r.map_err(|i| bridge_refusal(i, &self.bridge_short)) } else { r };
         let shape = std::mem::take(&mut self.route_bridged);
-        // T-4727, T-5147: a shifted route's ghost already runs on its track line, so clear `route_join_out` whenever
-        // `moved_left` shifted the emitted polyline (preventing `joinedGhost` from offsetting a second time).
+        // Keep `verts` (curve labels, bend pivot, end heading) on the shifted track line.
         let (verts, shape) = match self.route_shift {
             0.0 => (verts, shape),
             d => {
                 let scaled = self.w.net.frame().scaled();
-                let (shape, shifted_shape) = if shape.is_empty() {
-                    (shape, false)
-                } else {
-                    match moved_left(&shape, d, scaled) {
-                        Some(s) => (s, true),
-                        None => (shape, false),
-                    }
-                };
-                let (verts, shifted_verts) = match moved_left(&verts, d, scaled) {
-                    Some(v) => (v, true),
-                    None => (verts, false),
-                };
-                if if shape.is_empty() { shifted_verts } else { shifted_shape } {
-                    self.route_join_out = [0; 2];
-                }
+                let shape = if shape.is_empty() { shape } else { moved_left(&shape, d, scaled).unwrap_or(shape) };
+                let verts = moved_left(&verts, d, scaled).unwrap_or(verts);
                 (verts, shape)
             }
         };
         let mut out = self.preview_out(r, &verts, &shape, tracks.min(2), kind);
         if out.len() > 5 {
-            if let Some((pts, speeds, lanes)) = bundle_drawn.filter(|b| !b.0.is_empty()) {
+            if let Some((pts, speeds, lanes, member)) = route_drawn.filter(|b| !b.0.is_empty()) {
                 let p0 = 5 + 4 * verts.len();
                 out.truncate(p0);
                 out.extend_from_slice(&pts);
                 self.preview_speeds = speeds;
                 self.preview_lanes = lanes;
-                self.route_join_out = [0; 2];
+                self.preview_member = member;
             }
         }
         for (j, _) in self.route_junctions.iter().zip(&crosses).filter(|c| *c.1) {
             self.preview_marks.extend([j.1[0], j.1[1], 1.0, 0.0]);
-        }
-        // T-3134: each flyover's plain leg, from its junction to J3, is single track
-        if out.len() > 5 {
-            let p0 = 5 + 4 * verts.len();
-            let pt = |i: usize| (out[p0 + 3 * i], out[p0 + 3 * i + 1]);
-            let near = |i: usize, q: &Pi| (pt(i).0 - q.x).hypot(pt(i).1 - q.y);
-            let last = (out.len() - p0) / 3 - 1;
-            for leg in &self.route_legs {
-                let (j, j3) = (&leg[0], &leg[leg.len() - 1]);
-                let at3 = (0..=last).min_by(|&a, &b| near(a, j3).total_cmp(&near(b, j3))).unwrap_or(0);
-                let range = if near(0, j) <= near(last, j) { 0..at3 } else { at3..last };
-                for k in range {
-                    self.preview_lanes[k] = 0;
-                }
-            }
         }
         if !self.route_express.is_empty() && out.len() > 5 {
             // T-711: the multiplier over both pairs' track, as the price is
@@ -501,18 +472,13 @@ impl TrackApi {
             self.preview_speeds.extend(render_speeds(&f.pieces, &f.vert, kind.v_cap_on(&f.vert), false));
             self.preview_lanes.resize(self.preview_speeds.len(), 255);
         }
-        // T-3092: each flyover's crossing leg, after a step with no track; T-3168: its slowest
-        // curve as the route's vertices are, for the map's curve label beside it
+        // T-3168: each flyover crossing leg's slowest curve, for the map's curve label beside it (its polyline is
+        // already in `out` via `route_flyover_edges` -> `preview_route_pieces`)
         self.preview_leg_rows.clear();
         if out.len() > 5 {
             let cap = self.route_kind_of(tracks).v_cap();
             for leg in &self.route_legs {
                 let f = geom::with_ramps(Ramps::exact(RAMP_PER_LEVEL), || self.w.net.fit(leg));
-                self.preview_speeds.push(-1.0);
-                self.preview_lanes.push(0);
-                render_samples(&f.pieces, &f.vert, &mut out);
-                self.preview_speeds.extend(render_speeds(&f.pieces, &f.vert, if cap == TrackKind::StreetTram.v_cap() { TrackKind::StreetTram.v_cap_on(&f.vert) } else { cap }, false));
-                self.preview_lanes.resize(self.preview_speeds.len(), 0);
                 let mut rows = vec![];
                 vertex_rows(&f, leg, &mut rows, cap, false);
                 if let Some(slow) = rows.chunks_exact(4).filter(|r| r[2] > 0.0).min_by(|a, b| a[3].total_cmp(&b[3])) {
@@ -622,12 +588,10 @@ impl TrackApi {
         self.route_join = (p.len() >= 4).then(|| [p[0], p[1], p[2], p[3]]);
     }
 
-    /// T-3137: the last route's (preview or add) joins at its start and end (`TrackRec::join`, `Join::code`: 0
-    /// none, 1 the left track looking out from the node along the route, 2 the right; T-4067: 3 linked by hand to the
-    /// track the pointer picked, `link_ends`), then per
-    /// piece in the order drawn its way after the edit: 0 both, 1 along the drawing, 2 against.
-    pub fn route_joins(&self) -> Vec<u8> {
-        self.route_join_out.iter().chain(&self.route_ways).copied().collect()
+    /// T-3137 / T-5171: per piece of the last route (preview or add) in the order drawn, its way after the edit:
+    /// 0 both, 1 along the drawing, 2 against (for one-way ghost chevrons).
+    pub fn route_ways(&self) -> Vec<u8> {
+        self.route_ways.clone()
     }
 
     /// T-4776: how many tracks each piece of the last route asked about (preview or add) has side by side: 4 for the 4
@@ -838,18 +802,20 @@ pub(super) fn end_joins(net: &Network, r: &Resolved, out: &[Pi], at: (f64, f64),
     (own, theirs)
 }
 
-/// T-4994 / T-5168: the ghost polylines, per-segment km/h and `Strokes.lane` values of the pieces `pieces` laid by a
-/// route plan (`bundle_ends`), read from the trial network `net` via the unified rail position evaluator
-/// (`track_off_with`: base + end easing + station spread), matching `network.ts::offsetAlong`. Consecutive polylines
-/// are separated by a `-1.0` speed entry.
-fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec<f64>, Vec<f32>, Vec<u8>) {
+/// T-4994 / T-5168 / T-5171: the ghost polylines, per-segment km/h, `Strokes.lane` values, and `F_MEMBER` flag of
+/// the pieces `pieces` laid by a route plan, read from the trial network `net` via the unified rail position evaluator
+/// (`track_off_with_held`: base + end easing/hold + station spread), matching `network.ts::trackPoints`. Consecutive
+/// single-stroke pieces that meet at the same point are stitched cleanly; separate tracks or disjoint pieces are
+/// separated by a `-1.0` speed entry.
+fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, Vec<u8>, bool) {
     let drawn = net.drawn_tracks_for(pieces);
     let spreads = net.spread_all();
     let scaled = net.frame().scaled();
-    let old = geom::ramps().old;
-    let mut pts = vec![];
-    let mut speeds = vec![];
-    let mut lanes = vec![];
+    let mut pts: Vec<f64> = vec![];
+    let mut speeds: Vec<f32> = vec![];
+    let mut lanes: Vec<u8> = vec![];
+    let mut member = false;
+    let mut prev_b: Option<u32> = None;
     for &e in pieces {
         if !net.edge_ok(e) {
             continue;
@@ -862,6 +828,8 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         let vert = net.edge_vert(e);
         let len = net.edge_len[ei];
         let n = net.edge_tracks[ei];
+        let kind = net.edge_kind[ei];
+        let busway = kind.is_busway();
         let trs: Vec<(crate::track::compile::TrackId, f64, [f32; 2])> = net
             .piece_tracks(e)
             .map(|t| {
@@ -873,19 +841,33 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         if trs.is_empty() {
             continue;
         }
-        let has_spread = spreads.pieces.contains(&e);
-        let moves = trs.iter().any(|&(_, o, end)| {
-            let ea = if end[0].is_finite() { end[0] as f64 } else { o };
-            let eb = if end[1].is_finite() { end[1] as f64 } else { o };
-            (ea - o).abs() > 1e-6 || (eb - o).abs() > 1e-6
-        });
-        let full_s = n == 1 && {
-            let (_, o, end) = trs[0];
-            let ea = if end[0].is_finite() { end[0] as f64 } else { o };
-            let eb = if end[1].is_finite() { end[1] as f64 } else { o };
-            crate::track::drawn::is_full_s(1, o, ea, eb)
+        let has_spread = !busway && spreads.pieces.contains(&e);
+        let moves = !busway
+            && trs.iter().any(|&(_, o, end)| {
+                let ea = if end[0].is_finite() { end[0] as f64 } else { o };
+                let eb = if end[1].is_finite() { end[1] as f64 } else { o };
+                (ea - o).abs() > 1e-6 || (eb - o).abs() > 1e-6
+            });
+        let full_s = !busway
+            && n == 1
+            && {
+                let (_, o, end) = trs[0];
+                let ea = if end[0].is_finite() { end[0] as f64 } else { o };
+                let eb = if end[1].is_finite() { end[1] as f64 } else { o };
+                crate::track::drawn::is_full_s(1, o, ea, eb)
+            };
+        let held = if !busway && n == 1 { net.held_for(e, trs[0].1, trs[0].2) } else { None };
+        let reach = if n == 1 {
+            if held.is_some() {
+                LEG_REACH_M.min(len)
+            } else if full_s {
+                len
+            } else {
+                EASE_M.min(len)
+            }
+        } else {
+            TAPER_M.min(len / 2.0).max(1.0)
         };
-        let reach = if n == 1 { if full_s { len } else { EASE_M.min(len) } } else { TAPER_M.min(len / 2.0).max(1.0) };
         let mut zones: Vec<f64> = vec![];
         if has_spread {
             for &(_, p) in &spreads.pushes {
@@ -897,7 +879,7 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         let in_s = |s: f64| zones.chunks_exact(4).any(|z| (s > z[0] && s < z[1]) || (s > z[2] && s < z[3]));
         let varies = |s: f64| (moves && (s < reach || s > len - reach)) || (has_spread && in_s(s));
         let zone_in = |s0: f64, s1: f64| zones.iter().any(|&z| z > s0 + 1e-6 && z < s1 - 1e-6);
-        let off_at = |t: usize, s: f64| net.track_off_with(e, trs[t].0, trs[t].2, s);
+        let off_at = |t: usize, s: f64| net.track_off_with_held(e, trs[t].0, trs[t].2, if t == 0 { held.as_ref() } else { None }, s);
         let mut ss = render_chainages(pcs, vert);
         if (moves || has_spread) && len > 0.0 {
             let mut extra = vec![];
@@ -928,39 +910,76 @@ fn preview_bundle_pieces(net: &Network, pieces: &[u32], kind: TrackKind) -> (Vec
         if ss.len() < 2 {
             continue;
         }
-        let cap = kind.v_cap_on(vert).min(net.s_cap(e).unwrap_or(f64::INFINITY));
+        let cap = net.v_cap(e);
+        let old = net.edge_ramp[ei] == 0;
         let lims = geom::limits(pcs, vert, old, cap);
-        let apart = has_spread || (n == 2 && trs.len() >= 2 && (trs[0].1 - trs[1].1).abs() > TRACK_PITCH_M + 1e-3);
-        let tracks_out: Vec<Option<usize>> = if n == 1 || (n == 2 && !apart) { vec![None] } else { (0..trs.len()).map(Some).collect() };
-        for only in tracks_out {
-            if !pts.is_empty() {
-                speeds.push(-1.0);
-                lanes.push(0);
-            }
-            for &s in &ss {
-                let (x, y, th) = geom::pos_at(pcs, s);
-                let shift = match only {
+        let apart = !busway && (has_spread || (n == 2 && trs.len() >= 2 && (trs[0].1 - trs[1].1).abs() > TRACK_PITCH_M + 1e-3));
+        if !busway && (n > 2 || apart) {
+            member = true;
+        }
+        let tracks_out: Vec<Option<usize>> = if busway || n == 1 || (n == 2 && !apart) { vec![None] } else { (0..trs.len()).map(Some).collect() };
+        let point_at = |only: Option<usize>, s: f64| {
+            let (x, y, th) = geom::pos_at(pcs, s);
+            let shift = if busway {
+                0.0
+            } else {
+                match only {
                     Some(t) => off_at(t, s),
                     None if n == 1 => off_at(0, s),
                     None => (off_at(0, s) + off_at(1, s)) / 2.0,
-                };
+                }
+            };
+            let (px, py) = if shift == 0.0 {
+                (x, y)
+            } else {
                 let k = shift * kk(scaled, y);
-                pts.extend([x - th.sin() * k, y + th.cos() * k, geom::height_at(vert, s)]);
+                (x - th.sin() * k, y + th.cos() * k)
+            };
+            (px, py, geom::height_at(vert, s))
+        };
+        for only in tracks_out.iter().copied() {
+            let (x0, y0, z0) = point_at(only, ss[0]);
+            let dist = if pts.len() >= 3 { (pts[pts.len() - 3] - x0).hypot(pts[pts.len() - 2] - y0) } else { f64::INFINITY };
+            let dz = if pts.len() >= 3 { (pts[pts.len() - 1] - z0).abs() } else { f64::INFINITY };
+            let same_pt = tracks_out.len() == 1 && dist < 1e-3 && dz < 1e-3;
+            // T-5171: `render_chainages` can dedup a piece's final sample within 0.5 m of a breakpoint; still stitch
+            // continuous pieces sharing the joint node without emitting a `-1.0` break.
+            let bridge_joint = !same_pt && tracks_out.len() == 1 && prev_b == Some(net.edge_a[ei]) && dist < 0.6 && dz < 0.2;
+            let lane_at = |s: f64| {
+                if busway {
+                    255
+                } else {
+                    match only {
+                        Some(_) => 0,
+                        None if n == 1 => 0,
+                        None => (255.0 * ((off_at(0, s) - off_at(1, s)).abs() / TRACK_PITCH_M).clamp(0.0, 1.0)).round() as u8,
+                    }
+                }
+            };
+            if bridge_joint {
+                speeds.push((lims[0].v * 3.6) as f32);
+                lanes.push(lane_at(ss[0]));
+            } else if !pts.is_empty() && !same_pt {
+                speeds.push(-1.0);
+                lanes.push(0);
+            }
+            if !same_pt {
+                pts.extend([x0, y0, z0]);
+            }
+            for &s in &ss[1..] {
+                let (px, py, pz) = point_at(only, s);
+                pts.extend([px, py, pz]);
             }
             for w in ss.windows(2) {
                 let mid = (w[0] + w[1]) * 0.5;
                 let i = lims.partition_point(|l| l.s0 <= mid).saturating_sub(1);
                 speeds.push((lims[i].v * 3.6) as f32);
-                let lane = match only {
-                    Some(_) => 0,
-                    None if n == 1 => 0,
-                    None => (255.0 * ((off_at(0, mid) - off_at(1, mid)).abs() / TRACK_PITCH_M).clamp(0.0, 1.0)).round() as u8,
-                };
-                lanes.push(lane);
+                lanes.push(lane_at(mid));
             }
         }
+        prev_b = (tracks_out.len() == 1).then_some(net.edge_b[ei]);
     }
-    (pts, speeds, lanes)
+    (pts, speeds, lanes, member)
 }
 
 /// T-5121: the track of a 2+ track piece that a single-track route picks at route end `r`.

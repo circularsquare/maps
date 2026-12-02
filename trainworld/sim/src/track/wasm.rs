@@ -86,6 +86,8 @@ pub struct TrackApi {
     crossover_offer: Option<crossovers::CrossoverOffer>,
     /// T-3092: the crossing legs of the flyovers the last route asked about lays, each J3 to J2.
     route_legs: Vec<Vec<Pi>>,
+    /// T-5171: extra edges laid by `with_flyovers` (the split half and crossing leg) for unified route preview.
+    route_flyover_edges: Vec<u32>,
     /// T-3168: the last preview's crossing legs' vertex rows (`preview_leg_curves`).
     preview_leg_rows: Vec<f64>,
     /// T-3027: the last route or edge preview's ramps slower than the track's cap (`preview_ramp_labels`).
@@ -151,16 +153,13 @@ pub struct TrackApi {
     /// point (`set_station_one`); None for platforms on both tracks.
     station_one: Option<[f64; 2]>,
     join_at: [f64; 4],
-    /// T-3137: the last route's joins at its start and end, and its pieces in the order drawn
-    /// (`route_joins`).
-    route_join_out: [u8; 2],
     /// T-4727: how far left of its centre line, m looking from its start, the last single route's track runs (its pieces'
-    /// base offset, `TrackRec::off`), for its preview to draw it there.
+    /// base offset, `TrackRec::off`), for its preview vertices (`verts`) to sit on that rail.
     route_shift: f64,
     route_pieces: Vec<u32>,
     route_ways: Vec<u8>,
-    /// T-4994: the last route joined a wider piece (`bundle_ends`), so its preview draws each laid piece from `drawn_tracks`.
-    route_bundle: bool,
+    /// T-5171: whether the last route preview drew individual tracks of a 3+ track or wide/spread double piece (`F_MEMBER`).
+    preview_member: bool,
     /// The route being laid out starts on the line beside track: its ends get no lead-ins.
     beside_on: bool,
     /// The way `route_op_as` tries: `Ramp::Flat`, or the preferred way or the other.
@@ -365,6 +364,7 @@ impl TrackApi {
             placed_turnbacks: HashMap::new(),
             crossover_offer: None,
             route_legs: vec![],
+            route_flyover_edges: vec![],
             preview_leg_rows: vec![],
             preview_ramps: vec![],
             rebuild_looks: vec![],
@@ -387,11 +387,10 @@ impl TrackApi {
             route_join: None,
             station_one: None,
             join_at: [f64::NAN; 4],
-            route_join_out: [0; 2],
             route_shift: 0.0,
             route_pieces: vec![],
             route_ways: vec![],
-            route_bundle: false,
+            preview_member: false,
             beside_on: false,
             ramp_try: Ramp::Flat,
             ramp_found: false,

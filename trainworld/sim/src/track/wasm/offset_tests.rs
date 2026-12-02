@@ -166,8 +166,7 @@ fn t4727_no_join_point_and_a_bare_node() {
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(1030.0, 2.0)), &[], 1, false), 0, "{}", a.issues());
     let s = single_near(&a, 1030.0, 0.0);
     assert_eq!(a.w.net.edge_recs[s as usize].recs()[0].off, Some(200));
-    assert_eq!(a.route_joins()[0], 1, "joined to the north track, left looking out");
-    assert_eq!(a.w.net.join_codes(s)[0], 1);
+    assert_eq!(a.w.net.join_codes(s)[0], 1, "joined to the north track, left looking out");
     // a bare node: the route ends on it, unshifted
     let bare = a.w.net.alloc_node();
     a.w.apply(Op::Node { id: bare, data: Some(NodeData { x: 2000.0, y: 300.0, level: Lv::of(0), flying: false }) }).unwrap();
@@ -474,11 +473,12 @@ fn t5006_deleting_one_track_of_a_double_keeps_the_other_in_place() {
     straight_at(&c, e3, 0.0, "3-track keep centre");
 }
 
-/// T-5147: when `preview_route` shifts its polyline by `route_shift`, `route_join_out` is cleared so `joinedGhost`
-/// does not offset the ghost a second time; one-way chevrons (`route_joins()[2..]`) stay, unshifted routes keep their
-/// join codes, and a following crossover preview does not inherit a stale `route_shift`.
+/// T-5147 / T-5171: every route preview comes directly from the trial network via `preview_route_pieces` (no
+/// `joinedGhost` / `route_join_out` double-offsetting): shifted extensions, unshifted singles easing from a double's
+/// track to a bare centreline node, 4-track outer extensions, crossovers, double-meeting-single tapers, and custom
+/// spacing doubles all match built track and preserve `route_ways()` for one-way chevrons.
 #[test]
-fn t5147_shifted_extension_preview_clears_route_joins() {
+fn t5147_t5171_unified_preview_matches_built_track() {
     let mut a = api();
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let j = node_near(&a, 1000.0, 0.0);
@@ -490,18 +490,16 @@ fn t5147_shifted_extension_preview_clears_route_joins() {
         assert_eq!(pv[0], 1.0, "{side}: preview ok");
         let p0 = 5 + 4 * pv[3] as usize;
         assert!((pv[p0] - 1000.0).abs() < 0.2 && (pv[p0 + 1] - y).abs() < 0.2, "{side}: ghost starts on outer track, got ({}, {}) want (1000, {y})", pv[p0], pv[p0 + 1]);
-        let joins = a.route_joins();
-        assert_eq!(&joins[..2], &[0, 0], "{side}: route_join_out cleared so joinedGhost does not double-offset: {joins:?}");
-        assert!(joins.len() >= 3 && joins[2] != 0, "{side}: one-way chevron way preserved: {joins:?}");
+        let ways = a.route_ways();
+        assert!(!ways.is_empty() && ways[0] != 0, "{side}: one-way chevron way preserved: {ways:?}");
         // drawn the other way: open ground into outer track
         a.set_route_join(&[f64::NAN, f64::NAN, 1000.0, y]);
         let pv_in = a.preview_route(&ends(free(1200.0, y), at_node(&a, j)), &[], 1, false);
         assert_eq!(pv_in[0], 1.0, "{side} in: preview ok");
         let n = pv_in.len();
         assert!((pv_in[n - 3] - 1000.0).abs() < 0.2 && (pv_in[n - 2] - y).abs() < 0.2, "{side} in: ghost ends on outer track");
-        assert_eq!(&a.route_joins()[..2], &[0, 0], "{side} in: route_join_out cleared");
     }
-    // 2-track station placed on open ground: extending a single track from an outer track clears route_join_out
+    // 2-track station placed on open ground: extending a single track starts on outer track
     let mut st = api();
     assert_eq!(st.add_free_station(&ends(free(0.0, 0.0), free(220.0, 0.0)), 2, 200, "Free".into()), 0, "{}", st.issues());
     let sj = node_near(&st, 220.0, 0.0);
@@ -513,15 +511,16 @@ fn t5147_shifted_extension_preview_clears_route_joins() {
     assert_eq!(pv_st[0], 1.0, "station preview ok: {}", st.issues());
     let p0 = 5 + 4 * pv_st[3] as usize;
     assert!((pv_st[p0 + 1] - north_m * sk).abs() < 0.2, "station ghost starts on outer track: {} vs {}", pv_st[p0 + 1], north_m * sk);
-    assert_eq!(&st.route_joins()[..2], &[0, 0], "station route_join_out cleared");
-    // Unshifted single (ends on different lines: double north track to bare node on centre line) keeps route_join_out[0]
+    // Unshifted single (ends on different lines: double north track to bare node on centre line) eases directly in preview
     let bare = a.w.net.alloc_node();
     a.w.apply(Op::Node { id: bare, data: Some(NodeData { x: 1400.0, y: 0.0, level: Lv::of(0), flying: false }) }).unwrap();
     a.set_route_join(&[1000.0, 2.0 * k, f64::NAN, f64::NAN]);
     let pv_un = a.preview_route(&ends(at_node(&a, j), at_node(&a, bare)), &[], 1, false);
     assert_eq!(pv_un[0], 1.0, "unshifted preview ok");
-    assert_eq!(a.route_joins()[0], 1, "unshifted route still reports join for joinedGhost");
-    // 4-track piece outer track extension (single_track_pick, pieces.len() == 1) also clears route_join_out
+    let up0 = 5 + 4 * pv_un[3] as usize;
+    assert!((pv_un[up0 + 1] - 2.0 * k).abs() < 0.05, "unshifted preview starts on north rail: {}", pv_un[up0 + 1]);
+    assert!(pv_un[pv_un.len() - 2].abs() < 0.05, "unshifted preview eases onto bare centreline node: {}", pv_un[pv_un.len() - 2]);
+    // 4-track piece outer track extension starts on +6 m rail
     let mut q = api();
     assert_eq!(q.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 4, false), 0, "{}", q.issues());
     let qj = node_near(&q, 1000.0, 0.0);
@@ -531,12 +530,81 @@ fn t5147_shifted_extension_preview_clears_route_joins() {
     assert_eq!(pv_q[0], 1.0, "4-track outer extension preview ok");
     let qp0 = 5 + 4 * pv_q[3] as usize;
     assert!((pv_q[qp0 + 1] - 6.0 * qk).abs() < 0.2, "4-track outer ghost starts on track 0: {}", pv_q[qp0 + 1]);
-    assert_eq!(&q.route_joins()[..2], &[0, 0], "4-track outer extension route_join_out cleared");
-    // Crossover preview immediately after a shifted preview does not inherit stale route_shift
+    // Crossover preview immediately after a shifted preview matches slot 0 -> slot 1 cleanly without stale shift or hold warp
     let qe = (0..q.w.net.edge_count() as u32).find(|&e| q.w.net.edge_ok(e)).unwrap();
     q.set_route_join(&[300.0, 6.0 * qk, 500.0, 2.0 * qk]);
     let pv_xo = q.preview_route(&ends([2.0, qe as f64, 300.0, 0.0, 0.0], [2.0, qe as f64, 500.0, 0.0, 0.0]), &[], 1, false);
     assert_eq!(pv_xo[0], 1.0, "crossover preview ok");
     let xp0 = 5 + 4 * pv_xo[3] as usize;
-    assert!((pv_xo[xp0 + 1] - 6.0 * qk).abs() < 0.2, "crossover starts on slot 0 without stale shift: {}", pv_xo[xp0 + 1]);
+    assert!((pv_xo[xp0 + 1] - 6.0 * qk).abs() < 0.2, "crossover starts on slot 0: {}", pv_xo[xp0 + 1]);
+    assert!((pv_xo[pv_xo.len() - 2] - 2.0 * qk).abs() < 0.2, "crossover ends on slot 1: {}", pv_xo[pv_xo.len() - 2]);
+    // Double meeting single tapers lanes in preview directly (replacing `onlySingle`)
+    let mut dm = api();
+    assert_eq!(dm.add_route(&ends(free(0.0, 0.0), free(500.0, 0.0)), &[], 1, false), 0, "{}", dm.issues());
+    let sn = node_near(&dm, 500.0, 0.0);
+    let pv_dm = dm.preview_route(&ends(at_node(&dm, sn), free(1000.0, 0.0)), &[], 2, false);
+    assert_eq!(pv_dm[0], 1.0, "double-from-single preview ok");
+    let dm_lanes = dm.preview_render_lanes();
+    assert!(dm_lanes[0] < 64 && *dm_lanes.last().unwrap() == 255, "double-from-single tapers lane from near 0 to 255: {dm_lanes:?}");
+    // Custom-spacing double (6 m) emits 2 individual track polylines at +-3 m with preview_member() == true
+    let mut ws = api();
+    ws.set_track_spacing(6.0);
+    let pv_ws = ws.preview_route(&ends(free(0.0, 0.0), free(500.0, 0.0)), &[], 2, false);
+    assert_eq!(pv_ws[0], 1.0, "6 m double preview ok");
+    assert!(ws.preview_member(), "wide double sets F_MEMBER");
+    let ws_sp = ws.preview_render_speeds();
+    assert_eq!(ws_sp.iter().filter(|&&s| s < 0.0).count(), 1, "6 m double emits 2 track polylines");
+    let wsp0 = 5 + 4 * pv_ws[3] as usize;
+    let wsk = ws.w.net.k_at(0.0);
+    assert!((pv_ws[wsp0 + 1].abs() - 3.0 * wsk).abs() < 0.05, "wide double track at +-3 m: {}", pv_ws[wsp0 + 1] / wsk);
+}
+
+/// T-5171 (Slice 2): golden-vector contract for shared rail-drawing constants (`draw_params`) and evaluator
+/// (`eased_off_at`, `is_full_s`, `push_at`, `held_for` excluding crossovers) matching `network.ts`.
+#[test]
+fn t5171_draw_params_and_golden_vectors() {
+    use crate::track::drawn::{eased_off_at, is_full_s};
+    use crate::track::net::{push_at, Push};
+    assert_eq!(TrackApi::draw_params(), vec![TRACK_PITCH_M, EASE_M, TAPER_M, OFFSET_STEP_M, LEG_REACH_M]);
+    // 1. Single track easing from +2 m at a to own 0 over EASE_M = 80 m (len = 400 m)
+    assert!((eased_off_at(1, 0.0, 2.0, 0.0, 0.0, 400.0) - 2.0).abs() < 1e-12);
+    assert!((eased_off_at(1, 0.0, 2.0, 0.0, 20.0, 400.0) - 1.6875).abs() < 1e-12);
+    assert!((eased_off_at(1, 0.0, 2.0, 0.0, 40.0, 400.0) - 1.0).abs() < 1e-12);
+    assert!((eased_off_at(1, 0.0, 2.0, 0.0, 80.0, 400.0) - 0.0).abs() < 1e-12);
+    // 2. Full-S crossover (own = +1.0, end_a = +4.0, end_b = -2.0 -> monotonic S over len = 100 m)
+    assert!(is_full_s(1, 1.0, 4.0, -2.0));
+    assert!((eased_off_at(1, 1.0, 4.0, -2.0, 0.0, 100.0) - 4.0).abs() < 1e-12);
+    assert!((eased_off_at(1, 1.0, 4.0, -2.0, 25.0, 100.0) - 3.0625).abs() < 1e-12);
+    assert!((eased_off_at(1, 1.0, 4.0, -2.0, 50.0, 100.0) - 1.0).abs() < 1e-12);
+    assert!((eased_off_at(1, 1.0, 4.0, -2.0, 100.0, 100.0) - (-2.0)).abs() < 1e-12);
+    // 3. Multi-track linear taper over TAPER_M = 40 m (len = 200 m)
+    assert!((eased_off_at(2, 2.0, 0.0, 2.0, 0.0, 200.0) - 0.0).abs() < 1e-12);
+    assert!((eased_off_at(2, 2.0, 0.0, 2.0, 10.0, 200.0) - 0.5).abs() < 1e-12);
+    assert!((eased_off_at(2, 2.0, 0.0, 2.0, 40.0, 200.0) - 2.0).abs() < 1e-12);
+    // 4. Station spread S-curve (`push_at`: platform [400..600], d = +3.0, l = [100, 100])
+    let p = Push { piece: 0, key: 0, s: [400.0, 600.0], d: 3.0, l: [100.0, 100.0], v: [44.44, 44.44] };
+    assert!((push_at(&p, 300.0, 1000.0) - 0.0).abs() < 1e-12);
+    assert!((push_at(&p, 350.0, 1000.0) - 1.5).abs() < 1e-12);
+    assert!((push_at(&p, 400.0, 1000.0) - 3.0).abs() < 1e-12);
+    assert!((push_at(&p, 650.0, 1000.0) - 1.5).abs() < 1e-12);
+    assert!((push_at(&p, 700.0, 1000.0) - 0.0).abs() < 1e-12);
+    // 5. Crossover in both directions (N->S and S->N) is never warped by `held_for`
+    for (y0, y1) in [(2.0, -2.0), (-2.0, 2.0)] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        let k = a.w.net.k_at(0.0);
+        a.set_route_join(&[300.0, y0 * k, 500.0, y1 * k]);
+        assert_eq!(a.add_route(&ends([2.0, e as f64, 300.0, 0.0, 0.0], [2.0, e as f64, 500.0, 0.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+        let xo = a.route_pieces[0];
+        let (drawn, _) = a.w.net.drawn_tracks();
+        let t = a.w.net.piece_tracks(xo).next().unwrap();
+        let tr = a.w.net.track(t);
+        assert!(a.w.net.held_for(xo, tr.off as f64, drawn[t.0 as usize]).is_none(), "crossover ({y0}->{y1}) must not be held");
+        // Quarter-point must match symmetric smoothstep (not flattened by holdAt)
+        let len = a.w.net.edge_len[xo as usize];
+        let q = a.w.net.track_off_at(xo, tr.key, len * 0.25);
+        let want = eased_off_at(1, tr.off as f64, drawn[t.0 as usize][0] as f64, drawn[t.0 as usize][1] as f64, len * 0.25, len);
+        assert!((q - want).abs() < 1e-6, "crossover ({y0}->{y1}) quarter off {q} vs {want}");
+    }
 }
