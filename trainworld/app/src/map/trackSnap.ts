@@ -13,6 +13,7 @@ import { kAtY, toLocal } from "./geo";
 import { laneState } from "./renderer";
 import { type TrackEdge } from "../game/types";
 import { isFullS, offsetsOf, slotLines, slotOrder, spreadMost } from "./trackStrokes";
+import { trackDir } from "../game/oneTrack";
 import { nearestPoint } from "./trackPick";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
 import { BESIDE_PX, DEAD_PX, DOT_MIN_PX, OVERLAP_PX, SNAP_EDGE_PX, TRACK_EDGE_PX, TRACK_NODE_PX, besideSpacingM, type Snap, type Spot } from "./toolParts";
@@ -47,15 +48,27 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   // (zoomed out that was a long stretch of track); `roomSnap` moves it where the platform needs room
   nodes &&= !station;
   // T-3889: tram track joins train track, so every track is a snap target whichever is picked
-  const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], (TRACK_NODE_PX + (nodeWide?.max ?? 0) * mPx) * at[2]) : null;
+  const singleEndFan = !station && nodes && tool.peek() === "track" && singleTrack.peek();
+  const nearNodes = at && nodes ? nodesNear(w, at[0], at[1], (TRACK_NODE_PX + Math.max((nodeWide?.max ?? 0) * mPx, singleEndFan ? 60 : 0)) * at[2]) : null;
   const nearEdges = at ? edgesNear(n, at[0], at[1], Math.max(laneReach, edgePx + (wide?.max ?? 0) * mPx) * at[2]) : null;
   const wideByNode = nodeWide ? tk.nodeWideEdges(w) : null;
+  const startNodeId = tk.start ? endNode(tk.start.end) : undefined;
   for (const node of nodes ? nearNodes ?? w.nodes.values() : []) {
     if (node.bus || node.port || node.brtStation) continue; // a bus stop, a port (T-2194) or a BRT station (T-3378) is no track to build on (T-1464)
     if (nodeOff(node.id, node.builtPorts)) continue; // T-3560, T-4400, T-4407
     const [lx, ly] = toLocal(node.lng, node.lat);
     const [x, y] = tk.screen(lx, ly);
     let d = (x - px) ** 2 + (y - py) ** 2;
+    if (singleEndFan && startNodeId !== node.id) {
+      const st = slotTargetsAt(tk, w, n, node.id, false);
+      if (st && st.slots.length >= 2) {
+        const a = st.slots[0], b = st.slots[st.slots.length - 1];
+        const dx = b.sx - a.sx, dy = b.sy - a.sy, l2 = dx * dx + dy * dy;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - a.sx) * dx + (py - a.sy) * dy) / l2)) : 0;
+        const ds = (a.sx + t * dx - px) ** 2 + (a.sy + t * dy - py) ** 2;
+        if (ds < d) d = ds;
+      }
+    }
     if (wideByNode) {
       const atNode = wideByNode.get(node.id);
       if (atNode) {
@@ -196,6 +209,16 @@ export function joinPoint(tk: Tools, hit: Spot, px: number, py: number): { pick?
   const lanes = laneState(tk.map.getZoom()), t = lanes.t, w = clickWorld(), n = tk.pickNet;
   if (!w || !n) return undefined;
   if (hit.kind === "node") {
+    const st = !(tk.start && endNode(tk.start.end) === hit.node) ? slotTargetsAt(tk, w, n, hit.node, false) : null;
+    if (st) {
+      const [qx, qy] = tk.screen(px, py);
+      let best = st.slots[0], bestD = Infinity;
+      for (const s of st.slots) {
+        const d = Math.hypot(s.sx - qx, s.sy - qy);
+        if (d < bestD) (bestD = d), (best = s);
+      }
+      return { pick: best.pick, dot: [best.dx, best.dy], ...(best.loose ? { connect: true as const } : {}) };
+    }
     const c = tk.looseAt(w, n, hit, px, py);
     if (c) return c;
   }
@@ -521,4 +544,166 @@ export function onStart(tk: Tools, px: number, py: number, s: Snap): boolean {
   if (!from) return false;
   const [sx, sy] = tk.screen(...toLocal(from.lng, from.lat)), se = tk.endOf(s);
   return Math.hypot(sx - px, sy - py) < 6 || (se.kind === "node" && se.node === endNode(from.end));
+}
+
+/** T-5185: minimum screen spacing (px) between adjacent per-slot snap targets at a multi-track end node. */
+export const SLOT_MIN_GAP_PX = 20;
+
+/** T-5185: one selectable track slot at a multi-track end node, positioned in screen px (fanned out along the
+ * node normal when the physical rails are closer than `SLOT_MIN_GAP_PX`). */
+export interface SlotTarget {
+  slot: number;
+  pick: RouteTrackPick;
+  /** screen offset from the node centre (CSS px) */
+  dx: number;
+  dy: number;
+  /** screen position (CSS px) */
+  sx: number;
+  sy: number;
+  /** travel direction at this end: "into" enters the piece, "out" leaves it, "both" runs both ways */
+  flow: "into" | "out" | "both";
+  /** arrow angle on screen (degrees clockwise from screen right) */
+  deg: number;
+  /** whether this slot ends connected to nothing (`ClockEdge.loose`) */
+  loose: boolean;
+  /** direction match against the incoming single-track leg, or null when incoming direction is unconstrained */
+  match: "match" | "conflict" | null;
+}
+
+export interface NodeSlotTargets {
+  node: number;
+  edge: TrackEdge;
+  nx: number;
+  ny: number;
+  slots: SlotTarget[];
+}
+
+/** T-5185: per-slot screen-space snap targets at a multi-track end node (single multi-track piece ending at `node`,
+ * or a multi-track piece with loose slots there). Null at single-track ends and mid-corridor equal-width joints. */
+export function slotTargetsAt(
+  tk: Tools,
+  w: NonNullable<ReturnType<typeof world.peek>>,
+  n: NonNullable<Tools["pickNet"]>,
+  node: number,
+  withMatch = true,
+): NodeSlotTargets | null {
+  const multi = (tk.nodeWideEdges(w).get(node) ?? []).filter((e) => e.tracks >= 2);
+  if (!multi.length) return null;
+  let edge: TrackEdge | null = null;
+  if (multi.length === 1) {
+    edge = multi[0];
+  } else {
+    for (const e of multi) {
+      const bit = e.a === node ? 0 : 1;
+      if (e.loose?.some((b) => ((b >> bit) & 1) === 1) && (!edge || e.tracks > edge.tracks)) edge = e;
+    }
+  }
+  if (!edge) return null;
+  const nd = w.nodes.get(node);
+  const pts = n.edgePts.get(edge.id);
+  if (!nd || !pts || pts.length < 6) return null;
+  const [nlx, nly] = toLocal(nd.lng, nd.lat);
+  const [nx, ny] = tk.screen(nlx, nly);
+  const fromA = edge.a === node;
+  const segI = fromA ? 0 : pts.length - 6;
+  const [ax, ay] = tk.screen(pts[segI], pts[segI + 1]);
+  const [bx, by] = tk.screen(pts[segI + 3], pts[segI + 4]);
+  const tx = bx - ax, ty = by - ay, tl = Math.hypot(tx, ty);
+  if (!(tl > 1e-6)) return null;
+  const ux = tx / tl, uy = ty / tl;
+  // Screen y points down, so left looking a -> b is (uy, -ux).
+  const lxN = uy, lyN = -ux;
+  const degAB = (Math.atan2(uy, ux) * 180) / Math.PI;
+  const ends = tk.trackEndPts(n, edge, node);
+  if (ends.length < 2) return null;
+  const raw = ends.map((end) => {
+    const [sx, sy] = tk.screen(end.x, end.y);
+    return { end, sx, sy, proj: (sx - nx) * lxN + (sy - ny) * lyN };
+  });
+  let minGap = Infinity;
+  for (let i = 1; i < raw.length; i++) minGap = Math.min(minGap, Math.abs(raw[i - 1].proj - raw[i].proj));
+  const fan = !(minGap >= SLOT_MIN_GAP_PX);
+  const midProj = (raw[0].proj + raw[raw.length - 1].proj) / 2;
+  const incoming = withMatch ? incomingSingleFlow(tk, w, n, nlx, nly) : null;
+  const looseBit = fromA ? 0 : 1;
+  const slots: SlotTarget[] = raw.map((r, i) => {
+    let sx = r.sx, sy = r.sy;
+    if (fan) {
+      const off = midProj + ((raw.length - 1) / 2 - i) * SLOT_MIN_GAP_PX;
+      sx = nx + lxN * off;
+      sy = ny + lyN * off;
+    }
+    const dir = trackDir(edge!, r.end.slot);
+    const flow: "into" | "out" | "both" = dir === null ? "both" : (dir === 0) === fromA ? "into" : "out";
+    const deg = dir === 1 ? degAB + 180 : degAB;
+    const loose = (((edge!.loose?.[r.end.idx] ?? 0) >> looseBit) & 1) === 1;
+    const match: "match" | "conflict" | null =
+      incoming === null ? null : flow === "both" || flow === incoming ? "match" : "conflict";
+    return {
+      slot: r.end.slot,
+      pick: { piece: edge!.id, slot: r.end.slot, s: r.end.s },
+      dx: sx - nx,
+      dy: sy - ny,
+      sx,
+      sy,
+      flow,
+      deg,
+      loose,
+      match,
+    };
+  });
+  return { node, edge, nx, ny, slots };
+}
+
+/** T-5185: travel direction of the single-track segment being drawn (`tk.start`) relative to its target node:
+ * "into" means trains arrive from `tk.start` and want to enter the target piece; "out" means trains leave the
+ * target piece toward `tk.start`; null when the start has no fixed one-way direction. */
+function incomingSingleFlow(
+  tk: Tools,
+  w: NonNullable<ReturnType<typeof world.peek>>,
+  n: NonNullable<Tools["pickNet"]>,
+  targetLx: number,
+  targetLy: number,
+): "into" | "out" | null {
+  const st = tk.start;
+  if (!st || st.end.kind === "free") return null;
+  if (st.end.kind === "edge") {
+    const pe = tk.edgeById(w).get(st.end.edge);
+    if (!pe) return null;
+    const dir = pe.tracks === 1 ? (pe.oneWay ? (pe.oneWay === 1 ? 0 : 1) : null) : st.pick && st.pick.piece === pe.id ? trackDir(pe, st.pick.slot) : null;
+    if (dir === null) return null;
+    const pts = n.edgePts.get(pe.id);
+    if (!pts || pts.length < 6) return null;
+    const [sx, sy] = toLocal(st.lng, st.lat);
+    let k = nearestPoint(pts, sx, sy)[3];
+    while (k + 5 < pts.length && pts[k] === pts[k + 3] && pts[k + 1] === pts[k + 4]) k += 3;
+    if (k + 5 >= pts.length) return null;
+    const tx = pts[k + 3] - pts[k], ty = pts[k + 4] - pts[k + 1];
+    const dot = tx * (targetLx - sx) + ty * (targetLy - sy);
+    if (Math.abs(dot) <= 1e-6) return null;
+    const alongAB = dot > 0;
+    return (dir === 0) === alongAB ? "into" : "out";
+  }
+  const startNode = endNode(st.end);
+  if (startNode === undefined) return null;
+  if (st.pick) {
+    const pe = tk.edgeById(w).get(st.pick.piece);
+    if (pe && pe.tracks >= 2 && (pe.a === startNode || pe.b === startNode)) {
+      const dir = trackDir(pe, st.pick.slot);
+      if (dir !== null) {
+        const peFromA = pe.a === startNode;
+        return (dir === 0) !== peFromA ? "into" : "out";
+      }
+    }
+  }
+  let flow: "into" | "out" | null = null;
+  for (const e of w.edges) {
+    if (e.tracks !== 1 || !e.oneWay || (e.a !== startNode && e.b !== startNode)) continue;
+    const eFromA = e.a === startNode;
+    const eDir = e.oneWay === 1 ? 0 : 1;
+    const f: "into" | "out" = (eDir === 0) !== eFromA ? "into" : "out";
+    if (flow && flow !== f) return null;
+    flow = f;
+  }
+  return flow;
 }

@@ -5,7 +5,10 @@ import { t as tr } from "../i18n";
 import { Icon } from "../ui/widgets";
 import { distance } from "../game/format";
 import { metresBetween } from "../game/walks";
-import { buildLevel, besideOn, buswayTrack, stationKind, tool, tramTrack } from "../game/ui";
+import { buildLevel, besideOn, buswayTrack, singleTrack, stationKind, tool, tramTrack } from "../game/ui";
+import { clickWorld } from "./clickMap";
+import { endNode } from "./trackDraw";
+import { slotTargetsAt } from "./trackSnap";
 import { deleteTag } from "./toolDelete";
 import { realStationUnder } from "./realStations";
 import { world } from "../game/world";
@@ -13,7 +16,7 @@ import { type PreviewAnswer } from "../workers/clockClient";
 import { toLngLat, toLocal } from "./geo";
 import { circleOnScreen, drawTangent, endHeading } from "./curveCircle";
 import { placeAt } from "./screenPlace";
-import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst } from "./trackTagRows";
+import { curveLabels, legCurveLabels, placeCurveLabels, placementTag, rampLabels, slowestFirst, wayArrow } from "./trackTagRows";
 import { MODE_ICON_COLOURS } from "../game/palette";
 import { TRACK_SPECS } from "../game/trackKinds";
 import { logShare } from "./modeBar";
@@ -108,7 +111,18 @@ export function placeMarks(tk: Tools) {
   };
   const t = tool.peek();
   const start = t === "track" ? tk.ghostStart : null;
+  const w = clickWorld(), n = tk.pickNet;
+  const hTrack = t === "track" ? tk.hover : null;
+  const slotTargets =
+    hTrack?.kind === "node" &&
+    singleTrack.peek() &&
+    w &&
+    n &&
+    !(tk.start && endNode(tk.start.end) === hTrack.node)
+      ? slotTargetsAt(tk, w, n, hTrack.node, true)
+      : null;
   let endPick = false;
+  let activeSlotConflict = false;
   if (start) {
     const pv = tk.shownPreview;
     // where the segment starts, which from a station is past its platform (T-1155)
@@ -118,12 +132,29 @@ export function placeMarks(tk: Tools) {
       // T-4994: dots on the tracks of a wider piece the route joins (`TrackApi::preview_dots`)
       if (pv.dots) {
         for (let i = 0; i + 2 < pv.dots.length; i += 3) {
+          if (pv.dots[i + 2] === 1 && slotTargets) { endPick = true; continue; }
           put(el(tk, k++, "snap-ring join pick"), pv.dots[i], pv.dots[i + 1]);
           if (pv.dots[i + 2] === 1) endPick = true;
         }
       }
       const from = k;
       k += placeCurveLabels(slowestFirst(legCurveLabels(pv.legs), rampLabels(pv.ramps), curveLabels(pv.verts)), (x, y) => tk.screen(x, y), tk.overlay.cssW, tk.overlay.cssH, (i) => el(tk, from + i, "pi-label"));
+    }
+  }
+  // T-5185: per-slot snap targets with direction arrows (and direction-match state) at multi-track end nodes
+  if (slotTargets) {
+    endPick = true;
+    const activeSlot = hTrack?.kind === "node" && hTrack.pick?.piece === slotTargets.edge.id ? hTrack.pick.slot : -1;
+    for (const s of slotTargets.slots) {
+      const active = s.slot === activeSlot;
+      if (active && s.match === "conflict") activeSlotConflict = true;
+      const cls = "slot-target" + (active ? " active" : "") + (s.match ? ` ${s.match}` : "");
+      const m = el(tk, k++, cls);
+      m.dataset.slot = String(s.slot);
+      if (s.match) m.dataset.match = s.match;
+      else delete m.dataset.match;
+      m.append(wayArrow(s.deg, s.flow === "both", ""));
+      placeAt(m, s.sx, s.sy, 0, 0);
     }
   }
   for (let i = k; i < tk.marks.length; i++) tk.marks[i].style.display = "none";
@@ -260,6 +291,12 @@ export function placeMarks(tk: Tools) {
     showTag(tk, tooFarText(), true, ...at!);
   } else if (t === "track" && tk.ghostStart && h && (pv || tk.waiting())) {
     const rows: HTMLDivElement[] = pv ? placementTag(pv, buildLevel.peek(), !tramTrack.peek() ? TRACK_SPECS.regular : buswayTrack.peek() ? TRACK_SPECS.busway : tk.street.active ? TRACK_SPECS.streetTram : TRACK_SPECS.tram) : [document.createElement("div")];
+    if (activeSlotConflict) {
+      const warn = document.createElement("div");
+      warn.className = "bad";
+      warn.textContent = tr("tools.oppositeWay");
+      rows.push(warn);
+    }
     // T-1039: still working on the newest ghost or the click
     if (tk.waiting()) rows[0].prepend(Object.assign(document.createElement("i"), { className: "spin row-dot" }));
     showTag(tk, rows, false, ...at!);

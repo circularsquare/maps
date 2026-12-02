@@ -2635,6 +2635,7 @@
   "tools.savingStops": "Busy tag on the map's top row while stop clicks made in stop editing are still being applied after it ended (slow on big games).",
   "tools.cannotPlace": "Tag next to the cursor in a build tool when a spot is refused with no reason given.",
   "tools.connectTrack": "Tag next to the cursor in the track tool with single track picked, over a track end that connects to nothing, before the first click.",
+  "tools.oppositeWay": "Red warning row in the track placement tag when hovering a multi-track end slot whose one-way direction opposes the incoming single-track segment.",
   "tools.removeWhat": "Tag next to the cursor in the remove tool. what: a phrase for the thing under the cursor, \"the built station Canal St\".",
   "topBar.autosaveOff": "Notice under the top bar when the game cannot be saved automatically and no more specific reason is known.",
   "topBar.cashTip": "Hover on the cash figure in the top bar. fares: money, e.g. \"$3,400\"; running and upkeep: negative money, e.g. \"-$900\".",

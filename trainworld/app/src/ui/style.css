@@ -1925,6 +1925,18 @@ button.save-add:hover { color: var(--text); }
 .snap-ring.join { background: var(--yellow); }
 /* T-4994: dot on each picked track of a wider piece a route joins */
 .snap-ring.join.pick { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+/* T-5185: per-slot snap targets with direction arrows at multi-track end nodes */
+.slot-target { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  border-radius: 50%; border: 2px solid var(--yellow); background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--ink); box-sizing: border-box; z-index: 2; }
+.slot-target.active { width: 20px; height: 20px; margin: -10px 0 0 -10px; border-color: var(--bg);
+  background: var(--yellow); color: #1a1a1a; z-index: 3; }
+.slot-target.match { border-color: var(--good); background: color-mix(in srgb, var(--good) 28%, var(--bg)); color: var(--ink); }
+.slot-target.match.active { border-color: var(--bg); background: var(--good); color: #fff; }
+.slot-target.conflict { border-color: var(--bad); background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--bad); opacity: 0.78; }
+.slot-target.conflict.active { border-color: var(--bg); background: var(--bad); color: #fff; opacity: 1; }
+.slot-target .tag-icon.way { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2.2; }
+.slot-target.active .tag-icon.way { width: 12px; height: 12px; }
 /* T-3204: both tracks of a double's loose end merged into the single track that carries on */
 .snap-ring.beside { width: 30px; height: 30px; margin: -15px 0 0 -15px; border-color: var(--beside); }
 .beside-band { position: absolute; left: 0; top: 0; pointer-events: none; }

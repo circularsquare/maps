@@ -2663,6 +2663,7 @@
   "tools.cannotPlace": "Cannot be placed here.",
   "tools.removeWhat": "Remove {what}",
   "tools.connectTrack": "Draw from here to connect this track",
+  "tools.oppositeWay": "Track runs the other way",
   "topBar.autosaveOff": "Autosave is off for this game.",
   "topBar.cashTip": "Today: fares {fares}, running trains {running}, upkeep {upkeep}",
   "topBar.cities": "{count, plural, one {# city} other {# cities}}",
