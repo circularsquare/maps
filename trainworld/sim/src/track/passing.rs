@@ -425,6 +425,17 @@ impl TrackWorld {
                             by_line.entry(l).or_default().push((n, side, outer));
                         }
                     }
+                } else if stopping.len() >= 2 {
+                    // T-4858 (T-2248 on real tracks): when both a faster and a slower line stop at a passing station
+                    // (e.g. a major hub where express and local both call), move the slower stopping line(s) onto the
+                    // outer passing platform while keeping the fastest stopping line on the straight inner track.
+                    let rank = |l: u32| (net.line_stops(l).len(), !net.line_fast[l as usize]);
+                    let fastest = stopping.iter().map(|&(l, _)| rank(l)).min().unwrap();
+                    for (l, cur) in stopping {
+                        if rank(l) > fastest && cur != outer {
+                            by_line.entry(l).or_default().push((n, side, outer));
+                        }
+                    }
                 }
             }
         }

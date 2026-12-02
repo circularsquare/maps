@@ -41,7 +41,12 @@ const MEMO: usize = 16;
 /// another track its way parts from its own before the station and meets it after, so a train that does not stop takes
 /// it). Overtakes read the tracks; nothing is marked.
 pub fn passing_at(net: &Network, n: u32, x: DEntry) -> bool {
-    net.platform_len(n) > 0 && active_node_tracks(net, n) > 1 && net.passes_beside(x)
+    passing_at_for(net, n, x, None)
+}
+
+/// T-4858: `passing_at` for a specific faster line `fast` (checking T-3973 track purpose on the bypass track).
+pub fn passing_at_for(net: &Network, n: u32, x: DEntry, fast: Option<u32>) -> bool {
+    net.platform_len(n) > 0 && active_node_tracks(net, n) > 1 && net.passes_beside_for(x, fast)
 }
 
 /// A place along a stretch where either run stops, or its end.
@@ -132,20 +137,12 @@ pub struct Plan {
     memo: Mutex<Vec<([u32; 3], Arc<Outcome>)>>,
 }
 
-/// The plan for path entries `i0..=i1` of the faster run `fr`, shared with the slower run `sr` from
-/// its entry `j0`, or None where the slower run stops at no passing station strictly inside.
+/// The plan for path entries `i0..=i1` of the faster run `fr`, shared with the slower run `sr` on
+/// `j0..=j1` (bridging any passing `detours` where the two runs parted onto separate tracks or
+/// sidings and rejoined), or None where the slower run stops at no passing station strictly inside.
 #[allow(clippy::too_many_arguments)]
-pub fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr: &Run, i0: usize, i1: usize, j0: usize, spacing: f64) -> Option<Plan> {
+pub(super) fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr: &Run, i0: usize, i1: usize, j0: usize, j1: usize, detours: &[capacity::Detour], spacing: f64) -> Option<Plan> {
     let stops = |run: &Run, k: usize| run.stop_idx.iter().position(|&x| x as usize == k).filter(|&j| !run.passes(j));
-    let mut any = false;
-    for k in i0 + 1..=i1 {
-        let j = j0 + k - i0;
-        any |= stops(sr, j).is_some() && passing_at(net, fr.nodes[k], sr.segs[j - 1]);
-    }
-    if !any {
-        return None;
-    }
-    let j1 = j0 + (i1 - i0);
     let (fa, fb, sa, sb) = (fr.seg_off[i0], fr.node_s[i1 + 1], sr.seg_off[j0], sr.node_s[j1 + 1]);
     let (f0, s0) = (reach_at(fr, fa), reach_at(sr, sa));
     let times = |run: &Run, x: f64, t0: f64, stops: bool| {
@@ -153,8 +150,119 @@ pub fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr: &Run,
         [if stops { reach_at(run, x) - t0 } else { leave }, leave]
     };
     let mut points = vec![];
-    for k in i0 + 1..=i1 {
-        let j = j0 + k - i0;
+    let (mut k, mut j, mut di) = (i0, j0, 0usize);
+    while k < i1 {
+        if let Some(&d) = detours.get(di).filter(|d| d.f0 == k + 1) {
+            // node where the two runs part (end of shared entry k / j)
+            let (ss, fs) = (stops(sr, j + 1), stops(fr, k + 1));
+            if ss.is_some() || fs.is_some() {
+                let node = fr.nodes[k + 1];
+                points.push(Point {
+                    slow: times(sr, sr.node_s[j + 1], s0, ss.is_some()),
+                    fast: times(fr, fr.node_s[k + 1], f0, fs.is_some()),
+                    passing: ss.is_some() && passing_at_for(net, node, sr.segs[j], Some(fast.0)),
+                    stop: ss.map_or(-1, |x| x as i32),
+                    node,
+                    at: sr.node_s[j + 1],
+                    fat: fr.node_s[k + 1],
+                });
+            }
+            // interior of the passing detour: same-piece 1-to-1 nodes, or a separate-piece siding / two-piece quad
+            if d.f1 - d.f0 == d.s1 - d.s0 && (1..d.f1 - d.f0).all(|o| fr.nodes[d.f0 + o] == sr.nodes[d.s0 + o]) {
+                for o in 1..d.f1 - d.f0 {
+                    let (kk, jj) = (d.f0 + o, d.s0 + o);
+                    let (ss, fs) = (stops(sr, jj), stops(fr, kk));
+                    if ss.is_none() && fs.is_none() {
+                        continue;
+                    }
+                    let node = fr.nodes[kk];
+                    points.push(Point {
+                        slow: times(sr, sr.node_s[jj], s0, ss.is_some()),
+                        fast: times(fr, fr.node_s[kk], f0, fs.is_some()),
+                        passing: ss.is_some(),
+                        stop: ss.map_or(-1, |x| x as i32),
+                        node,
+                        at: sr.node_s[jj],
+                        fat: fr.node_s[kk],
+                    });
+                }
+            } else {
+                let (fa0, fa1) = (fr.seg_off[d.f0], fr.node_s[d.f1]);
+                let (sa0, sa1) = (sr.seg_off[d.s0], sr.node_s[d.s1]);
+                let (flen, slen) = ((fa1 - fa0).max(1.0), (sa1 - sa0).max(1.0));
+                let mut f_stops: Vec<(f64, usize, bool)> = (d.f0 + 1..d.f1)
+                    .filter(|&kk| stops(fr, kk).is_some())
+                    .map(|kk| (((fr.node_s[kk] - fa0) / flen).clamp(0.0, 1.0), kk, false))
+                    .collect();
+                let mut inner: Vec<(f64, Point)> = vec![];
+                for jj in d.s0 + 1..d.s1 {
+                    if let Some(ss) = stops(sr, jj) {
+                        let frac = ((sr.node_s[jj] - sa0) / slen).clamp(0.0, 1.0);
+                        let sn = sr.nodes[jj];
+                        // pair with a faster stop at the same complex or position on the parallel piece
+                        let matched = f_stops.iter_mut().find(|fs| {
+                            !fs.2 && ((net.station_of(sn).is_some() && net.station_of(sn) == net.station_of(fr.nodes[fs.1])) || (fs.0 - frac).abs() < 0.05)
+                        });
+                        let (fat, fast_t) = match matched {
+                            Some(fs) => {
+                                fs.2 = true;
+                                (fr.node_s[fs.1], times(fr, fr.node_s[fs.1], f0, true))
+                            }
+                            None => {
+                                let fat = fa0 + frac * (fa1 - fa0);
+                                (fat, times(fr, fat, f0, false))
+                            }
+                        };
+                        inner.push((frac, Point {
+                            slow: times(sr, sr.node_s[jj], s0, true),
+                            fast: fast_t,
+                            passing: true,
+                            stop: ss as i32,
+                            node: sn,
+                            at: sr.node_s[jj],
+                            fat,
+                        }));
+                    }
+                }
+                for (frac, kk, used) in f_stops {
+                    if used {
+                        continue;
+                    }
+                    let sat = sa0 + frac * (sa1 - sa0);
+                    inner.push((frac, Point {
+                        slow: times(sr, sat, s0, false),
+                        fast: times(fr, fr.node_s[kk], f0, true),
+                        passing: false,
+                        stop: -1,
+                        node: fr.nodes[kk],
+                        at: sat,
+                        fat: fr.node_s[kk],
+                    }));
+                }
+                inner.sort_by(|a, b| a.0.total_cmp(&b.0));
+                points.extend(inner.into_iter().map(|x| x.1));
+            }
+            // node where they rejoin (start of shared entry d.f1 / d.s1)
+            let (ss, fs) = (stops(sr, d.s1), stops(fr, d.f1));
+            if ss.is_some() || fs.is_some() {
+                let node = fr.nodes[d.f1];
+                points.push(Point {
+                    slow: times(sr, sr.node_s[d.s1], s0, ss.is_some()),
+                    fast: times(fr, fr.node_s[d.f1], f0, fs.is_some()),
+                    passing: ss.is_some() && passing_at_for(net, node, sr.segs[d.s1 - 1], Some(fast.0)),
+                    stop: ss.map_or(-1, |x| x as i32),
+                    node,
+                    at: sr.node_s[d.s1],
+                    fat: fr.node_s[d.f1],
+                });
+            }
+            k = d.f1;
+            j = d.s1;
+            di += 1;
+            continue;
+        }
+        k += 1;
+        j += 1;
         let (ss, fs) = (stops(sr, j), stops(fr, k));
         if ss.is_none() && fs.is_none() {
             continue;
@@ -163,12 +271,15 @@ pub fn plan(net: &Network, fast: (u32, u8), fr: &Run, slow: (u32, u8), sr: &Run,
         points.push(Point {
             slow: times(sr, sr.node_s[j], s0, ss.is_some()),
             fast: times(fr, fr.node_s[k], f0, fs.is_some()),
-            passing: ss.is_some() && passing_at(net, node, sr.segs[j - 1]),
+            passing: ss.is_some() && passing_at_for(net, node, sr.segs[j - 1], Some(fast.0)),
             stop: ss.map_or(-1, |x| x as i32),
             node,
             at: sr.node_s[j],
             fat: fr.node_s[k],
         });
+    }
+    if !points.iter().any(|p| p.passing) {
+        return None;
     }
     points.push(Point { slow: [reach_at(sr, sb) - s0; 2], fast: [reach_at(fr, fb) - f0; 2], passing: false, stop: -1, node: fr.nodes[i1 + 1], at: sb, fat: fb });
     let n = points.len();
@@ -461,7 +572,11 @@ impl Plan {
                 // T-2245: a slower train stepping out behind a faster one leaves late enough to be the
                 // spacing behind it at the next point, where it would otherwise be held on the line
                 let lead = PASS_CLEAR_S.max(q.fast[0] - pt.fast[1] + self.spacing - (q.slow[0] - pt.slow[1]));
-                let limit = (hs - self.spacing).min(hf + lead);
+                // T-4858: clear the passing platform before the next slower train arrives (`stand_s + 30 s`,
+                // at least `PASS_CLEAR_S`), rather than subtracting full mainline spacing (which prevented
+                // any passing at 3-5 min rush-hour headways).
+                let clear = (stand_s + 30.0).max(PASS_CLEAR_S);
+                let limit = (hs - clear).max(0.0).min(hf + lead);
                 // (each train keeps at least the spacing behind the one ahead, so the faster ones leave in
                 // the order run, and so do the slower ones: the first faster one a slower train could wait
                 // for only moves on)
@@ -596,9 +711,9 @@ pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
     let same = |a: u32, b: u32| a == b || net.station_of(a).is_some_and(|s| net.station_of(b) == Some(s));
     let mut add = |fr: &Run, s: &capacity::Stretch| {
         let sr = &lines[s.line as usize].runs[s.run as usize];
-        for k in s.i0 + 1..=s.i1 {
+        for (k, j) in s.shared_nodes() {
             let n = fr.nodes[k];
-            if sr.stop_idx.iter().position(|&x| x == (s.j0 + k - s.i0) as u32).is_some_and(|j| !sr.passes(j)) && !out.iter().any(|&m| same(m, n)) && net.is_station(n) && net.node_tracks(n) > 1 && !barred(n) && !passing_at(net, n, sr.segs[s.j0 + k - s.i0 - 1]) && net.station_passing_state(n) == 0 {
+            if sr.stop_idx.iter().position(|&x| x == j as u32).is_some_and(|q| !sr.passes(q)) && !out.iter().any(|&m| same(m, n)) && net.is_station(n) && net.node_tracks(n) > 1 && !barred(n) && !passing_at(net, n, sr.segs[j - 1]) && net.station_passing_state(n) == 0 {
                 out.push(n);
             }
         }
@@ -634,6 +749,8 @@ pub struct Pass {
     pub run_f: f64,
     pub run_s: f64,
     pub spacing: f64,
+    /// Platform clearance before the next slower train arrives (`(dwell + 30 s).max(PASS_CLEAR_S)`).
+    pub clear: f64,
     pub most: f64,
 }
 
@@ -641,8 +758,8 @@ pub struct Pass {
 /// slower train wait, against the faster trains as the timetable runs them. `deps`: the slower
 /// trains' departures (game time, any list: a day's, or a cycle's) and each one's headway.
 /// `stations`, in run order: the stop, when a train with no waits leaves it after its departure
-/// (s), and the faster trains there by `at`. A train waits at most its headway less the spacing
-/// (T-3238) and `Pass::most`. Per departure, per station, its wait (s).
+/// (s), and the faster trains there by `at`. A train waits at most its headway less `Pass::clear`
+/// (T-4858) and `Pass::most` (T-3238). Per departure, per station, its wait (s).
 pub fn train_waits(deps: &[(f64, f64)], stations: &[(usize, f64, Vec<Pass>)]) -> Vec<Vec<f64>> {
     let leads: Vec<f64> = stations.iter().map(|s| s.2.iter().map(|p| p.lead).fold(0.0, f64::max)).collect();
     deps.iter()
@@ -659,7 +776,7 @@ pub fn train_waits(deps: &[(f64, f64)], stations: &[(usize, f64, Vec<Pass>)]) ->
                         if p.at + p.lead <= dep {
                             continue;
                         }
-                        if p.at + p.run_f >= dep + p.run_s + p.spacing || p.at + p.lead - normal > (hs - p.spacing).min(p.most) {
+                        if p.at + p.run_f >= dep + p.run_s + p.spacing || p.at + p.lead - normal > (hs - p.clear).max(0.0).min(p.most) {
                             break;
                         }
                         dep = p.at + p.lead;

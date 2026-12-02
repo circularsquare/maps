@@ -640,8 +640,12 @@ impl Network {
         {
             let connect = self.connector(n, &p, &at, true);
             for (a, x) in nt.ends.iter().enumerate() {
+                if !x.arrive {
+                    continue;
+                }
+                let first = nt.moves.len();
                 for (b, y) in nt.ends.iter().enumerate() {
-                    if !(x.arrive && y.leave) {
+                    if !y.leave {
                         continue;
                     }
                     if p.side[x.port as usize] != p.side[y.port as usize] {
@@ -652,6 +656,19 @@ impl Network {
                         // T-5049: real loops only — same-track reversal (`x.arrive && y.leave`, i.e., `way == 3`), no invisible cross-track teleports
                         nt.turns.push((a as u8, b as u8));
                     }
+                }
+                // T-4858: straightest leaving track first within each leaving port (preserving port order
+                // for junction tables) so through trains take the inner through track in either direction
+                // (not the slot-0 outer passing track when running b -> a).
+                if nt.moves.len() - first > 1 {
+                    nt.moves[first..].sort_by(|m1, m2| {
+                        let e1 = &nt.ends[m1.1 as usize];
+                        let e2 = &nt.ends[m2.1 as usize];
+                        e1.port
+                            .cmp(&e2.port)
+                            .then_with(|| (x.pos - e1.pos).abs().total_cmp(&(x.pos - e2.pos).abs()))
+                            .then_with(|| m1.1.cmp(&m2.1))
+                    });
                 }
             }
         }
@@ -781,14 +798,25 @@ impl Network {
     /// trains if they have the option"). Passing tracks and a quad fed by doubles at both ends pass; two tracks side by side
     /// with no turnout between them do not.
     pub fn passes_beside(&self, x: crate::track::derived::DEntry) -> bool {
+        self.passes_beside_for(x, None)
+    }
+
+    /// T-4858: `passes_beside` for a specific faster line `line` (when `Some`, the bypass track must be open to `line`
+    /// under T-3973 track purpose).
+    pub fn passes_beside_for(&self, x: crate::track::derived::DEntry, line: Option<u32>) -> bool {
         let (e, t0, dir) = (self.d_piece(x.edge()), self.d_track(x.edge()), x.dir());
-        self.passes_beside_track(e, t0, dir, false)
+        self.passes_beside_track_for(e, t0, dir, false, line)
     }
 
     /// Whether track `t0` on piece `e` running `dir` (0 = a->b, 1 = b->a) has another track of `e` running the same way
-    /// that parts behind and meets ahead within `PASS_REACH` plain joints; `include_planned` counts tracks still in the
+    /// that parts behind and meets ahead within `PASS_REACH` nodes; `include_planned` counts tracks still in the
     /// blueprint on a constructed piece.
     pub fn passes_beside_track(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool) -> bool {
+        self.passes_beside_track_for(e, t0, dir, include_planned, None)
+    }
+
+    /// `passes_beside_track`, optionally checking track purpose (`only`) for `line` on the passing track.
+    pub fn passes_beside_track_for(&self, e: u32, t0: TrackId, dir: u32, include_planned: bool, line: Option<u32>) -> bool {
         if !self.edge_ok(e) {
             return false;
         }
@@ -797,6 +825,15 @@ impl Network {
             let tr = self.track(t);
             tr.piece != u32::MAX && (include_planned || !(self.edge_built[tr.piece as usize] && self.edge_recs[tr.piece as usize].recs().iter().any(|r| r.key == tr.key && r.planned)))
         };
+        let open = |t: TrackId| {
+            line.map_or(true, |l| {
+                if self.only_sets.is_empty() {
+                    return true;
+                }
+                let only = self.track(t).only;
+                only == 0 || self.only_lines(only).binary_search(&l).is_ok()
+            })
+        };
         if !laid(t0) {
             return false;
         }
@@ -804,18 +841,20 @@ impl Network {
             let (mut a, mut b) = ((t0, e, dir), (t1, e, dir));
             for _ in 0..PASS_REACH {
                 let na: Vec<_> = self.track_moves(a.1, a.0, a.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
-                let nb: Vec<_> = self.track_moves(b.1, b.0, b.2, ahead).into_iter().filter(|x| laid(x.0)).collect();
+                let nb: Vec<_> = self.track_moves(b.1, b.0, b.2, ahead).into_iter().filter(|x| laid(x.0) && open(x.0)).collect();
                 if na.iter().any(|x| nb.iter().any(|y| y.0 == x.0)) {
                     return true;
                 }
-                match (&na[..], &nb[..]) {
-                    ([x], [y]) if x.1 == y.1 && x.2 == y.2 && x.0 != y.0 => (a, b) = (*x, *y),
-                    _ => return false,
+                // T-4858: carry both parallel tracks onto the next shared piece even if a branch or crossover also meets the node
+                let next = na.iter().find_map(|x| nb.iter().find(|y| x.1 == y.1 && x.2 == y.2 && x.0 != y.0).map(|y| (*x, *y)));
+                match next {
+                    Some((x, y)) => (a, b) = (x, y),
+                    None => return false,
                 }
             }
             false
         };
-        self.piece_tracks(e).any(|t1| t1 != t0 && self.track(t1).way & want != 0 && laid(t1) && meet(false, t1) && meet(true, t1))
+        self.piece_tracks(e).any(|t1| t1 != t0 && self.track(t1).way & want != 0 && laid(t1) && open(t1) && meet(false, t1) && meet(true, t1))
     }
 
     /// T-3972: whether station `n` already has passing tracks (every way run at the station has a track that

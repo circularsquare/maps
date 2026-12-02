@@ -246,6 +246,8 @@ export interface NetworkBuffers {
    * where it starts along run 0 and its length, m */
   pathTable?: Int32Array;
   pathEntry?: Int32Array;
+  /** T-4858: per entry of `pathEntry`, its track index + 1 on multi-track / non-paired pieces (0 on paired doubles) */
+  pathTrack?: Uint8Array;
   pathFrom?: Float32Array;
   pathLen?: Float32Array;
   /** T-1966, for the train guard: `ClockState.conflicts` */
@@ -4213,19 +4215,20 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   lap("rest.oneWayTrack");
   // per line its path, and per return run on its own way back (T-3250) that way, at its `backSlot`
   // (with its row key, which its samples are kept by)
-  const runPaths: [number, number[], number][] = [];
+  const runPaths: [number, number[], number, EntryRow[] | null][] = [];
   for (const l of allLines) {
     if (!l.ok) continue;
-    runPaths.push([l.id, l.path, l.id * 2]);
+    const lr = lrByLine.get(l.id) ?? null, start = l.pathStart ?? 0;
+    runPaths.push([l.id, l.path, l.id * 2, lr ? lr.entries.slice(start, start + l.path.length) : null]);
     const slot = backSlotOf(r.lineTable, r.meta, l.id), backPath = backPathOf(l.runRows);
-    if (slot >= 0 && backPath.length) runPaths.push([slot, backPath, l.id * 2 + 1]);
+    if (slot >= 0 && backPath.length) runPaths.push([slot, backPath, l.id * 2 + 1, lr && lr.back.length === backPath.length ? lr.back : null]);
   }
   const pathTable = new Int32Array(Math.max(1, maxLine + 1, r.lineTable.length / 4) * 2);
   let pathN = 0;
   for (const [, path] of runPaths) pathN += path.length;
-  const pathEntry = new Int32Array(pathN), pathFrom = new Float32Array(pathN), pathLen = new Float32Array(pathN);
+  const pathEntry = new Int32Array(pathN), pathTrack = new Uint8Array(pathN), pathFrom = new Float32Array(pathN), pathLen = new Float32Array(pathN);
   pathN = 0;
-  for (const [id, path, key] of runPaths) {
+  for (const [id, path, key, entries] of runPaths) {
     pathTable[id * 2] = pathN;
     pathTable[id * 2 + 1] = path.length;
     // (its samples' lengths of the same path, when it has them)
@@ -4233,7 +4236,9 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     let d = 0;
     for (let k = 0; k < path.length; k++) {
       const p = path[k], len = lens ? lens[k] : edgeLen.get(p >> 1) ?? 0;
+      const en = entries?.[k];
       pathEntry[pathN] = p;
+      pathTrack[pathN] = en && en.pair < 0 ? en.track + 1 : 0;
       pathFrom[pathN] = d;
       pathLen[pathN++] = len;
       d += len;
@@ -4345,6 +4350,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
     sampleStretch: sampleStretch.t,
     pathTable,
     pathEntry,
+    pathTrack,
     pathFrom,
     pathLen,
     conflicts: s.conflicts,

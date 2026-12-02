@@ -1008,9 +1008,15 @@ Full design, numbers and sources: `notes/T-008.md`.
     lays one more track each way outside the outermost track running that way, with a platform on each (facing the old
     one where that faces out, else away; none where the station has no faces), meeting the tracks beyond by `Auto`'s
     rule. On constructed track the new tracks wait in the blueprint for Construct, priced as track and platforms
-    (`TrackApi::passing_cost`). Nothing is marked: overtakes read the tracks (`Network::passes_beside`, `overtake::passing_at`:
-    another constructed track of the station's piece runs the stopping train's way, parting from its own before the
-    station and meeting it again after, through plain joints up to 4 nodes each way). Old saves' `PASSING` bit is
+    (`TrackApi::passing_cost`). Nothing is marked: overtakes read the tracks (`Network::passes_beside_for`,
+    `overtake::passing_at_for`: another constructed track of the station's piece allowed to the faster line by track
+    purpose runs the stopping train's way, parting from its own before the station and meeting it again after, through
+    joints up to 4 nodes each way including branch/crossover joints; `capacity::stretches` and `overtake::plan` also
+    bridge hand-drawn separate passing sidings and two-piece quad detours up to 8 segments / 5 km where the slower run
+    stops inside and rejoins the same track, T-4858). Straightest-first move ordering within each port keeps through
+    trains on the inner track in both directions, `outer_plat_ops` separates strictly slower stopping lines onto outer
+    platforms at shared-stop passing stations, and the map's `trainGuard` keys occupancy by track so trains on separate
+    tracks of the same piece pass freely. Old saves' `PASSING` bit is
     cleared on load and laid free as real track where it fits (`TrackWorld::lay_old_passing`). A tram stop has the
     terminal too (T-3574, Anita 2026-11-17), at the tram kind's level table instead of rail's (the terminal US$37.5M
     off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and
@@ -1361,8 +1367,9 @@ stations every trip; other lines at their rates. At every place either run stops
 `PASS_CLEAR_S`, 60 s, behind a slower train stepping aside at a passing point); at each passing point
 a slower train waits for every faster train that would otherwise come within `s` of it before its next
 passing point, leaving 60 s after the last of them passes and late enough to be `s` behind it at the
-next place either run stops (T-2245), unless the wait would pass its own headway minus `s` (it would
-block the next one) or one faster headway plus that lead (T-3238: the next faster train would catch it
+next place either run stops (T-2245), unless the wait would pass its own headway minus its platform clearance
+(`(dwell + 30 s).max(PASS_CLEAR_S)`, T-4858, so tight rush-hour headways still overtake without blocking the next
+slower train) or one faster headway plus that lead (T-3238: the next faster train would catch it
 just the same, and a wait growing with its own headway left a line with fewer trains than such waits
 no rate its fleet could run); the faster one then follows it. A headway over 4 hours is timetabled as
 4 hours (`HEADWAY_MAX_S`), so a rate near zero cannot make the sweep's trains unbounded. The faster line's trains are placed at the one of
@@ -1385,7 +1392,10 @@ rule and caps, so a local waits for exactly the expresses that would catch it an
 the last of them. Before the first passing point there is nowhere to step aside: a faster train that
 would get there less than 10 s after the slower one it caught on the way (`timing::LEAD_IN_CLEAR_S`) is
 timed behind it to there, standing at the stretch's start or running slower, no more than its stand at
-the far end allows (`timing::lead_in`, T-3929), and the slower train's waits read it as it runs. A run keeps at most 16 versions of its timetable per slot (`timing::MAX_VARS`; waits
+the far end allows (`timing::lead_in`, T-3929; T-4858: across multiple slower lines sharing a trunk), and the slower
+train's waits read it as it runs. Past the last passing point (`timing::tail_follow`, T-4858), faster trains catching a
+slower train on the rest of the shared stretch are likewise timed behind it to the stretch's end, keeping any `lead_in`
+holds. A run keeps at most 16 versions of its timetable per slot (`timing::MAX_VARS`; waits
 rounded up to whole 2 s, and past 16 the two versions, of any, that add the least waiting merge into
 one whose waits cover both, T-3931). A merged version can wait longer at a station than one of its
 trains needs and leave just in front of the next faster train, so a train runs one only where it then

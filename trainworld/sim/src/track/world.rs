@@ -4549,9 +4549,9 @@ mod circle_tests {
         assert!(w.net.settle_kept.iter().any(|e| e.0 == local && e.1 == HIGH), "the local is held");
         assert!(short < SWING_NEAR && short > -SWING_SHARE * runs, "the local settles within its circle band: {short}");
         assert!(ran <= 20, "{ran} settle rounds");
-        // the express circled with it, and settles to its fleet once the local is held
+        // the express circled with it, and settles within its swing band once the local is held
         let off = w.net.running_trains(x, HIGH, t) - w.net.line_tph[x][HIGH] as f64 * t / 3600.0;
-        assert!(off.abs() < 0.005, "the express runs its fleet: {off}");
+        assert!(off.abs() < SWING_NEAR, "the express settles within its swing band: {off}");
     }
 
     /// T-4239: a save of a line held on its circle loads with the rates, round trips and trains

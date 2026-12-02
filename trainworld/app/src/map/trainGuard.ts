@@ -262,12 +262,12 @@ export class TrainGuard {
     const dirty = new Set<number>(), boxDirty = new Set<number>(), singleDirty = new Set<number>();
     let singleMaps = patch ? kept!.singleMaps : null;
     if (patch) {
-      const T0 = was!.pathTable!, E0 = was!.pathEntry!, touchedEdges = new Set<number>();
+      const T0 = was!.pathTable!, E0 = was!.pathEntry!, PT = n.pathTrack, PT0 = was!.pathTrack, touchedEdges = new Set<number>();
       // the rows whose path entries differ, exactly (what an edit changes of a line's path is not always in `touched`)
       for (let r = 0; r < lines && 2 * r + 1 < T.length; r++) {
         const f = T[2 * r], c = T[2 * r + 1], f0 = T0[2 * r], c0 = T0[2 * r + 1];
         let same = c === c0;
-        for (let i = 0; same && i < c; i++) same = E[f + i] === E0[f0 + i];
+        for (let i = 0; same && i < c; i++) same = E[f + i] === E0[f0 + i] && (PT ? PT[f + i] : 0) === (PT0 ? PT0[f0 + i] : 0);
         if (same) continue;
         const ln = lineOf(r);
         for (let i = 0; i < c0; i++) {
@@ -577,7 +577,7 @@ export class TrainGuard {
     }
     const decay = dt >= 0 && dt <= JUMP_S ? LAG_DECAY * dt : 0;
     const uTime = f.time - f.epoch;
-    const T = n.pathTable, E = n.pathEntry, PF = n.pathFrom, PL = n.pathLen, meta = n.meta;
+    const T = n.pathTable, E = n.pathEntry, PT = n.pathTrack, PF = n.pathFrom, PL = n.pathLen, meta = n.meta;
     // the candidates: trip, offset along its run now, half its length
     const sc = this.scratch;
     const cand = sc.cand, cs = sc.cs, half = sc.half, tauOf = sc.tauOf;
@@ -687,7 +687,7 @@ export class TrainGuard {
       for (; k < first + count && PF[k] <= d1; k++) {
         const len = PL[k];
         if (PF[k] + len < d0) continue;
-        const key = run === 0 ? E[k] : E[k] ^ 1;
+        const key = (run === 0 ? E[k] : E[k] ^ 1) * 32 + (PT ? PT[k] : 0);
         // where the entry starts along this run
         const start = run === 0 ? PF[k] : L - PF[k] - len;
         push(regs, keys, key, c, -start, len);

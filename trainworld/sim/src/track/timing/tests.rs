@@ -655,3 +655,90 @@ fn stretched_headway_at_passing_stations_stays_in_step() {
     w.apply(Op::AutoTrains { id: local, auto: Some([0, 0, 0]), trains: Some([0, 0, 0]) }).unwrap();
     assert_eq!(w.net.line_trains[express as usize].unwrap()[0], k, "without a partner at passing stations AUTO_SLACK still keeps {k} trains");
 }
+
+/// T-4858 (notes/T-4369.md): passing at C only (one middle passing station) used to leave expresses
+/// catching locals past C untimed (5-7 bad passes per direction in 4 h on count lines). `tail_follow`
+/// now times expresses behind locals past the last passing station.
+#[test]
+fn t4858_single_passing_station_times_express_after_it() {
+    for counts in [None, Some((12u32, 9u32))] {
+        let (mut w, n, local, express) = shinkansen();
+        for id in [local, express] {
+            match counts {
+                None => set_headway(&mut w, id, [6.0, 6.0, 0.0]),
+                Some((kl, kx)) => {
+                    let k = if id == local { kl } else { kx };
+                    w.apply(Op::AutoTrains { id, auto: None, trains: Some([k, k, 0]) }).unwrap();
+                }
+            }
+        }
+        set_passing(&mut w, &[n[2]], true);
+        let t0 = 86400.0 + 8.0 * 3600.0;
+        let (bad, good) = bad_passes(&w, local, express, &n, &[n[2]], t0, t0 + 4.0 * 3600.0, false);
+        assert!(good >= 4, "{counts:?}: expresses pass locals at C ({good})");
+        if counts.is_none() {
+            assert!(bad.is_empty(), "headway: {} bad passes with passing at C only, first {:?}", bad.len(), &bad[..bad.len().min(6)]);
+        } else {
+            // In count mode, `tail_follow` eliminates all post-C bad passes (D..G); before C the 60 km lead-in can exceed 60 s turnaround slack
+            let post_c: Vec<&String> = bad.iter().filter(|m| (3..=6).any(|k| m.contains(&format!("node {}", n[k])))).collect();
+            assert!(post_c.is_empty(), "count mode: {} bad passes past C, first {:?}", post_c.len(), &post_c[..post_c.len().min(6)]);
+        }
+    }
+}
+
+/// T-4858 (report 1795769075, different destinations): two locals with different branches sharing a
+/// trunk with an express (passing at B) both wait at B and `lead_in` times the express behind both.
+#[test]
+fn t4858_different_destinations_two_locals_on_trunk_timed_cleanly() {
+    use super::super::tests::{headway_line, terminals_at_dead_ends};
+    use super::super::wasm::TrackApi;
+    let mut api = TrackApi::new(-73.985, 40.758, true);
+    api.set_cash(1e9);
+    // 60 km trunk A (0, 0) -> J (56 km) -> D2 (70 km, 0), branch from 56 km to D1 (70 km, 5 km),
+    // with 4 local stops on the shared trunk so the express gains >6 min and overtakes BOTH locals.
+    assert_eq!(api.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 70_000.0, 0.0, 0.0], &[], 2, false), 0, "{}", api.issue_text());
+    let trunk_e = (0..api.w.net.edge_count() as u32).find(|&e| api.w.net.edge_ok(e)).unwrap();
+    assert_eq!(api.add_route(&[2.0, trunk_e as f64, 56_000.0, 0.0, 0.0, 0.0, 0.0, 70_000.0, 5_000.0, 0.0], &[], 2, false), 0, "{}", api.issue_text());
+    let edge_at = |a: &TrackApi, x: f64, y: f64| {
+        (0..a.w.net.edge_count() as u32)
+            .filter(|&e| a.w.net.edge_ok(e))
+            .min_by(|&p, &q| a.w.net.project(p, x, y).1.total_cmp(&a.w.net.project(q, x, y).1))
+            .unwrap()
+    };
+    let node_near = |a: &TrackApi, x: f64, y: f64| {
+        (0..a.w.net.node_count() as u32)
+            .filter(|&k| a.w.net.node_ok(k))
+            .min_by(|&p, &q| (a.w.net.node_x[p as usize] - x).hypot(a.w.net.node_y[p as usize] - y).total_cmp(&(a.w.net.node_x[q as usize] - x).hypot(a.w.net.node_y[q as usize] - y)))
+            .unwrap()
+    };
+    let a_n = node_near(&api, 0.0, 0.0);
+    let d2 = node_near(&api, 70_000.0, 0.0);
+    let d1 = node_near(&api, 70_000.0, 5_000.0);
+    assert_eq!(api.add_station(1, a_n, 0.0, 0.0, 200, "A".into()), 0, "{}", api.issue_text());
+    assert_eq!(api.add_station(1, d1, 70_000.0, 5_000.0, 200, "D1".into()), 0, "{}", api.issue_text());
+    assert_eq!(api.add_station(1, d2, 70_000.0, 0.0, 200, "D2".into()), 0, "{}", api.issue_text());
+    let mut trunk = vec![a_n];
+    for (i, x) in [11_000.0, 22_000.0, 33_000.0, 44_000.0].into_iter().enumerate() {
+        let e = edge_at(&api, x, 0.0);
+        assert_eq!(api.add_station(2, e, x, 0.0, 200, format!("T{i}")), 0, "{}", api.issue_text());
+        trunk.push(node_near(&api, x, 0.0));
+    }
+    assert_eq!(api.construct_all(), 0, "{}", api.issue_text());
+    let mut w = api.w;
+    terminals_at_dead_ends(&mut w);
+    let mut s1 = trunk.clone();
+    s1.push(d1);
+    let mut s2 = trunk.clone();
+    s2.push(d2);
+    let loc1 = headway_line(&mut w, &s1, [4.0, 4.0, 0.0]);
+    let loc2 = headway_line(&mut w, &s2, [4.0, 4.0, 0.0]);
+    let express = headway_line(&mut w, &[a_n, d2], [10.0, 6.0, 0.0]);
+    let pass_nodes = &trunk[1..];
+    set_passing(&mut w, pass_nodes, true);
+    let t0 = 86400.0 + 8.0 * 3600.0;
+    for (name, loc, shared) in [("loc1", loc1, &trunk[..]), ("loc2", loc2, &s2[..])] {
+        let (bad, good) = bad_passes(&w, loc, express, shared, pass_nodes, t0, t0 + 4.0 * 3600.0, false);
+        assert!(good >= 2, "{name}: express passes {name} on trunk ({good})");
+        assert!(bad.is_empty(), "{name}: {} bad passes on shared trunk, first {:?}", bad.len(), &bad[..bad.len().min(6)]);
+    }
+}

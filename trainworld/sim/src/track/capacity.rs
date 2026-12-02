@@ -1025,13 +1025,26 @@ pub(super) fn reach_at(run: &super::service::Run, s: f64) -> f64 {
     profile::time_at(&run.free.phases, (s - 0.5).max(first))
 }
 
+/// T-4858: a passing detour inside a shared stretch where the slower run parted from the faster run
+/// at node `fr.nodes[f0]` onto another track (same piece or a separate passing siding / parallel piece),
+/// stopped at least once strictly inside `s0..s1`, and rejoined at `fr.segs[f1] == sr.segs[s1]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Detour {
+    pub f0: usize,
+    pub f1: usize,
+    pub s0: usize,
+    pub s1: usize,
+}
+
 /// One shared stretch of a faster line's run behind one slower run: path entries `i0..=i1` of the
-/// faster run (from entry `j0` of the slower one), how much longer the slower one takes over it,
-/// the spacing behind it, and where it starts and ends along the faster run.
+/// faster run (matching `j0..=j1` of the slower one, bridging any passing `detours`), how much
+/// longer the slower one takes over it, the spacing behind it, and where it starts and ends along
+/// the faster run.
 pub(super) struct Stretch {
     pub i0: usize,
     pub i1: usize,
     pub j0: usize,
+    pub detours: Vec<Detour>,
     pub line: u32,
     pub run: u8,
     longer: f64,
@@ -1039,6 +1052,29 @@ pub(super) struct Stretch {
     span: (f64, f64),
     /// T-2231: the slower run stops at a passing station inside: the overtake plan
     plan: Option<Plan>,
+}
+
+impl Stretch {
+    /// Pairs `(k, j)` of node indices strictly inside the stretch where both runs are on the same track
+    /// (skipping passing detours where the slower run is already on its own track).
+    pub(super) fn shared_nodes(&self) -> Vec<(usize, usize)> {
+        let mut out = vec![];
+        let (mut k, mut j, mut di) = (self.i0, self.j0, 0usize);
+        while k < self.i1 {
+            if let Some(&d) = self.detours.get(di).filter(|d| d.f0 == k + 1) {
+                out.push((k + 1, j + 1));
+                out.push((d.f1, d.s1));
+                k = d.f1;
+                j = d.s1;
+                di += 1;
+                continue;
+            }
+            k += 1;
+            j += 1;
+            out.push((k, j));
+        }
+        out
+    }
 }
 
 /// T-2419: on a following resource, a slower user's `stop` when it is the only slower line there and
@@ -1060,19 +1096,17 @@ const FOLLOW_TIMED_MIN_S: f64 = 30.0;
 /// one after the other (same edge, same direction), cut where either turns back or they part; quad
 /// track is two edges, so lines on its two pairs share nothing. `plans`: work out the overtake plan
 /// of each stretch with a passing station inside (T-2231).
-/// A slower run followed along a faster one in `stretches`: from its entry `j0` level with the faster run's `i0`, carried to
-/// the faster run's entry `last`, the last both were on the same track `common`; `apart` while on another track beside it,
-/// `stopped` where it has stopped there (T-3972).
-#[derive(Clone, Copy)]
+/// A slower run followed along a faster one in `stretches`: from `(i0, j0)`, last shared entry `(fi, sj)`,
+/// optional pending passing detour rejoin `(f1, s1)` while the outer loop walks up to `f1`, and recorded `detours`.
 struct Chain {
     l: u32,
     r: u8,
     i0: usize,
     j0: usize,
-    last: usize,
-    common: usize,
-    apart: bool,
-    stopped: bool,
+    fi: usize,
+    sj: usize,
+    rejoin: Option<(usize, usize)>,
+    detours: Vec<Detour>,
 }
 
 pub(super) fn stretches(net: &Network, lines: &[LineSvc], f: u32, live: &dyn Fn(&LineSvc) -> bool, plans: bool) -> [Vec<Stretch>; 2] {
@@ -1114,37 +1148,100 @@ pub(super) fn stretches(net: &Network, lines: &[LineSvc], f: u32, live: &dyn Fn(
             let turn = i > 0 && i < ns && net.d_turns_back(run.segs[i - 1], run.segs[i]);
             let mut k = 0;
             while k < chains.len() {
-                let c = chains[k];
-                let s_run = &lines[c.l as usize].runs[c.r as usize];
-                // the slower run on the same entry (Some(true)), or beside it on another track (Some(false))
-                let mut on = None;
-                if i < ns && !turn && c.last + 1 == i {
-                    let j = c.j0 + (i - c.i0);
+                if let Some((f1, s1)) = chains[k].rejoin {
+                    if i < f1 {
+                        k += 1;
+                        continue;
+                    }
+                    let c = &mut chains[k];
+                    c.detours.push(Detour { f0: c.fi + 1, f1, s0: c.sj + 1, s1 });
+                    c.fi = f1;
+                    c.sj = s1;
+                    c.rejoin = None;
+                    k += 1;
+                    continue;
+                }
+                let s_run = &lines[chains[k].l as usize].runs[chains[k].r as usize];
+                let mut carried = false;
+                if i < ns && !turn && chains[k].fi + 1 == i {
+                    let j = chains[k].sj + 1;
                     if j < s_run.segs.len() && !net.d_turns_back(s_run.segs[j - 1], s_run.segs[j]) {
-                        on = if s_run.segs[j] == run.segs[i] { Some(true) } else if beside(s_run.segs[j], run.segs[i]) { Some(false) } else { None };
+                        if s_run.segs[j] == run.segs[i] {
+                            chains[k].fi = i;
+                            chains[k].sj = j;
+                            carried = true;
+                        } else {
+                            // T-3972 / T-4858: check if the two runs part onto a passing track (same piece of any length,
+                            // or a hand-drawn passing siding / two-piece quad detour up to 8 segs and 5 km), the slower
+                            // run stops inside, and they rejoin onto the same track.
+                            let mut found: Option<(usize, usize)> = None;
+                            let (mut d, mut stopped) = (0usize, false);
+                            while i + d < ns && j + d < s_run.segs.len() {
+                                if d > 0 && (net.d_turns_back(run.segs[i + d - 1], run.segs[i + d]) || net.d_turns_back(s_run.segs[j + d - 1], s_run.segs[j + d])) {
+                                    break;
+                                }
+                                if d > 0 {
+                                    let jn = j + d;
+                                    if s_run.segs[jn] == run.segs[i + d] {
+                                        if stopped {
+                                            found = Some((i + d, jn));
+                                        }
+                                        break;
+                                    }
+                                    stopped |= s_run.stop_idx.iter().position(|&x| x as usize == jn).is_some_and(|q| !s_run.passes(q));
+                                }
+                                if beside(s_run.segs[j + d], run.segs[i + d]) {
+                                    d += 1;
+                                } else {
+                                    break;
+                                }
+                            }
+                            if found.is_none() {
+                                const DETOUR_MAX_SEGS: usize = 8;
+                                const DETOUR_MAX_M: f64 = 5000.0;
+                                let f_lim = (i + DETOUR_MAX_SEGS + 1).min(ns);
+                                let s_lim = (j + DETOUR_MAX_SEGS + 1).min(s_run.segs.len());
+                                'detour: for f1 in i + 1..f_lim {
+                                    if net.d_turns_back(run.segs[f1 - 1], run.segs[f1]) {
+                                        break;
+                                    }
+                                    let flen = run.seg_off[f1] - run.seg_off[i];
+                                    if flen > DETOUR_MAX_M {
+                                        break;
+                                    }
+                                    let mut stopped = false;
+                                    for s1 in j + 1..s_lim {
+                                        if net.d_turns_back(s_run.segs[s1 - 1], s_run.segs[s1]) {
+                                            break;
+                                        }
+                                        let slen = s_run.seg_off[s1] - s_run.seg_off[j];
+                                        if slen > DETOUR_MAX_M {
+                                            break;
+                                        }
+                                        if s_run.segs[s1] == run.segs[f1] {
+                                            if stopped && slen <= (flen * 2.5 + 1500.0).min(DETOUR_MAX_M) {
+                                                found = Some((f1, s1));
+                                                break 'detour;
+                                            }
+                                            break;
+                                        }
+                                        stopped |= s_run.stop_idx.iter().position(|&x| x as usize == s1).is_some_and(|q| !s_run.passes(q));
+                                    }
+                                }
+                            }
+                            if let Some((f1, s1)) = found {
+                                chains[k].rejoin = Some((f1, s1));
+                                carried = true;
+                            }
+                        }
                     }
                 }
-                // (beside, it stops at the node before entry i on a track of its own)
-                let jn = c.j0 + (i - c.i0);
-                let stopped = c.stopped || (c.apart && s_run.stop_idx.iter().position(|&x| x as usize == jn).is_some_and(|q| !s_run.passes(q)));
-                // a parting carries the stretch on only where the slower run stops on its own track and comes back onto
-                // the faster run's (a passing place); else the stretch ends on the last entry the two shared
-                match on {
-                    Some(false) => {
-                        chains[k] = Chain { last: i, apart: true, stopped, ..c };
-                        k += 1;
-                        continue;
-                    }
-                    Some(true) if !c.apart || stopped => {
-                        chains[k] = Chain { last: i, common: i, apart: false, stopped: false, ..c };
-                        k += 1;
-                        continue;
-                    }
-                    _ => {}
+                if carried {
+                    k += 1;
+                    continue;
                 }
-                chains.swap_remove(k);
-                let (l, r, i0, j0, last) = (c.l, c.r, c.i0, c.j0, c.common);
-                let j1 = j0 + (last - i0);
+                let c = chains.swap_remove(k);
+                let (l, r, i0, j0, last, j1, detours) = (c.l, c.r, c.i0, c.j0, c.fi, c.sj, c.detours);
                 let (fa, fb) = (run.seg_off[i0], run.node_s[last + 1]);
                 let (sa, sb) = (s_run.seg_off[j0], s_run.node_s[j1 + 1]);
                 // (where either run ends it arrives and goes no further: no wait for the slower one
@@ -1158,11 +1255,11 @@ pub(super) fn stretches(net: &Network, lines: &[LineSvc], f: u32, live: &dyn Fn(
                 // T-2231: the slower one steps aside at passing stations inside, so the pair can part
                 let plan = if plans {
                     let s = net.edge_section_s(net.d_piece(run.segs[i0].edge())) + profile::v_max(&run.free.phases, fa, fb) / SIGNAL_BRAKE;
-                    overtake::plan(net, (f, fr as u8), run, (l, r), s_run, i0, last, j0, s)
+                    overtake::plan(net, (f, fr as u8), run, (l, r), s_run, i0, last, j0, j1, &detours, s)
                 } else {
                     None
                 };
-                stretches.push(Stretch { i0, i1: last, j0, line: l, run: r, longer, spacing, span: (fa, fb), plan });
+                stretches.push(Stretch { i0, i1: last, j0, detours, line: l, run: r, longer, spacing, span: (fa, fb), plan });
             }
             if i == ns {
                 break;
@@ -1172,10 +1269,10 @@ pub(super) fn stretches(net: &Network, lines: &[LineSvc], f: u32, live: &dyn Fn(
             let a = occ.partition_point(|o| o.0 < p);
             for o in occ[a..].iter().take_while(|o| o.0 == p) {
                 let j = o.3 as usize;
-                if chains.iter().any(|c| (c.l, c.r) == (o.1, o.2) && c.j0 + (i - c.i0) == j) {
+                if chains.iter().any(|c| (c.l, c.r) == (o.1, o.2) && c.rejoin.is_none() && c.fi == i && c.sj == j) {
                     continue;
                 }
-                chains.push(Chain { l: o.1, r: o.2, i0: i, j0: j, last: i, common: i, apart: false, stopped: false });
+                chains.push(Chain { l: o.1, r: o.2, i0: i, j0: j, fi: i, sj: j, rejoin: None, detours: vec![] });
             }
         }
     }

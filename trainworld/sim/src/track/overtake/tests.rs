@@ -632,3 +632,197 @@ fn t4796_four_track_aabb_joint_station_becomes_six_tracks() {
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     assert_eq!(a.station_passing_state(n[1]), 2, "built after Construct");
 }
+
+/// T-4858 (Row 22: "no passing in rush hour"): at tight rush-hour headways (3 min regular rail, 4 min HSR),
+/// `hs - spacing` used to drop below `PASS_CLEAR_S`, refusing every passing wait. Now locals clear the passing
+/// platform before the next local arrives (`hs - clear`) and expresses pass cleanly in rush hour.
+#[test]
+fn t4858_rush_hour_overtakes_pass_at_tight_headways() {
+    use crate::track::params::TrackKind;
+    for (kind, step_m, fast, tph) in [(TrackKind::Regular, 10_000.0, false, 20.0f32), (TrackKind::HighSpeed, 20_000.0, true, 15.0f32)] {
+        let mut w = world();
+        let n: Vec<u32> = (0..5).map(|k| node(&mut w, k as f64 * step_m, 0.0, 0)).collect();
+        for k in 0..4 {
+            let id = w.net.alloc_edge();
+            w.apply(Op::Edge { id, data: Some(EdgeData { a: n[k], b: n[k + 1], tracks: Tracks::new(2), pis: vec![], built: true, off: false, thru: vec![], kind, sep: false, day: 0, limit: 0, ramp: 0, bundle: Default::default() }) }).unwrap();
+        }
+        for &x in &n {
+            station(&mut w, x, 200);
+        }
+        crate::track::tests::terminals_at_dead_ends(&mut w);
+        let local = headway_line(&mut w, &n, [tph, 6.0, 0.0]);
+        let express = headway_line(&mut w, &[n[0], n[4]], [tph, 6.0, 0.0]);
+        if fast {
+            for l in [local, express] {
+                let mut d = w.net.line_data(l).unwrap();
+                d.fast = true;
+                w.apply(Op::Line { id: l, data: Some(d) }).unwrap();
+            }
+        }
+        let ex_before = over(&w, express, HIGH)[0];
+        set_passing(&mut w, &n[1..4], true);
+        let cap = &w.svc.cap;
+        let behind: Vec<f64> = (0..cap.res.len()).filter(|&r| cap.wire_kind(r) == 11 && cap.users_of(r).iter().any(|u| u.owner && u.line == express)).map(|r| cap.delay[r][HIGH]).collect();
+        let waits: f64 = w.svc.lines[local as usize].runs[0].stop_holds[HIGH].iter().sum();
+        assert!(waits > 30.0, "{kind:?} {tph} tph: local should wait at passing stations in rush hour, got {waits:.1} s");
+        assert!(behind.iter().all(|&d| d < 60.0), "{kind:?} {tph} tph: express overtake loss should be small (was +{ex_before:.1} min without): {behind:?}");
+    }
+}
+
+/// T-4858 (Row 22: "up trains not passed while down trains are" / "a passing track gone unused"):
+/// when passing tracks are built first and an express is drawn in either direction (including `b -> a` over the
+/// station piece), straightest-first move ordering keeps the through express on the inner track in both directions
+/// while the stopping local uses the outer passing platform.
+#[test]
+fn t4858_reverse_drawn_express_uses_inner_through_track() {
+    let mut w = world();
+    let n: Vec<u32> = (0..3).map(|k| node(&mut w, k as f64 * 4000.0, 0.0, 0)).collect();
+    for k in 0..2 {
+        super::super::tests::edge(&mut w, n[k], n[k + 1], &[], 0).unwrap();
+    }
+    for &x in &n {
+        station(&mut w, x, 200);
+    }
+    crate::track::tests::terminals_at_dead_ends(&mut w);
+    set_passing(&mut w, &[n[1]], true);
+    let local = line(&mut w, &n, [6.0, 6.0, 0.0]);
+    // Express drawn in reverse (`n[2] -> n[0]`, running b -> a over n[1])
+    let express = line(&mut w, &[n[2], n[0]], [6.0, 6.0, 0.0]);
+    let track_at = |l: u32, r: usize| {
+        let segs = &w.svc.lines[l as usize].runs[r].segs;
+        let nodes = &w.svc.lines[l as usize].runs[r].nodes;
+        let k = nodes.iter().position(|&x| x == n[1]).unwrap();
+        w.net.d_track(segs[k - 1].edge())
+    };
+    // local run 0 is A->C (same way as express run 1); local run 1 is C->A (same way as express run 0)
+    assert_ne!(track_at(local, 0), track_at(express, 1), "AB: local and reverse-drawn express must use different tracks at passing station");
+    assert_ne!(track_at(local, 1), track_at(express, 0), "BA: local and reverse-drawn express must use different tracks at passing station");
+}
+
+/// T-4858 (T-2248 on real tracks / Row 22: "a passing track gone unused"):
+/// when both local and express stop at a passing station (like D on Shinkansen), adding passing tracks moves the
+/// slower local onto the outer passing platform while keeping the express on the straight inner track.
+#[test]
+fn t4858_shared_stop_at_passing_station_separates_local_to_outer() {
+    let (mut w, n, local, express) = shinkansen();
+    set_passing(&mut w, &n[1..6], true);
+    let d = n[3];
+    for r in 0..2 {
+        let track_of = |l: u32| {
+            let run = &w.svc.lines[l as usize].runs[r];
+            let k = run.nodes.iter().position(|&x| x == d).unwrap();
+            w.net.d_track(run.segs[k - 1].edge())
+        };
+        assert_ne!(track_of(local), track_of(express), "run {r}: at shared passing stop D, local and express use separate tracks");
+    }
+}
+
+/// T-4858 (Row 22: hand-drawn separate passing siding): a separate passing siding drawn off a double-track
+/// mainline before a station and rejoining after it is recognized as a passing detour, building an overtake
+/// plan so the local waits on the siding for the express.
+#[test]
+fn t4858_hand_drawn_separate_siding_overtakes_as_drawn() {
+    use crate::track::wasm::TrackApi;
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_cash(1e9);
+    // 60 km double-track mainline A (0,0) -> G (60 km, 0) so local (6 intermediate stops) is >8 min slower than express
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 60_000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issue_text());
+    let edge_at = |api: &TrackApi, x: f64, y: f64| {
+        (0..api.w.net.edge_count() as u32)
+            .filter(|&e| api.w.net.edge_ok(e))
+            .min_by(|&p, &q| api.w.net.project(p, x, y).1.total_cmp(&api.w.net.project(q, x, y).1))
+            .unwrap()
+    };
+    let node_near = |net: &Network, x: f64, y: f64| {
+        (0..net.node_count() as u32)
+            .filter(|&k| net.node_ok(k))
+            .min_by(|&p, &q| (net.node_x[p as usize] - x).hypot(net.node_y[p as usize] - y).total_cmp(&(net.node_x[q as usize] - x).hypot(net.node_y[q as usize] - y)))
+            .unwrap()
+    };
+    // Separate hand-drawn double-track passing siding branching off at 28 km, running south at y=-400 m, rejoining at 32 km
+    let main_e = edge_at(&a, 30_000.0, 0.0);
+    assert_eq!(
+        a.add_route(
+            &[2.0, main_e as f64, 28_000.0, 0.0, 0.0, 2.0, main_e as f64, 32_000.0, 0.0, 0.0],
+            &[29_200.0, -400.0, 0.0, 0.0, 30_800.0, -400.0, 0.0, 0.0],
+            2,
+            false
+        ),
+        0,
+        "{}",
+        a.issue_text()
+    );
+    let na = node_near(&a.w.net, 0.0, 0.0);
+    let ng = node_near(&a.w.net, 60_000.0, 0.0);
+    assert_eq!(a.add_station(1, na, 0.0, 0.0, 200, "A".into()), 0, "{}", a.issue_text());
+    assert_eq!(a.add_station(1, ng, 60_000.0, 0.0, 200, "G".into()), 0, "{}", a.issue_text());
+    let mut local_stops = vec![na];
+    for (i, x) in [10_000.0, 20_000.0, 40_000.0, 50_000.0].into_iter().enumerate() {
+        let e = edge_at(&a, x, 0.0);
+        assert_eq!(a.add_station(2, e, x, 0.0, 200, format!("S{i}")), 0, "{}", a.issue_text());
+        local_stops.push(node_near(&a.w.net, x, 0.0));
+    }
+    let side_e = edge_at(&a, 30_000.0, -400.0);
+    assert_eq!(a.add_station(2, side_e, 30_000.0, -400.0, 200, "Siding".into()), 0, "{}", a.issue_text());
+    let b_side = node_near(&a.w.net, 30_000.0, -400.0);
+    local_stops.insert(3, b_side);
+    local_stops.push(ng);
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let mut w = a.w;
+    crate::track::tests::terminals_at_dead_ends(&mut w);
+    let _local = headway_line(&mut w, &local_stops, [6.0, 6.0, 0.0]);
+    let express = headway_line(&mut w, &[na, ng], [10.0, 6.0, 0.0]);
+    let cap = &w.svc.cap;
+    let has_wait = (0..cap.res.len()).any(|r| cap.wire_kind(r) == 13 && cap.res[r].node == b_side);
+    assert!(has_wait, "separate-piece passing siding at b_side must produce a passing wait resource");
+    let waits: f64 = w.svc.lines[_local as usize].runs[0].stop_holds[HIGH].iter().sum();
+    assert!(waits > 30.0, "local should wait on separate passing siding for express, got {waits:.1} s");
+    assert!(!passing_spots(&w.net, &w.svc.lines, express).contains(&b_side), "siding station already passes, not offered in passing_spots");
+}
+
+/// T-4858 (Row 24: track purpose): overtakes respect `TrackRec::only` — restricting the inner track to express and
+/// outer to local keeps passing working, while restricting the bypass track away from the express prevents passing.
+#[test]
+fn t4858_track_purpose_respected_by_overtakes() {
+    let (mut w, n, local, express) = shinkansen();
+    set_passing(&mut w, &[n[2]], true);
+    let mut a = crate::track::wasm::TrackApi::of_world(w);
+    let pieces: Vec<u32> = a.w.net.node_ports[n[2] as usize].ends().iter().map(|&c| c >> 1).collect();
+    // Case 1: outer tracks = Only for Local, inner tracks = Only for Express (Row 24)
+    let (mut es, mut slots_l, mut slots_e) = (vec![], vec![], vec![]);
+    for &e in &pieces {
+        let recs = a.w.net.edge_recs[e as usize].recs();
+        assert_eq!(recs.len(), 4);
+        es.extend([e, e]);
+        slots_l.extend([0u8, 3u8]);
+        slots_e.extend([1u8, 2u8]);
+    }
+    assert_eq!(a.set_tracks_purpose(&es, &slots_l, &[local], false), 0, "{}", a.issue_text());
+    assert_eq!(a.set_tracks_purpose(&es, &slots_e, &[express], false), 0, "{}", a.issue_text());
+    assert!((0..a.w.svc.cap.res.len()).any(|r| a.w.svc.cap.wire_kind(r) == 13 && a.w.svc.cap.res[r].node == n[2]), "dedicated express/local tracks at passing station still overtake");
+    // Case 2: unlock inner tracks first, then restrict outer tracks to a third dummy line (not express) -> no bypass for express
+    let other = line(&mut a.w, &[n[0], n[1]], [2.0, 0.0, 0.0]);
+    assert_eq!(a.set_tracks_purpose(&es, &slots_e, &[], true), 0, "{}", a.issue_text());
+    assert_eq!(a.set_tracks_purpose(&es, &slots_l, &[other], false), 0, "{}", a.issue_text());
+    let run = &a.w.svc.lines[local as usize].runs[0];
+    let k = run.nodes.iter().position(|&x| x == n[2]).unwrap();
+    assert!(!passing_at_for(&a.w.net, n[2], run.segs[k - 1], Some(express)), "express cannot pass via a track barred to it by purpose");
+}
+
+/// T-4858: a passing station with a branch spur meeting the adjacent cut joint still counts as passable.
+#[test]
+fn t4858_passing_station_with_branch_at_joint_still_passes() {
+    let (mut w, n, local, _) = shinkansen();
+    set_passing(&mut w, &[n[2]], true);
+    let mut a = crate::track::wasm::TrackApi::of_world(w);
+    a.set_cash(1e9);
+    // Find one of the cut nodes adjacent to passing station n[2] and attach a branch via add_route
+    let cut = a.w.net.node_ports[n[2] as usize].ends().iter().map(|&c| a.w.net.end_node(c >> 1, (c & 1) ^ 1)).next().unwrap();
+    let (cx, cy) = (a.w.net.node_x[cut as usize], a.w.net.node_y[cut as usize]);
+    let dir = if cx < a.w.net.node_x[n[2] as usize] { -1.0 } else { 1.0 };
+    assert_eq!(a.add_route(&[1.0, cut as f64, cx, cy, 0.0, 0.0, 0.0, cx + dir * 4000.0, cy + 1500.0, 0.0], &[], 2, false), 0, "{}", a.issue_text());
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
+    let run = &a.w.svc.lines[local as usize].runs[0];
+    let k = run.nodes.iter().position(|&x| x == n[2]).unwrap();
+    assert!(passing_at(&a.w.net, n[2], run.segs[k - 1]), "branch at adjacent cut joint must not break passes_beside");
+}
