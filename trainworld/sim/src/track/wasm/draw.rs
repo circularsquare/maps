@@ -726,9 +726,10 @@ impl TrackApi {
 
 }
 
-/// How far past a platform's end track drawn from the station branches off, m (T-1155): beyond
-/// the `JOINT_SNAP` a joint snaps within, and short of a quad station's crossover 50 m out.
+/// Non-station node/flat-crossing clearance for auto crossovers and `part_route` stub clearance, m.
 pub(super) const BRANCH_CLEAR: f64 = 20.0;
+/// T-5173: turnout clearance past a track's own platform end (branches and crossovers), m.
+pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
 
 /// T-1155: a route end on a station's node or on track within its platform, as the end the route
 /// takes instead, with the station's position when the route branches off (so it leaves away
@@ -1102,15 +1103,30 @@ pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<Tr
 /// T-3956: a route this few metres off its start's heading 200 m out runs straight on.
 pub(super) const STRAIGHT_ON_M: f64 = 1.0;
 
-/// T-5172: `branch_end` — a station node takes no junction, so the route leaves the track `BRANCH_CLEAR` past the
-/// platform's end on the side `toward` lies (or a plain joint within `JOINT_SNAP` of that), or carries on from a track
-/// end short of it. A station at the end of its track, clicked on its node or with `toward` out past that end, is
-/// extended as it is. Any other end is unchanged.
-pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<(End, Option<(f64, f64)>), Issue> {
+/// T-5172 / T-5173: `branch_end` — a station node takes no junction, so the route leaves the track `PLAT_TURNOUT_CLEAR`
+/// (5 m) past the platform's end on the side `toward` lies (or a plain joint within `JOINT_SNAP` of that), or carries on
+/// from a track end short of it. When `pick` names a specific track on a 2+ track piece that has no platform at a
+/// station, only that station's physical piece-anchor span (+ 1 m) triggers a slide. A station at the end of its track,
+/// clicked on its node or with `toward` out past that end, is extended as it is. Any other end is unchanged.
+pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>) -> Result<(End, Option<(f64, f64)>), Issue> {
     let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
-    // T-4037: the anchors on piece `e` whose platform reaches within 1 m of chainage `s`, with how far their middle is
+    let margin_for = |e: u32, m: u32| -> f64 {
+        if let Some(pk) = pick {
+            if pk.piece == e {
+                if let Some(slot) = net.edge_recs[e as usize].slot_of(pk.key) {
+                    if !super::crossovers::slot_has_platform(net, m, e, slot as usize, false) {
+                        return 1.0;
+                    }
+                }
+            }
+        }
+        PLAT_TURNOUT_CLEAR
+    };
+    // T-4037 / T-5173: the anchors on piece `e` whose platform clearance reaches chainage `s`, with how far their middle is
     let anchors_near = |e: u32, s: f64| {
-        net.anchors_on(e).filter_map(move |m| net.anchor_of(m).map(|a| (m, (a.1 - s).abs()))).filter(|&(m, d)| d < net.platform_reach(m) + 1.0)
+        net.anchors_on(e)
+            .filter_map(move |m| net.anchor_of(m).map(|a| (m, (a.1 - s).abs())))
+            .filter(move |&(m, d)| d < net.platform_reach(m) + margin_for(e, m) - 1e-6)
     };
     let n = match end {
         End::Node(n) if station(n) => n,
@@ -1118,7 +1134,10 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<
         End::Edge { e, x, y } if net.edge_ok(e) => {
             let (s, _) = net.project(e, x, y);
             let len = net.edge_len[e as usize];
-            let ends = [(0, s), (1, len - s)].into_iter().map(|(w, d)| (net.end_node(e, w), d)).filter(|&(m, d)| station(m) && d < net.platform_reach(m) + 1.0);
+            let ends = [(0, s), (1, len - s)]
+                .into_iter()
+                .map(|(w, d)| (net.end_node(e, w), d))
+                .filter(|&(m, d)| station(m) && d < net.platform_reach(m) + margin_for(e, m) - 1e-6);
             match ends.chain(anchors_near(e, s)).min_by(|a, b| a.1.total_cmp(&b.1)) {
                 Some((m, _)) => m,
                 None => return Ok((end, None)),
@@ -1128,7 +1147,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<
     };
     let i = n as usize;
     let (sx, sy, h) = (net.node_x[i], net.node_y[i], net.node_heading[i]);
-    let d = net.platform_reach(n) + BRANCH_CLEAR;
+    let d = net.platform_reach(n) + PLAT_TURNOUT_CLEAR;
     let (e, s) = match net.anchor_of(n) {
         // an anchor: along its piece from its middle, on the side `toward` lies
         Some((e, mid)) => {
@@ -1153,7 +1172,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64)) -> Result<
             let len = net.edge_len[e2 as usize];
             for (w, dist) in [(0, s2), (1, len - s2)] {
                 let m = net.end_node(e2, w);
-                if station(m) && dist < net.platform_reach(m) + 1.0 {
+                if m != n && station(m) && dist < net.platform_reach(m) + margin_for(e2, m) - 1e-6 {
                     return Err(room);
                 }
             }

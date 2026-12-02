@@ -5,7 +5,7 @@
 //! `free_spans` and `spot_on_piece` are shared by turnback placement (T-4798) and the crossover placer (T-3975).
 
 use super::*;
-use super::draw::BRANCH_CLEAR;
+use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use super::lines::{edited_stops, settle_stops};
 use crate::track::compile::{WAY_AB, WAY_BA};
 use crate::track::net::{entry, extract_virtual_hops, path_dir, path_edge, path_key, path_part, with_part, PathEntry, VirtualHop, DAY_UNKNOWN};
@@ -41,6 +41,8 @@ pub(super) struct ChainSeg {
     /// Chainage interval `[s0, s1]` used on `edge` (`0.0 <= s0 <= s1 <= len`).
     pub s0: f64,
     pub s1: f64,
+    /// The two crossover slots mapped onto `edge` (for per-track platform clearance checks).
+    pub slots: [usize; 2],
 }
 
 /// One endpoint of a manual crossover: either a mid-piece split or an existing node along the bundle chain.
@@ -201,7 +203,7 @@ pub(super) struct TurnNeed {
 }
 
 /// Whether `slot` on `edge` is served by a platform at `station` (ignoring blueprint-only faces when `built_only`).
-fn slot_has_platform(net: &Network, station: u32, edge: u32, slot: usize, built_only: bool) -> bool {
+pub(super) fn slot_has_platform(net: &Network, station: u32, edge: u32, slot: usize, built_only: bool) -> bool {
     if net.platform_len(station) == 0 || !net.edge_ok(edge) {
         return false;
     }
@@ -241,15 +243,62 @@ fn orient_turn_slots(net: &Network, station: u32, edge: u32, slot_in: usize, slo
     (slot_in, slot_out)
 }
 
-/// Forbidden chainage spans on piece `e` for a crossover: platforms (+ `BRANCH_CLEAR`), spread S zones (+ `SPREAD_CLEAR_M`),
-/// and (when `for_auto` is true) end-node clearances, ramps and flat crossings.
-pub(super) fn busy_spans(net: &Network, e: u32, for_auto: bool) -> Vec<(f64, f64)> {
+/// Whether a crossover between `slots` (or any track when `None`) touches a platform of `station` on `edge`
+/// (including any intermediate track crossed between `slots[0]` and `slots[1]`).
+fn slots_hit_station(net: &Network, station: u32, edge: u32, slots: Option<[usize; 2]>) -> bool {
+    match slots {
+        Some([s0, s1]) => {
+            let (lo, hi) = (s0.min(s1), s0.max(s1));
+            (lo..=hi).any(|sl| slot_has_platform(net, station, edge, sl, false))
+        }
+        None => true,
+    }
+}
+
+/// Whether splitting piece `e` at chainage `s` would cut inside the physical platform span (+ 1 m) of a station on `e`
+/// whose platforms are on other tracks (not in `slots`). `Op::Split` cuts the whole bundle piece, so `check_anchor` /
+/// `check_station` cannot allow a split inside another track's platform on the same piece, even though a crossover span
+/// may pass straight past it.
+fn split_blocked_by_other_platform(net: &Network, e: u32, s: f64, slots: Option<[usize; 2]>) -> bool {
+    let len = net.edge_len[e as usize];
+    for w in 0..2u32 {
+        let m = net.end_node(e, w);
+        if net.platform_len(m) > 0 && !slots_hit_station(net, m, e, slots) {
+            let c = net.platform_reach(m) + 1.0;
+            if (w == 0 && s < c) || (w == 1 && s > len - c) {
+                return true;
+            }
+        }
+    }
+    for m in net.anchors_on(e) {
+        if !slots_hit_station(net, m, e, slots) {
+            if let Some((_, mid)) = net.anchor_of(m) {
+                let c = net.platform_reach(m) + 1.0;
+                if s > mid - c && s < mid + c {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+/// T-5173: forbidden chainage spans on piece `e` for a crossover between `slots` (or any track when `None`):
+/// a track's own platform (+ `PLAT_TURNOUT_CLEAR` = 5 m), and (when `for_auto` is true) other-track piece-anchor spans
+/// (+ 1 m), non-station end-node clearances, ramps and flat crossings. Spread S-curves are just track (never banned).
+pub(super) fn busy_spans(net: &Network, e: u32, slots: Option<[usize; 2]>, for_auto: bool) -> Vec<(f64, f64)> {
     let len = net.edge_len[e as usize];
     let mut busy = vec![];
     for w in 0..2u32 {
         let m = net.end_node(e, w);
         let clear = if net.platform_len(m) > 0 {
-            Some(net.platform_reach(m) + BRANCH_CLEAR)
+            if slots_hit_station(net, m, e, slots) {
+                Some(net.platform_reach(m) + PLAT_TURNOUT_CLEAR)
+            } else if for_auto {
+                Some(net.platform_reach(m) + 1.0)
+            } else {
+                None
+            }
         } else if for_auto {
             Some(BRANCH_CLEAR)
         } else {
@@ -261,19 +310,19 @@ pub(super) fn busy_spans(net: &Network, e: u32, for_auto: bool) -> Vec<(f64, f64
     }
     for m in net.anchors_on(e) {
         if let Some((_, mid)) = net.anchor_of(m) {
-            let clear = net.platform_reach(m) + BRANCH_CLEAR;
-            busy.push((mid - clear, mid + clear));
+            let clear = if slots_hit_station(net, m, e, slots) {
+                Some(net.platform_reach(m) + PLAT_TURNOUT_CLEAR)
+            } else if for_auto {
+                Some(net.platform_reach(m) + 1.0)
+            } else {
+                None
+            };
+            if let Some(c) = clear {
+                busy.push((mid - c, mid + c));
+            }
         }
     }
     if for_auto {
-        // T-4831 g4 / T-5168: auto-placed turnback crossovers stay outside a station spread's S plus 20 m;
-        // manually drawn crossovers (`!for_auto`) are allowed anywhere on the drawn rail (Anita 2026-12-01).
-        let spreads = net.spread_all();
-        for &(_, p) in &spreads.pushes {
-            if p.piece == e {
-                busy.push((p.s[0] - p.l[0] - SPREAD_CLEAR_M, p.s[1] + p.l[1] + SPREAD_CLEAR_M));
-            }
-        }
         for (a, b) in net.ramp_spans(e) {
             busy.push((a - 2.0, b + 2.0));
         }
@@ -292,9 +341,9 @@ pub(super) fn busy_spans(net: &Network, e: u32, for_auto: bool) -> Vec<(f64, f64
 }
 
 /// Disjoint obstacle-free chainage intervals `(a, b)` on piece `e` where an auto-placed crossover may sit.
-pub(super) fn free_spans(net: &Network, e: u32) -> Vec<(f64, f64)> {
+pub(super) fn free_spans(net: &Network, e: u32, slots: Option<[usize; 2]>) -> Vec<(f64, f64)> {
     let len = net.edge_len[e as usize];
-    let mut busy = busy_spans(net, e, true);
+    let mut busy = busy_spans(net, e, slots, true);
     busy.retain(|&(a, b)| b > 0.0 && a < len && b > a);
     busy.sort_by(|x, y| x.0.total_cmp(&y.0));
     let mut out = vec![];
@@ -356,9 +405,13 @@ fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2]) -> Opti
     {
         return None;
     }
-    let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
+    let len_mid = net.edge_len[mid_e as usize];
+    let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
+    let d01 = (net.track_off_at(mid_e, k1, len_mid) - net.track_off_at(mid_e, k0, 0.0)).abs();
+    let d10 = (net.track_off_at(mid_e, k1, 0.0) - net.track_off_at(mid_e, k0, len_mid)).abs();
+    let d = d01.max(d10);
     let least = geom::s_len(d, S_LEAST_V.min(net.v_cap(mid_e)));
-    if net.edge_len[mid_e as usize] < least - 1e-6 {
+    if len_mid < least - 1e-6 {
         return None;
     }
     let (oa, oaw, oas) = pair_on(net, mid_e, 0, slots)?;
@@ -484,15 +537,17 @@ fn mid_slot_for(net: &Network, te: u32, slot: usize, mid: u32) -> Option<usize> 
 }
 
 /// Nearest anchor station (other than `skip`) on piece `e` ahead of `start_s` in direction `fwd`, returning the chainage
-/// bound (`mid - clear` if `fwd`, `mid + clear` if `!fwd`) where its platform clearance begins.
-fn anchor_obstacle(net: &Network, e: u32, start_s: f64, fwd: bool, skip: u32) -> Option<f64> {
+/// bound (`mid - clear` if `fwd`, `mid + clear` if `!fwd`) where its platform clearance begins (per-track when `slots`
+/// is given: `PLAT_TURNOUT_CLEAR` on a track's own platform, `1.0` m on other tracks of the same piece).
+fn anchor_obstacle(net: &Network, e: u32, start_s: f64, fwd: bool, skip: u32, slots: Option<[usize; 2]>) -> Option<f64> {
     let mut best: Option<f64> = None;
     for m in net.anchors_on(e) {
         if m == skip {
             continue;
         }
         let Some((_, mid)) = net.anchor_of(m) else { continue };
-        let clear = net.platform_reach(m) + BRANCH_CLEAR;
+        let margin = if slots_hit_station(net, m, e, slots) { PLAT_TURNOUT_CLEAR } else { 1.0 };
+        let clear = net.platform_reach(m) + margin;
         if fwd && mid > start_s {
             let b = (mid - clear).max(start_s);
             best = Some(best.map_or(b, |x| x.min(b)));
@@ -537,8 +592,11 @@ impl TrackApi {
         if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
             return Err(refuse);
         }
-        let busy = busy_spans(net, e, false);
+        let busy = busy_spans(net, e, Some(slots), false);
         if busy.iter().any(|&(a, b)| (a < hi && lo < b) || (a < hi_at && lo_at < b)) {
+            return Err(no_room);
+        }
+        if [lo, hi, lo_at, hi_at].iter().any(|&s| split_blocked_by_other_platform(net, e, s, Some(slots))) {
             return Err(no_room);
         }
         if (hi_at - lo_at) < least - 1e-6 {
@@ -713,11 +771,19 @@ impl TrackApi {
             }
         }
 
-        // 1. Pre-snap platform overlap (`CrossoverOnPlatform` takes precedence over `SplitPoint`, T-5156).
-        let busy_per: Vec<Vec<(f64, f64)>> = req.segs.iter().map(|s| busy_spans(net, s.edge, false)).collect();
+        // 1. Pre-snap platform overlap (`CrossoverOnPlatform` takes precedence over `SplitPoint`, T-5156 / T-5173).
+        let busy_per: Vec<Vec<(f64, f64)>> = req.segs.iter().map(|s| busy_spans(net, s.edge, Some(s.slots), false)).collect();
         for (seg, busy) in req.segs.iter().zip(&busy_per) {
             if busy.iter().any(|&(a, b)| a < seg.s1 && seg.s0 < b) {
                 return Err(Issue::CrossoverOnPlatform { edge: seg.edge });
+            }
+        }
+        for (k, end) in req.ends.iter().enumerate() {
+            if let XoEnd::Split { edge, s, .. } = end {
+                let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
+                if split_blocked_by_other_platform(net, *edge, *s, Some(seg.slots)) {
+                    return Err(Issue::CrossoverOnPlatform { edge: *edge });
+                }
             }
         }
 
@@ -740,6 +806,10 @@ impl TrackApi {
             match &req.ends[k] {
                 XoEnd::Split { edge, s, .. } => {
                     let (at, lv) = snap_split(*edge, *s)?;
+                    let seg = if k == 0 { req.segs[0] } else { *req.segs.last().unwrap() };
+                    if split_blocked_by_other_platform(net, *edge, at, Some(seg.slots)) {
+                        return Err(Issue::CrossoverOnPlatform { edge: *edge });
+                    }
                     end_at[k] = at;
                     end_lv[k] = lv;
                 }
@@ -1050,17 +1120,30 @@ impl TrackApi {
             return None;
         }
         let recs = &net.edge_recs[e as usize];
-        let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
+        let (k0, k1) = (recs.recs()[slots[0]].key, recs.recs()[slots[1]].key);
+        let base_d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
         let v_cap = net.v_cap(e);
-        let full_want = geom::s_len(d, v_cap);
-        let least = geom::s_len(d, S_LEAST_V.min(v_cap));
+        let full_want = geom::s_len(base_d, v_cap);
+        let least = geom::s_len(base_d, S_LEAST_V.min(v_cap));
         let want = want_cap.map_or(full_want, |c| c.clamp(least, full_want));
+        let has_spread = net.spread_all().pieces.contains(&e);
+        let want_in = |a: f64, b: f64| -> f64 {
+            if !has_spread {
+                return want;
+            }
+            let s0 = (b - a).min(want);
+            let (lo0, hi0) = if near_hi { (b - s0, b) } else { (a, a + s0) };
+            let d_true = (net.track_off_at(e, k1, hi0) - net.track_off_at(e, k0, lo0)).abs().max(base_d);
+            let w_true = geom::s_len(d_true, v_cap);
+            let l_true = geom::s_len(d_true, S_LEAST_V.min(v_cap));
+            want_cap.map_or(w_true, |c| c.clamp(l_true, w_true))
+        };
         let len = net.edge_len[e as usize];
         let (w0, w1) = (window.0.max(0.0), window.1.min(len));
         if w1 - w0 < least {
             return None;
         }
-        let mut free = free_spans(net, e);
+        let mut free = free_spans(net, e, Some(slots));
         if near_hi {
             free.reverse();
         }
@@ -1092,7 +1175,8 @@ impl TrackApi {
             if b - a < least {
                 continue;
             }
-            let s_len = (b - a).min(want);
+            let span_want = want_in(a, b);
+            let s_len = (b - a).min(span_want);
             let (lo, hi) = if near_hi { (b - s_len, b) } else { (a, a + s_len) };
             if valid_in(lo, hi, a, b) {
                 return Some([lo, hi]);
@@ -1137,7 +1221,7 @@ impl TrackApi {
                 if avail < least - 1e-6 {
                     continue;
                 }
-                let max_len = avail.min(want);
+                let max_len = avail.min(span_want);
                 let mut try_len = max_len;
                 loop {
                     let (tlo, thi) = if near_hi { (anchor - try_len, anchor) } else { (anchor, anchor + try_len) };
@@ -1176,7 +1260,7 @@ impl TrackApi {
         let mut reach = TURNBACK_REACH_M;
         let mut seen = vec![edge];
         for _ in 0..WALK_LEGS {
-            if anchor_obstacle(net, edge, start_s, fwd, station).is_some() {
+            if anchor_obstacle(net, edge, start_s, fwd, station, Some(slots)).is_some() {
                 return None;
             }
             let len = net.edge_len[edge as usize];
@@ -1249,7 +1333,7 @@ impl TrackApi {
         let mut parallel_cand: Option<TurnbackSpot> = None;
         for _ in 0..WALK_LEGS {
             let len = net.edge_len[edge as usize];
-            let obs = anchor_obstacle(net, edge, start_s, fwd, station);
+            let obs = anchor_obstacle(net, edge, start_s, fwd, station, Some(slots));
             let host = is_crossover_host(net, edge);
             if !host {
                 let window = if fwd {
@@ -1519,15 +1603,7 @@ impl TrackApi {
             if ae != e {
                 return vec![];
             }
-            // T-5049: measure `TURNBACK_REACH_M` from past the station's own spread S-zone (if any), so a spread
-            // station on fast/3+ track never buries the entire 200 m reach window inside its own spread zone.
-            let (mut lo_end, mut hi_end) = ((mid - reach).max(0.0), (mid + reach).min(len));
-            if let Ok(pushes) = net.station_spread(need.station) {
-                for p in pushes.iter().filter(|p| p.piece == e) {
-                    lo_end = lo_end.min((p.s[0] - p.l[0] - SPREAD_CLEAR_M).max(0.0));
-                    hi_end = hi_end.max((p.s[1] + p.l[1] + SPREAD_CLEAR_M).min(len));
-                }
-            }
+            let (lo_end, hi_end) = ((mid - reach).max(0.0), (mid + reach).min(len));
             // dir_in == 0 (a->b) arrives from low s (decreasing s is arrival side); dir_in == 1 arrives from high s
             let arr_fwd = need.dir_in == 1;
             let arr_s = if arr_fwd { hi_end } else { lo_end };
@@ -2345,14 +2421,14 @@ impl TrackApi {
         }
         let net = &self.w.net;
         let len = net.edge_len[e as usize];
-        let obs = anchor_obstacle(net, e, start_s, fwd, need.station);
+        let obs = anchor_obstacle(net, e, start_s, fwd, need.station, Some(slots));
         let (w0, w1) = if fwd { (start_s, obs.unwrap_or(len)) } else { (obs.unwrap_or(0.0), start_s) };
         let recs = &net.edge_recs[e as usize];
         let d = (recs.slot_off_m(slots[1]) - recs.slot_off_m(slots[0])).abs();
         let v_cap = net.v_cap(e);
         let want = geom::s_len(d, v_cap);
         let least = geom::s_len(d, S_LEAST_V.min(v_cap));
-        let mut free = free_spans(net, e);
+        let mut free = free_spans(net, e, Some(slots));
         if !fwd {
             free.reverse();
         }
@@ -3063,7 +3139,7 @@ fn find_piece_for_spec(net: &Network, spec: &CrossoverSpec) -> Option<(u32, [f64
         let len = net.edge_len[e as usize];
         if d < 2.0 && c0 >= SPLIT_ROOM - 1.0 && c0 <= len - SPLIT_ROOM + 1.0 && c1 >= SPLIT_ROOM - 1.0 && c1 <= len - SPLIT_ROOM + 1.0 {
             // Keep re-projected endpoints clear of `busy_spans` boundaries after 1 mm node quantization.
-            for (ba, bb) in busy_spans(net, e, false) {
+            for (ba, bb) in busy_spans(net, e, Some([s0, s1]), false) {
                 for c in [&mut c0, &mut c1] {
                     if *c > ba - 0.05 && *c < bb + 0.05 {
                         if (*c - ba).abs() <= (*c - bb).abs() {
@@ -3306,7 +3382,7 @@ impl TrackApi {
                     };
                     let d = (recs.slot_off_m(st as usize) - recs.slot_off_m(sf as usize)).abs();
                     let least = geom::s_len(d, S_LEAST_V.min(net.v_cap(cand.piece)));
-                    let spans = free_spans(net, cand.piece);
+                    let spans = free_spans(net, cand.piece, None);
                     let iter: Vec<(usize, (f64, f64))> = if cand.dir == 0 {
                         spans.into_iter().enumerate().rev().collect()
                     } else {
@@ -3335,7 +3411,7 @@ impl TrackApi {
             .iter()
             .flat_map(|cs| cs.iter().map(|c| c.piece))
             .filter(|&p| self.w.net.edge_ok(p))
-            .map(|p| (p, free_spans(&self.w.net, p)))
+            .map(|p| (p, free_spans(&self.w.net, p, None)))
             .collect();
 
         let mut split_pieces: HashMap<u32, Vec<(f64, f64, u32)>> = HashMap::new();

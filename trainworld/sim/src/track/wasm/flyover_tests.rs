@@ -375,7 +375,7 @@ fn t3120_flyover_right_after_a_station() {
     let js = junctions(&a);
     assert_eq!(js.len(), 2, "{js:?}");
     let k = a.w.net.k_at(0.0);
-    let reach = (100.0 + super::draw::BRANCH_CLEAR) * k;
+    let reach = (100.0 + super::draw::PLAT_TURNOUT_CLEAR) * k;
     assert!(js.iter().all(|&j| a.w.net.node_x[j as usize] > 1000.0 + reach - 1.0), "nothing laid behind the click past the platform");
 }
 

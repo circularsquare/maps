@@ -1,4 +1,4 @@
-use super::draw::BRANCH_CLEAR;
+use super::draw::PLAT_TURNOUT_CLEAR;
 use super::*;
 
 fn api() -> TrackApi {
@@ -73,7 +73,7 @@ fn from_a_through_station_node_the_branch_leaves_past_the_platform() {
         assert!(through(&a, st), "the station keeps two track ends");
         let j = junctions(&a, st);
         assert_eq!(j.len(), 1, "{j:?}");
-        assert!((j[0].1 - (100.0 + BRANCH_CLEAR)).abs() < 0.5, "{j:?}");
+        assert!((j[0].1 - (100.0 + PLAT_TURNOUT_CLEAR)).abs() < 0.5, "{j:?}");
         let jx = a.w.net.node_x[j[0].0 as usize];
         assert_eq!(jx > 1500.0, east, "the side the click lies on: {jx}");
         assert_eq!(a.undo(), 0);
@@ -100,9 +100,9 @@ fn a_click_on_the_platform_and_an_end_on_the_station_branch_the_same_way() {
 #[test]
 fn no_room_past_the_platform_is_refused() {
     let (mut a, st) = through_station();
-    // a second station whose platform starts 20 m past the first's (ground metres)
+    // a second station whose platform starts 6 m past the first's (under 2 * PLAT_TURNOUT_CLEAR = 10 m)
     let k = a.w.net.k_at(0.0);
-    let x = 1500.0 + 220.0 * k;
+    let x = 1500.0 + 206.0 * k;
     let e = edge_over(&a, x);
     assert_eq!(a.add_station(2, e, x, 0.0, 200, "Next".into()), 0, "{}", a.issues());
     assert_eq!(a.add_route(&ends(node(st), free(2200.0, 700.0)), &[], 2, false), 1);
@@ -126,7 +126,7 @@ fn an_end_station_extends_and_branches_behind_its_platform() {
     let e = edge_over(&a, 2950.0);
     assert_eq!(a.add_route(&ends([2.0, e as f64, 2950.0, 0.0, 0.0], free(2000.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
     let j = junctions(&a, end);
-    assert!(j.len() == 1 && (j[0].1 - (200.0 + BRANCH_CLEAR)).abs() < 0.5, "{j:?}");
+    assert!(j.len() == 1 && (j[0].1 - (200.0 + PLAT_TURNOUT_CLEAR)).abs() < 0.5, "{j:?}");
     assert_eq!(a.w.net.node_ports[end as usize].n, 1);
 }
 
@@ -154,7 +154,7 @@ fn quad_and_high_speed_branch_past_the_platform() {
     assert!(through(&a, st));
     // the crossover past the station is a junction too, 50 m beyond the platform
     let j = junctions(&a, st);
-    assert_eq!(j.iter().filter(|j| (j.1 - (100.0 + BRANCH_CLEAR)).abs() < 0.5).count(), 1, "{j:?}");
+    assert_eq!(j.iter().filter(|j| (j.1 - (100.0 + PLAT_TURNOUT_CLEAR)).abs() < 0.5).count(), 1, "{j:?}");
     // high speed
     let mut a = api();
     a.set_route_hsr(true);
@@ -181,14 +181,14 @@ fn t4860_dead_end_station_node_branches_back_into_y() {
     // Starting at the dead-end station's node and dragging back toward the approach: Y turnout clear of platform.
     assert_eq!(a.add_route(&ends(node(end), free(2000.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
     let j = junctions(&a, end);
-    assert!(j.len() == 1 && (j[0].1 - (200.0 + BRANCH_CLEAR)).abs() < 0.5, "{j:?}");
+    assert!(j.len() == 1 && (j[0].1 - (200.0 + PLAT_TURNOUT_CLEAR)).abs() < 0.5, "{j:?}");
     assert_eq!(a.w.net.node_ports[end as usize].n, 1, "station stays a 1-port dead end");
     assert_eq!(a.undo(), 0);
 
     // Ending at the dead-end station's node from the approach side: same Y turnout clear of platform.
     assert_eq!(a.add_route(&ends(free(2000.0, -700.0), node(end)), &[], 2, false), 0, "{}", a.issues());
     let j = junctions(&a, end);
-    assert!(j.len() == 1 && (j[0].1 - (200.0 + BRANCH_CLEAR)).abs() < 0.5, "{j:?}");
+    assert!(j.len() == 1 && (j[0].1 - (200.0 + PLAT_TURNOUT_CLEAR)).abs() < 0.5, "{j:?}");
     assert_eq!(a.w.net.node_ports[end as usize].n, 1, "station stays a 1-port dead end");
     assert_eq!(a.undo(), 0);
 
@@ -579,13 +579,13 @@ fn t5168_island_branch_in_s_and_beside_platforms_matches_track_off_at() {
     let t_branch2 = a.w.net.piece_tracks(branch2).next().unwrap();
     assert!((drawn2[t_branch2.0 as usize][0] as f64 - off_s1).abs() < 1e-4, "existing-node branch end {} == {off_s1}", drawn2[t_branch2.0 as usize][0]);
 
-    // 1c. "Draw from station" (clicking station anchor heading west -> branch_end lands at x=1380, 20 m past platform end)
+    // 1c. "Draw from station" (clicking station anchor heading west -> branch_end lands at x=1395, 5 m past platform end)
     assert_eq!(a.add_route(&ends(node(st), free(800.0, 400.0)), &[], 1, false), 0, "{}", a.issues());
     assert!(a.w.net.station_spread(st).is_ok(), "spread stays intact after draw-from-station branch");
     let branch_w = a.route_pieces[0];
     let split_w = a.w.net.edge_a[branch_w as usize];
     let w_x = a.w.net.node_x[split_w as usize];
-    assert!((w_x - 1380.0).abs() < 2.0, "branch_end stayed at platform + 20 m, not slid past S: {w_x}");
+    assert!((w_x - 1395.0).abs() < 2.0, "branch_end stayed at platform + 5 m, not slid past S: {w_x}");
     let e_east_of_w = a.w.net.node_ports[split_w as usize]
         .ends()
         .iter()
@@ -691,4 +691,96 @@ fn t5168_manual_crossover_in_spread_s_matches_track_off_at() {
     assert!((ends_xo[1] as f64 - off1).abs() < 1e-2, "xo end b {} vs {off1}", ends_xo[1]);
     let own = a.w.net.track(t_xo).off as f64;
     assert!(crate::track::drawn::is_full_s(1, own, ends_xo[0] as f64, ends_xo[1] as f64), "xo renders as full monotonic S: own={own}, ends={ends_xo:?}");
+}
+
+/// T-5173: turnouts are banned only inside a track's own platform + 5 m (`PLAT_TURNOUT_CLEAR`).
+/// Covers: (1) manual crossover 6 m past an island platform inside its spread S (and refusal at +3 m),
+/// (2) `s_cap` using true spread rail spacing `d` (not base `track.off`), and
+/// (3) per-track platform clearance on a 4-track piece with a platform only on tracks 2 & 3 (tracks 0 & 1 may run a
+/// crossover past the platform and branch at +3 m without sliding, while tracks 2 & 3 enforce +5 m).
+#[test]
+fn t5173_five_metre_per_track_clearance_and_spread_s_cap() {
+    use super::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
+
+    // 1. Island station on a double (platform [1400..1600]): crossover at +3 m refused, at +6 m succeeds with spread s_cap
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 200, "S".into(), TEMPLATE_ISLAND, 2, 1500.0, 0.0), 0, "{}", a.issues());
+    let recs = a.w.net.edge_recs[e as usize].recs();
+    let (k0, k1) = (recs[0].key, recs[1].key);
+
+    // 3 m past platform end (1603) is inside the 5 m turnout clearance -> CrossoverOnPlatform
+    let (p0x, p0y, _) = a.w.net.track_pos_at(e, k0, 1603.0);
+    let (p1x, p1y, _) = a.w.net.track_pos_at(e, k1, 1680.0);
+    a.set_route_join(&[p0x, p0y, p1x, p1y]);
+    assert_ne!(a.add_route(&ends([2.0, e as f64, 1603.0, 0.0, 0.0], [2.0, e as f64, 1680.0, 0.0, 0.0]), &[], 1, false), 0);
+    assert!(a.issues().contains("CrossoverOnPlatform"), "3 m past platform refused: {}", a.issues());
+
+    // 6 m past platform end (1606..1686) succeeds deep inside the spread S-curve and `s_cap` uses spread spacing d
+    let (s0, s1) = (1606.0, 1686.0);
+    let (off0, off1) = (a.w.net.track_off_at(e, k0, s0), a.w.net.track_off_at(e, k1, s1));
+    let d_true = (off1 - off0).abs();
+    assert!(d_true > 7.5, "wide spread gap at +6 m: d={d_true}");
+    let (j0x, j0y, _) = a.w.net.track_pos_at(e, k0, s0);
+    let (j1x, j1y, _) = a.w.net.track_pos_at(e, k1, s1);
+    a.set_route_join(&[j0x, j0y, j1x, j1y]);
+    assert_eq!(a.add_route(&ends([2.0, e as f64, s0, 0.0, 0.0], [2.0, e as f64, s1, 0.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
+    let xo = a.route_pieces[0];
+    let got_v = a.w.net.s_cap(xo).expect("crossover has s_cap");
+    let want_v = crate::track::geom::s_speed(a.w.net.edge_len[xo as usize], d_true);
+    let base_v = crate::track::geom::s_speed(a.w.net.edge_len[xo as usize], 4.0);
+    assert!((got_v - want_v).abs() < 0.2, "s_cap {got_v:.2} matches spread spacing {want_v:.2} (not base {base_v:.2})");
+    assert!(got_v < base_v - 3.0, "spread spacing meaningfully lowers s_cap below base 4 m");
+
+    // 2. 4-track piece with a platform ONLY on tracks 2 & 3 (south pair):
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    // Place side platform on tracks 2 & 3 (aim south of centreline)
+    let k = b.w.net.k_at(0.0);
+    assert_eq!(b.add_station_as(3, eb, 1500.0, -4.0 * k, 200, "Local".into(), TEMPLATE_SIDE, 2, 1500.0, -4.0 * k), 0, "{}", b.issues());
+    let st_loc = (0..b.w.net.node_count() as u32).find(|&n| b.w.net.node_ok(n) && b.w.net.platform_len(n) > 0).unwrap();
+    assert!(!super::crossovers::slot_has_platform(&b.w.net, st_loc, eb, 0, false));
+    assert!(!super::crossovers::slot_has_platform(&b.w.net, st_loc, eb, 1, false));
+    assert!(super::crossovers::slot_has_platform(&b.w.net, st_loc, eb, 2, false));
+    assert!(super::crossovers::slot_has_platform(&b.w.net, st_loc, eb, 3, false));
+    let brecs = b.w.net.edge_recs[eb as usize].recs();
+    let (bk0, bk1, bk2, bk3) = (brecs[0].key, brecs[1].key, brecs[2].key, brecs[3].key);
+
+    // 2a. Crossover on tracks 2 & 3 straddling [1380..1620] is refused (their own platform)
+    let (c2x, c2y, _) = b.w.net.track_pos_at(eb, bk2, 1380.0);
+    let (c3x, c3y, _) = b.w.net.track_pos_at(eb, bk3, 1620.0);
+    b.set_route_join(&[c2x, c2y, c3x, c3y]);
+    assert_ne!(b.add_route(&ends([2.0, eb as f64, 1380.0, 0.0, 0.0], [2.0, eb as f64, 1620.0, 0.0, 0.0]), &[], 1, false), 0);
+    assert!(b.issues().contains("CrossoverOnPlatform"), "platform tracks 2&3 refused: {}", b.issues());
+
+    // 2b. Crossover on tracks 0 & 1 with a split INSIDE [1400..1600] is refused with CrossoverOnPlatform (not PlatformJunction)
+    let (i0x, i0y, _) = b.w.net.track_pos_at(eb, bk0, 1450.0);
+    let (i1x, i1y, _) = b.w.net.track_pos_at(eb, bk1, 1650.0);
+    b.set_route_join(&[i0x, i0y, i1x, i1y]);
+    assert_ne!(b.add_route(&ends([2.0, eb as f64, 1450.0, 0.0, 0.0], [2.0, eb as f64, 1650.0, 0.0, 0.0]), &[], 1, false), 0);
+    assert!(b.issues().contains("CrossoverOnPlatform"), "split inside piece anchor refused cleanly: {}", b.issues());
+
+    // 2c. Crossover on tracks 0 & 1 spanning PAST [1380..1620] succeeds (neither track has a platform at Local)
+    let (x0x, x0y, _) = b.w.net.track_pos_at(eb, bk0, 1380.0);
+    let (x1x, x1y, _) = b.w.net.track_pos_at(eb, bk1, 1620.0);
+    b.set_route_join(&[x0x, x0y, x1x, x1y]);
+    assert_eq!(b.add_route(&ends([2.0, eb as f64, 1380.0, 0.0, 0.0], [2.0, eb as f64, 1620.0, 0.0, 0.0]), &[], 1, false), 0, "{}", b.issues());
+    assert_eq!(b.undo(), 0);
+
+    // 2d. Single-track branch on track 0 at +3 m past Local's platform (1603) starts right at 1603 (no 5 m slide),
+    // while a branch on track 3 (which HAS a platform) at 1603 slides cleanly to 1605 (+5 m).
+    let (b0x, b0y, _) = b.w.net.track_pos_at(eb, bk0, 1603.0);
+    b.set_route_join(&[b0x, b0y, f64::NAN, f64::NAN]);
+    assert_eq!(b.add_route(&ends([2.0, eb as f64, 1603.0, 0.0, 0.0], free(2200.0, 400.0)), &[], 1, false), 0, "{}", b.issues());
+    let n0 = b.w.net.edge_a[b.route_pieces[0] as usize];
+    assert!((b.w.net.node_x[n0 as usize] - 1603.0).abs() < 1.0, "track 0 branched right at +3 m: {}", b.w.net.node_x[n0 as usize]);
+    assert_eq!(b.undo(), 0);
+
+    let (b3x, b3y, _) = b.w.net.track_pos_at(eb, bk3, 1603.0);
+    b.set_route_join(&[b3x, b3y, f64::NAN, f64::NAN]);
+    assert_eq!(b.add_route(&ends([2.0, eb as f64, 1603.0, 0.0, 0.0], free(2200.0, -400.0)), &[], 1, false), 0, "{}", b.issues());
+    let n3 = b.w.net.edge_a[b.route_pieces[0] as usize];
+    assert!((b.w.net.node_x[n3 as usize] - 1605.0).abs() < 1.0, "track 3 slid to +5 m: {}", b.w.net.node_x[n3 as usize]);
 }

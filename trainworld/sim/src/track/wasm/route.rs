@@ -6,7 +6,7 @@ use super::draw::{
     back_on_bare, bare_end, branch_end, end_pick, end_widen,
     leave_away, leaving, link_pick, moved_left, on_ramp_end, on_track, route_min_radius,
     set_end_id, set_end_join, split_room, SingleTarget,
-    BRANCH_CLEAR, STRAIGHT_ON_M,
+    BRANCH_CLEAR, PLAT_TURNOUT_CLEAR, STRAIGHT_ON_M,
 };
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
@@ -316,14 +316,14 @@ impl TrackApi {
             if (geom::height_at(net.edge_vert(e), sc) - level.m()).abs() >= LEVEL_H - 1e-6 {
                 return false;
             }
-            if !super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| sf >= a && sf <= b) {
+            if !super::crossovers::busy_spans(net, e, None, false).iter().any(|&(a, b)| sf >= a && sf <= b) {
                 return false;
             }
             let (cx, cy, th) = geom::pos_at(net.edge_pieces(e), sc);
             let k = net.k_at(cy);
             let (dx, dy) = (crate::track::frame::wrap_dx(x - cx), y - cy);
             let along = (dx * th.cos() + dy * th.sin()) / k;
-            if along.abs() > BRANCH_CLEAR {
+            if along.abs() > PLAT_TURNOUT_CLEAR {
                 return false;
             }
             let left = (dx * -th.sin() + dy * th.cos()) / k;
@@ -412,7 +412,7 @@ impl TrackApi {
                 if let (Some(a), Some(b)) = (from, to) {
                     if n >= 2 && a != b {
                         let req = super::crossovers::ManualCrossoverReq {
-                            segs: vec![super::crossovers::ChainSeg { edge: e, fwd: sa <= sb, s0: lo, s1: hi }],
+                            segs: vec![super::crossovers::ChainSeg { edge: e, fwd: sa <= sb, s0: lo, s1: hi, slots: [a, b] }],
                             ends: [
                                 super::crossovers::XoEnd::Split { edge: e, s: sa, slot: a },
                                 super::crossovers::XoEnd::Split { edge: e, s: sb, slot: b },
@@ -421,7 +421,7 @@ impl TrackApi {
                         return Some(self.crossover_ops(&req));
                     }
                 }
-                if super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| a < hi && lo < b) {
+                if super::crossovers::busy_spans(net, e, None, false).iter().any(|&(a, b)| a < hi && lo < b) {
                     return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
                 }
                 let same_or_unpicked = match (from, to) {
@@ -474,6 +474,7 @@ impl TrackApi {
         struct Candidate {
             total_len: f64,
             segs: Vec<super::crossovers::ChainSeg>,
+            hop_maps: Vec<Vec<usize>>,
             end0: Option<super::crossovers::XoEnd>,
             end1: Option<super::crossovers::XoEnd>,
             mapped_slot0: Option<usize>,
@@ -490,7 +491,8 @@ impl TrackApi {
                 }
                 StartKind::Node { slot, .. } => (0.0, net.edge_len[start_e as usize], *slot),
             };
-            let mut segs = vec![super::crossovers::ChainSeg { edge: start_e, fwd: start_fwd, s0: first_s0, s1: first_s1 }];
+            let mut segs = vec![super::crossovers::ChainSeg { edge: start_e, fwd: start_fwd, s0: first_s0, s1: first_s1, slots: [cur_slot0.unwrap_or(0), 0] }];
+            let mut hop_maps: Vec<Vec<usize>> = vec![];
             let mut seen = vec![start_e];
             let mut cur_e = start_e;
             let mut cur_fwd = start_fwd;
@@ -568,7 +570,7 @@ impl TrackApi {
                         }),
                     };
                     if best.as_ref().is_none_or(|b| total_len < b.total_len) {
-                        best = Some(Candidate { total_len, segs, end0, end1, mapped_slot0: cur_slot0, slot1 });
+                        best = Some(Candidate { total_len, segs, hop_maps, end0, end1, mapped_slot0: cur_slot0, slot1 });
                     }
                     break;
                 }
@@ -582,11 +584,12 @@ impl TrackApi {
                         }
                         seen.push(ne);
                         cur_slot0 = cur_slot0.map(|s| map[s]);
+                        hop_maps.push(map);
                         let len = net.edge_len[ne as usize];
                         cur_e = ne;
                         cur_fwd = nw == 0;
                         acc_len += len;
-                        segs.push(super::crossovers::ChainSeg { edge: ne, fwd: cur_fwd, s0: 0.0, s1: len });
+                        segs.push(super::crossovers::ChainSeg { edge: ne, fwd: cur_fwd, s0: 0.0, s1: len, slots: [cur_slot0.unwrap_or(0), 0] });
                         continue;
                     }
                     if let Some((ne, nw)) = Self::station_step(net, cur_e, exit_w) {
@@ -622,15 +625,23 @@ impl TrackApi {
             }
         }
 
-        if let Some(cand) = best {
+        if let Some(mut cand) = best {
             if let (Some(a), Some(b), Some(end0), Some(end1)) = (cand.mapped_slot0, cand.slot1, cand.end0, cand.end1) {
                 if a != b {
+                    let mut s1 = b;
+                    for i in (0..cand.segs.len()).rev() {
+                        cand.segs[i].slots[1] = s1;
+                        if i > 0 {
+                            let inv = invert_map(&cand.hop_maps[i - 1]);
+                            s1 = inv[s1];
+                        }
+                    }
                     let req = super::crossovers::ManualCrossoverReq { segs: cand.segs, ends: [end0, end1] };
                     return Some(self.crossover_ops(&req));
                 }
                 // Same track along the bundle: refuse if it overlaps a station platform or lies collinearly along the bundle.
                 for seg in &cand.segs {
-                    if super::crossovers::busy_spans(net, seg.edge, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
+                    if super::crossovers::busy_spans(net, seg.edge, None, false).iter().any(|&(lo, hi)| lo < seg.s1 && seg.s0 < hi) {
                         return Some(Err(Issue::CrossoverOnPlatform { edge: seg.edge }));
                     }
                 }
@@ -717,7 +728,9 @@ impl TrackApi {
             End::Node(_) => (0.0, 0.0),
         };
         let toward_a = pis.first().map_or(b_at, |p| (p.x, p.y));
-        let (a, from_a) = branch_end(net, a, toward_a)?;
+        let pick0 = if tracks == 1 { self.pick_at[0] } else { None };
+        let pick1 = if tracks == 1 { self.pick_at[1] } else { None };
+        let (a, from_a) = branch_end(net, a, toward_a, pick0)?;
         let a = split_room(net, a, toward_a);
         on_ramp_end(net, a)?;
         // Both ends on one edge: the second split must name the half it falls in.
@@ -725,7 +738,7 @@ impl TrackApi {
         let mut ra = self.resolve(a, None, &mut new_nodes, &mut new_edges)?;
         leave_away(&mut ra, from_a);
         let toward_b = pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y));
-        let (b, from_b) = match branch_end(&self.w.net, b, toward_b) {
+        let (b, from_b) = match branch_end(&self.w.net, b, toward_b, pick1) {
             Ok(v) => v,
             Err(i) => {
                 self.release(&new_nodes, &new_edges);

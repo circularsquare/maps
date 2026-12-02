@@ -387,8 +387,9 @@ fn t4798_quad_terminus_crosses_tracks_and_keeps_bundle_ways() {
     assert!(a.w.net.v_cap(plan.single) * 3.6 >= 40.0);
 }
 
-/// T-4798 stage 1 / T-5168 (Anita 2026-12-01): auto-placed turnback crossovers stay clear of an island station's
-/// spread S + 20 m, while manually drawn crossovers are allowed inside the S-curve at the exact drawn rail position.
+/// T-4798 stage 1 / T-5168 / T-5173 (Anita 2026-12-01): both auto-placed turnback crossovers and manually drawn
+/// crossovers are allowed right outside a platform (+ 5 m) and inside an island station's spread S-curve at the exact
+/// drawn rail position, keeping the station's stored spread intact.
 #[test]
 fn t4798_spread_clear_on_drawn_and_turnback_crossovers() {
     use super::draw::TEMPLATE_ISLAND;
@@ -404,23 +405,19 @@ fn t4798_spread_clear_on_drawn_and_turnback_crossovers() {
     let e_pushes = a.w.net.station_spread(es).unwrap();
     assert!(!w_pushes.is_empty() && !e_pushes.is_empty(), "islands spread the double");
     let spread_end = w_pushes[0].s[1] + w_pushes[0].l[1];
-    // Turnback crossover at the island station is placed past the spread's S + 20 m (if within 200 m of platform end)
-    // or falls back cleanly without breaking the spread
+    // Turnback crossover at the island station sits cleanly right outside the platform (+ 5 m) inside the spread S
+    // without breaking the stored spread.
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l));
     assert!(a.w.net.station_spread(w).is_ok() && a.w.net.station_spread(es).is_ok(), "spreads intact");
+    assert!(!singles(&a).is_empty(), "turnback crossovers placed");
     for s in singles(&a) {
         let (n1, n2) = nodes_of(&a, s);
-        let (x1, x2) = (a.w.net.node_x[n1 as usize], a.w.net.node_x[n2 as usize]);
-        for p in w_pushes.iter().chain(e_pushes.iter()) {
-            assert!(
-                x1 >= p.s[1] + p.l[1] + 19.0 || x2 <= p.s[0] - p.l[0] - 19.0,
-                "clear of spread: {x1}..{x2} vs {}..{}",
-                p.s[0] - p.l[0],
-                p.s[1] + p.l[1]
-            );
-        }
+        let (x1, x2) = (a.w.net.node_x[n1 as usize].min(a.w.net.node_x[n2 as usize]), a.w.net.node_x[n1 as usize].max(a.w.net.node_x[n2 as usize]));
+        // Clear of both platforms (+ 5 m): W platform [740..860], E platform [3140..3260]
+        assert!(x1 >= 864.5 || x2 <= 735.5, "clear of W platform + 5 m: {x1}..{x2}");
+        assert!(x1 >= 3264.5 || x2 <= 3135.5, "clear of E platform + 5 m: {x1}..{x2}");
     }
     // T-5168: manually drawn crossover overlapping the spread's S-curve is now allowed (subject only to platform clearance and min-radius)
     let mut b = api();
