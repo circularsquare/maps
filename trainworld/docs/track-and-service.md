@@ -629,16 +629,19 @@ Full design, numbers and sources: `notes/T-008.md`.
   (the run's ramps are not copied, T-1722); the route ramps over what it crosses as any route does.
   Otherwise it is an ordinary route: the same checks, its own loose ends, no crossovers. The
   drawing tool's side is [ui-building.md](ui-building.md) "Drawing track".
-- **Drawn crossovers** (T-3974): single track drawn with no corners from one track of a piece of two or more to the
-  track beside it, both ends inside that piece (each end's track the one under the pointer's join point), splits the
-  piece at both ends and runs between the two new nodes along the middle part. At each node it is linked to the track
-  it was drawn from, and every track of the parts is linked to its own across the node, so trains change track there
-  only by the single; removing it takes those links off, leaving plain joints. It runs between the two clicks, each end
-  where it was clicked, whatever the length; refused where an end or the stretch between is on a ramp or within a station's
-  platform (20 m past it), an end is within 5 m of the piece's end, or the S is under the 40 km/h length (about 42 m). Its speed
+- **Drawn crossovers** (T-3974, T-5121, T-5156): single track drawn with no corners from one track of a piece of two or more to the
+  track beside it, both ends inside that piece (each end's track the one under the pointer's join point projected onto the
+  piece), splits the piece at both ends and runs between the two new nodes along the middle part. At each node it is
+  linked to the track it was drawn from, and every track of the parts is linked to its own across the node, so trains
+  change track there only by the single; removing it takes those links off, leaving plain joints. It runs between the two
+  clicks, each end where it was clicked, whatever the length; refused where an end or the stretch between (before or
+  after split-point snapping) overlaps a station's platform (+20 m clearance, `CrossoverOnPlatform` — including when an
+  end snaps to the station node or lands free inside its platform box), is on a ramp or within 5 m of the piece's end
+  (`SplitPoint`), or is tighter than the track kind's minimum curve radius (`NoRoomForCrossover`). Its speed
   is its S's, the highest it allows up to its kind's cap: two equal curves from the one track to the other, d apart (4 m) over
   its length L, radius (L^2 + d^2) / 4d (160 km/h from about 170 m), which a piece's limit never raises. The ghost draws that S (the preview's vertices are its two curves) and its curves'
-  speed. A pick of tracks not side by side is drawn as before. On double track whose
+  speed. A direct single-track draw with no corners whose ends fall on the same track of the same piece is refused
+  (`CrossingOverlap`) instead of laying an overlapping rail; non-adjacent tracks outside stations fall back as before. On double track whose
   tracks run opposite ways no through line takes one (it leads against the other track's way).
 - **Old crossovers** (T-338, design notes/T-334.md; gone with T-3974): the tool that made two diagonals between two
   parallel tracks (edge flag 32, a flag the game no longer writes) is removed, and so is `EdgeData.crossover`. A save that

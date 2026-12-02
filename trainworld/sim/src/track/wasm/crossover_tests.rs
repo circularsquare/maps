@@ -1972,3 +1972,137 @@ fn t5169_turnback_walks_past_branch_on_other_tracks() {
     );
     assert_eq!(b.line_turnback_crossovers(l2).len(), 2, "line_turnback_crossovers finds W's crossover across M");
 }
+
+/// T-5156 (Bug 1): on a tight curved 2-track piece, a direct single-track draw whose ends resolve to the same slot
+/// (or lack join points so both fall on the centre line) is refused with `CrossingOverlap` rather than laying a
+/// duplicate overlapping rail, while a genuine `slot 0 -> slot 1` crossover on the curve still succeeds.
+#[test]
+fn t5156_refuses_same_slot_curved_crossover_and_accepts_adjacent() {
+    let mut a = api();
+    a.set_cash(1e9);
+    a.set_route_tangent(true);
+    // Straight lead-in + tight left curve (similar to Scenario 4 in T-5153-sweep1)
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(500.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let p1 = a.route_end();
+    assert_eq!(a.add_route(&[[1.0, p1 as f64, 500.0, 0.0, 0.0], free(720.0, 220.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let curved = (0..a.w.net.edge_count() as u32)
+        .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_a[e as usize] == p1)
+        .unwrap();
+    let len = a.w.net.edge_len[curved as usize];
+    let recs = a.w.net.edge_recs[curved as usize].recs();
+    let (k0, k1) = (recs[0].key, recs[1].key);
+    let (s0, s1) = (len * 0.35, len * 0.70);
+    let (c0x, c0y, _) = geom::pos_at(a.w.net.edge_pieces(curved), s0);
+    let (c1x, c1y, _) = geom::pos_at(a.w.net.edge_pieces(curved), s1);
+    let (r0x, r0y, _) = a.w.net.track_pos_at(curved, k0, s0);
+    let (r1a_x, r1a_y, _) = a.w.net.track_pos_at(curved, k1, s0);
+    let (r0b_x, r0b_y, _) = a.w.net.track_pos_at(curved, k0, s1);
+    let (r1x, r1y, _) = a.w.net.track_pos_at(curved, k1, s1);
+    let ends = [on(curved, c0x, c0y), on(curved, c1x, c1y)].concat();
+
+    // 1. Both ends on slot 1 (or both on slot 0) -> refused with CrossingOverlap, zero single tracks laid
+    for (label, join) in [
+        ("both slot 1", [r1a_x, r1a_y, r1x, r1y]),
+        ("both slot 0", [r0x, r0y, r0b_x, r0b_y]),
+        ("zoomed-out NaN join", [f64::NAN; 4]),
+    ] {
+        a.set_route_join(&join);
+        let pv = a.preview_route(&ends, &[], 1, false);
+        assert_eq!(pv[0], 0.0, "{label}: preview must refuse");
+        assert!(a.issue_kinds().contains("CrossingOverlap"), "{label}: got {}", a.issue_kinds());
+        a.set_route_join(&join);
+        assert_ne!(a.add_route(&ends, &[], 1, false), 0, "{label}: add_route must refuse");
+        assert!(a.issue_kinds().contains("CrossingOverlap"), "{label}: got {}", a.issue_kinds());
+        assert!(singles(&a).is_empty(), "{label}: no duplicate single track laid");
+    }
+
+    // 2. Genuine slot 0 -> slot 1 crossover on the tight curve (even with join_at slightly shifted along the arc) succeeds
+    let (r0_shift_x, r0_shift_y, _) = a.w.net.track_pos_at(curved, k0, s0 + 12.0);
+    let (r1_shift_x, r1_shift_y, _) = a.w.net.track_pos_at(curved, k1, s1 - 12.0);
+    a.set_route_join(&[r0_shift_x, r0_shift_y, r1_shift_x, r1_shift_y]);
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "valid curved crossover: {}", a.issues());
+    let xs = singles(&a);
+    assert_eq!(xs.len(), 1, "one crossover single laid");
+    assert!(a.w.net.is_crossover_single(xs[0]), "laid piece is a real crossover single");
+}
+
+/// T-5156 (Bug 2): manual crossovers starting or overlapping inside a built or blueprint 4-track station are refused
+/// with `CrossoverOnPlatform` across every input path (same-edge adjacent/same-slot, station anchor node, or a free
+/// click inside the station's platform box), while normal branches away from the station and crossovers clear of the
+/// platform still work.
+#[test]
+fn t5156_refuses_crossover_inside_built_or_blueprint_4_track_station() {
+    use super::draw::TEMPLATE_SIDE;
+
+    for construct_first in [false, true] {
+        let label = if construct_first { "built" } else { "blueprint" };
+        let mut a = api();
+        a.set_cash(1e10);
+        // Underground (level -1) 4-track trunk 0..3000 with a 4-track side-platform station at x=1500
+        let free_u = |x: f64, y: f64| [0.0, 0.0, x, y, -1.0];
+        let on_u = |e: u32, x: f64, y: f64| [2.0, e as f64, x, y, -1.0];
+        assert_eq!(a.add_route(&[free_u(0.0, 0.0), free_u(3000.0, 0.0)].concat(), &[], 4, false), 0, "{label}: {}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station_as(3, e, 1500.0, 0.0, 200, "65th St".into(), TEMPLATE_SIDE, 4, 1500.0, 0.0), 0, "{label}: {}", a.issues());
+        let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).unwrap();
+        if construct_first {
+            assert_eq!(a.construct(&[e], &[st]), 0, "{label}: {}", a.issues());
+        }
+        let recs = a.w.net.edge_recs[e as usize].recs();
+        let (k0, k1, k3) = (recs[0].key, recs[1].key, recs[3].key);
+
+        // A. Edge -> Edge (adjacent slots) starting inside station -> CrossoverOnPlatform
+        let (p0x, p0y, _) = a.w.net.track_pos_at(e, k0, 1490.0);
+        let (p1x, p1y, _) = a.w.net.track_pos_at(e, k1, 1740.0);
+        a.set_route_join(&[p0x, p0y, p1x, p1y]);
+        assert_ne!(a.add_route(&[on_u(e, 1490.0, 0.0), on_u(e, 1740.0, 0.0)].concat(), &[], 1, false), 0, "{label} A");
+        assert!(a.issue_kinds().contains("CrossoverOnPlatform"), "{label} A: {}", a.issue_kinds());
+
+        // B. Edge -> Edge (same slot) starting inside station -> CrossoverOnPlatform (never a 5th overlapping track)
+        let (p0b_x, p0b_y, _) = a.w.net.track_pos_at(e, k0, 1740.0);
+        a.set_route_join(&[p0x, p0y, p0b_x, p0b_y]);
+        assert_ne!(a.add_route(&[on_u(e, 1490.0, 0.0), on_u(e, 1740.0, 0.0)].concat(), &[], 1, false), 0, "{label} B");
+        assert!(a.issue_kinds().contains("CrossoverOnPlatform"), "{label} B: {}", a.issue_kinds());
+
+        // C. Station anchor node -> Edge on same piece -> CrossoverOnPlatform
+        a.set_route_join(&[f64::NAN, f64::NAN, p1x, p1y]);
+        assert_ne!(a.add_route(&[[1.0, st as f64, 1500.0, 0.0, -1.0], on_u(e, 1740.0, 0.0)].concat(), &[], 1, false), 0, "{label} C");
+        assert!(a.issue_kinds().contains("CrossoverOnPlatform"), "{label} C: {}", a.issue_kinds());
+
+        // D. Free click inside the station box on the outer spread track (level -1) -> Edge (both orders) -> CrossoverOnPlatform
+        let (o3x, o3y, _) = a.w.net.track_pos_at(e, k3, 1490.0);
+        let (o3b_x, o3b_y, _) = a.w.net.track_pos_at(e, k3, 1740.0);
+        for (dir_lbl, seg, join) in [
+            ("free->edge", [free_u(o3x, o3y), on_u(e, 1740.0, 0.0)].concat(), [f64::NAN, f64::NAN, o3b_x, o3b_y]),
+            ("edge->free", [on_u(e, 1740.0, 0.0), free_u(o3x, o3y)].concat(), [o3b_x, o3b_y, f64::NAN, f64::NAN]),
+        ] {
+            a.set_route_join(&join);
+            assert_ne!(a.add_route(&seg, &[], 1, false), 0, "{label} D {dir_lbl}");
+            assert!(a.issue_kinds().contains("CrossoverOnPlatform"), "{label} D {dir_lbl}: {}", a.issue_kinds());
+        }
+        assert!(singles(&a).is_empty(), "{label}: no 5th overlapping track laid");
+
+        // E. Legitimate single-track branch starting at the station and heading out to open ground still succeeds
+        assert_eq!(a.add_route(&[[1.0, st as f64, 1500.0, 0.0, -1.0], free_u(2200.0, 600.0)].concat(), &[], 1, false), 0, "{label} E: {}", a.issues());
+        assert_eq!(a.undo(), 0);
+
+        // F. Legitimate manual crossover well clear of the station platform (1700 -> 1850) still succeeds
+        let (q0x, q0y, _) = a.w.net.track_pos_at(e, k0, 1700.0);
+        let (q1x, q1y, _) = a.w.net.track_pos_at(e, k1, 1850.0);
+        a.set_route_join(&[q0x, q0y, q1x, q1y]);
+        assert_eq!(a.add_route(&[on_u(e, 1700.0, 0.0), on_u(e, 1850.0, 0.0)].concat(), &[], 1, false), 0, "{label} F: {}", a.issues());
+        assert_eq!(singles(&a).len(), 1, "{label} F: crossover laid cleanly");
+    }
+
+    // G. End-node station: crossover starting within 5 m of the station node reports CrossoverOnPlatform, not SplitPoint
+    let mut b = api();
+    b.set_cash(1e10);
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let e = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    let end_a = b.w.net.edge_a[e as usize];
+    assert_eq!(b.add_station(1, end_a, 0.0, 0.0, 120, "Term".into()), 0, "{}", b.issues());
+    assert_eq!(b.construct(&[e], &[end_a]), 0, "{}", b.issues());
+    b.set_route_join(&[3.0, 2.0, 180.0, -2.0]);
+    assert_ne!(b.add_route(&[on(e, 3.0, 2.0), on(e, 180.0, -2.0)].concat(), &[], 1, false), 0);
+    assert!(b.issue_kinds().contains("CrossoverOnPlatform"), "end-node station: {}", b.issue_kinds());
+}

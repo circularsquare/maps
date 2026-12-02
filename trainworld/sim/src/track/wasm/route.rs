@@ -213,36 +213,113 @@ impl TrackApi {
         self.route_op_ramped(ends, pis, tracks)
     }
 
-    /// T-3974: single track drawn with no corners from one track of a piece of two or more to the track beside it, both
-    /// ends inside that piece, is a crossover (`crossover_ops`). Each end's track is the one under the pointer's join
-    /// point (`set_route_join`), else under the click. None for any other route, tracks not side by side included,
-    /// which is drawn as before.
+    /// T-3974 / T-5156: single track drawn with no corners from one track of a piece of two or more to the track beside
+    /// it, both ends inside that piece, is a crossover (`crossover_ops`). Each end's track is the one under the pointer's
+    /// join point (`set_route_join`), else under the click. Also refuses same-slot duplicate overlays on the same piece
+    /// (`CrossingOverlap`) and crossover attempts overlapping a station platform on that piece (`CrossoverOnPlatform`),
+    /// including when a click inside a station snaps to its station node or lands free inside its platform box.
     fn drawn_crossover(&mut self, ends: &[f64], pis: &[f64], tracks: u8) -> Option<Result<(Op, Vec<Pi>, Vec<u32>, Vec<u32>), Issue>> {
         if tracks != 1 || !pis.is_empty() {
             return None;
         }
-        let (End::Edge { e, x: xa, y: ya }, End::Edge { e: eb, x: xb, y: yb }) = (end_from(&ends[0..5]), end_from(&ends[5..10])) else { return None };
         let net = &self.w.net;
-        if e != eb || !net.edge_ok(e) || net.edge_recs[e as usize].n() < 2 {
-            return None;
-        }
-        let n = net.edge_recs[e as usize].n();
-        let at = self.join_at;
-        let slot = |k: usize, x: f64, y: f64| {
-            let s = net.project(e, x, y).0;
-            let pt = if at[2 * k].is_finite() && at[2 * k + 1].is_finite() { [at[2 * k], at[2 * k + 1]] } else { [x, y] };
-            (s, self.pointer_slot(e, s, pt).round().clamp(0.0, n as f64 - 1.0) as usize)
+        let (ea, eb) = (end_from(&ends[0..5]), end_from(&ends[5..10]));
+        let station_on = |end: End, e: u32| -> bool {
+            let End::Node(n) = end else { return false };
+            net.node_ok(n)
+                && net.platform_len(n) > 0
+                && (net.anchor_of(n).is_some_and(|(ae, _)| ae == e) || net.edge_a[e as usize] == n || net.edge_b[e as usize] == n)
         };
-        let ((sa, from), (sb, to)) = (slot(0, xa, ya), slot(1, xb, yb));
-        if from.abs_diff(to) != 1 {
-            return None;
+        let free_on_platform = |end: End, e: u32| -> bool {
+            let End::Free { x, y, level } = end else { return false };
+            let (sf, _) = net.project(e, x, y);
+            let len = net.edge_len[e as usize];
+            let sc = sf.clamp(0.0, len);
+            if (geom::height_at(net.edge_vert(e), sc) - level.m()).abs() >= LEVEL_H - 1e-6 {
+                return false;
+            }
+            if !super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| sf >= a && sf <= b) {
+                return false;
+            }
+            let (cx, cy, th) = geom::pos_at(net.edge_pieces(e), sc);
+            let k = net.k_at(cy);
+            let (dx, dy) = (crate::track::frame::wrap_dx(x - cx), y - cy);
+            let along = (dx * th.cos() + dy * th.sin()) / k;
+            if along.abs() > BRANCH_CLEAR {
+                return false;
+            }
+            let left = (dx * -th.sin() + dy * th.cos()) / k;
+            let offs = net.slot_offs_at(e, sc);
+            let (min_o, max_o) = offs.iter().copied().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), o| (lo.min(o), hi.max(o)));
+            min_o.is_finite() && left >= min_o - TRACK_PITCH_M && left <= max_o + TRACK_PITCH_M
+        };
+        match (ea, eb) {
+            (End::Edge { e, x: xa, y: ya }, End::Edge { e: e2, x: xb, y: yb }) if e == e2 && net.edge_ok(e) => {
+                let n = net.edge_recs[e as usize].n();
+                let at = self.join_at;
+                let slot = |k: usize, x: f64, y: f64| {
+                    let s = net.project(e, x, y).0;
+                    let has_join = at[2 * k].is_finite() && at[2 * k + 1].is_finite();
+                    let pt = if has_join { [at[2 * k], at[2 * k + 1]] } else { [x, y] };
+                    // Project `pt` onto `e` so tight-curve sagitta between `(x, y)` and `pt` never biases the picked slot.
+                    let s_pt = if has_join { net.project(e, pt[0], pt[1]).0 } else { s };
+                    (s, self.pointer_slot(e, s_pt, pt).round().clamp(0.0, n as f64 - 1.0) as usize)
+                };
+                let ((sa, from), (sb, to)) = (slot(0, xa, ya), slot(1, xb, yb));
+                let (lo, hi) = (sa.min(sb), sa.max(sb));
+                if n >= 2 && from.abs_diff(to) == 1 {
+                    return Some(self.crossover_ops(e, [sa, sb], [from, to]));
+                }
+                if super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| a < hi && lo < b) {
+                    return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+                }
+                if from == to {
+                    if (sa - sb).abs() < 1e-6 {
+                        return Some(Err(Issue::EdgeLoop { edge: e }));
+                    }
+                    let (mx, my, _) = geom::pos_at(net.edge_pieces(e), (lo + hi) * 0.5);
+                    return Some(Err(Issue::Crossing { e1: e, e2: e, x: mx, y: my, overlap: true }));
+                }
+                None
+            }
+            (End::Edge { e, .. }, other) | (other, End::Edge { e, .. }) if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 => {
+                if station_on(other, e) || free_on_platform(other, e) {
+                    return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+                }
+                None
+            }
+            (End::Node(n), other @ End::Free { .. }) | (other @ End::Free { .. }, End::Node(n)) if net.node_ok(n) => {
+                for &c in net.node_ports[n as usize].ends() {
+                    let e = c >> 1;
+                    if net.edge_ok(e) && net.edge_recs[e as usize].n() >= 2 && free_on_platform(other, e) {
+                        return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+                    }
+                }
+                None
+            }
+            (End::Node(na), End::Node(nb)) if na != nb && net.node_ok(na) && net.node_ok(nb) => {
+                for (st, other) in [(na, nb), (nb, na)] {
+                    if net.platform_len(st) == 0 {
+                        continue;
+                    }
+                    if let Some((e, _)) = net.anchor_of(st) {
+                        if net.edge_ok(e)
+                            && net.edge_recs[e as usize].n() >= 2
+                            && (net.edge_a[e as usize] == other || net.edge_b[e as usize] == other || net.anchor_of(other).is_some_and(|(oe, _)| oe == e))
+                        {
+                            return Some(Err(Issue::CrossoverOnPlatform { edge: e }));
+                        }
+                    }
+                }
+                None
+            }
+            _ => None,
         }
-        Some(self.crossover_ops(e, [sa, sb], [from, to]))
     }
 
-    /// T-5121: validate chainages `clicks` on piece `e` for a manually drawn crossover between `slots[0]` and `slots[1]`.
-    /// Tightness is bounded only by the piece kind's minimum curve radius (`min_radius`), unlike auto-placed crossovers
-    /// (`crossover_span`), which keep `S_LEAST_V` (40 km/h) and prefer full track speed.
+    /// T-5121 / T-5156: validate chainages `clicks` on piece `e` for a manually drawn crossover between `slots[0]` and
+    /// `slots[1]`. Tightness is bounded only by the piece kind's minimum curve radius (`min_radius`), unlike auto-placed
+    /// crossovers (`crossover_span`), which keep `S_LEAST_V` (40 km/h) and prefer full track speed.
     fn manual_crossover_span(&self, e: u32, clicks: [f64; 2], slots: [usize; 2]) -> Result<[f64; 2], Issue> {
         let net = &self.w.net;
         let (refuse, no_room) = (Issue::SplitPoint { edge: e }, Issue::NoRoomForCrossover { edge: e });
@@ -259,18 +336,27 @@ impl TrackApi {
         let least = (4.0 * d * r_min - d * d).max(0.0).sqrt();
         let (lo, hi) = (clicks[0].min(clicks[1]), clicks[0].max(clicks[1]));
         let len = net.edge_len[e as usize];
+        let busy = super::crossovers::busy_spans(net, e, false);
+        if busy.iter().any(|&(a, b)| a < hi && lo < b) {
+            return Err(Issue::CrossoverOnPlatform { edge: e });
+        }
         if lo < SPLIT_ROOM || hi > len - SPLIT_ROOM {
             return Err(refuse);
         }
-        if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < hi && lo < b + 2.0) {
-            return Err(refuse);
-        }
-        if super::crossovers::busy_spans(net, e, false).iter().any(|&(a, b)| a < hi && lo < b) {
+        // the splits snap to a piece's boundary within 2 m: validate post-snap chainages too
+        let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
+        let (lo_at, hi_at) = (at(lo)?, at(hi)?);
+        if busy.iter().any(|&(a, b)| a < hi_at && lo_at < b) {
             return Err(Issue::CrossoverOnPlatform { edge: e });
         }
-        // the splits snap to a piece's boundary within 2 m: the length is the one they leave
-        let at = |s: f64| net.split_plan(e, s).map(|(nd, _, _)| net.project(e, nd.x, nd.y).0);
-        if (at(hi)? - at(lo)?) < least - 1e-6 {
+        if lo_at < SPLIT_ROOM - 1e-6 || hi_at > len - SPLIT_ROOM + 1e-6 {
+            return Err(refuse);
+        }
+        let (span_lo, span_hi) = (lo.min(lo_at), hi.max(hi_at));
+        if net.ramp_spans(e).into_iter().any(|(a, b)| a - 2.0 < span_hi && span_lo < b + 2.0) {
+            return Err(refuse);
+        }
+        if (hi_at - lo_at) < least - 1e-6 {
             return Err(no_room);
         }
         Ok(clicks)
