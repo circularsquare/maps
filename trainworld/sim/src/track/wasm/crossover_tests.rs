@@ -2722,3 +2722,103 @@ fn t5233_terminus_crossover_beats_far_end_loop() {
         );
     }
 }
+
+/// T-5260: manual crossovers right next to an island station fit across spread tapers, loose end nodes, narrowing
+/// nodes, and branch nodes without false `CrossingOverlap` refusals (while same-slot draws are still refused).
+#[test]
+fn t5260_manual_crossover_next_to_island_station_across_end_nodes_and_tapers() {
+    use super::draw::TEMPLATE_ISLAND;
+
+    // 1. Island station near a loose end node: Edge -> Node and Node -> Edge across the spread taper.
+    for reverse in [false, true] {
+        let mut a = api();
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(600.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&q| a.w.net.edge_ok(q)).unwrap();
+        let nb = a.w.net.edge_b[e as usize];
+        // Platform 340..460, spread taper extends toward loose end nb at 600.
+        assert_eq!(a.add_station_as(3, e, 400.0, 0.0, 120, "Term".into(), TEMPLATE_ISLAND, 2, 400.0, 0.0), 0, "{}", a.issues());
+        let st = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).unwrap();
+        assert!(!a.w.net.station_spread(st).unwrap().is_empty(), "island station has spread taper");
+
+        // Same-slot draw to loose end is still refused with CrossingOverlap.
+        if !reverse {
+            a.set_route_pick(&[e as f64, 0.0, 470.0, -1.0, e as f64, 0.0, 600.0, -1.0]);
+            assert_ne!(a.add_route(&[on(e, 470.0, 0.0), node_end(nb, 600.0, 0.0)].concat(), &[], 1, false), 0);
+            assert!(a.issue_kinds().contains("CrossingOverlap"), "same-slot to loose end: {}", a.issue_kinds());
+        }
+
+        let (ends, pick) = if !reverse {
+            ([on(e, 470.0, 0.0), node_end(nb, 600.0, 0.0)].concat(), [e as f64, 0.0, 470.0, -1.0, e as f64, 1.0, 600.0, -1.0])
+        } else {
+            ([node_end(nb, 600.0, 0.0), on(e, 470.0, 0.0)].concat(), [e as f64, 1.0, 600.0, -1.0, e as f64, 0.0, 470.0, -1.0])
+        };
+        a.set_route_pick(&pick);
+        let pv = a.preview_route(&ends, &[], 1, false);
+        assert_eq!(pv[0], 1.0, "reverse={reverse} preview ok: {}", a.issues());
+        a.set_route_pick(&pick);
+        assert_eq!(a.add_route(&ends, &[], 1, false), 0, "reverse={reverse} add_route: {}", a.issues());
+        let xs = singles(&a);
+        assert_eq!(xs.len(), 1, "reverse={reverse}: one crossover single");
+        assert!(a.w.net.is_crossover_single(xs[0]), "reverse={reverse}: recognized crossover");
+        assert_eq!(overlap_count(&a), 0, "reverse={reverse}: zero overlaps");
+        assert!(!a.w.net.station_spread(st).unwrap().is_empty(), "reverse={reverse}: spread preserved");
+    }
+
+    // 2. Island station right next to a narrowing node (2-track -> 1-track tail): crossover to narrowing node fits.
+    let mut b = api();
+    b.set_cash(1e9);
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(600.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&q| b.w.net.edge_ok(q)).unwrap();
+    let nb = b.w.net.edge_b[eb as usize];
+    assert_eq!(b.add_station_as(3, eb, 400.0, 0.0, 120, "Narrow".into(), TEMPLATE_ISLAND, 2, 400.0, 0.0), 0, "{}", b.issues());
+    b.set_route_pick(&[eb as f64, 0.0, 600.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(b.add_route(&[node_end(nb, 600.0, 0.0), free(900.0, 0.0)].concat(), &[], 1, false), 0, "tail: {}", b.issues());
+    b.set_route_pick(&[eb as f64, 0.0, 470.0, -1.0, eb as f64, 1.0, 600.0, -1.0]);
+    assert_eq!(b.add_route(&[on(eb, 470.0, 0.0), node_end(nb, 600.0, 0.0)].concat(), &[], 1, false), 0, "narrowing node: {}", b.issues());
+    let x_singles: Vec<u32> = singles(&b).into_iter().filter(|&s| b.w.net.is_crossover_single(s)).collect();
+    assert_eq!(x_singles.len(), 1, "crossover fitted before narrowing node");
+    assert_eq!(overlap_count(&b), 0);
+
+    // 3. Island station right next to a branch node (2-track continues onto 2-track + 1-track branch splits off):
+    // crossover spanning across the branch node fits cleanly.
+    let mut c = api();
+    c.set_cash(1e9);
+    assert_eq!(c.add_route(&[free(0.0, 0.0), free(1000.0, 0.0)].concat(), &[], 2, false), 0, "{}", c.issues());
+    let ec = (0..c.w.net.edge_count() as u32).find(|&q| c.w.net.edge_ok(q)).unwrap();
+    assert_eq!(c.add_station_as(3, ec, 400.0, 0.0, 120, "Br".into(), TEMPLATE_ISLAND, 2, 400.0, 0.0), 0, "{}", c.issues());
+    // Branch a 1-track siding off slot 0 at s = 510 (inside/right past the spread taper).
+    c.set_route_pick(&[ec as f64, 0.0, 510.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(c.add_route(&[on(ec, 510.0, 0.0), free(800.0, 250.0)].concat(), &[], 1, false), 0, "branch: {}", c.issues());
+    let br_node = node_near(&c, 510.0);
+    let e_left = c.w.net.node_ports[br_node as usize]
+        .ends()
+        .iter()
+        .map(|&p| p >> 1)
+        .find(|&q| c.w.net.edge_recs[q as usize].n() == 2 && c.w.net.node_x[c.w.net.edge_a[q as usize] as usize] < 100.0)
+        .unwrap();
+    let e_right = c.w.net.node_ports[br_node as usize]
+        .ends()
+        .iter()
+        .map(|&p| p >> 1)
+        .find(|&q| c.w.net.edge_recs[q as usize].n() == 2 && q != e_left)
+        .unwrap();
+    // Draw manual crossover from e_left (s = 470, right past platform) across br_node onto e_right (s = 60 -> world x = 570).
+    c.set_route_pick(&[e_left as f64, 0.0, 470.0, -1.0, e_right as f64, 1.0, 60.0, -1.0]);
+    assert_eq!(c.add_route(&[on(e_left, 470.0, 0.0), on(e_right, 570.0, 0.0)].concat(), &[], 1, false), 0, "across branch node: {}", c.issues());
+    let cxo: Vec<u32> = singles(&c).into_iter().filter(|&s| c.w.net.is_crossover_single(s)).collect();
+    assert_eq!(cxo.len(), 1, "crossover fitted across branch node");
+    assert_eq!(overlap_count(&c), 0);
+
+    // 4. Node -> Node crossover between two loose end nodes on a standalone 2-track segment.
+    let mut d = api();
+    d.set_cash(1e9);
+    assert_eq!(d.add_route(&[free(0.0, 0.0), free(120.0, 0.0)].concat(), &[], 2, false), 0, "{}", d.issues());
+    let ed = (0..d.w.net.edge_count() as u32).find(|&q| d.w.net.edge_ok(q)).unwrap();
+    let (da, db) = (d.w.net.edge_a[ed as usize], d.w.net.edge_b[ed as usize]);
+    d.set_route_pick(&[ed as f64, 0.0, 0.0, -1.0, ed as f64, 1.0, 120.0, -1.0]);
+    assert_eq!(d.add_route(&[node_end(da, 0.0, 0.0), node_end(db, 120.0, 0.0)].concat(), &[], 1, false), 0, "node->node loose: {}", d.issues());
+    assert_eq!(singles(&d).len(), 1);
+    assert!(d.w.net.is_crossover_single(singles(&d)[0]));
+    assert_eq!(overlap_count(&d), 0);
+}

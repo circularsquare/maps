@@ -235,10 +235,10 @@ impl TrackApi {
         self.route_op_ramped(ends, pis, tracks)
     }
 
-    /// T-5121 Stage 3: step a full `n`-track bundle (`n >= 2`) from `(e, w)` across its endpoint node onto the unique
-    /// continuing `n`-track piece of the same family (through plain joints and existing crossover nodes, skipping
-    /// crossover singles and stopping at stations or junctions). Returns `(next_e, next_w, slot_map)` where
-    /// `slot_map[s]` is the slot on `next_e` that slot `s` of `e` continues onto.
+    /// T-5121 Stage 3 / T-5260: step a full `n`-track bundle (`n >= 2`) from `(e, w)` across its endpoint node onto the
+    /// unique continuing `n`-track piece of the same family (through plain joints, existing crossover nodes, and branch
+    /// nodes where a single-track siding splits off, stopping at stations or multi-way junctions). Returns
+    /// `(next_e, next_w, slot_map)` where `slot_map[s]` is the slot on `next_e` that slot `s` of `e` continues onto.
     fn bundle_step(net: &Network, e: u32, w: u32) -> Option<(u32, u32, Vec<usize>)> {
         if !net.edge_ok(e) {
             return None;
@@ -255,20 +255,97 @@ impl TrackApi {
         let mut target: Option<(u32, u32)> = None;
         let mut map = Vec::with_capacity(n);
         let mut seen = vec![false; n];
+        let mut strict_ok = true;
         for s in 0..n {
-            let (oe, ow, os) = net.track_on_past_crossover(e, w as usize, s)?;
+            let Some((oe, ow, os)) = net.track_on_past_crossover(e, w as usize, s) else {
+                strict_ok = false;
+                break;
+            };
             if oe == e || !net.edge_ok(oe) || net.edge_recs[oe as usize].n() as usize != n || net.edge_kind[oe as usize].spec().family != fam || os >= n || seen[os] {
-                return None;
+                strict_ok = false;
+                break;
             }
             match target {
                 None => target = Some((oe, ow as u32)),
                 Some((te, tw)) if te == oe && tw == ow as u32 => {}
-                _ => return None,
+                _ => {
+                    strict_ok = false;
+                    break;
+                }
             }
             seen[os] = true;
             map.push(os);
         }
-        target.map(|(oe, ow)| (oe, ow, map))
+        if strict_ok {
+            return target.map(|(oe, ow)| (oe, ow, map));
+        }
+        // Fallback when a 1-track branch shares a slot at `node`: accept the unique same-count, same-family piece on
+        // the opposite side if every slot of `(e, w)` maps cleanly to a distinct slot on it.
+        let p = &net.node_ports[node as usize];
+        let j = p.find(e, w)?;
+        let mut cand: Option<(u32, u32)> = None;
+        for q in 0..p.n as usize {
+            if p.side[q] == p.side[j] {
+                continue;
+            }
+            let (oe, ow) = (p.end[q] >> 1, p.end[q] & 1);
+            if oe == e || !net.edge_ok(oe) || net.edge_recs[oe as usize].n() as usize != n || net.edge_kind[oe as usize].spec().family != fam {
+                continue;
+            }
+            if cand.is_some() {
+                return None;
+            }
+            cand = Some((oe, ow));
+        }
+        let (oe, ow) = cand?;
+        let mut map = Vec::with_capacity(n);
+        let mut seen = vec![false; n];
+        let recs = net.edge_recs[e as usize].recs();
+        let target_end = oe << 1 | ow;
+        for s in 0..n {
+            let os = if recs[s].join[w as usize].is_link() {
+                let mut found = None;
+                for (o, slot) in net.linked_ends(e << 1 | w, s) {
+                    if o == target_end {
+                        if found.is_some() {
+                            return None;
+                        }
+                        found = Some(slot);
+                    }
+                }
+                found?
+            } else if w != ow {
+                s
+            } else {
+                n - 1 - s
+            };
+            if os >= n || seen[os] {
+                return None;
+            }
+            seen[os] = true;
+            map.push(os);
+        }
+        Some((oe, ow, map))
+    }
+
+    /// T-5260: chainage `SPLIT_ROOM` inward from end `w` (0 = a, 1 = b) of piece `e`, nudged past any piece boundary
+    /// that `split_plan` would snap back into the forbidden `SPLIT_ROOM` margin.
+    fn inward_split_s(net: &Network, e: u32, w: u32) -> Option<f64> {
+        let len = net.edge_len[e as usize];
+        if len <= 2.0 * SPLIT_ROOM {
+            return None;
+        }
+        let mut s = if w == 0 { SPLIT_ROOM } else { len - SPLIT_ROOM };
+        for p in net.edge_pieces(e) {
+            for b in [p.s0, p.s0 + p.len] {
+                if w == 0 && b < SPLIT_ROOM && (s - b).abs() < 2.0 {
+                    s = s.max(b + 2.05);
+                } else if w == 1 && b > len - SPLIT_ROOM && (s - b).abs() < 2.0 {
+                    s = s.min(b - 2.05);
+                }
+            }
+        }
+        (s >= SPLIT_ROOM && s <= len - SPLIT_ROOM).then_some(s)
     }
 
     /// T-5121 Stage 3: if `(e, w)` meets a through station node, find the continuing same-count piece on the opposite
@@ -395,6 +472,40 @@ impl TrackApi {
                 None
             }
         };
+        let pick_on_end_node = |k: usize, host_e: u32, host_w: u32| -> Option<usize> {
+            let pk = self.pick_at[k]?;
+            if pk.piece == host_e {
+                return net.edge_recs[host_e as usize].slot_of(pk.key).map(|s| s as usize);
+            }
+            if !net.edge_ok(pk.piece) {
+                return None;
+            }
+            let node = net.end_node(host_e, host_w);
+            let pw = if net.edge_a[pk.piece as usize] == node {
+                0u32
+            } else if net.edge_b[pk.piece as usize] == node {
+                1u32
+            } else {
+                return None;
+            };
+            let p_slot = net.edge_recs[pk.piece as usize].slot_of(pk.key)? as usize;
+            let host_end = host_e << 1 | host_w;
+            if net.edge_recs[pk.piece as usize].recs()[p_slot].join[pw as usize].is_link() {
+                let mut found = None;
+                for (o, s) in net.linked_ends(pk.piece << 1 | pw, p_slot) {
+                    if o == host_end {
+                        if found.is_some() {
+                            return None;
+                        }
+                        found = Some(s);
+                    }
+                }
+                found
+            } else {
+                net.track_partner(pk.piece, pw as usize, p_slot)
+                    .and_then(|(oe, ow, os)| (oe == host_e && ow as u32 == host_w).then_some(os))
+            }
+        };
         let invert_map = |m: &[usize]| -> Vec<usize> {
             let mut inv = vec![0usize; m.len()];
             for (i, &j) in m.iter().enumerate() {
@@ -457,15 +568,24 @@ impl TrackApi {
             End::Node(na) if net.node_ok(na) && net.platform_len(na) == 0 => {
                 for &c in net.node_ports[na as usize].ends() {
                     let (e, w) = (c >> 1, c & 1);
-                    let Some((outer_e, outer_w, host_to_outer)) = Self::bundle_step(net, e, w) else { continue };
-                    let outer_to_host = invert_map(&host_to_outer);
-                    let sl0 = pick_on_node(0, e, outer_e, &outer_to_host);
-                    starts.push((
-                        e,
-                        w == 0,
-                        net.edge_len[e as usize],
-                        StartKind::Node { node: na, outer_e, outer_w, host_to_outer, outer_to_host, slot: sl0 },
-                    ));
+                    if !net.edge_ok(e) || net.edge_recs[e as usize].n() < 2 {
+                        continue;
+                    }
+                    if let Some((outer_e, outer_w, host_to_outer)) = Self::bundle_step(net, e, w) {
+                        let outer_to_host = invert_map(&host_to_outer);
+                        let sl0 = pick_on_node(0, e, outer_e, &outer_to_host);
+                        starts.push((
+                            e,
+                            w == 0,
+                            net.edge_len[e as usize],
+                            StartKind::Node { node: na, outer_e, outer_w, host_to_outer, outer_to_host, slot: sl0 },
+                        ));
+                    } else if let Some(s_in) = Self::inward_split_s(net, e, w) {
+                        let sl0 = pick_on_end_node(0, e, w);
+                        let len = net.edge_len[e as usize];
+                        let first_len = if w == 0 { len - s_in } else { s_in };
+                        starts.push((e, w == 0, first_len, StartKind::Split { edge: e, s: s_in, slot: sl0 }));
+                    }
                 }
             }
             _ => return None,
@@ -514,15 +634,24 @@ impl TrackApi {
                         let single_seg = segs.len() == 1;
                         let last_seg = segs.last_mut().unwrap();
                         let seg_len = if single_seg {
-                            // Node -> Edge on the same piece
-                            if cur_fwd {
-                                last_seg.s0 = 0.0;
-                                last_seg.s1 = sb;
-                                sb
-                            } else {
-                                last_seg.s0 = sb;
-                                last_seg.s1 = len;
-                                len - sb
+                            match &start_kind {
+                                StartKind::Split { s: sa, .. } => {
+                                    last_seg.fwd = *sa <= sb;
+                                    last_seg.s0 = sa.min(sb);
+                                    last_seg.s1 = sa.max(sb);
+                                    (sb - *sa).abs()
+                                }
+                                StartKind::Node { .. } => {
+                                    if cur_fwd {
+                                        last_seg.s0 = 0.0;
+                                        last_seg.s1 = sb;
+                                        sb
+                                    } else {
+                                        last_seg.s0 = sb;
+                                        last_seg.s1 = len;
+                                        len - sb
+                                    }
+                                }
                             }
                         } else if cur_fwd {
                             last_seg.s0 = 0.0;
@@ -552,6 +681,42 @@ impl TrackApi {
                                 slot_map: outer1_to_host,
                             });
                             reached = Some((acc_len, end1, sl1));
+                        } else if let Some(s_in) = Self::inward_split_s(net, cur_e, cur_fwd as u32) {
+                            let sl1 = pick_on_end_node(1, cur_e, cur_fwd as u32);
+                            let len = net.edge_len[cur_e as usize];
+                            let single_seg = segs.len() == 1;
+                            let last_seg = segs.last_mut().unwrap();
+                            let seg_len = if single_seg {
+                                match &start_kind {
+                                    StartKind::Split { s: sa, .. } => {
+                                        last_seg.fwd = *sa <= s_in;
+                                        last_seg.s0 = sa.min(s_in);
+                                        last_seg.s1 = sa.max(s_in);
+                                        (s_in - *sa).abs()
+                                    }
+                                    StartKind::Node { .. } => {
+                                        if cur_fwd {
+                                            last_seg.s0 = 0.0;
+                                            last_seg.s1 = s_in;
+                                            s_in
+                                        } else {
+                                            last_seg.s0 = s_in;
+                                            last_seg.s1 = len;
+                                            len - s_in
+                                        }
+                                    }
+                                }
+                            } else if cur_fwd {
+                                last_seg.s0 = 0.0;
+                                last_seg.s1 = s_in;
+                                acc_len - len + s_in
+                            } else {
+                                last_seg.s0 = s_in;
+                                last_seg.s1 = len;
+                                acc_len - s_in
+                            };
+                            let end1 = sl1.map(|slot| super::crossovers::XoEnd::Split { edge: cur_e, s: s_in, slot });
+                            reached = Some((seg_len, end1, sl1));
                         } else {
                             break;
                         }
