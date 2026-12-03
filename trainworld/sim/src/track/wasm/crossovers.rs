@@ -3371,45 +3371,336 @@ impl TrackApi {
         }
         r
     }
+}
 
-    /// T-5049, T-5238: clean up unused blueprint facing scissors crossovers at `stations` when `upgrades::TERMINAL`
-    /// is turned off.
-    pub(super) fn plan_terminal_scissors_cleanup(&mut self, base_ops: &[Op], stations: &[u32]) -> Vec<Op> {
-        let mut extra_ops: Vec<Op> = vec![];
-        if !self.turnbacks_enabled() || base_ops.is_empty() {
-            return extra_ops;
+/// T-5350: alternate platform & opposing crossover leg at a 2-platform `TERMINAL` terminus with a two-way (scissors) crossover.
+pub(super) struct TerminalAlt {
+    pub station: u32,
+    pub alt_track: crate::track::compile::TrackId,
+    pub rows: Vec<[f64; super::runrows::ROW]>,
+}
+
+impl TrackApi {
+    /// T-5350: single source of truth for a live rail/tram line's alternate platform & opposing crossover leg at any
+    /// 2-platform `TERMINAL` terminus that has two opposing crossovers (scissors) on its arrival side. Used by both
+    /// `line_run_rows` (map drawing) and `station_picture` (platform badges).
+    pub(super) fn terminal_alt_ends(&self, id: u32) -> Vec<TerminalAlt> {
+        let net = &self.w.net;
+        let rail = net.line_bus.get(id as usize).map_or(true, |b| b.is_none())
+            && net.line_ferry.get(id as usize).map_or(true, |f| f.is_none());
+        let Some(ls) = self.drawn_run(id, 0).filter(|_| rail && self.drawn_run(id, 1).is_some()) else {
+            return vec![];
+        };
+        if ls.kind == crate::track::net::LoopKind::Circle || ls.runs.len() < 2 {
+            return vec![];
         }
-        let mut old_xos: Vec<u32> = vec![];
-        for l in 0..self.w.net.line_count() as u32 {
-            if !self.w.net.line_ok(l) || self.w.net.is_bus(l) || self.w.net.is_ferry(l) {
+        let (r0, r1) = (&ls.runs[0], &ls.runs[1]);
+        if r0.segs.is_empty() || r1.segs.is_empty() {
+            return vec![];
+        }
+        let runs_on = |from: &crate::track::service::Run, to: &crate::track::service::Run| match (from.segs.last(), to.segs.first()) {
+            (Some(&x), Some(&y)) => from.nodes.last() == to.nodes.first() && !net.d_turns_back(x, y),
+            _ => false,
+        };
+        let p0 = r0.piece_path(net);
+        let p1 = r1.piece_path(net);
+        if p0.is_empty() || p1.is_empty() {
+            return vec![];
+        }
+        let mut used_edge_keys: Vec<(u32, u8)> = Vec::with_capacity(p0.len() + p1.len());
+        let mut used_edges: Vec<u32> = Vec::with_capacity(p0.len() + p1.len());
+        for &p in p0.iter().chain(&p1) {
+            let e = path_edge(p);
+            let k = path_key(p);
+            if !used_edge_keys.contains(&(e, k)) {
+                used_edge_keys.push((e, k));
+            }
+            if !used_edges.contains(&e) {
+                used_edges.push(e);
+            }
+        }
+        let last_stretch = r0.stop_idx.len().saturating_sub(2) as u32;
+        let mut out = vec![];
+        let ends = [
+            (!runs_on(r0, r1), r0.nodes.last().copied(), *p0.last().unwrap(), *p1.first().unwrap(), last_stretch),
+            (!runs_on(r1, r0), r1.nodes.last().copied(), *p1.last().unwrap(), *p0.first().unwrap(), 0u32),
+        ];
+        for (reverses, station_opt, p_arr, p_dep, stretch) in ends {
+            let Some(station) = station_opt.filter(|_| reverses) else { continue };
+            if net.station_upgrades(station) & crate::track::upgrades::TERMINAL == 0 {
                 continue;
             }
-            for need in self.turnback_needs(l) {
-                if !stations.contains(&need.station) {
+            let e_stub = path_edge(p_arr);
+            if path_edge(p_dep) != e_stub
+                || path_key(p_dep) != path_key(p_arr)
+                || !net.edge_ok(e_stub)
+                || net.edge_tracks[e_stub as usize] < 2
+            {
+                continue;
+            }
+            let recs = &net.edge_recs[e_stub as usize];
+            let Some(slot_used) = recs.slot_of(path_key(p_arr)).map(|s| s as usize) else { continue };
+            let Some((arr_s, arr_fwd)) = arrival_side(net, station, e_stub, path_dir(p_arr)) else { continue };
+            let ways = net.slot_ways(e_stub);
+            let partner_slot = recs.recs()[slot_used]
+                .partner
+                .and_then(|pk| recs.slot_of(pk))
+                .map(|s| s as usize);
+            let mut best: Option<(usize, crate::track::compile::TrackId, (u32, u32, u32, [usize; 2]), (u32, u32, u32, [usize; 2]))> = None;
+            for s in 0..ways.len() {
+                if s == slot_used || ways[s] != 3 {
                     continue;
                 }
-                for (e, s, fwd, slots) in self.turnback_sides(&need) {
-                    if let Some(xo) = self.crossover_on_side_dir(need.station, e, s, fwd, slots, Some(true)) {
-                        if self.is_blueprint_turnback(xo) && !old_xos.contains(&xo) {
-                            old_xos.push(xo);
+                let key_alt = recs.recs()[s].key;
+                let Some(t_alt) = net.piece_tracks(e_stub).find(|&t| net.track(t).key == key_alt) else { continue };
+                if net.platform_on(station, t_alt).is_none() {
+                    continue;
+                }
+                let Some(xo_trail) = crossover_on_side_info_net(net, station, e_stub, arr_s, arr_fwd, [slot_used, s], Some(false)) else {
+                    continue;
+                };
+                let Some(xo_face) = crossover_on_side_info_net(net, station, e_stub, arr_s, arr_fwd, [slot_used, s], Some(true)) else {
+                    continue;
+                };
+                let is_better = match best {
+                    None => true,
+                    Some((prev_s, ..)) => {
+                        let p_new = partner_slot == Some(s);
+                        let p_old = partner_slot == Some(prev_s);
+                        (p_new && !p_old) || (p_new == p_old && s.abs_diff(slot_used) < prev_s.abs_diff(slot_used))
+                    }
+                };
+                if is_better {
+                    best = Some((s, t_alt, xo_trail, xo_face));
+                }
+            }
+            let Some((slot_alt, alt_track, xo_trail, xo_face)) = best else { continue };
+            let mut rows: Vec<[f64; super::runrows::ROW]> = vec![];
+            let push_piece_row = |rows: &mut Vec<[f64; super::runrows::ROW]>, pe: u32, slot: usize, w0: f64, w1: f64, dir: u32| {
+                let Some(key) = net.edge_recs.get(pe as usize).and_then(|r| r.recs().get(slot)).map(|r| r.key) else {
+                    return;
+                };
+                let tracks: Vec<crate::track::compile::TrackId> = net.piece_tracks(pe).collect();
+                let Some(at) = tracks.iter().position(|&t| net.track(t).key == key) else { return };
+                rows.push([pe as f64, at as f64, w0.clamp(0.0, 1.0), w1.clamp(0.0, 1.0), dir as f64, stretch as f64, -1.0]);
+            };
+            // Step A: walk from `station` along the arrival side on `slot_alt` until past both opposing crossover hosts.
+            let (mut cur_e, mut cur_fwd, mut cur_slots) = (e_stub, arr_fwd, [slot_used, slot_alt]);
+            let (mut seen_trail, mut seen_face) = (false, false);
+            let mut seen_walk = vec![e_stub];
+            for _ in 0..WALK_LEGS {
+                let (w0, w1) = if cur_e == e_stub {
+                    if let Some((ae, mid)) = net.anchor_of(station).filter(|&(ae, _)| ae == e_stub) {
+                        let half = net.platform_len(station) as f64 * 0.5;
+                        let len = net.edge_len[ae as usize].max(1e-9);
+                        if cur_fwd {
+                            (((mid - half).max(0.0)) / len, 1.0)
+                        } else {
+                            (0.0, ((mid + half).min(len)) / len)
+                        }
+                    } else {
+                        (0.0, 1.0)
+                    }
+                } else {
+                    (0.0, 1.0)
+                };
+                if let Some(key_alt) = net.edge_recs.get(cur_e as usize).and_then(|r| r.recs().get(cur_slots[1])).map(|r| r.key) {
+                    if !used_edge_keys.contains(&(cur_e, key_alt)) {
+                        let dir = if cur_fwd { 0 } else { 1 };
+                        push_piece_row(&mut rows, cur_e, cur_slots[1], w0, w1, dir);
+                    }
+                }
+                if cur_e == xo_trail.1 {
+                    seen_trail = true;
+                }
+                if cur_e == xo_face.1 {
+                    seen_face = true;
+                }
+                if seen_trail && seen_face {
+                    break;
+                }
+                let Some((oe, ow, nslots)) = pair_on(net, cur_e, cur_fwd as u32, cur_slots) else { break };
+                if seen_walk.contains(&oe) {
+                    break;
+                }
+                seen_walk.push(oe);
+                cur_e = oe;
+                cur_fwd = ow == 0;
+                cur_slots = nslots;
+            }
+            // Step B: continuing half-platform stub at a through node station (non-anchor).
+            if net.anchor_of(station).is_none() && net.node_ports[station as usize].n >= 2 {
+                let st_w = if net.edge_a[e_stub as usize] == station { 0 } else { 1 };
+                if let Some((e2, w2, s2)) = net.track_on_past_crossover(e_stub, st_w, slot_alt) {
+                    if net.edge_ok(e2) {
+                        let half = net.platform_len(station) as f64 * 0.5;
+                        let f = (half / net.edge_len[e2 as usize].max(1e-9)).clamp(0.0, 1.0);
+                        let (w0, w1) = if w2 == 0 { (0.0, f) } else { (1.0 - f, 1.0) };
+                        push_piece_row(&mut rows, e2, s2, w0, w1, if w2 == 0 { 0 } else { 1 });
+                    }
+                }
+            }
+            // Step C: any opposing crossover leg not already traversed by `r0` or `r1`.
+            for xo in [xo_trail.0, xo_face.0] {
+                if net.edge_ok(xo) && !used_edges.contains(&xo) {
+                    rows.push([xo as f64, 0.0, 0.0, 1.0, 0.0, stretch as f64, -1.0]);
+                }
+            }
+            out.push(TerminalAlt { station, alt_track, rows });
+        }
+        out
+    }
+
+    /// T-5049, T-5350: when `upgrades::TERMINAL` is turned on at `stations`, lay the opposing (facing) crossover leg
+    /// of the two-way (scissors) crossover for any open rail/tram line already terminating there (built on built
+    /// station+track, blueprint on blueprint, degrading cleanly if room only allows one leg); when turned off, clean up
+    /// any unused blueprint facing crossovers.
+    pub(super) fn plan_terminal_scissors_ops(
+        &mut self,
+        base_ops: &[Op],
+        stations: &[u32],
+        on: bool,
+    ) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<((u32, u32), TurnbackRecord)>) {
+        let mut extra_ops: Vec<Op> = vec![];
+        let mut alloc_nodes: Vec<u32> = vec![];
+        let mut alloc_edges: Vec<u32> = vec![];
+        let mut placed: Vec<((u32, u32), TurnbackRecord)> = vec![];
+        if !self.turnbacks_enabled() || base_ops.is_empty() {
+            return (extra_ops, alloc_nodes, alloc_edges, placed);
+        }
+        if !on {
+            let mut old_xos: Vec<u32> = vec![];
+            for l in 0..self.w.net.line_count() as u32 {
+                if !self.w.net.line_ok(l) || self.w.net.is_bus(l) || self.w.net.is_ferry(l) {
+                    continue;
+                }
+                for need in self.turnback_needs(l) {
+                    if !stations.contains(&need.station) {
+                        continue;
+                    }
+                    for (e, s, fwd, slots) in self.turnback_sides(&need) {
+                        if let Some(xo) = self.crossover_on_side_dir(need.station, e, s, fwd, slots, Some(true)) {
+                            if self.is_blueprint_turnback(xo) && !old_xos.contains(&xo) {
+                                old_xos.push(xo);
+                            }
                         }
                     }
                 }
             }
+            if old_xos.is_empty() {
+                return (extra_ops, alloc_nodes, alloc_edges, placed);
+            }
+            let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.to_vec()) };
+            let Ok(base_inv) = self.w.sketch(base_op, false) else {
+                return (extra_ops, alloc_nodes, alloc_edges, placed);
+            };
+            let mut sketched: Vec<Op> = vec![base_inv];
+            self.sketch_cleanup_turnbacks(&old_xos, None, &mut sketched, &mut extra_ops);
+            for inv in sketched.into_iter().rev() {
+                self.w.unsketch(inv);
+            }
+            return (extra_ops, alloc_nodes, alloc_edges, placed);
         }
-        if old_xos.is_empty() {
-            return extra_ops;
+        let line_ids: Vec<u32> = (0..self.w.net.line_count() as u32)
+            .filter(|&l| self.w.net.line_ok(l) && !self.w.net.is_bus(l) && !self.w.net.is_ferry(l))
+            .collect();
+        let has_cand = line_ids.iter().any(|&l| {
+            self.turnback_needs(l).into_iter().any(|n| stations.contains(&n.station))
+        });
+        if !has_cand {
+            return (extra_ops, alloc_nodes, alloc_edges, placed);
         }
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.to_vec()) };
         let Ok(base_inv) = self.w.sketch(base_op, false) else {
-            return extra_ops;
+            return (extra_ops, alloc_nodes, alloc_edges, placed);
         };
         let mut sketched: Vec<Op> = vec![base_inv];
-        self.sketch_cleanup_turnbacks(&old_xos, None, &mut sketched, &mut extra_ops);
+        for l in line_ids {
+            let needs: Vec<TurnNeed> = self
+                .turnback_needs(l)
+                .into_iter()
+                .filter(|n| stations.contains(&n.station))
+                .collect();
+            if needs.is_empty() {
+                continue;
+            }
+            let shares = self.w.net.line_shares(l);
+            let mut laid_primary = false;
+            for mut need in needs {
+                let st_built = self.w.net.station_built(need.station);
+                if let Some((ae, _)) = self.w.net.anchor_of(need.station) {
+                    need.edge = ae;
+                } else if !self.w.net.edge_ok(need.edge)
+                    || (self.w.net.edge_a[need.edge as usize] != need.station
+                        && self.w.net.edge_b[need.edge as usize] != need.station)
+                {
+                    if let Some(live) = self.turnback_needs(l).into_iter().find(|n| n.station == need.station) {
+                        need.edge = live.edge;
+                    }
+                }
+                let cap = self.terminal_scissors_cap(&need);
+                let sides = self.turnback_sides(&need);
+                let has_arr_primary = !sides.is_empty() && {
+                    let (e0, s0, fwd0, slots0) = sides[0];
+                    self.crossover_on_side_dir(need.station, e0, s0, fwd0, slots0, Some(false)).is_some()
+                };
+                if !has_arr_primary && !self.has_physical_tail_turn(&need) && self.existing_far_tail_crossover(&need).is_none() {
+                    if let Some(pt) = self.plan_turnback_ops(&need, false, st_built, cap) {
+                        match self.sketch_turnback_for_shares(pt.ops.clone(), &shares) {
+                            Ok(inv) => {
+                                sketched.push(inv);
+                                extra_ops.extend(pt.ops);
+                                alloc_nodes.extend(pt.nodes);
+                                alloc_edges.extend(pt.edges);
+                                placed.push((pt.key, pt.record));
+                                laid_primary = true;
+                            }
+                            Err(_) => self.release(&pt.nodes, &pt.edges),
+                        }
+                    }
+                }
+                let mut need2 = need;
+                if let Some((ae, _)) = self.w.net.anchor_of(need2.station) {
+                    need2.edge = ae;
+                } else if !self.w.net.edge_ok(need2.edge)
+                    || (self.w.net.edge_a[need2.edge as usize] != need2.station
+                        && self.w.net.edge_b[need2.edge as usize] != need2.station)
+                {
+                    let p = &self.w.net.node_ports[need2.station as usize];
+                    if let Some(ne) = (0..p.n as usize)
+                        .map(|j| p.end[j] >> 1)
+                        .find(|&e| self.w.net.edge_ok(e) && self.w.net.edge_tracks[e as usize] >= 2)
+                    {
+                        need2.edge = ne;
+                    }
+                }
+                if let Some(pt2) = self.plan_turnback_ops(&need2, true, st_built, cap) {
+                    match self.sketch_turnback_for_shares(pt2.ops.clone(), &shares) {
+                        Ok(inv) => {
+                            sketched.push(inv);
+                            extra_ops.extend(pt2.ops);
+                            alloc_nodes.extend(pt2.nodes);
+                            alloc_edges.extend(pt2.edges);
+                            placed.push((pt2.key, pt2.record));
+                        }
+                        Err(_) => self.release(&pt2.nodes, &pt2.edges),
+                    }
+                }
+            }
+            if laid_primary {
+                let rr_ops = self.reroute_share_real_loop(l, &[]);
+                if !rr_ops.is_empty() {
+                    if let Ok(inv) = self.w.sketch(Op::Batch(rr_ops.clone()), false) {
+                        sketched.push(inv);
+                        extra_ops.extend(rr_ops);
+                    }
+                }
+            }
+        }
         for inv in sketched.into_iter().rev() {
             self.w.unsketch(inv);
         }
-        extra_ops
+        (extra_ops, alloc_nodes, alloc_edges, placed)
     }
 
     /// T-5049: convert old saves (`level <= save::OLD_TURNBACKS`) free at load by laying built turnback crossovers

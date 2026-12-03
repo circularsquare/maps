@@ -22,7 +22,7 @@ impl TrackApi {
         if bit == upgrades::PASSING {
             return if on { self.add_passing_tracks(nodes) } else { self.refuse(Issue::PassingHere { node: nodes.first().copied().unwrap_or(u32::MAX) }) };
         }
-        let (mut ops, mut built) = (vec![], false);
+        let (mut ops, mut built, mut quoted) = (vec![], false, 0.0);
         for node in self.stop_nodes(nodes) {
             let Some(mut d) = self.w.net.station_data(node) else { return self.refuse(Issue::NoSuchNode { node }) };
             // T-3332: a one-track station has no terminal
@@ -40,7 +40,12 @@ impl TrackApi {
             }
             let ups = if on { d.upgrades | bit } else { d.upgrades & !bit };
             if ups != d.upgrades {
-                built |= d.built;
+                if d.built {
+                    built = true;
+                    if on {
+                        quoted += self.node_upgrade_price(node, bit);
+                    }
+                }
                 d.upgrades = ups;
                 ops.push(Op::Station { node, data: Some(d) });
             }
@@ -50,14 +55,41 @@ impl TrackApi {
             self.issues.clear();
             return 1;
         }
-        // T-5049, T-5238: turning Terminal off cleans up unused blueprint scissors; turning it on never lays an
-        // unsolicited crossover blueprint (a station with Terminal gets its 2nd scissors when a line is edited there).
-        if !on && bit == upgrades::TERMINAL && self.turnbacks_enabled() {
+        // T-5049, T-5350: turning Terminal on lays the opposing crossover of the two-way (scissors) crossover
+        // for any line already terminating here (built on built station+track at the quoted upgrade price,
+        // blueprint on blueprint, degrading cleanly if room only allows one leg); turning it off cleans up
+        // unused blueprint facing crossovers.
+        if bit == upgrades::TERMINAL && self.turnbacks_enabled() {
             let stops = self.stop_nodes(nodes);
-            ops.extend(self.plan_terminal_scissors_cleanup(&ops, &stops));
+            let (extra_ops, alloc_nodes, alloc_edges, placed) = self.plan_terminal_scissors_ops(&ops, &stops, on);
+            if !extra_ops.is_empty() {
+                let mut all = ops.clone();
+                all.extend(extra_ops);
+                let r = if built {
+                    self.run_priced(Op::Batch(all), quoted, true)
+                } else {
+                    self.run_free(Op::Batch(all), false)
+                };
+                if r == 0 {
+                    for (k, rec) in placed {
+                        self.placed_turnbacks.insert(k, rec);
+                    }
+                    return 0;
+                }
+                self.release(&alloc_nodes, &alloc_edges);
+                if self.money_short.is_some() {
+                    return r;
+                }
+            }
         }
         let op = if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) };
         if built { self.run_charged(op) } else { self.run(op) }
+    }
+
+    fn node_upgrade_price(&self, node: u32, bit: u8) -> f64 {
+        let net = &self.w.net;
+        let i = node as usize;
+        upgrades::price(bit, net.node_level[i], net.water_mask.is_water(net.node_x[i], net.node_y[i]), net.node_price_kind(node))
     }
 
     /// One upgrade's price at a station, US$M (0 for no station): at each of its stop nodes, as `set_station_upgrade`
@@ -67,16 +99,12 @@ impl TrackApi {
         if bit == upgrades::PASSING {
             return self.passing_cost(&[node]);
         }
-        let net = &self.w.net;
-        if !net.is_station(node) {
+        if !self.w.net.is_station(node) {
             return 0.0;
         }
         self.stop_nodes(&[node])
             .into_iter()
-            .map(|n| {
-                let i = n as usize;
-                upgrades::price(bit, net.node_level[i], net.water_mask.is_water(net.node_x[i], net.node_y[i]), net.node_price_kind(n))
-            })
+            .map(|n| self.node_upgrade_price(n, bit))
             .sum()
     }
 

@@ -1290,8 +1290,9 @@ fn t5049_old_save_loads_with_free_built_turnbacks() {
     assert!(!b.line_broken(l), "line runs over the newly laid built crossovers");
 }
 
-/// T-5049: buying Terminal on a built station lays the 2nd (facing) crossover as blueprint (never free built),
-/// charges only the quoted upgrade price, keeps the line running, and turning Terminal off cleans up the blueprint scissors.
+/// T-5049, T-5350: buying Terminal on a built station builds the 2nd (facing) crossover on built host track
+/// (never leaving an unsolicited blueprint), charges only the quoted upgrade price, keeps the line running,
+/// draws the line onto both platforms + both crossover legs, and turning Terminal off leaves built crossovers intact.
 #[test]
 fn t5049_terminal_upgrade_on_built_station_is_blueprint_not_free() {
     let mut a = api();
@@ -1315,12 +1316,12 @@ fn t5049_terminal_upgrade_on_built_station_is_blueprint_not_free() {
     let spent = cash0 - a.cash();
     assert!((spent - quoted).abs() < 1e-3, "charged {spent} vs quoted {quoted}");
     let after_xs = singles(&a);
-    assert_eq!(after_xs.len(), 2, "T-5238: no unsolicited crossover blueprint laid on Terminal upgrade");
+    assert_eq!(after_xs.len(), 3, "T-5350: Terminal upgrade builds 2nd opposing crossover at E (1 at W + 2 scissors at E)");
     assert!(after_xs.iter().all(|&s| a.w.net.edge_built[s as usize]), "no blueprint crossovers left on built track");
     assert!(a.w.svc.lines[l as usize].ok && a.w.svc.lines[l as usize].running, "built line keeps running");
 
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
-    assert_eq!(singles(&a).len(), 2, "existing built crossovers untouched when Terminal turned off");
+    assert_eq!(singles(&a).len(), 3, "existing built crossovers untouched when Terminal turned off");
 }
 
 /// T-5049: a line that already has an unfixed tight terminus (no room for a crossover) is NOT blocked from
@@ -3052,4 +3053,184 @@ fn t5294_no_cross_corridor_auto_xo_and_multi_line_terminus_paired_track() {
     assert_eq!(b.remove_line(en), 0, "{}", b.issues());
     assert_eq!(singles(&b).len(), 2, "removing EN cleans up unused facing and Mid blueprint crossovers");
     assert!(!b.line_broken(wn));
+}
+
+/// Unpack the optional 4th (`extra`) block from `line_run_rows` into `[piece, track, w0, w1, dir, stretch, pair]` rows.
+fn run_rows_extra(rr: &[f64]) -> Vec<Vec<f64>> {
+    use super::runrows::ROW;
+    if rr.is_empty() {
+        return vec![];
+    }
+    let mut at = 1usize;
+    for _ in 0..3 {
+        let n = rr[at] as usize;
+        at += 1 + n * ROW;
+    }
+    if at >= rr.len() {
+        return vec![];
+    }
+    let n = rr[at] as usize;
+    rr[at + 1..at + 1 + n * ROW].chunks(ROW).map(|c| c.to_vec()).collect()
+}
+
+/// Count how many platform rows in `station_picture(station)` list `line`.
+fn picture_line_platforms(a: &TrackApi, station: u32, line: u32) -> usize {
+    let pic = a.station_picture(station);
+    if pic.len() < 2 {
+        return 0;
+    }
+    let groups = pic[1] as usize;
+    let mut k = 2usize;
+    let mut hits = 0usize;
+    for _ in 0..groups {
+        let rows = pic[k + 4] as usize;
+        k += 5;
+        for _ in 0..rows {
+            let nl = pic[k + 7] as usize;
+            let lines = &pic[k + 10..k + 10 + nl];
+            if lines.iter().any(|&v| v as u32 == line) {
+                hits += 1;
+            }
+            k += 10 + nl;
+        }
+    }
+    hits
+}
+
+/// T-5350 invariant test across the whole class of terminus shapes:
+/// - Built & blueprint stations, Terminal before vs after line creation
+/// - Anchor, buffer-stop node, through-node, and curved-track termini
+/// - Tight room degrading cleanly to 1 leg without breaking
+/// - 1-platform station never drawing onto its unplatformed track
+#[test]
+fn t5350_terminal_upgrade_two_way_scissors_and_both_platforms_invariant() {
+    use crate::track::net::{path_edge, path_key};
+
+    // 1. Anchor terminus (built & blueprint): Terminal ON after line lays opposing crossover + draws both platforms.
+    for built in [false, true] {
+        let label = if built { "built-anchor" } else { "bp-anchor" };
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{label}: {}", a.issues());
+        assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{label}: {}", a.issues());
+        let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issues());
+        if built {
+            assert_eq!(a.construct_all(), 0, "{label}: {}", a.issues());
+        }
+        assert_eq!(singles(&a).len(), 2, "{label}: 1 crossover per end before Terminal");
+        assert!(run_rows_extra(&a.line_run_rows(l)).is_empty(), "{label}: no extra rows before Terminal");
+        assert_eq!(picture_line_platforms(&a, es, l), 1, "{label}: 1 platform in picture before Terminal");
+
+        let quoted = a.station_upgrade_cost(es, crate::track::upgrades::TERMINAL);
+        let cash0 = a.cash();
+        assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{label}: {}", a.issues());
+        if built {
+            assert!(((cash0 - a.cash()) - quoted).abs() < 1e-3, "{label}: exact quoted price charged");
+        }
+        let xs = singles(&a);
+        assert_eq!(xs.len(), 3, "{label}: 1 at W + 2 opposing scissors crossovers at Terminal E");
+        assert!(xs.iter().all(|&s| a.w.net.edge_built[s as usize] == built), "{label}: crossover built state matches station");
+        let stub = path_edge(*a.w.net.line_path(l).last().unwrap());
+        let used_key = path_key(*a.w.net.line_path(l).last().unwrap());
+        let stub_tracks: Vec<_> = a.w.net.piece_tracks(stub).collect();
+        let used_track_idx = stub_tracks.iter().position(|&t| a.w.net.track(t).key == used_key).unwrap();
+        assert_eq!(a.w.net.slot_ways(stub), vec![3, 3], "{label}: both stub tracks two-way");
+
+        let extra = run_rows_extra(&a.line_run_rows(l));
+        assert!(
+            extra.iter().any(|r| r[0] as u32 == stub && r[1] as usize == 1 - used_track_idx),
+            "{label}: line_run_rows extra must draw alternate platform on stub {stub} (used_track_idx={used_track_idx}): {extra:?}"
+        );
+        assert!(
+            extra.iter().any(|r| xs.contains(&(r[0] as u32))),
+            "{label}: line_run_rows extra must draw opposing crossover leg: {extra:?}"
+        );
+        assert_eq!(picture_line_platforms(&a, es, l), 2, "{label}: both platforms in station_picture");
+
+        // Turning Terminal off stops both-platform drawing, and on blueprint cleans up the facing crossover.
+        assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{label}: {}", a.issues());
+        assert!(run_rows_extra(&a.line_run_rows(l)).is_empty(), "{label}: extra cleared after Terminal off");
+        assert_eq!(picture_line_platforms(&a, es, l), 1, "{label}: back to 1 platform in picture after Terminal off");
+        assert_eq!(singles(&a).len(), if built { 3 } else { 2 }, "{label}: blueprint facing cleaned, built kept");
+    }
+
+    // 2. Buffer-stop node terminus & curved track: Terminal ON builds opposing scissors + draws both platforms.
+    {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        assert_eq!(
+            a.add_route(&[free(0.0, 0.0), free(2000.0, 2000.0)].concat(), &[2000.0, 0.0, 400.0, 0.0], 2, false),
+            0,
+            "{}",
+            a.issues()
+        );
+        let end_b = (0..a.w.net.node_count() as u32)
+            .find(|&n| a.w.net.node_ok(n) && (a.w.net.node_x[n as usize] - 2000.0).abs() < 10.0 && (a.w.net.node_y[n as usize] - 2000.0).abs() < 10.0)
+            .unwrap();
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        let (x1, y1, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(e), 400.0);
+        assert_eq!(a.add_station(3, e, x1, y1, 120, "Start".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(1, end_b, 0.0, 0.0, 120, "BufferEnd".into()), 0, "{}", a.issues());
+        let st_a = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.is_station(n) && n != end_b).unwrap();
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[st_a, end_b], 4, 2, 0, 30.0, 180.0, 0, 0, "Curved".into()), 0, "{}", a.issues());
+        assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        assert_eq!(singles(&a).len(), 2);
+
+        assert_eq!(a.set_station_upgrade(&[end_b], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+        assert_eq!(singles(&a).len(), 3, "curved buffer-stop Terminal builds 2nd opposing crossover");
+        assert!(!a.line_broken(l));
+        assert!(!run_rows_extra(&a.line_run_rows(l)).is_empty(), "curved buffer-stop draws both platforms");
+        assert_eq!(picture_line_platforms(&a, end_b, l), 2, "curved buffer-stop shows both platforms in picture");
+    }
+
+    // 3. Tight room where only 1 crossover leg fits: Terminal ON degrades cleanly without breaking.
+    {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        // 500 m total piece: W at 100 m (plat 60..140), E at 400 m (plat 360..440) -> 220 m clear gap between platforms.
+        // Fits 1 crossover per end? Wait: make gap ~190 m between station platforms so only 1 crossover fits at E!
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station(3, e, 400.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, e, 1600.0, 0.0, 120, "Mid".into()), 0, "{}", a.issues());
+        assert_eq!(a.add_station(3, e, 1840.0, 0.0, 120, "TightE".into()), 0, "{}", a.issues());
+        let (w, mid, te) = (node_near(&a, 400.0), node_near(&a, 1600.0), node_near(&a, 1840.0));
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, mid, te], 4, 2, 0, 30.0, 180.0, 0, 0, "Tight".into()), 0, "{}", a.issues());
+        let before = singles(&a).len();
+        assert_eq!(a.set_station_upgrade(&[te], crate::track::upgrades::TERMINAL, true), 0, "tight Terminal must succeed: {}", a.issues());
+        assert!(!a.line_broken(l), "tight Terminal must not break the line");
+        if singles(&a).len() == before {
+            // Only 1 leg fit: must degrade cleanly with no extra rows and 1 platform in picture.
+            assert!(run_rows_extra(&a.line_run_rows(l)).is_empty(), "1-leg degradation emits no extra rows");
+            assert_eq!(picture_line_platforms(&a, te, l), 1, "1-leg degradation shows 1 platform");
+        }
+    }
+
+    // 4. 1-platform station on 2-track piece with Terminal ON: must NOT draw onto the unplatformed track.
+    {
+        use super::draw::TEMPLATE_SINGLE;
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+        let y0 = slot_y(&a, 2, 0);
+        assert_eq!(a.add_station_as(3, e, 3200.0, 0.0, 120, "OnePlat".into(), TEMPLATE_SINGLE, 1, 3200.0, y0), 0, "{}", a.issues());
+        let (w, op) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, op], 4, 2, 0, 30.0, 180.0, 0, 0, "OneP".into()), 0, "{}", a.issues());
+        let _ = a.set_station_upgrade(&[op], crate::track::upgrades::TERMINAL, true);
+        assert!(run_rows_extra(&a.line_run_rows(l)).is_empty(), "1-platform station never draws onto unplatformed track");
+        assert_eq!(picture_line_platforms(&a, op, l), 1, "1-platform station shows only its 1 platform");
+    }
 }

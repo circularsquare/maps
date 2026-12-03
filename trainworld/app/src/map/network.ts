@@ -41,6 +41,7 @@ import {
   type LineSpeeds,
   type SampleTables,
 } from "./networkLines";
+import { buildTerminalLineStrokes, type TerminalExtraCache } from "./terminalLineStrokes";
 import { buildMarks, type OneWayCache, type RepeatCacheEntry } from "./networkMarks";
 import {
   buildStations,
@@ -51,7 +52,7 @@ import {
   type StationCacheEntry,
   type StationOutsideCache,
 } from "./networkStations";
-import type { NetPatch, NetworkBuffers, Strokes, TrackStrokes } from "./networkTypes";
+import type { LineStrokes, NetPatch, NetworkBuffers, Strokes, TrackStrokes } from "./networkTypes";
 import { backPathOf } from "./runRows";
 import { fault } from "./selfTest";
 import { strokesOfPieces } from "./strokePost";
@@ -125,11 +126,13 @@ export interface NetCache {
   oneWay: OneWayCache | null;
   /** T-3966: per line, the piece its run goes over twice (`repeatedEdge`) and the row it is of */
   repeats: Map<number, RepeatCacheEntry>;
+  /** T-5350: cached extra strokes for 2-platform Terminal scissors termini */
+  termExtra: TerminalExtraCache | null;
   serial: number;
-  last: { serial: number; track: EdgeEntry[]; lines: LineEntry[]; trackCount: number; lineCount: number; pts: Map<number, Float32Array> } | null;
+  last: { serial: number; track: EdgeEntry[]; lines: { strokes: Strokes | LineStrokes }[]; trackCount: number; lineCount: number; pts: Map<number, Float32Array> } | null;
 }
 
-export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), serial: 0, last: null });
+export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map(), stations: new Map(), speeds: new Map(), trains: new Map(), samples: new Map(), passages: new Map(), facilities: newFacilityCache(), bands: newBandState(), side: null, lineRows: new Map(), counts: null, ways: null, lined: null, nodeSlots: new Map(), bldBoxes: newEdgeBoxes(), turnStrokes: null, outside: new Map(), stArr: null, tables: null, edgeLines: new Map(), edgeRows: new Map(), nodes: null, loop: null, oneWay: null, repeats: new Map(), termExtra: null, serial: 0, last: null });
 
 /**
  * T-1170: the cache's pieces moved to a new draw anchor, so the next build reuses them rather than
@@ -142,6 +145,7 @@ export const newNetCache = (): NetCache => ({ edges: new Map(), lines: new Map()
  */
 export function shiftNetCache(cache: NetCache, was: ReadonlyMap<number, Float32Array>, given: ReadonlyMap<number, Float32Array>, dx: number, dy: number) {
   cache.oneWay = null;
+  cache.termExtra = null;
   const moved = new Map<TrackStrokes, TrackStrokes>();
   // (T-4187: packed again, so the moved segments do not leave the old ones held in the piece's buffer)
   const strokes = <S extends TrackStrokes>(s: S): S => {
@@ -356,21 +360,27 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
   }
   cache.edgeLines = el;
   cache.edgeRows = er;
+  const edgeMeta = new Map<number, { built: boolean; off: boolean }>();
+  for (const e of s.edges) edgeMeta.set(e.id, { built: e.built, off: !!e.off });
+  const termExtra = buildTerminalLineStrokes(lb.allLines, lb.shareParentOf, eb.edgesSeen, edgeMeta, cache.termExtra);
+  cache.termExtra = termExtra;
+  const lineParts: { strokes: Strokes | LineStrokes }[] = termExtra ? [...lb.lineParts, termExtra.piece] : lb.lineParts;
+  const lineCount = lb.lineCount + (termExtra ? termExtra.piece.strokes.count : 0);
   const serial = ++cache.serial, last = cache.last;
   const patch: NetPatch | undefined = last ? {
     base: last.serial,
     track: strokeRuns(spb.trackParts, (p) => p.strokes.count, last.track),
-    lines: strokeRuns(lb.lineParts, (p) => p.strokes.count, last.lines),
+    lines: strokeRuns(lineParts, (p) => p.strokes.count, last.lines),
     oldTrack: last.trackCount, oldLines: last.lineCount, same: [], edgeIds: Uint32Array.from(eb.trackOrder), modes: { track: "whole", lines: "whole" }, ranges: { track: new Int32Array(0), lines: new Int32Array(0) },
     stretches: [...lb.stretchesNew],
     lanes: [...lb.lanesNew],
     ...(sb.stPatch ? { stations: sb.stPatch } : {}),
   } : undefined;
-  cache.last = { serial, track: spb.trackParts, lines: lb.lineParts, trackCount: spb.trackCount, lineCount: lb.lineCount, pts: eb.edgePts };
+  cache.last = { serial, track: spb.trackParts, lines: lineParts, trackCount: spb.trackCount, lineCount, pts: eb.edgePts };
   return {
     track: deferStrokes ? { count: spb.trackCount } as Strokes : strokesOfPieces("track", spb.trackParts),
-    lines: deferStrokes ? { count: lb.lineCount } as Strokes : strokesOfPieces("lines", lb.lineParts),
-    ...(deferStrokes ? { strokePieces: { track: spb.trackParts, lines: lb.lineParts } } : {}),
+    lines: deferStrokes ? { count: lineCount } as Strokes : strokesOfPieces("lines", lineParts),
+    ...(deferStrokes ? { strokePieces: { track: spb.trackParts, lines: lineParts } } : {}),
     lineIds: lb.lineIds,
     lineColours: lb.lineColours,
     ...(lb.shareParent ? { shareParent: lb.shareParent, shareIndex: lb.shareIndex, shareSlots: lb.shareSlots } : {}),

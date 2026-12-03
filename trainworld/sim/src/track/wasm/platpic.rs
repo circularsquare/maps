@@ -492,6 +492,18 @@ impl TrackApi {
                     }
                 }
             }
+            // T-5350: a line terminating at a 2-platform Terminal with a two-way (scissors) crossover can stop on both platforms.
+            if !looped && net.station_upgrades(n) & crate::track::upgrades::TERMINAL != 0 {
+                for alt in self.terminal_alt_ends(l as u32) {
+                    if alt.station == n {
+                        if let Some(r) = rows.iter_mut().find(|r| r.t == alt.alt_track) {
+                            if !r.lines.contains(&(l as u32)) {
+                                r.lines.push(l as u32);
+                            }
+                        }
+                    }
+                }
+            }
         }
         // T-3977: each platform's edges, as the picture's up and down, read on the platform's own piece (a joined station's
         // other stop node can run the other way round the picture's). T-5024: a platform from before faces (`face & FACE_SIDES == 0`,

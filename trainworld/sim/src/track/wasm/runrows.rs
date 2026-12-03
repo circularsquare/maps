@@ -97,6 +97,10 @@ impl TrackApi {
         push(&mut out, &own);
         push(&mut out, &back);
         push(&mut out, &faded);
+        let extra: Vec<[f64; ROW]> = self.terminal_alt_ends(id).into_iter().flat_map(|a| a.rows).collect();
+        if !extra.is_empty() {
+            push(&mut out, &extra);
+        }
         out
     }
 }

@@ -259,17 +259,22 @@ impl TrackApi {
     /// can move the built value too (`cost::tracks_share`). Undoable, it takes back with the edit before it as
     /// `run` does (T-4185).
     pub(super) fn run_free(&mut self, op: Op, final_: bool) -> u32 {
+        self.run_priced(op, 0.0, final_)
+    }
+
+    /// Run `op` with an explicit construction charge `charge` (trains still priced as usual), final or undoable.
+    pub(super) fn run_priced(&mut self, op: Op, charge: f64, final_: bool) -> u32 {
         self.crossover_offer = None;
         self.pay_owed();
         let fleet = self.fleet;
         let at = self.edit_start();
         let before = self.w.svc.before_edit(&self.w.net, at);
         let cash = self.spendable();
-        let free: &dyn Fn(&TrackWorld) -> f64 = &|_| 0.0;
+        let fixed: &dyn Fn(&TrackWorld) -> f64 = &|_| charge;
         let r = if self.join && !final_ {
-            self.w.apply_off_history_priced(op, cash, &|w| trains_to_buy(w, fleet), true, Some(free))
+            self.w.apply_off_history_priced(op, cash, &|w| trains_to_buy(w, fleet), true, Some(fixed))
         } else {
-            self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(free))
+            self.w.apply_priced(op, cash, final_, &|w| trains_to_buy(w, fleet), Some(fixed))
         };
         self.settle(r, Some(&before))
     }

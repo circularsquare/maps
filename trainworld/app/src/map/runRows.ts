@@ -18,9 +18,11 @@ export interface RunRows {
   back: number[];
   /** the plan a partly built line does not run yet (T-3474), before and after the part it runs */
   faded: number[];
+  /** T-5350: alternate platform & opposing crossover leg rows at 2-platform Terminal scissors termini */
+  extra?: number[];
 }
 
-/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, nf, rowsf]`, flags 1 mirror, 2 and 4 runs on at the end of run 0 and run 1; undefined for none */
+/** `TrackApi.line_run_rows`: `[flags, n0, rows0, n1, rows1, nf, rowsf, (ne, rowse)?]`, flags 1 mirror, 2 and 4 runs on at the end of run 0 and run 1; undefined for none */
 export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
   if (!v.length) return undefined;
   let at = 1;
@@ -30,7 +32,8 @@ export function runRowsOf(v: ArrayLike<number>): RunRows | undefined {
     return out;
   };
   const [own, back, faded] = [block(), block(), block()];
-  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], own, back, faded };
+  const extra = at < v.length ? block() : undefined;
+  return { mirror: (v[0] & 1) !== 0, runsOn: [(v[0] & 2) !== 0, (v[0] & 4) !== 0], own, back, faded, ...(extra?.length ? { extra } : {}) };
 }
 
 const NO_BACK: number[] = [];
