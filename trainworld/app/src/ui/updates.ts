@@ -30,6 +30,10 @@ export interface Update {
   /** sub-items, shown indented under their parent item of `changes` (a group, like "track bug fixes"), with its area and
    * fix; a sub key is not also in `changes` */
   sub?: Partial<Record<MessageKey, MessageKey[]>>;
+  /** parent keys in `sub` whose group starts collapsed in the changelog (v0.5+) */
+  collapsed?: MessageKey[];
+  /** group changes under collapsible area headings when the update is long enough (v0.5+) */
+  sections?: true;
 }
 
 /** When v0.1 went out: set at publish. */

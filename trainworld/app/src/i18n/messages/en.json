@@ -3639,5 +3639,15 @@
   "beta.copyFromBetaTip": "Opens a copy here, leaving your beta save as is",
   "beta.copyOpen": "Copy and open",
   "beta.optInLine": "0.5 beta is out, saves stay separate from 0.4",
-  "beta.optInButton": "Try the 0.5 beta"
+  "beta.optInButton": "Try the 0.5 beta",
+  "changelog.highlights": "Highlights",
+  "changelog.area.track": "Track",
+  "changelog.area.demand": "Demand",
+  "changelog.area.scheduling": "Scheduling",
+  "changelog.area.fares": "Fares and money",
+  "changelog.area.schematic": "Map and schematic",
+  "changelog.area.community": "Community",
+  "changelog.area.performance": "Performance",
+  "changelog.area.other": "Other",
+  "changelog.area.bug": "Bug fixes"
 }

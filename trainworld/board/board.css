@@ -718,6 +718,8 @@ select.small {
 .cl-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto auto auto auto auto; align-items: center; gap: 8px; }
 /* T-3466: the area icon (the game's colours), its menu, groups and their items, bug fixes lighter */
 #changelog .cl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#changelog .cl-head-actions { display: flex; align-items: center; gap: 6px; }
+#changelog .cl-head-actions .btn.on { background: var(--soft); border-color: var(--accent); color: var(--text); }
 .cl-area-cell { position: relative; }
 .cl-area { display: inline-grid; place-items: center; width: 16px; height: 16px; }
 .cl-area .ic { width: 14px; height: 14px; }
@@ -733,6 +735,8 @@ select.small {
 .cl-a-performance .screen { fill: #fff; }
 .cl-grip { display: inline-grid; place-items: center; width: 18px; height: 26px; margin-right: -4px; color: var(--muted); cursor: grab; touch-action: none; }
 .cl-grip:hover { color: var(--text); }
+.cl-grip.off { opacity: 0.25; cursor: default; }
+.cl-grip.off:hover { color: var(--muted); }
 .cl-grip .ic { width: 14px; height: 14px; fill: currentColor; stroke: none; }
 .cl-item.cl-dragging { opacity: 0.45; }
 .cl-item.cl-drop-before { box-shadow: 0 -2px 0 var(--accent); }
@@ -754,6 +758,7 @@ select.small {
 .cl-pick:hover { background: var(--soft); }
 .cl-pick.on { background: var(--soft); font-weight: 700; }
 .cl-check, .cl-under { display: flex; align-items: center; gap: 6px; padding: 6px 6px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.cl-check-sub { border-top: 0; margin-top: 0; padding-top: 4px; }
 .cl-under { border-top: 0; margin-top: 0; padding-top: 4px; }
 .cl-under select { flex: 1; min-width: 0; }
 .cl-del { margin-top: 4px; align-self: flex-start; }
@@ -761,6 +766,8 @@ select.small {
 .cl-item.is-group .cl-text { font-weight: 700; }
 .cl-item.is-child .cl-row { padding-left: 28px; }
 .cl-task { font-size: 12px; white-space: nowrap; }
+.cl-fold { color: var(--muted); }
+.cl-fold:hover { color: var(--text); }
 .cl-text {
   display: block;
   resize: none;
@@ -805,6 +812,8 @@ select.small {
 .icon-btn.star[aria-pressed="true"] { color: var(--accent); }
 .icon-btn.star[aria-pressed="true"] .ic { fill: currentColor; }
 #changelog h3.cl-section { margin: 10px 0 2px; font-size: 12px; font-weight: 700; color: var(--muted); }
+#changelog h3.cl-section.cl-area-sec { display: flex; align-items: center; gap: 6px; }
+#changelog h3.cl-section .n { font-weight: 400; }
 .cl-conflict { margin: 4px 0 4px; }
 
 /* T-3467: the roadmap, one column per planned version, its items dragged by their grip */

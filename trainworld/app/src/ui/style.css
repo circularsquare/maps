@@ -1635,7 +1635,23 @@ a.btn { text-decoration: none; }
 .changelog-head span { font-weight: 400; }
 section + section > .changelog-head { margin-top: 16px; }
 .changelog-sub { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
-.changelog-list.changelog-rest { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.changelog-list.changelog-rest, .changelog-areas.changelog-rest { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.changelog-areas { display: flex; flex-direction: column; gap: 8px; }
+.changelog-sec { display: flex; align-items: center; gap: 5px; width: 100%; padding: 2px 0; border: 0; background: none;
+  color: inherit; font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.changelog-sec:focus-visible { color: var(--accent); }
+@media (hover: hover) { .changelog-sec:hover { color: var(--accent); } }
+.changelog-sec > svg.rtl-chevron { width: 12px; height: 12px; flex: none; color: var(--muted); transition: transform .12s; }
+.changelog-sec.open > svg.rtl-chevron { transform: rotate(90deg); }
+.changelog-sec + .changelog-list { margin-top: 3px; }
+.cl-group-body { flex: 1; min-width: 0; }
+.cl-toggle { display: inline-flex; align-items: flex-start; gap: 4px; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cl-toggle:focus-visible { color: var(--accent); }
+@media (hover: hover) { .cl-toggle:hover { color: var(--accent); } }
+.cl-toggle > svg.rtl-chevron { width: 12px; height: 12px; flex: none; margin-top: 2px; color: var(--muted); transition: transform .12s; }
+.cl-toggle.open > svg.rtl-chevron { transform: rotate(90deg); }
+.cl-count { color: var(--muted); font-weight: 400; }
 .changelog-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .changelog-list > li { display: flex; gap: 6px; align-items: flex-start; }
 .changelog-list ul { margin: 3px 0 0; padding-left: 14px; display: flex; flex-direction: column; gap: 3px; }
@@ -2700,7 +2716,7 @@ html.ui-hidden .ui-hint.on { display: block; }
 /* ---------- T-3398: RTL layout and directional icons (Arabic) ---------- */
 :root[dir="rtl"] svg.rtl-flip { transform: scaleX(-1); }
 :root[dir="rtl"] svg.rtl-chevron { transform: rotate(180deg); }
-:root[dir="rtl"] :is(.chevron.open, .help-q.open) svg.rtl-chevron { transform: rotate(90deg); }
+:root[dir="rtl"] :is(.chevron.open, .help-q.open, .cl-toggle.open, .changelog-sec.open) svg.rtl-chevron { transform: rotate(90deg); }
 
 /* dock, tabs, topbar, inspector */
 :root[dir="rtl"] #dock { border-right: 0; border-left: 1px solid var(--rule); }
@@ -2747,6 +2763,8 @@ html.ui-hidden .ui-hint.on { display: block; }
 :root[dir="rtl"] .guide-title,
 :root[dir="rtl"] .fb-row,
 :root[dir="rtl"] button.status-tag,
+:root[dir="rtl"] .changelog-sec,
+:root[dir="rtl"] .cl-toggle,
 :root[dir="rtl"] .cm-open { text-align: right; }
 :root[dir="rtl"] .guide-count,
 :root[dir="rtl"] .lb-rank,
