@@ -3,6 +3,18 @@
   "line": "",
   "items": [
     {
+      "id": "c351",
+      "text": "Lines sharing a track now keep full slot width at medium zoom across rail, tram, and high-speed tracks instead of leaving a grey gap.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5398",
+      "by": "gemini-orch",
+      "at": "2026-12-03T17:46:18Z",
+      "rev": 1,
+      "area": "schematic",
+      "fix": true
+    },
+    {
       "id": "c350",
       "text": "Building a Terminal upgrade now adds a two-way crossover in front of the station and draws terminating lines onto both platforms.",
       "edited": null,
