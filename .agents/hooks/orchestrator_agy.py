@@ -63,7 +63,7 @@ _ORCH_ALLOW_RE = re.compile(
     r"^\s*(?:"
     r"(?:venv[/\\]Scripts[/\\]python(?:\.exe)?|python(?:\.exe)?)\s+"
     r"(?:"
-    r"trainworld[/\\]tools[/\\](?:gemini_agent|claude_agent|claude_audit|claude_play)\.py\b|"
+    r"trainworld[/\\]tools[/\\](?:gemini_agent|claude_agent|claude_audit|claude_play|agent_cargo)\.py\b|"
     r"\.tw-trees[/\\][a-zA-Z0-9_-]+[/\\]trainworld[/\\]tools[/\\]agent_cargo\.py\b|"
     r"trainworld[/\\]tools[/\\]ops[/\\](?:snap8800|check_resources|next_gemini_orch)\.py\b|"
     r"trainworld[/\\]board[/\\]watch\.py\b"

@@ -37,6 +37,7 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 - **Biggest cost first**, fixed now, not left to later work (11-23).
 - **Her asks aren't gospel** (11-29: "if you think a request of mine is weird / potentially misguided i absolutely want you to let me know"): say so and ask her intent before building.
 - **Track: a single track is the only real unit** (her 11-29, notes/track-single-unit.md). Check every track design and brief against it, and tell her when her own feedback would pull away from it. Anything we intend to do at all about track configuration goes in 0.5 (her 11-29): never propose moving such work after it.
+- **`invariant fix` keyword** (her 12-03): when she drops "invariant fix" on a bug or repeat (and as our default ritual), the brief must require the worker to (1) state the underlying invariant from the code before editing, (2) unify/delete overlapping special-case branches instead of stacking another `if`, and (3) add a general property/invariant test covering the whole class of shapes, not just the reported case.
 
 ## Running agents
 

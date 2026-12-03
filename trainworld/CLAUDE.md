@@ -166,7 +166,9 @@ new standing process.
   to the task's notes and report.
 - **Read before you run** (her 11-24: agents "get a lot more mileage by thinking about actual code than by trying to
   test"): start from the code. Follow the player's action to what they see, list what can go wrong and which of it a
-  player could hit, and fix the cause so its cousins are covered too. The report leads with that reasoning. A test
+  player could hit, and fix the cause so its cousins are covered too. Before coding, state the general rule/invariant
+  that should hold; if your fix would stack another special-case branch on top of existing ones, stop and unify/simplify
+  the underlying rule instead (her 12-03). The report leads with that reasoning and invariant. A test
   confirms a specific claim; it never hunts (no trying 20 shapes to see what breaks).
 - **Waiting**: no `sleep` or polling loops of your own: `node trainworld/checks/wait.mjs` for a log or build (at most
   170 s a call; wait again if it times out), `play.mjs do 'wait.final()'` for the game. Never end your turn while

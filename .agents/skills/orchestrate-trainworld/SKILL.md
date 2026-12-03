@@ -39,7 +39,7 @@ Your job is **strictly orchestrating and answering Anita promptly** — not read
   Use `--account 2` if account 1 hits limits. Pass the review path to a fix worker on `FAIL`.
 
 ## 2. Hooks & Cycling Differences
-- **Antigravity hooks:** `.agents/hooks.json` + `.agents/hooks/orchestrator_agy.py` wrap `.claude/hooks/orchestrator.py` for the active orchestrator (`SessionStart`, `PreToolUse` `code-guard`/`agent-guard`, and `Stop` agent floor / Up next / quiet-agent checks). Keep 3–10 agents running and `Up next` filled.
+- **Antigravity hooks:** `.agents/hooks.json` + `.agents/hooks/orchestrator_agy.py` wrap `.claude/hooks/orchestrator.py` for the active orchestrator (`SessionStart`, `PreToolUse` `code-guard`/`agent-guard`, and `Stop` agent floor / Up next / quiet-agent checks). Keep 4–10 agents running and `Up next` filled.
 - **Waking up:** Use Antigravity's `schedule` tool (e.g., every 5–10 min while workers run) to check `handoff.py status`, `reports.py list`, and `gemini_agent.py list`.
 - **Context cycling:** At ~500k tokens, finish any mid-flight landing, bring `notes/handoff.md` current, set `Previous:` in `notes/handoff.md` to your session, cancel your `schedule` wakeups, and spawn the fresh successor automatically:
   ```powershell
@@ -49,5 +49,5 @@ Your job is **strictly orchestrating and answering Anita promptly** — not read
 
 ## 3. Switching Between Claude and Gemini Orchestrators
 Follow the authoritative checklist in `trainworld/docs/orchestrator.md` ("Switching between Claude and Gemini orchestrators"):
-- **Claude -> Gemini (incoming):** fill in `Orchestrator:` in `notes/handoff.md`, run `tasks.py set --orchestrator "<id> (gemini-orch)"`, disable the Claude watchdog (`schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE`), ensure `reserve_cores.ps1` is running, wait for outgoing Claude's mid-flight landing (`Previous:` gone / landing PID exited) before landing/committing/rebuilding 8800, and adopt running agents via `reports.py` and `gemini_agent.py list`.
-- **Gemini -> Claude (outgoing):** finish any mid-flight landing, cancel your `schedule` wakeups, update `notes/handoff.md`, re-enable the watchdog (`schtasks /Change /TN "trainworld orchestrator watchdog" /ENABLE`), and tell Anita she can start Claude `/takeover trainworld`.
+- **Claude -> Gemini (incoming):** fill in `Orchestrator:` in `notes/handoff.md`, run `tasks.py set --orchestrator "<id> (gemini-orch)"`, keep the watchdog enabled (it handles both Claude and `gemini-orch`; T-5308), ensure `reserve_cores.ps1` is running, wait for outgoing Claude's mid-flight landing (`Previous:` gone / landing PID exited) before landing/committing/rebuilding 8800, and adopt running agents via `reports.py` and `gemini_agent.py list`.
+- **Gemini -> Claude (outgoing):** finish any mid-flight landing, cancel your `schedule` wakeups, update `notes/handoff.md`, leave the watchdog enabled, and tell Anita she can start Claude `/takeover trainworld`.

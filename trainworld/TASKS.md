@@ -24,13 +24,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Repeat (notes/repeats.md; prior T-4870, T-4991, T-5067, T-5090). Anita 11-30 on 905cf088: ghost of station box still is not consistently aligned with the track it will be on, neither are the arrows.
   - Goal: Station ghost box and platform arrows consistently align with the exact target tracks and spread; verified by Anita on 8800.
   - Other: notes/repeats.md
-- T-5273 [P1] {L:station-placement} Allow Join to station when stations have different upgrades
-  - Context: Anita 12-02: joining stations refused with same-upgrades error when only one had a parking lot. Remove this refusal, auto-apply/union station upgrades across the joined station, and charge the incremental upgrade diff (parking lots are already shared by complex).
-  - Goal: Joining stations with differing upgrades succeeds without refusal and auto-applies upgrades across the joined station.
-- T-5355 [P1] {L:station-placement} Allow adding outer tracks on street tram stations (taking, 2026-12-03, agent tram-add-outer-track)
-  - Context: Anita (12-03, Kadaka tee, artifacts/trainworld/t5355-tram-add-outer-track.png): cannot add a track on the outside of this station in PlatformPicture (likely blocked because it is a street tram); we should allow adding outer tracks on street tram stations anyway.
-  - Goal: PlatformPicture allows adding outer tracks on street tram stations just like other stations.
-  - Other: artifacts/trainworld/t5355-tram-add-outer-track.png
 - T-4758 [P1] {L:track-rework} Track rework design for 0.5
   - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
   - Other: notes/track-single-unit.md; notes/T-4758.md "Single track is the only real unit"
@@ -109,7 +102,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 ## Demand
 
 - T-4153 [P3] {L:edit-speed} The built look after an edit, what's left
-  - Context: Stage 13 landed (trafficBands -68% on Asia). Remaining: measure combined gain on Asia save and NYC edit_bench, plus CellLevels.carry, edgeLinesPatched, or setLayers wm buffer if further cuts help.
+  - Context: Stage 14 CellLevels.carry optimization landed with 0 checkPatch errors on NYC, remaining: measure combined gain on Asia and NYC edit_bench plus optional edgeLinesPatched or setLayers wm buffer cuts.
   - Goal: About 20% off a station's built look on your Asia save (0.05-0.09 of 0.36 s), and no slower edits with the Traffic view on.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
 - T-4358 [P3] {L:edit-speed} {after:T-4442} Trips dropped when an edit settles a click's services
@@ -249,12 +242,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
   - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
   - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
-- T-5325 [P1] {L:small-fixes} Skip legacy station redraw prompt on unsaved community saves
-  - Context: Anita (12-03): opening a community save should not prompt to redraw legacy stations until the player actually saves a copy (then it can prompt on next open of the saved copy).
-  - Goal: Opening an unsaved community/shared save suppresses the legacy-station redraw prompt; opening a player-saved copy shows it normally.
-- T-5341 [P1] {L:small-fixes} Keep search icon visible and highlighted when list search opens
-  - Context: Anita (12-03): hiding the search icon button when opening search in Lines/Stations list shifts neighboring buttons around (revises T-5271). Keep the search button visible in place and highlight it with the theme active/selected style while search is open.
-  - Goal: Search icon button stays visible (no layout shift) and shows theme-color selected highlight while the search bar is open in Lines and Stations lists.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
   - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
   - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
@@ -339,11 +326,11 @@ Localization (Anita 2026-11-06: Simplified and Traditional Chinese and Japanese 
   - Goal: Those four towns in the game, each in a zone, at their countries' next replan.
   - Other: notes/T-2897.md
 - T-3033 [P2] {L:region-redraws} Split rows cut by a neighbour's outline
-  - Context: The outline rule is built (a build leaves out a tenth or more of another row's unit); rebuild jobs for 5 split rows plus their neighbours are listed in the notes for the queue. Bar_Elahmadi and Peyziwat need a wider cut; ten more rows split for another reason.
+  - Context: Landed REST_MIN_KM2=200 symmetric cut/fill rule (12/12 unit tests pass) and queued rebuild waves in rebuildq.json, remaining: run queued rebuilds and re-verify split_zones.py.
   - Goal: The queued rebuilds run and checks/split_zones.py lists only rows with a known cause.
   - Other: plan in notes/T-3012.md; rows in artifacts/trainworld/split-zones.json
 - T-3514 [P3] {L:trams} The rest of trams stage 3
-  - Context: T-2929's other items were folded into T-3069, which did only the real snap: real network start saves still build tram lines as train track, and there is no junction helper or stop spacing for trams.
+  - Context: Stage 1 pipeline and realsave tram track support landed with 1503+1774 Rust tests and 3/3 pipeline tests, remaining: rebuild and ship real-network tram saves plus junction helper and stop spacing.
   - Goal: Real network saves build tram lines as tram track, with a both-ways junction helper and stops about every N m along a new tram line, each if players want it.
   - Other: notes/T-2921.md (stage 3), notes/T-3069.md
 - T-3070 [P3] {L:demand-ideas} Trips between two destinations
@@ -536,21 +523,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5138 [P3] {L:community} {after:T-3850} Shared-edit saves with friends
   - Context: Your 12-01 call alongside friends: non-live shared edit access where owner stays main owner, concurrent edits are rejected or owner wins with a kick prompt, and non-owners are warned.
   - Goal: Owner shares edit access to a save with friends under an owner-wins lock.
-- T-5340 [P1] {L:community} Enable ?beta and opt-in UI preview on localhost 8800
-  - Context: Anita (12-03): wants to test both the beta opt-in prompt and beta experience on localhost:8800/trainworld?beta. Currently ?channel=beta only works in import.meta.env.DEV (trackBuild.ts) and BetaOptInRow requires fetching beta/beta.json.
-  - Goal: On localhost/127.0.0.1 only (never live trainsworld.com), ?beta / ?channel=beta previews the beta channel experience and ?beta=optin previews the live-side BetaOptInRow opt-in experience cleanly on 8800.
 - T-3418 [P3] {L:map-look} Isochrone map mode
   - Context: Your TODO 2026-11-15: a map mode showing travel time from a point to everywhere. Your pad, 11-25 (a player): also time to reach any stop, in tiers (train; train and tram; train, tram and bus), getting there by any other mode, walking or car.
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
 - T-3858 [P4] {L:map-look} Station logo or paint
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
-- T-5265 [P1] {L:map-look} Match bundle track thickness to single track in colored views
+- T-5265 [P1] {L:map-look} Match bundle track thickness to single track in colored views (taking, 2026-12-03, agent line-mode-track-thickness)
   - Context: Landed single-track width unification in rendererShaders.ts and rendererDraw.ts for level, speed, profit, and line views. Awaiting Anita confirmation on 8800 (repeat ask).
   - Goal: Track segments in level, speed, profit, and line views all draw at the thinner single-track width regardless of bundle count.
   - Other: notes/repeats.md
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
+- T-5398 [P1] {L:map-look} Pack parallel lines tightly at medium zoom without grey bleed (taking, 2026-12-03, agent medium-zoom-loop-ribbons)
+  - Context: Anita (12-03, on 8800 37e5638d, Kaubamaja loop, artifacts/trainworld/t5398-loop-{zoomed-in,medium-zoom-gap}.jpg): 2 lines (red+orange) on a single-track tram loop look fine zoomed in, but at medium zoom have a huge gap between them (wide enough for a whole extra line) with grey base track poking through and thin red stroke.
+  - Goal: At medium zoom, parallel lines on shared single/loop track sit right next to each other with no oversized gap or grey base-track bleed.
+  - Other: artifacts/trainworld/t5398-loop-zoomed-in.jpg, t5398-loop-medium-zoom-gap.jpg
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -561,9 +549,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Design ready in notes/T-4345.md (network default + station override, Parking ledger row, daily per-car fee, home-end regional revenue); Anita 12-01 deferred to P4.
   - Goal: Build parking fee per notes/T-4345.md when prioritized.
   - Other: notes/T-4345.md
-- T-5335 [P1] {L:fares} Raise advanced fare curve point cap from 12 to 50
-  - Context: Anita (12-03): advanced fares currently cap at 12 points; check if there is any real technical limit (save format, sim, UI), and if not raise the cap to ~50 (or remove it) so players have finer control.
-  - Goal: Advanced fare curves allow up to 50 points across UI, sim, and save/load (or report back if a hard technical constraint prevents raising past 12).
 - T-4248 [P3] {L:track-drawing} Track across the 180th meridian
   - Context: Stage 1 built and landed switched off (sim geometry across 180). Stages 2-5 paused by you 11-29: deferred, wanted eventually; track merge and timetables first.
   - Goal: Track that crosses 180 and works like any other: sim drawing tools, then the app's lookups, map copies, picking and schematic (notes/T-4248.md).
@@ -571,14 +556,13 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3692 [P3] {L:track-drawing} Bezier track as a setting
   - Context: Your old TODO: "bezier track placement, toggleable". You, 2026-11-18: "bezier track should be toggleable in settings yes".
   - Goal: A design to you first (how a curve is drawn and edited, what speed rules apply), then a settings toggle for bezier placement.
-- T-5297 [P2] {L:track-drawing} Allow wye third leg from branch node without CrossingOverlap
-  - Context: T-5153 R1 playtest: drawing a wye's third leg directly from the branch node at 50 km/h hits CrossingOverlap against the branch tangent, forcing a 2-piece workaround from the main line.
-  - Goal: Drawing a wye third leg from the branch node connects cleanly without false CrossingOverlap.
-  - Other: artifacts/trainworld/claude-play/t5153-irl-r1.md
 - T-3373 [P1] {L:memory} Split zones and the market between workers, stage 6 onward
   - Context: Stage 9 landed (split-zones and exact sums ON by default with ?perfOff=split fallback). Left: NYC and all-China perf_bench via bench_hold.ps1 and DECISIONS.md entry before closing.
   - Goal: Stages 6 to 9 built, with memory and solve time measured before and after on NYC and all-China.
   - Other: Design notes/T-3373-B-plan.md (9 stages, 24-40 h); C (shared memory, 60-100 h) only if it would help noticeably. notes/pr-survey-2026-11-16.md "T-3373 options"; notes/T-3329.md and notes/T-3071.md.
+- T-5382 [P2] {L:memory} {after:0.5 publish} Keep distant out-of-focus regions near constant memory
+  - Context: Anita (12-03): high post-0.5 priority because many players still cannot open big saves. Aggressively cut memory for areas distant from focus so memory barely scales with built network outside the current city; some loss of accuracy is fine.
+  - Goal: Design and build distant-region memory shedding so memory stays nearly flat as players build outside the active city.
 - T-3523 [P3] {L:open-source} Make the public repo the real one
   - Context: Your pad, 2026-11-17: with many pull requests, applying them is clunky, and contributors can't see what we're already working on. You chose 2026-11-17: "lets work on making the public repo the real one. we can do it some time after 0.4 publish." About 1-2 days: private notes and tooling split out, every commit public.
   - Goal: The public repo is where trainworld is developed; pull requests merge there directly, and nothing private lands in it. The design goes to you before it is built.
@@ -617,45 +601,45 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: StartMenu opt-in banner and deploy.py beta.json check landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-5244 [P1] {L:track-rework} Fix exact-stop south-to-north redirect, double Kaubamaja stop, and Madara refusal
-  - Context: Stages 1-2 landed (ExactStop per-run + LXS2 LEVEL 69 + Opus review fixes). Stages 3-4 left (Exact UI / Add a stop after / T-5263, then dedup/cleanup).
-  - Goal: Exact-stop clicks never reassign to the opposite platform, never double-route/double-stop Kaubamaja, and accept reachable Madara north platform.
-  - Other: notes/repeats.md
-- T-5274 [P1] {L:track-rework} Allow boarding or disembarking only with multiple lines
-  - Context: Anita 12-02: we currently block setting boarding-only or disembarking-only when multiple lines stop at a station. Allow setting it anyway, applying to all lines that stop there.
-  - Goal: Boarding-only and disembarking-only can be set with multiple lines at a station and apply to all stopping lines.
-- T-5294 [P1] {L:track-rework} Avoid cross-corridor diagonal auto-crossovers and single-track terminus crowding
-  - Context: T-5153 R1 playtest: on 4-track W,W,E,E, plan_turnback_ops (crossovers.rs) built a 0.36 km 1-4 diagonal across express tracks 2-3 through Meridian Rd and forced way=3 stubs (paired track unused, 8m28s waits).
-  - Goal: Auto-crossovers never span across inner express tracks or platforms, and multi-line termini use paired directional tracks instead of crowding onto one two-way stub.
-  - Other: artifacts/trainworld/claude-play/t5153-irl-r1.md
-- T-5342 [P1] {L:track-rework} Reject adding unroutable exact stops with no-path notice (taking, 2026-12-03, agent reject-unroutable-exact-stops)
-  - Context: Anita (12-03, on 8800 a438a59e, see artifacts/trainworld/t5342-exact-no-path.jpg): adding 2 stops in exact mode with no valid route accepted both stops (0.00 km, empty stop list, line not drawn) and showed 'Track this line ran on is gone' instead of rejecting with no path. Check on master (post T-5244 S3) too.
-  - Goal: Adding an exact stop that has no valid path is rejected with the no-path notice rather than committing an unroutable 0 km line.
-  - Other: artifacts/trainworld/t5342-exact-no-path.jpg
-- T-5343 [P1] {L:track-rework} Taper newly placed track spacing to meet existing rails (taking, 2026-12-03, agent taper-placed-track-spacing)
-  - Context: Anita (12-03, artifacts/trainworld/t5343-{loose-end-spread.png,extend-4m-vs-5m.jpg,4m-meets-12m.png}): 4m track meeting a spread island station or 12m track fails to connect visually; extending from a spread end at 4m stays parallel forever while 5m tapers (4m=default sentinel bug). Rule: whichever piece is placed second must taper/shift to meet existing rails without moving already-placed track.
-  - Goal: Newly placed track at any spacing (including 4m default) tapers smoothly to meet existing track or spread station ends without moving already-placed track.
-  - Other: artifacts/trainworld/t5343-loose-end-spread.png
-- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms
+- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms (taking, 2026-12-03, agent nearby-xo-turnback-fix)
   - Context: Anita (12-03, on 8800 287db12e5, Tallinn Line 4): non-exact and exact 2-stop Line 4 (Kaubamaja-Suur-Karja) runs way past Bastioni kaigud despite a crossover east of it, and adding Bastioni kaigud south platform says No route to this platform even though Line 4 literally runs past it.
   - Goal: Line turns back at the nearby crossover and accepts adding a platform the line runs past.
   - Other: notes/repeats.md; artifacts/trainworld/t5348-bastioni-turnback.jpg, t5348-bastioni-no-route.jpg
-- T-5349 [P1] {L:track-rework} Guarantee continuous drawn line routes across all crossovers and junctions (taking, 2026-12-03, agent continuous-line-routes)
-  - Context: REPEAT (notes/repeats.md): Anita (12-03, on 287db12e5, Kopli, Estonia pst, Tammsaare tee): drawn line routes still have gaps across crossovers, turnouts, and shared double-track stretches. Needs a general architectural fix ensuring every traversed run edge/crossover/connector renders continuously, not case-by-case patches.
+- T-5349 [P1] {L:track-rework} Guarantee continuous drawn line routes across all crossovers and junctions (taking, 2026-12-03, agent line-continuity-stage2)
+  - Context: Fixed drawn line continuity structurally with per-track emitted spans, EntryRow.tracks, final guarantee pass, and t5349-line-continuity.mjs 10/10 pass, awaiting Anita confirmation on 8800.
   - Goal: General invariant guarantees every line's drawn path is continuous across all traversed edges, crossovers, and junctions (with automated continuity check).
   - Other: artifacts/trainworld/t5349-line-gap-kopli.png, t5349-line-gap-estonia.jpg
-- T-5350 [P1] {L:track-rework} Terminal upgrade builds two-way crossover and draws both platforms
-  - Context: Anita (12-03, Kadaka tee Line 1): building a Terminal upgrade should visually show trains able to stop on both platforms, drawing the terminating line onto both platforms and building a two-way crossover in front of the station instead of a one-way crossover.
-  - Goal: Terminal upgrade builds a two-way crossover in front of the station and draws terminating lines onto both platforms.
-  - Other: artifacts/trainworld/t5350-terminal-both-platforms.png
-- T-5356 [P1] {L:track-rework} Fix false reroute warnings on one-way and two-way toggles
-  - Context: Anita (12-03, Kadaka tee spur, artifacts/trainworld/t5356-oneway-false-reroute-{dialog,map}.jpg): toggling one-way or two-way on a southwest spur served only by Line 1 warns that northwest Lines 4 and 14 will take another way; turning one-way to two-way should not force reroutes or warn unrelated lines.
-  - Goal: oneway_effects only warns lines actually forced off the edited track, and two-way conversion does not warn unrelated lines.
-  - Other: artifacts/trainworld/t5356-oneway-false-reroute-dialog.jpg, t5356-oneway-false-reroute-map.jpg
 - T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists
   - Context: Anita (12-03, Kadaka tee Line 1, artifacts/trainworld/t5357-redundant-far-crossover.jpg): assigning Line 1 to the top platform auto-adds a blueprint crossover to the left past the station even though an existing crossover to the right already works and is shorter.
   - Goal: Auto-crossover only adds a crossover when no existing crossover works or the new crossover makes the route strictly shorter.
   - Other: artifacts/trainworld/t5357-redundant-far-crossover.jpg
+- T-5390 [P1] {L:track-rework} Fix exact-stops 2-stop ordering, delete line warning, and hover-tag overlap (taking, 2026-12-03, agent exact-stops-and-delete-ux)
+  - Context: T-5153 playtest carryovers (artifacts/trainworld/claude-play/sweep2-8800.md #7 and t5153-irl-r1.md): (1) with Use exact stops ON, a 2-stop line's list starts at the 2nd stop instead of the 1st; (2) track hover tooltip covers Remove/Clear buttons in selection bar; (3) Delete confirmation omits active-line warning.
+  - Goal: Exact-stops 2-stop list starts at stop 1, hover tags never cover selection-bar buttons, and delete confirm warns when lines use the track.
+- T-5393 [P1] {L:track-rework} Unify exact-stop end-side convention, loop closure, and not-running exact edits (taking, 2026-12-03, agent exact-stop-side-and-loop)
+  - Context: Opus Audit A (artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md #1,#2,#3,#5): (1) exact_end_side/stops_at_side/preserve_exact_ends invert first-stop leave_side so clicking unlit first-stop platform removes stop; (2) not-running exact lines refuse cars/fast/copy; (3) exact remove-stop can still refuse on NoRoomForCrossovers/guard_exact; (5) loop closure compares full ExactStop instead of node.
+  - Goal: Single end-side helper, node-only loop closure, lasting not-running exact-line state, and non-refusing exact removal with regression tests.
+  - Other: artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md
+- T-5394 [P1] {L:track-rework} Plan exact-mode crossovers per run from exact_stops
+  - Context: Opus Audit A (artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md #4): plan_crossovers_for_edit plans from non-exact d.stops while build_pending_line verifies exact_stops[0]/[1], rejecting valid asymmetric exact-line additions with LinePath.
+  - Goal: When d.exact is set, plan_crossovers_for_edit plans per run from exact_stops matching build_pending_line's verifier.
+  - Other: artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md
+- T-5395 [P1] {L:track-rework} Fix LEVEL 69 save round-trip, frame conversion, and keyed_piece invariants (taking, 2026-12-03, agent save-roundtrip-invariants)
+  - Context: Opus Audit B (artifacts/trainworld/claude-reviews/v05-audit-track-stations-saves.md): (1) convert_frame drops LEX1/LMV1/LOF1/LPD1/LHR1/LOR1/LMP1/picks_due; (2) keyed_piece picks dead pieces dropping faces and picks; (3) LXS2 drops dead stops out of step with stops; (4) encode/decode filter mismatch on LFC1/LEX1/LTW2/LSS1 can trigger false SAVE_NEWER.
+  - Goal: In-place frame conversion, live-only keyed_piece, sentinel dead ExactStops, and shared encode/decode validity with round-trip tests.
+  - Other: artifacts/trainworld/claude-reviews/v05-audit-track-stations-saves.md
+- T-5399 [P1] {L:track-rework} Align track spacing taper when connecting two spread double ends
+  - Context: Anita (12-03, on 8800 37e5638d, artifacts/trainworld/t5399-spread-to-spread-double.png): connecting a spread double-track station end to another spread double-track station end fails to align at the ends (T-5343 works for most cases but fails spread-double to spread-double).
+  - Goal: A track piece connecting two spread/wide ends aligns cleanly with both existing rail pairs in preview and placed track.
+  - Other: artifacts/trainworld/t5399-spread-to-spread-double.png
+- T-5400 [P1] {L:track-rework} Keep track drawing anchored on clicked loose end
+  - Context: Anita (12-03, on 8800 37e5638d, artifacts/trainworld/t5400-{start-offset-jump,loose-end-jump}.png): clicking an outer track's loose end (or continuing from a newly drawn loose end) ignores the clicked loose end when aiming at a station platform, teleporting the preview start point sideways into empty space or bundle center.
+  - Goal: Drawing from any clicked track or loose end always anchors the route and preview at that exact clicked track end.
+  - Other: artifacts/trainworld/t5400-start-offset-jump.png, t5400-loose-end-jump.png
+- T-5401 [P1] {L:track-rework} Enforce invariant that track edits never move existing rails (taking, 2026-12-03, agent immutable-existing-rails)
+  - Context: REPEAT (Anita 12-03, on 8800 37e5638d, artifacts/trainworld/t5401-crossover-{before,after}.png): placing a crossover on a tapered 4-track piece between two spread stations shatters and moves all 4 existing rails. Additional track or crossover placement must NEVER move already-placed rails, visually or in sim, enforced by automated tests across every edit path.
+  - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
+  - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -679,26 +663,10 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Pass 1 done across all 15 locales (3651/3651, 0 faults). Pass 2 left after T-5166 S3 and T-5263 land.
   - Goal: Zero i18n.mjs faults, all new 0.5 UI strings translated across all 16 locales, and player-facing wording audited.
   - Other: DECISIONS.md 2026-12-02
-- T-5212 [P3] {L:cleanup} Investigate localized CJK font selection for Chinese text
-  - Context: Anita (12-02): Max Xiong on Discord suggested localized CJK fonts and pointed out issues with the current Chinese font rendering (check Discord for exact font/character details before designing).
-  - Goal: Chinese, Japanese, and Korean locales render with proper localized CJK font glyphs rather than mismatched fallback variants.
-  - Other: notes/T-5212.md
 - T-5218 [P3] {L:cleanup} {after:0.5 publish} Approximate cross-border fare proration across countries
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5331 [P3] {L:cleanup} Remove unused passing_spots sim helper and tests
-  - Context: T-5326 removed the line panel's Add passing tracks button and its passingSpots worker query, leaving TrackApi::passing_spots (wasm/upgrades.rs), overtake::passing_spots, and their tests/edit_fuzz call unused.
-  - Goal: Unused passing_spots functions, tests, and edit_fuzz call removed from sim/ with agent_cargo.py test green.
-- T-5362 [P1] {L:cleanup} Lock down claude_agent worker permissions and add agent_cargo --tree (taking, 2026-12-03, agent lockdown-claude-agent-perms)
-  - Context: Anita (12-03): Antigravity flagged claude_agent.py because claude -p inherits .claude/settings.json (git push, r2_purge.py, python -c), forcing exact-string prompts on every run. Isolate worker settings mirroring gemini_agent backstop_rules and add --tree to agent_cargo.py so orchestrator prefixes stay constant.
-  - Goal: claude_agent.py runs workers with strict isolated deny rules (no push/r2/aws/ops/python -c) and agent_cargo.py accepts --tree <name>.
-- T-5283 [P3] {L:workflow} Flag stale unowned worktrees in status and daily check
-  - Context: Anita noticed crowded .tw-trees; handoff.py status lists unowned worktrees and 5 ghost git entries, and check_resources.py ignores worktrees. Keep alerts light; she said to loosen any check that fires too often.
-  - Goal: check_resources.py and handoff.py status flag unowned .tw-trees untouched >24h (skipping _seed and handoff.md Trees kept) plus prunable ghost entries; prune the 5 current ghosts.
-- T-5308 [P1] {L:workflow} Add Antigravity stall watchdog to orch_watchdog.py
-  - Context: Anita (12-03): Gemini orchestrator stalled 7h overnight on an unapproved BypassSandbox UI modal. Extend orch_watchdog.py to monitor active Antigravity orchestrator transcripts (quiet >25 min with open work or hung toolCall), record the stalled command in handoff.md, and spawn a fresh successor via next_gemini_orch.py.
-  - Goal: orch_watchdog.py detects stalled Antigravity orchestrators (including hung permission modals), logs the stalled command in handoff.md, and spawns a successor cleanly without breaking Claude mode.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

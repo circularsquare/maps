@@ -103,6 +103,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-28 (Anita, T-1687): No automatic crossovers and one quad station per click (Anita: "we can just click twice", "people can just put crossing tracks where they need"), replacing T-733's crossover placed past each quad station.
 - 2026-10-28 (, T-1649): Removing constructed track and stations is undoable for free, reversing "removing constructed is final" after a whole network could be lost by mistake; a delete over 50 km or a tenth of the track asks first.
 - 2026-10-23 (Anita, T-1020): Snapped routes take any length (T-816's detour limit dropped) and the snap search weighs high-speed chains at 0.8 of their length (Anita: "like 20% shorter"); a free-drawn piece is capped at 500 km. notes/T-839.md
+- 2026-12-03 (Anita + Fable, T-5401/T-5348/T-5393/T-5349): Strict rule precedence across track, turnbacks, exact stops, and line drawing: explicit player act > existing rails/routes staying put > cheapest automatic choice (shortest turn, fewest new crossovers) > visual looks. notes/track-rule-precedence.md
 
 ## Stations
 - 2026-12-02 (Anita): Removing a platform that a line stops at is allowed and removes that stop from the line (instead of refusing).
@@ -459,6 +460,7 @@ artifacts/trainworld/T-4120/.
 - 2026-10-21 (Anita, T-073, T-015): The network draws on one overlay canvas in MapLibre's frame (17-21% of a core against 35% for a custom layer), trains above place names (Anita accepted). Unfocused runs 10 fps; hidden tabs pause, Run in background being off by default. notes/T-015.md
 - 2026-10-09 (Anita, T-051): Simulate flows, not agents: trains are functions of time, no signals for now, tangles discouraged by capacity; 10k trains is a simulation target, not a rendering one (Anita). Rust to WebAssembly at opt-level 3, since CPU outranks download size. notes/T-051.md
 - 2026-12-01 (T-4211): A load's solve prior scales across worker counts with `EDIT_SERIAL` (`solveRate`), crowding-round unit sizes decay by `ROUND_DECAY` normalized to `later`, `gapLeft` uses the lower-median gap once two are timed, and `editLeftOf` blends measured late-unit pace with `lateRate`. notes/T-4211.md
+- 2026-12-03 (Anita, T-5382): High post-0.5 priority: aggressively shed memory for regions distant from focus so memory barely scales with built network outside the active city; some loss of accuracy is acceptable so players can open big saves.
 
 ## World data and zones
 - 2026-11-30 (Anita, T-3033): Feni Sadar is too tiny and enclosed by Cumilla, so merge Feni Sadar into Cumilla; clear Khasavyurt's tiny exclaves inside Kizilyurt before running Russia's split-rows edit. Turkey (Ankara taking Sincan only), Outline rule, and all other Split rows approved on zonediff.

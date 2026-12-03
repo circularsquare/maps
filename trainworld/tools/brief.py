@@ -167,7 +167,11 @@ def build(a, root):
     tree_path = f"C:/Users/anita/projects/maps/.tw-trees/{a.tree}"
     L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}.",
          f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
-         "Start from the code (CLAUDE.md \"Read before you run\"). Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
+         "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, and unify/simplify instead of stacking special-case branches. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
+    if a.invariant:
+        L.append("INVARIANT FIX (Anita keyword): (1) state the underlying invariant from the code before editing, "
+                 "(2) unify/delete overlapping special-case branches instead of stacking another if, and "
+                 "(3) add a general property/invariant test covering the whole class of shapes, not just the reported case.")
     L.append(similar(live, kind, a.task))
     for d in a.decisions or []:
         L.append(f"Decision: {d}")
@@ -196,6 +200,7 @@ def main():
     ap.add_argument("--port", required=True, type=int)
     ap.add_argument("--ids", required=True)
     ap.add_argument("--decisions", action="append")
+    ap.add_argument("--invariant", action="store_true")
     ap.add_argument("--todo")
     ap.add_argument("--out")
     ap.add_argument("--root", default=os.path.dirname(HERE))
