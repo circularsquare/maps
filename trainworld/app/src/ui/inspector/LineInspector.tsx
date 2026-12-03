@@ -13,7 +13,6 @@ import { mobileDevice } from "../../workers/deviceMemory";
 import { peakLoadText, today, useToday } from "../../game/today";
 import { CAR_M, CRUSH_PER_CAR, PLATFORM_MAX_M, RATED_PER_CAR, type CrowdedStretch } from "../../game/boarding";
 import { describeIssues } from "../../game/issues";
-import { oneEach, stationNodes } from "../../game/links";
 import { complexOf } from "../../game/complexView";
 import { DEMAND_INDEX, loopHalves, planStopsOf, type LineInput, type LineStats, type StationInput } from "../../game/types";
 import { display, lineDraft, purposeFilter, relatedLines, selection, setDisplay, shownDayPhrase, tool, TRAM_PLATFORM } from "../../game/ui";
@@ -50,7 +49,7 @@ import { LineProfile } from "./LineProfile";
 import { LineTopSpeed } from "./LineTopSpeed";
 import { LineFare, LineMoney } from "./LineMoney";
 import type { EditOp } from "../../workers/protocol";
-import { hasUpgrade, UPGRADE, upgradeUpkeep } from "../../game/upgrades";
+import { hasUpgrade, UPGRADE } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
@@ -497,116 +496,6 @@ function LongerPlatforms({ l, st, stations, cars, to, onDone }: { l: LineInput; 
       <span class="grow">{tr("lineInspector.tooShort", { count: n, to, vehicle: vehicleOf(st) })}</span>
       <button ref={btn} class="btn text" data-tip={tip} onClick={() => void go()} onAnimationEnd={() => btn.current?.classList.remove("shake")}>{label}</button>
     </li>
-  );
-}
-
-/** T-2232: under the round trip, one button that adds passing tracks at every station where the
- * line's trains get passed or pass a slower line's (`TrackApi.passing_spots`) and they can be laid (T-3972: priced, not
- * NaN), in one edit; the track joins the blueprint, paid at Construct. Gone once none is missing. */
-function PassingTracks({ l, version }: { l: LineInput; version: number }) {
-  const spots = useClockQuery({ what: "passingSpots", line: l.num }, [l.num, version], (d) => {
-    const out: { num: number; price: number }[] = [];
-    for (let i = 0; i + 1 < d.length; i += 2) out.push({ num: d[i], price: d[i + 1] });
-    return out;
-  });
-  const btn = useRef<HTMLButtonElement>(null);
-  const busy = useRef(false);
-  const byNum = stationsNow();
-  const at = (spots ?? []).map((x) => ({ ...x, s: byNum.get(x.num) })).filter((x): x is { num: number; price: number; s: StationInput } => !!x.s && !Number.isNaN(x.price));
-  if (!at.length) return null;
-  const price = at.reduce((a, x) => a + x.price, 0);
-  const n = tr("inspector.stations", { count: at.length });
-  const names = at.length > 8 ? tr("lineInspector.andMore", { list: tSeries(at.slice(0, 7).map((x) => x.s.name)), count: at.length - 7 }) : tList(at.map((x) => x.s.name));
-  const go = async () => {
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      const a = await edit({ op: "stationUpgrade", nodes: at.map((x) => x.num), bit: UPGRADE.passing, on: true });
-      if (!a.ok) { shakeEl(btn.current); return; }
-      say(tr("lineInspector.passingAdded", { stations: n }));
-    } finally {
-      busy.current = false;
-    }
-  };
-  return (
-    <button ref={btn} class="btn text improve" data-tip={withUpkeep(tr("lineInspector.passingTip", { names }), price)} onClick={() => void go()} onAnimationEnd={() => btn.current?.classList.remove("shake")}>
-      {tr("lineInspector.passingButton")}
-      {price > 1e-9 && <small class="improve-price">{money(price * 1e6)}</small>}
-    </button>
-  );
-}
-
-/** T-3922: a buy button's hover and the upkeep of what it buys, `priceM` US$M of upgrades, on a line under it. */
-function withUpkeep(tip: string, priceM: number): string {
-  const m = moneyState.value;
-  return m && priceM > 0 ? `${tip}\n${tr("common.upkeepDay", { amount: money(upgradeUpkeep(priceM, m)) })}` : tip;
-}
-
-/** T-2692: parking lots (the station upgrade `parkRide`) at the line's end stations, or at every
- * station of it that lacks one: the existing per-station upgrade, one edit for all. Disabled once
- * none is missing. */
-function ParkingButtons({ l, version }: { l: LineInput; version: number }) {
-  const all = world.value ? stationsById(world.value) : new Map<string, StationInput>();
-  // T-3964: a joined station once, its price every stop node's
-  const uniq = oneEach([...new Set(l.stops)].map((id) => all.get(id)).filter((s): s is StationInput => !!s));
-  // (an end stop is its station's first stop node on the line, so its price is in `nums` below)
-  const endKeys = new Set([l.stops[0], l.stops[l.stops.length - 1]].map((id) => stationNodes(id)[0]));
-  const ends = uniq.filter((s) => endKeys.has(stationNodes(s.id)[0]));
-  const missing = (list: StationInput[]) => list.filter((s) => !hasUpgrade(s.upgrades, UPGRADE.parkRide));
-  const endsMissing = missing(ends), allMissing = missing(uniq);
-  const nums = allMissing.map((s) => s.num);
-  const costs = useClockQuery({ what: "upgradeCosts", nodes: nums, bit: UPGRADE.parkRide }, [l.num, version, nums.join(",")], (d) => Array.from(d));
-  const priceOf = (list: StationInput[]) => list.reduce((a, s) => a + (s.built ? costs?.[nums.indexOf(s.num)] ?? 0 : 0), 0);
-  const busy = useRef(false);
-  const endsBtn = useRef<HTMLButtonElement>(null), allBtn = useRef<HTMLButtonElement>(null);
-  const show = (list: StationInput[]) => {
-    const names = list.map((s) => s.name);
-    return list.length > 8 ? tr("lineInspector.andMore", { list: tSeries(names.slice(0, 7)), count: list.length - 7 }) : tList(names);
-  };
-  const go = async (list: StationInput[], btn: { current: HTMLButtonElement | null }) => {
-    if (busy.current || !list.length) return;
-    busy.current = true;
-    try {
-      const a = await edit({ op: "stationUpgrade", nodes: list.map((s) => s.num), bit: UPGRADE.parkRide, on: true });
-      if (!a.ok) { shakeEl(btn.current); return; }
-      const built = list.filter((s) => s.built);
-      say(a.charge > 1e-9
-        ? tr("lineInspector.parkingBuilt", { stations: tr("inspector.stations", { count: built.length }), price: money(a.charge * 1e6) })
-        : tr("lineInspector.parkingAdded", { stations: tr("inspector.stations", { count: list.length }) }));
-    } finally {
-      busy.current = false;
-    }
-  };
-  const one = (list: StationInput[], btn: { current: HTMLButtonElement | null }, label: string, done: string) => {
-    const price = priceOf(list);
-    return (
-      <button ref={btn} class="btn text improve" disabled={!list.length} data-tip={list.length ? withUpkeep(tr("lineInspector.parkingTip", { names: show(list) }), list.reduce((a, s) => a + (costs?.[nums.indexOf(s.num)] ?? 0), 0)) : done}
-        onClick={() => void go(list, btn)} onAnimationEnd={() => btn.current?.classList.remove("shake")}>
-        {label}
-        {price > 1e-9 && <small class="improve-price">{money(price * 1e6)}</small>}
-      </button>
-    );
-  };
-  // with only end stations on the line the second button would repeat the first
-  const sameSet = uniq.length <= ends.length;
-  return (
-    <>
-      {one(endsMissing, endsBtn, tr("lineInspector.parkingEndsButton"), tr("lineInspector.parkingEndsDone"))}
-      {!sameSet && one(allMissing, allBtn, tr("lineInspector.parkingAllButton"), tr("lineInspector.parkingAllDone"))}
-    </>
-  );
-}
-
-/** T-2692: the foot of the line view, under one heading. */
-function LineImprovements({ l, version }: { l: LineInput; version: number }) {
-  return (
-    <>
-      <div class="h">{tr("lineInspector.improvements")}</div>
-      <div class="improvements">
-        <PassingTracks l={l} version={version} />
-        <ParkingButtons l={l} version={version} />
-      </div>
-    </>
   );
 }
 
@@ -1211,7 +1100,6 @@ function RailLineInspector({ id }: { id: string }) {
       {!editingStops && stopsBlock}
       {st.status !== "broken" && l.stops.length >= 2 && <RoundTrip num={l.num} st={st} lev={lev} stops={l.stops.length} spots={spots} waitSpots={waitSpots} />}
       {st.status !== "broken" && l.stops.length >= 2 && <LineTopSpeed l={l} st={st} />}
-      {st.status !== "broken" && l.stops.length >= 2 && <LineImprovements l={l} version={w.version} />}
       {st.status !== "broken" && l.stops.length >= 2 && <LineProfile l={l} version={w.version} />}
       {st.status !== "broken" && <LineFare l={l} />}
       {st.status === "running" && <LineMoney num={l.num} vehicle={vehicleOf(st)} />}

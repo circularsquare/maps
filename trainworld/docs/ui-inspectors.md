@@ -592,27 +592,16 @@ The round trip split into running, dwell, turning and waiting,
   ("Behind J trains") [T-1924]. Time standing at passing tracks for faster trains is
   "Waiting for faster trains", its places "At E, for Express trains" (both directions summed, from
   `TrackApi.line_waits`) [T-2232]. Each of these three rows has its own places right under it, the
-  largest three; places under 0.5 s are left out. Under the round trip is the
-  heading "Line improvements" over buttons set apart by spacing, each its label with the price small
-  on a line under it (none where the stations are blueprint; hover "At B, C, D, E and F", past 8
-  stations the first 7 and "and 3 more"). "Add passing tracks", on a line that shares track with a
-  faster or slower one, adds passing tracks at every station `TrackApi.passing_spots` names in one
-  `stationUpgrade` edit; the price is the tracks' alone, and the notice adds the trains a slower
-  line then buys for its headway ("Passing tracks built at 5 stations for $225M. New trains cost
-  $150M."; blueprint: "Passing tracks added to the blueprint at 5 stations."); gone once none is
-  missing [T-2232]. "Add parking at end stations" and "Add parking at all stations" give the
-  parking lot upgrade to those of the line's stations that lack it, again one `stationUpgrade`
-  edit, priced by the worker's `upgradeCosts` ("Parking built at 38 stations for $760M."); the
-  second is left out when every station is an end station, and a button is disabled once none is
-  missing, its hover saying so ("The end stations already have parking") [T-2692]. A refusal
-  shakes the button and the notice says why. A **loop** [T-798] has a Direction row first, a segmented
+  largest three; places under 0.5 s are left out. Station upgrades for the whole line (passing
+  tracks, parking and the rest) are bought in the line's crowding and upgrades panel (its Crowding button); the line view has no
+  buttons of its own for them [T-5326]. A **loop** [T-798] has a Direction row first, a segmented
   One way (hover "The way the route was drawn") or Both ways [T-2981], Both ways greyed out with the hover "Part of this
   loop's track runs one way" while one-way track lets it around only one way [T-3835], then its lap (one way around, both ways the longer way's)
   in place of the round trip, split the same way, with no turning row for a circle and "Turning at
   the end" for a balloon; its average speed is once round over the lap (a balloon's less its
   turning); run both ways, its trains steppers move by 2 and the count's hover says how many run each way; the
   stop count under the name counts the first stop once.
-  **Top speed** [T-2987]: a rail line's panel has, under the round trip block and above the line improvements, a
+  **Top speed** [T-2987]: a rail line's panel has, under the round trip block, a
   "Top speed" row with the fastest its trains reach on the route (the most of `line_stretch_speeds`' reached
   figures) and a mini "Limit" toggle beside it. On, a "Speed limit" row appears with a stepper (steps of 10 km/h,
   from 40 up to the train kind's top speed, 160 or 320), starting at the current top speed rounded down; off, the line

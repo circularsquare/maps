@@ -82,8 +82,6 @@ const QUERY_HANDLERS: QueryHandlers = {
   linePairs: (a, q) => new Float64Array([a.line_pairs_ok(q.line) ? 1 : 0, ...a.line_pairs_why(q.line)]),
   buildingQuote: (_a, q) => buildingQuoteAnswer(q.id, q.corners),
   lineWaits: (a, q) => (q.period !== undefined ? a.line_waits_in(q.line, q.period) : a.line_waits(q.line, q.level)),
-  // T-2232: [station, its passing tracks' price] pairs
-  passingSpots: (a, q) => Float64Array.from(Array.from(a.passing_spots(q.line), (n) => [n, a.station_upgrade_cost(n, UPGRADE.passing)]).flat()),
   lineDelays: (a, q) => (q.period !== undefined ? a.line_delays_in(q.line, q.period) : a.line_delays(q.line, q.level)),
   lineFollowSegments: (a, q) => a.line_follow_segments(q.line, q.period, q.weekend),
 };

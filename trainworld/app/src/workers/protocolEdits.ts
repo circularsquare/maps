@@ -589,7 +589,6 @@ export type ToClock =
         | { what: "lineDelays"; line: number; level: number; period?: number }
         | { what: "lineFollowSegments"; line: number; period: number; weekend: boolean }
         | { what: "lineWaits"; line: number; level: number; period?: number }
-        | { what: "passingSpots"; line: number }
         | { what: "lineHeld"; line: number; rows?: boolean; weekend?: boolean }
         | { what: "lineNudges"; line: number; weekend?: boolean }
         | { what: "lineMoveCount"; line: number }
