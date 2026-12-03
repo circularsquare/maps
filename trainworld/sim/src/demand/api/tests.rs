@@ -124,16 +124,37 @@ fn islands_reach_the_period_networks() {
 #[test]
 fn separated_stations_are_never_merged() {
     let xy = [0.0, 0.0, 50.0, 0.0, 90.0, 0.0];
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[]);
+    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[], &[], &[]);
     assert_eq!(map, vec![0, 0, 0]);
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[1, 0, 2, 0]);
+    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[1, 0, 2, 0], &[], &[]);
     assert_eq!(map, vec![0, 1, 1], "0 kept from both; 1 and 2 still one");
     // a third station within the merge distance of both (a bus stop between them, say) takes one of them, not both
     let xy = [0.0, 0.0, 80.0, 0.0, 40.0, 0.0];
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[]);
+    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[], &[], &[]);
     assert_eq!(map, vec![0, 0, 0]);
-    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[0, 1]);
+    let (_, _, map) = merge_stations(&xy, &[0], &[], 100.0, &[0, 1], &[], &[]);
     assert_eq!(map, vec![0, 1, 0], "the station between goes with the first, the other stays apart");
+}
+
+/// T-5166: snapshot stations whose route nodes share an island id merge into one demand station
+/// even past `station_merge_m` (long overhanging platforms), while still respecting `apart` and
+/// consecutive stops on one line.
+#[test]
+fn island_stations_merge_past_merge_distance() {
+    // Line 0: st 0 (-1000, 0) -> st 1 (0, 0); Line 1: st 2 (340, 0) -> st 3 (1340, 0).
+    // Stations 1 and 2 are 340 m apart (> 100 m merge) and share island id 7.
+    let xy = [-1000.0, 0.0, 0.0, 0.0, 340.0, 0.0, 1340.0, 0.0];
+    let off = [0, 2, 4];
+    let stops = [0, 1, 2, 3];
+    let islands = [0, 7, 7, 0, 7, 0, 0, 7];
+    let (sx, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[], &[], &[]);
+    assert_eq!(map, vec![0, 1, 2, 3], "340 m apart stays separate without an island");
+    assert_eq!(sx.len(), 4);
+    let (sx, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[], &[], &islands);
+    assert_eq!(map, vec![0, 1, 1, 2], "shared island merges 1 and 2 past 100 m");
+    assert!((sx[1] - 170.0).abs() < 1e-4, "merged centre is midpoint: {}", sx[1]);
+    let (_, _, map) = merge_stations(&xy, &off, &stops, 100.0, &[1, 2], &[], &islands);
+    assert_eq!(map, vec![0, 1, 2, 3], "separated stations stay apart even with shared island id");
 }
 
 /// T-161: snapshot complexes carried to demand stations; a demand station in two complexes

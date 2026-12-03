@@ -595,7 +595,7 @@ fn walk(at: &At, v: usize, came: Option<usize>, walked: bool, share: f32, legs: 
             if g.rn_station[r_from] as usize == v {
                 let isl = g.rn_island.get(r_from).copied().unwrap_or(0);
                 if isl != 0 && g.rn_island.get(r0 - s).copied().unwrap_or(0) == isl {
-                    f = f.min(crate::track::upgrades::BUILDING_CHANGE);
+                    f = 0.0;
                 }
             }
             p.transfer_min * f

@@ -187,13 +187,15 @@ pub const FLOW_CUT: f64 = 0.01;
 /// Upper edges of `DemandApi::commute_walk_bands`'s distance bands, km (the everyday table's).
 pub const WALK_BANDS_KM: [f32; 8] = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0];
 
-/// One demand station for snapshot stations within `merge_m` of each other (single linkage), so
-/// two lines' platforms built side by side or on top of each other (a station node takes one
-/// route's track, so crossing lines need a node each) are one station for access and change
-/// trains there without a walk. Two stations next to each other on one line are never merged, nor
-/// two the player separated (`apart`, snapshot station pairs, flat; T-4048), even through a third near both.
+/// One demand station for snapshot stations within `merge_m` of each other (single linkage), or
+/// sharing a non-zero island platform id (`islands`, T-5166: long overhanging islands whose centres
+/// are past `merge_m` still change at one station while keeping the real platform walk), so two
+/// lines' platforms built side by side or on top of each other (a station node takes one route's
+/// track, so crossing lines need a node each) are one station for access and change trains there
+/// without a walk. Two stations next to each other on one line are never merged, nor two the player
+/// separated (`apart`, snapshot station pairs, flat; T-4048), even through a third near both.
 /// Returns the merged positions (means) and the map snapshot station -> demand station.
-pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], merge_m: f32, apart: &[u32]) -> (Vec<f32>, Vec<f32>, Vec<u32>) {
+pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], merge_m: f32, apart: &[u32], back: &[u32], islands: &[u32]) -> (Vec<f32>, Vec<f32>, Vec<u32>) {
     let n = st_xy.len() / 2;
     let mut parent: Vec<usize> = (0..n).collect();
     fn find(p: &mut [usize], mut i: usize) -> usize {
@@ -203,9 +205,10 @@ pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], mer
         }
         i
     }
-    if merge_m > 0.0 && n > 1 {
+    let has_islands = islands.len() == 2 * stops.len() && islands.iter().any(|&v| v != 0);
+    if n > 1 && (merge_m > 0.0 || has_islands) {
         let mut adjacent = std::collections::HashSet::new();
-        for l in 0..line_off.len() - 1 {
+        for l in 0..line_off.len().saturating_sub(1) {
             for k in line_off[l] as usize + 1..line_off[l + 1] as usize {
                 let (a, b) = (stops[k - 1], stops[k]);
                 adjacent.insert((a.min(b), a.max(b)));
@@ -217,36 +220,69 @@ pub(crate) fn merge_stations(st_xy: &[f32], line_off: &[u32], stops: &[u32], mer
             foes[p[0] as usize].push(p[1]);
             foes[p[1] as usize].push(p[0]);
         }
-        // a grid of merge_m cells: candidates are in the 3 x 3 block around a station
-        let mut cells: std::collections::HashMap<(i32, i32), Vec<usize>> = std::collections::HashMap::new();
-        let key = |i: usize| ((st_xy[2 * i] / merge_m).floor() as i32, (st_xy[2 * i + 1] / merge_m).floor() as i32);
-        for i in 0..n {
-            cells.entry(key(i)).or_default().push(i);
-        }
-        let m2 = merge_m * merge_m;
-        for i in 0..n {
-            let (cx, cy) = key(i);
-            for dx in -1..=1 {
-                for dy in -1..=1 {
-                    let Some(js) = cells.get(&(cx + dx, cy + dy)) else { continue };
-                    for &j in js {
-                        if j <= i || adjacent.contains(&(i as u32, j as u32)) {
-                            continue;
-                        }
-                        let d2 = (st_xy[2 * i] - st_xy[2 * j]).powi(2) + (st_xy[2 * i + 1] - st_xy[2 * j + 1]).powi(2);
-                        if d2 <= m2 {
-                            let (a, b) = (find(&mut parent, i), find(&mut parent, j));
-                            if a == b {
+        let try_merge = |parent: &mut [usize], foes: &mut [Vec<u32>], i: usize, j: usize| {
+            let (a, b) = (find(parent, i), find(parent, j));
+            if a == b {
+                return;
+            }
+            if !foes.is_empty() {
+                if foes[a].iter().any(|&f| find(parent, f as usize) == b) || foes[b].iter().any(|&f| find(parent, f as usize) == a) {
+                    return;
+                }
+                let gone = std::mem::take(&mut foes[a.max(b)]);
+                foes[a.min(b)].extend(gone);
+            }
+            parent[a.max(b)] = a.min(b);
+        };
+        if merge_m > 0.0 {
+            // a grid of merge_m cells: candidates are in the 3 x 3 block around a station
+            let mut cells: std::collections::HashMap<(i32, i32), Vec<usize>> = std::collections::HashMap::new();
+            let key = |i: usize| ((st_xy[2 * i] / merge_m).floor() as i32, (st_xy[2 * i + 1] / merge_m).floor() as i32);
+            for i in 0..n {
+                cells.entry(key(i)).or_default().push(i);
+            }
+            let m2 = merge_m * merge_m;
+            for i in 0..n {
+                let (cx, cy) = key(i);
+                for dx in -1..=1 {
+                    for dy in -1..=1 {
+                        let Some(js) = cells.get(&(cx + dx, cy + dy)) else { continue };
+                        for &j in js {
+                            if j <= i || adjacent.contains(&(i as u32, j as u32)) {
                                 continue;
                             }
-                            if !foes.is_empty() {
-                                if foes[a].iter().any(|&f| find(&mut parent, f as usize) == b) || foes[b].iter().any(|&f| find(&mut parent, f as usize) == a) {
-                                    continue;
-                                }
-                                let gone = std::mem::take(&mut foes[a.max(b)]);
-                                foes[a.min(b)].extend(gone);
+                            let d2 = (st_xy[2 * i] - st_xy[2 * j]).powi(2) + (st_xy[2 * i + 1] - st_xy[2 * j + 1]).powi(2);
+                            if d2 <= m2 {
+                                try_merge(&mut parent, &mut foes, i, j);
                             }
-                            parent[a.max(b)] = a.min(b);
+                        }
+                    }
+                }
+            }
+        }
+        if has_islands {
+            let mut isl_first: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
+            let use_back = back.len() == stops.len();
+            for l in 0..line_off.len().saturating_sub(1) {
+                let (a, b) = (line_off[l] as usize, line_off[l + 1] as usize);
+                let len = b - a;
+                for dir in 0..2 {
+                    for idx in 0..len {
+                        let isl = islands[2 * a + dir * len + idx];
+                        if isl == 0 {
+                            continue;
+                        }
+                        let k = if dir == 0 { a + idx } else { b - 1 - idx };
+                        let st = if dir == 0 || !use_back { stops[k] } else { back[k] } as usize;
+                        if st >= n {
+                            continue;
+                        }
+                        if let Some(&prev) = isl_first.get(&isl) {
+                            if prev != st && !adjacent.contains(&(prev.min(st) as u32, prev.max(st) as u32)) {
+                                try_merge(&mut parent, &mut foes, prev, st);
+                            }
+                        } else {
+                            isl_first.insert(isl, st);
                         }
                     }
                 }
@@ -476,7 +512,7 @@ impl Service {
     pub(crate) fn build(st_xy: &[f32], line_off: Vec<u32>, stops: &[u32], times: Vec<f32>, tph: Vec<[f32; PERIODS]>, cars: &[f32], i: &SvcInputs, merge: (f32, f32)) -> Service {
         let nl = line_off.len() - 1;
         let nstops = stops.len();
-        let (px, py, places) = merge_stations(st_xy, &line_off, stops, merge.0, i.apart);
+        let (px, py, places) = merge_stations(st_xy, &line_off, stops, merge.0, i.apart, i.back, i.islands);
         let ok = if merge.1 > 0.0 && !i.bus.0.is_empty() {
             let n = px.len();
             let (_, bus) = demand_catches(&places, n, stops, i.bus.0, i.bus.1);

@@ -101,12 +101,12 @@ impl Graph {
     pub fn change_f(&self, v: usize) -> f32 {
         change_f_of(&self.st_bld, v)
     }
-    /// T-3978: the fixed minutes an island change at station `v` saves (0 inside a station building, where changes
-    /// already count `BUILDING_CHANGE`, or where no route node at `v` stops at an island).
+    /// T-3978, T-5166: the fixed minutes an island change at station `v` saves (all fixed transfer
+    /// minutes, inside or outside a station building; 0 where no route node at `v` stops at an island).
     #[inline]
     pub fn island_margin(&self, v: usize, p: &Params) -> f32 {
         if self.st_island.get(v).copied().unwrap_or(false) {
-            (self.change_f(v) - upgrades::BUILDING_CHANGE).max(0.0) * p.transfer_min
+            self.change_f(v) * p.transfer_min
         } else {
             0.0
         }

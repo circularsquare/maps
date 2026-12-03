@@ -1139,12 +1139,15 @@ notes/T-420.md has the tables.
   change in however big their roof (Shinjuku, Chatelet, Penn Station's levels), where signage,
   stairs and crowds, not the roof, decide the time. Check: published interchange times inside a few
   big single-roof stations (Berlin Hbf, Tokyo, Grand Central) against the rule's.
-- **Island platform changes** (T-3978, Anita's decision 23: "a change between the two edges of one
-  island counts 1 minute instead of 2, as flavour"). A change between two tracks sharing an island
-  platform (adjacent tracks with facing platform edges on one piece or side-by-side pieces, or a
-  tapering wedge island; `TrackApi::demand_islands`, `Network::rn_island`) counts 1 fixed perceived
-  minute instead of 2 (`upgrades::BUILDING_CHANGE`, 0.5). Side platforms stay 2 minutes; inside a
-  station building an island change stays 1 minute (the two do not stack). In the search the
+- **Island platform changes** (T-3978, T-5166, Anita's 2026-12-02 rule: 0 additional change minutes
+  for island transfers while keeping physical walking distance across or along the platform). A
+  change between two tracks sharing an island platform (adjacent tracks with facing platform edges
+  on one piece or side-by-side pieces, or a tapering wedge island; `TrackApi::demand_islands`,
+  `Network::rn_island`) adds 0 fixed perceived minutes instead of 2, both inside and outside a
+  station building; the physical walk between platform centres still counts (`platform_walk_to`).
+  Side platforms stay 2 minutes (1 inside a station building). Snapshot stations whose route nodes
+  share an island id merge into one demand station even past 100 m (`api::merge_stations`), so long
+  overhanging islands still change at one station with the real lengthwise walk. In the search the
   expected saving over a station's pooled departures is subtracted by frequency (`platform_adj`),
   and the trip explorer shows each route's own. Flat judgement figure; reads nothing local. Check:
   none needed beyond the kernel test and ceiling tests unchanged.

@@ -12,7 +12,7 @@ A boarding costs the wait for the first train worth taking, times the station's 
 
 **Boarding.** Getting onto your first train costs 2 minutes and off your last one 2, trams included, at any level. A tram stop on the street costs nothing, and neither do buses and ferries. A change pays its own bother instead.
 
-**Changing trains** costs 2 minutes for the bother, plus the walk from one platform to the other, plus the wait for the next train. Inside a [station building](station-buildings.md), or across an island platform, the bother is 50% of that (the two don't stack). The walk counts extra, as in [perceived minutes](perceived-minutes.md).
+**Changing trains** costs 2 minutes for the bother, plus the walk from one platform to the other, plus the wait for the next train. Inside a [station building](station-buildings.md), the bother is 50% of that. Across an island platform, there is no extra bother, though any walk across or along the platform still counts. The walk counts extra, as in [perceived minutes](perceived-minutes.md).
 
 Stations within 300 m of each other are close enough to change on foot. A bus stop reaches only 150 m. A passage you build works over a longer distance, along a straight line at 2 m/s. Two stations you take apart (the cross on their connection while placing a passage) are never a walk, however close. Changing on foot at a bus stop or a BRT station takes 1 minute more than the walk, unless a passage joins the two. A bus stop you connect to a station or another bus stop up to 1,000 m away (Add connection in its panel) is a change on foot whatever the distance, with that minute too. Connections are free. A trip can also start or end with that walk, with no bother and no transfer fare, so the way home is the way out reversed.
 

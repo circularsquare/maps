@@ -1958,12 +1958,13 @@ fn a_walk_between_building_stations_is_whole() {
     assert!((plain.r[3] - sk.r[3] - 2.0).abs() < 1e-4, "{} {}", plain.r[3], sk.r[3]);
 }
 
-/// T-3978 (decision 23): a change between two edges of one island counts 1 fixed minute instead
-/// of 2 (side platforms stay 2); inside a station building it stays 1 (no stacking); a pooled
-/// departure saves in proportion to the matching lines' share; a local-to-express change that
-/// beats staying on the local only with the island saving is taken.
+/// T-3978, T-5166: a change between two edges of one island adds 0 fixed minutes instead of 2
+/// (side platforms stay 2), both inside and outside a station building; physical walking distance
+/// across or along the platform still counts; a pooled departure saves in proportion to the
+/// matching lines' share; a local-to-express change that beats staying on the local only with the
+/// island saving is taken.
 #[test]
-fn island_change_counts_one_minute() {
+fn island_change_counts_zero_minutes() {
     let p = common_test_params();
     // Line 0: 0 -> 1, Line 1: 1 -> 2 (route nodes: line 0 fwd 0,1 rev 2,3; line 1 fwd 4,5 rev 6,7)
     let mut net = common_test_net(&[&[0, 1], &[1, 2]], &[12.0, 12.0], &[2.0, 2.0]);
@@ -1974,28 +1975,47 @@ fn island_change_counts_one_minute() {
     net.rn_island = vec![0, 1, 1, 0, 1, 0, 0, 1];
     let g = build_graph(&net, &p);
     let isl = skims(&g, &p);
-    assert!((side.r[2] - isl.r[2] - 1.0).abs() < 1e-4, "island saves 1 min: side {} vs isl {}", side.r[2], isl.r[2]);
+    assert!((side.r[2] - isl.r[2] - 2.0).abs() < 1e-4, "island saves 2 min: side {} vs isl {}", side.r[2], isl.r[2]);
     assert!((isl.r[s + 2] - side.r[s + 2]).abs() < 1e-4, "starting at the island station pays no change");
-    // Trip explorer shows 1.0 change minute and sums to the strategy cost
+    // Trip explorer shows 0.0 change minutes and sums to the strategy cost
     let legs = &super::super::trip::routes(&g, &isl, &p, 0, 2, 0.005)[0].1;
     assert_eq!(legs.len(), 2);
-    assert!((legs[0].change - 0.0).abs() < 1e-6 && (legs[1].change - 1.0).abs() < 1e-6);
+    assert!((legs[0].change - 0.0).abs() < 1e-6 && (legs[1].change - 0.0).abs() < 1e-6);
     let total: f32 = legs.iter().map(|l| l.perc + l.wait_perc + l.change + l.ends).sum();
     assert!((total - isl.r[2]).abs() < 1e-4, "legs {total} vs strategy {}", isl.r[2]);
+    // Physical walking distance across or along an island platform still counts
+    let mut walk_net = platform_apart(net.clone(), 1, 0);
+    walk_net.stop_x[2] += 112.0; // total 120 m along the platform from line 0's stop
+    let wg = build_graph(&walk_net, &p);
+    let wisl = skims(&wg, &p);
+    let walk_cost = p.xfer_min(120.0) * p.w_xfer;
+    assert!((wisl.r[2] - (isl.r[2] + walk_cost)).abs() < 1e-4, "island keeps platform walk: {} vs {}", wisl.r[2], isl.r[2] + walk_cost);
+    let wlegs = &super::super::trip::routes(&wg, &wisl, &p, 0, 2, 0.005)[0].1;
+    assert_eq!(wlegs.len(), 3, "ride + platform walk + ride");
+    assert_eq!(wlegs[1].kind, 2);
+    assert!((wlegs[1].perc - walk_cost).abs() < 1e-4);
+    assert!((wlegs[2].change - 0.0).abs() < 1e-6);
+    let wtotal: f32 = wlegs.iter().map(|l| l.perc + l.wait_perc + l.change + l.ends).sum();
+    assert!((wtotal - wisl.r[2]).abs() < 1e-4, "walk legs {wtotal} vs strategy {}", wisl.r[2]);
     // Different island ids at station 1: stays 2 minutes
     let mut diff = net.clone();
     diff.rn_island = vec![0, 1, 1, 0, 2, 0, 0, 2];
     let dsk = skims(&build_graph(&diff, &p), &p);
     assert!((dsk.r[2] - side.r[2]).abs() < 1e-4, "different islands: {}", dsk.r[2]);
-    // Inside a station building: stays 1 minute (building + island do not stack)
+    // Inside a station building: side pays 1 min, island pays 0 min (saves the remaining 1 min)
     let mut bld_side = common_test_net(&[&[0, 1], &[1, 2]], &[12.0, 12.0], &[2.0, 2.0]);
     bld_side.st_ups = vec![0, upgrades::IN_BUILDING, 0, 0];
     let mut bld_isl = bld_side.clone();
     bld_isl.rn_island = vec![0, 1, 1, 0, 1, 0, 0, 1];
     let bs = skims(&build_graph(&bld_side, &p), &p);
-    let bi = skims(&build_graph(&bld_isl, &p), &p);
-    assert!((bs.r[2] - bi.r[2]).abs() < 1e-4, "no stacking in building: {} vs {}", bs.r[2], bi.r[2]);
-    // Pooled departures: two 6-tph lines from 1 -> 2, one on the same island as line 0 and one off it -> saves 0.5 min
+    let bg = build_graph(&bld_isl, &p);
+    let bi = skims(&bg, &p);
+    assert!((bs.r[2] - bi.r[2] - 1.0).abs() < 1e-4, "island in building saves 1 min to 0: {} vs {}", bs.r[2], bi.r[2]);
+    let blegs = &super::super::trip::routes(&bg, &bi, &p, 0, 2, 0.005)[0].1;
+    assert!((blegs[1].change - 0.0).abs() < 1e-6);
+    let btotal: f32 = blegs.iter().map(|l| l.perc + l.wait_perc + l.change + l.ends).sum();
+    assert!((btotal - bi.r[2]).abs() < 1e-4, "building legs {btotal} vs strategy {}", bi.r[2]);
+    // Pooled departures: two 6-tph lines from 1 -> 2, one on the same island as line 0 and one off it -> saves 1.0 min
     let mut pool_side = common_test_net(&[&[0, 1], &[1, 2], &[1, 2]], &[12.0, 6.0, 6.0], &[2.0, 2.0, 2.0]);
     pool_side = platform_apart(pool_side, 2, 0);
     let ps = skims(&build_graph(&pool_side, &p), &p);
@@ -2003,9 +2023,9 @@ fn island_change_counts_one_minute() {
     // rn: line 0 = 0..4 (arr at 1 is 1), line 1 = 4..8 (dep at 1 is 4), line 2 = 8..12 (dep at 1 is 8)
     pool_isl.rn_island = vec![0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
     let pi = skims(&build_graph(&pool_isl, &p), &p);
-    assert!((ps.r[2] - pi.r[2] - 0.5).abs() < 1e-4, "half-share island pool saves 0.5: {} vs {}", ps.r[2], pi.r[2]);
+    assert!((ps.r[2] - pi.r[2] - 1.0).abs() < 1e-4, "half-share island pool saves 1.0: {} vs {}", ps.r[2], pi.r[2]);
     // Local-to-express: local 0->1->2 (hop 2 is 4.0 min), express 1->2 (hop 0.5 min, 15 tph -> 2.0 min wait).
-    // Side change at 1 costs 0.5 + 2.0 + 2.0 = 4.5 > 4.0 (stay on local); island change costs 3.5 < 4.0 (change!).
+    // Side change at 1 costs 0.5 + 2.0 + 2.0 = 4.5 > 4.0 (stay on local); island change costs 2.5 < 4.0 (change!).
     let mut lx = common_test_net(&[&[0, 1, 2], &[1, 2]], &[12.0, 15.0], &[2.0, 0.5]);
     lx.hop_min[1] = 4.0;
     let lx_side = skims(&build_graph(&lx, &p), &p);
@@ -2013,7 +2033,7 @@ fn island_change_counts_one_minute() {
     // Line 0: 3 stops (rn 0..6, arrival at 1 is rn 1); Line 1: 2 stops (rn 6..10, departure at 1 is rn 6)
     lx.rn_island = vec![0, 1, 0, 0, 0, 0, 1, 0, 0, 0];
     let lx_isl = skims(&build_graph(&lx, &p), &p);
-    assert!((lx_isl.r[2] - (2.5 + 2.0 + 3.5)).abs() < 1e-4, "change to express across island: {}", lx_isl.r[2]);
+    assert!((lx_isl.r[2] - (2.5 + 2.0 + 2.5)).abs() < 1e-4, "change to express across island: {}", lx_isl.r[2]);
 }
 
 /// T-161: stations of one complex are walking transfers whatever the distance, costed like any
