@@ -203,12 +203,12 @@ function localizeTextField(base: unknown, lang: Lang): unknown {
   return keys.length ? ["coalesce", ...keys.map((k) => ["get", k]), base] : base;
 }
 
-/** T-2586: MapLibre's `localIdeographFontFamily` for CJK/Korean labels, matching the page's font stack (ui/style.css). */
+/** T-2586, T-5212: MapLibre's `localIdeographFontFamily` for CJK/Korean labels, matching the page's font stack (ui/style.css). */
 export function ideographFont(lang: Lang): string {
-  if (lang === "ja") return "'Zen Maru Gothic', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif";
-  if (lang === "zh-Hans") return "'Hanzi Round', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif";
-  if (lang === "zh-TW") return "'Huninn', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif";
-  if (lang === "ko") return "'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif";
+  if (lang === "ja") return "'Zen Maru Gothic', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', 'Source Han Sans JP', sans-serif";
+  if (lang === "zh-Hans") return "'Hanzi Round', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC', sans-serif";
+  if (lang === "zh-TW") return "'Huninn', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Source Han Sans TC', sans-serif";
+  if (lang === "ko") return "'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', 'Source Han Sans K', sans-serif";
   return "sans-serif";
 }
 
