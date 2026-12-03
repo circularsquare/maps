@@ -5,12 +5,14 @@
     venv\\Scripts\\python.exe trainworld/tools/claude_play.py --account 2 --port 6115 --dry-run "Smoke playtest"
     venv\\Scripts\\python.exe trainworld/tools/claude_play.py --account 2 --resume <session-id> "Follow-up check..."
 
-Invokes the official unmodified `claude` CLI in print mode (-p) with `--strict-mcp-config`
-pointing exclusively to `trainworld/mcp/server.mjs` and `--disallowedTools` blocking
-Bash/Edit/Write/NotebookEdit/WebFetch/WebSearch/Agent, so Claude can ONLY read repo files
-and play through the safe player-path MCP tools.
+Invokes the official unmodified `claude` CLI in print mode (-p) with isolated worker settings
+(`--setting-sources ""`, `--settings <worker-settings.json>`, `--mcp-config <mcp-config.json> --strict-mcp-config`,
+`--allowedTools`, `--disallowedTools`) so playtesters NEVER inherit `.claude/settings.json` or user-level grants.
+Points exclusively to `trainworld/mcp/server.mjs` and blocks Bash/PowerShell/Edit/Write/MultiEdit/NotebookEdit/
+WebFetch/WebSearch/Agent plus all repo mutations and dangerous commands (with `aws/guard.py` and `ops/tree_guard.py`
+PreToolUse hooks), so Claude can ONLY read repo files and play through the safe player-path MCP tools.
 Outputs PASS/FAIL verdict lines compatible with `trainworld/tools/verdict.py`.
-Logs go to `artifacts/trainworld/claude-play/`. Stdlib only (reuses helpers from `claude_audit.py`).
+Logs go to `artifacts/trainworld/claude-play/`. Stdlib only (reuses helpers from `claude_audit.py` and `claude_agent.py`).
 """
 from __future__ import annotations
 
@@ -26,19 +28,79 @@ from pathlib import Path
 
 HERE = Path(os.path.abspath(__file__)).parent
 TW = HERE.parent
-MAPS = TW.parent
+MAPS = Path(os.environ.get("TW_MAPS_ROOT") or TW.parent)
 for _p in (str(HERE), str(MAPS)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import claude2  # noqa: E402
+import claude_agent  # noqa: E402
 import claude_audit  # noqa: E402
 
 LOGS = MAPS / "artifacts" / "trainworld" / "claude-play"
 MCP_SERVER_NAME = "trainsworld-play"
 MCP_SERVER = TW / "mcp" / "server.mjs"
 
-ALLOWED_TOOLS = [*claude_audit.ALLOWED_TOOLS, f"mcp__{MCP_SERVER_NAME}__*"]
-DISALLOWED_TOOLS = list(claude_audit.DISALLOWED_TOOLS)
+_PLAY_BLANKET_DENIES = (
+    "Bash",
+    "Bash(*)",
+    "PowerShell",
+    "PowerShell(*)",
+    "Edit",
+    "Edit(*)",
+    "Write",
+    "Write(*)",
+    "MultiEdit",
+    "MultiEdit(*)",
+    "NotebookEdit",
+    "NotebookEdit(*)",
+    "WebFetch",
+    "WebSearch",
+    "Agent",
+)
+
+
+def worker_allow_rules() -> list[str]:
+    """Explicit allow rules for unattended Claude playtesters (read-only repo + trainsworld-play MCP only)."""
+    return [*claude_audit.ALLOWED_TOOLS, f"mcp__{MCP_SERVER_NAME}__*"]
+
+
+def worker_deny_rules() -> list[str]:
+    """Explicit deny backstops for unattended Claude playtesters (blocks all shell/file mutations, allows trainsworld-play MCP)."""
+    # Exclude bare "mcp__*" from claude_agent.worker_deny_rules() because deny overrides allow and would block
+    # mcp__trainsworld-play__*; MCP isolation is enforced by --strict-mcp-config + enableAllProjectMcpServers=False.
+    base = [r for r in claude_agent.worker_deny_rules() if r != "mcp__*"]
+    out = list(_PLAY_BLANKET_DENIES)
+    seen = set(out)
+    for r in base:
+        if r not in seen:
+            out.append(r)
+            seen.add(r)
+    return out
+
+
+def worker_hooks() -> dict:
+    """Safety PreToolUse hooks only (aws/guard.py + ops/tree_guard.py); never inherits orchestrator hooks."""
+    return claude_agent.worker_hooks()
+
+
+ALLOWED_TOOLS = worker_allow_rules()
+DISALLOWED_TOOLS = [
+    *claude_audit.DISALLOWED_TOOLS,
+    *(t for t in ("PowerShell", "MultiEdit") if t not in claude_audit.DISALLOWED_TOOLS),
+]
+
+
+def worker_settings() -> dict:
+    """Isolated Claude Code settings for an unattended playtester (never inherits .claude/settings.json)."""
+    return {
+        "permissions": {
+            "allow": list(ALLOWED_TOOLS),
+            "deny": worker_deny_rules(),
+        },
+        "disableClaudeAiConnectors": True,
+        "enableAllProjectMcpServers": False,
+        "hooks": worker_hooks(),
+    }
 
 SYSTEM_PROMPT = (
     "You are an automated playtester for Anita's trainsworld game, invoked by the orchestrator. "
@@ -108,13 +170,20 @@ def build_claude_cmd(
     mcp_cfg_path: Path,
     *,
     model: str,
+    settings_path: Path | None = None,
     effort: str | None = None,
     resume: str | None = None,
 ) -> list[str]:
+    # --setting-sources "" prevents inheriting .claude/settings.json, .claude/settings.local.json, and user settings.
     cmd = [
         claude_bin,
         "-p",
         "--model", model,
+        "--setting-sources", "",
+    ]
+    if settings_path is not None:
+        cmd += ["--settings", str(settings_path)]
+    cmd += [
         "--mcp-config", str(mcp_cfg_path),
         "--strict-mcp-config",
         "--allowedTools", *ALLOWED_TOOLS,
@@ -153,7 +222,7 @@ def main() -> int:
     ap.add_argument("--timeout", default="20m", type=claude_audit.parse_duration_seconds, help="Run timeout, e.g. 20m (default)")
     ap.add_argument("--cwd", help="Working directory (defaults to maps root)")
     ap.add_argument("--json", action="store_true", help="Print raw JSON result from claude CLI")
-    ap.add_argument("--dry-run", action="store_true", help="Print command, MCP config, and prompt without running claude")
+    ap.add_argument("--dry-run", action="store_true", help="Print command, MCP config, worker settings, and prompt without running claude")
     a = ap.parse_args()
 
     game_url = resolve_game_url(a.url, a.port, ap)
@@ -169,10 +238,10 @@ def main() -> int:
     if not MCP_SERVER.is_file():
         raise SystemExit(f"MCP server not found: {MCP_SERVER}")
 
-    claude_bin = shutil.which("claude") or shutil.which("claude.exe")
+    claude_bin = shutil.which("claude") or shutil.which("claude.exe") or ("claude" if a.dry_run else None)
     if not claude_bin:
         raise SystemExit("claude CLI not found on PATH")
-    node_bin = shutil.which("node") or shutil.which("node.exe")
+    node_bin = shutil.which("node") or shutil.which("node.exe") or ("node" if a.dry_run else None)
     if not node_bin:
         raise SystemExit("node not found on PATH")
 
@@ -189,12 +258,15 @@ def main() -> int:
         allow_saves=a.allow_save,
     )
     mcp_cfg_json = json.dumps(mcp_cfg, indent=2) + "\n"
+    settings_json = json.dumps(worker_settings(), indent=2) + "\n"
     stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
     mcp_cfg_path = LOGS / f"mcp-config-{stamp}.json"
+    settings_path = LOGS / f"worker-settings-{stamp}.json"
     cmd = build_claude_cmd(
         claude_bin,
         mcp_cfg_path,
         model=a.model,
+        settings_path=settings_path,
         effort=a.effort,
         resume=a.resume,
     )
@@ -204,11 +276,13 @@ def main() -> int:
         print("CWD:", cwd)
         print("ACCOUNT:", a.account, f"({claude2.ACCOUNTS[a.account - 1]})")
         print("MCP_CONFIG:\n" + mcp_cfg_json.rstrip())
+        print("WORKER_SETTINGS:\n" + settings_json.rstrip())
         print("PROMPT:\n" + full_prompt)
         return 0
 
     LOGS.mkdir(parents=True, exist_ok=True)
     claude_audit.write_utf8(mcp_cfg_path, mcp_cfg_json)
+    claude_audit.write_utf8(settings_path, settings_json)
 
     t0 = time.time()
     log_path = LOGS / f"play-{stamp}.json"
@@ -229,10 +303,11 @@ def main() -> int:
         sys.stderr.write(f"claude_play timed out after {a.timeout:.0f}s\n")
         return 124
     finally:
-        try:
-            mcp_cfg_path.unlink(missing_ok=True)
-        except OSError:
-            pass
+        for tmp_path in (mcp_cfg_path, settings_path):
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     elapsed = time.time() - t0
     claude_audit.write_utf8(log_path, proc.stdout or proc.stderr)
