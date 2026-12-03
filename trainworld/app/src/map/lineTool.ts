@@ -4,7 +4,6 @@ import { t as tr } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
 import { type MapMouseEvent } from "maplibre-gl";
 import { settleNewLineColour } from "../game/lineColour";
-import { describeIssues } from "../game/issues";
 import { exactRowAdd, lineDraft, newLine, tool, viaTap } from "../game/ui";
 import { pointerLocal } from "./pick";
 import { edgesNear } from "./snapIndex";
@@ -48,19 +47,19 @@ export function lineClick(tk: Tools, e: MapMouseEvent) {
       say(tr("toolNotes.exactWaypointHint", { touch: touchInput.peek() }), true);
       return;
     }
-    const m = tk.stops.pick(e.point.x, e.point.y);
-    if (m) {
-      if (tk.stops.isRefused(m)) return tk.stops.activate(m, e.point.x, e.point.y, false);
+    const hit = tk.stops.pickPlatform(e.point.x, e.point.y);
+    if (hit) {
+      if (tk.stops.isRefused(hit.id)) return tk.stops.activate(hit.id, e.point.x, e.point.y, false);
       exactRowAdd.value = null;
       tk.stops.clearTag();
-      addExactStopAfter(tk, draftLine, rowAdd, Number(m));
+      addExactStopAfter(tk, draftLine, rowAdd, Number(hit.id), hit.side ?? 2, hit.side !== null ? hit.place : 255);
       return;
     }
     const stIdx = tk.overlay.renderer.stationAt(e.point.x, e.point.y, (x, y) => tk.screen(x, y), 7);
     if (stIdx >= 0) {
       exactRowAdd.value = null;
       tk.stops.clearTag();
-      addExactStopAfter(tk, draftLine, rowAdd, Number(n.stationIds[stIdx]));
+      addExactStopAfter(tk, draftLine, rowAdd, Number(n.stationIds[stIdx]), 2, 255);
       return;
     }
     say(tr("exactStops.addStopHint"), true);
@@ -191,34 +190,24 @@ function viaRefused(tk: Tools, op: EditOp, a: EditAnswer) {
   tk.stops?.refuseAt(why);
 }
 
-/** T-5143: insert `station` into exact-stops line `id` right after the chosen row (`orderStops`), waiting its turn among stop edits. */
-function addExactStopAfter(tk: Tools, id: number, after: { place: number; run: number; node: number }, station: number) {
+/** T-5143, T-5263: insert `(station, side, place)` into exact-stops line `id` right after the chosen row
+ * (`addExactStopAfter`), preserving the clicked platform and waiting its turn among stop edits. */
+function addExactStopAfter(tk: Tools, id: number, after: { afterRun: number; afterHop: number }, station: number, side: number, place: number) {
   const game = gameStamp.peek();
   const go = async () => {
     if (game !== gameStamp.peek()) return;
     const w = clickWorld();
     const line = w?.save.lines.find((l) => Number(l.id) === id);
     if (!line) return;
-    const before = planStopsOf(line).map(Number);
-    const base = after.place >= 0 && after.place < before.length ? after.place : before.indexOf(after.node);
-    const at = base < 0 ? before.length : after.run === 1 ? base : base + 1;
-    const stops = [...before.slice(0, at), station, ...before.slice(at)];
-    const a = await edit({ op: "orderStops", line: id, stops }, true, false, "rows", game);
+    const op: EditOp = { op: "addExactStopAfter", line: id, run: after.afterRun, after: Math.max(0, after.afterHop), station, side, place };
+    const a = await edit(op, true, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
-    else say(orderWhy(a.issues, !!w?.lineStats[line.id]?.tram), true);
+    else if (!a.crossoverOffer) say(a.issues.length ? refusalText(op, a.issues) : tr("stopMarkers.platNoRoute"), true);
   };
   void queueStopEdit(go).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
   });
-}
-
-/** Why an exact-stops insertion order has no route (`StopOrder:<kind>:<from>:<to>`, T-2895, T-5143). */
-function orderWhy(issues: string[], tram: boolean): string {
-  const f = issues.find((k) => k.startsWith("StopOrder:"))?.split(":").map(Number); // i18n-ignore
-  if (!f) return describeIssues(issues);
-  const name = (id: number) => clickWorld()?.save.stations.find((s) => s.num === id)?.name ?? "";
-  return tr(f[1] === 0 ? "lineInspector.orderNoTrack" : "lineInspector.orderJunction", { a: name(f[2]), b: name(f[3]), vehicle: tram ? "tram" : "train" });
 }
 
 /** Add the station as a stop, or take it out if the line stops there (T-233), every visit of it (T-3109: a click

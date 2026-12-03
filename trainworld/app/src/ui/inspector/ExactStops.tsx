@@ -12,25 +12,32 @@ import type { EditOp } from "../../workers/protocol";
 import { Icon } from "../widgets";
 import { StopToday } from "./LineInspector";
 
-/** A row of the list: the run (0 out, 1 back), the stop's place in the line's stops (-1 where the way back stops at other
- * stations than the way out), the station the run stops at there, and the exact hop `(afterRun, afterHop, afterFrom, afterTo)` that follows it */
-export interface Visit { run: number; place: number; node: number; afterRun: number; afterHop: number; afterFrom: number; afterTo: number }
+/** A row of the list: the run (0 out, 1 back), its index in that run's stored `exact_stops`, the stop's place in the
+ * line's stops (-1 where the way back stops at other stations than the way out), the station, its platform `(side, platPlace)`,
+ * and the exact hop `(afterRun, afterHop, afterFrom, afterTo)` that follows it */
+export interface Visit { run: number; runIdx: number; place: number; node: number; side: number; platPlace: number; afterRun: number; afterHop: number; afterFrom: number; afterTo: number }
 
-/** `line_visits` (four numbers a visit) as the list's rows: only where trains stop, and each simple terminus
+function sameStop(a: Visit, b: Visit): boolean {
+  if (a.node !== b.node) return false;
+  if (a.side < 0 || b.side < 0) return true;
+  return a.side === b.side && a.platPlace === b.platPlace;
+}
+
+/** `line_visits` (six numbers a visit) as the list's rows: only where trains stop, and each shared terminus
  * once, since the way back starts at the far terminus and ends back at the first */
 export function exactRows(v: ArrayLike<number>): Visit[] {
   const out: Visit[] = [];
   const runStops: [number[], number[]] = [[], []];
-  for (let k = 0; k + 3 < v.length; k += 4) {
+  for (let k = 0; k + 5 < v.length; k += 6) {
     const run = v[k];
     if (run !== 0 && run !== 1) continue;
     const idx = runStops[run].length;
     const node = v[k + 2];
     runStops[run].push(node);
     if (v[k + 3] !== 1) continue;
-    const row: Visit = { run, place: v[k + 1], node, afterRun: run, afterHop: idx, afterFrom: node, afterTo: -1 };
+    const row: Visit = { run, runIdx: idx, place: v[k + 1], node, side: v[k + 4], platPlace: v[k + 5], afterRun: run, afterHop: idx, afterFrom: node, afterTo: -1 };
     const last = out[out.length - 1];
-    if (row.run === 1 && last?.run === 0 && last.node === row.node) {
+    if (row.run === 1 && last?.run === 0 && sameStop(last, row)) {
       last.afterRun = 1;
       last.afterHop = idx;
       last.afterFrom = node;
@@ -38,7 +45,7 @@ export function exactRows(v: ArrayLike<number>): Visit[] {
     }
     out.push(row);
   }
-  if (out.length > 1 && out[out.length - 1].node === out[0].node) out.pop();
+  if (out.length > 1 && sameStop(out[out.length - 1], out[0])) out.pop();
   for (const r of out) {
     const stops = runStops[r.afterRun];
     r.afterFrom = stops?.[r.afterHop] ?? r.node;
@@ -58,8 +65,8 @@ export function ExactToggle({ line, on, send }: { line: number; on: boolean; sen
   );
 }
 
-export function ExactStops({ line, lineNum, visits, colour, name, editing, partly, vias, onDropVia }: {
-  line: string; lineNum: number; visits: number[]; colour: string; name: ReadonlyMap<string, string>; editing: boolean; partly: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void;
+export function ExactStops({ line, lineNum, visits, colour, name, editing, partly, vias, onDropVia, onDropStop }: {
+  line: string; lineNum: number; visits: number[]; colour: string; name: ReadonlyMap<string, string>; editing: boolean; partly: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void; onDropStop?: (run: number, index: number) => void;
 }) {
   const rows = exactRows(visits);
   const adding = exactRowAdd.value;
@@ -107,6 +114,14 @@ export function ExactStops({ line, lineNum, visits, colour, name, editing, partl
                     onClick={() => arm("stop")}>
                     <Icon.plus />
                   </button>
+                  {onDropStop && (
+                    <button class="btn icon mini danger"
+                      data-tip={tr("lineInspector.removeStop", { name: label })}
+                      aria-label={tr("lineInspector.removeStop", { name: label })}
+                      onClick={() => onDropStop(r.run, r.runIdx)}>
+                      <Icon.cross />
+                    </button>
+                  )}
                 </>
               )}
             </li>

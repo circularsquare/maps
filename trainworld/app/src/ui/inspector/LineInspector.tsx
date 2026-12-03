@@ -1131,7 +1131,9 @@ function RailLineInspector({ id }: { id: string }) {
         <RenameStops colour={shown} onClose={() => setRenaming(false)}
           order={(turned ? turned.rows.map((row) => row.i) : flip ? l.stops.map((_, k) => nStops - 1 - k) : l.stops.map((_, i) => i)).map((i) => l.stops[i])} />
       ) : exact ? (
-        <ExactStops line={l.id} lineNum={l.num} visits={exact} colour={shown} name={name} editing={editingStops} partly={partly} vias={st.vias} onDropVia={(index) => void stopEdit({ op: "dropVia", line: l.num, index })} />
+        <ExactStops line={l.id} lineNum={l.num} visits={exact} colour={shown} name={name} editing={editingStops} partly={partly} vias={st.vias}
+          onDropVia={(index) => void stopEdit({ op: "dropVia", line: l.num, index })}
+          onDropStop={(run, index) => void stopEdit({ op: "dropExactStop", line: l.num, run, index })} />
       ) : related ? (
         <div class={orderClass + (turned ? " turned-rel" : "")} onDblClick={onListDblClick}>
           <RelatedStops l={l} stopS={st.stopS[0]} colour={shown} loop={loopOnce && !turned} flip={flip} rows={turned?.rows}

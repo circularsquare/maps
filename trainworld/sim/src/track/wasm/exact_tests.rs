@@ -50,10 +50,11 @@ fn detour() -> (TrackApi, [u32; 4]) {
 /// Everything the app reads of a line to draw it, list it and give demand its stops and times (workers/stateRows.ts,
 /// clockDemand.ts), but its exact flag: equal reads are equal runs and equal demand arrays.
 fn reads(a: &mut TrackApi, l: u32) -> String {
+    let visits4: Vec<(f64, f64, f64, f64)> = a.line_visits(l).chunks_exact(6).map(|c| (c[0], c[1], c[2], c[3])).collect();
     let mut s = format!(
         "{:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?} {:?}",
         a.w.net.line_stops(l), a.w.net.line_path(l), a.line_back_path(l), a.line_back_stops(l), a.line_fwd_stops(l), a.line_run_stops(l),
-        a.line_reversals(l), a.line_stop_ways(l), a.line_one_stops(l), a.line_stop_picks(l), a.line_visits(l)
+        a.line_reversals(l), a.line_stop_ways(l), a.line_one_stops(l), a.line_stop_picks(l), visits4
     );
     for run in 0..2 {
         s += &format!(" {:?}", a.line_stop_s(l, run));
@@ -104,12 +105,12 @@ fn the_visits_list_the_stop_points_out_and_back() {
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[sa, x1, sb], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
     let v = a.line_visits(l);
-    let rows: Vec<(u32, i32, u32, u32)> = v.chunks(4).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32, c[3] as u32)).collect();
+    let rows: Vec<(u32, i32, u32, u32)> = v.chunks_exact(6).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32, c[3] as u32)).collect();
     assert_eq!(rows, [(0, 0, sa, 1), (0, 1, x1, 1), (0, 2, sb, 1), (1, 2, sb, 1), (1, 1, x1, 1), (1, 0, sa, 1)]);
     // one way stop: the way back goes by
     let (mut p, [e0, e1, n, s]) = super::oneleg_tests::pair(true, 40.0);
     let m = super::oneleg_tests::new_line(&mut p, &[e0, n, e1]);
-    let rows: Vec<(u32, u32, u32)> = p.line_visits(m).chunks(4).map(|c| (c[0] as u32, c[2] as u32, c[3] as u32)).collect();
+    let rows: Vec<(u32, u32, u32)> = p.line_visits(m).chunks_exact(6).map(|c| (c[0] as u32, c[2] as u32, c[3] as u32)).collect();
     assert_eq!(rows.iter().filter(|r| r.0 == 0).map(|r| r.1).collect::<Vec<_>>(), [e0, n, e1], "out stops at the clicked station");
     let back: Vec<u32> = rows.iter().filter(|r| r.0 == 1).map(|r| r.1).collect();
     assert_eq!(back, [e1, s, e0], "back stops at the station on its own leg");
@@ -279,9 +280,10 @@ fn t5122_exact_manual_rules_and_simple_termini() {
     assert_eq!(t.platform_stop(l, c_n, c_side as u32, 255), 0, "{}", t.issues());
     assert_eq!(on_sides(&t, l, b_n), vec![c_side], "extending past B keeps lit eastbound, not stale westbound");
 
-    // with Terminal upgrade at C, both platforms of the wide terminus are lit
+    // T-5244 Stage 3 / T-5263: even with Terminal upgrade at C, exact-mode line_platforms lights only stored exact stops
+    // (1 platform for a single visit, never duplicating a stop number across an unused platform).
     assert_eq!(t.set_station_upgrade(&[c_n], crate::track::upgrades::TERMINAL, true), 0, "{}", t.issues());
-    assert_eq!(on_sides(&t, l, c_n).len(), 2, "Terminal upgrade lights both platforms");
+    assert_eq!(on_sides(&t, l, c_n).len(), 1, "Terminal upgrade lights only stored exact stop platform");
 
     // one-way leg pair: clicking one leg on an exact line adds no implicit pick on the other leg,
     // while an explicit shift-click (one_way_stop) still adds the opposite-leg pick
@@ -469,7 +471,7 @@ fn t4897_asymmetric_exact_runs_save_copy_and_switch() {
     assert_eq!(t.line_back_run_stops(l), vec![b, s1, a]);
     assert!(t.line_back_stops(l).is_empty(), "asymmetric line uses back_run_stops, not parallel back_stops");
 
-    let visits: Vec<(u32, i32, u32, u32)> = t.line_visits(l).chunks_exact(4).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32, c[3] as u32)).collect();
+    let visits: Vec<(u32, i32, u32, u32)> = t.line_visits(l).chunks_exact(6).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32, c[3] as u32)).collect();
     assert_eq!(visits, vec![(0, 0, a, 1), (0, 1, n1, 1), (0, 2, n2, 1), (0, 3, b, 1), (1, -1, b, 1), (1, -1, s1, 1), (1, -1, a, 1)]);
 
     let span = t.line_span(l);
@@ -513,7 +515,7 @@ fn t4897_asymmetric_exact_runs_save_copy_and_switch() {
     assert_eq!(t.set_exact_runs(l, &[a, n1, n2, b], &[b, s2, s1, a]), 0, "{}", t.issues());
     assert!(t.line_exact_asymmetric(l));
     assert_eq!(t.line_back_run_stops(l), vec![b, s2, s1, a]);
-    let visits4: Vec<(u32, i32, u32)> = t.line_visits(l).chunks_exact(4).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32)).collect();
+    let visits4: Vec<(u32, i32, u32)> = t.line_visits(l).chunks_exact(6).map(|c| (c[0] as u32, c[1] as i32, c[2] as u32)).collect();
     assert!(visits4.iter().filter(|v| v.0 == 1).all(|v| v.1 == -1), "same-count asymmetric back visits have place -1");
 
     // Same stations in non-reversed order: out [A, N1, N2, B], back [B, N1, N2, A] (no common order!)
@@ -1573,4 +1575,73 @@ fn t5244_review_one_way_exact_loop_clears_return_run() {
     // Even if stale exact_stops[1] remained on a one-way exact loop, back_run guards with runs_once.
     a.w.net.line_exact_stops[l as usize][1] = ret_before;
     assert!(a.w.net.back_run(l).is_none(), "back_run returns None for one-way exact loop even with stale exact_stops[1]");
+}
+
+/// T-5263 / T-5244 Stage 3: `line_visits` and `line_platforms` emit directly from `exact_stops` (including when not
+/// running), every lit platform has a matching visit `(node, side, place)`, `remove_exact_stop` / `platform_stop`
+/// always remove any exact stop without refusing or auto-adding/auto-removing, and `add_exact_stop_after` preserves
+/// clicked `(side, place)` and allows explicit duplicates.
+#[test]
+fn t5263_stage3_visits_platforms_remove_and_add_after() {
+    use super::draw::TEMPLATE_SIDE;
+
+    let mut t = api();
+    t.set_cash(1e9);
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issues());
+    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(500.0, "A"), (1500.0, "B"), (2500.0, "C")] {
+        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", t.issues());
+    }
+    let st = |api: &TrackApi, name: &str| {
+        (0..api.w.net.node_count() as u32)
+            .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
+            .unwrap()
+    };
+    let (a, b, c) = (st(&t, "A"), st(&t, "B"), st(&t, "C"));
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+
+    // 1. Every lit platform in `line_platforms` matches a visit's (node, side, place) in `line_visits` (no numberless bubbles).
+    let visits: Vec<(u32, u32, u8, u8)> = t.line_visits(l).chunks_exact(6).map(|r| (r[0] as u32, r[2] as u32, r[4] as u8, r[5] as u8)).collect();
+    let lit: Vec<(u32, u8, u8)> = t.line_platforms(l).chunks_exact(6).filter(|r| r[3] == 1.0).map(|r| (r[0] as u32, r[1] as u8, r[4] as u8)).collect();
+    assert_eq!(lit.len(), 4, "A(1), B(2), C(1) lit platforms: {lit:?}");
+    for &(node, side, place) in &lit {
+        assert!(visits.iter().any(|v| v.1 == node && v.2 == side && v.3 == place), "lit platform ({node},{side},{place}) has matching visit");
+    }
+
+    // 2. Removing B on run 0 via `remove_exact_stop` removes ONLY run 0's B (never auto-removes run 1's B).
+    let b_run1_before = t.w.net.line_exact_stops(l)[1][1];
+    assert_eq!(t.remove_exact_stop(l, 0, 1), 0, "{}", t.issues());
+    assert_eq!(t.w.net.line_exact_stops(l)[0].len(), 2, "run 0 has [A, C]");
+    assert_eq!(t.w.net.line_exact_stops(l)[1].len(), 3, "run 1 still has [C, B, A]");
+    assert_eq!(t.w.net.line_exact_stops(l)[1][1], b_run1_before, "run 1's B untouched");
+    assert!(!t.line_broken(l), "line still runs after removing B one way");
+
+    // 3. `add_exact_stop_after` re-inserts B into run 0 with exact (side, place) preserved.
+    let b_side0 = t.w.net.side_places(b, 0)[0];
+    assert_eq!(t.add_exact_stop_after(l, 0, 0, b, 0, b_side0 as u32), 0, "{}", t.issues());
+    assert_eq!(t.w.net.line_exact_stops(l)[0].len(), 3);
+    assert_eq!(t.w.net.line_exact_stops(l)[0][1], crate::track::net::ExactStop { node: b, side: 0, place: Some(b_side0) });
+
+    // 4. Removing stops down to 1 stop (or unroutable) NEVER refuses, leaves line not running, and `line_visits`/`line_platforms` still reflect remaining exact_stops.
+    let c_es = *t.w.net.line_exact_stops(l)[0].last().unwrap();
+    assert_eq!(t.platform_stop(l, c_es.node, c_es.side as u32, c_es.place.map_or(255, |p| p as u32)), 0, "clicking lit C removes C without refusing");
+    // Remove B from both runs too, leaving only A:
+    let b0 = t.w.net.line_exact_stops(l)[0][1];
+    assert_eq!(t.platform_stop(l, b0.node, b0.side as u32, b0.place.map_or(255, |p| p as u32)), 0);
+    let b1 = t.w.net.line_exact_stops(l)[1][0];
+    assert_eq!(t.platform_stop(l, b1.node, b1.side as u32, b1.place.map_or(255, |p| p as u32)), 0);
+    assert_eq!(t.w.net.line_exact_stops(l)[0].len(), 1, "only A remains in run 0");
+    assert!(t.w.net.line_path(l).is_empty(), "1-stop line is not running");
+    assert!(!t.line_visits(l).is_empty(), "line_visits still emits stored exact_stops when not running");
+    let lit_one: Vec<u32> = t.line_platforms(l).chunks_exact(6).filter(|r| r[3] == 1.0).map(|r| r[0] as u32).collect();
+    assert_eq!(lit_one, vec![a], "line_platforms still lights remaining stop A");
+
+    // Undo restores all three removals cleanly.
+    for _ in 0..3 {
+        assert_eq!(t.undo(), 0, "{}", t.issues());
+    }
+    assert_eq!(t.w.net.line_exact_stops(l)[0].len(), 3);
+    assert!(!t.line_broken(l));
 }

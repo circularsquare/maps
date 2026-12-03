@@ -2837,7 +2837,7 @@ impl TrackApi {
             let old_exact = self.w.net.line_data(id).map(|o| o.exact_stops).unwrap_or_default();
             if d.exact_stops == old_exact || (d.exact_stops[0].is_empty() && !d.stops.is_empty()) {
                 d.exact_stops = self.w.net.derive_exact_stops_for_data(id, &d);
-            } else if !d.exact_stops[0].is_empty() {
+            } else if !d.exact_stops[0].is_empty() && !d.exact_stops[1].iter().any(|s| !d.exact_stops[0].iter().any(|a| a.node == s.node) && d.stops.contains(&s.node)) {
                 d.stops = d.exact_stops[0].iter().map(|s| s.node).collect();
             }
             if !allow_dup && crate::track::net::exact_stops_has_new_dup(&self.w.net, &old_exact, &d.exact_stops) {
@@ -3481,11 +3481,25 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                 let back_nodes: Vec<u32> = d.exact_stops[1].iter().map(|s| s.node).collect();
                 let tram = net.stops_tram(&fwd_nodes) || net.stops_tram(&back_nodes);
                 let path = net.route_exact_hops(&d.exact_stops[0], d.rules(*id), tram, crate::track::net::Arrived::None).ok()?;
-                if !d.exact_stops[1].is_empty() && net.route_exact_hops(&d.exact_stops[1], d.rules(*id).for_run(1), tram, crate::track::net::Arrived::None).is_err() {
-                    return None;
-                }
+                let back = if !d.exact_stops[1].is_empty() {
+                    let bp = net.route_exact_hops(&d.exact_stops[1], d.rules(*id).for_run(1), tram, crate::track::net::Arrived::None).ok()?;
+                    Some(crate::track::net::RoutedBack { stops: back_nodes, path: bp })
+                } else {
+                    None
+                };
                 d.stops = fwd_nodes;
                 d.path = path;
+                if !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_exact, &d.exact_stops) {
+                    return None;
+                }
+                let extra = if back.is_some() {
+                    Some(Op::Back { id: *id, back })
+                } else if *drop_back {
+                    Some(Op::Back { id: *id, back: None })
+                } else {
+                    None
+                };
+                return Some((*id, d, extra));
             } else {
                 let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules(*id))?;
                 (d.stops, d.path) = (stops, path);

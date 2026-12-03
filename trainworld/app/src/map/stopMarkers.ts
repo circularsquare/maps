@@ -23,7 +23,6 @@ import { compass } from "../game/oneTrack";
 import { inkOn, levelColour } from "../game/palette";
 import { planStopsOf, type LineInput, type LineVia, type TrackEdge, type WorldView } from "../game/types";
 import { exactRowAdd, lineDraft, loopTap, newLine, platformButtons, stopEditing } from "../game/ui";
-import { hasUpgrade, UPGRADE } from "../game/upgrades";
 import { noRoomForCrossovers } from "../game/issues";
 import { say, world } from "../game/world";
 import { bulletNode } from "../ui/bullet";
@@ -41,7 +40,7 @@ import { tagLines } from "./labelLayout";
 import type { Overlay } from "./overlay";
 import { hot, onHot, setToolHot } from "./hovered";
 import { setGrabbing } from "./nodeDrag";
-import { buildVisitLabels, platsFit, resolveOverlaps, runHeadingAt, stationCircles, trackNumber, type CircleItem, type CirclePlat } from "./stopCircleLayout";
+import { buildVisitLabels, platsFit, resolveOverlaps, stationCircles, trackNumber, type CircleItem, type CirclePlat } from "./stopCircleLayout";
 import { touchInput } from "./touch";
 
 type ViaHit = { edge: number; slot: number; at: number };
@@ -295,7 +294,6 @@ export class StopMarkers {
   private exact = false;
   private visits: number[] = [];
   private levels = new Map<string, number>();
-  private upgrades = new Map<string, number>();
   private hotPlat: string | null = null;
   private hotStation: string | null = null;
 
@@ -407,7 +405,6 @@ export class StopMarkers {
       this.box.classList.toggle("exact", this.exact);
       this.names = new Map(w.save.stations.map((s) => [s.id, s.name]));
       this.levels = new Map(w.save.stations.map((s) => [s.id, s.level]));
-      this.upgrades = new Map(w.save.stations.map((s) => [s.id, s.upgrades ?? 0]));
       // After an edit to the same line the worker's last tiers stand until its new answer, with only
       // the stops changed; the estimate disagrees with them past the line's ends, and showing it in
       // between made markers change and change back (T-648). With the stops as they were (another
@@ -735,21 +732,13 @@ export class StopMarkers {
     const lit = new Set(hot().stations);
     const platD = this.exact ? Math.max(12, size) : Math.max(9, size * NEAR_SCALE);
 
-    // T-3981: visit numbers in running order for an exact line
-    const st = w?.lineStats[this.line.id];
+    // T-3981, T-5244: visit numbers in running order for an exact line, keyed directly by stored (side, place)
     const labels = this.exact
       ? buildVisitLabels(
           exactRows(this.visits),
           planStopsOf(this.line),
           this.plats,
           (id, p) => this.platOn(id, p),
-          (run, nodeId) => {
-            if (!w || !st || !this.edgesOf) return null;
-            const si = this.index.get(String(nodeId));
-            if (si === undefined) return null;
-            return runHeadingAt(n, st, run, nodeId, n.stations[si * 3], n.stations[si * 3 + 1], this.edgesOf.by);
-          },
-          (id) => hasUpgrade(this.upgrades.get(id), UPGRADE.terminal) || new Set(this.plats.get(id)?.map((p) => p.across)).size > 2,
         )
       : null;
 
@@ -1030,6 +1019,11 @@ export class StopMarkers {
    * can be added, then, for a new line, stations no trains stop at yet (T-1899), then the nearest. */
   pick(px: number, py: number): string | null {
     return this.hit(px, py)?.id ?? null;
+  }
+
+  /** T-5263 / T-5244 Stage 3: station id and clicked platform `(side, place)` for Add-a-stop-after. */
+  pickPlatform(px: number, py: number): { id: string; side: number | null; place: number } | null {
+    return this.hit(px, py);
   }
 
   /** `pick`, and the platform button under the point (T-4749): its side and place, null for a station's marker. */

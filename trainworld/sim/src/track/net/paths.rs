@@ -1315,9 +1315,13 @@ impl Network {
             if !self.node_ok(s) {
                 continue;
             }
-            let k = at[j];
+            let k = if j + 1 == stops.len() && stops.len() >= 2 && sn.nodes.last() == Some(&s) {
+                sn.nodes.len() - 1
+            } else {
+                at[j]
+            };
             if k == 0 {
-                let side = self.leave_side(path[0]);
+                let side = self.one_stop_side(rules.ones, s).or_else(|| self.leave_side(path[0]));
                 if self.by_track(s) {
                     let Some(sp) = self.first_stop_point(s, path[0]) else { continue };
                     let place = self.platform_place(s, sp.platform);

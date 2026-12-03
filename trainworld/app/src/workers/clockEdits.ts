@@ -472,6 +472,10 @@ function applyInner(op: EditOp): Applied {
       return { r: a.sort_stops(op.line) };
     case "lineExact":
       return { r: a.set_line_exact(op.line, op.on) };
+    case "dropExactStop":
+      return { r: a.remove_exact_stop(op.line, op.run, op.index) === 0 ? 0 : DROP_REFUSED };
+    case "addExactStopAfter":
+      return { r: a.add_exact_stop_after(op.line, op.run, op.after, op.station, op.side, op.place) };
     case "finalizeLineCrossovers": {
       const res = a.finalize_line_crossovers(op.line);
       const crossovers = res.length >= 6 ? { built: res[0], cost: res[1], unpaid: res[2], unpaidCost: res[3] } : undefined;

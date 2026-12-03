@@ -515,19 +515,11 @@ export function buildSnapshot(): NetworkSnapshot {
     // demand reads each run's own stations, the way back's then always given
     const fwd = a.line_fwd_stops(id), listed = a.line_run_stops(id), own = a.line_back_stops(id);
     const back = own.length || !fwd.length ? own : listed, runStops = [...(fwd.length ? fwd : listed)];
-    // T-4897: an exact line whose return run shares no common order (`line_visits` marks run 1 with place -1)
+    // T-4897: an exact line whose return run shares no common order (`line_exact_asymmetric`)
     let asymBackStops: number[] | null = null;
-    if (!bus && !ferry && a.line_exact(id)) {
-      const v = a.line_visits(id);
-      const bs: number[] = [];
-      let asym = false;
-      for (let k = 0; k + 3 < v.length; k += 4) {
-        if (v[k] === 1) {
-          bs.push(v[k + 2]);
-          if (v[k + 1] < 0) asym = true;
-        }
-      }
-      if (asym && bs.length >= 2) asymBackStops = bs;
+    if (!bus && !ferry && a.line_exact_asymmetric(id)) {
+      const bs = [...a.line_back_run_stops(id)];
+      if (bs.length >= 2) asymBackStops = bs;
     }
     const n0 = runStops.length, n1 = asymBackStops ? asymBackStops.length : n0;
     const spanStride = n0 + n1;

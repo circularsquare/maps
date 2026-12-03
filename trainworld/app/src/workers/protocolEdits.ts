@@ -242,6 +242,10 @@ export type EditOp =
   | { op: "sortStops"; line: number }
   /** T-4896: the line on exact stops or back on simple stops (`TrackApi::set_line_exact`): one edit, no run or figure moves */
   | { op: "lineExact"; line: number; on: boolean }
+  /** T-5263 / T-5244 Stage 3: remove a single exact stop at `(run, index)` (`TrackApi::remove_exact_stop`) */
+  | { op: "dropExactStop"; line: number; run: number; index: number }
+  /** T-5263 / T-5244 Stage 3: insert `(station, side, place)` after `(run, after)` (`TrackApi::add_exact_stop_after`) */
+  | { op: "addExactStopAfter"; line: number; run: number; after: number; station: NodeId; side: number; place: number }
   /** T-5049: finalize auto-placed blueprint crossovers on exiting Edit stops (promotes built-host crossovers and cleans up stale blueprints) */
   | { op: "finalizeLineCrossovers"; line: number }
   /** T-5054: accept the pending manual crossover offer and apply its line edit in one undoable edit (`TrackApi::accept_crossover_offer`) */

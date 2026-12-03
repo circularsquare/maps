@@ -2,16 +2,12 @@
 // stacked/crossing stations too) and mapping of exact-mode visit numbers onto each station's circles.
 
 import { compass } from "../game/oneTrack";
-import type { LineStats } from "../game/types";
 import type { Visit } from "../ui/inspector/ExactStops";
-import type { Overlay } from "./overlay";
 
 /** Fallback centre-to-centre track spacing in metres (`2 * HALF_GAP_M`) when an anchor piece's drawn slot lines are unavailable. */
 const TRACK_PITCH_M = 4;
 const GAP_PX = 4;
 const PASSES = 8;
-
-type Net = NonNullable<Overlay["renderer"]["net"]>;
 
 export interface CirclePlat {
   side: number;
@@ -241,57 +237,6 @@ export function resolveOverlaps(items: CircleItem[]): void {
   }
 }
 
-/** World-frame travel heading (radians CCW from east) of `run` (0 out, 1 back) at station `nodeId`,
- * read from `st.path` / `st.back` and `net.edgePts`. Null when the path does not reach the station. */
-export function runHeadingAt(
-  n: Net,
-  st: LineStats,
-  run: number,
-  nodeId: number,
-  sx: number,
-  sy: number,
-  edgesById: ReadonlyMap<number, { a: number; b: number }>,
-): number | null {
-  const path = run === 0 ? st.path : st.back ?? st.path.slice().reverse().map((v) => v ^ 1);
-  if (!path.length) return null;
-
-  // 1. Endpoint match on an edge of the run's path
-  for (const v of path) {
-    const edgeId = v >> 1, dir = v & 1;
-    const e = edgesById.get(edgeId);
-    if (!e || (e.a !== nodeId && e.b !== nodeId)) continue;
-    const pts = n.edgePts.get(edgeId);
-    if (!pts || pts.length < 6) continue;
-    const end = (dir === 0 && e.b === nodeId) || (dir === 1 && e.a === nodeId);
-    const k = end === (dir === 0) ? pts.length - 6 : 0;
-    const dx = (pts[k + 3] - pts[k]) * (dir === 0 ? 1 : -1);
-    const dy = (pts[k + 4] - pts[k + 1]) * (dir === 0 ? 1 : -1);
-    if (dx || dy) return Math.atan2(-dy, dx);
-  }
-
-  // 2. Anchored mid-edge: nearest segment of any path edge to the station's local coordinates
-  let bestD2 = Infinity, bestDx = 0, bestDy = 0;
-  for (const v of path) {
-    const edgeId = v >> 1, dir = v & 1;
-    const pts = n.edgePts.get(edgeId);
-    if (!pts || pts.length < 6) continue;
-    for (let k = 0; k + 5 < pts.length; k += 3) {
-      const x0 = pts[k], y0 = pts[k + 1], x1 = pts[k + 3], y1 = pts[k + 4];
-      const ux = x1 - x0, uy = y1 - y0;
-      const len2 = ux * ux + uy * uy;
-      if (len2 < 1e-6) continue;
-      const t = Math.max(0, Math.min(1, ((sx - x0) * ux + (sy - y0) * uy) / len2));
-      const d2 = (x0 + t * ux - sx) ** 2 + (y0 + t * uy - sy) ** 2;
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        bestDx = dir === 0 ? ux : -ux;
-        bestDy = dir === 0 ? uy : -uy;
-      }
-    }
-  }
-  return bestD2 < Infinity && (bestDx || bestDy) ? Math.atan2(-bestDy, bestDx) : null;
-}
-
 /** T-5122 / T-5054 / T-5189: canonical 1-based track number (1, 2, 3...) for a platform circle across its station,
  * ordered left-to-right looking along the canonical east/north heading (matching PlatformPicture and TrackPicture).
  * Uses the station's total track count (`totalTracks`) when known so partial platform lists (e.g. one direction at an
@@ -311,24 +256,23 @@ export function trackNumber(p: CirclePlat, allPlats: readonly CirclePlat[], tota
   return idx >= 0 ? idx + 1 : 1;
 }
 
-/** Map exact-mode visits to per-station and per-platform formatted number strings ("1", "3, 9"). */
+/** Map exact-mode visits to per-station and per-platform formatted number strings ("1", "3, 9"),
+ * matching each visit directly by its stored `(side, platPlace)` with no heading-matching or repeat duplication. */
 export function buildVisitLabels(
   visits: Visit[],
   fallbackStops: string[],
   platsByStation: ReadonlyMap<string, CirclePlat[]>,
   isPlatOn: (id: string, p: CirclePlat) => boolean,
-  headingAt: (run: number, nodeId: number) => number | null,
-  allowRepeat?: (id: string) => boolean,
 ): { station: Map<string, string>; plat: Map<string, string> } {
-  const byStation = new Map<string, { run: number; num: number }[]>();
+  const byStation = new Map<string, { num: number; side: number; platPlace: number }[]>();
   if (visits.length) {
     visits.forEach((v, k) => {
       const id = String(v.node);
-      (byStation.get(id) ?? byStation.set(id, []).get(id)!).push({ run: v.run, num: k + 1 });
+      (byStation.get(id) ?? byStation.set(id, []).get(id)!).push({ num: k + 1, side: v.side, platPlace: v.platPlace });
     });
   } else if (fallbackStops.length) {
     fallbackStops.forEach((id, k) => {
-      (byStation.get(id) ?? byStation.set(id, []).get(id)!).push({ run: 0, num: k + 1 });
+      (byStation.get(id) ?? byStation.set(id, []).get(id)!).push({ num: k + 1, side: -1, platPlace: 255 });
     });
   }
 
@@ -349,30 +293,14 @@ export function buildVisitLabels(
     }
 
     const perPlat = new Map<string, number[]>();
-    const nodeNum = Number(id);
     for (const item of list) {
-      const h = headingAt(item.run, nodeNum);
-      let chosen = onPlats[0];
-      if (h !== null) {
-        let best = -2;
-        for (const p of onPlats) {
-          const c = Math.cos(h - p.heading);
-          if (c > best) {
-            best = c;
-            chosen = p;
-          }
-        }
-      }
+      const chosen =
+        onPlats.find((p) => p.side === item.side && (p.place === item.platPlace || p.place === 255 || item.platPlace === 255))
+        ?? onPlats.find((p) => p.side === item.side)
+        ?? onPlats.find((p) => p.side === 2);
+      if (!chosen) continue;
       const key = `${id}/${chosen.side}/${chosen.place}`;
       (perPlat.get(key) ?? perPlat.set(key, []).get(key)!).push(item.num);
-    }
-    // T-5122: each exact stop number appears once; repeat across multiple lit platforms only for
-    // multi-track or wide-terminal platform choices, never arrive-and-teleport on a plain 2-track station.
-    if (list.length === 1 && allowRepeat?.(id)) {
-      for (const p of onPlats) {
-        const key = `${id}/${p.side}/${p.place}`;
-        if (!perPlat.has(key)) perPlat.set(key, [list[0].num]);
-      }
     }
     for (const [key, nums] of perPlat) plat.set(key, nums.join(", "));
   }

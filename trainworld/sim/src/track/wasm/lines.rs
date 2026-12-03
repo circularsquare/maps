@@ -237,12 +237,38 @@ impl TrackApi {
         let back = Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path: back_path });
         self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back }]))
     }
-    /// T-3980: a rail line's stops as stop points in running order, out and back, four numbers each: the run (0 out,
-    /// 1 back), the stop's place in `line_stops` (-1 where the way back stops at other stations than the way out), the
-    /// station the run stops at there (`LineSvc::stop_node`: its own, or the one beside where its platform is on the
-    /// other track) and 1 where it stops, 0 where it goes by. A line run one way has no back rows. Empty for a line not
-    /// running, and for a bus or a ferry line.
+    /// T-3980, T-5244: a rail line's stops as stop points in running order, out and back, six numbers each:
+    /// `[run, place, node, stops_here, side, plat_place]`. Exact lines emit directly from stored `exact_stops`
+    /// (including when not running), with `side` (0, 1, or 2 = `EXACT_ONLY`) and `plat_place` (255 when none).
+    /// Non-exact lines emit from `LineSvc` with `side = -1, plat_place = 255`. Empty for a bus or ferry line.
     pub fn line_visits(&self, id: u32) -> Vec<f64> {
+        if let Some(d) = self.w.net.line_data(id).filter(|d| d.exact && d.bus.is_none() && d.ferry.is_none()) {
+            let asym = self.w.net.exact_asymmetric(id);
+            let r0 = &d.exact_stops[0];
+            let r1 = &d.exact_stops[1];
+            let mut out = Vec::with_capacity((r0.len() + r1.len()) * 6);
+            for (k, es) in r0.iter().enumerate() {
+                let place = if d.stops.get(k) == Some(&es.node) {
+                    k as f64
+                } else {
+                    d.stops.iter().position(|&x| x == es.node).map_or(-1.0, |i| i as f64)
+                };
+                out.extend([0.0, place, es.node as f64, 1.0, es.side as f64, es.place.map_or(255.0, |p| p as f64)]);
+            }
+            if !d.one_way && !closed(&d.stops) {
+                for (k, es) in r1.iter().enumerate() {
+                    let place = if !asym && r1.len() == d.stops.len() {
+                        (d.stops.len() - 1 - k) as f64
+                    } else if asym {
+                        -1.0
+                    } else {
+                        d.stops.iter().rposition(|&x| x == es.node).map_or(-1.0, |i| i as f64)
+                    };
+                    out.extend([1.0, place, es.node as f64, 1.0, es.side as f64, es.place.map_or(255.0, |p| p as f64)]);
+                }
+            }
+            return out;
+        }
         let Some(ls) = self.svc_line(id).filter(|l| l.bus.is_none()) else { return vec![] };
         let n = ls.stops.len();
         let asym = ls.asymmetric;
@@ -258,7 +284,7 @@ impl TrackApi {
                     _ => -1.0,
                 };
                 let passes = r.pass.get(k).copied().unwrap_or(false);
-                out.extend([run as f64, place, node as f64, if passes { 0.0 } else { 1.0 }]);
+                out.extend([run as f64, place, node as f64, if passes { 0.0 } else { 1.0 }, -1.0, 255.0]);
             }
         }
         out
