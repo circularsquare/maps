@@ -1,10 +1,10 @@
 //! T-4749: the line tool's platform buttons (track-and-service.md "Platform stops"): each platform of a station a line
 //! may stop at is on or off by itself, a through station's two (one each way) and a one-way or one-track station's one.
 
-use super::lines::{edited_stops, settle_picks, settle_stops, settle_stops_locked};
+use super::lines::{edited_stops, edited_stops_memo, settle_picks, settle_stops, settle_stops_locked};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{path_dir, path_edge, path_key};
+use crate::track::net::{extract_virtual_hops, path_dir, path_edge, path_key};
 use crate::track::perdir::pick_of;
 
 /// The side of a station's only platform (`Network::way_limited`): a one-way station's or a one-track station's.
@@ -292,9 +292,11 @@ impl TrackApi {
             buf
         };
         let mut out = Vec::with_capacity(rows.len() / 6 * 5);
+        let mut shared_memo = HopMemo::for_station_reach(station);
+        let mut shared_relaxed = RelaxedMemo::default();
         for c in rows.chunks_exact(6) {
             let (side, on, place) = (c[1] as u8, c[3] == 1.0, c[4] as u32);
-            let why = if on { PlatReach::Ok } else { self.can_platform_stop(line, station, side, place) };
+            let why = if on { PlatReach::Ok } else { self.can_platform_stop(line, station, side, place, &mut shared_memo, &mut shared_relaxed) };
             out.extend([side as f64, place as f64]);
             out.extend(why.row());
         }
@@ -614,7 +616,8 @@ impl TrackApi {
             }
             return self.refuse(Issue::NoSuchLine { line: id });
         };
-        match try_add_platform(&self.w.net, id, &before, station, side, force, pick) {
+        let mut memo = HopMemo::for_station_reach(station);
+        match try_add_platform(&self.w.net, id, &before, station, side, force, pick, &mut memo) {
             Ok(d) => {
                 if let Some(inv) = pre_inv.take() {
                     self.w.unsketch(inv);
@@ -644,7 +647,7 @@ impl TrackApi {
 
     /// T-5195: read-only dry-run of `platform_stop` for `(id, station, side, place)`, restoring any sketched track-way
     /// ops and `self.crossover_offer`. T-5237: with the reason the click would be refused for.
-    fn can_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32) -> PlatReach {
+    fn can_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, shared_memo: &mut HopMemo, shared_relaxed: &mut RelaxedMemo) -> PlatReach {
         let Some(d0) = self.w.net.line_data(id) else { return PlatReach::NoRoute };
         let side = side.min(ONLY);
         if d0.bus.is_some() || d0.ferry.is_some() || closed(&d0.stops) || !platform_sides_for(&self.w.net, station, d0.exact).contains(&side) {
@@ -664,7 +667,13 @@ impl TrackApi {
             }
         };
         let saved_offer = self.crossover_offer.take();
-        let why = self.can_platform_stop_with_pre(id, station, side, place);
+        let why = if pre_inv.is_none() {
+            self.can_platform_stop_with_pre(id, station, side, place, shared_memo, shared_relaxed)
+        } else {
+            let mut local_memo = HopMemo::for_station_reach(station);
+            let mut local_relaxed = RelaxedMemo::default();
+            self.can_platform_stop_with_pre(id, station, side, place, &mut local_memo, &mut local_relaxed)
+        };
         self.crossover_offer = saved_offer;
         if let Some(inv) = pre_inv.take() {
             self.w.unsketch(inv);
@@ -672,7 +681,7 @@ impl TrackApi {
         why
     }
 
-    fn can_platform_stop_with_pre(&mut self, id: u32, station: u32, side: u8, place: u32) -> PlatReach {
+    fn can_platform_stop_with_pre(&mut self, id: u32, station: u32, side: u8, place: u32, memo: &mut HopMemo, r_memo: &mut RelaxedMemo) -> PlatReach {
         let Some(mut d) = self.w.net.line_data(id) else { return PlatReach::NoRoute };
         let net = &self.w.net;
         let on = platform_on(net, &d, station, side);
@@ -682,19 +691,19 @@ impl TrackApi {
         if let Some((_, p)) = want {
             if d.stops.contains(&station) {
                 if !on || !d.plats.contains(&(station, side, p)) {
-                    return self.can_move_pick(id, station, side, p, on);
+                    return self.can_move_pick(id, station, side, p, on, memo);
                 }
             } else if on && d.picks.iter().any(|x| x.1 == station) && !d.plats.contains(&(station, side, p)) {
-                return self.can_move_pick(id, station, side, p, true);
+                return self.can_move_pick(id, station, side, p, true, memo);
             }
         }
         let Some(k) = d.stops.iter().position(|&x| x == station) else {
             let picked_by = d.picks.iter().find(|x| x.1 == station).map(|x| x.0);
             return match (picked_by, on) {
                 (Some(_), true) => PlatReach::Ok,
-                (Some(_), false) => self.can_add_platform(id, station, None, None, None),
-                (None, _) if side == ONLY => self.can_add_platform(id, station, None, Some((station, false)), None),
-                (None, _) => self.can_add_platform(id, station, Some(side), None, want),
+                (Some(_), false) => self.can_add_platform(id, station, None, None, None, memo, r_memo),
+                (None, _) if side == ONLY => self.can_add_platform(id, station, None, Some((station, false)), None, memo, r_memo),
+                (None, _) => self.can_add_platform(id, station, Some(side), None, want, memo, r_memo),
             };
         };
         let end = k == 0 || k + 1 == n;
@@ -708,7 +717,7 @@ impl TrackApi {
                 d.ones.retain(|x| x.0 != station);
             }
             let cand = d.clone();
-            let ok = edited_stops(net, &d.stops, d.keeps_order(), d.rules(id)).is_some_and(|(st, path)| {
+            let ok = edited_stops_memo(net, &d.stops, d.keeps_order(), d.rules(id), memo).is_some_and(|(st, path)| {
                 (d.stops, d.path) = (st, path);
                 settle_stops_locked(net, id, &mut d, None, req_side.map(|_| station))
                     && req_side.map_or(true, |w| d.path.is_empty() || stops_at_side(net, id, &d, station, w))
@@ -730,14 +739,17 @@ impl TrackApi {
         PlatReach::Ok
     }
 
-    fn can_add_platform(&mut self, id: u32, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>) -> PlatReach {
+    fn can_add_platform(&mut self, id: u32, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>, memo: &mut HopMemo, r_memo: &mut RelaxedMemo) -> PlatReach {
         let Some(before) = self.w.net.line_data(id) else { return PlatReach::NoRoute };
-        let no_insert = match try_add_platform(&self.w.net, id, &before, station, side, force, pick) {
+        let no_insert = match try_add_platform(&self.w.net, id, &before, station, side, force, pick, memo) {
             Ok(_) => return PlatReach::Ok,
             Err(no_insert) => no_insert,
         };
         if no_insert && self.train_kept_off(&before.stops, station) {
             return PlatReach::Tram;
+        }
+        if !before.stops.is_empty() && !before.stops.iter().any(|&s| self.w.net.joined(s, station)) {
+            return PlatReach::NoRoute;
         }
         let mut no_room = None;
         let tries = if pick.is_some() && !before.exact { 2 } else { 1 };
@@ -754,7 +766,7 @@ impl TrackApi {
                 d.plats.retain(|x| !(x.0 == station && x.1 == s));
                 d.plats.push((station, s, p));
             }
-            let Some(stops) = crossovers::relaxed_insert_stops(&self.w.net, &d.stops, station, d.rules(id)) else { continue };
+            let Some(stops) = relaxed_insert_stops_memo(&self.w.net, &d.stops, station, d.rules(id), r_memo) else { continue };
             d.stops = stops;
             let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
                 id,
@@ -774,9 +786,9 @@ impl TrackApi {
         no_room.unwrap_or(PlatReach::NoRoute)
     }
 
-    fn can_move_pick(&mut self, id: u32, station: u32, side: u8, place: u8, on: bool) -> PlatReach {
+    fn can_move_pick(&mut self, id: u32, station: u32, side: u8, place: u8, on: bool, memo: &mut HopMemo) -> PlatReach {
         let Some(d0) = self.w.net.line_data(id) else { return PlatReach::NoRoute };
-        if try_move_pick(&self.w.net, id, &d0, station, side, place, on).is_some() {
+        if try_move_pick(&self.w.net, id, &d0, station, side, place, on, memo).is_some() {
             return PlatReach::Ok;
         }
         let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
@@ -807,6 +819,7 @@ impl TrackApi {
         let exact = self.w.net.line_data(id).is_some_and(|d| d.exact);
         let tries = if pick.is_some() && !exact { 2 } else { 1 };
         let mut no_room: Option<(u32, u32)> = None;
+        let mut r_memo = RelaxedMemo::default();
         for t in 0..tries {
             let mut d = match self.w.net.line_data(id) {
                 Some(d) => d,
@@ -828,7 +841,7 @@ impl TrackApi {
                 d.plats.retain(|x| !(x.0 == station && x.1 == s));
                 d.plats.push((station, s, p));
             }
-            let Some(stops) = crossovers::relaxed_insert_stops(&self.w.net, &d.stops, station, d.rules(id)) else { continue };
+            let Some(stops) = relaxed_insert_stops_memo(&self.w.net, &d.stops, station, d.rules(id), &mut r_memo) else { continue };
             d.stops = stops;
             let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
                 id,
@@ -877,7 +890,8 @@ impl TrackApi {
         };
         let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
         let req_side = (side < 2 && (!end || d0.exact)).then_some((station, side));
-        let Some(d) = try_move_pick(&self.w.net, id, &d0, station, side, place, on) else {
+        let mut memo = HopMemo::for_station_reach(station);
+        let Some(d) = try_move_pick(&self.w.net, id, &d0, station, side, place, on, &mut memo) else {
             let keeps: &[bool] = if d0.exact { &[true] } else { &[true, false] };
             let mut no_room: Option<(u32, u32)> = None;
             for &keep in keeps {
@@ -935,6 +949,9 @@ pub(super) fn stops_at_pick(net: &Network, id: u32, d: &LineData, station: u32, 
     let rules = d.rules(id);
     let fwd_stops = (!d.picks.is_empty()).then(|| net.way_stops(&d.stops, &d.path, rules, &d.picks).map(|(fwd, _)| fwd)).flatten();
     let mut now = net.run_plats(fwd_stops.as_deref().unwrap_or(&d.stops), &d.path, rules);
+    if now.contains(&(station, side, place)) {
+        return true;
+    }
     if let Some((own, back)) = net.back_run_with(&d.stops, &d.path, rules, &d.picks) {
         for x in net.run_plats(&own, &back, rules) {
             if !now.iter().any(|y| (y.0, y.1) == (x.0, x.1)) {
@@ -1008,9 +1025,210 @@ fn station_platforms(net: &Network, line: u32, d: &LineData, line_places: &[(u32
     }
 }
 
+/// T-5280: memo for `find_hop_relaxed` across slots and platform buttons of one station, keeping only
+/// `(first, last, virtual_hop_count, time)` per hop so `relaxed_insert_stops_memo` runs in `O(stops)` instead of `O(stops^2)`.
+type RelaxedKey = (u32, u32, Arrived, Option<u8>, bool, HopEnds, bool);
+type RelaxedVal = (Option<PathEntry>, Option<PathEntry>, usize, f64);
+
+#[derive(Default)]
+struct RelaxedMemo(HashMap<RelaxedKey, Option<RelaxedVal>>);
+
+impl RelaxedMemo {
+    fn hop(&mut self, net: &Network, key: RelaxedKey) -> Option<RelaxedVal> {
+        *self.0.entry(key).or_insert_with(|| {
+            let (from, to, arrived, want, tram, ends, must_stop) = key;
+            let (p, _) = net.find_hop_relaxed(from, to, arrived, want, tram, ends, must_stop)?;
+            let v_count = extract_virtual_hops(&p).len();
+            let time: f64 = p.iter().map(|&e| net.entry_time(e)).sum();
+            Some((p.first().copied(), p.last().copied(), v_count, time))
+        })
+    }
+}
+
+/// T-5280: memoized + prefix/suffix equivalent of `crossovers::relaxed_insert_stops`.
+fn relaxed_insert_stops_memo(net: &Network, old: &[u32], station: u32, rules: StopRules, r_memo: &mut RelaxedMemo) -> Option<Vec<u32>> {
+    if old.contains(&station) || !net.node_ok(station) || net.platform_len(station) == 0 || old.iter().any(|&s| !net.node_ok(s) || net.platform_len(s) == 0) {
+        return None;
+    }
+    let n = old.len();
+    let tram = net.stops_tram(old) || net.tram_stop(station);
+    let mut best: Option<(usize, f64, usize)> = None;
+    if !closed(old) && rules.vias.is_empty() && n >= 2 {
+        let hops = n - 1;
+        let mut base_ok = vec![false; hops];
+        let mut base_v = vec![0usize; hops];
+        let mut base_t = vec![0.0; hops];
+        let mut base_last: Vec<Option<PathEntry>> = vec![None; hops];
+        let mut prev_last: Option<PathEntry> = None;
+        for k in 0..hops {
+            let arrived = prev_last.map_or(Arrived::None, Arrived::On);
+            let ends = HopEnds::of(rules, old[k], old[k + 1], k, prev_last.is_none());
+            let want = net.hop_want_side(old, k, rules, false);
+            let must_stop = k + 2 == n || ends.to.iter().any(|p| p.is_some()) || want.is_some();
+            if let Some((_, last, v, t)) = r_memo.hop(net, (old[k], old[k + 1], arrived, want, tram, ends, must_stop)) {
+                base_ok[k] = true;
+                base_v[k] = v;
+                base_t[k] = t;
+                base_last[k] = last.or(prev_last);
+                prev_last = base_last[k];
+            } else {
+                break;
+            }
+        }
+        let mut pref_ok = vec![false; n + 1];
+        let mut pref_v = vec![0usize; n + 1];
+        let mut pref_t = vec![0.0; n + 1];
+        let mut pref_last: Vec<Option<PathEntry>> = vec![None; n + 1];
+        pref_ok[0] = true;
+        pref_ok[1] = true;
+        for slot in 2..=n {
+            let k = slot - 2;
+            if pref_ok[slot - 1] && base_ok[k] {
+                pref_ok[slot] = true;
+                pref_v[slot] = pref_v[slot - 1] + base_v[k];
+                pref_t[slot] = pref_t[slot - 1] + base_t[k];
+                pref_last[slot] = base_last[k].or(pref_last[slot - 1]);
+            }
+        }
+        let mut suff_ok = vec![false; n + 1];
+        let mut suff_v = vec![0usize; n + 1];
+        let mut suff_t = vec![0.0; n + 1];
+        suff_ok[n] = true;
+        suff_ok[n - 1] = true;
+        for slot in (0..n - 1).rev() {
+            if suff_ok[slot + 1] && base_ok[slot] {
+                suff_ok[slot] = true;
+                suff_v[slot] = base_v[slot] + suff_v[slot + 1];
+                suff_t[slot] = base_t[slot] + suff_t[slot + 1];
+            }
+        }
+        for slot in (0..=n).rev() {
+            let (mut v_count, mut time, mut last) = if slot == n {
+                // `old[n - 2] -> old[n - 1]` is no longer the last hop when `station` is appended after it.
+                if !pref_ok[n - 1] {
+                    continue;
+                }
+                let mut v = pref_v[n - 1];
+                let mut t = pref_t[n - 1];
+                let mut l = pref_last[n - 1];
+                let arrived = l.map_or(Arrived::None, Arrived::On);
+                let ends = HopEnds::of(rules, old[n - 2], old[n - 1], n - 2, l.is_none());
+                let must_stop = ends.to.iter().any(|p| p.is_some());
+                let Some((_, hl, hv, ht)) = r_memo.hop(net, (old[n - 2], old[n - 1], arrived, None, tram, ends, must_stop)) else { continue };
+                v += hv;
+                t += ht;
+                if hl.is_some() {
+                    l = hl;
+                }
+                (v, t, l)
+            } else {
+                if !pref_ok[slot] {
+                    continue;
+                }
+                (pref_v[slot], pref_t[slot], pref_last[slot])
+            };
+            let mut ok = true;
+            if slot > 0 {
+                let is_last = slot == n;
+                let arrived = last.map_or(Arrived::None, Arrived::On);
+                let ends = HopEnds::of(rules, old[slot - 1], station, slot - 1, last.is_none());
+                let want = if is_last && rules.run == 0 { net.one_stop_side(rules.ones, station) } else { None };
+                let must_stop = is_last || ends.to.iter().any(|p| p.is_some()) || want.is_some();
+                let Some((_, hl, hv, ht)) = r_memo.hop(net, (old[slot - 1], station, arrived, want, tram, ends, must_stop)) else { continue };
+                v_count += hv;
+                time += ht;
+                if hl.is_some() {
+                    last = hl;
+                }
+            }
+            if slot < n {
+                let is_last = slot + 1 == n;
+                let arrived = last.map_or(Arrived::None, Arrived::On);
+                let ends = HopEnds::of(rules, station, old[slot], slot, last.is_none());
+                let want = if is_last && rules.run == 0 { net.one_stop_side(rules.ones, old[slot]) } else { None };
+                let must_stop = is_last || ends.to.iter().any(|p| p.is_some()) || want.is_some();
+                let Some((_, hl, hv, ht)) = r_memo.hop(net, (station, old[slot], arrived, want, tram, ends, must_stop)) else { continue };
+                v_count += hv;
+                time += ht;
+                if hl.is_some() {
+                    last = hl;
+                }
+                for j in slot..n - 1 {
+                    if j > 0 && suff_ok[j] && last == base_last[j - 1] {
+                        v_count += suff_v[j];
+                        time += suff_t[j];
+                        break;
+                    }
+                    let is_last = j + 2 == n;
+                    let arrived = last.map_or(Arrived::None, Arrived::On);
+                    let ends = HopEnds::of(rules, old[j], old[j + 1], j + 1, last.is_none());
+                    let want = if is_last && rules.run == 0 { net.one_stop_side(rules.ones, old[j + 1]) } else { None };
+                    let must_stop = is_last || ends.to.iter().any(|p| p.is_some()) || want.is_some();
+                    let Some((_, hl, hv, ht)) = r_memo.hop(net, (old[j], old[j + 1], arrived, want, tram, ends, must_stop)) else {
+                        ok = false;
+                        break;
+                    };
+                    v_count += hv;
+                    time += ht;
+                    if hl.is_some() {
+                        last = hl;
+                    }
+                }
+            }
+            if ok && best.as_ref().map_or(true, |b| v_count < b.0 || (v_count == b.0 && time < b.1 - 0.001)) {
+                best = Some((v_count, time, slot));
+            }
+        }
+        return best.map(|(_, _, slot)| {
+            let mut stops = old.to_vec();
+            stops.insert(slot, station);
+            stops
+        });
+    }
+    let slots = if closed(old) { 1..=n - 1 } else { 0..=n };
+    for slot in slots.rev() {
+        let mut stops = old.to_vec();
+        stops.insert(slot, station);
+        let vias = net.hop_vias(&stops, rules.vias, rules.run);
+        let s_rules = StopRules { vias: &vias, ..rules };
+        let closes = closed(&stops);
+        let (mut prev_last, mut first_entry, mut v_count, mut time, mut ok) = (None, None, 0usize, 0.0, true);
+        for (k, w) in stops.windows(2).enumerate() {
+            let arrived = prev_last.map_or(Arrived::None, Arrived::On);
+            let ends = HopEnds::of(s_rules, w[0], w[1], k, prev_last.is_none());
+            let want = if closes && k + 2 == stops.len() {
+                first_entry.and_then(|f| net.leave_side(f).map(|s| 1 - s))
+            } else {
+                net.hop_want_side(&stops, k, s_rules, closes)
+            };
+            let must_stop = k + 2 == stops.len() || ends.to.iter().any(|p| p.is_some()) || want.is_some();
+            let Some((hf, hl, hv, ht)) = r_memo.hop(net, (w[0], w[1], arrived, want, tram, ends, must_stop)) else {
+                ok = false;
+                break;
+            };
+            if first_entry.is_none() {
+                first_entry = hf;
+            }
+            if hl.is_some() {
+                prev_last = hl;
+            }
+            v_count += hv;
+            time += ht;
+        }
+        if ok && best.as_ref().map_or(true, |b| v_count < b.0 || (v_count == b.0 && time < b.1 - 0.001)) {
+            best = Some((v_count, time, slot));
+        }
+    }
+    best.map(|(_, _, slot)| {
+        let mut stops = old.to_vec();
+        stops.insert(slot, station);
+        stops
+    })
+}
+
 /// Shared direct-routing check for `add_platform` and `can_add_platform`. `Err(true)` when `best_insert_exact` failed
 /// on the final try, `Err(false)` when routing/settling/pick-check failed.
-fn try_add_platform(net: &Network, id: u32, before: &LineData, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>) -> Result<LineData, bool> {
+fn try_add_platform(net: &Network, id: u32, before: &LineData, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>, memo: &mut HopMemo) -> Result<LineData, bool> {
     let tries = if pick.is_some() && !before.exact { 2 } else { 1 };
     let req_side = side.filter(|&w| w < 2);
     let mut last_no_insert = false;
@@ -1027,13 +1245,13 @@ fn try_add_platform(net: &Network, id: u32, before: &LineData, station: u32, sid
             d.plats.retain(|x| !(x.0 == station && x.1 == s));
             d.plats.push((station, s, p));
         }
-        let Some((stops, _)) = best_insert_exact(net, id, station, &mut HopMemo::new(), d.rules(id)) else {
+        let Some((stops, _)) = best_insert_exact(net, id, station, memo, d.rules(id)) else {
             last_no_insert = true;
             continue;
         };
         last_no_insert = false;
         preserve_exact_ends(net, before, &mut d, &stops);
-        let Some((stops, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules(id)) else { continue };
+        let Some((stops, path)) = edited_stops_memo(net, &stops, d.keeps_order(), d.rules(id), memo) else { continue };
         (d.stops, d.path) = (stops, path);
         if !settle_stops_locked(net, id, &mut d, force, req_side.map(|_| station))
             || pick.is_some_and(|(s, p)| !d.path.is_empty() && !stops_at_pick(net, id, &d, station, s, p))
@@ -1067,11 +1285,11 @@ fn move_pick_cand(d0: &LineData, station: u32, side: u8, place: u8, on: bool, ke
     d
 }
 
-fn try_move_pick(net: &Network, id: u32, d0: &LineData, station: u32, side: u8, place: u8, on: bool) -> Option<LineData> {
+fn try_move_pick(net: &Network, id: u32, d0: &LineData, station: u32, side: u8, place: u8, on: bool, memo: &mut HopMemo) -> Option<LineData> {
     let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
-    let routed = |keep: bool| -> Option<LineData> {
+    let routed = |keep: bool, memo: &mut HopMemo| -> Option<LineData> {
         let mut d = move_pick_cand(d0, station, side, place, on, keep);
-        let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules(id))?;
+        let (stops, path) = edited_stops_memo(net, &d.stops, d.keeps_order(), d.rules(id), memo)?;
         (d.stops, d.path) = (stops, path);
         let side_ok = !d.exact || !end || side >= 2 || d.path.is_empty() || stops_at_side(net, id, &d, station, side);
         (settle_stops_locked(net, id, &mut d, None, (side < 2).then_some(station))
@@ -1080,7 +1298,7 @@ fn try_move_pick(net: &Network, id: u32, d0: &LineData, station: u32, side: u8, 
         .then_some(d)
     };
     let keeps: &[bool] = if d0.exact { &[true] } else { &[true, false] };
-    keeps.iter().find_map(|&k| routed(k))
+    keeps.iter().find_map(|&k| routed(k, memo))
 }
 
 /// T-5199: whether line data `d`'s trains actually stop at `station` on `side` (0 or 1): at an end stop of an open

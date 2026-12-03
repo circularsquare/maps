@@ -634,3 +634,50 @@ fn t5244_build_pending_line_enforces_stops_at_side_on_two_track() {
         }
     }
 }
+
+/// T-5280: on a long 20-stop 4-track line, fast prefix/suffix `stop_tiers` and memoized `platform_reach`
+/// match the uncached scan and actual `platform_stop` clicks in both Pick platforms and Exact stops mode.
+#[test]
+fn t5280_long_line_stop_tiers_and_platform_reach_match() {
+    use crate::track::net::{Join, Tracks};
+    use crate::track::tracks::TrackRec;
+    let mut a = api();
+    let mut prev = None;
+    let mut stations = vec![];
+    for seg in 0..11 {
+        let x0 = seg as f64 * 2000.0;
+        let x1 = x0 + 2000.0;
+        let start = match prev {
+            None => free(x0, 0.0),
+            Some(n) => at_node(&a, n),
+        };
+        assert_eq!(a.add_route(&ends(start, free(x1, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let n0 = prev.unwrap_or_else(|| node_near(&a, x0, 0.0));
+        let n1 = node_near(&a, x1, 0.0);
+        let e = piece(&a, n0, n1);
+        let mut d = a.w.net.edge_data(e).unwrap();
+        d.tracks = Tracks::from_recs((0..4).map(|key| TrackRec { key, way: 3, partner: None, join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: true, off: None }).collect());
+        assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+        stations.push(anchor_on_every_track(&mut a, e, 600.0));
+        stations.push(anchor_on_every_track(&mut a, e, 1400.0));
+        prev = Some(n1);
+    }
+    // 20 stops: stations[0..18] + stations[19], leaving stations[18] (interior skip) and stations[20..22] (past end) unvisited
+    let mut stops = stations[..18].to_vec();
+    stops.push(stations[19]);
+    let l = line(&mut a, &stops);
+    assert_eq!(a.stop_tiers(l), a.stop_tiers_with(l, &mut HopMemo::new()), "cached stop_tiers matches uncached on 20-stop line");
+    for exact in [false, true] {
+        if exact {
+            assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+        }
+        for st in [stations[18], stations[20]] {
+            let on: Vec<(u8, u8)> = a.line_platforms(l).chunks_exact(6).filter(|c| c[0] as u32 == st && c[3] == 1.0).map(|c| (c[1] as u8, c[4] as u8)).collect();
+            let rows: Vec<_> = reach_rows(&mut a, l, st).into_iter().filter(|r| !on.contains(&(r.0, r.1))).collect();
+            assert!(!rows.is_empty(), "exact={exact} rows at {st}");
+            for row in rows {
+                assert_click_meets(&mut a, l, st, row);
+            }
+        }
+    }
+}

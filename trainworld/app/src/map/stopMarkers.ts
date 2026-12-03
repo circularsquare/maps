@@ -279,6 +279,8 @@ export class StopMarkers {
   private platReach = new Map<string, [number, number, number]>();
   private platReachAsked = new Set<string>();
   private platReachStamp = "";
+  private platReachBusy = false;
+  private platReachNext: string | null = null;
   private hoverPlat: { id: string; side: number; place: number; px: number; py: number } | null = null;
   /** T-5237: where the pointer last was on the map (CSS px), for a refused waypoint's reason */
   private pointer: { px: number; py: number } | null = null;
@@ -486,6 +488,8 @@ export class StopMarkers {
     this.platReach.clear();
     this.platReachAsked.clear();
     this.platReachStamp = "";
+    this.platReachBusy = false;
+    this.platReachNext = null;
     this.hoverPlat = null;
   }
 
@@ -496,6 +500,8 @@ export class StopMarkers {
       this.platReachStamp = stamp;
       this.platReach.clear();
       this.platReachAsked.clear();
+      this.platReachBusy = false;
+      this.platReachNext = null;
     }
     return stamp;
   }
@@ -512,22 +518,34 @@ export class StopMarkers {
     return r?.[0] === 2 ? noRoomForCrossovers(r[1], r[2]) : r?.[0] === 3 ? t("issues.tramTrack") : t("stopMarkers.platNoRoute");
   }
 
+  /** T-5195, T-5280: ask `platformReach` for one hovered station at a time, coalescing intermediate stations while
+   * sweeping the pointer so stale queries never queue behind each other in the clock worker. */
   private askPlatReach(id: string) {
     if (!this.line) return;
     const stamp = this.syncPlatReach();
     if (this.platReachAsked.has(id)) return;
+    if (this.platReachBusy) {
+      this.platReachNext = id;
+      return;
+    }
     this.platReachAsked.add(id);
+    this.platReachBusy = true;
     const line = this.line.num;
     void queryClock({ what: "platformReach", line, station: Number(id) }).then((d) => {
-      if (!d || this.platReachStamp !== stamp || this.line?.num !== line) return;
-      for (let i = 0; i + 4 < d.length; i += 5) {
-        this.platReach.set(`${id}/${d[i]}/${d[i + 1]}`, [d[i + 2], d[i + 3], d[i + 4]]);
+      if (this.platReachStamp === stamp) this.platReachBusy = false;
+      if (d && this.platReachStamp === stamp && this.line?.num === line) {
+        for (let i = 0; i + 4 < d.length; i += 5) {
+          this.platReach.set(`${id}/${d[i]}/${d[i + 1]}`, [d[i + 2], d[i + 3], d[i + 4]]);
+        }
+        this.place();
+        const hp = this.hoverPlat;
+        if (hp && hp.id === id && this.reasonFor === null) {
+          this.showTag(this.words(hp.id, hp.side, hp.place), hp.px, hp.py);
+        }
       }
-      this.place();
-      const hp = this.hoverPlat;
-      if (hp && hp.id === id && this.reasonFor === null) {
-        this.showTag(this.words(hp.id, hp.side, hp.place), hp.px, hp.py);
-      }
+      const next = this.platReachNext;
+      this.platReachNext = null;
+      if (next && this.platReachStamp === stamp && this.line?.num === line) this.askPlatReach(next);
     });
   }
 
@@ -1124,6 +1142,7 @@ export class StopMarkers {
     this.hoverPlat = null;
     this.pointer = { px, py };
     const h = this.hit(px, py), id = h?.id ?? null;
+    if (!h || h.side === null) this.platReachNext = null;
     // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
     const nextPlat = h && h.side !== null ? `${h.id}/${h.side}/${h.place}` : null;
     const nextSt = nextPlat ? id : null;
@@ -1174,6 +1193,7 @@ export class StopMarkers {
     if (this.reasonFor !== null && this.reasonFor !== id) this.hideTag();
     this.hoverPlat = h && h.side !== null ? { id, side: h.side, place: h.place, px, py } : null;
     if (this.line && h && h.side !== null) this.askPlatReach(id);
+    else this.platReachNext = null;
     if (this.reasonFor === null) this.showTag(this.words(id, h?.side ?? null, h?.place ?? 0), px, py);
   }
 
