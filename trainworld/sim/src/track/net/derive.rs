@@ -42,9 +42,17 @@ impl Network {
     /// Rebuild what the touched inputs feed: edge geometry and grid, node ports, crossings, the
     /// edge-to-lines index and broken flags. `t` is the touch record (from `take_touch`).
     pub fn derive(&mut self, t: &Touch) -> Derived {
+        self.derive_with(t, true)
+    }
+
+    /// `derive` for temporary trials, sketches, and rollbacks: skips the global `any_one_way` scan in `back_watch`
+    /// while still updating `line_broken` for lines whose forward or kept return path touches `edges`.
+    pub fn derive_trial(&mut self, t: &Touch) -> Derived {
+        self.derive_with(t, false)
+    }
+
+    fn derive_with(&mut self, t: &Touch, check_back_watch: bool) -> Derived {
         let mut d = Derived::default();
-        // T-5170: drop flat spread index so it rebuilds from stored `Station::spread` when next queried.
-        *self.spread_index.get_mut() = None;
         let mut edges = t.edges.clone();
         for &n in &t.nodes {
             if (n as usize) < self.node_count() {
@@ -55,6 +63,14 @@ impl Network {
         }
         edges.sort_unstable();
         edges.dedup();
+        // Keep the cached flat spread index across edits/trials that touch no station, spread edge, or spread piece.
+        let drop_spread = !t.stations.is_empty()
+            || !t.spread_edges.is_empty()
+            || t.nodes.iter().any(|&n| !self.node_ok(n))
+            || self.spread_index.get_mut().as_ref().is_some_and(|s| edges.iter().any(|e| s.pieces.contains(e)));
+        if drop_spread {
+            *self.spread_index.get_mut() = None;
+        }
         let mut fresh = vec![];
         // T-4249: the re-fitted edges whose shape or time came out otherwise
         let mut refit = vec![];
@@ -232,7 +248,7 @@ impl Network {
             }
         }
         self.crossings.sort_by(|a, b| (a.e1, a.e2).cmp(&(b.e1, b.e2)).then(a.s1.total_cmp(&b.s1)));
-        if t.paths_changed || edges.iter().any(|&e| !self.edge_alive[e as usize]) {
+        if t.paths_changed || edges.iter().any(|&e| !self.edge_alive[e as usize] && !self.lines_on_edge(e).is_empty()) {
             self.rebuild_edge_lines();
         }
         edges.extend_from_slice(&d.ways);
@@ -252,7 +268,11 @@ impl Network {
                 }
             }
         }
-        lines.extend(self.back_watch(&edges));
+        if check_back_watch {
+            lines.extend(self.back_watch(&edges));
+        } else {
+            lines.extend(self.back_over(&edges));
+        }
         lines.sort_unstable();
         lines.dedup();
         for l in lines {

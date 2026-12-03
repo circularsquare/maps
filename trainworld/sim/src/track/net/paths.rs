@@ -491,6 +491,21 @@ impl Network {
         self.back_run(l).map(|r| r.1)
     }
 
+    /// Rail lines whose kept return run (`line_back`) runs over any of `edges` (sorted).
+    pub fn back_over(&self, edges: &[u32]) -> Vec<u32> {
+        if edges.is_empty() {
+            return vec![];
+        }
+        (0..self.line_count() as u32)
+            .filter(|&l| {
+                self.line_ok(l)
+                    && self.line_bus.get(l as usize).map_or(true, |b| b.is_none())
+                    && self.line_ferry.get(l as usize).map_or(true, |f| f.is_none())
+                    && self.line_back[l as usize].as_ref().is_some_and(|b| b.path.iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok()))
+            })
+            .collect()
+    }
+
     /// T-3954: the rail lines an edit of the pieces `edges` (sorted) may change the return run of, beyond the lines
     /// whose own path runs over them: those keeping a routed return over one of them (`line_back`); those whose
     /// return has no partner somewhere and keeps none (no way back was found, or a loop run one way by its track:

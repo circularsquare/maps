@@ -2,6 +2,14 @@ use super::*;
 
 impl TrackWorld {
     pub(crate) fn apply_and_derive(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        self.apply_and_derive_with(op, true)
+    }
+
+    pub(crate) fn apply_and_derive_trial(&mut self, op: Op) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
+        self.apply_and_derive_with(op, false)
+    }
+
+    fn apply_and_derive_with(&mut self, op: Op, check_back_watch: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
         let inv = match self.apply_raw(op) {
             Ok(i) => i,
             Err(e) => {
@@ -11,8 +19,8 @@ impl TrackWorld {
             }
         };
         let t = self.net.take_touch();
-        let der = self.net.derive(&t);
-        self.note_lines(&t, &der);
+        let der = if check_back_watch { self.net.derive(&t) } else { self.net.derive_trial(&t) };
+        self.note_lines_with(&t, &der, check_back_watch);
         Ok((inv, t, der))
     }
 
@@ -20,11 +28,19 @@ impl TrackWorld {
     /// (T-3137), the lines it left running against that way, which it did not break otherwise,
     /// moved through their same stops in the same edit (`way_reroutes`).
     pub(crate) fn apply_rerouted(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived), Vec<Issue>> {
-        let (inv, t, der, _) = self.apply_rerouted_checked(op, rerouted)?;
+        let (inv, t, der, _) = self.apply_rerouted_inner(op, rerouted, false)?;
         Ok((inv, t, der))
     }
 
     pub(super) fn apply_rerouted_checked(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>), Vec<Issue>> {
+        self.apply_rerouted_inner(op, rerouted, false)
+    }
+
+    pub(super) fn apply_rerouted_trial(&mut self, op: Op, rerouted: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>), Vec<Issue>> {
+        self.apply_rerouted_inner(op, rerouted, true)
+    }
+
+    fn apply_rerouted_inner(&mut self, op: Op, rerouted: bool, trial: bool) -> Result<(Op, super::net::Touch, super::net::Derived, Vec<Issue>), Vec<Issue>> {
         fn has_move_plan_op(op: &Op) -> bool {
             match op {
                 Op::MovePlan(_) => true,
@@ -75,7 +91,7 @@ impl TrackWorld {
         } else {
             vec![]
         };
-        let (mut inv, mut t, mut der) = self.apply_and_derive(op)?;
+        let (mut inv, mut t, mut der) = self.apply_and_derive_with(op, !trial)?;
         // T-4037: an anchor on a piece the edit laid again (reshaped, joined, levelled) keeps its platforms' middle, by
         // chainage; its node goes to where that is now, in the same edit
         let ops = if rerouted { self.anchor_follow_ops(&der, false) } else { vec![] };
@@ -87,7 +103,7 @@ impl TrackWorld {
             })
             .collect();
         if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), !trial) {
                 merge_derived(&mut t, &mut der, t2, der2);
                 inv = Op::Batch(vec![inv2, inv]);
             }
@@ -103,17 +119,17 @@ impl TrackWorld {
         // running side flipped) take the track that now runs their way, in the same edit
         let ops = if rerouted { self.rekey_ops(&der) } else { vec![] };
         if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), !trial) {
                 merge_derived(&mut t, &mut der, t2, der2);
                 inv = Op::Batch(vec![inv2, inv]);
             }
         }
         let ops = match &broken {
-            Some(b) => self.way_reroutes(&der, b),
+            Some(b) => self.way_reroutes(&der, b, !trial),
             None => vec![],
         };
         if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+            if let Ok((inv2, t2, der2)) = self.apply_and_derive_with(Op::Batch(ops), !trial) {
                 merge_derived(&mut t, &mut der, t2, der2);
                 inv = Op::Batch(vec![inv2, inv]);
             }
@@ -123,56 +139,69 @@ impl TrackWorld {
             if let Some(issue) = self.check_exact_stops(&exact_snap, &t, &der) {
                 let _ = self.apply_raw(inv);
                 let t2 = self.net.take_touch();
-                let der2 = self.net.derive(&t2);
-                self.note_lines(&t2, &der2);
+                let der2 = if trial { self.net.derive_trial(&t2) } else { self.net.derive(&t2) };
+                self.note_lines_with(&t2, &der2, !trial);
                 return Err(vec![issue]);
             }
         }
-        // T-3960: a stored pick the edit took away (its station gone, or no longer serving that way) is picked again
-        let ops = if rerouted { self.pick_ops() } else { vec![] };
-        if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
-                merge_derived(&mut t, &mut der, t2, der2);
-                inv = Op::Batch(vec![inv2, inv]);
+        // Trials skip whole-network line/share maintenance (`pick_ops`, `plat_ops`, `back_ops`, `share_rescale_ops`,
+        // `sync_shares`), which affect neither track validation nor cost nor preview geometry; keep direct `via_ops`
+        // so station-delete previews still report lost waypoints.
+        if trial {
+            let ops = if rerouted { self.via_ops(&self.edit_lines_direct(&t, &der)) } else { vec![] };
+            if !ops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive_trial(Op::Batch(ops)) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
+                }
             }
-        }
-        // T-4772: each line's platform picks follow where its path and return run stop now ("the path wins")
-        let ops = if rerouted { self.plat_ops(&self.edit_lines(&t, &der)) } else { vec![] };
-        if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
-                merge_derived(&mut t, &mut der, t2, der2);
-                inv = Op::Batch(vec![inv2, inv]);
-            }
-        }
-        // T-4929: each line's waypoints follow where its path passes them now, as the platform picks do
-        let ops = if rerouted { self.via_ops(&self.edit_lines(&t, &der)) } else { vec![] };
-        if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
-                merge_derived(&mut t, &mut der, t2, der2);
-                inv = Op::Batch(vec![inv2, inv]);
-            }
-        }
-        // T-3954: the return runs the edit may have changed, routed again and kept in the same edit, so its undo puts
-        // back exactly the ones it took (an undo, a redo or a rollback restores them as they were and routes nothing)
-        let ops = if rerouted { self.back_ops(&t, &der) } else { vec![] };
-        if !ops.is_empty() {
-            if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
-                merge_derived(&mut t, &mut der, t2, der2);
-                inv = Op::Batch(vec![inv2, inv]);
-            }
-        }
-        // T-4986: rescale player lines whose share count changed (in undo history),
-        // then make/update/remove derived share slots outside undo history (on edits, undo and redo alike)
-        if rerouted {
-            let ops = self.share_rescale_ops();
+        } else {
+            // T-3960: a stored pick the edit took away (its station gone, or no longer serving that way) is picked again
+            let ops = if rerouted { self.pick_ops() } else { vec![] };
             if !ops.is_empty() {
                 if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
                     merge_derived(&mut t, &mut der, t2, der2);
                     inv = Op::Batch(vec![inv2, inv]);
                 }
             }
+            // T-4772: each line's platform picks follow where its path and return run stop now ("the path wins")
+            let ops = if rerouted { self.plat_ops(&self.edit_lines(&t, &der)) } else { vec![] };
+            if !ops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
+            // T-4929: each line's waypoints follow where its path passes them now, as the platform picks do
+            let ops = if rerouted { self.via_ops(&self.edit_lines(&t, &der)) } else { vec![] };
+            if !ops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
+            // T-3954: the return runs the edit may have changed, routed again and kept in the same edit, so its undo puts
+            // back exactly the ones it took (an undo, a redo or a rollback restores them as they were and routes nothing)
+            let ops = if rerouted { self.back_ops(&t, &der) } else { vec![] };
+            if !ops.is_empty() {
+                if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                    merge_derived(&mut t, &mut der, t2, der2);
+                    inv = Op::Batch(vec![inv2, inv]);
+                }
+            }
+            // T-4986: rescale player lines whose share count changed (in undo history),
+            // then make/update/remove derived share slots outside undo history (on edits, undo and redo alike)
+            if rerouted {
+                let ops = self.share_rescale_ops();
+                if !ops.is_empty() {
+                    if let Ok((inv2, t2, der2)) = self.apply_and_derive(Op::Batch(ops)) {
+                        merge_derived(&mut t, &mut der, t2, der2);
+                        inv = Op::Batch(vec![inv2, inv]);
+                    }
+                }
+            }
+            self.sync_shares(Some((&mut t, &mut der)), false);
         }
-        self.sync_shares(Some((&mut t, &mut der)), false);
         // T-4048: a pair kept apart that the edit took out of joining range is let go in it, so the two brought
         // near again later join as any two stations do
         if rerouted && !self.net.apart.is_empty() {
@@ -397,15 +426,13 @@ impl TrackWorld {
         net.match_run(&sn.nodes, &kept.stops, &net.stop_turns(&sn, &kept.path), rules, &kept.path).is_some()
     }
 
-    /// The lines an edit may have changed the runs of: those it set, those on track it touched or stopping at a station
-    /// it touched, and `Network::back_watch`'s.
-    fn edit_lines(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<u32> {
+    /// Lines directly touched by `t`/`der` (without the global `back_watch` scan).
+    fn edit_lines_direct(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<u32> {
         let net = &self.net;
         let mut lines: Vec<u32> = t.lines.clone();
         for &e in &der.edges {
             lines.extend_from_slice(net.lines_on_edge(e));
         }
-        lines.extend(net.back_watch(&der.edges));
         if !t.stations.is_empty() {
             lines.extend((0..net.line_count() as u32).filter(|&l| {
                 net.line_ok(l)
@@ -418,12 +445,37 @@ impl TrackWorld {
         lines
     }
 
+    /// The lines an edit may have changed the runs of: those it set, those on track it touched or stopping at a station
+    /// it touched, and `Network::back_watch`'s.
+    fn edit_lines(&self, t: &super::net::Touch, der: &super::net::Derived) -> Vec<u32> {
+        let mut lines = self.edit_lines_direct(t, der);
+        lines.extend(self.net.back_watch(&der.edges));
+        lines.sort_unstable();
+        lines.dedup();
+        lines
+    }
+
     /// T-4897: snapshot live, unbroken exact rail lines' stored stop points before a track/station edit.
     fn snapshot_exact_stops(&self, op: &Op) -> Vec<ExactStopSnap> {
         let net = &self.net;
+        if !(0..net.line_count() as u32).any(|l| net.line_ok(l) && !net.is_share(l) && net.line_exact[l as usize] && !net.line_broken[l as usize]) {
+            return vec![];
+        }
+        // Scope to exact lines touching `op`'s edges/nodes when no single-track or 3+ track piece can propagate ways.
+        let (op_edges, op_nodes, way_prop) = exact_op_scope(net, op);
         let mut out = vec![];
         for l in 0..net.line_count() as u32 {
             if !net.line_ok(l) || net.is_share(l) || !net.line_exact[l as usize] || net.line_broken[l as usize] || net.is_bus(l) || net.is_ferry(l) || net.line_path(l).is_empty() {
+                continue;
+            }
+            if !way_prop
+                && op_line_data(op, l).is_none()
+                && !net.line_path(l).iter().any(|&p| op_edges.binary_search(&path_edge(p)).is_ok())
+                && !net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.path.iter().any(|&p| op_edges.binary_search(&path_edge(p)).is_ok()) || b.stops.iter().any(|n| op_nodes.binary_search(n).is_ok()))
+                && !net.line_stops(l).iter().any(|n| op_nodes.binary_search(n).is_ok())
+                && !net.line_picks(l).iter().any(|&(a, b)| op_nodes.binary_search(&a).is_ok() || op_nodes.binary_search(&b).is_ok())
+                && !net.line_plats(l).iter().any(|&(st, _, _)| op_nodes.binary_search(&st).is_ok())
+            {
                 continue;
             }
             let (mut expected_plats, plats_changed) = match op_line_data(op, l) {
@@ -576,11 +628,15 @@ impl TrackWorld {
     /// track's way, as `TrackApi::set_edge_oneway` does; one with no such path stays broken.
     /// T-3541: so too a line that turned back at a track end the edit built on past (no longer a
     /// track end, T-3595: a station there or not), never with more turns back than it had.
-    fn way_reroutes(&self, der: &super::net::Derived, broken: &[bool]) -> Vec<Op> {
+    fn way_reroutes(&self, der: &super::net::Derived, broken: &[bool], check_back_watch: bool) -> Vec<Op> {
         let net = &self.net;
         let mut lines: Vec<u32> = der.ways.iter().flat_map(|&e| net.lines_on_edge(e).iter().copied()).collect();
         if !der.ways.is_empty() {
-            lines.extend(net.back_watch(&der.edges));
+            if check_back_watch {
+                lines.extend(net.back_watch(&der.edges));
+            } else {
+                lines.extend(net.back_over(&der.edges));
+            }
         }
         let turned: Vec<u32> = (0..net.line_count() as u32)
             .filter(|&l| net.line_ok(l) && net.line_broken[l as usize] && {
@@ -753,6 +809,77 @@ fn has_track_op(op: &Op) -> bool {
         Op::Batch(v) => v.iter().any(has_track_op),
         _ => false,
     }
+}
+
+/// Collect edges and nodes potentially touched by `op` before apply, plus whether `derive_ways` could propagate beyond
+/// those edges (any touched/created piece with track count != 2 or explicit `Op::Conns`).
+fn exact_op_scope(net: &Network, op: &Op) -> (Vec<u32>, Vec<u32>, bool) {
+    fn walk(op: &Op, edges: &mut Vec<u32>, nodes: &mut Vec<u32>, way_prop: &mut bool) {
+        match op {
+            Op::Edge { id, data } => {
+                edges.push(*id);
+                if let Some(d) = data {
+                    nodes.push(d.a);
+                    nodes.push(d.b);
+                    if d.tracks.n() != 2 {
+                        *way_prop = true;
+                    }
+                }
+            }
+            Op::DeleteEdge { id } => edges.push(*id),
+            Op::Split { edge, node, new_edge, .. } => {
+                edges.push(*edge);
+                edges.push(*new_edge);
+                nodes.push(*node);
+            }
+            Op::Node { id, .. } => nodes.push(*id),
+            Op::Station { node, .. } => nodes.push(*node),
+            Op::Conns { node, .. } => {
+                nodes.push(*node);
+                *way_prop = true;
+            }
+            Op::Batch(v) => {
+                for o in v {
+                    walk(o, edges, nodes, way_prop);
+                }
+            }
+            _ => {}
+        }
+    }
+    let (mut edges, mut nodes, mut way_prop) = (vec![], vec![], false);
+    walk(op, &mut edges, &mut nodes, &mut way_prop);
+    if way_prop {
+        return (edges, nodes, true);
+    }
+    let init_nodes = nodes.clone();
+    for n in init_nodes {
+        if net.node_ok(n) {
+            for &c in net.node_ports[n as usize].ends() {
+                edges.push(c >> 1);
+            }
+            if let Some((e, _)) = net.anchor_of(n) {
+                edges.push(e);
+            }
+            if let Some(st) = net.station_of(n) {
+                nodes.extend_from_slice(net.station_nodes(st));
+            }
+        }
+    }
+    edges.sort_unstable();
+    edges.dedup();
+    for &e in &edges {
+        if net.edge_ok(e) {
+            if net.edge_tracks[e as usize] != 2 {
+                way_prop = true;
+            }
+            nodes.push(net.edge_a[e as usize]);
+            nodes.push(net.edge_b[e as usize]);
+            nodes.extend(net.anchors_on(e));
+        }
+    }
+    nodes.sort_unstable();
+    nodes.dedup();
+    (edges, nodes, way_prop)
 }
 
 fn op_line_data<'a>(op: &'a Op, line: u32) -> Option<Option<&'a LineData>> {

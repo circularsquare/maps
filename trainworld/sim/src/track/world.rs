@@ -384,9 +384,11 @@ pub struct TrackWorld {
     owed_done: Option<Dirty>,
     /// T-4442: the last `Owed::run` given out
     runs: u64,
+    /// Monotonic counter bumped whenever derived share slots change, so `restore_shares` is O(1) when untouched.
+    shares_gen: u64,
     /// T-5003: saved derived share slots across nested `sketch_with_shares` / `unsketch` calls.
     #[cfg(feature = "track-api")]
-    sketch_shares: Vec<Option<Vec<ShareSlotSnap>>>,
+    sketch_shares: Vec<Option<(u64, Vec<ShareSlotSnap>)>>,
 }
 
 /// T-5003: snapshot of a derived share slot for rollback of trials, refused edits and sketches (never on the undo stack).

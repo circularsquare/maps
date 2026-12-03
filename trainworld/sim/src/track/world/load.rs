@@ -14,7 +14,7 @@ impl TrackWorld {
         // T-4550: a save's moved trains run from the start, as they did before it was saved (clamped at the first `retime`)
         let mut svc = Service::default();
         svc.moves = net.line_moves.clone();
-        let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, #[cfg(feature = "track-api")] sketch_shares: vec![] };
+        let mut w = TrackWorld { net, svc, gap_on: !cfg!(test), gap_left: 0, gap_cache: Default::default(), undo: vec![], redo: vec![], restore_to: None, switching: None, settle_scope: None, settle_edited: vec![], settle_edited_rest: vec![], settle_reshare: vec![], settle_reshare_rest: vec![], off_history: false, svc_rest: None, weekend_as_saved: false, rebuild_all: false, pace_in: vec![], pace_in_rest: vec![], owed: None, owed_done: None, runs: 0, shares_gen: 0, #[cfg(feature = "track-api")] sketch_shares: vec![] };
         w.reload_with(merge, true);
         w
     }
@@ -581,6 +581,7 @@ impl TrackWorld {
             }
         }
         if changed {
+            self.shares_gen = self.shares_gen.wrapping_add(1);
             let t2 = self.net.take_touch();
             let der2 = self.net.derive(&t2);
             self.note_lines(&t2, &der2);
@@ -592,7 +593,7 @@ impl TrackWorld {
 
     /// T-4986: snapshot live derived share slots before a trial, checked edit or sketch so a rollback
     /// restores them bit for bit.
-    pub(super) fn snapshot_shares(&self) -> Option<Vec<ShareSlotSnap>> {
+    pub(super) fn snapshot_shares(&self) -> Option<(u64, Vec<ShareSlotSnap>)> {
         let n = &self.net;
         let z = [0.0; SLOTS];
         let mut out = vec![];
@@ -619,12 +620,15 @@ impl TrackWorld {
                 moves: n.stored_moves(i).to_vec(),
             });
         }
-        Some(out)
+        Some((self.shares_gen, out))
     }
 
     /// T-5003: restore derived share slots from `snapshot_shares` after rolling back a trial, refused edit or sketch.
-    pub(super) fn restore_shares(&mut self, snap: Option<Vec<ShareSlotSnap>>) {
-        let Some(want) = snap else { return };
+    pub(super) fn restore_shares(&mut self, snap: Option<(u64, Vec<ShareSlotSnap>)>) {
+        let Some((gen, want)) = snap else { return };
+        if gen == self.shares_gen {
+            return;
+        }
         if want.is_empty() && !self.net.line_share.iter().any(|s| s.is_some()) {
             return;
         }
@@ -664,6 +668,7 @@ impl TrackWorld {
             changed = true;
         }
         if changed {
+            self.shares_gen = self.shares_gen.wrapping_add(1);
             let t2 = self.net.take_touch();
             let der2 = self.net.derive(&t2);
             self.note_lines(&t2, &der2);

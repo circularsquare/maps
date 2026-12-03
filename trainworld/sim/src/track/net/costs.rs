@@ -297,6 +297,39 @@ impl Network {
         (t + self.passages_cost(false) + self.bus_cost(false) + halls, b + self.passages_cost(true) + self.bus_cost(true) + halls)
     }
 
+    /// Cost contribution `(total, built)` of the sorted, deduplicated `edges` and `nodes` plus all flat crossings.
+    /// Used by `trial` / `trial_light` to price track/station edits in O(touched) instead of scanning the full network.
+    pub fn partial_cost(&self, edges: &[u32], nodes: &[u32]) -> (f64, f64) {
+        let (mut t, mut b) = (0.0, 0.0);
+        for &e in edges {
+            let i = e as usize;
+            if i < self.edge_count() && self.edge_alive[i] {
+                t += self.edge_cost[i];
+                if self.edge_built[i] {
+                    b += self.edge_cost[i] - self.planned_cost(e);
+                }
+            }
+        }
+        for &n in nodes {
+            let i = n as usize;
+            if i < self.node_count() && self.node_alive[i] {
+                let (nt, nb) = self.node_cost_parts(i);
+                t += nt[0] + nt[1] + nt[2];
+                b += nb[0] + nb[1] + nb[2];
+            }
+        }
+        for x in &self.crossings {
+            if let CrossKind::Flat(level) = x.kind {
+                let price = cost::crossing_cost(level, self.water_mask.is_water(x.x, x.y));
+                t += price;
+                if self.edge_built[x.e1 as usize] && self.edge_built[x.e2 as usize] {
+                    b += price;
+                }
+            }
+        }
+        (t, b)
+    }
+
     /// T-4299: node `n`'s parts of `total_and_built_cost`: its station, its upgrades and its junction, to the total and to
     /// the built cost, US$M (0 where none). They read the edges at it.
     pub fn node_cost_parts(&self, n: usize) -> ([f64; 3], [f64; 3]) {
