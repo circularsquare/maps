@@ -148,11 +148,12 @@ function recentRegions(h: SaveHeader): SaveHeader {
 }
 
 /** A shared save, as downloaded, checked and made the viewer's copy of share `hop`: tagged with its lineage (so its
- * figures never rank and earlier hops stay intact), no Getting started card. Throws CopyRefused. */
+ * figures never rank and earlier hops stay intact), no Getting started card, and the legacy station redraw not yet
+ * offered (the sharer's answer was theirs, T-5325). Throws CopyRefused. */
 export async function copyFromShare(gz: Uint8Array, hop: LineageHop): Promise<Uint8Array> {
   if (!isLineageShare(hop?.share)) throw new CopyRefused("bad");
   const { header, track } = await readChecked(gz);
-  const { guide: _g, copy: legacyCopy, lineage, ...rest } = header;
+  const { guide: _g, legacyAsked: _l, copy: legacyCopy, lineage, ...rest } = header;
   const base = lineage ? stripLineageSnapshots(cleanLineage(lineage, legacyCopy)) : legacyCopy ? cleanLineage(undefined, legacyCopy) : undefined;
   const next = appendLineageHop(base, hop);
   const parent = next.hops?.at(-1)?.share;

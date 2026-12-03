@@ -1127,7 +1127,7 @@ export class ClockClient {
         this.loadedInto = msg.error ? "" : msg.slot ?? "";
         this.fitState = this.fitNext && msg.from !== "new" && !msg.error;
         this.fitNext = false;
-        this.checkLegacyState = msg.from !== "new" && !msg.error && msg.reason !== "rebuilt" && !msg.legacyAsked;
+        this.checkLegacyState = msg.from !== "new" && !msg.error && msg.reason !== "rebuilt" && !msg.skipLegacyPrompt;
         if (!this.checkLegacyState) legacyPromptPending.value = false;
         if (msg.error) {
           // T-2820: a panic's message goes in the notice and the console
