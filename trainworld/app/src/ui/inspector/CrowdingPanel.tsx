@@ -596,7 +596,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
 
   const colTracks = colWidths.map((cw) => `${cw / 2}px ${cw / 2}px`).join(" ");
   const gridStyle = {
-    "--cols": `148px ${colTracks} ${TAIL_W}px`,
+    "--cols": `minmax(148px, max-content) ${colTracks} minmax(${TAIL_W}px, 1fr)`,
     "--c": l.colour,
   };
 

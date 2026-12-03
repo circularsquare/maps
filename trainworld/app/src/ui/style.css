@@ -309,8 +309,8 @@ svg .stroke2 { stroke-width: 2; }
 .sp-title .sp-close { margin-left: auto; }
 .sp-title .cp-switch + .sp-close { margin-left: 8px; }
 
-/* T-3456, T-5144: Line crowding and upgrades panel (CrowdingPanel.tsx) */
-.saves-panel.crowd-panel { width: min(1320px, calc(100vw - 40px)); }
+/* T-3456, T-5144, T-5281: Line crowding and upgrades panel (CrowdingPanel.tsx) */
+.saves-panel.crowd-panel { width: fit-content; max-width: min(1320px, calc(100vw - 40px)); }
 .cp-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cp-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .cp-time-group .btn { padding: 0 7px; }
@@ -320,7 +320,7 @@ svg .stroke2 { stroke-width: 2; }
 .cp-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
 .cp-grid { display: grid; grid-template-columns: var(--cols); align-items: center; row-gap: 4px; width: max-content; min-width: 100%; }
 .cp-sticky { position: sticky; left: 0; z-index: 4; align-self: stretch; display: flex; align-items: center; background: var(--bg); padding-right: 10px; margin-block: -2px; padding-block: 2px; border-right: 1px solid var(--shade); box-sizing: border-box; }
-.cp-row-label { font-size: 12px; color: var(--muted); justify-content: flex-end; text-align: right; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-row-label { font-size: 12px; color: var(--muted); justify-content: flex-end; text-align: right; min-width: 0; contain: inline-size; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-dir-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-bar-pad, .cp-gap { min-height: 1px; }
 .cp-seg-bar { grid-column: span 2; position: relative; height: 7px; margin: 0 1.7px; border-radius: 2.1px; background: var(--shade); border: 1px solid var(--rule); box-sizing: border-box; user-select: none; cursor: default; }
@@ -343,7 +343,7 @@ svg .stroke2 { stroke-width: 2; }
 .cp-upg-icon svg .solid { fill: currentColor; stroke: none; }
 .cp-upg-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-upg-bulk { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
-.cp-bulk-btn { height: 22px; padding: 0 6px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+.cp-bulk-btn { height: 22px; padding: 0 6px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .cp-bulk-remove { width: 22px; min-width: 22px; padding: 0; justify-content: center; }
 .cp-bulk-remove.hidden { visibility: hidden; }
 .cp-bulk-remove svg { width: 12px; height: 12px; }
