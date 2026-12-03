@@ -1645,3 +1645,105 @@ fn t5263_stage3_visits_platforms_remove_and_add_after() {
     assert_eq!(t.w.net.line_exact_stops(l)[0].len(), 3);
     assert!(!t.line_broken(l));
 }
+
+/// T-5342: adding an unroutable stop to an exact-mode line (via `platform_stop`, `add_stop`, `set_stops`, or
+/// `add_exact_stop_after`) must be rejected with a no-path refusal rather than committing a 0 km broken line,
+/// while removing an exact stop may still leave the line not running.
+#[test]
+fn t5342_reject_unroutable_exact_stop_adds() {
+    use super::draw::TEMPLATE_SIDE;
+
+    let mut t = api();
+    t.set_cash(1e9);
+    // Two disconnected 2-track segments: A on segment 1, B on segment 2.
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issues());
+    let e1 = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+    assert_eq!(t.add_station_as(3, e1, 1000.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 1000.0, 0.0), 0, "{}", t.issues());
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 500.0, 0.0, 0.0, 0.0, 2000.0, 500.0, 0.0], &[], 2, false), 0, "{}", t.issues());
+    let e2 = (0..t.w.net.edge_count() as u32).rev().find(|&e| t.w.net.edge_ok(e) && e != e1).unwrap();
+    assert_eq!(t.add_station_as(3, e2, 1000.0, 500.0, 120, "B".into(), TEMPLATE_SIDE, 2, 1000.0, 500.0), 0, "{}", t.issues());
+
+    // One-way single-track segment C -> D (forward path exists, no way back).
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 1000.0, 0.0, 0.0, 0.0, 2000.0, 1000.0, 0.0], &[], 1, false), 0, "{}", t.issues());
+    let e3 = (0..t.w.net.edge_count() as u32).rev().find(|&e| t.w.net.edge_ok(e) && t.w.net.edge_tracks[e as usize] == 1).unwrap();
+    assert_eq!(t.add_station(3, e3, 500.0, 1000.0, 120, "C".into()), 0, "{}", t.issues());
+    let e3b = (0..t.w.net.edge_count() as u32)
+        .rev()
+        .find(|&e| t.w.net.edge_ok(e) && t.w.net.edge_tracks[e as usize] == 1 && e != e3)
+        .unwrap_or(e3);
+    assert_eq!(t.add_station(3, e3b, 1500.0, 1000.0, 120, "D".into()), 0, "{}", t.issues());
+    // Set all single-track pieces on y=1000 to one-way eastbound.
+    let ow_edges: Vec<u32> = (0..t.w.net.edge_count() as u32)
+        .filter(|&e| t.w.net.edge_ok(e) && t.w.net.edge_tracks[e as usize] == 1)
+        .collect();
+    for e in ow_edges {
+        assert_eq!(t.set_edge_oneway(e, 1), 0, "{}", t.issues());
+    }
+
+    let st = |api: &TrackApi, name: &str| {
+        (0..api.w.net.node_count() as u32)
+            .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
+            .unwrap()
+    };
+    let (a, b, c, d) = (st(&t, "A"), st(&t, "B"), st(&t, "C"), st(&t, "D"));
+
+    // 1. Disconnected stations: adding 2nd stop in exact mode must be rejected, leaving 1 stop and unbroken.
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    let a_p0 = t.w.net.side_places(a, 0)[0] as u32;
+    let b_p0 = t.w.net.side_places(b, 0)[0] as u32;
+    assert_eq!(t.platform_stop(l, a, 0, a_p0), 0, "1st exact stop accepted: {}", t.issues());
+    assert_eq!(t.w.net.line_stops(l), &[a]);
+    assert!(!t.line_broken(l));
+
+    assert_ne!(t.platform_stop(l, b, 0, b_p0), 0, "unroutable 2nd platform_stop rejected");
+    assert_eq!(t.w.net.line_stops(l), &[a]);
+    assert!(!t.line_broken(l));
+
+    assert_ne!(t.add_stop(l, b), 0, "unroutable 2nd add_stop rejected");
+    assert_eq!(t.w.net.line_stops(l), &[a]);
+    assert!(!t.line_broken(l));
+
+    assert_ne!(t.add_exact_stop_after(l, 0, 0, b, 0, b_p0), 0, "unroutable 2nd add_exact_stop_after rejected");
+    assert_eq!(t.w.net.line_stops(l), &[a]);
+    assert!(!t.line_broken(l));
+
+    assert_ne!(t.set_stops(l, &[a, b]), 0, "unroutable set_stops rejected");
+    assert_eq!(t.w.net.line_stops(l), &[a]);
+    assert!(!t.line_broken(l));
+
+    // 2. One-way track (forward path exists, no way back): adding 2nd stop in exact mode must be rejected.
+    let m = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(m, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "M".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(m, true), 0, "{}", t.issues());
+    assert_eq!(t.add_stop(m, c), 0, "1st stop on one-way track accepted: {}", t.issues());
+    assert_ne!(t.add_stop(m, d), 0, "one-way 2nd add_stop with no way back rejected");
+    assert_eq!(t.w.net.line_stops(m), &[c]);
+    assert!(!t.line_broken(m));
+    assert_ne!(t.platform_stop(m, d, 2, 255), 0, "one-way 2nd platform_stop with no way back rejected");
+    assert_eq!(t.w.net.line_stops(m), &[c]);
+    assert!(!t.line_broken(m));
+    assert_ne!(t.add_exact_stop_after(m, 0, 0, d, 2, 255), 0, "one-way 2nd add_exact_stop_after rejected");
+    assert_eq!(t.w.net.line_stops(m), &[c]);
+    assert!(!t.line_broken(m));
+
+    // 3. Removing an exact stop may still leave a line not running, and adding to run 1 while run 0 has < 2 stops is rejected.
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, -500.0, 0.0, 0.0, 0.0, 3000.0, -500.0, 0.0], &[], 2, false), 0, "{}", t.issues());
+    let e4 = (0..t.w.net.edge_count() as u32).rev().find(|&e| t.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(500.0, "X"), (1500.0, "Y"), (2500.0, "Z")] {
+        assert_eq!(t.add_station_as(3, e4, x, -500.0, 120, name.into(), TEMPLATE_SIDE, 2, x, -500.0), 0, "{}", t.issues());
+    }
+    let (x, y, z) = (st(&t, "X"), st(&t, "Y"), st(&t, "Z"));
+    let k = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(k, &[x, y, z], 6, 4, 2, 30.0, 180.0, 0, 0, "K".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(k, true), 0, "{}", t.issues());
+    assert_eq!(t.remove_exact_stop(k, 0, 1), 0, "removing Y from run 0 succeeds");
+    assert_eq!(t.remove_exact_stop(k, 0, 1), 0, "removing Z from run 0 leaves run 0 with 1 stop (not running)");
+    assert!(t.w.net.line_path(k).is_empty(), "line not running after removal");
+    assert_eq!(t.w.net.line_exact_stops(k)[0].len(), 1);
+    assert_eq!(t.w.net.line_exact_stops(k)[1].len(), 2);
+    let y_p1 = t.w.net.side_places(y, 1)[0] as u32;
+    assert_ne!(t.add_exact_stop_after(k, 1, 0, y, 1, y_p1), 0, "adding to run 1 while run 0 has < 2 stops rejected");
+    assert_eq!(t.w.net.line_exact_stops(k)[1].len(), 2, "run 1 unchanged after refusal");
+}

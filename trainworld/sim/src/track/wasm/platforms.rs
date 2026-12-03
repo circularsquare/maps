@@ -530,8 +530,10 @@ impl TrackApi {
         let back_needed = !d.one_way && !closed(&d.stops) && !d.exact_stops[1].is_empty();
         let fwd_res = if d.exact_stops[0].len() >= 2 {
             self.w.net.route_exact_hops(&d.exact_stops[0], d.rules(id).for_run(0), tram, crate::track::net::Arrived::None)
-        } else {
+        } else if d.exact_stops[1].is_empty() {
             Ok(vec![])
+        } else {
+            Err(0)
         };
         let back_res = if back_needed {
             if d.exact_stops[1].len() >= 2 {
@@ -995,11 +997,14 @@ impl TrackApi {
         }
         d.path = vec![];
         let had_back = self.w.net.line_back.get(id as usize).and_then(|b| b.as_ref()).is_some();
-        if had_back {
+        self.w.allow_empty_exact = true;
+        let r = if had_back {
             self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: None }]))
         } else {
             self.run(Op::Line { id, data: Some(d) })
-        }
+        };
+        self.w.allow_empty_exact = false;
+        r
     }
 }
 

@@ -3158,8 +3158,17 @@ impl TrackApi {
             base_ops.push(op);
         }
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
+        let guard_exact = |this: &mut Self, r: u32| -> u32 {
+            if r == 0 && this.w.net.line_ok(id) && this.w.net.line_exact[id as usize] && this.w.net.line_broken[id as usize] {
+                let _ = this.step(false);
+                this.w.clear_redo();
+                return this.refuse(Issue::LinePath { line: id });
+            }
+            r
+        };
         if !needs_lay && !needs_clean {
-            return if had_pre { self.run_free(base_op, false) } else { self.run(base_op) };
+            let r = if had_pre { self.run_free(base_op, false) } else { self.run(base_op) };
+            return guard_exact(self, r);
         }
         let Ok(base_inv) = self.w.sketch_with_shares(base_op.clone()) else {
             return self.run(base_op);
@@ -3306,7 +3315,8 @@ impl TrackApi {
             return self.refuse(Issue::NoRoomForCrossovers { line: id, from: st, to: st });
         }
         if extra_ops.is_empty() {
-            return self.run(base_op);
+            let r = self.run(base_op);
+            return guard_exact(self, r);
         }
         let mut all = base_ops;
         all.extend(extra_ops);
@@ -3314,7 +3324,14 @@ impl TrackApi {
         let r = self.run_free(Op::Batch(all), false);
         if r != 0 {
             self.release(&alloc_nodes, &alloc_edges);
-            return self.run(base_op);
+            let r2 = self.run(base_op);
+            return guard_exact(self, r2);
+        }
+        if self.w.net.line_ok(id) && self.w.net.line_exact[id as usize] && self.w.net.line_broken[id as usize] {
+            let _ = self.step(false);
+            self.w.clear_redo();
+            self.release(&alloc_nodes, &alloc_edges);
+            return self.refuse(Issue::LinePath { line: id });
         }
         for (k, rec) in placed {
             self.placed_turnbacks.insert(k, rec);
@@ -4425,6 +4442,12 @@ impl TrackApi {
         if r != 0 {
             self.release(&alloc_nodes, &alloc_edges);
             return r;
+        }
+        if self.w.net.line_ok(offer.line) && self.w.net.line_exact[offer.line as usize] && self.w.net.line_broken[offer.line as usize] {
+            let _ = self.step(false);
+            self.w.clear_redo();
+            self.release(&alloc_nodes, &alloc_edges);
+            return self.refuse(Issue::LinePath { line: offer.line });
         }
         // T-5203: if a crossover-assisted waypoint edit committed but `vias_now` stripped the waypoint, roll back and refuse.
         if let PendingLineEdit::Via { id, via, xy, .. } = &offer.edit {
