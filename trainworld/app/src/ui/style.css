@@ -682,7 +682,7 @@ body.resizing, body.resizing * { user-select: none; }
 /* the World row and its divider evenly spaced: as far from the head's rule, the divider and the first city */
 .rows.pick.cities > li.total { margin: 6px -6px 2px; padding-bottom: 2px; border-bottom: 1px solid var(--rule); }
 .rows.cities .val.neg, .money-neg { color: var(--bad); }
-.group.scope .btn { display: inline-flex; align-items: center; gap: 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group.scope .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 0; padding: 0 5px; }
 .group.scope .btn svg { width: 14px; height: 14px; flex: none; }
 /* T-310: the Lines and Stations lists' column headers, one button a column; the sorted one is dark
    and has an arrow (beside the label, before it on the number columns so the label keeps its place) */
@@ -2324,7 +2324,6 @@ html.no-blueprints .stn-label.plan { display: none; }
   table.ledger th:first-child, table.ledger td:first-child { grid-column: 1 / -1; }
   table.ledger td:first-child { padding-bottom: 0; }
   table.ledger th:first-child { padding-bottom: 4px; }
-  .group.scope .btn { max-width: 84px; }
   /* and the fare rows the same way: the name, then its stepper */
   .rows.fare-rows { grid-template-columns: auto minmax(0, 1fr); }
   .fare-rows .fr-what { grid-column: 1 / -1; }

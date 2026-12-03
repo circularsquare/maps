@@ -1,5 +1,6 @@
 // Parts the Lines and Stations tabs share: the scope toggle, the name filter, the distance column, the name order.
 
+import { useEffect, useRef } from "preact/hooks";
 import type { Signal } from "@preact/signals";
 import { signal } from "@preact/signals";
 import { shortDistance } from "../game/format";
@@ -23,11 +24,13 @@ export function ScopeToggle({ tip }: { tip?: string }) {
   const name = zone ? tPlace(zone, cityById(zone).name) : null;
   const empty = scopeEmpty();
   const here = listScope.value === "here" && !!zone && !empty;
+  const hereLabel = name ? t("listParts.only", { name }) : t("listParts.nothingHere");
   return (
     <div class="group scope">
-      <button class={"btn" + (here ? " on" : "")} disabled={!zone} data-tip={name ? (empty ? t("listParts.noLines", { name }) : t("listParts.only", { name }) + (tip ? "\n" + tip : "")) : t("listParts.nothingHere")}
+      <button class={"btn" + (here ? " on" : "")} disabled={!zone} aria-label={hereLabel}
+        data-tip={name ? (empty ? t("listParts.noLines", { name }) : hereLabel + (tip ? "\n" + tip : "")) : hereLabel}
         onClick={() => (listScope.value = "here")}>
-        <Icon.pin />{name}
+        <Icon.pin />
       </button>
       <button class={"btn" + (here ? "" : " on")} data-tip={t("listParts.world")} aria-label={t("listParts.world")} onClick={() => (listScope.value = "world")}>
         <Icon.globe />
@@ -39,6 +42,7 @@ export function ScopeToggle({ tip }: { tip?: string }) {
 /** What each list is filtered by, as typed. Kept while the tab is closed, so going back to a station
  * picked from a filtered list finds the list as it was. */
 export const linesFind = signal(""), stationsFind = signal("");
+export const linesFindOpen = signal(false), stationsFindOpen = signal(false);
 
 /** Whether `name` holds the typed filter `q` (already `normalise`d), read as the search box reads names: case,
  * accents and punctuation aside ("alcala" finds "Alcalá"), spaces optional. */
@@ -53,13 +57,32 @@ export function nameHas(name: string, q: string): boolean {
 /** names as `normalise` reads them, kept: a typed filter reads every row's name on each render */
 const normed = new Map<string, string>();
 
-/** The box over a list that keeps the rows whose name holds what is typed, alongside the scope, the gear's
- * filters and the sort; Esc empties it. */
-export function ListFind({ text }: { text: Signal<string> }) {
+/** Square search button shown in the list header while the filter box is closed. */
+export function ListFindButton({ open }: { open: Signal<boolean> }) {
   return (
-    <FindInput type="search" wrap="list-find" class="new-game-find" icon={<SearchIcon />} onClear={() => (text.value = "")} aria-label={t("listParts.find")}
+    <button class="btn icon" data-tip={t("listParts.find")} aria-label={t("listParts.find")} onClick={() => (open.value = true)}>
+      <SearchIcon />
+    </button>
+  );
+}
+
+/** The box over a list that keeps the rows whose name holds what is typed, alongside the scope, the gear's
+ * filters and the sort; Esc clears it or closes it when empty, as does leaving it empty. */
+export function ListFind({ text, open }: { text: Signal<string>; open: Signal<boolean> }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (open.peek() && !text.peek()) input.current?.focus();
+  }, []);
+  return (
+    <FindInput inputRef={input} type="search" wrap="list-find" class="new-game-find" icon={<SearchIcon />} onClear={() => (text.value = "")} aria-label={t("listParts.find")}
       maxLength={60} spellcheck={false} value={text.value} onInput={(e) => (text.value = (e.currentTarget as HTMLInputElement).value)}
-      onKeyDown={(e) => { if (e.key === "Escape" && !composing(e) && text.peek()) { e.stopPropagation(); text.value = ""; } }} />
+      onBlur={(e) => { if (!e.currentTarget.value) open.value = false; }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || composing(e)) return;
+        e.stopPropagation();
+        if (text.peek()) text.value = "";
+        else open.value = false;
+      }} />
   );
 }
 

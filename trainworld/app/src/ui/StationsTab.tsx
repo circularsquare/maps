@@ -18,7 +18,7 @@ import { stationsToday, today, todayLoaded, useToday } from "../game/today";
 import { Chip, Icon, SortHead } from "./widgets";
 import { GroupPill } from "./GroupPill";
 import { locateStation } from "./locate";
-import { byNear, ListFind, nameHas, natural, Near, ScopeToggle, stationsFind } from "./listParts";
+import { byNear, ListFind, ListFindButton, nameHas, natural, Near, ScopeToggle, stationsFind, stationsFindOpen } from "./listParts";
 import { stationLineOrder, type StationLineOrder } from "./stationLines";
 import { byHand, handOrder, setHandOrder } from "../game/handOrder";
 import { t } from "../i18n";
@@ -288,15 +288,19 @@ export function StationsTab() {
     + (drag?.on && drag.id === r.members[0] ? " dragged" : "");
   const ghost = drag?.on ? st.find((r) => r.members[0] === drag.id) : undefined;
   const ridersWhat = t("stationsTab.ridersWhat", { mode: d.stationUse, when: shownDayPhrase.value });
+  const hasStations = w.save.stations.length > 0;
+  const findOpen = hasStations && (stationsFindOpen.value || stationsFind.value.length > 0);
   return (
     <>
-      <div class="line-list-actions"><ScopeToggle />
-        <span style={{ display: "flex", gap: "6px" }}>
+      <div class="line-list-actions">
+        <span class="list-vis">
           <button class={"btn icon" + (collapseGroups.value ? " on" : "")} aria-pressed={collapseGroups.value} aria-label={t("stationsTab.collapseGroups")} data-tip={t("stationsTab.collapseGroups")} onClick={() => (collapseGroups.value = !collapseGroups.value)}><Icon.collapseGroups /></button>
           <button class={"btn icon" + (apart.value ? " on" : "")} aria-pressed={apart.value} aria-label={t("stationsTab.apart")} data-tip={t("stationsTab.apart")} onClick={() => (apart.value = !apart.value)}><Icon.interchange /></button>
+          {hasStations && !findOpen && <ListFindButton open={stationsFindOpen} />}
+          <ScopeToggle />
         </span>
       </div>
-      {w.save.stations.length > 0 && <ListFind text={stationsFind} />}
+      {findOpen && <ListFind text={stationsFind} open={stationsFindOpen} />}
       {st.length === 0 && <p class="muted">{w.save.stations.length === 0 ? t("stationsTab.none") : scoped.length ? t("stationsTab.noMatch") : t("stationsTab.noneHere")}</p>}
       {st.length > 0 && <SortHead sort={stationSort} hand={hand.length ? () => setHandOrder("stations", []) : undefined} cols={[
         { key: "name", label: t("stationsTab.name"), tip: t("stationsTab.sortName"), first: 1 },

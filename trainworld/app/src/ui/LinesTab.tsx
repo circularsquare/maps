@@ -30,7 +30,7 @@ import { useClockQuery } from "./useClockQuery";
 import { Chip, Icon, SortHead } from "./widgets";
 import { lineMoneyTip, Money } from "./MoneyText";
 import { locateLine } from "./locate";
-import { byNear, linesFind, ListFind, nameHas, natural, Near, ScopeToggle } from "./listParts";
+import { byNear, linesFind, linesFindOpen, ListFind, ListFindButton, nameHas, natural, Near, ScopeToggle } from "./listParts";
 import { normalise } from "../game/nameMatch";
 import { pendingLabel, type PendingKind } from "../game/lineFigures";
 import { hiddenLines, setLinesHidden, showAllLines, visToggles } from "../game/lineVisibility";
@@ -590,6 +590,8 @@ export function LinesTab() {
   };
   const ghost = drag?.on ? w.save.lines.find((l) => l.id === drag.id) : undefined;
   const ghostGroup = drag?.on && drag.id.startsWith("g:") ? findGroup(Number(drag.id.slice(2))) : undefined;
+  const hasLines = w.save.lines.length > 0;
+  const findOpen = hasLines && (linesFindOpen.value || linesFind.value.length > 0);
   return (
     <>
       <div class="line-list-actions">
@@ -600,11 +602,12 @@ export function LinesTab() {
           {/* T-3420: hide mode; leaving it shows every line again */}
           <button class={"btn icon" + (eyes ? " on" : "")} data-tip={eyes ? t("linesTab.showAllLines") : t("linesTab.hideLines")} aria-label={eyes ? t("linesTab.showAllLines") : t("linesTab.hideLines")} aria-pressed={eyes}
             onClick={() => { if (visToggles.peek()) showAllLines(); visToggles.value = !visToggles.peek(); }}><Icon.eye /></button>
-          <ScopeToggle />
           <LinesGear modes={modeChoices} cities={cityChoices} leftOut={leftOut} />
+          {hasLines && !findOpen && <ListFindButton open={linesFindOpen} />}
+          <ScopeToggle />
         </span>
       </div>
-      {w.save.lines.length > 0 && <ListFind text={linesFind} />}
+      {findOpen && <ListFind text={linesFind} open={linesFindOpen} />}
       {items.length === 0 && <p class="muted">{w.save.lines.length === 0 ? t("linesTab.none") : q && sorted.some((it) => it.ls.some((l) => shownIds.has(l.id) && passes(l))) ? t("linesTab.noMatch") : t("linesTab.noneHere")}</p>}
       <div ref={boxRef} class={"lines-box" + (showCity ? " with-city" : "") + (key === "near" ? " near-on" : "") + (eyes ? " vis-on" : "")}>
       {w.save.lines.length > 0 && <SortHead sort={lineSort} hand={hand.length ? () => setHandOrder("lines", []) : undefined} cols={[
