@@ -17,6 +17,7 @@ import { useModalDialog } from "./Modal";
 import { Chip, Icon } from "./widgets";
 import { AchievementToasts } from "./Achievements";
 import { markLegacyAsked } from "../workers/clockClient";
+import { displayedStopCount } from "./inspector/ExactStops";
 import { t } from "../i18n";
 
 // The build tools carry no hint (Anita, T-1159); the line and trip tools do (toolNotes.lineHint, tripHint).
@@ -175,7 +176,7 @@ function Notice() {
       )}
       {editing && (
         <p class="stop-edit-head">
-          <span>{sq}{t("toolNotes.editing", { name: editing.name, stops: editing.stops.length })}</span>
+          <span>{sq}{t("toolNotes.editing", { name: editing.name, stops: displayedStopCount(editing, world.value?.lineStats[editing.id]) })}</span>
           <span class="bus-acts">
             {loopButton(editing.stops.length >= 2 && !world.value?.lineStats[editing.id]?.bus)}
             {viaButton(editing.stops.length >= 2 && !world.value?.lineStats[editing.id]?.bus)}

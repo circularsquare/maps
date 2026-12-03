@@ -5,7 +5,8 @@ import { useEffect } from "preact/hooks";
 import { t as tr, tNumber } from "../../i18n";
 import { complexOf } from "../../game/complexView";
 import { shown as pendingShown } from "../../game/pending";
-import type { LineVia } from "../../game/types";
+import type { LineInput, LineStats, LineVia } from "../../game/types";
+import { turnedLine } from "../../game/turnedLine";
 import { exactRowAdd, selection } from "../../game/ui";
 import { setListHot } from "../../map/hovered";
 import type { EditOp } from "../../workers/protocol";
@@ -63,6 +64,13 @@ export function exactRows(v: ArrayLike<number>, flip = false): Visit[] {
     r.afterTo = stops?.[r.afterHop + 1] ?? -1;
   }
   return out;
+}
+
+/** Single stop-count rule shared by the line inspector panel and the Edit stops banner. */
+export function displayedStopCount(l: Pick<LineInput, "stops">, st: LineStats | undefined): number {
+  if (st?.exact?.visits.length) return exactRows(st.exact.visits).length;
+  const turned = st ? turnedLine(l.stops, st) : null;
+  return turned ? turned.rows.length : l.stops.length - (st?.loop ? 1 : 0);
 }
 
 /** The switch, sent through the panel's stop edit queue (`send`) so it lands after the stop clicks before it */

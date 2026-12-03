@@ -11,17 +11,21 @@ import type { EditOp } from "../workers/protocol";
 import { ask } from "./ui";
 import { edit, linesByNum, say, stationsByNum, stopLabel, world } from "./world";
 
-/** A broken line whose track is all still there but has a piece set one way against the line's run
- * (`path` entries are `edge << 1 | dir`, dir 0 running a to b); a deleted piece makes it plain gone. */
-export function runsAgainstOneWay(w: WorldView, path: readonly number[]): boolean {
+export type BrokenReason = "trackGone" | "otherWay" | "noRoute";
+
+/** Why a broken line cannot run: an edge in its non-empty path was deleted (`trackGone`), an edge in its path runs one
+ * way against it (`otherWay`), or its stops have no valid route while its track is intact (`noRoute`, e.g. empty path
+ * after an exact-stop removal). */
+export function brokenReason(w: WorldView, path: readonly number[]): BrokenReason {
+  if (!path.length) return "noRoute";
   const edges = new Map(w.edges.map((e) => [e.id, e]));
   let against = false;
   for (const p of path) {
     const e = edges.get(p >> 1);
-    if (!e) return false;
+    if (!e) return "trackGone";
     if (e.oneWay && e.oneWay !== (p & 1) + 1) against = true;
   }
-  return against;
+  return against ? "otherWay" : "noRoute";
 }
 
 /** Run edges one way (`dir` 1 a to b, 2 b to a), both ways pinned (3), or the way their run takes (0): one

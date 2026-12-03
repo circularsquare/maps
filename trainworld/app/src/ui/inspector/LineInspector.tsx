@@ -23,7 +23,7 @@ import { liveMoney, moneyState } from "../../game/money";
 import { fullParts, fullTip, fullTitle, heldText, heldTip, heldTrains } from "../../game/capacityKinds";
 import { toggleEditStops } from "../../game/lineActions";
 import { repeatedEdge } from "../../game/repeatTrack";
-import { runsAgainstOneWay } from "../../game/oneWay";
+import { brokenReason } from "../../game/oneWay";
 import { gameStamp, queryClock } from "../../workers/clockClient";
 import { shown as pendingShown } from "../../game/pending";
 import { noteHeadwayLimits, edit, linesAt, say, stationNames, stationsById, stationsByNum, stepLineCars, pendingCars, world, linesById, linesByNum, queueStopEdit, rowCount, fleetOf, lineIndicesAt } from "../../game/world";
@@ -53,7 +53,7 @@ import { hasUpgrade, UPGRADE } from "../../game/upgrades";
 import { AverageSpeed, carsBought, carsText, type Limit, rowLabel, NO_LIMITS, PastDay, Schedule, useLinePeriods, vehicleOf } from "./schedule";
 import { LineTitle, useLineTitle } from "./LineTitle";
 import { StopChip, StopChipPop } from "./StopChip";
-import { exactRows, ExactStops, ExactToggle } from "./ExactStops";
+import { displayedStopCount, ExactStops, ExactToggle } from "./ExactStops";
 import { TRACK_SPECS } from "../../game/trackKinds";
 
 const stationsNow = (): ReadonlyMap<number, StationInput> => (world.value ? stationsByNum(world.value) : new Map());
@@ -1051,7 +1051,7 @@ function RailLineInspector({ id }: { id: string }) {
     <>
       <LineTitle l={l} t={title} />
       <div class="sub muted flush">
-        {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: exact ? exactRows(exact, exactFlip).length : turned ? turned.rows.length : l.stops.length - (st.loop ? 1 : 0), distance: distance(st.km * 1000) })}
+        {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: displayedStopCount(l, st), distance: distance(st.km * 1000) })}
       </div>
       {st.status === "planned" && l.stops.length >= 2 && (
         <div class="callout">
@@ -1066,7 +1066,7 @@ function RailLineInspector({ id }: { id: string }) {
         </div>
       )}
       {st.status === "broken" && (
-        <ul class="alerts"><Alert>{tr(runsAgainstOneWay(w, st.path) ? "lineInspector.brokenOtherWay" : "lineInspector.broken")}</Alert></ul>
+        <ul class="alerts"><Alert>{tr(brokenReason(w, st.path) === "otherWay" ? "lineInspector.brokenOtherWay" : brokenReason(w, st.path) === "noRoute" ? "lineInspector.brokenNoRoute" : "lineInspector.broken")}</Alert></ul>
       )}
 
       {st.status !== "broken" && repeatedEdge(st) !== null && (

@@ -16,7 +16,7 @@ import { readToday, type LineToday } from "../game/today";
 import type { LineInput, Selection, WorldView } from "../game/types";
 import { PERIOD_CODE } from "../game/periods";
 import { selection, tool } from "../game/ui";
-import { runsAgainstOneWay } from "../game/oneWay";
+import { brokenReason } from "../game/oneWay";
 import { world } from "../game/world";
 import { nearestJunction, tramSpot } from "../map/capacityMarkers";
 import { toLngLat } from "../map/geo";
@@ -71,8 +71,9 @@ function itemsOf(w: WorldView, level: number, day: Map<string, LineToday>): Item
     const st = w.lineStats[l.id];
     if (!st) continue;
     if (st.status === "broken") {
+      const why = brokenReason(w, st.path);
       out.push({ key: "b" + l.id, tier: 0, size: 0, lead: <Chip line={l} size="sm" plain />, label: l.name,
-        value: <span class="crowd-bad"><Icon.alert /></span>, tip: t(runsAgainstOneWay(w, st.path) ? "troubleList.brokenOtherWay" : "troubleList.broken") + "\n" + t("troubleList.fixBroken"), go: goLine(l) });
+        value: <span class="crowd-bad"><Icon.alert /></span>, tip: t(why === "otherWay" ? "troubleList.brokenOtherWay" : why === "noRoute" ? "troubleList.brokenNoRoute" : "troubleList.broken") + "\n" + t("troubleList.fixBroken"), go: goLine(l) });
       continue;
     }
     const d = st.status === "running" ? day.get(l.id) : undefined;

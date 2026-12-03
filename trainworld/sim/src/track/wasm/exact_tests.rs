@@ -2252,3 +2252,155 @@ fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
         }
     }
 }
+
+/// T-5407: invariant test for broken exact-line removal, `platform_reach` parity, and stop recovery across shapes
+/// (including the Tallinn Line 4 shape: 5-stop exact line `[A, B, C_0]` / `[C_1, B_1, A]` where removing `C_0` breaks
+/// the line, and clicking unlit `C_0` must recover the 5-stop line instead of dropping `B_1`).
+#[test]
+fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
+    use super::draw::TEMPLATE_SIDE;
+
+    let build_line = |xs: &[f64], far_loop: bool| -> (TrackApi, u32, Vec<u32>) {
+        let mut t = api();
+        t.set_cash(1e9);
+        t.set_auto_crossovers(true);
+        let x_last = *xs.last().unwrap();
+        let x_end = x_last + 600.0;
+        assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, x_end, 0.0, 0.0], &[], 2, false), 0, "{}", t.issues());
+        let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+        let mut nodes = Vec::with_capacity(xs.len());
+        for (i, &x) in xs.iter().enumerate() {
+            let name = format!("S{i}");
+            assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.clone(), TEMPLATE_SIDE, 2, x, 0.0), 0, "station {i}: {}", t.issues());
+            let n = (0..t.w.net.node_count() as u32)
+                .find(|&n| t.w.net.node_ok(n) && t.w.net.is_station(n) && t.w.net.station_name(n) == name)
+                .unwrap();
+            nodes.push(n);
+        }
+        if far_loop {
+            // Place a far-side crossover past the last station so trains pass through it to turn around and stop on both sides.
+            let plan = t.plan_crossover(e, [x_last + 180.0, x_last + 260.0], [0, 1], 3, false).expect("far-side crossover");
+            assert_eq!(t.run(Op::Batch(plan.ops)), 0, "{}", t.issues());
+        }
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &nodes, 4, 2, 1, 30.0, 180.0, 0, 0, "L4".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        assert!(!t.line_broken(l), "initial exact line runs");
+        (t, l, nodes)
+    };
+
+    // 1. Tallinn Line 4 shape: 3 stations with Terminal far end -> 2 platforms at far end, 5 displayed stops.
+    {
+        let (mut t, l, nodes) = build_line(&[500.0, 1500.0, 2500.0], true);
+        let ex_before = t.w.net.line_exact_stops(l).clone();
+        assert_eq!(ex_before[0].len(), 3, "run 0 has [A, B, C_0]");
+        assert_eq!(ex_before[1].len(), 3, "run 1 has [C_1, B_1, A]");
+        let c0 = ex_before[0][2];
+        let c1 = ex_before[1][0];
+        assert_eq!(c0.node, nodes[2]);
+        assert_eq!(c1.node, nodes[2]);
+        assert_ne!(c0.side, c1.side, "far Terminal serves both platform sides");
+
+        // Remove stop 3 (C_0) by clicking its lit platform circle.
+        let c0_pl = c0.place.map_or(255, |p| p as u32);
+        assert_eq!(t.platform_stop(l, c0.node, c0.side as u32, c0_pl), 0, "removal never refuses: {}", t.issues());
+        assert!(t.line_broken(l), "removing C_0 leaves line broken (no turnaround from B to C_1)");
+        assert!(t.w.net.line_path(l).is_empty(), "broken-by-edit exact line has empty path (not missing track)");
+        assert_eq!(t.w.net.line_exact_stops(l)[0].len(), 2, "run 0 keeps [A, B]");
+        assert_eq!(t.w.net.line_exact_stops(l)[1].len(), 3, "run 1 keeps [C_1, B_1, A]");
+
+        // Undo immediately restores running 5-stop line cleanly.
+        assert_eq!(t.undo(), 0, "undo after removal: {}", t.issues());
+        assert!(!t.line_broken(l), "undo restores running line");
+        assert_eq!(t.w.net.line_exact_stops(l), &ex_before);
+
+        // Remove stop 3 again, then recover by clicking the now-unlit C_0 platform circle.
+        assert_eq!(t.platform_stop(l, c0.node, c0.side as u32, c0_pl), 0, "{}", t.issues());
+        assert!(t.line_broken(l));
+        let reach_c = t.platform_reach(l, c0.node);
+        let c0_row = reach_c
+            .chunks_exact(5)
+            .find(|r| r[0] as u8 == c0.side && (c0.place.is_none() || r[1] as u8 == c0.place.unwrap()))
+            .expect("C_0 row in platform_reach");
+        assert_eq!(c0_row[2], 1.0, "platform_reach must report Ok for recovering C_0, got {c0_row:?}");
+
+        assert_eq!(t.platform_stop(l, c0.node, c0.side as u32, c0_pl), 0, "clicking unlit C_0 must recover: {}", t.issues());
+        assert!(!t.line_broken(l), "line runs again after clicking unlit C_0");
+        assert_eq!(t.w.net.line_exact_stops(l)[0].len(), 3, "run 0 restored to 3 stops");
+        assert_eq!(t.w.net.line_exact_stops(l)[1].len(), 3, "run 1 preserved all 3 stops (B_1 not dropped)");
+        assert!(t.w.net.line_exact_stops(l)[0].contains(&c0), "C_0 restored in run 0");
+        assert!(t.w.net.line_exact_stops(l)[1].contains(&c1), "C_1 preserved in run 1");
+    }
+
+    // 2. General property sweep across shapes: for every removable stop that breaks an exact line,
+    // (a) `line_path` is empty, (b) `platform_reach` matches `platform_stop` on every unlit platform,
+    // (c) clicking the removed platform recovers a running line without dropping any kept stop, and
+    // (d) `undo` restores the exact pre-removal state.
+    for (name, xs, term_far) in [
+        ("3-stop-terminal", &[500.0, 1500.0, 2500.0][..], true),
+        ("4-stop-terminal", &[500.0, 1300.0, 2100.0, 2900.0][..], true),
+        ("3-stop-simple", &[500.0, 1500.0, 2500.0][..], false),
+    ] {
+        let (mut t, l, nodes) = build_line(xs, term_far);
+        let orig_exact = t.w.net.line_exact_stops(l).clone();
+        let all_stops: Vec<crate::track::net::ExactStop> = orig_exact[0].iter().chain(&orig_exact[1]).copied().collect();
+        let mut tested = Vec::new();
+        for es in all_stops {
+            if tested.contains(&es) {
+                continue;
+            }
+            tested.push(es);
+            let pl = es.place.map_or(255, |p| p as u32);
+            assert_eq!(t.platform_stop(l, es.node, es.side as u32, pl), 0, "{name}: removing {es:?} must never refuse");
+            if t.line_broken(l) {
+                assert!(t.w.net.line_path(l).is_empty(), "{name}: broken-by-edit must have empty path");
+                let kept_r0 = t.w.net.line_exact_stops(l)[0].clone();
+                let kept_r1 = t.w.net.line_exact_stops(l)[1].clone();
+
+                // platform_reach parity on every unlit platform of every station on this broken exact line.
+                for &st in &nodes {
+                    let reach_rows = t.platform_reach(l, st);
+                    for r in reach_rows.chunks_exact(5) {
+                        let (rs, rp, why) = (r[0] as u32, r[1] as u32, r[2]);
+                        let already_on = t.line_platforms(l)
+                            .chunks_exact(6)
+                            .any(|p| p[0] as u32 == st && p[1] as u32 == rs && p[4] as u32 == rp && p[3] == 1.0);
+                        if already_on {
+                            continue;
+                        }
+                        let rc = t.platform_stop(l, st, rs, rp);
+                        let got_offer = rc != 0 && !t.crossover_offer_info().is_empty();
+                        let accepted = rc == 0 || got_offer;
+                        assert_eq!(
+                            why == 1.0,
+                            accepted,
+                            "{name} broken after {es:?}: reach why={why} disagreed with platform_stop({st},{rs},{rp})={rc} offer={got_offer}"
+                        );
+                        if rc == 0 {
+                            assert_eq!(t.undo(), 0, "{name}: undo trial add");
+                        } else {
+                            // Refused add must never drop or mutate any kept stop.
+                            assert_eq!(t.w.net.line_exact_stops(l)[0], kept_r0, "{name}: refused click must keep r0");
+                            assert_eq!(t.w.net.line_exact_stops(l)[1], kept_r1, "{name}: refused click must keep r1");
+                        }
+                    }
+                }
+
+                // Recover by clicking the removed platform: line must run again and keep all remaining stops.
+                assert_eq!(t.platform_stop(l, es.node, es.side as u32, pl), 0, "{name}: recover {es:?}: {}", t.issues());
+                assert!(!t.line_broken(l), "{name}: recovered line must run after re-adding {es:?}");
+                let rec = t.w.net.line_exact_stops(l);
+                for k in &kept_r0 {
+                    assert!(rec[0].contains(k), "{name}: kept r0 stop {k:?} preserved on recovery");
+                }
+                for k in &kept_r1 {
+                    assert!(rec[1].contains(k), "{name}: kept r1 stop {k:?} preserved on recovery");
+                }
+                assert_eq!(t.undo(), 0, "{name}: undo recovery");
+            }
+            assert_eq!(t.undo(), 0, "{name}: undo removal of {es:?}");
+            assert!(!t.line_broken(l), "{name}: undo removal restores running line");
+            assert_eq!(t.w.net.line_exact_stops(l), &orig_exact, "{name}: undo restores original exact_stops");
+        }
+    }
+}
