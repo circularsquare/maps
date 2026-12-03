@@ -9,8 +9,8 @@ use super::{decode, encode};
 /// block (schedules, phases, splits, paces, offsets, moves, ranks, rows/hours, daily schedules,
 /// shares, exact stops, picks_due, move_plan off-set) is preserved automatically. Every plane
 /// coordinate goes through longitude and latitude onto the 1 mm grid, and piece-chainage quantities
-/// (anchor mids, stored spread pushes, rail waypoints, move_plan anchors) rescale by each piece's
-/// new-to-old length ratio.
+/// (anchor mids, stored spread pushes, stored track eases, rail waypoints, move_plan anchors) rescale
+/// by each piece's new-to-old length ratio.
 pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     let mut net = decode(bytes)?;
     // T-3974: a save from before bundles has them found by the load's rule, which leaves out its old crossover diagonals
@@ -127,6 +127,15 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
                 p.l = [p.l[0] * r, p.l[1] * r];
                 true
             });
+        }
+    }
+    for e in 0..net.edge_count() {
+        if !net.edge_ok(e as u32) || net.edge_recs[e].eases().is_empty() {
+            continue;
+        }
+        if let Some((r, _)) = ratio(e as u32) {
+            let scaled = net.edge_recs[e].eases().iter().map(|te| te.scaled_chainage(r)).collect();
+            net.edge_recs[e].set_eases(scaled);
         }
     }
     for vias in &mut net.line_vias {

@@ -210,6 +210,17 @@ impl TrackEase {
         let l = self.len_m();
         Self::from_m(self.key, [-d[1], -d[0]], [piece_len - p[1], piece_len - p[0]], [l[1], l[0]])
     }
+    /// Rescale chainage fields (`pos`, `len`) by `ratio` (e.g. during coordinate frame conversion)
+    /// while leaving lateral amplitudes (`d`) untouched.
+    pub fn scaled_chainage(&self, ratio: f64) -> Self {
+        let q = |v: i32| (v as f64 * ratio).round().clamp(i32::MIN as f64, i32::MAX as f64) as i32;
+        Self {
+            key: self.key,
+            d: self.d,
+            pos: [q(self.pos[0]), q(self.pos[1])],
+            len: [q(self.len[0]).max(0), q(self.len[1]).max(0)],
+        }
+    }
 }
 
 /// A piece's tracks in slot order, plus any stored end-tapers/eases (`TrackEase`, T-5401).

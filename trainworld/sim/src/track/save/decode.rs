@@ -10,9 +10,9 @@ use super::super::net::{
 };
 use super::super::params::*;
 use super::{
-    daily_saveable, face_saveable, file_tracks, is_newer_magic, is_old_model, join_in, keyed_piece, one_way_default,
-    plat_place, push_valid, resolve_place, tracks_in, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY,
-    LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL, OLD_BUS_ROWS, OLD_CROSSOVER_KMH, PART_STEP,
+    daily_saveable, ease_valid, face_saveable, file_tracks, is_newer_magic, is_old_model, join_in, keyed_piece,
+    one_way_default, plat_place, push_valid, resolve_place, tracks_in, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT,
+    FIFTHS_BODY, LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL, OLD_BUS_ROWS, OLD_CROSSOVER_KMH, PART_STEP,
     PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL,
 };
 
@@ -1164,6 +1164,35 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             if rail && (!runs[0].is_empty() || !runs[1].is_empty()) {
                 net.line_exact[i] = true;
                 net.line_exact_stops[i] = runs;
+            }
+        }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LTE1") {
+        r.1 += 4;
+        for _ in 0..r.ux()? {
+            let piece = u32::try_from(r.u()?).ok();
+            let count = r.ux()?;
+            let live = piece.filter(|&e| net.edge_ok(e));
+            let mut eases: Vec<crate::track::tracks::TrackEase> = Vec::with_capacity(count.min(16));
+            for _ in 0..count {
+                let slot = usize::try_from(r.u()?).ok();
+                let d0 = i32::try_from(r.i()?).map_err(|_| "LTE1: bad ease".to_string())?;
+                let d1 = i32::try_from(r.i()?).map_err(|_| "LTE1: bad ease".to_string())?;
+                let p0 = i32::try_from(r.i()?).map_err(|_| "LTE1: bad ease".to_string())?;
+                let p1 = i32::try_from(r.i()?).map_err(|_| "LTE1: bad ease".to_string())?;
+                let l0 = i32::try_from(r.u()?).map_err(|_| "LTE1: bad ease".to_string())?;
+                let l1 = i32::try_from(r.u()?).map_err(|_| "LTE1: bad ease".to_string())?;
+                if !ease_valid([d0, d1], [l0, l1]) {
+                    return Err("LTE1: bad ease".into());
+                }
+                if let Some(key) = live.and_then(|e| slot.and_then(|sl| net.edge_recs[e as usize].recs().get(sl).map(|t| t.key))) {
+                    if !eases.iter().any(|x| x.key == key) {
+                        eases.push(crate::track::tracks::TrackEase { key, d: [d0, d1], pos: [p0, p1], len: [l0, l1] });
+                    }
+                }
+            }
+            if let (Some(e), false) = (live, eases.is_empty()) {
+                net.edge_recs[e as usize].set_eases(eases);
             }
         }
     }

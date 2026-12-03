@@ -178,6 +178,9 @@ use encode::body;
 /// whenever spreads are known and at least one live station is faced or has pushes (even with count 0, so a Side
 /// station with track later drawn beside it stays unspread across reload); without it, older saves auto-compute
 /// spreads once on load (`Network::init_legacy_spreads`).
+/// A trailing `LTE1` block (T-5403, after `LXS2`) gives each piece's stored per-track end tapers/eases (`TrackEase`):
+/// count, then per piece its dense edge index, ease count, and per ease its track slot, `[da, db]` and `[pos_a, pos_b]`
+/// (signed 0.1 mm), and `[len_a, len_b]` (unsigned 0.1 mm); without it, older saves load with empty eases.
 /// Level 44 (T-3953) also writes the network as TWT7 (`MAGIC_TWT7`); the blocks above follow its body unchanged. TWT7's
 /// own changes go by its body level (`BODY_LEVEL`), not this one.
 /// TWT7 body level 3 and up (T-3959) holds stations' platforms as records.
@@ -275,7 +278,7 @@ pub fn is_newer_magic(bytes: &[u8]) -> bool {
 
 /// T-1826: the trailing blocks this build reads, in the order they are written. A block it does not
 /// know stops the decoder, which then reports the bytes left over (`decode_read`).
-pub const BLOCKS: [&[u8; 4]; 62] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1", b"LFC1", b"LMP1", b"LBO2", b"LEX1", b"LRW2", b"LTW2", b"LSS1", b"LPF2", b"LXS2"];
+pub const BLOCKS: [&[u8; 4]; 63] = [b"LUI1", b"LNK1", b"LAU1", b"LHS1", b"LBS1", b"LBS2", b"LRT1", b"LGR1", b"LGL1", b"LOR1", b"LPH1", b"LSP1", b"LFR1", b"LFR2", b"LFR3", b"BLD1", b"LBD1", b"LBP1", b"LHO1", b"LMN1", b"LBH1", b"LOW1", b"LSL1", b"LPC1", b"LTW1", b"LPS1", b"LWE1", b"LOS1", b"LPD1", b"LHR1", b"LFZ1", b"LSN1", b"LFD1", b"LGN1", b"LRA1", b"LWP1", b"LFB1", b"LBR1", b"LBT1", b"LBQ1", b"LBO1", b"LBE1", b"LBK1", b"LAP1", b"LAF1", b"LOF1", b"LBN1", b"LMV1", b"LSJ1", b"LPX1", b"LPF1", b"LXS1", b"LRW1", b"LFC1", b"LMP1", b"LBO2", b"LEX1", b"LRW2", b"LTW2", b"LSS1", b"LPF2", b"LXS2", b"LTE1"];
 /// T-1826: the save level this build writes into the game header (`level`) and reads up to. Raised
 /// with every new block, every new field inside a header field (a new top-level header field is seen
 /// as unknown on its own) and every new meaning of existing bytes, so an older build knows a newer
@@ -505,6 +508,17 @@ fn push_valid(s: [f64; 2], d: f64, l: [f64; 2], v: [f64; 2]) -> bool {
         && v[0] >= 0.0
         && v[1].is_finite()
         && v[1] >= 0.0
+}
+
+/// Shared `LTE1` validity check: bounded lateral amplitudes (`|d| <= 200 m`), non-negative ramp lengths,
+/// and at least one active end.
+const EASE_MAX_D: u32 = (200.0 * super::tracks::EASE_SCALE) as u32;
+fn ease_valid(d: [i32; 2], len: [i32; 2]) -> bool {
+    d[0].unsigned_abs() <= EASE_MAX_D
+        && d[1].unsigned_abs() <= EASE_MAX_D
+        && len[0] >= 0
+        && len[1] >= 0
+        && ((d[0] != 0 && len[0] > 0) || (d[1] != 0 && len[1] > 0))
 }
 
 /// T-4771: a platform pick's place at stop node `n` as the save holds it (`LPF1`): a slot as it is, a key as its track's

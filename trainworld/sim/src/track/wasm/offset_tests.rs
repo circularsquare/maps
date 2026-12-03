@@ -1613,3 +1613,125 @@ fn t5400_clicked_track_anchor_invariant() {
         assert!((by - q0y).abs() / a.w.net.k_at(q0y) * 100.0 <= 1.5, "dead-end station built start y={by} expected {q0y}");
     }
 }
+
+/// T-5403: Save/reload and frame-conversion round-trip invariant — split and tapered rails with stored `TrackEase`
+/// stay within 1 mm across save/reload (and idempotently re-encode byte-for-byte with 0 unread).
+#[test]
+fn t5403_track_ease_save_reload_invariant() {
+    let max_mm = 1.0;
+
+    let assert_roundtrip = |label: &str, a: &TrackApi| -> Vec<u8> {
+        let before = snapshot_rails(&a.w.net, 2.0);
+        let bytes = a.save();
+        assert!(bytes.windows(4).any(|w| w == b"LTE1"), "{label}: LTE1 block must be written");
+        assert_eq!(TrackApi::save_unread(&bytes), 0, "{label}: 0 unread on reload");
+        let mut b = api();
+        assert!(b.load(&bytes), "{label}: reload succeeded");
+        assert_rails_unchanged(&format!("{label} save/reload"), &b.w.net, &before, max_mm);
+        assert_eq!(b.save(), bytes, "{label}: re-save is byte-identical");
+        // Coordinate frame round-trip orig -> Lcc -> Merc -> orig preserves tapered/split rails within 2 mm (1 mm node quant).
+        let orig_frame = a.w.net.frame_kind;
+        let lcc = crate::track::save::convert_frame(&bytes, crate::track::frame::FrameKind::Lcc).unwrap();
+        let merc = crate::track::save::convert_frame(&lcc, crate::track::frame::FrameKind::Merc).unwrap();
+        let back_frame = crate::track::save::convert_frame(&merc, orig_frame).unwrap();
+        let mut c = api();
+        assert!(c.load(&back_frame), "{label}: frame round-trip reload succeeded");
+        assert_rails_unchanged(&format!("{label} convert_frame round-trip"), &c.w.net, &before, 2.0);
+        bytes
+    };
+
+    // 1. Spread-to-spread 4-track piece split mid-taper by two crossovers (including at station joint k == 3).
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let e_a = a.route_pieces[0];
+        // TEMPLATE_ISLAND = 1: island platform spreading tracks at StnA (count = 2) and StnB (count = 4).
+        assert_eq!(a.add_station_as(3, e_a, 180.0, 0.0, 200, "StnA".into(), 1, 2, 180.0, 0.0), 0, "{}", a.issues());
+        assert_eq!(a.add_route(&ends(free(440.0, 0.0), free(740.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let e_b = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e_b, 560.0, 0.0, 200, "StnB".into(), 1, 4, 560.0, 0.0), 0, "{}", a.issues());
+        let n_a = node_near(&a, 300.0, 0.0);
+        let n_b = node_near(&a, 440.0, 0.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_a), at_node(&a, n_b)), &[], 4, false), 0, "{}", a.issues());
+        let e_mid = a.route_pieces[0];
+        a.set_route_pick(&[e_mid as f64, 0.0, 22.0, -1.0, e_mid as f64, 1.0, 70.0, -1.0]);
+        let xo1 = ends([2.0, e_mid as f64, 22.0, 0.0, 0.0], [2.0, e_mid as f64, 70.0, 0.0, 0.0]);
+        assert_eq!(a.add_route(&xo1, &[], 1, false), 0, "{}", a.issues());
+        let right_piece = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4 && a.w.net.edge_b[e as usize] == n_b)
+            .expect("right tapered piece meeting n_b");
+        let rlen = a.w.net.edge_len[right_piece as usize];
+        let s_start = 22.0_f64.min(rlen * 0.35);
+        a.set_route_pick(&[right_piece as f64, 2.0, s_start, -1.0, right_piece as f64, 3.0, rlen, -1.0]);
+        let xo2 = ends([2.0, right_piece as f64, s_start, 0.0, 0.0], at_node(&a, n_b));
+        assert_eq!(a.add_route(&xo2, &[], 1, false), 0, "{}", a.issues());
+
+        let bytes = assert_roundtrip("4-track split tapered", &a);
+
+        // Sanity: stripping LTE1 (simulating LEVEL 69 load) still loads cleanly with 0 unread,
+        // and would have moved the split mid-taper rails by > 10 mm without LTE1.
+        let lte_pos = bytes.windows(4).rposition(|w| w == b"LTE1").unwrap();
+        let legacy = &bytes[..lte_pos];
+        assert_eq!(TrackApi::save_unread(legacy), 0, "stripped LEVEL 69 save has 0 unread");
+        let mut old = api();
+        assert!(old.load(legacy), "stripped LEVEL 69 save loads cleanly");
+        let before = snapshot_rails(&a.w.net, 2.0);
+        let after_old = snapshot_rails(&old.w.net, 2.0);
+        let mut worst_mm = 0.0f64;
+        for (_, _, pts) in &before {
+            for &[px, py] in pts {
+                let best = after_old.iter().map(|(_, _, apts)| point_to_polyline_dist(apts, px, py)).fold(f64::INFINITY, f64::min);
+                worst_mm = worst_mm.max(best / old.w.net.k_at(py) * 1000.0);
+            }
+        }
+        assert!(worst_mm > 10.0, "test must genuinely depend on LTE1 (got {worst_mm:.2} mm without LTE1)");
+    }
+
+    // 2. Tapered 2-track (12 m -> 4 m) split mid-taper by a crossover and a single-track branch.
+    {
+        let mut a = api();
+        a.set_track_spacing(12.0);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let n_j = node_near(&a, 300.0, 0.0);
+        a.set_track_spacing(4.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_j), free(420.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e_taper = a.route_pieces[0];
+        a.set_route_pick(&[e_taper as f64, 0.0, 22.0, -1.0, e_taper as f64, 1.0, 75.0, -1.0]);
+        let xo = ends([2.0, e_taper as f64, 22.0, 0.0, 0.0], [2.0, e_taper as f64, 75.0, 0.0, 0.0]);
+        assert_eq!(a.add_route(&xo, &[], 1, false), 0, "{}", a.issues());
+        assert_roundtrip("2-track 12m->4m split tapered", &a);
+    }
+
+    // 3. Reused lower edge ID extension + out-of-order construction (pinned TrackEase on newer piece).
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 500.0), free(300.0, 500.0)), &[], 2, false), 0, "{}", a.issues());
+        let dummy = a.route_pieces[0];
+        a.set_track_spacing(12.0);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_eq!(a.delete_edge(dummy), 0, "{}", a.issues());
+        let j = node_near(&a, 300.0, 0.0);
+        a.set_track_spacing(4.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(600.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let narrow = a.route_pieces[0];
+        assert_eq!(a.construct(&[narrow], &[]), 0, "{}", a.issues());
+        assert_roundtrip("reused edge id pinned ease", &a);
+    }
+
+    // 4. Single-track ease split mid-ease (s = 25 m < EASE_M): single track easing from double's north rail (+2 m)
+    //    onto a bare node on the centre line (0 m) over EASE_M = 40 m, then split mid-ease at x = 325 m (s = 25 m).
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let j = node_near(&a, 300.0, 0.0);
+        let k = a.w.net.k_at(0.0);
+        let bare = a.w.net.alloc_node();
+        a.w.apply(Op::Node { id: bare, data: Some(NodeData { x: 600.0, y: 0.0, level: Lv::of(0), flying: false }) }).unwrap();
+        a.set_route_join(&[300.0, 2.0 * k, f64::NAN, f64::NAN]);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), at_node(&a, bare)), &[], 1, false), 0, "{}", a.issues());
+        let sgl = a.route_pieces[0];
+        let br = ends([2.0, sgl as f64, 325.0, 0.0, 0.0], free(550.0, 140.0));
+        assert_eq!(a.add_route(&br, &[], 1, false), 0, "{}", a.issues());
+        assert_roundtrip("single-track mid-ease split", &a);
+    }
+}

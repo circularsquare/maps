@@ -1684,3 +1684,117 @@ fn t5395_shared_validity_checks_never_trigger_false_save_newer() {
     assert_eq!(unread, 0, "LSS1 with filtered bad pushes decodes cleanly");
     assert_eq!(back.stored_spread(0), &[good], "only the valid push survived");
 }
+
+/// T-5403: `LTE1` persists stored `TrackEase`s across save/reload and `convert_frame`, loads older saves
+/// without `LTE1` cleanly, shares `ease_valid` between encode and decode, and repairs stale refs quietly.
+#[test]
+fn t5403_lte1_roundtrip_frame_and_validity() {
+    use crate::track::tracks::TrackEase;
+
+    // 1. Default network without eases writes no LTE1 block.
+    let base = decode(&sample()).unwrap();
+    let bare = encode(&base);
+    assert!(!bare.windows(4).any(|w| w == b"LTE1"), "network without eases omits LTE1");
+
+    // 2. Round-trip with split-shifted eases (negative pos[0], pos[1] > len) and non-identity key != slot.
+    let mut net = decode(&sample()).unwrap();
+    let mut ed = net.edge_data(0).unwrap();
+    ed.tracks = Tracks::new(4);
+    // Remove slot 0 so remaining keys are [1, 2, 3] at slots [0, 1, 2], exercising slot <-> key mapping.
+    let kept: Vec<TrackRec> = ed.tracks.recs().iter().skip(1).copied().collect();
+    ed.tracks = Tracks::from_recs(kept);
+    let te_a = TrackEase::from_m(1, [2.5, -1.75], [-15.0, 120.0], [40.0, 40.0]);
+    let te_b = TrackEase::from_m(3, [-0.8, 0.0], [0.0, 0.0], [35.0, 0.0]);
+    ed.tracks.set_eases(vec![te_a, te_b]);
+    net.set_edge(0, Some(ed)).unwrap();
+
+    let bytes = encode(&net);
+    assert!(bytes.windows(4).any(|w| w == b"LTE1"), "LTE1 written when eases are present");
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0, "LTE1 decodes with 0 unread");
+    let back_eases = back.edge_recs[0].eases();
+    assert_eq!(back_eases.len(), 2, "both eases survived");
+    // Decoded keys are renumbered densely to slot order [0, 2]
+    assert_eq!(back_eases[0], TrackEase { key: 0, ..te_a });
+    assert_eq!(back_eases[1], TrackEase { key: 2, ..te_b });
+    assert_eq!(encode(&back), bytes, "LTE1 round-trips byte-for-byte");
+
+    // 3. Backward compatibility: LEVEL 69 save (LTE1 stripped) decodes cleanly at LEVEL - 1 and LEVEL.
+    let lte_pos = bytes.windows(4).rposition(|w| w == b"LTE1").unwrap();
+    let legacy = bytes[..lte_pos].to_vec();
+    for lvl in [LEVEL - 1, LEVEL] {
+        let (old, u) = decode_read_at(&legacy, lvl).unwrap();
+        assert_eq!(u, 0, "legacy save without LTE1 decodes with 0 unread at level {lvl}");
+        assert!(old.edge_recs[0].eases().is_empty(), "legacy save loads with empty eases");
+    }
+
+    // 4. convert_frame round-trip (Merc -> Lcc -> Equirect -> Merc) preserves d bit-exact and rescales pos/len.
+    let b_lcc = convert_frame(&bytes, FrameKind::Lcc).unwrap();
+    let (n_lcc, u_lcc) = decode_read(&b_lcc).unwrap();
+    assert_eq!(u_lcc, 0);
+    let b_eq = convert_frame(&b_lcc, FrameKind::Equirect).unwrap();
+    let (n_eq, u_eq) = decode_read(&b_eq).unwrap();
+    assert_eq!(u_eq, 0);
+    let b_merc = convert_frame(&b_eq, FrameKind::Merc).unwrap();
+    let (n_merc, u_merc) = decode_read(&b_merc).unwrap();
+    assert_eq!(u_merc, 0);
+    for (label, got) in [("Lcc", &n_lcc), ("Equirect", &n_eq), ("Merc", &n_merc)] {
+        let es = got.edge_recs[0].eases();
+        assert_eq!(es.len(), 2, "{label}: both eases survive convert_frame");
+        assert_eq!(es[0].d, te_a.d, "{label}: lateral amplitude d stays bit-exact");
+        assert_eq!(es[1].d, te_b.d, "{label}: lateral amplitude d stays bit-exact");
+    }
+    // Chainages return within 5 cm after 3 frame projections (node quantization is 1 mm).
+    let rt0 = n_merc.edge_recs[0].eases()[0];
+    for k in 0..2 {
+        assert!((rt0.pos_m()[k] - te_a.pos_m()[k]).abs() < 0.05, "pos[{k}] round-tripped: {:?} vs {:?}", rt0.pos_m(), te_a.pos_m());
+        assert!((rt0.len_m()[k] - te_a.len_m()[k]).abs() < 0.05, "len[{k}] round-tripped: {:?} vs {:?}", rt0.len_m(), te_a.len_m());
+    }
+
+    // 5. Shared validity & quiet repair:
+    //    (a) Writer filters out invalid eases (|d| > 200 m, negative len) so this build never emits bad bytes.
+    let mut bad_net = decode(&sample()).unwrap();
+    let mut ed = bad_net.edge_data(0).unwrap();
+    ed.tracks.set_eases(vec![
+        TrackEase { key: 0, d: [2_500_000, 0], pos: [0, 0], len: [400_000, 0] }, // |d| = 250 m > 200 m
+        TrackEase { key: 1, d: [10_000, 10_000], pos: [0, 0], len: [-1, 400_000] }, // negative len[0]
+    ]);
+    bad_net.set_edge(0, Some(ed)).unwrap();
+    let filtered = encode(&bad_net);
+    assert!(!filtered.windows(4).any(|w| w == b"LTE1"), "writer filters invalid eases via ease_valid");
+    assert_eq!(decode_read(&filtered).unwrap().1, 0);
+
+    //    (b) Reader rejects genuinely malformed numeric records with Err.
+    let craft = |piece: u64, slot: u64, d: [i64; 2], pos: [i64; 2], len: [u64; 2]| -> Vec<u8> {
+        let mut w = W(bare.clone());
+        w.0.extend_from_slice(b"LTE1");
+        w.u(1);
+        w.u(piece);
+        w.u(1);
+        w.u(slot);
+        w.i(d[0]);
+        w.i(d[1]);
+        w.i(pos[0]);
+        w.i(pos[1]);
+        w.u(len[0]);
+        w.u(len[1]);
+        w.0
+    };
+    for (what, raw) in [
+        ("|d| > 200 m", craft(0, 0, [2_000_001, 0], [0, 0], [400_000, 0])),
+        ("d overflows i32", craft(0, 0, [i64::from(i32::MAX) + 1, 0], [0, 0], [400_000, 0])),
+        ("len overflows i32", craft(0, 0, [10_000, 0], [0, 0], [i32::MAX as u64 + 1, 0])),
+        ("all zero ease", craft(0, 0, [0, 0], [0, 0], [0, 0])),
+        ("nonzero d with zero len", craft(0, 0, [10_000, 0], [0, 0], [0, 0])),
+    ] {
+        assert!(decode(&raw).is_err(), "LTE1 must reject {what}");
+    }
+
+    //    (c) Stale piece / slot references are repaired quietly (unread == 0).
+    let (r_piece, u_piece) = decode_read(&craft(99, 0, [10_000, 0], [0, 0], [400_000, 0])).unwrap();
+    assert_eq!(u_piece, 0, "stale piece ref repaired quietly");
+    assert!(r_piece.edge_recs[0].eases().is_empty());
+    let (r_slot, u_slot) = decode_read(&craft(0, 99, [10_000, 0], [0, 0], [400_000, 0])).unwrap();
+    assert_eq!(u_slot, 0, "stale slot ref repaired quietly");
+    assert!(r_slot.edge_recs[0].eases().is_empty());
+}
