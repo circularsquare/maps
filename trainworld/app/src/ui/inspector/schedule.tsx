@@ -13,7 +13,7 @@ import { pctWhole } from "./tripText";
 import { crowdColour } from "../../game/palette";
 import { CUTS_DEFAULT, hourSpan, levelHours, PERIODS, rowAt, rowHourSpans, rowHoursText, rowsOf, typedHours, type Cuts, type Row as PeriodRow } from "../../game/periods";
 import { lineReversed } from "../../game/northUp";
-import { crowdIn, dayNote, endNames, hasTrains, PERIOD_STRIDE, pendingOf, pendingRiders, profitKnown, runningToday, today, upkeepToday } from "../../game/today";
+import { rowDot, dayNote, endNames, hasTrains, PERIOD_STRIDE, pendingOf, pendingRiders, profitKnown, runningToday, today, upkeepToday } from "../../game/today";
 import { accountVersion, capacity } from "../../game/boarding";
 import { onRails, vehicleCars, vehicleOf, type Vehicle } from "../../game/vehicle";
 import { lineSeconds } from "../../game/clock";
@@ -28,7 +28,7 @@ import { liveMoney, moneyState, type MoneyState } from "../../game/money";
 import { demandView, lineFiguresIn } from "../../game/demand";
 import { AUTO_SLACK, autoTrainsFor, headwayFromMinutes, nextHeadway, refusedForCash, restHeadwayStep, restRowTphShown, rowCount, rowHeadwayShown, rowTrainsShown, rowWeekendShown, knock, setHours, setRowAuto, setRowCount, setRowHeadway, setRowWeekendCount, setRowWeekendShare, setWeekendShareAll, stepRowCount, stepRowHeadway, stepRowWeekendCount, stepRowWeekendHeadway, trainCap, typeRowWeekendHeadway, world, MAX_TYPED_VEHICLES, WEEKEND_SHARE_STEP } from "../../game/world";
 import { Icon, Row, Segmented, shakeEl, Stepper } from "../widgets";
-import { demandPending, Spinner } from "../Spinner";
+import { demandComing } from "../Spinner";
 import { composing } from "../keys";
 import { nudgeKey, nudgesSeen, pendingNudge, stepNudge } from "../../game/nudge";
 import { crowdingShown, type DayChoice, type IntervalChoice } from "./CrowdingPanel";
@@ -326,13 +326,15 @@ function openCrowdFromRow(lineId: string, n: number, r: number, day: DayChoice) 
   crowdingShown.value = { line: lineId, day, interval };
 }
 
-function LevelName({ v, n, r, stops, flip, pending, ends, vehicle, hours, onOpen }: { v: Float64Array | null; n: number; r: number; stops: number; flip: boolean; pending: boolean; ends?: [string, string]; vehicle: Vehicle; hours: Cuts; onOpen?: () => void }) {
-  const c = v ? crowdIn(v, rowsOf(n)[r].periods, stops, flip, ends, vehicle) : null;
-  const tip = c ? `${rowTimes(hours, n, r)}\n${c.tip}` : rowTimes(hours, n, r);
+function LevelName({ v, lineId, runs, n, r, stops, flip, ends, vehicle, hours, onOpen }: { v: Float64Array | null; lineId: string; runs: boolean; n: number; r: number; stops: number; flip: boolean; ends?: [string, string]; vehicle: Vehicle; hours: Cuts; onOpen?: () => void }) {
+  const d = rowDot(runs, demandComing.value, v && lineFiguresIn(demandView.value, lineId, stops) ? v : null, rowsOf(n)[r].periods, stops, flip, ends, vehicle);
+  const waiting = d === "waiting", c = waiting ? null : d;
+  const tip = c ? `${rowTimes(hours, n, r)}\n${c.tip}` : waiting ? `${rowTimes(hours, n, r)}\n${t("schedule.calculating")}` : rowTimes(hours, n, r);
   const tipMuted = c && onOpen ? t("crowdingPanel.dotHint") : undefined;
   return (
     <span data-tip={tip} data-tip-muted={tipMuted}>
-      {c ? (
+      {waiting && <i class="crowd-dot waiting" />}
+      {c && (
         <i
           class={"crowd-dot" + (onOpen ? " clickable" : "")}
           style={{ background: c.fill, outlineColor: crowdColour(c.peak) }}
@@ -343,7 +345,7 @@ function LevelName({ v, n, r, stops, flip, pending, ends, vehicle, hours, onOpen
           onClick={onOpen ? (e) => { e.stopPropagation(); onOpen(); } : undefined}
           onKeyDown={onOpen ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onOpen(); } } : undefined}
         />
-      ) : pending && <Spinner class="row-dot" tip={t("schedule.waitingDemand")} />}
+      )}
       {rowLabel(n, r)}
     </span>
   );
@@ -395,11 +397,10 @@ export function Schedule({ l, st, limits = NO_LIMITS, restLimits = limits, crowd
         </tr>
         {!weekends && f.rows.map((_, r) => {
           // T-1783: no dot on a row with no vehicles
-          const dot = st.status === "running" && !(auto && auto[r] <= 0) && (rowTrainsShown(l.id) ?? f.settled)[r] > 0;
-          const p = dot && crowd && lineFiguresIn(demandView.value, l.id, stops) ? crowd : null;
+          const runs = st.status === "running" && !(auto && auto[r] <= 0) && (rowTrainsShown(l.id) ?? f.settled)[r] > 0;
           return (
             <tr class={r === now ? "now" : ""}>
-              <td><LevelName v={p} n={f.n} r={r} stops={stops} flip={flip} ends={endNames(l)} vehicle={vehicleOf(st)} pending={dot && !p && demandPending.value} hours={hoursOf(st)} onOpen={() => openCrowdFromRow(l.id, f.n, r, "current")} /></td>
+              <td><LevelName v={crowd} lineId={l.id} runs={runs} n={f.n} r={r} stops={stops} flip={flip} ends={endNames(l)} vehicle={vehicleOf(st)} hours={hoursOf(st)} onOpen={() => openCrowdFromRow(l.id, f.n, r, "current")} /></td>
               <LevelCells l={l} st={st} lev={r} auto={auto} limits={limits} />
             </tr>
           );
@@ -465,13 +466,11 @@ function DaySections({ l, st, now, limits, restLimits, crowd, auto, flip, hours,
           {f.rows.map((_, lev) => {
             const shown = row === 0 ? rowTrainsShown(l.id) ?? f.settled : rowWeekendShown(l.id)?.counts ?? f.settled;
             // T-1783: no dot on a row with no vehicles that day
-            const dot = st.status === "running" && !(row === 0 && auto && auto[lev] <= 0) && shown[lev] > 0;
-            const c = crowdOf(row);
-            const p = dot && c && lineFiguresIn(demandView.value, l.id, stops) ? c : null;
+            const runs = st.status === "running" && !(row === 0 && auto && auto[lev] <= 0) && shown[lev] > 0;
             return (
               <>
               <tr class={lev === now && today === row ? "now" : ""}>
-                <td><LevelName v={p} n={f.n} r={lev} stops={stops} flip={flip} ends={endNames(l)} vehicle={vehicleOf(st)} pending={dot && !p && demandPending.value} hours={hoursOf(st)} onOpen={() => openCrowdFromRow(l.id, f.n, lev, row === 0 ? "weekday" : "weekend")} /></td>
+                <td><LevelName v={crowdOf(row)} lineId={l.id} runs={runs} n={f.n} r={lev} stops={stops} flip={flip} ends={endNames(l)} vehicle={vehicleOf(st)} hours={hoursOf(st)} onOpen={() => openCrowdFromRow(l.id, f.n, lev, row === 0 ? "weekday" : "weekend")} /></td>
                 {hours && <td>{row === 0 && <HoursBox l={l} st={st} n={f.n} r={lev} onShort={(need) => setShort(need ? { r: lev, need } : null)} />}</td>}
                 {row === 0 ? <LevelCells l={l} st={st} lev={lev} auto={auto} limits={limits} /> : <WeekendCells l={l} st={st} lev={lev} auto={auto !== null} limits={restLimits} />}
                 {showOffsets && <OffsetCell l={l} lev={lev} n={(row === 1 ? restNudges : nudges)?.rows[lev]} weekend={row === 1} />}

@@ -176,6 +176,14 @@ ${flip ? tipEnds(ends[1], ends[0]) : tipEnds(ends[0], ends[1])}` : "")
   return { fill: stretchColour(per), peak, tip };
 }
 
+/** T-5406: a schedule row's dot. A row that runs vehicles (`runs`) always has one: its crowding (`crowdIn`) once the
+ * line's figures `v` count departures in its periods, else "waiting" (grey in the same place) while figures are still
+ * to come (`coming`); a row that runs none has none. `v`: null while the line has no figures. */
+export function rowDot(runs: boolean, coming: boolean, v: ArrayLike<number> | null, periods: readonly number[], stops: number, flip = false, ends?: readonly [string, string], vehicle: Vehicle = "train"): { fill: string; peak: number; tip: string } | "waiting" | null {
+  if (!runs) return null;
+  return (v && crowdIn(v, periods, stops, flip, ends, vehicle)) || (coming ? "waiting" : null);
+}
+
 /** T-2337: the hover's plot of the line's load by hour of the day (the last `HOURS` of `v`), the hours of `periods`
  * bright and the rest faded, a dashed line at the rated load; the bars reach crush's 150%. */
 function hourPlot(v: ArrayLike<number>, periods: readonly number[]): string {

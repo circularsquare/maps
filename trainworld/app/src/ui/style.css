@@ -920,6 +920,8 @@ table.sched tr.sched-short td { padding: 0 0 4px; font-size: 12px; }
 .crowd-warn { color: var(--warn); }
 .crowd-bad { color: var(--bad); }
 .crowd-dot { display: inline-block; position: relative; width: 8px; height: 8px; border-radius: 50%; margin-inline: 3px 6px; vertical-align: 1px; outline: 1px solid transparent; outline-offset: 1px; }
+/* T-5406: the dot's place while its row's crowding is still to come */
+.crowd-dot.waiting { background: var(--rule); outline-color: var(--muted); }
 .crowd-dot.clickable { cursor: pointer; }
 .crowd-dot.clickable:hover { transform: scale(1.25); }
 /* T-2271: the hover reaches 6 px round the dot (to the row's start edge, short of the level's name) */

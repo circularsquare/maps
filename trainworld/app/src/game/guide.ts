@@ -177,7 +177,7 @@ export function guideNewGame(on: boolean) {
 export function startGuide() {
   addEventListener("pointerover", (e) => {
     const t = e.target as Element | null;
-    if (!crowdSeen.peek() && t?.closest?.(".crowd-dot")) crowdSeen.value = true;
+    if (!crowdSeen.peek() && t?.closest?.(".crowd-dot:not(.waiting)")) crowdSeen.value = true;
     if (!splitSeen.peek() && t?.closest?.(GUIDE_SPLIT)) splitSeen.value = true;
   }, { capture: true, passive: true });
   let sent = -1;
