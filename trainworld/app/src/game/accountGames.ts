@@ -5,7 +5,7 @@
 
 import { effect, signal } from "@preact/signals";
 import { accountOpen, accountState, cloudContext, deviceId, forgetScoreSlots, session, signOut } from "./account";
-import { answerMerge, changedHere, damagedGames, downloadGame, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, is04AccountGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList, type Fetched } from "../workers/cloud";
+import { answerMerge, changedHere, damagedGames, downloadGame, ELSEWHERE_MS, fetchBackup, fetchGame, fetchGameBytes, fetchPinned, gamePicture, is04AccountGame, isBetaAccountGame, listGames, onDamagedGame, owe, owedDeletes, removeSlot, sendDeletes, settle, stampAll, tiedTo, untied, type AccountBackup, type AccountGame, type AccountList, type Fetched } from "../workers/cloud";
 import { deleteSlot, leaseSlot, listOtherDbCloudIds, listSlots, readStored, readSync, removeOtherDbAccountSlots, type SaveSlot } from "../workers/saveFile";
 import type { Version } from "../workers/versions";
 import { t } from "../i18n";
@@ -34,21 +34,25 @@ export const gamesOn = () => !!cloudContext()?.on;
 
 /** The account's games not in this browser (no slot here holds their id), newest first.
  * T-5215: in beta, 0.4 account games stay out of the main list (shown only under "Copy from 0.4") so they cannot be
- * deleted or duplicated from the main list; in live, games already held in the beta DB stay out of the main list so
- * they appear only under "Copy from beta" and never get tied twice on the same device (and while the beta DB's sync
- * ids are still loading, no account-only cards are exposed). */
+ * deleted or duplicated from the main list; in live, beta account games (`facts.channel === "beta"`) and games already
+ * held in the beta DB stay out of the main list so they appear only under "Copy from beta" and can never be deleted
+ * across channels or tied twice on the same device (and while the beta DB's sync ids are still loading, no account-only
+ * cards are exposed). */
 export function accountOnly(slots: SaveSlot[], otherIds?: ReadonlySet<string> | null): AccountGame[] {
   if (!BETA_BUILD && OTHER_SAVE_DB && otherIds == null) return [];
   const here = new Set(slots.map((s) => s.cloud?.id).filter(Boolean));
   if (!BETA_BUILD && otherIds) for (const id of otherIds) here.add(id);
-  return (accountList.value?.games ?? []).filter((g) => !here.has(g.id) && !(BETA_BUILD && is04AccountGame(g)));
+  return (accountList.value?.games ?? []).filter((g) => !here.has(g.id) && !(BETA_BUILD ? is04AccountGame(g) : isBetaAccountGame(g)));
 }
 
-/** T-5215: 0.4 games on the account (in beta only) not already present in the local 0.4 DB, shown under "Copy from 0.4". */
-export function account04Only(otherSlots: SaveSlot[]): AccountGame[] {
-  if (!BETA_BUILD) return [];
+/** T-5215: other-channel games on the account not already present in the local other-channel DB, shown under
+ * "Copy from 0.4" (in beta) or "Copy from beta" (in live) with no delete button. */
+export function accountOtherOnly(otherSlots: SaveSlot[], otherIds?: ReadonlySet<string> | null): AccountGame[] {
+  if (!OTHER_SAVE_DB) return [];
+  if (!BETA_BUILD && otherIds == null) return [];
   const here = new Set(otherSlots.map((s) => s.cloud?.id).filter(Boolean));
-  return (accountList.value?.games ?? []).filter((g) => is04AccountGame(g) && !here.has(g.id));
+  if (otherIds) for (const id of otherIds) here.add(id);
+  return (accountList.value?.games ?? []).filter((g) => (BETA_BUILD ? is04AccountGame(g) : isBetaAccountGame(g)) && !here.has(g.id));
 }
 
 /** Fetch an account game's bytes/metadata without writing a slot yet (so memory checks run before cloning). */
@@ -154,6 +158,7 @@ async function settleNow(): Promise<void> {
 export async function downloadAccountGame(g: AccountGame): Promise<string | null> {
   const ctx = cloudContext();
   if (!ctx?.on) return null;
+  if (!BETA_BUILD && isBetaAccountGame(g)) return null;
   if (!BETA_BUILD && OTHER_SAVE_DB) {
     const otherIds = await listOtherDbCloudIds(OTHER_SAVE_DB);
     if (otherIds.has(g.id)) return null;
@@ -169,13 +174,17 @@ export async function downloadAccountGame(g: AccountGame): Promise<string | null
 export async function deleteVersions(versions: Version[], playing = ""): Promise<string> {
   const ctx = cloudContext();
   const slots = versions.flatMap((v) => v.kind === "slot" ? [v.slot] : []);
+  if (!BETA_BUILD && versions.some((v) => v.kind === "account" && isBetaAccountGame(v.game))) {
+    slotsChanged.value++;
+    return t("savesPanel.deleteFailed");
+  }
   const otherIds = !BETA_BUILD && OTHER_SAVE_DB && versions.some((v) => v.kind === "account")
     ? await listOtherDbCloudIds(OTHER_SAVE_DB) : null;
   if (otherIds && versions.some((v) => v.kind === "account" && otherIds.has(v.game.id))) {
     slotsChanged.value++;
     return t("savesPanel.deleteFailed");
   }
-  const only = versions.flatMap((v) => v.kind === "account" && !(BETA_BUILD && is04AccountGame(v.game)) ? [v.game.id] : []);
+  const only = versions.flatMap((v) => v.kind === "account" && !(BETA_BUILD ? is04AccountGame(v.game) : isBetaAccountGame(v.game)) ? [v.game.id] : []);
   const gone = new Set([...only, ...slots.flatMap((s) => s.cloud?.id ? [s.cloud.id] : [])]);
   const list = accountList.peek();
   if (list) accountList.value = { ...list, games: list.games.filter((g) => !gone.has(g.id)) };

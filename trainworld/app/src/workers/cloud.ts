@@ -39,6 +39,10 @@ export function is04AccountGame(g: AccountGame): boolean {
   if (g.facts?.channel === "beta") return false;
   return Math.max(g.level ?? 0, g.facts?.level ?? 0) <= LEGACY_04_LEVEL;
 }
+/** True when an account game belongs to the beta channel. */
+export function isBetaAccountGame(g: AccountGame): boolean {
+  return g.facts?.channel === "beta";
+}
 /** One of a game's account backups (newest first in `backups`): no picture or facts, only its bytes. */
 export interface AccountBackup { rev: number; savedAt: number; bytes: number; writer: string; /** T-3395 */ check?: string }
 export interface AccountGame {

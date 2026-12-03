@@ -65,8 +65,8 @@ pub(in super::super) struct FacingJoin {
     pub our_face: u16,
 }
 
-/// One derived island pair: `(node_a, node_b, turned, slot_a, slot_b, a0, a1, b0, b1)`.
-pub(in super::super) type IslandRow = (u32, u32, u32, u32, u32, f64, f64, f64, f64);
+/// One derived island pair: `(node_a, node_b, turned, slot_a, slot_b, a0, a1, b0, b1, face_a, face_b)`.
+pub(in super::super) type IslandRow = (u32, u32, u32, u32, u32, f64, f64, f64, f64, u16, u16);
 
 /// Lay `face_piece_frame` (`FACE_LEFT` / `FACE_RIGHT` in `piece`'s frame) on any platform of `d` on `(piece, slot)`
 /// that has no laid or planned face. When `hold_if_built && d.built`, holds the side in `face_plan` until Construct (T-4829).
@@ -828,7 +828,7 @@ impl TrackApi {
                         }
                     }
                     if let Some((_, st, sa, sb)) = best {
-                        out.push((na, nb, st.turned as u32, sa as u32, sb as u32, st.a0, st.a1, st.b0, st.b1));
+                        out.push((na, nb, st.turned as u32, sa as u32, sb as u32, st.a0, st.a1, st.b0, st.b1, st.face_a, st.face_b));
                     }
                 }
             }
@@ -846,7 +846,7 @@ impl TrackApi {
     pub fn station_islands(&self) -> Vec<f64> {
         let rows = self.station_islands_list();
         let mut out = Vec::with_capacity(rows.len() * 9);
-        for (na, nb, turned, sa, sb, a0, a1, b0, b1) in rows {
+        for (na, nb, turned, sa, sb, a0, a1, b0, b1, _, _) in rows {
             out.extend([na as f64, nb as f64, turned as f64, sa as f64, sb as f64, a0, a1, b0, b1]);
         }
         out

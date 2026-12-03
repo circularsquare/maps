@@ -32,7 +32,7 @@ import { Icon } from "./widgets";
 import { Changelog } from "./Changelog";
 import { CommunityButton } from "./Community";
 import { checkBetaActive, dismissBetaBanner, dismissUpdate, updateToShow } from "./updates";
-import { account04Only, accountBackupFile, accountList, accountOnly, cardOf, damagedAccount, deleteOwed, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, fetchAccountGame, pinnedFile, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
+import { accountBackupFile, accountList, accountOnly, accountOtherOnly, cardOf, damagedAccount, deleteOwed, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, fetchAccountGame, pinnedFile, settleOnStart, slotsChanged, stopStartSettle } from "../game/accountGames";
 import { t } from "../i18n";
 import { takeOpenFailNotice } from "../game/openFailures";
 
@@ -223,7 +223,7 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
       void listOtherDbCloudIds(OTHER_SAVE_DB).then((ids) => {
         if (!live) return;
         setOtherIds(ids);
-        if (accountOnly(slots, ids).length > 0 && !manualSheet.current) setSheet(false);
+        if ((accountOnly(slots, ids).length > 0 || accountOtherOnly([], ids).length > 0) && !manualSheet.current) setSheet(false);
       }, () => { if (live) setOtherIds(new Set()); });
     }
     void listOtherDbSlots(OTHER_SAVE_DB, true).then((s) => {
@@ -233,7 +233,7 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
     }, () => {});
     return () => { live = false; };
   }, [changed]);
-  const returning = hadAny || otherSlots.length > 0 || account04Only(otherSlots).length > 0 || (!BETA_BUILD && accountOnly(slots, otherIds).length > 0);
+  const returning = hadAny || otherSlots.length > 0 || accountOtherOnly(otherSlots, otherIds).length > 0 || (!BETA_BUILD && accountOnly(slots, otherIds).length > 0);
   // T-1197: a saved game too big for this device is refused with the reason
   // T-3773: or why the game the page went to did not open (it came back here)
   const [refused, setRefused] = useState<string | null>(takeOpenFailNotice);
@@ -324,7 +324,7 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
   // T-2037: one card per game, its version with the latest player change on top
   const backups = useBackups(slots.map((s) => s.key), slots.length);
   const groups = groupVersions(slots, accountOnly(slots, otherIds), backups, "", accountList.value?.games ?? [], damagedAccount.value);
-  const otherAccount04 = account04Only(otherSlots);
+  const otherAccount = accountOtherOnly(otherSlots, otherIds);
   const wait = () => Promise.race([settling, new Promise((r) => setTimeout(r, SETTLE_WAIT_MS))]);
   const chose = (c: GameChoice | string | { warn: string }) => { if (typeof c === "string") return c; if ("warn" in c) return c.warn; pick(c); return ""; };
   const actions = (g: GameGroup): VersionActions => ({
@@ -391,7 +391,7 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
           })}
         </ul>
       </>}
-      {(otherSlots.length > 0 || otherAccount04.length > 0) && <>
+      {(otherSlots.length > 0 || otherAccount.length > 0) && <>
         <h2 class="start-head">{t(BETA_BUILD ? "beta.copyFrom04" : "beta.copyFromBeta")}</h2>
         <ul class="start-saves start-other-saves">
           {otherSlots.map((s) => {
@@ -407,11 +407,11 @@ function Menu({ slots: first0, unread: unread0, pick: pickGame, settling }: { sl
               {memWarn?.key === memKey && <MemoryWarn stations={memWarn.stations} died={false} onGo={() => { setMemWarn(null); void openOther(s.key); }} onCancel={() => setMemWarn(null)} />}
             </li>;
           })}
-          {otherAccount04.map((g) => {
+          {otherAccount.map((g) => {
             const s = cardOf(g), memKey = "other-acct:" + g.id;
             return <li key={memKey} data-other-account={g.id}>
               <div class="start-slot">
-                <button class="start-save" disabled={cloning !== null} data-tip={t("beta.copyFrom04Tip")}
+                <button class="start-save" disabled={cloning !== null} data-tip={t(BETA_BUILD ? "beta.copyFrom04Tip" : "beta.copyFromBetaTip")}
                   onClick={() => { if (overBudget(s.stations)) setMemWarn({ key: memKey, stations: s.stations ?? 0 }); else void openOtherAccount(g); }}>
                   <SlotThumb slot={s} />
                   <span class="save-info"><SlotTitle slot={s} /><SlotFacts slot={s} now={now} /></span>

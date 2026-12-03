@@ -20,7 +20,7 @@ import { deleteClipsOf, listBackups, listOtherDbCloudIds, listOtherDbSlots, read
 import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild";
 import { copying, copyPickTo } from "../game/clips";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
-import { account04Only, accountList, accountOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, fetchAccountGame, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
+import { accountList, accountOnly, accountOtherOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, fetchAccountGame, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
 import { saveRefusal } from "../game/memoryCheck";
 import { estimateGB, gbText, overBudget } from "../game/memoryEstimate";
 import { useMemoryGuard } from "./MemoryWarn";
@@ -489,7 +489,7 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
     return why;
   };
   const removeGroup = async (g: GameGroup) => { setRemoved(await removeVersions(groupHeads(g))); void deleteClipsOf(g.origin); };
-  const otherAccount04 = ctx ? account04Only(otherSlots) : [];
+  const otherAccount = ctx ? accountOtherOnly(otherSlots, otherIds) : [];
   return (
     <>
       {BETA_BUILD && <div class="beta-bar">
@@ -531,11 +531,11 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
           </li>;
         })}
       </ul>
-      {(otherSlots.length > 0 || otherAccount04.length > 0) && <>
+      {(otherSlots.length > 0 || otherAccount.length > 0) && <>
         <h3 class="save-other-head">{t(BETA_BUILD ? "beta.copyFrom04" : "beta.copyFromBeta")}</h3>
         <ul class="save-slots save-other-slots">
           {otherSlots.map((s) => <OtherSlotItem key={"other:" + s.key} slot={s} now={shownNow} />)}
-          {otherAccount04.map((g) => <OtherAccountItem key={"other-acct:" + g.id} game={g} now={shownNow} />)}
+          {otherAccount.map((g) => <OtherAccountItem key={"other-acct:" + g.id} game={g} now={shownNow} />)}
         </ul>
       </>}
     </>
@@ -579,7 +579,7 @@ function OtherSlotItem({ slot, now }: { slot: SaveSlot; now: number }) {
   </li>;
 }
 
-/** T-5215: a 0.4 game on the account (in beta only), cloned on demand with a fresh id/origin and no delete button. */
+/** T-5215: an other-channel game on the account (0.4 in beta, beta in live), cloned on demand with a fresh id/origin and no delete button. */
 function OtherAccountItem({ game, now }: { game: AccountGame; now: number }) {
   const slot = cardOf(game);
   const [busy, setBusy] = useState(false);
@@ -610,7 +610,7 @@ function OtherAccountItem({ game, now }: { game: AccountGame; now: number }) {
     <div class="save-versions"><div class="save-foot">
       <div class="save-actions">
         {msg && <span class="small bad">{msg}</span>}
-        <button class="btn text save-open" disabled={busy} data-tip={t("beta.copyFrom04Tip")} onClick={open}>{t("beta.copyOpen")}</button>
+        <button class="btn text save-open" disabled={busy} data-tip={t(BETA_BUILD ? "beta.copyFrom04Tip" : "beta.copyFromBetaTip")} onClick={open}>{t("beta.copyOpen")}</button>
       </div>
       {guard.warning}
     </div></div>

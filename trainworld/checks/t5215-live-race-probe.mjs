@@ -36,7 +36,27 @@ try {
   const page = await chrome.ctx.newPage();
   collectErrors(page, errors);
 
-  await page.goto(vite.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const fetchedGameIds = [];
+  await page.route('http://127.0.0.1:8083/**', async (route) => {
+    const url = route.request().url();
+    if (url.includes('/noritetsu/config')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ googleClientId: '', dev: true, password: false, signIn: true, trainworld: true, trainworldGames: true }),
+      });
+      return;
+    }
+    const m = url.match(/\/trainworld\/games\/([^/?]+)/);
+    if (m) {
+      fetchedGameIds.push(m[1]);
+      await route.fulfill({ status: 200, contentType: 'application/octet-stream', body: '' });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ games: [], deleted: [] }) });
+  });
+
+  await page.goto(`${vite.url}?acct=local`, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('.start-menu', { timeout: 20000 });
 
   // Seed "anitabuilder-beta" with a synced beta save ("g-beta-synced")
@@ -63,55 +83,90 @@ try {
   // Verify module-level behavior in live build
   const res = await page.evaluate(async () => {
     const { listOtherDbCloudIds } = await import('/src/workers/saveFile.ts');
-    const { accountOnly, accountList, downloadAccountGame } = await import('/src/game/accountGames.ts');
-    const { session } = await import('/src/game/account.ts');
+    const { accountOnly, accountOtherOnly, accountList, deleteVersions, downloadAccountGame } = await import('/src/game/accountGames.ts');
+    const { accountConfig, accountState, cloudContext, session } = await import('/src/game/account.ts');
 
-    const gBeta = { id: 'g-beta-synced', name: 'Beta Synced City', savedAt: Math.floor(Date.now() / 1000), rev: 2, pictureRev: 0, facts: { level: 44, channel: 'beta', day: 5, cities: ['nyc'] } };
-    const gRemote = { id: 'g-remote-only', name: 'Remote Only City', savedAt: Math.floor(Date.now() / 1000), rev: 1, pictureRev: 0, facts: { level: 44, day: 2, cities: ['nyc'] } };
+    const gBeta = { id: 'g-beta-synced', name: 'Beta Synced City', savedAt: Math.floor(Date.now() / 1000), rev: 2, pictureRev: 0, facts: { level: 68, channel: 'beta', day: 5, cities: ['nyc'] } };
+    const gBetaRemote = { id: 'g-beta-remote', name: 'Beta Remote City', savedAt: Math.floor(Date.now() / 1000), rev: 1, pictureRev: 0, facts: { level: 68, channel: 'beta', day: 3, cities: ['nyc'] } };
+    const gRemote = { id: 'g-remote-only', name: 'Remote Only City', savedAt: Math.floor(Date.now() / 1000), rev: 1, pictureRev: 0, facts: { level: 68, day: 2, cities: ['nyc'] } };
 
-    accountList.value = { games: [gBeta, gRemote], deleted: [] };
+    accountList.value = { games: [gBeta, gBetaRemote, gRemote], deleted: [] };
 
     const beforeResolve = accountOnly([], null).map((g) => g.id);
+    const otherBeforeResolve = accountOtherOnly([], null).map((g) => g.id);
     const ids = await listOtherDbCloudIds('anitabuilder-beta');
     const afterResolve = accountOnly([], ids).map((g) => g.id);
+    const otherAfterResolve = accountOtherOnly([], ids).map((g) => g.id);
 
-    // Simulate signed-in session so downloadAccountGame reaches the other-DB re-check
-    session.value = { token: 't', account: { id: 'acct-probe', handle: 'probe' } };
+    // Enable cloudContext().on so downloadAccountGame / deleteVersions actually reach the channel guards
+    accountState.value = 'on';
+    accountConfig.value = { googleClientId: '', dev: true, password: false, signIn: true, trainworld: true, trainworldGames: true };
+    session.value = { token: 't', account: { id: 'acct-probe', logins: [], email: '' } };
+    const ctxOn = !!cloudContext()?.on;
     const dlBeta = await downloadAccountGame(gBeta);
+    const dlBetaRemote = await downloadAccountGame(gBetaRemote);
+    const delBetaRemote = await deleteVersions([{ kind: 'account', game: gBetaRemote, at: 0, edit: 0 }]);
 
     return {
       beforeResolve,
+      otherBeforeResolve,
       ids: [...ids],
       afterResolve,
+      otherAfterResolve,
+      ctxOn,
       dlBeta,
+      dlBetaRemote,
+      delBetaRemote,
     };
   });
 
-  assert.deepEqual(res.beforeResolve, [], 'accountOnly must return [] before otherIds resolves in live');
-  assert.deepEqual(res.ids, ['g-beta-synced'], 'listOtherDbCloudIds must return beta sync id');
-  assert.deepEqual(res.afterResolve, ['g-remote-only'], 'accountOnly must exclude g-beta-synced and keep g-remote-only');
-  assert.equal(res.dlBeta, null, 'downloadAccountGame must refuse g-beta-synced when present in beta DB');
+  const fetchedBeforeRemote = [...fetchedGameIds];
+  await page.evaluate(async () => {
+    const { downloadAccountGame } = await import('/src/game/accountGames.ts');
+    const gRemote = { id: 'g-remote-only', name: 'Remote Only City', savedAt: Math.floor(Date.now() / 1000), rev: 1, pictureRev: 0, facts: { level: 68, day: 2, cities: ['nyc'] } };
+    await downloadAccountGame(gRemote);
+  });
 
-  // Reload page and check StartMenu DOM: beta save appears under Copy from beta, never as an account card
+  assert.deepEqual(res.beforeResolve, [], 'accountOnly must return [] before otherIds resolves in live');
+  assert.deepEqual(res.otherBeforeResolve, [], 'accountOtherOnly must return [] before otherIds resolves in live');
+  assert.deepEqual(res.ids, ['g-beta-synced'], 'listOtherDbCloudIds must return beta sync id');
+  assert.deepEqual(res.afterResolve, ['g-remote-only'], 'accountOnly must exclude both local and remote beta games');
+  assert.deepEqual(res.otherAfterResolve, ['g-beta-remote'], 'accountOtherOnly must list remote beta games not in local beta DB');
+  assert.equal(res.ctxOn, true, 'cloudContext().on must be true so downloadAccountGame reaches the channel guards');
+  assert.equal(res.dlBeta, null, 'downloadAccountGame must refuse g-beta-synced when present in beta DB');
+  assert.equal(res.dlBetaRemote, null, 'downloadAccountGame must refuse remote beta account game in live');
+  assert.deepEqual(fetchedBeforeRemote, [], 'downloadAccountGame must not fetch refused beta games');
+  assert.ok(fetchedGameIds.includes('g-remote-only'), 'downloadAccountGame must proceed to fetch a non-beta remote game');
+  assert.ok(res.delBetaRemote.length > 0, 'deleteVersions must refuse deleting a remote beta account game in live');
+
+  // Reload page and check StartMenu DOM: beta saves appear under Copy from beta, never as deletable main cards
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('ul.start-other-saves li[data-other-slot="slot-beta-1"]', { timeout: 15000 });
   const domCheck = await page.evaluate(async () => {
     const { accountList } = await import('/src/game/accountGames.ts');
     accountList.value = {
       games: [
-        { id: 'g-beta-synced', name: 'Beta Synced City', savedAt: Math.floor(Date.now() / 1000), rev: 2, pictureRev: 0, facts: { level: 44, channel: 'beta', day: 5, cities: ['nyc'] } },
+        { id: 'g-beta-synced', name: 'Beta Synced City', savedAt: Math.floor(Date.now() / 1000), rev: 2, pictureRev: 0, facts: { level: 68, channel: 'beta', day: 5, cities: ['nyc'] } },
+        { id: 'g-beta-remote', name: 'Beta Remote City', savedAt: Math.floor(Date.now() / 1000), rev: 1, pictureRev: 0, facts: { level: 68, channel: 'beta', day: 3, cities: ['nyc'] } },
       ],
       deleted: [],
     };
     await new Promise((r) => setTimeout(r, 100));
+    const remoteOtherEl = document.querySelector('ul.start-other-saves li[data-other-account="g-beta-remote"]');
     return {
       otherCard: !!document.querySelector('ul.start-other-saves li[data-other-slot="slot-beta-1"]'),
-      mainBetaCard: !!document.querySelector('ul.start-saves:not(.start-other-saves) li[data-account="g-beta-synced"]'),
+      otherRemoteCard: !!remoteOtherEl,
+      otherRemoteHasDelete: !!remoteOtherEl?.querySelector('.start-delete'),
+      mainBetaCard: !!document.querySelector('ul.start-saves:not(.start-other-saves) li[data-origin] button[data-slot="account:g-beta-synced"]'),
+      mainRemoteBetaCard: !!document.querySelector('ul.start-saves:not(.start-other-saves) li[data-origin] button[data-slot="account:g-beta-remote"]'),
     };
   });
 
-  assert.equal(domCheck.otherCard, true, 'Copy from beta card should render');
+  assert.equal(domCheck.otherCard, true, 'Copy from beta local card should render');
+  assert.equal(domCheck.otherRemoteCard, true, 'Copy from beta remote beta card should render');
+  assert.equal(domCheck.otherRemoteHasDelete, false, 'Copy from beta remote beta card must have no delete button');
   assert.equal(domCheck.mainBetaCard, false, 'Synced beta game must not appear in main StartMenu list');
+  assert.equal(domCheck.mainRemoteBetaCard, false, 'Remote beta game must not appear in main StartMenu list');
   assert.deepEqual(errors, [], `Unexpected browser errors: ${errors.join('; ')}`);
 
   console.log('PASS t5215-live-race-probe:', JSON.stringify({ res, domCheck }));
