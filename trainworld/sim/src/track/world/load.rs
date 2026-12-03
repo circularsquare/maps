@@ -55,6 +55,8 @@ impl TrackWorld {
         }
         // T-4772: each line's platform picks as its path and return stop (a save from before them, or one they drifted in)
         self.net.keep_plats();
+        // T-5244: older saves with `LXS1` and no `LXS2` derive exact lines' per-run `exact_stops` once on load
+        self.net.keep_exact_stops();
         // T-5170: older saves without `LSS1` compute and store every faced station's spread once on load
         if !self.net.spreads_known {
             self.net.init_legacy_spreads();

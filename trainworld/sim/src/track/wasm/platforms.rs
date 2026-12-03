@@ -577,6 +577,7 @@ impl TrackApi {
                     req_side: req_side.map(|w| (station, w)),
                     force: None,
                     drop_back: end,
+                    allow_dup: false,
                 });
                 if matches!(outcome, crossovers::PlacerOutcome::Offer) {
                     if let Some(offer) = self.crossover_offer.as_mut() {
@@ -722,6 +723,7 @@ impl TrackApi {
                 req_side: req_side.map(|w| (station, w)),
                 force: None,
                 drop_back: end,
+                allow_dup: false,
             });
             return PlatReach::placed(&outcome).unwrap_or(PlatReach::NoRoute);
         }
@@ -761,6 +763,7 @@ impl TrackApi {
                 req_side: side.filter(|&w| w < 2).map(|w| (station, w)),
                 force,
                 drop_back: false,
+                allow_dup: false,
             });
             match PlatReach::placed(&outcome) {
                 Some(PlatReach::Ok) => return PlatReach::Ok,
@@ -788,6 +791,7 @@ impl TrackApi {
                 req_side,
                 force: None,
                 drop_back: true,
+                allow_dup: false,
             });
             match PlatReach::placed(&outcome) {
                 Some(PlatReach::Ok) => return PlatReach::Ok,
@@ -833,6 +837,7 @@ impl TrackApi {
                 req_side: side.filter(|&w| w < 2).map(|w| (station, w)),
                 force,
                 drop_back: false,
+                allow_dup: false,
             });
             match outcome {
                 crossovers::PlacerOutcome::Offer => {
@@ -883,6 +888,7 @@ impl TrackApi {
                     req_side,
                     force: None,
                     drop_back: true,
+                    allow_dup: false,
                 });
                 match outcome {
                     crossovers::PlacerOutcome::Offer => {

@@ -33,7 +33,9 @@ fn lines_within(src: &Network, edges: &HashSet<u32>, stations: &HashSet<u32>) ->
         .filter(|&l| {
             let Some(d) = src.line_data(l) else { return false };
             d.bus.is_none() && d.ferry.is_none() && !src.is_share(l) && d.stops.len() >= 2 && !d.path.is_empty()
-                && d.stops.iter().all(|s| stations.contains(s)) && d.path.iter().all(|&p| edges.contains(&path_edge(p)))
+                && d.stops.iter().all(|s| stations.contains(s))
+                && (!d.exact || d.exact_stops.iter().flatten().all(|s| stations.contains(&s.node)))
+                && d.path.iter().all(|&p| edges.contains(&path_edge(p)))
         })
         .collect()
 }
@@ -58,7 +60,7 @@ impl Want {
     fn drop_station(&mut self, src: &Network, n: u32) -> bool {
         let Some(i) = self.stations.iter().position(|&x| x == n) else { return false };
         self.stations.swap_remove(i);
-        self.lines.retain(|&l| !src.line_stops(l).contains(&n));
+        self.lines.retain(|&l| !src.line_stops(l).contains(&n) && !src.line_exact_stops(l).iter().flatten().any(|s| s.node == n));
         self.links.retain(|p| !p.contains(&n));
         self.apart.retain(|p| !p.contains(&n));
         true
@@ -297,7 +299,12 @@ impl TrackApi {
             // T-4929: a waypoint's piece and the stops of its hop; one whose piece is not in the copy is left out
             d.vias = d.vias.iter().filter_map(|v| Some(crate::track::vias::Via { piece: *ids.edge.get(&v.piece)?, hop: (*ids.node.get(&v.hop.0)?, *ids.node.get(&v.hop.1)?), ..*v })).collect();
             for (n, _) in &mut d.ones { *n = ids.node[n]; }
+            d.picks = d.picks.into_iter().filter_map(|(a, b)| Some((*ids.node.get(&a)?, *ids.node.get(&b)?))).collect();
+            d.plats = d.plats.into_iter().filter_map(|(n, s, p)| ids.node.get(&n).map(|&m| (m, s, p))).collect();
             d.only = d.only.into_iter().filter_map(|(n, k)| ids.node.get(&n).map(|&m| (m, k))).collect();
+            for run in &mut d.exact_stops {
+                *run = run.iter().filter_map(|s| ids.node.get(&s.node).map(|&node| crate::track::net::ExactStop { node, ..*s })).collect();
+            }
             // the Lines tab's groups are the source game's; a quad line's twin is not copied
             (d.group, d.group_look, d.day) = (0, Default::default(), 0);
             d.group_name.clear();

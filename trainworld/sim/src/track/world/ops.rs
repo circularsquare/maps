@@ -33,13 +33,23 @@ pub(crate) fn last_line_mut(ops: &mut [Op], l: u32) -> Option<&mut Option<LineDa
 /// T-4771: `ops`, an edit renaming platforms (`PlatformsAt::slots_moved`), with every line's platform picks renamed by the
 /// same map `to` (`LineData::plats_moved`, `lines_renamed`).
 pub(crate) fn plats_renamed(net: &Network, ops: &mut Vec<Op>, to: impl Fn(u32, u8, u8) -> (u8, u8)) {
-    lines_renamed(net, ops, |l| !net.line_plats(l).is_empty(), |d| d.plats_moved(&to));
+    lines_renamed(
+        net,
+        ops,
+        |l| !net.line_plats(l).is_empty() || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| s.side < 2 && s.place.is_some())),
+        |d| d.plats_moved(&to),
+    );
 }
 
 /// T-4819: `ops`, an edit joining pieces, with every line's one-way stops at the anchors `flipped` names (on a piece
 /// that ran against the joined one) turned with their piece (`LineData::ones_flipped`), as `plats_renamed` does picks.
 pub(crate) fn ones_flipped(net: &Network, ops: &mut Vec<Op>, flipped: impl Fn(u32) -> bool) {
-    lines_renamed(net, ops, |l| net.line_ones(l).iter().any(|x| x.1 < 2 && flipped(x.0)), |d| d.ones_flipped(&flipped));
+    lines_renamed(
+        net,
+        ops,
+        |l| net.line_ones(l).iter().any(|x| x.1 < 2 && flipped(x.0)) || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| s.side < 2 && flipped(s.node))),
+        |d| d.ones_flipped(&flipped),
+    );
 }
 
 /// `ops` with `rename` applied to each line `has` names: in the batch's own op for the line where it has one, so its

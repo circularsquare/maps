@@ -328,9 +328,15 @@ impl TrackWorld {
                         return None;
                     }
                     let b = net.line_back[l as usize].as_ref()?;
+                    let ex1 = &net.line_exact_stops(l)[1];
                     let tram = net.stops_tram(net.line_stops(l)) || net.stops_tram(&b.stops) || net.path_tram(net.line_path(l));
-                    let path = net.route_hops_t(&b.stops, net.line_rules(l).for_run(1), tram).ok()?;
-                    let back = Some(super::net::RoutedBack { stops: b.stops.clone(), path });
+                    let path = if !ex1.is_empty() {
+                        net.route_exact_hops(ex1, net.line_rules(l).for_run(1), tram, super::net::Arrived::None).ok()?
+                    } else {
+                        net.route_hops_t(&b.stops, net.line_rules(l).for_run(1), tram).ok()?
+                    };
+                    let stops = if !ex1.is_empty() { ex1.iter().map(|s| s.node).collect() } else { b.stops.clone() };
+                    let back = Some(super::net::RoutedBack { stops, path });
                     return (back != net.line_back[l as usize]).then_some(Op::Back { id: l, back });
                 }
                 let back = net.back_to_keep(l);
@@ -427,7 +433,7 @@ impl TrackWorld {
                     if d.stops != old.stops || d.ones != old.ones || d.picks != old.picks || d.exact != old.exact || d.vias != old.vias {
                         continue;
                     }
-                    (d.plats.clone(), d.plats != old.plats)
+                    (d.plats.clone(), d.plats != old.plats || d.exact_stops != old.exact_stops)
                 }
                 None => (net.line_plats(l).to_vec(), false),
             };
@@ -504,7 +510,7 @@ impl TrackWorld {
         let net = &self.net;
         lines
             .iter()
-            .filter(|&&l| net.line_ok(l) && !net.is_share(l))
+            .filter(|&&l| net.line_ok(l) && !net.is_share(l) && !net.line_exact[l as usize])
             .filter_map(|&l| {
                 let now = net.plats_now(l);
                 if now == net.line_plats(l) {
@@ -599,7 +605,13 @@ impl TrackWorld {
             let once = net.line_runs_once(l);
             let turns = net.path_reversals(net.line_path(l)).len();
             let rules = net.line_rules(l);
-            let Some(path) = net.route_hops(stops, rules).ok().filter(|p| (once || net.back_path_of(stops, p, rules).is_some()) && (!turned.contains(&l) || net.path_reversals(p).len() <= turns)) else { continue };
+            let ex0 = &net.line_exact_stops(l)[0];
+            let routed = if net.line_exact[li] && !ex0.is_empty() {
+                net.route_exact_hops(ex0, rules, net.stops_tram(stops), super::net::Arrived::None).ok()
+            } else {
+                net.route_hops(stops, rules).ok()
+            };
+            let Some(path) = routed.filter(|p| (once || net.back_path_of(stops, p, rules).is_some()) && (!turned.contains(&l) || net.path_reversals(p).len() <= turns)) else { continue };
             if let Some(mut d) = net.line_data(l).filter(|d| d.path != path) {
                 d.path = path;
                 ops.push(Op::Line { id: l, data: Some(d) });

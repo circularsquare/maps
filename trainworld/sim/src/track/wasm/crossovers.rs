@@ -2679,14 +2679,23 @@ impl TrackApi {
                         .map(|(f, _)| f)
                         .unwrap_or_else(|| d.stops.clone());
                     let cur_revs = non_bare_revs(&cur_path);
-                    let routed = net
-                        .route_hops_from(&fwd_stops, d.rules(share), tram, crate::track::net::Arrived::Terminus(back_last))
-                        .ok()
-                        .or_else(|| {
-                            end_needs
-                                .then(|| net.route_hops_from(&fwd_stops, d.rules(share), tram, crate::track::net::Arrived::None).ok())
-                                .flatten()
-                        });
+                    let routed = if d.exact && !d.exact_stops[0].is_empty() {
+                        net.route_exact_hops(&d.exact_stops[0], d.rules(share), tram, crate::track::net::Arrived::Terminus(back_last))
+                            .ok()
+                            .or_else(|| {
+                                end_needs
+                                    .then(|| net.route_exact_hops(&d.exact_stops[0], d.rules(share), tram, crate::track::net::Arrived::None).ok())
+                                    .flatten()
+                            })
+                    } else {
+                        net.route_hops_from(&fwd_stops, d.rules(share), tram, crate::track::net::Arrived::Terminus(back_last))
+                            .ok()
+                            .or_else(|| {
+                                end_needs
+                                    .then(|| net.route_hops_from(&fwd_stops, d.rules(share), tram, crate::track::net::Arrived::None).ok())
+                                    .flatten()
+                            })
+                    };
                     if let Some(new_path) = routed {
                         if new_path != cur_path && !new_path.is_empty() && non_bare_revs(&new_path) <= cur_revs + usize::from(start_needs) {
                             d.path = new_path.clone();
@@ -2718,7 +2727,13 @@ impl TrackApi {
                 if rev_stops.first().copied() != d.stops.last().copied() {
                     rev_stops = d.stops.iter().rev().copied().collect();
                 }
-                if let Ok(phys_back) = net.route_hops_from(&rev_stops, rules.for_run(1), tram, crate::track::net::Arrived::Terminus(fwd_last)) {
+                let routed_back = if d.exact && !d.exact_stops[1].is_empty() {
+                    rev_stops = d.exact_stops[1].iter().map(|s| s.node).collect();
+                    net.route_exact_hops(&d.exact_stops[1], rules.for_run(1), tram, crate::track::net::Arrived::Terminus(fwd_last))
+                } else {
+                    net.route_hops_from(&rev_stops, rules.for_run(1), tram, crate::track::net::Arrived::Terminus(fwd_last))
+                };
+                if let Ok(phys_back) = routed_back {
                     if !phys_back.is_empty() && non_bare_revs(&phys_back) <= non_bare_revs(&cur_path) + usize::from(start_broken) {
                         ops.push(Op::Back {
                             id: share,
@@ -2763,14 +2778,14 @@ impl TrackApi {
     pub(super) fn run_line_turnbacks_pre(&mut self, id: u32, d: LineData, extra: Option<Op>, pre_ops: Vec<Op>) -> u32 {
         let is_rail = d.bus.is_none() && d.ferry.is_none();
         let before_hops = if is_rail { self.snapshot_line_hops(id) } else { HashSet::new() };
-        let r = self.run_line_turnbacks_inner(id, d, extra, pre_ops);
+        let r = self.run_line_turnbacks_inner(id, d, extra, pre_ops, false);
         if r == 0 && is_rail {
             self.check_detour_offer(id, &before_hops);
         }
         r
     }
 
-    fn run_line_turnbacks_inner(&mut self, id: u32, mut d: LineData, extra: Option<Op>, pre_ops: Vec<Op>) -> u32 {
+    pub(super) fn run_line_turnbacks_inner(&mut self, id: u32, mut d: LineData, extra: Option<Op>, pre_ops: Vec<Op>, allow_dup: bool) -> u32 {
         let pre_inv = if pre_ops.is_empty() {
             None
         } else {
@@ -2779,6 +2794,20 @@ impl TrackApi {
                 Err(mut v) => return self.refuse(v.swap_remove(0)),
             }
         };
+        if d.exact && d.bus.is_none() && d.ferry.is_none() {
+            let old_exact = self.w.net.line_data(id).map(|o| o.exact_stops).unwrap_or_default();
+            if d.exact_stops == old_exact || (d.exact_stops[0].is_empty() && !d.stops.is_empty()) {
+                d.exact_stops = self.w.net.derive_exact_stops_for_data(id, &d);
+            } else if !d.exact_stops[0].is_empty() {
+                d.stops = d.exact_stops[0].iter().map(|s| s.node).collect();
+            }
+            if !allow_dup && crate::track::net::exact_stops_has_new_dup(&self.w.net, &old_exact, &d.exact_stops) {
+                if let Some(inv) = pre_inv {
+                    self.w.unsketch(inv);
+                }
+                return self.refuse(Issue::LinePath { line: id });
+            }
+        }
         self.w.net.fit_kind(id, &mut d);
         let enabled = self.turnbacks_enabled();
         let old_xos = if enabled && self.w.net.line_ok(id) {
@@ -3187,6 +3216,7 @@ pub(super) enum PendingLineEdit {
         req_side: Option<(u32, u8)>,
         force: Option<(u32, bool)>,
         drop_back: bool,
+        allow_dup: bool,
     },
     Via {
         id: u32,
@@ -3364,22 +3394,41 @@ pub(super) fn relaxed_insert_stops(net: &Network, old: &[u32], station: u32, rul
 /// Build and route `LineData` for `edit` on the current (sketched or live) network.
 fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, LineData, Option<Op>)> {
     match edit {
-        PendingLineEdit::Line { id, data, pick, req_side, force, drop_back } => {
+        PendingLineEdit::Line { id, data, pick, req_side, force, drop_back, allow_dup } => {
             let mut d = data.clone();
-            let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules(*id))?;
-            (d.stops, d.path) = (stops, path);
-            if !super::lines::settle_stops_locked(net, *id, &mut d, *force, req_side.map(|(st, _)| st)) {
+            let old_exact = net.line_data(*id).map(|o| o.exact_stops).unwrap_or_default();
+            if d.exact && !d.exact_stops[0].is_empty() && d.exact_stops != old_exact {
+                let fwd_nodes: Vec<u32> = d.exact_stops[0].iter().map(|s| s.node).collect();
+                let back_nodes: Vec<u32> = d.exact_stops[1].iter().map(|s| s.node).collect();
+                let tram = net.stops_tram(&fwd_nodes) || net.stops_tram(&back_nodes);
+                let path = net.route_exact_hops(&d.exact_stops[0], d.rules(*id), tram, crate::track::net::Arrived::None).ok()?;
+                if !d.exact_stops[1].is_empty() && net.route_exact_hops(&d.exact_stops[1], d.rules(*id).for_run(1), tram, crate::track::net::Arrived::None).is_err() {
+                    return None;
+                }
+                d.stops = fwd_nodes;
+                d.path = path;
+            } else {
+                let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules(*id))?;
+                (d.stops, d.path) = (stops, path);
+                if !super::lines::settle_stops_locked(net, *id, &mut d, *force, req_side.map(|(st, _)| st)) {
+                    return None;
+                }
+                if let Some((st, side, pl)) = *pick {
+                    if !d.path.is_empty() && !super::platforms::stops_at_pick(net, *id, &d, st, side, pl) {
+                        return None;
+                    }
+                }
+                if let Some((st, side)) = *req_side {
+                    if !d.path.is_empty() && !super::platforms::stops_at_side(net, *id, &d, st, side) {
+                        return None;
+                    }
+                }
+                if d.exact {
+                    d.exact_stops = net.derive_exact_stops_for_data(*id, &d);
+                }
+            }
+            if d.exact && !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_exact, &d.exact_stops) {
                 return None;
-            }
-            if let Some((st, side, pl)) = *pick {
-                if !d.path.is_empty() && !super::platforms::stops_at_pick(net, *id, &d, st, side, pl) {
-                    return None;
-                }
-            }
-            if let Some((st, side)) = *req_side {
-                if !d.path.is_empty() && !super::platforms::stops_at_side(net, *id, &d, st, side) {
-                    return None;
-                }
             }
             let extra = drop_back.then_some(Op::Back { id: *id, back: None });
             Some((*id, d, extra))

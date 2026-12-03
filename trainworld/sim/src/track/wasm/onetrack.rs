@@ -218,6 +218,7 @@ impl TrackApi {
                         && !net.is_ferry(l)
                         && (net.line_stops(l).contains(&node)
                             || net.line_picks(l).iter().any(|x| x.0 == node || x.1 == node)
+                            || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| s.node == node))
                             || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.contains(&node)))
                 })
                 .filter_map(|l| {
@@ -240,6 +241,96 @@ impl TrackApi {
             let orig_d = d.clone();
             let orig_back = had_back.clone();
             let rule_line = net.rule_line(l);
+
+            if d.exact && (!d.exact_stops[0].is_empty() || !d.exact_stops[1].is_empty()) {
+                let stop_valid = |es: &crate::track::net::ExactStop| -> bool {
+                    if es.node != node {
+                        return true;
+                    }
+                    if !net.node_ok(node) || !net.is_station(node) {
+                        return false;
+                    }
+                    if es.side < 2 {
+                        if net.by_track(node) {
+                            let sp = net.side_places(node, es.side);
+                            !sp.is_empty() && es.place.map_or(true, |p| sp.contains(&p))
+                        } else {
+                            net.one_side(node).map_or(true, |w| w == es.side)
+                        }
+                    } else {
+                        true
+                    }
+                };
+                let was_closed = d.exact_stops[0].len() >= 3 && d.exact_stops[0].first() == d.exact_stops[0].last();
+                let mut changed = false;
+                for run in &mut d.exact_stops {
+                    let before = run.len();
+                    run.retain(stop_valid);
+                    run.dedup();
+                    if run.len() != before {
+                        changed = true;
+                    }
+                }
+                if was_closed && d.exact_stops[0].len() >= 2 && d.exact_stops[0].first() != d.exact_stops[0].last() {
+                    let first = d.exact_stops[0][0];
+                    d.exact_stops[0].push(first);
+                }
+                let path_passes_node = |stops: &[u32], path: &[crate::track::net::PathEntry], run: u8| -> bool {
+                    if path.is_empty() || !stops.contains(&node) {
+                        return false;
+                    }
+                    let rules = d.rules(rule_line).for_run(run);
+                    let sn = net.stop_nodes_for(path, stops);
+                    let turns = net.stop_turns(&sn, path);
+                    net.match_run(&sn.nodes, stops, &turns, rules, &sn.arr).map_or(true, |(at, _)| {
+                        let idx: Vec<u32> = at.iter().map(|&k| k as u32).collect();
+                        let pass = net.run_passes(path, &idx, false);
+                        stops.iter().enumerate().any(|(i, &s)| s == node && pass.get(i).copied().unwrap_or(true))
+                    })
+                };
+                let needs_reroute = changed
+                    || (!d.path.is_empty() && path_passes_node(&d.stops, &d.path, 0))
+                    || had_back.as_ref().is_some_and(|b| path_passes_node(&b.stops, &b.path, 1));
+                if needs_reroute {
+                    if changed {
+                        d.stops = d.exact_stops[0].iter().map(|s| s.node).collect();
+                        d.picks.retain(|x| x.0 != node && x.1 != node);
+                        d.ones.retain(|x| x.0 != node);
+                        d.plats.retain(|x| x.0 != node);
+                        d.only.retain(|x| x.0 != node || d.exact_stops.iter().any(|r| r.iter().any(|s| s.node == node)));
+                    }
+                    let back_nodes: Vec<u32> = d.exact_stops[1].iter().map(|s| s.node).collect();
+                    let tram = net.stops_tram(&d.stops) || net.stops_tram(&back_nodes) || net.path_tram(&d.path);
+                    let rules = d.rules(rule_line);
+                    let fwd = if d.exact_stops[0].len() >= 2 {
+                        net.route_exact_hops(&d.exact_stops[0], rules.for_run(0), tram, crate::track::net::Arrived::None).ok()
+                    } else {
+                        None
+                    };
+                    let back = if d.exact_stops[1].len() >= 2 {
+                        net.route_exact_hops(&d.exact_stops[1], rules.for_run(1), tram, crate::track::net::Arrived::None)
+                            .ok()
+                            .map(|bp| crate::track::net::RoutedBack { stops: back_nodes.clone(), path: bp })
+                    } else {
+                        None
+                    };
+                    let back_needed = d.exact_stops[1].len() >= 2;
+                    if let Some(fp) = fwd.filter(|_| !back_needed || back.is_some()) {
+                        d.path = fp;
+                        ops.push(Op::Line { id: l, data: Some(d) });
+                        if back != orig_back || back.is_some() {
+                            ops.push(Op::Back { id: l, back });
+                        }
+                    } else {
+                        d.path = vec![];
+                        ops.push(Op::Line { id: l, data: Some(d) });
+                        if had_back.is_some() {
+                            ops.push(Op::Back { id: l, back: None });
+                        }
+                    }
+                }
+                continue;
+            }
 
             let mut new_back: Option<Option<crate::track::net::RoutedBack>> = None;
             if !d.picks.is_empty() {

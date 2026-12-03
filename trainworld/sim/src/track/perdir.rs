@@ -1073,6 +1073,20 @@ impl Network {
         if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || path.is_empty() || self.runs_once(l, stops, path) {
             return None;
         }
+        if self.line_exact[l as usize] && !self.line_exact_stops[l as usize][1].is_empty() {
+            let ex1 = &self.line_exact_stops[l as usize][1];
+            if let Ok((own, back)) = self.partner_back(stops, path, rules, self.line_picks(l)) {
+                if self.derive_run_exact_stops(&own, &back, rules.for_run(1)) == *ex1 {
+                    return None;
+                }
+            }
+            let back_stops: Vec<u32> = ex1.iter().map(|s| s.node).collect();
+            let tram = self.stops_tram(stops) || self.stops_tram(&back_stops) || self.path_tram(path);
+            return self
+                .route_exact_hops(ex1, rules.for_run(1), tram, Arrived::None)
+                .ok()
+                .map(|p| RoutedBack { stops: back_stops, path: p });
+        }
         let own = self.partner_back(stops, path, rules, self.line_picks(l)).err()?;
         self.routed_back(stops, path, rules, own).map(|(stops, path)| RoutedBack { stops, path })
     }
@@ -1103,6 +1117,21 @@ impl Network {
     pub fn back_run(&self, l: u32) -> Option<(Vec<u32>, Vec<PathEntry>)> {
         if let Some(b) = self.kept_back(l) {
             return Some((b.stops.clone(), b.path.clone()));
+        }
+        if self.line_exact.get(l as usize).copied().unwrap_or(false) && !self.line_exact_stops[l as usize][1].is_empty() {
+            let (stops, path, rules) = (self.line_stops(l), self.line_path(l), self.line_rules(l));
+            if path.is_empty() || self.runs_once(l, stops, path) {
+                return None;
+            }
+            let ex1 = &self.line_exact_stops[l as usize][1];
+            if let Ok((own, back)) = self.partner_back(stops, path, rules, self.line_picks(l)) {
+                if self.derive_run_exact_stops(&own, &back, rules.for_run(1)) == *ex1 {
+                    return Some((own, back));
+                }
+            }
+            let back_stops: Vec<u32> = ex1.iter().map(|s| s.node).collect();
+            let tram = self.stops_tram(stops) || self.stops_tram(&back_stops) || self.path_tram(path);
+            return self.route_exact_hops(ex1, rules.for_run(1), tram, Arrived::None).ok().map(|p| (back_stops, p));
         }
         self.back_run_with(self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l))
     }

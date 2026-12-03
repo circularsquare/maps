@@ -469,10 +469,13 @@ impl Network {
             && places.contains(&(st, side, place))
     }
 
-    /// Every rail line's picks set to `plats_now`, with no undo (a load, a running-side switch): whether any changed.
+    /// Every non-exact rail line's picks set to `plats_now`, with no undo (a load, a running-side switch): whether any changed.
     pub fn keep_plats(&mut self) -> bool {
         let mut any = false;
         for l in 0..self.line_count() as u32 {
+            if self.line_exact.get(l as usize).copied().unwrap_or(false) {
+                continue;
+            }
             let now = self.plats_now(l);
             if self.line_plats.get(l as usize).is_some_and(|v| *v != now) {
                 self.line_plats[l as usize] = now;

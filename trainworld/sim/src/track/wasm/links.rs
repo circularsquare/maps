@@ -1169,6 +1169,7 @@ impl TrackApi {
                     && !net.is_share(l)
                     && (net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok())
                         || net.line_picks(l).iter().any(|x| st.binary_search(&x.0).is_ok() || st.binary_search(&x.1).is_ok())
+                        || net.line_exact_stops(l).iter().any(|r| r.iter().any(|s| st.binary_search(&s.node).is_ok()))
                         || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|s| st.binary_search(s).is_ok())))
             })
             .filter_map(|l| {
@@ -1182,6 +1183,48 @@ impl TrackApi {
             for (l, turns, was_asym, had_back, mut d) in users {
                 let net = &self.w.net;
                 let orig_d = d.clone();
+                if d.exact && (!d.exact_stops[0].is_empty() || !d.exact_stops[1].is_empty()) {
+                    let was_closed = d.exact_stops[0].len() >= 3 && d.exact_stops[0].first() == d.exact_stops[0].last();
+                    for run in &mut d.exact_stops {
+                        run.retain(|es| st.binary_search(&es.node).is_err());
+                        run.dedup();
+                    }
+                    if was_closed && d.exact_stops[0].len() >= 2 && d.exact_stops[0].first() != d.exact_stops[0].last() {
+                        let first = d.exact_stops[0][0];
+                        d.exact_stops[0].push(first);
+                    }
+                    d.stops = d.exact_stops[0].iter().map(|s| s.node).collect();
+                    d.picks.retain(|x| st.binary_search(&x.0).is_err() && st.binary_search(&x.1).is_err());
+                    d.ones.retain(|x| st.binary_search(&x.0).is_err());
+                    d.plats.retain(|x| st.binary_search(&x.0).is_err());
+                    d.only.retain(|x| st.binary_search(&x.0).is_err());
+                    let back_nodes: Vec<u32> = d.exact_stops[1].iter().map(|s| s.node).collect();
+                    let tram = net.stops_tram(&d.stops) || net.stops_tram(&back_nodes) || net.path_tram(&d.path);
+                    let rules = d.rules(net.rule_line(l));
+                    let fwd = (d.exact_stops[0].len() >= 2)
+                        .then(|| net.route_exact_hops(&d.exact_stops[0], rules.for_run(0), tram, crate::track::net::Arrived::None).ok())
+                        .flatten()
+                        .filter(|p| net.turn_count(&d.stops, p) <= turns);
+                    let back = (d.exact_stops[1].len() >= 2)
+                        .then(|| {
+                            net.route_exact_hops(&d.exact_stops[1], rules.for_run(1), tram, crate::track::net::Arrived::None)
+                                .ok()
+                                .map(|bp| crate::track::net::RoutedBack { stops: back_nodes.clone(), path: bp })
+                        })
+                        .flatten();
+                    match fwd {
+                        Some(fp) => d.path = fp,
+                        None if d.path.iter().any(|&p| !net.edge_ok(crate::track::net::path_edge(p))) || net.route_runs(l, &d.stops, &d.path) => {}
+                        None => d.path = vec![],
+                    }
+                    if d != orig_d {
+                        ops.push(Op::Line { id: l, data: Some(d) });
+                    }
+                    if had_back.is_some() || back.is_some() {
+                        ops.push(Op::Back { id: l, back });
+                    }
+                    continue;
+                }
                 let had_stop = d.stops.iter().any(|s| st.binary_search(s).is_ok());
                 d.picks.retain(|x| st.binary_search(&x.0).is_err() && st.binary_search(&x.1).is_err());
                 d.ones.retain(|x| st.binary_search(&x.0).is_err());

@@ -363,7 +363,7 @@ impl Network {
                 self.claim_line(id);
                 let i = id as usize;
                 // T-3954: a kept return run goes with the plan it was routed for (`Op::Line`'s inverse keeps it)
-                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || o.vias != d.vias || d.bus.is_some() || d.ferry.is_some()) {
+                if old.as_ref().map_or(true, |o| o.stops != d.stops || o.path != d.path || o.ones != d.ones || o.vias != d.vias || o.exact_stops != d.exact_stops || d.bus.is_some() || d.ferry.is_some()) {
                     self.line_back[i] = None;
                 }
                 let built = d.bus.as_ref().map(|r| r.built).or(d.ferry.as_ref().map(|r| r.built)).unwrap_or(true);
@@ -372,6 +372,8 @@ impl Network {
                 self.line_name[i] = d.name;
                 self.line_symbol[i] = d.symbol;
                 self.line_colour[i] = d.colour;
+                let is_share = self.is_share(id);
+                let is_exact = d.exact && d.bus.is_none() && d.ferry.is_none() && !is_share;
                 self.line_stops[i] = self.stops.replace(self.line_stops[i], &d.stops);
                 self.line_path[i] = self.paths.replace(self.line_path[i], &d.path);
                 self.line_trains[i] = d.trains;
@@ -383,8 +385,8 @@ impl Network {
                 self.line_cars[i] = d.cars;
                 self.line_fast[i] = d.fast;
                 self.line_hand[i] = d.hand && d.bus.is_none() && d.ferry.is_none();
-                let is_share = self.is_share(id);
-                self.line_exact[i] = d.exact && d.bus.is_none() && d.ferry.is_none() && !is_share;
+                self.line_exact[i] = is_exact;
+                self.line_exact_stops[i] = if is_exact { d.exact_stops } else { [vec![], vec![]] };
                 self.line_vias[i] = if d.bus.is_some() || d.ferry.is_some() || is_share { vec![] } else { d.vias };
                 self.line_ones[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { d.ones.iter().copied().filter(|x| d.stops.contains(&x.0)).collect() };
                 self.line_picks[i] = if d.bus.is_some() || d.ferry.is_some() { vec![] } else { crate::track::perdir::tidy_picks(&d.picks, &d.stops, &d.ones) };
@@ -437,6 +439,7 @@ impl Network {
                 self.line_day[i] = 0;
                 self.line_hand[i] = false;
                 self.line_exact[i] = false;
+                self.line_exact_stops[i] = [vec![], vec![]];
                 self.line_vias[i].clear();
                 self.line_ones[i].clear();
                 self.line_picks[i].clear();

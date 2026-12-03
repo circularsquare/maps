@@ -128,7 +128,7 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         } else {
             None
         };
-        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] })).map_err(|e| format!("{e:?}"))?;
+        net.set_line(id, Some(LineData { rows: 0, x: Default::default(), symbol: String::new(), trains, auto: None, name, colour, stops, path, tph, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: line_picks, plats: vec![], only: vec![], fare_dist: false, exact: false, exact_stops: [vec![], vec![]], vias: vec![] })).map_err(|e| format!("{e:?}"))?;
         net.line_back[id as usize] = back;
     }
     net.next_line_number = n_lines as u32 + 1;
@@ -1129,6 +1129,39 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                     Some((s, place)) if !net.line_plats[i].iter().any(|x| (x.0, x.1) == (s, side as u8)) => net.line_plats[i].push((s, side as u8, place)),
                     _ => unknown += 1,
                 }
+            }
+        }
+    }
+    if r.0.get(r.1..r.1 + 4) == Some(b"LXS2") {
+        r.1 += 4;
+        for _ in 0..r.u()? {
+            let i = r.ux()?;
+            let rail = i < n_lines
+                && net.line_ok(i as u32)
+                && net.line_bus[i].is_none()
+                && net.line_ferry[i].is_none()
+                && !net.is_share(i as u32);
+            let mut runs: [Vec<crate::track::net::ExactStop>; 2] = [vec![], vec![]];
+            for run in &mut runs {
+                for _ in 0..r.u()? {
+                    let (node, side, slot) = (r.u()?, r.u()?, r.u()?);
+                    let s = rail
+                        .then(|| u32::try_from(node).ok().filter(|&n| (n as usize) < n_nodes && net.is_station(n)))
+                        .flatten();
+                    let place = if slot == 255 {
+                        Some(None)
+                    } else {
+                        s.and_then(|n| plat_place(&net, n, slot)).map(Some)
+                    };
+                    match (s.filter(|_| side <= crate::track::net::EXACT_ONLY as u64), place) {
+                        (Some(n), Some(pl)) => run.push(crate::track::net::ExactStop { node: n, side: side as u8, place: pl }),
+                        _ => unknown += 1,
+                    }
+                }
+            }
+            if rail && (!runs[0].is_empty() || !runs[1].is_empty()) {
+                net.line_exact[i] = true;
+                net.line_exact_stops[i] = runs;
             }
         }
     }

@@ -16,14 +16,14 @@ impl TrackApi {
     #[allow(clippy::too_many_arguments)]
     pub fn set_line_with_trains(&mut self, id: u32, stops: &[u32], high: u32, medium: u32, low: u32, dwell_s: f32, turnaround_s: f32, cars: u8, colour: u32, name: String) -> u32 {
         let make_data = |stops: Vec<u32>, path: Vec<PathEntry>, name: String| {
-            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, vias: vec![] };
+            let mut d = LineData { rows: 0, x: Default::default(), symbol: String::new(), trains: Some([high, medium, low]), auto: None, name, colour, tph: if stops.len() < 2 { [0.0; 3] } else { [6.0, 3.0, 1.0] }, stops, path, dwell_s, turnaround_s, cars, fast: false, bus: None, ferry: None, group: 0, group_name: String::new(), group_look: Default::default(), outer: vec![], day: 0, hand: false, one_way: false, limit: 0, weekend: Default::default(), ones: vec![], picks: vec![], plats: vec![], only: vec![], fare_dist: false, exact: false, exact_stops: [vec![], vec![]], vias: vec![] };
             // T-3542: a line of four or five rows runs its high count at midday and in the afternoon too
             d.x = Extra::of_high(&d);
             d
         };
         let Some((stops, path)) = edited_stops(&self.w.net, stops, false, StopRules::NONE) else {
             let cand = make_data(distinct_stops(stops), vec![], name);
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, drop_back: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, drop_back: false, allow_dup: false });
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }
@@ -44,7 +44,7 @@ impl TrackApi {
         let Some((stops, path)) = edited_stops(&self.w.net, stops, d.keeps_order(), d.rules(id)) else {
             let mut cand = d;
             cand.stops = distinct_stops(stops);
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, drop_back: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, drop_back: false, allow_dup: false });
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }
@@ -53,7 +53,7 @@ impl TrackApi {
         d.stops = stops;
         d.path = path;
         if !settle_stops(&self.w.net, id, &mut d, None) {
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, drop_back: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, drop_back: false, allow_dup: false });
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }
@@ -73,7 +73,7 @@ impl TrackApi {
             let mut cand = d;
             cand.stops = distinct_stops(stops);
             cand.hand = true;
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, drop_back: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force: None, drop_back: false, allow_dup: true });
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }
@@ -83,13 +83,13 @@ impl TrackApi {
         d.path = path;
         d.hand = true;
         if !settle_stops(&self.w.net, id, &mut d, None) {
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, drop_back: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force: None, drop_back: false, allow_dup: true });
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }
             return self.refuse(Issue::LinePath { line: id });
         }
-        self.run_line_or_offer(id, d, None, None, None)
+        self.run_line_turnbacks_inner(id, d, None, vec![], true)
     }
     /// T-2895: back to the game's own order. An open line's stops, each station once, go in again
     /// one at a time as clicks would add them, and that order is taken when its route costs less
@@ -155,6 +155,7 @@ impl TrackApi {
             return 1;
         }
         d.exact = on;
+        d.exact_stops = if on { self.w.net.derive_exact_stops(id) } else { [vec![], vec![]] };
         let drop_asym = !on && self.w.net.exact_asymmetric(id);
         // a simple line's stops are the order a load gives it (`legs::straighten_legs`); stop edits made while exact may have
         // left another, which the player's order now is
@@ -189,7 +190,10 @@ impl TrackApi {
         let Ok(path) = net.route_hops_t(back_stops, d.rules(id).for_run(1), tram) else {
             return self.refuse(Issue::NoWayBack { line: id });
         };
-        self.run(Op::Back { id, back: Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path }) })
+        let mut d = d;
+        d.exact_stops[1] = net.derive_run_exact_stops(back_stops, &path, d.rules(id).for_run(1));
+        let back = Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path });
+        self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back }]))
     }
     /// T-4897: set both runs of an exact rail line (`fwd_stops` out, `back_stops` back in run 1's travel order) in one
     /// undoable edit, supporting runs with no common stop order.
@@ -224,7 +228,12 @@ impl TrackApi {
         let Ok(back_path) = net.route_hops_t(back_stops, rules.for_run(1), tram) else {
             return self.refuse(Issue::NoWayBack { line: id });
         };
+        let exact_stops = [
+            net.derive_run_exact_stops(fwd_stops, &fwd_path, rules.for_run(0)),
+            net.derive_run_exact_stops(back_stops, &back_path, rules.for_run(1)),
+        ];
         d.path = fwd_path;
+        d.exact_stops = exact_stops;
         let back = Some(crate::track::net::RoutedBack { stops: back_stops.to_vec(), path: back_path });
         self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back }]))
     }
@@ -764,6 +773,13 @@ impl TrackApi {
     pub fn set_line_one_way(&mut self, id: u32, on: bool) -> u32 {
         let Some(mut d) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         d.one_way = on;
+        if d.exact && d.bus.is_none() && d.ferry.is_none() && self.w.net.loop_kind(&d.stops, &d.path) != crate::track::net::LoopKind::None {
+            if on {
+                d.exact_stops[1].clear();
+            } else if d.exact_stops[1].is_empty() && !d.path.is_empty() {
+                d.exact_stops[1] = self.w.net.derive_exact_stops_for_data(id, &d)[1].clone();
+            }
+        }
         self.run(Op::Line { id, data: Some(d) })
     }
     /// T-2987: a rail line's speed limit, km/h; 0 for none.
@@ -898,7 +914,7 @@ impl TrackApi {
             if let Some(stops) = crossovers::relaxed_insert_stops(&self.w.net, &d.stops, station, d.rules(id)) {
                 let mut cand = d;
                 cand.stops = stops;
-                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force, drop_back: false });
+                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force, drop_back: false, allow_dup: false });
                 if let Some(code) = self.finish_placer(id, outcome) {
                     return code;
                 }
@@ -914,7 +930,7 @@ impl TrackApi {
         let Some((stops, path)) = edited_stops_memo(&self.w.net, &stops, d.keeps_order(), d.rules(id), &mut memo) else {
             let mut cand = d;
             cand.stops = stops;
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force, drop_back: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: cand, pick: None, req_side: None, force, drop_back: false, allow_dup: false });
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }
@@ -922,7 +938,7 @@ impl TrackApi {
         };
         (d.stops, d.path) = (stops, path);
         if !settle_stops(&self.w.net, id, &mut d, force) {
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force, drop_back: false });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d, pick: None, req_side: None, force, drop_back: false, allow_dup: false });
             if let Some(code) = self.finish_placer(id, outcome) {
                 return code;
             }
@@ -949,7 +965,7 @@ impl TrackApi {
             } else {
                 self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
             };
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d_backup, pick, req_side, force, drop_back });
+            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line { id, data: d_backup, pick, req_side, force, drop_back, allow_dup: false });
             if let Some(offer) = self.crossover_offer.as_mut() {
                 offer.pre_ops = pre_ops;
             }

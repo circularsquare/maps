@@ -1197,6 +1197,43 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
+    // T-5244: after LPF2, per-run stored ExactStop lists for exact-mode rail lines: count, then per line its dense
+    // index and two runs (run 0 out, run 1 back), each a count followed by (dense_node_id, side, slot_or_255).
+    let exact_stops: Vec<(usize, [Vec<(u32, u8, u8)>; 2])> = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, &l)| !net.is_share(l) && net.line_exact[l as usize] && net.line_bus[l as usize].is_none() && net.line_ferry[l as usize].is_none())
+        .filter_map(|(i, &l)| {
+            let ex = net.line_exact_stops(l);
+            let encode_run = |run: &[crate::track::net::ExactStop]| -> Vec<(u32, u8, u8)> {
+                run.iter()
+                    .filter_map(|es| {
+                        let nid = node_id.get(es.node as usize).copied().filter(|&v| v != u32::MAX && net.is_station(es.node))?;
+                        let slot = es.place.and_then(|p| plat_slot(net, es.node, p)).unwrap_or(255);
+                        Some((nid, es.side, slot))
+                    })
+                    .collect()
+            };
+            let r0 = encode_run(&ex[0]);
+            let r1 = encode_run(&ex[1]);
+            (!r0.is_empty() || !r1.is_empty()).then_some((i, [r0, r1]))
+        })
+        .collect();
+    if !exact_stops.is_empty() {
+        w.0.extend_from_slice(b"LXS2");
+        w.u(exact_stops.len() as u64);
+        for (i, runs) in exact_stops {
+            w.u(i as u64);
+            for run in runs {
+                w.u(run.len() as u64);
+                for (nid, side, slot) in run {
+                    w.u(nid as u64);
+                    w.u(side as u64);
+                    w.u(slot as u64);
+                }
+            }
+        }
+    }
     w.0
 }
 

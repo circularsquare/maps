@@ -601,14 +601,25 @@ impl Network {
     /// partner from the one before, a train never turning back at one but at a track end; one whose track is gone, or
     /// that no train reaches, is passed over.
     pub fn find_hop(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds) -> Option<(Vec<PathEntry>, u8)> {
+        self.find_hop_in(from, to, arrived, want, tram, ends, false)
+    }
+
+    /// T-5244: `find_hop` with strict platform aim (`Aim::new_strict`, no `PLAT_REACH_S` fallback to another track)
+    /// for exact-mode rail lines.
+    pub fn find_hop_strict(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds) -> Option<(Vec<PathEntry>, u8)> {
+        self.find_hop_in(from, to, arrived, want, tram, ends, true)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn find_hop_in(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, strict: bool) -> Option<(Vec<PathEntry>, u8)> {
         if ends.vias[0].is_none() {
-            return self.hop_to(from, to, arrived, want, tram, ends, true);
+            return self.hop_to_avoid(from, to, arrived, want, tram, ends, true, None, strict);
         }
         let live: Vec<_> = ends.vias.iter().flatten().copied().filter(|&v| self.hop_via_live(v)).collect();
         if live.is_empty() {
-            return self.hop_to(from, to, arrived, want, tram, HopEnds { vias: Default::default(), ..ends }, true);
+            return self.hop_to_avoid(from, to, arrived, want, tram, HopEnds { vias: Default::default(), ..ends }, true, None, strict);
         }
-        if let Some(r) = self.find_hop_vias(from, to, arrived, want, tram, ends, &live) {
+        if let Some(r) = self.find_hop_vias(from, to, arrived, want, tram, ends, &live, strict) {
             return Some(r);
         }
         // T-4929 / T-5175: a waypoint no loop-free route reaches is passed over so a track edit never breaks a live
@@ -617,20 +628,23 @@ impl Network {
             for i in (0..live.len()).rev() {
                 let mut sub = live.clone();
                 sub.remove(i);
-                if let Some(r) = self.find_hop_vias(from, to, arrived, want, tram, ends, &sub) {
+                if let Some(r) = self.find_hop_vias(from, to, arrived, want, tram, ends, &sub, strict) {
                     return Some(r);
                 }
             }
         }
-        self.hop_to(from, to, arrived, want, tram, HopEnds { vias: Default::default(), ..ends }, true)
+        self.hop_to_avoid(from, to, arrived, want, tram, HopEnds { vias: Default::default(), ..ends }, true, None, strict)
     }
 
     /// T-5175: route one hop through `live` waypoints in order without repeating any directed `(piece, part, dir)`
     /// segment across sub-legs, so a wrong-way 1-way bypass waypoint never forces a giant loop.
     #[allow(clippy::too_many_arguments)]
     fn find_hop_vias(
-        &self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, live: &[crate::track::vias::HopVia],
+        &self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, live: &[crate::track::vias::HopVia], strict: bool,
     ) -> Option<(Vec<PathEntry>, u8)> {
+        let make_aim = |want: Option<u8>, picks: [Option<u8>; 2]| {
+            if strict { Aim::new_strict(self, to, want, picks, true) } else { Aim::new(self, to, want, picks) }
+        };
         let (mut path, mut at, mut arr, mut picks, mut turn) = (vec![], from, arrived, ends.from, true);
         let mut avoid: std::collections::HashSet<(u32, u32, u32)> = std::collections::HashSet::new();
         let mut prev_via: Option<crate::track::vias::HopVia> = None;
@@ -647,7 +661,7 @@ impl Network {
                 if at == to && k + 1 == live.len() {
                     if let Some(st) = arr.entry() {
                         let side = self.arrive_side(st).unwrap_or(0);
-                        if Aim::new(self, to, want, ends.to).takes(self, side, st) {
+                        if make_aim(want, ends.to).takes(self, side, st) {
                             return Some((path, side));
                         }
                     }
@@ -666,26 +680,20 @@ impl Network {
             prev_via = Some(v);
             // arrived at `to` on its last waypoint: the hop ends there if `to`'s platform and side are the ones aimed at, else
             // (or with waypoints still to pass) it goes on and comes back
-            if at == to && k + 1 == live.len() && Aim::new(self, to, want, ends.to).takes(self, side, st) {
+            if at == to && k + 1 == live.len() && make_aim(want, ends.to).takes(self, side, st) {
                 return Some((path, side));
             }
             (arr, picks, turn) = (Arrived::On(st), [None; 2], self.turn_end(at));
         }
         let avoid_opt = (!avoid.is_empty()).then_some(&avoid);
-        let (rest, side) = self.hop_to_avoid(at, to, arr, want, tram, HopEnds { from: picks, to: ends.to, line: ends.line, vias: Default::default() }, turn, avoid_opt)?;
+        let (rest, side) = self.hop_to_avoid(at, to, arr, want, tram, HopEnds { from: picks, to: ends.to, line: ends.line, vias: Default::default() }, turn, avoid_opt, strict)?;
         path.extend(rest);
         Some((path, side))
     }
 
-    /// `find_hop` straight to `to`; `turn`: a train arrived on a path entry (`Arrived::On`) may turn back where it stands.
     #[allow(clippy::too_many_arguments)]
-    fn hop_to(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, turn: bool) -> Option<(Vec<PathEntry>, u8)> {
-        self.hop_to_avoid(from, to, arrived, want, tram, ends, turn, None)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn hop_to_avoid(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, turn: bool, avoid: Option<&std::collections::HashSet<(u32, u32, u32)>>) -> Option<(Vec<PathEntry>, u8)> {
-        let mut aim = Aim::new(self, to, want, ends.to);
+    fn hop_to_avoid(&self, from: u32, to: u32, arrived: Arrived, want: Option<u8>, tram: bool, ends: HopEnds, turn: bool, avoid: Option<&std::collections::HashSet<(u32, u32, u32)>>, strict: bool) -> Option<(Vec<PathEntry>, u8)> {
+        let mut aim = if strict { Aim::new_strict(self, to, want, ends.to, true) } else { Aim::new(self, to, want, ends.to) };
         let (s, _) = self.search_hop_in::<false>(from, arrived, tram, ends.from, ends.line, turn, avoid, |node, st, side, t| if node == to { aim.offer(self, t, side, st) } else { aim.tick(self, t) });
         let (end, side) = aim.finish(self)?;
         Some((s.path_to(PathEntry::from_raw(end)), side))
@@ -1132,6 +1140,254 @@ impl Network {
             path.extend_from_slice(&p);
         }
         Ok(path)
+    }
+
+    /// T-5244: route an exact-mode run strictly hop-by-hop over `stops`, aiming at each `ExactStop`'s `(side, place)`
+    /// via `find_hop_strict` (`Aim::new_strict`, no `PLAT_REACH_S` fallback) while ignoring `ones`/`picks`/`plats`.
+    pub fn route_exact_hops(&self, stops: &[ExactStop], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<PathEntry>, usize> {
+        if stops.len() < 2 || stops.iter().any(|s| !self.node_ok(s.node) || self.platform_len(s.node) == 0) {
+            return Err(0);
+        }
+        let exact_valid = |s: ExactStop| -> bool {
+            if s.side >= 2 {
+                return true;
+            }
+            if self.by_track(s.node) {
+                let sp = self.side_places(s.node, s.side);
+                !sp.is_empty() && s.place.map_or(true, |p| sp.contains(&p))
+            } else {
+                self.one_side(s.node).map_or(true, |w| w == s.side)
+            }
+        };
+        if first_arrived == Arrived::None && !exact_valid(stops[0]) {
+            return Err(0);
+        }
+        let nodes: Vec<u32> = stops.iter().map(|s| s.node).collect();
+        let vias = self.hop_vias(&nodes, rules.vias, rules.run);
+        let mut path: Vec<PathEntry> = vec![];
+        let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
+        for (k, w) in stops.windows(2).enumerate() {
+            let (a, b) = (w[0], w[1]);
+            if !exact_valid(b) {
+                return Err(k);
+            }
+            let arrived = if path.is_empty() { first_arrived } else { Arrived::after(&path) };
+            let mut from_picks = [None; 2];
+            if path.is_empty() && a.side < 2 {
+                from_picks[a.side as usize] = a.place;
+            }
+            let mut to_picks = [None; 2];
+            if b.side < 2 {
+                to_picks[b.side as usize] = b.place;
+            }
+            let mut ends = HopEnds { from: from_picks, to: to_picks, line: rules.line, vias: crate::track::vias::hop_vias_of(&vias, k as u32) };
+            let want = (b.side < 2).then_some(b.side);
+            let p = if closes && k + 2 == stops.len() {
+                if let Some(&first) = path.first() {
+                    let close_side = want.or_else(|| self.carry_on_side(&path));
+                    if let Some(side) = close_side {
+                        if ends.to[side as usize].is_none() {
+                            if let Some(pl) = self.close_place(b.node, side, first) {
+                                ends.to[side as usize] = Some(pl);
+                            }
+                        }
+                    }
+                    let carry = close_side.and_then(|side| {
+                        self.find_hop_strict(a.node, b.node, arrived, Some(side), tram, ends)
+                            .filter(|(h, _)| h.last().map_or(true, |&l| self.closes_on_track(first, l)))
+                    });
+                    let plain = self.find_hop_strict(a.node, b.node, arrived, want, tram, ends);
+                    match (carry, plain) {
+                        (Some(c), Some(p)) => if self.carry_worth(&path, &c.0, &p.0) { c.0 } else { p.0 },
+                        (c, p) => c.or(p).ok_or(k)?.0,
+                    }
+                } else {
+                    self.find_hop_strict(a.node, b.node, arrived, want, tram, ends).ok_or(k)?.0
+                }
+            } else {
+                self.find_hop_strict(a.node, b.node, arrived, want, tram, ends).ok_or(k)?.0
+            };
+            if path.is_empty() && first_arrived == Arrived::None && !p.is_empty() && a.side < 2 {
+                if self.leave_side(p[0]).is_some_and(|sd| sd != a.side) {
+                    return Err(0);
+                }
+                if let Some(want_pl) = a.place.filter(|_| self.by_track(a.node)) {
+                    let place_of = |t| {
+                        self.stop_point(a.node, a.side, t)
+                            .and_then(|sp| self.platform_place(a.node, sp.platform))
+                    };
+                    let p0_track = self.track_of(p[0]);
+                    let mate = self.partner_entry(p[0]).and_then(|q| self.track_of(q));
+                    let got_pl = self.first_stop_point(a.node, p[0])
+                        .and_then(|sp| self.platform_place(a.node, sp.platform));
+                    let ok = if got_pl == Some(want_pl) {
+                        true
+                    } else if p0_track.is_some() && mate == p0_track {
+                        // Two-way leaving track always stands on its own track; never fall back to another track's arrival.
+                        false
+                    } else {
+                        // One-way leaving track on an asymmetric bundle (e.g. [2, 2, 2, 1] or [2, 1, 1, 1]):
+                        // accept an unpaired opposite-direction arrival matching `want_pl` only when no leaving
+                        // track on `a.side` stands first at `want_pl`.
+                        let any_first = if let Some((e, k)) = self.cut_at(a.node) {
+                            self.piece_tracks(e).any(|t| {
+                                let q = with_part(self.track_entry(t, path_dir(p[0])), if path_dir(p[0]) == 0 { k + 1 } else { k });
+                                self.track_of(q) == Some(t)
+                                    && self.leave_side(q) == Some(a.side)
+                                    && self.first_stop_point(a.node, q).and_then(|sp| self.platform_place(a.node, sp.platform)) == Some(want_pl)
+                            })
+                        } else {
+                            self.node_ports[a.node as usize].ends().iter().any(|&c| {
+                                self.port_entries(c).any(|q| {
+                                    self.leave_side(q) == Some(a.side)
+                                        && self.first_stop_point(a.node, q).and_then(|sp| self.platform_place(a.node, sp.platform)) == Some(want_pl)
+                                })
+                            })
+                        };
+                        if any_first {
+                            false
+                        } else if self.from_cut(p[0]) {
+                            let e = path_edge(p[0]);
+                            let opp_dir = 1 - path_dir(p[0]);
+                            let part = path_part(p[0]);
+                            self.piece_tracks(e).any(|t| {
+                                let q = with_part(self.track_entry(t, opp_dir), part);
+                                self.track_of(q) == Some(t) && place_of(t) == Some(want_pl)
+                            })
+                        } else {
+                            self.turns_into(p[0]).into_iter().any(|q| self.track_of(q).and_then(place_of) == Some(want_pl))
+                        }
+                    };
+                    if !ok {
+                        return Err(0);
+                    }
+                }
+            }
+            path.extend_from_slice(&p);
+        }
+        Ok(path)
+    }
+
+    /// T-5244: derive stored `ExactStop` entries for one run from its routed `stops` and `path` (only stations the run
+    /// actually stops at, recording `(node, side, place)`).
+    pub fn derive_run_exact_stops(&self, stops: &[u32], path: &[PathEntry], rules: StopRules) -> Vec<ExactStop> {
+        if stops.is_empty() {
+            return vec![];
+        }
+        if path.is_empty() {
+            return stops
+                .iter()
+                .copied()
+                .filter(|&s| self.node_ok(s))
+                .map(|s| {
+                    if let Some(&(_, side, place)) = rules.plats.iter().find(|x| x.0 == s && x.1 < 2) {
+                        ExactStop { node: s, side, place: Some(place) }
+                    } else if let Some(side) = self.one_stop_side(rules.ones, s) {
+                        let place = self.by_track(s).then(|| self.side_places(s, side).first().copied()).flatten();
+                        ExactStop { node: s, side, place }
+                    } else {
+                        ExactStop { node: s, side: EXACT_ONLY, place: None }
+                    }
+                })
+                .collect();
+        }
+        let sn = self.stop_nodes_for(path, stops);
+        let Some((at, _)) = self.match_run(&sn.nodes, stops, &self.stop_turns(&sn, path), rules, &sn.arr) else {
+            return stops.iter().copied().filter(|&s| self.node_ok(s)).map(|s| ExactStop { node: s, side: EXACT_ONLY, place: None }).collect();
+        };
+        let mut out = Vec::with_capacity(stops.len());
+        for (j, &s) in stops.iter().enumerate() {
+            if !self.node_ok(s) {
+                continue;
+            }
+            let k = at[j];
+            if k == 0 {
+                let side = self.leave_side(path[0]);
+                if self.by_track(s) {
+                    let Some(sp) = self.first_stop_point(s, path[0]) else { continue };
+                    let place = self.platform_place(s, sp.platform);
+                    out.push(ExactStop { node: s, side: side.unwrap_or(EXACT_ONLY), place });
+                } else {
+                    if self.first_stop_point(s, path[0]).is_none() && self.one_side(s).is_some() {
+                        continue;
+                    }
+                    out.push(ExactStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None });
+                }
+            } else {
+                let pin = sn.arr[k - 1];
+                let side = self.arrive_side(pin);
+                if self.one_stop_side(rules.ones, s).is_some_and(|w| side != Some(w)) {
+                    continue;
+                }
+                if self.by_track(s) {
+                    let Some(sd) = side else { continue };
+                    let Some(place) = self.track_of(pin).and_then(|t| self.arrive_place(s, sd, t)) else { continue };
+                    out.push(ExactStop { node: s, side: sd, place: Some(place) });
+                } else {
+                    if side.is_some_and(|sd| self.one_side(s).is_some_and(|w| w != sd)) {
+                        continue;
+                    }
+                    out.push(ExactStop { node: s, side: side.unwrap_or(EXACT_ONLY), place: None });
+                }
+            }
+        }
+        out
+    }
+
+    /// T-5244: derive `[run0, run1]` `ExactStop` lists for live rail line `l` from its currently served runs
+    /// (used once on `set_line_exact(true)` and on load when `LXS1` has no `LXS2`).
+    pub fn derive_exact_stops(&self, l: u32) -> [Vec<ExactStop>; 2] {
+        if !self.line_ok(l) || self.is_bus(l) || self.is_ferry(l) || self.is_share(l) {
+            return [vec![], vec![]];
+        }
+        let (stops, path, rules, picks) = (self.line_stops(l), self.line_path(l), self.line_rules(l), self.line_picks(l));
+        let fwd_stops = (!picks.is_empty()).then(|| self.way_stops(stops, path, rules, picks).map(|(fwd, _)| fwd)).flatten();
+        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(stops), path, rules.for_run(0));
+        let run1 = if path.is_empty() || self.runs_once(l, stops, path) {
+            vec![]
+        } else if let Some((own, back)) = self.back_run(l) {
+            self.derive_run_exact_stops(&own, &back, rules.for_run(1))
+        } else {
+            vec![]
+        };
+        [run0, run1]
+    }
+
+    /// T-5244: derive `[run0, run1]` `ExactStop` lists for candidate `LineData` `d` (before it is committed).
+    pub fn derive_exact_stops_for_data(&self, id: u32, d: &LineData) -> [Vec<ExactStop>; 2] {
+        if d.bus.is_some() || d.ferry.is_some() {
+            return [vec![], vec![]];
+        }
+        let rules = d.rules(id);
+        let fwd_stops = (!d.picks.is_empty()).then(|| self.way_stops(&d.stops, &d.path, rules, &d.picks).map(|(fwd, _)| fwd)).flatten();
+        let run0 = self.derive_run_exact_stops(fwd_stops.as_deref().unwrap_or(&d.stops), &d.path, rules.for_run(0));
+        let once = d.one_way || self.runs_once(id, &d.stops, &d.path);
+        let run1 = if d.path.is_empty() || once {
+            vec![]
+        } else if let Some((own, back)) = self.back_run_with(&d.stops, &d.path, rules, &d.picks) {
+            self.derive_run_exact_stops(&own, &back, rules.for_run(1))
+        } else {
+            vec![]
+        };
+        [run0, run1]
+    }
+
+    /// T-5244: populate `line_exact_stops` once on load for exact lines decoded from legacy `LXS1` without `LXS2`.
+    pub fn keep_exact_stops(&mut self) {
+        for l in 0..self.line_count() as u32 {
+            let i = l as usize;
+            if self.line_ok(l)
+                && self.line_exact[i]
+                && !self.is_share(l)
+                && !self.is_bus(l)
+                && !self.is_ferry(l)
+                && self.line_exact_stops[i][0].is_empty()
+                && self.line_exact_stops[i][1].is_empty()
+                && !self.line_stops(l).is_empty()
+            {
+                self.line_exact_stops[i] = self.derive_exact_stops(l);
+            }
+        }
     }
 
     /// A loop's closing hop that carries on round at its first stop `to` (T-798), arriving on `side`: at a station with two
