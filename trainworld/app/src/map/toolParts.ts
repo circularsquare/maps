@@ -12,6 +12,10 @@ export type LngLatish = { lng: number; lat: number };
 
 // T-1820: the station tool's reach for track, 1.5 times the earlier 10 (it snaps to track only, T-1870)
 export const SNAP_EDGE_PX = 15;
+/** T-5296: how far past a dangling track end (ground m ahead of the end, and m beyond its outer track width)
+ * the station tool still snaps onto that end instead of starting a free station */
+export const STATION_END_SNAP_M = 30;
+export const STATION_END_SIDE_M = 8;
 // T-1895: the track tool's, smaller, since a click near track more often means open ground than
 // a branch; a node (a loose end to carry on from) keeps more
 export const TRACK_NODE_PX = 12;

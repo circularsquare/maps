@@ -788,8 +788,10 @@ switch on, the track tool follows the real network the layer draws.
   track model would accept (the same trial edit as above), each at the point on its track nearest
   the pointer, tried in this order: the tracks within 4 px of the nearest, then the rest within
   15 px (at most 5 tracks) [T-1820: 1.5 times the earlier 10; `SNAP_EDGE_PX` in `map/tools.ts`].
-  The station tool never snaps to a node: the track tool's node radius (18 px then; 12 px since T-1895, `TRACK_NODE_PX`) covered
-  a long stretch of track zoomed out, pulling stations onto joints [T-1870]. Among the near tracks the order is: one where the station would not meet
+  The station tool never snaps to mid-track nodes: the track tool's node radius (18 px then; 12 px since T-1895, `TRACK_NODE_PX`) covered
+  a long stretch of track zoomed out, pulling stations onto joints [T-1870]. When no track is within 15 px and Ctrl is not held,
+  a pointer up to 30 m ahead of a dangling track end (`STATION_END_SNAP_M`, within 8 m past its outer track width, `STATION_END_SIDE_M`)
+  still snaps onto that end node as an end station instead of starting a disconnected open-ground station [T-5296]. Among the near tracks the order is: one where the station would not meet
   a station (none within the two platforms' reaches along the track, up to a junction), blueprint
   over built, the track the last station of the session went on (from its node along the track to
   the next junctions), then the nearest (`map/stationSnap.ts`). A spot that would be refused never

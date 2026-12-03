@@ -16,7 +16,7 @@ import { isFullS, isWideNarrowEdge, offsetsOf, slotLines, slotOrder, spreadMost 
 import { trackDir } from "../game/oneTrack";
 import { nearestPoint } from "./trackPick";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
-import { BESIDE_PX, DEAD_PX, DOT_MIN_PX, OVERLAP_PX, SNAP_EDGE_PX, TRACK_EDGE_PX, TRACK_NODE_PX, besideSpacingM, type Snap, type Spot } from "./toolParts";
+import { BESIDE_PX, DEAD_PX, DOT_MIN_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, besideSpacingM, type Snap, type Spot } from "./toolParts";
 import { layout } from "./stationTool";
 import { endNode } from "./trackDraw";
 import type { Tools } from "./tools";
@@ -168,7 +168,13 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
     // (a pointer within a piece's drawn tracks is as near as one on its centre line)
     if (eh) near.push({ d: Math.max(0, Math.sqrt(eb) - outerPx), hit: eh });
   }
-  if (!near.length) return { kind: "free", lx: fx, ly: fy };
+  if (!near.length) {
+    if (station && !tk.noSnap) {
+      const end = danglingEndSnap(tk, w, n, fx, fy, wide, offEdges, tramOnly, tramOf, buswayOf);
+      if (end) return end;
+    }
+    return { kind: "free", lx: fx, ly: fy };
+  }
   // T-5121 / T-5201: when drawing track over a parallel bundle with an existing crossover, ignore the collinear
   // full-S crossover single (the sim refuses splitting it anyway, and it must never win or catch rejected bundle hits).
   const byId = !station ? tk.edgeById(w) : null;
@@ -210,6 +216,66 @@ export function snap(tk: Tools, px: number, py: number, lngLat: { lng: number; l
   const spots = close.map((c) => { const h = c.hit as Extract<Snap, { kind: "edge" }>; return { edge: h.edge, frac: fractionAlong(n.edgePts.get(h.edge)!, h.lx, h.ly) }; });
   const order = close.length > 1 ? orderOverlapping(spots, tk.platFor(close[0].hit as Spot), w.edges, w.nodes, tk.lastStationTrack(), layout(tk, w)) : close.map((_, i) => i);
   tk.alts = [...order.map((i) => close[i].hit as Spot), ...near.slice(close.length, 5).map((c) => c.hit as Spot)];
+  return tk.alts[0];
+}
+
+/** T-5296: when the station tool misses every edge within `SNAP_EDGE_PX`, snap onto a nearby dangling track end
+ * (`ports === 1`, no station) if the pointer lies within `STATION_END_SNAP_M` ahead of the end and within
+ * `STATION_END_SIDE_M` past its outer track width, so off-end clicks join the track instead of starting a free station. */
+function danglingEndSnap(
+  tk: Tools,
+  w: NonNullable<ReturnType<typeof clickWorld>>,
+  n: NonNullable<Tools["pickNet"]>,
+  fx: number,
+  fy: number,
+  wide: { byEdge: Map<number, number>; max: number } | null,
+  offEdges: Set<number> | null,
+  tramOnly: boolean | null,
+  tramOf: Set<number> | null,
+  buswayOf: Set<number> | null,
+): Spot | null {
+  const k = kAtY(fy) || 1;
+  const maxReach = Math.hypot(STATION_END_SNAP_M, (wide?.max ?? 0) + STATION_END_SIDE_M) * k;
+  const candNodes = nodesNear(w, fx, fy, maxReach, "track") ?? w.nodes.values();
+  let lay: ReturnType<typeof layout> | null = null;
+  const hits: { d: number; hit: Spot }[] = [];
+  for (const node of candNodes) {
+    if (node.ports !== 1 || node.platform > 0 || node.bus || node.port || node.brtStation) continue;
+    if (nodeOff(node.id, node.builtPorts)) continue;
+    lay ??= layout(tk, w);
+    const edges = lay.byNode.get(node.id);
+    if (!edges || edges.length !== 1) continue;
+    const edgeId = edges[0];
+    if (offEdges?.has(edgeId)) continue;
+    if (tramOnly !== null && tramOf!.has(edgeId) !== tramOnly) continue;
+    if (buswayOf?.has(edgeId)) continue;
+    const e = lay.byId.get(edgeId);
+    const pts = n.edgePts.get(edgeId);
+    if (!e || !pts || pts.length < 6) continue;
+    const fromA = e.a === node.id;
+    const i0 = fromA ? 0 : pts.length - 3;
+    const ex = pts[i0], ey = pts[i0 + 1];
+    let tx = 0, ty = 0, tl = 0;
+    for (let step = 3; step < pts.length; step += 3) {
+      const i1 = fromA ? step : pts.length - 3 - step;
+      tx = ex - pts[i1];
+      ty = ey - pts[i1 + 1];
+      tl = Math.hypot(tx, ty);
+      if (tl > 1e-9) break;
+    }
+    if (!(tl > 1e-9)) continue;
+    const ux = tx / tl, uy = ty / tl;
+    const dx = fx - ex, dy = fy - ey;
+    const ek = kAtY(ey) || 1;
+    const alongM = (dx * ux + dy * uy) / ek;
+    const acrossM = Math.abs(-dx * uy + dy * ux) / ek;
+    const outerM = wide?.byEdge.get(edgeId) ?? 0;
+    if (alongM < 0 || alongM > STATION_END_SNAP_M || acrossM > outerM + STATION_END_SIDE_M) continue;
+    hits.push({ d: Math.hypot(alongM, Math.max(0, acrossM - outerM)), hit: { kind: "node", node: node.id, lx: ex, ly: ey } });
+  }
+  if (!hits.length) return null;
+  hits.sort((a, b) => a.d - b.d);
+  tk.alts = hits.slice(0, 5).map((c) => c.hit);
   return tk.alts[0];
 }
 
