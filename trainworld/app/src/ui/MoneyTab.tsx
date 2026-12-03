@@ -354,7 +354,7 @@ export function MoneyTab() {
       </ul>
       <table class="ledger">
         <tr>
-          <th style={{ textAlign: "left" }}><ScopeToggle tip={regionSplit()} /></th>
+          <th><ScopeToggle tip={regionSplit()} /></th>
           <th data-tip={t("moneyTab.scaleTip")}>{t("moneyTab.yesterday")}</th>
           <th data-tip={t("moneyTab.scaleTip")}>{t("moneyTab.today")}</th>
         </tr>

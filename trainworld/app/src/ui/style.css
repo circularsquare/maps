@@ -84,7 +84,7 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { display: inline-block; flex: none; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--muted) 30%, transparent); border-top-color: var(--muted); vertical-align: 1px; animation: spin 1.2s linear infinite !important; }
-.spin.row-dot { margin-right: 6px; }
+.spin.row-dot { margin-inline-end: 6px; }
 .status-tag .spin { width: 10px; height: 10px; vertical-align: 0; }
 /* T-677, T-1057: the bunny's train (ui/Spinner.tsx), the loading card's motion: wheels turn, the
    track runs by, the car chugs, the ear tips bob */
@@ -489,7 +489,7 @@ body.resizing, body.resizing * { user-select: none; }
 .rows > li { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .rows > li:has(:where(.stepper, .btn:not(.mini), input, select, textarea)) { min-height: 28px; }
 .rows .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rows .val { font-variant-numeric: tabular-nums; text-align: right; }
+.rows .val { font-variant-numeric: tabular-nums; text-align: end; }
 /* T-751: the sentence under a refused train length, its button on the line below at the right */
 .rows > li.offer { flex-wrap: wrap; row-gap: 4px; padding: 2px 0 4px; }
 .rows > li.offer .grow { flex: 1 1 100%; overflow: visible; white-space: normal; }
@@ -509,7 +509,7 @@ body.resizing, body.resizing * { user-select: none; }
 .lines-box .w-kind { width: 38px; display: inline-flex; justify-content: flex-end; }
 .lines-box .rows .w-kind svg { width: 14px; height: 14px; }
 /* T-670: the Lines list's city column, left aligned and cut to the room */
-.rows .val.w-city { width: 62px; flex: none; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .val.w-city { width: 62px; flex: none; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sort-btn.val.w-city { justify-content: flex-start; width: 62px; }
 /* T-735, T-746: the Lines list. The name keeps about six characters (`.line-name`); the columns are
    as wide as their figures, and the money column goes first when the dock is too narrow (each
@@ -533,11 +533,14 @@ body.resizing, body.resizing * { user-select: none; }
 /* T-3994: Money hides by what the shown columns need (LinesTab sets data-nomoney) */
 .lines-box[data-nomoney] .w-linemoney { display: none; }
 /* T-3020: the long words for million and billion make the figure columns wider (German, Russian and
-   Turkish by about 18 px each, French, Spanish and Portuguese by 8), and the drops come at a wider list */
-:root:lang(de), :root:lang(ru), :root:lang(tr) { --dock-w: clamp(344px, 26vw, 396px); }
-:root:lang(de) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(ru) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(tr) :is(.lines-box, .lines-box.with-city) .w-riders { width: 58px; }
-:root:lang(de) .lines-box .w-linemoney, :root:lang(ru) .lines-box .w-linemoney, :root:lang(tr) .lines-box .w-linemoney { width: 84px; }
-:root:lang(de) .w-num, :root:lang(ru) .w-num, :root:lang(tr) .w-num { width: 58px; }
+   Turkish by about 18 px each, French, Spanish and Portuguese by 8), and the drops come at a wider list.
+   T-5404: Arabic's ألف, مليون and مليار are as long as German's words, so it is in the long group */
+:root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) { --dock-w: clamp(344px, 26vw, 396px); }
+:root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) :is(.lines-box, .lines-box.with-city) .w-riders { width: 58px; }
+:root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .lines-box .w-linemoney { width: 84px; }
+:root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .w-num { width: 58px; }
+/* "1.27 مليون" is 60 px, the riders figure the long group's 58 does not hold */
+:root:lang(ar) :is(.lines-box, .lines-box.with-city) .w-riders { width: 64px; }
 :root:lang(ru) .lines-box .w-trains { width: 44px; }
 :root:lang(ja) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(ko) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(zh) :is(.lines-box, .lines-box.with-city) .w-riders { width: 48px; }
 :root:lang(ja) .lines-box .w-linemoney, :root:lang(ko) .lines-box .w-linemoney, :root:lang(zh) .lines-box .w-linemoney { width: 62px; }
@@ -545,7 +548,7 @@ body.resizing, body.resizing * { user-select: none; }
 :root:lang(fr) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(es) :is(.lines-box, .lines-box.with-city) .w-riders, :root:lang(pt) :is(.lines-box, .lines-box.with-city) .w-riders { width: 48px; }
 :root:lang(fr) .lines-box .w-linemoney, :root:lang(es) .lines-box .w-linemoney, :root:lang(pt) .lines-box .w-linemoney { width: 70px; }
 :root:lang(fr) .w-num, :root:lang(es) .w-num, :root:lang(pt) .w-num { width: 48px; }
-@container lines (max-width: 406px) { :root:lang(de) .lines-box.with-city.near-on .w-city, :root:lang(ru) .lines-box.with-city.near-on .w-city, :root:lang(tr) .lines-box.with-city.near-on .w-city { display: none; } }
+@container lines (max-width: 406px) { :root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .lines-box.with-city.near-on .w-city { display: none; } }
 @container lines (max-width: 384px) { :root:lang(fr) .lines-box.with-city.near-on .w-city, :root:lang(es) .lines-box.with-city.near-on .w-city, :root:lang(pt) .lines-box.with-city.near-on .w-city { display: none; } }
 /* T-1791: a line group's row (chevron, its lines' chips, its name) and its lines indented under it;
    a dragged row's target outlined */
@@ -681,9 +684,9 @@ body.resizing, body.resizing * { user-select: none; }
 /* T-3020: the long words for million and billion widen the figure columns, so the same drops come at
    a wider list. The bar goes first (350 px in German, Russian and Turkish, 330 in French, Spanish and
    Portuguese), then the star and the money 20 px earlier. */
-@container cities (max-width: 296px) { :root:lang(de) .cities-box .rows.cities .city-star, :root:lang(ru) .cities-box .rows.cities .city-star, :root:lang(tr) .cities-box .rows.cities .city-star { display: none; } }
-@container cities (max-width: 275px) { :root:lang(de) .cities-box .c-money, :root:lang(ru) .cities-box .c-money, :root:lang(tr) .cities-box .c-money { display: none; } }
-@container cities (max-width: 350px) { :root:lang(de) .cities-box :is(.w-citybar, .city-bar), :root:lang(ru) .cities-box :is(.w-citybar, .city-bar), :root:lang(tr) .cities-box :is(.w-citybar, .city-bar) { display: none; } }
+@container cities (max-width: 296px) { :root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .cities-box .rows.cities .city-star { display: none; } }
+@container cities (max-width: 275px) { :root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .cities-box .c-money { display: none; } }
+@container cities (max-width: 350px) { :root:is(:lang(de), :lang(ru), :lang(tr), :lang(ar)) .cities-box :is(.w-citybar, .city-bar) { display: none; } }
 @container cities (max-width: 330px) { :root:lang(fr) .cities-box :is(.w-citybar, .city-bar), :root:lang(es) .cities-box :is(.w-citybar, .city-bar), :root:lang(pt) .cities-box :is(.w-citybar, .city-bar) { display: none; } }
 @container cities (max-width: 276px) { .cities-box .rows.cities .city-star { display: none; } }
 @container cities (max-width: 255px) { .cities-box .c-money { display: none; } }
@@ -870,19 +873,23 @@ body.resizing, body.resizing * { user-select: none; }
 .st-glyph::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #fff;
                    border: 2.5px solid var(--net-ink); }
 
-table.sched { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-table.sched th { font-weight: 400; color: var(--muted); font-size: 12px; text-align: right; padding: 0 0 2px; }
-table.sched th:first-child, table.sched td:first-child { text-align: left; }
-/* T-1159: 2 px a side, so the demand rows' controls sit as far apart as the Trains and Train length rows' under the table */
-table.sched td { text-align: right; padding: 2px 0; }
+/* T-5404: a table of figures (the schedule's, the ledger's): the first column's labels at the start, the
+   figures at the end, each figure column --col-gap past the one before on its start side, all in logical
+   terms so the table mirrors in RTL with no rules of its own.
+   T-1159: 2 px a side, so the demand rows' controls sit as far apart as the Trains and Train length rows' under the table */
+:is(table.sched, table.ledger) { --col-gap: 10px; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+:is(table.sched, table.ledger) th { font-weight: 400; color: var(--muted); font-size: 12px; text-align: end; padding: 0 0 2px; }
+:is(table.sched, table.ledger) td { text-align: end; padding: 2px 0; }
+:is(table.sched, table.ledger) :is(th, td):first-child { text-align: start; }
+:is(table.sched, table.ledger) :is(th, td):not(:first-child) { padding-inline-start: var(--col-gap); }
 table.sched + .rows { margin-top: 4px; }
 table.sched tr.now td:first-child { font-weight: 700; }
 /* T-3521: the schedule panel's Weekdays and Weekends sections: a heading row each, parted by the room
    above it, not a rule (docs/ui-panels.md "Look"); the Weekends row carries its percent and button */
-table.sched tr.sched-day th { text-align: left; padding: 12px 0 2px; color: var(--text); font-weight: 700; }
+table.sched tr.sched-day th { text-align: start; padding: 12px 0 2px; color: var(--text); font-weight: 700; }
 table.sched tr.sched-day:nth-child(2) th { padding-top: 4px; }
 table.sched .sched-day-row { display: flex; align-items: center; gap: 8px; }
-table.sched .sched-day-row .btn.text { margin-left: auto; font-weight: 400; }
+table.sched .sched-day-row .btn.text { margin-inline-start: auto; font-weight: 400; }
 table.sched .sched-day-row .stepper { font-weight: 400; }
 /* T-3543: the headways new lines start with, under the schedule panel's table */
 .sched-default { margin-top: 16px; font-size: 12px; }
@@ -893,7 +900,6 @@ table.sched .btn.text.mini, .sched-default .btn.text.mini { height: 26px; paddin
 .sched-default-btns { display: flex; gap: 8px; margin-top: 6px; }
 /* T-692: every cell one line; the demand column takes what the others leave and is cut with an ellipsis */
 table.sched th, table.sched td { white-space: nowrap; }
-table.sched th:not(:first-child), table.sched td:not(:first-child) { padding-left: 10px; }
 table.sched td:first-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* T-625, T-679: a count refused for cash, a headway shorter than the track allows; the headway a
    line runs at when its track holds it just over the one set (no readout of it); a refused edit's control shakes once */
@@ -913,11 +919,11 @@ table.sched tr.sched-short td { padding: 0 0 4px; font-size: 12px; }
 /* T-472, T-477: text the player should act on, and each demand level's crowding */
 .crowd-warn { color: var(--warn); }
 .crowd-bad { color: var(--bad); }
-.crowd-dot { display: inline-block; position: relative; width: 8px; height: 8px; border-radius: 50%; margin: 0 6px 0 3px; vertical-align: 1px; outline: 1px solid transparent; outline-offset: 1px; }
+.crowd-dot { display: inline-block; position: relative; width: 8px; height: 8px; border-radius: 50%; margin-inline: 3px 6px; vertical-align: 1px; outline: 1px solid transparent; outline-offset: 1px; }
 .crowd-dot.clickable { cursor: pointer; }
 .crowd-dot.clickable:hover { transform: scale(1.25); }
-/* T-2271: the hover reaches 6 px round the dot (to the row's left edge, short of the level's name) */
-.crowd-dot::before { content: ""; position: absolute; inset: -6px -5px -6px -6px; }
+/* T-2271: the hover reaches 6 px round the dot (to the row's start edge, short of the level's name) */
+.crowd-dot::before { content: ""; position: absolute; inset-block: -6px; inset-inline: -6px -5px; }
 /* T-2794: a finger on the dot landed on the pane's resize strip beside it, so the tutorial's crowding step would not tick */
 @media (pointer: coarse) { .crowd-dot { z-index: 5; } .crowd-dot::before { inset: -11px; } }
 .rows.sub-rows > li { padding-left: 12px; color: var(--muted); min-height: 24px; }
@@ -965,12 +971,10 @@ svg.junction-map { display: block; margin: 8px auto 2px; width: 112px; height: 1
 .rows.waiting > li { align-items: flex-start; padding: 3px 0; }
 .rows.waiting .what { display: flex; flex-direction: column; gap: 1px; }
 .rows.waiting .bad, .rows.waiting .val { color: var(--bad); }
-table.ledger { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 6px; }
-table.ledger th { font-weight: 400; color: var(--muted); font-size: 12px; text-align: right; padding: 0 0 2px; }
-table.ledger td { text-align: right; padding: 2px 0 2px 8px; white-space: nowrap; }
-table.ledger th:not(:first-child) { padding-left: 8px; }
+table.ledger { --col-gap: 8px; margin-top: 6px; }
+table.ledger td { white-space: nowrap; }
 /* T-3020: a long label wraps so the figures keep their room */
-table.ledger td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+table.ledger td:first-child { white-space: normal; }
 table.ledger tr.b td { font-weight: 700; }
 /* T-447: the money history charts; T-1111: revenue blue, expenses red, in every theme */
 :root { --revenue: #3a78c9; --expense: #c8423b; }
@@ -2308,7 +2312,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 #dock.dock-cols .pane { height: auto; max-height: none; min-height: 0; padding: 10px 10px 12px; overflow-x: auto; container: pane / inline-size; }
 #dock.dock-cols .pane-resize { width: 13px; height: auto; margin: 0 -6px; cursor: col-resize; touch-action: none; }
 #dock.dock-cols #inspector { min-width: 0; padding: 10px 8px 16px; border-top: 0; border-left: 1px solid var(--rule); }
-#dock.dock-cols #inspector table.sched th:not(:first-child), #dock.dock-cols #inspector table.sched td:not(:first-child) { padding-left: 4px; }
+#dock.dock-cols #inspector table.sched { --col-gap: 4px; }
 #dock.dock-cols .blueprint-construct { white-space: normal; height: auto; min-height: 28px; }
 #dock.dock-cols { --dock-w: clamp(540px, 40vw, 720px); }
 /* the phone's strip above the tabs is a grid row of its own */
@@ -2732,6 +2736,9 @@ html.ui-hidden .ui-hint.on { display: block; }
 .station-ghost.bad .pick-preview .pv-have { stroke: #b94a4a; }
 
 /* ---------- T-3398: RTL layout and directional icons (Arabic) ---------- */
+/* T-5404: an SVG's coordinates are physical, and its text is placed for left-to-right (a bullet's letter from its
+   measured left edge, a chart's text-anchor end left of its x), so no SVG takes the page's direction */
+svg { direction: ltr; }
 :root[dir="rtl"] svg.rtl-flip { transform: scaleX(-1); }
 :root[dir="rtl"] svg.rtl-chevron { transform: rotate(180deg); }
 :root[dir="rtl"] :is(.chevron.open, .help-q.open, .cl-toggle.open, .changelog-sec.open) svg.rtl-chevron { transform: rotate(90deg); }
@@ -2739,8 +2746,6 @@ html.ui-hidden .ui-hint.on { display: block; }
 /* dock, tabs, topbar, inspector */
 :root[dir="rtl"] #dock { border-right: 0; border-left: 1px solid var(--rule); }
 :root[dir="rtl"] #dock.dock-cols #inspector { border-left: 0; border-right: 1px solid var(--rule); }
-:root[dir="rtl"] #dock.dock-cols #inspector table.sched th:not(:first-child),
-:root[dir="rtl"] #dock.dock-cols #inspector table.sched td:not(:first-child) { padding-left: 0; padding-right: 4px; }
 :root[dir="rtl"] .tab { border-right: 0; border-left: 1px solid var(--rule); }
 :root[dir="rtl"] .tab.gear { border-left: 0; border-right: 1px solid var(--rule); }
 :root[dir="rtl"] .group > .btn + .btn,
@@ -2773,8 +2778,6 @@ html.ui-hidden .ui-hint.on { display: block; }
 :root[dir="rtl"] .sp-title .cp-switch + .sp-close { margin-left: 0; margin-right: 8px; }
 :root[dir="rtl"] .sp-title .sp-mode { margin-left: 0; margin-right: 14px; }
 :root[dir="rtl"] .sp-left .h.set-by .right { margin-left: 0; margin-right: 12px; }
-:root[dir="rtl"] .rows .val { text-align: left; }
-:root[dir="rtl"] .rows .val.w-city { text-align: right; }
 :root[dir="rtl"] .help-q,
 :root[dir="rtl"] .start-save,
 :root[dir="rtl"] .side-sites .btn.text,
@@ -2792,7 +2795,6 @@ html.ui-hidden .ui-hint.on { display: block; }
 :root[dir="rtl"] .help-a { margin: 0 16px 6px 0; }
 :root[dir="rtl"] .help-topic ul,
 :root[dir="rtl"] .changelog-list ul { padding-left: 0; padding-right: 18px; }
-:root[dir="rtl"] .spin.row-dot,
 :root[dir="rtl"] .mode-sq,
 :root[dir="rtl"] .h .mk,
 :root[dir="rtl"] .blueprint-bar .count { margin-right: 0; margin-left: 6px; }
