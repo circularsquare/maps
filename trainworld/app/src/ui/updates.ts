@@ -4,7 +4,7 @@
 // The row shows the newest entry for two days from its `at`, unless this browser has dismissed that version.
 
 import type { MessageKey } from "../i18n";
-import { BETA_BUILD, TRACK_BUILD } from "../game/trackBuild";
+import { BETA_BUILD, PREVIEW_OPTIN, TRACK_BUILD } from "../game/trackBuild";
 
 /** What a change is about, shown as its icon (Changelog.tsx); the list is sorted in this order (T-3466). "other"
  * fits none of Anita's areas and gets a plain dot; "bug" is a fix that fits no area. */
@@ -556,9 +556,11 @@ export function dismissBetaBanner() {
   try { localStorage.setItem(BETA_BANNER_STORE, "1"); } catch { /* this page only */ }
 }
 
-/** T-5217: true on the live 0.4 channel when beta/beta.json marks the 0.5 beta active and the banner has not been dismissed. */
+/** T-5217: true on the live 0.4 channel when beta/beta.json marks the 0.5 beta active and the banner has not been dismissed, or
+ * previewed (T-5340). */
 export async function checkBetaActive(signal?: AbortSignal): Promise<boolean> {
   if (BETA_BUILD || TRACK_BUILD) return false;
+  if (PREVIEW_OPTIN) return true;
   try { if (localStorage.getItem(BETA_BANNER_STORE) === "1") return false; } catch { /* storage unavailable */ }
   try {
     const res = await fetch(new URL("beta/beta.json", document.baseURI).href, { cache: "no-store", signal });

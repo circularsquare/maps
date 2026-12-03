@@ -408,7 +408,7 @@ export type ToClock =
       saveRoom?: "big" | "all";
       /** T-2802: the least the WASM memory grows by, bytes (`heapStep` in deviceMemory.ts) */
       heapStep?: number;
-      /** T-5215: true when the page is running the beta channel (detected via TW_CHANNEL, <meta>, or ?channel=beta in dev) */
+      /** T-5215: true when the page is running the beta channel (BETA_BUILD in trackBuild.ts), which a worker can't read from its own URL */
       beta?: boolean }
   /** T-3869: the page has replaced its demand workers for a save that found no memory (answering "room"), outside
    * the queue */

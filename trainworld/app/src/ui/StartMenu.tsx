@@ -13,7 +13,7 @@ import { FeedbackOpen } from "./FeedbackPanel";
 import { CoarseDemandCheck, CoresRow, IntercityCheck, UiScaleStepper } from "./SettingsTab";
 import { deleteClipsOf, failLists, listOtherDbCloudIds, listOtherDbSlots, listSlots, newGameName, readOtherDbSlot, slotName, StorageReadError, writeClonedSlot, type SaveSlot } from "../workers/saveFile";
 import type { AccountGame } from "../workers/cloud";
-import { BETA_BUILD, OTHER_SAVE_DB } from "../game/trackBuild";
+import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild";
 import { session } from "../game/account";
 import { backupChoice, CHOICE_PARAMS, exportSlot, fileChoice, type GameChoice } from "../workers/clockClient";
 import { groupHeads, groupVersions, type GameGroup, type Version } from "../workers/versions";
@@ -127,7 +127,7 @@ function BetaOptInRow() {
   const hide = () => { dismissBetaBanner(); setShow(false); };
   return <div class="start-update start-beta-optin">
     <span class="start-update-line">{t("beta.optInLine")}</span>
-    <a class="btn" href="beta/">{t("beta.optInButton")}</a>
+    <a class="btn" href={otherChannelHref()}>{t("beta.optInButton")}</a>
     <button class="btn icon mini" aria-label={t("startMenu.hideUpdate")} data-tip={t("startMenu.hideUpdate")} onClick={hide}><Icon.cross /></button>
   </div>;
 }
@@ -188,7 +188,7 @@ function BetaBar() {
   if (!BETA_BUILD) return null;
   return <div class="beta-bar">
     <span class="beta-badge" data-tip={t("beta.topTip")}>{t("beta.badge")}</span>
-    <a class="start-link beta-back" href="../">{t("beta.returnTo04")}</a>
+    <a class="start-link beta-back" href={otherChannelHref()}>{t("beta.returnTo04")}</a>
   </div>;
 }
 

@@ -17,7 +17,7 @@ import { storageKept } from "../game/saveSafety";
 import { choosing } from "../game/loading";
 import { exportGame, exportSlot, importGame, leaveToMenu, newGame, manageSaveSlot, savedByHand, saveSlotsState, saveThen } from "../workers/clockClient";
 import { deleteClipsOf, listBackups, listOtherDbCloudIds, listOtherDbSlots, readOtherDbSlot, slotName, WHOLE_PANEL, writeClonedSlot, type SaveSlot, type SlotBackup } from "../workers/saveFile";
-import { BETA_BUILD, OTHER_SAVE_DB } from "../game/trackBuild";
+import { BETA_BUILD, OTHER_SAVE_DB, otherChannelHref } from "../game/trackBuild";
 import { copying, copyPickTo } from "../game/clips";
 import { accountConfig, accountOpen, accountState, cloudContext, session } from "../game/account";
 import { account04Only, accountList, accountOnly, addToAccount, cardOf, damagedAccount, deleteVersions, downloadAccountGame, downloadFailure, exportAccountGame, elsewhereAt, fetchAccountGame, refreshAccountGames, restoreAccountBackup, restorePinned } from "../game/accountGames";
@@ -494,10 +494,10 @@ function Saves({ onNewGame }: { onNewGame: () => void }) {
     <>
       {BETA_BUILD && <div class="beta-bar">
         <span class="beta-badge" data-tip={t("beta.topTip")}>{t("beta.badge")}</span>
-        <a class="start-link beta-back" href="../" onClick={(e) => {
+        <a class="start-link beta-back" href={otherChannelHref()} onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
-          saveThen(() => location.assign("../"));
+          saveThen(() => location.assign(otherChannelHref()));
         }}>{t("beta.saveAndReturnTo04")}</a>
       </div>}
       {!saves.writable && saves.reason && !saves.viewing && <p class="callout bad">{saves.reason}</p>}
