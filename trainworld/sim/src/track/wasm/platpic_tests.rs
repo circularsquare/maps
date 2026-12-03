@@ -307,9 +307,9 @@ fn t5229_add_platform_on_third_track() {
     assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
     let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap();
 
-    // Add a 3rd track on the right (south): existing 2 tracks keep their [+200, -200] offsets
+    // Add a 3rd track on the right (south): existing 2 tracks keep their [+200, -200] offsets and the new track clears the right side platform (-1200)
     assert_eq!(a.add_track(&[e], -1), 0, "{}", a.issues());
-    assert_eq!(a.w.net.edge_recs[e as usize].recs().iter().map(|r| (a.w.net.edge_recs[e as usize].slot_off_m(a.w.net.edge_recs[e as usize].slot_of(r.key).unwrap() as usize) * 100.0).round() as i16).collect::<Vec<_>>(), vec![200, -200, -600]);
+    assert_eq!(a.w.net.edge_recs[e as usize].recs().iter().map(|r| (a.w.net.edge_recs[e as usize].slot_off_m(a.w.net.edge_recs[e as usize].slot_of(r.key).unwrap() as usize) * 100.0).round() as i16).collect::<Vec<_>>(), vec![200, -200, -1200]);
 
     let parse_rows = |a: &TrackApi| -> (f64, Vec<(u8, f64, u8)>) {
         let v = a.station_picture(m);

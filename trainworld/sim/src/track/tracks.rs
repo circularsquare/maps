@@ -398,7 +398,13 @@ impl Tracks {
     pub fn offs_widened(&self, left: usize, right: usize) -> Vec<Option<i16>> {
         let n = self.0.len();
         let old: Vec<f64> = (0..n).map(|s| self.slot_off_m(s)).collect();
-        let pitch = if n >= 2 { (old[0] - old[n - 1]).abs() / (n - 1) as f64 } else { super::params::TRACK_PITCH_M };
+        // Use the narrowest adjacent gap rather than the overall average so a bundle with a wider platform-cleared gap
+        // still lays further tracks at the bundle's track pitch.
+        let pitch = if n >= 2 {
+            (0..n - 1).map(|i| (old[i] - old[i + 1]).abs()).fold(f64::INFINITY, f64::min).max(super::params::TRACK_PITCH_M)
+        } else {
+            super::params::TRACK_PITCH_M
+        };
         let (first, last) = (old.first().copied().unwrap_or(0.0), old.last().copied().unwrap_or(0.0));
         let m = n + left + right;
         (1..=left)

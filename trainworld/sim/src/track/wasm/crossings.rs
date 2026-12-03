@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{default_way, WAY_AB, WAY_BA};
-use crate::track::net::{PlatformAt, PlatformsAt};
+use crate::track::net::{face_plan, PlatformAt, PlatformsAt, FACE_LEFT, FACE_RIGHT, FACE_SIDES};
 use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 /// T-4024: what `TrackApi::add_track` would do: the ops of one edit (tracks, stations pinned to slots, lines moved),
@@ -157,24 +157,36 @@ impl TrackApi {
         let (mut ops, mut pieces, mut why, mut done, mut shifted) = (vec![], vec![], None, 0, vec![]);
         for (run, nodes) in &segs {
             let lft = if run[0].0 == first { left } else { left == self.same_way(first, run[0].0) };
-            match self.segment_ops(run, nodes, lft) {
-                Ok((seg, moved)) => match self.w.trial(Op::Batch(seg.clone())) {
-                    Ok(_) => {
-                        done += 1;
-                        pieces.extend(run.iter().map(|r| r.0));
-                        ops.extend(seg);
-                        shifted.extend(moved);
+            let sides: &[bool] = if side == 0 { &[lft, !lft] } else { &[lft] };
+            let mut seg_err: Option<Issue> = None;
+            let mut accepted = false;
+            for &try_left in sides {
+                match self.segment_ops(run, nodes, try_left) {
+                    Ok((seg, moved)) => match self.w.trial(Op::Batch(seg.clone())) {
+                        Ok(_) => {
+                            done += 1;
+                            pieces.extend(run.iter().map(|r| r.0));
+                            ops.extend(seg);
+                            shifted.extend(moved);
+                            accepted = true;
+                            break;
+                        }
+                        Err(mut v) => {
+                            let i = v.swap_remove(0);
+                            seg_err.get_or_insert(match i {
+                                Issue::Tracks { .. } | Issue::Crossing { .. } => Issue::AddTrack { edge: run[0].0, why: "NoFit" },
+                                i => i,
+                            });
+                        }
+                    },
+                    Err(i @ Issue::StationClear { .. }) => return Err(i),
+                    Err(i) => {
+                        seg_err.get_or_insert(i);
                     }
-                    Err(mut v) => {
-                        let i = v.swap_remove(0);
-                        why.get_or_insert(match i {
-                            Issue::Tracks { .. } | Issue::Crossing { .. } => Issue::AddTrack { edge: run[0].0, why: "NoFit" },
-                            i => i,
-                        });
-                    }
-                },
-                Err(i @ Issue::StationClear { .. }) => return Err(i),
-                Err(i) => {
+                }
+            }
+            if !accepted {
+                if let Some(i) = seg_err {
                     why.get_or_insert(i);
                 }
             }
@@ -292,6 +304,14 @@ impl TrackApi {
             for (r, off) in recs.iter_mut().zip(d.tracks.offs_widened(usize::from(s == 0), usize::from(s != 0))) {
                 r.off = off;
             }
+            // T-5240: keep existing tracks unmoved and offset the new track clear of any station platform box on side `s`.
+            let m = n + 1;
+            let def_m = |slot: usize| ((m - 1) as f64 / 2.0 - slot as f64) * TRACK_PITCH_M;
+            let base_new_off = recs[s].off.map_or(def_m(s), |c| c as f64 / 100.0);
+            let clear_off = self.station_clear_off(e, &d, s == 0, base_new_off);
+            let def_cm = (def_m(s) * 100.0).round() as i16;
+            let clear_cm = (clear_off * 100.0).round() as i16;
+            recs[s].off = (clear_cm != def_cm).then_some(clear_cm);
             for (r, &w) in recs.iter_mut().zip(&all) {
                 r.way = w;
             }
@@ -299,7 +319,7 @@ impl TrackApi {
                 recs[1 - s.min(1)].held = true;
             }
             let tracks = Tracks::from_recs(recs);
-            self.tight_for(e, d.tracks.outer_off_m(), tracks.outer_off_m(), kind_min_radius(d.kind))?;
+            self.tight_for(e, d.tracks.outer_off_m(), clear_off, kind_min_radius(d.kind))?;
             at_slot.push((e, s));
             ops.push(Op::Edge { id: e, data: Some(EdgeData { tracks, ..d }) });
         }
@@ -367,14 +387,90 @@ impl TrackApi {
         Some(PlatformsAt((0..2).filter(|&k| has(k)).filter_map(|k| slots[k].map(PlatformAt::Slot)).collect()))
     }
 
-    /// T-4024: refused (`AddTrack` "Tight") where a curve of piece `e` would be under `min_r` on the inside of the
-    /// outermost track once it has `n + 1` tracks (`was` -> `now` outer offset from its centre line), and was not
-    /// with `n`.
-    fn tight_for(&self, e: u32, was: f64, now: f64, min_r: f64) -> Result<(), Issue> {
+    /// T-5240: lateral offset (m left of piece `e` looking a to b) for a track added on `left_side` of `d`,
+    /// clear of any station platform box on that outer track without shifting existing tracks.
+    fn station_clear_off(&self, e: u32, d: &EdgeData, left_side: bool, base_off: f64) -> f64 {
+        let net = &self.w.net;
+        let n = d.tracks.n() as usize;
+        // Single-to-double (n == 1) joins the new track into the pair (and its island spread, t4941);
+        // on 2+ tracks the added track sits outside the station platform box without shifting existing tracks.
+        if n < 2 {
+            return base_off;
+        }
+        let outer_slot = if left_side { 0 } else { n - 1 };
+        let outer_key = d.tracks.recs()[outer_slot].key;
+        let outer_off = d.tracks.slot_off_m(outer_slot);
+        let clear_strip = TRACK_PITCH_M + PLATFORM_STRIP_M;
+        let mut need_strip = false;
+        for m in net.anchors_on(e) {
+            for (_, q) in net.node_platforms(m) {
+                if let Some(PlatformAt::On { piece, key, face, .. }) = q.at() {
+                    if piece == e && key == outer_key {
+                        let all_faces = (face & FACE_SIDES) | (face_plan(face) & FACE_SIDES);
+                        let outward = if left_side {
+                            (all_faces & FACE_LEFT) != 0 || all_faces == 0
+                        } else {
+                            (all_faces & FACE_RIGHT) != 0 || all_faces == 0
+                        };
+                        if outward {
+                            need_strip = true;
+                        }
+                    }
+                }
+            }
+        }
+        if !need_strip && n >= 2 {
+            for m in [d.a, d.b] {
+                if net.platform_len(m) == 0 || net.node_ports[m as usize].n == 0 {
+                    continue;
+                }
+                let p = &net.node_ports[m as usize];
+                let Some(k) = (0..p.n as usize).find(|&k| p.end[k] >> 1 == e) else { continue };
+                let covered = if !net.by_track(m) {
+                    true
+                } else {
+                    let as_is = (p.side[k] == 1) == (p.end[k] & 1 == 0);
+                    let axis_slot = if as_is { outer_slot } else { n - 1 - outer_slot } as u8;
+                    net.node_platforms(m).any(|(_, q)| matches!(q.at(), Some(PlatformAt::Slot(sl)) if sl == axis_slot))
+                };
+                if covered {
+                    need_strip = true;
+                    break;
+                }
+            }
+        }
+        if !need_strip {
+            return base_off;
+        }
+        if left_side {
+            base_off.max(outer_off + clear_strip)
+        } else {
+            base_off.min(outer_off - clear_strip)
+        }
+    }
+
+    /// T-4024, T-5240: refused (`AddTrack` "Tight") where a curve of piece `e` bending toward `new_off`'s side
+    /// would be under `min_r` on the inside of the new track, and was not with `n`.
+    fn tight_for(&self, e: u32, was: f64, new_off: f64, min_r: f64) -> Result<(), Issue> {
         let Some(d) = self.editable(e) else { return Ok(()) };
-        let f = self.w.net.fit(&vertices_of(&self.w.net, &d, &[]));
-        if f.radius.iter().any(|&r| r > 0.0 && r - was >= min_r - 1e-6 && r - now < min_r - 1e-6) {
-            return Err(Issue::AddTrack { edge: e, why: "Tight" });
+        let verts = vertices_of(&self.w.net, &d, &[]);
+        let f = self.w.net.fit(&verts);
+        let now = new_off.abs();
+        for (j, &r) in f.radius.iter().enumerate() {
+            if r <= 0.0 || r - was < min_r - 1e-6 || r - now >= min_r - 1e-6 {
+                continue;
+            }
+            let inside = if j > 0 && j + 1 < verts.len() {
+                let (ux, uy) = (verts[j].x - verts[j - 1].x, verts[j].y - verts[j - 1].y);
+                let (vx, vy) = (verts[j + 1].x - verts[j].x, verts[j + 1].y - verts[j].y);
+                let cross = ux * vy - uy * vx;
+                (cross > 0.0 && new_off > 0.0) || (cross < 0.0 && new_off < 0.0)
+            } else {
+                true
+            };
+            if inside {
+                return Err(Issue::AddTrack { edge: e, why: "Tight" });
+            }
         }
         Ok(())
     }

@@ -574,11 +574,10 @@ Full design, numbers and sources: `notes/T-008.md`.
   track drawn from or to a node, the pointer on a track there that connects to nothing across it (or one already
   linked: a turnout), is linked to that track alone, both ends in the route's own edit; the single takes that track's
   way and is drawn meeting it. The pointer on a connected track links nothing (the join as before), except at the end of
-  3 or more tracks, where it takes the free track nearest the pointer ("Into a wider end", T-4674). The tracks lie about the piece's centre line as `layout` puts them, so the old ones
-  move 2 m sideways; pieces with custom spacing or a shifted bundle keep their existing spacing and midpoint (T-4865, T-5117). A station inside the segment where a way gets two tracks takes its platforms by slot (each
+  3 or more tracks, where it takes the free track nearest the pointer ("Into a wider end", T-4674). Existing tracks keep their exact offsets without shifting (`Tracks::offs_widened`, T-5229), laying the new track one pitch outside using the bundle's narrowest adjacent gap; on 2+ track pieces with a station platform on that outer track, the new track is placed `TRACK_PITCH_M + PLATFORM_STRIP_M` (10 m) outside the outer track clear of the station platform box without moving existing tracks (T-5240). When `side == 0` (automatic), if the roomier side is refused, the opposite side is tried. A station inside the segment where a way gets two tracks takes its platforms by slot (each
   platform the slot of the track it served, `axis_slot`; a one-track station its one), and a station by slot has its
   slots moved past the new track; a station where other track meets the segment's end (pieces of two counts after) moves onto the segment's piece as an anchor first (T-4877).
-  Refused with `AddTrack`: "Tight" (a curve whose inside outer track
+  Refused with `AddTrack`: "Tight" (a curve bending toward the new track's side whose inside radius
   would be under the kind's smallest radius), "NoFit" (16 tracks, a busway, or the trial's own refusal). Other
   track, water or a bridge beside the segment are not checked (the game has no structure width). Priced by the
   per-track rule (cost.rs `tracks_share`: single 0.6 of double; else each track 0.5 beside one running the other
