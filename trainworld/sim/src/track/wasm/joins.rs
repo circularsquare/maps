@@ -25,12 +25,14 @@ impl TrackApi {
             return 1;
         }
         let (na, nb) = (net.station_nodes(a), net.station_nodes(b));
-        let near = na.iter().any(|&p| {
-            nb.iter().any(|&q| {
-                let (dx, dy) = (net.node_x[p as usize] - net.node_x[q as usize], net.node_y[p as usize] - net.node_y[q as usize]);
-                dx.hypot(dy) <= WAY_WALK_M * net.k_at((net.node_y[p as usize] + net.node_y[q as usize]) / 2.0)
-            })
-        });
+        let island_pairs = self.join_island_pairs(na, nb);
+        let near = !island_pairs.is_empty()
+            || na.iter().any(|&p| {
+                nb.iter().any(|&q| {
+                    let (dx, dy) = (net.node_x[p as usize] - net.node_x[q as usize], net.node_y[p as usize] - net.node_y[q as usize]);
+                    dx.hypot(dy) <= WAY_WALK_M * net.k_at((net.node_y[p as usize] + net.node_y[q as usize]) / 2.0)
+                })
+            });
         let issue = if [node, to].iter().any(|&n| net.station_berth(n).is_some() || net.station_road(n).is_some()) {
             Some(Issue::JoinKind { node: to })
         } else if !near {
@@ -49,7 +51,27 @@ impl TrackApi {
         let mut ops = vec![];
         for &m in na {
             let Some(d) = net.station_data(m) else { continue };
-            ops.push(Op::Station { node: m, data: Some(StationData { id: Some(b), platform: d.platform, one: d.one, at: d.at, ..shared.clone() }) });
+            let mut joined_d = StationData { id: Some(b), platform: d.platform, one: d.one, at: d.at, ..shared.clone() };
+            if let Some((e, _)) = net.anchor_of(m) {
+                for &(pa, sa, fa, _, _, _) in &island_pairs {
+                    if pa == m {
+                        across::wedge::lay_missing_face(net, &mut joined_d, e, sa, fa, true);
+                    }
+                }
+            }
+            ops.push(Op::Station { node: m, data: Some(joined_d) });
+        }
+        for &q in nb {
+            let (Some(mut qd), Some((e, _))) = (net.station_data(q), net.anchor_of(q)) else { continue };
+            let mut changed = false;
+            for &(_, _, _, qb, sb, fb) in &island_pairs {
+                if qb == q {
+                    changed |= across::wedge::lay_missing_face(net, &mut qd, e, sb, fb, true);
+                }
+            }
+            if changed {
+                ops.push(Op::Station { node: q, data: Some(qd) });
+            }
         }
         for &p in na {
             for &q in nb {

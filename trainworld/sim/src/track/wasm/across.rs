@@ -336,7 +336,8 @@ impl TrackApi {
             return self.refuse(Issue::PlatformsThere { node: full.unwrap_or(u32::MAX) });
         }
         let st = StationData { id: Some(net.next_station_id()), ..st.clone() };
-        let st = match joined {
+        let join_target = joined.or_else(|| self.facing_island_partner(&parts_in, st.platform, pick).map(|fj| fj.partner));
+        let st = match join_target {
             Some(m) => self.joining(m, &st),
             None => st,
         };
@@ -362,7 +363,7 @@ impl TrackApi {
     /// T-3963, T-4827, T-5062, T-5253: unified `station_pick` row builder for single-piece and across-piece picks:
     /// `[joined, count, x0, y0, x1, y1, way, state, off, face, ...]`. When `planned` stays wholly on `e`, emits `e`'s
     /// tracks only; when it covers another piece, emits every track side by side in `lanes`, left to right in `e`'s direction.
-    pub(super) fn station_pick_with(&self, e: u32, s: f64, platform: u16, lanes: &[Lane], planned: &[PlannedPiece], fast_spread: bool) -> Vec<f64> {
+    pub(super) fn station_pick_with(&self, e: u32, s: f64, platform: u16, lanes: &[Lane], planned: &[PlannedPiece], fast_spread: bool, pick: Pick) -> Vec<f64> {
         let net = &self.w.net;
         let mut joined = -1.0;
         let mut snapped: Option<u32> = None;
@@ -423,6 +424,13 @@ impl TrackApi {
                 }
             }
             plan.push((*p, mid, plat, have, want));
+        }
+        if joined < 0.0 {
+            if let Some(fj) = self.facing_island_partner(planned, platform, pick) {
+                if self.joins_into(fj.partner) {
+                    joined = fj.partner as f64;
+                }
+            }
         }
         let wholly_on_e = planned.len() == 1 && planned[0].0 == e;
         let rows_lanes: Vec<Lane> = if wholly_on_e {

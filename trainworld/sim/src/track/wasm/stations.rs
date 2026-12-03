@@ -60,7 +60,7 @@ impl TrackApi {
                     self.place_planned(&parts, &st, true, true, pick) == 0
                 };
                 // Refused previews run `fast_spread = false` so `pick_pushes` drops unbuildable spreads cleanly.
-                let rows = self.station_pick_with(edge, s, platform, &lanes, &parts, ok);
+                let rows = self.station_pick_with(edge, s, platform, &lanes, &parts, ok, pick);
                 (ok, rows)
             }
             across::EdgePlan::Wedge(parts) => {
@@ -101,7 +101,7 @@ impl TrackApi {
                 if parts.iter().any(|p| net.move_plan.touches_edge(net, p.0)) {
                     return vec![];
                 }
-                self.station_pick_with(edge, s, platform, &lanes, &parts, false)
+                self.station_pick_with(edge, s, platform, &lanes, &parts, false, pick)
             }
             Ok(across::EdgePlan::Wedge(parts)) => {
                 if parts.iter().any(|p| net.move_plan.touches_edge(net, p.0)) {
@@ -531,6 +531,8 @@ impl TrackApi {
         let mut failed = None;
         let mut may_loop = route.is_some();
         let mut placed_spans: Vec<(u32, f64, f64)> = vec![];
+        let facing = (anchor && route.is_none()).then(|| self.facing_island_partner(planned, st.platform, pick)).flatten();
+        let mut partner_faced = false;
         for (e, s, plats) in planned {
             let (e, s) = (*e, *s);
             // T-3740: a new station takes its neighbours' fare zone, in the same edit (one Ctrl+Z)
@@ -572,14 +574,41 @@ impl TrackApi {
                     }
                 }
             }
-            // T-5034: level with a station on the tracks beside, in it where it can take them
+            // T-5034: level with a station on the tracks beside, in it where it can take them;
+            // T-5166: otherwise auto-join a facing side-platform station across a qualifying island gap (no mid snap).
+            let mut plats_buf: Option<Vec<PlatformAt>> = None;
             let s = match (anchor && e != u32::MAX).then(|| self.beside_level(e, s, st.platform)).flatten() {
                 Some((m, level)) => {
                     st = self.joining(m, &st);
                     level
                 }
-                None => s,
+                None => {
+                    if let Some(fj) = facing {
+                        st = self.joining(fj.partner, &st);
+                        if fj.our_piece == e && fj.our_face != 0 {
+                            let mut v = plats.clone();
+                            for p in &mut v {
+                                if let PlatformAt::On { piece, key, mid, face } = p {
+                                    if *piece == e && *key == fj.our_key && *face & crate::track::net::FACE_SIDES == 0 {
+                                        *face = self.w.net.face_on_piece(e, *mid, fj.our_face) & crate::track::net::FACE_SIDES;
+                                    }
+                                }
+                            }
+                            plats_buf = Some(v);
+                        }
+                        if !partner_faced && self.joins_into(fj.partner) {
+                            partner_faced = true;
+                            if let Some(mut pd) = self.w.net.station_data(fj.partner) {
+                                if across::wedge::lay_missing_face(&self.w.net, &mut pd, fj.partner_piece, fj.partner_slot, fj.partner_face, true) {
+                                    ops.push(Op::Station { node: fj.partner, data: Some(pd) });
+                                }
+                            }
+                        }
+                    }
+                    s
+                }
             };
+            let plats = plats_buf.as_deref().unwrap_or(plats.as_slice());
             if e == u32::MAX {
                 // an existing node, `s` its id; at a loose end the platform runs its whole length
                 // back along the track, so the joints within it go first as they do for a split (T-860)
@@ -667,7 +696,7 @@ impl TrackApi {
                 made.push(node);
                 continue;
             }
-            let want = (!plats.is_empty()).then_some(plats.as_slice());
+            let want = (!plats.is_empty()).then_some(plats);
             may_loop |= self.w.net.edge_recs[e as usize].n() == 1 && !matches!(self.w.net.edge_way(e), 1 | 2) && (plats.is_empty() || plats.len() >= 2);
             match self.anchor_ops(e, s, &st, &more, &ops, pick, want) {
                 Ok((node, placed)) => {

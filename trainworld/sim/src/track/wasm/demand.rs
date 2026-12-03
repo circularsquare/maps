@@ -125,14 +125,16 @@ impl TrackApi {
                 .find(|(_, p)| matches!(p.at(), Some(PlatformAt::On { piece, key: k, face, .. }) if piece == e && k == key && face & FACE_SIDES != 0))
                 .map(|(pid, _)| pid)
         };
-        for w in self.station_wedges().chunks_exact(5) {
-            let (na, nb, sa, sb) = (w[0], w[1], w[3], w[4]);
+        for (na, nb, _, sa, sb, _, _, _, _) in self.station_islands_list() {
             if !net.station_built(na) || !net.station_built(nb) {
                 continue;
             }
             if let (Some(pa), Some(pb)) = (slot_plat(na, sa), slot_plat(nb, sb)) {
-                let id = next_id;
-                next_id += 1;
+                let id = plat_island.get(&pa).or_else(|| plat_island.get(&pb)).copied().unwrap_or_else(|| {
+                    let id = next_id;
+                    next_id += 1;
+                    id
+                });
                 plat_island.entry(pa).or_insert(id);
                 plat_island.entry(pb).or_insert(id);
             }
