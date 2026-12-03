@@ -66,8 +66,8 @@ function frameSetup(rnd: NetworkRenderer, cam: Camera, time: number, zoom: numbe
   // single track (T-3540) either side of its line. As STROKE_VS draws them, lines and tram track narrower.
   const ls = laneState(zoom), wl = wLine / dpr, lt = ls.share * ls.gap;
   const cover = (tram: boolean) => {
-    const tw = tram ? TRAM_WIDTH : 1, kS = tram ? 1 : SINGLE_WIDTH + (1 - SINGLE_WIDTH) * ls.grow, kD = tram ? 1 : DOUBLE_WIDTH + (1 - DOUBLE_WIDTH) * ls.grow;
-    const core = wl * tw * kD, d = 0.5 * (core + ls.grow * Math.max(0, ls.gap + lt * tw - core)) + ring;
+    const tw = tram ? TRAM_WIDTH : 1, kS = tram ? 1 : SINGLE_WIDTH + (1 - SINGLE_WIDTH) * ls.grow;
+    const core = wl * tw * kS, d = 0.5 * (core + ls.grow * Math.max(0, ls.gap + lt * tw - core)) + ring;
     return { single: 0.5 * Math.max(wl * tw * kS, lt * tw) + ring, inner: (1 - ls.t) * d, outer: d };
   };
   const cr = cover(false), ct = cover(true);

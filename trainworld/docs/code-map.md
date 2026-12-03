@@ -325,7 +325,7 @@ Generated WASM glue: `src/wasm/track/`, `src/wasm/demand/`.
 - `mapView.ts`, `basemap.ts`, `openMapTiles.ts`, `styleReady.ts`, `moving.ts`: MapLibre map, Positron repaint, mirrors, context-loss guard, move throttle
 - `overlay.ts`, `gl.ts`: WebGL2 overlay canvas, frame loop, flat/globe projection
 - `webgl2.ts`, `graphicsInfo.ts`, `wasmSimd.ts`, `canvasRead.ts`: capability checks and PNG fallback
-- `renderer.ts`, `rendererParts.ts`, `rendererDraw.ts`, `rendererShaders.ts`, `rendererStrokes.ts`, `rendererSelect.ts`, `rendererHidden.ts`, `rendererTrains.ts`: WebGL2 track/station/train renderer, passes, shaders, strokes, selection/picking, visibility, train tables/trips
+- `renderer.ts`, `rendererParts.ts`, `rendererDraw.ts`, `rendererShaders.ts`, `rendererStrokes.ts`, `rendererSelect.ts`, `rendererHidden.ts`, `rendererTrains.ts`: WebGL2 track/station/train renderer, passes, shaders, strokes, selection/picking, visibility, train tables/trips (test: `strokeWidth.test.ts`, built stroke widths run from `STROKE_VS` itself)
 - `strokeSlots.ts`, `strokeCache.ts`, `strokeLod.ts`, `strokeGather.ts`, `strokePost.ts`: GPU stroke slots, cache, LOD, gather, incremental posting
 - `stationCull.ts`, `trainCull.ts`: viewport culling and gather VAOs for stations, platforms, bridges, connectors and trains; spatial `stationAt()` picking
 - `network.ts`: worker buffer builder and `NetPatch` merge

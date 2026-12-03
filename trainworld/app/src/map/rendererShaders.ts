@@ -241,12 +241,12 @@ void main() {
   bool bpShape = bpTrack || bpLine || ghost;
   // T-4704, T-5068: one track of a piece drawn track by track: ghost/bp track takes double's width
   // scale and pixel floor far out (never single's), so neighbouring tracks meet smoothly around G = 4 px.
-  // T-5235: line strokes on multi-track pieces and crossovers also take double's width scale zoomed out.
-  // T-5130, T-5265: built track draws single, double and multi-track pieces at single track's width
-  // scale and floor, parting down to where the tracks touch (eachCore) so single branches and bundles match.
+  // T-5130, T-5265: every built rail stroke, bare track or line, takes single track's width scale whatever
+  // its piece's track count, so in every view a line or track keeps one width from single onto double,
+  // a bundle or a crossover (only its tracks' spacing G widens a bundle).
   bool bareOpen = u_kind == 0 && !bpShape && !ghost && !turnback && !split && !busway;
   bool member = (flags & ${F_MEMBER}) != 0 && ((u_kind == 0 && (ghost || !placement)) || u_kind == 1);
-  float lfd = bareOpen ? 0.0 : (member ? 1.0 : lfw);
+  float lfd = bpShape ? (member ? 1.0 : lfw) : busway ? lfw : 0.0;
   float lt = (blueprint && !placement) || ghost ? u_lanes.w : u_width.z * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0);
   float tw = tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0;
   // (T-3580: a line's Traffic view width is its riders' alone, the same on single and double track)
