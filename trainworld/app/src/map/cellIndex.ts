@@ -107,6 +107,7 @@ class CellIndex {
 /** T-4284: a renumbering of items as runs, (from, count, to) triples ascending by `from`: item `from + k` is now
  * `to + k`, an item in no run gone. An edit's costs its runs, never a pass over every item. */
 type RunMap = Int32Array;
+const EMPTY_I32 = new Int32Array(0);
 /** item `i`'s number through `m`, -1 when it went */
 function mapItem(m: RunMap, i: number): number {
   let lo = 0, hi = m.length / 3;
@@ -117,27 +118,81 @@ function mapItem(m: RunMap, i: number): number {
 }
 /** `a` then `b`: an item's number through both */
 function composeRuns(a: RunMap, b: RunMap): RunMap {
-  const out: number[] = [], nb = b.length / 3;
+  if (!a.length || !b.length) return EMPTY_I32;
+  const nb = b.length / 3;
+  let cap = Math.max(a.length, b.length, 12);
+  let out = new Int32Array(cap), len = 0;
+  let lastJ = 0, prevEnd = 0;
   for (let k = 0; k < a.length; k += 3) {
     const from = a[k], n = a[k + 1], mid = a[k + 2];
     // the runs of `b` over [mid, mid + n): the first that ends past mid, then on while they start before its end
-    let lo = 0, hi = nb;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (b[m * 3] + b[m * 3 + 1] <= mid) lo = m + 1; else hi = m; }
-    for (let j = lo; j < nb && b[j * 3] < mid + n; j++) {
+    let lo: number;
+    if (mid >= prevEnd) {
+      if (lastJ >= nb || b[lastJ * 3] + b[lastJ * 3 + 1] > mid) lo = lastJ;
+      else if (lastJ + 1 < nb && b[(lastJ + 1) * 3] + b[(lastJ + 1) * 3 + 1] > mid) lo = lastJ + 1;
+      else {
+        lo = lastJ + 1;
+        let hi = nb;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (b[m * 3] + b[m * 3 + 1] <= mid) lo = m + 1; else hi = m; }
+      }
+    } else {
+      lo = 0;
+      let hi = nb;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (b[m * 3] + b[m * 3 + 1] <= mid) lo = m + 1; else hi = m; }
+    }
+    let j = lo;
+    for (; j < nb && b[j * 3] < mid + n; j++) {
       const s = Math.max(mid, b[j * 3]), e = Math.min(mid + n, b[j * 3] + b[j * 3 + 1]);
       if (s >= e) continue;
-      const f = from + (s - mid), t = b[j * 3 + 2] + (s - b[j * 3]), c = e - s, q = out.length - 3;
+      const f = from + (s - mid), t = b[j * 3 + 2] + (s - b[j * 3]), c = e - s, q = len - 3;
       // (a run that goes on where the last ended, both ways, extends it)
       if (q >= 0 && out[q] + out[q + 1] === f && out[q + 2] + out[q + 1] === t) out[q + 1] += c;
-      else out.push(f, c, t);
+      else {
+        if (len + 3 > cap) {
+          cap *= 2;
+          const next = new Int32Array(cap);
+          next.set(out);
+          out = next;
+        }
+        out[len] = f;
+        out[len + 1] = c;
+        out[len + 2] = t;
+        len += 3;
+      }
     }
+    lastJ = j > lo ? j - 1 : lo;
+    prevEnd = mid + n;
   }
-  return Int32Array.from(out);
+  return len === 0 ? EMPTY_I32 : len * 2 < cap ? out.slice(0, len) : out.subarray(0, len);
+}
+/** Renumber `ids` through `step` into a new array (-1 where gone) and count live items. */
+function mapIds(ids: Int32Array, step: RunMap): { ids: Int32Array; live: number } {
+  const out = new Int32Array(ids.length), nr = step.length / 3;
+  let live = 0, rFrom = 0, rEnd = 0, rTo = 0;
+  for (let k = 0; k < ids.length; k++) {
+    const id = ids[k];
+    if (id < 0) { out[k] = -1; continue; }
+    if (id >= rFrom && id < rEnd) { out[k] = rTo + (id - rFrom); live++; continue; }
+    let lo = 0, hi = nr;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (step[mid * 3] <= id) lo = mid + 1; else hi = mid; }
+    if (lo > 0) {
+      const p = (lo - 1) * 3, f = step[p], e = f + step[p + 1];
+      if (id < e) {
+        rFrom = f;
+        rEnd = e;
+        rTo = step[p + 2];
+        out[k] = rTo + (id - f);
+        live++;
+        continue;
+      }
+    }
+    out[k] = -1;
+  }
+  return { ids: out, live };
 }
 
-/** Items added over edits, in a small grid of their own: `ids` their numbers in the set it was made for, `map` (null: that
- * set is the newest) those numbers' in the newest. */
-interface Extra { grid: CellIndex; ids: Int32Array; map: RunMap | null }
+/** Items added over edits, in a small grid of their own: `ids` their current numbers (-1 if gone), `live` how many remain. */
+interface Extra { grid: CellIndex; ids: Int32Array; live: number }
 /** A grid carried over edits (T-1030): an older grid with its items renumbered (`map`, T-4284 as runs), and small grids of
  * the items added since: T-4284 stage 5, one an edit (its own new items), merged into one past `EXTRAS_MAX`, so an edit's
  * carry costs its own items rather than every item added since the older grid was built. */
@@ -150,9 +205,9 @@ class PatchedIndex {
       if (j >= 0) take(j);
     });
     for (const e of this.extras) {
-      const ids = e.ids, em = e.map;
+      const ids = e.ids;
       e.grid.near(x, y, reach, (k) => {
-        const j = em ? mapItem(em, ids[k]) : ids[k];
+        const j = ids[k];
         if (j >= 0) take(j);
       });
     }
@@ -177,7 +232,8 @@ interface CarriedFrom {
   itemBox?: (i: number, out: Float64Array, at: number) => void;
   /** the old items' new numbers (`RunMap`), and the new items, worked out when first needed */
   step?: RunMap;
-  fresh?: number[];
+  fresh?: Int32Array;
+  tooMany?: boolean;
 }
 
 /** The CellIndex levels of one set of boxes (`box()` gives them), each built in idle time once a
@@ -212,6 +268,15 @@ export class CellLevels {
     if (had || !this.from) return null;
     const g = this.carry(L);
     if (g) this.levels[L] = g;
+    if (this.from.tooMany) this.from = null;
+    else {
+      let more = false;
+      for (let k = 0; k < CELL_SIDES.length; k++) {
+        const og = this.from.old.levels[k];
+        if (og && og !== "asked" && !this.levels[k]) { more = true; break; }
+      }
+      if (!more) this.from = null;
+    }
     return g;
   }
 
@@ -226,7 +291,7 @@ export class CellLevels {
     // edits with no query between: the older set's levels are carried now, so only one older set
     // (and its boxes) is ever held
     if (old.from) {
-      for (let L = 0; L < CELL_SIDES.length; L++) if (old.from.old.levels[L] instanceof CellIndex || old.from.old.levels[L] instanceof PatchedIndex) old.level(L);
+      for (let L = 0; L < CELL_SIDES.length; L++) if (old.from && (old.from.old.levels[L] instanceof CellIndex || old.from.old.levels[L] instanceof PatchedIndex)) old.level(L);
       old.from = null;
     }
     if (old.levels.some((g) => g && g !== "asked")) out.from = { old, runs, itemBox };
@@ -235,46 +300,92 @@ export class CellLevels {
 
   private carry(L: number): Grid | null {
     const f = this.from!;
+    if (f.tooMany) return null;
     const g = f.old.levels[L];
     if (!g || g === "asked") return null;
+    const maxAdd = Math.max(4096, this.count / 8);
     if (!f.step) {
-      const kept: [number, number, number][] = [], fresh: number[] = [], r = f.runs;
-      let added = 0;
+      const r = f.runs;
+      let keptRuns = 0, added = 0, prevFrom = -1, sorted = true;
       for (let k = 0; k < r.length; k += 3) {
-        const start = r[k], n = r[k + 1], from = r[k + 2];
-        if (from >= 0) kept.push([from, n, start]);
-        else if ((added += n) <= Math.max(4096, this.count / 8)) for (let j = 0; j < n; j++) fresh.push(start + j);
+        const n = r[k + 1], from = r[k + 2];
+        if (from >= 0) {
+          if (from < prevFrom) sorted = false;
+          prevFrom = from;
+          keptRuns++;
+        } else {
+          added += n;
+        }
       }
-      kept.sort((a, b) => a[0] - b[0]);
-      f.step = Int32Array.from(kept.flat());
-      // (more new items than a carry takes: no level is carried)
-      f.fresh = added <= Math.max(4096, this.count / 8) ? fresh : undefined;
+      if (added > maxAdd) { f.tooMany = true; return null; }
+      const step = new Int32Array(keptRuns * 3);
+      if (sorted) {
+        for (let k = 0, p = 0; k < r.length; k += 3) {
+          const from = r[k + 2];
+          if (from >= 0) { step[p] = from; step[p + 1] = r[k + 1]; step[p + 2] = r[k]; p += 3; }
+        }
+      } else {
+        const idx = new Int32Array(keptRuns);
+        for (let k = 0, p = 0; k < r.length; k += 3) if (r[k + 2] >= 0) idx[p++] = k;
+        idx.sort((a, b) => r[a + 2] - r[b + 2]);
+        for (let i = 0, p = 0; i < keptRuns; i++, p += 3) {
+          const k = idx[i];
+          step[p] = r[k + 2]; step[p + 1] = r[k + 1]; step[p + 2] = r[k];
+        }
+      }
+      const fresh = added ? new Int32Array(added) : EMPTY_I32;
+      if (added) {
+        for (let k = 0, p = 0; k < r.length; k += 3) {
+          if (r[k + 2] < 0) for (let start = r[k], end = start + r[k + 1]; start < end; start++) fresh[p++] = start;
+        }
+      }
+      f.step = step;
+      f.fresh = fresh;
     }
-    const step = f.step, fresh = f.fresh;
-    if (!fresh) return null;
+    const step = f.step, fresh = f.fresh!;
     const base = g instanceof PatchedIndex ? g.base : g;
     const map = g instanceof PatchedIndex ? composeRuns(g.map, step) : step;
     if (map.length / 3 > RUNS_MAX) return null;
+    let extras: Extra[] = [];
+    if (g instanceof PatchedIndex) {
+      for (const e of g.extras) {
+        const mapped = mapIds(e.ids, step);
+        if (mapped.live > 0) extras.push({ grid: e.grid, ids: mapped.ids, live: mapped.live });
+      }
+    }
     const all = f.itemBox ? null : (this.boxes ??= this.box());
     // a grid of items by their numbers in this set
-    const gridOf = (ids: ArrayLike<number>): Extra => {
-      const b = new Float64Array(ids.length * 4);
+    const gridOf = (ids: Int32Array): Extra => {
+      const b = all ? (all instanceof Float32Array ? new Float32Array(ids.length * 4) : new Float64Array(ids.length * 4)) : new Float64Array(ids.length * 4);
       for (let k = 0; k < ids.length; k++) {
-        if (all) for (let c = 0; c < 4; c++) b[k * 4 + c] = all[ids[k] * 4 + c];
-        else f.itemBox!(ids[k], b, k * 4);
+        if (all) {
+          const src = ids[k] * 4, dst = k * 4;
+          b[dst] = all[src]; b[dst + 1] = all[src + 1]; b[dst + 2] = all[src + 2]; b[dst + 3] = all[src + 3];
+        } else {
+          f.itemBox!(ids[k], b as Float64Array, k * 4);
+        }
       }
-      return { grid: new CellIndex(b, ids.length, CELL_SIDES[L]), ids: Int32Array.from(ids), map: null };
+      return { grid: new CellIndex(b, ids.length, CELL_SIDES[L]), ids, live: ids.length };
     };
-    let extras: Extra[] = g instanceof PatchedIndex ? g.extras.map((e) => ({ grid: e.grid, ids: e.ids, map: e.map ? composeRuns(e.map, step) : step })) : [];
-    if (fresh.length) extras.push(gridOf(fresh));
-    if (extras.length > EXTRAS_MAX) {
-      const ids: number[] = [];
-      for (const e of extras) for (const i of e.ids) { const j = e.map ? mapItem(e.map, i) : i; if (j >= 0) ids.push(j); }
-      extras = ids.length ? [gridOf(ids)] : [];
+    if (extras.length + (fresh.length ? 1 : 0) > EXTRAS_MAX) {
+      let totalLive = fresh.length;
+      for (const e of extras) totalLive += e.live;
+      if (totalLive > maxAdd) return null;
+      if (totalLive) {
+        const ids = new Int32Array(totalLive);
+        let p = 0;
+        for (const e of extras) for (let k = 0; k < e.ids.length; k++) { const j = e.ids[k]; if (j >= 0) ids[p++] = j; }
+        ids.set(fresh, p);
+        extras = [gridOf(ids)];
+      } else {
+        extras = [];
+      }
+    } else {
+      let totalSlots = fresh.length;
+      for (const e of extras) totalSlots += e.ids.length;
+      if (totalSlots > maxAdd) return null;
+      if (fresh.length) extras.push(gridOf(fresh));
     }
-    let added = 0;
-    for (const e of extras) added += e.ids.length;
-    if (added > Math.max(4096, this.count / 8)) return null;
     return new PatchedIndex(base, map, extras);
   }
 
