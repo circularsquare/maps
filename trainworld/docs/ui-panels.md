@@ -1536,7 +1536,7 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   past midnight "20-1"), typed in whole hours; the game's, or the line's own once it has its own periods. Hours that
   leave a row under two hours (high on three rows under six) are refused: the box shakes with the refusal's knock
   and a red line under the row says "2 hours at least" for five seconds. The row now (bold) and the names' hovers
-  follow the hours; the window's left side is 330 px wide, 430 px for a rail line's (its Offset column). **Offset**
+  follow the hours; the window's left side is 330 px wide, 430 px while a rail line's Offset column is shown. **Offset**
   (T-3742): a rail line's last column, a stepper in each Weekdays and Weekends row, hidden until the icon button (two opposite arrows) in the "Set by" header turns it on (hovers "Show offsets", "Hide offsets"; kept per player in `display.scheduleOffsets`, off by default) (T-4510) ("+4 min", "−1m15s", "0 min", grey while the
   row is not held; clicking the value opens a box for typing an offset in seconds, `m:ss`, or `1m30s`/`4 min`, T-5129); minus "1 min earlier", plus "1 min later", each with "Shift-click for 15 s, Ctrl-click for 10
   min" (track-and-service.md 6.3 "Departures"); past half the row's headway "Half a headway at most", refused with the

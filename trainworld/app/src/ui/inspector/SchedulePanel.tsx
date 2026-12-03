@@ -320,9 +320,10 @@ function LineBody({ l, st, daily }: { l: LineInput; st: LineStats; daily: DailyS
   const { links, related } = useRelated(l, st, useChartLinks(l, st));
   const any = related.length > 0 || (!!links && (links.shared.size > 0 || links.passes.length > 0));
   const viewingWeekend = dayViewRow(l, st) === 1;
+  const showOffsets = !daily.isDaily && display.value.scheduleOffsets;
   return (
     <div class="sp-body">
-      <div class="sp-left sp-nudge">
+      <div class={"sp-left" + (showOffsets ? " sp-nudge" : "")}>
         {daily.isDaily
           ? <ExactControls l={l} daily={daily} viewingWeekend={viewingWeekend} />
           : <Schedule l={l} st={st} period={periodAt(lineSeconds(st))} limits={limits} restLimits={restLimits} crowd={periods} label={t("schedulePanel.setBy")} weekends hours nudge above={<Periods l={l} st={st} />} />}
