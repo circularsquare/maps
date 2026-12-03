@@ -2125,6 +2125,7 @@
   "crowdingPanel.dayWeekend": "Weekend",
   "crowdingPanel.dayWorst": "Worst",
   "crowdingPanel.timeCurrent": "Current",
+  "crowdingPanel.timeAll": "All",
   "crowdingPanel.timeWorst": "Worst",
   "crowdingPanel.stationsRow": "Stations",
   "crowdingPanel.waitingRow": "Waiting now",

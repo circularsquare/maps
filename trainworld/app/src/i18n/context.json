@@ -2100,6 +2100,7 @@
   "crowdingPanel.dayWeekend": "Day filter option in the Line crowding and upgrades panel: weekends (busier of Saturday and Sunday).",
   "crowdingPanel.dayWorst": "Day filter option in the Line crowding and upgrades panel: busiest across weekday and weekend.",
   "crowdingPanel.timeCurrent": "Time filter option in the Line crowding and upgrades panel: the line's current local hour (default).",
+  "crowdingPanel.timeAll": "Time filter option in the Line crowding and upgrades panel: show all five time-of-day periods stacked vertically.",
   "crowdingPanel.timeWorst": "Time filter option in the Line crowding and upgrades panel: each segment's busiest hour of the day.",
   "crowdingPanel.stationsRow": "Sticky left row label for the station names row in the Line crowding and upgrades panel.",
   "crowdingPanel.waitingRow": "Sticky left row label for the currently waiting riders row in the Line crowding and upgrades panel.",

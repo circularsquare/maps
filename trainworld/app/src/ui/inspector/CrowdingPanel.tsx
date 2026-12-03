@@ -36,7 +36,8 @@ import { carsText } from "./schedule";
 import { scheduleShown } from "./SchedulePanel";
 
 export type DayChoice = "current" | "weekday" | "weekend";
-export type IntervalChoice = "current" | 0 | 1 | 2 | 3 | 4;
+export type SingleInterval = "current" | 0 | 1 | 2 | 3 | 4;
+export type IntervalChoice = SingleInterval | "all";
 
 export interface CrowdingShown {
   line: string;
@@ -110,7 +111,7 @@ function parseFollow(d: Float64Array): Map<string, FollowSeg> {
 
 const formatHour = (h: number) => `${String(((h % 24) + 24) % 24).padStart(2, "0")}:00`;
 
-function hoursFor(interval: IntervalChoice, localHour: number): number[] {
+function hoursFor(interval: SingleInterval, localHour: number): number[] {
   if (interval === "current") return [localHour];
   const p = PERIODS[interval];
   const out: number[] = [];
@@ -162,7 +163,7 @@ function aggregateSeg(
   run: number,
   stretch: number,
   hours: number[],
-  interval: IntervalChoice,
+  interval: SingleInterval,
   fallbackCap: { rated: number; crush: number },
 ): SegCell {
   let bestRiders = -1;
@@ -282,14 +283,16 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     return out;
   }, [d0, d1, d2, q0Day, day]);
 
-  // T-2198 following loss segments (rail/tram only).
+  // T-2198 following loss segments (rail/tram only). In All view, query all five periods; otherwise only the shown period.
   const followPeriod = typeof interval === "number" ? interval : currentPeriod;
   const followWeekend = day === "weekend" || (day === "current" && currentDayKind >= 1);
-  const followMap = useClockQuery(
-    running && !st.bus ? { what: "lineFollowSegments", line: l.num, period: followPeriod, weekend: followWeekend } : null,
-    [l.num, w.version, followPeriod, followWeekend, running, !!st.bus],
-    parseFollow,
-  );
+  const needFollow = (p: number) => running && !st.bus && (interval === "all" || followPeriod === p);
+  const f0 = useClockQuery(needFollow(0) ? { what: "lineFollowSegments", line: l.num, period: 0, weekend: followWeekend } : null, [l.num, w.version, followWeekend, needFollow(0)], parseFollow);
+  const f1 = useClockQuery(needFollow(1) ? { what: "lineFollowSegments", line: l.num, period: 1, weekend: followWeekend } : null, [l.num, w.version, followWeekend, needFollow(1)], parseFollow);
+  const f2 = useClockQuery(needFollow(2) ? { what: "lineFollowSegments", line: l.num, period: 2, weekend: followWeekend } : null, [l.num, w.version, followWeekend, needFollow(2)], parseFollow);
+  const f3 = useClockQuery(needFollow(3) ? { what: "lineFollowSegments", line: l.num, period: 3, weekend: followWeekend } : null, [l.num, w.version, followWeekend, needFollow(3)], parseFollow);
+  const f4 = useClockQuery(needFollow(4) ? { what: "lineFollowSegments", line: l.num, period: 4, weekend: followWeekend } : null, [l.num, w.version, followWeekend, needFollow(4)], parseFollow);
+  const followMaps = [f0, f1, f2, f3, f4];
 
   // T-5144: related lines (parallel + crossing) matching main stops view with "show other lines" on.
   const relAnswer = useClockQuery(
@@ -462,7 +465,6 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   }, [initial.line, initial.stretch]);
 
   const cap = capacity(vehicleCars(st));
-  const hours = hoursFor(interval, localHour);
 
   const leftEndName = columns[0]?.name ?? "";
   const rightEndName = columns[columns.length - 1]?.name ?? "";
@@ -479,6 +481,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
 
   const timeOptions: [IntervalChoice, preact.ComponentChildren][] = [
     ["current", t("crowdingPanel.timeCurrent")],
+    ["all", t("crowdingPanel.timeAll")],
     ...PERIODS.map((_, i) => {
       const Ic = PERIOD_ICONS[i];
       return [i as IntervalChoice, <Ic />] as [IntervalChoice, preact.ComponentChildren];
@@ -491,7 +494,15 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
   const timeHint = (v: IntervalChoice) => interval === "current" && v === currentPeriod;
 
   // Segment hover builder.
-  const segTip = (segIdx: number, run: number, fromName: string, toName: string, cell: SegCell): string => {
+  const segTip = (
+    segIdx: number,
+    run: number,
+    fromName: string,
+    toName: string,
+    cell: SegCell,
+    barInterval: SingleInterval,
+    fMap: Map<string, FollowSeg> | null | undefined,
+  ): string => {
     const lines: string[] = [`${fromName} → ${toName}`];
     if (!cell.hasData || cell.riders < 0.5) {
       lines.push(t("crowdingPanel.noService", { vehicle }));
@@ -502,7 +513,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
       const pctStr = tNumber(pct);
       if (day === "weekend") {
         lines.push(t("crowdingPanel.segLoadDayAt", { riders, rated, pct: pctStr, day: DAY_KIND_NAME[cell.peakDay], time: formatHour(cell.peakHour) }));
-      } else if (interval === "current") {
+      } else if (barInterval === "current") {
         lines.push(t("crowdingPanel.segLoad", { riders, rated, pct: pctStr }));
       } else {
         lines.push(t("crowdingPanel.segLoadAt", { riders, rated, pct: pctStr, time: formatHour(cell.peakHour) }));
@@ -514,7 +525,7 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
         lines.push(t("crowdingPanel.segLeftBehind", { count: tNumber(Math.round(cell.leftBehind)) }));
       }
     }
-    const follow = followMap?.get(`${run}:${segIdx}`);
+    const follow = fMap?.get(`${run}:${segIdx}`);
     if (follow && follow.delayS >= 0.5) {
       const leaderName = !follow.multiple && follow.leaders.length === 1 ? byLineNum.get(follow.leaders[0])?.name : undefined;
       lines.push(
@@ -550,38 +561,79 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
     if (o) crowdingShown.value = { line: o.id, day, interval };
   };
 
-  const renderBarRow = (run: number, dirLabel: string, reverse: boolean) => (
-    <>
-      <div class="cp-sticky cp-row-label cp-dir-label" data-tip={dirLabel}>
-        <span class="cp-dir-text">{dirLabel}</span>
+  const fwdFull = !twoWay && isLoop ? t("crowdingPanel.loopDir") : `→ ${rightEndName}`;
+  const revFull = `← ${leftEndName}`;
+  const fwdShort = !twoWay && isLoop ? "↻" : "→";
+  const revShort = "←";
+
+  const renderSegBar = (
+    c: number,
+    run: number,
+    reverse: boolean,
+    barHours: number[],
+    barInterval: SingleInterval,
+    fMap: Map<string, FollowSeg> | null | undefined,
+    rowKey: string,
+  ) => {
+    const segIdx = flip ? n - 2 - c : c;
+    const fromName = reverse ? columns[c + 1].name : columns[c].name;
+    const toName = reverse ? columns[c].name : columns[c + 1].name;
+    const cell = aggregateSeg(sources, run, segIdx, barHours, barInterval, cap);
+    const ratio = cell.rated > 0 ? cell.riders / cell.rated : 0;
+    const active = cell.hasData && cell.riders >= 0.5;
+    const bg = active ? crowdColour(ratio) : undefined;
+    const follow = fMap?.get(`${run}:${segIdx}`);
+    const hasLoss = !!follow && follow.delayS >= 0.5;
+    return (
+      <div
+        key={`bar-${rowKey}-${run}-${c}`}
+        class={"cp-seg-bar" + (active ? " active" : "") + (hasLoss ? " loss" : "")}
+        data-seg={segIdx}
+        style={bg ? { background: bg } : undefined}
+        data-tip={segTip(segIdx, run, fromName, toName, cell, barInterval, fMap)}
+      >
+        {hasLoss && <span class="cp-loss-pip" aria-hidden="true" />}
       </div>
-      <div class="cp-bar-pad" />
-      {Array.from({ length: sCount }, (_, c) => {
-        const segIdx = flip ? n - 2 - c : c;
-        const fromName = reverse ? columns[c + 1].name : columns[c].name;
-        const toName = reverse ? columns[c].name : columns[c + 1].name;
-        const cell = aggregateSeg(sources, run, segIdx, hours, interval, cap);
-        const ratio = cell.rated > 0 ? cell.riders / cell.rated : 0;
-        const active = cell.hasData && cell.riders >= 0.5;
-        const bg = active ? crowdColour(ratio) : undefined;
-        const follow = followMap?.get(`${run}:${segIdx}`);
-        const hasLoss = !!follow && follow.delayS >= 0.5;
-        return (
-          <div
-            key={`bar-seg-${run}-${c}`}
-            class={"cp-seg-bar" + (active ? " active" : "") + (hasLoss ? " loss" : "")}
-            data-seg={segIdx}
-            style={bg ? { background: bg } : undefined}
-            data-tip={segTip(segIdx, run, fromName, toName, cell)}
-          >
-            {hasLoss && <span class="cp-loss-pip" aria-hidden="true" />}
+    );
+  };
+
+  const renderBarPair = (barInterval: SingleInterval, periodIdx?: number) => {
+    const barHours = hoursFor(barInterval, localHour);
+    const fMap = followMaps[typeof barInterval === "number" ? barInterval : currentPeriod];
+    const rowKey = periodIdx !== undefined ? `p${periodIdx}` : "s";
+    const shortDirs = periodIdx !== undefined && periodIdx > 0;
+    const Ic = periodIdx !== undefined ? PERIOD_ICONS[periodIdx] : null;
+    const isNow = periodIdx !== undefined && periodIdx === currentPeriod;
+    const periodTip = periodIdx !== undefined ? `${PERIODS[periodIdx].name}\n${hourSpan(PERIODS[periodIdx].from, PERIODS[periodIdx].to)}` : undefined;
+    return (
+      <>
+        <div class={"cp-sticky cp-row-label cp-dir-pair" + (periodIdx !== undefined ? " cp-all-row" : "")}>
+          {Ic && (
+            <span
+              class={"cp-period-badge" + (isNow ? " now" : "")}
+              data-tip={periodTip}
+              aria-label={PERIODS[periodIdx!].name}
+            >
+              <Ic />
+            </span>
+          )}
+          <span class="cp-dir-stack">
+            <span class="cp-dir-text" data-tip={fwdFull}>{shortDirs ? fwdShort : fwdFull}</span>
+            {twoWay && <span class="cp-dir-text" data-tip={revFull}>{shortDirs ? revShort : revFull}</span>}
+          </span>
+        </div>
+        <div class="cp-bar-pad" />
+        {Array.from({ length: sCount }, (_, c) => (
+          <div key={`pair-${rowKey}-${c}`} class="cp-seg-pair">
+            {renderSegBar(c, dirForwardRun, false, barHours, barInterval, fMap, rowKey)}
+            {twoWay && renderSegBar(c, dirReverseRun, true, barHours, barInterval, fMap, rowKey)}
           </div>
-        );
-      })}
-      <div class="cp-bar-pad" />
-      <div class="cp-gap" />
-    </>
-  );
+        ))}
+        <div class="cp-bar-pad" />
+        <div class="cp-gap" />
+      </>
+    );
+  };
 
   const svgW = totalColW + TAIL_W;
   const minSvgH = 32;
@@ -620,8 +672,9 @@ function CrowdingBody({ w, l, st, initial }: { w: WorldView; l: LineInput; st: L
       <div class="cp-scroll" ref={scrollRef}>
         <div class="cp-grid" style={gridStyle}>
           {/* Row A: Segment crowding bars */}
-          {renderBarRow(dirForwardRun, !twoWay && isLoop ? t("crowdingPanel.loopDir") : `→ ${rightEndName}`, false)}
-          {twoWay && renderBarRow(dirReverseRun, `← ${leftEndName}`, true)}
+          {interval === "all"
+            ? PERIODS.map((_, p) => renderBarPair(p as SingleInterval, p))
+            : renderBarPair(interval)}
 
           {/* Row B: Continuous track line + cross & parallel lines + station bubbles with waiting pie chart */}
           <div class="cp-sticky cp-row-label"><span class="cp-dir-text">{t("crowdingPanel.stationsRow")}</span></div>
