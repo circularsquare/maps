@@ -365,7 +365,7 @@ fn reads_after_a_station_at_a_joint_of_running_track_answer_before_the_settle() 
     assert!(a.w.svc.lines[l as usize].stale(&a.w.net), "its runs name track the station took away");
     let _ = a.take_changed_lines();
     let none = vec![u32::MAX; a.w.net.node_count()];
-    assert!(a.line_stretch_speeds(l).is_empty() && a.line_related(l, &none).is_empty() && a.passing_spots(l).is_empty());
+    assert!(a.line_stretch_speeds(l).is_empty() && a.line_related(l, &none).is_empty());
     assert!(a.w.net.lines_on_edge(u32::MAX).is_empty());
     assert!(a.settle_owed());
     assert!(!a.w.svc.lines[l as usize].stale(&a.w.net));

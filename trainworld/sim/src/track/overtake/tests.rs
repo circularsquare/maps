@@ -298,42 +298,6 @@ fn passing_tracks_price() {
     assert!((upgrades::price(upgrades::TERMINAL, Lv::of(0), false, HighSpeed) - 37.5).abs() < 1e-9);
 }
 
-/// T-2231: the line button's stations: the local's stops strictly inside the shared stretch, from
-/// either line's side, less those with passing tracks.
-#[test]
-fn passing_spots_are_the_slower_lines_stops_inside() {
-    let (mut w, n, local, express) = shinkansen();
-    assert_eq!(passing_spots(&w.net, &w.svc.lines, express), n[1..6].to_vec());
-    assert_eq!(passing_spots(&w.net, &w.svc.lines, local), n[1..6].to_vec());
-    set_passing(&mut w, &[n[2], n[4]], true);
-    assert_eq!(passing_spots(&w.net, &w.svc.lines, express), vec![n[1], n[3], n[5]]);
-    set_passing(&mut w, &[n[1], n[3], n[5]], true);
-    assert!(passing_spots(&w.net, &w.svc.lines, express).is_empty());
-    // a line on its own track has none
-    let q = [node(&mut w, 0.0, 5000.0, 0), node(&mut w, 30_000.0, 5000.0, 0)];
-    super::super::tests::edge(&mut w, q[0], q[1], &[], 0).unwrap();
-    for &x in &q {
-        station(&mut w, x, 200);
-    }
-    let alone = line(&mut w, &q, [6.0, 0.0, 0.0]);
-    assert!(passing_spots(&w.net, &w.svc.lines, alone).is_empty());
-}
-
-/// T-3964: a joined station is named once, by its first stop node on the line, so its price (every stop node's) is
-/// counted once; none with a one-track stop node is named, as passing tracks are refused there.
-#[test]
-fn passing_spots_name_a_joined_station_once() {
-    let (mut w, n, _, express) = shinkansen();
-    let join = |w: &mut TrackWorld, node: u32, to: u32, one: u8| {
-        let d = w.net.station_data(node).unwrap();
-        w.apply(Op::Station { node, data: Some(crate::track::net::StationData { id: w.net.station_of(to), one, ..d }) }).unwrap();
-    };
-    join(&mut w, n[2], n[1], 0);
-    assert_eq!(passing_spots(&w.net, &w.svc.lines, express), vec![n[1], n[3], n[4], n[5]]);
-    join(&mut w, n[4], n[3], 1);
-    assert_eq!(passing_spots(&w.net, &w.svc.lines, express), vec![n[1], n[5]]);
-}
-
 /// T-3238: a local with two trains behind an express too frequent for it ever to get clear before
 /// the next passing station. It once waited out its whole headway at each of five passing stations,
 /// so its round trip grew with its headway, no rate fitted its fleet, and the settle halved its
@@ -480,23 +444,20 @@ fn passing_tracks_where_express_never_catches_local_change_nothing() {
 }
 
 /// T-3972: on constructed track, adding passing tracks puts them in the blueprint and immediately stops re-offering
-/// them in the line panel, `passing_cost`, and `add_passing_tracks`; after Construct, the local stops on the outer
+/// them in `passing_cost` and `add_passing_tracks`; after Construct, the local stops on the outer
 /// platform track while the express stays on the inner through track.
 #[test]
 fn passing_tracks_not_reoffered_and_local_moves_to_outer() {
     let (w, n, local, express) = shinkansen();
     let mut a = crate::track::wasm::TrackApi::of_world(w);
     let mid = n[2];
-    assert!(a.passing_spots(express).contains(&mid), "offered before");
     assert!(a.passing_cost(&[mid]).is_finite());
     assert_eq!(a.add_passing_tracks(&[mid]), 0, "{}", a.issue_text());
     assert_eq!(a.station_passing_state(mid), 1, "planned in blueprint");
-    assert!(!a.passing_spots(express).contains(&mid), "not re-offered in line panel while planned");
     assert!(a.passing_cost(&[mid]).is_nan(), "passing_cost NaN while planned");
     assert_ne!(a.add_passing_tracks(&[mid]), 0, "second click refused while planned");
     assert_eq!(a.construct_all(), 0, "{}", a.issue_text());
     assert_eq!(a.station_passing_state(mid), 2, "built after Construct");
-    assert!(!a.passing_spots(express).contains(&mid), "not re-offered after Construct");
     assert!(a.passing_cost(&[mid]).is_nan(), "passing_cost NaN after Construct");
     // local and express arrive at mid on different tracks (local on outer, express on inner)
     let track_at = |l: u32| a.w.net.line_path(l).iter().find(|&&p| a.w.net.path_nodes(p).1 == mid).and_then(|&p| a.w.net.track_of(p));
@@ -773,13 +734,12 @@ fn t4858_hand_drawn_separate_siding_overtakes_as_drawn() {
     let mut w = a.w;
     crate::track::tests::terminals_at_dead_ends(&mut w);
     let _local = headway_line(&mut w, &local_stops, [6.0, 6.0, 0.0]);
-    let express = headway_line(&mut w, &[na, ng], [10.0, 6.0, 0.0]);
+    let _express = headway_line(&mut w, &[na, ng], [10.0, 6.0, 0.0]);
     let cap = &w.svc.cap;
     let has_wait = (0..cap.res.len()).any(|r| cap.wire_kind(r) == 13 && cap.res[r].node == b_side);
     assert!(has_wait, "separate-piece passing siding at b_side must produce a passing wait resource");
     let waits: f64 = w.svc.lines[_local as usize].runs[0].stop_holds[HIGH].iter().sum();
     assert!(waits > 30.0, "local should wait on separate passing siding for express, got {waits:.1} s");
-    assert!(!passing_spots(&w.net, &w.svc.lines, express).contains(&b_side), "siding station already passes, not offered in passing_spots");
 }
 
 /// T-4858 (Row 24: track purpose): overtakes respect `TrackRec::only` — restricting the inner track to express and

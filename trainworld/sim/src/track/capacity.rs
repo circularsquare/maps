@@ -1399,41 +1399,16 @@ pub(super) struct Detour {
 /// faster run (matching `j0..=j1` of the slower one, bridging any passing `detours`), how much
 /// longer the slower one takes over it, the spacing behind it, and where it starts and ends along
 /// the faster run.
-pub(super) struct Stretch {
-    pub i0: usize,
-    pub i1: usize,
-    pub j0: usize,
-    pub detours: Vec<Detour>,
-    pub line: u32,
-    pub run: u8,
+struct Stretch {
+    i0: usize,
+    i1: usize,
+    line: u32,
+    run: u8,
     longer: f64,
     spacing: f64,
     span: (f64, f64),
     /// T-2231: the slower run stops at a passing station inside: the overtake plan
     plan: Option<Plan>,
-}
-
-impl Stretch {
-    /// Pairs `(k, j)` of node indices strictly inside the stretch where both runs are on the same track
-    /// (skipping passing detours where the slower run is already on its own track).
-    pub(super) fn shared_nodes(&self) -> Vec<(usize, usize)> {
-        let mut out = vec![];
-        let (mut k, mut j, mut di) = (self.i0, self.j0, 0usize);
-        while k < self.i1 {
-            if let Some(&d) = self.detours.get(di).filter(|d| d.f0 == k + 1) {
-                out.push((k + 1, j + 1));
-                out.push((d.f1, d.s1));
-                k = d.f1;
-                j = d.s1;
-                di += 1;
-                continue;
-            }
-            k += 1;
-            j += 1;
-            out.push((k, j));
-        }
-        out
-    }
 }
 
 /// T-2419: on a following resource, a slower user's `stop` when it is the only slower line there and
@@ -1450,10 +1425,10 @@ const PASS_OFFSET_MIN_S: f64 = 1.0;
 /// timetabled one behind the other.
 const FOLLOW_TIMED_MIN_S: f64 = 30.0;
 
-/// T-1924 (notes/T-1900.md N1): the stretches each run of line `f` shares with slower lines `live`
-/// accepts, in the same direction, by run. A shared stretch is a run of path entries both lines take
+/// T-1924 (notes/T-1900.md N1): the stretches each run of line `f` shares with slower running lines,
+/// in the same direction, by run. A shared stretch is a run of path entries both lines take
 /// one after the other (same edge, same direction), cut where either turns back or they part; quad
-/// track is two edges, so lines on its two pairs share nothing. `plans`: work out the overtake plan
+/// track is two edges, so lines on its two pairs share nothing. Works out the overtake plan
 /// of each stretch with a passing station inside (T-2231).
 /// A slower run followed along a faster one in `stretches`: from `(i0, j0)`, last shared entry `(fi, sj)`,
 /// optional pending passing detour rejoin `(f1, s1)` while the outer loop walks up to `f1`, and recorded `detours`.
@@ -1468,14 +1443,14 @@ struct Chain {
     detours: Vec<Detour>,
 }
 
-pub(super) fn stretches(net: &Network, lines: &[LineSvc], f: u32, live: &dyn Fn(&LineSvc) -> bool, plans: bool) -> [Vec<Stretch>; 2] {
+fn stretches(net: &Network, lines: &[LineSvc], f: u32) -> [Vec<Stretch>; 2] {
     let mut out: [Vec<Stretch>; 2] = Default::default();
-    let Some(fs) = lines.get(f as usize).filter(|l| live(l) && !l.is_bus()) else { return out };
+    let Some(fs) = lines.get(f as usize).filter(|l| l.running && !l.is_bus()) else { return out };
     // the lines on its track, indexed by path entry
     let mut seen: Vec<u32> = vec![];
     for &p in &fs.runs[0].segs {
         for &l in net.lines_on_edge(net.d_piece(p.edge())) {
-            if l != f && !seen.contains(&l) && lines.get(l as usize).is_some_and(|x| live(x) && !x.is_bus()) {
+            if l != f && !seen.contains(&l) && lines.get(l as usize).is_some_and(|x| x.running && !x.is_bus()) {
                 seen.push(l);
             }
         }
@@ -1612,13 +1587,9 @@ pub(super) fn stretches(net: &Network, lines: &[LineSvc], f: u32, live: &dyn Fn(
                 }
                 let spacing = net.edge_section_s(net.d_piece(s_run.segs[j0].edge())) + profile::v_max(&s_run.free.phases, sa, sb) / SIGNAL_BRAKE;
                 // T-2231: the slower one steps aside at passing stations inside, so the pair can part
-                let plan = if plans {
-                    let s = net.edge_section_s(net.d_piece(run.segs[i0].edge())) + profile::v_max(&run.free.phases, fa, fb) / SIGNAL_BRAKE;
-                    overtake::plan(net, (f, fr as u8), run, (l, r), s_run, i0, last, j0, j1, &detours, s)
-                } else {
-                    None
-                };
-                stretches.push(Stretch { i0, i1: last, j0, detours, line: l, run: r, longer, spacing, span: (fa, fb), plan });
+                let s = net.edge_section_s(net.d_piece(run.segs[i0].edge())) + profile::v_max(&run.free.phases, fa, fb) / SIGNAL_BRAKE;
+                let plan = overtake::plan(net, (f, fr as u8), run, (l, r), s_run, i0, last, j0, j1, &detours, s);
+                stretches.push(Stretch { i0, i1: last, line: l, run: r, longer, spacing, span: (fa, fb), plan });
             }
             if i == ns {
                 break;
@@ -1646,7 +1617,7 @@ pub(super) fn stretches(net: &Network, lines: &[LineSvc], f: u32, live: &dyn Fn(
 fn build_follow(net: &Network, lines: &[LineSvc], owners: &[u32], cap: &mut Capacity) {
     let mut users: Vec<User> = vec![];
     for &f in owners {
-        for (fr, mut stretches) in stretches(net, lines, f, &|l| l.running, true).into_iter().enumerate() {
+        for (fr, mut stretches) in stretches(net, lines, f).into_iter().enumerate() {
             let run = &lines[f as usize].runs[fr];
             // overlapping stretches are one resource
             stretches.sort_by(|a, b| (a.i0, a.i1, a.line, a.run).cmp(&(b.i0, b.i1, b.line, b.run)));

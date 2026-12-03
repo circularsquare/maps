@@ -13,7 +13,7 @@ use super::capacity::{self, active_node_tracks, leave_at, reach_at};
 use super::derived::DEntry;
 use super::net::Network;
 use super::params::SLOTS;
-use super::service::{LineSvc, Run};
+use super::service::Run;
 use super::world::AUTO_SLACK;
 
 /// A slower train standing at a passing station leaves this long after a faster one has passed (s):
@@ -690,51 +690,6 @@ impl Trains {
             o[j] = x;
         }
     }
-}
-
-/// T-2231: where line `l`'s trains get passed or would pass: the slower line's stops strictly inside
-/// each stretch `l` shares with a slower line, or a faster line shares with it, on double track or more where the
-/// slower one cannot be passed yet (`passing_at`), in `l`'s order (the line panel's button, T-2232). Lines that are
-/// planned count as well as running ones. A station is named once, by the first of its stop nodes met, and none with a
-/// one-track stop node or on a passing loop is named, as passing tracks there are refused.
-pub fn passing_spots(net: &Network, lines: &[LineSvc], l: u32) -> Vec<u32> {
-    let Some(ls) = lines.get(l as usize).filter(|x| x.ok && !x.is_bus()) else { return vec![] };
-    // the stretches look up the piece under each shared entry, which a line still owed its services may have lost
-    if lines.iter().any(|x| x.ok && x.stale(net)) {
-        return vec![];
-    }
-    let live = |x: &LineSvc| x.ok;
-    let mut out: Vec<u32> = vec![];
-    // (single track has no passing tracks: a loop station's are T-4796's middle track, not built yet)
-    let barred = |m: u32| net.one_track(m) || crate::track::loops::on_loop(net, m, false);
-    let barred = |n: u32| net.station_of(n).map_or_else(|| barred(n), |s| net.station_nodes(s).iter().any(|&m| barred(m)));
-    let same = |a: u32, b: u32| a == b || net.station_of(a).is_some_and(|s| net.station_of(b) == Some(s));
-    let mut add = |fr: &Run, s: &capacity::Stretch| {
-        let sr = &lines[s.line as usize].runs[s.run as usize];
-        for (k, j) in s.shared_nodes() {
-            let n = fr.nodes[k];
-            if sr.stop_idx.iter().position(|&x| x == j as u32).is_some_and(|q| !sr.passes(q)) && !out.iter().any(|&m| same(m, n)) && net.is_station(n) && net.node_tracks(n) > 1 && !barred(n) && !passing_at(net, n, sr.segs[j - 1]) && net.station_passing_state(n) == 0 {
-                out.push(n);
-            }
-        }
-    };
-    for (fr, ss) in capacity::stretches(net, lines, l, &live, false).iter().enumerate() {
-        ss.iter().for_each(|s| add(&ls.runs[fr], s));
-    }
-    let mut others: Vec<u32> = vec![];
-    for &p in &ls.runs[0].segs {
-        others.extend(net.lines_on_edge(net.d_piece(p.edge())).iter().filter(|&&o| o != l));
-    }
-    others.sort_unstable();
-    others.dedup();
-    for f in others {
-        for (fr, ss) in capacity::stretches(net, lines, f, &live, false).iter().enumerate() {
-            ss.iter().filter(|s| s.line == l).for_each(|s| add(&lines[f as usize].runs[fr], s));
-        }
-    }
-    let at = |n: u32| ls.runs[0].nodes.iter().position(|&x| x == n).unwrap_or(usize::MAX);
-    out.sort_by_key(|&n| at(n));
-    out
 }
 
 /// A faster train at a passing station, as the timetable runs it (T-3346 stage 2): when it leaves

@@ -1025,8 +1025,7 @@ Full design, numbers and sources: `notes/T-008.md`.
     cleared on load and laid free as real track where it fits (`TrackWorld::lay_old_passing`). A tram stop has the
     terminal too (T-3574, Anita 2026-11-17), at the tram kind's level table instead of rail's (the terminal US$37.5M
     off street at grade, US$7.5M on a street; a tram stop with a terminal turns 30 an hour, without one 15); park and
-    ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344). `TrackApi::passing_spots(line)`: the
-    stations where a line's trains get passed or would pass a slower line's, where the slower one cannot be passed yet.
+    ride is a smaller lot at a tram stop (`TRAM_PARK_RIDE_COST`, US$5M, T-4344).
   - **Park and ride**: a ride to or from the station costs 10 perceived minutes less ([demand-mode.md](demand-mode.md),
     `kernel::ride_fixed`); a P after the station's name. Drawn as a car park beside the complex (below).
   - **Waiting room**: a wait for a train there counts at 0.8 of its minutes in route and mode

@@ -115,21 +115,6 @@ impl TrackApi {
         self.w.net.station_passing_state(node)
     }
 
-    /// T-2231: the stations where `line`'s trains (all shares, T-3335) get passed or would pass a slower line's,
-    /// with no passing tracks yet (`overtake::passing_spots`), in the line's order: what the line panel's button
-    /// adds passing tracks at (one `set_station_upgrade` with `upgrades::PASSING`).
-    pub fn passing_spots(&self, line: u32) -> Vec<u32> {
-        let mut out = vec![];
-        for s in self.w.net.line_shares(line) {
-            for n in crate::track::overtake::passing_spots(&self.w.net, &self.w.svc.lines, s) {
-                if !out.contains(&n) {
-                    out.push(n);
-                }
-            }
-        }
-        out
-    }
-
     /// T-2231: where `line` (all shares, T-3335) waits for faster trains at passing stations at a demand level
     /// (resource kind 13): per station, direction and faster line, `[station, faster line, wait per train s]`,
     /// flat, largest first.
