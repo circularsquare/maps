@@ -69,6 +69,7 @@ fn a_click_keeps_the_track_drawn_before() {
 #[test]
 fn drag_several_blueprint_nodes() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0);
     let e = a.edges_info()[0];
@@ -120,6 +121,7 @@ fn drag_several_blueprint_nodes() {
 #[test]
 fn drag_blueprint_nodes() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     // a 6 km line east, a station splitting it at 4.5 km, a branch from a junction at 1.5 km
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0);

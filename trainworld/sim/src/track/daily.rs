@@ -355,6 +355,7 @@ mod tests {
         station(&mut w, a, 200);
         station(&mut w, b, 200);
         let mut api = TrackApi::new(-73.985, 40.758, true);
+        api.set_auto_crossovers(false);
         api.set_cash(1e9);
         api.w = w;
         let l = api.new_line_id();
@@ -432,6 +433,7 @@ mod tests {
         station(&mut w, a, 200);
         station(&mut w, b, 200);
         let mut api = TrackApi::new(-73.985, 40.758, true);
+        api.set_auto_crossovers(false);
         api.set_cash(1e9);
         api.w = w;
         let l1 = api.new_line_id();
@@ -553,6 +555,7 @@ mod tests {
         station(&mut w, a, 200);
         station(&mut w, b, 200);
         let mut api = TrackApi::new(-73.985, 40.758, true);
+        api.set_auto_crossovers(false);
         api.set_cash(1e9);
         api.w = w;
         let simple = api.new_line_id();

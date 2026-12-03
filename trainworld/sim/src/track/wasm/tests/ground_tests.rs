@@ -203,6 +203,7 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
     // T-867: 10 km of double track at -1 with a station every km: $100k a km (T-1931: cut and
     // cover) and $200k an underground station a day (T-2619)
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e6);
     let mut st = vec![];
     for i in 0..10 {
@@ -251,6 +252,7 @@ fn upkeep_of_a_ten_km_line_and_its_shares() {
 #[test]
 fn a_partly_built_line_pays_upkeep_on_the_part_it_runs() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e6);
     let mut st = vec![];
     for i in 0..10 {

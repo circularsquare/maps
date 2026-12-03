@@ -166,6 +166,7 @@ fn removing_a_station_joins_the_pieces_either_side() {
     assert_eq!(a.w.net.platform_len(st), 200);
     // splitting a constructed piece, a line stopping there and running through
     let mut b = api();
+    b.set_auto_crossovers(false);
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
     assert_eq!(b.add_route(&ends, &[], 2, false), 0);
     let end = |t: &TrackApi, x: f64| t.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1e-6).unwrap()[0] as u32;

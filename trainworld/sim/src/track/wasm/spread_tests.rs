@@ -170,6 +170,7 @@ fn t4940_an_s_runs_on_past_a_plain_joint() {
 #[test]
 fn t4940_a_line_on_the_pair_beside_is_timed_again() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.old_quads = true;
     a.set_route_tangent(true);
     let _ = route(&mut a, 4);

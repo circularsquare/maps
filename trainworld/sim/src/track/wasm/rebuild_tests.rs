@@ -4,7 +4,9 @@ use super::*;
 use crate::track::lv::Lv;
 
 fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
+    a
 }
 
 /// A built 8 km run with a station 1 km from each end and a line over it, 3 pieces of track.

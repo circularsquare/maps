@@ -5,6 +5,7 @@ use super::*;
 
 fn api(right_hand: bool) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     a
 }

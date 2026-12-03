@@ -251,6 +251,7 @@ fn constructed_pieces_of_one_kind_are_merged_under_a_platform() {
 fn a_station_across_a_built_joint_keeps_the_line_its_trains_and_the_money() {
     for levels in [[0, 0, 0], [0, 0, -1], [-1, 0, 0]] {
         let mut a = api();
+        a.set_auto_crossovers(false);
         a.set_cash(1e9);
         let mut ends = free_at(0.0, 0.0, levels[0]);
         ends.extend(free_at(1000.0, 0.0, levels[1]));

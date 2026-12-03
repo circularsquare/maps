@@ -876,6 +876,7 @@ fn t5255_parting_slope_refusal_is_not_stroke_too_short() {
 fn t4860_x_junction_connects_fourth_leg_to_both_across() {
     // 1. Single-track tangent X: A (west) -- J -- B (east), branch J -- S (NE, side 1), 4th leg C -- J (SW, side 0).
     let mut a = api();
+    a.set_auto_crossovers(false);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
     let main_e = piece(&a, node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));
     // Branch S northeast from x=2000 (creates Y junction J)

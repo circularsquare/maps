@@ -63,6 +63,7 @@ fn branch_leaves_along_the_heading() {
 #[test]
 fn stop_tiers_follow_the_line_tool() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     let route = |a: &mut TrackApi, ends: [f64; 10], pis: &[f64]| assert_eq!(a.add_route(&ends, pis, 2, false), 0, "{}", a.issues());
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9000.0, 0.0, 0.0], &[]);
     let on_main = |a: &TrackApi, x: f64| (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.project(e, x, 0.0).1 < 0.01 && a.w.net.node_y[a.w.net.edge_a[e as usize] as usize] == 0.0 && a.w.net.node_y[a.w.net.edge_b[e as usize] as usize] == 0.0).unwrap() as f64;
@@ -346,6 +347,7 @@ fn a_long_stretch_without_stops_still_closes() {
 #[test]
 fn a_junction_passed_twice_is_one_mark() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     let (w, [s0, m, _, k]) = super::super::super::tests::balloon_fixture();
     a.w = w;
     let id = a.new_line_id();

@@ -128,6 +128,7 @@ fn ramp_ends_laid_by_bridges_and_crossings_hold_no_train() {
     };
     // over water: a bridge
     let mut a = api();
+    a.set_auto_crossovers(false);
     let bx = base(&a).0;
     a.w.net.set_water_mask(Box::new(move |x: f64, _y: f64| x > bx + 3000.0 && x < bx + 3200.0));
     a.w.reload();

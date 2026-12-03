@@ -248,6 +248,7 @@ fn a_station_on_track_no_line_runs_rebuilds_no_line() {
     let mut runs = vec![];
     for full in [false, true] {
         let mut a = api(full);
+        a.set_auto_crossovers(false);
         let (rl, st) = rail(&mut a, 4, 2000.0);
         // a blueprint branch north from the line's second station
         let from = [1.0, st[1] as f64, 2000.0, 0.0, 0.0];

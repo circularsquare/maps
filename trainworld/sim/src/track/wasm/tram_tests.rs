@@ -22,6 +22,7 @@ fn edge_at(a: &TrackApi, x: f64, y: f64) -> u32 {
 /// A 3 km tram route with a 40 m stop at each end of its middle kilometre, and a line over them.
 fn tram_line() -> (TrackApi, [u32; 2]) {
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_route_kind(3);
     assert_eq!(route(&mut a, (0.0, 0.0), (3000.0, 0.0), 2), 0, "{}", a.issues());
     let mut stops = [0u32; 2];

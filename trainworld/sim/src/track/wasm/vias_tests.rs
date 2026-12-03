@@ -416,6 +416,7 @@ fn find_hop_repeat_segment_guard_blocks_giant_loop() {
 #[test]
 fn lrw2_round_trips_return_via_beside_picked_station() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     a.set_route_tangent(true);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];

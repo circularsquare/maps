@@ -201,6 +201,7 @@ mod tests {
     fn station_upgrades_passages_and_buildings_pay_upkeep_shared_by_the_lines_stopping_there() {
         use crate::track::upgrades;
         let (mut a, st) = net();
+        a.set_auto_crossovers(false);
         let id = a.new_line_id();
         assert_eq!(a.set_line_with_trains(id, &[st[0], st[1]], 4, 2, 0, 30.0, 180.0, 0, 0, "Line".into()), 0, "{}", a.issue_kinds());
         assert_eq!(a.construct_line(id), 0, "{}", a.issue_kinds());

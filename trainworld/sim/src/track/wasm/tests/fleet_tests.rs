@@ -53,6 +53,7 @@ fn four_minute_line() -> (TrackApi, u32) {
 fn full_track_lists_the_edges_of_full_sections() {
     // T-819: with a quick turnaround the open track is what fills first
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(6000.0);
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());

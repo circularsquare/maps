@@ -141,6 +141,7 @@ fn a_line_stops_both_ways_at_two_platforms_on_a_piece_of_4() {
     for pointer in [true, false] {
         for xs in [&[1000.0, 5000.0][..], &[1000.0, 3000.0, 5000.0]] {
             let mut a = api();
+            a.set_auto_crossovers(false);
             assert_eq!(a.add_route(&free(0.0, 0.0, 6000.0, 0.0), &[], 4, false), 0, "{}", a.issues());
             let e = live(&a)[0];
             let mut stops = vec![];

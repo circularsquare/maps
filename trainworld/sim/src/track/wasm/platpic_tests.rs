@@ -30,6 +30,7 @@ fn run(tracks: u8) -> (TrackApi, [u32; 3]) {
 /// The same run heading `h` (radians), stations `at` m along it.
 fn run_at(tracks: u8, h: f64, at: [f64; 3]) -> (TrackApi, [u32; 3]) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.old_quads = true;
     a.set_cash(1e6);
     let (c, s) = (h.cos(), h.sin());

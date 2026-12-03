@@ -2,7 +2,9 @@ use super::*;
 use crate::track::tests::{edge, node, station, world};
 
 fn api() -> TrackApi {
-    TrackApi::new(-73.985, 40.758, true)
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
+    a
 }
 
 /// `stop_edit_tests::detour_fixture`: A - JA, a direct stretch to JB (10 km) and a long way round

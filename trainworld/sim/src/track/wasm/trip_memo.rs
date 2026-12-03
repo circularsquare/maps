@@ -119,6 +119,7 @@ mod tests {
     /// Two built lines over one track between two stations 6 km apart, their ids.
     fn two_lines() -> (TrackApi, u32, u32) {
         let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_auto_crossovers(false);
         a.set_cash(1e9);
         let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());

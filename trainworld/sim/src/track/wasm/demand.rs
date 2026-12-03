@@ -286,6 +286,7 @@ mod tests {
     fn t3978_demand_islands_for_island_and_side() {
         use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
         let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_auto_crossovers(false);
         a.set_cash(1e9);
         let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
         assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
@@ -313,6 +314,7 @@ mod tests {
         use crate::track::wasm::draw::{TEMPLATE_ISLAND, TEMPLATE_SIDE};
         // 1. 3-track double-island: lane 0 (right) - island A - lane 1 (both sides) - island B - lane 2 (left)
         let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_auto_crossovers(false);
         a.set_cash(1e9);
         let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
         assert_eq!(a.add_route(&ends, &[], 3, false), 0, "{}", a.issues());
@@ -364,6 +366,7 @@ mod tests {
 
         // 2. 4-track two-island: lanes 0-1 and lanes 2-3 have two separate islands (no shared middle platform).
         let mut q = TrackApi::new(-73.985, 40.758, true);
+        q.set_auto_crossovers(false);
         q.set_cash(1e9);
         assert_eq!(q.add_route(&ends, &[], 4, false), 0, "{}", q.issues());
         let eq = (0..q.w.net.edge_count() as u32).find(|&e| q.w.net.edge_ok(e)).unwrap();
@@ -398,6 +401,7 @@ mod tests {
 
         // 3. Two joined 2-track island stations facing across a joined island merge their island roots.
         let mut j = TrackApi::new(-73.985, 40.758, true);
+        j.set_auto_crossovers(false);
         j.set_cash(1e9);
         let k = j.w.net.k_at(0.0);
         let y1 = 24.0 * k;
@@ -450,6 +454,7 @@ mod tests {
         // 4. Two joined 2-track side-platform through stations facing across a joined island share that island on the
         // facing outer tracks while keeping the non-facing outer tracks off any island.
         let mut s = TrackApi::new(-73.985, 40.758, true);
+        s.set_auto_crossovers(false);
         s.set_cash(1e9);
         assert_eq!(s.add_route(&ends0, &[], 2, false), 0, "{}", s.issues());
         assert_eq!(s.add_route(&ends1, &[], 2, false), 0, "{}", s.issues());

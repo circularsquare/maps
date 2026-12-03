@@ -6,6 +6,7 @@ use crate::track::tests::{edge, node, station, world};
 
 fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     a
 }

@@ -188,6 +188,7 @@ fn quad_drawn_through_points_carries_both_pairs_on() {
 fn reshaping_a_piece_moves_its_joints() {
     let (ends, pis) = stroke(&|_| 0);
     let mut a = api();
+    a.set_auto_crossovers(false);
     assert_eq!(a.add_route(&ends, &pis, 2, false), 0, "{}", a.issues());
     let edges = live_edges(&a);
     let mid = edges[1];
@@ -366,6 +367,7 @@ fn drawing_on_from_a_dead_end_station_keeps_its_platform() {
 #[test]
 fn blueprint_beside_shared_track_wakes_no_demand() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e6);
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(6000.0, 0.0).iter()).copied().collect();
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());

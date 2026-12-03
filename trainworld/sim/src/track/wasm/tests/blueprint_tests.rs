@@ -3,6 +3,7 @@ use super::*;
 #[test]
 fn blueprint_construct_run() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     // A straight 3 km route, then a station at each end and one in the middle.
     let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
     let pv = a.preview_route(&ends, &[], 2, false);

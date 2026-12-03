@@ -107,6 +107,7 @@ fn real_gaps_can_be_switched_off() {
 
 fn two_lines_on_one_track(on: bool) -> (TrackApi, u32) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.w.gap_on = on;
     a.set_cash(1e6);
     let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];

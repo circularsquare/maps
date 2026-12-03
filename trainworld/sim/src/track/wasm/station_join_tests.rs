@@ -269,6 +269,7 @@ fn t5066_a_single_platform_added_to_a_built_one_track_station_lands_as_blueprint
 #[test]
 fn t5066_blueprint_platform_does_not_ground_existing_line_on_one_way_station() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     let e = route(&mut a, 2, 0.0);
     let k = a.w.net.k_at(0.0);
     assert_eq!(side(&mut a, e, 500.0, 0.0, "A"), 0, "{}", a.issues());
@@ -384,6 +385,7 @@ fn t5066_old_pick_add_station_on_built_station_lands_as_blueprint() {
 #[test]
 fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     let e = route(&mut a, 2, 0.0);
     let k = a.w.net.k_at(0.0);
     assert_eq!(side(&mut a, e, 500.0, 0.0, "A"), 0, "{}", a.issues());
@@ -433,6 +435,7 @@ fn t5066_blueprint_platform_keeps_one_way_partner_pick_until_construct() {
 #[test]
 fn t5066_delete_blueprint_track_keeps_built_face0_platform_across_reload() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     let e = route(&mut a, 2, 0.0);
     let k = a.w.net.k_at(0.0);
     assert_eq!(side(&mut a, e, 500.0, 0.0, "A"), 0, "{}", a.issues());

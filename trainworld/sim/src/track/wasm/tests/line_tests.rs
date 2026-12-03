@@ -5,6 +5,7 @@ fn an_express_added_over_constructed_track_runs() {
     // T-849: five stations 10 km apart, an all-stops line constructed, then an express
     // calling at every other station over the same track
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e6);
     a.set_route_hsr(true);
     a.set_design_speed(320.0);
@@ -175,6 +176,7 @@ fn stops_at_one_station_make_a_one_stop_line() {
 #[test]
 fn crossing_and_junction_marks() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     let line = |x0: f64, y0: f64, x1: f64, y1: f64| -> Vec<f64> { free(x0, y0).iter().chain(free(x1, y1).iter()).copied().collect() };
     let node_crosses = |a: &mut TrackApi, id: u32| -> bool {
         let ni = a.nodes_info_of(&[id]);
@@ -239,6 +241,7 @@ fn crossing_and_junction_marks() {
 
     // --- Part 2: Flat Y junction (Y) ---
     let mut b = api();
+    b.set_auto_crossovers(false);
     assert_eq!(b.add_route(&line(0.0, 0.0, 2000.0, 0.0), &[], 2, false), 0);
     let trunk_e = b.edges_info()[0];
     let from_edge = [2.0, trunk_e, 1000.0, 0.0, 0.0];

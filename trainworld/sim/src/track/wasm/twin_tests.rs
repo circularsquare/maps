@@ -29,6 +29,7 @@ fn trains(a: &TrackApi, l: u32) -> [u32; 3] {
 /// A 4 km quad stretch with a line on its drawn pair between West, Mid and East.
 pub(super) fn quad_line() -> (TrackApi, u32, Vec<u32>) {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.old_quads = true;
     a.set_route_tangent(true);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
@@ -383,6 +384,7 @@ fn t3973_a_twin_runs_on_track_kept_for_its_parent() {
 fn t3970_a_line_on_a_one_piece_quad_runs_half_its_trains_on_each_pair() {
     use super::draw::TEMPLATE_SIDE;
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     a.set_route_tangent(true);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
@@ -456,6 +458,7 @@ fn t3970_a_line_on_a_one_piece_quad_runs_half_its_trains_on_each_pair() {
 fn piece_line() -> (TrackApi, u32) {
     use super::draw::TEMPLATE_SIDE;
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     a.set_route_tangent(true);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];
@@ -831,6 +834,7 @@ fn t5002_share_exports_hide_twin_identity() {
 fn multi_track_line(tracks: u8, mid_plats: u8) -> (TrackApi, u32, Vec<u32>, u32) {
     use super::draw::TEMPLATE_SIDE;
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     a.set_route_tangent(true);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0];

@@ -10,7 +10,9 @@ use super::*;
 
 /// A world as the app's API, money no object.
 fn api_of(w: TrackWorld) -> TrackApi {
-    TrackApi::of_world(w)
+    let mut a = TrackApi::of_world(w);
+    a.set_auto_crossovers(false);
+    a
 }
 
 /// The fixture's nodes by where they are: B0, A, C, D.
@@ -465,6 +467,7 @@ fn t4036_picks_at_anchors_as_split() {
 fn split_legs(right_hand: bool, anchors: bool) -> (TrackApi, u32, u32, u32, u32) {
     use super::super::super::net::{NodeData, PlatformAt};
     let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     let free = |x: f64, y: f64| [0.0, 0.0, x, y, 0.0];
     let ends = |p: [f64; 5], q: [f64; 5]| -> Vec<f64> { p.iter().chain(q.iter()).copied().collect() };

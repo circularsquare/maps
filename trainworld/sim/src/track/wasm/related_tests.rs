@@ -3,6 +3,7 @@ use super::*;
 #[test]
 fn a_copied_express_runs_beside_its_local() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 6000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
     let node_at = |a: &TrackApi, x: f64| a.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1.0 && c[2].abs() < 1.0).unwrap()[0] as u32;

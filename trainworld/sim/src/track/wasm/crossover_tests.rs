@@ -722,6 +722,7 @@ fn slot_y(a: &TrackApi, n: usize, slot: usize) -> f64 {
 fn t3975_fifth_track_stop_plans_and_applies_in_one_undo() {
     use super::draw::{TEMPLATE_SIDE, TEMPLATE_SINGLE};
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
@@ -779,6 +780,7 @@ fn t3975_fifth_track_stop_plans_and_applies_in_one_undo() {
 fn t3975_far_track_pick_platforms_offers_and_applies() {
     use super::draw::TEMPLATE_SIDE;
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
@@ -834,6 +836,7 @@ fn t3975_far_track_pick_platforms_offers_and_applies() {
 fn t3975_return_run_needs_plans_crossover_for_return() {
     use super::draw::TEMPLATE_SIDE;
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
@@ -942,6 +945,7 @@ fn t3975_no_room_refusal_names_the_two_stations() {
 fn t3975_via_on_unreachable_track_offers_and_applies_in_one_undo() {
     use super::draw::TEMPLATE_SIDE;
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
@@ -1266,6 +1270,7 @@ fn t5049_finalize_line_crossovers_built_blueprint_and_low_cash() {
 #[test]
 fn t5049_old_save_loads_with_free_built_turnbacks() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     // Build an unsplit double-track line with `auto_turnbacks = false` (simulating a pre-T-5049 save)
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
@@ -1329,6 +1334,7 @@ fn t5049_terminal_upgrade_on_built_station_is_blueprint_not_free() {
 #[test]
 fn t5049_unfixed_terminus_does_not_block_editing_other_end() {
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     // Short stub at x=0..150 m: station A at x=75 m (120 m platform leaves < 20 m on each side -> no crossover fits).
     // Station B at x=1500 m, station C at x=2500 m (plenty of room).
@@ -1355,6 +1361,7 @@ fn t5049_unfixed_terminus_does_not_block_editing_other_end() {
 fn t5049_old_turnbacks_pinned_below_current_level() {
     assert!(crate::track::save::OLD_TURNBACKS < crate::track::save::LEVEL);
     let mut a = api();
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();

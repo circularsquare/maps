@@ -723,6 +723,7 @@ fn t3190_single_track_from_a_loose_end_joins_one_track() {
 /// (6000, 0) to (10000, 0); a station on the north single at (5000, 300) and one at (0, 0).
 fn split_with_a_station(right_hand: bool) -> TrackApi {
     let mut a = api(right_hand);
+    a.set_auto_crossovers(false);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0);
     assert_eq!(a.add_route(&ends(free(6000.0, 0.0), free(10000.0, 0.0)), &[], 2, false), 0);
     let (j0, j1) = (node_near(&a, 4000.0, 0.0), node_near(&a, 6000.0, 0.0));
@@ -795,6 +796,7 @@ fn t3647_an_old_save_keeps_its_station_runs_both_ways() {
     super::conns_tests::as_old_save(&mut old_a);
     let old_bytes = old_a.save();
     let mut c = api(true);
+    c.set_auto_crossovers(false);
     c.set_load_level(18);
     assert!(c.load(&old_bytes));
     let (w, n) = (node_near(&c, 0.0, 0.0), node_near(&c, 5000.0, 300.0));

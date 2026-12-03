@@ -45,6 +45,7 @@ struct Scene {
 /// north, pinned both ways (so no join decides its way): X and Y are junctions, M a plain joint.
 fn scene(right_hand: bool) -> Scene {
     let mut a = api(right_hand);
+    a.set_auto_crossovers(false);
     assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     for k in 1..4 {
         let from = node_near(&a, 2000.0 * k as f64, 0.0);
@@ -883,6 +884,7 @@ fn t4039_flip_double_checks_lines_on_joined_single() {
     for legacy in [false, true] {
         for rh in [true, false] {
             let mut a = api(rh);
+            a.set_auto_crossovers(false);
             // Double D: W(0, 0) - X(4000, 0)
             assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
             let (w, x) = (node_near(&a, 0.0, 0.0), node_near(&a, 4000.0, 0.0));

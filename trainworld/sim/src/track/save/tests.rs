@@ -1213,6 +1213,7 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
     use crate::track::wasm::TrackApi;
 
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.set_cash(1e9);
     a.set_route_tangent(true);
     assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 4, false), 0, "{}", a.issue_kinds());

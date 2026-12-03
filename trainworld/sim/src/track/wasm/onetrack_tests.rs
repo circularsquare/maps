@@ -11,6 +11,7 @@ use std::f64::consts::PI;
 /// when `built`.
 fn run(right_hand: bool, tracks: u8, side_y: Option<f64>, built: bool) -> (TrackApi, [u32; 3]) {
     let mut a = TrackApi::new(-73.985, 40.758, right_hand);
+    a.set_auto_crossovers(false);
     a.set_cash(1e6);
     let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];
     assert_eq!(a.add_route(&ends, &[], tracks, false), 0, "{}", a.issues());
@@ -324,6 +325,7 @@ fn at_the_end_of_single_track() {
 fn trams_pass_and_turn_at_a_stop_as_trains_do() {
     fn build(kind: u8, side_y: Option<f64>) -> (TrackApi, usize) {
         let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_auto_crossovers(false);
         a.set_cash(1e6);
         a.set_route_kind(kind);
         let ends = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 8000.0, 0.0, 0.0];

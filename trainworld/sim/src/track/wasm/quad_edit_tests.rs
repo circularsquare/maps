@@ -271,6 +271,7 @@ fn passed_stations_in_path_order() {
 #[test]
 fn drop_stop_end_line_and_stop_passed_keep_the_path() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.old_quads = true;
     a.set_route_tangent(true);
     route(&mut a, [0.0, 0.0, 0.0, 0.0, 0.0], 6000.0, 0.0, 4);

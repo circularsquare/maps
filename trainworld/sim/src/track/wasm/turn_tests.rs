@@ -6,6 +6,7 @@ use crate::track::tests::{edge, node, station, terminals_at_dead_ends, world};
 
 fn api(w: TrackWorld) -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.w = w;
     a
 }

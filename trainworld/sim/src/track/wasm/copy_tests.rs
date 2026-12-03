@@ -43,6 +43,7 @@ fn lines(a: &TrackApi) -> Vec<u32> {
 #[test]
 fn a_pick_pastes_into_another_game_as_blueprint() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     a.set_cash(1e6);
     let (la, sa) = rail(&mut a, 8, 2000.0, 0.0, true);
     let picked_edges: Vec<u32> = edges(&a);

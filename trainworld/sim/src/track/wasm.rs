@@ -81,12 +81,12 @@ pub struct TrackApi {
     /// T-4776: the 4 button lays two pairs, as it did before, for the tests of old saves' quads.
     #[cfg(test)]
     pub(super) old_quads: bool,
-    /// T-4798 / T-5049: enable automatic turnback crossovers on stop edits in Rust tests (always on via
-    /// `auto_crossovers` in WASM; pre-T-4798 tests assume `set_line_with_trains` does not split edges).
+    /// T-4798 / T-5049: with `auto_crossovers` off, still lay terminus turnbacks (tests of that layer alone).
+    /// Tests of bare routing turn both off, since pre-T-4798 they assume `set_line_with_trains` splits no edge.
     #[cfg(test)]
     pub(super) auto_turnbacks: bool,
     /// T-5049 / T-5120: auto-build crossovers during Edit stops (temporary blueprints until `finalize_line_crossovers`),
-    /// default ON in WASM and OFF in unit tests unless enabled via `set_auto_crossovers(true)`.
+    /// ON by default in tests too so they route as the game does; tests of bare routing call `set_auto_crossovers(false)`.
     pub(super) auto_crossovers: bool,
     /// T-4798: auto-laid blueprint turnback crossovers keyed by `(edge_id, single_end_id_0)` (end ids are never
     /// reused), holding any buffer-stop track ways and station pin changed when laid so cleanup restores them and
@@ -370,7 +370,7 @@ impl TrackApi {
             old_quads: false,
             #[cfg(test)]
             auto_turnbacks: false,
-            auto_crossovers: cfg!(not(test)),
+            auto_crossovers: true,
             placed_turnbacks: HashMap::new(),
             crossover_offer: None,
             route_legs: vec![],

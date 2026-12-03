@@ -150,6 +150,7 @@ fn stations_go_anywhere_on_a_curve() {
 fn a_station_next_to_a_joint_joins_the_pieces() {
     let (ends, pis) = stroke(&|_| 0);
     let mut a = api();
+    a.set_auto_crossovers(false);
     assert_eq!(a.add_route(&ends, &pis, 2, false), 0, "{}", a.issues());
     let end = |t: &TrackApi, x: f64| t.nodes_info().chunks(10).find(|c| (c[1] - x).abs() < 1e-6).unwrap()[0] as u32;
     let (w, east) = (end(&a, 0.0), end(&a, 7600.0));

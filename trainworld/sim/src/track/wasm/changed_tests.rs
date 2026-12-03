@@ -18,6 +18,7 @@ fn station_nodes(a: &TrackApi) -> Vec<u32> {
 #[test]
 fn changes_are_listed_once_and_only_what_an_edit_touched() {
     let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
     assert_eq!(a.take_name_changes(), vec![ALL]);
     assert_eq!(a.take_changed_lines(), vec![ALL]);
     assert!(a.take_name_changes().is_empty());
