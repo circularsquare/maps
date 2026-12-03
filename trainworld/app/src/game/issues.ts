@@ -90,7 +90,6 @@ const TEXT: Record<string, () => string> = {
   PassageTooLong: () => t("issues.passageTooLong", { distance: roughDistance(1000) }),
   PendingMove: () => t("issues.pendingMove"),
   JoinBuilt: () => t("issues.joinBuilt"),
-  JoinUpgrades: () => t("issues.joinUpgrades"),
   JoinKind: () => t("issues.joinKind"),
   OneTrackJoined: () => t("issues.oneTrackJoined"),
   TramTrack: () => t("issues.tramTrack"), // T-3889

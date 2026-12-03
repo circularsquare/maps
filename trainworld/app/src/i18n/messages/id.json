@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "Pemindahan dibangun seharga {price}.",
   "movePlan.discard": "Batalkan pemindahan",
   "issues.joinBuilt": "Stasiun dapat digabung jika keduanya sudah dibangun atau keduanya rencana.",
-  "issues.joinUpgrades": "Stasiun dapat digabung jika memiliki peningkatan yang sama.",
   "issues.joinKind": "Dermaga dan stasiun BRT tidak dapat digabung.",
   "issues.oneTrackJoined": "Stasiun gabungan dengan jalur balik mempertahankan kedua peron.",
   "issues.passingHere": "Rel penyusulan tidak dapat dipasang di stasiun ini.",

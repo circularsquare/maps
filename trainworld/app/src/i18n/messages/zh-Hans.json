@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "已完成移动建设，花费{price}。",
   "movePlan.discard": "放弃移动",
   "issues.joinBuilt": "两座车站需同为已建成或同为规划才能合并。",
-  "issues.joinUpgrades": "两座车站需拥有相同的升级才能合并。",
   "issues.joinKind": "码头和BRT车站不能合并。",
   "issues.oneTrackJoined": "带有折返线的合并车站会保留两座站台。",
   "issues.passingHere": "此车站无法铺设越行线。",

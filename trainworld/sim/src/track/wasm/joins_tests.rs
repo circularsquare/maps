@@ -59,8 +59,60 @@ fn join_and_separate() {
     a.undo();
 
     assert_eq!(a.set_station_upgrade(&[sa], crate::track::upgrades::WAITING_ROOM, true), 0, "{:?}", a.issue_kinds());
+    assert_eq!(a.set_station_upgrade(&[sb], crate::track::upgrades::PARK_RIDE, true), 0, "{:?}", a.issue_kinds());
+    let before_bp = a.w.net.total_cost();
+    let expected_add = a.station_upgrade_cost(sa, crate::track::upgrades::PARK_RIDE) + a.station_upgrade_cost(sb, crate::track::upgrades::WAITING_ROOM);
+    assert_eq!(a.join_station(sb, sa), 0, "{:?}", a.issue_kinds());
+    let both = crate::track::upgrades::WAITING_ROOM | crate::track::upgrades::PARK_RIDE;
+    assert_eq!((a.w.net.station_upgrades(sa), a.w.net.station_upgrades(sb)), (both, both));
+    assert_eq!(a.last_charge(), 0.0, "blueprint join charges nothing now");
+    assert!((a.w.net.total_cost() - (before_bp + expected_add)).abs() < 1e-9);
+    a.undo();
+    assert_ne!(a.w.net.station_of(sa), a.w.net.station_of(sb));
+    assert_eq!(a.w.net.station_upgrades(sa), crate::track::upgrades::WAITING_ROOM);
+    assert_eq!(a.w.net.station_upgrades(sb), crate::track::upgrades::PARK_RIDE);
+    assert!((a.w.net.total_cost() - before_bp).abs() < 1e-9);
+    a.redo();
+    assert_eq!(a.w.net.station_of(sa), a.w.net.station_of(sb));
+    assert_eq!((a.w.net.station_upgrades(sa), a.w.net.station_upgrades(sb)), (both, both));
+}
+
+/// T-5273: joining built stations with differing upgrades unions them and charges only the incremental diff;
+/// short cash refuses cleanly; joining a one-track station with a terminal station is refused (`OneTrackJoined`).
+#[test]
+fn join_union_upgrades_built_and_one_track() {
+    use crate::track::upgrades::{PARK_RIDE, TERMINAL, WAITING_ROOM};
+    let (mut a, sa, sb) = two_stations();
+    let edges: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect();
+    assert_eq!(a.construct(&edges, &[sa, sb]), 0, "{:?}", a.issue_kinds());
+    assert_eq!(a.set_station_upgrade(&[sa], WAITING_ROOM, true), 0, "{:?}", a.issue_kinds());
+    assert_eq!(a.set_station_upgrade(&[sb], PARK_RIDE, true), 0, "{:?}", a.issue_kinds());
+    let expected = a.station_upgrade_cost(sa, PARK_RIDE) + a.station_upgrade_cost(sb, WAITING_ROOM);
+    assert!(expected > 0.0);
+
+    // Short of cash: refused with nothing changed
+    a.set_cash(expected - 1.0);
     assert_eq!(a.join_station(sb, sa), 1);
-    assert!(format!("{:?}", a.issue_kinds()).contains("JoinUpgrades"), "{:?}", a.issue_kinds());
+    assert!(a.money_short.is_some());
+    assert_ne!(a.w.net.station_of(sa), a.w.net.station_of(sb));
+    assert_eq!((a.w.net.station_upgrades(sa), a.w.net.station_upgrades(sb)), (WAITING_ROOM, PARK_RIDE));
+
+    // Enough cash: succeeds and charges exact incremental diff
+    a.set_cash(expected + 10.0);
+    assert_eq!(a.join_station(sb, sa), 0, "{:?}", a.issue_kinds());
+    assert!((a.last_charge() - expected).abs() < 1e-9, "expected {expected}, got {}", a.last_charge());
+    assert_eq!(a.w.net.station_of(sa), a.w.net.station_of(sb));
+    assert_eq!((a.w.net.station_upgrades(sa), a.w.net.station_upgrades(sb)), (WAITING_ROOM | PARK_RIDE, WAITING_ROOM | PARK_RIDE));
+
+    // One-track stop node + terminal station refused
+    let (mut b, s1, s2) = two_stations();
+    assert_eq!(b.set_station_tracks(s1, true), 0, "{:?}", b.issue_kinds());
+    assert_eq!(b.set_station_upgrade(&[s2], TERMINAL, true), 0, "{:?}", b.issue_kinds());
+    assert_eq!(b.join_station(s1, s2), 1);
+    assert!(format!("{:?}", b.issue_kinds()).contains("OneTrackJoined"), "{:?}", b.issue_kinds());
+    assert_eq!(b.join_station(s2, s1), 1);
+    assert!(format!("{:?}", b.issue_kinds()).contains("OneTrackJoined"), "{:?}", b.issue_kinds());
+    assert_ne!(b.w.net.station_of(s1), b.w.net.station_of(s2));
 }
 
 /// Two blueprint stations 250 m apart on double track, no line: their stop nodes.

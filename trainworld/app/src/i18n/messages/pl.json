@@ -1311,7 +1311,6 @@
   "issues.joinBuilt": "Stacje łączą się, gdy obie są zbudowane albo obie są w projekcie.",
   "issues.joinFar": "Stacje łączą się w odległości do {distance}.",
   "issues.joinKind": "Przystanie i stacje BRT się nie łączą.",
-  "issues.joinUpgrades": "Stacje łączą się, gdy mają te same ulepszenia.",
   "issues.levelRange": "Poziomy mieszczą się od −30 do +30.",
   "issues.linePath": "Żaden tor nie łączy tych stacji w tej kolejności.",
   "issues.lineSchedule": "Liczba pociągów na godzinę nie może być ujemna.",

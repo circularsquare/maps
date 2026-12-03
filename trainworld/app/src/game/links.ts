@@ -152,9 +152,10 @@ export function oneEach<T extends { id: StationId }>(list: T[]): T[] {
   });
 }
 
-/** T-3964: a map click while joining: the station picked takes `from`'s station (`TrackApi.join_station`, which
- * refuses with the reason: too far, built and blueprint, other upgrades); `from` stays selected. A click on anything
- * but a station stops; a pick of the same station says so and keeps picking. */
+/** T-3964, T-5273: a map click while joining: the station picked takes `from`'s station (`TrackApi.join_station`,
+ * which unions upgrades and refuses with the reason: too far, built and blueprint, a port/BRT station, or a terminal
+ * with a one-track station); `from` stays selected. A click on anything but a station stops; a pick of the same
+ * station says so and keeps picking. */
 async function joinPicked(from: StationId, picked: Selection): Promise<void> {
   if (picked?.kind !== "station") {
     linking.value = null;
@@ -167,8 +168,14 @@ async function joinPicked(from: StationId, picked: Selection): Promise<void> {
     say(t("links.joinAnother"), true);
     return; // still picking
   }
+  const fromName = nameOf(sa.id), toName = nameOf(sb.id);
+  const diffUpgrades = (sa.upgrades ?? 0) !== (sb.upgrades ?? 0);
   const a = await edit({ op: "joinStation", node: sa.num, to: sb.num });
-  if (a.ok) linking.value = null;
+  if (a.ok) {
+    linking.value = null;
+    if (a.charge > 0) say(t("links.joinedCost", { a: fromName, b: toName, cost: money(a.charge * 1e6) }));
+    else if (diffUpgrades) say(t("links.joinedBlueprint", { a: fromName, b: toName }));
+  }
 }
 
 /** The station panel's Remove on a passage: the map's remove button on it (`removeJoin`), so either one means the two

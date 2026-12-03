@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "Déplacement construit pour {price}.",
   "movePlan.discard": "Annuler le déplacement",
   "issues.joinBuilt": "Les stations se joignent quand les deux sont construites ou en projet.",
-  "issues.joinUpgrades": "Les stations se joignent quand elles ont les mêmes améliorations.",
   "issues.joinKind": "Les ports et les stations de BRT ne se joignent pas.",
   "issues.oneTrackJoined": "Une station jointe avec voie de retournement conserve les deux quais.",
   "issues.passingHere": "Impossible de poser des voies d’évitement dans cette station.",

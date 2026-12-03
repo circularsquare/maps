@@ -1309,7 +1309,6 @@
   "issues.joinBuilt": "Stations join when both are built or both are blueprints.",
   "issues.joinFar": "Stations join within {distance}.",
   "issues.joinKind": "Ports and BRT stations don't join.",
-  "issues.joinUpgrades": "Stations join when they have the same upgrades.",
   "issues.levelRange": "Levels go from −30 to +30.",
   "issues.linePath": "No track joins these stations in this order.",
   "issues.lineSchedule": "Trains an hour cannot be negative.",

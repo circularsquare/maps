@@ -1309,7 +1309,6 @@
   "issues.joinBuilt": "Le stazioni si uniscono solo se entrambe costruite o entrambe in progetto.",
   "issues.joinFar": "Le stazioni si uniscono entro {distance}.",
   "issues.joinKind": "Porti e stazioni BRT non si uniscono.",
-  "issues.joinUpgrades": "Le stazioni si uniscono solo se hanno gli stessi potenziamenti.",
   "issues.levelRange": "I livelli vanno da −30 a +30.",
   "issues.linePath": "Nessun binario collega queste stazioni in questo ordine.",
   "issues.lineSchedule": "I treni all'ora non possono essere negativi.",

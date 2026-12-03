@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "Traslado construido por {price}.",
   "movePlan.discard": "Descartar traslado",
   "issues.joinBuilt": "Las estaciones se unen cuando ambas están construidas o ambas son proyectos.",
-  "issues.joinUpgrades": "Las estaciones se unen cuando tienen las mismas mejoras.",
   "issues.joinKind": "Los muelles y las estaciones de BRT no se unen.",
   "issues.oneTrackJoined": "Una estación unida con vía de retorno mantiene ambos andenes.",
   "issues.passingHere": "No se pueden tender apartaderos en esta estación.",

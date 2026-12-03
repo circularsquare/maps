@@ -690,6 +690,7 @@ export function paidFor(op: EditOp): PaidFor | undefined {
   const nodes: number[] = [], edges: number[] = [];
   switch (op.op) {
     case "stationUpgrade": case "moveNodes": nodes.push(...op.nodes); break;
+    case "joinStation": nodes.push(op.node, op.to); break;
     case "flying": case "stationTracks": case "stationWay": case "platformEdges": case "reverseStation": case "upgradeLegacyStation": case "stationProps": case "moveNode": nodes.push(op.node); break;
     case "edgeLevel": case "edgePis": edges.push(op.edge); break;
     case "edgesLevel": case "edgesKind": case "edgesTracks": case "addTrack": edges.push(...op.edges); break;

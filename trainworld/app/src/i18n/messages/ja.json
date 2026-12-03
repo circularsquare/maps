@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "{price}で移動を着工しました。",
   "movePlan.discard": "移動を破棄",
   "issues.joinBuilt": "駅を統合できるのは、両方が建設済みか両方が計画中のときだけです。",
-  "issues.joinUpgrades": "駅を統合できるのは、同じ改良を持つときだけです。",
   "issues.joinKind": "港とBRT駅は統合できません。",
   "issues.oneTrackJoined": "折り返し線のある統合駅では、両方のホームが残ります。",
   "issues.passingHere": "この駅には待避線を敷けません。",

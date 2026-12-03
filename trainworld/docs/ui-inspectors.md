@@ -961,9 +961,10 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   or takes away are drawn in the blueprint's blue (a block, or a dashed box's outline), hover's last line "Changes when
   constructed", and **Construct station** shows under the name until it is built. A joined station shows one group per stop
   node, each with an icon button beside its upper platform at the right (adding no extra row, T-5272), hover tag "Make a separate station"; `+` Add a track buttons show only at the outermost top and bottom of the picture (at most 2, none between groups). **Copy layout** beside it (hover "Set the station tool to this station's platforms and length", T-3982; train stations and tram stops): the Station tool is picked with the station's kind, length, template and track count, as `station_layout` reads them (Single for one platform, Island where the leftmost platform has its edge toward the tracks beside it, else Side platforms; the count is the tracks with a platform), so the next station placed is laid like it, in this game or another (the bar's settings are the browser's). **Join to station** under the picture: the next station
-  clicked takes this one's station and name (tool notes "Joining {station} to a station"; refusals "Stations join
-  within 300 m.", built and blueprint, other upgrades, a port or BRT station; a pick of the same station keeps
-  picking). And
+  clicked takes this one's station and name (tool notes "Joining {station} to a station"; upgrades are unioned across
+  both stations, charging the diff when both are built or adding it to the blueprint; refusals "Stations join
+  within 300 m.", built and blueprint, a port or BRT station, or a terminal with a one-track station; a pick of the
+  same station keeps picking). And
   **Waiting now** [T-164, T-238]: each line and direction ("To Norwood-205 St") with the riders on the
   platform now in red; under it, in red, how many full trains left riders behind this hour and the
   longest wait, or else the riders arriving this hour and the longest wait. The counts drop the

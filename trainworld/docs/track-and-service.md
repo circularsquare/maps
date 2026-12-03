@@ -1142,8 +1142,10 @@ at a one-track station. A station is a record with an id of its own (`StationId`
 lines, links, demand rows, platform ids and the app still name it by a stop node, a field set through one stop node is
 every one's, and a station left with none is freed. Join to station (T-3964, `join_station`) puts every stop node of
 one station into another within the change walk (300 m between stop nodes, `WAY_WALK_M`), both built or both
-blueprints, with the same upgrades, neither a port nor a BRT station; it takes the other's name, fare and the rest
-they share, lets go any pair of them the player separated (T-4048), and is free. Make a separate station
+blueprints, neither a port nor a BRT station (and not combining a terminal with a one-track stop node); it takes the
+other's name, fare and the rest they share, unions their upgrades across every stop node (T-5273: free and undoable for
+blueprints or matching upgrades; paid at once for the newly applied upgrades when both are built), and lets go any pair
+of them the player separated (T-4048). Make a separate station
 (`separate_station`) gives one stop node a station of its own, named as before; nothing is refused, as lines keep
 their stops. Upkeep and prices stay per stop node, each with its own platforms. An edit of a shared field through
 one stop node goes to every stop node and is priced at each (quote and charge alike): Construct, switching a blueprint

@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "Trasllat construït per {price}.",
   "movePlan.discard": "Descarta el trasllat",
   "issues.joinBuilt": "Les estacions s’uneixen quan totes dues són construïdes o totes dues són projectes.",
-  "issues.joinUpgrades": "Les estacions s’uneixen quan tenen les mateixes millores.",
   "issues.joinKind": "Els molls i les estacions de BRT no s’uneixen.",
   "issues.oneTrackJoined": "Una estació unida amb via de retorn conserva totes dues andanes.",
   "issues.passingHere": "No es poden posar apartadors en aquesta estació.",

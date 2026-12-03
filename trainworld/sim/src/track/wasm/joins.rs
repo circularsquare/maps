@@ -9,11 +9,14 @@ use crate::track::perdir::WAY_WALK_M;
 
 #[wasm_bindgen]
 impl TrackApi {
-    /// Join the station at stop node `node` (every stop node of it) to the station at `to`, one undoable edit, free.
+    /// Join the station at stop node `node` (every stop node of it) to the station at `to`.
     /// The joined station keeps `to`'s name, fare and the rest a station shares, each stop node its own platforms; a
-    /// pair of their stop nodes the player separated (T-4048) is let go in the same edit. Refused (`Issue::Join*`)
-    /// unless a stop node of each is within the change walk (`WAY_WALK_M`), both are built or both blueprints, both
-    /// have the same upgrades, and neither is a port or a BRT station. 0 done; 1 refused, or one station already.
+    /// pair of their stop nodes the player separated (T-4048) is let go in the same edit. Upgrades are unioned across
+    /// both stations (T-5273): free and undoable when both are blueprints or already have the same upgrades, paid at
+    /// once (the incremental cost of newly applied upgrades, final) when both are built and their upgrades differ.
+    /// Refused (`Issue::Join*` / `OneTrackJoined`) unless a stop node of each is within the change walk (`WAY_WALK_M`),
+    /// both are built or both blueprints, neither is a port or a BRT station, and a terminal is not combined with a
+    /// one-track stop node. 0 done; 1 refused, or one station already.
     pub fn join_station(&mut self, node: u32, to: u32) -> u32 {
         let net = &self.w.net;
         let (Some(a), Some(b)) = (net.station_of(node), net.station_of(to)) else {
@@ -33,22 +36,42 @@ impl TrackApi {
                     dx.hypot(dy) <= WAY_WALK_M * net.k_at((net.node_y[p as usize] + net.node_y[q as usize]) / 2.0)
                 })
             });
+        let (ups_a, ups_b) = (net.station_upgrades(node), net.station_upgrades(to));
+        let combined = ups_a | ups_b;
         let issue = if [node, to].iter().any(|&n| net.station_berth(n).is_some() || net.station_road(n).is_some()) {
             Some(Issue::JoinKind { node: to })
         } else if !near {
             Some(Issue::JoinFar { node: to })
         } else if net.station_built(node) != net.station_built(to) {
             Some(Issue::JoinBuilt { node: to })
-        } else if net.station_upgrades(node) != net.station_upgrades(to) {
-            Some(Issue::JoinUpgrades { node: to })
+        } else if combined & crate::track::upgrades::TERMINAL != 0 && na.iter().chain(nb.iter()).any(|&m| net.station_one(m) != 0) {
+            Some(Issue::OneTrackJoined { node: to })
         } else {
             None
         };
         if let Some(i) = issue {
             return self.refuse(i);
         }
-        let Some(shared) = net.station_data(to) else { return self.refuse(Issue::NoSuchNode { node: to }) };
+        let built = net.station_built(to);
+        let Some(mut shared) = net.station_data(to) else { return self.refuse(Issue::NoSuchNode { node: to }) };
+        shared.upgrades = combined;
         let mut ops = vec![];
+        // Update `to`'s stop nodes first so their recorded `old` snapshot still holds `ups_b` for undo.
+        for &q in nb {
+            let Some(mut qd) = net.station_data(q) else { continue };
+            let mut changed = qd.upgrades != combined;
+            qd.upgrades = combined;
+            if let Some((e, _)) = net.anchor_of(q) {
+                for &(_, _, _, qb, sb, fb) in &island_pairs {
+                    if qb == q {
+                        changed |= across::wedge::lay_missing_face(net, &mut qd, e, sb, fb, true);
+                    }
+                }
+            }
+            if changed {
+                ops.push(Op::Station { node: q, data: Some(qd) });
+            }
+        }
         for &m in na {
             let Some(d) = net.station_data(m) else { continue };
             let mut joined_d = StationData { id: Some(b), platform: d.platform, one: d.one, at: d.at, ..shared.clone() };
@@ -61,18 +84,6 @@ impl TrackApi {
             }
             ops.push(Op::Station { node: m, data: Some(joined_d) });
         }
-        for &q in nb {
-            let (Some(mut qd), Some((e, _))) = (net.station_data(q), net.anchor_of(q)) else { continue };
-            let mut changed = false;
-            for &(_, _, _, qb, sb, fb) in &island_pairs {
-                if qb == q {
-                    changed |= across::wedge::lay_missing_face(net, &mut qd, e, sb, fb, true);
-                }
-            }
-            if changed {
-                ops.push(Op::Station { node: q, data: Some(qd) });
-            }
-        }
         for &p in na {
             for &q in nb {
                 if net.is_apart(p, q) {
@@ -80,7 +91,8 @@ impl TrackApi {
                 }
             }
         }
-        self.run(Op::Batch(ops))
+        let op = Op::Batch(ops);
+        if built && ups_a != ups_b { self.run_charged(op) } else { self.run(op) }
     }
 
     /// Make a separate station: stop node `node` leaves its station for one of its own, starting with the name and

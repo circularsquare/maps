@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "Verschiebung für {price} gebaut.",
   "movePlan.discard": "Verschiebung verwerfen",
   "issues.joinBuilt": "Stationen verbinden sich, wenn beide gebaut oder beide Entwürfe sind.",
-  "issues.joinUpgrades": "Stationen verbinden sich, wenn sie dieselben Ausbauten haben.",
   "issues.joinKind": "Häfen und BRT-Stationen lassen sich nicht verbinden.",
   "issues.oneTrackJoined": "Eine verbundene Station mit Wendegleis behält beide Bahnsteige.",
   "issues.passingHere": "An dieser Station können keine Überholgleise verlegt werden.",

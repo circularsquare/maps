@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "已完成移動興建，花費{price}。",
   "movePlan.discard": "放棄移動",
   "issues.joinBuilt": "兩座車站須同為已完工或同為規劃才能合併。",
-  "issues.joinUpgrades": "兩座車站須有相同的升級才能合併。",
   "issues.joinKind": "碼頭和BRT車站不能合併。",
   "issues.oneTrackJoined": "有折返線的合併車站會保留兩座月台。",
   "issues.passingHere": "這座車站無法鋪設待避線。",

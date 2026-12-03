@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "Taşıma {price} karşılığında inşa edildi.",
   "movePlan.discard": "Taşımayı iptal et",
   "issues.joinBuilt": "İstasyonlar yalnızca ikisi de inşa edilmişse ya da ikisi de taslaksa birleştirilir.",
-  "issues.joinUpgrades": "İstasyonlar aynı yükseltmelere sahip olduğunda birleştirilir.",
   "issues.joinKind": "İskeleler ve BRT istasyonları birleştirilemez.",
   "issues.oneTrackJoined": "Dönüş raylı birleştirilmiş bir istasyon her iki peronu da korur.",
   "issues.passingHere": "Bu istasyona sollama rayları döşenemez.",

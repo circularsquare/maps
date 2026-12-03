@@ -3397,7 +3397,6 @@
   "movePlan.constructed": "Mudança construída por {price}.",
   "movePlan.discard": "Descartar mudança",
   "issues.joinBuilt": "Estações se unem quando ambas estão construídas ou ambas são projetos.",
-  "issues.joinUpgrades": "Estações se unem quando têm as mesmas melhorias.",
   "issues.joinKind": "Portos e estações de BRT não se unem.",
   "issues.oneTrackJoined": "Uma estação unida com via de retorno mantém ambas as plataformas.",
   "issues.passingHere": "Não é possível colocar desvios de ultrapassagem nesta estação.",
