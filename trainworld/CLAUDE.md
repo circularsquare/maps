@@ -17,8 +17,8 @@ orchestrator also reads `docs/orchestrator.md`. Where rules came from: `notes/ru
   where, check results, strings, anything for Anita marked as hers. Detail goes in notes/. She doesn't read code:
   quote the value or list, or name the place on 8800.
 - **Estimates to her in real minutes of one agent**, read from the minutes of similar finished agents
-  (`tools/agent_tokens.py stats`, notes/agent-tokens.jsonl); never "agent-days". Our guesses run
-  pessimistic: don't call something impossible by a time. No deadlines unless she gives one; aim for the next release.
+  (`tools/agent_tokens.py stats`, notes/agent-tokens.jsonl); never "agent-days". Claude's guesses run
+  pessimistic (Gemini's do not — budget realistically for rebases, WASM queues, and continuations): don't call something impossible by a time. No deadlines unless she gives one; aim for the next release.
 - **A time saving as a percent** of the whole wait it belongs to, seconds after ("about 10% off an edit's wait, 11 of
   105 s"); seconds alone don't say much (her 11-23).
 

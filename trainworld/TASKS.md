@@ -242,9 +242,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
   - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
   - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
-- T-5406 [P2] {L:small-fixes} Show grey crowding dot placeholder while period calculates (taking, 2026-12-03, agent grey-crowding-dot)
-  - Context: Anita (12-03): when a demand period has trains assigned (e.g. just bumped 0 -> 1) before linePeriods settles, crowdIn returns null and leaves the dot spot blank (or shows a spinner). She prefers a grey dot with a grey ring in place of the coloured crowding dot/spinner while waiting.
-  - Goal: Render a grey dot with a grey ring in place of a coloured crowding dot whenever a scheduled period's crowding figures are still calculating.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
   - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
   - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
@@ -532,7 +529,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-3858 [P4] {L:map-look} Station logo or paint
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
 - T-5265 [P1] {L:map-look} Match bundle track thickness to single track in colored views
-  - Context: Round 2 landed (lfd=0 for built lines in rendererShaders.ts, kS in rendererDraw.ts), keeping open until Anita checks Line view at single/double junctions on 8800.
+  - Context: Round 3 folds a lone line's per-track strokes onto the centre line at z16 (110 strokeWidth tests pass), keeping open until Anita checks Line view at z16 on 8800.
   - Goal: Track segments in level, speed, profit, and line views all draw at the thinner single-track width regardless of bundle count.
   - Other: notes/repeats.md
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
@@ -612,26 +609,22 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 2 landed (mirrored wide-double partner coverage, apart recordEmitted guard, leadOffs, geometric continuity check 17/17 pass), keeping open until Anita confirms on 8800.
   - Goal: General invariant guarantees every line's drawn path is continuous across all traversed edges, crossovers, and junctions (with automated continuity check).
   - Other: artifacts/trainworld/t5349-line-gap-kopli.png, t5349-line-gap-estonia.jpg
-- T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists
+- T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists (taking, 2026-12-03, agent turnback-cost-ranking)
   - Context: Anita (12-03, Kadaka tee Line 1, artifacts/trainworld/t5357-redundant-far-crossover.jpg): assigning Line 1 to the top platform auto-adds a blueprint crossover to the left past the station even though an existing crossover to the right already works and is shorter.
   - Goal: Auto-crossover only adds a crossover when no existing crossover works or the new crossover makes the route strictly shorter.
   - Other: artifacts/trainworld/t5357-redundant-far-crossover.jpg
-- T-5394 [P1] {L:track-rework} Plan exact-mode crossovers per run from exact_stops (taking, 2026-12-03, agent exact-crossovers-per-run)
-  - Context: Opus Audit A (artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md #4): plan_crossovers_for_edit plans from non-exact d.stops while build_pending_line verifies exact_stops[0]/[1], rejecting valid asymmetric exact-line additions with LinePath.
-  - Goal: When d.exact is set, plan_crossovers_for_edit plans per run from exact_stops matching build_pending_line's verifier.
-  - Other: artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md
-- T-5399 [P1] {L:track-rework} Align track spacing taper when connecting two spread double ends (taking, 2026-12-03, agent spread-double-taper)
-  - Context: Anita (12-03, on 8800 37e5638d, artifacts/trainworld/t5399-spread-to-spread-double.png): connecting a spread double-track station end to another spread double-track station end fails to align at the ends (T-5343 works for most cases but fails spread-double to spread-double).
-  - Goal: A track piece connecting two spread/wide ends aligns cleanly with both existing rail pairs in preview and placed track.
-  - Other: artifacts/trainworld/t5399-spread-to-spread-double.png
 - T-5401 [P1] {L:track-rework} Enforce invariant that track edits never move existing rails
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5403 [P1] {L:track-rework} Persist TrackEase end tapers across save and reload (taking, 2026-12-03, agent persist-track-ease-save-resolve)
-  - Context: T-5401 stored split-invariant TrackEase geometry in memory (070c48f79), and T-5395 landed save invariants (6bce74581). Without persisting TrackEase in save.rs, tapered rails recompute from piece length and shift/kink on save and reload.
-  - Goal: Serialize and decode TrackEase cleanly in save.rs (backward-compatible with LEVEL 69 saves), with a save-reload invariant test proving tapered rails stay within 1 mm after reload.
-  - Other: notes/T-5401.md
+- T-5407 [P1] {L:track-rework} Fix broken exact-stop removal, recovery, alert wording, and banner count (taking, 2026-12-03, agent exact-stop-recovery-ux)
+  - Context: Opus IRL Round 2 B1 (t5153-irl-r2.md) on tallinn-repro.save Line 4 (exact mode, 5 stops): removing stop 3 immediately breaks Line 4 with wrong Track-is-gone alert, Ctrl+Z during Edit stops does nothing, clicking the unlit Suur-Karja platform drops the last stop instead of recovering, and edit banner says 3 stops while panel says 5.
+  - Goal: Exact-stop removal and recovery work cleanly with accurate alerts (never Track is gone when no track moved), working undo in Edit stops, and matching stop counts.
+  - Other: artifacts/trainworld/claude-play/t5153-irl-r2.md, artifacts/trainworld/tallinn-repro.save
+- T-5409 [P2] {L:track-rework} Fix crossover delete warning, plain-track hover, and red ring (taking, 2026-12-03, agent delete-warning-and-hover-polish)
+  - Context: Opus IRL Round 2 M2/M3/M5 (t5153-irl-r2.md): deleting a turn-back crossover used by a line omits the line warning on hover and confirm before refusing after click; Delete-one-track hover on plain mid-line track wrongly says A stops at this platform; rejected stop clicks leave a lingering red highlight ring.
+  - Goal: Delete hover/confirm warns before click on required turn-back crossovers, plain track never claims a platform stop, and rejected stop clicks clear their red ring.
+  - Other: artifacts/trainworld/claude-play/t5153-irl-r2.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

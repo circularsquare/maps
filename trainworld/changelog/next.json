@@ -3,6 +3,55 @@
   "line": "",
   "items": [
     {
+      "id": "c362",
+      "text": "Single-track drawing from an outer loose end on a multi-track taper or end now anchors on the highlighted outer rail at medium zooms instead of jumping to an inner rail.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5408",
+      "by": "z17-snap-ring-picker",
+      "at": "2026-12-03T21:03:35Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true,
+      "note": "fixes unreleased T-5185 / T-5201"
+    },
+    {
+      "id": "c361",
+      "text": "A schedule row that runs trains shows a grey crowding dot while its crowding is still being calculated, in the line panel and the Schedule window. Before, the dot's place was empty or showed a spinner.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5406",
+      "by": "grey-crowding-dot",
+      "at": "2026-12-03T21:02:00Z",
+      "rev": 1,
+      "area": "scheduling",
+      "fix": false
+    },
+    {
+      "id": "c360",
+      "text": "Aligned track spacing tapers at both ends when connecting two spread double-track ends, without pinching short pieces.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5399",
+      "by": "spread-double-taper",
+      "at": "2026-12-03T20:42:53Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c359",
+      "text": "Fixed exact-mode crossover planning to plan per run from exact stops so adding stops to asymmetric exact lines or specific platforms offers crossovers instead of refusing.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5394",
+      "by": "exact-crossovers-per-run",
+      "at": "2026-12-03T20:26:14Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c358",
       "text": "Fixed Arabic RTL display issues in line bullets, Finances and Schedule tables, and the Lines money column.",
       "edited": null,
