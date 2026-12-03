@@ -5,7 +5,7 @@ import { BUS_CARS, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/b
 import { BOATS } from "../game/boats";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE } from "./bandConstants";
+import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_WIDTH_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE, F_MEMBER } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
@@ -182,6 +182,7 @@ flat out vec4 v_inner;      // T-2184: a band's red edges over its neighbours: i
 flat out float v_aa;        // T-2183: a band's colour's half width (px), its sides smoothed so the gap between bands keeps its width; 0 none
 ${SEL_GLSL}
 ${LEVEL_SHOWN_GLSL}
+${BAND_WIDTH_GLSL}
 void main() {
   v_inner = vec4(0.0);
   v_aa = 0.0;
@@ -263,13 +264,14 @@ void main() {
   bool shared = bandOn > 0.0 && max(a_band.z, a_band.w) > 0.0;
   bool tBand = u_band_traffic == 1 && u_cap <= 0.0;
   float wmul = shared && u_cap > 0.0 ? 1.0 : a_wmul.x;
-  float bandW = tBand ? 1.0 : 1.0 - bandOn * mix(a_band.z, a_band.w, along);
+  float bandOut = tBand ? 0.0 : bandOn * mix(a_band.z, a_band.w, along);
+  bool muted = u_kind == 1 && u_mute.x > 0.0 && !sel;
+  float muteW = muted ? u_mute.x : 1.0;
+  float bandW = (1.0 - bandOut) * muteW;
   // (T-3533: bare track is never drawn narrower than its two tracks' outer edges, G + lt, from the first zoom
   // they would be; a line keeps the ramp, its width is its riders' in the Traffic view)
   float grow = (u_kind == 0 ? 1.0 : u_lanes.z) * max(0.0, lfw * (G + lt) - core * (bpShape ? 1.0 : wmul));
   float extra = sel ? u_width.y : 0.0;
-  bool muted = u_kind == 1 && u_mute.x > 0.0 && !sel;
-  if (muted) bandW *= u_mute.x;
   bool full = u_full_pass == 1 || u_full_pass == 2;
   bool fullOut = u_full_pass == 2;
   // a crowded stretch on a band of shared track: its red edges drawn after every
@@ -297,7 +299,7 @@ void main() {
       w = (ghost ? core
         : bpTrack ? u_bp.x * tw * tk + extra + (u_casing > 0.0 ? 2.0 * u_bp.y : 0.0)
         : bpLine ? u_bp.x * tw * tk * bandW + extra + cas
-        : u_width.x * wmul * tk * (hsr ? u_hsr.x : 1.0) * (tram ? ${TRAM_WIDTH.toFixed(2)} : 1.0) * bandW + extra + cas) + grow;
+        : u_width.x * wmul * bandWidth(tk * (hsr ? u_hsr.x : 1.0) * tw, bandOut) * muteW + extra + cas) + grow;
     }
     // T-2126: a band of shared track a pixel narrower in colour than its slot, the casing showing between
     // (none for a line easing out of the ribbon to its full width)

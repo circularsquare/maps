@@ -7,6 +7,18 @@
 export const LINE_VIEW_WIDTH = 1.3;
 /** a band's width as a share of a line's (Anita, 2026-10-29) */
 export const BAND_SHARE = 0.8;
+/** Slot `slot` of a ribbon of `n` lines: its shift left of the ribbon's middle, line widths. Slots are
+ * BAND_SHARE apart, the same for every line, so trains, chevrons and picking read one pitch. */
+export const slotShift = (n: number, slot: number) => BAND_SHARE * ((n - 1) / 2 - slot);
+/** T-5398: a line's drawn width, line widths, from its track kind's width `kind` (tram, single or double
+ * track, high speed) and `out`, how far it has narrowed into a band (`bandOn` x `1 - width share`, 0 alone
+ * to 1 - BAND_SHARE in a ribbon): alone `kind`, in a ribbon exactly its slot's BAND_SHARE whatever the
+ * kind, so bands tile with no gap for the track to show through and no overlap. `BAND_WIDTH_GLSL` is
+ * the same for the stroke shader. */
+export const bandWidth = (kind: number, out: number) => (kind + (1 - kind) * Math.min(1, Math.max(0, out / (1 - BAND_SHARE)))) * (1 - out);
+export const BAND_WIDTH_GLSL = `float bandWidth(float kind, float out_) {
+  return mix(kind, 1.0, clamp(out_ / ${(1 - BAND_SHARE).toFixed(4)}, 0.0, 1.0)) * (1.0 - out_);
+}`;
 /** px of casing left between two bands side by side, at every zoom (Anita, T-2126: "a little like ~1px gap") */
 export const BAND_GAP_PX = 1;
 /** where a line's slot changes at a node, its shift eases over this much of the edge, m */

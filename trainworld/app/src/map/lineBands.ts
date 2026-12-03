@@ -19,6 +19,7 @@ import {
   ALIGN_NEAR_M,
   BAND_RAMP_M,
   BAND_SHARE,
+  slotShift,
   CORRIDORS,
   CORRIDOR_EASE_M,
   CORRIDOR_MIN_M,
@@ -1551,7 +1552,7 @@ function bands(rail: BandRun[], on: Map<number, OnEdge[]>, ends: Map<number, Ban
   };
   /** a line's slot left of e's a to b in ribbon shape `sh`, line widths from the ribbon's middle (which is
    * `RM[j]` metres from the line's own track) */
-  const shiftIn = (sh: number, slot: number) => BAND_SHARE * ((shPool.off.a[sh + 1] - shPool.off.a[sh] - 1) / 2 - slot);
+  const shiftIn = (sh: number, slot: number) => slotShift(shPool.off.a[sh + 1] - shPool.off.a[sh], slot);
 
   // ---- T-2132 "hold": how far a line's track gets from the other tracks of a ribbon it leaves and rejoins
   const cumOf = new Map<number, Float64Array>(), boxOf = new Map<number, Float64Array>();
