@@ -31,7 +31,6 @@ import {
   offsetsOf,
   ownAt,
   slotOrder,
-  spreadOne,
   trackPoints,
   type Held,
   type LanePoints,
@@ -126,7 +125,12 @@ export const NO_RAMPS = Object.freeze([]) as unknown as number[];
 export function sideLane(ec: EdgeEntry, t: number): LanePoints {
   const got = (ec.sides ??= [])[t];
   if (got) return got;
-  return (ec.sides[t] = { lpts: trackPoints(ec.pts, ec.offs.slice(t * 3, t * 3 + 3), undefined, false, ec.spread.length ? spreadOne(ec.spread, t) : NO_TRACKS).lpts, lane: 0, src: null });
+  // Pass full `ec.offs` with `apart = true` so end easing uses the double's TAPER_M linear taper rather than a 1-track EASE_M smoothstep.
+  const lp = trackPoints(ec.pts, ec.offs, undefined, true, ec.spread);
+  const s = (ec.sides ??= []);
+  s[0] = { lpts: lp.lpts, lane: 0, src: null };
+  if (lp.more?.[0]) s[1] = { lpts: lp.more[0].pts, lane: 0, src: null };
+  return s[t] ?? s[0];
 }
 
 /** T-4750: a piece's tracks as a line's ribbon is drawn along them where its trains take a single-lead crossover at an end

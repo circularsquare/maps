@@ -359,15 +359,40 @@ function speedPhases(id: number, r: ClockState["render"]): Float32Array {
 
 /** T-4153: `bandPoints`' working arrays, grown as needed; what it returns lies in them until its next call */
 const bpScratch = { at: new Float64Array(64), pts: new Float32Array(192), lane: new Uint8Array(64), band: new Float32Array(192), ease: new Uint8Array(64), cuts: [] as number[], ms: [] as number[] };
+/** Signed lateral offset (ground m, left looking a->b) of local point (x, y) from centreline `pts` at distance `s` m along it. */
+function centreOffsetAt(pts: Float32Array, s: number, x: number, y: number): number {
+  const n = pts.length / 3;
+  if (n < 2) return 0;
+  const k = kAtY(pts[1]);
+  const target = Math.max(0, s * k);
+  let run = 0, segK = n - 2, f = 1;
+  for (let i = 0; i < n - 1; i++) {
+    const seg = Math.hypot(pts[(i + 1) * 3] - pts[i * 3], pts[(i + 1) * 3 + 1] - pts[i * 3 + 1]);
+    if (run + seg >= target || i === n - 2) {
+      segK = i;
+      f = seg > 1e-9 ? Math.max(0, Math.min(1, (target - run) / seg)) : 0;
+      break;
+    }
+    run += seg;
+  }
+  const ax = pts[segK * 3], ay = pts[segK * 3 + 1];
+  const dx = pts[(segK + 1) * 3] - ax, dy = pts[(segK + 1) * 3 + 1] - ay;
+  const d = Math.hypot(dx, dy) || 1;
+  const cx = ax + dx * f, cy = ay + dy * f;
+  // Local y runs south, so left of (dx, dy) on ground is (+dy/d, -dx/d).
+  return ((x - cx) * (dy / d) - (y - cy) * (dx / d)) / kAtY(y);
+}
+
 /**
  * An edge's drawn points for a line on it (T-1799): with a point added at each knot of its band
  * (`lineBands`), and per point its shift and `1 - width share` (`StrokeBuilder.add`'s `band`). `b`:
- * the line's band profile, `k` the path entry, in its travel direction (`reverse`: b to a). `track` (T-4034): `dr` is
- * that track of a piece drawn track by track (`offs` and `len` the piece's, `offsetAlong`), so the metres to the
- * ribbon's middle, which the profile measures from the piece's centre line, are taken from the track. (T-4153: views of
+ * the line's band profile, `k` the path entry, in its travel direction (`reverse`: b to a). `track` (T-4034, T-5262):
+ * whenever `dr` is laterally shifted off its piece's unshifted centreline (track-by-track pieces, `sideLane`, `leadLane`,
+ * offset/merged/crossover/held single rails, or asymmetric doubles), subtract its drawn lateral offset so the ribbon's
+ * middle—which `lineBands` measures from the unshifted centreline—never jumps across junctions. (T-4153: views of
  * `bpScratch`, read before the next call.)
  */
-function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: { offs: readonly number[]; t: number; len: number; spread: readonly number[] }): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array } {
+function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: { offs: readonly number[]; t: number; len: number; spread: readonly number[]; centre?: Float32Array }): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array } {
   const p = dr.lpts, n = p.length / 3, S = bpScratch;
   if (S.at.length < n) S.at = new Float64Array(n * 2);
   const at = S.at;
@@ -436,7 +461,15 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
       }
     }
     // (left of travel)
-    if (track) band[q3 + 2] -= (reverse ? -1 : 1) * offsetAlong(track.offs, track.t, len > 0 ? (m / len) * track.len : 0, track.len, track.spread);
+    if (track) {
+      const s = len > 0 ? (m / len) * track.len : 0;
+      const off = track.centre
+        ? centreOffsetAt(track.centre, s, x, y)
+        : track.t < 0
+          ? 0.5 * (offsetAlong(track.offs, 0, s, track.len, track.spread) + offsetAlong(track.offs, 1, s, track.len, track.spread))
+          : offsetAlong(track.offs, track.t, s, track.len, track.spread);
+      band[q3 + 2] -= (reverse ? -1 : 1) * off;
+    }
   };
   push(p[0], p[1], p[2], 0, laneAt(0));
   let ci = 0;
@@ -457,7 +490,7 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
     const f = len > 0 ? ((ms[i] + ms[i + 1]) / 2) / len : 0, t = reverse ? 1 - f : f;
     const j = c > 1 ? Math.min(firstGE(t), c - 1) : 1;
     const x = o + (j - 1) * KNOT, y = o + j * KNOT;
-    ease[i] = c > 1 && (b[x + 1] !== b[y + 1] || b[x + 2] !== b[y + 2] || b[x + 3] !== b[y + 3] || b[x + 3] < 0 || b[x + 4] !== b[y + 4]) ? 1 : 0;
+    ease[i] = (c > 1 && (b[x + 1] !== b[y + 1] || b[x + 2] !== b[y + 2] || b[x + 3] !== b[y + 3] || b[x + 3] < 0 || b[x + 4] !== b[y + 4])) || (track !== undefined && Math.abs(band[i * 3 + 2] - band[(i + 1) * 3 + 2]) > 1e-3) ? 1 : 0;
   }
   const same = np * 3 === p.length;
   return { pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne) };
@@ -1280,20 +1313,18 @@ export function buildLines(
         | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
         | (splitEdge.has(e) ? F_SPLIT : 0)
         | ((edgeEnds.get(e)?.tracks ?? 0) >= 2 || isCrossoverEdge(e) ? F_MEMBER : 0);
-      // T-4034 / T-5235: measure ribbon middle from the drawn track rather than the piece's centre line —
-      // including single-track crossovers / shifted singles whose lpts already carry their S-curve offset.
-      const bandTrack = (e: number, own: boolean, t: number | undefined) => {
+      /** T-5262: drawn lateral offset descriptor for `bandPoints` whenever `dr.lpts` is shifted off its piece's unshifted centreline. */
+      const trackShiftOf = (e: number, dr: LanePoints, own: boolean, t: number | undefined, lo: readonly number[] | null | undefined) => {
         const ec = edgesSeen.get(e);
-        if (!ec) return undefined;
-        if (own && t !== undefined) return { offs: ec.offs, t, len: drawnLen(e, ec.pts), spread: ec.spread };
-        if (!own && ec.offs.length === 3 && (ec.offs[0] !== 0 || ec.offs[1] !== 0 || ec.offs[2] !== 0 || ec.spread.length > 0)) {
-          return { offs: ec.offs, t: 0, len: drawnLen(e, ec.pts), spread: ec.spread };
-        }
-        return undefined;
+        if (!ec || dr.lpts === ec.pts) return undefined;
+        const offs = lo ?? ec.offs;
+        const ti = own && t !== undefined ? t : offs.length === 3 ? 0 : offs.length === 6 ? -1 : -2;
+        if (ti < -1) return undefined;
+        return { offs, t: ti, len: drawnLen(e, ec.pts), spread: ec.spread, centre: !own && offs.length === 3 && ec.held ? ec.pts : undefined };
       };
       /** plan entry `k`'s stroke along `dr`, its piece's points or (T-4034, `own`) track `t` of a piece drawn track by
        * track; `at` its distance along; the next distance */
-      const addEntry = (k: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretchOf: number, win?: readonly [number, number]): number => {
+      const addEntry = (k: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretchOf: number, win?: readonly [number, number], lo?: readonly number[] | null): number => {
         const p = planPath[k], e = p >> 1;
         let w0 = win ? win[0] : winFrom(windows, k), w1 = win ? win[1] : winTo(windows, k);
         if (!win) {
@@ -1303,7 +1334,7 @@ export function buildLines(
         const served = k >= runStart && k < runEnd;
         const flags = lineFlags(e, served);
         if (band && served && dr.lpts.length >= 6) {
-          const bp = bandPoints(dr, (p & 1) === 1, band, k - runStart, bandTrack(e, own, t));
+          const bp = bandPoints(dr, (p & 1) === 1, band, k - runStart, trackShiftOf(e, dr, own, t, lo));
           // T-3158: a line alone on single track keeps a line's width; a ribbon beside it (a flyover's leg by
           // its main) only moves it sideways, as its return leg, which has no band, is drawn; T-4034: and alone
           // on a piece drawn track by track. T-5235: crossovers sit inside the bundle's ribbon, so keep ribbon width.
@@ -1319,14 +1350,14 @@ export function buildLines(
       const cutsAt: (number[] | null)[] = planPath.map(() => null);
       const lastStretch = Math.max(0, l.stops.length - 2);
       const cutStrokes: (number[] | null)[] = planPath.map(() => null);
-      const addCut = (k: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretches: readonly number[], cuts: readonly number[], strokes?: number[]): number => {
+      const addCut = (k: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretches: readonly number[], cuts: readonly number[], strokes?: number[], lo?: readonly number[] | null): number => {
         const a = winFrom(windows, k), b = winTo(windows, k), rev = (planPath[k] & 1) === 1, span = b - a;
         const f = [0, ...cuts, 1];
         for (let i = 0; i + 1 < f.length; i++) {
-          let lo = rev ? b - f[i + 1] * span : a + f[i] * span, hi = rev ? b - f[i] * span : a + f[i + 1] * span;
-          if (i === 0 && k === 0 && te0) (lo -= te0.extLo), (hi += te0.extHi);
-          if (i === f.length - 2 && k === lastK && te1) (lo -= te1.extLo), (hi += te1.extHi);
-          at = (strokes?.push(lines.count), addEntry(k, dr, own, t, at, stretches[i], [lo, hi]));
+          let lo0 = rev ? b - f[i + 1] * span : a + f[i] * span, hi = rev ? b - f[i] * span : a + f[i + 1] * span;
+          if (i === 0 && k === 0 && te0) (lo0 -= te0.extLo), (hi += te0.extHi);
+          if (i === f.length - 2 && k === lastK && te1) (lo0 -= te1.extLo), (hi += te1.extHi);
+          at = (strokes?.push(lines.count), addEntry(k, dr, own, t, at, stretches[i], [lo0, hi], lo));
         }
         return at;
       };
@@ -1369,7 +1400,7 @@ export function buildLines(
               netWork.entries++;
               netWork.entriesAll++;
             } else {
-              d = cuts ? addCut(k, dr, !!own, t, d, parts!, cuts, (cutStrokes[k] = [])) : addEntry(k, dr, !!own, t, d, stretchOf);
+              d = cuts ? addCut(k, dr, !!own, t, d, parts!, cuts, (cutStrokes[k] = []), lo) : addEntry(k, dr, !!own, t, d, stretchOf, undefined, lo);
               bits[k] = how | (lines.popped ? BITS_POPPED : 0);
             }
           } else d = lines.add(dr.lpts, drawId, e, flags, (p & 1) === 1, d, stretchOf, dr.lane);
@@ -1382,11 +1413,11 @@ export function buildLines(
       const forwardCount = lines.count;
       // T-3117 / T-4814: track only the return run takes (a flyover's other leg, a one-way loop, or another track of a
       // by-track piece), its stretch counted from the far end, banded on its own legs with `backBand`
-      const addBackEntry = (j: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretchOf: number, lo: number, hi: number): number => {
+      const addBackEntry = (j: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretchOf: number, lo: number, hi: number, leadOff?: readonly number[] | null): number => {
         const p = backPath[j], e = p >> 1, rev = (p & 1) === 1;
         const flags = lineFlags(e, true);
         if (backBand && dr.lpts.length >= 6) {
-          const bp = bandPoints(dr, rev, backBand, j, bandTrack(e, own, t));
+          const bp = bandPoints(dr, rev, backBand, j, trackShiftOf(e, dr, own, t, leadOff));
           if (((edgeEnds.get(e)?.tracks === 1 && !isCrossoverEdge(e)) || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
           const wp = windowPoints(bp.pts, bp.lane, lo, hi, bp.band, bp.ease);
           return lines.add(wp.pts, drawId, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease);
@@ -1441,7 +1472,7 @@ export function buildLines(
                 const v = cover!.get(key) ?? [];
                 v.push({ lo: x.lo, hi: x.hi, stroke: lines.count });
                 cover!.set(key, v);
-                bd = addEntry(ok, dr, !!own0, bt, bd, Math.max(0, Math.min(last, last - x.stretch)), [x.lo, x.hi]);
+                bd = addEntry(ok, dr, !!own0, bt, bd, Math.max(0, Math.min(last, last - x.stretch)), [x.lo, x.hi], lo);
               }
             }
             // T-4813: the strokes under run 1's window of the piece, not run 0's stroke by piece alone
@@ -1457,9 +1488,9 @@ export function buildLines(
             backStroke[j] = lines.count;
             if (cutsAt[fk]) {
               const strokes: number[] = [];
-              bd = addCut(fk, dr, true, bt, bd, stretchAt[fk], cutsAt[fk]!, strokes);
+              bd = addCut(fk, dr, true, bt, bd, stretchAt[fk], cutsAt[fk]!, strokes, lo);
               backCut[j] = { at: cutsAt[fk]!, stroke: strokes, flip: (p & 1) !== (planPath[fk] & 1) };
-            } else bd = addEntry(fk, dr, true, bt, bd, stretchB(0));
+            } else bd = addEntry(fk, dr, true, bt, bd, stretchB(0), undefined, lo);
           } else if (dr) {
             if (dr.lpts.length >= 6) backStroke[j] = lines.count;
             // (the window of the piece its row has, parted at the stops inside it)
@@ -1471,13 +1502,13 @@ export function buildLines(
               const f = [0, ...bcuts, 1], strokes: number[] = [];
               for (let i = 0; i + 1 < f.length; i++) {
                 strokes.push(lines.count);
-                let lo = rev ? b - f[i + 1] * span : a + f[i] * span, hi = rev ? b - f[i] * span : a + f[i + 1] * span;
-                if (i === 0 && bte0) (lo -= bte0.extLo), (hi += bte0.extHi);
-                if (i === f.length - 2 && bte1) (lo -= bte1.extLo), (hi += bte1.extHi);
-                bd = addBackEntry(j, dr, !!own0, bt, bd, stretchB(i), lo, hi);
+                let lo0 = rev ? b - f[i + 1] * span : a + f[i] * span, hi = rev ? b - f[i] * span : a + f[i + 1] * span;
+                if (i === 0 && bte0) (lo0 -= bte0.extLo), (hi += bte0.extHi);
+                if (i === f.length - 2 && bte1) (lo0 -= bte1.extLo), (hi += bte1.extHi);
+                bd = addBackEntry(j, dr, !!own0, bt, bd, stretchB(i), lo0, hi, lo);
               }
               backCut[j] = { at: bcuts, stroke: strokes, flip: false };
-            } else bd = addBackEntry(j, dr, !!own0, bt, bd, stretchB(0), a - (bte0?.extLo ?? 0) - (bte1?.extLo ?? 0), b + (bte0?.extHi ?? 0) + (bte1?.extHi ?? 0));
+            } else bd = addBackEntry(j, dr, !!own0, bt, bd, stretchB(0), a - (bte0?.extLo ?? 0) - (bte1?.extLo ?? 0), b + (bte0?.extHi ?? 0) + (bte1?.extHi ?? 0), lo);
           }
           if (!enB && nextBack >= 0 && to === l.stops[nextBack]) {
             back++;
