@@ -1735,3 +1735,166 @@ fn t5403_track_ease_save_reload_invariant() {
         assert_roundtrip("single-track mid-ease split", &a);
     }
 }
+
+/// T-5399: Standing invariant — connecting two spread/wide double ends (equal or unequal spreads, straight or curved,
+/// short `< 2 * TAPER_M` or long `>= 2 * TAPER_M`, anchor or dead-end stations) aligns cleanly with both existing rail
+/// pairs in preview and placed track without pinching short pieces or moving existing rails.
+#[test]
+fn t5399_spread_double_to_spread_double_invariant() {
+    let rail_pts = |a: &TrackApi, e: u32, s: f64| -> Vec<[f64; 2]> {
+        a.w.net.edge_recs[e as usize]
+            .recs()
+            .iter()
+            .map(|r| {
+                let (x, y, _) = a.w.net.track_pos_at(e, r.key, s);
+                [x, y]
+            })
+            .collect()
+    };
+
+    // 1. Two spread island-station doubles (symmetric TEMPLATE_ISLAND and asymmetric TEMPLATE_SINGLE), across short
+    //    (35 m, 65 m) and long (140 m) gaps, straight and curved S-bend, at 4 m and 5 m selected spacing.
+    for &(gap_m, dy_m, pitch, tpl, label) in &[
+        (140.0, 0.0, 4.0, super::stations::TEMPLATE_ISLAND, "island-to-island long straight 4m"),
+        (140.0, 18.0, 4.0, super::stations::TEMPLATE_ISLAND, "island-to-island long S-curve 4m"),
+        (140.0, 0.0, 5.0, super::stations::TEMPLATE_ISLAND, "island-to-island long straight 5m"),
+        (35.0, 0.0, 4.0, super::stations::TEMPLATE_ISLAND, "island-to-island short 35m"),
+        (65.0, 0.0, 4.0, super::stations::TEMPLATE_ISLAND, "island-to-island short 65m"),
+        (140.0, 0.0, 4.0, super::stations::TEMPLATE_SINGLE, "asymmetric-spread long 140m"),
+        (45.0, 0.0, 4.0, super::stations::TEMPLATE_SINGLE, "asymmetric-spread short 45m"),
+    ] {
+        let mut a = api();
+        // Station A on [0..400], spread station near east loose end so end B is spread wide.
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let stn_a = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, stn_a, 290.0, 0.0, 200, "IslandA".into(), tpl, 2, 290.0, 0.0), 0, "{}", a.issues());
+        // Station B on [400+gap .. 800+gap], spread station near west loose end so end A is spread wide.
+        let xb = 400.0 + gap_m;
+        assert_eq!(a.add_route(&ends(free(xb, dy_m), free(xb + 400.0, dy_m)), &[], 2, false), 0, "{}", a.issues());
+        let stn_b = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, stn_b, xb + 110.0, dy_m, 200, "IslandB".into(), tpl, 2, xb + 110.0, dy_m), 0, "{}", a.issues());
+
+        let len_a = a.w.net.edge_len[stn_a as usize];
+        let offs_a = a.w.net.slot_offs_at(stn_a, len_a);
+        let offs_b = a.w.net.slot_offs_at(stn_b, 0.0);
+        let spread_w = offs_a[0] - offs_a[1];
+        assert!(spread_w > 5.0 && (offs_b[0] - offs_b[1] - spread_w).abs() < 0.02, "{label}: both ends spread wide");
+
+        let na = node_near(&a, 400.0, 0.0);
+        let nb = node_near(&a, xb, dy_m);
+        let want_a = rail_pts(&a, stn_a, len_a);
+        let want_b = rail_pts(&a, stn_b, 0.0);
+        a.set_track_spacing(pitch);
+        let r_ends = ends(at_node(&a, na), at_node(&a, nb));
+        assert_anchored_route(label, &mut a, &r_ends, None, 2, &want_a, Some(&want_b));
+        assert!(a.preview_member(), "{label}: preview emits separate member rails");
+
+        let conn = a.route_pieces[0];
+        let conn_len = a.w.net.edge_len[conn as usize];
+        let mid_offs = a.w.net.slot_offs_at(conn, conn_len * 0.5);
+        let mid_w = mid_offs[0] - mid_offs[1];
+        if conn_len < 2.0 * TAPER_M {
+            // Short piece connecting equal spreads must hold spread width without hourglass pinch.
+            assert!(
+                (mid_w - spread_w).abs() < 0.02,
+                "{label}: short piece pinched at midpoint: width {mid_w:.3} vs spread {spread_w:.3}"
+            );
+            // Splitting the short piece mid-span must preserve all rail coordinates.
+            let snap_split = snapshot_rails(&a.w.net, 2.0);
+            let sn = a.w.net.alloc_node();
+            let se = a.w.net.alloc_edge();
+            assert!(a.w.apply(crate::track::world::Op::Split { edge: conn, s: conn_len * 0.5, node: sn, new_edge: se }).is_ok());
+            assert_rails_unchanged(&format!("{label} (split)"), &a.w.net, &snap_split, 1.0);
+        } else {
+            // Long piece tapers smoothly to selected spacing in the flat middle.
+            assert!(
+                (mid_w - pitch).abs() < 0.02,
+                "{label}: long piece midpoint width {mid_w:.3} expected {pitch:.3}"
+            );
+        }
+    }
+
+    // 2. Unequal spreads (wide 12 m double to spread island ~10 m, and 12 m to 8 m) across short (40 m) & long (160 m).
+    for &(w_a, w_b, gap_m, label) in &[
+        (12.0, 8.0, 40.0, "unequal 12m->8m short 40m"),
+        (12.0, 8.0, 160.0, "unequal 12m->8m long 160m"),
+        (6.0, 14.0, 50.0, "unequal 6m->14m short 50m"),
+        (6.0, 14.0, 160.0, "unequal 6m->14m long 160m"),
+    ] {
+        let mut a = api();
+        a.set_track_spacing(w_a);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let ea = a.route_pieces[0];
+        let xb = 200.0 + gap_m;
+        a.set_track_spacing(w_b);
+        assert_eq!(a.add_route(&ends(free(xb, 0.0), free(xb + 200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let eb = a.route_pieces[0];
+
+        let na = node_near(&a, 200.0, 0.0);
+        let nb = node_near(&a, xb, 0.0);
+        let want_a = rail_pts(&a, ea, a.w.net.edge_len[ea as usize]);
+        let want_b = rail_pts(&a, eb, 0.0);
+        a.set_track_spacing(4.0);
+        let r_ends = ends(at_node(&a, na), at_node(&a, nb));
+        assert_anchored_route(label, &mut a, &r_ends, None, 2, &want_a, Some(&want_b));
+        assert!(a.preview_member(), "{label}: preview emits separate member rails");
+
+        let conn = a.route_pieces[0];
+        let conn_len = a.w.net.edge_len[conn as usize];
+        let mid_offs = a.w.net.slot_offs_at(conn, conn_len * 0.5);
+        let mid_w = mid_offs[0] - mid_offs[1];
+        if conn_len < 2.0 * TAPER_M {
+            let want_mid = (w_a + w_b) * 0.5;
+            assert!(
+                (mid_w - want_mid).abs() < 0.02,
+                "{label}: short unequal piece did not interpolate linearly: mid_w {mid_w:.3} vs {want_mid:.3}"
+            );
+        } else {
+            assert!((mid_w - 4.0).abs() < 0.02, "{label}: long unequal piece mid_w {mid_w:.3} expected 4.0");
+        }
+    }
+
+    // 3. Dead-end node station (`end_station_shift`) connected to a spread island station:
+    //    preview and placed track align cleanly at both ends without moving existing station rails.
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let stn_a = a.route_pieces[0];
+        let na = node_near(&a, 400.0, 0.0);
+        assert_eq!(a.add_station(1, na, 400.0, 0.0, 200, "DeadEnd".into()), 0, "{}", a.issues());
+        assert!(a.w.net.platform_len(na) > 0 && a.w.net.node_ports[na as usize].n == 1, "dead-end node station");
+
+        assert_eq!(a.add_route(&ends(free(600.0, 0.0), free(1000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let stn_b = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, stn_b, 710.0, 0.0, 200, "IslandB".into(), super::stations::TEMPLATE_ISLAND, 2, 710.0, 0.0), 0, "{}", a.issues());
+        let nb = node_near(&a, 600.0, 0.0);
+        let want_b = rail_pts(&a, stn_b, 0.0);
+
+        a.set_track_spacing(4.0);
+        let r_ends = ends(at_node(&a, na), at_node(&a, nb));
+        let pv = a.preview_route(&r_ends, &[], 2, false);
+        assert_eq!(pv[0], 1.0, "dead-end -> island preview failed: {}", a.issues());
+        assert!(a.preview_member(), "dead-end -> island preview emits separate member rails");
+        assert_eq!(a.add_route(&r_ends, &[], 2, false), 0, "{}", a.issues());
+
+        let stub = a.w.net.node_ports[na as usize]
+            .ends()
+            .iter()
+            .map(|&c| c >> 1)
+            .find(|&e| e != stn_a && a.w.net.edge_ok(e))
+            .expect("stub edge created by end_station_shift");
+        let conn = a.route_pieces[0];
+        assert_ne!(stub, conn, "end_station_shift created distinct stub before conn");
+        let conn_start = rail_pts(&a, conn, 0.0);
+        let stub_end = rail_pts(&a, stub, a.w.net.edge_len[stub as usize]);
+        for w in &stub_end {
+            let d = conn_start.iter().map(|g| (g[0] - w[0]).hypot(g[1] - w[1])).fold(f64::INFINITY, f64::min);
+            assert!(d / a.w.net.k_at(w[1]) * 100.0 <= 1.5, "conn start missed stub end: {conn_start:?} vs {stub_end:?}");
+        }
+        let conn_end = rail_pts(&a, conn, a.w.net.edge_len[conn as usize]);
+        for w in &want_b {
+            let d = conn_end.iter().map(|g| (g[0] - w[0]).hypot(g[1] - w[1])).fold(f64::INFINITY, f64::min);
+            assert!(d / a.w.net.k_at(w[1]) * 100.0 <= 1.5, "conn end missed island B: {conn_end:?} vs {want_b:?}");
+        }
+    }
+}

@@ -55,6 +55,30 @@ pub fn ease_value(n_tracks: usize, d: [f64; 2], pos: [f64; 2], rlen: [f64; 2], s
     o
 }
 
+/// Unified end-ease / taper ramp lengths `[len_a, len_b]` for a track with end deltas `d = [da, db]`
+/// on a piece of length `len` m (`n_tracks == 1`: smoothstep over `EASE_M`, or full-length S when
+/// `da * db < 0`; `n_tracks >= 2`: linear taper over `TAPER_M` at each end when `len >= 2 * TAPER_M`,
+/// full-piece linear interpolation `[len, len]` when both ends taper on a short piece `len < 2 * TAPER_M`,
+/// or `TAPER_M.min(len)` when only one end tapers). Mirrors `trackStrokes.ts::taperLens`.
+#[inline]
+pub fn taper_lens(n_tracks: usize, d: [f64; 2], len: f64) -> [f64; 2] {
+    let has_a = d[0].abs() > 1e-6;
+    let has_b = d[1].abs() > 1e-6;
+    if (!has_a && !has_b) || len <= 0.0 {
+        return [0.0, 0.0];
+    }
+    if n_tracks == 1 {
+        let r = if d[0] * d[1] < -1e-6 { len } else { EASE_M.min(len) };
+        [if has_a { r } else { 0.0 }, if has_b { r } else { 0.0 }]
+    } else if has_a && has_b {
+        let r = if len < 2.0 * TAPER_M { len } else { TAPER_M };
+        [r, r]
+    } else {
+        let r = TAPER_M.min(len);
+        [if has_a { r } else { 0.0 }, if has_b { r } else { 0.0 }]
+    }
+}
+
 /// T-5168: a track's eased offset (without station spreads) at chainage `s` on a piece `len` m long
 /// with `n_tracks` tracks, base offset `own` and drawn end offsets `end_a`, `end_b` (ground m, left a->b),
 /// matching `network.ts::easedAlong`.
@@ -63,14 +87,8 @@ pub fn eased_off_at(n_tracks: usize, own: f64, end_a: f64, end_b: f64, s: f64, l
     if da.abs() <= 1e-9 && db.abs() <= 1e-9 {
         return own;
     }
-    let rlen = if n_tracks == 1 {
-        let ls = if is_full_s(1, own, end_a, end_b) { len } else { EASE_M.min(len) };
-        if ls > 0.0 { ls } else { 1.0 }
-    } else {
-        let lt = TAPER_M.min(len / 2.0);
-        if lt > 0.0 { lt } else { 1.0 }
-    };
-    own + ease_value(n_tracks, [da, db], [0.0, len], [rlen, rlen], s)
+    let rlen = taper_lens(n_tracks, [da, db], len);
+    own + ease_value(n_tracks, [da, db], [0.0, len], rlen, s)
 }
 
 /// T-3120 / T-5171: neighbouring piece geometry holding a single track's shifted end off its centre line near a
@@ -245,14 +263,8 @@ impl Network {
             if extra_a.abs() <= 1e-4 && extra_b.abs() <= 1e-4 {
                 return own + base;
             }
-            let def_rlen = if n == 1 {
-                let ls = if is_full_s(1, own, ea, eb) { len } else { EASE_M.min(len) };
-                if ls > 0.0 { ls } else { 1.0 }
-            } else {
-                let lt = TAPER_M.min(len / 2.0);
-                if lt > 0.0 { lt } else { 1.0 }
-            };
-            return own + base + ease_value(n, [extra_a, extra_b], [0.0, len], [def_rlen, def_rlen], s);
+            let def_rlen = taper_lens(n, [extra_a, extra_b], len);
+            return own + base + ease_value(n, [extra_a, extra_b], [0.0, len], def_rlen, s);
         }
         eased_off_at(n, own, ea, eb, s, len)
     }
@@ -281,18 +293,9 @@ impl Network {
             let eb = if ends[1].is_finite() { ends[1] as f64 } else { own };
             let (da, db) = (ea - own, eb - own);
             if da.abs() > 1e-5 || db.abs() > 1e-5 {
-                let rlen = if n == 1 {
-                    if is_full_s(1, own, ea, eb) { piece_len } else { EASE_M.min(piece_len) }
-                } else {
-                    TAPER_M.min(piece_len / 2.0)
-                };
-                if rlen > 1e-6 {
-                    out.push(super::tracks::TrackEase::from_m(
-                        tr.key,
-                        [da, db],
-                        [0.0, piece_len],
-                        [if da.abs() > 1e-5 { rlen } else { 0.0 }, if db.abs() > 1e-5 { rlen } else { 0.0 }],
-                    ));
+                let rlen = taper_lens(n, [da, db], piece_len);
+                if rlen[0] > 1e-6 || rlen[1] > 1e-6 {
+                    out.push(super::tracks::TrackEase::from_m(tr.key, [da, db], [0.0, piece_len], rlen));
                 }
             }
         }

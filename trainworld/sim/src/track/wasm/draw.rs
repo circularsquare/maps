@@ -108,7 +108,8 @@ impl TrackApi {
         nd.level = old.level;
         // the stub runs on straight past the old end until the platform clears its far node by
         // the 1 m `check_station` wants (a split snapped toward the end leaves it shorter)
-        let stub_len = if at_b { len - net.project(e, nd.x, nd.y).0 } else { net.project(e, nd.x, nd.y).0 };
+        let cut = net.project(e, nd.x, nd.y).0;
+        let stub_len = if at_b { len - cut } else { cut };
         let on = (half + 1.5 - stub_len).max(0.0) + 0.5;
         let inner = if at_b { second.pis.last() } else { first.pis.first() }.map_or((nd.x, nd.y), |p| (p.x, p.y));
         let (dx, dy) = (old.x - inner.0, old.y - inner.1);
@@ -117,9 +118,70 @@ impl TrackApi {
             return None;
         }
         (old.x, old.y) = (old.x + dx / d * on, old.y + dy / d * on);
+        let orig_eases = net.effective_eases(e, len);
+        let mut spread_ops: Vec<Op> = vec![];
+        for st in net.stations.iter().flatten() {
+            if !st.spread.iter().any(|p| p.piece == e) {
+                continue;
+            }
+            let Some(&leader) = st.nodes.first() else { continue };
+            let mut next = Vec::with_capacity(st.spread.len() + 2);
+            for &p in &st.spread {
+                if p.piece != e {
+                    next.push(p);
+                    continue;
+                }
+                let (lo, hi) = (p.s[0] - p.l[0], p.s[1] + p.l[1]);
+                if at_b {
+                    if lo < cut - 1e-6 && hi > 1e-6 {
+                        next.push(p);
+                    }
+                    if hi > cut + 1e-6 {
+                        let s1 = if p.s[1] >= len - 1e-6 { p.s[1] - cut + on } else { p.s[1] - cut };
+                        next.push(crate::track::net::Push { piece: u32::MAX, s: [p.s[0] - cut, s1], ..p });
+                    }
+                } else {
+                    if lo < cut - 1e-6 && hi > 1e-6 {
+                        let s0 = if p.s[0] <= 1e-6 { 0.0 } else { p.s[0] + on };
+                        next.push(crate::track::net::Push { piece: u32::MAX, s: [s0, p.s[1] + on], ..p });
+                    }
+                    if hi > cut + 1e-6 {
+                        next.push(crate::track::net::Push { piece: e, s: [p.s[0] - cut, p.s[1] - cut], ..p });
+                    }
+                }
+            }
+            spread_ops.push(Op::Spread { node: leader, pushes: next });
+        }
         let (m, e2) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
         nodes.push(m);
         edges.push(e2);
+        for op in &mut spread_ops {
+            if let Op::Spread { pushes, .. } = op {
+                for p in pushes.iter_mut() {
+                    if p.piece == u32::MAX {
+                        p.piece = e2;
+                    }
+                }
+            }
+        }
+        if !orig_eases.is_empty() {
+            let (mut f_eases, mut s_eases) = (vec![], vec![]);
+            for te in &orig_eases {
+                let (a, b) = te.split_at(cut, len);
+                if let Some(mut ea) = a {
+                    if !at_b {
+                        let (dm, pm, lm) = (ea.d_m(), ea.pos_m(), ea.len_m());
+                        ea = crate::track::tracks::TrackEase::from_m(ea.key, dm, [pm[0] + on, pm[1] + on], lm);
+                    }
+                    f_eases.push(ea);
+                }
+                if let Some(eb) = b {
+                    s_eases.push(eb);
+                }
+            }
+            first.tracks.set_eases(f_eases);
+            second.tracks.set_eases(s_eases);
+        }
         // `e` keeps the part the station's lines run on, ending at `n`; `e2` is the stub past it
         let (keep, stub) = if at_b {
             (first.b, second.a, second.b) = (n, n, m);
@@ -128,7 +190,8 @@ impl TrackApi {
             (first.a, first.b, second.a) = (m, n, n);
             (second, first)
         };
-        let ops = vec![Op::Node { id: m, data: Some(old.clone()) }, Op::Node { id: n, data: Some(nd) }, Op::Edge { id: e, data: Some(keep) }, Op::Edge { id: e2, data: Some(stub) }];
+        let mut ops = vec![Op::Node { id: m, data: Some(old.clone()) }, Op::Node { id: n, data: Some(nd) }, Op::Edge { id: e, data: Some(keep) }, Op::Edge { id: e2, data: Some(stub) }];
+        ops.extend(spread_ops);
         Some((ops, m, old.x, old.y))
     }
 
@@ -805,7 +868,14 @@ fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, V
                 EASE_M.min(len)
             }
         } else {
-            TAPER_M.min(len / 2.0).max(1.0)
+            trs.iter()
+                .fold(0.0f64, |acc, &(_, o, end)| {
+                    let ea = if end[0].is_finite() { end[0] as f64 } else { o };
+                    let eb = if end[1].is_finite() { end[1] as f64 } else { o };
+                    let rl = crate::track::drawn::taper_lens(n as usize, [ea - o, eb - o], len);
+                    acc.max(rl[0]).max(rl[1])
+                })
+                .max(1.0)
         };
         let mut zones: Vec<f64> = vec![];
         if has_spread {

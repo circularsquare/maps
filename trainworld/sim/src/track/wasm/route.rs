@@ -1614,19 +1614,20 @@ impl TrackApi {
                 }
             }
         }
-        // T-5400 / T-5401: pin per-end `TrackEase`s directly on the new route's end piece(s) for ALL track counts
-        // (`tracks >= 1`) whenever an anchored end's target rail offset differs from the new piece's base offset.
-        // This guarantees both ends anchor on their exact clicked/target rails in preview and built track while
-        // keeping every existing rail immutable.
+        // T-5399 / T-5400 / T-5401: pin per-end `TrackEase`s directly on the new route's end piece(s) for ALL track
+        // counts (`tracks >= 1`) whenever an anchored end's target rail offset differs from the new piece's base
+        // offset, using the unified `taper_lens` rule (so both ends align exactly in preview and placed track without
+        // pinching short pieces or moving existing rails).
         if !quad && !self.route_pieces.is_empty() {
             let k_tr = tracks as usize;
-            let mut piece_lens: [f64; 2] = [0.0; 2];
-            for end_idx in 0..2 {
-                let Some(target) = &end_targets[end_idx] else { continue };
-                if target.len() != k_tr {
+            let last_idx = pieces.len() - 1;
+            let end_pieces: Vec<usize> = if last_idx == 0 { vec![0] } else { vec![0, last_idx] };
+            for p_idx in end_pieces {
+                let ta = if p_idx == 0 { end_targets[0].as_deref().filter(|t| t.len() == k_tr) } else { None };
+                let tb = if p_idx == last_idx { end_targets[1].as_deref().filter(|t| t.len() == k_tr) } else { None };
+                if ta.is_none() && tb.is_none() {
                     continue;
                 }
-                let p_idx = if end_idx == 0 { 0 } else { pieces.len() - 1 };
                 let e_new = self.route_pieces[p_idx];
                 let pv = &pieces[p_idx].0;
                 if pv.len() < 2 {
@@ -1636,55 +1637,34 @@ impl TrackApi {
                 if piece_len <= 1e-6 {
                     continue;
                 }
-                piece_lens[end_idx] = piece_len;
                 if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e_new)) {
-                    let rlen = if k_tr == 1 {
-                        crate::track::params::EASE_M.min(piece_len)
-                    } else {
-                        crate::track::params::TAPER_M.min(piece_len / 2.0)
-                    };
                     let mut cur = d.tracks.eases().to_vec();
                     let mut changed = false;
                     for slot in 0..k_tr {
                         let own = d.tracks.slot_off_m(slot);
-                        let delta = target[slot] - own;
-                        if delta.abs() <= 1e-3 {
+                        let da = ta.map_or(0.0, |t| {
+                            let v = t[slot] - own;
+                            if v.abs() > 1e-3 { v } else { 0.0 }
+                        });
+                        let db = tb.map_or(0.0, |t| {
+                            let v = t[slot] - own;
+                            if v.abs() > 1e-3 { v } else { 0.0 }
+                        });
+                        if da == 0.0 && db == 0.0 {
+                            continue;
+                        }
+                        let rlen = crate::track::drawn::taper_lens(k_tr, [da, db], piece_len);
+                        if rlen[0] <= 1e-6 && rlen[1] <= 1e-6 {
                             continue;
                         }
                         let key = d.tracks.recs()[slot].key;
-                        changed = true;
-                        let pos = if end_idx == 0 { 0.0 } else { piece_len };
-                        if let Some(te) = cur.iter_mut().find(|te| te.key == key) {
-                            let (mut dm, mut pm, mut lm) = (te.d_m(), te.pos_m(), te.len_m());
-                            dm[end_idx] = delta;
-                            pm[end_idx] = pos;
-                            lm[end_idx] = rlen;
-                            *te = crate::track::tracks::TrackEase::from_m(key, dm, pm, lm);
+                        let te = crate::track::tracks::TrackEase::from_m(key, [da, db], [0.0, piece_len], rlen);
+                        if let Some(existing) = cur.iter_mut().find(|x| x.key == key) {
+                            *existing = te;
                         } else {
-                            let (mut dm, mut pm, mut lm) = ([0.0; 2], [0.0, piece_len], [0.0; 2]);
-                            dm[end_idx] = delta;
-                            pm[end_idx] = pos;
-                            lm[end_idx] = rlen;
-                            cur.push(crate::track::tracks::TrackEase::from_m(key, dm, pm, lm));
+                            cur.push(te);
                         }
-                    }
-                    if changed {
-                        d.tracks.set_eases(cur);
-                    }
-                }
-            }
-            // Short single-track piece easing across its own centreline (`is_full_s`): use one monotonic full-length S.
-            if k_tr == 1 && pieces.len() == 1 && piece_lens[0] > 1e-6 && piece_lens[0] <= 2.0 * crate::track::params::EASE_M {
-                let e_new = self.route_pieces[0];
-                if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e_new)) {
-                    let mut cur = d.tracks.eases().to_vec();
-                    let mut changed = false;
-                    for te in &mut cur {
-                        let (dm, pm, _) = (te.d_m(), te.pos_m(), te.len_m());
-                        if dm[0] * dm[1] < -1e-6 {
-                            *te = crate::track::tracks::TrackEase::from_m(te.key, dm, pm, [piece_lens[0]; 2]);
-                            changed = true;
-                        }
+                        changed = true;
                     }
                     if changed {
                         d.tracks.set_eases(cur);

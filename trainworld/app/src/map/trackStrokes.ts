@@ -555,11 +555,26 @@ function easeValue(single: boolean, d0: number, pos0: number, len0: number, d1: 
   return o;
 }
 
+/** T-5399: unified end-ease / taper ramp lengths matching `drawn.rs::taper_lens`. */
+function taperLens(single: boolean, da: number, db: number, len: number): [number, number] {
+  const hasA = Math.abs(da) > 1e-6, hasB = Math.abs(db) > 1e-6;
+  if ((!hasA && !hasB) || len <= 0) return [0, 0];
+  if (single) {
+    const r = da * db < -1e-6 ? len : Math.min(EASE_M, len);
+    return [hasA ? r : 0, hasB ? r : 0];
+  }
+  if (hasA && hasB) {
+    const r = len < 2 * TAPER_M ? len : TAPER_M;
+    return [r, r];
+  }
+  const r = Math.min(TAPER_M, len);
+  return [hasA ? r : 0, hasB ? r : 0];
+}
+
 /** `offsetAlong` without the stations' push */
 export function easedAlong(offs: readonly number[], t: number, s: number, len: number, eases: readonly number[] = NO_TRACKS): number {
   const own = offs[t * 3], ea = offs[t * 3 + 1] - own, eb = offs[t * 3 + 2] - own;
   const single = offs.length === 3;
-  const defLen = single ? ((isFullS(offs) ? len : Math.min(EASE_M, len)) || 1) : (Math.min(TAPER_M, len / 2) || 1);
   if (eases.length) {
     for (let k = 0; k + EASE_N - 1 < eases.length; k += EASE_N) {
       if (eases[k] !== t) continue;
@@ -568,11 +583,14 @@ export function easedAlong(offs: readonly number[], t: number, s: number, len: n
       const base = easeValue(single, td0, tp0, tl0, td1, tp1, tl1, s);
       const extraA = ea - easeValue(single, td0, tp0, tl0, td1, tp1, tl1, 0);
       const extraB = eb - easeValue(single, td0, tp0, tl0, td1, tp1, tl1, len);
-      return own + base + (Math.abs(extraA) > 1e-4 || Math.abs(extraB) > 1e-4 ? easeValue(single, extraA, 0, defLen, extraB, len, defLen, s) : 0);
+      if (Math.abs(extraA) <= 1e-4 && Math.abs(extraB) <= 1e-4) return own + base;
+      const [rl0, rl1] = taperLens(single, extraA, extraB, len);
+      return own + base + easeValue(single, extraA, 0, rl0, extraB, len, rl1, s);
     }
   }
   if (!ea && !eb) return own;
-  return own + easeValue(single, ea, 0, defLen, eb, len, defLen, s);
+  const [rl0, rl1] = taperLens(single, ea, eb, len);
+  return own + easeValue(single, ea, 0, rl0, eb, len, rl1, s);
 }
 
 /** A polyline's length as `trackPoints` measures it, m (x, y, z triples in local units). */
@@ -609,7 +627,13 @@ export function trackPoints(pts: Float32Array, offs: readonly number[], held?: H
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
   const kk = kAtY(pts[1]), len = at[n - 1] / kk;
   const smooth = smoothUnit;
-  const Ls = isFullS(offs) ? len : Math.min(EASE_M, len), Lt = Math.min(TAPER_M, len / 2) || 1;
+  const Ls = isFullS(offs) ? len : Math.min(EASE_M, len);
+  let Lt = 0;
+  for (let t = 0; t < tracks; t++) {
+    const [r0, r1] = taperLens(tracks === 1, offs[t * 3 + 1] - offs[t * 3], offs[t * 3 + 2] - offs[t * 3], len);
+    Lt = Math.max(Lt, r0, r1);
+  }
+  Lt ||= 1;
   /** track t's offset s m from a */
   const offAt = (t: number, s: number) => offsetAlong(offs, t, s, len, spread, eases);
   /** T-3120: how far a single track's end shifted off its line is held off it at (x, y), `s` m from a: as far from
