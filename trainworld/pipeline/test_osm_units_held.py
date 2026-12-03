@@ -80,6 +80,35 @@ class Held(unittest.TestCase):
         self.assertEqual(sorted(n for n, _ in names), ["u1", "u2"])
         self.assertAlmostEqual(got.area, MINE.area, places=9)
 
+    def test_large_unit_over_km2_floor_is_cut(self):
+        # 5% of a ~10,000 km2 unit (~500 km2 >= REST_MIN_KM2): like kuw holding 491 km2 (7%) of Bar Jahra
+        lat = 30.0
+        mine = box(-1.0, 0.0, 0.0, 1.0)
+        theirs = box(0.0, 0.0, 1.0, 1.0)      # ~10,660 km2 at lat 30
+        whole = box(-1.0, 0.0, 0.05, 1.0)     # 5% of theirs (~533 km2 >= 200 km2)
+        got, names = ou.held_land(whole, [("bar_jahra", theirs, ("brm",))], mine, lat)
+        self.assertEqual([n for n, _ in names], ["bar_jahra"])
+        self.assertAlmostEqual(got.bounds[2], 0.0, places=6)
+        self.assertAlmostEqual(got.area, mine.area, places=9)
+
+    def test_large_unit_below_km2_floor_stays(self):
+        # 0.5% of a ~10,000 km2 unit (~53 km2 < REST_MIN_KM2 and < REST_MIN): ordinary border strip stays
+        lat = 30.0
+        mine = box(-1.0, 0.0, 0.0, 1.0)
+        theirs = box(0.0, 0.0, 1.0, 1.0)
+        whole = box(-1.0, 0.0, 0.005, 1.0)
+        got, names = ou.held_land(whole, [("bar_jahra", theirs, ("brm",))], mine, lat)
+        self.assertEqual(names, [])
+        self.assertAlmostEqual(got.bounds[2], 0.005, places=6)
+
+    def test_needs_fill_threshold_symmetry(self):
+        # small/medium units (< 2,000 km2) use REST_MIN; huge units cap at REST_MIN_KM2
+        self.assertFalse(ou._needs_fill(90.0, 1000.0))
+        self.assertTrue(ou._needs_fill(100.0, 1000.0))
+        self.assertFalse(ou._needs_fill(199.0, 10000.0))
+        self.assertTrue(ou._needs_fill(200.0, 10000.0))
+        self.assertFalse(ou._needs_fill(50.0, 0.0))
+
 
 class FillStrips(unittest.TestCase):
     def test_fills_touching_part_and_chain_only(self):

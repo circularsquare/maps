@@ -428,12 +428,13 @@ sources. Each field comes from the row or a rule:
   better (a NUTS-3 unit is often two or three districts). For a territory whole (Hong Kong, Macau:
   Natural Earth's 1:10m outline, which misses reclaimed land and islets) a quarter inside is enough
   (T-1144). Whatever of a unit no relation covers keeps
-  the unit's own polygon when that is at least a tenth of it, or when an uncovered part of a non-NUTS-3 unit
+  the unit's own polygon when that is at least a tenth of it (or at least 200 km2 on a large unit,
+  `REST_MIN_KM2`), or when an uncovered part of a non-NUTS-3 unit
   touches land the build already fills that way (`osm_units.fill_strips`, T-5060), and the build prints each such unit
   (T-610); a NUTS-3 unit's polygon may not ship (non-commercial terms), so its gap takes the
   geoBoundaries units lying mostly inside it instead, at the finest level with an open licence
   (T-925, data-register.md). Units are clipped to the OSM coastline, holes filled, coastal land within 3 km of the units that none of them covers (reclaimed after the polygons were drawn: Shenzhen's Houhai, 6 km2) joins the unit it borders longest when units and sea close it in, an island across a strait of 500 m or less the unit it lies nearest (`osm_units.reclaimed`, T-3428; the islands, T-2869: Jakarta's port islands), a tenth or
-  more of another plan row's geoBoundaries unit (outside the row's own units) — plus any thinner strip of the same
+  more (or at least 200 km2 on a large unit) of another plan row's geoBoundaries unit (outside the row's own units) — plus any thinner strip of the same
   row touching that cut land, and any piece left stranded off the row's own units by those cuts — left out, since that
   row's build fills so much from the unit's polygon (`osm_units.held_land`, T-3033, T-5060: an unrelated thinner
   overlap along a shared border stays, OSM's line; the build prints the rows that take the land back at their next

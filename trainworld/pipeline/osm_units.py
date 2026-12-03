@@ -5,13 +5,13 @@ Each of the world plan row's units (geoBoundaries, NUTS-3 or ITL3, as the plan c
 boundary=administrative relation, at any admin level, that overlaps it best, or the several relations
 (level 8 or coarser, mostly inside it) that overlap it better together, when that overlap is
 at least MATCH of the two areas' union, both taken on land less inland water; any part of a unit
-the relations leave uncovered keeps the unit's own polygon when that is at least REST_MIN of it, or
-when it touches land already filled that way (fill_strips; a NUTS-3 unit, whose geometry may not
-ship, uses geoBoundaries' units mostly inside it instead: T-925). Units are clipped to land by the
-OSM coastline, holes filled (but for other plan rows' units in them), REST_MIN or more of another
-plan row's unit — plus touching strips of the same row and any piece stranded off the row's own
-units — left out (held_land), cut along every existing pack, and pieces
-under MIN_PART_KM2 or with nobody in them (GHSL 100 m) dropped. OSM's names are kept per unit.
+the relations leave uncovered keeps the unit's own polygon when that is at least REST_MIN of it
+(or at least REST_MIN_KM2 on a large unit), or when it touches land already filled that way
+(fill_strips; a NUTS-3 unit, whose geometry may not ship, uses geoBoundaries' units mostly inside
+it instead: T-925). Units are clipped to land by the OSM coastline, holes filled (but for other
+plan rows' units in them), REST_MIN or REST_MIN_KM2 of another plan row's unit — plus touching
+strips of the same row and any piece stranded off the row's own units — left out (held_land), cut
+along every existing pack, and pieces under MIN_PART_KM2 or with nobody in them (GHSL 100 m) dropped. OSM's names are kept per unit.
 
     python pipeline/osm_units.py <id> [plan.json]     write the units and outline, print the matches
 
@@ -37,6 +37,9 @@ INSIDE = 0.5           # share of an OSM relation that must lie inside a plan un
 TERRITORY = "Natural Earth admin 0"
 TERRITORY_INSIDE = 0.25
 REST_MIN = 0.1         # share of a plan unit OSM leaves uncovered at which the unit's own polygon fills it
+# cap the 10% threshold on huge desert/rural units (> 2,000 km2) so a neighbour holding hundreds of km2
+# (kuw 491 km2 of Bar Jahra at 7%; ksg 753 km2 and yrk 485 km2 of Akto/Peyziwat at 3-6%) is still cut & filled (T-3033)
+REST_MIN_KM2 = 200.0
 STRIP_TOUCH_DEG = 2e-5  # about 2 m: bridges floating-point and grid-snap gaps between adjacent plan units (T-5060)
 MULTI_LEVEL = 8        # finest admin level that may combine into one plan unit
 SEA_PAD = 0.25         # degrees around the plan's box over which the OSM sea is read
@@ -399,9 +402,10 @@ def build(cid, row, sources):
     filled_geoms, strip_cands = [], []
     for (uid, gname, g, kind), (idx, iou) in zip(units, picks):
         rest = make_valid(g.difference(have))
-        g_area = _local(g, lat0).area
-        share = _local(rest, lat0).area / g_area if g_area > 0 else 0.0
-        src, fill_it = kind, share >= REST_MIN
+        unit_km2 = km2(g, lat0)
+        rest_km2 = km2(rest, lat0)
+        share = rest_km2 / unit_km2 if unit_km2 > 0 else 0.0
+        src, fill_it = kind, _needs_fill(rest_km2, unit_km2)
         if fill_it and kind == "NUTS3":
             # the NUTS unit says a fill is needed; geoBoundaries' pieces of FILL_PART_KM2 or more make
             # it (smaller ones are slivers along OSM's lines; T-925: Heidenheim's 13 km2 hole was 9.9%)
@@ -409,7 +413,7 @@ def build(cid, row, sources):
             rest = make_valid(landed(fill).difference(have)) if not fill.is_empty else fill
             parts = [p for p in shapely.get_parts(rest) if p.geom_type == "Polygon" and km2(p, lat0) >= FILL_PART_KM2]
             rest = union_all(parts) if parts else shapely.Polygon()
-            share = _local(rest, lat0).area / g_area if parts and g_area > 0 else 0.0
+            share = km2(rest, lat0) / unit_km2 if parts and unit_km2 > 0 else 0.0
             fill_it = bool(parts)
             if not parts:
                 print(f"  {cid}: {uid} {gname}: geoBoundaries leaves no piece of {FILL_PART_KM2} km2 uncovered by OSM; no fill", flush=True)
@@ -451,7 +455,7 @@ def build(cid, row, sources):
                             union_all([u[2] for u in units]), lat0)
     if held:
         # those rows take the land back only when built again after this one: until then it is in no zone
-        print(f"  {cid}: other rows' units left out ({REST_MIN:.0%} or more, plus touching or stranded strips), "
+        print(f"  {cid}: other rows' units left out ({REST_MIN:.0%} or {REST_MIN_KM2:.0f} km2, plus touching or stranded strips), "
               "for their rows' next build: " + ", ".join(f"{n} {a:,.0f} km2" for n, a in held), flush=True)
     whole = line_cut(row, whole, units)
     whole = cut_packs(whole, {cid, row.get("test_of")})
@@ -645,8 +649,15 @@ def _poly_parts(g):
     return [p for x in shapely.get_parts(g) for p in shapely.get_parts(x) if p.geom_type == "Polygon" and not p.is_empty]
 
 
+def _needs_fill(area_km2, unit_km2):
+    """Whether an uncovered or held piece of a plan unit is big enough for its own build to fill from
+    the plan polygon (and for another row's outline to leave out): at least REST_MIN of the unit, or
+    at least REST_MIN_KM2 on huge units where 10% exceeds hundreds of km2 (T-3033)."""
+    return unit_km2 > 0 and (area_km2 >= REST_MIN * unit_km2 or area_km2 >= REST_MIN_KM2)
+
+
 def fill_strips(candidates, filled):
-    """[(key, polygon)] of uncovered parts of a row's own units (each under REST_MIN of its unit) that touch land
+    """[(key, polygon)] of uncovered parts of a row's own units (each below `_needs_fill`) that touch land
     the row already fills from its plan polygons, iterated so a chain of touching strips fills too (T-5060).
     candidates: [(key, uncovered geometry)]; filled: union of the land already filled."""
     if not candidates or filled.is_empty:
@@ -674,11 +685,11 @@ def fill_strips(candidates, filled):
 
 def held_land(whole, others, own, lat0):
     """(whole less the land it holds of other plan rows' units, [(unit name, km2 cut)]). others: [(name, lon/lat
-    polygon clipped to land[, row ids])]; own: the row's own units. A unit is cut where whole holds REST_MIN or more of
-    it outside own: so much of a unit that its row's own build fills from the plan polygon (`build`), so the land stays
-    in a zone and that row is not split by it (T-3033). A thinner overlap along a shared border stays (OSM's line),
-    unless it touches land already cut for the same row (which that row's build fills too, `fill_strips`) or is left
-    stranded off own by those cuts (T-5060)."""
+    polygon clipped to land[, row ids])]; own: the row's own units. A unit is cut where whole holds enough of it
+    outside own (`_needs_fill`: REST_MIN of the unit or REST_MIN_KM2 on huge units) that its row's own build fills
+    from the plan polygon (`build`), so the land stays in a zone and that row is not split by it (T-3033). A thinner
+    overlap along a shared border stays (OSM's line), unless it touches land already cut for the same row (which that
+    row's build fills too, `fill_strips`) or is left stranded off own by those cuts (T-5060)."""
     cuts, names = [], []
     cut_by_row, small = {}, []
     shapely.prepare(whole)
@@ -693,7 +704,7 @@ def held_land(whole, others, own, lat0):
         a = km2(piece, lat0)
         if a <= 0:
             continue
-        if a >= REST_MIN * km2(g, lat0):
+        if _needs_fill(a, km2(g, lat0)):
             cuts.append(piece)
             names.append((name, a))
             for rid in rids:

@@ -664,7 +664,7 @@
     {
       "id": "t4656-kw",
       "task": "T-4656",
-      "what": "Kuwait City and Bar Elahmadi built again on the 2021 census by area (admin_totals KW), then the join and a freeze",
+      "what": "Kuwait City (kuw) built again on the 2021 census by area (admin_totals KW, wave 1 of 2): also leaves 491 km2 of Bar Jahra to brm under T-3033's REST_MIN_KM2 outline rule, then the join and a freeze",
       "kind": "rebuild",
       "cmd": [
         "{py}",
@@ -672,7 +672,7 @@
         "trainworld/pipeline/world_run.py",
         "run",
         "--rows",
-        "kuw,brm",
+        "kuw",
         "--rebuild",
         "T-4656",
         "--jobs",
@@ -692,8 +692,42 @@
       "after": [
         "t4656-kw-plan"
       ],
-      "est_min": 60,
-      "note": "kuw 4.17M -> 4.46M people (Jleeb al-Shuyukh 96k -> 271k); brm 0.75x its plan people, inside the gate"
+      "est_min": 35,
+      "note": "only after T-3033's REST_MIN_KM2 osm_units change has landed; kuw 4.17M -> 4.46M people (Jleeb al-Shuyukh 96k -> 271k); leaves 491 km2 (7%, ~140k people) of Bar Jahra in no zone until t4656-kw-w2 finishes: no publish between waves; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t4656-kw-w2",
+      "task": "T-4656",
+      "what": "Bar Elahmadi (brm) built again on the 2021 census by area (admin_totals KW, wave 2 of 2): fills Bar Jahra left by kuw to mend its T-3033 split, then the join and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "brm",
+        "--rebuild",
+        "T-4656",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t4656-kw"
+      ],
+      "est_min": 25,
+      "note": "takes back the 491 km2 of Bar Jahra that kuw left in wave 1, mending brm into one piece; brm 0.75x its plan people, inside the gate; run straight after t4656-kw, no publish between; exit 3 names the restore.py undo"
     },
     {
       "id": "t4656-qa-plan",
@@ -1482,6 +1516,74 @@
       ],
       "est_min": 30,
       "note": "takers, after their givers are shipped; exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-cn-k2-w1",
+      "task": "T-3033",
+      "what": "ksg and yrk built again under the REST_MIN_KM2 outline rule (kind 2, wave 1 of 2): they leave Akto and Peyziwat (753 and 485 km2) to pey; then the join for CHN and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "ksg,yrk",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-cn-w2"
+      ],
+      "est_min": 40,
+      "note": "only after T-3033's REST_MIN_KM2 osm_units change has landed; cutters first, pey second (check build log for any other neighbour row left land); exit 3 names the restore.py undo"
+    },
+    {
+      "id": "t3033-cn-k2-w2",
+      "task": "T-3033",
+      "what": "pey built again under the REST_MIN_KM2 outline rule (kind 2, wave 2 of 2): it fills Akto and Peyziwat left by ksg and yrk, mending its split; then the join for CHN and a freeze",
+      "kind": "rebuild",
+      "cmd": [
+        "{py}",
+        "-I",
+        "trainworld/pipeline/world_run.py",
+        "run",
+        "--rows",
+        "pey",
+        "--rebuild",
+        "T-3033",
+        "--jobs",
+        "{cores}",
+        "--port",
+        "6393"
+      ],
+      "cores": 4,
+      "min": 2,
+      "writes": [
+        "packs",
+        "registry"
+      ],
+      "locks": "own",
+      "backup": false,
+      "when": "any",
+      "after": [
+        "t3033-cn-k2-w1"
+      ],
+      "est_min": 30,
+      "note": "takes back the land ksg and yrk left; run after t3033-cn-k2-w1; exit 3 names the restore.py undo"
     },
     {
       "id": "t3033-id-plan",
