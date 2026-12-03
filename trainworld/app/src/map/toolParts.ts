@@ -32,7 +32,7 @@ export const OVERLAP_PX = 4;
 /** `pick` (T-5172): exact track identity under the pointer (`Tools.joinPoint`); `connect` (T-4067): that track ends
  * there connected to nothing, and a single drawn from or to it is connected to it alone */
 export type Snap =
-  | { kind: "node"; node: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number]; connect?: true }
+  | { kind: "node"; node: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true }
   | { kind: "edge"; edge: number; lx: number; ly: number; pick?: RouteTrackPick; dot?: [number, number] }
   | { kind: "free"; lx: number; ly: number };
 

@@ -603,6 +603,11 @@ impl TrackApi {
         self.route_pick = Some(out);
     }
 
+    /// T-5255: opt-in gate for non-adjacent outer-pair parting at 3+ track bundle ends (off by default).
+    pub fn set_route_outer_parting(&mut self, on: bool) {
+        self.route_outer_parting = on;
+    }
+
     /// T-3137 / T-5171: per piece of the last route (preview or add) in the order drawn, its way after the edit:
     /// 0 both, 1 along the drawing, 2 against (for one-way ghost chevrons).
     pub fn route_ways(&self) -> Vec<u8> {
@@ -956,13 +961,15 @@ fn pick_aim_at_node(net: &Network, node: u32, th: f64, pk: TrackPick) -> Option<
     Some(off_m * (th - h_ab).cos().signum())
 }
 
-/// T-4674 / T-5172: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners from there):
-/// aimed at the picked track's drawn offset (`pick`: exact `(piece, key, chainage)`), leaning to the side the route bends to.
-pub(super) fn end_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>, k: usize) -> Option<crate::track::net::conns::BundlePick> {
+/// T-4674 / T-5172 / T-5255: `Network::bundle_pick` for a route of `k` tracks leaving its end `r` (`out` its corners
+/// from there): aimed at the picked track's drawn offset (`pick`: exact `(piece, key, key2, chainage)`), leaning to the
+/// side the route bends to.
+pub(super) fn end_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<TrackPick>, k: usize, allow_outer_parting: bool) -> Option<crate::track::net::conns::BundlePick> {
     let (th, mine) = leaving(net, r, out);
     let aim = pick.and_then(|pk| pick_aim_at_node(net, r.node, th, pk));
+    let explicit = pick.and_then(|pk| pk.key2.map(|k2| (pk.piece, pk.key, k2)));
     let lean = if mine > STRAIGHT_ON_M { 1.0 } else if mine < -STRAIGHT_ON_M { -1.0 } else { 0.0 };
-    net.bundle_pick(r.node, th, k, aim, lean)
+    net.bundle_pick(r.node, th, k, aim, lean, explicit, allow_outer_parting)
 }
 
 /// T-4993: `Network::bundle_widen` for a route of `k` tracks leaving its end `r` (`out` its corners from there, `drawn_w`

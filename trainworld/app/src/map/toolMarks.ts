@@ -141,6 +141,12 @@ export function placeMarks(tk: Tools) {
       k += placeCurveLabels(slowestFirst(legCurveLabels(pv.legs), rampLabels(pv.ramps), curveLabels(pv.verts)), (x, y) => tk.screen(x, y), tk.overlay.cssW, tk.overlay.cssH, (i) => el(tk, from + i, "pi-label"));
     }
   }
+  // T-5255: hovering adjacent tracks of a wider piece's end shows one yellow dot per chosen track
+  const pvDots = start ? tk.shownPreview?.dots : undefined;
+  if (!endPick && !slotTargets && hTrack?.kind === "node" && hTrack.dots?.length && !(pvDots?.length && tk.start && endNode(tk.start.end) === hTrack.node)) {
+    endPick = true;
+    for (const [dx, dy] of hTrack.dots) put(el(tk, k++, "snap-ring join pick"), dx, dy);
+  }
   // T-5185: per-slot snap targets with direction arrows (and direction-match state) at multi-track end nodes
   if (slotTargets) {
     endPick = true;

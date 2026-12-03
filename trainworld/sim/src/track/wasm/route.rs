@@ -1883,7 +1883,7 @@ impl TrackApi {
         {
             return None;
         }
-        let bp = end_pick(net, r, out, None, 1)?;
+        let bp = end_pick(net, r, out, None, 1, false)?;
         let (slot, offset_m) = *bp.slots.first()?;
         Some(SingleTarget { edge: bp.edge, w: bp.w, slot, offset_m, split: false })
     }
@@ -1934,7 +1934,7 @@ impl TrackApi {
             }
         }
         if k >= 2 && r.ops.is_empty() && net.node_ok(r.node) {
-            if let Some(p) = end_pick(net, r, out, pick, k) {
+            if let Some(p) = end_pick(net, r, out, pick, k, self.route_outer_parting) {
                 let adjacent = p.slots.windows(2).all(|w| w[0].0.abs_diff(w[1].0) == 1);
                 return if adjacent && !p.slots.is_empty() { (p.slots[0].1 + p.slots[p.slots.len() - 1].1) / 2.0 } else { 0.0 };
             }
@@ -2036,7 +2036,7 @@ impl TrackApi {
                 && net.edge_recs[e as usize].recs().iter().any(|rec| net.spread_push_at(e, rec.key, s, &[]).abs() > 1e-4)
         };
         if r.ops.is_empty() && net.node_ok(r.node) {
-            if let Some(p) = end_pick(net, r, out, pick, k) {
+            if let Some(p) = end_pick(net, r, out, pick, k, self.route_outer_parting) {
                 let adjacent = p.slots.windows(2).all(|w| w[0].0.abs_diff(w[1].0) == 1);
                 if adjacent && p.slots.len() == k {
                     let s = if p.w == 0 { 0.0 } else { net.edge_len[p.edge as usize] };
@@ -2347,7 +2347,7 @@ impl TrackApi {
                     slots: vec![(t.slot, t.offset_m)],
                 })
             } else {
-                end_pick(net, r, out, pick_end, k)
+                end_pick(net, r, out, pick_end, k, self.route_outer_parting)
             };
             if let Some(pick) = pick {
                 // T-4994: the picked tracks' positions at the node, recorded before parting so even a short-stroke refusal shows them
@@ -2733,34 +2733,48 @@ impl TrackApi {
         let want = runs.iter().map(|r| geom::s_len(shift(r), v)).fold(0.0, f64::max);
         let least = runs.iter().map(|r| geom::s_len(shift(r), 40.0 / 3.6)).fold(0.0, f64::max);
         // (every id taken while `ops` is sketched in so a prior sketch's undo can't hand back the route's own ids)
-        let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|_| refuse())?;
+        let inv = self.w.sketch(Op::Batch(ops.clone()), false).map_err(|errs| errs.into_iter().next().unwrap_or_else(refuse))?;
         let len = self.w.net.edge_len[piece as usize];
         let (p, half) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
         let more: Vec<u32> = (1..runs.len()).map(|_| self.w.net.alloc_edge()).collect();
+        let room = len - BRANCH_CLEAR;
+        let l = if want <= room {
+            Some(want)
+        } else if least <= room {
+            Some(room)
+        } else {
+            None
+        };
+        let split_on_ramp = l.is_some_and(|l| {
+            let split_s = if w == 0 { l } else { len - l };
+            let v = self.w.net.edge_vertices(piece);
+            let f = geom::with_ramps(self.w.net.edge_ramps(piece), || self.w.net.fit(&v));
+            geom::on_ramp(&f.vert, split_s - 1.0, split_s + 1.0)
+        });
         self.w.unsketch(inv);
         nodes.push(p);
         edges.push(half);
         edges.extend(&more);
-        let room = len - BRANCH_CLEAR;
-        let l = if want <= room {
-            want
-        } else if least <= room {
-            room
-        } else {
+        let Some(l) = l else {
             return Err(refuse());
         };
+        if split_on_ramp {
+            return Err(Issue::SplitRamp { edge: piece });
+        }
         let split = Op::Split { edge: piece, s: if w == 0 { l } else { len - l }, node: p, new_edge: half };
         let mut trial = ops.clone();
         trial.push(split.clone());
-        let read = match self.w.sketch(Op::Batch(trial), false) {
+        let (first, second) = match self.w.sketch(Op::Batch(trial), false) {
             Ok(inv) => {
                 let got = (self.w.net.edge_data(piece), self.w.net.edge_data(half));
                 self.w.unsketch(inv);
-                got
+                match got {
+                    (Some(a), Some(b)) => (a, b),
+                    _ => return Err(refuse()),
+                }
             }
-            Err(_) => (None, None),
+            Err(errs) => return Err(errs.into_iter().next().unwrap_or_else(refuse)),
         };
-        let (Some(first), Some(second)) = read else { return Err(refuse()) };
         // the split keeps `piece` from its end a: the half at the node is the other one where the node is its end b
         // (the far half meets the new node at its end `w` too, the runs at their other end)
         let ((near_id, near), (far_id, mut far)) = if w == 1 { ((half, second), (piece, first)) } else { ((piece, first), (half, second)) };

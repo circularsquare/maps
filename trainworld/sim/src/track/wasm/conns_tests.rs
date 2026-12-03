@@ -423,6 +423,7 @@ fn t4674_a_double_into_the_middle_two_then_the_outer_two() {
     assert_eq!(mates(&a, d1, 1, end), vec![id_of(&a, q, 2, end)]);
     assert!(mates(&a, q, 0, end).is_empty() && mates(&a, q, 3, end).is_empty(), "the outer two free");
     let before = a.save();
+    a.set_route_outer_parting(true);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
     let at_end = pieces_at(&a, end);
     let singles: Vec<u32> = at_end.iter().copied().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
@@ -495,6 +496,7 @@ fn t4674_a_parting_with_no_room_is_refused() {
     let end = node_near(&a, 3000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let before = a.save();
+    a.set_route_outer_parting(true);
     assert_ne!(a.add_route(&ends(at_node(&a, end), free(3050.0, 10.0)), &[], 2, false), 0);
     assert!(a.issues().contains("StrokeTooShort"), "{}", a.issues());
     assert_eq!(a.save(), before);
@@ -507,6 +509,7 @@ fn t4674_the_parting_with_flyovers_on() {
     let (mut a, q) = four();
     let end = node_near(&a, 3000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_outer_parting(true);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, true), 0, "{}", a.issues());
     assert_eq!(a.route_flyovers_flat(), 0);
     let at_end = pieces_at(&a, end);
@@ -666,6 +669,7 @@ fn t4994_ghost_shows_parting_and_picked_dots() {
 
     // lay the middle double, then preview the second double curving north (parts into two singles onto +6 m and -6 m)
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_outer_parting(true);
     let pv = a.preview_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, false);
     assert_eq!(pv[0], 1.0, "{}", a.issues());
     let p0 = 5 + 4 * pv[3] as usize;
@@ -722,6 +726,7 @@ fn t3969_flying_split_at_quad_end() {
         let q = piece(&a, node_near(&a, 0.0, 0.0), end);
         assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
         let before = a.save();
+        a.set_route_outer_parting(true);
         assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, side * 900.0)), &[], 2, true), 0, "{}", a.issues());
         assert_eq!(a.route_flyovers_flat(), 0, "rh {rh}, side {side}");
         let singles: Vec<u32> = pieces_at(&a, end).into_iter().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
@@ -750,6 +755,7 @@ fn t3969_flying_split_at_quad_end() {
     let (mut a, _) = four();
     let end = node_near(&a, 3000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_outer_parting(true);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(3350.0, 120.0)), &[], 2, true), 0, "{}", a.issues());
     assert_eq!(a.route_flyovers_flat(), 1, "reported as flat fallback");
     assert!(crate::track::capacity::junction_crosses(&a.w.net, end), "flat fallback counts as a flat crossing");
@@ -787,8 +793,9 @@ fn t3969_aabb_end_pointer_on_side_takes_outer_pair() {
         let end = node_near(&a, 3000.0, 0.0);
         (a, q, end)
     };
-    // Pointer on north side band (+5.5 m): picks outer pair (0, 3)
+    // Pointer on north side band (+5.5 m): picks outer pair (0, 3) when outer-pair parting is opted in
     let (mut a, q, end) = make_aabb();
+    a.set_route_outer_parting(true);
     a.set_route_join(&[3000.0, 5.5, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
     assert_eq!(mates(&a, q, 0, end).len(), 1, "north outer track joined");
@@ -797,10 +804,70 @@ fn t3969_aabb_end_pointer_on_side_takes_outer_pair() {
     assert!(!crate::track::capacity::junction_crosses(&a.w.net, end), "no crossing with nothing between");
     // Pointer on middle band (+2.5 m, off-centre but inside the middle band): picks inner pair (1, 2), never (0, 1)
     let (mut a, q, end) = make_aabb();
+    a.set_route_outer_parting(true);
     a.set_route_join(&[3000.0, 2.5, f64::NAN, f64::NAN]);
     assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let d = piece_to(&a, end, 5000.0, 0.0);
     assert_eq!((mates(&a, d, 0, end), mates(&a, d, 1, end)), (vec![id_of(&a, q, 1, end)], vec![id_of(&a, q, 2, end)]));
+}
+
+/// T-5255: outer-pair parting is gated off by default; hovering/clicking adjacent tracks of a 4-track AABB end
+/// (both 4 m and 16 m spacing) locks those exact adjacent tracks with 2 preview dots and never parts/pinches onto (0, 3).
+#[test]
+fn t5255_quad_adjacent_double_locks_pair_and_gates_outer_parting() {
+    for pitch in [4.0, 16.0] {
+        for (s0, s1) in [(0usize, 1usize), (1, 2), (2, 3)] {
+            let mut a = api();
+            a.set_track_spacing(pitch);
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+            let end = node_near(&a, 3000.0, 0.0);
+            let q = piece(&a, node_near(&a, 0.0, 0.0), end);
+            // Set AABB ways (previously triggered outer-pair override)
+            assert_eq!(a.set_tracks_way(&[q, q], &[1, 2], &[WAY_BA, WAY_AB]), 0, "{}", a.issues());
+            let len = a.w.net.edge_len[q as usize];
+            // Drag sharply south even when picking north pair (0, 1) to verify explicit lock beats lean
+            a.set_route_pick(&[q as f64, s0 as f64, len, s1 as f64, -1.0, -1.0, f64::NAN, -1.0]);
+            let pv = a.preview_route(&ends(at_node(&a, end), free(5000.0, -700.0)), &[], 2, false);
+            assert_eq!(pv[0], 1.0, "pitch {pitch}, slots ({s0},{s1}): {}", a.issues());
+            assert_eq!(a.preview_dots().len(), 6, "2 yellow dots on chosen adjacent tracks");
+            a.set_route_pick(&[q as f64, s0 as f64, len, s1 as f64, -1.0, -1.0, f64::NAN, -1.0]);
+            assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, -700.0)), &[], 2, false), 0, "{}", a.issues());
+            let singles: Vec<u32> = pieces_at(&a, end).into_iter().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
+            assert!(singles.is_empty(), "pitch {pitch}, slots ({s0},{s1}): no parting singles");
+            let d = piece_to(&a, end, 5000.0, -700.0);
+            assert_eq!(
+                (mates(&a, d, 0, end), mates(&a, d, 1, end)),
+                (vec![id_of(&a, q, s0, end)], vec![id_of(&a, q, s1, end)]),
+                "pitch {pitch}: locked exact adjacent pair ({s0}, {s1})"
+            );
+        }
+    }
+    // Even with middle tracks (1, 2) already connected, default (outer-pair parting off) never parts onto (0, 3)
+    let (mut a, _) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 700.0)), &[], 2, false), 0, "{}", a.issues());
+    let singles: Vec<u32> = pieces_at(&a, end).into_iter().filter(|&e| a.w.net.edge_recs[e as usize].n() == 1).collect();
+    assert!(singles.is_empty(), "no outer-pair parting singles when gated off by default");
+}
+
+/// T-5255: when outer-pair parting is opted in and fails on a sloped segment, report the ramp/slope issue
+/// (`SplitRamp` / `RampTooShort`) instead of swallowing it as `StrokeTooShort`.
+#[test]
+fn t5255_parting_slope_refusal_is_not_stroke_too_short() {
+    let (mut a, _) = four();
+    let end = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, end), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    a.set_route_outer_parting(true);
+    // Flat short segment -> S-curve refusal (`StrokeTooShort`)
+    assert_ne!(a.add_route(&ends(at_node(&a, end), free(3050.0, 10.0)), &[], 2, false), 0);
+    assert!(a.issue_kinds().contains("StrokeTooShort"), "flat short: {}", a.issue_kinds());
+    // Sloped segment whose parting split falls on the ramp -> slope refusal (`SplitRamp`), not `StrokeTooShort`
+    let sloped_end = [0.0, 0.0, 3400.0, 20.0, 1.0];
+    assert_ne!(a.add_route(&ends(at_node(&a, end), sloped_end), &[], 2, false), 0);
+    let kinds = a.issue_kinds();
+    assert!(kinds.contains("SplitRamp") || kinds.contains("RampTooShort"), "sloped refusal: {kinds}");
+    assert!(!kinds.contains("StrokeTooShort"), "sloped refusal must not report StrokeTooShort: {kinds}");
 }
 
 /// T-4860: snapping a 4th leg into a Y junction (making a 4-port tangent X) pairs it with every port across,

@@ -418,11 +418,11 @@ export class Tools {
 
   snap(px: number, py: number, lngLat: { lng: number; lat: number }, nodes = true): Snap { return snap(this, px, py, lngLat, nodes); }
   withJoin(hit: Snap, px: number, py: number): Snap { return withJoin(this, hit, px, py); }
-  joinPoint(hit: Spot, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; connect?: true } | undefined { return joinPoint(this, hit, px, py); }
+  joinPoint(hit: Spot, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true } | undefined { return joinPoint(this, hit, px, py); }
   edgeById_: { edges: unknown; map: Map<number, TrackEdge> } | null = null;
   edgeById(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge> { return edgeById(this, w); }
   edgeTrackJoin(w: NonNullable<ReturnType<typeof world.peek>>, n: NonNullable<Tools["pickNet"]>, hit: Extract<Spot, { kind: "edge" }>, px: number, py: number, lanes: ReturnType<typeof laneState>): { pick?: RouteTrackPick; dot: [number, number] } | undefined { return edgeTrackJoin(this, w, n, hit, px, py, lanes); }
-  pointerJoin(hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number] } | undefined { return pointerJoin(this, hit, px, py); }
+  pointerJoin(hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][] } | undefined { return pointerJoin(this, hit, px, py); }
   nodeWideEdges_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
   nodeWideEdges(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge[]> { return nodeWideEdges(this, w); }
   trackEndPts(n: NonNullable<Tools["pickNet"]>, e: TrackEdge, node: number): { x: number; y: number; slot: number; idx: number; s: number }[] { return trackEndPts(n, e, node); }

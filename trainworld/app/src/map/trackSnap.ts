@@ -218,7 +218,7 @@ export function withJoin(tk: Tools, hit: Snap, px: number, py: number): Snap {
   if (hit.kind === "free") return hit;
   const j = tk.joinPoint(hit, px, py);
   if (!j) return hit;
-  return { ...hit, ...(j.pick ? { pick: j.pick } : {}), ...(j.dot ? { dot: j.dot } : {}), ...(j.connect && hit.kind === "node" ? { connect: true as const } : {}) };
+  return { ...hit, ...(j.pick ? { pick: j.pick } : {}), ...(j.dot ? { dot: j.dot } : {}), ...(j.dots && hit.kind === "node" ? { dots: j.dots } : {}), ...(j.connect && hit.kind === "node" ? { connect: true as const } : {}) };
 }
 
 /**
@@ -227,7 +227,7 @@ export function withJoin(tk: Tools, hit: Snap, px: number, py: number): Snap {
  * the hover dot sits in screen px off the hit. Zoomed out within DEAD_PX of the centre line it takes neither (the
  * sim joins the track beside the route); at a double's loose end the pointer's side always picks one (T-3956).
  */
-export function joinPoint(tk: Tools, hit: Spot, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; connect?: true } | undefined {
+export function joinPoint(tk: Tools, hit: Spot, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][]; connect?: true } | undefined {
   if (tool.peek() !== "track") return undefined;
   // T-4674: 2 or more tracks drawn to a node: pick the track under the pointer on a wider piece there (`bundle_pick`)
   if (!singleTrack.peek()) return hit.kind === "node" ? tk.pointerJoin(hit, px, py) : undefined;
@@ -446,14 +446,14 @@ export function edgeTrackJoin(
   return { pick: { piece: edge.id, slot: best.slot, s }, dot };
 }
 
-/** T-4674, T-5091, T-5172: for 2+ tracks drawn to node `hit`, pick the track identity on a wider piece there
- * (omitting `pick` when the `k` nearest tracks are centered so `bundle_pick` takes the middle `k`), and place `dot`
- * on the midpoint of the `k` nearest tracks. */
-export function pointerJoin(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number] } | undefined {
+/** T-4674, T-5091, T-5172, T-5255: for 2+ tracks drawn to node `hit`, pick the `k` nearest adjacent tracks on a
+ * wider piece there, locking their exact track identities (`pick` with `slot2` for even `k`) and returning `dots`
+ * (one yellow dot per chosen track) so hovering a 4-track end shows 2 dots and clicking locks those exact tracks. */
+export function pointerJoin(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick?: RouteTrackPick; dot?: [number, number]; dots?: [number, number][] } | undefined {
   const [nx, ny] = tk.screen(hit.lx, hit.ly), [qx, qy] = tk.screen(px, py);
-  if (!(laneState(tk.map.getZoom()).t > 0 || Math.hypot(qx - nx, qy - ny) > DEAD_PX)) return undefined;
   const w = clickWorld(), n = tk.pickNet;
   let dot: [number, number] | undefined;
+  let dots: [number, number][] | undefined;
   let trackPick: RouteTrackPick | undefined;
   if (w && n) {
     const k = buildMode(true).count;
@@ -462,24 +462,38 @@ export function pointerJoin(tk: Tools, hit: Extract<Spot, { kind: "node" }>, px:
     if (wide) {
       const ends = tk.trackEndPts(n, wide, hit.node);
       if (ends.length >= k) {
-        const sorted = [...ends].sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
-        const chosen = sorted.slice(0, k);
-        let mx = 0, my = 0, slotSum = 0;
-        for (const p of chosen) (mx += p.x), (my += p.y), (slotSum += p.slot);
-        const [dx, dy] = tk.screen(mx / chosen.length, my / chosen.length);
-        if (Math.hypot(dx - nx, dy - ny) > 0.5) dot = [dx - nx, dy - ny];
-        const centered = wide.tracks > k && slotSum * 2 === (wide.tracks - 1) * k;
-        if (!centered) {
-          const d0 = Math.hypot(sorted[0].x - px, sorted[0].y - py);
-          const d1 = sorted.length > 1 ? Math.hypot(sorted[1].x - px, sorted[1].y - py) : Infinity;
-          const gap = sorted.length > 1 ? Math.hypot(sorted[0].x - sorted[1].x, sorted[0].y - sorted[1].y) : 0;
-          const slot2 = gap > 1e-3 && Math.abs(d1 - d0) < 0.5 * gap ? sorted[1].slot : undefined;
-          trackPick = slot2 !== undefined ? { piece: wide.id, slot: sorted[0].slot, s: sorted[0].s, slot2 } : { piece: wide.id, slot: sorted[0].slot, s: sorted[0].s };
+        const wideMulti = wide.tracks > k;
+        const [s0x, s0y] = tk.screen(ends[0].x, ends[0].y);
+        const [s1x, s1y] = ends.length > 1 ? tk.screen(ends[1].x, ends[1].y) : [s0x, s0y];
+        const apart = wideMulti && Math.hypot(s1x - s0x, s1y - s0y) > 2;
+        if (!(laneState(tk.map.getZoom()).t > 0 || apart || Math.hypot(qx - nx, qy - ny) > DEAD_PX)) return undefined;
+        let bestI = 0, bestD = Infinity;
+        for (let i = 0; i + k <= ends.length; i++) {
+          let mx = 0, my = 0;
+          for (let j = 0; j < k; j++) (mx += ends[i + j].x), (my += ends[i + j].y);
+          const d = Math.hypot(mx / k - px, my / k - py);
+          if (d < bestD) (bestD = d), (bestI = i);
+        }
+        const chosen = ends.slice(bestI, bestI + k);
+        if (wideMulti) {
+          dots = chosen.map((p) => [p.x, p.y] as [number, number]);
+          if (k % 2 === 0) {
+            const a = chosen[k / 2 - 1], b = chosen[k / 2];
+            trackPick = { piece: wide.id, slot: a.slot, s: a.s, slot2: b.slot };
+          } else {
+            const mid = chosen[(k - 1) >> 1];
+            trackPick = { piece: wide.id, slot: mid.slot, s: mid.s };
+          }
+        } else {
+          let mx = 0, my = 0;
+          for (const p of chosen) (mx += p.x), (my += p.y);
+          const [dx, dy] = tk.screen(mx / chosen.length, my / chosen.length);
+          if (Math.hypot(dx - nx, dy - ny) > 0.5) dot = [dx - nx, dy - ny];
         }
       }
     }
   }
-  return trackPick || dot ? { ...(trackPick ? { pick: trackPick } : {}), ...(dot ? { dot } : {}) } : undefined;
+  return trackPick || dot || dots ? { ...(trackPick ? { pick: trackPick } : {}), ...(dot ? { dot } : {}), ...(dots ? { dots } : {}) } : undefined;
 }
 
 /** T-5091: per node, the pieces ending there with tracks off the centre line (`outerTracks`), kept while `w.edges` is the same */
