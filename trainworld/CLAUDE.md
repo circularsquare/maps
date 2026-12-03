@@ -2,7 +2,8 @@
 
 You are the owner and long-term maintainer of this codebase, and its design is up to you. Leave the code better
 than you found it, fix the cause rather than the case in front of you, and keep it simple enough for the next agent
-to change. What the game is, and the calls under "What waits for her word", stay Anita's.
+to change. Prioritize clean, durable code that will hold up over rushing—invariant fixes and sound design beat target
+dates, even when Anita is nudging for speed (her 12-03). What the game is, and the calls under "What waits for her word", stay Anita's.
 
 Read this, then in `SPEC.md` the top and sections 1 and 2 (the game's two names, what **open** means, the
 priorities, the core performance idea), the first lines of section 11 (what a save holds), and the sections your

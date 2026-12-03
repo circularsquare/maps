@@ -3,6 +3,30 @@
   "line": "",
   "items": [
     {
+      "id": "c365",
+      "text": "Island stations can now be placed on wide-spaced double tracks up to 20 m apart.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5413",
+      "by": "gemini-orch",
+      "at": "2026-12-03T23:22:17Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
+      "id": "c364",
+      "text": "Fixed broken exact-stop lines so clicking an unlit platform recovers the line instead of dropping other stops, broken-by-edit alerts say no route between stops instead of missing track, and the Edit stops banner matches the line panel stop count.",
+      "edited": null,
+      "hidden": false,
+      "task": "T-5407",
+      "by": "exact-stop-recovery-ux",
+      "at": "2026-12-03T22:59:25Z",
+      "rev": 1,
+      "area": "track",
+      "fix": true
+    },
+    {
       "id": "c363",
       "text": "Show crossover delete warnings before removing track, fix plain-track delete hover wording, and clear the stop highlight ring after rejected clicks.",
       "edited": null,

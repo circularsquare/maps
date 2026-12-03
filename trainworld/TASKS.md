@@ -101,7 +101,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Demand
 
-- T-4153 [P3] {L:edit-speed} The built look after an edit, what's left (taking, 2026-12-03, agent edit-look-cuts)
+- T-4153 [P3] {L:edit-speed} The built look after an edit, what's left
   - Context: Stage 14 CellLevels.carry optimization landed with 0 checkPatch errors on NYC, remaining: measure combined gain on Asia and NYC edit_bench plus optional edgeLinesPatched or setLayers wm buffer cuts.
   - Goal: About 20% off a station's built look on your Asia save (0.05-0.09 of 0.36 s), and no slower edits with the Traffic view on.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
@@ -209,9 +209,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Stage 1 converter tool (tools/convert_legacy_saves.mjs) landed. Stage 2 left (on a quiet machine / bench_hold.ps1 once v0.5 code freezes): test perf, load time, memory, AND frame rate (pan/zoom FPS vs live v0.4.7.1) on big saves (NYC, Tokyo/Belgrade, Asia) both as-is and with all stations converted out of legacy mode.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
-- T-5412 [P2] {L:checks} Fix settings-matrix poolN read after demandClient split (taking, 2026-12-03, agent settings-matrix-pooln)
-  - Context: settings-matrix.mjs failed all 8 scenarios on 2026-12-03 ('the running pool is undefined') because commit 8073821bc moved poolN onto memCtrl.
-  - Goal: settings-matrix.mjs reads memCtrl.poolN or window.twDemand.cores.running() and passes all 8 scenarios.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -238,7 +235,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
   - Other: notes/T-4373.md
-- T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5 (taking, 2026-12-03, agent mode-filtering-fixes)
+- T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
   - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
   - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
@@ -399,7 +396,7 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
 - T-2511 [P3] {L:schematic-rivers} Diagram sea fallbacks
   - Context: Jamaica Bay is not sea on the ground, the Boso side of Tokyo Bay is partly land, and the sea ends in a straight cut 40 pitches past the network box.
   - Other: notes/T-2497.md
-- T-2498 [P3] {L:schematic-rivers} Diagram water time (taking, 2026-12-03, agent diagram-water-cache)
+- T-2498 [P3] {L:schematic-rivers} Diagram water time
   - Context: The ground's water takes 4.9 s for all Japan (0.7 s New York) and is redone after every rebuild that moves a station.
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles.
   - Other: Folded in T-2518 (Diagram river drawing time). notes/T-2169.md
@@ -530,7 +527,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5402 [P3] {L:map-look} Reduce OpenFreeMap tile and style server load (taking, 2026-12-03, agent ofm-tile-style-cache)
+- T-5402 [P3] {L:map-look} Reduce OpenFreeMap tile and style server load
   - Context: Anita (12-03) asked to reduce load on OpenFreeMap servers. Currently glyphs are local, but Positron style/sprites/ne2_shaded still fetch from OFM, MapLibre uses default tile cache limits, and MapLibre, BusRoads, and RoadFeed fetch the same z14 vector tiles separately with no cross-session Cache API persistence.
   - Goal: Bundle style/strip unused sprites and ne2_shaded, raise MapLibre tile cache, and share a persistent Cache API store for versioned pbf tiles across MapLibre, BusRoads, RoadFeed, and ferryWater.
   - Other: Related: T-4328 (OFM proxy/R2 mirror), notes/T-4275.md.
@@ -604,18 +601,30 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 2 landed (mirrored wide-double partner coverage, apart recordEmitted guard, leadOffs, geometric continuity check 17/17 pass), keeping open until Anita confirms on 8800.
   - Goal: General invariant guarantees every line's drawn path is continuous across all traversed edges, crossovers, and junctions (with automated continuity check).
   - Other: artifacts/trainworld/t5349-line-gap-kopli.png, t5349-line-gap-estonia.jpg
-- T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists (taking, 2026-12-03, agent turnback-cost-ranking-resolve)
-  - Context: Anita (12-03, Kadaka tee Line 1, artifacts/trainworld/t5357-redundant-far-crossover.jpg): assigning Line 1 to the top platform auto-adds a blueprint crossover to the left past the station even though an existing crossover to the right already works and is shorter.
-  - Goal: Auto-crossover only adds a crossover when no existing crossover works or the new crossover makes the route strictly shorter.
-  - Other: artifacts/trainworld/t5357-redundant-far-crossover.jpg
 - T-5401 [P1] {L:track-rework} Enforce invariant that track edits never move existing rails
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5407 [P1] {L:track-rework} Fix broken exact-stop removal, recovery, alert wording, and banner count (taking, 2026-12-03, agent exact-stop-recovery-ux)
-  - Context: Opus IRL Round 2 B1 (t5153-irl-r2.md) on tallinn-repro.save Line 4 (exact mode, 5 stops): removing stop 3 immediately breaks Line 4 with wrong Track-is-gone alert, Ctrl+Z during Edit stops does nothing, clicking the unlit Suur-Karja platform drops the last stop instead of recovering, and edit banner says 3 stops while panel says 5.
-  - Goal: Exact-stop removal and recovery work cleanly with accurate alerts (never Track is gone when no track moved), working undo in Edit stops, and matching stop counts.
-  - Other: artifacts/trainworld/claude-play/t5153-irl-r2.md, artifacts/trainworld/tallinn-repro.save
+- T-5414 [P1] {L:track-rework} Validate full turnaround cycle in check_line (taking, 2026-12-03, agent auto-crossovers-test-default)
+  - Context: Step 1 + Item 8 from T-5410: check_line never checks that Run 0 connects back to Run 1, and unit tests default auto_crossovers off.
+  - Goal: check_route_back enforces the full Run 0 -> turn -> Run 1 -> turn cycle and track unit tests enable auto_crossovers by default.
+  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
+- T-5415 [P1] {L:track-rework} {after:T-5414} Unify cycle route search with costed crossover edges
+  - Context: Step 2 + Items 1.7/2.a.2/2.e.3/3.9 from T-5410: manual crossovers on default double track auto-set the sensible reversing stretch two-way, split segments behave as continuous track, and fixed 600 s penalties are dropped.
+  - Goal: Single cycle route search weighs costed crossovers and reversals, handles split hosts continuously, and auto-enables two-way reversing stretches for manual crossovers.
+  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
+- T-5416 [P1] {L:track-rework} {after:T-5415} Unify simple and exact lines on one per-run stop list
+  - Context: Step 3 / Item 3.4 from T-5410 (Anita 12-03): drop the separate internal simple-mode stop model; keep simple mode only as an auto-fill layer on top of per-run exact stop lists.
+  - Goal: Every line stores one per-run exact stop list; map clicks in exact mode edit that list directly without overwriting both runs.
+  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
+- T-5417 [P1] {L:track-rework} {after:T-5416} Re-derive affected line cycles and report breaks per edit
+  - Context: Step 4 / Items 5+6 from T-5410 (d): new track skips re-routing stored lines and 10 turnback passes leave unrelated lines silently broken.
+  - Goal: Track edits re-derive affected line cycles in one pass and confirm or undo broken lines.
+  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
+- T-5418 [P2] {L:track-rework} {after:T-5415} Unified track corridor rule and continuous split-track geometry
+  - Context: Items 3.3, 3.7, and 2.e.3 (Anita 12-03): Option B (reversing at terminus stops through adjacent crossovers without hidden two-way stretches) keeps a single track as the only unit; corridor rules avoid hardcoded distances and treat split segments as continuous track.
+  - Goal: Unified continuous-track corridor rule across stations, crossovers, and routing with terminus-stop reversal through adjacent crossovers.
+  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -643,9 +652,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
-- T-5411 [P2] {L:code-health} Add automated 2000-line gate for non-test source files (taking, 2026-12-03, agent source-line-limit-testfix)
-  - Context: Anita (12-03): crossovers.rs grew to 5,271 lines (and route.rs to 2,930) because the 1,500-line split rule had no automated check. Add an automated check in agent-tree.mjs when a non-test source file grows past 2,000 lines, signaling us to simplify/refactor or split before adding more.
-  - Goal: agent-tree.mjs flags any landing that grows a non-test source file past 2,000 lines (or worsens an existing >2,000-line file), prompting refactoring/simplification or a split.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

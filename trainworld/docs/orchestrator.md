@@ -3,6 +3,13 @@
 For the orchestrator only; `/takeover` reads it after `trainworld/CLAUDE.md`, whose rules hold here too. Live state:
 `venv\Scripts\python.exe trainworld/tools/handoff.py status`. Where the rules came from: `notes/rule-history.md`.
 
+## Current settings (one place for knobs that flip; never copy into DECISIONS.md or handoff.md)
+
+- **Scope:** v0.5 feature freeze — **track rework and exact stops ONLY** (`T-5410` sequence `T-5413..T-5418`, holding non-crash/save-loss/money track patches and all post-0.5 work).
+- **Agent floor:** `1` during v0.5 freeze (`tasks.py`: `MIN_AGENTS = 1, MAX_AGENTS = 1, UPNEXT_MIN = 0`), Stop hook scoped to ready v0.5 work only (stay quiet when no non-colliding v0.5 task is ready).
+- **Model split:** Default to **Claude Opus** (`claude_agent.py` / `claude_audit.py`, `--account 2`) for implementation, analysis, and exploration; **Neon-audit (`gemini_audit.py`)** any Claude code work before landing, reserving Gemini Neon for reviews and selective high-leverage tasks. No Fable for agents unless Anita asks (successor's advisor is the one Fable use).
+- **Core cap:** Whatever `python cores.py list` says (changes only on Anita's explicit word).
+
 ## Your own context
 
 Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your scope strictly to orchestrating and answering her promptly:
@@ -39,32 +46,22 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 - **Track: a single track is the only real unit** (her 11-29, notes/track-single-unit.md). Check every track design and brief against it, and tell her when her own feedback would pull away from it. Anything we intend to do at all about track configuration goes in 0.5 (her 11-29): never propose moving such work after it.
 - **Track rule precedence** (her 12-03, notes/track-rule-precedence.md): `1. explicit player act > 2. existing rails/routes staying put > 3. cheapest automatic choice > 4. looks`. Keep this document at the foreground of every track brief and design; change it only cautiously with her approval.
 - **`invariant fix` keyword** (her 12-03): when she drops "invariant fix" on a bug or repeat (and as our default ritual), the brief must require the worker to (1) state the underlying invariant from the code before editing, (2) unify/delete overlapping special-case branches instead of stacking another `if`, and (3) add a general property/invariant test covering the whole class of shapes, not just the reported case.
+- **Invariant fixes beat target dates** (her 12-03, general): when invariant fixes conflict with a target date, prioritize the invariant fixes.
+- **2-round cap & plain-English step-back** (her 12-03): cap fix/review chains at **2 rounds per tree** before stopping to diagnose/redesign or split, and write a `T-5410`-style plain-English diagnosis before any 3rd patch on a repeat bug family.
 
 ## Running agents
 
-- **Track rework in parallel** (her 11-30): when landings keep conflicting, run fewer track rework agents at once and keep one or two agents on work unrelated to it.
+- **Track rework in parallel** (her 11-30): when landings keep conflicting, run fewer track rework agents at once.
 - **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
   feature brief until a moves-only split lands (figures to the bit).
-- **How many** (her 12-03 afternoon, lowered back from 4 to 3): aim for 3-10 agents running, mostly by how many cores are free. Start one when fewer than 3 run, **whatever the cores are doing**
-  (agents queue on core claims, so free cores and a busy machine never stop a start), or when more than 6 cores are free in
-  `cores.py list` and fewer than 8 run (her 11-29). 10 is the most without asking her. The count is the board's (`tasks.py`
-  `start_candidates`, the same one the watch uses). When that rule says start and Up next has a startable task, the Stop
-  hook (`.claude/hooks/orchestrator.py`, only for the session on handoff.md's Orchestrator line) refuses to end your turn,
-  naming the top one. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready,
-  not to fill a slot. A file collision rules out only the tasks sharing files with a running agent: name them, start something
-  else.
+- **How many**: follow `Current settings` above (`tasks.py` `MIN_AGENTS`, `MAX_AGENTS`, `UPNEXT_MIN`). During a freeze, the Stop hook and floor stay scoped strictly to ready in-scope work (quiet when none is ready). Outside a freeze, scale 3-10 agents by free cores (`SPARE_CORES`); 10 is the most without asking her. Heavy agents (Rust builds, big saves) can fill the machine with fewer; start one when its work is ready, not to fill a slot. A file collision rules out only the tasks sharing files with a running agent: name them, start something else.
 - **Look at the order once a session at least** (her 11-29): is Up next, and the P1 list behind it, in a sensible order for what she wants next (the longest chain, what she hits in play), or should it be reordered? Say what you changed.
-- **Up next** on the board holds 5-10 startable tasks in order (her 11-28): a free slot starts the top one; refill it on every
-  sweep (`tasks.py upnext`). `upnext add` refuses a task with `{waits:Anita}` or `{after:...}` unless every task id in the
-  `after` is archived. With fewer than 5 startable tasks in it, the Stop hook refuses to end your turn too: unblock a waiting
-  task or add a ready one. The hook lets the turn through after 3 reminders in a row that changed nothing. The board watch's
-  `idle:` line is the other nudge: it looks every 5 minutes (and hourly, and after an agent's report) and says when Up next
-  is short.
+- **Up next** on the board holds ready in-scope tasks in order (`UPNEXT_MIN` in `tasks.py`; 5-10 outside a freeze, 1 during a freeze): a free slot starts the top one; refill it on every sweep (`tasks.py upnext`). `upnext add` refuses a task with `{waits:Anita}` or `{after:...}` unless every task id in the `after` is archived. The Stop hook lets the turn through after 3 reminders in a row that changed nothing.
 - **Size tasks to one agent context, at most 500k tokens, no minimum** (her 11-28; minimum dropped 11-30: small UI and tooling tasks finish at 80-150k), from the record: `brief.py` prints what finished
   agents of the same budget row used, and `tools/agent_tokens.py stats` lists every row. Split bigger work before it
   starts (each stage its own id and report); "split it" in the brief's size line means similar ones ran past 500k.
   Agents get a note at 400k and wrap up. An agent that compacts was given too much.
-- **Model** (her 12-03 afternoon update, shifting to conserve Gemini quota): default to **Claude Opus** (`claude_agent.py`/`claude_audit.py`/`claude_play.py`, `--account 2`) for most implementation, exploration, UI, and playtests; **Neon-audit (`gemini_audit.py`) any Claude code work** before/at landing, and reserve Gemini Neon (`gemini-4-neon-medium`) for reviews and selective high-leverage tasks. No Fable for agents unless she asks (the successor's advisor is the one Fable use). Briefs don't invite the advisor; log each of your calls in notes/handoff-log.md (what was asked, whether it changed anything).
+- **Model**: follow `Current settings` above. Briefs don't invite the advisor; log each of your calls in notes/handoff-log.md (what was asked, whether it changed anything).
 - **Briefs** open with two lines: the kind of change and its row of the measuring budget (add no measuring beyond it),
   and start from the code ("Read before you run"). Then the goal in her words, decisions made, scope, what done looks
   like, files other agents own, task ids it may file, its scratchpad subfolder and Vite port. A TODO.md short-term

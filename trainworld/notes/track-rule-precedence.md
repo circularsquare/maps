@@ -49,15 +49,15 @@ VERDICT area 1: FAIL — rail positions are derived from neighbours and piece le
 ## 2. Turnbacks and auto-crossovers (T-5348, T-5357, T-5350, T-5294)
 
 **(a) Precedence**
-1. Terminal is an obligation, not a rung: a Terminal station gets two-way scissors on its arrival side whatever else exists.
-2. Otherwise take the cheapest valid turn by one cost: metres run past the platform and back onto the leaving track. Candidates are existing crossovers on either side, an existing tail, loop or bare end, a new arrival-side crossover, and a new far-side crossover.
-3. On a tie, or when a new crossover is not strictly shorter, existing wins.
-4. A distant turnback is just the most expensive candidate. It is not a separate fallback.
-5. Refuse only when there are no candidates at all.
+1. Terminal is a Rule 1 obligation, not a rung: a Terminal station always builds arrival-side scissors whatever else exists. Reversals at any line stop (terminus or mid-run) or bare/tail end use physical stub-and-adjacent-crossover moves (Option B) without flipping pieces two-way.
+2. Otherwise take the cheapest valid full cycle (`Run 0 -> turn -> Run 1 -> turn`) in effective seconds (traversal + real turnaround/dwell time, no fixed 600 s penalties), treating continuous track identically across inline split nodes and dropping lengthwise 200 m / 600 m caps (lateral corridor spacing derived from `TRACK_PITCH_MAX_M`).
+3. Candidate unbuilt crossovers carry a +20 s tie-break surcharge so existing crossovers/turns win ties and near-ties.
+4. A distant turnback is just a higher-cost candidate, not a separate fallback.
+5. Refuse only when no valid cycle exists.
 
 **(b) Invariant**
 - `chosen.cost <= cost(c)` for every candidate `c`.
-- If a new crossover was laid, its cost is strictly lower than every existing candidate's.
+- A new crossover is laid only when its cycle effective time beats every existing candidate by >20 s.
 - The same `TurnNeed` gives the same choice from every entry point.
 - Test: Kadaka tee and Bastioni kaigud fixtures, plus one property test over the candidate list.
 
@@ -74,24 +74,24 @@ VERDICT area 1: FAIL — rail positions are derived from neighbours and piece le
 - Terminal's second crossover is blocked by the tail check (2500-2504), so a Terminal with a tail never gets scissors (T-5350).
 - `prefer_adjacent_turnback_pair` (2942-3029) re-routes before and `reroute_share_real_loop` (2752) after. Both become unnecessary if the candidate list is built per track pair and the route is taken from the chosen candidate.
 
-Collapse to one `turn_candidates(need) -> Vec<(cost, kind, ops)>` and one `choose`. Delete the four ladders, and delete `has_distant_turnback` and `existing_far_tail_crossover` as separate rungs.
+Collapse to one full-cycle search with costed candidate crossovers and Option B stub reversals; delete the four ladders, `has_distant_turnback`, `existing_far_tail_crossover`, and `TURNBACK_REACH_M` / 600 m caps.
 
 VERDICT area 2: FAIL — four copies of an ordered ladder with no cost comparison.
 
-## 3. Exact stops and line editing (T-5393, T-5394, T-5342, T-5348)
+## 3. Exact stops and line editing (T-5393, T-5394, T-5342, T-5348, T-5416, T-5417)
 
 **(a) Precedence**
-1. The platform the player clicked is the platform served. Never redirect it.
-2. A removal always succeeds. If the rest cannot route, the line becomes not-running, and that state lasts.
-3. One end-side convention and node-only loop closure.
-4. The crossover planner and the verifier route the same runs.
+1. A `Pinned` stop (explicit Exact or Pick-platform click) keeps its clicked `(station, single-track unit, side)` and is never redirected (supersedes T-4749); Simple-mode stops default to `Auto` (re-pickable on track/station edits, never wiped on unrelated clicks).
+2. Manual stop, platform, and station removals always succeed (supersedes T-4374); if the remaining cycle cannot route, the line becomes not-running and stays so.
+3. One end-side convention, loop/stop identity keyed by `(station, single-track unit)` (never piece/node id), and split-node continuity across inline splits.
+4. One full-cycle router and validator (`check_line`) evaluate the same `Run 0 -> turn -> Run 1 -> turn` cycle. Track edits freeze valid unrelated lines, re-deriving only edited, broken, or newly bridged lines with a confirm/undo report.
 5. `can_platform_stop` is a dry run of the real edit.
 
 **(b) Invariant**
 - For every platform row and every line state, `can_platform_stop(x) == (the real edit sketched) succeeds`.
 - After a successful add, `stops_at_pick` is true for the clicked `(station, side, place)`.
-- `remove_exact_stop` never returns a refusal.
-- For an exact line, `stops` and `path` are always derived from `exact_stops`, never the reverse.
+- No stop, platform, or station removal ever refuses.
+- For every line, `stops` and cycle `path` derive from the single per-run stop list (`Pinned`/`Auto`), never the reverse.
 
 **(c) What to unify**
 - `wasm/platforms.rs:213-223` `exact_end_side` (first stop is `1 - leave_side`, last is `arrive_side`) is read under three different guards:
@@ -132,10 +132,11 @@ Where 3 would break 1 (band order changes at a junction), the bands ease over a 
 
 VERDICT area 4: FAIL — continuity is checked by coverage, not by position, and line width still depends on track count in Line mode.
 
-## For Anita (to relay)
+## Locked (2026-12-03, Anita)
 
-- Area 1 exceptions: I assumed placing a station may still spread the tracks it sits on, and that the move tool and delete may move rails. Everything else is frozen. She should confirm.
-- Area 2: I put Terminal as "always builds scissors", outside the shortest-turn ranking, which differs from the order in the brief. I recommend that, since she paid for it.
+- Area 1: Per-end stored offsets and S-bend tapers sliced cleanly on track splits (supersedes T-4727) plus station-spread/move/delete exceptions confirmed; everything else stays frozen.
+- Area 2: Terminal arrival-side scissors stays a Rule 1 obligation outside cost ranking; effective seconds + 20 s unbuilt-crossover tie-break and Option B physical stub reversal confirmed.
+- Area 3: Single per-run stop list (`Pinned` vs `Auto`), always allow removals, and freeze valid unrelated lines on track edits confirmed.
 
 ## Not checked
 

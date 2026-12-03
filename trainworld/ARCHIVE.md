@@ -1,6 +1,11 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5413 [P1] {L:station-placement} Tie station lane gap limit to track spacing setting (2026-12-03): Read stored piece/bundle spacing in lanes_around_in (clamped to TRACK_PITCH_MAX_M = 20 m, keeping 8.5 m across unrelated pieces), verified 1530/0 Rust tests, live NYC 10 m double, and Neon audit PASS. trainworld/notes/T-5413.md.
+- T-5407 [P1] {L:track-rework} Fix broken exact-stop removal, recovery, alert wording, and banner count (2026-12-03): Unified exact-stop recovery and brokenReason alert wording, synced banner/panel stop count, fixed Edit-stops Ctrl+Z, verified on Tallinn Line 4. trainworld/notes/T-5407.md.
+- T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists (2026-12-03): closed without code: Superseded by T-5415 unified cycle route search with costed crossover edges.
+- T-5412 [P2] {L:checks} Fix settings-matrix poolN read after demandClient split (2026-12-03): Updated settings-matrix.mjs:86 to read d.client.memCtrl.poolN after 8073821bc moved poolN onto memCtrl. trainworld/notes/T-5412.md.
+- T-5411 [P2] {L:code-health} Add automated 2000-line gate for non-test source files (2026-12-03): Added checks/line-limit.mjs (rename-aware, test-exempt) wired into agent-tree.mjs quickChecks, 8/8 checks pass. trainworld/notes/T-5411.md.
 - T-1864 [P3] {L:solve-consistency} Barrier solves lose clean market clusters (2026-12-03): Not reachable in the default game: the split pool (default since T-3373 B stage 9) never shares markets and keeps clean clusters in barrier solves. notes/T-1864.md. trainworld/notes/T-1864.md.
 - T-5410 [P1] {L:track-rework} Write plain-English train pathfinding report and diagnose 6 regressions (2026-12-03): Traced all 6 reported pathfinding/crossover failures in research/train-pathfinding-explained.md and notes/T-5410.md. trainworld/notes/T-5410.md.
 - T-5409 [P2] {L:track-rework} Fix crossover delete warning, plain-track hover, and red ring (2026-12-03): Unified crossover_lines_needing in removal_spans and removal_lines_for, gated ExactStopInUse on actual platform drops, unified refuseMark clearHot, verified live on NYC (1526/0 pass).
