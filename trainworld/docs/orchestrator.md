@@ -198,7 +198,11 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
    moved item that repeats or contradicts an unpublished one: merge or hide it yourself (`changelog.py reword`,
    `hide`), tell her in one line, no question. It first runs the quick checks for the folders the tree changed (typecheck
    for app/, ruff and the pipeline's unit tests for pipeline/ and tools/ .py files, `agent_cargo.py check` for sim/, which catches two landings that compile alone and not together: 20 s or so; the rest seconds) and stops on a failure;
-   `--skip-checks` only for one already failing on master. The checks run on the work rebased onto master, with the main
+   `--skip-checks` only for one already failing on master. Before them, always, the 2,000-line gate (`checks/line-limit.mjs`,
+   T-5411): it stops a landing that grows a non-test source file (.rs .ts .tsx .py .mjs .js .css; not `*_tests.rs`, `tests.rs`,
+   `*.test.ts`, `test_*.py`, `checks/t*.mjs`, notes/ or generated WASM) past 2,000 lines, or adds net lines to one already past
+   it; shrinking one passes. Send it back for a simpler design (shared helpers, one rule for special cases), not a mechanical
+   split (`--skip-checks` lands anyway). `node trainworld/checks/line-limit.mjs` runs it alone in a tree. The checks run on the work rebased onto master, with the main
    tree's WASM bindings copied in when the tree's sim/ is master's; a tree whose own bindings predate the sim/ it was rebased onto
    (stamp `app/src/wasm/.sim-tree`, written by `agent_cargo.py wasm`) rebuilds them first (T-4908). A rebase conflict in DECISIONS.md or notes stops it:
    decide the text in the tree, `git add`, `agent-tree.mjs continue <name>`, finish again (ARCHIVE.md, and notes where

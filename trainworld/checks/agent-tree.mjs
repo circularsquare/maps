@@ -37,6 +37,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { pinSelf } from './cores.mjs';
+import { lineLimitIn, lineLimitMessage } from './line-limit.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 // The main tree, also when this copy of the script sits in an agent's tree.
@@ -550,7 +551,7 @@ function removeTree(dir, branch) {
 
 // T-4648: the quick checks for the folders a landing touches, run in the tree on the rebased work before master moves. Typecheck when app/
 // changed, ruff when a .py under pipeline/ or tools/ did (the rule set is trainworld/ruff.toml), the pipeline's unit tests when
-// a .py under pipeline/ did. Returns a summary line; a failure throws with the tail of the output.
+// a .py under pipeline/ did. Returns a summary line; a failure throws with the tail of the output. First, always, the 2,000-line gate (line-limit.mjs, T-5411).
 // Ruff judges only what the tree changed: the .py files it touched, and only the diagnostics those files did not already
 // have at the merge base (so an old tree is not stopped by errors master fixed since).
 function ruffOwn(dir, tw, ruff, into) {
@@ -582,7 +583,9 @@ function ruffOwn(dir, tw, ruff, into) {
 }
 function quickChecks(dir, into = 'master', { bootSmoke = true } = {}) {
   const { tw } = changes(dir, into);
-  const touched = (folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
+  const long = lineLimitIn(dir, tw, into);
+  if (long.length) throw new Error(lineLimitMessage(long));
+  const touched =(folder, ext) => tw.some((f) => f.startsWith(`trainworld/${folder}/`) && (!ext || f.endsWith(ext)));
   const root = path.join(dir, 'trainworld');
   const steps = [];
   // T-4996: two trees that each compile alone can break master together (a field one added to a struct the other builds in a new
@@ -598,8 +601,8 @@ function quickChecks(dir, into = 'master', { bootSmoke = true } = {}) {
   }
   if (touched('pipeline', '.py') || touched('tools', '.py')) steps.push(['ruff', null, null, root]);
   if (touched('pipeline', '.py')) steps.push(['pipeline tests', pythonExe(), ['-m', 'unittest', 'discover', '-s', 'pipeline', '-p', 'test_*.py'], root]);
-  if (!steps.length) return 'quick checks: nothing to run for the folders changed';
-  const done = [];
+  if (!steps.length) return 'quick checks: line limit ok, nothing else to run for the folders changed';
+  const done = ['line limit ok'];
   for (const [label, cmd, args, cwd] of steps) {
     const t0 = Date.now();
     if (label === 'ruff') {
