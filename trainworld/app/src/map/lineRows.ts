@@ -19,6 +19,8 @@ export interface EntryRow {
   cuts: number[] | null;
   /** the stretch of each part (one more than the cuts), counted from the run's first stop */
   stretch: number[];
+  /** T-5349: per part, the track index when consecutive rows on the same (piece, dir) switch tracks; null when all parts use `track` */
+  tracks: number[] | null;
   /** the entry's rows, from and to (not included) among the run's */
   from: number;
   to: number;
@@ -52,12 +54,17 @@ export function entryOf(rows: readonly number[], first: Int32Array, k: number): 
     hi = Math.max(hi, rows[r * ROW + 3]);
   }
   const span = hi - lo, cuts: number[] = [], stretch = [rows[from * ROW + 5]];
+  const track0 = rows[from * ROW + 1], tracks = [track0];
+  let multiTrack = false;
   for (let r = from + 1; r < to; r++) {
     // (rows run in the entry's own direction: a part ends where the next begins)
-    cuts.push(dir === 0 ? (rows[r * ROW + 2] - lo) / span : (hi - rows[r * ROW + 3]) / span);
+    cuts.push(span > 0 ? (dir === 0 ? (rows[r * ROW + 2] - lo) / span : (hi - rows[r * ROW + 3]) / span) : 0);
     stretch.push(rows[r * ROW + 5]);
+    const tr = rows[r * ROW + 1];
+    tracks.push(tr);
+    if (tr !== track0) multiTrack = true;
   }
-  return { lo, hi, track: rows[from * ROW + 1], pair: rows[from * ROW + 6], cuts: cuts.length ? cuts : null, stretch, from, to };
+  return { lo, hi, track: track0, pair: rows[from * ROW + 6], cuts: cuts.length ? cuts : null, stretch, tracks: multiTrack ? tracks : null, from, to };
 }
 
 /** a line's runs as its rows follow its path */
