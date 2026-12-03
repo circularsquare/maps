@@ -982,10 +982,58 @@ impl Network {
         let half = self.platform_len(n) as f64 / 2.0;
         let (a, b) = (mid - half, mid + half);
         let len = self.edge_len[e as usize];
-        for (which, room) in [(0u32, a), (1, len - b)] {
-            let other = self.end_node(e, which);
-            let reach = if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 };
-            if room < reach + 1.0 {
+        let mut uniq_keys = keys.clone();
+        uniq_keys.sort_unstable();
+        uniq_keys.dedup();
+        for (which, avail) in [(0u32, mid), (1, len - mid)] {
+            let mut cur_e = e;
+            let mut cur_w = which;
+            let mut cur_keys = uniq_keys.clone();
+            let mut covered = avail;
+            for hop in 0..8 {
+                let other = self.end_node(cur_e, cur_w);
+                let reach = if self.platform_len(other) > 0 { self.platform_reach(other) } else { 0.0 };
+                let room = covered - half;
+                if room >= reach + 1.0 {
+                    break;
+                }
+                if hop < 7 {
+                    if let Some((next_e, next_w, next_keys)) = self.anchor_continues_across(cur_e, cur_w, &cur_keys) {
+                        let next_len = self.edge_len[next_e as usize];
+                        let need_plat = (half - covered).max(0.0);
+                        if need_plat > 0.0 {
+                            let (na, nb) = if next_w == 0 {
+                                (0.0, need_plat.min(next_len))
+                            } else {
+                                ((next_len - need_plat).max(0.0), next_len)
+                            };
+                            if geom::on_ramp(self.edge_vert(next_e), na, nb) {
+                                out.push(Issue::PlatformNotLevel { node: n });
+                            }
+                            for x in &self.crossings {
+                                let s = if x.e1 == next_e { x.s1 } else if x.e2 == next_e { x.s2 } else { continue };
+                                if s >= na - 1.0 && s <= nb + 1.0 {
+                                    out.push(Issue::PlatformCrossing { node: n });
+                                }
+                            }
+                        }
+                        for m in self.anchors_on(next_e).filter(|&m| m != n) {
+                            let Some((_, mm)) = self.anchor_of(m) else { continue };
+                            let shares = self.node_platforms(m).any(|(_, p)| {
+                                matches!(p.at(), Some(PlatformAt::On { piece, key, .. }) if piece == next_e && next_keys.contains(&key))
+                            });
+                            let dist = covered + if next_w == 0 { mm } else { next_len - mm };
+                            if shares && dist < half + self.platform_len(m) as f64 / 2.0 {
+                                out.push(Issue::PlatformStation { node: n });
+                            }
+                        }
+                        covered += next_len;
+                        cur_e = next_e;
+                        cur_w = 1 - next_w;
+                        cur_keys = next_keys;
+                        continue;
+                    }
+                }
                 let ports = self.node_ports[other as usize].n;
                 out.push(if reach > 0.0 {
                     Issue::PlatformStation { node: n }
@@ -996,6 +1044,7 @@ impl Network {
                 } else {
                     Issue::PlatformTooLong { node: n }
                 });
+                break;
             }
         }
         for m in self.anchors_on(e).filter(|&m| m != n) {
@@ -1006,7 +1055,7 @@ impl Network {
                 out.push(Issue::PlatformStation { node: n });
             }
         }
-        if geom::on_ramp(self.edge_vert(e), a, b) {
+        if geom::on_ramp(self.edge_vert(e), a.max(0.0), b.min(len)) {
             out.push(Issue::PlatformNotLevel { node: n });
         }
         for x in &self.crossings {
@@ -1015,6 +1064,81 @@ impl Network {
                 out.push(Issue::PlatformCrossing { node: n });
             }
         }
+    }
+
+    /// T-5232: whether all of an anchor's platform tracks (`cur_keys`) on `cur_e` continue cleanly 1-to-1 across
+    /// `end_node(cur_e, which)` onto a single peer piece of the same kind/state with no turnout or flat crossing on
+    /// those tracks, when the node only exists because of other tracks (a bare-track branch or track-count change).
+    fn anchor_continues_across(&self, cur_e: u32, which: u32, cur_keys: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+        let other = self.end_node(cur_e, which);
+        if self.platform_len(other) > 0 {
+            return None;
+        }
+        let ports = self.node_ports[other as usize].n;
+        if ports < 2 || cur_keys.is_empty() {
+            return None;
+        }
+        let cur_recs = &self.edge_recs[cur_e as usize];
+        let mut target: Option<(u32, u32)> = None;
+        let mut next_keys: Vec<u8> = Vec::with_capacity(cur_keys.len());
+        for &key in cur_keys {
+            let slot = cur_recs.slot_of(key)?;
+            let mates = self.linked_ends(cur_e << 1 | which, slot as usize);
+            if mates.len() != 1 {
+                return None;
+            }
+            let (peer_c, peer_slot) = mates[0];
+            let (peer_e, peer_w) = (peer_c >> 1, peer_c & 1);
+            if peer_e == cur_e || !self.edge_ok(peer_e) {
+                return None;
+            }
+            if let Some(t) = target {
+                if t != (peer_e, peer_w) {
+                    return None;
+                }
+            } else {
+                target = Some((peer_e, peer_w));
+            }
+            if self.linked_ends(peer_c, peer_slot).len() != 1 {
+                return None;
+            }
+            if self.edge_kind[peer_e as usize] != self.edge_kind[cur_e as usize] {
+                return None;
+            }
+            let peer_rec = self.edge_recs[peer_e as usize].recs().get(peer_slot)?;
+            if peer_rec.planned != cur_recs.recs()[slot as usize].planned {
+                return None;
+            }
+            next_keys.push(peer_rec.key);
+        }
+        let (next_e, next_w) = target?;
+        // A plain 2-port joint with the same track count is not a bare-track change (keep PlatformJoint for `add_point` etc.).
+        if ports == 2 && cur_recs.n() == self.edge_recs[next_e as usize].n() {
+            return None;
+        }
+        if ports > 2 && !self.node_flying[other as usize] {
+            let p = &self.node_ports[other as usize];
+            let my_port = p.find(cur_e, which)? as u8;
+            let nt = self.node_compiled(other);
+            let mut mine: Vec<(f64, f64)> = Vec::with_capacity(cur_keys.len());
+            let mut others: Vec<(f64, f64)> = Vec::new();
+            for &(a, b) in &nt.moves {
+                let (x, y) = (&nt.ends[a as usize], &nt.ends[b as usize]);
+                let mv = if p.side[x.port as usize] == 0 { (x.pos as f64, y.pos as f64) } else { (y.pos as f64, x.pos as f64) };
+                let is_mine = (x.port == my_port && cur_keys.contains(&self.track(x.track).key)) || (y.port == my_port && cur_keys.contains(&self.track(y.track).key));
+                if is_mine {
+                    mine.push(mv);
+                } else {
+                    others.push(mv);
+                }
+            }
+            for &m in &mine {
+                if others.iter().any(|&o| (m.0 - o.0) * (m.1 - o.1) < 0.0) {
+                    return None;
+                }
+            }
+        }
+        Some((next_e, next_w, next_keys))
     }
 }
 

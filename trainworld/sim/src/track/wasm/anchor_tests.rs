@@ -694,3 +694,47 @@ fn t5164_single_track_removal_one_side_of_node_station() {
         assert_eq!(bytes(&a), start, "undone to the bit");
     }
 }
+
+/// T-5232: deleting bare northern track beside a staggered lower-track station cuts cleanly past the northern
+/// platform (even inside the lower station's longitudinal span) without StationTrack or PlatformJoint.
+#[test]
+fn t5232_delete_bare_northern_track_beside_staggered_lower_station() {
+    use super::draw::TEMPLATE_SIDE;
+
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let piece = pieces(&a)[0];
+    let len = a.w.net.edge_len[piece as usize];
+    let k = a.w.net.k_at(0.0);
+    // Staggered stations: North on tracks 0 & 1 at mid=1350 ([1250..1450]), Lower on tracks 2 & 3 at mid=1500 ([1400..1600])
+    assert_eq!(a.add_station_as(3, piece, 1350.0, 6.0 * k, 200, "North".into(), TEMPLATE_SIDE, 2, 1350.0, 6.0 * k), 0, "{}", a.issues());
+    let k3 = a.w.net.edge_recs[piece as usize].recs()[3].key;
+    let (lx, ly, _) = a.w.net.track_pos_at(piece, k3, 1500.0);
+    assert_eq!(a.add_station_as(3, piece, lx, ly, 200, "Lower".into(), TEMPLATE_SIDE, 2, lx, ly), 0, "{}", a.issues());
+    let ms = anchors(&a);
+    assert_eq!(ms.len(), 2, "two staggered anchor stations");
+    let start = bytes(&a);
+
+    // (a) Delete bare northern track 0 east of North (parts 1 & 2, passing straight through Lower at [1400..1600])
+    let spans = a.track_removal_spans(&[piece, piece], &[0, 0], &[1, 2]);
+    assert_eq!(spans.len(), 3, "single span east of North: {spans:?}");
+    assert!((spans[1] - 1454.0).abs() < 4.0 && (spans[2] - len).abs() < 1.0, "starts right past North, not blocked by Lower: {spans:?}");
+    assert_eq!(a.delete_track_parts(&[piece, piece], &[0, 0], &[1, 2]), 0, "{}", a.issues());
+    for &m in &ms {
+        assert!(a.w.net.anchor_of(m).is_some(), "station {m} stays anchored");
+    }
+    // Save/load round-trips cleanly with Lower straddling the bare-track count-change node
+    let saved = bytes(&a);
+    let mut reloaded = api();
+    assert!(reloaded.load(&saved), "reload after staggered bare-track delete");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "undone to the bit");
+
+    // (b) Delete ALL tracks on the whole piece: keeps both staggered stations' platforms, drops bare stretches
+    assert_eq!(a.delete_edge(piece), 0, "{}", a.issues());
+    for &m in &ms {
+        assert!(a.w.net.anchor_of(m).is_some(), "station {m} stays anchored");
+    }
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(bytes(&a), start, "all-track delete undone to the bit");
+}

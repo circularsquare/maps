@@ -836,16 +836,13 @@ impl TrackApi {
             let req = requested_intervals(net, e, len, &anchors, t.parts.as_deref());
             let base_keep = complement_intervals(&req, len);
 
+            // T-5232: staying anchor stations are scoped per slot (`check_anchor` continues 1-to-1 across cuts on other
+            // tracks), so only staying node stations are piece-wide forbidden cut zones.
             let mut nc: Vec<(f64, f64)> = vec![];
             for w in 0..2u32 {
                 let m = net.end_node(e, w);
                 if is_staying_node_station(net, m, &st) {
                     nc.push(node_station_span(net, m, len, w));
-                }
-            }
-            for &(m, mid) in &anchors {
-                if st.binary_search(&m).is_err() {
-                    nc.push(anchor_station_span(net, m, mid, len));
                 }
             }
             normalize_intervals(&mut nc, len);

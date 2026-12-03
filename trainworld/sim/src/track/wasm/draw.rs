@@ -1104,30 +1104,78 @@ pub(super) fn link_pick(net: &Network, r: &Resolved, out: &[Pi], pick: Option<Tr
 /// T-3956: a route this few metres off its start's heading 200 m out runs straight on.
 pub(super) const STRAIGHT_ON_M: f64 = 1.0;
 
-/// T-5172 / T-5173: `branch_end` — a station node takes no junction, so the route leaves the track `PLAT_TURNOUT_CLEAR`
-/// (5 m) past the platform's end on the side `toward` lies (or a plain joint within `JOINT_SNAP` of that), or carries on
-/// from a track end short of it. When `pick` names a specific track on a 2+ track piece that has no platform at a
-/// station, only that station's physical piece-anchor span (+ 1 m) triggers a slide. A station at the end of its track,
-/// clicked on its node or with `toward` out past that end, is extended as it is. Any other end is unchanged.
-pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>) -> Result<(End, Option<(f64, f64)>), Issue> {
+/// T-5172 / T-5173 / T-5232: `branch_end` — a station node takes no junction, so the route leaves the track
+/// `PLAT_TURNOUT_CLEAR` (5 m) past the platform's end on the side `toward` lies (or a plain joint within `JOINT_SNAP`
+/// of that), or carries on from a track end short of it. When branching fewer tracks than a bundle piece has, anchors
+/// with no platform on the branching slot(s) are ignored (their `check_anchor` continues 1-to-1 across the split),
+/// while node stations on other slots keep only the 1 m physical node-station margin. A station at the end of its
+/// track, clicked on its node or with `toward` out past that end, is extended as it is. Any other end is unchanged.
+pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Option<TrackPick>, tracks: u8) -> Result<(End, Option<(f64, f64)>), Issue> {
     let station = |n: u32| net.node_ok(n) && net.platform_len(n) > 0 && net.node_ports[n as usize].n > 0;
-    let margin_for = |e: u32, m: u32| -> f64 {
-        if let Some(pk) = pick {
-            if pk.piece == e {
-                if let Some(slot) = net.edge_recs[e as usize].slot_of(pk.key) {
-                    if !super::crossovers::slot_has_platform(net, m, e, slot as usize, false) {
-                        return 1.0;
+    let branch_slots = |e: u32, s: f64| -> Option<Vec<usize>> {
+        let n = net.edge_recs[e as usize].n() as usize;
+        let k = tracks as usize;
+        if k == 0 || k >= n {
+            return None;
+        }
+        if k == 1 {
+            if let Some(pk) = pick {
+                if pk.piece == e {
+                    if let Some(slot) = net.edge_recs[e as usize].slot_of(pk.key) {
+                        return Some(vec![slot as usize]);
                     }
                 }
             }
+            return None;
         }
-        PLAT_TURNOUT_CLEAR
+        let (px, py, th) = geom::pos_at(net.edge_pieces(e), s);
+        let cross = (toward.0 - px) * (-th.sin()) + (toward.1 - py) * th.cos();
+        let mut slots: Vec<usize> = if cross > 1e-3 {
+            (0..k).collect()
+        } else if cross < -1e-3 {
+            (n - k..n).collect()
+        } else if let Some(pk) = pick {
+            if pk.piece == e {
+                if let Some(slot) = net.edge_recs[e as usize].slot_of(pk.key) {
+                    let sl = slot as usize;
+                    let lo = if sl + k <= n { sl } else { n - k };
+                    (lo..lo + k).collect()
+                } else {
+                    return None;
+                }
+            } else {
+                return None;
+            }
+        } else {
+            return None;
+        };
+        // `nearest_pairs` links a 2+ track branch to both directions (`leave` and `arrive`), so if the chosen
+        // side's `k` slots are all one-way it also reaches the nearest opposite-way slot on the piece.
+        let ways = net.slot_ways(e);
+        let have = slots.iter().fold(0u8, |acc, &sl| acc | ways.get(sl).copied().unwrap_or(0));
+        if have != 3 {
+            let need = 3 & !have;
+            let anchor_sl = if cross < -1e-3 { *slots.first().unwrap_or(&0) } else { *slots.last().unwrap_or(&0) };
+            if let Some(extra) = (0..n).filter(|&sl| ways.get(sl).copied().unwrap_or(0) & need != 0).min_by_key(|&sl| sl.abs_diff(anchor_sl)) {
+                slots.push(extra);
+            }
+        }
+        Some(slots)
     };
-    // T-4037 / T-5173: the anchors on piece `e` whose platform clearance reaches chainage `s`, with how far their middle is
+    let hits_station = |e: u32, s: f64, m: u32| -> bool {
+        match branch_slots(e, s) {
+            Some(slots) => slots.iter().any(|&sl| super::crossovers::slot_has_platform(net, m, e, sl, false)),
+            None => true,
+        }
+    };
+    let node_margin_for = |e: u32, s: f64, m: u32| -> f64 {
+        if hits_station(e, s, m) { PLAT_TURNOUT_CLEAR } else { 1.0 }
+    };
+    // T-4037 / T-5173 / T-5232: anchors on piece `e` whose platform on the branching slot(s) reaches chainage `s`
     let anchors_near = |e: u32, s: f64| {
         net.anchors_on(e)
             .filter_map(move |m| net.anchor_of(m).map(|a| (m, (a.1 - s).abs())))
-            .filter(move |&(m, d)| d < net.platform_reach(m) + margin_for(e, m) - 1e-6)
+            .filter(move |&(m, d)| hits_station(e, s, m) && d < net.platform_reach(m) + PLAT_TURNOUT_CLEAR - 1e-6)
     };
     let n = match end {
         End::Node(n) if station(n) => n,
@@ -1138,7 +1186,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             let ends = [(0, s), (1, len - s)]
                 .into_iter()
                 .map(|(w, d)| (net.end_node(e, w), d))
-                .filter(|&(m, d)| station(m) && d < net.platform_reach(m) + margin_for(e, m) - 1e-6);
+                .filter(|&(m, d)| station(m) && d < net.platform_reach(m) + node_margin_for(e, s, m) - 1e-6);
             match ends.chain(anchors_near(e, s)).min_by(|a, b| a.1.total_cmp(&b.1)) {
                 Some((m, _)) => m,
                 None => return Ok((end, None)),
@@ -1173,7 +1221,7 @@ pub(super) fn branch_end(net: &Network, end: End, toward: (f64, f64), pick: Opti
             let len = net.edge_len[e2 as usize];
             for (w, dist) in [(0, s2), (1, len - s2)] {
                 let m = net.end_node(e2, w);
-                if m != n && station(m) && dist < net.platform_reach(m) + margin_for(e2, m) - 1e-6 {
+                if m != n && station(m) && dist < net.platform_reach(m) + node_margin_for(e2, s2, m) - 1e-6 {
                     return Err(room);
                 }
             }

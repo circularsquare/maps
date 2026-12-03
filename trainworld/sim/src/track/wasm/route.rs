@@ -728,9 +728,9 @@ impl TrackApi {
             End::Node(_) => (0.0, 0.0),
         };
         let toward_a = pis.first().map_or(b_at, |p| (p.x, p.y));
-        let pick0 = if tracks == 1 { self.pick_at[0] } else { None };
-        let pick1 = if tracks == 1 { self.pick_at[1] } else { None };
-        let (a, from_a) = branch_end(net, a, toward_a, pick0)?;
+        let pick0 = self.pick_at[0];
+        let pick1 = self.pick_at[1];
+        let (a, from_a) = branch_end(net, a, toward_a, pick0, tracks)?;
         let a = split_room(net, a, toward_a);
         on_ramp_end(net, a)?;
         // Both ends on one edge: the second split must name the half it falls in.
@@ -738,7 +738,7 @@ impl TrackApi {
         let mut ra = self.resolve(a, None, &mut new_nodes, &mut new_edges)?;
         leave_away(&mut ra, from_a);
         let toward_b = pis.last().map_or((ra.x, ra.y), |p| (p.x, p.y));
-        let (b, from_b) = match branch_end(&self.w.net, b, toward_b, pick1) {
+        let (b, from_b) = match branch_end(&self.w.net, b, toward_b, pick1, tracks) {
             Ok(v) => v,
             Err(i) => {
                 self.release(&new_nodes, &new_edges);

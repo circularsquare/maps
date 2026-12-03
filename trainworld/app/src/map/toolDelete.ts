@@ -34,7 +34,8 @@ function stationMiddle(n: NonNullable<Tools["pickNet"]>, i: number): [number, nu
 
 /** What a click with the delete tool would remove: a station, a flyover, else a stretch of
  * track, else a bus line (train lines are removed from the Lines tab). In one-track mode (`oneTrack`,
- * toggled by Ctrl or the toolbar button), never pick a station/flyover/bus/building — only track. */
+ * toggled by Ctrl or the toolbar button), never pick a flyover/bus/building; clicking a platform still
+ * picks its station so it deletes instead of refusing (T-5232). */
 export function deletePick(tk: Tools, px: number, py: number, oneTrack = false): (Removable & { lx: number; ly: number }) | null {
   const w = clickWorld();
   const n = tk.pickNet;
@@ -54,32 +55,32 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false):
     const ed = edge >= 0 ? edgeOf(w, edge) : undefined;
     return ed && !edgeOff(ed) ? edge : -1;
   };
+  let best = Infinity, hit: (Removable & { lx: number; ly: number }) | null = null;
+  const station = timed("hover.stationAt", () => tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 5));
+  // (T-4214: a drawn station an edit since took out is not there to pick)
+  if (station >= 0 && (w.nodes.get(Number(n.stationIds[station]))?.platform ?? 0) > 0) {
+    // T-3629: track under the box that is not the station's own platform stretch (a siding) is the pick
+    const node = Number(n.stationIds[station]);
+    // (T-4988: a station inside a piece owns the piece's tracks its platforms are on)
+    const drawn = drawnTrack();
+    const s = drawn >= 0 ? null : tk.snap(px, py, ll);
+    const hitEdge = drawn >= 0 ? drawn : s?.kind === "edge" ? s.edge : -1;
+    const e = hitEdge >= 0 ? edgeOf(w, hitEdge) : undefined;
+    if (hitEdge >= 0 && !(e && (e.a === node || e.b === node)) && !onPlatform(w.nodes.get(node), hitEdge, plx, ply)) return { kind: "track", edge: hitEdge, lx: plx, ly: ply };
+    const [lx, ly] = stationMiddle(n, station);
+    return { kind: "station", node, lx, ly };
+  }
+  // T-4284: only the nodes near the pointer (12 px and more), in the world's order; every node with the map pitched
+  const picks = (at && nodesNear(w, at[0], at[1], 12 * at[2], "pick")) ?? [...w.nodes.values()];
+  // T-4214: a station placed since the drawn network was built has no box yet; the patched world has its node
+  for (const node of picks) {
+    if (!(node.platform > 0) || node.bus || node.port || tk.overlay.renderer.stationStyle.hidden || stationOff(String(node.id))) continue; // (hidden stations are never picked, T-205, T-4260, T-4407)
+    const [lx, ly] = toLocal(node.lng, node.lat);
+    const d = near(lx, ly, 12);
+    if (d < best && !n.stationIds.some((id) => Number(id) === node.id)) [best, hit] = [d, { kind: "station", node: node.id, lx, ly }];
+  }
+  if (hit) return hit;
   if (!oneTrack) {
-    let best = Infinity, hit: (Removable & { lx: number; ly: number }) | null = null;
-    const station = timed("hover.stationAt", () => tk.overlay.renderer.stationAt(px, py, (x, y) => tk.screen(x, y), 5));
-    // (T-4214: a drawn station an edit since took out is not there to pick)
-    if (station >= 0 && (w.nodes.get(Number(n.stationIds[station]))?.platform ?? 0) > 0) {
-      // T-3629: track under the box that is not the station's own platform stretch (a siding) is the pick
-      const node = Number(n.stationIds[station]);
-      // (T-4988: a station inside a piece owns the piece's tracks its platforms are on)
-      const drawn = drawnTrack();
-      const s = drawn >= 0 ? null : tk.snap(px, py, ll);
-      const hitEdge = drawn >= 0 ? drawn : s?.kind === "edge" ? s.edge : -1;
-      const e = hitEdge >= 0 ? edgeOf(w, hitEdge) : undefined;
-      if (hitEdge >= 0 && !(e && (e.a === node || e.b === node)) && !onPlatform(w.nodes.get(node), hitEdge, plx, ply)) return { kind: "track", edge: hitEdge, lx: plx, ly: ply };
-      const [lx, ly] = stationMiddle(n, station);
-      return { kind: "station", node, lx, ly };
-    }
-    // T-4284: only the nodes near the pointer (12 px and more), in the world's order; every node with the map pitched
-    const picks = (at && nodesNear(w, at[0], at[1], 12 * at[2], "pick")) ?? [...w.nodes.values()];
-    // T-4214: a station placed since the drawn network was built has no box yet; the patched world has its node
-    for (const node of picks) {
-      if (!(node.platform > 0) || node.bus || node.port || tk.overlay.renderer.stationStyle.hidden || stationOff(String(node.id))) continue; // (hidden stations are never picked, T-205, T-4260, T-4407)
-      const [lx, ly] = toLocal(node.lng, node.lat);
-      const d = near(lx, ly, 12);
-      if (d < best && !n.stationIds.some((id) => Number(id) === node.id)) [best, hit] = [d, { kind: "station", node: node.id, lx, ly }];
-    }
-    if (hit) return hit;
     for (const node of picks) {
       if (!node.flying || node.ports < 3 || nodeOff(node.id, node.builtPorts)) continue;
       const [lx, ly] = toLocal(node.lng, node.lat);
@@ -89,14 +90,11 @@ export function deletePick(tk: Tools, px: number, py: number, oneTrack = false):
     if (hit) return hit;
   }
   const drawn = drawnTrack();
-  if (oneTrack && drawn >= 0) return { kind: "track", edge: drawn, lx: plx, ly: ply };
   const s = tk.snap(px, py, ll);
-  if (!oneTrack) {
-    const under =
-      (s.kind === "node" && stationUnder(tk, s)) ||
-      (drawn >= 0 ? stationUnder(tk, { kind: "edge", edge: drawn, lx: plx, ly: ply }) : s.kind === "edge" ? stationUnder(tk, { ...s, lx: plx, ly: ply }) : null);
-    if (under) return under;
-  }
+  const under =
+    (s.kind === "node" && stationUnder(tk, s)) ||
+    (drawn >= 0 ? stationUnder(tk, { kind: "edge", edge: drawn, lx: plx, ly: ply }) : s.kind === "edge" ? stationUnder(tk, { ...s, lx: plx, ly: ply }) : null);
+  if (under) return under;
   if (drawn >= 0) return { kind: "track", edge: drawn, lx: plx, ly: ply };
   if (s.kind === "edge") return { kind: "track", edge: s.edge, lx: plx, ly: ply };
   if (s.kind === "node") {
@@ -262,6 +260,30 @@ function partsOf(w: WorldView | null, n: Tools["pickNet"], edge: number, lx: num
   return out;
 }
 
+/** T-5232: when the pointer in All-tracks mode sits on a bare track beside a staggered anchor station's platform span,
+ * return that bare track's slot so Delete removes it straight through the staggered station. */
+function bareTrackBesideAnchor(w: WorldView | null, n: Tools["pickNet"], edge: number, lx: number, ly: number): number | null {
+  if (!w || !n) return null;
+  const anchorIds = anchorsOn(w).get(edge);
+  if (!anchorIds?.length) return null;
+  const e = edgeOf(w, edge), pts = n.edgePts.get(edge);
+  if (!e || !pts || pts.length < 6) return null;
+  const slot = trackUnder(edge, [lx, ly])?.slot;
+  if (slot === undefined) return null;
+  const along = fractionAlong(pts, lx, ly) * e.lengthM;
+  for (const id of anchorIds) {
+    const node = w.nodes.get(id);
+    if (!node || !node.slots || node.slots.includes(slot)) continue;
+    const [x, y] = toLocal(node.lng, node.lat);
+    const mid = fractionAlong(pts, x, y) * e.lengthM;
+    const r = node.platform / 2 + STATION_TRIM_MARGIN_M;
+    const a = mid - r < STATION_TRIM_JOIN_M ? 0 : mid - r;
+    const b = mid + r > e.lengthM - STATION_TRIM_JOIN_M ? e.lengthM : mid + r;
+    if (along >= a && along <= b) return slot;
+  }
+  return null;
+}
+
 /** T-4870, T-5123, T-5164: what a click with the delete tool does at pick `h`, which its hover shows: one track of a
  * piece (`removeTracks`), a segment or bundle (`removePieces`), or the pick alone (`removeThing`, `now` skipping its
  * question). Track deletions stop at anchor stations (`parts`); `deleteMode` (flipped by Ctrl) chooses all tracks vs
@@ -282,6 +304,11 @@ function removalAt(h: Removable & { lx: number; ly: number }, oneTrack: boolean,
     const parts = partsOf(cw, n, h.edge, h.lx, h.ly);
     return parts ? { kind: "pieces", edges: [h.edge], parts, now: shift } : { kind: "thing", h, now: shift };
   }
+  const bareSlot = bareTrackBesideAnchor(cw, n, h.edge, h.lx, h.ly);
+  if (bareSlot !== null) {
+    const parts = partsOf(cw, n, h.edge, h.lx, h.ly, bareSlot);
+    return { kind: "track", edge: h.edge, slot: bareSlot, parts, now: shift };
+  }
   const whole = wholeAt(h);
   const parts = whole.map((id) => partsOf(cw, n, id, h.lx, h.ly)?.[0] ?? WHOLE_PIECE);
   const hasParts = parts.some((p) => p !== WHOLE_PIECE);
@@ -290,17 +317,49 @@ function removalAt(h: Removable & { lx: number; ly: number }, oneTrack: boolean,
 /** (the pointer moves along a piece with the same removal) */
 const removalKey = (rm: Removal) => JSON.stringify(rm.kind === "thing" ? { kind: rm.kind, h: { ...rm.h, lx: 0, ly: 0 } } : { ...rm, now: false });
 
-/** T-4870: the track a removal takes, as the track model plans it (`removal_spans`): [piece, from, to] in metres along
- * each piece; its length, m; or why it is refused. */
-interface Gone { spans: [number, number, number][]; m: number; why: string }
+/** T-4870, T-5232: the track a removal takes, as the track model plans it (`removal_spans`): [piece, from, to] in metres
+ * along each piece; its length, m; or why it is refused (`station` when only a platform stub was left so clicking it
+ * removes that station instead of showing an alert). */
+interface Gone { spans: [number, number, number][]; m: number; why: string; station?: number }
 /** the answers by removal and world version (the hover asks once per pick) */
 const answers = new Map<string, Gone>();
 /** what the hover shows for `tk.delKey`, as of a world version; the removals asked and not yet answered */
 let shown: { key: string; gone: Gone | null; version?: number } | null = null;
 const asking = new Set<string>();
 
-function goneOf(spans: [number, number, number][], why = ""): Gone {
-  return { spans, m: spans.reduce((m, s) => m + s[2] - s[1], 0), why };
+function goneOf(spans: [number, number, number][], why = "", station?: number): Gone {
+  return { spans, m: spans.reduce((m, s) => m + s[2] - s[1], 0), why, ...(station !== undefined ? { station } : {}) };
+}
+
+/** T-5232: station holding a platform stub on `edge` (matching `slot` when given), for promoting a `StationTrack` reply. */
+function stationHolding(w: WorldView, edge: number, slot?: number): number | undefined {
+  for (const id of anchorsOn(w).get(edge) ?? []) {
+    const node = w.nodes.get(id);
+    if (!node || stationOff(String(id))) continue;
+    if (slot === undefined || !node.slots || node.slots.includes(slot)) return id;
+  }
+  const e = edgeOf(w, edge);
+  if (!e) return undefined;
+  for (const id of [e.a, e.b]) {
+    const node = w.nodes.get(id);
+    if (node && node.platform > 0 && !node.bus && !node.port && !stationOff(String(id))) return id;
+  }
+  return undefined;
+}
+
+function stationPickOf(tk: Tools, w: WorldView, id: number): (Removable & { lx: number; ly: number }) | null {
+  const n = tk.pickNet;
+  if (n) {
+    const i = n.stationIds.indexOf(String(id));
+    if (i >= 0) {
+      const [lx, ly] = stationMiddle(n, i);
+      return { kind: "station", node: id, lx, ly };
+    }
+  }
+  const node = w.nodes.get(id);
+  if (!node) return null;
+  const [lx, ly] = toLocal(node.lng, node.lat);
+  return { kind: "station", node: id, lx, ly };
 }
 
 /** The pieces, of those named, at an end of which a station stands or on which one stands (an anchor): only a removal of
@@ -359,7 +418,13 @@ function showRemoval(tk: Tools, rm: Removal | null, key: string, keep = false) {
   const at = `${key}@${cw?.version}`, known = answers.get(at);
   const whole = (edges: number[]) => goneOf(edges.map((id): [number, number, number] => [id, 0, (cw && edgeOf(cw, id)?.lengthM) ?? 0]));
   const gone = !ask || !cw ? null : known ?? (ask.slots || ask.parts.length || nearStation(cw, ask.edges) ? undefined : whole(ask.edges));
-  if (gone !== undefined) return drawGone(tk, rm, key, gone);
+  if (gone !== undefined) {
+    if (gone?.station !== undefined && cw) {
+      const sp = stationPickOf(tk, cw, gone.station);
+      if (sp) tk.delHover = sp;
+    }
+    return drawGone(tk, rm, key, gone);
+  }
   if (!keep) drawGone(tk, rm, key, null, true);
   if (asking.has(at)) return;
   asking.add(at);
@@ -368,10 +433,17 @@ function showRemoval(tk: Tools, rm: Removal | null, key: string, keep = false) {
     if (!d) return;
     const spans: [number, number, number][] = [];
     if (d[0] >= 0) for (let k = 0; k + 2 < d.length; k += 3) spans.push([d[k], d[k + 1], d[k + 2]]);
-    const g = d[0] >= 0 ? goneOf(spans) : goneOf([], describeIssues(String.fromCharCode(...d.subarray(1)).split("\n").filter(Boolean)) || tr("remove.failed"));
+    const raw = d[0] >= 0 ? [] : String.fromCharCode(...d.subarray(1)).split("\n").filter(Boolean);
+    const cwNow = clickWorld();
+    const held = raw.length === 1 && raw[0] === "StationTrack" && cwNow && ask!.edges.length ? stationHolding(cwNow, ask!.edges[0], ask!.slots?.[0]) : undefined;
+    const g = d[0] >= 0 ? goneOf(spans) : held !== undefined ? goneOf([], "", held) : goneOf([], describeIssues(raw) || tr("remove.failed"));
     if (answers.size > 200) answers.clear();
     answers.set(at, g);
     if (tk.delHover && tk.delKey === key && tool.peek() === "delete") {
+      if (g.station !== undefined && cwNow) {
+        const sp = stationPickOf(tk, cwNow, g.station);
+        if (sp) tk.delHover = sp;
+      }
       drawGone(tk, rm, key, g);
       tk.place();
     }
@@ -445,6 +517,10 @@ export function deleteClick(tk: Tools, e: MapMouseEvent): Promise<unknown> | und
   // (the length the hover showed going, for the question and the notice)
   const g = shown?.key === removalKey(rm) ? shown.gone : null, goneM = g && !g.why ? g.m : undefined;
   const after = () => touchInput.peek() ? touchStop(tk) : tool.peek() === "delete" && deleteHover(tk, e.point.x, e.point.y, ctrl);
+  if (g?.station !== undefined && cw) {
+    const sp = stationPickOf(tk, cw, g.station);
+    if (sp) return removeThing(sp, shift).then(after);
+  }
   if (rm.kind === "track") {
     const list = rm.parts ? rm.parts.map(() => ({ edge: rm.edge, slot: rm.slot })) : [{ edge: rm.edge, slot: rm.slot }];
     return removeTracks(list, built, rm.now, false, rm.parts, goneM).then(after);
