@@ -174,26 +174,30 @@ function assignPeerClearance(out: number[], start: number) {
   rankGroup(out, bundles, [40, 20, 10, 5, 2.5], k0);
 }
 
+/** Cell key stride (2^26): collision-free across the whole planet for any cell >= 2.5 local units. */
+const CELL_KEY_STRIDE = 67108864;
+
 function rankGroup(out: number[], offsets: readonly number[], scales: readonly number[], k0: number) {
   if (offsets.length <= 1) return;
   const accepted: number[] = [];
   const pending = new Set<number>(offsets);
-  const key = (cx: number, cy: number) => cx * 65536 + cy;
-  const nearestIn = (cells: Map<number, number[]>, cell: number, x: number, y: number, cap: number): number => {
+  const key = (cx: number, cy: number) => cx * CELL_KEY_STRIDE + cy;
+  const nearestIn = (cells: Map<number, number[]>, cell: number, x: number, y: number): number => {
     const cx = Math.floor(x / cell), cy = Math.floor(y / cell);
-    let best = cap;
+    let best2 = Infinity;
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         const list = cells.get(key(cx + dx, cy + dy));
         if (!list) continue;
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
-          const d = Math.hypot(out[o] - x, out[o + 1] - y);
-          if (d < best) best = d;
+          const vx = out[o] - x, vy = out[o + 1] - y;
+          const d2 = vx * vx + vy * vy;
+          if (d2 < best2) best2 = d2;
         }
       }
     }
-    return best;
+    return best2 < Infinity ? Math.sqrt(best2) : Infinity;
   };
   const insert = (cells: Map<number, number[]>, cell: number, o: number) => {
     const k = key(Math.floor(out[o] / cell), Math.floor(out[o + 1] / cell));
@@ -202,13 +206,16 @@ function rankGroup(out: number[], offsets: readonly number[], scales: readonly n
     list.push(o);
   };
   for (let si = 0; si < scales.length && pending.size > 0; si++) {
-    const cell = scales[si] * k0;
+    const minD = scales[si] * k0;
+    // Any pending chevron for si > 0 was rejected at si - 1, so its nearest accepted peer is
+    // < scales[si - 1] * k0 away; using that as the cell size guarantees the 3x3 check finds it.
+    const cell = (si === 0 ? scales[0] : scales[si - 1]) * k0;
     const cells = new Map<number, number[]>();
     for (const o of accepted) insert(cells, cell, o);
     for (const o of pending) {
-      const d = nearestIn(cells, cell, out[o], out[o + 1], Infinity);
-      if (d >= cell) {
-        out[o + 5] = si === 0 ? 1e9 : d / k0;
+      const d = nearestIn(cells, cell, out[o], out[o + 1]);
+      if (d >= minD) {
+        out[o + 5] = si === 0 ? 1e9 : Number.isFinite(d) ? d / k0 : scales[si];
         accepted.push(o);
         pending.delete(o);
         insert(cells, cell, o);
@@ -220,7 +227,7 @@ function rankGroup(out: number[], offsets: readonly number[], scales: readonly n
     const cells = new Map<number, number[]>();
     for (const o of accepted) insert(cells, cell, o);
     for (const o of pending) {
-      const d = nearestIn(cells, cell, out[o], out[o + 1], Infinity);
+      const d = nearestIn(cells, cell, out[o], out[o + 1]);
       out[o + 5] = Number.isFinite(d) ? d / k0 : 1e9;
       insert(cells, cell, o);
     }
@@ -243,7 +250,7 @@ export function oneWayTrackChevrons(s: Strokes, way: 1 | 2, stops: readonly (rea
       const x = x0 + t * dx, y = y0 + t * dy;
       let near = Infinity;
       for (const p of stops) near = Math.min(near, Math.hypot(p[0] - x, p[1] - y));
-      out.push(x, y, sign * dx / len, sign * dy / len, 1e9, 1e9, 0, -2, -1, near / k, 0);
+      out.push(x, y, sign * dx / len, sign * dy / len, 1e9, 1e9, 0, -2, -1, near < Infinity ? near / k : 1e9, 0);
     }
   }
   if (out.length === before) {
@@ -552,38 +559,39 @@ export class OneWayChevrons {
   }
 }
 
-/** T-4153: the stops in square cells, for the distance from a mark to the nearest (exactly as a scan of every stop
- * finds it, Infinity for none) without a scan of every stop for every mark */
+/** T-4153, T-5264: stops/junctions/marks in square cells, returning the exact distance within
+ * `STOP_CELL` local units and `1e9` beyond. Both `LONE_CLEAR_M` (100 m ground) and the shader's
+ * 14 px stop clearance at `CHEVRON_ZOOM` (~134 local units) lie well inside `STOP_CELL`, so a
+ * fixed 3x3 cell check is exact where it matters and O(1) on long intercity lines. */
 interface StopGrid { nearest(x: number, y: number): number }
-const STOP_CELL = 2000;
+const STOP_CELL = 1000;
 function stopGrid(stops: readonly (readonly [number, number])[]): StopGrid {
   const cells = new Map<number, number[]>();
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const key = (cx: number, cy: number) => cx * 65536 + cy;
+  const key = (cx: number, cy: number) => cx * CELL_KEY_STRIDE + cy;
   for (const [x, y] of stops) {
     const cx = Math.floor(x / STOP_CELL), cy = Math.floor(y / STOP_CELL), k = key(cx, cy);
     let c = cells.get(k);
     if (!c) cells.set(k, (c = []));
     c.push(x, y);
-    x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy);
   }
+  const max2 = STOP_CELL * STOP_CELL;
   return {
     nearest(x: number, y: number) {
-      if (!cells.size) return Infinity;
+      if (!cells.size) return 1e9;
       const cx = Math.floor(x / STOP_CELL), cy = Math.floor(y / STOP_CELL);
-      // (rings of cells round the mark's, until the next ring is farther than the nearest found, or past every stop)
-      const far = Math.max(Math.abs(cx - x0), Math.abs(cx - x1), Math.abs(cy - y0), Math.abs(cy - y1));
-      let near = Infinity;
-      for (let r = 0; r <= far; r++) {
-        for (let i = -r; i <= r; i++)
-          for (let j = -r; j <= r; j++) {
-            if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-            const c = cells.get(key(cx + i, cy + j));
-            if (c) for (let q = 0; q < c.length; q += 2) near = Math.min(near, Math.hypot(c[q] - x, c[q + 1] - y));
+      let near2 = max2, found = false;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const c = cells.get(key(cx + dx, cy + dy));
+          if (!c) continue;
+          for (let q = 0; q < c.length; q += 2) {
+            const vx = c[q] - x, vy = c[q + 1] - y;
+            const d2 = vx * vx + vy * vy;
+            if (d2 <= near2) { near2 = d2; found = true; }
           }
-        if (near <= r * STOP_CELL) break;
+        }
       }
-      return near;
+      return found ? Math.sqrt(near2) : 1e9;
     },
   };
 }
