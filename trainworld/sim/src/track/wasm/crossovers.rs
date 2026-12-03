@@ -2974,6 +2974,17 @@ impl TrackApi {
                         let mut need2 = need;
                         if let Some((ae, _)) = self.w.net.anchor_of(need2.station) {
                             need2.edge = ae;
+                        } else if !self.w.net.edge_ok(need2.edge)
+                            || (self.w.net.edge_a[need2.edge as usize] != need2.station
+                                && self.w.net.edge_b[need2.edge as usize] != need2.station)
+                        {
+                            let p = &self.w.net.node_ports[need2.station as usize];
+                            if let Some(ne) = (0..p.n as usize)
+                                .map(|j| p.end[j] >> 1)
+                                .find(|&e| self.w.net.edge_ok(e) && self.w.net.edge_tracks[e as usize] >= 2)
+                            {
+                                need2.edge = ne;
+                            }
                         }
                         if let Some(pt2) = self.plan_turnback_ops(&need2, true, false, cap) {
                             match self.sketch_turnback_for_shares(pt2.ops.clone(), &shares) {
@@ -3058,79 +3069,44 @@ impl TrackApi {
         r
     }
 
-    /// T-5049: plan ops for the 2nd (facing) blueprint crossover on the arrival side for any live rail/tram line
-    /// terminating at `stations` when `upgrades::TERMINAL` is turned on (forming X scissors in the same edit, never
-    /// free built), or clean up unused blueprint scissors when `upgrades::TERMINAL` is turned off.
-    pub(super) fn plan_terminal_scissors_ops(
-        &mut self,
-        base_ops: &[Op],
-        stations: &[u32],
-        on: bool,
-    ) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<((u32, u32), TurnbackRecord)>) {
+    /// T-5049, T-5238: clean up unused blueprint facing scissors crossovers at `stations` when `upgrades::TERMINAL`
+    /// is turned off.
+    pub(super) fn plan_terminal_scissors_cleanup(&mut self, base_ops: &[Op], stations: &[u32]) -> Vec<Op> {
         let mut extra_ops: Vec<Op> = vec![];
-        let mut alloc_nodes: Vec<u32> = vec![];
-        let mut alloc_edges: Vec<u32> = vec![];
-        let mut placed: Vec<((u32, u32), TurnbackRecord)> = vec![];
         if !self.turnbacks_enabled() || base_ops.is_empty() {
-            return (extra_ops, alloc_nodes, alloc_edges, placed);
+            return extra_ops;
         }
-        // Collect existing blueprint crossovers at `stations` before toggling Terminal off.
         let mut old_xos: Vec<u32> = vec![];
-        if !on {
-            for l in 0..self.w.net.line_count() as u32 {
-                if !self.w.net.line_ok(l) || self.w.net.is_bus(l) || self.w.net.is_ferry(l) {
+        for l in 0..self.w.net.line_count() as u32 {
+            if !self.w.net.line_ok(l) || self.w.net.is_bus(l) || self.w.net.is_ferry(l) {
+                continue;
+            }
+            for need in self.turnback_needs(l) {
+                if !stations.contains(&need.station) {
                     continue;
                 }
-                for need in self.turnback_needs(l) {
-                    if !stations.contains(&need.station) {
-                        continue;
-                    }
-                    for (e, s, fwd, slots) in self.turnback_sides(&need) {
-                        if let Some(xo) = self.crossover_on_side_dir(need.station, e, s, fwd, slots, Some(true)) {
-                            if self.is_blueprint_turnback(xo) && !old_xos.contains(&xo) {
-                                old_xos.push(xo);
-                            }
+                for (e, s, fwd, slots) in self.turnback_sides(&need) {
+                    if let Some(xo) = self.crossover_on_side_dir(need.station, e, s, fwd, slots, Some(true)) {
+                        if self.is_blueprint_turnback(xo) && !old_xos.contains(&xo) {
+                            old_xos.push(xo);
                         }
                     }
                 }
             }
-            if old_xos.is_empty() {
-                return (extra_ops, alloc_nodes, alloc_edges, placed);
-            }
+        }
+        if old_xos.is_empty() {
+            return extra_ops;
         }
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.to_vec()) };
         let Ok(base_inv) = self.w.sketch(base_op, false) else {
-            return (extra_ops, alloc_nodes, alloc_edges, placed);
+            return extra_ops;
         };
         let mut sketched: Vec<Op> = vec![base_inv];
-        if on {
-            let line_ids: Vec<u32> = (0..self.w.net.line_count() as u32)
-                .filter(|&l| self.w.net.line_ok(l) && !self.w.net.is_bus(l) && !self.w.net.is_ferry(l))
-                .collect();
-            for l in line_ids {
-                let needs: Vec<TurnNeed> = self.turnback_needs(l).into_iter().filter(|n| stations.contains(&n.station) && n.is_terminal).collect();
-                for need in needs {
-                    if let Some(pt) = self.plan_turnback_ops(&need, true, false, None) {
-                        match self.w.sketch(Op::Batch(pt.ops.clone()), true) {
-                            Ok(inv) => {
-                                sketched.push(inv);
-                                extra_ops.extend(pt.ops);
-                                alloc_nodes.extend(pt.nodes);
-                                alloc_edges.extend(pt.edges);
-                                placed.push((pt.key, pt.record));
-                            }
-                            Err(_) => self.release(&pt.nodes, &pt.edges),
-                        }
-                    }
-                }
-            }
-        } else {
-            self.sketch_cleanup_turnbacks(&old_xos, None, &mut sketched, &mut extra_ops);
-        }
+        self.sketch_cleanup_turnbacks(&old_xos, None, &mut sketched, &mut extra_ops);
         for inv in sketched.into_iter().rev() {
             self.w.unsketch(inv);
         }
-        (extra_ops, alloc_nodes, alloc_edges, placed)
+        extra_ops
     }
 
     /// T-5049: convert old saves (`level <= save::OLD_TURNBACKS`) free at load by laying built turnback crossovers

@@ -1135,8 +1135,8 @@ fn t5049_real_loop_trains_run_over_turnbacks_and_delete_refuses_by_name() {
     assert!(a.issues().contains(&format!("CrossoverInUse {{ line: {l} }}")), "{}", a.issues());
 }
 
-/// T-5049: buying `TERMINAL` upgrade at a terminus auto-lays a 2nd (facing) crossover on the arrival side (X scissors)
-/// and sets both platform tracks two-way for 2-platform turning.
+/// T-5049, T-5238: a terminus that already has `TERMINAL` gets X scissors (2 crossovers) when a line is routed to it,
+/// whereas turning `TERMINAL` on for an existing line does not lay an unsolicited crossover blueprint.
 #[test]
 fn t5049_terminal_upgrade_lays_x_scissors() {
     let mut a = api();
@@ -1148,12 +1148,10 @@ fn t5049_terminal_upgrade_lays_x_scissors() {
     assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
     let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
 
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    assert_eq!(singles(&a).len(), 2, "1 crossover per terminus before Terminal");
-
-    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
-    assert_eq!(singles(&a).len(), 3, "2nd crossover (X scissors) laid on Terminal upgrade");
+    assert_eq!(singles(&a).len(), 3, "1 crossover at W + 2 crossovers (X scissors) at Terminal E");
     let e_stub = crate::track::net::path_edge(*a.w.net.line_path(l).last().unwrap());
     assert_eq!(a.w.net.slot_ways(e_stub), vec![3, 3], "both tracks two-way on Terminal stub");
 }
@@ -1311,14 +1309,12 @@ fn t5049_terminal_upgrade_on_built_station_is_blueprint_not_free() {
     let spent = cash0 - a.cash();
     assert!((spent - quoted).abs() < 1e-3, "charged {spent} vs quoted {quoted}");
     let after_xs = singles(&a);
-    assert_eq!(after_xs.len(), 3, "2nd scissors crossover laid");
-    let new_xo = *after_xs.iter().find(|x| !before_xs.contains(x)).unwrap();
-    assert!(!a.w.net.edge_built[new_xo as usize], "2nd scissors crossover is blueprint, not free built");
+    assert_eq!(after_xs.len(), 2, "T-5238: no unsolicited crossover blueprint laid on Terminal upgrade");
+    assert!(after_xs.iter().all(|&s| a.w.net.edge_built[s as usize]), "no blueprint crossovers left on built track");
     assert!(a.w.svc.lines[l as usize].ok && a.w.svc.lines[l as usize].running, "built line keeps running");
 
-    // Turning Terminal off cleans up the unused blueprint scissors crossover.
     assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
-    assert_eq!(singles(&a).len(), 2, "blueprint scissors cleaned up when Terminal turned off");
+    assert_eq!(singles(&a).len(), 2, "existing built crossovers untouched when Terminal turned off");
 }
 
 /// T-5049: a line that already has an unfixed tight terminus (no room for a crossover) is NOT blocked from
@@ -1647,18 +1643,17 @@ fn t5049_cleanup_after_reload_keeps_terminal_scissors_neighbor() {
     assert_eq!(a.add_station(1, nb, 4000.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
     assert_eq!(a.construct_all(), 0, "{}", a.issues());
     let (w, es) = (node_near(&a, 0.0), node_near(&a, 4000.0));
+    // Buy TERMINAL at E before creating the line so Edit stops lays both scissors crossovers as blueprint.
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
     let l = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
-    let _ = a.finalize_line_crossovers(l);
-    assert_eq!(singles(&a).len(), 2);
+    assert_eq!(singles(&a).len(), 3);
+    // Each crossover splits its host piece at both ends (+2 pieces), so removing the facing crossover rejoins 2 splits.
     let two_track_before = (0..a.w.net.edge_count() as u32)
         .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
-        .count();
-    // Buy TERMINAL at E: lays the 2nd facing scissors crossover as blueprint.
-    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
-    assert_eq!(singles(&a).len(), 3);
+        .count() - 2;
 
-    // Save and reload before constructing the 2nd crossover, then turn TERMINAL off.
+    // Save and reload before finalizing the blueprint crossovers, then turn TERMINAL off.
     let bytes = a.save();
     let mut b = api();
     b.set_auto_crossovers(true);
@@ -1686,9 +1681,10 @@ fn t5049_cleanup_after_reload_keeps_terminal_scissors_neighbor() {
         .collect();
     assert_eq!(two_way_slots.len(), 2, "only the two trailing arrival stubs should remain two-way, got {two_way_slots:?}");
     assert_ne!(two_way_slots[0].0, two_way_slots[1].0, "departure track on E's stub must be one-way again");
-    // Line L must still have a valid continuous real loop over the surviving built trailing crossover.
+    // Line L must still have a valid continuous real loop over the surviving trailing crossovers.
     assert!(b.w.net.line_ok(l) && !b.w.net.line_path(l).is_empty(), "line L must stay routed after Terminal off");
-    assert!(b.w.net.line_constructed(l), "line L must remain constructed and running");
+    let _ = b.finalize_line_crossovers(l);
+    assert!(b.w.net.line_constructed(l), "line L must construct and run over surviving trailing crossovers");
 }
 
 /// T-5049: after reload, cleaning up quad-track twin crossovers laid past the first pair's crossovers restores

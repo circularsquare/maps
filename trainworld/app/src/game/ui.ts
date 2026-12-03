@@ -11,6 +11,7 @@ import { mobileDevice } from "../workers/deviceMemory";
 import { DEFAULT_RAMP, setBubbleColours, setBubbleShade, type BubbleScheme } from "./palette";
 import type { PurposeFilter } from "./purposes";
 import { BASE_LEVELS, BASE_REACH, fifths, LEVEL_CAP, LEVEL_MAX, LEVELS, type BubbleEnd, type Level, type Selection } from "./types";
+import { TRACK_SPECS } from "./trackKinds";
 import { isLineShape, MODE_SHAPES, type LineShape } from "./lineShape";
 import type { GearMode } from "./modes";
 import type { Vehicle } from "./vehicle";
@@ -518,8 +519,9 @@ export const snapBeside = signal(saved.build?.beside === true && saved.build?.sn
 export const DESIGN_SPEEDS = [20, 40, 60, 80, 100, 120, 140, 160, 200, 250, 320] as const;
 export const DESIGN_MIN = 20, DESIGN_MAX = 320;
 export type DesignSpeed = number;
-export const clampDesign = (kmh: number): number => (Number.isFinite(kmh) ? Math.round(Math.max(DESIGN_MIN, Math.min(DESIGN_MAX, kmh)) * 1000) / 1000 : 160);
-export const designSpeed = signal<DesignSpeed>(typeof saved.build?.design === "number" ? clampDesign(saved.build.design) : 160);
+export const clampDesign = (kmh: number): number => (Number.isFinite(kmh) ? Math.round(Math.max(DESIGN_MIN, Math.min(DESIGN_MAX, kmh)) * 1000) / 1000 : TRACK_SPECS.regular.vCapKmh);
+const defaultDesign = saved.build?.tram === true ? TRACK_SPECS.tram.vCapKmh : saved.build?.hsr === true ? TRACK_SPECS.highSpeed.vCapKmh : TRACK_SPECS.regular.vCapKmh;
+export const designSpeed = signal<DesignSpeed>(typeof saved.build?.design === "number" ? clampDesign(saved.build.design) : defaultDesign);
 /** T-3169: the speed real flyovers' crossing legs are laid out for where they have the room, km/h
  * (`TrackApi::set_flyover_speed`; the sim's FLYOVER_KMH before one is set), stepped as the design speed. */
 export const FLYOVER_SPEED = 80;
@@ -590,17 +592,17 @@ export function setTrackCount(n: number) {
     setQuadTrack(true);
   });
 }
-/** The design speed before High speed was picked, put back when Regular is picked again. */
-let designBeforeHsr: DesignSpeed | null = null;
+/** The regular design speed before High speed or Tram was picked, put back when Regular is picked again. */
+let designBeforeType: DesignSpeed | null = null;
 /** The level before Tram was picked, put back when another type is. */
 let levelBeforeTram: Level | null = null;
 export type TrackType = 2 | "hsr" | "tram" | "busway";
 export const trackType = computed<TrackType>(() => (buswayTrack.value ? "busway" : tramTrack.value ? "tram" : highSpeed.value ? "hsr" : 2));
 /** T-3378: the street snaps as they were before Busway was picked, put back when it is left. */
 let snapsBeforeBusway: { streets: boolean; real: boolean } | null = null;
-/** The track bar's Regular / High speed choice. High speed sets the design speed to its top (the
- * player can step it down); leaving it puts back the speed there was before. One batch, so the track
- * tool never sees the old type with the new speed (T-1001). */
+/** The track bar's Regular / High speed / Tram choice. High speed and Tram set the design speed to
+ * their track limit (the player can step it); leaving them for Regular puts back the speed there was
+ * before. One batch, so the track tool never sees the old type with the new speed (T-1001, T-5238). */
 export function setTrackType(t: TrackType) {
   const was = highSpeed.peek(), wasTram = tramTrack.peek(), wasBusway = buswayTrack.peek();
   if ((t === "hsr" && was) || (t === "busway" && wasBusway) || (t === "tram" && wasTram && !wasBusway) || (t === 2 && !was && !wasTram)) return;
@@ -623,14 +625,14 @@ export function setTrackType(t: TrackType) {
       if (wasTram) return;
       t = "tram";
     }
+    if (!was && !wasTram) designBeforeType = designSpeed.peek();
     if (t === "tram") {
       if (quadTrack.peek()) snapStreets.value = false;
-      if (was && designBeforeHsr !== null) designSpeed.value = designBeforeHsr;
-      designBeforeHsr = null;
       highSpeed.value = false;
       levelBeforeTram = buildLevel.peek();
       tramTrack.value = true;
       buildLevel.value = 0;
+      designSpeed.value = TRACK_SPECS.tram.vCapKmh;
       return;
     }
     if (wasTram) {
@@ -639,13 +641,12 @@ export function setTrackType(t: TrackType) {
       levelBeforeTram = null;
     }
     if (t === "hsr") {
-      designBeforeHsr = designSpeed.peek();
       highSpeed.value = true;
-      designSpeed.value = DESIGN_SPEEDS[DESIGN_SPEEDS.length - 1];
+      designSpeed.value = TRACK_SPECS.highSpeed.vCapKmh;
     } else {
       highSpeed.value = false;
-      if (was && designBeforeHsr !== null) designSpeed.value = designBeforeHsr;
-      designBeforeHsr = null;
+      designSpeed.value = designBeforeType ?? TRACK_SPECS.regular.vCapKmh;
+      designBeforeType = null;
     }
   });
 }
