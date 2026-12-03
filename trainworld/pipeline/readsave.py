@@ -146,7 +146,8 @@ def _twt7_body(r):
                 for _ in range(r.u()):
                     r.u(); r.u(); r.i(); r.u()
         pts, length = _pis(r, nodes, a, b, flags & 4)
-        edges.append({"a": a, "b": b, "tracks": tracks, "built": bool(flags & 1), "crossover": bool(flags & 8), "hsr": (flags >> 5) & 7 == 1, "len": length, "pts": pts})
+        kind = (flags >> 5) & 7
+        edges.append({"a": a, "b": b, "tracks": tracks, "built": bool(flags & 1), "crossover": bool(flags & 8), "hsr": kind == 1, "kind": kind, "len": length, "pts": pts})
     if level >= CONNS_BODY_LEVEL:  # each node's pairs of track end ids: its number, then its pairs
         for _ in range(r.u()):
             r.u()

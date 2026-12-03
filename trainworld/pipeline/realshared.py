@@ -44,7 +44,7 @@ LEAD_MAX = 80.0
 HEAD_M = 40.0
 MAX_PORTS = 8
 # docs 6.2 and realsave's lines: a platform track's hold per train
-DWELL_S, MARGIN_S, PASSING_S, TURN_S = 30.0, 60.0, 40.0, 180.0
+DWELL_S, MARGIN_S, PASSING_S, TURN_S, TRAM_TURN_S = 30.0, 60.0, 40.0, 180.0, 120.0
 SECTION_S = 144.0
 PLAT_LOAD = 0.8
 # T-3790: a split junction's junctions stand at most LINK_OFF either side of its centre; a fan at most
@@ -56,8 +56,9 @@ STUB_CLEAR = 40.0
 FABRIC_G = 3
 
 
-def platform_len(cars):
-    return (min(max(cars * 20, 60), 400) // 20) * 20
+def platform_len(cars, tram=False):
+    lo, hi = (20, 80) if tram else (60, 400)
+    return (min(max(cars * 20, lo), hi) // 20) * 20
 
 
 def along_dir(poly, at_end):
@@ -163,13 +164,14 @@ def track_model(doc, polys, net):
             b = ends[j][0] if j < len(ends) else None
             visits[find(a if a is not None else b)].append((li, j, a, b, j in line_stops[li]))
 
-    def platform_s(a, b, stop, side, dead):
+    def platform_s(a, b, stop, side, dead, tram=False):
         """A train's hold on its platform track (docs 6.2): dwell and margin, a turn on a through
         platform, half a turn at a dead end (two tracks pooled), or passing."""
         if not stop:
             return PASSING_S
         if a is None or b is None or side[a] == side[b]:
-            return (TURN_S + MARGIN_S) / (2 if dead else 1)
+            turn = TRAM_TURN_S if tram else TURN_S
+            return (turn + MARGIN_S) / (2 if dead else 1)
         return DWELL_S + MARGIN_S
 
     nodes, edges = [], []
@@ -356,10 +358,11 @@ def track_model(doc, polys, net):
             return min(most, max(0.4 * room, JUNCTION_MIN)), room
         # a node with one end is a track end already, where a train may turn
         stub_sides = sorted({1 - side[a] for _, _, a, b, stop in visits[g] if a is not None and b is not None and side[a] == side[b] and not stop}) if len(ends) > 1 else []
+        tram_group = bool(visits[g]) and all(lines[li].get("kind") == "tram" for li, _, _, _, _ in visits[g])
         if stops:
             li0, k0 = stops[0]
             s = stations[lines[li0]["stops"][k0]]
-            plat = platform_len(max(lines[li]["cars"] for li, _ in stops))
+            plat = platform_len(max(lines[li]["cars"] for li, _ in stops), tram=tram_group)
             # platform tracks: as many as the trains need (a terminus fed by one pair, London
             # Bridge's through lines), each a station node side by side with a junction each side;
             # a move's lines (same ends, stopping or not) keep to one
@@ -373,7 +376,7 @@ def track_model(doc, polys, net):
                 # long as a section of its piece (docs 6.2), whichever is longer
                 occ = clines[li]["occ"]
                 sec = max([occ[x] for x in (j - 1, j) if 0 <= x < len(occ)], default=SECTION_S)
-                return max(platform_s(*m, side, dead), sec)
+                return max(platform_s(*m, side, dead, tram=tram_group), sec)
             mload = {m: sum(max(clines[li]["tph"][:2]) * hold_s(m, li, j) for li, j in v) / 3600 for m, v in moves.items()}
             n_plat = min(max(1, math.ceil(sum(mload.values()) / PLAT_LOAD - 1e-9)), max(1, MAX_PORTS - max(per_port)), len(moves))
             bins = [0.0] * n_plat
@@ -419,7 +422,7 @@ def track_model(doc, polys, net):
                 # a short dead end leaving on the other side
                 for sd in stub_sides:
                     turners = [li for li, _, a, b, _ in visits[g] if a is not None and b is not None and side[a] == side[b] == 1 - sd]
-                    q = base + (1 if sd == 1 else -1) * (max(platform_len(lines[li]["cars"]) for li in turners) / 2 + STUB_CLEAR) * hv
+                    q = base + (1 if sd == 1 else -1) * (max(platform_len(lines[li]["cars"], tram=tram_group) for li in turners) / 2 + STUB_CLEAR) * hv
                     stub_of[(g, 1 - sd)] = (nid, len(nodes), sd)
                     nodes.append({"xy": q.round(3).tolist(), "level": LEVEL, "station": None})
                     st["turn-back stubs"] += 1

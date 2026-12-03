@@ -1223,15 +1223,19 @@ def cmd_route():
     out, n_hops, n_real, why = [], 0, 0, Counter()
     for l, g in zip(net["lines"], geo):
         nodes = [np.array(p) for p in g["nodes"]]
-        fams = [f for f in (graph.family_near(p, ROUTE_R) for p in nodes) if f is not None]
-        fam = Counter(fams).most_common(1)[0][0] if fams else (1 if l.get("kind") == "metro" else 0)
+        if l.get("kind") == "tram":
+            fam = 2
+        else:
+            fams = [f for f in (graph.family_near(p, ROUTE_R) for p in nodes) if f is not None]
+            fam = Counter(fams).most_common(1)[0][0] if fams else (1 if l.get("kind") == "metro" else 0)
         hops, snaps = [], []
         for k in range(len(nodes) - 1):
             a, b = nodes[k], nodes[k + 1]
             n_hops += 1
             r = graph.route(a, b, ROUTE_R, fam)
             if r is None or len(r[0]) < 2:
-                why["no track near a station" if not (graph.candidates(a, ROUTE_R) and graph.candidates(b, ROUTE_R)) else "no route"] += 1
+                allow_tram = fam == 2
+                why["no track near a station" if not (graph.candidates(a, ROUTE_R, allow_tram=allow_tram) and graph.candidates(b, ROUTE_R, allow_tram=allow_tram)) else "no route"] += 1
                 r = None
             elif length(r[0]) > ROUTE_SLACK * np.hypot(*(b - a)) + ROUTE_SLACK_M:
                 why["detour"] += 1
@@ -1365,22 +1369,30 @@ def cmd_gamesave():
     reg = json.load(open(os.path.join(ROOT, "app", "src", "game", "registry.json"), encoding="utf-8"))
     header = {"game": "anitabuilder", "format": 1, "city": reg["cities"][0]["id"], "clock": 86400 + 7 * 3600, "cash": 6000.0,
               "fleet": int(tj["fleet"]), "fares": {"base": 1.5, "perKm": 0.1}, "ledger": []}
+    if int(tj.get("fleet_fast", 0)):
+        header["fleetFast"] = int(tj["fleet_fast"])
+    if int(tj.get("fleet_tram", 0)):
+        header["fleetTram"] = int(tj["fleet_tram"])
     cfg = CITIES.get(city, {})
     header.update(cfg.get("save_header", {}))
-    # lines with their whole trains set (T-1625): the cars they need, ordinary and high-speed apart
+    # lines with their whole trains set (T-1625): the cars they need, ordinary, high-speed and tram apart
     net = json.load(open(cfg["out"], encoding="utf-8")) if cfg.get("out") and os.path.exists(cfg["out"]) else {"lines": []}
     if any("trains" in l for l in net["lines"]):
-        need = {False: 0, True: 0}
+        need = {"rail": 0, "fast": 0, "tram": 0}
         for l in net["lines"]:
-            need[bool(l.get("fast"))] += max(l["trains"]) * l["cars"]
-        header["fleet"], header["fleetFast"] = need[False], need[True]
+            k = "tram" if l.get("kind") == "tram" else ("fast" if l.get("fast") else "rail")
+            need[k] += max(l["trains"]) * l["cars"]
+        header["fleet"], header["fleetFast"] = need["rail"], need["fast"]
+        if need["tram"]:
+            header["fleetTram"] = need["tram"]
     hj = json.dumps(header).encode()
     raw = b"TWG1" + struct.pack("<I", len(hj)) + hj + track
     # T-1303: New York's too goes beside the others; T-007-real-nyc.save is the smoke test's own copy
     p = os.path.join(OUT, f"{city}_real.save")
     with open(p, "wb") as f:
         f.write(gzip.compress(raw, mtime=0))
-    print(f"{len(raw):,} bytes raw, {os.path.getsize(p):,} gzipped, fleet {header['fleet']:,} cars -> {p}")
+    tram_note = f", {header['fleetTram']:,} tram cars" if header.get("fleetTram") else ""
+    print(f"{len(raw):,} bytes raw, {os.path.getsize(p):,} gzipped, fleet {header['fleet']:,} cars{tram_note} -> {p}")
 
 
 # T-731: the cities a sandbox can start from their real network (the app's list, game/realNetworks.json,

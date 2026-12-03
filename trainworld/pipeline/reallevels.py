@@ -82,14 +82,18 @@ def resample(p, step):
     return s, np.stack([x, y], 1), h, cum[-1]
 
 
-def graph_points(graph):
-    """Every chain densified to DENSE m: points, unit headings, tag levels."""
+def graph_points(graph, tram=False):
+    """Every chain densified to DENSE m: points, unit headings, tag levels (tram and non-tram chains apart)."""
     P, H, L = [], [], []
     for c, p in enumerate(graph.pts):
+        if (graph.fam[c] == 2) != tram:
+            continue
         s, q, h, _ = resample(p, DENSE)
         P.append(q)
         H.append(h)
         L.append(np.full(len(q), tag_level(graph.flags[c]), np.int8))
+    if not P:
+        return None
     return np.concatenate(P), np.concatenate(H), np.concatenate(L)
 
 
@@ -103,18 +107,26 @@ def runs_of(lv):
     return out
 
 
-def assign(model, graph):
+def assign(model, graph, tram_edges=frozenset()):
     nodes, edges = model["nodes"], model["edges"]
-    gp, gh, gl = graph_points(graph)
-    tree = cKDTree(gp)
+    rail_pts = graph_points(graph, False)
+    tram_pts = graph_points(graph, True) if tram_edges else None
+    rail_tree = cKDTree(rail_pts[0]) if rail_pts is not None else None
+    tram_tree = cKDTree(tram_pts[0]) if tram_pts is not None else None
     lines = [edge_line(model, e) for e in edges]
     samp = [resample(p, STEP) for p in lines]
 
-    # tag level per sample: the nearest parallel chain point within NEAR
+    # tag level per sample: the nearest parallel chain point within NEAR (tram edges sample tram chains only,
+    # so street trams above a subway tunnel stay at ground level and vice versa)
     raw = []
-    for s, q, h, L in samp:
-        d, j = tree.query(q, k=8, distance_upper_bound=NEAR)
+    for ei, (s, q, h, L) in enumerate(samp):
         lv = np.full(len(q), -99, np.int16)
+        pts, tree = (tram_pts, tram_tree) if ei in tram_edges else (rail_pts, rail_tree)
+        if tree is None:
+            raw.append(lv)
+            continue
+        _, gh, gl = pts
+        d, j = tree.query(q, k=8, distance_upper_bound=NEAR)
         for k in range(8):
             ok = (lv == -99) & np.isfinite(d[:, k])
             if not ok.any():

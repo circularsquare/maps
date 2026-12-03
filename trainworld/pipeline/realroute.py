@@ -14,6 +14,8 @@ from realgraph import read
 TURN_MAX = math.radians(60)
 OTHER_FAMILY = 3.0
 HEADING_M = 30.0
+# T-3069 / T-3514: tram chains use a shorter lead for end headings so tight street corners clear TURN_MAX
+HEADING_TRAM_M = 10.0
 CELL = 250.0
 MAX_STATES = 400_000
 
@@ -37,9 +39,9 @@ class Graph:
         lo, hi = off[:-1], off[1:]
         cx0, cx1 = np.minimum.reduceat(x, lo), np.maximum.reduceat(x, lo)
         cy0, cy1 = np.minimum.reduceat(y, lo), np.maximum.reduceat(y, lo)
-        # rail, light rail and subway only: the real networks' lines are train lines, and the kinds a
-        # version 2 graph adds (tram, monorail and the rest, T-3069) were never in their routes
-        keep = np.flatnonzero((cx1 >= x0) & (cx0 <= x1) & (cy1 >= y0) & (cy0 <= y1) & (hi - lo >= 2) & (g["kind"] <= 2))
+        # rail (0), light rail (1), subway (2) and tram (3; T-3514): non-tram routes ignore tram chains
+        # (fam 2), so train/metro/light-rail routing is unchanged while tram lines route on real tram track
+        keep = np.flatnonzero((cx1 >= x0) & (cx0 <= x1) & (cy1 >= y0) & (cy0 <= y1) & (hi - lo >= 2) & (g["kind"] <= 3))
         self.pts, self.cum, self.ja, self.jb, self.fam, self.ha, self.hb, self.flags = [], [], [], [], [], [], [], []
         self.grid = {}
         adj = {}
@@ -47,14 +49,16 @@ class Graph:
             p = np.stack([x[lo[c]:hi[c]], y[lo[c]:hi[c]]], 1)
             seg = np.hypot(*np.diff(p, axis=0).T)
             k = len(self.pts)
+            kind = int(g["kind"][c])
+            head_m = HEADING_TRAM_M if kind == 3 else HEADING_M
             self.pts.append(p)
             self.cum.append(np.concatenate([[0.0], np.cumsum(seg)]))
             self.ja.append(int(g["a"][c]))
             self.jb.append(int(g["b"][c]))
-            self.fam.append(1 if g["kind"][c] == 2 else 0)
+            self.fam.append(2 if kind == 3 else (1 if kind == 2 else 0))
             self.flags.append(int(g["flags"][c]))
-            self.ha.append(self._end_heading(p, self.cum[-1], False))
-            self.hb.append(self._end_heading(p, self.cum[-1], True))
+            self.ha.append(self._end_heading(p, self.cum[-1], False, head_m))
+            self.hb.append(self._end_heading(p, self.cum[-1], True, head_m))
             adj.setdefault(self.ja[-1], []).append(2 * k)
             adj.setdefault(self.jb[-1], []).append(2 * k + 1)
             # every cell the chain passes, a long straight cut into half cells
@@ -70,17 +74,17 @@ class Graph:
         self.len = [float(c[-1]) for c in self.cum]
 
     @staticmethod
-    def _end_heading(p, cum, at_b):
-        """Heading leaving a into the chain, or arriving at b along it, over HEADING_M."""
+    def _end_heading(p, cum, at_b, head_m=HEADING_M):
+        """Heading leaving a into the chain, or arriving at b along it, over head_m."""
         if not at_b:
-            i = min(int(np.searchsorted(cum, HEADING_M)), len(p) - 1)
+            i = min(int(np.searchsorted(cum, head_m)), len(p) - 1)
             d = p[i] - p[0]
         else:
-            i = max(int(np.searchsorted(cum, cum[-1] - HEADING_M)) - 1, 0)
+            i = max(int(np.searchsorted(cum, cum[-1] - head_m)) - 1, 0)
             d = p[-1] - p[i]
         return math.atan2(d[1], d[0])
 
-    def candidates(self, at, r):
+    def candidates(self, at, r, allow_tram=False):
         """Every chain within r of the point at its nearest point: (dist, chain, along, point)."""
         cx, cy = int(at[0] // CELL), int(at[1] // CELL)
         k = int(math.ceil(r / CELL))
@@ -90,6 +94,8 @@ class Graph:
                 seen.update(self.grid.get((i, j), ()))
         out = []
         for c in seen:
+            if not allow_tram and self.fam[c] == 2:
+                continue
             p = self.pts[c]
             a, b = p[:-1], p[1:]
             d = b - a
@@ -112,7 +118,8 @@ class Graph:
         """The cheapest route from a to b: (polyline (n, 2), start snap, end snap, legs), or None;
         legs are the chains it runs on in order, (chain, from along, to along) (T-1305). `extra`
         multiplies chosen chains' cost ({chain: factor}, T-1774)."""
-        starts, ends = self.candidates(a, r), self.candidates(b, r)
+        allow_tram = fam0 == 2
+        starts, ends = self.candidates(a, r, allow_tram=allow_tram), self.candidates(b, r, allow_tram=allow_tram)
         if not starts or not ends:
             return None
         if extra:
@@ -154,6 +161,8 @@ class Graph:
             hin = self.ha[c] + math.pi if back else self.hb[c]
             for end in self.adj.get(J, ()):
                 c2, from_b = end >> 1, end & 1
+                if not allow_tram and self.fam[c2] == 2:
+                    continue
                 hout = self.hb[c2] + math.pi if from_b else self.ha[c2]
                 if wrap_turn(hin, hout) > TURN_MAX:
                     continue

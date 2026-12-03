@@ -80,10 +80,10 @@ APART_LOAD = 1.15
 OTHER_CLASS = 3.0
 # a chain's cost, second build, on a piece the first found over MAX_LOAD with several routes
 AVOID = 3.0
-# docs 6.2 (sim track/params.rs): section headway 70 s + v / 0.6; traction 1.0 m/s² to 60 km/h,
-# 0.5 above, braking 0.9, top 160 km/h; platform dwell + 60 s a stopping train, 40 s a passing one
-SECTION_BASE_S, SIGNAL_BRAKE = 70.0, 0.6
-V_TOP, V_SWITCH, A_LOW, A_HIGH, BRAKE = 160 / 3.6, 60 / 3.6, 1.0, 0.5, 0.9
+# docs 6.2 (sim track/params.rs): section headway 70 s + v / 0.6 (tram 60 s, top 75 km/h); traction
+# 1.0 m/s² to 60 km/h, 0.5 above, braking 0.9, top 160 km/h; platform dwell + 60 s a stopping train, 40 s a passing one
+SECTION_BASE_S, TRAM_SECTION_BASE_S, SIGNAL_BRAKE = 70.0, 60.0, 0.6
+V_TOP, V_TRAM, V_SWITCH, A_LOW, A_HIGH, BRAKE = 160 / 3.6, 75 / 3.6, 60 / 3.6, 1.0, 0.5, 0.9
 DWELL_S, PLATFORM_MARGIN_S, PASSING_S = 30.0, 60.0, 40.0
 # the New York subway's real top speed (55 mph), for a second load figure beside the game's 160
 V_REAL_METRO = 88 / 3.6
@@ -99,14 +99,14 @@ def parallel(h1, h2):
     return min(d, math.pi - d) < PARALLEL
 
 
-def v_reach(span):
+def v_reach(span, v_top=V_TOP):
     """Top speed a start-to-stop run of `span` m reaches under the game's traction, curves aside."""
     def dist(v):
         acc = v * v / (2 * A_LOW) if v <= V_SWITCH else V_SWITCH ** 2 / (2 * A_LOW) + (v * v - V_SWITCH ** 2) / (2 * A_HIGH)
         return acc + v * v / (2 * BRAKE)
-    if dist(V_TOP) <= span:
-        return V_TOP
-    lo, hi = 0.0, V_TOP
+    if dist(v_top) <= span:
+        return v_top
+    lo, hi = 0.0, v_top
     for _ in range(40):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if dist(mid) <= span else (lo, mid)
@@ -164,7 +164,9 @@ def route_hops(graph, net, geo, avoid=frozenset()):
     for li, (l, g) in enumerate(zip(lines, geo)):
         # a main-line line on rail where most of its stops have rail in reach: the nearest track
         # alone put the Heathrow Express on subway (the Piccadilly at Heathrow, the Circle at Paddington)
-        if l.get("kind") == "commuter":
+        if l.get("kind") == "tram":
+            fam_of.append(2)
+        elif l.get("kind") == "commuter":
             near = [{graph.fam[c] for _, c, _, _ in graph.candidates(np.array(p), realnet.ROUTE_R)} for p in g["nodes"]]
             near = [s for s in near if s]
             fam_of.append(0 if not near or 2 * sum(0 in s for s in near) >= len(near) else 1)
@@ -717,7 +719,8 @@ def build(city, out_dir, avoid=None):
         return n in paths[li][2]
 
     tph = [l["tph"][0] for l in lines]
-    s_of = {k: SECTION_BASE_S + v_reach(v) / SIGNAL_BRAKE for k, v in span.items()}
+    s_of = {k: (TRAM_SECTION_BASE_S + v_reach(v, V_TRAM) / SIGNAL_BRAKE if lines[k[1]].get("kind") == "tram"
+                else SECTION_BASE_S + v_reach(v) / SIGNAL_BRAKE) for k, v in span.items()}
 
     def load(pid, ls):
         return sum(tph[li] * s_of[(pid, li)] for li in ls) / 3600
@@ -734,20 +737,22 @@ def build(city, out_dir, avoid=None):
                 tuple(passes(pid, li, n) for n in pieces[pid]["ends"]))].append(li)
         return sorted(by.values(), key=lambda g: (-load(pid, g), g))
 
-    def is_light(li):
-        return lines[li].get("kind") in ("light_rail", "tram")
+    def track_bucket(li):
+        """Three non-mixing track buckets: tram (2, separate track family in the sim), light rail (1), rail/metro (0)."""
+        k = lines[li].get("kind")
+        return 2 if k == "tram" else (1 if k == "light_rail" else 0)
 
     def apart(P, ls):
         """Sets of the piece's lines that never run on one graph chain: OSM shows them on tracks of
-        their own, however close (Victoria and Piccadilly at Finsbury Park). Light rail and trams
+        their own, however close (Victoria and Piccadilly at Finsbury Park). Trams and light rail
         never share with other kinds, even where the router laid them on one chain (the DLR beside c2c)."""
         u = Union()
         by_chain = {}
         for li in ls:
             u.find(li)
-            light = lines[li].get("kind") in ("light_rail", "tram")
+            bucket = track_bucket(li)
             for c in P.get("chains", {}).get(li, ()):
-                k = (c, light)
+                k = (c, bucket)
                 if k in by_chain:
                     u.join(by_chain[k], li)
                 else:
@@ -788,13 +793,20 @@ def build(city, out_dir, avoid=None):
     # within WIDE allow; where some lines pass a station others stop at (and OSM shows 3 or more
     # tracks within NEAR), the passing lines (express) and the stopping ones (local) apart
     def fresh_split(pid, P, ls):
-        """The piece's lines packed into pairs (role, lines) within its cap."""
+        """The piece's lines packed into pairs (role, lines) within its cap. Tram lines always get pairs
+        of their own so no edge or station mixes tram and rail track families."""
+        trams = [li for li in ls if track_bucket(li) == 2]
+        rest = [li for li in ls if track_bucket(li) != 2]
+        if trams and rest:
+            cap_t = max(1, min(P["cap"] - 1, round(P["cap"] * len(trams) / len(ls))))
+            cap_r = max(1, P["cap"] - cap_t)
+            return [("", b) for b in pack(pid, trams, cap_t)] + fresh_split(pid, {**P, "cap": cap_r, "split": P["split"] and cap_r >= 2 and 0 < sum(li in P["ex"] for li in rest) < len(rest)}, rest)
         if P["split"]:
             exb = pack(pid, [li for li in ls if li in P["ex"]], P["cap"] - 1)
             lob = pack(pid, [li for li in ls if li not in P["ex"]], P["cap"] - len(exb))
             return [("express", b) for b in exb] + [("local", b) for b in lob]
         else:
-            lt = [li for li in ls if lines[li].get("kind") in ("light_rail", "tram")]
+            lt = [li for li in ls if track_bucket(li) == 1]
             if 0 < len(lt) < len(ls) and P["cap"] >= 2:
                 lb = pack(pid, lt, P["cap"] - 1)
                 bins = lb + pack(pid, [li for li in ls if li not in lt], P["cap"] - len(lb))
@@ -817,7 +829,8 @@ def build(city, out_dir, avoid=None):
         P["skip"] = skip
         P["load1"] = load(pid, ls)
         P["want"] = (skip or P["load1"] > WANT_LOAD) and len(ls) >= 2 and not P["off"]
-        P["cap"] = 1 if P["off"] or len(ls) < 2 else max(1, (max(P["tracks"], P["tracks_wide"]) + 1) // 2, apart(P, ls))
+        fam_min = len({track_bucket(li) == 2 for li in ls}) if ls else 1
+        P["cap"] = max(fam_min, 1 if P["off"] or len(ls) < 2 else max(1, (max(P["tracks"], P["tracks_wide"]) + 1) // 2, apart(P, ls)))
         P["ex"] = {li for li in ls if any(passes(pid, li, n) for n in P["ends"])}
         P["split"] = skip and P["tracks"] >= 3 and P["cap"] >= 2 and 0 < len(P["ex"]) < len(ls) and not P["off"]
         P["fresh"] = fresh_split(pid, P, ls)
@@ -845,14 +858,14 @@ def build(city, out_dir, avoid=None):
         have = {li for _, b in cand for li in b}
         for g in units(q, [li for li in Q["lines"] if li not in have]):
             lg = load(q, g)
-            fit = [b for _, b in cand if load(q, b) + lg <= pack_load(q) and is_light(b[0]) == is_light(g[0])]
+            fit = [b for _, b in cand if load(q, b) + lg <= pack_load(q) and track_bucket(b[0]) == track_bucket(g[0])]
             if fit:
                 fit[0].extend(g)
             else:
                 cand.append(("", list(g)))
         if len(cand) > Q["cap"] or len(cand) < 2:
             return None
-        if any(len({is_light(li) for li in b}) > 1 for _, b in cand):
+        if any(len({track_bucket(li) for li in b}) > 1 for _, b in cand):
             return None
         if max(load(q, b) for _, b in cand) > max(pack_load(q), max(load(q, b) for _, b in Q["fresh"])) + 1e-9:
             return None
@@ -1029,7 +1042,15 @@ def build(city, out_dir, avoid=None):
     doc["model"] = track_model(doc, [P["poly"] for P in pieces], net)
     stats["model"] = doc["model"]["stats"]
     # T-1773: each node and stretch of edge on its real level from OSM's layer, tunnel and bridge tags
-    stats["levels"] = assign_levels(doc["model"], graph)
+    on_tram = set()
+    on_other = set()
+    for li, ml in enumerate(doc["model"]["lines"]):
+        if ml is None:
+            continue
+        dst = on_tram if lines[li].get("kind") == "tram" else on_other
+        for v in ml["path"]:
+            dst.add(v >> 1)
+    stats["levels"] = assign_levels(doc["model"], graph, tram_edges=frozenset(on_tram - on_other))
     os.makedirs(out_dir, exist_ok=True)
     p = os.path.join(out_dir, f"{city}_real_corridors.json")
     with open(p, "w") as f:
