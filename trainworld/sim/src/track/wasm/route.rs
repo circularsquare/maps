@@ -1389,20 +1389,12 @@ impl TrackApi {
         } else {
             None
         };
-        // T-4727, T-5091, T-5230: a route carrying on from track(s) off the centre line (or from a spread / non-uniform
-        // multi-track end) is laid in those tracks' frame (`sa`, `sb`), and its centre line is that moved `shift` m to
-        // the right, so it leaves each node on the node's heading; curves keep the least radius on the inner track.
-        let matched_offs = if !quad && !self.beside_on && tram_leads.is_none() { self.route_track_offs_of(&ra, &rb, &pis, lift, tracks) } else { None };
-        self.route_shift = match &matched_offs {
-            Some(offs) => (offs[0] + offs[offs.len() - 1]) / 2.0,
-            None if !quad && !self.beside_on && tram_leads.is_none() => self.route_shift_of(&ra, &rb, &pis, lift, tracks),
-            None => 0.0,
-        };
+        // T-4727, T-5091: a route carrying on from track(s) off the centre line is laid in those tracks' frame
+        // (`sa`, `sb`), and its centre line is that moved `shift` m to the right, so it leaves each node on the
+        // node's heading; curves keep the least radius on the inner track.
+        self.route_shift = if !quad && !self.beside_on && tram_leads.is_none() { self.route_shift_of(&ra, &rb, &pis, lift, tracks) } else { 0.0 };
         let shift = self.route_shift;
-        let outer_m = match &matched_offs {
-            Some(offs) => offs.iter().map(|o| (o - shift).abs()).fold(0.0, f64::max),
-            None => outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch),
-        };
+        let outer_m = outer_offset_at(if quad { 2 } else { tracks } as usize, self.route_pitch);
         let r_min = r_min.max(self.route_kind_of(tracks).spec().min_radius + if outer_m > TRACK_PITCH_M / 2.0 + 1e-6 { outer_m } else { 0.0 });
         let cap = self.route_cap.max(r_min);
         let cap = if shift != 0.0 { cap.max(r_min + shift.abs()) } else { cap };
@@ -1574,37 +1566,18 @@ impl TrackApi {
         let first_piece = new_edges.len();
         self.push_pieces(&pieces, ra.node, rb.node, tracks, &mut ops, &mut new_nodes, &mut new_edges);
         self.route_pieces = new_edges[first_piece..].to_vec();
-        if let Some(ref offs) = matched_offs {
+        let cm = (shift * 100.0).round() as i16;
+        if cm != 0 {
             for o in ops.iter_mut() {
                 if let Op::Edge { id, data: Some(d) } = o {
                     if self.route_pieces.contains(id) {
                         let recs = d.tracks.recs_mut();
                         let n = recs.len();
-                        if n == offs.len() {
-                            let half = (n as f64 - 1.0) / 2.0;
-                            for (slot, (t, &off_m)) in recs.iter_mut().zip(offs).enumerate() {
-                                let def = ((half - slot as f64) * TRACK_PITCH_M * 100.0).round() as i16;
-                                let cm = (off_m * 100.0).round() as i16;
-                                t.off = (cm != def).then_some(cm);
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            let cm = (shift * 100.0).round() as i16;
-            if cm != 0 {
-                for o in ops.iter_mut() {
-                    if let Op::Edge { id, data: Some(d) } = o {
-                        if self.route_pieces.contains(id) {
-                            let recs = d.tracks.recs_mut();
-                            let n = recs.len();
-                            let half = (n as f64 - 1.0) / 2.0;
-                            for (slot, t) in recs.iter_mut().enumerate() {
-                                let def = ((half - slot as f64) * TRACK_PITCH_M * 100.0).round() as i16;
-                                let off = t.off.unwrap_or(def).saturating_add(cm);
-                                t.off = (n >= 2 || off != 0).then_some(off);
-                            }
+                        let half = (n as f64 - 1.0) / 2.0;
+                        for (slot, t) in recs.iter_mut().enumerate() {
+                            let def = ((half - slot as f64) * TRACK_PITCH_M * 100.0).round() as i16;
+                            let off = t.off.unwrap_or(def).saturating_add(cm);
+                            t.off = (n >= 2 || off != 0).then_some(off);
                         }
                     }
                 }
@@ -1993,99 +1966,6 @@ impl TrackApi {
                 (lo.is_finite() && mid.abs() > 1e-4).then(|| mid * (th - h).cos().signum())
             })
             .unwrap_or(0.0)
-    }
-
-    /// T-5230: per-slot offsets (m left looking `ra` to `rb`) when extending from a spread or non-uniformly spaced
-    /// multi-track end at default spacing, so the extension lines up with every track without shifting placed track.
-    fn route_track_offs_of(&self, ra: &Resolved, rb: &Resolved, pis: &[Pi], free: [bool; 2], tracks: u8) -> Option<Vec<f64>> {
-        if tracks < 2 || (self.route_pitch - TRACK_PITCH_M).abs() > 1e-3 {
-            return None;
-        }
-        let mut out = vec![Pi::new(ra.x, ra.y, 0.0, ra.level)];
-        out.extend_from_slice(pis);
-        out.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
-        let picks = self.pick_at;
-        let a = (!free[0]).then(|| self.end_track_offs(ra, rb, &out, picks[0], tracks)).flatten();
-        out.reverse();
-        let b = (!free[1])
-            .then(|| self.end_track_offs(rb, ra, &out, picks[1], tracks))
-            .flatten()
-            .map(|(offs, wants)| (offs.into_iter().rev().map(|o| -o).collect::<Vec<_>>(), wants));
-        match (a, b) {
-            (Some((ao, aw)), Some((bo, bw))) => {
-                ((aw || bw) && ao.len() == bo.len() && ao.iter().zip(&bo).all(|(x, y)| (x - y).abs() <= 0.01)).then_some(ao)
-            }
-            (Some((ao, true)), None) => Some(ao),
-            (None, Some((bo, true))) => Some(bo),
-            _ => None,
-        }
-    }
-
-    /// Per-slot drawn offsets (left to right looking out along `out`) of the multi-track end `r` carries on, plus
-    /// whether that end has an active station spread or non-uniform track spacing that should be auto-matched.
-    fn end_track_offs(&self, r: &Resolved, other: &Resolved, out: &[Pi], pick: Option<TrackPick>, tracks: u8) -> Option<(Vec<f64>, bool)> {
-        let net = &self.w.net;
-        let k = tracks as usize;
-        if k < 2 || r.dirs.is_empty() || r.dirs.len() > 2 || out.len() < 2 {
-            return None;
-        }
-        let non_uniform = |offs: &[f64]| -> bool {
-            if offs.len() < 3 {
-                return false;
-            }
-            let g0 = offs[0] - offs[1];
-            offs.windows(2).skip(1).any(|w| ((w[0] - w[1]) - g0).abs() > 0.01)
-        };
-        let has_spread = |e: u32, s: f64| -> bool {
-            net.spread_all().pieces.contains(&e)
-                && net.edge_recs[e as usize].recs().iter().any(|rec| net.spread_push_at(e, rec.key, s, &[]).abs() > 1e-4)
-        };
-        if r.ops.is_empty() && net.node_ok(r.node) {
-            if let Some(p) = end_pick(net, r, out, pick, k, self.route_outer_parting) {
-                let adjacent = p.slots.windows(2).all(|w| w[0].0.abs_diff(w[1].0) == 1);
-                if adjacent && p.slots.len() == k {
-                    let s = if p.w == 0 { 0.0 } else { net.edge_len[p.edge as usize] };
-                    let offs: Vec<f64> = p.slots.iter().map(|&(_, o)| o).collect();
-                    let wants = has_spread(p.edge, s) || non_uniform(&offs);
-                    return Some((offs, wants));
-                }
-            }
-        }
-        let (th, _) = leaving(net, r, out);
-        let split = Self::split_orig(net, r, other).map(|e| (e, net.project(e, r.x, r.y).0));
-        let ends: Vec<(u32, f64, f64, bool)> = match split {
-            Some((e, s)) => {
-                let sc = s.clamp(0.0, net.edge_len[e as usize]);
-                vec![(e, sc, geom::pos_at(net.edge_pieces(e), sc).2, true)]
-            }
-            None if net.node_ok(r.node) => net.node_ports[r.node as usize]
-                .ends()
-                .iter()
-                .filter(|&&c| !net.edge_pieces(c >> 1).is_empty())
-                .map(|&c| {
-                    let (e, w) = (c >> 1, c & 1);
-                    let s = if w == 0 { 0.0 } else { net.edge_len[e as usize] };
-                    let h = geom::pos_at(net.edge_pieces(e), s).2;
-                    (e, s, h, ((if w == 0 { h } else { h + PI }) - th).cos() < 0.0)
-                })
-                .collect(),
-            None => vec![],
-        };
-        ends.iter().find_map(|&(e, s, h, across)| {
-            if !across || net.edge_tracks[e as usize] != tracks {
-                return None;
-            }
-            let sign = (th - h).cos().signum();
-            let mut offs: Vec<f64> = net.slot_offs_at(e, s).into_iter().map(|o| o * sign).collect();
-            if offs.len() != k {
-                return None;
-            }
-            if sign < 0.0 {
-                offs.reverse();
-            }
-            let wants = has_spread(e, s) || non_uniform(&offs);
-            Some((offs, wants))
-        })
     }
 
     /// T-4067 / T-5172: a single route's ends (start, end: its resolved end, its corners out from there, the picked

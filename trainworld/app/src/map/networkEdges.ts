@@ -28,6 +28,7 @@ import {
   TAPER_M,
   centerLineOf,
   isFullS,
+  isWideDouble,
   offsetsOf,
   ownAt,
   slotOrder,
@@ -556,15 +557,14 @@ export function buildEdges(
     const given = parts[i];
     const sg: ArrayLike<number> | undefined = speedParts?.[i];
     const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
-    // T-4828, T-4865: tracks pushed apart at a station or laid wider than 4 m draw a double track by track
+    // T-4828, T-4865, T-5343: tracks pushed apart at a station or wider than 4 m (base or tapered end) draw a double track by track
     const spread = e.kind === 4 ? NO_TRACKS : e.spread ?? NO_TRACKS;
-    const wide = e.tracks === 2 && e.offsets?.length === 6 && Math.abs(Math.abs(e.offsets[0] - e.offsets[3]) - 2 * HALF_GAP_M) > 1e-3;
-    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0 || spread.length > 0 || wide) && e.kind !== 4;
-    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0) | ((e.tracks > 2 || apart) && e.kind !== 4 ? F_MEMBER : 0);
     // each track at its own offset (T-3955); a busway is one road, never two tracks parting
     const split = e.tracks === 1 ? splits.ends.get(e.id) ?? null : null;
     const own = [e.a, e.b].flatMap((x, k) => (e.tracks > 1 && (splits.stations.has(x) || splits.full.has(x)) ? [k] : []));
     const offs = e.kind === 4 ? [0, 0, 0] : own.length ? ownAt(offsetsOf(e), own) : offsetsOf(e);
+    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0 || spread.length > 0 || isWideDouble(e.tracks, offs)) && e.kind !== 4;
+    const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0) | ((e.tracks > 2 || apart) && e.kind !== 4 ? F_MEMBER : 0);
     const held = e.kind !== 4 ? heldAt(i, s.edges, parts, endsAt) : null, hk = heldKey(held);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     // T-4085: a track still in the blueprint on constructed track is drawn on its own, as blueprint

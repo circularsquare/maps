@@ -400,15 +400,16 @@ impl Network {
                     if (o0 - o1).abs() > 1e-3 {
                         let p0 = push_of(0, *t0);
                         let p1 = push_of(1, *t1);
-                        // Keep a spread station track fixed and ease only the unspread side to meet it (T-5230).
+                        // Keep a spread station track fixed, else a built piece, else the earlier piece (piece(0) < piece(1))
+                        // so whichever piece is placed second tapers to meet existing rails without moving them (T-5230, T-5343).
                         if p0.abs() > 1e-3 && p1.abs() <= 1e-3 {
                             at.set(*t1, end(1), sign(1) * *o0);
                         } else if p1.abs() > 1e-3 && p0.abs() <= 1e-3 {
                             at.set(*t0, end(0), sign(0) * *o1);
+                        } else if self.edge_built[piece(1) as usize] && !self.edge_built[piece(0) as usize] {
+                            at.set(*t0, end(0), sign(0) * *o1 - p0);
                         } else {
-                            let mid = (o0 + o1) / 2.0;
-                            at.set(*t0, end(0), sign(0) * mid - p0);
-                            at.set(*t1, end(1), sign(1) * mid - p1);
+                            at.set(*t1, end(1), sign(1) * *o0 - p1);
                         }
                     }
                 }

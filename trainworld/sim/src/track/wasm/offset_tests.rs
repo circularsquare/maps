@@ -196,15 +196,21 @@ fn t4865_track_spacing() {
     assert_eq!(b.save(), bytes, "6 m quad saved again the same");
     let offs_b: Vec<Option<i16>> = b.w.net.edge_recs[q6 as usize].recs().iter().map(|r| r.off).collect();
     assert_eq!(offs_b, offs, "loaded with 6 m offsets");
-    // 4 m quad continuing from the 6 m quad's end: tracks ease smoothly to the midpoint at the node
+    // 4 m quad continuing from the 6 m quad's end: existing 6 m quad stays fixed and newly placed 4 m quad tapers to meet it (T-5343)
     let j = node_near(&a, 1000.0, 0.0);
     a.set_track_spacing(4.0);
     assert_eq!(a.add_route(&ends(at_node(&a, j), free(2000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+    let q4 = a.route_pieces[0];
     let (drawn, _) = a.w.net.drawn_tracks();
-    let q6_end: Vec<f32> = a.w.net.piece_tracks(q6).map(|t| drawn[t.0 as usize][1]).collect();
-    let mut sorted = q6_end.clone();
-    sorted.sort_by(|x, y| y.total_cmp(x));
-    assert_eq!(sorted, vec![7.5, 2.5, -2.5, -7.5], "6 m quad eases to midpoint with 4 m quad");
+    let mut q6_end: Vec<f32> = a.w.net.piece_tracks(q6).map(|t| drawn[t.0 as usize][1]).collect();
+    q6_end.sort_by(|x, y| y.total_cmp(x));
+    assert_eq!(q6_end, vec![9.0, 3.0, -3.0, -9.0], "existing 6 m quad stays fixed");
+    let mut q4_start: Vec<f32> = a.w.net.piece_tracks(q4).map(|t| drawn[t.0 as usize][0]).collect();
+    q4_start.sort_by(|x, y| y.total_cmp(x));
+    assert_eq!(q4_start, vec![9.0, 3.0, -3.0, -9.0], "newly placed 4 m quad tapers at start to meet 6 m quad");
+    let mut q4_end: Vec<f32> = a.w.net.piece_tracks(q4).map(|t| drawn[t.0 as usize][1]).collect();
+    q4_end.sort_by(|x, y| y.total_cmp(x));
+    assert_eq!(q4_end, vec![6.0, 2.0, -2.0, -6.0], "newly placed 4 m quad returns to 4 m spacing");
     // 6 m double + Add a track preserves 6 m spacing
     a.set_track_spacing(6.0);
     assert_eq!(a.add_route(&ends(free(0.0, 200.0), free(1000.0, 200.0)), &[], 2, false), 0, "{}", a.issues());
@@ -752,7 +758,8 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
         "expected spread [+12, +8, -2, -6] at dead end, got {spread_offs:?}"
     );
 
-    // 2. Extend a 4-track piece e2 from the spread dead end: e1 stays fixed and e2 auto-matches [+12, +8, -2, -6]
+    // 2. Extend a 4-track piece e2 at 4 m spacing from the spread dead end: e1 stays fixed at [+12, +8, -2, -6],
+    // while e2 meets e1 at its start and tapers back to 4 m spacing centered on midpoint +3 m -> [+9, +5, +1, -3] (T-5343).
     let j1 = node_near(&a, 400.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, j1), free(1000.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let e2 = a.route_pieces[0];
@@ -765,32 +772,33 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
     for (got, want) in e2_start.iter().zip(&spread_offs) {
         assert!((got - want).abs() < 0.02, "e2 start mismatch: {e2_start:?} vs {spread_offs:?}");
     }
-    for (got, want) in e2_end.iter().zip(&spread_offs) {
-        assert!((got - want).abs() < 0.02, "e2 end mismatch: {e2_end:?} vs {spread_offs:?}");
+    let want_4m = [9.0, 5.0, 1.0, -3.0];
+    for (got, want) in e2_end.iter().zip(want_4m) {
+        assert!((got - want).abs() < 0.02, "e2 did not taper back to 4 m spacing: {e2_end:?} vs {want_4m:?}");
     }
     let e2_stored: Vec<Option<i16>> = a.w.net.edge_recs[e2 as usize].recs().iter().map(|r| r.off).collect();
-    assert_eq!(e2_stored, vec![Some(1200), Some(800), None, None], "e2 stores spread offsets");
+    assert_eq!(e2_stored, vec![Some(900), Some(500), Some(100), Some(-300)], "e2 stores 4 m spacing about midpoint +3 m");
 
-    // 3. Continuing a 2nd 4-track piece e3 from e2's far end keeps the same spread offsets
+    // 3. Continuing a 2nd 4-track piece e3 from e2's far end keeps the same shifted 4 m offsets
     let j2 = node_near(&a, 1000.0, 0.0);
     assert_eq!(a.add_route(&ends(at_node(&a, j2), free(1600.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
     let e3 = a.route_pieces[0];
-    assert_eq!(a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), e2_stored, "e3 continues spread offsets");
+    assert_eq!(a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(), e2_stored, "e3 continues shifted 4 m offsets");
 
-    // 4. Delete the outermost north track (slot 0, +12 m) of e3: surviving 3 tracks stay at [+8, -2, -6] (zero shift)
+    // 4. Delete the outermost north track (slot 0, +9 m) of e3: surviving 3 tracks stay at [+5, +1, -3] (zero shift)
     assert_eq!(a.delete_tracks(&[e3], &[0]), 0, "{}", a.issues());
     assert_eq!(a.w.net.edge_tracks[e3 as usize], 3);
     assert_eq!(
         a.w.net.edge_recs[e3 as usize].recs().iter().map(|r| r.off).collect::<Vec<_>>(),
-        vec![Some(800), Some(-200), Some(-600)],
+        vec![Some(500), Some(100), Some(-300)],
         "outer delete keeps remaining 3 tracks' offsets"
     );
     let e3_drawn = a.w.net.slot_offs_at(e3, 0.0);
-    for (got, want) in e3_drawn.iter().zip([8.0, -2.0, -6.0]) {
+    for (got, want) in e3_drawn.iter().zip([5.0, 1.0, -3.0]) {
         assert!((got - want).abs() < 0.02, "e3 remaining 3 shifted: {e3_drawn:?}");
     }
     let e2_after_del = a.w.net.slot_offs_at(e2, a.w.net.edge_len[e2 as usize]);
-    for (got, want) in e2_after_del.iter().zip(&spread_offs) {
+    for (got, want) in e2_after_del.iter().zip(want_4m) {
         assert!((got - want).abs() < 0.02, "e2 shifted after deleting e3 outer track: {e2_after_del:?}");
     }
 
@@ -951,4 +959,117 @@ fn t5261_single_track_tail_merge_without_teleporting_blueprint() {
     let leg2_key = c.w.net.edge_recs[leg2 as usize].recs()[0].key;
     let leg2_end = c.w.net.track_off_at(leg2, leg2_key, c.w.net.edge_len[leg2 as usize]);
     assert!((leg2_end - (-2.0)).abs() < 0.05, "2-seg leg2 eases to tail rail at S: {leg2_end}");
+}
+
+/// T-5343: newly placed track tapers to meet existing rails without moving already-placed track:
+/// 1) 4 m double meeting or extending from a spread island station tapers back to 4 m (just like 5 m) and emits
+///    separate member polylines in preview so the widened end renders seamlessly;
+/// 2) 4 m double meeting 12 m double in either placement order keeps the earlier piece fixed and tapers only the
+///    second-placed piece, across preview, placement, and save/load.
+#[test]
+fn t5343_taper_placed_track_spacing_to_existing_rails() {
+    // 1. Extending from a spread 2-track island station at 4 m vs 5 m: both taper back to their selected spacing,
+    //    the station rails stay fixed, and preview emits separate tracks (`preview_member() == true`).
+    for pitch in [4.0, 5.0] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let stn = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station_as(3, stn, 290.0, 0.0, 200, "Island".into(), 2, 2, 290.0, 0.0), 0, "{}", a.issues());
+        let len_s = a.w.net.edge_len[stn as usize];
+        let spread_end = a.w.net.slot_offs_at(stn, len_s);
+        assert!(spread_end[0] - spread_end[1] > 5.0, "island station end is spread wide: {spread_end:?}");
+
+        let n1 = node_near(&a, 400.0, 0.0);
+        a.set_track_spacing(pitch);
+        let pv = a.preview_route(&ends(at_node(&a, n1), free(800.0, 0.0)), &[], 2, false);
+        assert!(pv[0] == 1.0, "pitch={pitch}: preview ok");
+        assert!(a.preview_member(), "pitch={pitch}: tapered 2-track preview emits separate member rails");
+        assert_eq!(a.add_route(&ends(at_node(&a, n1), free(800.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let ext = a.route_pieces[0];
+
+        let stn_after = a.w.net.slot_offs_at(stn, len_s);
+        for (got, want) in stn_after.iter().zip(&spread_end) {
+            assert!((got - want).abs() < 0.02, "pitch={pitch}: station shifted: {stn_after:?} vs {spread_end:?}");
+        }
+        let ext_start = a.w.net.slot_offs_at(ext, 0.0);
+        for (got, want) in ext_start.iter().zip(&spread_end) {
+            assert!((got - want).abs() < 0.02, "pitch={pitch}: extension start mismatch: {ext_start:?} vs {spread_end:?}");
+        }
+        let ext_end = a.w.net.slot_offs_at(ext, a.w.net.edge_len[ext as usize]);
+        let mid = (spread_end[0] + spread_end[1]) / 2.0;
+        let half = pitch / 2.0;
+        assert!(
+            ((ext_end[0] - ext_end[1]) - pitch).abs() < 0.02
+                && (ext_end[0] - (mid + half)).abs() < 0.02
+                && (ext_end[1] - (mid - half)).abs() < 0.02,
+            "pitch={pitch}: extension did not taper back to {pitch} m about midpoint {mid}: {ext_end:?}"
+        );
+    }
+
+    // 2. 4 m double drawn up to meet a spread island station's loose end (approaching end B): preview & placed
+    //    taper the 4 m track's end to meet the spread rails without moving the station.
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(400.0, 0.0), free(800.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let stn = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station_as(3, stn, 510.0, 0.0, 200, "Island".into(), 2, 2, 510.0, 0.0), 0, "{}", a.issues());
+        let spread_a = a.w.net.slot_offs_at(stn, 0.0);
+        assert!(spread_a[0] - spread_a[1] > 5.0, "island station start is spread wide: {spread_a:?}");
+
+        let n0 = node_near(&a, 400.0, 0.0);
+        a.set_track_spacing(4.0);
+        let pv = a.preview_route(&ends(free(0.0, 0.0), at_node(&a, n0)), &[], 2, false);
+        assert!(pv[0] == 1.0, "approach preview ok");
+        assert!(a.preview_member(), "approaching 4 m double emits separate member rails in preview");
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), at_node(&a, n0)), &[], 2, false), 0, "{}", a.issues());
+        let app = a.route_pieces[0];
+        let stn_after = a.w.net.slot_offs_at(stn, 0.0);
+        let app_end = a.w.net.slot_offs_at(app, a.w.net.edge_len[app as usize]);
+        let app_start = a.w.net.slot_offs_at(app, 0.0);
+        for (got, want) in stn_after.iter().zip(&spread_a) {
+            assert!((got - want).abs() < 0.02, "station shifted on approach: {stn_after:?} vs {spread_a:?}");
+        }
+        for (got, want) in app_end.iter().zip(&spread_a) {
+            assert!((got - want).abs() < 0.02, "approach end did not widen to station: {app_end:?} vs {spread_a:?}");
+        }
+        let mid_a = (spread_a[0] + spread_a[1]) / 2.0;
+        assert!(
+            ((app_start[0] - app_start[1]) - 4.0).abs() < 0.02
+                && (app_start[0] - (mid_a + 2.0)).abs() < 0.02
+                && (app_start[1] - (mid_a - 2.0)).abs() < 0.02,
+            "approach start stays 4 m about midpoint {mid_a}: {app_start:?}"
+        );
+    }
+
+    // 3. 4 m double meeting 12 m double in both placement orders: whichever is placed first stays fixed,
+    //    and whichever is placed second tapers to meet it; save/load preserves the geometry.
+    for (first_pitch, second_pitch) in [(12.0, 4.0), (4.0, 12.0)] {
+        let mut a = api();
+        a.set_track_spacing(first_pitch);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e1 = a.route_pieces[0];
+        let j = node_near(&a, 400.0, 0.0);
+        a.set_track_spacing(second_pitch);
+        let pv = a.preview_route(&ends(at_node(&a, j), free(800.0, 0.0)), &[], 2, false);
+        assert!(pv[0] == 1.0, "{first_pitch}->{second_pitch}: preview ok");
+        assert!(a.preview_member(), "{first_pitch}->{second_pitch}: preview emits separate member rails");
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(800.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e2 = a.route_pieces[0];
+
+        let h1 = first_pitch / 2.0;
+        let h2 = second_pitch / 2.0;
+        let e1_end = a.w.net.slot_offs_at(e1, a.w.net.edge_len[e1 as usize]);
+        let e2_start = a.w.net.slot_offs_at(e2, 0.0);
+        let e2_end = a.w.net.slot_offs_at(e2, a.w.net.edge_len[e2 as usize]);
+        assert!((e1_end[0] - h1).abs() < 0.02 && (e1_end[1] + h1).abs() < 0.02, "{first_pitch}->{second_pitch}: first piece moved: {e1_end:?}");
+        assert!((e2_start[0] - h1).abs() < 0.02 && (e2_start[1] + h1).abs() < 0.02, "{first_pitch}->{second_pitch}: second piece did not meet first: {e2_start:?}");
+        assert!((e2_end[0] - h2).abs() < 0.02 && (e2_end[1] + h2).abs() < 0.02, "{first_pitch}->{second_pitch}: second piece did not taper to own spacing: {e2_end:?}");
+
+        let bytes = a.save();
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&bytes));
+        let e1_b = b.w.net.slot_offs_at(e1, b.w.net.edge_len[e1 as usize]);
+        let e2_b = b.w.net.slot_offs_at(e2, 0.0);
+        assert!((e1_b[0] - h1).abs() < 0.02 && (e2_b[0] - h1).abs() < 0.02, "{first_pitch}->{second_pitch}: save/load preserved taper");
+    }
 }

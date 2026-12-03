@@ -800,6 +800,18 @@ export function ghostChevrons(s: Strokes, ways: ArrayLike<number> | undefined): 
   return out.length ? new Float32Array(out) : undefined;
 }
 
+/** Whether a 2-track piece needs track-by-track drawing (`apart`) because its base spacing or either tapered end
+ * sits wider than a standard 4 m double stroke (`2 * HALF_GAP_M`) can draw with `Strokes.lane` (T-4865, T-5343). */
+export function isWideDouble(tracks: number, offs: readonly number[]): boolean {
+  if (tracks !== 2 || offs.length !== 6) return false;
+  const pitch = 2 * HALF_GAP_M;
+  return (
+    Math.abs(Math.abs(offs[0] - offs[3]) - pitch) > 1e-3
+    || Math.abs(offs[1] - offs[4]) > pitch + 1e-3
+    || Math.abs(offs[2] - offs[5]) > pitch + 1e-3
+  );
+}
+
 /** T-4776 / T-5171: a piece drawn ahead of the network (`strokesFromPieces`, `strokesFromRows`) into `b`, using the
  * same `trackPoints` pipeline as built track (single/double/3+/wide/spread/eased). */
 function addPiece(b: StrokeBuilder, pts: Float32Array, edge: number, flags: number, e: { offsets?: number[]; tracks: number; kind?: number; spread?: number[] }) {
@@ -808,9 +820,9 @@ function addPiece(b: StrokeBuilder, pts: Float32Array, edge: number, flags: numb
     return;
   }
   const spread = e.spread ?? NO_TRACKS;
-  const wide = e.tracks === 2 && e.offsets?.length === 6 && Math.abs(Math.abs(e.offsets[0] - e.offsets[3]) - 2 * HALF_GAP_M) > 1e-3;
-  const apart = e.tracks === 2 && (spread.length > 0 || wide);
-  const tp = trackPoints(pts, offsetsOf(e), undefined, apart, spread);
+  const offs = offsetsOf(e);
+  const apart = e.tracks === 2 && (spread.length > 0 || isWideDouble(e.tracks, offs));
+  const tp = trackPoints(pts, offs, undefined, apart, spread);
   const member = e.tracks > 2 || apart;
   b.add(tp.lpts, TRACK, edge, flags | (member ? F_MEMBER : 0), false, 0, undefined, tp.lane);
   for (const m of tp.more ?? []) b.add(m.pts, TRACK, edge, flags | F_MEMBER, false, 0, undefined, 0);
