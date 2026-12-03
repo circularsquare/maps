@@ -83,7 +83,7 @@ async function runScenario(sc, BASE) {
     await page.waitForFunction(() => window.tw?.world?.value && window.twDemand?.client, undefined, { timeout: 180000 });
     const info = await page.evaluate(() => {
       const d = window.twDemand, s = window.tw.display.value;
-      return { display: { cores: s.cores, intercityTrips: s.intercityTrips, coarseDemand: s.coarseDemand }, pool: d.poolSize(), poolN: d.client.poolN, coresMax: d.cores.max(), marketOff: d.marketOff(), hc: navigator.hardwareConcurrency, mem: navigator.deviceMemory ?? null };
+      return { display: { cores: s.cores, intercityTrips: s.intercityTrips, coarseDemand: s.coarseDemand }, pool: d.poolSize(), poolN: d.client.memCtrl.poolN, coresMax: d.cores.max(), marketOff: d.marketOff(), hc: navigator.hardwareConcurrency, mem: navigator.deviceMemory ?? null };
     });
     const problems = [];
     for (const [k, v] of Object.entries({ ...(sc.settings.cores !== undefined ? { cores: sc.settings.cores } : {}), ...(sc.expect ?? {}) })) {
