@@ -778,12 +778,15 @@ fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, V
             continue;
         }
         let has_spread = !busway && spreads.pieces.contains(&e);
+        let eases = if busway { &[][..] } else { net.edge_recs[ei].eases() };
+        let has_ease = !eases.is_empty();
         let moves = !busway
-            && trs.iter().any(|&(_, o, end)| {
-                let ea = if end[0].is_finite() { end[0] as f64 } else { o };
-                let eb = if end[1].is_finite() { end[1] as f64 } else { o };
-                (ea - o).abs() > 1e-6 || (eb - o).abs() > 1e-6
-            });
+            && (has_ease
+                || trs.iter().any(|&(_, o, end)| {
+                    let ea = if end[0].is_finite() { end[0] as f64 } else { o };
+                    let eb = if end[1].is_finite() { end[1] as f64 } else { o };
+                    (ea - o).abs() > 1e-6 || (eb - o).abs() > 1e-6
+                }));
         let full_s = !busway
             && n == 1
             && {
@@ -812,8 +815,29 @@ fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, V
                 }
             }
         }
-        let in_s = |s: f64| zones.chunks_exact(4).any(|z| (s > z[0] && s < z[1]) || (s > z[2] && s < z[3]));
-        let varies = |s: f64| (moves && (s < reach || s > len - reach)) || (has_spread && in_s(s));
+        let mut ease_spans: Vec<(f64, f64)> = vec![];
+        if has_ease {
+            for te in eases {
+                let (d, p, l) = (te.d_m(), te.pos_m(), te.len_m());
+                if d[0].abs() > 1e-9 && l[0] > 0.0 {
+                    ease_spans.push((p[0], p[0] + l[0]));
+                    zones.extend([p[0], p[0] + l[0]]);
+                }
+                if d[1].abs() > 1e-9 && l[1] > 0.0 {
+                    ease_spans.push((p[1] - l[1], p[1]));
+                    zones.extend([p[1] - l[1], p[1]]);
+                }
+            }
+        }
+        let in_s = |s: f64| {
+            (has_spread
+                && spreads
+                    .pushes
+                    .iter()
+                    .any(|&(_, p)| p.piece == e && ((s > p.s[0] - p.l[0] && s < p.s[0]) || (s > p.s[1] && s < p.s[1] + p.l[1]))))
+                || ease_spans.iter().any(|&(a, b)| s > a && s < b)
+        };
+        let varies = |s: f64| (moves && (s < reach || s > len - reach)) || ((has_spread || has_ease) && in_s(s));
         let zone_in = |s0: f64, s1: f64| zones.iter().any(|&z| z > s0 + 1e-6 && z < s1 - 1e-6);
         let off_at = |t: usize, s: f64| net.track_off_with_held(e, trs[t].0, trs[t].2, if t == 0 { held.as_ref() } else { None }, s);
         let mut ss = render_chainages(pcs, vert);

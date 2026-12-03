@@ -1583,6 +1583,92 @@ impl TrackApi {
                 }
             }
         }
+        // T-5401: when a newly laid multi-track piece meets an existing same-count piece with different drawn offsets
+        // (e.g. a spread station or wider-spaced track), pin the taper directly on the new piece so the existing piece
+        // can never move regardless of edge-id reuse, construction order, or later splits.
+        if !quad && tracks >= 2 && !self.route_pieces.is_empty() {
+            let net = &self.w.net;
+            let k_tr = tracks as usize;
+            let mut end_tapers: Vec<(u32, usize, f64, Vec<f64>)> = vec![];
+            for (end_idx, r) in [(0usize, &ra), (1usize, &rb)] {
+                if !r.ops.is_empty() || !net.node_ok(r.node) {
+                    continue;
+                }
+                let p_idx = if end_idx == 0 { 0 } else { pieces.len() - 1 };
+                let e_new = self.route_pieces[p_idx];
+                let pv = &pieces[p_idx].0;
+                if pv.len() < 2 {
+                    continue;
+                }
+                let piece_len = net.fit(pv).len;
+                if piece_len <= 1e-6 {
+                    continue;
+                }
+                let (p0, p1) = if end_idx == 0 { (pv[0], pv[1]) } else { (pv[pv.len() - 1], pv[pv.len() - 2]) };
+                let th_out = (p1.y - p0.y).atan2(p1.x - p0.x);
+                let mut best: Option<(f64, u32, u32, f64)> = None;
+                for &c in net.node_ports[r.node as usize].ends() {
+                    let (e_old, w_old) = (c >> 1, c & 1);
+                    if !net.edge_ok(e_old) || net.edge_tracks[e_old as usize] != tracks || net.edge_pieces(e_old).is_empty() {
+                        continue;
+                    }
+                    let s_old = if w_old == 0 { 0.0 } else { net.edge_len[e_old as usize] };
+                    let h_old = geom::pos_at(net.edge_pieces(e_old), s_old).2;
+                    let h_out = if w_old == 0 { h_old } else { h_old + PI };
+                    let dot = -(h_out - th_out).cos();
+                    if dot > 0.0 && best.is_none_or(|b| dot > b.0) {
+                        best = Some((dot, e_old, w_old, s_old));
+                    }
+                }
+                let Some((_, e_old, w_old, s_old)) = best else { continue };
+                let mut offs_old = net.slot_offs_at(e_old, s_old);
+                if offs_old.len() != k_tr {
+                    continue;
+                }
+                // Express `offs_old` in `e_new`'s a->b frame: same direction when `w_old == 1` at end 0 or `w_old == 0` at end 1.
+                let same_dir = (end_idx == 0 && w_old == 1) || (end_idx == 1 && w_old == 0);
+                if !same_dir {
+                    offs_old.reverse();
+                    for o in &mut offs_old {
+                        *o = -*o;
+                    }
+                }
+                end_tapers.push((e_new, end_idx, piece_len, offs_old));
+            }
+            for (e_new, end_idx, piece_len, offs_old) in end_tapers {
+                if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e_new)) {
+                    let lt = crate::track::params::TAPER_M.min(piece_len / 2.0);
+                    let mut cur = d.tracks.eases().to_vec();
+                    let mut changed = false;
+                    for slot in 0..k_tr {
+                        let own = d.tracks.slot_off_m(slot);
+                        let delta = offs_old[slot] - own;
+                        if delta.abs() <= 1e-3 {
+                            continue;
+                        }
+                        let key = d.tracks.recs()[slot].key;
+                        changed = true;
+                        let pos = if end_idx == 0 { 0.0 } else { piece_len };
+                        if let Some(te) = cur.iter_mut().find(|te| te.key == key) {
+                            let (mut dm, mut pm, mut lm) = (te.d_m(), te.pos_m(), te.len_m());
+                            dm[end_idx] = delta;
+                            pm[end_idx] = pos;
+                            lm[end_idx] = lt;
+                            *te = crate::track::tracks::TrackEase::from_m(key, dm, pm, lm);
+                        } else {
+                            let (mut dm, mut pm, mut lm) = ([0.0; 2], [0.0, piece_len], [0.0; 2]);
+                            dm[end_idx] = delta;
+                            pm[end_idx] = pos;
+                            lm[end_idx] = lt;
+                            cur.push(crate::track::tracks::TrackEase::from_m(key, dm, pm, lm));
+                        }
+                    }
+                    if changed {
+                        d.tracks.set_eases(cur);
+                    }
+                }
+            }
+        }
         let seen = laid.unwrap_or_else(|| verts.clone());
         let back: Vec<Pi> = seen.iter().rev().copied().collect();
         self.route_bridged = bridged.unwrap_or_default();

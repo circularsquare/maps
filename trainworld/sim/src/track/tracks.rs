@@ -135,9 +135,86 @@ pub struct TrackRec {
     pub off: Option<i16>,
 }
 
-/// A piece's tracks in slot order.
+/// Units per metre for stored `TrackEase` geometry (0.1 mm resolution, ±214 km range in `i32`).
+pub const EASE_SCALE: f64 = 10_000.0;
+
+/// T-5401: stored end-taper / ease for one track (`key`) of a piece, shifted verbatim across `Op::Split`
+/// so splitting or editing any tapered or eased piece never moves existing rails.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrackEase {
+    pub key: u8,
+    /// Amplitude (0.1 mm, left looking a->b) at each end relative to base `own`: `[da, db]`.
+    pub d: [i32; 2],
+    /// Origin chainage (0.1 mm from piece's `a` end) where each end's ramp starts: initially `[0, len]`,
+    /// shifted by `-len1` on the second half of a split.
+    pub pos: [i32; 2],
+    /// Ramp length (0.1 mm) for each end.
+    pub len: [i32; 2],
+}
+
+impl TrackEase {
+    #[inline]
+    pub fn from_m(key: u8, d: [f64; 2], pos: [f64; 2], len: [f64; 2]) -> Self {
+        let q = |v: f64| (v * EASE_SCALE).round() as i32;
+        Self { key, d: [q(d[0]), q(d[1])], pos: [q(pos[0]), q(pos[1])], len: [q(len[0]), q(len[1])] }
+    }
+    #[inline]
+    pub fn d_m(&self) -> [f64; 2] {
+        [self.d[0] as f64 / EASE_SCALE, self.d[1] as f64 / EASE_SCALE]
+    }
+    #[inline]
+    pub fn pos_m(&self) -> [f64; 2] {
+        [self.pos[0] as f64 / EASE_SCALE, self.pos[1] as f64 / EASE_SCALE]
+    }
+    #[inline]
+    pub fn len_m(&self) -> [f64; 2] {
+        [self.len[0] as f64 / EASE_SCALE, self.len[1] as f64 / EASE_SCALE]
+    }
+    #[inline]
+    pub fn is_zero(&self) -> bool {
+        (self.d[0] == 0 || self.len[0] <= 0) && (self.d[1] == 0 || self.len[1] <= 0)
+    }
+    /// Split this ease at `len1` m along a piece of total length `total_len` m into `(first_half, second_half)`.
+    pub fn split_at(&self, len1: f64, total_len: f64) -> (Option<Self>, Option<Self>) {
+        let d = self.d_m();
+        let p = self.pos_m();
+        let l = self.len_m();
+        // First half covers [0, len1]
+        let f_has0 = d[0].abs() > 1e-6 && l[0] > 0.0 && p[0] + l[0] > 1e-6;
+        let f_has1 = d[1].abs() > 1e-6 && l[1] > 0.0 && p[1] - l[1] < len1 - 1e-6;
+        let first = (f_has0 || f_has1).then(|| {
+            Self::from_m(
+                self.key,
+                [if f_has0 { d[0] } else { 0.0 }, if f_has1 { d[1] } else { 0.0 }],
+                [if f_has0 { p[0] } else { 0.0 }, if f_has1 { p[1] } else { len1 }],
+                [if f_has0 { l[0] } else { 0.0 }, if f_has1 { l[1] } else { 0.0 }],
+            )
+        });
+        // Second half covers [len1, total_len] -> local [0, total_len - len1]
+        let s_has0 = d[0].abs() > 1e-6 && l[0] > 0.0 && p[0] + l[0] > len1 + 1e-6;
+        let s_has1 = d[1].abs() > 1e-6 && l[1] > 0.0 && p[1] - l[1] < total_len - 1e-6;
+        let second = (s_has0 || s_has1).then(|| {
+            Self::from_m(
+                self.key,
+                [if s_has0 { d[0] } else { 0.0 }, if s_has1 { d[1] } else { 0.0 }],
+                [if s_has0 { p[0] - len1 } else { 0.0 }, if s_has1 { p[1] - len1 } else { (total_len - len1).max(0.0) }],
+                [if s_has0 { l[0] } else { 0.0 }, if s_has1 { l[1] } else { 0.0 }],
+            )
+        });
+        (first, second)
+    }
+    /// Flip this ease when its host piece of length `piece_len` m is reversed (`a <-> b`).
+    pub fn flipped(&self, piece_len: f64) -> Self {
+        let d = self.d_m();
+        let p = self.pos_m();
+        let l = self.len_m();
+        Self::from_m(self.key, [-d[1], -d[0]], [piece_len - p[1], piece_len - p[0]], [l[1], l[0]])
+    }
+}
+
+/// A piece's tracks in slot order, plus any stored end-tapers/eases (`TrackEase`, T-5401).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Tracks(Vec<TrackRec>);
+pub struct Tracks(Vec<TrackRec>, Vec<TrackEase>);
 
 impl Default for Tracks {
     fn default() -> Self {
@@ -165,7 +242,7 @@ impl Tracks {
             }
             _ => Some(k ^ 1),
         };
-        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }).collect())
+        Tracks((0..n).map(|k| TrackRec { key: k, way: 0, partner: partner(k), join: [Join::Auto; 2], end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }).collect(), vec![])
     }
 
     /// Each slot's way (`WAY_*`) on a piece of two or more tracks: its record's, else `default_way`'s. Single track's
@@ -332,7 +409,7 @@ impl Tracks {
 
     /// Single track running `way` (`TrackRec::way`) with joins `join`.
     pub fn single(way: u8, join: [Join; 2]) -> Tracks {
-        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }])
+        Tracks(vec![TrackRec { key: 0, way, partner: None, join, end: [0; 2], planned: false, held: false, only: 0, set: false, off: None }], vec![])
     }
 
     /// T-4085: whether any track is still in the blueprint (`TrackRec::planned`).
@@ -342,7 +419,7 @@ impl Tracks {
 
     /// T-4085: the same tracks with none still in the blueprint (Construct built them), so none held either.
     pub fn all_built(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect())
+        Tracks(self.0.iter().map(|t| TrackRec { planned: false, held: false, ..*t }).collect(), self.1.clone())
     }
 
     /// T-4520: whether the track in `slot` runs both ways until Construct (`TrackRec::held`).
@@ -357,11 +434,32 @@ impl Tracks {
 
     /// T-4520: the same tracks with each held one running its own way now, as Construct leaves them.
     pub fn released(&self) -> Tracks {
-        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect())
+        Tracks(self.0.iter().map(|t| TrackRec { held: false, ..*t }).collect(), self.1.clone())
     }
 
     pub fn from_recs(recs: Vec<TrackRec>) -> Tracks {
-        Tracks(recs)
+        Tracks(recs, vec![])
+    }
+
+    /// T-5401: stored end-tapers/eases on this piece.
+    pub fn eases(&self) -> &[TrackEase] {
+        &self.1
+    }
+
+    /// T-5401: stored end-taper/ease for track `key`, if any.
+    pub fn ease_of(&self, key: u8) -> Option<&TrackEase> {
+        self.1.iter().find(|e| e.key == key)
+    }
+
+    /// T-5401: replace stored end-tapers/eases on this piece (drops zero entries).
+    pub fn set_eases(&mut self, mut eases: Vec<TrackEase>) {
+        eases.retain(|e| !e.is_zero());
+        self.1 = eases;
+    }
+
+    /// T-5401: clear stored end-tapers/eases on this piece.
+    pub fn clear_eases(&mut self) {
+        self.1.clear();
     }
 
     pub fn n(&self) -> u8 {
@@ -440,7 +538,7 @@ impl Tracks {
         for (r, off) in recs.iter_mut().zip(offs) {
             r.off = off;
         }
-        let mut t = Tracks(recs);
+        let mut t = Tracks(recs, self.1.clone());
         t.repair(right_hand);
         t
     }
@@ -524,6 +622,7 @@ impl Tracks {
                 .rev()
                 .map(|t| TrackRec { way: if matches!(t.way, 1 | 2) { 3 - t.way } else { t.way }, join: [t.join[1], t.join[0]], end: [t.end[1], t.end[0]], off: t.off.map(|o| -o), ..*t })
                 .collect(),
+            vec![],
         )
     }
 
@@ -534,7 +633,8 @@ impl Tracks {
         let t = &self.0[slot];
         let cm = (self.slot_off_m(slot) * 100.0).round() as i16;
         let off = (cm != 0).then_some(cm);
-        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }]))
+        let eases = self.1.iter().copied().filter(|e| e.key == key).collect();
+        Some(Tracks(vec![TrackRec { way, partner: None, held: false, set: false, off, ..*t }], eases))
     }
 
     /// T-4797, T-5230: these tracks with the ones in slots `gone` taken out, two or more left: each keeps its record,
@@ -546,6 +646,7 @@ impl Tracks {
         let kept: Vec<(usize, &TrackRec, u8)> = self.0.iter().zip(ways).enumerate().filter(|(s, _)| !gone.contains(&(*s as u8))).map(|(s, (r, w))| (s, r, w)).collect();
         let m = kept.len();
         let half = (m.saturating_sub(1) as f64) / 2.0;
+        let eases: Vec<TrackEase> = self.1.iter().copied().filter(|e| kept.iter().any(|(_, r, _)| r.key == e.key)).collect();
         let mut t = Tracks(
             kept.into_iter()
                 .enumerate()
@@ -556,6 +657,7 @@ impl Tracks {
                     TrackRec { way, off, ..*r }
                 })
                 .collect(),
+            eases,
         );
         t.repair(right_hand);
         t

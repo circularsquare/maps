@@ -766,14 +766,39 @@ impl TrackWorld {
                 // T-4037: the anchors on the piece by their records (a batch's ops before this one are not derived)
                 let anchors = n.anchors_by_record(edge);
                 let has_spread = n.stations.iter().flatten().any(|st| st.spread.iter().any(|p| p.piece == edge));
+                let has_ease = !n.edge_recs[edge as usize].eases().is_empty();
                 // where the split falls on the piece (its geometry does not change; lengths are derived later)
                 // (from the pieces as the vertices fit them: after an earlier op of the batch on this piece, such as a join
                 // or an earlier split in the same batch, the stored pieces are the old ones or empty)
-                let len1 = if anchors.is_empty() && !has_spread && !n.edge_pieces(edge).is_empty() {
-                    n.project(edge, nd.x, nd.y).0
+                let (len1, orig_len) = if anchors.is_empty() && !has_spread && !has_ease && !n.edge_pieces(edge).is_empty() {
+                    (n.project(edge, nd.x, nd.y).0, n.edge_len[edge as usize])
+                } else if !n.edge_pieces(edge).is_empty() {
+                    (n.project_fitted(edge, nd.x, nd.y).0, n.edge_len[edge as usize])
                 } else {
-                    n.project_fitted(edge, nd.x, nd.y).0
+                    let f = super::geom::with_ramps(n.edge_ramps(edge), || n.fit(&n.edge_vertices(edge)));
+                    let nx = super::frame::near_x(nd.x, n.node_x[n.edge_a[edge as usize] as usize]);
+                    (super::geom::project(&f.pieces, nx, nd.y).0, f.len)
                 };
+                // T-5401: carry exact end-tapers/eases across the split onto both halves without moving any rail.
+                let eases = n.effective_eases(edge, orig_len);
+                if !eases.is_empty() {
+                    let mut first_eases = Vec::with_capacity(eases.len());
+                    let mut second_eases = Vec::with_capacity(eases.len());
+                    for te in &eases {
+                        let (e1, e2) = te.split_at(len1, orig_len);
+                        if let Some(a) = e1 {
+                            first_eases.push(a);
+                        }
+                        if let Some(b) = e2 {
+                            second_eases.push(b);
+                        }
+                    }
+                    first.tracks.set_eases(first_eases);
+                    second.tracks.set_eases(second_eases);
+                } else {
+                    first.tracks.clear_eases();
+                    second.tracks.clear_eases();
+                }
                 let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts

@@ -132,6 +132,30 @@ impl TrackApi {
         out.extend(leads.iter().flat_map(|l| [l.node as f32, l.piece as f32, l.end as f32, l.from, l.to, l.single as f32]));
         out
     }
+
+    /// T-5401: stored split-invariant end-tapers/eases (`TrackEase`), 8 numbers each:
+    /// `[edge, track_index, d0, pos0, len0, d1, pos1, len1]` (ground m; `track_index` in `track_rows` order).
+    pub fn edge_eases(&self) -> Vec<f64> {
+        let n = &self.w.net;
+        let mut out = vec![];
+        for e in 0..n.edge_count() as u32 {
+            if !n.edge_ok(e) {
+                continue;
+            }
+            let eases = n.edge_recs[e as usize].eases();
+            if eases.is_empty() {
+                continue;
+            }
+            for (i, t) in n.piece_tracks(e).enumerate() {
+                let key = n.track(t).key;
+                if let Some(te) = eases.iter().find(|x| x.key == key) {
+                    let (d, p, l) = (te.d_m(), te.pos_m(), te.len_m());
+                    out.extend([e as f64, i as f64, d[0], p[0], l[0], d[1], p[1], l[1]]);
+                }
+            }
+        }
+        out
+    }
     /// T-4067: the track ends that connect to nothing across their node (`Join::Loose`, or a link no end across holds,
     /// `Join::Link`), which the track tool connects a single to: 3 numbers each, the piece, the track's index in id
     /// order (`track_rows`' order) and its end (0 a, 1 b).

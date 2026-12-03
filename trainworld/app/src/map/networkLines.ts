@@ -393,7 +393,7 @@ function centreOffsetAt(pts: Float32Array, s: number, x: number, y: number): num
  * middle—which `lineBands` measures from the unshifted centreline—never jumps across junctions. (T-4153: views of
  * `bpScratch`, read before the next call.)
  */
-function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: { offs: readonly number[]; t: number; len: number; spread: readonly number[]; centre?: Float32Array }): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array } {
+function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: number, track?: { offs: readonly number[]; t: number; len: number; spread: readonly number[]; eases: readonly number[]; centre?: Float32Array }): { pts: Float32Array; lane: number | Uint8Array; band: Float32Array; ease: Uint8Array } {
   const p = dr.lpts, n = p.length / 3, S = bpScratch;
   if (S.at.length < n) S.at = new Float64Array(n * 2);
   const at = S.at;
@@ -467,8 +467,8 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
       const off = track.centre
         ? centreOffsetAt(track.centre, s, x, y)
         : track.t < 0
-          ? 0.5 * (offsetAlong(track.offs, 0, s, track.len, track.spread) + offsetAlong(track.offs, 1, s, track.len, track.spread))
-          : offsetAlong(track.offs, track.t, s, track.len, track.spread);
+          ? 0.5 * (offsetAlong(track.offs, 0, s, track.len, track.spread, track.eases) + offsetAlong(track.offs, 1, s, track.len, track.spread, track.eases))
+          : offsetAlong(track.offs, track.t, s, track.len, track.spread, track.eases);
       band[q3 + 2] -= (reverse ? -1 : 1) * off;
     }
   };
@@ -825,8 +825,8 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
       for (let k = ks[j]; k < ks[j + 1]; k++) {
         const along = w0 + ww * (len > 0 ? Math.max(0, Math.min(1, 1 - (endT - k * step) / len)) : 0), s = (rev ? 1 - along : along) * dl;
         track ??= new Float32Array(count * 4);
-        track[k * 4] = sgn * offsetAlong(ec.offs, t0, s, dl, ec.spread);
-        track[k * 4 + 1] = t1 <= ec.more.length ? sgn * offsetAlong(ec.offs, t1, s, dl, ec.spread) : track[k * 4];
+        track[k * 4] = sgn * offsetAlong(ec.offs, t0, s, dl, ec.spread, ec.eases);
+        track[k * 4 + 1] = t1 <= ec.more.length ? sgn * offsetAlong(ec.offs, t1, s, dl, ec.spread, ec.eases) : track[k * 4];
         // (its line's band, where it has one, takes it over as the ribbons fold together zoomed out)
         track[k * 4 + 2] = banded ? 1 : 0;
         lane[k] = 0;
@@ -1344,7 +1344,7 @@ export function buildLines(
         const offs = lo ?? ec.offs;
         const ti = own && t !== undefined ? t : offs.length === 3 ? 0 : offs.length === 6 ? -1 : -2;
         if (ti < -1) return undefined;
-        return { offs, t: ti, len: drawnLen(e, ec.pts), spread: ec.spread, centre: !own && offs.length === 3 && ec.held ? ec.pts : undefined };
+        return { offs, t: ti, len: drawnLen(e, ec.pts), spread: ec.spread, eases: ec.eases, centre: !own && offs.length === 3 && ec.held ? ec.pts : undefined };
       };
       /** plan entry `k`'s stroke along `dr`, its piece's points or (T-4034, `own`) track `t` of a piece drawn track by
        * track; `at` its distance along; the next distance */

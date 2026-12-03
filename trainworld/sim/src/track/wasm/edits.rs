@@ -721,7 +721,7 @@ impl TrackApi {
                 let unlike = unlike || set(&along) != set(&d.tracks);
                 // T-4727: and with the same base offsets, so a single's track keeps its line
                 let offs = |t: &crate::track::net::Tracks| t.recs().iter().map(|r| r.off).collect::<Vec<_>>();
-                let unlike = unlike || offs(&along) != offs(&d.tracks);
+                let unlike = unlike || offs(&along) != offs(&d.tracks) || !d.tracks.eases().is_empty() || !od.tracks.eases().is_empty();
                 if seen.contains(&o) || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp || loose || unlike {
                     break;
                 }

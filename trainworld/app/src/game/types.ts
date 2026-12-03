@@ -167,6 +167,8 @@ export interface TrackEdge {
   offsets?: number[];
   /** T-4828: its tracks pushed apart at stations (`ClockEdge.spread`); absent none */
   spread?: number[];
+  /** T-5401: stored split-invariant end-tapers/eases (`ClockEdge.eases`); absent none */
+  eases?: number[];
   /** T-3949: the bundle it is in (quad's two pairs), absent none; its slot there */
   bundle?: number;
   slot?: number;

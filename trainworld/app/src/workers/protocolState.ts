@@ -194,6 +194,9 @@ export interface ClockEdge {
    * its index in `offsets`' order, from and to (shares of the piece from a: the platforms, where it is moved all the
    * way), how far it moves (m, left looking a to b) and each S's length (a share of the piece). Absent: none */
   spread?: number[];
+  /** T-5401: stored split-invariant end-tapers/eases (`TrackApi::edge_eases`), 7 numbers per track:
+   * `[track_idx, d0, pos0, len0, d1, pos1, len1]` (ground m). Absent: none */
+  eases?: number[];
   /** T-4038: on a piece of two or more tracks running ways of their own (`TrackApi::own_way_pieces`), each slot's way
    * from the left looking a to b: 1 a to b, 2 b to a, 3 both. Such a piece is drawn track by track. Absent: by the
    * running side */

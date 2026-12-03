@@ -89,6 +89,8 @@ export interface EdgeEntry extends LanePoints {
   apart: boolean;
   /** T-4828: its tracks pushed apart at stations (`ClockEdge.spread`); NO_TRACKS for none */
   spread: readonly number[];
+  /** T-5401: stored split-invariant end-tapers/eases (`ClockEdge.eases`); NO_TRACKS for none */
+  eases: readonly number[];
   /** T-4085: its tracks drawn as blueprint on constructed track (`ClockEdge.planned`) as a key, "" for none */
   planned: string;
   /** T-3120: `heldKey` of what holds its shifted ends off its line */
@@ -127,7 +129,7 @@ export function sideLane(ec: EdgeEntry, t: number): LanePoints {
   const got = (ec.sides ??= [])[t];
   if (got) return got;
   // Pass full `ec.offs` with `apart = true` so end easing uses the double's TAPER_M linear taper rather than a 1-track EASE_M smoothstep.
-  const lp = trackPoints(ec.pts, ec.offs, undefined, true, ec.spread);
+  const lp = trackPoints(ec.pts, ec.offs, undefined, true, ec.spread, ec.eases);
   const s = (ec.sides ??= []);
   s[0] = { lpts: lp.lpts, lane: 0, src: null };
   if (lp.more?.[0]) s[1] = { lpts: lp.more[0].pts, lane: 0, src: null };
@@ -139,8 +141,8 @@ export function sideLane(ec: EdgeEntry, t: number): LanePoints {
  * or -1 both tracks of a double as one stroke; the ends eased as a piece of more than one track's are (`offsetAlong`), so
  * the track crosses over along the crossover `leadStrokes` draws. */
 export function leadLane(ec: EdgeEntry, offs: readonly number[], t: number): LanePoints {
-  if (t < 0 && !ec.spread.length) return trackPoints(ec.pts, offs);
-  const lp = trackPoints(ec.pts, offs, undefined, true, ec.spread);
+  if (t < 0 && !ec.spread.length && !ec.eases.length) return trackPoints(ec.pts, offs);
+  const lp = trackPoints(ec.pts, offs, undefined, true, ec.spread, ec.eases);
   if (t < 0) return { lpts: lp.lpts, lane: 0, src: null };
   return { lpts: t === 0 ? lp.lpts : lp.more?.[t - 1]?.pts ?? lp.lpts, lane: 0, src: null };
 }
@@ -559,18 +561,19 @@ export function buildEdges(
     const planned = e.planned ?? NO_TRACKS, plannedKey = planned.join(",");
     // T-4828, T-4865, T-5343: tracks pushed apart at a station or wider than 4 m (base or tapered end) draw a double track by track
     const spread = e.kind === 4 ? NO_TRACKS : e.spread ?? NO_TRACKS;
+    const eases = e.kind === 4 ? NO_TRACKS : e.eases ?? NO_TRACKS;
     // each track at its own offset (T-3955); a busway is one road, never two tracks parting
     const split = e.tracks === 1 ? splits.ends.get(e.id) ?? null : null;
     const own = [e.a, e.b].flatMap((x, k) => (e.tracks > 1 && (splits.stations.has(x) || splits.full.has(x)) ? [k] : []));
     const offs = e.kind === 4 ? [0, 0, 0] : own.length ? ownAt(offsetsOf(e), own) : offsetsOf(e);
-    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0 || spread.length > 0 || isWideDouble(e.tracks, offs)) && e.kind !== 4;
+    const apart = e.tracks === 2 && (!!e.ways || planned.length > 0 || spread.length > 0 || eases.length > 0 || isWideDouble(e.tracks, offs)) && e.kind !== 4;
     const flags = (e.built ? 0 : F_BLUEPRINT | (e.off ? F_OFF : 0)) | (e.hsr ? F_HSR : 0) | (e.kind ? F_TRAM : 0) | (e.kind === 4 ? F_BUSWAY : 0) | (e.tracks === 1 && splits.ends.has(e.id) ? F_SPLIT : 0) | ((e.tracks > 2 || apart) && e.kind !== 4 ? F_MEMBER : 0);
     const held = e.kind !== 4 ? heldAt(i, s.edges, parts, endsAt) : null, hk = heldKey(held);
     const splitKey = split ? `${e.lengthM}|` + split.map((x) => `${+x.a},${x.p},${x.lead}`).join("|") : "";
     // T-4085: a track still in the blueprint on constructed track is drawn on its own, as blueprint
     const flagsOf = (t: number) => (planned.includes(t) ? flags | F_BLUEPRINT : flags);
     let c = cacheEdges.get(e.id);
-    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && c.planned === plannedKey && sameArray(c.offs, offs) && sameArray(c.spread, spread) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
+    if (c && c.a === e.a && c.b === e.b && c.flags === flags && c.apart === apart && c.planned === plannedKey && sameArray(c.offs, offs) && sameArray(c.spread, spread) && sameArray(c.eases, eases) && c.held === hk && c.split === splitKey && (c.given === given || sameFloats(c.pts, given))) {
       if (c.given !== given) c = { ...c, given };
     } else {
       netWork.edges++;
@@ -579,7 +582,7 @@ export function buildEdges(
       // made again (as when each piece copied them), so what reads them by identity (the bands, the facilities) sees the
       // piece changed, and never an array it saw before (review23: one a dropped build had)
       const ownPts = c ? given.slice() : given;
-      const tp = trackPoints(ownPts, offs, held ?? undefined, apart, spread);
+      const tp = trackPoints(ownPts, offs, held ?? undefined, apart, spread, eases);
       const sp = split ? splitPoints(tp.lpts, split, e.lengthM) : null;
       // `lp.src` per segment of `lp.lpts`: the segment of the given points it lies on
       const lp: LanePoints = sp ? { ...sp, src: tp.src || sp.src ? Array.from({ length: sp.lpts.length / 3 - 1 }, (_, j) => { const k = sp.src ? sp.src[j] : j; return tp.src ? tp.src[k] ?? 0 : k; }) : null } : tp;
@@ -598,7 +601,7 @@ export function buildEdges(
       const ramps: number[] = [];
       rampMarks(centerLineOf(tp, offs), e.built ? 0 : 1, ramps, e.tracks >= 2 ? 2 : 1, e.kind ? 1 : e.hsr ? 2 : 0);
       const kt = b.keepTrack(), strokes: TrackStrokes = segFlags ? { ...kt.strokes, flags: Float32Array.from(segFlags) } : kt.strokes;
-      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags, offs, apart, spread, planned: plannedKey, held: hk, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
+      c = { given, pts: ownPts, edge: e.id, colour: TRACK, a: e.a, b: e.b, flags, offs, apart, spread, eases, planned: plannedKey, held: hk, split: splitKey, ...lp, src, strokes, ramps: ramps.length ? ramps : NO_RAMPS, speedGiven: sg, vmin: e.vminKmh, speed: speedsOf(src, kt.speed), train: NO_TRAIN };
     }
     if (c.speedGiven !== sg || (!sg && c.vmin !== e.vminKmh) || c.speed.length !== c.strokes.count) {
       const speed = speedsOf(c.src, new Float32Array(c.strokes.count));

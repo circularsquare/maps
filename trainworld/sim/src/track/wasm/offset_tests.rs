@@ -1073,3 +1073,235 @@ fn t5343_taper_placed_track_spacing_to_existing_rails() {
         assert!((e1_b[0] - h1).abs() < 0.02 && (e2_b[0] - h1).abs() < 0.02, "{first_pitch}->{second_pitch}: save/load preserved taper");
     }
 }
+
+/// T-5401: snapshot dense world rail polylines for every track of every live piece in `net`,
+/// including exact taper/ease/spread corner chainages so sharp linear taper corners aren't chord-cut.
+fn snapshot_rails(net: &crate::track::net::Network, step_m: f64) -> Vec<(u32, u8, Vec<[f64; 2]>)> {
+    let spreads = net.spread_all();
+    let mut out = vec![];
+    for e in 0..net.edge_count() as u32 {
+        if !net.edge_ok(e) || net.edge_pieces(e).is_empty() {
+            continue;
+        }
+        let len = net.edge_len[e as usize];
+        let steps = (len / step_m).ceil().max(2.0) as usize;
+        let mut ss: Vec<f64> = (0..=steps).map(|j| len * j as f64 / steps as f64).collect();
+        let lt = crate::track::params::TAPER_M.min(len / 2.0);
+        if lt > 1e-6 && lt < len - 1e-6 {
+            ss.push(lt);
+            ss.push(len - lt);
+        }
+        for te in net.edge_recs[e as usize].eases() {
+            let (p, l) = (te.pos_m(), te.len_m());
+            for z in [p[0], p[0] + l[0], p[1] - l[1], p[1]] {
+                if z > 1e-6 && z < len - 1e-6 {
+                    ss.push(z);
+                }
+            }
+        }
+        if spreads.pieces.contains(&e) {
+            for &(_, p) in &spreads.pushes {
+                if p.piece == e {
+                    for z in [p.s[0] - p.l[0], p.s[0], p.s[1], p.s[1] + p.l[1]] {
+                        if z > 1e-6 && z < len - 1e-6 {
+                            ss.push(z);
+                        }
+                    }
+                }
+            }
+        }
+        ss.sort_by(f64::total_cmp);
+        ss.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        for r in net.edge_recs[e as usize].recs() {
+            let mut pts = Vec::with_capacity(ss.len());
+            for &s in &ss {
+                let (x, y, _) = net.track_pos_at(e, r.key, s);
+                pts.push([x, y]);
+            }
+            out.push((e, r.key, pts));
+        }
+    }
+    out
+}
+
+fn point_to_polyline_dist(pts: &[[f64; 2]], px: f64, py: f64) -> f64 {
+    let mut best = f64::INFINITY;
+    for w in pts.windows(2) {
+        let (ax, ay) = (w[0][0], w[0][1]);
+        let (dx, dy) = (w[1][0] - ax, w[1][1] - ay);
+        let l2 = dx * dx + dy * dy;
+        let t = if l2 > 0.0 { (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+        best = best.min((ax + dx * t - px).hypot(ay + dy * t - py));
+    }
+    best
+}
+
+/// T-5401: assert every pre-existing rail sample in `before` still lies within `max_mm` ground mm of some rail in `net`.
+fn assert_rails_unchanged(label: &str, net: &crate::track::net::Network, before: &[(u32, u8, Vec<[f64; 2]>)], max_mm: f64) {
+    let after = snapshot_rails(net, 2.0);
+    let mut worst_mm = 0.0f64;
+    let mut worst_info = String::new();
+    for (e, key, pts) in before {
+        for &[px, py] in pts {
+            let mut best = f64::INFINITY;
+            for (_, _, apts) in &after {
+                let d = point_to_polyline_dist(apts, px, py);
+                if d < best {
+                    best = d;
+                }
+            }
+            let mm = best / net.k_at(py) * 1000.0;
+            if mm > worst_mm {
+                worst_mm = mm;
+                worst_info = format!("edge {e} key {key} at ({px:.2}, {py:.2})");
+            }
+        }
+    }
+    assert!(
+        worst_mm <= max_mm,
+        "{label}: existing rail moved by {worst_mm:.3} mm > {max_mm} mm ({worst_info})"
+    );
+}
+
+/// T-5401: Hard invariant — no track placement, crossover placement, split, branch, extension, construction,
+/// or preview may EVER move any already-placed rail by > 1 mm.
+#[test]
+fn t5401_immutable_existing_rails_invariant() {
+    let max_mm = 1.0;
+
+    // 1. Spread-to-spread 4-track piece between two spread stations (exact T-5401 scenario):
+    //    hovering crossover ghosts, placing crossovers mid-taper, placing a crossover right at a station joint (k == 3),
+    //    repeatedly splitting an already-split tapered sub-piece, and undo/redo must never move any existing rail.
+    {
+        let mut a = api();
+        // Station A on 4-track piece [0..300] (inner island platform between slots 1 and 2)
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let e_a = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e_a, 180.0, 0.0, 200, "StnA".into(), 4, 2, 180.0, 0.0), 0, "{}", a.issues());
+        // Station B on 4-track piece [440..740] (two island platforms on outer/inner pairs)
+        assert_eq!(a.add_route(&ends(free(440.0, 0.0), free(740.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let e_b = a.route_pieces[0];
+        assert_eq!(a.add_station_as(3, e_b, 560.0, 0.0, 200, "StnB".into(), 4, 3, 560.0, 0.0), 0, "{}", a.issues());
+        // Connect Station A (x=300) to Station B (x=440) with a 140 m tapered 4-track piece
+        let n_a = node_near(&a, 300.0, 0.0);
+        let n_b = node_near(&a, 440.0, 0.0);
+        let snap_stations = snapshot_rails(&a.w.net, 2.0);
+        let pv_conn = a.preview_route(&ends(at_node(&a, n_a), at_node(&a, n_b)), &[], 4, false);
+        assert_eq!(pv_conn[0], 1.0, "connect preview ok: {}", a.issues());
+        assert_rails_unchanged("4-track connect preview", &a.w.net, &snap_stations, 0.001);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_a), at_node(&a, n_b)), &[], 4, false), 0, "{}", a.issues());
+        assert_rails_unchanged("4-track connect add", &a.w.net, &snap_stations, max_mm);
+        let e_mid = a.route_pieces[0];
+
+        // 1a. Hover & place crossover mid-taper (s = 22 m -> 70 m, slot 0 -> slot 1)
+        let snap_before_xo = snapshot_rails(&a.w.net, 2.0);
+        a.set_route_pick(&[e_mid as f64, 0.0, 22.0, -1.0, e_mid as f64, 1.0, 70.0, -1.0]);
+        let xo_ends = ends([2.0, e_mid as f64, 22.0, 0.0, 0.0], [2.0, e_mid as f64, 70.0, 0.0, 0.0]);
+        let pv_xo = a.preview_route(&xo_ends, &[], 1, false);
+        assert_eq!(pv_xo[0], 1.0, "crossover mid-taper preview ok: {}", a.issues());
+        assert_rails_unchanged("4-track crossover mid-taper preview", &a.w.net, &snap_before_xo, 0.001);
+
+        a.set_route_pick(&[e_mid as f64, 0.0, 22.0, -1.0, e_mid as f64, 1.0, 70.0, -1.0]);
+        assert_eq!(a.add_route(&xo_ends, &[], 1, false), 0, "crossover mid-taper add: {}", a.issues());
+        assert_rails_unchanged("4-track crossover mid-taper add", &a.w.net, &snap_before_xo, max_mm);
+
+        // 1b. Place a second crossover starting right at Station B's joint node n_b (k == 3!) into the remaining piece
+        let snap_before_node_xo = snapshot_rails(&a.w.net, 2.0);
+        let right_piece = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 4 && a.w.net.edge_b[e as usize] == n_b)
+            .expect("right tapered piece meeting n_b");
+        let rlen = a.w.net.edge_len[right_piece as usize];
+        let s_start = 22.0_f64.min(rlen * 0.35);
+        a.set_route_pick(&[right_piece as f64, 2.0, s_start, -1.0, right_piece as f64, 3.0, rlen, -1.0]);
+        let xo_node_ends = ends([2.0, right_piece as f64, s_start, 0.0, 0.0], at_node(&a, n_b));
+        let pv_xo2 = a.preview_route(&xo_node_ends, &[], 1, false);
+        assert_eq!(pv_xo2[0], 1.0, "crossover at station joint preview ok: {}", a.issues());
+        assert_rails_unchanged("4-track crossover at station joint preview", &a.w.net, &snap_before_node_xo, 0.001);
+
+        a.set_route_pick(&[right_piece as f64, 2.0, s_start, -1.0, right_piece as f64, 3.0, rlen, -1.0]);
+        assert_eq!(a.add_route(&xo_node_ends, &[], 1, false), 0, "crossover at station joint add: {}", a.issues());
+        assert_rails_unchanged("4-track crossover at station joint add", &a.w.net, &snap_before_node_xo, max_mm);
+
+        // 1c. Undo restores exact pre-crossover rails
+        assert_eq!(a.undo(), 0, "undo node crossover: {}", a.issues());
+        assert_rails_unchanged("4-track undo node crossover", &a.w.net, &snap_before_node_xo, max_mm);
+        assert_eq!(a.undo(), 0, "undo mid-taper crossover: {}", a.issues());
+        assert_rails_unchanged("4-track undo mid-taper crossover", &a.w.net, &snap_before_xo, max_mm);
+    }
+
+    // 2. Tapered 2-track (12 m -> 4 m) split in taper, split in flat middle (shrinking L/2 < TAPER_M),
+    //    crossover at joint (k == 3), and single-track branch inside taper.
+    {
+        let mut a = api();
+        a.set_track_spacing(12.0);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let n_j = node_near(&a, 300.0, 0.0);
+        a.set_track_spacing(4.0);
+        let snap1 = snapshot_rails(&a.w.net, 2.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, n_j), free(420.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        assert_rails_unchanged("12m->4m extension", &a.w.net, &snap1, max_mm);
+        let e_taper = a.route_pieces[0];
+
+        // Crossover splitting inside the 40 m taper (s = 22 m -> 75 m)
+        let snap2 = snapshot_rails(&a.w.net, 2.0);
+        a.set_route_pick(&[e_taper as f64, 0.0, 22.0, -1.0, e_taper as f64, 1.0, 75.0, -1.0]);
+        let xo = ends([2.0, e_taper as f64, 22.0, 0.0, 0.0], [2.0, e_taper as f64, 75.0, 0.0, 0.0]);
+        assert_eq!(a.preview_route(&xo, &[], 1, false)[0], 1.0, "2-track tapered xo preview: {}", a.issues());
+        assert_rails_unchanged("2-track tapered xo preview", &a.w.net, &snap2, 0.001);
+        a.set_route_pick(&[e_taper as f64, 0.0, 22.0, -1.0, e_taper as f64, 1.0, 75.0, -1.0]);
+        assert_eq!(a.add_route(&xo, &[], 1, false), 0, "2-track tapered xo add: {}", a.issues());
+        assert_rails_unchanged("2-track tapered xo add", &a.w.net, &snap2, max_mm);
+
+        // Undo and instead branch a single track out of the middle of the taper (s = 25 m)
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_rails_unchanged("2-track tapered undo", &a.w.net, &snap2, max_mm);
+        a.set_route_pick(&[e_taper as f64, 0.0, 25.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        let br = ends([2.0, e_taper as f64, 25.0, 0.0, 0.0], free(520.0, 120.0));
+        assert_eq!(a.preview_route(&br, &[], 1, false)[0], 1.0, "2-track branch mid-taper preview: {}", a.issues());
+        assert_rails_unchanged("2-track branch mid-taper preview", &a.w.net, &snap2, 0.001);
+        a.set_route_pick(&[e_taper as f64, 0.0, 25.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&br, &[], 1, false), 0, "2-track branch mid-taper add: {}", a.issues());
+        assert_rails_unchanged("2-track branch mid-taper add", &a.w.net, &snap2, max_mm);
+    }
+
+    // 3. Reused edge IDs & construction order: extending 4 m off 12 m after deleting an earlier edge
+    //    (so new edge id < existing edge id) and constructing the newer edge first must never move the 12 m piece.
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 500.0), free(300.0, 500.0)), &[], 2, false), 0, "{}", a.issues());
+        let dummy = a.route_pieces[0];
+        a.set_track_spacing(12.0);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let wide = a.route_pieces[0];
+        assert_eq!(a.delete_edge(dummy), 0, "{}", a.issues());
+        let snap = snapshot_rails(&a.w.net, 2.0);
+        let j = node_near(&a, 300.0, 0.0);
+        a.set_track_spacing(4.0);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(600.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let narrow = a.route_pieces[0];
+        assert!(narrow < wide, "reused edge id {narrow} < {wide}");
+        assert_rails_unchanged("reused edge id extension", &a.w.net, &snap, max_mm);
+        // Construct ONLY `narrow` while `wide` stays blueprint
+        let snap_after = snapshot_rails(&a.w.net, 2.0);
+        assert_eq!(a.construct(&[narrow], &[]), 0, "{}", a.issues());
+        assert_rails_unchanged("construct newer tapered edge first", &a.w.net, &snap_after, max_mm);
+    }
+
+    // 4. Single-track ease split: single track easing off double track over EASE_M = 40 m, split mid-ease at s = 25 m.
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let dbl = a.route_pieces[0];
+        let j = node_near(&a, 300.0, 0.0);
+        a.set_route_pick(&[dbl as f64, 0.0, 300.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&ends(at_node(&a, j), free(600.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let sgl = a.route_pieces[0];
+        let snap = snapshot_rails(&a.w.net, 2.0);
+        // Branch another single off `sgl` at s = 25 m (inside its 40 m ease)
+        let br = ends([2.0, sgl as f64, 25.0, 0.0, 0.0], free(550.0, 140.0));
+        assert_eq!(a.preview_route(&br, &[], 1, false)[0], 1.0, "single ease split preview: {}", a.issues());
+        assert_rails_unchanged("single ease split preview", &a.w.net, &snap, 0.001);
+        assert_eq!(a.add_route(&br, &[], 1, false), 0, "single ease split add: {}", a.issues());
+        assert_rails_unchanged("single ease split add", &a.w.net, &snap, max_mm);
+    }
+}
