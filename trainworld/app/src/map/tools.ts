@@ -68,7 +68,7 @@ import { freeCancel, freeStarted } from "./stationFree";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
-import { besideAt, besideFor, buswayEdgeSet, doubleEnds, edgeById, edgeTrackJoin, joinPoint, looseAt, looseIndex, nearestEnd, nodeWideEdges, onStart, outerTracks, pointerJoin, pxPerMetre, snap, trackEndPts, tramEdgeSet, tramSpot, withJoin } from "./trackSnap";
+import { besideAt, besideFor, buswayEdgeSet, doubleEnds, edgeById, edgeTrackJoin, joinPoint, nodeWideEdges, onStart, outerTracks, pointerJoin, pxPerMetre, snap, trackEndPts, tramEdgeSet, tramSpot, withJoin } from "./trackSnap";
 import { bend, cameraMoved, clearPreview, clickAhead, clickEnd, drawGhost, drawLaid, drawOnward, drawStandIn, dropRun, endNode, ghostStrokes, heightOf, joinReq, localAs, localGhost, nearPts, ownTrackOut, realReq, requestPreview, routeReq, schedulePaint, segmentClick, showPreview, standIn, startLocal, straight, straightOn, streetAt, streetMove, streetReq, takeBackSegment, tangentSpec, tooFar, trackClick, trackHeading, waitFrom, waiting } from "./trackDraw";
 import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggle, toggleStop, viaTrack } from "./lineTool";
 
@@ -412,13 +412,9 @@ export class Tools {
   nodeWideEdges_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
   nodeWideEdges(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge[]> { return nodeWideEdges(this, w); }
   trackEndPts(n: NonNullable<Tools["pickNet"]>, e: TrackEdge, node: number): { x: number; y: number; slot: number; idx: number; s: number }[] { return trackEndPts(n, e, node); }
-  looseAt(w: NonNullable<ReturnType<typeof world.peek>>, n: NonNullable<Tools["pickNet"]>, hit: Extract<Spot, { kind: "node" }>, px: number, py: number): { pick: RouteTrackPick; dot: [number, number]; connect: true } | undefined { return looseAt(this, w, n, hit, px, py); }
-  nearestEnd(w: NonNullable<ReturnType<typeof world.peek>>, n: NonNullable<Tools["pickNet"]>, node: number, px: number, py: number): { d: number; x: number; y: number; loose: boolean; pick: RouteTrackPick } | null { return nearestEnd(this, w, n, node, px, py); }
   outerTracks_: { edges: unknown; byEdge: Map<number, number>; max: number } | null = null;
   outerTracks(w: NonNullable<ReturnType<typeof world.peek>>): { byEdge: Map<number, number>; max: number } { return outerTracks(this, w); }
   pxPerMetre(lx: number, ly: number): number { return pxPerMetre(this, lx, ly); }
-  looseIndex_: { edges: unknown; at: Map<number, TrackEdge[]> } | null = null;
-  looseIndex(w: NonNullable<ReturnType<typeof world.peek>>): Map<number, TrackEdge[]> { return looseIndex(this, w); }
   doubleIndex: { edges: unknown; ids: Set<number>; byNode: Map<number, number[]>; loose: Map<number, { edge: number; fromA: boolean }>; singles: Set<number> } | null = null;
   doubleEnds(w: NonNullable<ReturnType<typeof world.peek>>) { return doubleEnds(this, w); }
   /** T-4105: set while Auto's probe snaps, so the nearest track of either kind answers */
