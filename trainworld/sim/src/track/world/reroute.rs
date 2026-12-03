@@ -659,7 +659,7 @@ impl TrackWorld {
             if self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) && self.net.line_stops(l).iter().any(|&s| self.net.is_port(s)) {
                 issues.push(Issue::PortStop { line: l });
             } else if self.net.line_ok(l)
-                && !((!t.stations.is_empty() || (self.allow_empty_exact && self.net.line_exact[l as usize])) && self.net.line_path(l).is_empty())
+                && !((!t.stations.is_empty() || self.net.line_exact[l as usize]) && self.net.line_path(l).is_empty())
                 && self.net.line_path(l).iter().all(|&p| self.net.edge_ok(path_edge(p)))
             {
                 if let Err(i) = self.net.check_line(l) {

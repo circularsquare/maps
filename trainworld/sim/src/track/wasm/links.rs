@@ -1184,15 +1184,12 @@ impl TrackApi {
                 let net = &self.w.net;
                 let orig_d = d.clone();
                 if d.exact && (!d.exact_stops[0].is_empty() || !d.exact_stops[1].is_empty()) {
-                    let was_closed = d.exact_stops[0].len() >= 3 && d.exact_stops[0].first() == d.exact_stops[0].last();
+                    let was_closed = crate::track::net::exact_closed(&d.exact_stops[0]);
                     for run in &mut d.exact_stops {
                         run.retain(|es| st.binary_search(&es.node).is_err());
                         run.dedup();
                     }
-                    if was_closed && d.exact_stops[0].len() >= 2 && d.exact_stops[0].first() != d.exact_stops[0].last() {
-                        let first = d.exact_stops[0][0];
-                        d.exact_stops[0].push(first);
-                    }
+                    crate::track::net::reclose_exact_loop(&mut d.exact_stops[0], was_closed);
                     d.stops = d.exact_stops[0].iter().map(|s| s.node).collect();
                     d.picks.retain(|x| st.binary_search(&x.0).is_err() && st.binary_search(&x.1).is_err());
                     d.ones.retain(|x| st.binary_search(&x.0).is_err());
@@ -1213,7 +1210,10 @@ impl TrackApi {
                         })
                         .flatten();
                     match fwd {
-                        Some(fp) => d.path = fp,
+                        Some(fp) => {
+                            net.fill_first_exact_stop(&mut d.exact_stops[0], &fp);
+                            d.path = fp;
+                        }
                         None if d.path.iter().any(|&p| !net.edge_ok(crate::track::net::path_edge(p))) || net.route_runs(l, &d.stops, &d.path) => {}
                         None => d.path = vec![],
                     }

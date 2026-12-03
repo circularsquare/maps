@@ -1747,3 +1747,220 @@ fn t5342_reject_unroutable_exact_stop_adds() {
     assert_ne!(t.add_exact_stop_after(k, 1, 0, y, 1, y_p1), 0, "adding to run 1 while run 0 has < 2 stops rejected");
     assert_eq!(t.w.net.line_exact_stops(k)[1].len(), 2, "run 1 unchanged after refusal");
 }
+
+/// T-5393 #1: single end-stop platform side invariant across derive, route, exact_end_side, stops_at_side,
+/// preserve_exact_ends, and platform_on — including clicking the unlit platform at an exact line's FIRST stop
+/// (with and without tail crossover, and with Terminal upgrade) and extending past the first stop.
+#[test]
+fn t5393_exact_end_side_invariant_both_ends_and_extend() {
+    let mut w = world();
+    let e_w = node(&mut w, -1000.0, 0.0, 0);
+    let w_n = node(&mut w, 0.0, 0.0, 0);
+    let a_n = node(&mut w, 1000.0, 0.0, 0);
+    let b_n = node(&mut w, 2000.0, 0.0, 0);
+    let e_e = node(&mut w, 3000.0, 0.0, 0);
+    edge(&mut w, e_w, w_n, &[], 0).unwrap();
+    let e_tail_w = edge(&mut w, w_n, a_n, &[], 0).unwrap();
+    edge(&mut w, a_n, b_n, &[], 0).unwrap();
+    edge(&mut w, b_n, e_e, &[], 0).unwrap();
+    for s in [w_n, a_n, b_n] {
+        station(&mut w, s, 200);
+    }
+    let mut t = api();
+    t.set_cash(1e9);
+    t.w = w;
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a_n, b_n], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+
+    let on_sides = |api: &TrackApi, line: u32, s: u32| -> Vec<u8> {
+        api.line_platforms(line).chunks(6).filter(|c| c[0] as u32 == s && c[3] == 1.0).map(|c| c[1] as u8).collect()
+    };
+    let d0 = t.w.net.line_data(l).unwrap();
+    let a_lit = super::platforms::exact_end_side(&t.w.net, &d0, 0).unwrap();
+    let b_lit = super::platforms::exact_end_side(&t.w.net, &d0, 1).unwrap();
+    assert_eq!(a_lit, t.w.net.run_end_side(&d0.path, false).unwrap());
+    assert_eq!(b_lit, t.w.net.run_end_side(&d0.path, true).unwrap());
+    assert_eq!(a_lit, d0.exact_stops[0][0].side, "exact_end_side(0) matches derived first stop side");
+    assert_eq!(b_lit, d0.exact_stops[0][1].side, "exact_end_side(last) matches derived last stop side");
+    assert_eq!(on_sides(&t, l, a_n), vec![a_lit], "first stop lights exact_end_side(0)");
+    assert_eq!(on_sides(&t, l, b_n), vec![b_lit], "last stop lights exact_end_side(last)");
+
+    // Clicking the unlit opposite platform at first stop A without a tail crossover must NOT remove A.
+    let a_unlit = 1 - a_lit;
+    let r_no_xo = t.platform_stop(l, a_n, a_unlit as u32, 255);
+    assert_ne!(r_no_xo, 0, "unlit first stop without tail crossover must offer or refuse, never remove A");
+    assert_eq!(t.w.net.line_stops(l), &[a_n, b_n], "A was not removed");
+    t.clear_crossover_offer();
+
+    // Fresh corridor with a built crossover on the west tail `e_w2 -> a_n2` (dead-end stub at `e_w2`, `near_a = true`):
+    // clicking A's unlit platform moves terminus A to a_unlit, works with Terminal upgrade too, and extending
+    // past A to W preserves A's previously lit side.
+    let mut w2 = world();
+    let e_w2 = node(&mut w2, 0.0, 0.0, 0);
+    let a_n2 = node(&mut w2, 1000.0, 0.0, 0);
+    let b_n2 = node(&mut w2, 2000.0, 0.0, 0);
+    let e_e2 = node(&mut w2, 3000.0, 0.0, 0);
+    let e_tail_w2 = edge(&mut w2, e_w2, a_n2, &[], 0).unwrap();
+    edge(&mut w2, a_n2, b_n2, &[], 0).unwrap();
+    edge(&mut w2, b_n2, e_e2, &[], 0).unwrap();
+    for s in [a_n2, b_n2] {
+        station(&mut w2, s, 200);
+    }
+    TrackApi::lay_test_turnback(&mut w2, e_tail_w2, true);
+    let mut t2 = api();
+    t2.set_cash(1e9);
+    t2.w = w2;
+    let l2 = t2.new_line_id();
+    assert_eq!(t2.set_line_with_trains(l2, &[a_n2, b_n2], 6, 4, 2, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", t2.issues());
+    assert_eq!(t2.set_line_exact(l2, true), 0, "{}", t2.issues());
+    let a2_lit = super::platforms::exact_end_side(&t2.w.net, &t2.w.net.line_data(l2).unwrap(), 0).unwrap();
+    let a2_unlit = 1 - a2_lit;
+
+    assert_eq!(t2.platform_stop(l2, a_n2, a2_unlit as u32, 255), 0, "move first terminus to unlit side: {}", t2.issues());
+    assert_eq!(t2.w.net.line_stops(l2), &[a_n2, b_n2], "A stays as first stop");
+    assert_eq!(on_sides(&t2, l2, a_n2), vec![a2_unlit], "first stop now lights clicked opposite platform");
+    let d1 = t2.w.net.line_data(l2).unwrap();
+    assert_eq!(d1.exact_stops[0][0].side, a2_unlit);
+    assert_eq!(t2.w.net.run_end_side(&d1.path, false), Some(a2_unlit));
+
+    // Even with Terminal upgrade on A, clicking A's now-unlit original side moves it back rather than removing A.
+    assert_eq!(t2.set_station_upgrade(&[a_n2], crate::track::upgrades::TERMINAL, true), 0, "{}", t2.issues());
+    assert_eq!(t2.platform_stop(l2, a_n2, a2_lit as u32, 255), 0, "move Terminal-upgraded first stop back: {}", t2.issues());
+    assert_eq!(t2.w.net.line_stops(l2), &[a_n2, b_n2], "A stays as first stop with Terminal upgrade");
+    assert_eq!(on_sides(&t2, l2, a_n2), vec![a2_lit], "first stop moved back to original side");
+
+    // Extending past first stop A (on `t` where W is west of A) preserves A's previously lit side `a_lit`.
+    assert_eq!(t.platform_stop(l, w_n, a_lit as u32, 255), 0, "extend west to W: {}", t.issues());
+    assert_eq!(on_sides(&t, l, a_n), vec![a_lit], "former first terminus A preserves its lit side");
+    let d2 = t.w.net.line_data(l).unwrap();
+    let tram = t.w.net.stops_tram(&d2.stops);
+    assert!(
+        t.w.net.route_exact_hops(&d2.exact_stops[0], d2.rules(l).for_run(0), tram, crate::track::net::Arrived::None).is_ok(),
+        "re-routing derived exact_stops after extending past first stop succeeds"
+    );
+}
+
+/// T-5393 #2: a not-running exact line (empty path with 2+ stops) is a lasting valid state exempted by `check()`,
+/// so subsequent line edits (cars, Fast, look, copy) succeed.
+#[test]
+fn t5393_not_running_exact_line_allows_edits() {
+    use super::draw::TEMPLATE_SIDE;
+    let mut t = api();
+    t.set_cash(1e9);
+    assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", t.issues());
+    let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(500.0, "A"), (1500.0, "B"), (2500.0, "C")] {
+        assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "{}", t.issues());
+    }
+    let st = |api: &TrackApi, name: &str| {
+        (0..api.w.net.node_count() as u32)
+            .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
+            .unwrap()
+    };
+    let (a, b, c) = (st(&t, "A"), st(&t, "B"), st(&t, "C"));
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[a, b, c], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+    // Remove B from run 0, then C from run 0 so run 0 has 1 stop while run 1 still has 2 stops -> d.stops has 2+
+    // stations (`keeps_r1_only`) and d.path is empty.
+    assert_eq!(t.remove_exact_stop(l, 0, 1), 0, "{}", t.issues());
+    assert_eq!(t.remove_exact_stop(l, 0, 1), 0, "{}", t.issues());
+    assert!(t.w.net.line_path(l).is_empty(), "line is not running");
+    assert!(t.w.net.line_stops(l).len() >= 2, "not-running exact line still has 2+ stops: {:?}", t.w.net.line_stops(l));
+
+    assert_eq!(t.set_line_cars(l, 6), 0, "set_line_cars on not-running exact line: {}", t.issues());
+    assert_eq!(t.set_line_fast(l, true), 0, "set_line_fast on not-running exact line: {}", t.issues());
+    assert_eq!(t.set_line_look(l, "Renamed".into(), 0x112233), 0, "set_line_look on not-running exact line: {}", t.issues());
+    let l2 = t.new_line_id();
+    assert_eq!(t.copy_line(l, l2, "Copy".into()), 0, "copy_line on not-running exact line: {}", t.issues());
+    assert!(t.w.net.line_ok(l2) && t.w.net.line_exact[l2 as usize] && t.w.net.line_path(l2).is_empty());
+}
+
+/// T-5393 #3: `remove_exact_stop` never refuses even when the new terminus has no room for a turnback crossover
+/// (`NoRoomForCrossovers` in `run_line_turnbacks_inner`); it falls back cleanly to a not-running commit.
+#[test]
+fn t5393_exact_remove_stop_never_refuses_when_turnbacks_blocked() {
+    let mut w = world();
+    let e0 = node(&mut w, 0.0, 0.0, 0);
+    let na = node(&mut w, 600.0, 0.0, 0);
+    // Tight pieces around B (110 m each, with 100 m station platforms -> zero room for a turnback crossover at B).
+    let j1 = node(&mut w, 1100.0, 0.0, 0);
+    let nb = node(&mut w, 1210.0, 0.0, 0);
+    let j2 = node(&mut w, 1320.0, 0.0, 0);
+    let nc = node(&mut w, 1900.0, 0.0, 0);
+    let e1 = node(&mut w, 2500.0, 0.0, 0);
+    for (u, v) in [(e0, na), (na, j1), (j1, nb), (nb, j2), (j2, nc), (nc, e1)] {
+        edge(&mut w, u, v, &[], 0).unwrap();
+    }
+    for s in [na, nb, nc] {
+        station(&mut w, s, 100);
+    }
+    let mut t = api();
+    t.set_cash(1e9);
+    t.w = w;
+    let l = t.new_line_id();
+    assert_eq!(t.set_line_with_trains(l, &[na, nb, nc], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+    assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+
+    // Removing C makes B the new terminus, where there is no room for a turnback crossover.
+    // Exact removal must still succeed (falling back to not-running if turnback placement refuses).
+    assert_eq!(t.remove_exact_stop(l, 0, 2), 0, "exact remove stop must never refuse: {}", t.issues());
+    assert!(!t.w.net.line_exact_stops(l)[0].iter().any(|s| s.node == nc), "C removed from run 0");
+    assert!(!t.w.net.line_exact_stops(l)[1].iter().any(|s| s.node == nc), "C removed from run 1");
+    assert_eq!(t.set_line_cars(l, 4), 0, "line remains editable after fallback: {}", t.issues());
+}
+
+/// T-5393 #5: loop closure is decided by node only (`exact_closed`), never by `ExactStop` equality (whose first
+/// stop has leave side L and closing stop has arrive side 1-L on a through-running loop).
+#[test]
+fn t5393_exact_loop_closure_by_node_only() {
+    let build_loop = || {
+        let mut t = api();
+        t.set_cash(1e9);
+        // Smooth stadium loop: (0,0)-(1000,0) -> (1000,2000) via (2000,1000) -> (0,2000) -> (0,0) via (-1000,1000).
+        assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1000.0, 0.0, -1.0], &[], 2, false), 0, "{}", t.issues());
+        let n1 = t.route_end();
+        let n0 = (0..t.w.net.node_count() as u32).find(|&n| t.w.net.node_ok(n) && n != n1).unwrap();
+        assert_eq!(t.add_route(&[1.0, n1 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 2000.0, -1.0], &[2000.0, 1000.0], 2, false), 0, "{}", t.issues());
+        let n2 = t.route_end();
+        assert_eq!(t.add_route(&[1.0, n2 as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, -1.0], &[], 2, false), 0, "{}", t.issues());
+        let n3 = t.route_end();
+        assert_eq!(t.add_route(&[1.0, n3 as f64, 0.0, 0.0, 0.0, 1.0, n0 as f64, 0.0, 0.0, 0.0], &[-1000.0, 1000.0], 2, false), 0, "{}", t.issues());
+        for (i, s) in [n0, n1, n2, n3].into_iter().enumerate() {
+            assert_eq!(t.add_station(1, s, 0.0, 0.0, 120, format!("L{i}")), 0, "{}", t.issues());
+        }
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &[n0, n1, n2, n3, n0], 6, 4, 2, 30.0, 180.0, 0, 0, "Loop".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        (t, l, [n0, n1, n2, n3])
+    };
+
+    // 1. Through-running exact loop has first.node == last.node with opposite sides; exact_closed, route_exact_hops
+    //    (same-track closure), and exact_stops_has_new_dup all recognize it as closed.
+    let (mut t, l, [n0, n1, n2, n3]) = build_loop();
+    let d = t.w.net.line_data(l).unwrap();
+    let ex0 = &d.exact_stops[0];
+    assert!(crate::track::net::exact_closed(ex0), "exact_closed recognizes through-running loop");
+    assert_ne!(ex0.first(), ex0.last(), "through-running loop first (leave side) != last (arrive side)");
+    assert!(!crate::track::net::exact_stops_has_new_dup(&t.w.net, &[vec![], vec![]], &d.exact_stops), "closed loop is not a dup");
+    let rerouted = t.w.net.route_exact_hops(ex0, d.rules(l).for_run(0), false, crate::track::net::Arrived::None).unwrap();
+    assert!(
+        t.w.net.closes_on_track(rerouted[0], *rerouted.last().unwrap()),
+        "route_exact_hops preserves same-track loop closure"
+    );
+
+    // 2. Removing the first station via remove_exact_stop on a one-way loop keeps the loop closed on [n1, n2, n3, n1].
+    assert_eq!(t.set_line_one_way(l, true), 0, "{}", t.issues());
+    assert_eq!(t.remove_exact_stop(l, 0, 0), 0, "remove first stop of exact loop: {}", t.issues());
+    assert!(crate::track::net::exact_closed(&t.w.net.line_exact_stops(l)[0]), "loop stays closed after remove_exact_stop(0, 0)");
+    assert_eq!(t.w.net.line_stops(l), &[n1, n2, n3, n1]);
+    assert!(!t.w.net.line_path(l).is_empty(), "re-closed loop still routes");
+
+    // 3. Deleting the loop's first station via remove_station (links.rs) keeps the loop closed too.
+    let (mut t2, l2, [m0, m1, m2, m3]) = build_loop();
+    assert_eq!(t2.remove_station(m0), 0, "remove_station on exact loop first stop: {}", t2.issues());
+    assert!(crate::track::net::exact_closed(&t2.w.net.line_exact_stops(l2)[0]), "loop stays closed after remove_station");
+    assert_eq!(t2.w.net.line_stops(l2), &[m1, m2, m3, m1]);
+    assert!(!t2.w.net.line_path(l2).is_empty(), "re-closed loop still routes after remove_station");
+}

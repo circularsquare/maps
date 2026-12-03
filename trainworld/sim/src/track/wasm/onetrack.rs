@@ -261,7 +261,7 @@ impl TrackApi {
                         true
                     }
                 };
-                let was_closed = d.exact_stops[0].len() >= 3 && d.exact_stops[0].first() == d.exact_stops[0].last();
+                let was_closed = crate::track::net::exact_closed(&d.exact_stops[0]);
                 let mut changed = false;
                 for run in &mut d.exact_stops {
                     let before = run.len();
@@ -271,10 +271,7 @@ impl TrackApi {
                         changed = true;
                     }
                 }
-                if was_closed && d.exact_stops[0].len() >= 2 && d.exact_stops[0].first() != d.exact_stops[0].last() {
-                    let first = d.exact_stops[0][0];
-                    d.exact_stops[0].push(first);
-                }
+                crate::track::net::reclose_exact_loop(&mut d.exact_stops[0], was_closed);
                 let path_passes_node = |stops: &[u32], path: &[crate::track::net::PathEntry], run: u8| -> bool {
                     if path.is_empty() || !stops.contains(&node) {
                         return false;
@@ -316,6 +313,7 @@ impl TrackApi {
                     };
                     let back_needed = d.exact_stops[1].len() >= 2;
                     if let Some(fp) = fwd.filter(|_| !back_needed || back.is_some()) {
+                        net.fill_first_exact_stop(&mut d.exact_stops[0], &fp);
                         d.path = fp;
                         ops.push(Op::Line { id: l, data: Some(d) });
                         if back != orig_back || back.is_some() {

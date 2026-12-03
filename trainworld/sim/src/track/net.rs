@@ -614,12 +614,30 @@ pub struct ExactStop {
     pub place: Option<u8>,
 }
 
+/// Whether an exact-stop run forms a closed loop (by node only, since a through-running loop's first stop
+/// records its leave side and its closing stop records its arrive side).
+pub fn exact_closed(stops: &[ExactStop]) -> bool {
+    stops.len() >= 3 && stops[0].node == stops[stops.len() - 1].node
+}
+
+/// Re-close an exact-stop loop after removing its first/closing station: push the new first stop as the
+/// closing arrival (keeping its arrive side/place) and clear the new starting stop's side/place so routing
+/// picks the matching leave side (then `Network::fill_first_exact_stop` fills it in).
+pub fn reclose_exact_loop(run: &mut Vec<ExactStop>, was_closed: bool) {
+    if was_closed && run.len() >= 2 && run[0].node != run[run.len() - 1].node {
+        let closing = run[0];
+        run[0] = ExactStop { node: closing.node, side: EXACT_ONLY, place: None };
+        run.push(closing);
+    }
+}
+
 /// T-5244: count non-terminus visits per `ExactStop` across both runs. Shared termini (`run0.first() == run1.last()`,
-/// `run0.last() == run1.first()`, or a closed loop's `run0.first() == run0.last()`) count once rather than twice.
+/// `run0.last() == run1.first()`, or a closed loop's closing visit) count once rather than twice.
 fn exact_platform_counts(stops: &[Vec<ExactStop>; 2]) -> Vec<(ExactStop, usize)> {
     let mut counts: Vec<(ExactStop, usize)> = vec![];
     for run in stops {
-        for &es in run {
+        let slice = if exact_closed(run) { &run[..run.len() - 1] } else { &run[..] };
+        for &es in slice {
             if let Some(c) = counts.iter_mut().find(|x| x.0 == es) {
                 c.1 += 1;
             } else {
@@ -634,12 +652,6 @@ fn exact_platform_counts(stops: &[Vec<ExactStop>; 2]) -> Vec<(ExactStop, usize)>
     };
     let r0 = &stops[0];
     let r1 = &stops[1];
-    if r0.len() >= 3 && r0.first() == r0.last() {
-        sub(r0[0]);
-    }
-    if r1.len() >= 3 && r1.first() == r1.last() {
-        sub(r1[0]);
-    }
     if !r0.is_empty() && !r1.is_empty() {
         if r0.last() == r1.first() {
             sub(r1[0]);

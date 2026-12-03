@@ -45,7 +45,10 @@ export function exactRows(v: ArrayLike<number>): Visit[] {
     }
     out.push(row);
   }
-  if (out.length > 1 && sameStop(out[out.length - 1], out[0])) out.pop();
+  const loopClosed = out.length > 1 && out[0].run === 0 && out[out.length - 1].run === 0
+    && runStops[0].length >= 3 && runStops[0][0] === runStops[0][runStops[0].length - 1]
+    && out[out.length - 1].node === out[0].node;
+  if (loopClosed || (out.length > 1 && sameStop(out[out.length - 1], out[0]))) out.pop();
   for (const r of out) {
     const stops = runStops[r.afterRun];
     r.afterFrom = stops?.[r.afterHop] ?? r.node;

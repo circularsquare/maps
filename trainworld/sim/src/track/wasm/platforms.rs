@@ -215,11 +215,7 @@ pub(super) fn exact_end_side(net: &Network, d: &LineData, k: usize) -> Option<u8
     if d.stops.len() == 1 || d.path.is_empty() {
         return d.ones.iter().find(|x| x.0 == s).and_then(|&(_, w)| (w < 2).then_some(w));
     }
-    if k + 1 == d.stops.len() {
-        d.path.last().and_then(|&p| net.arrive_side(p))
-    } else {
-        d.path.first().and_then(|&p| net.leave_side(p).map(|w| 1 - w))
-    }
+    net.run_end_side(&d.path, k + 1 == d.stops.len())
 }
 
 /// T-5122: on an exact line, a former simple terminus that becomes an interior stop after a new stop is added
@@ -254,7 +250,7 @@ fn platform_on(net: &Network, d: &LineData, s: u32, side: u8) -> bool {
             return true;
         }
         if k == 0 || k + 1 == n {
-            if d.exact && net.station_upgrades(s) & crate::track::upgrades::TERMINAL == 0 && net.side_places(s, side).len() < 2 {
+            if d.exact {
                 if let Some(w) = exact_end_side(net, d, k) {
                     return w == side;
                 }
@@ -461,9 +457,14 @@ impl TrackApi {
         if i >= d.exact_stops[r].len() {
             return self.refuse(Issue::LinePath { line: id });
         }
+        let was_closed = r == 0 && crate::track::net::exact_closed(&d.exact_stops[0]);
         let removed = d.exact_stops[r].remove(i);
+        // A closed loop's first stop is shown once: removing it removes its closing twin and re-closes on the next stop.
         // A shared terminus is shown once in the list (run 0 end + matching run 1 end): remove its twin end too.
-        if r == 0 && i == 0 && d.exact_stops[1].last() == Some(&removed) {
+        if was_closed && i == 0 {
+            d.exact_stops[0].pop();
+            crate::track::net::reclose_exact_loop(&mut d.exact_stops[0], true);
+        } else if r == 0 && i == 0 && d.exact_stops[1].last() == Some(&removed) {
             d.exact_stops[1].pop();
         } else if r == 0 && i == d.exact_stops[0].len() && d.exact_stops[1].first() == Some(&removed) {
             d.exact_stops[1].remove(0);
@@ -984,7 +985,9 @@ impl TrackApi {
             None
         };
         if let Some(fp) = fwd_path.filter(|_| !back_needed || back.is_some()) {
-            d.path = fp;
+            let mut routed = d.clone();
+            self.w.net.fill_first_exact_stop(&mut routed.exact_stops[0], &fp);
+            routed.path = fp;
             let had_back = self.w.net.line_back.get(id as usize).and_then(|b| b.as_ref()).is_some();
             let extra = if back.is_some() {
                 Some(Op::Back { id, back })
@@ -993,18 +996,17 @@ impl TrackApi {
             } else {
                 None
             };
-            return self.run_line_turnbacks_inner(id, d, extra, vec![], true);
+            if self.run_line_turnbacks_inner(id, routed, extra, vec![], true) == 0 {
+                return 0;
+            }
         }
         d.path = vec![];
         let had_back = self.w.net.line_back.get(id as usize).and_then(|b| b.as_ref()).is_some();
-        self.w.allow_empty_exact = true;
-        let r = if had_back {
+        if had_back {
             self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: None }]))
         } else {
             self.run(Op::Line { id, data: Some(d) })
-        };
-        self.w.allow_empty_exact = false;
-        r
+        }
     }
 }
 
@@ -1136,7 +1138,10 @@ fn relaxed_insert_stops_memo(net: &Network, old: &[u32], station: u32, rules: St
         let mut prev_last: Option<PathEntry> = None;
         for k in 0..hops {
             let arrived = prev_last.map_or(Arrived::None, Arrived::On);
-            let ends = HopEnds::of(rules, old[k], old[k + 1], k, prev_last.is_none());
+            let mut ends = HopEnds::of(rules, old[k], old[k + 1], k, prev_last.is_none());
+            if prev_last.is_none() {
+                ends.from_side = net.hop_from_side(old, k, rules, false);
+            }
             let want = net.hop_want_side(old, k, rules, false);
             let must_stop = k + 2 == n || ends.to.iter().any(|p| p.is_some()) || want.is_some();
             if let Some((_, last, v, t)) = r_memo.hop(net, (old[k], old[k + 1], arrived, want, tram, ends, must_stop)) {
@@ -1218,7 +1223,10 @@ fn relaxed_insert_stops_memo(net: &Network, old: &[u32], station: u32, rules: St
             if slot < n {
                 let is_last = slot + 1 == n;
                 let arrived = last.map_or(Arrived::None, Arrived::On);
-                let ends = HopEnds::of(rules, station, old[slot], slot, last.is_none());
+                let mut ends = HopEnds::of(rules, station, old[slot], slot, last.is_none());
+                if slot == 0 && rules.run == 0 {
+                    ends.from_side = net.one_stop_side(rules.ones, station);
+                }
                 let want = if is_last && rules.run == 0 { net.one_stop_side(rules.ones, old[slot]) } else { None };
                 let must_stop = is_last || ends.to.iter().any(|p| p.is_some()) || want.is_some();
                 let Some((_, hl, hv, ht)) = r_memo.hop(net, (station, old[slot], arrived, want, tram, ends, must_stop)) else { continue };
@@ -1269,7 +1277,10 @@ fn relaxed_insert_stops_memo(net: &Network, old: &[u32], station: u32, rules: St
         let (mut prev_last, mut first_entry, mut v_count, mut time, mut ok) = (None, None, 0usize, 0.0, true);
         for (k, w) in stops.windows(2).enumerate() {
             let arrived = prev_last.map_or(Arrived::None, Arrived::On);
-            let ends = HopEnds::of(s_rules, w[0], w[1], k, prev_last.is_none());
+            let mut ends = HopEnds::of(s_rules, w[0], w[1], k, prev_last.is_none());
+            if prev_last.is_none() {
+                ends.from_side = net.hop_from_side(&stops, k, s_rules, closes);
+            }
             let want = if closes && k + 2 == stops.len() {
                 first_entry.and_then(|f| net.leave_side(f).map(|s| 1 - s))
             } else {

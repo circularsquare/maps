@@ -1322,7 +1322,7 @@ fn settle_ones_locked(net: &Network, id: u32, d: &mut LineData, lock: Option<u32
             let sn = net.stop_nodes_for(&d.path, &d.stops);
             let at = net.match_run(&sn.nodes, &d.stops, &net.stop_turns(&sn, &d.path), d.rules(id).with_ones(&fixed), &sn.arr).and_then(|m| d.stops.iter().position(|&x| x == s).map(|j| m.0[j]));
             let p = &d.path;
-            at.and_then(|at| if at > 0 { net.arrive_side(sn.arr[at - 1]) } else { net.leave_side(p[0]).map(|x| 1 - x) }).unwrap_or(0)
+            at.and_then(|at| if at > 0 { net.arrive_side(sn.arr[at - 1]) } else { net.run_end_side(p, false) }).unwrap_or(0)
         };
         let mut best: Option<(usize, LineData)> = None;
         let is_end = stops.first() == Some(&s) || stops.last() == Some(&s);

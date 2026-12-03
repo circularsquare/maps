@@ -25,6 +25,8 @@ pub const PLAT_REACH_S: f64 = 120.0;
 pub struct HopEnds {
     pub from: [Option<u8>; 2],
     pub to: [Option<u8>; 2],
+    /// Required leaving side at `from` when starting a run (`Arrived::None`), matching `Network::leave_side`.
+    pub from_side: Option<u8>,
     /// T-3973: the line (`StopRules::line`), as the tracks open only to some lines are searched for it.
     pub line: Option<u32>,
     pub vias: [Option<super::vias::HopVia>; super::vias::MAX_HOP_VIAS],
@@ -33,7 +35,7 @@ pub struct HopEnds {
 impl HopEnds {
     /// The ends of hop `hop_idx` from `from` to `to` by `rules`' picks; `start`: the hop starts the run.
     pub fn of(rules: StopRules, from: u32, to: u32, hop_idx: usize, start: bool) -> HopEnds {
-        HopEnds { from: if start { picks_at(rules, from) } else { [None; 2] }, to: picks_at(rules, to), line: rules.line, vias: super::vias::hop_vias_of(rules.vias, hop_idx as u32) }
+        HopEnds { from: if start { picks_at(rules, from) } else { [None; 2] }, to: picks_at(rules, to), from_side: None, line: rules.line, vias: super::vias::hop_vias_of(rules.vias, hop_idx as u32) }
     }
 }
 

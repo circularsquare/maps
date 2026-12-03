@@ -361,7 +361,7 @@ fn find_hop_detour(
         arr,
         want,
         tram,
-        HopEnds { from: picks, to: ends.to, line: ends.line, vias: Default::default() },
+        HopEnds { from: picks, to: ends.to, from_side: None, line: ends.line, vias: Default::default() },
         turn,
         must_stop,
         max_t,

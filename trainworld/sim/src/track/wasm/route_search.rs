@@ -50,8 +50,8 @@ struct StopSearches {
 
 impl StopSearches {
     fn find(&mut self, net: &Network, (from, to, arrived, want, tram, ends): HopKey) -> Option<(Vec<PathEntry>, u8)> {
-        // (T-4929: a hop through waypoints is no first arrival from `from`)
-        if ends.vias[0].is_some() {
+        // (T-4929: a hop through waypoints or with a required leave side bypasses the unconstrained `PathTree`)
+        if ends.vias[0].is_some() || ends.from_side.is_some() {
             return net.find_hop(from, to, arrived, want, tram, ends);
         }
         let key = (from, arrived, tram, ends.from, ends.line);
@@ -207,7 +207,10 @@ fn route_plain_memo(net: &Network, stops: &[u32], memo: &mut HopMemo, rules: Sto
     let closes = stops.len() >= 3 && stops[0] == stops[stops.len() - 1];
     for (k, w) in stops.windows(2).enumerate() {
         let arrived = Arrived::after(&path);
-        let ends = HopEnds::of(rules, w[0], w[1], k, path.is_empty());
+        let mut ends = HopEnds::of(rules, w[0], w[1], k, path.is_empty());
+        if path.is_empty() {
+            ends.from_side = net.hop_from_side(stops, k, rules, closes);
+        }
         let want = if closes && k + 2 == stops.len() { net.carry_on_side(&path) } else { None };
         let hop = if let Some(side) = want {
             // T-4772: the closing hop arrives on the platform the loop leaves from (`Network::closing_hop`)
