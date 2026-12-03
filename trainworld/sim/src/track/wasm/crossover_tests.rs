@@ -2822,3 +2822,146 @@ fn t5260_manual_crossover_next_to_island_station_across_end_nodes_and_tapers() {
     assert!(d.w.net.is_crossover_single(singles(&d)[0]));
     assert_eq!(overlap_count(&d), 0);
 }
+
+/// T-5228: a short-turning line on a third-track bay at a through station lays its crossovers cleanly without
+/// splitting an existing crossover host, and a line turning in-place on a two-way middle track lays no bogus crossovers.
+#[test]
+fn t5228_third_track_bay_turnback_at_through_station() {
+    // 1. 3-track corridor [WB, Two-way, EB]: N1 through on outer tracks, N short-turning on middle two-way track.
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 3, false), 0, "{}", a.issues());
+    let e0 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let mid_key = a.w.net.edge_recs[e0 as usize].recs()[1].key;
+    assert_eq!(a.add_station(3, e0, 400.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e0, 1200.0, 0.0, 120, "Fulton".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e0, 2000.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, f, es) = (node_near(&a, 400.0), node_near(&a, 1200.0), node_near(&a, 2000.0));
+    assert_eq!(a.add_station_platform(w, mid_key, 1.0, 3, 3), 0, "mid plat W: {}", a.issues());
+    assert_eq!(a.add_station_platform(f, mid_key, 1.0, 3, 3), 0, "mid plat F: {}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let n1 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(n1, &[w, f, es], 4, 2, 0, 30.0, 180.0, 0, 0, "N1".into()), 0, "{}", a.issues());
+    a.finalize_line_crossovers(n1);
+    assert_eq!(singles(&a).len(), 2, "N1 lays only its two terminus crossovers");
+
+    let n = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(n, &[], 4, 2, 0, 30.0, 180.0, 0, 0, "N".into()), 0, "{}", a.issues());
+    // Pin N to the middle two-way track at both W and Fulton so it runs entirely on the two-way bay track.
+    assert_eq!(a.set_line_exact(n, true), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(n, w, 0, mid_key as u32), 0, "{}", a.issues());
+    assert_eq!(a.platform_stop(n, f, 0, mid_key as u32), 0, "{}", a.issues());
+    a.finalize_line_crossovers(n);
+    assert!(!a.line_broken(n));
+    let fwd = a.w.net.line_path(n).to_vec();
+    let (_, back) = a.w.net.back_run(n).expect("N return run");
+    assert_eq!(crate::track::net::path_key(*fwd.last().unwrap()), mid_key, "N arrives at Fulton on middle two-way track");
+    assert_eq!(crate::track::net::path_key(back[0]), mid_key, "N departs Fulton on middle two-way track");
+    assert!(a.w.net.turn_ok(*fwd.last().unwrap(), back[0]), "N turns in-place on middle two-way track at Fulton");
+    assert_eq!(singles(&a).len(), 2, "two-way bay turnback must not lay bogus crossovers: {:?}", singles(&a));
+
+    // 2. 2-track corridor + Add a track on Fulton's piece (Fulton Complex: N1 through on tracks 1-2, N/N2 turning on 3rd-track bay).
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_cash(1e9);
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(3000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(b.add_station(3, eb, 400.0, 0.0, 120, "W".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, eb, 1500.0, 0.0, 120, "Fulton".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, eb, 2600.0, 0.0, 120, "E".into()), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let (wb, fb, eeb) = (node_near(&b, 400.0), node_near(&b, 1500.0), node_near(&b, 2600.0));
+    let bn1 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(bn1, &[wb, fb, eeb], 4, 2, 0, 30.0, 180.0, 0, 0, "N1".into()), 0, "{}", b.issues());
+    b.finalize_line_crossovers(bn1);
+
+    // Add a 3rd track on Fulton's segment (between N1's West and East crossovers) and add a platform on the new track.
+    let f_edge = b.w.net.anchor_of(fb).unwrap().0;
+    assert_eq!(b.add_track(&[f_edge], 1), 0, "add_track: {}", b.issues());
+    assert_eq!(b.construct_all(), 0, "construct 3rd track: {}", b.issues());
+    let f_edge_now = b.w.net.anchor_of(fb).unwrap().0;
+    let bay_key = b.w.net.edge_recs[f_edge_now as usize].recs()[0].key;
+    assert_eq!(b.add_station_platform(fb, bay_key, -1.0, 3, 3), 0, "add bay platform: {}", b.issues());
+    assert_eq!(b.construct_all(), 0, "construct bay platform: {}", b.issues());
+
+    let bn = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(bn, &[wb, fb], 4, 2, 0, 30.0, 180.0, 0, 0, "N".into()), 0, "{}", b.issues());
+    b.finalize_line_crossovers(bn);
+    assert_eq!(singles(&b).len(), 3, "N1 (2) + N initial turnback (1)");
+
+    // Move N onto the 3rd-track bay via Exact Stops.
+    assert_eq!(b.set_line_exact(bn, true), 0, "exact N: {}", b.issues());
+    assert_eq!(b.platform_stop(bn, fb, 0, bay_key as u32), 0, "move N to bay: {} ({})", b.issues(), b.issue_kinds());
+    b.finalize_line_crossovers(bn);
+    assert!(!b.line_broken(bn), "N must not be broken on bay");
+    assert!(!b.line_broken(bn1), "N1 must stay intact on tracks 1-2");
+    let bn_fwd = b.w.net.line_path(bn).to_vec();
+    let (_, bn_back) = b.w.net.back_run(bn).expect("N return run from bay");
+    assert_eq!(crate::track::net::path_key(*bn_fwd.last().unwrap()), bay_key, "N arrives at Fulton on bay track");
+    assert_eq!(crate::track::net::path_key(bn_back[0]), bay_key, "N departs Fulton from bay track");
+    assert!(b.w.net.turn_ok(*bn_fwd.last().unwrap(), bn_back[0]), "N physically reverses on bay track");
+
+    // Every crossover single must still have an intact single host piece between its endpoints (none split!).
+    for xo in singles(&b) {
+        assert!(b.w.net.edge_built[xo as usize], "crossover {xo} must be built after finalize");
+        assert!(b.crossover_host_piece(xo).is_some(), "crossover {xo} must not have its host split");
+    }
+    let xo_after_n = singles(&b).len();
+
+    // Second short-turning line N2 pinned to the same bay reuses the bay crossovers cleanly.
+    let bn2 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(bn2, &[wb, fb], 4, 2, 0, 30.0, 180.0, 0, 0, "N2".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_exact(bn2, true), 0, "exact N2: {}", b.issues());
+    assert_eq!(b.platform_stop(bn2, fb, 0, bay_key as u32), 0, "move N2 to bay: {}", b.issues());
+    b.finalize_line_crossovers(bn2);
+    assert!(!b.line_broken(bn2));
+    assert_eq!(singles(&b).len(), xo_after_n, "N2 reuses N's bay crossovers without adding extras");
+
+    // 3. Way B: 3-track corridor narrowed to 2-track east of Fulton (middle track deleted between Fulton and E),
+    // N1 through on outer tracks, N and N2 short-turning from W onto Fulton's middle 3rd-track bay.
+    let mut c = api();
+    c.set_auto_crossovers(true);
+    c.set_cash(1e9);
+    assert_eq!(c.add_route(&[free(0.0, 0.0), free(2800.0, 0.0)].concat(), &[], 3, false), 0, "{}", c.issues());
+    let ec = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    let mid_key_c = c.w.net.edge_recs[ec as usize].recs()[1].key;
+    assert_eq!(c.add_station(3, ec, 400.0, 0.0, 120, "W".into()), 0, "{}", c.issues());
+    assert_eq!(c.add_station(3, ec, 1400.0, 0.0, 120, "Fulton".into()), 0, "{}", c.issues());
+    assert_eq!(c.add_station(3, ec, 2400.0, 0.0, 120, "E".into()), 0, "{}", c.issues());
+    let (wc, fc, eec) = (node_near(&c, 400.0), node_near(&c, 1400.0), node_near(&c, 2400.0));
+    assert_eq!(c.add_station_platform(fc, mid_key_c, 1.0, 3, 3), 0, "mid plat Fulton: {}", c.issues());
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    // Narrow Fulton..E (part 2) to 2 tracks by deleting the middle track (slot 1).
+    let ec_now = c.w.net.anchor_of(fc).unwrap().0;
+    assert_eq!(c.delete_track_parts(&[ec_now], &[1], &[2]), 0, "narrow Fulton..E: {}", c.issues());
+    let cn1 = c.new_line_id();
+    assert_eq!(c.set_line_with_trains(cn1, &[wc, fc, eec], 4, 2, 0, 30.0, 180.0, 0, 0, "N1".into()), 0, "{}", c.issues());
+    c.finalize_line_crossovers(cn1);
+    let cn = c.new_line_id();
+    assert_eq!(c.set_line_with_trains(cn, &[wc, fc], 4, 2, 0, 30.0, 180.0, 0, 0, "N".into()), 0, "{}", c.issues());
+    c.finalize_line_crossovers(cn);
+    // Move N onto Fulton's middle bay track via Exact Stops (N still uses outer tracks at W).
+    assert_eq!(c.set_line_exact(cn, true), 0, "exact N (Way B): {}", c.issues());
+    assert_eq!(c.platform_stop(cn, fc, 0, mid_key_c as u32), 0, "move N to middle bay: {} ({})", c.issues(), c.issue_kinds());
+    c.finalize_line_crossovers(cn);
+    assert!(!c.line_broken(cn), "N must not be broken on Way B bay");
+    assert!(!c.line_broken(cn1), "N1 must stay intact on Way B outer tracks");
+    let cn_fwd = c.w.net.line_path(cn).to_vec();
+    let (_, cn_back) = c.w.net.back_run(cn).expect("N return run from Way B bay");
+    assert_eq!(crate::track::net::path_key(*cn_fwd.last().unwrap()), mid_key_c, "N arrives at Fulton on middle bay");
+    assert_eq!(crate::track::net::path_key(cn_back[0]), mid_key_c, "N departs Fulton on middle bay");
+    assert!(c.w.net.turn_ok(*cn_fwd.last().unwrap(), cn_back[0]), "N turns in-place on Way B middle bay");
+    for xo in singles(&c) {
+        assert!(c.w.net.edge_built[xo as usize], "Way B crossover {xo} must be built after finalize");
+        assert!(c.crossover_host_piece(xo).is_some(), "Way B crossover {xo} must not have its host split");
+    }
+    let xo_after_cn = singles(&c).len();
+    let cn2 = c.new_line_id();
+    assert_eq!(c.set_line_with_trains(cn2, &[wc, fc], 4, 2, 0, 30.0, 180.0, 0, 0, "N2".into()), 0, "{}", c.issues());
+    assert_eq!(c.set_line_exact(cn2, true), 0, "exact N2 (Way B): {}", c.issues());
+    assert_eq!(c.platform_stop(cn2, fc, 0, mid_key_c as u32), 0, "move N2 to middle bay: {}", c.issues());
+    c.finalize_line_crossovers(cn2);
+    assert!(!c.line_broken(cn2));
+    assert_eq!(singles(&c).len(), xo_after_cn, "Way B N2 reuses N's bay crossovers without adding extras");
+}
