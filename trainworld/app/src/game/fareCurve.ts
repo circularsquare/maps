@@ -234,8 +234,9 @@ const cents = (v: number) => Math.round(v * 100) / 100;
  * reads back as typed */
 const fine = (v: number) => Math.round(v * 1e4) / 1e4;
 
-/** T-3739: the most points a curve has (the base fare's included). */
-export const MAX_NODES = 12;
+/** T-3739: the most points a curve has (the base fare's included). A UI limit only: saves keep the
+ * list as it is and the sim takes any count (T-5335). */
+export const MAX_NODES = 50;
 /** Whether a curve is other than the Money tab's three points: set in the Advanced fares panel. */
 export const isCustomCurve = (nodes: readonly FareNode[]): boolean => nodes.length !== NODE_KM.length;
 

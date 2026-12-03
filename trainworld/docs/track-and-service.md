@@ -2540,7 +2540,7 @@ money: it pays, and the cash may go below zero (the cash is not shown; docs/ui-p
   and only it and the Money tab's cash, Today column and History re-render. The fare for a trip
   follows one curve of trip length for the network, set in the Money tab [T-883, T-1112, T-1143,
   `app/src/game/fareCurve.ts`]: straight stretches through the player's nodes, carried on
-  past the last at its slope: three in the Money tab, 1 to `MAX_NODES` 12 set in the Advanced fares panel
+  past the last at its slope: three in the Money tab, 1 to `MAX_NODES` 50 set in the Advanced fares panel
   (T-3739; one node is a flat fare, a step is two nodes 0.1 km apart, `NODE_GAP_KM`). The first node is the
   base fare at 0 km; each later one is farther and
   never cheaper, so no fare is below the base or falls with distance, and none (nor the transfer fare)
