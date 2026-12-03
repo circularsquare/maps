@@ -3234,3 +3234,87 @@ fn t5350_terminal_upgrade_two_way_scissors_and_both_platforms_invariant() {
         assert_eq!(picture_line_platforms(&a, op, l), 1, "1-platform station shows only its 1 platform");
     }
 }
+
+/// T-5348: unified turnback invariant across existing-crossover shapes:
+/// (1) an existing arrival-side trailing or facing crossover whose stub is still one-way is reused (stub upgraded to
+///     `way = 3`) so the line turns back there instead of running past an intermediate station to a distant turnback;
+/// (2) when no crossover fits within `TURNBACK_REACH_M` on the arrival side, an existing crossover slightly farther
+///     along the same stretch (with no intermediate station between) is reused rather than falling back to a distant
+///     turnback past intermediate stations.
+#[test]
+fn t5348_nearby_crossover_turnback_invariant() {
+    use crate::track::net::path_edge;
+
+    // 1. Existing arrival-side crossover (both trailing and facing) with one-way stub + intermediate station beyond.
+    for (label, y0, y1) in [("trailing", -2.0, 2.0), ("facing", 2.0, -2.0)] {
+        let mut a = api();
+        a.set_auto_crossovers(true);
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{label}: {}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station(3, e, 500.0, 0.0, 120, "A".into()), 0, "{label}: {}", a.issues());
+        assert_eq!(a.add_station(3, e, 2000.0, 0.0, 120, "B".into()), 0, "{label}: {}", a.issues());
+        assert_eq!(a.add_station(3, e, 2600.0, 0.0, 120, "C".into()), 0, "{label}: {}", a.issues());
+        let (na, nb, nc) = (node_near(&a, 500.0), node_near(&a, 2000.0), node_near(&a, 2600.0));
+        // Manually draw a crossover on B's arrival side (1750..1860); its stub to B remains one-way.
+        a.set_route_join(&[1750.0, y0, 1860.0, y1]);
+        assert_eq!(a.add_route(&[on(e, 1750.0, y0), on(e, 1860.0, y1)].concat(), &[], 1, false), 0, "{label}: {}", a.issues());
+        let existing_xo = singles(&a)[0];
+
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{label}: {}", a.issues());
+        assert!(!a.line_broken(l), "{label}");
+        let xos = singles(&a);
+        assert_eq!(xos.len(), 2, "{label}: should reuse existing crossover at B (+ 1 at A), got {xos:?}");
+        assert!(xos.contains(&existing_xo), "{label}: existing crossover kept");
+        let fwd = a.w.net.line_path(l).to_vec();
+        let back = a.w.net.back_path(l).expect("return path");
+        let uses_xo = fwd.iter().chain(&back).any(|&p| path_edge(p) == existing_xo);
+        assert!(uses_xo, "{label}: line must traverse the existing nearby crossover");
+        let passes_c = fwd.iter().chain(&back).any(|&p| {
+            let (u, v) = a.w.net.path_nodes(p);
+            u == nc || v == nc
+        });
+        assert!(!passes_c, "{label}: line must not run past intermediate station C when nearby crossover works");
+        let (p0, plast) = (*fwd.first().unwrap(), *fwd.last().unwrap());
+        let (b0, blast) = (*back.first().unwrap(), *back.last().unwrap());
+        assert!(a.w.net.move_ok(plast, b0) || a.w.net.turn_ok(plast, b0), "{label}: continuous B turnback");
+        assert!(a.w.net.move_ok(blast, p0) || a.w.net.turn_ok(blast, p0), "{label}: continuous A turnback");
+    }
+
+    // 2. Arrival side blocked within TURNBACK_REACH_M (tight branch turnout near B), while an existing crossover sits
+    //    just beyond 200 m (before any station) on B's arrival side: reuse it instead of running past C to bare end.
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_cash(1e9);
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let e = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(b.add_station(3, e, 400.0, 0.0, 120, "A".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, e, 2000.0, 0.0, 120, "B".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, e, 2130.0, 0.0, 120, "C".into()), 0, "{}", b.issues());
+    let (na, nb, nc) = (node_near(&b, 400.0), node_near(&b, 2000.0), node_near(&b, 2130.0));
+    // Existing crossover 320 m before B (1520..1620), plus a branch turnout at x=1920 blocking the 200 m window.
+    b.set_route_join(&[1520.0, -2.0, 1620.0, 2.0]);
+    assert_eq!(b.add_route(&[on(e, 1520.0, -2.0), on(e, 1620.0, 2.0)].concat(), &[], 1, false), 0, "{}", b.issues());
+    let far_arr_xo = singles(&b)[0];
+    let e_b = b.w.net.anchor_of(nb).unwrap().0;
+    assert_eq!(b.add_route(&[on(e_b, 1930.0, 0.0), free(1930.0, -400.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+
+    let l = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+    assert!(!b.line_broken(l));
+    let fwd = b.w.net.line_path(l).to_vec();
+    let back = b.w.net.back_path(l).expect("return path");
+    assert!(
+        fwd.iter().chain(&back).any(|&p| path_edge(p) == far_arr_xo),
+        "line should reuse the existing crossover {far_arr_xo} at 320 m across the branch (singles={:?}, fwd_edges={:?}, back_edges={:?})",
+        singles(&b),
+        fwd.iter().map(|&p| path_edge(p)).collect::<Vec<_>>(),
+        back.iter().map(|&p| path_edge(p)).collect::<Vec<_>>(),
+    );
+    let passes_c = fwd.iter().chain(&back).any(|&p| {
+        let (u, v) = b.w.net.path_nodes(p);
+        u == nc || v == nc
+    });
+    assert!(!passes_c, "line must not run past intermediate station C");
+}

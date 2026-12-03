@@ -1964,3 +1964,89 @@ fn t5393_exact_loop_closure_by_node_only() {
     assert_eq!(t2.w.net.line_stops(l2), &[m1, m2, m3, m1]);
     assert!(!t2.w.net.line_path(l2).is_empty(), "re-closed loop still routes after remove_station");
 }
+
+/// T-5348: (1) adding a platform that an open line's return run (`back_run`) already traverses succeeds in both
+/// non-exact and exact modes without returning `LinePath` ("No route to this platform");
+/// (2) `platform_reach` (`can_platform_stop`) matches `platform_stop` across all unstopped platforms of a corridor,
+/// never lighting a circle as clickable (`Ok`) that then refuses on click.
+#[test]
+fn t5348_passed_through_return_platform_and_reach_parity() {
+    use super::draw::TEMPLATE_SIDE;
+
+    for exact in [false, true] {
+        let mut t = api();
+        t.set_auto_crossovers(true);
+        t.set_cash(1e9);
+        assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3200.0, 0.0, 0.0], &[], 2, false), 0, "exact={exact}: {}", t.issues());
+        let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+        // A at 400, B at 1000, C at 1130 (10 m gap from B), D at 1260 (10 m gap from C), E at 2500.
+        // L1 turns back at E; L2 stops at [A, C] and turns back via distant E (so L2's return run passes D on the return track).
+        for (x, name) in [(400.0, "A"), (1000.0, "B"), (1130.0, "C"), (1260.0, "D"), (2500.0, "E")] {
+            assert_eq!(t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 2, x, 0.0), 0, "exact={exact} {name}: {}", t.issues());
+        }
+        let st = |api: &TrackApi, name: &str| {
+            (0..api.w.net.node_count() as u32)
+                .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
+                .unwrap()
+        };
+        let (na, nb, nc, nd, ne) = (st(&t, "A"), st(&t, "B"), st(&t, "C"), st(&t, "D"), st(&t, "E"));
+        let l1 = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l1, &[na, ne], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "exact={exact}: {}", t.issues());
+        let l2 = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "exact={exact}: {}", t.issues());
+        if exact {
+            assert_eq!(t.set_line_exact(l2, true), 0, "{}", t.issues());
+        }
+        let (_, ret_path) = t.w.net.back_run(l2).expect("L2 has a return run");
+        // Find the return-direction platform (side, place) at D that `ret_path` literally passes through.
+        let mut d_ret_plat: Option<(u8, u8)> = None;
+        for &pe in &ret_path {
+            let (_, to) = t.w.net.path_nodes(pe);
+            if to == nd {
+                if let (Some(side), Some(tr)) = (t.w.net.arrive_side(pe), t.w.net.track_of(pe)) {
+                    if let Some(place) = t.w.net.arrive_place(nd, side, tr) {
+                        // Prefer the return-bound pass (side heading back toward A, i.e., side == 1 on eastbound->westbound).
+                        d_ret_plat = Some((side, place));
+                    }
+                }
+            }
+        }
+        let (ret_side, ret_place) = d_ret_plat.expect("L2 return run must pass through D");
+
+        // 1. Hover/click parity across all unstopped platforms of B, D, E before mutating (`why == 1` is `PlatReach::Ok`).
+        for &station in &[nb, nd, ne] {
+            let reach = t.platform_reach(l2, station);
+            let rows: Vec<(u8, u32, u32)> = reach.chunks_exact(5).map(|r| (r[0] as u8, r[1] as u32, r[2] as u32)).collect();
+            for (side, place, why) in rows {
+                let res = t.platform_stop(l2, station, side as u32, place);
+                if why == 1 {
+                    assert_eq!(res, 0, "exact={exact} st={station} side={side} place={place}: platform_reach said Ok, but platform_stop failed: {}", t.issues());
+                    assert_eq!(t.undo(), 0, "undo after parity check");
+                } else {
+                    assert_ne!(res, 0, "exact={exact} st={station} side={side} place={place}: platform_reach said {why}, but platform_stop succeeded");
+                }
+            }
+        }
+
+        // 2. Clicking the passed-through return platform at D must be reported Ok (`1`) and succeed!
+        let reach_d = t.platform_reach(l2, nd);
+        let d_why = reach_d
+            .chunks_exact(5)
+            .find(|r| r[0] as u8 == ret_side && r[1] as u8 == ret_place)
+            .map(|r| r[2] as u32);
+        assert_eq!(d_why, Some(1), "exact={exact}: passed-through return platform at D must report Ok (1) in platform_reach");
+        assert_eq!(t.platform_stop(l2, nd, ret_side as u32, ret_place as u32), 0, "exact={exact}: {}", t.issues());
+        assert!(!t.line_broken(l2), "exact={exact}: line runs after adding passed-through return platform at D");
+        let (ret_stops, _) = t.w.net.back_run(l2).unwrap_or_else(|| {
+            panic!(
+                "exact={exact}: return run after adding D (stops={:?}, path_len={}, ex={:?}, line_back={}, kept_back={})",
+                t.w.net.line_stops(l2),
+                t.w.net.line_path(l2).len(),
+                t.w.net.line_exact_stops(l2),
+                t.w.net.line_back[l2 as usize].is_some(),
+                t.w.net.kept_back(l2).is_some(),
+            )
+        });
+        assert!(ret_stops.contains(&nd), "exact={exact}: return run now stops at D: {ret_stops:?}");
+    }
+}

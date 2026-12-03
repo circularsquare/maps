@@ -175,8 +175,13 @@ impl TrackApi {
         if !on && !d.hand && (drop_asym || super::legs::straightened(&self.w.net, id).is_some()) {
             d.hand = true;
         }
+        // Turning exact mode on freezes the line's current runs; keep any live `line_back` alongside `Op::Line`
+        // (since `Op::Line` clears `line_back` whenever `exact_stops` changes).
+        let kept_back = on.then(|| self.w.net.kept_back(id).cloned()).flatten();
         if drop_asym {
             self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: None }]))
+        } else if let Some(back) = kept_back {
+            self.run(Op::Batch(vec![Op::Line { id, data: Some(d) }, Op::Back { id, back: Some(back) }]))
         } else {
             self.run(Op::Line { id, data: Some(d) })
         }

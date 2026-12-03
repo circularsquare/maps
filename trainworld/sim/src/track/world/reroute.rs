@@ -404,15 +404,24 @@ impl TrackWorld {
             };
             (net.move_ok(plast, b0) || net.turn_ok(plast, b0)) && (net.move_ok(blast, p0) || net.turn_ok(blast, p0))
         };
+        let valid_match = |b_stops: &[u32], b_path: &[PathEntry]| -> bool {
+            if b_path.is_empty() {
+                return false;
+            }
+            let nodes: Vec<u32> = std::iter::once(net.path_nodes(b_path[0]).0)
+                .chain(b_path.iter().map(|&p| net.path_nodes(p).1))
+                .collect();
+            net.match_run(&nodes, b_stops, &net.stop_reversals(b_path), rules, b_path).is_some()
+        };
         if !continuous(&kept.path) {
             return false;
         }
         let cand_cont = match cand {
-            Some(b) => continuous(&b.path),
+            Some(b) => continuous(&b.path) && valid_match(&b.stops, &b.path),
             None => net
                 .partner_back(stops, path, rules, net.line_picks(l))
                 .ok()
-                .is_some_and(|(_, b)| continuous(&b)),
+                .is_some_and(|(s, b)| continuous(&b) && valid_match(&s, &b)),
         };
         if cand_cont {
             return false;
@@ -422,8 +431,7 @@ impl TrackWorld {
         {
             return false;
         }
-        let sn = net.stop_nodes_for(&kept.path, &kept.stops);
-        net.match_run(&sn.nodes, &kept.stops, &net.stop_turns(&sn, &kept.path), rules, &kept.path).is_some()
+        valid_match(&kept.stops, &kept.path)
     }
 
     /// Lines directly touched by `t`/`der` (without the global `back_watch` scan).

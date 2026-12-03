@@ -647,14 +647,87 @@ impl TrackApi {
         ops
     }
 
-    /// T-5195, T-5237: read-only dry-run of `platform_stop` via `plan_platform_click`, restoring `self.crossover_offer`.
+    /// T-5195, T-5237, T-5348: read-only dry-run of `platform_stop` via `plan_platform_click` plus turnback/route
+    /// validation (`validate_line_turnbacks_dry`), restoring `self.crossover_offer`.
     fn can_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, shared_memo: &mut HopMemo, shared_relaxed: &mut RelaxedMemo) -> PlatReach {
         let saved_offer = self.crossover_offer.take();
-        let (plan, _) = self.plan_platform_click(id, station, side.min(ONLY), place, true, shared_memo, shared_relaxed);
-        self.crossover_offer = saved_offer;
-        match plan {
+        let (plan, pre_ops) = self.plan_platform_click(id, station, side.min(ONLY), place, true, shared_memo, shared_relaxed);
+        let reach = match plan {
             PlatformClickPlan::Refuse { reach, .. } => reach,
+            PlatformClickPlan::Edit { data, extra, pick, req_side, force, offer_on_fail } => {
+                self.dry_run_platform_edit(id, data, extra, pick, req_side, force, offer_on_fail, pre_ops)
+            }
+            PlatformClickPlan::Offer => self.dry_run_crossover_offer(pre_ops),
             _ => PlatReach::Ok,
+        };
+        self.crossover_offer = saved_offer;
+        reach
+    }
+
+    /// T-5348: mirror `finish_placer(PlacerOutcome::Offer)` without mutating world state, validating auto-applied
+    /// offers through `validate_crossover_offer_dry` so hover reach agrees with `platform_stop`.
+    fn dry_run_crossover_offer(&mut self, pre_ops: Vec<Op>) -> PlatReach {
+        if let Some(offer) = self.crossover_offer.as_mut() {
+            offer.pre_ops = pre_ops;
+        }
+        let tb_only = self.crossover_offer.as_ref().is_some_and(|o| o.specs.is_empty() && !o.turnbacks.is_empty());
+        if self.auto_crossovers || (tb_only && self.turnbacks_enabled()) {
+            match self.validate_crossover_offer_dry() {
+                Ok(()) => PlatReach::Ok,
+                Err(Issue::NoRoomForCrossovers { from, to, .. }) => PlatReach::NoRoom(from, to),
+                Err(Issue::TramTrack { .. }) => PlatReach::Tram,
+                Err(_) => PlatReach::NoRoute,
+            }
+        } else {
+            PlatReach::Ok
+        }
+    }
+
+    /// T-5348: mirror `run_line_or_offer_pre` / `run_line_turnbacks_pre` without mutating world state, so a platform
+    /// circle only reports `PlatReach::Ok` when clicking it will actually succeed (or offer crossovers).
+    #[allow(clippy::too_many_arguments)]
+    fn dry_run_platform_edit(
+        &mut self,
+        id: u32,
+        d: LineData,
+        extra: Option<Op>,
+        pick: Option<(u32, u8, u8)>,
+        req_side: Option<(u32, u8)>,
+        force: Option<(u32, bool)>,
+        offer_on_fail: bool,
+        pre_ops: Vec<Op>,
+    ) -> PlatReach {
+        let drop_back = matches!(extra, Some(Op::Back { .. }));
+        let d_backup = d.clone();
+        match self.validate_line_turnbacks_dry(id, d, extra, pre_ops.clone(), false) {
+            Ok(()) => PlatReach::Ok,
+            Err(Issue::NoRoomForCrossovers { from, to, .. }) => PlatReach::NoRoom(from, to),
+            Err(Issue::TramTrack { .. }) => PlatReach::Tram,
+            Err(Issue::OneTrackStop { .. } | Issue::NoWayBack { .. }) if offer_on_fail => {
+                let pre_inv = if pre_ops.is_empty() {
+                    None
+                } else {
+                    self.w.sketch(Op::Batch(pre_ops.clone()), false).ok()
+                };
+                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
+                    id,
+                    data: d_backup,
+                    pick,
+                    req_side,
+                    force,
+                    drop_back,
+                    allow_dup: false,
+                });
+                if let Some(inv) = pre_inv {
+                    self.w.unsketch(inv);
+                }
+                match outcome {
+                    crossovers::PlacerOutcome::Offer => self.dry_run_crossover_offer(pre_ops),
+                    crossovers::PlacerOutcome::NoRoom { from, to } => PlatReach::NoRoom(from, to),
+                    crossovers::PlacerOutcome::Unreachable => PlatReach::NoRoute,
+                }
+            }
+            Err(_) => PlatReach::NoRoute,
         }
     }
 
@@ -860,6 +933,20 @@ impl TrackApi {
         r_memo: &mut RelaxedMemo,
     ) -> PlatformClickPlan {
         let req_side = side.filter(|&w| w < 2).map(|w| (station, w));
+        // T-5348: when the player clicks a specific directional platform that the line's return run already traverses
+        // (0 m detour), add it directly to the return run rather than detouring the forward run to reach that side.
+        if side.is_some_and(|w| w < 2) {
+            if let Some((d, back_op)) = try_add_return_platform(&self.w.net, id, before, station, side, pick) {
+                return PlatformClickPlan::Edit {
+                    data: d,
+                    extra: Some(back_op),
+                    pick: pick.map(|(s, p)| (station, s, p)),
+                    req_side,
+                    force,
+                    offer_on_fail: false,
+                };
+            }
+        }
         match try_add_platform(&self.w.net, id, before, station, side, force, pick, memo) {
             Ok(d) => PlatformClickPlan::Edit {
                 data: d,
@@ -870,6 +957,18 @@ impl TrackApi {
                 offer_on_fail: true,
             },
             Err(no_insert) => {
+                // T-5348: if the line's return run already traverses `(station, side, pick)`, accept it on the return
+                // run (`exact_stops[1]` / `Op::Back`) without forcing a forward detour or refusing with `LinePath`.
+                if let Some((d, back_op)) = try_add_return_platform(&self.w.net, id, before, station, side, pick) {
+                    return PlatformClickPlan::Edit {
+                        data: d,
+                        extra: Some(back_op),
+                        pick: pick.map(|(s, p)| (station, s, p)),
+                        req_side,
+                        force,
+                        offer_on_fail: false,
+                    };
+                }
                 if no_insert && self.train_kept_off(&before.stops, station) {
                     return PlatformClickPlan::Refuse { reach: PlatReach::Tram, no_insert: false, issue: None };
                 }
@@ -1358,6 +1457,117 @@ fn try_add_platform(net: &Network, id: u32, before: &LineData, station: u32, sid
         return Ok(d);
     }
     Err(last_no_insert)
+}
+
+/// T-5348: when an open line's current return run (`back_run`) already passes through `(station, side, pick)` between
+/// two return stops, insert `station` into the return run (`exact_stops[1]` for exact lines, or an interior one-way
+/// stop in `d.stops` + `d.ones` for non-exact lines) while keeping both `d.path` and `ret_path` intact.
+fn try_add_return_platform(
+    net: &Network,
+    id: u32,
+    before: &LineData,
+    station: u32,
+    side: Option<u8>,
+    pick: Option<(u8, u8)>,
+) -> Option<(LineData, Op)> {
+    if before.one_way
+        || closed(&before.stops)
+        || before.stops.len() < 2
+        || before.path.is_empty()
+        || !net.node_ok(station)
+        || net.platform_len(station) == 0
+        || net.is_port(station)
+    {
+        return None;
+    }
+    if !net.stops_tram(&before.stops) && !net.path_tram(&before.path) && net.tram_stop(station) {
+        return None;
+    }
+    let (ret_stops, ret_path) = net.back_run(id)?;
+    if ret_stops.len() < 2 || ret_path.is_empty() {
+        return None;
+    }
+    let sn = net.stop_nodes_for(&ret_path, &ret_stops);
+    let turns = net.stop_turns(&sn, &ret_path);
+    let (at, _) = net.match_run(&sn.nodes, &ret_stops, &turns, before.rules(id).for_run(1), &sn.arr)?;
+    let req_side = side.filter(|&w| w < 2);
+    let mut found: Option<(usize, usize)> = None;
+    for idx in 1..sn.nodes.len().saturating_sub(1) {
+        if sn.nodes[idx] != station {
+            continue;
+        }
+        let arr = sn.arr[idx - 1];
+        if req_side.is_some_and(|w| net.arrive_side(arr) != Some(w)) {
+            continue;
+        }
+        if net.by_track(station) && !net.track_of(arr).is_some_and(|t| net.platform_on_as(station, t, true).is_some()) {
+            continue;
+        }
+        if let Some((ps, pp)) = pick {
+            let ok = net.arrive_side(arr) == Some(ps)
+                && net.track_of(arr).and_then(|t| net.arrive_place(station, ps, t)) == Some(pp);
+            if !ok {
+                continue;
+            }
+        }
+        if let Some(k) = (0..ret_stops.len() - 1).find(|&k| at[k] < idx && idx < at[k + 1]) {
+            if ret_stops[k] != station && ret_stops[k + 1] != station {
+                found = Some((k, idx));
+                break;
+            }
+        }
+    }
+    let (k, idx) = found?;
+    let arr = sn.arr[idx - 1];
+    let actual_side = req_side.or_else(|| net.arrive_side(arr)).unwrap_or(ONLY);
+    let place_opt = pick
+        .map(|(_, p)| p)
+        .or_else(|| {
+            (actual_side < 2 && net.by_track(station))
+                .then(|| net.track_of(arr).and_then(|t| net.arrive_place(station, actual_side, t)))
+                .flatten()
+        });
+    let mut d = before.clone();
+    let mut new_ret_stops = ret_stops.clone();
+    new_ret_stops.insert(k + 1, station);
+    if d.exact {
+        if d.exact_stops[0].is_empty() && d.exact_stops[1].is_empty() {
+            d.exact_stops = net.derive_exact_stops_for_data(id, before);
+        }
+        if d.exact_stops[1].len() != ret_stops.len() {
+            d.exact_stops[1] = net.derive_run_exact_stops(&ret_stops, &ret_path, before.rules(id).for_run(1));
+        }
+        if k + 1 > d.exact_stops[1].len() {
+            return None;
+        }
+        d.exact_stops[1].insert(k + 1, crate::track::net::ExactStop { node: station, side: actual_side, place: place_opt });
+        if crate::track::net::exact_stops_has_new_dup(net, &before.exact_stops, &d.exact_stops) {
+            return None;
+        }
+        net.match_run(&sn.nodes, &new_ret_stops, &turns, d.rules(id).for_run(1), &sn.arr)?;
+    } else {
+        d.ones.retain(|x| x.0 != station);
+        if actual_side < 2 {
+            d.ones.push((station, actual_side));
+        }
+        if let Some((ps, pp)) = pick {
+            d.plats.retain(|x| !(x.0 == station && x.1 == ps));
+            d.plats.push((station, ps, pp));
+        }
+        let fwd_slot = (d.stops.len() - 1).saturating_sub(k).clamp(1, d.stops.len() - 1);
+        if d.stops[fwd_slot - 1] == station || d.stops[fwd_slot] == station {
+            return None;
+        }
+        d.stops.insert(fwd_slot, station);
+        let fwd_sn = net.stop_nodes_for(&d.path, &d.stops);
+        net.match_run(&fwd_sn.nodes, &d.stops, &net.stop_turns(&fwd_sn, &d.path), d.rules(id), &fwd_sn.arr)?;
+        net.match_run(&sn.nodes, &new_ret_stops, &turns, d.rules(id).for_run(1), &sn.arr)?;
+    }
+    let back_op = Op::Back {
+        id,
+        back: Some(crate::track::net::RoutedBack { stops: new_ret_stops, path: ret_path }),
+    };
+    Some((d, back_op))
 }
 
 fn move_pick_cand(d0: &LineData, station: u32, side: u8, place: u8, on: bool, keep: bool) -> LineData {
