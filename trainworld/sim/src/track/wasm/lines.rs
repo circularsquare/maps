@@ -9,6 +9,19 @@ use crate::track::net::{app_entry, Extra};
 /// T-2987: the lowest speed limit a rail line can be given, km/h.
 const LINE_LIMIT_MIN: u32 = 40;
 
+/// T-5274: the way run 0 travels through stop `s` of a line with stops `stops` (from the stop before to the one
+/// after, a loop going on around its closing stop), not normalised; None where it has no length.
+fn stop_way(net: &crate::track::net::Network, stops: &[u32], s: u32) -> Option<[f64; 2]> {
+    let k = stops.iter().position(|&x| x == s)?;
+    let n = stops.len();
+    let looped = n >= 3 && stops[0] == stops[n - 1];
+    let prev = if k > 0 { stops[k - 1] } else if looped { stops[n - 2] } else { s };
+    let next = if k + 1 < n { stops[k + 1] } else if looped { stops[1] } else { s };
+    let (a, b) = (net.node_data(prev)?, net.node_data(next)?);
+    let h = [b.x - a.x, b.y - a.y];
+    (h[0] != 0.0 || h[1] != 0.0).then_some(h)
+}
+
 #[wasm_bindgen]
 impl TrackApi {
     // ---- lines
@@ -635,6 +648,62 @@ impl TrackApi {
             d.only.push((station, kind));
         }
         self.run(Op::Line { id, data: Some(d) })
+    }
+    /// T-5274: set direction `run` (0 or 1) of rail line `id`'s stop `station` to `kind` (0 both, `BOARD_ONLY`,
+    /// `ALIGHT_ONLY`), and the same on every other train or tram line stopping in the station's complex, in the
+    /// direction it travels most nearly the same way there (Anita 12-02: "applying to all lines that stop there").
+    /// One undoable edit, free; 1 when every line is so already. A one-way line whose matching direction is the one
+    /// it never runs is left alone; hidden twins follow their line. Refused for a bus or ferry line or a non-stop.
+    pub fn set_station_only(&mut self, id: u32, station: u32, run: u8, kind: u8) -> u32 {
+        use crate::track::net::{pack_only, unpack_only};
+        let net = &self.w.net;
+        let Some(d) = net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
+        if d.bus.is_some() || d.ferry.is_some() || run > 1 || kind > crate::track::net::ALIGHT_ONLY || !d.stops.contains(&station) {
+            return self.refuse(Issue::LinePath { line: id });
+        }
+        let Some(own) = stop_way(net, &d.stops, station) else { return self.refuse(Issue::LinePath { line: id }) };
+        let members = net.complex_of(station);
+        let mut ops = vec![];
+        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_share(l)) {
+            let at: Vec<u32> = if l == id { vec![station] } else { members.iter().copied().filter(|m| net.line_stops(l).contains(m)).collect() };
+            if at.is_empty() {
+                continue;
+            }
+            let Some(mut ld) = net.line_data(l) else { continue };
+            if ld.bus.is_some() || ld.ferry.is_some() {
+                continue;
+            }
+            let mut changed = false;
+            for s in at {
+                let Some(h) = stop_way(net, &ld.stops, s) else { continue };
+                let r = if l == id || own[0] * h[0] + own[1] * h[1] >= 0.0 { run } else { 1 - run };
+                if ld.one_way && r == 1 {
+                    continue;
+                }
+                let (k0, k1) = unpack_only(net.stop_only(l, s));
+                let packed = if r == 0 { pack_only(kind, k1) } else { pack_only(k0, kind) };
+                if packed == pack_only(k0, k1) {
+                    continue;
+                }
+                ld.only.retain(|x| x.0 != s);
+                if packed != 0 {
+                    ld.only.push((s, packed));
+                }
+                changed = true;
+            }
+            if changed {
+                ops.push(Op::Line { id: l, data: Some(ld) });
+            }
+        }
+        match ops.len() {
+            0 => {
+                self.money_short = None;
+                self.issues.clear();
+                1
+            }
+            1 => self.run(ops.pop().unwrap()),
+            _ => self.run(Op::Batch(ops)),
+        }
     }
     /// T-4013, T-4333: a line's boarding-only and disembarking-only stops, `[station, packed_kind]` pairs
     /// (`packed_kind = pack_only(run0, run1)`, each 2-bit half 0 both, 1 `BOARD_ONLY`, 2 `ALIGHT_ONLY`).

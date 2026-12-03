@@ -292,3 +292,34 @@ mod crossover_tests;
 mod exact_tests;
 #[path = "vias_tests.rs"]
 mod vias_tests;
+
+/// T-5274: boarding only at a station two lines stop at reaches both, each in the direction it runs that way, as one
+/// undoable edit; a line passing without stopping keeps none.
+#[test]
+fn t5274_station_only_reaches_every_line_stopping_there() {
+    use crate::track::net::{pack_only, ALIGHT_ONLY, BOARD_ONLY};
+    use crate::track::tests::{edge, headway_line, node, station, world};
+    let mut w = world();
+    let (a, b, c) = (node(&mut w, 0.0, 0.0, 0), node(&mut w, 3000.0, 0.0, 0), node(&mut w, 6000.0, 0.0, 0));
+    edge(&mut w, a, b, &[], 0).unwrap();
+    edge(&mut w, b, c, &[], 0).unwrap();
+    for n in [a, b, c] {
+        station(&mut w, n, 200);
+    }
+    let east = headway_line(&mut w, &[a, b, c], [6.0, 4.0, 2.0]);
+    let west = headway_line(&mut w, &[c, b], [6.0, 4.0, 2.0]);
+    let past = headway_line(&mut w, &[a, c], [6.0, 4.0, 2.0]);
+    let mut api = TrackApi::of_world(w);
+    assert_eq!(api.set_station_only(east, b, 0, BOARD_ONLY), 0, "{}", api.issues());
+    let net = &api.w.net;
+    assert_eq!(net.stop_only(east, b), pack_only(BOARD_ONLY, 0));
+    assert_eq!(net.stop_only(west, b), pack_only(0, BOARD_ONLY), "its run going east is run 1");
+    assert!(net.line_only(past).is_empty());
+    assert_eq!(api.set_station_only(west, b, 1, BOARD_ONLY), 1, "so already");
+    assert_eq!(api.set_station_only(west, b, 0, ALIGHT_ONLY), 0, "{}", api.issues());
+    assert_eq!(api.w.net.stop_only(east, b), pack_only(BOARD_ONLY, ALIGHT_ONLY), "the other direction keeps its own");
+    assert_eq!(api.w.net.stop_only(west, b), pack_only(ALIGHT_ONLY, BOARD_ONLY));
+    assert_eq!(api.undo(), 0);
+    assert_eq!(api.undo(), 0);
+    assert!(api.w.net.line_only(east).is_empty() && api.w.net.line_only(west).is_empty(), "one undo each");
+}

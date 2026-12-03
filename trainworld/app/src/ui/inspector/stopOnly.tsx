@@ -36,13 +36,15 @@ function HalfSvg({ side, kind }: { side: "left" | "right"; kind: 0 | StopOnly })
 
 /** T-4333: split stop circle with left and right halves following the driving side (`rightHand`).
  * In right-hand driving, going up the list is on the right and going down is on the left; left-hand flips them. */
-export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, onSet }: {
+export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, shared, onSet }: {
   packed: number;
   flip: boolean;
   oneWay?: boolean;
   editable: boolean;
   dirLabels: [string, string];
-  onSet: (packed: number) => void;
+  /** T-5274: a click sets every line stopping at the station, as the hover says */
+  shared?: boolean;
+  onSet: (packed: number, run: 0 | 1, kind: 0 | StopOnly) => void;
 }) {
   const rh = rightHand.value;
   const downRun: 0 | 1 = flip ? 1 : 0;
@@ -57,7 +59,7 @@ export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, onSet 
     const dir = dirLabels[run];
     const next = ((cur + 1) % 3) as 0 | StopOnly;
     const tip = editable
-      ? (cur ? `${t(ONLY_TIP[cur])} · ${dir}` : dir)
+      ? (cur ? `${t(ONLY_TIP[cur])} · ${dir}` : dir) + (shared ? "\n" + t("lineInspector.onlyAllLines") : "")
       : (cur ? t(ONLY_TIP[cur]) : dir);
     const tipMuted = editable
       ? t(ONLY_NEXT[cur])
@@ -68,7 +70,7 @@ export function SplitStopDot({ packed, flip, oneWay, editable, dirLabels, onSet 
     }
     return (
       <button type="button" class={cls} data-tip={tip} data-tip-muted={tipMuted} aria-label={`${dir}: ${t(ONLY_NEXT[cur])}`}
-        onClick={(e) => { e.stopPropagation(); onSet(withOnlyFor(packed, run, next)); }}>
+        onClick={(e) => { e.stopPropagation(); onSet(withOnlyFor(packed, run, next), run, next); }}>
         <HalfSvg side={side} kind={cur} />
       </button>
     );

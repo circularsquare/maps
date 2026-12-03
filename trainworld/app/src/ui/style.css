@@ -1223,6 +1223,8 @@ rect.now { fill-opacity: .45; }
 .stops li.has-split:not(.is-split):hover .split-dot, .stops li.has-split:not(.is-split):focus-within .split-dot { opacity: 1; pointer-events: auto; }
 .stops .split-dot, .bus-stops .split-dot { position: absolute; left: calc(-1px + var(--soft, 0px)); top: 50%; width: 22px; height: 22px; margin-top: -11px; display: flex; align-items: center; z-index: 3; }
 .stops.related-rows .split-dot { left: calc(var(--spine) - 11px); }
+/* T-5274: the drawing's stop pill lies over the hidden control and would take the pointer from the row, so the control takes it first */
+@media (hover: hover) { .stops.related-rows li.has-split .split-dot { pointer-events: auto; } }
 .split-half { width: 11px; height: 22px; padding: 0; margin: 0; border: 0; background: none; display: flex; align-items: center; justify-content: center; flex: none; }
 button.split-half { cursor: pointer; }
 .split-half svg { width: 11px; height: 22px; display: block; overflow: visible; }

@@ -883,6 +883,8 @@ function RailLineInspector({ id }: { id: string }) {
     const only = st.stopOnly?.[s] ?? 0;
     const canSplit = !editingStops && !partly;
     const split = only !== 0;
+    // T-5274: the click reaches every train and tram line stopping in the station's complex (`set_station_only`)
+    const sharedOnly = canSplit && complexOf(s).some((m) => linesAt(m).some((o) => o.id !== l.id && !world.value?.lineStats[o.id]?.bus));
     const dirLabels: [string, string] = st.loop
       ? [tr("schedulePanel.via", { station: name.get(l.stops[1] ?? "") ?? "" }), tr("schedulePanel.via", { station: name.get(l.stops[nStops - 2] ?? "") ?? "" })]
       : [tr("schedulePanel.to", { station: name.get(l.stops[nStops - 1] ?? "") ?? "" }), tr("schedulePanel.to", { station: name.get(l.stops[0] ?? "") ?? "" })];
@@ -898,8 +900,8 @@ function RailLineInspector({ id }: { id: string }) {
         {looks && !drawn && above >= 0 && looks[above] && <StretchHalf s={looks[above]} down={false} />}
         {looks && !drawn && below >= 0 && looks[below] && <StretchHalf s={looks[below]} down />}
         {(canSplit || split) && (
-          <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable={canSplit} dirLabels={dirLabels}
-            onSet={(kind) => void stopEdit({ op: "stopOnly", line: l.num, station: Number(s), kind })} />
+          <SplitStopDot packed={only} flip={flip} oneWay={st.oneWay} editable={canSplit} dirLabels={dirLabels} shared={sharedOnly}
+            onSet={(_, run, kind) => void stopEdit({ op: "stationOnly", line: l.num, station: Number(s), run, kind })} />
         )}
         {dot && <span class="stop-hit" data-tip={dot.tip} onClick={dot.click} />}
         <span class="grow">

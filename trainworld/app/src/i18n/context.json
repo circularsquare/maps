@@ -1396,6 +1396,7 @@
   "lineInspector.setBoardOnly": "Hover on the button beside a stop while a line's stops are edited: a click lets riders only get on there.",
   "lineInspector.setAlightOnly": "Hover on the button beside a boarding-only stop while a line's stops are edited: a click lets riders only get off there.",
   "lineInspector.setBoardBoth": "Hover on the button beside a getting-off-only stop while a line's stops are edited: a click lets riders get on and off there again.",
+  "lineInspector.onlyAllLines": "Second line of the hover on a stop's boarding-only half circle in the line panel, at a station other lines stop at too: a click there changes every line stopping at the station, not only this one.",
   "lineInspector.sortStops": "Button in a line view's Stops heading while its stops are edited, on a line whose stop order the player set by dragging. It gives the order back to the game.",
   "lineInspector.sortStopsTip": "Hover on the Sort stops button in a line view.",
   "exactStops.toggle": "Short toggle button in a line view's Stops heading, while its stops are edited or while it is on. On, the line keeps the stop order the player gives it and its stops are listed in the order trains reach them, the way out then the way back.",

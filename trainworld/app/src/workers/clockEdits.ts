@@ -586,6 +586,8 @@ function applyInner(op: EditOp): Applied {
       return { r: a.set_line_fare_dist(op.line, op.dist) };
     case "stopOnly":
       return { r: a.set_stop_only(op.line, op.station, op.kind) };
+    case "stationOnly":
+      return { r: a.set_station_only(op.line, op.station, op.run, op.kind) };
     case "stopPick":
       return { r: a.set_stop_pick(op.line, op.station, op.heading, op.at) };
     case "lineGroup":

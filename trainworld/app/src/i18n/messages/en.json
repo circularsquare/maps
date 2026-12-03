@@ -1408,6 +1408,7 @@
   "lineInspector.setBoardOnly": "Set to boarding only",
   "lineInspector.setAlightOnly": "Set to disembarking only",
   "lineInspector.setBoardBoth": "Allow boarding and disembarking",
+  "lineInspector.onlyAllLines": "All lines stopping here",
   "lineInspector.sortStops": "Sort stops",
   "lineInspector.sortStopsTip": "Put the stops in the order with the shortest route",
   "exactStops.toggle": "Use exact stops",
