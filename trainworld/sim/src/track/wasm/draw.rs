@@ -881,7 +881,7 @@ fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, V
                     let b = if trs[1].2[w].is_finite() { trs[1].2[w] as f64 } else { trs[1].1 };
                     (a - b).abs() > TRACK_PITCH_M + 1e-3
                 }));
-        let apart = !busway && (has_spread || wide_double);
+        let apart = !busway && (has_spread || (n == 2 && has_ease) || wide_double);
         if !busway && (n > 2 || apart) {
             member = true;
         }

@@ -113,7 +113,8 @@ fn t4727_a_single_off_one_track_of_a_double_runs_straight_on_its_line() {
 
 /// Ends on different lines: a single on from the north track of a double's end to open ground (its base offset 2 m), then
 /// on from its end to the end of single track on its centre line. The second's ends' tracks differ, so it keeps its centre
-/// line (no base offset), and the first meets it on the node's point, with no step.
+/// line (no base offset), while T-5400/T-5401 keep the existing rail immutable at 2 m and anchor the new piece at 2 m
+/// via stored `TrackEase` (easing smoothly to 0 m).
 #[test]
 fn t4727_ends_on_different_lines_keep_the_centre_line() {
     let mut a = api();
@@ -131,8 +132,8 @@ fn t4727_ends_on_different_lines_keep_the_centre_line() {
     let s2 = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] == 1 && net.edge_a[e as usize] == f).unwrap();
     assert_eq!(net.edge_recs[s2 as usize].recs()[0].off, None, "on its centre line");
     let (drawn, _) = net.drawn_tracks();
-    assert_eq!(drawn[track_of(&a, s1).0 as usize], [2.0, 0.0], "the first meets the second on the node's point");
-    assert_eq!(drawn[track_of(&a, s2).0 as usize], [0.0, 0.0]);
+    assert_eq!(drawn[track_of(&a, s1).0 as usize], [2.0, 2.0], "existing rail stays immutable at 2 m");
+    assert_eq!(drawn[track_of(&a, s2).0 as usize], [2.0, 0.0], "new piece anchors on clicked loose end and eases to 0 m");
 }
 
 /// A branch at an angle off the north track: its circle is the one tangent to that track at the junction.
@@ -1303,5 +1304,312 @@ fn t5401_immutable_existing_rails_invariant() {
         assert_rails_unchanged("single ease split preview", &a.w.net, &snap, 0.001);
         assert_eq!(a.add_route(&br, &[], 1, false), 0, "single ease split add: {}", a.issues());
         assert_rails_unchanged("single ease split add", &a.w.net, &snap, max_mm);
+    }
+}
+
+/// Split `preview_route` output polyline into disconnected rail polylines using `preview_speeds` (`< 0` breaks).
+fn preview_polylines(pv: &[f64], speeds: &[f32]) -> Vec<Vec<[f64; 2]>> {
+    let n_verts = pv[3] as usize;
+    let pts: Vec<[f64; 2]> = pv[5 + 4 * n_verts..].chunks_exact(3).map(|c| [c[0], c[1]]).collect();
+    if pts.is_empty() {
+        return vec![];
+    }
+    let mut out = vec![vec![pts[0]]];
+    for (i, &p) in pts.iter().enumerate().skip(1) {
+        if speeds.get(i - 1).copied().unwrap_or(0.0) < 0.0 {
+            out.push(vec![p]);
+        } else {
+            out.last_mut().unwrap().push(p);
+        }
+    }
+    out
+}
+
+/// Assert `preview_route` + `add_route` both anchor at `want_start` (and optionally `want_end`) within 1 cm
+/// AND never move any pre-existing rail (T-5400 + T-5401).
+fn assert_anchored_route(
+    label: &str,
+    a: &mut TrackApi,
+    route_ends: &[f64],
+    pick: Option<[f64; 8]>,
+    tracks: u8,
+    want_starts: &[[f64; 2]],
+    want_ends: Option<&[[f64; 2]]>,
+) {
+    let snap = snapshot_rails(&a.w.net, 2.0);
+    if let Some(pk) = pick {
+        a.set_route_pick(&pk);
+    } else {
+        a.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    }
+    let pv = a.preview_route(route_ends, &[], tracks, false);
+    assert_eq!(pv[0], 1.0, "{label}: preview failed: {}", a.issues());
+    assert_rails_unchanged(&format!("{label} (preview)"), &a.w.net, &snap, 0.001);
+    let polys = preview_polylines(&pv, &a.preview_speeds);
+    assert!(!polys.is_empty(), "{label}: preview emitted no polylines");
+    let check_pts = |tag: &str, got: &[[f64; 2]], want: &[[f64; 2]], tol_cm: f64| {
+        if a.preview_member() || tracks == 1 {
+            for w in want {
+                let d = got.iter().map(|g| (g[0] - w[0]).hypot(g[1] - w[1])).fold(f64::INFINITY, f64::min);
+                let cm = d / a.w.net.k_at(w[1]) * 100.0;
+                assert!(cm <= tol_cm, "{label} {tag}: preview rail missed anchor ({:.2}, {:.2}) by {cm:.2} cm (got {got:?})", w[0], w[1]);
+            }
+        } else {
+            let mid = [
+                want.iter().map(|w| w[0]).sum::<f64>() / want.len() as f64,
+                want.iter().map(|w| w[1]).sum::<f64>() / want.len() as f64,
+            ];
+            let d = got.iter().map(|g| (g[0] - mid[0]).hypot(g[1] - mid[1])).fold(f64::INFINITY, f64::min);
+            let cm = d / a.w.net.k_at(mid[1]) * 100.0;
+            assert!(cm <= tol_cm, "{label} {tag}: preview double missed midpoint ({:.2}, {:.2}) by {cm:.2} cm (got {got:?})", mid[0], mid[1]);
+        }
+    };
+    let pv_starts: Vec<[f64; 2]> = polys.iter().map(|p| p[0]).collect();
+    let pv_ends: Vec<[f64; 2]> = polys.iter().map(|p| *p.last().unwrap()).collect();
+    check_pts("start", &pv_starts, want_starts, 1.5);
+    if let Some(we) = want_ends {
+        // `render_chainages` may dedup the final sample within ~0.5 m along-track; lateral jumps are metres.
+        check_pts("end", &pv_ends, we, 10.0);
+    }
+
+    if let Some(pk) = pick {
+        a.set_route_pick(&pk);
+    } else {
+        a.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    }
+    assert_eq!(a.add_route(route_ends, &[], tracks, false), 0, "{label}: add_route failed: {}", a.issues());
+    assert_rails_unchanged(&format!("{label} (add)"), &a.w.net, &snap, 1.0);
+    let e0 = a.route_pieces[0];
+    let e_last = *a.route_pieces.last().unwrap();
+    let built_starts: Vec<[f64; 2]> = a.w.net.edge_recs[e0 as usize]
+        .recs()
+        .iter()
+        .map(|r| {
+            let (x, y, _) = a.w.net.track_pos_at(e0, r.key, 0.0);
+            [x, y]
+        })
+        .collect();
+    for w in want_starts {
+        let d = built_starts.iter().map(|g| (g[0] - w[0]).hypot(g[1] - w[1])).fold(f64::INFINITY, f64::min);
+        let cm = d / a.w.net.k_at(w[1]) * 100.0;
+        assert!(cm <= 1.5, "{label} built start: missed anchor ({:.2}, {:.2}) by {cm:.2} cm (got {built_starts:?})", w[0], w[1]);
+    }
+    if let Some(we) = want_ends {
+        let len_last = a.w.net.edge_len[e_last as usize];
+        let built_ends: Vec<[f64; 2]> = a.w.net.edge_recs[e_last as usize]
+            .recs()
+            .iter()
+            .map(|r| {
+                let (x, y, _) = a.w.net.track_pos_at(e_last, r.key, len_last);
+                [x, y]
+            })
+            .collect();
+        for w in we {
+            let d = built_ends.iter().map(|g| (g[0] - w[0]).hypot(g[1] - w[1])).fold(f64::INFINITY, f64::min);
+            let cm = d / a.w.net.k_at(w[1]) * 100.0;
+            assert!(cm <= 1.5, "{label} built end: missed anchor ({:.2}, {:.2}) by {cm:.2} cm (got {built_ends:?})", w[0], w[1]);
+        }
+    }
+}
+
+/// T-5400: Standing invariant — drawing from any clicked outer track, inner track, shifted loose end, or dead-end
+/// station aiming at open ground, a station platform, or an existing track at a different offset ALWAYS anchors both
+/// preview and built track at the exact clicked rail end(s) without moving any existing rail.
+#[test]
+fn t5400_clicked_track_anchor_invariant() {
+    // 1. Outer & inner tracks of a 4-track bundle (+6, +2, -2, -6) aiming at open ground, a station platform, and
+    //    existing tracks at different offsets; plus continuing from newly drawn shifted loose ends!
+    for (slot, label) in [(0usize, "outer-north"), (1, "inner-north"), (3, "outer-south")] {
+        let mut a = api();
+        // 4-track bundle [0..300]
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q = a.route_pieces[0];
+        let j = node_near(&a, 300.0, 0.0);
+        let key = a.w.net.edge_recs[q as usize].recs()[slot].key;
+        let (qx, qy, _) = a.w.net.track_pos_at(q, key, a.w.net.edge_len[q as usize]);
+
+        // Station on a separate 2-track piece [700..1100] at y=120 (node station at x=900 -> branch_end splits piece)
+        assert_eq!(a.add_route(&ends(free(700.0, 120.0), free(1100.0, 120.0)), &[], 2, false), 0, "{}", a.issues());
+        let e_stn = a.route_pieces[0];
+        assert_eq!(a.add_station(2, e_stn, 900.0, 120.0, 120, "Stn".into()), 0, "{}", a.issues());
+        let stn = node_near(&a, 900.0, 120.0);
+        // Collinear 2-track station piece [800..1200] at y=0 (approaching its west loose end at x=800)
+        assert_eq!(a.add_route(&ends(free(800.0, 0.0), free(1200.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e_col = a.route_pieces[0];
+        let col_left = node_near(&a, 800.0, 0.0);
+        let col_k1 = a.w.net.edge_recs[e_col as usize].recs()[1].key;
+        let (cx, cy, _) = a.w.net.track_pos_at(e_col, col_k1, 0.0);
+
+        // 1a. Outer/inner track -> open ground (straight & angled)
+        let r_open = ends(at_node(&a, j), free(500.0, qy));
+        assert_anchored_route(
+            &format!("{label} -> open ground straight"),
+            &mut a,
+            &r_open,
+            Some([q as f64, key as f64, 300.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]),
+            1,
+            &[[qx, qy]],
+            Some(&[[500.0, qy]]),
+        );
+        let s1 = a.route_pieces[0];
+        let f = a.w.net.edge_b[s1 as usize];
+        let s1_key = a.w.net.edge_recs[s1 as usize].recs()[0].key;
+        let s1_len = a.w.net.edge_len[s1 as usize];
+        let (fx, fy, _) = a.w.net.track_pos_at(s1, s1_key, s1_len);
+
+        // 1b. Newly drawn shifted loose end `f` -> station platform `stn` (exact reported T-5400 bug!)
+        let stn_k0 = a.w.net.edge_recs[e_stn as usize].recs()[0].key;
+        let r_f_stn = ends(at_node(&a, f), at_node(&a, stn));
+        assert_anchored_route(
+            &format!("{label} loose end -> station platform"),
+            &mut a,
+            &r_f_stn,
+            Some([s1 as f64, s1_key as f64, s1_len, -1.0, e_stn as f64, stn_k0 as f64, 200.0, -1.0]),
+            1,
+            &[[fx, fy]],
+            None,
+        );
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+
+        // 1b2. Newly drawn shifted loose end `f` -> collinear opposite-side track at x=800
+        let r_f_col = ends(at_node(&a, f), at_node(&a, col_left));
+        assert_anchored_route(
+            &format!("{label} loose end -> collinear track"),
+            &mut a,
+            &r_f_col,
+            Some([s1 as f64, s1_key as f64, s1_len, -1.0, e_col as f64, col_k1 as f64, 0.0, -1.0]),
+            1,
+            &[[fx, fy]],
+            Some(&[[cx, cy]]),
+        );
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+
+        // 1c. Newly drawn shifted loose end `f` -> existing centered single track at a different offset
+        assert_eq!(a.add_route(&ends(free(700.0, -80.0), free(900.0, -80.0)), &[], 1, false), 0, "{}", a.issues());
+        let c_node = node_near(&a, 700.0, -80.0);
+        let r_f_c = ends(at_node(&a, f), at_node(&a, c_node));
+        assert_anchored_route(
+            &format!("{label} loose end -> centered single"),
+            &mut a,
+            &r_f_c,
+            None,
+            1,
+            &[[fx, fy]],
+            Some(&[[700.0, -80.0]]),
+        );
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+
+        // 1d. Newly drawn shifted loose end `f` -> open ground (angled)
+        let r_f_ang = ends(at_node(&a, f), free(650.0, fy + 40.0));
+        assert_anchored_route(
+            &format!("{label} loose end -> open ground angled"),
+            &mut a,
+            &r_f_ang,
+            None,
+            1,
+            &[[fx, fy]],
+            Some(&[[650.0, fy + 40.0]]),
+        );
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+
+        // 1e. Undo s1 and draw directly from bundle outer/inner track `j` -> station platform `stn`
+        assert_eq!(a.undo(), 0, "{}", a.issues()); // undo centered single
+        assert_eq!(a.undo(), 0, "{}", a.issues()); // undo s1
+        let r_j_stn = ends(at_node(&a, j), at_node(&a, stn));
+        assert_anchored_route(
+            &format!("{label} direct -> station platform"),
+            &mut a,
+            &r_j_stn,
+            Some([q as f64, key as f64, 300.0, -1.0, e_stn as f64, stn_k0 as f64, 200.0, -1.0]),
+            1,
+            &[[qx, qy]],
+            None,
+        );
+    }
+
+    // 2. Multi-track (2-track) from outer pair of a 4-track bundle (+6, +2) -> open ground, then shifted loose end ->
+    //    2-track station at (+2, -2), AND direct 4-track outer pair -> 2-track station.
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 4, false), 0, "{}", a.issues());
+        let q = a.route_pieces[0];
+        let j = node_near(&a, 300.0, 0.0);
+        let (k0, k1) = (a.w.net.edge_recs[q as usize].recs()[0].key, a.w.net.edge_recs[q as usize].recs()[1].key);
+        let (q0x, q0y, _) = a.w.net.track_pos_at(q, k0, 300.0);
+        let (q1x, q1y, _) = a.w.net.track_pos_at(q, k1, 300.0);
+
+        assert_eq!(a.add_route(&ends(free(700.0, 0.0), free(1100.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e_stn = a.route_pieces[0];
+        let stn_left = node_near(&a, 700.0, 0.0);
+        let (sk0, sk1) = (a.w.net.edge_recs[e_stn as usize].recs()[0].key, a.w.net.edge_recs[e_stn as usize].recs()[1].key);
+        let (s0x, s0y, _) = a.w.net.track_pos_at(e_stn, sk0, 0.0);
+        let (s1x, s1y, _) = a.w.net.track_pos_at(e_stn, sk1, 0.0);
+
+        // 2a. 4->2 outer pair -> open ground
+        let r_42_open = ends(at_node(&a, j), free(500.0, (q0y + q1y) * 0.5));
+        assert_anchored_route(
+            "4->2 outer pair -> open ground",
+            &mut a,
+            &r_42_open,
+            Some([q as f64, k0 as f64, 300.0, k1 as f64, -1.0, -1.0, f64::NAN, -1.0]),
+            2,
+            &[[q0x, q0y], [q1x, q1y]],
+            None,
+        );
+        let d1 = a.route_pieces[0];
+        let f = a.w.net.edge_b[d1 as usize];
+        let (dk0, dk1) = (a.w.net.edge_recs[d1 as usize].recs()[0].key, a.w.net.edge_recs[d1 as usize].recs()[1].key);
+        let (f0x, f0y, _) = a.w.net.track_pos_at(d1, dk0, a.w.net.edge_len[d1 as usize]);
+        let (f1x, f1y, _) = a.w.net.track_pos_at(d1, dk1, a.w.net.edge_len[d1 as usize]);
+
+        // 2b. Shifted 2-track loose end -> centered 2-track piece at different offset
+        let r_d1_stn = ends(at_node(&a, f), at_node(&a, stn_left));
+        assert_anchored_route(
+            "shifted 2-track loose end -> centered 2-track",
+            &mut a,
+            &r_d1_stn,
+            None,
+            2,
+            &[[f0x, f0y], [f1x, f1y]],
+            Some(&[[s0x, s0y], [s1x, s1y]]),
+        );
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+
+        // 2c. Direct 4->2 outer pair -> centered 2-track piece
+        let r_42_stn = ends(at_node(&a, j), at_node(&a, stn_left));
+        assert_anchored_route(
+            "4->2 outer pair direct -> centered 2-track",
+            &mut a,
+            &r_42_stn,
+            Some([q as f64, k0 as f64, 300.0, k1 as f64, -1.0, -1.0, f64::NAN, -1.0]),
+            2,
+            &[[q0x, q0y], [q1x, q1y]],
+            Some(&[[s0x, s0y], [s1x, s1y]]),
+        );
+    }
+
+    // 3. Dead-end station (`end_station_shift`) outer track -> open ground & existing track
+    {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        let end_n = node_near(&a, 300.0, 0.0);
+        assert_eq!(a.add_station(1, end_n, 300.0, 0.0, 120, "Term".into()), 0, "{}", a.issues());
+        let k0 = a.w.net.edge_recs[e as usize].recs()[0].key;
+        let (_, q0y, _) = a.w.net.track_pos_at(e, k0, a.w.net.edge_len[e as usize]);
+        // Preview & build single track off slot 0 of the dead-end station to open ground
+        a.set_route_pick(&[e as f64, k0 as f64, 300.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        let pv = a.preview_route(&ends(at_node(&a, end_n), free(500.0, q0y)), &[], 1, false);
+        assert_eq!(pv[0], 1.0, "dead-end station preview: {}", a.issues());
+        let polys = preview_polylines(&pv, &a.preview_speeds);
+        let y_start = polys[0][0][1];
+        assert!((y_start - q0y).abs() / a.w.net.k_at(q0y) * 100.0 <= 1.5, "dead-end station preview start y={y_start} expected {q0y}");
+        a.set_route_pick(&[e as f64, k0 as f64, 300.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&ends(at_node(&a, end_n), free(500.0, q0y)), &[], 1, false), 0, "{}", a.issues());
+        let s_out = a.route_pieces[0];
+        let sk = a.w.net.edge_recs[s_out as usize].recs()[0].key;
+        let (_, by, _) = a.w.net.track_pos_at(s_out, sk, 0.0);
+        assert!((by - q0y).abs() / a.w.net.k_at(q0y) * 100.0 <= 1.5, "dead-end station built start y={by} expected {q0y}");
     }
 }
