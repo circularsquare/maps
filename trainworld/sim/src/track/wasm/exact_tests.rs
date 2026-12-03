@@ -663,10 +663,11 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(ex.issue_kinds(), format!("ExactStopInUse:{l}"), "{}", ex.issue_kinds());
     assert_eq!(ex.save(), before_p, "state unchanged after purpose refusal");
 
-    // 3. Deleting the exact line's picked track refuses with ExactStopInUse
+    // 3. Deleting the exact line's picked mid-line track keeps 4 m platform stubs at A, B, C, so no platform is hit:
+    //    refuses with OneWayNoWay (not ExactStopInUse).
     let before_d = ex.save();
-    assert_ne!(ex.delete_tracks(&[e_mid], &[picked_slot]), 0, "deleting exact line's picked track refused");
-    assert_eq!(ex.issue_kinds(), format!("ExactStopInUse:{l}"), "{}", ex.issue_kinds());
+    assert_ne!(ex.delete_tracks(&[e_mid], &[picked_slot]), 0, "deleting exact line's mid-line track refused");
+    assert_eq!(ex.issue_kinds(), format!("OneWayNoWay:{l}"), "{}", ex.issue_kinds());
     assert_eq!(ex.save(), before_d, "state unchanged after delete refusal");
 
     // 4. Making an unused track two-way and deleting an unused track both SUCCEED without moving `l`'s stop points
@@ -2173,6 +2174,81 @@ fn t5394_exact_crossovers_per_run_invariant() {
                     assert_eq!(t2.undo(), 0, "undo crossover offer");
                 }
             }
+        }
+    }
+}
+
+/// T-5409 (M3): `ExactStopInUse` ("{line} stops at this platform.") only fires when an edit alters, drops, or moves
+/// an exact line off a station platform. Deleting one mid-line track between stations (where platform stubs remain
+/// intact) with no alternate route refuses with `OneWayNoWay`, across 2-track and 4-track corridors.
+#[test]
+fn t5409_exact_midline_track_delete_reports_oneway_not_platform() {
+    use super::draw::TEMPLATE_SIDE;
+
+    // 1. 2-track corridor with anchor stations A and B, exact line with auto-crossovers:
+    //    hovering/deleting one mid-line track between A and B must report `OneWayNoWay:{l}`, never `ExactStopInUse`.
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let e0 = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station_as(3, e0, 700.0, 0.0, 120, "A".into(), TEMPLATE_SIDE, 2, 700.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e0, 2300.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 2, 2300.0, 0.0), 0, "{}", a.issues());
+    let st_near = |api: &TrackApi, x: f64| {
+        let net = &api.w.net;
+        (0..net.node_count() as u32)
+            .filter(|&n| net.node_ok(n) && net.is_station(n))
+            .min_by(|&p, &q| (net.node_x[p as usize] - x).abs().total_cmp(&(net.node_x[q as usize] - x).abs()))
+            .unwrap()
+    };
+    let (sa, sb) = (st_near(&a, 700.0), st_near(&a, 2300.0));
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[sa, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_exact(l, true), 0, "{}", a.issues());
+    assert!(!a.line_broken(l));
+
+    // Find the plain 2-track mid-line piece between A and B (longest 2-track piece).
+    let mid = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .max_by(|&p, &q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize]))
+        .expect("mid-line 2-track piece");
+    for slot in 0..2u8 {
+        let spans = a.track_removal_spans(&[mid], &[slot], &[]);
+        assert!(spans.is_empty(), "deleting slot {slot} on mid-line 2-track must refuse");
+        assert_eq!(a.issue_kinds(), format!("OneWayNoWay:{l}"), "mid-line slot {slot} must refuse with OneWayNoWay, not ExactStopInUse");
+        assert_ne!(a.delete_track_parts(&[mid], &[slot], &[]), 0);
+        assert_eq!(a.issue_kinds(), format!("OneWayNoWay:{l}"));
+    }
+
+    // 2. 4-track corridor with anchor stations A, B, C:
+    //    - deleting used mid-line track between A and B refuses with OneWayNoWay (platforms kept as stubs);
+    //    - flipping track AT station B still refuses with ExactStopInUse;
+    //    - deleting an unused parallel track succeeds.
+    let mut b = api();
+    b.set_cash(1e9);
+    assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", b.issues());
+    let e4 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    for (x, name) in [(600.0, "A"), (2000.0, "B"), (3400.0, "C")] {
+        assert_eq!(b.add_station_as(3, e4, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", b.issues());
+    }
+    let (sa4, sb4, sc4) = (st_near(&b, 600.0), st_near(&b, 2000.0), st_near(&b, 3400.0));
+    let l4 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l4, &[sa4, sb4, sc4], 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", b.issues());
+    assert_eq!(b.set_line_exact(l4, true), 0, "{}", b.issues());
+    let e_mid4 = b.w.net.anchor_of(sb4).unwrap().0;
+    let used_keys: Vec<u8> = b.w.net.line_plats(l4).iter().map(|x| x.2).collect();
+    for slot in 0..4u8 {
+        let key = b.w.net.edge_recs[e_mid4 as usize].recs()[slot as usize].key;
+        let used = used_keys.contains(&key);
+        let spans = b.track_removal_spans(&[e_mid4], &[slot], &[1]);
+        if used {
+            assert!(spans.is_empty(), "used slot {slot} mid-line part 1 must refuse");
+            assert_eq!(b.issue_kinds(), format!("OneWayNoWay:{l4}"), "used mid-line slot {slot} must report OneWayNoWay");
+            // Flipping the track itself (which flips the platform at B) must still refuse with ExactStopInUse.
+            assert_ne!(b.set_tracks_way(&[e_mid4], &[slot], &[if b.w.net.slot_ways(e_mid4)[slot as usize] == 1 { 2 } else { 1 }]), 0);
+            assert_eq!(b.issue_kinds(), format!("ExactStopInUse:{l4}"), "flipping platform track must report ExactStopInUse");
+        } else {
+            assert!(!spans.is_empty(), "unused slot {slot} mid-line part 1 must be removable: {}", b.issues());
         }
     }
 }

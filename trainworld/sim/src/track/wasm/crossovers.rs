@@ -2234,16 +2234,15 @@ impl TrackApi {
         false
     }
 
-    /// T-5049: if deleting linked single-track crossover `xo` would leave a live rail/tram line without its
-    /// turnback crossover, return that line's id so deletion refuses by name (`Issue::NoWayBack`).
-    pub(super) fn crossover_line_needing(&self, xo: u32) -> Option<u32> {
+    /// T-5049: all live rail/tram lines whose turnback crossovers include linked single-track crossover `xo`.
+    pub(super) fn crossover_lines_needing(&self, xo: u32) -> Vec<u32> {
         let net = &self.w.net;
         if !net.edge_ok(xo) || net.edge_tracks[xo as usize] != 1 {
-            return None;
+            return vec![];
         }
         let r = &net.edge_recs[xo as usize].recs()[0];
         if !r.join[0].is_link() && !r.join[1].is_link() {
-            return None;
+            return vec![];
         }
         // Only treat `xo` as a crossover when it bridges two nodes of a split 2+ track piece.
         let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
@@ -2255,8 +2254,9 @@ impl TrackApi {
                     || (net.edge_a[q as usize] == n2 && net.edge_b[q as usize] == n1))
         });
         if !has_host {
-            return None;
+            return vec![];
         }
+        let mut out = vec![];
         for l in 0..net.line_count() as u32 {
             if !net.line_ok(l)
                 || net.line_bus.get(l as usize).is_some_and(|b| b.is_some())
@@ -2265,10 +2265,16 @@ impl TrackApi {
                 continue;
             }
             if self.line_turnback_crossovers(l).contains(&xo) {
-                return Some(l);
+                out.push(l);
             }
         }
-        None
+        out
+    }
+
+    /// T-5049: if deleting linked single-track crossover `xo` would leave a live rail/tram line without its
+    /// turnback crossover, return that line's id so deletion refuses by name (`Issue::CrossoverInUse`).
+    pub(super) fn crossover_line_needing(&self, xo: u32) -> Option<u32> {
+        self.crossover_lines_needing(xo).into_iter().next()
     }
 
     /// Collect existing turnback & auto-placed blueprint crossovers of line `id` and its hidden twin (if any), deduplicated.

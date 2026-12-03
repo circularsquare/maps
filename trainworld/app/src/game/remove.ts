@@ -13,7 +13,7 @@ import { deleteRun, noteDelete } from "./deleteHint";
 import { ask, selection } from "./ui";
 import { edit, linesByNum, say, stationsByNum } from "./world";
 import { clickWorld } from "../map/clickMap";
-import { planStopsOf } from "./types";
+import { planStopsOf, type WorldView } from "./types";
 import { edgeOf } from "./worldDiff";
 import { partsOp, type PickPart } from "./pickParts";
 
@@ -96,8 +96,16 @@ export function describeRemovable(r: Removable, goneM?: number): { what: string;
   return n?.flying ? { what: t("remove.flyover", { built }), built } : null;
 }
 
+/** Whether `edge` is a single-track piece bridging two endpoints of a 2+ track piece (a crossover candidate
+ * that `plan_removal` may refuse with `CrossoverInUse`). */
+export function isPossibleCrossover(w: WorldView, edge: number): boolean {
+  const e = edgeOf(w, edge);
+  if (!e || e.tracks !== 1) return false;
+  return w.edges.some((q) => q.id !== e.id && q.tracks >= 2 && ((q.a === e.a && q.b === e.b) || (q.a === e.b && q.b === e.a)));
+}
+
 /** What removing these does to lines (T-859), from the track model's trial of it: a row per line
- * that loses a stop, stops running, loses a waypoint, or reroutes off the removed track. */
+ * that loses a stop, stops running, loses a waypoint, reroutes off the removed track, or needs a removed crossover. */
 export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[], slots?: number[]): Promise<{ line: number; text: string }[]> {
   const op = slots?.length
     ? { edges, slots, ...(parts?.length ? { parts: parts as number[] } : {}) }
@@ -114,9 +122,11 @@ export async function lineEffects(edges: number[], stations: number[], parts?: P
     const l = lineOf.get(d[k]);
     if (!l) continue;
     const lost = [...new Set(planStopsOf(l).map(Number).filter((s) => gone.has(s)))].map((s) => byNum.get(s)?.name ?? t("remove.someStation"));
-    const loses = !!d[k + 1] && lost.length > 0, breaks = d[k + 2] === 1, reroutes = d[k + 2] === 2, lostVias = d[k + 3] | 0;
-    if (!loses && !breaks && !reroutes && !lostVias) continue;
-    if (loses || breaks) {
+    const loses = !!d[k + 1] && lost.length > 0, breaks = d[k + 2] === 1, reroutes = d[k + 2] === 2, needsCrossover = d[k + 2] === 3, lostVias = d[k + 3] | 0;
+    if (!loses && !breaks && !reroutes && !needsCrossover && !lostVias) continue;
+    if (needsCrossover) {
+      out.push({ line: l.num, text: t("issues.crossoverInUse", { line: l.name }) });
+    } else if (loses || breaks) {
       const effect = loses && breaks ? "both" : loses ? "lose" : "stop";
       out.push({ line: l.num, text: t("remove.lineEffect", { effect, line: l.name, count: lost.length, stations: tList(lost) }) });
     } else if (lostVias) {
@@ -174,13 +184,14 @@ export async function removeThing(r: Removable, now = false, goneM?: number) {
     noteDelete(row);
     say(t("remove.done", { what: d.what }));
   };
-  const e = r.kind === "track" ? clickWorld()?.edges.find((x) => x.id === r.edge) : undefined;
+  const cw = clickWorld();
+  const e = r.kind === "track" ? cw?.edges.find((x) => x.id === r.edge) : undefined;
   const [ka, kb] = r.kind === "track" ? stationTrim(r.edge) : [0, 0];
   if (now) return go();
   const goes = goneM ?? (e ? e.lengthM - ka - kb : 0);
   const big = !!e && isBigDelete(goes);
   // nothing a line or a station hangs on: no side effects to ask the worker about
-  if (r.kind === "track" && e && !d.built && !big && !ka && !kb && hider && !hider.onLine(r.edge)) return go();
+  if (r.kind === "track" && e && cw && !d.built && !big && !ka && !kb && hider && !hider.onLine(r.edge) && !isPossibleCrossover(cw, r.edge)) return go();
   const lines = r.kind === "flyover" || r.kind === "bus" || r.kind === "building" ? [] : await lineEffects(r.kind === "track" ? [r.edge] : [], r.kind === "station" ? [r.node] : []);
   if (!d.built && !lines.length && !big) return go();
   ask.value = { ...removeQuestion(big ? t("remove.track", { length: bigDistance(goes), built: d.built }) : d.what, d.built, big), run: () => void go(), lines };

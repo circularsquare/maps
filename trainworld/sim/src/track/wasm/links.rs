@@ -571,9 +571,9 @@ impl TrackApi {
     }
 
     /// What `delete_pieces` would do to lines (T-859, T-4984), tried and rolled back: per line that stops
-    /// at a removed station, would be left broken (and was not), loses a waypoint, or uses the removed track
-    /// and reroutes, four numbers: the line, 1 if it loses a stop, 1 if broken / 2 if reroutes / 0 else,
-    /// and how many waypoints it loses.
+    /// at a removed station, would be left broken (and was not), loses a waypoint, uses the removed track
+    /// and reroutes, or needs a removed turnback crossover, four numbers: the line, 1 if it loses a stop,
+    /// 1 if broken / 2 if reroutes / 3 if needs crossover / 0 else, and how many waypoints it loses.
     pub fn removal_lines(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
         self.removal_parts_lines(edges, &[], stations)
     }
@@ -600,7 +600,26 @@ impl TrackApi {
 impl TrackApi {
     /// Unified line-impact check for whole-piece, part-scoped, and single-track removals.
     fn removal_lines_for(&mut self, targets: &[RemoveTarget], stations: &[u32], allow_station_trim: bool) -> Vec<f64> {
-        let Ok(plan) = self.plan_removal(targets, stations, allow_station_trim, false) else { return vec![] };
+        let plan = match self.plan_removal(targets, stations, allow_station_trim, false) {
+            Ok(p) => p,
+            Err(Issue::CrossoverInUse { .. }) => {
+                // Report every line needing any targeted turnback crossover so the confirm dialog warns before Remove.
+                let mut needed: Vec<u32> = vec![];
+                for t in targets {
+                    let n = self.w.net.edge_recs[t.edge as usize].n() as usize;
+                    if t.slots.len() == n {
+                        for l in self.crossover_lines_needing(t.edge) {
+                            let parent = self.w.net.line_parent(l);
+                            if !needed.contains(&parent) {
+                                needed.push(parent);
+                            }
+                        }
+                    }
+                }
+                return needed.into_iter().flat_map(|l| [l as f64, 0.0, 3.0, 0.0]).collect();
+            }
+            Err(_) => return vec![],
+        };
         let st = plan.stations;
         let net = &self.w.net;
         let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();

@@ -203,7 +203,10 @@ function addExactStopAfter(tk: Tools, id: number, after: { afterRun: number; aft
     const a = await edit(op, true, false, "rows", game);
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
-    else if (!a.crossoverOffer) say(a.issues.length ? refusalText(op, a.issues) : tr("stopMarkers.platNoRoute"), true);
+    else if (!a.crossoverOffer) {
+      tk.stops?.clearHot();
+      say(a.issues.length ? refusalText(op, a.issues) : tr("stopMarkers.platNoRoute"), true);
+    }
   };
   void queueStopEdit(go).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
@@ -260,7 +263,10 @@ export function platformStop(tk: Tools, station: number, side: number, place: nu
     if (game !== gameStamp.peek()) return;
     if (a.ok) stopEdited(tk, id);
     // T-5237: in the platform's words, as its hover gives them (`StopMarkers.platWhy`): the station is on the line
-    else if (!a.crossoverOffer) say(a.issues.every((k) => k === "LinePath" || k === "InsertStop") ? tr("stopMarkers.platNoRoute") : refusalText(op, a.issues), true); // i18n-ignore
+    else if (!a.crossoverOffer) {
+      tk.stops?.clearHot();
+      say(a.issues.every((k) => k === "LinePath" || k === "InsertStop") ? tr("stopMarkers.platNoRoute") : refusalText(op, a.issues), true); // i18n-ignore
+    }
   };
   void queueStopEdit(go).catch(() => {
     if (game === gameStamp.peek()) say(tr("tools.stopFailed"), true);
@@ -314,7 +320,10 @@ export async function toggle(tk: Tools, station: number, id: number, game: numbe
   const a = await edit(change, false, false, "rows", game);
   if (game !== gameStamp.peek()) return;
   if (a.ok) stopEdited(tk, id);
-  else if (!a.issues.length) say(tr("issues.insertStop"), true);
+  else {
+    if (!a.crossoverOffer) tk.stops?.clearHot();
+    if (!a.issues.length) say(tr("issues.insertStop"), true);
+  }
 }
 
 /** T-1899: whether a stop edit on `id` picks its train type by the track: while it is the new line

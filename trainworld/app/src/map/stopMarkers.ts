@@ -472,11 +472,13 @@ export class StopMarkers {
     return this.line ? this.platGuess.get(`${this.line.num}:${id}/${p.side}/${p.place}`)?.on ?? p.on : p.on;
   }
 
-  private clearHot() {
+  /** Clear hovered circle/station highlight (e.g. after a rejected stop click). */
+  clearHot() {
     if (this.hotPlat !== null || this.hotStation !== null) {
       this.hotPlat = null;
       this.hotStation = null;
       setToolHot(null);
+      this.place();
     }
   }
 
@@ -1138,6 +1140,16 @@ export class StopMarkers {
     window.clearTimeout(this.reasonTimer);
   }
 
+  /** Show a refusal tag and notice for a rejected stop/platform click, clearing its highlight ring. */
+  private refuseMark(id: string, lines: string[], px: number, py: number, notice = lines.join(" ")) {
+    this.clearHot();
+    this.hideTag();
+    this.reasonFor = id;
+    this.showTag(lines, px, py, true);
+    this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+    say(notice, true);
+  }
+
   /** The pointer moved over the map: the hover tag, and the pointer cursor over a marker. */
   hover(px: number, py: number, shift = false, onTrack: () => boolean = () => false) {
     this.hoverPlat = null;
@@ -1145,7 +1157,8 @@ export class StopMarkers {
     const h = this.hit(px, py), id = h?.id ?? null;
     if (!h || h.side === null) this.platReachNext = null;
     // T-3981: hovering a pushed platform circle lights its station on the map and highlights only that circle
-    const nextPlat = h && h.side !== null ? `${h.id}/${h.side}/${h.place}` : null;
+    const refusedHere = id !== null && this.reasonFor === id;
+    const nextPlat = !refusedHere && h && h.side !== null ? `${h.id}/${h.side}/${h.place}` : null;
     const nextSt = nextPlat ? id : null;
     if (nextPlat !== this.hotPlat || nextSt !== this.hotStation) {
       this.hotPlat = nextPlat;
@@ -1209,33 +1222,18 @@ export class StopMarkers {
     }
     const refused = this.tierOf(id);
     if (refused === "tram" || refused === "port") {
-      const msg = t(refused === "port" ? "issues.portStop" : "issues.tramTrack");
-      this.hideTag();
-      this.reasonFor = id;
-      this.showTag([msg], px, py, true);
-      this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
-      say(msg, true);
+      this.refuseMark(id, [t(refused === "port" ? "issues.portStop" : "issues.tramTrack")], px, py);
       return;
     }
     if (refused === "oneWay") {
       const name = this.names.get(id) ?? t("stopMarkers.thatStation");
-      const blocked = t("stopMarkers.oneWayBlocked", { name }), hint = t("stopMarkers.oneWayHint");
-      this.hideTag();
-      this.reasonFor = id;
-      this.showTag([blocked, hint], px, py, true);
-      this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
-      say(`${blocked} ${hint}`, true);
+      this.refuseMark(id, [t("stopMarkers.oneWayBlocked", { name }), t("stopMarkers.oneWayHint")], px, py);
       return;
     }
     if (refused === "cut") {
       const name = this.names.get(id) ?? t("stopMarkers.thatStation");
-      const cut = t("stopMarkers.cutOff", { name }), draw = t("stopMarkers.drawFirst");
-      this.hideTag();
-      this.reasonFor = id;
-      this.showTag([cut, draw], px, py, true);
-      this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
+      this.refuseMark(id, [t("stopMarkers.cutOff", { name }), t("stopMarkers.drawFirst")], px, py);
       this.showGap(id);
-      say(`${cut} ${draw}`, true);
       return;
     }
     this.hideTag();
@@ -1245,11 +1243,7 @@ export class StopMarkers {
       const p = this.plats.get(id)?.find((q) => q.side === h.side && q.place === h.place);
       if (p && !this.platOn(id, p) && this.platReachOf(id, h.side, h.place) === false) {
         const msg = this.platWhy(id, h.side, h.place);
-        this.hideTag();
-        this.reasonFor = id;
-        this.showTag([this.names.get(id) ?? t("stopMarkers.station"), msg], px, py, true);
-        this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
-        say(msg, true);
+        this.refuseMark(id, [this.names.get(id) ?? t("stopMarkers.station"), msg], px, py, msg);
         return;
       }
       this.guessPlat(id, h.side, h.place);
@@ -1279,10 +1273,7 @@ export class StopMarkers {
     // T-3118: any stop of a loop opens it there
     if (tier === "on" && this.closedLine()) return this.loop(Number(id), "open");
     const why = this.noLoopWhy(id);
-    this.reasonFor = id;
-    this.showTag([this.names.get(id) ?? t("stopMarkers.station"), why], px, py, true);
-    this.reasonTimer = window.setTimeout(() => this.hideTag(), REASON_MS);
-    say(why, true);
+    this.refuseMark(id, [this.names.get(id) ?? t("stopMarkers.station"), why], px, py, why);
   }
 
   /** T-4223: why a right click on station `id` makes no loop: at an end of an open line the track would make its

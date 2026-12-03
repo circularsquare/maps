@@ -775,22 +775,28 @@ impl ExactStopSnap {
             }
         }
         let open = net.line_rules(l).line;
-        let places_slice = now_places.unwrap_or(&[]);
         for &x in &self.expected_plats {
             if anchor_only && net.anchor_of(x.0).is_none() {
                 continue;
             }
-            if !net.exact_plat_held(x, open, places_slice) {
+            // When `now_places` is None (route severed with no reroute), only blame `ExactStopInUse` if the
+            // platform itself was altered/dropped; intact platforms let callers report `OneWayNoWay`.
+            let held = match now_places {
+                Some(places) => net.exact_plat_held(x, open, places),
+                None => net.exact_plat_exists(x, open),
+            };
+            if !held {
                 return Some(Issue::ExactStopInUse { line: l, node: x.0 });
             }
         }
-        for &(st, side, _place) in &self.places {
+        for &(st, side, place) in &self.places {
             if self.expected_plats.iter().any(|x| x.0 == st && x.1 == side) {
                 continue;
             }
-            let ok = net.node_ok(st)
-                && net.is_station(st)
-                && now_places.is_some_and(|p| p.iter().any(|x| x.0 == st && x.1 == side));
+            let ok = match now_places {
+                Some(places) => net.node_ok(st) && net.is_station(st) && places.iter().any(|x| x.0 == st && x.1 == side),
+                None => net.exact_plat_exists((st, side, place), open),
+            };
             if !ok {
                 return Some(Issue::ExactStopInUse { line: l, node: st });
             }

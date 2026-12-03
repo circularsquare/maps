@@ -3318,3 +3318,65 @@ fn t5348_nearby_crossover_turnback_invariant() {
     });
     assert!(!passes_c, "line must not run past intermediate station C");
 }
+
+/// T-5409 (M2): deleting a needed turnback crossover reports every line needing it in BOTH hover (`removal_spans`
+/// -> `CrossoverInUse:{line}`) and confirm dialog (`removal_lines` / `removal_parts_lines` -> route_effect `3.0`),
+/// while unused crossovers remain removable with no crossover-in-use warning.
+#[test]
+fn t5409_crossover_removal_preview_and_lines_report_needed_lines() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e9);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+
+    // Line 1 creates auto turnback crossovers at W and E.
+    let l1 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l1, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "A".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l1));
+    let xs = singles(&a);
+    assert_eq!(xs.len(), 2, "two turnback crossovers: {xs:?}");
+
+    // Every needed crossover refuses `removal_spans` with `CrossoverInUse:{l1}` and reports `[l1, 0, 3, 0]` in `removal_lines`.
+    for &xo in &xs {
+        let sp = a.removal_spans(&[xo], &[], &[], true);
+        assert!(sp.is_empty(), "needed crossover {xo} must refuse removal_spans");
+        assert_eq!(a.issue_kinds(), format!("CrossoverInUse:{l1}"));
+        assert_eq!(a.removal_lines(&[xo], &[]), vec![l1 as f64, 0.0, 3.0, 0.0], "confirm dialog must warn about line A");
+        assert_eq!(a.removal_parts_lines(&[xo], &[], &[]), vec![l1 as f64, 0.0, 3.0, 0.0]);
+    }
+
+    // Second line sharing a Terminal's X-scissors crossovers: `removal_lines` reports BOTH lines on every crossover.
+    assert_eq!(a.set_station_upgrade(&[w, es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let l2 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l2, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "B".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l2));
+    let shared_xos = singles(&a);
+    assert!(shared_xos.len() >= 2, "terminal crossovers present: {shared_xos:?}");
+    for &xo in &shared_xos {
+        let sp = a.removal_spans(&[xo], &[], &[], true);
+        assert!(sp.is_empty(), "shared terminal crossover {xo} must refuse removal_spans");
+        let got = a.removal_lines(&[xo], &[]);
+        assert_eq!(got, vec![l1 as f64, 0.0, 3.0, 0.0, l2 as f64, 0.0, 3.0, 0.0], "both lines reported for shared crossover {xo}: {got:?}");
+    }
+
+    // Multi-piece selection containing multiple needed crossovers reports both lines, deduplicated.
+    let got_multi = a.removal_lines(&[shared_xos[0], shared_xos[1]], &[]);
+    assert_eq!(got_multi, vec![l1 as f64, 0.0, 3.0, 0.0, l2 as f64, 0.0, 3.0, 0.0]);
+
+    // An unused mid-line crossover is NOT flagged as CrossoverInUse (non-empty spans, no route_effect 3.0).
+    let mid = (0..a.w.net.edge_count() as u32)
+        .filter(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 2)
+        .max_by(|&p, &q| a.w.net.edge_len[p as usize].total_cmp(&a.w.net.edge_len[q as usize]))
+        .expect("mid 2-track piece");
+    a.set_route_join(&[1950.0, -2.0, 2050.0, 2.0]);
+    assert_eq!(a.add_route(&[on(mid, 1950.0, -2.0), on(mid, 2050.0, 2.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let unused_xo = singles(&a).into_iter().find(|x| !shared_xos.contains(x)).expect("unused mid crossover");
+    let sp_unused = a.removal_spans(&[unused_xo], &[], &[], true);
+    assert!(!sp_unused.is_empty(), "unused crossover must allow removal_spans: {}", a.issues());
+    let lines_unused = a.removal_lines(&[unused_xo], &[]);
+    assert!(!lines_unused.chunks_exact(4).any(|c| c[2] == 3.0), "unused crossover must not emit CrossoverInUse: {lines_unused:?}");
+}
