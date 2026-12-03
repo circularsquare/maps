@@ -97,7 +97,7 @@ export function lineRows(rr: RunRows | undefined, planPath: readonly number[], r
   const taken = new Set<number>();
   for (const rows of [rr.own, rr.back]) for (let i = 0; i < rows.length; i += ROW) taken.add((rows[i] * 64 + rows[i + 1]) * 2 + rows[i + 4]);
   const windows = entries.some((e) => e.lo > 0 || e.hi < 1) ? entries.flatMap((e) => [e.lo, e.hi]) : [];
-  return { entries, back: backE, taken, windows, key: [...rr.own, -1, ...rr.back, -1, ...rr.faded] };
+  return { entries, back: backE, taken, windows, key: [...rr.own, -1, ...rr.back, -1, ...rr.faded, -1, rr.mirror ? 1 : 0] };
 }
 
 /** T-4814: per entry of run 0's `path`, its window `[lo, hi]` from `rr.own`, or empty where every entry runs its whole piece
