@@ -633,4 +633,71 @@ fn a_station_on_a_short_last_segment_end() {
     assert_eq!(live_edges(&a).len(), 2);
 }
 
+/// T-5297: drawing a wye's third leg directly from the branch node to the main line (in either
+/// direction) at 50 km/h succeeds without CrossingOverlap, across asymmetric and ray-overshoot
+/// geometries, while drawing straight on top of an existing track is still refused.
+#[test]
+fn wye_third_leg_from_branch_node_at_50kmh_no_overlap() {
+    let build_wye = |branch_y: f64, join_x: f64, reverse: bool| {
+        let mut a = api();
+        a.set_design_speed(50.0);
+        // E-W double-track main line
+        let main_ends: Vec<f64> = free(-500.0, 0.0).into_iter().chain(free(500.0, 0.0)).collect();
+        assert_eq!(a.add_route(&main_ends, &[], 2, false), 0, "main: {}", a.issues());
+        // Straight north stem ending at the branch node (0, branch_y)
+        let stem_ends: Vec<f64> = free(0.0, branch_y + 300.0).into_iter().chain(free(0.0, branch_y)).collect();
+        assert_eq!(a.add_route(&stem_ends, &[], 2, false), 0, "stem: {}", a.issues());
+        let branch = a.route_end();
+        // West leg from branch node to (-join_x, 0) on the main line
+        let main_w = edge_under(&a, -join_x, 0.0);
+        let leg1 = [1.0, branch as f64, 0.0, 0.0, 0.0, 2.0, main_w as f64, -join_x, 0.0, 0.0];
+        assert_eq!(a.add_route(&leg1, &[], 2, false), 0, "y={branch_y} x={join_x} leg1: {}", a.issues());
+        // Third leg: directly between branch node and (+join_x, 0) on the main line
+        let main_e = edge_under(&a, join_x, 0.0);
+        let leg2 = if reverse {
+            [2.0, main_e as f64, join_x, 0.0, 0.0, 1.0, branch as f64, 0.0, 0.0, 0.0]
+        } else {
+            [1.0, branch as f64, 0.0, 0.0, 0.0, 2.0, main_e as f64, join_x, 0.0, 0.0]
+        };
+        let pv = a.preview_route(&leg2, &[], 2, false);
+        assert_eq!(pv[0], 1.0, "y={branch_y} x={join_x} rev={reverse} preview: {}", a.issue_kinds());
+        let f = a.w.net.fit(&a.route_vertices);
+        assert!(f.pieces.first().is_some_and(|p| p.k != 0.0 || p.len < 1.0), "y={branch_y} x={join_x} rev={reverse}: starts with arc, got {:?}", f.pieces.first());
+        assert!(f.pieces.last().is_some_and(|p| p.k != 0.0 || p.len < 1.0), "y={branch_y} x={join_x} rev={reverse}: ends with arc, got {:?}", f.pieces.last());
+        assert_eq!(a.add_route(&leg2, &[], 2, false), 0, "y={branch_y} x={join_x} rev={reverse} add: {}", a.issues());
+    };
+    for (branch_y, join_x) in [(250.0, 100.0), (100.0, 250.0), (400.0, 125.0), (200.0, 200.0)] {
+        build_wye(branch_y, join_x, false);
+        build_wye(branch_y, join_x, true);
+    }
+    // Curved branch off main line, then third leg from a split on the branch stem to the east main line
+    for reverse in [false, true] {
+        let mut a = api();
+        a.set_design_speed(50.0);
+        let main_ends: Vec<f64> = free(-500.0, 0.0).into_iter().chain(free(500.0, 0.0)).collect();
+        assert_eq!(a.add_route(&main_ends, &[], 2, false), 0, "main: {}", a.issues());
+        let main_w = edge_under(&a, -200.0, 0.0);
+        let br_ends = [2.0, main_w as f64, -200.0, 0.0, 0.0, 0.0, 0.0, 0.0, 450.0, 0.0];
+        assert_eq!(a.add_route(&br_ends, &[], 2, false), 0, "curved branch: {}", a.issues());
+        let br_e = *live_edges(&a).last().unwrap();
+        let (bx, by, _) = geom::pos_at(a.w.net.edge_pieces(br_e), a.w.net.edge_len[br_e as usize] * 0.7);
+        let main_e = edge_under(&a, 200.0, 0.0);
+        let leg3 = if reverse {
+            [2.0, main_e as f64, 200.0, 0.0, 0.0, 2.0, br_e as f64, bx, by, 0.0]
+        } else {
+            [2.0, br_e as f64, bx, by, 0.0, 2.0, main_e as f64, 200.0, 0.0, 0.0]
+        };
+        assert_eq!(a.add_route(&leg3, &[], 2, false), 0, "curved branch rev={reverse}: {}", a.issues());
+    }
+    // Drawing straight on top of an existing track is still refused with CrossingOverlap
+    let mut a = api();
+    a.set_design_speed(50.0);
+    let main_ends: Vec<f64> = free(-500.0, 0.0).into_iter().chain(free(500.0, 0.0)).collect();
+    assert_eq!(a.add_route(&main_ends, &[], 2, false), 0, "{}", a.issues());
+    let main_e = edge_under(&a, -100.0, 0.0);
+    let dup = [2.0, main_e as f64, -100.0, 0.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0];
+    assert_ne!(a.add_route(&dup, &[], 2, false), 0);
+    assert!(a.issue_kinds().contains("CrossingOverlap"), "straight overlap: {}", a.issue_kinds());
+}
+
 // ---- T-622: a platform beside a crossing or a joint

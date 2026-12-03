@@ -1414,6 +1414,7 @@ impl TrackApi {
         let plain = |r: &Resolved, toward| lead_in(r, toward, scaled, cap).filter(|_| !beside_on);
         let (lead_a, lead_b) = tram_leads.unwrap_or_else(|| end_leads(|t| plain(&sa, t), |t| plain(&sb, t), (sa.x, sa.y), (sb.x, sb.y), &pis));
         let tangent = through && rb.dirs.is_empty() && (!quad || beside_a.is_some()) && !self.beside_on;
+        let mut has_lead_a = false;
         if let (true, Some(dir)) = (tangent, nearer_dir(&sa, next_a)) {
             let (pi, circle) = tangent_arc(sa.x, sa.y, sa.level, sb.level, dir, next_a, scaled, cap);
             if let Some(c) = circle {
@@ -1428,13 +1429,16 @@ impl TrackApi {
             }
         } else if let Some(p) = lead_a {
             verts.push(p);
+            has_lead_a = true;
         }
         let first_click = verts.len();
         verts.extend_from_slice(&pis);
+        let has_lead_b = lead_b.is_some();
         if let Some(p) = lead_b {
             verts.push(p);
         }
         verts.push(Pi::new(sb.x, sb.y, 0.0, sb.level));
+        tighten_leads(&mut verts, has_lead_a, has_lead_b, cap, scaled);
         // T-817: the corners made here; T-3121: under 160 the clicked ones too, so every curve follows the
         // target; T-3421: and over 160, so a clicked corner keeps the target's speed
         let made: Vec<usize> = (1..verts.len() - 1).collect();
@@ -1488,6 +1492,7 @@ impl TrackApi {
                     direct.push(p);
                 }
                 direct.push(Pi::new(rb.x, rb.y, 0.0, rb.level));
+                tighten_leads(&mut direct, la.is_some(), lb.is_some(), cap, scaled);
                 let made: Vec<usize> = (1..direct.len() - 1).collect();
                 design_radii(&mut direct, &made, cap, scaled);
                 laid = Some(std::mem::replace(&mut verts, direct));

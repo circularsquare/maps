@@ -609,6 +609,54 @@ pub(super) fn end_leads(at_a: impl Fn((f64, f64)) -> Option<Pi>, at_b: impl Fn((
     }
 }
 
+/// Pull lead-in PIs back along their leave headings so each end's curve starts right at its node
+/// (`geom::fit_capped` tangent == lead-in length) instead of leaving a collinear straight on top
+/// of the existing track (CrossingOverlap on wye legs and tight branches, T-5297).
+pub(super) fn tighten_leads(verts: &mut [Pi], has_a: bool, has_b: bool, cap: f64, scaled: bool) {
+    let n = verts.len();
+    if n < 3 || (!has_a && !has_b) {
+        return;
+    }
+    let (ax, ay) = (verts[0].x, verts[0].y);
+    let (bx, by) = (verts[n - 1].x, verts[n - 1].y);
+    let unit = |x0: f64, y0: f64, p: Pi| -> Option<(f64, f64)> {
+        let (dx, dy) = (p.x - x0, p.y - y0);
+        let d = dx.hypot(dy);
+        (d > 1e-6).then_some((dx / d, dy / d))
+    };
+    let ua = if has_a { unit(ax, ay, verts[1]) } else { None };
+    let ub = if has_b { unit(bx, by, verts[n - 2]) } else { None };
+    for _ in 0..12 {
+        let f = geom::fit_capped(verts, scaled, cap);
+        let mut moved = false;
+        if let Some((uax, uay)) = ua {
+            if f.tangent[1] > 0.0 {
+                let d = (verts[1].x - ax).hypot(verts[1].y - ay);
+                let want = f.tangent[1].max(0.5);
+                if d - want > 0.05 {
+                    let next = if f.radius[1] >= cap - 1e-3 { want } else { 0.5 * (d + want) };
+                    verts[1] = Pi::new(ax + uax * next, ay + uay * next, verts[1].radius, verts[1].level).quantised();
+                    moved = true;
+                }
+            }
+        }
+        if let Some((ubx, uby)) = ub {
+            if f.tangent[n - 2] > 0.0 {
+                let d = (verts[n - 2].x - bx).hypot(verts[n - 2].y - by);
+                let want = f.tangent[n - 2].max(0.5);
+                if d - want > 0.05 {
+                    let next = if f.radius[n - 2] >= cap - 1e-3 { want } else { 0.5 * (d + want) };
+                    verts[n - 2] = Pi::new(bx + ubx * next, by + uby * next, verts[n - 2].radius, verts[n - 2].level).quantised();
+                    moved = true;
+                }
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+}
+
 /// Lead-in distance `d` from an end along its heading where the first leg equals half the second
 /// (`L1 = L2 / 2`), for a target `dist` away at angle `delta` off the heading (T-3353).
 fn lead_half_room(dist: f64, delta: f64) -> f64 {
