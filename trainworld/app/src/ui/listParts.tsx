@@ -27,12 +27,12 @@ export function ScopeToggle({ tip }: { tip?: string }) {
   const hereLabel = name ? t("listParts.only", { name }) : t("listParts.nothingHere");
   return (
     <div class="group scope">
-      <button class={"btn" + (here ? " on" : "")} disabled={!zone} aria-label={hereLabel}
+      <button class={"btn icon" + (here ? " on" : "")} disabled={!zone} aria-label={hereLabel}
         data-tip={name ? (empty ? t("listParts.noLines", { name }) : hereLabel + (tip ? "\n" + tip : "")) : hereLabel}
         onClick={() => (listScope.value = "here")}>
         <Icon.pin />
       </button>
-      <button class={"btn" + (here ? "" : " on")} data-tip={t("listParts.world")} aria-label={t("listParts.world")} onClick={() => (listScope.value = "world")}>
+      <button class={"btn icon" + (here ? "" : " on")} data-tip={t("listParts.world")} aria-label={t("listParts.world")} onClick={() => (listScope.value = "world")}>
         <Icon.globe />
       </button>
     </div>
