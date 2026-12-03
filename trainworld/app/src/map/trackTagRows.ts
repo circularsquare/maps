@@ -247,13 +247,18 @@ export function lineBullets(lines: LineInput[], heading?: (l: LineInput) => numb
   return d;
 }
 
-/** T-3111: a small chevron in a line's colour, pointing `deg` degrees clockwise from screen right. */
+/** CSS px per unit of `headingChevron`'s drawing, before any scale */
+export const CHEV_PX_PER_UNIT = 16 / 14;
+
+/** T-3111: a small chevron in a line's colour, pointing `deg` degrees clockwise from screen right. A 60 degree V
+ * (T-5293) with its ink's centre of mass on the box centre (0.35 units ahead of its arms' middle, as the arms overlap
+ * at the tip), so it looks centred in a circle at any rotation. */
 export function headingChevron(colour: string, deg: number): HTMLSpanElement {
   const c = document.createElement("span");
   c.className = "heading-chevron";
   c.style.color = colour;
   c.style.transform = `rotate(${deg.toFixed(1)}deg)`;
-  c.innerHTML = '<svg viewBox="0 0 14 14" width="16" height="16" style="display:block;overflow:visible"><path d="M3 3.5 L10 7 L3 10.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  c.innerHTML = `<svg viewBox="0 0 14 14" width="${14 * CHEV_PX_PER_UNIT}" height="${14 * CHEV_PX_PER_UNIT}" style="display:block;overflow:visible"><path d="M4.32 3.5 L10.38 7 L4.32 10.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   return c;
 }
 

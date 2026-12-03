@@ -30,7 +30,7 @@ import { bulletNode } from "../ui/bullet";
 import { exactRows } from "../ui/inspector/ExactStops";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
-import { headingChevron } from "./trackTagRows";
+import { CHEV_PX_PER_UNIT, headingChevron } from "./trackTagRows";
 import { slotLines } from "./trackStrokes";
 import { fractionAlong, pointAlong } from "./stationSnap";
 import { editsSentCount } from "../game/pending";
@@ -82,6 +82,8 @@ const FAR_SCALE = 0.65;
 /** T-3139: a one-way stop's chevron, its 16 px drawing scaled, and from the dot's edge to its middle, CSS px */
 const CHEV_SCALE = 1.125;
 const CHEV_GAP = 7;
+/** T-5293: the chevron inside a platform circle, its 16 px drawing scaled per px of the circle's diameter */
+const PLAT_CHEV = 0.85 / 20;
 const REASON_MS = 4000;
 /** T-3109: a finger held this long on a marker is a right click; it may move this far, CSS px */
 const LONG_PRESS_MS = 500;
@@ -883,7 +885,10 @@ export class StopMarkers {
       if (label) {
         pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) translateX(${(item.d / 2 + 5).toFixed(1)}px) scale(${(item.d / 24).toFixed(2)})`;
       } else {
-        pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) scale(${(item.d / 20).toFixed(2)})`;
+        const s = item.d * PLAT_CHEV;
+        pm.chev!.style.transform = `rotate(${heading.toFixed(1)}deg) scale(${s.toFixed(3)})`;
+        // style.css draws the chevron's stroke as wide as the circle's ring, in the drawing's own units
+        pm.chev!.style.setProperty("--chev-unit", (CHEV_PX_PER_UNIT * s).toFixed(3));
       }
     }
 

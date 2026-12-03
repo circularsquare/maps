@@ -2150,13 +2150,14 @@ html.no-blueprints .stn-label.plan { display: none; }
 .heading-chevron { display: inline-flex; width: 16px; height: 16px; flex: none; transform-origin: 50% 50%; }
 /* T-4749, T-3981: a platform circle (map/stopMarkers.ts), pushed apart along its platform and tinted by track level;
    unchosen is a level-tinted white disc with grey ring, chosen is the line's colour with a level-tinted white ring,
-   dark rim, and (in exact mode) the stop's visit number; --pd is the diameter, --lv the level colour */
-.plat-btn { position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--pd); height: var(--pd);
+   dark rim, and (in exact mode) the stop's visit number; --pd is the diameter, --lv the level colour, --ring the
+   ring's width, which the chevron inside matches (T-5293) */
+.plat-btn { --ring: 2px; position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--pd); height: var(--pd);
   margin: calc(var(--pd) / -2) 0 0 calc(var(--pd) / -2); border-radius: 50%;
   background: color-mix(in srgb, var(--lv, #fff) 25%, #fff);
-  border: 2px solid var(--mk-route-ring); z-index: 2; display: flex; align-items: center; justify-content: center; }
+  border: var(--ring) solid var(--mk-route-ring); z-index: 2; display: flex; align-items: center; justify-content: center; }
 .plat-btn.reroute { border-color: var(--mk-reroute-ring); opacity: 0.8; }
-.plat-btn.reverse { border: 2px dashed var(--mk-reroute-ring); opacity: 0.85; }
+.plat-btn.reverse { border: var(--ring) dashed var(--mk-reroute-ring); opacity: 0.85; }
 .plat-btn.discouraged { background: var(--mk-cut-fill); border-color: var(--mk-cut-ring); opacity: 0.62; }
 .plat-btn.discouraged > .heading-chevron { color: var(--mk-reroute-ring); }
 .plat-btn.discouraged.hot { opacity: 0.92; }
@@ -2168,6 +2169,8 @@ html.no-blueprints .stn-label.plan { display: none; }
 .plat-btn.hot { box-shadow: 0 0 0 3px var(--map-casing, #fff), 0 0 0 5px var(--c); z-index: 999; }
 .plat-btn > .heading-chevron { position: absolute; left: 50%; top: 50%; margin: -8px 0 0 -8px; pointer-events: none;
   color: var(--mk-route-ring); }
+/* --chev-unit: screen px per unit of the chevron's drawing (stopMarkers.ts) */
+.plat-btn:not(.numbered) > .heading-chevron path { stroke-width: calc(var(--ring) / var(--chev-unit, 1)); }
 .plat-btn.on > .heading-chevron { color: var(--ct, #fff); }
 .plat-btn.on.numbered > .heading-chevron { color: var(--c); filter: drop-shadow(0 0 1.5px var(--map-casing, #fff)); }
 /* T-5140: small gray line symbols + direction arrow on occupied exact-stop platforms */
