@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-03 (Anita, T-5411): Automated landing check flags any non-test source file growing past 2,000 lines (or adding net lines to one already over 2,000) as a signal to simplify/refactor the design rather than only splitting it into more files.
 - 2026-12-03 (Anita): Track rule precedence is 1. explicit player act > 2. existing rails and routes staying put > 3. cheapest automatic choice > 4. looks. Keep notes/track-rule-precedence.md at the foreground of all track work and change it only cautiously with her approval.
 - 2026-12-02 (Anita, T-5166): Facing side platforms join automatically into one station and curved/trapezoidal island (5-30 m platform width; no island at <=5 m; overhangs stay side platforms; Join to station for existing ones). Island transfers add 0 change minutes while physical walking distance across/along the platform still counts.
 - 2026-12-02 (T-5228): Through trains fill a turning platform's places and can be limited by them, though only turning trains wait there; updates T-3107.

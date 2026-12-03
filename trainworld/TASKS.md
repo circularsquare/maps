@@ -101,7 +101,7 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
 
 ## Demand
 
-- T-4153 [P3] {L:edit-speed} The built look after an edit, what's left
+- T-4153 [P3] {L:edit-speed} The built look after an edit, what's left (taking, 2026-12-03, agent edit-look-cuts)
   - Context: Stage 14 CellLevels.carry optimization landed with 0 checkPatch errors on NYC, remaining: measure combined gain on Asia and NYC edit_bench plus optional edgeLinesPatched or setLayers wm buffer cuts.
   - Goal: About 20% off a station's built look on your Asia save (0.05-0.09 of 0.36 s), and no slower edits with the Traffic view on.
   - Other: Folds in T-4429, T-4459, T-4291, T-4284, T-4460. Their Left sections: notes/T-4291.md "Round 2", notes/T-4284.md, notes/T-4460.md; notes/T-4153.md "Stage 12"
@@ -206,13 +206,12 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3556 [P4] {L:checks} MCP server for outside agents, and Attach my game
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
-- T-5153 [P1] {L:checks} Gemini and Claude track-setup playtest sweeps
-  - Context: Claude and Gemini Sweep 2 done (T-5189..T-5193 fixes landed or active, new findings T-5194..T-5196 filed). Remaining: post-fix verification sweep.
-  - Goal: Multi-perspective playtest notes filed and friction/missing interactions patched before 0.5.
-  - Other: notes/T-3556.md
 - T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
   - Context: Stage 1 converter tool (tools/convert_legacy_saves.mjs) landed. Stage 2 left (on a quiet machine / bench_hold.ps1 once v0.5 code freezes): test perf, load time, memory, AND frame rate (pan/zoom FPS vs live v0.4.7.1) on big saves (NYC, Tokyo/Belgrade, Asia) both as-is and with all stations converted out of legacy mode.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
+- T-5412 [P2] {L:checks} Fix settings-matrix poolN read after demandClient split (taking, 2026-12-03, agent settings-matrix-pooln)
+  - Context: settings-matrix.mjs failed all 8 scenarios on 2026-12-03 ('the running pool is undefined') because commit 8073821bc moved poolN onto memCtrl.
+  - Goal: settings-matrix.mjs reads memCtrl.poolN or window.twDemand.cores.running() and passes all 8 scenarios.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -239,7 +238,7 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: A player on 0.4.7.1 (tw-feedback 1795758918-74f19db0, 11-27): with the list filtered to Tokyo, the open panel showed a Gifu to Nagoya line's stops under a Tokyo line. Not reproduced 11-27: the panel keys by line id, and Escape or a map click close it.
   - Goal: Reopen if another player reports it with steps or a diagnostics download.
   - Other: notes/T-4373.md
-- T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
+- T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5 (taking, 2026-12-03, agent mode-filtering-fixes)
   - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
   - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
@@ -400,7 +399,7 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
 - T-2511 [P3] {L:schematic-rivers} Diagram sea fallbacks
   - Context: Jamaica Bay is not sea on the ground, the Boso side of Tokyo Bay is partly land, and the sea ends in a straight cut 40 pitches past the network box.
   - Other: notes/T-2497.md
-- T-2498 [P3] {L:schematic-rivers} Diagram water time
+- T-2498 [P3] {L:schematic-rivers} Diagram water time (taking, 2026-12-03, agent diagram-water-cache)
   - Context: The ground's water takes 4.9 s for all Japan (0.7 s New York) and is redone after every rebuild that moves a station.
   - Goal: Keep water per tile in mercator so an edit redoes only its tiles.
   - Other: Folded in T-2518 (Diagram river drawing time). notes/T-2169.md
@@ -488,10 +487,6 @@ Passing tracks (T-2228, archived; built as T-2231 to T-2233; notes/T-2228.md):
 - T-3838 [P3] {L:islands} {after:seasia's world run} Places on the wrong landmass
   - Context: Found in the T-2216 design: 13 rows whose landmass differs from their pack's main land. Reggio Calabria sits on Sicily's, so Cosenza - Reggio (10,000 trips each way) has no car today; the Isle of Wight is joined to Great Britain; Naval (Biliran) isn't joined to Leyte. A pipeline and market-rows.json fix, about 1-2 h.
   - Other: notes/T-2216.md
-- T-1864 [P3] {L:solve-consistency} Barrier solves lose clean market clusters
-  - Context: Barrier solves with 3 workers keep clean clusters, but T-1607 marks them all dirty.
-  - Goal: Measure how often it happens, then decide whether to fix.
-  - Other: notes/T-1850.md
 Anita's playtest of buses and the round, 2026-10-26 (evening). "buses are cool!"
 Anita's answers on T-1411 and T-1412's ideas, 2026-10-26 (afternoon). Not wanted: riders before you pay ("people can just build it and find out"), growth near good stations (confusing), flights or freight you run.
 Anita's TODO.md short term, filed 2026-10-27 (morning). Her priorities: memory per zone and worker high; rest of the world after the finer demand calibration.
@@ -535,7 +530,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5402 [P3] {L:map-look} Reduce OpenFreeMap tile and style server load
+- T-5402 [P3] {L:map-look} Reduce OpenFreeMap tile and style server load (taking, 2026-12-03, agent ofm-tile-style-cache)
   - Context: Anita (12-03) asked to reduce load on OpenFreeMap servers. Currently glyphs are local, but Positron style/sprites/ne2_shaded still fetch from OFM, MapLibre uses default tile cache limits, and MapLibre, BusRoads, and RoadFeed fetch the same z14 vector tiles separately with no cross-session Cache API persistence.
   - Goal: Bundle style/strip unused sprites and ne2_shaded, raise MapLibre tile cache, and share a persistent Cache API store for versioned pbf tiles across MapLibre, BusRoads, RoadFeed, and ferryWater.
   - Other: Related: T-4328 (OFM proxy/R2 mirror), notes/T-4275.md.
@@ -609,7 +604,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 2 landed (mirrored wide-double partner coverage, apart recordEmitted guard, leadOffs, geometric continuity check 17/17 pass), keeping open until Anita confirms on 8800.
   - Goal: General invariant guarantees every line's drawn path is continuous across all traversed edges, crossovers, and junctions (with automated continuity check).
   - Other: artifacts/trainworld/t5349-line-gap-kopli.png, t5349-line-gap-estonia.jpg
-- T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists (taking, 2026-12-03, agent turnback-cost-ranking)
+- T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists (taking, 2026-12-03, agent turnback-cost-ranking-resolve)
   - Context: Anita (12-03, Kadaka tee Line 1, artifacts/trainworld/t5357-redundant-far-crossover.jpg): assigning Line 1 to the top platform auto-adds a blueprint crossover to the left past the station even though an existing crossover to the right already works and is shorter.
   - Goal: Auto-crossover only adds a crossover when no existing crossover works or the new crossover makes the route strictly shorter.
   - Other: artifacts/trainworld/t5357-redundant-far-crossover.jpg
@@ -621,10 +616,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Opus IRL Round 2 B1 (t5153-irl-r2.md) on tallinn-repro.save Line 4 (exact mode, 5 stops): removing stop 3 immediately breaks Line 4 with wrong Track-is-gone alert, Ctrl+Z during Edit stops does nothing, clicking the unlit Suur-Karja platform drops the last stop instead of recovering, and edit banner says 3 stops while panel says 5.
   - Goal: Exact-stop removal and recovery work cleanly with accurate alerts (never Track is gone when no track moved), working undo in Edit stops, and matching stop counts.
   - Other: artifacts/trainworld/claude-play/t5153-irl-r2.md, artifacts/trainworld/tallinn-repro.save
-- T-5409 [P2] {L:track-rework} Fix crossover delete warning, plain-track hover, and red ring (taking, 2026-12-03, agent delete-warning-and-hover-polish)
-  - Context: Opus IRL Round 2 M2/M3/M5 (t5153-irl-r2.md): deleting a turn-back crossover used by a line omits the line warning on hover and confirm before refusing after click; Delete-one-track hover on plain mid-line track wrongly says A stops at this platform; rejected stop clicks leave a lingering red highlight ring.
-  - Goal: Delete hover/confirm warns before click on required turn-back crossovers, plain track never claims a platform stop, and rejected stop clicks clear their red ring.
-  - Other: artifacts/trainworld/claude-play/t5153-irl-r2.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -645,13 +636,16 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: The probes in their own module loaded only under ?debug, one module reads the URL parameters, the unused CSS gone.
   - Other: notes/T-2375.md, notes/T-2360.md stage 9.
 - T-5211 [P2] {L:cleanup} {after:0.5 track rework} Run pre-0.5 text and translation sweep across all locales
-  - Context: Pass 1 done across all 15 locales (3651/3651, 0 faults). Pass 2 left after T-5166 S3 and T-5263 land.
+  - Context: Pass 2a landed (3639/3639 across all 16 locales, 0 stale, 0 faults). Remaining: quick final Pass 2b check if T-5357, T-5407, or T-5409 add or change strings before 0.5.
   - Goal: Zero i18n.mjs faults, all new 0.5 UI strings translated across all 16 locales, and player-facing wording audited.
   - Other: DECISIONS.md 2026-12-02
 - T-5218 [P3] {L:cleanup} {after:0.5 publish} Approximate cross-border fare proration across countries
   - Context: Anita (12-02, post-0.5): Discord players want cross-border trips prorated across countries instead of using only origin station fares. True border-crossing geometry is hard (IntercityApi scales by origin zone_fx), so explore a clean approximation (e.g. 50/50 origin+destination split or per-hop country blend).
   - Goal: Cross-border trip fares reflect both countries cleanly without breaking the intercity demand loop or fare preview.
   - Other: DECISIONS.md T-3753
+- T-5411 [P2] {L:code-health} Add automated 2000-line gate for non-test source files (taking, 2026-12-03, agent source-line-limit-testfix)
+  - Context: Anita (12-03): crossovers.rs grew to 5,271 lines (and route.rs to 2,930) because the 1,500-line split rule had no automated check. Add an automated check in agent-tree.mjs when a non-test source file grows past 2,000 lines, signaling us to simplify/refactor or split before adding more.
+  - Goal: agent-tree.mjs flags any landing that grows a non-test source file past 2,000 lines (or worsens an existing >2,000-line file), prompting refactoring/simplification or a split.
 
 ## Waits on a rebuild
 - T-3270 [P3] {L:airports} {after:next world rebuild} Eurostat airport passengers for Europe

@@ -1,6 +1,10 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-1864 [P3] {L:solve-consistency} Barrier solves lose clean market clusters (2026-12-03): Not reachable in the default game: the split pool (default since T-3373 B stage 9) never shares markets and keeps clean clusters in barrier solves. notes/T-1864.md. trainworld/notes/T-1864.md.
+- T-5410 [P1] {L:track-rework} Write plain-English train pathfinding report and diagnose 6 regressions (2026-12-03): Traced all 6 reported pathfinding/crossover failures in research/train-pathfinding-explained.md and notes/T-5410.md. trainworld/notes/T-5410.md.
+- T-5409 [P2] {L:track-rework} Fix crossover delete warning, plain-track hover, and red ring (2026-12-03): Unified crossover_lines_needing in removal_spans and removal_lines_for, gated ExactStopInUse on actual platform drops, unified refuseMark clearHot, verified live on NYC (1526/0 pass).
+- T-5153 [P1] {L:checks} Gemini and Claude track-setup playtest sweeps (2026-12-03): closed without code: Anita (12-03): retired Claude playtesting; replace scripted playtests with fixing root pathfinding/crossover rules and testing real messy networks.
 - T-5408 [P1] {L:track-rework} Align z17 loose-end snap ring and clicked start rail picker (2026-12-03): Replaced overlapping looseAt/nearestEnd/looseIndex copies with unified pickNodeTrack in trackSnap.ts and tools.ts (+52/-110 lines), passing 78/78 z14.3-z19 taper/end invariant cases.
 - T-5406 [P2] {L:small-fixes} Show grey crowding dot placeholder while period calculates (2026-12-03): Unified crowding dot state in today.ts rowDot and schedule.tsx LevelName, added .crowd-dot.waiting CSS and 240-case rowDot.test.ts, verified in compact and full Schedule views.
 - T-5399 [P1] {L:track-rework} Align track spacing taper when connecting two spread double ends (2026-12-03): Added unified taper_lens across drawn.rs, route.rs, draw.rs, and trackStrokes.ts, preserved spreads across end_station_shift, and added t5399_spread_double_to_spread_double_invariant (1524/0 pass).

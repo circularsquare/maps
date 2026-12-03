@@ -84,10 +84,10 @@ line through its `{L:<slug>}` tag. Areas are the board's rows. Format and the bo
 ## Ops and code health {area:ops}
 
 - board | Anita's board | This board, and her answers reaching the orchestrator. | done:2026-12-01
-- code-health | Code health | Findings of the weekly code health review (docs/code-health.md) worth fixing. | done:2026-12-01
+- code-health | Code health | Findings of the weekly code health review (docs/code-health.md) worth fixing.
 - cleanup | Code and docs cleanup | Splitting big files, removing old paths, shorter agent docs.
 - checks | Checks and agent tools | Standing checks that fail or test the wrong thing, and agent tool fixes.
-- workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2026-12-01
+- workflow | Workflow round 2026-11-18 | The seven proposals in research/workflow-2026-11-18.md: cheaper agents, steadier landings and handoffs. | done:2026-12-03
 - world-tooling | World build tooling | The world run and join: speed, failures, preflight checks.
 - wiki | Wiki | The player wiki that agents read instead of the docs. | done:2026-11-30
 - releases | Releases | How versions reach players: publishing, a beta, keeping an older version playable. | done:2026-11-29
