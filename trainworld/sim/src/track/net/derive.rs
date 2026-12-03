@@ -321,14 +321,14 @@ impl Network {
         self.node_ports[i] = p;
     }
 
-    /// T-5121: true when `(e, f)` is a crossover single against one of its 2+ track host pieces, or two crossover
-    /// singles sharing a host piece (scissors / overlapping crossovers), so centreline overlaps between them are skipped.
+    /// T-5121 / T-5261: true when `(e, f)` is a crossover or tail-merge single against one of its host pieces,
+    /// or two such singles sharing a host piece, so centreline overlaps between them are skipped.
     fn crossover_pair_exempt(&self, e: u32, f: u32) -> bool {
-        let ce = self.crossover_host_chain(e);
+        let ce = self.crossover_host_chain(e).or_else(|| self.tail_merge_host_chain(e));
         if ce.as_ref().is_some_and(|ch| ch.contains(&f)) {
             return true;
         }
-        let cf = self.crossover_host_chain(f);
+        let cf = self.crossover_host_chain(f).or_else(|| self.tail_merge_host_chain(f));
         if cf.as_ref().is_some_and(|ch| ch.contains(&e)) {
             return true;
         }

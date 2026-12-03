@@ -77,7 +77,7 @@ pub(super) struct PlannedManualCrossover {
 
 /// Build the crossover single-track `EdgeData`, centred at the midpoint of `off_a` and `off_b` (m, left looking a->b)
 /// so long or off-centre crossovers render as a monotonic full-length smooth S (`drawn.rs::is_full_s`).
-fn crossover_single_data(
+pub(super) fn crossover_single_data(
     a: u32,
     b: u32,
     pis: Vec<Pi>,
@@ -173,7 +173,7 @@ struct PlannedTurnback {
 }
 
 /// Minimum S-curve crossover length (m) for lateral track spacing `d` and track kind's minimum curve radius `r_min`.
-fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
+pub(super) fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
     if d <= 2.0 * r_min { (4.0 * d * r_min - d * d).max(0.0).sqrt() } else { d }
 }
 

@@ -104,10 +104,11 @@ impl Network {
         if !r.join.iter().all(|j| j.is_link()) {
             return None;
         }
+        let tail_merge = self.tail_merge_host_chain(e).is_some();
         let mut off = [0.0; 2];
         for w in 0..2u32 {
             let &(o, slot) = self.linked_ends(e << 1 | w, 0).first()?;
-            if self.edge_recs[(o >> 1) as usize].n() < 2 {
+            if !tail_merge && self.edge_recs[(o >> 1) as usize].n() < 2 {
                 return None;
             }
             let oe = o >> 1;

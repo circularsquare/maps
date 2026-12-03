@@ -448,13 +448,60 @@ impl Network {
             let t = nt.ends[x].track;
             let across: Vec<usize> = (0..k).filter(|&q| p.side[q] != p.side[j] && double(q)).collect();
             if across.is_empty() {
-                // T-4727: single track with a base offset meeting single track on another line meets it on the node's point
                 let own = sign(j) * eff_off(j, t);
-                let mut singles = (0..k).filter(|&q| p.side[q] != p.side[j] && single(q));
-                if let Some(y) = straightest(j, &mut singles).and_then(end_of) {
-                    let q = nt.ends[y].port as usize;
-                    if own != 0.0 && (sign(q) * eff_off(q, nt.ends[y].track) - own).abs() > 0.5 {
-                        at.set(t, end(j), -push_of(j, t));
+                // T-5261: a Join::Link single meeting a single across the node (e.g. a 1-segment tail merge)
+                // eases to its linked single's drawn offset without moving the continuing track.
+                if self.track(t).linked[end(j)] {
+                    let c = p.end[j];
+                    let linked_singles: Vec<(usize, TrackId)> = self
+                        .linked_ends(c, 0)
+                        .into_iter()
+                        .filter_map(|(o, slot)| {
+                            let q = p.find(o >> 1, o & 1)?;
+                            if !single(q) || p.side[q] == p.side[j] {
+                                return None;
+                            }
+                            let key = self.edge_recs[(o >> 1) as usize].recs().get(slot)?.key;
+                            let u = self.piece_tracks(o >> 1).find(|&u| self.track(u).key == key)?;
+                            Some((q, u))
+                        })
+                        .collect();
+                    if let Some(q) = straightest(j, &mut linked_singles.iter().map(|&(q, _)| q)) {
+                        if let Some(&(_, u)) = linked_singles.iter().find(|&&(qq, _)| qq == q) {
+                            at.set(t, end(j), sign(j) * sign(q) * eff_off(q, u) - push_of(j, t));
+                            moved[j] = true;
+                            continue;
+                        }
+                    }
+                }
+                let singles: Vec<(usize, TrackId)> = (0..k)
+                    .filter(|&q| p.side[q] != p.side[j] && single(q))
+                    .filter_map(|q| end_of(q).map(|y| (q, nt.ends[y].track)))
+                    .collect();
+                // T-5261: a continuing single track (matched in offset across the node) never moves when a branch merges in.
+                if singles.iter().any(|&(q, u)| (sign(q) * eff_off(q, u) - own).abs() <= 0.5) {
+                    continue;
+                }
+                // A merging branch meeting a continuing shifted single eases onto that single's line instead of moving it.
+                if let Some(&(q, u)) = singles.iter().find(|&&(q, u)| {
+                    let q_off = sign(q) * eff_off(q, u);
+                    (0..k).any(|m| {
+                        m != j
+                            && p.side[m] == p.side[j]
+                            && single(m)
+                            && end_of(m).is_some_and(|ym| (sign(m) * eff_off(m, nt.ends[ym].track) - q_off).abs() <= 0.5)
+                    })
+                }) {
+                    at.set(t, end(j), sign(j) * sign(q) * eff_off(q, u) - push_of(j, t));
+                    moved[j] = true;
+                    continue;
+                }
+                // T-4727: single track with a base offset meeting single track on another line meets it on the node's point
+                if let Some(q) = straightest(j, &mut singles.iter().map(|&(q, _)| q)) {
+                    if let Some(&(_, u)) = singles.iter().find(|&&(qq, _)| qq == q) {
+                        if own != 0.0 && (sign(q) * eff_off(q, u) - own).abs() > 0.5 {
+                            at.set(t, end(j), -push_of(j, t));
+                        }
                     }
                 }
                 continue;

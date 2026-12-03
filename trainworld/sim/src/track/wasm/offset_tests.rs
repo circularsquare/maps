@@ -829,3 +829,126 @@ fn t5230_spread_quad_extend_and_outer_delete_preserve_positions() {
         assert!((got - want).abs() < 0.02, "connecting piece did not ease to spread station end: {conn_start:?} vs {ds_offs_before:?}");
     }
 }
+
+/// T-5261: drawing a single track from an island station's left rail to merge onto a single tail track on the right
+/// merges cleanly in one segment (smooth full-length S-curve) without moving or teleporting the existing tail blueprint,
+/// in both draw directions, across save/load and undo, and also in 2-segment merges.
+#[test]
+fn t5261_single_track_tail_merge_without_teleporting_blueprint() {
+    for reverse in [false, true] {
+        let mut a = api();
+        // 1. 2-track piece with an island station (template 2) near its east end (N1 at x = 400).
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let stn_e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        assert_eq!(a.add_station_as(3, stn_e, 290.0, 0.0, 200, "Island".into(), 2, 2, 290.0, 0.0), 0, "{}", a.issues());
+        let n1 = node_near(&a, 400.0, 0.0);
+        let stn_offs = a.w.net.slot_offs_at(stn_e, a.w.net.edge_len[stn_e as usize]);
+        assert_eq!(stn_offs.len(), 2);
+        let (left_off, right_off) = (stn_offs[0], stn_offs[1]);
+        assert!(left_off > 1.5 && right_off < -1.5, "island station rails apart at N1: {stn_offs:?}");
+
+        // 2. Draw single tail track from N1's right rail (slot 1) straight east to x = 700.
+        a.set_route_pick(&[stn_e as f64, 1.0, a.w.net.edge_len[stn_e as usize], -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+        assert_eq!(a.add_route(&ends(at_node(&a, n1), free(700.0, right_off)), &[], 1, false), 0, "{}", a.issues());
+        let tail = a.route_pieces[0];
+        let tail_key = a.w.net.edge_recs[tail as usize].recs()[0].key;
+        let tail_off_before = a.w.net.track_off_at(tail, tail_key, 150.0);
+        assert!((tail_off_before - right_off).abs() < 0.05, "tail on right rail: {tail_off_before} vs {right_off}");
+
+        let before_merge = a.save();
+
+        // 3. Same-rail merge (right rail -> tail) must refuse as overlap; too-short merge must refuse with NoRoomForCrossover.
+        a.set_route_pick(&[stn_e as f64, 1.0, a.w.net.edge_len[stn_e as usize], -1.0, tail as f64, 0.0, 150.0, -1.0]);
+        assert_ne!(a.add_route(&ends(at_node(&a, n1), on_edge(&a, 550.0, 0.0)), &[], 1, false), 0, "same rail must refuse");
+        a.set_route_pick(&[stn_e as f64, 0.0, a.w.net.edge_len[stn_e as usize], -1.0, tail as f64, 0.0, 10.0, -1.0]);
+        assert_ne!(a.add_route(&ends(at_node(&a, n1), on_edge(&a, 410.0, 0.0)), &[], 1, false), 0, "too short must refuse");
+
+        // 4. 1-segment merge from left rail (slot 0) onto tail mid-piece at x = 560 (160 m S-curve).
+        let (e_from, e_to, pick) = if !reverse {
+            (
+                at_node(&a, n1),
+                on_edge(&a, 560.0, 0.0),
+                [stn_e as f64, 0.0, a.w.net.edge_len[stn_e as usize], -1.0, tail as f64, 0.0, 160.0, -1.0],
+            )
+        } else {
+            (
+                on_edge(&a, 560.0, 0.0),
+                at_node(&a, n1),
+                [tail as f64, 0.0, 160.0, -1.0, stn_e as f64, 0.0, a.w.net.edge_len[stn_e as usize], -1.0],
+            )
+        };
+        a.set_route_pick(&pick);
+        let prev = a.preview_route(&ends(e_from, e_to), &[], 1, false);
+        assert_eq!(prev[0], 1.0, "reverse={reverse}: preview ok: {}", a.issues());
+        a.set_route_pick(&pick);
+        assert_eq!(a.add_route(&ends(e_from, e_to), &[], 1, false), 0, "reverse={reverse}: {}", a.issues());
+        let merge_e = a.route_pieces[0];
+
+        // 5. Existing tail halves stay completely untouched on the right rail (never teleported).
+        let tail_bot = (0..a.w.net.edge_count() as u32)
+            .find(|&e| a.w.net.edge_ok(e) && e != tail && e != merge_e && a.w.net.edge_tracks[e as usize] == 1)
+            .unwrap();
+        for (label, pe) in [("tail_top", tail), ("tail_bot", tail_bot)] {
+            let key = a.w.net.edge_recs[pe as usize].recs()[0].key;
+            let len = a.w.net.edge_len[pe as usize];
+            for s in [0.0, len * 0.5, len] {
+                let got = a.w.net.track_off_at(pe, key, s);
+                assert!((got - right_off).abs() < 0.05, "reverse={reverse} {label} at s={s} moved: {got} vs {right_off}");
+            }
+        }
+
+        // 6. Merge piece is a full-length smooth S from left rail to right rail with S-curve speed cap and no false crossing.
+        assert!(a.w.net.tail_merge_host_chain(merge_e).is_some(), "reverse={reverse}: tail_merge_host_chain");
+        assert!(a.w.net.s_cap(merge_e).is_some(), "reverse={reverse}: s_cap present");
+        assert!(!crate::track::capacity::junction_crosses(&a.w.net, n1), "reverse={reverse}: no false crossing at N1");
+        let merge_tr = track_of(&a, merge_e);
+        let merge_own = a.w.net.track(merge_tr).off as f64;
+        let merge_ends = a.w.net.drawn_tracks_for(&[merge_e])[&merge_tr];
+        assert!(
+            crate::track::drawn::is_full_s(1, merge_own, merge_ends[0] as f64, merge_ends[1] as f64),
+            "reverse={reverse}: full S: own={merge_own}, ends={merge_ends:?}"
+        );
+        let (want_a, want_b) = if !reverse { (left_off, right_off) } else { (-right_off, -left_off) };
+        assert!((merge_ends[0] as f64 - want_a).abs() < 0.05, "reverse={reverse}: end_a {} vs {want_a}", merge_ends[0]);
+        assert!((merge_ends[1] as f64 - want_b).abs() < 0.05, "reverse={reverse}: end_b {} vs {want_b}", merge_ends[1]);
+
+        // 7. Save/load and undo round-trip cleanly.
+        let bytes = a.save();
+        let mut b = TrackApi::new(-73.985, 40.758, true);
+        assert!(b.load(&bytes));
+        assert_eq!(b.save(), bytes, "reverse={reverse}: save round-trip");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), before_merge, "reverse={reverse}: undo restores bytes");
+    }
+
+    // 8. 2-segment merge onto a shifted single tail also never moves the existing tail blueprint.
+    let mut c = api();
+    assert_eq!(c.add_route(&ends(free(0.0, 0.0), free(400.0, 0.0)), &[], 2, false), 0, "{}", c.issues());
+    let stn_e = (0..c.w.net.edge_count() as u32).find(|&e| c.w.net.edge_ok(e)).unwrap();
+    let n1 = node_near(&c, 400.0, 0.0);
+    c.set_route_pick(&[stn_e as f64, 1.0, c.w.net.edge_len[stn_e as usize], -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(c.add_route(&ends(at_node(&c, n1), free(900.0, -2.0)), &[], 1, false), 0, "{}", c.issues());
+    let tail = c.route_pieces[0];
+    // Leg 1 from left rail out north-east to (550, 40)
+    c.set_route_pick(&[stn_e as f64, 0.0, c.w.net.edge_len[stn_e as usize], -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+    assert_eq!(c.add_route(&ends(at_node(&c, n1), free(550.0, 40.0)), &[], 1, false), 0, "{}", c.issues());
+    let p = c.route_end();
+    // Leg 2 from P merging onto tail at x = 750
+    c.set_route_pick(&[-1.0, -1.0, f64::NAN, -1.0, tail as f64, 0.0, 350.0, -1.0]);
+    assert_eq!(c.add_route(&ends(at_node(&c, p), on_edge(&c, 750.0, 0.0)), &[], 1, false), 0, "{}", c.issues());
+    let leg2 = c.route_pieces[0];
+    let tail_bot = (0..c.w.net.edge_count() as u32)
+        .find(|&e| c.w.net.edge_ok(e) && e != tail && e != leg2 && c.w.net.edge_tracks[e as usize] == 1 && c.w.net.edge_a[e as usize] == c.w.net.edge_b[tail as usize])
+        .unwrap();
+    for (label, pe) in [("tail_top", tail), ("tail_bot", tail_bot)] {
+        let key = c.w.net.edge_recs[pe as usize].recs()[0].key;
+        let len = c.w.net.edge_len[pe as usize];
+        for s in [0.0, len * 0.5, len] {
+            let got = c.w.net.track_off_at(pe, key, s);
+            assert!((got - (-2.0)).abs() < 0.05, "2-seg {label} at s={s} moved: {got}");
+        }
+    }
+    let leg2_key = c.w.net.edge_recs[leg2 as usize].recs()[0].key;
+    let leg2_end = c.w.net.track_off_at(leg2, leg2_key, c.w.net.edge_len[leg2 as usize]);
+    assert!((leg2_end - (-2.0)).abs() < 0.05, "2-seg leg2 eases to tail rail at S: {leg2_end}");
+}

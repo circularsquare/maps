@@ -55,7 +55,7 @@ impl TrackApi {
                 if !net.edge_ok(e) {
                     return Err(Issue::NoSuchEdge { edge: e });
                 }
-                if net.is_crossover_single(e) {
+                if net.is_crossover_single(e) || net.tail_merge_host_chain(e).is_some() {
                     return Err(Issue::SplitPoint { edge: e });
                 }
                 let (mut s, _) = net.project(e, x, y);
