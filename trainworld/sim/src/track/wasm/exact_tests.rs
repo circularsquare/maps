@@ -2050,3 +2050,129 @@ fn t5348_passed_through_return_platform_and_reach_parity() {
         assert!(ret_stops.contains(&nd), "exact={exact}: return run now stops at D: {ret_stops:?}");
     }
 }
+
+/// T-5394: `plan_crossovers_for_edit` must plan per run from `exact_stops` matching `build_pending_line`'s exact
+/// verifier (never from non-exact `d.stops` reversed). Covers asymmetric run-1 additions, asymmetric run-0 additions
+/// on an already-asymmetric exact line, and a general sweep across intermediate platforms on both runs.
+#[test]
+fn t5394_exact_crossovers_per_run_invariant() {
+    use super::draw::TEMPLATE_ISLAND;
+
+    let build_quad = || {
+        let mut t = api();
+        t.set_auto_crossovers(false);
+        t.set_cash(1e9);
+        assert_eq!(
+            t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3600.0, 0.0, 0.0], &[], 4, false),
+            0,
+            "{}",
+            t.issues()
+        );
+        let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
+        for (x, name) in [(400.0, "A"), (1300.0, "B"), (2200.0, "C"), (3100.0, "D")] {
+            assert_eq!(
+                t.add_station_as(3, e, x, 0.0, 120, name.into(), TEMPLATE_ISLAND, 4, x, 0.0),
+                0,
+                "{name}: {}",
+                t.issues()
+            );
+        }
+        let st = |api: &TrackApi, name: &str| {
+            (0..api.w.net.node_count() as u32)
+                .find(|&n| api.w.net.node_ok(n) && api.w.net.is_station(n) && api.w.net.station_name(n) == name)
+                .unwrap()
+        };
+        let (na, nb, nc, nd) = (st(&t, "A"), st(&t, "B"), st(&t, "C"), st(&t, "D"));
+        let l = t.new_line_id();
+        // Let initial line creation auto-lay terminus turnbacks, then turn auto_crossovers off so edits emit offers.
+        t.set_auto_crossovers(true);
+        assert_eq!(t.set_line_with_trains(l, &[na, nd], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        t.set_auto_crossovers(false);
+        (t, l, [na, nb, nc, nd])
+    };
+
+    let (mut t, l, [na, nb, nc, nd]) = build_quad();
+    let ex0_init = t.w.net.line_exact_stops(l)[0].clone();
+    let ex1_init = t.w.net.line_exact_stops(l)[1].clone();
+    assert_eq!(ex0_init.len(), 2);
+    assert_eq!(ex1_init.len(), 2);
+    let fwd_side = ex0_init[1].side;
+    let fwd_used_pl = ex0_init[1].place.expect("quad station has place");
+    let ret_side = ex1_init[1].side;
+    let ret_used_pl = ex1_init[1].place.expect("quad station has place");
+    let fwd_other_pl = t.w.net.side_places(nb, fwd_side).into_iter().find(|&p| p != fwd_used_pl).expect("other fwd place at B");
+    let ret_other_pl = t.w.net.side_places(nc, ret_side).into_iter().find(|&p| p != ret_used_pl).expect("other ret place at C");
+
+    // 1. Add C on the OTHER return-direction track ONLY to run 1 (`exact_stops[1]`): strict routing fails, so
+    // `plan_crossovers_for_edit` must plan from `exact_stops[1]` (even though `d.stops` is `[A, D]`).
+    let mut cand1 = t.w.net.line_data(l).unwrap();
+    cand1.exact_stops[1].insert(1, crate::track::net::ExactStop { node: nc, side: ret_side, place: Some(ret_other_pl) });
+    assert!(
+        t.w.net.route_exact_hops(&cand1.exact_stops[1], cand1.rules(l).for_run(1), false, crate::track::net::Arrived::None).is_err(),
+        "C on other return track must be strictly unreachable before crossovers"
+    );
+    let r1 = t.add_exact_stop_after(l, 1, 0, nc, ret_side as u32, ret_other_pl as u32);
+    assert_ne!(r1, 0, "adding off-track C on run 1 must emit a crossover offer");
+    assert!(t.crossover_offer_info().len() >= 2, "must offer crossovers for run-1 exact stop, got issues: {}", t.issues());
+    assert_eq!(t.accept_crossover_offer(), 0, "accepting run-1 crossover offer: {}", t.issues());
+    assert!(!t.line_broken(l), "line runs after asymmetric run-1 crossover edit");
+    assert_eq!(t.w.net.line_exact_stops(l)[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![na, nd]);
+    assert_eq!(t.w.net.line_exact_stops(l)[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![nd, nc, na]);
+    assert_eq!(t.w.net.line_exact_stops(l)[1][1], crate::track::net::ExactStop { node: nc, side: ret_side, place: Some(ret_other_pl) });
+
+    // 2. Now on the ALREADY-asymmetric exact line (`[A, D]` / `[D, C, A]`), add B on the OTHER forward-direction track
+    // ONLY to run 0 (`exact_stops[0]`): must plan crossovers for run 0's exact place and preserve run 1's `[D, C, A]`.
+    let mut cand0 = t.w.net.line_data(l).unwrap();
+    cand0.exact_stops[0].insert(1, crate::track::net::ExactStop { node: nb, side: fwd_side, place: Some(fwd_other_pl) });
+    assert!(
+        t.w.net.route_exact_hops(&cand0.exact_stops[0], cand0.rules(l), false, crate::track::net::Arrived::None).is_err(),
+        "B on other forward track must be strictly unreachable before crossovers"
+    );
+    let r0 = t.add_exact_stop_after(l, 0, 0, nb, fwd_side as u32, fwd_other_pl as u32);
+    assert_ne!(r0, 0, "adding off-track B on run 0 must emit a crossover offer");
+    assert!(t.crossover_offer_info().len() >= 2, "must offer crossovers for run-0 exact stop, got issues: {}", t.issues());
+    assert_eq!(t.accept_crossover_offer(), 0, "accepting run-0 crossover offer: {}", t.issues());
+    assert!(!t.line_broken(l), "line runs after asymmetric run-0 crossover edit");
+    assert_eq!(t.w.net.line_exact_stops(l)[0].iter().map(|s| s.node).collect::<Vec<_>>(), vec![na, nb, nd]);
+    assert_eq!(t.w.net.line_exact_stops(l)[0][1], crate::track::net::ExactStop { node: nb, side: fwd_side, place: Some(fwd_other_pl) });
+    assert_eq!(t.w.net.line_exact_stops(l)[1].iter().map(|s| s.node).collect::<Vec<_>>(), vec![nd, nc, na]);
+    assert_eq!(t.w.net.line_exact_stops(l)[1][1], crate::track::net::ExactStop { node: nc, side: ret_side, place: Some(ret_other_pl) });
+
+    // 3. Standing invariant sweep: across both runs and every same-direction platform of B and C on an asymmetric line,
+    // whenever `route_exact_hops_relaxed` can route both runs along the corridor, `add_exact_stop_after` either
+    // succeeds directly or produces a crossover offer whose acceptance commits the exact requested stop with no broken line.
+    let (mut t2, l2, [_na2, nb2, nc2, _nd2]) = build_quad();
+    // Make l2 asymmetric first by adding C on its already-traversed return platform (no crossover needed):
+    // run 0 = [A, D], run 1 = [D, C, A].
+    assert_eq!(t2.add_exact_stop_after(l2, 1, 0, nc2, ret_side as u32, ret_used_pl as u32), 0, "{}", t2.issues());
+    for (run, after_idx, side, candidates) in [(0u32, 0u32, fwd_side, vec![nb2, nc2]), (1u32, 1u32, ret_side, vec![nb2])] {
+        for st in candidates {
+            for pl in t2.w.net.side_places(st, side) {
+                let mut cand = t2.w.net.line_data(l2).unwrap();
+                let target = crate::track::net::ExactStop { node: st, side, place: Some(pl) };
+                cand.exact_stops[run as usize].insert(after_idx as usize + 1, target);
+                let relaxed_ok = t2.w.net.route_exact_hops_relaxed(&cand.exact_stops[0], cand.rules(l2), false, crate::track::net::Arrived::None).is_ok()
+                    && t2.w.net.route_exact_hops_relaxed(&cand.exact_stops[1], cand.rules(l2).for_run(1), false, crate::track::net::Arrived::None).is_ok();
+                assert!(relaxed_ok, "run={run} st={st} pl={pl} must be relaxed-routable");
+
+                let code = t2.add_exact_stop_after(l2, run, after_idx, st, side as u32, pl as u32);
+                if code == 0 {
+                    assert!(!t2.line_broken(l2), "run={run} st={st} pl={pl}: direct add left line broken");
+                    assert_eq!(t2.w.net.line_exact_stops(l2)[run as usize][after_idx as usize + 1], target);
+                    assert_eq!(t2.undo(), 0, "undo direct add");
+                } else {
+                    assert!(
+                        t2.crossover_offer_info().len() >= 2,
+                        "run={run} st={st} pl={pl}: planner and verifier disagreed (no offer, issues={})",
+                        t2.issues()
+                    );
+                    assert_eq!(t2.accept_crossover_offer(), 0, "run={run} st={st} pl={pl}: accept offer failed: {}", t2.issues());
+                    assert!(!t2.line_broken(l2), "run={run} st={st} pl={pl}: accepted offer left line broken");
+                    assert_eq!(t2.w.net.line_exact_stops(l2)[run as usize][after_idx as usize + 1], target);
+                    assert_eq!(t2.undo(), 0, "undo crossover offer");
+                }
+            }
+        }
+    }
+}

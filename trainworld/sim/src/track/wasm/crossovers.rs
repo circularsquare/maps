@@ -4208,21 +4208,79 @@ pub(super) fn relaxed_insert_stops(net: &Network, old: &[u32], station: u32, rul
     best.map(|b| b.2)
 }
 
+/// T-5394: single source of truth for the runs that both `plan_crossovers_for_edit` (relaxed planning) and
+/// `build_pending_line` (strict verification) route for a `PendingLineEdit`.
+enum PendingRuns<'a> {
+    Exact {
+        fwd: &'a [crate::track::net::ExactStop],
+        back: Option<&'a [crate::track::net::ExactStop]>,
+    },
+    Standard {
+        fwd: &'a [u32],
+        back: Option<Vec<u32>>,
+    },
+}
+
+impl<'a> PendingRuns<'a> {
+    fn of(net: &Network, edit: &'a PendingLineEdit) -> Self {
+        match edit {
+            PendingLineEdit::Line { id, data, .. } => {
+                let old_exact = net.line_data(*id).map(|o| o.exact_stops).unwrap_or_default();
+                if data.exact && !data.exact_stops[0].is_empty() && data.exact_stops != old_exact {
+                    let back_needed = !data.one_way
+                        && !crate::track::net::exact_closed(&data.exact_stops[0])
+                        && !data.exact_stops[1].is_empty();
+                    return Self::Exact {
+                        fwd: &data.exact_stops[0],
+                        back: back_needed.then_some(data.exact_stops[1].as_slice()),
+                    };
+                }
+                let back = (!(closed(&data.stops) && data.one_way)).then(|| data.stops.iter().rev().copied().collect());
+                Self::Standard { fwd: &data.stops, back }
+            }
+            PendingLineEdit::Via { data, .. } | PendingLineEdit::Detour { data, .. } => {
+                let back = (!(closed(&data.stops) && data.one_way)).then(|| data.stops.iter().rev().copied().collect());
+                Self::Standard { fwd: &data.stops, back }
+            }
+        }
+    }
+
+    fn has_two_fwd_stops(&self) -> bool {
+        match self {
+            Self::Exact { fwd, .. } => fwd.len() >= 2,
+            Self::Standard { fwd, .. } => fwd.len() >= 2,
+        }
+    }
+
+    fn is_tram(&self, net: &Network) -> bool {
+        match self {
+            Self::Exact { fwd, back } => {
+                let fwd_nodes: Vec<u32> = fwd.iter().map(|s| s.node).collect();
+                let back_nodes: Vec<u32> = back.unwrap_or(&[]).iter().map(|s| s.node).collect();
+                net.stops_tram(&fwd_nodes) || net.stops_tram(&back_nodes)
+            }
+            Self::Standard { fwd, .. } => net.stops_tram(fwd),
+        }
+    }
+}
+
 /// Build and route `LineData` for `edit` on the current (sketched or live) network.
 fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, LineData, Option<Op>)> {
+    let runs = PendingRuns::of(net, edit);
     match edit {
         PendingLineEdit::Line { id, data, pick, req_side, force, drop_back, allow_dup } => {
             let mut d = data.clone();
             let old_exact = net.line_data(*id).map(|o| o.exact_stops).unwrap_or_default();
-            if d.exact && !d.exact_stops[0].is_empty() && d.exact_stops != old_exact {
-                let fwd_nodes: Vec<u32> = d.exact_stops[0].iter().map(|s| s.node).collect();
-                let back_nodes: Vec<u32> = d.exact_stops[1].iter().map(|s| s.node).collect();
-                let tram = net.stops_tram(&fwd_nodes) || net.stops_tram(&back_nodes);
-                let path = net.route_exact_hops(&d.exact_stops[0], d.rules(*id), tram, crate::track::net::Arrived::None).ok()?;
-                let back = if !d.exact_stops[1].is_empty() {
-                    let bp = net.route_exact_hops(&d.exact_stops[1], d.rules(*id).for_run(1), tram, crate::track::net::Arrived::None).ok()?;
+            if let PendingRuns::Exact { fwd, back } = runs {
+                let tram = runs.is_tram(net);
+                let fwd_nodes: Vec<u32> = fwd.iter().map(|s| s.node).collect();
+                let path = net.route_exact_hops(fwd, d.rules(*id), tram, crate::track::net::Arrived::None).ok()?;
+                let routed_back = if let Some(back_stops) = back {
+                    let back_nodes: Vec<u32> = back_stops.iter().map(|s| s.node).collect();
+                    let bp = net.route_exact_hops(back_stops, d.rules(*id).for_run(1), tram, crate::track::net::Arrived::None).ok()?;
                     Some(crate::track::net::RoutedBack { stops: back_nodes, path: bp })
                 } else {
+                    d.exact_stops[1].clear();
                     None
                 };
                 d.stops = fwd_nodes;
@@ -4230,9 +4288,10 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                 if !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_exact, &d.exact_stops) {
                     return None;
                 }
-                let extra = if back.is_some() {
-                    Some(Op::Back { id: *id, back })
-                } else if *drop_back {
+                let had_back = net.line_back.get(*id as usize).and_then(|b| b.as_ref()).is_some();
+                let extra = if routed_back.is_some() {
+                    Some(Op::Back { id: *id, back: routed_back })
+                } else if *drop_back || had_back {
                     Some(Op::Back { id: *id, back: None })
                 } else {
                     None
@@ -4574,33 +4633,78 @@ impl TrackApi {
         Ok(sc)
     }
 
-    /// T-3975: plan crossovers for a failing line edit (`edit`) using relaxed Dijkstra on both runs, walking back from
-    /// each virtual hop to the previous stop with `spot_on_piece`. Stores `self.crossover_offer` on success.
+    /// T-3975 / T-5394: plan crossovers for a failing line edit (`edit`) using relaxed Dijkstra on the exact same runs
+    /// that `build_pending_line` verifies (`PendingRuns::of`), walking back from each virtual hop to the previous stop
+    /// with `spot_on_piece`. Stores `self.crossover_offer` on success.
     pub(super) fn plan_crossovers_for_edit(&mut self, edit: PendingLineEdit) -> PlacerOutcome {
         let (id, d, via_opt) = match &edit {
             PendingLineEdit::Line { id, data, .. } => (*id, data, None),
             PendingLineEdit::Via { id, data, via, .. } => (*id, data, Some(*via)),
             PendingLineEdit::Detour { id, data, .. } => (*id, data, None),
         };
-        if d.bus.is_some() || d.ferry.is_some() || d.stops.len() < 2 {
-            return PlacerOutcome::Unreachable;
-        }
         let (needs, cands_per_need, v_turns) = {
             let net = &self.w.net;
-            let tram = net.stops_tram(&d.stops);
+            let runs = PendingRuns::of(net, &edit);
+            if d.bus.is_some() || d.ferry.is_some() || !runs.has_two_fwd_stops() {
+                return PlacerOutcome::Unreachable;
+            }
+            let tram = runs.is_tram(net);
             let mut rules = d.rules(id);
             if via_opt.is_some() {
                 rules.plats = &[];
             }
-            let Ok(fwd_hops) = net.route_hops_relaxed(&d.stops, rules, tram) else {
-                return PlacerOutcome::Unreachable;
-            };
-            if let Some(v) = via_opt.filter(|v| v.run == 0) {
-                let target = net.via_target(v.hop_via());
-                if !fwd_hops.get(v.hop_idx as usize).is_some_and(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
-                    return PlacerOutcome::Unreachable;
+            let (fwd_hops, rev_hops) = match runs {
+                PendingRuns::Exact { fwd, back } => {
+                    let Ok(fwd_hops) = net.route_exact_hops_relaxed(fwd, rules, tram, crate::track::net::Arrived::None) else {
+                        return PlacerOutcome::Unreachable;
+                    };
+                    let rev_hops = match back {
+                        Some(back_stops) => match net.route_exact_hops_relaxed(back_stops, rules.for_run(1), tram, crate::track::net::Arrived::None) {
+                            Ok(hops) => Some(hops),
+                            Err(_) => return PlacerOutcome::Unreachable,
+                        },
+                        None => None,
+                    };
+                    (fwd_hops, rev_hops)
                 }
-            }
+                PendingRuns::Standard { fwd, back } => {
+                    let Ok(fwd_hops) = net.route_hops_relaxed(fwd, rules, tram) else {
+                        return PlacerOutcome::Unreachable;
+                    };
+                    if let Some(v) = via_opt.filter(|v| v.run == 0) {
+                        let target = net.via_target(v.hop_via());
+                        if !fwd_hops.get(v.hop_idx as usize).is_some_and(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
+                            return PlacerOutcome::Unreachable;
+                        }
+                    }
+                    let rev_hops = match back {
+                        Some(ref rev_stops) => {
+                            // T-5049, T-5175: keep `vias` for the return run (`run = 1`) so `hop_vias` plans return crossovers
+                            // for both paired forward waypoints and explicit return-run waypoints (matches `routed_back`).
+                            match net.route_hops_relaxed(rev_stops, rules.for_run(1), tram) {
+                                Ok(hops) => {
+                                    if let Some(v) = via_opt.filter(|v| v.run == 1) {
+                                        let target = net.via_target(v.hop_via());
+                                        if !hops.get(v.hop_idx as usize).is_some_and(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
+                                            return PlacerOutcome::Unreachable;
+                                        }
+                                    }
+                                    Some(hops)
+                                }
+                                Err(_) if !closed(fwd) || via_opt.is_some_and(|v| v.run == 1) => return PlacerOutcome::Unreachable,
+                                Err(_) => None,
+                            }
+                        }
+                        None => {
+                            if via_opt.is_some_and(|v| v.run == 1) {
+                                return PlacerOutcome::Unreachable;
+                            }
+                            None
+                        }
+                    };
+                    (fwd_hops, rev_hops)
+                }
+            };
             let mut v_turns: Vec<TurnNeed> = vec![];
             let mut push_vturn = |station: u32, arrive: PathEntry, leave: PathEntry| {
                 let e = path_edge(arrive);
@@ -4626,60 +4730,43 @@ impl TrackApi {
                     is_terminal: net.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0,
                 });
             };
-            for w in fwd_hops.windows(2) {
-                if let (Some(&arr), Some(&lv)) = (w[0].2.last(), w[1].2.first()) {
-                    push_vturn(w[1].0, arr, lv);
-                }
-            }
-            // T-5049: also detect mid-hop virtual reversals at bare double-track headshunts.
-            for (_, _, hop_path) in &fwd_hops {
-                for w in hop_path.windows(2) {
-                    push_vturn(net.path_nodes(w[1]).0, w[0], w[1]);
-                }
-            }
-            let mut fwd_needs: Vec<PlacerNeed> = vec![];
-            for (from_stop, to_stop, hop_path) in &fwd_hops {
-                for vh in extract_virtual_hops(hop_path) {
-                    fwd_needs.push(PlacerNeed {
-                        from_stop: *from_stop,
-                        to_stop: *to_stop,
-                        hop_path: hop_path.clone(),
-                        vh,
-                        two_way: false,
-                    });
-                }
-            }
-            let mut rev_needs: Vec<PlacerNeed> = vec![];
-            if !(closed(&d.stops) && d.one_way) {
-                let rev_stops: Vec<u32> = d.stops.iter().rev().copied().collect();
-                // T-5049, T-5175: keep `vias` for the return run (`run = 1`) so `hop_vias` plans return crossovers for
-                // both paired forward waypoints and explicit return-run waypoints (matches `routed_back`).
-                match net.route_hops_relaxed(&rev_stops, rules.for_run(1), tram) {
-                    Ok(rev_hops) => {
-                        if let Some(v) = via_opt.filter(|v| v.run == 1) {
-                            let target = net.via_target(v.hop_via());
-                            if !rev_hops.get(v.hop_idx as usize).is_some_and(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
-                                return PlacerOutcome::Unreachable;
-                            }
-                        }
-                        for (from_stop, to_stop, hop_path) in &rev_hops {
-                            for vh in extract_virtual_hops(hop_path) {
-                                rev_needs.push(PlacerNeed {
-                                    from_stop: *from_stop,
-                                    to_stop: *to_stop,
-                                    hop_path: hop_path.clone(),
-                                    vh,
-                                    two_way: false,
-                                });
-                            }
-                        }
+            let mut collect_vturns = |hops: &[(u32, u32, Vec<PathEntry>)]| {
+                for w in hops.windows(2) {
+                    if let (Some(&arr), Some(&lv)) = (w[0].2.last(), w[1].2.first()) {
+                        push_vturn(w[1].0, arr, lv);
                     }
-                    Err(_) if !closed(&d.stops) || via_opt.is_some_and(|v| v.run == 1) => return PlacerOutcome::Unreachable,
-                    Err(_) => {}
                 }
-            } else if via_opt.is_some_and(|v| v.run == 1) {
-                return PlacerOutcome::Unreachable;
-            }
+                // T-5049: also detect mid-hop virtual reversals at bare double-track headshunts.
+                for (_, _, hop_path) in hops {
+                    for w in hop_path.windows(2) {
+                        push_vturn(net.path_nodes(w[1]).0, w[0], w[1]);
+                    }
+                }
+            };
+            let collect_needs = |hops: &[(u32, u32, Vec<PathEntry>)]| -> Vec<PlacerNeed> {
+                let mut out = vec![];
+                for (from_stop, to_stop, hop_path) in hops {
+                    for vh in extract_virtual_hops(hop_path) {
+                        out.push(PlacerNeed {
+                            from_stop: *from_stop,
+                            to_stop: *to_stop,
+                            hop_path: hop_path.clone(),
+                            vh,
+                            two_way: false,
+                        });
+                    }
+                }
+                out
+            };
+            collect_vturns(&fwd_hops);
+            let fwd_needs = collect_needs(&fwd_hops);
+            let rev_needs = match &rev_hops {
+                Some(hops) => {
+                    collect_vturns(hops);
+                    collect_needs(hops)
+                }
+                None => vec![],
+            };
             let merged = merge_placer_needs(fwd_needs, rev_needs);
             if merged.is_empty() && v_turns.is_empty() {
                 return PlacerOutcome::Unreachable;

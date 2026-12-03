@@ -1189,6 +1189,21 @@ impl Network {
     /// T-5244: route an exact-mode run strictly hop-by-hop over `stops`, aiming at each `ExactStop`'s `(side, place)`
     /// via `find_hop_strict` (`Aim::new_strict`, no `PLAT_REACH_S` fallback) while ignoring `ones`/`picks`/`plats`.
     pub fn route_exact_hops(&self, stops: &[ExactStop], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<PathEntry>, usize> {
+        let hops = self.route_exact_hops_in::<false>(stops, rules, tram, first_arrived)?;
+        let mut path = Vec::new();
+        for (_, _, p) in hops {
+            path.extend_from_slice(&p);
+        }
+        Ok(path)
+    }
+
+    /// T-5394: relaxed counterpart of `route_exact_hops` for crossover planning, sharing the exact same per-stop
+    /// aims, loop-closure rules, and first-stop validation while returning `(from_station, to_station, hop_path)` per hop.
+    pub fn route_exact_hops_relaxed(&self, stops: &[ExactStop], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<(u32, u32, Vec<PathEntry>)>, usize> {
+        self.route_exact_hops_in::<true>(stops, rules, tram, first_arrived)
+    }
+
+    fn route_exact_hops_in<const RELAXED: bool>(&self, stops: &[ExactStop], rules: StopRules, tram: bool, first_arrived: Arrived) -> Result<Vec<(u32, u32, Vec<PathEntry>)>, usize> {
         if stops.len() < 2 || stops.iter().any(|s| !self.node_ok(s.node) || self.platform_len(s.node) == 0) {
             return Err(0);
         }
@@ -1208,6 +1223,7 @@ impl Network {
         }
         let nodes: Vec<u32> = stops.iter().map(|s| s.node).collect();
         let vias = self.hop_vias(&nodes, rules.vias, rules.run);
+        let mut hops: Vec<(u32, u32, Vec<PathEntry>)> = vec![];
         let mut path: Vec<PathEntry> = vec![];
         let closes = crate::track::net::exact_closed(stops);
         for (k, w) in stops.windows(2).enumerate() {
@@ -1227,6 +1243,13 @@ impl Network {
             let from_side = (path.is_empty() && first_arrived == Arrived::None && a.side < 2).then_some(a.side);
             let mut ends = HopEnds { from: from_picks, to: to_picks, from_side, line: rules.line, vias: crate::track::vias::hop_vias_of(&vias, k as u32) };
             let want = (b.side < 2).then_some(b.side);
+            let find = |want_side: Option<u8>, hop_ends: HopEnds| {
+                if RELAXED {
+                    self.find_hop_relaxed(a.node, b.node, arrived, want_side, tram, hop_ends, true)
+                } else {
+                    self.find_hop_strict(a.node, b.node, arrived, want_side, tram, hop_ends)
+                }
+            };
             let p = if closes && k + 2 == stops.len() {
                 if let Some(&first) = path.first() {
                     let close_side = want.or_else(|| self.carry_on_side(&path));
@@ -1238,19 +1261,19 @@ impl Network {
                         }
                     }
                     let carry = close_side.and_then(|side| {
-                        self.find_hop_strict(a.node, b.node, arrived, Some(side), tram, ends)
+                        find(Some(side), ends)
                             .filter(|(h, _)| h.last().map_or(true, |&l| self.closes_on_track(first, l)))
                     });
-                    let plain = self.find_hop_strict(a.node, b.node, arrived, want, tram, ends);
+                    let plain = find(want, ends);
                     match (carry, plain) {
                         (Some(c), Some(p)) => if self.carry_worth(&path, &c.0, &p.0) { c.0 } else { p.0 },
                         (c, p) => c.or(p).ok_or(k)?.0,
                     }
                 } else {
-                    self.find_hop_strict(a.node, b.node, arrived, want, tram, ends).ok_or(k)?.0
+                    find(want, ends).ok_or(k)?.0
                 }
             } else {
-                self.find_hop_strict(a.node, b.node, arrived, want, tram, ends).ok_or(k)?.0
+                find(want, ends).ok_or(k)?.0
             };
             if path.is_empty() && first_arrived == Arrived::None && !p.is_empty() && a.side < 2 {
                 if self.run_end_side(&p, false).is_some_and(|sd| sd != a.side) {
@@ -1309,8 +1332,9 @@ impl Network {
                 }
             }
             path.extend_from_slice(&p);
+            hops.push((a.node, b.node, p));
         }
-        Ok(path)
+        Ok(hops)
     }
 
     /// T-5244: derive stored `ExactStop` entries for one run from its routed `stops` and `path` (only stations the run
