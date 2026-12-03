@@ -249,7 +249,8 @@ function regionLabel(recs) {
   const by = new Map();
   for (const r of recs) by.set(r.cc, (by.get(r.cc) || 0) + r.km);
   const ccs = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([cc]) => regionName(cc));
-  return ccs.length <= 3 ? ccs.join(', ') : `${ccs.slice(0, 3).join(', ')} and ${ccs.length - 3} more`;
+  return ccs.length <= 3 ? tSeries(ccs)
+    : tt('poster.countriesMore', { countries: tSeries(ccs.slice(0, 3)), n: ccs.length - 3 });
 }
 // The station most often got on or off at, the name of a city inset when the basemap gives none.
 function busiestStation(recs) {
@@ -542,11 +543,14 @@ function placeName(pm, p) {
   }
   cx /= tot || 1; cy /= tot || 1;
   const seen = new Map();
+  // The page's language's own name first, as the basemap labels have it (basemapNameKeys).
+  const own = typeof basemapNameKeys === 'function' ? basemapNameKeys() : [];
   for (const f of feats) {
     const [x, y] = f.geometry.coordinates || [];
     if (!(x >= w - mx && x <= e + mx && y >= s - my && y <= n + my)) continue;
     const pr = f.properties;
-    const name = pr['name:en'] || pr.name_en || pr['name:latin'] || pr.name_int || pr.name;
+    const name = own.map(k => pr[k]).find(Boolean)
+      || pr['name:en'] || pr.name_en || pr['name:latin'] || pr.name_int || pr.name;
     if (!name) continue;
     const key = [pr.rank == null ? 99 : pr.rank, pr.capital ? 0 : 1, pr.class === 'city' ? 0 : 1,
                  Math.hypot(x - cx, y - cy)];
@@ -566,8 +570,8 @@ function cityName(pm, p) {
     if (nm && !names.includes(nm)) names.push(nm);
   }
   const top = names.slice(0, 3);
-  if (!top.length) return p.fallbackName || 'City';
-  return top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;
+  if (!top.length) return p.fallbackName || tt('poster.city');
+  return tList(top);
 }
 function cmp(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
@@ -584,10 +588,11 @@ function figures() {
   const lines = new Set(rides.map(r => r.line).filter(id => LINE_BY_ID.has(id))).size;
   const dates = rides.map(r => r.date).filter(Boolean).sort();
   const y0 = dates.length ? dates[0].slice(0, 4) : '', y1 = dates.length ? dates[dates.length - 1].slice(0, 4) : '';
-  const parts = [`${Math.round(km).toLocaleString('en-GB')} km`,
-    `${lines} line${lines === 1 ? '' : 's'}`,
-    `${countries} countr${countries === 1 ? 'y' : 'ies'}`];
-  if (y0) parts.push(y0 === y1 ? y0 : `${y0}–${y1}`);
+  const parts = [tt('common.km', { km: Math.round(km).toLocaleString('en-GB') }),
+    tt('common.lineCount', { n: lines }),
+    tt('poster.countryCount', { n: countries })];
+  // The span of years ridden: years only, no day or month, so messages rather than tDate.
+  if (y0) parts.push(y0 === y1 ? tt('poster.year', { year: y0 }) : tt('poster.years', { from: y0, to: y1 }));
   return parts.join('  ·  ');
 }
 
@@ -611,7 +616,14 @@ function ink() {
         halo: 'rgba(250,250,248,0.9)' };
 }
 
-const FONT = "Nunito, 'Helvetica Neue', Arial, sans-serif";
+/* English's own stack; in Japanese and Chinese the page's (index.html `--font` by html[lang]),
+   which puts the language's system fonts after Nunito. Set at the start of each image. */
+const FONT_EN = "Nunito, 'Helvetica Neue', Arial, sans-serif";
+let FONT = FONT_EN;
+function posterFont() {
+  const f = i18nCjk() ? getComputedStyle(document.documentElement).getPropertyValue('--font').trim() : '';
+  return f || FONT_EN;
+}
 
 // An image, or null if it does not come in time. CORS-clean, so the canvas can still be saved.
 function loadImage(url, ms = 6000) {
@@ -703,7 +715,7 @@ function drawRings(ctx, R, list, flags, top, k) {
       ctx.fillText(num, R(cx), R(cy - SMALL_PX * 0.35));
       ctx.font = `400 ${R(SMALL_PX)}px ${FONT}`;
       ctx.fillStyle = k.sub;
-      ctx.fillText('km', R(cx), R(cy + px * 0.6));
+      ctx.fillText('km', R(cx), R(cy + px * 0.6));      // i18n-ignore: a unit, the same in every language
     } else if (pm) {
       // The % smaller than the figure, as noritsubushi sets it (Anita, 2026-10-07).
       const big = ctx.measureText(pm[1]).width;
@@ -762,16 +774,18 @@ function drawRings(ctx, R, list, flags, top, k) {
    {canvas, plan, layout, ratio, insets, ...}. */
 async function renderPoster(opts = {}) {
   const status = opts.status || (() => {});
+  FONT = posterFont();
   await REGIONS_READY;
   const need = [...new Set(RIDES.flatMap(rideRegions))].filter(cc => REGIONS[cc] || !Object.keys(REGIONS).length);
   const missing = need.filter(cc => !LOADED.has(cc));
   if (missing.length) {
-    status(`Loading the lines of ${missing.length > 3 ? `${missing.length} countries` : missing.map(regionName).join(', ')}`);
+    status(missing.length > 3 ? tt('poster.loadingCount', { n: missing.length })
+      : tt('poster.loadingNames', { countries: tSeries(missing.map(regionName)) }));
     await Promise.all(missing.map(cc => loadRegion(cc).catch(() => null)));
   }
-  status('Working out the ridden lines');
+  status(tt('poster.finding'));
   const { recs, features } = await rideRecords();
-  if (!recs.length) throw new Error('There are no rides to draw yet.');
+  if (!recs.length) throw new Error(tt('poster.noRides'));
   const plan = planPanels(recs, opts.insets == null || opts.insets === 'auto' ? null : +opts.insets);
   const starList = stars();
 
@@ -834,10 +848,10 @@ async function renderPoster(opts = {}) {
     await new Promise((res, rej) => {
       pm.once('load', res);
       pm.on('error', e => console.warn('poster map:', e && e.error && e.error.message));
-      setTimeout(() => rej(new Error('The map for the image did not load.')), 60000);
+      setTimeout(() => rej(new Error(tt('poster.mapFailed'))), 60000);
     });
     for (const p of panels) {
-      status(p.kind === 'main' ? 'Drawing the main map' : `Drawing map ${p.n} of ${plan.insets.length}`);
+      status(p.kind === 'main' ? tt('poster.drawingMain') : tt('poster.drawingInset', { n: p.n, total: plan.insets.length }));
       await drawPanel(pm, box, p, ctx, ratio, chunk);
       if (p.kind === 'city') p.name = cityName(pm, p);
     }
@@ -846,8 +860,16 @@ async function renderPoster(opts = {}) {
     box.remove();
   }
 
-  status('Adding the text');
+  status(tt('poster.addingText'));
   try {
+    // The language's own CJK face (index.html loadLangFont), so the first poster is not set in the system font.
+    if (typeof loadLangFont === 'function') await loadLangFont(document.documentElement.lang);
+    if (typeof I18N === 'object' && FONT !== FONT_EN) {
+      // The slices this language's messages use (a face is cut by code point).
+      const txt = Object.values(I18N.msgs || {}).filter(v => typeof v === 'string').join('');
+      const fam = FONT.split(',').map(x => x.trim()).find(x => /Zen Maru|Hanzi Round|Huninn/.test(x));
+      if (fam && txt) await Promise.all([400, 700].map(w => document.fonts.load(`${w} 16px ${fam}`, txt)));
+    }
     await Promise.all([`700 ${TITLE_PX}px Nunito`, `700 ${MID_PX}px Nunito`, `400 ${MID_PX}px Nunito`,
       `600 ${SMALL_PX}px Nunito`, `400 ${SMALL_PX}px Nunito`].map(f => document.fonts.load(f)));
   } catch (e) { /* the fallback font */ }
@@ -859,7 +881,7 @@ async function renderPoster(opts = {}) {
   ctx.textAlign = 'left';
   ctx.fillStyle = k.text;
   ctx.font = font(700, TITLE_PX);
-  ctx.fillText(opts.title == null ? 'Rides' : String(opts.title), R(MARGIN), R(titleY));
+  ctx.fillText(opts.title == null ? tt('poster.defaultTitle') : String(opts.title), R(MARGIN), R(titleY));
   ctx.fillStyle = k.sub;
   ctx.font = font(400, MID_PX);
   ctx.fillText(figures(), R(MARGIN), R(figY));
@@ -925,10 +947,9 @@ async function renderPoster(opts = {}) {
   ctx.textBaseline = 'alphabetic';
   const cy = layout.bottom + SMALL_PX * 1.9;
   ctx.textAlign = 'right';
-  ctx.fillText('Rail and map data © OpenStreetMap contributors. Basemap © OpenMapTiles, OpenFreeMap.',
-               R(W - MARGIN), R(cy));
+  ctx.fillText(tt('poster.credits'), R(W - MARGIN), R(cy));
   ctx.textAlign = 'left';
-  ctx.fillText('noritetsu', R(MARGIN), R(cy));
+  ctx.fillText('noritetsu', R(MARGIN), R(cy));      // i18n-ignore: the site's name
 
   status('');
   return { canvas, plan, layout, ratio, chunk, limit, stars: starList.length,
@@ -981,7 +1002,7 @@ async function withSrgb(blob) {
   return new Blob(parts, { type: 'image/png' });
 }
 const toBlob = canvas => new Promise((res, rej) =>
-  canvas.toBlob(b => (b ? res(b) : rej(new Error('The browser could not make the image.'))), 'image/png'));
+  canvas.toBlob(b => (b ? res(b) : rej(new Error(tt('poster.failed')))), 'image/png'));
 
 // ---------------------------------------------------------------- the dialog
 
@@ -1021,24 +1042,29 @@ function dialog() {
   document.head.appendChild(st);
   el = document.createElement('div');
   el.id = 'poster-dlg';
+  // Worded by data-i18n (i18nStatic here, and the page's own on a language switch).
   el.innerHTML = `<div class="pd">
-    <div class="pd-head"><b>Image of your rides</b>
-      <button class="act" id="pd-close">close</button></div>
+    <div class="pd-head"><b data-i18n="poster.head"></b>
+      <button class="act" id="pd-close" data-i18n="common.close"></button></div>
     <div class="pd-row">
-      <label>Title <input class="fld" id="pd-title" value="Rides" maxlength="80" /></label>
-      <label>Smaller maps <select class="fld" id="pd-insets">
-        <option value="auto">as many as needed</option>
+      <label><span data-i18n="poster.titleLabel"></span> <input class="fld" id="pd-title" maxlength="80" /></label>
+      <label><span data-i18n="poster.insetsLabel"></span> <select class="fld" id="pd-insets">
+        <option value="auto" data-i18n="poster.insetsAuto"></option>
         ${Array.from({ length: INSET_CHOICE_MAX + 1 }, (_, i) => `<option value="${i}">${i}</option>`).join('')}
       </select></label>
     </div>
     <div class="btnrow">
-      <button class="act" id="pd-preview">Preview</button>
-      <button class="act go" id="pd-download">Download PNG</button>
-      <button class="act" id="pd-copy">Copy image</button>
+      <button class="act" id="pd-preview" data-i18n="poster.preview"></button>
+      <button class="act go" id="pd-download" data-i18n="poster.download"></button>
+      <button class="act" id="pd-copy" data-i18n="poster.copy"></button>
     </div>
     <div class="muted" id="pd-status"></div>
     <div id="pd-out"></div>
   </div>`;
+  i18nStatic(el);
+  // The title starts as the language's "Rides", and follows a switch until it is typed over.
+  const title = el.querySelector('#pd-title');
+  title.value = title.dataset.def = tt('poster.defaultTitle');
   document.body.appendChild(el);
   if (!canCopy()) el.querySelector('#pd-copy').style.display = 'none';
   // The number of smaller maps is remembered in this browser.
@@ -1105,10 +1131,11 @@ function run(mode) {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     }
-    say(mode === 'download' ? 'Saved.' : mode === 'copy' ? 'Copied.' : `${res.w} by ${res.h} px`);
+    say(mode === 'download' ? tt('poster.saved') : mode === 'copy' ? tt('poster.copied')
+      : tt('poster.size', { w: res.w, h: res.h }));
   }).catch(e => {
     console.error(e);
-    say(e && e.message ? e.message : 'The image could not be made.');
+    say(e && e.message ? e.message : tt('poster.failed'));
   }).finally(() => {
     btns.forEach(b => { b.disabled = false; });
     BUSY = false;
@@ -1121,9 +1148,10 @@ function run(mode) {
    pinch, a double click or "fit" goes back to the whole image. Instant, no transitions. */
 let VIEW_STATE = null;
 function showPreview(out, url) {
-  out.innerHTML = `<div id="pd-view"><button class="act" id="pd-fit">fit</button>`
-    + `<img alt="Your rides" draggable="false" /></div>`;
+  out.innerHTML = `<div id="pd-view"><button class="act" id="pd-fit" data-i18n="poster.fit">${th('poster.fit')}</button>`
+    + `<img draggable="false" /></div>`;
   const view = out.querySelector('#pd-view'), img = view.querySelector('img');
+  img.alt = tt('poster.previewAlt');
   const v = VIEW_STATE = { s: 1, x: 0, y: 0, fit: 1, iw: 0, ih: 0 };
   const box = () => view.getBoundingClientRect();
   const apply = () => { img.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`; };
@@ -1199,6 +1227,17 @@ window.addEventListener('resize', () => { if (VIEW_STATE) VIEW_STATE.refit(); })
 function openPoster() {
   dialog().classList.add('open');
 }
+
+/* A language switch: the dialog's data-i18n text is the page's own (i18nStatic(document)); here
+   the title, if it is still the default, and the preview's alt text. */
+I18N.hooks.push(() => {
+  const el = document.getElementById('poster-dlg');
+  if (!el) return;
+  const title = el.querySelector('#pd-title');
+  if (title.value === title.dataset.def) title.value = title.dataset.def = tt('poster.defaultTitle');
+  const img = el.querySelector('#pd-view img');
+  if (img) img.alt = tt('poster.previewAlt');
+});
 
 window.openPoster = openPoster;
 window.closePoster = closePoster;

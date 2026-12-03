@@ -226,6 +226,12 @@ that track runs alongside it (within 100 m, and no more than 15 m further off an
 150 m along it). `rules/fr.py` sets `SNAP_ALONGSIDE = True`; nothing reads it until the diff
 lands, then rebuild fr.
 
+**2026-12-02:** the rule is now build_model's default in every country, and `rules/fr.py` no
+longer sets it (a country could still turn it off with `SNAP_ALONGSIDE = False`). It also
+covers a platform node beside another variant's track (`BESIDE_M`), snaps from the stop nodes
+rather than the station record, and drops a snap that leaves a section under half the straight
+distance between its stops (HISTORY.md, 2026-12-02).
+
 **Trial** (patched build against the shipped one): 22 OSM lines change, no register line, no
 station id. Line 10 becomes the loop, 14.73 km (both arms counted, as both are track a rider
 covers going round): Javel - Église d'Auteuil 0.78 - Michel-Ange-Auteuil 0.37 - Porte d'Auteuil

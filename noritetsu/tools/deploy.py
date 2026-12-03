@@ -68,7 +68,19 @@ REGION_FILES = ["lines.json", "stations.json", "foot.json", "ways.json", "aliase
 SHARED_FILES = ["search.json", "closed.json", "operators.json"]
 # Wanted but not fatal: the app has a fallback for each.
 SHARED_OPTIONAL = ["names_en.json", "riders_sources.json"]
-PAGE_FILES = ["index.html", "poster.js", "share.js", "account.js", "privacy.html", "terms.html"]
+PAGE_FILES = ["index.html", "poster.js", "share.js", "account.js", "privacy.html", "terms.html",
+              "rides-format.txt"]
+# The page's text by language (spec.md "Languages"): dist/i18n/<lang>.json go to the website's
+# i18n/. context.json and glossary.json are for translators and stay here.
+I18N_DIR = os.path.join(DIST, "i18n")
+I18N_KEEP_HOME = ("context.json", "glossary.json")
+
+
+def i18n_files():
+    if not os.path.isdir(I18N_DIR):
+        return []
+    return sorted(f for f in os.listdir(I18N_DIR)
+                  if f.endswith(".json") and f not in I18N_KEEP_HOME)
 
 # `--s3-no-check-bucket`: without it rclone asks to CreateBucket first, an admin call the
 # Object Read & Write token is refused, and the copy dies with a 403 that reads like a dead
@@ -84,6 +96,10 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/141.0 Safari/537.36")
 
 # A build writing into dist/ while it uploads would publish half of it.
+# Files trainworld's pipeline writes into dist/data for itself (Anita, 2026-12-02: keep
+# trainworld's files out of noritetsu's deploy).
+TRAINWORLD_GLOBS = ("*_extra.pmtiles", "extra.json", "track_extra.json")
+TRAINWORLD = re.compile(r".+_extra\.pmtiles|extra\.json|track_extra\.json")
 BUILD_SCRIPTS = re.compile(r"build_model|build_tiles|build_regions|rebuild\.py|along\.py|"
                            r"operators\.py|english_names|line_types|station_riders|extract\.py")
 
@@ -217,6 +233,15 @@ def preflight(quiet_min, ignore_busy):
                         + (lint.stdout + lint.stderr).strip().replace("\n", "\n      "))
     else:
         print(f"   {lint.stdout.strip()}")
+    if "en.json" not in i18n_files():
+        problems.append("dist/i18n/en.json missing: the page would show no text")
+    chk = subprocess.run(["node", os.path.join(ROOT, "tools", "i18n_check.js")],
+                         capture_output=True, text=True, encoding="utf-8")
+    if chk.returncode:
+        problems.append("tools/i18n_check.js fails:\n      "
+                        + (chk.stdout + chk.stderr).strip().replace("\n", "\n      "))
+    else:
+        print("   " + chk.stdout.strip().replace("\n", "\n   "))
 
     for bad in ("regions.json", "data"):
         if os.path.exists(os.path.join(WEBSITE, bad)):
@@ -276,7 +301,7 @@ def stage_gzip():
     jobs = [(os.path.join(DIST, "regions.json"), os.path.join(STAGE, "regions.json"))]
     for root, _, files in os.walk(DATA):
         for f in files:
-            if f.endswith(".json"):
+            if f.endswith(".json") and not TRAINWORLD.fullmatch(f):
                 src = os.path.join(root, f)
                 jobs.append((src, os.path.join(STAGE, "data", os.path.relpath(src, DATA))))
     want = {os.path.normcase(d) for _, d in jobs}
@@ -317,13 +342,16 @@ def upload(dry):
               f"README.md, Deploy.")
         sys.exit(rc)
 
+    # trainworld's files in dist/data are left out both ways: not uploaded, and not deleted on R2
+    # (rclone sync never deletes what a filter excludes).
+    tw = [x for p in TRAINWORLD_GLOBS for x in ("--filter", f"- {p}")]
     print(f"\nraw (.pmtiles, logos) -> {REMOTE}/data")
-    rc = run(RCLONE + flag + ["sync", DATA, f"{REMOTE}/data", "--exclude", "*.json"])
+    rc = run(RCLONE + flag + ["sync", DATA, f"{REMOTE}/data"] + tw + ["--filter", "- *.json"])
     if rc:
         fail(rc)
     print(f"\njson, gzipped -> {REMOTE}/data")
-    rc = run(RCLONE + GZ_HEADER + flag + ["sync", os.path.join(STAGE, "data"), f"{REMOTE}/data",
-                                          "--include", "*.json"])
+    rc = run(RCLONE + GZ_HEADER + flag + ["sync", os.path.join(STAGE, "data"), f"{REMOTE}/data"]
+             + tw + ["--filter", "+ *.json", "--filter", "- *"])
     if rc:
         fail(rc)
     # Last, so a page loading mid-deploy never has an index naming a country not up yet.
@@ -433,6 +461,20 @@ def copy_page(dry):
             wrap_page(os.path.join(DIST, f), os.path.join(WEBSITE, f))
         else:
             shutil.copy2(os.path.join(DIST, f), os.path.join(WEBSITE, f))
+    for f in i18n_files():
+        print(f"   i18n/{f}")
+        if dry:
+            continue
+        os.makedirs(os.path.join(WEBSITE, "i18n"), exist_ok=True)
+        shutil.copy2(os.path.join(I18N_DIR, f), os.path.join(WEBSITE, "i18n", f))
+    # The CJK faces and their licences (loaded only when ja or zh is on).
+    fdir = os.path.join(DIST, "fonts")
+    names = sorted(os.listdir(fdir)) if os.path.isdir(fdir) else []
+    print(f"   fonts/ ({len(names)} files)")
+    if not dry and names:
+        os.makedirs(os.path.join(WEBSITE, "fonts"), exist_ok=True)
+        for f in names:
+            shutil.copy2(os.path.join(fdir, f), os.path.join(WEBSITE, "fonts", f))
 
 
 def main():

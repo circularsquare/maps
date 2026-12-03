@@ -1,0 +1,64 @@
+noritetsu rides file
+====================
+
+The rides file is what Export writes and Import reads, on https://anita.garden/noritetsu/.
+To bring rides from another app or a spreadsheet, convert them into this format and import
+the file. Import adds rides and never removes any; a ride that can't be read is left out
+and counted in the message after import.
+
+The file
+--------
+
+JSON, UTF-8:
+
+    {
+      "v": 1,
+      "rides": [
+        { "region": "ie", "line": "m6975523", "from": "n719041785", "to": "n1317861954",
+          "date": "2026-11-14", "note": "first luas ride" }
+      ]
+    }
+
+Each ride is one leg on one line, from one station to another. A trip with a change of train
+is two or more rides with the same date.
+
+Fields of a ride:
+
+    region   two-letter code of the country the line is in (ie, jp, de, us...), as in the
+             data folder names below. Required in practice: without it the line isn't found.
+    line     the line's id, from that country's lines.json. Required.
+    from     the station id where the ride starts, from that country's stations.json. Required.
+    to       the station id where it ends. Required.
+    date     any text up to 40 characters; YYYY-MM-DD sorts best. Optional.
+    note     text up to 2000 characters. Optional.
+    id       letters, digits, _ and - only. Optional: a missing id is made from the ride's
+             contents, so importing the same file twice adds nothing the second time.
+
+Other fields in an export (added, edited, cuts, via, drawn, around, regions) are the page's
+own bookkeeping, and so is "whole". Leave them out of a converted file.
+
+Finding the ids
+---------------
+
+Each country's data is at https://data.anita.garden/noritetsu/data/<cc>/ :
+
+    lines.json     { "region": "ie", "lines": [ { "id", "name", "name_en", "operator",
+                     "display": [station ids in order], "sections": [[station, station, km, n]] } ] }
+    stations.json  { "region": "ie", "stations": { "<station id>": { "n": local name,
+                     "e": English name, "x": longitude, "y": latitude, "l": [line ids] } } }
+
+A station's "l" lists the lines that stop there, so a ride's line is one both stations list.
+Pick the line whose "display" holds both stations. Where several do (an express and a
+local), any of them credits the shared track.
+
+https://data.anita.garden/noritetsu/data/search.json indexes every line and station by
+name across all countries, if you don't know the country.
+
+The files are served gzipped; any HTTP client that accepts gzip reads them as JSON.
+
+Ids
+---
+
+Ids come from OpenStreetMap and national rail registers. A data rebuild can change one; the
+page moves rides on old ids to the new ones when it can. A ride it can't place shows in
+"rides not in the current map data".

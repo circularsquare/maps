@@ -909,6 +909,52 @@ reg_ways, sec_ways and aliases.json `pieces` moved). The register module's KEEP_
 15 (au 17, fr 8, kz 6, de 6, pl 5, jp 4, in 4, ru 2, ua 2, tm 2, bg, pt, az, nl, al 1); no
 station id moved. Rebuilt with tiles. The rest of the worklist is parked at her request.
 
+## 2026-12-02: station snapping everywhere, line ids carried (review items B4, B11, O11)
+
+In the working tree, not yet trialled or rebuilt (Anita paused heavy compute; the trial waits
+for her go). All in build_model.py unless named.
+
+- **SNAP_ALONGSIDE is the default in every country** (fr only before; rules/fr.py no longer
+  sets it). Dublin's Luas Green Line shipped in two pieces through O'Connell Street because
+  each direction took the other arm's stops (ie_sources.md "The Luas"). A first trial by the
+  managing session: ie the Green Line a loop; us 52 lines differ, au 10, cn 4. Not yet judged.
+- **A name with a stop word after it** ("Fortunestown Tram Stop") folds into the bare name
+  within 50 m (`merge_duplicate_stations`' third pass): the Luas Red Line's Saggart branch.
+- **B11, stops snapped onto the wrong point of a path** (579 shipped sections under half the
+  straight distance between their stops, 517 on trams; Toronto 504 King 26 m between stops
+  616 m apart). Three changes in `place_stations`:
+  1. a stop is snapped from its stop nodes, not the station record. Toronto's "Dufferin
+     Street" record is the 501's stop on Queen Street, 378 m from the 504's stops on King,
+     merged by name within 500 m; the 504B snapped the record onto its path;
+  2. a platform node on no track is treated as lying on the nearest variant's track within
+     `BESIDE_M` (30 m, a guess to check in the trial log), so the alongside test keeps a
+     branch's platforms off the trunk as it already kept stop nodes on track;
+  3. `_short_snaps`: a snap that leaves a section under half the straight distance between
+     its stops (stops over 200 m apart) is dropped.
+  No smaller snap distance for trams yet: the build now logs, per line kind, how far snaps
+  reach (within 30 m, to 100 m, beyond), so the trial can decide it. Measured before the
+  change, OSM half only (`build()`), with SNAP_ALONGSIDE already on: near-zero sections ru 38,
+  cz 32, ca 26, it 19, pl 13, ro 13, au 6, us 5, ua 5, de 4, at 3, fr, cn, pt 2, jp, gb, ch 1,
+  hk, ie, hu 0 (shipped, with it off: 579 over all countries). Synthetic checks pass: a
+  branch platform stays off the trunk, an express on track 30 m away still takes the local
+  stops, a far snap next to its neighbour is dropped, an honest one kept.
+- **B4, line ids carried between builds** (`carry_line_aliases`, after `carry_aliases`): every
+  line id in the previous lines.json or aliases.json `lines` that this build neither ships nor
+  aliases maps through its old alias if that still lives, else to the line sharing most of its
+  sections as station pairs (old station ids through this build's station aliases; ties to
+  the same `service` flag, then the nearest km). One shared pair is enough. Ids with none are
+  logged ("lost line id"), and carries sharing under half the old line's sections are logged
+  too. Same format as before (`{old id: live id}`), which `migrateRide` reads with one lookup.
+  Every shipped line alias (989) points at a live line today.
+- **O11**: `borders.load()` and `canon()` are worked out once per process (5.7 s the first
+  time, then nothing); callers get fresh copies.
+- `tools/ab.py` builds a country with no register (qa, mu, do, pr) from OSM alone, as
+  rebuild.py does; `--all` crashed on them.
+
+Seen on the way, not changed: same-named tram stops on different streets merge into one
+station record (DUP_RADIUS_M, 500 m), so a stop can be drawn on the wrong street (Toronto's
+Dufferin Street). Splitting them would move station ids; left for a decision.
+
 ## The reader contract's notes, as of 2026-10-01
 
 `HANDOFF.md` keeps the contract itself (what `build()` returns) in short form. The longer notes

@@ -102,17 +102,30 @@ STATION_RANK = {"station": 0, "halt": 2, "tram_stop": 3}
 # A public_transport=station with one of these set to yes is a rail station.
 RAIL_MODES = ("train", "subway", "light_rail", "monorail", "tram", "funicular")
 
-# How far a stop node may sit off the route's own path before we stop believing the match.
+# How far a stop node may sit off the route's own path before we stop believing the match
+# (measured from the station's stop nodes, the record where it has none: a record merged by
+# name can lie hundreds of metres from the stop a route lists, Toronto's "Dufferin Street").
 STOP_SNAP_M = 400
-# ... unless the stop node lies on another variant's track (SNAP_ALONGSIDE in the country's
-# rules): then only where that track runs alongside this path (place_stations, _alongside).
-# Measured on fr 2026-10-08: parallel tracks keep 0-2 m of spread over the window (Lille-Europe
-# 42 m off, Le Mans 40 m, Gare du Nord 79 m); a one-way loop's arms, branches and crossings
-# move 20-90 m (Mirabeau 2 m off at the stop node, 38 m within 150 m; RER A's Marne-la-Vallée
-# branch past Fontenay-sous-Bois 11 m, 47 m) or lie 150-400 m apart (Métro 10, 7bis's Danube).
+# ... unless the stop node lies on another variant's track, or beside one (within BESIDE_M,
+# a platform node): then only where that track runs alongside this path (place_stations,
+# _alongside). Every country since 2026-12-02 (rules/<cc>.py SNAP_ALONGSIDE = False turns it
+# off; none does); before, only fr. Measured on fr 2026-10-08: parallel tracks keep 0-2 m of
+# spread over the window (Lille-Europe 42 m off, Le Mans 40 m, Gare du Nord 79 m); a one-way
+# loop's arms, branches and crossings move 20-90 m (Mirabeau 2 m off at the stop node, 38 m
+# within 150 m; RER A's Marne-la-Vallée branch past Fontenay-sous-Bois 11 m, 47 m) or lie
+# 150-400 m apart (Métro 10, 7bis's Danube). Dublin's Luas Green Line through O'Connell
+# Street shipped in two pieces without it (each direction took the other arm's stops).
 ALONGSIDE_M = 100
 ALONGSIDE_WIN_M = 150
 ALONGSIDE_SPREAD_M = 15
+# A stop node on no variant's track belongs to the nearest within this: a tram platform
+# beside its track, so a branch's platform is kept off the trunk like a stop node on it. Not
+# measured yet (a guess from platform widths; check against the trial's log).
+BESIDE_M = 30
+# And a snap is refused where it makes a section under half the straight distance between
+# its two stops, for stops over SHORT_SNAP_M apart (_short_snaps): what is left of the class
+# whatever its cause (B11 in the 2026-12-02 review: 579 such sections shipped, 517 on trams).
+SHORT_SNAP_M = 200
 
 
 def dist_m(lon1, lat1, lon2, lat2):
@@ -187,6 +200,11 @@ def fold_dashes(name):
     return DASHES.sub("-", name or "")
 
 
+# A generic word after a stop's name, for merge_duplicate_stations' last pass.
+STOP_WORD = re.compile(r"\s+(?:(?:luas|tram|train|railway|rail|metro|light rail)\s+)?"
+                       r"(?:stop|station|halt)$", re.IGNORECASE)
+
+
 def merge_duplicate_stations(stations, log=None, region=None):
     """Collapse station records that are the same station twice.
 
@@ -221,6 +239,13 @@ def merge_duplicate_stations(stations, log=None, region=None):
     folded = Counter(alias.values())
     en = _merge_by(stations, lambda s: fold_dashes(s["name_en"]).casefold(), EN_DUP_RADIUS_M,
                    alias, prefer=lambda n: -folded[n])
+    # Then a name and the same name with a stop word after it ("Fortunestown", "Fortunestown
+    # Tram Stop", 3 m apart in Dublin): the Luas Red Line's two directions landed on the two
+    # records, no section joined them, and its Saggart branch came apart. The bare name stays.
+    word = _merge_by(stations, lambda s: STOP_WORD.sub("", fold_dashes(s["name"])).casefold(),
+                     EN_DUP_RADIUS_M, alias,
+                     prefer=lambda n: (1 if STOP_WORD.search(fold_dashes(stations[n]["name"])) else 0,
+                                       -folded[n]))
     for x in alias:                    # what the first pass folded into a record now gone
         while alias[x] in alias:
             alias[x] = alias[alias[x]]
@@ -228,6 +253,9 @@ def merge_duplicate_stations(stations, log=None, region=None):
         for c, rep, name in en:
             log(f"stations: {name!r} folded into {stations[rep]['name']!r} "
                 f"(n{rep}), same English name {stations[rep]['name_en']!r}")
+        for c, rep, name in word:
+            log(f"stations: {name!r} folded into {stations[rep]['name']!r} (n{rep}), "
+                f"the same name with a stop word")
     return alias
 
 
@@ -484,10 +512,18 @@ def travel_dirs(members, ways, runs):
     return out
 
 
-def track_at(allruns, station_nodes):
+def _along_m(xy):
+    lat = math.radians(float(xy[:, 1].mean()))
+    return np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(xy[:, 0]) * math.cos(lat) * 111320,
+                                                     np.diff(xy[:, 1]) * 110570))])
+
+
+def track_at(allruns, station_nodes, node_xy=None):
     """{stop node: [(xy, metres along, index), ...]}: where each of a line's stop nodes lies
     on its variants' assembled runs (allruns: {rel id: runs}), for place_stations' test of
-    whether another variant runs alongside a station."""
+    whether another variant runs alongside a station. With node_xy ({node: (lon, lat)}), a
+    stop node on no run (a platform beside the track) is placed at the foot of the nearest
+    run within BESIDE_M, that run's points with the foot put in."""
     want = np.fromiter((n for ns in station_nodes.values() for n in ns), dtype=np.int64)
     out = defaultdict(list)
     if not want.size:
@@ -497,11 +533,34 @@ def track_at(allruns, station_nodes):
             hit = np.flatnonzero(np.isin(ids, want))
             if not hit.size:
                 continue
-            lat = math.radians(float(xy[:, 1].mean()))
-            c = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(xy[:, 0]) * math.cos(lat) * 111320,
-                                                          np.diff(xy[:, 1]) * 110570))])
+            c = _along_m(xy)
             for k in hit.tolist():
                 out[int(ids[k])].append((xy, c, k))
+    if not node_xy:
+        return out
+    flat = [xy for runs in allruns.values() for _ids, xy in runs if len(xy) >= 2]
+    box = [(xy[:, 0].min(), xy[:, 0].max(), xy[:, 1].min(), xy[:, 1].max()) for xy in flat]
+    for n in want.tolist():
+        p = node_xy.get(n)
+        if n in out or p is None:
+            continue
+        kx = math.cos(math.radians(p[1])) * 111320
+        mx, my = BESIDE_M / kx, BESIDE_M / 110570
+        best = None
+        for xy, (x0, x1, y0, y1) in zip(flat, box):
+            if p[0] < x0 - mx or p[0] > x1 + mx or p[1] < y0 - my or p[1] > y1 + my:
+                continue
+            A = np.column_stack([(xy[:-1, 0] - p[0]) * kx, (xy[:-1, 1] - p[1]) * 110570])
+            AB = np.column_stack([np.diff(xy[:, 0]) * kx, np.diff(xy[:, 1]) * 110570])
+            t = np.clip(-(A * AB).sum(1) / np.maximum((AB ** 2).sum(1), 1e-9), 0, 1)
+            d = np.hypot(*(A + AB * t[:, None]).T)
+            i = int(np.argmin(d))
+            if d[i] <= BESIDE_M and (best is None or d[i] < best[0]):
+                best = (float(d[i]), xy, i, float(t[i]))
+        if best is not None:
+            _d, xy, i, t = best
+            xy2 = np.insert(xy, i + 1, xy[i] + t * (xy[i + 1] - xy[i]), axis=0)
+            out[n].append((xy2, _along_m(xy2), i + 1))
     return out
 
 
@@ -537,7 +596,7 @@ def _alongside(xy, c, k, runs):
     return best0 <= ALONGSIDE_M and float(best.max()) <= best0 + ALONGSIDE_SPREAD_M
 
 
-def place_stations(runs, station_nodes, stations, track=None):
+def place_stations(runs, station_nodes, stations, track=None, node_xy=None):
     """EVERY station of the line, in the order this variant's path passes it.
 
     NOT just the stations this variant stops at, and that distinction is the whole reason
@@ -552,13 +611,18 @@ def place_stations(runs, station_nodes, stations, track=None):
     local stations, so the sections it yields are the fine ones, and the union across
     variants is then a partition of the line's track rather than a pile of overlaps.
 
-    With `track` (track_at's index; build() passes it where the country's rules set
-    SNAP_ALONGSIDE), a station whose stop node lies on another variant's track is snapped onto
-    this path only where that track runs alongside it (_alongside). Paris Métro 10's one-way
-    loop at Auteuil: each direction's path came within 400 m of the other arm's stations and
-    took them, so both arms were threaded into one chain of 0.06-0.2 km sections (Mirabeau -
-    Église d'Auteuil, Michel-Ange-Molitor - Porte d'Auteuil) and the loop was lost. A stop
-    node beside the track (on no variant's path) is snapped as before.
+    A station whose stop node is not a vertex of this path is snapped by distance, from its
+    stop nodes (`node_xy`; the station record where it has none), to the nearest vertex
+    within STOP_SNAP_M. With `track` (track_at's index; build() passes it unless the
+    country's rules set SNAP_ALONGSIDE = False), a station whose stop node lies on another
+    variant's track, or beside one within BESIDE_M, is snapped onto this path only where that
+    track runs alongside it (_alongside). Paris Métro 10's one-way loop at Auteuil: each
+    direction's path came within 400 m of the other arm's stations and took them, so both
+    arms were threaded into one chain of 0.06-0.2 km sections (Mirabeau - Église d'Auteuil,
+    Michel-Ange-Molitor - Porte d'Auteuil) and the loop was lost; Dublin's Luas Green Line at
+    O'Connell Street the same. A branch's tram platform beside its own track is kept off the
+    trunk the same way (Toronto's 504 at Dufferin). Last, _short_snaps drops a snap that
+    leaves a section under half the straight distance between its stops.
     """
     node2st = {n: st for st, nodes in station_nodes.items() for n in nodes}
     if not node2st:
@@ -573,20 +637,24 @@ def place_stations(runs, station_nodes, stations, track=None):
 
     # A station whose stop node is not a vertex of this path -- mapped beside the track
     # rather than on it -- is snapped by distance instead, once, to its nearest vertex.
+    snapped = {}                          # station -> (metres off, lon, lat it was snapped from)
     for st in station_nodes:
         if st in placed:
             continue
         s = stations.get(st)
         if s is None:
             continue
+        pts = [node_xy[n] for n in station_nodes[st] if node_xy and node_xy.get(n)] \
+            or [(s["lon"], s["lat"])]
         best = None
-        for r, (ids, xy) in enumerate(runs):
-            dx = (xy[:, 0] - s["lon"]) * math.cos(math.radians(s["lat"])) * 111320
-            dy = (xy[:, 1] - s["lat"]) * 110570
-            dd = np.hypot(dx, dy)
-            j = int(np.argmin(dd))
-            if best is None or dd[j] < best[2]:
-                best = (r, j, float(dd[j]))
+        for px, py in pts:
+            for r, (ids, xy) in enumerate(runs):
+                dx = (xy[:, 0] - px) * math.cos(math.radians(py)) * 111320
+                dy = (xy[:, 1] - py) * 110570
+                dd = np.hypot(dx, dy)
+                j = int(np.argmin(dd))
+                if best is None or dd[j] < best[2]:
+                    best = (r, j, float(dd[j]), px, py)
         if not best or best[2] > STOP_SNAP_M:
             continue
         if track is not None:
@@ -595,6 +663,8 @@ def place_stations(runs, station_nodes, stations, track=None):
                 place_stations.refused += 1
                 continue
         out.append((best[0], best[1], st))
+        snapped[st] = best[2:]
+        place_stations.snaps.append(best[2])
 
     out.sort(key=lambda t: (t[0], t[1]))
     dedup = []
@@ -602,10 +672,47 @@ def place_stations(runs, station_nodes, stations, track=None):
         if dedup and dedup[-1][2] == e[2]:
             continue                      # the same station twice running is one visit
         dedup.append(e)
-    return dedup
+    return _short_snaps(dedup, runs, snapped) if snapped else dedup
 
 
 place_stations.refused = 0
+place_stations.short = 0
+place_stations.snaps = []
+
+
+def _short_snaps(placed, runs, snapped):
+    """`placed` without the snaps that make a section under half the straight distance
+    between its two stops (stops over SHORT_SNAP_M apart): the snapped vertex is then near
+    the neighbour rather than near the stop, a stop of a branch, a crossing line or the far
+    side of a loop taken onto this path where no track test caught it. A stop placed by its
+    node stands where the path is; a snapped one where its stop node is. Of two snapped
+    stops, the one snapped from further goes."""
+    along = {}
+
+    def at(r, j):
+        if r not in along:
+            along[r] = _along_m(runs[r][1])
+        return along[r][j]
+
+    def where(r, j, st):
+        return snapped[st][1:] if st in snapped else runs[r][1][j]
+    while True:
+        bad = None
+        for (ra, ja, a), (rb, jb, b) in zip(placed, placed[1:]):
+            if ra != rb or (a not in snapped and b not in snapped):
+                continue
+            straight = dist_m(*where(ra, ja, a), *where(rb, jb, b))
+            if straight > SHORT_SNAP_M and abs(at(rb, jb) - at(ra, ja)) < 0.5 * straight:
+                bad = max((x for x in (a, b) if x in snapped), key=lambda x: snapped[x][0])
+                break
+        if bad is None:
+            return placed
+        place_stations.short += 1
+        keep = []
+        for e in placed:
+            if e[2] != bad and not (keep and keep[-1][2] == e[2]):
+                keep.append(e)
+        placed = keep
 
 
 def slice_path(runs, a, b):
@@ -730,11 +837,12 @@ def country_rules(region):
             An OSM line whose stations all lie on its register match is dropped as its twin
             (merge_sources), whatever its length: Mexico's broken metro routes (Metrorrey
             1-3, Línea 4) whose stop order gives a false end-to-end section. Default: off.
-      SNAP_ALONGSIDE = True
-            A station whose stop node lies on another variant's track is snapped onto a
-            variant's path only where that track runs alongside it (place_stations): keeps a
-            one-way loop's two arms apart (Paris Métro 10 at Auteuil). Default: off, every
-            station within STOP_SNAP_M is snapped.
+      SNAP_ALONGSIDE = False
+            Turns off: a station whose stop node lies on (or beside) another variant's track is snapped
+            onto a variant's path only where that track runs alongside it (place_stations):
+            keeps a one-way loop's two arms apart (Paris Métro 10 at Auteuil, Dublin's Luas
+            at O'Connell Street). Default: on, everywhere since 2026-12-02 (fr only before);
+            False snaps every station within STOP_SNAP_M.
 
     Returns the module, or None where the country has no file.
     """
@@ -889,6 +997,87 @@ def carry_aliases(out, st, station_alias, log, abroad=None):
             alias[k] = t
     log(f"{carried} station ids from the last build carried over as aliases, "
         f"{len(lost)} with nothing within reach{': ' + ', '.join(sorted(lost)[:10]) if lost else ''}")
+    return alias
+
+
+def carry_line_aliases(out, lines, line_alias, station_alias, log):
+    """Keep every line id the LAST build shipped reachable from this one, as carry_aliases does
+    for stations. A ride is saved as a line id and two station ids, so a line id that moves
+    orphans it: ids come from the lowest OSM relation number (group_lines), a hash of the
+    line's name, or a source object id, and all of those move between builds.
+
+    Every id in the previous lines.json or aliases.json `lines` that this build neither ships
+    nor aliases is mapped on: through its old alias if that target still exists, else to the
+    line of this build sharing most of its sections as station pairs (old station ids taken
+    through this build's station aliases), ties to the same `service` flag and then the
+    nearest length. One shared pair is enough: a ride on the old line can only count where
+    its stations are on the new one, and without an alias it counts nowhere. Ids with no
+    shared pair are logged. Chains are resolved, so the app (migrateRide) needs one lookup."""
+    prev_l, prev_al = {}, {}
+    try:
+        with open(out / "lines.json", encoding="utf-8") as f:
+            prev_l = {l["id"]: l for l in json.load(f)["lines"]}
+        with open(out / "aliases.json", encoding="utf-8") as f:
+            prev_al = json.load(f).get("lines", {})
+    except (OSError, ValueError, KeyError):
+        pass
+    by_id = {l["id"]: l for l in lines}
+    alias = dict(line_alias)
+
+    def live(t):
+        seen = set()
+        while t not in by_id and t in alias and t not in seen:
+            seen.add(t)
+            t = alias[t]
+        return t if t in by_id else None
+
+    def pairs(l, st=lambda s: s):
+        return {(min(st(s[0]), st(s[1])), max(st(s[0]), st(s[1]))) for s in l["sections"]}
+    on_pair = defaultdict(set)
+    for l in lines:
+        for p in pairs(l):
+            on_pair[p].add(l["id"])
+    moved = lambda s: station_alias.get(s, s)
+
+    via_alias = via_pairs = 0
+    lost, weak = [], []
+    for old in sorted(set(prev_l) | set(prev_al) | set(line_alias)):
+        if old in by_id or live(old):
+            continue
+        t = live(prev_al.get(old, old))
+        if t is not None:
+            via_alias += 1
+        else:
+            rec = prev_l.get(old) or prev_l.get(prev_al.get(old, ""))
+            if rec is None:
+                if old in line_alias:
+                    continue                   # this build's own alias, kept as it was
+                lost.append((old, "", ""))
+                continue
+            mine = pairs(rec, moved)
+            got = Counter(lid for p in mine for lid in on_pair.get(p, ()))
+            if not got:
+                lost.append((old, rec.get("src", ""), rec.get("name", "")))
+                continue
+            t = max(got, key=lambda lid: (got[lid],
+                                          by_id[lid].get("service") == rec.get("service"),
+                                          -abs(by_id[lid]["km"] - rec.get("km", 0)), lid))
+            via_pairs += 1
+            if got[t] < 0.5 * len(mine):
+                weak.append((old, rec.get("name", ""), t, by_id[t].get("name", ""),
+                             got[t], len(mine)))
+        alias[old] = t
+    for k in list(alias):
+        t = live(alias[k])
+        if t is not None:
+            alias[k] = t
+    log(f"{via_alias + via_pairs} line ids from the last build carried over as aliases "
+        f"({via_alias} through their old alias, {via_pairs} to the line sharing most of their "
+        f"sections), {len(lost)} with no section in common with any line of this build")
+    for old, name, t, tname, n, of in weak:
+        log(f"    {old} {name} -> {t} {tname}: {n} of its {of} sections")
+    for old, src, name in lost:
+        log(f"    lost line id {old} {src} {name}")
     return alias
 
 
@@ -1673,10 +1862,13 @@ def build(region, log):
         groups = [g for g in groups if g[2]]
         log(f"  {len(skip)} route relations left out by the country's rules (SKIP_ROUTES); "
             f"{n0 - len(groups)} lines with no route left")
-    # Snap a station onto a variant's path only where the track its stop node lies on runs
-    # alongside (place_stations; rules/<cc>.py SNAP_ALONGSIDE).
-    snap_alongside = bool(getattr(rules, "SNAP_ALONGSIDE", False))
-    place_stations.refused = 0
+    # Snap a station onto a variant's path only where the track its stop node lies on (or
+    # beside) runs alongside (place_stations). Every country since 2026-12-02; a country's
+    # rules can still turn it off with SNAP_ALONGSIDE = False.
+    snap_alongside = bool(getattr(rules, "SNAP_ALONGSIDE", True))
+    place_stations.refused = place_stations.short = 0
+    place_stations.snaps = []
+    snap_kind = defaultdict(list)             # line kind -> metres each snap came from
     snap_refused = []
 
     lines, geoms = [], {}
@@ -1785,8 +1977,10 @@ def build(region, log):
             got = network().path(na, nb, crow * NET_DETOUR + NET_MARGIN_M)
             return (*got, "net") if got is not None else None
         allruns = {rid: assemble(routes[rid][1], ways, coords) for rid in rids}
-        track = track_at(allruns, station_nodes) if snap_alongside else None
-        refused0 = place_stations.refused
+        node_xy = {n: coords.get(n) for ns in station_nodes.values() for n in ns}
+        track = track_at(allruns, station_nodes, node_xy) if snap_alongside else None
+        refused0 = place_stations.refused + place_stations.short
+        snaps0 = len(place_stations.snaps)
         for rid in rids:
             tags, members = routes[rid]
             runs = allruns[rid]
@@ -1799,7 +1993,7 @@ def build(region, log):
             if not runs:
                 continue
             variant_dirs[lid].append(travel_dirs(members, ways, runs))
-            placed = place_stations(runs, station_nodes, stations, track)
+            placed = place_stations(runs, station_nodes, stations, track, node_xy)
             if not placed:
                 continue
             for t in border_tails(placed, runs, members, resolved, bidx):
@@ -1863,9 +2057,10 @@ def build(region, log):
                                  "straight": straight, "digest": digest, "ids": ids}
             if len(seq) > best_len:
                 display, best_len = seq, len(seq)
-        if place_stations.refused > refused0:
+        if place_stations.refused + place_stations.short > refused0:
             snap_refused.append((lid, pick(mtags, "name") or pick(mtags, "ref"),
-                                 place_stations.refused - refused0))
+                                 place_stations.refused + place_stations.short - refused0))
+        snap_kind[pick(mtags, "route", "route_master")].extend(place_stations.snaps[snaps0:])
 
         if not sections and not tails:
             n_nostop += 1
@@ -1923,12 +2118,20 @@ def build(region, log):
         f"{n_transit} lines with no stop here cross it border to border")
     log(f"  gaps in a route relation traced along track instead: {n_own} over the line's own "
         f"ways, {n_net} over the wider network")
-    if snap_alongside:
-        log(f"  {place_stations.refused} times a station within {STOP_SNAP_M} m of a variant's "
-            f"path was not snapped onto it: its stop node lies on another variant's track, "
-            f"which does not run alongside; {len(snap_refused)} lines:")
-        for lid, name, n in sorted(snap_refused, key=lambda t: -t[2]):
-            log(f"    {n:3d}  {lid} {name}")
+    log(f"  {place_stations.refused} times a station within {STOP_SNAP_M} m of a variant's "
+        f"path was not snapped onto it: its stop node lies on or beside another variant's "
+        f"track, which does not run alongside; {place_stations.short} snaps dropped as "
+        f"leaving a section under half the straight distance between its stops; "
+        f"{len(snap_refused)} lines:")
+    for lid, name, n in sorted(snap_refused, key=lambda t: -t[2]):
+        log(f"    {n:3d}  {lid} {name}")
+    # How far snaps reach, per kind: whether trams want a smaller STOP_SNAP_M (B11).
+    for kind, ds in sorted(snap_kind.items()):
+        if ds:
+            d = np.asarray(ds)
+            log(f"  snaps on {kind} lines: {d.size}, {int((d <= BESIDE_M).sum())} within "
+                f"{BESIDE_M} m, {int(((d > BESIDE_M) & (d <= 100)).sum())} to 100 m, "
+                f"{int((d > 100).sum())} beyond")
     n_t = sum(len(l["_tails"]) for l in lines + build.border_only)
     km_t = sum(t["km"] for l in lines + build.border_only for t in l["_tails"])
     # Only near a border: elsewhere a stop the extract lacks is an untagged node, not abroad.
@@ -3184,6 +3387,8 @@ def main():
     # stations up in every country it runs through.
     station_alias = carry_aliases(prev, st, station_alias, log,
                                   getattr(split_at_borders, "abroad", None))
+    # And line ids the same way, after the stations, whose aliases it reads (B4, 2026-12-02).
+    line_alias = carry_line_aliases(prev, lines, line_alias, station_alias, log)
 
     lines.sort(key=lambda l: (-l["km"], l["id"]))
     idx = {l["id"]: i for i, l in enumerate(lines)}
@@ -3257,7 +3462,8 @@ def main():
     # Station ids move when a build merges OSM onto the register, and a rider's saved trips
     # name stations by id. Ship the map so the app can migrate them instead of losing them.
     # `lines` is the same for a line dropped as a register line's twin: a ride saved against
-    # it names stations the register line also has, so the ride moves across whole.
+    # it names stations the register line also has, so the ride moves across whole; and for
+    # every line id an earlier build shipped (carry_line_aliases).
     with open(out / "aliases.json", "w", encoding="utf-8") as f:
         # `pieces`: a line split into pieces -> the ids of the pieces split off it, so a ride
         # between two stations of another piece moves there (the app's migrateRide).

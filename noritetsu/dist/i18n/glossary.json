@@ -1,0 +1,23 @@
+{
+  "about": "noritetsu's terms: what each means here, and one rendering per language to use everywhere it appears so the panels agree. Renderings were proposed when the page was set up (2026-12-02), not yet checked by a translator: a translator who finds a better one changes it here and in every message that uses it. zh-TW is Taiwan usage, translated from the English, never converted from zh-Hans. Never translated: the site's name (noritetsu), and names from the data (lines, stations, operators).",
+  "terms": [
+    { "en": "line", "forms": ["line", "lines"], "meaning": "A railway line or route as the map has it, with a name and a length; what rides are counted on.", "ja": "路線", "zh-Hans": "线路", "zh-TW": "路線" },
+    { "en": "track", "forms": ["track"], "meaning": "The physical rails. In some countries the data has track sections that routes run over; the panel calls those Track.", "ja": "線路", "zh-Hans": "轨道", "zh-TW": "軌道" },
+    { "en": "station", "forms": ["station", "stations"], "meaning": "A place trains stop, as a dot on the map and a row in a line's diagram.", "ja": "駅", "zh-Hans": "车站", "zh-TW": "車站" },
+    { "en": "stop", "forms": ["stop", "stops"], "meaning": "A station seen as a place on a line or trip (pick a stop, remove last stop).", "ja": "駅", "zh-Hans": "站", "zh-TW": "站" },
+    { "en": "ride", "forms": ["ride", "rides"], "meaning": "One recorded journey on one line, from one station to another. What the tracker saves.", "ja": "乗車", "zh-Hans": "乘车记录", "zh-TW": "搭乘" },
+    { "en": "trip", "forms": ["trip", "trips"], "meaning": "A journey of one or more rides taken together (changing trains makes several legs of one trip).", "ja": "旅程", "zh-Hans": "行程", "zh-TW": "行程" },
+    { "en": "leg", "forms": ["leg", "legs"], "meaning": "One ride within a trip of several.", "ja": "区間", "zh-Hans": "段", "zh-TW": "段" },
+    { "en": "operator", "forms": ["operator", "operators"], "meaning": "The railway company running a line.", "ja": "事業者", "zh-Hans": "运营商", "zh-TW": "業者" },
+    { "en": "named train", "forms": ["named train", "named trains"], "meaning": "A train service with its own name that runs over several lines (Eurostar, the Kodama), listed apart from the lines.", "ja": "愛称列車", "zh-Hans": "命名列车", "zh-TW": "命名列車" },
+    { "en": "junction", "forms": ["junction"], "meaning": "A point where track splits, shown in a line's diagram but not a station.", "ja": "分岐点", "zh-Hans": "分岔点", "zh-TW": "分歧點" },
+    { "en": "km ridden", "forms": ["km ridden"], "meaning": "How much of a line, operator or country you have ridden, beside a progress ring.", "ja": "乗車済み", "zh-Hans": "已乘", "zh-TW": "已搭乘" },
+    { "en": "Travel tracker", "forms": ["Travel tracker", "tracker"], "meaning": "The mode showing your rides and progress, against View all lines, which shows every line.", "ja": "乗りつぶし", "zh-Hans": "乘车足迹", "zh-TW": "搭乘足跡" },
+    { "en": "trace a trip", "forms": ["trace a trip", "Trace a trip"], "meaning": "Recording a trip by clicking its stations in order on the map.", "ja": "駅をたどって記録", "zh-Hans": "按站记录行程", "zh-TW": "依車站記錄行程" },
+    { "en": "poster", "forms": ["poster"], "meaning": "A printable image of your ridden lines, made in a dialog.", "ja": "ポスター", "zh-Hans": "海报", "zh-TW": "海報" },
+    { "en": "share link", "forms": ["share link", "Share link"], "meaning": "A link to a read-only view of your ridden lines.", "ja": "共有リンク", "zh-Hans": "分享链接", "zh-TW": "分享連結" },
+    { "en": "leaderboard", "forms": ["leaderboard", "leaderboards"], "meaning": "Rankings of people with accounts, by km ridden or by share of a country's lines.", "ja": "ランキング", "zh-Hans": "排行榜", "zh-TW": "排行榜" },
+    { "en": "account", "forms": ["account"], "meaning": "Optional sign-in that keeps rides online; shared with Anita's train game.", "ja": "アカウント", "zh-Hans": "账号", "zh-TW": "帳號" },
+    { "en": "sign in", "forms": ["sign in", "Sign in", "signed in"], "meaning": "Logging in to the account.", "ja": "ログイン", "zh-Hans": "登录", "zh-TW": "登入" }
+  ]
+}

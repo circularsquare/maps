@@ -48,11 +48,14 @@ def trial(cc):
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    # None: a country with no register (qa, mu, do, pr: metro and tram only), built from OSM
+    # alone, as tools/rebuild.py does.
     reg = REGISTER.get(cc, f"rinf:data/raw/rinf/{cc}")
     t0 = time.time()
     with open(TMP / f"{cc}.log", "w", encoding="utf-8") as f:
-        r = subprocess.run([sys.executable, "build_model.py", "--region", cc, "--register", reg,
-                            "--out", str(out)], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT)
+        r = subprocess.run([sys.executable, "build_model.py", "--region", cc]
+                           + (["--register", reg] if reg else []) + ["--out", str(out)],
+                           cwd=ROOT, stdout=f, stderr=subprocess.STDOUT)
     return r.returncode, time.time() - t0
 
 

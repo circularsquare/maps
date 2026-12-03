@@ -210,6 +210,26 @@ and Limerick Junction North East - North West Junction (0.7 km). Dundalk - the b
 reads "osm" until the border point is in borders.EXTRA, then "served" (the feed calls at
 Newry beyond it).
 
+## The Luas (2026-12-02)
+
+A user reported the Green Line through O'Connell Street in two pieces. Two causes, both fixed
+in build_model.py (shared, every country), neither in this reader:
+
+- **Green Line, the one-way pair in the city centre** (northbound by Dawson, Westmoreland and
+  O'Connell - GPO; southbound by Marlborough and Trinity): each direction's path took the other arm's stops,
+  which lie within 400 m. Fixed by making `SNAP_ALONGSIDE` the default everywhere (fr only
+  before; fr_sources.md "One-way loops"): 6 snaps refused. The line becomes a loop, both arms
+  counted as track a rider covers: 22.65 -> 23.70 km, 35 sections either way.
+- **Red Line at Fortunestown**: OSM has "Fortunestown" and "Fortunestown Tram Stop" 3 m apart,
+  the two directions landed on the two records and the Saggart branch came apart.
+  `merge_duplicate_stations` now folds a name with a stop word after it ("Tram Stop",
+  "Station", "Halt" ...) into the bare name within 50 m; the bare name stays, so the station id
+  of the "Tram Stop" record goes (aliased). 20.11 -> 21.18 km, 32 -> 31 sections.
+
+From the managing session's trial of both (ie only, against dist): 2 lines move, both OSM; no
+register line; one station id gone (the folded record, aliased). Not rebuilt yet: waits for
+Anita with the other countries.
+
 ## Northern Ireland
 
 Geofabrik has one extract for the island. `python -m rinf_countries.ie --clip` keeps what

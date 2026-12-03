@@ -415,25 +415,39 @@ def fetch():
     print(f"wrote {len(rows)} border points to {TABLE}; {lone} with one country only")
 
 
+# load()'s points and canon()'s map, worked out once per process: a country build asks five or
+# six times, and each time cost 4.2 s (Natural Earth for EXTRA's names, canon's pairwise pass).
+_CACHE = {}
+
+
+def _points():
+    if "pts" not in _CACHE:
+        rows = json.loads(TABLE.read_text(encoding="utf-8"))["points"]
+        pts = [{**r, "countries": set(r["countries"])} for r in rows]
+        for p in pts:
+            if p["id"] in MOVE:
+                p["lon"], p["lat"] = MOVE[p["id"]]
+        if EXTRA:
+            ne = countries()
+            extra = [{"id": pid, "lon": lon, "lat": lat, "countries": set(ccs)}
+                     for pid, lon, lat, ccs in EXTRA]
+            complete(extra, ne)
+            pts += extra
+        _CACHE["pts"] = pts
+        _CACHE["canon"] = canon(pts)
+    return _CACHE["pts"]
+
+
 def load(canonical_only=False):
     """[{id, name, lon, lat, countries}], id being the station id every build gives it.
     `canonical_only`: leave out points that are a co-located duplicate of another (`canon`),
-    for tracing route ends to a border; naming still wants every id."""
-    rows = json.loads(TABLE.read_text(encoding="utf-8"))["points"]
-    pts = [{**r, "countries": set(r["countries"])} for r in rows]
-    for p in pts:
-        if p["id"] in MOVE:
-            p["lon"], p["lat"] = MOVE[p["id"]]
-    if EXTRA:
-        ne = countries()
-        extra = [{"id": pid, "lon": lon, "lat": lat, "countries": set(ccs)}
-                 for pid, lon, lat, ccs in EXTRA]
-        complete(extra, ne)
-        pts += extra
+    for tracing route ends to a border; naming still wants every id. Fresh copies of a cached
+    list, so a caller may change what it gets."""
+    pts = _points()
     if canonical_only:
-        dup = canon(pts)
+        dup = _CACHE["canon"]
         pts = [p for p in pts if p["id"] not in dup]
-    return pts
+    return [{**p, "countries": set(p["countries"])} for p in pts]
 
 
 # RINF files some crossings twice, a point per country at the same spot: Bulgaria's register
@@ -446,7 +460,8 @@ SAME_POINT_M = 15
 def canon(pts=None):
     """{duplicate id: the id that stands for it}, for points within SAME_POINT_M."""
     if pts is None:
-        pts = load()
+        _points()
+        return dict(_CACHE["canon"])
     out = {}
 
     def m(a, b):

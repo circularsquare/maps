@@ -23,6 +23,10 @@ countries at once. Switzerland is built from the federal network register
 (`schienennetz.py`); Korea from OSM's named track plus Korail's and KRIC's published station
 lists (`kr_register.py`, `kr_sources.py`). Both check out against published lengths.
 
+**Bringing rides from elsewhere:** `dist/rides-format.txt` (published at
+https://anita.garden/noritetsu/rides-format.txt) describes the rides file Import reads and where
+to look up line and station ids, so anyone, or their agent, can convert their own records.
+
 ## Run
 
 ```powershell

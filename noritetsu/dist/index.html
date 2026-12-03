@@ -93,9 +93,26 @@
     --warn: #b3541e;
   }
 
+  /* THE FONT BY LANGUAGE (spec.md "Languages"): Nunito for Latin letters and digits in every
+     language, then the language's own rounded face (self-hosted under fonts/, loaded only when
+     that language is on: loadLangFont), then system faces. Chinese never falls into Zen Maru.
+     No 'Yu Gothic UI' for ja: its kana are narrow and proportional. */
+  :root { --font: 'Nunito', sans-serif; }
+  html[lang="ja"] { --font: 'Nunito', 'Zen Maru Gothic', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+                      'Yu Gothic', Meiryo, 'Noto Sans JP', sans-serif; }
+  html[lang="zh-Hans"] { --font: 'Nunito', 'Hanzi Round', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC',
+                           'Source Han Sans SC', sans-serif; }
+  html[lang="zh-TW"] { --font: 'Nunito', 'Huninn', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC',
+                         'Source Han Sans TC', sans-serif; }
+  /* Huninn and Hanzi Round have no bold: no made-up bold hanzi (Nunito's Latin keeps its own). */
+  html[lang="zh-Hans"], html[lang="zh-TW"] { font-synthesis-weight: none; }
+  /* Japanese lines break between phrases where the browser can (Chrome 119+), not mid-word;
+     the small gap between kana or hanzi and Latin letters or digits is the browser's. */
+  html[lang="ja"] { word-break: auto-phrase; }
+  html[lang="ja"], html[lang^="zh"] { text-autospace: normal; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
-  body { background: var(--g0a); color: var(--gee); font-family: 'Nunito', sans-serif; overflow: hidden; }
+  body { background: var(--g0a); color: var(--gee); font-family: var(--font); overflow: hidden; }
   #map { position: absolute; inset: 0; right: 340px; }
   .maplibregl-canvas-container.maplibregl-interactive,
   .maplibregl-canvas-container.maplibregl-interactive:active { cursor: default; }
@@ -121,12 +138,13 @@
   #panel-open { display: none; }
   #modes button.theme { margin-left: auto; }
 
-  #lang {
-    position: absolute; top: 14px; right: 354px; z-index: 2;
+  /* The page's language (#uilang) and the names' (#lang), side by side. */
+  #langs { position: absolute; top: 14px; right: 354px; z-index: 2; display: flex; gap: 6px; }
+  #lang, #uilang {
     background: var(--glass); border: 1px solid var(--g26); color: var(--gcc);
     font-family: inherit; font-size: 12px; padding: 4px 6px;
   }
-  #lang:focus { outline: none; border-color: var(--focus); }
+  #lang:focus, #uilang:focus { outline: none; border-color: var(--focus); }
 
   /* ---- About: open on arrival, any click outside closes it (nycriders' panel) ---- */
   #info-btn {
@@ -179,7 +197,7 @@
     transform: translate(-50%, -50%); pointer-events: none;
     align-items: center; gap: 8px; padding: 7px 12px;
     background: var(--glass); border: 1px solid var(--g26);
-    font-family: 'Nunito', sans-serif; font-size: 12.5px; color: var(--gcc);
+    font-family: var(--font); font-size: 12.5px; color: var(--gcc);
   }
   /* Once the first load is over or the reader has started using the page, it sits under the
      title box instead (Anita, 2026-10-19); rideLoadNote sets `top` from the box. */
@@ -402,7 +420,7 @@
   /* The scale bar in the page's own colours and font (Anita, 2026-10-19: it looked out of
      place): the panel's glass, a thin bracket in the border grey, the muted text. */
   .maplibregl-ctrl.maplibregl-ctrl-scale {
-    background: var(--glass); color: var(--g9a); font-family: 'Nunito', sans-serif;
+    background: var(--glass); color: var(--g9a); font-family: var(--font);
     font-size: 11px; line-height: 1.5; padding: 0 6px; border: 1px solid var(--g66);
     border-top: none; box-sizing: border-box;
   }
@@ -410,7 +428,7 @@
   .maplibregl-popup { pointer-events: none; }
   .maplibregl-popup-content {
     background: var(--glass-strong); border: 1px solid var(--g2c); border-radius: 0;
-    padding: 7px 10px 8px; font-family: 'Nunito', sans-serif; font-size: 12.5px;
+    padding: 7px 10px 8px; font-family: var(--font); font-size: 12.5px;
     color: var(--ge8); box-shadow: none;
   }
   .maplibregl-popup-content b { display: block; font-size: 13.5px; color: var(--gff); }
@@ -428,7 +446,7 @@
      the whole screen for a long list, "shrink" brings it back. */
   @media (max-width: 720px) {
     #map { right: 0; }
-    #lang { right: 14px; }
+    #langs { right: 14px; }
     body.sheet #map { bottom: 52%; }
     #title { padding: 7px 11px 8px; max-width: calc(100% - 28px); }
     #panel-open { display: inline-block; margin-top: 8px; }
@@ -443,32 +461,34 @@
 </head>
 <body>
 <div id="map"></div>
-<div id="rideload" role="status"><i></i>Loading rides…</div>
+<!-- The visitor's text is in i18n/en.json (spec.md "Languages"): data-i18n puts a message in
+     as text, data-i18n-html as HTML (several keys are sentences joined), data-i18n-title and
+     data-i18n-placeholder into those attributes. The English here is shown until it loads. -->
+<div id="rideload" role="status"><i></i><span data-i18n="index.loadingRides">Loading rides…</span></div>
 
 <div id="title">
   <h1>noritetsu</h1>
   <div id="modes">
-    <button data-mode="ridden" class="on" onclick="setMode('ridden')">Travel tracker</button>
-    <button data-mode="browse" onclick="setMode('browse')">View all lines</button>
+    <button data-mode="ridden" class="on" onclick="setMode('ridden')" data-i18n="index.modeTracker">Travel tracker</button>
+    <button data-mode="browse" onclick="setMode('browse')" data-i18n="index.modeBrowse">View all lines</button>
     <button id="theme-btn" class="theme"
-            onclick="setTheme(THEME_NAME === 'dark' ? 'light' : 'dark')">Light</button>
+            onclick="setTheme(THEME_NAME === 'dark' ? 'light' : 'dark')" data-i18n-js>Light</button>
   </div>
-  <button id="panel-open" onclick="openPanel(true)">Rides</button>
+  <button id="panel-open" onclick="openPanel(true)" data-i18n="index.panelOpen">Rides</button>
 </div>
 
-<button id="info-btn" title="About this map">i</button>
+<button id="info-btn" title="About this map" data-i18n-title="index.aboutButton">i</button>
 <div id="info-panel" class="hidden">
-  <div id="info-head"><span>About</span>
-    <button id="info-close" title="Close">&#10005;</button></div>
-  <p>Track which trains you've ridden on!</p>
-  <p>To record a ride, click a line, then in the line diagram pick your start and end points,
+  <div id="info-head"><span data-i18n="index.aboutHead">About</span>
+    <button id="info-close" title="Close" data-i18n-title="common.closeTitle">&#10005;</button></div>
+  <p data-i18n="index.aboutTrack">Track which trains you've ridden on!</p>
+  <p data-i18n-html="index.aboutRecord index.aboutTrace">To record a ride, click a line, then in the line diagram pick your start and end points,
     then click "Add ride". You can also record a ride by selecting a station and selecting
-    "trace a journey".</p>
-  <p>If you don't have an account, rides are saved only in this browser. If you do, they are
+    "trace a trip".</p>
+  <p data-i18n-html="index.aboutLocal index.aboutAccount index.aboutShared">If you don't have an account, rides are saved only in this browser. If you do, they are
     also saved online and can be opened from your other devices, and you can share your map
     with friends. Shared maps leave out ride dates and notes.</p>
-  <p>Line data comes from each country's rail register and OpenStreetMap.</p>
-  <p>Rail data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>
+  <p data-i18n-html="index.aboutData index.aboutBasemap index.aboutInspired index.aboutLegal">Rail data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>
     contributors and national rail registers. Basemap from
     <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a>, drawn with
     <a href="https://maplibre.org" target="_blank">MapLibre GL</a>. Inspired by
@@ -476,27 +496,38 @@
     <a href="https://viaduct.world" target="_blank">viaduct.world</a>.
     <a href="privacy.html" target="_blank">Privacy</a> &middot;
     <a href="terms.html" target="_blank">Terms</a></p>
-  <p>Made by <a href="https://anita.garden/projects" target="_blank">anita</a>!</p>
+  <p data-i18n-html="index.aboutMadeBy">Made by <a href="https://anita.garden/projects" target="_blank">anita</a>!</p>
 </div>
 
-<select id="lang" onchange="setLang(this.value)" title="Names">
-  <option value="en">English</option>
-  <option value="local">Local names</option>
-</select>
+<div id="langs">
+  <select id="uilang" onchange="setUiLang(this.value)" translate="no"
+          title="Language. Translations other than English are made by AI."
+          data-i18n-title="index.uiLangTitle">
+    <option value="en">English</option>
+    <option value="ja">日本語</option>
+    <option value="zh-Hans">简体中文</option>
+    <option value="zh-TW">繁體中文</option>
+  </select>
+  <select id="lang" onchange="setLang(this.value)" title="Names" data-i18n-title="index.namesTitle">
+    <option value="en" data-i18n="index.namesEnglish">English names</option>
+    <option value="local" data-i18n="index.namesLocal">Local names</option>
+  </select>
+</div>
 
 <div id="panel">
   <div id="panel-head">
-    <button class="act" id="panel-close" onclick="openPanel(false)">close</button>
-    <button class="act" id="panel-size" onclick="sheetFull(!SHEET_FULL)">expand</button>
-    <input id="q" placeholder="Search a line or a station" autocomplete="off" />
+    <button class="act" id="panel-close" onclick="openPanel(false)" data-i18n="common.close">close</button>
+    <button class="act" id="panel-size" onclick="sheetFull(!SHEET_FULL)" data-i18n-js>expand</button>
+    <input id="q" placeholder="Search lines and stations" autocomplete="off"
+           data-i18n-placeholder="index.searchPlaceholder" />
     <div id="results"></div>
     <div id="loadnote"></div>
   </div>
-  <div id="stale">The line data has changed.
-    <a href="" onclick="location.reload(); return false">Reload</a></div>
+  <div id="stale"><span data-i18n="index.staleData">The line data has changed.</span>
+    <a href="" onclick="location.reload(); return false" data-i18n="index.staleReload">Reload</a></div>
   <div id="undobar"><span id="undolabel"></span>
-    <button class="act" onclick="undo()" title="Ctrl+Z">undo</button></div>
-  <div id="panel-body"><div class="muted" style="margin-top:14px">Loading…</div></div>
+    <button class="act" onclick="undo()" title="Ctrl+Z" data-i18n="index.undo">undo</button></div>
+  <div id="panel-body"><div class="muted" style="margin-top:14px" data-i18n="common.loading">Loading…</div></div>
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
@@ -504,6 +535,281 @@
 <script>
 /* noritetsu — the map, and the record of what has been ridden.
    Data model and the decisions behind it are in ../spec.md. */
+
+// ---------------------------------------------------------------- languages
+
+/* THE VISITOR'S TEXT BY LANGUAGE (spec.md "Languages"). Every message is in i18n/en.json, keyed
+   `<file>.<name>`, and a translation's i18n/<lang>.json holds the same keys; a key it lacks
+   shows the English. tt(key, values) gives the text; th(key, values) the same for HTML, the
+   message's own words escaped and the values put in as given (escape them first, esc(), or
+   pass HTML). Messages are ICU MessageFormat, the part this page needs: {name}, plurals and
+   selects (below). Numbers, km and dates are formatted in code and passed in as text.
+   Never translated: names from the data (lines, stations, operators; countries go through
+   Intl.DisplayNames, regionName), privacy.html and terms.html, the console. */
+
+/* I18N-FORMAT-START (tools/i18n_check.js reads this part out of the page and runs it)
+   ICU's subset: `{name}`; `{n, plural, =0 {...} one {...} other {...}}` with `#` the count;
+   `{x, select, a {...} other {...}}`, a boolean passed as true or false; `''` is one
+   apostrophe, and a quote before { or } (or # in a plural) runs to the next quote as text.
+   A lone apostrophe is text ("don't"). Throws on anything it cannot read. */
+function i18nParse(src) {
+  let i = 0;
+  const err = m => { throw new Error(`${m} at ${i}`); };
+  const ws = () => { while (i < src.length && /\s/.test(src[i])) i++; };
+  const word = () => {
+    ws();
+    const m = /^[^\s,{}]+/.exec(src.slice(i));
+    if (!m) err('a name expected');
+    i += m[0].length;
+    ws();
+    return m[0];
+  };
+  function nodes(depth, plural) {
+    const out = [];
+    let buf = '';
+    const flush = () => { if (buf) { out.push(buf); buf = ''; } };
+    while (i < src.length) {
+      const c = src[i];
+      if (c === "'") {
+        const nx = src[i + 1];
+        if (nx === "'") { buf += "'"; i += 2; continue; }
+        if (nx === '{' || nx === '}' || (plural && nx === '#')) {
+          i++;
+          for (;;) {
+            if (i >= src.length) err('unclosed quote');
+            if (src[i] === "'") {
+              if (src[i + 1] === "'") { buf += "'"; i += 2; continue; }
+              i++;
+              break;
+            }
+            buf += src[i++];
+          }
+          continue;
+        }
+        buf += c; i++; continue;
+      }
+      if (c === '{') { flush(); i++; out.push(arg(plural)); continue; }
+      if (c === '}') { if (depth) break; err('a } with no {'); }
+      if (c === '#' && plural) { flush(); out.push({ t: '#' }); i++; continue; }
+      buf += c; i++;
+    }
+    flush();
+    return out;
+  }
+  function arg(plural) {
+    const name = word();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) err(`bad name "${name}"`);
+    if (src[i] === '}') { i++; return { t: 'arg', name }; }
+    if (src[i] !== ',') err('"," or "}" expected');
+    i++;
+    const type = word();
+    if (type !== 'plural' && type !== 'select') err(`"${type}" is not plural or select`);
+    if (src[i] !== ',') err('"," expected');
+    i++;
+    const options = {};
+    for (;;) {
+      ws();
+      if (i >= src.length) err(`unclosed ${type}`);
+      if (src[i] === '}') { i++; break; }
+      const key = word();
+      if (key in options) err(`option "${key}" twice`);
+      if (src[i] !== '{') err('"{" expected');
+      i++;
+      options[key] = nodes(1, plural || type === 'plural');
+      if (src[i] !== '}') err(`unclosed option "${key}"`);
+      i++;
+    }
+    if (!options.other) err(`${type} without "other"`);
+    return { t: type, name, options };
+  }
+  const ast = nodes(0, false);
+  if (i < src.length) err('text after the end');
+  return ast;
+}
+const I18N_RULES = new Map();
+const i18nLocale = lang => (lang === 'en' || lang === 'pseudo' ? 'en-US' : lang);
+function i18nPlural(lang) {
+  if (!I18N_RULES.has(lang)) I18N_RULES.set(lang, new Intl.PluralRules(i18nLocale(lang)));
+  return I18N_RULES.get(lang);
+}
+/* `lit`: what the message's own text goes through (esc for HTML), values left as given. */
+function i18nFormat(ast, v, lang, n, lit) {
+  let s = '';
+  for (const x of ast) {
+    if (typeof x === 'string') s += lit ? lit(x) : x;
+    else if (x.t === '#') s += new Intl.NumberFormat(i18nLocale(lang)).format(n);
+    else if (x.t === 'arg') s += x.name in v ? String(v[x.name]) : `{${x.name}}`;
+    else if (x.t === 'select') {
+      const o = x.options[String(v[x.name])] || x.options.other;
+      s += i18nFormat(o, v, lang, n, lit);
+    } else {
+      const num = Number(v[x.name]);
+      const o = x.options[`=${num}`] || x.options[i18nPlural(lang).select(num)] || x.options.other;
+      s += i18nFormat(o, v, lang, num, lit);
+    }
+  }
+  return s;
+}
+/* I18N-FORMAT-END */
+
+const I18N_LANGS = ['en', 'ja', 'zh-Hans', 'zh-TW'];
+const UI_LANG_KEY = 'noritetsu.uiLang';
+/* A language code as one of the page's: en-GB is English, zh-TW, zh-HK, zh-MO and any zh-Hant
+   Traditional Chinese, any other zh Simplified; `pseudo` shows every message in ⟦ ⟧, so text
+   still written in the page stands out. Null for anything else. */
+function i18nMatch(code) {
+  const c = String(code || '').toLowerCase();
+  if (c === 'pseudo') return 'pseudo';
+  if (/^en\b/.test(c)) return 'en';
+  if (/^ja\b/.test(c)) return 'ja';
+  if (/^zh\b/.test(c)) return /-hans\b/.test(c) ? 'zh-Hans' : /-(hant|tw|hk|mo)\b/.test(c) ? 'zh-TW' : 'zh-Hans';
+  return null;
+}
+/* `?lang=` in the address (not remembered), else the pick made here, else the first of the
+   browser's languages the page has (English listed first keeps English), else English. */
+let UI_LANG = (() => {
+  const q = i18nMatch(new URLSearchParams(location.search).get('lang'));
+  if (q) return q;
+  try { const s = i18nMatch(localStorage.getItem(UI_LANG_KEY)); if (s && s !== 'pseudo') return s; } catch (e) { }
+  for (const l of navigator.languages || [navigator.language]) {
+    const m = i18nMatch(l);
+    if (m && m !== 'pseudo') return m;
+  }
+  return 'en';
+})();
+const I18N = { en: {}, msgs: {}, ready: false, asts: new Map(), hooks: [] };
+// A translation that is missing or will not load is quietly English.
+const i18nFile = lang => fetch(`i18n/${lang}.json`)
+  .then(r => (r.ok ? r.json() : {})).then(j => (j && typeof j === 'object' ? j : {}))
+  .catch(() => ({}));
+const i18nLoad = lang => (lang === 'en' || lang === 'pseudo' ? Promise.resolve({}) : i18nFile(lang));
+function i18nAst(src) {
+  let a = I18N.asts.get(src);
+  if (!a) {
+    try { a = i18nParse(src); } catch (e) { a = null; }
+    I18N.asts.set(src, a);
+  }
+  return a;
+}
+function i18nText(key, v, html) {
+  let ast = key in I18N.msgs ? i18nAst(I18N.msgs[key]) : null;
+  if (!ast && key in I18N.en) ast = i18nAst(I18N.en[key]);      // a translation that will not parse too
+  // Before the messages are in, nothing (i18nApplyAll words it all once they are).
+  if (!ast) return I18N.ready ? (html ? esc(key) : key) : '';
+  const lang = UI_LANG === 'pseudo' ? 'en' : UI_LANG;
+  const out = i18nFormat(ast, v || {}, lang, 0, html ? esc : null);
+  return UI_LANG === 'pseudo' ? `⟦${out}⟧` : out;
+}
+const tt = (key, v) => i18nText(key, v, false);
+const th = (key, v) => i18nText(key, v, true);
+const i18nCjk = () => UI_LANG === 'ja' || UI_LANG === 'zh-Hans' || UI_LANG === 'zh-TW';
+// Items in a row with no "and" ("Japan, Korea"; 日本、韓国).
+const tSeries = list => list.join(i18nCjk() ? '、' : ', ');
+// A list with "and": "a, b and c", a、b、c, a、b和c.
+function tList(list) {
+  if (list.length < 2) return list.join('');
+  try {
+    return new Intl.ListFormat(i18nCjk() ? UI_LANG : 'en-GB', { type: 'conjunction' }).format(list);
+  } catch (e) { return list.join(', '); }
+}
+// Whole sentences in a row: a space between in English, none in Japanese and Chinese.
+const tSentences = list => list.filter(Boolean).join(i18nCjk() ? '' : ' ');
+// HTML items one after another: "a, then b, then c".
+const thenChain = list => (list.length ? list.reduce((a, b) => th('index.thenJoin', { a, b })) : '');
+/* "5 April 2024" in English, as the poster has it; the language's own long date otherwise. */
+function tDate(y, m, d) {
+  if (!i18nCjk()) {
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',  // i18n-ignore: English's own date
+                    'September', 'October', 'November', 'December'];
+    return `${d} ${months[m - 1]} ${y}`;
+  }
+  return new Intl.DateTimeFormat(UI_LANG, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(y, m - 1, d)));
+}
+/* The links the About panel's sentences take as values. Names, not translated. */
+const I18N_HTML = {
+  osm: '<a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+  openfreemap: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a>',
+  maplibre: '<a href="https://maplibre.org" target="_blank">MapLibre GL</a>',
+  noritsubushi: '<a href="https://www.noritsubushi.org" target="_blank">noritsubushi</a>',
+  viaduct: '<a href="https://viaduct.world" target="_blank">viaduct.world</a>',
+  anita: '<a href="https://anita.garden/projects" target="_blank">anita</a>',
+  privacy: () => `<a href="privacy.html" target="_blank">${th('common.privacy')}</a>`,
+  terms: () => `<a href="terms.html" target="_blank">${th('common.terms')}</a>`,
+  addRide: () => th('index.addRide'),
+  traceTrip: () => th('index.traceTrip'),
+};
+// The page's own elements marked data-i18n*, in the language now.
+function i18nStatic(root) {
+  for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = tt(el.dataset.i18n);
+  for (const el of root.querySelectorAll('[data-i18n-title]')) el.title = tt(el.dataset.i18nTitle);
+  for (const el of root.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = tt(el.dataset.i18nPlaceholder);
+  if (root.querySelector('[data-i18n-html]')) {
+    const v = {};
+    for (const [k, x] of Object.entries(I18N_HTML)) v[k] = typeof x === 'function' ? x() : x;
+    for (const el of root.querySelectorAll('[data-i18n-html]'))
+      el.innerHTML = tSentences(el.dataset.i18nHtml.split(/\s+/).map(k => th(k, v)));
+  }
+}
+/* A language's CJK face, fetched only when that language is on: its stylesheet is linked the
+   first time <html lang> becomes ja, zh-Hans or zh-TW. Resolves once the face can draw. */
+const LANG_FONTS = { 'ja': ['zenmaru', 'Zen Maru Gothic'], 'zh-Hans': ['hanziround', 'Hanzi Round'],
+                     'zh-TW': ['huninn', 'Huninn'] };
+const LANG_FONT_LOADS = {};
+function loadLangFont(lang) {
+  const e = LANG_FONTS[lang];
+  if (!e) return Promise.resolve();
+  if (!LANG_FONT_LOADS[lang]) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = `fonts/${e[0]}.css`;
+    document.head.appendChild(link);
+    LANG_FONT_LOADS[lang] = new Promise(res => { link.onload = link.onerror = () => res(); })
+      .then(() => Promise.all([`400 16px "${e[1]}"`, `700 16px "${e[1]}"`].map(f => document.fonts.load(f, '駅站')))
+      ).catch(() => { });
+  }
+  return LANG_FONT_LOADS[lang];
+}
+/* Everything worded redrawn in the language now: the page's own elements, the panel, the
+   buttons the script words, the basemap's labels, and what the other scripts registered
+   (I18N.hooks: the account box, the share bar, the poster dialog). */
+function i18nApplyAll() {
+  document.documentElement.lang = UI_LANG === 'pseudo' ? 'en' : UI_LANG;
+  loadLangFont(UI_LANG);
+  const sel = document.getElementById('uilang');
+  if (sel) {
+    if (UI_LANG === 'pseudo' && !sel.querySelector('option[value="pseudo"]'))
+      sel.add(new Option('pseudo', 'pseudo'));     // i18n-ignore: a test language, named as in the address
+    sel.value = UI_LANG;
+  }
+  i18nStatic(document);
+  themeButton();
+  sheetButton();
+  noteLoading();
+  setBasemapLanguage();
+  for (const f of I18N.hooks) { try { f(); } catch (e) { console.error(e); } }
+  render();
+}
+/* The picker's choice: at once, without a reload, and remembered in this browser. */
+function setUiLang(l) {
+  const m = i18nMatch(l);
+  if (!m) return;
+  UI_LANG = m;
+  if (m !== 'pseudo') { try { localStorage.setItem(UI_LANG_KEY, m); } catch (e) { } }
+  I18N.msgs = {};
+  i18nLoad(m).then(msgs => {
+    if (UI_LANG !== m) return;
+    I18N.msgs = msgs;
+    i18nApplyAll();
+  });
+}
+// The English and the language's messages, before the first render (render waits for them).
+const I18N_READY = Promise.all([i18nFile('en'), i18nLoad(UI_LANG)]).then(([en, msgs]) => {
+  I18N.en = en;
+  I18N.msgs = msgs;
+  I18N.ready = true;
+  i18nApplyAll();
+});
 
 /* COUNTRIES LOAD AS THE MAP MOVES OVER THEM. Each is its own build under data/<cc>/, and
    `regions.json` (tools/build_regions.py) says where each one is before any of it has been
@@ -580,7 +886,21 @@ const rideRegion = r => r.region || 'jp';
 const rideRegions = r => [...new Set([rideRegion(r), ...(r.regions || []),
                                       ...(SHARED_LINES[foldLine(r.line)] || [])])];
 const here = () => RIDES.filter(r => LOADED.has(rideRegion(r)));
-const regionName = cc => (cc ? (REGIONS[cc] || {}).name || cc.toUpperCase() : '');
+/* A country's name as shown: regions.json's in English, and in another language the one
+   Intl.DisplayNames gives for its ISO code, where it knows one (XA is Abkhazia here, a test
+   code to Intl). Never used to match names in the data (lineRegionsToLoad reads `name`). */
+const DISPLAY_NAMES = new Map();
+function regionName(cc) {
+  if (!cc) return '';
+  const en = (REGIONS[cc] || {}).name || cc.toUpperCase();
+  if (!i18nCjk() || !/^[a-z]{2}$/.test(cc) || cc === 'xa') return en;
+  try {
+    if (!DISPLAY_NAMES.has(UI_LANG))
+      DISPLAY_NAMES.set(UI_LANG, new Intl.DisplayNames([UI_LANG], { type: 'region', style: 'short' }));
+    const n = DISPLAY_NAMES.get(UI_LANG).of(cc.toUpperCase());
+    return n && n !== cc.toUpperCase() ? n : en;
+  } catch (e) { return en; }
+}
 const STORE_KEY = 'noritetsu.rides.v1';
 
 /* THE PAINT EXPRESSIONS ARE PLAIN LITERALS, and have to stay that way:
@@ -763,12 +1083,13 @@ const SEL_ST_STROKE_W = ['match', ['get', 'role'], 'from', 3, 'to', 3, 'reach', 
    build_tiles.py -- the tiles decide, this only describes them). THE COLOURS ARE NOT
    REPEATED HERE: the legend reads them out of the live palette, so the map and the legend
    cannot drift apart, and every colour drawn is in the legend by construction. */
+// i18n-ignore: KIND_LABEL and RANK_LABEL are not shown since the legend went; only the zooms are read.
 const KIND_LABEL = {
   rail: ['Heavy rail', 0], subway: ['Metro', 6], light_rail: ['Light rail', 6],
   monorail: ['Monorail', 6], tram: ['Tram', 7], narrow_gauge: ['Narrow gauge', 7],
   heritage: ['Heritage', 7], funicular: ['Funicular', 10],
 };
-const RANK_LABEL = ['main line', 'branch'];
+const RANK_LABEL = ['main line', 'branch'];      // i18n-ignore: not shown (above)
 
 /* The OpenFreeMap dark style draws its OWN railways, from the same OpenStreetMap data, in
    near-black. Left alone they shadow every line we draw and read as a ghost network. */
@@ -1145,8 +1466,41 @@ function applyBasemap() {
   for (const [id, k, v] of THEME.basePaint || [])
     if (map.getLayer(id)) map.setPaintProperty(id, k, v);
   for (const l of map.getStyle().layers) if (l.type === 'symbol') guardEnglishName(l.id);
+  /* Each label's own text-field, once per style (applyBasemap runs again on the same style),
+     so setBasemapLanguage can put the language's name in front of it and take it off again. */
+  const sheet = map.style && map.style.stylesheet;
+  if (BASEMAP_TEXT.sheet !== sheet) {
+    BASEMAP_TEXT = { sheet, fields: new Map() };
+    for (const l of map.getStyle().layers) {
+      if (l.type !== 'symbol' || OWN_SOURCES.has(l.source)) continue;
+      const f = map.getLayoutProperty(l.id, 'text-field');
+      if (f) BASEMAP_TEXT.fields.set(l.id, f);
+    }
+  }
+  setBasemapLanguage();
 }
 map.on('style.load', applyBasemap);
+
+/* BASEMAP LABELS IN THE PAGE'S LANGUAGE where OpenFreeMap's tiles carry it (OpenMapTiles
+   `name:ja`; `name:zh-Hans`, `name:zh-CN`, `name:zh` for Simplified Chinese; `name:zh-Hant`,
+   `name:zh-TW`, `name:zh` for Traditional), else the style's own label. Changed in place,
+   without reloading tiles (trainworld's map/basemap.ts setBasemapLanguage). */
+let BASEMAP_TEXT = { sheet: null, fields: new Map() };
+function basemapNameKeys() {
+  if (UI_LANG === 'ja') return ['name:ja'];
+  if (UI_LANG === 'zh-Hans') return ['name:zh-Hans', 'name:zh-CN', 'name:zh'];
+  if (UI_LANG === 'zh-TW') return ['name:zh-Hant', 'name:zh-TW', 'name:zh'];
+  return [];
+}
+function setBasemapLanguage() {
+  if (!map.style || !map.style.stylesheet) return;
+  const keys = basemapNameKeys();
+  for (const [id, base] of BASEMAP_TEXT.fields) {
+    if (!map.getLayer(id)) continue;
+    map.setLayoutProperty(id, 'text-field',
+                          keys.length ? ['coalesce', ...keys.map(k => ['get', k]), base] : base);
+  }
+}
 
 /* The basemap's tiles give Türkiye an English name of just "T" (2026-10-08; OpenFreeMap's data,
    `name_en`), and both styles show `name_en` first, so the country read "T". Every label that
@@ -1198,7 +1552,7 @@ function setTheme(name) {
 // The button names the theme it switches to.
 function themeButton() {
   const b = document.getElementById('theme-btn');
-  if (b) b.textContent = THEME_NAME === 'dark' ? 'Light' : 'Dark';
+  if (b) b.textContent = tt(THEME_NAME === 'dark' ? 'index.themeLight' : 'index.themeDark');
 }
 themeButton();
 
@@ -1281,6 +1635,7 @@ map.on('idle', learnTileColour);
 
 // ---------------------------------------------------------------- countries
 
+// i18n-ignore: the tiles' licence notice, kept as OpenStreetMap words it
 const OSM_ATTR = '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap '
   + 'contributors</a> (ODbL)';
 
@@ -1649,11 +2004,11 @@ function noteLoading() {
   const el = document.getElementById('loadnote');
   if (!el) return;
   const busy = [...LOADING.keys()].filter(cc => !LOADED.has(cc)).map(regionName).sort();
-  const what = [SEARCH_IX_STATE === 'loading' ? 'the search index' : '',
-    busy.length > 3 ? `the lines of ${busy.length} countries`
-    : busy.length ? `the lines of ${busy.join(', ')}` : ''].filter(Boolean);
-  el.textContent = what.length ? `Loading ${what.join(' and ')}…` : '';
-  el.style.display = what.length ? 'block' : 'none';
+  const text = busy.length > 3 ? tt('index.loadingLinesCount', { n: busy.length })
+    : busy.length ? tt('index.loadingLinesFor', { countries: tSeries(busy) })
+    : SEARCH_IX_STATE === 'loading' ? tt('index.loadingSearch') : '';
+  el.textContent = text;
+  el.style.display = text ? 'block' : 'none';
   rideLoadNote();
 }
 
@@ -1820,11 +2175,13 @@ function fillEnglish(lines, stations, ne) {
    2026-10-09, "we dont have to say the muted 'intercity trains also run here'"). Keyed by the
    shipped ids, so read before LINE_FOLD, as the English names are. A country without the file
    shows no type. */
+// Each type's message (index.type*), read when shown.
 const TYPE_LABEL = {
-  high_speed: 'High-speed rail', intercity: 'Intercity rail', night: 'Night train',
-  regional: 'Regional rail', commuter: 'Commuter rail', metro: 'Metro', light_rail: 'Light rail',
-  tram: 'Tram', monorail: 'Monorail', people_mover: 'People mover', maglev: 'Maglev',
-  funicular: 'Funicular', tourist: 'Tourist railway',
+  high_speed: 'index.typeHighSpeed', intercity: 'index.typeIntercity', night: 'index.typeNight',
+  regional: 'index.typeRegional', commuter: 'index.typeCommuter', metro: 'index.typeMetro',
+  light_rail: 'index.typeLightRail', tram: 'index.typeTram', monorail: 'index.typeMonorail',
+  people_mover: 'index.typePeopleMover', maglev: 'index.typeMaglev',
+  funicular: 'index.typeFunicular', tourist: 'index.typeTourist',
 };
 function fillTypes(lines, ty) {
   if (!ty) return;
@@ -1836,7 +2193,7 @@ function fillTypes(lines, ty) {
   }
 }
 function typeLabel(line) {
-  return (line && TYPE_LABEL[line.ltype]) || '';
+  return line && TYPE_LABEL[line.ltype] ? tt(TYPE_LABEL[line.ltype]) : '';
 }
 // A search hit's type, from the loaded line where its country is in, else from the index.
 function hitType(l) {
@@ -2205,7 +2562,14 @@ function migrateRide(r) {
    start). In English, a name with no English form is transliterated where its script can be
    done by table (Cyrillic, Greek, Georgian, Armenian); any other script shows as it is. */
 const LANG_KEY = 'noritetsu.lang';
-let LANG = (() => { try { return localStorage.getItem(LANG_KEY) === 'local' ? 'local' : 'en'; } catch (e) { return 'en'; } })();
+/* With no pick of its own, a page in Japanese or Chinese opens on local names: a Japanese reader
+   wants 山手線, not "JR Yamanote Line" (2026-12-02). */
+let LANG = (() => {
+  let saved = null;
+  try { saved = localStorage.getItem(LANG_KEY); } catch (e) { }
+  if (saved) return saved === 'local' ? 'local' : 'en';
+  return /^(ja|zh)/.test(UI_LANG) ? 'local' : 'en';
+})();
 document.getElementById('lang').value = LANG;
 function setLang(l) {
   LANG = l === 'local' ? 'local' : 'en';
@@ -2282,6 +2646,7 @@ function translit(s, cc) {
 
 /* GENERIC LINE NAMES IN ENGLISH, where a line has no English name of its own: "Ligne 10",
    "Линия 3", "3号线" are "Line 10", "Line 3", "Line 3". Applied before transliteration. */
+// i18n-ignore: English forms of names in the data, which are never translated
 const GENERIC_LINE = [
   [/^(?:Ligne|Linea|Línea|Linie|Linia|Linha|Lijn|Línia|Linija|Линия|Лінія)\s+(.+)$/i, 'Line $1'],
   [/^(?:地铁|轨道交通)?(\d+)\s*号线$/, 'Line $1'],
@@ -2328,7 +2693,7 @@ const lineName = l => {
   let n = LANG === 'local' ? (l.name || l.name_en || l.ref || l.id)
     : (l.name_en || englishLine(l.name, l.region) || l.ref || l.id);
   if (route && PUBLIC_REF.test(l.ref || '') && !n.split(/[^A-Za-z0-9]+/).includes(l.ref)) n = `${l.ref} ${n}`;
-  return n + (l.dup && !route ? ' (as operated)' : '');
+  return l.dup && !route ? tt('index.asOperated', { line: n }) : n;
 };
 /* The key a line is counted under, normalised.
    Grouping on the raw tag put Tokyo Metro in the list TWICE, because it is tagged 東京地下鉄
@@ -2377,7 +2742,7 @@ function opKeysInOrder(line) {
    of them; opKey's combined name is kept for search and saved views. */
 function opKeys(line) {
   const ks = opKeysInOrder(line).sort();
-  return ks.length ? ks : ['(no operator)'];
+  return ks.length ? ks : [NO_OPERATOR];
 }
 /* Listed lines (register lines, and OSM lines mostly off the register), then operating
    patterns, then named trains, longest first inside each. */
@@ -2427,7 +2792,13 @@ dataFetch('data/operators.json').then(r => (r.ok ? r.json() : {})).then(d => {
   OPS_SIG = null;                    // search finds an operator by its short name too (opsNow)
   if (typeof render === 'function' && mapReady) render();
 }).catch(() => { });
-const opLabel = key => (OP_BRAND[key] && OP_BRAND[key].short) || key;
+/* The key of lines with no operator: a key like any other, saved in stars and orders, so it
+   stays English, and is worded only where shown (opLabel). */
+const NO_OPERATOR = '(no operator)';   // i18n-ignore: a stored key, shown through opLabel
+const opLabel = key => (key === NO_OPERATOR ? tt('index.noOperator')
+  : (OP_BRAND[key] && OP_BRAND[key].short) || key);
+// Whether a row shows the operator's full name beside its short one.
+const opRawShown = key => key !== NO_OPERATOR && opLabel(key) !== key;
 const opColour = key => forTheme((OP_BRAND[key] && OP_BRAND[key].colour) || accent());
 // The logo paths are `data/logos/...`, so they follow the data to R2 (dataUrl).
 const opLogo = key => (OP_BRAND[key] && OP_BRAND[key].logo ? dataUrl(OP_BRAND[key].logo) : null);
@@ -2439,7 +2810,7 @@ let RIDES = [];
 function loadRides() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) RIDES = (JSON.parse(raw).rides || []);
+    RIDES = raw ? cleanRides((JSON.parse(raw) || {}).rides) : [];
   } catch (e) { RIDES = []; }
 }
 /* Keys starting with an underscore are caches worked out from the current build, like the
@@ -2447,11 +2818,141 @@ function loadRides() {
    out of the export file. */
 const dropCache = (k, v) => (k.startsWith('_') ? undefined : v);
 
+/* THE ONE LIST OF RIDE FIELDS (code review 2026-12-02, O1/B5/S4/S14). Every ride that comes
+   from anywhere but this page's own clicks (a file, the account, a share link, storage
+   written by an older page) goes through cleanRides: each field is kept only with the type
+   and size below, and a ride without a usable line, from and to is left out. A field not
+   listed here does not survive, so a new ride field starts here. The server refuses a whole
+   save over one bad ride (validateNoriData: id, line, from, to non-empty, 200 bytes at most),
+   so a ride that passes here always saves. Ids go into the rides list's buttons, so an id is
+   plain letters, digits, _ and -; one that is not, or is missing, gets an id worked out from
+   it (the same on every device, so the account's copy of it merges with this one). */
+const RIDE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const REGION_RE = /^[a-z]{2}(-[a-z0-9]{1,8})?$/;
+const UTF8 = new TextEncoder();
+const textOf = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
+const idOf = v => (typeof v === 'string' && v && UTF8.encode(v).length <= 200 ? v : undefined);
+const timeOf = v => (typeof v === 'string' && v.length <= 40 && !isNaN(Date.parse(v)) ? v : undefined);
+const flagOf = v => (v === true || v === 1 ? true : undefined);
+const RIDE_FIELDS = {
+  id: v => (typeof v === 'string' && RIDE_ID_RE.test(v) ? v : undefined),
+  region: v => (typeof v === 'string' && REGION_RE.test(v) ? v : undefined),
+  line: idOf, from: idOf, to: idOf,
+  date: v => textOf(v, 40) || '',
+  note: v => textOf(v, 2000) || '',
+  added: v => timeOf(v) || '',
+  edited: timeOf,
+  regions: v => {
+    if (!Array.isArray(v)) return undefined;
+    const out = [...new Set(v.filter(cc => typeof cc === 'string' && REGION_RE.test(cc)))].slice(0, 30);
+    return out.length ? out : undefined;
+  },
+  whole: flagOf, around: flagOf, drawn: flagOf,
+  via: v => (typeof v === 'string' && v.length <= 401 && v.split('|').length === 2 ? v : undefined),
+  wholeOf: idOf,
+  // {junction station: [section's first station, its second, fraction along it]} (cutGraph)
+  cuts: v => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    const out = {};
+    for (const [k, c] of Object.entries(v)) {
+      if (idOf(k) && k !== '__proto__' && Array.isArray(c) && c.length === 3 && idOf(c[0]) && idOf(c[1])
+          && typeof c[2] === 'number' && c[2] >= 0 && c[2] <= 1) out[k] = [c[0], c[1], c[2]];
+    }
+    return Object.keys(out).length ? out : undefined;
+  },
+};
+function cleanRide(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = {};
+  for (const [k, fix] of Object.entries(RIDE_FIELDS)) {
+    const v = fix(raw[k]);
+    if (v !== undefined) r[k] = v;
+  }
+  return r.line && r.from && r.to ? r : null;
+}
+// A short id made from a string (cyrb53): the same string gives the same id everywhere.
+function hashId(s) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 'h' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+/* A list of rides, each cleaned. A ride listed twice under one id is kept once; two
+   different rides under one id keep both, the second with an id of its own. `count`, when
+   given, gets .bad: how many were left out as unreadable. */
+function cleanRides(list, count) {
+  const out = [], seen = new Map();
+  let bad = 0;
+  for (const raw of Array.isArray(list) ? list : []) {
+    const r = cleanRide(raw);
+    if (!r) { bad++; continue; }
+    const body = JSON.stringify({ ...r, id: undefined, edited: undefined });
+    let id = r.id || hashId(raw.id === undefined ? body : JSON.stringify(raw.id));
+    if (seen.has(id)) {
+      if (seen.get(id) === body) continue;                 // the same ride again
+      let n = 0, next;
+      do next = hashId(`${id}|${body}|${n++}`); while (seen.has(next));
+      id = next;
+    }
+    seen.set(id, body);
+    const ride = { id, ...r };
+    ride.id = id;
+    out.push(ride);
+  }
+  if (count) count.bad = bad;
+  return out;
+}
+// Starred keys (country:, op:, line:, trip:): text only, each once.
+const cleanStars = v => (Array.isArray(v)
+  ? [...new Set(v.filter(k => typeof k === 'string' && k.length <= 300 && k.includes(':')))].slice(0, 5000)
+  : []);
+// Each list's dragged order: {list key: [row ids]}, text only.
+function cleanOrders(v) {
+  const out = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [k, ids] of Object.entries(v)) {
+    if (k === '__proto__' || k.length > 300 || !Array.isArray(ids)) continue;
+    out[k] = ids.filter(x => typeof x === 'string' && x.length <= 300).slice(0, 5000);
+  }
+  return out;
+}
+
+/* TWO TABS (code review 2026-12-02, B3). Each tab keeps the rides in memory and writes the
+   whole list, so a tab opened earlier wrote its old list over a ride just added in another.
+   When another tab writes, this one takes what is stored now. Its undo steps are snapshots
+   of the list from before that, and undoing one would quietly take the other tab's change
+   back out, so they go. (account.js listens too, for its own record of the last save.) */
+window.addEventListener('storage', e => {
+  if (window.VIEW_ONLY || (e.storageArea && e.storageArea !== localStorage)) return;
+  const all = e.key === null;
+  let any = false;
+  if (all || e.key === STORE_KEY) {
+    loadRides();
+    UNDO.length = 0;
+    if (EDITING && !RIDES.some(r => r.id === EDITING)) EDITING = null;
+    prefetchRidden();
+    for (const r of RIDES) {
+      const ccs = rideRegions(r);
+      if (ccs.every(cc => LOADED.has(cc))) migrateRide(r);
+      else for (const cc of ccs) if (REGIONS[cc]) loadRegion(cc);
+    }
+    any = true;
+  }
+  if (all || e.key === STAR_KEY) { STARS = loadStars(); any = true; }
+  if (all || e.key === ORDERS_KEY) { ORDERS = loadOrders(); any = true; }
+  if (any) afterChange();
+});
+
 function saveRides() {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({ v: 1, rides: RIDES }, dropCache));
   } catch (e) {
-    alert('Could not save. Browser storage may be full or blocked.');
+    alert(tt('index.saveFailed'));
   }
 }
 
@@ -2866,14 +3367,14 @@ function addRides(rides, label) {
 
 function addRide(lineId, from, to, date, opts) {
   const ride = newRide(lineId, from, to, date, opts);
-  addRides([ride], `Added ${rideLabel(ride)}`);
+  addRides([ride], () => tt('index.undoAdded', { ride: rideLabel(ride) }));
   return ride;
 }
 
 function removeRide(id) {
   const r = RIDES.find(x => x.id === id);
   if (!r) return;
-  remember(`Removed ${rideLabel(r)}`);
+  remember(() => tt('index.undoRemoved', { ride: rideLabel(r) }));
   RIDES = RIDES.filter(x => x.id !== id);
   if (EDITING === id) EDITING = null;
   saveRides();
@@ -2883,12 +3384,14 @@ function removeRide(id) {
 function rideLabel(r) {
   const line = LINE_BY_ID.get(r.line);
   const name = line ? lineName(line) : r.line;
-  return r.whole ? `all of ${name}` : `${name}, ${stName(r.from)} → ${stName(r.to)}`;
+  return r.whole ? tt('index.rideLabelWhole', { line: name })
+    : tt('index.rideLabel', { line: name, from: stName(r.from), to: stName(r.to) });
 }
 
 /* UNDO. In memory only, so it lasts as long as the page does. Every change to RIDES goes
    through remember() first, which snapshots the whole list: rides are small, and a snapshot
-   cannot get out of step with the change the way an inverse operation can. */
+   cannot get out of step with the change the way an inverse operation can. The label is a
+   function giving the text, so it is worded in the language shown when the bar is drawn. */
 const UNDO = [];
 function remember(label) {
   UNDO.push({ label, rides: JSON.stringify(RIDES, dropCache) });
@@ -2906,7 +3409,7 @@ function showUndo() {
   const el = document.getElementById('undobar');
   const u = UNDO[UNDO.length - 1];
   el.style.display = u ? 'flex' : 'none';
-  if (u) document.getElementById('undolabel').textContent = u.label;
+  if (u) document.getElementById('undolabel').textContent = typeof u.label === 'function' ? u.label() : u.label;
 }
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
@@ -3896,9 +4399,12 @@ function layoutSheet() {
   const open = document.getElementById('panel').classList.contains('open');
   document.getElementById('panel').classList.toggle('full', open && SHEET_FULL);
   document.body.classList.toggle('sheet', open);
-  const b = document.getElementById('panel-size');
-  if (b) b.textContent = SHEET_FULL ? 'shrink' : 'expand';
+  sheetButton();
   map.resize();
+}
+function sheetButton() {
+  const b = document.getElementById('panel-size');
+  if (b) b.textContent = tt(SHEET_FULL ? 'index.sheetShrink' : 'index.sheetExpand');
 }
 
 /* What the map draws as selected: the whole of the chosen line, every station on it, and the
@@ -4430,6 +4936,8 @@ function afterChange() {
 }
 
 function render() {
+  // Not before the messages are in: I18N_READY renders the first time.
+  if (!I18N.ready) return;
   showUndo();
   const body = document.getElementById('panel-body');
   if (VIEW.kind === 'line') renderLine(body);
@@ -4438,6 +4946,7 @@ function render() {
   else if (VIEW.kind === 'op') renderOp(body);
   else if (VIEW.kind === 'trace') renderTrace(body);
   else renderHome(body);
+  if (typeof drawBoardBtn === 'function') drawBoardBtn();
   saveUi();
 }
 
@@ -4455,12 +4964,11 @@ function renderHome(el) {
   const mine = here();
 
   if (!mine.length) {
-    h += `<p class="muted" style="margin-top:14px">Click a line to start recording a trip!</p>`;
+    h += `<p class="muted" style="margin-top:14px">${th('index.homeStart')}</p>`;
   }
   const lost = lostRides();
   if (lost) {
-    h += `<p class="muted" style="margin-top:10px">${lost} ride`
-      + `${lost === 1 ? '' : 's'} not found in the current data.</p>`;
+    h += `<p class="muted" style="margin-top:10px">${th('index.lostRides', { n: lost })}</p>`;
   }
 
   /* ONE LIST AT A TIME. All four under each other made the panel a long scroll where the
@@ -4476,10 +4984,12 @@ function renderHome(el) {
   const extra = EXTRA_TABS.filter(t => t.shown());
   if (!['country', 'op', 'line', 'rides'].includes(HOME_TAB) && !extra.some(t => t.key === HOME_TAB))
     HOME_TAB = 'rides';
-  const tabs = [...extra.filter(t => t.first).map(t => [t.key, t.label()]),
-                ['country', 'Countries'], ...(browse ? [] : [['op', 'Operators'], ['line', 'Lines']]),
-                ['rides', `Trips (${trips().length})`],
-                ...extra.filter(t => !t.first).map(t => [t.key, t.label()])];
+  // A tab with `icon` set has its own button in the title box instead of a place in this row.
+  const tabs = [...extra.filter(t => t.first && !t.icon).map(t => [t.key, t.label()]),
+                ['country', th('index.tabCountries')],
+                ...(browse ? [] : [['op', th('index.tabOperators')], ['line', th('index.tabLines')]]),
+                ['rides', th('index.tabTrips', { count: trips().length })],
+                ...extra.filter(t => !t.first && !t.icon).map(t => [t.key, t.label()])];
   h += `<div class="tabs">` + tabs.map(([k, label]) =>
     `<button class="${HOME_TAB === k ? 'on' : ''}" onclick="setHomeTab('${k}')">${label}</button>`
   ).join('') + `</div>`;
@@ -4499,26 +5009,31 @@ function renderHome(el) {
     for (const k of order) {
       const reg = REGIONS[k];
       const r = s.byRegion.get(k);
-      const here_ = k === FOCUS ? ' · in view' : '';
+      const inView = k === FOCUS;
+      // " · in view" after the row's figures, the country under the middle of the map.
+      const where = txt => (inView ? th('index.inView', { text: txt }) : txt);
       const key = `c:${k}`, open = OPEN.has(key);
       const drag = dragAttrs('countries', k);
       if (known(k) && r) {
         // Done is summed here and the total in the build, so it can come out a hair over.
         const p = Math.min(1, r.done / Math.max(r.total, 0.001));
-        h += meterRow({ name: reg.name, frac: p, pre: flagHtml(k), open, attrs: drag,
-                        plain: `${Math.round(r.total).toLocaleString()} km${here_}`,
-                        colour: accent(), click: `openCountry('${k}')`, star: `country:${k}`,
-                        detail: `${r.done.toFixed(1)} of ${Math.round(r.total).toLocaleString()} km${here_}` });
+        h += meterRow({ name: regionName(k), frac: p, pre: flagHtml(k), open, attrs: drag,
+                        plain: where(th('common.km', { km: Math.round(r.total).toLocaleString() })),
+                        colour: accent(), click: `openCountry(${jsArg(k)})`, star: `country:${k}`,
+                        detail: where(th('common.kmOf', { done: r.done.toFixed(1),
+                                                         total: Math.round(r.total).toLocaleString() })) });
       } else {
-        h += meterRow({ name: reg.name, frac: 0, pre: flagHtml(k), colour: accent(), open,
-                        plain: `${REGIONS[k].km ? `${Math.round(REGIONS[k].km).toLocaleString()} km` : ''}${here_}`,
-                        attrs: drag, click: `openCountry('${k}')`, star: `country:${k}`,
-                        detail: `${LOADING.has(k) ? 'loading its lines' : 'not visited yet'}${here_}` });
+        h += meterRow({ name: regionName(k), frac: 0, pre: flagHtml(k), colour: accent(), open,
+                        plain: REGIONS[k].km
+                          ? where(th('common.km', { km: Math.round(REGIONS[k].km).toLocaleString() }))
+                          : inView ? th('index.inViewAlone') : '',
+                        attrs: drag, click: `openCountry(${jsArg(k)})`, star: `country:${k}`,
+                        detail: where(th(LOADING.has(k) ? 'index.countryLoading' : 'index.countryNotVisited')) });
       }
       if (!open) continue;
       const ops = s.byRegionOp.get(k);
       if (!LOADED.has(k) || !ops) {
-        h += `<p class="muted lv1">Loading its lines…</p>`;
+        h += `<p class="muted lv1">${th('index.loadingLines')}</p>`;
         continue;
       }
       const byOp = new Map([...ops.values()].map(o => [o.op, o]));
@@ -4529,14 +5044,14 @@ function renderHome(el) {
     }
   } else if (HOME_TAB === 'op') {
     const s = S();
-    if (!s.ops.length) h += `<p class="muted">No operator started yet.</p>`;
+    if (!s.ops.length) h += `<p class="muted">${th('index.noOperatorsYet')}</p>`;
     h += sortButton('op');
     const byOp = new Map(s.ops.map(o => [o.op, o]));
     for (const op of shown('ops', ordered('ops', s.ops.map(o => o.op))))
       h += opTreeRows(byOp.get(op), s, 0, `op:${op}`, 'ops');
   } else if (HOME_TAB === 'line') {
     const s = S();
-    if (!s.perLine.length) h += `<p class="muted">No line started yet.</p>`;
+    if (!s.perLine.length) h += `<p class="muted">${th('index.noLinesYet')}</p>`;
     h += sortButton('line');
     const byId = new Map(s.perLine.map(p => [p.line.id, p]));
     const dflt = [...s.perLine].sort(lineListOrder).map(p => p.line.id);
@@ -4699,16 +5214,17 @@ let HOME_OP = null;              // the operator an open row has drawn on the ma
    moved within its own list only. Anything not in a saved order (new, or never dragged)
    follows in the distance order. */
 const ORDERS_KEY = 'noritetsu.orders.v1';
-let ORDERS = (() => {
+function loadOrders() {
   let o = {};
-  try { o = JSON.parse(localStorage.getItem(ORDERS_KEY) || '{}') || {}; } catch (e) { }
+  try { o = cleanOrders(JSON.parse(localStorage.getItem(ORDERS_KEY) || '{}')); } catch (e) { }
   // The countries' order from before every list had one.
   try {
-    const c = JSON.parse(localStorage.getItem('noritetsu.countryOrder') || 'null');
-    if (Array.isArray(c) && !o.countries) o.countries = c;
+    const c = cleanOrders({ countries: JSON.parse(localStorage.getItem('noritetsu.countryOrder') || 'null') });
+    if (c.countries && !o.countries) o.countries = c.countries;
   } catch (e) { }
   return o;
-})();
+}
+let ORDERS = loadOrders();
 function saveOrders() {
   try { localStorage.setItem(ORDERS_KEY, JSON.stringify(ORDERS)); } catch (e) { }
 }
@@ -4739,8 +5255,8 @@ function sortTab(tab) {
 }
 const sortButton = tab => (tabHasOrder(tab)
   ? `<div class="btnrow" style="margin:0 0 6px"><button class="act small" `
-    + `onclick="sortTab('${tab}')">${tab === 'country' && MODE === 'browse' ? 'sort by length'
-      : tab === 'line' ? 'unfinished longest first' : 'sort by distance ridden'}</button></div>` : '');
+    + `onclick="sortTab('${tab}')">${th(tab === 'country' && MODE === 'browse' ? 'index.sortLength'
+      : tab === 'line' ? 'index.sortUnfinished' : 'index.sortRidden')}</button></div>` : '');
 
 /* Most ridden first in the tracker; in "View all lines" the most line first (Anita,
    2026-10-07: "sort by distance that exists"). A dragged order wins in both. */
@@ -4830,10 +5346,10 @@ function opTreeRows(o, s, level, key, list) {
     pre: logo ? `<img class="oplogo" src="${esc(logo)}" alt="" />` : '', open, level,
     attrs: list ? dragAttrs(list, o.op) : '',
     click: `toggleOp(${jsArg(key)}, ${jsArg(o.op)})`,
-    detail: (opLabel(o.op) !== o.op ? `${esc(o.op)} · ` : '')
-      + `${o.km.toFixed(1)} of ${Math.round(o.total).toLocaleString()} km`,
-    plain: (opLabel(o.op) !== o.op ? `${esc(o.op)} · ` : '')
-      + `${Math.round(o.total).toLocaleString()} km · ${o.lines} line${o.lines === 1 ? '' : 's'}` });
+    detail: (opRawShown(o.op) ? `${esc(o.op)} · ` : '')
+      + th('common.kmOf', { done: o.km.toFixed(1), total: Math.round(o.total).toLocaleString() }),
+    plain: (opRawShown(o.op) ? `${esc(o.op)} · ` : '')
+      + `${th('common.km', { km: Math.round(o.total).toLocaleString() })} · ${th('common.lineCount', { n: o.lines })}` });
   if (!open) return h;
   const sorted = o.list.map(line => {
     const km = lineKm(line, s.frac);
@@ -4845,7 +5361,7 @@ function opTreeRows(o, s, level, key, list) {
   for (const r of rows.slice(0, TREE_MAX_LINES))
     h += lineRow(r.line, r.km, { bring: true, level: level + 1, drag: key });
   if (rows.length > TREE_MAX_LINES) {
-    h += `<p class="muted lv${level + 1}">and ${rows.length - TREE_MAX_LINES} more</p>`;
+    h += `<p class="muted lv${level + 1}">${th('common.andMore', { n: rows.length - TREE_MAX_LINES })}</p>`;
   }
   return h;
 }
@@ -4875,10 +5391,11 @@ function ringHtml(frac, colour, label) {
    starred, and the poster draws the starred ones as rings. Kept per browser beside the rides
    and carried in the export. Keys: country:<cc>, op:<operator key>, line:<id>, trip:<key>. */
 const STAR_KEY = 'noritetsu.stars.v1';
-let STARS = (() => {
-  try { const s = JSON.parse(localStorage.getItem(STAR_KEY) || '[]'); return Array.isArray(s) ? s : []; }
+function loadStars() {
+  try { return cleanStars(JSON.parse(localStorage.getItem(STAR_KEY) || '[]')); }
   catch (e) { return []; }
-})();
+}
+let STARS = loadStars();
 function saveStars() {
   try { localStorage.setItem(STAR_KEY, JSON.stringify(STARS)); } catch (e) { }
 }
@@ -4892,7 +5409,7 @@ function toggleStar(k, ev) {
 const STAR_PATH = 'M8 1.5l1.9 4 4.3.5-3.2 3 .9 4.3L8 11.1l-3.9 2.2.9-4.3-3.2-3 4.3-.5z';
 function starButton(k) {
   const on = isStarred(k);
-  return `<button class="star${on ? ' on' : ''}" title="${on ? 'Unstar' : 'Star for the poster'}" `
+  return `<button class="star${on ? ' on' : ''}" title="${th(on ? 'index.unstar' : 'index.starForPoster')}" `
     + `onclick="toggleStar(${jsArg(k)}, event)">`
     + `<svg width="16" height="16" viewBox="0 0 16 16"><path d="${STAR_PATH}" `
     + `fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.3" `
@@ -4907,9 +5424,7 @@ const flagHtml = cc => (flagUrl(cc) ? `<img class="flag" src="${flagUrl(cc)}" al
 function longDate(d) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
   if (!m) return d || '';
-  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
-                  'September', 'October', 'November', 'December'];
-  return `${+m[3]} ${months[+m[2] - 1]} ${m[1]}`;
+  return tDate(+m[1], +m[2], +m[3]);
 }
 
 /* The starred statistics, in the order they were starred, for the poster. A trip has no
@@ -4928,27 +5443,27 @@ function starredStats() {
     if (kind === 'country' && REGIONS[id]) {
       const r = s.byRegion.get(id) || { done: 0, total: REGIONS[id].km || 0 };
       const f = Math.min(1, r.done / Math.max(r.total, 0.001));
-      out.push({ key: k, kind, name: REGIONS[id].name, frac: f, value: `${pctLabel(f)}%`,
-                 detail: `${Math.round(r.done).toLocaleString()} of ${Math.round(r.total).toLocaleString()} km`,
+      out.push({ key: k, kind, name: regionName(id), frac: f, value: `${pctLabel(f)}%`,
+                 detail: tt('common.kmOf', { done: Math.round(r.done).toLocaleString(), total: Math.round(r.total).toLocaleString() }),
                  colour: accent(), flag: flagUrl(id) ? id : null });
     } else if (kind === 'op' && opsBy.has(id)) {
       const o = opsBy.get(id), f = o.km / Math.max(o.total, 0.001);
       out.push({ key: k, kind, name: opLabel(id), frac: f, value: `${pctLabel(f)}%`,
-                 detail: `${Math.round(o.km).toLocaleString()} of ${Math.round(o.total).toLocaleString()} km`,
+                 detail: tt('common.kmOf', { done: Math.round(o.km).toLocaleString(), total: Math.round(o.total).toLocaleString() }),
                  colour: opColour(id), flag: null });
     } else if (kind === 'line' && LINE_BY_ID.has(id)) {
       const line = LINE_BY_ID.get(id), p = lineBy.get(id), km = p ? p.km : 0;
       const f = km / Math.max(line.km, 0.001);
       out.push({ key: k, kind, name: lineName(line), frac: f, value: `${pctLabel(f)}%`,
-                 detail: `${km.toFixed(1)} of ${line.km.toFixed(1)} km`,
+                 detail: tt('common.kmOf', { done: km.toFixed(1), total: line.km.toFixed(1) }),
                  colour: lineColour(line), flag: null });
     } else if (kind === 'trip' && tripBy.has(id)) {
       const t = tripBy.get(id), first = t.rides[0], last = t.rides[t.rides.length - 1];
       const km = t.rides.reduce((a, r) => a + rideKm(r), 0);
       const l = LINE_BY_ID.get(first.line);
       const name = t.rides.length === 1 && l ? lineName(l)
-        : `${stName(first.from)} → ${stName(last.to)}`;
-      out.push({ key: k, kind, name, frac: null, value: `${Math.round(km).toLocaleString()} km`,
+        : tt('common.fromTo', { from: stName(first.from), to: stName(last.to) });
+      out.push({ key: k, kind, name, frac: null, value: tt('common.km', { km: Math.round(km).toLocaleString() }),
                  detail: longDate(first.date), colour: l ? lineColour(l) : accent(), flag: null });
     }
   }
@@ -4983,17 +5498,19 @@ function lineRow(line, km, opts = {}) {
   // In ROUTE_CCS a register line is track under the routes, or a corridor many run over.
   const ti = trackInfo(line);
   const notes = [opts.operator ? esc(opName(line)) : '',
-                 line.service ? 'named train' : ti ? (ti.corridor ? 'corridor' : 'track') : '',
-                 line.km_closed ? (line.km < 0.05 ? 'no longer running'
-                   : `${line.km_closed.toFixed(0)} km no longer running`) : ''];
-  const detail = [touched ? `${km.toFixed(1)} of ${line.km.toFixed(1)} km` : `${line.km.toFixed(1)} km`,
+                 line.service ? th('index.noteNamedTrain')
+                   : ti ? th(ti.corridor ? 'index.noteCorridor' : 'index.noteTrack') : '',
+                 line.km_closed ? (line.km < 0.05 ? th('index.noLongerRunning')
+                   : th('index.kmNoLongerRunning', { km: line.km_closed.toFixed(0) })) : ''];
+  const detail = [touched ? th('common.kmOf', { done: km.toFixed(1), total: line.km.toFixed(1) })
+                    : th('common.km', { km: line.km.toFixed(1) }),
                   ...notes].filter(Boolean).join(' · ');
-  const plain = [`${line.km.toFixed(1)} km`, ...notes].filter(Boolean).join(' · ');
+  const plain = [th('common.km', { km: line.km.toFixed(1) }), ...notes].filter(Boolean).join(' · ');
   /* A line picked from the Lines tab or an operator's list is brought into view (`bring`;
      Anita, 2026-10-07); one picked at a station is not, since the reader is looking there. */
   return meterRow({
     name: lineName(line), frac: f, colour: lineColour(line), star: `line:${line.id}`,
-    click: `showLine('${line.id}', ${opts.from ? `'${opts.from}'` : 'null'}, ${!!opts.bring})`,
+    click: `showLine(${jsArg(line.id)}, ${opts.from ? jsArg(opts.from) : 'null'}, ${!!opts.bring})`,
     level: opts.level, attrs: opts.drag ? dragAttrs(opts.drag, line.id) : '',
     detail, plain,
   });
@@ -5005,15 +5522,21 @@ function lineRow(line, km, opts = {}) {
    within half an hour of each other: that covers a traced journey and the legs of one
    entered one at a time on the strip diagram, and needs nothing stored. */
 const TRIP_GAP_MS = 30 * 60 * 1000;
+// Whether ride r carries on the trip that ride prev was the last leg of.
+const tripJoins = (prev, r) => !!prev && !prev.whole && !r.whole && prev.to === r.from
+  && (prev.date || '') === (r.date || '')
+  && Math.abs(Date.parse(r.added) - Date.parse(prev.added)) <= TRIP_GAP_MS;
+/* A shared view has no times rides were logged, only a trip number (the server's `trip`,
+   the long link's `n`): one made-up time per trip, a day apart, keeps a trip's legs together
+   and the trips apart. */
+const tripAdded = n => (Number.isInteger(n) && n >= 0 && n <= 1e6
+  ? new Date(Date.UTC(2000, 0, 1) + n * 86400000).toISOString() : '');
 function trips() {
   const out = [];
   let cur = null;
   for (const r of here()) {
     const prev = cur && cur.rides[cur.rides.length - 1];
-    const joins = prev && !prev.whole && !r.whole && prev.to === r.from
-      && (prev.date || '') === (r.date || '')
-      && Math.abs(Date.parse(r.added) - Date.parse(prev.added)) <= TRIP_GAP_MS;
-    if (joins) cur.rides.push(r);
+    if (tripJoins(prev, r)) cur.rides.push(r);
     else { cur = { key: r.id, rides: [r] }; out.push(cur); }
   }
   return out;
@@ -5033,13 +5556,13 @@ const rideKm = r => rideGids(r).reduce((s, vg) => {
 function renderRides() {
   // At the top, so they are not below hundreds of trips (Anita, 2026-10-07).
   let h = `<div class="btnrow" style="margin:0 0 6px">`
-    + `<button class="act" onclick="startTrace()">trace a journey</button>`
-    + `<button class="act" onclick="exportRides()">Export</button>`
-    + `<button class="act" onclick="document.getElementById('importfile').click()">Import</button>`
+    + `<button class="act" onclick="startTrace()">${th('index.traceTrip')}</button>`
+    + `<button class="act" onclick="exportRides()">${th('index.export')}</button>`
+    + `<button class="act" onclick="document.getElementById('importfile').click()">${th('index.import')}</button>`
     + `<input type="file" id="importfile" accept="application/json" style="display:none" `
     + `onchange="importRides(this)" />`
-    + `<button class="act" onclick="openPoster()">Poster</button>`
-    + `<button class="act" onclick="shareLink()">Share link</button></div>`;
+    + `<button class="act" onclick="openPoster()">${th('index.poster')}</button>`
+    + `<button class="act" onclick="shareLink()">${th('common.shareLink')}</button></div>`;
   const list = trips().reverse();
   const elsewhere = RIDES.length - here().length;
   for (const t of list.slice(0, 200)) {
@@ -5056,19 +5579,19 @@ function renderRides() {
     if (t.rides.length === 1) {
       const l = legLines[0];
       title = esc(l ? lineName(l) : first.line);
-      what = first.whole ? 'all'
-        : `${esc(stName(first.from))} → ${esc(stName(first.to))}`
-          + (first.around ? ', the other way round' : '');
+      what = first.whole ? th('index.tripWholeLine')
+        : th(first.around ? 'index.fromToAround' : 'common.fromTo',
+             { from: esc(stName(first.from)), to: esc(stName(first.to)) });
     } else {
-      title = `${esc(stName(first.from))} → ${esc(stName(last.to))}`;
+      title = th('common.fromTo', { from: esc(stName(first.from)), to: esc(stName(last.to)) });
       // Consecutive legs on one line read as one name.
       const names = legLines.map(l => (l ? lineName(l) : '?'))
         .filter((n, i, a) => i === 0 || n !== a[i - 1]);
       what = esc(names.join(' · '));
     }
-    const tail = [`${km.toFixed(1)} km`, !open && first.date ? esc(first.date) : '',
+    const tail = [th('common.km', { km: km.toFixed(1) }), !open && first.date ? esc(first.date) : '',
                   !open && first.note ? esc(first.note) : ''].filter(Boolean).join(' · ');
-    h += `<div class="ride${open ? ' editing' : ''}" onclick="selectTrip('${t.key}', event)">`
+    h += `<div class="ride${open ? ' editing' : ''}" onclick="selectTrip(${jsArg(t.key)}, event)">`
       + `<i class="edge" style="background:${edge}"></i>` + starButton(`trip:${t.key}`)
       + `<div style="padding-right:24px"><b>${title}</b></div>`
       + `<div class="o muted">${what} · ${tail}</div>`;
@@ -5082,29 +5605,29 @@ function renderRides() {
           const l = legLines[i];
           return `<div class="legrow"><span class="sw" style="background:${colours[i]}"></span>`
             + `<span class="t"><b>${esc(l ? lineName(l) : r.line)}</b> `
-            + `${esc(stName(r.from))} → ${esc(stName(r.to))}</span>`
-            + `<span class="km">${rideKm(r).toFixed(1)} km</span>`
-            + `<button class="act del small" onclick="deleteRide('${r.id}')">remove</button></div>`;
+            + `${th('common.fromTo', { from: esc(stName(r.from)), to: esc(stName(r.to)) })}</span>`
+            + `<span class="km">${th('common.km', { km: rideKm(r).toFixed(1) })}</span>`
+            + `<button class="act del small" onclick="deleteRide(${jsArg(r.id)})">${th('index.removeLeg')}</button></div>`;
         }).join('') + `</div>`;
       }
       h += `<div class="edit">`
         + `<input type="date" value="${esc(first.date || '')}" `
-        + `onchange="setTripField('${t.key}', 'date', this.value)" />`
-        + `<input type="text" placeholder="note" value="${esc(first.note || '')}" `
-        + `onchange="setTripField('${t.key}', 'note', this.value)" /></div>`
+        + `onchange="setTripField(${jsArg(t.key)}, 'date', this.value)" />`
+        + `<input type="text" placeholder="${th('index.notePlaceholder')}" maxlength="2000" value="${esc(first.note || '')}" `
+        + `onchange="setTripField(${jsArg(t.key)}, 'note', this.value)" /></div>`
         + `<div class="edit">`
         + (t.rides.length === 1 && legLines[0]
-          ? `<button class="act" onclick="openRide('${first.id}')">open line</button>` : '')
-        + `<button class="act" onclick="selectTrip(null)">done</button>`
-        + `<button class="act del" onclick="deleteTrip('${t.key}')">delete</button></div>`;
+          ? `<button class="act" onclick="openRide(${jsArg(first.id)})">${th('index.openLine')}</button>` : '')
+        + `<button class="act" onclick="selectTrip(null)">${th('index.tripDone')}</button>`
+        + `<button class="act del" onclick="deleteTrip(${jsArg(t.key)})">${th('index.deleteTrip')}</button></div>`;
     }
     h += `</div>`;
   }
   if (list.length > 200) {
-    h += `<p class="muted">and ${list.length - 200} older</p>`;
+    h += `<p class="muted">${th('index.andOlder', { n: list.length - 200 })}</p>`;
   }
   if (elsewhere) {
-    h += `<p class="muted">and ${elsewhere} in other countries</p>`;
+    h += `<p class="muted">${th('index.andElsewhere', { n: elsewhere })}</p>`;
   }
   // A sync problem, when there is one (account.js).
   if (typeof accountFooter === 'function') h += accountFooter();
@@ -5130,16 +5653,17 @@ function deleteRide(id) {
   if (!r) return;
   const chain = throughChain(id);
   if (chain.length > 1) {
-    if (!confirm(`Delete these ${chain.length} legs?\n\n${chain.map(rideLabel).join('\n')}`)) return;
+    if (!confirm(`${tt('index.confirmDeleteLegs', { n: chain.length })}\n\n${chain.map(rideLabel).join('\n')}`)) return;
     const ids = new Set(chain.map(x => x.id));
-    remember(`Removed ${stName(chain[0].from)} → ${stName(chain[chain.length - 1].to)}`);
+    const from = stName(chain[0].from), to = stName(chain[chain.length - 1].to);
+    remember(() => tt('index.undoRemoved', { ride: tt('common.fromTo', { from, to }) }));
     RIDES = RIDES.filter(x => !ids.has(x.id));
     if (ids.has(EDITING)) EDITING = null;
     saveRides();
     afterChange();
     return;
   }
-  if (!confirm(`Delete this ride?\n\n${rideLabel(r)}`)) return;
+  if (!confirm(`${tt('index.confirmDeleteRide')}\n\n${rideLabel(r)}`)) return;
   removeRide(id);
 }
 
@@ -5148,13 +5672,13 @@ function tripByKey(key) { return trips().find(t => t.key === key); }
 function deleteTrip(key) {
   const t = tripByKey(key);
   if (!t) return;
-  const ask = t.rides.length === 1 ? `Delete this ride?\n\n${rideLabel(t.rides[0])}`
-    : `Delete this trip, all ${t.rides.length} legs?\n\n`
-      + t.rides.map(rideLabel).join('\n');
+  const n = t.rides.length, one = t.rides[0];
+  const ask = n === 1 ? `${tt('index.confirmDeleteRide')}\n\n${rideLabel(one)}`
+    : `${tt('index.confirmDeleteTrip', { n })}\n\n` + t.rides.map(rideLabel).join('\n');
   if (!confirm(ask)) return;
   const ids = new Set(t.rides.map(r => r.id));
-  remember(t.rides.length === 1 ? `Removed ${rideLabel(t.rides[0])}`
-    : `Removed a trip of ${t.rides.length} legs`);
+  remember(n === 1 ? () => tt('index.undoRemoved', { ride: rideLabel(one) })
+    : () => tt('index.undoRemovedTrip', { n }));
   RIDES = RIDES.filter(r => !ids.has(r.id));
   EDITING = null;
   saveRides();
@@ -5165,7 +5689,7 @@ function deleteTrip(key) {
 function setTripField(key, field, value) {
   const t = tripByKey(key);
   if (!t) return;
-  remember(`Changed the ${field} of a trip`);
+  remember(() => tt('index.undoChangedTrip', { field }));
   for (const r of t.rides) {
     r[field] = value;
     // A new date must not split the trip: the key stays the first leg's id, and every leg
@@ -5218,10 +5742,14 @@ function fetchRiders(cc) {
   });
 }
 /* 2 significant figures, millions as "2.7 million": a station count is an estimate and the
-   line is meant to be read in passing. */
+   line is meant to be read in passing. Japanese and Chinese count by ten thousand, as Intl's
+   compact form writes them (8.9万, 270万). */
 function roundRiders(n) {
   if (!(n >= 1)) return null;
-  if (n >= 1e6) return `${(Math.round(n / 1e5) / 10).toLocaleString('en-US')} million`;
+  if (i18nCjk() && n >= 1e4) {
+    try { return new Intl.NumberFormat(UI_LANG, { notation: 'compact', maximumSignificantDigits: 2 }).format(n); } catch (e) { }
+  }
+  if (n >= 1e6) return tt('index.ridersMillion', { n: (Math.round(n / 1e5) / 10).toLocaleString('en-US') });
   const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(n)) - 1));
   return (Math.round(n / p) * p).toLocaleString('en-US');
 }
@@ -5241,14 +5769,12 @@ function ridersLine(id) {
      grey). The year and the source are the hover's, and the line links to a single source. */
   const srcs = String(r.src || '').split('+').map(k => RIDER_SRC[k]).filter(Boolean);
   const per = srcs.length && srcs.every(s => s.per === 'weekday') ? 'weekday' : 'day';
-  let what;
-  if (r.b) what = `${r.b} passengers / ${per}`;
-  else {
-    const v = roundRiders(r.n);
-    what = v ? `${v} passengers / ${per}` : `Fewer than one passenger / ${per}`;
-  }
+  const v = r.b || roundRiders(r.n);
+  const what = v ? tt('index.riders', { n: v, per }) : tt('index.ridersFew', { per });
   const year = r.y0 && r.y0 !== r.year ? `${r.y0}-${String(r.year).slice(2)}` : `${r.year}`;
-  const tip = `${srcs.map(s => s.label || s.name).join('; ')}${srcs.length ? ', ' : ''}${year}`;
+  // The sources' names are the data's.
+  const tip = srcs.length ? tt('index.ridersSource', { sources: srcs.map(s => s.label || s.name).join('; '), year })
+    : year;
   const url = srcs.length === 1 && srcs[0].url;
   return `<div class="riders" title="${esc(tip)}">`
     + (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(what)}</a>` : esc(what))
@@ -5261,13 +5787,13 @@ function renderStation(el) {
   /* Real lines first, named trains after them. At Tokyo the Kodama and half a dozen other
      Shinkansen services call, and they were burying the lines you would actually look for. */
   const lines = (s.l || []).map(id => LINE_BY_ID.get(id)).filter(Boolean).sort(lineOrder);
-  let h = `<div class="btnrow"><button class="act" onclick="goHome()">← back</button>`
-    + `<button class="act" onclick="startTrace('${VIEW.id}')">trace a journey from here</button></div>`
-    + `<h2 class="sec">Station</h2><div class="big" style="font-size:20px">${esc(stName(VIEW.id))}`
+  let h = `<div class="btnrow"><button class="act" onclick="goHome()">${th('index.back')}</button>`
+    + `<button class="act" onclick="startTrace(${jsArg(VIEW.id)})">${th('index.traceFromHere')}</button></div>`
+    + `<h2 class="sec">${th('index.headStation')}</h2><div class="big" style="font-size:20px">${esc(stName(VIEW.id))}`
     + (stAlt(VIEW.id) ? `<small>${esc(stAlt(VIEW.id))}</small>` : '') + `</div>`
     + ridersLine(VIEW.id)
-    + `<h2 class="sec">Lines here (${lines.length})</h2>`;
-  if (!lines.length) h += `<p class="muted">No lines stop here.</p>`;
+    + `<h2 class="sec">${th('index.linesHere', { n: lines.length })}</h2>`;
+  if (!lines.length) h += `<p class="muted">${th('index.noLinesStop')}</p>`;
   const frac = creditRanges();
   for (const l of lines) h += lineRow(l, lineKm(l, frac), { operator: true, from: VIEW.id });
   el.innerHTML = h;
@@ -5353,13 +5879,14 @@ function traceAdd(id) {
   if (!STATIONS[id]) return;
   const s = VIEW.stops;
   const last = s[s.length - 1];
-  VIEW.note = '';
+  VIEW.note = null;
   if (last === id) return traceBack();
   // Not on a line from the last stop: taken if register lines join the two through
   // junctions, or while that is still being worked out (the leg says so).
   const jr = last && !traceReachable().has(id) ? junctionRoute(last, id) : null;
   if (jr && !jr.route && !jr.pending) {
-    VIEW.note = `No line from ${stName(last)} goes to ${stName(id)}.`;
+    // Kept as the message and its values, so a change of language words it again.
+    VIEW.note = { k: 'index.traceNoLine', v: { from: stName(last), to: stName(id) } };
     render();
     return;
   }
@@ -5370,7 +5897,7 @@ function traceAdd(id) {
 
 function traceBack() {
   VIEW.stops.pop();
-  VIEW.note = '';
+  VIEW.note = null;
   delete VIEW.choice[VIEW.stops.length - 1];
   render();
   paintSelection();
@@ -5534,10 +6061,9 @@ function renderTrace(el) {
   const stops = VIEW.stops;
   const legs = traceLegs();
   const bad = legs.filter(l => !l.line).length;
-  let h = `<div class="btnrow"><button class="act" onclick="goHome()">← cancel</button></div>`
-    + `<h2 class="sec">Trace a journey</h2>`
-    + `<p class="muted">Click the stations in the order you passed them, including every `
-    + `change of train.</p>`;
+  let h = `<div class="btnrow"><button class="act" onclick="goHome()">${th('index.cancel')}</button></div>`
+    + `<h2 class="sec">${th('index.traceHead')}</h2>`
+    + `<p class="muted">${th('index.traceHelp')}</p>`;
 
   /* The journey as a small strip diagram: a white dot per stop, and between two stops the
      leg's line in its own colour down the rail. A leg with a choice of line looks the same
@@ -5551,9 +6077,9 @@ function renderTrace(el) {
     h += `<div class="tleg${leg.line ? '' : ' bad'}" style="--c:${c}"><div class="rail"></div>`
       + `<div class="what">`;
     if (!leg.line && leg.pending) {
-      h += `Finding a route…`;
+      h += th('index.traceFinding');
     } else if (!leg.line) {
-      h += `No line calls at both.`;
+      h += th('index.traceNoLeg');
     } else {
       // Through junctions: the lines it goes over, in order.
       const name = `<span class="nm">${esc(leg.parts
@@ -5562,26 +6088,26 @@ function renderTrace(el) {
         ? `<label class="pickline">${name}<span class="caret">▾</span>`
           + `<select onchange="traceChoose(${leg.i}, this.value)">`
           + leg.cands.map(c => `<option value="${c.line.id}"${c.line === leg.line ? ' selected' : ''}>`
-            + `${esc(lineName(c.line))}, ${c.p.km.toFixed(1)} km`
-            + `${c.straight ? ' (map data has a gap here)' : ''}</option>`).join('')
+            + th('index.traceOption', { line: esc(lineName(c.line)), km: c.p.km.toFixed(1), gap: !!c.straight })
+            + `</option>`).join('')
           + `</select></label>`
         : name;
-      h += `<span class="km">${leg.p.km.toFixed(1)} km</span>`;
+      h += `<span class="km">${th('common.km', { km: leg.p.km.toFixed(1) })}</span>`;
     }
     h += `</div></div>` + stopRow(leg.b);
   }
   h += `</div>`;
-  if (VIEW.note) h += `<p class="tnote">${esc(VIEW.note)}</p>`;
+  if (VIEW.note) h += `<p class="tnote">${esc(tt(VIEW.note.k, VIEW.note.v))}</p>`;
 
   const km = legs.reduce((s, l) => s + (l.p ? l.p.km : 0), 0);
   h += `<div id="addbar">`;
   if (legs.length) {
-    h += `<div class="o" style="margin-bottom:6px">${km.toFixed(1)} km</div>`;
+    h += `<div class="o" style="margin-bottom:6px">${th('common.km', { km: km.toFixed(1) })}</div>`;
   }
   h += `<div class="btnrow"><input type="date" id="ridedate" value="${esc(LAST_DATE)}" />`
     + (legs.length && !bad
-      ? `<button class="act go" onclick="commitTrace()">Add</button>` : '')
-    + (stops.length ? `<button class="act" onclick="traceBack()">remove last stop</button>` : '')
+      ? `<button class="act go" onclick="commitTrace()">${th('index.addTrip')}</button>` : '')
+    + (stops.length ? `<button class="act" onclick="traceBack()">${th('index.removeLastStop')}</button>` : '')
     + `</div></div>`;
   el.innerHTML = h;
 }
@@ -5593,8 +6119,8 @@ function commitTrace() {
   LAST_DATE = d ? d.value : '';
   const rides = traceRides(legs, LAST_DATE);
   const last = VIEW.stops[VIEW.stops.length - 1];
-  addRides(rides, `Added a journey to ${stName(last)}, ${rides.length} `
-                  + `ride${rides.length === 1 ? '' : 's'}`);
+  const stop = stName(last);
+  addRides(rides, () => tt('index.undoAddedTrip', { stop, n: rides.length }));
   goHome();
 }
 
@@ -5674,49 +6200,26 @@ function renderOp(el) {
   rows.sort(lineListOrder);
   // Over the track its lines run over, as its length is (unionTotals).
   const done = unionDone().get(`o:${o.key}`) || 0;
-  const finished = rows.filter(r => r.pct > 0.999).length;
-  const left = rows.length - finished;
   const pct = 100 * done / Math.max(o.km, 0.001);
 
-  let h = `<div class="btnrow"><button class="act" onclick="goHome()">← back</button></div>`
-    + `<h2 class="sec">Operator</h2>`
+  let h = `<div class="btnrow"><button class="act" onclick="goHome()">${th('index.back')}</button></div>`
+    + `<h2 class="sec">${th('index.headOperator')}</h2>`
     + `<div class="big" style="font-size:19px">`
     + `${opLogo(o.key) ? `<img class="oplogo" src="${esc(opLogo(o.key))}" alt="" />` : ''}`
     + `${esc(opLabel(o.key))}`
     + `<small>${opLabel(o.key) !== o.key ? `${esc(o.key)} · ` : ''}`
-    + `${rows.length} line${rows.length === 1 ? '' : 's'} · `
-    + `${Math.round(o.km).toLocaleString()} km</small></div>`;
-  // The progress and "rode every line" are the tracker's, as in the line view (Anita, 2026-10-09).
+    + `${th('common.lineCount', { n: rows.length })} · `
+    + `${th('common.km', { km: Math.round(o.km).toLocaleString() })}</small></div>`;
+  // The progress is the tracker's, as in the line view (Anita, 2026-10-09).
   const tracker = MODE === 'ridden';
   if (tracker) {
     h += `<div class="rrow" style="border:none">${ringHtml(pct / 100, opColour(o.key))}`
-      + `<div class="tx"><div class="o">${done.toFixed(1)} of ${Math.round(o.km).toLocaleString()} km ridden`
+      + `<div class="tx"><div class="o">${th('index.kmRidden', { done: done.toFixed(1), total: Math.round(o.km).toLocaleString() })}`
       + `</div></div>${starButton(`op:${o.key}`)}</div>`;
   }
-  /* Marks every line not yet finished as ridden in full, one whole-line ride each, so it is
-     one undo to take back and each line can still be removed on its own afterwards. */
-  if (left && tracker) {
-    h += `<div class="btnrow"><input type="date" id="opdate" value="${esc(LAST_DATE)}" />`
-      + `<button class="act" onclick="rideOperator(${i})">rode every line</button></div>`;
-  }
-  h += `<h2 class="sec">Lines</h2>`;
+  h += `<h2 class="sec">${th('index.headLines')}</h2>`;
   for (const r of rows) h += lineRow(r.line, r.km, { bring: true });
   el.innerHTML = h;
-}
-
-function rideOperator(i) {
-  opsNow();
-  const o = OPS[i];
-  if (!o) return;
-  const frac = creditRanges();
-  const todo = o.lines.filter(line => lineKm(line, frac) / Math.max(line.km, 0.001) <= 0.999);
-  if (!todo.length) return;
-  if (!confirm(`Mark all ${todo.length} unfinished line${todo.length === 1 ? '' : 's'} of `
-               + `${o.key} as ridden?`)) return;
-  const d = document.getElementById('opdate');
-  LAST_DATE = d ? d.value : LAST_DATE;
-  addRides(todo.map(line => wholeRide(line, LAST_DATE)),
-           `Added all ${todo.length} lines of ${o.key}`);
 }
 
 function showLine(id, preselect, bring) {
@@ -5739,8 +6242,10 @@ function showLine(id, preselect, bring) {
    after the button goes down, and the line is drawn that much sooner when its file is new. */
 document.addEventListener('pointerdown', ev => {
   const el = ev.target.closest && ev.target.closest('[onclick^="showLine("]');
-  const m = el && /^showLine\('([^']+)'/.exec(el.getAttribute('onclick'));
-  if (m && LINE_BY_ID.has(m[1])) geomFor(m[1]);
+  const m = el && /^showLine\(("(?:[^"\\]|\\.)*")/.exec(el.getAttribute('onclick'));
+  let id = null;
+  try { id = m && JSON.parse(m[1]); } catch (e) { }
+  if (id && LINE_BY_ID.has(id)) geomFor(id);
 }, true);
 
 async function fitLineIfOutside(id) {
@@ -6333,14 +6838,15 @@ function tripsOverHtml(line, runGids) {
   if (!list.length) return '';
   const mine = new Set(partsOf(line).map(p => p.id).concat(line.id));
   let h = `<h2 class="sec" id="tripsover">${runGids
-    ? `Trips over ${esc(stName(PICK.from))} → ${esc(stName(PICK.to))}`
-    : 'Trips on this line'} (${list.length})</h2>`;
+    ? th('index.tripsOver', { from: esc(stName(PICK.from)), to: esc(stName(PICK.to)), n: list.length })
+    : th('index.tripsOnLine', { n: list.length })}</h2>`;
   for (const { trip, km, legs } of list.slice(0, 100)) {
     const first = trip.rides[0], last = trip.rides[trip.rides.length - 1];
     const title = trip.rides.length === 1 ? rideLabel(first)
-      : `${stName(first.from)} → ${stName(last.to)}, ${trip.rides.length} legs`;
+      : tt('index.tripLegs', { from: stName(first.from), to: stName(last.to), n: trip.rides.length });
     const shared = legs.every(([r]) => !mine.has(r.line));
-    const tail = [`${km.toFixed(1)} km${first.date ? `, ${first.date}` : ''}`].map(esc);
+    const tail = [first.date ? tt('index.kmOnDate', { km: km.toFixed(1), date: first.date })
+                             : tt('common.km', { km: km.toFixed(1) })].map(esc);
     h += `<div class="ride over"><i class="edge" style="background:${lineColour(line)}"></i>`
       + `<div><b>${esc(title)}</b></div><div class="o muted">${tail.join(' · ')}</div>`;
     // A trip of several legs lists the ones that credit this, each removable on its own.
@@ -6350,15 +6856,15 @@ function tripsOverHtml(line, runGids) {
         return `<div class="legrow"><span class="sw" style="background:`
           + `${l ? lineColour(l) : THEME.off}"></span><span class="t"><b>`
           + `${esc(l ? lineName(l) : r.line)}</b> `
-          + `${esc(stName(r.from))} → ${esc(stName(r.to))}</span>`
-          + `<span class="km">${k.toFixed(1)} km</span>`
-          + `<button class="act del small" onclick="deleteRide('${r.id}')">remove</button></div>`;
+          + `${th('common.fromTo', { from: esc(stName(r.from)), to: esc(stName(r.to)) })}</span>`
+          + `<span class="km">${th('common.km', { km: k.toFixed(1) })}</span>`
+          + `<button class="act del small" onclick="deleteRide(${jsArg(r.id)})">${th('index.removeLeg')}</button></div>`;
       }).join('') + `</div>`;
     }
-    h += `<div class="edit"><button class="act" onclick="showTrip('${trip.key}')">show trip</button>`
-      + `<button class="act del" onclick="deleteTrip('${trip.key}')">delete</button></div></div>`;
+    h += `<div class="edit"><button class="act" onclick="showTrip(${jsArg(trip.key)})">${th('index.showTrip')}</button>`
+      + `<button class="act del" onclick="deleteTrip(${jsArg(trip.key)})">${th('index.deleteTrip')}</button></div></div>`;
   }
-  if (list.length > 100) h += `<p class="muted">and ${list.length - 100} older.</p>`;
+  if (list.length > 100) h += `<p class="muted">${th('index.andOlder', { n: list.length - 100 })}</p>`;
   return h;
 }
 
@@ -6379,44 +6885,47 @@ function renderLine(el) {
   const done = running.reduce((n, s) => n + (frac.get(s[3]) > 0.999 ? 1 : 0), 0);
   const riddenKm = lineKm(line, frac);
   const closedNote = line.km_closed
-    ? ` · ${line.km_closed.toFixed(1)} km no longer running` : '';
+    ? ` · ${th('index.kmNoLongerRunning', { km: line.km_closed.toFixed(1) })}` : '';
   const tInfo = trackInfo(line);
 
-  let h = `<div class="btnrow"><button class="act" onclick="goHome()">← back</button>`
-    + `<button class="act" onclick="fitLine('${line.id}')">zoom to line</button>`
-    + (MODE === 'ridden' ? `<button class="act" onclick="rideWhole('${line.id}')">rode all</button>` : '')
+  let h = `<div class="btnrow"><button class="act" onclick="goHome()">${th('index.back')}</button>`
+    + `<button class="act" onclick="fitLine(${jsArg(line.id)})">${th('index.zoomToLine')}</button>`
     + `</div>`
-    + `<h2 class="sec">${line.service ? 'Named train' : tInfo && !tInfo.corridor ? 'Track' : 'Line'}</h2>`
+    + `<h2 class="sec">${th(line.service ? 'index.headNamedTrain' : tInfo && !tInfo.corridor ? 'index.headTrack' : 'index.headLine')}</h2>`
     + `<div class="big" style="font-size:19px">`
     + `<span class="bar" style="background:${lineColour(line)}"></span>${esc(lineName(line))}`
     + `<small>${typeLabel(line) ? `${esc(typeLabel(line))} · ` : ''}`
-    + `${opLinks(line) || 'operator not stated'}`
-    + ` · ${line.km.toFixed(1)} km${closedNote}`
-    + (line.parts && line.parts.length > 1 ? ` · in ${esc(line.regions.map(regionName).join(', '))}` : '')
+    + `${opLinks(line) || th('index.unknownOperator')}`
+    + ` · ${th('common.km', { km: line.km.toFixed(1) })}${closedNote}`
+    + (line.parts && line.parts.length > 1
+      ? ` · ${th('index.inCountries', { countries: esc(tSeries(line.regions.map(regionName))) })}` : '')
     + `</small></div>`;
   /* ROUTE AND TRACK (ROUTE_CCS): a route names the register lines it runs over, the one clicked
      first; a register line the routes over it, unless a click already listed what runs there. */
   {
     const link = l => `<a href="" class="also" style="--c:${lineColour(l)}" `
-      + `onclick="showLine('${l.id}'); return false">${esc(lineName(l))}</a>`;
-    const fold = (label, ls, key, n) => {
+      + `onclick="showLine(${jsArg(l.id)}); return false">${esc(lineName(l))}</a>`;
+    // `label` is a message taking the list as {lines}; "and N more" is the list's last item.
+    const fold =(label, ls, key, n) => {
       if (!ls.length) return '';
       const all = VIEW[key] || ls.length <= n + 1;
       const sh = all ? ls : ls.slice(0, n);
-      return `<p class="muted" style="margin:6px 0 0">${label}: ${sh.map(link).join(', ')}`
-        + (sh.length < ls.length ? `, <a href="" onclick="VIEW.${key} = true; render(); return false">`
-          + `and ${ls.length - sh.length} more</a>` : '') + `</p>`;
+      const items = sh.map(link);
+      if (sh.length < ls.length)
+        items.push(`<a href="" onclick="VIEW.${key} = true; render(); return false">`
+          + `${th('common.andMore', { n: ls.length - sh.length })}</a>`);
+      return `<p class="muted" style="margin:6px 0 0">${th(label, { lines: tSeries(items) })}</p>`;
     };
     if (!isRegisterLine(line) && partsOf(line).some(p => ROUTE_CCS.has(p.region))) {
       // One name each (the register repeats a name for a second track or a split piece).
       const first = VIEW.track && LINE_BY_ID.get(VIEW.track), seen = new Set();
       const tr = (first ? [first, ...routeTracks(line)] : routeTracks(line))
         .filter(l => !seen.has(lineName(l)) && seen.add(lineName(l)));
-      h += fold('Track', tr, 'tracksAll', first ? 1 : 3);
+      h += fold('index.foldTrack', tr, 'tracksAll', first ? 1 : 3);
     } else if (tInfo && !(VIEW.also && VIEW.also.length)) {
       // The routes most of whose length is this track first: NJ Transit's NEC line before the Crescent.
       const own = s => s.km / Math.max(s.line.km, 0.001);
-      h += fold('Routes on this track', [...tInfo.services].sort((a, b) => own(b) - own(a)).map(s => s.line),
+      h += fold('index.foldRoutes', [...tInfo.services].sort((a, b) => own(b) - own(a)).map(s => s.line),
                 'routesAll', ALSO_SHOWN);
     }
   }
@@ -6427,9 +6936,9 @@ function renderLine(el) {
       ? tripsOver(partsOf(line).flatMap(p => p.sections.map(s => s[3]))).length : 0;
     h += `<div class="rrow" style="border:none">`
       + ringHtml(riddenKm / Math.max(line.km, 0.001), lineColour(line))
-      + `<div class="tx"><div class="o">${riddenKm.toFixed(1)} of ${line.km.toFixed(1)} km ridden`
+      + `<div class="tx"><div class="o">${th('index.kmRidden', { done: riddenKm.toFixed(1), total: line.km.toFixed(1) })}`
       + (n ? ` · <a href="" onclick="document.getElementById('tripsover')`
-        + `.scrollIntoView(); return false">${n} trip${n === 1 ? '' : 's'}</a>` : '')
+        + `.scrollIntoView(); return false">${th('index.tripCount', { n })}</a>` : '')
       + `</div></div>${starButton(`line:${line.id}`)}</div>`;
   }
 
@@ -6455,22 +6964,21 @@ function renderLine(el) {
        behind "and N more" (Anita, 2026-10-07: Russia's ran to fifty long-distance trains). */
     const others = VIEW.also.map(id => LINE_BY_ID.get(id)).filter(Boolean).sort(lineOrder);
     const link = l => `<a href="" class="also" style="--c:${lineColour(l)}" `
-      + `onclick="showLine('${l.id}'); return false">${esc(lineName(l))}</a>`;
-    const all = VIEW.alsoAll || others.length <= ALSO_SHOWN + 2;
+      + `onclick="showLine(${jsArg(l.id)}); return false">${esc(lineName(l))}</a>`;
+    const all =VIEW.alsoAll || others.length <= ALSO_SHOWN + 2;
     const shownL = all ? others : others.slice(0, ALSO_SHOWN);
     const trains = others.slice(shownL.length).filter(l => l.service).length;
     const rest = others.length - shownL.length;
-    h += `<p class="muted" style="margin:8px 0 0">Also on this track: `
-      + shownL.map(link).join(', ')
-      + (rest ? `, <a href="" onclick="VIEW.alsoAll = true; render(); return false">and ${rest} more`
-        + `${trains === rest ? ` named train${rest === 1 ? '' : 's'}` : ''}</a>` : '')
-      + `</p>`;
+    const items = shownL.map(link);
+    if (rest) items.push(`<a href="" onclick="VIEW.alsoAll = true; render(); return false">`
+      + `${th(trains === rest ? 'index.andMoreTrains' : 'common.andMore', { n: rest })}</a>`);
+    h += `<p class="muted" style="margin:8px 0 0">${th('index.alsoOnTrack', { lines: tSeries(items) })}</p>`;
   }
   /* The stops past a junction end, by the line taken out of it: [{line, rows: [{st, on,
      click, note}]}], nearest first. pastEnds' (a mapped service runs on there) and
      throughEnds' (the register track does), the two never naming the same stop. */
   const lineLink = o => `<a href="" class="also" style="--c:${lineColour(o)}" `
-    + `onclick="event.stopPropagation(); showLine('${o.id}'); return false">`
+    + `onclick="event.stopPropagation(); showLine(${jsArg(o.id)}); return false">`
     + `${esc(lineName(o))}</a>`;
   /* Whether the track from the junction to a stop past it has been ridden: the run's
      sections, or the parts of them (spanOf, a junction mid-section), against what the rides
@@ -6499,8 +7007,8 @@ function renderLine(el) {
         add(o, { st, km, ridden: riddenRun(gid ? [gid] : []),
                  on: (PICK.from === st || PICK.to === st) && !!PICK.past
                    && PICK.past.line === o.id,
-                 click: `pickPast('${st}', '${o.id}', '${board}', '${j}')`,
-                 note: `on ${lineLink(o)}` });
+                 click: `pickPast(${jsArg(st)}, ${jsArg(o.id)}, ${jsArg(board)}, ${jsArg(j)})`,
+                 note: th('index.pastOn', { line: lineLink(o) }) });
         continue;
       }
       const r = c.r;
@@ -6508,8 +7016,8 @@ function renderLine(el) {
       const is = ref => ref && ref.j === j && ref.st === r.st && ref.key === r.key;
       add(r.legs[0].line, { st: r.st, km: r.km, ridden: riddenRun(r.legs.flatMap(l => l.gids)),
         on: (PICK.from === r.st && is(T.from)) || (PICK.to === r.st && is(T.to)),
-        click: `pickThrough('${r.st}', '${j}', '${r.key}')`,
-        note: `on ${r.legs.map(l => lineLink(l.line)).join(', then ')}` });
+        click: `pickThrough(${jsArg(r.st)}, ${jsArg(j)}, ${jsArg(r.key)})`,
+        note: th('index.pastOn', { line: thenChain(r.legs.map(l => lineLink(l.line))) }) });
     }
     const groups = [...by.values()];
     for (const g of groups) g.rows.sort((x, y) => x.km - y.km);
@@ -6536,12 +7044,12 @@ function renderLine(el) {
       const cc = id => (STATIONS[id] || {}).region;
       const was = cc(lay.pieces[k - 1].rows[0].id), now = cc(piece.rows[0].id);
       h += `<div class="stgap">` + (via
-        ? `joined by <a href="" class="also" style="--c:${lineColour(via)}" onclick="showLine(`
-          + `'${via.id}'); return false">${esc(lineName(via))}</a>`
-        : line.parts && was && now && was !== now ? `continues in ${esc(regionName(now))}`
-        : `the line continues elsewhere`) + `</div>`;
+        ? th('index.joinedBy', { line: `<a href="" class="also" style="--c:${lineColour(via)}" onclick="showLine(`
+          + `${jsArg(via.id)}); return false">${esc(lineName(via))}</a>` })
+        : line.parts && was && now && was !== now ? th('index.continuesIn', { country: esc(regionName(now)) })
+        : th('index.continuesElsewhere')) + `</div>`;
     }
-    if (piece.loop) h += `<div class="loopcap top" data-cap="${k}t"><b>continues round</b></div>`;
+    if (piece.loop) h += `<div class="loopcap top" data-cap="${k}t"><b>${th('index.loopsAround')}</b></div>`;
     /* THE DIAGRAM CARRIES ON PAST A JUNCTION END to the stops beyond it (contGroups), so a
        ride is always picked station to station (Anita, 2026-10-04). Outside the junction's
        row: above it at the head of a piece, below it at the foot, the nearest stop next to
@@ -6576,12 +7084,12 @@ function renderLine(el) {
       const alt = stAlt(id);
       // A junction or border point: a row, since the line runs through it, but no stop.
       const junction = !isStop(id);
-      const note = [alt, gone(id) ? 'no trains' : ''].filter(Boolean).join(' · ');
+      const note = [alt, gone(id) ? tt('index.noTrains') : ''].filter(Boolean).join(' · ');
       const join = joins.get(id);
       // The link stops the click reaching the row, which would pick the station instead.
-      const joinNote = join ? `<i>to ${esc(stName(join.to))} by <a href="" class="also" `
+      const joinNote = join ? `<i>${th('index.joinTo', { stop: esc(stName(join.to)), line: `<a href="" class="also" `
         + `style="--c:${lineColour(join.line)}" onclick="event.stopPropagation(); `
-        + `showLine('${join.line.id}'); return false">${esc(lineName(join.line))}</a></i>` : '';
+        + `showLine(${jsArg(join.line.id)}); return false">${esc(lineName(join.line))}</a>` })}</i>` : '';
       const inner = junction && !end && !join && ri > 0 && ri < piece.rows.length - 1 && !hasPast(id);
       const quiet = inner && pdeg.get(id) === 2;
       /* A junction a short side stub ends at, nothing past it (the Midland Main Line's curve
@@ -6591,71 +7099,73 @@ function renderLine(el) {
       h += `<div class="st ${cls}${junction ? ' jn' : ''}${quiet || stub ? ' quiet' : ''}`
         + `${stub ? ' stub' : ''}`
         + `${gone(id) ? ' gone' : ''}" data-st="${id}"`
-        + `${junction ? '' : ` onclick="pickStop('${id}')"`}>`
-        + `<div class="nm">${esc(stName(id))}${junction ? '<i>junction</i>'
+        + `${junction ? '' : ` onclick="pickStop(${jsArg(id)})"`}>`
+        + `<div class="nm">${esc(stName(id))}${junction ? `<i>${th('index.junction')}</i>`
           : note ? `<i>${esc(note)}</i>` : ''}${joinNote}</div></div>`;
       if (ri > 0 && hasPast(id)) h += pastRows(id, jLane, false);
     }
-    if (piece.loop) h += `<div class="loopcap bottom" data-cap="${k}b"><b>back to `
-      + `${esc(stName(piece.rows[0].id))}</b></div>`;
+    if (piece.loop) h += `<div class="loopcap bottom" data-cap="${k}b"><b>`
+      + `${th('index.loopBackTo', { stop: esc(stName(piece.rows[0].id)) })}</b></div>`;
   });
   h += `</div>`;
 
   if (run) {
     h += `<div id="addbar">`;
     if (!run.p && PICK.past) {
-      h += `<p class="muted">Pick ${esc(stName(PICK.past.board))} or a stop before it.</p>`;
+      h += `<p class="muted">${th('index.pickBefore', { stop: esc(stName(PICK.past.board)) })}</p>`;
     } else if (!run.p && PICK.through && (thru.pending || (PICK.through.from && PICK.through.to
                && PICK.through.from.j === PICK.through.to.j))) {
-      h += `<p class="muted">${thru.pending ? 'Looking past the junction…'
-        : 'Pick a stop on this line.'}</p>`;
+      h += `<p class="muted">${th(thru.pending ? 'index.loadingPastJunction' : 'index.pickOnLine')}</p>`;
     } else if (!run.p) {
-      h += `<p class="muted">This line does not join those two.</p>`;
+      h += `<p class="muted">${th('index.noConnect')}</p>`;
     } else {
-      h += `<div class="o" style="margin-bottom:6px">${esc(stName(PICK.from))} → `
-        + `${esc(stName(PICK.to))} · ${run.p.km.toFixed(1)} km</div>`;
+      h += `<div class="o" style="margin-bottom:6px">`
+        + `${th('common.fromTo', { from: esc(stName(PICK.from)), to: esc(stName(PICK.to)) })}`
+        + ` · ${th('common.km', { km: run.p.km.toFixed(1) })}</div>`;
       // Through a junction: the lines it goes over, each saved as a ride of its own.
       if (PICK.through && run.legs && run.legs.length > 1) {
-        h += `<div class="o muted" style="margin:-2px 0 6px">${run.legs.map(l =>
-          `${esc(lineName(l.line))} ${l.km.toFixed(1)} km`).join(', then ')}, through `
-          + `${esc(run.legs.slice(1).map(l => stName(l.from)).join(' and '))}</div>`;
+        h += `<div class="o muted" style="margin:-2px 0 6px">${th('index.throughLegs', {
+          legs: thenChain(run.legs.map(l => th('index.legKm', { line: esc(lineName(l.line)), km: l.km.toFixed(1) }))),
+          junctions: esc(tList(run.legs.slice(1).map(l => stName(l.from)))) })}</div>`;
       }
       /* Offered only where there IS another way: on a loop, or where a line's branches
          close into one. The short way is the default because it is nearly always meant. */
       if (run.alt && !run.drawn && !run.ways.length) {
         h += `<label><input type="checkbox" ${run.around ? 'checked' : ''} `
-          + `onchange="setAround(this.checked)" />the other way round, `
-          + `${run.alt.km.toFixed(1)} km</label>`;
+          + `onchange="setAround(this.checked)" />`
+          + `${th('index.routeOption', { route: th('index.routeAround'), km: run.alt.km.toFixed(1) })}</label>`;
       } else if (run.drawn || run.ways.length) {
         /* The drawn way and the shortest differ (drawnGraph): named by the stops one calls at
            and the other does not, or by the track where both call at the same ones. */
         const stopsOn = p => new Set([...pathStations(p.gids)].filter(isStop));
         const only = (p, q) => { const o = stopsOn(q); return [...stopsOn(p)].filter(s => !o.has(s)); };
+        // Text: tt's output, escaped in opt.
         const names = ids => (ids.length > 2
-          ? `${ids.slice(0, 2).map(stName).join(', ')} and ${ids.length - 2} more`
-          : ids.map(stName).join(' and '));
+          ? tt('index.stopsAndMore', { stops: tSeries(ids.slice(0, 2).map(stName)), n: ids.length - 2 })
+          : tList(ids.map(stName)));
         const main = run.drawn || run.short;
         const viaD = run.drawn ? only(run.drawn, run.short) : [];
         const viaS = run.drawn ? only(run.short, run.drawn) : [];
         const opt = (key, on, text, km) => `<label style="display:block"><input type="radio" `
           + `name="route" ${on ? 'checked' : ''} onchange="setRoute('${esc(key)}')" />`
-          + `${esc(text)}, ${km.toFixed(1)} km</label>`;
+          + `${th('index.routeOption', { route: esc(text), km: km.toFixed(1) })}</label>`;
         h += opt('drawn', !run.around && !run.direct && !run.via,
-                 viaD.length ? `via ${names(viaD)}` : run.drawn ? 'by the track drawn'
-                   : 'the short way', main.km)
+                 viaD.length ? tt('index.routeVia', { stops: names(viaD) })
+                   : tt(run.drawn ? 'index.routeDrawn' : 'index.routeShort'), main.km)
           + (run.drawn ? opt('direct', run.direct,
-                viaS.length ? `via ${names(viaS)}` : viaD.length ? `not via ${names(viaD)}`
-                  : 'by the other track', run.short.km) : '')
+                viaS.length ? tt('index.routeVia', { stops: names(viaS) })
+                  : viaD.length ? tt('index.routeNotVia', { stops: names(viaD) })
+                  : tt('index.routeOther'), run.short.km) : '')
           + run.ways.map(w => opt(`via:${w.key}`, run.via === w,
-                stName(w.ch.u) === stName(w.ch.v) ? `by the other track at ${stName(w.ch.u)}`
-                  : `by the other track between ${stName(w.ch.u)} and ${stName(w.ch.v)}`,
+                stName(w.ch.u) === stName(w.ch.v) ? tt('index.routeOtherAt', { stop: stName(w.ch.u) })
+                  : tt('index.routeOtherBetween', { a: stName(w.ch.u), b: stName(w.ch.v) }),
                 w.p.km)).join('')
-          + (run.alt ? opt('around', run.around, 'the other way round', run.alt.km) : '');
+          + (run.alt ? opt('around', run.around, tt('index.routeAround'), run.alt.km) : '');
       }
       h += `<div class="btnrow"><input type="date" id="ridedate" `
         + `value="${esc(LAST_DATE)}" />`
-        + `<button class="act go" onclick="commitRide()">Add ride</button>`
-        + `<button class="act" onclick="clearPick()">clear</button></div>`;
+        + `<button class="act go" onclick="commitRide()">${th('index.addRide')}</button>`
+        + `<button class="act" onclick="clearPick()">${th('index.clear')}</button></div>`;
     }
     h += `</div>`;
   }
@@ -7586,20 +8096,6 @@ function setRoute(r) {
   paintSelection();
 }
 
-function wholeRide(line, date) {
-  const ends = line.display.length ? line.display : line.sections.map(s => s[0]);
-  return newRide(line.id, ends[0], ends[ends.length - 1], date || '', { whole: true });
-}
-
-function rideWhole(lineId) {
-  const line = LINE_BY_ID.get(lineId);
-  if (!line) return;
-  addRides([wholeRide(line)], `Added all of ${lineName(line)}`);
-  PICK = { from: null, to: null, around: false };
-  render();
-  paintSelection();
-}
-
 function commitRide() {
   const run = pickedRun();
   if (!run || !run.p || PICK.from === PICK.to) return;
@@ -7610,7 +8106,7 @@ function commitRide() {
     // One trip of two legs, back to back: trips() groups them by the shared junction.
     const rides = run.legs.map(l => newRide(l.line.id, l.from, l.to, LAST_DATE,
                                             { cuts: l.cuts }));
-    addRides(rides, `Added ${rides.map(rideLabel).join(' and ')}`);
+    addRides(rides, () => tt('index.undoAdded', { ride: tList(rides.map(rideLabel)) }));
     showStation(arrived);
     return;
   }
@@ -7771,9 +8267,10 @@ function search(raw) {
   }
   // Countries by name, loaded or not: a way to one whose lines are not in yet.
   if (!want) {
+    // By the English name and by the one shown (日本 for Japan in Japanese).
     for (const [cc, r] of Object.entries(REGIONS)) {
-      const n = norm(r.name);
-      const sc = score(q, n, '', n);
+      const n = norm(r.name), shown = norm(regionName(cc));
+      const sc = score(q, n, shown === n ? '' : shown, `${n} ${shown}`);
       if (sc) out.push({ kind: 'country', cc, r, sc, w: Infinity });
     }
   }
@@ -7806,25 +8303,25 @@ function runSearch() {
   const el = document.getElementById('results');
   if (!hits.length) { el.innerHTML = ''; return; }
   el.innerHTML = hits.map(h => h.kind === 'country'
-    ? `<div class="hit" onclick="pickHit('country','${h.cc}')">`
-      + `<div class="t">${esc(h.r.name)}</div>`
-      + `<div class="s">country${hasTotal(h.cc)
-        ? ` · ${Math.round(h.r.km).toLocaleString()} km` : ''}</div></div>`
+    ? `<div class="hit" onclick="pickHit('country', ${jsArg(h.cc)})">`
+      + `<div class="t">${esc(regionName(h.cc))}</div>`
+      + `<div class="s">${th('index.hitCountry')}${hasTotal(h.cc)
+        ? ` · ${th('common.km', { km: Math.round(h.r.km).toLocaleString() })}` : ''}</div></div>`
     : h.kind === 'line'
-    ? `<div class="hit" onclick="pickHit('line','${h.l.id}')">`
+    ? `<div class="hit" onclick="pickHit('line', ${jsArg(h.l.id)})">`
       + `<div class="t"><span class="bar" style="background:${lineColour(h.l)}"></span>`
       + `${esc(lineName(h.l))}</div>`
-      + `<div class="s">${hitType(h.l)}${esc(h.l.opShown || opName(h.l))} · `
-      + `${h.l.km.toFixed(0)} km${h.l.service ? ' · named train' : ''}</div></div>`
+      + `<div class="s">${hitType(h.l)}${esc(h.l.opShown === NO_OPERATOR ? opLabel(NO_OPERATOR) : (h.l.opShown || opName(h.l)))} · `
+      + `${th('common.km', { km: h.l.km.toFixed(0) })}${h.l.service ? ` · ${th('index.noteNamedTrain')}` : ''}</div></div>`
     : h.kind === 'op'
-    ? `<div class="hit" onclick="pickHit('op','${h.i}')">`
+    ? `<div class="hit" onclick="pickHit('op', ${jsArg(h.i)})">`
       + `<div class="t">${opLogo(h.o.key) ? `<img class="oplogo" src="${esc(opLogo(h.o.key))}" alt="" />` : ''}`
       + `${esc(opLabel(h.o.key))}</div>`
-      + `<div class="s">operator · ${h.o.lines.length} line${h.o.lines.length === 1 ? '' : 's'}`
-      + ` · ${Math.round(h.o.km).toLocaleString()} km</div></div>`
-    : `<div class="hit" onclick="pickHit('station','${h.id}')">`
+      + `<div class="s">${th('index.hitOperator')} · ${th('common.lineCount', { n: h.o.lines.length })}`
+      + ` · ${th('common.km', { km: Math.round(h.o.km).toLocaleString() })}</div></div>`
+    : `<div class="hit" onclick="pickHit('station', ${jsArg(h.id)})">`
       + `<div class="t">${esc(LANG === 'local' ? (h.s.n || h.s.e) : (h.s.e || translit(h.s.n, h.s.region)))}</div>`
-      + `<div class="s">station · ${h.w} line${h.w === 1 ? '' : 's'}</div></div>`).join('');
+      + `<div class="s">${th('index.hitStation')} · ${th('common.lineCount', { n: h.w })}</div></div>`).join('');
 }
 
 /* A HIT FROM THE INDEX WHOSE COUNTRY IS NOT LOADED: load that country, then open the hit as
@@ -7895,18 +8392,22 @@ function importRides(input) {
   rd.onload = () => {
     try {
       const parsed = JSON.parse(rd.result);
-      const incoming = parsed.rides || [];
-      if (!Array.isArray(incoming)) throw new Error('no rides array');
+      if (!parsed || typeof parsed !== 'object') throw new Error('not an object');
+      if (!Array.isArray(parsed.rides || [])) throw new Error('no rides array');
+      // Every field checked, ids made safe, a ride listed twice kept once (cleanRides).
+      const count = {};
+      const incoming = cleanRides(parsed.rides, count);
+      // Files from before regions existed say the region once, at the top, or not at all.
+      const fileRegion = typeof parsed.region === 'string' && REGION_RE.test(parsed.region)
+        ? parsed.region : 'jp';
       // Merged by id, not replaced: importing a file from another device should add to what
       // is here rather than silently discard it.
       const have = new Set(RIDES.map(r => r.id));
       const fresh = [];
-      for (const r of incoming) {
-        if (!r || !r.line || !r.from || !r.to) continue;
-        if (r.id && have.has(r.id)) continue;
-        const ride = { ...r, id: r.id || ('r' + Math.random().toString(36).slice(2, 9)) };
-        // Files from before regions existed say the region once, at the top, or not at all.
-        ride.region = r.region || parsed.region || 'jp';
+      for (const ride of incoming) {
+        if (have.has(ride.id)) continue;
+        have.add(ride.id);
+        if (!ride.region) ride.region = fileRegion;
         // A file exported before a rebuild names stations and lines by their old ids.
         if (LOADED.has(ride.region)) migrateRide(ride);
         else prefetchRidden([ride]);
@@ -7920,18 +8421,18 @@ function importRides(input) {
       const added = fresh.length;
       // Stars are added to the ones here; a list's dragged order only where this one has none.
       if (Array.isArray(parsed.stars)) {
-        STARS = [...new Set([...STARS, ...parsed.stars.filter(k => typeof k === 'string')])];
+        STARS = cleanStars([...STARS, ...cleanStars(parsed.stars)]);
         saveStars();
       }
       if (parsed.orders && typeof parsed.orders === 'object') {
-        for (const [k, v] of Object.entries(parsed.orders))
-          if (!ORDERS[k] && Array.isArray(v)) ORDERS[k] = v.filter(x => typeof x === 'string');
+        for (const [k, v] of Object.entries(cleanOrders(parsed.orders))) if (!ORDERS[k]) ORDERS[k] = v;
         saveOrders();
       }
-      addRides(fresh, `Imported ${added} ride${added === 1 ? '' : 's'}`);
-      alert(`Imported ${added} ride${added === 1 ? '' : 's'}.`);
+      addRides(fresh, () => tt('index.undoImported', { n: added }));
+      alert(tSentences([tt('index.imported', { n: added }),
+                        count.bad ? tt('index.importedBad', { n: count.bad }) : '']));
     } catch (e) {
-      alert('That file does not look like a noritetsu export.');
+      alert(tt('index.importFailed'));
     }
     input.value = '';
   };
@@ -8260,8 +8761,8 @@ function openTrackLines(ids, owner) {
 
 function renderPick(el) {
   const lines = VIEW.ids.map(id => LINE_BY_ID.get(id)).filter(Boolean).sort(lineOrder);
-  let h = `<div class="btnrow"><button class="act" onclick="goHome()">← back</button></div>`
-    + `<h2 class="sec">${lines.length} lines run over this track</h2>`;
+  let h = `<div class="btnrow"><button class="act" onclick="goHome()">${th('index.back')}</button></div>`
+    + `<h2 class="sec">${th('index.pickHead', { n: lines.length })}</h2>`;
   const frac = creditRanges();
   for (const l of lines) h += lineRow(l, lineKm(l, frac), { operator: true });
   el.innerHTML = h;
@@ -8285,8 +8786,8 @@ function showHover(e) {
     `<span class="pl" style="border-left-color:${lineColour(l)}">${esc(lineName(l))}</span>`
   ).join('');
   const more = lines.length > 3
-    ? `<div class="more">and ${lines.length - 3} more</div>` : '';
-  const none = lines.length ? '' : '<div class="more">no line stops here</div>';
+    ? `<div class="more">${th('common.andMore', { n: lines.length - 3 })}</div>` : '';
+  const none = lines.length ? '' : `<div class="more">${th('index.hoverNoLine')}</div>`;
   hoverPop.setLngLat(f.geometry.coordinates)
     .setHTML(`<b>${esc(stName(id))}</b>${alt}${top}${more}${none}`)
     .addTo(map);
@@ -8344,12 +8845,12 @@ rideLoadNote();
 bootUi();
 render();
 // Countries load from startRegions once the map is up, and then as the camera moves.
-REGIONS_READY.then(() => {
-  render();                  // the headline can name the country now
+REGIONS_READY.then(() => render());   // the headline can name the country now
+// Worded once the messages are in too.
+Promise.all([REGIONS_READY, I18N_READY]).then(() => {
   if (!Object.keys(REGIONS).length) {
     document.getElementById('panel-body').innerHTML = `<p class="muted" style="margin-top:14px">`
-      + `Could not load regions.json, so no country knows where it is. Run `
-      + `tools/build_regions.py.</p>`;
+      + `${th('index.regionsFailed')}</p>`;
   }
 });
 </script>

@@ -12,8 +12,9 @@ there. This measures it by geometry instead: for every section S, every other se
 same kind of rail (kind_family: metro with metro, rail with rail) and not one high-speed and
 the other conventional, the stretches of S lying within ALONG_M of T. The app counts S ridden
 on its own line when a ride's sections run alongside nearly all of it (ALONG_SHARE in
-index.html), and only on its own line: the owner track under S gets nothing more than the ride
-gave it, so country and operator totals do not move.
+index.html). Country, operator and leaderboard totals count it too (index.html unionDone), so
+a country whose every line reads 100% reads 100% itself: riding the NYC 1 train counts the 2's
+express track beside it (Anita, 2026-12-02).
 
 along.json: {"region", "scale": SCALE, "d": ALONG_M, "along": {S: [[T, a, b], ...]}} with a, b
 the stretch of S (fractions in SCALE units) within ALONG_M of T. Only stretches of at least

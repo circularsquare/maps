@@ -27,7 +27,7 @@
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const API = LOCAL ? 'http://127.0.0.1:8083/noritetsu/' : 'https://market.anita.garden/noritetsu/';
   const AUTH_KEY = 'noritetsu.auth.v1';     // {token, account}
-  const SYNC_KEY = 'noritetsu.sync.v1';     // {acct, rev, deleted: [{id, at}]}
+  const SYNC_KEY = 'noritetsu.sync.v1';     // {acct, rev, deleted: [{id, at}], owner, dirty}
   const PUSH_DELAY_MS = 5000;
   const DELETED_KEEP_MS = 365 * 24 * 3600 * 1000;
   const DELETED_MAX = 20000;
@@ -39,11 +39,34 @@
   };
 
   let CFG = null;                           // GET config; null until it answers, or if it cannot
-  let AUTH = lsGet(AUTH_KEY);
-  if (!AUTH || !AUTH.token) AUTH = null;
-  let SYNC = lsGet(SYNC_KEY) || {};
-  if (!Array.isArray(SYNC.deleted)) SYNC.deleted = [];
+  const readAuth = () => { const a = lsGet(AUTH_KEY); return a && typeof a.token === 'string' && a.token ? a : null; };
+  let AUTH = readAuth();
+  /* What this browser knows about its last sync with an account:
+     - acct, rev: the account signed in here and the server copy last merged with.
+     - owner: the account the rides in this browser last synced with. Unlike acct it is kept
+       through signing out and an expired sign-in, so when a different account signs in here
+       it is asked about the rides first (code review 2026-12-02, B1/S5).
+     - dirty: a change here has not reached the account yet. Only a save that went through
+       clears it, so signing out does not clear rides that only this browser has (B2). */
+  function readSync() {
+    const s = lsGet(SYNC_KEY);
+    const out = s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+    if (!Array.isArray(out.deleted)) out.deleted = [];
+    // Saved before `owner` existed: the account it was syncing with is the owner.
+    if (out.owner === undefined && out.acct) out.owner = out.acct;
+    return out;
+  }
+  let SYNC = readSync();
   const saveSync = () => lsSet(SYNC_KEY, SYNC);
+  let EDITS = 0;            // changes made in this tab, so a save knows whether it sent the latest
+  function markDirty() {
+    EDITS++;
+    if (!SYNC.dirty) { SYNC.dirty = true; saveSync(); }
+  }
+  // After a save (or a merge with nothing to send) that held every change up to edit n.
+  function markSaved(n) {
+    if (EDITS === n && SYNC.dirty) { SYNC.dirty = false; saveSync(); }
+  }
 
   const signedIn = () => !!(AUTH && AUTH.token);
   const viewOnly = () => !!window.VIEW_ONLY;
@@ -62,14 +85,15 @@
       r = await fetch(API + path, { method, headers,
                                     body: body === undefined ? undefined : JSON.stringify(body) });
     } catch (e) {
-      const err = new Error('Could not reach the server.');
+      const err = new Error(tt('account.unreachable'));
       err.status = 0;
       throw err;
     }
     let j = null;
     if (r.status !== 204) { try { j = await r.json(); } catch (e) { } }
     if (!r.ok) {
-      const err = new Error((j && j.error) || `The server answered ${r.status}.`);
+      // The server's own words as it wrote them (they are not translated).
+      const err = new Error((j && j.error) || tt('account.serverError', { status: r.status }));
       err.status = r.status;
       err.body = j || {};
       // A dead token means signed out; a wrong current password (keep401) does not.
@@ -83,9 +107,12 @@
     AUTH = { token: j.token, account: j.account };
     lsSet(AUTH_KEY, AUTH);
   }
+  // Signed out from here, the rides staying as they are (owner and dirty kept).
   function tokenGone() {
     AUTH = null;
     lsSet(AUTH_KEY, null);
+    clearTimeout(TIMER);
+    TIMER = null;
     SYNC.acct = null;
     SYNC.rev = 0;
     saveSync();
@@ -141,8 +168,8 @@
     // Deleted: both lists; a plain string (no time) deletes whatever its ride's time.
     const del = new Map();
     for (const d of [...(L.deleted || []), ...(Array.isArray(S.deleted) ? S.deleted : [])]) {
-      const id = typeof d === 'string' ? d : d && d.id;
-      if (!id) continue;
+      const id = typeof d === 'string' ? d : d && typeof d.id === 'string' ? d.id : null;
+      if (!id || id.length > 200) continue;
       const at = typeof d === 'string' ? Infinity : Date.parse(d.at || '') || Infinity;
       if (!del.has(id) || at > del.get(id)) del.set(id, at);
     }
@@ -150,8 +177,8 @@
     for (const [id, at] of del) if (at !== Infinity && at < cutoff) del.delete(id);
     const byId = new Map(L.rides.map(r => [r.id, r]));
     const fromServer = [];
-    for (const r of Array.isArray(S.rides) ? S.rides : []) {
-      if (!r || !r.id || !r.line || !r.from || !r.to) continue;
+    // The account's rides are cleaned as an imported file's are (index.html cleanRides).
+    for (const r of cleanRides(S.rides)) {
       const here = byId.get(r.id);
       if (!here) { byId.set(r.id, r); fromServer.push(r); }
       else if (rideTime(r) > rideTime(here)) byId.set(r.id, r);
@@ -166,9 +193,8 @@
     }
     const deleted = [...del].map(([id, at]) => (at === Infinity ? id : { id, at: new Date(at).toISOString() }))
       .slice(-DELETED_MAX);
-    const stars = [...new Set([...L.stars, ...(Array.isArray(S.stars) ? S.stars : [])
-      .filter(k => typeof k === 'string')])];
-    const orders = { ...(S.orders && typeof S.orders === 'object' ? S.orders : {}), ...L.orders };
+    const stars = cleanStars([...L.stars, ...cleanStars(S.stars)]);
+    const orders = { ...cleanOrders(S.orders), ...L.orders };
     return { v: 1, rides, stars, orders, deleted };
   }
   const canon = d => JSON.stringify(d ? { r: d.rides || [], s: d.stars || [], o: d.orders || {},
@@ -181,9 +207,9 @@
     SYNC.deleted = (D.deleted || []).slice();
     saveSync();
     if (canon(D) === before) return;
-    RIDES = clean(D.rides || []);
-    STARS = (D.stars || []).slice();
-    ORDERS = { ...(D.orders || {}) };
+    RIDES = cleanRides(clean(D.rides || []));
+    STARS = cleanStars(D.stars);
+    ORDERS = cleanOrders(D.orders);
     UNDO.length = 0;                       // an undo from before would put back the old list
     EDITING = null;
     // The ridden lines' geometry, beside their countries' data (index.html prefetchRidden).
@@ -228,10 +254,17 @@
 
   // ------------------------------------------------------------------ syncing
 
-  let STATUS = '';          // '', 'saving', 'saved', or a sentence saying what went wrong
+  // '', 'saving', 'saved', or a function giving the sentence saying what went wrong (worded
+  // when shown, so it follows a language switch).
+  let STATUS = '';
   let SHOWN_ERR = '';       // the 413/503/507 error said once, until a save goes through
   let TIMER = null;
   let QUEUE = Promise.resolve();
+
+  // Text kept for later (a question, a line under the forms): a function words it when drawn.
+  const txt = x => (typeof x === 'function' ? x() : x);
+  // "Not saved to your account." and why: the server's own words, or ours.
+  const notSaved = reason => () => tt('account.notSaved', { reason });
 
   function setStatus(s) {
     STATUS = s;
@@ -241,8 +274,7 @@
   // One sync at a time, in order.
   function run(fn) {
     QUEUE = QUEUE.then(fn).catch(e => {
-      setStatus(e.status === 0 ? 'Not saved to your account: the server could not be reached.'
-        : `Not saved to your account: ${e.message}`);
+      setStatus(e.status === 0 ? () => tt('account.notSavedOffline') : notSaved(e.message));
     });
     return QUEUE;
   }
@@ -253,11 +285,18 @@
     TIMER = setTimeout(() => { TIMER = null; run(push); }, PUSH_DELAY_MS);
   }
 
-  async function put(baseRev, data) {
+  const isEmpty = d => !(d.rides || []).length && !(d.stars || []).length
+    && !Object.keys(d.orders || {}).length && !(d.deleted || []).length;
+
+  // `n`: the edit count the data was taken at (markSaved).
+  async function put(baseRev, data, n) {
+    // An account never saved holds nothing worth an empty first copy (code review B1).
+    if (!baseRev && isEmpty(data)) { markSaved(n); setStatus('saved'); return; }
     const stats = await statsBlob();
     const r = await api('PUT', 'rides', { baseRev, data, ...(stats ? { stats } : {}) });
     SYNC.rev = r.rev;
     saveSync();
+    markSaved(n);
     BOARDS.at = 0;                         // the boards may have moved with these numbers
     SHOWN_ERR = '';
     setStatus('saved');
@@ -266,14 +305,15 @@
   async function push() {
     if (!syncOn()) return;
     if (SYNC.acct !== acct().id) return pull();
+    const n = EDITS;
     try {
-      await put(SYNC.rev || 0, localSet());
+      await put(SYNC.rev || 0, localSet(), n);
     } catch (e) {
       if (e.status === 409) return pull();
       if ([413, 503, 507].includes(e.status)) {
         // Said once; the rides stay here and the next change tries again.
-        if (SHOWN_ERR !== e.message) { SHOWN_ERR = e.message; alert(`Not saved to your account: ${e.message}`); }
-        setStatus(`Not saved to your account: ${e.message}`);
+        if (SHOWN_ERR !== e.message) { SHOWN_ERR = e.message; alert(notSaved(e.message)()); }
+        setStatus(notSaved(e.message));
         return;
       }
       throw e;
@@ -287,40 +327,79 @@
     for (let i = 0; i < 3; i++) {
       const s = await api('GET', 'rides');
       if (!syncOn()) return;
-      const server = s.data || null;
+      const server = s.data && typeof s.data === 'object' ? s.data : null;
       const id = acct().id;
-      const firstHere = SYNC.acct !== id;
-      if (firstHere && s.rev > 0 && server) {
-        const on = new Set((server.rides || []).map(r => r.id));
+      /* RIDES HERE THAT THIS ACCOUNT HAS NOT SYNCED WITH (code review B1/S5): they may be
+         someone else's on a shared computer, or this person's from before they signed in.
+         Asked every time a different account (or one not known) signs in over rides here,
+         whether or not the account has ever saved. */
+      if (SYNC.owner !== id && RIDES.length) {
+        const theirs = cleanRides(server && server.rides);
+        const on = new Set(theirs.map(r => r.id));
         const extra = RIDES.filter(r => !on.has(r.id)).length;
         if (extra) {
-          const add = await ask(`Add the ${extra.toLocaleString()} ride${extra === 1 ? '' : 's'} in this browser to your account?`,
-                                'add', 'don’t add');
-          if (!syncOn() || acct().id !== id) return;
-          if (!add) {
-            SYNC = { acct: id, rev: s.rev, deleted: [] };
-            applyLocal({ v: 1, rides: server.rides || [], stars: server.stars || [],
-                         orders: server.orders || {}, deleted: server.deleted || [] });
+          const choice = await askAboutHere(extra, theirs.length > 0);
+          // Dropped unanswered: nothing changes, and the next sync asks again.
+          if (choice === 'drop' || !syncOn() || acct().id !== id) return;
+          if (choice === 'signout') { tokenGone(); closeBox(); return; }
+          if (choice === 'replace') {
+            // Only offered when the account has rides: an empty copy never replaces these.
+            SYNC = { acct: id, rev: s.rev, deleted: [], owner: id, dirty: false };
+            applyLocal({ v: 1, rides: theirs, stars: server.stars, orders: server.orders,
+                         deleted: Array.isArray(server.deleted) ? server.deleted : [] });
+            SYNC.dirty = false;
             saveSync();
             setStatus('saved');
             return;
           }
         }
+        // Another account's deleted rides mean nothing to this one.
+        if (SYNC.owner) SYNC.deleted = [];
       }
+      const n = EDITS;
       const merged = merge(localSet(), server);
       applyLocal(merged);
       SYNC.acct = id;
+      SYNC.owner = id;
       SYNC.rev = s.rev;
       saveSync();
-      if (canon(merged) === canon(server)) { setStatus('saved'); return; }
+      if (canon(merged) === canon(server)) { markSaved(n); setStatus('saved'); return; }
       try {
-        await put(s.rev, merged);
+        await put(s.rev, merged, n);
         return;
       } catch (e) {
         if (e.status !== 409) throw e;
       }
     }
-    setStatus('Not saved to your account: another device was saving at the same time.');
+    setStatus(() => tt('account.notSavedConflict'));
+  }
+
+  /* The question when an account signs in over rides it has not synced with. 'add' merges
+     them in; 'replace' takes the account's rides instead, after saying plainly that these
+     will be removed and offering an export; 'signout' leaves everything as it was. An
+     account with no rides is never offered 'replace'. */
+  async function askAboutHere(extra, accountHasRides) {
+    const n = { n: extra };
+    if (!accountHasRides) {
+      const c = await askMany(() => tt('account.askEmptyAccount', n),
+                              ['account.askEmptyAdd', 'account.askEmptySignOut']);
+      return c === 0 ? 'add' : c === 1 ? 'signout' : 'drop';
+    }
+    for (;;) {
+      const c = await askMany(() => tt('account.askAddHere', n),
+                              ['account.askAddHereAdd', 'account.askAddHereSkip', 'account.askAddHereSignOut']);
+      if (c === 0) return 'add';
+      if (c === 2) return 'signout';
+      if (c !== 1) return 'drop';
+      for (;;) {
+        const d = await askMany(() => tt('account.askRemoveHere', n),
+                                ['account.askRemoveExport', 'account.askRemoveConfirm', 'account.askRemoveBack']);
+        if (d === 0) { exportRides(); continue; }
+        if (d === 1) return 'replace';
+        if (d !== 2) return 'drop';
+        break;
+      }
+    }
   }
 
   // ------------------------------------------------------------------ hooks into the page
@@ -331,8 +410,9 @@
 
   let BOX = null;           // null, 'account' or 'share'
   let FORM = 'login';       // signed out: 'login', 'register' or 'forgot'
-  let MSG = '';             // a line under the forms: what happened
-  let ASK = null;           // {q, yes, no, done}: a question in the box
+  let MSG = '';             // a line under the forms: what happened (the server's text, or a function: txt)
+  let ASK = null;           // {q, opts, done}: a question (a function: txt) in the box, its buttons'
+                            // message keys, answered by a button's index
   let PANEL = null;         // signed in: null (the account), 'password' or 'delete'
   let EMAIL_DRAFT = null;   // a recovery email the server refused, kept for the retry
   let GIS = null, GIS_INIT = false;
@@ -368,17 +448,23 @@
     else openAccount();
   }
 
-  function ask(q, yes, no) {
+  /* `q` is a function giving the question, `opts` the buttons' message keys, so both are worded
+     when drawn. Resolves with the index of the button pressed; the first is the main one. A question
+     still open when another is asked is dropped with -1, which every caller takes as "do
+     nothing". */
+  function askMany(q, opts) {
     return new Promise(done => {
-      ASK = { q, yes, no, done };
+      if (ASK) ASK.done(-1);
+      ASK = { q, opts, done };
       if (!BOX) BOX = 'account';
       drawBox();
     });
   }
-  function answer(v) {
+  const ask = (q, yes, no) => askMany(q, [yes, no]).then(i => (i < 0 ? null : i === 0));
+  function answer(i) {
     const a = ASK;
     ASK = null;
-    if (a) a.done(v);
+    if (a) a.done(i);
     drawBox();
   }
 
@@ -391,79 +477,80 @@
     const b = boxEl();
     let h = '';
     if (ASK) {
-      h = `<p>${esc(ASK.q)}</p><div class="btnrow">`
-        + `<button class="act go" onclick="NT.answer(true)">${esc(ASK.yes)}</button>`
-        + `<button class="act" onclick="NT.answer(false)">${esc(ASK.no)}</button></div>`;
+      h = `<p>${esc(txt(ASK.q))}</p><div class="btnrow">`
+        + ASK.opts.map((o, i) => `<button class="act${i ? '' : ' go'}" onclick="NT.answer(${i})">${th(o)}</button>`).join('')
+        + `</div>`;
       b.innerHTML = h;
       return;
     }
-    const title = BOX === 'share' ? 'Share link' : PANEL === 'password' ? 'Change password'
-      : PANEL === 'delete' ? 'Delete account' : signedIn() ? 'Account' : 'Sign in';
+    const title = BOX === 'share' ? th('account.titleShare') : PANEL === 'password' ? th('account.titlePassword')
+      : PANEL === 'delete' ? th('account.titleDelete') : signedIn() ? th('account.titleAccount') : th('account.titleSignIn');
     h = `<div class="ahead"><span>${title}</span>`
-      + `<button class="aclose" title="Close" onclick="NT.close()">&#10005;</button></div>`;
+      + `<button class="aclose" title="${th('common.closeTitle')}" onclick="NT.close()">&#10005;</button></div>`;
     if (BOX === 'share') h += shareHtml();
     else if (signedIn()) h += PANEL === 'password' ? passwordHtml() : PANEL === 'delete' ? deleteHtml() : accountHtml();
     else h += signInHtml();
-    h += MSG ? `<p class="msg">${esc(MSG)}</p>` : '';
+    h += MSG ? `<p class="msg">${esc(txt(MSG))}</p>` : '';
     b.innerHTML = h;
     const g = document.getElementById('gsi');
     if (g) drawGoogle(g);
   }
 
   function signInHtml() {
-    if (!CFG || !CFG.signIn) return `<p>Signing in is not available right now.</p>`;
+    if (!CFG || !CFG.signIn) return `<p>${th('account.signInOff')}</p>`;
     let h = '';
     if (CFG.googleClientId) h += `<div id="gsi" class="gsi"></div>`;
     if (CFG.dev) {
+      // i18n-ignore: the local dev server's own field, never on the public page
       h += `<div class="row"><input class="fld" id="nt-dev" placeholder="made-up id (dev server)" />`
-        + `<button class="act" onclick="NT.devSignIn()">sign in</button></div>`;
+        + `<button class="act" onclick="NT.devSignIn()">${th('account.signIn')}</button></div>`;
     }
     if (CFG.password) {
       if (h) h += `<div class="sec"></div>`;
       if (FORM === 'forgot') {
-        h += `<input class="fld" id="nt-email" type="email" placeholder="recovery email" autocomplete="email" />`
-          + `<div class="btnrow"><button class="act go" onclick="NT.forgot()">send reset link</button>`
-          + `<button class="act" onclick="NT.form('login')">back</button></div>`;
+        h += `<input class="fld" id="nt-email" type="email" placeholder="${th('account.recoveryEmail')}" autocomplete="email" />`
+          + `<div class="btnrow"><button class="act go" onclick="NT.forgot()">${th('account.sendReset')}</button>`
+          + `<button class="act" onclick="NT.form('login')">${th('account.back')}</button></div>`;
       } else {
         const reg = FORM === 'register';
-        h += `<input class="fld" id="nt-user" placeholder="username" autocomplete="username" `
+        h += `<input class="fld" id="nt-user" placeholder="${th('account.username')}" autocomplete="username" `
           + `autocapitalize="none" spellcheck="false" />`
-          + `<input class="fld" id="nt-pass" type="password" placeholder="password" `
+          + `<input class="fld" id="nt-pass" type="password" placeholder="${th('account.password')}" `
           + `autocomplete="${reg ? 'new-password' : 'current-password'}" `
           + `onkeydown="if(event.key==='Enter')NT.${reg ? 'register' : 'login'}()" />`;
         if (reg) {
-          h += `<input class="fld" id="nt-email" type="email" placeholder="recovery email (optional)" autocomplete="email" />`
-            + `<div class="btnrow"><button class="act go" onclick="NT.register()">create account</button>`
-            + `<button class="act" onclick="NT.form('login')">log in instead</button></div>`;
+          h += `<input class="fld" id="nt-email" type="email" placeholder="${th('account.recoveryEmailOptional')}" autocomplete="email" />`
+            + `<div class="btnrow"><button class="act go" onclick="NT.register()">${th('account.createAccount')}</button>`
+            + `<button class="act" onclick="NT.form('login')">${th('account.toSignIn')}</button></div>`;
         } else {
-          h += `<div class="btnrow"><button class="act go" onclick="NT.login()">log in</button>`
-            + `<button class="act" onclick="NT.form('register')">create an account</button>`
-            + `<button class="act" onclick="NT.form('forgot')">forgot password</button></div>`;
+          h += `<div class="btnrow"><button class="act go" onclick="NT.login()">${th('account.signIn')}</button>`
+            + `<button class="act" onclick="NT.form('register')">${th('account.toRegister')}</button>`
+            + `<button class="act" onclick="NT.form('forgot')">${th('account.toForgot')}</button></div>`;
         }
       }
     }
-    h += `<p class="legal"><a href="privacy.html" target="_blank">Privacy</a> &middot; `
-      + `<a href="terms.html" target="_blank">Terms</a></p>`;
+    h += `<p class="legal"><a href="privacy.html" target="_blank">${th('common.privacy')}</a> &middot; `
+      + `<a href="terms.html" target="_blank">${th('common.terms')}</a></p>`;
     return h;
   }
 
   function accountHtml() {
     const a = acct();
-    const who = a.username ? `Signed in as <b>${esc(a.username)}</b>.`
-      : (a.logins || []).includes('google') ? 'Signed in with Google.' : 'Signed in.';
+    const who = a.username ? th('account.signedInAs', { name: `<b>${esc(a.username)}</b>` })
+      : (a.logins || []).includes('google') ? th('account.signedInGoogle') : th('account.signedIn');
     let h = `<p>${who}</p>`;
     if (statusShown()) h += `<p class="muted">${esc(statusText())}</p>`;
     if (isPassword()) {
       h += `<div class="sec"><input class="fld" id="nt-email" type="email" autocomplete="email" `
-        + `placeholder="recovery email" value="${esc(EMAIL_DRAFT ?? (a.pendingEmail || a.email || ''))}" />`
-        + `<input class="fld" id="nt-email-pw" type="password" placeholder="current password" autocomplete="current-password" />`;
-      if (a.pendingEmail) h += `<p class="muted">Confirm your email at ${esc(a.pendingEmail)}.</p>`;
-      h += `<div class="btnrow"><button class="act" onclick="NT.setEmail()">save email</button>`
-        + (a.email || a.pendingEmail ? `<button class="act" onclick="NT.setEmail('')">remove</button>` : '')
-        + `<button class="act" onclick="NT.panel('password')">change password</button></div></div>`;
+        + `placeholder="${th('account.recoveryEmail')}" value="${esc(EMAIL_DRAFT ?? (a.pendingEmail || a.email || ''))}" />`
+        + `<input class="fld" id="nt-email-pw" type="password" placeholder="${th('account.currentPassword')}" autocomplete="current-password" />`;
+      if (a.pendingEmail) h += `<p class="muted">${th('account.confirmEmail', { email: esc(a.pendingEmail) })}</p>`;
+      h += `<div class="btnrow"><button class="act" onclick="NT.setEmail()">${th('account.saveEmail')}</button>`
+        + (a.email || a.pendingEmail ? `<button class="act" onclick="NT.setEmail('')">${th('account.removeEmail')}</button>` : '')
+        + `<button class="act" onclick="NT.panel('password')">${th('account.toPassword')}</button></div></div>`;
     }
-    h += `<div class="sec btnrow"><button class="act" onclick="NT.signOut()">sign out</button>`
-      + `<button class="act del" onclick="NT.panel('delete')">delete account</button></div>`;
+    h += `<div class="sec btnrow"><button class="act" onclick="NT.signOut()">${th('account.signOut')}</button>`
+      + `<button class="act del" onclick="NT.panel('delete')">${th('account.toDelete')}</button></div>`;
     return h;
   }
 
@@ -471,41 +558,41 @@
   // (drawGoogle draws it in #gsi; gisCredential sends what it gives).
   function deleteHtml() {
     const google = (acct().logins || []).includes('google');
-    let h = `<p>Delete your account? Your cloud saved trainsworld games, leaderboard entries and shared networks are deleted too. Local saves will stay.</p>`;
-    if (google) h += `<p>Confirm with Google to delete it.</p><div id="gsi" class="gsi"></div>`;
+    let h = `<p>${th('account.deleteQuestion')}</p>`;
+    if (google) h += `<p>${th('account.deleteGoogle')}</p><div id="gsi" class="gsi"></div>`;
     else if (isPassword()) {
-      h += `<input class="fld" id="nt-delete-pw" type="password" placeholder="current password" autocomplete="current-password" `
+      h += `<input class="fld" id="nt-delete-pw" type="password" placeholder="${th('account.currentPassword')}" autocomplete="current-password" `
         + `onkeydown="if(event.key==='Enter')NT.deleteAccount()" />`;
     }
     h += `<div class="btnrow">`;
-    if (!google) h += `<button class="act del" onclick="NT.deleteAccount()">delete account</button>`;
-    return h + `<button class="act" onclick="NT.panel(null)">keep it</button></div>`;
+    if (!google) h += `<button class="act del" onclick="NT.deleteAccount()">${th('account.deleteConfirm')}</button>`;
+    return h + `<button class="act" onclick="NT.panel(null)">${th('account.deleteKeep')}</button></div>`;
   }
 
   function passwordHtml() {
-    return `<input class="fld" id="nt-old" type="password" placeholder="current password" autocomplete="current-password" />`
-      + `<input class="fld" id="nt-new" type="password" placeholder="new password" autocomplete="new-password" `
+    return `<input class="fld" id="nt-old" type="password" placeholder="${th('account.currentPassword')}" autocomplete="current-password" />`
+      + `<input class="fld" id="nt-new" type="password" placeholder="${th('account.newPassword')}" autocomplete="new-password" `
       + `onkeydown="if(event.key==='Enter')NT.setPassword()" />`
-      + `<div class="btnrow"><button class="act go" onclick="NT.setPassword()">save</button>`
-      + `<button class="act" onclick="NT.panel(null)">back</button></div>`;
+      + `<div class="btnrow"><button class="act go" onclick="NT.setPassword()">${th('account.savePassword')}</button>`
+      + `<button class="act" onclick="NT.panel(null)">${th('account.back')}</button></div>`;
   }
 
   function shareHtml() {
     const a = acct();
     if (!a.share) {
-      return `<p>Sharing is off.</p><div class="btnrow"><button class="act" onclick="NT.newShare()">make a share link</button></div>`;
+      return `<p>${th('account.shareOff')}</p><div class="btnrow"><button class="act" onclick="NT.newShare()">${th('account.makeShare')}</button></div>`;
     }
     return `<input class="fld" readonly value="${esc(shortLink(a.share))}" onclick="this.select()" />`
-      + `<div class="btnrow"><button class="act" onclick="NT.copyShare()">copy link</button>`
-      + `<button class="act" onclick="NT.newShare()">new link</button>`
-      + `<button class="act" onclick="NT.stopShare()">turn off</button></div>`;
+      + `<div class="btnrow"><button class="act" onclick="NT.copyShare()">${th('account.copyLink')}</button>`
+      + `<button class="act" onclick="NT.newShare()">${th('account.newLink')}</button>`
+      + `<button class="act" onclick="NT.stopShare()">${th('account.stopShare')}</button></div>`;
   }
 
   // Only a save under way or one that went wrong is said; a saved state says nothing.
   const statusShown = () => !!STATUS && STATUS !== 'saved';
   function statusText() {
-    if (STATUS === 'saving') return 'Saving…';
-    return STATUS;
+    if (STATUS === 'saving') return tt('account.saving');
+    return txt(STATUS);
   }
 
   function loadGis() {
@@ -527,8 +614,8 @@
     else signIn('signin', { provider: 'google', credential });
   }
   async function drawGoogle(el) {
-    if (!CFG || !CFG.googleClientId) { el.textContent = 'Google sign-in could not load.'; return; }
-    try { await loadGis(); } catch (e) { el.textContent = 'Google sign-in could not load.'; return; }
+    if (!CFG || !CFG.googleClientId) { el.textContent = tt('account.googleFailed'); return; }
+    try { await loadGis(); } catch (e) { el.textContent = tt('account.googleFailed'); return; }
     if (!window.google || !google.accounts || !el.isConnected) return;
     if (!GIS_INIT) {
       // The credential goes straight to the server: it holds the person's email and name.
@@ -589,17 +676,34 @@
     drawBox();
   }
   async function copy(url) {
-    try { await navigator.clipboard.writeText(url); MSG = 'Link copied.'; }
+    try { await navigator.clipboard.writeText(url); MSG = () => tt('account.linkCopied'); }
     catch (e) { MSG = ''; }
   }
 
   async function signOut() {
-    const keep = await ask('Keep this browser’s copy of your rides?', 'keep them', 'clear them');
-    // Anything not yet sent goes first, so signing out loses nothing from the account.
-    if (TIMER) { clearTimeout(TIMER); TIMER = null; await run(push); }
+    let keep = await ask(() => tt('account.askKeep'), 'account.askKeepYes', 'account.askKeepNo');
+    if (keep === null || !signedIn()) return;
+    // Anything not yet sent goes first: a change waiting, or a save that failed earlier.
+    if (TIMER || SYNC.dirty) {
+      clearTimeout(TIMER);
+      TIMER = null;
+      if (syncOn()) await run(push);
+      if (!signedIn()) return;
+    }
+    /* Still not on the account (offline, server busy, out of room): clearing would delete
+       rides that exist only here (code review B2), so not without the chance to export. */
+    while (!keep && SYNC.dirty && (RIDES.length || STARS.length)) {
+      const c = await askMany(() => tt('account.askUnsaved'),
+                              ['account.askUnsavedExport', 'account.askUnsavedClear', 'account.askUnsavedKeep']);
+      if (c < 0 || !signedIn()) return;
+      if (c === 0) { exportRides(); continue; }
+      if (c === 1) break;
+      keep = true;
+    }
     AUTH = null;
     lsSet(AUTH_KEY, null);
-    SYNC = { acct: null, rev: 0, deleted: keep ? SYNC.deleted : [] };
+    SYNC = keep ? { acct: null, rev: 0, deleted: SYNC.deleted, owner: SYNC.owner, dirty: !!SYNC.dirty }
+      : { acct: null, rev: 0, deleted: [], owner: null, dirty: false };
     saveSync();
     STATUS = '';
     if (!keep) {
@@ -630,7 +734,7 @@
       signIn('register', { username: val('nt-user'), password: pass('nt-pass'), ...(email ? { email } : {}) });
     },
     async forgot() {
-      try { const j = await api('POST', 'forgot', { email: val('nt-email') }, { auth: false }); MSG = j.message || 'Link sent.'; }
+      try { const j = await api('POST', 'forgot', { email: val('nt-email') }, { auth: false }); MSG = j.message || (() => tt('account.resetSent')); }
       catch (e) { MSG = e.message; }
       drawBox();
     },
@@ -650,7 +754,7 @@
         const j = await api('PUT', 'password', { old: pass('nt-old'), new: pass('nt-new') }, { keep401: true });
         storeSession(j);
         PANEL = null;
-        MSG = 'Password changed.';
+        MSG = () => tt('account.passwordChanged');
       } catch (e) { MSG = e.message; }
       drawBox();
     },
@@ -712,8 +816,29 @@
       const theme = document.getElementById('theme-btn');
       theme.parentNode.insertBefore(b, theme.nextSibling);
     }
-    b.title = signedIn() ? 'Account' : 'Sign in';
+    b.title = signedIn() ? tt('account.titleAccount') : tt('account.titleSignIn');
   }
+  /* THE TROPHY beside it opens the leaderboards, which used to be a tab and made the tab row
+     too wide. Shown when that tab would have been (the tracker, with a sign-in server); lit
+     while the leaderboards are open. render() calls it. */
+  const TROPHY = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" '
+    + 'stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M4.5 2.5h7v3.5a3.5 3.5 0 01-7 0zM4.5 3.8H2.5c0 2 .8 3.2 2.3 3.4M11.5 3.8h2c0 2-.8 '
+    + '3.2-2.3 3.4M8 9.5v2.5M5.5 13.5h5" /></svg>';
+  window.drawBoardBtn = function () {
+    let b = document.getElementById('boardbtn');
+    if (!(MODE === 'ridden' && !!CFG && !!CFG.signIn)) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'boardbtn';
+      b.innerHTML = TROPHY;
+      b.onclick = () => { goHome(); setHomeTab('board'); openPanel(true); };
+      const anchor = document.getElementById('acctbtn') || document.getElementById('theme-btn');
+      anchor.parentNode.insertBefore(b, anchor.nextSibling);
+    }
+    b.title = tt('account.leaderboards');
+    b.classList.toggle('on', VIEW.kind === 'home' && HOME_TAB === 'board');
+  };
   // Under the trips: only a save that went wrong.
   window.accountFooter = () => (viewOnly() || !statusShown() || STATUS === 'saving' ? ''
     : `<p class="muted" style="margin-top:10px">${esc(statusText())}</p>`);
@@ -740,6 +865,7 @@
 
   function refreshUi() {
     drawIcon();
+    drawBoardBtn();
     if (VIEW.kind === 'home') render();
     if (BOX) drawBox();
   }
@@ -764,9 +890,10 @@
     BOARDS.loading = false;
     if (VIEW.kind === 'home' && HOME_TAB === 'board') render();
   }
+  // The % as the Countries tab writes it (pctLabel's "21.5%", left as a figure).
   const boardValue = (key, v) => (key.startsWith('country_pct_')
     ? `${v < 0.1 ? '<0.1' : v >= 100 ? '100' : (+v).toFixed(1)}%`
-    : `${Math.round(v).toLocaleString()} km`);
+    : th('common.km', { km: Math.round(v).toLocaleString() }));
 
   function boardHtml() {
     if (Date.now() - BOARDS.at > 60000 && !BOARDS.loading) setTimeout(fetchBoards, 0);
@@ -774,19 +901,19 @@
     const ccs = Object.keys(BOARDS.list || {}).filter(k => k.startsWith('country_pct_'))
       .map(k => k.slice(12)).sort((a, b) => regionName(a).localeCompare(regionName(b)));
     let h = `<select class="fld board" onchange="NT.board(this.value)">`
-      + `<option value="total_km"${key === 'total_km' ? ' selected' : ''}>Total km</option>`
-      + (ccs.length ? `<optgroup label="Share of a country">` + ccs.map(cc =>
+      + `<option value="total_km"${key === 'total_km' ? ' selected' : ''}>${th('account.boardTotalKm')}</option>`
+      + (ccs.length ? `<optgroup label="${th('account.boardByCountry')}">` + ccs.map(cc =>
         `<option value="country_pct_${esc(cc)}"${key === `country_pct_${cc}` ? ' selected' : ''}>${esc(regionName(cc))}</option>`
       ).join('') + `</optgroup>` : '')
       + `</select>`;
     const d = BOARDS.data;
     if (!d || d.board !== key) {
-      h += `<p class="muted">${BOARD_MSG ? esc(BOARD_MSG) : 'Loading…'}</p>`;
+      h += `<p class="muted">${BOARD_MSG ? esc(BOARD_MSG) : th('common.loading')}</p>`;
     } else {
-      if (!d.rows || !d.rows.length) h += `<p class="muted">Nobody here yet.</p>`;
+      if (!d.rows || !d.rows.length) h += `<p class="muted">${th('account.boardEmpty')}</p>`;
       const me = d.me;
       const row = (r, mine) => `<div class="brow${mine ? ' me' : ''}"><span class="rk">${r.rank}</span>`
-        + `<span class="nm">${r.p ? `<a href="${esc(location.pathname)}?p=${esc(r.p)}" title="Open their map">${esc(r.name)}</a>` : esc(r.name)}</span>`
+        + `<span class="nm">${r.p ? `<a href="${esc(location.pathname)}?p=${esc(r.p)}" title="${th('account.boardOpenMap')}">${esc(r.name)}</a>` : esc(r.name)}</span>`
         + `<span class="v">${boardValue(key, r.value)}</span></div>`;
       const meIn = me && d.rows.some(r => r.rank === me.rank && r.name === me.name);
       for (const r of d.rows || []) h += row(r, meIn && r.rank === me.rank && r.name === me.name);
@@ -796,13 +923,13 @@
       const b = acct().board || {};
       h += `<div class="optin">`;
       if (!signedIn()) {
-        h += `<div class="btnrow"><button class="act" onclick="NT.open()">sign in to be listed</button></div>`;
+        h += `<div class="btnrow"><button class="act" onclick="NT.open()">${th('account.boardSignIn')}</button></div>`;
       } else if (b.on) {
-        h += `<div class="btnrow"><button class="act" onclick="NT.optOut()">leave the leaderboards</button></div>`;
+        h += `<div class="btnrow"><button class="act" onclick="NT.optOut()">${th('account.boardLeave')}</button></div>`;
       } else if (RIDES.length) {               // nothing to list before a first ride
-        h += `<div class="row"><input class="fld" id="nt-board-name" maxlength="24" placeholder="name to show" `
+        h += `<div class="row"><input class="fld" id="nt-board-name" maxlength="24" placeholder="${th('account.boardName')}" `
           + `value="${esc(b.name || '')}" onkeydown="if(event.key==='Enter')NT.optIn()" />`
-          + `<button class="act" onclick="NT.optIn()">join</button></div>`;
+          + `<button class="act" onclick="NT.optIn()">${th('account.boardJoin')}</button></div>`;
       }
       if (BOARD_MSG && d && d.board === key) h += `<p class="warn">${esc(BOARD_MSG)}</p>`;
       h += `</div>`;
@@ -810,7 +937,7 @@
     return h;
   }
 
-  EXTRA_TABS.push({ key: 'board', label: () => 'Leaderboards', html: boardHtml,
+  EXTRA_TABS.push({ key: 'board', label: () => th('account.leaderboards'), html: boardHtml, icon: true,
                     shown: () => MODE === 'ridden' && !!CFG && !!CFG.signIn });
 
   // ------------------------------------------------------------------ compare
@@ -934,16 +1061,17 @@
 
   function cmpHtml() {
     const { t, m } = cmpStats();
-    const them = CMP.name || 'Theirs';
+    const them = CMP.name ? esc(CMP.name) : th('account.cmpTheirs');
+    const you = th('account.cmpYou');
     const sw = who => `<i class="cmpsw" style="background:${cmpColour(who)}"></i>`;
     let h = `<div class="tabs cmptoggle">`
-      + [['theirs', sw('theirs') + esc(them)], ['mine', sw('mine') + 'You'], ['both', 'Both']].map(([k, l]) =>
+      + [['theirs', sw('theirs') + them], ['mine', sw('mine') + you], ['both', th('account.cmpBoth')]].map(([k, l]) =>
         `<button class="${CMP.show === k ? 'on' : ''}" onclick="NT.compare('${k}')">${l}</button>`).join('')
       + `</div>`;
     const total = s => [...s.byRegion.values()].reduce((x, r) => x + (r.done > 0.001 ? r.done : 0), 0);
-    h += `<div class="cmprow head"><span></span><span>${esc(them)}</span><span>You</span></div>`
-      + `<div class="cmprow"><span>Total</span><span>${Math.round(total(t)).toLocaleString()} km</span>`
-      + `<span>${Math.round(total(m)).toLocaleString()} km</span></div>`;
+    h += `<div class="cmprow head"><span></span><span>${them}</span><span>${you}</span></div>`
+      + `<div class="cmprow"><span>${th('account.cmpTotal')}</span><span>${th('common.km', { km: Math.round(total(t)).toLocaleString() })}</span>`
+      + `<span>${th('common.km', { km: Math.round(total(m)).toLocaleString() })}</span></div>`;
     const ccs = [...new Set([...t.byRegion.keys(), ...m.byRegion.keys()])]
       .map(cc => {
         const a = t.byRegion.get(cc) || { done: 0, total: 0 }, b = m.byRegion.get(cc) || { done: 0, total: 0 };
@@ -953,7 +1081,7 @@
       .sort((x, y) => y.top - x.top);
     const cell = r => {
       const f = Math.min(1, r.done / Math.max(r.total, 0.001));
-      return `<span title="${r.done.toFixed(1)} km">${r.done > 0.001 ? `${pctLabel(f)}%` : ''}</span>`;
+      return `<span title="${th('common.km', { km: r.done.toFixed(1) })}">${r.done > 0.001 ? `${pctLabel(f)}%` : ''}</span>`;
     };
     for (const { cc, a, b } of ccs) {
       h += `<div class="cmprow"><span>${flagHtml(cc)}${esc(regionName(cc))}</span>${cell(a)}${cell(b)}</div>`;
@@ -961,7 +1089,7 @@
     return h;
   }
 
-  EXTRA_TABS.push({ key: 'cmp', label: () => 'Compare', html: cmpHtml, first: true, shown: () => !!CMP });
+  EXTRA_TABS.push({ key: 'cmp', label: () => th('account.cmpTab'), html: cmpHtml, first: true, shown: () => !!CMP });
 
   // Their rides and the reader's, both loaded and migrated, then the Compare tab.
   async function startCompare(theirs, mine, name) {
@@ -974,13 +1102,11 @@
     HOME_TAB = 'cmp';
     afterChange();
   }
-  const ownRides = () => {
-    const d = lsGet(STORE_KEY);
-    return d && Array.isArray(d.rides) ? d.rides : [];
-  };
+  const ownRides = () => cleanRides((lsGet(STORE_KEY) || {}).rides);
 
   // ------------------------------------------------------------------ opening ?p=
 
+  let VIEWBAR = null;       // words the view-only bar of a ?p= link, again on a language switch
   const P = new URLSearchParams(location.search).get('p');
   if (P && !viewOnly()) openPublic(P);
   else if (viewOnly() && window.SHARE_READY) {
@@ -1008,31 +1134,32 @@
       const head = document.getElementById('panel-head');
       head.parentNode.insertBefore(bar, head.nextSibling);
     }
+    // `text` a function, so the bar is worded again on a language switch (VIEWBAR, the hook below).
     const setBar = text => {
-      bar.innerHTML = `${esc(text)} <a href="${esc(location.pathname)}">Open your own map</a>`;
+      VIEWBAR = () => {
+        bar.innerHTML = `${esc(text())} · <a href="${esc(location.pathname)}">${th('share.openOwn')}</a>`;
+      };
+      VIEWBAR();
     };
-    setBar('Shared rides.');
+    setBar(() => tt('share.sharedRides'));
     render();
     (async () => {
       let j;
       try {
         j = await api('GET', `public?p=${encodeURIComponent(id)}`, undefined, { auth: false });
       } catch (e) {
-        setBar(e.status === 404 ? 'This share link has been turned off.' : e.message);
+        setBar(e.status === 404 ? () => tt('account.shareTurnedOff') : () => e.message);
         return;
       }
-      if (j.name) setBar(`${j.name}’s rides.`);
+      if (j.name) setBar(() => tt('account.theirRides', { name: j.name }));
       const d = j.data || {};
-      // `trip` stands in for `added`: one made-up time per trip keeps a journey's legs together.
-      const theirs = (Array.isArray(d.rides) ? d.rides : []).filter(r => r && r.line && r.from && r.to)
-        .map((r, i) => {
-          const o = { ...r, id: r.id || `p${i}`, date: '', note: '',
-                      added: r.trip ? new Date(Date.UTC(2000, 0, 1) + r.trip * 86400000).toISOString() : '' };
-          delete o.trip;
-          return o;
-        });
-      STARS = Array.isArray(d.stars) ? d.stars : [];
-      ORDERS = d.orders && typeof d.orders === 'object' ? d.orders : {};
+      // `trip` stands in for `added` (tripAdded). Every field checked as an import's are.
+      const theirs = cleanRides((Array.isArray(d.rides) ? d.rides : [])
+        .filter(r => r && typeof r === 'object')
+        .map((r, i) => ({ ...r, id: r.id || `p${i}`, date: '', note: '', edited: undefined,
+                          added: tripAdded(r.trip) })));
+      STARS = cleanStars(d.stars);
+      ORDERS = cleanOrders(d.orders);
       await REGIONS_READY;
       const ccs = [...new Set(theirs.flatMap(rideRegions))].filter(cc => REGIONS[cc]);
       await Promise.all(ccs.map(cc => loadRegion(cc).catch(() => null)));
@@ -1056,10 +1183,28 @@
   // ------------------------------------------------------------------ wiring
 
   if (!viewOnly()) {
-    saveRides = function () { noteChanges(); baseSaveRides(); changed(); };
-    saveStars = function () { baseSaveStars(); changed(); };
-    saveOrders = function () { baseSaveOrders(); changed(); };
+    saveRides = function () { noteChanges(); markDirty(); baseSaveRides(); changed(); };
+    saveStars = function () { markDirty(); baseSaveStars(); changed(); };
+    saveOrders = function () { markDirty(); baseSaveOrders(); changed(); };
   }
+
+  /* Another tab wrote (code review B3). index.html has already taken its rides, stars and
+     orders; here the record of the last save follows: what was saved is now what is stored,
+     and the sync record and the sign-in are that tab's. */
+  window.addEventListener('storage', e => {
+    if (viewOnly() || (e.storageArea && e.storageArea !== localStorage)) return;
+    const all = e.key === null;
+    if (all || e.key === STORE_KEY) SNAP = new Map(RIDES.map(r => [r.id, sigOf(r)]));
+    if (all || e.key === SYNC_KEY) SYNC = readSync();
+    if (all || e.key === AUTH_KEY) {
+      const was = AUTH && AUTH.token;
+      AUTH = readAuth();
+      if ((AUTH && AUTH.token) !== was) {
+        if (!AUTH) { clearTimeout(TIMER); TIMER = null; STATUS = ''; }
+        refreshUi();
+      }
+    }
+  });
 
   // Back on the page: another device may have saved since.
   document.addEventListener('visibilitychange', () => {
@@ -1090,8 +1235,8 @@
     #acctbox .aclose { background: none; border: none; color: var(--g8a); font-size: 16px;
       cursor: pointer; padding: 0; line-height: 1; }
     #acctbox .aclose:hover { color: var(--gff); }
-    #modes #acctbtn { display: inline-flex; align-items: center; justify-content: center;
-                      padding: 0 4px; }
+    #modes #acctbtn, #modes #boardbtn { display: inline-flex; align-items: center;
+                      justify-content: center; padding: 0 4px; }
     /* As tall as the text buttons beside it (the row stretches it); 14 px icon + 2 x 4 px +
        the border makes it as wide as it is tall. */
     #modes button { white-space: nowrap; }
@@ -1127,6 +1272,15 @@
 
   // ------------------------------------------------------------------ start
 
+  /* A language switch (index.html i18nApplyAll) words again what this file drew: the icons'
+     titles, the box, the bar of a ?p= link. The leaderboards and Compare tab are the panel's,
+     which render() draws after the hooks. */
+  I18N.hooks.push(() => {
+    drawIcon();
+    drawBoardBtn();
+    if (BOX) drawBox();
+    if (VIEWBAR) VIEWBAR();
+  });
   drawIcon();
   (async () => {
     try { CFG = await api('GET', 'config', undefined, { auth: false }); } catch (e) { CFG = null; }

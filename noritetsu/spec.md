@@ -242,6 +242,83 @@ intracity rides, a country or region inset where several lines are ridden, plus 
 and lay them on one sheet so every scale is legible at once. Print output follows `../posters/`
 conventions (300 DPI, sRGB embedded).
 
+## 10a. Visitor text
+
+What the page says to visitors (labels, buttons, alerts, the privacy and terms pages). Applied
+from the 2026-12-02 text review.
+
+- Words: trip (never journey), ride for one leg, sign in (never log in), display name, stops at
+  (never calls at), around (never round), transferred (never changed trains).
+- Small grey action buttons are lowercase (`close`, `undo`, `remove leg`); bigger buttons are
+  sentence case (`Add ride`, `Export`, `Poster`).
+- No full stops on fragments.
+- Errors say what happened and what to try, with contractions ("Couldn't read this share link.
+  Check that you copied the whole URL.").
+- A button names its object when two actions share a card (`remove leg` beside `delete trip`).
+- Buttons are commands, never past tense.
+- No colon or semicolon doing a dash's job.
+- Anita's general rules are in her global CLAUDE.md, "User-facing text".
+
+## 10b. Languages
+
+The page is in English, Japanese (`ja`), Simplified Chinese (`zh-Hans`) and Traditional Chinese as
+written in Taiwan (`zh-TW`), set up 2026-12-02 on trainworld's model (`../trainworld/docs/localization.md`,
+whose "Writing a message" rules hold here too). Translations are made by AI; the picker's tooltip says so.
+
+**Files**, in `dist/i18n/`:
+
+| File | Holds |
+|---|---|
+| `en.json` | Every English message, the source. Keys `<file>.<name>`: `index.`, `account.`, `share.`, `poster.`, and `common.` for text several files use |
+| `<lang>.json` | A translation; a key it lacks shows the English |
+| `context.json` | One note per key for translators: where it shows, each placeholder with an example |
+| `glossary.json` | The site's terms, their meaning here and one rendering per language |
+
+`tools/deploy.py` copies `en.json` and the translations to the website's `i18n/`; the other two
+stay here. Its preflight runs the check.
+
+**In the code** (the "languages" block at the top of index.html's script):
+
+- `tt(key, values)` gives text, `th(key, values)` HTML: the message's own words escaped, the values
+  put in as given (escape names first with `esc`, or pass links). Both return '' before the messages
+  load; `render()` waits for them (`I18N_READY`).
+- Static elements carry `data-i18n`, `data-i18n-title`, `data-i18n-placeholder`, or
+  `data-i18n-html="key key"` (sentences joined, links from `I18N_HTML`), with the English inline as
+  the text shown before the messages load. `i18nStatic(root)` words a subtree (the poster dialog).
+  An element the script words itself is marked `data-i18n-js`.
+- Text kept for later (an undo label, the trace note) is a function or `{k, v}`, worded when shown,
+  so a change of language rewords it.
+- account.js, share.js and poster.js push a redraw onto `I18N.hooks`; `i18nApplyAll` calls them,
+  re-words the static text and the basemap labels, and renders.
+- Messages are the ICU subset `i18nParse` reads: `{name}`, plurals with `#`, selects (a boolean
+  passed as true or false). Numbers, km and dates are formatted in code and passed as text.
+  `tList` ("a, b and c"; a、b、c), `tSeries` (no "and"), `tSentences` (no space between sentences
+  in Japanese and Chinese), `thenChain` ("a, then b"), `tDate` ("5 April 2024"; the language's own
+  long date), `regionName(cc)` (a country in the reader's language, Intl.DisplayNames). A station's
+  passenger count is Intl's compact form in Japanese and Chinese (270万).
+- Text that looks like visitor text but isn't gets `// i18n-ignore: <why>` on its line or the
+  line above; above a constant it covers the whole constant.
+
+**Never translated**: names from the data (lines, stations, operators; the Names picker switches
+those between English and local), the site's name, privacy.html and terms.html (the English is
+the binding text), rides-format.txt, the server's own error text, the console.
+
+**Choosing a language**: `?lang=` in the address (not remembered), else the picker's choice
+(localStorage `noritetsu.uiLang`), else the first of the browser's languages the page has, else
+English. `?lang=pseudo` wraps every message in ⟦ ⟧ so text still written in the page stands out.
+The picker switches at once, without a reload. `html[lang]` sets the font stack (`--font`): Nunito, then the
+language's rounded face as trainworld uses it (ja Zen Maru Gothic, zh-Hans Hanzi Round, zh-TW Huninn; woff2 slices
+and OFL licences in `dist/fonts/`, shipped by `tools/deploy.py`), then system faces (no Yu Gothic UI). The
+stylesheet is linked only when that language is on (`loadLangFont`), so English downloads no CJK font, and the
+poster waits for it before drawing. Chinese has no synthetic bold. The basemap's place labels follow the language
+(`name:ja`, `name:zh-Hans`, `name:zh-Hant`, falling back to the local name).
+
+**The check**: `node tools/i18n_check.js` (`--list` names each inline string). It fails on a key
+the page files use that en.json lacks, a key listed twice, a message that doesn't parse under the
+page's own parser, a key without a note, and a translation whose placeholders, select options or
+plural categories don't match. It counts the visitor text still inline per file; that count is 0
+(2026-12-02), so a new one is a string to move or mark.
+
 ## 11. Phases
 
 1. **Japan vertical slice.** Extract, model, tiles, map, input modes 2 and 3, percentages by
