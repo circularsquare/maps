@@ -572,21 +572,14 @@ impl TrackApi {
             .iter()
             .map(|x| net.exact_asymmetric(x.0).then(|| net.line_back[x.0 as usize].as_ref().unwrap().stops.clone()))
             .collect();
-        // T-5202: (has picks, picks already gone, platforms that held, places), so stop points already stale before the
-        // edit are never blamed on it
-        type ExactWas = (bool, Vec<u32>, Vec<(u32, u8, u8)>, Vec<(u32, u8, u8)>);
-        let exact_was: Vec<Option<ExactWas>> = lines
+        // T-5202, T-5244: snapshot exact lines' live stop points before sketching (shared with `reroute.rs`),
+        // so stop points already stale before the edit are never blamed on it.
+        let exact_was: Vec<Option<crate::track::world::ExactStopSnap>> = lines
             .iter()
             .map(|x| {
-                let l = x.0;
-                net.line_exact[l as usize].then(|| {
-                    let has_picks = !net.line_picks(l).is_empty();
-                    let gone = if has_picks { net.picks_gone(l) } else { vec![] };
-                    let places = net.line_places(l);
-                    let open = net.line_rules(l).line;
-                    let held = net.line_plats(l).iter().copied().filter(|&p| net.exact_plat_held(p, open, &places)).collect();
-                    (has_picks, gone, held, places)
-                })
+                net.line_exact[x.0 as usize]
+                    .then(|| crate::track::world::ExactStopSnap::capture(net, x.0, net.line_plats(x.0).to_vec(), false, false))
+                    .flatten()
             })
             .collect();
         // T-3647: a line already broken loses nothing here, so it never refuses the edit (it was refusing every
@@ -632,17 +625,13 @@ impl TrackApi {
                     net.check_route(l, &stops, np, once || net.runs_once(l, &stops, np)).is_ok()
                 }
             });
-            // T-4897: an exact line's stored stop points refuse a track edit that would drop or move them.
+            // T-4897, T-5244: an exact line's stored stop points refuse a track edit that would drop or move them.
             if !broken[k] {
-                if let Some((has_picks, was_gone, was_plats, was_places)) = &exact_was[k] {
-                    if *has_picks {
-                        if let Some(&gone) = net.picks_gone(l).iter().find(|g| !was_gone.contains(g)) {
-                            exact_err = Some(Issue::ExactStopInUse { line: l, node: gone });
-                            break;
-                        }
-                    }
+                if let Some(snap) = &exact_was[k] {
                     let now_places = new.as_ref().map(|np| {
-                        let mut out = net.run_places(&stops, np, rules);
+                        let picks = net.line_picks(l);
+                        let fwd_stops = (!picks.is_empty()).then(|| net.way_stops(&stops, np, rules, picks).map(|(fwd, _)| fwd)).flatten();
+                        let mut out = net.run_places(fwd_stops.as_deref().unwrap_or(&stops), np, rules);
                         if !(once || net.runs_once(l, &stops, np)) {
                             if let Some((own, bp)) = back_after(np) {
                                 out.extend(net.run_places(&own, &bp, rules));
@@ -650,31 +639,8 @@ impl TrackApi {
                         }
                         out
                     });
-                    for &x in was_plats {
-                        if !keep && net.anchor_of(x.0).is_none() {
-                            continue;
-                        }
-                        if !net.exact_plat_held(x, open, now_places.as_deref().unwrap_or(&[])) {
-                            exact_err = Some(Issue::ExactStopInUse { line: l, node: x.0 });
-                            break;
-                        }
-                    }
-                    if exact_err.is_some() {
-                        break;
-                    }
-                    for &(st, side, _place) in was_places {
-                        if was_plats.iter().any(|x| x.0 == st && x.1 == side) {
-                            continue;
-                        }
-                        let still_stops = net.node_ok(st)
-                            && net.is_station(st)
-                            && now_places.as_ref().is_some_and(|p| p.iter().any(|x| x.0 == st && x.1 == side));
-                        if !still_stops {
-                            exact_err = Some(Issue::ExactStopInUse { line: l, node: st });
-                            break;
-                        }
-                    }
-                    if exact_err.is_some() {
+                    if let Some(issue) = snap.check(net, now_places.as_deref(), !keep, None) {
+                        exact_err = Some(issue);
                         break;
                     }
                 }

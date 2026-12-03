@@ -24,6 +24,7 @@ mod settle;
 
 pub(crate) use ops::{last_line_mut, merge_dirty, ones_flipped, plats_renamed};
 use ops::{merge_results, op_lines, pairs_as_set, plan_spread_edits, put_at, rates_moved, sets_rates, SPLIT_NONE};
+pub(crate) use reroute::ExactStopSnap;
 use reroute::{lines_using, merge_derived, same_issue};
 pub use settle::{auto_trains, auto_trains_at, clamp_auto, SETTLE_UPDATES};
 pub(crate) use settle::AUTO_SLACK;

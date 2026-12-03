@@ -477,7 +477,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             w.u(v.len() as u64);
             for (j, side) in v {
                 w.u(j as u64);
-                w.u(side as u64);
+                w.u(side.min(2) as u64);
             }
         }
     }

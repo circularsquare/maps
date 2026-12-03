@@ -462,7 +462,8 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         for _ in 0..r.u()? {
             let i = r.ux()?;
             for _ in 0..r.u()? {
-                let (j, side) = (r.ux()?, r.u()?.min(2) as u8);
+                let (j, raw_side) = (r.ux()?, r.u()?);
+                let side = if raw_side < 2 { raw_side as u8 } else { crate::track::net::ONE_UNSETTLED };
                 if i < n_lines && net.line_bus[i].is_none() && net.line_ferry[i].is_none() {
                     if let Some(&s) = net.line_stops(i as u32).get(j) {
                         if !net.line_ones[i].iter().any(|x| x.0 == s) {

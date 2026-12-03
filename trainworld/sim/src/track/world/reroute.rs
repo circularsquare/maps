@@ -478,7 +478,7 @@ impl TrackWorld {
             {
                 continue;
             }
-            let (mut expected_plats, plats_changed) = match op_line_data(op, l) {
+            let (expected_plats, plats_changed) = match op_line_data(op, l) {
                 Some(None) => continue,
                 Some(Some(d)) => {
                     let Some(old) = net.line_data(l) else { continue };
@@ -489,18 +489,9 @@ impl TrackWorld {
                 }
                 None => (net.line_plats(l).to_vec(), false),
             };
-            let picks = net.line_picks(l).to_vec();
-            let was_gone = if picks.is_empty() { vec![] } else { net.picks_gone(l) };
-            let places = if plats_changed { vec![] } else { exact_run_places(net, l) };
-            if !plats_changed {
-                let open = net.line_rules(l).line;
-                expected_plats.retain(|&x| net.exact_plat_held(x, open, &places));
+            if let Some(snap) = ExactStopSnap::capture(net, l, expected_plats, plats_changed, true) {
+                out.push(snap);
             }
-            let stopped = if plats_changed { vec![] } else { exact_non_by_track_stopped(net, l) };
-            if picks.is_empty() && expected_plats.is_empty() && places.is_empty() && stopped.is_empty() {
-                continue;
-            }
-            out.push(ExactStopSnap { line: l, picks, was_gone, expected_plats, places, stopped });
         }
         out
     }
@@ -520,36 +511,9 @@ impl TrackWorld {
             {
                 continue;
             }
-            if !s.picks.is_empty() {
-                if let Some(&gone) = net.picks_gone(l).iter().find(|g| !s.was_gone.contains(g)) {
-                    return Some(Issue::ExactStopInUse { line: l, node: gone });
-                }
-            }
-            let open = net.line_rules(l).line;
             let now_places = exact_run_places(net, l);
-            for &x in &s.expected_plats {
-                if !net.exact_plat_held(x, open, &now_places) {
-                    return Some(Issue::ExactStopInUse { line: l, node: x.0 });
-                }
-            }
-            for &(st, side, _place) in &s.places {
-                if s.expected_plats.iter().any(|x| x.0 == st && x.1 == side) {
-                    continue;
-                }
-                let ok = net.node_ok(st)
-                    && net.is_station(st)
-                    && now_places.iter().any(|x| x.0 == st && x.1 == side);
-                if !ok {
-                    return Some(Issue::ExactStopInUse { line: l, node: st });
-                }
-            }
-            if !s.stopped.is_empty() && !t.stations.is_empty() {
-                let now_stopped = exact_non_by_track_stopped(net, l);
-                for &(run, st) in &s.stopped {
-                    if t.stations.binary_search(&st).is_ok() && !now_stopped.contains(&(run, st)) {
-                        return Some(Issue::ExactStopInUse { line: l, node: st });
-                    }
-                }
+            if let Some(issue) = s.check(net, Some(&now_places), false, Some(&t.stations)) {
+                return Some(issue);
             }
         }
         None
@@ -754,14 +718,87 @@ pub(super) fn lines_using(n: &Network, e: u32) -> Vec<u32> {
     (0..n.line_count() as u32).filter(|&l| n.line_ok(l) && !n.is_share(l) && n.line_path(l).iter().any(|&p| path_edge(p) == e)).collect()
 }
 
-/// T-4897: pre-edit snapshot of a live exact rail line's stored stop points.
-struct ExactStopSnap {
-    line: u32,
+/// T-4897, T-5244: pre-edit snapshot of a live exact rail line's stored stop points, shared by `reroute.rs` and `oneway.rs`.
+pub(crate) struct ExactStopSnap {
+    pub(crate) line: u32,
     picks: Vec<(u32, u32)>,
     was_gone: Vec<u32>,
     expected_plats: Vec<(u32, u8, u8)>,
     places: Vec<(u32, u8, u8)>,
     stopped: Vec<(u8, u32)>,
+}
+
+impl ExactStopSnap {
+    /// Capture one live exact rail line's stored stop points before an edit so stop points already stale before the
+    /// edit are never blamed on it.
+    pub(crate) fn capture(
+        net: &Network,
+        l: u32,
+        mut expected_plats: Vec<(u32, u8, u8)>,
+        plats_changed: bool,
+        track_non_by_track: bool,
+    ) -> Option<Self> {
+        let picks = net.line_picks(l).to_vec();
+        let was_gone = if picks.is_empty() { vec![] } else { net.picks_gone(l) };
+        let places = if plats_changed { vec![] } else { exact_run_places(net, l) };
+        if !plats_changed {
+            let open = net.line_rules(l).line;
+            expected_plats.retain(|&x| net.exact_plat_held(x, open, &places));
+        }
+        let stopped = if plats_changed || !track_non_by_track { vec![] } else { exact_non_by_track_stopped(net, l) };
+        if picks.is_empty() && expected_plats.is_empty() && places.is_empty() && stopped.is_empty() {
+            return None;
+        }
+        Some(Self { line: l, picks, was_gone, expected_plats, places, stopped })
+    }
+
+    /// Check whether any snapshotted stop point was newly dropped or moved against `now_places`.
+    pub(crate) fn check(
+        &self,
+        net: &Network,
+        now_places: Option<&[(u32, u8, u8)]>,
+        anchor_only: bool,
+        touched_stations: Option<&[u32]>,
+    ) -> Option<Issue> {
+        let l = self.line;
+        if !self.picks.is_empty() {
+            if let Some(&gone) = net.picks_gone(l).iter().find(|g| !self.was_gone.contains(g)) {
+                return Some(Issue::ExactStopInUse { line: l, node: gone });
+            }
+        }
+        let open = net.line_rules(l).line;
+        let places_slice = now_places.unwrap_or(&[]);
+        for &x in &self.expected_plats {
+            if anchor_only && net.anchor_of(x.0).is_none() {
+                continue;
+            }
+            if !net.exact_plat_held(x, open, places_slice) {
+                return Some(Issue::ExactStopInUse { line: l, node: x.0 });
+            }
+        }
+        for &(st, side, _place) in &self.places {
+            if self.expected_plats.iter().any(|x| x.0 == st && x.1 == side) {
+                continue;
+            }
+            let ok = net.node_ok(st)
+                && net.is_station(st)
+                && now_places.is_some_and(|p| p.iter().any(|x| x.0 == st && x.1 == side));
+            if !ok {
+                return Some(Issue::ExactStopInUse { line: l, node: st });
+            }
+        }
+        if !self.stopped.is_empty() {
+            if let Some(ts) = touched_stations.filter(|ts| !ts.is_empty()) {
+                let now_stopped = exact_non_by_track_stopped(net, l);
+                for &(run, st) in &self.stopped {
+                    if ts.binary_search(&st).is_ok() && !now_stopped.contains(&(run, st)) {
+                        return Some(Issue::ExactStopInUse { line: l, node: st });
+                    }
+                }
+            }
+        }
+        None
+    }
 }
 
 /// T-5202: whether an exact line or any of its stops, picks, platforms, or paths was touched by the edit.

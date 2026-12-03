@@ -599,8 +599,12 @@ pub struct LineData {
     pub vias: Vec<super::vias::Via>,
 }
 
-/// T-5244: arrival side for a single-platform / non-sided station in `ExactStop::side`.
+/// T-5244: arrival side for a single-platform / non-sided station (`line_platforms`, `platform_stop`, `ExactStop::side`).
 pub const EXACT_ONLY: u8 = 2;
+
+/// Sentinel side in `LineData::ones` for a newly-toggled one-way stop whose side (0 or 1) is not yet settled
+/// (`settle_ones_locked`). Kept distinct from `EXACT_ONLY` (2).
+pub const ONE_UNSETTLED: u8 = u8::MAX;
 
 /// T-5244: one stored stop point of an exact-mode rail line (`LineData::exact_stops`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

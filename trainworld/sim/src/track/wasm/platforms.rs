@@ -1,14 +1,12 @@
 //! T-4749: the line tool's platform buttons (track-and-service.md "Platform stops"): each platform of a station a line
 //! may stop at is on or off by itself, a through station's two (one each way) and a one-way or one-track station's one.
 
-use super::lines::{edited_stops, edited_stops_memo, settle_picks, settle_stops, settle_stops_locked};
+use super::lines::{edited_stops_memo, settle_picks, settle_stops, settle_stops_locked};
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{extract_virtual_hops, path_dir, path_edge, path_key};
+use crate::track::net::{extract_virtual_hops, path_dir, path_edge, path_key, EXACT_ONLY as ONLY};
 use crate::track::perdir::pick_of;
 
-/// The side of a station's only platform (`Network::way_limited`): a one-way station's or a one-track station's.
-const ONLY: u8 = 2;
 /// A `line_platforms` row's place where its platform names no track (a station by the node's axis, one platform a way).
 const NO_PLACE: f64 = 255.0;
 
@@ -33,15 +31,34 @@ impl PlatReach {
             PlatReach::Tram => [3.0, 0.0, 0.0],
         }
     }
+}
 
-    /// The crossover placer's answer as the click would take it (`finish_placer`): an offer is taken, no room refused
-    /// with its stations; None where no crossover reaches it either.
-    fn placed(outcome: &crossovers::PlacerOutcome) -> Option<PlatReach> {
-        match *outcome {
-            crossovers::PlacerOutcome::Offer => Some(PlatReach::Ok),
-            crossovers::PlacerOutcome::NoRoom { from, to } => Some(PlatReach::NoRoom(from, to)),
-            crossovers::PlacerOutcome::Unreachable => None,
-        }
+/// Unified outcome of `plan_platform_click`, shared by `platform_stop` (live click) and `can_platform_stop` (hover dry-run).
+enum PlatformClickPlan {
+    Edit {
+        data: LineData,
+        extra: Option<Op>,
+        pick: Option<(u32, u8, u8)>,
+        req_side: Option<(u32, u8)>,
+        force: Option<(u32, bool)>,
+        offer_on_fail: bool,
+    },
+    ExactRemove(LineData),
+    TakeStop,
+    Offer,
+    AlreadyOn,
+    Refuse {
+        reach: PlatReach,
+        no_insert: bool,
+        issue: Option<Issue>,
+    },
+}
+
+fn plan_from_placer(outcome: crossovers::PlacerOutcome, no_insert: bool) -> PlatformClickPlan {
+    match outcome {
+        crossovers::PlacerOutcome::Offer => PlatformClickPlan::Offer,
+        crossovers::PlacerOutcome::NoRoom { from, to } => PlatformClickPlan::Refuse { reach: PlatReach::NoRoom(from, to), no_insert: false, issue: None },
+        crossovers::PlacerOutcome::Unreachable => PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert, issue: None },
     }
 }
 
@@ -389,29 +406,46 @@ impl TrackApi {
     /// it was not, the station added with the pick if the line did not stop there): the line is routed with its other
     /// picks as they are, and with only the new one where they leave it no way to reach it, else refused (2).
     pub fn platform_stop(&mut self, id: u32, station: u32, side: u32, place: u32) -> u32 {
-        let Some(d0) = self.w.net.line_data(id) else { return self.refuse(Issue::NoSuchLine { line: id }) };
         let side = side.min(ONLY as u32) as u8;
-        if d0.bus.is_some() || d0.ferry.is_some() || closed(&d0.stops) || !platform_sides_for(&self.w.net, station, d0.exact).contains(&side) {
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        // T-5140: on an exact line, clicking a flexible unassigned track in the opposite direction adjusts its way
-        // along its traced stretch (flipping when unoccupied & another track covers the opposite way, else two-way)
-        // atomically in the same undoable edit. Turning an already-on exact stop off never adjusts track ways.
-        let exact_already_on = d0.exact && exact_has_plat(&self.w.net, &d0, station, side, place, None);
-        let way_ops = if d0.exact && !exact_already_on && side < 2 && place < NO_PLACE as u32 {
-            self.flex_way_ops_for(id, station, side, place as u8)
-        } else {
-            vec![]
-        };
-        let pre_inv = if way_ops.is_empty() {
-            None
-        } else {
-            match self.w.sketch(Op::Batch(way_ops.clone()), false) {
-                Ok(inv) => Some(inv),
-                Err(mut v) => return self.refuse(v.swap_remove(0)),
+        let mut memo = HopMemo::for_station_reach(station);
+        let mut r_memo = RelaxedMemo::default();
+        let (plan, pre_ops) = self.plan_platform_click(id, station, side, place, false, &mut memo, &mut r_memo);
+        match plan {
+            PlatformClickPlan::Edit { data, extra, pick, req_side, force, offer_on_fail } => {
+                if offer_on_fail {
+                    self.run_line_or_offer_pre(id, data, extra, pick, req_side, force, pre_ops)
+                } else {
+                    self.run_line_turnbacks_pre(id, data, extra, pre_ops)
+                }
             }
-        };
-        self.platform_stop_with_pre(id, station, side, place, way_ops, pre_inv)
+            PlatformClickPlan::ExactRemove(d) => self.commit_exact_removal(id, d),
+            PlatformClickPlan::TakeStop => self.take_stop(id, station),
+            PlatformClickPlan::Offer => {
+                if let Some(offer) = self.crossover_offer.as_mut() {
+                    offer.pre_ops = pre_ops;
+                }
+                self.finish_placer(id, crossovers::PlacerOutcome::Offer)
+                    .unwrap_or_else(|| self.refuse(Issue::LinePath { line: id }))
+            }
+            PlatformClickPlan::AlreadyOn => 0,
+            PlatformClickPlan::Refuse { reach, no_insert, issue } => {
+                if let Some(iss) = issue {
+                    return self.refuse(iss);
+                }
+                match reach {
+                    PlatReach::Tram => self.refuse(Issue::TramTrack { line: id }),
+                    PlatReach::NoRoom(from, to) => self
+                        .finish_placer(id, crossovers::PlacerOutcome::NoRoom { from, to })
+                        .unwrap_or_else(|| self.refuse(Issue::LinePath { line: id })),
+                    PlatReach::NoRoute if no_insert => {
+                        self.issues.clear();
+                        self.money_short = None;
+                        2
+                    }
+                    PlatReach::NoRoute | PlatReach::Ok => self.refuse(Issue::LinePath { line: id }),
+                }
+            }
+        }
     }
 
     /// T-5263 / T-5244 Stage 3: remove a single exact stop at `(run, idx)` from exact-mode line `id`. Always succeeds
@@ -454,7 +488,7 @@ impl TrackApi {
         if self.w.net.is_port(station) {
             return self.refuse(Issue::PortStop { line: id });
         }
-        let side_u8 = side.min(crate::track::net::EXACT_ONLY as u32) as u8;
+        let side_u8 = side.min(ONLY as u32) as u8;
         let place_opt = (place < NO_PLACE as u32).then_some(place as u8);
         let way_ops = if side_u8 < 2 && place_opt.is_some() {
             self.flex_way_ops_for(id, station, side_u8, place_opt.unwrap())
@@ -610,189 +644,39 @@ impl TrackApi {
         ops
     }
 
-    fn platform_stop_with_pre(&mut self, id: u32, station: u32, side: u8, place: u32, pre_ops: Vec<Op>, mut pre_inv: Option<Op>) -> u32 {
-        let unsketch = |this: &mut Self, inv: &mut Option<Op>| {
-            if let Some(i) = inv.take() {
-                this.w.unsketch(i);
-            }
-        };
-        let Some(mut d) = self.w.net.line_data(id) else {
-            unsketch(self, &mut pre_inv);
-            return self.refuse(Issue::NoSuchLine { line: id });
-        };
-        let net = &self.w.net;
-        if d.exact && exact_has_plat(net, &d, station, side, place, None) {
-            d.exact_stops[0].retain(|es| !exact_matches_plat(net, es, station, side, place, None));
-            d.exact_stops[1].retain(|es| !exact_matches_plat(net, es, station, side, place, None));
-            unsketch(self, &mut pre_inv);
-            return self.commit_exact_removal(id, d);
-        }
-        let on = platform_on(net, &d, station, side);
-        let n = d.stops.len();
-        let places = if side < 2 { net.side_places(station, side) } else { vec![] };
-        let want = u8::try_from(place).ok().filter(|p| places.len() > 1 && places.contains(p)).map(|p| (side, p));
-        if let Some((_, p)) = want {
-            if d.stops.contains(&station) {
-                if !on || !d.plats.contains(&(station, side, p)) {
-                    return self.move_pick(id, station, side, p, on, pre_ops, pre_inv);
-                }
-            } else if on && d.picks.iter().any(|x| x.1 == station) && !d.plats.contains(&(station, side, p)) {
-                return self.move_pick(id, station, side, p, true, pre_ops, pre_inv);
-            }
-        }
-        let Some(k) = d.stops.iter().position(|&x| x == station) else {
-            let picked_by = d.picks.iter().find(|x| x.1 == station).map(|x| x.0);
-            return match (picked_by, on) {
-                // another stop's pick: that stop served one way
-                (Some(t), true) => {
-                    settle_picks(net, id, &mut d, Some((t, false)));
-                    unsketch(self, &mut pre_inv);
-                    self.run_line_turnbacks_pre(id, d, None, pre_ops)
-                }
-                // its other platform a stop's pick: a stop served both ways (the pick goes as it becomes a stop)
-                (Some(_), false) => self.add_platform(id, station, None, None, None, pre_ops, pre_inv),
-                (None, _) if side == ONLY => self.add_platform(id, station, None, Some((station, false)), None, pre_ops, pre_inv),
-                (None, _) => self.add_platform(id, station, Some(side), None, want, pre_ops, pre_inv),
-            };
-        };
-        let end = k == 0 || k + 1 == n;
-        let mut stops = d.stops.clone();
-        let mut req_side: Option<u8> = None;
-        if !on {
-            if end && d.exact && side < 2 {
-                // T-5199: clicking the opposite platform of an exact terminus moves the terminus to that side
-                // (never silently ignored or snapped back).
-                d.ones.retain(|x| x.0 != station);
-                d.ones.push((station, side));
-                d.plats.retain(|x| x.0 != station || x.1 == side);
-                req_side = Some(side);
-            } else {
-                // served the other way only: both ways again
-                d.ones.retain(|x| x.0 != station);
-                if side < 2 {
-                    req_side = Some(side);
-                }
-            }
-        } else if side != ONLY && !end && !d.ones.iter().any(|x| x.0 == station && x.1 < 2) {
-            d.ones.retain(|x| x.0 != station);
-            d.ones.push((station, 1 - side));
-            req_side = Some(1 - side);
-        } else if let Some(p) = pick_of(&d.picks, station).filter(|_| !end) {
-            // its pick stands in for it, served the way it was
-            for s in stops.iter_mut().filter(|s| **s == station) {
-                *s = p;
-            }
-            d.ones.retain(|x| x.0 != station);
-            if let Some(w) = net.can_one_stop(p).then(|| side_against(net, station, p)).flatten() {
-                d.ones.push((p, w));
-            }
-            let Some((st, path)) = edited_stops(net, &stops, d.keeps_order(), d.rules(id)) else {
-                unsketch(self, &mut pre_inv);
-                return self.refuse(Issue::LinePath { line: id });
-            };
-            (d.stops, d.path) = (st, path);
-            if !settle_stops(net, id, &mut d, Some((p, false))) {
-                unsketch(self, &mut pre_inv);
-                return self.refuse(Issue::LinePath { line: id });
-            }
-            unsketch(self, &mut pre_inv);
-            return self.run_line_turnbacks_pre(id, d, None, pre_ops);
-        } else {
-            unsketch(self, &mut pre_inv);
-            return self.take_stop(id, station);
-        }
-        stops = d.stops.clone();
-        let cand = d.clone();
-        let routed = edited_stops(net, &stops, d.keeps_order(), d.rules(id)).and_then(|(st, path)| {
-            (d.stops, d.path) = (st, path);
-            (settle_stops_locked(net, id, &mut d, None, req_side.map(|_| station))
-                && req_side.map_or(true, |w| d.path.is_empty() || stops_at_side(net, id, &d, station, w)))
-            .then_some(())
-        });
-        if routed.is_none() {
-            if !on {
-                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
-                    id,
-                    data: cand,
-                    pick: None,
-                    req_side: req_side.map(|w| (station, w)),
-                    force: None,
-                    drop_back: end,
-                    allow_dup: false,
-                });
-                if matches!(outcome, crossovers::PlacerOutcome::Offer) {
-                    if let Some(offer) = self.crossover_offer.as_mut() {
-                        offer.pre_ops = pre_ops;
-                    }
-                    unsketch(self, &mut pre_inv);
-                    if let Some(code) = self.finish_placer(id, outcome) {
-                        return code;
-                    }
-                    return self.refuse(Issue::LinePath { line: id });
-                }
-                unsketch(self, &mut pre_inv);
-                if let Some(code) = self.finish_placer(id, outcome) {
-                    return code;
-                }
-                return self.refuse(Issue::LinePath { line: id });
-            }
-            unsketch(self, &mut pre_inv);
-            return self.refuse(Issue::LinePath { line: id });
-        }
-        unsketch(self, &mut pre_inv);
-        let extra = (!on && end).then_some(Op::Back { id, back: None });
-        self.run_line_or_offer_pre(id, d, extra, None, req_side.map(|w| (station, w)), None, pre_ops)
-    }
-
-    /// T-4749: `station` put in line `id`'s stops as itself (`best_insert_exact`), a one-way stop the player set served
-    /// by `side` where given, the picks settled with `force`. T-4773: `pick` (side, platform key) the platform it stops
-    /// at, tried with the line's other picks as they are, then alone (except in exact mode, T-5199, where other picks
-    /// are never cleared); None of them reaching it, the click is refused.
-    fn add_platform(&mut self, id: u32, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>, pre_ops: Vec<Op>, mut pre_inv: Option<Op>) -> u32 {
-        let Some(before) = self.w.net.line_data(id) else {
-            if let Some(inv) = pre_inv.take() {
-                self.w.unsketch(inv);
-            }
-            return self.refuse(Issue::NoSuchLine { line: id });
-        };
-        let mut memo = HopMemo::for_station_reach(station);
-        match try_add_platform(&self.w.net, id, &before, station, side, force, pick, &mut memo) {
-            Ok(d) => {
-                if let Some(inv) = pre_inv.take() {
-                    self.w.unsketch(inv);
-                }
-                self.run_line_or_offer_pre(id, d, None, pick.map(|(s, p)| (station, s, p)), side.filter(|&w| w < 2).map(|w| (station, w)), force, pre_ops)
-            }
-            Err(no_insert) => {
-                if no_insert && self.train_kept_off(&before.stops, station) {
-                    if let Some(inv) = pre_inv.take() {
-                        self.w.unsketch(inv);
-                    }
-                    return self.refuse(Issue::TramTrack { line: id });
-                }
-                if let Some(code) = self.offer_add_platform(id, station, side, force, pick, pre_ops, pre_inv.take()) {
-                    return code;
-                }
-                if no_insert {
-                    self.issues.clear();
-                    self.money_short = None;
-                    2
-                } else {
-                    self.refuse(Issue::LinePath { line: id })
-                }
-            }
-        }
-    }
-
-    /// T-5195: read-only dry-run of `platform_stop` for `(id, station, side, place)`, restoring any sketched track-way
-    /// ops and `self.crossover_offer`. T-5237: with the reason the click would be refused for.
+    /// T-5195, T-5237: read-only dry-run of `platform_stop` via `plan_platform_click`, restoring `self.crossover_offer`.
     fn can_platform_stop(&mut self, id: u32, station: u32, side: u8, place: u32, shared_memo: &mut HopMemo, shared_relaxed: &mut RelaxedMemo) -> PlatReach {
-        let Some(d0) = self.w.net.line_data(id) else { return PlatReach::NoRoute };
-        let side = side.min(ONLY);
-        if d0.bus.is_some() || d0.ferry.is_some() || closed(&d0.stops) || !platform_sides_for(&self.w.net, station, d0.exact).contains(&side) {
-            return PlatReach::NoRoute;
+        let saved_offer = self.crossover_offer.take();
+        let (plan, _) = self.plan_platform_click(id, station, side.min(ONLY), place, true, shared_memo, shared_relaxed);
+        self.crossover_offer = saved_offer;
+        match plan {
+            PlatformClickPlan::Refuse { reach, .. } => reach,
+            _ => PlatReach::Ok,
         }
-        let way_ops = if d0.exact && side < 2 && place < NO_PLACE as u32 {
+    }
+
+    /// T-5244 Stage 4: single planner shared by `platform_stop` and `can_platform_stop` (`platform_reach`), sketching
+    /// any exact-mode flexible track-way ops and always unsketching before returning `(plan, way_ops)`.
+    fn plan_platform_click(
+        &mut self,
+        id: u32,
+        station: u32,
+        side: u8,
+        place: u32,
+        dry_run: bool,
+        shared_memo: &mut HopMemo,
+        shared_relaxed: &mut RelaxedMemo,
+    ) -> (PlatformClickPlan, Vec<Op>) {
+        let Some(d0) = self.w.net.line_data(id) else {
+            return (PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert: false, issue: Some(Issue::NoSuchLine { line: id }) }, vec![]);
+        };
+        if d0.bus.is_some() || d0.ferry.is_some() || closed(&d0.stops) || !platform_sides_for(&self.w.net, station, d0.exact).contains(&side) {
+            return (PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert: false, issue: None }, vec![]);
+        }
+        // T-5140: on an exact line, clicking a flexible unassigned track in the opposite direction adjusts its way
+        // along its traced stretch atomically in the same undoable edit. Turning an already-on exact stop off never adjusts track ways.
+        let exact_already_on = d0.exact && exact_has_plat(&self.w.net, &d0, station, side, place, None);
+        let way_ops = if d0.exact && !exact_already_on && side < 2 && place < NO_PLACE as u32 {
             self.flex_way_ops_for(id, station, side, place as u8)
         } else {
             vec![]
@@ -800,31 +684,47 @@ impl TrackApi {
         let mut pre_inv = if way_ops.is_empty() {
             None
         } else {
-            match self.w.sketch(Op::Batch(way_ops), false) {
+            match self.w.sketch(Op::Batch(way_ops.clone()), false) {
                 Ok(inv) => Some(inv),
-                Err(_) => return PlatReach::NoRoute,
+                Err(mut v) => {
+                    return (PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert: false, issue: Some(v.swap_remove(0)) }, vec![]);
+                }
             }
         };
-        let saved_offer = self.crossover_offer.take();
-        let why = if pre_inv.is_none() {
-            self.can_platform_stop_with_pre(id, station, side, place, shared_memo, shared_relaxed)
+        let plan = if pre_inv.is_none() {
+            self.plan_platform_click_sketched(id, station, side, place, dry_run, shared_memo, shared_relaxed)
         } else {
             let mut local_memo = HopMemo::for_station_reach(station);
             let mut local_relaxed = RelaxedMemo::default();
-            self.can_platform_stop_with_pre(id, station, side, place, &mut local_memo, &mut local_relaxed)
+            self.plan_platform_click_sketched(id, station, side, place, dry_run, &mut local_memo, &mut local_relaxed)
         };
-        self.crossover_offer = saved_offer;
         if let Some(inv) = pre_inv.take() {
             self.w.unsketch(inv);
         }
-        why
+        (plan, way_ops)
     }
 
-    fn can_platform_stop_with_pre(&mut self, id: u32, station: u32, side: u8, place: u32, memo: &mut HopMemo, r_memo: &mut RelaxedMemo) -> PlatReach {
-        let Some(mut d) = self.w.net.line_data(id) else { return PlatReach::NoRoute };
+    fn plan_platform_click_sketched(
+        &mut self,
+        id: u32,
+        station: u32,
+        side: u8,
+        place: u32,
+        dry_run: bool,
+        memo: &mut HopMemo,
+        r_memo: &mut RelaxedMemo,
+    ) -> PlatformClickPlan {
+        let Some(mut d) = self.w.net.line_data(id) else {
+            return PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert: false, issue: Some(Issue::NoSuchLine { line: id }) };
+        };
         let net = &self.w.net;
         if d.exact && exact_has_plat(net, &d, station, side, place, None) {
-            return PlatReach::Ok;
+            if dry_run {
+                return PlatformClickPlan::AlreadyOn;
+            }
+            d.exact_stops[0].retain(|es| !exact_matches_plat(net, es, station, side, place, None));
+            d.exact_stops[1].retain(|es| !exact_matches_plat(net, es, station, side, place, None));
+            return PlatformClickPlan::ExactRemove(d);
         }
         let on = platform_on(net, &d, station, side);
         let n = d.stops.len();
@@ -833,40 +733,58 @@ impl TrackApi {
         if let Some((_, p)) = want {
             if d.stops.contains(&station) {
                 if !on || !d.plats.contains(&(station, side, p)) {
-                    return self.can_move_pick(id, station, side, p, on, memo);
+                    return self.plan_move_pick(id, &d, station, side, p, on, memo);
                 }
             } else if on && d.picks.iter().any(|x| x.1 == station) && !d.plats.contains(&(station, side, p)) {
-                return self.can_move_pick(id, station, side, p, true, memo);
+                return self.plan_move_pick(id, &d, station, side, p, true, memo);
             }
         }
         let Some(k) = d.stops.iter().position(|&x| x == station) else {
             let picked_by = d.picks.iter().find(|x| x.1 == station).map(|x| x.0);
             return match (picked_by, on) {
-                (Some(_), true) => PlatReach::Ok,
-                (Some(_), false) => self.can_add_platform(id, station, None, None, None, memo, r_memo),
-                (None, _) if side == ONLY => self.can_add_platform(id, station, None, Some((station, false)), None, memo, r_memo),
-                (None, _) => self.can_add_platform(id, station, Some(side), None, want, memo, r_memo),
+                // another stop's pick: that stop served one way
+                (Some(t), true) => {
+                    if dry_run {
+                        return PlatformClickPlan::AlreadyOn;
+                    }
+                    settle_picks(net, id, &mut d, Some((t, false)));
+                    PlatformClickPlan::Edit { data: d, extra: None, pick: None, req_side: None, force: None, offer_on_fail: false }
+                }
+                // its other platform a stop's pick: a stop served both ways (the pick goes as it becomes a stop)
+                (Some(_), false) => self.plan_add_platform(id, &d, station, None, None, None, memo, r_memo),
+                (None, _) if side == ONLY => self.plan_add_platform(id, &d, station, None, Some((station, false)), None, memo, r_memo),
+                (None, _) => self.plan_add_platform(id, &d, station, Some(side), None, want, memo, r_memo),
             };
         };
         let end = k == 0 || k + 1 == n;
         if !on {
-            let req_side = if side < 2 { Some(side) } else { None };
+            let req_side = (side < 2).then_some(side);
             if end && d.exact && side < 2 {
+                // T-5199: clicking the opposite platform of an exact terminus moves the terminus to that side.
                 d.ones.retain(|x| x.0 != station);
                 d.ones.push((station, side));
                 d.plats.retain(|x| x.0 != station || x.1 == side);
             } else {
+                // served the other way only: both ways again
                 d.ones.retain(|x| x.0 != station);
             }
             let cand = d.clone();
-            let ok = edited_stops_memo(net, &d.stops, d.keeps_order(), d.rules(id), memo).is_some_and(|(st, path)| {
+            let routed = edited_stops_memo(net, &d.stops, d.keeps_order(), d.rules(id), memo).and_then(|(st, path)| {
                 (d.stops, d.path) = (st, path);
-                settle_stops_locked(net, id, &mut d, None, req_side.map(|_| station))
+                (settle_stops_locked(net, id, &mut d, None, req_side.map(|_| station))
                     && req_side.map_or(true, |w| d.path.is_empty() || stops_at_side(net, id, &d, station, w))
-                    && (!d.exact || !crate::track::net::exact_stops_has_new_dup(net, &cand.exact_stops, &net.derive_exact_stops_for_data(id, &d)))
+                    && (!d.exact || !crate::track::net::exact_stops_has_new_dup(net, &cand.exact_stops, &net.derive_exact_stops_for_data(id, &d))))
+                .then_some(())
             });
-            if ok {
-                return PlatReach::Ok;
+            if routed.is_some() {
+                return PlatformClickPlan::Edit {
+                    data: d,
+                    extra: end.then_some(Op::Back { id, back: None }),
+                    pick: None,
+                    req_side: req_side.map(|w| (station, w)),
+                    force: None,
+                    offer_on_fail: true,
+                };
             }
             let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
                 id,
@@ -877,211 +795,149 @@ impl TrackApi {
                 drop_back: end,
                 allow_dup: false,
             });
-            return PlatReach::placed(&outcome).unwrap_or(PlatReach::NoRoute);
+            return plan_from_placer(outcome, false);
         }
-        PlatReach::Ok
-    }
-
-    fn can_add_platform(&mut self, id: u32, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>, memo: &mut HopMemo, r_memo: &mut RelaxedMemo) -> PlatReach {
-        let Some(before) = self.w.net.line_data(id) else { return PlatReach::NoRoute };
-        let no_insert = match try_add_platform(&self.w.net, id, &before, station, side, force, pick, memo) {
-            Ok(_) => return PlatReach::Ok,
-            Err(no_insert) => no_insert,
-        };
-        if no_insert && self.train_kept_off(&before.stops, station) {
-            return PlatReach::Tram;
+        if dry_run {
+            return PlatformClickPlan::AlreadyOn;
         }
-        if !before.stops.is_empty() && !before.stops.iter().any(|&s| self.w.net.joined(s, station)) {
-            return PlatReach::NoRoute;
-        }
-        let mut no_room = None;
-        let tries = if pick.is_some() && !before.exact { 2 } else { 1 };
-        for t in 0..tries {
-            let mut d = before.clone();
+        if side != ONLY && !end && !d.ones.iter().any(|x| x.0 == station && x.1 < 2) {
             d.ones.retain(|x| x.0 != station);
-            if let Some(w) = side {
-                d.ones.push((station, w));
-            }
-            if let Some((s, p)) = pick {
-                if t == 1 {
-                    d.plats.clear();
-                }
-                d.plats.retain(|x| !(x.0 == station && x.1 == s));
-                d.plats.push((station, s, p));
-            }
-            let Some(stops) = relaxed_insert_stops_memo(&self.w.net, &d.stops, station, d.rules(id), r_memo) else { continue };
-            d.stops = stops;
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
-                id,
-                data: d,
-                pick: pick.map(|(s, p)| (station, s, p)),
-                req_side: side.filter(|&w| w < 2).map(|w| (station, w)),
-                force,
-                drop_back: false,
-                allow_dup: false,
+            d.ones.push((station, 1 - side));
+            let routed = edited_stops_memo(net, &d.stops, d.keeps_order(), d.rules(id), memo).and_then(|(st, path)| {
+                (d.stops, d.path) = (st, path);
+                (settle_stops_locked(net, id, &mut d, None, Some(station))
+                    && (d.path.is_empty() || stops_at_side(net, id, &d, station, 1 - side)))
+                .then_some(())
             });
-            match PlatReach::placed(&outcome) {
-                Some(PlatReach::Ok) => return PlatReach::Ok,
-                Some(room) => no_room = no_room.or(Some(room)),
-                None => {}
-            }
+            return if routed.is_some() {
+                PlatformClickPlan::Edit {
+                    data: d,
+                    extra: None,
+                    pick: None,
+                    req_side: Some((station, 1 - side)),
+                    force: None,
+                    offer_on_fail: true,
+                }
+            } else {
+                PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert: false, issue: None }
+            };
         }
-        no_room.unwrap_or(PlatReach::NoRoute)
+        if let Some(p) = pick_of(&d.picks, station).filter(|_| !end) {
+            // its pick stands in for it, served the way it was
+            let mut stops = d.stops.clone();
+            for s in stops.iter_mut().filter(|s| **s == station) {
+                *s = p;
+            }
+            d.ones.retain(|x| x.0 != station);
+            if let Some(w) = net.can_one_stop(p).then(|| side_against(net, station, p)).flatten() {
+                d.ones.push((p, w));
+            }
+            let Some((st, path)) = edited_stops_memo(net, &stops, d.keeps_order(), d.rules(id), memo) else {
+                return PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert: false, issue: None };
+            };
+            (d.stops, d.path) = (st, path);
+            if !settle_stops(net, id, &mut d, Some((p, false))) {
+                return PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert: false, issue: None };
+            }
+            return PlatformClickPlan::Edit { data: d, extra: None, pick: None, req_side: None, force: None, offer_on_fail: false };
+        }
+        PlatformClickPlan::TakeStop
     }
 
-    fn can_move_pick(&mut self, id: u32, station: u32, side: u8, place: u8, on: bool, memo: &mut HopMemo) -> PlatReach {
-        let Some(d0) = self.w.net.line_data(id) else { return PlatReach::NoRoute };
-        if try_move_pick(&self.w.net, id, &d0, station, side, place, on, memo).is_some() {
-            return PlatReach::Ok;
+    /// T-4749, T-4773, T-3975: plan adding `station` to line `id` (direct routing, then crossover offer if unreachable).
+    fn plan_add_platform(
+        &mut self,
+        id: u32,
+        before: &LineData,
+        station: u32,
+        side: Option<u8>,
+        force: Option<(u32, bool)>,
+        pick: Option<(u8, u8)>,
+        memo: &mut HopMemo,
+        r_memo: &mut RelaxedMemo,
+    ) -> PlatformClickPlan {
+        let req_side = side.filter(|&w| w < 2).map(|w| (station, w));
+        match try_add_platform(&self.w.net, id, before, station, side, force, pick, memo) {
+            Ok(d) => PlatformClickPlan::Edit {
+                data: d,
+                extra: None,
+                pick: pick.map(|(s, p)| (station, s, p)),
+                req_side,
+                force,
+                offer_on_fail: true,
+            },
+            Err(no_insert) => {
+                if no_insert && self.train_kept_off(&before.stops, station) {
+                    return PlatformClickPlan::Refuse { reach: PlatReach::Tram, no_insert: false, issue: None };
+                }
+                if !before.stops.is_empty() && !before.stops.iter().any(|&s| self.w.net.joined(s, station)) {
+                    return PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert, issue: None };
+                }
+                let tries = if pick.is_some() && !before.exact { 2 } else { 1 };
+                let mut no_room: Option<(u32, u32)> = None;
+                for t in 0..tries {
+                    let mut d = add_platform_cand(before, station, side, pick, t == 1);
+                    let Some(stops) = relaxed_insert_stops_memo(&self.w.net, &d.stops, station, d.rules(id), r_memo) else { continue };
+                    d.stops = stops;
+                    let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
+                        id,
+                        data: d,
+                        pick: pick.map(|(s, p)| (station, s, p)),
+                        req_side,
+                        force,
+                        drop_back: false,
+                        allow_dup: false,
+                    });
+                    match outcome {
+                        crossovers::PlacerOutcome::Offer => return PlatformClickPlan::Offer,
+                        crossovers::PlacerOutcome::NoRoom { from, to } => no_room = no_room.or(Some((from, to))),
+                        crossovers::PlacerOutcome::Unreachable => {}
+                    }
+                }
+                match no_room {
+                    Some((from, to)) => PlatformClickPlan::Refuse { reach: PlatReach::NoRoom(from, to), no_insert: false, issue: None },
+                    None => PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert, issue: None },
+                }
+            }
         }
+    }
+
+    /// T-4773: plan moving line `id`'s pick at `station` for `side` to `place` (direct routing, then crossover offer).
+    fn plan_move_pick(&mut self, id: u32, d0: &LineData, station: u32, side: u8, place: u8, on: bool, memo: &mut HopMemo) -> PlatformClickPlan {
         let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
         let req_side = (side < 2 && (!end || d0.exact)).then_some((station, side));
-        let mut no_room = None;
+        if let Some(d) = try_move_pick(&self.w.net, id, d0, station, side, place, on, memo) {
+            return PlatformClickPlan::Edit {
+                data: d,
+                extra: Some(Op::Back { id, back: None }),
+                pick: Some((station, side, place)),
+                req_side,
+                force: None,
+                offer_on_fail: true,
+            };
+        }
         let keeps: &[bool] = if d0.exact { &[true] } else { &[true, false] };
+        let mut no_room: Option<(u32, u32)> = None;
         for &keep in keeps {
             let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
                 id,
-                data: move_pick_cand(&d0, station, side, place, on, keep),
+                data: move_pick_cand(d0, station, side, place, on, keep),
                 pick: Some((station, side, place)),
                 req_side,
                 force: None,
                 drop_back: true,
                 allow_dup: false,
             });
-            match PlatReach::placed(&outcome) {
-                Some(PlatReach::Ok) => return PlatReach::Ok,
-                Some(room) => no_room = no_room.or(Some(room)),
-                None => {}
-            }
-        }
-        no_room.unwrap_or(PlatReach::NoRoute)
-    }
-
-    /// T-3975: plan crossovers when `add_platform` cannot reach `station` / `pick` without them.
-    fn offer_add_platform(&mut self, id: u32, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>, pre_ops: Vec<Op>, mut pre_inv: Option<Op>) -> Option<u32> {
-        let exact = self.w.net.line_data(id).is_some_and(|d| d.exact);
-        let tries = if pick.is_some() && !exact { 2 } else { 1 };
-        let mut no_room: Option<(u32, u32)> = None;
-        let mut r_memo = RelaxedMemo::default();
-        for t in 0..tries {
-            let mut d = match self.w.net.line_data(id) {
-                Some(d) => d,
-                None => {
-                    if let Some(inv) = pre_inv.take() {
-                        self.w.unsketch(inv);
-                    }
-                    return None;
-                }
-            };
-            d.ones.retain(|x| x.0 != station);
-            if let Some(w) = side {
-                d.ones.push((station, w));
-            }
-            if let Some((s, p)) = pick {
-                if t == 1 {
-                    d.plats.clear();
-                }
-                d.plats.retain(|x| !(x.0 == station && x.1 == s));
-                d.plats.push((station, s, p));
-            }
-            let Some(stops) = relaxed_insert_stops_memo(&self.w.net, &d.stops, station, d.rules(id), &mut r_memo) else { continue };
-            d.stops = stops;
-            let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
-                id,
-                data: d,
-                pick: pick.map(|(s, p)| (station, s, p)),
-                req_side: side.filter(|&w| w < 2).map(|w| (station, w)),
-                force,
-                drop_back: false,
-                allow_dup: false,
-            });
             match outcome {
-                crossovers::PlacerOutcome::Offer => {
-                    if let Some(offer) = self.crossover_offer.as_mut() {
-                        offer.pre_ops = pre_ops;
-                    }
-                    if let Some(inv) = pre_inv.take() {
-                        self.w.unsketch(inv);
-                    }
-                    return self.finish_placer(id, outcome);
-                }
-                crossovers::PlacerOutcome::NoRoom { from, to } => {
-                    if no_room.is_none() {
-                        no_room = Some((from, to));
-                    }
-                }
+                crossovers::PlacerOutcome::Offer => return PlatformClickPlan::Offer,
+                crossovers::PlacerOutcome::NoRoom { from, to } => no_room = no_room.or(Some((from, to))),
                 crossovers::PlacerOutcome::Unreachable => {}
             }
         }
-        if let Some(inv) = pre_inv.take() {
-            self.w.unsketch(inv);
+        match no_room {
+            Some((from, to)) => PlatformClickPlan::Refuse { reach: PlatReach::NoRoom(from, to), no_insert: false, issue: None },
+            None => PlatformClickPlan::Refuse { reach: PlatReach::NoRoute, no_insert: false, issue: None },
         }
-        no_room.and_then(|(from, to)| self.finish_placer(id, crossovers::PlacerOutcome::NoRoom { from, to }))
-    }
-
-    /// T-4773: line `id`'s pick at `station` for trains arriving by `side` moved to platform `place` (`platform_stop`):
-    /// the stop served both ways again if `on` is false. Routed with the line's other picks as they are; where they
-    /// leave no way to it (trains keep their track between stations), with only this one, the others following where the
-    /// line then stops (the reconcile after the edit). Neither reaching it, refused. The kept return goes with it: it
-    /// would be read as where the line stops.
-    fn move_pick(&mut self, id: u32, station: u32, side: u8, place: u8, on: bool, pre_ops: Vec<Op>, mut pre_inv: Option<Op>) -> u32 {
-        let Some(d0) = self.w.net.line_data(id) else {
-            if let Some(inv) = pre_inv.take() {
-                self.w.unsketch(inv);
-            }
-            return self.refuse(Issue::NoSuchLine { line: id });
-        };
-        let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
-        let req_side = (side < 2 && (!end || d0.exact)).then_some((station, side));
-        let mut memo = HopMemo::for_station_reach(station);
-        let Some(d) = try_move_pick(&self.w.net, id, &d0, station, side, place, on, &mut memo) else {
-            let keeps: &[bool] = if d0.exact { &[true] } else { &[true, false] };
-            let mut no_room: Option<(u32, u32)> = None;
-            for &keep in keeps {
-                let outcome = self.plan_crossovers_for_edit(crossovers::PendingLineEdit::Line {
-                    id,
-                    data: move_pick_cand(&d0, station, side, place, on, keep),
-                    pick: Some((station, side, place)),
-                    req_side,
-                    force: None,
-                    drop_back: true,
-                    allow_dup: false,
-                });
-                match outcome {
-                    crossovers::PlacerOutcome::Offer => {
-                        if let Some(offer) = self.crossover_offer.as_mut() {
-                            offer.pre_ops = pre_ops;
-                        }
-                        if let Some(inv) = pre_inv.take() {
-                            self.w.unsketch(inv);
-                        }
-                        if let Some(code) = self.finish_placer(id, outcome) {
-                            return code;
-                        }
-                        return self.refuse(Issue::LinePath { line: id });
-                    }
-                    crossovers::PlacerOutcome::NoRoom { from, to } => {
-                        if no_room.is_none() {
-                            no_room = Some((from, to));
-                        }
-                    }
-                    crossovers::PlacerOutcome::Unreachable => {}
-                }
-            }
-            if let Some(inv) = pre_inv.take() {
-                self.w.unsketch(inv);
-            }
-            if let Some((from, to)) = no_room {
-                if let Some(code) = self.finish_placer(id, crossovers::PlacerOutcome::NoRoom { from, to }) {
-                    return code;
-                }
-            }
-            return self.refuse(Issue::LinePath { line: id });
-        };
-        if let Some(inv) = pre_inv.take() {
-            self.w.unsketch(inv);
-        }
-        self.run_line_or_offer_pre(id, d, Some(Op::Back { id, back: None }), Some((station, side, place)), req_side, None, pre_ops)
     }
 
     /// T-5263 / T-5244 Stage 3: commit an exact-mode stop removal directly from `d.exact_stops`, re-routing both runs
@@ -1172,7 +1028,7 @@ fn exact_matches_plat(net: &Network, es: &crate::track::net::ExactStop, station:
     if es.node != station {
         return false;
     }
-    if !(es.side == side || side == ONLY || es.side == crate::track::net::EXACT_ONLY) {
+    if !(es.side == side || side == ONLY || es.side == ONLY) {
         return false;
     }
     if place < NO_PLACE as u32 && net.by_track(station) {
@@ -1439,25 +1295,30 @@ fn relaxed_insert_stops_memo(net: &Network, old: &[u32], station: u32, rules: St
     })
 }
 
-/// Shared direct-routing check for `add_platform` and `can_add_platform`. `Err(true)` when `best_insert_exact` failed
+fn add_platform_cand(before: &LineData, station: u32, side: Option<u8>, pick: Option<(u8, u8)>, clear_plats: bool) -> LineData {
+    let mut d = before.clone();
+    d.ones.retain(|x| x.0 != station);
+    if let Some(w) = side {
+        d.ones.push((station, w));
+    }
+    if let Some((s, p)) = pick {
+        if clear_plats {
+            d.plats.clear();
+        }
+        d.plats.retain(|x| !(x.0 == station && x.1 == s));
+        d.plats.push((station, s, p));
+    }
+    d
+}
+
+/// Shared direct-routing check for `plan_add_platform`. `Err(true)` when `best_insert_exact` failed
 /// on the final try, `Err(false)` when routing/settling/pick-check failed.
 fn try_add_platform(net: &Network, id: u32, before: &LineData, station: u32, side: Option<u8>, force: Option<(u32, bool)>, pick: Option<(u8, u8)>, memo: &mut HopMemo) -> Result<LineData, bool> {
     let tries = if pick.is_some() && !before.exact { 2 } else { 1 };
     let req_side = side.filter(|&w| w < 2);
     let mut last_no_insert = false;
     for t in 0..tries {
-        let mut d = before.clone();
-        d.ones.retain(|x| x.0 != station);
-        if let Some(w) = side {
-            d.ones.push((station, w));
-        }
-        if let Some((s, p)) = pick {
-            if t == 1 {
-                d.plats.clear();
-            }
-            d.plats.retain(|x| !(x.0 == station && x.1 == s));
-            d.plats.push((station, s, p));
-        }
+        let mut d = add_platform_cand(before, station, side, pick, t == 1);
         let Some((stops, _)) = best_insert_exact(net, id, station, memo, d.rules(id)) else {
             last_no_insert = true;
             continue;

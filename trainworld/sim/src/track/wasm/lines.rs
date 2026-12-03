@@ -559,7 +559,7 @@ impl TrackApi {
                 // T-4817: an end is served as its runs go there, whatever is set (`Network::legs` reads no end)
                 return 0;
             } else {
-                d.ones.push((station, 2));
+                d.ones.push((station, crate::track::net::ONE_UNSETTLED));
             }
         } else {
             let Some((stops, side)) = one_way_insert(net, id, station) else {
