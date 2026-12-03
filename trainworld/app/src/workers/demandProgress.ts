@@ -70,6 +70,7 @@ export interface ProgressHost {
   /** zones being opened again at another level: open as far as loading goes */
   readonly releveling: Set<CityId>;
   latest(): Service | null;
+  aheadSize(): { stations: number; zones: number | null } | null;
   solveNeed(svc: Service | null): Set<CityId> | null;
   needed(svc: Service | null): Set<CityId> | null;
   isOpen(item: string): boolean;
@@ -383,8 +384,13 @@ export class DemandProgress {
     // measured loads, scaled by how this browser's last solve compared with that model
     const gameLoad = !!this.h.hold || gameLoadArmed();
     // (the model's loads ran on SOLVE_FIT_WORKERS: on fewer workers a solve takes longer, which a first load of a big save met as a guess half the wait)
-    if (netIn && stops !== null && sn) job.modelSolve ??= solveModelMs(stops, sn.size) * this.h.solveRate(this.h.computeN) / this.h.solveRate(SOLVE_FIT_WORKERS);
-    const prior = !needsSolve ? 0 : was ? was.demand : sn?.size === 0 ? SOLVE_MS.base : gameLoad && job.modelSolve !== undefined ? job.modelSolve * job.pace.solve : solveEstimate(stops, gameLoad);
+    const onWorkers = this.h.solveRate(this.h.computeN) / this.h.solveRate(SOLVE_FIT_WORKERS);
+    if (netIn && stops !== null && sn) job.modelSolve ??= solveModelMs(stops, sn.size) * onWorkers;
+    // T-5327: until the network is in (on a big save most of the wait before the solve), the save's built stations, sent
+    // as soon as it is decoded, size the model: a station for a stop, one zone until their reach is worked out
+    const saveAhead = !netIn && gameLoad ? this.h.aheadSize() : null;
+    const model = job.modelSolve ?? (saveAhead ? solveModelMs(saveAhead.stations, saveAhead.zones ?? 1) * onWorkers : undefined);
+    const prior = !needsSolve ? 0 : was ? was.demand : sn?.size === 0 ? SOLVE_MS.base : gameLoad && model !== undefined ? model * job.pace.solve : solveEstimate(stops, gameLoad);
     let solveMs = prior, solve = 0, solveLeft = prior;
     // T-4347: the time left shows from the start, on `prior` until the workers' units tell (T-4209 held it back: a guess of
     // 3 min became 8 on asianita; a rough figure that is then corrected beats a blank one, and the bar stays under half
@@ -446,14 +452,14 @@ export class DemandProgress {
     const shares = job.shares!;
     const fraction = Math.min(0.99, stagedFraction(shares, parts));
     barPlace(job, fraction, viaCache ? null : bounded);
-    // T-1479: the time left, each stage's expected time less its time so far; a stage running late is
-    // guessed to go on a share of its time so far. Unknown on a first load until its network is in.
+    // T-1479: the time left, each stage's expected time minus its time so far; a stage running late is
+    // guessed to go on a share of its time so far. Unknown on a first load until its stations ahead or network are in.
     // T-1654: always a figure; a late round is estimated from the periods landed (`solveStage`).
     let target: number | null = null;
     if (viaCache) {
       const sinceGame = now - job.since, sinceReady = ready === undefined ? 0 : now - ready;
       target = (netIn ? 0 : Math.max(gameExp - sinceGame, 0.2 * sinceGame)) + (downloaded ? 0 : Math.max(300, dlMs - dlElapsed)) + (shown ? 0 : Math.max(CACHE_SHOW_MS - sinceReady, 0.2 * sinceReady));
-    } else if (netIn || was) {
+    } else if (netIn || was || saveAhead) {
       const sinceGame = now - job.since;
       const gameLeft = netIn ? 0 : Math.max(gameExp - sinceGame, 0.2 * sinceGame);
       const dataExp = was?.data ?? dataMs * job.pace.data;

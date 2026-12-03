@@ -129,6 +129,7 @@ import { mountKeepDot } from "./ui/KeepDot";
 import { startTips } from "./ui/tip";
 import { startModded } from "./game/modded";
 import { setupDone, startLoadingGate } from "./ui/LoadingScreen";
+import { afterPaint } from "./game/busy";
 import { choosing, lastLoadDied, loadCannotFinish, loadGraphicsGone, loadNoSimd, loadNoWebgl2, onGraphicsGone, startGameWait, startWithoutTrips, waitKey } from "./game/loading";
 import { webgl2State } from "./map/webgl2";
 import { hasWasmSimd } from "./map/wasmSimd";
@@ -218,6 +219,10 @@ const startFailed = (err: unknown) => {
 const startDemandPool = (newGame: boolean) => {
   workerFilesIn().then((why) => { if (!why) startDemand(HOME_CITY, newGame); }).catch(startFailed);
 };
+// T-5327: a game named by the address shows its loading card, the bunny moving, before the rest of the setup (the map,
+// the overlay and the panels hold the page another half second); waited for before the demand pool and the clock
+// worker start, so they still find the page set up as they always have
+if (urlChoice) await new Promise<void>((done) => afterPaint(done));
 if (urlChoice) {
   startGameWait(waitKey(urlChoice), urlChoice);
   // T-3851: a network opened without calculating trips starts no demand pool at all

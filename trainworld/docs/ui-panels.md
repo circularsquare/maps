@@ -1784,7 +1784,9 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   Loading is the one place with motion [T-647, T-677, T-2693, Anita; `ui/Spinner.tsx`]: on top of the card a
   drawn bunny rides a toy train in the theme's accent (104 px wide; wheels turn, the track's ties run
   by, the train chugs, the ears bob; each moving part a box of its own moved by a CSS transform, so its motion never
-  repaints the page, T-3160; paused under reduced motion; the card alone has it, T-2693 follow-up); a pill drawn as the map draws a train (a rim in a darker shade of the theme's accent
+  repaints the page, T-3160, and the browser keeps it moving while the page is busy; paused under reduced motion; the
+  card alone has it, T-2693 follow-up; a game the address names paints its card before the rest of the page is set up,
+  `main.ts`, T-5327); a pill drawn as the map draws a train (a rim in a darker shade of the theme's accent
   around a fill of it) runs around a 13 px ring leading the status tag's text and the diagram tag (a CSS
   turn of 1.1 s, nothing per frame; paused under reduced motion); a small ring turning (`.spin`, 1.2 s a turn, 8 px, grey) in place
   of each line's crowding dot per demand level in the line panel until the line has figures
@@ -1861,8 +1863,11 @@ server `trainworld_community.go`, its `docs/trainworld-api.md` "Community"; note
   the first one in gives the round's length (times the waves' ratio, which the round before measures; the
   first round's setup in the workers counted once, and a later round's first period in under half a wave's
   expected time, one that has converged, not counted) [T-2552];
-  a round past that is guessed to go on as long per wave as it has so far. It shows once the game's
-  network is in (from the start when the slot's last load is remembered). It counts down with the
+  a round past that is guessed to go on as long per wave as it has so far. It shows once the save's
+  built stations are read (the clock worker sends them as soon as the save is decoded, `stationsAhead`;
+  until the network is in, the solve model takes a station for a line stop and one zone until the
+  stations' reach is known) [T-5327], or once the network is in, or from the start when the slot's last
+  load is remembered. It counts down with the
   clock and drops to a lower estimate at once; it never climbs by degrees: an estimate over 1.4 times
   the count and 10 s more replaces it in one step, and under 5 s a higher estimate of 5 s or more does
   too. Under 5 s "A few seconds left", under 55 s "About 40 s left" in tens of seconds, under 90 s

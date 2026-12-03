@@ -370,6 +370,7 @@ class DemandClient {
     get unsettled() { return me.unsettled; },
     get releveling() { return me.levels.releveling; },
     latest: () => me.latest(),
+    aheadSize: () => me.packs.aheadSize(),
     solveNeed: (svc) => me.packs.solveNeed(svc),
     needed: (svc) => me.packs.needed(svc),
     isOpen: (item) => me.packs.isOpen(item),
