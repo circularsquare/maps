@@ -14,18 +14,13 @@ says yes to that action. Commands run from the maps root.
    `trainworld/notes/release-findings.md` (trainworld/docs/orchestrator.md "Landing, commits, 8800"); one fix round; clear
    the list after the publish.
 
-1. **Changelog review.** A fresh Sonnet agent reads every shown item not yet reviewed and asks as a player "would i
-   ever care about this / want to read it in a changelog". It hides each no (`changelog.py hide <id>`), may tighten
-   wording, and lists what it hid and why in `notes/changelog-review.md` (ids reviewed, so the next pass skips
-   them). Tell her what was hidden in one line. Run this also after a big batch of landings.
-2. **Sort it** before her final check: by area in the game's order (`AREAS` in tools/changelog.py), within an area
-   features before fixes and the biggest first, hidden items last (`changelog.py move <id> --before <id>`).
-3. **Highlights** (T-3591): when an update has more than about 20 shown items, pick 1-8 of the biggest changes for a
-   player and mark them (`changelog.py highlight <id>`, `--off` to clear; a top-level item or a group). The game
-   lists them first, then the rest by area, and she adjusts the star on the board. Under about 20 items, none.
-4. **She edits the changelog on the board.** Put the items she will see on the board's Changelog view (hide what
-   won't ship, set the start-menu line). She almost always wants to edit it, unless the update has only a couple of
-   items. Publishing empties the board's list.
+1. **Changelog review (3-pass Neon + blind railfan audit, `docs/changelog-style.md`).**
+   - Pass 1 (Neon via `gemini_audit.py`): dump `next.json` + commit log since last tag; hide reverted/hidden work, unreleased WIP regressions, and internal noise; fold iterative churn into single items or expanded feature groups; collapse Tier-2 minor fixes into `<area> bug fixes` (`collapsed: true`, dynamic `(N)` count); reword in plain lowercase prose (no LLMisms, respecting `edited != null`); sort by area and player impact; mark 1–8 `highlights`; apply on master via `changelog.py batch`.
+   - Pass 2 (blind train-enthusiast via `gemini_audit.py --no-tools`): feed *only* `changelog.py preview --md` so a fresh reader with zero codebase access flags jargon, opaque mechanics, and bloat.
+   - Pass 3 (Neon rewrite): apply targeted fixes via `changelog.py batch` preserving `CLAUDE.md` vocabulary (`trips`, `calculating trips`), log summary to `notes/changelog-review.md`, and tell her what changed. Run on demand and before release.
+2. **Highlights & sections** (`T-3591`, `T-5267`, `T-5268`): when a release has >= 20 initially open lines (`top-level + expanded subitems`), `changelog.py publish` emits `sections: true` (collapsible area headers, Highlights moved out) and `collapsed: [...]` (default-collapsed fix groups); under 20 open lines, flat list with no headers.
+3. **She edits the changelog on the board.** Put the items she will see on the board's Changelog view (hide what
+   won't ship, set the start-menu line, adjust stars and "Start collapsed in game"). Publishing empties the board's list.
 5. **Her OK on new player text.** A publish waits for her OK on every new player-visible line that she hasn't
    already acknowledged, in-game strings and changelog lines alike. Her yes to the release is not an OK on the wording, and neither is the board's changelog
    review. Put the exact strings in the message as the one blocking question, and hold the publish until she

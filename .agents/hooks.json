@@ -4,14 +4,14 @@
       {
         "type": "command",
         "command": "..\\venv\\Scripts\\python.exe hooks/orchestrator_agy.py session-start",
-        "timeout": 10
+        "timeout": 30
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
         "command": "..\\venv\\Scripts\\python.exe hooks/orchestrator_agy.py pre-invocation",
-        "timeout": 10
+        "timeout": 30
       }
     ],
     "PreToolUse": [
@@ -21,7 +21,7 @@
           {
             "type": "command",
             "command": "..\\venv\\Scripts\\python.exe hooks/orchestrator_agy.py pre-tool-use",
-            "timeout": 10
+            "timeout": 30
           }
         ]
       }
@@ -30,7 +30,7 @@
       {
         "type": "command",
         "command": "..\\venv\\Scripts\\python.exe hooks/orchestrator_agy.py stop",
-        "timeout": 15
+        "timeout": 30
       }
     ]
   }

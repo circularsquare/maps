@@ -50,16 +50,14 @@ new standing process.
   already in the game (still listed, marked as reused). Changelog items are not asked about at landing: she reviews
   them on the board. A publish still waits for her OK on new player text (the `publish` skill).
 - **Changelog**: a change a player would notice (a new control, a changed number, a fixed bug they'd have met) gets
-  one item before you report; when in doubt, none. List it with your strings.
-  `venv\Scripts\python.exe trainworld/tools/changelog.py add "<line>" --area <area> [--fix] --task T-#### --by <you>`
-  - One plain line, lowercase, about 15 words at most (a bullet, minimally described; her 11-24): past tense for the
-    change ("added ...", "fixed ..."), present for how things are now ("trips are calculated 2x faster").
+  one raw tracking item before you report; when in doubt, none. List it with your strings.
+  `venv\Scripts\python.exe trainworld/tools/changelog.py add "<1-3 plain factual sentences>" --area <area> [--fix] [--note "fixes unreleased T-#### | supersedes c###"] --task T-#### --by <you>`
+  - Write plain factual sentences for tracking (style/folding/LLMism cleanup happens in the Neon batch pass per `docs/changelog-style.md`, never polished per commit); avoid LLMisms.
   - No "uses less memory" item in a release whose overall memory goes up against the last publish (perf_bench); from
     a player's side that isn't right (her 11-24).
   - Area: track, demand, scheduling, fares, schematic (the map and schematic), community (accounts and sharing),
     performance; other if none fits. A fix takes its area plus `--fix`; `bug` only when no area fits.
-  - If the unpublished changelog (`changelog.py list`) already has an item for what you changed, the one that added
-    it included, reword it (`changelog.py reword <id> "<line>"`) instead of adding one.
+  - Use `--note` to record provenance (`fixes unreleased T-####`, `supersedes c###`) so the Neon pass can fold iterative churn and hide unreleased WIP regression fixes cleanly.
   - No item for internals, tools and docs; a change too minor or fiddly to describe for a player; a change that is
     only a tooltip, an alert's wording or diagnostic text (that text is the whole change, and players can read it).
 

@@ -76,8 +76,8 @@ meanwhile.
 ## Bare double vs quad track zoom-out width mismatch
 
 - Her words: 11-30 21:18 (on `905cf088`): "double track seems to now be drawn differently from other track. like double track still gets thickening as we zoom out. would rather have its appearance match, say, how quad track looks when we zoom out. im talking about bare track, no lines or anyhting on it. on level/speed/profit mode actually it seems to be reversed, double track gets less thickening while individual tracks of a quad track are thick. would rather have them both look thin."
-- Claimed fixes: `T-4704`, `T-5068` (11-30), `T-5130` (`098c0437d` + `1773bbea6`, 12-01). **Closed 12-01** — Anita confirmed on `8800` (`b3c985c0`): "5130 looks great now".
-- Why `T-5068` missed: only removed `G + 1.0` floor on `F_MEMBER` (3+ tracks/`apart`), leaving normal bare double on the old solid-pair path, and reversed on Level/Speed/Profit (`wLine`). `T-5130` unified `bareOpen` tracks down to `G = 4 px` in `rendererDraw.ts` and `rendererShaders.ts`.
+- Claimed fixes: `T-4704`, `T-5068` (11-30), `T-5130` (`098c0437d` + `1773bbea6`, 12-01). **Reopened 12-02** (`T-5265`): Anita uploaded a screenshot showing single-track segments thin and 2-track bundle segments much thicker in colored views: "how we draw line thickness is inconsistent, in level/speed/profit mode... lets have them all look like how single track currently looks. lets actually also apply this to 'line' coloring view thickness: track thickness should be the thinner variant".
+- Why `T-5068` missed: only removed `G + 1.0` floor on `F_MEMBER` (3+ tracks/`apart`), leaving normal bare double on the old solid-pair path, and reversed on Level/Speed/Profit (`wLine`). `T-5130` unified `bareOpen` tracks down to `G = 4 px` in `rendererDraw.ts` and `rendererShaders.ts` (left colored view bundle vs single widths inconsistent).
 
 ## Waypoint placement silently does nothing and plays success pop sound
 
@@ -88,4 +88,17 @@ meanwhile.
 ## Exact stops force-redirecting clicked platform to opposite track (T-5199 repeat)
 - Prior fix: `T-5199` (2026-12-02, "Never override picked platform in Exact stops and Pick platforms mode", `fb961cfa4`).
 - Her words: 12-02 15:24 (on `7bfc30af5`, Tallinn Line 4): clicking south platform at `Bastioni käigud` or `Madara` in exact stops still force-redirects to the north platform (and at `Bastioni käigud` causes double track / double stop at `Kaubamaja`; `Madara` north says `"no track joins it to this line"`).
-- Filed: `T-5244`.
+- Her words: 12-03 09:19 (on `287db12e5`, Tallinn Line 4, applies to non-exact too): "red line 4 is running wy past the left stop bastioni kaigud despite there being a crossover to tthe right of bastioni kaigud that it could use. also if i try to add the southern platform of bastioni kaigud it says no route to this platform despite itliterally running past there." (`artifacts/trainworld/t5348-bastioni-{turnback,no-route}.jpg`).
+- Filed: `T-5244` (S1-3 landed, S4 ready to land), `T-5348` (queued #1).
+
+## Track extension ghost lags on big saves
+
+- Her words: 12-02 22:36 (playtesting on a big save): "track extension ghost is not instant. definitely a regression from live. it takes a while to catch up. this is just for like normal extension of a double track with a double track, the most common case."
+- Claimed fixes: T-5124 (12-01, cached per-station spreads across hover trial/sketch cycles, optimized `spread_clear`, WeakMap-cached `slotLines`).
+- Open: T-5278 [P1]. Next brief must first diagnose from the code why normal double-track extension hover/preview is still slow on big saves (e.g. changes landed after T-5124 or un-cached full-network work in `route`/`preview`/`bundle_pick`/`part_route`/`networkMarks`). Closes when Anita says it feels instant on 8800.
+
+## Drawn line routes have gaps / are not continuous
+
+- Her words: 12-03 09:23 (on `287db12e5`, Tallinn red Line 4 near Kopli & Estonia pst): "the drawn route of a line is still not completely closed. theres gaps here. it onyl happens sometimes, likeon the red line." 12-03 09:30 (yellow Line 1 at A. H. Tammsaare tee): "when i set up line 1 to use a differnt route it drew like this. ehre the drawn pathis also not continuous. i've asked for a genrall fix for this like 10 times. really want to have a general fix where we can ensure that the train path ddrawn is continuous."
+- Evidence: `artifacts/trainworld/t5349-line-gap-kopli.png`, `t5349-line-gap-estonia.jpg`, `t5349-line-gap-tammsaare.png`.
+- Open: `T-5349` [P1]. Next brief must diagnose the general root cause from sim run path (`lines_on_edge`/run edges/crossovers/connectors) through `map/` line-stroke emission so EVERY traversed edge/crossover/turnout in a line's run is structurally guaranteed to render continuously (with an automated continuity invariant test), never another case-by-case patch. Closes when Anita confirms on 8800.

@@ -43,7 +43,7 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 - **Track rework in parallel** (her 11-30): when landings keep conflicting, run fewer track rework agents at once and keep one or two agents on work unrelated to it.
 - **Big files split first** (her 11-28): a file over about 1,500 lines that made 2 or more agents compact gets no new
   feature brief until a moves-only split lands (figures to the bit).
-- **How many** (her 12-02, raised back from 3 to 4): aim for 4-10 agents running, mostly by how many cores are free. Start one when fewer than 4 run, **whatever the cores are doing**
+- **How many** (her 12-03 morning, raised back from 3 to 4): aim for 4-10 agents running, mostly by how many cores are free. Start one when fewer than 4 run, **whatever the cores are doing**
   (agents queue on core claims, so free cores and a busy machine never stop a start), or when more than 6 cores are free in
   `cores.py list` and fewer than 8 run (her 11-29). 10 is the most without asking her. The count is the board's (`tasks.py`
   `start_candidates`, the same one the watch uses). When that rule says start and Up next has a startable task, the Stop
@@ -62,10 +62,7 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
   agents of the same budget row used, and `tools/agent_tokens.py stats` lists every row. Split bigger work before it
   starts (each stage its own id and report); "split it" in the brief's size line means similar ones ran past 500k.
   Agents get a note at 400k and wrap up. An agent that compacts was given too much.
-- **Model** (11-27): Sonnet by default; Opus for UI layout, design calls nobody has made, debugging nobody
-  understands. No Gemini code agents and no Fable for agents unless she asks (the successor's advisor is the one Fable
-  use). Briefs don't invite the advisor; log each of your calls in notes/handoff-log.md (what was asked, whether it
-  changed anything).
+- **Model** (her 12-03 general guideline, DECISIONS.md): default to **Claude Opus** (`claude_agent.py`/`claude_audit.py`/`claude_play.py`, `--account 2`) for post-0.5 work, exploration, UI eyeballing, reviews, and most non-complex tasks; use **Gemini Neon** (`gemini-4-neon-medium`) for complex code implementation (like track rework), speed-sensitive v0.5 work, and most player-facing text authoring/review. No Fable for agents unless she asks (the successor's advisor is the one Fable use). Briefs don't invite the advisor; log each of your calls in notes/handoff-log.md (what was asked, whether it changed anything).
 - **Briefs** open with two lines: the kind of change and its row of the measuring budget (add no measuring beyond it),
   and start from the code ("Read before you run"). Then the goal in her words, decisions made, scope, what done looks
   like, files other agents own, task ids it may file, its scratchpad subfolder and Vite port. A TODO.md short-term

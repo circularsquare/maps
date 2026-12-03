@@ -55,26 +55,23 @@ _HARD_DENY_RE = re.compile(
     re.I,
 )
 
-# Explicit, narrow allowlist for autonomous orchestrator commands (Anita 2026-11-30).
-# Only matches a single, unchained command (no ; | & ` $( > <) invoking known trainworld
-# orchestrator scripts or safe read-only git commands. Never allows aws, git push/reset/clean,
-# or writes to protected code.
+# Narrow allowlist of ONLY BypassSandbox commands confirmed Always-Allowed in Antigravity UI (Anita 2026-12-03).
+# Anything else with BypassSandbox=true is auto-denied here before it can hang overnight on a UI modal.
+# Sandboxed commands (BypassSandbox=false) don't use this regex; ask Anita before adding new unsandboxed prefixes.
 _SHELL_CHAIN_RE = re.compile(r"[;&|`<>]|\$\(")
 _ORCH_ALLOW_RE = re.compile(
     r"^\s*(?:"
     r"(?:venv[/\\]Scripts[/\\]python(?:\.exe)?|python(?:\.exe)?)\s+"
     r"(?:"
-    r"cores\.py\s+(?:list|claim|release)\b|"
-    r"serve\.py\b|"
-    r"trainworld[/\\]tools[/\\](?:gemini_agent|gemini_audit|claude_agent|claude_audit|claude_play|handoff|tasks|reports|asks|brief|verdict|changelog|rebuildq|agent_cargo|agent_tokens|wiki_build|tell)\.py\b|"
+    r"trainworld[/\\]tools[/\\](?:gemini_agent|claude_agent|claude_audit|claude_play)\.py\b|"
     r"\.tw-trees[/\\][a-zA-Z0-9_-]+[/\\]trainworld[/\\]tools[/\\]agent_cargo\.py\b|"
-    r"trainworld[/\\]tools[/\\]ops[/\\](?:snap8800|check_resources|restart_serve|feedback|discord_reader|next_gemini_orch)\.py\b|"
-    r"trainworld[/\\]board[/\\](?:watch|requests)\.py\b"
+    r"trainworld[/\\]tools[/\\]ops[/\\](?:snap8800|check_resources|next_gemini_orch)\.py\b|"
+    r"trainworld[/\\]board[/\\]watch\.py\b"
     r")|"
     r"node\s+trainworld[/\\]checks[/\\](?:agent-tree|smoke|settings-matrix)\.mjs\b|"
     r"powershell(?:\.exe)?\s+(?:-NoProfile\s+)?(?:-ExecutionPolicy\s+Bypass\s+)?-File\s+trainworld[/\\]tools[/\\]ops[/\\](?:reserve_cores|bench_hold)\.ps1\b|"
     r"schtasks(?:\.exe)?\s+/(?:Query|Change)\s+/TN\s+\"?trainworld orchestrator watchdog\"?(?:\s|$)|"
-    r"git\s+(?:-C\s+\.tw-trees[/\\][a-zA-Z0-9_-]+\s+)?(?:status|log|diff|show|branch|rev-list|add|commit)\b"
+    r"git(?:\.exe)?\s+(?:-C\s+\S+\s+)?(?:add|commit|rm|worktree\s+prune)\b"
     r")",
     re.I,
 )
@@ -94,6 +91,43 @@ def _default_pre_decision(data):
     return {"decision": "allow"}
 
 
+def _safe_handoffs(orch):
+    """Retry handoff.md reads briefly on transient Windows sharing/mmap locks."""
+    for i in range(4):
+        try:
+            res = orch.handoffs()
+            if res or i == 3:
+                return res
+        except OSError:
+            pass
+        time.sleep(0.1 * (i + 1))
+    return []
+
+
+def _log_hook(orch, cmd, data, out, t0, err=None):
+    try:
+        log_path = orch.STATE_DIR / "agy-hook.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        tc = data.get("toolCall") or {}
+        name = tc.get("name") or ""
+        args = tc.get("args") or {}
+        bypass = bool(args.get("BypassSandbox")) if isinstance(args, dict) else False
+        detail = ""
+        if name == "run_command" and isinstance(args, dict):
+            detail = (args.get("CommandLine") or "").strip()[:140]
+        elif name in ("edit_file", "write_file") and isinstance(args, dict):
+            detail = str(args.get("Path") or "")[-100:]
+        ms = int((time.time() - t0) * 1000)
+        ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        dec = out.get("decision", "-") if isinstance(out, dict) else "-"
+        extra = f" err={err!r}" if err else ""
+        line = f"{ts} {cmd} ms={ms} tool={name} bypass={bypass} dec={dec} {detail}{extra}\n"
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(line)
+    except OSError:
+        pass
+
+
 def pre_tool_use(orch, data):
     sid = data.get("conversationId") or ""
     tc = data.get("toolCall") or {}
@@ -102,7 +136,7 @@ def pre_tool_use(orch, data):
     if not sid or not isinstance(args, dict):
         return _default_pre_decision(data)
 
-    hs = orch.handoffs()
+    hs = _safe_handoffs(orch)
 
     # 1. agent-guard: block a handed-over orchestrator from launching new agents.
     for project, _, oline, prev, _ in hs:
@@ -449,6 +483,9 @@ def main():
 
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     out = _default_pre_decision(data) if cmd == "pre-tool-use" else {}
+    t0 = time.time()
+    err = None
+    orch = None
     try:
         orch = _load_orch()
         if cmd == "session-start":
@@ -459,9 +496,12 @@ def main():
             out = pre_tool_use(orch, data)
         elif cmd == "stop":
             out = stop(orch, data)
-    except Exception:
+    except Exception as exc:
+        err = exc
         if os.environ.get("ORCH_DEBUG"):
             raise
+    if orch is not None and (cmd == "pre-tool-use" or err is not None):
+        _log_hook(orch, cmd, data, out, t0, err)
     print(json.dumps(out))
 
 

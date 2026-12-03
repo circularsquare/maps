@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-02 (Anita, T-5166): Facing side platforms join automatically into one station and curved/trapezoidal island (5-30 m platform width; no island at <=5 m; overhangs stay side platforms; Join to station for existing ones). Island transfers add 0 change minutes while physical walking distance across/along the platform still counts.
 - 2026-12-02 (T-5228): Through trains fill a turning platform's places and can be limited by them, though only turning trains wait there; updates T-3107.
 - 2026-12-02 (Anita): The only real track collision rules are no track overlapping a station platform at the same level, and no tracks intersecting strictly between 0 and 1 level apart. Adding a track always succeeds on the outside clear of the station box without moving existing tracks.
 - 2026-12-02 (Anita): Placed tracks (built or blueprint) never shift position when adding or deleting track; only station platform auto-spacing may move tracks, and only to make room for platform edits.
@@ -523,7 +524,7 @@ artifacts/trainworld/T-4120/.
 ## Tooling and process
 - 2026-12-02 (Anita, T-5213): Ship v0.5 first as opt-in beta at `/trainsworld/beta/` (0.4.7.2 banner gated by `beta.json`): on-demand save cloning with fresh cloud IDs (kept separate at 0.5 launch), shared UI settings, unranked leaderboards, Community features disabled, beta-tagged feedback. notes/T-4706.md
 - 2026-12-02 (Anita): Run a general text and translation sweep (all locales, missing/stale keys, i18n check, and player-facing wording) as standard pre-release prep before every big update.
-- 2026-12-02 (Anita): Use Neon for most track rework implementation (there isn't much left and it handles the complexity best), Hydrogen for well-scoped easy tasks (small UI, wording, tooling), and Claude Opus for adversarial reviews, occasional MCP playtests, and non-track UI/design work.
+- 2026-12-03 (Anita): Default to Claude Opus for post-0.5 work, exploration, UI eyeballing, reviews, and most non-complex tasks. Keep Neon for complex logic (like track rework), speed-sensitive v0.5 work, and authoring or reviewing player-facing text. Replaces 2026-12-02 Neon-default split.
 - 2026-12-01 (Anita, T-5168..T-5173, T-5164): Stations are the only things that spread tracks; track placement never moves existing track. Branches and crossovers are allowed anywhere (including S-curves) via true rail position and min-radius checks. Delete tool: Ctrl = one track only (Shift stays no-confirm); removing a platform track keeps a 4 m stub.
 - 2026-12-01 (Anita): v0.5 feature freeze: stop adding independent features unless Anita explicitly asks for them in v0.5; restrict scope to track rework and testing (playtest tools/sweeps).
 - 2026-12-01 (Anita, T-3556, T-5151): Promoted 0.5 track playtest tools, local MCP for outside agents, and Gemini/Claude real-world track playtest sweeps to P1 before 0.5; hosted MCP stays P4. notes/T-3556.md

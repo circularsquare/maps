@@ -412,7 +412,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   Splitting a piece keeps the flag on both halves; pieces join only with the same way along the joined
   piece. Capacity: single track that runs one way, set or by its run, is a directed track like double
   (section = `edge_section_s` + v / `SIGNAL_BRAKE`, per direction, `capacity::directed`), not shared.
-  Platforms and stations on it are unchanged. The map draws chevrons along it (`oneWayTrackRuns`, one every 300 m of distance along a connected run),
+  Platforms and stations on it are unchanged. The map draws per-track chevrons along one-way single and bundle tracks (at least one per segment, non-overlapping, hidden on hidden levels, T-5264), styled in darkened track colors in light mode and shown in Track, Station, Delete, and stop-editing modes,
   and the track hover's arrow points its way (ui-map.md "Hover tags on the network", T-4792).
 - **Quad track** (T-255): the other setting. **One piece** (T-4776, T-4758 stage F): the 4 button lays one piece of 4
   tracks, 4 m apart about its centre line (the outer two `outer_offset_m`, 6 m, out), priced as two double tracks. On a
@@ -902,7 +902,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   so reversing or joining the piece keeps it, and preserved on surviving tracks whenever an anchor's platforms are re-laid
   by Add a track, Remove track, rebuild or one-track switches: T-4941, `Network::keep_faces`). The template sets the faces over its whole window: Side platforms face the
   window's two outer tracks out and pair the tracks between into islands from the left (an odd one left over facing right);
-  Island pairs from the left, an odd last one facing out; Single faces the pointer's side of its track. A face between two
+  Island pairs from the left, an odd last one facing out; Single faces the pointer's side of its track on 1-2 track pieces and inner tracks of 3+ track bundles, while outer tracks on 3+ track bundles face outward with zero spread (T-5254). A face between two
   tracks stands on a 6 m strip (two faces in one gap share it), and the tracks side by side there, whatever piece they are
   on, are pushed apart from the station's middle (between its outer platforms' tracks) until that gap is 4 m plus the
   strip; a strip at the middle pushes half each way, and a gap already that wide moves nothing. Side-by-side faced stations
@@ -946,7 +946,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   run past on the other track (a **pass**: `Run::pass`, kept in every per-stop array, timed as the train
   goes by, no dwell; capacity gives the other track no platform). A line through it both ways stops the
   way it can; a line ending there, turning back there or a one-way loop must arrive on the platform's
-  track, and a line every run of which passes it is refused (`OneTrackStop`). The half dots and chevrons
+  track, and a line every run of which passes it is refused (`OneTrackStop`). Removing or moving a station platform with stopping lines succeeds atomically instead of refusing (`ExactStopInUse`/`OneTrackStop`): routable non-`ones` stops are reassigned, and unroutable stops are dropped or leave the line broken, undoably (T-5249). The half dots and chevrons
   show the way (`line_stop_ways`). Stored as the way along a fixed axis (`one_for_travel`: 1 eastward,
   north where the track runs due north-south, 2 the other way; save node flag bits 9-10, save level 18),
   not the physical side, so the running side picks the track and a running-side switch turns the way
