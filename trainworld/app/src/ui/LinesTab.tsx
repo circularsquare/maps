@@ -603,7 +603,7 @@ export function LinesTab() {
           <button class={"btn icon" + (eyes ? " on" : "")} data-tip={eyes ? t("linesTab.showAllLines") : t("linesTab.hideLines")} aria-label={eyes ? t("linesTab.showAllLines") : t("linesTab.hideLines")} aria-pressed={eyes}
             onClick={() => { if (visToggles.peek()) showAllLines(); visToggles.value = !visToggles.peek(); }}><Icon.eye /></button>
           <LinesGear modes={modeChoices} cities={cityChoices} leftOut={leftOut} />
-          {hasLines && !findOpen && <ListFindButton open={linesFindOpen} />}
+          {hasLines && <ListFindButton open={linesFindOpen} text={linesFind} on={findOpen} />}
           <ScopeToggle />
         </span>
       </div>

@@ -296,7 +296,7 @@ export function StationsTab() {
         <span class="list-vis">
           <button class={"btn icon" + (collapseGroups.value ? " on" : "")} aria-pressed={collapseGroups.value} aria-label={t("stationsTab.collapseGroups")} data-tip={t("stationsTab.collapseGroups")} onClick={() => (collapseGroups.value = !collapseGroups.value)}><Icon.collapseGroups /></button>
           <button class={"btn icon" + (apart.value ? " on" : "")} aria-pressed={apart.value} aria-label={t("stationsTab.apart")} data-tip={t("stationsTab.apart")} onClick={() => (apart.value = !apart.value)}><Icon.interchange /></button>
-          {hasStations && !findOpen && <ListFindButton open={stationsFindOpen} />}
+          {hasStations && <ListFindButton open={stationsFindOpen} text={stationsFind} on={findOpen} />}
           <ScopeToggle />
         </span>
       </div>

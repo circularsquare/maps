@@ -57,10 +57,17 @@ export function nameHas(name: string, q: string): boolean {
 /** names as `normalise` reads them, kept: a typed filter reads every row's name on each render */
 const normed = new Map<string, string>();
 
-/** Square search button shown in the list header while the filter box is closed. */
-export function ListFindButton({ open }: { open: Signal<boolean> }) {
+/** Square search button in the list header; stays in place and lit while the filter box is open (T-5341), and
+ * closes it (dropping the filter) when pressed again. */
+export function ListFindButton({ open, text, on }: { open: Signal<boolean>; text: Signal<string>; on: boolean }) {
   return (
-    <button class="btn icon" data-tip={t("listParts.find")} aria-label={t("listParts.find")} onClick={() => (open.value = true)}>
+    <button class={"btn icon" + (on ? " on" : "")} aria-pressed={on} data-tip={t("listParts.find")} aria-label={t("listParts.find")}
+      // keeps focus in the box: its blur would close an empty box before this click, which would then reopen it
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        if (on) { text.value = ""; open.value = false; }
+        else open.value = true;
+      }}>
       <SearchIcon />
     </button>
   );
