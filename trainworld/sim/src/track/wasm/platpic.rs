@@ -278,8 +278,8 @@ impl TrackApi {
         let Some(d) = with_face(&old, next_key, new) else {
             return self.refuse(Issue::NoSuchNode { node });
         };
-        if moved_track && old.built && !face_blueprint(face) {
-            self.run_charged(Op::Station { node, data: Some(d) })
+        if moved_track {
+            self.run_station_platform_edit(node, d, old.built && !face_blueprint(face))
         } else {
             // (nothing moves until Construct on a constructed station, which pays the spread then)
             self.run(Op::Station { node, data: Some(d) })

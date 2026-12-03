@@ -474,9 +474,15 @@ fn t4897_asymmetric_exact_runs_save_copy_and_switch() {
     assert_eq!(span.len(), crate::track::params::PERIOD_HOURS.len() * (4 + 3), "span carries n0 + n1 per period");
     assert!(span.iter().all(|&v| v > 0.0), "all stops served on both runs: {span:?}");
 
-    // Return-only station S1 cannot be removed while the exact line stops there
-    assert_ne!(t.remove_station(s1), 0, "return-only station is in use");
-    assert!(t.issue_kinds().contains("StationInUse"), "{}", t.issue_kinds());
+    // T-5249: removing return-only station S1 succeeds and drops S1 from the return run; undo restores it.
+    let before_rm = t.save();
+    assert_eq!(t.remove_station(s1), 0, "removing return-only station succeeds: {}", t.issue_kinds());
+    t.settle_owed();
+    assert_eq!(t.line_run_stops(l), vec![a, n1, n2, b]);
+    assert_eq!(t.line_back_run_stops(l), vec![b, a]);
+    assert!(!t.line_broken(l));
+    assert_eq!(t.undo(), 0);
+    assert_eq!(t.save(), before_rm, "undo restores return-only station and asymmetric back run");
 
     // Save / load round-trip preserves exact asymmetric runs
     let bytes = t.save();
@@ -693,9 +699,12 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_ne!(pe.set_edge_oneway(s_edge, flip_way), 0, "flipping stand-in leg refused on exact line");
     assert_eq!(pe.issue_kinds(), format!("ExactStopInUse:{me}"), "{}", pe.issue_kinds());
     assert_eq!(pe.save(), before_s);
-    assert_ne!(pe.remove_station(s), 0, "removing stand-in station refused on exact line");
-    assert_eq!(pe.issue_kinds(), format!("ExactStopInUse:{me}"), "{}", pe.issue_kinds());
-    assert_eq!(pe.save(), before_s);
+    // T-5249: removing stand-in station succeeds on exact line, dropping the pick cleanly with undo intact.
+    assert_eq!(pe.remove_station(s), 0, "removing stand-in station succeeds on exact line: {}", pe.issue_kinds());
+    assert!(pe.w.net.line_picks(me).is_empty(), "stand-in pick dropped");
+    assert!(!pe.line_broken(me));
+    assert_eq!(pe.undo(), 0);
+    assert_eq!(pe.save(), before_s, "undo restores stand-in station and pick");
 
     let (mut ps, [e0s, e1s, ns, ss]) = super::oneleg_tests::pair(true, 40.0);
     let ms = super::oneleg_tests::new_line(&mut ps, &[e0s, ns, e1s]);
@@ -703,7 +712,7 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     assert_eq!(ps.remove_station(ss), 0, "simple line drops stand-in pick when station removed: {}", ps.issues());
     assert!(ps.w.net.line_picks(ms).is_empty());
 
-    // 7. 2-track station switched to 1-track: refused on an exact line stopping both ways, allowed on a simple line.
+    // 7. T-5249: 2-track station switched to 1-track succeeds on both exact and simple lines, with undo intact.
     let make_two = |exact: bool| -> (TrackApi, u32, u32) {
         let mut w = world();
         let a_n = node(&mut w, 0.0, 0.0, 0);
@@ -726,13 +735,219 @@ fn t4897_track_edits_refuse_to_move_exact_stored_stop_points() {
     };
     let (mut te, le, me_node) = make_two(true);
     let before_2 = te.save();
-    assert_ne!(te.set_station_tracks(me_node, true), 0, "switching 2-track station to 1-track refused on exact line");
-    assert_eq!(te.issue_kinds(), format!("ExactStopInUse:{le}"), "{}", te.issue_kinds());
-    assert_eq!(te.save(), before_2);
+    assert_eq!(te.set_station_tracks(me_node, true), 0, "switching 2-track station to 1-track succeeds on exact line: {}", te.issue_kinds());
+    assert!(!te.line_broken(le));
+    assert_eq!(te.station_one(me_node), 1);
+    assert_eq!(te.undo(), 0);
+    assert_eq!(te.save(), before_2, "undo restores 2-track station and exact line");
 
     let (mut ts, _ls, ms_node) = make_two(false);
     assert_eq!(ts.set_station_tracks(ms_node, true), 0, "simple line allows switching station to 1-track: {}", ts.issues());
     let _ = WAY_BA;
+}
+
+/// T-5249: removing or moving a station platform with stopping lines (simple, exact, one-way stop, terminus,
+/// and asymmetric exact return) succeeds without refusing, drops or re-assigns affected stops cleanly, leaves
+/// unroutable lines broken instead of refusing, and preserves undo/redo.
+#[test]
+fn t5249_remove_platform_with_stopping_lines() {
+    // 1. One-way stop on the removed platform (both exact and simple): drops the stop and reroutes [A, C].
+    for exact in [false, true] {
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let m = node(&mut w, 1500.0, 0.0, 0);
+        let b = node(&mut w, 3000.0, 0.0, 0);
+        edge(&mut w, a, m, &[], 0).unwrap();
+        edge(&mut w, m, b, &[], 0).unwrap();
+        for st in [a, m, b] {
+            station(&mut w, st, 200);
+        }
+        let mut t = api();
+        t.set_cash(1e9);
+        t.w = w;
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &[a, m, b], 6, 4, 2, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", t.issues());
+        if exact {
+            assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        }
+        // Make M a one-way stop (click side 0 off, leaving side 1), then remove side 1's platform.
+        assert_eq!(t.platform_stop(l, m, 0, 255), 0, "{}", t.issue_kinds());
+        let kept_side = t.w.net.line_ones(l).iter().find(|x| x.0 == m).expect("one-way stop on M").1;
+        let remove_heading = t.w.net.node_heading[m as usize] + if kept_side == 0 { std::f64::consts::PI } else { 0.0 };
+        let before = t.save();
+        // Keep the opposite platform (removing `kept_side`): M must drop from line L.
+        assert_eq!(t.set_station_way(m, remove_heading), 0, "exact={exact}: {}", t.issue_kinds());
+        assert_eq!(t.line_stops(l), vec![a, b], "exact={exact}: one-way stop on removed platform dropped");
+        assert!(!t.line_broken(l), "exact={exact}: rerouted cleanly");
+        assert_eq!(t.undo(), 0);
+        assert_eq!(t.save(), before, "exact={exact}: undo restores platform and one-way stop");
+        assert_eq!(t.redo(), 0);
+        assert_eq!(t.line_stops(l), vec![a, b], "exact={exact}: redo drops stop again");
+    }
+
+    // 2. Exact terminus ending at M westbound: removing westbound platform drops M, leaving [B] with undo/redo.
+    {
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let m = node(&mut w, 1500.0, 0.0, 0);
+        let b = node(&mut w, 3000.0, 0.0, 0);
+        edge(&mut w, a, m, &[], 0).unwrap();
+        edge(&mut w, m, b, &[], 0).unwrap();
+        for st in [a, m, b] {
+            station(&mut w, st, 200);
+        }
+        let mut t = api();
+        t.set_cash(1e9);
+        t.w = w;
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &[b, m], 6, 4, 2, 30.0, 180.0, 0, 0, "End".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        let before = t.save();
+        assert_eq!(t.set_station_way(m, 0.0), 0, "{}", t.issue_kinds());
+        assert_eq!(t.line_stops(l), vec![b]);
+        assert_eq!(t.undo(), 0);
+        assert_eq!(t.save(), before);
+        assert_eq!(t.redo(), 0);
+        assert_eq!(t.line_stops(l), vec![b]);
+    }
+
+    // 3. Asymmetric exact line on 2-track corridor: forward [A, M, B], back [B, M, A] with different stops;
+    //    removing westbound platform keeps M on forward run and drops M from return run.
+    {
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let m = node(&mut w, 1500.0, 0.0, 0);
+        let c = node(&mut w, 2200.0, 0.0, 0);
+        let b = node(&mut w, 3000.0, 0.0, 0);
+        edge(&mut w, a, m, &[], 0).unwrap();
+        edge(&mut w, m, c, &[], 0).unwrap();
+        edge(&mut w, c, b, &[], 0).unwrap();
+        for st in [a, m, c, b] {
+            station(&mut w, st, 200);
+        }
+        let mut t = api();
+        t.set_cash(1e9);
+        t.w = w;
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &[a, m, c, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Asym".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        assert_eq!(t.set_exact_back_stops(l, &[b, m, a]), 0, "{}", t.issues());
+        let before = t.save();
+        // Keep eastbound platform at M (remove westbound): forward keeps M, return drops M -> [B, A].
+        assert_eq!(t.set_station_way(m, 0.0), 0, "{}", t.issue_kinds());
+        assert_eq!(t.line_run_stops(l), vec![a, m, c, b]);
+        assert_eq!(t.line_back_run_stops(l), vec![b, a]);
+        assert!(!t.line_broken(l));
+        assert_eq!(t.undo(), 0);
+        assert_eq!(t.save(), before);
+    }
+
+    // 4. Moving a platform (`move_platform`) off an exact line's track on a 4-track station succeeds,
+    //    re-assigning or dropping cleanly, and undo restores it.
+    {
+        use super::draw::TEMPLATE_SIDE;
+        let mut b = api();
+        b.set_cash(1e9);
+        assert_eq!(b.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 4, false), 0, "{}", b.issues());
+        let e4 = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+        for (x, name) in [(600.0, "A"), (2000.0, "B"), (3400.0, "C")] {
+            assert_eq!(b.add_station_as(3, e4, x, 0.0, 120, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", b.issues());
+        }
+        let st_near = |api: &TrackApi, x: f64| {
+            let net = &api.w.net;
+            (0..net.node_count() as u32)
+                .filter(|&n| net.node_ok(n) && net.is_station(n))
+                .min_by(|&p, &q| (net.node_x[p as usize] - x).abs().total_cmp(&(net.node_x[q as usize] - x).abs()))
+                .unwrap()
+        };
+        let (sa, sb, sc) = (st_near(&b, 600.0), st_near(&b, 2000.0), st_near(&b, 3400.0));
+        // Place a 2-platform station at B? Actually sb has 4 platforms; test a 2-platform anchor on 4-track:
+        assert_eq!(b.remove_station(sb), 0, "{}", b.issues());
+        let e4 = b.w.net.anchor_of(sa).unwrap().0;
+        assert_eq!(b.add_station_as(3, e4, 2000.0, 0.0, 120, "B".into(), TEMPLATE_SIDE, 2, 2000.0, 0.0), 0, "{}", b.issues());
+        let sb = st_near(&b, 2000.0);
+        let l = b.new_line_id();
+        assert_eq!(b.set_line_with_trains(l, &[sa, sb, sc], 6, 4, 2, 30.0, 180.0, 0, 0, "Q".into()), 0, "{}", b.issues());
+        assert_eq!(b.set_line_exact(l, true), 0, "{}", b.issues());
+        // Find an occupied platform at sb and an empty track key on the same piece
+        let pic = b.station_picture(sb);
+        let right = pic[0];
+        let mut plat_id = None;
+        let mut empty_key = None;
+        let mut k = 2;
+        for _ in 0..pic[1] as usize {
+            let st = pic[k] as u32;
+            let rows = pic[k + 4] as usize;
+            k += 5;
+            for _ in 0..rows {
+                let key = pic[k + 1] as u8;
+                let pid = pic[k + 3];
+                let nl = pic[k + 7] as usize;
+                if st == sb {
+                    if pid >= 0.0 && nl > 0 && plat_id.is_none() {
+                        plat_id = Some(pid as u32);
+                    }
+                    if pid < 0.0 && empty_key.is_none() {
+                        empty_key = Some(key);
+                    }
+                }
+                k += 10 + nl;
+            }
+        }
+        let (pid, ek) = (plat_id.expect("platform with stopping line"), empty_key.expect("empty track at 4-track station"));
+        let before = b.save();
+        assert_eq!(b.move_platform(sb, pid, ek, right, 1, 0), 0, "moving platform with exact line succeeds: {}", b.issue_kinds());
+        assert_eq!(b.undo(), 0);
+        assert_eq!(b.save(), before, "undo restores moved platform and exact line");
+    }
+
+    // 5. Unroutable/broken line after dropping stop: A and B branch into J -> M -> C (with J-M two-way so
+    //    [A, M, B] reverses at M, and M -> C one-way eastbound so trains cannot turn past M). Removing M's
+    //    eastbound platform drops M, leaving [A, B] unroutable (broken) instead of refusing; undo restores it.
+    {
+        let mut w = world();
+        let a = node(&mut w, 0.0, 0.0, 0);
+        let j = node(&mut w, 1500.0, 0.0, 0);
+        let b = node(&mut w, 0.0, 1200.0, 0);
+        let m = node(&mut w, 2500.0, 0.0, 0);
+        let c = node(&mut w, 3500.0, 0.0, 0);
+        edge(&mut w, a, j, &[], 0).unwrap();
+        edge(&mut w, b, j, &[(800.0, 1200.0), (800.0, 0.0)], 0).unwrap();
+        let ejm = edge(&mut w, j, m, &[], 0).unwrap();
+        let emc = edge(&mut w, m, c, &[], 0).unwrap();
+        for st in [a, b, m] {
+            station(&mut w, st, 200);
+        }
+        let mut sm = w.net.station_data(m).unwrap();
+        sm.at = crate::track::net::PlatformsAt::from(vec![
+            crate::track::net::PlatformAt::Slot(0),
+            crate::track::net::PlatformAt::Slot(1),
+        ]);
+        w.apply(Op::Station { node: m, data: Some(sm) }).unwrap();
+        let rh = w.net.right_hand;
+        let mut djm = w.net.edge_data(ejm).unwrap();
+        djm.tracks.set_slot_way(0, 2, rh);
+        djm.tracks.set_slot_way(1, 3, rh);
+        w.apply(Op::Edge { id: ejm, data: Some(djm) }).unwrap();
+        let mut dmc = w.net.edge_data(emc).unwrap();
+        dmc.tracks.set_slot_way(0, 1, rh);
+        dmc.tracks.set_slot_way(1, 1, rh);
+        w.apply(Op::Edge { id: emc, data: Some(dmc) }).unwrap();
+        let mut t = api();
+        t.set_cash(1e9);
+        t.w = w;
+        let l = t.new_line_id();
+        assert_eq!(t.set_line_with_trains(l, &[a, m, b], 6, 4, 2, 30.0, 180.0, 0, 0, "Rev".into()), 0, "{}", t.issues());
+        assert_eq!(t.set_line_exact(l, true), 0, "{}", t.issues());
+        let before = t.save();
+        // M is a reversal stop arriving eastbound: keep westbound platform (PI), removing eastbound platform.
+        assert_eq!(t.set_station_way(m, std::f64::consts::PI), 0, "platform removal succeeds even if line becomes broken: {}", t.issue_kinds());
+        assert_eq!(t.line_stops(l), vec![a, b], "M dropped from stops");
+        assert!(t.line_broken(l), "no route A->B without reversing at M: line left broken");
+        assert_eq!(t.undo(), 0);
+        assert_eq!(t.save(), before, "undo restores platform and unbroken line");
+        assert!(!t.line_broken(l));
+    }
 }
 
 /// T-5197: splitting bare track (`Op::Split` via branching or crossovers) and cutting/uncutting anchors

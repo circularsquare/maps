@@ -107,10 +107,15 @@ fn a_line_ends_there_only_on_the_platforms_track() {
     assert!(a.issue_kinds().contains("OneTrackStop"), "{}", a.issue_kinds());
     let l = line(&mut a, &[s0, mid]);
     assert!(a.w.svc.lines[l as usize].running, "arrives eastbound and turns");
-    // turned round under that line: refused
-    assert_ne!(a.reverse_station(mid), 0);
-    assert!(a.issue_kinds().contains("OneTrackStop"));
+    // turned round under that line: succeeds and drops mid from the line, with undo restoring both (T-5249)
+    let before = a.save();
+    assert_eq!(a.reverse_station(mid), 0, "{}", a.issue_kinds());
+    assert_eq!(a.w.net.station_one(mid), 2);
+    assert_eq!(a.line_stops(l), vec![s0]);
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), before);
     assert_eq!(a.w.net.station_one(mid), 1);
+    assert_eq!(a.line_stops(l), vec![s0, mid]);
     // a line through it both ways turns round with it
     a.remove_line(l);
     let l = line(&mut a, &[s1, mid, s0]);

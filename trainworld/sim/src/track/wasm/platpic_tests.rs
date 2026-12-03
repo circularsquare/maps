@@ -104,13 +104,19 @@ fn double_track_station() {
     let (_, g) = picture(&a, mid);
     assert_eq!((g[0].2[0].1, g[0].2[0].2.clone()), (-1.0, vec![]), "the westbound track runs past");
     assert!(g[0].2[1].1 >= 0.0 && g[0].2[1].2 == vec![l]);
-    // back on both, then a line ending at Mid from the east: the westbound platform can't go
+    // back on both, then a line ending at Mid from the east: removing the westbound platform succeeds
+    // and drops Mid from `end`, with undo/redo restoring both the platform and the stop (T-5249).
     assert_eq!(a.set_station_tracks(mid, false), 0);
     let end = line(&mut a, &[s1, mid]);
     let (_, g) = picture(&a, mid);
     assert!(g[0].2[0].2.contains(&end) && !g[0].2[1].2.contains(&end), "it turns at the westbound platform: {g:?}");
-    assert_ne!(a.set_station_way(mid, 0.0), 0);
-    assert_eq!(a.issue_kinds(), format!("OneTrackStop:{end}"));
+    let before = a.save();
+    assert_eq!(a.set_station_way(mid, 0.0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.line_stops(end), vec![s1], "end stop dropped when its platform is removed");
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.save(), before, "undo restores platform and dropped stop");
+    assert_eq!(a.redo(), 0);
+    assert_eq!(a.line_stops(end), vec![s1], "redo removes platform and stop again");
 }
 
 /// Track running at 110 degrees: right is that way (north by the nearest compass word) though `one_for_travel` calls

@@ -67,9 +67,10 @@ impl TrackWorld {
             None
         };
         let broken = rerouted.then(|| self.net.line_broken.clone());
-        // T-4897: snapshot live unbroken exact lines' stored stop points before any track/station edit
-        // so the edit refuses (`ExactStopInUse`) instead of silently dropping or moving them.
-        let exact_snap = if rerouted && has_track_or_station_op(&op) {
+        // T-4897, T-5249: snapshot live unbroken exact lines' stored stop points before track edits
+        // so track edits refuse (`ExactStopInUse`) instead of silently dropping or moving them;
+        // station platform edits adjust or drop affected stops instead of refusing.
+        let exact_snap = if rerouted && has_track_op(&op) {
             self.snapshot_exact_stops(&op)
         } else {
             vec![]
@@ -623,9 +624,12 @@ impl TrackWorld {
         for l in lines {
             // T-3911: an edit of a rail line with a port among its stops is refused; loading such a save
             // (`derive`) keeps the line as it is
-            if self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) &&self.net.line_stops(l).iter().any(|&s| self.net.is_port(s)) {
+            if self.net.line_ok(l) && !self.net.is_bus(l) && !self.net.is_ferry(l) && self.net.line_stops(l).iter().any(|&s| self.net.is_port(s)) {
                 issues.push(Issue::PortStop { line: l });
-            } else if self.net.line_ok(l) && self.net.line_path(l).iter().all(|&p| self.net.edge_ok(path_edge(p))) {
+            } else if self.net.line_ok(l)
+                && !(!t.stations.is_empty() && self.net.line_path(l).is_empty())
+                && self.net.line_path(l).iter().all(|&p| self.net.edge_ok(path_edge(p)))
+            {
                 if let Err(i) = self.net.check_line(l) {
                     issues.push(i);
                 }
@@ -731,10 +735,10 @@ fn exact_run_places(net: &Network, l: u32) -> Vec<(u32, u8, u8)> {
     out
 }
 
-fn has_track_or_station_op(op: &Op) -> bool {
+fn has_track_op(op: &Op) -> bool {
     match op {
-        Op::Edge { .. } | Op::Station { .. } | Op::DeleteEdge { .. } | Op::Split { .. } | Op::Conns { .. } => true,
-        Op::Batch(v) => v.iter().any(has_track_or_station_op),
+        Op::Edge { .. } | Op::DeleteEdge { .. } | Op::Split { .. } | Op::Conns { .. } => true,
+        Op::Batch(v) => v.iter().any(has_track_op),
         _ => false,
     }
 }

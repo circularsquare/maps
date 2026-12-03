@@ -1161,7 +1161,7 @@ fn one_way_insert(net: &Network, id: u32, station: u32) -> Option<(Vec<u32>, u8)
 
 /// T-5199: when an interior one-way stop becomes an end stop because stops past it were removed, drop its stale
 /// interior-only `ones` entry so it does not force the newly-exposed terminus onto the opposite track.
-fn drop_promoted_end_ones(old_stops: &[u32], new_stops: &[u32], ones: &mut Vec<(u32, u8)>) {
+pub(super) fn drop_promoted_end_ones(old_stops: &[u32], new_stops: &[u32], ones: &mut Vec<(u32, u8)>) {
     if old_stops.len() < 3 || new_stops.len() < 2 || closed(new_stops) {
         return;
     }

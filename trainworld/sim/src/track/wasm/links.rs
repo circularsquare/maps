@@ -1164,28 +1164,70 @@ impl TrackApi {
             }
         }
 
-        // Lines stopping at a removed station: reroute on the remaining track (never adding reversals, T-797).
+        // Lines stopping at (or picking / returning through) a removed station: reroute on the remaining track
+        // (never adding reversals, T-797), dropping removed picks/return stops cleanly (T-5249).
         let users: Vec<_> = (0..net.line_count() as u32)
-            .filter(|&l| net.line_ok(l) && !net.is_share(l) && net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok()))
-            .filter_map(|l| net.line_data(l).filter(|d| d.ferry.is_none() && d.bus.is_none()).map(|d| (l, net.turn_count(&d.stops, &d.path), d)))
+            .filter(|&l| {
+                net.line_ok(l)
+                    && !net.is_share(l)
+                    && (net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok())
+                        || net.line_picks(l).iter().any(|x| st.binary_search(&x.0).is_ok() || st.binary_search(&x.1).is_ok())
+                        || net.line_back.get(l as usize).and_then(|b| b.as_ref()).is_some_and(|b| b.stops.iter().any(|s| st.binary_search(s).is_ok())))
+            })
+            .filter_map(|l| {
+                net.line_data(l)
+                    .filter(|d| d.ferry.is_none() && d.bus.is_none())
+                    .map(|d| (l, net.turn_count(&d.stops, &d.path), net.exact_asymmetric(l), net.line_back.get(l as usize).and_then(|b| b.as_ref()).cloned(), d))
+            })
             .collect();
         if !users.is_empty() {
             let inv = self.w.sketch(Op::Batch(ops.clone()), false).ok();
-            for (l, turns, mut d) in users {
+            for (l, turns, was_asym, had_back, mut d) in users {
                 let net = &self.w.net;
-                let mut kept: Vec<u32> = d.stops.iter().copied().filter(|s| st.binary_search(s).is_err()).collect();
-                kept.dedup();
-                let mut again = kept.clone();
-                if closed(&d.stops) && again.len() >= 2 && again[0] != again[again.len() - 1] {
-                    again.push(again[0]);
+                let orig_d = d.clone();
+                let had_stop = d.stops.iter().any(|s| st.binary_search(s).is_ok());
+                d.picks.retain(|x| st.binary_search(&x.0).is_err() && st.binary_search(&x.1).is_err());
+                d.ones.retain(|x| st.binary_search(&x.0).is_err());
+                d.plats.retain(|x| st.binary_search(&x.0).is_err());
+                d.only.retain(|x| st.binary_search(&x.0).is_err());
+                if had_stop {
+                    let old_stops = d.stops.clone();
+                    let mut kept: Vec<u32> = d.stops.iter().copied().filter(|s| st.binary_search(s).is_err()).collect();
+                    kept.dedup();
+                    let mut again = kept.clone();
+                    if closed(&d.stops) && again.len() >= 2 && again[0] != again[again.len() - 1] {
+                        again.push(again[0]);
+                    }
+                    super::lines::drop_promoted_end_ones(&old_stops, &again, &mut d.ones);
+                    let rerouted = super::lines::edited_stops(net, &again, d.keeps_order(), d.rules(net.rule_line(l)))
+                        .filter(|(s, p)| net.turn_count(s, p) <= turns && net.route_runs(l, s, p));
+                    match rerouted {
+                        Some((s, p)) => (d.stops, d.path) = (s, p),
+                        None if d.path.iter().any(|&p| !net.edge_ok(crate::track::net::path_edge(p))) || net.route_runs(l, &kept, &d.path) => d.stops = kept,
+                        None => {
+                            d.stops = kept;
+                            d.path = vec![];
+                        }
+                    }
                 }
-                let rerouted = super::lines::edited_stops(net, &again, d.keeps_order(), d.rules(net.rule_line(l))).filter(|(s, p)| net.turn_count(s, p) <= turns && net.route_runs(l, s, p));
-                match rerouted {
-                    Some((s, p)) => (d.stops, d.path) = (s, p),
-                    None if d.path.iter().any(|&p| !net.edge_ok(crate::track::net::path_edge(p))) || net.route_runs(l, &kept, &d.path) => d.stops = kept,
-                    None => continue,
+                if d != orig_d {
+                    ops.push(Op::Line { id: l, data: Some(d.clone()) });
                 }
-                ops.push(Op::Line { id: l, data: Some(d) });
+                if let Some(b) = had_back {
+                    if b.stops.iter().any(|s| st.binary_search(s).is_ok()) {
+                        if was_asym {
+                            let mut b_kept: Vec<u32> = b.stops.iter().copied().filter(|s| st.binary_search(s).is_err()).collect();
+                            b_kept.dedup();
+                            let tram = net.stops_tram(&d.stops) || net.stops_tram(&b_kept) || net.path_tram(&d.path);
+                            let next_back = (b_kept.len() >= 2)
+                                .then(|| net.route_hops_t(&b_kept, d.rules(net.rule_line(l)).for_run(1), tram).ok().map(|bp| crate::track::net::RoutedBack { stops: b_kept, path: bp }))
+                                .flatten();
+                            ops.push(Op::Back { id: l, back: next_back });
+                        } else {
+                            ops.push(Op::Back { id: l, back: None });
+                        }
+                    }
+                }
             }
             if let Some(inv) = inv {
                 self.w.unsketch(inv);
