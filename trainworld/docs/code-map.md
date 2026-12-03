@@ -535,7 +535,7 @@ Run Python tools with `venv\Scripts\python.exe` from the maps root.
 - `ops/bench_hold.ps1`, `ops/reserve_cores.ps1`: physical-core hold for timing runs
 - `ops/snap8800.py`, `ops/snaptrack.py`, `ops/restart_serve.py`: 8800 main/track rebuilds and server restart
 - `ops/next_orchestrator.py`, `ops/next_gemini_orch.py`, `ops/orch_watchdog.py`: orchestrator rollover and watchdog
-- `ops/check_resources.py`, `ops/disk.py`, `ops/first_load_requests.mjs`: resource, disk, first-load checks
+- `ops/check_resources.py`, `ops/disk.py`, `ops/worktrees.py`, `ops/first_load_requests.mjs`: resource, disk, stale-worktree, first-load checks
 - `ops/feedback.py`, `ops/discord_reader.py`, `ops/latched.py`: feedback, Discord, leaderboard latches
 - `ops/save_health.py`, `ops/restore_game.py`, `ops/archive_bad_saves.py`, `ops/tree_guard.py`: save health/restore, worktree guard
 - `aws/bench.py`, `aws/guard.py`, `aws/daily_fuzz.py`, `aws/daily_task.ps1`: AWS timing runs (Anita's account), hook guard, daily fuzz

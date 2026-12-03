@@ -446,6 +446,25 @@ class FreeRow(Row):
         return ("", "LOW", "URGENT")[self.level]
 
 
+class StaleRow(Row):
+    def __init__(self, *a, stale=False, **k):
+        super().__init__(*a, **k)
+        self.stale = stale
+
+    def flag(self):
+        return "STALE" if self.stale else ""
+
+
+def worktrees_row(maps_root=MAPS, **scan_kwargs):
+    ops_dir = os.path.dirname(os.path.abspath(__file__))
+    if ops_dir not in sys.path:
+        sys.path.insert(0, ops_dir)
+    import worktrees
+    report = worktrees.scan(maps_root, **scan_kwargs)
+    count = report["flagged_count"]
+    return StaleRow("home", "worktrees", count, None, "", None, worktrees.format_note(report), stale=count > 0)
+
+
 def fmt(v, unit):
     if v is None:
         return "?"
@@ -712,6 +731,12 @@ def main():
     except Exception as e:
         errors.append(f"local disk: {e}")
 
+    # stale unowned .tw-trees/ folders (>24 h) and prunable ghost worktree entries (T-5283)
+    try:
+        rows.append(worktrees_row(MAPS))
+    except Exception as e:
+        errors.append(f"local worktrees: {e}")
+
     # history-based growth for the rows that have none yet
     history = []
     try:
@@ -719,13 +744,15 @@ def main():
     except OSError:
         pass
     for r in rows:
+        if isinstance(r, StaleRow):
+            continue
         g = growth_from_history(r.key, r.used, now, history)
         if g is not None:
             r.growth = g
 
     # print
     w = max(len(f"{r.group} / {r.name}") for r in rows) if rows else 30
-    print(f"resources at {dt.datetime.utcnow():%Y-%m-%d %H:%M} UTC  (flags: OVER >=100%, HIGH >=50%, SOON = 80% within 30 days, MISSING; LOW/URGENT for this PC's free space)")
+    print(f"resources at {dt.datetime.utcnow():%Y-%m-%d %H:%M} UTC  (flags: OVER >=100%, HIGH >=50%, SOON = 80% within 30 days, MISSING; LOW/URGENT drive, STALE worktrees)")
     for r in rows:
         p, d80 = r.pct(), r.days80()
         use = f"{fmt(r.used, r.unit)} / {fmt(r.limit, r.unit)}" if r.limit else (fmt(r.used, r.unit) if r.used is not None else "")

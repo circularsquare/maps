@@ -232,7 +232,7 @@ checks (smoke, perf_bench, strings) current meanwhile; after a big batch of land
   drafts a reply unless she asks (11-23). A player's saved games on the server only when a report can't be settled
   otherwise.
 - Lost games: `tools/ops/restore_game.py`; every `--yes` needs her yes for that player.
-- Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING)
+- Daily: `tools/ops/check_resources.py` (read-only, about 2 minutes); every flagged line (OVER, HIGH, SOON, MISSING, STALE)
   goes in that day's report to her with what docs/ops-checks.md says to do. Last run: 2026-12-01 18:04 UTC; update it
   when you run it.
 - **Code health review**, every two weeks (her 11-28): docs/code-health.md. Last run: 2026-11-28 (first).
