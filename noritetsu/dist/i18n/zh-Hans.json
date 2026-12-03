@@ -45,6 +45,10 @@
   "index.loadingLinesFor": "正在加载{countries}的线路…",
   "index.loadingRides": "正在加载乘车记录…",
   "index.loadingSearch": "正在加载搜索…",
+  "index.loadFailedFor": "无法加载{countries}的线路。",
+  "index.loadFailedCount": "{n, plural, other {无法加载#个国家的线路。}}",
+  "index.loadRetry": "重试",
+  "index.regionsRetrying": "无法加载国家列表。正在重试…",
   "index.lostRides": "{n, plural, other {#条乘车记录不在当前地图数据中}}",
   "index.modeBrowse": "全部线路",
   "index.modeTracker": "乘车足迹",
@@ -293,6 +297,7 @@
   "poster.saved": "已保存",
   "poster.size": "{w} × {h} px",
   "poster.titleLabel": "标题",
+  "poster.tooBig": "图片太大，这个浏览器处理不了。请取消几项标星，再试一次。",
   "poster.year": "{year}年",
   "poster.years": "{from}–{to}年"
 }

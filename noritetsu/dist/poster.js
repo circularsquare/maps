@@ -30,6 +30,9 @@
 // ---------------------------------------------------------------- the constants
 
 const SHEET_W = 1200;
+const MAX_PIXELS = 4096 * 4096;      // the most pixels a canvas holds on an iPhone (renderPoster)
+// An error whose message is ours, worded from message `key`: run() shows only these.
+function said(key) { const e = new Error(tt(key)); e.said = true; return e; }
 const OUT_W = 2400;                  // px across the saved image: sharp on a phone, pasteable
 const MARGIN = 40, GAP = 14;
 const TITLE_PX = 44, MID_PX = 22, SMALL_PX = 14;
@@ -785,7 +788,7 @@ async function renderPoster(opts = {}) {
   }
   status(tt('poster.finding'));
   const { recs, features } = await rideRecords();
-  if (!recs.length) throw new Error(tt('poster.noRides'));
+  if (!recs.length) throw said('poster.noRides');
   const plan = planPanels(recs, opts.insets == null || opts.insets === 'auto' ? null : +opts.insets);
   const starList = stars();
 
@@ -805,7 +808,11 @@ async function renderPoster(opts = {}) {
   const capH = Math.round(SMALL_PX * 1.8);
   for (const p of panels) p.cam = camera(p.ext, p.rect, p.kind === 'main' ? 0 : capH);
 
-  const ratio = opts.scale || OUT_W / SHEET_W;
+  /* AT MOST MAX_PIXELS: the most an iPhone's canvas holds (4096 x 4096). A tall poster (many
+     stars) went over it and failed with the browser's own error (code review B26); over it, the
+     image is drawn smaller. */
+  let ratio = opts.scale || OUT_W / SHEET_W;
+  if (W * H * ratio * ratio > MAX_PIXELS) ratio = Math.sqrt(MAX_PIXELS / (W * H)) * 0.998;
   const limit = glLimit();
   const chunk = Math.max(64, Math.min(2048, Math.floor(limit / ratio / 8) * 8));
 
@@ -813,6 +820,7 @@ async function renderPoster(opts = {}) {
   canvas.width = Math.round(W * ratio);
   canvas.height = Math.round(H * ratio);
   const ctx = canvas.getContext('2d');
+  if (!ctx) throw said('poster.tooBig');
   const k = ink();
   ctx.fillStyle = k.sheet;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -848,7 +856,7 @@ async function renderPoster(opts = {}) {
     await new Promise((res, rej) => {
       pm.once('load', res);
       pm.on('error', e => console.warn('poster map:', e && e.error && e.error.message));
-      setTimeout(() => rej(new Error(tt('poster.mapFailed'))), 60000);
+      setTimeout(() => rej(said('poster.mapFailed')), 60000);
     });
     for (const p of panels) {
       status(p.kind === 'main' ? tt('poster.drawingMain') : tt('poster.drawingInset', { n: p.n, total: plan.insets.length }));
@@ -1002,7 +1010,7 @@ async function withSrgb(blob) {
   return new Blob(parts, { type: 'image/png' });
 }
 const toBlob = canvas => new Promise((res, rej) =>
-  canvas.toBlob(b => (b ? res(b) : rej(new Error(tt('poster.failed')))), 'image/png'));
+  canvas.toBlob(b => (b ? res(b) : rej(said('poster.failed'))), 'image/png'));
 
 // ---------------------------------------------------------------- the dialog
 
@@ -1088,12 +1096,15 @@ function closePoster() {
 }
 
 /* The last image made, kept while nothing it shows has changed, so Download and Copy after a
-   Preview do not draw it all again. */
+   Preview do not draw it all again. Everything it shows: the rides whole (their dates give the
+   years), both languages, the data and the lines' shapes. Download after Preview gave the old
+   image after a date or the language was changed (code review B26). */
 let LAST = null;
 function imageSig(title) {
   let st = '';
   try { st = JSON.stringify(stars()); } catch (e) { }
-  return [title, THEME_NAME, DATA_GEN, RIDES.map(rideSig).join(';'), st].join('#');
+  return [title, THEME_NAME, UI_LANG, LANG, DATA_GEN, GAPS_GEN, OWN_GEN,
+          JSON.stringify(RIDES, dropCache), st].join('#');
 }
 
 let PREVIEW_URL = null;
@@ -1135,7 +1146,9 @@ function run(mode) {
       : tt('poster.size', { w: res.w, h: res.h }));
   }).catch(e => {
     console.error(e);
-    say(e && e.message ? e.message : tt('poster.failed'));
+    // Our own sentences only; a browser's error (a canvas too big, a refused clipboard) is
+    // not for reading.
+    say(e && e.said ? e.message : tt('poster.failed'));
   }).finally(() => {
     btns.forEach(b => { b.disabled = false; });
     BUSY = false;

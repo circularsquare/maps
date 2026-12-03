@@ -45,8 +45,12 @@
   "index.loadingLinesFor": "Loading lines for {countries}…",
   "index.loadingRides": "Loading rides…",
   "index.loadingSearch": "Loading search…",
+  "index.loadFailedFor": "Couldn't load lines for {countries}.",
+  "index.loadFailedCount": "{n, plural, other {Couldn't load lines for # countries.}}",
+  "index.loadRetry": "Try again",
+  "index.regionsRetrying": "Couldn't load the country list. Trying again…",
   "index.lostRides": "{n, plural, one {# ride not in the current map data} other {# rides not in the current map data}}",
-  "index.modeBrowse": "View all lines",
+  "index.modeBrowse": "All lines",
   "index.modeTracker": "Travel tracker",
   "index.namesEnglish": "English names",
   "index.namesLocal": "Local names",
@@ -293,6 +297,7 @@
   "poster.saved": "Saved",
   "poster.size": "{w} × {h} px",
   "poster.titleLabel": "Title",
+  "poster.tooBig": "The image is too big for this browser. Unstar a few items and try again.",
   "poster.year": "{year}",
   "poster.years": "{from}–{to}"
 }

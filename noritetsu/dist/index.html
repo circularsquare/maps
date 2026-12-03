@@ -129,17 +129,31 @@
                    border: 1px solid var(--g33); padding: 1px 6px; margin-left: 6px;
                    vertical-align: 2px; }
   #modes { display: flex; gap: 6px; margin-top: 8px; }
-  #modes button, #panel-open {
+  #modes button, #panel-open, #title-icons button {
     background: none; border: 1px solid var(--g33); color: var(--g8a);
     font-family: inherit; font-size: 11.5px; padding: 3px 9px; cursor: pointer;
   }
-  #modes button:hover, #panel-open:hover { border-color: var(--g66); color: var(--gcc); }
-  #modes button.on { border-color: var(--on); color: var(--gff); }
+  #modes button:hover, #panel-open:hover, #title-icons button:hover { border-color: var(--g66); color: var(--gcc); }
+  #modes button.on, #title-icons button.on { border-color: var(--on); color: var(--gff); }
   #panel-open { display: none; }
   #modes button.theme { margin-left: auto; }
+  /* The two modes are one selector (Anita, 2026-12-03): flush, one border line between them,
+     the one chosen drawn over it in full. */
+  #modes button[data-mode] { position: relative; }
+  #modes button[data-mode="browse"] { margin-left: -7px; }
+  #modes button[data-mode].on { z-index: 1; }
+  /* The name, with the account and leaderboard icons at its right (account.js puts them in
+     #title-icons; Anita, 2026-12-03: off the row of mode buttons, so the box is narrower). */
+  #title-row { display: flex; align-items: center; gap: 10px; }
+  #title-icons { margin-left: auto; display: flex; gap: 6px; }
+  #title-icons:empty { display: none; }
+  #title-icons button { display: inline-flex; align-items: center; justify-content: center;
+                        width: 24px; height: 24px; padding: 0; }
 
-  /* The page's language (#uilang) and the names' (#lang), side by side. */
+  /* The page's language (#uilang) and the names' (#lang), side by side; one above the other,
+     or under the title box, where they would cover it (placeLangs). */
   #langs { position: absolute; top: 14px; right: 354px; z-index: 2; display: flex; gap: 6px; }
+  #langs.stack { flex-direction: column; align-items: stretch; }
   #lang, #uilang {
     background: var(--glass); border: 1px solid var(--g26); color: var(--gcc);
     font-family: inherit; font-size: 12px; padding: 4px 6px;
@@ -190,6 +204,7 @@
   #q:focus { outline: none; border-color: var(--focus); }
   #results { margin-top: 6px; }
   #loadnote { display: none; margin-top: 6px; font-size: 11.5px; color: var(--g7a); }
+  #loadnote a { color: var(--gcc); }
   /* "Loading rides…" in the middle of the map while the ridden lines are on their way
      (rideLoadNote). Inside #map, so it stays centred on the map when the phone sheet is up. */
   #rideload {
@@ -467,10 +482,10 @@
 <div id="rideload" role="status"><i></i><span data-i18n="index.loadingRides">Loading rides…</span></div>
 
 <div id="title">
-  <h1>noritetsu</h1>
+  <div id="title-row"><h1>noritetsu</h1><div id="title-icons"></div></div>
   <div id="modes">
     <button data-mode="ridden" class="on" onclick="setMode('ridden')" data-i18n="index.modeTracker">Travel tracker</button>
-    <button data-mode="browse" onclick="setMode('browse')" data-i18n="index.modeBrowse">View all lines</button>
+    <button data-mode="browse" onclick="setMode('browse')" data-i18n="index.modeBrowse">All lines</button>
     <button id="theme-btn" class="theme"
             onclick="setTheme(THEME_NAME === 'dark' ? 'light' : 'dark')" data-i18n-js>Light</button>
   </div>
@@ -754,7 +769,7 @@ function i18nStatic(root) {
 /* A language's CJK face, fetched only when that language is on: its stylesheet is linked the
    first time <html lang> becomes ja, zh-Hans or zh-TW. Resolves once the face can draw. */
 const LANG_FONTS = { 'ja': ['zenmaru', 'Zen Maru Gothic'], 'zh-Hans': ['hanziround', 'Hanzi Round'],
-                     'zh-TW': ['huninn', 'Huninn'] };
+                     'zh-TW': ['huninn', 'Huninn'] };  // i18n-ignore: font names
 const LANG_FONT_LOADS = {};
 function loadLangFont(lang) {
   const e = LANG_FONTS[lang];
@@ -773,6 +788,33 @@ function loadLangFont(lang) {
 /* Everything worded redrawn in the language now: the page's own elements, the panel, the
    buttons the script words, the basemap's labels, and what the other scripts registered
    (I18N.hooks: the account box, the share bar, the poster dialog). */
+/* THE LANGUAGE PICKERS NEVER COVER THE TITLE BOX (Anita, 2026-12-03: on a phone they lay over
+   it). Side by side at the top where that fits beside the box; else one above the other;
+   else, one above the other, under the box at the right. Worked out afresh whenever the box
+   or the pickers change size (a language, the account icons, the window). */
+function placeLangs() {
+  const L = document.getElementById('langs'), T = document.getElementById('title');
+  if (!L || !T) return;
+  L.classList.remove('stack');
+  L.style.top = '';
+  const fits = () => L.getBoundingClientRect().left >= T.getBoundingClientRect().right + 8;
+  if (fits()) return;
+  L.classList.add('stack');
+  if (fits()) return;
+  L.style.top = `${Math.round(T.getBoundingClientRect().bottom + 8)}px`;
+}
+{
+  let queued = false;
+  const later = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; placeLangs(); });
+  };
+  const ro = new ResizeObserver(later);
+  for (const id of ['title', 'langs']) { const el = document.getElementById(id); if (el) ro.observe(el); }
+  addEventListener('resize', later);
+  if (document.fonts) document.fonts.ready.then(later);
+}
 function i18nApplyAll() {
   document.documentElement.lang = UI_LANG === 'pseudo' ? 'en' : UI_LANG;
   loadLangFont(UI_LANG);
@@ -1665,9 +1707,31 @@ const BASE_READY = (async () => {
 })();
 const dataFetch = p => BASE_READY.then(() => fetch(dataUrl(p)));
 
+/* REGIONS.JSON IS ASKED FOR UP TO FOUR TIMES, 1, 3 and 9 s apart (code review B12): one failed
+   request used to leave the map with no rail for the whole visit. While it waits to try again
+   the note under the search box says so (noteLoading); after the last try the panel says to
+   reload (index.regionsFailed, at the end of this script). */
+let REGIONS_RETRYING = false;
+async function fetchRegions() {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await dataFetch('regions.json');
+      if (r.ok) {
+        const j = await r.json();
+        if (j && j.regions) return j;
+      }
+    } catch (e) { /* tried again below */ }
+    if (i === 3) return null;
+    REGIONS_RETRYING = true;
+    noteLoading();
+    await new Promise(res => setTimeout(res, 1000 * 3 ** i));
+  }
+}
 const REGIONS_READY = BASE_READY
-  .then(local => local || dataFetch('regions.json').then(r => r.json()))
+  .then(local => local || fetchRegions())
   .then(j => {
+    if (REGIONS_RETRYING) { REGIONS_RETRYING = false; noteLoading(); }
+    if (!j) return;
     for (const [cc, r] of Object.entries(j.regions || {})) {
       r.parts = r.parts.map(ring => {
         let w = 180, e = -180, s = 90, n = -90;
@@ -1956,27 +2020,47 @@ const LATIN = /^[\u0000-ʯḀ-ỿ\s]+$/;
 const GEOM = new Map();    // line id -> promise of {"from|to": [[lon,lat],...]}, on demand
 let MIGRATION = { moved: 0 };
 
+/* A COUNTRY THAT FAILS TO LOAD IS SAID (code review B12): it goes on LOAD_FAILED, which the
+   note under the search box lists with a link to try again (retryRegions); a later camera
+   stop still tries it too. The files that did come are kept (REGION_FILE) until the country
+   is in, so a retry asks only for the ones that failed. An optional file counts as absent
+   only when the server says it is (404): a dropped request for foot.json used to load the
+   country as if it had no footprints. */
+const LOAD_FAILED = new Set();     // countries whose line data failed, until tried again
+const REGION_FILE = new Map();     // "cc/file" -> promise of a file that came, until cc is in
 function loadRegion(cc) {
   if (!cc) return Promise.resolve();
   if (!LOADING.has(cc)) {
-    const get = f => dataFetch(`data/${cc}/${f}`).then(r => {
-      if (!r.ok) throw new Error(`${f}: ${r.status}`);
-      return r.json();
-    });
+    // `none`: what an optional file stands for when the server has none.
+    const get = (f, none) => {
+      const k = `${cc}/${f}`;
+      if (!REGION_FILE.has(k)) {
+        const p = dataFetch(`data/${cc}/${f}`).then(r => {
+          if (none !== undefined && r.status === 404) return none;
+          if (!r.ok) throw new Error(`${f}: ${r.status}`);
+          return r.json();
+        });
+        p.catch(() => { if (REGION_FILE.get(k) === p) REGION_FILE.delete(k); });
+        REGION_FILE.set(k, p);
+      }
+      return REGION_FILE.get(k);
+    };
     LOADING.set(cc, Promise.all([
       get('lines.json'), get('stations.json'),
       // A country not yet rebuilt has no foot.json: every section then owns itself whole.
-      get('foot.json').catch(() => ({ foot: {} })),
-      get('aliases.json').catch(() => ({})),
+      get('foot.json', { foot: {} }),
+      get('aliases.json', {}),
       REGIONS_READY,               // LINE_FOLD has to be in before any line id is read
       // English names filled after the build (tools/english_names.py); none is fine.
-      get('names_en.json').catch(() => ({})),
-      get('ops.json').catch(() => null),
+      get('names_en.json', {}),
+      get('ops.json', null),
       // Sections running alongside each other (along.py); a country built before has none.
-      get('along.json').catch(() => null),
+      get('along.json', null),
       // Line types written after the build (tools/line_types.py); none is fine.
-      get('types.json').catch(() => null),
+      get('types.json', null),
     ]).then(([l, s, f, a, , ne, o, al, ty]) => {
+      LOAD_FAILED.delete(cc);
+      for (const k of [...REGION_FILE.keys()]) if (k.startsWith(`${cc}/`)) REGION_FILE.delete(k);
       if (o) OPS_CC[cc] = o;       // before mergeRegion: its buildOps reads it
       mergeRegion(cc, l, s, f, a, ne, ty);
       readAlong(cc, al);
@@ -1988,7 +2072,8 @@ function loadRegion(cc) {
       dataArrived();
       noteLoading();
     }).catch(err => {
-      LOADING.delete(cc);          // a later camera stop can try again
+      LOADING.delete(cc);          // a later camera stop, or the note's link, tries again
+      LOAD_FAILED.add(cc);
       console.warn(`could not load ${cc}:`, err);
       noteLoading();
     }));
@@ -2004,12 +2089,24 @@ function noteLoading() {
   const el = document.getElementById('loadnote');
   if (!el) return;
   const busy = [...LOADING.keys()].filter(cc => !LOADED.has(cc)).map(regionName).sort();
-  const text = busy.length > 3 ? tt('index.loadingLinesCount', { n: busy.length })
-    : busy.length ? tt('index.loadingLinesFor', { countries: tSeries(busy) })
-    : SEARCH_IX_STATE === 'loading' ? tt('index.loadingSearch') : '';
-  el.textContent = text;
-  el.style.display = text ? 'block' : 'none';
+  const failed = [...LOAD_FAILED].filter(cc => !LOADING.has(cc)).map(regionName).sort();
+  let h = busy.length > 3 ? th('index.loadingLinesCount', { n: busy.length })
+    : busy.length ? th('index.loadingLinesFor', { countries: tSeries(busy) })
+    : REGIONS_RETRYING ? th('index.regionsRetrying')
+    : SEARCH_IX_STATE === 'loading' ? th('index.loadingSearch') : '';
+  // Countries that failed, and the link that tries them again (B12).
+  if (failed.length) {
+    h += (h ? '<br>' : '') + (failed.length > 3 ? th('index.loadFailedCount', { n: failed.length })
+      : th('index.loadFailedFor', { countries: tSeries(failed) }))
+      + ` <a href="" onclick="retryRegions(); return false">${th('index.loadRetry')}</a>`;
+  }
+  el.innerHTML = h;
+  el.style.display = h ? 'block' : 'none';
   rideLoadNote();
+}
+function retryRegions() {
+  for (const cc of [...LOAD_FAILED]) { LOAD_FAILED.delete(cc); loadRegion(cc); }
+  noteLoading();
 }
 
 /* WHAT A COUNTRY'S ARRIVAL REDRAWS, once for a burst (2026-10-08): the station bubbles (every
@@ -2229,6 +2326,10 @@ function joinLine(had, line) {
   for (const sec of m.sections) SEC_BY_GID.set(sec[3], { line: m, sec });
   GEOM.delete(m.id);
   GEO_READY.delete(m.id);
+  // A request for the old piece still in flight is not this line's shape: its answer is
+  // dropped (geoNow), and the next ask fetches every piece (code review B13).
+  GEO_ASKED.delete(m.id);
+  GEO_FAILED.delete(m.id);
 }
 
 /* The joined line, from each country's line object as read. A section two countries both
@@ -2428,24 +2529,40 @@ function geomHave(lineId) {
 /* GEOMETRY ON HAND, for the walks through junctions (throughEnds, junctionRoute). Those are
    worked out synchronously inside render, so each asks geoNow, which answers with what has
    arrived and fetches the rest; when a file lands, the open line or journey is drawn again
-   and the walk is redone with it. A fetch that failed is kept as {}, so no walk waits on it
-   twice. */
+   and the walk is redone with it.
+   A FETCH THAT FAILED IS NOT KEPT (code review B13): it was stored as {} for the visit, which
+   stopped junction choices and the straight-gap rule on that line until a reload. It answers
+   {} for GEO_RETRY_MS, so no walk waits on it, and is asked for again after that. An answer
+   for a line joined since it was asked (joinLine) is only one country's piece and is dropped. */
 const GEO_READY = new Map();      // line id -> its geometry, once fetched
-const GEO_ASKED = new Set();
+const GEO_ASKED = new Map();      // line id -> a token for its request in flight
+const GEO_FAILED = new Map();     // line id -> when its file last failed
+const GEO_RETRY_MS = 15000;
 let GEO_GEN = 0;                  // bumped as each file arrives
 let GEO_REDRAW = null;
 function geoNow(id) {
   if (GEO_READY.has(id)) return GEO_READY.get(id);
+  const failedAt = GEO_FAILED.get(id);
+  if (failedAt && performance.now() - failedAt < GEO_RETRY_MS) return {};
   if (!GEO_ASKED.has(id)) {
-    GEO_ASKED.add(id);
-    geomFor(id).then(g => {
+    const ask = {};
+    GEO_ASKED.set(id, ask);
+    const p = geomFor(id);
+    p.then(g => {
+      if (GEO_ASKED.get(id) !== ask) return;       // the line was joined since: asked afresh
       GEO_ASKED.delete(id);
-      GEO_READY.set(id, g || {});
       GEO_GEN++;
-      // A line whose straight-line gaps waited for this file: its rides are worked out again.
+      // Failed: the walks waiting on it go ahead without it (the redraw below).
+      const ok = !!p.done;
+      if (ok) { GEO_FAILED.delete(id); GEO_READY.set(id, g || {}); }
+      else GEO_FAILED.set(id, performance.now());
+      /* A line whose straight-line gaps, or whose rides' junction cuts (cutGraph), waited for
+         this file: its rides are worked out again. A cut guessed without the shape can sit on
+         the wrong side of its junction (code review B7). */
       const ln = LINE_BY_ID.get(id);
-      if (ln && ln._gapsPending) {
-        ln._g = null;
+      if (ok && ln && (ln._gapsPending || ln._cutsPending)) {
+        if (ln._gapsPending) ln._g = null;
+        ln._cutsPending = false;
         for (const r of RIDES) if (r.line === id) delete r._gids;
         GAPS_GEN++;
         paintRidden();
@@ -2499,16 +2616,19 @@ function migrateRides(cc) {
     if (!r.region) { r.region = cc; moved++; }
     moved += migrateRide(r);
   }
-  if (moved) saveRides();
+  // Not an edit of the person's: no `edited` stamp for it (account.js noteChanges, B19).
+  if (moved) saveRides({ migrated: true });
   return moved;
 }
 
 /* Rides that cannot be matched to the data, counted only once every country the ride needs
    is in: a ride on a line over a border names a station of the next country, which is not
-   lost while that country is still loading. */
+   lost while that country is still loading. A ride whose stations and line are still there
+   but no longer joined on that line rides no track (rideGids empty) and is lost too: it
+   counted 0 km without a word (code review B25). */
 function lostRides() {
   return RIDES.filter(r => rideRegions(r).every(cc => LOADED.has(cc))
-    && (!STATIONS[r.from] || !STATIONS[r.to] || !LINE_BY_ID.has(r.line))).length;
+    && (!STATIONS[r.from] || !STATIONS[r.to] || !LINE_BY_ID.has(r.line) || !rideGids(r).length)).length;
 }
 
 /* Station ids that a rebuild moved, and OSM lines a rebuild merged into their register
@@ -2518,8 +2638,14 @@ function migrateRide(r) {
   let moved = 0;
   for (const cc of rideRegions(r)) {
     const st = ALIASES[cc] || {}, ln = LINE_ALIASES[cc] || {};
+    const m = id => (!STATIONS[id] && st[id] ? st[id] : id);
     for (const k of ['from', 'to']) {
       if (!STATIONS[r[k]] && st[r[k]]) { r[k] = st[r[k]]; moved++; }
+    }
+    // The two ends of the chain a ride goes over (`via`, lineOrphans) are station ids too (B25).
+    if (r.via) {
+      const [u, v] = r.via.split('|'), nu = m(u), nv = m(v);
+      if (nu !== u || nv !== v) { r.via = `${nu}|${nv}`; moved++; }
     }
     if (!LINE_BY_ID.has(r.line) && ln[r.line]) { r.line = ln[r.line]; moved++; }
     /* A line split into pieces (us_register.split_pieces, aliases.json `pieces`) keeps its id
@@ -2535,7 +2661,6 @@ function migrateRide(r) {
     }
     // A junction a ride passes through, and the section of its line it lies along (cutGraph).
     if (r.cuts) {
-      const m = id => (!STATIONS[id] && st[id] ? st[id] : id);
       const out = {};
       for (const [k, c] of Object.entries(r.cuts)) {
         if (!Array.isArray(c)) continue;
@@ -3058,6 +3183,8 @@ function cutGraph(line, cuts) {
        b is then at 0. Before 2026-10-07 a was always put at 0, so a ride from a junction on
        such a section was credited on the wrong side of it. */
     const pts = secPts(line, sec);
+    // Not here yet (null): a guess for now, and the line's rides are redone when it lands (B7).
+    if (pts === null) line._cutsPending = true;
     const fromB = pts ? startsAtSecond(pts, STATIONS[a], STATIONS[b]) : false;
     const chain = [[fromB ? 1 : 0, a], ...cs, [fromB ? 0 : 1, b]].sort((x, y) => x[0] - y[0]);
     for (let i = 1; i < chain.length; i++) {
@@ -3325,8 +3452,10 @@ function rideGids(ride) {
     const ch = lineOrphans(line).find(c => (c.u === u && c.v === v) || (c.u === v && c.v === u));
     return ch ? chainPath(line, ride.from, ride.to, ch, false) : null;
   };
-  const p = ride.around ? pathAround(line, ride.from, ride.to)
-    : (ride.via && !ride.cuts && viaChain())
+  // The other way round on a line a rebuild made no longer a loop: the short way (code review
+  // B25), rather than nothing.
+  const p = (ride.around && pathAround(line, ride.from, ride.to))
+      || (ride.via && !ride.cuts && viaChain())
       || (ride.drawn && !ride.cuts && drawnPath(line, ride.from, ride.to))
       || pathBetween(line, ride.from, ride.to, null, null, ride.cuts);
   return (ride._gids = p ? p.gids : []);
@@ -3393,8 +3522,11 @@ function rideLabel(r) {
    cannot get out of step with the change the way an inverse operation can. The label is a
    function giving the text, so it is worded in the language shown when the bar is drawn. */
 const UNDO = [];
-function remember(label) {
-  UNDO.push({ label, rides: JSON.stringify(RIDES, dropCache) });
+/* `also`: what else the action brought, taken back with it: an import's stars (`stars`, the
+   keys it added) and list orders (`orders`, key -> the order it set, as JSON). Ones that were
+   here before stay. */
+function remember(label, also) {
+  UNDO.push({ label, rides: JSON.stringify(RIDES, dropCache), ...(also || {}) });
   if (UNDO.length > 100) UNDO.shift();
 }
 function undo() {
@@ -3403,12 +3535,24 @@ function undo() {
   RIDES = JSON.parse(u.rides);
   EDITING = null;
   saveRides();
+  if (u.stars && u.stars.length) {
+    const gone = new Set(u.stars);
+    STARS = STARS.filter(k => !gone.has(k));
+    saveStars();
+  }
+  if (u.orders && Object.keys(u.orders).length) {
+    // Only an order still as the import set it: one dragged since is the person's.
+    for (const [k, v] of Object.entries(u.orders)) if (JSON.stringify(ORDERS[k]) === v) delete ORDERS[k];
+    saveOrders();
+  }
   afterChange();
 }
 function showUndo() {
   const el = document.getElementById('undobar');
   const u = UNDO[UNDO.length - 1];
-  el.style.display = u ? 'flex' : 'none';
+  // Not while tracing (code review B25): its button would undo a ride saved before, where
+  // the trace's own "remove last stop" is what is meant (Ctrl+Z does that too).
+  el.style.display = u && VIEW.kind !== 'trace' ? 'flex' : 'none';
   if (u) document.getElementById('undolabel').textContent = typeof u.label === 'function' ? u.label() : u.label;
 }
 document.addEventListener('keydown', e => {
@@ -3418,6 +3562,8 @@ document.addEventListener('keydown', e => {
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'))
     return;
   e.preventDefault();
+  // While tracing, the last stop traced goes, not a ride saved before (code review B25).
+  if (VIEW.kind === 'trace') { if (VIEW.stops.length) traceBack(); return; }
   undo();
 });
 
@@ -3830,7 +3976,7 @@ function sectionsAt(node) {
 /* {gids, sibs}: the sections a ride credits with their footprints (its own and its stubs),
    and the siblings it credits on their own lines only. */
 function creditGids(ride) {
-  const sig = DATA_GEN + '#' + GAPS_GEN;
+  const sig = DATA_GEN + '#' + GAPS_GEN + '#' + rideSig(ride);
   if (ride._cg && ride._cg.sig === sig) return ride._cg;
   const gids = rideGids(ride), line = LINE_BY_ID.get(ride.line);
   if (!line || ride.whole || !gids.length) return (ride._cg = { sig, gids, sibs: [] });
@@ -3947,7 +4093,10 @@ function mapBack(gid, R) {
    should not be ridden can be traced to the trip that did it. One ride's credit is worked
    out the way creditState works out all of them together. */
 function rideCredit(ride) {
-  if (ride._credit && ride._credit.gen === DATA_GEN) return ride._credit;
+  // Kept while the data, the lines' shapes (GAPS_GEN) and the ride itself are as they were:
+  // on DATA_GEN alone "N trips" went stale once a line's shape arrived (code review B26).
+  const gen = `${DATA_GEN}#${GAPS_GEN}#${rideSig(ride)}`;
+  if (ride._credit && ride._credit.gen === gen) return ride._credit;
   const raw = new Map(), direct = new Set();
   const push = (gid, lo, hi) => {
     if (hi <= lo) return;
@@ -3959,7 +4108,7 @@ function rideCredit(ride) {
   for (const g of c.sibs) direct.add(g);
   const R = new Map();
   for (const [t, iv] of raw) R.set(t, mergeSpans(iv, secKm(t)));
-  return (ride._credit = { gen: DATA_GEN, R, direct });
+  return (ride._credit = { gen, R, direct });
 }
 
 /* [{trip, km, legs: [[ride, km]]}] over `gids`, the latest trip first; km is what each
@@ -4189,7 +4338,7 @@ function stats() {
       if (!listed(p)) continue;
       const pk = p === line ? km : lineKm(p, frac);
       const r = byRegion.get(p.region);
-      if (r && pk / Math.max(p.km, 0.001) > 0.999) r.finished++;
+      if (r && lineFinished(pk, p.km)) r.finished++;
     }
     if (km > 0.001) perLine.push({ line, km, pct: km / Math.max(line.km, 0.001) });
   }
@@ -4209,7 +4358,7 @@ function stats() {
   for (const line of LINES) {
     if (!listed(line)) continue;
     const km = lineKm(line, frac);
-    const fin = km / Math.max(line.km, 0.001) > 0.999;
+    const fin = lineFinished(km, line.km);
     for (const op of opKeys(line)) {
       const e = add(byOp, op);
       e.lines++;
@@ -4231,7 +4380,7 @@ function stats() {
     for (const c of m.values()) { c.total = gTotal(`r:${cc}|${c.op}`); c.km = gDone(`r:${cc}|${c.op}`); }
   const ops = [...byOp.values()].filter(e => e.km > 0.001).sort((a, b) => b.km - a.km);
   return { frac, perLine, ops, byOp, byRegionOp, doneKm, totalKm, byRegion,
-           finished: perLine.filter(p => p.pct > 0.999).length };
+           finished: perLine.filter(p => lineFinished(p.km, p.line.km)).length };
 }
 
 // ---------------------------------------------------------------- ridden on the map
@@ -4714,10 +4863,30 @@ async function paintSelection() {
     opsNow();
     const o = OPS[OP_INDEX.get(opDrawn())];
     if (o) {
+      /* DRAWN AS THE FILES ARRIVE (code review B22): DB is 461 files and 21 MB, and the map sat
+         dimmed and empty until the last was in. Each line is drawn as its file lands; what is
+         in goes out at once, then again at growing gaps (the selection's setData coalesces, so
+         a slow worker is not flooded); the last setData has every line, in the list's order. */
       const ls = o.lines.slice(0, OP_DRAW_MAX);
-      const gs = await Promise.all(ls.map(l => geomFor(l.id)));
+      const feats = new Array(ls.length);
+      let timer = null, gap = 0;
+      const flush = () => {
+        timer = null;
+        if (gen !== PAINT_GEN) return;
+        selSet({ type: 'FeatureCollection', features: heldBack(feats.filter(Boolean).flat()) },
+               { type: 'FeatureCollection', features: [] }, null, gen);
+        gap = gap ? Math.min(gap * 2, 2000) : 300;
+      };
+      await Promise.all(ls.map((line, i) => geomFor(line.id).then(g => {
+        if (gen !== PAINT_GEN) return;
+        const one = { type: 'FeatureCollection', features: [] };
+        drawLine(line, g, null, null, null, one, () => { });
+        feats[i] = one.features;
+        if (!timer) timer = setTimeout(flush, gap);
+      })));
+      clearTimeout(timer);
       if (gen !== PAINT_GEN) return;
-      ls.forEach((line, i) => drawLine(line, gs[i], null, null, null, lines, () => { }));
+      for (const f of feats) if (f) lines.features.push(...f);
       if (FIT_OP === o.key) {
         FIT_OP = null;
         fitIfOutside(lines.features);
@@ -5478,17 +5647,23 @@ function starredStats() {
    ends another way) cannot be ridden, so it is not needed for the whole line: on the named
    trains Hakone (Hon-Atsugi - Hadano, 14.7 km) and Yufu (Beppu - Yufuin) it kept the line
    from ever reaching 100% (2026-10-07). Known once the line's graph has been built. */
+/* A section under a metre long is not needed either: no pick reaches some of them, and three
+   Australian lines (Bairnsdale, Dennington, Sydenham) stopped at 99.9% (code review B26). */
 function lineKm(line, frac) {
   let km = 0, all = true;
   const gaps = line._gaps;
   for (const [a, b, secKm, gid] of line.sections) {
     if (CLOSED.has(gid)) continue;
     const f = frac.get(gid) || 0;
-    if (f < 1 && !(gaps && gaps.has(gid))) all = false;
+    if (f < 1 && secKm >= 0.001 && !(gaps && gaps.has(gid))) all = false;
     km += secKm * f;
   }
   return all && km > 0 ? line.km : Math.min(km, line.km);
 }
+/* ONE MEANING OF FINISHED: the km ridden reach the line's length, which is when its ring reads
+   100% (pctLabel). The operator and country counts used "over 99.9%", so a 600 km line 400 m
+   short read 99.9% on its ring and counted as finished (code review B26). */
+function lineFinished(km, total) { return total > 0 && km >= total; }
 
 /* The one row every list of lines uses. Started lines show their percentage, untouched
    ones their length. */
@@ -8314,7 +8489,7 @@ function runSearch() {
       + `<div class="s">${hitType(h.l)}${esc(h.l.opShown === NO_OPERATOR ? opLabel(NO_OPERATOR) : (h.l.opShown || opName(h.l)))} · `
       + `${th('common.km', { km: h.l.km.toFixed(0) })}${h.l.service ? ` · ${th('index.noteNamedTrain')}` : ''}</div></div>`
     : h.kind === 'op'
-    ? `<div class="hit" onclick="pickHit('op', ${jsArg(h.i)})">`
+    ? `<div class="hit" onclick="pickHit('op', ${jsArg(h.o.key)})">`
       + `<div class="t">${opLogo(h.o.key) ? `<img class="oplogo" src="${esc(opLogo(h.o.key))}" alt="" />` : ''}`
       + `${esc(opLabel(h.o.key))}</div>`
       + `<div class="s">${th('index.hitOperator')} · ${th('common.lineCount', { n: h.o.lines.length })}`
@@ -8359,7 +8534,8 @@ function pickHit(kind, id) {
 
 function openHit(kind, id) {
   if (kind === 'line') showLine(id, null, true);
-  else if (kind === 'op') showOp(+id);
+  // By key: OPS is sorted again as each country arrives, so a position goes stale (B21).
+  else if (kind === 'op') { opsNow(); if (OP_INDEX.has(id)) showOp(OP_INDEX.get(id)); }
   else if (kind === 'country') goRegion(id);
   else {
     const s = STATIONS[id];
@@ -8420,15 +8596,25 @@ function importRides(input) {
       }
       const added = fresh.length;
       // Stars are added to the ones here; a list's dragged order only where this one has none.
+      // What it adds is noted, so undoing the import takes those back with its rides.
+      const starsBefore = new Set(STARS), newOrders = {};
       if (Array.isArray(parsed.stars)) {
         STARS = cleanStars([...STARS, ...cleanStars(parsed.stars)]);
         saveStars();
       }
       if (parsed.orders && typeof parsed.orders === 'object') {
-        for (const [k, v] of Object.entries(cleanOrders(parsed.orders))) if (!ORDERS[k]) ORDERS[k] = v;
+        for (const [k, v] of Object.entries(cleanOrders(parsed.orders))) {
+          if (!ORDERS[k]) { ORDERS[k] = v; newOrders[k] = JSON.stringify(v); }
+        }
         saveOrders();
       }
-      addRides(fresh, () => tt('index.undoImported', { n: added }));
+      const newStars = STARS.filter(k => !starsBefore.has(k));
+      if (fresh.length || newStars.length || Object.keys(newOrders).length) {
+        remember(() => tt('index.undoImported', { n: added }), { stars: newStars, orders: newOrders });
+        RIDES.push(...fresh);
+        saveRides();
+        afterChange();
+      }
       alert(tSentences([tt('index.imported', { n: added }),
                         count.bad ? tt('index.importedBad', { n: count.bad }) : '']));
     } catch (e) {
@@ -8448,7 +8634,10 @@ function importRides(input) {
 const CLICK_SLOP = 10;
 
 map.on('click', (e) => {
-  const clickGen = ++CLICK_WAIT;
+  const clickGen = ++CLICK_WAIT, view = VIEW;
+  // Still the latest click, with nothing opened since: an answer that comes late must not
+  // replace what was clicked or opened after it (code review B21).
+  const still = () => clickGen === CLICK_WAIT && VIEW === view;
   const hits = map.queryRenderedFeatures(e.point, { layers: ['sel-station', 'station', 'station-ic'] });
   const tracing = VIEW.kind === 'trace';
   const near = hits.length ? [] : tracksNear(e.point, CLICK_SLOP);
@@ -8491,20 +8680,20 @@ map.on('click', (e) => {
     const { l, cc } = near[0].properties;
     return (cc && !LOADED.has(cc) ? loadRegion(cc) : Promise.resolve())
       .then(() => {
-        if (clickGen === CLICK_WAIT && LINE_BY_ID.has(foldLine(l))) showLine(foldLine(l));
+        if (still() && LINE_BY_ID.has(foldLine(l))) showLine(foldLine(l));
       });
   }
   const withWay = near.find(f => f.properties.w);
-  if (withWay) return pickTrack(withWay);
+  if (withWay) return pickTrack(withWay, still);
   /* Below z10 the click is resolved from the line data, which a country zoomed out on does
      not have yet (DATA_MIN_ZOOM): the countries whose track was hit load first, and the
      click is placed again where it landed, in case the map moved meanwhile. */
   const need = [...new Set(near.map(f => f.layer.id).filter(id => id.startsWith('track-hit-'))
     .map(id => id.slice('track-hit-'.length)))].filter(cc => !LOADED.has(cc));
-  if (!need.length) return pickByChord(e.point);
+  if (!need.length) return pickByChord(e.point, still);
   const at = e.lngLat;
   Promise.all(need.map(loadRegion)).then(() => {
-    if (clickGen === CLICK_WAIT) pickByChord(map.project(at));
+    if (still()) pickByChord(map.project(at), still);
   });
 });
 let CLICK_WAIT = 0;     // any later click replaces one waiting on a country's data
@@ -8607,7 +8796,8 @@ let CHORD_GEN = 0;
 const LONG_CHORD = 30;    // px: a chord longer than this is checked against its drawn track
 const SAME_TRACK_PX = 1.5;  // px: lines this much further than the nearest are the same track
 const MAX_MEASURED = 12;    // listed lines measured on their drawn track per click, at most
-async function pickByChord(p) {
+// `still`: whether the click is still the one to answer (the click handler's).
+async function pickByChord(p, still = () => true) {
   const gen = ++CHORD_GEN;
   const b = map.getBounds().toArray();
   const pad = 0.2 * (b[1][0] - b[0][0]);
@@ -8669,7 +8859,7 @@ async function pickByChord(p) {
       }
     })
     .catch(() => secs.forEach(s => byChord(id, s)))));
-  if (gen !== CHORD_GEN) return;          // a later click won
+  if (gen !== CHORD_GEN || !still()) return;          // a later click won
   const min = Math.min(...[...best.values()].map(x => x[0]));
   if (!(min <= reach)) return;
   const near = [...best].filter(([, x]) => x[0] <= reach);
@@ -8700,7 +8890,7 @@ async function pickByChord(p) {
    `unowned` or starts with a named train, which never owns. A ways.json from before owners
    has no `unowned` at all, and then no owner is read from it. */
 const WAYS = new Map();     // cc -> promise of that country's ways.json
-async function pickTrack(feature) {
+async function pickTrack(feature, still = () => true) {
   const w = feature.properties.w;
   if (!w) return;
   const cc = feature.layer.id.replace('track-hit-', '');
@@ -8712,6 +8902,7 @@ async function pickTrack(feature) {
   }
   // A click can land on a country whose tiles are in but whose lines are still arriving.
   const [ways] = await Promise.all([WAYS.get(cc), loadRegion(cc)]);
+  if (!still()) return;                   // a later click won
   const idxs = ways.ways[String(w)];
   if (!idxs || !idxs.length) return;
   // Folded as the lines were (LINE_FOLD), the owner still first.

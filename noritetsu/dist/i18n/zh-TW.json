@@ -45,6 +45,10 @@
   "index.loadingLinesFor": "正在載入{countries}的路線…",
   "index.loadingRides": "正在載入搭乘紀錄…",
   "index.loadingSearch": "正在載入搜尋…",
+  "index.loadFailedFor": "無法載入{countries}的路線。",
+  "index.loadFailedCount": "{n, plural, other {無法載入#個國家的路線。}}",
+  "index.loadRetry": "再試一次",
+  "index.regionsRetrying": "無法載入國家列表。正在重試…",
   "index.lostRides": "{n, plural, other {#筆搭乘紀錄不在目前的地圖資料裡}}",
   "index.modeBrowse": "所有路線",
   "index.modeTracker": "搭乘足跡",
@@ -293,6 +297,7 @@
   "poster.saved": "已儲存",
   "poster.size": "{w} × {h} px",
   "poster.titleLabel": "標題",
+  "poster.tooBig": "圖片太大，這個瀏覽器無法處理。請取消幾個項目的星號，再試一次。",
   "poster.year": "{year}年",
   "poster.years": "{from}–{to}年"
 }

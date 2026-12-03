@@ -45,6 +45,10 @@
   "index.loadingLinesFor": "Note under the search box while one to three countries load. {countries}: their names already joined, e.g. \"Japan, South Korea\".",
   "index.loadingRides": "Small notice at the top while your saved rides load.",
   "index.loadingSearch": "Note under the search box while the search index loads.",
+  "index.loadFailedFor": "Note under the search box when one to three countries' line data failed to load; a link index.loadRetry follows. {countries}: their names already joined, e.g. \"Japan, South Korea\".",
+  "index.loadFailedCount": "Note under the search box when more than three countries' line data failed to load; a link index.loadRetry follows. {n}: e.g. 5.",
+  "index.loadRetry": "Link after index.loadFailedFor or index.loadFailedCount that loads those countries again.",
+  "index.regionsRetrying": "Note under the search box while the page waits to ask again for the list of countries, which failed to load. After a few tries index.regionsFailed shows instead.",
   "index.lostRides": "Panel, above the trips: rides that name lines or stations the current map data no longer has. {n}: e.g. 2.",
   "index.modeBrowse": "One of two mode buttons at the top: show every line (no progress).",
   "index.modeTracker": "One of two mode buttons at the top: the tracker of lines you have ridden.",
@@ -293,6 +297,7 @@
   "poster.saved": "Poster dialog, status line after the PNG was downloaded.",
   "poster.size": "Poster dialog, status line after a preview: the image's size in pixels. {w}: e.g. 2400; {h}: e.g. 3120.",
   "poster.titleLabel": "Poster dialog, label of the field for the title written on the image.",
+  "poster.tooBig": "Poster dialog, status line when the browser cannot hold an image this big (a phone's limit; each starred item makes the image taller). Unstar: take the star off something starred for the poster.",
   "poster.year": "Poster, the last of the figures under the title when every ride is in one year. {year}: e.g. 2024.",
   "poster.years": "Poster, the last of the figures under the title: the first and last year ridden. {from}: e.g. 2019; {to}: e.g. 2024."
 }

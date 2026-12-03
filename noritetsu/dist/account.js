@@ -79,7 +79,9 @@
   async function api(method, path, body, opts = {}) {
     const headers = {};
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (opts.auth !== false && AUTH) headers.Authorization = 'Bearer ' + AUTH.token;
+    const sent = opts.auth !== false && AUTH ? AUTH.token : null;
+    const sentAcct = sent && AUTH.account ? AUTH.account.id : undefined;   // whose token it was
+    if (sent) headers.Authorization = 'Bearer ' + sent;
     let r;
     try {
       r = await fetch(API + path, { method, headers,
@@ -96,8 +98,11 @@
       const err = new Error((j && j.error) || tt('account.serverError', { status: r.status }));
       err.status = r.status;
       err.body = j || {};
-      // A dead token means signed out; a wrong current password (keep401) does not.
-      if (r.status === 401 && opts.auth !== false && !opts.keep401) tokenGone();
+      // A dead token means signed out; a wrong current password (keep401) does not. A newer
+      // sign-in stored meanwhile (another tab changed the password) is used instead, and the
+      // request sent again once, only when it is the same account (tokenGone).
+      if (r.status === 401 && sent && !opts.keep401 && tokenGone(sent, sentAcct) === 'same' && !opts.retried)
+        return api(method, path, body, { ...opts, retried: true });
       throw err;
     }
     return j;
@@ -107,8 +112,28 @@
     AUTH = { token: j.token, account: j.account };
     lsSet(AUTH_KEY, AUTH);
   }
-  // Signed out from here, the rides staying as they are (owner and dirty kept).
-  function tokenGone() {
+  /* Signed out from here, the rides staying as they are (owner and dirty kept). `refused`: the
+     token the server turned down. The stored sign-in is shared with other tabs (and
+     trainsworld); one that now holds a different token is newer than the refusal (a password
+     changed in another tab), so it is taken up rather than deleted (code review B20).
+     `acctId`: the account the refused token was for. Returns 'same' when the stored sign-in is
+     that account's (the request may go again with it), 'other' when it is another account's:
+     taken up, but nothing is resent under it (a save of this account's rides could overwrite
+     the other's), and the sync starts over with pull(), which asks about the rides here before
+     they go to an account they have not synced with. Else false: signed out. */
+  function tokenGone(refused, acctId) {
+    const stored = refused ? readAuth() : null;
+    if (stored && stored.token !== refused) {
+      const was = AUTH && AUTH.token;
+      AUTH = stored;
+      if (AUTH.token !== was) refreshUi();
+      const same = acctId !== undefined && !!stored.account && stored.account.id === acctId;
+      if (same) return 'same';
+      clearTimeout(TIMER);
+      TIMER = null;
+      if (syncOn()) run(pull);
+      return 'other';
+    }
     AUTH = null;
     lsSet(AUTH_KEY, null);
     clearTimeout(TIMER);
@@ -118,6 +143,7 @@
     saveSync();
     setStatus('');
     refreshUi();
+    return false;
   }
 
   // ------------------------------------------------------------------ noticing changes
@@ -126,8 +152,11 @@
   let SNAP = new Map(RIDES.map(r => [r.id, sigOf(r)]));
   const delIds = () => new Set(SYNC.deleted.map(d => (typeof d === 'string' ? d : d.id)));
 
-  // What changed since the last save: new edits get `edited`, gone rides go on `deleted`.
-  function noteChanges() {
+  /* What changed since the last save: new edits get `edited`, gone rides go on `deleted`.
+     `migrated`: the change is migrateRides moving old ids onto a rebuild's, which is no edit
+     of the person's, so no `edited`: stamped, it was newer than a deletion made on another
+     device and brought the ride back (code review B19). */
+  function noteChanges(migrated) {
     const now = new Date().toISOString();
     const seen = new Set();
     let dels = null;
@@ -140,7 +169,7 @@
           r.edited = now;
           SYNC.deleted = SYNC.deleted.filter(d => (typeof d === 'string' ? d : d.id) !== r.id);
         }
-      } else if (was !== s) {
+      } else if (was !== s && !migrated) {
         r.edited = now;
       }
       SNAP.set(r.id, s);
@@ -429,6 +458,7 @@
   function closeBox() {
     if (ASK) return;                       // a question waits for its answer
     BOX = null;
+    DRAWN = null;
     PANEL = null;
     MSG = '';
     const b = document.getElementById('acctbox');
@@ -472,16 +502,51 @@
   const pass = id => { const el = document.getElementById(id); return el ? el.value : ''; };
   const shortLink = id => `${location.origin}${location.pathname}?p=${id}`;
 
-  function drawBox() {
+  /* WHAT IS TYPED SURVIVES A REDRAW (code review B23). The box is drawn again on every status
+     change, every return to the tab and a language switch; rebuilt each time, it emptied a
+     form half filled in (a recovery email typed, then a switch to the password manager). Now
+     the save status has its own line (drawStatus), a box whose HTML has not changed is left
+     alone, and one that has changed on the same panel keeps the fields' text and the cursor.
+     `fresh`: drawn from scratch, after an action whose result the fields should show. */
+  let DRAWN = null;         // {key, html} of the box as last drawn
+  function typedIn(b) {
+    const vals = [...b.querySelectorAll('input')].filter(el => el.id && !el.readOnly).map(el => [el.id, el.value]);
+    const a = document.activeElement;
+    let focus = null;
+    if (a && a.id && b.contains(a)) {
+      focus = { id: a.id, s: null, e: null };
+      try { focus.s = a.selectionStart; focus.e = a.selectionEnd; } catch (e) { /* not a text field */ }
+    }
+    return { vals, focus };
+  }
+  function putBack(kept) {
+    for (const [id, v] of kept.vals) {
+      const el = document.getElementById(id);
+      if (el && !el.readOnly) el.value = v;
+    }
+    const f = kept.focus && document.getElementById(kept.focus.id);
+    if (!f) return;
+    f.focus({ preventScroll: true });
+    try { if (kept.focus.s != null) f.setSelectionRange(kept.focus.s, kept.focus.e); } catch (e) { /* not a text field */ }
+  }
+  function drawStatus() {
+    const el = document.getElementById('nt-status');
+    if (!el) return;
+    const shown = statusShown();
+    el.hidden = !shown;
+    el.textContent = shown ? statusText() : '';
+  }
+
+  function drawBox(fresh) {
     if (!BOX) return;
     const b = boxEl();
+    const key = ASK ? 'ask' : [BOX, PANEL, FORM, signedIn()].join('|');
     let h = '';
     if (ASK) {
       h = `<p>${esc(txt(ASK.q))}</p><div class="btnrow">`
         + ASK.opts.map((o, i) => `<button class="act${i ? '' : ' go'}" onclick="NT.answer(${i})">${th(o)}</button>`).join('')
         + `</div>`;
-      b.innerHTML = h;
-      return;
+      return paintBox(b, key, h, fresh);
     }
     const title = BOX === 'share' ? th('account.titleShare') : PANEL === 'password' ? th('account.titlePassword')
       : PANEL === 'delete' ? th('account.titleDelete') : signedIn() ? th('account.titleAccount') : th('account.titleSignIn');
@@ -491,7 +556,16 @@
     else if (signedIn()) h += PANEL === 'password' ? passwordHtml() : PANEL === 'delete' ? deleteHtml() : accountHtml();
     else h += signInHtml();
     h += MSG ? `<p class="msg">${esc(txt(MSG))}</p>` : '';
+    paintBox(b, key, h, fresh);
+  }
+  function paintBox(b, key, h, fresh) {
+    const same = !fresh && !!DRAWN && DRAWN.key === key && !!b.firstChild;
+    if (same && DRAWN.html === h) { drawStatus(); return; }
+    const kept = same ? typedIn(b) : null;
     b.innerHTML = h;
+    DRAWN = { key, html: h };
+    if (kept) putBack(kept);
+    drawStatus();
     const g = document.getElementById('gsi');
     if (g) drawGoogle(g);
   }
@@ -539,7 +613,7 @@
     const who = a.username ? th('account.signedInAs', { name: `<b>${esc(a.username)}</b>` })
       : (a.logins || []).includes('google') ? th('account.signedInGoogle') : th('account.signedIn');
     let h = `<p>${who}</p>`;
-    if (statusShown()) h += `<p class="muted">${esc(statusText())}</p>`;
+    h += `<p class="muted" id="nt-status" hidden></p>`;    // drawStatus fills it
     if (isPassword()) {
       h += `<div class="sec"><input class="fld" id="nt-email" type="email" autocomplete="email" `
         + `placeholder="${th('account.recoveryEmail')}" value="${esc(EMAIL_DRAFT ?? (a.pendingEmail || a.email || ''))}" />`
@@ -746,6 +820,7 @@
         lsSet(AUTH_KEY, AUTH);
         MSG = '';
         EMAIL_DRAFT = null;
+        return drawBox(true);               // the saved email, and the password field emptied
       } catch (e) { MSG = e.message; EMAIL_DRAFT = v === undefined ? email : null; } // what they typed stays for the retry
       drawBox();
     },
@@ -813,8 +888,7 @@
       b.id = 'acctbtn';
       b.innerHTML = ICON;
       b.onclick = toggleAccount;
-      const theme = document.getElementById('theme-btn');
-      theme.parentNode.insertBefore(b, theme.nextSibling);
+      document.getElementById('title-icons').prepend(b);
     }
     b.title = signedIn() ? tt('account.titleAccount') : tt('account.titleSignIn');
   }
@@ -833,8 +907,9 @@
       b.id = 'boardbtn';
       b.innerHTML = TROPHY;
       b.onclick = () => { goHome(); setHomeTab('board'); openPanel(true); };
-      const anchor = document.getElementById('acctbtn') || document.getElementById('theme-btn');
-      anchor.parentNode.insertBefore(b, anchor.nextSibling);
+      const acct = document.getElementById('acctbtn');
+      if (acct) acct.after(b);
+      else document.getElementById('title-icons').prepend(b);
     }
     b.title = tt('account.leaderboards');
     b.classList.toggle('on', VIEW.kind === 'home' && HOME_TAB === 'board');
@@ -1183,7 +1258,7 @@
   // ------------------------------------------------------------------ wiring
 
   if (!viewOnly()) {
-    saveRides = function () { noteChanges(); markDirty(); baseSaveRides(); changed(); };
+    saveRides = function (o) { noteChanges(!!(o && o.migrated)); markDirty(); baseSaveRides(); changed(); };
     saveStars = function () { markDirty(); baseSaveStars(); changed(); };
     saveOrders = function () { markDirty(); baseSaveOrders(); changed(); };
   }
@@ -1235,10 +1310,7 @@
     #acctbox .aclose { background: none; border: none; color: var(--g8a); font-size: 16px;
       cursor: pointer; padding: 0; line-height: 1; }
     #acctbox .aclose:hover { color: var(--gff); }
-    #modes #acctbtn, #modes #boardbtn { display: inline-flex; align-items: center;
-                      justify-content: center; padding: 0 4px; }
-    /* As tall as the text buttons beside it (the row stretches it); 14 px icon + 2 x 4 px +
-       the border makes it as wide as it is tall. */
+    /* The icons sit in #title-icons beside the name (index.html styles them). */
     #modes button { white-space: nowrap; }
     @media (min-width: 721px) { #title { max-width: none; } }
     #acctbox .sec { border-top: 1px solid var(--g1e); margin-top: 10px; padding-top: 10px; }

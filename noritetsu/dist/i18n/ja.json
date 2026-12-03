@@ -45,6 +45,10 @@
   "index.loadingLinesFor": "{countries}の路線を読み込み中…",
   "index.loadingRides": "乗車記録を読み込み中…",
   "index.loadingSearch": "検索データを読み込み中…",
+  "index.loadFailedFor": "{countries}の路線を読み込めませんでした。",
+  "index.loadFailedCount": "{n, plural, other {#か国の路線を読み込めませんでした。}}",
+  "index.loadRetry": "もう一度試す",
+  "index.regionsRetrying": "国の一覧を読み込めませんでした。もう一度読み込んでいます…",
   "index.lostRides": "{n, plural, other {現在の地図データにない乗車記録#件}}",
   "index.modeBrowse": "全路線",
   "index.modeTracker": "乗りつぶし",
@@ -293,6 +297,7 @@
   "poster.saved": "保存しました",
   "poster.size": "{w} × {h} px",
   "poster.titleLabel": "タイトル",
+  "poster.tooBig": "画像が大きすぎて、このブラウザでは作れません。いくつかの項目をポスターから外して、もう一度試してください。",
   "poster.year": "{year}年",
   "poster.years": "{from}～{to}年"
 }

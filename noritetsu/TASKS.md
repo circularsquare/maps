@@ -5,11 +5,6 @@ Open work, by priority (P1 now, P2 soon, P3 later). A finished task is deleted a
 
 ## P1
 
-- N-001 Ship languages and today's fixes
-  - Context: Anita wants it out by about 01:00 on 2026-12-03 (her 12-02: people are looking at the site now). Text sweep, trophy button, ride-loss and privacy page fixes, privacy page (analytics, backups), trainworld files kept out of deploy are done; waits on N-002.
-  - Goal: `tools/deploy.py` run after her yes; she pushes the website repo.
-- N-002 Translate the page into ja, zh-Hans, zh-TW
-  - Context: setup (dist/i18n, picker, basemap labels) by an agent 12-02; then per language one Opus translator, one fresh Opus reviewer, one screenshot pass. zh-TW from the English, not converted.
 - N-003 One-way pairs and tram stop snapping, then rebuild
   - Context: Luas Green Line came in two pieces (user report 12-02). SNAP_ALONGSIDE on everywhere and stop-word duplicate merge are in build_model.py, uncommitted; B11, B4 (carry line ids), O11 (borders cache) being added. Trial and rebuild wait for her go on compute.
   - Goal: changed countries rebuilt, every moved line more right, data deployed.
@@ -19,8 +14,7 @@ Open work, by priority (P1 now, P2 soon, P3 later). A finished task is deleted a
 ## P2
 
 - N-005 Cross-border stations and outlines (B8, B24): build_regions only, no country rebuild.
-- N-006 Loading failures visible and retried (B12, B13); junction-side caching (B7).
-- N-007 Smaller page bugs: B16, B18, B19, B20, B21, B22, B23, B25, B26's list; undo of an import leaves its stars.
+- N-007 Rest of the smaller page bugs: a stars-only import's undo bar reads "Imported 0 rides" (needs a message); after a failed shape fetch B7/B13 recover only on the next ask (review 12-03, minor); the B26 Australian 99.9% fix is unconfirmed (stop-to-stop rides leave 0.76-15 km unridden on Bairnsdale/Dennington, not the under-1 m sections); B16 (needs build_regions totals) and B18 (stars and list orders need changed-at times; until then stars that undo removes come back from the account on sync). The rest was fixed 2026-12-03, uncommitted.
 - N-008 Straight chords that credit nothing (B10, 2,400 km) and the timetable check (B14). Build changes; rebuild.
 - N-009 Speed for heavy users (O3, O4, O7): per-country totals, along.json only where there are rides, search.
 
