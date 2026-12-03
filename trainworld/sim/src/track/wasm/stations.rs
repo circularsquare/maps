@@ -5,7 +5,7 @@ use crate::track::net::{PlatformAt, PlatformsAt};
 
 /// Packed row layout for `station_pick` (`app/src/workers/infoRows.ts`).
 pub(super) const STATION_PICK_HEADER: usize = 2;
-pub(super) const STATION_PICK_STRIDE: usize = 7;
+pub(super) const STATION_PICK_STRIDE: usize = 8;
 
 #[wasm_bindgen]
 impl TrackApi {
@@ -31,18 +31,14 @@ impl TrackApi {
         self.station_at(kind, id, x, y, platform, String::new(), true, Pick { template, count, pt: Some([px, py]), room: true })
     }
 
-    /// T-5163: combined hover preview for `add_station_as` on an edge (`STATION_KIND`).
-    /// Validates placement without full-network cost scans (`trial_check`) and, when accepted,
-    /// returns `[1.0, ...station_pick rows]` while reusing `project`, `lanes_around`, `pick_plan`,
-    /// and `wedge_parts`. Returns empty when refused (`issue_kinds()` holds the reasons).
+    /// T-5163, T-5253: combined hover preview for `add_station_as` on an edge (`STATION_KIND`).
+    /// Validates placement without full-network cost scans (`trial_check`) and returns `[ok, ...station_pick rows]`
+    /// (`ok` is `1.0` when accepted, `0.0` when refused with `issue_kinds()` holding the reasons) while reusing
+    /// `project`, `lanes_around`, `pick_plan`, and `wedge_parts`. Returns empty when no pick can be resolved.
     #[allow(clippy::too_many_arguments)]
     pub fn preview_station_pick(&mut self, edge: u32, x: f64, y: f64, platform: u16, template: u8, count: u8, px: f64, py: f64) -> Vec<f64> {
         if !self.w.net.edge_ok(edge) {
             self.refuse(Issue::NoSuchEdge { edge });
-            return vec![];
-        }
-        if self.w.net.move_plan.touches_edge(&self.w.net, edge) {
-            self.refuse(Issue::PendingMove);
             return vec![];
         }
         let pick = Pick { template, count, pt: Some([px, py]), room: true };
@@ -55,31 +51,32 @@ impl TrackApi {
                 return vec![];
             }
         };
-        let rows = match plan {
+        let (ok, rows) = match plan {
             across::EdgePlan::Lanes { lanes, parts } => {
-                if parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
+                let ok = if self.w.net.move_plan.touches_edge(&self.w.net, edge) || parts.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
                     self.refuse(Issue::PendingMove);
-                    return vec![];
-                }
-                if self.place_planned(&parts, &st, true, true, pick) != 0 {
-                    return vec![];
-                }
-                self.station_pick_with(edge, s, platform, &lanes, &parts, true)
+                    false
+                } else {
+                    self.place_planned(&parts, &st, true, true, pick) == 0
+                };
+                // Refused previews run `fast_spread = false` so `pick_pushes` drops unbuildable spreads cleanly.
+                let rows = self.station_pick_with(edge, s, platform, &lanes, &parts, ok);
+                (ok, rows)
             }
             across::EdgePlan::Wedge(parts) => {
                 let planned = self.parts_to_planned(&parts, pick.room);
-                if planned.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
+                let ok = if self.w.net.move_plan.touches_edge(&self.w.net, edge) || planned.iter().any(|p| self.w.net.move_plan.touches_edge(&self.w.net, p.0)) {
                     self.refuse(Issue::PendingMove);
-                    return vec![];
-                }
-                if self.place_planned(&planned, &st, true, true, pick) != 0 {
-                    return vec![];
-                }
-                self.station_pick_wedge(edge, s, platform, &parts, pick)
+                    false
+                } else {
+                    self.place_planned(&planned, &st, true, true, pick) == 0
+                };
+                let rows = self.station_pick_wedge(edge, s, platform, &parts, pick);
+                (ok, rows)
             }
         };
         let mut out = Vec::with_capacity(1 + rows.len());
-        out.push(1.0);
+        out.push(if ok { 1.0 } else { 0.0 });
         out.extend(rows);
         out
     }

@@ -53,7 +53,7 @@ fn island_auto_wedge_in_y_and_undo() {
     let x = 120.0 * k;
     // Preview pick returns both legs' tracks (2 rows)
     let pick = a.station_pick(ea, x, 0.0, 100, TEMPLATE_ISLAND, 2, x, 5.0 * k);
-    assert_eq!(pick.len(), 2 + 2 * 7, "pick should cover both wedge legs: {pick:?}");
+    assert_eq!(pick.len(), super::super::stations::STATION_PICK_HEADER + 2 * super::super::stations::STATION_PICK_STRIDE, "pick should cover both wedge legs: {pick:?}");
     assert_eq!(pick[1], 2.0);
     // Place Island auto-wedge
     assert_eq!(a.add_station_as(3, ea, x, 0.0, 100, "Wedge".into(), TEMPLATE_ISLAND, 2, x, 5.0 * k), 0, "{}", a.issues());

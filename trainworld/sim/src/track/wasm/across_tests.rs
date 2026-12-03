@@ -61,7 +61,7 @@ fn t4827_two_tracks_at_the_gap_between_pairs() {
     let v = a.station_pick(local, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, 4.0 * k);
     assert_eq!(v[0], -1.0, "no station to join");
     assert_eq!(v[1], 4.0);
-    let rows: Vec<&[f64]> = v[2..].chunks(7).collect();
+    let rows: Vec<&[f64]> = v[2..].chunks(super::stations::STATION_PICK_STRIDE).collect();
     assert_eq!(rows.iter().map(|r| r[5]).collect::<Vec<_>>(), vec![0.0, 1.0, 1.0, 0.0]);
     // (T-4991: with the outer two pushed 6 m out to leave room for the platforms between)
     for (r, off) in rows.iter().zip([16.0, 6.0, 2.0, -8.0]) {

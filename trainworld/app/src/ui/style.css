@@ -2706,12 +2706,17 @@ html.ui-hidden .ui-hint.on { display: block; }
 .find-icon { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; color: var(--muted); pointer-events: none; }
 .find-box.with-icon > input { padding-left: 28px; }
 
-/* T-3963, T-5069: the station ghost's preview of the tracks it covers (stationTool.ts pickPreview, mergeBoxes) */
+/* T-3963, T-5069, T-5253: the station ghost's preview of the tracks and faint platforms it covers (stationTool.ts) */
 .station-ghost.ok .box-have { fill: #7aa8f059; stroke: #6490d8; }
+.station-ghost.bad .box-have { fill: #e03c3c40; stroke: #b91f1f88; }
+.station-ghost .ghost-platforms path { fill: #d8dde6; fill-opacity: .55; stroke: none; }
+.station-ghost.bad .ghost-platforms path { fill-opacity: .45; }
 .station-ghost .pick-preview path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .station-ghost .pick-preview .pv-on { stroke: #1c4fb8; stroke-width: 2.5px; }
 .station-ghost .pick-preview .pv-have { stroke: #6490d8; stroke-width: 2px; opacity: .75; }
 .station-ghost .pick-preview .pv-off { stroke: #7a869a; stroke-width: 1.5px; opacity: .55; }
+.station-ghost.bad .pick-preview .pv-on { stroke: #991616; }
+.station-ghost.bad .pick-preview .pv-have { stroke: #b94a4a; }
 
 /* ---------- T-3398: RTL layout and directional icons (Arabic) ---------- */
 :root[dir="rtl"] svg.rtl-flip { transform: scaleX(-1); }

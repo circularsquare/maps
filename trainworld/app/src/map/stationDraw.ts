@@ -11,6 +11,7 @@ import { shadeColours } from "../game/shades";
 import { DRAW_PLATFORM_ENABLED, stationKind, stationTemplate, tool } from "../game/ui";
 import { edit, say, world } from "../game/world";
 import { t as tr } from "../i18n";
+import { PICK_COL, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "../workers/infoRows";
 import { playBuild } from "./buildSound";
 import { nameFor, nameLater, placedSay } from "./stationTool";
 import { touchInput, type TouchCtl } from "./touch";
@@ -280,13 +281,13 @@ export function drawPlace(tk: Tools, showTag: ShowTag) {
   }
 
   // Live matched-track preview segments & direction chevrons from TrackApi::drawn_platform_pick
-  if (a?.ok && a.pick && a.pick.length >= 9) {
+  if (a?.ok && a.pick && a.pick.length >= STATION_PICK_HEADER + STATION_PICK_STRIDE) {
     const pick = a.pick;
     const c = 4;
-    for (let k = 2; k + 6 < pick.length; k += 7) {
-      const [x0, y0] = tk.screen(pick[k], pick[k + 1]);
-      const [x1, y1] = tk.screen(pick[k + 2], pick[k + 3]);
-      const way = pick[k + 4], st = pick[k + 5];
+    for (let k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < pick.length; k += STATION_PICK_STRIDE) {
+      const [x0, y0] = tk.screen(pick[k + PICK_COL.x0], pick[k + PICK_COL.y0]);
+      const [x1, y1] = tk.screen(pick[k + PICK_COL.x1], pick[k + PICK_COL.y1]);
+      const way = pick[k + PICK_COL.way], st = pick[k + PICK_COL.state];
       let d = `M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`;
       const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
       const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1;
@@ -324,9 +325,9 @@ export function drawPlace(tk: Tools, showTag: ShowTag) {
   if (a) {
     if (!a.ok) {
       rows.push(row(a.why, true));
-    } else if (a.pick && a.pick.length >= 2) {
+    } else if (a.pick && a.pick.length >= STATION_PICK_HEADER) {
       let served = 0;
-      for (let k = 2; k + 6 < a.pick.length; k += 7) if (a.pick[k + 5] === 1 || a.pick[k + 5] === 2) served++;
+      for (let k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < a.pick.length; k += STATION_PICK_STRIDE) if (a.pick[k + PICK_COL.state] === 1 || a.pick[k + PICK_COL.state] === 2) served++;
       rows.push(row(tr("stationDraw.summary", { length: length(a.pick[0]), tracks: served || Math.round(a.pick[1]), cost: moneyShort(a.cost * 1e6) })));
       if (pts.length >= 3 && !nearFirst) rows.push(row(tr("stationDraw.closeHint")));
     }

@@ -321,6 +321,9 @@ export interface StationStyle {
   one?: OneCover;
   /** T-3540: the same on track drawn as one on its centre line (ST_ONE_MID) */
   oneMid?: OneCover;
+  /** T-5253: single-track drawn half width and unspread double-track outer edge (CSS px), matching PLATFORM_VS */
+  trackHalfPx?: number;
+  doubleOuterPx?: number;
 }
 
 export interface OneCover { inner: number; outer: number; innerTram: number; outerTram: number }
@@ -782,6 +785,42 @@ export function stationPath(s: StationShape, grow = 0): string {
     return `M${left.concat(right).join("L")}Z`;
   }
   return `M${[xy(-hl, hw), xy(hl, hw), xy(hl, -hw), xy(-hl, -hw)].join("L")}Z`;
+}
+
+/** T-5253: an SVG path for a faint platform strip inside `s`, between across-offsets `y0` and `y1` (CSS px, + along `n`),
+ * inset `endInset` px at each end along the track centre line (matching PLATFORM_VS). */
+export function platformStripPath(s: StationShape, y0: number, y1: number, endInset = 0): string {
+  const xy = (a: number, b: number) => `${(a * s.ux + b * s.nx).toFixed(2)},${(a * s.uy + b * s.ny).toFixed(2)}`;
+  if (!s.pts) {
+    const hl = Math.max(0, s.halfLength - endInset);
+    return hl > 0.5 ? `M${[xy(-hl, y0), xy(hl, y0), xy(hl, y1), xy(-hl, y1)].join("L")}Z` : "";
+  }
+  const q = s.pts, P = PLATFORM_POINTS, left: string[] = [], right: string[] = [];
+  const dir = (i: number): [number, number] => {
+    const dx = q[i * 2 + 2] - q[i * 2], dy = q[i * 2 + 3] - q[i * 2 + 1], l = Math.hypot(dx, dy) || 1;
+    return [dx / l, dy / l];
+  };
+  for (let i = 0; i < P; i++) {
+    const a = dir(Math.max(0, i - 1)), b = dir(Math.min(P - 2, i));
+    let nx = -(a[1] + b[1]), ny = a[0] + b[0];
+    const nl = Math.hypot(nx, ny) || 1;
+    nx /= nl; ny /= nl;
+    const m = 1 / Math.max(0.5, nx * -b[1] + ny * b[0]);
+    const sx = nx * m, sy = ny * m;
+    let cx = q[i * 2], cy = q[i * 2 + 1];
+    if (i === 0 && endInset > 0) {
+      const seg = Math.hypot(q[2] - q[0], q[3] - q[1]);
+      const d = Math.min(endInset, 0.85 * seg);
+      cx += b[0] * d; cy += b[1] * d;
+    } else if (i === P - 1 && endInset > 0) {
+      const seg = Math.hypot(q[(P - 1) * 2] - q[(P - 2) * 2], q[(P - 1) * 2 + 1] - q[(P - 2) * 2 + 1]);
+      const d = Math.min(endInset, 0.85 * seg);
+      cx -= a[0] * d; cy -= a[1] * d;
+    }
+    left.push(xy(cx + sx * y0, cy + sy * y0));
+    right.unshift(xy(cx + sx * y1, cy + sy * y1));
+  }
+  return `M${left.concat(right).join("L")}Z`;
 }
 
 /** The station shape's distance in GLSL, shared by STATION_VS/FS and the demand cut-out. */

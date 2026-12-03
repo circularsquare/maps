@@ -359,15 +359,38 @@ impl TrackApi {
         }
     }
 
-    /// T-3963, T-4827, T-5062: unified `station_pick` row builder for single-piece and across-piece picks:
-    /// `[joined, count, x0, y0, x1, y1, way, state, off, ...]`. When `planned` stays wholly on `e`, emits `e`'s tracks
-    /// only; when it covers another piece, emits every track side by side in `lanes`, left to right in `e`'s direction.
+    /// T-3963, T-4827, T-5062, T-5253: unified `station_pick` row builder for single-piece and across-piece picks:
+    /// `[joined, count, x0, y0, x1, y1, way, state, off, face, ...]`. When `planned` stays wholly on `e`, emits `e`'s
+    /// tracks only; when it covers another piece, emits every track side by side in `lanes`, left to right in `e`'s direction.
     pub(super) fn station_pick_with(&self, e: u32, s: f64, platform: u16, lanes: &[Lane], planned: &[PlannedPiece], fast_spread: bool) -> Vec<f64> {
         let net = &self.w.net;
         let mut joined = -1.0;
         let mut snapped: Option<u32> = None;
-        let mut plan: Vec<(u32, f64, u16, Vec<u8>, Vec<u8>)> = vec![];
+        let mut plan: Vec<(u32, f64, u16, Vec<(u8, u16)>, Vec<(u8, u16)>)> = vec![];
         let mut added: Vec<PlatformAt> = vec![];
+        let collect_faces = |piece: u32, mid: f64, items: &[PlatformAt]| -> Vec<(u8, u16)> {
+            let recs = &net.edge_recs[piece as usize];
+            let n = recs.n() as usize;
+            let mut out: Vec<(u8, u16)> = vec![];
+            for &at in items {
+                let PlatformAt::On { piece: pp, key, face, .. } = at else { continue };
+                if pp != piece {
+                    continue;
+                }
+                let mut f = net.face_on_piece(piece, mid, face) & FACE_SIDES;
+                if f == 0 && n >= 2 {
+                    if let Some(slot) = recs.slot_of(key) {
+                        f = if 2 * (slot as usize) < n { FACE_LEFT } else { FACE_RIGHT };
+                    }
+                }
+                if let Some(x) = out.iter_mut().find(|x| x.0 == key) {
+                    x.1 = if f == 0 && x.1 == 0 { FACE_LEFT | FACE_RIGHT } else { x.1 | f };
+                } else {
+                    out.push((key, f));
+                }
+            }
+            out
+        };
         for (p, sp, plats) in planned {
             let (mid, plat, have) = match self.anchor_joined(*p, *sp, platform) {
                 Some(m) => {
@@ -376,7 +399,8 @@ impl TrackApi {
                         joined = m as f64;
                     }
                     snapped = snapped.or(Some(m));
-                    (mid, d.platform, d.at.all().filter_map(key_of).collect())
+                    let existing: Vec<PlatformAt> = d.at.all().copied().collect();
+                    (mid, d.platform, collect_faces(*p, mid, &existing))
                 }
                 // T-5034: level with a station on the tracks beside (`station_ops` places it there)
                 None => match self.beside_level(*p, *sp, platform) {
@@ -390,11 +414,10 @@ impl TrackApi {
                     None => (*sp, platform, vec![]),
                 },
             };
-            let mut want = vec![];
+            let want = collect_faces(*p, mid, plats);
             for &at in plats {
                 if let Some(k) = key_of(&at) {
-                    want.push(k);
-                    if !have.contains(&k) {
+                    if !have.iter().any(|h| h.0 == k) {
                         added.push(self.re_mid(at, mid));
                     }
                 }
@@ -429,8 +452,21 @@ impl TrackApi {
             let w = net.slot_ways(l.piece).get(l.slot).copied().unwrap_or(0);
             let (ab, ba) = if l.turned { (crate::track::compile::WAY_BA, crate::track::compile::WAY_AB) } else { (crate::track::compile::WAY_AB, crate::track::compile::WAY_BA) };
             let way = (w & ab != 0) as u8 + 2 * (w & ba != 0) as u8;
-            let state = if have.contains(&l.key) { 2.0 } else if want.contains(&l.key) { 1.0 } else { 0.0 };
-            let row: [f64; super::stations::STATION_PICK_STRIDE] = [a.0 - own * a.2.sin(), a.1 + own * a.2.cos(), b.0 - own * b.2.sin(), b.1 + own * b.2.cos(), way as f64, state, l.off / kh + if l.turned { -post_push } else { post_push }];
+            let h_face = have.iter().find(|x| x.0 == l.key).map(|x| x.1);
+            let w_face = want.iter().find(|x| x.0 == l.key).map(|x| x.1);
+            let state = if h_face.is_some() { 2.0 } else if w_face.is_some() { 1.0 } else { 0.0 };
+            let raw_face = h_face.unwrap_or(0) | w_face.unwrap_or(0);
+            let face = if l.turned { spread_face_swap(raw_face) } else { raw_face };
+            let row: [f64; super::stations::STATION_PICK_STRIDE] = [
+                a.0 - own * a.2.sin(),
+                a.1 + own * a.2.cos(),
+                b.0 - own * b.2.sin(),
+                b.1 + own * b.2.cos(),
+                way as f64,
+                state,
+                l.off / kh + if l.turned { -post_push } else { post_push },
+                face as f64,
+            ];
             out.extend(row);
         }
         out

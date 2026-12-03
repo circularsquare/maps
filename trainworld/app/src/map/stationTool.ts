@@ -26,7 +26,7 @@ import { type TrackEdge } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
-import { PLATFORM_POINTS, platformPoints, platformShape, platformSpans, reversed, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
+import { PLATFORM_POINTS, platformPoints, platformShape, platformStripPath, reversed, shiftedPlatform, spanBox, spanForRun, stationPath, stationShape, waysFrom, waysThrough, type PlatformShape, type PlatformSpan, type StationShape } from "./stationGeometry";
 import { placeAt } from "./screenPlace";
 import { firstAccepted, fractionAlong, layoutIssues, layoutOf, likelyFirst, nearestOn, pointAlong, rampSpans, roomNear, type Candidate } from "./stationSnap";
 import { M_CROSSING, MARK_STRIDE } from "./markData";
@@ -467,44 +467,45 @@ function mergePlat(h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefine
 }
 
 export function stationGhost(tk: Tools, h: Exclude<Snap,{kind:"free"}>) {
-  const v=tk.verdict(), okHere=v?.ok && v.spot===h, pick=okHere ? v.pick : undefined;
-  const at=mergeSpot(tk, h, pick, okHere ? v.pickAt : undefined);
+  const v=tk.verdict(), here=v?.spot===h, pick=here ? v.pick : undefined;
+  const at=v?.ok && here ? mergeSpot(tk, h, pick, v.pickAt) : h;
   const b=boxParts(tk, at);
   tk.lastBoxAt=b?h:null;
   if (!b) return;
-  const plat=mergePlat(h, pick, tk.platFor(h));
-  const runs=pickSpans(tk, at, pick);
+  const plat=v?.ok && here ? mergePlat(h, pick, tk.platFor(h)) : tk.platFor(h);
+  const { runs, offs, faces, each } = pickSpans(tk, at, pick);
   const span=runs.length ? runs[0].span : null;
-  let pickOne: number | undefined;
-  if (!span && pick && b.double && stationTemplate.peek()==="single") {
-    for (let k=STATION_PICK_HEADER;k+STATION_PICK_STRIDE-1<pick.length;k+=STATION_PICK_STRIDE) if (pick[k+PICK_COL.state]===1) { pickOne=pick[k+PICK_COL.off]>0?-1:1; break; }
-  }
-  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,plat,b.double,b.outside,false,span,pickOne);
-  if (runs.length > 1 || (runs.length === 1 && runs[0].have)) {
+  const shape=boxGhost(tk, at.lx,at.ly,b.ways,b.perM,v?.ok===false,plat,b.double,b.outside,false,span);
+  const multi = runs.length > 1 || (runs.length === 1 && runs[0].have);
+  if (multi) {
     if (tk.lastBox) tk.lastBox.spans = runs.map((r) => r.span);
     mergeBoxes(tk, at, b, runs, shape, plat);
   }
+  ghostPlatforms(tk, at, b, runs, offs, faces, each, multi, shape, plat);
   pickPreview(tk, pick, shape, at, platformShape(b.ways, 0, plat / 2 * b.perM));
 }
 
-/** T-4857, T-5063, T-5069: ghost box span(s) across a piece of 3+ tracks, spread/wide tracks, across pieces, or a
- * merge pick: one box per contiguous run of picked tracks (split by new vs existing state on a merge so adjacent new
- * and existing runs meet cleanly, leaving uncovered middle tracks bare); empty on plain 1/2-track non-merge pieces. */
-function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined): { span: PlatformSpan; have: boolean }[] {
-  if (!pick || h.kind !== "edge") return [];
+type PickRun = { span: PlatformSpan; have: boolean; lo: number; hi: number };
+
+/** T-4857, T-5063, T-5069, T-5253: ghost box span(s) and per-track faces across a piece of 3+ tracks, spread/wide
+ * tracks, across pieces, subset picks (e.g. 1 of 2 tracks), or merges: one plain-rectangle box per contiguous run of
+ * picked tracks, leaving uncovered tracks bare; empty runs on full plain 1/2-track non-merge pieces. */
+function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[] | undefined): { runs: PickRun[]; offs: number[]; faces: number[]; each: boolean } {
+  if (!pick || h.kind !== "edge") return { runs: [], offs: [], faces: [], each: false };
   const cw = clickWorld(), e = cw ? edgeOf(cw, h.edge) : undefined;
-  if (!e) return [];
-  const offs: number[] = [], states: number[] = [], slots: number[] = [];
+  if (!e) return { runs: [], offs: [], faces: [], each: false };
+  const offs: number[] = [], states: number[] = [], faces: number[] = [], slots: number[] = [];
   let hasNew = false, hasHave = false;
   for (let i = 0, k = STATION_PICK_HEADER; k + STATION_PICK_STRIDE - 1 < pick.length; i++, k += STATION_PICK_STRIDE) {
     const st = pick[k + PICK_COL.state];
     offs.push(pick[k + PICK_COL.off]);
     states.push(st);
+    faces.push(Math.round(pick[k + PICK_COL.face]));
     if (st > 0) slots.push(i);
     if (st === 1) hasNew = true;
     else if (st === 2) hasHave = true;
   }
-  if (!slots.length) return [];
+  if (!slots.length) return { runs: [], offs: [], faces: [], each: false };
   const frac = anchorAt(e, tk.pickNet?.edgePts.get(h.edge), h.lx, h.ly);
   const curOffs = slotOffsets(e, frac);
   // T-4827: more rows than the piece has tracks (across pieces beside it); T-4991: platforms would push tracks apart
@@ -512,27 +513,41 @@ function pickSpans(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: number[]
   const apart = pick[PICK_HDR.count] === e.tracks && curOffs.some((o, i) => Math.abs(o - offs[i]) > 0.01);
   const spread = apart || (!!e.spread?.length && slotOffsets(e).some((o, i) => Math.abs(o - curOffs[i]) > 0.01));
   const wide = isWideNarrowEdge(e);
-  // T-5126: plain 1-track and unspread, unshifted 2-track non-merge pieces use the standard station box / one-track bar
-  if (e.tracks < 3 && !across && !spread && !wide && !(hasNew && hasHave)) return [];
-  const useOffs = across || apart ? offs : curOffs;
-  if (!hasNew || !hasHave) {
-    return platformSpans(useOffs, slots).map((span) => ({ span, have: !hasNew }));
+  const subset = slots.length < offs.length;
+  // T-5126, T-5253: plain 1-track and unspread, unshifted full 2-track non-merge pieces use the standard full box
+  if (e.tracks < 3 && !across && !spread && !wide && !subset && !(hasNew && hasHave)) {
+    return { runs: [], offs: curOffs, faces, each: false };
   }
-  const out: { span: PlatformSpan; have: boolean }[] = [];
+  const useOffs = across || apart ? offs : curOffs;
+  const runs: PickRun[] = [];
+  if (!hasNew || !hasHave) {
+    let start = slots[0], prev = slots[0];
+    for (let i = 1; i < slots.length; i++) {
+      const s = slots[i];
+      if (s === prev) continue;
+      if (s !== prev + 1) {
+        runs.push({ span: spanForRun(useOffs, start, prev), have: !hasNew, lo: start, hi: prev });
+        start = s;
+      }
+      prev = s;
+    }
+    runs.push({ span: spanForRun(useOffs, start, prev), have: !hasNew, lo: start, hi: prev });
+    return { runs, offs: useOffs, faces, each: true };
+  }
   for (let a = 0; a < states.length; ) {
     const st = states[a];
     if (st !== 1 && st !== 2) { a++; continue; }
     let b = a;
     while (b + 1 < states.length && states[b + 1] === st) b++;
-    out.push({ span: spanForRun(useOffs, a, b), have: st === 2 });
+    runs.push({ span: spanForRun(useOffs, a, b), have: st === 2, lo: a, hi: b });
     a = b + 1;
   }
-  return out;
+  return { runs, offs: useOffs, faces, each: true };
 }
 
 /** T-5069, T-5063: replace the single ghost box with per-run boxes (blue for new platforms, lighter blue for existing
  * merged ones) when `pickSpans` yields multiple runs or a merge box. */
-function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullable<ReturnType<typeof boxParts>>, runs: { span: PlatformSpan; have: boolean }[], shape: StationShape, plat = tk.platFor(tk.stationSpot())) {
+function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullable<ReturnType<typeof boxParts>>, runs: PickRun[], shape: StationShape, plat = tk.platFor(tk.stationSpot())) {
   if (!runs.length || !tk.ghost) return;
   const NS = "http://www.w3.org/2000/svg";
   const main = Array.from(tk.ghost.children).find((c) => c.tagName === "path") as SVGPathElement | undefined;
@@ -541,8 +556,8 @@ function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullabl
   if (!g) {
     g = document.createElementNS(NS, "g");
     g.setAttribute("class", "merge-boxes");
-    const pv = tk.ghost.querySelector("g.pick-preview");
-    if (pv) tk.ghost.insertBefore(g, pv);
+    const gp = tk.ghost.querySelector("g.ghost-platforms") ?? tk.ghost.querySelector("g.pick-preview");
+    if (gp) tk.ghost.insertBefore(g, gp);
     else tk.ghost.appendChild(g);
   }
   g.style.display = "";
@@ -555,6 +570,78 @@ function mergeBoxes(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullabl
     p.setAttribute("transform", `translate(${rs.x - shape.x},${rs.y - shape.y})`);
     if (have) p.setAttribute("class", "box-have");
     kids.push(p);
+  }
+  g.replaceChildren(...kids);
+}
+
+/** T-5253: faint gray platform strips inside the station ghost box(es), driven by the sim's laid faces (`pick`) and
+ * matching `networkStations.ts` + `PLATFORM_VS` (T-5092) so ghosts show exact side/island placement. */
+function ghostPlatforms(tk: Tools, h: Exclude<Snap, { kind: "free" }>, b: NonNullable<ReturnType<typeof boxParts>>, runs: PickRun[], offs: number[], faces: number[], each: boolean, multi: boolean, shape: StationShape, plat: number) {
+  const NS = "http://www.w3.org/2000/svg";
+  let g = tk.ghost?.querySelector("g.ghost-platforms") as SVGGElement | null;
+  if (!faces.length || !tk.ghost) {
+    if (g) g.style.display = "none";
+    return;
+  }
+  if (!g) {
+    g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "ghost-platforms");
+    const pv = tk.ghost.querySelector("g.pick-preview");
+    if (pv) tk.ghost.insertBefore(g, pv);
+    else tk.ghost.appendChild(g);
+  }
+  g.style.display = "";
+  const baseSh = platformShape(b.ways, 0, plat / 2 * b.perM);
+  const [cx, cy] = tk.screen(h.lx + baseSh.mx, h.ly + baseSh.my);
+  const [ex, ey] = tk.screen(h.lx + baseSh.mx + baseSh.ax, h.ly + baseSh.my + baseSh.ay);
+  const pxPerM = plat > 0 ? Math.hypot(ex - cx, ey - cy) / (plat / 2) : 0;
+  const st = tk.overlay.renderer.stationStyle;
+  const ring = st.ringPx, rimGap = ring * 0.75, gap = 0.5, endInset = ring + 2.5;
+  const singleH = Math.min(st.trackHalfPx ?? (0.5 * Math.min(st.linePx, 3)), 1.0);
+  const dblOut = st.doubleOuterPx ?? singleH;
+  const tram = stationOnTram.peek();
+  const faceOf = (sl: number) => {
+    const f = faces[sl] ?? 0;
+    if (faces.length === 1 && f === 0) {
+      const out = b.outside?.(baseSh) ?? 0;
+      return out < 0 ? 1 : out > 0 ? 2 : 0;
+    }
+    return f;
+  };
+  const boxes: { span: PlatformSpan | null; lo: number; hi: number }[] = runs.length ? runs : [{ span: null, lo: 0, hi: faces.length - 1 }];
+  const kids: SVGElement[] = [];
+  for (const box of boxes) {
+    const rs = multi && box.span ? ghostShape(tk, h.lx, h.ly, b.ways, b.perM, plat, 0, tram, false, box.span) : shape;
+    const hw = rs.halfWidth;
+    const boxOff = box.span ? box.span.off : 0;
+    const yAt = (sl: number) => -(offs[sl] - boxOff) * pxPerM;
+    const strips: [number, number][] = [];
+    if (faceOf(box.lo) & 1) {
+      if (each) strips.push([-hw + rimGap, yAt(box.lo) - singleH - gap]);
+      else strips.push([-hw + rimGap, -(faces.length === 1 ? singleH : dblOut) - gap]);
+    }
+    for (let i = box.lo + 1; i <= box.hi; i++) {
+      const hasA = (faceOf(i - 1) & 2) !== 0, hasB = (faceOf(i) & 1) !== 0;
+      if (!hasA && !hasB) continue;
+      const yA = yAt(i - 1) + singleH + gap, yB = yAt(i) - singleH - gap;
+      if (hasA && hasB) strips.push([Math.max(yA, -hw + rimGap), Math.min(yB, hw - rimGap)]);
+      else if (hasA) strips.push([Math.max(yA, -hw + rimGap), Math.min(yA + 0.55 * Math.max(0, yB - yA), hw - rimGap)]);
+      else strips.push([Math.max(yB - 0.55 * Math.max(0, yB - yA), -hw + rimGap), Math.min(yB, hw - rimGap)]);
+    }
+    if (faceOf(box.hi) & 2) {
+      if (each) strips.push([yAt(box.hi) + singleH + gap, hw - rimGap]);
+      else strips.push([(faces.length === 1 ? singleH : dblOut) + gap, hw - rimGap]);
+    }
+    const dx = rs.x - shape.x, dy = rs.y - shape.y;
+    for (const [y0, y1] of strips) {
+      if (y1 - y0 < 0.75) continue;
+      const d = platformStripPath(rs, y0, y1, endInset);
+      if (!d) continue;
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d);
+      if (dx || dy) p.setAttribute("transform", `translate(${dx},${dy})`);
+      kids.push(p);
+    }
   }
   g.replaceChildren(...kids);
 }
@@ -728,27 +815,23 @@ export function outsideSide(tk: Tools, h: Exclude<Snap,{kind:"free"}>, ends: Tra
   }, sh.ax, sh.ay, rightHand.peek()===false);
 }
 
-/** The platform box at (lx, ly) along `ways` (the track from the spot each way);
- * `span`: over which tracks of a piece of 3 or more (T-4857). */
-export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat = tk.platFor(tk.stationSpot()), double = false, outside: ((sh: PlatformShape) => number) | null = null, tramLook = false, span: PlatformSpan | null = null, pickOne?: number) {
-  const sh=platformShape(ways,0,plat/2*perM);
-  // T-3332: a platform on one track of double track: its half of the box, on the pointer's side
-  const one=span?0:(pickOne ?? tk.oneSideAt(lx,ly,sh,double));
-  // a station on single track is one bar on its outside, as network.ts draws it (T-3540)
-  const side=one||(span?0:outside?.(sh))||0, mid=!one&&side!==0;
+/** The plain-rectangle platform ghost at (lx, ly) along `ways` (the track from the spot each way);
+ * `span`: over which tracks of a piece of 3 or more / subset / spread (T-4857, T-5253). */
+export function boxGhost(tk: Tools, lx: number, ly: number, ways: ArrayLike<number>[], perM: number, bad: boolean, plat = tk.platFor(tk.stationSpot()), _double = false, _outside: ((sh: PlatformShape) => number) | null = null, tramLook = false, span: PlatformSpan | null = null) {
   const tram=tramLook||stationOnTram.peek();
-  tk.lastBox={lx,ly,ways,perM,plat,side,tram,mid,span};
-  const shape=ghostShape(tk, lx,ly,ways,perM,plat,side,tram,mid,span);
+  tk.lastBox={lx,ly,ways,perM,plat,side:0,tram,mid:false,span};
+  const shape=ghostShape(tk, lx,ly,ways,perM,plat,0,tram,false,span);
   tk.ghost ??= svgMark(tk, ["path"], false);
   tk.ring.style.display="none";
   tk.ghost.style.display="";
   tk.ghost.setAttribute("class",`station-ghost ${bad?"bad":"ok"}`);
   placeAt(tk.ghost,shape.x,shape.y,0,0,false);
-  // (T-3963: the preview's group, when there is one, is drawn over the box)
+  // (T-3963, T-5253: faint platforms and track preview groups sit above the box)
   const kids=Array.from(tk.ghost.children).filter((c)=>c.tagName==="path");
   (kids[0] as SVGPathElement).style.display="";
   ghostPath(tk, kids[0] as SVGPathElement,shape);
   tk.ghost.querySelector("g.merge-boxes")?.setAttribute("style","display:none");
+  tk.ghost.querySelector("g.ghost-platforms")?.setAttribute("style","display:none");
   tk.ghost.querySelector("g.pick-preview")?.setAttribute("style","display:none");
   return shape;
 }
@@ -816,11 +899,11 @@ function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWo
     const r=tried.get(id(s));
     return r && distPx(r,s)<=KNOWN_PX ? r : undefined;
   };
-  // T-5163: keep a non-joined accepted `pick` further along the same track & lateral lane (`PICK_KEEP_PX`)
-  // so sliding fast along a bundle never drops its track highlights between worker replies
+  // T-5163, T-5253: keep a non-joined `pick` (accepted or refused) further along the same track & lateral lane (`PICK_KEEP_PX`)
+  // so sliding fast along a bundle or into a refused zone never drops its hovered shape or track highlights between worker replies
   const pickEntryAt=(s:Spot)=>{
     const r=tried.get(id(s));
-    if (!r || r.issues!==null || !r.pick) return undefined;
+    if (!r || !r.pick) return undefined;
     const d=distPx(r,s);
     if (d<=KNOWN_PX) return r;
     const joined=r.pick.length>=STATION_PICK_HEADER && r.pick[PICK_HDR.joined]>=0;
@@ -837,17 +920,19 @@ function ghostReads(tk: Tools, h: Spot, w: NonNullable<ReturnType<typeof clickWo
 
 /** The ghost's guess for the pointer's spots under `key`, from the answers kept and the layout. */
 function guessFor(tk: Tools, key: string, r: ReturnType<typeof ghostReads>): Verdict {
-  const {spots,platform,lay,pickEntryAt,likely,cand,roomOf}=r;
+  const {spots,platform,lay,id,pickEntryAt,likely,cand,roomOf}=r;
   const g=likelyFirst(spots,(s)=>likely(s)||layoutIssues(cand(s),platform,lay),roomOf);
-  const pe=g.spot?pickEntryAt(g.spot):undefined;
-  const guess:Verdict={key,spot:g.spot??spots[0],ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick,pickAt:pe?[pe.lx,pe.ly]:undefined};
+  const was=tk.shown, h=tk.hover;
   const nearShown = (maxPx: number) => {
     const at = was?.spot;
     if (!at || !h) return false;
     const [ax, ay] = tk.screen(at.lx, at.ly), [bx, by] = tk.screen(h.lx, h.ly);
     return Math.hypot(ax - bx, ay - by) <= maxPx;
   };
-  const was=tk.shown, h=tk.hover;
+  const target=g.spot??spots[0];
+  const pe=target?pickEntryAt(target):undefined;
+  const keepWas=!pe && was?.pick && was.spot && target && id(was.spot)===id(target) && nearShown(PICK_KEEP_PX);
+  const guess:Verdict={key,spot:target,ok:!!g.spot,why:g.spot?"":describeIssues(g.issues,undefined,undefined,true)||tr("tools.cannotPlace"),pick:pe?.pick??(keepWas?was!.pick:undefined),pickAt:pe?[pe.lx,pe.ly]:(keepWas?was!.pickAt:undefined)};
   if (spots.length<HOLD_AT || (g.spot?likely(g.spot)===null:spots.every((s)=>likely(s)))) {
     // Keep a prior refusal red while sliding along an unconfirmed spot so the ghost does not flicker blue-red between worker replies.
     if (guess.ok && g.spot && likely(g.spot)===undefined && was && !was.ok && nearShown(PICK_KEEP_PX)) {
@@ -871,6 +956,7 @@ export function checkGhost(tk: Tools) {
   tk.guess=guess;
   const one=tk.pickAt();
   const atOf=(s:Spot)=>s.kind==="node"?{kind:"node" as const,node:s.node,...one}:{kind:"edge" as const,edge:s.edge,...tk.pack(s.lx,s.ly),...one};
+  const picks=new Map<string,{pick:number[];lx:number;ly:number}>();
   // a track the worker refused a few px away, on the same lateral lane, is not asked again, so while the
   // pointer moves each new spot's answer gets further down the list
   const trial=(s:Spot)=>{
@@ -878,6 +964,7 @@ export function checkGhost(tk: Tools) {
     if (k) return Promise.resolve(k);
     const pk=lateralKey(tk, s);
     return new Promise<string[]|null>((res)=>tk.client.checkStation(atOf(s),platform,(ok,issues,_cost,pick)=>{
+      if (pick) picks.set(id(s),{pick,lx:s.lx,ly:s.ly});
       // refusals the layout explains depend on the spot; the layout finds those itself, and a split
       // refused where the layout finds no room is by a node, not on a ramp (T-1870)
       const byNode=issues.includes("SplitPoint") && layoutIssues(cand(s),platform,lay).length>0;
@@ -891,8 +978,9 @@ export function checkGhost(tk: Tools) {
     // `tried` — refresh the active guess immediately so the ghost snaps and highlights tracks while sliding
     if (key!==tk.guess?.key) return void refreshGuess(tk);
     const why=spot?"":describeIssues(issues,undefined,undefined,true)||tr("tools.cannotPlace");
-    const entry=spot?tried.get(id(spot)):undefined;
-    tk.answer={key,spot:spot??(guess.held?spots[0]:guess.spot),ok:!!spot,why,pick:entry?.pick,pickAt:entry?[entry.lx,entry.ly]:undefined};
+    const ansSpot=spot??(guess.held?spots[0]:guess.spot);
+    const entry=ansSpot?(picks.get(id(ansSpot))??tried.get(id(ansSpot))):undefined;
+    tk.answer={key,spot:ansSpot,ok:!!spot,why,pick:entry?.pick,pickAt:entry?[entry.lx,entry.ly]:undefined};
     if (tool.peek()==="station" && (tk.answer.ok!==guess.ok || tk.answer.why!==guess.why || tk.answer.spot!==guess.spot || tk.answer.held!==guess.held || tk.answer.pick!==guess.pick)) tk.place();
   });
 }

@@ -761,6 +761,8 @@ function stationsPass(rnd: NetworkRenderer, c: Ctx3) {
     const G = lanes.gap * dpr, lt = lanes.share * G * wTrack / wLine;
     const singleHalf = 0.5 * (lanes.t * lt + (1 - lanes.t) * Math.min(wTrack, trackCap));
     const doubleOuter = lanes.t * (0.5 * G + 0.5 * lt) + (1 - lanes.t) * 0.5 * Math.min(wTrack, trackCap);
+    rnd.stationStyle.trackHalfPx = singleHalf / dpr;
+    rnd.stationStyle.doubleOuterPx = doubleOuter / dpr;
     const drawPlatforms = (stPass: number) => {
       if (platAlpha <= 0) return;
       const pVao = stPass === 0 ? p0PlatVao : p1PlatVao;

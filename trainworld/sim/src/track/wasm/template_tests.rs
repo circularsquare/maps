@@ -154,7 +154,7 @@ fn t3963_four_tracks_pick_join_and_keep() {
     let pick = a.station_pick(e, x, y, 200, TEMPLATE_SIDE, 2, px, py);
     assert_eq!(pick[0], -1.0);
     assert_eq!(pick[1], 4.0);
-    let state: Vec<f64> = (0..4).map(|i| pick[2 + i * 7 + 5]).collect();
+    let state: Vec<f64> = (0..4).map(|i| pick[2 + i * super::STATION_PICK_STRIDE + 5]).collect();
     assert_eq!(state, [0.0, 1.0, 1.0, 0.0], "{pick:?}");
     assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", a.issues());
     let m = anchors(&a)[0];
@@ -192,7 +192,7 @@ fn t3963_four_tracks_pick_join_and_keep() {
 
 /// The slots of the piece's tracks `station_pick` gives a new platform (state 1), from the left.
 fn picked(pick: &[f64]) -> Vec<usize> {
-    (0..pick[1] as usize).filter(|&s| pick[2 + s * 7 + 5] == 1.0).collect()
+    (0..pick[1] as usize).filter(|&s| pick[2 + s * super::STATION_PICK_STRIDE + 5] == 1.0).collect()
 }
 
 /// T-4774: on 6 tracks the count covers that many side by side, centred on the pointer and kept inside the piece; count 2
@@ -348,12 +348,13 @@ fn t5163_preview_station_pick_matches_preview_and_station_pick() {
             }
         }
     }
-    // Refused case (too close to loose end): both refuse with identical issue kinds.
+    // Refused case (too close to loose end): both refuse with identical issue kinds, and preview_station_pick keeps pick rows for the red ghost.
     let r = a.preview_station_as(2, e4, 10.0, 0.0, 200, TEMPLATE_SIDE, 2, 10.0, 0.0);
     assert_ne!(r, 0);
     let want_issues = a.issue_kinds();
     let got = a.preview_station_pick(e4, 10.0, 0.0, 200, TEMPLATE_SIDE, 2, 10.0, 0.0);
-    assert!(got.is_empty());
+    assert!(!got.is_empty() && got[0] == 0.0);
+    assert_eq!(got.len(), 1 + super::STATION_PICK_HEADER + 4 * super::STATION_PICK_STRIDE);
     assert_eq!(a.issue_kinds(), want_issues);
 }
 

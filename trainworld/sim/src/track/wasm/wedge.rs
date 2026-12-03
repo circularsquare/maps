@@ -223,8 +223,8 @@ impl TrackApi {
         }
     }
 
-    /// T-3979: `station_pick`'s row format for a wedge (`[joined, count, x0, y0, x1, y1, way, state, off, ...]`) over
-    /// all tracks of the two wedge legs, aligned in `e`'s direction.
+    /// T-3979, T-5253: `station_pick`'s row format for a wedge (`[joined, count, x0, y0, x1, y1, way, state, off, face, ...]`)
+    /// over all tracks of the two wedge legs, aligned in `e`'s direction.
     pub(in super::super) fn station_pick_wedge(&self, e: u32, s: f64, platform: u16, parts: &[Part], pick: Pick) -> Vec<f64> {
         let net = &self.w.net;
         let sc = s.clamp(0.0, net.edge_len[e as usize]);
@@ -236,7 +236,7 @@ impl TrackApi {
             _ => None,
         };
         let mut joined = -1.0;
-        let mut plan: Vec<(u32, f64, u16, Vec<u8>, Vec<u8>)> = vec![];
+        let mut plan: Vec<(u32, f64, u16, Vec<u8>, Vec<u8>, u32)> = vec![];
         for &(p, sp, mask, faces) in parts {
             let (mid, plat, have) = match self.anchor_joined(p, sp, platform) {
                 Some(m) => {
@@ -249,12 +249,12 @@ impl TrackApi {
                 None => (sp, platform, vec![]),
             };
             let want = self.part_to_planned((p, mid, mask, faces), pick.room).2.iter().filter_map(key_of).collect();
-            plan.push((p, mid, plat, have, want));
+            plan.push((p, mid, plat, have, want, faces));
         }
 
         let total_tracks: usize = plan.iter().map(|q| net.edge_recs[q.0 as usize].recs().len()).sum();
         let mut out = vec![joined, total_tracks as f64];
-        for &(p, mid, plat, ref have, ref want) in &plan {
+        for &(p, mid, plat, ref have, ref want, faces) in &plan {
             let len = net.edge_len[p as usize];
             let half = plat as f64 / 2.0;
             let at = |c: f64| geom::pos_at(net.edge_pieces(p), c.clamp(0.0, len));
@@ -281,7 +281,10 @@ impl TrackApi {
                 };
                 let way = (w & ab != 0) as u8 + 2 * (w & ba != 0) as u8;
                 let state = if have.contains(&r.key) { 2.0 } else if want.contains(&r.key) { 1.0 } else { 0.0 };
-                out.extend([ax, ay, bx, by, way as f64, state, off_m]);
+                let raw_face = ((faces >> (2 * slot)) & 3) as u16;
+                let face = if turned { crate::track::net::spread_face_swap(raw_face) } else { raw_face };
+                let row: [f64; super::super::stations::STATION_PICK_STRIDE] = [ax, ay, bx, by, way as f64, state, off_m, face as f64];
+                out.extend(row);
             }
         }
         out

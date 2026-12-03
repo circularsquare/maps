@@ -46,7 +46,7 @@ import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { setRunBreak } from "../game/pending";
 import { ghostTangent, warmGhostLocal, type TangentSpec } from "./ghostLocal";
 import type { Strokes } from "./networkTypes";
-import { type PlatformShape, type PlatformSpan } from "./stationGeometry";
+import { type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
 import { marksLayer } from "./screenPlace";
 import { type StopMarkers, type StopTier } from "./stopMarkers";
@@ -506,15 +506,6 @@ export class Tools {
     if (!p) return "";
     const q = lngLatToPack(p.lng, p.lat);
     return `${Math.round(q.x / 2)},${Math.round(q.y / 2)}`;
-  }
-
-  /** T-3332: which side of a platform shape's axis the pointer is on for a one-track ghost on double
-   * track (`oneSideShape`'s side), 0 for a platform on both tracks or on single track */
-  oneSideAt(lx: number, ly: number, sh: PlatformShape, double: boolean): number {
-    const p = this.pointer;
-    if (stationTemplate.peek() !== "single" || !double || !p) return 0;
-    const [px, py] = toLocal(p.lng, p.lat);
-    return Math.sign(-sh.ay * (px - lx) + sh.ax * (py - ly)) || 1;
   }
 
   pack(lx: number, ly: number) {

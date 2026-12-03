@@ -547,10 +547,11 @@ fn t4991_the_pick_of_an_island_on_a_double_shows_its_spread() {
     let e = route(&mut a, 2);
     let k = a.w.net.k_at(0.0);
     let pick = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_ISLAND, 2, 2000.0, 0.0);
-    let off = |v: &[f64]| (0..v[1] as usize).map(|i| v[2 + i * 7 + 6]).collect::<Vec<_>>();
+    let s = super::super::stations::STATION_PICK_STRIDE;
+    let off = |v: &[f64]| (0..v[1] as usize).map(|i| v[2 + i * s + 6]).collect::<Vec<_>>();
     assert!(off(&pick).iter().zip([5.0, -5.0]).all(|(x, y)| near(*x, y)), "{pick:?}");
     // T-5090: platform ends lie on the current (pre-spread) tracks (2 m about the centre line, not 5 m)
-    assert!(near(pick[2 + 1].abs(), 2.0 * k) && near(pick[2 + 7 + 1].abs(), 2.0 * k), "{pick:?}");
+    assert!(near(pick[2 + 1].abs(), 2.0 * k) && near(pick[2 + s + 1].abs(), 2.0 * k), "{pick:?}");
     // Side platforms face out: nothing moves
     let side = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, 0.0);
     assert!(off(&side).iter().zip([2.0, -2.0]).all(|(x, y)| near(*x, y)), "{side:?}");
@@ -579,15 +580,15 @@ fn t5090_merge_pick_ends_follow_current_drawn_positions() {
     // Hover the midpoint of the right pair (tracks 2 and 3) at their current drawn positions with Island to merge
     let hover_y = (cur_offs[2] + cur_offs[3]) / 2.0 * k;
     let pick = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_ISLAND, 2, 2000.0, hover_y);
-    let states: Vec<f64> = pick[2..].chunks(7).map(|r| r[5]).collect();
+    let states: Vec<f64> = pick[2..].chunks(super::super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect();
     assert_eq!(states, vec![2.0, 2.0, 1.0, 1.0], "existing left pair (2), new right pair (1)");
     // Arrow ends match current drawn positions (pre-new-spread)
-    let end_ys: Vec<f64> = pick[2..].chunks(7).map(|r| r[1] / k).collect();
+    let end_ys: Vec<f64> = pick[2..].chunks(super::super::stations::STATION_PICK_STRIDE).map(|r| r[1] / k).collect();
     for (got, want) in end_ys.iter().zip(&cur_offs) {
         assert!(near(*got, *want), "end y {got} != current {want} (cur={cur_offs:?}, pick={pick:?})");
     }
     // Box offsets (7th element) reflect post-spread positions (different from current on the newly spread right pair)
-    let box_offs: Vec<f64> = pick[2..].chunks(7).map(|r| r[6]).collect();
+    let box_offs: Vec<f64> = pick[2..].chunks(super::super::stations::STATION_PICK_STRIDE).map(|r| r[6]).collect();
     assert!(box_offs.iter().zip(&cur_offs).any(|(b, c)| (b - c).abs() > 1.0), "box offsets should reflect new spread: box={box_offs:?}, cur={cur_offs:?}");
 }
 
@@ -613,7 +614,7 @@ fn t5126_unjoined_pick_preserves_existing_spread() {
     let hover_y = (cur_offs[2] + cur_offs[3]) / 2.0 * k;
     let pick = a.station_pick(e, x, 0.0, 200, TEMPLATE_SIDE, 2, x, hover_y);
     assert_eq!(pick[0], -1.0, "outside merge window should not join");
-    let box_offs: Vec<f64> = pick[2..].chunks(7).map(|r| r[6]).collect();
+    let box_offs: Vec<f64> = pick[2..].chunks(super::super::stations::STATION_PICK_STRIDE).map(|r| r[6]).collect();
     assert!((box_offs[2] - cur_offs[2]).abs() < 0.01 && (box_offs[3] - cur_offs[3]).abs() < 0.01,
         "box offsets on tracks 2-3 should preserve existing spread: box={box_offs:?}, cur={cur_offs:?}");
 }
@@ -1668,7 +1669,7 @@ fn t5062_all_two_of_five_windows_with_spread() {
         let hover_y = (cur0[w] + cur0[w + 1]) * 0.5 * k;
         let pick = a.station_pick(e, 2000.0, 0.0, 200, TEMPLATE_SIDE, 2, 2000.0, hover_y);
         assert_eq!(pick[0], m as f64, "window [{w},{}] merges with m", w + 1);
-        let states: Vec<f64> = pick[2..].chunks(7).map(|r| r[5]).collect();
+        let states: Vec<f64> = pick[2..].chunks(super::super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect();
         let want: Vec<f64> = (0..5)
             .map(|i| if i < 2 { 2.0 } else if i == w || i == w + 1 { 1.0 } else { 0.0 })
             .collect();
@@ -1682,7 +1683,7 @@ fn t5062_all_two_of_five_windows_with_spread() {
         let hover_y = (cur1[w] + cur1[w + 1]) * 0.5 * k;
         let pick = a.station_pick(e, x_out, 0.0, 200, TEMPLATE_SIDE, 2, x_out, hover_y);
         assert_eq!(pick[0], -1.0, "window [{w},{}] past 12% does not merge", w + 1);
-        let states: Vec<f64> = pick[2..].chunks(7).map(|r| r[5]).collect();
+        let states: Vec<f64> = pick[2..].chunks(super::super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect();
         let want: Vec<f64> = (0..5).map(|i| if i == w || i == w + 1 { 1.0 } else { 0.0 }).collect();
         assert_eq!(states, want, "separate window [{w},{}] with spread (cur={cur1:?})", w + 1);
     }
@@ -1695,7 +1696,7 @@ fn t5062_all_two_of_five_windows_with_spread() {
     let off1 = b.w.net.track_off_at(e2, b.w.net.edge_recs[e2 as usize].recs()[1].key, 2000.0);
     assert!((off1 + 8.0).abs() < 0.05, "inner single platform pushes track 1 to -8 m: {off1}");
     let pick = b.station_pick(e2, 2000.0, 0.0, 200, TEMPLATE_SINGLE, 1, 2000.0, off1 * k);
-    assert_eq!(pick[2..].chunks(7).map(|r| r[5]).collect::<Vec<_>>(), vec![2.0, 1.0]);
+    assert_eq!(pick[2..].chunks(super::super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect::<Vec<_>>(), vec![2.0, 1.0]);
 }
 
 /// T-5170 (Rules 1 & 4): station spreads are computed and stored once on platform edits.
