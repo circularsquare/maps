@@ -495,8 +495,12 @@ impl TrackApi {
         };
         let own = self.new_own(&name);
         let st = StationData { platform, name, named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 0, fare: 0, own, road: None, at: Default::default(), id: None };
-        // T-4776: on the 4 button's piece, platforms on all its tracks (the window of all of them, centred on its middle)
-        let pick = if tracks > 2 && self.station_one.is_none() { Pick { template: TEMPLATE_SIDE, count: tracks, pt: Some([mx, my]), room: false } } else { self.old_pick() };
+        // T-4776, T-5295: faced pick on the new piece's tracks so free stations are not flagged legacy (loose ends spread cleanly via Stop::Loose)
+        let pick = if self.station_one.is_some() {
+            Pick { template: TEMPLATE_SINGLE, count: 1, pt: self.station_one, room: true }
+        } else {
+            Pick { template: TEMPLATE_SIDE, count: tracks.max(2), pt: Some([mx, my]), room: true }
+        };
         let r = self.station_ops(Some(&route), &[(e, s, vec![])], &st, dry, true, pick);
         if r != 0 || dry {
             self.release(&nn, &ne);
@@ -1720,8 +1724,8 @@ pub(super) struct Pick {
     pub template: u8,
     pub count: u8,
     pub pt: Option<[f64; 2]>,
-    /// T-3976: the platforms get the template's faces and so take room: the station tool's; not `add_station`'s (the old
-    /// API) or a free station's (its own short new track has no room for an S).
+    /// T-3976: the platforms get the template's faces and so take room: the station tool's and free stations'; not
+    /// `add_station`'s (`old_pick`).
     pub room: bool,
 }
 

@@ -1237,7 +1237,7 @@ impl Network {
             let cand = self.grid.in_box(bbox).unwrap_or_else(|| (0..self.edge_count() as u32).collect());
             let near: Vec<(u32, f64, Vec<&Push>, Vec<&Push>)> = cand
                 .into_iter()
-                .filter(|&f| self.edge_ok(f) && (f != ep || n_p > 1 || others.iter().any(|q| q.piece == f)))
+                .filter(|&f| self.edge_ok(f) && !self.is_crossover_single(f) && (f != ep || n_p > 1 || others.iter().any(|q| q.piece == f)))
                 .map(|f| {
                     let nf = self.edge_recs[f as usize].recs().len();
                     let own_f: Vec<&Push> = pushes.iter().filter(|q| q.piece == f).collect();
@@ -1392,10 +1392,10 @@ impl Network {
             let next = if !self.spreads_known || allow_turnout {
                 self.spread_track_on(p, fwd as usize, slot)
             } else if let Some(allowed) = allowed {
-                self.track_on(p, fwd as usize, slot)
+                self.track_on_past_crossover(p, fwd as usize, slot)
                     .or_else(|| self.spread_track_on(p, fwd as usize, slot).filter(|&(o, _, _)| allowed.contains(&o)))
             } else {
-                self.track_on(p, fwd as usize, slot)
+                self.track_on_past_crossover(p, fwd as usize, slot)
             }
             .filter(|&(o, _, _)| legs.len() < WAY_LEGS && !legs.iter().any(|g| g.piece == o));
             let Some((o, which, s)) = next else { return (legs, true) };

@@ -130,8 +130,9 @@ impl TrackApi {
     }
     /// T-3977: what the edges of platform `platform` of stop node `node` are, as the station panel's picture has it (`right`,
     /// its first number): `up` and `down` each 0 for no edge on that side of its track, 1 riders board and disembark,
-    /// 2 only board, 3 only disembark (the Spanish solution: one side to get off, the other to get on). A platform with
-    /// no edge is no platform, so both 0 and a platform not on a piece (or a single-track passing loop) are refused.
+    /// 2 only board, 3 only disembark (the Spanish solution: one side to get off, the other to get on). Both 0 removes
+    /// the platform when the station has another (adjusting stopping lines, T-5249 / T-5295), and is refused on a
+    /// station's last platform, on a platform not on a piece, or on a single-track passing loop.
     /// T-5024: a platform from before faces (`face == 0`) starts on its drawn side (`drawn_face`), and on a constructed
     /// station holds side changes with laid = 0 so built track stays unmoved until Construct. A side with no edge
     /// before gets one, which spreads the tracks beside as any face does (`station_spread`, refused where there is no room).
@@ -217,8 +218,23 @@ impl TrackApi {
         if !net.edge_ok(piece) || (face & FACE_SIDES == 0 && !face_blueprint(face) && is_looped_single(net, node, piece, key)) {
             return self.refuse(Issue::NoSuchNode { node });
         }
-        if up > 3 || down > 3 || up + down == 0 {
+        if up > 3 || down > 3 {
             return self.refuse(Issue::NoSuchNode { node });
+        }
+        if up + down == 0 {
+            if target_key.is_some() || old.at.0.len() <= 1 {
+                return self.refuse(Issue::NoSuchNode { node });
+            }
+            let Some(idx) = net.node_platforms(node).position(|x| x.0 == id) else {
+                return self.refuse(Issue::NoSuchNode { node });
+            };
+            if idx >= old.at.0.len() {
+                return self.refuse(Issue::NoSuchNode { node });
+            }
+            let mut d = old.clone();
+            d.at.0.remove(idx);
+            d.one = 0;
+            return self.run_station_platform_edit(node, d, false);
         }
         let next_key = target_key.unwrap_or(key);
         let moved_track = next_key != key;

@@ -468,13 +468,19 @@ fn t3977_a_second_edge_on_a_track_is_the_spanish_solution_and_spreads_like_any_f
     // a piece running the other way reads each edge with its use
     let turned = swap_face(spanish);
     assert_eq!((face_use(turned, false), face_use(turned, true)), (ALIGHT_ONLY, BOARD_ONLY));
-    // nothing to take back to: no edge at all, and a platform that has no face, are refused
-    assert_ne!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 0), 0);
+    // unknown platform id is refused
     assert_ne!(a.set_platform_edges(m, 999, 0.0, 1, 0), 0);
     // back to the one edge: the strip goes and so does the spread
     assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 1, 0), 0, "{}", a.issues());
     assert!(a.w.net.station_spread(m).unwrap().is_empty());
     assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 1, 0), 0, "no change is no edit");
+    // T-5295: (0, 0) removes a platform when another remains, and is refused on the last platform
+    assert_eq!(a.set_platform_edges(m, rows[0].0, 0.0, 0, 0), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_platforms(m).count(), 1);
+    assert_eq!(edges_of(&a, m).iter().filter(|r| r.1 != 0).count(), 1);
+    assert_ne!(a.set_platform_edges(m, rows[1].0, 0.0, 0, 0), 0, "last platform cannot be removed");
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.node_platforms(m).count(), 2);
 }
 
 /// The picture's up is the fixed axis's left where it runs the picture's way, and the other way where it does not (a track
@@ -2814,4 +2820,73 @@ fn t5226_free_legacy_station_upgrade_single_and_all() {
     assert!(near(b.cash(), cash_b), "bulk upgrade is free");
     assert_eq!(b.undo(), 0, "{}", b.issues());
     assert_eq!(b.legacy_station_count(), 3, "undo restores all upgraded stations");
+}
+
+/// T-5295: 1) free stations use faced picks and are never flagged legacy; 2) `set_platform_edges(..., 0, 0)` removes
+/// a platform (adjusting stopping lines with undo/redo) and refuses only on the last platform; 3) platform edits on a
+/// built 4-track island station with a crossover inside its S-curve succeed instead of refusing `NoRoomToSpread`.
+#[test]
+fn t5295_free_stations_faced_platform_removal_and_crossover_edits() {
+    // 1. Free stations (2-track, 4-track, 1-track single) are faced and never legacy.
+    let mut a = api();
+    let ends2 = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 220.0, 0.0, 0.0];
+    assert_eq!(a.add_free_station(&ends2, 2, 200, "Free2".into()), 0, "{}", a.issues());
+    let s2 = a.last_stations()[0];
+    assert!(!a.station_legacy(s2) && a.w.net.station_faced(s2), "2-track free station must be faced");
+
+    let ends4 = [0.0, 0.0, 0.0, 200.0, 0.0, 0.0, 0.0, 220.0, 200.0, 0.0];
+    assert_eq!(a.add_free_station(&ends4, 4, 200, "Free4".into()), 0, "{}", a.issues());
+    let s4 = a.last_stations()[0];
+    assert!(!a.station_legacy(s4) && a.w.net.station_faced(s4), "4-track free station must be faced");
+    assert!(!a.w.net.station_spread(s4).unwrap().is_empty(), "4-track free station spreads cleanly with loose ends");
+    assert_eq!(a.legacy_station_count(), 0);
+
+    // 2. Removing a single-edge anchor platform via `set_platform_edges(..., 0, 0)` adjusts stopping lines and undoes cleanly.
+    let mut b = api();
+    let e = route(&mut b, 2);
+    assert_eq!(place(&mut b, e, 500.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    let sa = b.last_stations()[0];
+    assert_eq!(place(&mut b, e, 2000.0, TEMPLATE_SIDE, 2, 0.0), 0, "{}", b.issues());
+    let sb = b.last_stations()[0];
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let lid = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(lid, &[sa, sb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", b.issues());
+    let rows_b = edges_of(&b, sb);
+    assert_eq!(rows_b.len(), 2);
+    let before_rm = b.save();
+    assert_eq!(b.set_platform_edges(sb, rows_b[0].0, 0.0, 0, 0), 0, "{}", b.issues());
+    assert_eq!(b.w.net.node_platforms(sb).count(), 1, "one platform removed");
+    assert_ne!(b.set_platform_edges(sb, rows_b[1].0, 0.0, 0, 0), 0, "last platform refused");
+    assert_eq!(b.undo(), 0, "{}", b.issues());
+    assert_eq!(b.save(), before_rm, "undo restores removed platform and line stops");
+
+    // 3. Built 4-track island station with a crossover inside its S-curve allows platform edits.
+    let mut c = api();
+    let q = route(&mut c, 4);
+    assert_eq!(place(&mut c, q, 2000.0, TEMPLATE_ISLAND, 4, 0.0), 0, "{}", c.issues());
+    let st = station(&c);
+    let recs = c.w.net.edge_recs[q as usize].recs();
+    let (k0, k1) = (recs[0].key, recs[1].key);
+    let (p0x, p0y, _) = c.w.net.track_pos_at(q, k0, 2135.0);
+    let (p1x, p1y, _) = c.w.net.track_pos_at(q, k1, 2215.0);
+    c.set_route_join(&[p0x, p0y, p1x, p1y]);
+    assert_eq!(
+        c.add_route(&[2.0, q as f64, 2135.0, 0.0, 0.0, 2.0, q as f64, 2215.0, 0.0, 0.0], &[], 1, false),
+        0,
+        "{}",
+        c.issues()
+    );
+    assert_eq!(c.construct_all(), 0, "{}", c.issues());
+    let rows_c = edges_of(&c, st);
+    assert_eq!(rows_c.len(), 4);
+    // Add an outer side platform on track 0 (Spanish solution)
+    assert_eq!(c.set_platform_edges(st, rows_c[0].0, 0.0, 1, 1), 0, "add outer edge near crossover: {}", c.issues());
+    // Flip track 0's platform face to the outer side
+    assert_eq!(c.set_platform_edges(st, rows_c[0].0, 0.0, 1, 0), 0, "flip edge near crossover: {}", c.issues());
+    // Construct held changes
+    assert_eq!(c.construct_all(), 0, "construct held platform edits near crossover: {}", c.issues());
+    // Remove track 0's platform
+    let rows_c2 = edges_of(&c, st);
+    assert_eq!(c.set_platform_edges(st, rows_c2[0].0, 0.0, 0, 0), 0, "remove platform near crossover: {}", c.issues());
+    assert_eq!(c.w.net.node_platforms(st).count(), 3);
 }

@@ -12,7 +12,7 @@ import { removeThing } from "../../game/remove";
 import { stationNodes } from "../../game/links";
 import { selection } from "../../game/ui";
 import type { LineInput, StationInput } from "../../game/types";
-import { edit, say, world } from "../../game/world";
+import { clearBadNotice, edit, say, world } from "../../game/world";
 import { refreshBlueprintQuote } from "../../game/quotes";
 import type { EditOp } from "../../workers/protocol";
 import { useAddTrack } from "../TrackPicture";
@@ -97,7 +97,7 @@ function UseMark({ state, edge }: { state: number; edge: 0 | 1 }) {
 /** A platform change sent quietly, so a refusal can name the line that needs the platform. */
 async function change(op: EditOp): Promise<void> {
   const a = await edit(op, true);
-  if (a.ok) refreshBlueprintQuote();
+  if (a.ok) { clearBadNotice(); refreshBlueprintQuote(); }
   else if (a.issues.length) say(platformRefusal(a.issues), true);
 }
 
@@ -108,7 +108,7 @@ function AddTrackButton({ piece, side }: { piece: number; side: -1 | 1 }) {
     <button class="btn icon pp-add-track" aria-label={t("trackPicture.addSide")} data-tip={a.tip ?? undefined} disabled={!a.ok}
       onClick={async () => {
         const res = await edit({ op: "addTrack", edges: [piece], side }, true);
-        if (res.ok) refreshBlueprintQuote();
+        if (res.ok) { clearBadNotice(); refreshBlueprintQuote(); }
         else say(describeIssues(res.issues) || t("blueprintPick.addNone"), true);
       }}>
       <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M1.5 5h7" /></svg>
@@ -145,7 +145,13 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     have[edge] = state;
     void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, ...(sl.row.platform < 0 ? { key: sl.row.key } : {}), right: p.right, up: have[0], down: have[1] });
   };
-  const stepEdge = (sl: Slot) => setEdges(sl, sl.edge!, sl.state! < 3 ? sl.state! + 1 : (sl.row.edges >> (2 * (1 - sl.edge!))) & 3 ? 0 : 1);
+  const stepEdge = (sl: Slot) => {
+    if (sl.state! < 3) return setEdges(sl, sl.edge!, sl.state! + 1);
+    const other = (sl.row.edges >> (2 * (1 - sl.edge!))) & 3;
+    if (other || platforms(sl.group) > 1) return setEdges(sl, sl.edge!, 0);
+    if (sl.group.station !== s.num) return void removeThing({ kind: "station", node: sl.group.station });
+    setEdges(sl, sl.edge!, 1);
+  };
   // T-4829, T-5183: an edge's block dragged across its track or onto any empty track of the same piece (e.g. outer side
   // platforms on 4-track stations), keeping what it is for; a built station's same-track flip holds until Construct
   const canDrag = (sl: Slot) => sl.on && sl.edge !== undefined && sl.group.station >= 0 && !((sl.row.edges >> (2 * (1 - sl.edge))) & 3);
