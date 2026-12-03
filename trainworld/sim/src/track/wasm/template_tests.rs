@@ -139,6 +139,59 @@ fn t3963_templates_on_one_and_two_tracks() {
     }
 }
 
+/// T-5413: a double laid at a wide track spacing still takes an island between its tracks.
+#[test]
+fn t5413_island_on_wide_spaced_double() {
+    for pitch in [10.0, 20.0] {
+        let mut a = api();
+        a.set_track_spacing(pitch);
+        let e = route(&mut a, 2);
+        let (x, y, px, py) = beside(&a, e, 0.0);
+        assert_eq!(a.add_station_as(3, e, x, y, 200, "M".into(), TEMPLATE_ISLAND, 2, px, py), 0, "{pitch} m: {}", a.issues());
+        assert_eq!(a.w.net.node_platforms(anchors(&a)[0]).count(), 2, "{pitch} m: island faces both tracks");
+    }
+}
+
+/// T-5413: a wide double's spacing does not reach an unrelated single 15 m off its outer track: two stations' tracks, not one.
+#[test]
+fn t5413_wide_double_keeps_unrelated_single_apart() {
+    let mut a = api();
+    a.set_track_spacing(20.0);
+    let e = route(&mut a, 2);
+    a.set_track_spacing(4.0);
+    let k = a.w.net.k_at(0.0);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, -25.0 * k, 0.0, 0.0, 0.0, 4000.0, -25.0 * k, 0.0], &[], 1, false), 0, "{}", a.issues());
+    let f = (0..a.w.net.edge_count() as u32).find(|&g| a.w.net.edge_ok(g) && g != e).unwrap();
+    let net = &a.w.net;
+    assert_eq!(net.edge_recs[e as usize].pitch_m(), 20.0);
+    let (be, bf) = (net.edge_bundle[e as usize], net.edge_bundle[f as usize]);
+    assert!(!(be.is_some() && be.id == bf.id), "unrelated pieces: no shared bundle");
+    let (run, out) = net.lanes_around(e, net.edge_len[e as usize] / 2.0, 200.0);
+    assert_eq!(run.iter().map(|l| l.piece).collect::<Vec<_>>(), [e, e], "both of the double's tracks, not the single");
+    assert!(out[1].is_some_and(|o| (o / k + 25.0).abs() < 1.0), "the single is the nearest track past the run: {out:?}");
+    let (run, _) = net.lanes_around(f, net.edge_len[f as usize] / 2.0, 200.0);
+    assert!(run.iter().all(|l| l.piece == f), "the single alone: {run:?}");
+}
+
+/// T-5413: inner tracks deleted from an 8-track piece leave its outer two 28 m apart; the lane gap stops at
+/// `TRACK_PITCH_MAX_M` (and slack), so they no longer count as side by side.
+#[test]
+fn t5413_deleted_inner_tracks_clamp_lane_gap() {
+    use crate::track::params::TRACK_PITCH_MAX_M;
+    let mut a = api();
+    let e = route(&mut a, 8);
+    for _ in 0..6 {
+        assert_eq!(a.delete_tracks(&[e], &[1]), 0, "{}", a.issues());
+    }
+    let e = (0..a.w.net.edge_count() as u32).find(|&g| a.w.net.edge_ok(g)).unwrap();
+    let net = &a.w.net;
+    let pitch = net.edge_recs[e as usize].pitch_m();
+    assert!((pitch - 28.0).abs() < 1e-6 && pitch > TRACK_PITCH_MAX_M + 0.5, "outer tracks kept in place: {pitch}");
+    let (run, out) = net.lanes_around(e, net.edge_len[e as usize] / 2.0, 200.0);
+    assert_eq!(run.len(), 1, "28 m is past the clamped gap: {run:?}");
+    assert!(out.iter().filter(|o| o.is_some()).count() == 1, "the other track is the nearest past the run: {out:?}");
+}
+
 /// On 4 tracks the pointer picks the pair; the pick stays through Construct, a longer platform, save and load, and
 /// undo; a second placement over it adds platforms, and a third on tracks it has is refused.
 #[test]

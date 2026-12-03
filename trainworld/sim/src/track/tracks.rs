@@ -495,6 +495,13 @@ impl Tracks {
             .map_or(((n.saturating_sub(1) as f64) / 2.0 - slot as f64) * super::params::TRACK_PITCH_M, |c| c as f64 / 100.0)
     }
 
+    /// The spacing the piece's tracks were laid at, m (T-4865): the narrowest gap between neighbouring tracks, so a
+    /// bundle with a wider platform-cleared gap still reads as its pitch; `TRACK_PITCH_M` for single track.
+    pub fn pitch_m(&self) -> f64 {
+        let narrowest = (1..self.0.len()).map(|s| (self.slot_off_m(s - 1) - self.slot_off_m(s)).abs()).fold(f64::INFINITY, f64::min);
+        if narrowest.is_finite() { narrowest.max(super::params::TRACK_PITCH_M) } else { super::params::TRACK_PITCH_M }
+    }
+
     /// How far the piece's outermost track lies from its centre line, m.
     pub fn outer_off_m(&self) -> f64 {
         (0..self.0.len()).map(|s| self.slot_off_m(s).abs()).fold(0.0, f64::max)
@@ -507,13 +514,7 @@ impl Tracks {
     pub fn offs_widened(&self, left: usize, right: usize) -> Vec<Option<i16>> {
         let n = self.0.len();
         let old: Vec<f64> = (0..n).map(|s| self.slot_off_m(s)).collect();
-        // Use the narrowest adjacent gap rather than the overall average so a bundle with a wider platform-cleared gap
-        // still lays further tracks at the bundle's track pitch.
-        let pitch = if n >= 2 {
-            (0..n - 1).map(|i| (old[i] - old[i + 1]).abs()).fold(f64::INFINITY, f64::min).max(super::params::TRACK_PITCH_M)
-        } else {
-            super::params::TRACK_PITCH_M
-        };
+        let pitch = self.pitch_m();
         let (first, last) = (old.first().copied().unwrap_or(0.0), old.last().copied().unwrap_or(0.0));
         let m = n + left + right;
         (1..=left)

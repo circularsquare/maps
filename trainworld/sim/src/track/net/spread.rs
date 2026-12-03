@@ -12,9 +12,12 @@ use crate::track::tracks::{TrackRec, MAX_TRACKS};
 
 /// The most the headings of two pieces side by side may differ by (sin), as `shares::BESIDE_SIN`.
 const LANE_SIN: f64 = 0.1;
+/// How much wider than the tools lay them two neighbouring tracks may lie and still count as side by side, ground m.
+const LANE_SLACK_M: f64 = 0.5;
 /// The widest gap between neighbouring tracks that still counts as one station's tracks side by side, ground m: the
-/// 8 m `beside_spacing` keeps between the nearest tracks of two pieces drawn beside each other, and a little more.
-const LANE_GAP_M: f64 = 8.5;
+/// 8 m `beside_spacing` keeps between the nearest tracks of two pieces drawn beside each other, and a little more;
+/// wider where either track's piece was laid at a wider spacing (T-5413, `TrackRecs::pitch_m`).
+const LANE_GAP_M: f64 = 8.0 + LANE_SLACK_M;
 /// How far one end of a platform's span may sit off the other's lateral position on a piece beside, ground m: further
 /// and the pieces part company (a branch) under the platform.
 const LANE_PARALLEL_M: f64 = 1.0;
@@ -176,7 +179,8 @@ impl Network {
 
     /// T-4827: the tracks side by side at chainage `s` of piece `e` over a span `span` m long, left to right looking a to
     /// b: `e`'s own, and those of the live pieces beside it (parallel there and at the span's ends, level, of its kind,
-    /// long enough for the span), chained outward while the gap between neighbouring tracks is at most `LANE_GAP_M`.
+    /// long enough for the span), chained outward while the gap between neighbouring tracks is at most `LANE_GAP_M`, or
+    /// their pieces' track spacing where wider.
     /// T-3976: and the offsets of the nearest such track past that run on the left and on the right, where there is one.
     pub fn lanes_around(&self, e: u32, s: f64, span: f64) -> (Vec<Lane>, [Option<f64>; 2]) {
         self.lanes_around_in(e, s, span, None)
@@ -233,7 +237,17 @@ impl Network {
             }
         }
         lanes.sort_by(|a, b| b.off.total_cmp(&a.off));
-        // the run of lanes with no gap over `LANE_GAP_M` that holds the hovered piece's, a lane within `LANE_SAME_M` of its neighbour dropped
+        // the run of lanes with no gap over `gap_max` that holds the hovered piece's, a lane within `LANE_SAME_M` of its neighbour dropped
+        // a wider spacing only joins tracks laid together (one piece, or one bundle); clamped as the tools lay it, since
+        // deleting inner tracks leaves the outer ones far apart
+        let gap_max = |a: &Lane, b: &Lane| {
+            let (ba, bb) = (self.edge_bundle[a.piece as usize], self.edge_bundle[b.piece as usize]);
+            if a.piece != b.piece && !(ba.is_some() && ba.id == bb.id) {
+                return LANE_GAP_M * k;
+            }
+            let pitch = |l: &Lane| self.edge_recs[l.piece as usize].pitch_m().min(TRACK_PITCH_MAX_M);
+            LANE_GAP_M.max(pitch(a).max(pitch(b)) + LANE_SLACK_M) * k
+        };
         let mut run: Vec<Lane> = vec![];
         let mut out = [None; 2];
         for l in lanes {
@@ -243,7 +257,7 @@ impl Network {
                         *run.last_mut().unwrap() = l;
                     }
                 }
-                Some(p) if p.off - l.off > LANE_GAP_M * k => {
+                Some(p) if p.off - l.off > gap_max(p, &l) => {
                     if run.iter().any(|r| r.piece == e) {
                         out[1] = Some(l.off);
                         break;
