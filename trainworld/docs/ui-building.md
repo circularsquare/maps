@@ -106,7 +106,7 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
   as these multiples, and so do the blueprint's and the track inspector's upkeep hovers (`upkeepLines`,
   `upkeepRule`); totals stay in dollars. Shift+1 to Shift+7 pick the drawing level (+3 to -3; the outer levels
   -5, -4, +4 and +5 have no key, T-3691) from
-  any tab, by key code, 4 being 0 [T-1701, T-1834], except that while the selection bar shows a blueprint pick
+  any tab, by key code, 4 being 0 [T-1701, T-1834], and Shift+= / Shift+- raise or lower it by 1 within Settings' Track levels [T-5279], except that while the selection bar shows a blueprint pick
   with its level buttons they put the pick at that level, as the buttons do, and leave the drawing level alone [T-2285]; every segment's open-ground end takes the level
   picked (`Tools.freeLevel`). Then the **ramp switch** (track humping over a line seen side on; hover
   "Try to ramp over track you cross at the same level and build new junctions as flyovers"; on by

@@ -17,7 +17,7 @@ import { transitName, transitParts, type TransitMode, type TransitShares } from 
 import type { Signal } from "@preact/signals";
 import { t, type MessageKey } from "../i18n";
 import { mobileDevice } from "../workers/deviceMemory";
-import { composing } from "./keys";
+import { composing, LEVEL_DOWN_KEY, LEVEL_UP_KEY } from "./keys";
 
 /** the snap switches' magnet, its two pole tips apart from its body (T-3069) */
 const SNAP_MAGNET = "M1.75 1.5v1.2M6.75 1.5v1.2M1.75 4.2v1.3a2.5 2.5 0 005 0V4.2";
@@ -551,7 +551,7 @@ function LevelStepper({ value, onPick, tip }: { value: Level | null; onPick: (l:
     else onPick(to);
   };
   const c = value === null ? null : levelColour(value);
-  const down = t("widgets.levelDown"), up = t("widgets.levelUp"), downTip = t("widgets.levelDownTip"), upTip = t("widgets.levelUpTip");
+  const down = t("widgets.levelDown"), up = t("widgets.levelUp"), downTip = t("widgets.levelDownTip", { key: LEVEL_DOWN_KEY }), upTip = t("widgets.levelUpTip", { key: LEVEL_UP_KEY });
   const levelAria = t("toolBar.level");
   return (
     <div ref={box} class="group levels level-step" onAnimationEnd={() => box.current?.classList.remove("shake")}>

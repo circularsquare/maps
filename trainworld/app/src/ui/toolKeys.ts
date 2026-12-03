@@ -64,6 +64,7 @@ export const tabKeyName = (t: Tab) => Object.keys(TAB_KEYS).find((k) => TAB_KEYS
 export const levelOfKeyCode = (code: string): Level | null => /^Digit[1-7]$/.test(code) ? BASE_LEVELS[Number(code[5]) - 1] : null;
 /** the key shown in an elevation button's hover, null for a level with none */
 export const levelKeyName = (l: Level) => (BASE_LEVELS.includes(l) ? `Shift+${BASE_LEVELS.indexOf(l) + 1}` : null); // i18n-ignore (key name)
+export { LEVEL_BUMP_KEYS, LEVEL_DOWN_KEY, LEVEL_UP_KEY, levelBumpOfKeyCode } from "./keys";
 
 /** Pick a build tool; the one in use again, or Select, goes back to selecting. Starting a build tool
  * closes the line, station and other network views; Select keeps them. */

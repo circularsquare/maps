@@ -20,12 +20,12 @@ import { clock, startClock } from "./game/clock";
 import { getWorldFrame, HOME_CITY } from "./game/cities";
 import { ZONE_LOAD_ZOOM } from "./game/zones";
 import { packToLngLat, lngLatToPack } from "./game/coords";
-import { ask, buildLevel, display, isBuildTool, mapShade, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, VIDEO } from "./game/ui";
+import { ask, buildLevel, display, isBuildTool, mapShade, offeredLevel, selection, selectMode, shade, snapRealTram, snapRoads, snapStreets, stopEditing, tab, tool, tramTrack, VIDEO } from "./game/ui";
 import { groupHover, lineGroups } from "./game/lineGroups";
 import { complexOf, dotGroups, inComplexView, openAlone, singleStation } from "./game/complexView";
 import { hot, onHot } from "./map/hovered";
 import { cancelLink, linkHolds, linkPicked, linkTarget, linking } from "./game/links";
-import { ACTION_KEYS, DEMAND_KEY, levelOfKeyCode, pickTool, TAB_KEYS, TOOL_KEYS, TRIP_KEY } from "./ui/toolKeys";
+import { ACTION_KEYS, DEMAND_KEY, levelBumpOfKeyCode, levelOfKeyCode, pickTool, TAB_KEYS, TOOL_KEYS, TRIP_KEY } from "./ui/toolKeys";
 import { addAllPassedSelected, constructBlueprints, newLineKey, toggleEditStopsSelected } from "./game/lineActions";
 import { hideUiKey } from "./ui/hideUi";
 import { helpKey } from "./ui/HelpPanel";
@@ -101,7 +101,7 @@ import { startLineFigures } from "./game/lineFigures";
 import { startEditNote } from "./game/editNote";
 import { startBorderMults } from "./game/borderMults";
 import { perfOff } from "./perfFlags";
-import type { Selection } from "./game/types";
+import { fifths, type Selection } from "./game/types";
 import { anchor, kAtY, toLngLat, toLocal } from "./map/geo";
 import { Debug, perfText } from "./ui/Debug";
 import { Dock } from "./ui/Dock";
@@ -782,6 +782,25 @@ window.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
     e.preventDefault();
     if (!e.repeat) manageSaveSlot("save");
+  }
+}, true);
+// T-5279: Shift+= / Shift+- raise or lower the drawing elevation by 1 (or the picked blueprint track's).
+// Handled on document capture so it runs after blockKeysOutside (window capture) and before MapLibre's
+// canvas keyboard handler, which would otherwise zoom the map on Shift+= / Shift+-.
+document.addEventListener("keydown", (e) => {
+  if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || keyIsTheirs(e)) return;
+  const delta = levelBumpOfKeyCode(e.code);
+  if (delta === null || document.querySelector("dialog:modal, .start-menu")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat) return;
+  const ps = pickedState.peek(), t = tool.peek();
+  if ((t === "blueprint" || t === "select") && !ps.built && ps.edges > 0) {
+    const to = offeredLevel(fifths((ps.level ?? 0) + delta));
+    if (to !== ps.level) void levelPicked(to);
+  } else {
+    const cur = buildLevel.peek(), to = offeredLevel(fifths(cur + delta));
+    if (to !== cur) buildLevel.value = to;
   }
 }, true);
 let lastSpeedStep = 0;

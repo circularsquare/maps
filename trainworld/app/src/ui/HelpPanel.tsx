@@ -11,7 +11,7 @@ import { marketOff } from "../game/ui";
 import { MODES, modeShown } from "../game/modes";
 import { tripView } from "../game/trip";
 import { shownPeriod } from "../map/tripView";
-import { ACTION_KEYS, DEMAND_KEY, HELP_KEY, HIDE_UI_KEY, RENAME_KEY, SWITCH_PICK_KEY, TAB_KEYS, TOOL_KEYS, TOOLS, TRIP_KEY } from "./toolKeys";
+import { ACTION_KEYS, DEMAND_KEY, HELP_KEY, HIDE_UI_KEY, LEVEL_BUMP_KEYS, RENAME_KEY, SWITCH_PICK_KEY, TAB_KEYS, TOOL_KEYS, TOOLS, TRIP_KEY } from "./toolKeys";
 import { Icon } from "./widgets";
 
 export const helpOpen = signal(false);
@@ -138,6 +138,7 @@ function sections(): [string, [string, string][]][] {
     [t("help.buildingHead"), building],
     [t("help.keysHead"), [
       [t("help.shift17"), t("help.levels")],
+      [LEVEL_BUMP_KEYS, t("help.levelBump")],
       [tabKeys, t("help.tabs")],
       [toolKeys, t("help.tools")],
       [TRIP_KEY.toUpperCase(), t("help.exploreTrip")],

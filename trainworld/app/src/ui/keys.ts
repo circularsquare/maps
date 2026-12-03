@@ -79,3 +79,11 @@ export function releaseSelectsAfterMousePick() {
     if (pointer && e.target instanceof HTMLSelectElement) e.target.blur();
   });
 }
+
+/** T-5279: Shift+= raises and Shift+- lowers the drawing elevation by 1 level (or the picked blueprint
+ * track's), matched by key code so Shift+= works on US keyboards (where it types "+") without colliding
+ * with plain = / - map zoom. */
+export const LEVEL_UP_KEY = "Shift+="; // i18n-ignore (key name)
+export const LEVEL_DOWN_KEY = "Shift+-"; // i18n-ignore (key name)
+export const LEVEL_BUMP_KEYS = "Shift =, Shift -"; // i18n-ignore (key name)
+export const levelBumpOfKeyCode = (code: string): 1 | -1 | null => (code === "Equal" ? 1 : code === "Minus" ? -1 : null);

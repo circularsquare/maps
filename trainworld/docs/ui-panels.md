@@ -594,6 +594,7 @@ with Ctrl, Meta or Alt held]. Each button's or tab's hover shows its key.
 |---|---|---|
 | 1, 2, 3, 4 | tool: draw track, place stations, delete, select; opens Build (`TOOLS`) | any tab |
 | Shift+1 to Shift+7 | draw at elevation +3 down to -3 (Shift+4 is ground level; -5, -4, +4 and +5 have no key, T-3691); by key code, digit row only; with a blueprint pick in the selection bar, put the pick at that level instead [T-2285] | any tab |
+| Shift+=, Shift+- | raise or lower the drawing elevation by 1 within Settings' Track levels (or the picked blueprint track's, from 0 when mixed); by key code on `document` capture so Shift+= works on US keyboards without colliding with plain `=`/`-` map zoom [T-5279] | any tab |
 | B, L, A, F, Y | open the Build, Lines, Stations, Finances or Cities tab (`TAB_KEYS`; a half-drawn route stays) | any tab |
 | U, O | start a new bus line, a new ferry line (`BUS_KEY`, `FERRY_KEY`; active only while the mode is shown by the Build tab's mode gear, T-4481) | any tab |
 | M | swap the map for the network diagram, and back (`DIAGRAM_KEY`, `diagram/view.ts`) | any tab |

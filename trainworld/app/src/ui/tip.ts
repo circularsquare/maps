@@ -170,7 +170,7 @@ function fitStrips(tag: HTMLElement) {
 
 /** T-1835 (T-4327: full-width brackets too, as ja and zh write them): a key named in brackets at the end of a hover's name, "Track (T)", "Build (Shift+1)",
  * "Keep placing (Caps Lock)", is lettered in the theme's accent, the brackets and all faded as a hint (T-2157). */
-const KEY_HINT = /([(（])((?:Ctrl\+|Shift\+)?(?:[A-Z0-9/,.]|Esc|Enter|Delete|Space|Backspace|Caps Lock|Tab)|\/ or Ctrl\+F)([)）])/;
+const KEY_HINT = /([(（])((?:Ctrl\+|Shift\+)?(?:[A-Z0-9/,.+=-]|Esc|Enter|Delete|Space|Backspace|Caps Lock|Tab)|\/ or Ctrl\+F)([)）])/;
 /** T-1851: a negative amount of money in a hover ("−$1.2M", the minus `money()` writes) is red, as in the panels. */
 const NEG_MONEY = /(−\$[\d.,]+[KMBT]?)/;
 function appendText(d: HTMLElement, text: string) {
