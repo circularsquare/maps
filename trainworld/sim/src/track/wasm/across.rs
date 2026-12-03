@@ -425,10 +425,12 @@ impl TrackApi {
             }
             plan.push((*p, mid, plat, have, want));
         }
+        let mut is_island = false;
         if joined < 0.0 {
             if let Some(fj) = self.facing_island_partner(planned, platform, pick) {
                 if self.joins_into(fj.partner) {
                     joined = fj.partner as f64;
+                    is_island = true;
                 }
             }
         }
@@ -440,7 +442,7 @@ impl TrackApi {
         };
         let (shifts, joined_nodes) = self.pick_shifts((joined >= 0.0).then_some(joined as u32), &added, platform, fast_spread);
         let kh = net.k_at(geom::pos_at(net.edge_pieces(e), s.clamp(0.0, net.edge_len[e as usize])).1);
-        let header: [f64; super::stations::STATION_PICK_HEADER] = [joined, rows_lanes.len() as f64];
+        let header: [f64; super::stations::STATION_PICK_HEADER] = [joined, rows_lanes.len() as f64, is_island as u8 as f64];
         let mut out = header.to_vec();
         for l in &rows_lanes {
             let fallback = snapped.map_or(l.chain, |m| net.project(l.piece, net.node_x[m as usize], net.node_y[m as usize]).0);

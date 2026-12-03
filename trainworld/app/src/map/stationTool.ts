@@ -436,7 +436,7 @@ export function mergeSpot(tk: Tools, h: Exclude<Snap, { kind: "free" }>, pick: n
   if (!pick || pick.length < STATION_PICK_HEADER + STATION_PICK_STRIDE || h.kind !== "edge") return h;
   const pts = tk.pickNet?.edgePts.get(h.edge);
   if (!pts || pts.length < 6) return h;
-  if (pick[PICK_HDR.joined] >= 0) {
+  if (pick[PICK_HDR.joined] >= 0 && !pick[PICK_HDR.island]) {
     const node = clickWorld()?.nodes.get(pick[PICK_HDR.joined]);
     if (node) {
       const [nlx, nly] = toLocal(node.lng, node.lat);
@@ -697,7 +697,7 @@ export function pickWords(tk: Tools): string[] {
   if (pick[PICK_HDR.joined]>=0) {
     const st=w.save.stations.find((s)=>s.num===pick[PICK_HDR.joined]);
     const name=st?stationNames(w).get(st.id):undefined;
-    if (name) out.push(tr("tools.addsPlatform",{station:name}));
+    if (name) out.push(pick[PICK_HDR.island] ? tr("tools.joinsIsland",{name}) : tr("tools.addsPlatform",{station:name}));
   }
   const on:number[]=[];
   for (let k=STATION_PICK_HEADER;k+STATION_PICK_STRIDE-1<pick.length;k+=STATION_PICK_STRIDE) if (pick[k+PICK_COL.state]===1) on.push(k);

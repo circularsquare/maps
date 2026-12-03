@@ -8,7 +8,6 @@ import { SAME_TAP_PX, touchCtl, touchInput, type TouchCtl } from "./touch";
 import { TOUCH_GAP_PX, type LngLatish } from "./toolParts";
 import { stationClick } from "./stationTool";
 import { freeCancel, freeFirst, freeStarted } from "./stationFree";
-import { drawBack, drawCancel, drawFinish, drawPlatformMode, drawTouchPoint, drawTouchState } from "./stationDraw";
 import { deleteClick } from "./toolDelete";
 import type { Tools } from "./tools";
 
@@ -41,7 +40,6 @@ export async function touchConfirm(tk: Tools) {
       tk.place();
     }
   } else if (t === "station") {
-    if (drawPlatformMode()) return drawFinish(tk);
     if (at) {
       tk.touchAt = null;
       tk.place();
@@ -63,7 +61,6 @@ export function touchBack(tk: Tools) {
   if (tool.peek() === "bus") return tk.bus.touchBack();
   if (tool.peek() === "ferry") return tk.ferry.touchBack();
   if (tool.peek() === "building") return tk.building.touchBack();
-  if (drawPlatformMode()) return drawBack(tk);
   if (tool.peek() !== "track") return touchStop(tk);
   if (tk.touchAt && tk.start) {
     tk.hover = null;
@@ -82,7 +79,6 @@ export function touchStop(tk: Tools) {
   tk.hover = null;
   if (t === "station") {
     freeCancel(tk);
-    drawCancel(tk);
   }
   if (t === "delete") {
     tk.delHover = null;
@@ -130,8 +126,6 @@ export function touchState(tk: Tools): TouchCtl | null {
     const bad = !!pv && !pv.ok && tk.previewKey === tk.wantKey && !tk.snapped;
     return { confirm: tk.touchAt ? !bad && !tk.placing : null, confirmTip: tr("tools.placeTrack"), back: !!tk.touchAt || tk.chain.length > 0, stopTip: tr("tools.stopDrawing") };
   }
-  // T-3979: Draw platform polygon in progress
-  if (t === "station" && drawPlatformMode()) return drawTouchState();
   // T-3999: the first end of a station on open ground placed, the next tap its direction
   if (t === "station" && freeStarted()) return { confirm: null, confirmTip: tr("tools.placeStation"), back: false, stopTip: tr("tools.cancelStation") };
   if (t === "station" && tk.touchAt && tk.hover && tk.hover.kind !== "free") return { confirm: tk.shown?.ok !== false, confirmTip: tr("tools.placeStation"), back: false, stopTip: tr("tools.cancelStation") };
@@ -150,7 +144,7 @@ export function placeTouch(tk: Tools) {
     touchCtl.value = ctl;
   }
   const host = tk.touchHost, t = tool.peek();
-  const at = t === "bus" ? tk.bus.touchPoint() : t === "ferry" ? tk.ferry.touchPoint() : t === "building" ? tk.building.touchPoint() : tk.touchAt ?? (t === "track" && tk.start ? tk.start : t === "station" ? (drawPlatformMode() ? drawTouchPoint() : freeFirst()) : null);
+  const at = t === "bus" ? tk.bus.touchPoint() : t === "ferry" ? tk.ferry.touchPoint() : t === "building" ? tk.building.touchPoint() : tk.touchAt ?? (t === "track" && tk.start ? tk.start : t === "station" ? freeFirst() : null);
   if (!ctl || !at) {
     host.style.display = "none";
     tk.handle.style.display = "none";

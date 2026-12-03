@@ -50,12 +50,13 @@ export const LINE_COL = {
   carsFit: 21,
 } as const;
 
-/** `TrackApi::station_pick`: 2-number header (`joined`, `count`), then 8 numbers per track. */
-export const STATION_PICK_HEADER = 2;
+/** `TrackApi::station_pick`: 3-number header (`joined`, `count`, `island`), then 8 numbers per track. */
+export const STATION_PICK_HEADER = 3;
 export const STATION_PICK_STRIDE = 8;
 export const PICK_HDR = {
   joined: 0,
   count: 1,
+  island: 2,
 } as const;
 export const PICK_COL = {
   x0: 0,

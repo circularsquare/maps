@@ -166,9 +166,10 @@ the map's other controls', and the level buttons' numbers 15 px (also in the pho
 - **The station bar**, one row: first what the tool places [T-3999], four icon buttons with their names as hovers,
   **Train station** (the default), **Tram stop**, **BRT station** and **Port**, remembered per browser (`build.stationKind`);
   on a phone one button showing the picked kind, which opens the four above the bar. **Station length** (the label left out on a phone) and its stepper, then the three template buttons **Side platforms**,
-  **Island platform** and **Single platform** (T-3963, T-3979, track-and-service.md "Station templates"; `build.template`; hovering
+  **Island platform** and **Single platform** (T-3963, T-3979, T-5166, track-and-service.md "Station templates"; `build.template`; hovering
   **Island platform** in a Y between diverging tracks of the same family and level auto-snaps a tapering wedge across
-  both legs when the narrow-tip centre-to-centre gap is at least 6 m; **Draw platform** is gated off for v0.5 via `DRAW_PLATFORM_ENABLED = false`, T-5162 / T-5166), and
+  both legs when the clear platform width is over 5 m up to 30 m, and placing a **Side** or **Single** station facing an
+  existing side-platform station within that rule auto-joins them into an island platform with the hover tag *"Joins {name} as an island platform"*), and
   with Side platforms or Island platform picked, once the game has a piece of 3 or more tracks, the track count stepper
   (**2 platforms** to 16, hover "Platforms the station covers"; `build.stationTracks`, T-4774; picking 3 or more tracks in the
   track bar sets it to that count until stepped manually, T-5160); under **Single platform** (once shown) it stays in place, greyed [T-5251]. They apply

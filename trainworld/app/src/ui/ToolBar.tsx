@@ -14,7 +14,7 @@ import { buildMode } from "../game/buildMode";
 import { linesByNum, wideTrack, world } from "../game/world";
 import { CAR_M, stepPlatform } from "../game/boarding";
 import { carsText } from "./inspector/schedule";
-import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, DRAW_PLATFORM_ENABLED, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackType } from "../game/ui";
+import { autoRamp, buildAdvanced, buildLevel, buildPlatform, buildTramPlatform, clampDesign, clampSpacing, deleteMode, DESIGN_SPEEDS, designSpeed, flyoverSpeed, keepPlacing, lineDraft, MAX_TRACKS, moreTracks, setQuadTrack, setTrackCount, setTrackType, shade, besideOn, snapBeside, snapReal, snapRealTram, snapRoads, snapStreets, selectMode, stationChoice, stationKind, stationOnTram, stationTemplate, stationTracks, TRACK_SPACINGS, trackSpacing, TRAM_PLATFORM, tool, trackType, type SelectMode, type StationChoice, type StationKind, type StationTemplate, type TrackType } from "../game/ui";
 import { bpPicked, clearBpPicked, onlyOneKind } from "../game/blueprintPick";
 import { showBubbles } from "./DemandSelector";
 import { costBackground } from "../map/trackTagRows";
@@ -243,8 +243,8 @@ function StationBar() {
         {hasKinds && <button class="btn icon tb-narrow" aria-label={kindLabel} aria-expanded={open} style={{ color: KIND_COLOUR[kind] }} onClick={() => setOpen(!open)}><KindIcon /></button>}
         {/* T-5033, T-5251: under an explicit kind with no platforms (a BRT station, a port) the length and templates stay, greyed, so the bar does not move; Auto keeps them active */}
         <>
-          <span class={"tb-wide" + (applies && stationTemplate.value !== "draw" ? "" : " dim")}>{t("toolBar.platformLength")}</span>
-          <Stepper value={carsText(Math.round(len.value / CAR_M))} wide disabled={!applies || stationTemplate.value === "draw"} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
+          <span class={"tb-wide" + (applies ? "" : " dim")}>{t("toolBar.platformLength")}</span>
+          <Stepper value={carsText(Math.round(len.value / CAR_M))} wide disabled={!applies} label={t("toolBar.platformLengthLabel")} onStep={(s) => {
             const to = tram ? Math.max(TRAM_PLATFORM.min, Math.min(TRAM_PLATFORM.max, len.value + s * TRAM_PLATFORM.step)) : stepPlatform(len.value, s);
             if (to === len.value) return false;
             len.value = to;
@@ -260,7 +260,6 @@ function StationBar() {
 }
 
 /** T-3963: the station bar's templates (03-tools.md "The station tool"); T-3332's one-track station is Single platform;
- * T-3979/T-3859 adds Draw platform (gated off for v0.5 by DRAW_PLATFORM_ENABLED in T-5162, deferred to T-5166).
  * T-4774: then the tracks Side platforms and an island cover, once the game has a piece of 3 or more tracks. */
 function StationTemplates({ disabled }: { disabled: boolean }) {
   const on = stationTemplate.value;
@@ -268,7 +267,6 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
     ["side", t("toolBar.sidePlatforms"), Icon.sidePlatforms],
     ["island", t("toolBar.islandPlatform"), Icon.islandPlatform],
     ["single", t("toolBar.singlePlatform"), Icon.singlePlatform],
-    ...(DRAW_PLATFORM_ENABLED ? [["draw", t("toolBar.drawPlatform"), Icon.drawPlatform] as [StationTemplate, string, () => JSX.Element]] : []),
   ];
   const n = stationTracks.value;
   return (
@@ -278,7 +276,7 @@ function StationTemplates({ disabled }: { disabled: boolean }) {
           <button class={"btn icon" + (on === k ? " on" : "")} aria-label={label} aria-pressed={on === k} data-tip={label} disabled={disabled} onClick={() => (stationTemplate.value = k)}><I /></button>
         ))}
       </div>
-      {wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled || on === "single" || on === "draw"} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
+      {wideTrack.value && <Stepper value={t("toolBar.stationTracks", { count: n })} wide count label={t("toolBar.stationTracksLabel")} disabled={disabled || on === "single"} tipValue={t("toolBar.stationTracksTip")} onStep={(s) => {
         const to = Math.max(2, Math.min(MAX_TRACKS, n + s));
         if (to === n) return false;
         stationTracksManual = true;

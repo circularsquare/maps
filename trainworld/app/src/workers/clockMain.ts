@@ -625,7 +625,7 @@ function buildState(rowsOnly = false): ClockState {
     links: Array.from(a.station_links()),
     apart: Array.from(a.station_apart()),
     joins: Array.from(a.station_stop_joins()),
-    wedges: Array.from(a.station_wedges()),
+    wedges: Array.from(a.station_islands()),
     buildings: timed("sBld", () => shownBuildings(a)),
     keeps: keptStops(a),
     render: {

@@ -633,17 +633,21 @@ export function buildStations(
     });
     return { count, owner, st: est, axis, shape, line, ...(extraPlatOut.length ? { plats: new Float32Array(extraPlatOut) } : {}) };
   })() : undefined;
-  // T-3979: derived tapering wedge polygons between diverging anchors of one station
+  // T-3979 / T-5166: derived island/wedge stretch polygons between facing anchors of one station (`station_islands` 9-tuples)
   const stationWedges: WedgeDraw[] = [];
   if (s.wedges?.length) {
     const PP = PLATFORM_POINTS;
-    const legPts = (idx: number, rev: boolean): Float32Array => {
+    const sampleLeg = (idx: number, f0: number, f1: number): Float32Array => {
       const ox = stations[idx * 3], oy = stations[idx * 3 + 1], base = idx * 2 * PP;
       const out = new Float32Array(2 * PP);
       for (let k = 0; k < PP; k++) {
-        const j = rev ? PP - 1 - k : k;
-        out[k * 2] = ox + stationLine[base + j * 2];
-        out[k * 2 + 1] = oy + stationLine[base + j * 2 + 1];
+        const f = Math.max(0, Math.min(1, f0 + (f1 - f0) * (k / (PP - 1))));
+        const pos = f * (PP - 1);
+        const j0 = Math.min(PP - 2, Math.floor(pos)), t = pos - j0;
+        const x0 = stationLine[base + j0 * 2], y0 = stationLine[base + j0 * 2 + 1];
+        const x1 = stationLine[base + (j0 + 1) * 2], y1 = stationLine[base + (j0 + 1) * 2 + 1];
+        out[k * 2] = ox + x0 + (x1 - x0) * t;
+        out[k * 2 + 1] = oy + y0 + (y1 - y0) * t;
       }
       return out;
     };
@@ -657,11 +661,12 @@ export function buildStations(
       const boxOff = stationsSeen.get(n.id)?.spans?.[0]?.off ?? 0;
       return offs[slot] - boxOff;
     };
-    for (let k = 0; k + 4 < s.wedges.length; k += 5) {
+    for (let k = 0; k + 8 < s.wedges.length; k += 9) {
       const ia = stIndex.get(s.wedges[k]), ib = stIndex.get(s.wedges[k + 1]);
       if (ia === undefined || ib === undefined) continue;
-      const turned = s.wedges[k + 2] === 1, slotA = s.wedges[k + 3], slotB = s.wedges[k + 4];
-      const pa = legPts(ia, false), pb = legPts(ib, turned);
+      const slotA = s.wedges[k + 3], slotB = s.wedges[k + 4];
+      const a0 = s.wedges[k + 5], a1 = s.wedges[k + 6], b0 = s.wedges[k + 7], b1 = s.wedges[k + 8];
+      const pa = sampleLeg(ia, a0, a1), pb = sampleLeg(ib, b0, b1);
       const outer = new Float32Array(4 * PP), inner = new Float32Array(4 * PP);
       const perM = 1 / Math.cos(st[ia].lat * Math.PI / 180);
       const insetA = (Math.abs(trackShiftM(ia, slotA)) + 2.2) * perM;

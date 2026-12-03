@@ -65,7 +65,6 @@ import { nearTouch, touchConfirm, touchBack, touchStop, dragHandle, placeTouch }
 import { autoPick } from "./stationAuto";
 import { checkGhost, nameAhead, stationClick, askLegs, placePending, layout } from "./stationTool";
 import { freeCancel, freeStarted } from "./stationFree";
-import { drawBack, drawCancel, drawClick, drawKey, drawLeave, drawMove, drawPlatformMode, drawStarted, drawTap } from "./stationDraw";
 import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
@@ -199,7 +198,6 @@ export class Tools {
     // T-1777: a pointer gone off the map leaves no ghost, ring or tag where it was; T-3130: a segment being
     // drawn keeps its ghost, and so its tag with the price or why it can't be built
     map.getContainer().addEventListener("mouseleave", () => {
-      if (drawPlatformMode()) return drawLeave(this);
       if (touchInput.peek() || (!this.hover && !this.hoverBeside && !this.delHover)) return;
       if (tool.peek() === "track" && this.start) return;
       this.hover = this.hoverBeside = null;
@@ -208,11 +206,7 @@ export class Tools {
     });
     effect(() => { buildPlatform.value; buildTramPlatform.value; stationKind.value; stationTemplate.value; stationTracks.value; if (tool.value === "station") this.place(); });
     // T-3999: an open-ground station's first end goes with the tool or the kind
-    effect(() => { if (tool.value !== "station" || (stationKind.value !== "rail" && stationKind.value !== "tram") || stationTemplate.value === "draw") this.cancelFreeStation(); });
-    // T-3979: drop an in-progress drawn platform polygon when leaving Draw platform mode
-    effect(() => {
-      if (tool.value !== "station" || stationTemplate.value !== "draw" || (stationKind.value !== "rail" && stationKind.value !== "tram")) drawCancel(this);
-    });
+    effect(() => { if (tool.value !== "station" || (stationKind.value !== "rail" && stationKind.value !== "tram")) this.cancelFreeStation(); });
     // the place lists name stations where the tiles have no streets (T-065); the view's zones' are
     // fetched when the station tool is picked, not at startup (T-400)
     // and the real stations of the view's region, which name a station on one (T-3571)
@@ -245,14 +239,6 @@ export class Tools {
     map.getContainer().addEventListener("mousedown", (e) => { rightDown = e.button === 2 ? { x: e.clientX, y: e.clientY } : null; }, true);
     map.on("contextmenu", (e) => {
       if (touchInput.peek()) return;
-      if (drawPlatformMode()) {
-        e.originalEvent.preventDefault();
-        const d = rightDown;
-        if (d && Math.hypot(e.originalEvent.clientX - d.x, e.originalEvent.clientY - d.y) > 4) return;
-        if (drawStarted()) drawBack(this);
-        else this.exit();
-        return;
-      }
       if (tool.peek() !== "track") return;
       e.originalEvent.preventDefault();
       const d = rightDown;
@@ -491,8 +477,7 @@ export class Tools {
    * platform goes on the track nearer it); T-4774: the bar's track count */
   pickAt(): { pick?: { template: 0 | 1 | 2; count: number; x: number; y: number } } {
     const p = this.pointer;
-    const tpl = stationTemplate.peek();
-    return p && tpl !== "draw" ? { pick: { template: TEMPLATE_CODE[tpl], count: stationTracks.peek(), ...lngLatToPack(p.lng, p.lat) } } : {};
+    return p ? { pick: { template: TEMPLATE_CODE[stationTemplate.peek()], count: stationTracks.peek(), ...lngLatToPack(p.lng, p.lat) } } : {};
   }
 
   /** T-4774: what of the station bar changes the worker's answer at a spot besides its length: the template and the count */
@@ -534,7 +519,6 @@ export class Tools {
     if (t === "bus") return this.bus.move(e);
     if (t === "ferry") return this.ferry.move(e);
     if (t === "building") return this.building.move(e);
-    if (drawPlatformMode()) return drawMove(this, e);
     if (e.originalEvent) this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
     if (t === "line") (this.busStops?.active ? this.busStops.hover(e.point.x, e.point.y, this.noSnap) : this.stops?.hover(e.point.x, e.point.y, !!e.originalEvent?.shiftKey, () => !!this.viaTrack(e.point.x, e.point.y))); // T-233: the toggle markers' tag
     this.streetSwitch();
@@ -575,7 +559,6 @@ export class Tools {
       this.streetSwitch();
       this.trackClick(e);
     } else if (t === "station") {
-      if (drawPlatformMode()) return drawClick(this, e);
       this.noSnap = e.originalEvent.ctrlKey || e.originalEvent.metaKey;
       this.autoPick({ px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat });
       this.carrying(stationClick(this, e));
@@ -617,7 +600,6 @@ export class Tools {
       this.touchAt = ll;
       this.move(e);
     } else if (t === "station") {
-      if (drawPlatformMode()) return drawTap(this, e);
       this.autoPick({ px: e.point.x, py: e.point.y, lng: e.lngLat.lng, lat: e.lngLat.lat });
       if (stationKind.peek() === "bus" || stationKind.peek() === "port" || freeStarted() || this.snap(e.point.x, e.point.y, e.lngLat).kind === "free") {
         this.touchAt = null;
@@ -650,7 +632,6 @@ export class Tools {
     if (t === "bus") return this.bus.key(e);
     if (t === "ferry") return this.ferry.key(e);
     if (t === "building") return this.building.key(e);
-    if (drawPlatformMode() && drawKey(this, e)) return true;
     if (e.key === "Escape") {
       dropClicks(this);
       if (t === "line" && exactRowAdd.peek()) exactRowAdd.value = null;

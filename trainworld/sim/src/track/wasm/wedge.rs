@@ -731,7 +731,7 @@ impl TrackApi {
         }
 
         let total_tracks: usize = plan.iter().map(|q| net.edge_recs[q.0 as usize].recs().len()).sum();
-        let mut out = vec![joined, total_tracks as f64];
+        let mut out = vec![joined, total_tracks as f64, 0.0];
         for &(p, mid, plat, ref have, ref want, faces) in &plan {
             let len = net.edge_len[p as usize];
             let half = plat as f64 / 2.0;
@@ -852,17 +852,6 @@ impl TrackApi {
         out
     }
 
-    /// T-3979: legacy 5-tuple view of `station_islands` (`[node_a, node_b, turned, slot_a, slot_b]`).
-    /// Stage 3 switches `app/` to `station_islands` and removes this wrapper.
-    pub fn station_wedges(&self) -> Vec<u32> {
-        let rows = self.station_islands_list();
-        let mut out = Vec::with_capacity(rows.len() * 5);
-        for (na, nb, turned, sa, sb, _, _, _, _) in rows {
-            out.extend([na, nb, turned, sa, sb]);
-        }
-        out
-    }
-
     /// T-5166: true if joining station `node` to station `to` (`join_station`) would form a joined island platform.
     pub fn can_join_island(&self, node: u32, to: u32) -> bool {
         let net = &self.w.net;
@@ -877,17 +866,6 @@ impl TrackApi {
             return false;
         }
         !self.join_island_pairs(net.station_nodes(a), net.station_nodes(b)).is_empty()
-    }
-
-    // Draw platform sim code removed in T-5166 Stage 2; Stage 3 removes these stubs along with app callers.
-    pub fn add_drawn_platform(&mut self, _corners: &[f64], _name: String) -> u32 {
-        1
-    }
-    pub fn preview_drawn_platform(&mut self, _corners: &[f64]) -> u32 {
-        1
-    }
-    pub fn drawn_platform_pick(&self, _corners: &[f64]) -> Vec<f64> {
-        vec![]
     }
 }
 

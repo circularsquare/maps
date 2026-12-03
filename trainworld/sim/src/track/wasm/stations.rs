@@ -3,8 +3,8 @@
 use super::*;
 use crate::track::net::{PlatformAt, PlatformsAt};
 
-/// Packed row layout for `station_pick` (`app/src/workers/infoRows.ts`).
-pub(super) const STATION_PICK_HEADER: usize = 2;
+/// Packed row layout for `station_pick` (`app/src/workers/infoRows.ts`): header `[joined, count, island]`, then 8 per track.
+pub(super) const STATION_PICK_HEADER: usize = 3;
 pub(super) const STATION_PICK_STRIDE: usize = 8;
 
 #[wasm_bindgen]

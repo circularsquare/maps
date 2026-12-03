@@ -86,7 +86,6 @@ fn island_auto_wedge_in_y_and_undo() {
     assert_eq!(isl.len(), 9, "one 9-tuple island pair: {isl:?}");
     assert_eq!(isl[2], 0.0, "same direction -> turned = 0");
     assert!(isl[5] < 0.05 && isl[6] > 0.95, "full stretch qualifies: {:?}", &isl[5..9]);
-    assert_eq!(a.station_wedges().len(), 5, "legacy 5-tuple view stays in sync");
     assert_eq!(a.undo(), 0);
     assert!(anchors(&a).is_empty());
     assert!(a.station_islands().is_empty());
@@ -132,6 +131,10 @@ fn width_bounds_strictly_over_5m_to_30m() {
         let (mut a, ea, eb, k) = parallel_tracks(1, 1, gap_m, TrackKind::Regular);
         let x = 500.0 * k;
         assert_eq!(a.add_station_as(3, ea, x, 0.0, 100, "A".into(), TEMPLATE_SINGLE, 1, x, 3.0 * k), 0, "{}", a.issues());
+        let first = anchors(&a)[0];
+        let pick = a.station_pick(eb, x, gap_m * k, 100, TEMPLATE_SINGLE, 1, x, (gap_m - 3.0) * k);
+        assert_eq!(pick[0], if expect_island { first as f64 } else { -1.0 }, "gap {gap_m} m pick joined");
+        assert_eq!(pick[2], if expect_island { 1.0 } else { 0.0 }, "gap {gap_m} m pick island flag");
         assert_eq!(
             a.add_station_as(3, eb, x, gap_m * k, 100, "B".into(), TEMPLATE_SINGLE, 1, x, (gap_m - 3.0) * k),
             0,

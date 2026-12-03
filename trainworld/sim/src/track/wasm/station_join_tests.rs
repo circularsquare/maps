@@ -27,7 +27,7 @@ fn side(a: &mut TrackApi, e: u32, x: f64, left: f64, name: &str) -> u32 {
 /// station it joins has.
 fn states(a: &TrackApi, e: u32, x: f64, left: f64) -> Vec<f64> {
     let k = a.w.net.k_at(0.0);
-    a.station_pick(e, x, 0.0, 200, TEMPLATE_SIDE, 2, x, left * k)[2..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect()
+    a.station_pick(e, x, 0.0, 200, TEMPLATE_SIDE, 2, x, left * k)[super::stations::STATION_PICK_HEADER..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect()
 }
 fn anchors(a: &TrackApi) -> Vec<u32> {
     let n = &a.w.net;
@@ -75,7 +75,7 @@ fn t5034_on_a_curve_the_pointer_is_read_where_it_is() {
     assert_eq!(a.add_station_as(3, e, x, y, 200, "A".into(), TEMPLATE_SIDE, 2, px, py), 0, "{}", a.issues());
     let (x, y, px, py) = at(&a, sm + 20.0, -8.0);
     let v = a.station_pick(e, x, y, 200, TEMPLATE_SIDE, 2, px, py);
-    assert_eq!(v[2..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect::<Vec<_>>(), vec![2.0, 2.0, 1.0, 1.0, 0.0]);
+    assert_eq!(v[super::stations::STATION_PICK_HEADER..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect::<Vec<_>>(), vec![2.0, 2.0, 1.0, 1.0, 0.0]);
 }
 
 /// A double with a station, and a piece of 3 beside it 8 m off: a pick on the 3's right 2, 20 m along (within 12% of
@@ -131,14 +131,15 @@ fn t5067_merge_only_within_twelve_percent_and_snap_pick_to_station() {
     let x_in = x0 + 24.0 * k;
     let pick_in = a.station_pick(e, x_in, 0.0, 200, TEMPLATE_SINGLE, 2, x_in, -3.0 * k);
     assert_eq!(pick_in[0], s0 as f64, "merges at 12%");
+    let h = super::stations::STATION_PICK_HEADER;
     let s = super::stations::STATION_PICK_STRIDE;
-    let mid_in = (pick_in[2 + s] + pick_in[2 + s + 2]) / 2.0;
+    let mid_in = (pick_in[h + s] + pick_in[h + s + 2]) / 2.0;
     assert!((mid_in - x0).abs() < 1e-3, "pick snaps to existing station {x0}, got {mid_in}");
     // At 25 m (12.5%): does not merge; stays a separate station on track 1 at the cursor
     let x_out = x0 + 25.0 * k;
     let pick_out = a.station_pick(e, x_out, 0.0, 200, TEMPLATE_SINGLE, 2, x_out, -3.0 * k);
     assert_eq!(pick_out[0], -1.0, "no merge past 12%");
-    let mid_out = (pick_out[2 + s] + pick_out[2 + s + 2]) / 2.0;
+    let mid_out = (pick_out[h + s] + pick_out[h + s + 2]) / 2.0;
     assert!((mid_out - x_out).abs() < 1.0, "pick stays at cursor {x_out}, got {mid_out}");
     assert_eq!(a.add_station_as(3, e, x_out, 0.0, 200, "B".into(), TEMPLATE_SINGLE, 2, x_out, -3.0 * k), 0, "{}", a.issues());
     let m = anchors(&a);
@@ -160,8 +161,9 @@ fn t5067_beside_piece_past_twelve_percent_stays_separate() {
     // Within 12% (20 m): pick merges and snaps to x0
     let x_in = x0 + 20.0 * k;
     let pick_in = a.station_pick(t, x_in, -8.0 * k, 200, TEMPLATE_SINGLE, 1, x_in, -9.0 * k);
+    let h = super::stations::STATION_PICK_HEADER;
     assert_eq!(pick_in[0], s0 as f64);
-    assert!(((pick_in[2] + pick_in[4]) / 2.0 - x0).abs() < 1e-3);
+    assert!(((pick_in[h] + pick_in[h + 2]) / 2.0 - x0).abs() < 1e-3);
     // Past 12% (30 m): separate station at x_out
     let x_out = x0 + 30.0 * k;
     let pick_out = a.station_pick(t, x_out, -8.0 * k, 200, TEMPLATE_SINGLE, 1, x_out, -9.0 * k);
@@ -516,7 +518,7 @@ fn t5062_five_tracks_adding_right_pair_beside_built_left_pair() {
     let x_out = 2000.0 + 30.0 * k;
     let pick = b.station_pick(e, x_out, 0.0, 200, TEMPLATE_SIDE, 2, x_out, -12.0 * k);
     assert_eq!(pick[0], -1.0, "past 12% does not merge");
-    assert_eq!(pick[2..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect::<Vec<_>>(), vec![0.0, 0.0, 0.0, 1.0, 1.0]);
+    assert_eq!(pick[super::stations::STATION_PICK_HEADER..].chunks(super::stations::STATION_PICK_STRIDE).map(|r| r[5]).collect::<Vec<_>>(), vec![0.0, 0.0, 0.0, 1.0, 1.0]);
     assert_eq!(b.add_station_as(3, e, x_out, 0.0, 200, "Right".into(), TEMPLATE_SIDE, 2, x_out, -12.0 * k), 0, "{}", b.issues());
     let ms = anchors(&b);
     assert_eq!(ms.len(), 2, "separate station on disjoint tracks [3, 4]");

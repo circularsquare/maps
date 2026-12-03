@@ -1045,13 +1045,6 @@ const MESSAGE_HANDLERS: MessageHandlers = {
       return;
     }
     const at = msg.at as StationAt;
-    if (at.kind === "drawn") {
-      const c = new Float64Array(at.corners);
-      const r = a.preview_drawn_platform(c);
-      const pick = r === 0 ? stationPickLocal(a.drawn_platform_pick(c)) : undefined;
-      send({ kind: "stationCheck", seq: msg.seq, ok: r === 0, issues: r === 0 ? [] : issues(), cost: r === 0 ? a.station_cost() : 0, ...(pick ? { pick } : {}) });
-      return;
-    }
     a.set_station_one(at.one ? new Float64Array([at.one.x, at.one.y]) : new Float64Array(0));
     const p = at.pick;
     // T-5163, T-5253: single combined WASM check+pick for edge hover previews (returns pick rows even when refused)
@@ -1145,7 +1138,7 @@ function sendNodePreview(seq: number, out: Float64Array) {
 // T-2710: the script has loaded (every import with it); the page posts its held messages on this
 send({ kind: "booted" });
 
-/** T-3963: `TrackApi::station_pick` with each track's platform ends in local units (7 numbers a track after 2: ends, way, state, offset). */
+/** T-3963: `TrackApi::station_pick` with each track's platform ends in local units (8 numbers a track after header: ends, way, state, offset, face). */
 function stationPickLocal(v: Float64Array): number[] | undefined {
   if (v.length < STATION_PICK_HEADER) return undefined;
   const out = Array.from(v);

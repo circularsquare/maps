@@ -836,7 +836,7 @@ Full design, numbers and sources: `notes/T-008.md`.
   through a passage along the straight line at 2 m/s. A bus stop takes no passage (its stops place themselves again with every edit); a BRT station does, and there it saves the minute a change on foot without one takes (T-4079, demand-worldwide.md "Bus connections without a passage"). A **station building** joins stations too
   (below).
 - **Station templates** (T-3963, notes/T-3963.md; `TrackApi::add_station_as`, `pick_plan` in `wasm/across.rs`): the
-  station bar picks **Side platforms** (the default), **Island platform** or **Single platform** (remembered in the browser; **Draw platform** is gated off for v0.5 by `DRAW_PLATFORM_ENABLED = false`, T-5162 / T-5166).
+  station bar picks **Side platforms** (the default), **Island platform** or **Single platform** (remembered in the browser).
   On single and double track (each pair of quad) side platforms and an island both put a platform on each track
   (T-4517 "an island is two edges"), told apart by their faces (below); side platforms on standalone two-way single track
   lay a **passing loop** in the same edit (T-3971, notes/T-3971.md; `track/loops.rs`): the platform and `RUN_OUT_M` (20 m)
@@ -883,15 +883,19 @@ Full design, numbers and sources: `notes/T-008.md`.
   one aligned within 12% of platform length with a station on another piece of the tracks side by side, and none on its
   own, is placed level with that station's middle, a stop of it on the same rule (`beside_level`, `joining`), so a
   second click on any free tracks of a bundle joins the station there; further offset stays a separate station.
-  **Tapering wedges and drawn platforms** (T-3979, T-3859, notes/T-3979.md; `wasm/wedge.rs`, `map/stationDraw.ts`):
-  hovering **Island platform** between two diverging legs of a Y (same family and level, heading sin ≤ 0.7 ≈ 45°,
-  centre-to-centre gap 6 m–50 m at placement, up to 80 m when rendered) auto-snaps a tapering wedge across both legs as
-  one station with inward-facing inner platforms; diverging legs are not spread apart (tighter than 6 m at the narrow
-  tip refuses with `NoRoomToSpread` so the player slides further down the Y), while multi-track legs still spread
-  internally (`spread_of` clusters anchors by parallel `lanes_around` groups). Derived wedges between facing diverging
-  anchors of one station render as a single fused tapered box and inner island platform in WebGL (`station_wedges`).
-  The **Draw platform** polygon gesture (`map/stationDraw.ts`, `TrackApi::add_drawn_platform`) is gated off from the UI
-  for v0.5 (`DRAW_PLATFORM_ENABLED = false`, T-5162, deferred to T-5166), keeping its code intact for later rework.
+  **Joined island platforms and tapering wedges** (T-3979, T-5166, notes/T-5166.md; `wasm/wedge.rs`): one geometry rule
+  (`island_stretch`) governs both Y-junction auto-wedges and facing side-platform stations on separate tracks: same
+  family and level (within 2 m), heading sin ≤ 0.7 (~45°), clear platform width strictly > 5 m and ≤ 30 m (track
+  centres > 9 m to ≤ 34 m), qualifying overlap stretch at least the minimum platform length (60 m rail, 20 m tram), and
+  no other same-level track between. Hovering **Island platform** between two diverging legs of a Y auto-snaps a
+  tapering wedge across both legs as one station (tighter than 5 m clear width refuses with `NoRoomToSpread`). Placing
+  a **Side** or **Single** station facing an existing non-lane station within that rule auto-joins it into one island
+  platform (hover tag *"Joins {name} as an island platform"*; same `StationId` for an un-upgraded blueprint, same name
+  for a built/upgraded station), keeping the placed position so overhangs stay ordinary side platforms. `Join to
+  station` (`join_station`) also joins facing side-platform stations into an island even past 300 m centre distance.
+  Neither tracks nor diverging legs shift for a joined island, while multi-track legs still spread internally. Derived
+  island stretches render as a fused tapered/curved box and inner island platform in WebGL (`station_islands` 9-tuples)
+  and give 0 fixed transfer minutes while keeping physical platform walking distance (`demand_islands`).
   **Copy layout** (T-3982, `wasm/layout.rs`; the station panel's button): a station's template and track count read back, so the bar can place another like it: one platform is Single, else Island where the leftmost covered track's platform has its edge toward the tracks beside it (across pieces too, through `lanes_around`), else Side platforms (stations from before faces included), the count the tracks with a platform. A station by its node's axis reads as Single for one platform, else Side platforms on 2.
 - **Platforms take room** (T-3976, notes/T-3976.md; `Network::station_spread`, `net/spread.rs`): a platform the station tool
   places has a face, the side of its track its edge is on (`PlatformAt::On`'s `face`, kept against the fixed eastward axis

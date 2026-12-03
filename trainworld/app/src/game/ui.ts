@@ -425,18 +425,16 @@ function savedLength(v: unknown, min: number, max: number, step: number, fallbac
 /** T-3332: new stations have their platform on one track (on double track the one nearer the pointer; on
  * single track a stop where trains cannot pass); remembered in the browser. */
 /** T-3963: the station tool's template (03-tools.md "The station tool"): side platforms, an island between two tracks,
- * a single platform (T-3332's one-track station; `oneTrack` in settings saved before), or Draw platform (T-3979/T-3859;
- * disabled for v0.5 in T-5162, revisit in T-5166). */
-export const DRAW_PLATFORM_ENABLED = false;
-export type StationTemplate = "side" | "island" | "single" | "draw";
+ * or a single platform (T-3332's one-track station; `oneTrack` in settings saved before). */
+export type StationTemplate = "side" | "island" | "single";
 const savedTemplate = saved.build?.template;
 export const stationTemplate = signal<StationTemplate>(
-  savedTemplate === "side" || savedTemplate === "island" || savedTemplate === "single" || (DRAW_PLATFORM_ENABLED && savedTemplate === "draw")
+  savedTemplate === "side" || savedTemplate === "island" || savedTemplate === "single"
     ? savedTemplate
     : saved.build?.oneTrack === true ? "single" : "side",
 );
 /** the sim's number for a template (`TrackApi::add_station_as`) */
-export const TEMPLATE_CODE: Record<Exclude<StationTemplate, "draw">, 0 | 1 | 2> = { side: 0, island: 1, single: 2 };
+export const TEMPLATE_CODE: Record<StationTemplate, 0 | 1 | 2> = { side: 0, island: 1, single: 2 };
 export { MAX_TRACKS } from "../workers/protocol";
 import { MAX_TRACKS } from "../workers/protocol";
 /** T-4774: the tracks side platforms and an island cover on a piece of 3 or more tracks (`TrackApi::add_station_as`'s
