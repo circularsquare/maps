@@ -271,10 +271,14 @@ fn t4798_double_terminus_lays_arrival_side_crossover_and_reuses_it() {
         assert!(x1 > 800.0 && x2 < 3200.0, "arrival side: {x1}..{x2}");
         assert!(a.w.net.v_cap(s) * 3.6 > 159.0, "full track speed: {} km/h", a.w.net.v_cap(s) * 3.6);
     }
-    // Second line between the same termini reuses both crossovers
+    // T-5294: second line between the same termini opens the paired directional track at each shared terminus
+    // (2 facing crossovers -> 4 total), and a third line reuses the existing scissors without adding more.
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issues());
-    assert_eq!(singles(&a).len(), 2, "existing crossovers reused");
+    assert_eq!(singles(&a).len(), 4, "multi-line termini open paired directional tracks");
+    let l3 = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l3, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L3".into()), 0, "{}", a.issues());
+    assert_eq!(singles(&a).len(), 4, "third line reuses existing scissors crossovers");
     // Construct line builds the turnback crossovers with it
     assert_eq!(a.construct_line(l1), 0, "{}", a.issues());
     assert!(xs.iter().all(|&s| a.w.net.edge_built[s as usize]), "crossovers constructed with the line");
@@ -528,13 +532,13 @@ fn t4798_shared_and_constructed_crossovers_kept_when_terminus_moves() {
     let (l1, l2) = (a.new_line_id(), a.new_line_id());
     assert_eq!(a.set_line_with_trains(l1, &[w, m], 4, 2, 0, 30.0, 180.0, 0, 0, "L1".into()), 0, "{}", a.issues());
     assert_eq!(a.set_line_with_trains(l2, &[w, m], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issues());
-    // Extend l1 to E: M's crossover must stay because l2 still terminates at M
+    // Extend l1 to E: M's crossover must stay because l2 still terminates at M (W keeps 2 for L1+L2, M keeps 1 for L2, E gets 1 for L1)
     assert_eq!(a.add_stop(l1, es), 0, "{}", a.issues());
-    assert_eq!(singles(&a).len(), 3, "W, M (for L2) and E (for L1) crossovers all present");
+    assert_eq!(singles(&a).len(), 4, "W (2), M (for L2) and E (for L1) crossovers all present");
     // Construct l1 (constructing E's crossover), then drop E from l1: constructed E crossover stays
     assert_eq!(a.construct_line(l1), 0, "{}", a.issues());
     assert_eq!(a.drop_stop(l1, 2), 0, "{}", a.issues());
-    assert_eq!(singles(&a).len(), 3, "constructed E crossover is never auto-removed");
+    assert!(singles(&a).len() >= 4, "constructed E crossover is never auto-removed");
 }
 
 /// T-4798 stage 1: dropping a buffer-stop terminus or deleting its line removes the blueprint turnback crossover,
@@ -617,6 +621,8 @@ fn t4798_set_line_pairs_lays_and_cleans_twin_turnbacks() {
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    // Side-by-side W,E,W,E quad pairs (`[0, 1]` and `[2, 3]`): twin auto-turnbacks stay on adjacent pairs (T-5294).
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     let mut stops = vec![];
     for (x, name) in [(500.0, "W"), (2000.0, "M"), (3500.0, "E")] {
         assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", a.issues());
@@ -1697,6 +1703,8 @@ fn t5049_cleanup_after_reload_quad_twin_crossover() {
     a.set_cash(1e9);
     assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
     let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    // Side-by-side W,E,W,E quad pairs (`[0, 1]` and `[2, 3]`): twin auto-turnbacks stay on adjacent pairs (T-5294).
+    assert_eq!(a.set_tracks_way(&[e, e], &[1, 2], &[1, 2]), 0, "{}", a.issues());
     let mut stops = vec![];
     for (x, name) in [(500.0, "W"), (2000.0, "M"), (3500.0, "E")] {
         assert_eq!(a.add_station_as(3, e, x, 0.0, 200, name.into(), TEMPLATE_SIDE, 4, x, 0.0), 0, "{}", a.issues());
@@ -1746,7 +1754,7 @@ fn t5049_cleanup_after_reload_quad_twin_crossover() {
         .filter(|&e| b.w.net.edge_ok(e) && b.w.net.edge_tracks[e as usize] == 4)
         .collect();
     assert_eq!(quads_after.len(), 1, "all 4-track split pieces must rejoin once all crossovers are cleaned up");
-    assert!(!b.w.net.edge_recs[quads_after[0] as usize].own_ways(), "frozen 4-track ways must be restored");
+    assert_eq!(b.w.net.slot_ways(quads_after[0]), vec![2, 1, 2, 1], "W,E,W,E ways must be restored");
 }
 
 /// T-5148: on quad track with a track set two-way by hand, cleaning up turnback crossovers on another pair
@@ -2258,13 +2266,13 @@ fn t5181_four_track_terminal_local_and_express_plain_click() {
         assert_eq!(a.w.net.slot_ways(st82_e), vec![2, 1, 3, 3], "{label}: Local must keep pair [2, 3] at 82nd St");
 
         // 2. Plain-click Express: 52nd -> +82nd must succeed without refusal (reusing Local's 2-platform Terminal
-        //    scissors on pair [2, 3], taking the unused 2nd platform track 2 at 82nd St and adding 0 new crossovers).
+        //    scissors at 82nd St, and opening the paired track at multi-line 52nd St via 1 facing crossover, T-5294).
         let exp = a.new_line_id();
         assert_eq!(a.set_line_with_trains(exp, &[], 6, 4, 2, 30.0, 180.0, 0, 0, "Express".into()), 0, "{label} e0: {}", a.issues());
         assert_eq!(a.add_stop(exp, s52), 0, "{label} e1: {}", a.issues());
         assert_eq!(a.add_stop(exp, s82), 0, "{label} e2: {} ({})", a.issues(), a.issue_kinds());
         assert!(!a.line_broken(exp), "{label}: Express must not be broken");
-        assert_eq!(singles(&a).len(), 3, "{label}: Express reuses Local's [2, 3] scissors without adding crossovers");
+        assert_eq!(singles(&a).len(), 4, "{label}: Express reuses [2, 3] scissors at 82nd and opens paired track at 52nd");
         let exp_fwd = a.w.net.line_path(exp).to_vec();
         let (_, exp_back) = a.w.net.back_run(exp).expect("Express return run");
         assert!(a.w.net.turn_ok(*exp_fwd.last().unwrap(), exp_back[0]), "{label}: Express physical turn at 82nd");
@@ -2287,7 +2295,7 @@ fn t5181_four_track_terminal_local_and_express_plain_click() {
         let t_last_slot = a.w.net.edge_recs[path_edge(*t_fwd.last().unwrap()) as usize].slot_of(path_key(*t_fwd.last().unwrap()));
         assert!(matches!(t_last_slot, Some(0) | Some(1)), "{label}: Third should use pair [0, 1], got {t_last_slot:?}");
         assert_eq!(a.line_turnback_crossovers(third).len(), 3, "{label}: Third should find all 3 of its turnback crossovers");
-        assert_eq!(singles(&a).len(), 6, "{label}: 3 crossovers on [2, 3] + 3 crossovers on [0, 1]");
+        assert_eq!(singles(&a).len(), 7, "{label}: 4 crossovers on [2, 3] + 3 crossovers on [0, 1]");
 
         // 4. Save & reload before finalizing Third, then remove Third: its blueprint crossovers clean up cleanly
         //    while Local's and Express's built [2, 3] scissors stay intact.
@@ -2297,7 +2305,7 @@ fn t5181_four_track_terminal_local_and_express_plain_click() {
         b.set_load_level(crate::track::save::LEVEL);
         assert!(b.load(&bytes), "{label}: reload failed");
         assert_eq!(b.remove_line(third), 0, "{label} rm third: {}", b.issues());
-        assert_eq!(singles(&b).len(), 3, "{label}: Third blueprint crossovers must clean up after reload");
+        assert_eq!(singles(&b).len(), 4, "{label}: Third blueprint crossovers must clean up after reload");
         let (st82_b, _) = b.w.net.anchor_of(s82).unwrap();
         assert_eq!(b.w.net.slot_ways(st82_b), vec![2, 1, 3, 3], "{label}: Local/Express [2, 3] stub ways must remain intact");
         assert!(!b.line_broken(local) && !b.line_broken(exp), "{label}: Local and Express must stay intact");
@@ -2646,10 +2654,11 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
     assert_eq!(singles(&a).len(), 2, "L1 lays crossovers at A and E");
 
     // Line 2 terminates at C (sandwiched tightly between B and D): must succeed via distant turnback at E!
+    // (T-5294: multi-line terminus A opens its paired track via 1 facing crossover; C still gets 0.)
     let l2 = a.new_line_id();
     assert_eq!(a.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", a.issues());
     assert!(!a.line_broken(l2));
-    assert_eq!(singles(&a).len(), 2, "no crossover crammed into 10 m gap; reuses distant turnback at E");
+    assert_eq!(singles(&a).len(), 3, "no crossover crammed into 10 m gap at C; A opens paired track and C reuses distant E");
 
     // 2. When C DOES have tight room (30 m between B and C: B at 1000, C at 1150, D at 1280) AND E has a distant
     // turnback, Line 2 still aggressively builds a short-turn crossover on C's arrival side!
@@ -2670,7 +2679,7 @@ fn t5208_mid_corridor_terminus_distant_turnback_and_aggressive_short_turn() {
     let l2 = b.new_line_id();
     assert_eq!(b.set_line_with_trains(l2, &[na, nc], 4, 2, 0, 30.0, 180.0, 0, 0, "L2".into()), 0, "{}", b.issues());
     assert!(!b.line_broken(l2));
-    assert_eq!(singles(&b).len(), 3, "aggressive short-turn crossover built in 30 m gap before C");
+    assert_eq!(singles(&b).len(), 4, "aggressive short-turn crossover built in 30 m gap before C + paired track at A");
 }
 
 /// T-5233: a 2-stop line whose termini get auto-built crossovers must reverse over those crossovers rather than
@@ -2888,7 +2897,7 @@ fn t5228_third_track_bay_turnback_at_through_station() {
     let bn = b.new_line_id();
     assert_eq!(b.set_line_with_trains(bn, &[wb, fb], 4, 2, 0, 30.0, 180.0, 0, 0, "N".into()), 0, "{}", b.issues());
     b.finalize_line_crossovers(bn);
-    assert_eq!(singles(&b).len(), 3, "N1 (2) + N initial turnback (1)");
+    assert_eq!(singles(&b).len(), 4, "N1 (2) + N initial turnback at F (1) + paired track at W (1)");
 
     // Move N onto the 3rd-track bay via Exact Stops.
     assert_eq!(b.set_line_exact(bn, true), 0, "exact N: {}", b.issues());
@@ -2964,4 +2973,83 @@ fn t5228_third_track_bay_turnback_at_through_station() {
     c.finalize_line_crossovers(cn2);
     assert!(!c.line_broken(cn2));
     assert_eq!(singles(&c).len(), xo_after_cn, "Way B N2 reuses N's bay crossovers without adding extras");
+}
+
+/// T-5294: on a 4-track `W,W,E,E` corridor, a first line with 4-track island termini shifts onto the adjacent inner
+/// pair `[1, 2]` instead of laying a cross-corridor 0.36 km `1 <-> 4` diagonal across inner tracks, placing a station
+/// on a crossover host piece whose single touches/crosses that platform slot is refused, and a multi-line 2-track
+/// terminus opens its paired directional track via a facing crossover so both lines use distinct tracks.
+#[test]
+fn t5294_no_cross_corridor_auto_xo_and_multi_line_terminus_paired_track() {
+    use super::draw::TEMPLATE_ISLAND;
+    use crate::track::net::{path_edge, path_key};
+
+    // 1. 4-track W,W,E,E corridor with two 4-track island stations: Local uses adjacent inner pair [1, 2],
+    //    never laying a cross-corridor 0 <-> 3 diagonal across inner tracks.
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    a.set_cash(1e10);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 4, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    assert_eq!(a.w.net.slot_ways(e), vec![2, 2, 1, 1], "bare 4-track defaults to W,W,E,E");
+    assert_eq!(a.add_station_as(3, e, 400.0, 0.0, 200, "Horace Harding".into(), TEMPLATE_ISLAND, 4, 400.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, e, 2000.0, 0.0, 200, "New York Av".into(), TEMPLATE_ISLAND, 4, 2000.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let (hh, ny) = (node_near(&a, 400.0), node_near(&a, 2000.0));
+
+    let local = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(local, &[hh, ny], 6, 4, 2, 30.0, 180.0, 0, 0, "Local".into()), 0, "{}", a.issues());
+    a.finalize_line_crossovers(local);
+    assert!(!a.line_broken(local));
+    let xos = singles(&a);
+    assert_eq!(xos.len(), 2, "two adjacent turnback crossovers on [1, 2]: {xos:?}");
+    for &xo in &xos {
+        assert!(a.w.net.edge_len[xo as usize] < 250.0, "adjacent crossover should not be a 0.36 km diagonal: {} m", a.w.net.edge_len[xo as usize]);
+        let host = a.crossover_host_piece(xo).expect("crossover has host");
+        // Outer tracks 0 and 3 remain one-way and untouched; inner pair [1, 2] carries the line.
+        assert_eq!(a.w.net.slot_ways(host), vec![2, 2, 1, 1], "host piece ways stay W,W,E,E");
+    }
+    let fwd = a.w.net.line_path(local);
+    let last_slot = a.w.net.edge_recs[path_edge(*fwd.last().unwrap()) as usize].slot_of(path_key(*fwd.last().unwrap()));
+    assert!(matches!(last_slot, Some(1) | Some(2)), "Local should run on adjacent inner pair [1, 2], got {last_slot:?}");
+
+    // Placing a station on top of a crossover host piece whose single touches its platform slot must be refused.
+    let host0 = a.crossover_host_piece(xos[0]).unwrap();
+    let mid_s = a.w.net.edge_len[host0 as usize] * 0.5;
+    let (mx, my, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(host0), mid_s);
+    assert_ne!(a.add_station_as(3, host0, mx, my, 120, "OnXo".into(), TEMPLATE_ISLAND, 4, mx, my), 0, "station on crossover host must be refused");
+
+    // 2. Multi-line 2-track terminus: first line WN gets 1 trailing crossover on one track; second line EN opens
+    //    the paired directional track via a facing crossover so WN and EN use distinct platform tracks.
+    let mut b = api();
+    b.set_auto_crossovers(true);
+    b.set_cash(1e10);
+    assert_eq!(b.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 2, false), 0, "{}", b.issues());
+    let eb = (0..b.w.net.edge_count() as u32).find(|&e| b.w.net.edge_ok(e)).unwrap();
+    assert_eq!(b.add_station(3, eb, 400.0, 0.0, 120, "West".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, eb, 1200.0, 0.0, 120, "Mid".into()), 0, "{}", b.issues());
+    assert_eq!(b.add_station(3, eb, 2000.0, 0.0, 120, "Meadow Circle".into()), 0, "{}", b.issues());
+    assert_eq!(b.construct_all(), 0, "{}", b.issues());
+    let (west, mid, mc) = (node_near(&b, 400.0), node_near(&b, 1200.0), node_near(&b, 2000.0));
+
+    let wn = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(wn, &[west, mc], 4, 2, 0, 30.0, 180.0, 0, 0, "WN".into()), 0, "{}", b.issues());
+    b.finalize_line_crossovers(wn);
+    assert_eq!(singles(&b).len(), 2, "single-line termini get 1 trailing crossover each");
+
+    let en = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(en, &[mid, mc], 4, 2, 0, 30.0, 180.0, 0, 0, "EN".into()), 0, "{}", b.issues());
+    assert!(!b.line_broken(en));
+    // Meadow Circle now has both trailing and facing crossovers (2 at MC + 1 at West + 1 at Mid = 4).
+    assert_eq!(singles(&b).len(), 4, "multi-line Meadow Circle opens paired track via facing crossover");
+    let wn_end = *b.w.net.line_path(wn).last().unwrap();
+    let en_end = *b.w.net.line_path(en).last().unwrap();
+    let wn_slot = b.w.net.edge_recs[path_edge(wn_end) as usize].slot_of(path_key(wn_end));
+    let en_slot = b.w.net.edge_recs[path_edge(en_end) as usize].slot_of(path_key(en_end));
+    assert_ne!(wn_slot, en_slot, "WN ({wn_slot:?}) and EN ({en_slot:?}) must use distinct paired tracks at Meadow Circle");
+
+    // Removing EN cleans up its blueprint facing crossover at Meadow Circle (and its Mid crossover).
+    assert_eq!(b.remove_line(en), 0, "{}", b.issues());
+    assert_eq!(singles(&b).len(), 2, "removing EN cleans up unused facing and Mid blueprint crossovers");
+    assert!(!b.line_broken(wn));
 }

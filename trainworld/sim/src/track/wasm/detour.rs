@@ -664,7 +664,7 @@ impl TrackApi {
             return;
         };
         let rr_inv = if self.turnbacks_enabled() {
-            let rr_ops = self.reroute_share_real_loop(id);
+            let rr_ops = self.reroute_share_real_loop(id, &[]);
             if !rr_ops.is_empty() {
                 self.w.sketch(Op::Batch(rr_ops), false).ok()
             } else {

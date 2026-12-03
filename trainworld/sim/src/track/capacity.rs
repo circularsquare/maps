@@ -450,18 +450,50 @@ fn directed(net: &Network, k: u32) -> bool {
         (a, b, false) => b - a,
     };
     if net.edge_tracks[e as usize] >= 2 && seg_len <= 450.0 {
-        let has_xo = |n: u32| {
+        let has_xo = |n: u32, cur_e: u32| {
             net.node_ok(n)
                 && net.node_ports[n as usize].ends().iter().any(|&c| {
                     let q = c >> 1;
-                    q != e && crate::track::loops::crossover(net, q)
+                    q != cur_e && crate::track::loops::crossover(net, q)
                 })
         };
-        let is_stub_end = |n: u32| {
-            net.node_ok(n) && (net.is_station(n) || net.node_ports[n as usize].n == 1 || has_xo(n))
+        let is_stub_end = |n: u32, cur_e: u32| {
+            net.node_ok(n) && (net.is_station(n) || net.node_ports[n as usize].n == 1 || has_xo(n, cur_e))
+        };
+        // Walk through plain 2-port joints (e.g. a `buffer_tail` turnback stub) within 450 m total.
+        let reach_end = |start_n: u32| -> (bool, bool, f64) {
+            let (mut n, mut cur_e, mut dist) = (start_n, e, 0.0);
+            for _ in 0..4 {
+                let xo = has_xo(n, cur_e);
+                let stub = is_stub_end(n, cur_e);
+                if xo || stub {
+                    return (xo, stub, dist);
+                }
+                if !net.node_ok(n) || net.node_ports[n as usize].n != 2 {
+                    break;
+                }
+                let next_c = net.node_ports[n as usize].ends().iter().copied().find(|&c| (c >> 1) != cur_e);
+                let Some(c) = next_c else { break };
+                let ne = c >> 1;
+                if !net.edge_ok(ne) || net.edge_tracks[ne as usize] < 2 {
+                    break;
+                }
+                dist += net.edge_len[ne as usize];
+                if dist + seg_len > 450.0 {
+                    break;
+                }
+                if net.anchors_on(ne).next().is_some() {
+                    return (false, true, dist);
+                }
+                cur_e = ne;
+                n = net.end_node(ne, 1 - (c & 1));
+            }
+            (false, false, dist)
         };
         let (n0, n1) = net.d_end_nodes(k);
-        if (has_xo(n0) && is_stub_end(n1)) || (has_xo(n1) && is_stub_end(n0)) {
+        let (xo0, stub0, d0) = reach_end(n0);
+        let (xo1, stub1, d1) = reach_end(n1);
+        if seg_len + d0 + d1 <= 450.0 && ((xo0 && stub1) || (xo1 && stub0)) {
             return true;
         }
     }

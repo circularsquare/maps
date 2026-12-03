@@ -1064,6 +1064,43 @@ impl Network {
                 out.push(Issue::PlatformCrossing { node: n });
             }
         }
+        // T-5294: refuse placing an anchor platform on a crossover host piece if a crossover single spanning
+        // `(edge_a, edge_b)` touches or crosses any of this station's platform slots.
+        if self.edge_tracks[e as usize] >= 2 {
+            let (n1, n2) = (self.edge_a[e as usize], self.edge_b[e as usize]);
+            let recs = &self.edge_recs[e as usize];
+            let plat_slots: Vec<usize> = uniq_keys.iter().filter_map(|&k| recs.slot_of(k).map(|s| s as usize)).collect();
+            let map_to_host = |xo: u32, xw: u32, hw: u32| -> Option<usize> {
+                let hc = e << 1 | hw;
+                for (ce, oslot) in self.linked_ends(xo << 1 | xw, 0) {
+                    for (mc, mslot) in self.linked_ends(ce, oslot) {
+                        if mc == hc {
+                            return Some(mslot);
+                        }
+                    }
+                }
+                None
+            };
+            if self.node_ok(n1) && self.node_ok(n2) {
+                for &c in self.node_ports[n1 as usize].ends() {
+                    let s = c >> 1;
+                    if s == e || !self.is_crossover_single(s) {
+                        continue;
+                    }
+                    let sw = c & 1;
+                    if self.end_node(s, 1 - sw) != n2 {
+                        continue;
+                    }
+                    if let (Some(ma), Some(mb)) = (map_to_host(s, sw, 0), map_to_host(s, 1 - sw, 1)) {
+                        let (lo, hi) = (ma.min(mb), ma.max(mb));
+                        if plat_slots.iter().any(|&ps| ps >= lo && ps <= hi) {
+                            out.push(Issue::PlatformCrossing { node: n });
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// T-5232: whether all of an anchor's platform tracks (`cur_keys`) on `cur_e` continue cleanly 1-to-1 across
