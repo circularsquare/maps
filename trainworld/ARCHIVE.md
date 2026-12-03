@@ -1,6 +1,12 @@
 # Archive
 
 Entries before 2026-10-20 are in [ARCHIVE-to-2026-10-19.md](ARCHIVE-to-2026-10-19.md), searched the same way. New entries go at the top, under this line.
+- T-5404 [P1] {L:small-fixes} Fix Arabic RTL bullets, finances, schedule, and money width (2026-12-03): Added svg direction ltr, unified Finances and Schedule logical start/end CSS rules, added Arabic money/riders column widths, and added rtlCss.test.ts verified on Arabic NYC sheet.
+- T-5400 [P1] {L:track-rework} Keep track drawing anchored on clicked loose end (2026-12-03): Replaced route_shift_of with unified route_end_targets and per-end TrackEase pinning for all track counts, aligned draw.rs apart check, and added t5400_clicked_track_anchor_invariant (1510/0 pass).
+- T-5390 [P1] {L:track-rework} Fix exact-stops 2-stop ordering, delete line warning, and hover-tag overlap (2026-12-03): Fixed 2-stop exact ordering, single-track delete line warning via removal_lines_for, and hover-tag toolbar clearance (1507/0 tests and live NYC verified).
+- T-5393 [P1] {L:track-rework} Unify exact-stop end-side convention, loop closure, and not-running exact edits (2026-12-03): Unified run_end_side, deleted allow_empty_exact, added not-running fallback on exact removal, and unified node-only loop closure with 4 invariant tests (1510/0 pass).
+- T-5395 [P1] {L:track-rework} Fix LEVEL 69 save round-trip, frame conversion, and keyed_piece invariants (2026-12-03): Fixed all four LEVEL 69 save invariants with 4 property tests (1510+1781 pass) and Opus saves audit PASS.
+- T-5398 [P1] {L:map-look} Pack parallel lines tightly at medium zoom without grey bleed (2026-12-03): Shared-track line widths match slotShift via bandWidth in bandConstants.ts and rendererShaders.ts, 1872-slot test and screenshots verified.
 - T-5350 [P1] {L:track-rework} Terminal upgrade builds two-way crossover and draws both platforms (2026-12-03): Added terminal_alt_ends and plan_terminal_scissors_ops plus dual-platform line strokes in map and platform picture, verified live on NYC including tight-room degradation.
 - T-5212 [P3] {L:cleanup} Investigate localized CJK font selection for Chinese text (2026-12-03): Unified lang-scoped CJK font stacks in style.css, basemap.ts, and ComplexMap.tsx with tsc and live multi-locale checks passing.
 - T-5331 [P3] {L:cleanup} Remove unused passing_spots sim helper and tests (2026-12-03): Removed unused TrackApi::passing_spots, overtake::passing_spots, dead capacity::Stretch fields, tests, and edit_fuzz call with 1503 Rust tests and tsc passing.

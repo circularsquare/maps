@@ -242,6 +242,9 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-5257 [P3] {L:small-fixes} Fix mode filtering and re-enable Choose modes after v0.5
   - Context: Anita 12-02: Choose modes was hidden for v0.5 (T-5256) because disabling tram still showed tram items and disabling bus and ferry still showed ferry.
   - Goal: Make tram, bus, and ferry filtering complete across UI and map, then re-enable Choose modes post-0.5.
+- T-5406 [P2] {L:small-fixes} Show grey crowding dot placeholder while period calculates (taking, 2026-12-03, agent grey-crowding-dot)
+  - Context: Anita (12-03): when a demand period has trains assigned (e.g. just bumped 0 -> 1) before linePeriods settles, crowdIn returns null and leaves the dot spot blank (or shows a spinner). She prefers a grey dot with a grey ring in place of the coloured crowding dot/spinner while waiting.
+  - Goal: Render a grey dot with a grey ring in place of a coloured crowding dot whenever a scheduled period's crowding figures are still calculating.
 - T-4328 [P3] {L:map-look} {after:players still blocked after 0.4.6.1} OpenFreeMap through our own address as a last route
   - Context: You, 11-25: "lets just wait to see whether it still leaves players blocked yeah, i think that plus the alert should be sufficient". Draft done (Worker, cost, an email to OpenFreeMap first); used only when both addresses fail. A possible case: on 11-25 afternoon one player (0.4.6, software graphics) saw a plain brown Map mode with satellite fine (tw-feedback 1795642752).
   - Goal: A blocked player's roads and water load through data.anita.garden/ofm; nobody else uses it.
@@ -528,17 +531,17 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: A map mode colouring everywhere by travel time from a picked point over your network, or to the nearest stop by mode tier; design to you first.
 - T-3858 [P4] {L:map-look} Station logo or paint
   - Context: Your TODO.md, 11-20, from player suggestions: "station logo?? paint it?" Design for you first.
-- T-5265 [P1] {L:map-look} Match bundle track thickness to single track in colored views (taking, 2026-12-03, agent line-mode-track-thickness)
-  - Context: Landed single-track width unification in rendererShaders.ts and rendererDraw.ts for level, speed, profit, and line views. Awaiting Anita confirmation on 8800 (repeat ask).
+- T-5265 [P1] {L:map-look} Match bundle track thickness to single track in colored views
+  - Context: Round 2 landed (lfd=0 for built lines in rendererShaders.ts, kS in rendererDraw.ts), keeping open until Anita checks Line view at single/double junctions on 8800.
   - Goal: Track segments in level, speed, profit, and line views all draw at the thinner single-track width regardless of bundle count.
   - Other: notes/repeats.md
 - T-5266 [P3] {L:map-look} Add expensive late-game cosmetic passenger emoji upgrades
   - Context: Anita 12-02 idea: add fun late-game money sinks letting players spend large amounts of in-game money to give passenger emoji bubbles cosmetics like cat ears or similar hats/accessories.
   - Goal: Players can buy costly in-game cosmetic upgrades that decorate passenger emoji bubbles (e.g. cat ears).
-- T-5398 [P1] {L:map-look} Pack parallel lines tightly at medium zoom without grey bleed (taking, 2026-12-03, agent medium-zoom-loop-ribbons)
-  - Context: Anita (12-03, on 8800 37e5638d, Kaubamaja loop, artifacts/trainworld/t5398-loop-{zoomed-in,medium-zoom-gap}.jpg): 2 lines (red+orange) on a single-track tram loop look fine zoomed in, but at medium zoom have a huge gap between them (wide enough for a whole extra line) with grey base track poking through and thin red stroke.
-  - Goal: At medium zoom, parallel lines on shared single/loop track sit right next to each other with no oversized gap or grey base-track bleed.
-  - Other: artifacts/trainworld/t5398-loop-zoomed-in.jpg, t5398-loop-medium-zoom-gap.jpg
+- T-5402 [P3] {L:map-look} Reduce OpenFreeMap tile and style server load
+  - Context: Anita (12-03) asked to reduce load on OpenFreeMap servers. Currently glyphs are local, but Positron style/sprites/ne2_shaded still fetch from OFM, MapLibre uses default tile cache limits, and MapLibre, BusRoads, and RoadFeed fetch the same z14 vector tiles separately with no cross-session Cache API persistence.
+  - Goal: Bundle style/strip unused sprites and ne2_shaded, raise MapLibre tile cache, and share a persistent Cache API store for versioned pbf tiles across MapLibre, BusRoads, RoadFeed, and ferryWater.
+  - Other: Related: T-4328 (OFM proxy/R2 mirror), notes/T-4275.md.
 
 ## Track and trains
 - T-4853 [P3] {L:real-networks} Lines under construction and abandoned stations in the real network
@@ -598,48 +601,37 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Goal: Players can opt into `/trainsworld/beta/` from 0.4 with 0.4 saves safely cloned and untouched, plus beta-tagged feedback.
   - Other: notes/T-4706.md; DECISIONS.md 2026-12-02
 - T-5217 [P2] {L:track-rework} Prepare 0.4.7.2 changelog opt-in banner gated by beta.json
-  - Context: StartMenu opt-in banner and deploy.py beta.json check landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
+  - Context: Beta save/delete isolation and demand-island union-find fix landed on master. Remaining: cut 0.4.7.2 hotfix and port BetaOptInRow when Anita approves beta launch.
   - Goal: 0.4.7.2 branch is ready to publish when Anita approves beta launch, with beta.json toggling the opt-in banner cleanly.
   - Other: notes/T-4706.md; notes/T-5217.md
-- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms (taking, 2026-12-03, agent nearby-xo-turnback-fix)
-  - Context: Anita (12-03, on 8800 287db12e5, Tallinn Line 4): non-exact and exact 2-stop Line 4 (Kaubamaja-Suur-Karja) runs way past Bastioni kaigud despite a crossover east of it, and adding Bastioni kaigud south platform says No route to this platform even though Line 4 literally runs past it.
+- T-5348 [P1] {L:track-rework} Use nearby crossover for turnback and accept passed-through platforms
+  - Context: Fixed resolve_existing_turnback facing/trailing walk, keep_continuous_back match_run check, passed-through return platform handling, and dry-run crossover validation (1519/0 pass, NYC +11 rail trips), keeping open until Anita confirms on 8800.
   - Goal: Line turns back at the nearby crossover and accepts adding a platform the line runs past.
   - Other: notes/repeats.md; artifacts/trainworld/t5348-bastioni-turnback.jpg, t5348-bastioni-no-route.jpg
-- T-5349 [P1] {L:track-rework} Guarantee continuous drawn line routes across all crossovers and junctions (taking, 2026-12-03, agent line-continuity-stage2)
-  - Context: Fixed drawn line continuity structurally with per-track emitted spans, EntryRow.tracks, final guarantee pass, and t5349-line-continuity.mjs 10/10 pass, awaiting Anita confirmation on 8800.
+- T-5349 [P1] {L:track-rework} Guarantee continuous drawn line routes across all crossovers and junctions
+  - Context: Stage 2 landed (mirrored wide-double partner coverage, apart recordEmitted guard, leadOffs, geometric continuity check 17/17 pass), keeping open until Anita confirms on 8800.
   - Goal: General invariant guarantees every line's drawn path is continuous across all traversed edges, crossovers, and junctions (with automated continuity check).
   - Other: artifacts/trainworld/t5349-line-gap-kopli.png, t5349-line-gap-estonia.jpg
 - T-5357 [P1] {L:track-rework} Do not auto-add longer far-side crossover when shorter one exists
   - Context: Anita (12-03, Kadaka tee Line 1, artifacts/trainworld/t5357-redundant-far-crossover.jpg): assigning Line 1 to the top platform auto-adds a blueprint crossover to the left past the station even though an existing crossover to the right already works and is shorter.
   - Goal: Auto-crossover only adds a crossover when no existing crossover works or the new crossover makes the route strictly shorter.
   - Other: artifacts/trainworld/t5357-redundant-far-crossover.jpg
-- T-5390 [P1] {L:track-rework} Fix exact-stops 2-stop ordering, delete line warning, and hover-tag overlap (taking, 2026-12-03, agent exact-stops-and-delete-ux)
-  - Context: T-5153 playtest carryovers (artifacts/trainworld/claude-play/sweep2-8800.md #7 and t5153-irl-r1.md): (1) with Use exact stops ON, a 2-stop line's list starts at the 2nd stop instead of the 1st; (2) track hover tooltip covers Remove/Clear buttons in selection bar; (3) Delete confirmation omits active-line warning.
-  - Goal: Exact-stops 2-stop list starts at stop 1, hover tags never cover selection-bar buttons, and delete confirm warns when lines use the track.
-- T-5393 [P1] {L:track-rework} Unify exact-stop end-side convention, loop closure, and not-running exact edits (taking, 2026-12-03, agent exact-stop-side-and-loop)
-  - Context: Opus Audit A (artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md #1,#2,#3,#5): (1) exact_end_side/stops_at_side/preserve_exact_ends invert first-stop leave_side so clicking unlit first-stop platform removes stop; (2) not-running exact lines refuse cars/fast/copy; (3) exact remove-stop can still refuse on NoRoomForCrossovers/guard_exact; (5) loop closure compares full ExactStop instead of node.
-  - Goal: Single end-side helper, node-only loop closure, lasting not-running exact-line state, and non-refusing exact removal with regression tests.
-  - Other: artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md
-- T-5394 [P1] {L:track-rework} Plan exact-mode crossovers per run from exact_stops
+- T-5394 [P1] {L:track-rework} Plan exact-mode crossovers per run from exact_stops (taking, 2026-12-03, agent exact-crossovers-per-run)
   - Context: Opus Audit A (artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md #4): plan_crossovers_for_edit plans from non-exact d.stops while build_pending_line verifies exact_stops[0]/[1], rejecting valid asymmetric exact-line additions with LinePath.
   - Goal: When d.exact is set, plan_crossovers_for_edit plans per run from exact_stops matching build_pending_line's verifier.
   - Other: artifacts/trainworld/claude-reviews/v05-audit-pathfinding-exact.md
-- T-5395 [P1] {L:track-rework} Fix LEVEL 69 save round-trip, frame conversion, and keyed_piece invariants (taking, 2026-12-03, agent save-roundtrip-invariants)
-  - Context: Opus Audit B (artifacts/trainworld/claude-reviews/v05-audit-track-stations-saves.md): (1) convert_frame drops LEX1/LMV1/LOF1/LPD1/LHR1/LOR1/LMP1/picks_due; (2) keyed_piece picks dead pieces dropping faces and picks; (3) LXS2 drops dead stops out of step with stops; (4) encode/decode filter mismatch on LFC1/LEX1/LTW2/LSS1 can trigger false SAVE_NEWER.
-  - Goal: In-place frame conversion, live-only keyed_piece, sentinel dead ExactStops, and shared encode/decode validity with round-trip tests.
-  - Other: artifacts/trainworld/claude-reviews/v05-audit-track-stations-saves.md
-- T-5399 [P1] {L:track-rework} Align track spacing taper when connecting two spread double ends
+- T-5399 [P1] {L:track-rework} Align track spacing taper when connecting two spread double ends (taking, 2026-12-03, agent spread-double-taper)
   - Context: Anita (12-03, on 8800 37e5638d, artifacts/trainworld/t5399-spread-to-spread-double.png): connecting a spread double-track station end to another spread double-track station end fails to align at the ends (T-5343 works for most cases but fails spread-double to spread-double).
   - Goal: A track piece connecting two spread/wide ends aligns cleanly with both existing rail pairs in preview and placed track.
   - Other: artifacts/trainworld/t5399-spread-to-spread-double.png
-- T-5400 [P1] {L:track-rework} Keep track drawing anchored on clicked loose end
-  - Context: Anita (12-03, on 8800 37e5638d, artifacts/trainworld/t5400-{start-offset-jump,loose-end-jump}.png): clicking an outer track's loose end (or continuing from a newly drawn loose end) ignores the clicked loose end when aiming at a station platform, teleporting the preview start point sideways into empty space or bundle center.
-  - Goal: Drawing from any clicked track or loose end always anchors the route and preview at that exact clicked track end.
-  - Other: artifacts/trainworld/t5400-start-offset-jump.png, t5400-loose-end-jump.png
-- T-5401 [P1] {L:track-rework} Enforce invariant that track edits never move existing rails (taking, 2026-12-03, agent immutable-existing-rails)
-  - Context: REPEAT (Anita 12-03, on 8800 37e5638d, artifacts/trainworld/t5401-crossover-{before,after}.png): placing a crossover on a tapered 4-track piece between two spread stations shatters and moves all 4 existing rails. Additional track or crossover placement must NEVER move already-placed rails, visually or in sim, enforced by automated tests across every edit path.
+- T-5401 [P1] {L:track-rework} Enforce invariant that track edits never move existing rails
+  - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
+- T-5403 [P1] {L:track-rework} Persist TrackEase end tapers across save and reload (taking, 2026-12-03, agent persist-track-ease-save-resolve)
+  - Context: T-5401 stored split-invariant TrackEase geometry in memory (070c48f79), and T-5395 landed save invariants (6bce74581). Without persisting TrackEase in save.rs, tapered rails recompute from piece length and shift/kink on save and reload.
+  - Goal: Serialize and decode TrackEase cleanly in save.rs (backward-compatible with LEVEL 69 saves), with a save-reload invariant test proving tapered rails stay within 1 mm after reload.
+  - Other: notes/T-5401.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
@@ -757,6 +749,9 @@ Also T-1114's pipeline G (the nocar layer), in Code health.
 
 ## Someday
 Short fields; the full context is in each task's notes file.
+- T-5405 [P4] {L:timetables} Support regional Friday-Saturday weekend schedules
+  - Context: Player request noted by Anita (12-03) while reviewing Arabic localization: some regions observe Friday-Saturday weekends instead of Saturday-Sunday.
+  - Goal: Allow weekend schedule days to follow regional or player-selected Friday-Saturday weekends.
 
 ### Quick wins
 Judged 2026-10-26: under about 2 hours of agent work each, self-contained, no data rebuild. Grouped by the files they touch, so one agent can take a batch. None found in the sim's track code.
