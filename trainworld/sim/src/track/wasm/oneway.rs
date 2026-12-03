@@ -556,13 +556,27 @@ impl TrackApi {
     pub(super) fn way_lines(&mut self, mut ops: Vec<Op>, mut edges: Vec<u32>, planned: bool, keep: bool) -> Result<WayPlan, Issue> {
         let conns = self.way_conns(&ops);
         ops.extend(conns);
+        let station_nodes: Vec<u32> = ops
+            .iter()
+            .filter_map(|o| match o {
+                Op::Station { node, .. } => Some(*node),
+                _ => None,
+            })
+            .collect();
         let net = &self.w.net;
         let op = if ops.len() == 1 { ops.remove(0) } else { Op::Batch(ops) };
         let rail = |l: u32| net.line_ok(l) && !net.is_share(l) && net.line_bus.get(l as usize).map_or(true, |b| b.is_none()) && net.line_ferry.get(l as usize).map_or(true, |f| f.is_none());
-        // lines whose return run goes round other one-way track may now go round this
-        let mut hit: Vec<u32> = (0..net.line_count() as u32).filter(|&l| rail(l) && net.line_path(l).iter().any(|&p| edges.contains(&path_edge(p)))).collect();
         edges.sort_unstable();
-        hit.extend(net.back_watch(&edges).into_iter().filter(|&l| rail(l)));
+        // Scope strictly to rail lines that traverse an edited edge (forward or kept return) or stop at a station
+        // modified by this edit; never pull in unrelated lines across the network via `back_watch`.
+        let mut hit: Vec<u32> = (0..net.line_count() as u32)
+            .filter(|&l| {
+                rail(l)
+                    && (net.line_path(l).iter().any(|&p| edges.binary_search(&path_edge(p)).is_ok())
+                        || (!station_nodes.is_empty() && net.line_stops(l).iter().any(|s| station_nodes.contains(s))))
+            })
+            .collect();
+        hit.extend(net.back_over(&edges).into_iter().filter(|&l| rail(l)));
         hit.sort_unstable();
         hit.dedup();
         let lines: Vec<(u32, Vec<u32>, Vec<PathEntry>, bool, Vec<(u32, u8)>)> = hit.iter().map(|&l| (l, net.line_stops(l).to_vec(), net.line_path(l).to_vec(), net.line_runs_once(l), net.line_ones(l).to_vec())).collect();
@@ -604,6 +618,16 @@ impl TrackApi {
                     }
                     let tram = net.stops_tram(&stops) || net.stops_tram(bs) || net.path_tram(np);
                     return net.route_hops_t(bs, rules.for_run(1), tram).ok().map(|bp| (bs.clone(), bp));
+                }
+                if *np == path {
+                    // Keep an existing return run that is still valid on the edited track (e.g. relaxing one-way to
+                    // two-way) instead of diffing against a freshly-computed partner return.
+                    if let Some(kb) = net.kept_back(l) {
+                        return Some((kb.stops.clone(), kb.path.clone()));
+                    }
+                    if net.line_exact.get(l as usize).copied().unwrap_or(false) && !net.line_exact_stops[l as usize][1].is_empty() {
+                        return net.back_run(l);
+                    }
                 }
                 net.back_run_with(&stops, np, rules, net.line_picks(l))
             };
@@ -655,7 +679,7 @@ impl TrackApi {
                 }
             }
             let moved = match &new {
-                Some(np) => *np != path || (!once && back_after(np).map(|b| b.1) != was[k]),
+                Some(np) => *np != path || (!once && was[k].is_some() && back_after(np).map(|b| b.1) != was[k]),
                 None => true,
             };
             if moved {

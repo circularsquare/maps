@@ -380,3 +380,67 @@ fn t5193_one_way_branch_tier_and_refusal() {
     assert_ne!(a.add_stop(l, e), 0, "adding east station should be refused");
     assert_eq!(a.issue_kinds(), "OneWayReach");
 }
+
+/// T-5356: toggling one-way or two-way on a spur never warns about unrelated lines elsewhere in the network
+/// (even when those lines stop at one-way platforms or keep a routed return that `back_watch` tracks).
+#[test]
+fn t5356_oneway_effects_ignores_unrelated_lines() {
+    let mut a = api();
+    // Northwest corridor with a one-way loop (gives `l_nw` both `way_beside` and a kept `line_back`).
+    let [s0, _, pa, pb, _, t] = loop_past(&mut a);
+    let l_nw = line(&mut a.w, &[s0, pa, pb, t], [8.0, 4.0, 2.0]);
+    assert!(a.w.net.way_beside(l_nw) && a.w.net.line_back[l_nw as usize].is_some());
+    // Separate southwest spur (like Kadaka tee), unused by `l_nw`.
+    let sw_a = node(&mut a.w, -5000.0, -5000.0, 0);
+    let sw_b = node(&mut a.w, -4000.0, -5000.0, 0);
+    let e_spur = edge(&mut a.w, sw_a, sw_b, &[], 0).unwrap();
+    {
+        let mut d = a.w.net.edge_data(e_spur).unwrap();
+        d.tracks = crate::track::tracks::Tracks::new(1);
+        a.w.apply(Op::Edge { id: e_spur, data: Some(d) }).unwrap();
+    }
+    let nw_before = (a.w.net.line_path(l_nw).to_vec(), a.w.net.line_back[l_nw as usize].clone());
+    assert!(a.oneway_effects(e_spur, 1).is_empty(), "unrelated line must not be warned on one-way");
+    assert_eq!(a.set_edge_oneway(e_spur, 1), 0, "{}", a.issues());
+    assert!(a.oneway_effects(e_spur, 3).is_empty(), "unrelated line must not be warned on two-way (pin)");
+    assert!(a.oneway_effects(e_spur, 0).is_empty(), "unrelated line must not be warned on two-way (auto)");
+    assert_eq!(a.set_edge_oneway(e_spur, 3), 0, "{}", a.issues());
+    assert_eq!((a.w.net.line_path(l_nw).to_vec(), a.w.net.line_back[l_nw as usize].clone()), nw_before);
+}
+
+/// T-5356: relaxing a track from one-way to two-way does not warn or force-reroute lines using it,
+/// while restricting a track against a line's return run still warns as before.
+#[test]
+fn t5356_relaxing_oneway_to_twoway_does_not_warn_or_reroute() {
+    let (mut a, n, e) = triangle();
+    let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
+    // Restricting two-way -> one-way forces l's return off e[0], so it still warns.
+    assert_eq!(a.oneway_effects(e[0], 1), vec![l as f64, 1.0, 0.0]);
+    assert_eq!(a.set_edge_oneway(e[0], 1), 0, "{}", a.issues());
+    assert!(a.w.net.line_back[l as usize].is_some(), "return now goes round C");
+    let fwd_before = a.w.net.line_path(l).to_vec();
+    // Relaxing one-way -> two-way (pinned or auto) must not warn or force-reroute l.
+    assert!(a.oneway_effects(e[0], 3).is_empty(), "relaxing to pinned two-way should not warn");
+    assert!(a.oneway_effects(e[0], 0).is_empty(), "relaxing to auto two-way should not warn");
+    assert_eq!(a.set_edge_oneway(e[0], 3), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_path(l), fwd_before.as_slice());
+    assert!(!a.w.net.line_broken[l as usize]);
+}
+
+/// T-5356: relaxing a bundle track from one-way to two-way (`track_way_effects`) does not warn.
+#[test]
+fn t5356_relaxing_bundle_track_to_twoway_does_not_warn() {
+    let (mut a, n, e) = triangle();
+    // Make e[0] double track (slot 0 AB, slot 1 BA), then flip slot 1 to AB so l's return goes round C.
+    let mut d = a.w.net.edge_data(e[0]).unwrap();
+    d.tracks = crate::track::tracks::Tracks::new(2);
+    a.w.apply(Op::Edge { id: e[0], data: Some(d) }).unwrap();
+    let l = line(&mut a.w, &[n[0], n[1]], [8.0, 4.0, 2.0]);
+    let ba_slot = a.w.net.slot_ways(e[0]).iter().position(|&w| w == crate::track::compile::WAY_BA).unwrap() as u8;
+    assert_eq!(a.track_way_effects(&[e[0]], &[ba_slot], &[crate::track::compile::WAY_AB]), vec![l as f64, 1.0, 0.0]);
+    assert_eq!(a.set_tracks_way(&[e[0]], &[ba_slot], &[crate::track::compile::WAY_AB]), 0, "{}", a.issues());
+    assert!(a.w.net.line_back[l as usize].is_some());
+    assert!(a.track_way_effects(&[e[0]], &[ba_slot], &[3]).is_empty(), "relaxing bundle slot to two-way should not warn");
+    assert_eq!(a.set_tracks_way(&[e[0]], &[ba_slot], &[3]), 0, "{}", a.issues());
+    assert!(!a.w.net.line_broken[l as usize]);
+}
