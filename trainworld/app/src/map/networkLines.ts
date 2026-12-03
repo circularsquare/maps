@@ -497,6 +497,30 @@ function bandPoints(dr: LanePoints, reverse: boolean, b: BandProfile, entry: num
   return { pts: same ? p : out.subarray(0, np * 3), lane: typeof dr.lane === "number" && same ? dr.lane : lane.subarray(0, np), band: band.subarray(0, np * 3), ease: ease.subarray(0, ne) };
 }
 
+/** T-5262: for `bandPoints`, which track of piece `ec` (`len` m as drawn) a line's points drawn off its unshifted centre
+ * line are on: `own` track `t`, or a lone single track or a double's middle; `lo` a lead's offsets (`leadLane`) */
+export function trackShift(ec: Pick<EdgeEntry, "pts" | "offs" | "spread" | "eases" | "held">, len: number, own: boolean, t: number | undefined, lo?: readonly number[] | null): Parameters<typeof bandPoints>[4] {
+  const offs = lo ?? ec.offs;
+  const ti = own && t !== undefined ? t : offs.length === 3 ? 0 : offs.length === 6 ? -1 : -2;
+  if (ti < -1) return undefined;
+  return { offs, t: ti, len, spread: ec.spread, eases: ec.eases, centre: !own && offs.length === 3 && ec.held ? ec.pts : undefined };
+}
+
+/** a band profile of one entry with no knots: no shift, a line's width */
+const NO_BAND: BandProfile = Float32Array.of(1, 0, 0);
+
+/**
+ * T-5265: a line's points on a piece as `bandPoints` gives them, or null where there is nothing to move: its band where it
+ * shares track (`prof`, entry `entry`), and wherever `dr` is drawn off its piece's centre line (`track`) its metres back
+ * to that line, whether or not it shares track. Until double track's tracks part, a line is one stroke on its ribbon's
+ * middle on every shape of piece: on one track of a bundle or of a crossover section, on one rail of a double, on a
+ * crossover's S, as on a double drawn as one stroke, so it never widens by its tracks' spacing.
+ */
+export function linePoints(dr: LanePoints, reverse: boolean, prof: BandProfile | null, entry: number, track?: Parameters<typeof bandPoints>[4]): ReturnType<typeof bandPoints> | null {
+  if (!prof && !track) return null;
+  return bandPoints(dr, reverse, prof ?? NO_BAND, prof ? entry : 0, track);
+}
+
 /**
  * T-4037: a line's points on a piece (x, y, z triples, a to b), with their lanes (per point, or one value), band triples
  * per point and ease per segment (`bandPoints`), cut to the stretch from `w0` to `w1` of the way along (`ClockLine.windows`):
@@ -819,16 +843,14 @@ function makeSamples(c: LineEntry, path: readonly number[], lens: number[], coun
       const p = path[j], ec = trk.piece(p >> 1), t0 = trk.t0s[j];
       if (!ec?.more?.length || t0 === undefined || t0 > ec.more.length) continue;
       const t1 = trk.t1s?.[j] ?? t0, dl = trk.len(p >> 1, ec.pts), rev = (p & 1) === 1, sgn = rev ? -1 : 1;
-      // (a band takes the train over only where its samples have one: a return run's entry with no band stays on its track)
-      const banded = (!!B0 && (bandOf ? bandOf(j) : j) >= 0) || !!B1;
       const wa = winFrom(wins, j), ww = winTo(wins, j) - wa, w0 = rev ? 1 - wa - ww : wa;
       for (let k = ks[j]; k < ks[j + 1]; k++) {
         const along = w0 + ww * (len > 0 ? Math.max(0, Math.min(1, 1 - (endT - k * step) / len)) : 0), s = (rev ? 1 - along : along) * dl;
         track ??= new Float32Array(count * 4);
         track[k * 4] = sgn * offsetAlong(ec.offs, t0, s, dl, ec.spread, ec.eases);
         track[k * 4 + 1] = t1 <= ec.more.length ? sgn * offsetAlong(ec.offs, t1, s, dl, ec.spread, ec.eases) : track[k * 4];
-        // (its line's band, where it has one, takes it over as the ribbons fold together zoomed out)
-        track[k * 4 + 2] = banded ? 1 : 0;
+        // (folded onto its ribbon's middle zoomed out as its line's stroke is, banded or not: `linePoints`)
+        track[k * 4 + 2] = 1;
         lane[k] = 0;
       }
     }
@@ -1337,14 +1359,24 @@ export function buildLines(
         | (l.tram && tramEdge.has(e) ? F_TRAM : 0)
         | (splitEdge.has(e) ? F_SPLIT : 0)
         | ((edgeEnds.get(e)?.tracks ?? 0) >= 2 || isCrossoverEdge(e) ? F_MEMBER : 0);
-      /** T-5262: drawn lateral offset descriptor for `bandPoints` whenever `dr.lpts` is shifted off its piece's unshifted centreline. */
       const trackShiftOf = (e: number, dr: LanePoints, own: boolean, t: number | undefined, lo: readonly number[] | null | undefined) => {
         const ec = edgesSeen.get(e);
-        if (!ec || dr.lpts === ec.pts) return undefined;
-        const offs = lo ?? ec.offs;
-        const ti = own && t !== undefined ? t : offs.length === 3 ? 0 : offs.length === 6 ? -1 : -2;
-        if (ti < -1) return undefined;
-        return { offs, t: ti, len: drawnLen(e, ec.pts), spread: ec.spread, eases: ec.eases, centre: !own && offs.length === 3 && ec.held ? ec.pts : undefined };
+        return ec && dr.lpts !== ec.pts ? trackShift(ec, drawnLen(e, ec.pts), own, t, lo) : undefined;
+      };
+      /** one stroke of the line along `dr` on piece `e` (window w0..w1), through `linePoints`: `prof`'s entry `entry` where
+       * it shares track; `own`, `t`, `lead` which of the piece's tracks `dr` is (`trackShiftOf`); the next distance */
+      const addAlong = (e: number, dr: LanePoints, own: boolean, t: number | undefined, lead: readonly number[] | null | undefined, rev: boolean, prof: BandProfile | null, entry: number, w0: number, w1: number, flags: number, at: number, stretchOf: number): number => {
+        const bp = dr.lpts.length >= 6 ? linePoints(dr, rev, prof, entry, trackShiftOf(e, dr, own, t, lead)) : null;
+        if (!bp) {
+          const wp = windowPoints(dr.lpts, dr.lane, w0, w1);
+          return lines.add(wp.pts, drawId, e, flags, rev, at, stretchOf, wp.lane);
+        }
+        // T-3158: a line alone on single track keeps a line's width; a ribbon beside it (a flyover's leg by
+        // its main) only moves it sideways, as its return leg, which has no band, is drawn; T-4034: and alone
+        // on a piece drawn track by track. T-5235: crossovers sit inside the bundle's ribbon, so keep ribbon width.
+        if (((edgeEnds.get(e)?.tracks === 1 && !isCrossoverEdge(e)) || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
+        const wp = windowPoints(bp.pts, bp.lane, w0, w1, bp.band, bp.ease);
+        return lines.add(wp.pts, drawId, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease);
       };
       /** plan entry `k`'s stroke along `dr`, its piece's points or (T-4034, `own`) track `t` of a piece drawn track by
        * track; `at` its distance along; the next distance */
@@ -1356,18 +1388,7 @@ export function buildLines(
           if (k === lastK && te1) (w0 -= te1.extLo), (w1 += te1.extHi);
         }
         const served = k >= runStart && k < runEnd;
-        const flags = lineFlags(e, served);
-        if (band && served && dr.lpts.length >= 6) {
-          const bp = bandPoints(dr, (p & 1) === 1, band, k - runStart, trackShiftOf(e, dr, own, t, lo));
-          // T-3158: a line alone on single track keeps a line's width; a ribbon beside it (a flyover's leg by
-          // its main) only moves it sideways, as its return leg, which has no band, is drawn; T-4034: and alone
-          // on a piece drawn track by track. T-5235: crossovers sit inside the bundle's ribbon, so keep ribbon width.
-          if (((edgeEnds.get(e)?.tracks === 1 && !isCrossoverEdge(e)) || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
-          const wp = windowPoints(bp.pts, bp.lane, w0, w1, bp.band, bp.ease);
-          return lines.add(wp.pts, drawId, e, flags, (p & 1) === 1, at, stretchOf, wp.lane, wp.band, wp.ease);
-        }
-        const wp = windowPoints(dr.lpts, dr.lane, w0, w1);
-        return lines.add(wp.pts, drawId, e, flags, (p & 1) === 1, at, stretchOf, wp.lane);
+        return addAlong(e, dr, own, t, lo, (p & 1) === 1, band && served ? band : null, k - runStart, w0, w1, lineFlags(e, served), at, stretchOf);
       };
       // T-5349: track-exact coverage emitted so far per `(piece, track)` so return-run emission never drops
       // uncovered windows or partner tracks when `sideLane` drew only one rail of a double-track piece.
@@ -1486,16 +1507,8 @@ export function buildLines(
       // T-3117 / T-4814: track only the return run takes (a flyover's other leg, a one-way loop, or another track of a
       // by-track piece), its stretch counted from the far end, banded on its own legs with `backBand`
       const addBackEntry = (j: number, dr: LanePoints, own: boolean, t: number | undefined, at: number, stretchOf: number, lo: number, hi: number, leadOff?: readonly number[] | null): number => {
-        const p = backPath[j], e = p >> 1, rev = (p & 1) === 1;
-        const flags = lineFlags(e, true);
-        if (backBand && dr.lpts.length >= 6) {
-          const bp = bandPoints(dr, rev, backBand, j, trackShiftOf(e, dr, own, t, leadOff));
-          if (((edgeEnds.get(e)?.tracks === 1 && !isCrossoverEdge(e)) || own) && (bands.order.get(e)?.length ?? 0) < 2) for (let q = 1; q < bp.band.length; q += 3) bp.band[q] = 0;
-          const wp = windowPoints(bp.pts, bp.lane, lo, hi, bp.band, bp.ease);
-          return lines.add(wp.pts, drawId, e, flags, rev, at, stretchOf, wp.lane, wp.band, wp.ease);
-        }
-        const wp = lo > 0 || hi < 1 ? windowPoints(dr.lpts, dr.lane, lo, hi) : { pts: dr.lpts, lane: dr.lane };
-        return lines.add(wp.pts, drawId, e, flags, rev, at, stretchOf, wp.lane);
+        const p = backPath[j], e = p >> 1;
+        return addAlong(e, dr, own, t, leadOff, (p & 1) === 1, backBand, j, lo, hi, lineFlags(e, true), at, stretchOf);
       };
       const backStroke = backPath.map(() => -1), backCut: (EntryCuts | null)[] = backPath.map(() => null);
       if (backPath.length) {
@@ -1633,8 +1646,7 @@ export function buildLines(
             const flags = lineFlags(e, true), rev = dir === 1;
             const stOf = Math.max(0, Math.min(lastStretch, rows[i + 5]));
             for (const [glo, ghi] of gaps) {
-              const wp = glo > 0 || ghi < 1 ? windowPoints(dr.lpts, dr.lane, glo, ghi) : { pts: dr.lpts, lane: dr.lane };
-              d = lines.add(wp.pts, drawId, e, flags, rev, d, stOf, wp.lane);
+              d = addAlong(e, dr, !!own, tr, lo, rev, null, 0, glo, ghi, flags, d, stOf);
               recordEmitted(e, !!own || !!ec.more?.length, tr, glo, ghi);
             }
           }

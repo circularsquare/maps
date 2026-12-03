@@ -162,7 +162,9 @@ has no hover of its own; the track tool's tag names the class and its factor [T-
   and its trains are on the track its path names (T-4034, `TrackApi::line_path_tracks`, `line_back_tracks`): the
   ribbon along that track's stroke (and along its return run's track, where that is another), the trains off the
   centre line by that track's offset at true scale (`sampleTrack`, the train shader's `trackPx`, `pointAt` for
-  picking), whatever side trains keep to. So each leg
+  picking), whatever side trains keep to; zoomed out, while the Line view's bands are on (zoom 16 and out), the ribbon
+  and its trains fold back onto the piece's centre line, banded or not (T-5265 `linePoints`), so a line on a bundle,
+  a crossover section or one rail of a double is one line wide, as on double track. So each leg
   carries on from its own track of the double. A one-way leg's arrows keep clear of
   junctions as of stations, and of every mark on the track (ramps, flat crossings and junctions,
   unusable one-way track, T-3189): one that would sit on one is skipped. A line is drawn on the track its return run takes too, where that is
