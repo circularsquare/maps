@@ -1,20 +1,25 @@
-"""Hourly watchdog for the trainworld orchestrator (T-4582; Anita 2026-11-28: "maybe hourly").
+"""Hourly watchdog for the trainworld orchestrator (T-4582, T-5308; Anita 2026-11-28: "maybe hourly").
 
     venv\Scripts\pythonw.exe trainworld/tools/ops/orch_watchdog.py [--dry-run] [--now ISO] [--handoff F] [--board F]
-                             [--projects DIR ...] [--state F]
+                             [--projects DIR ...] [--agy-brain DIR] [--reports DIR] [--tw-root DIR] [--state F]
 
 Run by the Windows scheduled task "trainworld orchestrator watchdog" (pythonw: no window). Reads the Orchestrator
-line of notes/handoff.md, finds that session's transcript, and starts a successor with next_orchestrator.py when
-the session is stalled:
-  (a) its last assistant entry is an API error naming a usage or spend limit -> successor on the OTHER account;
-  (b) neither its transcript nor its subagents' transcripts were written for 60 minutes while notes/board-live.json
-      lists agents -> successor on the SAME account.
-It skips (stamping why in the state file) when the target account's newest main transcript ends in a limit error
-whose reset time has not passed (no parseable time: out for 5 hours), or when it already started one in the last
-3 hours. On a stall it writes a "Stalled:" line under the Orchestrator line of handoff.md and in handoff-log.md.
-A run that is not a stall writes only the one-line stamp in %TEMP%\claude-orchestrator\watchdog.json.
+line of notes/handoff.md, finds that session's transcript, and starts a successor when the session is stalled:
+  Claude orchestrator (next_orchestrator.py):
+    (a) its last assistant entry is an API error naming a usage or spend limit -> successor on the OTHER account;
+    (b) neither its transcript nor its subagents' transcripts were written for 60 minutes while notes/board-live.json
+        lists agents -> successor on the SAME account.
+  Antigravity / Gemini orchestrator (gemini-orch; next_gemini_orch.py trainworld):
+    (a) its transcript ends in an unanswered/waiting tool call (e.g. hung BypassSandbox modal) for >=15 minutes;
+    (b) its transcript was unwritten for >=25 minutes while agents, unread reports, or landings are active.
+It skips (stamping why in the state file) when the target Claude account's newest main transcript ends in a limit error
+whose reset time has not passed (no parseable time: out for 5 hours), or when it already started one for this session
+or within the last 3 hours. On a stall it writes a "Stalled:" line under the Orchestrator line of handoff.md and in
+handoff-log.md. A run that is not a stall writes only the one-line stamp in %TEMP%\claude-orchestrator\watchdog.json.
 Switch off: schtasks /Change /TN "trainworld orchestrator watchdog" /DISABLE  (on again: /ENABLE).
 """
+from __future__ import annotations
+
 import argparse
 import datetime as dt
 import glob
@@ -28,16 +33,24 @@ from pathlib import Path
 
 MAPS = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(MAPS))
+sys.path.insert(0, str(MAPS / "trainworld" / "pipeline"))
 import claude2  # noqa: E402
+import shared_lock  # noqa: E402
 
 QUIET_MIN = 60
+AGY_QUIET_MIN = 25
+AGY_TOOL_HANG_MIN = 15
 MIN_GAP_H = 3
 OUT_DEFAULT_H = 5
 UTC = dt.timezone.utc
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LIMIT_RE = re.compile(r"(usage|spend) limit|hit your[^.]*limit|reached your[^.]*limit", re.I)
 RESET_RE = re.compile(r"resets\s+(?:(\w{3,9})\s+(\d{1,2}),?\s*)?(?:at\s*)?(\d{1,2})(?::(\d\d))?\s*(am|pm)"
                       r"(?:\s*\(([^)]+)\))?", re.I)
 MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
+AGY_WAITING_STATUSES = {"PENDING", "WAITING", "WAITING_FOR_USER", "NEEDS_APPROVAL", "AWAITING_APPROVAL"}
+AGY_NON_RESULT_TYPES = {"USER_INPUT", "PLANNER_RESPONSE", "SYSTEM_MESSAGE"}
+AGY_DETAIL_KEYS = ("CommandLine", "command", "Path", "path", "TargetFile", "AbsolutePath", "Url", "toolSummary")
 
 
 def say(*a):
@@ -142,7 +155,176 @@ def newest_write(path):
     return dt.datetime.fromtimestamp(max(os.path.getmtime(f) for f in files), UTC)
 
 
-def main():
+def find_agy_transcript(sid, brain_dir):
+    """Path to Antigravity's transcript.jsonl for <sid>, or None."""
+    root = Path(brain_dir)
+    direct = root / sid / ".system_generated" / "logs" / "transcript.jsonl"
+    if direct.is_file():
+        return str(direct)
+    if len(sid) >= 8:
+        hits = glob.glob(str(root / f"{sid}*" / ".system_generated" / "logs" / "transcript.jsonl"))
+        if hits:
+            return max(hits, key=os.path.getmtime)
+    return None
+
+
+def _unwrap_arg(val):
+    if isinstance(val, str):
+        s = val.strip()
+        if len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+            try:
+                decoded = json.loads(s)
+                if isinstance(decoded, str):
+                    return decoded
+            except ValueError:
+                pass
+        return s
+    return val
+
+
+def _is_truthy(val):
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, str):
+        return val.strip().strip('"').lower() in ("true", "1", "yes")
+    return bool(val)
+
+
+def describe_tool_call(tc):
+    """One-line summary of an Antigravity tool call or waiting step for the Stalled: line."""
+    if not isinstance(tc, dict):
+        return "unknown"
+    name = tc.get("name") or tc.get("tool") or tc.get("type") or "unknown"
+    args = tc.get("args") if "args" in tc else tc.get("arguments")
+    if isinstance(args, str):
+        try:
+            args = json.loads(args)
+        except ValueError:
+            args = None
+    src = args if isinstance(args, dict) else tc
+    bypass = _is_truthy(src.get("BypassSandbox")) if isinstance(src, dict) else False
+    detail = ""
+    if isinstance(src, dict):
+        for k in AGY_DETAIL_KEYS:
+            v = src.get(k)
+            if v is not None and str(v).strip():
+                detail = " ".join(str(_unwrap_arg(v)).split())
+                break
+    if len(detail) > 120:
+        detail = detail[:117] + "..."
+    label = f"{name} (BypassSandbox)" if bypass else str(name)
+    return f"{label}: {detail}" if detail else label
+
+
+def _entry_ts(entry, fallback_path):
+    for key in ("created_at", "timestamp", "updated_at"):
+        val = entry.get(key)
+        if isinstance(val, str) and val:
+            try:
+                return parse_ts(val)
+            except ValueError:
+                pass
+    return dt.datetime.fromtimestamp(os.path.getmtime(fallback_path), UTC)
+
+
+def unanswered_tool_call(path):
+    """(timestamp, description) when the Antigravity transcript ends in an unanswered/waiting tool call, else None."""
+    size = os.path.getsize(path)
+    if size == 0:
+        return None
+    entries = []
+    with open(path, "rb") as f:
+        for tail in (262144, 4194304, size):
+            f.seek(max(0, size - tail))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+            entries = []
+            for ln in lines:
+                ln = ln.strip()
+                if not ln:
+                    continue
+                try:
+                    e = json.loads(ln)
+                except ValueError:
+                    continue  # a cut first line
+                if isinstance(e, dict):
+                    entries.append(e)
+            has_anchor = any((e.get("type") or "").upper() in ("PLANNER_RESPONSE", "USER_INPUT") for e in entries)
+            if has_anchor or tail >= size:
+                break
+    if not entries:
+        return None
+
+    planner_idx = None
+    for i in range(len(entries) - 1, -1, -1):
+        t = (entries[i].get("type") or "").upper()
+        if t == "PLANNER_RESPONSE":
+            planner_idx = i
+            break
+        if t == "USER_INPUT":
+            break
+
+    if planner_idx is not None:
+        planner = entries[planner_idx]
+        tcs = planner.get("tool_calls") or []
+        if tcs:
+            answered = 0
+            for e in entries[planner_idx + 1:]:
+                t = (e.get("type") or "").upper()
+                if t in AGY_NON_RESULT_TYPES:
+                    continue
+                st = (e.get("status") or "").upper()
+                if st in AGY_WAITING_STATUSES:
+                    tc = tcs[answered] if answered < len(tcs) else e
+                    return _entry_ts(e, path), describe_tool_call(tc)
+                answered += 1
+            if answered < len(tcs):
+                return _entry_ts(planner, path), describe_tool_call(tcs[answered])
+
+    last = entries[-1]
+    if (last.get("status") or "").upper() in AGY_WAITING_STATUSES:
+        return _entry_ts(last, path), describe_tool_call(last)
+    return None
+
+
+def agy_active_work(board_path, reports_dir, tw_root):
+    """List of active work labels (agents, unread reports, landings/builds) for the Antigravity quiet check."""
+    active = []
+    try:
+        board = json.load(open(board_path, encoding="utf-8"))
+    except (OSError, ValueError):
+        board = {}
+    agents = board.get("agents") or []
+    if agents:
+        active.append(f"{len(agents)} {'agent' if len(agents) == 1 else 'agents'}")
+    runs = board.get("runs") or []
+    if runs:
+        active.append(f"{len(runs)} {'run' if len(runs) == 1 else 'runs'}")
+    unread = glob.glob(os.path.join(reports_dir, "r-*.json")) if reports_dir else []
+    if unread:
+        active.append(f"{len(unread)} unread {'report' if len(unread) == 1 else 'reports'}")
+    if tw_root:
+        busy = shared_lock.app_busy(tw_root)
+        if busy:
+            active.append("WASM rebuild" if "WASM" in busy else "landing")
+        elif shared_lock.lock_file_live(Path(tw_root) / "data/work/snapbuild.lock"):
+            active.append("8800 build")
+    return active
+
+
+def _insert_stalled_line(handoff_path, log_path, hand, match_start, sid, line):
+    if f"Stalled: session {sid}," in hand:
+        return
+    eol = hand.find("\n", match_start)
+    if eol == -1:
+        updated = hand + "\n" + line + "\n"
+    else:
+        updated = hand[:eol + 1] + line + "\n" + hand[eol + 1:]
+    Path(handoff_path).write_text(updated, encoding="utf-8")
+    with open(log_path, "a", encoding="utf-8") as f:
+        f.write("\n" + line + "\n")
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--now", help="ISO time to act as (tests)")
@@ -150,8 +332,14 @@ def main():
     ap.add_argument("--board", default=str(MAPS / "trainworld/notes/board-live.json"))
     ap.add_argument("--log", default=str(MAPS / "trainworld/notes/handoff-log.md"))
     ap.add_argument("--projects", action="append", help="projects folders (default: every account's)")
+    ap.add_argument("--agy-brain", default=str(Path.home() / ".gemini" / "antigravity" / "brain"),
+                    help="Antigravity brain folder (default: ~/.gemini/antigravity/brain)")
+    ap.add_argument("--reports", default=str(MAPS / "trainworld/notes/agent-reports"),
+                    help="unread agent-reports folder")
+    ap.add_argument("--tw-root", default=str(MAPS / "trainworld"),
+                    help="trainworld root for landing.lock / wasm-rebuild checks")
     ap.add_argument("--state", default=os.path.join(tempfile.gettempdir(), "claude-orchestrator", "watchdog.json"))
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     now = parse_ts(a.now) if a.now else dt.datetime.now(UTC)
     proj_dirs = a.projects or claude2.project_dirs()
     try:
@@ -166,28 +354,48 @@ def main():
             os.makedirs(os.path.dirname(a.state), exist_ok=True)
             with open(a.state, "w") as f:
                 json.dump(state, f)
+        return state["last_run"]
 
     hand = Path(a.handoff).read_text(encoding="utf-8")
-    m = re.search(r"^Orchestrator: session (\S+?),(?: name (\S+?),)?(?: account (\d))?", hand, re.M)
+    m = re.search(r"^Orchestrator:\s+session\s+([^\s,]+)(?:,\s*name\s+([^\s,]+))?(?:,\s*account\s+(\d))?", hand, re.M)
     if not m:
         return stamp("ok: no Orchestrator line")
     sid, name = m.group(1), m.group(2) or "?"
-    path, acct = find_transcript(sid, proj_dirs)
-    if not path:
-        return stamp(f"ok: no transcript for {sid}")
+    eol = hand.find("\n", m.start())
+    orch_line = hand[m.start():(eol if eol != -1 else len(hand))]
+    is_gemini = "gemini" in name.lower() or "gemini-orch" in orch_line.lower()
 
     reason = None
-    le = limit_error(path)
-    if le:
-        reason, target = f"hit its usage limit on account {acct}", 3 - acct if acct in (1, 2) else 1
+    target = None
+    if is_gemini:
+        path = find_agy_transcript(sid, a.agy_brain)
+        if not path:
+            return stamp(f"ok: no antigravity transcript for {sid}")
+        hung = unanswered_tool_call(path)
+        if hung:
+            hung_min = (now - hung[0]).total_seconds() / 60
+            if hung_min >= AGY_TOOL_HANG_MIN:
+                reason = f"unanswered tool call for {int(hung_min)} minutes: {hung[1]}"
+        if not reason:
+            quiet = (now - dt.datetime.fromtimestamp(os.path.getmtime(path), UTC)).total_seconds() / 60
+            active = agy_active_work(a.board, a.reports, a.tw_root)
+            if active and quiet >= AGY_QUIET_MIN:
+                reason = f"quiet for {int(quiet)} minutes with {', '.join(active)} active"
     else:
-        try:
-            agents = json.load(open(a.board)).get("agents") or []
-        except (OSError, ValueError):
-            agents = []
-        quiet = (now - newest_write(path)).total_seconds() / 60
-        if agents and quiet >= QUIET_MIN:
-            reason, target = f"quiet for {int(quiet)} minutes with {len(agents)} agents listed", acct
+        path, acct = find_transcript(sid, proj_dirs)
+        if not path:
+            return stamp(f"ok: no transcript for {sid}")
+        le = limit_error(path)
+        if le:
+            reason, target = f"hit its usage limit on account {acct}", 3 - acct if acct in (1, 2) else 1
+        else:
+            try:
+                agents = json.load(open(a.board)).get("agents") or []
+            except (OSError, ValueError):
+                agents = []
+            quiet = (now - newest_write(path)).total_seconds() / 60
+            if agents and quiet >= QUIET_MIN:
+                reason, target = f"quiet for {int(quiet)} minutes with {len(agents)} agents listed", acct
     if not reason:
         return stamp("ok")
 
@@ -197,32 +405,35 @@ def main():
         since = (now - parse_ts(state["last_start"])).total_seconds() / 3600
         if since < MIN_GAP_H:
             return stamp(f"stalled ({reason}); skipped, last start {since:.1f} h ago")
-    tpd = account_dir_for(target, proj_dirs)
-    nm = newest_main(tpd) if tpd else None
-    tl = limit_error(nm) if nm else None
-    if tl:
-        until = reset_time(*tl)
-        if until > now:
-            return stamp(f"stalled ({reason}); skipped, account {target} is out until {until:%Y-%m-%d %H:%M}Z")
+    if not is_gemini:
+        tpd = account_dir_for(target, proj_dirs)
+        nm = newest_main(tpd) if tpd else None
+        tl = limit_error(nm) if nm else None
+        if tl:
+            until = reset_time(*tl)
+            if until > now:
+                return stamp(f"stalled ({reason}); skipped, account {target} is out until {until:%Y-%m-%d %H:%M}Z")
 
     seen = f"{now:%Y-%m-%d %H:%M} UTC"
     line = f"Stalled: session {sid}, name {name}, {reason}, seen {seen} by the watchdog"
-    cmd = [str(MAPS / "venv/Scripts/python.exe"), str(MAPS / "trainworld/tools/ops/next_orchestrator.py"),
-           "trainworld", "--advisor", "fable", "--account", str(target)] + (["--dry-run"] if a.dry_run else [])
+    if is_gemini:
+        cmd = [str(MAPS / "venv/Scripts/python.exe"), str(MAPS / "trainworld/tools/ops/next_gemini_orch.py"),
+               "trainworld"] + (["--dry-run"] if a.dry_run else [])
+    else:
+        cmd = [str(MAPS / "venv/Scripts/python.exe"), str(MAPS / "trainworld/tools/ops/next_orchestrator.py"),
+               "trainworld", "--advisor", "fable", "--account", str(target)] + (["--dry-run"] if a.dry_run else [])
     if a.dry_run:
         say("would write:", line)
         say("would run:", " ".join(cmd))
         return stamp(f"dry run: stalled ({reason})")
-    if f"Stalled: session {sid}," not in hand:
-        eol = hand.index("\n", m.start())
-        Path(a.handoff).write_text(hand[:eol + 1] + line + "\n" + hand[eol + 1:], encoding="utf-8")
-        with open(a.log, "a", encoding="utf-8") as f:
-            f.write("\n" + line + "\n")
-    r = subprocess.run(cmd, cwd=str(MAPS), capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    _insert_stalled_line(a.handoff, a.log, hand, m.start(), sid, line)
+    r = subprocess.run(cmd, cwd=str(MAPS), capture_output=True, text=True, creationflags=CREATE_NO_WINDOW)
     if r.returncode:
         return stamp(f"stalled ({reason}); start failed: {(r.stdout + r.stderr).strip()[-200:]}")
     state["last_start"], state["started_for"] = f"{now:%Y-%m-%dT%H:%M:%S}Z", sid
-    stamp(f"started a successor on account {target} for {sid}")
+    if is_gemini:
+        return stamp(f"started a Gemini successor for {sid}")
+    return stamp(f"started a successor on account {target} for {sid}")
 
 
 if __name__ == "__main__":

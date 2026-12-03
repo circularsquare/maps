@@ -4,21 +4,70 @@
 
 Calls the local Antigravity language server's `product.v1.ConversationService/CreateConversation`
 endpoint over HTTP+JSON using ANTIGRAVITY_LS_ADDRESS, ANTIGRAVITY_CSRF_TOKEN, and (if set)
-ANTIGRAVITY_PROJECT_ID.
+ANTIGRAVITY_PROJECT_ID (falling back to %TEMP%\\claude-orchestrator\\agy-ls.json when invoked
+outside an Antigravity shell, e.g. by orch_watchdog.py under Task Scheduler).
 
 Run it only after notes/handoff.md is current and `Previous:` is set to this session; the new
 Antigravity conversation takes over Orchestrator:, reads handoff.md, and runs handoff.py status.
 """
+from __future__ import annotations
+
 import argparse
 import json
 import os
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 MAPS = Path(os.path.abspath(__file__)).parents[3]
+DEFAULT_LS_STATE = Path(tempfile.gettempdir()) / "claude-orchestrator" / "agy-ls.json"
+
+
+def ls_state_path() -> Path:
+    override = os.environ.get("ANTIGRAVITY_LS_STATE", "").strip()
+    return Path(override) if override else DEFAULT_LS_STATE
+
+
+def load_ls_env(state_path: Path | None = None) -> tuple[str, str, str, bool]:
+    """Return (ls_address, csrf_token, project_id, from_env). Falls back to cached agy-ls.json when env is unset."""
+    ls_address = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+    csrf_token = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
+    project_id = os.environ.get("ANTIGRAVITY_PROJECT_ID", "").strip()
+    if ls_address and csrf_token:
+        return ls_address, csrf_token, project_id, True
+    p = state_path or ls_state_path()
+    try:
+        cached = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cached = {}
+    if isinstance(cached, dict):
+        ls_address = ls_address or str(cached.get("ls_address") or "").strip()
+        csrf_token = csrf_token or str(cached.get("csrf_token") or "").strip()
+        project_id = project_id or str(cached.get("project_id") or "").strip()
+    return ls_address, csrf_token, project_id, False
+
+
+def save_ls_env(ls_address: str, csrf_token: str, project_id: str, state_path: Path | None = None) -> None:
+    """Cache the current Antigravity LS endpoint so the out-of-band watchdog can reach CreateConversation."""
+    p = state_path or ls_state_path()
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+        tmp.write_text(
+            json.dumps({
+                "ls_address": ls_address,
+                "csrf_token": csrf_token,
+                "project_id": project_id,
+                "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }),
+            encoding="utf-8",
+        )
+        os.replace(tmp, p)
+    except OSError:
+        pass
 
 
 def build_prompt(project: str) -> str:
@@ -47,7 +96,7 @@ def build_payload(project: str, model: str, title: str, project_id: str) -> dict
     return payload
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Spawn a fresh Antigravity Gemini orchestrator conversation via ConversationService."
     )
@@ -59,7 +108,7 @@ def main() -> int:
     )
     ap.add_argument("--title", default="", help='Conversation title (default: "<project> orchestrator (<UTC stamp>)")')
     ap.add_argument("--dry-run", action="store_true", help="Print endpoint and JSON payload without calling the server")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     handoff = MAPS / args.project / "notes" / "handoff.md"
     if not handoff.exists():
@@ -69,9 +118,7 @@ def main() -> int:
     utc_stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     title = args.title or f"{args.project} orchestrator ({utc_stamp})"
 
-    ls_address = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
-    csrf_token = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
-    project_id = os.environ.get("ANTIGRAVITY_PROJECT_ID", "").strip()
+    ls_address, csrf_token, project_id, from_env = load_ls_env()
 
     host_display = ls_address if ls_address else "<ANTIGRAVITY_LS_ADDRESS unset>"
     url = f"http://{host_display}/product.v1.ConversationService/CreateConversation"
@@ -88,11 +135,13 @@ def main() -> int:
         return 0
 
     if not ls_address:
-        print("error: ANTIGRAVITY_LS_ADDRESS is not set (must run inside an Antigravity shell)", file=sys.stderr)
+        print("error: ANTIGRAVITY_LS_ADDRESS is not set (must run inside an Antigravity shell or have cached agy-ls.json)", file=sys.stderr)
         return 1
     if not csrf_token:
-        print("error: ANTIGRAVITY_CSRF_TOKEN is not set (must run inside an Antigravity shell)", file=sys.stderr)
+        print("error: ANTIGRAVITY_CSRF_TOKEN is not set (must run inside an Antigravity shell or have cached agy-ls.json)", file=sys.stderr)
         return 1
+    if from_env:
+        save_ls_env(ls_address, csrf_token, project_id)
 
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
