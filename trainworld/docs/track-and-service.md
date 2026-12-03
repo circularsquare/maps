@@ -563,7 +563,8 @@ Full design, numbers and sources: `notes/T-008.md`.
   record on every piece of each picked segment (through plain joints and stations into pieces of the same track
   count and kind, stopping at a junction, a crossover's end, a track end or another count or kind). No limit of the
   game's own (her 11-23 call, T-4085): the model holds 16 a piece (`tracks::MAX_TRACKS`, a path entry's 4-bit track
-  key), and past that it is refused as any track that does not fit. One undoable blueprint edit for the whole pick; a segment that cannot take one is skipped and named
+  key), and past that it is refused as any track that does not fit. A busway takes none; street tram track takes one
+  and stays street tram (Anita 12-03, T-5355). One undoable blueprint edit for the whole pick; a segment that cannot take one is skipped and named
   ("Added a track on {done} of {total} segments."). Its side: the one asked for (the track picture's +), else away
   from the nearest other track within 40 m of the first piece's middle, the left where neither side has any. Its
   way: the other way from the track beside it, so a double becomes A B A then A B A B (the running side's 4, its

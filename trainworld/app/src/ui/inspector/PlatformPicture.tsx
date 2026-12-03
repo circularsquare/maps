@@ -260,7 +260,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     // T-5229, T-5272: "+" controls only at the outermost top and bottom of the picture (at most 2, none between groups)
     const piece = g.station >= 0 && n > 0 ? g.rows[0].piece : -1;
     const edge = piece >= 0 ? w.edges.find((e) => e.id === piece) : undefined;
-    const canAddTrack = !!edge && edge.kind !== 4 && edge.kind !== 2;
+    const canAddTrack = !!edge && edge.kind !== 4;
     const upSide: -1 | 1 = (() => {
       if (!edge) return 1;
       const a = w.nodes.get(edge.a), b = w.nodes.get(edge.b);

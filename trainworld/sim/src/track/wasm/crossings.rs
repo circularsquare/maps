@@ -260,9 +260,8 @@ impl TrackApi {
         if n >= MAX_TRACKS {
             return Err(Issue::AddTrack { edge: e0, why: "NoFit" });
         }
-        // a busway takes none; nor street tram track, whose more tracks would leave the street (doubling up laid its
-        // pair as off-street tram track, T-3166), a call not made yet
-        if net.edge_kind[e0 as usize].is_busway() || net.edge_kind[e0 as usize] == TrackKind::StreetTram {
+        // a busway takes none; street tram track does, staying street tram (her 12-03 call, T-5355)
+        if net.edge_kind[e0 as usize].is_busway() {
             return Err(Issue::AddTrack { edge: e0, why: "NoFit" });
         }
         let ring = nodes.first() == nodes.last();
