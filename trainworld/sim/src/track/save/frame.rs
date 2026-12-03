@@ -1,18 +1,16 @@
 //! Re-expressing a save's network in another coordinate frame (`convert_frame`).
 
-use super::super::bus::keep::KeptStop;
 use super::super::frame::FrameKind;
-use super::super::geom::Pi;
-use super::super::net::{EdgeData, Network, NodeData, PlatformAt, StationData};
+use super::super::net::{PlatformAt, PlatformPlace};
 use super::super::params::quant;
 use super::{decode, encode};
 
-/// Re-express a save's network in another frame (T-125). Every node, PI and drawn-through point
-/// keeps its place on the ground (it goes through longitude and latitude and is put back on the
-/// 1 mm grid); ids, levels, radii, stations, lines and flags are copied as they are. The geometry
-/// is re-derived on load, so lengths and costs follow the new frame (a legacy network gets about
-/// 1.2% longer around Philadelphia); money, schedules and fares are not touched. Not applied to
-/// any save unasked: a legacy save stays in its frame unless a player converts it.
+/// Re-express a save's network in another frame (T-125). Converts in place so every non-geometric
+/// block (schedules, phases, splits, paces, offsets, moves, ranks, rows/hours, daily schedules,
+/// shares, exact stops, picks_due, move_plan off-set) is preserved automatically. Every plane
+/// coordinate goes through longitude and latitude onto the 1 mm grid, and piece-chainage quantities
+/// (anchor mids, stored spread pushes, rail waypoints, move_plan anchors) rescale by each piece's
+/// new-to-old length ratio.
 pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
     let mut net = decode(bytes)?;
     // T-3974: a save from before bundles has them found by the load's rule, which leaves out its old crossover diagonals
@@ -33,111 +31,126 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         let (x, y) = into.from_lonlat(lon, lat);
         (quant(x), quant(y))
     };
-    let mut out = Network::new_in(to, net.origin_lon, net.origin_lat, net.right_hand);
-    out.bundles_known = net.bundles_known;
-    out.spreads_known = net.spreads_known;
-    for n in 0..net.node_count() as u32 {
-        let id = out.alloc_node();
-        if !net.node_ok(n) {
+    let at_pt = |p: [f64; 2]| {
+        let (x, y) = at(p[0], p[1]);
+        [x, y]
+    };
+    let was_len: Vec<f64> = (0..net.edge_count() as u32)
+        .map(|e| if net.edge_ok(e) { net.fit_edge(e, &net.edge_vertices(e)).len } else { 0.0 })
+        .collect();
+
+    for n in 0..net.node_count() {
+        if net.node_ok(n as u32) {
+            (net.node_x[n], net.node_y[n]) = at(net.node_x[n], net.node_y[n]);
+        }
+    }
+    for st in net.stations.iter_mut().flatten() {
+        if let Some(b) = st.berth.as_mut() {
+            *b = at_pt(*b);
+        }
+    }
+    for e in 0..net.edge_count() {
+        if !net.edge_ok(e as u32) {
             continue;
         }
-        let i = n as usize;
-        let (x, y) = at(net.node_x[i], net.node_y[i]);
-        out.set_node(id, Some(NodeData { x, y, level: net.node_level[i], flying: net.node_flying[i] })).map_err(|e| format!("{e:?}"))?;
-        if net.platform_len(i as u32) > 0 {
-            // T-4043: a stop node after its station's first joins the first's station (ids are the same, allocated in order)
-            let joins = net.station_of(n).and_then(|s| net.station_nodes(s).first().copied()).filter(|&f| f != n).and_then(|f| out.station_of(f));
-            let d = net.station_data(n).map(|d| StationData { berth: d.berth.map(|b| { let (x, y) = at(b[0], b[1]); [x, y] }), id: joins, ..d });
-            out.set_station(id, d).map_err(|e| format!("{e:?}"))?;
+        let s = net.edge_pis[e];
+        for p in &mut net.pis.data[s.off as usize..(s.off + s.len) as usize] {
+            (p.x, p.y) = at(p.x, p.y);
+        }
+        for p in &mut net.edge_thru[e] {
+            (p.x, p.y) = at(p.x, p.y);
         }
     }
-    let moved = |p: &Pi| {
-        let (x, y) = at(p.x, p.y);
-        Pi { x, y, ..*p }
+    for bus in net.line_bus.iter_mut().flatten() {
+        for p in &mut bus.points {
+            *p = at_pt(*p);
+        }
+        if let Some(hand) = bus.hand.as_mut() {
+            for p in hand {
+                *p = at_pt(*p);
+            }
+        }
+        for p in &mut bus.exact {
+            *p = at_pt(*p);
+        }
+        for (p, _) in &mut bus.only {
+            *p = at_pt(*p);
+        }
+    }
+    for ferry in net.line_ferry.iter_mut().flatten() {
+        for p in &mut ferry.points {
+            *p = at_pt(*p);
+        }
+    }
+    for k in net.keeps.iter_mut().flatten() {
+        (k.x, k.y) = at(k.x, k.y);
+    }
+    for b in net.buildings.iter_mut().flatten() {
+        for c in &mut b.corners {
+            *c = at_pt(*c);
+        }
+    }
+    for (x, y, _) in net.move_plan.nodes.values_mut() {
+        (*x, *y) = at(*x, *y);
+    }
+    for (pis, _) in net.move_plan.edges.values_mut() {
+        for p in pis {
+            (p.x, p.y) = at(p.x, p.y);
+        }
+    }
+
+    net.set_frame(to);
+    // Per edge: `Some((was_len, now_len))` for live edges, `None` for dead edges.
+    let edge_lens: Vec<Option<(f64, f64)>> = (0..net.edge_count() as u32)
+        .map(|e| net.edge_ok(e).then(|| (was_len[e as usize], net.fit_edge(e, &net.edge_vertices(e)).len)))
+        .collect();
+    let ratio = |piece: u32| -> Option<(f64, f64)> {
+        let (was, now) = edge_lens.get(piece as usize).copied().flatten()?;
+        (was > 0.0).then(|| (now / was, now))
     };
-    for e in 0..net.edge_count() as u32 {
-        let id = out.alloc_edge();
-        if let Some(d) = net.edge_data(e) {
-            let d = EdgeData { pis: d.pis.iter().map(&moved).collect(), thru: d.thru.iter().map(&moved).collect(), ..d };
-            out.set_edge(id, Some(d)).map_err(|e| format!("{e:?}"))?;
-        }
-    }
-    // T-4826: the nodes' pairs of track end ids (the ends came with the pieces, and the nodes keep their ids)
-    for n in 0..net.node_count() as u32 {
-        if net.node_ok(n) && !net.conns_at(n).is_empty() {
-            out.set_conns(n, net.conns_at(n).to_vec());
-        }
-    }
-    // T-4520: an anchor's platforms keep their place along their piece, whose length the new frame changes (its ids are
-    // the same, allocated in order); measured on the shapes, since neither network is derived
-    for n in 0..net.node_count() as u32 {
-        let Some(mut d) = out.station_data(n) else { continue };
-        let mut moved = false;
-        for a in d.at.all_mut() {
-            if let PlatformAt::On { piece, mid, .. } = a {
-                if !net.edge_ok(*piece) || !out.edge_ok(*piece) {
-                    continue;
-                }
-                let len = |m: &Network| m.fit_edge(*piece, &m.edge_vertices(*piece)).len;
-                let (was, now) = (len(&net), len(&out));
-                if was > 0.0 {
-                    *mid = (*mid * now / was).clamp(0.0, now);
-                    moved = true;
-                }
+
+    for p in net.platforms.iter_mut().flatten() {
+        if let PlatformPlace::Track(PlatformAt::On { piece, mid, .. }) = &mut p.place {
+            if let Some((r, now)) = ratio(*piece) {
+                *mid = (*mid * r).clamp(0.0, now);
             }
         }
-        if moved {
-            out.set_station(n, Some(d)).map_err(|e| format!("{e:?}"))?;
-        }
     }
-    // T-5170: stored station spread pushes scale along each piece by its new length ratio in the target frame.
     if net.spreads_known {
-        for n in 0..net.node_count() as u32 {
-            if !net.node_ok(n) || net.spread_node(n) != n {
-                continue;
-            }
-            let src = net.stored_spread(n);
-            if src.is_empty() {
-                continue;
-            }
-            let pushes: Vec<crate::track::net::Push> = src
-                .iter()
-                .filter_map(|&p| {
-                    if !net.edge_ok(p.piece) || !out.edge_ok(p.piece) {
-                        return None;
-                    }
-                    let was = net.fit_edge(p.piece, &net.edge_vertices(p.piece)).len;
-                    let now = out.fit_edge(p.piece, &out.edge_vertices(p.piece)).len;
-                    let r = if was > 0.0 { now / was } else { 1.0 };
-                    Some(crate::track::net::Push { s: [p.s[0] * r, p.s[1] * r], l: [p.l[0] * r, p.l[1] * r], ..p })
-                })
-                .collect();
-            out.set_station_spread(n, pushes);
+        for st in net.stations.iter_mut().flatten() {
+            st.spread.retain_mut(|p| {
+                let Some((was, now)) = edge_lens.get(p.piece as usize).copied().flatten() else {
+                    return false;
+                };
+                let r = if was > 0.0 { now / was } else { 1.0 };
+                p.s = [p.s[0] * r, p.s[1] * r];
+                p.l = [p.l[0] * r, p.l[1] * r];
+                true
+            });
         }
     }
-    for l in 0..net.line_count() as u32 {
-        let id = out.alloc_line();
-        if let Some(mut d) = net.line_data(l) {
-            if let Some(r) = d.bus.as_mut() {
-                r.points = r.points.iter().map(|p| { let (x, y) = at(p[0], p[1]); [x, y] }).collect();
+    for vias in &mut net.line_vias {
+        for v in vias {
+            if let Some((r, now)) = ratio(v.piece) {
+                v.s = ((v.s as f64 * r).clamp(0.0, now)) as f32;
             }
-            if let Some(r) = d.ferry.as_mut() {
-                r.points = r.points.iter().map(|p| { let (x, y) = at(p[0], p[1]); [x, y] }).collect();
-            }
-            out.set_line(id, Some(d)).map_err(|e| format!("{e:?}"))?;
-            out.line_symbol[id as usize] = net.line_symbol[l as usize].clone();
         }
     }
-    // T-3954: kept returns name the same ids
-    out.line_back = net.line_back.clone();
-    out.line_share = net.line_share.clone();
-    out.line_share_count = net.line_share_count.clone();
-    out.only_sets = net.only_sets.clone();
-    out.next_line_number = net.next_line_number;
-    out.links = net.links.clone();
-    out.keeps = net.keeps.iter().map(|k| k.as_ref().map(|k| { let (x, y) = at(k.x, k.y); KeptStop { x, y, ..k.clone() } })).collect();
-    out.apart = net.apart.clone();
-    out.buildings = net.buildings.iter().map(|b| b.as_ref().map(|b| super::super::building::Building { name: b.name.clone(), corners: b.corners.iter().map(|p| { let (x, y) = at(p[0], p[1]); [x, y] }).collect() })).collect();
-    out.auto_turnbacks = net.auto_turnbacks.clone();
-    Ok(encode(&out))
+    let anchor_scales: Vec<(u32, f64, f64)> = net
+        .move_plan
+        .anchors
+        .keys()
+        .filter_map(|&m| {
+            let (e, _) = net.anchor_of(m)?;
+            let (r, now) = ratio(e)?;
+            Some((m, r, now))
+        })
+        .collect();
+    for (m, r, now) in anchor_scales {
+        if let Some(mid) = net.move_plan.anchors.get_mut(&m) {
+            *mid = (*mid * r).clamp(0.0, now);
+        }
+    }
+
+    Ok(encode(&net))
 }

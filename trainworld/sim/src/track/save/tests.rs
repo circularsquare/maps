@@ -1285,3 +1285,402 @@ fn t5005_ltw1_with_lpf2_twin_picks_loads_with_zero_unread() {
     assert!(!resaved.windows(4).any(|w| w == b"LTW1"));
     assert_eq!(TrackApi::save_unread(&resaved), 0);
 }
+
+/// T-5395 (1): `convert_frame` converts in place, preserving every non-geometric block (`LEX1`, `LMV1`, `LOF1`,
+/// `LPD1`, `LHR1`, `LOR1`, `LMP1`, `picks_due`, phases, splits, pace) while re-projecting coordinates and rescaling
+/// piece-chainage quantities across frame conversions.
+#[test]
+fn t5395_convert_frame_preserves_all_non_geometric_blocks() {
+    use crate::track::bus::{BusRoute, K_CORNER};
+    use crate::track::daily::DailySchedule;
+    use crate::track::moves::{Move, MoveKind};
+    use crate::track::net::{Extra, PlatformAt, PlatformPlace, Push};
+    use crate::track::params::{SLOTS, WEEKDAYS};
+    use crate::track::vias::Via;
+
+    let mut net = decode(&sample()).unwrap();
+    // Convert sample to Mercator first so we start from a clean known frame.
+    let mut net = decode(&convert_frame(&encode(&net), FrameKind::Merc).unwrap()).unwrap();
+    net.bundles_known = true;
+    net.spreads_known = true;
+
+    // Populate every non-geometric block and frame-dependent side table.
+    let l0 = 0usize;
+    // LEX1: daily schedule
+    let daily = std::rc::Rc::new(DailySchedule {
+        deps: [vec![21600, 25200, 28800], vec![23400, 27000]],
+        weekend: Some([vec![28800, 36000], vec![32400]]),
+    });
+    net.set_daily(l0, Some(daily.clone()));
+
+    // LMV1: moved trains + auto-space
+    net.line_moves.resize_with(net.line_count(), Default::default);
+    net.line_moves[l0] = std::sync::Arc::from([Move::new(0, 28800.0, 120.0, MoveKind::Own, WEEKDAYS as u8)]);
+    net.line_autospace.resize(net.line_count(), false);
+    net.line_autospace[l0] = true;
+
+    // LOF1: held offsets + weekend hold phase
+    net.line_offset.resize(net.line_count(), [None; SLOTS]);
+    net.line_offset[l0][0] = Some(45.0);
+    net.line_offset_rest.resize(net.line_count(), [None; SLOTS]);
+    net.line_offset_rest[l0][1] = Some(-30.0);
+    net.line_hold_rest.resize(net.line_count(), [0.0; SLOTS]);
+    net.line_hold_rest[l0][1] = 180.0;
+
+    // LPD1 & LHR1: rows_default, hours_default, line_rows, line_x, worked slots
+    net.rows_default = 4;
+    net.hours_default = [6, 10, 15, 19, 23];
+    net.line_rows.resize(net.line_count(), 0);
+    net.line_rows[l0] = 5;
+    net.line_x.resize(net.line_count(), Extra::default());
+    net.line_x[l0] = Extra { trains: [4, 6], tph: [4.0, 6.0], auto: [0, 0], weekend_counts: [2, 3], weekend_headways: [600, 900], hours: [5, 9, 14, 18, 22] };
+    net.set_period_slot([0, 3, 1, 4, 2]);
+
+    // LOR1: line and node ranks
+    net.line_rank = vec![7];
+    net.node_rank = vec![3, 1, 2];
+
+    // Phases, splits, pace, settled rates (LPH1, LSP1, LPC1, LWP1, LRT1, LWE1)
+    net.rates_settled = true;
+    net.pace_from_save = true;
+    net.phases_placed = true;
+    net.rest_solved = true;
+    net.line_tph.resize(net.line_count(), [0.0; SLOTS]);
+    net.line_tph[l0] = [10.0, 8.0, 4.0, 6.0, 7.0];
+    net.line_tph_rest.resize(net.line_count(), [0.0; SLOTS]);
+    net.line_tph_rest[l0] = [5.0, 4.0, 2.0, 3.0, 3.5];
+    net.line_phase.resize(net.line_count(), [0.0; SLOTS]);
+    net.line_phase[l0] = [12.5, 25.0, 37.5, 50.0, 62.5];
+    net.line_split.resize(net.line_count(), [0.5; SLOTS]);
+    net.line_split[l0] = [0.25, 0.35, 0.45, 0.55, 0.65];
+    net.line_pace.resize(net.line_count(), [0.0; SLOTS]);
+    net.line_pace[l0] = [300.0, 400.0, 600.0, 450.0, 360.0];
+    net.line_phase_rest.resize(net.line_count(), [0.0; SLOTS]);
+    net.line_phase_rest[l0] = [15.0, 30.0, 45.0, 60.0, 75.0];
+    net.line_split_rest.resize(net.line_count(), [0.5; SLOTS]);
+    net.line_split_rest[l0] = [0.2, 0.3, 0.4, 0.6, 0.8];
+    net.line_pace_rest.resize(net.line_count(), [0.0; SLOTS]);
+    net.line_pace_rest[l0] = [600.0, 700.0, 900.0, 750.0, 660.0];
+
+    // picks_due (only persisted when stops.len() > 2) and LRW1 waypoint on first hop
+    let e0 = (0..net.edge_count() as u32).find(|&e| net.edge_ok(e)).unwrap();
+    let k0 = net.edge_recs[e0 as usize].recs()[0].key;
+    let mut d0 = net.line_data(0).unwrap();
+    d0.stops = vec![0, 1, 0];
+    d0.picks = vec![];
+    d0.weekend.share = 50;
+    d0.vias = vec![Via { piece: e0, key: k0, s: 250.0, hop: (0, 1), hop_idx: 0, run: 0 }];
+    net.set_line(0, Some(d0)).unwrap();
+    net.picks_due.push(0);
+
+    // LMP1: pending move_plan (node, edge, off root)
+    let n0 = 0u32;
+    net.move_plan.nodes.insert(n0, (net.node_x[0] + 10.0, net.node_y[0] + 20.0, Lv::of(0)));
+    net.move_plan.edges.insert(e0, (vec![Pi { x: net.node_x[0] + 50.0, y: net.node_y[0] + 50.0, radius: 300.0, level: Lv::of(0) }], TrackKind::Regular));
+    net.move_plan.off.insert(n0 << 1);
+
+    // LSS1: stored spread push on station 0
+    net.set_station_spread(0, vec![Push { piece: e0, key: k0, s: [100.0, 300.0], d: 3.0, l: [50.0, 50.0], v: [40.0, 40.0] }]);
+
+    // Bus line with hand, exact, and only points to test all bus coordinate arrays
+    let bl = net.alloc_line();
+    let p_a = [net.node_x[0], net.node_y[0]];
+    let p_b = [net.node_x[1], net.node_y[1]];
+    let p_mid = [(p_a[0] + p_b[0]) * 0.5, (p_a[1] + p_b[1]) * 0.5];
+    let mut br = BusRoute::new(vec![p_a, p_mid, p_b], vec![K_CORNER; 3], true);
+    br.hand = Some(vec![p_a, p_mid, p_b]);
+    br.exact = vec![p_mid];
+    br.only = vec![(p_mid, crate::track::net::BOARD_ONLY)];
+    let mut bd = net.line_data(0).unwrap();
+    bd.name = "Bus 1".into();
+    bd.stops = vec![];
+    bd.path = vec![];
+    bd.bus = Some(br);
+    bd.vias = vec![];
+    net.set_line(bl, Some(bd)).unwrap();
+
+    let orig_bytes = encode(&net);
+    let (orig, orig_unread) = decode_read(&orig_bytes).unwrap();
+    assert_eq!(orig_unread, 0);
+
+    // Round-trip Merc -> Lcc -> Equirect -> Merc
+    let b_lcc = convert_frame(&orig_bytes, FrameKind::Lcc).unwrap();
+    let (n_lcc, u_lcc) = decode_read(&b_lcc).unwrap();
+    assert_eq!(u_lcc, 0);
+    assert_eq!(n_lcc.frame_kind, FrameKind::Lcc);
+
+    let b_eq = convert_frame(&b_lcc, FrameKind::Equirect).unwrap();
+    let (n_eq, u_eq) = decode_read(&b_eq).unwrap();
+    assert_eq!(u_eq, 0);
+    assert_eq!(n_eq.frame_kind, FrameKind::Equirect);
+
+    let b_back = convert_frame(&b_eq, FrameKind::Merc).unwrap();
+    let (back, u_back) = decode_read(&b_back).unwrap();
+    assert_eq!(u_back, 0);
+    assert_eq!(back.frame_kind, FrameKind::Merc);
+
+    for (label, got) in [("Lcc", &n_lcc), ("Equirect", &n_eq), ("Merc round-trip", &back)] {
+        assert_eq!(got.daily_of(l0), orig.daily_of(l0), "{label}: LEX1 daily_of");
+        assert_eq!(got.line_moves[l0], orig.line_moves[l0], "{label}: LMV1 line_moves");
+        assert_eq!(got.line_autospace[l0], orig.line_autospace[l0], "{label}: LMV1 line_autospace");
+        assert_eq!(got.line_offset[l0], orig.line_offset[l0], "{label}: LOF1 line_offset");
+        assert_eq!(got.line_offset_rest[l0], orig.line_offset_rest[l0], "{label}: LOF1 line_offset_rest");
+        assert_eq!(got.line_hold_rest[l0], orig.line_hold_rest[l0], "{label}: LOF1 line_hold_rest");
+        assert_eq!(got.rows_default, orig.rows_default, "{label}: LPD1 rows_default");
+        assert_eq!(got.hours_default, orig.hours_default, "{label}: LHR1 hours_default");
+        assert_eq!(got.line_rows[l0], orig.line_rows[l0], "{label}: LPD1 line_rows");
+        assert_eq!(got.line_x[l0], orig.line_x[l0], "{label}: LPD1 line_x");
+        assert_eq!(got.line_rank, orig.line_rank, "{label}: LOR1 line_rank");
+        assert_eq!(got.node_rank, orig.node_rank, "{label}: LOR1 node_rank");
+        assert_eq!(got.picks_due, orig.picks_due, "{label}: picks_due");
+        assert_eq!(got.line_phase[l0], orig.line_phase[l0], "{label}: LPH1 line_phase");
+        assert_eq!(got.line_split[l0], orig.line_split[l0], "{label}: LSP1 line_split");
+        assert_eq!(got.line_pace[l0], orig.line_pace[l0], "{label}: LPC1 line_pace");
+        assert_eq!(got.line_phase_rest[l0], orig.line_phase_rest[l0], "{label}: LWP1 line_phase_rest");
+        assert_eq!(got.line_split_rest[l0], orig.line_split_rest[l0], "{label}: LWP1 line_split_rest");
+        assert_eq!(got.line_pace_rest[l0], orig.line_pace_rest[l0], "{label}: LWP1 line_pace_rest");
+        assert_eq!(got.move_plan.off, orig.move_plan.off, "{label}: LMP1 off");
+        assert_eq!(got.move_plan.nodes.len(), orig.move_plan.nodes.len(), "{label}: LMP1 nodes");
+        assert_eq!(got.move_plan.edges.len(), orig.move_plan.edges.len(), "{label}: LMP1 edges");
+        assert_eq!(got.line_vias[l0].len(), orig.line_vias[l0].len(), "{label}: LRW1 vias");
+        assert_eq!(got.stored_spread(0).len(), orig.stored_spread(0).len(), "{label}: LSS1 spread");
+        let gb = got.line_bus[bl as usize].as_ref().unwrap();
+        let ob = orig.line_bus[bl as usize].as_ref().unwrap();
+        assert_eq!(gb.hand.as_ref().map(Vec::len), ob.hand.as_ref().map(Vec::len), "{label}: LBH1 hand");
+        assert_eq!(gb.exact.len(), ob.exact.len(), "{label}: LBE1 exact");
+    }
+    // After Merc -> Lcc -> Equirect -> Merc, coordinates and chainages return within a few mm.
+    let (mx0, my0, _) = orig.move_plan.nodes[&n0];
+    let (mx1, my1, _) = back.move_plan.nodes[&n0];
+    assert!((mx0 - mx1).hypot(my0 - my1) < 0.05, "LMP1 node round-trip position");
+    let ob = orig.line_bus[bl as usize].as_ref().unwrap();
+    let bb = back.line_bus[bl as usize].as_ref().unwrap();
+    assert!((ob.exact[0][0] - bb.exact[0][0]).hypot(ob.exact[0][1] - bb.exact[0][1]) < 0.05, "LBE1 exact round-trip");
+    assert!((orig.line_vias[l0][0].s - back.line_vias[l0][0].s).abs() < 0.2, "LRW1 via s round-trip");
+    // Suppress unused imports if PlatformAt/PlatformPlace were only checked via type
+    let _ = (PlatformAt::Slot(0), PlatformPlace::Axis(false));
+}
+
+/// T-5395 (2): `keyed_piece` skips dead pieces so encode and decode agree on a station with platforms on two pieces
+/// when the first piece was deleted: faces (`LFC1`), platform picks (`LPF2`), and exact stops (`LXS2`) survive.
+#[test]
+fn t5395_keyed_piece_skips_dead_piece_preserves_faces_and_picks() {
+    use crate::track::net::{ExactStop, PlatformAt, PlatformPlace, PlatformsAt, FACE_LEFT, FACE_RIGHT};
+
+    let mut net = decode(&sample()).unwrap();
+    // Create a second live edge `e1` between nodes 0 and 1 so station 0 can have platforms on e0 (dead) and e1 (live).
+    let e0 = 0u32;
+    let e1 = net.alloc_edge();
+    let mut ed1 = net.edge_data(e0).unwrap();
+    ed1.tracks = Tracks::new(2);
+    net.set_edge(e1, Some(ed1)).unwrap();
+
+    let k1_0 = net.edge_recs[e1 as usize].recs()[0].key;
+    let k1_1 = net.edge_recs[e1 as usize].recs()[1].key;
+
+    // Station 0 has its first platform on e0 (which we will delete) and its second/third platforms on e1 (live, faced).
+    let mut sd = net.station_data(0).unwrap();
+    sd.at = PlatformsAt(vec![
+        PlatformAt::On { piece: e0, key: 0, mid: 100.0, face: FACE_LEFT },
+        PlatformAt::On { piece: e1, key: k1_0, mid: 100.0, face: FACE_LEFT },
+        PlatformAt::On { piece: e1, key: k1_1, mid: 100.0, face: FACE_RIGHT },
+    ]);
+    net.set_station(0, Some(sd)).unwrap();
+
+    // Line 0 picks e1's second track at station 0 (LPF2) and also uses exact stops (LXS2) referencing it.
+    let mut ld = net.line_data(0).unwrap();
+    ld.plats = vec![(0, 0, k1_1)];
+    ld.exact = true;
+    ld.exact_stops = [
+        vec![ExactStop { node: 0, side: 0, place: Some(k1_1) }, ExactStop { node: 1, side: 0, place: None }],
+        vec![ExactStop { node: 1, side: 1, place: None }, ExactStop { node: 0, side: 1, place: Some(k1_0) }],
+    ];
+    net.set_line(0, Some(ld)).unwrap();
+
+    // Delete e0: its PlatformAt::On stays on station 0 as an orphaned platform waiting by the axis, ahead of e1.
+    net.set_edge(e0, None).unwrap();
+    assert!(!net.edge_ok(e0) && net.edge_ok(e1));
+    assert_eq!(keyed_piece(&net, 0), Some(e1), "keyed_piece must skip dead piece e0 and select live e1");
+
+    let bytes = encode(&net);
+    assert!(bytes.windows(4).any(|w| w == b"LFC1"), "LFC1 written for live piece e1");
+    assert!(bytes.windows(4).any(|w| w == b"LPF2"), "LPF2 written for live piece e1");
+    assert!(bytes.windows(4).any(|w| w == b"LXS2"), "LXS2 written for live piece e1");
+
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0, "round-trip with orphaned platform on dead piece has 0 unread");
+
+    // Live e1 platforms kept their faces; orphaned e0 platform became Axis.
+    let back_faces: Vec<u16> = back
+        .node_platforms(0)
+        .filter_map(|(_, p)| match p.place {
+            PlatformPlace::Track(PlatformAt::On { face, .. }) => Some(face),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(back_faces, vec![FACE_LEFT, FACE_RIGHT], "e1 faces preserved");
+    assert_eq!(back.line_plats(0).len(), 1, "LPF2 pick preserved");
+    assert_eq!(back.line_exact_stops(0)[0][0].place, Some(back.edge_recs[0].recs()[1].key), "LXS2 place preserved");
+    let back_bytes = encode(&back);
+    assert_eq!(encode(&decode(&back_bytes).unwrap()), back_bytes, "re-encoded bytes are idempotent");
+}
+
+/// T-5395 (3): an exact-mode rail line broken by a deleted station (deleted node OR station removed on a live node)
+/// keeps `stops` and `exact_stops[0]` in 1-to-1 lockstep across save/reload, with 0 unread.
+#[test]
+fn t5395_lxs2_dead_stops_stay_in_step_with_stops() {
+    use crate::track::net::{ExactStop, EXACT_ONLY};
+
+    let mut net = decode(&sample()).unwrap();
+    // Add two more stations: n2 (we will delete the node completely) and n3 (we will remove only the station).
+    let base_st = net.station_data(0).unwrap();
+    let n2 = net.alloc_node();
+    net.set_node(n2, Some(NodeData { x: 2000.0, y: 0.0, level: Lv::of(0), flying: false })).unwrap();
+    net.set_station(n2, Some(StationData { name: "GoneNode".into(), ..base_st.clone() })).unwrap();
+    let n3 = net.alloc_node();
+    net.set_node(n3, Some(NodeData { x: 3000.0, y: 0.0, level: Lv::of(0), flying: false })).unwrap();
+    net.set_station(n3, Some(StationData { name: "GoneStation".into(), ..base_st })).unwrap();
+
+    let mut ld = net.line_data(0).unwrap();
+    ld.stops = vec![0, n2, n3, 1];
+    ld.exact = true;
+    ld.exact_stops = [
+        vec![
+            ExactStop { node: 0, side: 0, place: None },
+            ExactStop { node: n2, side: 0, place: Some(0) },
+            ExactStop { node: n3, side: EXACT_ONLY, place: Some(0) },
+            ExactStop { node: 1, side: 0, place: None },
+        ],
+        vec![
+            ExactStop { node: 1, side: 1, place: None },
+            ExactStop { node: n3, side: 1, place: Some(0) },
+            ExactStop { node: n2, side: 1, place: Some(0) },
+            ExactStop { node: 0, side: 1, place: None },
+        ],
+    ];
+    net.set_line(0, Some(ld)).unwrap();
+
+    // Break the line in both ways: delete n2 entirely; remove station on n3 while keeping n3 alive.
+    let clear_st = StationData { platform: 0, ..net.station_data(n2).unwrap() };
+    net.set_station(n2, Some(clear_st.clone())).unwrap();
+    net.set_node(n2, None).unwrap();
+    net.set_station(n3, Some(clear_st)).unwrap();
+
+    let bytes = encode(&net);
+    let (back, unread) = decode_read(&bytes).unwrap();
+    assert_eq!(unread, 0, "broken exact line decodes with 0 unread");
+
+    let stops = back.line_stops(0);
+    let ex = back.line_exact_stops(0);
+    assert_eq!(ex[0].len(), stops.len(), "exact_stops[0] length matches stops");
+    for (k, (&s, es)) in stops.iter().zip(&ex[0]).enumerate() {
+        assert_eq!(es.node, s, "stop {k}: exact_stops[0] and stops must agree on node id (including dead slot)");
+    }
+    assert_eq!(ex[1].len(), 4, "return run keeps all 4 slots including broken ones");
+    assert_eq!(ex[0][1].place, None, "deleted node's place cleared to None");
+    assert_eq!(ex[0][2].place, None, "non-station node's place cleared to None");
+    assert_eq!(ex[1][2].node, ex[0][1].node, "both runs share the same dead_node slot");
+    assert_eq!(encode(&back), bytes, "broken exact line round-trips byte-for-byte");
+}
+
+/// T-5395 (4): shared validity checks for `LFC1`, `LEX1`/`LTW2`, and `LSS1` prevent the writer from emitting data
+/// the reader rejects, repair understood inconsistencies quietly (`unread == 0`), and reserve `unread > 0` for
+/// unknown flag bits / malformed records.
+#[test]
+fn t5395_shared_validity_checks_never_trigger_false_save_newer() {
+    use crate::track::daily::DailySchedule;
+    use crate::track::net::{PlatformAt, PlatformsAt, Push, BOARD_ONLY, FACE_LEFT};
+
+    // 1. LFC1: stray use bit on a side without a platform is filtered on encode and repaired quietly on decode;
+    // unknown flag bit (>= 0x200) still counts as unread.
+    let mut net = decode(&sample()).unwrap();
+    let e0 = 0u32;
+    let k0 = net.edge_recs[e0 as usize].recs()[0].key;
+    let stray_face: u16 = FACE_LEFT | ((BOARD_ONLY as u16) << 4); // right use bit set without FACE_RIGHT
+    assert!(!face_saveable(stray_face));
+    let mut sd = net.station_data(0).unwrap();
+    sd.at = PlatformsAt(vec![PlatformAt::On { piece: e0, key: k0, mid: 100.0, face: stray_face }]);
+    net.set_station(0, Some(sd)).unwrap();
+    let enc = encode(&net);
+    assert!(!enc.windows(4).any(|w| w == b"LFC1"), "writer filters invalid face via face_saveable");
+    assert_eq!(decode_read(&enc).unwrap().1, 0);
+
+    // Craft raw LFC1 with (a) understood invalid face (stray bit within 0x1ff) -> 0 unread,
+    // and (b) unknown high bit (0x200) -> 1 unread.
+    let craft_lfc1 = |face_val: u64| -> Vec<u8> {
+        let mut w = W(enc.clone());
+        w.0.extend_from_slice(b"LFC1");
+        w.u(1); // 1 node
+        w.u(0); // node 0
+        w.u(1); // 1 face
+        w.u(0); // slot 0
+        w.u(face_val);
+        w.0
+    };
+    assert_eq!(decode_read(&craft_lfc1(stray_face as u64)).unwrap().1, 0, "understood invalid face repaired quietly");
+    assert_eq!(decode_read(&craft_lfc1(0x200 | FACE_LEFT as u64)).unwrap().1, 1, "unknown face bit increments unread");
+
+    // 2. LEX1 / LTW2: share parent with stray daily schedule is filtered on encode; raw LEX1 + LTW2 repairs quietly;
+    // unknown LEX1 flag bit still increments unread.
+    let mut net = decode(&sample()).unwrap();
+    let d0 = net.line_data(0).unwrap();
+    let l1 = net.alloc_line();
+    net.set_line(l1, Some(d0)).unwrap();
+    net.line_share_count = vec![2, 0];
+    net.line_share = vec![None, Some((0, 1))];
+    let sched = std::rc::Rc::new(DailySchedule { deps: [vec![28800], vec![32400]], weekend: None });
+    net.set_daily(0, Some(sched.clone()));
+    let enc = encode(&net);
+    assert!(!enc.windows(4).any(|w| w == b"LEX1"), "writer filters daily schedule on share parent via daily_saveable");
+    assert_eq!(decode_read(&enc).unwrap().1, 0);
+
+    // Craft a raw save where LEX1 precedes LTW2 on share parent 0 (and also on share row 1): must repair quietly.
+    let mut base_net = decode(&sample()).unwrap();
+    let d0 = base_net.line_data(0).unwrap();
+    let l1 = base_net.alloc_line();
+    base_net.set_line(l1, Some(d0)).unwrap();
+    base_net.set_daily(0, Some(sched));
+    let mut w = W(encode(&base_net));
+    w.0.extend_from_slice(b"LTW2");
+    w.u(1);
+    w.u(0);
+    w.u(2);
+    w.u(1);
+    w.u(1);
+    w.u(0);
+    w.u(1);
+    let (repaired, unread) = decode_read(&w.0).unwrap();
+    assert_eq!(unread, 0, "LEX1 + LTW2 conflict repairs quietly without false SAVE_NEWER");
+    assert!(repaired.daily_of(0).is_none(), "share parent's conflicting daily schedule cleared");
+
+    // Unknown LEX1 flag bit (bit 1) must still increment unread.
+    let mut bad_lex = W(encode(&decode(&sample()).unwrap()));
+    bad_lex.0.extend_from_slice(b"LEX1");
+    bad_lex.u(1); // 1 line
+    bad_lex.u(0); // line 0
+    bad_lex.u(2); // unknown flag bit 1
+    bad_lex.u(0); // run 0 count
+    bad_lex.u(0); // run 1 count
+    assert_eq!(decode_read(&bad_lex.0).unwrap().1, 1, "unknown LEX1 flag bit increments unread");
+
+    // 3. LSS1: writer filters invalid pushes (NaN, s0 > s1, |d| > 200, negative l/v) via shared push_valid so
+    // encode -> decode never hard-fails on this build's own writes.
+    let mut net = decode(&sample()).unwrap();
+    net.spreads_known = true;
+    let good = Push { piece: e0, key: k0, s: [100.0, 300.0], d: 3.0, l: [50.0, 50.0], v: [40.0, 40.0] };
+    net.set_station_spread(
+        0,
+        vec![
+            Push { s: [f64::NAN, 300.0], ..good },
+            Push { s: [400.0, 300.0], ..good },
+            Push { d: 250.0, ..good },
+            Push { l: [-1.0, 50.0], ..good },
+            Push { v: [40.0, -1.0], ..good },
+            good,
+        ],
+    );
+    let enc = encode(&net);
+    let (back, unread) = decode_read(&enc).unwrap();
+    assert_eq!(unread, 0, "LSS1 with filtered bad pushes decodes cleanly");
+    assert_eq!(back.stored_spread(0), &[good], "only the valid push survived");
+}

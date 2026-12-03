@@ -465,20 +465,53 @@ fn join_in(c: u64, unknown: &mut usize) -> Join {
     })
 }
 
-/// T-4771: the piece whose track keys stop node `n`'s platforms name (an anchor's), from its records alone, since a load's
-/// network is not derived yet.
+/// T-4771: the first live piece whose track keys stop node `n`'s platforms name (an anchor's), from its records alone,
+/// since a load's network is not derived yet. Dead pieces are skipped so encode and decode agree (encode drops platforms
+/// on dead pieces to axis platforms).
 fn keyed_piece(net: &Network, n: u32) -> Option<u32> {
     net.node_platforms(n).find_map(|x| match x.1.at() {
-        Some(PlatformAt::On { piece, .. }) => Some(piece),
+        Some(PlatformAt::On { piece, .. }) if net.edge_ok(piece) => Some(piece),
         _ => None,
     })
+}
+
+/// Shared `LFC1` validity check: a saved face is non-zero and satisfies `face_valid`.
+fn face_saveable(face: u16) -> bool {
+    face != 0 && super::net::face_valid(face)
+}
+
+/// Shared `LEX1` validity check: only live rail lines that are neither share parents nor share rows hold daily schedules.
+fn daily_saveable(net: &Network, l: u32) -> bool {
+    let i = l as usize;
+    net.line_ok(l)
+        && net.line_bus[i].is_none()
+        && net.line_ferry[i].is_none()
+        && net.line_share_n(l) == 0
+        && !net.is_share(l)
+}
+
+/// Shared `LSS1` validity check: finite values, `s0 <= s1`, `|d| <= 200`, and non-negative lengths/speeds.
+fn push_valid(s: [f64; 2], d: f64, l: [f64; 2], v: [f64; 2]) -> bool {
+    s[0].is_finite()
+        && s[1].is_finite()
+        && s[0] <= s[1]
+        && d.is_finite()
+        && d.abs() <= 200.0
+        && l[0].is_finite()
+        && l[0] >= 0.0
+        && l[1].is_finite()
+        && l[1] >= 0.0
+        && v[0].is_finite()
+        && v[0] >= 0.0
+        && v[1].is_finite()
+        && v[1] >= 0.0
 }
 
 /// T-4771: a platform pick's place at stop node `n` as the save holds it (`LPF1`): a slot as it is, a key as its track's
 /// slot on the anchor's piece; None for a key that piece no longer has.
 fn plat_slot(net: &Network, n: u32, place: u8) -> Option<u8> {
     match keyed_piece(net, n) {
-        Some(e) => net.edge_ok(e).then(|| net.edge_recs[e as usize].slot_of(place)).flatten(),
+        Some(e) => net.edge_recs[e as usize].slot_of(place),
         None => Some(place),
     }
 }
@@ -487,7 +520,7 @@ fn plat_slot(net: &Network, n: u32, place: u8) -> Option<u8> {
 /// anchor's piece.
 fn plat_place(net: &Network, n: u32, slot: u64) -> Option<u8> {
     match keyed_piece(net, n) {
-        Some(e) => net.edge_ok(e).then(|| net.edge_recs[e as usize].recs().get(usize::try_from(slot).ok()?).map(|t| t.key)).flatten(),
+        Some(e) => net.edge_recs[e as usize].recs().get(usize::try_from(slot).ok()?).map(|t| t.key),
         None => u8::try_from(slot).ok().filter(|&s| net.node_platforms(n).any(|x| matches!(x.1.at(), Some(PlatformAt::Slot(p)) if p == s))),
     }
 }

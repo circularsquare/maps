@@ -5,14 +5,15 @@ use super::super::frame::FrameKind;
 use super::super::geom::{Lv, Pi};
 use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{
-    app_entry, face_valid, EdgeData, GroupLook, Join, LineData, Network, NodeData, OuterGroup, PathEntry, PlatformAt,
+    app_entry, EdgeData, GroupLook, Join, LineData, Network, NodeData, OuterGroup, PathEntry, PlatformAt,
     PlatformsAt, StationData, Tracks, Weekend, ALIGHT_ONLY, BOARD_ONLY, DAY_UNKNOWN, MAX_PARTS,
 };
 use super::super::params::*;
 use super::{
-    file_tracks, is_newer_magic, is_old_model, join_in, keyed_piece, one_way_default, plat_place, resolve_place,
-    tracks_in, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, LEVEL, MAGIC_TWT7, NEWER_FORMAT,
-    OFFSET_BODY_LEVEL, OLD_BUS_ROWS, OLD_CROSSOVER_KMH, PART_STEP, PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL,
+    daily_saveable, face_saveable, file_tracks, is_newer_magic, is_old_model, join_in, keyed_piece, one_way_default,
+    plat_place, push_valid, resolve_place, tracks_in, R, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY,
+    LEVEL, MAGIC_TWT7, NEWER_FORMAT, OFFSET_BODY_LEVEL, OLD_BUS_ROWS, OLD_CROSSOVER_KMH, PART_STEP,
+    PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL,
 };
 
 /// T-2871: the days of an `LBD1` block, one list per kind; None if a list is not the length this
@@ -768,6 +769,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             match node.and_then(|n| net.station_data(n).map(|d| (n, d))) {
                 Some((node, mut d)) if !extra.is_empty() => {
                     d.at.extend(extra);
+                    if d.at.len() > 1 {
+                        d.one = 0;
+                    }
                     net.set_station(node, Some(d)).map_err(|e| format!("{e:?}"))?;
                 }
                 _ => unknown += 1,
@@ -828,23 +832,30 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 faces.push((r.u()?, r.u()?));
             }
             let Some((n, mut d)) = node.and_then(|n| net.station_data(n).map(|d| (n, d))) else {
-                unknown += 1;
                 continue;
             };
             // each on the platforms of the anchor's piece on the track at that slot (both, where two share one track)
             let e = keyed_piece(&net, n);
             for (slot, f) in faces {
+                let Ok(f) = u16::try_from(f) else {
+                    unknown += 1;
+                    continue;
+                };
+                if f & !0x1ff != 0 {
+                    unknown += 1;
+                    continue;
+                }
+                if !face_saveable(f) {
+                    continue;
+                }
                 let key = e.and_then(|e| net.edge_recs[e as usize].recs().get(usize::try_from(slot).ok()?).map(|t| t.key));
-                let mut hit = false;
                 for p in d.at.all_mut() {
                     if let PlatformAt::On { piece, key: k, face, .. } = p {
-                        if Some(*piece) == e && Some(*k) == key && u16::try_from(f).is_ok_and(face_valid) {
-                            *face = f as u16;
-                            hit = true;
+                        if Some(*piece) == e && Some(*k) == key {
+                            *face = f;
                         }
                     }
                 }
-                unknown += !hit as usize;
             }
             net.set_station(n, Some(d)).map_err(|e| format!("{e:?}"))?;
         }
@@ -945,6 +956,9 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
         for _ in 0..r.u()? {
             let i = r.ux()?;
             let flags = r.u()?;
+            if flags & !1 != 0 {
+                unknown += 1;
+            }
             let mut deps = [vec![], vec![]];
             for run in &mut deps {
                 let n = r.ux()?;
@@ -966,12 +980,10 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             } else {
                 None
             };
-            if i < n_lines && net.line_ok(i as u32) && net.line_bus[i].is_none() && net.line_ferry[i].is_none() && net.line_share_n(i as u32) == 0 && !net.is_share(i as u32) {
+            if i < n_lines && daily_saveable(&net, i as u32) {
                 let mut d = crate::track::daily::DailySchedule { deps, weekend };
                 d.normalize(net.line_one_way[i]);
                 net.set_daily(i, Some(std::rc::Rc::new(d)));
-            } else {
-                unknown += 1;
             }
         }
     }
@@ -1021,7 +1033,6 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 net.line_share_count[i] = n;
                 if net.daily_of(i).is_some() {
                     net.set_daily(i, None);
-                    unknown += 1;
                 }
             } else {
                 unknown += 1;
@@ -1045,11 +1056,13 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 && !net.line_share.iter().any(|s| *s == Some((p as u32, k as u8)));
             if ok {
                 net.line_share[i] = Some((p as u32, k as u8));
-                if net.line_exact[i] || !net.line_vias[i].is_empty() || net.daily_of(i).is_some() {
+                if net.line_exact[i] || !net.line_vias[i].is_empty() {
                     net.line_exact[i] = false;
                     net.line_vias[i].clear();
-                    net.set_daily(i, None);
                     unknown += 1;
+                }
+                if net.daily_of(i).is_some() {
+                    net.set_daily(i, None);
                 }
             } else {
                 unknown += 1;
@@ -1068,34 +1081,18 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
                 let piece = u32::try_from(r.u()?).ok();
                 let slot = usize::try_from(r.u()?).ok();
                 let (s0, s1, d, l0, l1, v0, v1) = (r.f64()?, r.f64()?, r.f64()?, r.f64()?, r.f64()?, r.f64()?, r.f64()?);
-                if !s0.is_finite()
-                    || !s1.is_finite()
-                    || s0 > s1
-                    || !d.is_finite()
-                    || d.abs() > 200.0
-                    || !l0.is_finite()
-                    || l0 < 0.0
-                    || !l1.is_finite()
-                    || l1 < 0.0
-                    || !v0.is_finite()
-                    || v0 < 0.0
-                    || !v1.is_finite()
-                    || v1 < 0.0
-                {
+                if !push_valid([s0, s1], d, [l0, l1], [v0, v1]) {
                     return Err("LSS1: bad push".into());
                 }
                 let key = piece
                     .filter(|&e| net.edge_ok(e))
                     .and_then(|e| slot.and_then(|sl| net.edge_recs[e as usize].recs().get(sl).map(|t| (e, t.key))));
-                match key {
-                    Some((e, k)) => pushes.push(crate::track::net::Push { piece: e, key: k, s: [s0, s1], d, l: [l0, l1], v: [v0, v1] }),
-                    None => unknown += 1,
+                if let Some((e, k)) = key {
+                    pushes.push(crate::track::net::Push { piece: e, key: k, s: [s0, s1], d, l: [l0, l1], v: [v0, v1] });
                 }
             }
             if let Some(n) = node.filter(|&n| net.node_ok(n) && net.station(n).is_some()) {
                 net.set_station_spread(n, pushes);
-            } else {
-                unknown += 1;
             }
         }
     }
@@ -1146,15 +1143,19 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             for run in &mut runs {
                 for _ in 0..r.u()? {
                     let (node, side, slot) = (r.u()?, r.u()?, r.u()?);
-                    let s = rail
-                        .then(|| u32::try_from(node).ok().filter(|&n| (n as usize) < n_nodes && net.is_station(n)))
-                        .flatten();
+                    let n = if !rail {
+                        None
+                    } else if node == u32::MAX as u64 {
+                        Some(*dead_node.get_or_insert_with(|| net.alloc_node()))
+                    } else {
+                        u32::try_from(node).ok().filter(|&n| (n as usize) < n_nodes)
+                    };
                     let place = if slot == 255 {
                         Some(None)
                     } else {
-                        s.and_then(|n| plat_place(&net, n, slot)).map(Some)
+                        n.filter(|&n| net.is_station(n)).and_then(|n| plat_place(&net, n, slot)).map(Some)
                     };
-                    match (s.filter(|_| side <= crate::track::net::EXACT_ONLY as u64), place) {
+                    match (n.filter(|_| side <= crate::track::net::EXACT_ONLY as u64), place) {
                         (Some(n), Some(pl)) => run.push(crate::track::net::ExactStop { node: n, side: side as u8, place: pl }),
                         _ => unknown += 1,
                     }

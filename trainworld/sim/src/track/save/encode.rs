@@ -7,9 +7,9 @@ use super::super::moves::{self, Move, MoveKind};
 use super::super::net::{path_dir, path_edge, EdgeData, GroupLook, Join, Network, OuterGroup, PathEntry, PlatformAt, PlatformPlace, TrackRec, DAY_UNKNOWN};
 use super::super::params::*;
 use super::{
-    edge_kind_bits, file_tracks, keyed_piece, one_way_default, plat_slot, put_place, W, BODY_LEVEL, CONNS_BODY_LEVEL,
-    CONNS_ID_BIT, FIFTHS_BODY, MAGIC, MAGIC_TWT5, MAGIC_TWT6, MAGIC_TWT7, OFFSET_BODY_LEVEL, PART_STEP,
-    PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL,
+    daily_saveable, edge_kind_bits, face_saveable, file_tracks, keyed_piece, one_way_default, plat_slot, push_valid,
+    put_place, W, BODY_LEVEL, CONNS_BODY_LEVEL, CONNS_ID_BIT, FIFTHS_BODY, MAGIC, MAGIC_TWT5, MAGIC_TWT6, MAGIC_TWT7,
+    OFFSET_BODY_LEVEL, PART_STEP, PURPOSE_BODY_LEVEL, SET_BIT, SET_BODY_LEVEL,
 };
 
 /// A line's path: its count, then per entry the piece as a delta from the last and its direction, and with `spans`
@@ -866,11 +866,11 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     let faced: Vec<(u32, Vec<(u8, u16)>)> = nodes
         .iter()
         .filter_map(|&n| {
-            let e = keyed_piece(net, n).filter(|&e| net.edge_ok(e))?;
+            let e = keyed_piece(net, n)?;
             let v: Vec<(u8, u16)> = net
                 .node_platforms(n)
                 .filter_map(|x| match x.1.at() {
-                    Some(PlatformAt::On { piece, key, face, .. }) if piece == e && face != 0 => Some((net.edge_recs[e as usize].slot_of(key)?, face)),
+                    Some(PlatformAt::On { piece, key, face, .. }) if piece == e && face_saveable(face) => Some((net.edge_recs[e as usize].slot_of(key)?, face)),
                     _ => None,
                 })
                 .collect();
@@ -1009,7 +1009,7 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
     let daily: Vec<(usize, &crate::track::daily::DailySchedule)> = lines
         .iter()
         .enumerate()
-        .filter(|(_, &l)| !net.is_share(l))
+        .filter(|(_, &l)| daily_saveable(net, l))
         .filter_map(|(i, &l)| net.daily_of(l as usize).map(|d| (i, d.as_ref())))
         .collect();
     if !daily.is_empty() {
@@ -1134,6 +1134,9 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
                     .stored_spread(n)
                     .iter()
                     .filter_map(|&p| {
+                        if !push_valid(p.s, p.d, p.l, p.v) {
+                            return None;
+                        }
                         let ei = edge_id.get(p.piece as usize).copied().filter(|&id| id != u32::MAX && net.edge_ok(p.piece))?;
                         let slot = net.edge_recs[p.piece as usize].slot_of(p.key)?;
                         Some((ei, slot, p))
@@ -1207,10 +1210,15 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             let ex = net.line_exact_stops(l);
             let encode_run = |run: &[crate::track::net::ExactStop]| -> Vec<(u32, u8, u8)> {
                 run.iter()
-                    .filter_map(|es| {
-                        let nid = node_id.get(es.node as usize).copied().filter(|&v| v != u32::MAX && net.is_station(es.node))?;
-                        let slot = es.place.and_then(|p| plat_slot(net, es.node, p)).unwrap_or(255);
-                        Some((nid, es.side, slot))
+                    .map(|es| {
+                        let nid = node_id.get(es.node as usize).copied().unwrap_or(u32::MAX);
+                        let side = es.side.min(crate::track::net::EXACT_ONLY);
+                        let slot = if nid != u32::MAX && net.is_station(es.node) {
+                            es.place.and_then(|p| plat_slot(net, es.node, p)).unwrap_or(255)
+                        } else {
+                            255
+                        };
+                        (nid, side, slot)
                     })
                     .collect()
             };

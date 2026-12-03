@@ -32,9 +32,14 @@ impl Network {
     /// An empty network in the given frame kind.
     pub fn new_in(kind: FrameKind, origin_lon: f64, origin_lat: f64, right_hand: bool) -> Network {
         let mut n = Network::new(origin_lon, origin_lat, right_hand);
-        n.frame_kind = kind;
-        n.frame = Frame::new(kind, origin_lon, origin_lat);
+        n.set_frame(kind);
         n
+    }
+
+    /// Re-bind this network's coordinate frame (`save::convert_frame`, after re-projecting positions).
+    pub(crate) fn set_frame(&mut self, kind: FrameKind) {
+        self.frame_kind = kind;
+        self.frame = Frame::new(kind, self.origin_lon, self.origin_lat);
     }
 
     /// An empty network in the legacy equirectangular frame.
