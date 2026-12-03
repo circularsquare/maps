@@ -1,25 +1,30 @@
 """Agents' fast Rust builds (T-3664): the `agent` cargo profile (sim/Cargo.toml: no LTO, incremental), with the
 cores claimed in the ledger for the run and released after.
 
-    python trainworld/tools/agent_cargo.py test [--demand|--all-features] [--verbose|-v|-q|--quiet]
+    python trainworld/tools/agent_cargo.py [--tree <name>] test [--demand|--all-features] [--verbose|-v|-q|--quiet]
                                                    cargo test --profile agent; also --features demand --lib when
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
                                                    --verbose/-v streams full output)
-    python trainworld/tools/agent_cargo.py wasm [--demand|--all]
+    python trainworld/tools/agent_cargo.py [--tree <name>] wasm [--demand|--all]
                                                    the tree's WASM bindings (only needed when running the game or typechecking
                                                    app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
                                                    stamps app/src/wasm/.sim-tree so agent-tree.mjs knows when they are stale
-    python trainworld/tools/agent_cargo.py check   cargo check of everything the two suites and the two WASM modules compile (T-4996):
+    python trainworld/tools/agent_cargo.py [--tree <name>] check
+                                                   cargo check of everything the two suites and the two WASM modules compile (T-4996):
                                                    no code generation, so seconds after the first run; landing runs it when sim/ changed
-    python trainworld/tools/agent_cargo.py figures <args>  the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
+    python trainworld/tools/agent_cargo.py [--tree <name>] figures <args>
+                                                   the figure diff: demand_mem (agent profile) on master's committed game json, e.g.
                                                    figures --zones nyc --save <save_net.py output> --rounds 3 --lines FILE (T-5046)
-    python trainworld/tools/agent_cargo.py tested  whether the last full `test` passed on the sim/ as it is now; landing asks this (T-5045)
+    python trainworld/tools/agent_cargo.py [--tree <name>] tested
+                                                   whether the last full `test` passed on the sim/ as it is now; landing asks this (T-5045)
     python trainworld/tools/agent_cargo.py warm-seed [--force] [--bg] [--dry-run]
                                                    refresh .tw-trees/_seed/target for master's sim/ when stale (60 GB free-disk guard)
-    python trainworld/tools/agent_cargo.py cargo <args>    any other cargo command, run from trainworld/sim; TW_GAME_JSON is master's committed game json
+    python trainworld/tools/agent_cargo.py [--tree <name>] cargo <args>
+                                                   any other cargo command, run from trainworld/sim; TW_GAME_JSON is master's committed game json
 
-Run from anywhere; it works on the tree this file is in. Never ships: landing, 8800 and deploy use release/wasm.
+Run from anywhere; it works on the tree this file is in (or `.tw-trees/<name>` when `--tree <name>` is passed).
+Never ships: landing, 8800 and deploy use release/wasm.
 
 A tree made by agent-tree.mjs has no Rust build folder yet (T-4672): the first run here copies the warm one kept from an earlier
 tree (.tw-trees/_seed/target) into the tree's trainworld/sim/target, so the first build recompiles only the sim crate. Each tree
@@ -823,25 +828,84 @@ def warm_seed(argv):
         _release_lock(warm_lock)
 
 
-def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("test", "check", "wasm", "cargo", "figures", "tested", "warm-seed"):
+def parse_global_args(argv):
+    """Extract leading global options (--tree <name> or --tree=<name>) before the subcommand.
+    Returns (tree_name_or_None, remaining_argv) or raises ValueError."""
+    args = list(argv)
+    tree_name = None
+    while args:
+        if args[0] == "--tree":
+            if len(args) < 2 or not args[1] or args[1].startswith("-"):
+                raise ValueError("--tree requires a worktree name")
+            tree_name = args[1]
+            args = args[2:]
+        elif args[0].startswith("--tree="):
+            val = args[0].split("=", 1)[1]
+            if not val or val.startswith("-"):
+                raise ValueError("--tree requires a worktree name")
+            tree_name = val
+            args = args[1:]
+        else:
+            break
+    return tree_name, args
+
+
+def resolve_tree_dir(tree_name, maps=None):
+    """Resolve --tree <name> to <maps>/.tw-trees/<name> after validating name and .git presence."""
+    if not tree_name or tree_name in (".", "..", "_seed") or not re.fullmatch(r"[\w.-]+", tree_name):
+        raise ValueError(
+            f"invalid --tree name {tree_name!r}: use a worktree name under .tw-trees/ (letters, digits, . _ - only)"
+        )
+    root = maps or maps_root()
+    target = os.path.join(root, ".tw-trees", tree_name)
+    if not os.path.isdir(target) or not os.path.exists(os.path.join(target, ".git")):
+        raise ValueError(f"worktree not found: {target}")
+    return target
+
+
+def set_tree(tree_path):
+    """Point module-level TREE/SIM/APP/MAPS_CORES at tree_path (used by --tree <name>)."""
+    global TREE, MAPS_CORES, SIM, APP
+    TREE = os.path.abspath(tree_path)
+    cores_path = os.path.join(TREE, "cores.py")
+    MAPS_CORES = cores_path if os.path.isfile(cores_path) else os.path.join(maps_root(), "cores.py")
+    SIM = os.path.join(TREE, "trainworld", "sim")
+    APP = os.path.join(TREE, "trainworld", "app")
+
+
+def main(argv=None):
+    raw = list(sys.argv[1:] if argv is None else argv)
+    try:
+        tree_name, args = parse_global_args(raw)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        sys.exit(2)
+    if not args or args[0] not in ("test", "check", "wasm", "cargo", "figures", "tested", "warm-seed"):
         sys.exit(__doc__)
-    win_pin.pin_self()
-    if sys.argv[1] == "tested":
-        sys.exit(tested())
-    if sys.argv[1] == "warm-seed":
-        sys.exit(warm_seed(sys.argv[2:]))
-    force_demand = False
-    verbose = False
-    if sys.argv[1] == "test":
+    if tree_name is not None:
         try:
-            force_demand, verbose = parse_test_opts(sys.argv[2:])
+            set_tree(resolve_tree_dir(tree_name))
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
-    elif sys.argv[1] == "wasm":
+    cmd = args[0]
+    rest = args[1:]
+    win_pin.pin_self()
+    if cmd == "tested":
+        sys.exit(tested())
+    if cmd == "warm-seed":
+        sys.exit(warm_seed(rest))
+    force_demand = False
+    verbose = False
+    if cmd == "test":
         try:
-            force_demand = parse_wasm_args(sys.argv[2:])
+            force_demand, verbose = parse_test_opts(rest)
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            sys.exit(2)
+    elif cmd == "wasm":
+        try:
+            force_demand = parse_wasm_args(rest)
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
@@ -853,7 +917,7 @@ def main():
     sh = os.name == "nt"
     rc = 0
     try:
-        if sys.argv[1] == "test":
+        if cmd == "test":
             tested_on = sim_tree()   # before the run: sim/ edited while it runs leaves a stamp that no longer matches
             suites, skip_note = test_suites(force_demand, sim_changed_files())
             if skip_note:
@@ -895,12 +959,12 @@ def main():
                     write_tested(tested_on)
                 else:
                     print("warning: tests passed, but could not hash trainworld/sim/ to write tw-sim-tested", file=sys.stderr)
-        elif sys.argv[1] == "check":
+        elif cmd == "check":
             for extra in CHECKS:
-                rc = subprocess.call(["cargo", "check", "--profile", "agent"] + extra + sys.argv[2:], cwd=SIM, env=env, shell=sh)
+                rc = subprocess.call(["cargo", "check", "--profile", "agent"] + extra + rest, cwd=SIM, env=env, shell=sh)
                 if rc:
                     break
-        elif sys.argv[1] == "wasm":
+        elif cmd == "wasm":
             built_from = sim_tree()   # before the build: sim/ edited while it runs leaves a stamp that no longer matches
             script, skip_note = wasm_script(force_demand, sim_changed_files(), demand_wasm_fresh())
             if skip_note:
@@ -909,16 +973,16 @@ def main():
             if rc == 0 and built_from:
                 with open(os.path.join(APP, "src", "wasm", ".sim-tree"), "w") as f:
                     f.write(built_from + "\n")
-        elif sys.argv[1] == "figures":
+        elif cmd == "figures":
             env["TW_GAME_JSON"] = master_game_json()
-            rc = subprocess.call(["cargo", "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"] + sys.argv[2:],
+            rc = subprocess.call(["cargo", "run", "--profile", "agent", "--features", "demand", "--bin", "demand_mem", "--"] + rest,
                                  cwd=SIM, env=env, shell=sh)
         else:
             try:
                 env["TW_GAME_JSON"] = master_game_json()
             except (OSError, subprocess.CalledProcessError):
                 pass   # no master branch to read: the bins use the tree's own json
-            rc = subprocess.call(["cargo"] + sys.argv[2:], cwd=SIM, env=env, shell=sh)
+            rc = subprocess.call(["cargo"] + rest, cwd=SIM, env=env, shell=sh)
     finally:
         win_pin.release_claimed()
         subprocess.run([sys.executable, MAPS_CORES, "release", name], capture_output=True)

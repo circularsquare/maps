@@ -7,9 +7,13 @@
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py list
     venv\\Scripts\\python.exe trainworld/tools/claude_agent.py stop <name>
 
-Invokes `claude -p` inside maps/.tw-trees/<tree> using normal edit/bash tools allowed by `.claude/settings.json`
-and `--allowedTools` (`dev-nowatch.mjs`, `play.mjs`, `i18n.mjs`, `agent_cargo.py`, `npm run check`), with
---permission-mode acceptEdits (never --dangerously-skip-permissions). Reuses `claude_audit.clean_env` (--account 2
+Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (`--setting-sources ""`,
+`--settings <run_dir>/worker-settings.json`, `--mcp-config <run_dir>/mcp-empty.json --strict-mcp-config`,
+`--allowedTools`, `--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants.
+Mirrors `gemini_agent.py` / `agy_session.backstop_rules()` (read-only git, typecheck, `agent_cargo.py test|wasm|check|tested`,
+`changelog.py add|list|reword`, safe `trainworld/checks/*.mjs`; denies git mutations, aws/boto, raw cargo, ops/aws scripts,
+port 8800, agent-tree, smoke, MCP, and protected docs, with `aws/guard.py` and `ops/tree_guard.py` PreToolUse hooks) with
+`--permission-mode acceptEdits` (never `--dangerously-skip-permissions`). Reuses `claude_audit.clean_env` (--account 2
 default -> ~/.claude-2) and `gemini_agent` game hosting (--game starts Vite + play.mjs outside claude and stops
 them in finally). Saves state and logs under `artifacts/trainworld/claude/agents/` and posts the final reply via
 `reports.py add` (kind "claude"). Stdlib only.
@@ -48,15 +52,169 @@ _PY_PREFIXES = (
     f"'{MAPS.as_posix()}/venv/Scripts/python.exe'",
 )
 
-ALLOWED_TOOLS = [
-    "Bash(node trainworld/checks/dev-nowatch.mjs:*)",
-    "Bash(node trainworld/checks/play.mjs:*)",
-    "Bash(node trainworld/checks/i18n.mjs:*)",
-    *[f"Bash({py} trainworld/tools/agent_cargo.py:*)" for py in _PY_PREFIXES],
-    "Bash(npm run check:*)",
-]
+_GIT_READ_SUBCOMMANDS = ("status", "diff", "log", "show", "blame", "ls-files", "grep")
 
-DISALLOWED_TOOLS = ["Agent", "WebFetch", "WebSearch"]
+_GIT_DENY_SUBCOMMANDS = (
+    "commit", "push", "pull", "fetch", "merge", "rebase", "reset", "stash",
+    "checkout", "switch", "restore", "clean", "worktree", "cherry-pick", "revert",
+    "am", "apply", "gc", "prune", "update-ref", "config", "remote", "submodule",
+    "filter-branch", "add",
+)
+
+_PROTECTED_DIRS = {".git", ".agents", ".claude"}
+
+
+def _claude_abs_path(path_str):
+    p = str(path_str).replace("\\", "/")
+    if len(p) >= 2 and p[1] == ":" and p[0].isalpha():
+        return "//" + p[0].lower() + p[2:]
+    return p
+
+
+def worker_allow_rules():
+    """Explicit allow rules for unattended Claude dev workers (mirrors gemini_agent.py)."""
+    allow = [
+        "Read",
+        "Grep",
+        "Glob",
+        *[f"Bash(git {sub}:*)" for sub in _GIT_READ_SUBCOMMANDS],
+        "Bash(npm run check --prefix trainworld/app)",
+        "Bash(npm run check:*)",
+        "Bash(node trainworld/checks/dev-nowatch.mjs:*)",
+        "Bash(node trainworld/checks/play.mjs:*)",
+        "Bash(node trainworld/checks/i18n.mjs:*)",
+        "Bash(node trainworld/checks/*.mjs:*)",
+    ]
+    for py in _PY_PREFIXES:
+        for sub in ("test", "wasm", "check", "tested"):
+            allow.append(f"Bash({py} trainworld/tools/agent_cargo.py {sub}:*)")
+        for sub in ("add", "list", "reword"):
+            allow.append(f"Bash({py} trainworld/tools/changelog.py {sub}:*)")
+    return allow
+
+
+def worker_deny_rules(tree=None):
+    """Explicit deny backstops for unattended Claude dev workers (mirrors agy_session.backstop_rules + gemini_agent.PROTECTED)."""
+    deny = []
+    for sub in _GIT_DENY_SUBCOMMANDS:
+        deny.append(f"Bash(git {sub}:*)")
+        deny.append(f"Bash(git * {sub}:*)")
+    # Dangerous git flags before subcommand or in read commands (mirrors agy_session.git_option_denies).
+    deny += [
+        "Bash(git -c:*)",
+        "Bash(git -C:*)",
+        "Bash(git -p:*)",
+        "Bash(git --git-dir:*)",
+        "Bash(git --work-tree:*)",
+        "Bash(git --exec-path:*)",
+        "Bash(git --config-env:*)",
+        "Bash(git --namespace:*)",
+        "Bash(git --super-prefix:*)",
+        "Bash(git --attr-source:*)",
+        "Bash(git --paginate:*)",
+        "Bash(git * --output*)",
+        "Bash(git * --open-files-in-pager*)",
+        "Bash(git * --ext-diff*)",
+        "Bash(git * --textconv*)",
+        "Bash(git * --no-index*)",
+        "Bash(git * -O*)",
+        # AWS, raw cargo, process killers, ops/aws/deploy/orchestrator tools, port 8800, agent-tree, smoke, arbitrary exec.
+        "Bash(aws:*)",
+        "Bash(*aws *)",
+        "Bash(*boto3*)",
+        "Bash(*botocore*)",
+        "Bash(cargo:*)",
+        "Bash(taskkill:*)",
+        "Bash(tskill:*)",
+        "Bash(Stop-Process:*)",
+        "Bash(wmic:*)",
+        "Bash(*8800*)",
+        "Bash(*agent-tree*)",
+        "Bash(*smoke.mjs*)",
+        "Bash(*smoke8800*)",
+        "Bash(*tools/ops/*)",
+        r"Bash(*tools\ops\*)",
+        "Bash(*tools/aws/*)",
+        r"Bash(*tools\aws\*)",
+        "Bash(*r2_purge*)",
+        "Bash(*deploy.py*)",
+        "Bash(*restart_serve*)",
+        "Bash(*cores.py*)",
+        "Bash(*tasks.py*)",
+        "Bash(*handoff.py*)",
+        "Bash(curl:*)",
+        "Bash(wget:*)",
+        "Bash(ssh:*)",
+        "Bash(scp:*)",
+        "Bash(wsl:*)",
+        "Bash(python -c:*)",
+        "Bash(python3 -c:*)",
+        "Bash(py -c:*)",
+        "Bash(rm -rf:*)",
+        "Bash(Remove-Item:*)",
+        "mcp__*",
+    ]
+    for p in gemini_agent.PROTECTED:
+        deny.append(f"Edit({p})")
+        deny.append(f"Write({p})")
+        if p in _PROTECTED_DIRS:
+            deny.append(f"Edit({p}/**)")
+            deny.append(f"Write({p}/**)")
+    for td in sorted(gemini_agent.temp_dirs()):
+        cp = _claude_abs_path(td)
+        deny.append(f"Edit({cp}/**)")
+        deny.append(f"Write({cp}/**)")
+    return deny
+
+
+def worker_hooks():
+    """Safety PreToolUse hooks only (aws/guard.py + ops/tree_guard.py); never inherits orchestrator hooks."""
+    py_posix = PY.as_posix()
+    maps_posix = MAPS.as_posix()
+    return {
+        "PreToolUse": [
+            {
+                "matcher": "Bash|PowerShell",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{py_posix} {maps_posix}/trainworld/tools/aws/guard.py --hook",
+                        "timeout": 10,
+                    }
+                ],
+            },
+            {
+                "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{py_posix} {maps_posix}/trainworld/tools/ops/tree_guard.py",
+                        "timeout": 10,
+                    }
+                ],
+            },
+        ]
+    }
+
+
+ALLOWED_TOOLS = worker_allow_rules()
+
+DISALLOWED_TOOLS = ["Agent", "WebFetch", "WebSearch", "NotebookEdit", "PowerShell"]
+
+EMPTY_MCP_CONFIG = {"mcpServers": {}}
+
+
+def worker_settings(tree=None):
+    """Isolated Claude Code settings for an unattended dev worker (never inherits .claude/settings.json)."""
+    return {
+        "permissions": {
+            "allow": list(ALLOWED_TOOLS),
+            "deny": worker_deny_rules(tree),
+        },
+        "disableClaudeAiConnectors": True,
+        "enableAllProjectMcpServers": False,
+        "hooks": worker_hooks(),
+    }
 
 SYSTEM_PROMPT = (
     "You are an unattended Claude dev worker for Anita's trainworld repository, launched by the orchestrator. "
@@ -103,12 +261,20 @@ def _strip_marker(text, marker=MARK):
     return text
 
 
-def build_claude_cmd(claude_bin, model, effort=""):
+def build_claude_cmd(claude_bin, model, effort="", settings_path=None, mcp_config_path=None):
+    # --setting-sources "" prevents inheriting .claude/settings.json, .claude/settings.local.json, and user settings.
     cmd = [
         claude_bin,
         "-p",
         "--model", model,
         "--permission-mode", "acceptEdits",
+        "--setting-sources", "",
+    ]
+    if settings_path is not None:
+        cmd += ["--settings", str(settings_path)]
+    if mcp_config_path is not None:
+        cmd += ["--mcp-config", str(mcp_config_path), "--strict-mcp-config"]
+    cmd += [
         "--allowedTools", *ALLOWED_TOOLS,
         "--disallowedTools", *DISALLOWED_TOOLS,
         "--append-system-prompt", SYSTEM_PROMPT,
@@ -157,7 +323,10 @@ def _dry_run(a, tree):
         game=game_text,
         note=(a.task + ".md") if a.task else "T-xxxx.md",
     )
-    cmd = build_claude_cmd(claude_bin, a.model, a.effort)
+    dry_dir = RUNS / f"{a.name}-dry-run"
+    settings_path = dry_dir / "worker-settings.json"
+    mcp_path = dry_dir / "mcp-empty.json"
+    cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path)
     print("CMD:", " ".join(cmd))
     print("CWD:", tree, "" if (tree / ".git").exists() else "(new tree)" if a.new_tree else "(missing)")
     print("ACCOUNT:", a.account, "(~/.claude-2)" if a.account == 2 else "(~/.claude)")
@@ -165,6 +334,7 @@ def _dry_run(a, tree):
     print("TIMEOUT_MIN:", a.timeout)
     if a.game:
         print("GAME:", a.game)
+    print("WORKER_SETTINGS:\n" + json.dumps(worker_settings(tree), indent=2))
     print("PROMPT:\n" + prompt)
     return 0
 
@@ -243,7 +413,11 @@ def run(a):
             game=game_text,
             note=(a.task + ".md") if a.task else "T-xxxx.md",
         )
-        cmd = build_claude_cmd(claude_bin, a.model, a.effort)
+        settings_path = run_dir / "worker-settings.json"
+        mcp_path = run_dir / "mcp-empty.json"
+        gemini_agent.save_json(settings_path, worker_settings(tree))
+        gemini_agent.save_json(mcp_path, EMPTY_MCP_CONFIG)
+        cmd = build_claude_cmd(claude_bin, a.model, a.effort, settings_path=settings_path, mcp_config_path=mcp_path)
         say("starting claude -p (model=%s, account=%d, timeout=%dm)" % (a.model, a.account, a.timeout))
 
         try:

@@ -175,5 +175,59 @@ class GitHelperTests(unittest.TestCase):
                 self.assertFalse(agent_cargo.demand_wasm_fresh(tree=tmp, app_dir=str(app_dir)))
 
 
+class TreeFlagTests(unittest.TestCase):
+    def test_parse_global_args(self):
+        self.assertEqual(agent_cargo.parse_global_args(["test"]), (None, ["test"]))
+        self.assertEqual(agent_cargo.parse_global_args(["--tree", "my-tree", "test", "--demand"]), ("my-tree", ["test", "--demand"]))
+        self.assertEqual(agent_cargo.parse_global_args(["--tree=my-tree", "check"]), ("my-tree", ["check"]))
+        for bad in (["--tree"], ["--tree", "--demand"], ["--tree="], ["--tree=-x"]):
+            with self.assertRaises(ValueError):
+                agent_cargo.parse_global_args(bad)
+
+    def test_resolve_tree_dir_valid_and_invalid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / ".tw-trees" / "demo-1"
+            tree.mkdir(parents=True)
+            (tree / ".git").write_text("gitdir: ../../.git/worktrees/demo-1\n", encoding="utf-8")
+            self.assertEqual(agent_cargo.resolve_tree_dir("demo-1", maps=tmp), str(tree))
+
+            # Missing .git or missing folder
+            no_git = Path(tmp) / ".tw-trees" / "no-git"
+            no_git.mkdir(parents=True)
+            with self.assertRaises(ValueError):
+                agent_cargo.resolve_tree_dir("no-git", maps=tmp)
+            with self.assertRaises(ValueError):
+                agent_cargo.resolve_tree_dir("missing", maps=tmp)
+
+            # Invalid names / traversal / _seed
+            for bad in ("", ".", "..", "_seed", "../x", "a/b", "a\\b", "bad name"):
+                with self.assertRaises(ValueError):
+                    agent_cargo.resolve_tree_dir(bad, maps=tmp)
+
+    def test_set_tree_updates_module_paths_and_main_uses_it(self):
+        orig = (agent_cargo.TREE, agent_cargo.MAPS_CORES, agent_cargo.SIM, agent_cargo.APP)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                main_cores = Path(tmp) / "cores.py"
+                main_cores.write_text("# cores\n", encoding="utf-8")
+                tree = Path(tmp) / ".tw-trees" / "demo-2"
+                tree.mkdir(parents=True)
+                (tree / ".git").write_text("gitdir: ../../.git/worktrees/demo-2\n", encoding="utf-8")
+
+                with mock.patch.object(agent_cargo, "maps_root", return_value=tmp), \
+                     mock.patch.object(agent_cargo.win_pin, "pin_self"), \
+                     mock.patch.object(agent_cargo, "tested", return_value=0) as m_tested:
+                    with self.assertRaises(SystemExit) as cm:
+                        agent_cargo.main(["--tree", "demo-2", "tested"])
+                    self.assertEqual(cm.exception.code, 0)
+                    m_tested.assert_called_once()
+                    self.assertEqual(agent_cargo.TREE, os.path.abspath(str(tree)))
+                    self.assertEqual(agent_cargo.SIM, os.path.join(os.path.abspath(str(tree)), "trainworld", "sim"))
+                    self.assertEqual(agent_cargo.APP, os.path.join(os.path.abspath(str(tree)), "trainworld", "app"))
+                    self.assertEqual(agent_cargo.MAPS_CORES, str(main_cores))
+        finally:
+            agent_cargo.TREE, agent_cargo.MAPS_CORES, agent_cargo.SIM, agent_cargo.APP = orig
+
+
 if __name__ == "__main__":
     unittest.main()
