@@ -147,6 +147,8 @@ export interface DrawOptions {
   flatMarks?: boolean;
   /** T-5245: also show inactive/blueprint flat crossings and junctions (while placing track) */
   allFlatMarks?: boolean;
+  /** T-5264: draw one-way track chevrons (while placing track/stations, editing stops, or deleting); absent: hidden */
+  showOneWayTrack?: boolean;
   /** the marks on ramps and portals (T-3048); absent: shown */
   rampMarks?: boolean;
   /** the stations the complex rule's distances group (T-313): zoomed out their dots are joined by

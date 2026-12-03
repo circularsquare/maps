@@ -345,6 +345,7 @@ const overlay = new Overlay(map, renderer, () => {
     ],
     flatMarks: d.flatMarks,
     allFlatMarks: tool.peek() === "track",
+    showOneWayTrack: tool.peek() === "track" || tool.peek() === "station" || tool.peek() === "delete" || stopEditing.peek(),
     rampMarks: d.rampMarks,
     groups: dotGroups.peek(), // zoomed out, the stations the distance rule groups are one dot (T-217, T-225)
     hotLine: hot().line,
@@ -583,6 +584,7 @@ effect(() => {
   selection.value;
   display.value;
   tool.value; // T-3625: the station tool draws stations while they are hidden
+  stopEditing.value; // T-5264: one-way track chevrons show while editing stops
   overlay.invalidate();
 });
 

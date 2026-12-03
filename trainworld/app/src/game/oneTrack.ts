@@ -6,6 +6,7 @@ import type { TrackEdge, WorldView } from "./types";
 import { rightHand } from "./world";
 import type { OneTrack } from "../map/trackPick";
 import { slotOffsets } from "../map/trackStrokes";
+import { defaultWayFor } from "../map/oneWayMarks";
 
 /** A compass word for a way along a piece: where trains running a to b (`dir` 0) or b to a head, by its ends. */
 export type Bound = "east" | "west" | "north" | "south";
@@ -32,17 +33,7 @@ export function trackDir(e: TrackEdge, slot: number): 0 | 1 | null {
  * piece of `n` tracks runs by the running side (the sim's `compile::default_way`): doubles side by side, 4 tracks
  * grouped by direction (`[W, W, E, E]`), and for odd `n >= 3` the middle track (`Math.floor(n / 2)`) runs both ways. */
 export function defaultWay(slot: number, n = 2): 1 | 2 | 3 {
-  const right: 1 | 2 = rightHand.peek() ? 1 : 2;
-  const left: 1 | 2 = right === 1 ? 2 : 1;
-  if (n % 2 === 1) {
-    const mid = Math.floor(n / 2);
-    if (slot === mid) return 3;
-    const idx = slot > mid ? slot - 1 : slot;
-    return idx % 2 === 0 ? left : right;
-  }
-  if (n === 4) return slot < 2 ? left : right;
-  const s = n - 1 - slot;
-  return s % 2 === 0 ? right : left;
+  return defaultWayFor(slot, n, rightHand.peek());
 }
 
 /** Where trains on piece `e` running `dir` head, east or west unless the piece runs more north-south. */

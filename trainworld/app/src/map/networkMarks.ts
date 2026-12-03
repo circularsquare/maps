@@ -6,16 +6,17 @@ import type { ClockState } from "../workers/protocol";
 import { kAtY, toLocal } from "./geo";
 import type { EntryRow } from "./lineRows";
 import { M_BAD, M_CONVERGE, M_CROSSING, M_DIVERGE, M_JUNCTION, M_LOOSE, M_RAMPEND, M_REPEAT, MARK_STRIDE } from "./markData";
-import { sameArray, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
+import { sameArray, sideLane, type EdgeSide, type EdgesBuildResult } from "./networkEdges";
 import { backSlotOf } from "./networkEval";
 import type { LinesBuildResult } from "./networkLines";
 import type { NodeRow, StationsBuildResult } from "./networkStations";
 import { F_BLUEPRINT } from "./networkTypes";
-import { oneWayTrackRuns, trainChevrons, type OneWayEdge } from "./oneWayMarks";
+import { defaultWayFor, oneWayTrackSegments, trainChevrons, type OneWayTrack } from "./oneWayMarks";
 import { backPathOf } from "./runRows";
+import { HALF_GAP_M, slotOrder } from "./trackStrokes";
 
 export interface OneWayCache {
-  runs: OneWayEdge[];
+  tracks: OneWayTrack[];
   clear: number[];
   out: number[];
 }
@@ -116,40 +117,70 @@ export function buildMarks(
     marks.push(pts[k] + f * (pts[k + 3] - pts[k]), pts[k + 1] + f * (pts[k + 4] - pts[k + 1]), M_REPEAT, 0, builtEdge.get(id!) === false ? 1 : 0, Math.max(-3, Math.min(3, Math.round(z / 8))));
   }
   lap("rest.marks");
-  // T-3094: chevrons along one-way single track, clear of stations
+  // T-3094, T-5264: chevrons along one-way track (single track and each one-way individual track in bundles), clear of stations/junctions/marks
   let oneWayTrack: number[] = [];
   let oneWaySeen: OneWayCache | null = null;
-  if (s.edges.some((e) => e.oneWay)) {
+  if (s.edges.some((e) => e.kind !== 4 && (e.oneWay || e.tracks >= 2))) {
     // T-3117: clear of junctions too, where two legs leaving one node would put their arrows side by side;
     // T-3189: and of every mark (ramps, flat crossings and junctions, unusable track), which they hid
     const clear: (readonly [number, number])[] = s.nodes.filter((n) => n.platform > 0 || n.ports >= 3).map((n) => nodeLocal.get(n.id)).filter((p) => p !== undefined);
     const box = [Infinity, Infinity, -Infinity, -Infinity];
+    const rightHand = s.rightHand !== false;
+    const tracks: OneWayTrack[] = [];
     for (const e of s.edges) {
-      const c = e.oneWay ? edgesSeen.get(e.id) : undefined;
+      if (e.kind === 4) continue;
+      const c = edgesSeen.get(e.id);
       if (!c) continue;
-      for (let k = 0; k < c.pts.length; k += 3) {
-        box[0] = Math.min(box[0], c.pts[k]); box[1] = Math.min(box[1], c.pts[k + 1]);
-        box[2] = Math.max(box[2], c.pts[k]); box[3] = Math.max(box[3], c.pts[k + 1]);
+      const expandBox = () => {
+        for (let k = 0; k < c.pts.length; k += 3) {
+          box[0] = Math.min(box[0], c.pts[k]); box[1] = Math.min(box[1], c.pts[k + 1]);
+          box[2] = Math.max(box[2], c.pts[k]); box[3] = Math.max(box[3], c.pts[k + 1]);
+        }
+      };
+      if (e.tracks === 1) {
+        if (!e.oneWay) continue;
+        expandBox();
+        const bpCode = e.built ? 0 : e.off ? 2 : 1;
+        tracks.push({ pts: c.lpts, way: e.oneWay as 1 | 2, sepM: 1e9, bpCode, edgeId: e.id, speed: e.vminKmh });
+      } else if (e.tracks >= 2) {
+        const order = slotOrder(c.offs);
+        let added = false;
+        for (let slot = 0; slot < e.tracks; slot++) {
+          const way = e.ways?.[slot] || defaultWayFor(slot, e.tracks, rightHand);
+          if (way !== 1 && way !== 2) continue;
+          const t = order[slot];
+          const pts = c.more?.length ? (t === 0 ? c.lpts : c.more[t - 1].pts) : sideLane(c, t).lpts;
+          // Nearest parallel track distance in this bundle (ground metres)
+          let sepM = Infinity;
+          if (slot > 0) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot - 1] * 3]));
+          if (slot + 1 < e.tracks) sepM = Math.min(sepM, Math.abs(c.offs[t * 3] - c.offs[order[slot + 1] * 3]));
+          if (!(sepM > 0) || !Number.isFinite(sepM)) sepM = 2 * HALF_GAP_M;
+          const planned = !e.built || (e.planned?.includes(t) ?? false);
+          const bpCode = !planned ? 0 : !e.built && e.off ? 2 : 1;
+          tracks.push({ pts, way, sepM, bpCode, edgeId: e.id, speed: e.vminKmh });
+          added = true;
+        }
+        if (added) expandBox();
       }
     }
-    const pad = 50 * kAtY(box[1]);
-    for (let k = 0; k < marks.length; k += MARK_STRIDE) {
-      const x = marks[k], y = marks[k + 1];
-      if (marks[k + 2] === M_RAMPEND) continue;
-      if (x >= box[0] - pad && x <= box[2] + pad && y >= box[1] - pad && y <= box[3] + pad) clear.push([x, y]);
+    if (tracks.length) {
+      const pad = 50 * kAtY(box[1]);
+      for (let k = 0; k < marks.length; k += MARK_STRIDE) {
+        const x = marks[k], y = marks[k + 1];
+        if (marks[k + 2] === M_RAMPEND) continue;
+        if (x >= box[0] - pad && x <= box[2] + pad && y >= box[1] - pad && y <= box[3] + pad) clear.push([x, y]);
+      }
+      // (T-3966: reuse the last build's chevrons while every one-way track and clear point is unchanged)
+      const flat: number[] = [];
+      for (const p of clear) flat.push(p[0], p[1]);
+      const k = cache.oneWay;
+      if (k && sameArray(k.clear, flat) && k.tracks.length === tracks.length && k.tracks.every((x, i) => {
+        const y = tracks[i];
+        return x.pts === y.pts && x.way === y.way && x.sepM === y.sepM && x.bpCode === y.bpCode && x.edgeId === y.edgeId && x.speed === y.speed;
+      })) oneWayTrack = k.out;
+      else oneWayTrackSegments(tracks, clear, oneWayTrack);
+      oneWaySeen = { tracks, clear: flat, out: oneWayTrack };
     }
-    const runs: OneWayEdge[] = [];
-    for (const e of s.edges) {
-      const c = e.oneWay ? edgesSeen.get(e.id) : undefined;
-      if (c) runs.push({ a: e.a, b: e.b, way: e.oneWay as 1 | 2, strokes: c.strokes });
-    }
-    // (T-3966: the last build's chevrons while the one-way pieces, their strokes and every clear point are as then)
-    const flat: number[] = [];
-    for (const p of clear) flat.push(p[0], p[1]);
-    const k = cache.oneWay;
-    if (k && sameArray(k.clear, flat) && k.runs.length === runs.length && k.runs.every((x, i) => { const y = runs[i]; return x.a === y.a && x.b === y.b && x.way === y.way && x.strokes === y.strokes; })) oneWayTrack = k.out;
-    else oneWayTrackRuns(runs, clear, oneWayTrack);
-    oneWaySeen = { runs, clear: flat, out: oneWayTrack };
   }
   lap("rest.oneWayTrack");
   // per line its path, and per return run on its own way back (T-3250) that way, at its `backSlot`

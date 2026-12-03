@@ -66,7 +66,7 @@ const SEL_RING_GAP_PX = 6;
  * likewise, `HOT_STATIONS` of a complex at most. */
 const HOT_LINE_MIX = "0.3";
 /** A ramp's colour of `v` as GLSL: `stops` blended in order, so the shader cannot drift from the tags' colours. */
-const rampBlend = (s: [number, string][], v: string) => {
+export const rampBlend = (s: [number, string][], v: string) => {
   const v3 = (hex: string) => `vec3(${rgb(hex).map((c) => (c / 255).toFixed(4)).join(", ")})`;
   return [`v_color = ${v3(s[0][1])};`, ...s.slice(1).map(([at, hex], i) =>
     `v_color = mix(v_color, ${v3(hex)}, clamp((${v} - ${s[i][0].toFixed(4)}) / ${(at - s[i][0]).toFixed(4)}, 0.0, 1.0));`)].join("\n    ");
