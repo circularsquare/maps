@@ -27,6 +27,7 @@ import { noRoomForCrossovers } from "../game/issues";
 import { say, world } from "../game/world";
 import { bulletNode } from "../ui/bullet";
 import { exactRows } from "../ui/inspector/ExactStops";
+import { lineDrawnReversed } from "../game/northUp";
 import { halfFill } from "./halfDot";
 import { headingOnScreen } from "./stopHeading";
 import { CHEV_PX_PER_UNIT, headingChevron } from "./trackTagRows";
@@ -733,9 +734,10 @@ export class StopMarkers {
     const platD = this.exact ? Math.max(12, size) : Math.max(9, size * NEAR_SCALE);
 
     // T-3981, T-5244: visit numbers in running order for an exact line, keyed directly by stored (side, place)
+    const exactFlip = this.exact && lineDrawnReversed(planStopsOf(this.line), w, !!w?.lineStats[this.line.id]?.loop);
     const labels = this.exact
       ? buildVisitLabels(
-          exactRows(this.visits),
+          exactRows(this.visits, exactFlip),
           planStopsOf(this.line),
           this.plats,
           (id, p) => this.platOn(id, p),

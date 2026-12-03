@@ -714,7 +714,8 @@ function RailLineInspector({ id }: { id: string }) {
   const byId = stationsById(w);
   const turned = turnedLine(l.stops, st, (a, b) => !drawnReversed(byId.get(a), byId.get(b)));
   // T-1894: north (or for an east-west line, west) end on top; a loop as built
-  const flip = !turned && drawnReversed(byId.get(l.stops[0]), byId.get(l.stops[nStops - 1]), !!st.loop);
+  const exactFlip = drawnReversed(byId.get(l.stops[0]), byId.get(l.stops[nStops - 1]), !!st.loop);
+  const flip = !turned && exactFlip;
   // T-2895, T-2920: while stops are edited a row drags to a new place in the list (mouse drag > 4 px,
   // or touch press-and-hold 350 ms; in related lines the line's own rows); a loop keeps its first and
   // closing stop where they are. The line then keeps the order.
@@ -1022,7 +1023,7 @@ function RailLineInspector({ id }: { id: string }) {
         <RenameStops colour={shown} onClose={() => setRenaming(false)}
           order={(turned ? turned.rows.map((row) => row.i) : flip ? l.stops.map((_, k) => nStops - 1 - k) : l.stops.map((_, i) => i)).map((i) => l.stops[i])} />
       ) : exact ? (
-        <ExactStops line={l.id} lineNum={l.num} visits={exact} colour={shown} name={name} editing={editingStops} partly={partly} vias={st.vias}
+        <ExactStops line={l.id} lineNum={l.num} visits={exact} flip={exactFlip} colour={shown} name={name} editing={editingStops} partly={partly} vias={st.vias}
           onDropVia={(index) => void stopEdit({ op: "dropVia", line: l.num, index })}
           onDropStop={(run, index) => void stopEdit({ op: "dropExactStop", line: l.num, run, index })} />
       ) : related ? (
@@ -1050,7 +1051,7 @@ function RailLineInspector({ id }: { id: string }) {
     <>
       <LineTitle l={l} t={title} />
       <div class="sub muted flush">
-        {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: exact ? exactRows(exact).length : turned ? turned.rows.length : l.stops.length - (st.loop ? 1 : 0), distance: distance(st.km * 1000) })}
+        {tr("lineInspector.sub", { kind: st.tram ? "tram" : st.fast ? "fast" : "train", count: exact ? exactRows(exact, exactFlip).length : turned ? turned.rows.length : l.stops.length - (st.loop ? 1 : 0), distance: distance(st.km * 1000) })}
       </div>
       {st.status === "planned" && l.stops.length >= 2 && (
         <div class="callout">

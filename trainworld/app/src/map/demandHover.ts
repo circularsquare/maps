@@ -7,7 +7,7 @@ import { toLocal, unitPerPxAt, type Anchor } from "./geo";
 import { hoverHeld } from "../ui/blurHold";
 import { restHolds } from "./hoverRest";
 import { bubblePad, setPointerDisc, type DiscHit } from "./hovered";
-import { TAG_OFFSET_PX } from "./labelLayout";
+import { placeMapTag } from "./labelLayout";
 import { safeHoverHtml } from "./hoverHtml";
 
 /** Where the pointer is on the ground. Each disc set is in the local units of its own draw anchor
@@ -137,7 +137,7 @@ export function startHover(map: MlMap) {
       last = html;
     }
     tag.style.display = "";
-    tag.style.transform = `translate(${Math.round(px + TAG_OFFSET_PX)}px, ${Math.round(py + TAG_OFFSET_PX)}px)`;
+    placeMapTag(tag, map.getContainer(), px, py);
   };
   redoHover = () => { if (at && tag.style.display !== "none") show(at.e, at.px, at.py); };
   // after the move's other handlers, so a build tool's tag is up to date (main.ts, T-526)

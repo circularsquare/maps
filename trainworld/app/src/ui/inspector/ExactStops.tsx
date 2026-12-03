@@ -24,9 +24,11 @@ function sameStop(a: Visit, b: Visit): boolean {
 }
 
 /** `line_visits` (six numbers a visit) as the list's rows: only where trains stop, and each shared terminus
- * once, since the way back starts at the far terminus and ends back at the first */
-export function exactRows(v: ArrayLike<number>): Visit[] {
-  const out: Visit[] = [];
+ * once, since the way back starts at the far terminus and ends back at the first. When `flip` is true
+ * (matching simple mode's north/west-first orientation) and run 1 has stops, starts the cycle with run 1
+ * followed by run 0 so the displayed first terminus matches simple mode while keeping true `(run, runIdx)`. */
+export function exactRows(v: ArrayLike<number>, flip = false): Visit[] {
+  const byRun: [Visit[], Visit[]] = [[], []];
   const runStops: [number[], number[]] = [[], []];
   for (let k = 0; k + 5 < v.length; k += 6) {
     const run = v[k];
@@ -35,15 +37,21 @@ export function exactRows(v: ArrayLike<number>): Visit[] {
     const node = v[k + 2];
     runStops[run].push(node);
     if (v[k + 3] !== 1) continue;
-    const row: Visit = { run, runIdx: idx, place: v[k + 1], node, side: v[k + 4], platPlace: v[k + 5], afterRun: run, afterHop: idx, afterFrom: node, afterTo: -1 };
-    const last = out[out.length - 1];
-    if (row.run === 1 && last?.run === 0 && sameStop(last, row)) {
-      last.afterRun = 1;
-      last.afterHop = idx;
-      last.afterFrom = node;
-      continue;
+    byRun[run].push({ run, runIdx: idx, place: v[k + 1], node, side: v[k + 4], platPlace: v[k + 5], afterRun: run, afterHop: idx, afterFrom: node, afterTo: -1 });
+  }
+  const order: (0 | 1)[] = flip && byRun[1].length > 0 ? [1, 0] : [0, 1];
+  const out: Visit[] = [];
+  for (const run of order) {
+    for (const row of byRun[run]) {
+      const last = out[out.length - 1];
+      if (last && last.run !== row.run && sameStop(last, row)) {
+        last.afterRun = row.run;
+        last.afterHop = row.runIdx;
+        last.afterFrom = row.node;
+        continue;
+      }
+      out.push(row);
     }
-    out.push(row);
   }
   const loopClosed = out.length > 1 && out[0].run === 0 && out[out.length - 1].run === 0
     && runStops[0].length >= 3 && runStops[0][0] === runStops[0][runStops[0].length - 1]
@@ -68,10 +76,10 @@ export function ExactToggle({ line, on, send }: { line: number; on: boolean; sen
   );
 }
 
-export function ExactStops({ line, lineNum, visits, colour, name, editing, partly, vias, onDropVia, onDropStop }: {
-  line: string; lineNum: number; visits: number[]; colour: string; name: ReadonlyMap<string, string>; editing: boolean; partly: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void; onDropStop?: (run: number, index: number) => void;
+export function ExactStops({ line, lineNum, visits, flip = false, colour, name, editing, partly, vias, onDropVia, onDropStop }: {
+  line: string; lineNum: number; visits: number[]; flip?: boolean; colour: string; name: ReadonlyMap<string, string>; editing: boolean; partly: boolean; vias?: LineVia[]; onDropVia?: (index: number) => void; onDropStop?: (run: number, index: number) => void;
 }) {
-  const rows = exactRows(visits);
+  const rows = exactRows(visits, flip);
   const adding = exactRowAdd.value;
   const active = adding && adding.line === lineNum && adding.n === rows.length ? adding : null;
   useEffect(() => {

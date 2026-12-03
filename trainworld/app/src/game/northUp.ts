@@ -40,3 +40,10 @@ export function lineReversed(l: { stops: readonly string[] }, w: WorldView, loop
   const by = stationsById(w);
   return leftToRightReversed(by.get(l.stops[0]), by.get(l.stops[l.stops.length - 1]), loop);
 }
+
+/** Whether a line's vertical stop list (simple or exact) puts its last stop first (`drawnReversed`). */
+export function lineDrawnReversed(stops: readonly string[], w: WorldView | null, loop: boolean): boolean {
+  if (!w || stops.length < 2) return false;
+  const by = stationsById(w);
+  return drawnReversed(by.get(stops[0]), by.get(stops[stops.length - 1]), loop);
+}

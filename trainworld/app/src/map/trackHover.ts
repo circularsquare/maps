@@ -34,7 +34,7 @@ import { boundOf, placeTracks, trackDir } from "../game/oneTrack";
 import { tphRow } from "./capacityMarkers";
 import { hiddenRealmTip } from "./realmOverlay";
 import { setPointerNet, type Hot } from "./hovered";
-import { TAG_OFFSET_PX, tagLines } from "./labelLayout";
+import { placeMapTag, tagLines } from "./labelLayout";
 import { complexOf, stopKey } from "../game/complexView";
 import { clockTime, distUnit, forecast, money, moneyNegative, perDistance } from "../game/format";
 import { stretchMoney, type StretchFigures } from "../game/stretchMoney";
@@ -434,10 +434,8 @@ export function startTrackHover(map: MlMap, ov: Overlay) {
       last = key;
     }
     tag.style.display = "";
-    // a build tool's own tag is below right of the pointer, so this one goes above
-    tag.style.transform = isBuildTool(tool.peek())
-      ? `translate(${Math.round(px + TAG_OFFSET_PX)}px, ${Math.round(py - 10)}px) translateY(-100%)`
-      : `translate(${Math.round(px + TAG_OFFSET_PX)}px, ${Math.round(py + TAG_OFFSET_PX)}px)`;
+    // a build tool's own tag is below right of the pointer, so this one goes above; keep clear of selection/tool bars
+    placeMapTag(tag, box, px, py, isBuildTool(tool.peek()), rect ?? undefined);
     shown = true;
   };
   const update = () => {

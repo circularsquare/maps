@@ -14,6 +14,58 @@ export function labelPadding(zoom: number): [number, number] {
  * tag, which sits flush against them). */
 export const TAG_OFFSET_PX = 14;
 
+export interface TagRect { l: number; t: number; r: number; b: number }
+const TAG_PAD = 4;
+
+/** Place a map hover tag (`tw` x `th`) near pointer `(px, py)` inside a `cw` x `ch` container,
+ * preferring below-right (or above-right when `above` is true), clamped to the container and
+ * shifted clear of any `avoid` boxes (such as `.blueprint-bar` or `.tool-bar`). */
+export function placeMapTagRect(
+  px: number, py: number, tw: number, th: number, cw: number, ch: number,
+  above = false, avoid: readonly TagRect[] = [],
+): [number, number] {
+  const clampX = (x: number) => Math.max(TAG_PAD, Math.min(cw - TAG_PAD - tw, x));
+  const clampY = (y: number) => Math.max(TAG_PAD, Math.min(ch - TAG_PAD - th, y));
+  const xRight = px + TAG_OFFSET_PX, xLeft = px - 10 - tw;
+  const yBelow = py + TAG_OFFSET_PX, yAbove = py - 10 - th;
+  const prefX = xRight + tw <= cw - TAG_PAD ? xRight : clampX(xLeft);
+  const prefY = above
+    ? (yAbove >= TAG_PAD ? yAbove : clampY(yBelow))
+    : (yBelow + th <= ch - TAG_PAD ? yBelow : clampY(yAbove));
+  const overlaps = (x: number, y: number, b: TagRect) => x < b.r && x + tw > b.l && y < b.b && y + th > b.t;
+  const clear = (x: number, y: number) => avoid.every((b) => !overlaps(x, y, b));
+  if (!avoid.length || clear(prefX, prefY)) return [Math.round(prefX), Math.round(prefY)];
+  const cands: [number, number][] = [
+    [prefX, clampY(above ? yBelow : yAbove)],
+    [clampX(xLeft), prefY],
+    [clampX(xLeft), clampY(above ? yBelow : yAbove)],
+  ];
+  for (const b of avoid) {
+    if (!overlaps(prefX, prefY, b)) continue;
+    if (b.b + TAG_PAD + th <= ch - TAG_PAD) cands.push([prefX, b.b + TAG_PAD]);
+    if (b.t - TAG_PAD - th >= TAG_PAD) cands.push([prefX, b.t - TAG_PAD - th]);
+    if (b.l - TAG_PAD - tw >= TAG_PAD) cands.push([b.l - TAG_PAD - tw, prefY]);
+    if (b.r + TAG_PAD + tw <= cw - TAG_PAD) cands.push([b.r + TAG_PAD, prefY]);
+  }
+  for (const [cx, cy] of cands) {
+    const x = clampX(cx), y = clampY(cy);
+    if (clear(x, y)) return [Math.round(x), Math.round(y)];
+  }
+  return [Math.round(prefX), Math.round(prefY)];
+}
+
+/** Place a visible map hover tag near `(px, py)` inside `box`, keeping it clear of `.blueprint-bar` and `.tool-bar`. */
+export function placeMapTag(tag: HTMLElement, box: HTMLElement, px: number, py: number, above = false, boxRect?: DOMRect) {
+  const br = boxRect ?? box.getBoundingClientRect();
+  const avoid: TagRect[] = [];
+  for (const bar of box.querySelectorAll<HTMLElement>(".blueprint-bar, .tool-bar")) {
+    const r = bar.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) avoid.push({ l: r.left - br.left, t: r.top - br.top, r: r.right - br.left, b: r.bottom - br.top });
+  }
+  const [x, y] = placeMapTagRect(px, py, tag.offsetWidth, tag.offsetHeight, br.width, br.height, above, avoid);
+  tag.style.transform = `translate(${x}px, ${y}px)`; // i18n-ignore (CSS)
+}
+
 /** A tag's lines: one div each for a string, an element as it is. */
 export function tagLines(el: HTMLElement, lines: readonly (string | HTMLElement)[]) {
   el.replaceChildren(...lines.map((s) => (typeof s === "string" ? Object.assign(document.createElement("div"), { textContent: s }) : s)));

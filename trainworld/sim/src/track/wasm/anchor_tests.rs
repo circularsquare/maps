@@ -738,3 +738,106 @@ fn t5232_delete_bare_northern_track_beside_staggered_lower_station() {
     assert_eq!(a.undo(), 0, "{}", a.issues());
     assert_eq!(bytes(&a), start, "all-track delete undone to the bit");
 }
+
+/// T-5390: `track_removal_lines` and `removal_parts_lines` report every active line whose path uses a removed
+/// `(edge, slot, part)` — as broken (1) when no route remains or rerouted (2) when another track/way exists —
+/// and never falsely flag lines on untouched parts or untouched parallel tracks.
+#[test]
+fn t5390_removal_lines_reports_active_track_users_and_ignores_untouched() {
+    use super::draw::TEMPLATE_SIDE;
+    use crate::track::net::{path_edge, path_key, path_part};
+
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let piece = pieces(&a)[0];
+    assert_eq!(a.set_tracks_way(&[piece, piece], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, piece, 700.0, 0.0, 200, "S1".into(), TEMPLATE_SIDE, 2, 700.0, 0.0), 0, "{}", a.issues());
+    assert_eq!(a.add_station_as(3, piece, 2300.0, 0.0, 200, "S2".into(), TEMPLATE_SIDE, 2, 2300.0, 0.0), 0, "{}", a.issues());
+    let ms = anchors(&a);
+    assert_eq!(ms.len(), 2);
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &ms, 4, 2, 1, 30.0, 120.0, 6, 0x1155cc, "Express".into()), 0, "{}", a.issues());
+    assert!(!a.w.net.line_broken[l as usize], "line runs");
+
+    let all_entries: Vec<_> = a
+        .w
+        .net
+        .line_path(l)
+        .iter()
+        .copied()
+        .chain(a.w.net.back_run(l).into_iter().flat_map(|(_, p)| p))
+        .collect();
+    // Pick a 2-track piece traversed by the line (between the two stations, not a crossover).
+    let &(mid, mid_part) = &all_entries
+        .iter()
+        .map(|&p| (path_edge(p), path_part(p)))
+        .find(|&(e, _)| a.w.net.edge_tracks[e as usize] == 2 && a.w.net.edge_len[e as usize] > 400.0)
+        .expect("long 2-track middle piece");
+    let used_slots: Vec<u8> = (0..2u8)
+        .filter(|&s| {
+            let key = a.w.net.edge_recs[mid as usize].recs()[s as usize].key;
+            all_entries.iter().any(|&p| path_edge(p) == mid && path_key(p) == key && path_part(p) == mid_part)
+        })
+        .collect();
+    assert!(!used_slots.is_empty(), "line uses at least one slot on mid piece {mid}");
+    let parts_arg: Vec<u32> = if a.w.net.anchors_on(mid).next().is_none() { vec![] } else { vec![mid_part] };
+
+    // Removing any used track slot on `mid` flags Express (reroutes = 2, or breaks = 1); removing all tracks breaks it (1).
+    for &slot in &used_slots {
+        let sp = a.track_removal_spans(&[mid], &[slot], &parts_arg);
+        let got = a.track_removal_lines(&[mid], &[slot], &parts_arg);
+        if got.is_empty() {
+            let r = a.delete_track_parts(&[mid], &[slot], &parts_arg);
+            panic!("used slot {slot} on piece {mid} part {mid_part} returned []: spans={sp:?}, del_rc={r}, issues={}, line_broken={}", a.issues(), a.w.net.line_broken[l as usize]);
+        }
+        assert!(
+            got == vec![l as f64, 0.0, 2.0, 0.0] || got == vec![l as f64, 0.0, 1.0, 0.0],
+            "used slot {slot} on piece {mid} part {mid_part} must flag Express: {got:?}"
+        );
+    }
+    assert_eq!(a.removal_parts_lines(&[mid], &parts_arg, &[]), vec![l as f64, 0.0, 1.0, 0.0], "whole middle piece breaks line");
+
+    // Any piece outside the line's path is never flagged.
+    for e in pieces(&a) {
+        if all_entries.iter().any(|&p| path_edge(p) == e) || a.w.net.anchors_on(e).next().is_some() {
+            continue;
+        }
+        assert!(a.removal_lines(&[e], &[]).is_empty(), "untouched piece {e} must not flag Express");
+    }
+
+    // On a 4-track corridor where a line only uses tracks 0 & 1, deleting unused tracks 2 or 3 does not flag it.
+    let mut b = api();
+    assert_eq!(b.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 4, false), 0, "{}", b.issues());
+    let p4 = pieces(&b)[0];
+    assert_eq!(b.set_tracks_way(&[p4, p4], &[0, 1], &[3, 3]), 0, "{}", b.issues());
+    let k = b.w.net.k_at(0.0);
+    assert_eq!(b.add_station_as(3, p4, 700.0, 6.0 * k, 200, "A".into(), TEMPLATE_SIDE, 2, 700.0, 6.0 * k), 0, "{}", b.issues());
+    assert_eq!(b.add_station_as(3, p4, 2300.0, 6.0 * k, 200, "B".into(), TEMPLATE_SIDE, 2, 2300.0, 6.0 * k), 0, "{}", b.issues());
+    let m4 = anchors(&b);
+    let l4 = b.new_line_id();
+    assert_eq!(b.set_line_with_trains(l4, &m4, 4, 2, 1, 30.0, 120.0, 6, 0x1155cc, "North".into()), 0, "{}", b.issues());
+    let entries4: Vec<_> = b
+        .w
+        .net
+        .line_path(l4)
+        .iter()
+        .copied()
+        .chain(b.w.net.back_run(l4).into_iter().flat_map(|(_, p)| p))
+        .collect();
+    let &(mid4, part4) = &entries4
+        .iter()
+        .map(|&p| (path_edge(p), path_part(p)))
+        .find(|&(e, _)| b.w.net.edge_tracks[e as usize] == 4 && b.w.net.edge_len[e as usize] > 400.0)
+        .expect("long 4-track middle piece");
+    let parts4: Vec<u32> = if b.w.net.anchors_on(mid4).next().is_none() { vec![] } else { vec![part4] };
+    for slot in 0..4u8 {
+        let key = b.w.net.edge_recs[mid4 as usize].recs()[slot as usize].key;
+        let used = entries4.iter().any(|&p| path_edge(p) == mid4 && path_key(p) == key && path_part(p) == part4);
+        let got = b.track_removal_lines(&[mid4], &[slot], &parts4);
+        if used {
+            assert!(!got.is_empty(), "used slot {slot} on 4-track piece {mid4} must flag North");
+        } else {
+            assert!(got.is_empty(), "unused slot {slot} on 4-track piece {mid4} must not flag North: {got:?}");
+        }
+    }
+}

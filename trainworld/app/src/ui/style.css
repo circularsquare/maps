@@ -1812,7 +1812,7 @@ button.save-add:hover { color: var(--text); }
 .blueprint-pick { margin-top: 14px; }
 /* T-353: the Select tool's bar at the map's top centre, level with the demand buttons. Lower on narrower
    maps, where the demand buttons with the status tag (T-349) and the search box take the row. */
-.blueprint-bar, .tool-bar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 6px 8px;
+.blueprint-bar, .tool-bar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 6px 8px;
   padding: 6px 8px 6px 12px; background: var(--bg); border: 1px solid var(--rule); white-space: nowrap;
   /* T-841: 260 px kept clear each side (the tool panel, the debug panel); a narrower map wraps the bar's groups onto more rows */
   flex-wrap: wrap; justify-content: center; width: max-content; max-width: max(300px, calc(100% - 600px)); }
@@ -2592,7 +2592,7 @@ html.no-blueprints .stn-label.plan { display: none; }
 .blueprint-bar .bp-level, .blueprint-bar .bp-ico, .blueprint-bar .bp-short, .blueprint-levels { display: none; }
 @media (max-width: 600px) and (min-height: 560px) {
   /* T-2284: 10 px in from the map's edges, clear of the mode aura */
-  .blueprint-bar, .tool-bar { top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; z-index: 2; width: auto; max-width: none;
+  .blueprint-bar, .tool-bar { top: auto; bottom: 10px; left: 10px; right: 10px; transform: none; z-index: 7; width: auto; max-width: none;
     flex-wrap: nowrap; justify-content: flex-start; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 4px 6px; }
   /* T-2282: the track bar in one row; the level, track type and target speed one button each, opening their choices above it */
   .tool-bar { flex-direction: row; align-items: center; }
@@ -2609,7 +2609,7 @@ html.no-blueprints .stn-label.plan { display: none; }
   .tool-bar .build-toggles { order: 3; }
   .tool-bar .tb-speed-btn { order: 4; }
   .station-bar { gap: 8px; padding-left: 10px; }
-  .tool-bar-pop { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 4; white-space: nowrap; }
+  .tool-bar-pop { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 8; white-space: nowrap; }
   .tool-bar-pop .btn { height: calc(36px / var(--ui, 1)); }
   .tool-bar-pop.tb-pop-speeds { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--rule); }
   .tool-bar-pop .btn.lv { min-width: calc(40px / var(--ui, 1)); }
@@ -2636,7 +2636,7 @@ html.no-blueprints .stn-label.plan { display: none; }
   .blueprint-bar > .btn.text:not(:has(svg)), .blueprint-bar > .group > .btn:not(:has(svg)), .blueprint-bar .bp-limit > .btn { padding: 0 8px; }
   .blueprint-bar .btn.bp-level { display: inline-grid; }
   .blueprint-levels .btn.lv { min-width: calc(40px / var(--ui, 1)); }
-  .blueprint-levels { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 4; }
+  .blueprint-levels { display: block; position: absolute; left: 50%; bottom: calc(36px / var(--ui, 1) + 26px); transform: translateX(-50%); z-index: 8; }
   /* T-3691: eleven levels are wider than a phone held upright: two rows there */
   :is(.tool-bar-pop, .blueprint-levels) .group.levels { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw / var(--ui, 1) - 32px); }
   .under-bar ~ .blueprint-levels { bottom: calc(72px / var(--ui, 1) + 43px); }

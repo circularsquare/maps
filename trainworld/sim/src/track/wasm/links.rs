@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{face_plan, face_planned, PlatformAt, StationData};
+use crate::track::net::{face_plan, face_planned, path_key, path_part, PlatformAt, StationData};
 use crate::track::upgrades;
 
 #[wasm_bindgen]
@@ -571,8 +571,9 @@ impl TrackApi {
     }
 
     /// What `delete_pieces` would do to lines (T-859, T-4984), tried and rolled back: per line that stops
-    /// at a removed station, would be left broken (and was not), or loses a waypoint, four numbers: the line,
-    /// 1 if it loses a stop, 1 if it would be broken, and how many waypoints it loses.
+    /// at a removed station, would be left broken (and was not), loses a waypoint, or uses the removed track
+    /// and reroutes, four numbers: the line, 1 if it loses a stop, 1 if broken / 2 if reroutes / 0 else,
+    /// and how many waypoints it loses.
     pub fn removal_lines(&mut self, edges: &[u32], stations: &[u32]) -> Vec<f64> {
         self.removal_parts_lines(edges, &[], stations)
     }
@@ -580,13 +581,56 @@ impl TrackApi {
     /// T-4627: `removal_lines` for `delete_parts`.
     pub fn removal_parts_lines(&mut self, edges: &[u32], parts: &[u32], stations: &[u32]) -> Vec<f64> {
         let Ok(targets) = self.whole_remove_targets(edges, parts, stations) else { return vec![] };
-        let Ok(plan) = self.plan_removal(&targets, stations, true, false) else { return vec![] };
+        self.removal_lines_for(&targets, stations, true)
+    }
+
+    /// `removal_lines` for `delete_track_parts` (removing specific track slots).
+    pub fn track_removal_lines(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Vec<f64> {
+        let Ok(targets) = self.track_remove_targets(edges, slots, parts) else { return vec![] };
+        self.removal_lines_for(&targets, &[], false)
+    }
+
+    /// Construct what a line needs to run: its path's edges and its stops.
+    pub fn construct_line(&mut self, line: u32) -> u32 {
+        let Some((edges, stops, buses)) = self.line_parts(line) else { return self.refuse(Issue::NoSuchLine { line }) };
+        self.construct_with_buses(&edges, &stops, &buses)
+    }
+}
+
+impl TrackApi {
+    /// Unified line-impact check for whole-piece, part-scoped, and single-track removals.
+    fn removal_lines_for(&mut self, targets: &[RemoveTarget], stations: &[u32], allow_station_trim: bool) -> Vec<f64> {
+        let Ok(plan) = self.plan_removal(targets, stations, allow_station_trim, false) else { return vec![] };
         let st = plan.stations;
         let net = &self.w.net;
         let lines: Vec<u32> = (0..net.line_count() as u32).filter(|&l| net.line_ok(l)).collect();
         let was: Vec<bool> = lines.iter().map(|&l| net.line_broken[l as usize]).collect();
         let stopping: Vec<bool> = lines.iter().map(|&l| net.line_stops(l).iter().any(|s| st.binary_search(s).is_ok())).collect();
         let vias_before: Vec<usize> = lines.iter().map(|&l| net.line_vias(l).len()).collect();
+        let hit_keys: Vec<(u32, Vec<u8>, Option<&[u32]>)> = targets
+            .iter()
+            .map(|t| {
+                let recs = net.edge_recs[t.edge as usize].recs();
+                let keys = t.slots.iter().filter_map(|&s| recs.get(s as usize).map(|r| r.key)).collect();
+                (t.edge, keys, t.parts.as_deref())
+            })
+            .collect();
+        let path_hits = |path: &[PathEntry]| {
+            path.iter().any(|&p| {
+                let e = path_edge(p);
+                let k = path_key(p);
+                let part = path_part(p);
+                hit_keys.iter().any(|&(te, ref ks, parts)| te == e && ks.contains(&k) && parts.map_or(true, |ps| ps.contains(&part)))
+            })
+        };
+        let uses_target: Vec<bool> = lines
+            .iter()
+            .map(|&l| {
+                !net.is_bus(l)
+                    && !net.is_ferry(l)
+                    && (path_hits(net.line_path(l)) || net.back_run(l).is_some_and(|(_, back)| path_hits(&back)))
+            })
+            .collect();
         // T-4214: the broken flags are the net's (`Network::derive`): the services are left as they are, which on her Asia
         // save took 0.1-0.3 s before a station's delete was sent
         let tried = self.w.trial_light(Op::Batch(plan.ops), |w| {
@@ -597,17 +641,14 @@ impl TrackApi {
         let mut out = vec![];
         for (i, &l) in lines.iter().enumerate() {
             let lost_vias = vias_before[i].saturating_sub(after[i].1);
-            if stopping[i] || (after[i].0 && !was[i]) || lost_vias > 0 {
-                out.extend([l as f64, stopping[i] as u8 as f64, after[i].0 as u8 as f64, lost_vias as f64]);
+            let breaks = after[i].0 && !was[i];
+            let reroutes = !stopping[i] && !breaks && lost_vias == 0 && !was[i] && !after[i].0 && uses_target[i];
+            if stopping[i] || breaks || lost_vias > 0 || reroutes {
+                let route_effect = if after[i].0 { 1.0 } else if reroutes { 2.0 } else { 0.0 };
+                out.extend([l as f64, stopping[i] as u8 as f64, route_effect, lost_vias as f64]);
             }
         }
         out
-    }
-
-    /// Construct what a line needs to run: its path's edges and its stops.
-    pub fn construct_line(&mut self, line: u32) -> u32 {
-        let Some((edges, stops, buses)) = self.line_parts(line) else { return self.refuse(Issue::NoSuchLine { line }) };
-        self.construct_with_buses(&edges, &stops, &buses)
     }
 }
 

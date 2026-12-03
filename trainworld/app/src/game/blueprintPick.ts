@@ -659,8 +659,11 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
       }
     } else if (!a.issues.length) say(t("remove.failed"), true);
   };
-  if (!built || now) return void go();
-  ask.value = { ...removeQuestion(what, built, false), run: () => void go(), lines: [] };
+  if (now) return void go();
+  const big = isBigDelete(lengthM);
+  const lines = await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots);
+  if (!built && !lines.length && !big) return void go();
+  ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
 }
 
 // Pieces removed, or no longer of the pick's kind (blueprint constructed), drop out of the pick. T-3746: a piece

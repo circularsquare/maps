@@ -97,9 +97,13 @@ export function describeRemovable(r: Removable, goneM?: number): { what: string;
 }
 
 /** What removing these does to lines (T-859), from the track model's trial of it: a row per line
- * that loses a stop or stops running. */
-export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[]): Promise<{ line: number; text: string }[]> {
-  const op = parts?.length && typeof parts[0] === "number" ? { edges, parts: parts as number[] } : partsOp(edges, parts as PickPart[] | undefined);
+ * that loses a stop, stops running, loses a waypoint, or reroutes off the removed track. */
+export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[], slots?: number[]): Promise<{ line: number; text: string }[]> {
+  const op = slots?.length
+    ? { edges, slots, ...(parts?.length ? { parts: parts as number[] } : {}) }
+    : parts?.length && typeof parts[0] === "number"
+      ? { edges, parts: parts as number[] }
+      : partsOp(edges, parts as PickPart[] | undefined);
   const d = await queryClock({ what: "removal", ...op, stations });
   const w = clickWorld();
   if (!d || !w) return [];
@@ -110,13 +114,15 @@ export async function lineEffects(edges: number[], stations: number[], parts?: P
     const l = lineOf.get(d[k]);
     if (!l) continue;
     const lost = [...new Set(planStopsOf(l).map(Number).filter((s) => gone.has(s)))].map((s) => byNum.get(s)?.name ?? t("remove.someStation"));
-    const loses = !!d[k + 1] && lost.length > 0, breaks = !!d[k + 2], lostVias = d[k + 3] | 0;
-    if (!loses && !breaks && !lostVias) continue;
+    const loses = !!d[k + 1] && lost.length > 0, breaks = d[k + 2] === 1, reroutes = d[k + 2] === 2, lostVias = d[k + 3] | 0;
+    if (!loses && !breaks && !reroutes && !lostVias) continue;
     if (loses || breaks) {
       const effect = loses && breaks ? "both" : loses ? "lose" : "stop";
       out.push({ line: l.num, text: t("remove.lineEffect", { effect, line: l.name, count: lost.length, stations: tList(lost) }) });
-    } else {
+    } else if (lostVias) {
       out.push({ line: l.num, text: t("remove.lineViaEffect", { line: l.name, count: lostVias }) });
+    } else {
+      out.push({ line: l.num, text: t("oneWay.reroutes", { line: l.name }) });
     }
   }
   return out;
