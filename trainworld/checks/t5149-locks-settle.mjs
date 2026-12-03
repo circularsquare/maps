@@ -253,4 +253,220 @@ await testAsync('waitWasm releases landing.lock before waiting on a live wasm-re
   }
 });
 
+// --- 5. Strict lock-order & --and handoff invariant (T-5375) ---
+await testAsync('holdLanding refuses to acquire landing.lock while holding a wasm-rebuild marker', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5375-guard-'));
+  const agentTreeUrl = pathToFileURL(path.join(HERE, 'agent-tree.mjs')).href;
+  const code = [
+    `import assert from 'node:assert/strict';`,
+    `import { holdLanding, endLanding, payWasm } from ${JSON.stringify(agentTreeUrl)};`,
+    `holdLanding(['tree-1'], 25);`,
+    `endLanding(true);`,
+    `assert.throws(() => holdLanding(['tree-2'], 25), /lock-order violation/);`,
+    `payWasm(25, () => {});`,
+    `console.log('GUARD_OK');`,
+  ].join('\n');
+  try {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
+      cwd: MAPS,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, TW_AGENT_TREE_WORK_DIR: tmp },
+    });
+    let out = '', err = '';
+    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
+    const exitCode = await new Promise((resolve) => child.on('exit', resolve));
+    assert.equal(exitCode, 0, `guard child exited ${exitCode}: stdout=${out} stderr=${err}`);
+    assert.ok(out.includes('GUARD_OK'), `expected GUARD_OK; stdout=${out}`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+await testAsync('runLandingRound keeps landing.lock across sim trees, defers wasm-rebuild until handoff, and handles later-tree failure', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5375-handoff-'));
+  const lockFile = path.join(tmp, 'landing.lock');
+  const wasmDir = path.join(tmp, 'wasm-rebuild');
+  const agentTreeUrl = pathToFileURL(path.join(HERE, 'agent-tree.mjs')).href;
+  const code = [
+    `import fs from 'node:fs';`,
+    `import path from 'node:path';`,
+    `import assert from 'node:assert/strict';`,
+    `import { runLandingRound, payWasm } from ${JSON.stringify(agentTreeUrl)};`,
+    `const lockFile = ${JSON.stringify(lockFile)};`,
+    `const myMarker = path.join(${JSON.stringify(wasmDir)}, process.pid + '.json');`,
+    // Case A: [app1, sim1, sim2] — app1 releases landing.lock, sim1 keeps it through sim2 without writing marker early
+    `const events = [];`,
+    `const simChangedA = runLandingRound(['app1', 'sim1', 'sim2'], {`,
+    `  names: ['app1', 'sim1', 'sim2'], pollMs: 25,`,
+    `  onTree: (name, { simOwed, acquireLanding }) => {`,
+    `    if (name === 'sim1') assert.equal(fs.existsSync(lockFile), false, 'lock released after non-sim app1');`,
+    `    if (name === 'sim2') {`,
+    `      assert.equal(simOwed, true, 'simOwed must be true on tree after sim1');`,
+    `      assert.equal(fs.existsSync(lockFile), true, 'landing.lock must stay held across sim1 -> sim2');`,
+    `      assert.equal(fs.existsSync(myMarker), false, 'wasm-rebuild marker must not exist before sim2 finishes');`,
+    `    }`,
+    `    acquireLanding(name === 'app1', name);`,
+    `    assert.equal(fs.existsSync(lockFile), true, 'landing.lock must be held during ' + name);`,
+    `    events.push(name);`,
+    `    return { simChanged: name.startsWith('sim') };`,
+    `  },`,
+    `});`,
+    `assert.equal(simChangedA, true);`,
+    `assert.deepEqual(events, ['app1', 'sim1', 'sim2']);`,
+    `assert.equal(fs.existsSync(lockFile), false, 'landing.lock released after round');`,
+    `assert.equal(fs.existsSync(myMarker), true, 'wasm-rebuild marker written at round handoff');`,
+    `payWasm(25, () => {});`,
+    `assert.equal(fs.existsSync(myMarker), false, 'wasm-rebuild marker dropped after payWasm');`,
+    // Case B: [sim1, sim2-fails] — handoff still writes marker and releases landing.lock when sim2 stops
+    `const simChangedB = runLandingRound(['sim1', 'sim2-fails'], {`,
+    `  names: ['sim1', 'sim2-fails'], pollMs: 25,`,
+    `  onTree: (name, { acquireLanding }) => {`,
+    `    acquireLanding(false, name);`,
+    `    if (name === 'sim2-fails') return { stop: true };`,
+    `    return { simChanged: true };`,
+    `  },`,
+    `});`,
+    `assert.equal(simChangedB, true);`,
+    `assert.equal(fs.existsSync(lockFile), false, 'landing.lock released even when sim2 failed');`,
+    `assert.equal(fs.existsSync(myMarker), true, 'wasm-rebuild marker still written after sim1 when sim2 failed');`,
+    `payWasm(25, () => {});`,
+    `console.log('HANDOFF_OK');`,
+  ].join('\n');
+  try {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', code], {
+      cwd: MAPS,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, TW_AGENT_TREE_WORK_DIR: tmp },
+    });
+    let out = '', err = '';
+    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
+    const exitCode = await new Promise((resolve) => child.on('exit', resolve));
+    assert.equal(exitCode, 0, `handoff child exited ${exitCode}: stdout=${out} stderr=${err}`);
+    assert.ok(out.includes('HANDOFF_OK'), `expected HANDOFF_OK; stdout=${out}`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// Concurrent multi-process property test: simulate whole class of --and + concurrent finish shapes
+// (app-only, sim-only, two concurrent --and rounds, failing second tree, and an adversarial peer that
+// waits on wasm-rebuild while holding landing.lock) and verify zero deadlock + clean lock teardown.
+await testAsync('concurrent --and + second finish shapes never deadlock across lock-order matrix', async () => {
+  const agentTreeUrl = pathToFileURL(path.join(HERE, 'agent-tree.mjs')).href;
+  const runWorker = (tmp, spec) => {
+    const workerCode = [
+      `import fs from 'node:fs';`,
+      `import path from 'node:path';`,
+      `import { runLandingRound, holdLanding, releaseLanding, waitWasm, payWasm, othersRebuilding } from ${JSON.stringify(agentTreeUrl)};`,
+      `const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);`,
+      `const spec = ${JSON.stringify(spec)};`,
+      `if (spec.startDelayMs) sleep(spec.startDelayMs);`,
+      `if (spec.adversarial) {`,
+      `  holdLanding(spec.names, 25);`,
+      `  // Misbehaving/older peer: waits on wasm-rebuild while holding landing.lock`,
+      `  while (othersRebuilding()) sleep(25);`,
+      `  releaseLanding();`,
+      `  console.log('DONE:' + spec.id);`,
+      `  process.exit(0);`,
+      `}`,
+      `const simChanged = runLandingRound(spec.trees, {`,
+      `  names: spec.names, pollMs: 25,`,
+      `  onTree: (t, { simOwed, acquireLanding }) => {`,
+      `    acquireLanding(t.wantsMainWasm, t.name);`,
+      `    // Mirror landTree's post-acquire re-check for app-only trees`,
+      `    while (t.wantsMainWasm && !simOwed && othersRebuilding()) {`,
+      `      releaseLanding();`,
+      `      waitWasm(t.name, 25);`,
+      `      holdLanding(spec.names, 25);`,
+      `    }`,
+      `    if (t.workMs) sleep(t.workMs);`,
+      `    if (t.fail) return { stop: true };`,
+      `    return { simChanged: Boolean(t.sim) };`,
+      `  },`,
+      `});`,
+      `if (simChanged) payWasm(25, () => sleep(spec.wasmMs ?? 120));`,
+      `console.log('DONE:' + spec.id);`,
+    ].join('\n');
+    const child = spawn(process.execPath, ['--input-type=module', '-e', workerCode], {
+      cwd: MAPS,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env: { ...process.env, TW_AGENT_TREE_WORK_DIR: tmp },
+    });
+    let out = '', err = '';
+    child.stdout.on('data', (d) => { out += d.toString('utf8'); });
+    child.stderr.on('data', (d) => { err += d.toString('utf8'); });
+    return {
+      id: spec.id,
+      child,
+      done: new Promise((resolve) => child.on('exit', (code) => resolve({ id: spec.id, code, out, err }))),
+    };
+  };
+
+  const shapes = [
+    {
+      name: 'reported AB-BA: --and [sim1, sim2] + concurrent app-only finish',
+      workers: [
+        { id: 'A', names: ['sim1', 'sim2'], trees: [{ name: 'sim1', sim: true, workMs: 80 }, { name: 'sim2', sim: true, workMs: 120 }], wasmMs: 150 },
+        { id: 'B', names: ['appB'], startDelayMs: 40, trees: [{ name: 'appB', wantsMainWasm: true, workMs: 40 }] },
+      ],
+    },
+    {
+      name: '--and [sim1, sim2] + concurrent sim-only finish (FIFO payWasm)',
+      workers: [
+        { id: 'A', names: ['sim1', 'sim2'], trees: [{ name: 'sim1', sim: true, workMs: 80 }, { name: 'sim2', sim: true, workMs: 100 }], wasmMs: 120 },
+        { id: 'B', names: ['simB'], startDelayMs: 40, trees: [{ name: 'simB', sim: true, workMs: 60 }], wasmMs: 80 },
+      ],
+    },
+    {
+      name: 'two concurrent --and rounds: [app1, sim1, sim2] + [simB1, simB2]',
+      workers: [
+        { id: 'A', names: ['app1', 'sim1', 'sim2'], trees: [{ name: 'app1', wantsMainWasm: true, workMs: 40 }, { name: 'sim1', sim: true, workMs: 60 }, { name: 'sim2', sim: true, workMs: 60 }], wasmMs: 100 },
+        { id: 'B', names: ['simB1', 'simB2'], startDelayMs: 20, trees: [{ name: 'simB1', sim: true, workMs: 60 }, { name: 'simB2', sim: true, workMs: 60 }], wasmMs: 100 },
+      ],
+    },
+    {
+      name: '--and [sim1, sim2-fails] + concurrent app-only finish',
+      workers: [
+        { id: 'A', names: ['sim1', 'sim2'], trees: [{ name: 'sim1', sim: true, workMs: 80 }, { name: 'sim2', sim: true, workMs: 60, fail: true }], wasmMs: 120 },
+        { id: 'B', names: ['appB'], startDelayMs: 40, trees: [{ name: 'appB', wantsMainWasm: true, workMs: 40 }] },
+      ],
+    },
+    {
+      name: '--and [sim1, sim2] + adversarial peer holding landing.lock while waiting on wasm-rebuild',
+      workers: [
+        { id: 'A', names: ['sim1', 'sim2'], trees: [{ name: 'sim1', sim: true, workMs: 80 }, { name: 'sim2', sim: true, workMs: 100 }], wasmMs: 150 },
+        { id: 'B', names: ['adv'], startDelayMs: 40, adversarial: true },
+      ],
+    },
+  ];
+
+  for (const shape of shapes) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-t5375-shape-'));
+    const procs = shape.workers.map((w) => runWorker(tmp, w));
+    try {
+      const timeoutMs = 15000;
+      const results = await Promise.race([
+        Promise.all(procs.map((p) => p.done)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error(`DEADLOCK / timeout (${timeoutMs} ms) in shape: ${shape.name}`)), timeoutMs)),
+      ]);
+      for (const r of results) {
+        assert.equal(r.code, 0, `${shape.name} worker ${r.id} exited ${r.code}: stdout=${r.out} stderr=${r.err}`);
+        assert.ok(r.out.includes(`DONE:${r.id}`), `${shape.name} worker ${r.id} missing DONE marker: stdout=${r.out}`);
+      }
+      assert.equal(fs.existsSync(path.join(tmp, 'landing.lock')), false, `${shape.name}: landing.lock must be cleaned up`);
+      const wasmDir = path.join(tmp, 'wasm-rebuild');
+      const leftoverMarkers = fs.existsSync(wasmDir) ? fs.readdirSync(wasmDir).filter((n) => /^\d+\.json$/.test(n)) : [];
+      assert.deepEqual(leftoverMarkers, [], `${shape.name}: wasm-rebuild markers must be cleaned up`);
+    } finally {
+      for (const p of procs) { try { p.child.kill(); } catch { /* exited */ } }
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+});
+
 console.log(`ALL ${passed} TESTS PASSED`);
