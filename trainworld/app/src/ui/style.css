@@ -1230,7 +1230,7 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 /* T-3964: the station view's platform picture: a track per row with its lines at the right, a platform's place
    above or below it (a grey block, or a dashed box where one could go) */
 .platform-picture { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; margin: 4px 0 8px; }
-.platform-picture .pp-slot { display: flex; height: 8px; align-items: center; }
+.platform-picture .pp-slot { position: relative; display: flex; height: 8px; align-items: center; }
 .platform-picture .pp-platform { flex: 1; height: 7px; margin: 0 16%; border-radius: 2px; cursor: pointer;
   background: color-mix(in srgb, var(--text) 32%, var(--bg)); }
 .platform-picture .pp-platform:hover { background: color-mix(in srgb, var(--text) 50%, var(--bg)); }
@@ -1266,8 +1266,9 @@ button.split-half:hover .so-semi, button.split-half:hover .so-arrow { stroke: va
 .platform-picture .pp-platform.isl-b { align-self: flex-start; height: 7.5px; border-top-left-radius: 0; border-top-right-radius: 0; }
 .platform-picture .pp-platform.isl-a::after { inset: -3px 0 0; }
 .platform-picture .pp-platform.isl-b::after { inset: 0 0 -3px; }
-.platform-picture .pp-head { display: flex; justify-content: flex-end; margin-bottom: 2px; }
-.platform-picture .pp-head .btn.icon.mini svg { width: 14px; height: 14px; }
+/* T-5272: Make a separate station sits at the right end of the group's upper platform slot without adding a row */
+.platform-picture .btn.icon.mini.pp-sep { position: absolute; right: 0; top: 50%; transform: translateY(-50%); height: 16px; min-height: 0; z-index: 1; }
+.platform-picture .btn.icon.mini.pp-sep svg { width: 14px; height: 14px; }
 .platform-picture .btn.icon.pp-add-track { justify-self: center; width: 28px; height: 16px; min-height: 0; padding: 0; margin: 2px 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .platform-picture .btn.icon.pp-add-track:hover:not(:disabled) { color: var(--text); }
 .platform-picture .btn.icon.pp-add-track svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.7; fill: none; }

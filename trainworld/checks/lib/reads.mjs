@@ -158,7 +158,7 @@ export const SEE = {
       const lines = next?.classList.contains('pp-lines') ? [...next.querySelectorAll('.chip')].map((c) => txt(c)) : [];
       return { index, tip: tr.getAttribute('data-tip') ?? null, lines };
     });
-    const separateButtons = pic.querySelectorAll('.pp-head button').length;
+    const separateButtons = pic.querySelectorAll('.pp-sep').length;
     return { slots, tracks, separateButtons };
   },
   /** T-5151: the station panel's upgrade toggles (.upgrades) */

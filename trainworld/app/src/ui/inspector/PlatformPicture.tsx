@@ -223,20 +223,14 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     return [...tip, ...(isHeld(sl) ? [t("stationInspector.heldEdge")] : [])].join("\n");
   };
 
-  // T-3964: a joined station's stop nodes, each a group with Make a separate station by it
+  // T-3964: a joined station's stop nodes, each a group with Make a separate station beside its upper platform
   const nodes = stationNodes(s.id);
   const out = [];
-  for (const g of p.groups) {
+  for (let gi = 0; gi < p.groups.length; gi++) {
+    const g = p.groups[gi];
     const fixed = g.kind === 3;
     if (out.length) out.push(<div key={`${g.station}:gap`} class="pp-gap" />, <span key={`${g.station}:gapx`} />);
-    if (nodes.length > 1 && nodes.includes(String(g.station))) {
-      out.push(
-        <div key={`${g.station}:sep`} class="pp-head">
-          <button class="btn icon mini" aria-label={t("stationInspector.separateStation")} data-tip={t("stationInspector.separateStation")} onClick={() => void edit({ op: "separateStation", node: g.station })}><SeparateIcon /></button>
-        </div>,
-        <span key={`${g.station}:sepx`} />,
-      );
-    }
+    const separable = nodes.length > 1 && nodes.includes(String(g.station));
     // a platform's place: above the upper half's tracks, below the lower half's
     const n = g.rows.length;
     const hasEdges = g.rows.some((r) => r.edges > 0);
@@ -257,7 +251,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
         }
       } else if (!fixed && (g.station < 0 || n === 2)) slots[i][side] = { group: g, row: r, on: false };
     });
-    // T-5229: "+" controls above and below each station group to add a track on that side
+    // T-5229, T-5272: "+" controls only at the outermost top and bottom of the picture (at most 2, none between groups)
     const piece = g.station >= 0 && n > 0 ? g.rows[0].piece : -1;
     const edge = piece >= 0 ? w.edges.find((e) => e.id === piece) : undefined;
     const canAddTrack = !!edge && edge.kind !== 4 && edge.kind !== 2;
@@ -268,12 +262,12 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       const dx = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), dy = b.lat - a.lat;
       return dx * Math.cos(p.right) + dy * Math.sin(p.right) >= 0 ? 1 : -1;
     })();
-    if (canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:up`} piece={piece} side={upSide} />, <span key={`${g.station}:add:upx`} />);
+    if (gi === 0 && canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:up`} piece={piece} side={upSide} />, <span key={`${g.station}:add:upx`} />);
     // a stop on single track takes its second platform with a passing loop
     if (n === 1 && !fixed && g.rows[0].platform >= 0) slots[0][1] = { group: g, row: g.rows[0], on: false };
     // T-4829: two edges facing each other across a gap are one island, drawn as one block
     const joined = (i: number) => !!(slots[i][1]?.on && slots[i + 1]?.[0]?.on);
-    const slotEl = (sl: Slot | null, key: string, row: number, below: boolean) => {
+    const slotEl = (sl: Slot | null, key: string, row: number, below: boolean, sep?: boolean) => {
       const edged = sl?.edge !== undefined;
       const still = fixed && !edged;
       const gap = gapKey(g.station, below ? row + 1 : row);
@@ -289,12 +283,16 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
               {edged && sl.on && <UseMark state={sl.state!} edge={sl.edge!} />}
             </span>
           )}
+          {sep && (
+            <button class="btn icon mini pp-sep" aria-label={t("stationInspector.separateStation")} data-tip={t("stationInspector.separateStation")}
+              onClick={() => void edit({ op: "separateStation", node: g.station })}><SeparateIcon /></button>
+          )}
         </div>
       );
     };
     const numbered = n >= 2 && !looped(g);
     g.rows.forEach((r, i) => {
-      if (i === 0 || slots[i][0]) out.push(slotEl(slots[i][0], `${g.station}:${i}:up`, i, false), <span key={`${g.station}:${i}:upx`} />);
+      if (i === 0 || slots[i][0]) out.push(slotEl(slots[i][0], `${g.station}:${i}:up`, i, false, i === 0 && separable), <span key={`${g.station}:${i}:upx`} />);
       const shown = new Map<string, LineInput>();
       for (const num of r.lines) { const l = shownLine(num); if (l) shown.set(l.id, l); }
       const lines = [...shown.values()];
@@ -319,7 +317,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
       );
       if (i === n - 1 || slots[i][1]) out.push(slotEl(slots[i][1], `${g.station}:${i}:down`, i, true), <span key={`${g.station}:${i}:downx`} />);
     });
-    if (canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:down`} piece={piece} side={(upSide === 1 ? -1 : 1) as -1 | 1} />, <span key={`${g.station}:add:downx`} />);
+    if (gi === p.groups.length - 1 && canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:down`} piece={piece} side={(upSide === 1 ? -1 : 1) as -1 | 1} />, <span key={`${g.station}:add:downx`} />);
   }
   return <div class="platform-picture" role="group" aria-label={t("stationInspector.platformPicture")}>{out}</div>;
 }
