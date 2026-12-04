@@ -6,6 +6,9 @@ cores claimed in the ledger for the run and released after.
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
                                                    --verbose/-v streams full output)
+    python trainworld/tools/agent_cargo.py [--tree <name>] test [--lib] <name> [--skip <name>] [-- --nocapture|--exact|...]
+                                                   a filtered run (names: letters, digits, _ and :: only); never stamps
+                                                   tw-sim-tested, so landing still needs the full `test`
     python trainworld/tools/agent_cargo.py [--tree <name>] wasm [--demand|--all]
                                                    the tree's WASM bindings (only needed when running the game or typechecking
                                                    app/ against sim/ changes; skips demand WASM when demand/Cargo.toml untouched);
@@ -470,8 +473,9 @@ def _cargo_env(jobs, target_dir=None):
     return env
 
 
-def _test_cmd(extra, jobs):
-    return ["cargo", "test", "--profile", "agent"] + list(extra) + ["--", f"--test-threads={jobs}"]
+def _test_cmd(extra, jobs, cargo_args=(), harness=()):
+    extra = list(extra) + [a for a in cargo_args if a not in extra]
+    return ["cargo", "test", "--profile", "agent"] + extra + ["--", f"--test-threads={jobs}"] + list(harness)
 
 
 def sim_changed_files(tree=None, base_ref="master"):
@@ -518,23 +522,56 @@ def demand_files_touched(paths):
     return False
 
 
+# Test names only: cargo runs through cmd.exe on Windows (shell=True), so anything else could chain a command.
+_TEST_NAME = re.compile(r"[A-Za-z0-9_:]+")
+_HARNESS_FLAGS = ("--nocapture", "--exact", "--ignored", "--include-ignored", "--show-output")
+
+
+def _test_name(a):
+    if not _TEST_NAME.fullmatch(a or ""):
+        raise ValueError(f"bad test filter {a!r}: use a test name or path fragment (letters, digits, _ and :: only)")
+    return a
+
+
 def parse_test_opts(argv):
-    """Parse `agent_cargo.py test` options; returns (force_demand, verbose) or raises ValueError."""
+    """Parse `agent_cargo.py test` options; returns (force_demand, verbose, cargo_args, harness_args) or raises ValueError.
+    cargo_args/harness_args are empty only for the full suite; anything else is a filtered run that never stamps tw-sim-tested."""
     force_demand = False
     verbose = False
-    for a in argv:
-        if a in ("--demand", "--all-features"):
+    cargo_args = []
+    harness = []
+    after_sep = False
+    it = iter(argv)
+    for a in it:
+        if a == "--" and not after_sep:
+            after_sep = True
+        elif a in _HARNESS_FLAGS:
+            harness.append(a)
+        elif a in ("--filter", "--skip"):
+            val = _test_name(next(it, ""))
+            harness += [val] if a == "--filter" else ["--skip", val]
+        elif a.startswith(("--filter=", "--skip=")):
+            flag, val = a.split("=", 1)
+            harness += [_test_name(val)] if flag == "--filter" else ["--skip", _test_name(val)]
+        elif after_sep:
+            harness.append(_test_name(a))
+        elif a in ("--demand", "--all-features"):
             force_demand = True
         elif a in ("--verbose", "-v"):
             verbose = True
         elif a in ("-q", "--quiet"):
             verbose = False
-        else:
+        elif a == "--lib":
+            if a not in cargo_args:
+                cargo_args.append(a)
+        elif a.startswith("-"):
             raise ValueError(
-                f"unknown test option: {a} (use --demand, --all-features, --verbose/-v, or -q/--quiet; "
-                "for filtered tests use agent_cargo.py cargo test ...)"
+                f"unknown test option: {a} (use --demand, --all-features, --verbose/-v, -q/--quiet, --lib, a test name filter, "
+                f"--filter/--skip <name>, or after --: {', '.join(_HARNESS_FLAGS)})"
             )
-    return force_demand, verbose
+        else:
+            harness.append(_test_name(a))
+    return force_demand, verbose, cargo_args, harness
 
 
 def parse_test_args(argv):
@@ -897,9 +934,10 @@ def main(argv=None):
         sys.exit(warm_seed(rest))
     force_demand = False
     verbose = False
+    cargo_args, harness = [], []
     if cmd == "test":
         try:
-            force_demand, verbose = parse_test_opts(rest)
+            force_demand, verbose, cargo_args, harness = parse_test_opts(rest)
         except ValueError as e:
             print(str(e), file=sys.stderr)
             sys.exit(2)
@@ -918,20 +956,22 @@ def main(argv=None):
     rc = 0
     try:
         if cmd == "test":
-            tested_on = sim_tree()   # before the run: sim/ edited while it runs leaves a stamp that no longer matches
+            filtered = bool(cargo_args or harness)
+            # before the run: sim/ edited while it runs leaves a stamp that no longer matches
+            tested_on = None if filtered else sim_tree()
             suites, skip_note = test_suites(force_demand, sim_changed_files())
             if skip_note:
                 print(skip_note)
             if verbose:
                 for extra in suites:
-                    rc = subprocess.call(_test_cmd(extra, jobs), cwd=SIM, env=env, shell=sh)
+                    rc = subprocess.call(_test_cmd(extra, jobs, cargo_args, harness), cwd=SIM, env=env, shell=sh)
                     if rc:
                         break
             else:
                 chunks = []
                 for extra in suites:
                     proc = subprocess.run(
-                        _test_cmd(extra, jobs),
+                        _test_cmd(extra, jobs, cargo_args, harness),
                         cwd=SIM,
                         env=env,
                         shell=sh,
@@ -954,7 +994,9 @@ def main(argv=None):
                 if summary:
                     print(summary)
                 print(f"full output: {os.path.relpath(log_path, TREE)}")
-            if rc == 0:
+            if rc == 0 and filtered:
+                print("filtered run: tw-sim-tested not stamped (landing needs a full `agent_cargo.py test`)")
+            elif rc == 0:
                 if tested_on:
                     write_tested(tested_on)
                 else:

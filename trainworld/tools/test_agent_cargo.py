@@ -44,13 +44,80 @@ class TestPlanTests(unittest.TestCase):
         self.assertFalse(agent_cargo.parse_test_args([]))
         self.assertTrue(agent_cargo.parse_test_args(["--demand"]))
         self.assertTrue(agent_cargo.parse_test_args(["--all-features"]))
-        self.assertEqual(agent_cargo.parse_test_opts([]), (False, False))
-        self.assertEqual(agent_cargo.parse_test_opts(["-q"]), (False, False))
-        self.assertEqual(agent_cargo.parse_test_opts(["--quiet"]), (False, False))
-        self.assertEqual(agent_cargo.parse_test_opts(["--verbose"]), (False, True))
-        self.assertEqual(agent_cargo.parse_test_opts(["-v", "--demand"]), (True, True))
-        with self.assertRaises(ValueError):
-            agent_cargo.parse_test_args(["--lib"])
+        self.assertEqual(agent_cargo.parse_test_opts([]), (False, False, [], []))
+        self.assertEqual(agent_cargo.parse_test_opts(["-q"]), (False, False, [], []))
+        self.assertEqual(agent_cargo.parse_test_opts(["--quiet"]), (False, False, [], []))
+        self.assertEqual(agent_cargo.parse_test_opts(["--verbose"]), (False, True, [], []))
+        self.assertEqual(agent_cargo.parse_test_opts(["-v", "--demand"]), (True, True, [], []))
+
+    def test_parse_test_filters(self):
+        p = agent_cargo.parse_test_opts
+        self.assertEqual(p(["t5418_"]), (False, False, [], ["t5418_"]))
+        self.assertEqual(p(["--lib", "stubturn"]), (False, False, ["--lib"], ["stubturn"]))
+        self.assertEqual(p(["cycle", "--", "--nocapture"]), (False, False, [], ["cycle", "--nocapture"]))
+        self.assertEqual(p(["--filter", "track::edit"]), (False, False, [], ["track::edit"]))
+        self.assertEqual(p(["--filter=a", "--skip", "slow", "--", "--exact", "b"]),
+                         (False, False, [], ["a", "--skip", "slow", "--exact", "b"]))
+        self.assertEqual(p(["--demand", "-v", "x"]), (True, True, [], ["x"]))
+
+    def test_parse_test_rejects_unsafe(self):
+        for bad in (
+            ["x&calc"], ["x|y"], ["x;y"], ["a b"], ["%PATH%"], ['"x"'], ["x>out"], ["^x"],
+            ["--manifest-path", "C:/evil/Cargo.toml"], ["--manifest-path=C:/evil/Cargo.toml"],
+            ["--target-dir", "C:/x"], ["--config", "build.rustc='evil'"], ["-Zunstable-options"],
+            ["--features", "demand"], ["--release"], ["--bin", "x"], ["--test", "x"], ["--profile", "dev"],
+            ["--", "--logfile", "out.txt"], ["--", "--test-threads=64"], ["--", "x&calc"], ["--", "--", "x"],
+            ["--filter"], ["--filter", "--nocapture"], ["--skip=a&b"], ["--filter="],
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                agent_cargo.parse_test_opts(bad)
+
+    def test_test_cmd_appends_filters(self):
+        self.assertEqual(agent_cargo._test_cmd([], 3), ["cargo", "test", "--profile", "agent", "--", "--test-threads=3"])
+        self.assertEqual(
+            agent_cargo._test_cmd(["--features", "demand", "--lib"], 2, ["--lib"], ["cyc", "--nocapture"]),
+            ["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--", "--test-threads=2", "cyc", "--nocapture"],
+        )
+
+    def _run_main(self, argv):
+        orig_sim = agent_cargo.SIM
+        with tempfile.TemporaryDirectory() as tmp:
+            agent_cargo.SIM = tmp
+            done = subprocess.CompletedProcess([], 0, stdout="test result: ok. 1 passed\n")
+            try:
+                with mock.patch.object(agent_cargo, "claim", return_value=2), \
+                     mock.patch.object(agent_cargo, "seed_target"), \
+                     mock.patch.object(agent_cargo.win_pin, "pin_self"), \
+                     mock.patch.object(agent_cargo.win_pin, "pin_claimed"), \
+                     mock.patch.object(agent_cargo.win_pin, "release_claimed"), \
+                     mock.patch.object(agent_cargo, "sim_tree", return_value="abc123"), \
+                     mock.patch.object(agent_cargo, "sim_changed_files", return_value=[]), \
+                     mock.patch.object(agent_cargo, "write_tested") as m_write, \
+                     mock.patch.object(agent_cargo.subprocess, "run", return_value=done) as m_run, \
+                     mock.patch("builtins.print"), \
+                     self.assertRaises(SystemExit) as ex:
+                    agent_cargo.main(argv)
+            finally:
+                agent_cargo.SIM = orig_sim
+        self.assertEqual(ex.exception.code, 0)
+        return m_write, [c.args[0] for c in m_run.call_args_list if c.args and c.args[0][:2] == ["cargo", "test"]]
+
+    def test_main_full_run_stamps_tested(self):
+        m_write, cmds = self._run_main(["test"])
+        m_write.assert_called_once_with("abc123")
+        self.assertEqual(cmds, [["cargo", "test", "--profile", "agent", "--", "--test-threads=2"]])
+
+    def test_main_filtered_run_never_stamps_tested(self):
+        base = ["cargo", "test", "--profile", "agent"]
+        for argv, want in (
+            (["test", "t5418_"], base + ["--", "--test-threads=2", "t5418_"]),
+            (["test", "--lib"], base + ["--lib", "--", "--test-threads=2"]),
+            (["test", "--", "--nocapture"], base + ["--", "--test-threads=2", "--nocapture"]),
+        ):
+            with self.subTest(argv=argv):
+                m_write, cmds = self._run_main(argv)
+                m_write.assert_not_called()
+                self.assertEqual(cmds, [want])
 
     def test_summarize_test_output_pass(self):
         raw = "\n".join([

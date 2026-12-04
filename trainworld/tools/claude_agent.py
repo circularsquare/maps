@@ -10,7 +10,7 @@
 Invokes `claude -p` inside maps/.tw-trees/<tree> with isolated worker settings (`--setting-sources ""`,
 `--settings <run_dir>/worker-settings.json`, `--mcp-config <run_dir>/mcp-empty.json --strict-mcp-config`,
 `--allowedTools`, `--disallowedTools`) so workers NEVER inherit `.claude/settings.json` or user-level grants.
-Mirrors `gemini_agent.py` / `agy_session.backstop_rules()` (read-only git, typecheck, `agent_cargo.py test|wasm|check|tested`,
+Mirrors `gemini_agent.py` / `agy_session.backstop_rules()` (read-only git, typecheck, `agent_cargo.py test [filter]|wasm|check|tested`,
 `changelog.py add|list|reword`, safe `trainworld/checks/*.mjs`; denies git mutations, aws/boto, raw cargo, ops/aws scripts,
 port 8800, agent-tree, smoke, MCP, and protected docs, with `aws/guard.py` and `ops/tree_guard.py` PreToolUse hooks) with
 `--permission-mode acceptEdits` (never `--dangerously-skip-permissions`). Reuses `claude_audit.clean_env` (--account 2
