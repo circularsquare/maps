@@ -1,6 +1,6 @@
 // T-3373 B: unit tests of the holding planner (app/src/workers/demandPlan.ts), loaded in Node (22.18+ strips
 // its types). No browser.   node trainworld/checks/t3373-plan.mjs
-import { planHolding, everywhere, measure, spanOf, Holding, MARKET_UNIT } from '../app/src/workers/demandPlan.ts';
+import { planHolding, everywhere, measure, spanOf, keepPlaced, Holding, MARKET_UNIT } from '../app/src/workers/demandPlan.ts';
 
 let fails = 0;
 const ok = (cond, what) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${what}`); if (!cond) fails++; };
@@ -151,6 +151,64 @@ for (const [name, units] of [['many zones', china], ['one dominant city', nyc]])
   // late-opened zone goes to least loaded worker
   const lateW = hRe.holders('late', 10)[0];
   ok(lateW === 0 || lateW === 1, 'stage 8: late-opened zone placed on a worker');
+}
+
+// T-5434: the re-deal after a load's first solve keeps the market (and what else it can) on its worker: a moved
+// unit is downloaded and opened again (the market's 17 MB of drives and every market pack)
+{
+  for (const [name, zones, n] of [['Tokyo', 13, 3], ['Tokyo', 13, 4], ['Belgrade', 9, 2], ['Belgrade', 9, 3]]) {
+    const all = n === 2 ? two : byIndex(n);
+    const h = new Holding(n);
+    const specs = Array.from({ length: zones }, (_, i) => ({ id: 'z' + i, trips: Math.round(2e7 / (i + 1) ** 1.5), mem: 1.2e9 / (i + 1) ** 1.5 }));
+    specs.push({ id: MARKET_UNIT, mem: 0.29 * 2 ** 30 });
+    h.planAll(specs, n, 3e9, 8e9, all);
+    const was = new Map(specs.map((s) => [s.id, h.placedHolders(s.id).join()]));
+    // measured: the market costlier than its 40% estimate, then its opening
+    for (const s of specs) {
+      const ms = s.id === MARKET_UNIT ? 9000 : 6000 * (s.trips / 2e7);
+      h.noteMeasured(s.id, { cost: P.map((w) => (ms * w) / total), open: s.id === MARKET_UNIT ? 4000 : 1500 * (s.trips / 2e7) });
+    }
+    const imb = h.imbalance(), rd = h.maybeRedeal(3e9, 8e9, all) ?? [];
+    ok(!rd.some((c) => c.unit === MARKET_UNIT) && h.placedHolders(MARKET_UNIT).join() === was.get(MARKET_UNIT),
+      `T-5434: ${name}-like load (${zones} zones, ${n} workers, ${imb.toFixed(2)}x busiest): the re-deal leaves the market (moved ${rd.map((c) => c.unit).join(',') || 'none'})`);
+  }
+  // a plan whose workers are only named differently moves nothing
+  const swapped = { holders: { a: [0], [MARKET_UNIT]: [1] }, solver: {}, load: [], mem: [], fits: true };
+  const to = keepPlaced(swapped, [unit('a', 0.5, 9), unit(MARKET_UNIT, 0.5, 300)], new Map([['a', [1]], [MARKET_UNIT, [0]]]), 3);
+  ok(to.join() === '1,0,2', `T-5434: a plan's workers are renamed to where its units are (${to.join()})`);
+  // the renaming is the exact best one, where heaviest-overlap-first picks lose: [plan holders, old holders, mem]
+  const keptBy = (cases, to) => cases.reduce((s, [hs, was, mem]) => s + mem * hs.filter((a) => was.includes(to[a])).length, 0);
+  for (const [what, n, cases, want] of [
+    ['2 workers, a copied city', 2, [[[0, 1], [0], 250], [[0], [1], 200]], '1,0'],
+    ['2 workers, the market and a city', 2, [[[0], [0], 320], [[1], [0], 250], [[0], [1], 310]], '1,0'],
+    ['3 workers', 3, [[[0], [0], 10], [[0], [1], 9], [[1], [0], 9]], '1,0,2'],
+  ]) {
+    const plan = { holders: Object.fromEntries(cases.map(([hs], i) => ['u' + i, hs])) };
+    const r = keepPlaced(plan, cases.map((c, i) => unit('u' + i, 0.1, c[2])), new Map(cases.map(([, was], i) => ['u' + i, was])), n);
+    ok(r.join() === want, `T-5434: exact renaming beats greedy, ${what}: ${r.join()} keeps ${keptBy(cases, r)}`);
+  }
+  // against every renaming, on random plans of up to 5 workers with copies
+  let seed = 7, worse = 0;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const perms = (n) => (n === 0 ? [[]] : perms(n - 1).flatMap((p) => Array.from({ length: n }, (_, i) => [...p.slice(0, i), n - 1, ...p.slice(i)])));
+  const some = (n) => { const s = Array.from({ length: n }, (_, w) => w).filter(() => rnd() < 0.4); return s.length ? s : [Math.floor(rnd() * n)]; };
+  for (let t = 0; t < 300; t++) {
+    const n = 2 + (t % 4), cases = Array.from({ length: 2 + Math.floor(rnd() * 6) }, () => [some(n), some(n), 1 + Math.floor(rnd() * 400)]);
+    const plan = { holders: Object.fromEntries(cases.map(([hs], i) => ['u' + i, hs])) };
+    const r = keepPlaced(plan, cases.map((c, i) => unit('u' + i, 0.1, c[2])), new Map(cases.map(([, was], i) => ['u' + i, was])), n);
+    if (new Set(r).size !== n || keptBy(cases, r) < Math.max(...perms(n).map((p) => keptBy(cases, p)))) worse++;
+  }
+  ok(worse === 0, `T-5434: the renaming keeps the most of every renaming on 300 random plans (${worse} short)`);
+  // a genuine imbalance still re-deals, keeping the market where it is
+  const g = new Holding(2);
+  g.noteMeasured('a', { cost: [100, 100, 100, 100, 100], mem: 50e6, open: 50 });
+  g.noteMeasured('b', { cost: [100, 100, 100, 100, 100], mem: 50e6, open: 50 });
+  g.noteMeasured(MARKET_UNIT, { cost: [100, 100, 100, 100, 100], mem: 3e8, open: 4000 });
+  g.planAll([{ id: 'a', mem: 50e6 }, { id: 'b', mem: 50e6 }, { id: MARKET_UNIT, mem: 3e8 }], 2, 1e9, 1e9);
+  const m0 = g.placed(MARKET_UNIT);
+  g.noteMeasured('b', { cost: [2000, 2000, 2000, 2000, 2000] });
+  const grd = g.maybeRedeal(1e9, 1e9) ?? [];
+  ok(grd.length > 0 && g.placed(MARKET_UNIT) === m0 && !grd.some((c) => c.unit === MARKET_UNIT), `T-5434: a big imbalance re-deals cities, the market stays (${grd.map((c) => c.unit).join(',')})`);
 }
 
 console.log(fails ? `${fails} failed` : 'all passed');

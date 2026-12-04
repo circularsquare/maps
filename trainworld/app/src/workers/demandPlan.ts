@@ -196,15 +196,16 @@ export class Holding {
     this.memEst.delete(unit);
   }
 
-  /** apply a `Plan` to `this.of` and `this.solverMap`, returning holder diffs */
-  private applyPlan(plan: Plan, n: number): RedealChange[] {
+  /** apply a `Plan`, its worker `w` renamed `to[w]` (`keepPlaced`), to `this.of` and `this.solverMap`, returning
+   * holder diffs */
+  private applyPlan(plan: Plan, n: number, to: readonly number[]): RedealChange[] {
     const prev = new Map(this.of);
     this.of.clear();
     this.solverMap.clear();
     this.n = n;
     for (const [id, hs] of Object.entries(plan.holders)) {
-      this.of.set(id, hs.slice());
-      this.solverMap.set(id, plan.solver[id].slice());
+      this.of.set(id, hs.map((w) => to[w]).sort((a, b) => a - b));
+      this.solverMap.set(id, plan.solver[id].map((w) => to[w]));
     }
     const changes: RedealChange[] = [];
     for (const [unit, next] of this.of) {
@@ -230,7 +231,7 @@ export class Holding {
     }
     const units = this.buildUnits(specs);
     const plan = planHolding({ units, workers: n, room, totalRoom }, periodsOf);
-    return this.applyPlan(plan, n);
+    return this.applyPlan(plan, n, keepPlaced(plan, units, this.of, n));
   }
 
   /** T-3373 B stage 8: re-deal all currently placed units across `n` workers using `planHolding` */
@@ -242,17 +243,22 @@ export class Holding {
 
   /**
    * T-3373 B stage 8: between-solve re-deal. Only runs when the busiest worker is more than `threshold` (25%) over
-   * the even share, and adopts the new plan only when it shortens the busiest worker by at least 8%.
+   * the even share. A unit moved is downloaded and opened again (T-5434: the market's every pack and its drives),
+   * so the new plan is adopted only when it shortens the busiest worker by at least 8% after paying that opening once.
    */
   maybeRedeal(room: number, totalRoom = Infinity, periodsOf?: (w: number) => readonly number[], threshold = 0.25): RedealChange[] | null {
     if (this.n <= 1 || !this.of.size || this.imbalance() <= 1 + threshold) return null;
-    const specs = [...this.of.keys()].map((id) => ({ id }));
-    const units = this.buildUnits(specs);
-    const curLoads = this.loads();
-    const curMax = Math.max(...curLoads);
+    const units = this.buildUnits([...this.of.keys()].map((id) => ({ id })));
+    const curMax = Math.max(...this.loads());
     const next = planHolding({ units, workers: this.n, room, totalRoom }, periodsOf);
-    if (Math.max(...next.load) >= curMax * 0.92) return null;
-    return this.applyPlan(next, this.n);
+    const to = keepPlaced(next, units, this.of, this.n);
+    const opening = new Array<number>(this.n).fill(0);
+    for (const u of units) {
+      const was = this.of.get(u.id) ?? [];
+      for (const w of next.holders[u.id] ?? []) if (!was.includes(to[w])) opening[w] += u.open ?? 0;
+    }
+    if (Math.max(...next.load) + Math.max(...opening) >= curMax * 0.92) return null;
+    return this.applyPlan(next, this.n, to);
   }
 
   /** the pool is cut to `n`: holders `>= n` are dropped; units with surviving holders re-deal their periods over them,
@@ -394,6 +400,37 @@ function dealPeriods(u: PlanUnit, hs: readonly number[], load: number[]): number
     load[best] += u.cost[q];
   }
   return out;
+}
+
+/**
+ * Workers are alike to a plan (the same room each, and under `Holding` any may solve any period), but a unit that
+ * changes worker is downloaded and opened again. So a new plan's worker `w` becomes `to[w]`, renamed to keep the most
+ * bytes held where they already are (`prev`), most workers keeping their own name on a tie. A copied unit counts once
+ * per holder it keeps: with `to` one-to-one, each of its old holders is reached by at most one new one. The match is
+ * exact (greedy picks lose even with 2 workers), over subsets of old workers: at most one solves a period (5), so 32 subsets.
+ */
+export function keepPlaced(plan: Plan, units: readonly PlanUnit[], prev: ReadonlyMap<string, readonly number[]>, n: number): number[] {
+  const kept = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  for (const u of units) {
+    // whole bytes, so sums in any order compare equal
+    const bytes = Math.max(Math.round(u.mem), 1), was = new Set((prev.get(u.id) ?? []).filter((b) => b >= 0 && b < n));
+    for (const a of new Set(plan.holders[u.id] ?? [])) if (a >= 0 && a < n) for (const b of was) kept[a][b] += bytes;
+  }
+  // best[m]: new workers 0..|m|-1 renamed onto the old workers in set m, the most kept bytes then the most same names
+  const size = 1 << n, best = new Array<number>(size).fill(-1), same = new Array<number>(size).fill(0), last = new Array<number>(size).fill(-1);
+  best[0] = 0;
+  for (let m = 1; m < size; m++) {
+    let a = -1;
+    for (let r = m; r; r &= r - 1) a++;
+    for (let b = 0; b < n; b++) {
+      if (!(m & (1 << b))) continue;
+      const p = m ^ (1 << b), k = best[p] + kept[a][b], s = same[p] + (a === b ? 1 : 0);
+      if (k > best[m] || (k === best[m] && s > same[m])) { best[m] = k; same[m] = s; last[m] = b; }
+    }
+  }
+  const to = new Array<number>(n);
+  for (let m = size - 1, a = n - 1; a >= 0; a--) { to[a] = last[m]; m ^= 1 << last[m]; }
+  return to;
 }
 
 const leastOf = (cands: number[], load: readonly number[]) => cands.reduce((b, w) => (load[w] < load[b] ? w : b), cands[0]);
