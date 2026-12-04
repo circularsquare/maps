@@ -204,8 +204,11 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
   - Context: Stage 1 (the shared playtest harness in checks/lib) landed 47c98437. P4 on your word 2026-11-17 ("do it as like p4"): stage 2, an MCP server so outside agents can play (3-4 h local, 8-12 h more hosted, a server deploy); stage 3, "Attach my game" in feedback (2-3 h). Sketches in notes/T-3556.md.
   - Goal: Outside agents can play the game through the harness; the design comes to you first.
 - T-5270 [P1] {L:checks} Benchmark v0.5 perf, load, and memory on big saves
-  - Context: Stage 1 converter tool (tools/convert_legacy_saves.mjs) landed. Stage 2 left (on a quiet machine / bench_hold.ps1 once v0.5 code freezes): test perf, load time, memory, AND frame rate (pan/zoom FPS vs live v0.4.7.1) on big saves (NYC, Tokyo/Belgrade, Asia) both as-is and with all stations converted out of legacy mode.
+  - Context: Stage 1 converter fix and fps_bench.mjs landed. Running preliminary pre-v0.5 load, memory, and FPS comparison vs v0.4.7.1; final post-freeze pass still needed before v0.5 ship.
   - Goal: No significant non-noise regression vs v0.4.7.1 on legacy or converted big saves; any regression filed and investigated.
+- T-5436 [P2] {L:checks} Add coalesced load-invariant check for workers and load changes
+  - Context: Anita 12-04: catch extra load solves (T-5433) and post-load MARKET_UNIT pack re-fetches (T-5434) early without running perf_bench on every landing.
+  - Goal: A lightweight converted nyc+tokyo check asserts solves==1, 0 aborted load solves, 0 duplicate pack fetches, and 0 404 packs, coalesced at most once per 4h when workers/load/demand changed.
 - T-3568 [P2] {L:terrain} {after:tonight's night run} OSM water for the TIGER packs
   - Context: Pier cutting is in osm_water.py and world_run.py (7 unit checks pass), queue the 9 US TIGER pack OSM water rebuilds once rebuildq resumes.
   - Goal: Those 9 packs' water comes from OSM with piers cut out, NYC's shore error within OSM packs' 13-20 m p99.
@@ -379,10 +382,6 @@ Anita's playtest of 8800 (build 40593370), 2026-10-26 morning: the lighter map "
   - Context: Australia uses tier 0's job proxy; 2021's place of work was taken in lockdown.
   - Goal: Commuters in Sydney, Melbourne and the other cities go to the job centres of the 2016 Working Population Profile (ABS, CC BY 4.0).
   - Other: notes/T-1857.md
-- T-2141 [P4] {L:map-look} Tight and loose ribbons by zoom
-  - Context: T-2132's hold keeps a ribbon across gaps up to 50 m at every zoom, so a close ribbon can sit up to 25 m off its track.
-  - Goal: Mix a held and an unheld profile by line width on screen, if the offset shows.
-  - Other: notes/T-2058.md section 3e
 - T-2510 [P3] {L:world-rebuild} {after:next data batch} Japan's water masks miss big rivers
   - Context: Found in T-2497: the Tama, Sumida, Yodo and Arakawa are dry or wrong in the 25 m mask, so diagrams and track water pricing lack them.
   - Other: Likely the river-area multipolygons in pipeline/osm_water.py. Wait until no join runs. notes/T-2497.md
@@ -610,7 +609,7 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Design (902a92a85) and Stage 0 impact.ts/strings (fd1c67932) landed; Anita approved Q6/Q7. Stage 1 builds Rust freeze-valid-lines and impact triples; TS wiring split to T-5422.
   - Goal: Track/station edits freeze unrelated valid lines, auto-mend newly bridged lines, and emit impact triples.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5420 [P1] {L:track-rework} Delete old crossover ladders in crossovers.rs (T-5415 Stage 2) (taking, 2026-12-04, agent crossovers-ladder-delete-cont)
+- T-5420 [P1] {L:track-rework} Delete old crossover ladders in crossovers.rs (T-5415 Stage 2) (taking, 2026-12-04, agent crossovers-ladder-delete-s2a-fin2)
   - Context: Stage 2 of T-5415 after cycle-search-s1 lands. Deletes ~2k lines of legacy ladders in crossovers.rs and wires paths.rs/detour.rs to net/cycle.rs.
   - Goal: crossovers.rs shrinks by ~2k lines with all cycle/turnback routing served by net/cycle.rs.
   - Other: notes/T-5415.md
@@ -638,6 +637,35 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Neon-approved design notes/T-5424-T-5426.md landed (4c41753ea): gate cycle.rs:250 on turn_s + lent turnaround in match_run covering Tallinn tram loop and Heathrow T4.
   - Goal: Both 2-stops-on-loop and trunk+loop lines route cleanly via cycle.rs with regression test matching Tallinn/Heathrow T4 balloon loops.
   - Other: artifacts/trainworld/tallinn-repro-day75.save
+- T-5428 [P1] {L:track-rework} {after:T-5420} Delete REVERSAL_SEARCH_S and add T-5415 Stage 2 tests
+  - Context: Split from T-5420 after Neon audit (artifacts/trainworld/gemini/t5420-s2-audit.md) so Stage 2a lands green first without mixing hop-search shifts. Delete REVERSAL_SEARCH_S and relaxed search from paths.rs and params.rs, port route.rs drawn_crossover step 3 to Corridor::walk, and add the 9 Stage 2 tests.
+  - Goal: paths.rs <= 1,560 lines without REVERSAL_SEARCH_S and all 9 Stage 2 tests pass.
+  - Other: notes/T-5415.md
+- T-5430 [P1] {L:track-rework} Allow deleting individual tracks added to a station (taking, 2026-12-04, agent station-track-map-delete-resolve)
+  - Context: Anita 12-04: delete tracks on the map only (keep platforms view for platforms plus the + add-track exception). Hovering +-added tracks at a station currently selects the entire station even in one-track delete (toolDelete.ts stationAt/stationUnder).
+  - Goal: One-track delete on the map deletes an individual added track at a station without suggesting or deleting the whole station.
+- T-5437 [P1] {L:track-rework} Fix wobbly start point and spacing jump in snap-next-to-track (taking, 2026-12-04, agent snap-beside-track-wobble-fix)
+  - Context: Anita 12-04 playtest: snap next to track makes the initial clicked point wobble as the second point moves, oscillating between two spacings instead of staying fixed (and curving cleanly around stations).
+  - Goal: Snap-next-to-track keeps the clicked start point fixed at one consistent track spacing while curving smoothly around stations.
+- T-5439 [P1] {L:track-rework} Fix loose-end double-track upgrade and false none-of-N toast
+  - Context: Anita 12-04 playtest: converting 13 single-track pieces to double track converted 12 of 13, refused only the last loose end despite clear space, and falsely toasted 'none of the 13 pieces can go to double track'.
+  - Goal: All clear single-track pieces (including loose ends) convert cleanly to double track, and partial/refusal messages report accurate counts and reasons.
+- T-5441 [P1] {L:track-rework} Fix blueprint Construct quote vs actual charge mismatch
+  - Context: Anita 12-04 playtest ($39B quoted vs $44B charged): blueprintQuote prices currently loaded edge_cost before groundForBlueprint fetches missing water, terrain, and roads and reprices via rework_ground. blueprint_cost_items also omits way_lines and outer_plat_ops in trial_with, and .map_or zeroes train costs on failure.
+  - Goal: Blueprint Construct quote matches the actual Construct charge (including water, terrain, road repricing and held/passing/MovePlan fleet costs) without silent zero fallbacks.
+  - Other: notes/T-5441.md
+- T-5442 [P2] {L:track-rework} Speed up Construct blueprints and Remove track
+  - Context: Anita 12-04: recover most of the edit-speed regression from live, lower priority than track rework. constructAll re-runs apply_rerouted_checked, derive, validate, and synchronous services_after on already-checked blueprints; deleteTracks runs plan_removal twice, trial_check, and synchronous run() instead of run_answered().
+  - Goal: Recover most of the Construct and Remove track speed regression vs live while preserving invariants.
+  - Other: Complements T-4451; notes/T-5442.md
+- T-5443 [P1] {L:track-rework} Fix track ghost bendiness and snaking behind cursor
+  - Context: Fix landed on master (deleted bend() smoothstep warping; fresh local tangent-arc curves with settings-keyed cache, two-way flip, per-request localOff, and center-line leaveOf; 7128 unit tests pass). Repeat stays open until Anita confirms snaking is gone on 8800.
+  - Goal: Track ghost draws clean local curves between sim previews for starts on existing track/stations and all modes without snaking; verified by Anita on 8800.
+  - Other: notes/repeats.md; notes/T-5443.md
+- T-5444 [P1] {L:track-rework} Unify platform dragging across all normal station types (taking, 2026-12-04, agent unify-platform-drag)
+  - Context: Anita 12-04: after T-5431, 3 gaps remain in PlatformPicture.tsx and platpic.rs: 2-platform by-axis joint/legacy stations disable drag completely, Slot stations omit the middle island drop zone in DOM, and 1-track by-axis stations highlight targets set_station_way refuses.
+  - Goal: Every normal 2-track station (mid-piece or joint/by-axis) drags uniformly, Slot stations highlight and accept middle island drops, and 1-track drag targets match sim eligibility.
+  - Other: notes/T-5444.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).

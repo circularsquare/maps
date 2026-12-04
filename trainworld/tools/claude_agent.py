@@ -82,8 +82,15 @@ def worker_allow_rules():
         "Bash(npm run check:*)",
         "Bash(node trainworld/checks/dev-nowatch.mjs:*)",
         "Bash(node trainworld/checks/play.mjs:*)",
+        "Bash(node trainworld/checks/i18n.mjs)",
         "Bash(node trainworld/checks/i18n.mjs:*)",
+        "Bash(node trainworld/checks/line-limit.mjs)",
+        "Bash(node trainworld/checks/line-limit.mjs:*)",
         "Bash(node trainworld/checks/*.mjs:*)",
+        "Bash(npx vite-node:*)",
+        "Bash(NODE_OPTIONS=* npx vite-node:*)",
+        "Bash(cd trainworld/app && npx vite-node:*)",
+        "Bash(cd trainworld/app && NODE_OPTIONS=* npx vite-node:*)",
     ]
     for py in _PY_PREFIXES:
         for sub in ("test", "wasm", "check", "tested"):

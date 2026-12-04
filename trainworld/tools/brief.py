@@ -167,7 +167,7 @@ def build(a, root):
     tree_path = f"C:/Users/anita/projects/maps/.tw-trees/{a.tree}"
     L = [f"Task {a.task}: {title}. Grep trainworld/TASKS.md for {a.task}; notes: {notes}.",
          f"Kind: {kind}. Budget, from the table in trainworld/CLAUDE.md: {kind} | {row}. Add no measuring beyond it.",
-         "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, and unify/simplify instead of stacking special-case branches. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
+         "Start from the code (CLAUDE.md \"Read before you run\"): state the general rule/invariant before editing, grep for EVERY caller, reader, and sibling of the field, rule, or action you are changing (list them in your plan so none stay on the old rule), and unify/simplify instead of stacking special-case branches. Read trainworld/CLAUDE.md first; it has the rules, which this brief doesn't repeat."]
     if a.invariant:
         L.append("INVARIANT FIX (Anita keyword): (1) state the underlying invariant from the code before editing, "
                  "(2) unify/delete overlapping special-case branches instead of stacking another if, and "

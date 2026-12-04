@@ -5,9 +5,9 @@ For the orchestrator only; `/takeover` reads it after `trainworld/CLAUDE.md`, wh
 
 ## Current settings (one place for knobs that flip; never copy into DECISIONS.md or handoff.md)
 
-- **Scope:** v0.5 feature freeze — **track rework and exact stops ONLY** (`T-5410` sequence `T-5413..T-5418`, holding non-crash/save-loss/money track patches and all post-0.5 work).
+- **Scope:** v0.5 feature freeze — **track rework, exact stops, and edit-speed regressions vs live ONLY** (`T-5410` sequence `T-5413..T-5418`, Anita's 12-04 approved v0.5 fixes including `T-5441`/`T-5442`/`T-5278` + `edit_bench` regression check vs `v0.4.7.1`, holding non-crash/save-loss/money patches and post-0.5 work).
 - **Agent floor:** target `3`, hard floor `1` (`tasks.py`: `MIN_AGENTS = 1, TARGET_AGENTS = 3, MAX_AGENTS = 8, SPARE_CORES = 6, UPNEXT_MIN = 0`; Anita 12-03). The Stop hook blocks below 1 with no bypass, and at 1–2 unless `tasks.py allow-fewer "<reason>"` stands — say why fewer is genuinely right (sequential work, nothing zero-conflict in `Scope`); it auto-clears on any `launch`/`release`, any change to the board's agent set, or reaching 3 agents, and `handoff.py status` shows it. Scale above 3 whenever zero-conflict v0.5 work (designs, real-save checks, non-overlapping areas) exists. Stay strictly inside `Scope` above.
-- **Model split:** Default to **Claude Opus** (`claude_agent.py` / `claude_audit.py`, `--account 2`) for implementation, analysis, and exploration; **Neon-audit (`gemini_audit.py`)** any Claude code work before landing, reserving Gemini Neon for reviews and selective high-leverage tasks. No Fable for agents unless Anita asks (successor's advisor is the one Fable use).
+- **Model split:** Default to **Claude Opus** (`claude_agent.py` / `claude_audit.py`, `--account 2`) for implementation, analysis, and exploration; **Neon-audit (`gemini_audit.py`)** any Claude code work before landing, reserving Gemini Neon for reviews and selective high-leverage tasks. **Exception (Anita 12-04):** when gated on a single bottleneck task blocking downstream work, run **Gemini Neon** (`gemini_agent.py`, `--model gemini-4-neon-medium`) for speed and **Claude-audit (`claude_audit.py --model opus --account 2`)** before landing. No Fable for agents unless Anita asks (successor's advisor is the one Fable use).
 - **Core cap:** Whatever `python cores.py list` says (changes only on Anita's explicit word).
 - **`8800` rebuilds:** Holding until `T-5420` and `T-5416` land (Anita 12-03), so we stay focused on landing the `T-5410` redesign sequence first.
 
@@ -49,6 +49,7 @@ Target **2.5–5 hours of continuous work** per session (Anita 11-30). Keep your
 - **`invariant fix` keyword** (her 12-03): when she drops "invariant fix" on a bug or repeat (and as our default ritual), the brief must require the worker to (1) state the underlying invariant from the code before editing, (2) unify/delete overlapping special-case branches instead of stacking another `if`, and (3) add a general property/invariant test covering the whole class of shapes, not just the reported case.
 - **Invariant fixes beat target dates** (her 12-03, general): when invariant fixes conflict with a target date, prioritize the invariant fixes.
 - **2-round cap & plain-English step-back** (her 12-03): cap fix/review chains at **2 rounds per tree** before stopping to diagnose/redesign or split, and write a `T-5410`-style plain-English diagnosis before any 3rd patch on a repeat bug family.
+- **Failure reflection** (her 12-04): when a review fails or a worker times out/gets stuck, note *why* (missing sibling grep, blocked test tool, core starvation, underspecified brief). For a clear tooling break or recurring workflow pattern, propose a lightweight fix (preferring scripts/briefs over prose rules) — first filtering out bad ideas and anything already rejected in `DECISIONS.md` or `notes/rule-history.md` so Anita never gets infinite proposals.
 
 ## Running agents
 

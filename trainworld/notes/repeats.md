@@ -110,3 +110,10 @@ meanwhile.
 - Her words: 12-03 12:05 (on `37e5638d`, placing a crossover on a 4-track tapered stretch between two spread stations): "this click should absolutely not mess with already placed track! as i've said many dozen times, additional track placement should *never* move already placed track, visually or otherwise. taht should be something we test for. if we detect it ever happenign with any code path, we should detect that as an error and consider it as an issue that absolutely has to be addressed."
 - Evidence: `artifacts/trainworld/t5401-crossover-before.png`, `t5401-crossover-after.png`.
 - Open: `T-5401` [P1] (`invariant fix`). Must fix the structural cause (splits/crossovers/branches/extensions preserving exact world rail geometry and drawn offsets of all existing rails) AND add a standing automated invariant test suite across all track/crossover/split/branch edit paths that fails if any existing rail moves. Closes when Anita confirms on 8800.
+
+## Track ghost bends and snakes behind the mouse
+
+- Her words: 11-24 ("wiggly" ghost, `notes/T-4208.md`). 12-04 10:08 (on `8800` `f8b41875`): "also the 'bendiness' of track ghost is still an issue. like as i move my mouse around the track sorta snakes behind in a weird feeling way."
+- Claimed fixes: `T-4208`, `T-4210`, `T-4136`, `T-5128` (`bend()` pivot fix).
+- Why they didn't reach her (12-04 trace): `T-4210` only enabled local curve drawing (`ghostLocal.ts::ghostTangent`) for chained `free -> free` starts. Between worker `preview_route` replies (16–250 ms pacing), `drawGhost` (`trackDraw.ts:626-634`) still falls back to `bend()` for every start on existing track/node/station (`st.end.kind !== "free"`), snap targets, quad/tram/busway, or non-4 m spacing. `bend()` warps the previous curve with radial smoothstep (`eased`), pinning the base to the old direction while pulling the tip to the cursor, creating an S-curve that snakes behind the mouse until the next sim reply snaps it.
+- Open: `T-5443` [P1] (`invariant fix`). Replace the smoothstep `bend()` fallback with unified local curve computation across all start kinds and track widths/modes. Closes when Anita confirms on 8800.
