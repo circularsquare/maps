@@ -76,9 +76,9 @@ function inspectRemainingLegacy(api) {
     const id = ni[i] | 0;
     if (!api.station_legacy(id)) continue;
     const name = api.node_name(id) || `#${id}`;
-    // `upgrade_legacy_station` rolls back on refusal and populates `issues()`.
+    // `upgrade_legacy_station` rolls back on refusal and populates `issue_kinds()`.
     const rc = api.upgrade_legacy_station(id);
-    const reason = rc === 0 ? 'upgraded-on-retry' : (api.issues() || `code=${rc}`);
+    const reason = rc === 0 ? 'upgraded-on-retry' : (api.issue_kinds().replace(/\n/g, ', ') || `code=${rc}`);
     remaining.push({ node: id, name, reason });
   }
   return remaining;
@@ -169,7 +169,7 @@ export async function convertSaveFile(inPath, outDir, { dryRun = false } = {}) {
     verifyApi = new TrackApi(-73.985, 40.758, true);
     verifyApi.set_load_level(v.header.level ?? 0);
     result.reloadOk = verifyApi.load(v.track);
-    result.reloadIssues = verifyApi.issues();
+    result.reloadIssues = verifyApi.issue_kinds();
     if (!result.reloadOk) {
       throw new Error('TrackApi.load returned false on converted save');
     }
