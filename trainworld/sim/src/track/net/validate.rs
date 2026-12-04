@@ -471,6 +471,31 @@ impl Network {
         p.n == 1 || (p.n > 1 && self.built_ports(n) == 1)
     }
 
+    /// T-5426: entry `p` arrives where a train may turn back: a track end (`turn_end`), or a station whose platform
+    /// serves the track it arrives on from that side.
+    pub fn turn_point(&self, p: PathEntry) -> bool {
+        let n = self.path_nodes(p).1;
+        self.turn_end(n) || self.arrive_side(p).zip(self.entry_track(p)).is_some_and(|(side, t)| self.stop_point(n, side, t).is_some())
+    }
+
+    /// T-5426 (notes/T-5424-T-5426.md section 3.3): station `n` cannot turn a train: no train arriving at one of its
+    /// platforms has a turn move, a stub turn back, or a piece of 2+ tracks a crossover could be laid on (in practice
+    /// a station on one-way single track). Such a run end lends its turnaround to one turn point next to it.
+    pub fn turnless(&self, n: u32) -> bool {
+        if !self.is_station(n) || self.turn_end(n) {
+            return false;
+        }
+        let ends: Vec<(u32, u32)> = match self.cut_at(n) {
+            Some((e, k)) => vec![(e, k), (e, k + 1)],
+            None => self.node_ports[n as usize].ends().iter().map(|&c| (c >> 1, self.enter_part(c >> 1, c & 1))).collect(),
+        };
+        let mut arrive = ends.into_iter().flat_map(|(e, k)| self.piece_tracks(e).flat_map(move |t| (0..2).map(move |dir| with_part(self.track_entry(t, dir), k))));
+        arrive.all(|p| {
+            let on = self.path_nodes(p).1 == n && self.entry_d(p).is_some() && self.turn_point(p);
+            !on || (self.edge_tracks[path_edge(p) as usize] < 2 && self.turns_from(p).next().is_none() && !self.stub_from(p).any(|q| self.turns_back(p, q)))
+        })
+    }
+
     /// `path_reversals` that must fall on a stop: all but those at a track end (`turn_end`), where a
     /// train turns back whether the line stops there or not.
     pub fn stop_reversals(&self, path: &[PathEntry]) -> Vec<usize> {

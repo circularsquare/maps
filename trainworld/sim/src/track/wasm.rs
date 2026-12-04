@@ -515,6 +515,8 @@ mod move_plan;
 mod move_plan_tests;
 #[cfg(test)]
 pub(crate) mod stubturn_tests;
+#[cfg(test)]
+pub(crate) mod balloon_tests;
 mod bus;
 mod keeps;
 mod ferry;

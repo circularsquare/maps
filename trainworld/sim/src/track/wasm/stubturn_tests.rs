@@ -2,7 +2,7 @@
 //! crossovers, run by the route search and the line check, read by the path readers and capacity.
 
 use super::*;
-use crate::track::net::{path_dir, path_edge, path_part, with_part, Candidates, Cycle, CycleRuns, Network, PathEntry, TurnCosts};
+use crate::track::net::{path_dir, path_edge, path_key, path_part, with_part, Candidates, Cycle, CycleRuns, Network, PathEntry, TurnCosts};
 
 pub(crate) fn api() -> TrackApi {
     let mut a = TrackApi::new(-73.985, 40.758, true);
@@ -60,14 +60,24 @@ pub(crate) fn station(a: &mut TrackApi, x: f64, name: &str) -> u32 {
 /// The cheapest cycle out over `stops` and back, existing track only or with candidates.
 pub(crate) fn cycle(a: &TrackApi, stops: &[u32], cands: bool) -> Option<Cycle> {
     let back: Vec<u32> = stops.iter().rev().copied().collect();
-    let c = CycleRuns { runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]] };
+    cycle_back(a, stops, &back, cands)
+}
+
+/// `cycle` with run 1 over `back` (its travel order), as a line serving a one-way stop on one run only has it.
+pub(crate) fn cycle_back(a: &TrackApi, stops: &[u32], back: &[u32], cands: bool) -> Option<Cycle> {
+    let c = CycleRuns { runs: [stops, back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]] };
     a.w.net.route_cycle(&c, cands.then(Candidates::default).as_mut())
 }
 
-/// Every step of the cycle a move, turn or stub turn a train makes, the cycle closing onto its first entry.
+/// Every step of the cycle a move, turn or stub turn a train makes, or a crossing of a candidate it lays (two entries
+/// of that candidate's piece and part, on its two tracks), the cycle closing onto its first entry.
 pub(crate) fn continuous(net: &Network, cy: &Cycle) -> bool {
+    let crosses = |p: PathEntry, q: PathEntry| {
+        let keys = [path_key(p), path_key(q)];
+        cy.laid.iter().any(|c| [p, q].iter().all(|&x| path_edge(x) == c.piece && path_part(x) == c.part) && (keys == [c.a_key, c.b_key] || keys == [c.b_key, c.a_key]))
+    };
     let all: Vec<PathEntry> = cy.runs.iter().flatten().copied().collect();
-    !all.is_empty() && all.windows(2).chain([[*all.last().unwrap(), all[0]].as_slice()]).all(|w| net.steps_on(w[0], w[1]))
+    !all.is_empty() && all.windows(2).chain([[*all.last().unwrap(), all[0]].as_slice()]).all(|w| net.steps_on(w[0], w[1]) || crosses(w[0], w[1]))
 }
 
 /// A stub turn's wrong-way leg.

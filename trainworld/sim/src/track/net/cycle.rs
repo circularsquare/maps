@@ -5,7 +5,9 @@
 //! time plus what each reversal really costs a train: the line's turnaround at each run's end, which it stands there
 //! whether it reverses at the platform or at a track end it runs on to without stopping or reversing first (so nothing
 //! more there, at either run end alike: notes/T-5424-T-5426.md Part B); its dwell and `TURN_MIN_S` partway;
-//! `TURN_MIN_S` at any other bare end. Plus `XO_TIE_S` once for each unbuilt crossover it needs. No fixed penalty
+//! `TURN_MIN_S` at any other bare end. A run end that cannot turn a train (`turnless`) lends its turnaround, at no
+//! cost on top, to one turn point on a stretch next to it (T-5426, Part C); a train reverses nowhere else off its
+//! stops, save a stub turn back at a station. Plus `XO_TIE_S` once for each unbuilt crossover it needs. No fixed penalty
 //! stands in for any of them, so an existing turnback wins every near-tie inside 20 s and a distant one is just a
 //! costlier cycle, never refused. A circle never turns: each of its runs is a lap closing back onto the entry it left
 //! on, carrying straight on, with no turnaround (a one-way circle has one lap, a two-way circle one each way round).
@@ -117,6 +119,13 @@ struct State {
 const FRESH: u8 = 1;
 /// The start took that free reversal, so reversing again at stop 0 to close the cycle is a second change of ends.
 const FRESH_USED0: u8 = 2;
+/// T-5426 (notes/T-5424-T-5426.md section 3.3): stop 0, which cannot turn a train (`turnless`), lent its turnaround to
+/// a reversal at a turn point on a stretch next to it.
+const LENT0: u8 = 4;
+/// Run 0's last stop lent its turnaround so.
+const LENT_K0: u8 = 8;
+/// A turnaround was lent on this stretch already (cleared at each stop).
+const SEG: u8 = 16;
 
 /// A state reached at `cost` from label `prev`, over candidate `cand` where the step crossed one.
 struct Label {
@@ -181,6 +190,10 @@ struct Pass<'a> {
     laps: Vec<usize>,
     /// The entries leaving stop 0 that turn there (a stub turn's first leg): not run on from a run end.
     turning: Vec<PathEntry>,
+    /// Per layer, which run ends (`LENT0`, `LENT_K0`) may lend their turnaround on the stretch holding it.
+    lends: Vec<u8>,
+    /// The cycle's stops.
+    stop_nodes: Vec<u32>,
     /// For each layer, its stop or the next one's node, and the least the cycle costs from arriving there on.
     aim: Vec<(u32, f64)>,
     /// The fastest any track runs, m/s: straight-line distance at it never overstates running time.
@@ -230,7 +243,19 @@ impl<'a> Pass<'a> {
         }
         let first_stop = layers.iter().position(|l| matches!(l, Layer::Stop(..)))?;
         let turning = net.stubs_turning_at(first);
-        Some(Pass { net, c, layers, k0, first_stop, circle, laps, turning, aim, v_top, room: RefCell::default(), cap, settled: 0, capped: false })
+        // (the stretch holding layer k ends at stop `ends[k]`, counted among the stop layers: stop 0 touches the first
+        // stretch and the last, run 0's last stop the stretches either side of it)
+        let stop_at: Vec<usize> = (0..layers.len()).filter(|&k| matches!(layers[k], Layer::Stop(..))).collect();
+        let i0 = stop_at.iter().position(|&k| k == k0)?;
+        let (lend0, lend_k0) = (!circle && net.turnless(first), !circle && c.runs[0].last().is_some_and(|&s| net.turnless(s)));
+        let lends = (0..layers.len())
+            .map(|k| {
+                let i = stop_at.iter().position(|&s| s >= k).unwrap_or(0);
+                (if lend0 && (i == 0 || i + 1 == stop_at.len()) { LENT0 } else { 0 }) | if lend_k0 && (i == i0 || i == i0 + 1) { LENT_K0 } else { 0 }
+            })
+            .collect();
+        let stop_nodes = stop_at.iter().filter_map(|&k| if let Layer::Stop(s, _) = layers[k] { Some(s) } else { None }).collect();
+        Some(Pass { net, c, layers, k0, first_stop, circle, laps, turning, lends, stop_nodes, aim, v_top, room: RefCell::default(), cap, settled: 0, capped: false })
     }
 
     fn barred(&self, p: PathEntry) -> bool {
@@ -256,8 +281,8 @@ impl<'a> Pass<'a> {
     }
 
     /// The candidate crossovers from entry `p` onto each other track of its piece: on running the same way (`turn`
-    /// false) at the start of `p`'s part, or turning back where `p` arrives (true; at a run's `end` a far-flavour turn
-    /// is in the turnaround stood at the platform). Each with the entry it leads to, its running time, and the
+    /// false) at the start of `p`'s part, or turning back where `p` arrives (true; where the turnaround is already
+    /// stood, `end`, a far-flavour turn costs no reversal of its own). Each with the entry it leads to, its running time, and the
     /// candidate.
     fn cands(&self, p: PathEntry, turn: bool, end: bool, off: &Candidates) -> Vec<(PathEntry, f64, Candidate)> {
         let net = self.net;
@@ -386,17 +411,18 @@ impl<'a> Pass<'a> {
     }
 
     /// Where a train arriving on `st` goes on through its node and what each costs on top of running it, as (entry,
-    /// cost, candidate, whether it reverses): every move, and where it may reverse (`turn_s` its cost) every turn and
-    /// stub turn. At a stop with candidates on (`stop`: whether it ends a run, and the candidates), the candidate turns.
-    fn next(&self, st: PathEntry, turn_s: Option<f64>, stop: Option<(bool, &Candidates)>) -> Vec<(PathEntry, f64, Option<Candidate>, bool)> {
+    /// cost, candidate, whether it reverses): every move, and where it may reverse (`turn_s` its cost) every turn, stub
+    /// turn and, with candidates on (`with`: whether the turnaround is already stood, and the candidates), candidate
+    /// turn. A stub turn back at a station that is no stop costs `stub_s`.
+    fn next(&self, st: PathEntry, turn_s: Option<f64>, stub_s: Option<f64>, with: Option<(bool, &Candidates)>) -> Vec<(PathEntry, f64, Option<Candidate>, bool)> {
         let net = self.net;
         let mut out: Vec<(PathEntry, f64, Option<Candidate>, bool)> = net.moves_from(st).map(|(q, _)| (q, 0.0, None, false)).collect();
         if let Some(tc) = turn_s {
             out.extend(net.turns_from(st).map(|(q, _)| (q, tc, None, true)));
         }
-        out.extend(net.stub_steps(st, turn_s).map(|(q, _, c)| (q, c, None, net.turns_back(st, q))));
-        if let (Some((end, off)), Some(tc)) = (stop, turn_s) {
-            out.extend(self.cands(st, true, end, off).into_iter().map(|(q, s, cand)| (q, tc + s, Some(cand), true)));
+        out.extend(net.stub_steps(st, stub_s).map(|(q, _, c)| (q, c, None, net.turns_back(st, q))));
+        if let (Some((free, off)), Some(tc)) = (with, turn_s) {
+            out.extend(self.cands(st, true, free, off).into_iter().map(|(q, s, cand)| (q, tc + s, Some(cand), true)));
         }
         out.retain(|x| !self.barred(x.0) && net.entry_d(x.0).is_some());
         out
@@ -453,16 +479,30 @@ impl<'a> Pass<'a> {
             let end = at_stop && !self.circle && (ku == self.k0 || ku == self.layers.len() - 1);
             let stand = if end { self.c.turn_s.terminus_s } else { 0.0 };
             let fresh = st.lend & FRESH != 0;
+            let n = net.path_nodes(st.p).1;
+            // (a stop of the cycle reached out of its order is no track end the run runs on to)
+            let bare = if fresh && !self.stop_nodes.contains(&n) { 0.0 } else { TURN_MIN_S };
+            // (a reversal off the stops: at a track end, or where a run end that cannot turn lends its turnaround)
+            let free_lent = self.lends[ku] & !st.lend;
+            let lent = !at_stop && !(net.turn_end(n) && bare == 0.0) && free_lent != 0 && st.lend & SEG == 0 && net.turn_point(st.p);
             let turn_s = if at_stop {
                 Some(if end { 0.0 } else { self.c.turn_s.dwell_s + TURN_MIN_S })
+            } else if lent {
+                Some(0.0)
+            } else if net.turn_end(n) {
+                Some(bare)
             } else {
-                let n = net.path_nodes(st.p).1;
-                (net.turn_end(n) || net.platform_len(n) > 0).then_some(if fresh { 0.0 } else { TURN_MIN_S })
+                None
             };
+            let stub_s = turn_s.or((net.platform_len(n) > 0).then_some(bare));
+            // (a crossover is laid to turn at a stop or where the turnaround is already stood, never for a bare
+            // reversal partway)
+            let free = turn_s == Some(0.0);
+            let with_turn = with.filter(|_| at_stop || free);
             // (only a step that stops leaves its layer)
             let lap = self.laps.iter().position(|&x| x == ku);
             let mut steps: Vec<(PathEntry, f64, Option<Candidate>, usize, bool)> =
-                self.next(st.p, turn_s, with.filter(|_| at_stop).map(|o| (end, o))).into_iter().map(|(q, x, c, rev)| (q, stand + x + net.entry_time(q), c, if at_stop { ku + 1 } else { ku }, rev)).collect();
+                self.next(st.p, turn_s, stub_s, with_turn.map(|o| (free, o))).into_iter().map(|(q, x, c, rev)| (q, stand + x + net.entry_time(q), c, if at_stop { ku + 1 } else { ku }, rev)).collect();
             // (a candidate crossover on `st`'s piece, crossed before it arrives: still in its layer, its entry run already)
             if let Some(off) = with {
                 if !off.turns_only {
@@ -473,6 +513,7 @@ impl<'a> Pass<'a> {
                 }
             }
             let used0 = st.lend & FRESH_USED0;
+            let lent_bits = st.lend & (LENT0 | LENT_K0);
             for (q, run_s, cand, k2, rev) in steps {
                 let c2 = cost + run_s + cand.filter(|c| !prepaid.contains(c)).map_or(0.0, |_| XO_TIE_S);
                 if let Some(j) = lap.filter(|_| k2 > ku) {
@@ -483,7 +524,7 @@ impl<'a> Pass<'a> {
                     }
                     match starts.get(j + 1) {
                         Some(&s) => {
-                            let st2 = State { p: s, k: self.past_vias(s, k2) as u16, lend: 0 };
+                            let st2 = State { p: s, k: self.past_vias(s, k2) as u16, lend: lent_bits };
                             let c3 = c2 + net.entry_time(s);
                             push(&mut labels, &mut heap, &mut best_at, Label { cost: c3, st: st2, prev: Some(i), cand }, c3 + self.rest(&st2));
                         }
@@ -493,13 +534,18 @@ impl<'a> Pass<'a> {
                     continue;
                 }
                 // (FRESH lasts from a run end's stop to the first reversal or stop; a free reversal on the way out of
-                // stop 0 is remembered for the close)
+                // stop 0 is remembered for the close; a lent turnaround takes the lowest end still free to lend and
+                // closes its stretch to another)
                 let lend = if at_stop {
-                    used0 | if end && !rev { FRESH } else { 0 }
+                    lent_bits | used0 | if end && !rev { FRESH } else { 0 }
                 } else if !rev && k2 == ku {
-                    st.lend
+                    // (passing one of the cycle's stops, not stopping there, ends the run on from a run end too)
+                    if self.stop_nodes.contains(&n) { st.lend & !FRESH } else { st.lend }
+                } else if lent && rev && k2 == ku {
+                    lent_bits | used0 | SEG | (free_lent & free_lent.wrapping_neg())
                 } else {
-                    used0 | if fresh && rev && k2 == ku && ku <= self.first_stop { FRESH_USED0 } else { 0 }
+                    let seg = if k2 == ku { st.lend & SEG } else { 0 };
+                    lent_bits | used0 | seg | if fresh && rev && k2 == ku && ku <= self.first_stop { FRESH_USED0 } else { 0 }
                 };
                 let st2 = State { p: q, k: self.past_vias(q, k2) as u16, lend };
                 push(&mut labels, &mut heap, &mut best_at, Label { cost: c2, st: st2, prev: Some(i), cand }, c2 + self.rest(&st2));
