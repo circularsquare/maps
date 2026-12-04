@@ -186,10 +186,19 @@ impl TrackApi {
         self.construct_run_ops(ops)
     }
 
-    fn construct_run_ops(&mut self, mut ops: Vec<Op>) -> u32 {
+    fn construct_run_ops(&mut self, ops: Vec<Op>) -> u32 {
         if ops.is_empty() {
             return self.refuse(Issue::NothingToConstruct);
         }
+        match self.construct_batch(ops) {
+            Ok(op) => self.run_charged(op),
+            Err(i) => self.refuse(i),
+        }
+    }
+
+    /// The one edit Construct makes of `ops`, or the issue refusing it. T-5441: the blueprint quote trials this same
+    /// edit, so it prices every op Construct adds here.
+    pub(super) fn construct_batch(&mut self, mut ops: Vec<Op>) -> Result<Op, Issue> {
         // T-4520: a track held running both ways takes its own way as its partner is built: the lines on it move as a
         // way change moves them, or Construct is refused naming one left with no way
         let net = &self.w.net;
@@ -209,10 +218,7 @@ impl TrackApi {
         pass_st.sort_unstable();
         pass_st.dedup();
         if !held.is_empty() {
-            match self.way_lines(ops, held, false, false).and_then(|p| self.plan_ops(p)) {
-                Ok((o, _)) => ops = o,
-                Err(i) => return self.refuse(i),
-            }
+            ops = self.way_lines(ops, held, false, false).and_then(|p| self.plan_ops(p))?.0;
         }
         if !pass_st.is_empty() {
             if let Ok((inv, _, _)) = self.w.apply_and_derive(Op::Batch(ops.clone())) {
@@ -221,7 +227,7 @@ impl TrackApi {
                 ops.extend(moved);
             }
         }
-        self.run_charged(Op::Batch(ops))
+        Ok(Op::Batch(ops))
     }
 
     /// What a line still needs constructed costs, US$M.

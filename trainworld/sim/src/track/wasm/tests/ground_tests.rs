@@ -173,6 +173,34 @@ fn roads_charge_ground_track_and_stay_through_splits_and_loads() {
     assert!((a.costs()[1] - costs[1]).abs() < 1e-6, "{:?} {costs:?}", a.costs());
 }
 
+/// T-5441: terrain and roads landing under the blueprint reprice it, so a quote asked before they land is not what
+/// Construct all charges (the clock worker waits for that ground before answering the quote); asked after, it is, to the
+/// cent, its line's new cars included.
+#[test]
+fn the_quote_after_the_ground_lands_is_what_construct_all_charges() {
+    let mut a = api();
+    a.set_cash(1e6);
+    let ends: Vec<f64> = free(0.0, 0.0).iter().chain(free(3000.0, 0.0).iter()).copied().collect();
+    assert_eq!(a.add_route(&ends, &[], 2, false), 0, "{}", a.issues());
+    let nodes = a.nodes_info();
+    let (n0, n1) = (nodes[0] as u32, nodes[10] as u32);
+    assert_eq!(a.add_station(1, n0, 0.0, 0.0, 200, "West".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(1, n1, 0.0, 0.0, 200, "East".into()), 0, "{}", a.issues());
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[n0, n1], 4, 2, 0, 30.0, 180.0, 0, 0xd7263d, "L".into()), 0, "{}", a.issues());
+    let total = |a: &mut TrackApi| a.blueprint_cost_items().chunks_exact(7).map(|r| r[6]).sum::<f64>();
+    let stale = total(&mut a);
+    let ll = a.to_lonlat(1500.0, 0.0);
+    assert!(a.add_terrain(&terrain_block(ll[0], ll[1], 3)));
+    add_road_grid(&mut a, -500.0, -500.0, 3500.0, 500.0, 200);
+    let rows = a.blueprint_cost_items();
+    let quote = rows.chunks_exact(7).map(|r| r[6]).sum::<f64>();
+    assert!(quote > stale + 1.0 && rows.chunks_exact(7).any(|r| r[0] == 7.0) && rows.chunks_exact(7).any(|r| r[0] == 5.0), "{stale} {rows:?}");
+    let cash = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!((cash - a.cash() - quote).abs() < 1e-6, "quoted {quote}, paid {}", cash - a.cash());
+}
+
 #[test]
 fn upkeep_is_cheaper_for_track_that_stays_on_the_ground() {
     // T-1931, T-2619: US$35k a km a game day on the ground, 50k on a viaduct, 100k in cut and cover, 130k bored

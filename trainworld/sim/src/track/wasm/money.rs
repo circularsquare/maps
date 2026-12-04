@@ -543,37 +543,49 @@ impl TrackApi {
         // (T-4272: the trains owed services need are bought first, as on the whole path, so the quote prices only its own)
         self.pay_owed();
         let mut rows = self.w.net.blueprint_cost_items();
-        if !self.w.net.move_plan.is_empty() {
-            let active = self.w.net.move_plan.groups(&self.w.net).iter().filter(|g| !g.off).count();
-            if active > 0 {
-                let mp_cost = self.move_plan_cost();
-                rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, active as f64, mp_cost]);
-            }
+        let net = &self.w.net;
+        let moves = if net.move_plan.is_empty() { 0 } else { net.move_plan.groups(net).iter().filter(|g| !g.off).count() };
+        if rows.is_empty() && moves == 0 {
+            return rows;
         }
-        if !rows.is_empty() && (self.w.svc.lines.iter().any(|s| s.ok && !s.running) || !self.w.net.move_plan.is_empty()) {
-            let ops = self.construct_all_ops();
-            let fleet = self.fleet;
-            // Starting several lines together can change junction delays and their fleet needs.
-            // Quote the derived constructed service, not a sum of the planned lines' estimates.
-            let need = self.w.trial_with(Op::Batch(ops), cars_needed).map_or([0; FLEETS], |(_, c)| c);
-            let buy: [u32; FLEETS] = std::array::from_fn(|k| need[k].saturating_sub(fleet[k]));
-            let cost = buy[0] as f64 * CAR_PRICES[0] + buy[1] as f64 * CAR_PRICES[1];
-            if cost > 0.0 {
-                rows.extend([5.0, 0.0, 0.0, 0.0, 0.0, (buy[0] + buy[1]) as f64, cost]);
+        // T-5441: the very edit Construct all makes (`construct_batch`: the lines a held track's way moves, the passing
+        // tracks' outer platforms, the move groups), tried with its services, so the quote is its charge and the cars it
+        // buys, running lines' included; starting several lines together can change junction delays and their fleet needs
+        let ops = self.construct_all_ops();
+        let fleet = self.fleet;
+        let tried = if ops.is_empty() { None } else { self.construct_batch(ops).ok().and_then(|op| self.w.trial_with(op, cars_needed).ok()) };
+        let Some((r, need)) = tried else {
+            // (Construct all is refused then, charging nothing: the blueprint's own prices and the moves' own are all there is
+            // to show, and a row keeps Construct pressable so the refusal reaches the player)
+            if moves > 0 {
+                let cost = self.move_plan_cost().max(0.0);
+                rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, moves as f64, cost]);
             }
-            // T-1464: buses, kind 11
-            if buy[2] > 0 {
-                rows.extend([11.0, 0.0, 0.0, 0.0, 0.0, buy[2] as f64, buy[2] as f64 * CAR_PRICES[2]]);
-            }
-            // T-2926: tram sections, kind 15 (14 is the ferry routes' metres, net.rs)
-            if buy[4] > 0 {
-                rows.extend([15.0, 0.0, 0.0, 0.0, 0.0, buy[4] as f64, buy[4] as f64 * CAR_PRICES[4]]);
-            }
-            // T-2193: boats, kind 13 (ports are kind 12), of every size (T-3892)
-            let boats: u32 = BOAT_FLEETS.iter().map(|&k| buy[k]).sum();
-            if boats > 0 {
-                rows.extend([13.0, 0.0, 0.0, 0.0, 0.0, boats as f64, BOAT_FLEETS.iter().map(|&k| buy[k] as f64 * CAR_PRICES[k]).sum()]);
-            }
+            return rows;
+        };
+        let infra: f64 = rows.chunks_exact(7).map(|r| r[6]).sum();
+        if moves > 0 {
+            // signed, as the busway credit is: a move can shorten an attached blueprint edge below its own price, so the rows
+            // sum to the charge
+            rows.extend([18.0, 0.0, 0.0, 0.0, 0.0, moves as f64, r.charge - infra]);
+        }
+        let buy: [u32; FLEETS] = std::array::from_fn(|k| need[k].saturating_sub(fleet[k]));
+        let cost = buy[0] as f64 * CAR_PRICES[0] + buy[1] as f64 * CAR_PRICES[1];
+        if cost > 0.0 {
+            rows.extend([5.0, 0.0, 0.0, 0.0, 0.0, (buy[0] + buy[1]) as f64, cost]);
+        }
+        // T-1464: buses, kind 11
+        if buy[2] > 0 {
+            rows.extend([11.0, 0.0, 0.0, 0.0, 0.0, buy[2] as f64, buy[2] as f64 * CAR_PRICES[2]]);
+        }
+        // T-2926: tram sections, kind 15 (14 is the ferry routes' metres, net.rs)
+        if buy[4] > 0 {
+            rows.extend([15.0, 0.0, 0.0, 0.0, 0.0, buy[4] as f64, buy[4] as f64 * CAR_PRICES[4]]);
+        }
+        // T-2193: boats, kind 13 (ports are kind 12), of every size (T-3892)
+        let boats: u32 = BOAT_FLEETS.iter().map(|&k| buy[k]).sum();
+        if boats > 0 {
+            rows.extend([13.0, 0.0, 0.0, 0.0, 0.0, boats as f64, BOAT_FLEETS.iter().map(|&k| buy[k] as f64 * CAR_PRICES[k]).sum()]);
         }
         rows
     }

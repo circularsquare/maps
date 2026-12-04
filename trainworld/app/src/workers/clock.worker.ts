@@ -188,8 +188,15 @@ onmessage = (e: MessageEvent<ToClock>) => {
   if (isPreview(msg)) putPreviewAt(performance.now());
   // T-4214: a station's name, taken by its edit if that still waits in the queue
   if (msg.kind === "stationName") nameArrived(msg.ticket, msg.name, msg.game);
-  putMessages(messages.then(() => lappedAsync(msgLap(msg), () => processMessage(msg))).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) })));
+  // T-5441: the blueprint's and a planned line's quotes are priced on the ground Construct's edit waits for
+  // (`groundForBlueprint`), so they quote what Construct charges; the wait is outside the queue, so edits and previews
+  // go on meanwhile
+  if (msg.kind === "query" && (msg.q.what === "blueprintQuote" || msg.q.what === "lineCost") && api) return void groundForBlueprint().catch(() => null).then(() => enqueue(msg));
+  enqueue(msg);
 };
+function enqueue(msg: ToClock) {
+  putMessages(messages.then(() => lappedAsync(msgLap(msg), () => processMessage(msg))).then(pumpBlocks).catch(err => send({ kind: "error", message: String(err) })));
+}
 /** T-4281: a message's name as a task an edit waited behind */
 const msgLap = (m: ToClock) => m.kind === "query" ? "question " + m.q.what : m.kind === "edit" ? "edit " + m.op.op : m.kind;
 /** T-4281: when the message being processed began (wall ms) */

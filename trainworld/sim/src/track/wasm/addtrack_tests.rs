@@ -695,3 +695,115 @@ fn t5430_added_track_at_node_station_goes_through() {
         assert_eq!(a.save(), start, "undone to the bit");
     }
 }
+
+/// T-5441: the blueprint quote's rows, their total and what Construct all then takes from the cash.
+fn quote_then_paid(a: &mut TrackApi) -> (Vec<f64>, f64, f64) {
+    let rows = a.blueprint_cost_items();
+    let quote = rows.chunks_exact(7).map(|r| r[6]).sum::<f64>();
+    let cash = a.cash();
+    assert_eq!(a.construct_all(), 0, "{}", a.issue_kinds());
+    (rows, quote, cash - a.cash())
+}
+
+/// T-5441 (Anita 12-04: quoted $39B, charged $44B): the quote is the edit Construct all makes, to the cent: a built single
+/// given a held second track with a line moved by its way, planned passing tracks at a station a through line passes,
+/// a pending move group beside blueprint, and a running line made longer by Construct, whose extra cars it buys.
+#[test]
+fn t5441_the_quote_is_what_construct_all_charges() {
+    // a held track: the line's return moves onto the new track (`way_lines`)
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(6000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+    let (w, e) = (node_near(&a, 0.0, 0.0), node_near(&a, 6000.0, 0.0));
+    for n in [w, e] {
+        let (px, py) = (a.w.net.node_x[n as usize], a.w.net.node_y[n as usize]);
+        a.set_station_one(&[px, py]);
+        assert_eq!(a.add_station(1, n, px, py, 200, "S".into()), 0, "{}", a.issues());
+        a.set_station_one(&[]);
+    }
+    line(&mut a, &[w, e]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let p = (0..a.w.net.edge_count() as u32).find(|&x| a.w.net.edge_ok(x)).unwrap();
+    assert_eq!(a.add_track(&[p], 0), 0, "{}", a.issue_kinds());
+    assert!(a.w.net.edge_recs[p as usize].any_held());
+    let (rows, quote, paid) = quote_then_paid(&mut a);
+    assert!(paid > 1.0 && (quote - paid).abs() < 1e-6, "held: quoted {quote}, paid {paid}: {rows:?}");
+
+    // planned passing tracks at M, a through line passing it (`outer_plat_ops`)
+    let Scene { mut a, nodes: [w, _, m, _, e], .. } = scene(true);
+    line(&mut a, &[w, e]);
+    line(&mut a, &[w, m, e]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert_eq!(a.set_station_upgrade(&[m], crate::track::upgrades::PASSING, true), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_passing_state(m), 1, "passing tracks planned");
+    let (rows, quote, paid) = quote_then_paid(&mut a);
+    assert!(paid > 1.0 && (quote - paid).abs() < 1e-6, "passing: quoted {quote}, paid {paid}: {rows:?}");
+
+    // a move group of built track beside a blueprint extension, kind 18
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let nb = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, nb), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.move_node(nb, 3000.0, 200.0), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+    let (rows, quote, paid) = quote_then_paid(&mut a);
+    assert!(rows.chunks_exact(7).any(|r| r[0] == 18.0), "{rows:?}");
+    assert!(paid > 1.0 && (quote - paid).abs() < 1e-6, "moves: quoted {quote}, paid {paid}: {rows:?}");
+
+    // a line running its built part only, every line running: Construct lengthens it and buys its cars
+    let Scene { mut a, nodes: [w, _, m, _, e], .. } = scene(true);
+    let l = line(&mut a, &[w, m]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let mut se = a.w.net.station_data(e).unwrap();
+    se.built = false;
+    a.w.apply(Op::Station { node: e, data: Some(se) }).unwrap();
+    assert_eq!(a.set_line_with_trains(l, &[w, m, e], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    // (by headway, so the trains follow the run's length)
+    assert_eq!(a.set_auto_headway(l, 180, 450, 900), 0, "{}", a.issues());
+    assert!(a.w.svc.lines.iter().all(|s| !s.ok || s.running) && a.line_run_stops(l) == vec![w, m], "{:?}", a.line_run_stops(l));
+    let (rows, quote, paid) = quote_then_paid(&mut a);
+    assert!(rows.chunks_exact(7).any(|r| r[0] == 5.0), "the cars the longer run needs: {rows:?}");
+    assert!((quote - paid).abs() < 1e-6, "running line: quoted {quote}, paid {paid}: {rows:?}");
+}
+
+/// T-5441: a built route with a blueprint extension, its joint node moved along the extension (shortening it).
+fn moved_beside_blueprint(to_x: f64) -> TrackApi {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let nb = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.add_route(&ends(at_node(&a, nb), free(5000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.move_node(nb, to_x, 0.0), 0, "{}", a.issues());
+    assert!(a.has_move_plan());
+    a
+}
+
+/// T-5441: a move group shortening the blueprint edge on it still quotes what Construct all charges (the kind-18 row
+/// signed when the charge falls under the blueprint's own price), so the rows never overquote.
+#[test]
+fn t5441_a_move_shortening_attached_blueprint_quotes_the_charge() {
+    for to_x in [3600.0, 4500.0, 4950.0] {
+        let mut a = moved_beside_blueprint(to_x);
+        let (rows, quote, paid) = quote_then_paid(&mut a);
+        assert!(rows.chunks_exact(7).any(|r| r[0] == 18.0), "{rows:?}");
+        assert!((quote - paid).abs() < 1e-6, "to {to_x}: quoted {quote}, paid {paid}: {rows:?}");
+    }
+}
+
+/// T-5441: Construct all refused with only a move group pending still quotes its kind-18 row, so Construct stays
+/// pressable and the refusal reaches the player.
+#[test]
+fn t5441_a_refused_move_only_blueprint_keeps_its_row() {
+    let mut a = api(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(3000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    let nb = node_near(&a, 3000.0, 0.0);
+    assert_eq!(a.move_node(nb, 3000.0, 200.0), 0, "{}", a.issues());
+    assert!(a.w.net.blueprint_cost_items().is_empty(), "no blueprint besides the move");
+    // (a plan that no longer holds: the moved end put on the other end, a piece of no length)
+    a.w.net.move_plan.nodes.insert(nb, (0.0, 0.0, a.w.net.node_level[nb as usize]));
+    let rows = a.blueprint_cost_items();
+    assert!(rows.chunks_exact(7).any(|r| r[0] == 18.0), "{rows:?}");
+    assert_ne!(a.construct_all(), 0, "refused");
+    assert!(!a.issue_kinds().is_empty());
+}

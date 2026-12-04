@@ -90,6 +90,9 @@ type ClockQ = Extract<ToClock, { kind: "query" }>["q"];
 const POLL_READS = new Set<ClockQ["what"]>(["today", "linesPeriods", "linePeriods", "lineCrowdingDetail", "lineAccount", "lineHeld", "lineDelays", "lineFollowSegments", "lineWaits", "lineMarks",
   "lineTrips", "stationDeps", "stationTimetable", "stationDepCounts", "stationWait", "lineRelated", "linePairs", "upgradeCosts", "upgradeCost", "platformCost", "junction",
   "flyover", "blueprintQuote", "blueprintPieces", "movePlanGroups", "movePlanGroupCost", "lineCost"]);
+/** reads the worker holds outside its queue while the ground downloads (`groundForBlueprint`, up to 20 s): they hold
+ * no one else's poll slot, only each other's, since the worker runs the others meanwhile */
+const GROUND_POLLS = new Set<ClockQ["what"]>(["blueprintQuote", "lineCost"]);
 const POLL_REST = 2;
 const POLL_REST_MAX_MS = 3000;
 /** a read unanswered this long, ms, no longer counts as queued (a worker that never answers holds no read for ever) */
@@ -1342,7 +1345,7 @@ export class ClockClient {
     const poll = POLL_READS.has(q.what), key = poll || PANEL_READS.has(q.what) ? JSON.stringify(q) : "";
     const same = key ? this.readsOut.get(key) : undefined;
     if (same && same.posts === this.posts) return PANEL_READS.has(q.what) ? same.p : same.p.then((d) => d.slice());
-    if (poll && (this.pollWait.has(key) || !this.pollGoes(key, soon))) {
+    if (poll && (this.pollWait.has(key) || !this.pollGoes(key, soon, GROUND_POLLS.has(q.what)))) {
       return new Promise((res) => {
         const h = this.pollWait.get(key);
         if (h) { h.res.push(res); h.soon ||= soon; }
@@ -1357,7 +1360,7 @@ export class ClockClient {
     this.post({ kind: "query", seq, q });
     const at = performance.now();
     this.sent.set(seq, { what: q.what, at });
-    if (poll) this.pollsOut.set(seq, { at, key });
+    if (poll) this.pollsOut.set(seq, { at, key, ground: GROUND_POLLS.has(q.what) });
     const p = new Promise<Float64Array>((res) => this.queries.set(seq, res));
     if (key) {
       const read = { posts: this.posts, p };
@@ -1370,7 +1373,7 @@ export class ClockClient {
   /** T-3801: poll reads waiting on the page (`POLL_READS`), by question, in the order first asked */
   private pollWait = new Map<string, { q: ClockQ; res: ((d: Float64Array) => void)[]; soon: boolean }>();
   /** poll reads sent and not answered, by seq: when each was sent, and its question */
-  private pollsOut = new Map<number, { at: number; key: string }>();
+  private pollsOut = new Map<number, { at: number; key: string; ground: boolean }>();
   /** questions answered before: a question new to the page (a panel just opened) skips the rest */
   private pollSeen = new Set<string>();
   /** no poll read before this time (performance.now), after the last one's answer */
@@ -1378,11 +1381,11 @@ export class ClockClient {
   private pollTimer = 0;
   /** a poll read may go: a question never answered at once; else none other in flight and the rest over (`soon` skips
    * the rest) */
-  private pollGoes(key: string, soon: boolean): boolean {
+  private pollGoes(key: string, soon: boolean, ground: boolean): boolean {
     if (!this.pollSeen.has(key)) return true;
     const now = performance.now();
     for (const [seq, r] of this.pollsOut) if (now - r.at > POLL_LOST_MS) this.pollsOut.delete(seq);
-    return !this.pollsOut.size && (soon || now >= this.pollRestUntil) && (this.pollWait.size === 0 || this.pollWait.has(key));
+    return ![...this.pollsOut.values()].some((r) => ground || !r.ground) && (soon || now >= this.pollRestUntil) && (this.pollWait.size === 0 || this.pollWait.has(key));
   }
   /** the first waiting poll read (a `soon` one first) that may go; else a timer for the rest's end (or a lost read's) */
   private pumpPolls() {
@@ -1392,14 +1395,14 @@ export class ClockClient {
     const first = waiting.find(([, h]) => h.soon) ?? waiting[0];
     if (!first) return;
     const [key, h] = first;
-    if (this.pollGoes(key, h.soon)) {
+    if (this.pollGoes(key, h.soon, GROUND_POLLS.has(h.q.what))) {
       this.pollWait.delete(key);
       void this.sendQuery(h.q, key, true).then((d) => h.res.forEach((r, k) => r(k ? d.slice() : d)));
       return;
     }
     const now = performance.now();
     let at = h.soon ? now : Math.max(now, this.pollRestUntil);
-    for (const r of this.pollsOut.values()) at = Math.max(at, r.at + POLL_LOST_MS);
+    for (const r of this.pollsOut.values()) if (GROUND_POLLS.has(h.q.what) || !r.ground) at = Math.max(at, r.at + POLL_LOST_MS);
     this.pollTimer = setTimeout(() => this.pumpPolls(), Math.max(1, at - now)) as unknown as number;
   }
   /** a poll read answered: the rest from the worker's own time for it, then the next waiting one */
