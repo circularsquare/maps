@@ -24,9 +24,6 @@ Sources: docs/demand-worldwide.md, docs/data-register.md. The unattended city pi
   - Context: Repeat (notes/repeats.md; prior T-4870, T-4991, T-5067, T-5090). Anita 11-30 on 905cf088: ghost of station box still is not consistently aligned with the track it will be on, neither are the arrows.
   - Goal: Station ghost box and platform arrows consistently align with the exact target tracks and spread; verified by Anita on 8800.
   - Other: notes/repeats.md
-- T-4758 [P1] {L:track-rework} Track rework design for 0.5
-  - Context: You, 11-29 ~22:10: "absolutely single track is only real unit". Plan reworked so every rule is per track: connections saved track to track, stations across any adjacent tracks, platforms that take room, any count under Advanced. All track configuration is in 0.5 (your 22:35); Gemini's review folded in (T-4831). About 2,330-3,680 minutes of one agent left, plus five design-first tasks.
-  - Other: notes/track-single-unit.md; notes/T-4758.md "Single track is the only real unit"
 - T-4562 [P3] {L:region-redraws} Ankara takes in Sincan
   - Context: PR 45's code is in; the one-script job (notes/T-4562/kit/ankara.ps1) is ready, not queued. Order settled 11-30: one Turkey run with T-2296's replan, Sincan into Ankara and PR 45's turkey module on every row, so each row builds once and Turkey joins once. It waits for that replan's go.
   - Goal: Sincan in Ankara's zone, Turkey's packs on PR 45's work-from-home share and airport counts, PR 45 and 46 credited.
@@ -263,10 +260,6 @@ Ranked in notes/perf-survey.md and notes/T-1156.md (the all-China save) and note
 - T-3696 [P4] {L:money} Lines' money and ridership changes as a list
   - Context: Your old TODO: "someone requested notifications for like money going up/down and ridership going up/down as a list... i guess as like a list of all individual lines separately. i guess we can add this as a setting". Per-line money history exists (T-2787). You, 2026-11-18: "idk exactly what ridership change list means, but can file to think about it".
   - Goal: Worked out what players want from it (the Discord ask), then a proposal to you.
-- T-3444 [P2] {L:track-rework} Track, platform and station model rework
-  - Context: Design agreed 11-21, revised 11-28 after Gemini's two reviews (notes/T-3444-design/README.md). About half of release 1 is built on tw/track: stages 1 to 4c, Add a track, stations off the track in the simulation. Master's 575 commits since 11-23 are being merged in. Release 1 from here about 40-70 h, plus 10-20 h of fixes.
-  - Goal: Closes with the last of its stages; release 1 merges into master after the crash round and the Asia edit speed run (T-4519, T-4521).
-  - Other: Your notes verbatim: notes/T-3444.md; the plan: notes/T-3444-design/10-build-plan.md. Requirements folded in 11-20 (T-2767, T-2701, T-763): notes/review-edit-speed-2026-11-20.md
 - T-4686 [P3] {L:region-redraws} Australia and Philippines regroupings, shapes fixed, queued
   - Context: Her yes 11-29: ten jobs are in the rebuild queue, Philippines first, then Australia; Canada's replan now waits for the Philippines replan. Two clashes need a call: t3033-ph-plan can make the PH retire refuse, and t2106-ph names 22 rows the regrouping retires (notes/T-4686.md). Then look at Canberra and Iligan.
   - Goal: Both regroupings built and shipped; Canberra, Iligan one piece each
@@ -605,26 +598,38 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5414 [P1] {L:track-rework} Validate full turnaround cycle in check_line (taking, 2026-12-03, agent t5414-s3-prep)
-  - Context: Shared Network::steps_on landed (333056dc7) and Option A load-migration design notes/T-5414-option-a.md Neon-approved (R2 PASS). Implement Stage 3 with T-5415.
-  - Goal: check_route_back enforces the full Run 0 -> turn -> Run 1 -> turn cycle and track unit tests enable auto_crossovers by default.
+- T-5414 [P1] {L:track-rework} {after:T-5420} Enable strict full-cycle check with Option A load mend
+  - Context: Stage 1 (004bc8f20), steps_on (333056dc7), Option A design (cf1cb8f06), and 555-test G1-G5 triage (8030f6239) landed. Stage 3 turns on strict full-cycle + pre-v0.5 load mend.
+  - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5415 [P1] {L:track-rework} {after:T-5414} Unify cycle route search with costed crossover edges (taking, 2026-12-03, agent cycle-search-s1)
-  - Context: Design reviewed (notes/T-5415.md, Neon PASS). Ready to implement as T-5415a and T-5415b once T-5414 lands.
-  - Goal: Single effective-seconds cycle route search with Option B stub reversals (no hidden two-way flips) and continuous split-track crossover hosting.
+- T-5415 [P1] {L:track-rework} Cycle search and Option B stub turns (Stage 1) (taking, 2026-12-03, agent cycle-search-s1)
+  - Context: Neon-approved design landed (4a0f6b625); cycle-search-s1 building stubturn.rs, throat.rs, net/cycle.rs now. Stage 2 (delete crossovers.rs ladders) split to T-5420.
+  - Goal: Option B stub turns and unified effective-seconds cycle search land with tests passing (0 lines in crossovers.rs).
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5416 [P1] {L:track-rework} {after:T-5415} Unify simple and exact lines on one per-run stop list
-  - Context: Design reviewed (notes/T-5416.md, Neon PASS). Ready to implement as T-5416a and T-5416b once T-5415 lands.
-  - Goal: Every line stores one per-run exact stop list; map clicks in exact mode edit that list directly without overwriting both runs.
+- T-5416 [P1] {L:track-rework} {after:T-5420, T-5418} Per-run Pinned/Auto stop model and LRS1 save (Stage 1)
+  - Context: Neon-approved design landed (80d3afeae). Stage 1 builds RunStop Pinned/Auto model and LEVEL 72 LRS1 save after T-5420 and T-5418; UI split to T-5421.
+  - Goal: Sim stores explicit per-run Pinned/Auto stops in LRS1 (LEVEL 72); deleting a stop/platform always succeeds.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5417 [P1] {L:track-rework} {after:T-5416} Re-derive affected line cycles and report breaks per edit (taking, 2026-12-03, agent impact-ui-module)
-  - Context: Design doc notes/T-5417.md Neon-approved and Anita approved Q6/Q7. Implement in stages T-5417a and T-5417b after T-5416.
-  - Goal: Track edits re-derive affected line cycles in one pass and confirm or undo broken lines.
+- T-5417 [P1] {L:track-rework} {after:T-5416} Freeze valid lines and emit break/mend impact (Stage 1)
+  - Context: Design (902a92a85) and Stage 0 impact.ts/strings (fd1c67932) landed; Anita approved Q6/Q7. Stage 1 builds Rust freeze-valid-lines and impact triples; TS wiring split to T-5422.
+  - Goal: Track/station edits freeze unrelated valid lines, auto-mend newly bridged lines, and emit impact triples.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5418 [P2] {L:track-rework} {after:T-5415} Unified track corridor rule and continuous split-track geometry (taking, 2026-12-03, agent stored-offsets-s2)
-  - Context: Stage 1 (T-5418a continuous corridors in net/corridor.rs, spread, stations, edits) landed after Neon R2 PASS. Stage 2 (T-5418b windowed TrackEase LTE2, LEVEL 71) next.
-  - Goal: Unified continuous-track corridor rule across stations, crossovers, and routing with terminus-stop reversal through adjacent crossovers.
+- T-5418 [P1] {L:track-rework} Windowed TrackEase split offsets and LTE2 save (Stage 2) (taking, 2026-12-03, agent stored-offsets-s2)
+  - Context: Stage 1 continuous corridors (net/corridor.rs) landed in aa3e53c46; stored-offsets-s2 building Stage 2 (lateral.rs, LEVEL 71 LTE2, TS edge_runs/trackStrokes) now.
+  - Goal: Splitting track slices stored offsets without visual rail movement; LTE2 (LEVEL 71) roundtrips cleanly.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
+- T-5420 [P1] {L:track-rework} {after:T-5415} Delete old crossover ladders in crossovers.rs (T-5415 Stage 2)
+  - Context: Stage 2 of T-5415 after cycle-search-s1 lands. Deletes ~2k lines of legacy ladders in crossovers.rs and wires paths.rs/detour.rs to net/cycle.rs.
+  - Goal: crossovers.rs shrinks by ~2k lines with all cycle/turnback routing served by net/cycle.rs.
+  - Other: notes/T-5415.md
+- T-5421 [P1] {L:track-rework} {after:T-5416} Exact-stop platform click and delete UI (T-5416 Stage 2)
+  - Context: UI/TS half of T-5416 after Stage 1 (LRS1 + stride-7 line_visits) lands. Platform clicks add/toggle one Pinned stop; turning Exact off converts to Auto.
+  - Goal: Clicking a platform on an exact line adds/toggles one Pinned stop cleanly (t5419 cases c and first pass).
+  - Other: notes/T-5416.md
+- T-5422 [P1] {L:track-rework} {after:T-5417} Wire confirm-before-apply and undo report UI (T-5417 Stage 2)
+  - Context: TS/UI wiring for T-5417 using landed app/src/game/impact.ts after Stage 1 Rust impact triples land. Built edits ask first (Shift skips); other edits show keep/undo report.
+  - Goal: Players get ask-first confirmation (Shift-skippable) and post-edit break/mend reports; t5419 case a passes.
+  - Other: notes/T-5417.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
