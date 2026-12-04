@@ -17,7 +17,7 @@ import { isFullS, isWideNarrowEdge, offsetsOf, slotLines, slotOrder, spreadMost 
 import { trackDir } from "../game/oneTrack";
 import { nearestPoint } from "./trackPick";
 import { fractionAlong, orderOverlapping } from "./stationSnap";
-import { BESIDE_PX, DEAD_PX, DOT_MIN_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, besideSpacingM, type Snap, type Spot } from "./toolParts";
+import { BESIDE_PX, DEAD_PX, DOT_MIN_PX, OVERLAP_PX, SNAP_EDGE_PX, STATION_END_SIDE_M, STATION_END_SNAP_M, TRACK_EDGE_PX, TRACK_NODE_PX, BESIDE_SPACING_M, type Snap, type Spot } from "./toolParts";
 import { layout } from "./stationTool";
 import { endNode } from "./trackDraw";
 import type { Tools } from "./tools";
@@ -661,8 +661,9 @@ export function tramSpot(tk: Tools, s: Snap | null | undefined): boolean {
   return s.kind === "node" ? [2, 3].includes(w.nodes.get(s.node)?.kind ?? 0) : tk.tramEdgeSet(w).has(s.edge);
 }
 
-/** T-1685: with Snap beside on, open ground within BESIDE_PX of track: the nearest piece, and the
- * spot `besideSpacingM` from it on the pointer's side (local units) */
+/** T-1685: with Snap beside on, open ground within BESIDE_PX of track: the nearest piece, and the pointer's spot
+ * brought to at most `BESIDE_SPACING_M` from it (local units). T-5437: the sim alone puts a start that near onto the
+ * line beside the track, level with it and on its side, so how far that line is is never worked out here */
 export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx: number; ly: number } | null {
   const n = tk.pickNet;
   const at = pointerLocal(tk.overlay, px, py);
@@ -681,11 +682,9 @@ export function besideAt(tk: Tools, px: number, py: number): { edge: number; lx:
       const d = (x0 + t * dx - px) ** 2 + (y0 + t * dy - py) ** 2;
       if (d >= best) continue;
       best = d;
-      const ux = pts[k + 3] - pts[k], uy = pts[k + 4] - pts[k + 1], ul = Math.hypot(ux, uy) || 1;
-      const fx = pts[k] + ux * t, fy = pts[k + 1] + uy * t;
-      const side = Math.sign(ux * (at[1] - fy) - uy * (at[0] - fx)) || 1;
-      const gap = besideSpacingM(ed?.tracks ?? 2, buildMode(true).count);
-      hit = { edge, lx: fx - (uy / ul) * gap * side, ly: fy + (ux / ul) * gap * side };
+      const fx = pts[k] + (pts[k + 3] - pts[k]) * t, fy = pts[k + 1] + (pts[k + 4] - pts[k + 1]) * t;
+      const out = Math.min(1, BESIDE_SPACING_M / (Math.hypot(at[0] - fx, at[1] - fy) || 1));
+      hit = { edge, lx: fx + (at[0] - fx) * out, ly: fy + (at[1] - fy) * out };
     }
   }
   return hit;

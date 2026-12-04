@@ -1,4 +1,5 @@
 use super::*;
+use crate::track::wasm::stations::TEMPLATE_ISLAND;
 use std::f64::consts::FRAC_1_SQRT_2;
 
 fn live(a: &TrackApi) -> Vec<u32> {
@@ -9,7 +10,7 @@ fn nearest(a: &TrackApi, edges: &[u32], x: f64, y: f64) -> u32 {
 }
 
 /// T-1685: a route drawn beside a curved run of single track (two pieces) runs `beside::BESIDE_SPACING`
-/// from it all along, curves included, on the side its end is; without `set_route_beside` the
+/// from it all along, curves included, on the start's side; without `set_route_beside` the
 /// same ends make a plain route that does not.
 #[test]
 fn route_beside_track_runs_parallel() {
@@ -59,11 +60,149 @@ fn route_beside_track_runs_parallel() {
     a.set_route_beside(u32::MAX, u32::MAX);
     let pv = a.preview_route(&ends, &[], 2, false);
     assert!(pv[3] <= 3.0, "no corners: {}", pv[3]);
-    // the end to the right of the track: the start goes to the right too
+    // T-5437: the end to the right of the track: the start keeps to its own side
     let r = (2500.0, 1000.0);
     a.set_route_beside(nearest(&a, &local, s.0, s.1), nearest(&a, &local, r.0, r.1));
     let pv = a.preview_route(&[0.0, 0.0, s.0, s.1, 0.0, 0.0, 0.0, r.0, r.1, 0.0], &[], 2, false);
-    assert!((pv[6] + beside::BESIDE_SPACING).abs() < 0.01, "start at {}", pv[6]);
+    assert!((pv[6] - beside::BESIDE_SPACING).abs() < 0.01, "start at {}", pv[6]);
+}
+
+/// The first vertex of preview `pv` (`preview_route`).
+fn first(pv: &[f64]) -> (f64, f64) {
+    (pv[5], pv[6])
+}
+
+/// T-5437: a start clicked beside double track stays where the sim put it on the line, level with the click and on its
+/// side, wherever the end goes: ahead or behind, near or far, across the track; at every track spacing the start and
+/// end lie on the one line `beside_gap` sets.
+#[test]
+fn beside_start_stays_put() {
+    for pitch in [4.0, 5.0, 6.0] {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.set_route_tangent(true);
+        a.set_track_spacing(pitch);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e = live(&a)[0];
+        let gap = a.beside_gap(e, 2);
+        let mut at = None;
+        for end in [(3000.0, 20.0), (3000.0, -20.0), (1500.0, 5.0), (1504.0, 30.0), (700.0, 14.0), (100.0, 25.0)] {
+            a.set_route_beside(e, e);
+            let pv = a.preview_route(&[0.0, 0.0, 800.0, 10.0, 0.0, 0.0, 0.0, end.0, end.1, 0.0], &[], 2, false);
+            assert_eq!(pv[0], 1.0, "pitch {pitch}, end {end:?}: {}", a.issues());
+            let s = first(&pv);
+            assert!((s.0 - 800.0).abs() < 0.01 && (s.1 - gap).abs() < 0.01, "pitch {pitch}, end {end:?}: start at {s:?}, the line {gap} m out");
+            assert!(at.is_none_or(|p| p == s), "pitch {pitch}, end {end:?}: start moved from {at:?} to {s:?}");
+            at = Some(s);
+            let nv = pv[3] as usize;
+            let last = pv[5 + (nv - 1) * 4 + 1];
+            assert!((last - gap).abs() < 0.01, "pitch {pitch}, end {end:?}: end {last} m out, the line {gap}");
+        }
+        // the end away from the track (not beside it): the start stays on the line all the same
+        a.set_route_beside(e, u32::MAX);
+        let pv = a.preview_route(&[0.0, 0.0, 800.0, 10.0, 0.0, 0.0, 0.0, 1500.0, 400.0, 0.0], &[], 2, false);
+        assert_eq!(pv[0], 1.0, "pitch {pitch}: {}", a.issues());
+        assert_eq!(Some(first(&pv)), at, "pitch {pitch}: the start with the end off the track");
+        // 8 m between nearest tracks, each double's outer track half a pitch from its middle
+        assert!((gap - (8.0 + pitch).max(beside::BESIDE_SPACING)).abs() < 1e-9, "pitch {pitch}: {gap} m");
+    }
+}
+
+/// T-5437: beside double track through an island station, whose platforms push the tracks apart, the line jogs out
+/// round the pushed track on S-curves and back, keeping the same room from it as from the plain track, its corners the
+/// spread's own S-curve radius in ground metres: on the flat test frame and on the world's Mercator one (NYC, about
+/// 1.32 plane units to the ground metre), where plane and ground differ.
+#[test]
+fn beside_curves_round_a_station() {
+    for merc in [false, true] {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        if merc {
+            a.w = TrackWorld::new(Network::new_in(FrameKind::Merc, -73.985, 40.758, true));
+        }
+        let o = a.from_lonlat(-73.985, 40.758);
+        // x, y plane units from the origin
+        let at = |x: f64, y: f64| (o[0] + x, o[1] + y);
+        let k = kk(a.w.net.frame().scaled(), o[1]);
+        assert!(merc == (k > 1.3), "k {k}");
+        a.set_cash(1e9);
+        a.set_route_tangent(true);
+        let ((x0, y0), (x1, y1)) = (at(0.0, 0.0), at(4000.0, 0.0));
+        assert_eq!(a.add_route(&[0.0, 0.0, x0, y0, 0.0, 0.0, 0.0, x1, y1, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e = live(&a)[0];
+        let (sx, sy) = at(2000.0, 0.0);
+        assert_eq!(a.add_station_as(3, e, sx, sy, 200, "S".into(), TEMPLATE_ISLAND, 2, sx, sy), 0, "{}", a.issues());
+        let local = live(&a);
+        // the left track's drawn offset at x (beside the station, its spread included), plane units
+        let left = |a: &TrackApi, x: f64| -> f64 {
+            let (px, py) = at(x, 0.0);
+            let p = nearest(a, &local, px, py);
+            let s = a.w.net.project(p, px, py).0;
+            a.w.net.edge_recs[p as usize].recs().iter().map(|r| a.w.net.track_pos_at(p, r.key, s).1 - o[1]).fold(f64::NEG_INFINITY, f64::max)
+        };
+        let (plain, pushed) = (left(&a, 500.0), left(&a, 2000.0));
+        assert!(pushed > plain + 1.0, "merc {merc}: the station pushes the left track out: {plain} -> {pushed}");
+        // the spread's S-curves, ground m
+        let net = &a.w.net;
+        let s_curve = net.spread_all().pushes.iter().map(|(_, p)| p.clone()).filter(|p| local.contains(&p.piece) && p.l[0] > 0.0).max_by(|p, q| p.d.abs().total_cmp(&q.d.abs())).expect("the station's spread");
+        let (l, m) = (s_curve.l[0], s_curve.d.abs());
+        let radius = (l * l + m * m) / (4.0 * m);
+        let gap = a.beside_gap(e, 2) * k;
+        let ((ax, ay), (bx, by)) = (at(500.0, 10.0), at(3500.0, 10.0));
+        let ends = [0.0, 0.0, ax, ay, 0.0, 0.0, 0.0, bx, by, 0.0];
+        a.set_route_beside(e, nearest(&a, &local, bx, by));
+        let pv = a.preview_route(&ends, &[], 2, false);
+        assert_eq!(pv[0], 1.0, "merc {merc}: {}", a.issues());
+        let corners: Vec<f64> = (1..pv[3] as usize - 1).map(|i| pv[5 + i * 4 + 2]).filter(|&r| r > 0.0).collect();
+        assert!(corners.len() == 4 && corners.iter().all(|r| (r - radius).abs() < 0.01 * radius), "merc {merc}: corners {corners:?}, the spread's S {radius} m");
+        a.set_route_beside(e, nearest(&a, &local, bx, by));
+        assert_eq!(a.add_route(&ends, &[], 2, false), 0, "merc {merc}: {}", a.issues());
+        let new: Vec<u32> = live(&a).into_iter().filter(|p| !local.contains(p)).collect();
+        let room = gap - plain;
+        for x in (600..3400).step_by(20).map(f64::from) {
+            let (px, py) = at(x, gap);
+            let p = nearest(&a, &new, px, py);
+            let (s, _) = a.w.net.project(p, px, py);
+            let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(p), s);
+            let (x, y) = (x - o[0], y - o[1]);
+            assert!(y >= gap - 0.05, "merc {merc}: never nearer than the line: {x}, {y}");
+            if (1920.0..=2080.0).contains(&x) {
+                assert!((y - left(&a, x) - room).abs() < 0.1, "merc {merc}: at {x}, {} from the pushed track, {room} elsewhere", y - left(&a, x));
+            } else if !(1000.0..=3000.0).contains(&x) {
+                assert!((y - gap).abs() < 0.05, "merc {merc}: on the line away from the station: {x}, {y}");
+            }
+        }
+    }
+}
+
+/// T-5437: a start clicked beside track just short of a junction, where the run beside it ends, stays where the sim put
+/// it on that run's line with the pointer beside the track past the junction (another run, whose line `beside_ends`
+/// used to move it onto).
+#[test]
+fn beside_start_stays_past_a_junction() {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_route_tangent(true);
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let j = a.route_end();
+    let e1 = live(&a)[0];
+    assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    assert_eq!(a.add_route(&[1.0, j as f64, 0.0, 0.0, 0.0, 0.0, 0.0, 3500.0, -1200.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+    let edges = live(&a);
+    let e2 = nearest(&a, &edges, 2200.0, 0.0);
+    assert!(e2 != e1 && !a.beside_run(e1, e1, false).unwrap().1.contains(&e2), "a junction between the two runs");
+    let gap = a.beside_gap(e1, 2);
+    let start = [0.0, 0.0, 1980.0, 10.0, 0.0];
+    let first_from = |a: &mut TrackApi, end: (f64, f64), to: u32| {
+        a.set_route_beside(e1, to);
+        let mut ends = start.to_vec();
+        ends.extend([0.0, 0.0, end.0, end.1, 0.0]);
+        let pv = a.preview_route(&ends, &[], 2, false);
+        assert_eq!(pv[0], 1.0, "end {end:?}: {}", a.issues());
+        first(&pv)
+    };
+    let at = first_from(&mut a, (1500.0, 20.0), e1);
+    assert!((at.0 - 1980.0).abs() < 0.01 && (at.1 - gap).abs() < 0.01, "on the line level with the click: {at:?}");
+    for end in [(2050.0, 15.0), (2100.0, 20.0), (2400.0, 12.0), (3000.0, 30.0)] {
+        assert_eq!(first_from(&mut a, end, e2), at, "end beside the run past the junction, {end:?}");
+    }
 }
 
 /// T-1781: coming in from open ground 150 m off a straight, the route turns onto the line beside it

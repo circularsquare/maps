@@ -385,7 +385,7 @@ impl TrackApi {
         self.preview_marks.clear();
         self.preview_ramps.clear();
         self.preview_dots.clear();
-        let (op, verts, nn, ne) = match self.route_op(ends, pis, tracks, flying) {
+        let (op, verts, nn, ne) = match self.route_op_placed(ends, pis, tracks, flying) {
             Ok(v) => v,
             Err(i) => {
                 self.refuse(i);
@@ -570,10 +570,11 @@ impl TrackApi {
     }
 
     /// T-1685: the next route (preview or add) runs beside track: `to_edge` the piece its end is
-    /// beside (u32::MAX for none; `beside_ends`). `from_edge` is unused since T-1721, where a start
-    /// anywhere may come in to the line. Used once.
-    pub fn set_route_beside(&mut self, _from_edge: u32, to_edge: u32) {
+    /// beside (`beside_ends`), `from_edge` the one its start was placed beside (T-5437: it goes onto the line there,
+    /// `beside_start`, wherever the end is); u32::MAX for none. Used once.
+    pub fn set_route_beside(&mut self, from_edge: u32, to_edge: u32) {
         self.route_beside = (to_edge != u32::MAX).then_some(to_edge);
+        self.beside_from = (from_edge != u32::MAX).then_some(from_edge);
     }
 
     /// T-5172 (Slice 4): exact track identity picked under the pointer at the start and end of the next
@@ -720,7 +721,7 @@ impl TrackApi {
 
     /// Draw a route as blueprint (one undoable edit). Same arguments as `preview_route`.
     pub fn add_route(&mut self, ends: &[f64], pis: &[f64], tracks: u8, flying: bool) -> u32 {
-        let (op, _, nn, ne) = match self.route_op(ends, pis, tracks, flying) {
+        let (op, _, nn, ne) = match self.route_op_placed(ends, pis, tracks, flying) {
             Ok(v) => v,
             Err(i) => return self.refuse(i),
         };

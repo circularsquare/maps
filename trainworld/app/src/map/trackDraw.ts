@@ -279,7 +279,9 @@ export async function takeBackSegment(tk: Tools) {
 }
 
 export function routeReq(tk: Tools, to: RouteEnd, by: { edge: number } | null = tk.hoverBeside, at: Snap | null = tk.hover) {
-  const beside: { beside?: [number, number] } = by && to.kind === "free" ? { beside: [tk.start!.beside ?? 0xffffffff, by.edge] } : {};
+  // T-5437: a start placed beside track is on the line there whatever the end is
+  const from = tk.start!.beside ?? 0xffffffff, end = by && to.kind === "free" ? by.edge : 0xffffffff;
+  const beside: { beside?: [number, number] } = from !== 0xffffffff || end !== 0xffffffff ? { beside: [from, end] } : {};
   return { from: tk.start!.end, to, pis: [], tracks: buildMode(true).count, through: true, design: designSpeed.peek(), flyover: flyoverSpeed.peek(), spacing: trackSpacing.peek(), hsr: highSpeed.peek(), tram: tramTrack.peek(), busway: buswayTrack.peek(), ramp: autoRamp.peek() && !buswayTrack.peek(), ...beside, ...tk.joinReq(at) };
 }
 
@@ -385,10 +387,11 @@ export function localGhost(tk: Tools, o: Leave, h: Snap | null) {
 
 /** T-5443: `localGhost` from the start to `h`: leaving as the newest tangent answer from this start under these
  * settings does (a start on wide track moves aside by their width), else from the start along its heading as the page
- * knows it; from track that runs both ways, the way nearer the pointer */
+ * knows it; from track that runs both ways, the way nearer the pointer. None from open ground beside track (T-5437):
+ * only the worker knows where on the line there that start goes, and the answers' start must not move */
 function laidFromStart(tk: Tools, h: Snap | null) {
   const st = tk.start;
-  if (!st || !h || !tangentTo(tk, h)) return null;
+  if (!st || !h || !tangentTo(tk, h) || (st.end.kind === "free" && st.beside != null)) return null;
   const [lx, ly] = toLocal(st.lng, st.lat), lv = tk.leave;
   const o = lv?.st === st && lv.spec === JSON.stringify(tk.tangentSpec()) ? lv : { lx, ly, dir: st.dir ?? tk.trackHeading(st, lx, ly, h), z: st.z ?? tk.heightOf(st.end, lx, ly) };
   return tk.localGhost(twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o, h);

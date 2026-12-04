@@ -53,11 +53,8 @@ export const KNOWN_PX = 16;
 /** along the same track and lateral lane, keep a non-joined `pick` as visual continuity while sliding fast (T-5163) */
 export const PICK_KEEP_PX = 64;
 export const LAYOUT_ISSUES = new Set(["PlatformTooLong", "PlatformStation", "PlatformJunction", "PlatformJoint", "PlatformCrossing", "PlatformNotLevel", "StationPorts", "StationJunction", "PlatformsThere", "NoRoomToSpread"]);
-/** track drawn beside track, centre to centre (sim `BESIDE_SPACING`, T-1895) */
+/** track drawn beside track, centre to centre, the least (sim `BESIDE_SPACING`, T-1895) */
 export const BESIDE_SPACING_M = 12;
-/** T-4776: centre to centre between track of `near` tracks and a route of `tracks` drawn beside it, m (sim
- * `beside_spacing`): 8 m between their nearest tracks, a piece's outer tracks 2 m a track apart from its middle */
-export const besideSpacingM = (near: number, tracks: number) => Math.max(BESIDE_SPACING_M, 8 + (Math.max(near, 1) - 1) * 2 + (Math.max(tracks, 1) - 1) * 2);
 /** each of double track's two tracks from its centre line once drawn apart, m (renderer.ts `LANE_M`, sim `LANE_HALF_M`) */
 export const LANE_HALF_M = 2;
 
@@ -81,9 +78,6 @@ export interface Placed {
   /** T-3260: the way track leaves here (local units, unit length), for Ctrl's straight line: the end's heading
    * of the segment placed last, else the first leg of a ghost from here; none from a start on open ground */
   dir?: [number, number];
-  /** T-4210: the bare end of the segment this run placed last, on open ground, at this build level: a segment from here
-   * onto open ground is the tangent route, laid on the page (map/ghostLocal.ts) */
-  tangent?: { level: number };
   /** T-4214 stage D: its height (m) as the segment placed last drew it, for a start whose node is not answered yet */
   z?: number;
 }

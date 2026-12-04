@@ -134,6 +134,9 @@ pub struct TrackApi {
     route_ramp: bool,
     /// T-1685: the next route runs beside the run through this piece (`set_route_beside`).
     route_beside: Option<u32>,
+    /// T-5437: the next route's start was placed beside the run through this piece (`set_route_beside`, `beside_start`;
+    /// `route_op_placed` keeps it set while laying that route only if it placed the start).
+    beside_from: Option<u32>,
     /// T-3713: while a route is laid out again, a bare track end it would have to turn back to meet is
     /// met as a branch 5 m in instead (`route_op`).
     bare_slide: bool,
@@ -392,6 +395,7 @@ impl TrackApi {
             route_street: vec![],
             route_ramp: false,
             route_beside: None,
+            beside_from: None,
             bare_slide: false,
             join: false,
             route_pick: None,
