@@ -47,15 +47,12 @@ impl TrackApi {
     /// `set_station_tracks` is. A line stopping there that cannot take it refuses the change.
     pub fn set_station_way(&mut self, node: u32, heading: f64) -> u32 {
         let Some(old) = self.w.net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()) else { return self.refuse(Issue::NoSuchNode { node }) };
-        if !self.one_fits(node) || self.w.net.node_tracks(node) != 2 {
-            return self.refuse(Issue::OneTrackHere { node });
+        if let Some(issue) = self.way_refusal(node, &old) {
+            return self.refuse(issue);
         }
         let way = crate::track::net::one_for_travel(heading);
         if old.one == way {
             return 0;
-        }
-        if self.joined_keeps_both(node, &old) {
-            return self.refuse(Issue::OneTrackJoined { node });
         }
         let d = StationData { upgrades: old.upgrades & !upgrades::TERMINAL, ..old };
         self.station_one_op(node, self.station_for_one(node, &d, way))
@@ -494,6 +491,15 @@ impl TrackApi {
     /// would take it from the others too.
     fn joined_keeps_both(&self, node: u32, d: &StationData) -> bool {
         d.upgrades & upgrades::TERMINAL != 0 && self.w.net.station_of(node).is_some_and(|s| self.w.net.station_nodes(s).len() > 1)
+    }
+
+    /// Why station `node` (its data `d`) cannot serve one way of its double track (`set_station_way`), None where it can;
+    /// the platform picture offers a one-track station's platform the other track by it too (`platforms_move`).
+    pub(super) fn way_refusal(&self, node: u32, d: &StationData) -> Option<Issue> {
+        if !self.one_fits(node) || self.w.net.node_tracks(node) != 2 {
+            return Some(Issue::OneTrackHere { node });
+        }
+        self.joined_keeps_both(node, d).then_some(Issue::OneTrackJoined { node })
     }
 
     /// A one-track station can go on node `node`: through track with the same tracks both sides

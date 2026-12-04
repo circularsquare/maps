@@ -192,7 +192,7 @@ fn quad_station_and_its_twin() {
     let (_, g) = picture(&a, mid);
     assert_eq!(g.len(), 2);
     let twin = g.iter().find(|x| x.0 != mid as f64).unwrap();
-    assert!(twin.0 >= 0.0 && twin.1 == 0.0, "a station by its axis: {g:?}");
+    assert!(twin.0 >= 0.0 && twin.1 as u8 & 3 == 0, "a station by its axis: {g:?}");
     assert_eq!(a.w.net.station_name(twin.0 as u32), a.w.net.station_name(mid), "named alike");
     assert_eq!(twin.2.iter().filter(|r| r.1 >= 0.0).count(), 1, "one platform: {:?}", twin.2);
 }
@@ -435,7 +435,7 @@ fn t5431_move_one_track_platform_by_axis() {
     assert_eq!(a.add_route(&ends([1.0, mid as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
     let st = StationData { platform: 200, name: "Mid".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one: 1, fare: 0, own: String::new(), road: None, at: PlatformsAt(vec![]), id: None };
     assert_eq!(a.run(Op::Station { node: mid, data: Some(st) }), 0, "{}", a.issues());
-    assert_eq!(picture(&a, mid).1[0].1, 0.0, "a station by its node's axis");
+    assert_eq!(picture(&a, mid).1[0].1, 4.0, "a station by its node's axis whose platform may move");
     let (right, rows) = key_rows(&a, mid);
     let on = rows.iter().position(|r| r.1 >= 0.0).unwrap();
     assert!(rows[1 - on].1 < 0.0, "one platform, the other row free (a drop target): {rows:?}");
@@ -458,4 +458,98 @@ fn t5431_move_one_track_platform_by_axis() {
     assert_ne!(a.run(Op::Edge { id: piece, data: Some(d) }), 0);
     assert!(a.issue_kinds().contains("Tracks"), "{}", a.issue_kinds());
     assert_eq!(key_rows(&a, mid).1, rows);
+}
+
+/// T-5444: a node station at `m` (2000 m) between double track from the west and `east` tracks on east (0: the track's
+/// end): one platform (`one`) or two by the node's axis where `at` is empty, else its platforms by track.
+fn node_station(east: u8, one: u8, at: Vec<crate::track::net::PlatformAt>) -> (TrackApi, u32) {
+    use super::trackpaths_tests::{api, ends, free, node_near};
+    use crate::track::net::{PlatformsAt, StationData};
+    let mut a = api();
+    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(2000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+    let m = node_near(&a, 2000.0, 0.0);
+    if east > 0 {
+        assert_eq!(a.add_route(&ends([1.0, m as f64, 0.0, 0.0, 0.0], free(4000.0, 0.0)), &[], east, false), 0, "{}", a.issues());
+    }
+    let st = StationData { platform: 200, name: "M".into(), named: false, built: false, off: false, upgrades: 0, berth: None, day: 0, one, fare: 0, own: String::new(), road: None, at: PlatformsAt(at), id: None };
+    assert_eq!(a.run(Op::Station { node: m, data: Some(st) }), 0, "{}", a.issues());
+    (a, m)
+}
+
+/// T-5444: a Station-tool anchor of two platforms on `tracks` tracks.
+fn anchor_station(tracks: u8) -> (TrackApi, u32) {
+    let mut a = super::trackpaths_tests::api();
+    assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], tracks, false), 0, "{}", a.issues());
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (x, y, _) = geom::pos_at(a.w.net.edge_pieces(e), 2000.0);
+    assert_eq!(a.add_station_as(3, e, x, y, 200, "S".into(), super::stations::TEMPLATE_SIDE, 2, x, y), 0, "{}", a.issues());
+    let m = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.anchor_of(n).is_some()).unwrap();
+    (a, m)
+}
+
+/// T-5444: the picture's drag offers a platform another track (`moves`, kind bit 4) exactly where `move_platform` takes
+/// it there, for every normal station shape: anchors, by-track node stations, and by-axis ones of one or two platforms
+/// through double track, into single track and at the end of double track. Each move taken undoes to the picture before.
+#[test]
+fn t5444_drag_targets_match_move_platform_on_every_station_shape() {
+    use crate::track::net::PlatformAt::Slot;
+    let shapes: Vec<(&str, (TrackApi, u32), bool)> = vec![
+        ("anchor on double track", anchor_station(2), true),
+        ("anchor on quad track", anchor_station(4), true),
+        ("by track at a joint", node_station(2, 0, vec![Slot(0), Slot(1)]), true),
+        ("by track at the end of double track", node_station(0, 0, vec![Slot(0), Slot(1)]), true),
+        ("two by axis at a joint", node_station(2, 0, vec![]), true),
+        ("one by axis at a joint", node_station(2, 1, vec![]), true),
+        ("two by axis, double into single", node_station(1, 0, vec![]), false),
+        ("one by axis, double into single", node_station(1, 1, vec![]), false),
+        ("two by axis at the end of double track", node_station(0, 0, vec![]), true),
+        ("one by axis at the end of double track", node_station(0, 1, vec![]), false),
+    ];
+    for (label, (mut a, st), expect) in shapes {
+        let v = a.station_picture(st);
+        let moves = v[3] as u8 & 4 != 0;
+        assert_eq!(moves, expect, "{label}: picture kind {}", v[3]);
+        let (right, rows) = key_rows(&a, st);
+        let mut tried = 0;
+        for (i, &(_, p, edges)) in rows.iter().enumerate() {
+            for (j, &(key, q, _)) in rows.iter().enumerate() {
+                if p < 0.0 || j == i || q == p {
+                    continue;
+                }
+                let r = a.move_platform(st, p as u32, key, right, edges & 3, (edges >> 2) & 3);
+                assert_eq!(r == 0, moves, "{label}: row {i} to row {j}: {}", a.issue_kinds());
+                if r == 0 {
+                    assert_eq!(a.undo(), 0, "{label}");
+                    assert_eq!(key_rows(&a, st).1, rows, "{label}: undone");
+                }
+                tried += 1;
+            }
+        }
+        assert!(tried > 0, "{label}: {rows:?}");
+    }
+}
+
+/// T-5444: a constructed station's two by-axis platforms dragged across take their tracks by slot, an edit a line
+/// stopping there keeps running through. It moves no built track, so it costs nothing (an edit costing nothing is never
+/// refused for money, `apply_paid`) and undoes to the station by axis.
+#[test]
+fn t5444_two_axis_platforms_trade_free_and_undoable_when_built() {
+    let (mut a, m) = node_station(2, 0, vec![]);
+    let w = station(&mut a, 500.0, 0.0, 200, "W");
+    let e = station(&mut a, 3500.0, 0.0, 200, "E");
+    let l = line(&mut a, &[w, m, e]);
+    assert_eq!(a.construct_all(), 0, "{}", a.issues());
+    assert!(a.w.net.station_built(m));
+    let (right, rows) = key_rows(&a, m);
+    assert!(rows.iter().all(|r| r.1 >= 0.0), "{rows:?}");
+    let before = a.w.net.station_data(m).unwrap();
+    a.set_cash(0.0);
+    assert_eq!(a.move_platform(m, rows[0].1 as u32, rows[1].0, right, 0, 0), 0, "{}", a.issue_kinds());
+    assert_eq!(a.cash(), 0.0, "nothing paid");
+    assert!(a.w.net.by_track(m), "its platforms name their tracks now");
+    assert!(!a.w.net.line_broken[l as usize], "the line runs on");
+    assert_eq!(key_rows(&a, m).1.iter().filter(|r| r.1 >= 0.0).count(), 2);
+    assert_eq!(a.undo(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.station_data(m).unwrap().at, before.at, "undone to the station by axis");
+    assert_eq!(key_rows(&a, m).1, rows);
 }

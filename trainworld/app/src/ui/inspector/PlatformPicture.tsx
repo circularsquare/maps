@@ -25,9 +25,9 @@ import { useRef, useState } from "preact/hooks";
  * that a constructed station lays or takes away only at Construct; `edgePrice` (T-4998): US$M Construct will add if the missing edge is added */
 interface Row { piece: number; key: number; way: 1 | 2 | 3; platform: number; x: number; y: number; edges: number; held: number; edgePrice: number; lines: number[] }
 /** `station` -1: none yet (the pair beside); `kind` 0 a station by its node's axis, 3 by track (shown only), 1 or 2
- * where a station would go (on node `id`, on piece `id`); `price` US$M a constructed station pays for its second
- * platform */
-interface Group { station: number; kind: number; id: number; price: number; rows: Row[] }
+ * where a station would go (on node `id`, on piece `id`); `moves` (T-5444): its platforms may move between its tracks,
+ * as the sim's `move_platform` takes them; `price` US$M a constructed station pays for its second platform */
+interface Group { station: number; kind: number; moves: boolean; id: number; price: number; rows: Row[] }
 export interface Picture { right: number; groups: Group[] }
 
 function parse(d: Float64Array): Picture | null {
@@ -35,7 +35,7 @@ function parse(d: Float64Array): Picture | null {
   const groups: Group[] = [];
   let k = 2;
   for (let g = 0; g < d[1]; g++) {
-    const group: Group = { station: d[k], kind: d[k + 1], id: d[k + 2], price: d[k + 3], rows: [] };
+    const group: Group = { station: d[k], kind: d[k + 1] & 3, moves: (d[k + 1] & 4) > 0, id: d[k + 2], price: d[k + 3], rows: [] };
     const n = d[k + 4];
     k += 5;
     for (let r = 0; r < n; r++) {
@@ -156,8 +156,8 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   // T-4829, T-5183, T-5431: any platform block of a station drags to a gap beside a track it may go to: across its own
   // track where it is an edge and that side is free (a built station's flip holds until Construct), else onto another
   // track of its piece, keeping what each edge is for; where platforms name their tracks a platform of the station
-  // there trades tracks with it. By-axis platforms follow their trains' way, so they only go to a free track; a passing
-  // loop's two platforms are its two ways, so they stay.
+  // there trades tracks with it. Whether a station's platforms may change tracks at all is the sim's (`Group.moves`); a
+  // passing loop's two platforms are its two ways, so they stay.
   const isHeld = (sl: Slot) => sl.edge !== undefined && ((sl.row.held >> sl.edge) & 1) === 1;
   const sameSlot = (a: Slot, b: Slot) => a.group.station === b.group.station && a.row.platform === b.row.platform && a.edge === b.edge;
   const gapAt = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest(".pp-slot") as HTMLElement | null)?.dataset.gap;
@@ -168,8 +168,8 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     const rank = (i: number, edge: 0 | 1) => {
       const r = g.rows[i];
       if (i === row) return sl.edge !== undefined && edge !== sl.edge && !((sl.row.edges >> (2 * edge)) & 3) ? 3 : 0;
-      if (r.piece !== sl.row.piece || r.platform === sl.row.platform) return 0;
-      return r.platform < 0 ? 2 : g.kind === 3 ? 1 : 0;
+      if (!g.moves || r.piece !== sl.row.piece || r.platform === sl.row.platform) return 0;
+      return r.platform < 0 ? 2 : 1;
     };
     const best = new Map<string, number>();
     g.rows.forEach((_, i) => {
@@ -280,13 +280,16 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     if (gi === 0 && canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:up`} piece={piece} side={upSide} />, <span key={`${g.station}:add:upx`} />);
     // a stop on single track takes its second platform with a passing loop
     if (n === 1 && !fixed && g.rows[0].platform >= 0) slots[0][1] = { group: g, row: g.rows[0], on: false };
+    // T-5444: every gap a block may drop onto is drawn, bare where no block is (between the tracks of a station by axis or by track)
+    const targetsOf = slots.map((pair, i) => pair.map((sl, side) => sl ? dragTargets(sl, i, gapKey(g.station, i + side)) : new Map<string, DragTarget>()));
+    const dropGaps = new Set(targetsOf.flat().flatMap((m) => [...m.keys()]));
     // T-4829: two edges facing each other across a gap are one island, drawn as one block
     const joined = (i: number) => !!(slots[i][1]?.on && slots[i + 1]?.[0]?.on);
     const slotEl = (sl: Slot | null, key: string, row: number, below: boolean, sep?: boolean) => {
       const edged = sl?.edge !== undefined;
       const clickable = !fixed || edged;
       const gap = gapKey(g.station, below ? row + 1 : row);
-      const targets = sl ? dragTargets(sl, row, gap) : new Map<string, DragTarget>();
+      const targets = targetsOf[row][below ? 1 : 0];
       const draggable = targets.size > 0;
       const still = !clickable && !draggable;
       const tip = sl && !still ? slotTip(sl, clickable, draggable) : undefined;
@@ -337,7 +340,7 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
           {lines.length > CHIPS && <span class="stop-more" data-tip={lines.slice(CHIPS).map((l) => l.name).join("\n")}>+</span>}
         </span>,
       );
-      if (i === n - 1 || slots[i][1]) out.push(slotEl(slots[i][1], `${g.station}:${i}:down`, i, true), <span key={`${g.station}:${i}:downx`} />);
+      if (i === n - 1 || slots[i][1] || (!slots[i + 1][0] && dropGaps.has(gapKey(g.station, i + 1)))) out.push(slotEl(slots[i][1], `${g.station}:${i}:down`, i, true), <span key={`${g.station}:${i}:downx`} />);
     });
     if (gi === p.groups.length - 1 && canAddTrack) out.push(<AddTrackButton key={`${g.station}:add:down`} piece={piece} side={(upSide === 1 ? -1 : 1) as -1 | 1} />, <span key={`${g.station}:add:downx`} />);
   }
