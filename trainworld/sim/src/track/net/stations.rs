@@ -695,13 +695,13 @@ impl Network {
             if j == 0 && k == 0 && !circle {
                 return self.first_stop_point_as(n, p, built_only).is_none();
             }
-            let t = self.track_of(p).unwrap_or(TrackId(u32::MAX));
+            let t = self.entry_track(p).unwrap_or(TrackId(u32::MAX));
             side.and_then(|s| self.stop_point_as(n, s, t, built_only)).is_none()
         }).collect()
     }
     /// Where a run leaving station `n` on entry `p` stands there first, having turned (or a train arriving to turn
     /// there): by the side it leaves by, and where platforms name their tracks, on a track a train turning into `p`
-    /// arrives on (`turns_into`), which on double track is not the one it leaves by.
+    /// arrives on (`turns_into`, or a stub turn's at its R), which on double track is not the one it leaves by.
     pub fn first_stop_point(&self, n: u32, p: PathEntry) -> Option<crate::track::stops::StopPoint> {
         self.first_stop_point_as(n, p, false)
     }
@@ -709,10 +709,11 @@ impl Network {
     pub fn first_stop_point_as(&self, n: u32, p: PathEntry, built_only: bool) -> Option<crate::track::stops::StopPoint> {
         let side = self.leave_side(p)?;
         if !self.by_track(n) {
-            return self.stop_point_as(n, side, self.track_of(p).unwrap_or(TrackId(u32::MAX)), built_only);
+            return self.stop_point_as(n, side, self.entry_track(p).unwrap_or(TrackId(u32::MAX)), built_only);
         }
         // (no turn there, as on one-way single track: the run starts on its partner where one exists, else its own track)
         let mut ins = self.turns_into(p);
+        ins.extend(self.stub_turns_into(p));
         if ins.is_empty() {
             if let Some(mate) = self.partner_entry(p) {
                 ins.push(mate);
@@ -722,8 +723,8 @@ impl Network {
         // T-4772: on the track whose partner it leaves by where that turns into it, as the return lookup pairs them
         // (`partner_entry`: its own track where that runs both ways), so a train turning back on its own track stands there
         let mate = self.partner_entry(p).and_then(|q| self.track_of(q));
-        ins.sort_by_key(|&q| mate.is_none() || self.track_of(q) != mate);
-        ins.into_iter().find_map(|q| self.stop_point_as(n, side, self.track_of(q)?, built_only))
+        ins.sort_by_key(|&q| mate.is_none() || self.entry_track(q) != mate);
+        ins.into_iter().find_map(|q| self.stop_point_as(n, side, self.entry_track(q)?, built_only))
     }
 
     /// A station's upgrades, US$M (`upgrades::cost` at its level, water, platform and track).

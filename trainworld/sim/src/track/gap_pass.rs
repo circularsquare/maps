@@ -21,7 +21,7 @@ use super::net::{LoopKind, ALIGHT_ONLY};
 use super::params::{DAY_ROWS, SLOTS, WEEKDAYS, WEEKEND};
 use super::service::{Lattice, Service};
 use super::span::gaps::{shared_hops, SHARED};
-use super::timing::TURN_MIN_S;
+use super::params::TURN_MIN_S;
 use super::world::TrackWorld;
 
 mod auto;

@@ -16,6 +16,8 @@
 //!   moves through nodes: the derived graph the sim reads (T-3444 stage 3a1).
 //! - `complexes`: station complexes, the one rule (T-3962): demand's snapshot reads it.
 //! - `stops`: stop points, where a train stops at a station's platform, from the platforms (stage 4a1).
+//! - `stubturn`: reversing on one-way multi-track by running back down a short stub to the next crossover (T-5415).
+//! - `throat`: whether a track section is held one way or both, terminal throat apart (T-5049, T-5415).
 //! - `derived`: the derived edges runs read, one track between derived nodes as a window of its piece
 //!   (T-4030 stage b).
 //! - `ways`: the way single track runs by itself, from the joins at its run's ends (T-3137).
@@ -82,6 +84,8 @@ pub mod save;
 pub mod service;
 pub mod spacing;
 pub mod stops;
+pub mod stubturn;
+pub mod throat;
 pub mod timing;
 pub mod span;
 pub mod streets;

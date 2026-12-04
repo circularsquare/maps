@@ -15,7 +15,7 @@ use super::overtake::Outcome;
 use super::params::SLOTS;
 use super::profile;
 use super::service::Service;
-use super::timing::TURN_MIN_S;
+use super::params::TURN_MIN_S;
 
 /// Phases tried per headway.
 const STEPS: usize = 24;

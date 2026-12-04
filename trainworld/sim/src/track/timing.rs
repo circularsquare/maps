@@ -33,9 +33,6 @@ pub const MAX_VARS: usize = 16;
 /// Profiles per (line, run, slot) the renderer indexes: the slot's and its variants
 /// (`((line * 2 + run) * SLOTS + slot) * PROFILE_VARS + var`).
 pub const PROFILE_VARS: usize = MAX_VARS + 1;
-/// The least a train stands at its last stop when its own timetable ran longer than the slot's
-/// (s): it takes its next departure as the slot's train would where this allows.
-pub const TURN_MIN_S: f64 = 60.0;
 /// T-3929: the least a faster train that caught a slower one before the first passing station
 /// reaches it after the slower one (s): about a 400 m train's length at line speed, so the slower
 /// one is off the running line. (The plan's `PASS_CLEAR_S` there would hold every such train for

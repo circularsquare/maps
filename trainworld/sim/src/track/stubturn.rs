@@ -1,0 +1,157 @@
+//! T-5415 (Option B, notes/T-5415.md section 2): a train reverses on one-way multi-track by physically running a short
+//! wrong-way stretch W of one track, between the reversal point R and the crossover node X next to it. No track's way
+//! changes and no train jumps sideways between tracks (`DECISIONS.md`: no hidden two-way flips, no teleports).
+//!
+//! **The rule.** A stub turn exists only on a corridor of 2+ tracks: W runs on pieces of 2+ tracks through inline nodes
+//! only (`Through::Plain`), from a crossover single's end X to the first station (R where the track has a platform
+//! there) or track end (R a bare or tail end); anything else between (another crossover node, a junction, single
+//! track) and there is none. So single track set one way is never reversed down (Precedence Rule 1). And trains run
+//! wrong-way only inside the terminal throat (`throat::THROAT_MAX_M`, the length capacity holds as throat): a longer W
+//! would stand in for running the same way back on the other track at no cost of its own, so routing would send trains
+//! wrong-way down the whole line.
+//!
+//! - **Arrival flavour** (the crossover behind the platform): the track runs from X towards R only. A train arrives at
+//!   R on it, turns, runs back down it wrong-way to X and takes the crossover onto the other track.
+//! - **Far flavour** (the crossover past the platform, or a tail): the track runs from R towards X only. A train
+//!   crosses at X onto it against its way, runs wrong-way to R, turns, and comes back on it its own way.
+//!
+//! W's legs are the track's own derived edges entered the wrong way, so no derived edge is added, `track_of` stays
+//! strict and no node table leads onto W: the moves into, along and out of W live only in `StubTurns`, which the route
+//! searches, the line check (`steps_on`) and the readers of a path (`entry_track`) consult.
+
+use super::compile::TrackId;
+use super::net::{entry, path_dir, path_edge, path_key, path_part, with_part, Network, PathEntry, Through};
+
+/// Every stub turn of the network, worked out again at the end of each compile (`compile_stub_turns`).
+#[derive(Clone, Debug, Default)]
+pub struct StubTurns {
+    /// Each move a stub turn makes that no node table holds (into W, along it, the turn at R, out of it), sorted.
+    moves: Vec<(PathEntry, PathEntry)>,
+    /// Each wrong-way entry W runs on and its track, sorted.
+    legs: Vec<(PathEntry, TrackId)>,
+}
+
+/// The entry `p` runs the other way: the same piece, track and part.
+fn flip(p: PathEntry) -> PathEntry {
+    with_part(entry(path_edge(p), path_key(p), 1 - path_dir(p)), path_part(p))
+}
+
+impl Network {
+    /// The stub turns again, from every crossover single (T-5415).
+    pub(crate) fn compile_stub_turns(&mut self) {
+        let mut st = StubTurns::default();
+        for s in 0..self.edge_count() as u32 {
+            if self.edge_ok(s) && self.edge_tracks[s as usize] == 1 && self.crossover_host_chain(s).is_some() {
+                for w in 0..2 {
+                    self.stub_at(s, w, &mut st);
+                }
+            }
+        }
+        st.moves.sort_unstable();
+        st.moves.dedup();
+        st.legs.sort_unstable();
+        st.legs.dedup_by_key(|x| x.0);
+        self.stubs = st;
+    }
+
+    /// The stub turns through crossover single `s`'s end `w` (X), onto the track its end there is linked to.
+    fn stub_at(&self, s: u32, w: u32, st: &mut StubTurns) {
+        let Some(&(c, slot)) = self.linked_ends(s << 1 | w, 0).first() else { return };
+        let Some(walk) = self.stub_walk(c >> 1, c & 1, self.edge_recs[(c >> 1) as usize].recs()[slot].key) else { return };
+        let Some(tracks) = walk.iter().map(|&p| self.key_track(p)).collect::<Option<Vec<_>>>() else { return };
+        if walk.iter().map(|&p| self.entry_len(p)).sum::<f64>() > super::throat::THROAT_MAX_M {
+            return;
+        }
+        let runs = |p: PathEntry| self.track_of(p).is_some();
+        let key = self.edge_recs[s as usize].recs()[0].key;
+        let part = self.enter_part(s, w);
+        let (out, inn) = (with_part(entry(s, key, w), part), with_part(entry(s, key, 1 - w), part));
+        let last = *walk.last().expect("a walk holds its first leg");
+        // (W may be two-way in part: only its one-way pieces are wrong-way legs)
+        let legs: Vec<(PathEntry, TrackId)> = walk.iter().copied().zip(tracks).filter(|x| !runs(x.0) || !runs(flip(x.0))).collect();
+        if legs.is_empty() {
+            return;
+        }
+        if walk.iter().all(|&p| runs(p)) && runs(out) {
+            st.moves.push((last, flip(last)));
+            st.moves.extend(walk.windows(2).map(|x| (flip(x[1]), flip(x[0]))));
+            st.moves.push((flip(walk[0]), out));
+            st.legs.extend(legs.iter().map(|&(p, t)| (flip(p), t)));
+        } else if walk.iter().all(|&p| runs(flip(p))) && runs(inn) {
+            st.moves.push((inn, walk[0]));
+            st.moves.extend(walk.windows(2).map(|x| (x[0], x[1])));
+            st.moves.push((last, flip(last)));
+            st.legs.extend(legs);
+        }
+    }
+
+    /// W from X, where piece `e`'s end `end` meets it, outward along the track keyed `key`: its entries running away
+    /// from X, the last arriving at R. None where the corridor breaks first (section 2.2 of the note).
+    fn stub_walk(&self, mut e: u32, mut end: u32, mut key: u8) -> Option<Vec<PathEntry>> {
+        let mut out: Vec<PathEntry> = vec![];
+        loop {
+            if !self.edge_ok(e) || self.edge_tracks[e as usize] < 2 || out.iter().any(|&p| path_edge(p) == e) {
+                return None;
+            }
+            let p = with_part(entry(e, key, end), self.enter_part(e, end));
+            out.push(p);
+            let n = self.path_nodes(p).1;
+            // (an anchor's cut is always a station's)
+            if self.platform_len(n) > 0 {
+                return self.stop_point(n, self.arrive_side(p)?, self.key_track(p)?).is_some().then_some(out);
+            }
+            if self.turn_end(n) {
+                return Some(out);
+            }
+            let slot = self.edge_recs[e as usize].slot_of(key)? as usize;
+            let (o, which, s) = self.track_step(e, 1 - end as usize, slot, Through::Plain)?;
+            (e, end, key) = (o, which as u32, self.edge_recs[o as usize].recs()[s].key);
+        }
+    }
+
+    /// The track path entry `p` runs on: its own (`track_of`), or where it is a stub turn's wrong-way leg, that leg's.
+    /// What reads a path reads its tracks by this; only the node tables are built by the strict `track_of`.
+    pub fn entry_track(&self, p: PathEntry) -> Option<TrackId> {
+        self.track_of(p).or_else(|| self.stubs.legs.binary_search_by_key(&p, |x| x.0).ok().map(|i| self.stubs.legs[i].1))
+    }
+
+    /// Whether a stub turn runs from entry `p` into `q` (into W, along it, turning at R, or out of it).
+    pub fn stub_move_ok(&self, p: PathEntry, q: PathEntry) -> bool {
+        self.stubs.moves.binary_search(&(p, q)).is_ok()
+    }
+
+    /// The entries a stub turn runs on into from entry `p`.
+    pub fn stub_from(&self, p: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        let m = &self.stubs.moves;
+        m[m.partition_point(|x| x.0 < p)..].iter().take_while(move |x| x.0 == p).map(|x| x.1)
+    }
+
+    /// `stub_from` for a search: each entry with its derived edge and what the move costs on top of running it, the turn
+    /// at R `turn_s` (none where the train may not turn there).
+    pub(crate) fn stub_steps(&self, p: PathEntry, turn_s: Option<f64>) -> impl Iterator<Item = (PathEntry, u32, f64)> + '_ {
+        self.stub_from(p).filter_map(move |q| {
+            let c = if self.turns_back(p, q) { turn_s? } else { 0.0 };
+            Some((q, self.entry_d(q)?, c))
+        })
+    }
+
+    /// The entries a stub turn turns back from into entry `q` (at R): how a run leaving on `q` arrived to turn.
+    pub fn stub_turns_into(&self, q: PathEntry) -> impl Iterator<Item = PathEntry> + '_ {
+        self.stubs.moves.iter().filter(move |x| x.1 == q && self.turns_back(x.0, x.1)).map(|x| x.0)
+    }
+
+    /// Whether derived edge `d` carries a stub turn's leg: trains may hold it both ways (`throat::section_directed`).
+    pub fn stub_leg_d(&self, d: u32) -> bool {
+        self.stubs.legs.iter().any(|&(p, t)| self.d_of(t, path_part(p)) == Some(d))
+    }
+
+    /// Every stub turn's moves (tests).
+    pub fn stub_moves(&self) -> &[(PathEntry, PathEntry)] {
+        &self.stubs.moves
+    }
+
+    /// The track of piece `path_edge(p)` keyed `path_key(p)`, whichever way it runs.
+    fn key_track(&self, p: PathEntry) -> Option<TrackId> {
+        self.piece_tracks(path_edge(p)).find(|&t| self.track(t).key == path_key(p))
+    }
+}

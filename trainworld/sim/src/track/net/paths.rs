@@ -892,7 +892,8 @@ impl Network {
         if let Some((p, d)) = on {
             let on = self.table_from(p, d, false).chain(self.cut_from(p, d, false)).map(|m| (m, 0.0));
             let turns = self.table_from(p, d, true).chain(self.cut_from(p, d, true)).filter(|_| turn).map(|m| (m, rev_cost));
-            for (nst, k, nd) in on.chain(turns).map(|((q, _, nd), c)| (q, c, nd)) {
+            let stubs = self.stub_steps(p, turn.then_some(rev_cost)).map(|(q, nd, c)| (q, c, nd));
+            for (nst, k, nd) in on.chain(turns).map(|((q, _, nd), c)| (q, c, nd)).chain(stubs) {
                 if !barred(nst) {
                     s.reach(nst, nd, self.entry_d_time(nst, nd) + k, None);
                 }
@@ -1021,6 +1022,12 @@ impl Network {
                         let s_time = geom::s_len(dist_m, v_cap) / v_cap;
                         s.reach(st2, d2, t + s_time + CROSSOVER_PENALTY_S, Some(st));
                     }
+                }
+            }
+            // T-5415: a stub turn's moves, turning only where any train may (`stubturn.rs`)
+            for (nst, nd, c) in self.stub_steps(st, self.turn_end(node).then_some(REVERSAL_SEARCH_S)) {
+                if !barred(nst) {
+                    s.reach(nst, nd, t + c + self.entry_d_time(nst, nd), Some(st));
                 }
             }
             if arr.is_none() {

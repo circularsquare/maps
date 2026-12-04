@@ -1,0 +1,334 @@
+//! T-5415 Stage 1 (`T-5415a`): Option B stub turns (`stubturn.rs`) on one-way double track: built from drawn
+//! crossovers, run by the route search and the line check, read by the path readers and capacity.
+
+use super::*;
+use crate::track::net::{path_dir, path_edge, path_part, with_part, Candidates, Cycle, CycleRuns, Network, PathEntry, TurnCosts};
+
+pub(crate) fn api() -> TrackApi {
+    let mut a = TrackApi::new(-73.985, 40.758, true);
+    a.set_auto_crossovers(false);
+    a.set_cash(1e9);
+    a
+}
+
+fn free(x: f64, y: f64) -> [f64; 5] {
+    [0.0, 0.0, x, y, 0.0]
+}
+
+/// The piece of 2+ tracks under (x, 0).
+pub(crate) fn edge_at(a: &TrackApi, x: f64) -> u32 {
+    let n = &a.w.net;
+    (0..n.edge_count() as u32).find(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] >= 2 && n.project(e, x, 0.0).1 < 1.0).expect("a double under x")
+}
+
+pub(crate) fn node_near(a: &TrackApi, x: f64) -> u32 {
+    let n = &a.w.net;
+    let d = |k: u32| (n.node_x[k as usize] - x).hypot(n.node_y[k as usize]);
+    (0..n.node_count() as u32).filter(|&k| n.node_ok(k)).min_by(|&p, &q| d(p).total_cmp(&d(q))).unwrap()
+}
+
+/// A straight double (0, 0) to (`len`, 0); its tracks one way each (right-hand: the south one, y -2, eastbound) unless
+/// `two_way`.
+pub(crate) fn double(len: f64, two_way: bool) -> TrackApi {
+    let mut a = api();
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(len, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    if two_way {
+        let e = edge_at(&a, 1.0);
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    }
+    a
+}
+
+/// A crossover drawn by hand from the track at (x0, y0) to the one at (x1, y1) (y 2 the north track, -2 the south): its
+/// single.
+pub(crate) fn draw_xo(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) -> u32 {
+    let (e0, e1) = (edge_at(a, x0), edge_at(a, x1));
+    a.set_route_join(&[x0, y0, x1, y1]);
+    assert_eq!(a.add_route(&[[2.0, e0 as f64, x0, y0, 0.0], [2.0, e1 as f64, x1, y1, 0.0]].concat(), &[], 1, false), 0, "{}", a.issues());
+    let n = &a.w.net;
+    let at = |e: u32, x: f64| [n.edge_a[e as usize], n.edge_b[e as usize]].iter().any(|&k| (n.node_x[k as usize] - x).abs() < 5.0);
+    (0..n.edge_count() as u32).find(|&e| n.is_crossover_single(e) && at(e, x0) && at(e, x1)).expect("the drawn crossover")
+}
+
+/// A station across the double at x (an anchor): its node.
+pub(crate) fn station(a: &mut TrackApi, x: f64, name: &str) -> u32 {
+    let e = edge_at(a, x);
+    assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{}", a.issues());
+    node_near(a, x)
+}
+
+/// The cheapest cycle out over `stops` and back, existing track only or with candidates.
+pub(crate) fn cycle(a: &TrackApi, stops: &[u32], cands: bool) -> Option<Cycle> {
+    let back: Vec<u32> = stops.iter().rev().copied().collect();
+    let c = CycleRuns { runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 } };
+    a.w.net.route_cycle(&c, cands.then(Candidates::default).as_mut())
+}
+
+/// Every step of the cycle a move, turn or stub turn a train makes, the cycle closing onto its first entry.
+pub(crate) fn continuous(net: &Network, cy: &Cycle) -> bool {
+    let all: Vec<PathEntry> = cy.runs.iter().flatten().copied().collect();
+    !all.is_empty() && all.windows(2).chain([[*all.last().unwrap(), all[0]].as_slice()]).all(|w| net.steps_on(w[0], w[1]))
+}
+
+/// A stub turn's wrong-way leg.
+pub(crate) fn wrong_way(net: &Network, p: PathEntry) -> bool {
+    net.track_of(p).is_none() && net.entry_track(p).is_some()
+}
+
+fn all_ways(a: &TrackApi) -> Vec<(u32, Vec<u8>)> {
+    let n = &a.w.net;
+    (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e)).map(|e| (e, n.slot_ways(e))).collect()
+}
+
+/// W at 800 and E at 3000 on a one-way double, each with a crossover drawn on its arrival side (behind the platform as a
+/// train reverses): at W from the westbound north track at 1000 to the south one at 1150, at E from the eastbound south
+/// track at 2750 to the north one at 2600.
+fn arrival_pair() -> (TrackApi, u32, u32) {
+    let mut a = double(4000.0, false);
+    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    draw_xo(&mut a, 2750.0, -2.0, 2600.0, 2.0);
+    (a, w, es)
+}
+
+/// Test 1: reversing through the stub behind the terminus platform: no track's way changes, the line is accepted with
+/// auto crossovers off, and the cycle's return run stands at its first stop rather than passing it.
+#[test]
+fn t5415_stub_turn_arrival_side() {
+    let (mut a, w, es) = arrival_pair();
+    let ways = all_ways(&a);
+    assert!(!a.w.net.stub_moves().is_empty(), "both crossovers make stub turns");
+    let cy = cycle(&a, &[w, es], false).expect("a cycle over the stubs");
+    assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy), "{cy:?}");
+    assert!(cy.runs[1].iter().any(|&p| wrong_way(&a.w.net, p)), "run 1 starts back down E's stub");
+    assert!(cy.runs[0].iter().any(|&p| wrong_way(&a.w.net, p)), "run 0 starts back down W's stub");
+    let l = a.new_line_id();
+    assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(l) && a.w.net.check_line(l).is_ok(), "{:?}", a.w.net.check_line(l));
+    assert_eq!(all_ways(&a), ways, "no track set two-way");
+    // (the line's own return run is still the partner lookup until T-5415b writes the cycle's runs)
+    assert_eq!(a.w.net.run_passes(&cy.runs[1], &[0], false), vec![false], "run 1 stops at its first stop, not passes it");
+}
+
+/// Tests 2 and 10: the crossover 1,500 m past the platform with a bare tail beyond it: the far flavour (onto the north
+/// track against its way, back from the track end), used however far, with no crossover laid.
+#[test]
+fn t5415_stub_turn_far_side_tail() {
+    let mut a = double(4000.0, false);
+    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 2000.0, "E"));
+    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    let far = draw_xo(&mut a, 3550.0, -2.0, 3700.0, 2.0);
+    let cy = cycle(&a, &[w, es], false).expect("a cycle over the far stub");
+    assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy), "{cy:?}");
+    assert!(cy.runs[1].iter().any(|&p| path_edge(p) == far), "run 1 turns through the far crossover");
+    assert!(cy.runs[1].iter().any(|&p| wrong_way(&a.w.net, p)), "on the tail against its way");
+}
+
+/// Test 3: the crossover drawn facing (south at 2600 forward onto the north track at 2750) is used: the train runs on
+/// against the north track's way to E and turns there.
+#[test]
+fn t5415_stub_turn_facing_manual() {
+    let mut a = double(4000.0, false);
+    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    let facing = draw_xo(&mut a, 2600.0, -2.0, 2750.0, 2.0);
+    let cy = cycle(&a, &[w, es], false).expect("a cycle over the facing crossover");
+    assert!(cy.runs[0].iter().any(|&p| path_edge(p) == facing), "run 0 takes the facing crossover");
+    assert!(continuous(&a.w.net, &cy));
+}
+
+/// Test 4: a line through E to F never runs wrong-way over E's stub: its only wrong-way legs are F's own.
+#[test]
+fn t5415_no_through_traffic_on_stub() {
+    let (mut a, w, _) = arrival_pair();
+    let f = station(&mut a, 3800.0, "F");
+    draw_xo(&mut a, 3700.0, -2.0, 3550.0, 2.0);
+    let cy = cycle(&a, &[w, f], false).expect("a cycle W to F");
+    let net = &a.w.net;
+    assert!(cy.runs.iter().flatten().filter(|&&p| wrong_way(net, p)).all(|&p| {
+        let n = net.path_nodes(p).0;
+        net.node_x[n as usize] < 1300.0 || net.node_x[n as usize] > 3500.0
+    }), "{cy:?}");
+}
+
+/// Test 5: two-way double and no crossover (the pink shape): a valid continuous cycle laying nothing, with candidates or
+/// without.
+#[test]
+fn t5415_two_way_unchanged() {
+    let mut a = double(4000.0, true);
+    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+    for cands in [false, true] {
+        let cy = cycle(&a, &[w, es], cands).expect("two-way track turns in place");
+        assert!(cy.laid.is_empty() && continuous(&a.w.net, &cy), "{cands}: {cy:?}");
+    }
+}
+
+/// Test 6: leftover split nodes from a deleted crossover cut the crossover's host and the stub into pieces; the stub
+/// turn is still found through them (inline nodes).
+#[test]
+fn t5415_split_host_stub() {
+    let (mut a, w, es) = arrival_pair();
+    for (x0, x1) in [(2640.0, 2700.0), (2850.0, 2900.0)] {
+        let tmp = draw_xo(&mut a, x0, 2.0, x1, -2.0);
+        assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
+    }
+    let net = &a.w.net;
+    let xo = (0..net.edge_count() as u32).find(|&e| net.is_crossover_single(e) && (net.node_x[net.edge_a[e as usize] as usize] - 2600.0).abs() < 200.0).expect("E's crossover");
+    assert!(net.crossover_host_chain(xo).is_some_and(|c| c.len() >= 2), "its host is split: {:?}", net.crossover_host_chain(xo));
+    let cy = cycle(&a, &[w, es], false).expect("the stub through inline nodes");
+    assert!(cy.runs[1].iter().filter(|&&p| wrong_way(net, p)).count() >= 2, "W's legs cross the split: {cy:?}");
+}
+
+/// Test 7: leftover split nodes cut the stretch behind E into pieces each shorter than a crossover's S curve; the
+/// candidate turning E is still offered across them (the corridor's room counts, not one piece's).
+#[test]
+fn t5415_leftover_split_room() {
+    let mut a = double(4000.0, false);
+    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    for (x0, x1) in [(2780.0, 2830.0), (2870.0, 2920.0)] {
+        let tmp = draw_xo(&mut a, x0, 2.0, x1, -2.0);
+        assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
+    }
+    assert!(cycle(&a, &[w, es], false).is_none(), "nowhere to turn at E on existing track");
+    let cy = cycle(&a, &[w, es], true).expect("a candidate across the split");
+    let [c] = cy.laid[..] else { panic!("one candidate: {cy:?}") };
+    // (its chainage is its piece's: the span runs back past the piece's start, over the split)
+    assert!(c.s0_dm < 0 && c.s1_dm > 0, "{c:?}");
+}
+
+/// W cut by leftover split nodes into five pieces (four inline nodes between E's crossover at 2750 and E) is still a
+/// stub, and capacity holds each of its legs as throat: the throat walk is bounded by length, not by pieces.
+#[test]
+fn t5415_split_stub_is_throat() {
+    use crate::track::throat::section_directed;
+    let (mut a, ..) = arrival_pair();
+    for (x0, x1) in [(2770.0, 2820.0), (2860.0, 2910.0)] {
+        let tmp = draw_xo(&mut a, x0, 2.0, x1, -2.0);
+        assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
+    }
+    let net = &a.w.net;
+    let mut legs: Vec<u32> = net.stub_moves().iter().flat_map(|&(p, q)| [p, q]).filter(|&p| wrong_way(net, p) && net.node_x[net.path_nodes(p).0 as usize] > 2500.0).filter_map(|p| net.entry_d(p)).collect();
+    legs.sort_unstable();
+    legs.dedup();
+    assert!(legs.len() >= 5, "a leg on each piece: {legs:?}");
+    assert!(legs.iter().all(|&d| section_directed(net, d, 3)), "{legs:?}");
+}
+
+/// A stub whose middle piece is two-way (the rest one-way) is still a stub: only its one-way pieces are wrong-way legs.
+#[test]
+fn t5415_stub_two_way_in_part() {
+    let (mut a, w, es) = arrival_pair();
+    let tmp = draw_xo(&mut a, 2830.0, 2.0, 2880.0, -2.0);
+    assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
+    // (on the piece itself: the player's way tool sets the whole run of track)
+    let mid = edge_at(&a, 2855.0);
+    let mut d = a.w.net.edge_data(mid).unwrap();
+    for s in 0..2 {
+        d.tracks.set_slot_way(s, 3, true);
+    }
+    a.w.apply(crate::track::world::Op::Edge { id: mid, data: Some(d) }).unwrap();
+    let net = &a.w.net;
+    let ways: Vec<_> = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.edge_tracks[e as usize] >= 2).map(|e| (net.node_x[net.edge_a[e as usize] as usize], net.slot_ways(e))).collect();
+    assert!(ways.iter().any(|w| w.1 == [3, 3]) && ways.iter().filter(|w| w.0 > 2500.0).any(|w| w.1 != [3, 3]), "only the middle piece two-way: {ways:?}");
+    assert!(net.stub_moves().iter().any(|&(p, q)| net.path_nodes(p).1 == es && net.turns_back(p, q)), "the stub turns at E");
+    assert!(net.stub_moves().iter().flat_map(|&(p, q)| [p, q]).all(|p| path_edge(p) != mid || !wrong_way(net, p)), "no leg on the two-way piece");
+    let cy = cycle(&a, &[w, es], false).expect("a cycle over the stub");
+    assert!(cy.runs[1].iter().any(|&p| wrong_way(net, p)) && continuous(net, &cy), "{cy:?}");
+}
+
+/// Section 2.5: a section used both ways is a turnback's alone only where every line using it uses it both ways; one
+/// line running it one way (through, or two lines head-on) marks it `THROUGH`, so it is single track even as throat.
+#[test]
+fn t5415_use_dirs_through() {
+    use crate::track::throat::{use_dirs, THROUGH};
+    // (key, line, run, and the direction in the seg's place)
+    let occ = [(5, 0, 0, 0), (5, 0, 1, 1), (7, 0, 0, 0), (7, 0, 1, 1), (7, 1, 0, 0), (9, 2, 0, 0), (9, 3, 0, 1), (11, 4, 0, 1)];
+    assert_eq!(use_dirs(&occ, &[5, 7, 9, 11], |o| o.3), vec![3, 3 | THROUGH, 3 | THROUGH, 2]);
+}
+
+/// Test 11: a stub leg's derived entry is its own track's (slot 1 of the double, not the piece's first track), run the
+/// way it runs, and its window is that track's.
+#[test]
+fn t5415_stub_entry_d_slot() {
+    let (a, ..) = arrival_pair();
+    let net = &a.w.net;
+    let legs: Vec<PathEntry> = net.stub_moves().iter().flat_map(|&(p, q)| [p, q]).filter(|&p| wrong_way(net, p)).collect();
+    assert!(!legs.is_empty());
+    for p in legs {
+        let x = net.d_entry(p).expect("a derived entry");
+        assert_eq!((Some(x.edge()), x.dir()), (net.entry_d(p), path_dir(p)), "{p:?}");
+        assert_eq!(net.d_track(x.edge()), net.entry_track(p).unwrap(), "its own track");
+        assert_eq!(net.path_window(p), net.path_window(with_part(net.track_entry(net.entry_track(p).unwrap(), 1 - path_dir(p)), path_part(p))));
+        assert_eq!(net.rekeyed(p), None, "test 15: never rekeyed onto its partner");
+    }
+}
+
+/// Test 12: a stub used both ways is terminal throat (250 m to its crossover), so capacity holds its turns as a
+/// terminus, not a single-track section; a one-way track used both ways that is not throat is single track; and a
+/// crossover 600 m back makes no stub at all (trains run wrong-way only inside the throat).
+#[test]
+fn t5415_stub_capacity_single() {
+    use crate::track::throat::section_directed;
+    for (x, stub) in [(2750.0, true), (2400.0, false)] {
+        let mut a = double(4000.0, false);
+        station(&mut a, 800.0, "W");
+        let es = station(&mut a, 3000.0, "E");
+        draw_xo(&mut a, x, -2.0, x - 150.0, 2.0);
+        let net = &a.w.net;
+        assert_eq!(net.stub_moves().iter().any(|&(p, q)| net.path_nodes(p).1 == es && net.turns_back(p, q)), stub, "{x}");
+        let Some(leg) = net.stub_moves().iter().map(|m| m.1).find(|&p| wrong_way(net, p)) else { continue };
+        let d = net.entry_d(leg).unwrap();
+        assert!(net.stub_leg_d(d));
+        assert!(section_directed(net, d, 3) && section_directed(net, d, 0), "a short stub is throat whichever use is known");
+        assert!(!section_directed(net, d, 3 | crate::track::throat::THROUGH), "shared with a through line it is single track");
+        let main = net.entry_d(net.entry_for(edge_at(&a, 1500.0), 0)).unwrap();
+        assert!(!net.stub_leg_d(main) && !section_directed(net, main, 3), "one-way main line used both ways is single track");
+    }
+}
+
+/// Test 13: single track set one way past the double, its crossover at the double's end: no stub runs onto it.
+#[test]
+fn t5415_no_stub_on_single_track() {
+    let mut a = api();
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let end = node_near(&a, 2000.0);
+    let at = [1.0, end as f64, 2000.0, 0.0, 0.0];
+    assert_eq!(a.add_route(&[at, free(4000.0, 0.0)].concat(), &[], 1, false), 0, "{}", a.issues());
+    let one = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
+    assert_eq!(a.set_edge_oneway(one, 1), 0, "{}", a.issues());
+    draw_xo(&mut a, 1650.0, -2.0, 1500.0, 2.0);
+    let net = &a.w.net;
+    assert!(net.stub_moves().iter().all(|&(p, q)| [p, q].iter().all(|&x| net.edge_tracks[path_edge(x) as usize] >= 2 || net.is_crossover_single(path_edge(x)))));
+}
+
+/// Test 14: a station between the crossover and the terminus breaks the corridor: the stub turns at that station, never
+/// at the terminus beyond it.
+#[test]
+fn t5415_stub_stops_at_corridor_break() {
+    let mut a = double(4000.0, false);
+    station(&mut a, 800.0, "W");
+    let m = station(&mut a, 2800.0, "M");
+    let es = station(&mut a, 3000.0, "E");
+    draw_xo(&mut a, 2400.0, -2.0, 2250.0, 2.0);
+    let net = &a.w.net;
+    let turns_at = |n: u32| net.stub_moves().iter().any(|&(p, q)| net.path_nodes(p).1 == n && net.turns_back(p, q));
+    assert!(turns_at(m) && !turns_at(es));
+}
+
+/// With no turnback at E, existing track has no cycle; a candidate behind E's platform is laid, and once refused
+/// (`Candidates::disabled`) it never is.
+#[test]
+fn t5415_candidates_disabled_are_not_laid() {
+    let mut a = double(4000.0, false);
+    let (w, es) = (station(&mut a, 800.0, "W"), station(&mut a, 3000.0, "E"));
+    draw_xo(&mut a, 1000.0, 2.0, 1150.0, -2.0);
+    assert!(cycle(&a, &[w, es], false).is_none(), "nowhere to turn at E on existing track");
+    let cy = cycle(&a, &[w, es], true).expect("a candidate at E");
+    assert_eq!(cy.laid.len(), 1, "{cy:?}");
+    let back: Vec<u32> = vec![es, w];
+    let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 } };
+    let mut off = Candidates { disabled: cy.laid.clone() };
+    let again = a.w.net.route_cycle(&c, Some(&mut off));
+    assert!(again.is_none_or(|x| !x.laid.contains(&cy.laid[0])));
+}

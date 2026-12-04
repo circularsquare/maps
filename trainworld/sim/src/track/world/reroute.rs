@@ -426,8 +426,8 @@ impl TrackWorld {
         if cand_cont {
             return false;
         }
-        if !kept.path.iter().all(|&p| net.track_of(p).is_some() && net.open_to(p, rules.line))
-            || !kept.path.windows(2).all(|w| net.move_ok(w[0], w[1]) || net.turn_ok(w[0], w[1]))
+        if !kept.path.iter().all(|&p| net.entry_track(p).is_some() && net.open_to(p, rules.line))
+            || !kept.path.windows(2).all(|w| net.move_ok(w[0], w[1]) || net.turn_ok(w[0], w[1]) || net.stub_move_ok(w[0], w[1]))
         {
             return false;
         }

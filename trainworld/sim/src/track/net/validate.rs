@@ -302,9 +302,10 @@ impl Network {
     }
 
     /// Whether a train runs from path entry `a` into `b` at the node between them: a move or turn move its table
-    /// holds (turns only at a station or a bare track end, T-797). Every step of a line's cycle is one.
+    /// holds (turns only at a station or a bare track end, T-797), or a stub turn's (T-5415). Every step of a line's
+    /// cycle is one.
     pub fn steps_on(&self, a: PathEntry, b: PathEntry) -> bool {
-        self.path_nodes(a).1 == self.path_nodes(b).0 && self.arrive_side(a).is_some() && (self.move_ok(a, b) || self.turn_ok(a, b))
+        self.path_nodes(a).1 == self.path_nodes(b).0 && self.arrive_side(a).is_some() && (self.move_ok(a, b) || self.turn_ok(a, b) || self.stub_move_ok(a, b))
     }
 
     /// `check_line` for a rail line's stops and path not yet on a line (`once`: it runs its path once

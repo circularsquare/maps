@@ -15,7 +15,7 @@
 use super::gap_pass::Hypo;
 use super::moves::{self, Move, MoveKind, MAX_MOVE_S};
 use super::service::move_dep;
-use super::timing::TURN_MIN_S;
+use super::params::TURN_MIN_S;
 use super::net::LoopKind;
 use super::params::WEEKDAYS;
 use std::collections::BTreeMap;

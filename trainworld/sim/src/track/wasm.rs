@@ -509,6 +509,8 @@ mod related;
 mod move_plan;
 #[cfg(test)]
 mod move_plan_tests;
+#[cfg(test)]
+pub(crate) mod stubturn_tests;
 mod bus;
 mod keeps;
 mod ferry;

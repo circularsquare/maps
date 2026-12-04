@@ -64,6 +64,7 @@ impl Network {
             node_ports: vec![],
             dg: Default::default(),
             dedges: Default::default(),
+            stubs: Default::default(),
             node_heading: vec![],
             node_free: vec![],
             edge_alive: vec![],

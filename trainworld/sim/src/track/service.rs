@@ -289,7 +289,7 @@ impl LineSvc {
     }
     /// `trip_len` for a trip with variant `var`: a train that ran its own timetable still takes
     /// its next departure as the slot's would, standing less at the end where it waited longer on
-    /// the way, down to `timing::TURN_MIN_S` (T-3346 stage 2); with the end's `end_wait` on
+    /// the way, down to `params::TURN_MIN_S` (T-3346 stage 2); with the end's `end_wait` on
     /// (snapped to whole headways at the current rate so a stand kept slightly over by T-4442
     /// never pushes a `var == 0` train past its next departure when `split == 0`).
     pub fn trip_len_var(&self, net: &Network, line: u32, run: usize, level: usize, var: u8) -> f64 {
@@ -305,7 +305,7 @@ impl LineSvc {
         if var == 0 {
             return mean;
         }
-        let stand = self.close_stand(net, line).min(super::timing::TURN_MIN_S);
+        let stand = self.close_stand(net, line).min(super::params::TURN_MIN_S);
         mean.max(self.prof_of(run, level, var).duration + stand)
     }
     /// `round_trip_of` at slot `lev`, with its ends' `end_wait`.
@@ -819,7 +819,7 @@ impl Service {
                         // a train moved later stands less at the far end, down to `TURN_MIN_S`; moved earlier it stands longer and is
                         // ready when it was
                         let ready = draw - moved + len;
-                        let stand = ls.close_stand(net, l as u32).min(super::timing::TURN_MIN_S);
+                        let stand = ls.close_stand(net, l as u32).min(super::params::TURN_MIN_S);
                         (ready.max(draw + ls.prof_of(r, lev as usize, var).duration + stand), ready)
                     };
                     out.push(Trip { line: l as u32, run: r as u8, level: lev, dep: d, draw, end, hw, next: None, var, moved: moved as f32, ready });

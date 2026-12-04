@@ -154,7 +154,7 @@ impl Aim {
             }
             return self.lead.is_none();
         }
-        let Some(place) = net.track_of(p).and_then(|tr| net.arrive_place(self.to, side, tr)).filter(|x| s.contains(x)) else { return false };
+        let Some(place) = net.entry_track(p).and_then(|tr| net.arrive_place(self.to, side, tr)).filter(|x| s.contains(x)) else { return false };
         if !self.cands.iter().any(|c| (c.1, c.2) == (side, place)) {
             self.cands.push((t, side, place, p.raw()));
         }
@@ -331,7 +331,7 @@ impl Network {
                 self.leave_side(path[0]).and_then(|side| Some((side, self.platform_place(s, self.first_stop_point(s, path[0])?.platform)?)))
             } else {
                 let pin = sn.arr[k - 1];
-                self.arrive_side(pin).and_then(|side| Some((side, self.arrive_place(s, side, self.track_of(pin)?)?)))
+                self.arrive_side(pin).and_then(|side| Some((side, self.arrive_place(s, side, self.entry_track(pin)?)?)))
             };
             if let Some((side, place)) = got {
                 if !out.iter().any(|x| (x.0, x.1) == (s, side)) {
@@ -372,7 +372,7 @@ impl Network {
         path.iter().filter(|&&p| self.path_nodes(p).1 == s).all(|&p| {
             let Some(side) = self.arrive_side(p) else { return true };
             let Some(want) = picks[side as usize].filter(|w| self.side_places(s, side).contains(w)) else { return true };
-            self.track_of(p).and_then(|t| self.arrive_place(s, side, t)) == Some(want)
+            self.entry_track(p).and_then(|t| self.arrive_place(s, side, t)) == Some(want)
         })
     }
 
@@ -395,7 +395,7 @@ impl Network {
             let Some(side) = pin.map_or_else(|| self.leave_side(path[0]), |p| self.arrive_side(p)) else { return false };
             let stands = match pin {
                 None => self.first_stop_point(s, path[0]).is_some(),
-                Some(p) => self.track_of(p).is_some_and(|t| self.arrive_place(s, side, t).is_some()),
+                Some(p) => self.entry_track(p).is_some_and(|t| self.arrive_place(s, side, t).is_some()),
             };
             !stands && !self.side_places(s, side).is_empty()
         }).map(|(&s, _)| s).collect()

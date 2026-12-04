@@ -207,6 +207,7 @@ impl Network {
                 refit.push(e);
             }
         }
+        self.compile_stub_turns();
         // (an anchor's piece is recut when it is touched: its parts and the moves at its cuts are new)
         let mut moved: Vec<u32> = t.edges.iter().chain(&refit).chain(&d.ways).chain(&recut).copied().collect();
         for (&n, (before, built)) in &seen {

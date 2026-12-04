@@ -455,7 +455,7 @@ impl Network {
     /// gone, or the track laid again another way); None where it runs, or no track of its piece runs that way.
     pub fn rekeyed(&self, p: PathEntry) -> Option<PathEntry> {
         let e = path_edge(p);
-        if !self.edge_ok(e) || self.track_of(p).is_some() {
+        if !self.edge_ok(e) || self.entry_track(p).is_some() {
             return None;
         }
         // T-4770 (T-4758 b9): first the partner of the track it names, which runs its way where the side switch turned
@@ -926,7 +926,7 @@ impl Network {
     /// The entries a train arriving on path entry `p` may run on into through its node without turning back (the
     /// node's moves from its track end), with the index of the piece end each leaves by.
     pub fn moves_from(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize)> + '_ {
-        self.entry_d(p).into_iter().flat_map(move |d| self.table_from(p, d, false).chain(self.cut_from(p, d, false))).map(|(q, k, _)| (q, k))
+        self.table_d(p).into_iter().flat_map(move |d| self.table_from(p, d, false).chain(self.cut_from(p, d, false))).map(|(q, k, _)| (q, k))
     }
 
     /// T-3972: the tracks a train on track `t` of piece `e`, running a to b (`dir` 0) or back, runs on to at the node
@@ -1077,7 +1077,7 @@ impl Network {
 
     /// The entries a train arriving on path entry `p` may turn back onto at its node (the node's turn moves).
     pub fn turns_from(&self, p: PathEntry) -> impl Iterator<Item = (PathEntry, usize)> + '_ {
-        self.entry_d(p).into_iter().flat_map(move |d| self.table_from(p, d, true).chain(self.cut_from(p, d, true))).map(|(q, k, _)| (q, k))
+        self.table_d(p).into_iter().flat_map(move |d| self.table_from(p, d, true).chain(self.cut_from(p, d, true))).map(|(q, k, _)| (q, k))
     }
 
     /// `moves_from` (`turns`: `turns_from`) for entry `p` on derived edge `d` arriving at a piece's end: the node's
@@ -1105,7 +1105,7 @@ impl Network {
     /// badges never see them; the piece end index is `usize::MAX`. Nothing where `p` does not end at a cut.
     pub(super) fn cut_from(&self, p: PathEntry, d: u32, turns: bool) -> Vec<(PathEntry, usize, u32)> {
         let mut out = vec![];
-        if !self.at_cut(p) {
+        if !self.at_cut(p) || self.track_of(p).is_none() {
             return out;
         }
         let (_e, k, dir) = (path_edge(p), path_part(p), path_dir(p));

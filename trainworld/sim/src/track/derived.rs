@@ -184,7 +184,7 @@ impl Network {
 
     /// The cuts of piece `e` (`recut`), in chainage order: (piece, chainage, node).
     #[inline]
-    fn cuts_of(&self, e: u32) -> &[(u32, f64, u32)] {
+    pub(crate) fn cuts_of(&self, e: u32) -> &[(u32, f64, u32)] {
         let c = &self.dedges.cuts;
         let i = c.partition_point(|x| x.0 < e);
         let j = i + c[i..].partition_point(|x| x.0 == e);
@@ -337,11 +337,11 @@ impl Network {
         with_part(self.d_pentry(x), self.part(x.edge()).map_or(0, |p| p.index))
     }
 
-    /// The derived entry path entry `p` names: its track's part (the whole track where it is not cut). An entry no
-    /// track runs its way takes its piece's first track, as capacity's keys always did. None where there is no such
-    /// track or part.
+    /// The derived entry path entry `p` names: its track's part (the whole track where it is not cut; a stub turn's leg
+    /// on its own track, `entry_track`). An entry no track runs its way takes its piece's first track, as capacity's
+    /// keys always did. None where there is no such track or part.
     pub fn d_entry(&self, p: PathEntry) -> Option<DEntry> {
-        let t = self.track_of(p).or_else(|| self.piece_tracks(path_edge(p)).next())?;
+        let t = self.entry_track(p).or_else(|| self.piece_tracks(path_edge(p)).next())?;
         let k = path_part(p);
         let d = match self.dedges.chains.get(t.0 as usize).filter(|c| !c.is_empty()) {
             Some(c) => *c.get(k as usize)?,
@@ -368,8 +368,15 @@ impl Network {
         }
     }
 
-    /// The derived edge path entry `p` runs on: its part of the track it names, where that track runs its way.
+    /// The derived edge path entry `p` runs on: its part of the track it names, where that track runs its way or `p` is
+    /// a stub turn's leg (`entry_track`).
     pub fn entry_d(&self, p: PathEntry) -> Option<u32> {
+        self.entry_track(p).and_then(|t| self.d_of(t, path_part(p)))
+    }
+
+    /// `entry_d` where the track runs `p`'s way (`track_of`): what the node tables lead on from. A stub turn's leg leads
+    /// on only by its own moves (`stub_from`).
+    pub(super) fn table_d(&self, p: PathEntry) -> Option<u32> {
         self.track_of(p).and_then(|t| self.d_of(t, path_part(p)))
     }
 

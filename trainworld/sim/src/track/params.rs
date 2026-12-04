@@ -582,6 +582,15 @@ pub const CONFLICT_S: f64 = 120.0;
 /// a longer route, `order_cost`), so a route without one wins unless it is much longer (T-797).
 pub const REVERSAL_SEARCH_S: f64 = 600.0;
 pub const REVERSAL_INSERT_M: f64 = 5000.0;
+/// The least a train stands at its last stop when its own timetable ran longer than the slot's (s): it takes its next
+/// departure as the slot's train would where this allows. Also the full-cycle search's cost of reversing where the line
+/// does not stop (a bare or tail end) and, with the dwell, at a stop partway (T-5415).
+pub const TURN_MIN_S: f64 = 60.0;
+/// T-5415: what an unbuilt crossover costs the full-cycle search on top of its running time, once however often the
+/// cycle crosses it (s): an existing turnback wins every tie, and every near-tie inside this.
+pub const XO_TIE_S: f64 = 20.0;
+/// T-5415: the most states one full-cycle search settles before it returns the best cycle found so far.
+pub const CYCLE_SETTLE_MAX: usize = 200_000;
 /// How far short of a bare track end a reversing train's tail stops, m (T-797 B3).
 pub const BARE_END_CLEAR_M: f64 = 20.0;
 pub const KINGMAN_C0: f64 = 0.2;

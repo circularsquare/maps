@@ -145,7 +145,7 @@ fn build_run(net: &Network, l: u32, on: &Served, rev: bool, train_len: f64, dwel
                 if !net.by_track(start_node) && net.one_side(start_node).is_none() {
                     return true;
                 }
-                let t = net.track_of(p).unwrap_or(TrackId(u32::MAX));
+                let t = net.entry_track(p).unwrap_or(TrackId(u32::MAX));
                 net.stop_point_as(start_node, leave_side, t, on.running).is_some()
             };
             if let Some(k) = (1..next_idx).find(|&k| {

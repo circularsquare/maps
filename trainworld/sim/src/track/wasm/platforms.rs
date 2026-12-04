@@ -359,7 +359,7 @@ impl TrackApi {
                 let (from, to) = net.path_nodes(pe);
                 if net.node_ok(to) && net.is_station(to) {
                     if net.by_track(to) {
-                        if let (Some(side), Some(tr)) = (net.arrive_side(pe), net.track_of(pe)) {
+                        if let (Some(side), Some(tr)) = (net.arrive_side(pe), net.entry_track(pe)) {
                             if side < 2 {
                                 if let Some(place) = net.arrive_place(to, side, tr) {
                                     push(to, side, place, vis);
@@ -377,7 +377,7 @@ impl TrackApi {
                         if dir < 2 && net.station_places(from).contains(&key) {
                             push(from, dir, key, vis);
                         }
-                    } else if let (Some(leave), Some(tr)) = (net.leave_side(pe), net.track_of(pe)) {
+                    } else if let (Some(leave), Some(tr)) = (net.leave_side(pe), net.entry_track(pe)) {
                         let side = 1 - leave;
                         if side < 2 {
                             if let Some(place) = net.arrive_place(from, side, tr) {

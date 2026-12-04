@@ -1243,6 +1243,8 @@ pub struct Network {
     pub dg: Compiled,
     /// Derived: the derived edges runs read where a track is cut inside its piece (`derived.rs`).
     pub dedges: super::derived::DerivedEdges,
+    /// Derived: the stub turns, reversing on one-way multi-track down to the next crossover (`stubturn.rs`, T-5415).
+    pub stubs: super::stubturn::StubTurns,
     /// Derived: the track heading through the node.
     pub node_heading: Vec<f64>,
     node_free: Vec<u32>,
@@ -1755,6 +1757,8 @@ mod paths;
 pub mod conns;
 mod corridor;
 pub use corridor::{Run, Through, Win};
+mod cycle;
+pub use cycle::{Candidate, Candidates, Cycle, CycleRuns, TurnCosts};
 mod spread;
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
