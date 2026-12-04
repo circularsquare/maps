@@ -267,3 +267,65 @@ fn t3961_count() {
         eprintln!("COUNT {name}: total and built cost {cost:?} -> {cost_now:?}, upkeep {upkeep:?} -> {upkeep_now:?}");
     }
 }
+
+/// T-5427: a station on the joint of two eased pieces, whichever ways they were drawn (`flip`, `before`), joins them
+/// with each track's stored profile kept along the joined piece; where the joined records would not fit on one piece
+/// (`lateral::MAX_RECS`) the station stays a node, as `unjoin_near` leaves such a joint.
+#[test]
+fn t5427_eased_pieces_merge_with_their_profiles() {
+    use super::super::super::lateral::{ease_sum, Shape, TrackEase, MAX_RECS};
+    use super::super::super::tracks::Tracks;
+    for (rev_a, rev_b) in COMBOS {
+        for per in [MAX_RECS / 2, MAX_RECS / 2 + 1] {
+            let what = format!("rev_a {rev_a} rev_b {rev_b}, {per} records a track on each");
+            let mut w = world();
+            let p0 = node(&mut w, 0.0, 0.0, 0);
+            let m = node(&mut w, 3000.0, 0.0, 0);
+            let p1 = node(&mut w, 6000.0, 0.0, 0);
+            let a = if rev_a { edge(&mut w, m, p0, &[], 0) } else { edge(&mut w, p0, m, &[], 0) }.unwrap();
+            let b = if rev_b { edge(&mut w, p1, m, &[], 0) } else { edge(&mut w, m, p1, &[], 0) }.unwrap();
+            // distinct records on every track of each piece, so none merge at the joint
+            for (q, sign) in [(a, 1.0), (b, -1.0)] {
+                let mut d = w.net.edge_data(q).unwrap();
+                let eases: Vec<TrackEase> = d.tracks.recs().iter().flat_map(|r| {
+                    (0..per).map(move |i| {
+                        let x = 100.0 + 300.0 * i as f64;
+                        TrackEase::from_m(r.key, [sign * 0.01 * (i + 1) as f64, 0.02 * (r.key as f64 + 1.0)], [x, x + 2500.0], [50.0, 80.0], Shape::of(2))
+                    })
+                }).collect();
+                d.tracks.set_eases(eases.clone());
+                w.apply(Op::Edge { id: q, data: Some(d) }).unwrap();
+                assert_eq!(w.net.edge_recs[q as usize].eases(), &eases[..], "{what}: stored as given");
+            }
+            for n in [p0, m, p1] {
+                station(&mut w, n, 200);
+            }
+            w.reload();
+            let got = station_merge_within(&w.net, m, MERGE_TOL_M, &line_pins(&w.net));
+            if 2 * per > MAX_RECS {
+                assert_eq!(got.map(|_| ()), Err(Unmerged::Unlike), "{what}");
+                continue;
+            }
+            let mg = got.unwrap_or_else(|e| panic!("{what}: {e:?}"));
+            assert_eq!(mg.flip, rev_a != rev_b, "{what}: the pieces meet head to head or tail to tail");
+            let (kd, gd) = (w.net.edge_data(mg.keep).unwrap(), w.net.edge_data(mg.gone).unwrap());
+            let (lk, lg) = (w.net.edge_len[mg.keep as usize], w.net.edge_len[mg.gone as usize]);
+            let at = |t: &Tracks, slot: usize, s: f64| ease_sum(t.eases(), t.recs()[slot].key, s);
+            for slot in 0..2 {
+                for k in 0..120 {
+                    let s = (k as f64 + 0.5) * (lk + lg) / 120.0;
+                    let (keep_from, gone_from) = if mg.before { (lg, 0.0) } else { (0.0, lk) };
+                    let want = if (keep_from..keep_from + lk).contains(&s) {
+                        at(&kd.tracks, slot, s - keep_from)
+                    } else if mg.flip {
+                        -at(&gd.tracks, 1 - slot, lg - (s - gone_from))
+                    } else {
+                        at(&gd.tracks, slot, s - gone_from)
+                    };
+                    let had = at(&mg.joined.tracks, slot, s);
+                    assert!((had - want).abs() < 1e-3, "{what}: slot {slot} at {s:.1}: joined {had} vs the piece's {want}");
+                }
+            }
+        }
+    }
+}

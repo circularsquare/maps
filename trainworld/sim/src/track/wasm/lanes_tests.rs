@@ -1115,21 +1115,44 @@ fn t5418_t5413_unrelated_stay_apart() {
 }
 
 /// T-5418: a station placed across the joints a deleted crossover left on a double is placed, with no
-/// `PlatformJoint`, whether or not the leftover joints can be joined away.
+/// `PlatformJoint`; the leftover joints (eased by the split records, T-5427) are joined away, so the station is the
+/// one an unsplit twin gets.
 #[test]
 fn t5418_station_across_leftover_split() {
-    let mut a = api(true);
-    assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-    let e = edge_at(&a, 1000.0, 0.0);
-    assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+    let double = || {
+        let mut a = api(true);
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(4000.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+        let e = edge_at(&a, 1000.0, 0.0);
+        assert_eq!(a.set_tracks_way(&[e, e], &[0, 1], &[3, 3]), 0, "{}", a.issues());
+        (a, e)
+    };
+    let station = |a: &mut TrackApi| {
+        let m = edge_at(a, 1600.0, 0.0);
+        assert_eq!(a.add_station(2, m, 1600.0, 0.0, 300, "S".into()), 0, "{}", a.issues());
+        assert!(!a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
+        let on = edge_at(a, 1600.0, 0.0);
+        let n = (0..a.w.net.node_count() as u32).find(|&n| a.w.net.node_ok(n) && a.w.net.platform_len(n) > 0).expect("the station");
+        let mut sd = a.w.net.station_data(n).unwrap();
+        for at in sd.at.all_mut() {
+            if let crate::track::net::PlatformAt::On { piece, .. } = at {
+                assert_eq!(*piece, on, "the platform is on the piece under it");
+                *piece = 0;
+            }
+        }
+        (on, sd)
+    };
+    let (mut a, e) = double();
     a.set_route_join(&[1500.0, 2.0, 1700.0, -2.0]);
     assert_eq!(a.add_route(&ends([2.0, e as f64, 1500.0, 2.0, 0.0], [2.0, e as f64, 1700.0, -2.0, 0.0]), &[], 1, false), 0, "{}", a.issues());
     let single = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 1).unwrap();
     assert_eq!(a.delete_edge(single), 0, "{}", a.issues());
-    let m = edge_at(&a, 1600.0, 0.0);
     assert_eq!(lane_offs(&a, 1600.0, 0.0, 300.0).len(), 2);
-    assert_eq!(a.add_station(2, m, 1600.0, 0.0, 300, "S".into()), 0, "{}", a.issues());
-    assert!(!a.issue_kinds().contains("PlatformJoint"), "{}", a.issue_kinds());
+    let (on, got) = station(&mut a);
+    for x in [1500.0, 1700.0] {
+        assert_eq!(edge_at(&a, x, 0.0), on, "the leftover joint at {x} is joined away");
+    }
+    let (mut twin, _) = double();
+    assert_eq!(got, station(&mut twin).1, "the station equals the unsplit twin's");
 }
 
 /// T-5418: an inline node whose halves cannot be joined (here they differ in speed limit) does not refuse a platform

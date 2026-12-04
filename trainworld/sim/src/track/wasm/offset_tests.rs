@@ -1928,10 +1928,22 @@ fn t5399_spread_double_to_spread_double_invariant() {
 
 /// T-5418b: a network for the split properties: 0 a 12 m double tapering to 4 m (stored linear records), 1 a single
 /// easing off the end of a double (`drawn_at` alone, nothing stored), 2 a shallow ~400 m single held off a double
-/// beside it, 3 a 4-track piece under a spread station. Returns the piece the case is about.
+/// beside it, 3 a 4-track piece under a spread station, 4 a single easing off the end of a double into a 150 m curve.
+/// Returns the piece the case is about.
 fn t5418_scene(kind: usize) -> (TrackApi, u32) {
     let mut a = api();
     let e = match kind {
+        1 | 4 => {
+            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
+            let dbl = a.route_pieces[0];
+            let j = node_near(&a, 300.0, 0.0);
+            a.set_route_pick(&[dbl as f64, 0.0, 300.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
+            let (to, pis) = if kind == 1 { (free(600.0, 0.0), vec![]) } else { (free(560.0, 260.0), vec![420.0, 0.0, 150.0, 0.0]) };
+            assert_eq!(a.add_route(&ends(at_node(&a, j), to), &pis, 1, false), 0, "{}", a.issues());
+            let sgl = a.route_pieces[0];
+            t5418_side_joined(&mut a, sgl, j, crate::track::tracks::Join::Left);
+            sgl
+        }
         0 => {
             a.set_track_spacing(12.0);
             assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
@@ -1939,16 +1951,6 @@ fn t5418_scene(kind: usize) -> (TrackApi, u32) {
             a.set_track_spacing(4.0);
             assert_eq!(a.add_route(&ends(at_node(&a, j), free(420.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
             a.route_pieces[0]
-        }
-        1 => {
-            assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(300.0, 0.0)), &[], 2, false), 0, "{}", a.issues());
-            let dbl = a.route_pieces[0];
-            let j = node_near(&a, 300.0, 0.0);
-            a.set_route_pick(&[dbl as f64, 0.0, 300.0, -1.0, -1.0, -1.0, f64::NAN, -1.0]);
-            assert_eq!(a.add_route(&ends(at_node(&a, j), free(600.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
-            let sgl = a.route_pieces[0];
-            t5418_side_joined(&mut a, sgl, j, crate::track::tracks::Join::Left);
-            sgl
         }
         2 => {
             // a single leaving the middle of a double, its end joined to the south track (right, looking out along it as it
@@ -2048,6 +2050,139 @@ fn t5418_split_join_never_moves_rails() {
         }
         assert_eq!(t5418_records(&a), recs0, "case {case}: undo restores the records bitwise");
         assert_rails_kept(&format!("case {case}: undo"), &a.w.net, &snap0, 1.0);
+    }
+}
+
+/// Piece `e` drawn the other way (one edit): its ends and PIs swapped, its tracks seen from the other end and their
+/// records flipped (`TrackEase::flipped`), so no rail moves.
+fn t5427_reverse(a: &mut TrackApi, e: u32) {
+    let len = a.w.net.edge_len[e as usize];
+    let mut d = a.w.net.edge_data(e).unwrap();
+    let eases: Vec<_> = d.tracks.eases().iter().map(|r| r.flipped(len)).collect();
+    d.pis.reverse();
+    std::mem::swap(&mut d.a, &mut d.b);
+    d.tracks = d.tracks.reversed();
+    d.tracks.set_eases(eases);
+    assert_eq!(a.run(Op::Edge { id: e, data: Some(d) }), 0, "{}", a.issues());
+}
+
+/// T-5427 property: a split is undone by a join. On every `t5418_scene` (tapered double, eased single, held single,
+/// spread 4-track piece, eased single into a curve), after 1-3 splits at random chainage and some halves drawn the other
+/// way, every joint a split made is joinable whatever records its halves store and whichever ways they run; the joins
+/// (`unjoin_near`, one joint at a time or the whole run in one call) give the network its pieces again, every earlier
+/// rail sample within 1 mm of a rail, no piece storing more records than it drew before; undoing the joins restores
+/// every record bitwise and redoing them gives the joined records again.
+#[test]
+fn t5427_eased_split_then_join_is_the_piece() {
+    let mut seed = 0x5427u64;
+    let mut rnd = move || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) as f64 / (1u64 << 31) as f64
+    };
+    let live = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e)).collect::<Vec<u32>>();
+    let ending_at = |a: &TrackApi, n: u32| live(a).into_iter().find_map(|e| (0..2).find(|&k| a.w.net.end_node(e, k) == n).map(|k| (e, k as usize)));
+    let (mut eased_joins, mut flipped_joins, mut runs_joined) = (0, 0, 0);
+    for case in 0..40 {
+        let kind = case % 5;
+        let (mut a, focus) = t5418_scene(kind);
+        let (pieces, snap) = (live(&a).len(), snapshot_rails(&a.w.net, 2.0));
+        let drawn: usize = live(&a).iter().map(|&e| a.w.net.effective_eases(e, a.w.net.edge_len[e as usize]).len()).sum();
+        let (nodes0, edges0) = ((0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n)).collect::<Vec<u32>>(), live(&a));
+        for step in 0..1 + (rnd() * 3.0) as usize {
+            let long: Vec<u32> = live(&a).into_iter().filter(|&e| a.w.net.edge_len[e as usize] > 6.0).collect();
+            let e = if step % 2 == 0 && a.w.net.edge_ok(focus) { focus } else { long[(rnd() * long.len() as f64) as usize % long.len()] };
+            let s = 2.0 + rnd() * (a.w.net.edge_len[e as usize] - 4.0);
+            // (a split refused, as one too near a node, leaves nothing to join)
+            t5418_split(&mut a, e, s);
+        }
+        let label = format!("case {case} (scene {kind})");
+        // halves the splits made, drawn the other way (none by a platform, whose sides go by the piece's direction)
+        let net = &a.w.net;
+        let clear = |e: u32| net.anchors_on(e).next().is_none() && (0..2).all(|k| net.platform_len(net.end_node(e, k)) == 0);
+        let turn: Vec<u32> = live(&a).into_iter().filter(|&e| !edges0.contains(&e) && clear(e)).filter(|_| rnd() < 0.5).collect();
+        for e in turn {
+            t5427_reverse(&mut a, e);
+        }
+        assert_rails_kept(&format!("{label}: halves turned"), &a.w.net, &snap, 1.0);
+        let joints = |a: &TrackApi| (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.node_ok(n) && !nodes0.contains(&n)).collect::<Vec<u32>>();
+        let (split_recs, split_snap) = (t5418_records(&a), snapshot_rails(&a.w.net, 2.0));
+        let mut edits = 0;
+        // every other case joins a whole run of joints in one call, reaching past all of them from a piece's middle
+        if case % 2 == 1 {
+            if let Some((e, _)) = joints(&a).first().and_then(|&n| ending_at(&a, n)) {
+                let before = joints(&a).len();
+                let (ops, _) = a.unjoin_near(e, a.w.net.edge_len[e as usize] / 2.0, 1e6).unwrap_or_else(|| panic!("{label}: the run joins"));
+                assert_eq!(a.run(Op::Batch(ops)), 0, "{label}: {}", a.issues());
+                edits += 1;
+                runs_joined += usize::from(before - joints(&a).len() > 1);
+                assert!(nodes0.iter().all(|&n| a.w.net.node_ok(n)), "{label}: a run joins only the joints the splits made");
+            }
+        }
+        for n in joints(&a) {
+            let (e, end) = ending_at(&a, n).expect("a piece ends at the joint");
+            let net = &a.w.net;
+            let (o, which) = net.joint_joinable(e, end).unwrap_or_else(|| panic!("{label}: the split joint {n} is joinable"));
+            eased_joins += usize::from(!net.edge_recs[e as usize].eases().is_empty() || !net.edge_recs[o as usize].eases().is_empty());
+            flipped_joins += usize::from(end == which as usize);
+            let s = if end == 0 { 0.0 } else { net.edge_len[e as usize] };
+            let (ops, _) = a.unjoin_near(e, s, 0.01).unwrap_or_else(|| panic!("{label}: joint {n} joins"));
+            assert_eq!(a.run(Op::Batch(ops)), 0, "{label}: {}", a.issues());
+            edits += 1;
+        }
+        let joined = format!("{label} joined back");
+        assert_eq!(live(&a).len(), pieces, "{joined}: the pieces are those before the splits");
+        assert_rails_kept(&joined, &a.w.net, &snap, 1.0);
+        let stored: usize = live(&a).iter().map(|&e| a.w.net.edge_recs[e as usize].eases().len()).sum();
+        assert!(stored <= drawn, "{joined}: {stored} records stored, {drawn} drawn before");
+        let joined_recs = t5418_records(&a);
+        for _ in 0..edits {
+            assert_eq!(a.undo(), 0, "{}", a.issues());
+        }
+        assert_eq!(t5418_records(&a), split_recs, "{label}: undoing the joins restores the records bitwise");
+        assert_rails_kept(&format!("{label}: joins undone"), &a.w.net, &split_snap, 1.0);
+        for _ in 0..edits {
+            assert_eq!(a.redo(), 0, "{}", a.issues());
+        }
+        assert_eq!(t5418_records(&a), joined_recs, "{label}: redoing the joins gives the joined records");
+    }
+    assert!(eased_joins > 0 && flipped_joins > 0 && runs_joined > 0, "joins across eased halves {eased_joins}, head to head {flipped_joins}, runs in one call {runs_joined}");
+}
+
+/// T-5427: a joint whose pieces' records would not fit on one piece (`lateral::MAX_RECS`) is not joinable, so
+/// `unjoin_near` leaves it and a station is still placed across it (no `PlatformJoint`); with one record fewer a track
+/// the joint is joinable and the station joins it away.
+#[test]
+fn t5427_overfull_joint_is_not_joinable() {
+    use crate::track::lateral::{q, Shape, TrackEase, MAX_RECS};
+    for per in [MAX_RECS / 2, MAX_RECS / 2 + 1] {
+        let mut a = api();
+        assert_eq!(a.add_route(&ends(free(0.0, 0.0), free(1000.0, 0.0)), &[], 1, false), 0, "{}", a.issues());
+        let e = a.route_pieces[0];
+        assert_eq!(t5418_split(&mut a, e, 500.0), 0, "{}", a.issues());
+        let halves: Vec<u32> = (0..a.w.net.edge_count() as u32).filter(|&x| a.w.net.edge_ok(x)).collect();
+        assert_eq!(halves.len(), 2);
+        // small distinct bumps in each half's middle, clear of the station and of each other
+        for (k, &h) in halves.iter().enumerate() {
+            let mut d = a.w.net.edge_data(h).unwrap();
+            let key = d.tracks.recs()[0].key;
+            let eases = (0..per).map(|i| {
+                let x = 100.0 + 35.0 * i as f64;
+                TrackEase { win: [q(x), q(x + 30.0)], ..TrackEase::from_m(key, [0.001 * (1 + i + k * per) as f64, 0.0], [x + 10.0, 0.0], [10.0, 0.0], Shape::Smooth) }
+            });
+            d.tracks.set_eases(eases.collect());
+            assert_eq!(a.run(Op::Edge { id: h, data: Some(d) }), 0, "{}", a.issues());
+        }
+        let fits = 2 * per <= MAX_RECS;
+        let n = node_near(&a, 500.0, 0.0);
+        let (h, end) = halves.iter().find_map(|&h| (0..2).find(|&k| a.w.net.end_node(h, k) == n).map(|k| (h, k as usize))).unwrap();
+        assert_eq!(a.w.net.joint_joinable(h, end).is_some(), fits, "{per} records a track on each half");
+        assert_eq!(a.unjoin_near(h, if end == 0 { 0.0 } else { a.w.net.edge_len[h as usize] }, 0.01).is_some(), fits, "{per} records");
+        assert_eq!(a.add_station(2, h, 500.0, 0.0, 100, "S".into()), 0, "{per} records: {}", a.issues());
+        assert!(!a.issue_kinds().contains("PlatformJoint"), "{per} records: {}", a.issue_kinds());
+        // (by place: the station's own nodes may take the joint's id)
+        let net = &a.w.net;
+        let joint = (0..net.node_count() as u32).any(|m| net.node_ok(m) && net.node_ports[m as usize].n == 2 && (net.node_x[m as usize] - 500.0).hypot(net.node_y[m as usize]) < 1.0);
+        assert_eq!(joint, !fits, "{per} records: the joint is joined away only where the records fit");
     }
 }
 

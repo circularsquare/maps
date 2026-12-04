@@ -645,20 +645,10 @@ impl TrackApi {
         Self::concat_part_pis(net, parts)
     }
 
-    /// T-5418b: the stored records of edge `e` (`d`) joined with the pieces in `sides` (`lateral::concat`), each part's
-    /// in the joined edge's chainage and keys.
-    fn joined_eases(&self, e: u32, d: &EdgeData, sides: &[Vec<(u32, u32, EdgeData)>; 2]) -> Vec<crate::track::tracks::TrackEase> {
-        let net = &self.w.net;
-        let order = sides[0].iter().rev().map(|(o, which, od)| (*o, *which == 0, od)).chain([(e, false, d)]).chain(sides[1].iter().map(|(o, which, od)| (*o, *which == 1, od)));
-        let mut start = 0.0;
-        let parts: Vec<crate::track::lateral::Part> = order
-            .map(|(q, flip, od)| {
-                let (len, keys) = (net.edge_len[q as usize], od.tracks.recs().iter().map(|r| (r.key, d.tracks.joined_key(&od.tracks, r.key, flip))).collect());
-                start += len;
-                crate::track::lateral::Part { eases: od.tracks.eases(), len, start: start - len, flip, keys }
-            })
-            .collect();
-        crate::track::lateral::concat(&parts)
+    /// T-5418b: the stored records of edge `e` (`d`) joined with the pieces in `sides` (`Network::joined_eases`).
+    fn joined_eases(&self, e: u32, d: &EdgeData, sides: &[Vec<(u32, u32, EdgeData)>; 2]) -> Option<Vec<crate::track::tracks::TrackEase>> {
+        let order: Vec<_> = sides[0].iter().rev().map(|(o, which, od)| (*o, *which == 0, &od.tracks)).chain([(e, false, &d.tracks)]).chain(sides[1].iter().map(|(o, which, od)| (*o, *which == 1, &od.tracks))).collect();
+        self.w.net.joined_eases(&d.tracks, &order)
     }
 
     /// Whether the joined shape `pis` of edge `e` and the pieces in `sides` has the heights those
@@ -735,10 +725,10 @@ impl TrackApi {
         // T-1917: a ramp is laid within the room of the legs at its two levels, so joined pieces can
         // give it more room and it moves. Pieces join only where heights stay as they are: the
         // outermost piece goes (the side reaching farther first) until they do.
-        let pis = loop {
+        let (pis, eases) = loop {
             let pis = self.joined_pis(&own, &sides);
-            if self.heights_kept(e, &sides, &pis) && crate::track::lateral::fits(&self.joined_eases(e, &d, &sides)) {
-                break pis;
+            if let Some(eases) = self.joined_eases(e, &d, &sides).filter(|_| self.heights_kept(e, &sides, &pis)) {
+                break (pis, eases);
             }
             let far = |k: usize| sides[k].iter().map(|m| net.edge_len[m.0 as usize]).sum::<f64>() + if k == 0 { s } else { len - s };
             let k = if sides[1].is_empty() || (!sides[0].is_empty() && far(0) >= far(1)) { 0 } else { 1 };
@@ -752,7 +742,7 @@ impl TrackApi {
         let b = sides[1].last().map_or(d.b, |m| net.end_node(m.0, 1 - m.1));
         // T-3137: the joined edge's ends are its outer pieces' far ends, each track's by its slot along the joined edge
         let mut tracks = d.tracks.clone();
-        tracks.set_eases(self.joined_eases(e, &d, &sides));
+        tracks.set_eases(eases);
         for (k, side) in sides.iter().enumerate() {
             if let Some(m) = side.last() {
                 let outer = if m.1 as usize == k { m.2.tracks.reversed() } else { m.2.tracks.clone() };

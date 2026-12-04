@@ -24,6 +24,8 @@ pub const OPEN_HI: i32 = i32::MAX;
 pub const OPEN_M: f64 = 1e9;
 /// The most records one track holds (2 per part, 8 parts joined); a join that would need more is refused.
 pub const MAX_RECS: usize = 16;
+/// How far a join may move a rail to put a split ramp back together (`concat`), units: the 1 mm no rail moves by.
+const SEAM_SLIP: f64 = 10.0;
 
 /// Ground metres to stored units.
 #[inline]
@@ -231,8 +233,17 @@ pub fn concat(parts: &[Part]) -> Vec<TrackEase> {
     out.sort_by_key(|r| (r.key, r.win[0]));
     let mut merged: Vec<TrackEase> = Vec::with_capacity(out.len());
     for r in out {
-        // A split's chainage and the halves' measured lengths can round a unit apart, so the halves' ramp positions may too.
-        let near = |m: &TrackEase| (0..2).all(|i| (m.pos[i] as i64 - r.pos[i] as i64).abs() <= 1);
+        // A split cuts at chainage measured on the whole piece and each half is fitted again, so the halves' lengths, and
+        // with them the second half's ramp positions, can be millimetres off (15 mm on a 150 m curve). They are one ramp
+        // while moving both its ends back by the differences moves the rail by no more than `SEAM_SLIP` (a smoothstep's
+        // steepest slope is 1.5 d / len). The merged ramp keeps the first part's positions.
+        let near = |m: &TrackEase| {
+            let moved = |i: usize| {
+                let slip = (m.pos[i] as f64 - r.pos[i] as f64).abs();
+                if slip <= 1.0 || r.d[i] == 0 { 0.0 } else { 1.5 * slip * (r.d[i] as f64).abs() / r.len[i] as f64 }
+            };
+            moved(0) + moved(1) <= SEAM_SLIP
+        };
         match merged.iter_mut().rev().find(|m| m.key == r.key && m.win[1] == r.win[0] && near(m) && TrackEase { win: r.win, pos: r.pos, ..**m } == r) {
             Some(m) => m.win[1] = r.win[1],
             None => merged.push(r),

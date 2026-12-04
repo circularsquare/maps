@@ -229,7 +229,7 @@ pub enum Unmerged {
     /// A piece drawn through its points (T-079), whose PIs are not yet fitted.
     Drawn,
     /// The two pieces differ in what `unjoin_near` joins on: built or off, track count, kind, way, limit, ramp, a
-    /// loose end.
+    /// loose end; or their stored eases would not fit on one piece.
     Unlike,
     /// The two pieces lie in different bundles (or slots of one): a quad's pairs, track drawn beside track.
     Bundle,
@@ -326,7 +326,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if !d.thru.is_empty() || !od.thru.is_empty() {
         return Err(Unmerged::Drawn);
     }
-    // `unjoin_near`'s rule (`alike_across`), `gone` joined at `keep`'s end `end`
+    // `unjoin_near`'s rule (`join_across`), `gone` joined at `keep`'s end `end`
     let flip = end == which;
     let along = if flip { od.tracks.reversed() } else { od.tracks.clone() };
     let planned = |t: &Tracks| t.recs().iter().any(|r| r.planned);
@@ -339,9 +339,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
     if d.tracks.own_ways() || od.tracks.own_ways() {
         return Err(Unmerged::Ways);
     }
-    if !net.alike_across(&d, end as usize, &od, which as usize) || od.sep != d.sep {
-        return Err(Unmerged::Unlike);
-    }
+    let Some(eases) = net.join_across(keep, end as usize, gone, which as usize).filter(|_| od.sep == d.sep) else { return Err(Unmerged::Unlike) };
     let oriented = |e: u32, rev: bool| {
         let mut v = net.edge_vertices(e);
         let mut r = net.fit(&v).radius;
@@ -412,6 +410,7 @@ pub fn station_merge_within(net: &Network, n: u32, tol: f64, pins: &HashSet<u32>
         return Err(Unmerged::Lines);
     }
     let mut joined = d.clone();
+    joined.tracks.set_eases(eases);
     let far = if before { 0 } else { 1 };
     let ends: Vec<_> = along.recs().iter().map(|r| (r.join[far], r.end[far])).collect();
     for (t, o) in joined.tracks.recs_mut().iter_mut().zip(ends) {

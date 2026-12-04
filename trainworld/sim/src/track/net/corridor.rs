@@ -299,12 +299,12 @@ impl Network {
         LANE_GAP_M.max(pitch(a).max(pitch(b)) + LANE_SLACK_M) * k
     }
 
-    /// T-4031..T-4775 (`unjoin_near`'s rule, and the old-save converter's): whether the pieces `d` (its end `end`) and
-    /// `od` (its end `which`), meeting there, are one track in every respect a join keeps: both alike in state, offset
-    /// and count, kind and limit and ramp, running the same ways (T-3094, T-4033, set by the player T-4775), with the
-    /// same tracks in the blueprint (T-4085), purpose (T-3973) and base offsets (T-4727), no track apart at the joint
-    /// (T-4031, T-4067), and no stored ease (T-5401: one record per track cannot be joined; T-5418b).
-    pub fn alike_across(&self, d: &EdgeData, end: usize, od: &EdgeData, which: usize) -> bool {
+    /// T-4031..T-4775: whether the pieces `d` (its end `end`) and `od` (its end `which`), meeting there, are one track in
+    /// every respect a join keeps: both alike in state, offset and count, kind and limit and ramp, running the same ways
+    /// (T-3094, T-4033, set by the player T-4775), with the same tracks in the blueprint (T-4085), purpose (T-3973) and
+    /// base offsets (T-4727), no track apart at the joint (T-4031, T-4067). Stored eases are not compared: a split cuts
+    /// each track's profile and a join concatenates it (`joined_eases`), so eased pieces join as any others do (T-5427).
+    fn alike_across(&self, d: &EdgeData, end: usize, od: &EdgeData, which: usize) -> bool {
         let flip = end == which;
         let (way, own) = (od.tracks.single_way(), d.tracks.single_way());
         let sense = if flip && matches!(way, 1 | 2) { 3 - way } else { way };
@@ -312,16 +312,43 @@ impl Network {
         let per = |t: &Tracks| t.recs().iter().map(|r| (r.planned, r.only, r.set, r.off)).collect::<Vec<_>>();
         let ways = |t: &Tracks| t.ways(self.right_hand);
         let unlike = (od.tracks.n() > 1 && ways(&along) != ways(&d.tracks)) || per(&along) != per(&d.tracks);
-        let eased = !d.tracks.eases().is_empty() || !od.tracks.eases().is_empty();
         let apart = d.tracks.apart_at(end) || od.tracks.apart_at(which);
-        !(unlike || eased || apart || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp)
+        !(unlike || apart || od.built != d.built || od.off != d.off || od.tracks.n() != d.tracks.n() || od.kind != d.kind || sense != own || od.limit != d.limit || od.ramp != d.ramp)
+    }
+
+    /// T-5418b, T-5427: the stored records of pieces joined end to end into one with `keep`'s tracks, `parts` in the
+    /// joined piece's order, each (piece, whether it runs against the joined piece, its tracks): the profiles
+    /// concatenated, so no rail moves. None where a track would hold more records than one piece keeps (`lateral::fits`).
+    pub fn joined_eases(&self, keep: &Tracks, parts: &[(u32, bool, &Tracks)]) -> Option<Vec<crate::track::lateral::TrackEase>> {
+        let mut start = 0.0;
+        let parts: Vec<crate::track::lateral::Part> = parts
+            .iter()
+            .map(|&(q, flip, t)| {
+                let len = self.edge_len[q as usize];
+                start += len;
+                let keys = t.recs().iter().map(|r| (r.key, keep.joined_key(t, r.key, flip))).collect();
+                crate::track::lateral::Part { eases: t.eases(), len, start: start - len, flip, keys }
+            })
+            .collect();
+        Some(crate::track::lateral::concat(&parts)).filter(|e| crate::track::lateral::fits(e))
+    }
+
+    /// T-5427 (`unjoin_near`'s rule for two pieces, and the old-save converter's): the records of piece `o` (its end
+    /// `which`) joined at end `end` of `e` into one with `e`'s tracks, where the two are one track (`alike_across`) and
+    /// those records fit on one piece; None where they cannot be joined.
+    pub fn join_across(&self, e: u32, end: usize, o: u32, which: usize) -> Option<Vec<crate::track::lateral::TrackEase>> {
+        let (d, od) = (self.edge_data(e)?, self.edge_data(o)?);
+        if !self.alike_across(&d, end, &od, which) {
+            return None;
+        }
+        let (mine, theirs) = ((e, false, &d.tracks), (o, end == which, &od.tracks));
+        self.joined_eases(&d.tracks, &if end == 0 { [theirs, mine] } else { [mine, theirs] })
     }
 
     /// T-244, T-1964, T-5418: the piece across inline node `end` of `e` and its end there, where the two can be joined
-    /// into one (`alike_across`); None at any other node.
+    /// into one (`join_across`); None at any other node.
     pub fn joint_joinable(&self, e: u32, end: usize) -> Option<(u32, u32)> {
         let (o, which) = self.inline_other(e, end)?;
-        let (d, od) = (self.edge_data(e)?, self.edge_data(o)?);
-        self.alike_across(&d, end, &od, which).then_some((o, which as u32))
+        self.join_across(e, end, o, which).map(|_| (o, which as u32))
     }
 }
