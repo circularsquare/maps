@@ -15,6 +15,7 @@ struct Place {
     y: f64,
     terminal: bool,
     /// The trip drawn (for messages): run, departure, drawn from, until, seconds into it.
+    #[allow(dead_code)] // read only through `Debug`, in failure messages
     trip: (u8, f64, f64, f64, f64),
 }
 
@@ -90,20 +91,6 @@ fn assert_smooth(w: &mut TrackWorld, t0: f64, t1: f64, edit: f64, what: &str) {
         let gone: Vec<_> = gone.iter().filter(|g| !g.terminal).collect();
         assert!(gone.is_empty(), "{what}: {} train(s) vanished mid-line at +{:.0} s: {gone:?}", gone.len(), t - t0);
         let new: Vec<_> = new.iter().filter(|n| !n.terminal).collect();
-        for n in &new {
-            if std::env::var("T1071_DEBUG").is_ok() {
-                for (k, v) in [(t - STEP_S, &prev), (t, &now)] {
-                    eprintln!("at {k}:");
-                    for p in v.iter().filter(|p| p.line == n.line && (p.x - n.x).hypot(p.y - n.y) < 3000.0) {
-                        eprintln!("  {p:?}");
-                    }
-                }
-                for x in w.svc.trips(&w.net, t - 4000.0, t + 1.0).iter().filter(|x| x.line == n.line && x.run == n.trip.0) {
-                    eprintln!("  trip {x:?}");
-                }
-                eprintln!("eras {:?}", w.svc.eras_of(n.line as usize));
-            }
-        }
         assert!(new.is_empty(), "{what}: {} train(s) appeared mid-line at +{:.0} s: {new:?}", new.len(), t - t0);
         prev = now;
         t += STEP_S;
@@ -150,105 +137,64 @@ fn corridor(n: usize) -> (TrackWorld, Vec<u32>) {
 /// Midday on a weekday, at an odd second.
 const MIDDAY: f64 = 2.0 * 86400.0 + 11.0 * 3600.0 + 417.0;
 
+/// One line's counts edited at each time in turn: from one count to another; on the line's own
+/// local time (Tokyo, Paris: its periods on its own hours, T-309); with the stepper clicked again
+/// and again, so each edit lands while the last one's change is going on; and just before the
+/// evening (20:00) starts.
 #[test]
-fn a_count_change_moves_no_train() {
+fn count_edits_on_one_line_move_no_train() {
+    let mut cases: Vec<(Option<f64>, [u32; 3], Vec<(f64, [u32; 3])>)> = vec![];
     for (from, to) in [(6u32, 9u32), (9, 6), (6, 7), (7, 6), (2, 1), (1, 3), (8, 0), (0, 5)] {
-        let (mut w, ns) = corridor(7);
-        let id = line(&mut w, &ns, [12.0, 6.0, 3.0]);
-        counts(&mut w, id, [from, from, from]);
-        edit_at(&mut w, MIDDAY, &format!("{from} to {to}"), |w| counts(w, id, [to, to, to]));
+        cases.push((None, [from; 3], vec![(MIDDAY, [to; 3])]));
     }
-}
-
-#[test]
-fn a_line_on_another_local_time_changes_smoothly() {
-    // Tokyo, Paris: the line's periods on its own hours (T-309)
     for shift in [14.0 * 3600.0, 6.0 * 3600.0, -3.0 * 3600.0, 5.5 * 3600.0] {
+        cases.push((Some(shift), [6; 3], [9u32, 4, 7].into_iter().enumerate().map(|(k, n)| (MIDDAY + k as f64 * 5000.0, [n; 3])).collect()));
+    }
+    cases.push((None, [6; 3], [7u32, 8, 9, 10, 4, 3, 8].into_iter().enumerate().map(|(k, n)| (MIDDAY + k as f64 * 47.0, [n; 3])).collect()));
+    cases.push((None, [9, 6, 3], vec![(2.0 * 86400.0 + 19.9 * 3600.0, [12, 4, 3])]));
+    for (shift, start, edits) in cases {
         let (mut w, ns) = corridor(7);
         let id = line(&mut w, &ns, [12.0, 6.0, 3.0]);
-        w.svc.lines[id as usize].shift = shift;
-        counts(&mut w, id, [6, 6, 6]);
-        for (k, n) in [9u32, 4, 7].into_iter().enumerate() {
-            edit_at(&mut w, MIDDAY + k as f64 * 5000.0, &format!("shift {shift}, to {n}"), |w| counts(w, id, [n, n, n]));
+        if let Some(s) = shift {
+            w.svc.lines[id as usize].shift = s;
+        }
+        counts(&mut w, id, start);
+        for (at, to) in edits {
+            edit_at(&mut w, at, &format!("shift {shift:?}, from {start:?}, to {to:?} at {at}"), |w| counts(w, id, to));
         }
     }
 }
 
+/// Two lines on shared track, one's counts edited: the other's holds move with it; an express
+/// timetabled with the local it follows moves with the local's count (T-2419); on full track one's
+/// fleet makes or takes the other's room (T-517); an express behind a local, both past what the
+/// track takes, runs much quicker with fewer locals, so a train standing at its terminal at the
+/// edit would have been ready to leave before it (T-2429); and with the express at its fair share
+/// (12.8/h), a train dwelling at its first stop when the local's change shifts its profile is
+/// redrawn standing there, and the train waiting at that terminal must not take it as a departure
+/// (T-3645).
 #[test]
-fn edits_in_quick_succession_move_no_train() {
-    // the stepper clicked again and again: each edit lands while the last one's change is going on
-    let (mut w, ns) = corridor(7);
-    let id = line(&mut w, &ns, [12.0, 6.0, 3.0]);
-    counts(&mut w, id, [6, 6, 6]);
-    let mut now = MIDDAY;
-    for n in [7, 8, 9, 10, 4, 3, 8] {
-        edit_at(&mut w, now, &format!("to {n}"), |w| counts(w, id, [n, n, n]));
-        now += 47.0;
+fn count_edits_on_shared_track_move_no_other_train() {
+    // what, corridor stations, the second line's stops, both lines' rates and counts, then the
+    // edits: hours after midday, which line, its counts
+    type Case = (&'static str, usize, &'static [usize], [[f32; 3]; 2], [[u32; 3]; 2], &'static [(f64, usize, [u32; 3])]);
+    let cases: [Case; 5] = [
+        ("shared", 6, &[1, 2, 3, 4], [[8.0, 6.0, 3.0]; 2], [[2, 4, 4], [3, 3, 3]], &[(0.0, 0, [4, 4, 4]), (3.0, 0, [1, 4, 4])]),
+        ("express behind a local", 7, &[0, 6], [[8.0, 6.0, 3.0]; 2], [[4, 4, 4], [3, 3, 3]], &[(0.0, 0, [7, 4, 4]), (3.0, 0, [2, 4, 4]), (6.0, 1, [5, 3, 3])]),
+        ("full", 5, &[1, 2, 3], [[8.0, 3.0, 1.0]; 2], [[40, 40, 2]; 2], &[(0.0, 0, [3, 40, 2]), (4.0, 0, [2, 40, 2])]),
+        ("following pair, full", 7, &[0, 6], [[8.0, 6.0, 3.0]; 2], [[40, 40, 2]; 2], &[(0.0, 0, [3, 40, 2]), (4.0, 1, [3, 40, 2])]),
+        ("dwelling at its first stop", 7, &[0, 6], [[8.0, 6.0, 3.0], [12.8, 6.0, 3.0]], [[40, 40, 2]; 2], &[(0.0, 0, [3, 40, 2])]),
+    ];
+    for (what, n, second, tph, start, edits) in cases {
+        let (mut w, ns) = corridor(n);
+        let stops: Vec<u32> = second.iter().map(|&i| ns[i]).collect();
+        let ids = [line(&mut w, &ns, tph[0]), line(&mut w, &stops, tph[1])];
+        counts(&mut w, ids[0], start[0]);
+        counts(&mut w, ids[1], start[1]);
+        for &(h, k, to) in edits {
+            edit_at(&mut w, MIDDAY + h * 3600.0, &format!("{what}: line {k} to {to:?}"), |w| counts(w, ids[k], to));
+        }
     }
-}
-
-#[test]
-fn a_change_on_shared_track_moves_no_other_train() {
-    // the other line's holds move with this one's count
-    let (mut w, ns) = corridor(6);
-    let long = line(&mut w, &ns, [8.0, 6.0, 3.0]);
-    let short = line(&mut w, &ns[1..5], [8.0, 6.0, 3.0]);
-    counts(&mut w, long, [2, 4, 4]);
-    counts(&mut w, short, [3, 3, 3]);
-    edit_at(&mut w, MIDDAY, "shared, more", |w| counts(w, long, [4, 4, 4]));
-    edit_at(&mut w, MIDDAY + 3.0 * 3600.0, "shared, fewer", |w| counts(w, long, [1, 4, 4]));
-}
-
-#[test]
-fn a_change_to_a_slower_line_moves_no_train_behind_it() {
-    // T-2419: an express timetabled with the local it follows moves with the local's count
-    let (mut w, ns) = corridor(7);
-    let local = line(&mut w, &ns, [8.0, 6.0, 3.0]);
-    let express = line(&mut w, &[ns[0], ns[6]], [8.0, 6.0, 3.0]);
-    counts(&mut w, local, [4, 4, 4]);
-    counts(&mut w, express, [3, 3, 3]);
-    edit_at(&mut w, MIDDAY, "local, more", |w| counts(w, local, [7, 4, 4]));
-    edit_at(&mut w, MIDDAY + 3.0 * 3600.0, "local, fewer", |w| counts(w, local, [2, 4, 4]));
-    edit_at(&mut w, MIDDAY + 6.0 * 3600.0, "express, more", |w| counts(w, express, [5, 3, 3]));
-}
-
-#[test]
-fn a_change_on_full_track_moves_no_train() {
-    // two lines filling their shared track: one's fleet makes or takes the other's room (T-517)
-    let (mut w, ns) = corridor(5);
-    let long = line(&mut w, &ns, [8.0, 3.0, 1.0]);
-    let short = line(&mut w, &ns[1..4], [8.0, 3.0, 1.0]);
-    counts(&mut w, long, [40, 40, 2]);
-    counts(&mut w, short, [40, 40, 2]);
-    edit_at(&mut w, MIDDAY, "full, fewer", |w| counts(w, long, [3, 40, 2]));
-    edit_at(&mut w, MIDDAY + 4.0 * 3600.0, "full, fewer again", |w| counts(w, long, [2, 40, 2]));
-}
-
-#[test]
-fn a_change_to_a_following_pair_on_full_track_moves_no_train() {
-    // T-2429: an express behind a local, both at 40 trains, more than the track takes. Fewer locals
-    // make the express's run much quicker, so a train standing at its terminal at the edit would
-    // have been ready to leave before it
-    let (mut w, ns) = corridor(7);
-    let local = line(&mut w, &ns, [8.0, 6.0, 3.0]);
-    let express = line(&mut w, &[ns[0], ns[6]], [8.0, 6.0, 3.0]);
-    counts(&mut w, local, [40, 40, 2]);
-    counts(&mut w, express, [40, 40, 2]);
-    edit_at(&mut w, MIDDAY, "local, fewer", |w| counts(w, local, [3, 40, 2]));
-    edit_at(&mut w, MIDDAY + 4.0 * 3600.0, "express, fewer", |w| counts(w, express, [3, 40, 2]));
-}
-
-#[test]
-fn a_change_with_a_train_dwelling_at_its_first_stop_loses_none() {
-    // T-3645: the express at its fair share (12.8/h), not the 8 it starts at. A train dwelling at its
-    // first stop when the local's change shifts its profile is redrawn standing there, and the train
-    // waiting at that terminal must not take it as a departure: one would vanish
-    let (mut w, ns) = corridor(7);
-    let local = line(&mut w, &ns, [8.0, 6.0, 3.0]);
-    let express = line(&mut w, &[ns[0], ns[6]], [12.8, 6.0, 3.0]);
-    counts(&mut w, local, [40, 40, 2]);
-    counts(&mut w, express, [40, 40, 2]);
-    edit_at(&mut w, MIDDAY, "local, fewer", |w| counts(w, local, [3, 40, 2]));
 }
 
 #[test]
@@ -334,16 +280,6 @@ fn a_save_carries_its_settled_rates() {
     }
     assert!(super::save::encode(&old.net).windows(4).any(|x| x == b"LRT1"));
 }
-
-#[test]
-fn a_change_just_before_a_new_level_moves_no_train() {
-    let (mut w, ns) = corridor(7);
-    let id = line(&mut w, &ns, [12.0, 6.0, 3.0]);
-    counts(&mut w, id, [9, 6, 3]);
-    // the evening starts at 20:00
-    edit_at(&mut w, 2.0 * 86400.0 + 19.9 * 3600.0, "before the evening", |w| counts(w, id, [12, 4, 3]));
-}
-
 
 /// T-3313 ("after I raised the train count, every train on the map vanished at its terminal"): a raised count,
 /// within the track's room or far past it, on double track or single, keeps the line running. Two to four

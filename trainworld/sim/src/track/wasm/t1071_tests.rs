@@ -59,8 +59,9 @@ fn a_count_change_with_a_lead_takes_effect_then_and_saves_with_its_eras() {
 }
 
 /// T-1073: an undo or redo of a train count says it is a service edit, and one of a track edit does not.
+/// T-4185: edits made while `join_edit` is on are one undo with the edit before them, and one redo.
 #[test]
-fn undo_and_redo_of_a_count_change_are_service_edits() {
+fn count_undo_is_a_service_edit_and_joined_edits_undo_with_the_first() {
     let (mut a, id) = line_api();
     assert!(!a.step_is_service(true));
     assert_eq!(a.set_train_counts(id, 3, 2, 2), 0, "{}", a.issues());
@@ -70,11 +71,7 @@ fn undo_and_redo_of_a_count_change_are_service_edits() {
     assert!(a.step_is_service(true));
     assert_eq!(a.redo(), 0, "{}", a.issues());
     assert!(a.step_is_service(false));
-}
 
-/// T-4185: edits made while `join_edit` is on are one undo with the edit before them, and one redo.
-#[test]
-fn joined_edits_undo_and_redo_with_the_first() {
     let (mut a, id) = line_api();
     let first = a.new_line_id();
     let stops = a.line_stops(id);
@@ -186,7 +183,8 @@ fn t3521_a_headway_weekend_rounds_down_to_a_minute() {
 
 /// T-3521: a headway line's weekends run the weekend headway, its trains standing at the ends for
 /// the rest, as its weekdays keep theirs; the weekdays are left to the bit. Counts set by hand run
-/// as a count line's.
+/// as a count line's. One whose weekend count is its weekday count (one train) still runs the
+/// weekend headway: 15 minutes at 70% is 21 minutes.
 #[test]
 fn t3521_a_headway_weekend_runs_its_headway() {
     let (mut a, id) = line_api();
@@ -217,12 +215,7 @@ fn t3521_a_headway_weekend_runs_its_headway() {
     assert_eq!(a.set_line_weekend_counts(id, more[0], more[1], more[2]), 0, "{}", a.issues());
     let rest = a.line_tph_rest(id);
     assert!((0..3).all(|lev| rest[lev] > a.w.net.line_tph[id as usize][ROW_SLOT[lev]] * 1.2), "two trains more run more often: {rest:?}");
-}
 
-/// T-3521: a headway line whose weekend count is its weekday count (one train) still runs the
-/// weekend headway: 15 minutes at 70% is 21 minutes.
-#[test]
-fn t3521_a_headway_weekend_on_the_weekday_count() {
     let (mut a, id) = line_api();
     // the first keeps the line's trains (T-752), the second takes the headway's
     assert_eq!(a.set_auto_headway(id, 900, 900, 900), 0, "{}", a.issues());
@@ -278,13 +271,18 @@ fn t3557_a_stepped_weekend_headway_is_run() {
 }
 
 /// The fleet is the most trains a line runs on either kind of day at any level, so more weekend
-/// trains are bought.
+/// trains are bought, and a weekday count lowered below the weekend's frees no trains.
 #[test]
-fn more_weekend_trains_are_bought() {
+fn the_fleet_is_the_most_of_either_kind_of_day() {
     let (mut a, id) = line_api();
     let cars = a.cars_needed();
     assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
     assert_eq!(a.cars_needed(), cars * 3, "six trains on a weekend, two on weekdays");
+    assert_eq!(a.set_train_counts(id, 1, 1, 1), 0, "{}", a.issues());
+    assert_eq!(a.cars_needed(), cars * 3, "a weekday cut keeps the weekend's six trains");
+    assert_eq!(a.set_line_weekend_counts(id, 1, 1, 1), 0, "{}", a.issues());
+    assert_eq!(a.cars_needed(), cars / 2, "one train every day");
+    let (mut a, id) = line_api();
     assert_eq!(a.set_line_weekend_share(id, 200), 0, "{}", a.issues());
     assert_eq!(a.cars_needed(), cars * 2, "twice the weekdays'");
     assert_eq!(a.set_line_weekend_counts(id, 1, 1, 0), 0, "{}", a.issues());
@@ -311,7 +309,8 @@ fn count(trips: &[u32]) -> usize {
     trips.len() / 4
 }
 
-/// Undo and redo of weekend counts move the weekend's rates and trips back and forth to the bit.
+/// Undo and redo of weekend counts move the weekend's rates and trips back and forth to the bit;
+/// removing a line takes its weekend counts with it, and undo brings them back.
 #[test]
 fn weekend_counts_undo_and_redo_to_the_bit() {
     let (mut a, id) = line_api();
@@ -329,13 +328,23 @@ fn weekend_counts_undo_and_redo_to_the_bit() {
     assert_eq!(a.line_weekend(id)[2..5], [6.0, 2.0, 2.0]);
     assert_eq!(a.line_tph_rest(id), rates);
     assert_eq!(saturday_trips(&a), sat);
+
+    let (mut a, id) = line_api();
+    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
+    assert_eq!(a.remove_line(id), 0, "{}", a.issues());
+    assert!(a.line_weekend(id).is_empty());
+    assert!(!a.w.net.rest_solved, "no line left with weekends of its own");
+    assert_eq!(a.undo(), 0);
+    assert_eq!(a.line_weekend(id)[2..5], [6.0, 2.0, 2.0]);
+    assert!(a.w.net.rest_solved);
 }
 
-/// A save keeps the weekend counts and their settled rates, so a reload runs the same trips on a
-/// Saturday and on a public holiday from the line's calendar (which is not saved: the clock worker
-/// sends it again).
+/// A line's calendar (`set_line_rows`) makes a weekday a public holiday: that day runs the weekend
+/// trains, and taking the holiday off puts the weekday's back. A save keeps the weekend counts and
+/// their settled rates, so a reload runs the same trips on a Saturday and on the holiday (the
+/// calendar is not saved: the clock worker sends it again).
 #[test]
-fn weekend_and_holiday_trips_load_from_a_save_as_they_ran() {
+fn holidays_run_the_weekend_trains_and_load_as_they_ran() {
     let (mut a, id) = line_api();
     assert_eq!(a.set_line_weekend_counts(id, 6, 2, 0), 0, "{}", a.issues());
     // local Tuesday (day 2) a public holiday
@@ -351,12 +360,8 @@ fn weekend_and_holiday_trips_load_from_a_save_as_they_ran() {
     assert_eq!(b.line_weekend(id), a.line_weekend(id));
     assert_eq!(saturday_trips(&b), sat, "Saturday");
     assert_eq!(tuesday_trips(&b), hol, "the holiday");
-}
 
-/// A line's calendar (`set_line_rows`) makes a weekday a public holiday: that day runs the weekend
-/// trains, and taking the holiday off puts the weekday's back.
-#[test]
-fn a_holiday_on_the_lines_calendar_runs_the_weekend_trains() {
+    // the holiday runs more trains than the weekday, and taken off it puts the weekday's back
     let (mut a, id) = line_api();
     assert_eq!(a.set_line_weekend_counts(id, 8, 2, 2), 0, "{}", a.issues());
     let week = tuesday_trips(&a);
@@ -382,20 +387,6 @@ fn weekend_only_and_weekday_only_lines_run_on_their_days() {
     assert_eq!(count(&saturday_trips(&b)), 0, "no trains on a Saturday");
 }
 
-/// A weekday count lowered below the weekend's frees no trains: the weekend still runs them.
-#[test]
-fn a_weekday_cut_below_the_weekend_keeps_the_fleet() {
-    let (mut a, id) = line_api();
-    let two = a.cars_needed();
-    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
-    let six = a.cars_needed();
-    assert_eq!(six, two * 3);
-    assert_eq!(a.set_train_counts(id, 1, 1, 1), 0, "{}", a.issues());
-    assert_eq!(a.cars_needed(), six, "the weekend's six trains");
-    assert_eq!(a.set_line_weekend_counts(id, 1, 1, 1), 0, "{}", a.issues());
-    assert_eq!(a.cars_needed(), two / 2, "one train every day");
-}
-
 /// Weekend counts equal to the weekdays' or a share of 100% cost no settle of their own, and give
 /// every day the weekday pattern (`rest_solved` off).
 #[test]
@@ -412,19 +403,6 @@ fn weekend_counts_equal_to_the_weekdays_settle_nothing_more() {
     assert!(!a.save().windows(4).any(|x| x == b"LWE1"), "the default writes no block");
 }
 
-/// Removing a line takes its weekend counts with it, and undo brings them back.
-#[test]
-fn a_removed_line_takes_its_weekend_counts() {
-    let (mut a, id) = line_api();
-    assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
-    assert_eq!(a.remove_line(id), 0, "{}", a.issues());
-    assert!(a.line_weekend(id).is_empty());
-    assert!(!a.w.net.rest_solved, "no line left with weekends of its own");
-    assert_eq!(a.undo(), 0);
-    assert_eq!(a.line_weekend(id)[2..5], [6.0, 2.0, 2.0]);
-    assert!(a.w.net.rest_solved);
-}
-
 /// One edit sets every line's weekends to a percent, counts set by hand dropped; an undo puts each
 /// line back as it was.
 #[test]
@@ -439,9 +417,11 @@ fn a_percent_for_every_line_is_one_edit() {
 }
 
 /// T-3521: each kind of day's boarding account runs its own trains: a Saturday's and a Sunday's (a
-/// public holiday's too) the weekend's, a weekday's and a superholiday's the weekday's.
+/// public holiday's too) the weekend's, a weekday's and a superholiday's the weekday's. A weekend's
+/// running cost is its own trains': the weekdays' to the bit at 100%, about half at 50%, the
+/// weekdays' left as they were.
 #[test]
-fn t3521_accounts_run_their_kinds_trains() {
+fn t3521_accounts_and_running_costs_per_kind_of_day() {
     use crate::track::boarding::Boarding;
     assert_eq!([0, 1, 2, AWAY, 4, BACK].map(Boarding::kind_row), [WEEKDAYS, WEEKEND, WEEKEND, WEEKDAYS, WEEKDAYS, WEEKDAYS]);
     let (mut a, id) = line_api();
@@ -455,12 +435,7 @@ fn t3521_accounts_run_their_kinds_trains() {
     assert_eq!(a.set_line_weekend_counts(id, 6, 2, 2), 0, "{}", a.issues());
     assert_eq!(deps(&a, WEEKDAYS), wk0, "the weekday account's trains as they were");
     assert!(deps(&a, WEEKEND) > we0, "{} weekend departures with six trains, {we0} with two", deps(&a, WEEKEND));
-}
 
-/// T-3521: a weekend's running cost is its own trains': the weekdays' to the bit at 100%, about half
-/// at 50%, the weekdays' left as they were.
-#[test]
-fn t3521_running_cost_per_kind_of_day() {
     // two trains at every level, well within what the track takes (more are held, at the same rate)
     let (mut a, id) = line_api();
     let week: Vec<f64> = (0..3).map(|lev| a.running_cost(lev)).collect();
@@ -476,9 +451,11 @@ fn t3521_running_cost_per_kind_of_day() {
 }
 
 /// T-3528: a count set without history (the cap lowering on load) changes the counts but leaves the
-/// undo and redo history as it was, so an undo takes back the player's edit before it.
+/// undo and redo history as it was, so an undo takes back the player's edit before it. T-3655: a
+/// game running more trains than its fleet (a save made so) has the load's cap lowering go through
+/// at no cost, with little cash: before, it was refused for the whole shortfall's price.
 #[test]
-fn an_unrecorded_count_change_stays_off_the_undo_history() {
+fn an_unrecorded_count_change_stays_off_the_undo_history_and_lowers_for_free() {
     let depth = |mut a: TrackApi| { let mut n = 0; while a.can_undo() && a.undo() == 0 { n += 1; } n };
     let (mut a, id) = line_api();
     let (mut b, idb) = line_api();
@@ -492,12 +469,7 @@ fn an_unrecorded_count_change_stays_off_the_undo_history() {
     assert_eq!(c.undo(), 0, "{}", c.issues());
     assert_eq!(c.set_train_counts_unrecorded(idc, 4, 4, 4), 0, "{}", c.issues());
     assert!(c.can_redo(), "the lowering must not clear the redo history");
-}
 
-/// T-3655: a game running more trains than its fleet (a save made so) has the load's cap lowering go
-/// through at no cost, with little cash: before, it was refused for the whole shortfall's price.
-#[test]
-fn an_unrecorded_lowering_is_free_where_the_fleet_is_short() {
     let (mut a, id) = line_api();
     assert_eq!(a.set_train_counts(id, 6, 6, 6), 0, "{}", a.issues());
     a.set_fleet(0);

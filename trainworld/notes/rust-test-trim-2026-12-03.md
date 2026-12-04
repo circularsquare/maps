@@ -138,6 +138,12 @@ Estimated `agent_cargo.py test` in a worktree, from about 6.5 min: stage 0 alone
 `[profile.agent] opt-level = 1` for the test build only. That halves codegen at the cost of slower sim-heavy tests, so
 it needs one A/B measurement.
 
+**Stage 1 done (rust-test-trim-s1, 2026-12-03), detail in `notes/T-5423.md`:** `transition_tests` 14 → 7 tests
+(392 → 328 lines), `t1071_tests` 23 → 16 (536 → 508), `slot_tests::busy` built once and loaded per caller (10 synth
+builds → 3). Total −21 tests, −81 lines. The other ticket files read (conns, twin, trackflip, oneleg, rebuild, spread)
+pin distinct scenarios, so the "fold ~600 into ~120" estimate above is too high for a tests-only pass; their trims
+belong with T-5414/T-5416/T-5420.
+
 Caveat: the compile split (lib vs lib-test vs bins) is inferred from code volume and the target list, not from a
 `--timings` report. Stage 0 should start with
 `agent_cargo.py cargo test --profile agent --no-run --timings` to confirm the split before anyone edits tests.
