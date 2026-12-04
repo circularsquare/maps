@@ -814,26 +814,10 @@ impl TrackWorld {
                     let nx = super::frame::near_x(nd.x, n.node_x[n.edge_a[edge as usize] as usize]);
                     (super::geom::project(&f.pieces, nx, nd.y).0, f.len)
                 };
-                // T-5401: carry exact end-tapers/eases across the split onto both halves without moving any rail.
-                let eases = n.effective_eases(edge, orig_len);
-                if !eases.is_empty() {
-                    let mut first_eases = Vec::with_capacity(eases.len());
-                    let mut second_eases = Vec::with_capacity(eases.len());
-                    for te in &eases {
-                        let (e1, e2) = te.split_at(len1, orig_len);
-                        if let Some(a) = e1 {
-                            first_eases.push(a);
-                        }
-                        if let Some(b) = e2 {
-                            second_eases.push(b);
-                        }
-                    }
-                    first.tracks.set_eases(first_eases);
-                    second.tracks.set_eases(second_eases);
-                } else {
-                    first.tracks.clear_eases();
-                    second.tracks.clear_eases();
-                }
+                // T-5401, T-5418b: the drawn profile and the stations' pushes sliced onto both halves, no rail moving
+                let ([first_eases, second_eases], spread_ops) = n.slice_lateral(edge, [edge, new_edge], len1, orig_len, [0.0; 2]);
+                first.tracks.set_eases(first_eases);
+                second.tracks.set_eases(second_eases);
                 let inv = self.apply_raw(Op::Batch(vec![Op::Node { id: node, data: Some(nd) }, Op::Edge { id: edge, data: Some(first) }, Op::Edge { id: new_edge, data: Some(second) }]))?;
                 let n = &self.net;
                 // those past where it fell (a split snaps its place) go to the second half, and a path's parts
@@ -849,30 +833,8 @@ impl TrackWorld {
                     }
                     ops.push(Op::Station { node: m, data: Some(d) });
                 }
-                // T-5170: carry stored spread pushes across the split onto the first and/or second half without re-deriving
-                if has_spread {
-                    for st in n.stations.iter().flatten() {
-                        if !st.spread.iter().any(|p| p.piece == edge) {
-                            continue;
-                        }
-                        let Some(&leader) = st.nodes.first() else { continue };
-                        let mut next = Vec::with_capacity(st.spread.len() + 2);
-                        for &p in &st.spread {
-                            if p.piece != edge {
-                                next.push(p);
-                                continue;
-                            }
-                            let (lo, hi) = (p.s[0] - p.l[0], p.s[1] + p.l[1]);
-                            if lo < len1 - 1e-6 && hi > 1e-6 {
-                                next.push(p);
-                            }
-                            if hi > len1 + 1e-6 {
-                                next.push(super::net::Push { piece: new_edge, s: [p.s[0] - len1, p.s[1] - len1], ..p });
-                            }
-                        }
-                        ops.push(Op::Spread { node: leader, pushes: next });
-                    }
-                }
+                // T-5170: the stored spread pushes, sliced above, after the stations
+                ops.extend(spread_ops);
                 // T-5197: split forward and return (`line_back`) paths together, including lines using `edge` only on
                 // their return run, and restore `line_back` after `Op::Line` (which clears it).
                 let split_path = |entries: &[PathEntry]| -> Vec<PathEntry> {

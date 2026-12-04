@@ -133,8 +133,8 @@ pub fn convert_frame(bytes: &[u8], to: FrameKind) -> Result<Vec<u8>, String> {
         if !net.edge_ok(e as u32) || net.edge_recs[e].eases().is_empty() {
             continue;
         }
-        if let Some((r, _)) = ratio(e as u32) {
-            let scaled = net.edge_recs[e].eases().iter().map(|te| te.scaled_chainage(r)).collect();
+        if let Some((r, now)) = ratio(e as u32) {
+            let scaled = net.edge_recs[e].eases().iter().filter_map(|te| te.scaled_chainage(r, now)).collect();
             net.edge_recs[e].set_eases(scaled);
         }
     }

@@ -135,95 +135,9 @@ pub struct TrackRec {
     pub off: Option<i16>,
 }
 
-/// Units per metre for stored `TrackEase` geometry (0.1 mm resolution, ±214 km range in `i32`).
-pub const EASE_SCALE: f64 = 10_000.0;
+pub use super::lateral::{TrackEase, EASE_SCALE};
 
-/// T-5401: stored end-taper / ease for one track (`key`) of a piece, shifted verbatim across `Op::Split`
-/// so splitting or editing any tapered or eased piece never moves existing rails.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TrackEase {
-    pub key: u8,
-    /// Amplitude (0.1 mm, left looking a->b) at each end relative to base `own`: `[da, db]`.
-    pub d: [i32; 2],
-    /// Origin chainage (0.1 mm from piece's `a` end) where each end's ramp starts: initially `[0, len]`,
-    /// shifted by `-len1` on the second half of a split.
-    pub pos: [i32; 2],
-    /// Ramp length (0.1 mm) for each end.
-    pub len: [i32; 2],
-}
-
-impl TrackEase {
-    #[inline]
-    pub fn from_m(key: u8, d: [f64; 2], pos: [f64; 2], len: [f64; 2]) -> Self {
-        let q = |v: f64| (v * EASE_SCALE).round() as i32;
-        Self { key, d: [q(d[0]), q(d[1])], pos: [q(pos[0]), q(pos[1])], len: [q(len[0]), q(len[1])] }
-    }
-    #[inline]
-    pub fn d_m(&self) -> [f64; 2] {
-        [self.d[0] as f64 / EASE_SCALE, self.d[1] as f64 / EASE_SCALE]
-    }
-    #[inline]
-    pub fn pos_m(&self) -> [f64; 2] {
-        [self.pos[0] as f64 / EASE_SCALE, self.pos[1] as f64 / EASE_SCALE]
-    }
-    #[inline]
-    pub fn len_m(&self) -> [f64; 2] {
-        [self.len[0] as f64 / EASE_SCALE, self.len[1] as f64 / EASE_SCALE]
-    }
-    #[inline]
-    pub fn is_zero(&self) -> bool {
-        (self.d[0] == 0 || self.len[0] <= 0) && (self.d[1] == 0 || self.len[1] <= 0)
-    }
-    /// Split this ease at `len1` m along a piece of total length `total_len` m into `(first_half, second_half)`.
-    pub fn split_at(&self, len1: f64, total_len: f64) -> (Option<Self>, Option<Self>) {
-        let d = self.d_m();
-        let p = self.pos_m();
-        let l = self.len_m();
-        // First half covers [0, len1]
-        let f_has0 = d[0].abs() > 1e-6 && l[0] > 0.0 && p[0] + l[0] > 1e-6;
-        let f_has1 = d[1].abs() > 1e-6 && l[1] > 0.0 && p[1] - l[1] < len1 - 1e-6;
-        let first = (f_has0 || f_has1).then(|| {
-            Self::from_m(
-                self.key,
-                [if f_has0 { d[0] } else { 0.0 }, if f_has1 { d[1] } else { 0.0 }],
-                [if f_has0 { p[0] } else { 0.0 }, if f_has1 { p[1] } else { len1 }],
-                [if f_has0 { l[0] } else { 0.0 }, if f_has1 { l[1] } else { 0.0 }],
-            )
-        });
-        // Second half covers [len1, total_len] -> local [0, total_len - len1]
-        let s_has0 = d[0].abs() > 1e-6 && l[0] > 0.0 && p[0] + l[0] > len1 + 1e-6;
-        let s_has1 = d[1].abs() > 1e-6 && l[1] > 0.0 && p[1] - l[1] < total_len - 1e-6;
-        let second = (s_has0 || s_has1).then(|| {
-            Self::from_m(
-                self.key,
-                [if s_has0 { d[0] } else { 0.0 }, if s_has1 { d[1] } else { 0.0 }],
-                [if s_has0 { p[0] - len1 } else { 0.0 }, if s_has1 { p[1] - len1 } else { (total_len - len1).max(0.0) }],
-                [if s_has0 { l[0] } else { 0.0 }, if s_has1 { l[1] } else { 0.0 }],
-            )
-        });
-        (first, second)
-    }
-    /// Flip this ease when its host piece of length `piece_len` m is reversed (`a <-> b`).
-    pub fn flipped(&self, piece_len: f64) -> Self {
-        let d = self.d_m();
-        let p = self.pos_m();
-        let l = self.len_m();
-        Self::from_m(self.key, [-d[1], -d[0]], [piece_len - p[1], piece_len - p[0]], [l[1], l[0]])
-    }
-    /// Rescale chainage fields (`pos`, `len`) by `ratio` (e.g. during coordinate frame conversion)
-    /// while leaving lateral amplitudes (`d`) untouched.
-    pub fn scaled_chainage(&self, ratio: f64) -> Self {
-        let q = |v: i32| (v as f64 * ratio).round().clamp(i32::MIN as f64, i32::MAX as f64) as i32;
-        Self {
-            key: self.key,
-            d: self.d,
-            pos: [q(self.pos[0]), q(self.pos[1])],
-            len: [q(self.len[0]).max(0), q(self.len[1]).max(0)],
-        }
-    }
-}
-
-/// A piece's tracks in slot order, plus any stored end-tapers/eases (`TrackEase`, T-5401).
+/// A piece's tracks in slot order, plus their stored lateral records (`TrackEase`, T-5401, T-5418b: several per track).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tracks(Vec<TrackRec>, Vec<TrackEase>);
 
@@ -457,9 +371,9 @@ impl Tracks {
         &self.1
     }
 
-    /// T-5401: stored end-taper/ease for track `key`, if any.
-    pub fn ease_of(&self, key: u8) -> Option<&TrackEase> {
-        self.1.iter().find(|e| e.key == key)
+    /// T-5401: whether track `key` has any stored record (its profile: `lateral::ease_sum`).
+    pub fn has_ease(&self, key: u8) -> bool {
+        self.1.iter().any(|e| e.key == key)
     }
 
     /// T-5401: replace stored end-tapers/eases on this piece (drops zero entries).
@@ -626,7 +540,8 @@ impl Tracks {
 
     /// The same tracks seen from the other end (a piece walked b to a, as `unjoin_near` joins one): slots reversed,
     /// ways turned, joins' ends swapped (a join is seen looking out from its node, so its side stays), base offsets to the
-    /// other side, keys and partners kept.
+    /// other side, keys and partners kept. It carries no stored records (flipping them needs the piece's length,
+    /// `TrackEase::flipped`): callers only compare records or take them as a template.
     pub fn reversed(&self) -> Tracks {
         Tracks(
             self.0
@@ -639,7 +554,8 @@ impl Tracks {
     }
 
     /// The track keyed `key` left alone as single track running `way` (T-3956's delete one track): its key, joins and
-    /// slot offset kept (`TrackRec::off`, T-5006), no partner.
+    /// slot offset kept (`TrackRec::off`, T-5006), no partner, and its stored records, each in its own shape (T-5418b), so
+    /// it stays where it was drawn.
     pub fn keep_one(&self, key: u8, way: u8) -> Option<Tracks> {
         let slot = self.0.iter().position(|t| t.key == key)?;
         let t = &self.0[slot];

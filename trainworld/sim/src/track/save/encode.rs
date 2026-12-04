@@ -1242,43 +1242,34 @@ fn encode_as(net: &Network, old: bool, level: u32, auto_xos: &[u32]) -> Vec<u8> 
             }
         }
     }
-    // T-5403: after LXS2, stored per-track end tapers/eases (`TrackEase`): count, then per piece its dense edge
-    // index, ease count, and per ease its track slot, `[da, db]` and `[pos_a, pos_b]` (signed 0.1 mm), and
-    // `[len_a, len_b]` (unsigned 0.1 mm).
+    // T-5418b: after LXS2 (and `LTE1`'s place, which is only read now), every stored lateral record (`TrackEase`): count,
+    // then per piece its dense edge index, record count, and per record its track slot, `[da, db]` and `[pos_a, pos_b]`
+    // (signed 0.1 mm), `[len_a, len_b]` (unsigned 0.1 mm), its window `[w0, w1]` (signed, open bounds as they are) and shape.
     let eases: Vec<(usize, Vec<(u8, crate::track::tracks::TrackEase)>)> = edges
         .iter()
         .enumerate()
         .filter_map(|(i, &e)| {
             let recs = &net.edge_recs[e as usize];
-            let mut v: Vec<(u8, crate::track::tracks::TrackEase)> = vec![];
-            for &te in recs.eases() {
-                if !ease_valid(te.d, te.len) {
-                    continue;
-                }
-                let Some(slot) = recs.slot_of(te.key) else {
-                    continue;
-                };
-                if !v.iter().any(|x| x.0 == slot) {
-                    v.push((slot, te));
-                }
-            }
+            let v: Vec<(u8, crate::track::tracks::TrackEase)> = recs.eases().iter().filter(|te| ease_valid(te)).filter_map(|&te| Some((recs.slot_of(te.key)?, te))).collect();
             (!v.is_empty()).then_some((i, v))
         })
         .collect();
     if !eases.is_empty() {
-        w.0.extend_from_slice(b"LTE1");
+        w.0.extend_from_slice(b"LTE2");
         w.u(eases.len() as u64);
         for (i, v) in eases {
             w.u(i as u64);
             w.u(v.len() as u64);
             for (slot, te) in v {
                 w.u(slot as u64);
-                w.i(te.d[0] as i64);
-                w.i(te.d[1] as i64);
-                w.i(te.pos[0] as i64);
-                w.i(te.pos[1] as i64);
+                for x in [te.d[0], te.d[1], te.pos[0], te.pos[1]] {
+                    w.i(x as i64);
+                }
                 w.u(te.len[0] as u64);
                 w.u(te.len[1] as u64);
+                w.i(te.win[0] as i64);
+                w.i(te.win[1] as i64);
+                w.u(te.shape.code() as u64);
             }
         }
     }

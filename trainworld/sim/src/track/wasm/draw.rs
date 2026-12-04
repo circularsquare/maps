@@ -118,70 +118,14 @@ impl TrackApi {
             return None;
         }
         (old.x, old.y) = (old.x + dx / d * on, old.y + dy / d * on);
-        let orig_eases = net.effective_eases(e, len);
-        let mut spread_ops: Vec<Op> = vec![];
-        for st in net.stations.iter().flatten() {
-            if !st.spread.iter().any(|p| p.piece == e) {
-                continue;
-            }
-            let Some(&leader) = st.nodes.first() else { continue };
-            let mut next = Vec::with_capacity(st.spread.len() + 2);
-            for &p in &st.spread {
-                if p.piece != e {
-                    next.push(p);
-                    continue;
-                }
-                let (lo, hi) = (p.s[0] - p.l[0], p.s[1] + p.l[1]);
-                if at_b {
-                    if lo < cut - 1e-6 && hi > 1e-6 {
-                        next.push(p);
-                    }
-                    if hi > cut + 1e-6 {
-                        let s1 = if p.s[1] >= len - 1e-6 { p.s[1] - cut + on } else { p.s[1] - cut };
-                        next.push(crate::track::net::Push { piece: u32::MAX, s: [p.s[0] - cut, s1], ..p });
-                    }
-                } else {
-                    if lo < cut - 1e-6 && hi > 1e-6 {
-                        let s0 = if p.s[0] <= 1e-6 { 0.0 } else { p.s[0] + on };
-                        next.push(crate::track::net::Push { piece: u32::MAX, s: [s0, p.s[1] + on], ..p });
-                    }
-                    if hi > cut + 1e-6 {
-                        next.push(crate::track::net::Push { piece: e, s: [p.s[0] - cut, p.s[1] - cut], ..p });
-                    }
-                }
-            }
-            spread_ops.push(Op::Spread { node: leader, pushes: next });
-        }
         let (m, e2) = (self.w.net.alloc_node(), self.w.net.alloc_edge());
         nodes.push(m);
         edges.push(e2);
-        for op in &mut spread_ops {
-            if let Op::Spread { pushes, .. } = op {
-                for p in pushes.iter_mut() {
-                    if p.piece == u32::MAX {
-                        p.piece = e2;
-                    }
-                }
-            }
-        }
-        if !orig_eases.is_empty() {
-            let (mut f_eases, mut s_eases) = (vec![], vec![]);
-            for te in &orig_eases {
-                let (a, b) = te.split_at(cut, len);
-                if let Some(mut ea) = a {
-                    if !at_b {
-                        let (dm, pm, lm) = (ea.d_m(), ea.pos_m(), ea.len_m());
-                        ea = crate::track::tracks::TrackEase::from_m(ea.key, dm, [pm[0] + on, pm[1] + on], lm);
-                    }
-                    f_eases.push(ea);
-                }
-                if let Some(eb) = b {
-                    s_eases.push(eb);
-                }
-            }
-            first.tracks.set_eases(f_eases);
-            second.tracks.set_eases(s_eases);
-        }
+        // the stub, lengthened by `on` at the old end, is `e2`; the station's part keeps `e`
+        let (ids, shift) = if at_b { ([e, e2], [0.0, on]) } else { ([e2, e], [on, 0.0]) };
+        let ([f_eases, s_eases], spread_ops) = self.w.net.slice_lateral(e, ids, cut, len, shift);
+        first.tracks.set_eases(f_eases);
+        second.tracks.set_eases(s_eases);
         // `e` keeps the part the station's lines run on, ending at `n`; `e2` is the stub past it
         let (keep, stub) = if at_b {
             (first.b, second.a, second.b) = (n, n, m);
@@ -806,7 +750,7 @@ pub(super) const PLAT_TURNOUT_CLEAR: f64 = 5.0;
 /// (`track_off_with_held`: base + end easing/hold + station spread), matching `network.ts::trackPoints`. Consecutive
 /// single-stroke pieces that meet at the same point are stitched cleanly; separate tracks or disjoint pieces are
 /// separated by a `-1.0` speed entry.
-fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, Vec<u8>, bool) {
+pub(super) fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, Vec<u8>, bool) {
     let drawn = net.drawn_tracks_for(pieces);
     let spreads = net.spread_all();
     let scaled = net.frame().scaled();
@@ -860,9 +804,7 @@ fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, V
             };
         let held = if !busway && n == 1 { net.held_for(e, trs[0].1, trs[0].2) } else { None };
         let reach = if n == 1 {
-            if held.is_some() {
-                LEG_REACH_M.min(len)
-            } else if full_s {
+            if full_s {
                 len
             } else {
                 EASE_M.min(len)
@@ -872,7 +814,7 @@ fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, V
                 .fold(0.0f64, |acc, &(_, o, end)| {
                     let ea = if end[0].is_finite() { end[0] as f64 } else { o };
                     let eb = if end[1].is_finite() { end[1] as f64 } else { o };
-                    let rl = crate::track::drawn::taper_lens(n as usize, [ea - o, eb - o], len);
+                    let rl = crate::track::lateral::taper_lens(n as usize, [ea - o, eb - o], len);
                     acc.max(rl[0]).max(rl[1])
                 })
                 .max(1.0)
@@ -885,17 +827,17 @@ fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, V
                 }
             }
         }
+        // each ramp where its record counts (a seam where joined records meet is a point of its own)
         let mut ease_spans: Vec<(f64, f64)> = vec![];
-        if has_ease {
-            for te in eases {
-                let (d, p, l) = (te.d_m(), te.pos_m(), te.len_m());
-                if d[0].abs() > 1e-9 && l[0] > 0.0 {
-                    ease_spans.push((p[0], p[0] + l[0]));
-                    zones.extend([p[0], p[0] + l[0]]);
-                }
-                if d[1].abs() > 1e-9 && l[1] > 0.0 {
-                    ease_spans.push((p[1] - l[1], p[1]));
-                    zones.extend([p[1] - l[1], p[1]]);
+        for te in eases {
+            let (d, p, l, w) = (te.d_m(), te.pos_m(), te.len_m(), te.win_m());
+            let (w0, w1) = (w[0].max(0.0), w[1].min(len));
+            zones.extend(w.into_iter().filter(|z| z.abs() < crate::track::lateral::OPEN_M));
+            for (span, on) in [((p[0], p[0] + l[0]), d[0].abs() > 1e-9 && l[0] > 0.0), ((p[1] - l[1], p[1]), d[1].abs() > 1e-9 && l[1] > 0.0)] {
+                let (a, b) = (span.0.max(w0), span.1.min(w1));
+                if on && a < b {
+                    ease_spans.push((a, b));
+                    zones.extend([a, b]);
                 }
             }
         }
@@ -907,11 +849,11 @@ fn preview_route_pieces(net: &Network, pieces: &[u32]) -> (Vec<f64>, Vec<f32>, V
                     .any(|&(_, p)| p.piece == e && ((s > p.s[0] - p.l[0] && s < p.s[0]) || (s > p.s[1] && s < p.s[1] + p.l[1]))))
                 || ease_spans.iter().any(|&(a, b)| s > a && s < b)
         };
-        let varies = |s: f64| (moves && (s < reach || s > len - reach)) || ((has_spread || has_ease) && in_s(s));
+        let varies = |s: f64| (moves && (s < reach || s > len - reach)) || held.as_ref().is_some_and(|h| h.reaches(s)) || ((has_spread || has_ease) && in_s(s));
         let zone_in = |s0: f64, s1: f64| zones.iter().any(|&z| z > s0 + 1e-6 && z < s1 - 1e-6);
         let off_at = |t: usize, s: f64| net.track_off_with_held(e, trs[t].0, trs[t].2, if t == 0 { held.as_ref() } else { None }, s);
         let mut ss = render_chainages(pcs, vert);
-        if (moves || has_spread) && len > 0.0 {
+        if (moves || has_spread || held.is_some()) && len > 0.0 {
             let mut extra = vec![];
             for w in ss.windows(2) {
                 let (s0, s1) = (w[0], w[1]);

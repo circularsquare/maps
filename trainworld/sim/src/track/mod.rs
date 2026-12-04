@@ -63,6 +63,7 @@ pub mod ferry;
 pub mod frame;
 pub mod gap_pass;
 pub mod geom;
+pub mod lateral;
 pub mod legacy;
 pub mod localtime;
 pub mod loops;

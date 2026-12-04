@@ -150,12 +150,22 @@ export function leadLane(ec: EdgeEntry, offs: readonly number[], t: number): Lan
 /**
  * T-3120, T-3955: the tracks a single track's shifted ends are held off (`Held`): at each end the sim moved off its
  * line, the other pieces leaving that node within 60 degrees of it on the side it moves away from. `at`: per node,
- * each piece end there (its index in `edges`, whether it is the piece's a). Null when nothing holds it.
+ * each piece end there (its index in `edges`, whether it is the piece's a), and each piece's index by id. Null when
+ * nothing holds it. T-5418b: a piece of a longer run (`ClockEdge.run`) is held at the run's ends, as `drawn.rs::held_for`.
  */
-export function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly ArrayLike<number>[], at: { get(node: number): readonly { i: number; fromA: boolean }[] | undefined }): Held | null {
-  const e = edges[i], o = e.offsets;
-  if (e.tracks !== 1 || !o || o.length !== 3 || isFullS(o)) return null;
+export function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly ArrayLike<number>[], at: { get(node: number): readonly { i: number; fromA: boolean }[] | undefined; index?(id: number): number | undefined }): Held | null {
+  const e = edges[i];
+  if (e.tracks !== 1) return null;
+  // each end of the run: its piece's index and end there, and its shift (a piece running against `e` sees left as its right)
+  const ends = ([0, 1] as const).map((k) => {
+    const j = e.run ? at.index?.(e.run[2 + 2 * k]) : i, pend = e.run ? e.run[3 + 2 * k] : k;
+    if (j === undefined || !edges[j]) return { j: i, pend: k, shift: 0 };
+    const o = offsetsOf(edges[j]), shift = o[1 + pend] - o[0];
+    return { j, pend, shift: pend === k ? shift : -shift };
+  });
+  if (ends.every((x) => Math.abs(x.shift) <= 1e-9) || isFullS([0, ends[0].shift, ends[1].shift])) return null;
   const out: Held = [[], []];
+  if (e.run) out.run = { start: e.run[0], len: e.run[1], shift: [ends[0].shift, ends[1].shift] };
   let any = false;
   const dir = (pts: ArrayLike<number>, fromA: boolean) => {
     const n = pts.length / 3;
@@ -182,14 +192,14 @@ export function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly A
     return xy;
   };
   for (const end of [0, 1] as const) {
-    const shift = o[1 + end] - o[0];
-    if (!shift) continue;
-    const me = dir(parts[i], end === 0);
+    const { j, pend, shift } = ends[end];
+    if (Math.abs(shift) <= 1e-9) continue;
+    const me = dir(parts[j], pend === 0);
     if (!me) continue;
     // whether it moves to the ground's left looking out from the node
     const outLeft = (end === 0 ? shift : -shift) > 0;
-    for (const x of at.get(end === 0 ? e.a : e.b) ?? []) {
-      if (x.i === i) continue;
+    for (const x of at.get(pend === 0 ? edges[j].a : edges[j].b) ?? []) {
+      if (x.i === j) continue;
       const d = dir(parts[x.i], x.fromA);
       if (!d || d.dx * me.dx + d.dy * me.dy <= Math.cos(Math.PI / 3)) continue;
       // on the ground's right of the way out (local y runs south); strictly non-collinear and only on the side it moves away from (T-5171)
@@ -203,7 +213,7 @@ export function heldAt(i: number, edges: readonly ClockEdge[], parts: readonly A
 }
 
 /** `Held` as a cache key. */
-export const heldKey = (h: Held | null) => (h ? h.map((n) => n.map((q) => `${q.tracks}:${q.pts.length}:${q.pts[2]}:${q.pts[3]}:${q.pts[q.pts.length - 2]}`).join(";")).join("|") : "");
+export const heldKey = (h: Held | null) => (h ? h.map((n) => n.map((q) => `${q.tracks}:${q.pts.length}:${q.pts[2]}:${q.pts[3]}:${q.pts[q.pts.length - 2]}`).join(";")).join("|") + (h.run ? `|${h.run.start}:${h.run.len}:${h.run.shift}` : "") : "");
 
 /**
  * T-3212: single track's points with its splits at stations (`singleSplitEnds`), the edge `lenM`
@@ -428,8 +438,9 @@ export function edgeDiff(prev: EdgeSide, edges: readonly ClockEdge[], parts: rea
 
 /** T-4153: the edges whose piece of track may differ from the last build's: those that changed, those at a node whose
  * edges changed (T-3120: what holds a single track's shifted end off its line is there, `heldAt`), and those whose single
- * track's split changed */
-export function edgePieceDirty(diff: EdgeDiff, side: EdgeSide, wasSplits: ReturnType<typeof singleSplitEnds>, splits: ReturnType<typeof singleSplitEnds>): Set<number> {
+ * track's split changed; T-5418b: and every piece of a run (`ClockEdge.run`) whose end piece is one of those, as what
+ * holds it is at the run's ends */
+export function edgePieceDirty(diff: EdgeDiff, side: EdgeSide, wasSplits: ReturnType<typeof singleSplitEnds>, splits: ReturnType<typeof singleSplitEnds>, edges: readonly ClockEdge[]): Set<number> {
   const out = new Set<number>(diff.rows);
   for (const id of diff.moved) out.add(id);
   const atNode = (n: number) => { for (const id of side.at.get(n)?.ids ?? []) out.add(id); };
@@ -442,6 +453,8 @@ export function edgePieceDirty(diff: EdgeDiff, side: EdgeSide, wasSplits: Return
     for (const id of wasSplits.ends.keys()) if (!splits.ends.has(id)) out.add(id);
     for (const [a, b] of [[splits.stations, wasSplits.stations], [wasSplits.stations, splits.stations], [splits.full, wasSplits.full], [wasSplits.full, splits.full]]) for (const n of a) if (!b.has(n)) atNode(n);
   }
+  // (a run's end pieces are dirty by the rules above whenever what holds the run changes: one pass is enough)
+  if (out.size) for (const e of edges) if (e.run && (out.has(e.run[2]) || out.has(e.run[4]))) out.add(e.id);
   return out;
 }
 
@@ -529,12 +542,12 @@ export function buildEdges(
   diff: EdgeDiff | null,
   side: EdgeSide,
   splits: ReturnType<typeof singleSplitEnds>,
-  endsAt: { get(n: number): { i: number; fromA: boolean }[] | undefined },
+  endsAt: { get(n: number): { i: number; fromA: boolean }[] | undefined; index?(id: number): number | undefined },
 ): EdgesBuildResult {
   // the pieces of track: worked out again only where an edge, its ends' tracks, its splits or its legs' shifts changed
   // (`edgePieceDirty`), the rest as the last build left them; all of them as they were, points, order and marks too,
   // when none did (`loopSame`)
-  const dirty = diff && kept0 ? edgePieceDirty(diff, side, kept0.splits, splits) : null;
+  const dirty = diff && kept0 ? edgePieceDirty(diff, side, kept0.splits, splits, s.edges) : null;
   const loopSame = !!dirty && !dirty.size && !diff!.removed.length;
   let edgePts: Map<number, Float32Array>, edgeDraw: Map<number, DrawnEdge>, splitEdge: Set<number>, trackOrder: number[], ramps: number[];
   /** the pieces of track made again (every one not in it is the last build's) */

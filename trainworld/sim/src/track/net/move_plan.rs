@@ -285,6 +285,23 @@ impl Network {
         for (&e, (pis, kind)) in &plan.edges {
             if let Some(mut ed) = self.edge_data(e) {
                 ed.pis = pis.clone();
+                // T-5418b: the stored records stretched onto the reshaped piece, as a frame conversion does (`save/frame.rs`),
+                // so each end keeps its value
+                if !ed.tracks.eases().is_empty() {
+                    let at = |n: u32| {
+                        let (x, y, lv) = plan.nodes.get(&n).copied().unwrap_or((self.node_x[n as usize], self.node_y[n as usize], self.node_level[n as usize]));
+                        Pi::new(x, y, 0.0, lv)
+                    };
+                    let mut v: Vec<Pi> = [at(ed.a)].into_iter().chain(pis.iter().copied()).chain([at(ed.b)]).collect();
+                    for k in 1..v.len() {
+                        v[k].x = crate::track::frame::near_x(v[k].x, v[k - 1].x);
+                    }
+                    let (old, new) = (self.edge_len[e as usize], self.fit_edge(e, &v).len);
+                    if old > 1e-9 {
+                        let scaled = ed.tracks.eases().iter().filter_map(|te| te.scaled_chainage(new / old, new)).collect();
+                        ed.tracks.set_eases(scaled);
+                    }
+                }
                 ed.kind = *kind;
                 ed.thru.clear();
                 ops.push(Op::Edge { id: e, data: Some(ed) });

@@ -1545,37 +1545,7 @@ impl TrackApi {
                     continue;
                 }
                 if let Some(Op::Edge { data: Some(d), .. }) = ops.iter_mut().find(|o| matches!(o, Op::Edge { id, data: Some(_) } if *id == e_new)) {
-                    let mut cur = d.tracks.eases().to_vec();
-                    let mut changed = false;
-                    for slot in 0..k_tr {
-                        let own = d.tracks.slot_off_m(slot);
-                        let da = ta.map_or(0.0, |t| {
-                            let v = t[slot] - own;
-                            if v.abs() > 1e-3 { v } else { 0.0 }
-                        });
-                        let db = tb.map_or(0.0, |t| {
-                            let v = t[slot] - own;
-                            if v.abs() > 1e-3 { v } else { 0.0 }
-                        });
-                        if da == 0.0 && db == 0.0 {
-                            continue;
-                        }
-                        let rlen = crate::track::drawn::taper_lens(k_tr, [da, db], piece_len);
-                        if rlen[0] <= 1e-6 && rlen[1] <= 1e-6 {
-                            continue;
-                        }
-                        let key = d.tracks.recs()[slot].key;
-                        let te = crate::track::tracks::TrackEase::from_m(key, [da, db], [0.0, piece_len], rlen);
-                        if let Some(existing) = cur.iter_mut().find(|x| x.key == key) {
-                            *existing = te;
-                        } else {
-                            cur.push(te);
-                        }
-                        changed = true;
-                    }
-                    if changed {
-                        d.tracks.set_eases(cur);
-                    }
+                    crate::track::lateral::pin_end_ramps(&mut d.tracks, [ta, tb], piece_len);
                 }
             }
         }

@@ -1167,29 +1167,46 @@ pub(super) fn decode_read_at(bytes: &[u8], level: u32) -> Result<(Network, usize
             }
         }
     }
-    if r.0.get(r.1..r.1 + 4) == Some(b"LTE1") {
+    // T-5403 `LTE1` (read only: one record per track, over the whole piece in its piece's shape), then T-5418b `LTE2`
+    for (tag, windowed) in [(b"LTE1", false), (b"LTE2", true)] {
+        if r.0.get(r.1..r.1 + 4) != Some(&tag[..]) {
+            continue;
+        }
         r.1 += 4;
+        let bad = || format!("{}: bad ease", String::from_utf8_lossy(tag));
         for _ in 0..r.ux()? {
             let piece = u32::try_from(r.u()?).ok();
             let count = r.ux()?;
+            if count > crate::track::tracks::MAX_TRACKS * crate::track::lateral::MAX_RECS {
+                return Err(bad());
+            }
             let live = piece.filter(|&e| net.edge_ok(e));
+            let shape = crate::track::lateral::Shape::of(live.map_or(1, |e| net.edge_recs[e as usize].n() as usize));
             let mut eases: Vec<crate::track::tracks::TrackEase> = Vec::with_capacity(count.min(16));
             for _ in 0..count {
                 let slot = usize::try_from(r.u()?).ok();
-                let d0 = i32::try_from(r.i()?).map_err(|_| "LTE1: bad ease".to_string())?;
-                let d1 = i32::try_from(r.i()?).map_err(|_| "LTE1: bad ease".to_string())?;
-                let p0 = i32::try_from(r.i()?).map_err(|_| "LTE1: bad ease".to_string())?;
-                let p1 = i32::try_from(r.i()?).map_err(|_| "LTE1: bad ease".to_string())?;
-                let l0 = i32::try_from(r.u()?).map_err(|_| "LTE1: bad ease".to_string())?;
-                let l1 = i32::try_from(r.u()?).map_err(|_| "LTE1: bad ease".to_string())?;
-                if !ease_valid([d0, d1], [l0, l1]) {
-                    return Err("LTE1: bad ease".into());
+                let mut v = [0i32; 6];
+                for (k, x) in v.iter_mut().enumerate() {
+                    *x = i32::try_from(if k < 4 { r.i()? } else { r.u()? as i64 }).map_err(|_| bad())?;
+                }
+                let mut te = crate::track::tracks::TrackEase::from_m(0, [0.0; 2], [0.0; 2], [0.0; 2], shape);
+                (te.d, te.pos, te.len) = ([v[0], v[1]], [v[2], v[3]], [v[4], v[5]]);
+                if windowed {
+                    te.win[0] = i32::try_from(r.i()?).map_err(|_| bad())?;
+                    te.win[1] = i32::try_from(r.i()?).map_err(|_| bad())?;
+                    te.shape = crate::track::lateral::Shape::of_code(r.u()?).ok_or_else(bad)?;
+                }
+                if !ease_valid(&te) {
+                    return Err(bad());
                 }
                 if let Some(key) = live.and_then(|e| slot.and_then(|sl| net.edge_recs[e as usize].recs().get(sl).map(|t| t.key))) {
-                    if !eases.iter().any(|x| x.key == key) {
-                        eases.push(crate::track::tracks::TrackEase { key, d: [d0, d1], pos: [p0, p1], len: [l0, l1] });
+                    if windowed || !eases.iter().any(|x| x.key == key) {
+                        eases.push(crate::track::tracks::TrackEase { key, ..te });
                     }
                 }
+            }
+            if !crate::track::lateral::fits(&eases) {
+                return Err(bad());
             }
             if let (Some(e), false) = (live, eases.is_empty()) {
                 net.edge_recs[e as usize].set_eases(eases);

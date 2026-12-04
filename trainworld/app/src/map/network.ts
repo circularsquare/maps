@@ -260,6 +260,7 @@ function* networkStepsFrom(s: ClockState, cache: NetCache, deferStrokes: boolean
       }
       return out;
     },
+    index: (id: number): number | undefined => { const i = indexOf(id); return i >= 0 ? i : undefined; },
   };
   // T-3212: single track splits into two through a station; where it does, double track meets two
   // (T-4153: worked out again only for the stations whose walks read a node or edge that changed)

@@ -21,15 +21,9 @@
 
 use super::compile::{TrackId, WAY_AB, WAY_BA};
 use super::geom;
+use super::lateral::{ease_sum, ease_value, smooth_unit, taper_lens, Shape, TrackEase};
 use super::net::{push_at, Network};
-use super::params::{EASE_M, LEG_REACH_M, TAPER_M, TRACK_PITCH_M};
-
-/// T-5168: smoothstep on [0, 1], matching `network.ts::smoothUnit`.
-#[inline]
-fn smooth_unit(x: f64) -> f64 {
-    let t = x.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
+use super::params::{LEG_REACH_M, TRACK_PITCH_M};
 
 /// T-5121 / T-5168: whether a single-track piece eases as one full-length smooth S (crossover or parting S):
 /// both ends sit on opposite sides of its base offset `own` (`network.ts::isFullS`).
@@ -38,57 +32,25 @@ pub fn is_full_s(n_tracks: usize, own: f64, end_a: f64, end_b: f64) -> bool {
     n_tracks == 1 && (end_a - own) * (end_b - own) < -1e-6
 }
 
-/// T-5401: unified offset ease/taper evaluator for a track at chainage `s`, given per-end amplitudes `d`,
-/// origin chainages `pos`, and ramp lengths `rlen` (all in ground m). Works identically for default unsplit
-/// pieces (`pos = [0, len]`, `rlen = [lt, lt]` or `[ls, ls]`) and split pieces (`pos` shifted by `-len1`).
-#[inline]
-pub fn ease_value(n_tracks: usize, d: [f64; 2], pos: [f64; 2], rlen: [f64; 2], s: f64) -> f64 {
-    let mut o = 0.0;
-    if d[0].abs() > 1e-9 && rlen[0] > 0.0 {
-        let u = (s - pos[0]) / rlen[0];
-        o += d[0] * if n_tracks == 1 { 1.0 - smooth_unit(u) } else { (1.0 - u).clamp(0.0, 1.0) };
-    }
-    if d[1].abs() > 1e-9 && rlen[1] > 0.0 {
-        let u = (pos[1] - s) / rlen[1];
-        o += d[1] * if n_tracks == 1 { 1.0 - smooth_unit(u) } else { (1.0 - u).clamp(0.0, 1.0) };
-    }
-    o
-}
-
-/// Unified end-ease / taper ramp lengths `[len_a, len_b]` for a track with end deltas `d = [da, db]`
-/// on a piece of length `len` m (`n_tracks == 1`: smoothstep over `EASE_M`, or full-length S when
-/// `da * db < 0`; `n_tracks >= 2`: linear taper over `TAPER_M` at each end when `len >= 2 * TAPER_M`,
-/// full-piece linear interpolation `[len, len]` when both ends taper on a short piece `len < 2 * TAPER_M`,
-/// or `TAPER_M.min(len)` when only one end tapers). Mirrors `trackStrokes.ts::taperLens`.
-#[inline]
-pub fn taper_lens(n_tracks: usize, d: [f64; 2], len: f64) -> [f64; 2] {
-    let has_a = d[0].abs() > 1e-6;
-    let has_b = d[1].abs() > 1e-6;
-    if (!has_a && !has_b) || len <= 0.0 {
-        return [0.0, 0.0];
-    }
-    if n_tracks == 1 {
-        let r = if d[0] * d[1] < -1e-6 { len } else { EASE_M.min(len) };
-        [if has_a { r } else { 0.0 }, if has_b { r } else { 0.0 }]
-    } else if has_a && has_b {
-        let r = if len < 2.0 * TAPER_M { len } else { TAPER_M };
-        [r, r]
-    } else {
-        let r = TAPER_M.min(len);
-        [if has_a { r } else { 0.0 }, if has_b { r } else { 0.0 }]
-    }
-}
-
 /// T-5168: a track's eased offset (without station spreads) at chainage `s` on a piece `len` m long
 /// with `n_tracks` tracks, base offset `own` and drawn end offsets `end_a`, `end_b` (ground m, left a->b),
-/// matching `network.ts::easedAlong`.
+/// matching `network.ts::easedAlong` with no stored records.
 pub fn eased_off_at(n_tracks: usize, own: f64, end_a: f64, end_b: f64, s: f64, len: f64) -> f64 {
     let (da, db) = (end_a - own, end_b - own);
     if da.abs() <= 1e-9 && db.abs() <= 1e-9 {
         return own;
     }
     let rlen = taper_lens(n_tracks, [da, db], len);
-    own + ease_value(n_tracks, [da, db], [0.0, len], rlen, s)
+    own + ease_value(Shape::of(n_tracks), [da, db], [0.0, len], rlen, s)
+}
+
+/// T-5401, T-5418b: the ramp `drawn_at` adds on top of a track's stored records: its drawn ends `ends` less base `own`
+/// and the stored profile at the piece's ends (`at_ends`), laid by `taper_lens` on a piece of `n` tracks `len` m long, as
+/// `(d, rlen)`; None where the stored records already meet both drawn ends (within 0.1 mm).
+fn extra_ramp(n: usize, own: f64, ends: [f32; 2], at_ends: [f64; 2], len: f64) -> Option<([f64; 2], [f64; 2])> {
+    let d = [0, 1].map(|k| if ends[k].is_finite() { ends[k] as f64 } else { own } - own - at_ends[k]);
+    let rlen = taper_lens(n, d, len);
+    (d.iter().any(|v| v.abs() > 1e-4) && rlen.iter().any(|&r| r > 1e-6)).then_some((d, rlen))
 }
 
 /// T-3120 / T-5171: neighbouring piece geometry holding a single track's shifted end off its centre line near a
@@ -99,9 +61,24 @@ pub(crate) struct HeldNear {
     tracks: u8,
 }
 
+/// T-5418b: a hold belongs to the piece's run (`Network::corridor_run`), not the piece, so a split never moves it: what
+/// holds each run end, how far that end is shifted off the base offset (m, in the piece's own frame), where the piece
+/// starts along the run and the run's length.
 #[derive(Clone, Debug)]
 pub(crate) struct Held {
     ends: [Vec<HeldNear>; 2],
+    shift: [f64; 2],
+    start: f64,
+    len: f64,
+}
+
+#[cfg(feature = "track-api")]
+impl Held {
+    /// Whether chainage `s` of the piece lies within LEG_REACH_M of its run's ends (`hold_off` may be non-zero there),
+    /// as `trackStrokes.ts::trackPoints` subdivides: a split half may hold without moving itself.
+    pub(crate) fn reaches(&self, s: f64) -> bool {
+        self.start + s < LEG_REACH_M || self.len - self.start - s < LEG_REACH_M
+    }
 }
 
 fn dist_to_xy(pts: &[[f64; 2]], x: f64, y: f64) -> f64 {
@@ -116,16 +93,16 @@ fn dist_to_xy(pts: &[[f64; 2]], x: f64, y: f64) -> f64 {
     best
 }
 
-/// T-3120 / T-5171: how far a single track's shifted end is held off its base offset `own` at `(x, y)`, chainage `s`
-/// along a piece `len` m long (`k = net.k_at(y)`), matching `network.ts::holdAt`.
-pub(crate) fn hold_off(held: &Held, own: f64, ends: [f32; 2], s: f64, len: f64, x: f64, y: f64, k: f64) -> f64 {
+/// T-3120 / T-5171: how far a single track's shifted end is held off its base offset at `(x, y)`, chainage `s` along its
+/// piece (`k = net.k_at(y)`), distances measured along the run (T-5418b), matching `trackStrokes.ts::holdAt`.
+pub(crate) fn hold_off(held: &Held, s: f64, x: f64, y: f64, k: f64) -> f64 {
     let half_gap = TRACK_PITCH_M / 2.0;
+    let (s, len) = (held.start + s, held.len);
     let mut o = 0.0;
     for end in 0..2 {
         let near = &held.ends[end];
         let d = if end == 0 { s } else { len - s };
-        let ea = if ends[end].is_finite() { ends[end] as f64 } else { own };
-        let e = ea - own;
+        let e = held.shift[end];
         if near.is_empty() || e.abs() <= 1e-9 || d > LEG_REACH_M {
             continue;
         }
@@ -155,14 +132,27 @@ pub struct Lead {
 
 impl Network {
     /// T-3120 / T-5171: neighbouring tracks leaving the same node within 60° on the side a single track's shifted end
-    /// eases toward (`network.ts::heldAt`), skipped for full-S crossovers/partings and strictly excluding collinear edges.
+    /// eases toward (`networkEdges.ts::heldAt`), skipped for full-S crossovers/partings and strictly excluding collinear
+    /// edges. T-5418b: the ends are those of `e`'s run (`corridor_run`), each shifted as its end piece is drawn there (`e`'s
+    /// own `ends` where it is `e`), so the halves of a split single hold as the whole did.
     pub(crate) fn held_for(&self, e: u32, own: f64, ends: [f32; 2]) -> Option<Held> {
         if !self.edge_ok(e) || self.edge_tracks[e as usize] != 1 || self.edge_kind[e as usize].is_busway() {
             return None;
         }
-        let ea = if ends[0].is_finite() { ends[0] as f64 } else { own };
-        let eb = if ends[1].is_finite() { ends[1] as f64 } else { own };
-        if ((ea - own).abs() <= 1e-9 && (eb - own).abs() <= 1e-9) || is_full_s(1, own, ea, eb) {
+        let run = self.corridor_run(e);
+        // (a run-end piece running against `e` sees left as `e`'s right: it does where it meets the run's end at its other end)
+        let shifts = [0, 1].map(|k| {
+            let (p, pend) = run.ends[k];
+            let (drawn, base) = if p == e {
+                (ends[pend], own)
+            } else {
+                let Some(t) = self.piece_tracks(p).next() else { return 0.0 };
+                (self.drawn_tracks_for(&[p]).get(&t).map_or(f32::NAN, |v| v[pend]), self.track(t).off as f64)
+            };
+            let shift = if drawn.is_finite() { drawn as f64 - base } else { 0.0 };
+            if pend == k { shift } else { -shift }
+        });
+        if shifts.iter().all(|s| s.abs() <= 1e-9) || is_full_s(1, 0.0, shifts[0], shifts[1]) {
             return None;
         }
         let dir_of = |edge: u32, from_a: bool| -> Option<(f64, f64)> {
@@ -193,23 +183,22 @@ impl Network {
         };
         let mut out = [vec![], vec![]];
         let mut any = false;
-        let shifts = [ea - own, eb - own];
-        let nodes = [self.edge_a[e as usize], self.edge_b[e as usize]];
         let cos60 = (std::f64::consts::PI / 3.0).cos();
         for end in 0..2 {
             let shift = shifts[end];
             if shift.abs() <= 1e-9 {
                 continue;
             }
-            let Some(me) = dir_of(e, end == 0) else { continue };
+            let (p, pend) = run.ends[end];
+            let Some(me) = dir_of(p, pend == 0) else { continue };
             let out_left = if end == 0 { shift > 0.0 } else { shift < 0.0 };
-            let node = nodes[end];
+            let node = self.end_node(p, pend as u32);
             if !self.node_ok(node) {
                 continue;
             }
             for &c in self.node_ports[node as usize].ends() {
                 let (other, w) = (c >> 1, (c & 1) as usize);
-                if other == e || !self.edge_ok(other) {
+                if other == p || !self.edge_ok(other) {
                     continue;
                 }
                 let Some(d) = dir_of(other, w == 0) else { continue };
@@ -225,7 +214,7 @@ impl Network {
                 any = true;
             }
         }
-        any.then_some(Held { ends: out })
+        any.then_some(Held { ends: out, shift: shifts, start: run.start, len: run.len })
     }
 
     /// T-5168: how far active station spreads (other than `exclude`) push track `key` of piece `e` aside
@@ -248,55 +237,33 @@ impl Network {
             .sum()
     }
 
-    /// T-5401: track `key`'s eased offset (without station spreads) at chainage `s` on piece `e`, combining
-    /// any stored `TrackEase` (split-invariant) with `drawn_at` end offsets `ends`.
+    /// T-5401, T-5418b: track `key`'s eased offset (without station spreads) at chainage `s` on piece `e`: base `own`,
+    /// its stored profile (`ease_sum`), and the ramp `drawn_at` adds to meet its drawn ends `ends` (`extra_ramp`).
     pub fn track_ease_off(&self, e: u32, key: u8, own: f64, ends: [f32; 2], s: f64) -> f64 {
-        let len = self.edge_len[e as usize];
-        let n = self.edge_tracks[e as usize] as usize;
-        let ea = if ends[0].is_finite() { ends[0] as f64 } else { own };
-        let eb = if ends[1].is_finite() { ends[1] as f64 } else { own };
-        if let Some(te) = self.edge_recs[e as usize].ease_of(key) {
-            let (td, tp, tl) = (te.d_m(), te.pos_m(), te.len_m());
-            let base = ease_value(n, td, tp, tl, s);
-            let extra_a = (ea - own) - ease_value(n, td, tp, tl, 0.0);
-            let extra_b = (eb - own) - ease_value(n, td, tp, tl, len);
-            if extra_a.abs() <= 1e-4 && extra_b.abs() <= 1e-4 {
-                return own + base;
-            }
-            let def_rlen = taper_lens(n, [extra_a, extra_b], len);
-            return own + base + ease_value(n, [extra_a, extra_b], [0.0, len], def_rlen, s);
-        }
-        eased_off_at(n, own, ea, eb, s, len)
+        let (len, n) = (self.edge_len[e as usize], self.edge_tracks[e as usize] as usize);
+        let recs = self.edge_recs[e as usize].eases();
+        let extra = extra_ramp(n, own, ends, [0.0, len].map(|x| ease_sum(recs, key, x)), len);
+        own + ease_sum(recs, key, s) + extra.map_or(0.0, |(d, rlen)| ease_value(Shape::of(n), d, [0.0, len], rlen, s))
     }
 
-    /// T-5401: snapshot piece `e`'s current effective `TrackEase`s (stored if already present, else captured from
-    /// `drawn_tracks_for`) for splitting at `piece_len` m without moving any rail.
-    pub fn effective_eases(&self, e: u32, piece_len: f64) -> Vec<super::tracks::TrackEase> {
+    /// T-5401, T-5418b: piece `e`'s whole drawn profile (`piece_len` m) as records, to be sliced on a split without moving
+    /// any rail: its stored records and, per track, the ramp `drawn_at` adds as one open record (`extra_ramp`).
+    pub fn effective_eases(&self, e: u32, piece_len: f64) -> Vec<TrackEase> {
         if !self.edge_ok(e) {
             return vec![];
         }
-        let stored = self.edge_recs[e as usize].eases();
-        if !stored.is_empty() {
-            return stored.to_vec();
-        }
+        let mut out = self.edge_recs[e as usize].eases().to_vec();
         if self.edge_pieces(e).is_empty() || piece_len <= 1e-6 {
-            return vec![];
+            return out;
         }
         let n = self.edge_tracks[e as usize] as usize;
         let drawn = self.drawn_tracks_for(&[e]);
-        let mut out = vec![];
         for t in self.piece_tracks(e) {
             let tr = self.track(t);
-            let own = tr.off as f64;
             let ends = drawn.get(&t).copied().unwrap_or([tr.off; 2]);
-            let ea = if ends[0].is_finite() { ends[0] as f64 } else { own };
-            let eb = if ends[1].is_finite() { ends[1] as f64 } else { own };
-            let (da, db) = (ea - own, eb - own);
-            if da.abs() > 1e-5 || db.abs() > 1e-5 {
-                let rlen = taper_lens(n, [da, db], piece_len);
-                if rlen[0] > 1e-6 || rlen[1] > 1e-6 {
-                    out.push(super::tracks::TrackEase::from_m(tr.key, [da, db], [0.0, piece_len], rlen));
-                }
+            let at_ends = [0.0, piece_len].map(|x| ease_sum(&out, tr.key, x));
+            if let Some((d, rlen)) = extra_ramp(n, tr.off as f64, ends, at_ends, piece_len) {
+                out.push(TrackEase::from_m(tr.key, d, [0.0, piece_len], rlen, Shape::of(n)));
             }
         }
         out
@@ -315,7 +282,7 @@ impl Network {
             let (x, y, _) = geom::pos_at(self.edge_pieces(e), sc);
             let k = self.k_at(y);
             let a = eased - own;
-            let ho = hold_off(h, own, ends, sc, len, x, y, k);
+            let ho = hold_off(h, sc, x, y, k);
             own + if ho.abs() > a.abs() { ho } else { a }
         } else {
             eased
@@ -388,21 +355,17 @@ impl Network {
         (x - th.sin() * o, y + th.cos() * o, th)
     }
 
-    /// Initial drawn end offsets `[end_a, end_b]` for compiled track `t` from its base offset plus any stored `TrackEase`.
+    /// Initial drawn end offsets `[end_a, end_b]` for compiled track `t`: its base offset plus its stored profile there.
     fn init_drawn_ends(&self, t: TrackId) -> [f32; 2] {
         let tr = self.track(t);
         if tr.piece == u32::MAX {
             return [f32::NAN; 2];
         }
-        let e = tr.piece;
-        if let Some(te) = self.edge_recs[e as usize].ease_of(tr.key) {
-            let own = tr.off as f64;
-            let len = self.edge_len[e as usize];
-            let n = self.edge_tracks[e as usize] as usize;
-            let (d, p, l) = (te.d_m(), te.pos_m(), te.len_m());
-            return [(own + ease_value(n, d, p, l, 0.0)) as f32, (own + ease_value(n, d, p, l, len)) as f32];
+        let (recs, len) = (self.edge_recs[tr.piece as usize].eases(), self.edge_len[tr.piece as usize]);
+        if !recs.iter().any(|r| r.key == tr.key) {
+            return [tr.off; 2];
         }
-        [tr.off; 2]
+        [0.0, len].map(|s| (tr.off as f64 + ease_sum(recs, tr.key, s)) as f32)
     }
 
     /// Per track id, the offset it is drawn at where it meets the node at its piece's end a and end b (its own
@@ -543,8 +506,8 @@ impl Network {
                     if (o0 - o1).abs() > 1e-3 {
                         let p0 = push_of(j0, *t0);
                         let p1 = push_of(j1, *t1);
-                        let e0 = self.edge_recs[piece(j0) as usize].ease_of(self.track(*t0).key).is_some();
-                        let e1 = self.edge_recs[piece(j1) as usize].ease_of(self.track(*t1).key).is_some();
+                        let e0 = self.edge_recs[piece(j0) as usize].has_ease(self.track(*t0).key);
+                        let e1 = self.edge_recs[piece(j1) as usize].has_ease(self.track(*t1).key);
                         // Keep a spread station track fixed, else a track with a stored ease, else built, else earlier piece
                         // so whichever piece is placed second tapers to meet existing rails without moving them (T-5230, T-5343, T-5401).
                         if p0.abs() > 1e-3 && p1.abs() <= 1e-3 {

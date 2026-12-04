@@ -455,7 +455,9 @@ export const ownAt = (o: readonly number[], ends: readonly number[]) => o.map((v
 /** T-3120: per end (a, b), the tracks leaving that node beside a single track's shifted end, on the side it moves
  * away from: each its points from the node out (x, y pairs, local units, as far as LEG_REACH_M and a half) and whether
  * it is double track. */
-export type Held = [{ pts: number[]; tracks: number }[], { pts: number[]; tracks: number }[]];
+/** T-5418b: `run`, where the piece is part of a longer run (`ClockEdge.run`), measures the hold along it as `drawn.rs::Held`:
+ * the piece's start along the run, the run's length, and each run end's shift (m, the piece's frame). */
+export type Held = [{ pts: number[]; tracks: number }[], { pts: number[]; tracks: number }[]] & { run?: { start: number; len: number; shift: [number, number] } };
 
 /** The distance from (x, y) to the polyline `xy` (x, y pairs). */
 export function distTo(xy: readonly number[], x: number, y: number): number {
@@ -525,8 +527,11 @@ export const spreadOne = (spread: readonly number[], t: number): number[] => {
   return out;
 };
 
-/** T-5401: stored split-invariant end-taper/ease stride in `ClockEdge.eases`: `[track_idx, d0, pos0, len0, d1, pos1, len1]`. */
-export const EASE_N = 7;
+/** T-5401, T-5418b: stored lateral record stride in `ClockEdge.eases`: `[track_idx, d0, pos0, len0, d1, pos1, len1, w0,
+ * w1, shape]` (`lateral.rs`: counted where `w0 <= s < w1`, shape 0 smooth, 1 linear). */
+export const EASE_N = 10;
+/** T-5418b: an open window bound as the sim sends it, m (`lateral.rs::OPEN_M`). */
+const OPEN_M = 1e9;
 
 /** Track t's offset as drawn (m, left looking from a to b), `s` m from a along a piece `len` m long drawn with
  * `offs` (`offsetsOf`): eased from where it meets the node at each end, single track over EASE_M (or full length for a
@@ -541,7 +546,7 @@ export function offsetAlong(offs: readonly number[], t: number, s: number, len: 
  * opposite sides of its base offset `offs[0]`. */
 export const isFullS = (offs: readonly number[]) => offs.length === 3 && (offs[1] - offs[0]) * (offs[2] - offs[0]) < -1e-6;
 
-/** T-5401: evaluate stored or default end-ease ramps, matching `drawn.rs::ease_value`. */
+/** T-5401: evaluate stored or default end-ease ramps (`single`: smoothstep, else straight), matching `lateral.rs::ease_value`. */
 function easeValue(single: boolean, d0: number, pos0: number, len0: number, d1: number, pos1: number, len1: number, s: number): number {
   let o = 0;
   if (Math.abs(d0) > 1e-9 && len0 > 0) {
@@ -571,26 +576,28 @@ function taperLens(single: boolean, da: number, db: number, len: number): [numbe
   return [hasA ? r : 0, hasB ? r : 0];
 }
 
-/** `offsetAlong` without the stations' push */
-export function easedAlong(offs: readonly number[], t: number, s: number, len: number, eases: readonly number[] = NO_TRACKS): number {
-  const own = offs[t * 3], ea = offs[t * 3 + 1] - own, eb = offs[t * 3 + 2] - own;
-  const single = offs.length === 3;
-  if (eases.length) {
-    for (let k = 0; k + EASE_N - 1 < eases.length; k += EASE_N) {
-      if (eases[k] !== t) continue;
-      const td0 = eases[k + 1], tp0 = eases[k + 2], tl0 = eases[k + 3];
-      const td1 = eases[k + 4], tp1 = eases[k + 5], tl1 = eases[k + 6];
-      const base = easeValue(single, td0, tp0, tl0, td1, tp1, tl1, s);
-      const extraA = ea - easeValue(single, td0, tp0, tl0, td1, tp1, tl1, 0);
-      const extraB = eb - easeValue(single, td0, tp0, tl0, td1, tp1, tl1, len);
-      if (Math.abs(extraA) <= 1e-4 && Math.abs(extraB) <= 1e-4) return own + base;
-      const [rl0, rl1] = taperLens(single, extraA, extraB, len);
-      return own + base + easeValue(single, extraA, 0, rl0, extraB, len, rl1, s);
-    }
+/** T-5418b: track t's stored profile `s` m from a: the sum of its records whose window holds `s` (each window
+ * `w0 <= s < w1` in 0.1 mm, as `lateral.rs::ease_sum` counts it), each in its own shape. */
+export function easeSum(eases: readonly number[], t: number, s: number): number {
+  let o = 0;
+  const q = Math.round(s * 1e4);
+  for (let k = 0; k + EASE_N - 1 < eases.length; k += EASE_N) {
+    if (eases[k] !== t || q < Math.round(eases[k + 7] * 1e4) || q >= Math.round(eases[k + 8] * 1e4)) continue;
+    o += easeValue(eases[k + 9] === 0, eases[k + 1], eases[k + 2], eases[k + 3], eases[k + 4], eases[k + 5], eases[k + 6], s);
   }
-  if (!ea && !eb) return own;
+  return o;
+}
+
+/** `offsetAlong` without the stations' push: the base offset, the stored profile (`easeSum`), and the ramp that meets the
+ * drawn ends on top of it (`drawn.rs::track_ease_off`) */
+export function easedAlong(offs: readonly number[], t: number, s: number, len: number, eases: readonly number[] = NO_TRACKS): number {
+  const own = offs[t * 3], single = offs.length === 3;
+  const a0 = eases.length ? easeSum(eases, t, 0) : 0, a1 = eases.length ? easeSum(eases, t, len) : 0;
+  const ea = offs[t * 3 + 1] - own - a0, eb = offs[t * 3 + 2] - own - a1;
+  const base = own + (eases.length ? easeSum(eases, t, s) : 0);
   const [rl0, rl1] = taperLens(single, ea, eb, len);
-  return own + easeValue(single, ea, 0, rl0, eb, len, rl1, s);
+  if (Math.abs(ea) <= 1e-4 && Math.abs(eb) <= 1e-4) return base;
+  return base + easeValue(single, ea, 0, rl0, eb, len, rl1, s);
 }
 
 /** A polyline's length as `trackPoints` measures it, m (x, y, z triples in local units). */
@@ -621,7 +628,7 @@ export function trackPoints(pts: Float32Array, offs: readonly number[], held?: H
   apart ||= spread.length > 0;
   // on the centre line, or double track 2 m either side all along: the points as given (T-4038: unless its tracks are
   // drawn `apart`, a double running ways of its own, whose lines and trains each keep to their own track)
-  const plain = !apart && !eases.length && !offsetsMove(offs) && (tracks === 1 ? offs[0] === 0 : tracks === 2 && Math.abs(offs[0] + offs[3]) < 1e-6 && Math.abs(Math.abs(offs[0] - offs[3]) - 2 * HALF_GAP_M) < 1e-6);
+  const plain = !held && !apart && !eases.length && !offsetsMove(offs) && (tracks === 1 ? offs[0] === 0 : tracks === 2 && Math.abs(offs[0] + offs[3]) < 1e-6 && Math.abs(Math.abs(offs[0] - offs[3]) - 2 * HALF_GAP_M) < 1e-6);
   if (n < 2 || plain) return { lpts: pts, lane: tracks === 2 ? 255 : 0, src: null };
   const at = new Float64Array(n);
   for (let k = 1; k < n; k++) at[k] = at[k - 1] + Math.hypot(pts[k * 3] - pts[k * 3 - 3], pts[k * 3 + 1] - pts[k * 3 - 2]);
@@ -641,14 +648,15 @@ export function trackPoints(pts: Float32Array, offs: readonly number[], held?: H
    * LEG_REACH_M, and over the far half of a piece shorter than that */
   const holdAt = (s: number, x: number, y: number) => {
     let o = 0;
+    const run = held?.run, rs = (run?.start ?? 0) + s, rl = run?.len ?? len;
     for (const end of [0, 1] as const) {
       const near = held?.[end];
-      const d = end === 0 ? s : len - s, e = offs[1 + end] - offs[0];
-      if (!near?.length || !e || d > LEG_REACH_M) continue;
+      const d = end === 0 ? rs : rl - rs, e = run ? run.shift[end] : offs[1 + end] - offs[0];
+      if (!near?.length || Math.abs(e) <= 1e-9 || d > LEG_REACH_M) continue;
       let m = 0;
       for (const q of near) { const g = distTo(q.pts, x, y) / kk; m = Math.max(m, q.tracks >= 2 ? (q.tracks - 1) * HALF_GAP_M - g : HALF_GAP_M - g / 2); }
       const t = Math.max(0, Math.min(1, (LEG_REACH_M - d) / (0.2 * LEG_REACH_M)));
-      const far = len < LEG_REACH_M ? smooth((d / len - 0.5) / 0.5) : 0;
+      const far = rl > 0 && rl < LEG_REACH_M ? smooth((d / rl - 0.5) / 0.5) : 0;
       o += Math.sign(e) * Math.min(Math.abs(e), Math.max(0, m) * smooth(t) * (1 - far));
     }
     return o;
@@ -656,20 +664,20 @@ export function trackPoints(pts: Float32Array, offs: readonly number[], held?: H
   // where the offsets change, m from a (T-4828: and each S of a station's push, `zones` with the platforms' ends after
   // them, which get a point of their own so the track runs straight along the platforms)
   const moves = offsetsMove(offs) || eases.length > 0;
-  const reach = tracks === 1 ? (held ? Math.min(LEG_REACH_M, len) : Ls) : Lt;
+  const reach = tracks === 1 ? Ls : Lt;
+  // (a hold reaches LEG_REACH_M from its run's ends, which a split half may hold without moving itself)
+  const hs = held?.run?.start ?? 0, hl = held?.run?.len ?? len;
+  const holds = (s: number) => !!held && (hs + s < LEG_REACH_M || hl - hs - s < LEG_REACH_M);
   const spZones = spread.length ? spreadZones(spread, len) : NO_TRACKS;
   const easeSpans: number[] = [];
   const zones: number[] = spZones.length ? [...spZones] : [];
-  if (eases.length) {
-    for (let k = 0; k + EASE_N - 1 < eases.length; k += EASE_N) {
-      if (Math.abs(eases[k + 1]) > 1e-9 && eases[k + 3] > 0) {
-        easeSpans.push(eases[k + 2], eases[k + 2] + eases[k + 3]);
-        zones.push(eases[k + 2], eases[k + 2] + eases[k + 3]);
-      }
-      if (Math.abs(eases[k + 4]) > 1e-9 && eases[k + 6] > 0) {
-        easeSpans.push(eases[k + 5] - eases[k + 6], eases[k + 5]);
-        zones.push(eases[k + 5] - eases[k + 6], eases[k + 5]);
-      }
+  // each ramp where its record counts (`wasm/draw.rs`), and each window bound inside the piece a point of its own
+  for (let k = 0; k + EASE_N - 1 < eases.length; k += EASE_N) {
+    const w0 = Math.max(0, eases[k + 7]), w1 = Math.min(len, eases[k + 8]);
+    for (const w of [eases[k + 7], eases[k + 8]]) if (Math.abs(w) < OPEN_M) zones.push(w);
+    for (const [a, b, on] of [[eases[k + 2], eases[k + 2] + eases[k + 3], Math.abs(eases[k + 1]) > 1e-9 && eases[k + 3] > 0], [eases[k + 5] - eases[k + 6], eases[k + 5], Math.abs(eases[k + 4]) > 1e-9 && eases[k + 6] > 0]] as const) {
+      const lo = Math.max(a, w0), hi = Math.min(b, w1);
+      if (on && lo < hi) { easeSpans.push(lo, hi); zones.push(lo, hi); }
     }
   }
   const inS = (s: number) => {
@@ -677,7 +685,7 @@ export function trackPoints(pts: Float32Array, offs: readonly number[], held?: H
     for (let z = 0; z + 1 < easeSpans.length; z += 2) if (s > easeSpans[z] && s < easeSpans[z + 1]) return true;
     return false;
   };
-  const varies = (s: number) => (moves && (s < reach || s > len - reach)) || (zones.length > 0 && inS(s));
+  const varies = (s: number) => (moves && (s < reach || s > len - reach)) || holds(s) || (zones.length > 0 && inS(s));
   /** whether an S starts or ends strictly between s0 and s1 m from a */
   const zoneIn = (s0: number, s1: number) => zones.some((z) => z > s0 + 1e-6 && z < s1 - 1e-6);
   /** one stroke's points: `place(s, x, y)` its shift left of a to b (m) at s m from a, the centre line's point (x, y),
