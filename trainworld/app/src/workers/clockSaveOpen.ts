@@ -36,7 +36,22 @@ export async function saveBytes(): Promise<Uint8Array> {
   await afterRebuild(); // an autosave's retry for want of memory can come while a recovery is half made (T-4764)
   settle();
   settleOwedNow();
-  return encodeSave(header(), api!.save());
+  const h = header(), track = api!.save();
+  void sendNetKey(track, h, true);
+  return encodeSave(h, track);
+}
+
+/** T-5453: the `saveNetKey` last sent, so a save of an unchanged network sends none */
+let netKeySent = "";
+/** T-1539: the key a load of these save inputs looks its kept trips up by; T-5453: `saved`, of the game just written, so
+ * the kept trips of its network are found ahead of it at the next load after an edit too */
+async function sendNetKey(track: Uint8Array, h: SaveHeader, saved: boolean): Promise<void> {
+  try {
+    const key = await saveNetKey(track, { ...h, borders: savedBorders(h.borders) });
+    if (saved && key === netKeySent) return;
+    netKeySent = key;
+    send(saved ? { kind: "netAhead", key, saved } : { kind: "netAhead", key });
+  } catch { /* the lookup ahead is only a shortcut */ }
 }
 
 /** T-3869: the same in parts of at most 64 KB, never joined (a download) */
@@ -314,7 +329,7 @@ async function openSave(bytes: Uint8Array, from: "autosave" | "file" | "new", fr
   // (China's 17-42 s); awaited here, since the load below holds the worker
   if (st.length > 3) {
     send({ kind: "loadStep", step: "kept trips' key" }); // i18n-ignore
-    await saveNetKey(net, { ...h, borders: savedBorders(h.borders) }).then((key) => send({ kind: "netAhead", key }), () => {});
+    await sendNetKey(net, h, false);
   }
   // T-3647: a player's game saved before 0.4 keeps the way its single track ran then
   if (import.meta.env.DEV && panicOnLoad) { putPanicOnLoad(false); panicNow(); }

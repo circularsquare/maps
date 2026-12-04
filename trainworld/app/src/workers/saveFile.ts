@@ -1544,20 +1544,46 @@ export async function readDemandNet<T>(slot: string | null | undefined): Promise
 // load reads every slot's to find its own.
 const AHEAD_PREFIX = "ahead:";
 
-/** The demand result kept for the save inputs `save` (demandCache.ts `saveNetKey`), if any. */
+/** T-5453: a slot's `ahead` written apart from its kept result (`writeDemandAhead`), under the result's prefix so the
+ * next result written for the slot removes it */
+const AHEAD_KEY = "ahead";
+
+/** The demand result kept for the save inputs `save` (demandCache.ts `saveNetKey`), if any; T-5453: with the `ahead`
+ * written apart from it when the pointer says so. */
 export async function readDemandAhead<T>(save: string): Promise<T | null> {
   try {
     const s = await store("readonly");
     const keys = (await req(s.getAllKeys())).filter((k): k is string => typeof k === "string" && k.startsWith(AHEAD_PREFIX));
     for (const k of keys) {
-      const a = (await req(s.get(k))) as { save: string; hash: string } | undefined;
+      const a = (await req(s.get(k))) as { save: string; hash: string; apart?: true } | undefined;
       if (a?.save !== save) continue;
-      const v = (await req(s.get(`${DEMAND_PREFIX}${k.slice(AHEAD_PREFIX.length)}:${a.hash}`))) as T | undefined;
-      if (v) return v;
+      const slot = k.slice(AHEAD_PREFIX.length);
+      const v = (await req(s.get(`${DEMAND_PREFIX}${slot}:${a.hash}`))) as T | undefined;
+      if (!v) continue;
+      if (!a.apart) return v;
+      const ahead = await req(s.get(`${DEMAND_PREFIX}${slot}:${AHEAD_KEY}`));
+      if (ahead) return { ...v, ahead };
     }
     return null;
   } catch {
     return null;
+  }
+}
+
+/** T-5453: slot `slot`'s pointer from the save inputs `ahead.save` to its kept result (network hash `hash`), with
+ * `ahead` beside the result, so a game written after its network's final landed is found ahead without the result
+ * written again. Nothing is written when the slot keeps no result for `hash` (a newer final replaced it). */
+export async function writeDemandAhead<T extends { save: string }>(slot: string, hash: string, ahead: T): Promise<boolean> {
+  try {
+    const s = await store("readwrite");
+    const done = committed(s.transaction);
+    if ((await req(s.getKey(`${DEMAND_PREFIX}${slot}:${hash}`))) === undefined) { await done; return false; }
+    await req(s.put(ahead, `${DEMAND_PREFIX}${slot}:${AHEAD_KEY}`));
+    await req(s.put({ save: ahead.save, hash, apart: true }, AHEAD_PREFIX + slot));
+    await done;
+    return true;
+  } catch {
+    return false;
   }
 }
 

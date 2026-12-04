@@ -94,18 +94,20 @@ export class Holding {
       if (s.id === MARKET_UNIT) continue;
       const m = this.measured.get(s.id);
       const t = Math.max(1, s.trips ?? this.cost.get(s.id) ?? 1);
-      const cost = m?.cost && sum(m.cost) > 0 ? m.cost.slice() : PERIOD_COST.map((w) => (t * msPerTrip * w) / PERIOD_COST_SUM);
+      const known = !!m?.cost && sum(m.cost) > 0;
+      const cost = known ? m!.cost!.slice() : PERIOD_COST.map((w) => (t * msPerTrip * w) / PERIOD_COST_SUM);
       totalCityCost += sum(cost);
       const mem = m?.mem ?? s.mem ?? this.memEst.get(s.id) ?? 0;
-      out.push({ id: s.id, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}) });
+      out.push({ id: s.id, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}), ...(known ? {} : { guess: true }) });
     }
     const mkt = specs.find((s) => s.id === MARKET_UNIT);
     if (mkt) {
       const m = this.measured.get(MARKET_UNIT);
+      const known = !!m?.cost && sum(m.cost) > 0;
       const estTotal = totalCityCost > 0 ? (totalCityCost * MARKET_SHARE) / (1 - MARKET_SHARE) : msPerTrip;
-      const cost = m?.cost && sum(m.cost) > 0 ? m.cost.slice() : PERIOD_COST.map((w) => (estTotal * w) / PERIOD_COST_SUM);
+      const cost = known ? m!.cost!.slice() : PERIOD_COST.map((w) => (estTotal * w) / PERIOD_COST_SUM);
       const mem = m?.mem ?? mkt.mem ?? this.memEst.get(MARKET_UNIT) ?? 0;
-      out.push({ id: MARKET_UNIT, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}) });
+      out.push({ id: MARKET_UNIT, cost, mem, ...(m?.open !== undefined ? { open: m.open } : {}), ...(known ? {} : { guess: true }) });
     }
     return out;
   }
@@ -334,6 +336,8 @@ export interface PlanUnit {
   mem: number;
   /** ms to open its packs on a worker (each holder opens it), before a load's solve can start */
   open?: number;
+  /** `cost` is worked out from trips (`MARKET_SHARE` for the market), none of its passes measured */
+  guess?: boolean;
 }
 
 export interface Plan {
@@ -436,27 +440,71 @@ export function keepPlaced(plan: Plan, units: readonly PlanUnit[], prev: Readonl
 const leastOf = (cands: number[], load: readonly number[]) => cands.reduce((b, w) => (load[w] < load[b] ? w : b), cands[0]);
 
 /**
- * The plan B uses: each unit to the least loaded worker with room, costliest first; then, while the
- * busiest worker is more than `over` past the even share, a copy of its costliest unit that shortens
- * the busiest worker on the least loaded worker with room, the unit's periods dealt over its holders.
+ * T-5453: a unit whose cost is a guess and at least this share of the even share is held by as many workers as memory
+ * allows, its periods split as if it were alone. Guesses miss far (the market measured at 23-65% of a load against
+ * MARKET_SHARE's 40%; a city's passes follow its lines more than its trips), and periods dealt by guessed loads left
+ * Belgrade's busiest worker 839 s against 142 (pre-v05-fd5468c4, no `demandCosts` in the save).
+ */
+const HEDGE = 0.5;
+
+/** u's periods over `hs` as if it were alone (no holder more than its costliest period past another), the largest
+ * share to the least loaded holder: however far its guess is off, it adds evenly to its holders */
+function ownSplit(u: PlanUnit, hs: readonly number[], load: readonly number[]): number[] {
+  const alone = load.map(() => 0);
+  const dealt = dealPeriods(u, hs, alone);
+  const byShare = hs.slice().sort((a, b) => alone[b] - alone[a] || a - b);
+  const byLoad = hs.slice().sort((a, b) => load[a] - load[b] || a - b);
+  const to = new Map(byShare.map((h, k) => [h, byLoad[k]]));
+  return dealt.map((w) => to.get(w)!);
+}
+
+/**
+ * The plan B uses: each unit to the least loaded worker with room, costliest first (T-5453: a large guessed unit
+ * to several, `HEDGE`); then, while the busiest worker is more than `over` past the even share, a copy of its costliest
+ * unit that shortens the busiest worker on the least loaded worker with room, the unit's periods dealt over its holders.
  * Returns `everywhere` instead when that fits and is shorter, so it is never slower than today's pool.
  */
-export function planHolding({ units, workers, room, totalRoom = Infinity, over = 0.15 }: PlanInput, periodsOf?: (w: number) => readonly number[]): Plan {
+export function planHolding(input: PlanInput, periodsOf?: (w: number) => readonly number[]): Plan {
+  const { units, workers, room, totalRoom = Infinity } = input;
+  let plan = laid(input, true);
+  // (copies made for a guess never cost a plan its fit)
+  if (!plan.fits) { const flat = laid(input, false); if (flat.fits) plan = flat; }
+  if (periodsOf && units.length) {
+    const today = everywhere(units, workers, periodsOf, room);
+    if (today.fits && sum(today.mem) <= totalRoom && spanOf(units, today) < spanOf(units, plan) - 1e-9) return today;
+  }
+  return plan;
+}
+
+function laid({ units, workers, room, totalRoom = Infinity, over = 0.15 }: PlanInput, hedge: boolean): Plan {
   const order = units.slice().sort(byCost);
   const load = new Array<number>(workers).fill(0), mem = new Array<number>(workers).fill(0);
   const holders: Record<string, number[]> = {}, solver: Record<string, number[]> = {};
   const all = Array.from({ length: workers }, (_, w) => w);
+  const even = sum(units.map((u) => sum(u.cost))) / workers;
+  // every unit's first holder is counted before any copy, so copies never take the room a later unit needs
+  let totalMem = sum(units.map((u) => u.mem));
   for (const u of order) {
     const fit = all.filter((w) => mem[w] + u.mem <= room);
     // none with room: the worker with the most room left (the plan then does not fit)
     const w = fit.length ? leastOf(fit, load) : all.reduce((b, x) => (mem[x] < mem[b] ? x : b), 0);
-    holders[u.id] = [w];
-    solver[u.id] = u.cost.map(() => w);
-    load[w] += sum(u.cost);
-    mem[w] += u.mem;
+    const hs = [w];
+    if (hedge && u.guess && workers > 1 && sum(u.cost) >= even * HEDGE) {
+      const most = Math.min(workers, u.cost.length);
+      for (let free = fit.filter((x) => x !== w); hs.length < most && free.length && totalMem + u.mem <= totalRoom; ) {
+        const v = leastOf(free, load);
+        hs.push(v);
+        free = free.filter((x) => x !== v);
+        totalMem += u.mem;
+      }
+      hs.sort((a, b) => a - b);
+    }
+    holders[u.id] = hs;
+    solver[u.id] = hs.length > 1 ? ownSplit(u, hs, load) : u.cost.map(() => w);
+    u.cost.forEach((ms, q) => { load[solver[u.id][q]] += ms; });
+    for (const h of hs) mem[h] += u.mem;
   }
   const mean = sum(load) / workers;
-  let totalMem = sum(mem);
   for (let guard = 0; guard < units.length * workers; guard++) {
     const top = load.reduce((b, x, w) => (x > load[b] ? w : b), 0), worst = load[top];
     if (worst <= mean * (1 + over)) break;
@@ -511,10 +559,5 @@ export function planHolding({ units, workers, room, totalRoom = Infinity, over =
       solver[u.id] = u.cost.map(() => to);
     }
   }
-  const plan = measure(units, workers, holders, solver, room);
-  if (periodsOf && units.length) {
-    const today = everywhere(units, workers, periodsOf, room);
-    if (today.fits && sum(today.mem) <= totalRoom && spanOf(units, today) < spanOf(units, plan) - 1e-9) return today;
-  }
-  return plan;
+  return measure(units, workers, holders, solver, room);
 }

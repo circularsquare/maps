@@ -118,7 +118,8 @@ for (const [name, units] of [['many zones', china], ['one dominant city', nyc]])
   const nycH2 = h.placedHolders('nyc') ?? [];
   const nycS2 = h.solver('nyc') ?? [];
   ok(nycH2.length === 2 && nycS2.length === 5 && new Set(nycS2).size === 2, `stage 8: dominant city copied on 2 workers (${nycH2.join(',')}; periods ${nycS2.join(',')})`);
-  ok((h.placedHolders(MARKET_UNIT) ?? []).length === 1, 'stage 8: market (23-40%) held once when copying dominant city balances');
+  // T-5453: no cost measured, so the market's 40% is a guess (measured 23-65%): copied too while the pool has room
+  ok((h.placedHolders(MARKET_UNIT) ?? []).length === 2 && new Set(h.solver(MARKET_UNIT)).size === 2, `T-5453: a guessed market copied with the guessed city (${h.solver(MARKET_UNIT)})`);
   // 3 workers with measured NYC costs (NYC 76%, market 23%): dominant city copied across all 3, market held once
   h.seed({ nyc: [1520, 1500, 1450, 1450, 800, 1200, 160], li: [15, 15, 14, 14, 8, 50, 10], nhv: [12, 12, 11, 11, 6, 40, 10], [MARKET_UNIT]: [460, 450, 430, 430, 240, 900, 200] });
   h.planAll(nycSpecs, 3, 1e9, 1.5e9, byIndex(3));

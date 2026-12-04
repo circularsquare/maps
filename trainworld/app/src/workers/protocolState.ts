@@ -882,8 +882,9 @@ export type FromClock =
    * `fine` (T-1223), `built` (T-2153): the save's `demandFine` and `demandBuilt`, null where it has none;
    * `home` (T-2395): the save's home, where the camera goes in place of the stations' fit */
   | { kind: "stationsAhead"; frame: FrameSpec; xy: Float64Array; fine: string[] | null; built: string[][] | null; home?: string; costs?: Record<string, number[]> | null }
-  /** T-1539: the save being loaded: the key of its network's inputs (demandCache.ts `saveNetKey`) */
-  | { kind: "netAhead"; key: string }
+  /** T-1539: the save being loaded: the key of its network's inputs (demandCache.ts `saveNetKey`); T-5453: `saved`,
+   * the game just written's, sent when it changed */
+  | { kind: "netAhead"; key: string; saved?: true }
   /** T-2901: a terrain block in the view (a `.terrain` file), for the map's tint and hillshade */
   | { kind: "terrain"; key: number; bytes: ArrayBuffer }
   /** blocks the page need no longer hold */

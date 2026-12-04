@@ -75,25 +75,31 @@ export interface StoredDemand extends CacheKey { at: number; round: number; days
   /** T-5453: the figures on screen kept under an edited network before its final landed: never an exact hit */
   standIn?: true }
 /** T-1539: the network a load of a save works out, when this result is that network's: `save` the
- * clock worker's key of the save's network inputs (`saveNetKey`), `snapshot` the network it sent */
-export interface CacheAhead { save: string; snapshot: NetworkSnapshot }
+ * clock worker's key of the save's network inputs (`saveNetKey`), `snapshot` the network it sent, `build` the app
+ * build that sent it (T-5453) */
+export interface CacheAhead { save: string; snapshot: NetworkSnapshot; build?: string }
 
-/** T-1539: a key of what a save's network snapshot is made from: its track bytes (ids dense), the
- * header fields the snapshot reads, and the app build (T-3926: the clock worker that works the snapshot
- * out is not in DEMAND_KEY, so another build's stored snapshot may not be this build's). Equal keys give
- * the same snapshot. */
+/**
+ * T-1539: a key of what a save's network snapshot is made from: its track bytes (ids dense) and the header fields the
+ * snapshot reads. T-5453: not the app build, so a release does not lose the lookup; another build's clock worker may
+ * work out another snapshot, which the network's arrival finds (`dropEarly`). So only an `ahead` of this build holds
+ * the demand workers' packs back through the network's load (`holdsAhead`): a dropped one would only have delayed them.
+ */
 export async function saveNetKey(track: Uint8Array, h: { city?: string; fares?: unknown; fleet?: number; fleetFast?: number; fleetBus?: number; mode?: string; borders?: Record<string, number> }): Promise<string> {
   // T-2679: the reference country changes no fare, so no key
   const { ref: _, ...fares } = (h.fares ?? {}) as { ref?: unknown };
   // T-4617: a sandbox's border multipliers, which only a sandbox reads; none leaves the key as it was
   const borders = h.mode === "sandbox" && h.borders ? Object.entries(h.borders).sort(([a], [b]) => (a < b ? -1 : 1)) : [];
-  const head = new TextEncoder().encode(JSON.stringify([h.city ?? "", h.fares ? fares : null, h.fleet ?? 0, h.fleetFast ?? 0, h.fleetBus ?? 0, h.mode ?? "normal", BUILD, ...(borders.length ? [borders] : [])]));
+  const head = new TextEncoder().encode(JSON.stringify([h.city ?? "", h.fares ? fares : null, h.fleet ?? 0, h.fleetFast ?? 0, h.fleetBus ?? 0, h.mode ?? "normal", ...(borders.length ? [borders] : [])]));
   const net = withoutEras(track);
   const all = new Uint8Array(net.length + head.length);
   all.set(net);
   all.set(head, net.length);
   return sha256(all);
 }
+
+/** T-5453: a kept result found ahead of the network for save key `key` whose network this build worked out */
+export const holdsAhead = (stored: { ahead?: CacheAhead } | null | undefined, key: string, build = BUILD): boolean => stored?.ahead?.save === key && stored.ahead.build === build;
 
 /** T-2588: a save's network bytes without the eras tail (sim `split_eras`): the trains changing over
  * after an edit (T-1071), which only the drawing reads and which every autosave prunes as the clock

@@ -17,11 +17,12 @@ import { packService } from "./demandPack";
 import { isMarket, marketItem, marketZone, ROUNDS } from "./demandLoadModel";
 import type { ToDemand } from "./demandProtocol";
 import type { NetworkSnapshot } from "./protocol";
-import { readDemandAhead, readDemandCache, readDemandNet, writeDemandCache } from "./saveFile";
+import { readDemandAhead, readDemandCache, readDemandNet, writeDemandAhead, writeDemandCache } from "./saveFile";
 import { BETA_BUILD } from "../game/trackBuild";
 import { saveSlotsState } from "./clockClient";
 import { netDigest, netDiff, type NetDigest } from "./netDigest";
 import {
+  BUILD,
   CACHE_FORMAT,
   CACHE_VERSION,
   DEMAND_KEY,
@@ -29,6 +30,7 @@ import {
   canonical,
   coarseOf,
   fromStored,
+  holdsAhead,
   keptModes,
   noStandIn,
   sha256,
@@ -85,6 +87,9 @@ export interface CacheHost {
   addBareViews(): void;
   checkHold(): void;
   noteCachedLocal(): void;
+  /** T-5453: worker 0's packs wait for the first state too (`OpenHold`), and go now */
+  holdAhead(): void;
+  releaseAhead(): void;
 }
 
 export class DemandClientCache {
@@ -323,7 +328,7 @@ export class DemandClientCache {
     const cm = m && m.version === s.version ? await m.p : null;
     // T-1539: the network the loaded save worked out, so the next load of it shows this at once
     const lk = this.loadKey;
-    const ahead = lk?.snapshot && lk.svcKey === keyOf(s.svc) ? { save: lk.key, snapshot: lk.snapshot } : null;
+    const ahead = lk?.snapshot && lk.svcKey === keyOf(s.svc) ? { save: lk.key, snapshot: lk.snapshot, build: BUILD } : null;
     if (seq !== this.cacheSeq) return skip("newer");
     // the result shown at load is the same one, unless it can now add its bubbles or its network, or it stood in (T-4202)
     if (hash === this.cachedHash && !this.cachedStandIn && this.cachedLocal === local && (this.cachedModes || !cm) && (!ahead || this.cachedAhead === ahead.save)) return skip("same");
@@ -444,13 +449,32 @@ export class DemandClientCache {
       if (!stored) this.cacheLogs.push({ at: performance.now(), ahead: true, miss: "none", hash: key });
       if (!stored?.ahead || stored.ahead.save !== key || this.loadKey?.key !== key || !gameLoadArmed()) return;
       const svc = serviceFromSnapshot(stored.ahead.snapshot);
-      this.early = { svc, key: keyOf(svc) };
-      await this.tryCache(svc, stored);
+      const early: { svc: Service; key: string; shown?: boolean } = { svc, key: keyOf(svc) };
+      this.early = early;
+      if (holdsAhead(stored, key)) this.h.holdAhead();
+      try { await this.tryCache(svc, stored); } finally { if (!early.shown) this.h.releaseAhead(); }
     })();
+  }
+
+  /**
+   * T-5453: the game in hand was written with save key `key`, its network `snap` (the last the clock worker sent). Kept
+   * for the next final's write (`loadKey`), and pointed at the slot's kept final now if that is this network's, so a
+   * load after an edit finds it ahead of its network too, not only a load with no edit since the last.
+   */
+  async netSaved(key: string, snap: NetworkSnapshot) {
+    if (!this.cacheOn || this.h.job) return;
+    const svc = serviceFromSnapshot(snap), svcKey = keyOf(svc);
+    this.loadKey = { key, svcKey, snapshot: snap };
+    const slots = saveSlotsState.peek(), kept = this.cachedHash;
+    // (a final being written puts the slot's pointer itself)
+    if (!this.cacheWrites || !slots.writable || !slots.active || !kept || this.cachedStandIn || this.cachedAhead === key || this.finalsInFlight) return;
+    if (await sha256(canonical(svc).text) !== kept || this.cachedHash !== kept || this.loadKey?.key !== key || this.finalsInFlight) return;
+    if (await writeDemandAhead(slots.active, kept, { save: key, snapshot: snap, build: BUILD })) this.cachedAhead = key;
   }
 
   /** The network arrived and is not the one the cached result shown ahead of it was for. */
   dropEarly(svc: Service) {
+    this.h.releaseAhead();
     const i = this.h.log.findIndex((s) => s.version === CACHE_VERSION && s.svc === svc);
     if (i >= 0) this.h.log.splice(i, 1);
     this.expectCache(null, false);

@@ -499,6 +499,8 @@ class DemandClient {
     addBareViews: () => me.pub.addBareViews(),
     checkHold: () => me.checkHold(),
     noteCachedLocal: () => me.pub.noteCachedLocal(),
+    holdAhead: () => me.packs.holdAhead(),
+    releaseAhead: () => me.packs.aheadHold.release(),
   }, TEST))(this);
 
   private readonly memCtrl: DemandClientMemory = ((me: DemandClient) => new DemandClientMemory({
@@ -815,7 +817,10 @@ class DemandClient {
   stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[] | null = null, built: string[][] | null = null, costs: SavedCosts | null = null) {
     this.packs.stationsAhead(frame, xy, fine, built, costs);
   }
-  netAhead(key: string) { this.cache.netAhead(key); }
+  netAhead(key: string, saved: boolean) {
+    if (!saved) this.cache.netAhead(key);
+    else if (this.lastSnap) void this.cache.netSaved(key, this.lastSnap);
+  }
   retryBroken() { this.packs.retryBroken(); }
   restartStuck() { return this.memCtrl.restartStuck(); }
   restartForSave() { this.memCtrl.restartForSave(); }
@@ -854,7 +859,7 @@ class DemandClient {
     this.auxShared = n === 1 && phoneLoad() && !this.holding;
     for (let i = 0; i < n + (this.auxShared ? 0 : 1); i++) this.workers.push(this.spawn(i, i === 0 && n > 1));
     if (this.packs.viewHeld) setTimeout(() => this.packs.releaseView(), 10_000);
-    const openRest = () => { if (!this.packs.stateHold) return; this.packs.stateHold = false; this.packs.releaseHeld(); this.packs.postMarkets(); };
+    const openRest = () => { if (!this.packs.stateHold) return; this.packs.stateHold = false; this.packs.aheadHold.release(); this.packs.releaseHeld(); this.packs.postMarkets(); };
     onFirstState(openRest);
     setTimeout(openRest, STATE_HOLD_MS);
     let loadSeen = gameLoadSeq.peek();
@@ -1434,9 +1439,9 @@ export function stationsAhead(frame: FrameSpec, xy: Float64Array, fine: string[]
   if (!TEST) client?.stationsAhead(frame, xy, fine, built, costs);
 }
 
-/** T-1539: a loading save's network key (clockClient's onNetAhead). */
-export function netAhead(key: string) {
-  if (!TEST) client?.netAhead(key);
+/** T-1539: a loading save's network key (clockClient's onNetAhead); T-5453: `saved`, the game just written's. */
+export function netAhead(key: string, saved = false) {
+  if (!TEST) client?.netAhead(key, saved);
 }
 
 /** Hand the clock worker's NetworkSnapshot to the pool (from clockClient's onNetworkSnapshot). */

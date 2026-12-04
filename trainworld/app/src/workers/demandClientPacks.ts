@@ -25,6 +25,7 @@ import { fetchMarketDrives } from "../game/marketRule";
 import { bordersJson } from "../game/borderTable";
 import { MARKET, sha256 } from "./demandCache";
 import { patientFetch } from "./patientFetch";
+import { OpenHold } from "./openHold";
 import { periodsOfWorker } from "./demandPack";
 import { isMarket, lastLoad, marketItem, marketZone } from "./demandLoadModel";
 import { binGzOf, isGzip, unpackBin } from "./packZip";
@@ -166,6 +167,10 @@ export class DemandClientPacks {
   /** T-4583: the other solving workers' packs (and the markets) also wait for the clock worker's first whole state, so
    * the map shows up sooner: they opened beside it took about twice as long (NYC, notes/T-4230.md). A timer ends the wait. */
   stateHold = true;
+  /** T-5453: worker 0's packs too, while a kept result found ahead of the network shows (`OpenHold`) */
+  readonly aheadHold = new OpenHold();
+  /** arms `aheadHold` while the first state is still awaited (never after: nothing would release it) */
+  holdAhead() { if (this.stateHold) this.aheadHold.arm(); }
   private bareMiss = new Map<CityId, { tries: number; until: number }>();
   /** T-889: a market pack downloaded while others still download waits for them, so the solving
    * workers compose the market once for them all (1.5-3.5 s a time on a big game's markets). */
@@ -817,7 +822,7 @@ export class DemandClientPacks {
       // T-1533: the zone in view's pack as it is sent (a held one may go seconds later), T-2453: or the selected zone's
       const send = () => w.postMessage(pack && this.firstZones().includes(pack.id) ? { ...msg, first: true } : msg, transfer);
       if (pack && i > 0 && i < this.h.computeN && this.held) this.held.push(send);
-      else send();
+      else if (!(pack && i === 0 && i < this.h.computeN && this.aheadHold.hold(send))) send();
     });
     if (rows) this.drives = null;
   }

@@ -407,16 +407,21 @@ const PROBE = ({ t0, edit }) => {
   }, 20);
 };
 
-/** Counts of the work the load's solve did, read from twDemand's log; none depends on how busy the machine is. */
+/** Counts of the work the load's solve did, read from twDemand's log; none depends on how busy the machine is.
+ * T-5453: `solves` counts the focus pool's too (`focusSolves` of them); `periodsSolved` sums every solving worker's
+ * (under the split each solves every period of what it holds, so up to 5 per worker), `periodsBusiest` the most one
+ * worker solved. Older ledger lines have neither new field. */
 const COUNTS = (t0) => {
   const d = window.twDemand, v = d.view(), w = window.tw.world.value;
   const mine = d.log.filter((x) => x.arrivedAt >= t0);
   const s = mine.findLast((x) => !d.client.fversions?.has(x.version)) ?? mine.at(-1);
   const sum = (a) => (a ?? []).reduce((x, y) => x + (y ?? 0), 0);
+  const solved = s?.periods ? s.periods.filter(Boolean).map((p) => p[1]) : null;
   return {
     lines: w.save.lines.length, stations: w.save.stations.length,
     zones: s?.cities?.length ?? null, markets: s?.markets?.length ?? null, rounds: s?.byRound?.length ?? v.round ?? null,
-    solves: mine.length, periodsSolved: s?.periods ? sum(s.periods.map((p) => p[1])) : null, clustersSolved: s?.clusters?.[1] ?? null,
+    solves: mine.length, focusSolves: mine.filter((x) => d.client.fversions?.has(x.version)).length,
+    periodsSolved: solved ? sum(solved) : null, periodsBusiest: solved?.length ? Math.max(...solved) : null, clustersSolved: s?.clusters?.[1] ?? null,
     periodMs: s?.periodMs ? Math.round(sum(s.periodMs.flat())) : null, setupMs: s?.setupMs ? Math.round(sum(s.setupMs)) : null,
     rows: v.lines?.size ?? null, railTripsPerDay: Math.round(v.railTripsPerDay ?? 0),
   };

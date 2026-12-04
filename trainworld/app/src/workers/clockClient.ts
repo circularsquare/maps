@@ -185,9 +185,9 @@ let roomSink: (() => void) | null = null;
 export function onSaveRoom(f: () => void) {
   roomSink = f;
 }
-let netAheadSink: ((key: string) => void) | null = null;
-/** T-1539: call `f` with a loading save's `saveNetKey`, before its first snapshot. */
-export function onNetAhead(f: (key: string) => void) {
+let netAheadSink: ((key: string, saved: boolean) => void) | null = null;
+/** T-1539: call `f` with a loading save's `saveNetKey`, before its first snapshot; T-5453: `saved`, the game just written's. */
+export function onNetAhead(f: (key: string, saved: boolean) => void) {
   netAheadSink = f;
 }
 
@@ -1097,7 +1097,7 @@ export class ClockClient {
         home.value = msg.home;
         break;
       case "netAhead":
-        netAheadSink?.(msg.key);
+        netAheadSink?.(msg.key, !!msg.saved);
         break;
       case "terrain":
         addTerrainGrid(msg.key, msg.bytes);
