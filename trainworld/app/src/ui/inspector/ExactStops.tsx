@@ -5,7 +5,7 @@ import { useEffect } from "preact/hooks";
 import { t as tr, tNumber } from "../../i18n";
 import { complexOf } from "../../game/complexView";
 import { shown as pendingShown } from "../../game/pending";
-import type { LineInput, LineStats, LineVia } from "../../game/types";
+import { planStopsOf, type LineInput, type LineStats, type LineVia } from "../../game/types";
 import { turnedLine } from "../../game/turnedLine";
 import { exactRowAdd, selection } from "../../game/ui";
 import { setListHot } from "../../map/hovered";
@@ -66,11 +66,19 @@ export function exactRows(v: ArrayLike<number>, flip = false): Visit[] {
   return out;
 }
 
-/** Single stop-count rule shared by the line inspector panel and the Edit stops banner. */
-export function displayedStopCount(l: Pick<LineInput, "stops">, st: LineStats | undefined): number {
+/** T-5432: the line's plan closes on its first stop. `st` is what its trains run, so for a partly built line (T-3474)
+ * the plan's own ends say it. */
+export function planLoops(l: Pick<LineInput, "stops" | "planStops">, st: Pick<LineStats, "loop"> | undefined): boolean {
+  const p = l.planStops;
+  return p ? p.length >= 3 && p[0] === p[p.length - 1] : !!st?.loop;
+}
+
+/** Single stop-count rule shared by the line inspector panel and the Edit stops banner: the stops of its plan, which
+ * the map draws and Edit stops edits (T-5432: a partly built line's too, not only the part its trains run). */
+export function displayedStopCount(l: Pick<LineInput, "stops" | "planStops">, st: LineStats | undefined): number {
   if (st?.exact?.visits.length) return exactRows(st.exact.visits).length;
-  const turned = st ? turnedLine(l.stops, st) : null;
-  return turned ? turned.rows.length : l.stops.length - (st?.loop ? 1 : 0);
+  const turned = st && !l.planStops ? turnedLine(l.stops, st) : null;
+  return turned ? turned.rows.length : planStopsOf(l).length - (planLoops(l, st) ? 1 : 0);
 }
 
 /** The switch, sent through the panel's stop edit queue (`send`) so it lands after the stop clicks before it */

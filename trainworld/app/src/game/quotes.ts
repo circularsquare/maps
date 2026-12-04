@@ -14,7 +14,12 @@ const quoteTick = signal(0);
 /** T-5159: world version known by StationInspector/PlatformPicture to have a held platform-face plan, so Build's
  * Construct blueprints button enables in lockstep with Construct station before the quote round-trip finishes. */
 export const heldPlatformVersion = signal(-1);
-const lines = new Map<number, { v: number; p: Promise<{ build: number; trains: number } | null>; got?: { build: number; trains: number } | null }>();
+/** T-5432: with the plan's length, m (a partly built line's own figures are its running part's), and whether all
+ * it still needs constructed is crossovers (`TrackApi.line_plan_info`; 0 and false for a bus or ferry line) */
+export interface LineQuote { build: number; trains: number; planM: number; crossovers: boolean }
+const lines = new Map<number, { v: number; p: Promise<LineQuote | null>; got?: LineQuote | null }>();
+/** each line's newest answered quote, whatever its version: what a Construct button shows while its own is out */
+const lastLines = new Map<number, LineQuote>();
 
 /** A panel's quote waits this long after an edit, so a run of clicks pays for one trial, not one each. */
 const SETTLE_MS = 250;
@@ -65,18 +70,25 @@ export function blueprintTotalNow(v: number): number | undefined {
 }
 
 /** T-4181: `lineQuote` at world version `v` when it has come; else undefined */
-export function lineQuoteNow(num: number, v: number): { build: number; trains: number } | undefined {
+export function lineQuoteNow(num: number, v: number): LineQuote | undefined {
   const q = lines.get(num);
   return q?.v === v ? q.got ?? undefined : undefined;
 }
 
 /** What constructing a planned line (`num`) and the trains it needs would cost at world version
  * `v`, US$. */
-export function lineQuote(num: number, v: number): Promise<{ build: number; trains: number } | null> {
+export function lineQuote(num: number, v: number): Promise<LineQuote | null> {
   let q = lines.get(num);
   if (q?.v !== v) {
     if (lines.size > 50) lines.clear();
-    const made: NonNullable<typeof q> = (q = { v, p: settled(v, () => queryClock({ what: "lineCost", line: num })).then((d) => (made.got = d && { build: d[0] * 1e6, trains: d[1] * 1e6 })) });
+    // `soon`: the price is the Construct button's label, so it skips the panels' poll rest (T-5432)
+    const made: NonNullable<typeof q> = (q = { v, p: settled(v, () => queryClock({ what: "lineCost", line: num }, true)).then((d) => {
+      made.got = d && { build: d[0] * 1e6, trains: d[1] * 1e6, planM: d[2] ?? 0, crossovers: d[3] === 1 };
+      if (made.got) lastLines.set(num, made.got);
+      // no answer (an edit came first, or no worker yet) is not kept: the next ask at this version asks again
+      else if (lines.get(num) === made) lines.delete(num);
+      return made.got;
+    }) });
     lines.set(num, made);
   }
   return q.p;
@@ -102,12 +114,13 @@ export function useBlueprintQuote(): BlueprintItem[] {
   return useLatestAnswer(() => blueprintQuote(v), [v, tick]) ?? [];
 }
 
-/** A planned line's build and train costs for its panel; null until the first answer, or for `num`
- * null (a running line). */
-export function useLineQuote(num: number | null): { build: number; trains: number } | null {
+/** A planned line's build and train costs for its panel, asked again as the world changes; the line's newest answer
+ * meanwhile (a button just mounted too), null before the line's first answer or for `num` null (a running line). */
+export function useLineQuote(num: number | null): LineQuote | null {
   const v = world.value?.version ?? -1;
-  const a = useLatestAnswer(num === null ? null : () => lineQuote(num, v).then((q) => q && { num, ...q }), [num, v]);
-  return a && a.num === num ? a : null;
+  // the hook's own answer only re-renders; `lastLines` has it by then, or a newer one another panel asked
+  useLatestAnswer(num === null ? null : () => lineQuote(num, v), [num, v]);
+  return num === null ? null : lastLines.get(num) ?? null;
 }
 
 /** T-4864: one connected pending MovePlan group for the Build tab Cost breakdown (`TrackApi.move_plan_groups`). */

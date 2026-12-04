@@ -755,6 +755,26 @@ impl TrackApi {
         out
     }
 
+    /// T-5432: line `line`'s whole plan as its panel shows it, `[length m, crossovers only]`: the length of
+    /// `line_path` (`lines_info` has only the part a partly built line runs), and 1 where Construct would build
+    /// something and all of it is crossover pieces (`is_crossover_single`), else 0. Empty for no rail line.
+    pub fn line_plan_info(&self, line: u32) -> Vec<f64> {
+        let net = &self.w.net;
+        if !net.line_ok(line) || net.is_bus(line) || net.is_ferry(line) {
+            return vec![];
+        }
+        let path = net.line_path(line);
+        let len: f64 = path.iter().map(|&p| net.path_window(p).map_or_else(|| net.edge_len[path_edge(p) as usize], |(a, b)| b - a)).sum();
+        // the very ops `construct_line` runs (`links.rs` `line_parts` for a rail line, through `construct_ops`), so the
+        // stops' whole stations and the MovePlan groups the line touches count as Construct counts them
+        let mut edges: Vec<u32> = path.iter().map(|&p| path_edge(p)).collect();
+        edges.extend(net.back_only_edges(line));
+        edges.extend(self.line_turnback_crossovers(line));
+        let ops = self.construct_ops(&edges, net.line_stops(line), &[]);
+        let crossovers = !ops.is_empty() && ops.iter().all(|o| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id)));
+        vec![len, crossovers as u8 as f64]
+    }
+
     /// How every station stands to a line while its stops are edited (T-233, T-237): per station
     /// node, `[node, tier, reversal]`, tier 0 a stop of the line, 1 adding it keeps the line's
     /// path (a station on it, or past an end on track the path can carry on over: the path is
@@ -1579,4 +1599,72 @@ fn route_stop_ways(net: &Network, pts: &[[f64; 2]], plan: &crate::track::bus::Pl
         }
     }
     out.into_iter().filter_map(|(i, h)| h.map(|h| [stops[i].id as f64, h])).flatten().collect()
+}
+
+/// T-5432: `line_plan_info`'s "crossovers only" is what `construct_line` builds, the stops' sibling stop nodes and
+/// the MovePlan groups the line touches included.
+#[cfg(test)]
+mod plan_info_tests {
+    use super::*;
+
+    fn node_near(a: &TrackApi, x: f64) -> u32 {
+        (0..a.w.net.node_count() as u32).filter(|&n| a.w.net.platform_len(n) > 0).min_by(|&n, &m| (a.w.net.node_x[n as usize] - x).abs().total_cmp(&(a.w.net.node_x[m as usize] - x).abs())).unwrap()
+    }
+
+    /// Double track 0..4000 m, stations W2 (550, joined to W), W (800) and E (3200), a line W-E whose turnback
+    /// crossovers alone are left in the blueprint: `(api, line, w2, e)`.
+    fn crossovers_left() -> (TrackApi, u32, u32, u32) {
+        let mut a = TrackApi::new(-73.985, 40.758, true);
+        a.auto_turnbacks = true;
+        a.set_cash(1e9);
+        assert_eq!(a.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4000.0, 0.0, 0.0], &[], 2, false), 0, "{}", a.issues());
+        let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+        for (x, name) in [(800.0, "W"), (3200.0, "E"), (550.0, "W2")] {
+            assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{}", a.issues());
+        }
+        let (w, es, w2) = (node_near(&a, 800.0), node_near(&a, 3200.0), node_near(&a, 550.0));
+        assert_eq!(a.join_station(w2, w), 0, "{:?}", a.issue_kinds());
+        let l = a.new_line_id();
+        assert_eq!(a.set_line_with_trains(l, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+        let net = &a.w.net;
+        let (xs, rest): (Vec<u32>, Vec<u32>) = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e)).partition(|&e| net.is_crossover_single(e));
+        assert!(!xs.is_empty(), "turnback crossovers laid in the blueprint");
+        assert_eq!(a.construct(&rest, &[w, es]), 0, "{}", a.issues());
+        assert!(a.w.net.station_built(w2), "W's sibling stop node is built with it");
+        assert!(xs.iter().all(|&x| !a.w.net.edge_built[x as usize]));
+        (a, l, w2, es)
+    }
+
+    #[test]
+    fn crossovers_only_when_construct_builds_only_crossovers() {
+        let (mut a, l, _, _) = crossovers_left();
+        assert_eq!(a.line_plan_info(l)[1], 1.0, "only the turnback crossovers are left");
+        assert!(a.line_build_cost(l) > 0.0);
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        assert_eq!(a.line_plan_info(l)[1], 0.0, "nothing left to construct");
+    }
+
+    /// A held platform face on a stop node the line does not stop at, of a station it does, is built by Construct.
+    #[test]
+    fn sibling_stop_node_counts() {
+        let (mut a, l, w2, _) = crossovers_left();
+        let plat = a.station_picture(w2)[10] as u32;
+        assert_eq!(a.set_platform_edges(w2, plat, 0.0, 0, 1), 0, "{}", a.issues());
+        assert!(a.w.net.station_planned(w2), "the face change is held");
+        assert!(!a.w.net.line_stops(l).contains(&w2));
+        assert_eq!(a.line_plan_info(l)[1], 0.0, "Construct lays W2's held face too");
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        assert!(!a.w.net.station_planned(w2), "and it did");
+    }
+
+    /// A MovePlan group the line touches (its stop slid) is built and charged by Construct.
+    #[test]
+    fn move_plan_group_counts() {
+        let (mut a, l, _, es) = crossovers_left();
+        assert_eq!(a.move_node(es, 3300.0, 0.0), 0, "{}", a.issues());
+        assert!(a.has_move_plan());
+        assert_eq!(a.line_plan_info(l)[1], 0.0, "Construct moves E too");
+        assert_eq!(a.construct_line(l), 0, "{}", a.issues());
+        assert!(!a.has_move_plan(), "and it did");
+    }
 }

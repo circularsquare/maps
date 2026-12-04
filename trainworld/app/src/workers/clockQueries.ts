@@ -83,7 +83,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   blueprintPieces: (a) => Float64Array.from(a.blueprint_piece_costs()),
   movePlanGroups: (a) => Float64Array.from(a.move_plan_groups()),
   movePlanGroupCost: (a, q) => Float64Array.of(a.move_plan_group_cost(q.root)),
-  lineCost: (a, q) => new Float64Array([a.line_build_cost(q.line), a.line_train_cost(q.line)]),
+  lineCost: (a, q) => new Float64Array([a.line_build_cost(q.line), a.line_train_cost(q.line), ...a.line_plan_info(q.line)]),
   linePairs: (a, q) => new Float64Array([a.line_pairs_ok(q.line) ? 1 : 0, ...a.line_pairs_why(q.line)]),
   buildingQuote: (_a, q) => buildingQuoteAnswer(q.id, q.corners),
   lineWaits: (a, q) => (q.period !== undefined ? a.line_waits_in(q.line, q.period) : a.line_waits(q.line, q.level)),
