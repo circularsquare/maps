@@ -2,7 +2,7 @@
 cores claimed in the ledger for the run and released after.
 
     python trainworld/tools/agent_cargo.py [--tree <name>] test [--demand|--all-features] [--verbose|-v|-q|--quiet]
-                                                   cargo test --profile agent; also --features demand --lib when
+                                                   cargo test --profile agent --lib; also --features demand --lib when
                                                    sim/src/demand or sim/Cargo.toml changed (or with --demand/--all-features);
                                                    summarizes passing output by default (full output in target/agent-test.log;
                                                    --verbose/-v streams full output)
@@ -473,8 +473,13 @@ def _cargo_env(jobs, target_dir=None):
     return env
 
 
+# T-5423: tests live only in the lib; the src/bin tests need `demand`, which the demand suite runs with --lib anyway, so
+# --lib skips nothing that ran and saves linking zero-test bins, doctests and a plain lib build. `check` still compiles bins.
 def _test_cmd(extra, jobs, cargo_args=(), harness=()):
-    extra = list(extra) + [a for a in cargo_args if a not in extra]
+    extra = list(extra)
+    for a in ["--lib", *cargo_args]:
+        if a not in extra:
+            extra.append(a)
     return ["cargo", "test", "--profile", "agent"] + extra + ["--", f"--test-threads={jobs}"] + list(harness)
 
 
@@ -806,7 +811,7 @@ def warm_seed(argv):
         rc = 0
         try:
             warm_cmds = (
-                ["cargo", "test", "--profile", "agent", "--no-run"],
+                ["cargo", "test", "--profile", "agent", "--lib", "--no-run"],
                 ["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--no-run"],
                 ["cargo", "build", "--profile", "agent", "--target", "wasm32-unknown-unknown", "--lib"],
                 ["cargo", "build", "--profile", "agent", "--target", "wasm32-unknown-unknown", "--lib",

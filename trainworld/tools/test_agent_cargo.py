@@ -73,11 +73,22 @@ class TestPlanTests(unittest.TestCase):
                 agent_cargo.parse_test_opts(bad)
 
     def test_test_cmd_appends_filters(self):
-        self.assertEqual(agent_cargo._test_cmd([], 3), ["cargo", "test", "--profile", "agent", "--", "--test-threads=3"])
+        self.assertEqual(agent_cargo._test_cmd([], 3), ["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=3"])
         self.assertEqual(
             agent_cargo._test_cmd(["--features", "demand", "--lib"], 2, ["--lib"], ["cyc", "--nocapture"]),
             ["cargo", "test", "--profile", "agent", "--features", "demand", "--lib", "--", "--test-threads=2", "cyc", "--nocapture"],
         )
+        self.assertEqual(agent_cargo._test_cmd([], 2, ["--lib"]), ["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"])
+
+    def test_test_cmd_always_lib_once(self):
+        for extra, cargo_args in (([], []), ([], ["--lib"]), (["--features", "demand", "--lib"], []),
+                                  (["--features", "demand", "--lib"], ["--lib"])):
+            with self.subTest(extra=extra, cargo_args=cargo_args):
+                self.assertEqual(agent_cargo._test_cmd(extra, 1, cargo_args).count("--lib"), 1)
+
+    def test_check_still_compiles_all_targets(self):
+        self.assertIn(["--all-targets"], agent_cargo.CHECKS)
+        self.assertIn(["--all-targets", "--features", "demand"], agent_cargo.CHECKS)
 
     def _run_main(self, argv):
         orig_sim = agent_cargo.SIM
@@ -105,13 +116,13 @@ class TestPlanTests(unittest.TestCase):
     def test_main_full_run_stamps_tested(self):
         m_write, cmds = self._run_main(["test"])
         m_write.assert_called_once_with("abc123")
-        self.assertEqual(cmds, [["cargo", "test", "--profile", "agent", "--", "--test-threads=2"]])
+        self.assertEqual(cmds, [["cargo", "test", "--profile", "agent", "--lib", "--", "--test-threads=2"]])
 
     def test_main_filtered_run_never_stamps_tested(self):
-        base = ["cargo", "test", "--profile", "agent"]
+        base = ["cargo", "test", "--profile", "agent", "--lib"]
         for argv, want in (
             (["test", "t5418_"], base + ["--", "--test-threads=2", "t5418_"]),
-            (["test", "--lib"], base + ["--lib", "--", "--test-threads=2"]),
+            (["test", "--lib"], base + ["--", "--test-threads=2"]),
             (["test", "--", "--nocapture"], base + ["--", "--test-threads=2", "--nocapture"]),
         ):
             with self.subTest(argv=argv):
