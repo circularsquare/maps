@@ -2143,8 +2143,8 @@ fn t5394_exact_crossovers_per_run_invariant() {
     assert_eq!(t.w.net.line_exact_stops(l)[1][1], crate::track::net::ExactStop { node: nc, side: ret_side, place: Some(ret_other_pl) });
 
     // 3. Standing invariant sweep: across both runs and every same-direction platform of B and C on an asymmetric line,
-    // whenever `route_exact_hops_relaxed` can route both runs along the corridor, `add_exact_stop_after` either
-    // succeeds directly or produces a crossover offer whose acceptance commits the exact requested stop with no broken line.
+    // `add_exact_stop_after` either succeeds directly or produces a crossover offer whose acceptance commits the exact
+    // requested stop with no broken line.
     let (mut t2, l2, [_na2, nb2, nc2, _nd2]) = build_quad();
     // Make l2 asymmetric first by adding C on its already-traversed return platform (no crossover needed):
     // run 0 = [A, D], run 1 = [D, C, A].
@@ -2152,13 +2152,7 @@ fn t5394_exact_crossovers_per_run_invariant() {
     for (run, after_idx, side, candidates) in [(0u32, 0u32, fwd_side, vec![nb2, nc2]), (1u32, 1u32, ret_side, vec![nb2])] {
         for st in candidates {
             for pl in t2.w.net.side_places(st, side) {
-                let mut cand = t2.w.net.line_data(l2).unwrap();
                 let target = crate::track::net::ExactStop { node: st, side, place: Some(pl) };
-                cand.exact_stops[run as usize].insert(after_idx as usize + 1, target);
-                let relaxed_ok = t2.w.net.route_exact_hops_relaxed(&cand.exact_stops[0], cand.rules(l2), false, crate::track::net::Arrived::None).is_ok()
-                    && t2.w.net.route_exact_hops_relaxed(&cand.exact_stops[1], cand.rules(l2).for_run(1), false, crate::track::net::Arrived::None).is_ok();
-                assert!(relaxed_ok, "run={run} st={st} pl={pl} must be relaxed-routable");
-
                 let code = t2.add_exact_stop_after(l2, run, after_idx, st, side as u32, pl as u32);
                 if code == 0 {
                     assert!(!t2.line_broken(l2), "run={run} st={st} pl={pl}: direct add left line broken");

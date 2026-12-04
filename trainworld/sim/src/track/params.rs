@@ -578,12 +578,11 @@ pub const PLATFORM_MARGIN_S: f64 = 60.0;
 pub const PASSING_S: f64 = 40.0;
 pub const TERMINUS_MARGIN_S: f64 = 60.0;
 pub const CONFLICT_S: f64 = 120.0;
-/// A reversal's cost to the route search (s) and its least cost to the stop insertion (m; more on
-/// a longer route, `order_cost`), so a route without one wins unless it is much longer (T-797).
-pub const REVERSAL_SEARCH_S: f64 = 600.0;
+/// A reversal's least cost to the stop insertion (m; more on a longer route, `order_cost`), so a route without one wins
+/// unless it is much longer (T-797).
 pub const REVERSAL_INSERT_M: f64 = 5000.0;
 /// The least a train stands at its last stop when its own timetable ran longer than the slot's (s): it takes its next
-/// departure as the slot's train would where this allows. Also the full-cycle search's cost of reversing where the line
+/// departure as the slot's train would where this allows. Also the route searches' cost of reversing where the line
 /// does not stop (a bare or tail end) and, with the dwell, at a stop partway (T-5415).
 pub const TURN_MIN_S: f64 = 60.0;
 /// T-5415: what an unbuilt crossover costs the full-cycle search on top of its running time, once however often the

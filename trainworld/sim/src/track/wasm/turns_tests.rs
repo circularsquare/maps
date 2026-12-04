@@ -98,3 +98,275 @@ fn t5420_old_save_lays_free_built_turnbacks_only() {
     }
     assert!(!b.line_broken(0) && b.runs_join(0), "the line runs over them");
 }
+
+// ---- T-5415 Stage 2 (notes/T-5415.md section 6, T-5415b tests 1-9) ----
+
+fn on(e: u32, x: f64, y: f64) -> [f64; 5] {
+    [2.0, e as f64, x, y, 0.0]
+}
+
+fn edge_at(a: &TrackApi, x: f64) -> u32 {
+    let n = &a.w.net;
+    (0..n.edge_count() as u32).find(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] >= 2 && n.project(e, x, 0.0).1 < 1.0).expect("a double under x")
+}
+
+/// A crossover drawn by hand from the track at (x0, y0) to the one at (x1, y1) (y 2 north, -2 south).
+#[track_caller]
+fn draw_xo(a: &mut TrackApi, x0: f64, y0: f64, x1: f64, y1: f64) {
+    let (e0, e1) = (edge_at(a, x0), edge_at(a, x1));
+    a.set_route_join(&[x0, y0, x1, y1]);
+    assert_eq!(a.add_route(&[on(e0, x0, y0), on(e1, x1, y1)].concat(), &[], 1, false), 0, "{}", a.issues());
+}
+
+fn mid_x(a: &TrackApi, s: u32) -> f64 {
+    let n = &a.w.net;
+    (n.node_x[n.edge_a[s as usize] as usize] + n.node_x[n.edge_b[s as usize] as usize]) * 0.5
+}
+
+/// The crossovers whose middle lies within `lo..hi`.
+fn singles_in(a: &TrackApi, lo: f64, hi: f64) -> Vec<u32> {
+    singles(a).into_iter().filter(|&s| (lo..hi).contains(&mid_x(a, s))).collect()
+}
+
+/// No piece of 2+ tracks has a track set two-way (Option B turns never flip one).
+fn no_two_way_double(a: &TrackApi) -> bool {
+    let n = &a.w.net;
+    (0..n.edge_count() as u32).filter(|&e| n.edge_ok(e) && n.edge_tracks[e as usize] >= 2).all(|e| !n.slot_ways(e).contains(&3))
+}
+
+/// Precedence area 2b: line `l`'s cycle with candidates is no dearer than on existing track alone, and uses a candidate
+/// only where that beats every existing cycle with its `XO_TIE_S` paid (the cost counts it).
+fn cheapest_over_candidates(a: &TrackApi, l: u32) {
+    let net = &a.w.net;
+    let inp = CycleInput::line(net, l).expect("a rail line");
+    let with = net.route_cycle(&inp.runs(), Some(&mut Candidates::default())).expect("a cycle with candidates");
+    match net.route_cycle(&inp.runs(), None) {
+        Some(ex) => {
+            assert!(with.cost_s <= ex.cost_s + 1e-6, "with candidates {} > existing {}", with.cost_s, ex.cost_s);
+            assert!(with.laid.is_empty() || with.cost_s < ex.cost_s, "a candidate that saves nothing: {with:?} vs {ex:?}");
+        }
+        None => assert!(!with.laid.is_empty(), "no existing cycle, so the cycle needs a candidate"),
+    }
+}
+
+/// Test 1 (T-5350): a Terminal whose line can already turn on a drawn far-side crossover with a tail still gets both
+/// arrival-side scissors legs.
+#[test]
+fn t5415_terminal_scissors_with_tail() {
+    let (mut a, _, es) = double_line(true, 0);
+    draw_xo(&mut a, 3300.0, -2.0, 3450.0, 2.0);
+    assert!(!a.line_broken(0));
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert!(!a.line_broken(0), "{}", a.issues());
+    let arrival = singles_in(&a, 3200.0 - crate::track::throat::THROAT_MAX_M, 3200.0);
+    assert_eq!(arrival.len(), 2, "both scissors legs on E's arrival side: {:?}", singles(&a).iter().map(|&s| mid_x(&a, s)).collect::<Vec<_>>());
+    let n = &a.w.net;
+    let first_on = |s: u32| n.edge_recs[n.crossover_host_chain(s).unwrap()[0] as usize].n();
+    assert!(arrival.iter().all(|&s| n.is_crossover_single(s) && first_on(s) == 2), "each a crossover of the double");
+}
+
+/// Test 2 (section 4.4): on a Terminal the facing leg the cycle does not cross is still the line's: `line_crossovers`
+/// lists it, `construct_line` builds it, a later edit keeps it, and deleting it warns naming the line.
+#[test]
+fn t5415_terminal_facing_leg_used() {
+    let (mut a, w, es) = double_line(true, 0);
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    let net = &a.w.net;
+    let back = net.back_path(0).unwrap_or_default();
+    let on_cycle = |s: u32| net.line_path(0).iter().chain(back.iter()).any(|&p| crate::track::net::path_edge(p) == s);
+    let at_e = singles_in(&a, 2600.0, 3200.0);
+    let facing = *at_e.iter().find(|&&s| !on_cycle(s)).expect("a scissors leg off the cycle's path");
+    assert!(a.line_crossovers(0).contains(&facing), "the facing leg is the line's");
+    assert_eq!(a.construct_line(0), 0, "{}", a.issues());
+    assert!(a.w.net.edge_built[facing as usize], "construct_line builds it");
+    assert_eq!(a.order_stops(0, &[es, w]), 0, "{}", a.issues());
+    assert!(a.w.net.edge_ok(facing) && a.line_crossovers(0).contains(&facing), "kept by the next edit");
+    assert_eq!(a.removal_lines(&[facing], &[]), vec![0.0, 0.0, 3.0, 0.0], "deleting it names the line");
+}
+
+/// Test 3 (section 4.3): the Terminal ports see a scissors whose host is split by leftover inline nodes: upgrading lays
+/// no third leg, both platforms are served, and turning Terminal off keeps the drawn legs.
+#[test]
+fn t5415_terminal_ports() {
+    let (mut a, _, es) = double_line(false, 0);
+    for (x0, x1) in [(2840.0, 2900.0), (2950.0, 3010.0)] {
+        draw_xo(&mut a, x0, 2.0, x1, -2.0);
+        let tmp = singles_in(&a, x0, x1 + 1.0)[0];
+        assert_eq!(a.delete_edge(tmp), 0, "{}", a.issues());
+    }
+    draw_xo(&mut a, 2780.0, -2.0, 3070.0, 2.0);
+    // (the second leg on the first's two nodes, as a scissors is drawn)
+    let first = singles_in(&a, 2500.0, 3100.0)[0];
+    let n = &a.w.net;
+    let (p, q) = (n.edge_a[first as usize], n.edge_b[first as usize]);
+    let (west, east) = if n.node_x[p as usize] < n.node_x[q as usize] { (p, q) } else { (q, p) };
+    a.set_route_join(&[2780.0, 2.0, 3070.0, -2.0]);
+    let ends = [[1.0, west as f64, 2780.0, 0.0, 0.0], [1.0, east as f64, 3070.0, 0.0, 0.0]].concat();
+    assert_eq!(a.add_route(&ends, &[], 1, false), 0, "{}", a.issues());
+    let drawn = singles(&a).into_iter().filter(|&s| mid_x(&a, s) > 2500.0).collect::<Vec<_>>();
+    assert_eq!(drawn.len(), 2, "a scissors drawn across the split");
+    assert!(drawn.iter().all(|&s| a.w.net.crossover_host_chain(s).is_some_and(|c| c.len() >= 3)), "each host split in 3");
+    a.set_auto_crossovers(true);
+    let before = singles(&a).len();
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, true), 0, "{}", a.issues());
+    assert_eq!(singles_in(&a, 2500.0, 3200.0).len(), 2, "the split scissors is E's; nothing more laid there");
+    assert!(singles(&a).len() >= before && !a.line_broken(0));
+    assert_eq!(a.set_station_upgrade(&[es], crate::track::upgrades::TERMINAL, false), 0, "{}", a.issues());
+    assert!(drawn.iter().all(|&s| a.w.net.edge_ok(s)), "drawn legs stay");
+}
+
+/// Test 4: an existing far-side crossover is kept rather than laying a new arrival-side one (within `XO_TIE_S`).
+#[test]
+fn t5415_existing_far_beats_new() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    // (the far crossover's tail to the track end inside `THROAT_MAX_M`, where a train may run against its way)
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(3500.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = edge_at(&a, 1.0);
+    assert_eq!(a.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 3200.0, 0.0, 120, "E".into()), 0, "{}", a.issues());
+    draw_xo(&mut a, 3290.0, -2.0, 3400.0, 2.0);
+    let far = singles(&a)[0];
+    let (w, es) = (node_near(&a, 800.0), node_near(&a, 3200.0));
+    assert_eq!(a.set_line_with_trains(0, &[w, es], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(a.line_crossovers(0).contains(&far), "the far crossover turns the line");
+    assert!(singles_in(&a, 2600.0, 3200.0).is_empty(), "no new arrival-side crossover at E");
+    assert!(no_two_way_double(&a));
+    cheapest_over_candidates(&a, 0);
+}
+
+/// Test 5 (T-5348): a crossover just past a junction on the corridor turns the line; no new one is laid.
+#[test]
+fn t5415_crossover_past_junction() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = edge_at(&a, 1.0);
+    assert_eq!(a.add_station(3, e, 400.0, 0.0, 120, "A".into()), 0, "{}", a.issues());
+    assert_eq!(a.add_station(3, e, 2000.0, 0.0, 120, "B".into()), 0, "{}", a.issues());
+    draw_xo(&mut a, 1520.0, -2.0, 1620.0, 2.0);
+    let xo = singles(&a)[0];
+    let e_b = edge_at(&a, 1800.0);
+    assert_eq!(a.add_route(&[on(e_b, 1800.0, 0.0), free(1800.0, -400.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let (na, nb) = (node_near(&a, 400.0), node_near(&a, 2000.0));
+    assert_eq!(a.set_line_with_trains(0, &[na, nb], 4, 2, 0, 30.0, 180.0, 0, 0, "L".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(0));
+    let crossings = a.line_crossovers(0);
+    assert!(crossings.contains(&xo), "B turns on the crossover past the junction: {crossings:?}");
+    assert!(singles_in(&a, 1650.0, 2000.0).is_empty(), "nothing new laid between the junction and B");
+    cheapest_over_candidates(&a, 0);
+}
+
+/// Test 6: one line edit gives the same crossovers from every entry point: the edit (`run_line_turnbacks`), its dry run
+/// (`validate_line_turnbacks_dry`, laying nothing) and an old save's load (`lay_old_turnbacks`).
+#[test]
+fn t5415_same_choice_every_entry() {
+    let (mut a, _, _) = double_line(true, 0);
+    let places = |a: &TrackApi| {
+        let mut v: Vec<i64> = singles(a).iter().map(|&s| mid_x(a, s).round() as i64).collect();
+        v.sort();
+        v
+    };
+    let edit = places(&a);
+    assert!(!edit.is_empty());
+
+    let d = a.w.net.line_data(0).unwrap();
+    assert!(a.validate_line_turnbacks_dry(0, d, None, vec![], false).is_ok(), "{}", a.issues());
+    assert_eq!(places(&a), edit, "the dry run lays nothing more");
+
+    let (mut bare, _, _) = double_line(false, 0);
+    assert_eq!(bare.construct_all(), 0, "{}", bare.issues());
+    let mut b = api();
+    b.set_load_level(crate::track::save::OLD_TURNBACKS);
+    assert!(b.load(&bare.save()));
+    let old = places(&b);
+    assert_eq!(old.len(), edit.len(), "same count: edit {edit:?}, load {old:?}");
+    assert!(old.iter().zip(&edit).all(|(p, q)| (p - q).abs() <= 5), "same places: edit {edit:?}, load {old:?}");
+}
+
+/// Test 7 (T-5294 dropped): two lines ending at one plain (not Terminal) station lay nothing beyond what each line's
+/// own cycle uses.
+#[test]
+fn t5415_shared_terminus_no_extra_facing() {
+    let mut a = api();
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&[free(0.0, 0.0), free(2400.0, 0.0)].concat(), &[], 2, false), 0, "{}", a.issues());
+    let e = edge_at(&a, 1.0);
+    for (x, name) in [(200.0, "West"), (700.0, "Mid"), (2000.0, "Meadow")] {
+        assert_eq!(a.add_station(3, e, x, 0.0, 120, name.into()), 0, "{}", a.issues());
+    }
+    let (west, mid, mc) = (node_near(&a, 200.0), node_near(&a, 700.0), node_near(&a, 2000.0));
+    assert_eq!(a.set_line_with_trains(0, &[west, mc], 4, 2, 0, 30.0, 180.0, 0, 0, "WN".into()), 0, "{}", a.issues());
+    assert_eq!(a.set_line_with_trains(1, &[mid, mc], 4, 2, 0, 30.0, 180.0, 0, 0, "EN".into()), 0, "{}", a.issues());
+    assert!(!a.line_broken(0) && !a.line_broken(1));
+    let used: Vec<u32> = a.line_crossovers(0).into_iter().chain(a.line_crossovers(1)).collect();
+    assert!(singles(&a).iter().all(|s| used.contains(s)), "every crossover is a line's: {:?} vs {used:?}", singles(&a));
+    assert_eq!(singles_in(&a, 1300.0, 2400.0).len(), 1, "one turnback at Meadow, shared");
+    cheapest_over_candidates(&a, 0);
+    cheapest_over_candidates(&a, 1);
+}
+
+/// Test 8: a line with a waypoint and a one-way circle each take their cycle from `route_cycle`: the waypoint line's
+/// runs join through it, and the circle closes on existing track, laying nothing and turning nowhere.
+#[test]
+fn t5415_via_and_circle() {
+    let (mut a, _, _) = double_line(true, 0);
+    let mid = edge_at(&a, 2000.0);
+    assert_eq!(a.add_line_via(0, mid, 0, 0.5), 0, "{}", a.issues());
+    assert!(!a.line_broken(0) && a.runs_join(0), "the waypoint line's runs join");
+    assert!(!a.w.net.line_vias(0).is_empty());
+    cheapest_over_candidates(&a, 0);
+
+    // (the T-5209 loop: A - B along the bottom, B - C, C round the top back to A)
+    use crate::track::tests::{edge, node, station, world};
+    let mut w = world();
+    let (s, b, t) = (node(&mut w, 0.0, 0.0, 0), node(&mut w, 6000.0, 0.0, 0), node(&mut w, 6800.0, 1500.0, 0));
+    edge(&mut w, s, b, &[], 0).unwrap();
+    edge(&mut w, b, t, &[(6800.0, 0.0)], 0).unwrap();
+    edge(&mut w, t, s, &[(6800.0, 8000.0), (-800.0, 8000.0), (-800.0, 0.0)], 0).unwrap();
+    for n in [s, b, t] {
+        station(&mut w, n, 200);
+    }
+    let mut c = api();
+    c.set_auto_crossovers(true);
+    c.w = w;
+    assert_eq!(c.set_line_with_trains(0, &[s, b, t, s], 4, 2, 0, 30.0, 180.0, 0, 0, "Ring".into()), 0, "{}", c.issues());
+    assert_eq!(c.set_line_one_way(0, true), 0, "{}", c.issues());
+    let inp = CycleInput::line(&c.w.net, 0).expect("a rail line");
+    let cy = c.w.net.route_cycle(&inp.runs(), None).expect("the circle closes on existing track");
+    assert!(cy.laid.is_empty() && c.w.net.path_reversals(&cy.runs[0]).is_empty(), "{cy:?}");
+    assert!(singles(&c).is_empty(), "nothing laid for the circle");
+}
+
+/// Test 9 (precedence 2b): the Kadaka tee (a line through a tee junction onto a one-way double branch ending at a
+/// terminus, the `oneway_tests` spur shape doubled: a spur joined to one track has no way back) and Bastioni (an exact stop partway along a one-way double, on the platform run 0
+/// passes): each line's cycle is the cheapest over its candidates, and no track of the double is set two-way.
+#[test]
+fn t5415_kadaka_and_bastioni() {
+    let mut k = api();
+    k.set_auto_crossovers(true);
+    assert_eq!(k.add_route(&[free(0.0, 0.0), free(4000.0, 0.0)].concat(), &[], 2, false), 0, "{}", k.issues());
+    let e = edge_at(&k, 1.0);
+    assert_eq!(k.add_station(3, e, 800.0, 0.0, 120, "W".into()), 0, "{}", k.issues());
+    assert_eq!(k.add_route(&[on(e, 2400.0, 0.0), free(2400.0, -1600.0)].concat(), &[], 2, false), 0, "{}", k.issues());
+    let tee = k.route_end();
+    let (tx, ty) = (k.w.net.node_x[tee as usize], k.w.net.node_y[tee as usize]);
+    assert_eq!(k.add_station(1, tee, tx, ty, 120, "Kadaka tee".into()), 0, "{}", k.issues());
+    let w = node_near(&k, 800.0);
+    assert_eq!(k.set_line_with_trains(0, &[w, tee], 4, 2, 0, 30.0, 180.0, 0, 0, "K".into()), 0, "{}", k.issues());
+    assert!(!k.line_broken(0), "{}", k.issues());
+    assert!(no_two_way_double(&k));
+    cheapest_over_candidates(&k, 0);
+
+    let (mut b, _, _) = double_line(true, 0);
+    let e = edge_at(&b, 2000.0);
+    assert_eq!(b.add_station(3, e, 2000.0, 0.0, 120, "Bastioni".into()), 0, "{}", b.issues());
+    let bs = node_near(&b, 2000.0);
+    assert_eq!(b.set_line_exact(0, true), 0, "{}", b.issues());
+    let side = b.w.net.line_exact_stops(0)[0][1].side;
+    let place = b.w.net.side_places(bs, side)[0];
+    assert_eq!(b.add_exact_stop_after(0, 0, 0, bs, side as u32, place as u32), 0, "{}", b.issues());
+    assert!(!b.line_broken(0) && b.w.net.line_exact_stops(0)[0].iter().any(|s| s.node == bs), "{}", b.issues());
+    assert!(no_two_way_double(&b));
+    cheapest_over_candidates(&b, 0);
+}

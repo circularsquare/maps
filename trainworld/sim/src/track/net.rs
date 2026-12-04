@@ -1766,7 +1766,7 @@ pub use cycle::{Candidate, Candidates, Cycle, CycleRuns, TurnCosts};
 mod spread;
 pub use spread::{push_at, swap_face as spread_face_swap, Lane, Push, Spreads};
 
-pub use paths::{extract_virtual_hops, Arrived, VirtualHop, CROSSOVER_PENALTY_S};
+pub use paths::{extract_virtual_hops, Arrived, VirtualHop};
 #[cfg(feature = "track-api")]
 pub(crate) use paths::PathTree;
 mod keeps;

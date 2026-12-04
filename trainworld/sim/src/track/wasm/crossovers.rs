@@ -513,36 +513,35 @@ fn parallel_host_slot_free(net: &Network, mid_e: u32, slots: [usize; 2], aggress
 }
 
 /// Whether node `m` (reached at end `w` of piece `e`) has an existing crossover single joining `slots[0]` and `slots[1]`
-/// of `e` across the split middle half, returning `(single, mid_e, mid_other_w, mid_slots, is_facing)`.
+/// of `e` across its host, however many pieces inline nodes split that into (`crossover_host_chain`, T-5415 section
+/// 4.3), returning `(single, host piece at its far node, that piece's far end, its slots there, is_facing)`.
 /// When `facing` is `None`, prefers trailing (`is_facing = false`) over facing at the same node.
 fn crossover_at_node_info(net: &Network, e: u32, w: u32, slots: [usize; 2], facing: Option<bool>) -> Option<(u32, u32, u32, [usize; 2], bool)> {
     let m = net.end_node(e, w);
     if !net.node_ok(m) || net.node_ports[m as usize].n < 3 {
         return None;
     }
-    let (mid_e, mid_w, mid_slots) = pair_on(net, e, w, slots)?;
-    if !is_crossover_host(net, mid_e) {
-        return None;
-    }
-    let mid_other_w = 1 - mid_w;
-    let m2 = net.end_node(mid_e, mid_other_w);
-    if !net.node_ok(m2) || m2 == m {
-        return None;
-    }
+    let first = pair_on(net, e, w, slots)?;
     let ce = e << 1 | w;
-    let far_0 = net.linked_ends(mid_e << 1 | mid_other_w, mid_slots[0]);
-    let far_1 = net.linked_ends(mid_e << 1 | mid_other_w, mid_slots[1]);
-    // Any crossover single between `m` and `m2` linked to one of `slots` on `e` and the other's continuation at `m2` serves.
+    // Any crossover single from `m` linked to one of `slots` on `e` and, at its far node, to the other's continuation.
     let mut facing_hit: Option<(u32, u32, u32, [usize; 2], bool)> = None;
     for &c in net.node_ports[m as usize].ends() {
-        let s = c >> 1;
-        if !net.is_crossover_single(s) {
+        let (s, sw) = (c >> 1, c & 1);
+        let Some(chain) = net.crossover_host_chain(s) else { continue };
+        let m2 = net.end_node(s, 1 - sw);
+        // the pair walked along the host to the single's far node
+        let (mut mid_e, mut mid_w, mut mid_slots) = first;
+        for _ in 1..chain.len() {
+            match pair_on(net, mid_e, 1 - mid_w, mid_slots) {
+                Some(next) if net.end_node(mid_e, 1 - mid_w) != m2 => (mid_e, mid_w, mid_slots) = next,
+                _ => break,
+            }
+        }
+        let mid_other_w = 1 - mid_w;
+        if net.end_node(mid_e, mid_other_w) != m2 {
             continue;
         }
-        let sw = c & 1;
-        if net.end_node(s, 1 - sw) != m2 {
-            continue;
-        }
+        let (far_0, far_1) = (net.linked_ends(mid_e << 1 | mid_other_w, mid_slots[0]), net.linked_ends(mid_e << 1 | mid_other_w, mid_slots[1]));
         let at_m = net.linked_ends(s << 1 | sw, 0);
         let at_m2 = net.linked_ends(s << 1 | (1 - sw), 0);
         let has_01 = at_m.contains(&(ce, slots[0])) && at_m2.iter().any(|x| far_1.contains(x));

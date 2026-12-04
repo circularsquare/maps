@@ -461,8 +461,8 @@ impl TrackApi {
             }
         }
 
-        // 3. General chain walk across plain joints and existing crossover nodes (multi-piece, node-end, scissors).
-        const MAX_XO_HOPS: usize = 8;
+        // 3. The corridor walk (`corridor_walk`: plain joints, existing crossover nodes) from each start to the second
+        // click (multi-piece, node-end, scissors); past a through station only to refuse a crossover across its platform.
         #[derive(Clone)]
         enum StartKind {
             Split { edge: u32, s: f64, slot: Option<usize> },
@@ -525,14 +525,47 @@ impl TrackApi {
             let mut segs = vec![super::crossovers::ChainSeg { edge: start_e, fwd: start_fwd, s0: first_s0, s1: first_s1, slots: [cur_slot0.unwrap_or(0), 0] }];
             let mut hop_maps: Vec<Vec<usize>> = vec![];
             let mut seen = vec![start_e];
-            let mut cur_e = start_e;
-            let mut cur_fwd = start_fwd;
+            let mut legs: Vec<(u32, bool, Option<Vec<usize>>)> = vec![(start_e, start_fwd, None)];
+            legs.extend(net.corridor_walk(start_e, start_fwd as u32, &mut seen).map(|(e, w, map)| (e, w == 0, Some(map))));
+            let on_corridor = legs.len();
+            let (last_e, last_fwd) = (legs[on_corridor - 1].0, legs[on_corridor - 1].1);
+            if let Some((ne, nw)) = Self::station_step(net, last_e, last_fwd as u32).filter(|x| !seen.contains(&x.0)) {
+                legs.push((ne, nw == 0, None));
+                if let Some((e2, w2, _)) = net.corridor_step(ne, (nw == 0) as u32).filter(|x| x.0 != ne && !seen.contains(&x.0)) {
+                    legs.push((e2, w2 == 0, None));
+                }
+            }
             let mut acc_len = first_len;
-            let mut hit_station = false;
-            let mut station_hops = 0usize;
 
-            for _ in 0..MAX_XO_HOPS {
-                // Check if `cur_e` reaches `eb`.
+            for (i, (cur_e, cur_fwd, map)) in legs.into_iter().enumerate() {
+                let hit_station = i >= on_corridor;
+                if let Some(map) = map {
+                    cur_slot0 = cur_slot0.map(|s| map[s]);
+                    hop_maps.push(map);
+                    let len = net.edge_len[cur_e as usize];
+                    acc_len += len;
+                    segs.push(super::crossovers::ChainSeg { edge: cur_e, fwd: cur_fwd, s0: 0.0, s1: len, slots: [cur_slot0.unwrap_or(0), 0] });
+                }
+                // the walk ends at chainage `s` of `cur_e`: the last segment cut there, and the walk's length to it
+                let len = net.edge_len[cur_e as usize];
+                let close = |segs: &mut Vec<super::crossovers::ChainSeg>, s: f64| -> f64 {
+                    let single = segs.len() == 1;
+                    let last = segs.last_mut().unwrap();
+                    match &start_kind {
+                        StartKind::Split { s: sa, .. } if single => {
+                            (last.fwd, last.s0, last.s1) = (*sa <= s, sa.min(s), sa.max(s));
+                            (s - *sa).abs()
+                        }
+                        _ if cur_fwd => {
+                            (last.s0, last.s1) = (0.0, s);
+                            acc_len - len + s
+                        }
+                        _ => {
+                            (last.s0, last.s1) = (s, len);
+                            acc_len - s
+                        }
+                    }
+                };
                 let mut reached: Option<(f64, Option<super::crossovers::XoEnd>, Option<usize>)> = None;
                 match eb {
                     End::Edge { e: e_end, x, y } if cur_e == e_end => {
@@ -541,40 +574,8 @@ impl TrackApi {
                             break;
                         }
                         let (sb, sl1) = pick_on_edge(1, e_end, x, y);
-                        let len = net.edge_len[e_end as usize];
-                        let single_seg = segs.len() == 1;
-                        let last_seg = segs.last_mut().unwrap();
-                        let seg_len = if single_seg {
-                            match &start_kind {
-                                StartKind::Split { s: sa, .. } => {
-                                    last_seg.fwd = *sa <= sb;
-                                    last_seg.s0 = sa.min(sb);
-                                    last_seg.s1 = sa.max(sb);
-                                    (sb - *sa).abs()
-                                }
-                                StartKind::Node { .. } => {
-                                    if cur_fwd {
-                                        last_seg.s0 = 0.0;
-                                        last_seg.s1 = sb;
-                                        sb
-                                    } else {
-                                        last_seg.s0 = sb;
-                                        last_seg.s1 = len;
-                                        len - sb
-                                    }
-                                }
-                            }
-                        } else if cur_fwd {
-                            last_seg.s0 = 0.0;
-                            last_seg.s1 = sb;
-                            acc_len - len + sb
-                        } else {
-                            last_seg.s0 = sb;
-                            last_seg.s1 = len;
-                            acc_len - sb
-                        };
                         let end1 = sl1.map(|slot| super::crossovers::XoEnd::Split { edge: e_end, s: sb, slot });
-                        reached = Some((seg_len, end1, sl1));
+                        reached = Some((close(&mut segs, sb), end1, sl1));
                     }
                     End::Node(nb) if net.end_node(cur_e, cur_fwd as u32) == nb => {
                         if hit_station || net.platform_len(nb) > 0 {
@@ -594,40 +595,8 @@ impl TrackApi {
                             reached = Some((acc_len, end1, sl1));
                         } else if let Some(s_in) = Self::inward_split_s(net, cur_e, cur_fwd as u32) {
                             let sl1 = pick_on_end_node(1, cur_e, cur_fwd as u32);
-                            let len = net.edge_len[cur_e as usize];
-                            let single_seg = segs.len() == 1;
-                            let last_seg = segs.last_mut().unwrap();
-                            let seg_len = if single_seg {
-                                match &start_kind {
-                                    StartKind::Split { s: sa, .. } => {
-                                        last_seg.fwd = *sa <= s_in;
-                                        last_seg.s0 = sa.min(s_in);
-                                        last_seg.s1 = sa.max(s_in);
-                                        (s_in - *sa).abs()
-                                    }
-                                    StartKind::Node { .. } => {
-                                        if cur_fwd {
-                                            last_seg.s0 = 0.0;
-                                            last_seg.s1 = s_in;
-                                            s_in
-                                        } else {
-                                            last_seg.s0 = s_in;
-                                            last_seg.s1 = len;
-                                            len - s_in
-                                        }
-                                    }
-                                }
-                            } else if cur_fwd {
-                                last_seg.s0 = 0.0;
-                                last_seg.s1 = s_in;
-                                acc_len - len + s_in
-                            } else {
-                                last_seg.s0 = s_in;
-                                last_seg.s1 = len;
-                                acc_len - s_in
-                            };
                             let end1 = sl1.map(|slot| super::crossovers::XoEnd::Split { edge: cur_e, s: s_in, slot });
-                            reached = Some((seg_len, end1, sl1));
+                            reached = Some((close(&mut segs, s_in), end1, sl1));
                         } else {
                             break;
                         }
@@ -647,54 +616,6 @@ impl TrackApi {
                     };
                     if best.as_ref().is_none_or(|b| total_len < b.total_len) {
                         best = Some(Candidate { total_len, segs, hop_maps, end0, end1, mapped_slot0: cur_slot0, slot1 });
-                    }
-                    break;
-                }
-
-                // Step to next piece across `exit_w`.
-                let exit_w = cur_fwd as u32;
-                if !hit_station {
-                    if let Some((ne, nw, map)) = net.corridor_step(cur_e, exit_w) {
-                        if seen.contains(&ne) {
-                            break;
-                        }
-                        seen.push(ne);
-                        cur_slot0 = cur_slot0.map(|s| map[s]);
-                        hop_maps.push(map);
-                        let len = net.edge_len[ne as usize];
-                        cur_e = ne;
-                        cur_fwd = nw == 0;
-                        acc_len += len;
-                        segs.push(super::crossovers::ChainSeg { edge: ne, fwd: cur_fwd, s0: 0.0, s1: len, slots: [cur_slot0.unwrap_or(0), 0] });
-                        continue;
-                    }
-                    if let Some((ne, nw)) = Self::station_step(net, cur_e, exit_w) {
-                        if seen.contains(&ne) {
-                            break;
-                        }
-                        seen.push(ne);
-                        hit_station = true;
-                        station_hops = 1;
-                        let len = net.edge_len[ne as usize];
-                        cur_e = ne;
-                        cur_fwd = nw == 0;
-                        acc_len += len;
-                        continue;
-                    }
-                    break;
-                } else {
-                    if station_hops >= 2 {
-                        break;
-                    }
-                    if let Some((ne, nw, _)) = net.corridor_step(cur_e, exit_w) {
-                        if seen.contains(&ne) {
-                            break;
-                        }
-                        seen.push(ne);
-                        station_hops += 1;
-                        cur_e = ne;
-                        cur_fwd = nw == 0;
-                        continue;
                     }
                     break;
                 }

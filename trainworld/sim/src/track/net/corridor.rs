@@ -202,6 +202,19 @@ impl Network {
         Some((oe, ow, map))
     }
 
+    /// T-5415 section 4.1: the corridor from piece `e` out of its end `w`, by `corridor_step`: each piece on, the end it
+    /// is entered by and the slot map from the piece before, until the corridor stops or comes back onto a piece it
+    /// passed (`seen`, which the walk extends).
+    pub fn corridor_walk<'s>(&'s self, e: u32, w: u32, seen: &'s mut Vec<u32>) -> impl Iterator<Item = (u32, u32, Vec<usize>)> + 's {
+        let mut at = (e, w);
+        std::iter::from_fn(move || {
+            let (ne, nw, map) = self.corridor_step(at.0, at.1).filter(|x| !seen.contains(&x.0))?;
+            seen.push(ne);
+            at = (ne, 1 - nw);
+            Some((ne, nw, map))
+        })
+    }
+
     /// The pieces past end `end` of `e` through inline nodes (`inline_other`) for `need` m or until `keep` refuses a step
     /// (from piece, its end, onto piece, its end): each with the end it is entered at and whether it runs against `e`;
     /// and whether they reach `need`.

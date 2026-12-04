@@ -1795,8 +1795,9 @@ line panel's round-trip split, waiting at busy track among it: [ui-inspectors.md
   routes the line again through its same stops in the same edit, never with more turns back.
   Nothing stores it: a reversal is two path entries arriving at and leaving a node on the same
   side, and stops are matched to the path so every reversal not at a track end falls on one. The
-  route search may reverse at a hop's first stop, or at a track end on the way, for 600 s of search
-  time each (`REVERSAL_SEARCH_S`), and the stop insertion counts each reversal as twice the
+  route search may reverse at a hop's first stop for the line's dwell and `TURN_MIN_S` (60 s), or at
+  a track end on the way for `TURN_MIN_S` (T-5415: what the reversal really costs a train, no fixed
+  penalty; a hop given only the side it arrived by never reverses there), and the stop insertion counts each reversal as twice the
   route's length, at least 5 km (`order_cost`, `REVERSAL_INSERT_M`, T-1899), so a route without one
   wins unless it is over three times as long. A reversing train
   stands the line's turnaround there, not its dwell; its middle stands d short of the node on
