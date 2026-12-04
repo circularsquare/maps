@@ -278,8 +278,9 @@ const CASE_RUN = {
     return { pass: r.lines > 0 && r.bad.length === 0, lines: r.lines, bad: r.bad };
   },
   async cycle(page) {
-    const r = await ev(page, 'cycle');
-    return { pass: r.lines > 0 && r.bad.length === 0, lines: r.lines, bad: r.bad };
+    const r = await ev(page, 'cycle'), badLines = [...new Set(r.bad.map((b) => b.line))];
+    // the counts come before `bad` so the 900-character log line keeps them on saves with many failing lines
+    return { pass: r.lines > 0 && r.bad.length === 0, lines: r.lines, badEnds: r.bad.length, badLineCount: badLines.length, badLines, bad: r.bad };
   },
   async b(page) {
     const out = {};

@@ -162,9 +162,13 @@ export const buildLine = (page, pts, { name = 'Check', colour = '#0a7d3b', train
   const built = await c.edit({ op: 'constructAll' });
   await pause(wait.settle ?? 500);
   const r = await c.edit({ op: 'addLine', stops: xy.map(near), name, colour });
+  // addLine may leave its crossovers (and turnbacks) as blueprint; on built track finalizeLineCrossovers builds them
+  // itself, so NothingToConstruct there is no refusal
+  const more = built?.ok === false || !r?.ok ? null : await c.edit({ op: 'constructAll' });
+  const left = more?.ok === false && !(more.issues.length === 1 && more.issues[0] === 'NothingToConstruct') ? more : built;
   if (trains && r?.line !== undefined) await c.edit({ op: 'setTrainCount', line: r.line, trains });
   // T-1561: a line past the cash stays planned, so nothing is built and demand has nothing to solve
-  return built?.ok === false && r ? { ...r, ok: false, issues: [...(r.issues ?? []), ...built.issues] } : r;
+  return left?.ok === false && r ? { ...r, ok: false, issues: [...(r.issues ?? []), ...left.issues] } : r;
 }, [pts, name, colour, trains, wait]);
 
 /** a built line of three stations `km` apart, east to west across [lng, lat], three trains set; its number or null */
