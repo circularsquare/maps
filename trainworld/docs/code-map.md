@@ -501,7 +501,7 @@ Run from maps root (`node trainworld/checks/<file>`). Retired one-offs: `checks/
 - `smoke.mjs`, `boot-smoke.mjs`, `smoke8800.cmd`: browser smoke checks
 - `lib.mjs`, `lib/play.mjs`, `lib/reads.mjs`, `lib/actions.mjs`, `lib/memory.mjs`, `lib/profiles.mjs`: Playwright plumbing, pointer play, panel reads
 - `play.mjs`, `wait.mjs`, `cores.mjs`: persistent probe, log waiter, core claiming
-- `agent-tree.mjs`, `dev-nowatch.mjs`, `static-serve.mjs`: worktrees and per-agent Vite/static servers
+- `agent-tree.mjs`, `dev-nowatch.mjs`, `static-serve.mjs`: worktrees and per-agent Vite/static servers (`static-serve.mjs` also exports the server perf_bench and `load-invariants.mjs` use)
 - `snapbuild.cmd`, `snapbuild-frozen.cmd`: rebuilds 8800 keeping recent asset hashes (`tools/keep_assets.py`)
 - `t3297-mirror.mjs`: left/right running-side parity check
 - `keep_hunks.py`: stage hunks; `token_usage.py`: session token counts

@@ -188,7 +188,10 @@ lands in slices that each keep master working, and crash rounds, the Asia edit b
 3. **Rebuild 8800**: `venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <hash> --log <scratch>\snapbuild.log`
    from the maps root. While a country run or a packs job owns `data/packs` it builds with the newest freeze when that
    freeze's game json is the commit's, else stops and says so (name a freeze after the hash, or `--live` for the live
-   packs). One after a round of landings, no smoke needed, no prompt; a second build refuses while one runs.
+   packs). One after a round of landings, no smoke needed, no prompt; a second build refuses while one runs. A built
+   8800 starts the load invariants (`checks/load-invariants.mjs`, T-5436: converted NYC and Tokyo load with one solve, no
+   pack twice or missing) hidden, when workers, loading or demand changed and the last run began 4 h ago or more; a
+   failure comes as a `tell.py` message, `load-invariants.mjs status` says where it stands.
    - **A task the landing leaves open** (her 11-30): read its restated Goal; keep it only if the rest still gives a player something worth doing (ask a second agent or Gemini when unsure), else close it with the reason.
 4. **Land and archive a tree**: `node trainworld/checks/agent-tree.mjs finish <name> "<sentence>" --task T-1,T-2
    --outcome "..." [--notes notes/T-1.md]`; a task the landing leaves open takes `--left T-3 "<context>"` (rewrites its

@@ -12,6 +12,8 @@ T-5435: the build bundles the commit's registry.json and market-rows.json over t
 or the freeze's), so a build whose zones those packs do not fit (pack_integrity.py) is refused, naming the zones;
 --broken-packs builds anyway.
 
+T-5436: a successful build then asks checks/load-invariants.mjs whether its load invariants are due on it.
+
 Usage: venv\Scripts\python.exe trainworld/tools/ops/snap8800.py <commit> [<freeze> | --live] [--broken-packs] [--log <file>]
 """
 import datetime
@@ -190,6 +192,13 @@ def main(argv):
         # the board's Builds row shows what 8800 runs
         subprocess.run([sys.executable, str(MAPS / "trainworld" / "tools" / "tasks.py"), "set", "--build", f"8800={argv[0][:8]}"],
                        cwd=str(MAPS))
+        # T-5436: the load invariants on this build, at most once per 4 h and only when workers, loading or demand changed;
+        # whatever happens to it, the build stands
+        try:
+            subprocess.run(["node", str(MAPS / "trainworld" / "checks" / "load-invariants.mjs"), "due", argv[0]],
+                           cwd=str(MAPS), creationflags=CREATE_NO_WINDOW, timeout=120)
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"load invariants: not asked ({e})")
     print(f"exit {rc}")
     return rc
 

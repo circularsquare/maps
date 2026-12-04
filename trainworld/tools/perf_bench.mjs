@@ -27,13 +27,13 @@
 // is a fresh headless Chrome with its own profile and 3 demand workers whatever the cores, so the work counts compare
 // however busy the machine is; the cores claimed in cores.py only decide how fast it goes.
 import { spawn, spawnSync } from 'node:child_process';
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, linkSync, copyFileSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
+import { existsSync, statSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync, rmSync, cpSync, utimesSync, linkSync, copyFileSync, mkdirSync as mkdirLock, rmdirSync, readdirSync as ls } from 'node:fs';
 import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
-import { join, resolve, extname, basename, delimiter } from 'node:path';
+import { join, resolve, basename, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TREE_NAME, refuse, gateRun, noiseWatch } from './bench_gate.mjs';
+import { serveStatic } from '../checks/static-serve.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const TREE = resolve(HERE, '../..');                                    // the tree this file is in
@@ -232,34 +232,16 @@ function build(src, label) {
 
 // ---------------------------------------------------------------------------------------------- server
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.geojson': 'application/geo+json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.pbf': 'application/x-protobuf', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
-/** checks/static-serve.mjs (Range, no-store) with the bytes it sent counted, packs apart. /assets/ carries the shipped
- * page's Cache-Control (T-4768: the site sends max-age 14400 there, so the preload's copy of a worker script or WASM is
- * the one the workers start from; under no-store each file came down again for every worker that asked).
+/** checks/static-serve.mjs with the bytes it sent counted, packs apart.
  * PERF_REQLOG=<file>: each request's status and path appended to it (tools/aws/bench.py lists the missing packs of a machine's partial data). */
-function serve(dist) {
+async function serve(dist) {
   const st = { bytes: 0, packs: 0, requests: 0 };
-  const reqlog = process.env.PERF_REQLOG;
-  const server = createServer((req, res) => {
-    let p = decodeURIComponent((req.url ?? '/').split('?')[0]);
-    if (p.endsWith('/')) p += 'index.html';
-    const f = join(dist, p);
-    if (reqlog) res.on('finish', () => { try { appendFileSync(reqlog, res.statusCode + ' ' + p + '\n'); } catch { /* best effort */ } });
-    if (!f.startsWith(dist) || !existsSync(f) || statSync(f).isDirectory()) { res.statusCode = 404; return res.end(); }
-    const size = statSync(f).size;
-    res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', p.startsWith('/assets/') ? 'public, max-age=14400' : 'no-store');
-    res.setHeader('Content-Type', TYPES[extname(f)] ?? 'application/octet-stream');
-    const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '');
-    let a = 0, b = size - 1;
-    if (m) { a = Number(m[1]); b = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1; res.statusCode = 206; res.setHeader('Content-Range', 'bytes ' + a + '-' + b + '/' + size); }
-    res.setHeader('Content-Length', b - a + 1);
+  const onRequest = ({ path, status, bytes }, res) => {
+    if (status === 404) return;
     st.requests++;
-    res.on('finish', () => { st.bytes += b - a + 1; if (p.startsWith('/packs/')) st.packs += b - a + 1; });
-    if (req.method === 'HEAD') return res.end();
-    createReadStream(f, { start: a, end: b }).pipe(res);
-  });
-  return new Promise((r) => server.listen(0, '127.0.0.1', () => r({ st, url: 'http://127.0.0.1:' + server.address().port + '/', close: () => server.close() })));
+    res.on('finish', () => { st.bytes += bytes; if (path.startsWith('/packs/')) st.packs += bytes; });
+  };
+  return { st, ...await serveStatic(dist, { onRequest, reqlog: process.env.PERF_REQLOG }) };
 }
 
 // ---------------------------------------------------------------------------------------------- measuring
