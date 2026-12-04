@@ -19,6 +19,7 @@ entries before the cut are in git history and in
 artifacts/trainworld/T-4120/.
 
 ## Track
+- 2026-12-03 (Anita, T-5414): Loading a pre-v0.5 save runs a one-time free auto-turnback/re-route pass only on lines whose saved runs fail full-cycle turnaround, keeping existing saves running while leaving valid lines untouched; new edits strictly enforce full-cycle.
 - 2026-12-03 (Anita, T-5417): Built-track/station edits affecting other lines ask first with a confirm dialog, skippable via the existing skip-confirm modifier key. Already-broken lines (path=[]) auto-mend when new track connects their stops.
 - 2026-12-03 (Anita, T-5410): Continuous track behaves the same whether split into segments or one piece (stations, crossovers, turnbacks, routing). Drop lengthwise reach caps (200 m / 600 m); derive the single crosswise corridor gap cap from TRACK_PITCH_MAX_M and key stops/loops by (station, single-track unit).
 - 2026-12-03 (Anita, T-5410): Trains reverse at any line stop or bare end via a physical stub-and-crossover move without silently flipping track two-way or teleporting (Option B). Track edits freeze valid unrelated lines, re-deriving only edited, broken, or newly bridged lines with a confirm/undo report.

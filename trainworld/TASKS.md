@@ -605,11 +605,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Enforced split-invariant stored TrackEase geometry across sim, previews, and renderer with standing t5401 invariant suite (1507/0 pass), keeping open until Anita confirms on 8800.
   - Goal: No track, crossover, split, or branch edit moves any already-placed rail; automated invariant test fails if any code path moves existing rails.
   - Other: notes/repeats.md; artifacts/trainworld/t5401-crossover-before.png, t5401-crossover-after.png
-- T-5414 [P1] {L:track-rework} Validate full turnaround cycle in check_line (taking, 2026-12-03, agent check-line-full-cycle-cont)
-  - Context: Stage 1 landed (auto_crossovers default on in unit tests, 1531/0 pass, notes/T-5414.md). Stage 2: enforce full Run 0 to turn to Run 1 to turn cycle in check_route_back (net/validate.rs) and verify daily exact tests with auto_crossovers on.
+- T-5414 [P1] {L:track-rework} Validate full turnaround cycle in check_line (taking, 2026-12-03, agent t5414-s3-prep)
+  - Context: Shared Network::steps_on landed (333056dc7) and Option A load-migration design notes/T-5414-option-a.md Neon-approved (R2 PASS). Implement Stage 3 with T-5415.
   - Goal: check_route_back enforces the full Run 0 -> turn -> Run 1 -> turn cycle and track unit tests enable auto_crossovers by default.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5415 [P1] {L:track-rework} {after:T-5414} Unify cycle route search with costed crossover edges
+- T-5415 [P1] {L:track-rework} {after:T-5414} Unify cycle route search with costed crossover edges (taking, 2026-12-03, agent cycle-search-s1)
   - Context: Design reviewed (notes/T-5415.md, Neon PASS). Ready to implement as T-5415a and T-5415b once T-5414 lands.
   - Goal: Single effective-seconds cycle route search with Option B stub reversals (no hidden two-way flips) and continuous split-track crossover hosting.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
@@ -617,12 +617,12 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Design reviewed (notes/T-5416.md, Neon PASS). Ready to implement as T-5416a and T-5416b once T-5415 lands.
   - Goal: Every line stores one per-run exact stop list; map clicks in exact mode edit that list directly without overwriting both runs.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5417 [P1] {L:track-rework} {after:T-5416} Re-derive affected line cycles and report breaks per edit
+- T-5417 [P1] {L:track-rework} {after:T-5416} Re-derive affected line cycles and report breaks per edit (taking, 2026-12-03, agent impact-ui-module)
   - Context: Design doc notes/T-5417.md Neon-approved and Anita approved Q6/Q7. Implement in stages T-5417a and T-5417b after T-5416.
   - Goal: Track edits re-derive affected line cycles in one pass and confirm or undo broken lines.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5418 [P2] {L:track-rework} {after:T-5415} Unified track corridor rule and continuous split-track geometry (taking, 2026-12-03, agent corridor-offset-design-r2)
-  - Context: Items 3.3, 3.7, and 2.e.3 (Anita 12-03): Option B (reversing at terminus stops through adjacent crossovers without hidden two-way stretches) keeps a single track as the only unit; corridor rules avoid hardcoded distances and treat split segments as continuous track.
+- T-5418 [P2] {L:track-rework} {after:T-5415} Unified track corridor rule and continuous split-track geometry (taking, 2026-12-03, agent stored-offsets-s2)
+  - Context: Stage 1 (T-5418a continuous corridors in net/corridor.rs, spread, stations, edits) landed after Neon R2 PASS. Stage 2 (T-5418b windowed TrackEase LTE2, LEVEL 71) next.
   - Goal: Unified continuous-track corridor rule across stations, crossovers, and routing with terminus-stop reversal through adjacent crossovers.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
