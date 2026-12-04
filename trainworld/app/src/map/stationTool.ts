@@ -22,7 +22,7 @@ import { PICK_COL, PICK_HDR, STATION_PICK_HEADER, STATION_PICK_STRIDE } from "..
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { nodesNear } from "./snapIndex";
 import { anchorAt, isWideNarrowEdge, oneSideAlong, slotOffsets, stationSpans } from "./trackStrokes";
-import { type TrackEdge } from "../game/types";
+import { type TrackEdge, type TrackNode } from "../game/types";
 import { circleOnScreen } from "./curveCircle";
 import { stationOutside } from "./stationSide";
 import { splitsAt } from "./terminalBays";
@@ -1000,7 +1000,17 @@ function refreshGuess(tk: Tools) {
 export function layout(tk: Tools, w: NonNullable<ReturnType<typeof world.peek>>) {
   if (tk.lay?.version===w.version) return tk.lay;
   const net=tk.pickNet, marks=net?.marks, crossings=new Map<number, number[]>(), ramps=new Map<number, [number, number][]>();
+  const inside=new Map<number, TrackNode[]>(), anchors=new Map<number, [number, number][]>();
+  for (const n of w.nodes.values()) if (n.anchor!==undefined && n.platform>0) inside.set(n.anchor,[...(inside.get(n.anchor)??[]),n]);
   const lay=layoutOf(w.edges,w.nodes,{
+    anchorsOn:(e)=>{
+      let out=anchors.get(e);
+      if (!out) {
+        const pts=net?.edgePts.get(e), edge=lay.byId.get(e);
+        anchors.set(e,out=pts&&edge?(inside.get(e)??[]).map((n):[number, number]=>[fractionAlong(pts,...toLocal(n.lng,n.lat))*edge.lengthM,n.platform/2]):[]);
+      }
+      return out;
+    },
     rampsOn:(e)=>{
       let out=ramps.get(e);
       if (!out) {

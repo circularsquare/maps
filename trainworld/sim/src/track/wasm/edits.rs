@@ -1023,21 +1023,20 @@ impl TrackApi {
     /// T-4037: anchor `node` (on piece `e`, its platforms' middle at `mid`) slid toward its place moved by (dx, dy): to
     /// the nearest point of its piece, kept between its neighbours (the stations either side of it on the piece, or as
     /// near the piece's ends as a platform may come, `check_anchor`'s room), so it never passes another station and
-    /// no path changes. T-5067: filters neighbours to anchors sharing at least one track `key`.
-    fn slid_inner(&self, node: u32, e: u32, mid: f64, dx: f64, dy: f64, built_ok: bool) -> Result<Op, Issue> {
+    /// no path changes. T-5067: filters neighbours to anchors sharing at least one track `key`. T-5446: on the piece's
+    /// way `way` as this edit leaves it; `moved`, the middles of anchors this edit has slid already, which count where
+    /// they go.
+    fn slid_inner(&self, node: u32, e: u32, mid: f64, dx: f64, dy: f64, way: &Way, moved: &[(u32, f64)]) -> Result<(Op, f64), Issue> {
         let net = &self.w.net;
-        if !built_ok && net.station_built(node) {
-            return Err(Issue::NodeInUse { node });
-        }
         let (Some(nd), Some(mut sd)) = (net.node_data(node), net.station_data(node)) else { return Err(Issue::NoSuchNode { node }) };
-        let (s, _) = net.project(e, nd.x + dx, nd.y + dy);
+        let s = way.project(nd.x + dx, nd.y + dy);
         let half = net.platform_len(node) as f64 / 2.0;
         let reach = |which: u32| {
             let o = net.end_node(e, which);
             if net.platform_len(o) > 0 { net.platform_reach(o) } else { 0.0 }
         };
         // (2 mm inside the checks' bounds, as a middle is kept to the mm)
-        let (mut lo, mut hi) = (half + reach(0) + 1.002, net.edge_len[e as usize] - half - reach(1) - 1.002);
+        let (mut lo, mut hi) = (half + reach(0) + 1.002, way.len - half - reach(1) - 1.002);
         let keys: Vec<u8> = net
             .node_platforms(node)
             .filter_map(|(_, p)| match p.at() {
@@ -1046,7 +1045,8 @@ impl TrackApi {
             })
             .collect();
         for m in net.anchors_on(e).filter(|&m| m != node) {
-            let Some((_, at)) = net.anchor_of(m) else { continue };
+            let Some((_, old)) = net.anchor_of(m) else { continue };
+            let at = moved.iter().find(|x| x.0 == m).map_or(old, |x| x.1);
             let shares = net.node_platforms(m).any(|(_, p)| {
                 matches!(p.at(), Some(crate::track::net::PlatformAt::On { piece, key, .. }) if piece == e && keys.contains(&key))
             });
@@ -1061,14 +1061,53 @@ impl TrackApi {
             }
         }
         let s = if lo > hi { mid } else { (s.clamp(lo, hi) * 1000.0).round() / 1000.0 };
-        let (x, y, _) = geom::pos_at(net.edge_pieces(e), s);
-        let level = crate::track::cost::level_of(geom::height_at(net.edge_vert(e), s));
+        let (x, y, _) = geom::pos_at(way.pieces, s);
+        let level = crate::track::cost::level_of(geom::height_at(way.vert, s));
         for a in sd.at.all_mut() {
             if let crate::track::net::PlatformAt::On { mid: m, .. } = a {
                 *m = s;
             }
         }
-        Ok(Op::Batch(vec![Op::Node { id: node, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) }, Op::Station { node, data: Some(sd) }]))
+        Ok((Op::Batch(vec![Op::Node { id: node, data: Some(NodeData { x: quant(x), y: quant(y), level, ..nd }) }, Op::Station { node, data: Some(sd) }]), s))
+    }
+
+    /// T-4037, T-5446: the stations inside pieces (anchors) of `nodes`, moved by (dx, dy) alone or with others alike: each
+    /// slides along its piece (`slid_inner`), except one whose piece moves whole (both its ends in `kept`, the nodes
+    /// that move freely), which rides with it (`TrackWorld::anchor_follow_ops`). As for a station at a node, a built one
+    /// moves only into the move plan (`built_ok`). On one piece the one in front slides first, so the one behind
+    /// keeps clear of where it goes, not where it was. `reshaped`: the pieces this edit lays again and their new
+    /// vertices; an anchor on one slides on its new way, its middle kept from the piece's a end as on any piece.
+    fn anchors_slid(&self, nodes: &[u32], kept: &[u32], dx: f64, dy: f64, built_ok: bool, reshaped: &[(u32, &[Pi])]) -> Result<Vec<Op>, Issue> {
+        let net = &self.w.net;
+        // (piece, how far along it the anchor heads, its middle, node)
+        let mut todo: Vec<(u32, f64, f64, u32)> = vec![];
+        let mut fits: Vec<(u32, geom::Fit)> = vec![];
+        for &node in nodes {
+            let Some((e, mid)) = net.anchor_of(node) else { continue };
+            if !built_ok && net.station_built(node) {
+                return Err(Issue::NodeInUse { node });
+            }
+            if kept.contains(&net.end_node(e, 0)) && kept.contains(&net.end_node(e, 1)) {
+                continue;
+            }
+            if !fits.iter().any(|f| f.0 == e) {
+                if let Some(&(_, v)) = reshaped.iter().find(|r| r.0 == e) {
+                    fits.push((e, net.fit_edge(e, v)));
+                }
+            }
+            let Some(nd) = net.node_data(node) else { return Err(Issue::NoSuchNode { node }) };
+            let ahead = Way::of(net, e, &fits).project(nd.x + dx, nd.y + dy) - mid;
+            todo.push((e, ahead, mid, node));
+        }
+        // the one in front first: furthest along its heading
+        todo.sort_by(|p, q| p.0.cmp(&q.0).then((q.2 * q.1.signum()).total_cmp(&(p.2 * p.1.signum()))));
+        let (mut ops, mut moved) = (vec![], vec![]);
+        for (e, _, mid, node) in todo {
+            let (op, s) = self.slid_inner(node, e, mid, dx, dy, &Way::of(net, e, &fits), &moved)?;
+            moved.push((node, s));
+            ops.push(op);
+        }
+        Ok(ops)
     }
 
     /// The edit moving `nodes` by (dx, dy), and each changed edge's vertices.
@@ -1079,16 +1118,12 @@ impl TrackApi {
     /// `moved_by` parameterized by `built_ok`, also returning the edges shifted rigidly (both ends moved).
     pub(super) fn moved_by_inner(&self, nodes: &[u32], dx: f64, dy: f64, built_ok: bool) -> Result<(Op, Vec<(Vec<Pi>, TrackKind, u8, Ramps)>, Vec<u32>), Issue> {
         let net = &self.w.net;
-        // T-4037: an anchor dragged alone slides along its piece; moved with others it keeps its place on its piece,
-        // which an edit moving the piece takes it along with (`TrackWorld::anchor_follow_ops`)
-        if let [node] = *nodes {
-            if let Some((e, mid)) = net.anchor_of(node) {
-                return self.slid_inner(node, e, mid, dx, dy, built_ok).map(|op| (op, vec![], vec![]));
-            }
-        }
+        let all = nodes;
         let kept: Vec<u32> = nodes.iter().copied().filter(|&n| net.anchor_of(n).is_none()).collect();
         let nodes = &kept[..];
         let mut ops = vec![];
+        // (the pieces reshaped, not moved whole: their index in `shapes`)
+        let mut reshaped: Vec<(u32, usize)> = vec![];
         let mut moves: Vec<(u32, f64, f64)> = vec![];
         for &node in nodes {
             let Some(mut nd) = net.node_data(node) else { return Err(Issue::NoSuchNode { node }) };
@@ -1176,10 +1211,13 @@ impl TrackApi {
                 d.thru.clear();
                 let made: Vec<usize> = (0..made.len()).filter(|&k| made[k]).collect();
                 design_corners(net, &mut d, &moves, &made, cap);
+                reshaped.push((e, shapes.len()));
                 shapes.push((vertices_of(net, &d, &moves), d.kind, d.tracks.n(), Ramps::of(d.ramp, d.kind)));
                 ops.push(Op::Edge { id: e, data: Some(d) });
             }
         }
+        let ways: Vec<(u32, &[Pi])> = reshaped.iter().map(|&(e, k)| (e, &shapes[k].0[..])).collect();
+        ops.extend(self.anchors_slid(all, &kept, dx, dy, built_ok, &ways)?);
         Ok((Op::Batch(ops), shapes, rigid))
     }
 
@@ -1342,4 +1380,27 @@ fn by_rise(w: &TrackWorld, had: Option<&[f64]>, trains: f64) -> Vec<(u32, f64)> 
         return vec![(u32::MAX, trains)];
     }
     rise.into_iter().map(|(l, d)| (l, trains * d / all)).collect()
+}
+
+/// T-5446: a piece's way as an edit leaves it: as laid, or the fit of the new vertices of a piece the edit lays again.
+struct Way<'a> {
+    pieces: &'a [geom::Piece],
+    vert: &'a [[f64; 2]],
+    len: f64,
+    /// the x of its a end, for the copy of a point nearest it (T-4248)
+    ax: f64,
+}
+
+impl<'a> Way<'a> {
+    fn of(net: &'a crate::track::net::Network, e: u32, fits: &'a [(u32, geom::Fit)]) -> Self {
+        match fits.iter().find(|f| f.0 == e) {
+            Some((_, f)) => Way { pieces: &f.pieces, vert: &f.vert, len: f.len, ax: f.pieces.first().map_or(0.0, |p| p.x0) },
+            None => Way { pieces: net.edge_pieces(e), vert: net.edge_vert(e), len: net.edge_len[e as usize], ax: net.node_x[net.end_node(e, 0) as usize] },
+        }
+    }
+
+    /// How far along it the point nearest (x, y) is, m.
+    fn project(&self, x: f64, y: f64) -> f64 {
+        geom::project(self.pieces, crate::track::frame::near_x(x, self.ax), y).0
+    }
 }

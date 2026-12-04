@@ -884,3 +884,40 @@ fn t5390_removal_lines_reports_active_track_users_and_ignores_untouched() {
         }
     }
 }
+
+/// T-5446: a station inside a piece (an anchor) moves with a drag as a station at a node does, whatever else moves with
+/// it: alone, with one end of its piece (laid again), with both (the piece moves whole), or with another anchor on the
+/// same piece (the one in front first). Each ends where the drag puts it, on its piece; the line stays whole, and every
+/// move undoes to the bit, cash included.
+#[test]
+fn t5446_anchor_moves_with_any_pick() {
+    let dx = 900.0;
+    for shape in ["alone", "with E", "with W", "with W and E", "with N"] {
+        let Placed { mut a, piece, w, e, m, l, .. } = placed();
+        assert_eq!(a.add_station(3, piece, 1000.0, 0.0, 200, "N".into()), 0, "{}", a.issues());
+        let n = anchors(&a).into_iter().find(|&k| k != m).unwrap();
+        let nodes: Vec<u32> = match shape {
+            "alone" => vec![m],
+            "with E" => vec![m, e],
+            "with W" => vec![m, w],
+            "with W and E" => vec![m, w, e],
+            _ => vec![m, n],
+        };
+        let (start, cash) = (bytes(&a), a.cash());
+        let at = |a: &TrackApi, k: u32| (a.w.net.node_x[k as usize], a.w.net.node_y[k as usize]);
+        let was: Vec<(f64, f64)> = nodes.iter().map(|&k| at(&a, k)).collect();
+        assert_eq!(a.move_nodes(&nodes, dx, 0.0), 0, "{shape}: {}", a.issues());
+        for (&k, &(x, y)) in nodes.iter().zip(&was) {
+            let (nx, ny) = at(&a, k);
+            assert!((nx - x - dx).abs() < 0.5 && (ny - y).abs() < 0.5, "{shape}: node {k} at ({nx}, {ny}), from ({x}, {y})");
+        }
+        for k in [m, n] {
+            let (on, mid) = a.w.net.anchor_of(k).unwrap();
+            let (px, py, _) = crate::track::geom::pos_at(a.w.net.edge_pieces(on), mid);
+            assert!((a.w.net.node_x[k as usize] - px).hypot(a.w.net.node_y[k as usize] - py) < 0.01, "{shape}: anchor {k} on its track");
+        }
+        assert!(line_ok(&a, l), "{shape}");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!((bytes(&a), a.cash()), (start, cash), "{shape}: undone to the bit");
+    }
+}

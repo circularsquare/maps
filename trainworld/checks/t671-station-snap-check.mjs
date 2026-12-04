@@ -167,6 +167,27 @@ assert.deepEqual(r, { spot: null, issues: [] }, 'stops when the pointer has move
   assert.deepEqual(rampSpans(prof, 400), [[100, 300]]);
   assert.deepEqual(rampSpans([0, 0, 0, 100, 0, 0], 100), []);
 }
+// T-5446: a station is met the same wherever it stands. The same 2000 m of track with a 200 m station at its middle,
+// once at a joint (edges 70 and 71 meeting at 72) and once inside one piece (edge 80, an anchor): at every spot along it
+// the ranking, the layout's refusals and the spot moved for room agree, as metres from the west end.
+{
+  const joint = layoutOf([E(70, 71, 72, 1000), E(71, 72, 73, 1000)], new Map([[71, { platform: 0, ports: 1 }], [72, { platform: 200, ports: 2 }], [73, { platform: 0, ports: 1 }]]));
+  const inside = layoutOf([E(80, 81, 83, 2000)], new Map([[81, { platform: 0, ports: 1 }], [83, { platform: 0, ports: 1 }]]), { anchorsOn: (e) => (e === 80 ? [[1000, 100]] : []) });
+  const onJoint = (m) => (m < 1000 ? { edge: 70, frac: m / 1000 } : { edge: 71, frac: (m - 1000) / 1000 });
+  const onInside = (m) => ({ edge: 80, frac: m / 2000 });
+  const metres = (c) => (c.kind === 'node' ? c.node : Math.round((c.edge === 71 ? 1000 : 0) + c.frac * (c.edge === 80 ? 2000 : 1000)));
+  for (const m of [150, 500, 750, 790, 850, 880, 950, 1000, 1050, 1120, 1150, 1210, 1250, 1500, 1880]) {
+    for (const platform of [100, 200, 300]) {
+      const [j, i] = [onJoint(m), onInside(m)];
+      const tag = `${m} m, a ${platform} m platform`;
+      assert.equal(stationHere(i, platform, [], inside.nodes, inside), stationHere(j, platform, [], joint.nodes, joint), `met: ${tag}`);
+      assert.deepEqual(layoutIssues({ kind: 'edge', ...i }, platform, inside), layoutIssues({ kind: 'edge', ...j }, platform, joint), `refusals: ${tag}`);
+      // (the dead ends are 71/73 and 81/83: moved onto one is the same end)
+      const ends = (c) => (c.kind === 'node' ? (c.node % 10 === 1 ? 'W' : 'E') : metres(c));
+      assert.deepEqual(roomNear(i, platform, inside).map(ends), roomNear(j, platform, joint).map(ends), `moved for room: ${tag}`);
+    }
+  }
+}
 assert.deepEqual(pointAlong(pts, 0.25), [50, 0]);
 assert.deepEqual(pointAlong(pts, 0.75), [100, 50]);
 assert.equal(fractionAlong(pts, ...pointAlong(pts, 0.6)), 0.6);

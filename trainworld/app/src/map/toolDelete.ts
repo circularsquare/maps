@@ -8,7 +8,7 @@ import { t as tr } from "../i18n";
 import { describeIssues } from "../game/issues";
 import { queryClock } from "../workers/clockClient";
 import type { WorldView } from "../game/types";
-import { describeRemovable, isPossibleCrossover, removeThing, stationStub, trackBuilt, type Removable } from "../game/remove";
+import { anchorsOn, describeRemovable, isPossibleCrossover, nearStation, removeThing, stationStub, trackBuilt, type Removable } from "../game/remove";
 import { pointerLocal, trackAt } from "./pick";
 import { edgesNear, nodesNear } from "./snapIndex";
 import { edgeOf } from "../game/worldDiff";
@@ -141,7 +141,7 @@ function onPlatform(node: { anchor?: number; slots?: number[] } | undefined, edg
 }
 
 /** T-2412: the delete tool on a station's node or its platform's stretch of track (half the platform
- * and 4 m either side, what `stationTrim` keeps; all of a terminus's platform) takes the station,
+ * and 4 m either side, what a removal keeps; all of a terminus's platform) takes the station,
  * whose own mark is small zoomed out; the track stays, as when the station is clicked. So does a
  * station's short end piece, bare end included, which a removal could only lay back (T-2797). So does the stretch a
  * removal keeps for a station inside a piece (T-4988, an anchor: `anchor_keep` of the track model, links.rs). Not
@@ -394,26 +394,6 @@ function stationPickOf(tk: Tools, w: WorldView, id: number): (Removable & { lx: 
   if (!node) return null;
   const [lx, ly] = toLocal(node.lng, node.lat);
   return { kind: "station", node: id, lx, ly };
-}
-
-/** The pieces, of those named, at an end of which a station stands or on which one stands (an anchor): only a removal of
- * those can keep some track (the track model's `removal_spans` says what); every other piece goes whole. */
-let anchored: { w: WorldView | null; on: Map<number, number[]> } = { w: null, on: new Map() };
-function anchorsOn(w: WorldView): Map<number, number[]> {
-  if (anchored.w !== w) {
-    const on = new Map<number, number[]>();
-    for (const n of w.nodes.values()) if (n.anchor !== undefined && n.platform > 0 && !n.bus && !n.port) on.set(n.anchor, [...(on.get(n.anchor) ?? []), n.id]);
-    anchored = { w, on };
-  }
-  return anchored.on;
-}
-function nearStation(w: WorldView, edges: number[]): boolean {
-  const on = anchorsOn(w);
-  const st = (id: number) => (w.nodes.get(id)?.platform ?? 0) > 0;
-  return edges.some((id) => {
-    const e = edgeOf(w, id);
-    return !!e && (st(e.a) || st(e.b) || on.has(id));
-  });
 }
 
 function deleteHoverNow(tk: Tools, px: number, py: number, ctrl: boolean) {

@@ -20,19 +20,36 @@ import { partsOp, type PickPart } from "./pickParts";
 /** `bus`: a bus line by its number, route and line together; `building` a station building by its id (T-2218). */
 export type Removable = { kind: "track"; edge: number } | { kind: "station"; node: number } | { kind: "flyover"; node: number } | { kind: "bus"; line: number } | { kind: "building"; id: number };
 
-/** T-1161: the track a piece's removal keeps at its a and b ends, m. Past a station the removal
- * would leave at a bare end, half its platform and 4 m stay, so the station keeps its place; the
- * rule of the track model's `station_trim_ops` (sim/src/track/wasm/links.rs). */
-export function stationTrim(edge: number): [number, number] {
-  const w = clickWorld();
-  const e = w && edgeOf(w, edge);
-  if (!w || !e || e.a === e.b) return [0, 0];
-  const keep = (id: number) => {
-    const n = w.nodes.get(id);
-    return n && n.platform > 0 && n.ports === 2 ? n.platform / 2 + 4 : 0;
-  };
-  const [ka, kb] = [keep(e.a), keep(e.b)];
-  return ka + kb + 7 > e.lengthM ? [0, 0] : [ka, kb];
+/** The stations inside each piece (anchors), by piece. */
+let anchored: { w: WorldView | null; on: Map<number, number[]> } = { w: null, on: new Map() };
+export function anchorsOn(w: WorldView): Map<number, number[]> {
+  if (anchored.w !== w) {
+    const on = new Map<number, number[]>();
+    for (const n of w.nodes.values()) if (n.anchor !== undefined && n.platform > 0 && !n.bus && !n.port) on.set(n.anchor, [...(on.get(n.anchor) ?? []), n.id]);
+    anchored = { w, on };
+  }
+  return anchored.on;
+}
+
+/** Whether a station stands at an end of any of `edges` or inside one: only a removal of those can keep some track, as
+ * the track model plans it (`removal_spans`); every other piece goes whole. */
+export function nearStation(w: WorldView, edges: number[]): boolean {
+  const on = anchorsOn(w);
+  const st = (id: number) => (w.nodes.get(id)?.platform ?? 0) > 0;
+  return edges.some((id) => {
+    const e = edgeOf(w, id);
+    return !!e && (st(e.a) || st(e.b) || on.has(id));
+  });
+}
+
+/** T-5446: the track removing piece `edge` takes, m, as the track model plans it (`removal_spans`, the delete tool's
+ * hover too): one rule for a station at a joint, at a dead end or inside the piece; undefined where it refuses. */
+async function plannedGoneM(edge: number): Promise<number | undefined> {
+  const d = await queryClock({ what: "removalSpans", edges: [edge], parts: [], stations: [], one: true });
+  if (!d || !(d[0] >= 0)) return undefined;
+  let m = 0;
+  for (let k = 0; k + 2 < d.length; k += 3) m += d[k + 2] - d[k + 1];
+  return m;
 }
 
 /** T-2797: the station whose short end piece this is, or null: a piece from a station to a bare end
@@ -75,15 +92,14 @@ export function removeQuestion(what: string, built: boolean, big: boolean): { te
 
 /** What would go, in words ("1.2 km of track", "W 42nd St station", "the flyover"), and whether
  * it is constructed; null if it is not there any more. `goneM`: the track's length that goes, as the track model plans
- * the removal (T-4870), else the piece less `stationTrim`; `slot`, the one track of it that goes. */
+ * the removal (T-4870), else the whole piece; `slot`, the one track of it that goes. */
 export function describeRemovable(r: Removable, goneM?: number, slot?: number): { what: string; built: boolean } | null {
   const w = clickWorld();
   if (!w) return null;
   if (r.kind === "track") {
     const e = edgeOf(w, r.edge);
-    const [ka, kb] = stationTrim(r.edge);
     const built = !!e && trackBuilt(e, slot);
-    return e ? { what: t("remove.track", { length: distance(goneM ?? e.lengthM - ka - kb), built }), built } : null;
+    return e ? { what: t("remove.track", { length: distance(goneM ?? e.lengthM), built }), built } : null;
   }
   if (r.kind === "bus") {
     const l = linesByNum(w).get(r.line), b = l ? w.lineStats[l.id]?.bus : undefined;
@@ -175,6 +191,11 @@ export function setTrackHider(h: typeof hider) {
  * (T-4870), for the question and the notice. Track and stations go from the screen at the click (or the confirmation)
  * and from the model when the worker answers (T-2763, T-4146: 0.7-1.5 s on a big save); a refusal brings them back. */
 export async function removeThing(r: Removable, now = false, goneM?: number) {
+  const cw = clickWorld();
+  const e = r.kind === "track" ? cw?.edges.find((x) => x.id === r.edge) : undefined;
+  // (a station at an end of the piece or inside it keeps some of it, as the delete tool's hover shows)
+  const touches = !!e && !!cw && nearStation(cw, [e.id]);
+  if (e && touches && goneM === undefined) goneM = await plannedGoneM(e.id);
   const d = describeRemovable(r, goneM);
   if (!d) return;
   const go = async () => {
@@ -192,14 +213,11 @@ export async function removeThing(r: Removable, now = false, goneM?: number) {
     noteDelete(row);
     say(t("remove.done", { what: d.what }));
   };
-  const cw = clickWorld();
-  const e = r.kind === "track" ? cw?.edges.find((x) => x.id === r.edge) : undefined;
-  const [ka, kb] = r.kind === "track" ? stationTrim(r.edge) : [0, 0];
   if (now) return go();
-  const goes = goneM ?? (e ? e.lengthM - ka - kb : 0);
+  const goes = goneM ?? e?.lengthM ?? 0;
   const big = !!e && isBigDelete(goes);
   // nothing a line or a station hangs on: no side effects to ask the worker about
-  if (r.kind === "track" && e && cw && !d.built && !big && !ka && !kb && hider && !hider.onLine(r.edge) && !isPossibleCrossover(cw, r.edge)) return go();
+  if (r.kind === "track" && e && cw && !d.built && !big && !touches && hider && !hider.onLine(r.edge) && !isPossibleCrossover(cw, r.edge)) return go();
   const lines = r.kind === "flyover" || r.kind === "bus" || r.kind === "building" ? [] : await lineEffects(r.kind === "track" ? [r.edge] : [], r.kind === "station" ? [r.node] : []);
   if (!d.built && !lines.length && !big) return go();
   ask.value = { ...removeQuestion(big ? t("remove.track", { length: bigDistance(goes), built: d.built }) : d.what, d.built, big), run: () => void go(), lines };

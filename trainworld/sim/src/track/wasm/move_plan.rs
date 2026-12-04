@@ -132,13 +132,6 @@ impl TrackApi {
     /// Whether moving `nodes` should enter `MovePlan`.
     pub(super) fn nodes_use_move_plan(&self, nodes: &[u32]) -> bool {
         let net = &self.w.net;
-        if let [node] = *nodes {
-            if let Some((e, _)) = net.anchor_of(node) {
-                return net.station_built(node)
-                    || net.move_plan.edges.contains_key(&e)
-                    || net.move_plan.anchors.contains_key(&node);
-            }
-        }
         nodes.iter().any(|&n| {
             net.node_ok(n)
                 && (net.built_ports(n) > 0
