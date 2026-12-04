@@ -31,6 +31,7 @@ import { showCrossoverOffer } from "../game/crossoverOffer";
 import { money } from "../game/format";
 import { checkPatches, noteSide, noteStep, sameBuilt } from "../game/worldDiff";
 import { timed } from "../game/stepTimes";
+import { invariants, invariantsOn, stateViolations } from "../game/invariants";
 import type { WorldView } from "../game/types";
 import type { ClockState, CrossoverFinalize, CrossoverOffer, EditOp, FromClock, MapPatch, MoneyPatch, MoneyState, NetworkSnapshot, PaidFor, PiInput, RoadStationAt, RouteAsk, StationAt, ToClock } from "./protocol";
 import { applyPatch, sameValueDeep } from "./valuePatch";
@@ -935,6 +936,7 @@ export class ClockClient {
       if (msg.state.wide !== undefined) wideTrack.value = msg.state.wide;
       const order = this.orderOf(msg);
       if (import.meta.env.DEV) timed("dev.checkPatched", () => this.checkPatched(msg.state, order));
+      if (invariantsOn) timed("dev.invariants", () => invariants.snapshot("state", stateViolations(msg.state)));
       // T-4150 stage 2: the world says which of its records may differ from the last, for the readers' diffs
       const ids = this.since, next = timed("take.toWorld", () => toWorld(msg.state, true, ids));
       this.since = { edges: new Set(), nodes: new Set() };

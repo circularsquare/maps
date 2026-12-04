@@ -10,6 +10,7 @@ import { signal } from "@preact/signals";
 import { CITIES, CLOSED_BORDERS, REGISTRY, cityById, isCity, widenBox, zoneBox, zoneCountry, ZONE_REACH_M } from "./cities";
 import { borderRatios } from "./borderTable";
 import { dataUrl } from "./dataBase";
+import { invariants } from "./invariants";
 import { carUsdPerKm, curveWeight, fareWeight, incomeGroups } from "./income";
 import { AVERAGE_DAY, BACK_DAY, OUT_DAY } from "./days";
 import { PERIODS } from "./periods";
@@ -186,7 +187,10 @@ export function fetchMarketDrives(): Promise<Uint8Array | null> {
   const once = async (attempt: number): Promise<Uint8Array | null> => {
     try {
       const r = await patientFetch(dataUrl("market-drives.bin"));
-      if (r.status === 404) return null;
+      if (r.status === 404) {
+        invariants.event({ rule: "pack.unreachable", id: "pack market-drives.bin", cause: "404, so every drive is the rule's" });
+        return null;
+      }
       if (!r.ok) throw new Error(`market drives: ${r.status}`);
       // T-2486: published gzipped (a raw table starts "TWD1")
       const b = new Uint8Array(await r.arrayBuffer());

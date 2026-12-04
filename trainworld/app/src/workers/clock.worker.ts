@@ -13,6 +13,7 @@ import { isCity, zonesTouching } from "../game/cities";
 import { blocksTouching } from "../game/terrainBlocks";
 import { M_PER_DEG } from "../game/frame";
 import { PERIODS } from "../game/periods";
+import { editViolations, invariants } from "../game/invariants";
 import { strengths } from "../game/moneyTiming";
 import { setBandCheck, setBandMode } from "../map/lineBands";
 import { setNetCheck } from "../map/network";
@@ -665,6 +666,7 @@ async function handleEdit(msg: Extract<ToClock, { kind: "edit" }>) {
   const op = msg.op, seq = msg.seq;
   // Capture refusal issues synchronously before `later()` yields so a preview in between cannot clobber them.
   const editIssues = r === 0 ? why ?? [] : r === INSERT_REFUSED ? ["InsertStop"] : r === DROP_REFUSED ? ["DropStop"] : r === VIA_REFUSED ? viaWhy() : r === ORDER_REFUSED && fault ? [`StopOrder:${fault.join(":")}`] : r === MOVE_REFUSED && why ? why : r === CLIP_NEWER ? ["ClipNewer"] : r === CLIP_UNREADABLE ? ["ClipUnreadable"] : r === CLIP_GONE ? ["ClipGone"] : issues(); // i18n-ignore
+  for (const v of editViolations(msg.op.op, msg.seq, r, editIssues, skipped)) invariants.event(v);
   // T-5054 / T-5055: capture pending crossover offer synchronously (manual unreachable offer when r !== 0, or detour offer when r === 0)
   let crossoverOffer: { line: number; count: number; price: number; verts: number[]; savedS?: number } | undefined;
   if ((r !== 0 && editIssues.some((k) => k.startsWith("NeedCrossovers:"))) || r === 0) {

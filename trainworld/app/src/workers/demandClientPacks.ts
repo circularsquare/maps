@@ -3,6 +3,7 @@
 import { t } from "../i18n";
 import { activeCity, CITIES, cityById, viewedZone, type CityId } from "../game/cities";
 import type { FrameSpec } from "../game/frame";
+import { invariants, invariantsOn } from "../game/invariants";
 import { makeFrame } from "../game/frame";
 import { marketOff, selection, tool } from "../game/ui";
 import { cityDemandViews, demandAskTurn, demandView, marketComing } from "../game/demand";
@@ -100,6 +101,13 @@ export interface PacksHost {
   addBareViews(): void;
   hashPack(id: string, parts: Uint8Array[]): void;
   packHashOf(id: string): { p: Promise<string>; set: (h: string) => void };
+}
+
+/** a pack that could not be had: an invariant break where they are logged, the live site's plain warning elsewhere
+ * (offline or a timeout is common there, and not a broken pack) */
+function missed(item: string, why: string) {
+  if (invariantsOn) invariants.event({ rule: "pack.unreachable", id: `pack ${item}`, cause: why });
+  else console.warn("demand:", why);
 }
 
 export class DemandClientPacks {
@@ -924,7 +932,7 @@ export class DemandClientPacks {
    * the zone stays as it is in every worker, its bubbles wait for the solve that covers it, and the copy is asked for
    * again at the first `ensure` after BROKEN_RETRY_MS (each miss the next wait) */
   private bareMissed(id: CityId, why: string) {
-    console.warn("demand:", why);
+    missed(id, why);
     this.h.fetchingBare.delete(id);
     const tries = (this.bareMiss.get(id)?.tries ?? 0) + 1;
     this.bareMiss.set(id, { tries, until: performance.now() + BROKEN_RETRY_MS[Math.min(tries, BROKEN_RETRY_MS.length) - 1] });
@@ -985,7 +993,7 @@ export class DemandClientPacks {
    * its zone, and try again later (BROKEN_RETRY_MS) if it is still needed then. */
   private unreachable(item: string, zone: CityId, why: string, retry = true) {
     if (this.h.failed) return;
-    console.warn("demand:", why);
+    missed(item, why);
     this.h.fetching.delete(item);
     this.h.fetchingBare.delete(item as CityId);
     this.h.fetchingUndecided.delete(item as CityId);
