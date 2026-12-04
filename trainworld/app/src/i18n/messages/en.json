@@ -3557,7 +3557,7 @@
   "oneWay.noChange": "Can't change this track's direction.",
   "impact.title": "This change also affected other lines.",
   "impact.question": "This change will also affect other lines.",
-  "impact.go": "Go ahead",
+  "impact.go": "Continue",
   "impact.cancel": "Cancel",
   "impact.keep": "Keep",
   "impact.undo": "Undo",
