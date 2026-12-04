@@ -44,7 +44,7 @@ import { toLngLat, toLocal } from "./geo";
 import { laneState } from "./renderer";
 import { planStopsOf, type Level, type TrackEdge } from "../game/types";
 import { setRunBreak } from "../game/pending";
-import { ghostTangent, warmGhostLocal, type TangentSpec } from "./ghostLocal";
+import { warmGhostLocal, type Leave, type TangentSpec } from "./ghostLocal";
 import type { Strokes } from "./networkTypes";
 import { type PlatformSpan } from "./stationGeometry";
 import { type Overlay } from "./overlay";
@@ -69,7 +69,7 @@ import { clearDelHover, deleteHover, deleteClick } from "./toolDelete";
 import { dropClicks, startClickWait, tryClicks, waitClick, waitSpin, type WaitingClick } from "./toolWait";
 import { drawBand, placeMarks } from "./toolMarks";
 import { besideAt, besideFor, buswayEdgeSet, doubleEnds, edgeById, edgeTrackJoin, joinPoint, nodeWideEdges, onStart, outerTracks, pointerJoin, pxPerMetre, snap, trackEndPts, tramEdgeSet, tramSpot, withJoin } from "./trackSnap";
-import { bend, cameraMoved, clearPreview, clickAhead, clickEnd, drawGhost, drawLaid, drawOnward, drawStandIn, dropRun, endNode, ghostStrokes, heightOf, joinReq, localAs, localGhost, nearPts, ownTrackOut, realReq, requestPreview, routeReq, schedulePaint, segmentClick, showPreview, standIn, startLocal, straight, straightOn, streetAt, streetMove, streetReq, takeBackSegment, tangentSpec, tooFar, trackClick, trackHeading, waitFrom, waiting } from "./trackDraw";
+import { cameraMoved, clearPreview, clickAhead, clickEnd, drawGhost, drawLaid, drawOnward, drawStandIn, dropRun, endNode, ghostStrokes, heightOf, joinReq, localAs, localGhost, nearPts, ownTrackOut, realReq, requestPreview, routeReq, schedulePaint, segmentClick, showPreview, standIn, startLocal, straight, straightOn, streetAt, streetMove, streetReq, takeBackSegment, tangentSpec, tooFar, trackClick, trackHeading, waitFrom, waiting } from "./trackDraw";
 import { addVia, autoFast, dropVia, lineClick, loopStop, moveVia, noteFast, platformStop, queueStop, toggle, toggleStop, viaTrack } from "./lineTool";
 
 export class Tools {
@@ -102,20 +102,20 @@ export class Tools {
   /** what the hover last drew (toolDelete.ts), so the same pick under the same Shift is not drawn again */
   delKey = "";
   lastPreview: PreviewAnswer | null = null;
-  /** T-4136: while the pointer has moved on from the spot `lastPreview` answers, the ghost drawn is that answer bent
-   * so its end is at the pointer (`bend`), `from` the answer it was made from */
+  /** T-4136, T-5443: while the pointer has moved on from the spot `lastPreview` answers, the ghost drawn is the segment
+   * laid on the page for the pointer's spot with that answer's figures (`localAs`), `from` the answer */
   bent: { from: PreviewAnswer; a: PreviewAnswer } | null = null;
   /** T-4208: from a click's segment being sent until its answer: where the run goes on from (null when it ends at the
    * click). The ghost is drawn from there meanwhile, never from the start being left, which the worker may take a
    * second to answer behind a network it is building. */
-  clicked: { onward: { lx: number; ly: number; lng: number; lat: number; dir?: [number, number]; z: number; tangent?: { level: number } } | null } | null = null;
-  /** T-4210: a start whose worker answer differed from the ghost laid on the page (water, a ramp): bent from there on */
+  clicked: { onward: Leave & { lng: number; lat: number } | null } | null = null;
+  /** T-4210: a start whose newest answer held against the ghost laid on the page was another route (water, a ramp) */
   localOff: Placed | null = null;
-  /** T-4210: the last click's stand-in is the segment as laid (its answer or the page's), not the ghost bent to it */
+  /** T-4210: the last click's stand-in is the segment as laid (its answer or the page's), not the ghost shown */
   stampExact = false;
-  /** T-4210: the ghost laid on the page for the newest request, to hold its answer against; the last one laid */
-  localFor: { key: string; pts: Float32Array } | null = null;
-  lastLocal: { st: object; h: Snap; g: ReturnType<typeof ghostTangent> } | null = null;
+  /** T-5443: how the newest tangent answer from start `st` under settings `spec` (`tangentSpec`, as JSON) leaves it, for
+   * the ghosts laid until the next */
+  leave: (Leave & { st: Placed; spec: string }) | null = null;
   /** the preview the ghost, its marks and its tag show: the bent one while it stands in */
   get shownPreview(): PreviewAnswer | null {
     if (this.clicked) return null; // T-4208: no answer yet for the ghost going on from the click
@@ -720,15 +720,15 @@ export class Tools {
   streetReq(r: StreetRoute, at: Snap | null = this.hover) { return streetReq(this, r, at); }
   realReq(r: RealRoute, at: Snap | null = this.hover) { return realReq(this, r, at); }
   requestPreview(): boolean { return requestPreview(this); }
-  tangentSpec(): TangentSpec | null { return tangentSpec(this); }
-  localGhost(o: { lx: number; ly: number; dir?: [number, number]; tangent?: { level: number } }, h: Snap | null) { return localGhost(this, o, h); }
+  tangentSpec(): TangentSpec { return tangentSpec(this); }
+  localGhost(o: Leave, h: Snap | null) { return localGhost(this, o, h); }
   startLocal(h: Snap | null = this.hover) { return startLocal(this, h); }
   localAs(a: PreviewAnswer): PreviewAnswer | null { return localAs(this, a); }
   drawStandIn(h: Snap) { drawStandIn(this, h); }
   standIn(sx: number, sy: number, h: Snap, dir: [number, number] | undefined, z: number) { standIn(this, sx, sy, h, dir, z); }
   drawLaid(a: PreviewAnswer) { drawLaid(this, a); }
   clickEnd(s: Snap, rc: RealClick, sc: StreetClick): [number, number] { return clickEnd(s, rc, sc); }
-  clickAhead(p: PreviewAnswer | null, s: Snap, chain: boolean, bare: boolean): Strokes | null { return clickAhead(this, p, s, chain, bare); }
+  clickAhead(p: PreviewAnswer | null, s: Snap, chain: boolean): Strokes | null { return clickAhead(this, p, s, chain); }
   drawOnward() { drawOnward(this); }
   trackHeading(st: Placed, sx: number, sy: number, h: Snap): [number, number] | undefined { return trackHeading(this, st, sx, sy, h); }
   heightOf(e: RouteEnd, lx: number, ly: number): number { return heightOf(this, e, lx, ly); }
@@ -752,7 +752,6 @@ export class Tools {
   clearPreview() { clearPreview(this); }
   showPreview(a: PreviewAnswer, key: string, newest = true) { showPreview(this, a, key, newest); }
   drawGhost() { drawGhost(this); }
-  bend(a: PreviewAnswer): PreviewAnswer | null { return bend(this, a); }
   ghostStrokes(a: PreviewAnswer) { return ghostStrokes(a); }
 
   // ---------------------------------------------------------------- stations

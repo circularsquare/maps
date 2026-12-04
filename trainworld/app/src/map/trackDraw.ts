@@ -7,7 +7,7 @@ import { distance, money } from "../game/format";
 import { buildMode } from "../game/buildMode";
 import { metresBetween } from "../game/walks";
 import { describeIssues } from "../game/issues";
-import { autoRamp, buswayTrack, designSpeed, flyoverSpeed, highSpeed, keepPlacing, quadTrack, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
+import { autoRamp, buswayTrack, designSpeed, flyoverSpeed, highSpeed, keepPlacing, singleTrack, snapRealTram, snapRoads, snapStreets, snapping, tool, trackGhostRefusal, trackSpacing, tramTrack } from "../game/ui";
 import { edgesNear } from "./snapIndex";
 import { clickWorld, patchFresh } from "./clickMap";
 import { edit, say } from "../game/world";
@@ -16,7 +16,7 @@ import { type PreviewAnswer } from "../workers/clockClient";
 import { kAtY, toLngLat, toLocal } from "./geo";
 import { endHeading } from "./curveCircle";
 import { ahead, asRun, editsSentCount, lastSentSeq, type Ahead, type Show } from "../game/pending";
-import { ghostTangent, LOCAL_PX, sameLine, type TangentSpec } from "./ghostLocal";
+import { facing, ghostTangent, laidStrokes, leaveOf, LOCAL_PX, sameRoute, type Leave, type TangentSpec } from "./ghostLocal";
 import type { Strokes } from "./networkTypes";
 import { ghostChevrons, strokesFromPreview } from "./trackStrokes";
 import { type RealClick, type RealRoute } from "./realSnap";
@@ -127,7 +127,7 @@ export async function segmentClick(tk: Tools, e: MapMouseEvent, s: Snap) {
     pts = p?.pts ?? (route ? null : tk.startLocal(s)?.a.pts ?? tk.shownPreview?.pts) ?? sentLine(from, route, ex, ey);
     // T-4208: shown placed at the click, the ghost going on from its end; a ghost already refused stays as it is
     if (p?.ok !== false && !rc && !sc && !tk.snapped) {
-      const stamp = tk.clickAhead(p, s, chain, s.kind === "free" && !by);
+      const stamp = tk.clickAhead(p, s, chain);
       mark = stamp ? ahead({ track: [stamp] }, { atWord: fromMap }) : null;
       ow = tk.clicked?.onward ?? null;
     } else if (p?.ok !== false && (rc || sc)) {
@@ -218,10 +218,9 @@ function goOn(tk: Tools, from: Placed, end: RouteEnd, s: Snap, rc: RealClick, sc
   const [ex, ey] = tk.clickEnd(s, rc, sc);
   const st = placedAt(end, ex, ey, rc?.kind === "route" ? rc.route.last : snapping.peek() ? tk.real.ring(e.point.x, e.point.y) : null);
   st.beside = by?.edge ?? null; // a run beside track carries on beside it
-  // T-4210: the heading (and bare end) the ghost from the click took, so nothing jumps as the answer lands
+  // T-4210: the heading the ghost from the click took, so nothing jumps as the answer lands
   const eh = !ow?.dir && p ? endHeading(p.verts, p.pts, p.arc, toLngLat, toLocal, p.speeds) : null;
   st.dir = ow?.dir ?? (eh ? [eh.ux, eh.uy] : undefined);
-  st.tangent = ow?.tangent;
   st.z = ow?.z;
   tk.start = st;
   tk.real.begin(st.ring);
@@ -344,53 +343,72 @@ export function requestPreview(tk: Tools): boolean {
   const key = JSON.stringify(req);
   if (!tk.wantKey || tk.wantKey === tk.previewKey) tk.waitFrom(false);
   tk.wantKey = key;
-  const g = tk.startLocal(h);
-  tk.localFor = g ? { key, pts: g.a.pts } : null;
-  const from = tk.start;
+  // T-4210: the ghost laid on the page for this request, to hold its answer against
+  const held = laidFromStart(tk, h)?.a.verts;
+  const from = tk.start, tangent = tangentTo(tk, h), spec = JSON.stringify(tk.tangentSpec());
   tk.client.preview(req, (a) => {
-    // T-3260: a ghost from a start on track leaves along its heading (its lead-in or tangent corner)
-    if (from === tk.start && !from.dir && from.end.kind !== "free" && a.verts.length >= 8) {
-      const ux = a.verts[4] - a.verts[0], uy = a.verts[5] - a.verts[1], l = Math.hypot(ux, uy);
-      if (l > 1e-9) from.dir = [ux / l, uy / l];
-    }
+    // T-3260: a ghost from a start on track leaves along its heading (its lead-in or tangent corner); T-5443: and the
+    // ghosts laid until the next answer leave as this one does, where it is a tangent route from a heading
+    const lv = from === tk.start ? leaveOf(a) : null;
+    if (lv && !from.dir && from.end.kind !== "free") from.dir = lv.dir;
+    if (lv && tangent && from.dir) tk.leave = { st: from, spec, ...lv };
     // T-4136: an answer for this run is newer than the one shown (one in flight, answered in order), so it is shown
-    // even when the pointer has moved on since it was asked, bent to the pointer until the newest lands (T-830's
-    // click still takes only the answer for its own spot)
-    if (tk.start === from && !tk.snapped && tk.wantKey) tk.showPreview(a, key, tk.wantKey === key);
+    // even when the pointer has moved on since it was asked, its figures on the ghost laid for the pointer until the
+    // newest lands (T-830's click still takes only the answer for its own spot)
+    if (tk.start !== from || tk.snapped || !tk.wantKey) return;
+    // T-4210, T-5443: the ghost is laid on the page while the newest answer is the route laid for its own request (during a
+    // sweep every answer lands after the next request is sent, so never held against the newest request's)
+    if (held && a.verts.length >= 8) tk.localOff = sameRoute(held, a.verts, (x, y) => tk.screen(x, y), LOCAL_PX) ? null : from;
+    tk.showPreview(a, key, tk.wantKey === key);
   });
   if (!tk.lastPreview) tk.drawStandIn(h);
   return true;
 }
 
-/** T-4210: the drawing tool's settings for a ghost laid on the page; null for the track it does not lay (quad, tram,
- * busway) */
-export function tangentSpec(tk: Tools): TangentSpec | null {
-  if (quadTrack.peek() || tramTrack.peek() || buswayTrack.peek() || buildMode(true).count > 2 || Math.abs(trackSpacing.peek() - 4) > 1e-3) return null;
-  return { level: tk.freeLevel(), design: designSpeed.peek(), hsr: highSpeed.peek(), single: singleTrack.peek() };
+/** T-4210, T-5443: the drawing tool's settings for a ghost laid on the page, as `routeReq` sends them */
+export function tangentSpec(tk: Tools): TangentSpec {
+  const busway = buswayTrack.peek(), tram = tramTrack.peek();
+  return { level: tk.freeLevel(), design: designSpeed.peek(), hsr: highSpeed.peek(), kind: busway ? 4 : tram ? 3 : 0, tracks: buildMode(true).count, spacing: busway ? 4 : trackSpacing.peek(), tram };
 }
 
-/** T-4210: the tangent segment from a run's bare end `o` (local units, its heading and level) to open ground `h`, laid
- * on the page; null where the worker lays another route (a snap, track or a beside spot under the pointer, another
- * build level) or the code is not loaded yet */
-export function localGhost(tk: Tools, o: { lx: number; ly: number; dir?: [number, number]; tangent?: { level: number } }, h: Snap | null) {
-  const sp = tk.tangentSpec();
-  if (!sp || !o.dir || !o.tangent || o.tangent.level !== sp.level || h?.kind !== "free" || tk.snapped || tk.real?.active || tk.street?.isOn || tk.hoverBeside) return null;
-  return ghostTangent(o.lx, o.ly, o.dir, h.lx, h.ly, sp);
+/** T-5443: whether the worker lays the segment to `h` as the tangent route from its start, which the page can lay too:
+ * to open ground, not beside track, not a real or street route */
+export function tangentTo(tk: Tools, h: Snap | null): h is Snap & { kind: "free" } {
+  return h?.kind === "free" && !tk.snapped && !tk.real?.active && !tk.street?.isOn && !tk.hoverBeside;
 }
 
-/** `localGhost` from the start to `h` (once per pointer spot), unless an answer from this start differed from it */
-export function startLocal(tk: Tools, h: Snap | null = tk.hover) {
+/** T-4210, T-5443: the segment from `o` to `h` laid on the page; null where the worker lays another route
+ * (`tangentTo`) or the code is not loaded yet */
+export function localGhost(tk: Tools, o: Leave, h: Snap | null) {
+  return tangentTo(tk, h) ? ghostTangent(o, h.lx, h.ly, tk.heightOf(tk.endOf(h), h.lx, h.ly), tk.tangentSpec()) : null;
+}
+
+/** T-5443: `localGhost` from the start to `h`: leaving as the newest tangent answer from this start under these
+ * settings does (a start on wide track moves aside by their width), else from the start along its heading as the page
+ * knows it; from track that runs both ways, the way nearer the pointer */
+function laidFromStart(tk: Tools, h: Snap | null) {
   const st = tk.start;
-  if (!st?.tangent || tk.localOff === st || !h) return null;
-  const l = tk.lastLocal;
-  if (l?.st === st && l.h === h) return l.g;
-  const [lx, ly] = toLocal(st.lng, st.lat);
-  const g = tk.localGhost({ lx, ly, dir: st.dir, tangent: st.tangent }, h);
-  tk.lastLocal = { st, h, g };
-  return g;
+  if (!st || !h || !tangentTo(tk, h)) return null;
+  const [lx, ly] = toLocal(st.lng, st.lat), lv = tk.leave;
+  const o = lv?.st === st && lv.spec === JSON.stringify(tk.tangentSpec()) ? lv : { lx, ly, dir: st.dir ?? tk.trackHeading(st, lx, ly, h), z: st.z ?? tk.heightOf(st.end, lx, ly) };
+  return tk.localGhost(twoWay(st) ? facing(o, lx, ly, h.lx, h.ly) : o, h);
 }
 
-/** T-4210: answer `a`'s figures on the shape laid on the page for the pointer's spot, in place of bending `a` */
+/** whether track can leave start `st` both ways along it (as the worker resolves it, draw.rs `resolve`): on a piece
+ * or a node of two or more ports; a track end (one port) only away from its track */
+function twoWay(st: Placed): boolean {
+  if (st.end.kind === "free") return false;
+  if (st.end.kind === "edge") return true;
+  const n = endNode(st.end), ports = n === undefined ? undefined : clickWorld()?.nodes.get(n)?.ports;
+  return ports !== undefined && ports !== 1;
+}
+
+/** `laidFromStart`, unless the newest answer it was held against was another route */
+export function startLocal(tk: Tools, h: Snap | null = tk.hover) {
+  return tk.localOff === tk.start ? null : laidFromStart(tk, h);
+}
+
+/** T-4210: answer `a`'s figures on the shape laid on the page for the pointer's spot */
 export function localAs(tk: Tools, a: PreviewAnswer): PreviewAnswer | null {
   const g = tk.startLocal();
   return g ? { ...g.a, ok: a.ok, cost: a.cost, mult: a.mult, issues: a.issues, ground: a.ground, noFlyover: a.noFlyover } : null;
@@ -417,7 +435,7 @@ export function standIn(tk: Tools, sx: number, sy: number, h: Snap, dir: [number
 /** T-4210: a ghost laid on the page, drawn as it is (no answer to bend yet) */
 export function drawLaid(tk: Tools, a: PreviewAnswer) {
   tk.bent = null;
-  tk.overlay.renderer.setPreview(tk.ghostStrokes(a));
+  tk.overlay.renderer.setPreview(laidStrokes(a, tk.tangentSpec()));
   tk.overlay.invalidate();
 }
 
@@ -429,21 +447,19 @@ export function clickEnd(s: Snap, rc: RealClick, sc: StreetClick): [number, numb
 /** T-4208: at a click, the segment's stand-in (T-4210: drawn ahead of the worker by the caller, game/pending.ts, until
  * the network holding it is drawn): this request's own answer when it is in, else the segment laid on the page for
  * the click's spot, else the ghost as shown; and the run's onward start set for the ghost until the answer */
-export function clickAhead(tk: Tools, p: PreviewAnswer | null, s: Snap, chain: boolean, bare: boolean): Strokes | null {
+export function clickAhead(tk: Tools, p: PreviewAnswer | null, s: Snap, chain: boolean): Strokes | null {
   const r = tk.overlay.renderer;
   const laid = tk.startLocal(s), shown = tk.bent?.a ?? tk.lastPreview;
   const q = p ?? laid?.a ?? null;
   tk.stampExact = !!q;
-  const st = q ? (q.pts.length >= 6 ? tk.ghostStrokes(q) : null) : r.previewSrc;
+  const st = q ? (q.pts.length < 6 ? null : q === p ? tk.ghostStrokes(q) : laidStrokes(q, tk.tangentSpec())) : r.previewSrc;
   const stamp = st?.count ? { ...st, marks: undefined, chevrons: undefined } : null;
   tk.bent = null;
   // the heading the next start takes (segmentClick), so the ghost keeps its shape when the answer lands: the laid
   // segment's end (the track model's own), else the answer's or the ghost's as shown
   const eh = laid ? { ux: laid.end[0], uy: laid.end[1] } : (q ?? shown) ? endHeading((q ?? shown)!.verts, (q ?? shown)!.pts, (q ?? shown)!.arc, toLngLat, toLocal, (q ?? shown)!.speeds) : null;
   const { lx, ly } = s, [lng, lat] = toLngLat(lx, ly);
-  // the click on open ground is the new segment's bare end, so the next one from it is a tangent route too
-  const sp = bare ? tk.tangentSpec() : null;
-  tk.clicked = { onward: chain ? { lx, ly, lng, lat, dir: eh ? [eh.ux, eh.uy] : undefined, z: tk.heightOf(tk.endOf(s), lx, ly), tangent: sp ? { level: sp.level } : undefined } : null };
+  tk.clicked = { onward: chain ? { lx, ly, lng, lat, dir: eh ? [eh.ux, eh.uy] : undefined, z: tk.heightOf(tk.endOf(s), lx, ly) } : null };
   tk.drawOnward();
   tk.place();
   return stamp;
@@ -610,9 +626,6 @@ export function clearPreview(tk: Tools) {
 /** `newest`: the answer for the newest request (a real or street route's always is); an older one is shown too, and
  * the wait for the newest counts again from it */
 export function showPreview(tk: Tools, a: PreviewAnswer, key: string, newest = true) {
-  // T-4210: an answer whose route is not the one laid on the page (water, a ramp, a refusal's) turns that off for the start
-  const lf = tk.localFor;
-  if (lf?.key === key && tk.start && a.pts.length >= 6 && !sameLine(lf.pts, a.pts, (x, y) => tk.screen(x, y), LOCAL_PX)) tk.localOff = tk.start;
   tk.lastPreview = a;
   tk.previewKey = key;
   trackGhostRefusal.value = a.ok ? null : (describeIssues(a.issues) || tr("trackTagRows.cannotPlace"));
@@ -622,51 +635,16 @@ export function showPreview(tk: Tools, a: PreviewAnswer, key: string, newest = t
   schedulePaint(tk, true);
 }
 
-/** T-4136: the ghost drawn: the answer held, bent to the pointer while the pointer has moved on from its spot */
+/** T-4136, T-5443: the ghost drawn: the newest answer, or while the pointer has moved on from its spot the segment laid
+ * on the page for the pointer's (`localAs`), else that answer as it came: never an answer bent to the pointer, which
+ * keeps its old heading near the start and so draws an S behind the pointer */
 export function drawGhost(tk: Tools) {
   const a = tk.lastPreview;
   if (!a || tk.clicked) return;
-  const b = tk.previewKey !== tk.wantKey && !tk.snapped ? tk.localAs(a) ?? tk.bend(a) : null;
+  const b = tk.previewKey !== tk.wantKey && !tk.snapped ? tk.localAs(a) : null;
   tk.bent = b ? { from: a, a: b } : null;
-  const g = b ?? a;
-  tk.overlay.renderer.setPreview(g.pts.length >= 6 ? tk.ghostStrokes(g) : null);
+  tk.overlay.renderer.setPreview(b ? laidStrokes(b, tk.tangentSpec()) : a.pts.length >= 6 ? tk.ghostStrokes(a) : null);
   tk.overlay.invalidate();
-}
-
-/** T-4136: answer `a` moved so its end is at the pointer's spot: everything in it turned and scaled about the
- * start, a point by its distance from the start eased from none to all of it when the start has a heading (so the
- * ghost still leaves along it, and the part near the start stays as checked), all of it from a free start (whose
- * segment is straight). The figures are the answer's. Null with nothing to move or the pointer on the start. */
-export function bend(tk: Tools, a: PreviewAnswer): PreviewAnswer | null {
-  const h = tk.hover, st = tk.start, nv = a.verts.length;
-  if (!h || !st || nv < 8) return null;
-  // T-5128: pivot about the preview's actual start vertex so a shifted extension (off a wider bundle or a shifted
-  // piece) stays pinned to its track end instead of swinging around the node centre
-  const [sx, sy] = st.end.kind === "free" ? toLocal(st.lng, st.lat) : [a.verts[0], a.verts[1]];
-  const qx = a.verts[nv - 4] - sx, qy = a.verts[nv - 3] - sy, q2 = qx * qx + qy * qy;
-  const [ax, ay] = tk.screen(sx, sy), [bx, by] = tk.screen(h.lx, h.ly);
-  if (q2 < 1e-6 || Math.hypot(ax - bx, ay - by) < 3) return null;
-  // the factor (a complex number) that takes the answer's end to the pointer about the start
-  const px = h.lx - sx, py = h.ly - sy, kr = (px * qx + py * qy) / q2, ki = (py * qx - px * qy) / q2;
-  const reach = Math.sqrt(q2), eased = !!st.dir || st.end.kind !== "free";
-  const moved = <T extends Float32Array | Float64Array>(src: T | undefined, stride: number): T | undefined => {
-    if (!src) return src;
-    const out = src.slice() as T;
-    for (let k = 0; k + 1 < out.length; k += stride) {
-      const dx = out[k] - sx, dy = out[k + 1] - sy;
-      let w = 1;
-      if (eased) {
-        const t = Math.min(1, Math.hypot(dx, dy) / reach);
-        w = t * t * (3 - 2 * t);
-      }
-      out[k] += w * (kr * dx - ki * dy - dx);
-      out[k + 1] += w * (ki * dx + kr * dy - dy);
-    }
-    return out;
-  };
-  const arc = moved(a.arc, 4);
-  if (arc) arc[2] *= Math.hypot(kr, ki);
-  return { ...a, pts: moved(a.pts, 3)!, verts: moved(a.verts, 4)!, arc, marks: moved(a.marks, 3), legs: moved(a.legs, 4), ramps: moved(a.ramps, 3) };
 }
 
 /** T-5171 (Slice 3): every route preview comes from the sim's unified trial-network evaluator (`preview_route_pieces`),
