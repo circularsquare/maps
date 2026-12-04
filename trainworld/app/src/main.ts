@@ -39,7 +39,6 @@ import { buildMovePlanDraw } from "./map/movePlan";
 import { hiddenLevels, hiddenLines, hiddenModes, hideBlueprints, hideBlueprintsView, levelBits, modeBits, stationModes, trackModes } from "./game/lineVisibility";
 import { modeOf } from "./game/vehicle";
 import { setBlueprintsHidden, setHidden } from "./map/visibility";
-import "./game/capLoad";
 import { removeThing, setTrackHider } from "./game/remove";
 import { redo, undo } from "./game/fareUndo";
 import { followTrack } from "./game/trackZones";

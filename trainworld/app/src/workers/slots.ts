@@ -90,6 +90,10 @@ export const saves = {
   /** T-1826: a player's change (an edit, a list order, sandbox) not yet written, for the page's
    * "leave page?" prompt; the clock's own settling is not one */
   edited: false,
+  /** T-5433: the last load lowered counts over their caps (clockMain `restart`), the game's own change like the clock's
+   * settling: the slot is written (an open's `dirty` starts from it), but neither `edited` nor `editAt` moves, so an
+   * open of another tab's slot asks nothing and a newer account copy is still taken (each load lowers it alike) */
+  loadLowered: false,
   unsavedSent: false,
   /** T-2037: the game's origin (versions.ts), the wall time of its latest player change (T-2030: the
    * clock's own saves leave it), and the slot's latest change as this page last read or wrote it, so a
@@ -236,7 +240,7 @@ export async function intoNewSlot(name: string, load: () => Promise<unknown> | v
     saves.activeLease?.release();
     saves.activeSlot = "";
     saves.activeLease = null;
-    saves.dirty = writeNow;
+    saves.dirty = writeNow || saves.loadLowered;
     await publishSlots();
     return;
   }
@@ -257,7 +261,7 @@ export async function intoNewSlot(name: string, load: () => Promise<unknown> | v
   saves.unwritten = key;
   saves.newSlotName = { key, name };
   saves.saveFailure = undefined;
-  saves.dirty = writeNow;
+  saves.dirty = writeNow || saves.loadLowered;
   saves.savedAt = Date.now();
   // T-3687: an empty game is not written (autosave), and the page must still hear which slot it is in
   if (!writeNow || !await autosave() || saves.unwritten === key) await publishSlots();
@@ -449,7 +453,7 @@ async function openOnAccount(ctx: CloudContext) {
     } finally { saves.switching = false; }
     try { await writeFetched(ctx, key, got); } catch { saves.dirty = true; } // the game in hand is the account's: autosave writes it
     heldFrom(got.stored);
-    saves.dirty = false;
+    saves.dirty = saves.loadLowered;
     saves.savedAt = got.stored.at;
     took = true;
   });
@@ -726,7 +730,7 @@ export async function manageSlot(msg: Extract<ToClock, { kind: "saveSlot" }>) {
         saves.viewing = saves.viewCard = null;
         heldFrom(stored);
         saves.saveFailure = undefined;
-        saves.dirty = false;
+        saves.dirty = saves.loadLowered;
         saves.savedAt = stored.at;
         if (converted) await saveConverted(key, stored, converted);
       } catch (err) { lease?.release(); throw err; }

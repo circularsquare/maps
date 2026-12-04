@@ -24,6 +24,7 @@ import { patchOutside } from "./clockPatch";
 import { checkRows, checkShift, DiagramIn, diagramOn, keepPosted, netForPost, NO_PHASES, patchMode, postDiagram, posted, postState, postWhole, SAME_FIELDS, sameBytes } from "./clockPost";
 import { anchorSpec, api, applyRunFactors, clk, diagramCities, frame, frameSpec, freezeCheckpoint, hiddenLines, home, hourShape, legacyAsked, lineShapes, midLoad, newLineHeadway, opened, packLngLat, packLocal, partCost, partHour, pinDayShift, placeLineCountries, putClk, putFirstBuiltAt, putIncomePerHour, putLineFirstStops, putLineIncome, putLinePoints, putLineRides, putMidLoad, putMoneyLag, putPartCost, putPartFare, putPartHour, putPiece, putRidesPerHour, putSettledT, SAMPLE_STEP, send, startZone, syncFrame, syncHolidays, timing, wallNow } from "./clockState";
 import { EDGE_INFO_STRIDE, NODE_INFO_STRIDE } from "./infoRows";
+import { lowerOverCap } from "../game/capLoad";
 
 /** T-867: hours a day in each demand period, which weigh each line's trains a day for its upkeep share
  * (T-3542: `TrackApi.line_upkeep_periods`) */
@@ -671,6 +672,9 @@ export function restart(t: number, from: "autosave" | "file" | "new", reason?: "
   putClk({ t, rate: clk.rate, at: wallNow() });
   game++;
   saves.edited = false;
+  // once per load: a rebuilt model (a panic, a side flip) is the game in hand, whose later cap falls stand (T-3165)
+  saves.loadLowered = reason !== "rebuilt" && lowerOverCap(api!);
+  saves.dirty ||= saves.loadLowered;
   // T-284: the loaded hour counts as paid up to the clock, evenly (its trains' timing is not known yet)
   putSettledT(t);
   putPartHour(Math.floor(t / 3600));

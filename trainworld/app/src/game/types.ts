@@ -412,6 +412,19 @@ export function loopHalves(st: Pick<LineStats, "loop" | "oneWay">): boolean {
   return !!st.loop && !st.oneWay;
 }
 
+/** The most vehicles a count is raised to per level, when the track sets no lower limit (T-3152). */
+export const MAX_TYPED_VEHICLES = 1000;
+
+/** T-3165: the most a hand-set count can be at a level: the whole trains the track lets run (the
+ * round trip over its shortest headway `limitS`, a loop's even, one at least) plus one step, so one
+ * train is held and the held messages and red headway show. 1000 with no limit. */
+export function trainCap(st: Pick<LineStats, "loop" | "oneWay">, tripS: number, limitS: number | null): number {
+  const k = loopHalves(st) ? 2 : 1;
+  if (!limitS || !(tripS > 0)) return MAX_TYPED_VEHICLES;
+  const room = Math.floor(tripS / limitS + 0.01);
+  return Math.min(MAX_TYPED_VEHICLES, Math.max(k, room - (room % k)) + k);
+}
+
 /** The split of `trips` with `rail`, `walk` and `none` (T-2215) of them, % of trips; driving is
  * the rest. */
 export function splitOf(trips: number, rail: number, walk: number, none: number): ModeSplit {
