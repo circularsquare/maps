@@ -226,8 +226,8 @@ def floor_block(data):
     """Stop: the JSON that refuses to end the turn, else None. Applies to the session on the Orchestrator line of
     FLOOR_PROJECT's handoff.md only (T-4667, her 11-28). Blocks when
       - a board agent has gone quiet (_quiet_block, T-4670): check its output file, start a fresh agent on its tree if dead;
-      - tasks.wants_start (fewer than MIN_AGENTS board agents, or fewer than MAX_AGENTS with more than SPARE_CORES
-        cores free) and Up next has a startable task: start the top one;
+      - unless a tasks.py allow-fewer reason stands (never below MIN_AGENTS): fewer than TARGET_AGENTS board agents:
+        start the top of Up next, or fill it; or more than SPARE_CORES cores free under MAX_AGENTS: start the top one;
       - else when Up next holds fewer than UPNEXT_MIN startable tasks: unblock or refill it.
     After FLOOR_BLOCKS blocks in a row that changed nothing (same message state) it lets the turn through with a
     systemMessage to Anita, so a floor that can't be met doesn't trap the session. A cores.py that can't be read counts
@@ -244,14 +244,23 @@ def floor_block(data):
     if quiet:
         return quiet
     free = None if n < tasks.MIN_AGENTS else tasks.free_cores(str(MAPS))[1]
+    allowed = n >= tasks.MIN_AGENTS and bool(tasks.active_allow_fewer(r=r))
     state = STATE_DIR / f"{sid}.floor.json"
-    if tasks.wants_start(n, free) and upnext:
+    if n < tasks.TARGET_AGENTS and not allowed:
+        top = upnext[0] if upnext else None
+        sig = f"floor:{top}:{n}"
+        start = (f"Start {top} ({titles.get(top, '')}) from Up next now: tasks.py launch, then Agent (docs/orchestrator.md)"
+                 if top else "Put a ready in-scope task in Up next and start it (tasks.py upnext add, tasks.py launch)")
+        reason = (f"Only {n} agents run on the board (hard floor {tasks.MIN_AGENTS}, no bypass). {start}."
+                  if n < tasks.MIN_AGENTS else
+                  f"Only {n} agents run on the board (target {tasks.TARGET_AGENTS}). {start}, or if fewer is genuinely "
+                  'right say why: tasks.py allow-fewer "<reason>" (clears on launch/release or at '
+                  f"{tasks.TARGET_AGENTS} agents).")
+    elif tasks.wants_start(n, free, allowed) and upnext:
         top = upnext[0]
         sig = f"start:{top}:{n}"
-        why = (f"Only {n} agents run on the board (minimum {tasks.MIN_AGENTS}, aim 3-10 by cores)" if n < tasks.MIN_AGENTS
-               else f"{free} cores are free and only {n} agents run")
-        reason = (f"{why}. Start {top} ({titles.get(top, '')}) from Up next now: tasks.py launch, then Agent "
-                  "(docs/orchestrator.md).")
+        reason = (f"{free} cores are free and only {n} agents run. Start {top} ({titles.get(top, '')}) from Up next now: "
+                  "tasks.py launch, then Agent (docs/orchestrator.md).")
     elif len(upnext) < tasks.UPNEXT_MIN:
         sig = f"refill:{len(upnext)}:{n}"
         pick = ", ".join(others[:4])
