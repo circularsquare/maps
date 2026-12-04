@@ -68,7 +68,14 @@ fn kept_money_is_what_a_whole_rebuild_gives_after_each_edit() {
     // a weekend by headway reads the track limits
     assert_eq!(a.set_line_weekend_headways(la, 4, 3, 2, 900, 1200, 1800), 0, "{}", a.issues());
     same(&mut a, "a weekend by headway");
-    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e) && !a.w.net.edge_built[e as usize]).unwrap();
+    let e = (0..a.w.net.edge_count() as u32)
+        .find(|&e| {
+            a.w.net.edge_ok(e)
+                && !a.w.net.edge_built[e as usize]
+                && !a.w.net.is_station(a.w.net.edge_a[e as usize])
+                && !a.w.net.is_station(a.w.net.edge_b[e as usize])
+        })
+        .unwrap();
     assert_eq!(a.delete_edge(e), 0, "{}", a.issues());
     same(&mut a, "planned track deleted");
     assert_eq!(a.undo(), 0);

@@ -435,9 +435,9 @@ impl Network {
     // ---------------------------------------------------------------- routing
 
     /// Whether a path entry (edge, direction) may run: a track of the piece runs its way (not
-    /// against one-way single track, T-3094).
+    /// against one-way single track, T-3094), or it is a stub turn's wrong-way leg (T-5415).
     pub fn dir_ok(&self, p: PathEntry) -> bool {
-        self.track_of(p).is_some()
+        self.entry_track(p).is_some()
     }
 
     /// A rail line whose trains run its path once round, one way: a loop set to run one way (T-2981),

@@ -189,9 +189,8 @@ pub(super) fn straightened(net: &Network, l: u32) -> Option<(Vec<u32>, Vec<PathE
 
 /// Every open rail line of a loaded save, not ordered by hand, with its one-way stations where
 /// `ordered` puts them: saved before the rule, a line could reach one only by turning back and
-/// looping the pair. Whether any changed.
-pub(super) fn straighten_legs(net: &mut Network) -> bool {
-    let mut changed = false;
+/// looping the pair. Adds the lines changed to `changed`.
+pub(super) fn straighten_legs(net: &mut Network, changed: &mut Vec<u32>) {
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_keeps_order(l) {
             continue;
@@ -199,7 +198,8 @@ pub(super) fn straighten_legs(net: &mut Network) -> bool {
         let Some((stops, path)) = straightened(net, l) else { continue };
         let mut d = net.line_data(l).unwrap();
         (d.stops, d.path) = (stops, path);
-        changed |= net.set_line(l, Some(d)).is_ok();
+        if net.set_line(l, Some(d)).is_ok() {
+            changed.push(l);
+        }
     }
-    changed
 }

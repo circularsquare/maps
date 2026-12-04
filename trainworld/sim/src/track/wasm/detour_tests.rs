@@ -201,6 +201,30 @@ fn t5055_detour_1_5x_length_offer_accept_and_decline() {
     assert_eq!(b.crossover_offer_saved_s(), 0.0);
 }
 
+/// T-5420: an offer whose cycle crosses twice on one piece (over to M's platform on the other track and back to A's)
+/// holds both crossovers: `lay_input` lays each after the one before it split the piece, as the detour check now
+/// does too (it laid the cycle's candidates in one pass, the second naming the split piece's dead id).
+#[test]
+fn t5420_offer_with_two_crossovers_on_one_piece() {
+    let (mut a, sa, sb) = trunk_with_detour_loop(2000.0, 1100.0, 3600.0, 2200.0, 0);
+    let sw = add_west_feeder_station(&mut a);
+    let k = a.w.net.k_at(0.0);
+    let em = multi_edge_containing(&a, 600.0);
+    let piece = (a.w.net.node_x[a.w.net.edge_a[em as usize] as usize], a.w.net.node_x[a.w.net.edge_b[em as usize] as usize]);
+    assert_eq!(a.add_station_as(3, em, 600.0, 0.0, 120, "M".into(), TEMPLATE_SINGLE, 1, 600.0, -4.0 * k), 0, "{}", a.issues());
+    let sm = find_station(&a, "M");
+    a.set_line_with_trains(1, &[sw, sm, sa, sb], 2, 2, 2, 30.0, 60.0, 4, 0x3366cc, "L1".into());
+    let info = a.crossover_offer_info();
+    assert_eq!(info.len(), 3, "an offer: {info:?} {}", a.issues());
+    assert!(info[1] >= 2.0, "{info:?}");
+    assert_eq!(a.accept_crossover_offer(), 0, "{}", a.issues());
+    assert_eq!(a.w.net.line_stops(1), &[sw, sm, sa, sb]);
+    let net = &a.w.net;
+    let (lo, hi) = (piece.0.min(piece.1), piece.0.max(piece.1));
+    let on_piece = (0..net.edge_count() as u32).filter(|&e| net.edge_ok(e) && net.is_crossover_single(e)).filter(|&e| (lo..hi).contains(&net.node_x[net.edge_a[e as usize] as usize])).count();
+    assert!(on_piece >= 2, "two crossovers where the piece under M was: {on_piece}, {info:?}");
+}
+
 #[test]
 fn t5055_detour_2min_time_trigger_below_1_5x() {
     // Long trunk 0..14000 (A at 400) -> direct ~16700 m; detour loop via y=2600 adds ~4600 m -> ~21300 m

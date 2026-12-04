@@ -912,7 +912,7 @@ impl Network {
 
     /// `end_of`'s index into the node's `ends`.
     fn end_index(&self, n: u32, p: PathEntry, arrive: bool) -> Option<usize> {
-        let t = self.track_of(p)?;
+        let t = self.entry_track(p)?;
         let port = self.node_ports[n as usize].find(path_edge(p), if arrive { 1 - path_dir(p) } else { path_dir(p) })?;
         self.node_compiled(n).ends.iter().position(|x| x.track == t && x.port as usize == port)
     }

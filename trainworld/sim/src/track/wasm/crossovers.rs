@@ -2,22 +2,23 @@
 //!
 //! A crossover is single track between two nodes split out of a piece of two or more tracks (`plan_crossover`), linked
 //! at each end to one track across. Its speed is the highest its S allows up to the track's own (`Network::s_cap`).
-//! `free_spans` and `spot_on_piece` are shared by turnback placement (T-4798) and the crossover placer (T-3975).
+//! `free_spans` and `spot_on_piece` are shared by turnback placement (T-4798) and the crossover placer (T-3975). Which
+//! crossovers a line needs is one rule, its cheapest cycle (`turns.rs`, T-5415).
 
 use super::*;
 use super::draw::{BRANCH_CLEAR, PLAT_TURNOUT_CLEAR};
 use super::lines::{edited_stops, settle_stops};
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{entry, extract_virtual_hops, path_dir, path_edge, path_key, path_part, with_part, PathEntry, VirtualHop, DAY_UNKNOWN};
+use crate::track::net::{extract_virtual_hops, path_dir, path_edge, path_key, path_part, PathEntry, DAY_UNKNOWN};
+use crate::track::throat::THROAT_MAX_M;
+pub(super) use turns::CycleInput;
+use turns::{Laid, MidRun};
 
 #[path = "detour.rs"]
 mod detour;
+#[path = "turns.rs"]
+mod turns;
 
-/// How far from a platform's end a turnback crossover's nearer turnout may sit, m (`05-sim.md` 3).
-pub(super) const TURNBACK_REACH_M: f64 = 200.0;
-/// Fallback reach when no crossover fits within `TURNBACK_REACH_M`, m: reuses an existing nearby crossover
-/// (with no intermediate station between) rather than falling back to a distant turnback past intermediate stations.
-const EXISTING_XO_FALLBACK_M: f64 = 1000.0;
 /// Most pieces walked from a turning stop along `Network::track_on` when looking for a crossover or a free spot.
 const WALK_LEGS: usize = 16;
 
@@ -30,8 +31,11 @@ pub(super) struct PlannedCrossover {
     pub single: u32,
     pub single_end0: u32,
     pub ends: [(u32, [f64; 2]); 2],
-    /// The three halves of the split piece: `[before lo, lo..hi, after hi]`.
+    /// The three halves of the split piece: `[before lo, lo..hi, after hi]` (read by test fixtures that set a stub's
+    /// ways by hand, as old saves have them).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub halves: [u32; 3],
+    #[cfg_attr(not(test), allow(dead_code))]
     pub halves_data: [EdgeData; 3],
 }
 
@@ -166,15 +170,6 @@ pub(super) struct TurnbackRecord {
     pub pinned_stations: Vec<(u32, crate::track::net::PlatformsAt, u32)>,
 }
 
-/// Result of planning one auto-placed turnback crossover (`TrackApi::plan_turnback_ops`).
-struct PlannedTurnback {
-    ops: Vec<Op>,
-    nodes: Vec<u32>,
-    edges: Vec<u32>,
-    key: (u32, u32),
-    record: TurnbackRecord,
-}
-
 /// Minimum S-curve crossover length (m) for lateral track spacing `d` and track kind's minimum curve radius `r_min`.
 pub(super) fn min_radius_s_len(d: f64, r_min: f64) -> f64 {
     if d <= 2.0 * r_min { (4.0 * d * r_min - d * d).max(0.0).sqrt() } else { d }
@@ -193,17 +188,14 @@ pub(super) struct TurnbackSpot {
     pub slots: [usize; 2],
     /// True when the turning stop lies past `span[1]` (toward `b`), false when before `span[0]` (toward `a`).
     pub toward_hi: bool,
-    /// Pieces between the split piece and the turning station (each `(piece, slot_in, slot_out)`), empty unless past a plain joint or crossover.
-    pub buffer_tail: Vec<(u32, usize, usize)>,
     /// T-5181: true when reusing an existing 4+ track crossover host piece for a parallel crossover on a disjoint track pair.
     pub parallel_host: bool,
     /// T-5208: true when fitted aggressively (down to `min_radius`, ignoring `BRANCH_CLEAR` / flat crossings).
     pub aggressive: bool,
 }
 
-/// Where a line's run turns back at a stop on a piece of 2+ tracks.
-/// `slot_in` is the served platform track (made two-way on the stub for the primary 1-platform turnback),
-/// and `slot_out` is the paired opposite track joined to it across the crossover.
+/// Where a line's run turns back at a stop on a piece of 2+ tracks: the track `slot_in` it arrives on and the track
+/// `slot_out` across the crossover it leaves on.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct TurnNeed {
     station: u32,
@@ -211,8 +203,15 @@ pub(super) struct TurnNeed {
     dir_in: u32,
     slot_in: usize,
     slot_out: usize,
-    is_buffer: bool,
     is_terminal: bool,
+}
+
+impl TurnNeed {
+    /// A train arriving at `station` on `edge` in direction `dir_in` on `slot_in` and leaving on `slot_out`.
+    pub(super) fn at(net: &Network, station: u32, edge: u32, dir_in: u32, slot_in: usize, slot_out: usize) -> TurnNeed {
+        let is_terminal = net.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
+        TurnNeed { station, edge, dir_in, slot_in, slot_out, is_terminal }
+    }
 }
 
 /// Whether `slot` on `edge` is served by a platform at `station` (ignoring blueprint-only faces when `built_only`).
@@ -235,25 +234,6 @@ pub(super) fn slot_has_platform(net: &Network, station: u32, edge: u32, slot: us
         return slots[(one - 1) as usize].is_some() && net.axis_slot(station, tid) == slots[(one - 1) as usize];
     }
     true
-}
-
-/// Orient `(slot_in, slot_out)` so index 0 is the served platform track at `station` whenever only one of the
-/// two tracks has a platform (e.g., a 1-platform south-track terminus at `stops[0]` or north-track at `stops.last()`).
-fn orient_turn_slots(net: &Network, station: u32, edge: u32, slot_in: usize, slot_out: usize) -> (usize, usize) {
-    let in_built = slot_has_platform(net, station, edge, slot_in, true);
-    let out_built = slot_has_platform(net, station, edge, slot_out, true);
-    if !in_built && out_built {
-        return (slot_out, slot_in);
-    }
-    if in_built && !out_built {
-        return (slot_in, slot_out);
-    }
-    let in_any = slot_has_platform(net, station, edge, slot_in, false);
-    let out_any = slot_has_platform(net, station, edge, slot_out, false);
-    if !in_any && out_any {
-        return (slot_out, slot_in);
-    }
-    (slot_in, slot_out)
 }
 
 /// T-5294: whether a crossover between `slots` on piece `e` spans across inner directional tracks
@@ -453,62 +433,6 @@ fn pair_on(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32
     (oe0 == oe1 && ow0 == ow1).then_some((oe0, ow0 as u32, [s0, s1]))
 }
 
-/// Like `pair_on`, but when a 3+ port branch node interrupts `track_on_past_crossover`, follows the continuing 2+ track
-/// bundle port that connects both `slots` (stopping at any station). Used only when searching for an existing fallback
-/// crossover so a branch turnout between a terminus and a nearby crossover never forces a distant turnback.
-fn pair_on_through_branch(net: &Network, e: u32, w: u32, slots: [usize; 2]) -> Option<(u32, u32, [usize; 2])> {
-    if let Some(p) = pair_on(net, e, w, slots) {
-        return Some(p);
-    }
-    let n = net.end_node(e, w);
-    if !net.node_ok(n) || net.platform_len(n) > 0 || net.node_ports[n as usize].n < 3 {
-        return None;
-    }
-    let p = &net.node_ports[n as usize];
-    let e_port = p.find(e, w)?;
-    let nt = net.node_compiled(n);
-    let keys = [
-        net.edge_recs[e as usize].recs().get(slots[0])?.key,
-        net.edge_recs[e as usize].recs().get(slots[1])?.key,
-    ];
-    let tids = [
-        net.piece_tracks(e).find(|&t| net.track(t).key == keys[0])?,
-        net.piece_tracks(e).find(|&t| net.track(t).key == keys[1])?,
-    ];
-    let e_ends = [
-        nt.ends.iter().position(|x| x.port as usize == e_port && x.track == tids[0])?,
-        nt.ends.iter().position(|x| x.port as usize == e_port && x.track == tids[1])?,
-    ];
-    let connected = |a: usize, b: usize| {
-        nt.moves.iter().any(|&(u, v)| (u as usize == a && v as usize == b) || (u as usize == b && v as usize == a))
-    };
-    let mut best: Option<(f64, u32, u32, [usize; 2])> = None;
-    for j in 0..p.n as usize {
-        if p.side[j] == p.side[e_port] {
-            continue;
-        }
-        let oe = p.end[j] >> 1;
-        let ow = p.end[j] & 1;
-        if oe == e || !net.edge_ok(oe) || net.is_crossover_single(oe) || net.edge_tracks[oe as usize] < 2 {
-            continue;
-        }
-        let find_slot = |idx: usize| -> Option<(usize, f32)> {
-            let end_j = nt.ends.iter().enumerate().find(|&(b, y)| y.port as usize == j && connected(e_ends[idx], b))?.1;
-            let k = net.track(end_j.track).key;
-            Some((net.edge_recs[oe as usize].slot_of(k)? as usize, end_j.pos))
-        };
-        let (Some((ns0, p0)), Some((ns1, p1))) = (find_slot(0), find_slot(1)) else { continue };
-        if ns0 == ns1 {
-            continue;
-        }
-        let score = ((nt.ends[e_ends[0]].pos - p0).abs() + (nt.ends[e_ends[1]].pos - p1).abs()) as f64;
-        if best.as_ref().map_or(true, |b| score < b.0) {
-            best = Some((score, oe, ow, [ns0, ns1]));
-        }
-    }
-    best.map(|(_, oe, ow, ns)| (oe, ow, ns))
-}
-
 /// T-5181: whether existing crossover host `mid_e` (4+ tracks) can host another parallel crossover single between
 /// `slots` on the same `(n1, n2)` nodes without overlapping or sharing any track with existing crossover singles there.
 /// Returns `((outer_a, outer_a_w, oa_slots), (outer_b, outer_b_w, ob_slots))` when eligible.
@@ -658,31 +582,10 @@ fn arrival_side(net: &Network, station: u32, edge: u32, dir_in: u32) -> Option<(
     Some((arr_s, arr_fwd))
 }
 
-/// An existing crossover found walking out from a turning stop along one side, together with the traversed stub pieces.
-struct ExistingXo {
-    single: u32,
-    mid_e: u32,
-    mid_other_w: u32,
-    mid_slots: [usize; 2],
-    /// Pieces `(edge, [slot_in, slot_out])` traversed from the turning stop up to (not including) `mid_e`.
-    stub: Vec<(u32, [usize; 2])>,
-    facing: bool,
-}
-
-/// Unified existing turnback choice for a turning stop, shared by pre-check, sketch-and-lay, and `plan_turnback_ops`.
-enum ExistingTurnback {
-    /// Existing arrival-side crossover (`single`), stub `(edge, slot)` pieces that must be `way = 3`, and whether it is facing.
-    ArrivalXo { single: u32, way_pieces: Vec<(u32, usize)>, facing: bool },
-    /// Existing physical tail turn (1-track tail, compact loop <= 600 m, or already-two-way bare tail).
-    PhysicalTail,
-    /// Existing far-side crossover (`single`) with tail `(edge, slot)` pieces that must be `way = 3`.
-    FarXo { single: u32, way_pieces: Vec<(u32, usize)> },
-}
-
-/// Walk out from `(edge, start_s, fwd)` up to `max_reach` without crossing any station, returning the first existing
-/// crossover single between `slots[0]` and `slots[1]` matching `facing` together with its traversed stub pieces.
-#[allow(clippy::too_many_arguments)]
-fn crossover_on_side_ex(
+/// Walk out from `(edge, start_s, fwd)` through the terminal throat (`THROAT_MAX_M`, the stretch trains may run
+/// wrong-way in) without crossing any station, returning `(single, mid_e, mid_other_w, mid_slots)` for the first
+/// existing crossover single between `slots[0]` and `slots[1]` matching `facing` (trailing, facing, or either).
+fn crossover_on_side_info_net(
     net: &Network,
     station: u32,
     mut edge: u32,
@@ -690,39 +593,22 @@ fn crossover_on_side_ex(
     mut fwd: bool,
     mut slots: [usize; 2],
     facing: Option<bool>,
-    max_reach: f64,
-    through_branch: bool,
-) -> Option<ExistingXo> {
+) -> Option<(u32, u32, u32, [usize; 2])> {
     let mut dist = 0.0;
-    let mut reach = max_reach;
     let mut seen = vec![edge];
-    let mut stub: Vec<(u32, [usize; 2])> = vec![];
     for _ in 0..WALK_LEGS {
         if anchor_obstacle(net, edge, start_s, fwd, station, Some(slots)).is_some() {
             return None;
         }
-        let len = net.edge_len[edge as usize];
-        let step = if fwd { len - start_s } else { start_s };
-        dist += step;
-        let host = is_crossover_host(net, edge);
-        if host {
-            reach = reach.max(dist + TURNBACK_REACH_M);
-        } else if dist > reach + 1e-6 {
+        dist += if fwd { net.edge_len[edge as usize] - start_s } else { start_s };
+        if dist > THROAT_MAX_M + 1e-6 && !is_crossover_host(net, edge) {
             return None;
         }
-        stub.push((edge, slots));
         let w = fwd as u32;
-        if let Some((single, mid_e, mid_other_w, mid_slots, is_facing)) = crossover_at_node_info(net, edge, w, slots, facing) {
-            return Some(ExistingXo { single, mid_e, mid_other_w, mid_slots, stub, facing: is_facing });
+        if let Some((single, mid_e, mid_other_w, mid_slots, _)) = crossover_at_node_info(net, edge, w, slots, facing) {
+            return Some((single, mid_e, mid_other_w, mid_slots));
         }
-        let next = if through_branch {
-            pair_on_through_branch(net, edge, w, slots)
-        } else {
-            pair_on(net, edge, w, slots)
-        };
-        let Some((oe, ow, nslots)) = next else {
-            return None;
-        };
+        let (oe, ow, nslots) = pair_on(net, edge, w, slots)?;
         if seen.contains(&oe) {
             return None;
         }
@@ -733,21 +619,6 @@ fn crossover_on_side_ex(
         slots = nslots;
     }
     None
-}
-
-/// Walk out from `(edge, start_s, fwd)` up to `TURNBACK_REACH_M` through plain joints, returning `(single, mid_e, mid_other_w, mid_slots)`
-/// for an existing crossover single between `slots[0]` and `slots[1]` beside `station` with no other junction or station between.
-fn crossover_on_side_info_net(
-    net: &Network,
-    station: u32,
-    edge: u32,
-    start_s: f64,
-    fwd: bool,
-    slots: [usize; 2],
-    facing: Option<bool>,
-) -> Option<(u32, u32, u32, [usize; 2])> {
-    crossover_on_side_ex(net, station, edge, start_s, fwd, slots, facing, TURNBACK_REACH_M, false)
-        .map(|x| (x.single, x.mid_e, x.mid_other_w, x.mid_slots))
 }
 
 /// Trace `slot` on `te` back to the matching slot on `mid` across plain joints and crossover nodes.
@@ -1541,61 +1412,9 @@ impl TrackApi {
         None
     }
 
-    /// Walk out from `(edge, start_s, fwd)` up to `TURNBACK_REACH_M` through plain joints, returning the edge id of an
-    /// existing crossover single between `slots[0]` and `slots[1]` beside `station` with no other junction or station between.
-    fn crossover_on_side(&self, station: u32, edge: u32, start_s: f64, fwd: bool, slots: [usize; 2]) -> Option<u32> {
-        self.crossover_on_side_dir(station, edge, start_s, fwd, slots, None)
-    }
-
-    /// `crossover_on_side` filtered by crossover direction (`Some(false)` trailing, `Some(true)` facing, `None` either),
-    /// returning `(single, mid_e, mid_other_w, mid_slots)`.
-    fn crossover_on_side_info(
-        &self,
-        station: u32,
-        edge: u32,
-        start_s: f64,
-        fwd: bool,
-        slots: [usize; 2],
-        facing: Option<bool>,
-    ) -> Option<(u32, u32, u32, [usize; 2])> {
-        crossover_on_side_info_net(&self.w.net, station, edge, start_s, fwd, slots, facing)
-    }
-
-    /// `crossover_on_side` filtered by crossover direction (`Some(false)` trailing, `Some(true)` facing, `None` either).
-    fn crossover_on_side_dir(&self, station: u32, edge: u32, start_s: f64, fwd: bool, slots: [usize; 2], facing: Option<bool>) -> Option<u32> {
-        self.crossover_on_side_info(station, edge, start_s, fwd, slots, facing).map(|(s, _, _, _)| s)
-    }
-
-    /// T-4798 / T-4860 / T-5049: existing turnback crossover singles beside line `id`'s turning stops (for `construct_line` / `line_parts`).
-    pub(super) fn line_turnback_crossovers(&self, id: u32) -> Vec<u32> {
-        let mut out = vec![];
-        let net = &self.w.net;
-        let path = net.line_path(id);
-        let back_only = net.back_only_edges(id);
-        for need in self.turnback_needs(id) {
-            for (i, &(e, s, fwd, slots)) in self.turnback_sides(&need).iter().enumerate() {
-                let dirs: &[Option<bool>] = if need.is_terminal || i > 0 { &[Some(false), Some(true)] } else { &[Some(false)] };
-                for &facing in dirs {
-                    if let Some(single) = self.crossover_on_side_dir(need.station, e, s, fwd, slots, facing) {
-                        if !out.contains(&single) {
-                            out.push(single);
-                        }
-                    }
-                }
-                if !need.is_terminal && i == 0 {
-                    if let Some(single) = self.crossover_on_side_dir(need.station, e, s, fwd, slots, Some(true)) {
-                        if (path.iter().any(|&p| path_edge(p) == single) || back_only.contains(&single)) && !out.contains(&single) {
-                            out.push(single);
-                        }
-                    }
-                }
-            }
-        }
-        out
-    }
-
-    /// Walk out from `(edge, start_s, fwd)` up to `TURNBACK_REACH_M` along continuing tracks (`pair_on`) to find the
-    /// nearest free spot for a turnback crossover between `slots[0]` (arriving) and `slots[1]` (leaving).
+    /// Walk out from `(edge, start_s, fwd)` through the terminal throat (`THROAT_MAX_M`, so a train can turn on it by a
+    /// stub turn) along continuing tracks (`pair_on`) to find the nearest free spot for a turnback crossover between
+    /// `slots[0]` (arriving) and `slots[1]` (leaving).
     fn spot_on_side_ex(
         &self,
         station: u32,
@@ -1608,8 +1427,7 @@ impl TrackApi {
     ) -> Option<TurnbackSpot> {
         let net = &self.w.net;
         let mut dist = 0.0;
-        let mut reach = TURNBACK_REACH_M;
-        let mut tail: Vec<(u32, usize, usize)> = vec![];
+        let reach = THROAT_MAX_M;
         let mut seen = vec![edge];
         let mut parallel_cand: Option<TurnbackSpot> = None;
         for _ in 0..WALK_LEGS {
@@ -1633,7 +1451,6 @@ impl TrackApi {
                         span,
                         slots,
                         toward_hi: !fwd,
-                        buffer_tail: tail,
                         parallel_host: false,
                         aggressive,
                     });
@@ -1647,7 +1464,6 @@ impl TrackApi {
                     span: [0.0, len],
                     slots,
                     toward_hi: !fwd,
-                    buffer_tail: tail.clone(),
                     parallel_host: true,
                     aggressive,
                 });
@@ -1655,11 +1471,8 @@ impl TrackApi {
             if obs.is_some() {
                 return parallel_cand;
             }
-            let step = if fwd { len - start_s } else { start_s };
-            dist += step;
-            if host {
-                reach = reach.max(dist + TURNBACK_REACH_M);
-            } else if dist > reach + 1e-6 {
+            dist += if fwd { len - start_s } else { start_s };
+            if dist > reach + 1e-6 {
                 return parallel_cand;
             }
             let w = fwd as u32;
@@ -1670,7 +1483,6 @@ impl TrackApi {
                 return parallel_cand;
             }
             seen.push(oe);
-            tail.push((edge, slots[0], slots[1]));
             edge = oe;
             fwd = ow == 0;
             start_s = if fwd { 0.0 } else { net.edge_len[oe as usize] };
@@ -1679,501 +1491,10 @@ impl TrackApi {
         parallel_cand
     }
 
-    /// T-5049: walk from `(edge, w)` along `Network::track_on` to collect pieces reaching a bare track end (`turn_end`),
-    /// returning `(pieces, reaches_bare_end)` for far-side tail-track turnbacks.
-    fn far_tail_pieces(&self, mut edge: u32, mut w: u32, mut slot: usize) -> (Vec<(u32, usize)>, bool) {
-        let net = &self.w.net;
-        let mut out = vec![];
-        let mut seen = vec![edge];
-        for _ in 0..WALK_LEGS {
-            let m = net.end_node(edge, w);
-            if net.node_ok(m) && net.turn_end(m) {
-                return (out, true);
-            }
-            let Some((oe, ow, nslot)) = net.track_on(edge, w as usize, slot) else {
-                return (out, false);
-            };
-            if seen.contains(&oe) {
-                return (out, false);
-            }
-            seen.push(oe);
-            out.push((oe, nslot));
-            edge = oe;
-            w = 1 - ow as u32;
-            slot = nslot;
-        }
-        (out, false)
-    }
-
-    /// T-4863: walk from `(edge, w)` along `Network::track_on` to a non-station bare track end (`bare_end`) with no
-    /// stations along the way, returning `(more_pieces, reaches_bare_end)`.
-    fn far_tail_bare_pieces(&self, mut edge: u32, mut w: u32, mut slot: usize) -> (Vec<(u32, usize)>, bool) {
-        let net = &self.w.net;
-        let mut out = vec![];
-        let mut seen = vec![edge];
-        for _ in 0..WALK_LEGS {
-            let m = net.end_node(edge, w);
-            if !net.node_ok(m) || net.platform_len(m) > 0 {
-                return (out, false);
-            }
-            if net.bare_end(m) {
-                return (out, true);
-            }
-            let Some((oe, ow, nslot)) = net.track_on(edge, w as usize, slot) else {
-                return (out, false);
-            };
-            if seen.contains(&oe) || net.anchors_on(oe).next().is_some() {
-                return (out, false);
-            }
-            seen.push(oe);
-            out.push((oe, nslot));
-            edge = oe;
-            w = 1 - ow as u32;
-            slot = nslot;
-        }
-        (out, false)
-    }
-
-    /// T-4863: arriving and departing `PathEntry` pair at `need.station` on `need.edge` (matching `need.dir_in`).
-    fn turn_arrive_leave(&self, need: &TurnNeed) -> Option<(PathEntry, PathEntry)> {
-        let net = &self.w.net;
-        let e = need.edge;
-        if !net.edge_ok(e) {
-            return None;
-        }
-        let ways = net.slot_ways(e);
-        let want_in = if need.dir_in == 0 { WAY_AB } else { WAY_BA };
-        let (arr_slot, dep_slot) = if ways.get(need.slot_in).is_some_and(|&w| w & want_in != 0) {
-            (need.slot_in, need.slot_out)
-        } else if ways.get(need.slot_out).is_some_and(|&w| w & want_in != 0) {
-            (need.slot_out, need.slot_in)
-        } else {
-            return None;
-        };
-        let recs = net.edge_recs[e as usize].recs();
-        let (key_in, key_out) = (recs.get(arr_slot)?.key, recs.get(dep_slot)?.key);
-        let part = if let Some((ae, cut_k)) = net.cut_at(need.station) {
-            if ae != e {
-                return None;
-            }
-            if need.dir_in == 0 { cut_k } else { cut_k + 1 }
-        } else {
-            let w = if net.edge_a[e as usize] == need.station {
-                0
-            } else if net.edge_b[e as usize] == need.station {
-                1
-            } else {
-                return None;
-            };
-            net.enter_part(e, w)
-        };
-        let arrive_p = with_part(entry(e, key_in, need.dir_in), part);
-        let leave_p = with_part(entry(e, key_out, 1 - need.dir_in), part);
-        (net.track_of(arrive_p).is_some()
-            && net.track_of(leave_p).is_some()
-            && net.arrive_at(arrive_p).0 == need.station)
-            .then_some((arrive_p, leave_p))
-    }
-
-    /// T-4863 / T-5233: whether a train arriving at `need.station` can already continue past the terminus onto a
-    /// non-station tail track (1-track tail stub or 2-track tail with a drawn crossover and two-way bare end) or a
-    /// compact turnaround loop (at most 600 m around) and physically return to `need.station` onto the opposite track
-    /// without crossing any other station. Long unstationed end loops are excluded so a faster arrival-side crossover
-    /// is built instead.
-    fn has_physical_tail_turn(&self, need: &TurnNeed) -> bool {
-        const COMPACT_LOOP_MAX_M: f64 = 600.0;
-        let net = &self.w.net;
-        let Some((arrive_p, leave_p)) = self.turn_arrive_leave(need) else {
-            return false;
-        };
-        let mut queue: std::collections::VecDeque<(PathEntry, usize, f64, bool)> = std::collections::VecDeque::new();
-        let mut visited: Vec<PathEntry> = vec![];
-        for (q, _) in net.moves_from(arrive_p) {
-            if !visited.contains(&q) {
-                visited.push(q);
-                queue.push_back((q, 1, net.entry_len(q), false));
-            }
-        }
-        while let Some((st, depth, len_m, used_bare)) = queue.pop_front() {
-            let (node, _) = net.arrive_at(st);
-            if node == need.station {
-                if net.move_ok(st, leave_p) && (used_bare || len_m <= COMPACT_LOOP_MAX_M) {
-                    return true;
-                }
-                continue;
-            }
-            if net.platform_len(node) > 0 || depth >= WALK_LEGS * 2 || visited.len() >= 64 {
-                continue;
-            }
-            for (q, _) in net.moves_from(st) {
-                if !visited.contains(&q) {
-                    visited.push(q);
-                    queue.push_back((q, depth + 1, len_m + net.entry_len(q), used_bare));
-                }
-            }
-            if net.bare_end(node) {
-                for (q, _) in net.turns_from(st) {
-                    if !visited.contains(&q) {
-                        visited.push(q);
-                        queue.push_back((q, depth + 1, len_m + net.entry_len(q), true));
-                    }
-                }
-            }
-        }
-        false
-    }
-
-    /// T-5208: whether a train arriving at `need.station` can physically continue past the terminus — even past
-    /// intermediate stations — to turn around farther down the track (via a distant crossover + two-way stub, loop,
-    /// wye, or bare end) and return to `need.station` onto the opposite track. Used only as a fallback after
-    /// aggressive short-turn crossover fitting finds no room, so adding a mid-corridor terminus never refuses with
-    /// `NoRoomForCrossovers` when the line can already turn around farther down the track.
-    fn has_distant_turnback(&self, need: &TurnNeed) -> bool {
-        let net = &self.w.net;
-        let Some((arrive_p, leave_p)) = self.turn_arrive_leave(need) else {
-            return false;
-        };
-        const MAX_VISITED: usize = 4096;
-        let mut queue: std::collections::VecDeque<PathEntry> = std::collections::VecDeque::new();
-        let mut visited: HashSet<PathEntry> = HashSet::new();
-        for (q, _) in net.moves_from(arrive_p) {
-            if visited.insert(q) {
-                queue.push_back(q);
-            }
-        }
-        while let Some(st) = queue.pop_front() {
-            let (node, _) = net.arrive_at(st);
-            if node == need.station {
-                if net.move_ok(st, leave_p) {
-                    return true;
-                }
-                continue;
-            }
-            if visited.len() >= MAX_VISITED {
-                continue;
-            }
-            for (q, _) in net.moves_from(st) {
-                if visited.insert(q) {
-                    queue.push_back(q);
-                }
-            }
-            let bare = net.bare_end(node);
-            for (q, _) in net.turns_from(st) {
-                let same_track = path_edge(q) == path_edge(st)
-                    && path_key(q) == path_key(st)
-                    && path_dir(q) == 1 - path_dir(st);
-                if (bare || same_track) && visited.insert(q) {
-                    queue.push_back(q);
-                }
-            }
-        }
-        false
-    }
-
-    /// T-4863 / T-5348: if `need` has an existing crossover (trailing or facing) on its far side (`sides[1]`) whose tail
-    /// beyond the crossover reaches a track end (`far_tail_bare_pieces` when `!allow_past_stations`, or `far_tail_pieces`
-    /// as a fallback when no arrival-side crossover fits), return `(crossover_single, tail_pieces)`.
-    fn existing_far_tail_crossover_ex(&self, need: &TurnNeed, allow_past_stations: bool, max_reach: f64, through_branch: bool) -> Option<(u32, Vec<(u32, usize)>)> {
-        let sides = self.turnback_sides(need);
-        if sides.len() < 2 {
-            return None;
-        }
-        let (e1, s1, fwd1, slots1) = sides[1];
-        let net = &self.w.net;
-        for facing in [false, true] {
-            let Some(xo) = crossover_on_side_ex(net, need.station, e1, s1, fwd1, slots1, Some(facing), max_reach, through_branch) else {
-                continue;
-            };
-            let mid_slot = if facing { xo.mid_slots[0] } else { xo.mid_slots[1] };
-            let Some((tail_e, tail_w, tail_s)) = net.track_on_past_crossover(xo.mid_e, xo.mid_other_w as usize, mid_slot) else {
-                continue;
-            };
-            if !allow_past_stations && net.anchors_on(tail_e).next().is_some() {
-                continue;
-            }
-            let (mut more, reaches_bare) = if allow_past_stations {
-                self.far_tail_pieces(tail_e, 1 - tail_w as u32, tail_s)
-            } else {
-                self.far_tail_bare_pieces(tail_e, 1 - tail_w as u32, tail_s)
-            };
-            if reaches_bare {
-                let mut pieces = vec![(tail_e, tail_s)];
-                pieces.append(&mut more);
-                return Some((xo.single, pieces));
-            }
-        }
-        None
-    }
-
-    fn existing_far_tail_crossover(&self, need: &TurnNeed) -> Option<(u32, Vec<(u32, usize)>)> {
-        self.existing_far_tail_crossover_ex(need, false, TURNBACK_REACH_M, false)
-    }
-
-    /// T-5348: single unified resolver for existing turnbacks at `need` (shared by pre-check, sketch-and-lay, and
-    /// `plan_turnback_ops`). Prefers an existing crossover on the arrival side (setting its stub to `way = 3`), then a
-    /// clean physical/bare-tail turnback, then (when no arrival-side spot fits within `TURNBACK_REACH_M`) a nearby
-    /// existing crossover beyond `TURNBACK_REACH_M` or across a branch before falling back to distant turnbacks.
-    fn resolve_existing_turnback(&self, need: &TurnNeed, allow_facing_primary: bool, want_cap: Option<f64>) -> Option<ExistingTurnback> {
-        let net = &self.w.net;
-        let sides = self.turnback_sides(need);
-        if sides.is_empty() {
-            return None;
-        }
-        let (e0, s0, fwd0, slots0) = sides[0];
-        let stub_pieces = |xo: &ExistingXo, facing: bool| -> Vec<(u32, usize)> {
-            let idx = usize::from(facing);
-            xo.stub.iter().map(|&(e, s)| (e, s[idx])).collect()
-        };
-        if let Some(xo) = crossover_on_side_ex(net, need.station, e0, s0, fwd0, slots0, Some(false), TURNBACK_REACH_M, false) {
-            return Some(ExistingTurnback::ArrivalXo {
-                single: xo.single,
-                way_pieces: stub_pieces(&xo, false),
-                facing: false,
-            });
-        }
-        if self.has_physical_tail_turn(need) {
-            return Some(ExistingTurnback::PhysicalTail);
-        }
-        if let Some((single, way_pieces)) = self.existing_far_tail_crossover(need) {
-            return Some(ExistingTurnback::FarXo { single, way_pieces });
-        }
-        let can_facing = allow_facing_primary
-            && !need.is_terminal
-            && slot_has_platform(net, need.station, need.edge, need.slot_out, false);
-        if can_facing {
-            if let Some(xo) = crossover_on_side_ex(net, need.station, e0, s0, fwd0, slots0, Some(true), TURNBACK_REACH_M, false) {
-                return Some(ExistingTurnback::ArrivalXo {
-                    single: xo.single,
-                    way_pieces: stub_pieces(&xo, true),
-                    facing: true,
-                });
-            }
-        }
-        let no_arr_room = self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, false).is_none()
-            && self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, true).is_none();
-        if no_arr_room {
-            // Single walk picking the nearest usable existing crossover (trailing preferred at the same node) so a
-            // closer facing crossover is never bypassed in favor of a distant trailing crossover past it.
-            let want_facing = (!can_facing).then_some(false);
-            if let Some(xo) = crossover_on_side_ex(net, need.station, e0, s0, fwd0, slots0, want_facing, EXISTING_XO_FALLBACK_M, true) {
-                return Some(ExistingTurnback::ArrivalXo {
-                    single: xo.single,
-                    way_pieces: stub_pieces(&xo, xo.facing),
-                    facing: xo.facing,
-                });
-            }
-            if sides.len() > 1 {
-                if let Some((single, way_pieces)) = self.existing_far_tail_crossover_ex(need, true, EXISTING_XO_FALLBACK_M, true) {
-                    return Some(ExistingTurnback::FarXo { single, way_pieces });
-                }
-                let (e1, s1, fwd1, slots1) = sides[1];
-                if let Some(xo) = crossover_on_side_ex(net, need.station, e1, s1, fwd1, slots1, Some(false), EXISTING_XO_FALLBACK_M, true) {
-                    return Some(ExistingTurnback::FarXo { single: xo.single, way_pieces: vec![] });
-                }
-            }
-        }
-        None
-    }
-
-    /// T-4863 / T-5348: build `Op::Edge` ops setting each `(edge, slot)` in `pieces` to `way = 3` (freezing other unset
-    /// slots on 3+ track pieces so `bundle_ways` does not flip remaining pairs) for an existing turnback stub or tail.
-    fn two_way_ops(&self, pieces: &[(u32, usize)]) -> Vec<Op> {
-        let net = &self.w.net;
-        let rh = net.right_hand;
-        let mut ops = vec![];
-        for &(te, ts) in pieces {
-            let Some(mut td) = net.edge_data(te) else { continue };
-            let cur_ways = td.tracks.ways(rh);
-            if cur_ways.get(ts).copied() == Some(3) {
-                continue;
-            }
-            let n = td.tracks.n() as usize;
-            if n >= 3 {
-                for s in 0..n {
-                    if s != ts && !td.tracks.recs()[s].set {
-                        td.tracks.set_slot_way(s, cur_ways[s], rh);
-                    }
-                }
-            }
-            td.tracks.set_slot_way(ts, 3, rh);
-            ops.push(Op::Edge { id: te, data: Some(td) });
-        }
-        ops
-    }
-
-    /// Starting `(edge, start_s, fwd, slots)` for the arrival side (index 0) and optional far side (index 1) of a turning stop.
-    fn turnback_sides(&self, need: &TurnNeed) -> Vec<(u32, f64, bool, [usize; 2])> {
-        let net = &self.w.net;
-        let e = need.edge;
-        let slots = [need.slot_in, need.slot_out];
-        let Some((arr_s, arr_fwd)) = arrival_side(net, need.station, e, need.dir_in) else {
-            return vec![];
-        };
-        let reach = net.platform_reach(need.station);
-        if let Some((ae, mid)) = net.anchor_of(need.station) {
-            if ae != e {
-                return vec![];
-            }
-            let len = net.edge_len[e as usize];
-            let (lo_end, hi_end) = ((mid - reach).max(0.0), (mid + reach).min(len));
-            let far_fwd = !arr_fwd;
-            let far_s = if far_fwd { hi_end } else { lo_end };
-            return vec![(e, arr_s, arr_fwd, slots), (e, far_s, far_fwd, slots)];
-        }
-        let w = if arr_fwd { 0u32 } else { 1u32 };
-        let mut out = vec![(e, arr_s, arr_fwd, slots)];
-        // Through node station: far side is the piece both tracks carry on onto across the node (`track_partner`)
-        if let (Some((oe0, ow0, s0)), Some((oe1, ow1, s1))) =
-            (net.track_partner(e, w as usize, slots[0]), net.track_partner(e, w as usize, slots[1]))
-        {
-            if oe0 == oe1 && ow0 == ow1 {
-                let far_fwd = ow0 == 0;
-                let olen = net.edge_len[oe0 as usize];
-                let far_s = if far_fwd { reach.min(olen) } else { (olen - reach).max(0.0) };
-                out.push((oe0, far_s, far_fwd, [s0, s1]));
-            }
-        }
-        out
-    }
-
-    /// Inspect termini (of an open rail line) and partway reversals at stops from `stops`, `path` and return `back`.
-    fn turnback_needs_from(net: &Network, stops: &[u32], path: &[PathEntry], back: &[PathEntry]) -> Vec<TurnNeed> {
-        let mut out: Vec<TurnNeed> = vec![];
-        if stops.len() < 2 || path.is_empty() {
-            return out;
-        }
-        let mut seen: Vec<(u32, u32, usize, usize)> = vec![];
-        let mut push_turn = |station: u32, arrive: PathEntry, leave: PathEntry| {
-            let (e_in, e_out) = (path_edge(arrive), path_edge(leave));
-            if e_in != e_out || !net.edge_ok(e_in) || net.edge_tracks[e_in as usize] < 2 {
-                return;
-            }
-            let recs = &net.edge_recs[e_in as usize];
-            let (Some(slot_in), Some(slot_out)) = (recs.slot_of(path_key(arrive)), recs.slot_of(path_key(leave))) else { return };
-            // T-5049 / T-5176 / T-5228: when a line already reverses in-place on a `way == 3` track (`slot_in == slot_out`),
-            // only emit a `TurnNeed` when an existing trailing turnback crossover joins `s0` on the arrival side (so scissors
-            // and cleanup still see the terminus); a line running back-and-forth on a two-way bay track needs no crossover.
-            let (s_in, s_out) = if slot_in == slot_out {
-                let s0 = slot_in as usize;
-                let want_out = if path_dir(arrive) == 0 { WAY_BA } else { WAY_AB };
-                let want_in = if path_dir(arrive) == 0 { WAY_AB } else { WAY_BA };
-                let ways = net.slot_ways(e_in);
-                let xo_mate = arrival_side(net, station, e_in, path_dir(arrive)).and_then(|(arr_s, arr_fwd)| {
-                    let has_xo = |s: usize| crossover_on_side_info_net(net, station, e_in, arr_s, arr_fwd, [s0, s], Some(false)).is_some();
-                    (0..ways.len())
-                        .filter(|&s| s != s0 && ways[s] & want_out != 0 && has_xo(s))
-                        .min_by_key(|&s| s.abs_diff(s0))
-                        .or_else(|| {
-                            (0..ways.len())
-                                .filter(|&s| s != s0 && ways[s] & want_in != 0 && has_xo(s))
-                                .min_by_key(|&s| s.abs_diff(s0))
-                        })
-                        .or_else(|| (0..ways.len()).filter(|&s| s != s0 && has_xo(s)).min_by_key(|&s| s.abs_diff(s0)))
-                });
-                // T-5228: a natural two-way track (e.g. a 3-track corridor's middle track, even if frozen by an
-                // adjacent line's `set_slot_preserving`) with no arrival-side crossover already turns in-place.
-                if xo_mate.is_none()
-                    && ways.get(s0).copied() == Some(WAY_AB | WAY_BA)
-                    && crate::track::compile::default_way(ways.len(), s0, net.right_hand) == (WAY_AB | WAY_BA)
-                {
-                    return;
-                }
-                let partner_slot = recs
-                    .recs()
-                    .get(s0)
-                    .and_then(|r| r.partner)
-                    .and_then(|pk| recs.slot_of(pk))
-                    .map(|s| s as usize)
-                    .filter(|&s| s != s0 && ways.get(s).is_some_and(|&w| w != 0));
-                let pair_mate = (ways.len() % 2 == 0)
-                    .then_some(s0 ^ 1)
-                    .filter(|&s| s < ways.len() && ways[s] != 0);
-                let cand = xo_mate
-                    .or(partner_slot)
-                    .or(pair_mate)
-                    .or_else(|| (0..ways.len()).filter(|&s| s != s0 && ways[s] & want_out != 0).min_by_key(|&s| s.abs_diff(s0)))
-                    .or_else(|| (0..ways.len()).filter(|&s| s != s0 && ways[s] & want_in != 0).min_by_key(|&s| s.abs_diff(s0)));
-                let Some(s1) = cand else { return };
-                (s0, s1)
-            } else {
-                orient_turn_slots(net, station, e_in, slot_in as usize, slot_out as usize)
-            };
-            let key = (station, e_in, s_in.min(s_out), s_in.max(s_out));
-            if seen.contains(&key) {
-                return;
-            }
-            seen.push(key);
-            let is_buffer = net.anchor_of(station).is_none() && net.node_ports[station as usize].n == 1;
-            let is_terminal = net.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0;
-            out.push(TurnNeed {
-                station,
-                edge: e_in,
-                dir_in: path_dir(arrive),
-                slot_in: s_in,
-                slot_out: s_out,
-                is_buffer,
-                is_terminal,
-            });
-        };
-        if !closed(stops) && !back.is_empty() {
-            push_turn(stops[0], *back.last().unwrap(), path[0]);
-            push_turn(*stops.last().unwrap(), *path.last().unwrap(), back[0]);
-        } else if net.loop_kind(stops, path) == crate::track::net::LoopKind::Balloon {
-            push_turn(stops[0], *path.last().unwrap(), path[0]);
-        }
-        for leg in [path, back] {
-            for k in net.path_reversals(leg) {
-                let node = net.path_nodes(leg[k]).0;
-                push_turn(node, leg[k - 1], leg[k]);
-            }
-        }
-        out
-    }
-
-    /// Cheap pre-check: whether any terminus or partway reversal of `path` lies on a live piece of 2+ tracks.
-    fn has_multi_turn(net: &Network, path: &[PathEntry]) -> bool {
-        let multi = |p: PathEntry| {
-            let e = path_edge(p);
-            net.edge_ok(e) && net.edge_tracks[e as usize] >= 2
-        };
-        if [path.first(), path.last()].into_iter().flatten().any(|&p| multi(p)) {
-            return true;
-        }
-        net.path_reversals(path).into_iter().any(|k| multi(path[k]))
-    }
-
-    /// Inspect termini and partway reversals of live rail line `id` for turnback crossover needs (at most one `back_path` lookup).
-    fn turnback_needs(&self, id: u32) -> Vec<TurnNeed> {
-        let net = &self.w.net;
-        if !net.line_ok(id)
-            || net.line_bus.get(id as usize).is_some_and(|b| b.is_some())
-            || net.line_ferry.get(id as usize).is_some_and(|f| f.is_some())
-        {
-            return vec![];
-        }
-        let stops = net.line_stops(id);
-        let path = net.line_path(id);
-        if stops.len() < 2 || path.is_empty() || !Self::has_multi_turn(net, path) {
-            return vec![];
-        }
-        if closed(stops) {
-            return Self::turnback_needs_from(net, stops, path, &[]);
-        }
-        let Some(back) = net.back_path(id) else { return vec![] };
-        Self::turnback_needs_from(net, stops, path, &back)
-    }
-
-    /// Inspect termini and partway reversals of candidate `LineData` `d` before sketching (at most one `back_run_with` lookup).
-    fn turnback_needs_data(&self, id: u32, d: &LineData) -> Vec<TurnNeed> {
-        let net = &self.w.net;
-        if d.bus.is_some() || d.ferry.is_some() || d.stops.len() < 2 || d.path.is_empty() || !Self::has_multi_turn(net, &d.path) {
-            return vec![];
-        }
-        if closed(&d.stops) {
-            return Self::turnback_needs_from(net, &d.stops, &d.path, &[]);
-        }
-        let Some((_, back)) = net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks) else { return vec![] };
-        Self::turnback_needs_from(net, &d.stops, &d.path, &back)
+    /// Where a turnback for `need` starts on its arrival side: `(edge, start_s, fwd, slots)`.
+    fn arrival_start(&self, need: &TurnNeed) -> Option<(u32, f64, bool, [usize; 2])> {
+        let (s, fwd) = arrival_side(&self.w.net, need.station, need.edge, need.dir_in)?;
+        Some((need.edge, s, fwd, [need.slot_in, need.slot_out]))
     }
 
     /// Whether edge `xo` is still an auto-placed blueprint crossover candidate for cleanup or finalization.
@@ -2201,39 +1522,6 @@ impl TrackApi {
         }
     }
 
-    /// Whether any live rail/tram line still runs over `xo` or uses `xo` as a terminus turnback crossover.
-    /// When `edited_kept` is `Some((line, kept))`, `line` (and its shares) only keeps `xo` if `xo` is in `kept` or on
-    /// `line`'s forward path (so a former terminus's stale `way = 3` stub cannot keep its own old crossover alive).
-    fn is_crossover_used(&self, xo: u32, edited_kept: Option<(u32, &[u32])>) -> bool {
-        let net = &self.w.net;
-        let shares = edited_kept.map(|(l, _)| net.line_shares(l));
-        for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l)
-                || net.line_bus.get(l as usize).is_some_and(|b| b.is_some())
-                || net.line_ferry.get(l as usize).is_some_and(|f| f.is_some())
-            {
-                continue;
-            }
-            if net.line_path(l).iter().any(|&p| path_edge(p) == xo) {
-                return true;
-            }
-            let is_edited = shares.as_ref().is_some_and(|s| s.contains(&l));
-            if is_edited {
-                if edited_kept.is_some_and(|(_, kept)| kept.contains(&xo)) {
-                    return true;
-                }
-                continue;
-            }
-            if net.back_only_edges(l).contains(&xo) {
-                return true;
-            }
-            if self.line_turnback_crossovers(l).contains(&xo) {
-                return true;
-            }
-        }
-        false
-    }
-
     /// T-5049: all live rail/tram lines whose turnback crossovers include linked single-track crossover `xo`.
     pub(super) fn crossover_lines_needing(&self, xo: u32) -> Vec<u32> {
         let net = &self.w.net;
@@ -2244,28 +1532,48 @@ impl TrackApi {
         if !r.join[0].is_link() && !r.join[1].is_link() {
             return vec![];
         }
-        // Only treat `xo` as a crossover when it bridges two nodes of a split 2+ track piece.
-        let (n1, n2) = (net.edge_a[xo as usize], net.edge_b[xo as usize]);
-        let has_host = net.node_ports[n1 as usize].ends().iter().map(|&c| c >> 1).any(|q| {
-            q != xo
-                && net.edge_ok(q)
-                && net.edge_tracks[q as usize] >= 2
-                && ((net.edge_a[q as usize] == n1 && net.edge_b[q as usize] == n2)
-                    || (net.edge_a[q as usize] == n2 && net.edge_b[q as usize] == n1))
-        });
-        if !has_host {
+        // Only treat `xo` as a crossover when it bridges two nodes of a split 2+ track piece (T-5415 §4.3).
+        if net.crossover_host_chain(xo).is_none() {
             return vec![];
         }
-        let mut out = vec![];
-        for l in 0..net.line_count() as u32 {
-            if !net.line_ok(l)
-                || net.line_bus.get(l as usize).is_some_and(|b| b.is_some())
-                || net.line_ferry.get(l as usize).is_some_and(|f| f.is_some())
-            {
-                continue;
-            }
-            if self.line_turnback_crossovers(l).contains(&xo) {
-                out.push(l);
+        self.rail_lines()
+            .filter(|&l| {
+                if !self.line_crossovers(l).contains(&xo) {
+                    return false;
+                }
+                if self.line_turns(l).into_iter().any(|n| {
+                    [false, true].into_iter().any(|f| self.throat_crossover(&n, Some(f)) == Some(xo))
+                }) {
+                    return true;
+                }
+                let path = net.line_path(l);
+                let back = net.back_path(l).unwrap_or_default();
+                let all: Vec<PathEntry> = path.iter().chain(back.iter()).copied().collect();
+                !all.is_empty()
+                    && all.windows(2).chain([[*all.last().unwrap(), all[0]].as_slice()]).any(|w| {
+                        (path_edge(w[0]) == xo || path_edge(w[1]) == xo) && net.stub_move_ok(w[0], w[1])
+                    })
+            })
+            .collect()
+    }
+
+    /// The live rail and tram lines.
+    fn rail_lines(&self) -> impl Iterator<Item = u32> + '_ {
+        let net = &self.w.net;
+        (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && !net.is_bus(l) && !net.is_ferry(l))
+    }
+
+    /// Whether any live rail or tram line uses crossover `xo` (`line_crossovers`).
+    fn is_crossover_used(&self, xo: u32) -> bool {
+        self.rail_lines().any(|l| self.line_crossovers(l).contains(&xo))
+    }
+
+    /// The crossovers line `id` and its hidden twin use, each once.
+    fn shares_turnback_crossovers(&self, id: u32) -> Vec<u32> {
+        let mut out: Vec<u32> = vec![];
+        for xo in self.w.net.line_shares(id).into_iter().flat_map(|l| self.line_crossovers(l)) {
+            if !out.contains(&xo) {
+                out.push(xo);
             }
         }
         out
@@ -2275,31 +1583,6 @@ impl TrackApi {
     /// turnback crossover, return that line's id so deletion refuses by name (`Issue::CrossoverInUse`).
     pub(super) fn crossover_line_needing(&self, xo: u32) -> Option<u32> {
         self.crossover_lines_needing(xo).into_iter().next()
-    }
-
-    /// Collect existing turnback & auto-placed blueprint crossovers of line `id` and its hidden twin (if any), deduplicated.
-    fn shares_turnback_crossovers(&self, id: u32) -> Vec<u32> {
-        let mut out = vec![];
-        let net = &self.w.net;
-        for l in net.line_shares(id) {
-            for xo in self.line_turnback_crossovers(l) {
-                if !out.contains(&xo) {
-                    out.push(xo);
-                }
-            }
-            for &p in net.line_path(l) {
-                let e = path_edge(p);
-                if self.is_blueprint_turnback(e) && !out.contains(&e) {
-                    out.push(e);
-                }
-            }
-            for e in net.back_only_edges(l) {
-                if self.is_blueprint_turnback(e) && !out.contains(&e) {
-                    out.push(e);
-                }
-            }
-        }
-        out
     }
 
     /// Reconstruct `TurnbackRecord` for an auto-placed blueprint crossover reloaded from a save so cleanup can restore
@@ -2448,9 +1731,9 @@ impl TrackApi {
     /// Sketch removal of any unused blueprint crossovers in `old_xos` (clearing their links, restoring
     /// any turnback track ways / station pin, and rejoining the three split halves into one piece where compatible),
     /// appending ops and inverses.
-    fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], edited_kept: Option<(u32, &[u32])>, sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
+    fn sketch_cleanup_turnbacks(&mut self, old_xos: &[u32], sketched: &mut Vec<Op>, ops_out: &mut Vec<Op>) {
         for &xo in old_xos {
-            if !self.is_blueprint_turnback(xo) || self.is_crossover_used(xo, edited_kept) {
+            if !self.is_blueprint_turnback(xo) || self.is_crossover_used(xo) {
                 continue;
             }
             let (n1, n2, mid, rec) = {
@@ -2632,259 +1915,14 @@ impl TrackApi {
         Some((ops, vec![single], (single, single_id)))
     }
 
-    /// T-5294: whether another live rail/tram line (outside `shares`) already turns back at `need.station` on
-    /// `need.slot_in`, while `need.slot_out` also has a platform there and does not span inner directional tracks.
-    /// Used to open the paired directional track via a facing crossover at multi-line termini instead of crowding
-    /// every line onto one two-way stub.
-    fn other_line_turns_on(&self, need: &TurnNeed, shares: &[u32]) -> bool {
-        let net = &self.w.net;
-        if !net.edge_ok(need.edge)
-            || need.slot_in.abs_diff(need.slot_out) != 1
-            || !slot_has_platform(net, need.station, need.edge, need.slot_out, false)
-        {
-            return false;
-        }
-        for l in 0..net.line_count() as u32 {
-            if shares.contains(&l) || !net.line_ok(l) || net.is_bus(l) || net.is_ferry(l) {
-                continue;
-            }
-            let stops = net.line_stops(l);
-            if stops.len() < 2 || closed(stops) {
-                continue;
-            }
-            if stops[0] != need.station && *stops.last().unwrap() != need.station {
-                continue;
-            }
-            if self
-                .turnback_needs(l)
-                .iter()
-                .any(|o| o.station == need.station && o.edge == need.edge && o.slot_in == need.slot_in)
-            {
-                return true;
-            }
-        }
-        false
-    }
-
-    /// Plan ops for one turnback crossover at `need`, or `None` if one already exists or none fits.
-    /// `want_facing`: false for the primary 1-platform trailing crossover (arrival side first, far-side tail fallback),
-    /// true for the 2nd facing crossover of a `TERMINAL` X scissors (arrival side only).
-    fn plan_turnback_ops(&mut self, need: &TurnNeed, want_facing: bool, built: bool, want_cap: Option<f64>) -> Option<PlannedTurnback> {
-        if slots_span_inner_tracks(&self.w.net, need.edge, [need.slot_in, need.slot_out]) {
-            return None;
-        }
-        let sides = self.turnback_sides(need);
-        if sides.is_empty() {
-            return None;
-        }
-        if want_facing {
-            let (e, s, fwd, slots) = sides[0];
-            if self.crossover_on_side_dir(need.station, e, s, fwd, slots, Some(true)).is_some() {
-                return None;
-            }
-            if self.crossover_on_side_dir(need.station, e, s, fwd, slots, Some(false)).is_none()
-                && (self.has_physical_tail_turn(need) || self.existing_far_tail_crossover(need).is_some())
-            {
-                return None;
-            }
-        } else if self.resolve_existing_turnback(need, false, want_cap).is_some() {
-            return None;
-        }
-        // Arrival side normal -> bare-tail far side normal (clean tail turnback) -> arrival side aggressive
-        // -> continuing far side normal -> far side aggressive (T-4863 / T-5208).
-        let (e0, s0, fwd0, slots0) = sides[0];
-        let mut is_far = false;
-        let far_is_bare_tail = !want_facing && sides.len() > 1 && {
-            let (e1, s1, fwd1, slots1) = sides[1];
-            anchor_obstacle(&self.w.net, e1, s1, fwd1, need.station, Some(slots1)).is_none()
-                && self.far_tail_bare_pieces(e1, fwd1 as u32, slots1[1]).1
-        };
-        let try_far = |this: &Self, aggressive: bool| -> Option<TurnbackSpot> {
-            if want_facing || sides.len() <= 1 {
-                return None;
-            }
-            let (e1, s1, fwd1, slots1) = sides[1];
-            let sp = this.spot_on_side_ex(need.station, e1, s1, fwd1, slots1, want_cap, aggressive)?;
-            (!sp.parallel_host).then_some(sp)
-        };
-        let spot = if let Some(sp) = self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, false) {
-            sp
-        } else if far_is_bare_tail {
-            if let Some(sp) = try_far(self, false) {
-                is_far = true;
-                sp
-            } else if let Some(sp) = self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, true) {
-                sp
-            } else {
-                is_far = true;
-                try_far(self, true)?
-            }
-        } else if let Some(sp) = self.spot_on_side_ex(need.station, e0, s0, fwd0, slots0, want_cap, true) {
-            sp
-        } else if let Some(sp) = try_far(self, false) {
-            is_far = true;
-            sp
-        } else {
-            is_far = true;
-            try_far(self, true)?
-        };
-        // Two-way (`way = 3`): never votes a one-way direction onto a 3+ track bundle (T-4775), and serves turns either way.
-        // When `built` is true (old-save migration), match the host piece so blueprint track never gets free built crossovers.
-        let xo_built = built && self.w.net.edge_built[spot.edge as usize];
-        let mut record = TurnbackRecord::default();
-        let rh = self.w.net.right_hand;
-        let set_slot_preserving = |tracks: &mut Tracks, edge: u32, slot: usize, record: &mut TurnbackRecord| -> bool {
-            let cur_ways = tracks.ways(rh);
-            if cur_ways.get(slot).copied() == Some(3) {
-                return false;
-            }
-            let n = tracks.n() as usize;
-            // T-5049: on 3+ track pieces, freeze other unset slots to their current effective ways so
-            // `bundle_ways` doesn't flip remaining pairs (preserving quad `twin_plan`).
-            if n >= 3 {
-                for s in 0..n {
-                    if s != slot {
-                        let r = tracks.recs()[s];
-                        if !r.set {
-                            record.buffer_ways.push((edge, s, r.way, r.set));
-                            tracks.set_slot_way(s, cur_ways[s], rh);
-                        }
-                    }
-                }
-            }
-            let r = tracks.recs()[slot];
-            record.buffer_ways.push((edge, slot, r.way, r.set));
-            tracks.set_slot_way(slot, 3, rh);
-            true
-        };
-        if spot.parallel_host {
-            let from_hi = want_facing != spot.toward_hi;
-            let (mut ops, edges, key) = self.plan_parallel_crossover(spot.edge, spot.slots, from_hi, 3, xo_built, spot.aggressive)?;
-            for &(te, tslot_in, tslot_out) in &spot.buffer_tail {
-                let ts = if want_facing { tslot_out } else { tslot_in };
-                if let Some(mut td) = self.w.net.edge_data(te) {
-                    if set_slot_preserving(&mut td.tracks, te, ts, &mut record) {
-                        ops.push(Op::Edge { id: te, data: Some(td) });
-                    }
-                }
-            }
-            if need.is_buffer && !self.w.net.by_track(need.station) && self.w.net.anchor_of(need.station).is_none() {
-                if let Some(&(stub_edge, _, _)) = spot.buffer_tail.first() {
-                    let n = self.w.net.edge_recs[spot.edge as usize].n() as usize;
-                    if let (Some(mut sd), Some(at)) = (self.w.net.station_data(need.station), self.pinned_at(need.station, &[n], |s| s)) {
-                        record.pinned_stations.push((need.station, sd.at.clone(), stub_edge));
-                        sd.at = at;
-                        ops.push(Op::Station { node: need.station, data: Some(sd) });
-                    }
-                }
-            }
-            return Some(PlannedTurnback {
-                ops,
-                nodes: vec![],
-                edges,
-                key,
-                record,
-            });
-        }
-        let [lo, hi] = spot.span;
-        let clicks = if want_facing {
-            if spot.toward_hi { [lo, hi] } else { [hi, lo] }
-        } else if spot.toward_hi {
-            [hi, lo]
-        } else {
-            [lo, hi]
-        };
-        let mut plan = self.plan_crossover_ex(spot.edge, clicks, spot.slots, 3, xo_built, spot.aggressive).ok()?;
-        let mut ops = plan.ops;
-        if !is_far {
-            // T-5049 / T-5176: 1-platform terminus by default (both buffer-stop and through stations): set the served
-            // platform stub (`spot.slots[0]`) between the crossover and the station to two-way (`way = 3`), with the
-            // crossover linking `(stub, slots[0]) <-> (mainline, slots[1])`; for Terminal's 2nd crossover, set `slots[1]`.
-            let stub_idx = if spot.toward_hi { 2 } else { 0 };
-            let stub_edge = plan.halves[stub_idx];
-            let stub_slot = if want_facing { spot.slots[1] } else { spot.slots[0] };
-            if set_slot_preserving(&mut plan.halves_data[stub_idx].tracks, stub_edge, stub_slot, &mut record) {
-                for op in &mut ops {
-                    if let Op::Edge { id, data: Some(ref mut d) } = op {
-                        if *id == stub_edge {
-                            *d = plan.halves_data[stub_idx].clone();
-                        }
-                    }
-                }
-            }
-            for &(te, tslot_in, tslot_out) in &spot.buffer_tail {
-                let ts = if want_facing { tslot_out } else { tslot_in };
-                if let Some(mut td) = self.w.net.edge_data(te) {
-                    if set_slot_preserving(&mut td.tracks, te, ts, &mut record) {
-                        ops.push(Op::Edge { id: te, data: Some(td) });
-                    }
-                }
-            }
-            // Pin any by-axis node station at the outer end of `stub_edge` (or `need.station` if buffer-stop) now that
-            // `stub_edge` has ways of its own (T-4770 / T-5049).
-            let outer_node = if spot.toward_hi { plan.halves_data[stub_idx].b } else { plan.halves_data[stub_idx].a };
-            let mut pin_cands = vec![];
-            if need.is_buffer {
-                pin_cands.push(need.station);
-            }
-            if self.w.net.is_station(outer_node) && !pin_cands.contains(&outer_node) {
-                pin_cands.push(outer_node);
-            }
-            for st in pin_cands {
-                if !self.w.net.by_track(st) && self.w.net.anchor_of(st).is_none() {
-                    let n = self.w.net.edge_recs[spot.edge as usize].n() as usize;
-                    if let (Some(mut sd), Some(at)) = (self.w.net.station_data(st), self.pinned_at(st, &[n], |s| s)) {
-                        record.pinned_stations.push((st, sd.at.clone(), stub_edge));
-                        sd.at = at;
-                        ops.push(Op::Station { node: st, data: Some(sd) });
-                    }
-                }
-            }
-        } else {
-            // T-4863 / T-5049: far-side tail-track fallback: set `slot_out` past the far-side crossover to `way = 3`
-            // so trains continue past the station, cross over onto `slot_out`, reverse at the bare end, and return.
-            let tail_idx = if spot.toward_hi { 0 } else { 2 };
-            let tail_edge = plan.halves[tail_idx];
-            let tail_slot = spot.slots[1];
-            let tail_end_w = if spot.toward_hi { 0 } else { 1 };
-            let (more_tail, reaches_bare) = self.far_tail_pieces(spot.edge, tail_end_w, tail_slot);
-            if reaches_bare {
-                if set_slot_preserving(&mut plan.halves_data[tail_idx].tracks, tail_edge, tail_slot, &mut record) {
-                    for op in &mut ops {
-                        if let Op::Edge { id, data: Some(ref mut d) } = op {
-                            if *id == tail_edge {
-                                *d = plan.halves_data[tail_idx].clone();
-                            }
-                        }
-                    }
-                }
-                for (te, ts) in more_tail {
-                    if let Some(mut td) = self.w.net.edge_data(te) {
-                        if set_slot_preserving(&mut td.tracks, te, ts, &mut record) {
-                            ops.push(Op::Edge { id: te, data: Some(td) });
-                        }
-                    }
-                }
-            }
-        }
-        Some(PlannedTurnback {
-            ops,
-            nodes: plan.nodes,
-            edges: plan.edges,
-            key: (plan.single, plan.single_end0),
-            record,
-        })
-    }
-
     /// T-5049: budget `want_cap` for a 2-crossover Terminal X scissors on the arrival side of `need` when neither
     /// crossover exists yet and the first free span is shorter than two full-speed crossovers + `BRANCH_CLEAR`.
     fn terminal_scissors_cap(&self, need: &TurnNeed) -> Option<f64> {
         if !need.is_terminal {
             return None;
         }
-        let sides = self.turnback_sides(need);
-        let &(e, start_s, fwd, slots) = sides.first()?;
-        if self.crossover_on_side(need.station, e, start_s, fwd, slots).is_some() {
+        let (e, start_s, fwd, slots) = self.arrival_start(need)?;
+        if self.throat_crossover(need, None).is_some() {
             return None;
         }
         let net = &self.w.net;
@@ -2913,184 +1951,11 @@ impl TrackApi {
         None
     }
 
-    /// T-5049 / T-5294: after turnback crossovers are sketched for open rail/tram line `share`, re-route `path`
-    /// (from `back.last()`) and/or `back` (from `path.last()`) so trains physically run over the turnback crossovers
-    /// in a continuous loop. `facing_opened` lists `(station, edge, slot_out)` termini where a new facing crossover
-    /// just opened `slot_out` for a multi-line terminus so `share` routes onto the paired track instead of crowding.
-    fn reroute_share_real_loop(&self, share: u32, facing_opened: &[(u32, u32, usize)]) -> Vec<Op> {
-        let net = &self.w.net;
-        if !net.line_ok(share) || net.is_share(share) || net.is_bus(share) || net.is_ferry(share) {
-            return vec![];
-        }
-        let stops = net.line_stops(share);
-        let path = net.line_path(share);
-        if stops.len() < 2 || path.is_empty() || closed(stops) {
-            return vec![];
-        }
-        let Some(mut d) = net.line_data(share) else { return vec![] };
-        let tram = net.stops_tram(stops) || net.path_tram(path);
-        let mut ops = vec![];
-        let mut cur_path = path.to_vec();
-        // T-5294: when a facing crossover just opened `slot_out` at a multi-line terminus, aim `d.plats` at `slot_out`
-        // so `share` takes the unused paired track instead of crowding onto `slot_in`.
-        let mut facing_start = false;
-        let mut facing_end = false;
-        let mut plats_changed = false;
-        if !facing_opened.is_empty() && !d.exact {
-            let slot_place = |st: u32, edge: u32, slot: usize| -> Option<u8> {
-                let key = net.edge_recs.get(edge as usize)?.recs().get(slot)?.key;
-                let tid = net.piece_tracks(edge).find(|&t| net.track(t).key == key)?;
-                let pid = net.platform_on_as(st, tid, false)?;
-                net.platform_place(st, pid)
-            };
-            let set_pick = |plats: &mut Vec<(u32, u8, u8)>, st: u32, side: u8, place: u8| {
-                plats.retain(|&(s, sd, _)| !(s == st && sd == side));
-                plats.push((st, side, place));
-            };
-            let s_first = stops[0];
-            let s_last = *stops.last().unwrap();
-            for &(st, edge, slot_out) in facing_opened {
-                let Some(place) = slot_place(st, edge, slot_out) else { continue };
-                if st == s_first {
-                    if let Some(side) = net.leave_side(cur_path[0]) {
-                        set_pick(&mut d.plats, st, side, place);
-                        facing_start = true;
-                        plats_changed = true;
-                    }
-                }
-                if st == s_last {
-                    if let Some(side) = cur_path.last().and_then(|&p| net.arrive_side(p)) {
-                        set_pick(&mut d.plats, st, side, place);
-                        facing_end = true;
-                        plats_changed = true;
-                    }
-                }
-            }
-        }
-        let non_bare_revs = |p: &[PathEntry]| {
-            net.path_reversals(p)
-                .into_iter()
-                .filter(|&k| !net.bare_end(net.path_nodes(p[k]).0))
-                .count()
-        };
-        // 1. Ensure forward run starts continuously from the return run's arrival at `stops[0]` and arrives on a
-        //    turning/served track at `stops.last()` (e.g. a 1-platform terminus whose crossover enters the other track).
-        if let Some((_, back)) = net.back_run(share) {
-            if let Some(&back_last) = back.last() {
-                let start_needs = facing_start || !(net.turn_ok(back_last, cur_path[0]) || net.move_ok(back_last, cur_path[0]));
-                let end_needs = facing_end
-                    || cur_path.last().zip(back.first()).is_some_and(|(&fwd_last, &b0)| {
-                        !(net.turn_ok(fwd_last, b0) || net.move_ok(fwd_last, b0)) && net.turns_from(fwd_last).next().is_none()
-                    });
-                if start_needs || end_needs {
-                    // T-5049 / T-4863: only route through the forward run's own stops (never pull opposite-way one-way stops
-                    // into the forward run) and never introduce extra reversals (bare-end tail reversals are allowed).
-                    let fwd_stops = net
-                        .way_stops(&d.stops, &cur_path, d.rules(share), &d.picks)
-                        .map(|(f, _)| f)
-                        .unwrap_or_else(|| d.stops.clone());
-                    let cur_revs = non_bare_revs(&cur_path);
-                    let arr0 = if facing_start {
-                        crate::track::net::Arrived::None
-                    } else {
-                        crate::track::net::Arrived::Terminus(back_last)
-                    };
-                    let routed = if d.exact && !d.exact_stops[0].is_empty() {
-                        net.route_exact_hops(&d.exact_stops[0], d.rules(share), tram, arr0)
-                            .ok()
-                            .or_else(|| {
-                                end_needs
-                                    .then(|| net.route_exact_hops(&d.exact_stops[0], d.rules(share), tram, crate::track::net::Arrived::None).ok())
-                                    .flatten()
-                            })
-                    } else {
-                        net.route_hops_from(&fwd_stops, d.rules(share), tram, arr0)
-                            .ok()
-                            .or_else(|| {
-                                end_needs
-                                    .then(|| net.route_hops_from(&fwd_stops, d.rules(share), tram, crate::track::net::Arrived::None).ok())
-                                    .flatten()
-                            })
-                    };
-                    if let Some(new_path) = routed {
-                        if (new_path != cur_path || plats_changed)
-                            && !new_path.is_empty()
-                            && non_bare_revs(&new_path) <= cur_revs + usize::from(start_needs)
-                        {
-                            d.path = new_path.clone();
-                            cur_path = new_path;
-                            ops.push(Op::Line { id: share, data: Some(d.clone()) });
-                            ops.push(Op::Back { id: share, back: None });
-                        }
-                    }
-                }
-            }
-        }
-        // 2. Ensure return run starts continuously from `cur_path.last()` and returns continuously into `cur_path[0]`
-        //    (needed for far-side tail-track turnbacks where `partner_back` would otherwise bypass `routed_back` or
-        //    mirror a `stops[0]` tail stub onto the end of the return run).
-        if let Some(&fwd_last) = cur_path.last() {
-            let rules = d.rules(share);
-            let back_now = net.back_run_with(&d.stops, &cur_path, rules, &d.picks);
-            let start_broken = back_now
-                .as_ref()
-                .and_then(|(_, b)| b.first().copied())
-                .is_some_and(|b0| !(net.turn_ok(fwd_last, b0) || net.move_ok(fwd_last, b0)));
-            let end_broken = back_now
-                .as_ref()
-                .and_then(|(_, b)| b.last().copied())
-                .is_some_and(|bl| !(net.turn_ok(bl, cur_path[0]) || net.move_ok(bl, cur_path[0])));
-            let mid_broken = back_now.as_ref().is_some_and(|(_, b)| {
-                b.windows(2)
-                    .any(|w| path_edge(w[0]) != path_edge(w[1]) && !(net.move_ok(w[0], w[1]) || net.turn_ok(w[0], w[1])))
-            });
-            let needs_phys_back = start_broken || end_broken || mid_broken;
-            if needs_phys_back && (net.turns_from(fwd_last).next().is_some() || net.moves_from(fwd_last).next().is_some()) {
-                let mut rev_stops = back_now.map(|(s, _)| s).unwrap_or_else(|| d.stops.iter().rev().copied().collect());
-                if rev_stops.first().copied() != d.stops.last().copied() {
-                    rev_stops = d.stops.iter().rev().copied().collect();
-                }
-                let routed_back = if d.exact && !d.exact_stops[1].is_empty() {
-                    rev_stops = d.exact_stops[1].iter().map(|s| s.node).collect();
-                    net.route_exact_hops(&d.exact_stops[1], rules.for_run(1), tram, crate::track::net::Arrived::Terminus(fwd_last))
-                } else {
-                    net.route_hops_from(&rev_stops, rules.for_run(1), tram, crate::track::net::Arrived::Terminus(fwd_last))
-                };
-                if let Ok(phys_back) = routed_back {
-                    if !phys_back.is_empty() && non_bare_revs(&phys_back) <= non_bare_revs(&cur_path) + usize::from(start_broken) {
-                        ops.push(Op::Back {
-                            id: share,
-                            back: Some(crate::track::net::RoutedBack { stops: rev_stops, path: phys_back }),
-                        });
-                    }
-                }
-            }
-        }
-        ops
-    }
-
-    /// Sketch turnback ops during a line edit: reject geometry/station/other-line validation failures while
-    /// deferring `OneTrackStop` / `NoWayBack` on `shares` until `reroute_share_real_loop` and final `run_free`.
-    fn sketch_turnback_for_shares(&mut self, ops: Vec<Op>, shares: &[u32]) -> Result<Op, Vec<Issue>> {
-        let batch = Op::Batch(ops);
-        match self.w.sketch(batch.clone(), true) {
-            Ok(inv) => Ok(inv),
-            Err(issues)
-                if !issues.is_empty()
-                    && issues.iter().all(|i| {
-                        matches!(i, Issue::OneTrackStop { line, .. } | Issue::NoWayBack { line } if shares.contains(line))
-                    }) =>
-            {
-                self.w.sketch(batch, false)
-            }
-            Err(issues) => Err(issues),
-        }
-    }
-
-    /// T-4798 / T-5049: run a rail stop/platform/via edit (`Op::Line` + optional extra op such as `Op::Back`), removing any
-    /// now-unused blueprint turnback crossovers at former termini, laying blueprint turnback crossovers (1-platform by
-    /// default, 2-platform X scissors with `TERMINAL`, far-side/tail-track fallback) and routing trains over them in one
-    /// undoable edit without charging construction. Refuses with `NoRoomForCrossovers` when neither side fits.
+    /// T-4798 / T-5049 / T-5415: run a rail stop/platform/via edit (`Op::Line` + optional extra op such as `Op::Back`),
+    /// laying as blueprints the crossovers each line of it needs for its cheapest cycle and Terminal scissors
+    /// (`turns.rs`), writing its runs as that cycle where they did not join, and removing blueprint turnbacks no line
+    /// uses any more, in one undoable edit without charging construction. Refuses with `NoRoomForCrossovers` where a
+    /// crossover the line needs finds no room and it closed a cycle before.
     /// T-5055: after a rail line edit succeeds, checks changed hops for a long way around (`>= 1.5x` length or `>= 2 min`
     /// slower) and stores a detour crossover offer when one fits.
     pub(super) fn run_line_turnbacks(&mut self, id: u32, d: LineData, extra: Option<Op>) -> u32 {
@@ -3106,98 +1971,6 @@ impl TrackApi {
             self.check_detour_offer(id, &before_hops);
         }
         r
-    }
-
-    /// T-5294: when a non-exact open rail line's terminus landed on a cross-corridor track pair (e.g. `[0, 3]` on
-    /// 4-track `W,W,E,E`) and an adjacent opposite-way pair (e.g. `[1, 2]`) also has platforms there, re-route `d`
-    /// onto the adjacent pair so auto-turnbacks never span across inner directional tracks.
-    fn prefer_adjacent_turnback_pair(&self, id: u32, d: &mut LineData) {
-        let net = &self.w.net;
-        let needs = self.turnback_needs_data(id, d);
-        if !needs.iter().any(|n| slots_span_inner_tracks(net, n.edge, [n.slot_in, n.slot_out])) {
-            return;
-        }
-        let s_first = d.stops[0];
-        let s_last = *d.stops.last().unwrap();
-        let mut plats = d.plats.clone();
-        let mut changed = false;
-        let slot_place = |st: u32, edge: u32, slot: usize| -> Option<u8> {
-            let key = net.edge_recs.get(edge as usize)?.recs().get(slot)?.key;
-            let tid = net.piece_tracks(edge).find(|&t| net.track(t).key == key)?;
-            let pid = net.platform_on_as(st, tid, false)?;
-            net.platform_place(st, pid)
-        };
-        for need in &needs {
-            if !slots_span_inner_tracks(net, need.edge, [need.slot_in, need.slot_out]) {
-                continue;
-            }
-            if !net.edge_ok(need.edge) || !net.by_track(need.station) {
-                continue;
-            }
-            let ways = net.slot_ways(need.edge);
-            let n = ways.len();
-            // Find an adjacent opposite-way pair `(a, a + 1)` with platforms on both tracks at `need.station`.
-            let adj_pair = (0..n.saturating_sub(1)).find(|&a| {
-                ((ways[a] == WAY_AB && ways[a + 1] == WAY_BA) || (ways[a] == WAY_BA && ways[a + 1] == WAY_AB))
-                    && slot_has_platform(net, need.station, need.edge, a, false)
-                    && slot_has_platform(net, need.station, need.edge, a + 1, false)
-            });
-            let Some(a) = adj_pair else { continue };
-            let want_fwd_way = if need.station == s_first {
-                if path_dir(d.path[0]) == 0 { WAY_AB } else { WAY_BA }
-            } else if need.station == s_last {
-                if path_dir(*d.path.last().unwrap()) == 0 { WAY_AB } else { WAY_BA }
-            } else {
-                continue;
-            };
-            let target_slot = if ways[a] & want_fwd_way != 0 { a } else { a + 1 };
-            let Some(place) = slot_place(need.station, need.edge, target_slot) else { continue };
-            let side = if need.station == s_first {
-                net.leave_side(d.path[0])
-            } else {
-                net.arrive_side(*d.path.last().unwrap())
-            };
-            let Some(side) = side else { continue };
-            if plats.iter().any(|&(s, sd, _)| s == need.station && sd == side) {
-                continue;
-            }
-            plats.push((need.station, side, place));
-            changed = true;
-            // Also aim intermediate stops on the same piece onto `target_slot` so `route_hops_t` stays on the
-            // adjacent pair through mid-corridor stations instead of aiming back at the outer track (`running_rank`).
-            for &mid_st in &d.stops[1..d.stops.len() - 1] {
-                if net.anchor_of(mid_st).is_some_and(|(ae, _)| ae == need.edge)
-                    && net.by_track(mid_st)
-                    && slot_has_platform(net, mid_st, need.edge, a, false)
-                    && slot_has_platform(net, mid_st, need.edge, a + 1, false)
-                    && !plats.iter().any(|&(s, sd, _)| s == mid_st && sd == side)
-                {
-                    if let Some(mp) = slot_place(mid_st, need.edge, target_slot) {
-                        plats.push((mid_st, side, mp));
-                    }
-                }
-            }
-        }
-        if !changed {
-            return;
-        }
-        let tram = net.stops_tram(&d.stops) || net.path_tram(&d.path);
-        let mut cand = d.clone();
-        cand.plats = plats;
-        let Ok(new_path) = net.route_hops_t(&cand.stops, cand.rules(id), tram) else {
-            return;
-        };
-        if new_path.is_empty() {
-            return;
-        }
-        cand.path = new_path;
-        let new_needs = self.turnback_needs_data(id, &cand);
-        let old_bad = needs.iter().filter(|n| slots_span_inner_tracks(net, n.edge, [n.slot_in, n.slot_out])).count();
-        let new_bad = new_needs.iter().filter(|n| slots_span_inner_tracks(net, n.edge, [n.slot_in, n.slot_out])).count();
-        if new_bad < old_bad {
-            d.path = cand.path;
-            d.plats = cand.plats;
-        }
     }
 
     pub(super) fn run_line_turnbacks_inner(&mut self, id: u32, d: LineData, extra: Option<Op>, pre_ops: Vec<Op>, allow_dup: bool) -> u32 {
@@ -3237,100 +2010,10 @@ impl TrackApi {
             }
         }
         self.w.net.fit_kind(id, &mut d);
-        let enabled = self.turnbacks_enabled();
-        // T-5294: if a non-exact line's terminus landed on a cross-corridor outer pair (e.g. `[0, 3]` on 4-track
-        // `W,W,E,E`) where an adjacent directional pair (e.g. `[1, 2]`) also has platforms, shift the line onto
-        // the adjacent pair so auto-turnbacks never lay a cross-corridor diagonal across inner tracks.
-        if enabled && !d.exact && d.bus.is_none() && d.ferry.is_none() && !closed(&d.stops) && d.stops.len() >= 2 && !d.path.is_empty() {
-            self.prefer_adjacent_turnback_pair(id, &mut d);
-        }
-        let old_xos = if enabled && self.w.net.line_ok(id) {
-            self.shares_turnback_crossovers(id)
-        } else {
-            vec![]
-        };
-        // T-5049: remember any terminus/reversal of `id` that already lacked a crossover before this edit
-        // (e.g. from a migrated old save with a tight stub) so it never blocks editing the rest of the line.
-        let old_unfixed: Vec<u32> = if enabled && self.w.net.line_ok(id) {
-            self.w
-                .net
-                .line_shares(id)
-                .into_iter()
-                .flat_map(|s| self.turnback_needs(s))
-                .filter(|n| {
-                    let sides = self.turnback_sides(n);
-                    !sides.iter().any(|&(e, s, fwd, slots)| self.crossover_on_side(n.station, e, s, fwd, slots).is_some())
-                })
-                .map(|n| n.station)
-                .collect()
-        } else {
-            vec![]
-        };
-        let needs = if enabled {
-            self.turnback_needs_data(id, &d)
-        } else {
-            vec![]
-        };
-        // Pre-check before sketching: skip sketch/unsketch entirely when nothing is removed, added, or rerouted.
-        let mut kept_xos = vec![];
-        let will_have_shares = match &extra {
-            Some(Op::LineShares { id: sid, shares }) if *sid == id => *shares > 0,
-            _ => self.w.net.line_share_n(id) > 0,
-        };
-        let mut needs_lay = enabled && d.bus.is_none() && d.ferry.is_none() && will_have_shares;
-        let pre_shares = if self.w.net.line_ok(id) { self.w.net.line_shares(id) } else { vec![id] };
-        let pre_unpinned = |st: u32| !d.exact && !d.ones.iter().any(|x| x.0 == st) && !d.plats.iter().any(|x| x.0 == st);
-        for need in &needs {
-            let sides = self.turnback_sides(need);
-            if sides.is_empty() {
-                continue;
-            }
-            let cap = self.terminal_scissors_cap(need);
-            let multi_line = !need.is_terminal && self.other_line_turns_on(need, &pre_shares);
-            let allow_facing = pre_unpinned(need.station) && !multi_line;
-            match self.resolve_existing_turnback(need, allow_facing, cap) {
-                Some(ExistingTurnback::ArrivalXo { single, way_pieces, facing }) => {
-                    kept_xos.push(single);
-                    if facing || !self.two_way_ops(&way_pieces).is_empty() {
-                        needs_lay = true;
-                    }
-                    if need.is_terminal || multi_line {
-                        let (e0, s0, fwd0, slots0) = sides[0];
-                        if let Some(xo2) = self.crossover_on_side_dir(need.station, e0, s0, fwd0, slots0, Some(true)) {
-                            kept_xos.push(xo2);
-                        } else {
-                            needs_lay = true;
-                        }
-                    }
-                }
-                Some(ExistingTurnback::PhysicalTail) => {
-                    needs_lay = true;
-                }
-                Some(ExistingTurnback::FarXo { single, .. }) => {
-                    kept_xos.push(single);
-                    needs_lay = true;
-                }
-                None => {
-                    needs_lay = true;
-                }
-            }
-        }
-        let needs_clean = old_xos.iter().any(|&xo| !kept_xos.contains(&xo) && self.is_blueprint_turnback(xo));
-        // T-5181: when a line reuses existing crossovers (no new lay/clean), still run `reroute_share_real_loop` if
-        // its forward/return runs are not yet physically connected through the existing turnback crossover(s).
-        if !needs_lay && !needs_clean && !needs.is_empty() && !closed(&d.stops) {
-            let net = &self.w.net;
-            if let Some((_, back)) = net.back_run_with(&d.stops, &d.path, d.rules(id), &d.picks) {
-                if let (Some(&f0), Some(&fl), Some(&b0), Some(&bl)) = (d.path.first(), d.path.last(), back.first(), back.last()) {
-                    if !(net.turn_ok(bl, f0) || net.move_ok(bl, f0)) || !(net.turn_ok(fl, b0) || net.move_ok(fl, b0)) {
-                        needs_lay = true;
-                    }
-                }
-            }
-        }
         if let Some(inv) = pre_inv {
             self.w.unsketch(inv);
         }
+        let enabled = self.turnbacks_enabled() && d.bus.is_none() && d.ferry.is_none();
         let had_pre = !pre_ops.is_empty();
         let mut base_ops = pre_ops;
         base_ops.push(Op::Line { id, data: Some(d) });
@@ -3338,223 +2021,68 @@ impl TrackApi {
             base_ops.push(op);
         }
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.clone()) };
-        let guard_exact = |this: &mut Self, r: u32| -> Result<u32, Issue> {
-            if r == 0 && this.w.net.line_ok(id) && this.w.net.line_exact[id as usize] && this.w.net.line_broken[id as usize] {
+        let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(id) && w.net.line_exact[id as usize] && w.net.line_broken[id as usize];
+        let run_dry = |this: &mut Self, op: Op| -> Result<u32, Issue> {
+            match this.w.trial_check(op, broken) {
+                Ok(true) => Err(Issue::LinePath { line: id }),
+                Ok(false) => Ok(0),
+                Err(mut v) => Err(v.swap_remove(0)),
+            }
+        };
+        // (an exact line whose stored stops no longer route is refused, the edit undone)
+        let commit = |this: &mut Self, op: Op, free: bool| -> Result<u32, Issue> {
+            let r = if free { this.run_free(op, false) } else { this.run(op) };
+            if r == 0 && broken(&this.w) {
                 let _ = this.step(false);
                 this.w.clear_redo();
                 return Err(Issue::LinePath { line: id });
             }
             Ok(r)
         };
-        let run_dry = |this: &mut Self, op: Op| -> Result<u32, Issue> {
-            match this.w.trial_check(op, |w| {
-                w.net.line_ok(id) && w.net.line_exact[id as usize] && w.net.line_broken[id as usize]
-            }) {
-                Ok(true) => Err(Issue::LinePath { line: id }),
-                Ok(false) => Ok(0),
-                Err(mut v) => Err(v.swap_remove(0)),
-            }
+        // (a crossover with no room refuses the edit only of a line that closed its cycle before, or a new one)
+        let refuse_room = enabled && (!self.w.net.line_ok(id) || self.line_cycle_closes(id));
+        let old_xos = if enabled && self.w.net.line_ok(id) { self.shares_turnback_crossovers(id) } else { vec![] };
+        let base_inv = if enabled { self.w.sketch_with_shares(base_op.clone()).ok() } else { None };
+        let Some(base_inv) = base_inv else {
+            return if dry_run { run_dry(self, base_op) } else { commit(self, base_op, had_pre) };
         };
-        if !needs_lay && !needs_clean {
-            return if dry_run {
-                run_dry(self, base_op)
-            } else {
-                let r = if had_pre { self.run_free(base_op, false) } else { self.run(base_op) };
-                guard_exact(self, r)
-            };
-        }
-        let Ok(base_inv) = self.w.sketch_with_shares(base_op.clone()) else {
-            return if dry_run {
-                run_dry(self, base_op)
-            } else {
-                let r = self.run(base_op);
-                guard_exact(self, r)
-            };
-        };
-        let mut sketched = vec![base_inv];
-        let mut extra_ops: Vec<Op> = vec![];
-        let mut alloc_nodes: Vec<u32> = vec![];
-        let mut alloc_edges: Vec<u32> = vec![];
-        let mut placed: Vec<((u32, u32), TurnbackRecord)> = vec![];
-        let mut no_room_station: Option<u32> = None;
-        if needs_clean {
-            self.sketch_cleanup_turnbacks(&old_xos, Some((id, &kept_xos)), &mut sketched, &mut extra_ops);
-        }
-        if needs_lay || needs_clean {
-            let shares = self.w.net.line_shares(id);
-            for &share in &shares {
-                // T-5049: snapshot `turnback_needs` before laying any crossover on `share` so setting one terminus's
-                // stub to `way = 3` cannot shift `back_path` to a different quad pair before the other terminus is laid.
-                let initial_needs = self.turnback_needs(share);
-                let share_exact = self.w.net.line_exact[share as usize];
-                let share_ones = self.w.net.line_ones(share).to_vec();
-                let share_plats = self.w.net.line_plats(share).to_vec();
-                let mut facing_opened: Vec<(u32, u32, usize)> = vec![];
-                for mut need in initial_needs {
-                    if let Some((ae, _)) = self.w.net.anchor_of(need.station) {
-                        need.edge = ae;
-                    } else if !self.w.net.edge_ok(need.edge)
-                        || (self.w.net.edge_a[need.edge as usize] != need.station && self.w.net.edge_b[need.edge as usize] != need.station)
-                    {
-                        if let Some(live) = self.turnback_needs(share).into_iter().find(|n| n.station == need.station) {
-                            need.edge = live.edge;
-                        }
-                    }
-                    let cap = self.terminal_scissors_cap(&need);
-                    let multi_line = !need.is_terminal && self.other_line_turns_on(&need, &shares);
-                    let allow_facing = !share_exact
-                        && !multi_line
-                        && !share_ones.iter().any(|x| x.0 == need.station)
-                        && !share_plats.iter().any(|x| x.0 == need.station);
-                    let mut has_primary = false;
-                    if let Some(existing) = self.resolve_existing_turnback(&need, allow_facing, cap) {
-                        has_primary = true;
-                        match existing {
-                            ExistingTurnback::ArrivalXo { way_pieces, facing, .. } => {
-                                let way_ops = self.two_way_ops(&way_pieces);
-                                if !way_ops.is_empty() {
-                                    if let Ok(inv) = self.sketch_turnback_for_shares(way_ops.clone(), &shares) {
-                                        sketched.push(inv);
-                                        extra_ops.extend(way_ops);
-                                    }
-                                }
-                                if facing {
-                                    let cur_edge = self.w.net.anchor_of(need.station).map_or(need.edge, |(ae, _)| ae);
-                                    facing_opened.push((need.station, cur_edge, need.slot_out));
-                                }
-                            }
-                            ExistingTurnback::PhysicalTail => {}
-                            ExistingTurnback::FarXo { way_pieces, .. } => {
-                                let way_ops = self.two_way_ops(&way_pieces);
-                                if !way_ops.is_empty() {
-                                    if let Ok(inv) = self.sketch_turnback_for_shares(way_ops.clone(), &shares) {
-                                        sketched.push(inv);
-                                        extra_ops.extend(way_ops);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if !has_primary {
-                        match self.plan_turnback_ops(&need, false, false, cap) {
-                            Some(pt) => match self.sketch_turnback_for_shares(pt.ops.clone(), &shares) {
-                                Ok(inv) => {
-                                    sketched.push(inv);
-                                    extra_ops.extend(pt.ops);
-                                    alloc_nodes.extend(pt.nodes);
-                                    alloc_edges.extend(pt.edges);
-                                    placed.push((pt.key, pt.record));
-                                }
-                                Err(_) => {
-                                    self.release(&pt.nodes, &pt.edges);
-                                }
-                            },
-                            None => {
-                                // T-5049 / T-4863 / T-5208: refuse only when neither arrival side nor far side fits
-                                // (even aggressively), no physical turn exists already on `slot_in`, no distant
-                                // turnback exists farther down the track, and this terminus was not already unfixed.
-                                let already_two_way = self.w.net.edge_ok(need.edge)
-                                    && self.w.net.slot_ways(need.edge).get(need.slot_in).copied() == Some(3);
-                                if !already_two_way
-                                    && !old_unfixed.contains(&need.station)
-                                    && !self.has_distant_turnback(&need)
-                                    && no_room_station.is_none()
-                                {
-                                    no_room_station = Some(need.station);
-                                }
-                            }
-                        }
-                    }
-                    // T-5049 / T-5294: Terminal upgrade or multi-line terminus lays the 2nd (facing) crossover on the
-                    // arrival side so the paired directional track is usable instead of crowding onto one stub.
-                    if need.is_terminal || multi_line {
-                        let mut need2 = need;
-                        if let Some((ae, _)) = self.w.net.anchor_of(need2.station) {
-                            need2.edge = ae;
-                        } else if !self.w.net.edge_ok(need2.edge)
-                            || (self.w.net.edge_a[need2.edge as usize] != need2.station
-                                && self.w.net.edge_b[need2.edge as usize] != need2.station)
-                        {
-                            let p = &self.w.net.node_ports[need2.station as usize];
-                            if let Some(ne) = (0..p.n as usize)
-                                .map(|j| p.end[j] >> 1)
-                                .find(|&e| self.w.net.edge_ok(e) && self.w.net.edge_tracks[e as usize] >= 2)
-                            {
-                                need2.edge = ne;
-                            }
-                        }
-                        if let Some(pt2) = self.plan_turnback_ops(&need2, true, false, cap) {
-                            match self.sketch_turnback_for_shares(pt2.ops.clone(), &shares) {
-                                Ok(inv) => {
-                                    sketched.push(inv);
-                                    extra_ops.extend(pt2.ops);
-                                    alloc_nodes.extend(pt2.nodes);
-                                    alloc_edges.extend(pt2.edges);
-                                    placed.push((pt2.key, pt2.record));
-                                    if multi_line {
-                                        let cur_edge = self.w.net.anchor_of(need2.station).map_or(need2.edge, |(ae, _)| ae);
-                                        facing_opened.push((need2.station, cur_edge, need2.slot_out));
-                                    }
-                                }
-                                Err(_) => {
-                                    self.release(&pt2.nodes, &pt2.edges);
-                                }
-                            }
-                        }
-                    }
-                }
-                // Re-route `share` so trains physically run over its turnback crossovers!
-                let rr_ops = self.reroute_share_real_loop(share, &facing_opened);
-                if !rr_ops.is_empty() {
-                    if let Ok(inv) = self.w.sketch(Op::Batch(rr_ops.clone()), false) {
-                        sketched.push(inv);
-                        extra_ops.extend(rr_ops);
-                    }
-                }
+        let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
+        let mut no_room = None;
+        for share in self.w.net.line_shares(id) {
+            if let Err(stops) = self.lay_line(share, false, MidRun::UntilClosed, refuse_room, &mut laid) {
+                no_room = no_room.or(Some(stops));
             }
         }
-        for inv in sketched.into_iter().rev() {
-            self.w.unsketch(inv);
+        self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
+        self.unsketch_laid(&mut laid);
+        if let Some((from, to)) = no_room {
+            self.release(&laid.nodes, &laid.edges);
+            return Err(Issue::NoRoomForCrossovers { line: id, from, to });
         }
-        if let Some(st) = no_room_station {
-            self.release(&alloc_nodes, &alloc_edges);
-            return Err(Issue::NoRoomForCrossovers { line: id, from: st, to: st });
-        }
-        if extra_ops.is_empty() {
-            return if dry_run {
-                run_dry(self, base_op)
-            } else {
-                let r = self.run(base_op);
-                guard_exact(self, r)
-            };
+        if laid.ops.is_empty() {
+            return if dry_run { run_dry(self, base_op) } else { commit(self, base_op, had_pre) };
         }
         let mut all = base_ops;
-        all.extend(extra_ops);
+        all.extend(laid.ops);
         if dry_run {
             let res = run_dry(self, Op::Batch(all));
-            self.release(&alloc_nodes, &alloc_edges);
-            return match res {
-                Ok(0) => Ok(0),
-                _ => run_dry(self, base_op),
-            };
+            self.release(&laid.nodes, &laid.edges);
+            return if res == Ok(0) { res } else { run_dry(self, base_op) };
         }
-        // Never charge construction for blueprint turnback splits/rejoins on constructed track (same rule as `run_answered`).
-        let r = self.run_free(Op::Batch(all), false);
-        if r != 0 {
-            self.release(&alloc_nodes, &alloc_edges);
-            let r2 = self.run(base_op);
-            return guard_exact(self, r2);
+        // (blueprint turnback splits and rejoins on constructed track are never charged, as `run_answered`)
+        match commit(self, Op::Batch(all), true) {
+            Ok(0) => {
+                self.placed_turnbacks.extend(laid.placed);
+                Ok(0)
+            }
+            res => {
+                self.release(&laid.nodes, &laid.edges);
+                if res.is_err() {
+                    return res;
+                }
+                commit(self, base_op, false)
+            }
         }
-        if self.w.net.line_ok(id) && self.w.net.line_exact[id as usize] && self.w.net.line_broken[id as usize] {
-            let _ = self.step(false);
-            self.w.clear_redo();
-            self.release(&alloc_nodes, &alloc_edges);
-            return Err(Issue::LinePath { line: id });
-        }
-        for (k, rec) in placed {
-            self.placed_turnbacks.insert(k, rec);
-        }
-        Ok(r)
     }
 
     /// T-4798: run `remove_line` for a rail/tram line, removing any blueprint turnback crossovers left unused by it.
@@ -3574,7 +2102,7 @@ impl TrackApi {
         };
         let mut sketched = vec![base_inv];
         let mut extra_ops: Vec<Op> = vec![];
-        self.sketch_cleanup_turnbacks(&old_xos, None, &mut sketched, &mut extra_ops);
+        self.sketch_cleanup_turnbacks(&old_xos, &mut sketched, &mut extra_ops);
         for inv in sketched.into_iter().rev() {
             self.w.unsketch(inv);
         }
@@ -3659,19 +2187,18 @@ impl TrackApi {
             let recs = &net.edge_recs[e_stub as usize];
             let Some(slot_used) = recs.slot_of(path_key(p_arr)).map(|s| s as usize) else { continue };
             let Some((arr_s, arr_fwd)) = arrival_side(net, station, e_stub, path_dir(p_arr)) else { continue };
-            let ways = net.slot_ways(e_stub);
             let partner_slot = recs.recs()[slot_used]
                 .partner
                 .and_then(|pk| recs.slot_of(pk))
                 .map(|s| s as usize);
             let mut best: Option<(usize, crate::track::compile::TrackId, (u32, u32, u32, [usize; 2]), (u32, u32, u32, [usize; 2]))> = None;
-            for s in 0..ways.len() {
-                if s == slot_used || ways[s] != 3 {
+            for s in 0..recs.n() as usize {
+                if s == slot_used {
                     continue;
                 }
                 let key_alt = recs.recs()[s].key;
                 let Some(t_alt) = net.piece_tracks(e_stub).find(|&t| net.track(t).key == key_alt) else { continue };
-                if net.platform_on(station, t_alt).is_none() {
+                if !slot_has_platform(net, station, e_stub, s, false) {
                     continue;
                 }
                 let Some(xo_trail) = crossover_on_side_info_net(net, station, e_stub, arr_s, arr_fwd, [slot_used, s], Some(false)) else {
@@ -3769,207 +2296,54 @@ impl TrackApi {
         out
     }
 
-    /// T-5049, T-5350: when `upgrades::TERMINAL` is turned on at `stations`, lay the opposing (facing) crossover leg
-    /// of the two-way (scissors) crossover for any open rail/tram line already terminating there (built on built
-    /// station+track, blueprint on blueprint, degrading cleanly if room only allows one leg); when turned off, clean up
-    /// any unused blueprint facing crossovers.
-    pub(super) fn plan_terminal_scissors_ops(
-        &mut self,
-        base_ops: &[Op],
-        stations: &[u32],
-        on: bool,
-    ) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<((u32, u32), TurnbackRecord)>) {
-        let mut extra_ops: Vec<Op> = vec![];
-        let mut alloc_nodes: Vec<u32> = vec![];
-        let mut alloc_edges: Vec<u32> = vec![];
-        let mut placed: Vec<((u32, u32), TurnbackRecord)> = vec![];
-        if !self.turnbacks_enabled() || base_ops.is_empty() {
-            return (extra_ops, alloc_nodes, alloc_edges, placed);
+    /// T-5049, T-5350: when `upgrades::TERMINAL` is turned on at `stations`, lay both legs of the arrival-side scissors
+    /// for every open rail/tram line terminating there (built on built station and track, blueprint on blueprint,
+    /// degrading cleanly if room allows one leg only); when turned off, clean up the blueprint ones no line uses.
+    pub(super) fn plan_terminal_scissors_ops(&mut self, base_ops: &[Op], stations: &[u32], on: bool) -> (Vec<Op>, Vec<u32>, Vec<u32>, Vec<((u32, u32), TurnbackRecord)>) {
+        let lines: Vec<u32> = self.rail_lines().filter(|&l| self.line_turns(l).iter().any(|n| stations.contains(&n.station))).collect();
+        if !self.turnbacks_enabled() || base_ops.is_empty() || lines.is_empty() {
+            return (vec![], vec![], vec![], vec![]);
         }
-        if !on {
-            let mut old_xos: Vec<u32> = vec![];
-            for l in 0..self.w.net.line_count() as u32 {
-                if !self.w.net.line_ok(l) || self.w.net.is_bus(l) || self.w.net.is_ferry(l) {
-                    continue;
-                }
-                for need in self.turnback_needs(l) {
-                    if !stations.contains(&need.station) {
-                        continue;
-                    }
-                    for (e, s, fwd, slots) in self.turnback_sides(&need) {
-                        if let Some(xo) = self.crossover_on_side_dir(need.station, e, s, fwd, slots, Some(true)) {
-                            if self.is_blueprint_turnback(xo) && !old_xos.contains(&xo) {
-                                old_xos.push(xo);
-                            }
-                        }
-                    }
-                }
-            }
-            if old_xos.is_empty() {
-                return (extra_ops, alloc_nodes, alloc_edges, placed);
-            }
-            let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.to_vec()) };
-            let Ok(base_inv) = self.w.sketch(base_op, false) else {
-                return (extra_ops, alloc_nodes, alloc_edges, placed);
-            };
-            let mut sketched: Vec<Op> = vec![base_inv];
-            self.sketch_cleanup_turnbacks(&old_xos, None, &mut sketched, &mut extra_ops);
-            for inv in sketched.into_iter().rev() {
-                self.w.unsketch(inv);
-            }
-            return (extra_ops, alloc_nodes, alloc_edges, placed);
-        }
-        let line_ids: Vec<u32> = (0..self.w.net.line_count() as u32)
-            .filter(|&l| self.w.net.line_ok(l) && !self.w.net.is_bus(l) && !self.w.net.is_ferry(l))
-            .collect();
-        let has_cand = line_ids.iter().any(|&l| {
-            self.turnback_needs(l).into_iter().any(|n| stations.contains(&n.station))
-        });
-        if !has_cand {
-            return (extra_ops, alloc_nodes, alloc_edges, placed);
-        }
+        let old_xos: Vec<u32> = lines.iter().flat_map(|&l| self.line_crossovers(l)).filter(|&x| self.is_blueprint_turnback(x)).collect();
         let base_op = if base_ops.len() == 1 { base_ops[0].clone() } else { Op::Batch(base_ops.to_vec()) };
-        let Ok(base_inv) = self.w.sketch(base_op, false) else {
-            return (extra_ops, alloc_nodes, alloc_edges, placed);
-        };
-        let mut sketched: Vec<Op> = vec![base_inv];
-        for l in line_ids {
-            let needs: Vec<TurnNeed> = self
-                .turnback_needs(l)
-                .into_iter()
-                .filter(|n| stations.contains(&n.station))
-                .collect();
-            if needs.is_empty() {
-                continue;
+        let Ok(base_inv) = self.w.sketch(base_op, false) else { return (vec![], vec![], vec![], vec![]) };
+        let mut laid = Laid { sketched: vec![base_inv], ..Laid::default() };
+        if on {
+            for l in lines {
+                let built = self.line_turns(l).iter().filter(|n| stations.contains(&n.station)).all(|n| self.w.net.station_built(n.station));
+                self.ensure_terminal_scissors(l, built, &mut laid);
+                self.sketch_cycle_runs(l, false, &mut laid);
             }
-            let shares = self.w.net.line_shares(l);
-            let mut laid_primary = false;
-            for mut need in needs {
-                let st_built = self.w.net.station_built(need.station);
-                if let Some((ae, _)) = self.w.net.anchor_of(need.station) {
-                    need.edge = ae;
-                } else if !self.w.net.edge_ok(need.edge)
-                    || (self.w.net.edge_a[need.edge as usize] != need.station
-                        && self.w.net.edge_b[need.edge as usize] != need.station)
-                {
-                    if let Some(live) = self.turnback_needs(l).into_iter().find(|n| n.station == need.station) {
-                        need.edge = live.edge;
-                    }
-                }
-                let cap = self.terminal_scissors_cap(&need);
-                let sides = self.turnback_sides(&need);
-                let has_arr_primary = !sides.is_empty() && {
-                    let (e0, s0, fwd0, slots0) = sides[0];
-                    self.crossover_on_side_dir(need.station, e0, s0, fwd0, slots0, Some(false)).is_some()
-                };
-                if !has_arr_primary && !self.has_physical_tail_turn(&need) && self.existing_far_tail_crossover(&need).is_none() {
-                    if let Some(pt) = self.plan_turnback_ops(&need, false, st_built, cap) {
-                        match self.sketch_turnback_for_shares(pt.ops.clone(), &shares) {
-                            Ok(inv) => {
-                                sketched.push(inv);
-                                extra_ops.extend(pt.ops);
-                                alloc_nodes.extend(pt.nodes);
-                                alloc_edges.extend(pt.edges);
-                                placed.push((pt.key, pt.record));
-                                laid_primary = true;
-                            }
-                            Err(_) => self.release(&pt.nodes, &pt.edges),
-                        }
-                    }
-                }
-                let mut need2 = need;
-                if let Some((ae, _)) = self.w.net.anchor_of(need2.station) {
-                    need2.edge = ae;
-                } else if !self.w.net.edge_ok(need2.edge)
-                    || (self.w.net.edge_a[need2.edge as usize] != need2.station
-                        && self.w.net.edge_b[need2.edge as usize] != need2.station)
-                {
-                    let p = &self.w.net.node_ports[need2.station as usize];
-                    if let Some(ne) = (0..p.n as usize)
-                        .map(|j| p.end[j] >> 1)
-                        .find(|&e| self.w.net.edge_ok(e) && self.w.net.edge_tracks[e as usize] >= 2)
-                    {
-                        need2.edge = ne;
-                    }
-                }
-                if let Some(pt2) = self.plan_turnback_ops(&need2, true, st_built, cap) {
-                    match self.sketch_turnback_for_shares(pt2.ops.clone(), &shares) {
-                        Ok(inv) => {
-                            sketched.push(inv);
-                            extra_ops.extend(pt2.ops);
-                            alloc_nodes.extend(pt2.nodes);
-                            alloc_edges.extend(pt2.edges);
-                            placed.push((pt2.key, pt2.record));
-                        }
-                        Err(_) => self.release(&pt2.nodes, &pt2.edges),
-                    }
-                }
-            }
-            if laid_primary {
-                let rr_ops = self.reroute_share_real_loop(l, &[]);
-                if !rr_ops.is_empty() {
-                    if let Ok(inv) = self.w.sketch(Op::Batch(rr_ops.clone()), false) {
-                        sketched.push(inv);
-                        extra_ops.extend(rr_ops);
-                    }
-                }
-            }
+        } else {
+            self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         }
-        for inv in sketched.into_iter().rev() {
-            self.w.unsketch(inv);
-        }
-        (extra_ops, alloc_nodes, alloc_edges, placed)
+        self.unsketch_laid(&mut laid);
+        (laid.ops, laid.nodes, laid.edges, laid.placed)
     }
 
-    /// T-5049: convert old saves (`level <= save::OLD_TURNBACKS`) free at load by laying built turnback crossovers
-    /// at every open rail/tram terminus or reversal on 2+ tracks that lacks one, and routing lines over them.
+    /// T-5049: convert old saves (`level <= save::OLD_TURNBACKS`) free at load by laying, as built crossovers on built
+    /// track, the turnbacks each open rail/tram line's cheapest cycle needs, and routing the lines over them. A line
+    /// whose crossovers and runs together fail an edit's checks is left as saved.
     pub(super) fn lay_old_turnbacks(&mut self) -> bool {
-        let line_ids: Vec<u32> = (0..self.w.net.line_count() as u32)
-            .filter(|&l| self.w.net.line_ok(l) && !self.w.net.is_bus(l) && !self.w.net.is_ferry(l))
-            .collect();
         let mut changed = false;
-        for l in line_ids {
-            let initial_needs = self.turnback_needs(l);
-            for mut need in initial_needs {
-                if let Some((ae, _)) = self.w.net.anchor_of(need.station) {
-                    need.edge = ae;
-                } else if !self.w.net.edge_ok(need.edge)
-                    || (self.w.net.edge_a[need.edge as usize] != need.station && self.w.net.edge_b[need.edge as usize] != need.station)
-                {
-                    if let Some(live) = self.turnback_needs(l).into_iter().find(|n| n.station == need.station) {
-                        need.edge = live.edge;
-                    }
-                }
-                let cap = self.terminal_scissors_cap(&need);
-                if let Some(pt) = self.plan_turnback_ops(&need, false, true, cap) {
-                    if self.w.sketch(Op::Batch(pt.ops), true).is_ok() {
-                        if !self.w.net.edge_built[pt.key.0 as usize] {
-                            self.w.net.auto_turnbacks.push(pt.key.0);
-                        }
-                        changed = true;
-                    } else {
-                        self.release(&pt.nodes, &pt.edges);
-                    }
-                }
-                if need.is_terminal {
-                    if let Some(need2) = self.turnback_needs(l).into_iter().find(|n| n.station == need.station) {
-                        if let Some(pt2) = self.plan_turnback_ops(&need2, true, true, cap) {
-                            if self.w.sketch(Op::Batch(pt2.ops), true).is_ok() {
-                                if !self.w.net.edge_built[pt2.key.0 as usize] {
-                                    self.w.net.auto_turnbacks.push(pt2.key.0);
-                                }
-                                changed = true;
-                            } else {
-                                self.release(&pt2.nodes, &pt2.edges);
-                            }
-                        }
-                    }
+        for l in self.rail_lines().collect::<Vec<u32>>() {
+            let mut laid = Laid::default();
+            let _ = self.lay_line(l, true, MidRun::Never, false, &mut laid);
+            if laid.ops.is_empty() {
+                continue;
+            }
+            // (each is sketched unchecked while the next is searched for; the whole line is checked here once)
+            self.unsketch_laid(&mut laid);
+            if self.w.sketch(Op::Batch(laid.ops.clone()), true).is_err() {
+                self.release(&laid.nodes, &laid.edges);
+                continue;
+            }
+            for &x in &laid.singles {
+                if self.w.net.edge_ok(x) && !self.w.net.edge_built[x as usize] {
+                    self.w.net.auto_turnbacks.push(x);
                 }
             }
-            let rr_ops = self.reroute_share_real_loop(l, &[]);
-            if !rr_ops.is_empty() && self.w.sketch(Op::Batch(rr_ops), false).is_ok() {
-                changed = true;
-            }
+            changed = true;
         }
         changed
     }
@@ -3987,6 +2361,8 @@ pub(super) struct CrossoverSpec {
     pub keys: [u8; 2],
     /// Single track way: 1 (a->b, the run's direction) or 3 (two-way when both runs share the same crossover).
     pub way: u8,
+    /// A turnback: a train reverses through it at a stop.
+    pub turn: bool,
 }
 
 /// T-3975: the line edit paired with a pending crossover offer.
@@ -4024,8 +2400,6 @@ pub(super) struct CrossoverOffer {
     pub price: f64,
     pub previews: Vec<Vec<Pi>>,
     pub specs: Vec<CrossoverSpec>,
-    /// T-5049: virtual partway turnbacks needed so the relaxed route's switchback works without teleports.
-    pub turnbacks: Vec<TurnNeed>,
     pub edit: PendingLineEdit,
     /// T-5140: prerequisite flexible track-way ops committed before laying crossovers and applying `edit`.
     pub pre_ops: Vec<Op>,
@@ -4038,121 +2412,6 @@ pub(super) enum PlacerOutcome {
     Offer,
     NoRoom { from: u32, to: u32 },
     Unreachable,
-}
-
-struct PlacerNeed {
-    from_stop: u32,
-    to_stop: u32,
-    hop_path: Vec<PathEntry>,
-    vh: VirtualHop,
-    two_way: bool,
-}
-
-/// Candidate stretch `(orig_piece, (w0, w1), from_key, to_key, dir)` collected by walking back along a relaxed hop path
-/// from the virtual hop toward the hop's previous stop (`from_stop`).
-struct BackCand {
-    piece: u32,
-    window: (f64, f64),
-    from_key: u8,
-    to_key: u8,
-    dir: u32,
-}
-
-/// Walk back along `need.hop_path` from `need.vh.at - 1` to `0` (previous stop), then forward from `need.vh.at`
-/// toward `to_stop`, collecting every stretch on a 2+ track piece that carries both the incoming and outgoing tracks
-/// (open to `line`). Relaxed Dijkstra can place a virtual hop on an early short stub (e.g. beside an existing
-/// crossover host) when the real room lies farther along the hop.
-fn back_walk_candidates(net: &Network, need: &PlacerNeed, line: Option<u32>) -> Vec<BackCand> {
-    let mut out = vec![];
-    if need.vh.at == 0 || need.vh.at > need.hop_path.len() {
-        return out;
-    }
-    let mut cur_to_key = need.vh.to_key;
-    for j in (0..need.vh.at).rev() {
-        let entry_from = need.hop_path[j];
-        let e = path_edge(entry_from);
-        let dir = path_dir(entry_from);
-        let from_key = path_key(entry_from);
-        if net.edge_ok(e) && net.edge_tracks[e as usize] >= 2 && from_key != cur_to_key && !is_crossover_host(net, e) {
-            let to_entry = with_part(entry(e, cur_to_key, dir), path_part(entry_from));
-            if net.track_of(to_entry).is_some() && net.open_to(to_entry, line) {
-                let win = net.path_window(entry_from).unwrap_or((0.0, net.edge_len[e as usize]));
-                out.push(BackCand { piece: e, window: win, from_key, to_key: cur_to_key, dir });
-            }
-        }
-        if j == 0 {
-            break;
-        }
-        let prev_from = need.hop_path[j - 1];
-        let pe = path_edge(prev_from);
-        let pdir = path_dir(prev_from);
-        let pkey = path_key(prev_from);
-        if pe == e && pdir == dir && pkey == from_key {
-            // Same piece, earlier part across an anchor cut: `cur_to_key` carries straight back.
-            continue;
-        }
-        if pe == e && pdir == dir && path_part(prev_from) == path_part(entry_from) {
-            // Another virtual hop immediately before this one: stop walking past it.
-            break;
-        }
-        // Crossed a node from `prev_from` on `pe` to `entry_from` on `e`: find the track on `pe` feeding `cur_to_key`.
-        if !net.edge_ok(pe) || net.edge_tracks[pe as usize] < 2 {
-            break;
-        }
-        let want_bit = if pdir == 0 { WAY_AB } else { WAY_BA };
-        let cur_to_entry = with_part(entry(e, cur_to_key, dir), path_part(entry_from));
-        let found = net.piece_tracks(pe).find_map(|t| {
-            let tr = net.track(t);
-            if tr.key == pkey || tr.way & want_bit == 0 {
-                return None;
-            }
-            let cand_entry = with_part(net.track_entry(t, pdir), path_part(prev_from));
-            (net.open_to(cand_entry, line) && net.move_ok(cand_entry, cur_to_entry)).then_some(tr.key)
-        });
-        match found {
-            Some(k) => cur_to_key = k,
-            None => break,
-        }
-    }
-    let mut cur_from_key = need.vh.from_key;
-    for j in need.vh.at..need.hop_path.len().saturating_sub(1) {
-        let entry_to = need.hop_path[j];
-        let next_to = need.hop_path[j + 1];
-        let (e, dir, to_key) = (path_edge(entry_to), path_dir(entry_to), path_key(entry_to));
-        let (ne, ndir, nkey) = (path_edge(next_to), path_dir(next_to), path_key(next_to));
-        if ne == e && ndir == dir && path_part(next_to) == path_part(entry_to) {
-            // Another virtual hop immediately after this one: stop walking past it.
-            break;
-        }
-        if !(ne == e && ndir == dir && nkey == to_key) {
-            // Crossed a node from `entry_to` on `e` to `next_to` on `ne`: find the track on `ne` fed by `cur_from_key`.
-            if !net.edge_ok(ne) || net.edge_tracks[ne as usize] < 2 {
-                break;
-            }
-            let want_bit = if ndir == 0 { WAY_AB } else { WAY_BA };
-            let cur_from_entry = with_part(entry(e, cur_from_key, dir), path_part(entry_to));
-            let found = net.piece_tracks(ne).find_map(|t| {
-                let tr = net.track(t);
-                if tr.key == nkey || tr.way & want_bit == 0 {
-                    return None;
-                }
-                let cand_entry = with_part(net.track_entry(t, ndir), path_part(next_to));
-                (net.open_to(cand_entry, line) && net.move_ok(cur_from_entry, cand_entry)).then_some(tr.key)
-            });
-            match found {
-                Some(k) => cur_from_key = k,
-                None => break,
-            }
-        }
-        if net.edge_ok(ne) && net.edge_tracks[ne as usize] >= 2 && cur_from_key != nkey && !is_crossover_host(net, ne) {
-            let from_entry = with_part(entry(ne, cur_from_key, ndir), path_part(next_to));
-            if net.track_of(from_entry).is_some() && net.open_to(from_entry, line) {
-                let win = net.path_window(next_to).unwrap_or((0.0, net.edge_len[ne as usize]));
-                out.push(BackCand { piece: ne, window: win, from_key: cur_from_key, to_key: nkey, dir: ndir });
-            }
-        }
-    }
-    out
 }
 
 /// Find the live 2+ track piece containing `spec.ends` with `spec.keys`, returning `(edge, [s0, s1], [slot0, slot1])`.
@@ -4214,8 +2473,7 @@ pub(super) fn relaxed_insert_stops(net: &Network, old: &[u32], station: u32, rul
     best.map(|b| b.2)
 }
 
-/// T-5394: single source of truth for the runs that both `plan_crossovers_for_edit` (relaxed planning) and
-/// `build_pending_line` (strict verification) route for a `PendingLineEdit`.
+/// T-5394: the runs `build_pending_line` routes for a `PendingLineEdit`.
 enum PendingRuns<'a> {
     Exact {
         fwd: &'a [crate::track::net::ExactStop],
@@ -4223,7 +2481,6 @@ enum PendingRuns<'a> {
     },
     Standard {
         fwd: &'a [u32],
-        back: Option<Vec<u32>>,
     },
 }
 
@@ -4241,20 +2498,9 @@ impl<'a> PendingRuns<'a> {
                         back: back_needed.then_some(data.exact_stops[1].as_slice()),
                     };
                 }
-                let back = (!(closed(&data.stops) && data.one_way)).then(|| data.stops.iter().rev().copied().collect());
-                Self::Standard { fwd: &data.stops, back }
+                Self::Standard { fwd: &data.stops }
             }
-            PendingLineEdit::Via { data, .. } | PendingLineEdit::Detour { data, .. } => {
-                let back = (!(closed(&data.stops) && data.one_way)).then(|| data.stops.iter().rev().copied().collect());
-                Self::Standard { fwd: &data.stops, back }
-            }
-        }
-    }
-
-    fn has_two_fwd_stops(&self) -> bool {
-        match self {
-            Self::Exact { fwd, .. } => fwd.len() >= 2,
-            Self::Standard { fwd, .. } => fwd.len() >= 2,
+            PendingLineEdit::Via { data, .. } | PendingLineEdit::Detour { data, .. } => Self::Standard { fwd: &data.stops },
         }
     }
 
@@ -4265,7 +2511,7 @@ impl<'a> PendingRuns<'a> {
                 let back_nodes: Vec<u32> = back.unwrap_or(&[]).iter().map(|s| s.node).collect();
                 net.stops_tram(&fwd_nodes) || net.stops_tram(&back_nodes)
             }
-            Self::Standard { fwd, .. } => net.stops_tram(fwd),
+            Self::Standard { fwd } => net.stops_tram(fwd),
         }
     }
 }
@@ -4304,9 +2550,23 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                 };
                 return Some((*id, d, extra));
             } else {
-                let (stops, path) = edited_stops(net, &d.stops, d.keeps_order(), d.rules(*id))?;
+                let pick_ok = |d: &LineData| {
+                    pick.map_or(true, |(st, side, pl)| d.path.is_empty() || super::platforms::stops_at_pick(net, *id, d, st, side, pl))
+                        && req_side.map_or(true, |(st, side)| d.path.is_empty() || super::platforms::stops_at_side(net, *id, d, st, side))
+                };
+                let (stops, path, cy_back) = match edited_stops(net, &d.stops, d.keeps_order(), d.rules(*id)) {
+                    Some((s, p)) if {
+                        let mut t = d.clone();
+                        (t.stops, t.path) = (s.clone(), p.clone());
+                        pick_ok(&t) && ((pick.is_none() && req_side.is_none()) || net.check_route_with(*id, &s, &p, t.one_way, t.rules(*id), &t.picks).is_ok())
+                    } => (s, p, None),
+                    _ => {
+                        let (path, back) = CycleInput::route_edit(net, *id, &d)?;
+                        (d.stops.clone(), path, back)
+                    }
+                };
                 (d.stops, d.path) = (stops, path);
-                if !super::lines::settle_stops_locked(net, *id, &mut d, *force, req_side.map(|(st, _)| st)) {
+                if cy_back.is_none() && !super::lines::settle_stops_locked(net, *id, &mut d, *force, req_side.map(|(st, _)| st)) {
                     return None;
                 }
                 if let Some((st, side, pl)) = *pick {
@@ -4322,12 +2582,16 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
                 if d.exact {
                     d.exact_stops = net.derive_exact_stops_for_data(*id, &d);
                 }
+                if d.exact && !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_exact, &d.exact_stops) {
+                    return None;
+                }
+                let extra = if let Some(b) = cy_back {
+                    Some(Op::Back { id: *id, back: Some(b) })
+                } else {
+                    drop_back.then_some(Op::Back { id: *id, back: None })
+                };
+                return Some((*id, d, extra));
             }
-            if d.exact && !*allow_dup && crate::track::net::exact_stops_has_new_dup(net, &old_exact, &d.exact_stops) {
-                return None;
-            }
-            let extra = drop_back.then_some(Op::Back { id: *id, back: None });
-            Some((*id, d, extra))
         }
         PendingLineEdit::Via { id, data, via, xy } => {
             let mut d = data.clone();
@@ -4405,452 +2669,45 @@ fn build_pending_line(net: &Network, edit: &PendingLineEdit) -> Option<(u32, Lin
     }
 }
 
-/// Merge opposite-direction crossover needs on the same piece/part/tracks into one two-way crossover (`05-sim.md` 5).
-fn merge_placer_needs(fwd_needs: Vec<PlacerNeed>, rev_needs: Vec<PlacerNeed>) -> Vec<PlacerNeed> {
-    let mut merged: Vec<PlacerNeed> = vec![];
-    for n in fwd_needs {
-        if !merged.iter().any(|m| {
-            m.vh.piece == n.vh.piece
-                && m.vh.part == n.vh.part
-                && m.vh.dir == n.vh.dir
-                && m.vh.from_key == n.vh.from_key
-                && m.vh.to_key == n.vh.to_key
-        }) {
-            merged.push(n);
-        }
+impl CrossoverOffer {
+    /// Whether every crossover it lays is a turnback.
+    pub(super) fn turns_only(&self) -> bool {
+        !self.specs.is_empty() && self.specs.iter().all(|s| s.turn)
     }
-    for rn in rev_needs {
-        if let Some(m) = merged.iter_mut().find(|m| {
-            m.vh.piece == rn.vh.piece
-                && m.vh.part == rn.vh.part
-                && m.vh.dir == 1 - rn.vh.dir
-                && m.vh.from_key == rn.vh.to_key
-                && m.vh.to_key == rn.vh.from_key
-        }) {
-            m.two_way = true;
-        } else if !merged.iter().any(|m| {
-            m.vh.piece == rn.vh.piece
-                && m.vh.part == rn.vh.part
-                && m.vh.dir == rn.vh.dir
-                && m.vh.from_key == rn.vh.from_key
-                && m.vh.to_key == rn.vh.to_key
-        }) {
-            merged.push(rn);
-        }
-    }
-    merged
-}
-
-/// For a waypoint on the crossover's piece, place the crossover strictly before the waypoint (when entering its
-/// track) or strictly after it (when leaving its track / partner track on the return run) so the split node
-/// never sits on the waypoint's coordinates and `build_pending_line` relocates it onto the right half.
-fn clamp_cands_for_via(net: &Network, v: crate::track::vias::Via, cands: &mut [Vec<BackCand>]) {
-    let partner_key = net.edge_ok(v.piece).then(|| {
-        let recs = &net.edge_recs[v.piece as usize];
-        let s = recs.slot_of(v.key)? as usize;
-        recs.recs().get(s)?.partner
-    }).flatten();
-    for cs in cands {
-        for c in cs.iter_mut() {
-            if c.piece != v.piece {
-                continue;
-            }
-            let vs = v.s as f64;
-            let hits_to = c.to_key == v.key || partner_key == Some(c.to_key);
-            let hits_from = c.from_key == v.key || partner_key == Some(c.from_key);
-            if hits_to {
-                if c.dir == 0 && vs > c.window.0 + 1.0 && vs < c.window.1 {
-                    c.window.1 = vs - 1.0;
-                } else if c.dir == 1 && vs > c.window.0 && vs < c.window.1 - 1.0 {
-                    c.window.0 = vs + 1.0;
-                }
-            } else if hits_from {
-                if c.dir == 0 && vs > c.window.0 && vs < c.window.1 - 1.0 {
-                    c.window.0 = vs + 1.0;
-                } else if c.dir == 1 && vs > c.window.0 + 1.0 && vs < c.window.1 {
-                    c.window.1 = vs - 1.0;
-                }
-            }
-        }
-    }
-}
-
-/// Sketched crossover placements kept alive until verification finishes and `unsketch_crossovers` cleans them up.
-struct SketchedCrossovers {
-    sketched: Vec<Op>,
-    alloc_nodes: Vec<u32>,
-    alloc_edges: Vec<u32>,
-    previews: Vec<Vec<Pi>>,
-    specs: Vec<CrossoverSpec>,
-    singles: Vec<u32>,
 }
 
 impl TrackApi {
-    fn unsketch_crossovers(&mut self, sc: SketchedCrossovers) {
-        for inv in sc.sketched.into_iter().rev() {
-            self.w.unsketch(inv);
-        }
-        self.release(&sc.alloc_nodes, &sc.alloc_edges);
-    }
-
-    /// T-5049 / T-5055: gap-budget and sketch planned crossovers on `self.w` without committing; on `NoRoom`,
-    /// unsketches partial work and returns `(from_stop, to_stop)`.
-    fn sketch_planned_needs(&mut self, needs: &[PlacerNeed], cands_per_need: &[Vec<BackCand>]) -> Result<SketchedCrossovers, (u32, u32)> {
-        // Multi-crossover gap budgeting — group needs that share a candidate free span `(orig_piece, span_idx)`
-        // so `k >= 2` crossovers (e.g. triple-track staggered 1-2 / 2-3 / 1-2) share the span at the highest equal speed
-        // instead of the first crossover greedily taking full speed and starving the second.
-        let mut span_budgets: HashMap<(u32, usize), f64> = HashMap::new();
-        {
-            let net = &self.w.net;
-            let mut groups: HashMap<(u32, usize), (usize, f64)> = HashMap::new();
-            for cands in cands_per_need {
-                'cand_loop: for cand in cands {
-                    if !net.edge_ok(cand.piece) {
-                        continue;
-                    }
-                    let recs = &net.edge_recs[cand.piece as usize];
-                    let (Some(sf), Some(st)) = (recs.slot_of(cand.from_key), recs.slot_of(cand.to_key)) else {
-                        continue;
-                    };
-                    let d = (recs.slot_off_m(st as usize) - recs.slot_off_m(sf as usize)).abs();
-                    let least = geom::s_len(d, S_LEAST_V.min(net.v_cap(cand.piece)));
-                    let spans = free_spans(net, cand.piece, None);
-                    let iter: Vec<(usize, (f64, f64))> = if cand.dir == 0 {
-                        spans.into_iter().enumerate().rev().collect()
-                    } else {
-                        spans.into_iter().enumerate().collect()
-                    };
-                    for (si, (fa, fb)) in iter {
-                        let a = fa.max(cand.window.0);
-                        let b = fb.min(cand.window.1);
-                        if b - a >= least {
-                            let entry = groups.entry((cand.piece, si)).or_insert((0, b - a));
-                            entry.0 += 1;
-                            entry.1 = entry.1.min(b - a);
-                            break 'cand_loop;
-                        }
-                    }
-                }
-            }
-            for ((piece, si), (k, avail)) in groups {
-                if k >= 2 {
-                    let budget = (avail - (k as f64 - 1.0) * (BRANCH_CLEAR + 2.0)) / k as f64;
-                    span_budgets.insert((piece, si), budget);
-                }
-            }
-        }
-        let orig_free: HashMap<u32, Vec<(f64, f64)>> = cands_per_need
-            .iter()
-            .flat_map(|cs| cs.iter().map(|c| c.piece))
-            .filter(|&p| self.w.net.edge_ok(p))
-            .map(|p| (p, free_spans(&self.w.net, p, None)))
-            .collect();
-
-        let mut split_pieces: HashMap<u32, Vec<(f64, f64, u32)>> = HashMap::new();
-        let mut sc = SketchedCrossovers {
-            sketched: vec![],
-            alloc_nodes: vec![],
-            alloc_edges: vec![],
-            previews: vec![],
-            specs: vec![],
-            singles: vec![],
-        };
-
-        for (need, cands) in needs.iter().zip(cands_per_need.iter()) {
-            let mut placed = false;
-            for cand in cands {
-                let subs = split_pieces
-                    .entry(cand.piece)
-                    .or_insert_with(|| vec![(0.0, self.w.net.edge_len[cand.piece as usize], cand.piece)])
-                    .clone();
-                let near_hi = cand.dir == 0;
-                let order: Vec<usize> = if near_hi { (0..subs.len()).rev().collect() } else { (0..subs.len()).collect() };
-                for idx in order {
-                    let (sa, sb, sub_e) = subs[idx];
-                    if sb <= cand.window.0 + 1e-6 || sa >= cand.window.1 - 1e-6 || !self.w.net.edge_ok(sub_e) {
-                        continue;
-                    }
-                    let (Some(sf), Some(st)) = (
-                        self.w.net.edge_recs[sub_e as usize].slot_of(cand.from_key),
-                        self.w.net.edge_recs[sub_e as usize].slot_of(cand.to_key),
-                    ) else {
-                        continue;
-                    };
-                    let (sf, st) = (sf as usize, st as usize);
-                    if sf == st {
-                        continue;
-                    }
-                    let local_win = ((cand.window.0 - sa).max(0.0), (cand.window.1 - sa).min(sb - sa));
-                    let want_cap = orig_free.get(&cand.piece).and_then(|spans| {
-                        let (wa, wb) = (sa.max(cand.window.0), sb.min(cand.window.1));
-                        spans.iter().enumerate().find_map(|(si, &(fa, fb))| {
-                            (fb > wa + 1e-6 && fa < wb - 1e-6).then(|| span_budgets.get(&(cand.piece, si)).copied()).flatten()
-                        })
-                    });
-                    let Some([lo, hi]) = self.spot_on_piece_budget(sub_e, local_win, [sf, st], near_hi, None, want_cap) else {
-                        continue;
-                    };
-                    let clicks = if cand.dir == 0 { [lo, hi] } else { [hi, lo] };
-                    let way = if need.two_way { 3 } else { 1 };
-                    let Ok(plan) = self.plan_crossover(sub_e, clicks, [sf, st], way, false) else {
-                        continue;
-                    };
-                    match self.w.sketch(Op::Batch(plan.ops.clone()), false) {
-                        Ok(inv) => {
-                            let l0 = self.w.net.edge_len[plan.halves[0] as usize];
-                            let l1 = self.w.net.edge_len[plan.halves[1] as usize];
-                            let list = split_pieces.get_mut(&cand.piece).unwrap();
-                            list.splice(
-                                idx..=idx,
-                                [
-                                    (sa, sa + l0, plan.halves[0]),
-                                    (sa + l0, sa + l0 + l1, plan.halves[1]),
-                                    (sa + l0 + l1, sb, plan.halves[2]),
-                                ],
-                            );
-                            sc.sketched.push(inv);
-                            sc.alloc_nodes.extend(plan.nodes);
-                            sc.alloc_edges.extend(plan.edges);
-                            sc.previews.push(plan.verts);
-                            sc.specs.push(CrossoverSpec {
-                                ends: [plan.ends[0].1, plan.ends[1].1],
-                                keys: [cand.from_key, cand.to_key],
-                                way,
-                            });
-                            sc.singles.push(plan.single);
-                            placed = true;
-                            break;
-                        }
-                        Err(_) => {
-                            self.release(&plan.nodes, &plan.edges);
-                        }
-                    }
-                }
-                if placed {
-                    break;
-                }
-            }
-            if !placed {
-                let (from, to) = (need.from_stop, need.to_stop);
-                self.unsketch_crossovers(sc);
-                return Err((from, to));
-            }
-        }
-        Ok(sc)
-    }
-
-    /// T-3975 / T-5394: plan crossovers for a failing line edit (`edit`) using relaxed Dijkstra on the exact same runs
-    /// that `build_pending_line` verifies (`PendingRuns::of`), walking back from each virtual hop to the previous stop
-    /// with `spot_on_piece`. Stores `self.crossover_offer` on success.
+    /// T-3975 / T-5415: plan the crossovers a line edit the strict route refused (`edit`) needs: its cheapest cycle with
+    /// candidates (`turns.rs`) over the same runs `build_pending_line` verifies, laid on a sketch, and the edit checked
+    /// on it. Stores `self.crossover_offer` on success.
     pub(super) fn plan_crossovers_for_edit(&mut self, edit: PendingLineEdit) -> PlacerOutcome {
-        let (id, d, via_opt) = match &edit {
-            PendingLineEdit::Line { id, data, .. } => (*id, data, None),
-            PendingLineEdit::Via { id, data, via, .. } => (*id, data, Some(*via)),
-            PendingLineEdit::Detour { id, data, .. } => (*id, data, None),
+        let (id, d, via) = match &edit {
+            PendingLineEdit::Line { id, data, .. } | PendingLineEdit::Detour { id, data, .. } => (*id, data, false),
+            PendingLineEdit::Via { id, data, .. } => (*id, data, true),
         };
-        let (needs, cands_per_need, v_turns) = {
-            let net = &self.w.net;
-            let runs = PendingRuns::of(net, &edit);
-            if d.bus.is_some() || d.ferry.is_some() || !runs.has_two_fwd_stops() {
-                return PlacerOutcome::Unreachable;
-            }
-            let tram = runs.is_tram(net);
-            let mut rules = d.rules(id);
-            if via_opt.is_some() {
-                rules.plats = &[];
-            }
-            let (fwd_hops, rev_hops) = match runs {
-                PendingRuns::Exact { fwd, back } => {
-                    let Ok(fwd_hops) = net.route_exact_hops_relaxed(fwd, rules, tram, crate::track::net::Arrived::None) else {
-                        return PlacerOutcome::Unreachable;
-                    };
-                    let rev_hops = match back {
-                        Some(back_stops) => match net.route_exact_hops_relaxed(back_stops, rules.for_run(1), tram, crate::track::net::Arrived::None) {
-                            Ok(hops) => Some(hops),
-                            Err(_) => return PlacerOutcome::Unreachable,
-                        },
-                        None => None,
-                    };
-                    (fwd_hops, rev_hops)
-                }
-                PendingRuns::Standard { fwd, back } => {
-                    let Ok(fwd_hops) = net.route_hops_relaxed(fwd, rules, tram) else {
-                        return PlacerOutcome::Unreachable;
-                    };
-                    if let Some(v) = via_opt.filter(|v| v.run == 0) {
-                        let target = net.via_target(v.hop_via());
-                        if !fwd_hops.get(v.hop_idx as usize).is_some_and(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
-                            return PlacerOutcome::Unreachable;
-                        }
-                    }
-                    let rev_hops = match back {
-                        Some(ref rev_stops) => {
-                            // T-5049, T-5175: keep `vias` for the return run (`run = 1`) so `hop_vias` plans return crossovers
-                            // for both paired forward waypoints and explicit return-run waypoints (matches `routed_back`).
-                            match net.route_hops_relaxed(rev_stops, rules.for_run(1), tram) {
-                                Ok(hops) => {
-                                    if let Some(v) = via_opt.filter(|v| v.run == 1) {
-                                        let target = net.via_target(v.hop_via());
-                                        if !hops.get(v.hop_idx as usize).is_some_and(|(_, _, p)| p.iter().any(|&e| net.via_hits(target, e))) {
-                                            return PlacerOutcome::Unreachable;
-                                        }
-                                    }
-                                    Some(hops)
-                                }
-                                Err(_) if !closed(fwd) || via_opt.is_some_and(|v| v.run == 1) => return PlacerOutcome::Unreachable,
-                                Err(_) => None,
-                            }
-                        }
-                        None => {
-                            if via_opt.is_some_and(|v| v.run == 1) {
-                                return PlacerOutcome::Unreachable;
-                            }
-                            None
-                        }
-                    };
-                    (fwd_hops, rev_hops)
-                }
-            };
-            let mut v_turns: Vec<TurnNeed> = vec![];
-            let mut push_vturn = |station: u32, arrive: PathEntry, leave: PathEntry| {
-                let e = path_edge(arrive);
-                if e != path_edge(leave) || path_dir(arrive) != 1 - path_dir(leave) || !net.edge_ok(e) || net.edge_tracks[e as usize] < 2 {
-                    return;
-                }
-                if net.turn_ok(arrive, leave) {
-                    return;
-                }
-                let recs = &net.edge_recs[e as usize];
-                let (Some(s_in), Some(s_out)) = (recs.slot_of(path_key(arrive)), recs.slot_of(path_key(leave))) else { return };
-                if s_in == s_out || v_turns.iter().any(|t| t.station == station && t.edge == e) {
-                    return;
-                }
-                let (s_in, s_out) = orient_turn_slots(net, station, e, s_in as usize, s_out as usize);
-                v_turns.push(TurnNeed {
-                    station,
-                    edge: e,
-                    dir_in: path_dir(arrive),
-                    slot_in: s_in,
-                    slot_out: s_out,
-                    is_buffer: net.anchor_of(station).is_none() && net.node_ports[station as usize].n == 1,
-                    is_terminal: net.station_upgrades(station) & crate::track::upgrades::TERMINAL != 0,
-                });
-            };
-            let mut collect_vturns = |hops: &[(u32, u32, Vec<PathEntry>)]| {
-                for w in hops.windows(2) {
-                    if let (Some(&arr), Some(&lv)) = (w[0].2.last(), w[1].2.first()) {
-                        push_vturn(w[1].0, arr, lv);
-                    }
-                }
-                // T-5049: also detect mid-hop virtual reversals at bare double-track headshunts.
-                for (_, _, hop_path) in hops {
-                    for w in hop_path.windows(2) {
-                        push_vturn(net.path_nodes(w[1]).0, w[0], w[1]);
-                    }
-                }
-            };
-            let collect_needs = |hops: &[(u32, u32, Vec<PathEntry>)]| -> Vec<PlacerNeed> {
-                let mut out = vec![];
-                for (from_stop, to_stop, hop_path) in hops {
-                    for vh in extract_virtual_hops(hop_path) {
-                        out.push(PlacerNeed {
-                            from_stop: *from_stop,
-                            to_stop: *to_stop,
-                            hop_path: hop_path.clone(),
-                            vh,
-                            two_way: false,
-                        });
-                    }
-                }
-                out
-            };
-            collect_vturns(&fwd_hops);
-            let fwd_needs = collect_needs(&fwd_hops);
-            let rev_needs = match &rev_hops {
-                Some(hops) => {
-                    collect_vturns(hops);
-                    collect_needs(hops)
-                }
-                None => vec![],
-            };
-            let merged = merge_placer_needs(fwd_needs, rev_needs);
-            if merged.is_empty() && v_turns.is_empty() {
-                return PlacerOutcome::Unreachable;
-            }
-            let mut cands: Vec<Vec<BackCand>> = merged.iter().map(|n| back_walk_candidates(net, n, rules.line)).collect();
-            if let Some(v) = via_opt {
-                clamp_cands_for_via(net, v, &mut cands);
-            }
-            (merged, cands, v_turns)
-        };
-
-        let mut sc = match self.sketch_planned_needs(&needs, &cands_per_need) {
-            Ok(sc) => sc,
-            Err((from, to)) => return PlacerOutcome::NoRoom { from, to },
-        };
-
-        // T-5049: lay any virtual partway turnback crossovers needed for switchbacks (refreshing `edge` after splits).
-        for tn in &v_turns {
-            let mut tn = *tn;
-            if let Some((ae, _)) = self.w.net.anchor_of(tn.station) {
-                tn.edge = ae;
-            }
-            let Some(pt) = self.plan_turnback_ops(&tn, false, false, None) else {
-                if self.has_distant_turnback(&tn) {
-                    continue;
-                }
-                self.unsketch_crossovers(sc);
-                return PlacerOutcome::NoRoom { from: tn.station, to: tn.station };
-            };
-            match self.w.sketch(Op::Batch(pt.ops.clone()), false) {
-                Ok(inv) => {
-                    sc.sketched.push(inv);
-                    sc.alloc_nodes.extend(pt.nodes);
-                    sc.alloc_edges.extend(pt.edges);
-                    sc.singles.push(pt.key.0);
-                }
-                Err(_) => {
-                    self.release(&pt.nodes, &pt.edges);
-                    self.unsketch_crossovers(sc);
-                    return PlacerOutcome::NoRoom { from: tn.station, to: tn.station };
-                }
-            }
-        }
-
-        // Verify the line edit actually succeeds on the sketched network with the planned crossovers.
-        let verified = build_pending_line(&self.w.net, &edit).and_then(|(lid, mut ld, extra)| {
+        let Some(inp) = CycleInput::of(&self.w.net, id, d, false) else { return PlacerOutcome::Unreachable };
+        let inp = if via { inp.without_plats() } else { inp };
+        let mut laid = Laid::default();
+        let res = self.lay_input(&inp, false, MidRun::Lay, &mut laid);
+        let verified = (!laid.ops.is_empty()).then(|| build_pending_line(&self.w.net, &edit)).flatten().and_then(|(lid, mut ld, extra)| {
             self.w.net.fit_kind(lid, &mut ld);
-            let mut ops = vec![Op::Line { id: lid, data: Some(ld) }];
-            if let Some(op) = extra {
-                ops.push(op);
-            }
-            let op = if ops.len() == 1 { ops.pop().unwrap() } else { Op::Batch(ops) };
+            let op = Op::Batch([Op::Line { id: lid, data: Some(ld) }].into_iter().chain(extra).collect());
             self.w.sketch(op, true).ok()
         });
-        let Some(line_inv) = verified else {
-            self.unsketch_crossovers(sc);
-            return PlacerOutcome::Unreachable;
-        };
-        let price: f64 = sc.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
-        self.w.unsketch(line_inv);
-        let SketchedCrossovers { previews, specs, .. } = {
-            let previews = std::mem::take(&mut sc.previews);
-            let specs = std::mem::take(&mut sc.specs);
-            self.unsketch_crossovers(sc);
-            SketchedCrossovers { sketched: vec![], alloc_nodes: vec![], alloc_edges: vec![], previews, specs, singles: vec![] }
-        };
-
-        self.crossover_offer = Some(CrossoverOffer {
-            line: id,
-            price,
-            previews,
-            specs,
-            turnbacks: v_turns,
-            edit,
-            pre_ops: vec![],
-            saved_s: None,
-        });
-        PlacerOutcome::Offer
+        let price: f64 = laid.singles.iter().map(|&s| self.w.net.edge_cost[s as usize]).sum();
+        if let Some(inv) = verified.as_ref() {
+            self.w.unsketch(inv.clone());
+        }
+        self.unsketch_laid(&mut laid);
+        self.release(&laid.nodes, &laid.edges);
+        match (verified, res) {
+            (Some(_), _) if laid.specs.len() == laid.singles.len() => {
+                self.crossover_offer = Some(CrossoverOffer { line: id, price, previews: laid.previews, specs: laid.specs, edit, pre_ops: vec![], saved_s: None });
+                PlacerOutcome::Offer
+            }
+            (_, Err((from, to))) if laid.ops.is_empty() => PlacerOutcome::NoRoom { from, to },
+            _ => PlacerOutcome::Unreachable,
+        }
     }
 
     /// T-3975 / T-5049: handle a `PlacerOutcome`: when `auto_crossovers` is ON (or `turnbacks_enabled()` for
@@ -4859,7 +2716,7 @@ impl TrackApi {
     pub(super) fn finish_placer(&mut self, line: u32, outcome: PlacerOutcome) -> Option<u32> {
         match outcome {
             PlacerOutcome::Offer => {
-                let tb_only = self.crossover_offer.as_ref().is_some_and(|o| o.specs.is_empty() && !o.turnbacks.is_empty());
+                let tb_only = self.crossover_offer.as_ref().is_some_and(|o| o.turns_only());
                 if self.auto_crossovers || (tb_only && self.turnbacks_enabled()) {
                     Some(self.apply_crossover_offer())
                 } else {
@@ -4890,209 +2747,79 @@ impl TrackApi {
         let Some(offer) = self.crossover_offer.take() else {
             return if dry_run { Err(Issue::LinePath { line: 0 }) } else { Ok(1) };
         };
-        let mut sketched: Vec<Op> = vec![];
-        let mut all_ops: Vec<Op> = vec![];
-        let mut alloc_nodes: Vec<u32> = vec![];
-        let mut alloc_edges: Vec<u32> = vec![];
-        let mut placed_tb: Vec<((u32, u32), TurnbackRecord)> = vec![];
-
-        let abort = |this: &mut Self, sketched: Vec<Op>, alloc_nodes: Vec<u32>, alloc_edges: Vec<u32>| -> Result<u32, Issue> {
-            for inv in sketched.into_iter().rev() {
-                this.w.unsketch(inv);
-            }
-            this.release(&alloc_nodes, &alloc_edges);
-            Err(Issue::LinePath { line: offer.line })
+        let line = offer.line;
+        let abort = |this: &mut Self, mut laid: Laid| -> Result<u32, Issue> {
+            this.unsketch_laid(&mut laid);
+            this.release(&laid.nodes, &laid.edges);
+            Err(Issue::LinePath { line })
         };
-
+        let mut laid = Laid::default();
         if !offer.pre_ops.is_empty() {
-            match self.w.sketch(Op::Batch(offer.pre_ops.clone()), false) {
-                Ok(inv) => {
-                    sketched.push(inv);
-                    all_ops.extend(offer.pre_ops);
-                }
-                Err(_) => return abort(self, sketched, alloc_nodes, alloc_edges),
-            }
+            let Ok(inv) = self.w.sketch(Op::Batch(offer.pre_ops.clone()), false) else { return abort(self, laid) };
+            laid.sketched.push(inv);
+            laid.ops.extend(offer.pre_ops.iter().cloned());
         }
-
         for spec in &offer.specs {
-            let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) else {
-                return abort(self, sketched, alloc_nodes, alloc_edges);
-            };
-            let Ok(plan) = self.plan_crossover(e, clicks, slots, spec.way, false) else {
-                return abort(self, sketched, alloc_nodes, alloc_edges);
-            };
-            match self.w.sketch(Op::Batch(plan.ops.clone()), false) {
-                Ok(inv) => {
-                    sketched.push(inv);
-                    all_ops.extend(plan.ops);
-                    alloc_nodes.extend(plan.nodes);
-                    alloc_edges.extend(plan.edges);
-                    if self.auto_crossovers {
-                        placed_tb.push(((plan.single, plan.single_end0), TurnbackRecord::default()));
-                    }
-                }
-                Err(_) => {
-                    self.release(&plan.nodes, &plan.edges);
-                    return abort(self, sketched, alloc_nodes, alloc_edges);
-                }
+            let Some((e, clicks, slots)) = find_piece_for_spec(&self.w.net, spec) else { return abort(self, laid) };
+            let Ok(plan) = self.plan_crossover_ex(e, clicks, slots, spec.way, false, false).or_else(|_| self.plan_crossover_ex(e, clicks, slots, spec.way, false, true)) else { return abort(self, laid) };
+            if !self.lay_plan(plan, spec.keys, spec.turn, &mut laid) {
+                return abort(self, laid);
+            }
+            if !(self.auto_crossovers || spec.turn) {
+                laid.placed.pop();
             }
         }
-
-        for tn in &offer.turnbacks {
-            let mut tn = *tn;
-            if let Some((ae, _)) = self.w.net.anchor_of(tn.station) {
-                tn.edge = ae;
-            }
-            let Some(pt) = self.plan_turnback_ops(&tn, false, false, None) else {
-                if self.has_distant_turnback(&tn) || self.resolve_existing_turnback(&tn, false, None).is_some() {
-                    continue;
-                }
-                return abort(self, sketched, alloc_nodes, alloc_edges);
-            };
-            match self.w.sketch(Op::Batch(pt.ops.clone()), false) {
-                Ok(inv) => {
-                    sketched.push(inv);
-                    all_ops.extend(pt.ops);
-                    alloc_nodes.extend(pt.nodes);
-                    alloc_edges.extend(pt.edges);
-                    placed_tb.push((pt.key, pt.record));
-                }
-                Err(_) => {
-                    self.release(&pt.nodes, &pt.edges);
-                    return abort(self, sketched, alloc_nodes, alloc_edges);
-                }
-            }
-        }
-
-        let Some((id, mut d, extra)) = build_pending_line(&self.w.net, &offer.edit) else {
-            return abort(self, sketched, alloc_nodes, alloc_edges);
-        };
+        let Some((id, mut d, extra)) = build_pending_line(&self.w.net, &offer.edit) else { return abort(self, laid) };
         self.w.net.fit_kind(id, &mut d);
-
-        let tb_enabled = self.turnbacks_enabled();
-
-        let old_xos = if tb_enabled && self.w.net.line_ok(id) {
-            self.shares_turnback_crossovers(id)
-        } else {
-            vec![]
-        };
-        let mut line_ops = vec![Op::Line { id, data: Some(d) }];
-        if let Some(op) = extra {
-            line_ops.push(op);
-        }
-        if tb_enabled {
-            let base_op = if line_ops.len() == 1 { line_ops[0].clone() } else { Op::Batch(line_ops.clone()) };
-            if let Ok(base_inv) = self.w.sketch_with_shares(base_op) {
-                sketched.push(base_inv);
-                all_ops.extend(line_ops);
-                self.sketch_cleanup_turnbacks(&old_xos, None, &mut sketched, &mut all_ops);
-                let shares = self.w.net.line_shares(id);
-                for &share in &shares {
-                    let initial_needs = self.turnback_needs(share);
-                    for mut need in initial_needs {
-                        if let Some((ae, _)) = self.w.net.anchor_of(need.station) {
-                            need.edge = ae;
-                        } else if !self.w.net.edge_ok(need.edge)
-                            || (self.w.net.edge_a[need.edge as usize] != need.station && self.w.net.edge_b[need.edge as usize] != need.station)
-                        {
-                            if let Some(live) = self.turnback_needs(share).into_iter().find(|n| n.station == need.station) {
-                                need.edge = live.edge;
-                            }
-                        }
-                        let cap = self.terminal_scissors_cap(&need);
-                        if let Some(pt) = self.plan_turnback_ops(&need, false, false, cap) {
-                            match self.sketch_turnback_for_shares(pt.ops.clone(), &shares) {
-                                Ok(inv) => {
-                                    sketched.push(inv);
-                                    all_ops.extend(pt.ops);
-                                    alloc_nodes.extend(pt.nodes);
-                                    alloc_edges.extend(pt.edges);
-                                    placed_tb.push((pt.key, pt.record));
-                                }
-                                Err(_) => {
-                                    self.release(&pt.nodes, &pt.edges);
-                                }
-                            }
-                        }
-                        if need.is_terminal {
-                            if let Some(need2) = self.turnback_needs(share).into_iter().find(|n| n.station == need.station) {
-                                if let Some(pt2) = self.plan_turnback_ops(&need2, true, false, cap) {
-                                    match self.sketch_turnback_for_shares(pt2.ops.clone(), &shares) {
-                                        Ok(inv) => {
-                                            sketched.push(inv);
-                                            all_ops.extend(pt2.ops);
-                                            alloc_nodes.extend(pt2.nodes);
-                                            alloc_edges.extend(pt2.edges);
-                                            placed_tb.push((pt2.key, pt2.record));
-                                        }
-                                        Err(_) => {
-                                            self.release(&pt2.nodes, &pt2.edges);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    let rr_ops = self.reroute_share_real_loop(share, &[]);
-                    if !rr_ops.is_empty() {
-                        if let Ok(inv) = self.w.sketch(Op::Batch(rr_ops.clone()), false) {
-                            sketched.push(inv);
-                            all_ops.extend(rr_ops);
-                        }
-                    }
-                }
-            } else {
-                return abort(self, sketched, alloc_nodes, alloc_edges);
+        let line_ops: Vec<Op> = [Op::Line { id, data: Some(d) }].into_iter().chain(extra).collect();
+        if self.turnbacks_enabled() {
+            let old_xos = if self.w.net.line_ok(id) { self.shares_turnback_crossovers(id) } else { vec![] };
+            let base = if line_ops.len() == 1 { line_ops[0].clone() } else { Op::Batch(line_ops.clone()) };
+            let Ok(inv) = self.w.sketch_with_shares(base) else { return abort(self, laid) };
+            laid.sketched.push(inv);
+            laid.ops.extend(line_ops);
+            for share in self.w.net.line_shares(id) {
+                let _ = self.lay_line(share, false, MidRun::UntilClosed, false, &mut laid);
             }
+            self.sketch_cleanup_turnbacks(&old_xos, &mut laid.sketched, &mut laid.ops);
         } else {
-            all_ops.extend(line_ops);
+            laid.ops.extend(line_ops);
         }
-
-        for inv in sketched.into_iter().rev() {
-            self.w.unsketch(inv);
-        }
-
+        self.unsketch_laid(&mut laid);
+        let broken = |w: &crate::track::world::TrackWorld| w.net.line_ok(line) && w.net.line_exact[line as usize] && w.net.line_broken[line as usize];
         if dry_run {
-            let res = self.w.trial_check(Op::Batch(all_ops), |w| {
-                w.net.line_ok(offer.line) && w.net.line_exact[offer.line as usize] && w.net.line_broken[offer.line as usize]
-            });
-            self.release(&alloc_nodes, &alloc_edges);
+            let res = self.w.trial_check(Op::Batch(std::mem::take(&mut laid.ops)), broken);
+            self.release(&laid.nodes, &laid.edges);
             return match res {
-                Ok(true) => Err(Issue::LinePath { line: offer.line }),
+                Ok(true) => Err(Issue::LinePath { line }),
                 Ok(false) => Ok(0),
                 Err(mut v) => Err(v.swap_remove(0)),
             };
         }
-
-        let r = self.run_free(Op::Batch(all_ops), false);
+        let r = self.run_free(Op::Batch(std::mem::take(&mut laid.ops)), false);
         if r != 0 {
-            self.release(&alloc_nodes, &alloc_edges);
+            self.release(&laid.nodes, &laid.edges);
             return Ok(r);
         }
-        if self.w.net.line_ok(offer.line) && self.w.net.line_exact[offer.line as usize] && self.w.net.line_broken[offer.line as usize] {
+        if broken(&self.w) {
             let _ = self.step(false);
             self.w.clear_redo();
-            self.release(&alloc_nodes, &alloc_edges);
-            return Err(Issue::LinePath { line: offer.line });
+            self.release(&laid.nodes, &laid.edges);
+            return Err(Issue::LinePath { line });
         }
-        // T-5203: if a crossover-assisted waypoint edit committed but `vias_now` stripped the waypoint, roll back and refuse.
+        // T-5203: a crossover-assisted waypoint edit whose waypoint `vias_now` stripped is rolled back and refused.
         if let PendingLineEdit::Via { id, via, xy, .. } = &offer.edit {
-            let survived = self.w.net.line_vias(*id).iter().any(|v| {
-                v.key == via.key && {
-                    let p = self.w.net.via_xy(v);
-                    (p.0 - xy.0).hypot(p.1 - xy.1) < 2.0
-                }
+            let survived = self.w.net.line_vias(*id).iter().any(|v| v.key == via.key && {
+                let p = self.w.net.via_xy(v);
+                (p.0 - xy.0).hypot(p.1 - xy.1) < 2.0
             });
             if !survived {
                 let _ = self.step(false);
                 self.w.clear_redo();
-                self.crossover_offer = None;
                 return Err(Issue::LinePath { line: *id });
             }
         }
-        for (k, rec) in placed_tb {
-            self.placed_turnbacks.insert(k, rec);
-        }
+        self.placed_turnbacks.extend(laid.placed);
         Ok(0)
     }
 
@@ -5142,12 +2869,12 @@ impl TrackApi {
             .placed_turnbacks
             .keys()
             .map(|&(xo, _)| xo)
-            .filter(|&xo| self.is_blueprint_turnback(xo) && !self.is_crossover_used(xo, None))
+            .filter(|&xo| self.is_blueprint_turnback(xo) && !self.is_crossover_used(xo))
             .collect();
         if !stale.is_empty() {
             let mut sketched = vec![];
             let mut clean_ops = vec![];
-            self.sketch_cleanup_turnbacks(&stale, None, &mut sketched, &mut clean_ops);
+            self.sketch_cleanup_turnbacks(&stale, &mut sketched, &mut clean_ops);
             for inv in sketched.into_iter().rev() {
                 self.w.unsketch(inv);
             }

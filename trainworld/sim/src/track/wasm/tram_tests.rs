@@ -206,9 +206,15 @@ fn a_tram_line_runs_onto_rail_track_and_a_train_line_keeps_off_tram_track() {
     let mut b = api();
     assert!(b.load(&bytes));
     assert_eq!(b.save(), bytes);
+    // (each entry by where it runs and on which track: the save numbers pieces afresh)
+    let ran = |x: &TrackApi, l: u32| -> Vec<(i64, i64, i64, i64, u8)> {
+        let net = &x.w.net;
+        let at = |n: u32| ((net.node_x[n as usize] * 1e3).round() as i64, (net.node_y[n as usize] * 1e3).round() as i64);
+        net.line_path(l).iter().map(|&p| (at(net.path_nodes(p).0), at(net.path_nodes(p).1), crate::track::net::path_key(p))).map(|((ax, ay), (bx, by), k)| (ax, ay, bx, by, k)).collect()
+    };
     for l in [tram, train] {
         assert_eq!((b.line_tram(l), b.line_stops(l)), (a.line_tram(l), a.line_stops(l)));
-        assert_eq!(b.w.net.line_path(l), a.w.net.line_path(l));
+        assert_eq!(ran(&b, l), ran(&a, l));
     }
 }
 

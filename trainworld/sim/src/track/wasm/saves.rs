@@ -40,9 +40,8 @@ pub(super) fn split_eras(bytes: &[u8]) -> (&[u8], Option<(&[u8], bool, bool, boo
 
 /// T-3122: every loop line of a loaded save (derived) stopping at every pass (`every_pass`); a save
 /// made before the rule can have a station a turned line stops at only one way. A one-way circle
-/// with one branch comes to end there as `set_line` makes it (T-3141). Whether any changed.
-fn stop_every_pass(net: &mut Network) -> bool {
-    let mut changed = false;
+/// with one branch comes to end there as `set_line` makes it (T-3141). Adds the lines changed to `changed`.
+fn stop_every_pass(net: &mut Network, changed: &mut Vec<u32>) {
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_exact[l as usize] {
             continue;
@@ -51,18 +50,18 @@ fn stop_every_pass(net: &mut Network) -> bool {
         let mut d = net.line_data(l).unwrap();
         if stops.len() != d.stops.len() || net.branch_end(&d).is_some() {
             d.stops = stops;
-            changed |= net.set_line(l, Some(d)).is_ok();
+            if net.set_line(l, Some(d)).is_ok() {
+                changed.push(l);
+            }
         }
     }
-    changed
 }
 
 /// T-3672: every rail line of a loaded save whose path runs against the way its track now takes (a
 /// save made before a way rule changed: legs that split and join again now run one way) through its
 /// same stops by a way that runs, as an edit changing a way moves its lines (`way_reroutes`). A line
-/// with no such way is left as it was, broken. Whether any changed.
-fn reroute_against_ways(net: &mut Network) -> bool {
-    let mut changed = false;
+/// with no such way is left as it was, broken. Adds the lines changed to `changed`.
+fn reroute_against_ways(net: &mut Network, changed: &mut Vec<u32>) {
     for l in 0..net.line_count() as u32 {
         if !net.line_ok(l) || net.line_bus[l as usize].is_some() || net.line_ferry[l as usize].is_some() || net.line_path(l).iter().all(|&p| net.dir_ok(p)) {
             continue;
@@ -73,9 +72,10 @@ fn reroute_against_ways(net: &mut Network) -> bool {
         let Some(path) = net.route_hops(&stops, rules).ok().filter(|p| !p.is_empty() && (once || net.back_path_of(&stops, p, rules).is_some())) else { continue };
         let mut d = net.line_data(l).unwrap();
         d.path = path;
-        changed |= net.set_line(l, Some(d)).is_ok();
+        if net.set_line(l, Some(d)).is_ok() {
+            changed.push(l);
+        }
     }
-    changed
 }
 
 #[wasm_bindgen]
@@ -131,8 +131,24 @@ impl TrackApi {
                 if level <= save::OLD_TURNBACKS && self.lay_old_turnbacks() {
                     self.w.reload();
                 }
-                if reroute_against_ways(&mut self.w.net) | stop_every_pass(&mut self.w.net) | legs::straighten_legs(&mut self.w.net) {
+                let mut changed = vec![];
+                reroute_against_ways(&mut self.w.net, &mut changed);
+                stop_every_pass(&mut self.w.net, &mut changed);
+                legs::straighten_legs(&mut self.w.net, &mut changed);
+                if !changed.is_empty() {
                     self.w.reload();
+                    changed.sort_unstable();
+                    changed.dedup();
+                    // T-5420: only a line a repair moved has its runs joined again, each on its own so one
+                    // that cannot be leaves the others joined; every other line stays as saved (rule 2)
+                    let mut joined = false;
+                    for l in changed {
+                        let ops = self.cycle_run_ops(l, false);
+                        joined |= !ops.is_empty() && self.w.sketch(Op::Batch(ops), false).is_ok();
+                    }
+                    if joined {
+                        self.w.reload();
+                    }
                 }
                 // T-2669: the last game's lines' prices are not this one's; the app sends them again
                 self.run_factor.clear();

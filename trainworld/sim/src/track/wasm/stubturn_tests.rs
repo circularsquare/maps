@@ -60,7 +60,7 @@ pub(crate) fn station(a: &mut TrackApi, x: f64, name: &str) -> u32 {
 /// The cheapest cycle out over `stops` and back, existing track only or with candidates.
 pub(crate) fn cycle(a: &TrackApi, stops: &[u32], cands: bool) -> Option<Cycle> {
     let back: Vec<u32> = stops.iter().rev().copied().collect();
-    let c = CycleRuns { runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 } };
+    let c = CycleRuns { runs: [stops, &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]] };
     a.w.net.route_cycle(&c, cands.then(Candidates::default).as_mut())
 }
 
@@ -193,8 +193,8 @@ fn t5415_leftover_split_room() {
     assert!(cycle(&a, &[w, es], false).is_none(), "nowhere to turn at E on existing track");
     let cy = cycle(&a, &[w, es], true).expect("a candidate across the split");
     let [c] = cy.laid[..] else { panic!("one candidate: {cy:?}") };
-    // (its chainage is its piece's: the span runs back past the piece's start, over the split)
-    assert!(c.s0_dm < 0 && c.s1_dm > 0, "{c:?}");
+    // (it spans only the tightest S, which fits the last piece; how fast an S it lays is the merged corridor's to say)
+    assert!(c.s0_dm >= 0 && c.s1_dm as f64 <= a.w.net.edge_len[c.piece as usize] * 10.0 + 1.0, "{c:?}");
 }
 
 /// W cut by leftover split nodes into five pieces (four inline nodes between E's crossover at 2750 and E) is still a
@@ -327,8 +327,8 @@ fn t5415_candidates_disabled_are_not_laid() {
     let cy = cycle(&a, &[w, es], true).expect("a candidate at E");
     assert_eq!(cy.laid.len(), 1, "{cy:?}");
     let back: Vec<u32> = vec![es, w];
-    let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 } };
-    let mut off = Candidates { disabled: cy.laid.clone() };
+    let c = CycleRuns { runs: [&[w, es], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]] };
+    let mut off = Candidates { disabled: cy.laid.clone(), ..Candidates::default() };
     let again = a.w.net.route_cycle(&c, Some(&mut off));
     assert!(again.is_none_or(|x| !x.laid.contains(&cy.laid[0])));
 }

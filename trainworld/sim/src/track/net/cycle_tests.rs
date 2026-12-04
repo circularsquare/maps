@@ -99,6 +99,47 @@ fn t5415_tie_break_20s() {
     }
 }
 
+/// W at the west end of a 3 km one-way double with a turnback drawn behind it, E at the east end with a two-way
+/// single-track tail `tail` m long beyond it (none at 0): the cheapest cycle on existing track only and with candidates.
+fn tail_cycles(tail: f64) -> (Option<Cycle>, Cycle) {
+    let mut a = double(3000.0, false);
+    let e = (0..a.w.net.edge_count() as u32).find(|&e| a.w.net.edge_ok(e)).unwrap();
+    let (w, es) = (a.w.net.edge_a[e as usize], a.w.net.edge_b[e as usize]);
+    assert_eq!(a.add_station(1, w, 0.0, 0.0, 120, "W".into()), 0);
+    assert_eq!(a.add_station(1, es, 3000.0, 0.0, 120, "E".into()), 0);
+    if tail > 0.0 {
+        assert_eq!(a.add_route(&[[1.0, es as f64, 3000.0, 0.0, 0.0], [0.0, 0.0, 3000.0 + tail, 0.0, 0.0]].concat(), &[], 1, false), 0);
+    }
+    draw_xo(&mut a, 250.0, 2.0, 400.0, -2.0);
+    (cycle(&a, &[w, es], false), cycle(&a, &[w, es], true).expect("a cycle"))
+}
+
+/// Test 9, exactly: E's existing turn runs out along its tail and back, so the tail's length sets how much dearer it is
+/// than a new crossover behind E's platform. 15 s dearer, the tail is kept; 25 s dearer, the crossover is laid.
+#[test]
+fn t5415_tie_break_15s_25s() {
+    let (_, far) = tail_cycles(1000.0);
+    let [c] = far.laid[..] else { panic!("one crossover turns E short of a 1 km tail: {far:?}") };
+    assert!(c.far.is_none(), "{c:?}");
+    // (the candidate's cycle never runs the tail, so its cost less the tie is the same whatever the tail's length)
+    let new_s = far.cost_s - XO_TIE_S;
+    let plain = |tail: f64| tail_cycles(tail).0.expect("the tail turns E").cost_s;
+    let (s200, s400) = (plain(200.0), plain(400.0));
+    let per_m = (s400 - s200) / 200.0;
+    for dearer in [15.0, 25.0] {
+        let tail = 400.0 + (new_s + dearer - s400) / per_m;
+        let (plain, best) = tail_cycles(tail);
+        let plain = plain.expect("the tail turns E");
+        assert!((plain.cost_s - new_s - dearer).abs() < 0.5, "{dearer}: tail {tail} m costs {} against {new_s}", plain.cost_s);
+        assert_eq!(best.laid.is_empty(), dearer < XO_TIE_S, "{dearer} s dearer, tail {tail} m: {best:?}");
+        if best.laid.is_empty() {
+            assert!(best.runs == plain.runs && (best.cost_s - plain.cost_s).abs() < 1e-6);
+        } else {
+            assert!((best.cost_s - new_s - XO_TIE_S).abs() < 1e-6, "{best:?}");
+        }
+    }
+}
+
 /// A turnback candidate spans the end of its part the train turns at (where it leaves on the other track): E's at the
 /// eastbound part's b end, W's at the westbound part's a end, never the far end of the part.
 #[test]
@@ -138,7 +179,7 @@ fn t5415_circles_carry_on() {
     let net = &w.net;
     let (cw, ccw) = ([a, b, c, a], [a, c, b, a]);
     for one_way in [true, false] {
-        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 } };
+        let runs = CycleRuns { runs: [&cw, if one_way { &[] } else { &ccw }], vias: [&[], &[]], one_way, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]] };
         let cy = net.route_cycle(&runs, None).unwrap_or_else(|| panic!("one_way {one_way}: a cycle"));
         assert_eq!(cy.runs[1].is_empty(), one_way, "{cy:?}");
         for r in cy.runs.iter().filter(|r| !r.is_empty()) {
@@ -151,41 +192,38 @@ fn t5415_circles_carry_on() {
 }
 
 /// `XO_TIE_S` is charged once per candidate however often the cycle crosses it (the audit's case: a cycle crossing X
-/// twice, 75 s running, costs 95 s and beats a 100 s one), and a label is dropped only for one no dearer whatever the
-/// rest of the cycle lays.
+/// twice, 75 s running, costs 95 s and beats a 100 s one): a pass charges each use not prepaid, and the recount of the
+/// cycle it finds puts the tie in once.
 #[test]
 fn t5415_tie_once_per_candidate() {
-    let x = Candidate { piece: 1, part: 0, a_key: 0, b_key: 1, s0_dm: 0, s1_dm: 1500 };
-    let first = tie(&[], Some(x));
-    assert_eq!((first, tie(&[x], Some(x)), tie(&[x], None)), (XO_TIE_S, 0.0, 0.0));
-    assert!(75.0 + first + tie(&[x], Some(x)) < 100.0);
-    assert!(dominates(50.0, &[], 70.0, &[x]) && !dominates(50.0, &[], 69.0, &[x]), "a paid tie is worth at most XO_TIE_S");
-    assert!(!dominates(61.0, &[x], 60.0, &[]) && dominates(60.0, &[x], 61.0, &[]) && dominates(60.0, &[x], 60.0, &[x]));
+    let x = Candidate { piece: 1, part: 0, a_key: 0, b_key: 1, s0_dm: 0, s1_dm: 1500, far: None };
+    for (prepaid, charged) in [(vec![], 75.0 + 2.0 * XO_TIE_S), (vec![x], 75.0)] {
+        let (laid, more) = recount(&[x, x], &prepaid);
+        assert_eq!((laid, charged + more), (vec![x], 75.0 + XO_TIE_S), "prepaid {prepaid:?}");
+    }
+    assert!(75.0 + XO_TIE_S < 100.0);
 }
 
-/// The settle cap is per search: one start settling up to it never starves the others, so a cap as large as the
-/// busiest single search finds the uncapped cycle though all the searches together settle more.
+/// The settle cap bounds the whole call: one at least what every start's search settles alone finds the uncapped
+/// cycle, and one cutting the first search short says so.
 #[test]
-fn t5415_settle_cap_per_search() {
+fn t5415_settle_cap_per_call() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Arrival);
     let net = &a.w.net;
     let back = [e, w];
-    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 } };
+    let c = CycleRuns { runs: [&[w, e], &back], vias: [&[], &[]], one_way: false, tram: false, line: None, turn_s: TurnCosts { terminus_s: 180.0, dwell_s: 30.0 }, plats: &[], exact: [&[], &[]] };
     let mut pass = Pass::new(net, &c, usize::MAX).unwrap();
-    let settled: Vec<usize> = net.cycle_starts(w).iter().map(|&s| {
-        pass.search(&[s], None, f64::INFINITY);
-        pass.settled
-    }).collect();
-    let most = *settled.iter().max().unwrap();
-    assert!(settled.iter().filter(|&&n| n > 0).count() >= 2 && settled.iter().sum::<usize>() > most, "{settled:?}");
+    for s in net.cycle_starts(w) {
+        pass.search(&[s], None, &[], f64::INFINITY);
+    }
     let full = net.route_cycle(&c, None).expect("a cycle");
-    let capped = net.route_cycle_in(&c, None, most).expect("every start searched");
-    assert!(!capped.capped && capped == full, "{capped:?}");
+    let enough = net.route_cycle_in(&c, None, pass.settled).expect("every start searched");
+    assert!(!enough.capped && enough == full, "{enough:?}");
+    assert!(net.route_cycle_in(&c, None, 1).is_none_or(|cy| cy.capped));
 }
 
-/// Section 1.4: a reversal at the terminus platform costs the line's turnaround, and one past it the turnaround and
-/// `TURN_MIN_S` more, plus the run out and back, with no fixed penalty: the far cycle costs exactly that much more
-/// than running the same track with no reversal beyond.
+/// Section 1.4: a reversal at the terminus platform costs the line's turnaround, and one at a bare track end run on to
+/// from a run's end the run out and back only (the train stood its turnaround at the platform), with no fixed penalty.
 #[test]
 fn t5415_costs_in_effective_seconds() {
     let (a, w, e) = fixture(false, Turnback::Arrival, Turnback::Far);
@@ -194,7 +232,7 @@ fn t5415_costs_in_effective_seconds() {
     let run: f64 = cy.runs.iter().flatten().map(|&p| net.entry_time(p)).sum();
     let reversals = cy.runs.iter().flatten().zip(cy.runs.iter().flatten().skip(1)).filter(|(&p, &q)| net.turns_back(p, q)).count();
     assert!(reversals >= 1, "{cy:?}");
-    // two run ends (180 s each), the bare end's reversal (60 s); W's reversal at its platform is in its turnaround
-    let expect = run + 2.0 * 180.0 + TURN_MIN_S;
+    // two run ends (180 s each); W's reversal at its platform and E's at the bare end are in those turnarounds
+    let expect = run + 2.0 * 180.0;
     assert!((cy.cost_s - expect).abs() < 1e-6, "{} against {expect}", cy.cost_s);
 }

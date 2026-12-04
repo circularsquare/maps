@@ -474,7 +474,10 @@ impl Network {
     /// `path_reversals` that must fall on a stop: all but those at a track end (`turn_end`), where a
     /// train turns back whether the line stops there or not.
     pub fn stop_reversals(&self, path: &[PathEntry]) -> Vec<usize> {
-        self.path_reversals(path).into_iter().filter(|&k| !self.turn_end(self.path_nodes(path[k]).0)).collect()
+        self.path_reversals(path)
+            .into_iter()
+            .filter(|&k| !self.turn_end(self.path_nodes(path[k]).0) && !self.stub_move_ok(path[k - 1], path[k]))
+            .collect()
     }
 
     /// What kind of loop stops and a path make (T-798).

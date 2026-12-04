@@ -769,7 +769,7 @@ impl TrackApi {
         // stops' whole stations and the MovePlan groups the line touches count as Construct counts them
         let mut edges: Vec<u32> = path.iter().map(|&p| path_edge(p)).collect();
         edges.extend(net.back_only_edges(line));
-        edges.extend(self.line_turnback_crossovers(line));
+        edges.extend(self.line_crossovers(line));
         let ops = self.construct_ops(&edges, net.line_stops(line), &[]);
         let crossovers = !ops.is_empty() && ops.iter().all(|o| matches!(*o, Op::Edge { id, .. } if net.is_crossover_single(id)));
         vec![len, crossovers as u8 as f64]

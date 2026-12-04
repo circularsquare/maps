@@ -104,7 +104,30 @@ impl Network {
                 return Some(out);
             }
             let slot = self.edge_recs[e as usize].slot_of(key)? as usize;
-            let (o, which, s) = self.track_step(e, 1 - end as usize, slot, Through::Plain)?;
+            let (o, which, s) = self.track_step(e, 1 - end as usize, slot, Through::PastTurnout).or_else(|| {
+                let p = &self.node_ports[n as usize];
+                let mine = p.find(e, 1 - end)?;
+                let dir_of = |q: u32, w: usize| {
+                    let s = if w == 0 { 0.0 } else { self.edge_len[q as usize] };
+                    let (_, _, h) = super::geom::pos_at(self.edge_pieces(q), s);
+                    let h = if w == 0 { h } else { h + std::f64::consts::PI };
+                    (h.cos(), h.sin())
+                };
+                let (mx, my) = dir_of(e, 1 - end as usize);
+                let m = self.edge_recs[e as usize].n();
+                let (o, which) = (0..p.n as usize)
+                    .filter(|&j| j != mine && p.side[j] != p.side[mine])
+                    .map(|j| {
+                        let (q, qw) = (p.end[j] >> 1, (p.end[j] & 1) as usize);
+                        let (qx, qy) = dir_of(q, qw);
+                        (q, qw, qx * mx + qy * my)
+                    })
+                    .filter(|&(q, _, dot)| self.edge_ok(q) && self.edge_recs[q as usize].n() == m && dot < -0.95)
+                    .min_by(|a, b| a.2.total_cmp(&b.2))
+                    .map(|(q, w, _)| (q, w))?;
+                let s = self.joint_slot(e, 1 - end as usize, o, which, slot)?;
+                Some((o, which, s))
+            })?;
             (e, end, key) = (o, which as u32, self.edge_recs[o as usize].recs()[s].key);
         }
     }

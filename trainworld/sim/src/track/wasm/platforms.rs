@@ -642,7 +642,7 @@ impl TrackApi {
         if let Some(offer) = self.crossover_offer.as_mut() {
             offer.pre_ops = pre_ops;
         }
-        let tb_only = self.crossover_offer.as_ref().is_some_and(|o| o.specs.is_empty() && !o.turnbacks.is_empty());
+        let tb_only = self.crossover_offer.as_ref().is_some_and(|o| o.turns_only());
         if self.auto_crossovers || (tb_only && self.turnbacks_enabled()) {
             match self.validate_crossover_offer_dry() {
                 Ok(()) => PlatReach::Ok,
@@ -985,10 +985,10 @@ impl TrackApi {
     fn plan_move_pick(&mut self, id: u32, d0: &LineData, station: u32, side: u8, place: u8, on: bool, memo: &mut HopMemo) -> PlatformClickPlan {
         let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
         let req_side = (side < 2 && (!end || d0.exact)).then_some((station, side));
-        if let Some(d) = try_move_pick(&self.w.net, id, d0, station, side, place, on, memo) {
+        if let Some((d, cy_back)) = try_move_pick(&self.w.net, id, d0, station, side, place, on, memo) {
             return PlatformClickPlan::Edit {
                 data: d,
-                extra: Some(Op::Back { id, back: None }),
+                extra: Some(Op::Back { id, back: cy_back }),
                 pick: Some((station, side, place)),
                 req_side,
                 force: None,
@@ -1696,18 +1696,40 @@ fn move_pick_cand(d0: &LineData, station: u32, side: u8, place: u8, on: bool, ke
     d
 }
 
-fn try_move_pick(net: &Network, id: u32, d0: &LineData, station: u32, side: u8, place: u8, on: bool, memo: &mut HopMemo) -> Option<LineData> {
+fn try_move_pick(
+    net: &Network,
+    id: u32,
+    d0: &LineData,
+    station: u32,
+    side: u8,
+    place: u8,
+    on: bool,
+    memo: &mut HopMemo,
+) -> Option<(LineData, Option<crate::track::net::RoutedBack>)> {
     let end = d0.stops.first() == Some(&station) || d0.stops.last() == Some(&station);
-    let routed = |keep: bool, memo: &mut HopMemo| -> Option<LineData> {
+    let routed = |keep: bool, memo: &mut HopMemo| -> Option<(LineData, Option<crate::track::net::RoutedBack>)> {
         let mut d = move_pick_cand(d0, station, side, place, on, keep);
-        let (stops, path) = edited_stops_memo(net, &d.stops, d.keeps_order(), d.rules(id), memo)?;
+        let pick_ok = |d: &LineData| {
+            (!d.exact || !end || side >= 2 || d.path.is_empty() || stops_at_side(net, id, d, station, side))
+                && (d.path.is_empty() || stops_at_pick(net, id, d, station, side, place))
+        };
+        let (stops, path, cy_back) = match edited_stops_memo(net, &d.stops, d.keeps_order(), d.rules(id), memo) {
+            Some((s, p)) if {
+                let mut t = d.clone();
+                (t.stops, t.path) = (s.clone(), p.clone());
+                pick_ok(&t) && net.check_route_with(id, &s, &p, t.one_way, t.rules(id), &t.picks).is_ok()
+            } => (s, p, None),
+            _ => {
+                // Under Option B a run can start on a stub-turn entry invisible to single-run `edited_stops_memo`.
+                let (path, back) = crossovers::CycleInput::route_edit(net, id, &d)?;
+                (d.stops.clone(), path, back)
+            }
+        };
         (d.stops, d.path) = (stops, path);
-        let side_ok = !d.exact || !end || side >= 2 || d.path.is_empty() || stops_at_side(net, id, &d, station, side);
-        let ok = settle_stops_locked(net, id, &mut d, None, (side < 2).then_some(station))
-            && side_ok
-            && (d.path.is_empty() || stops_at_pick(net, id, &d, station, side, place))
+        let ok = (cy_back.is_some() || settle_stops_locked(net, id, &mut d, None, (side < 2).then_some(station)))
+            && pick_ok(&d)
             && (!d.exact || !crate::track::net::exact_stops_has_new_dup(net, &d0.exact_stops, &net.derive_exact_stops_for_data(id, &d)));
-        ok.then_some(d)
+        ok.then_some((d, cy_back))
     };
     let keeps: &[bool] = if d0.exact { &[true] } else { &[true, false] };
     keeps.iter().find_map(|&k| routed(k, memo))

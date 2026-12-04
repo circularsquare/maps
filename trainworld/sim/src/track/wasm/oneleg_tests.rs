@@ -1050,3 +1050,57 @@ fn t4045_stop_tiers_memo_matches_uncached_on_oneway_bypass() {
         "back_run_memo matches back_run_of"
     );
 }
+
+/// T-5420 (rule 2): a load whose repair moves one line (here a line on one-way legs saved with its stations out of
+/// `ordered`'s order, which `straighten_legs` puts right) joins only that line's runs again: another line whose saved
+/// runs do not join (its return left to the partner lookup) loads exactly as saved.
+#[test]
+fn t5420_load_repair_leaves_unrelated_unjoined_line() {
+    let (mut a, [p, q, n, s]) = pair(true, 40.0);
+    a.set_auto_crossovers(true);
+    assert_eq!(a.add_route(&ends(free(0.0, 3000.0), free(4000.0, 3000.0)), &[], 2, false), 0, "{}", a.issues());
+    let (w, e) = (station_near(&mut a, 800.0, 3000.0), station_near(&mut a, 3200.0, 3000.0));
+    let u = new_line(&mut a, &[w, e]);
+    a.w.net.line_back[u as usize] = None;
+    assert!(!a.cycle_run_ops(u, false).is_empty(), "U's runs do not join, so a load joining every line would rewrite it");
+    let r = new_line(&mut a, &[p, n, s, q]);
+    let mut d = a.w.net.line_data(r).unwrap();
+    d.stops = vec![p, s, n, q];
+    assert!(a.w.net.set_line(r, Some(d)).is_ok());
+    assert!(super::legs::straightened(&a.w.net, r).is_some(), "R is straightened on load");
+    let saved_u = (a.w.net.line_path(u).to_vec(), a.w.net.line_back[u as usize].clone());
+    let mut b = api(true);
+    assert!(b.load(&a.save()));
+    assert_ne!(b.w.net.line_stops(r), &[p, s, n, q], "R repaired");
+    assert_eq!((b.w.net.line_path(u).to_vec(), b.w.net.line_back[u as usize].clone()), saved_u, "U loads as saved");
+}
+
+/// T-5420: a line on one-way legs routed by the cycle fallback of a refused edit (`CycleInput::route_edit`, as
+/// `build_pending_line` and `try_move_pick` take it) has its return named as an edit nearby keeps it, so the next
+/// edit at one of its stations leaves that return where it is.
+#[test]
+fn t5420_cycle_routed_return_kept_on_one_way_legs() {
+    let mut checked = 0;
+    for right_hand in [true, false] {
+        let (mut a, [p, q, n, s]) = pair(right_hand, 40.0);
+        // (turnbacks at P and Q, so a cycle closes)
+        a.set_auto_crossovers(true);
+        for stops in [&[p, q][..], &[q, p], &[p, n, s, q], &[p, s, n, q]] {
+            let what = format!("right hand {right_hand}, stops {stops:?}");
+            let l = new_line(&mut a, stops);
+            let d = a.w.net.line_data(l).unwrap();
+            let Some((path, Some(back))) = super::crossovers::CycleInput::route_edit(&a.w.net, l, &d) else { continue };
+            assert_eq!(back.stops, a.w.net.back_way_stops(&d.stops, &path, d.rules(l), &d.picks), "{what}");
+            let ops = vec![Op::Line { id: l, data: Some(LineData { path, ..d }) }, Op::Back { id: l, back: Some(back.clone()) }];
+            assert_eq!(a.run(Op::Batch(ops)), 0, "{what}: {}", a.issues());
+            assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&back), "{what}: written");
+            // another line's edit at the same end station reroutes the lines there
+            let o = new_line(&mut a, &[stops[0], stops[stops.len() - 1]]);
+            assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&back), "{what}: kept by the next edit nearby");
+            assert_eq!(a.remove_line(o), 0, "{}", a.issues());
+            assert_eq!(a.remove_line(l), 0, "{}", a.issues());
+            checked += 1;
+        }
+    }
+    assert!(checked > 0, "some line took the cycle fallback");
+}

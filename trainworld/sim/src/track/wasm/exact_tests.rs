@@ -1941,7 +1941,7 @@ fn t5393_exact_loop_closure_by_node_only() {
 
     // 1. Through-running exact loop has first.node == last.node with opposite sides; exact_closed, route_exact_hops
     //    (same-track closure), and exact_stops_has_new_dup all recognize it as closed.
-    let (mut t, l, [n0, n1, n2, n3]) = build_loop();
+    let (mut t, l, [_n0, n1, n2, n3]) = build_loop();
     let d = t.w.net.line_data(l).unwrap();
     let ex0 = &d.exact_stops[0];
     assert!(crate::track::net::exact_closed(ex0), "exact_closed recognizes through-running loop");
@@ -2267,7 +2267,7 @@ fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
         t.set_cash(1e9);
         t.set_auto_crossovers(true);
         let x_last = *xs.last().unwrap();
-        let x_end = x_last + 600.0;
+        let x_end = x_last + 200.0;
         assert_eq!(t.add_route(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, x_end, 0.0, 0.0], &[], 2, false), 0, "{}", t.issues());
         let e = (0..t.w.net.edge_count() as u32).find(|&e| t.w.net.edge_ok(e)).unwrap();
         let mut nodes = Vec::with_capacity(xs.len());
@@ -2280,8 +2280,8 @@ fn t5407_broken_exact_stop_removal_recovery_and_reach_invariant() {
             nodes.push(n);
         }
         if far_loop {
-            // Place a far-side crossover past the last station so trains pass through it to turn around and stop on both sides.
-            let plan = t.plan_crossover(e, [x_last + 180.0, x_last + 260.0], [0, 1], 3, false).expect("far-side crossover");
+            // Place a far-side crossover past the last station within the tie-break budget so trains use it to turn around and stop on both sides.
+            let plan = t.plan_crossover(e, [x_last + 80.0, x_last + 150.0], [0, 1], 3, false).expect("far-side crossover");
             assert_eq!(t.run(Op::Batch(plan.ops)), 0, "{}", t.issues());
         }
         let l = t.new_line_id();

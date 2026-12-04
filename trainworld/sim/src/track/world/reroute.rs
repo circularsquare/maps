@@ -381,9 +381,9 @@ impl TrackWorld {
             .collect()
     }
 
-    /// T-4863: whether `kept` is a live, valid return run for open rail line `l` that connects continuously at both
-    /// termini (`move_ok || turn_ok`) while `cand` (or `partner_back` when `cand` is `None`) does not.
-    fn keep_continuous_back(net: &Network, l: u32, kept: &super::net::RoutedBack, cand: Option<&super::net::RoutedBack>) -> bool {
+    /// T-4863 / T-5415: whether `kept` is a live, valid return run for open rail line `l` that connects continuously at
+    /// both termini (`steps_on`), so unrelated edits leave it untouched (Rule 2).
+    fn keep_continuous_back(net: &Network, l: u32, kept: &super::net::RoutedBack, _cand: Option<&super::net::RoutedBack>) -> bool {
         if net.is_bus(l) || net.is_ferry(l) {
             return false;
         }
@@ -392,46 +392,24 @@ impl TrackWorld {
             return false;
         }
         let rules = net.line_rules(l);
-        let rs: Vec<u32> = stops.iter().rev().copied().collect();
-        let mut own = net.way_stops(stops, path, rules, net.line_picks(l)).map_or_else(|| stops.to_vec(), |w| w.1);
-        own.reverse();
-        if kept.stops != own && kept.stops != rs {
+        if kept.stops != net.back_way_stops(stops, path, rules, net.line_picks(l)) {
             return false;
         }
-        let continuous = |b: &[PathEntry]| -> bool {
-            let (Some(&p0), Some(&plast), Some(&b0), Some(&blast)) = (path.first(), path.last(), b.first(), b.last()) else {
-                return false;
-            };
-            (net.move_ok(plast, b0) || net.turn_ok(plast, b0)) && (net.move_ok(blast, p0) || net.turn_ok(blast, p0))
-        };
-        let valid_match = |b_stops: &[u32], b_path: &[PathEntry]| -> bool {
-            if b_path.is_empty() {
-                return false;
-            }
-            let nodes: Vec<u32> = std::iter::once(net.path_nodes(b_path[0]).0)
-                .chain(b_path.iter().map(|&p| net.path_nodes(p).1))
-                .collect();
-            net.match_run(&nodes, b_stops, &net.stop_reversals(b_path), rules, b_path).is_some()
-        };
-        if !continuous(&kept.path) {
+        let (Some(&p0), Some(&plast), Some(&b0), Some(&blast)) = (path.first(), path.last(), kept.path.first(), kept.path.last()) else {
             return false;
-        }
-        let cand_cont = match cand {
-            Some(b) => continuous(&b.path) && valid_match(&b.stops, &b.path),
-            None => net
-                .partner_back(stops, path, rules, net.line_picks(l))
-                .ok()
-                .is_some_and(|(s, b)| continuous(&b) && valid_match(&s, &b)),
         };
-        if cand_cont {
+        if !net.steps_on(plast, b0) || !net.steps_on(blast, p0) {
             return false;
         }
         if !kept.path.iter().all(|&p| net.entry_track(p).is_some() && net.open_to(p, rules.line))
-            || !kept.path.windows(2).all(|w| net.move_ok(w[0], w[1]) || net.turn_ok(w[0], w[1]) || net.stub_move_ok(w[0], w[1]))
+            || !kept.path.windows(2).all(|w| net.steps_on(w[0], w[1]))
         {
             return false;
         }
-        valid_match(&kept.stops, &kept.path)
+        let nodes: Vec<u32> = std::iter::once(net.path_nodes(kept.path[0]).0)
+            .chain(kept.path.iter().map(|&p| net.path_nodes(p).1))
+            .collect();
+        net.match_run(&nodes, &kept.stops, &net.stop_reversals(&kept.path), rules, &kept.path).is_some()
     }
 
     /// Lines directly touched by `t`/`der` (without the global `back_watch` scan).

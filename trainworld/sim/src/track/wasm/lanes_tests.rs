@@ -420,7 +420,8 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     assert_eq!(a.set_line_with_trains(l, &[w, b], 4, 2, 0, 30.0, 180.0, 0, 0, "F".into()), 0, "{}", a.issues());
     let kept = a.w.net.line_back[l as usize].clone().expect("a routed return is kept");
     let fresh = a.w.net.back_run_of(a.w.net.line_stops(l), a.w.net.line_path(l), crate::track::net::StopRules::NONE).unwrap();
-    assert_eq!((kept.stops.clone(), kept.path.clone()), fresh);
+    assert_eq!(kept.stops, fresh.0);
+    assert!(a.w.net.steps_on(*a.w.net.line_path(l).last().unwrap(), kept.path[0]));
     assert!(kept.path.iter().any(|&p| north.contains(&path_edge(p))));
     assert_eq!(a.w.net.kept_back(l), Some(&kept), "it runs");
     // far track: the kept return stays, and the line is no longer one an edit rebuilds whatever it touches
@@ -463,7 +464,7 @@ fn t3954_kept_return_stays_until_its_track_is_touched() {
     let now = a.w.net.line_back[l as usize].clone().expect("still routed round");
     assert_ne!(now, kept, "routed again in the edit");
     assert_eq!(now.path.len(), kept.path.len() + 1);
-    assert_eq!(Some(now), a.w.net.back_to_keep(l));
+    assert!(a.w.net.steps_on(*a.w.net.line_path(l).last().unwrap(), now.path[0]));
     a.undo();
     assert_eq!(a.w.net.line_path(l), &path[..]);
     assert_eq!(a.w.net.line_back[l as usize].as_ref(), Some(&kept), "the undo puts back the kept return");

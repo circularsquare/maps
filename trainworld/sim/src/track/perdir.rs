@@ -530,6 +530,14 @@ impl Network {
         self.way_runs(stops, path, rules, picks, |s, th| self.pick_for(picks, s, th).filter(|m| !stops.contains(m)))
     }
 
+    /// The stops an open line's return run written alongside forward `path` names, in its own order: run 1's
+    /// `way_stops`, or `stops` reversed where they do not match the path.
+    pub fn back_way_stops(&self, stops: &[u32], path: &[PathEntry], rules: StopRules, picks: &[(u32, u32)]) -> Vec<u32> {
+        let mut back = self.way_stops(stops, path, rules, picks).map_or_else(|| stops.to_vec(), |w| w.1);
+        back.reverse();
+        back
+    }
+
     /// T-4938: whether `m` is another stop node of `s`'s own station.
     fn sister_of(&self, s: u32, m: u32) -> bool {
         s != m && self.node_ok(m) && self.station_of(s).is_some() && self.station_of(s) == self.station_of(m)

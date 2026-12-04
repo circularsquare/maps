@@ -253,7 +253,7 @@ impl TrackApi {
         }
         let mut edges: Vec<u32> = net.line_path(line).iter().map(|&p| crate::track::net::path_edge(p)).collect();
         edges.extend(net.back_only_edges(line));
-        edges.extend(self.line_turnback_crossovers(line));
+        edges.extend(self.line_crossovers(line));
         Some((edges, net.line_stops(line).to_vec(), vec![]))
     }
 
