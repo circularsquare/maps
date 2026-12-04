@@ -5,7 +5,7 @@ import { BUS_CARS, CRUSH_PER_CAR, RATED_PER_CAR, SEATS_PER_CAR } from "../game/b
 import { BOATS } from "../game/boats";
 import { PROFIT_STOPS, rgb, SPEED_STOPS } from "../game/palette";
 import { PSI_PER_UNIT } from "./geo";
-import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_WIDTH_GLSL } from "./bandConstants";
+import { BAND_M_RANGE, BAND_RANGE, BAND_SHARE, BAND_WIDTH_GLSL, RIBBON_PULL_GLSL } from "./bandConstants";
 import { PROJECT_GLSL } from "./gl";
 import { F_HOLE, F_MEMBER } from "./strokeSlots";
 import { LEVEL_SHOWN_GLSL, MODE_BIT } from "./visibility";
@@ -183,6 +183,7 @@ flat out float v_aa;        // T-2183: a band's colour's half width (px), its si
 ${SEL_GLSL}
 ${LEVEL_SHOWN_GLSL}
 ${BAND_WIDTH_GLSL}
+${RIBBON_PULL_GLSL}
 void main() {
   v_inner = vec4(0.0);
   v_aa = 0.0;
@@ -380,9 +381,10 @@ void main() {
   if (turnback) lv = 2.0 * lv - 1.0;
   if (lm > 1) off -= nrm * (lm == 2 ? 1.0 : -1.0) * lv * lane_off;
   // the slot in line widths from the ribbon's middle, and the middle in metres from the track, each
-  // at the zoom in view (T-2132); through a station's box (u_cap) the bands close up as they narrow to fit
+  // at the zoom in view (T-2132) but never pulling the line far off its own track (T-2141); through a
+  // station's box (u_cap) the bands close up as they narrow to fit
   if (bandOn > 0.0) {
-    float toMid = mix(a_band_m.x, a_band_m.y, along) * ${BAND_M_RANGE.toFixed(1)} * u_band_m;
+    float toMid = ribbonPull(mix(a_band_m.x, a_band_m.y, along) * ${BAND_M_RANGE.toFixed(1)} * u_band_m, u_width.x);
     off += nrm * bandOn * (tBand ? u_width.x * mix(a_wmul.y, a_wmul.z, along) + toMid
       : (u_width.x * mix(a_band.x, a_band.y, along) * ${BAND_RANGE.toFixed(1)} + toMid) * (u_cap > 0.0 ? min(1.0, u_cap / (${BAND_SHARE.toFixed(2)} * u_width.x)) : 1.0));
   }
@@ -1243,6 +1245,7 @@ flat out float v_boat;
 
 /** How far apart the two tracks are at distance d along run 0 (laneAt in network.ts), the
  * line's band's shift and metres there (bandAt), and m past a passing platform it stops at (T-2233). */
+${RIBBON_PULL_GLSL}
 vec4 laneAt(vec4 L, float d) {
   float dd = clamp(d, 0.0, L.z);
   float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));
@@ -1250,26 +1253,28 @@ vec4 laneAt(vec4 L, float d) {
   int si = int(L.x + i0);
   return mix(texelFetch(u_lane_tex, tc(si, ${TEX_W}), 0), texelFetch(u_lane_tex, tc(si + (L.y > 1.5 ? 1 : 0), ${TEX_W}), 0), f);
 }
-/** A train's shift across, px: on its own track (T-658), or across of the way to it (-1 the other
- * track, T-2980), and its band (T-1799, T-2132). */
-float shiftAt(vec4 lb, float side, float across) {
-  return side * across * u_lane.y * lb.x * u_lane.x + lb.y * u_bands + lb.z * u_bands_m;
-}
-
 // T-2980, set in main: its run and that run's length, m
 int g_run = 0;
 float g_len = 0.0;
 
-/** T-4034: px across to its own track of a piece drawn track by track at distance d along run 0 (network.ts
- * \`pointAt\`), \`pxm\` px a metre there; less as its line's band comes on (u_bands_m, which is that zoomed out). */
-float trackPx(vec4 L, float d, float pxm) {
-  if (!u_tracks) return 0.0;
+/** T-4034: at distance d along run 0, m across to its own track of a piece drawn track by track (x) and how much of
+ * that its band's metres are measured from (y: \`sampleTrack\`'s z) */
+vec2 trackAt(vec4 L, float d) {
+  if (!u_tracks) return vec2(0.0);
   float dd = clamp(d, 0.0, L.z);
   float i0 = clamp(floor(dd / L.w), 0.0, max(L.y - 2.0, 0.0));
   float f = clamp((dd - i0 * L.w) / max(min(L.w, L.z - i0 * L.w), 1e-3), 0.0, 1.0);
   int si = int(L.x + i0);
   vec4 t = mix(texelFetch(u_track_tex, tc(si, ${TEX_W}), 0), texelFetch(u_track_tex, tc(si + (L.y > 1.5 ? 1 : 0), ${TEX_W}), 0), f);
-  return (g_run == 0 ? t.x : t.y) * (pxm - t.z * u_bands_m);
+  return vec2(g_run == 0 ? t.x : t.y, t.z);
+}
+
+/** A train's shift across, px: on its own track (T-658), or across of the way to it (-1 the other
+ * track, T-2980), on its own track of a piece drawn track by track (\`tr\`, \`trackAt\`; \`pxm\` px a metre
+ * there), and its band (T-1799, T-2132): pulled from that track as its line's stroke is from the same
+ * track, so the train stays on its line at every zoom (T-2141; network.ts \`pointAt\`). */
+float shiftAt(vec4 lb, vec2 tr, float side, float across, float pxm) {
+  return side * across * u_lane.y * lb.x * u_lane.x + tr.x * pxm + lb.y * u_bands + ribbonPull((lb.z - tr.y * tr.x) * u_bands_m, u_bands);
 }
 
 /** A place distance of a_bay (terminalBays.ts bayP): below 0 is a through end's, \`-p - 1\` m. */
@@ -1397,7 +1402,7 @@ void main() {
   float side = (g_run == 0 ? -1.0 : 1.0) * u_keep;
   vec4 lbb = laneAt(Rb, db), lbf = laneAt(Rf, df);
   float pxm = kM * u_px_per_unit;
-  float shB = shiftAt(lbb, side, acrossAt(carD - h, totalM)) + trackPx(Rb, db, pxm), shF = shiftAt(lbf, side, acrossAt(carD + h, totalM)) + trackPx(Rf, df, pxm);
+  float shB = shiftAt(lbb, trackAt(Rb, db), side, acrossAt(carD - h, totalM), pxm), shF = shiftAt(lbf, trackAt(Rf, df), side, acrossAt(carD + h, totalM), pxm);
   if (shB != shF) {
     bs += nrm * shB;
     fs += nrm * shF;
@@ -1409,7 +1414,7 @@ void main() {
       sl = sl2;
     }
     // (the ends back in the frame of the train's own centre, unshifted, for the bend below)
-    float shC0 = shiftAt(lb, side, acrossAt(carD, totalM)) + trackPx(Rc, dc, pxm);
+    float shC0 = shiftAt(lb, trackAt(Rc, dc), side, acrossAt(carD, totalM), pxm);
     bs -= nrm * shC0;
     fs -= nrm * shC0;
   }
@@ -1437,7 +1442,7 @@ void main() {
     k = clamp(k, -0.8 / halfq.y, 0.8 / halfq.y);
   }
   vec2 q = vec2(corner.x * halfq.x * (1.0 + halfq.y * abs(k)), corner.y < 0.0 ? min(0.0, ends) - halfq.y : max(0.0, ends) + halfq.y);
-  float shift = shiftAt(lb, side, acrossAt(carD, totalM)) + trackPx(Rc, dc, pxm);
+  float shift = shiftAt(lb, trackAt(Rc, dc), side, acrossAt(carD, totalM), pxm);
   c.xy += (sdir * q.x + nrm * (q.y + shift)) / half_vp * c.w;
   gl_Position = c;
   v_uv = q;

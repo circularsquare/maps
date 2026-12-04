@@ -8,7 +8,7 @@
 
 import type { Strokes } from "./networkTypes";
 import { kAtY } from "./geo";
-import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE } from "./bandConstants";
+import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, RIBBON_PULL_GLSL } from "./bandConstants";
 import { compileOptional, PROJECT_GLSL, PROJECT_UNIFORMS, setCamera, uniforms, type LocalCamera } from "./gl";
 import { PROFIT_STOPS, SPEED_STOPS } from "../game/palette";
 import { LEVEL_MAX } from "../game/types";
@@ -333,6 +333,7 @@ out vec2 v_p;
 flat out float v_h;
 flat out float v_t;
 flat out vec3 v_rgb;
+${RIBBON_PULL_GLSL}
 void main() {
   bool lone = a_band.w < -0.5;
   float w, h, t;
@@ -369,7 +370,7 @@ void main() {
   vec2 nrm = vec2(-dir.y, dir.x);
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   vec2 p = corner * (h + t + 1.0);
-  vec2 off = (lone ? vec2(0.0) : nrm * u_band * (u_line * a_band.x + a_band.y * u_band_m)) + dir * p.x + nrm * p.y;
+  vec2 off = (lone || !(u_band > 0.0) ? vec2(0.0) : nrm * u_band * (u_line * a_band.x + ribbonPull(a_band.y * u_band_m, u_line))) + dir * p.x + nrm * p.y;
   c0.xy += off / half_vp * c0.w;
   gl_Position = c0;
   v_p = p;

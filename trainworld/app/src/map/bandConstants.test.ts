@@ -1,5 +1,5 @@
 // T-5398: lines side by side on shared track tile their ribbon on every kind of track. Run with: npx vite-node src/map/bandConstants.test.ts
-import { BAND_SHARE, bandWidth, slotShift } from "./bandConstants";
+import { BAND_SHARE, RIBBON_PULL, bandShiftAt, bandWidth, ribbonPull, slotShift } from "./bandConstants";
 import { HSR_WIDTH } from "./rendererParts";
 import { DOUBLE_WIDTH, SINGLE_WIDTH, TRAM_WIDTH } from "./rendererShaders";
 
@@ -33,4 +33,52 @@ for (const kind of kinds) {
     assert(Math.min(kind, BAND_SHARE) - 1e-9 <= w && w <= Math.max(kind, BAND_SHARE) + 1e-9, `easing in stays between alone and band (kind ${kind})`);
   }
 }
-console.log(`ok: ${kinds.length} track kinds, ${cases} slots tile exactly`);
+// T-2141: zoomed out a ribbon's metres are drawn as they are; zoomed in no line is pulled more than half a slot off its track
+const W = 10;
+assert(Math.abs(ribbonPull(0.2, W) - 0.2) < 1e-3 && ribbonPull(-0.2, W) === -ribbonPull(0.2, W), "a sliver of a line width is drawn as it is, either side");
+let prev = 0;
+for (let m = 0.5; m <= 60; m *= 1.5) {
+  const p = ribbonPull(m, W);
+  assert(p > prev && p < RIBBON_PULL * W && p <= m, `the pull grows with the metres and stays under half a slot (${m} px)`);
+  prev = p;
+}
+assert(ribbonPull(5, 0) === 0, "no band, no pull");
+for (const x of [1e6, -1e6, Infinity, -Infinity]) {
+  assert(Number.isFinite(ribbonPull(x, W)) && ribbonPull(x, 0) === 0 && ribbonPull(x, -0) === 0, `a pull of ${x} px is finite, and none with no band`);
+}
+
+// T-2141: a line's stroke, its one-way chevrons, its picking and its trains (JS and shader) are drawn at one offset at
+// every zoom, track kind and bandOn. Each written as its reader computes it: a stroke's and chevron's points lie on
+// their track `off` with metres from there (`bandPoints`); picking takes bandOn inside both numbers (`topSeg`); a
+// train's points lie on the centre line with `sampleTrack` (share 1) and its band's metres from the centre line.
+const stroke = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + (on > 0 ? on * (w * slot + ribbonPull((M - off) * pxm, w)) : 0);
+const pick = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + slot * on * w + ribbonPull((M - off) * on * pxm, on * w);
+const trainJs = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => bandShiftAt(slot, M, off, off ? 1 : 0, (on * w) / pxm, on, 1) * pxm;
+// (the train shader's `shiftAt` with its `trackAt`, u_bands and u_bands_m)
+const trainGl = (slot: number, M: number, off: number, pxm: number, w: number, on: number) => off * pxm + slot * on * w + ribbonPull((M - off) * on * pxm, on * w);
+// plain single/double track, a double drawn track by track, 4- and 6-track bundles (m left of the piece's centre line)
+const bundles = [[0], [-2, 2], [-6, -2, 2, 6], [-10, -6, -2, 2, 6, 10]];
+let checked = 0;
+for (const offs of bundles) {
+  for (const off of offs) {
+    for (let z = 12; z <= 22; z += 0.5) {
+      const pxm = 1.5 * 2 ** (z - 16);
+      for (const w of [2, 4.3, 8.58, 14]) {
+        for (const on of [0, 0.25, 0.7, 1]) {
+          for (const M of [-50, -25, -off, 0, 3, 25, 50]) {
+            for (const slot of [-1.2, -0.4, 0, 0.4, 1.2]) {
+              const s = stroke(slot, M, off, pxm, w, on), all = [pick, trainJs, trainGl].map((f) => f(slot, M, off, pxm, w, on));
+              const what = `${offs.length} tracks, track ${off} m, z${z}, line ${w} px, bandOn ${on}, ${M} m to the middle, slot ${slot}`;
+              assert(Number.isFinite(s), `drawn somewhere (${what})`);
+              for (const v of all) assert(Math.abs(v - s) <= 1e-9 * Math.max(1, Math.abs(s)), `stroke ${s}, its trains and picking ${all} alike (${what})`);
+              assert(Math.abs(s - off * pxm - on * slot * w) <= on * RIBBON_PULL * w + 1e-9, `never pulled more than half a slot off its own track (${what})`);
+              if (on === 0) assert(s === off * pxm, `bands off: on its own track (${what})`);
+              checked++;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+console.log(`ok: ${kinds.length} track kinds, ${cases} slots tile exactly; the ribbon's pull capped; ${checked} strokes, trains and picks alike`);

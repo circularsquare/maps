@@ -2,6 +2,7 @@
 // lookups, platform shapes, line sampling, stroke spans) plus client-side `mergeNet`/`netIn`.
 // Kept free of worker-only network builder and `lineBands.ts` imports.
 
+import { bandShiftAt } from "./bandConstants";
 import { anchor, kAtY } from "./geo";
 import { SPEED_LEVEL, type NetworkBuffers, type Strokes } from "./networkTypes";
 import { META_PER_LINE, profileLine, profileRun } from "./profiles";
@@ -345,16 +346,11 @@ function pointAt(n: NetworkBuffers, line: number, d: number, run = 0, shiftM = 0
   const dx = fx - bx, dy = fy - by;
   let [ox, oy] = rightOf(n, line, d, y, dx, dy, run, shiftM);
   const len = Math.hypot(dx, dy);
-  if (bandM && band && len > 1e-9) {
-    // left of run 0's direction (local y points south, so left of (dx, dy) is (dy, -dx))
-    const [lw, m] = bandAt(n, band, line, d);
-    const k = (lw * bandM + m * bandOn) * kAtY(y, n.anchor ?? anchor()) / len;
-    ox += dy * k;
-    oy -= dx * k;
-  }
-  if (n.sampleTrack && len > 1e-9) {
-    // T-4034: on its own track of a piece drawn track by track, as the train shader's `trackPx`
-    const t = sampleTrackAt(n, n.sampleTrack, line, d), k = (run === 0 ? t[0] : t[1]) * (1 - t[2] * bandOn) * kAtY(y, n.anchor ?? anchor()) / len;
+  if (len > 1e-9) {
+    // left of run 0's direction (local y points south, so left of (dx, dy) is (dy, -dx)), as the train shader's `shiftAt`
+    const [lw, m] = bandM && band ? bandAt(n, band, line, d) : [0, 0];
+    const t = n.sampleTrack ? sampleTrackAt(n, n.sampleTrack, line, d) : null, off = t ? (run === 0 ? t[0] : t[1]) : 0;
+    const k = bandShiftAt(lw, m, off, t ? t[2] : 0, bandM, bandOn, 1) * kAtY(y, n.anchor ?? anchor()) / len;
     ox += dy * k;
     oy -= dx * k;
   }

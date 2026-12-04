@@ -54,6 +54,33 @@ export const SMOOTH_KNOTS = 9;
  * SPAN_M across) */
 export const HOLD_RUN_M = 2000;
 export const HOLD_M = 50;
+/** T-2141: a ribbon pulls a line off its own track by at most half a slot pitch on screen. Zoomed out a ribbon's
+ * metres to its middle are a sliver of a line width and drawn as they are, so the ribbon is tight and centred on
+ * its tracks; as the tracks part on screen (a held or wide ribbon's 25 m, Anita's Paris shots) the pull levels off
+ * at this many line widths, the ribbon loosens into each track's lines on their own track, and nothing is left
+ * to snap when the lanes take over. `mPx` and `linePx` in any one unit; `RIBBON_PULL_GLSL` for the shaders. */
+export const RIBBON_PULL = BAND_SHARE / 2;
+/** past this many `c` tanh is 1 in float32; clamped there because some GPUs' tanh is exp(2x) based and gives
+ * Inf / Inf = NaN for the thousands of `c` a held ribbon's metres reach zoomed right in */
+const PULL_SAT = 10;
+export const ribbonPull = (mPx: number, linePx: number) => {
+  if (!(linePx > 0)) return 0;
+  const c = RIBBON_PULL * linePx;
+  return c * Math.tanh(Math.max(-PULL_SAT, Math.min(PULL_SAT, mPx / c)));
+};
+export const RIBBON_PULL_GLSL = `float ribbonPull(float mPx, float linePx) {
+  if (!(linePx > 0.0)) return 0.0;
+  float c = ${RIBBON_PULL.toFixed(4)} * linePx;
+  return c * tanh(clamp(mPx / c, -${PULL_SAT.toFixed(1)}, ${PULL_SAT.toFixed(1)}));
+}`;
+/** T-2141: how far a line's point is drawn left of its piece's centre line, in the unit of `lineW` (a line's width
+ * as drawn, times the bands' `bandOn`): on its own track `off` (`sampleTrack`), its slot `slot` line widths, and its
+ * ribbon's middle `toMid` from the centre line pulled from that track (`ribbonPull`). A stroke's points lie on its
+ * track already with its metres measured from there (`bandPoints`), a train's on the centre line with `share` of
+ * `off` still to come off its metres (`sampleTrack`'s z); both come out here alike, as do picking and the one-way
+ * chevrons. `off` and `toMid` in metres, `perM` units a metre at this zoom. */
+export const bandShiftAt = (slot: number, toMid: number, off: number, share: number, lineW: number, bandOn: number, perM: number) =>
+  off * perM + slot * lineW + ribbonPull((toMid - share * off) * perM * bandOn, lineW);
 /** numbers per box a line looked for tracks in to hold a ribbon (`LineMemo.holds`): x0, y0, x1, y1, and the path entries
  * of the held stretch's first and last samples */
 export const HOLD_STRIDE = 6;

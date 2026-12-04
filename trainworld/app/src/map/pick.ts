@@ -16,7 +16,7 @@ import { BAY_STRIDE } from "./terminalBays";
 import type { Overlay } from "./overlay";
 import { CellLevels } from "./cellIndex";
 import { LOT_STRIDE } from "./facilityPlace";
-import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE } from "./bandConstants";
+import { BAND_M_RANGE, BAND_RANGE, BAND_STRIDE, ribbonPull } from "./bandConstants";
 import { floorAt } from "./buildingFloors";
 import { buildingMembersById } from "../game/buildingView";
 import { hidden, nodeOff, pickSkip } from "./visibility";
@@ -150,7 +150,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
   const lx = at ? at[0] : 0, ly = at ? at[1] : 0, perPx = at ? at[2] : 0;
   const S = BAND_STRIDE, bands = band && slot > 0 && band.length >= count * S ? band : null;
   // CSS px a band's metre to its ribbon's middle is drawn (T-2132)
-  const mPx = bands ? ov.renderer.bandMPx : 0;
+  const mPx = bands ? ov.renderer.bandMPx : 0, linePx = ov.renderer.bandPx;
   let maxShift = 0;
   if (bands) {
     let had = widestShift.get(bands);
@@ -189,7 +189,7 @@ export function topSeg(ov: Overlay, seg: Float32Array, count: number, px: number
     // a line drawn wider than the slop is hit anywhere on it (T-227)
     const half = wide && widePx ? Math.max(slop, 0.5 * wide[i] * widePx) : slop;
     const reach = half + 1;
-    const o0 = bands ? bands[i * S] * BAND_UNIT * slot + bands[i * S + 4] * BAND_M_UNIT * mPx : 0, o1 = bands ? bands[i * S + 1] * BAND_UNIT * slot + bands[i * S + 5] * BAND_M_UNIT * mPx : 0;
+    const o0 = bands ? bands[i * S] * BAND_UNIT * slot + ribbonPull(bands[i * S + 4] * BAND_M_UNIT * mPx, linePx) : 0, o1 = bands ? bands[i * S + 1] * BAND_UNIT * slot + ribbonPull(bands[i * S + 5] * BAND_M_UNIT * mPx, linePx) : 0;
     const om = Math.max(Math.abs(o0), Math.abs(o1));
     if (at) {
       const rl = (reach + om) * perPx;
