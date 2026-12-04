@@ -602,10 +602,6 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Stage 1 (004bc8f20), steps_on (333056dc7), Option A design (cf1cb8f06), and 555-test G1-G5 triage (8030f6239) landed. Stage 3 turns on strict full-cycle + pre-v0.5 load mend.
   - Goal: check_route_back enforces full turnaround cycles on edits; pre-v0.5 saves (NYC 8/109, Tallinn 4/14) auto-mend free on load.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5415 [P1] {L:track-rework} Cycle search and Option B stub turns (Stage 1) (taking, 2026-12-03, agent cycle-search-s1)
-  - Context: Neon-approved design landed (4a0f6b625); cycle-search-s1 building stubturn.rs, throat.rs, net/cycle.rs now. Stage 2 (delete crossovers.rs ladders) split to T-5420.
-  - Goal: Option B stub turns and unified effective-seconds cycle search land with tests passing (0 lines in crossovers.rs).
-  - Other: notes/T-5410.md, research/train-pathfinding-explained.md
 - T-5416 [P1] {L:track-rework} {after:T-5420, T-5418} Per-run Pinned/Auto stop model and LRS1 save (Stage 1)
   - Context: Neon-approved design landed (80d3afeae). Stage 1 builds RunStop Pinned/Auto model and LEVEL 72 LRS1 save after T-5420 and T-5418; UI split to T-5421.
   - Goal: Sim stores explicit per-run Pinned/Auto stops in LRS1 (LEVEL 72); deleting a stop/platform always succeeds.
@@ -614,11 +610,11 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: Design (902a92a85) and Stage 0 impact.ts/strings (fd1c67932) landed; Anita approved Q6/Q7. Stage 1 builds Rust freeze-valid-lines and impact triples; TS wiring split to T-5422.
   - Goal: Track/station edits freeze unrelated valid lines, auto-mend newly bridged lines, and emit impact triples.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5418 [P1] {L:track-rework} Windowed TrackEase split offsets and LTE2 save (Stage 2) (taking, 2026-12-03, agent stored-offsets-s2)
+- T-5418 [P1] {L:track-rework} Windowed TrackEase split offsets and LTE2 save (Stage 2) (taking, 2026-12-03, agent stored-offsets-s2-fix)
   - Context: Stage 1 continuous corridors (net/corridor.rs) landed in aa3e53c46; stored-offsets-s2 building Stage 2 (lateral.rs, LEVEL 71 LTE2, TS edge_runs/trackStrokes) now.
   - Goal: Splitting track slices stored offsets without visual rail movement; LTE2 (LEVEL 71) roundtrips cleanly.
   - Other: notes/T-5410.md, research/train-pathfinding-explained.md
-- T-5420 [P1] {L:track-rework} {after:T-5415} Delete old crossover ladders in crossovers.rs (T-5415 Stage 2)
+- T-5420 [P1] {L:track-rework} Delete old crossover ladders in crossovers.rs (T-5415 Stage 2) (taking, 2026-12-03, agent crossovers-ladder-delete)
   - Context: Stage 2 of T-5415 after cycle-search-s1 lands. Deletes ~2k lines of legacy ladders in crossovers.rs and wires paths.rs/detour.rs to net/cycle.rs.
   - Goal: crossovers.rs shrinks by ~2k lines with all cycle/turnback routing served by net/cycle.rs.
   - Other: notes/T-5415.md
@@ -630,6 +626,14 @@ Anita's TODO.md "short term", filed 2026-10-26 (afternoon).
   - Context: TS/UI wiring for T-5417 using landed app/src/game/impact.ts after Stage 1 Rust impact triples land. Built edits ask first (Shift skips); other edits show keep/undo report.
   - Goal: Players get ask-first confirmation (Shift-skippable) and post-edit break/mend reports; t5419 case a passes.
   - Other: notes/T-5417.md
+- T-5423 [P1] {L:track-rework} Audit and trim redundant Rust sim tests (taking, 2026-12-03, agent rust-test-trim-s1)
+  - Context: Stage 0 (--lib default in agent_cargo.py test, ~30% faster builds) landed. Stages 1-4 delete obsolete ladder/exact/old-pin tests with T-5420/T-5416/T-5414 and fold ~600 one-offs into ~120 property tests.
+  - Goal: Concrete trim plan in notes/rust-test-trim-2026-12-03.md followed by cutting redundant/slow tests to speed up worker builds.
+  - Other: notes/rust-test-trim-2026-12-03.md
+- T-5424 [P1] {L:track-rework} {after:T-5420} Replace 450 m stub cap with wrong-way running cost
+  - Context: Anita 12-03 (Option c): drop the hard-coded 450 m cap in stubturn.rs and replace with a wrong-way running cost in cycle.rs so long hand-drawn crossovers/tails work while T-4863 stays right-way.
+  - Goal: No hard-coded 450 m stub length cap; T-4863 and long hand-drawn tail/crossover tests both pass.
+  - Other: notes/T-5415.md
 - T-3346 [P2] {L:timetables} {after:next week's usage} Timetables, stage 3 onward
   - Context: Stage 3 paused 11-22 for the week's usage, half built in tree timetables (not landed; notes/T-3346.md). Design: Simple, Detailed and Exact modes, six stages; 1 and 2 landed. Left of 3-4: up to 6 freely split rows, weekend-only lines, weekend rows with their own hours, the board's weekday/weekend tabs. Old tree tt2's work: artifacts/trainworld/tt2-unported-2026-11-19.patch.
   - Goal: The rest built in stages (about 40-60 h before Exact).
