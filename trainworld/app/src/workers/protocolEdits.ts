@@ -135,7 +135,8 @@ export type EditOp =
   | { op: "oneWays"; edges: EdgeId[]; dirs: (0 | 1 | 2 | 3)[] }
   /** T-3956, T-3957, T-5123: the track in slot `slots[k]` (from the left looking a to b) of each piece removed in
    * one edit; with `parts`, only those parts between stations. Lines are rerouted, refused as "oneWay" is */
-  | { op: "deleteTracks"; edges: EdgeId[]; slots: number[]; parts?: number[] }
+  /** T-5430: `at`, the station clicked at, whose stretch the tracks go through (`TrackApi::delete_station_track`) */
+  | { op: "deleteTracks"; edges: EdgeId[]; slots: number[]; parts?: number[]; at?: NodeId }
   /** T-4038: track `slots[k]` of piece `edges[k]` run `ways[k]` (1 a to b, 2 b to a, 3 both, 0 its default), spread
    * to the junctions as "oneWays" is, refused as it is */
   | { op: "trackWays"; edges: EdgeId[]; slots: number[]; ways: (0 | 1 | 2 | 3)[] }
@@ -625,7 +626,7 @@ export type ToClock =
         | { what: "lineCrowdingDetail"; line: number; day: number }
         | { what: "linesPeriods"; lines: number[]; day: number }
         | { what: "today" }
-        | { what: "removal"; edges: number[]; stations: number[]; parts?: number[]; slots?: number[] }
+        | { what: "removal"; edges: number[]; stations: number[]; parts?: number[]; slots?: number[]; at?: number }
         | { what: "removalSpans"; edges: number[]; stations: number[]; parts?: number[]; slots?: number[]; one: boolean }
         | { what: "partsAt"; edges: number[]; x: number; y: number }
         | { what: "busQuote"; line: number; route: number[] }

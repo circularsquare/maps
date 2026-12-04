@@ -8,6 +8,7 @@ import { world } from "../../game/world";
 import { createLine } from "../../game/lineActions";
 import { moneyState } from "../../game/money";
 import { edgeUpkeep } from "../../game/regionMoney";
+import { trackBuilt } from "../../game/remove";
 import { PieceLimit } from "./PieceLimit";
 import { bpPicked, pickedTracks, pickPlace } from "../../game/blueprintPick";
 import { purposeOf } from "../../game/trackPurpose";
@@ -121,8 +122,8 @@ function OneTrackPanel({ e, slot, tracks }: { e: TrackEdge; slot: number; tracks
       </div>
       <div class="sub muted">{tSeries([t("trackInspector.partOf", { count }), distance(rows.reduce((m, x) => m + x.lengthM, 0)), lv])}</div>
       <OnlyFor rows={rows} tracks={tracks} />
-      {/* T-4847: a track added to constructed track is blueprint until Construct (`plannedSlots`) */}
-      <Built built={rows.every((x) => x.built && !x.plannedSlots?.includes(tracks.find((o) => o.edge === x.id)?.slot ?? -1))} />
+      {/* T-4847: a track added to constructed track is blueprint until Construct */}
+      <Built built={rows.every((x) => trackBuilt(x, tracks.find((o) => o.edge === x.id)?.slot))} />
       {movePlan && <MovePlanActions root={movePlan.root} />}
       <ul class="rows top-speed">
         <Row label={t("trackInspector.slowest")}>{speed(Math.min(...rows.map((x) => x.vminKmh)))}</Row>

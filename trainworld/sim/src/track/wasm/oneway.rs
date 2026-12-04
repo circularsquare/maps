@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::track::compile::{WAY_AB, WAY_BA};
-use crate::track::net::{path_edge, PathEntry, PlatformAt, PlatformsAt};
+use crate::track::net::{path_edge, PathEntry, PlatformAt, PlatformsAt, StationData};
 use crate::track::platgoal::StopsAt;
 
 #[wasm_bindgen]
@@ -113,13 +113,21 @@ impl TrackApi {
     /// T-5123, T-5164: `delete_tracks` with parts of pieces picked between stations (`parts[k]` the part of `edges[k]`,
     /// `u32::MAX` or none the whole piece), using the unified per-track removal planner (`plan_removal`).
     pub fn delete_track_parts(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> u32 {
-        let targets = match self.track_remove_targets(edges, slots, parts) {
-            Ok(t) => t,
-            Err(i) => return self.refuse(i),
-        };
-        match self.plan_removal(&targets, &[], false, false) {
-            Ok(plan) => {
-                let r = self.run(Op::Batch(plan.ops));
+        self.delete_station_track(edges, slots, parts, u32::MAX)
+    }
+
+    /// T-5123, T-5164: the track `delete_track_parts` would remove, for the delete tool's ghost: flat (piece, from, to)
+    /// triples in metres along each piece; empty when refused (`issue_kinds` says why).
+    pub fn track_removal_spans(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Vec<f64> {
+        self.station_track_removal_spans(edges, slots, parts, u32::MAX)
+    }
+
+    /// T-5430: `delete_track_parts` clicked at station `at` (whose platform stretch the pointer is on; `u32::MAX` none):
+    /// the tracks go through that station too (`through_station`).
+    pub fn delete_station_track(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> u32 {
+        match self.track_plan(edges, slots, parts, at) {
+            Ok((pre, plan)) => {
+                let r = self.run(Op::Batch([pre, plan.ops].concat()));
                 if r != 0 {
                     self.release(&plan.fresh.0, &plan.fresh.1);
                 }
@@ -129,19 +137,11 @@ impl TrackApi {
         }
     }
 
-    /// T-5123, T-5164: the track `delete_track_parts` would remove, for the delete tool's ghost: flat (piece, from, to)
-    /// triples in metres along each piece; empty when refused (`issue_kinds` says why).
-    pub fn track_removal_spans(&mut self, edges: &[u32], slots: &[u8], parts: &[u32]) -> Vec<f64> {
+    /// T-5430: the track `delete_station_track` would remove, as `track_removal_spans`.
+    pub fn station_track_removal_spans(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Vec<f64> {
         self.issues.clear();
-        let targets = match self.track_remove_targets(edges, slots, parts) {
-            Ok(t) => t,
-            Err(i) => {
-                self.refuse(i);
-                return vec![];
-            }
-        };
-        match self.plan_removal(&targets, &[], false, false) {
-            Ok(plan) => {
+        match self.track_plan(edges, slots, parts, at) {
+            Ok((_, plan)) => {
                 self.release(&plan.fresh.0, &plan.fresh.1);
                 plan.spans
             }
@@ -151,6 +151,132 @@ impl TrackApi {
             }
         }
     }
+
+    /// T-5430: what `delete_station_track` would do to lines, as `track_removal_lines`: that on the tracks it goes
+    /// through `at` on (`through_station`), with its platform edit sketched, and a line its platform edit alone breaks.
+    pub fn station_track_removal_lines(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Vec<f64> {
+        let Ok(mut targets) = self.track_remove_targets(edges, slots, parts) else { return vec![] };
+        let pre = self.through_station(&mut targets, at);
+        let (mut es, mut ss, mut ps) = (vec![], vec![], vec![]);
+        for t in &targets {
+            for &s in &t.slots {
+                for p in t.parts.clone().unwrap_or_else(|| vec![super::rebuild::WHOLE]) {
+                    es.push(t.edge);
+                    ss.push(s);
+                    ps.push(p);
+                }
+            }
+        }
+        if pre.is_empty() {
+            return self.track_removal_lines(&es, &ss, &ps);
+        }
+        let was: Vec<bool> = self.w.net.line_broken.clone();
+        let Ok(inv) = self.w.sketch(Op::Batch(pre), false) else { return vec![] };
+        let mut out = self.track_removal_lines(&es, &ss, &ps);
+        let net = &self.w.net;
+        for l in (0..net.line_count() as u32).filter(|&l| net.line_ok(l) && net.line_broken[l as usize] && !was.get(l as usize).copied().unwrap_or(false)) {
+            match out.chunks_mut(4).find(|c| c[0] == l as f64) {
+                Some(c) => c[2] = 1.0,
+                None => out.extend([l as f64, 0.0, 1.0, 0.0]),
+            }
+        }
+        self.w.unsketch(inv);
+        out
+    }
+}
+
+impl TrackApi {
+    /// The ops run before the plan (`through_station`'s), and the plan made with them sketched.
+    fn track_plan(&mut self, edges: &[u32], slots: &[u8], parts: &[u32], at: u32) -> Result<(Vec<Op>, super::links::RemovalPlan), Issue> {
+        let mut targets = self.track_remove_targets(edges, slots, parts)?;
+        let pre = self.through_station(&mut targets, at);
+        if pre.is_empty() {
+            return Ok((pre, self.plan_removal(&targets, &[], false, false)?));
+        }
+        let inv = self.w.sketch(Op::Batch(pre.clone()), false).map_err(|mut v| v.swap_remove(0))?;
+        let plan = self.plan_removal(&targets, &[], false, false);
+        self.w.unsketch(inv);
+        Ok((pre, plan?))
+    }
+
+    /// T-5430: a track removed at station `at` goes through it, as any track without a platform there does
+    /// (`plan_removal`): its platform there goes with it while the station keeps another (the last stays, so the click
+    /// is the station's, T-5232); a removal stopping at an anchor station runs on past it on that track; and at a
+    /// by-track node station between two pieces the same track on the other piece goes too, since the station has as
+    /// many tracks on both (`validate.rs`). Returns the station edit dropping those platforms, if any.
+    fn through_station(&self, targets: &mut Vec<super::links::RemoveTarget>, at: u32) -> Vec<Op> {
+        let net = &self.w.net;
+        let Some(old) = net.station_data(at).filter(|d| d.berth.is_none() && d.road.is_none()) else { return vec![] };
+        let anchor = net.anchor_of(at).map(|x| x.0);
+        let key = |e: u32, s: u8| net.edge_recs[e as usize].recs()[s as usize].key;
+        // where track `s` of piece `e` is at the station, as its platforms name tracks (None: it does not reach it)
+        let place = |e: u32, s: u8| -> Option<PlatformAt> {
+            if anchor == Some(e) {
+                return old.at.iter().copied().find(|q| matches!(q, PlatformAt::On { piece, key: k, .. } if *piece == e && *k == key(e, s)));
+            }
+            net.piece_tracks(e).find(|&x| net.track(x).key == key(e, s)).and_then(|x| net.axis_slot(at, x)).map(PlatformAt::Slot)
+        };
+        let mut left = old.at.clone();
+        for t in targets.iter() {
+            for q in t.slots.iter().filter_map(|&s| place(t.edge, s)) {
+                left.retain(|x| *x != q);
+            }
+        }
+        let drop = left.len() < old.at.len() && !left.is_empty();
+        if !drop {
+            left = old.at.clone();
+        }
+        // a track keeping its platform keeps its stretch here (`plan_removal`), so nothing runs through for it
+        let mut peers: Vec<(u32, u8)> = vec![];
+        for t in targets.iter_mut() {
+            let e = t.edge;
+            if !t.slots.iter().all(|&s| place(e, s).map_or(true, |q| !left.contains(&q))) {
+                continue;
+            }
+            if anchor == Some(e) {
+                let i = net.anchors_by_record(e).iter().position(|x| x.0 == at).unwrap_or(0) as u32;
+                if let Some(ks) = t.parts.as_mut().filter(|ks| ks.iter().any(|&k| k == i || k == i + 1)) {
+                    ks.extend([i, i + 1]);
+                    ks.sort_unstable();
+                    ks.dedup();
+                }
+                continue;
+            }
+            let p = &net.node_ports[at as usize];
+            if !net.by_track(at) || p.n != 2 || (p.end[0] >> 1 != e && p.end[1] >> 1 != e) {
+                continue;
+            }
+            let o = if p.end[0] >> 1 == e { p.end[1] >> 1 } else { p.end[0] >> 1 };
+            if o == e || net.edge_recs[o as usize].n() < 2 {
+                continue;
+            }
+            for &s in &t.slots {
+                let Some(PlatformAt::Slot(axis)) = place(e, s) else { continue };
+                let theirs = net.piece_tracks(o).find(|&x| net.axis_slot(at, x) == Some(axis));
+                if let Some(so) = theirs.and_then(|x| net.edge_recs[o as usize].slot_of(net.track(x).key)) {
+                    peers.push((o, so));
+                }
+            }
+        }
+        for (o, s) in peers {
+            match targets.iter_mut().find(|t| t.edge == o) {
+                Some(t) if !t.slots.contains(&s) => {
+                    t.slots.push(s);
+                    t.slots.sort_unstable();
+                }
+                Some(_) => {}
+                None => targets.push(super::links::RemoveTarget { edge: o, slots: vec![s], parts: None }),
+            }
+        }
+        if !drop {
+            return vec![];
+        }
+        vec![Op::Station { node: at, data: Some(StationData { at: left, one: 0, ..old }) }]
+    }
+}
+
+#[wasm_bindgen]
+impl TrackApi {
 
     /// What `set_edge_oneway` would do to lines, as pairs: line, 1 if it can take another way and 0 if it
     /// has none. Empty when no line runs against it, or the edit is refused for another reason.

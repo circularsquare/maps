@@ -71,7 +71,7 @@ const QUERY_HANDLERS: QueryHandlers = {
   removal: (a, q) =>
     new Float64Array(
       q.slots?.length
-        ? a.track_removal_lines(new Uint32Array(q.edges), new Uint8Array(q.slots), new Uint32Array(q.parts ?? []))
+        ? a.station_track_removal_lines(new Uint32Array(q.edges), new Uint8Array(q.slots), new Uint32Array(q.parts ?? []), q.at ?? 0xffffffff)
         : a.removal_parts_lines(new Uint32Array(q.edges), new Uint32Array(q.parts ?? []), new Uint32Array(q.stations)),
     ),
   // T-4870, T-5123: what the delete tool's click would remove, for its ghost (`TrackApi.removal_spans` / `track_removal_spans`)

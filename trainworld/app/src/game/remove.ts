@@ -61,6 +61,12 @@ export function isBigDelete(lengthM: number): boolean {
   return lengthM > Math.max(BIG_DELETE_FLOOR_M, Math.min(BIG_DELETE_M, total * BIG_DELETE_SHARE));
 }
 
+/** T-4085, T-5430: whether track `slot` of piece `e` (any slot: the piece) is constructed: a track added to constructed
+ * track stays blueprint until Construct (`plannedSlots`). */
+export function trackBuilt(e: { built: boolean; plannedSlots?: number[] }, slot?: number): boolean {
+  return e.built && !(slot !== undefined && e.plannedSlots?.includes(slot));
+}
+
 /** The question for a delete: a big one says how much goes. */
 export function removeQuestion(what: string, built: boolean, big: boolean): { text: string; yes: string; no: string } {
   if (!big) return { text: t("remove.question", { what, built }), yes: t("remove.yes"), no: t("remove.no") };
@@ -69,14 +75,15 @@ export function removeQuestion(what: string, built: boolean, big: boolean): { te
 
 /** What would go, in words ("1.2 km of track", "W 42nd St station", "the flyover"), and whether
  * it is constructed; null if it is not there any more. `goneM`: the track's length that goes, as the track model plans
- * the removal (T-4870), else the piece less `stationTrim`. */
-export function describeRemovable(r: Removable, goneM?: number): { what: string; built: boolean } | null {
+ * the removal (T-4870), else the piece less `stationTrim`; `slot`, the one track of it that goes. */
+export function describeRemovable(r: Removable, goneM?: number, slot?: number): { what: string; built: boolean } | null {
   const w = clickWorld();
   if (!w) return null;
   if (r.kind === "track") {
     const e = edgeOf(w, r.edge);
     const [ka, kb] = stationTrim(r.edge);
-    return e ? { what: t("remove.track", { length: distance(goneM ?? e.lengthM - ka - kb), built: e.built }), built: e.built } : null;
+    const built = !!e && trackBuilt(e, slot);
+    return e ? { what: t("remove.track", { length: distance(goneM ?? e.lengthM - ka - kb), built }), built } : null;
   }
   if (r.kind === "bus") {
     const l = linesByNum(w).get(r.line), b = l ? w.lineStats[l.id]?.bus : undefined;
@@ -105,10 +112,11 @@ export function isPossibleCrossover(w: WorldView, edge: number): boolean {
 }
 
 /** What removing these does to lines (T-859), from the track model's trial of it: a row per line
- * that loses a stop, stops running, loses a waypoint, reroutes off the removed track, or needs a removed crossover. */
-export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[], slots?: number[]): Promise<{ line: number; text: string }[]> {
+ * that loses a stop, stops running, loses a waypoint, reroutes off the removed track, or needs a removed crossover;
+ * with `slots`, `at` is the station the tracks go through (T-5430). */
+export async function lineEffects(edges: number[], stations: number[], parts?: PickPart[] | number[], slots?: number[], at?: number): Promise<{ line: number; text: string }[]> {
   const op = slots?.length
-    ? { edges, slots, ...(parts?.length ? { parts: parts as number[] } : {}) }
+    ? { edges, slots, ...(parts?.length ? { parts: parts as number[] } : {}), ...(at !== undefined ? { at } : {}) }
     : parts?.length && typeof parts[0] === "number"
       ? { edges, parts: parts as number[] }
       : partsOp(edges, parts as PickPart[] | undefined);

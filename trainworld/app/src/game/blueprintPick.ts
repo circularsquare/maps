@@ -609,8 +609,9 @@ export async function removePieces(edges: number[], stations: number[], built: b
 }
 
 /** T-3956, T-3957, T-4797, T-5123, T-5164: the picked tracks removed (one, or a traced track's, in one edit), of any
- * count; with `parts`, only those segments between stations. Reads `clickWorld()` so newly split pieces are found. */
-export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, repick = true, parts?: PickPart[] | number[], goneM?: number) {
+ * count; with `parts`, only those segments between stations; `at`, the station clicked at, which they go through
+ * (T-5430). Reads `clickWorld()` so newly split pieces are found. */
+export async function removeTracks(tracks: readonly OneTrack[], built: boolean, now = false, repick = true, parts?: PickPart[] | number[], goneM?: number, at?: number) {
   const cw = clickWorld();
   const ways = tracks
     .map((o, i) => ({ o, e: cw ? edgeOf(cw, o.edge) : undefined, i }))
@@ -650,7 +651,7 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
   const what = t("blueprintPick.trackOf", { length: (isBigDelete(lengthM) ? bigDistance : distance)(lengthM), built });
   const go = async () => {
     ask.value = null;
-    const a = await edit({ op: "deleteTracks", edges: opEdges, slots: opSlots, ...(opParts.length ? { parts: opParts } : {}) });
+    const a = await edit({ op: "deleteTracks", edges: opEdges, slots: opSlots, ...(opParts.length ? { parts: opParts } : {}), ...(at !== undefined ? { at } : {}) });
     if (a.ok) {
       say(t("remove.done", { what }));
       if (repick) {
@@ -661,7 +662,7 @@ export async function removeTracks(tracks: readonly OneTrack[], built: boolean, 
   };
   if (now) return void go();
   const big = isBigDelete(lengthM);
-  const lines = await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots);
+  const lines = await lineEffects(opEdges, [], opParts.length ? opParts : undefined, opSlots, at);
   if (!built && !lines.length && !big) return void go();
   ask.value = { ...removeQuestion(what, built, big), run: () => void go(), lines };
 }

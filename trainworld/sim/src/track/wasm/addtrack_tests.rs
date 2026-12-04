@@ -618,3 +618,80 @@ fn t5429_node_station_slots_cover_added_tracks() {
         assert!(a.station_planned_slots(m).is_empty());
     }
 }
+
+/// T-5430: the added track removed at legacy station M, by track since the add, between its two pieces (`delete_station_track` with `at`,
+/// the delete tool's One track click there), blueprint or built: it goes through M on both pieces, bare or with a
+/// platform of its own, and M keeps its other platforms. Without `at` a stub is kept at M (as many tracks either side
+/// of it, `validate.rs`), which alone is refused (`StationTrack`) and with `at` goes too. Each undoes to the bit.
+#[test]
+fn t5430_added_track_at_node_station_goes_through() {
+    for built in [false, true] {
+        let Scene { mut a, nodes, xm, my } = scene(true);
+        let [w, _, m, _, e] = nodes;
+        if built {
+            assert_eq!(a.construct_all(), 0, "{}", a.issues());
+        }
+        let l = line(&mut a, &[w, m, e]);
+        // (M a legacy station, by axis, until the add pins it by track; with the added track gone it is back by axis,
+        // `axis_relay_ops`: its platforms as before the add)
+        assert!(!a.w.net.by_track(m));
+        let plats = a.w.net.node_platforms(m).count();
+        assert_eq!(a.add_track(&[xm], 0), 0, "{}", a.issue_kinds());
+        assert!(a.w.net.by_track(m));
+        let plats_by_track = a.w.net.node_platforms(m).count();
+        let len = |a: &TrackApi, e: u32| a.w.net.edge_len[e as usize];
+        let whole = |a: &TrackApi, sp: &[f64]| {
+            sp.chunks(3).map(|c| c[0] as u32).collect::<Vec<_>>() == [xm, my] && sp.chunks(3).all(|c| c[1] < 1.0 && (c[2] - len(a, c[0] as u32)).abs() < 1.0)
+        };
+        let two = |a: &TrackApi| (0..a.w.net.edge_count() as u32).filter(|&e| a.w.net.edge_ok(e) && (a.w.net.edge_a[e as usize] == m || a.w.net.edge_b[e as usize] == m)).all(|e| a.w.net.edge_tracks[e as usize] == 2);
+        let start = a.save();
+
+        // bare
+        let short = a.track_removal_spans(&[xm], &[0], &[]);
+        assert!(short.len() == 3 && short[2] < len(&a, xm) - 50.0, "built {built}: without M a stub is kept there: {short:?}");
+        let sp = a.station_track_removal_spans(&[xm], &[0], &[], m);
+        assert!(whole(&a, &sp), "built {built}: {sp:?} {}", a.issues());
+        assert_eq!(a.delete_station_track(&[xm], &[0], &[], m), 0, "{}", a.issues());
+        assert!(two(&a), "built {built}: both pieces back to 2 tracks");
+        assert_eq!(a.w.net.node_platforms(m).count(), plats, "M intact");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), start, "undone to the bit");
+
+        // the stub left at M without `at`: refused alone, taken with `at`
+        assert_eq!(a.delete_tracks(&[xm], &[0]), 0, "{}", a.issues());
+        let stub = (0..a.w.net.edge_count() as u32)
+            .find(|&e| e != my && a.w.net.edge_ok(e) && a.w.net.edge_tracks[e as usize] == 3 && (a.w.net.edge_a[e as usize] == m || a.w.net.edge_b[e as usize] == m))
+            .expect("a stub at M");
+        assert!(len(&a, stub) < 400.0, "built {built}: a stub, {} m", len(&a, stub));
+        let s = a.w.net.edge_recs[stub as usize].slot_of(2).expect("the added track on the stub");
+        assert_eq!(a.delete_tracks(&[stub], &[s]), 1);
+        assert_eq!(a.issue_kinds(), "StationTrack");
+        assert_eq!(a.delete_station_track(&[stub], &[s], &[], m), 0, "{}", a.issues());
+        assert!(two(&a), "built {built}: the stub's and the other piece's added track gone");
+        // (not the count: the stub's cut turns M's port sides round while its `Slot` platforms stay, so one of them is on
+        // the added track by now and goes with it; notes/T-5430.md)
+        assert!(a.w.net.node_platforms(m).count() >= 1, "M stays a station");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), start, "undone to the bit");
+
+        // with a platform of its own on M
+        assert_eq!(a.add_station_platform(m, 2, 0.0, 1, 0), 0, "{}", a.issues());
+        assert_eq!(a.w.net.node_platforms(m).count(), plats_by_track + 1);
+        let start = a.save();
+        let kept = a.track_removal_spans(&[xm], &[0], &[]);
+        assert!(kept.len() == 3 && kept[2] < len(&a, xm) - 50.0, "built {built}: without M its platform keeps a stub: {kept:?}");
+        let sp = a.station_track_removal_spans(&[xm], &[0], &[], m);
+        assert!(whole(&a, &sp), "built {built}: {sp:?} {}", a.issues());
+        // (the question's lines, as the edit: the line keeps its own tracks and platform, so nothing breaks)
+        let fx = a.station_track_removal_lines(&[xm], &[0], &[], m);
+        assert!(fx.chunks(4).all(|c| c[2] != 1.0), "built {built}: {fx:?}");
+        assert_eq!(a.save(), start, "asking changes nothing");
+        assert_eq!(a.delete_station_track(&[xm], &[0], &[], m), 0, "{}", a.issues());
+        assert!(two(&a), "built {built}: both pieces back to 2 tracks");
+        assert_eq!(a.w.net.node_platforms(m).count(), plats, "M keeps the platforms it had");
+        assert!(runs(&a, l), "built {built}: the line runs");
+        assert_eq!(a.undo(), 0, "{}", a.issues());
+        assert_eq!(a.save(), start, "undone to the bit");
+    }
+}
