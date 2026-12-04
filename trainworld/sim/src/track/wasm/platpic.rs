@@ -143,12 +143,56 @@ impl TrackApi {
         self.edit_platform_edges(node, platform, None, right, up, down)
     }
 
-    /// T-5183: move platform `platform` of stop node `node` to another track `key` on the same piece with edges
-    /// `up`/`down` in the picture's `right` frame (as `set_platform_edges`). Refused where `key` is not a track of the
-    /// piece, already has a platform of `node`, or is a single-track passing loop. On a constructed station, moving a
-    /// laid platform to another track is charged as any station edit (`run_charged`); a blueprint platform stays held.
+    /// T-5183, T-5431: move platform `platform` of stop node `node` to another track `key` of the station's piece, as the
+    /// picture's drag does, whatever the platform's place: on an anchor (`PlatformAt::On`) with edges `up`/`down` in the
+    /// picture's `right` frame (as `set_platform_edges`), at a by-track node station (`PlatformAt::Slot`) to that track's
+    /// slot. A platform of `node` already on `key` trades tracks with it, keeping its own sides. A by-axis node station's
+    /// platforms follow their trains' way, so there only a one-track station's platform moves, to the other track, serving
+    /// its way or on two-way track its side of the axis (`axis_heading`, `set_station_way`). Refused where `key` is not a
+    /// track of the piece, or on a single-track passing loop. On a constructed station a move that shifts a laid platform
+    /// (the dragged one, or the one it trades with) is charged as any station edit (`run_charged`); a blueprint one
+    /// stays held.
     pub fn move_platform(&mut self, node: u32, platform: u32, key: u8, right: f64, up: u8, down: u8) -> u32 {
-        self.edit_platform_edges(node, platform, Some(key), right, up, down)
+        let net = &self.w.net;
+        let (Some(old), Some(p)) = (net.station_data(node).filter(|d| d.berth.is_none() && d.road.is_none()), net.platform(PlatformId(platform)).filter(|p| p.node == node)) else {
+            return self.refuse(Issue::NoSuchNode { node });
+        };
+        let at = p.at();
+        if let Some(PlatformAt::On { .. }) = at {
+            return self.edit_platform_edges(node, platform, Some(key), right, up, down);
+        }
+        let Some((piece, s)) = self.node_place(node) else {
+            return self.refuse(Issue::NoSuchNode { node });
+        };
+        let Some(t) = net.piece_tracks(piece).find(|&t| net.track(t).key == key) else {
+            return self.refuse(Issue::PlatformOffTrack { node });
+        };
+        match at {
+            Some(PlatformAt::Slot(from)) => {
+                let Some(to) = net.axis_slot(node, t) else {
+                    return self.refuse(Issue::PlatformOffTrack { node });
+                };
+                if to == from {
+                    return 0;
+                }
+                let mut d = old.clone();
+                for q in d.at.all_mut() {
+                    if let PlatformAt::Slot(s) = q {
+                        *s = if *s == from { to } else if *s == to { from } else { *s };
+                    }
+                }
+                self.run_station_platform_edit(node, d, old.built)
+            }
+            _ => {
+                if old.one == 0 {
+                    return self.refuse(Issue::PlatformsThere { node });
+                }
+                let Some(r) = self.piece_rows(piece, s, right, &|_, _| 0.0).into_iter().find(|r| r.t == t) else {
+                    return self.refuse(Issue::PlatformOffTrack { node });
+                };
+                self.set_station_way(node, self.axis_heading(node, &r, right))
+            }
+        }
     }
 
     /// T-5229: add a platform to stop node `node` on track `key` of its piece with edges `up`/`down` in the picture's
@@ -238,19 +282,19 @@ impl TrackApi {
         }
         let next_key = target_key.unwrap_or(key);
         let moved_track = next_key != key;
-        if moved_track {
-            if net.edge_recs[piece as usize].slot_of(next_key).is_none() {
-                return self.refuse(Issue::PlatformOffTrack { node });
-            }
-            if old.at.all().any(|q| matches!(q, PlatformAt::On { piece: pe, key: pk, .. } if *pe == piece && *pk == next_key)) {
-                return self.refuse(Issue::PlatformsThere { node });
-            }
+        if moved_track && net.edge_recs[piece as usize].slot_of(next_key).is_none() {
+            return self.refuse(Issue::PlatformOffTrack { node });
         }
+        // T-5431: the station's platform already on the track it moves to trades tracks with it
+        let there = old.at.all().position(|q| moved_track && matches!(q, PlatformAt::On { piece: pe, key: pk, .. } if *pe == piece && *pk == next_key));
         let new = face_from_picture(net, piece, mid, right, up, down);
         let idx = net.node_platforms(node).position(|x| x.0 == id);
         let with_face = |base: &StationData, k: u8, f: u16| -> Option<StationData> {
             let i = idx?;
             let mut d = base.clone();
+            if let Some(PlatformAt::On { key: kj, .. }) = there.and_then(|j| d.at.get_mut(j)) {
+                *kj = key;
+            }
             *d.at.get_mut(i)? = PlatformAt::On { piece, key: k, mid, face: f };
             Some(d)
         };
@@ -295,7 +339,9 @@ impl TrackApi {
             return self.refuse(Issue::NoSuchNode { node });
         };
         if moved_track {
-            self.run_station_platform_edit(node, d, old.built && !face_blueprint(face))
+            let laid = |f: u16| !face_blueprint(f);
+            let laid_there = there.is_some_and(|j| matches!(old.at.0.get(j), Some(PlatformAt::On { face: f, .. }) if laid(*f)));
+            self.run_station_platform_edit(node, d, old.built && (laid(face) || laid_there))
         } else {
             // (nothing moves until Construct on a constructed station, which pays the spread then)
             self.run(Op::Station { node, data: Some(d) })
@@ -395,6 +441,21 @@ impl TrackApi {
             .collect()
     }
 
+    /// The heading of the trains that stop beside row `r` of by-axis node station `n` (of two or more tracks): its way,
+    /// or on a two-way track its side of the axis, as the station tool places one (`one_at`).
+    fn axis_heading(&self, n: u32, r: &Row, right: f64) -> f64 {
+        let net = &self.w.net;
+        match r.way {
+            1 => right,
+            2 => right + PI,
+            _ => {
+                let axis = net.node_heading[n as usize];
+                let left = axis.cos() * (r.y - net.node_y[n as usize]) - axis.sin() * (r.x - net.node_x[n as usize]) > 0.0;
+                if left != net.right_hand { axis } else { axis + PI }
+            }
+        }
+    }
+
     /// Station `n`'s rows: its tracks with their platforms and the lines stopping beside each.
     fn station_rows(&self, n: u32, right: f64, lat: &dyn Fn(f64, f64) -> f64) -> Vec<Row> {
         let net = &self.w.net;
@@ -406,7 +467,6 @@ impl TrackApi {
         } else {
             net.axis_platform_ids(n).map(|p| p.map(|p| p.0 as f64))
         };
-        let axis = net.node_heading[n as usize];
         // the platform by the node's axis that trains heading `h` stop at (`StationData::one`'s fixed axis)
         let by_axis = |h: f64| -> f64 {
             if crate::track::net::one_for_travel(h) == 1 {
@@ -437,13 +497,7 @@ impl TrackApi {
             rows[0].platform = along_id.or(against_id).unwrap_or(-1.0);
         } else {
             for r in &mut rows {
-                r.platform = if r.way != 3 {
-                    by_axis(heading(r.way))
-                } else {
-                    // a two-way track of a double: by its side of the axis, as the station tool places one (`one_at`)
-                    let left = axis.cos() * (r.y - net.node_y[n as usize]) - axis.sin() * (r.x - net.node_x[n as usize]) > 0.0;
-                    by_axis(if left != net.right_hand { axis } else { axis + PI })
-                };
+                r.platform = by_axis(self.axis_heading(n, r, right));
             }
         }
         // the lines stopping here, each beside the platform it stops at (its stop point, found as `run_passes` finds

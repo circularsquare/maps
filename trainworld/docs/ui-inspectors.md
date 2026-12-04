@@ -955,9 +955,14 @@ order, kept and dropped as the Lines tab's is [T-1813]. Riders follows the rider
   away from it where they disembark, both where they do both (hovers "Boarding and disembarking", "Boarding only", "Disembarking only");
   a click steps the edge through those three and, where the platform's other edge is there, to no edge, and a dashed box on the free side
   ("Click to add a platform", with "Costs $X" on a built station when adding the edge adds spread cost, T-4998) adds an edge (a second edge on one track is the Spanish solution; track-and-service.md "What an edge is
-  for"). A block whose track's other side is free is dragged there (T-4829, hover's second line "Drag to the other side of its track
-  to move it"): the gap it may go to lights while dragging, and two edges facing each other across a gap are drawn as one island
-  block. On a constructed station such a change waits for Construct (track-and-service.md "Held until Construct"): the edges it adds
+  for"). Any platform block of the station is dragged (T-4829, T-5183, T-5431, hover line "Drag to another side or track to
+  move it"; `move_platform`): across its own track where it is an edge and that side is free, else beside another track of its
+  piece, its edges coming along with the dragged one on the side dropped on; where platforms name their tracks (anchors and
+  by-track node stations) a platform of the station already on that track trades tracks with it, keeping its own sides. A
+  by-axis node station's platforms follow their trains' way, so there only a one-track station's platform moves, to the other
+  track (`stationWay`); a passing loop's two platforms stay. A gap bordering two tracks takes its own track first, then a free
+  one, then the nearer one to trade with. The gaps it may go to light while dragging (a drop elsewhere says "A platform can
+  only move to a highlighted gap."), and two edges facing each other across a gap are drawn as one island block. On a constructed station such a change waits for Construct (track-and-service.md "Held until Construct"): the edges it adds
   or takes away are drawn in the blueprint's blue (a block, or a dashed box's outline), hover's last line "Changes when
   constructed", and **Construct station** shows under the name until it is built. A joined station shows one group per stop
   node, each with an icon button beside its upper platform at the right (adding no extra row, T-5272), hover tag "Make a separate station"; `+` Add a track buttons show only at the outermost top and bottom of the picture (at most 2, none between groups). **Copy layout** beside it (hover "Set the station tool to this station's platforms and length", T-3982; train stations and tram stops): the Station tool is picked with the station's kind, length, template and track count, as `station_layout` reads them (Single for one platform, Island where the leftmost platform has its edge toward the tracks beside it, else Side platforms; the count is the tracks with a platform), so the next station placed is laid like it, in this game or another (the bar's settings are the browser's). **Join to station** under the picture: the next station

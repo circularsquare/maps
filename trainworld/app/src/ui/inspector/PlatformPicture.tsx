@@ -73,7 +73,7 @@ interface Slot { group: Group; row: Row; on: boolean; edge?: 0 | 1; state?: numb
  * track, or onto any empty track of the same piece in this group), where the pointer went down, whether it has moved
  * far enough to be a drag, and which valid gap it is over. */
 interface DragTarget { row: number; edge: 0 | 1 }
-interface Drag { sl: Slot; row: number; from: string; targets: Map<string, DragTarget>; x: number; y: number; moved: boolean; over: string | null }
+interface Drag { sl: Slot; row: number; from: string; targets: Map<string, DragTarget>; clickable: boolean; x: number; y: number; moved: boolean; over: string | null }
 /** A drag starts this far from where the pointer went down, px, so a click still steps the edge's use. */
 const DRAG_PX = 4;
 /** The gap above track `row` of the group of stop node `station` (row count: the gap below the last). */
@@ -119,7 +119,8 @@ function AddTrackButton({ piece, side }: { piece: number; side: -1 | 1 }) {
 export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   const w = world.value;
   const [drag, setDrag] = useState<Drag | null>(null);
-  // a drag's pointer-up is followed by a click on the block, which must not step its use
+  // a drag's pointer-up is followed by a click on the block, which must not step its use; a block with no click gets
+  // none to clear the flag, so it is set only for one that has, else the next click elsewhere would be swallowed
   const dragged = useRef(false);
   if (!w) return null;
   const headingOf = (way: 1 | 2) => p.right + (way === 2 ? Math.PI : 0);
@@ -152,32 +153,39 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     if (sl.group.station !== s.num) return void removeThing({ kind: "station", node: sl.group.station });
     setEdges(sl, sl.edge!, 1);
   };
-  // T-4829, T-5183: an edge's block dragged across its track or onto any empty track of the same piece (e.g. outer side
-  // platforms on 4-track stations), keeping what it is for; a built station's same-track flip holds until Construct
-  const canDrag = (sl: Slot) => sl.on && sl.edge !== undefined && sl.group.station >= 0 && !((sl.row.edges >> (2 * (1 - sl.edge))) & 3);
+  // T-4829, T-5183, T-5431: any platform block of a station drags to a gap beside a track it may go to: across its own
+  // track where it is an edge and that side is free (a built station's flip holds until Construct), else onto another
+  // track of its piece, keeping what each edge is for; where platforms name their tracks a platform of the station
+  // there trades tracks with it. By-axis platforms follow their trains' way, so they only go to a free track; a passing
+  // loop's two platforms are its two ways, so they stay.
   const isHeld = (sl: Slot) => sl.edge !== undefined && ((sl.row.held >> sl.edge) & 1) === 1;
   const sameSlot = (a: Slot, b: Slot) => a.group.station === b.group.station && a.row.platform === b.row.platform && a.edge === b.edge;
   const gapAt = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest(".pp-slot") as HTMLElement | null)?.dataset.gap;
-  const dragTargets = (sl: Slot, row: number): Map<string, DragTarget> => {
+  const dragTargets = (sl: Slot, row: number, from: string): Map<string, DragTarget> => {
     const g = sl.group, targets = new Map<string, DragTarget>();
-    const from = gapKey(g.station, sl.edge === 0 ? row : row + 1);
-    targets.set(gapKey(g.station, sl.edge === 0 ? row + 1 : row), { row, edge: (1 - sl.edge!) as 0 | 1 });
-    if (g.station >= 0 && !looped(g)) {
-      g.rows.forEach((r, i) => {
-        if (i === row || r.platform >= 0 || r.piece !== sl.row.piece) return;
-        for (const edge of [0, 1] as const) {
-          const gap = gapKey(g.station, edge === 0 ? i : i + 1);
-          if (gap !== from && !targets.has(gap)) targets.set(gap, { row: i, edge });
-        }
-      });
-    }
+    if (!sl.on || sl.row.platform < 0 || g.station < 0 || looped(g)) return targets;
+    // a gap borders two tracks: its own track first, then a free one, then one to trade with, the nearer of equals
+    const rank = (i: number, edge: 0 | 1) => {
+      const r = g.rows[i];
+      if (i === row) return sl.edge !== undefined && edge !== sl.edge && !((sl.row.edges >> (2 * edge)) & 3) ? 3 : 0;
+      if (r.piece !== sl.row.piece || r.platform === sl.row.platform) return 0;
+      return r.platform < 0 ? 2 : g.kind === 3 ? 1 : 0;
+    };
+    const best = new Map<string, number>();
+    g.rows.forEach((_, i) => {
+      for (const edge of [0, 1] as const) {
+        const gap = gapKey(g.station, edge === 0 ? i : i + 1), k = rank(i, edge);
+        const score = k * g.rows.length - Math.abs(i - row);
+        if (gap !== from && k > 0 && score > (best.get(gap) ?? -Infinity)) { best.set(gap, score); targets.set(gap, { row: i, edge }); }
+      }
+    });
     return targets;
   };
-  const grab = (sl: Slot, row: number) => (e: PointerEvent) => {
+  const grab = (sl: Slot, row: number, from: string, targets: Map<string, DragTarget>, clickable: boolean) => (e: PointerEvent) => {
     if (e.button !== 0) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    const from = gapKey(sl.group.station, sl.edge === 0 ? row : row + 1);
-    setDrag({ sl, row, from, targets: dragTargets(sl, row), x: e.clientX, y: e.clientY, moved: false, over: null });
+    dragged.current = false;
+    setDrag({ sl, row, from, targets, clickable, x: e.clientX, y: e.clientY, moved: false, over: null });
   };
   const pull = (e: PointerEvent) => {
     if (!drag) return;
@@ -188,20 +196,20 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
   };
   const drop = (e: PointerEvent) => {
     if (!drag) return;
-    dragged.current = drag.moved;
+    dragged.current = drag.moved && drag.clickable;
     if (drag.moved) {
       const at = gapAt(e.clientX, e.clientY);
       const hit = at ? drag.targets.get(at) : undefined;
       if (hit) {
-        const sl = drag.sl, state = sl.state!;
+        const sl = drag.sl, have = [sl.row.edges & 3, sl.row.edges >> 2];
         if (hit.row === drag.row) {
-          const have = [sl.row.edges & 3, sl.row.edges >> 2];
-          have[hit.edge] = state;
+          have[hit.edge] = sl.state!;
           have[sl.edge!] = 0;
           void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, right: p.right, up: have[0], down: have[1] });
         } else {
-          const target = sl.group.rows[hit.row];
-          void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, key: target.key, right: p.right, up: hit.edge === 0 ? state : 0, down: hit.edge === 1 ? state : 0 });
+          // the dragged edge lands on the side it was dropped on, any other edge across from it
+          const [up, down] = sl.edge === undefined || hit.edge === sl.edge ? have : [have[1], have[0]];
+          void change({ op: "platformEdges", node: sl.group.station, platform: sl.row.platform, key: sl.group.rows[hit.row].key, right: p.right, up, down });
         }
       } else if (at && at !== drag.from) {
         say(t("stationInspector.dragWrongGap"), true);
@@ -220,13 +228,14 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     // the twin's last platform: the twin goes, as Remove station takes it
     void removeThing({ kind: "station", node: g.station });
   };
-  const slotTip = (sl: Slot) => {
+  const slotTip = (sl: Slot, clickable: boolean, draggable: boolean) => {
     const g = sl.group;
     const addPrice = sl.edge === undefined ? g.price : sl.row.edgePrice;
-    const tip = sl.edge !== undefined && sl.state ? [t(USE_TIP[sl.state - 1]), ...(canDrag(sl) ? [t("stationInspector.dragEdge")] : [])]
+    const tip = sl.edge !== undefined && sl.state ? [t(USE_TIP[sl.state - 1])]
       : !sl.on ? [t("stationInspector.addPlatform"), ...(addPrice > 0 ? [t("stationUpgrades.costs", { price: money(addPrice * 1e6) })] : [])]
+      : !clickable ? []
       : [g.station === s.num && platforms(g) === 1 ? t("stationInspector.needsPlatform") : t("stationInspector.removePlatform")];
-    return [...tip, ...(isHeld(sl) ? [t("stationInspector.heldEdge")] : [])].join("\n");
+    return [...tip, ...(draggable ? [t("stationInspector.dragEdge")] : []), ...(isHeld(sl) ? [t("stationInspector.heldEdge")] : [])].join("\n");
   };
 
   // T-3964: a joined station's stop nodes, each a group with Make a separate station beside its upper platform
@@ -275,17 +284,24 @@ export function PlatformPicture({ s, p }: { s: StationInput; p: Picture }) {
     const joined = (i: number) => !!(slots[i][1]?.on && slots[i + 1]?.[0]?.on);
     const slotEl = (sl: Slot | null, key: string, row: number, below: boolean, sep?: boolean) => {
       const edged = sl?.edge !== undefined;
-      const still = fixed && !edged;
+      const clickable = !fixed || edged;
       const gap = gapKey(g.station, below ? row + 1 : row);
+      const targets = sl ? dragTargets(sl, row, gap) : new Map<string, DragTarget>();
+      const draggable = targets.size > 0;
+      const still = !clickable && !draggable;
+      const tip = sl && !still ? slotTip(sl, clickable, draggable) : undefined;
       const moving = !!(sl && drag?.moved && sameSlot(drag.sl, sl));
       const island = below ? (joined(row) ? " isl-a" : "") : row > 0 && joined(row - 1) ? " isl-b" : "";
       return (
         <div key={key} class={"pp-slot" + (drag?.moved && drag.targets.has(gap) ? (drag.over === gap ? " drop over" : " drop") : "")} data-gap={gap}>
           {sl && (
             <span class={"pp-platform" + (sl.on ? "" : " add") + (still ? " fixed" : "") + (isHeld(sl) ? " held" : "") + (moving ? " moving" : "") + (sl.on ? island : "")}
-              role={still ? undefined : "button"} aria-label={still ? undefined : slotTip(sl)} data-tip={still || drag?.moved ? undefined : slotTip(sl)}
-              onPointerDown={canDrag(sl) ? grab(sl, row) : undefined} onPointerMove={canDrag(sl) ? pull : undefined} onPointerUp={canDrag(sl) ? drop : undefined} onPointerCancel={canDrag(sl) ? () => setDrag(null) : undefined}
-              onClick={still ? undefined : edged ? () => { if (dragged.current) { dragged.current = false; return; } if (sl.on) stepEdge(sl); else setEdges(sl, sl.edge!, 1); } : () => (sl.on ? remove(sl) : add(sl))}>
+              role={still ? undefined : "button"} aria-label={tip} data-tip={drag?.moved ? undefined : tip}
+              onPointerDown={draggable ? grab(sl, row, gap, targets, clickable) : undefined} onPointerMove={draggable ? pull : undefined} onPointerUp={draggable ? drop : undefined} onPointerCancel={draggable ? () => setDrag(null) : undefined}
+              onClick={!clickable ? undefined : () => {
+                if (dragged.current) { dragged.current = false; return; }
+                if (edged) { if (sl.on) stepEdge(sl); else setEdges(sl, sl.edge!, 1); } else if (sl.on) remove(sl); else add(sl);
+              }}>
               {edged && sl.on && <UseMark state={sl.state!} edge={sl.edge!} />}
             </span>
           )}
